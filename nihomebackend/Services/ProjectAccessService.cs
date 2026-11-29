@@ -18,6 +18,23 @@ public sealed class ProjectAccessService(AppDbContext db, IPermissionService per
         return project is not null && OperationalProjectService.CanView(project, userId, canSeeAll: false);
     }
 
+    public async Task<IReadOnlySet<int>> OpenableProjectIdsAsync(
+        int userId, IReadOnlyCollection<int> projectIds, CancellationToken ct = default)
+    {
+        if (projectIds.Count == 0 || !await permissions.HasAsync(userId, "operations.projects.view", ct))
+            return new HashSet<int>();
+        var canSeeAll = await permissions.HasAsync(userId, "operations.projects.view.all", ct);
+        // Same rule as CanOpenProjectPageAsync / OperationalProjectService.CanView.
+        var ids = await db.OperationalProjects.AsNoTracking()
+            .Where(project => projectIds.Contains(project.Id) && (canSeeAll ||
+                project.ProjectManagerUserId == userId ||
+                project.CreatedByUserId == userId ||
+                project.TeamMembers.Any(member => member.UserId == userId && member.EndedAt == null)))
+            .Select(project => project.Id)
+            .ToListAsync(ct);
+        return ids.ToHashSet();
+    }
+
     public async Task<bool> CanViewOperationalProjectAsync(
         int userId,
         int projectId,

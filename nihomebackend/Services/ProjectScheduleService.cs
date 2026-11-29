@@ -26,7 +26,8 @@ public interface IProjectScheduleService
     Task<ProjectScheduleResponse?> SubmitAsync(int projectId, int revisionId, SubmitProjectScheduleRevisionRequest request, int callerUserId, CancellationToken ct);
     Task<ProjectScheduleResponse?> ReviewAsync(int projectId, int revisionId, ReviewProjectScheduleRevisionRequest request, int callerUserId, CancellationToken ct);
     Task<ProjectScheduleEmailPreviewResponse> PreviewEmailAsync(int projectId, int revisionId, string action, int? recipientUserId, int callerUserId, CancellationToken ct);
-    Task<ProjectScheduleImportResponse> PreviewImportAsync(int projectId, Stream file, string fileName, int callerUserId, CancellationToken ct);
+    Task<ProjectScheduleImportResponse> PreviewImportAsync(int projectId, Stream file, string fileName,
+        IReadOnlyDictionary<string, string> text, int callerUserId, CancellationToken ct);
     Task<byte[]> CreateImportTemplateAsync(int projectId, IReadOnlyDictionary<string, string> text, int callerUserId, CancellationToken ct);
 }
 
@@ -119,14 +120,15 @@ public sealed class ProjectScheduleService(
     /// until they save the draft.
     /// </summary>
     public async Task<ProjectScheduleImportResponse> PreviewImportAsync(
-        int projectId, Stream file, string fileName, int callerUserId, CancellationToken ct)
+        int projectId, Stream file, string fileName, IReadOnlyDictionary<string, string> text, int callerUserId,
+        CancellationToken ct)
     {
         await EnsureCanImportAsync(projectId, callerUserId, ct);
         MsProjectImport import;
         try
         {
             import = string.Equals(Path.GetExtension(fileName), ".xlsx", StringComparison.OrdinalIgnoreCase)
-                ? MasterScheduleExcelImporter.Parse(file)
+                ? MasterScheduleExcelImporter.Parse(file, text)
                 : MsProjectXmlImporter.Parse(file);
         }
         catch (MsProjectImportException exception) { throw new ProjectScheduleOperationException(exception.Message); }

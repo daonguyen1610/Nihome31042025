@@ -443,9 +443,9 @@ public class ContractService(
         var projectIds = list.Items.Where(item => item.OperationalProjectId.HasValue)
             .Select(item => item.OperationalProjectId!.Value).Distinct().ToList();
         if (projectIds.Count == 0) return;
-        var openable = new List<int>();
-        foreach (var projectId in projectIds)
-            if (await CanViewProjectAsync(callerUserId, projectId, ct)) openable.Add(projectId);
+        var openable = projectAccess is null
+            ? new HashSet<int>()
+            : await projectAccess.OpenableProjectIdsAsync(callerUserId, projectIds, ct);
         if (openable.Count == 0) return;
 
         var sites = await db.OperationalProjects.AsNoTracking()
@@ -460,16 +460,15 @@ public class ContractService(
             })
             .ToDictionaryAsync(project => project.Id, ct);
         var lang = requestLanguage?.Lang ?? "vi";
-        var sectorNames = new Dictionary<string, string?>();
-        foreach (var code in sites.Values.Select(site => site.BusinessSectorCode).OfType<string>().Distinct())
-            sectorNames[code] = await BusinessSectors.NameAsync(db, code, lang, ct);
+        var sectorNames = await BusinessSectors.NamesAsync(db,
+            sites.Values.Select(site => site.BusinessSectorCode).OfType<string>().Distinct().ToList(), lang, ct);
 
         foreach (var item in list.Items)
         {
             if (item.OperationalProjectId is not { } projectId || !sites.TryGetValue(projectId, out var site)) continue;
             item.ProjectSite = new ContractProjectSiteResponse(site.SiteAddress, site.ConstructionKind,
                 site.BusinessSectorCode, site.SiteAreaM2,
-                site.BusinessSectorCode is null ? null : sectorNames[site.BusinessSectorCode]);
+                site.BusinessSectorCode is null ? null : sectorNames.GetValueOrDefault(site.BusinessSectorCode));
         }
     }
 

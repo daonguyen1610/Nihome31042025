@@ -345,7 +345,8 @@ public class OperationalProjectService(
         var project = await db.OperationalProjects.FirstOrDefaultAsync(item => item.Id == id, ct);
         if (project is null || !CanManage(project, callerUserId, canSeeAll)) return null;
 
-        await ValidateAsync(request, callerUserId, canSeeAll, ct);
+        // An unchanged manager stays allowed: the creator may keep editing a project handed to someone else.
+        await ValidateAsync(request, callerUserId, canSeeAll, ct, keptManagerUserId: project.ProjectManagerUserId);
         var sector = await ValidateSectorAsync(request.BusinessSectorCode, project.BusinessSectorCode, ct);
         if (project.CustomerId != request.CustomerId)
         {
@@ -737,7 +738,8 @@ public class OperationalProjectService(
         OperationalProjectFieldsRequest request,
         int callerUserId,
         bool canSeeAll,
-        CancellationToken ct)
+        CancellationToken ct,
+        int? keptManagerUserId = null)
     {
         if (string.IsNullOrWhiteSpace(request.Name))
         {
@@ -761,7 +763,7 @@ public class OperationalProjectService(
             throw new OperationalProjectOperationException(
                 $"PM #{managerId} không tồn tại hoặc đã ngừng hoạt động.");
         }
-        if (!canSeeAll && managerId != callerUserId)
+        if (!canSeeAll && managerId != callerUserId && managerId != keptManagerUserId)
         {
             throw new OperationalProjectOperationException(
                 "Bạn không có quyền phân công Dự án cho người khác.");

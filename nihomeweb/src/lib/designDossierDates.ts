@@ -22,7 +22,8 @@ export function datesFromContract(
   ) => {
     const taken = fromContract(after);
     if (!taken) return value ?? null;
-    return !value || value === fromContract(before) ? taken : value;
+    // Compare the day only: a saved dossier holds the API form (no zone or milliseconds).
+    return !value || value.slice(0, 10) === before?.slice(0, 10) ? taken : value;
   };
   return {
     startDate: follow(current.startDate, previous?.startDate, next?.startDate),

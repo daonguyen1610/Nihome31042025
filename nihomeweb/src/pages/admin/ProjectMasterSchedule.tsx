@@ -55,6 +55,7 @@ import { formatDate, formatDate as formatDateInZone } from "@/lib/displaySetting
 import { todayIsoDate } from "@/lib/displaySettings";
 import { randomId } from "@/lib/randomId";
 import { saveBlob } from "@/lib/boqWorkbook";
+import { extractDownloadError } from "@/lib/apiError";
 
 interface ProjectMasterScheduleProps {
   projectId: number;
@@ -1075,7 +1076,8 @@ export const ProjectMasterSchedule = ({
       const { data } = await adminApi.downloadProjectScheduleTemplate(projectId, lang);
       saveBlob(data, `nicon-master-schedule-template-${lang}.xlsx`);
     } catch (reason) {
-      setError(uiError(reason));
+      // The body is a Blob, so read the server reason (403 only CRM, 404) out of it.
+      setError(await extractDownloadError(reason, t("common.error"), t));
     }
   };
   const importMsProject = async (file: File) => {

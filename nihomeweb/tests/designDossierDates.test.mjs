@@ -51,3 +51,13 @@ test("a contract without dates leaves the form's dates alone", () => {
   const fromA = { startDate: "2026-11-06T00:00:00.000Z", deadline: "2027-05-05T00:00:00.000Z" };
   assert.deepEqual(datesFromContract(fromA, contractA, { startDate: null, endDate: null }), fromA);
 });
+
+test("an edited dossier whose dates came from the API still follows a newly chosen contract", () => {
+  const saved = { startDate: "2026-12-01T00:00:00", deadline: "2027-03-31T00:00:00" };
+  const a = { startDate: "2026-12-01", endDate: "2027-03-31" };
+  const b = { startDate: "2027-01-05", endDate: "2027-06-30" };
+  assert.deepEqual(datesFromContract(saved, a, b), {
+    startDate: "2027-01-05T00:00:00.000Z",
+    deadline: "2027-06-30T00:00:00.000Z",
+  });
+});
