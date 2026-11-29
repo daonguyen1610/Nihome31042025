@@ -12,6 +12,7 @@ import { ListPanel, ListTabs, PageHeader } from "@/components/admin/ListLayout";
 import AdminLayout from "@/components/layout/AdminLayout";
 import { useI18n } from "@/lib/i18n";
 import { customerSelectOptions } from "@/lib/customerOptions";
+import { datesFromContract } from "@/lib/designDossierDates";
 import { cn, rowAction } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
 import { usePermissions } from "@/hooks/usePermissions";
@@ -919,17 +920,16 @@ const AdminDesignProjects = () => {
                 onChange={(v) =>
                   setForm((f) => {
                     const contract = v ? contracts.find((c) => c.id === Number(v)) : undefined;
-                    const fromContract = (date?: string | null) =>
-                      date ? toUtcMidnight(date.slice(0, 10)) : null;
+                    const previous = contracts.find((c) => c.id === f.contractId);
                     return {
                       ...f,
                       contractId: v ? Number(v) : null,
                       // The contract decides the customer and the project.
                       customerId: contract?.customerId ?? f.customerId,
                       operationalProjectId: v ? null : f.operationalProjectId,
-                      // Its dates fill the dates not typed yet (NICON feedback row 33).
-                      startDate: f.startDate ?? fromContract(contract?.startDate),
-                      deadline: f.deadline ?? fromContract(contract?.endDate),
+                      // Its dates replace empty ones and those of the contract chosen before;
+                      // typed dates stay (NICON feedback row 33).
+                      ...datesFromContract(f, previous, contract),
                     };
                   })
                 }
