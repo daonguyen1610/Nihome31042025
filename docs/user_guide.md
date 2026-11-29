@@ -1312,7 +1312,7 @@ Vai trò nghiệp vụ được tạo sẵn và chỉnh ở **Quản lý vai tr�
 | Hành chính nhân sự (`HR`) | Tuyển dụng, vị trí, tùy chọn tuyển dụng, liên hệ, dữ liệu chuẩn. Không có quyền thanh toán, kỳ kế toán, hợp đồng, duyệt hay đổi mã dự án |
 | Ban giám đốc (`BGD`) | Xem rộng toàn công ty; trao thầu RFQ; xóa vĩnh viễn hồ sơ thiết kế không đạt |
 
-Một người có thể giữ nhiều vai trò. Các vai trò này là bộ quyền, không phải khung 11 vị trí KPI; không gộp hay suy nghĩa vai trò từ nhóm KPI.
+Mỗi người dùng có đúng một vai trò (NICON N-05, PRD v2 mục 4); cần thêm quyền thì sửa bộ quyền của vai trò đó trong **Quản lý vai trò**. Các vai trò này là bộ quyền, không phải khung 11 vị trí KPI; không gộp hay suy nghĩa vai trò từ nhóm KPI.
 
 ### 4.3 Nhóm phòng ban và quản lý vai trò
 

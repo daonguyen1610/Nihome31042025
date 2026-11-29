@@ -19,12 +19,14 @@ public sealed class FeedbackWordingMigrationTests
     {
         { "SurveyOfficeDocumentWording", "surveys.json" },
         { "ProjectCustomerTenderWording", "operational-projects.json" },
+        { "ProjectNameJapaneseWording", "construction-operations.json" },
     };
 
     private static (string Key, string Lang, string Old, string New)[] ChangesOf(string migration) => migration switch
     {
         "SurveyOfficeDocumentWording" => SurveyOfficeDocumentWording.Changes,
         "ProjectCustomerTenderWording" => ProjectCustomerTenderWording.Changes,
+        "ProjectNameJapaneseWording" => ProjectNameJapaneseWording.Changes,
         _ => throw new ArgumentOutOfRangeException(nameof(migration)),
     };
 

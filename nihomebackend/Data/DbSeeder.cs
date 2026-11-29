@@ -236,6 +236,8 @@ public static class DbSeeder
             DepartmentWorkPackageSampleSeeder.Seed(db);
             LegalChecklistTemplateSampleSeeder.Seed(db);
             RfqSampleDataSeeder.Seed(db);
+            // The RFQ sample project is created after the CRM samples; give it its site details too.
+            SampleCrmDataSeeder.FillSampleProjectSites(db);
             ConstructionSampleSeeder.Seed(db, webRootPath);
         }
     }

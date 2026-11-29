@@ -1707,7 +1707,7 @@
     "vi": "Dự án này chưa liên kết dự án thiết kế nên chưa có công việc hiển thị. Hãy liên kết dự án thiết kế trong hồ sơ dự án.",
     "en": "This project has no linked design project, so there are no tasks to show. Link a design project in the project record.",
     "zh": "此项目尚未关联设计项目，因此没有可显示的任务。请在项目资料中关联设计项目。",
-    "ja": "この運営プロジェクトには設計プロジェクトが紐付いていないため、表示する作業がありません。運営プロジェクトの記録で設計プロジェクトを紐付けてください。"
+    "ja": "このプロジェクトには設計プロジェクトが紐付いていないため、表示する作業がありません。プロジェクトの記録で設計プロジェクトを紐付けてください。"
   },
   {
     "key": "construction.qaQc.published",
