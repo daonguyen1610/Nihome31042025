@@ -17,6 +17,8 @@ public interface IProjectAccessService
     /// its manager, creator or an active team member (the project page's rule, in one query).
     /// </summary>
     Task<bool> CanOpenProjectPageAsync(int userId, int projectId, CancellationToken ct = default);
+    /// <summary>The projects among <paramref name="projectIds"/> whose page the user may open, in one query.</summary>
+    Task<IReadOnlySet<int>> OpenableProjectIdsAsync(int userId, IReadOnlyCollection<int> projectIds, CancellationToken ct = default);
     Task<bool> CanManageTeamAsync(int userId, int projectId, CancellationToken ct = default);
     Task<bool> CanManageDesignScheduleAsync(int userId, int projectId, CancellationToken ct = default);
     Task<bool> CanManageDesignDocumentsAsync(int userId, int operationalProjectId, CancellationToken ct = default);

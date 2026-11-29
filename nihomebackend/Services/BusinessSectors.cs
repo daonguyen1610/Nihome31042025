@@ -38,6 +38,30 @@ public static class BusinessSectors
         return option is null ? null : MasterDataNames.Pick(option.Name, option.Entered, option.Seeded);
     }
 
+    /// <summary>The names of several sectors in a language, by the same rule as <see cref="NameAsync"/>, in one query.</summary>
+    public static async Task<IReadOnlyDictionary<string, string>> NamesAsync(
+        AppDbContext db, IReadOnlyCollection<string> codes, string lang, CancellationToken ct)
+    {
+        if (codes.Count == 0) return new Dictionary<string, string>();
+        var isSource = lang == "vi";
+        var options = await db.MasterDataOptions.AsNoTracking()
+            .Where(o => o.Category == Category && codes.Contains(o.Code))
+            .Select(o => new
+            {
+                o.Code,
+                o.Name,
+                Entered = isSource ? null : db.EntityTranslations
+                    .Where(row => row.EntityType == EntityTypes.MasterDataOption && row.EntityId == o.Id &&
+                        row.LanguageCode == lang && row.FieldName == "Name")
+                    .Select(row => row.Value).FirstOrDefault(),
+                Seeded = isSource || o.LabelKey == null ? null : db.Translations
+                    .Where(row => row.Key == o.LabelKey && row.LanguageCode == lang)
+                    .Select(row => row.Value).FirstOrDefault(),
+            })
+            .ToListAsync(ct);
+        return options.ToDictionary(o => o.Code, o => MasterDataNames.Pick(o.Name, o.Entered, o.Seeded));
+    }
+
     /// <summary>
     /// The trimmed code, or null when none was chosen; false when it is not in the active list.
     /// A sector an admin later switched off stays allowed on records that already have it.

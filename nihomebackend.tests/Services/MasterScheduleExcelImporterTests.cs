@@ -144,6 +144,48 @@ public sealed class MasterScheduleExcelImporterTests
         Assert.Contains("baseline", error.Message, StringComparison.OrdinalIgnoreCase);
     }
 
+    [Theory]
+    [InlineData(2026)]
+    [InlineData(15)]
+    public void ANumberTypedIntoADateColumn_IsRefused_NotReadAsA1900Date(int typed)
+    {
+        using var file = Workbook(["1", "Móng", null, typed, "05/02/2027", null, null, null, null]);
+
+        var error = Assert.Throws<MsProjectImportException>(() => MasterScheduleExcelImporter.Parse(file));
+
+        Assert.Contains("Dòng 3", error.Message);
+        Assert.Contains("dd/mm/yyyy", error.Message);
+    }
+
+    [Fact]
+    public void AParentCycleFromTheWbsCode_NamesTheParentOfEachRow()
+    {
+        using var file = Workbook(
+            ["1", "Chuẩn bị", "1.1", "01/12/2026", "10/12/2026", null, null, null, null],
+            ["1.1", "Khảo sát", null, "01/12/2026", "03/12/2026", null, null, null, null]);
+
+        var error = Assert.Throws<MsProjectImportException>(() => MasterScheduleExcelImporter.Parse(file));
+
+        Assert.Contains("Dòng 3: WBS cha 1.1", error.Message);
+        Assert.Contains("Dòng 4: WBS cha 1 ", error.Message);
+    }
+
+    [Fact]
+    public void Messages_FollowTheUsersLanguage()
+    {
+        var english = new Dictionary<string, string>
+        {
+            ["scheduleUx.excel.error.failed"] = "Nothing was imported. Fix these rows and upload again:",
+            ["scheduleUx.excel.error.row"] = "Row {row}: {message}",
+            ["scheduleUx.excel.error.missingStart"] = "the start date is missing.",
+        };
+        using var file = Workbook(["1", "Footings", null, null, "05/02/2027", null, null, null, null]);
+
+        var error = Assert.Throws<MsProjectImportException>(() => MasterScheduleExcelImporter.Parse(file, english));
+
+        Assert.Equal("Nothing was imported. Fix these rows and upload again: Row 3: the start date is missing.", error.Message);
+    }
+
     [Fact]
     public void AFileThatIsNotExcel_IsRefusedWithWhatToDo()
     {

@@ -239,7 +239,7 @@ public sealed class ProjectScheduleServiceTests
         await using var file = File.OpenRead(Path.Combine(
             AppContext.BaseDirectory, "TestData", "MsProject", "nicon-bma-design-schedule.xml"));
 
-        var preview = await service.PreviewImportAsync(ProjectId, file, "BMA.xml", CallerId, default);
+        var preview = await service.PreviewImportAsync(ProjectId, file, "BMA.xml", new Dictionary<string, string>(), CallerId, default);
         // Nothing is saved until the user saves the draft.
         Assert.Empty(db.ProjectScheduleRevisions);
         var saved = await service.CreateRevisionAsync(ProjectId, new SaveProjectScheduleRevisionRequest
@@ -298,7 +298,7 @@ public sealed class ProjectScheduleServiceTests
             """;
 
         var preview = await CreateService(db).PreviewImportAsync(
-            ProjectId, new MemoryStream(System.Text.Encoding.UTF8.GetBytes(xml)), "v2.xml", CallerId, default);
+            ProjectId, new MemoryStream(System.Text.Encoding.UTF8.GetBytes(xml)), "v2.xml", new Dictionary<string, string>(), CallerId, default);
 
         // The updated plan keeps the existing nodes, so work linked to them stays linked.
         Assert.Equal(parentNode, preview.Items.Single(item => item.WbsCode == "1").NodeId);

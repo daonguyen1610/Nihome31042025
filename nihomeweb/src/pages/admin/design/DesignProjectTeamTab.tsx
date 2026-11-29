@@ -740,6 +740,13 @@ export const OperationalProjectTeamPanel = ({
   const [editingAssignment, setEditingAssignment] =
     useState<OperationalProjectAssignmentResponse | null>(null);
   const [assignmentForm, setAssignmentForm] = useState<AssignmentForm>(emptyAssignmentForm());
+  // The assignment dialog paused to add a member; it reopens with its draft when that dialog closes.
+  const [resumeAssignment, setResumeAssignment] = useState<AssignmentDialogMode | null>(null);
+  useEffect(() => {
+    if (memberDialog !== null || resumeAssignment === null) return;
+    setAssignmentDialog(resumeAssignment);
+    setResumeAssignment(null);
+  }, [memberDialog, resumeAssignment]);
   const [terminalAction, setTerminalAction] = useState<{
     assignment: OperationalProjectAssignmentResponse;
     status: TerminalAssignmentStatus;
@@ -2307,6 +2314,7 @@ export const OperationalProjectTeamPanel = ({
                   size="sm"
                   className="h-auto px-0 text-xs"
                   onClick={() => {
+                    setResumeAssignment(assignmentDialog);
                     setAssignmentDialog(null);
                     openAddMember();
                   }}

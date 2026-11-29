@@ -237,6 +237,50 @@ public class OperationalProjectsControllerTests : IntegrationTestBase
         current.GetProperty("customerId").GetInt32().Should().Be(tenderCustomer);
     }
 
+    // A Sales Manager handed a project Sales created to someone else. Sales still edits it, but
+    // without seeing every project they may only keep that manager, not pick a new one.
+    [Fact]
+    public async Task Creator_EditsAProjectHandedToSomeoneElse_KeepingItsManager()
+    {
+        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "SALE"));
+        var customerId = await CreateCustomerAsync("Nhà máy bao bì Tân Uyên");
+        var created = await ReadJsonAsync(await Client.PostAsJsonAsync("/api/operational-projects", new
+        {
+            name = $"Nhà xưởng bao bì {Guid.NewGuid():N}",
+            customerId,
+        }));
+        var id = created.GetProperty("id").GetInt32();
+        var (pm, accountant) = await WithDbAsync(async db =>
+        {
+            var pmId = (await db.Users.SingleAsync(u => u.PhoneNumber == TestDataSeeder.BusinessRolePhonesByCode["PM"])).Id;
+            var other = (await db.Users.SingleAsync(u => u.PhoneNumber == TestDataSeeder.BusinessRolePhonesByCode["ACCOUNTANT"])).Id;
+            var project = await db.OperationalProjects.SingleAsync(p => p.Id == id);
+            project.ProjectManagerUserId = pmId;
+            await db.SaveChangesAsync();
+            return (pmId, other);
+        });
+        var current = await ReadJsonAsync(await Client.GetAsync($"/api/operational-projects/{id}"));
+        object Body(int managerId, string? rowVersion) => new
+        {
+            name = current.GetProperty("name").GetString(),
+            customerId,
+            projectManagerUserId = managerId,
+            status = "Planning",
+            endDate = "2027-06-30",
+            rowVersion,
+        };
+
+        var kept = await Client.PutAsJsonAsync($"/api/operational-projects/{id}", Body(pm, current.GetProperty("rowVersion").GetString()));
+
+        kept.StatusCode.Should().Be(HttpStatusCode.OK, await kept.Content.ReadAsStringAsync());
+        var saved = await ReadJsonAsync(kept);
+        saved.GetProperty("projectManagerUserId").GetInt32().Should().Be(pm);
+        var reassigned = await Client.PutAsJsonAsync($"/api/operational-projects/{id}",
+            Body(accountant, saved.GetProperty("rowVersion").GetString()));
+        reassigned.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await reassigned.Content.ReadAsStringAsync()).Should().Contain("không có quyền phân công");
+    }
+
     [Fact]
     public async Task SuperAdmin_CanChooseCodeOnlyDuringCreation_AndDuplicateIsRejected()
     {

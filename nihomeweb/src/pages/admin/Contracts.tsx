@@ -219,8 +219,9 @@ const EXPORT_DATE: Intl.DateTimeFormatOptions = {
   month: "2-digit",
   year: "numeric",
 };
-const exportDate = (value: string | null | undefined, locale: string): string =>
-  value ? formatDate(value, locale, EXPORT_DATE) : "";
+// Always dd/mm/yyyy (PRD v2 §9), whatever the UI language: en/zh/ja locales reorder the parts.
+const exportDate = (value: string | null | undefined): string =>
+  value ? formatDate(value, "vi", EXPORT_DATE) : "";
 
 const getDeadlineState = (contract: ContractResponse): "overdue" | "endingSoon" | null => {
   if (contract.status !== "InProgress" || !contract.endDate) return null;
@@ -1167,9 +1168,9 @@ const Contracts = ({ mode = "all" }: ContractsProps) => {
             value: (r) => r.vendorName ?? r.customerName ?? "",
           },
           { header: t("contracts.field.status"), value: (r) => t(`contracts.status.${r.status}`) },
-          { header: t("contracts.field.signedDate"), value: (r) => exportDate(r.signedDate, lang) },
-          { header: t("contracts.field.startDate"), value: (r) => exportDate(r.startDate, lang) },
-          { header: t("contracts.field.endDate"), value: (r) => exportDate(r.endDate, lang) },
+          { header: t("contracts.field.signedDate"), value: (r) => exportDate(r.signedDate) },
+          { header: t("contracts.field.startDate"), value: (r) => exportDate(r.startDate) },
+          { header: t("contracts.field.endDate"), value: (r) => exportDate(r.endDate) },
           { header: t("contracts.field.originalValue"), value: "value" },
           { header: t("contracts.field.approvedVoTotal"), value: "approvedVoTotal" },
           { header: t("contracts.field.currentValue"), value: "currentValue" },
@@ -1179,7 +1180,7 @@ const Contracts = ({ mode = "all" }: ContractsProps) => {
                 ? "contracts.input.nextPaymentDueDate"
                 : "contracts.field.nextPaymentDueDate",
             ),
-            value: (r) => exportDate(r.nextPaymentDueDate, lang),
+            value: (r) => exportDate(r.nextPaymentDueDate),
           },
           {
             header: t(

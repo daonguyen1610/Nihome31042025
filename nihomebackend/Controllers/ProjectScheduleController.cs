@@ -92,7 +92,10 @@ public sealed class ProjectScheduleController(IProjectScheduleService service,
         try
         {
             await using var stream = file.OpenReadStream();
-            return Ok(await service.PreviewImportAsync(projectId, stream, file.FileName, userId.Value, ct));
+            // Excel import messages follow the user's language (the template is translated too).
+            var lang = SupportedLanguages.Contains(requestLanguage.Lang) ? requestLanguage.Lang : "vi";
+            var text = await translations.GetTranslationMapAsync(lang);
+            return Ok(await service.PreviewImportAsync(projectId, stream, file.FileName, text, userId.Value, ct));
         }
         catch (ProjectScheduleOperationException exception) { return StatusCode(exception.StatusCode, new { message = exception.Message }); }
     }
