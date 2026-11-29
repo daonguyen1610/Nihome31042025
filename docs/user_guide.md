@@ -100,7 +100,7 @@ Menu CRM theo thứ tự NICON làm việc: Quản lý Khách hàng, Dự án, Q
 - Ô tìm kiếm tự lọc sau khi bạn ngừng gõ một chút. Danh sách có nút Trước/Sau và tổng số bản ghi. Đổi bộ lọc thì quay về trang 1.
 - Nếu một danh sách chọn không tải đủ, tải lại trang trước khi làm tiếp; đừng chọn trên danh sách thiếu.
 - Hủy hộp xác nhận thì bản ghi giữ nguyên. Khi đang lưu, để hộp thoại mở đến khi có kết quả. Form lỗi sẽ báo lỗi và đưa con trỏ tới ô cần sửa; dữ liệu đã nhập không mất.
-- Ô chọn người hiển thị tên, vai trò và phòng ban. Dùng **Phòng ban / Nhóm** để thu hẹp, rồi tìm theo tên, vai trò hoặc email. Lọc không cấp quyền giao việc và không bỏ người đã chọn; người đã chọn vẫn hiện dạng thẻ có nút xóa. Ô chọn thành viên dự án hiển thị thêm vai trò trong dự án và chức vụ. Trong **Người dùng**, bộ lọc phòng ban và vai trò áp dụng cùng lúc.
+- Ô chọn người lấy từ danh bạ nhân sự (quyền **Chọn người từ danh bạ nhân sự**, mặc định có ở mọi vai trò nghiệp vụ; không cần quyền quản lý người dùng, không hiện số điện thoại). Ô chọn người hiển thị tên, vai trò và phòng ban. Dùng **Phòng ban / Nhóm** để thu hẹp, rồi tìm theo tên, vai trò hoặc email. Lọc không cấp quyền giao việc và không bỏ người đã chọn; người đã chọn vẫn hiện dạng thẻ có nút xóa. Ô chọn thành viên dự án hiển thị thêm vai trò trong dự án và chức vụ. Trong **Người dùng**, bộ lọc phòng ban và vai trò áp dụng cùng lúc.
 - Khi gặp lỗi "dữ liệu đã thay đổi" (người khác vừa sửa), tải lại bản mới rồi làm lại. Hệ thống không cho ghi đè.
 - Hộp thoại tự cuộn trên màn hình thấp.
 
@@ -272,7 +272,7 @@ Mở **CRM → Dự án** để tạo hoặc tìm dự án trước khi làm vi�
 - Đổi được khách hàng (ví dụ tạo nhầm khách hàng) khi dự án chưa có cơ hội, báo giá, hợp đồng hay hồ sơ thiết kế; đội ngũ, phân công và tài liệu không chặn việc này, tài liệu chuyển theo khách hàng mới. Khi đã có các bản ghi đó, hệ thống báo số lượng từng loại. Nếu chỉ nhập sai tên khách hàng, sửa tên tại **Quản lý Khách hàng**.
 - Dự án không lưu trữ (archive) theo khối. Thao tác lưu trữ trong một luồng tài liệu chỉ áp dụng cho tài liệu đó.
 
-**Quyền xem và sửa.** Mặc định bạn thấy dự án mình tạo hoặc quản lý. Vai trò xem được tất cả dự án thì thấy toàn bộ danh mục. Tạo và sửa cần quyền quản lý dự án.
+**Quyền xem và sửa.** Mặc định bạn thấy dự án mình tạo hoặc quản lý. Vai trò xem được tất cả dự án thì thấy toàn bộ danh mục. Tạo và sửa cần quyền quản lý dự án. Ô **Quản lý dự án** cho chọn bất kỳ nhân viên nào (gõ tên để tìm) khi bạn xem được mọi dự án, ví dụ Trưởng phòng Kinh doanh; nếu không, dự án do chính bạn phụ trách và form ghi rõ cần nhờ ai đổi.
 
 **Đổi mã dự án** (chỉ Quản trị hệ thống, và chỉ trước khi ký hợp đồng, theo quyết định của NICON):
 

@@ -280,6 +280,14 @@
     "ja": "自分を担当者にする"
   },
   {
+    "key": "operationalProjects.managerSelfOnlyHint",
+    "category": "operationalProjects",
+    "vi": "Bạn phụ trách dự án mình tạo. Muốn giao cho người khác, nhờ Trưởng phòng Kinh doanh hoặc người xem được mọi dự án đổi Quản lý dự án.",
+    "en": "You manage the projects you create. To hand one to someone else, ask the Sales Manager or someone who can see every project to change the project manager.",
+    "zh": "您负责自己创建的项目。如需交给他人，请销售经理或可查看所有项目的人员更改项目经理。",
+    "ja": "作成したプロジェクトはあなたが担当します。他の人に任せる場合は、営業部長またはすべてのプロジェクトを閲覧できる人にプロジェクトマネージャーの変更を依頼してください。"
+  },
+  {
     "key": "operationalProjects.validation.code",
     "category": "operationalProjects",
     "vi": "Mã dự án phải có 2–40 ký tự, bắt đầu bằng chữ hoặc số và chỉ gồm chữ không dấu, số, dấu gạch ngang hoặc gạch dưới. Ví dụ: DB-2026-009.",

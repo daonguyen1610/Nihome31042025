@@ -64,6 +64,22 @@
     "ja": "ユーザー一覧と詳細の閲覧を許可します。"
   },
   {
+    "key": "rbac.perm.people.directory.view.label",
+    "category": "rbac",
+    "vi": "Chọn người từ danh bạ nhân sự",
+    "en": "Pick people from the staff directory",
+    "zh": "从员工名录中选择人员",
+    "ja": "社員名簿から担当者を選択"
+  },
+  {
+    "key": "rbac.perm.people.directory.view.description",
+    "category": "rbac",
+    "vi": "Cho phép xem tên, email, vai trò và phòng ban của nhân sự đang làm việc để chọn người phụ trách, người khảo sát, người được giao việc. Không cho xem số điện thoại hay sửa người dùng.",
+    "en": "Allows seeing the name, email, role and department of active staff to choose a manager, surveyor or assignee. Does not show phone numbers or allow editing users.",
+    "zh": "允许查看在职员工的姓名、邮箱、角色和部门，以选择负责人、勘察人员或任务执行人。不显示电话号码，也不能编辑用户。",
+    "ja": "担当者・調査担当者・作業担当者を選ぶため、在籍社員の氏名、メール、役割、部署を表示できます。電話番号の表示やユーザーの編集はできません。"
+  },
+  {
     "key": "rbac.perm.users.manage.label",
     "category": "rbac",
     "vi": "Quản lý người dùng",
@@ -2732,6 +2748,7 @@
   {"key":"adminRbac.module.mail","category":"rbac","vi":"Email","en":"Email","zh":"邮件","ja":"メール"},
   {"key":"adminRbac.module.master-data","category":"rbac","vi":"Dữ liệu danh mục","en":"Master data","zh":"主数据","ja":"マスターデータ"},
   {"key":"adminRbac.module.operations","category":"rbac","vi":"Vận hành dự án","en":"Project operations","zh":"项目运营","ja":"プロジェクト運用"},
+  {"key":"adminRbac.module.people","category":"rbac","vi":"Danh bạ nhân sự","en":"Staff directory","zh":"员工名录","ja":"社員名簿"},
   {"key":"adminRbac.module.permit","category":"rbac","vi":"Giấy phép","en":"Permits","zh":"许可证","ja":"許認可"},
   {"key":"adminRbac.module.proc","category":"rbac","vi":"Cung ứng","en":"Procurement","zh":"采购","ja":"調達"},
   {"key":"adminRbac.module.processes","category":"rbac","vi":"Quy trình","en":"Processes","zh":"流程","ja":"プロセス"},

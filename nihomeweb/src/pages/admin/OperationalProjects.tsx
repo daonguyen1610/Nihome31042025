@@ -90,7 +90,7 @@ import {
   type PaymentMilestoneStatus,
   type CreateOperationalProjectRequest,
   type UpdateOperationalProjectRequest,
-  type UserListItemResponse,
+  type UserDirectoryItemResponse,
 } from "@/services/adminApi";
 import { formatDate as formatDateInZone, formatMoney, formatNumber } from "@/lib/displaySettings";
 import { formatVnd } from "@/lib/numberFormat";
@@ -142,7 +142,9 @@ const OperationalProjects = () => {
   const canCreate = canManage && has(ADMIN_PERMS.opportunitiesManage);
   const canViewContracts = has(ADMIN_PERMS.contracts);
   const canManageWorkPackages = has(ADMIN_PERMS.workPackagesManage);
-  const canListUsers = has(ADMIN_PERMS.users);
+  const canListUsers = has(ADMIN_PERMS.peopleDirectory);
+  // The server lets only people who see every project hand one to someone else.
+  const canAssignOthers = has(ADMIN_PERMS.operationalProjectsViewAll);
   const projectId = id && /^\d+$/.test(id) ? Number(id) : null;
   const currentProjectId = useRef(projectId);
   currentProjectId.current = projectId;
@@ -183,7 +185,7 @@ const OperationalProjects = () => {
     () => customerSelectOptions(customers, t("customers.field.taxId")),
     [customers, t],
   );
-  const [users, setUsers] = useState<UserListItemResponse[]>([]);
+  const [users, setUsers] = useState<UserDirectoryItemResponse[]>([]);
   // Loaded on its own (a user who may not read master data still gets customers and people),
   // switched-off sectors included so a project that keeps one still shows its name.
   const [sectors, setSectors] = useState<MasterDataOption[]>([]);
@@ -1680,9 +1682,18 @@ const OperationalProjects = () => {
                 }
                 options={[
                   { value: "self", label: t("operationalProjects.managerSelf") },
-                  ...users.map((user) => personOption(user, t)),
+                  // Without the right to see every project the server keeps the project with
+                  // its creator, so only the person already chosen stays listed.
+                  ...users
+                    .filter((user) => canAssignOthers || user.id === form.projectManagerUserId)
+                    .map((user) => personOption(user, t)),
                 ]}
               />
+              {!canAssignOthers && (
+                <p className="mt-1 text-xs text-muted-foreground">
+                  {t("operationalProjects.managerSelfOnlyHint")}
+                </p>
+              )}
             </FieldScope>
             {detail && (
               <FieldScope className="sm:col-span-2">

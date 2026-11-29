@@ -3,6 +3,7 @@ import { collectPeoplePages } from "@/lib/people";
 import { withIdempotencyKey } from "@/lib/api";
 import type {
   UserListResponse,
+  UserDirectoryResponse,
   UserDetailResponse,
   CreateUserRequest,
   UpdateUserRequest,
@@ -21,12 +22,23 @@ export const usersAuditApi = {
     role?: string;
     departmentId?: number;
   }) => api.get<UserListResponse>("/users", { params }),
+  /**
+   * Staff directory for people pickers. Needs only the picker right, not user
+   * administration, and never returns phone numbers. People who left stay listed
+   * with `isActive: false` so earlier assignments keep their names.
+   */
   getPeopleDirectory: async (params: { role?: string } = {}) => {
-    const first = await api.get<UserListResponse>("/users", { params: { ...params, take: 100 } });
+    const first = await api.get<UserDirectoryResponse>("/users/directory", {
+      params: { ...params, take: 100 },
+    });
     const items = await collectPeoplePages(
       first.data,
       async (skip, take) =>
-        (await api.get<UserListResponse>("/users", { params: { ...params, skip, take } })).data,
+        (
+          await api.get<UserDirectoryResponse>("/users/directory", {
+            params: { ...params, skip, take },
+          })
+        ).data,
     );
     return {
       ...first,

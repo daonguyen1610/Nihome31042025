@@ -11,6 +11,7 @@
 
     { "module": "users", "action": "view" },
     { "module": "users", "action": "manage" },
+    { "module": "people.directory", "action": "view" },
     { "module": "rbac.roles", "action": "view" },
     { "module": "rbac.roles", "action": "manage" },
 

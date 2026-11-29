@@ -363,7 +363,7 @@ const AdminPermits = () => {
   const { toast } = useToast();
   const { has } = usePermissions();
   const canManage = has(ADMIN_PERMS.permitsManage);
-  const canPickUser = has(ADMIN_PERMS.users);
+  const canPickUser = has(ADMIN_PERMS.peopleDirectory);
 
   // list state
   const [rows, setRows] = useState<PermitChecklistItemResponse[]>([]);

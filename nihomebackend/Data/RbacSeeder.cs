@@ -42,6 +42,8 @@ public static class RbacSeeder
                 .Select(permission => permission.Action)).ToHashSet();
         var closingDossiersIsNew = !db.Permissions.Any(permission =>
             permission.Module == "design.projects" && permission.Action == "close");
+        var peopleDirectoryIsNew = !db.Permissions.Any(permission =>
+            permission.Module == PeopleDirectoryModule && permission.Action == "view");
 
         SeedPermissions(db, catalog);
         SeedRoleGroups(db, bundle);
@@ -53,7 +55,28 @@ public static class RbacSeeder
         RemoveAccidentalDesignLeadDeletionGrant(db);
         SeedNewLegalTemplatePermissions(db, newLegalTemplateActions);
         if (closingDossiersIsNew) GrantDossierClosingToDesignHead(db);
+        if (peopleDirectoryIsNew) GrantPeopleDirectoryToBusinessRoles(db);
         BackfillUserRoleEntityIds(db);
+    }
+
+    private const string PeopleDirectoryModule = "people.directory";
+
+    private static void GrantPeopleDirectoryToBusinessRoles(AppDbContext db)
+    {
+        // Every NICON position assigns or receives work, so every business role and every
+        // department template starts with the staff directory. Granted once: an administrator
+        // who later revokes it keeps that choice. Website accounts (USER) never get it.
+        var permission = db.Permissions.SingleOrDefault(item =>
+            item.Module == PeopleDirectoryModule && item.Action == "view");
+        if (permission is null) return;
+        var now = DateTime.UtcNow;
+        foreach (var roleId in db.Roles.Where(role => !role.IsSystem).Select(role => role.Id).ToList())
+            if (!db.RolePermissions.Any(item => item.RoleId == roleId && item.PermissionId == permission.Id))
+                db.RolePermissions.Add(new RolePermission { RoleId = roleId, PermissionId = permission.Id, CreatedAt = now });
+        foreach (var groupId in db.RoleGroups.Select(group => group.Id).ToList())
+            if (!db.RoleGroupPermissions.Any(item => item.RoleGroupId == groupId && item.PermissionId == permission.Id))
+                db.RoleGroupPermissions.Add(new RoleGroupPermission { RoleGroupId = groupId, PermissionId = permission.Id, CreatedAt = now });
+        db.SaveChanges();
     }
 
     private static void RemoveAccidentalDesignLeadDeletionGrant(AppDbContext db)

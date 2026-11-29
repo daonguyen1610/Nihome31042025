@@ -162,7 +162,7 @@ export const PunchListPanel = ({
   const { has } = usePermissions();
   const canManage = has(ADMIN_PERMS.constructionPunchManage);
   const canVerify = scope === "review" && has(ADMIN_PERMS.constructionPunchVerify);
-  const canListUsers = has(ADMIN_PERMS.users);
+  const canListUsers = has(ADMIN_PERMS.peopleDirectory);
 
   // list state
   const [rows, setRows] = useState<PunchItemResponse[]>([]);

@@ -44,6 +44,34 @@ public class RbacSeederTests : IDisposable
     }
 
     [Fact]
+    public void PeopleDirectory_BackfillsBusinessRolesAndTemplatesOnce_AndKeepsRevocation()
+    {
+        RbacSeeder.Seed(_db);
+        // An existing installation from before the right existed.
+        var existing = _db.Permissions.Single(x => x.Module == "people.directory" && x.Action == "view");
+        _db.RolePermissions.RemoveRange(_db.RolePermissions.Where(x => x.PermissionId == existing.Id));
+        _db.RoleGroupPermissions.RemoveRange(_db.RoleGroupPermissions.Where(x => x.PermissionId == existing.Id));
+        _db.Permissions.Remove(existing);
+        _db.SaveChanges();
+
+        RbacSeeder.Seed(_db);
+
+        var permission = _db.Permissions.Single(x => x.Module == "people.directory" && x.Action == "view");
+        foreach (var role in _db.Roles.Where(x => !x.IsSystem).ToList())
+            Assert.Contains(_db.RolePermissions, x => x.RoleId == role.Id && x.PermissionId == permission.Id);
+        foreach (var group in _db.RoleGroups.ToList())
+            Assert.Contains(_db.RoleGroupPermissions, x => x.RoleGroupId == group.Id && x.PermissionId == permission.Id);
+        var user = _db.Roles.Single(x => x.Code == SystemRoleCodes.User);
+        Assert.DoesNotContain(_db.RolePermissions, x => x.RoleId == user.Id && x.PermissionId == permission.Id);
+
+        var warehouse = _db.Roles.Single(x => x.Code == "WAREHOUSE");
+        _db.RolePermissions.Remove(_db.RolePermissions.Single(x => x.RoleId == warehouse.Id && x.PermissionId == permission.Id));
+        _db.SaveChanges();
+        RbacSeeder.Seed(_db);
+        Assert.DoesNotContain(_db.RolePermissions, x => x.RoleId == warehouse.Id && x.PermissionId == permission.Id);
+    }
+
+    [Fact]
     public void NewLegalTemplatePermissionsBackfillExistingRolesOnceAndPreserveRevocation()
     {
         RbacSeeder.Seed(_db);

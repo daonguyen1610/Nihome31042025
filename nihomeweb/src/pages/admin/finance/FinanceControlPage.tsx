@@ -57,7 +57,7 @@ import {
   type PaymentAttachmentRequest,
   type PaymentRequestResponse,
   type PaymentReferencesResponse,
-  type UserListItemResponse,
+  type UserDirectoryItemResponse,
 } from "@/services/adminApi";
 import { useAppSelector } from "@/store";
 import {
@@ -84,7 +84,7 @@ type ActionKind =
   | "correctionReject"
   | "correctionReverse";
 type ActionTarget = { kind: ActionKind; id: number; rowVersion: string };
-type UserOption = Pick<UserListItemResponse, "id" | "fullName" | "email">;
+type UserOption = Pick<UserDirectoryItemResponse, "id" | "fullName" | "email">;
 
 const currentLocalDateTime = () => toDateTimeLocalValue(new Date());
 

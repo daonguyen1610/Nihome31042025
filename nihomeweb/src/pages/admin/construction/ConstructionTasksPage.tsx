@@ -209,7 +209,7 @@ export function ConstructionTasksPanel({
   const { has } = usePermissions();
   const [searchParams] = useSearchParams();
   const canManage = scope === "review" && has(ADMIN_PERMS.constructionTasksManage);
-  const canListUsers = has(ADMIN_PERMS.users);
+  const canListUsers = has(ADMIN_PERMS.peopleDirectory);
 
   // list state
   const [rows, setRows] = useState<ConstructionTaskResponse[]>([]);

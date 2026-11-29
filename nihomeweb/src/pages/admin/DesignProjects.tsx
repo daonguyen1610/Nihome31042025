@@ -118,7 +118,7 @@ const AdminDesignProjects = () => {
   const canClose = has(ADMIN_PERMS.designProjectsClose);
   const canCreate =
     canManage && has(ADMIN_PERMS.operationalProjectsManage) && has(ADMIN_PERMS.opportunitiesManage);
-  const canPickUser = has(ADMIN_PERMS.users);
+  const canPickUser = has(ADMIN_PERMS.peopleDirectory);
 
   // list state
   const [rows, setRows] = useState<DesignProjectListItemResponse[]>([]);

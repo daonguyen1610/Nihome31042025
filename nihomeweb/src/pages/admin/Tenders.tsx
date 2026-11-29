@@ -55,7 +55,7 @@ import {
   type TenderResponse,
   type TenderStatus,
   type TenderStatisticsParams,
-  type UserListItemResponse,
+  type UserDirectoryItemResponse,
 } from "@/services/adminApi";
 import { formatDate as formatDateInZone } from "@/lib/displaySettings";
 
@@ -117,7 +117,7 @@ const AdminTenders = () => {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const canManage = has(ADMIN_PERMS.tendersManage);
-  const canPickPreparer = has(ADMIN_PERMS.users);
+  const canPickPreparer = has(ADMIN_PERMS.peopleDirectory);
 
   // Row-click / card-click on the list opens the NIH-97 detail page. The
   // previous quick-view dialog has been removed since the detail page now
@@ -204,7 +204,7 @@ const AdminTenders = () => {
       ? [...customers, reportCustomer]
       : customers;
   const [projects, setProjects] = useState<OperationalProjectListItemResponse[]>([]);
-  const [preparers, setPreparers] = useState<UserListItemResponse[]>([]);
+  const [preparers, setPreparers] = useState<UserDirectoryItemResponse[]>([]);
   const [lookupFailed, setLookupFailed] = useState(false);
   const [lookupRevision, setLookupRevision] = useState(0);
   useEffect(() => {
