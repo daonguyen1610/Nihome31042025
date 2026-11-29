@@ -26,7 +26,8 @@ public interface IProjectScheduleService
     Task<ProjectScheduleResponse?> SubmitAsync(int projectId, int revisionId, SubmitProjectScheduleRevisionRequest request, int callerUserId, CancellationToken ct);
     Task<ProjectScheduleResponse?> ReviewAsync(int projectId, int revisionId, ReviewProjectScheduleRevisionRequest request, int callerUserId, CancellationToken ct);
     Task<ProjectScheduleEmailPreviewResponse> PreviewEmailAsync(int projectId, int revisionId, string action, int? recipientUserId, int callerUserId, CancellationToken ct);
-    Task<ProjectScheduleImportResponse> PreviewImportAsync(int projectId, Stream xml, string fileName, int callerUserId, CancellationToken ct);
+    Task<ProjectScheduleImportResponse> PreviewImportAsync(int projectId, Stream file, string fileName, int callerUserId, CancellationToken ct);
+    Task<byte[]> CreateImportTemplateAsync(int projectId, IReadOnlyDictionary<string, string> text, int callerUserId, CancellationToken ct);
 }
 
 public sealed record ProjectScheduleEmailPreview(int RecipientUserId, string ToEmail, string Subject, string Body);
@@ -53,6 +54,23 @@ public sealed class ProjectScheduleService(
         var canManage = await access.CanViewOperationalProjectAsync(callerUserId, projectId, ct) &&
             await CanAuthorScheduleAsync(callerUserId, ct);
         return await BuildResponseAsync(projectId, ct, callerUserId, canManage);
+    }
+
+    /// <summary>The Excel template for importing the master schedule, for the same people who may import.</summary>
+    public async Task<byte[]> CreateImportTemplateAsync(
+        int projectId, IReadOnlyDictionary<string, string> text, int callerUserId, CancellationToken ct)
+    {
+        await EnsureCanImportAsync(projectId, callerUserId, ct);
+        return MasterScheduleExcelImporter.CreateTemplate(text);
+    }
+
+    private async Task EnsureCanImportAsync(int projectId, int callerUserId, CancellationToken ct)
+    {
+        if (!await db.OperationalProjects.AnyAsync(item => item.Id == projectId, ct) ||
+            !await access.CanViewOperationalProjectAsync(callerUserId, projectId, ct))
+            throw new ProjectScheduleOperationException("Không tìm thấy dự án.", 404);
+        if (!await CanAuthorScheduleAsync(callerUserId, ct))
+            throw new ProjectScheduleOperationException("Chỉ phòng CRM được lập và gửi duyệt tiến độ tổng thể.", 403);
     }
 
     // The master frame belongs to CRM: sales staff author it, other departments
@@ -96,19 +114,21 @@ public sealed class ProjectScheduleService(
     }
 
     /// <summary>
-    /// Reads an MS Project XML file into draft rows for the editor. Only people who may draw up
-    /// the master schedule can import; nothing is saved until they save the draft.
+    /// Reads an MS Project XML file, or the system's Excel template (.xlsx), into draft rows for
+    /// the editor. Only people who may draw up the master schedule can import; nothing is saved
+    /// until they save the draft.
     /// </summary>
     public async Task<ProjectScheduleImportResponse> PreviewImportAsync(
-        int projectId, Stream xml, string fileName, int callerUserId, CancellationToken ct)
+        int projectId, Stream file, string fileName, int callerUserId, CancellationToken ct)
     {
-        if (!await db.OperationalProjects.AnyAsync(item => item.Id == projectId, ct) ||
-            !await access.CanViewOperationalProjectAsync(callerUserId, projectId, ct))
-            throw new ProjectScheduleOperationException("Không tìm thấy dự án.", 404);
-        if (!await CanAuthorScheduleAsync(callerUserId, ct))
-            throw new ProjectScheduleOperationException("Chỉ phòng CRM được lập và gửi duyệt tiến độ tổng thể.", 403);
+        await EnsureCanImportAsync(projectId, callerUserId, ct);
         MsProjectImport import;
-        try { import = MsProjectXmlImporter.Parse(xml); }
+        try
+        {
+            import = string.Equals(Path.GetExtension(fileName), ".xlsx", StringComparison.OrdinalIgnoreCase)
+                ? MasterScheduleExcelImporter.Parse(file)
+                : MsProjectXmlImporter.Parse(file);
+        }
         catch (MsProjectImportException exception) { throw new ProjectScheduleOperationException(exception.Message); }
 
         // An updated plan keeps the nodes it already has: a task whose WBS code matches the latest

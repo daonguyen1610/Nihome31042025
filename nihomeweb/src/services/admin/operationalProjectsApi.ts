@@ -387,6 +387,11 @@ export const operationalProjectsApi = {
       formData,
     );
   },
+  downloadProjectScheduleTemplate: (projectId: number, language: string) =>
+    api.get<Blob>(`/operational-projects/${projectId}/master-schedule/import-template`, {
+      params: { language },
+      responseType: "blob",
+    }),
   createProjectScheduleRevision: (projectId: number, body: SaveProjectScheduleRevisionRequest) =>
     api.post<ProjectScheduleResponse>(
       `/operational-projects/${projectId}/master-schedule/revisions`,

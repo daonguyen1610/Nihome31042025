@@ -13,8 +13,10 @@ namespace NihomeBackend.Controllers;
 [Route("api/operational-projects/{projectId:int}/master-schedule")]
 [Route("api/v1/operational-projects/{projectId:int}/master-schedule")]
 public sealed class ProjectScheduleController(IProjectScheduleService service,
-    ProjectScheduleEmailService emails) : ControllerBase
+    ProjectScheduleEmailService emails, TranslationService translations, IRequestLanguage requestLanguage) : ControllerBase
 {
+    private static readonly string[] SupportedLanguages = ["vi", "en", "zh", "ja"];
+
     [HttpGet("revisions/{revisionId:int}/email-preview")]
     public async Task<IActionResult> PreviewEmail(int projectId, int revisionId,
         [FromQuery] string action, [FromQuery] int? recipientUserId, CancellationToken ct)
@@ -84,13 +86,33 @@ public sealed class ProjectScheduleController(IProjectScheduleService service,
         var userId = UserId();
         if (userId is null) return Unauthorized();
         if (file is null || file.Length == 0)
-            return BadRequest(new { message = "Chọn tệp tiến độ MS Project dạng .xml." });
+            return BadRequest(new { message = "Chọn tệp tiến độ MS Project dạng .xml hoặc mẫu Excel tiến độ (.xlsx)." });
         if (file.Length > ImportMaxBytes)
             return BadRequest(new { message = "Tệp tiến độ tối đa 10 MB." });
         try
         {
             await using var stream = file.OpenReadStream();
             return Ok(await service.PreviewImportAsync(projectId, stream, file.FileName, userId.Value, ct));
+        }
+        catch (ProjectScheduleOperationException exception) { return StatusCode(exception.StatusCode, new { message = exception.Message }); }
+    }
+
+    /// <summary>The Excel template for the master schedule (NICON answer 11), headers in the chosen language.</summary>
+    [HttpGet("import-template")]
+    [RequirePermission("operations.projects", "manage")]
+    public async Task<IActionResult> ImportTemplate(int projectId, [FromQuery] string? language, CancellationToken ct)
+    {
+        var userId = UserId();
+        if (userId is null) return Unauthorized();
+        var lang = (language ?? requestLanguage.Lang).Trim().ToLowerInvariant();
+        if (!SupportedLanguages.Contains(lang))
+            return BadRequest(new { message = "Ngôn ngữ không hợp lệ. Chỉ chấp nhận vi, en, zh hoặc ja." });
+        try
+        {
+            var text = await translations.GetTranslationMapAsync(lang);
+            var file = await service.CreateImportTemplateAsync(projectId, text, userId.Value, ct);
+            return File(file, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                $"nicon-master-schedule-template-{lang}.xlsx");
         }
         catch (ProjectScheduleOperationException exception) { return StatusCode(exception.StatusCode, new { message = exception.Message }); }
     }

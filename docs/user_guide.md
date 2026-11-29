@@ -117,7 +117,7 @@ Menu CRM theo thứ tự NICON làm việc: Quản lý Khách hàng, Dự án, Q
 | Báo giá, hồ sơ năng lực, đấu thầu | Đã triển khai |
 | Khảo sát | Đã triển khai |
 | Hợp đồng, phụ lục, tệp đính kèm, VO | Đã triển khai |
-| Thiết kế | Một phần. Chưa có: xem 3D trực tiếp, ghi chú trên bản vẽ, nhập đầy đủ MS Project |
+| Thiết kế | Một phần. Chưa có: xem 3D trực tiếp, ghi chú trên bản vẽ. Tiến độ tổng thể nhập từ MS Project XML hoặc mẫu Excel ở trang Dự án ([3.1.8](#318-tiến-độ-tổng-dự-án)) |
 | Pháp lý | Một phần. Chưa có: danh mục mẫu checklist theo loại/quy mô công trình được NICON duyệt, tự chọn mẫu |
 | Thi công (tiến độ, nhật ký, chuẩn bị CM, QA/QC, QS, HSE) | Một phần. Chưa có: rà soát toàn danh mục dự án, làm việc offline. Cách tính S-Curve theo quyết định NICON ủy quyền ngày 09/11/2026 |
 | Nghiệm thu và bàn giao | Một phần. Chưa có: điều kiện thanh toán theo QS hai chiều, hồ sơ ba phần, cổng bàn giao đầy đủ |
@@ -669,6 +669,7 @@ Trong chi tiết Dự án, người có quyền quản lý dự án lập tiến
 3. Người duyệt **Duyệt và phát hành** hoặc trả lại kèm lý do. Phiên bản đã phát hành trước đó vẫn hiệu lực đến khi bản mới được duyệt.
 
 - **Nhập từ MS Project.** Trong MS Project chọn **File → Save As → XML**, rồi trong phần chỉnh sửa tiến độ bấm **Nhập từ MS Project (.xml)** và chọn tệp đó (tối đa 10 MB, 500 công việc). Hệ thống lấy cấp công việc, mã WBS, tên, ngày bắt đầu/kết thúc, mốc, liên kết (FS, SS, FF, SF và số ngày lệch) và baseline; không lấy tài nguyên, chi phí. Các hạng mục đang soạn được thay bằng nội dung tệp và chưa có gì được lưu: kiểm tra lại, sửa nếu cần, rồi **Lưu thay đổi** và gửi duyệt như thường lệ. Mỗi lần nhập rồi lưu là một phiên bản; người duyệt phát hành thì phiên bản đó thành kế hoạch gốc. Tệp `.mpp` không đọc trực tiếp được, phải lưu thành XML trước.
+- **Nhập từ Excel.** Không dùng MS Project thì bấm **Tải mẫu Excel tiến độ** (tiêu đề cột theo ngôn ngữ đang dùng), điền sheet đầu tiên từ dòng 3, mỗi dòng một hạng mục: Mã WBS, Hạng mục/công việc, WBS cha (để trống thì theo mã WBS, 1.2 thuộc 1), Bắt đầu và Kết thúc (dd/mm/yyyy), Mốc (ghi x), Công việc trước (ví dụ `1.1 FS+2; 1.2 SS`), Baseline bắt đầu/kết thúc (cả hai hoặc không). Bấm **Nhập từ Excel (.xlsx)**. Dòng nào sai hệ thống báo theo số dòng và chưa có gì thay đổi; đúng hết thì các hạng mục đang soạn được thay như khi nhập XML, kiểm tra rồi lưu và gửi duyệt. Sheet Hướng dẫn trong tệp có giải thích và ví dụ.
 - Khi thêm hạng mục, hệ thống gợi ý mã WBS theo thứ tự trong cây; người lập sửa được trước khi gửi duyệt. Mã bắt buộc, tối đa 80 ký tự, không trùng trong cùng phiên bản (không phân biệt hoa thường). Đổi mã không tạo hạng mục mới; lịch sử giữ mã cũ. Quy tắc mã WBS chuẩn và mẫu WBS theo loại dự án còn chờ NICON chốt.
 - Sau khi phát hành, công việc phòng ban, tiến độ thiết kế và công việc Gantt thi công chọn được mốc WBS. Ngày kế hoạch phải nằm trong ngày của mốc. Đề xuất nguồn lực, hồ sơ QA/QC và đợt QS cũng chọn một hạng mục của tiến độ đã phát hành. Lịch phòng ban không tự đổi ngày khi tiến độ tổng đổi.
 - Không phát hành được nếu một công việc liên kết bị lệch ra ngoài ngày WBS mới, hoặc mốc nó tham chiếu bị xóa.
@@ -790,7 +791,7 @@ Xác nhận này không phải duyệt thiết kế và không tạo RFQ hay đ�
 - Với bản ghi con (phương án đã loại bỏ, bản vẽ bị từ chối, đợt IFC đã hủy): hồ sơ đã trình khách không xóa vĩnh viễn được; chỉ BGD hoặc SUPER_ADMIN xóa được bản ghi đủ điều kiện, sau khi xem bảng ảnh hưởng và gõ đúng mã.
 - Không xóa hàng loạt bản vẽ Thiết kế chi tiết; mỗi hồ sơ phải xem và xác nhận riêng.
 
-**Chưa có:** xem 3D trực tiếp, video walkthrough, ghi chú trên bản vẽ, xuất gói IFC, xem DWG trực tiếp (xem trước tùy loại tệp hỗ trợ), nhập đầy đủ MS Project.
+**Chưa có:** xem 3D trực tiếp, video walkthrough, ghi chú trên bản vẽ, xuất gói IFC, xem DWG trực tiếp (xem trước tùy loại tệp hỗ trợ). Tiến độ nhập từ MS Project hoặc Excel ở tiến độ tổng thể của Dự án (CRM lập khung, Thiết kế chi tiết hóa trong khung theo quyết định 31/10/2026), không nhập ở tab Tiến độ của hồ sơ thiết kế.
 
 ### 3.3 Pháp lý
 

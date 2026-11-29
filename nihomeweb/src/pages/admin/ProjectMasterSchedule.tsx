@@ -54,6 +54,7 @@ import { useToast } from "@/hooks/use-toast";
 import { formatDate, formatDate as formatDateInZone } from "@/lib/displaySettings";
 import { todayIsoDate } from "@/lib/displaySettings";
 import { randomId } from "@/lib/randomId";
+import { saveBlob } from "@/lib/boqWorkbook";
 
 interface ProjectMasterScheduleProps {
   projectId: number;
@@ -1067,6 +1068,16 @@ export const ProjectMasterSchedule = ({
     hint: user.name && user.email ? user.email : undefined,
   }));
   const importInputRef = useRef<HTMLInputElement>(null);
+  const excelInputRef = useRef<HTMLInputElement>(null);
+  const downloadExcelTemplate = async () => {
+    setError(null);
+    try {
+      const { data } = await adminApi.downloadProjectScheduleTemplate(projectId, lang);
+      saveBlob(data, `nicon-master-schedule-template-${lang}.xlsx`);
+    } catch (reason) {
+      setError(uiError(reason));
+    }
+  };
   const importMsProject = async (file: File) => {
     setBusy(true);
     setError(null);
@@ -1075,7 +1086,14 @@ export const ProjectMasterSchedule = ({
       setItems(data.items.map(fromItem));
       setCollapsed(new Set());
       setChangeReason((current) =>
-        current.trim() ? current : t("scheduleUx.import.reason", { file: data.sourceName }),
+        current.trim()
+          ? current
+          : t(
+              /.xlsx$/i.test(data.sourceName)
+                ? "scheduleUx.import.excelReason"
+                : "scheduleUx.import.reason",
+              { file: data.sourceName },
+            ),
       );
       toast({
         title: t("scheduleUx.import.done", { count: data.items.length, file: data.sourceName }),
@@ -1098,6 +1116,7 @@ export const ProjectMasterSchedule = ({
     } finally {
       setBusy(false);
       if (importInputRef.current) importInputRef.current.value = "";
+      if (excelInputRef.current) excelInputRef.current.value = "";
     }
   };
 
@@ -1139,6 +1158,32 @@ export const ProjectMasterSchedule = ({
               <FileUp className="mr-1.5 h-4 w-4" aria-hidden />
               {t("scheduleUx.import.action")}
             </Button>
+            <input
+              ref={excelInputRef}
+              type="file"
+              accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+              className="hidden"
+              tabIndex={-1}
+              aria-label={t("scheduleUx.import.excelFile")}
+              data-testid="schedule-import-excel-input"
+              onChange={(event) => {
+                const file = event.target.files?.[0];
+                if (file) void importMsProject(file);
+              }}
+            />
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={busy}
+              aria-describedby="schedule-import-excel-help"
+              onClick={() => excelInputRef.current?.click()}
+            >
+              <FileUp className="mr-1.5 h-4 w-4" aria-hidden />
+              {t("scheduleUx.import.excelAction")}
+            </Button>
+            <Button variant="link" size="sm" onClick={() => void downloadExcelTemplate()}>
+              {t("scheduleUx.import.excelTemplate")}
+            </Button>
             <Button variant="ghost" size="sm" onClick={() => setEditorOpen(false)}>
               {t("scheduleUx.hideEditor")}
             </Button>
@@ -1146,6 +1191,9 @@ export const ProjectMasterSchedule = ({
         </div>
         <p id="schedule-import-help" className="text-xs text-muted-foreground">
           {t("scheduleUx.import.help")}
+        </p>
+        <p id="schedule-import-excel-help" className="text-xs text-muted-foreground">
+          {t("scheduleUx.import.excelHelp")}
         </p>
         <div className="space-y-1.5">
           <Label htmlFor="schedule-change-reason">
