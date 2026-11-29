@@ -39,6 +39,12 @@ public interface IContractService
 
     Task<ContractResponse?> GetAsync(int id, int callerUserId, bool canSeeAll, CancellationToken ct = default);
 
+    /// <summary>
+    /// Adds each contract's project site details (address, type of works, sector, area) for the
+    /// projects the caller may open, the same rule as the contract page. Used by the export.
+    /// </summary>
+    Task IncludeProjectSitesAsync(ContractListResponse list, int callerUserId, CancellationToken ct = default);
+
     Task<IReadOnlyList<ContractSourceLeadResponse>?> GetSourceLeadsAsync(
         int id, int callerUserId, bool canSeeAllContracts, bool canSeeAllLeads, CancellationToken ct = default);
 

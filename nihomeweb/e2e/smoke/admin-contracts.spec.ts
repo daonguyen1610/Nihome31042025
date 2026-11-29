@@ -436,7 +436,7 @@ test("Contract pagination and CSV export use every filtered API page", async ({
 
   const download = page.waitForEvent("download");
   await page
-    .getByRole("button", { name: /Xuất CSV|Export CSV|导出 CSV|CSV エクスポート/i })
+    .getByRole("button", { name: /Xuất Excel|Export Excel|导出 Excel|Excel エクスポート/i })
     .click();
   expect((await download).suggestedFilename()).toMatch(/^contracts-\d{4}-\d{2}-\d{2}\.csv$/);
   expect(exportRequests).toHaveLength(1);

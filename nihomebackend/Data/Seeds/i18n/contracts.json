@@ -144,14 +144,6 @@
     "ja": "予定終了日まで 30 日以内"
   },
   {
-    "key": "contracts.exportCsv",
-    "category": "contracts",
-    "vi": "Xuất CSV",
-    "en": "Export CSV",
-    "zh": "导出 CSV",
-    "ja": "CSV エクスポート"
-  },
-  {
     "key": "contracts.filter.status",
     "category": "contracts",
     "vi": "Trạng thái",

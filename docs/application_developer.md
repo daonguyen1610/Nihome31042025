@@ -1240,7 +1240,10 @@ Downstream là phải trả. List/detail có `sourceTenderId`, `sourceTenderCode
 `sourceTenderName` suy từ `WonOpportunityId` của Tender thắng (nhiều Tender thì
 lấy cái đóng gần nhất). `GET /api/contracts/filter-options` trả đủ lựa chọn owner/
 customer/dự án trong scope; `GET /api/contracts/export-data` dùng cùng bộ lọc,
-sắp xếp, scope trong một truy vấn cho CSV.
+sắp xếp, scope trong một truy vấn cho CSV, rồi gắn `projectSite` (địa chỉ, loại
+hình, ngành nghề kèm tên theo ngôn ngữ, diện tích) cho dự án người gọi mở được
+(`IContractService.IncludeProjectSitesAsync`, cùng luật với trang chi tiết; còn lại
+null). Frontend ghi ngày trong file dạng dd/mm/yyyy.
 
 Phạm vi đọc: không có `crm.contracts.view.all` thì theo owner. Kế toán có
 `crm.contracts.view.upstream.all` và `crm.contracts.view.downstream.all` (chỉ đọc)

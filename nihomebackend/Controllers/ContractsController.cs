@@ -118,12 +118,15 @@ public class ContractsController(
 
         var canSeeAll = await CanListAcrossOwnersAsync(userId.Value, direction, ct);
         canSeeAll = await WidenToRequestedProjectAsync(userId.Value, operationalProjectId, canSeeAll, ct);
-        return Ok(await svc.ListAsync(
+        var result = await svc.ListAsync(
             userId.Value, canSeeAll, status, direction, type, vendorId,
             ownerUserId, customerId, operationalProjectId, search,
             signedFrom, signedTo, endFrom, endTo, valueMin, valueMax,
             page: 1, pageSize: 1, sortBy: sortBy, sortDirection: sortDirection,
-            includeAll: true, ct: ct, overdueOnly: overdueOnly));
+            includeAll: true, ct: ct, overdueOnly: overdueOnly);
+        // NICON feedback row 25: the exported file carries the project's site details.
+        await svc.IncludeProjectSitesAsync(result, userId.Value, ct);
+        return Ok(result);
     }
 
     [HttpGet("filter-options")]

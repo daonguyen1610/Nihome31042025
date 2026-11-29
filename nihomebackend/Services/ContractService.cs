@@ -438,6 +438,41 @@ public class ContractService(
         return response;
     }
 
+    public async Task IncludeProjectSitesAsync(ContractListResponse list, int callerUserId, CancellationToken ct = default)
+    {
+        var projectIds = list.Items.Where(item => item.OperationalProjectId.HasValue)
+            .Select(item => item.OperationalProjectId!.Value).Distinct().ToList();
+        if (projectIds.Count == 0) return;
+        var openable = new List<int>();
+        foreach (var projectId in projectIds)
+            if (await CanViewProjectAsync(callerUserId, projectId, ct)) openable.Add(projectId);
+        if (openable.Count == 0) return;
+
+        var sites = await db.OperationalProjects.AsNoTracking()
+            .Where(project => openable.Contains(project.Id))
+            .Select(project => new
+            {
+                project.Id,
+                project.SiteAddress,
+                project.ConstructionKind,
+                project.BusinessSectorCode,
+                project.SiteAreaM2,
+            })
+            .ToDictionaryAsync(project => project.Id, ct);
+        var lang = requestLanguage?.Lang ?? "vi";
+        var sectorNames = new Dictionary<string, string?>();
+        foreach (var code in sites.Values.Select(site => site.BusinessSectorCode).OfType<string>().Distinct())
+            sectorNames[code] = await BusinessSectors.NameAsync(db, code, lang, ct);
+
+        foreach (var item in list.Items)
+        {
+            if (item.OperationalProjectId is not { } projectId || !sites.TryGetValue(projectId, out var site)) continue;
+            item.ProjectSite = new ContractProjectSiteResponse(site.SiteAddress, site.ConstructionKind,
+                site.BusinessSectorCode, site.SiteAreaM2,
+                site.BusinessSectorCode is null ? null : sectorNames[site.BusinessSectorCode]);
+        }
+    }
+
     /// <summary>
     /// Site details link to the project's page, so they follow who may open that page. This is a
     /// different question from who may read the contract (CanViewOperationalProjectAsync), which

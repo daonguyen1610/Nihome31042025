@@ -193,7 +193,11 @@ const toIsoTimestamp = (value: string): string | null => {
   return Number.isNaN(d.getTime()) ? null : d.toISOString();
 };
 
-const formatDate = (value: string | null | undefined, locale: string): string => {
+const formatDate = (
+  value: string | null | undefined,
+  locale: string,
+  style: Intl.DateTimeFormatOptions = { dateStyle: "medium" },
+): string => {
   if (!value) return "—";
   // Backend returns bare `YYYY-MM-DDTHH:mm:ss` (no Z). Constructing a JS Date
   // then reading `.getUTCDate()` would fold the local-timezone conversion in
@@ -206,8 +210,17 @@ const formatDate = (value: string | null | undefined, locale: string): string =>
   const parsed = new Date(Date.UTC(yyyy, mm - 1, dd));
   return Number.isNaN(parsed.getTime())
     ? iso
-    : formatDateInZone(parsed, locale, { dateStyle: "medium", timeZone: "UTC" });
+    : formatDateInZone(parsed, locale, { ...style, timeZone: "UTC" });
 };
+
+// Exported files use dd/mm/yyyy (PRD v2 section 9), empty when there is no date.
+const EXPORT_DATE: Intl.DateTimeFormatOptions = {
+  day: "2-digit",
+  month: "2-digit",
+  year: "numeric",
+};
+const exportDate = (value: string | null | undefined, locale: string): string =>
+  value ? formatDate(value, locale, EXPORT_DATE) : "";
 
 const getDeadlineState = (contract: ContractResponse): "overdue" | "endingSoon" | null => {
   if (contract.status !== "InProgress" || !contract.endDate) return null;
@@ -1123,6 +1136,27 @@ const Contracts = ({ mode = "all" }: ContractsProps) => {
             header: t("contracts.field.operationalProject"),
             value: (r) => r.operationalProjectCode ?? "",
           },
+          // The project's site details (NICON feedback row 25), for projects the user may open.
+          {
+            header: t("operationalProjects.field.siteAddress"),
+            value: (r) => r.projectSite?.siteAddress ?? "",
+          },
+          {
+            header: t("operationalProjects.field.constructionKind"),
+            value: (r) =>
+              r.projectSite?.constructionKind
+                ? t(`operationalProjects.constructionKind.${r.projectSite.constructionKind}`)
+                : "",
+          },
+          {
+            header: t("operationalProjects.field.businessSector"),
+            value: (r) =>
+              r.projectSite?.businessSectorName ?? r.projectSite?.businessSectorCode ?? "",
+          },
+          {
+            header: t("operationalProjects.field.siteArea"),
+            value: (r) => r.projectSite?.siteAreaM2 ?? "",
+          },
           {
             header: t("contracts.field.direction"),
             value: (r) => t(`contracts.direction.${r.direction}`),
@@ -1133,9 +1167,9 @@ const Contracts = ({ mode = "all" }: ContractsProps) => {
             value: (r) => r.vendorName ?? r.customerName ?? "",
           },
           { header: t("contracts.field.status"), value: (r) => t(`contracts.status.${r.status}`) },
-          { header: t("contracts.field.signedDate"), value: (r) => r.signedDate ?? "" },
-          { header: t("contracts.field.startDate"), value: (r) => r.startDate ?? "" },
-          { header: t("contracts.field.endDate"), value: (r) => r.endDate ?? "" },
+          { header: t("contracts.field.signedDate"), value: (r) => exportDate(r.signedDate, lang) },
+          { header: t("contracts.field.startDate"), value: (r) => exportDate(r.startDate, lang) },
+          { header: t("contracts.field.endDate"), value: (r) => exportDate(r.endDate, lang) },
           { header: t("contracts.field.originalValue"), value: "value" },
           { header: t("contracts.field.approvedVoTotal"), value: "approvedVoTotal" },
           { header: t("contracts.field.currentValue"), value: "currentValue" },
@@ -1145,7 +1179,7 @@ const Contracts = ({ mode = "all" }: ContractsProps) => {
                 ? "contracts.input.nextPaymentDueDate"
                 : "contracts.field.nextPaymentDueDate",
             ),
-            value: (r) => r.nextPaymentDueDate ?? "",
+            value: (r) => exportDate(r.nextPaymentDueDate, lang),
           },
           {
             header: t(
@@ -1223,7 +1257,7 @@ const Contracts = ({ mode = "all" }: ContractsProps) => {
                 <Download />
                 {exporting
                   ? t("contracts.exportProgress", exportProgress)
-                  : t("contracts.exportCsv")}
+                  : t("common.exportExcel")}
               </Button>
               {canManageMaster && (
                 <Button onClick={openCreate}>

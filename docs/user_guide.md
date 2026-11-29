@@ -511,6 +511,7 @@ Nếu chưa có bảng đơn giá nào đang áp dụng, form hiển thị ba b�
 4. Thành tiền = định mức/m² × đơn giá × (1 + % hao hụt / 100).
 5. Trong phiên bản Nháp có thể thêm, sửa, xóa từng dòng; tổng tự tính lại.
 6. Duyệt phiên bản. Các phiên bản đã duyệt không được chồng thời gian hiệu lực. Phiên bản Đã duyệt, Từ chối, Ngừng áp dụng chỉ xem.
+7. **Xuất Excel** trên bảng dòng của phiên bản đang xem tải các dòng định mức và đơn giá (mã, tên, đơn vị, định mức/m², đơn giá, % hao hụt, thành tiền/m²) ở mọi trạng thái.
 
 Bảng đơn giá cũ (chưa cấu hình trường) có thể chọn nhiều bảng để xóa vĩnh viễn, mất mọi phiên bản và dòng. Bảng đã được báo giá dùng thì không xóa được; bảng không xóa được vẫn được chọn và có lý do kèm theo.
 
@@ -655,7 +656,7 @@ Phần xem trước hiện tối đa 10 nguồn gần nhất; tổng tính mọi
 
 Hợp đồng nguồn phải là hợp đồng đầu ra có ngày ký, ở Đã ký, Đang thực hiện, Tạm dừng hoặc Hoàn thành; không cần chờ hết hạn, và một hợp đồng có thể có nhiều lần tiếp nối. Chọn Tái ký hoặc Kinh doanh mới, nhập lý do (1–2.000 ký tự). Cơ hội tiếp nối bắt đầu ở Tiếp cận. Hợp đồng mới không chép ngày ký, thanh toán, VO, QS, tệp đã ký, email nhắc hay lịch sử chăm sóc của hợp đồng cũ, và không dùng lại ngầm báo giá cũ. Khách hàng giữ nguyên; chọn dự án của khách đó hoặc tạo mới. Hợp đồng mới là Bản nháp riêng; hợp đồng nguồn không đổi. Nếu nguồn thay đổi trước khi lưu, dùng **Cập nhật hợp đồng nguồn** rồi lưu lại; dữ liệu đã nhập vẫn giữ. Cơ hội Thua không tạo được hợp đồng; khách quay lại thì tạo Cơ hội mới. Hợp đồng và Cơ hội tiếp nối không xóa vĩnh viễn được. Đổi điều khoản của hợp đồng đang có thì dùng phụ lục. Nếu Cơ hội đến từ gói thầu trúng, mục Nguồn của hợp đồng hiện mã và tên gói thầu.
 
-**Danh sách và tổng hợp.** Sổ hợp đồng lọc theo dự án, khách hàng, trạng thái, chiều, loại, khoảng ngày ký, khoảng giá trị; sắp theo số, ngày ký, ngày kết thúc, giá trị, cập nhật cuối. Xuất CSV gồm mọi dòng khớp bộ lọc trên tất cả các trang. Trang Dự án hiện giá trị hiện tại của hợp đồng đầu ra và đầu vào (không tính hợp đồng hủy, có cộng VO đã duyệt) và tiến độ thanh toán (tiền đợt đã thanh toán / tổng tiền các đợt), bấm vào để xem chi tiết. Xem tổng hợp theo quyền dự án; mở chi tiết hợp đồng cần thêm quyền hợp đồng.
+**Danh sách và tổng hợp.** Sổ hợp đồng lọc theo dự án, khách hàng, trạng thái, chiều, loại, khoảng ngày ký, khoảng giá trị; sắp theo số, ngày ký, ngày kết thúc, giá trị, cập nhật cuối. **Xuất Excel** gồm mọi dòng khớp bộ lọc trên tất cả các trang, ngày dạng dd/mm/yyyy, kèm bốn cột thông tin công trình của dự án (địa chỉ, loại hình, ngành nghề, diện tích) với dự án bạn được xem. Trang Dự án hiện giá trị hiện tại của hợp đồng đầu ra và đầu vào (không tính hợp đồng hủy, có cộng VO đã duyệt) và tiến độ thanh toán (tiền đợt đã thanh toán / tổng tiền các đợt), bấm vào để xem chi tiết. Xem tổng hợp theo quyền dự án; mở chi tiết hợp đồng cần thêm quyền hợp đồng.
 
 **Kế toán** chỉnh lịch thu/chi, kế toán phụ trách, trạng thái đề nghị và ngày thu/chi thực tế. Không sửa được thông tin chính, trạng thái pháp lý, tài liệu, VO, trừ khi có thêm quyền CRM tương ứng.
 
