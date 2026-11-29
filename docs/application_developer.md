@@ -1409,7 +1409,7 @@ website hay `DesignProject`. Route `/api/operational-projects` (và `/api/v1`):
 | Method | Path (tương đối) | Permission | Mục đích |
 |---|---|---|---|
 | `GET` | `/`, `/{id}`, `/{id}/timeline` | `operations.projects.view` | List theo scope; chi tiết (ETag); mốc thanh toán của các hợp đồng (chỉ đọc) |
-| `GET`/`POST`/`PUT` | `/code-suggestion`, `/`, `/{id}` | `operations.projects.manage` | Mã đề xuất; tạo dự án Planning (`PJ-YYYY-NNNN` hoặc `code` tuỳ chọn); sửa metadata/vòng đời (không sửa mã) |
+| `GET`/`POST`/`PUT` | `/code-suggestion`, `/`, `/{id}` | `operations.projects.manage` | Mã đề xuất; tạo dự án Planning (`PJ-YYYY-NNNN` hoặc `code` tuỳ chọn); sửa metadata/vòng đời (không sửa mã). Đổi `customerId` bị chặn `OPERATIONAL_PROJECT_CUSTOMER_IN_USE` (tham số `opportunities`, `quotes`, `tenders`, `contracts`, `designs`) khi dự án đã có các bản ghi đó |
 | `PATCH`/`POST` | `/{id}/code`, `/{id}/code/drive-retry` | `operations.projects.rename` | Đổi mã kèm lý do và lịch sử; thử lại đổi tên thư mục Drive |
 | `DELETE` | `/{id}` | `operations.projects.manage` | Theo [mục 7](#7-xoá-vĩnh-viễn-aggregate-permanent-aggregate-deletion) |
 | `GET` | `/{id}/team/history` | xem dự án | Sự kiện đội ngũ và lịch sử đổi mã |
