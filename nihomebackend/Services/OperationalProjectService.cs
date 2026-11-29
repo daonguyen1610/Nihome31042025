@@ -622,14 +622,17 @@ public class OperationalProjectService(
         var quotes = await db.Quotes.CountAsync(item => item.OperationalProjectId == projectId, ct);
         var contracts = await db.Contracts.CountAsync(item => item.OperationalProjectId == projectId, ct);
         var designs = await db.DesignProjects.CountAsync(item => item.OperationalProjectId == projectId, ct);
-        if (opportunities + quotes + contracts + designs == 0) return;
+        // A tender keeps the customer it was opened for; moving the project would strand it.
+        var tenders = await db.Tenders.CountAsync(item => item.OperationalProjectId == projectId, ct);
+        if (opportunities + quotes + contracts + designs + tenders == 0) return;
         throw new OperationalProjectOperationException(
-            $"Chưa đổi được khách hàng vì dự án đã có {opportunities} cơ hội, {quotes} báo giá, {contracts} hợp đồng, {designs} hồ sơ thiết kế của khách hàng hiện tại. Nếu chỉ nhập sai tên khách hàng, hãy sửa tên tại Quản lý Khách hàng. Nếu đúng là khách hàng khác, hãy xử lý các bản ghi trên (mở từ trang chi tiết dự án) rồi đổi lại.",
+            $"Chưa đổi được khách hàng vì dự án đã có {opportunities} cơ hội, {quotes} báo giá, {tenders} gói thầu, {contracts} hợp đồng, {designs} hồ sơ thiết kế của khách hàng hiện tại. Nếu chỉ nhập sai tên khách hàng, hãy sửa tên tại Quản lý Khách hàng. Nếu đúng là khách hàng khác, hãy xử lý các bản ghi trên (mở từ trang chi tiết dự án) rồi đổi lại.",
             "OPERATIONAL_PROJECT_CUSTOMER_IN_USE",
             new Dictionary<string, object>
             {
                 ["opportunities"] = opportunities,
                 ["quotes"] = quotes,
+                ["tenders"] = tenders,
                 ["contracts"] = contracts,
                 ["designs"] = designs,
             });

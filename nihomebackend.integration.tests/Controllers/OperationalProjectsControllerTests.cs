@@ -192,6 +192,51 @@ public class OperationalProjectsControllerTests : IntegrationTestBase
         error.GetProperty("params").GetProperty("contracts").GetInt32().Should().Be(1);
     }
 
+    // NICON feedback row 35: a tender keeps the customer it was opened for, so a project that
+    // already has one cannot silently move to another customer and strand it.
+    [Fact]
+    public async Task CustomerOfAProject_IsKept_WhenATenderOfThatCustomerHangsOffIt()
+    {
+        await AuthTestHelper.AuthenticateAsync(
+            Client,
+            client => AuthTestHelper.LoginAsRoleAsync(client, "SUPER_ADMIN"));
+        var tenderCustomer = await CreateCustomerAsync("Chủ đầu tư gói thầu");
+        var otherCustomer = await CreateCustomerAsync("Khách hàng khác");
+        var created = await ReadJsonAsync(await Client.PostAsJsonAsync("/api/operational-projects", new
+        {
+            name = $"Nhà xưởng dự thầu {Guid.NewGuid():N}",
+            customerId = tenderCustomer,
+        }));
+        var id = created.GetProperty("id").GetInt32();
+        var tender = await Client.PostAsJsonAsync("/api/tenders", new
+        {
+            name = "Gói thầu xây dựng nhà xưởng",
+            customerId = tenderCustomer,
+            operationalProjectId = id,
+            invitationReceivedAt = DateTime.UtcNow.AddDays(-1),
+            invitationSource = "Cổng đấu thầu quốc gia",
+            submissionDeadline = DateTime.UtcNow.AddDays(20),
+        });
+        tender.StatusCode.Should().Be(HttpStatusCode.Created, await tender.Content.ReadAsStringAsync());
+
+        var refused = await Client.PutAsJsonAsync($"/api/operational-projects/{id}", new
+        {
+            name = created.GetProperty("name").GetString(),
+            customerId = otherCustomer,
+            projectManagerUserId = created.GetProperty("projectManagerUserId").GetInt32(),
+            status = "Planning",
+            rowVersion = created.GetProperty("rowVersion").GetString(),
+        });
+
+        refused.StatusCode.Should().Be(HttpStatusCode.BadRequest, await refused.Content.ReadAsStringAsync());
+        var error = await ReadJsonAsync(refused);
+        error.GetProperty("code").GetString().Should().Be("OPERATIONAL_PROJECT_CUSTOMER_IN_USE");
+        error.GetProperty("params").GetProperty("tenders").GetInt32().Should().Be(1);
+        error.GetProperty("message").GetString().Should().Contain("1 gói thầu");
+        var current = await ReadJsonAsync(await Client.GetAsync($"/api/operational-projects/{id}"));
+        current.GetProperty("customerId").GetInt32().Should().Be(tenderCustomer);
+    }
+
     [Fact]
     public async Task SuperAdmin_CanChooseCodeOnlyDuringCreation_AndDuplicateIsRejected()
     {
