@@ -172,4 +172,108 @@ public sealed class PeopleDirectoryControllerTests(NihomeWebApplicationFactory f
             await WithDbAsync(async db => { (await db.RoleGroups.FindAsync(groupId))!.IsActive = true; await db.SaveChangesAsync(); });
         }
     }
+
+    // NICON feedback rows 20 and 28: the people who assign work (Sales Manager on a project,
+    // Sales on a survey, PM, Design Manager…) could not open the staff list because it needed
+    // the user-administration right.
+    [Theory]
+    [InlineData("SALE")]
+    [InlineData("SALES_MANAGER")]
+    [InlineData("PM")]
+    [InlineData("DESIGN_MANAGER")]
+    [InlineData("LEGAL_OFFICER")]
+    [InlineData("ACCOUNTANT")]
+    [InlineData("SITE_COMMANDER")]
+    public async Task Directory_ListsActiveColleagues_ForBusinessRolesWithoutUserAdministration(string roleCode)
+    {
+        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, roleCode));
+        (await Client.GetAsync("/api/users")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+
+        var response = await Client.GetAsync("/api/users/directory");
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK, await response.Content.ReadAsStringAsync());
+        var body = await ReadJsonAsync(response);
+        var items = body.GetProperty("items").EnumerateArray().ToList();
+        items.Should().Contain(item => item.GetProperty("role").GetString() == "PM");
+        items.Should().NotContain(item => item.GetProperty("role").GetString() == "USER",
+            "website accounts are customers, not staff");
+        foreach (var item in items)
+        {
+            item.TryGetProperty("phoneNumber", out _).Should().BeFalse("the picker never needs a phone number");
+            item.GetProperty("fullName").ValueKind.Should().NotBe(System.Text.Json.JsonValueKind.Undefined);
+        }
+    }
+
+    [Fact]
+    public async Task Directory_FlagsPeopleWhoLeft_FiltersByRole_AndPages()
+    {
+        var inactiveId = await WithDbAsync(async db =>
+        {
+            var role = await db.Roles.SingleAsync(item => item.Code == "ACCOUNTANT");
+            var user = new ApplicationUser
+            {
+                PhoneNumber = $"097{Random.Shared.Next(1_000_000, 9_999_999)}",
+                Email = $"nghi-viec-{Guid.NewGuid():N}@nicon.vn",
+                FullName = "Kế toán đã nghỉ việc",
+                RoleEntityId = role.Id,
+                Role = UserRole.USER,
+                IsActive = false,
+            };
+            db.Users.Add(user);
+            await db.SaveChangesAsync();
+            return user.Id;
+        });
+        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "PM"));
+
+        var body = await ReadJsonAsync(await Client.GetAsync("/api/users/directory?role=ACCOUNTANT"));
+
+        var items = body.GetProperty("items").EnumerateArray().ToList();
+        items.Should().OnlyContain(item => item.GetProperty("role").GetString() == "ACCOUNTANT");
+        // A picker still names whoever left; assigning them anew is refused by each write path.
+        items.Single(item => item.GetProperty("id").GetInt32() == inactiveId)
+            .GetProperty("isActive").GetBoolean().Should().BeFalse();
+        items.Should().Contain(item => item.GetProperty("isActive").GetBoolean());
+
+        var all = await ReadJsonAsync(await Client.GetAsync("/api/users/directory?take=1000"));
+        var total = all.GetProperty("total").GetInt32();
+        all.GetProperty("items").GetArrayLength().Should().Be(Math.Min(total, 100), "a page holds at most 100 people");
+        var second = await ReadJsonAsync(await Client.GetAsync("/api/users/directory?skip=1&take=1"));
+        second.GetProperty("items")[0].GetProperty("id").GetInt32()
+            .Should().Be(all.GetProperty("items")[1].GetProperty("id").GetInt32());
+    }
+
+    [Fact]
+    public async Task Directory_IsRefused_ToWebsiteAccounts_AndWhenTheRightIsRevoked()
+    {
+        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "USER"));
+        (await Client.GetAsync("/api/users/directory")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+
+        var revoked = await WithDbAsync(async db =>
+        {
+            var grant = await db.RolePermissions.SingleAsync(item => item.Role.Code == "WAREHOUSE" &&
+                item.Permission.Module == "people.directory" && item.Permission.Action == "view");
+            db.RolePermissions.Remove(grant);
+            await db.SaveChangesAsync();
+            return grant;
+        });
+        try
+        {
+            using var client = Factory.CreateClient();
+            await AuthTestHelper.AuthenticateAsync(client, c => AuthTestHelper.LoginAsRoleAsync(c, "WAREHOUSE"));
+            (await client.GetAsync("/api/users/directory")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        }
+        finally
+        {
+            await WithDbAsync(async db =>
+            {
+                db.RolePermissions.Add(new NihomeBackend.Models.Rbac.RolePermission
+                {
+                    RoleId = revoked.RoleId,
+                    PermissionId = revoked.PermissionId,
+                    CreatedAt = DateTime.UtcNow,
+                });
+                await db.SaveChangesAsync();
+            });
+        }
+    }
 }

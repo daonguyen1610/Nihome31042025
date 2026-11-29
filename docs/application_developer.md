@@ -2814,6 +2814,14 @@ Ranh giới import:
   `useDebouncedValue`, `useRequestGuard` bỏ response cũ). `collectLookupPages` chỉ dùng
   cho option tham chiếu: đi hết trang server, nhận `total`/`totalCount`, từ chối kết quả
   thiếu.
+- Ô chọn người lấy danh bạ qua `adminApi.getPeopleDirectory()` →
+  `GET /api/users/directory?role=&skip=&take=` (tối đa 100/trang, sắp theo tên), quyền
+  `people.directory.view`, không dùng `GET /api/users` (`users.view` là quyền quản trị
+  người dùng). Kết quả có tên, email, vai trò, phòng ban, `isActive`; không có số điện
+  thoại; không gồm tài khoản website (`USER`). Người đã nghỉ vẫn có trong danh bạ với
+  `isActive = false` để hiện tên ở phân công cũ; API ghi từng màn vẫn từ chối giao mới.
+  Quyền được cấp một lần (`RbacSeeder.GrantPeopleDirectoryToBusinessRoles`) cho mọi vai
+  trò nghiệp vụ và mẫu quyền nhóm phòng ban; quản trị viên thu hồi thì giữ nguyên.
 - Link tài liệu không chèn thẳng vào anchor: qua `src/lib/url.ts` (chỉ nhận đường dẫn
   bắt đầu một `/` hoặc URL HTTP(S)).
 - Xuất CSV qua `src/lib/exportCsv.ts` và `AdminExportButton.tsx` (UTF-8 BOM, vô hiệu hoá

@@ -77,7 +77,7 @@ import {
   type HandoverStatus,
   type TransitionHandoverStatusRequest,
   type UpdateHandoverRecordRequest,
-  type UserListItemResponse,
+  type UserDirectoryItemResponse,
 } from "@/services/adminApi";
 import {
   formatDate as formatDateInZone,
@@ -148,7 +148,7 @@ export function HandoverRecordsPanel({
   const emptyValue = t("common.noData");
 
   const [projects, setProjects] = useState<DesignProjectListItemResponse[]>([]);
-  const [users, setUsers] = useState<UserListItemResponse[]>([]);
+  const [users, setUsers] = useState<UserDirectoryItemResponse[]>([]);
   const projectId = designProjectId ?? undefined;
   const [responsibleUserId, setResponsibleUserId] = useState<number | undefined>();
   const [status, setStatus] = useState<HandoverStatus | "">("");

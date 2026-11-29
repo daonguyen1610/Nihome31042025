@@ -32,6 +32,31 @@ public class UserDetailResponse : UserListItemResponse
     public int RefreshTokenCount { get; set; }
 }
 
+/// <summary>
+/// One active colleague in the staff directory used by people pickers. It carries
+/// what a picker shows and searches by (name, email, role, department) and never
+/// the phone number or account details kept for user administration.
+/// </summary>
+public class UserDirectoryItemResponse
+{
+    public int Id { get; set; }
+    public string? FullName { get; set; }
+    public string? Email { get; set; }
+    public string Role { get; set; } = string.Empty;
+    public int? RoleId { get; set; }
+    public string? RoleName { get; set; }
+    public string? RoleLabelKey { get; set; }
+    public int? DepartmentId { get; set; }
+    public string? DepartmentLabelKey { get; set; }
+    public bool IsActive { get; set; }
+}
+
+public class UserDirectoryResponse
+{
+    public List<UserDirectoryItemResponse> Items { get; set; } = [];
+    public int Total { get; set; }
+}
+
 public class UserListResponse
 {
     public List<UserListItemResponse> Items { get; set; } = [];

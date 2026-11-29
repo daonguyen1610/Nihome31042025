@@ -95,6 +95,50 @@ public class UserService(AppDbContext db, PasswordService passwordService, INoti
         return new UserListResponse { Items = items, Total = total };
     }
 
+    /// <summary>
+    /// Staff accounts for people pickers, one page at a time, optionally of one role.
+    /// People who have left stay listed with <c>IsActive = false</c> so a picker can still
+    /// name whoever was assigned before; each write path refuses assigning them anew.
+    /// Website accounts (role USER) are not staff and are left out.
+    /// </summary>
+    public async Task<UserDirectoryResponse> GetDirectoryAsync(
+        int skip, int take, string? role, CancellationToken ct = default)
+    {
+        skip = Math.Max(0, skip);
+        take = take <= 0 ? DefaultTake : Math.Min(take, MaxTake);
+        var websiteRole = SystemRoleCodes.User;
+        var query = db.Users.AsNoTracking().Where(user => user.RoleEntity != null
+            ? user.RoleEntity.Code != websiteRole
+            : user.Role != UserRole.USER);
+        if (!string.IsNullOrWhiteSpace(role))
+        {
+            var code = role.Trim();
+            query = query.Where(user => user.RoleEntity != null && user.RoleEntity.Code == code);
+        }
+
+        var total = await query.CountAsync(ct);
+        var items = await query
+            .OrderBy(user => user.FullName ?? user.Email)
+            .ThenBy(user => user.Id)
+            .Skip(skip)
+            .Take(take)
+            .Select(user => new UserDirectoryItemResponse
+            {
+                Id = user.Id,
+                FullName = user.FullName,
+                Email = user.Email,
+                Role = user.RoleEntity != null ? user.RoleEntity.Code : user.Role.ToString(),
+                RoleId = user.RoleEntityId,
+                RoleName = user.RoleEntity != null ? user.RoleEntity.Name : null,
+                RoleLabelKey = user.RoleEntity != null ? user.RoleEntity.LabelKey : null,
+                DepartmentId = user.Department != null && user.Department.IsActive ? user.DepartmentRoleGroupId : null,
+                DepartmentLabelKey = user.Department != null && user.Department.IsActive ? user.Department.LabelKey : null,
+                IsActive = user.IsActive,
+            })
+            .ToListAsync(ct);
+        return new UserDirectoryResponse { Items = items, Total = total };
+    }
+
     public async Task<UserDetailResponse?> GetByIdAsync(int id)
     {
         var user = await db.Users

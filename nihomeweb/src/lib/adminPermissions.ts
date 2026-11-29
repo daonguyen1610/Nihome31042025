@@ -182,6 +182,8 @@ export const ADMIN_PERMS = {
   activityLog: "system.audit.view",
   users: "users.view",
   usersManage: "users.manage",
+  /** Staff directory behind people pickers; separate from user administration. */
+  peopleDirectory: "people.directory.view",
   rbacRoles: "rbac.roles.view",
   rbacRolesManage: "rbac.roles.manage",
   masterData: "master-data.view",

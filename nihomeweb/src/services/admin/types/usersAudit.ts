@@ -27,6 +27,14 @@ export interface UserListResponse {
   total: number;
 }
 
+/** One person in the staff directory behind people pickers; no phone or account details. */
+export type UserDirectoryItemResponse = Omit<UserListItemResponse, "phoneNumber" | "avatarUrl">;
+
+export interface UserDirectoryResponse {
+  items: UserDirectoryItemResponse[];
+  total: number;
+}
+
 export interface CreateUserRequest {
   phoneNumber: string;
   fullName: string;

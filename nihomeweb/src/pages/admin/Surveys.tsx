@@ -198,7 +198,7 @@ const AdminSurveys = () => {
   const { has } = usePermissions();
   const navigate = useNavigate();
   const canManage = has(ADMIN_PERMS.surveysManage);
-  const canPickSurveyor = has(ADMIN_PERMS.users);
+  const canPickSurveyor = has(ADMIN_PERMS.peopleDirectory);
 
   // list state
   const [rows, setRows] = useState<SurveyListItemResponse[]>([]);
