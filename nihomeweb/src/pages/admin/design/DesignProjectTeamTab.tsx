@@ -2295,6 +2295,26 @@ export const OperationalProjectTeamPanel = ({
                 placeholder={t("designProjects.team.field.assignee")}
                 options={[...activeMembers.map((member) => projectMemberOption(member, t))]}
               />
+              {/* NICON (19/11, answer 3): work goes to people on the project team; anyone else
+                  joins the team first. Say so instead of leaving a short list unexplained. */}
+              <p className="mt-1 text-xs text-muted-foreground">
+                {t("designProjects.team.assignment.membersOnlyHint")}
+              </p>
+              {team?.canManage && (
+                <Button
+                  type="button"
+                  variant="link"
+                  size="sm"
+                  className="h-auto px-0 text-xs"
+                  onClick={() => {
+                    setAssignmentDialog(null);
+                    openAddMember();
+                  }}
+                >
+                  <Plus className="mr-1 h-3.5 w-3.5" />
+                  {t("designProjects.team.action.addMember")}
+                </Button>
+              )}
             </FieldScope>
             <FieldScope>
               <Label>{t("designProjects.team.field.assignmentManager")}</Label>
