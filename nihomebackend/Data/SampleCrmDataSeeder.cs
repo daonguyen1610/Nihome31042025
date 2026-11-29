@@ -4008,9 +4008,45 @@ public static class SampleCrmDataSeeder
         }
 
         db.SaveChanges();
+        FillSampleProjectSites(db);
 
         // Link some opportunities, quotes, and contracts to operational projects
         LinkOperationalProjectRelationships(db, owner);
+    }
+
+    /// <summary>
+    /// Site details NICON keeps for every project (feedback row 27), so the demo shows them on the
+    /// project, the contract form and the contract export. Also fills older demo databases, but only
+    /// sample projects that still have none of the four values: anything a user entered stays.
+    /// </summary>
+    internal static readonly IReadOnlyDictionary<string, (string Address, ProjectConstructionKind Kind, string Sector, decimal AreaM2)>
+        SampleProjectSites = new Dictionary<string, (string, ProjectConstructionKind, string, decimal)>
+        {
+            ["PJ-SAMPLE-001"] = ("Số 18 ngõ 45 Trần Duy Hưng, Cầu Giấy, Hà Nội", ProjectConstructionKind.NewBuild, "real-estate-housing", 120m),
+            ["PJ-SAMPLE-002"] = ("Số 7 Lê Văn Sỹ, Phường 13, Quận 3, TP. Hồ Chí Minh", ProjectConstructionKind.Renovation, "real-estate-housing", 95m),
+            ["PJ-SAMPLE-003"] = ("Lô C2, KCN Quế Võ, Bắc Ninh", ProjectConstructionKind.NewBuild, "textile-garment", 12500m),
+            ["PJ-SAMPLE-004"] = ("252 Nguyễn Thị Minh Khai, Quận 3, TP. Hồ Chí Minh", ProjectConstructionKind.Renovation, "wood-furniture", 450m),
+            ["PJ-SAMPLE-005"] = ("Số 9 Nguyễn Văn Linh, Hải Châu, Đà Nẵng", ProjectConstructionKind.Renovation, "consumer-goods", 800m),
+            ["PJ-SAMPLE-RFQ"] = ("Lô CN5, KCN Quang Minh, Mê Linh, Hà Nội", ProjectConstructionKind.NewBuild, "metal-machining", 6800m),
+        };
+
+    internal static void FillSampleProjectSites(AppDbContext db)
+    {
+        var codes = SampleProjectSites.Keys.ToList();
+        var projects = db.OperationalProjects
+            .Where(project => codes.Contains(project.Code) && project.SiteAddress == null &&
+                project.ConstructionKind == null && project.BusinessSectorCode == null && project.SiteAreaM2 == null)
+            .ToList();
+        if (projects.Count == 0) return;
+        foreach (var project in projects)
+        {
+            var site = SampleProjectSites[project.Code];
+            project.SiteAddress = site.Address;
+            project.ConstructionKind = site.Kind;
+            project.BusinessSectorCode = site.Sector;
+            project.SiteAreaM2 = site.AreaM2;
+        }
+        db.SaveChanges();
     }
 
     private static void LinkOperationalProjectRelationships(AppDbContext db, ApplicationUser owner)
