@@ -150,6 +150,7 @@
   {"key":"designProjects.team.endedMembers","category":"designProjects","vi":"Thành viên đã kết thúc","en":"Ended members","zh":"已结束成员","ja":"終了メンバー"},
   {"key":"designProjects.team.value.none","category":"designProjects","vi":"Không có","en":"None","zh":"无","ja":"なし"},
   {"key":"designProjects.team.action.addMember","category":"designProjects","vi":"Thêm thành viên","en":"Add member","zh":"添加成员","ja":"メンバーを追加"},
+  {"key":"designProjects.team.assignment.membersOnlyHint","category":"designProjects","vi":"Chỉ giao được cho thành viên đang có trong đội dự án. Người chưa có trong đội: thêm vào đội trước (gõ tên để tìm), hoặc nhờ trưởng bộ phận của họ phân người.","en":"Work can only go to current members of the project team. For anyone else, add them to the team first (type a name to search) or ask their department head to assign someone.","zh":"只能分配给项目团队的现有成员。不在团队中的人员，请先将其加入团队（输入姓名搜索），或请其部门负责人安排人员。","ja":"担当者はプロジェクトチームの現メンバーから選びます。チーム外の人は先にチームへ追加する（名前で検索）か、所属部署の責任者に担当者の割り当てを依頼してください。"},
   {"key":"designProjects.team.action.permissions","category":"designProjects","vi":"Phân quyền hồ sơ","en":"Dossier permissions","zh":"档案权限","ja":"図面権限"},
   {"key":"designProjects.team.action.savePermissions","category":"designProjects","vi":"Lưu quyền","en":"Save permissions","zh":"保存权限","ja":"権限を保存"},
   {"key":"designProjects.team.action.editMember","category":"designProjects","vi":"Chỉnh sửa thành viên","en":"Edit member","zh":"编辑成员","ja":"メンバーを編集"},
