@@ -24,6 +24,8 @@ import {
   XCircle,
 } from "lucide-react";
 import AdminLayout from "@/components/layout/AdminLayout";
+import AdminExportButton from "@/components/admin/AdminExportButton";
+import { createCsvFilename, downloadCsv } from "@/lib/exportCsv";
 import { readQuoteReturnTo } from "@/lib/quoteCatalogSetup";
 import { BulkActionBar } from "@/components/admin/BulkActionBar";
 import { MaterialRatesNav } from "@/components/admin/MaterialRatesNav";
@@ -693,6 +695,26 @@ const AdminMaterialRates = () => {
 
   const canEditLines = canManage && selectedRevision?.status === "Draft";
 
+  // NICON feedback row 26: every CRM list exports to Excel, including the rates of a version.
+  const exportRevisionLines = () => {
+    if (!selectedRevision) return;
+    downloadCsv({
+      filename: createCsvFilename(
+        `material-rates-${selectedRevision.catalogCode}-v${selectedRevision.version}`,
+      ),
+      columns: [
+        { header: t("materialRates.field.materialCode"), value: "materialCode" },
+        { header: t("materialRates.field.materialName"), value: "materialName" },
+        { header: t("materialRates.field.unit"), value: "unit" },
+        { header: t("materialRates.field.normPerSqm"), value: "normPerSqm" },
+        { header: t("materialRates.field.unitRate"), value: "unitRate" },
+        { header: t("materialRates.field.wastePercent"), value: "wastePercent" },
+        { header: t("materialRates.field.amountPerSqm"), value: "amountPerSqm" },
+      ],
+      rows: selectedRevision.lines,
+    });
+  };
+
   const completedSteps = [
     Boolean(selectedCatalog),
     Boolean(selectedRevision),
@@ -1332,6 +1354,9 @@ const AdminMaterialRates = () => {
                             </p>
                           ) : (
                             <>
+                              <div className="flex justify-end">
+                                <AdminExportButton onClick={exportRevisionLines} />
+                              </div>
                               <div className="hidden overflow-x-auto md:block">
                                 <table className="w-full min-w-[540px] divide-y text-sm">
                                   <thead className="bg-muted/40 text-xs text-muted-foreground">

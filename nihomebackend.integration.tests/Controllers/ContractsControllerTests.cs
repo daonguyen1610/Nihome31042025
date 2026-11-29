@@ -149,6 +149,59 @@ public class ContractsControllerTests : IntegrationTestBase
     }
 
     [Fact]
+    public async Task Export_CarriesTheSiteDetailsOfProjectsTheCallerMayOpen()
+    {
+        // NICON feedback row 25: "Khi xuất file excel: Truy xuất được tất cả các thông tin trên".
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        var customerId = await CreateCustomerAsync();
+        var contractId = await CreateContractAsync(customerId);
+        var projectId = await WithDbAsync(async db =>
+        {
+            var project = await db.Contracts.Where(c => c.Id == contractId).Select(c => c.OperationalProject!).SingleAsync();
+            project.SiteAddress = "Lô C5, KCN Tân Uyên, Bình Dương";
+            project.ConstructionKind = ProjectConstructionKind.NewBuild;
+            project.BusinessSectorCode = "food-beverage";
+            project.SiteAreaM2 = 12500m;
+            await db.SaveChangesAsync();
+            return project.Id;
+        });
+
+        var export = await ReadJsonAsync(await Client.GetAsync(
+            $"/api/contracts/export-data?direction=Upstream&operationalProjectId={projectId}"));
+
+        var site = export.GetProperty("items").EnumerateArray()
+            .Single(item => item.GetProperty("id").GetInt32() == contractId).GetProperty("projectSite");
+        site.GetProperty("siteAddress").GetString().Should().Be("Lô C5, KCN Tân Uyên, Bình Dương");
+        site.GetProperty("constructionKind").GetString().Should().Be("NewBuild");
+        site.GetProperty("businessSectorCode").GetString().Should().Be("food-beverage");
+        site.GetProperty("siteAreaM2").GetDecimal().Should().Be(12500m);
+    }
+
+    [Fact]
+    public async Task Export_LeavesOutSiteDetails_OfAProjectTheCallerCannotOpen()
+    {
+        // The contract's Sales owner reads the contract, but the project belongs to someone else.
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        var customerId = await CreateCustomerAsync();
+        var contractId = await CreateContractAsync(customerId);
+        await WithDbAsync(async db =>
+        {
+            var sale = await db.Users.SingleAsync(u => u.PhoneNumber == TestDataSeeder.BusinessRolePhonesByCode["SALE"]);
+            var contract = await db.Contracts.Include(c => c.OperationalProject).SingleAsync(c => c.Id == contractId);
+            contract.OwnerUserId = sale.Id;
+            contract.OperationalProject!.SiteAddress = "Khu đô thị Sunbay, Nha Trang";
+            return await db.SaveChangesAsync();
+        });
+        using var saleClient = Factory.CreateClient();
+        await AuthTestHelper.AuthenticateAsync(saleClient, c => AuthTestHelper.LoginAsRoleAsync(c, "SALE"));
+
+        var export = await ReadJsonAsync(await saleClient.GetAsync("/api/contracts/export-data?direction=Upstream"));
+
+        var row = export.GetProperty("items").EnumerateArray().Single(item => item.GetProperty("id").GetInt32() == contractId);
+        row.GetProperty("projectSite").ValueKind.Should().Be(JsonValueKind.Null);
+    }
+
+    [Fact]
     public async Task Create_FromQuoteWithoutOpportunity_LinksQuoteOpportunity()
     {
         await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
