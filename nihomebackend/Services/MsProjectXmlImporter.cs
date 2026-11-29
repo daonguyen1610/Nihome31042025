@@ -148,9 +148,10 @@ public static class MsProjectXmlImporter
 
     /// <summary>
     /// MS Project lets a manually scheduled summary end before its tasks; the master schedule
-    /// needs every child inside its parent, so such a parent is widened (deepest first).
+    /// needs every child inside its parent, so such a parent is widened (deepest first). The
+    /// Excel import applies the same rule.
     /// </summary>
-    private static void WidenParents(List<SaveProjectScheduleItemRequest> items, List<MsProjectImportWarning> warnings)
+    internal static void WidenParents(List<SaveProjectScheduleItemRequest> items, List<MsProjectImportWarning> warnings)
     {
         var byId = items.ToDictionary(item => item.NodeId!.Value);
         int Depth(SaveProjectScheduleItemRequest item)

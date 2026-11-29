@@ -498,6 +498,90 @@ public sealed class ProjectScheduleControllerTests : IntegrationTestBase
             .Should().Be("Published");
     }
 
+    // NICON answer 11 (19/11/2026): the master schedule also comes from the system's Excel template.
+    [Fact]
+    public async Task ExcelTemplate_FilledIn_ImportsAsADraftOfTheMasterSchedule()
+    {
+        var salesManager = await UserIdAsync("SALES_MANAGER");
+        var projectId = await CreateProjectAsync(salesManager);
+        await AuthenticateAsync("SALES_MANAGER");
+
+        using var template = await Client.GetAsync(
+            $"/api/operational-projects/{projectId}/master-schedule/import-template?language=vi");
+        template.StatusCode.Should().Be(HttpStatusCode.OK, await template.Content.ReadAsStringAsync());
+        template.Content.Headers.ContentType!.MediaType.Should()
+            .Be("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+        var filled = FillTemplate(await template.Content.ReadAsByteArrayAsync(),
+            ["1", "Thiết kế", null, "01/12/2026", "31/01/2027", null, null, null, null],
+            ["1.1", "Thiết kế cơ sở", null, "01/12/2026", "31/12/2026", null, null, "01/12/2026", "25/12/2026"],
+            ["1.2", "Thiết kế chi tiết", null, "02/01/2027", "31/01/2027", null, "1.1 FS+1", null, null]);
+
+        using var imported = await UploadScheduleAsync(projectId, filled, "tien-do-nha-xuong.xlsx");
+
+        imported.StatusCode.Should().Be(HttpStatusCode.OK, await imported.Content.ReadAsStringAsync());
+        var body = await ReadJsonAsync(imported);
+        body.GetProperty("sourceName").GetString().Should().Be("tien-do-nha-xuong.xlsx");
+        var items = body.GetProperty("items").EnumerateArray().ToList();
+        items.Select(item => item.GetProperty("wbsCode").GetString()).Should().Equal("1", "1.1", "1.2");
+        items[1].GetProperty("parentNodeId").GetString().Should().Be(items[0].GetProperty("nodeId").GetString());
+        var link = items[2].GetProperty("predecessors")[0];
+        link.GetProperty("predecessorNodeId").GetString().Should().Be(items[1].GetProperty("nodeId").GetString());
+        link.GetProperty("type").GetString().Should().Be("FS");
+        link.GetProperty("lagDays").GetInt32().Should().Be(1);
+        items[1].GetProperty("baselineEnd").GetString().Should().Be("2026-12-25");
+        // Nothing is saved until the planner saves the draft.
+        (await WithDbAsync(db => db.ProjectScheduleRevisions.CountAsync(item => item.OperationalProjectId == projectId)))
+            .Should().Be(0);
+    }
+
+    [Fact]
+    public async Task ExcelImport_ReportsEveryBadRowAndSavesNothing()
+    {
+        var projectId = await CreateProjectAsync(await UserIdAsync("SALES_MANAGER"));
+        await AuthenticateAsync("SALES_MANAGER");
+        using var template = await Client.GetAsync($"/api/operational-projects/{projectId}/master-schedule/import-template");
+        var filled = FillTemplate(await template.Content.ReadAsByteArrayAsync(),
+            ["1", "Móng", null, "05/02/2027", "01/02/2027", null, null, null, null],
+            ["2", "Thân", null, "06/02/2027", "20/02/2027", null, "9 FS", null, null]);
+
+        using var response = await UploadScheduleAsync(projectId, filled, "tien-do-loi.xlsx");
+
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        var message = (await ReadJsonAsync(response)).GetProperty("message").GetString();
+        message.Should().Contain("Dòng 3").And.Contain("Dòng 4").And.Contain("chưa có gì thay đổi");
+    }
+
+    [Fact]
+    public async Task ExcelTemplateAndImport_NeedTheScheduleAuthorRight()
+    {
+        var projectId = await CreateProjectAsync(await UserIdAsync("PM"));
+        await AuthenticateAsync("WAREHOUSE");
+
+        (await Client.GetAsync($"/api/operational-projects/{projectId}/master-schedule/import-template"))
+            .StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        using var upload = await UploadScheduleAsync(projectId, [0x50, 0x4B, 0x03, 0x04], "tien-do.xlsx");
+        upload.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+    }
+
+    private static byte[] FillTemplate(byte[] template, params string?[][] rows)
+    {
+        using var workbook = new ClosedXML.Excel.XLWorkbook(new MemoryStream(template));
+        var sheet = workbook.Worksheet(1);
+        for (var r = 0; r < rows.Length; r++)
+            for (var c = 0; c < rows[r].Length; c++)
+                if (rows[r][c] is { } value) sheet.Cell(MasterScheduleExcelImporter.FirstDataRow + r, c + 1).Value = value;
+        using var output = new MemoryStream();
+        workbook.SaveAs(output);
+        return output.ToArray();
+    }
+
+    private Task<HttpResponseMessage> UploadScheduleAsync(int projectId, byte[] content, string fileName)
+    {
+        var form = new MultipartFormDataContent();
+        form.Add(new ByteArrayContent(content), "file", fileName);
+        return Client.PostAsync($"/api/operational-projects/{projectId}/master-schedule/import", form);
+    }
+
     private Task AuthenticateAsync(string roleCode) => AuthTestHelper.AuthenticateAsync(
         Client, client => AuthTestHelper.LoginAsRoleAsync(client, roleCode));
 
