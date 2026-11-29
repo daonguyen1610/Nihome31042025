@@ -68,6 +68,10 @@ const ALLOWED_EXTENSIONS = new Set([
   "mp4",
   "mov",
   "pdf",
+  "doc",
+  "docx",
+  "xls",
+  "xlsx",
   "dwg",
   "rvt",
 ]);
@@ -653,7 +657,7 @@ export default function SurveyMediaPanel({
                 type="file"
                 className="hidden"
                 multiple
-                accept=".jpg,.jpeg,.png,.heic,.mp4,.mov,.pdf,.dwg,.rvt"
+                accept=".jpg,.jpeg,.png,.heic,.mp4,.mov,.pdf,.doc,.docx,.xls,.xlsx,.dwg,.rvt"
                 onChange={(event) => {
                   addFiles(Array.from(event.target.files ?? []));
                   event.target.value = "";

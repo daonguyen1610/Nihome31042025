@@ -20,6 +20,7 @@ public class SurveyService(
     INotificationService notifications) : ISurveyService
 {
     private const string AssignedTemplateCode = "crm.survey.assigned";
+    private const string RescheduledTemplateCode = "crm.survey.rescheduled";
     private const int MaxPageSize = 100;
     private const string ConstructionTypeCategory = "construction_type";
     private const string ChecklistCategory = "survey_checklist_default";
@@ -278,6 +279,7 @@ public class SurveyService(
         var previousPeople = entity.Participants.Select(participant => participant.UserId)
             .Concat(OptionalId(entity.SurveyorUserId))
             .ToHashSet();
+        var rescheduled = entity.SurveyDate.Date != request.SurveyDate.Date || entity.SurveyTime != request.SurveyTime;
 
         var location = (request.Location ?? string.Empty).Trim();
         if (string.IsNullOrWhiteSpace(location))
@@ -397,9 +399,11 @@ public class SurveyService(
         await db.SaveChangesAsync(ct);
         if (transaction is not null) await transaction.CommitAsync(ct);
         logger.LogInformation("Survey {Id} updated by user {UserId}", id, callerUserId);
-        await NotifyAssignedAsync(entity,
-            participantIds.Concat(OptionalId(entity.SurveyorUserId)).Where(userId => !previousPeople.Contains(userId)),
-            callerUserId);
+        var currentPeople = participantIds.Concat(OptionalId(entity.SurveyorUserId)).ToList();
+        await NotifyAssignedAsync(entity, currentPeople.Where(userId => !previousPeople.Contains(userId)), callerUserId);
+        // People added now learn the new time from their assignment notice; the others need a fresh one.
+        if (rescheduled)
+            await NotifyAsync(entity, currentPeople.Where(previousPeople.Contains), callerUserId, RescheduledTemplateCode);
         return await GetAsync(id, callerUserId, canManageAll, ct);
     }
 
@@ -573,7 +577,11 @@ public class SurveyService(
     }
 
     /// <summary>Tells the people newly put on a survey, except whoever made the change.</summary>
-    private async Task NotifyAssignedAsync(Survey survey, IEnumerable<int> userIds, int callerUserId)
+    private Task NotifyAssignedAsync(Survey survey, IEnumerable<int> userIds, int callerUserId) =>
+        NotifyAsync(survey, userIds, callerUserId, AssignedTemplateCode);
+
+    /// <summary>Sends a survey notice with its place and time to people other than the editor.</summary>
+    private async Task NotifyAsync(Survey survey, IEnumerable<int> userIds, int callerUserId, string templateCode)
     {
         var recipients = userIds.Where(userId => userId != callerUserId).Distinct().ToList();
         if (recipients.Count == 0) return;
@@ -581,7 +589,7 @@ public class SurveyService(
         {
             await notifications.NotifyManyFromTemplateAsync(
                 recipients,
-                AssignedTemplateCode,
+                templateCode,
                 new Dictionary<string, string>
                 {
                     ["code"] = survey.Code,
@@ -596,7 +604,7 @@ public class SurveyService(
         catch (Exception ex)
         {
             // The survey is saved; a failed notification must not undo it.
-            logger.LogWarning(ex, "Could not notify people assigned to survey {SurveyId}", survey.Id);
+            logger.LogWarning(ex, "Could not send {TemplateCode} for survey {SurveyId}", templateCode, survey.Id);
         }
     }
 

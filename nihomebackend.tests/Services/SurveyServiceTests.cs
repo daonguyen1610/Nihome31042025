@@ -194,6 +194,47 @@ public class SurveyServiceTests : IDisposable
         Assert.Equal(2, kept!.Participants.Count);
     }
 
+    // NICON feedback row 28: a new date or time reaches everyone already on the survey.
+    [Fact]
+    public async Task UpdateAsync_NewDateOrTime_TellsPeopleAlreadyOnItTheNewSchedule()
+    {
+        var lead = AddUser("0900000026", "rescheduled.lead@example.com");
+        var stayer = AddUser("0900000027", "rescheduled.companion@example.com");
+        var newcomer = AddUser("0900000028", "rescheduled.newcomer@example.com");
+        await _db.SaveChangesAsync();
+        var create = ValidCreate(date: new DateTime(2026, 12, 3, 0, 0, 0, DateTimeKind.Utc));
+        create.SurveyorUserId = lead.Id;
+        create.SurveyTime = new TimeOnly(8, 30);
+        create.ParticipantUserIds = [stayer.Id, _userId];
+        var survey = await _sut.CreateAsync(create, _userId);
+        _notifications.Invocations.Clear();
+
+        var update = ToUpdate(create);
+        update.SurveyDate = new DateTime(2026, 12, 5, 0, 0, 0, DateTimeKind.Utc);
+        update.SurveyTime = new TimeOnly(14, 0);
+        update.ParticipantUserIds = [stayer.Id, _userId, newcomer.Id];
+        await _sut.UpdateAsync(survey.Id, update, _userId);
+
+        _notifications.Verify(service => service.NotifyManyFromTemplateAsync(
+            It.Is<IEnumerable<int>>(ids => ids.Order().SequenceEqual(new[] { lead.Id, stayer.Id }.Order())),
+            "crm.survey.rescheduled",
+            It.Is<IDictionary<string, string>>(data => data["surveyDate"] == "05/12/2026 14:00" &&
+                data["code"] == survey.Code),
+            "Survey",
+            survey.Id,
+            $"/admin/surveys/{survey.Id}",
+            It.IsAny<string>()), Times.Once);
+        // The newcomer gets the assignment notice, which already carries the new time.
+        VerifyAssignedNotified(survey.Id, newcomer.Id);
+
+        _notifications.Invocations.Clear();
+        update.Note = "Mang theo máy đo laser";
+        await _sut.UpdateAsync(survey.Id, update, _userId);
+        _notifications.Verify(service => service.NotifyManyFromTemplateAsync(
+            It.IsAny<IEnumerable<int>>(), "crm.survey.rescheduled", It.IsAny<IDictionary<string, string>>(),
+            It.IsAny<string>(), It.IsAny<int?>(), It.IsAny<string>(), It.IsAny<string>()), Times.Never);
+    }
+
     [Fact]
     public async Task UpdateAsync_KeepsACompanionWhoWasDeactivated_ButRejectsAddingOne()
     {
