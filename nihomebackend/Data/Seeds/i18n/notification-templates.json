@@ -446,6 +446,22 @@
     "ja": "{{surveyDate}} に {{location}} で現地調査があります。案件と同行者を確認し、調査後に写真や資料をアップロードしてください。"
   },
   {
+    "key": "notification.crm.survey.rescheduled.title",
+    "category": "notification",
+    "vi": "Lịch khảo sát {{code}} đã đổi",
+    "en": "Survey {{code}} has a new time",
+    "zh": "勘察 {{code}} 的时间已更改",
+    "ja": "現地調査 {{code}} の日時が変更されました"
+  },
+  {
+    "key": "notification.crm.survey.rescheduled.body",
+    "category": "notification",
+    "vi": "Khảo sát tại {{location}} chuyển sang {{surveyDate}}. Mở phiếu để xem lại lịch và người đi cùng.",
+    "en": "The survey at {{location}} now takes place on {{surveyDate}}. Open it to check the schedule and who is going.",
+    "zh": "{{location}} 的勘察改到 {{surveyDate}}。打开勘察单查看时间和同行人员。",
+    "ja": "{{location}} の現地調査は {{surveyDate}} に変更されました。日程と同行者を確認してください。"
+  },
+  {
     "key": "notification.crm.tender.deadline-due.title",
     "category": "notification",
     "vi": "Gói thầu sắp hết hạn nộp",

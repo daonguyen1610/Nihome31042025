@@ -815,6 +815,90 @@ public class SurveyMediaControllerTests : IntegrationTestBase, IAsyncLifetime
         (await WithDbAsync(db => db.SurveyMedia.CountAsync(media => media.SurveyId == surveyId))).Should().Be(0);
     }
 
+    // NICON feedback row 28: documents written after a survey are Word and Excel files.
+    [Theory]
+    [InlineData("bien-ban-khao-sat.docx", new byte[] { 0x50, 0x4B, 0x03, 0x04, 0x14, 0x00, 0x06, 0x00 })]
+    [InlineData("khoi-luong-hien-trang.xlsx", new byte[] { 0x50, 0x4B, 0x03, 0x04, 0x14, 0x00, 0x06, 0x00 })]
+    [InlineData("ghi-chep-cu.doc", new byte[] { 0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1 })]
+    [InlineData("so-lieu-cu.xls", new byte[] { 0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1 })]
+    public async Task Upload_OfficeDocument_IsStoredWithItsOfficeType(string fileName, byte[] header)
+    {
+        await AuthenticateAsSalesManagerAsync();
+        var surveyId = await CreateSurveyAsync("Office documents");
+        using var form = CreateUploadForm(fileName, [.. header, .. new byte[64]]);
+
+        var response = await Client.PostAsync($"/api/surveys/{surveyId}/media", form);
+
+        response.StatusCode.Should().Be(HttpStatusCode.Created, await response.Content.ReadAsStringAsync());
+        var media = await WithDbAsync(db => db.SurveyMedia.AsNoTracking().SingleAsync(item => item.SurveyId == surveyId));
+        media.OriginalFileName.Should().Be(fileName);
+        media.ContentType.Should().Contain(fileName.EndsWith('x')
+            ? "openxmlformats"
+            : fileName.EndsWith(".doc") ? "msword" : "ms-excel");
+    }
+
+    [Fact]
+    public async Task Upload_OfficeExtensionWithOtherContent_IsRejected()
+    {
+        await AuthenticateAsSalesManagerAsync();
+        var surveyId = await CreateSurveyAsync("Renamed office document");
+        using var form = CreateUploadForm("bien-ban.docx", "%PDF-1.4 not a Word file"u8.ToArray());
+
+        var response = await Client.PostAsync($"/api/surveys/{surveyId}/media", form);
+
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await ReadJsonAsync(response)).GetProperty("message").GetString().Should().Contain("không khớp");
+        (await WithDbAsync(db => db.SurveyMedia.CountAsync(media => media.SurveyId == surveyId))).Should().Be(0);
+    }
+
+    // NICON feedback row 28: everyone named on a survey hears about its time.
+    [Fact]
+    public async Task Reschedule_NotifiesEveryoneAlreadyOnTheSurvey_ButNotTheEditorOrOnNoteOnlyEdits()
+    {
+        await AuthenticateAsSalesManagerAsync();
+        var (manager, lead, companion) = await WithDbAsync(async db => (
+            (await db.Users.SingleAsync(u => u.PhoneNumber == TestDataSeeder.BusinessRolePhonesByCode["SALES_MANAGER"])).Id,
+            (await db.Users.SingleAsync(u => u.PhoneNumber == TestDataSeeder.BusinessRolePhonesByCode["SALE"])).Id,
+            (await db.Users.SingleAsync(u => u.PhoneNumber == TestDataSeeder.BusinessRolePhonesByCode["PM"])).Id));
+        var operationalProjectId = await CreateOperationalProjectAsync();
+        var firstDate = DateTime.UtcNow.Date.AddDays(3);
+        object Body(DateTime date, string time, string? note = null) => new
+        {
+            location = "Lô C5, KCN Tân Uyên, Bình Dương",
+            constructionTypeCode = "industrial",
+            surveyDate = date,
+            surveyTime = time,
+            surveyorUserId = lead,
+            participantUserIds = new[] { companion, manager },
+            operationalProjectId,
+            note,
+        };
+        var created = await Client.PostAsJsonAsync("/api/surveys", Body(firstDate, "08:30:00"));
+        created.StatusCode.Should().Be(HttpStatusCode.Created, await created.Content.ReadAsStringAsync());
+        var surveyId = (await ReadJsonAsync(created)).GetProperty("id").GetInt32();
+        Task<List<Notification>> RescheduleNoticesAsync() => WithDbAsync(db => db.Notifications.AsNoTracking()
+            .Where(n => n.RefEntityId == surveyId && n.TemplateCode == "crm.survey.rescheduled").ToListAsync());
+
+        var noteOnly = await Client.PutAsJsonAsync($"/api/surveys/{surveyId}",
+            Body(firstDate, "08:30:00", "Mang theo máy đo laser"));
+        noteOnly.StatusCode.Should().Be(HttpStatusCode.OK, await noteOnly.Content.ReadAsStringAsync());
+        (await RescheduleNoticesAsync()).Should().BeEmpty();
+
+        var moved = await Client.PutAsJsonAsync($"/api/surveys/{surveyId}",
+            Body(firstDate.AddDays(2), "14:00:00", "Mang theo máy đo laser"));
+        moved.StatusCode.Should().Be(HttpStatusCode.OK, await moved.Content.ReadAsStringAsync());
+
+        var notices = await RescheduleNoticesAsync();
+        notices.Select(n => n.UserId).Should().BeEquivalentTo([lead, companion]);
+        // The rendered date and time are covered by SurveyServiceTests; the test host has no UI translations.
+        notices.Should().OnlyContain(n => n.LinkUrl == $"/admin/surveys/{surveyId}" && n.RefEntityType == "Survey");
+
+        var timeOnly = await Client.PutAsJsonAsync($"/api/surveys/{surveyId}",
+            Body(firstDate.AddDays(2), "15:30:00", "Mang theo máy đo laser"));
+        timeOnly.StatusCode.Should().Be(HttpStatusCode.OK);
+        (await RescheduleNoticesAsync()).Should().HaveCount(4, "a new time alone is a reschedule too");
+    }
+
     [Fact]
     public async Task Retry_PendingAndFailedMedia_RequeuesUntilThirdAttemptIsTerminal()
     {

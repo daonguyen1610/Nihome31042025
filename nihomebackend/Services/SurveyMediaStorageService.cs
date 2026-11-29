@@ -40,6 +40,10 @@ public sealed class SurveyMediaStorageService(IWebHostEnvironment environment) :
             [".pdf"] = "application/pdf",
             [".dwg"] = "application/acad",
             [".rvt"] = "application/vnd.autodesk.revit",
+            [".doc"] = "application/msword",
+            [".docx"] = "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+            [".xls"] = "application/vnd.ms-excel",
+            [".xlsx"] = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         };
 
     public async Task<StoredSurveyMedia> StoreAsync(int surveyId, IFormFile? file, CancellationToken ct = default)
@@ -57,12 +61,12 @@ public sealed class SurveyMediaStorageService(IWebHostEnvironment environment) :
         if (!ContentTypes.TryGetValue(extension, out var contentType))
         {
             throw new SurveyMediaValidationException(
-                "Định dạng tệp khảo sát không được hỗ trợ. Chỉ chấp nhận JPG, JPEG, PNG, HEIC, MP4, MOV, PDF, DWG hoặc RVT.");
+                "Định dạng tệp khảo sát không được hỗ trợ. Chỉ chấp nhận JPG, JPEG, PNG, HEIC, MP4, MOV, PDF, Word (DOC, DOCX), Excel (XLS, XLSX), DWG hoặc RVT.");
         }
         if (!await HasExpectedSignatureAsync(file, extension, ct))
         {
             throw new SurveyMediaValidationException(
-                "Nội dung tệp khảo sát không khớp với định dạng đã chọn. Vui lòng tải lên tệp JPG, PNG, HEIC, MP4, MOV, PDF, DWG hoặc RVT hợp lệ.");
+                "Nội dung tệp khảo sát không khớp với định dạng đã chọn. Vui lòng tải lên tệp JPG, PNG, HEIC, MP4, MOV, PDF, Word, Excel, DWG hoặc RVT hợp lệ.");
         }
 
         var storedFileName = $"{Guid.NewGuid():N}{extension}";
@@ -132,7 +136,10 @@ public sealed class SurveyMediaStorageService(IWebHostEnvironment environment) :
             ".png" => StartsWith(bytes, [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]),
             ".pdf" => StartsWith(bytes, "%PDF-"u8),
             ".dwg" => StartsWith(bytes, "AC10"u8),
-            ".rvt" => StartsWith(bytes, [0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1]),
+            // Revit files and legacy Word/Excel files are OLE compound documents.
+            ".rvt" or ".doc" or ".xls" => StartsWith(bytes, [0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1]),
+            // Office Open XML files are ZIP packages.
+            ".docx" or ".xlsx" => StartsWith(bytes, [0x50, 0x4B, 0x03, 0x04]),
             ".heic" => HasIsoBrand(bytes, "heic", "heix", "hevc", "hevx", "mif1", "msf1"),
             ".mp4" => HasIsoBrand(bytes, "isom", "iso2", "mp41", "mp42", "avc1", "M4V "),
             ".mov" => HasIsoBrand(bytes, "qt  ") || HasAtom(bytes, "moov") || HasAtom(bytes, "mdat"),

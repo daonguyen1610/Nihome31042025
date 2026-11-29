@@ -582,6 +582,8 @@ Mã gói thầu `TD-YYYY-NNNN` tiếp nối mã lớn nhất đang dùng, nên x
 Ghi khảo sát gắn với Cơ hội hoặc Dự án: chụp ảnh, quay video ngay trong ứng dụng, tải tệp, ghi chú kỹ thuật, thời điểm và tọa độ. Tab **Điều kiện** ghi lộ giới, cao độ, tình trạng hạ tầng bằng form hoặc nhập CSV UTF-8 (tất cả hoặc không). Bề rộng lối vào và cao độ nền tính bằng mét. File PDF khảo sát gồm mọi điều kiện đã ghi.
 
 - Quyền: có quyền xem khảo sát và quyền quản lý khảo sát riêng. Mặc định Kinh doanh có cả hai, PM chỉ xem.
+- Chọn **Người phụ trách khảo sát**, **Người đi cùng** (gõ tên để tìm) và **Giờ khảo sát**. Người được thêm vào phiếu nhận thông báo kèm ngày giờ; khi đổi ngày hoặc giờ, mọi người đã có trên phiếu nhận thông báo lịch mới (người sửa phiếu không tự nhận). Sửa ghi chú hay địa điểm không gửi thông báo đổi lịch.
+- Tệp tải lên sau khảo sát: ảnh JPG, JPEG, PNG, HEIC; video MP4, MOV; tài liệu PDF, Word (DOC, DOCX), Excel (XLS, XLSX); bản vẽ DWG, RVT; tối đa 100 MiB mỗi tệp. Hệ thống kiểm nội dung tệp đúng với đuôi tệp.
 - Mỗi khảo sát thuộc một Dự án; Cơ hội, Dự án và Khách hàng phải khớp nhau. Tệp lưu ở thư mục `01_CoHoi_BaoGia/01_KhaoSat` của dự án. Đổi dự án thì tệp được chuyển sang dự án mới.
 - Trạng thái đồng bộ Drive hiển thị trên từng tệp (xem [3.7](#37-tài-liệu-dự-án-và-google-drive)).
 

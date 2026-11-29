@@ -329,6 +329,12 @@
       "module": "crm.surveys",
       "channel": "InApp",
       "adminDescription": "Báo cho người phụ trách khảo sát và từng người đi cùng khi họ được thêm vào một phiếu khảo sát."
+    },
+    {
+      "code": "crm.survey.rescheduled",
+      "module": "crm.surveys",
+      "channel": "InApp",
+      "adminDescription": "Báo cho người phụ trách khảo sát và những người đi cùng đã có trên phiếu khi ngày hoặc giờ khảo sát thay đổi."
     }
   ]
 }
