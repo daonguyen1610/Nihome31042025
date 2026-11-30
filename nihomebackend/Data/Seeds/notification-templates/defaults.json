@@ -156,6 +156,7 @@
     {"code": "procurement.rfq.awarded", "module": "procurement.rfqs", "channel": "InApp", "adminDescription": "Notify RFQ owner and project manager: awarded"},
     {"code": "procurement.rfq.overdue", "module": "procurement.rfqs", "channel": "InApp", "adminDescription": "Notify RFQ owner and project manager: overdue"},
     {"code": "crm.contract.milestone-due", "module": "crm.contracts", "channel": "InApp", "adminDescription": "Notify the contract owner and responsible accountant once when an upstream collection milestone reaches its due date."},
+    {"code": "crm.contract.milestone-opened-by-design", "module": "crm.contracts", "channel": "InApp", "adminDescription": "Notify the contract owner and responsible accountant when the signed BB-02 design acceptance opens a customer collection milestone (M-05)."},
     {
       "code": "procurement.material-alert.detected",
       "module": "procurement.material-alerts",

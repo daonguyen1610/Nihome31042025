@@ -2224,6 +2224,20 @@ chỉnh); việc được giao từng review vẫn quyết định quyền truy 
 - Design Manager tổng hợp ý kiến, ghi trình khách và quyết định của khách. Chốt
   Concept, mở Basic sang Shop và phát hành IFC cần review khớp gần nhất ở
   `ClientApproved`.
+- `ClientApproved` ở mọi giai đoạn cần `clientAcceptanceDocumentId`, `clientAcceptanceSignedBy`
+  (≤200 ký tự), `clientAcceptanceSignedAt` (không ở tương lai): TK-M03 trên `ConceptOption`
+  cho Concept; BB-02 cho Basic/Shop là Project Document cùng category giai đoạn, cùng
+  `SourceEntityType`/`SourceRecordId` với một tệp đã trình, đã `Synced`, PDF/JPEG/PNG và
+  không phải tệp đã trình. Cùng transaction, `DesignAcceptanceMilestoneService` mở các
+  `ContractPaymentMilestone` chưa mở, chưa `Paid`, có `OpensOnDesignStage` = giai đoạn, thuộc
+  hợp đồng `Upstream` của cùng Dự án không ở Draft/Cancelled/Liquidated: ghi `OpenedAt`,
+  `OpenedByDesignReviewId`, `DueDate` = ngày ký nếu trống (đã đến hạn thì đánh dấu đã nhắc).
+  Sau commit gửi template `crm.contract.milestone-opened-by-design` cho người phụ trách
+  hợp đồng và kế toán phụ trách; lỗi gửi chỉ ghi log. `PUT /api/contracts/{id}/milestones`
+  nhận `opensOnDesignStage` (chỉ `Upstream`, mỗi giai đoạn một đợt: `MILESTONE_DESIGN_STAGE_INVALID`,
+  `MILESTONE_DESIGN_STAGE_DUPLICATE`; đợt đã mở không đổi: `MILESTONE_DESIGN_STAGE_LOCKED`) và trả
+  `opensOnDesignStage`, `openedAt`. Migration `DesignAcceptanceOpensMilestone`. Test:
+  `DesignReviewServiceTests`, `ContractMilestoneDesignStageTests`.
 - `EnsureDesignReviewEvidenceSnapshot` là sửa tương thích chỉ đi tiếp: thêm cột/index
   snapshot còn thiếu, backfill từ Project Document liên kết, dừng nếu có bằng chứng
   không xác định được; `Down` không xoá gì.

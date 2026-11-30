@@ -739,7 +739,7 @@ public class ContractsController(
         }
         catch (ContractValidationException ex)
         {
-            return BadRequest(new { message = ex.Message });
+            return BadRequest(new { code = ex.Code, message = ex.Message });
         }
     }
 

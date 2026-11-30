@@ -137,6 +137,9 @@ public class ContractPaymentMilestoneResponse
     public DateTime? RequestedAt { get; set; }
     public PaymentMilestoneStatus Status { get; set; }
     public string? Note { get; set; }
+    /// <summary>Design stage whose BB-02 opens this milestone, and when it did.</summary>
+    public DesignReviewStage? OpensOnDesignStage { get; set; }
+    public DateTime? OpenedAt { get; set; }
     public DateTime CreatedAt { get; set; }
     public DateTime UpdatedAt { get; set; }
 }

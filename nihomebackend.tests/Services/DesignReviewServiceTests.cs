@@ -26,6 +26,8 @@ public sealed class DesignReviewServiceTests : IDisposable
     private readonly long perspectiveDocumentId;
     private readonly long acceptanceDocumentId;
     private readonly int conceptRevisionId;
+    private readonly int operationalProjectId;
+    private readonly int customerId;
 
     public DesignReviewServiceTests()
     {
@@ -182,6 +184,8 @@ public sealed class DesignReviewServiceTests : IDisposable
         documentId = document.Id;
         perspectiveDocumentId = perspective.Id;
         acceptanceDocumentId = acceptance.Id;
+        operationalProjectId = operational.Id;
+        customerId = customer.Id;
         conceptRevisionId = revision.Id;
         access.Setup(item => item.CanViewDesignProjectAsync(It.IsAny<int>(), projectId, It.IsAny<CancellationToken>()))
             .ReturnsAsync(false);
@@ -190,7 +194,8 @@ public sealed class DesignReviewServiceTests : IDisposable
         service = new DesignReviewService(db, new ConceptDossierService(db), access.Object, notifications.Object,
             NullLogger<DesignReviewService>.Instance,
             new ConceptOptionService(db, NullLogger<ConceptOptionService>.Instance), basicDesign.Object,
-            permissions.Object);
+            permissions.Object,
+            new DesignAcceptanceMilestoneService(db, notifications.Object, NullLogger<DesignAcceptanceMilestoneService>.Instance));
     }
 
     [Theory]
@@ -243,11 +248,11 @@ public sealed class DesignReviewServiceTests : IDisposable
         Assert.Equal(canFinalize ? DesignProjectStage.BasicDesign : DesignProjectStage.Concept, stage);
     }
 
-    [Fact]
-    public async Task ClientApprovalOfBasicDesign_OpensDetailDesignThroughTheGuardedUnlock()
+    /// <summary>A Basic design review sent to the client, with its signed BB-02 uploaded for the same dossier record.</summary>
+    private (DesignReview Review, long AcceptanceId) BasicReviewWithAcceptance(int[]? recipients = null)
     {
-        access.Setup(item => item.CanApproveDesignProjectAsync(managerId, projectId, It.IsAny<CancellationToken>(), null))
-            .ReturnsAsync(true);
+        var submitted = DesignDocument("ho-so-co-so-kien-truc.pdf", 'd');
+        var acceptance = DesignDocument("BB-02-nghiem-thu-co-so.pdf", 'e');
         var review = new DesignReview
         {
             DesignProjectId = projectId,
@@ -258,12 +263,150 @@ public sealed class DesignReviewServiceTests : IDisposable
             DesignManagerUserId = managerId,
             CreatedByUserId = managerId,
             UpdatedByUserId = managerId,
+            Recipients = (recipients ?? []).Select(id => new DesignReviewRecipient { UserId = id }).ToList(),
+            Documents =
+            [
+                new DesignReviewDocument
+                {
+                    ProjectDocumentId = submitted.Id,
+                    SourceEntityTypeSnapshot = nameof(BasicDesignDoc),
+                    SourceRecordIdSnapshot = 41,
+                    Sha256Snapshot = submitted.Sha256,
+                },
+            ],
         };
         db.Add(review);
         db.SaveChanges();
+        return (review, acceptance.Id);
+    }
+
+    private ProjectDocument DesignDocument(string fileName, char hash)
+    {
+        var document = new ProjectDocument
+        {
+            OperationalProjectId = operationalProjectId,
+            Category = ProjectDocumentCategory.DesignBasic,
+            SourceModule = ProjectDocumentSourceModule.Design,
+            SourceEntityType = nameof(BasicDesignDoc),
+            SourceRecordId = 41,
+            OriginalFileName = fileName,
+            ContentType = "application/pdf",
+            LocalPath = "/files/design/" + fileName,
+            Sha256 = new string(hash, 64),
+            SyncStatus = ProjectDocumentSyncStatus.Synced,
+        };
+        db.Add(document);
+        db.SaveChanges();
+        return document;
+    }
+
+    private static RecordDesignClientDecisionRequest Bb02Approval(long acceptanceId) => new()
+    {
+        Decision = "ClientApproved",
+        RowVersion = "",
+        ClientAcceptanceDocumentId = acceptanceId,
+        ClientAcceptanceSignedBy = "Ông Trần Văn Hải - Giám đốc Nhà máy may An Phú",
+        ClientAcceptanceSignedAt = DateTime.UtcNow.Date.AddDays(-1).AddHours(5),
+    };
+
+    private ContractPaymentMilestone CustomerMilestone(DesignReviewStage? stage, ContractDirection direction = ContractDirection.Upstream)
+    {
+        var contract = new Contract
+        {
+            ContractNumber = "HD-DR-" + Guid.NewGuid().ToString("N")[..8],
+            CustomerId = customerId,
+            OperationalProjectId = operationalProjectId,
+            OwnerUserId = recipientId,
+            Direction = direction,
+            Type = ContractType.DesignAndBuild,
+            Status = ContractStatus.InProgress,
+            Value = 1_500_000_000m,
+        };
+        db.Add(contract);
+        db.SaveChanges();
+        var milestone = new ContractPaymentMilestone
+        {
+            ContractId = contract.Id,
+            Order = 1,
+            Name = "Đợt 2 - Nghiệm thu thiết kế cơ sở",
+            PercentValue = 100m,
+            ResponsibleAccountantUserId = managerId,
+            OpensOnDesignStage = stage,
+        };
+        db.Add(milestone);
+        db.SaveChanges();
+        return milestone;
+    }
+
+    [Fact]
+    public async Task SignedBb02_OpensOnlyTheCustomerMilestoneTiedToThatStageAndTellsAccounting()
+    {
+        access.Setup(item => item.CanApproveDesignProjectAsync(managerId, projectId, It.IsAny<CancellationToken>(), null))
+            .ReturnsAsync(true);
+        var basic = CustomerMilestone(DesignReviewStage.BasicDesign);
+        var detail = CustomerMilestone(DesignReviewStage.ShopDrawing);
+        var purchase = CustomerMilestone(DesignReviewStage.BasicDesign, ContractDirection.Downstream);
+        var (review, bb02) = BasicReviewWithAcceptance();
+
+        await service.RecordClientDecisionAsync(projectId, review.Id, Bb02Approval(bb02), managerId, default);
+
+        db.ChangeTracker.Clear();
+        var opened = db.ContractPaymentMilestones.Single(item => item.Id == basic.Id);
+        Assert.NotNull(opened.OpenedAt);
+        Assert.Equal(review.Id, opened.OpenedByDesignReviewId);
+        Assert.Equal(DateTime.UtcNow.Date.AddDays(-1), opened.DueDate);
+        Assert.Equal(PaymentMilestoneStatus.Pending, opened.Status);
+        Assert.Null(db.ContractPaymentMilestones.Single(item => item.Id == detail.Id).OpenedAt);
+        Assert.Null(db.ContractPaymentMilestones.Single(item => item.Id == purchase.Id).OpenedAt);
+        notifications.Verify(item => item.NotifyManyFromTemplateAsync(
+            It.Is<IEnumerable<int>>(ids => ids.Contains(managerId) && ids.Contains(recipientId)),
+            DesignAcceptanceMilestoneService.TemplateCode, It.IsAny<IDictionary<string, string>>(),
+            nameof(ContractPaymentMilestone), basic.Id, It.IsAny<string>(), It.IsAny<string>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task SignedBb02_DueDateIsTheSigningDayUsersSeeInVietnam()
+    {
+        var milestone = CustomerMilestone(DesignReviewStage.BasicDesign);
+        var (review, bb02) = BasicReviewWithAcceptance();
+        var approval = Bb02Approval(bb02);
+        // The browser sends 28/11 00:00 Vietnam time, i.e. 27/11 17:00 UTC.
+        approval.ClientAcceptanceSignedAt = new DateTime(2026, 11, 27, 17, 0, 0, DateTimeKind.Utc);
+
+        await service.RecordClientDecisionAsync(projectId, review.Id, approval, managerId, default);
+
+        db.ChangeTracker.Clear();
+        Assert.Equal(new DateTime(2026, 11, 28), db.ContractPaymentMilestones.Single(item => item.Id == milestone.Id).DueDate);
+    }
+
+    [Fact]
+    public async Task ClientApprovalOfBasicDesign_NeedsASeparateSignedBb02()
+    {
+        var milestone = CustomerMilestone(DesignReviewStage.BasicDesign);
+        var (review, _) = BasicReviewWithAcceptance();
+        var submittedFile = review.Documents.Single().ProjectDocumentId;
+
+        var missing = await Assert.ThrowsAsync<DesignReviewOperationException>(() => service.RecordClientDecisionAsync(
+            projectId, review.Id, new RecordDesignClientDecisionRequest { Decision = "ClientApproved", RowVersion = "" },
+            managerId, default));
+        Assert.Contains("BB-02", missing.Message);
+        await Assert.ThrowsAsync<DesignReviewOperationException>(() => service.RecordClientDecisionAsync(
+            projectId, review.Id, Bb02Approval(submittedFile), managerId, default));
+
+        db.ChangeTracker.Clear();
+        Assert.Equal(DesignReviewStatus.SubmittedToClient, db.DesignReviews.Single(item => item.Id == review.Id).Status);
+        Assert.Null(db.ContractPaymentMilestones.Single(item => item.Id == milestone.Id).OpenedAt);
+    }
+
+    [Fact]
+    public async Task ClientApprovalOfBasicDesign_OpensDetailDesignThroughTheGuardedUnlock()
+    {
+        access.Setup(item => item.CanApproveDesignProjectAsync(managerId, projectId, It.IsAny<CancellationToken>(), null))
+            .ReturnsAsync(true);
+        var (review, bb02) = BasicReviewWithAcceptance();
 
         await service.RecordClientDecisionAsync(projectId, review.Id,
-            new RecordDesignClientDecisionRequest { Decision = "ClientApproved", RowVersion = "" }, managerId, default);
+            Bb02Approval(bb02), managerId, default);
 
         basicDesign.Verify(item => item.UnlockShopDrawingAsync(projectId, managerId, It.IsAny<CancellationToken>()), Times.Once);
     }
@@ -275,23 +418,10 @@ public sealed class DesignReviewServiceTests : IDisposable
             .ReturnsAsync(true);
         basicDesign.Setup(item => item.UnlockShopDrawingAsync(projectId, managerId, It.IsAny<CancellationToken>()))
             .ThrowsAsync(new DbUpdateException("conflict"));
-        var review = new DesignReview
-        {
-            DesignProjectId = projectId,
-            Stage = DesignReviewStage.BasicDesign,
-            RevisionNumber = 1,
-            Title = "Hồ sơ cơ sở",
-            Status = DesignReviewStatus.SubmittedToClient,
-            DesignManagerUserId = managerId,
-            CreatedByUserId = managerId,
-            UpdatedByUserId = managerId,
-            Recipients = [new DesignReviewRecipient { UserId = recipientId }],
-        };
-        db.Add(review);
-        db.SaveChanges();
+        var (review, bb02) = BasicReviewWithAcceptance(recipients: [recipientId]);
 
         var approved = await service.RecordClientDecisionAsync(projectId, review.Id,
-            new RecordDesignClientDecisionRequest { Decision = "ClientApproved", RowVersion = "" }, managerId, default);
+            Bb02Approval(bb02), managerId, default);
 
         Assert.Equal("ClientApproved", approved!.Status);
         notifications.Verify(item => item.NotifyManyFromTemplateAsync(

@@ -32,7 +32,8 @@ public sealed class DesignReviewService(
     ILogger<DesignReviewService> logger,
     IConceptOptionService conceptOptions,
     IBasicDesignDocService basicDesign,
-    IPermissionService permissions) : IDesignReviewService
+    IPermissionService permissions,
+    IDesignAcceptanceMilestoneService acceptanceMilestones) : IDesignReviewService
 {
     private const string RecipientPermissionModule = "design.reviews";
 
@@ -326,35 +327,8 @@ public sealed class DesignReviewService(
         var note = string.IsNullOrWhiteSpace(request.Note) ? null : request.Note.Trim();
         if (decision != DesignReviewStatus.ClientApproved && note is null)
             throw new DesignReviewOperationException("Phải ghi lý do khi khách hàng yêu cầu sửa hoặc từ chối.");
-        if (review.Stage == DesignReviewStage.Concept && decision == DesignReviewStatus.ClientApproved)
-        {
-            if (!review.ConceptRevisionId.HasValue || !request.ClientAcceptanceDocumentId.HasValue)
-                throw new DesignReviewOperationException("Duyệt Concept cần revision và biên bản TK-M03 đã ký.");
-            var signer = request.ClientAcceptanceSignedBy?.Trim() ?? string.Empty;
-            if (signer.Length == 0 || request.ClientAcceptanceSignedAt is null ||
-                request.ClientAcceptanceSignedAt.Value == default ||
-                request.ClientAcceptanceSignedAt.Value > DateTime.UtcNow.AddMinutes(5))
-                throw new DesignReviewOperationException("Biên bản TK-M03 cần tên người ký và ngày ký hợp lệ.");
-            var optionId = await db.ConceptRevisions.AsNoTracking()
-                .Where(item => item.Id == review.ConceptRevisionId.Value)
-                .Select(item => item.ConceptOptionId).SingleAsync(ct);
-            var acceptance = await db.ProjectDocuments.AsNoTracking().SingleOrDefaultAsync(item =>
-                item.Id == request.ClientAcceptanceDocumentId &&
-                item.OperationalProjectId == project.OperationalProjectId &&
-                item.Category == ProjectDocumentCategory.DesignConcept &&
-                item.SourceModule == ProjectDocumentSourceModule.Design &&
-                item.SourceEntityType == nameof(ConceptOption) && item.SourceRecordId == optionId &&
-                item.DeletedAt == null && item.SyncStatus == ProjectDocumentSyncStatus.Synced &&
-                (item.ContentType == "application/pdf" || item.ContentType == "image/jpeg" ||
-                 item.ContentType == "image/png"), ct);
-            if (acceptance is null)
-                throw new DesignReviewOperationException("Biên bản TK-M03 phải là PDF hoặc ảnh đã đồng bộ, thuộc đúng phương án.");
-            if (review.Documents.Any(item => item.ProjectDocumentId == acceptance.Id))
-                throw new DesignReviewOperationException("Biên bản TK-M03 phải là file nghiệm thu riêng, không phải file phương án đã trình.");
-            review.ClientAcceptanceDocumentId = acceptance.Id;
-            review.ClientAcceptanceSignedBy = signer;
-            review.ClientAcceptanceSignedAt = request.ClientAcceptanceSignedAt.Value.ToUniversalTime();
-        }
+        if (decision == DesignReviewStatus.ClientApproved)
+            await RecordClientAcceptanceAsync(review, project, request, ct);
         ApplyVersion(review, request.RowVersion!);
         review.Status = decision;
         review.ClientDecisionNote = note;
@@ -371,11 +345,78 @@ public sealed class DesignReviewService(
             option.UpdatedByUserId = callerUserId;
         }
         Touch(review, callerUserId);
+        // M-05: the signed BB-02 opens the customer milestone tied to this stage.
+        var openedMilestones = decision == DesignReviewStatus.ClientApproved
+            ? await acceptanceMilestones.OpenAsync(review, project.OperationalProjectId!.Value, ct)
+            : [];
         await CrmConcurrency.SaveChangesAsync(db, ct);
         if (transaction is not null) await transaction.CommitAsync(ct);
         await NotifyAsync(review.Recipients.Select(item => item.UserId), "design-review.client-decision", review, ct);
+        await acceptanceMilestones.NotifyAsync(openedMilestones, ct);
         if (decision == DesignReviewStatus.ClientApproved) await AdvanceStageAsync(review, callerUserId, ct);
         return Map(await LoadAsync(projectId, reviewId, ct), callerUserId, true);
+    }
+
+    /// <summary>
+    /// The client's signed acceptance of the stage: TK-M03 for Concept, BB-02 for Basic and
+    /// Detail design (QT-04). A separate synced PDF/image of the same dossier record as the
+    /// submitted files, with the signer and the signing date.
+    /// </summary>
+    private async Task RecordClientAcceptanceAsync(
+        DesignReview review, DesignProject project, RecordDesignClientDecisionRequest request, CancellationToken ct)
+    {
+        var form = review.Stage == DesignReviewStage.Concept ? "TK-M03" : "BB-02";
+        if (!request.ClientAcceptanceDocumentId.HasValue ||
+            review.Stage == DesignReviewStage.Concept && !review.ConceptRevisionId.HasValue)
+            throw new DesignReviewOperationException(
+                $"Khách duyệt cần biên bản nghiệm thu {form} đã ký. Tải biên bản lên rồi chọn ở ô Biên bản.");
+        var signer = request.ClientAcceptanceSignedBy?.Trim() ?? string.Empty;
+        if (signer.Length is 0 or > 200 || request.ClientAcceptanceSignedAt is null ||
+            request.ClientAcceptanceSignedAt.Value == default ||
+            request.ClientAcceptanceSignedAt.Value > DateTime.UtcNow.AddMinutes(5))
+            throw new DesignReviewOperationException(
+                $"Biên bản {form} cần tên người ký phía khách và ngày ký không ở tương lai.");
+
+        var candidates = db.ProjectDocuments.AsNoTracking().Where(item =>
+            item.Id == request.ClientAcceptanceDocumentId &&
+            item.OperationalProjectId == project.OperationalProjectId &&
+            item.SourceModule == ProjectDocumentSourceModule.Design &&
+            item.DeletedAt == null && item.SyncStatus == ProjectDocumentSyncStatus.Synced &&
+            (item.ContentType == "application/pdf" || item.ContentType == "image/jpeg" ||
+             item.ContentType == "image/png"));
+        ProjectDocument? acceptance;
+        if (review.Stage == DesignReviewStage.Concept)
+        {
+            var optionId = await db.ConceptRevisions.AsNoTracking()
+                .Where(item => item.Id == review.ConceptRevisionId!.Value)
+                .Select(item => item.ConceptOptionId).SingleAsync(ct);
+            acceptance = await candidates.SingleOrDefaultAsync(item =>
+                item.Category == ProjectDocumentCategory.DesignConcept &&
+                item.SourceEntityType == nameof(ConceptOption) && item.SourceRecordId == optionId, ct);
+        }
+        else
+        {
+            var category = review.Stage == DesignReviewStage.BasicDesign
+                ? ProjectDocumentCategory.DesignBasic
+                : ProjectDocumentCategory.DesignShopDrawing;
+            var sources = review.Documents
+                .Select(item => new { item.SourceEntityTypeSnapshot, item.SourceRecordIdSnapshot }).Distinct().ToList();
+            var document = await candidates.SingleOrDefaultAsync(item => item.Category == category, ct);
+            acceptance = document is not null && sources.Any(source =>
+                source.SourceEntityTypeSnapshot == document.SourceEntityType &&
+                source.SourceRecordIdSnapshot == document.SourceRecordId)
+                ? document
+                : null;
+        }
+        if (acceptance is null)
+            throw new DesignReviewOperationException(
+                $"Biên bản {form} phải là PDF hoặc ảnh đã đồng bộ lên Drive, thuộc đúng hồ sơ đã trình.");
+        if (review.Documents.Any(item => item.ProjectDocumentId == acceptance.Id))
+            throw new DesignReviewOperationException(
+                $"Biên bản {form} phải là file nghiệm thu riêng, không phải file đã trình khách.");
+        review.ClientAcceptanceDocumentId = acceptance.Id;
+        review.ClientAcceptanceSignedBy = signer;
+        review.ClientAcceptanceSignedAt = request.ClientAcceptanceSignedAt.Value.ToUniversalTime();
     }
 
     private async Task<DesignProject> RequireManagerAsync(int projectId, int callerUserId, CancellationToken ct)

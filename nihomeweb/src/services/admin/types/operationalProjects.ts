@@ -2,6 +2,7 @@ import type { WorkPackageBoqWorkbook } from "./procurement";
 import type { OpportunityStage } from "./opportunities";
 import type { QuoteStatus, QuoteMethod, QuoteApprovalStep } from "./quotes";
 import type { ContractStatus } from "./contracts";
+import type { DesignReviewStage } from "./designProjects";
 import type { PersonIdentity } from "@/lib/people";
 import type { VendorResponse } from "./vendors";
 
@@ -1351,6 +1352,9 @@ export interface ContractPaymentMilestoneResponse {
   requestedAt?: string | null;
   status: PaymentMilestoneStatus;
   note?: string | null;
+  /** Design stage whose signed BB-02 opens this customer milestone (M-05). */
+  opensOnDesignStage?: DesignReviewStage | null;
+  openedAt?: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -1366,6 +1370,7 @@ export interface ContractPaymentMilestoneRequest {
   requestedAt?: string | null;
   status: PaymentMilestoneStatus;
   note?: string | null;
+  opensOnDesignStage?: DesignReviewStage | null;
 }
 
 export interface UpdateContractPaymentScheduleRequest {

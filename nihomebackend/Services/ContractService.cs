@@ -494,7 +494,7 @@ public class ContractService(
         }
         if (req.PaymentMilestones is not null)
         {
-            ValidatePaymentMilestones(req.PaymentMilestones);
+            ValidatePaymentMilestones(req.PaymentMilestones, req.Direction);
             EnsureNewMilestonesArePending(req.PaymentMilestones);
             await ValidateMilestoneAccountantsAsync(req.PaymentMilestones, ct);
         }
@@ -697,7 +697,7 @@ public class ContractService(
         }
         if (req.PaymentMilestones is not null)
         {
-            ValidatePaymentMilestones(req.PaymentMilestones);
+            ValidatePaymentMilestones(req.PaymentMilestones, req.Direction);
             await ValidateMilestoneAccountantsAsync(req.PaymentMilestones, ct);
         }
 
@@ -1232,7 +1232,7 @@ public class ContractService(
         // below still protects against a race after this initial comparison.
         CrmConcurrency.EnsureMatches(contract.RowVersion, request.RowVersion);
         CrmConcurrency.Apply(db, contract, request.RowVersion);
-        ValidatePaymentMilestones(request.PaymentMilestones);
+        ValidatePaymentMilestones(request.PaymentMilestones, contract.Direction);
         await ValidateMilestoneAccountantsAsync(request.PaymentMilestones, ct);
         await SynchronizeMilestonesAsync(contractId, request.PaymentMilestones, ct);
         contract.UpdatedAt = DateTime.UtcNow;
@@ -1712,9 +1712,22 @@ public class ContractService(
             """, ct);
     }
 
-    private static void ValidatePaymentMilestones(List<ContractPaymentMilestoneRequest> milestones)
+    private static void ValidatePaymentMilestones(List<ContractPaymentMilestoneRequest> milestones, ContractDirection direction)
     {
         if (milestones.Count == 0) return;
+
+        // M-05: a design stage opens at most one customer milestone (the customer pays for design).
+        var staged = milestones.Where(m => m.OpensOnDesignStage.HasValue).ToList();
+        if (staged.Any(m => !Enum.IsDefined(m.OpensOnDesignStage!.Value)))
+            throw new ContractValidationException("Giai đoạn thiết kế mở đợt thu không hợp lệ.", "MILESTONE_DESIGN_STAGE_INVALID");
+        if (staged.Count > 0 && direction != ContractDirection.Upstream)
+            throw new ContractValidationException(
+                "Chỉ đợt thu của hợp đồng với khách hàng mới gắn được với nghiệm thu thiết kế (BB-02).",
+                "MILESTONE_DESIGN_STAGE_INVALID");
+        if (staged.GroupBy(m => m.OpensOnDesignStage).Any(group => group.Count() > 1))
+            throw new ContractValidationException(
+                "Mỗi giai đoạn thiết kế chỉ mở một đợt thu. Bỏ chọn giai đoạn ở các đợt trùng.",
+                "MILESTONE_DESIGN_STAGE_DUPLICATE");
 
         var orderSet = new HashSet<int>();
         foreach (var m in milestones)
@@ -1818,6 +1831,7 @@ public class ContractService(
                     : m.RequestedAt,
                 Status = m.Status,
                 Note = string.IsNullOrWhiteSpace(m.Note) ? null : m.Note.Trim(),
+                OpensOnDesignStage = m.OpensOnDesignStage,
             })
             .ToList();
         if (normalised.Count > 0)
@@ -1874,6 +1888,10 @@ public class ContractService(
                 throw new ContractValidationException(
                     "Không được đổi trạng thái hoặc thông tin xử lý mốc qua chỉnh sửa lịch. Hãy dùng thao tác cập nhật trạng thái mốc.");
             }
+            if (persisted.OpenedAt.HasValue && request.OpensOnDesignStage != persisted.OpensOnDesignStage)
+                throw new ContractValidationException(
+                    $"Đợt \"{persisted.Name}\" đã được mở theo biên bản nghiệm thu thiết kế nên không đổi giai đoạn được.",
+                    "MILESTONE_DESIGN_STAGE_LOCKED");
         }
 
         db.ContractPaymentMilestones.RemoveRange(removed);
@@ -1897,6 +1915,7 @@ public class ContractService(
                 }
                 persisted.DueDate = request.DueDate;
                 persisted.Note = string.IsNullOrWhiteSpace(request.Note) ? null : request.Note.Trim();
+                persisted.OpensOnDesignStage = request.OpensOnDesignStage;
                 persisted.UpdatedAt = DateTime.UtcNow;
             }
             else
@@ -1911,6 +1930,7 @@ public class ContractService(
                     ResponsibleAccountantUserId = request.ResponsibleAccountantUserId,
                     Status = PaymentMilestoneStatus.Pending,
                     Note = string.IsNullOrWhiteSpace(request.Note) ? null : request.Note.Trim(),
+                    OpensOnDesignStage = request.OpensOnDesignStage,
                 });
             }
         }
@@ -2043,6 +2063,8 @@ public class ContractService(
                     RequestedAt = m.RequestedAt,
                     Status = m.Status,
                     Note = m.Note,
+                    OpensOnDesignStage = m.OpensOnDesignStage,
+                    OpenedAt = m.OpenedAt,
                     CreatedAt = m.CreatedAt,
                     UpdatedAt = m.UpdatedAt,
                 })

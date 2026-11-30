@@ -2973,5 +2973,61 @@
     "en": "Liquidation minutes (HD-05) not uploaded yet. Upload them in the Documents tab as Liquidation minutes.",
     "zh": "尚未上传清算记录 (HD-05)。请在文件标签按“清算记录”类型上传。",
     "ja": "清算議事録 (HD-05) が未アップロードです。書類タブで種類「清算議事録」としてアップロードしてください。"
+  },
+  {
+    "key": "notification.crm.contract.milestone-opened-by-design.title",
+    "category": "contracts",
+    "vi": "Đợt thu thiết kế đã mở",
+    "en": "Design collection milestone opened",
+    "zh": "设计收款节点已开启",
+    "ja": "設計回収マイルストーンが開始されました"
+  },
+  {
+    "key": "notification.crm.contract.milestone-opened-by-design.body",
+    "category": "contracts",
+    "vi": "Khách đã ký biên bản nghiệm thu {{stage}} (BB-02). Hợp đồng {{contractNumber}} - {{milestoneName}} đến hạn thu ngày {{dueDate}}. Lập đề nghị thanh toán cho khách.",
+    "en": "The client signed the {{stage}} acceptance (BB-02). Contract {{contractNumber}} - {{milestoneName}} is due on {{dueDate}}. Prepare the payment request for the client.",
+    "zh": "客户已签署{{stage}}验收记录 (BB-02)。合同 {{contractNumber}} - {{milestoneName}} 于 {{dueDate}} 到期，请向客户提交付款申请。",
+    "ja": "顧客が{{stage}}の検収書 (BB-02) に署名しました。契約 {{contractNumber}} - {{milestoneName}} は {{dueDate}} が回収期限です。顧客への支払請求を作成してください。"
+  },
+  {
+    "key": "contracts.milestone.opensOnDesignStage",
+    "category": "contracts",
+    "vi": "Mở khi khách nghiệm thu (BB-02)",
+    "en": "Opens on client acceptance (BB-02)",
+    "zh": "客户验收时开启 (BB-02)",
+    "ja": "顧客検収時に開始 (BB-02)"
+  },
+  {
+    "key": "contracts.milestone.opensOnDesignStageNone",
+    "category": "contracts",
+    "vi": "Không gắn giai đoạn thiết kế",
+    "en": "Not tied to a design stage",
+    "zh": "不关联设计阶段",
+    "ja": "設計段階に紐付けない"
+  },
+  {
+    "key": "contracts.milestone.opensOnDesignStageHint",
+    "category": "contracts",
+    "vi": "Khi khách ký BB-02 của giai đoạn này, đợt tự đến hạn (nếu chưa đặt hạn) và báo Kế toán phụ trách.",
+    "en": "When the client signs this stage BB-02, the milestone becomes due (if no date is set) and Accounting is told.",
+    "zh": "客户签署该阶段 BB-02 时，节点自动到期（如未设定日期）并通知会计。",
+    "ja": "顧客がこの段階の BB-02 に署名すると、期限が未設定なら期限となり経理に通知されます。"
+  },
+  {
+    "key": "contracts.milestone.openedByDesign",
+    "category": "contracts",
+    "vi": "Đã mở theo BB-02 ({stage}) ngày {date}",
+    "en": "Opened by BB-02 ({stage}) on {date}",
+    "zh": "已按 BB-02（{stage}）于 {date} 开启",
+    "ja": "BB-02（{stage}）により {date} に開始"
+  },
+  {
+    "key": "contracts.milestone.waitingDesign",
+    "category": "contracts",
+    "vi": "Chờ khách nghiệm thu {stage} (BB-02)",
+    "en": "Waiting for client acceptance of {stage} (BB-02)",
+    "zh": "等待客户验收{stage} (BB-02)",
+    "ja": "{stage}の顧客検収待ち (BB-02)"
   }
 ]

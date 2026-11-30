@@ -211,6 +211,7 @@ public static class ServiceCollectionExtensions
         services.AddHostedService<KpiCalculationBackgroundService>();
         services.AddScoped<IDetailDesignScheduleService, DetailDesignScheduleService>();
         services.AddScoped<IProjectScheduleService, ProjectScheduleService>();
+        services.AddScoped<IDesignAcceptanceMilestoneService, DesignAcceptanceMilestoneService>();
         services.AddScoped<IDesignReviewService, DesignReviewService>();
         services.AddScoped<IDesignRecordDeletionService, DesignRecordDeletionService>();
         services.AddScoped<IProjectReportService, ProjectReportService>();
