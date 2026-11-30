@@ -31,6 +31,7 @@ public class TendersControllerTests
         environment.SetupGet(item => item.ContentRootPath).Returns(contentRoot);
         var controller = new TendersController(
             service.Object,
+            Mock.Of<ITenderPlanningService>(),
             environment.Object,
             Mock.Of<IAuditLogger>(),
             Mock.Of<IPermissionService>(),

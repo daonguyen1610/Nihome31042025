@@ -7,6 +7,8 @@ public sealed class RfqListQuery : IValidatableObject
     [MaxLength(200)] public string? Search { get; set; }
     [EnumDataType(typeof(RfqStatus))] public RfqStatus? Status { get; set; }
     [Range(1, int.MaxValue)] public int? OwnerUserId { get; set; }
+    /// <summary>Only the RFQs that ask supplier prices for this tender (M-03).</summary>
+    [Range(1, int.MaxValue)] public int? SourceTenderId { get; set; }
     public DateTime? DueFrom { get; set; }
     public DateTime? DueTo { get; set; }
     public bool Overdue { get; set; }
@@ -25,6 +27,8 @@ public sealed class RfqUpsertRequest : IConcurrencyRequest
     [Required, MaxLength(200)] public string Title { get; set; } = string.Empty;
     [Range(1, int.MaxValue)] public int SourceBoqRevisionId { get; set; }
     [Range(1, int.MaxValue)] public int OwnerUserId { get; set; }
+    /// <summary>Tender of the same project this RFQ prices (M-03); null when not for a bid.</summary>
+    [Range(1, int.MaxValue)] public int? SourceTenderId { get; set; }
     public DateTime DueAt { get; set; }
     [MaxLength(2000)] public string? Note { get; set; }
     [Required, MinLength(1), MaxLength(100)] public List<int> VendorIds { get; set; } = [];

@@ -10134,6 +10134,9 @@ namespace nihomebackend.Migrations
                     b.Property<int>("SourceBoqRevisionId")
                         .HasColumnType("int");
 
+                    b.Property<int?>("SourceTenderId")
+                        .HasColumnType("int");
+
                     b.Property<string>("Status")
                         .IsRequired()
                         .HasMaxLength(20)
@@ -10165,6 +10168,8 @@ namespace nihomebackend.Migrations
                     b.HasIndex("SelectedBidId");
 
                     b.HasIndex("SourceBoqRevisionId");
+
+                    b.HasIndex("SourceTenderId");
 
                     b.HasIndex("OperationalProjectId", "Status", "DueAt");
 
@@ -15820,6 +15825,11 @@ namespace nihomebackend.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.HasOne("NihomeBackend.Models.Tender", "SourceTender")
+                        .WithMany()
+                        .HasForeignKey("SourceTenderId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.Navigation("AwardedBy");
 
                     b.Navigation("Contract");
@@ -15831,6 +15841,8 @@ namespace nihomebackend.Migrations
                     b.Navigation("SelectedBid");
 
                     b.Navigation("SourceBoqRevision");
+
+                    b.Navigation("SourceTender");
                 });
 
             modelBuilder.Entity("NihomeBackend.Models.RfqAward", b =>

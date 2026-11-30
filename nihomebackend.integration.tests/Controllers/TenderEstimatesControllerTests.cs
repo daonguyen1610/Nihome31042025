@@ -122,7 +122,8 @@ public class TenderEstimatesControllerTests : IntegrationTestBase
 
         var missingPlan = await SubmitTenderAsync(tenderId);
         missingPlan.StatusCode.Should().Be(HttpStatusCode.BadRequest);
-        (await missingPlan.Content.ReadAsStringAsync()).Should().Contain("Kế hoạch đấu thầu");
+        // M-03: the tender already handed plan packages to the departments; none is finished yet.
+        (await missingPlan.Content.ReadAsStringAsync()).Should().Contain("nhóm việc kế hoạch chưa hoàn thành");
         (await WithDbAsync(db => db.Tenders.AsNoTracking().SingleAsync(item => item.Id == tenderId)))
             .Status.Should().Be(TenderStatus.Preparing);
 
@@ -130,6 +131,9 @@ public class TenderEstimatesControllerTests : IntegrationTestBase
         {
             var group = await db.RoleGroups.OrderBy(item => item.Id).FirstAsync();
             var user = await db.Users.OrderBy(item => item.Id).FirstAsync();
+            foreach (var planned in await db.DepartmentWorkPackages
+                .Where(item => item.SourceTenderId == tenderId && item.Purpose == WorkPackagePurpose.TenderPlanning).ToListAsync())
+                planned.Status = WorkPackageStatus.Completed;
             db.DepartmentWorkPackages.Add(new DepartmentWorkPackage
             {
                 Code = UniqueSlug("WP-TENDER").ToUpperInvariant(),

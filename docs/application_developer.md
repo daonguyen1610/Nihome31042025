@@ -1129,6 +1129,16 @@ ngày bắt đầu/kết thúc, hạn nộp và khoảng ngày của task không
 work-package chung; capability flag trả read-only. Dữ liệu cũ `Purpose=General`
 có `SourceTenderId` vẫn đọc và qua gate được, ghi mới phải dùng `TenderPlanning`.
 
+Tạo Tender có dự án (POST `/api/tenders`) gọi `ITenderPlanningService.CreateDefaultPlanAsync`
+(M-03, QT-02) sau khi Tender đã lưu: một gói `TenderPlanning` cho CRM, DESIGN,
+CONSTRUCTION, PROCUREMENT qua `IDepartmentWorkPackageService.CreateAsync` (đủ rule
+thường), bắt đầu hôm nay (múi giờ ADMIN), kết thúc đúng ngày hạn nộp đã lưu. Lead là user active của phòng
+có `work.packages:assign`, ưu tiên duy nhất một role `*_MANAGER`;
+phòng không có manager thì dùng PM của dự án nếu PM thuộc phòng (QT-02: QS dự thầu làm dưới PM),
+không thì người duy nhất; không đoán khi có nhiều. Phòng bị bỏ qua trả mã `DepartmentInactive`,
+`AlreadyPlanned`, `NoDepartmentHead` hoặc `Rejected` trong `TenderResponse.AutoPlan`;
+Tender không bao giờ bị rollback.
+
 Nộp thầu tạo snapshot `TenderSubmission` đánh số, bất biến: revision và checksum
 bằng chứng, nội dung dự toán đã duyệt, kế hoạch đã hoàn thành (metadata, task
 WBS/nội dung/người/ngày/tiến độ/xác minh/CC/phụ thuộc; snapshot kế hoạch
@@ -1962,6 +1972,11 @@ Hợp đồng nghiệp vụ:
   hiện giá như bằng chứng nhưng không được tô. Trọng số giá, thời gian giao, điểm
   đánh giá vendor đã duyệt và điểm thương mại chấm tay cộng đúng 100%. Điểm chỉ để
   tham khảo; chọn dưới điểm cao nhất cần lý do.
+- `Rfq.SourceTenderId` (M-03, tuỳ chọn): RFQ hỏi giá cho gói thầu. Khi gán mới phải là
+  Tender cùng dự án đang `Preparing`; giữ nguyên được khi sửa nháp. List lọc
+  `?sourceTenderId=`; header trả `SourceTenderId`/`SourceTenderCode`; `/references` trả `Tenders`
+  (Tender `Preparing` của dự án, chỉ mã/tên) để Cung ứng chọn mà không cần `crm.tenders.view`. FK `SetNull`:
+  xoá Tender giữ RFQ (deletion impact `tender.rfqs`, hành động Unlink).
 - Award theo lô là nguyên tử: phân bổ từng dòng và khối lượng cho một hoặc nhiều báo
   giá hợp lệ, mỗi khối lượng RFQ phải được phủ chính xác. Với Supply, phân bổ thủ công
   vào nhu cầu MR đã duyệt chưa đáp ứng của cùng dòng BOQ (không vượt); Subcontract

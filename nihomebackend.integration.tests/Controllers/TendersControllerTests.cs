@@ -561,6 +561,41 @@ public class TendersControllerTests : IntegrationTestBase
         return (await ReadJsonAsync(res)).GetProperty("id").GetInt32();
     }
 
+    [Fact]
+    public async Task Create_WithProject_HandsTenderPlanPackagesToDepartmentHeads()
+    {
+        // M-03 / QT-02: nobody has to remember to hand out the bid preparation.
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        var customerId = await CreateCustomerAsync();
+        var projectId = await CreateOperationalProjectAsync(customerId);
+        var res = await Client.PostAsJsonAsync("/api/tenders", new
+        {
+            name = "Gói thầu tự giao kế hoạch",
+            customerId,
+            operationalProjectId = projectId,
+            invitationReceivedAt = DateTime.UtcNow.AddDays(-1),
+            invitationSource = "Cổng đấu thầu quốc gia",
+            submissionDeadline = DateTime.UtcNow.AddDays(14),
+        });
+        res.EnsureSuccessStatusCode();
+        var body = await ReadJsonAsync(res);
+        var tenderId = body.GetProperty("id").GetInt32();
+        var plan = body.GetProperty("autoPlan").GetProperty("departments").EnumerateArray()
+            .Select(item => (Code: item.GetProperty("departmentCode").GetString(),
+                PackageId: item.GetProperty("workPackageId").ValueKind == JsonValueKind.Number
+                    ? item.GetProperty("workPackageId").GetInt32() : (int?)null))
+            .ToList();
+
+        plan.Select(item => item.Code).Should().Equal("CRM", "DESIGN", "CONSTRUCTION", "PROCUREMENT");
+        var created = plan.Where(item => item.PackageId.HasValue).Select(item => item.PackageId!.Value).ToList();
+        created.Should().NotBeEmpty();
+        var packages = await WithDbAsync(db => db.DepartmentWorkPackages.AsNoTracking()
+            .Where(item => item.SourceTenderId == tenderId).ToListAsync());
+        packages.Select(item => item.Id).Should().BeEquivalentTo(created);
+        packages.Should().OnlyContain(item => item.Purpose == WorkPackagePurpose.TenderPlanning &&
+            item.OperationalProjectId == projectId);
+    }
+
     private async Task<int> CreateTenderAsync(string? name = null)
     {
         var customerId = await CreateCustomerAsync();
@@ -1075,6 +1110,10 @@ public class TendersControllerTests : IntegrationTestBase
                     item.OriginalFileName = $"{item.TemplateCode ?? $"item-{item.Id}"}.pdf";
                 }
             }
+            // M-03: creating the tender handed a plan package to each department; they are done here too.
+            foreach (var planned in await db.DepartmentWorkPackages
+                .Where(item => item.SourceTenderId == tender.Id && item.Purpose == WorkPackagePurpose.TenderPlanning).ToListAsync())
+                planned.Status = WorkPackageStatus.Completed;
             var groupId = await db.RoleGroups.Where(item => item.IsActive)
                 .OrderBy(item => item.Id).Select(item => item.Id).FirstAsync();
             db.DepartmentWorkPackages.AddRange(

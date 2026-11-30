@@ -285,6 +285,59 @@ public sealed class RfqsControllerTests(NihomeWebApplicationFactory factory) : I
     }
 
     [Fact]
+    public async Task TenderRfq_LinksToPreparingTenderOfSameProject_AndListFiltersByTender()
+    {
+        // M-03: Procurement asks supplier prices for a bid; the RFQ keeps a link to its tender.
+        var fixture = await SeedAsync();
+        var other = await SeedAsync();
+        var tenderId = await AddTenderAsync(fixture, TenderStatus.Preparing);
+        var submittedTenderId = await AddTenderAsync(fixture, TenderStatus.Submitted);
+        var otherProjectTenderId = await AddTenderAsync(other, TenderStatus.Preparing);
+        await LoginAsync("PROCUREMENT");
+        // Procurement picks the tender on the RFQ form: only this project's tenders in preparation.
+        var references = await Client.GetFromJsonAsync<RfqReferenceResponse>(Base(fixture.ProjectId) + "/references", JsonOptions);
+        references!.Tenders!.Select(x => x.Id).Should().Equal(tenderId);
+
+        foreach (var rejected in new[] { submittedTenderId, otherProjectTenderId })
+        {
+            var invalid = Draft(fixture);
+            invalid.SourceTenderId = rejected;
+            (await SendAsync(fixture.ProjectId, "", invalid)).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        }
+        (await WithDbAsync(db => db.Rfqs.CountAsync(x => x.OperationalProjectId == fixture.ProjectId))).Should().Be(0);
+
+        var draft = Draft(fixture);
+        draft.SourceTenderId = tenderId;
+        var linked = await DetailAsync(await SendAsync(fixture.ProjectId, "", draft));
+        linked.Header.SourceTenderId.Should().Be(tenderId);
+        linked.Header.SourceTenderCode.Should().NotBeNullOrWhiteSpace();
+        var unlinked = await CreateAsync(fixture);
+        unlinked.Header.SourceTenderId.Should().BeNull();
+
+        var list = await Client.GetFromJsonAsync<RfqListResponse>(Base(fixture.ProjectId) + $"?sourceTenderId={tenderId}", JsonOptions);
+        list!.Items.Select(x => x.Id).Should().Equal(linked.Header.Id);
+        list.Items.Single().SourceTenderCode.Should().Be(linked.Header.SourceTenderCode);
+    }
+
+    private Task<int> AddTenderAsync(Fixture fixture, TenderStatus status) => WithDbAsync(async db =>
+    {
+        var tender = new Tender
+        {
+            Code = $"TD-{Guid.NewGuid():N}"[..18],
+            Name = "Gói thầu hỏi giá NCC",
+            CustomerId = fixture.CustomerId,
+            OperationalProjectId = fixture.ProjectId,
+            InvitationSource = "Direct",
+            InvitationReceivedByUserId = fixture.PmId,
+            SubmissionDeadline = DateTime.UtcNow.AddDays(20),
+            Status = status,
+        };
+        db.Tenders.Add(tender);
+        await db.SaveChangesAsync();
+        return tender.Id;
+    });
+
+    [Fact]
     public async Task List_FiltersSortsPaginates_AndExportUsesSameSelection()
     {
         var fixture = await SeedAsync();

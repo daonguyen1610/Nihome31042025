@@ -312,6 +312,11 @@ public sealed class CrmHardDeletePlanService(
             .OrderBy(item => item.Id)
             .Select(item => item.Id)
             .ToListAsync(ct);
+        var rfqRecords = await db.Rfqs.AsNoTracking()
+            .Where(item => item.SourceTenderId == tenderId)
+            .OrderBy(item => item.Id)
+            .Select(item => new { item.Id, item.Code, item.Title, item.OperationalProjectId })
+            .ToListAsync(ct);
         var opportunityRecords = await db.Opportunities.AsNoTracking()
             .Where(item => item.WonTenderId == tenderId)
             .OrderBy(item => item.Id)
@@ -384,6 +389,11 @@ public sealed class CrmHardDeletePlanService(
             DeletionImpactActions.Unlink, "/admin/capability-documents",
             capabilityRecords.Select(item => DetailLink(item.Name,
                 $"/admin/capability-documents?documentId={item.Id}")).ToList());
+        // Supplier quotes asked for the bid stay with the project; only the tender link is cleared.
+        AddImpact(impactItems, "tender.rfqs", rfqRecords.Select(item => Identifier(item.Id)).ToList(),
+            DeletionImpactActions.Unlink, null,
+            rfqRecords.Select(item => DetailLink($"{item.Code} · {item.Title}",
+                $"/admin/procurement-control/rfqs?projectId={item.OperationalProjectId}&rfqId={item.Id}")).ToList());
         AddImpact(impactItems, "tender.winningOpportunities", opportunityIdentifiers,
             DeletionImpactActions.Unlink, null,
             opportunityRecords.Select(item => DetailLink(item.Name, $"/admin/opportunities/{item.Id}")).ToList());
