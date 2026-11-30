@@ -181,9 +181,10 @@ public sealed class ConstructionOperationsService(AppDbContext db, IProcurementS
 
     public async Task<ConstructionResourceReferenceDataResponse> GetResourceReferencesAsync(int projectId, CancellationToken ct)
     {
+        // Same current BOQ as Cung ứng and VO: the latest approved revision (an approved VO adds one).
         var revisionId = await db.ProjectBoqRevisions.AsNoTracking()
             .Where(x => x.OperationalProjectId == projectId && x.Status == ProjectBoqRevisionStatus.Approved)
-            .OrderByDescending(x => x.FinalSelectedAt).ThenByDescending(x => x.ApprovedAt)
+            .OrderByDescending(x => x.ApprovedAt)
             .ThenByDescending(x => x.RevisionNumber)
             .Select(x => (int?)x.Id)
             .FirstOrDefaultAsync(ct);

@@ -288,7 +288,8 @@ public sealed class VariationOrderService(
             ApprovedByUserId = userId,
             DecisionReason = $"{code}: {entity.Title}",
             TemplateCode = source.TemplateCode,
-            CreatedAt = now,
+            // Status history reads prepared → submitted → approved, as for an uploaded BOQ.
+            CreatedAt = entity.CreatedAt,
             UpdatedAt = now,
             Lines = lines,
             Sheets = sheets,

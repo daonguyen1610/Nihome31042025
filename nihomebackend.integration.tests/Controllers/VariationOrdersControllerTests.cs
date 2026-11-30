@@ -59,6 +59,11 @@ public sealed class VariationOrdersControllerTests(NihomeWebApplicationFactory f
         await LoginAsync("SITE_COMMANDER");
         var references = await ReadJsonAsync(await Client.GetAsync($"{path}/references"));
         references.GetProperty("boqRevisionId").GetInt32().Should().Be(revisionId);
+        // The site requests materials against the same new BOQ, so the blocked item is open again.
+        var site = await ReadJsonAsync(await Client.GetAsync(
+            $"/api/operational-projects/{fixture.ProjectId}/construction/resource-references"));
+        var concrete = site.GetProperty("boqLines").EnumerateArray().Single();
+        concrete.GetProperty("approvedQuantity").GetDecimal().Should().Be(14m);
     }
 
     private static string Version(JsonElement json) => json.GetProperty("rowVersion").GetString()!;
