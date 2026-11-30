@@ -129,3 +129,7 @@ The five default triage labels, each named after its role. See `docs/agents/tria
 ### Domain docs
 
 Single-context: one root `GLOSSARY.md` plus `docs/adr/`. See `docs/agents/domain.md`.
+
+### Plain writing (mandatory)
+
+All prose written for people (chat replies, docs, README, commits, PRs, code comments, emails; Vietnamese or English) follows `.github/skills/plain-writing/SKILL.md`. Load it before writing such text, and run `python3 .github/skills/plain-writing/check.py <file>` on every file of prose you write. Exceptions are only those the skill lists.
