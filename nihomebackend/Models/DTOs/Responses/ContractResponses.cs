@@ -79,6 +79,11 @@ public class ContractResponse
     public DateTime? SignedDate { get; set; }
     public DateTime? StartDate { get; set; }
     public DateTime? EndDate { get; set; }
+    /// <summary>Quyết toán date and value; set when the contract is Settled or Liquidated.</summary>
+    public DateTime? SettledDate { get; set; }
+    public decimal? SettlementValue { get; set; }
+    /// <summary>Thanh lý date; set when the contract is Liquidated.</summary>
+    public DateTime? LiquidatedDate { get; set; }
 
     public decimal Value { get; set; }
     public string Currency { get; set; } = string.Empty;

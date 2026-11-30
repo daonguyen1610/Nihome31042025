@@ -122,6 +122,21 @@ public class ContractAttachmentService(
             .FirstOrDefaultAsync(a => a.Id == attachmentId && a.ContractId == contractId, ct);
         if (entity == null) return false;
 
+        // A settled/liquidated contract keeps the minutes that recorded it.
+        IReadOnlyList<ContractStatus> requiredBy = entity.Kind switch
+        {
+            ContractAttachmentKind.SettlementMinutes => ContractStatuses.Closed,
+            ContractAttachmentKind.LiquidationMinutes => [ContractStatus.Liquidated],
+            _ => [],
+        };
+        if (requiredBy.Contains(contract.Status) &&
+            !await db.ContractAttachments.AnyAsync(a => a.ContractId == contractId && a.Kind == entity.Kind && a.Id != entity.Id, ct))
+        {
+            throw new ContractValidationException(
+                "Không xoá được biên bản cuối cùng của hợp đồng đã quyết toán hoặc thanh lý. Tải bản thay thế lên trước rồi xoá bản cũ.",
+                "CONTRACT_CLOSING_MINUTES_REQUIRED");
+        }
+
         var fullPath = ToManagedFullPath(entity.FilePath);
         if (contract.OperationalProjectId.HasValue)
         {

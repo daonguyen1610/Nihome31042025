@@ -89,7 +89,8 @@ const QuoteContractLinkDialog = (props: QuoteContractLinkDialogProps) => {
             (contract) =>
               contract.quoteId == null &&
               contract.status !== "Cancelled" &&
-              contract.status !== "Completed" &&
+              contract.status !== "Settled" &&
+              contract.status !== "Liquidated" &&
               (contract.opportunityId == null || contract.opportunityId === opportunityId),
           );
           if (cancelled) return;

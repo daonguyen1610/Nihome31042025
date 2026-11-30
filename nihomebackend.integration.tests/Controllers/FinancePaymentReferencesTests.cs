@@ -132,7 +132,7 @@ public sealed class FinancePaymentReferencesTests(NihomeWebApplicationFactory fa
             new Contract { ContractNumber = UniqueSlug("PO-UPSTREAM"), CustomerId = customer.Id, OperationalProjectId = project.Id, VendorId = unrelatedVendor.Id, Direction = ContractDirection.Upstream, Status = ContractStatus.Signed },
             new Contract { ContractNumber = UniqueSlug("PO-NOVENDOR"), CustomerId = customer.Id, OperationalProjectId = project.Id, Direction = ContractDirection.Downstream, Status = ContractStatus.Signed },
         };
-        var otherEligible = new[] { ContractStatus.InProgress, ContractStatus.OnHold, ContractStatus.Completed }.Select(status => new Contract
+        var otherEligible = new[] { ContractStatus.InProgress, ContractStatus.OnHold, ContractStatus.Settled, ContractStatus.Liquidated }.Select(status => new Contract
         {
             ContractNumber = UniqueSlug("PO-ELIGIBLE"),
             CustomerId = customer.Id,

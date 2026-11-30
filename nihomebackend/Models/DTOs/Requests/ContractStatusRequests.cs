@@ -22,6 +22,21 @@ public class ContractStatusTransitionRequest : IConcurrencyRequest
     public ContractStatus NewStatus { get; set; }
 }
 
+/// <summary>Quyết toán: the approved final account. Value and date are checked by the service.</summary>
+public class ContractSettlementRequest : IConcurrencyRequest
+{
+    public string? RowVersion { get; set; }
+    public DateTime? SettledDate { get; set; }
+    public decimal? SettlementValue { get; set; }
+}
+
+/// <summary>Thanh lý: the liquidation minutes' date. Checked by the service.</summary>
+public class ContractLiquidationRequest : IConcurrencyRequest
+{
+    public string? RowVersion { get; set; }
+    public DateTime? LiquidatedDate { get; set; }
+}
+
 /// <summary>
 /// Send a Draft contract for internal review. <see cref="ReviewerUserIds"/> are the people
 /// tagged to review first, in order; <see cref="ApproverUserIds"/> holds one chosen person per

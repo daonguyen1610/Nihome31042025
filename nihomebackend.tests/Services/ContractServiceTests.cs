@@ -4,6 +4,7 @@ using Moq;
 using NihomeBackend.Data;
 using NihomeBackend.Models;
 using NihomeBackend.Models.DTOs.Requests;
+using NihomeBackend.Models.DTOs.Responses;
 using NihomeBackend.Models.Rbac;
 using NihomeBackend.Services;
 using nihomebackend.tests.Helpers;
@@ -563,7 +564,7 @@ public class ContractServiceTests : IDisposable
     [Fact]
     public async Task Create_NonDraftStatusThrowsWithoutPersisting()
     {
-        var request = Req(status: ContractStatus.Completed, signed: DateTime.UtcNow);
+        var request = Req(status: ContractStatus.Settled, signed: DateTime.UtcNow);
 
         await Assert.ThrowsAsync<ContractValidationException>(
             () => _sut.CreateAsync(request, 1, canReassignOwner: true));
@@ -1498,44 +1499,124 @@ public class ContractServiceTests : IDisposable
         Assert.Equal(ContractStatus.InProgress, started!.Status);
     }
 
-    [Fact]
-    public async Task Transition_InProgressToCompleted_RequiresAllMilestonesPaid()
+    // ---------------- Quyết toán / Thanh lý (PRD v2 M-04, QT-06) ----------------
+
+    private async Task<ContractResponse> InProgressWithMilestonesAsync()
     {
-        var initial = Req(value: 100m);
+        var initial = Req(value: 1_500_000_000m, signed: DateTime.UtcNow.AddDays(-120));
         initial.PaymentMilestones = new()
         {
-            Milestone(1, 50m, "A"),
-            Milestone(2, 50m, "B"),
+            Milestone(1, 70m, "Tạm ứng và nghiệm thu"),
+            Milestone(2, 30m, "Quyết toán"),
         };
         var contract = await _sut.CreateAsync(initial, 1, canReassignOwner: true);
         await AddSignedScanAsync(contract.Id);
         await _sut.TransitionStatusAsync(contract.Id, ContractStatus.Signed, 1, canSeeAll: true);
-        _db.ContractAttachments.Add(new ContractAttachment
-        {
-            ContractId = contract.Id,
-            Kind = ContractAttachmentKind.SignedScan,
-            FilePath = "/files/contracts/completion-scan.pdf",
-            OriginalFileName = "completion-scan.pdf",
-            FileSize = 1,
-            ContentType = "application/pdf",
-        });
-        await _db.SaveChangesAsync();
         _db.Contracts.Find(contract.Id)!.Status = ContractStatus.InProgress;
         await _db.SaveChangesAsync();
+        return contract;
+    }
 
-        // Not all paid yet
-        var ex = await Assert.ThrowsAsync<ContractValidationException>(
-            () => _sut.TransitionStatusAsync(contract.Id, ContractStatus.Completed, 1, canSeeAll: true));
-        Assert.Contains("Đã thanh toán", ex.Message);
-
-        foreach (var m in _db.ContractPaymentMilestones)
+    private async Task AddMinutesAsync(int contractId, ContractAttachmentKind kind)
+    {
+        _db.ContractAttachments.Add(new ContractAttachment
         {
-            m.Status = PaymentMilestoneStatus.Paid;
-        }
-        _db.SaveChanges();
+            ContractId = contractId,
+            Kind = kind,
+            FilePath = $"/files/contracts/{kind}.pdf",
+            OriginalFileName = $"{kind}.pdf",
+            ContentType = "application/pdf",
+            FileSize = 1,
+        });
+        await _db.SaveChangesAsync();
+    }
 
-        var updated = await _sut.TransitionStatusAsync(contract.Id, ContractStatus.Completed, 1, canSeeAll: true);
-        Assert.Equal(ContractStatus.Completed, updated!.Status);
+    [Fact]
+    public async Task Transition_ToSettledOrLiquidated_GoesOnlyThroughTheClosingSteps()
+    {
+        var contract = await InProgressWithMilestonesAsync();
+
+        await Assert.ThrowsAsync<ContractValidationException>(
+            () => _sut.TransitionStatusAsync(contract.Id, ContractStatus.Settled, 1, canSeeAll: true));
+        await Assert.ThrowsAsync<ContractValidationException>(
+            () => _sut.TransitionStatusAsync(contract.Id, ContractStatus.Liquidated, 1, canSeeAll: true));
+        Assert.Equal(ContractStatus.InProgress, _db.Contracts.Find(contract.Id)!.Status);
+    }
+
+    [Fact]
+    public async Task Settle_RecordsTheFinalAccountWhileTheSettlementPaymentIsStillDue()
+    {
+        var contract = await InProgressWithMilestonesAsync();
+        var settledOn = DateTime.UtcNow.Date.AddDays(-2);
+
+        var missing = await Assert.ThrowsAsync<ContractValidationException>(() =>
+            _sut.SettleAsync(contract.Id, settledOn, 1_520_000_000m, 1, canSeeAll: true, rowVersion: null));
+        Assert.Equal("CONTRACT_CLOSING_MINUTES_REQUIRED", missing.Code);
+
+        await AddMinutesAsync(contract.Id, ContractAttachmentKind.SettlementMinutes);
+        var settled = await _sut.SettleAsync(contract.Id, settledOn, 1_520_000_000m, 1, canSeeAll: true, rowVersion: null);
+
+        Assert.Equal(ContractStatus.Settled, settled!.Status);
+        Assert.Equal(settledOn, settled.SettledDate);
+        Assert.Equal(1_520_000_000m, settled.SettlementValue);
+        Assert.Contains(_db.ContractPaymentMilestones, m => m.Status != PaymentMilestoneStatus.Paid);
+    }
+
+    [Theory]
+    [InlineData(0, -1, "CONTRACT_SETTLEMENT_VALUE_REQUIRED")]
+    [InlineData(1_520_000_000, 1, "CONTRACT_CLOSING_DATE_INVALID")]
+    [InlineData(1_520_000_000, -200, "CONTRACT_CLOSING_DATE_INVALID")]
+    public async Task Settle_RejectsAMissingValueOrADateOutsideSigningToToday(
+        decimal value, int dayOffset, string code)
+    {
+        var contract = await InProgressWithMilestonesAsync();
+        await AddMinutesAsync(contract.Id, ContractAttachmentKind.SettlementMinutes);
+
+        var ex = await Assert.ThrowsAsync<ContractValidationException>(() => _sut.SettleAsync(
+            contract.Id, DateTime.UtcNow.Date.AddDays(dayOffset), value, 1, canSeeAll: true, rowVersion: null));
+
+        Assert.Equal(code, ex.Code);
+        var stored = _db.Contracts.Find(contract.Id)!;
+        Assert.Equal(ContractStatus.InProgress, stored.Status);
+        Assert.Null(stored.SettledDate);
+    }
+
+    [Fact]
+    public async Task Liquidate_NeedsTheSettlementTheMinutesAndEveryPaymentMade()
+    {
+        var contract = await InProgressWithMilestonesAsync();
+        var today = DateTime.UtcNow.Date;
+
+        var notSettled = await Assert.ThrowsAsync<ContractValidationException>(() =>
+            _sut.LiquidateAsync(contract.Id, today, 1, canSeeAll: true, rowVersion: null));
+        Assert.Equal("CONTRACT_CLOSING_STATUS_INVALID", notSettled.Code);
+
+        await AddMinutesAsync(contract.Id, ContractAttachmentKind.SettlementMinutes);
+        await _sut.SettleAsync(contract.Id, today.AddDays(-5), 1_520_000_000m, 1, canSeeAll: true, rowVersion: null);
+        await AddMinutesAsync(contract.Id, ContractAttachmentKind.LiquidationMinutes);
+
+        var unpaid = await Assert.ThrowsAsync<ContractValidationException>(() =>
+            _sut.LiquidateAsync(contract.Id, today, 1, canSeeAll: true, rowVersion: null));
+        Assert.Equal("CONTRACT_UNPAID_MILESTONES", unpaid.Code);
+
+        var early = await Assert.ThrowsAsync<ContractValidationException>(() =>
+            _sut.LiquidateAsync(contract.Id, today.AddDays(-6), 1, canSeeAll: true, rowVersion: null));
+        Assert.Equal("CONTRACT_CLOSING_DATE_INVALID", early.Code);
+
+        foreach (var m in _db.ContractPaymentMilestones) m.Status = PaymentMilestoneStatus.Paid;
+        await _db.SaveChangesAsync();
+        var liquidated = await _sut.LiquidateAsync(contract.Id, today, 1, canSeeAll: true, rowVersion: null);
+
+        Assert.Equal(ContractStatus.Liquidated, liquidated!.Status);
+        Assert.Equal(today, liquidated.LiquidatedDate);
+        await Assert.ThrowsAsync<ContractValidationException>(
+            () => _sut.TransitionStatusAsync(contract.Id, ContractStatus.Cancelled, 1, canSeeAll: true));
+
+        var edit = Req(value: 1_600_000_000m, signed: DateTime.UtcNow.AddDays(-120), status: ContractStatus.Liquidated);
+        var locked = await Assert.ThrowsAsync<ContractValidationException>(() =>
+            _sut.UpdateAsync(contract.Id, edit, 1, canSeeAll: true, canReassignOwner: true));
+        Assert.Equal("CONTRACT_LIQUIDATED_LOCKED", locked.Code);
+        Assert.Equal(1_500_000_000m, _db.Contracts.Find(contract.Id)!.Value);
     }
 
     [Fact]

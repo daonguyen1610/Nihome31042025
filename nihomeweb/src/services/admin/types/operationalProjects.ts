@@ -1303,6 +1303,11 @@ export interface ContractResponse {
   signedDate?: string | null;
   startDate?: string | null;
   endDate?: string | null;
+  /** Quyết toán date and value (HD-04); set once the contract is Settled. */
+  settledDate?: string | null;
+  settlementValue?: number | null;
+  /** Thanh lý date (HD-05); set once the contract is Liquidated. */
+  liquidatedDate?: string | null;
   value: number;
   currency: string;
   /** Σ of Approved VO deltas. Server-computed. */

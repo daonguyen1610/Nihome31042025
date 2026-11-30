@@ -632,14 +632,6 @@
     "ja": "一時停止"
   },
   {
-    "key": "contracts.status.Completed",
-    "category": "contracts",
-    "vi": "Hoàn thành",
-    "en": "Completed",
-    "zh": "已完成",
-    "ja": "完了"
-  },
-  {
     "key": "contracts.status.Cancelled",
     "category": "contracts",
     "vi": "Đã huỷ",
@@ -1096,14 +1088,6 @@
     "ja": "一時停止"
   },
   {
-    "key": "contracts.detail.transition.markCompleted",
-    "category": "contracts",
-    "vi": "Hoàn thành",
-    "en": "Complete",
-    "zh": "完成",
-    "ja": "完了"
-  },
-  {
     "key": "contracts.detail.transition.markResume",
     "category": "contracts",
     "vi": "Tiếp tục thực hiện",
@@ -1126,14 +1110,6 @@
     "en": "Attach the signed contract scan under the Documents tab before moving.",
     "zh": "在移动前，请先在“文件”标签上传已签署合同扫描件。",
     "ja": "移行前に、資料タブで署名済契約書のスキャンを添付してください。"
-  },
-  {
-    "key": "contracts.detail.transition.needAllPaid",
-    "category": "contracts",
-    "vi": "Chỉ hoàn thành khi tất cả các đợt thanh toán ở trạng thái Đã thanh toán.",
-    "en": "Complete only after every milestone is Paid.",
-    "zh": "所有付款阶段均需为“已付款”后才能完成。",
-    "ja": "全ての支払段階が「支払済」になってから完了できます。"
   },
   {
     "key": "contracts.schedule.overdue",
@@ -2765,5 +2741,237 @@
     "en": "Overdue payments",
     "zh": "有逾期款项",
     "ja": "支払期限超過あり"
+  },
+  {
+    "key": "contracts.status.Settled",
+    "category": "contracts",
+    "vi": "Đã quyết toán",
+    "en": "Settled",
+    "zh": "已结算",
+    "ja": "精算済み"
+  },
+  {
+    "key": "contracts.status.Liquidated",
+    "category": "contracts",
+    "vi": "Đã thanh lý",
+    "en": "Liquidated",
+    "zh": "已清算",
+    "ja": "清算済み"
+  },
+  {
+    "key": "contracts.detail.transition.markSettled",
+    "category": "contracts",
+    "vi": "Ghi nhận quyết toán",
+    "en": "Record final account",
+    "zh": "记录结算",
+    "ja": "精算を記録"
+  },
+  {
+    "key": "contracts.detail.transition.markLiquidated",
+    "category": "contracts",
+    "vi": "Ghi nhận thanh lý",
+    "en": "Record liquidation",
+    "zh": "记录合同清算",
+    "ja": "清算を記録"
+  },
+  {
+    "key": "contracts.documents.kind.SettlementMinutes",
+    "category": "contracts",
+    "vi": "Biên bản quyết toán (HD-04)",
+    "en": "Final account minutes (HD-04)",
+    "zh": "结算记录 (HD-04)",
+    "ja": "精算議事録 (HD-04)"
+  },
+  {
+    "key": "contracts.documents.kind.LiquidationMinutes",
+    "category": "contracts",
+    "vi": "Biên bản thanh lý (HD-05)",
+    "en": "Liquidation minutes (HD-05)",
+    "zh": "合同清算记录 (HD-05)",
+    "ja": "清算議事録 (HD-05)"
+  },
+  {
+    "key": "contracts.field.settledDate",
+    "category": "contracts",
+    "vi": "Ngày quyết toán",
+    "en": "Final account date",
+    "zh": "结算日期",
+    "ja": "精算日"
+  },
+  {
+    "key": "contracts.field.settlementValue",
+    "category": "contracts",
+    "vi": "Giá trị quyết toán",
+    "en": "Final account value",
+    "zh": "结算金额",
+    "ja": "精算金額"
+  },
+  {
+    "key": "contracts.field.liquidatedDate",
+    "category": "contracts",
+    "vi": "Ngày thanh lý",
+    "en": "Liquidation date",
+    "zh": "清算日期",
+    "ja": "清算日"
+  },
+  {
+    "key": "contracts.close.prerequisiteMet",
+    "category": "contracts",
+    "vi": "Đã đủ",
+    "en": "Done",
+    "zh": "已完成",
+    "ja": "完了"
+  },
+  {
+    "key": "contracts.close.prerequisiteMissing",
+    "category": "contracts",
+    "vi": "Còn thiếu",
+    "en": "Missing",
+    "zh": "缺少",
+    "ja": "不足"
+  },
+  {
+    "key": "contracts.close.openDocuments",
+    "category": "contracts",
+    "vi": "Mở tab Tài liệu",
+    "en": "Open Documents tab",
+    "zh": "打开文件标签",
+    "ja": "書類タブを開く"
+  },
+  {
+    "key": "contracts.close.openSchedule",
+    "category": "contracts",
+    "vi": "Mở lịch thanh toán",
+    "en": "Open payment schedule",
+    "zh": "打开付款计划",
+    "ja": "支払スケジュールを開く"
+  },
+  {
+    "key": "contracts.close.allPaid",
+    "category": "contracts",
+    "vi": "Mọi đợt thanh toán đã thu/chi xong.",
+    "en": "Every payment milestone is paid.",
+    "zh": "所有付款节点已完成。",
+    "ja": "すべての支払が完了しています。"
+  },
+  {
+    "key": "contracts.close.unpaid",
+    "category": "contracts",
+    "vi": "Còn {count} đợt thanh toán chưa thu/chi xong.",
+    "en": "{count} payment milestones are not paid yet.",
+    "zh": "还有 {count} 个付款节点未完成。",
+    "ja": "未完了の支払が {count} 件あります。"
+  },
+  {
+    "key": "contracts.close.Settled.title",
+    "category": "contracts",
+    "vi": "Ghi nhận quyết toán hợp đồng",
+    "en": "Record the final account",
+    "zh": "记录合同结算",
+    "ja": "契約の精算を記録"
+  },
+  {
+    "key": "contracts.close.Settled.description",
+    "category": "contracts",
+    "vi": "Quyết toán đã được BGĐ duyệt (QS lập, Kế toán xác nhận). Ghi ngày và giá trị theo biên bản quyết toán. Đợt thu quyết toán vẫn tiếp tục theo dõi.",
+    "en": "Record the final account approved by the Board (prepared by QS, checked by Accounting), using the date and value in the minutes. The settlement payment is still tracked.",
+    "zh": "记录董事会已批准的结算（QS编制，会计核对），按结算记录填写日期和金额。结算款项仍继续跟踪。",
+    "ja": "取締役会が承認した精算（QS作成、経理確認）を議事録の日付と金額で記録します。精算支払は引き続き管理されます。"
+  },
+  {
+    "key": "contracts.close.Settled.minutes",
+    "category": "contracts",
+    "vi": "Đã tải biên bản quyết toán (HD-04) lên tab Tài liệu.",
+    "en": "Final account minutes (HD-04) uploaded in the Documents tab.",
+    "zh": "已在文件标签上传结算记录 (HD-04)。",
+    "ja": "書類タブに精算議事録 (HD-04) をアップロード済み。"
+  },
+  {
+    "key": "contracts.close.Settled.date",
+    "category": "contracts",
+    "vi": "Ngày quyết toán",
+    "en": "Final account date",
+    "zh": "结算日期",
+    "ja": "精算日"
+  },
+  {
+    "key": "contracts.close.Settled.value",
+    "category": "contracts",
+    "vi": "Giá trị quyết toán",
+    "en": "Final account value",
+    "zh": "结算金额",
+    "ja": "精算金額"
+  },
+  {
+    "key": "contracts.close.Settled.valueHint",
+    "category": "contracts",
+    "vi": "Theo biên bản quyết toán, ví dụ 1.520.000.000. Mặc định là giá trị hiện hành (gồm VO đã duyệt).",
+    "en": "As in the minutes, e.g. 1.520.000.000. Defaults to the current value incl. approved VOs.",
+    "zh": "按结算记录填写，例如 1.520.000.000。默认为当前金额（含已批准的变更）。",
+    "ja": "議事録どおり。例: 1.520.000.000。既定値は承認済み変更を含む現在の金額です。"
+  },
+  {
+    "key": "contracts.close.Settled.submit",
+    "category": "contracts",
+    "vi": "Lưu quyết toán",
+    "en": "Save final account",
+    "zh": "保存结算",
+    "ja": "精算を保存"
+  },
+  {
+    "key": "contracts.close.Liquidated.title",
+    "category": "contracts",
+    "vi": "Ghi nhận thanh lý hợp đồng",
+    "en": "Record contract liquidation",
+    "zh": "记录合同清算",
+    "ja": "契約の清算を記録"
+  },
+  {
+    "key": "contracts.close.Liquidated.description",
+    "category": "contracts",
+    "vi": "Thanh lý đóng hợp đồng sau khi đã quyết toán và thu/chi đủ các đợt, kể cả giải toả tiền bảo lưu. Sau khi thanh lý không đổi trạng thái được nữa.",
+    "en": "Liquidation closes the contract after the final account and every payment, including released retention. The status cannot change afterwards.",
+    "zh": "清算在结算及全部款项（含释放保留金）完成后关闭合同。清算后状态不能再更改。",
+    "ja": "清算は精算と保留金解放を含むすべての支払後に契約を閉じます。以後ステータスは変更できません。"
+  },
+  {
+    "key": "contracts.close.Liquidated.minutes",
+    "category": "contracts",
+    "vi": "Đã tải biên bản thanh lý (HD-05) lên tab Tài liệu.",
+    "en": "Liquidation minutes (HD-05) uploaded in the Documents tab.",
+    "zh": "已在文件标签上传清算记录 (HD-05)。",
+    "ja": "書類タブに清算議事録 (HD-05) をアップロード済み。"
+  },
+  {
+    "key": "contracts.close.Liquidated.date",
+    "category": "contracts",
+    "vi": "Ngày thanh lý",
+    "en": "Liquidation date",
+    "zh": "清算日期",
+    "ja": "清算日"
+  },
+  {
+    "key": "contracts.close.Liquidated.submit",
+    "category": "contracts",
+    "vi": "Lưu thanh lý",
+    "en": "Save liquidation",
+    "zh": "保存清算",
+    "ja": "清算を保存"
+  },
+  {
+    "key": "contracts.close.Settled.minutesMissing",
+    "category": "contracts",
+    "vi": "Chưa tải biên bản quyết toán (HD-04). Tải lên ở tab Tài liệu với loại Biên bản quyết toán.",
+    "en": "Final account minutes (HD-04) not uploaded yet. Upload them in the Documents tab as Final account minutes.",
+    "zh": "尚未上传结算记录 (HD-04)。请在文件标签按“结算记录”类型上传。",
+    "ja": "精算議事録 (HD-04) が未アップロードです。書類タブで種類「精算議事録」としてアップロードしてください。"
+  },
+  {
+    "key": "contracts.close.Liquidated.minutesMissing",
+    "category": "contracts",
+    "vi": "Chưa tải biên bản thanh lý (HD-05). Tải lên ở tab Tài liệu với loại Biên bản thanh lý.",
+    "en": "Liquidation minutes (HD-05) not uploaded yet. Upload them in the Documents tab as Liquidation minutes.",
+    "zh": "尚未上传清算记录 (HD-05)。请在文件标签按“清算记录”类型上传。",
+    "ja": "清算議事録 (HD-05) が未アップロードです。書類タブで種類「清算議事録」としてアップロードしてください。"
   }
 ]

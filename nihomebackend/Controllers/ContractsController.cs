@@ -432,6 +432,56 @@ public class ContractsController(
         }
     }
 
+    /// <summary>Quyết toán: record the approved final account (HD-04 must be uploaded first).</summary>
+    [HttpPost("{id:int}/settlement")]
+    [RequirePermission("crm.contracts", "manage")]
+    [Idempotency("crm.contracts.settlement")]
+    public Task<ActionResult<ContractResponse>> Settle(
+        int id, [FromBody] ContractSettlementRequest req, CancellationToken ct) =>
+        CloseAsync(id, req, "contract.settle",
+            (userId, canSeeAll) => svc.SettleAsync(id, req.SettledDate, req.SettlementValue, userId, canSeeAll, req.RowVersion, ct),
+            $"Contract #{id} settled on {req.SettledDate:yyyy-MM-dd}.", ct);
+
+    /// <summary>Thanh lý: close a settled contract (HD-05 uploaded, every milestone paid).</summary>
+    [HttpPost("{id:int}/liquidation")]
+    [RequirePermission("crm.contracts", "manage")]
+    [Idempotency("crm.contracts.liquidation")]
+    public Task<ActionResult<ContractResponse>> Liquidate(
+        int id, [FromBody] ContractLiquidationRequest req, CancellationToken ct) =>
+        CloseAsync(id, req, "contract.liquidate",
+            (userId, canSeeAll) => svc.LiquidateAsync(id, req.LiquidatedDate, userId, canSeeAll, req.RowVersion, ct),
+            $"Contract #{id} liquidated on {req.LiquidatedDate:yyyy-MM-dd}.", ct);
+
+    private async Task<ActionResult<ContractResponse>> CloseAsync(
+        int id, IConcurrencyRequest req, string action, Func<int, bool, Task<ContractResponse?>> close,
+        string message, CancellationToken ct)
+    {
+        var userId = GetUserId();
+        if (userId is null) return Unauthorized();
+
+        var canSeeAll = await permissions.HasAsync(userId.Value, "crm.contracts.view.all", ct);
+        req.RowVersion = CrmConcurrency.ResolveRequestToken(Request, req.RowVersion);
+        try
+        {
+            var updated = await close(userId.Value, canSeeAll);
+            if (updated == null) return NotFound();
+
+            audit.Log(new AuditEvent
+            {
+                Action = action,
+                ResourceType = EntityTypes.Contract,
+                ResourceId = id.ToString(),
+                Message = message,
+            });
+            CrmConcurrency.SetResponseEntityTag(Response, updated.RowVersion);
+            return Ok(updated);
+        }
+        catch (ContractValidationException ex)
+        {
+            return BadRequest(new { code = ex.Code, message = ex.Message });
+        }
+    }
+
     // -------- internal review (Draft → UnderReview → Approved) --------
 
     /// <summary>The review steps from Cấu hình → Luồng duyệt and who may be chosen or tagged.</summary>
@@ -1019,7 +1069,15 @@ public class ContractsController(
         if (userId is null) return Unauthorized();
 
         var canSeeAll = await permissions.HasAsync(userId.Value, "crm.contracts.view.all", ct);
-        var removed = await attSvc.DeleteAsync(id, attachmentId, userId.Value, canSeeAll, ct);
+        bool removed;
+        try
+        {
+            removed = await attSvc.DeleteAsync(id, attachmentId, userId.Value, canSeeAll, ct);
+        }
+        catch (ContractValidationException ex)
+        {
+            return BadRequest(new { code = ex.Code, message = ex.Message });
+        }
         if (!removed) return NotFound();
 
         audit.Log(new AuditEvent

@@ -645,11 +645,11 @@ public class OperationalProjectService(
             .Where(item => item.OperationalProjectId == projectId)
             .Select(item => item.Status)
             .ToListAsync(ct);
-        if (contracts.Count == 0 || !contracts.Contains(ContractStatus.Completed) ||
-            contracts.Any(status => status is not (ContractStatus.Completed or ContractStatus.Cancelled)))
+        if (contracts.Count == 0 || !contracts.Any(ContractStatuses.Closed.Contains) ||
+            contracts.Any(status => status != ContractStatus.Cancelled && !ContractStatuses.Closed.Contains(status)))
         {
             throw new OperationalProjectOperationException(
-                "Dự án cần ít nhất một Hợp đồng hoàn thành và không còn Hợp đồng đang xử lý.");
+                "Dự án cần ít nhất một Hợp đồng đã quyết toán hoặc thanh lý và không còn Hợp đồng đang xử lý.");
         }
 
         if (await db.OperationalProjectAssignments.AsNoTracking().AnyAsync(item =>

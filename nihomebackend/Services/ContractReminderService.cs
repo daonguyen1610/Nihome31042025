@@ -38,7 +38,7 @@ public sealed class ContractReminderService(AppDbContext db, IDataProtectionProv
     private static void EnsureEligible(Contract contract)
     {
         if (contract.Direction != ContractDirection.Upstream || contract.EndDate is null ||
-            contract.Status is ContractStatus.Draft or ContractStatus.Cancelled or ContractStatus.Completed)
+            contract.Status is ContractStatus.Draft or ContractStatus.Cancelled or ContractStatus.Settled or ContractStatus.Liquidated)
             throw new ArgumentException("An active Upstream contract with an end date is required.");
     }
 
@@ -165,7 +165,7 @@ public sealed class ContractReminderService(AppDbContext db, IDataProtectionProv
                 item.Status != HardDeleteOperationStatus.Completed, ct);
             if (contract is null || contact is null || !canManage || !hasScope || deleting ||
                 contract.Direction != ContractDirection.Upstream ||
-                contract.Status is ContractStatus.Draft or ContractStatus.Cancelled or ContractStatus.Completed ||
+                contract.Status is ContractStatus.Draft or ContractStatus.Cancelled or ContractStatus.Settled or ContractStatus.Liquidated ||
                 !ContactValidation.IsValidEmail(contact.Email) || Context(contract, contact) != reminder.ContextHash)
             {
                 reminder.Status = "NeedsReview";

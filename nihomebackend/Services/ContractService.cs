@@ -27,6 +27,8 @@ public class ContractService(
 {
     private const int MaxPageSize = 100;
     private const string SignedScanRequiredCode = "CONTRACT_SIGNED_SCAN_REQUIRED";
+    /// <summary>Technical ceiling of a decimal(18,2) money column, not a business limit.</summary>
+    private const decimal MaxMoneyValue = 9_999_999_999_999_999.99m;
     private readonly string _contentRoot = env?.ContentRootPath ?? Directory.GetCurrentDirectory();
 
     public async Task<ContractListResponse> ListAsync(
@@ -628,6 +630,11 @@ public class ContractService(
             throw new ContractValidationException(
                 "Không được đổi trạng thái qua thao tác chỉnh sửa. Hãy dùng thao tác chuyển trạng thái của Hợp đồng.");
         }
+        if (entity.Status == ContractStatus.Liquidated)
+        {
+            throw new ContractValidationException(
+                "Hợp đồng đã thanh lý nên không sửa được nữa.", "CONTRACT_LIQUIDATED_LOCKED");
+        }
         if (entity.Status is ContractStatus.UnderReview or ContractStatus.Approved)
         {
             // Reviewers approved this content; changing it needs a new review.
@@ -944,9 +951,9 @@ public class ContractService(
         {
             throw new ContractValidationException("Chỉ hợp đồng với khách hàng mới gắn được báo giá.");
         }
-        if (entity.Status is ContractStatus.Cancelled or ContractStatus.Completed)
+        if (entity.Status == ContractStatus.Cancelled || ContractStatuses.Closed.Contains(entity.Status))
         {
-            throw new ContractValidationException("Không thể gắn báo giá vào hợp đồng đã huỷ hoặc đã hoàn thành.");
+            throw new ContractValidationException("Không thể gắn báo giá vào hợp đồng đã huỷ, đã quyết toán hoặc đã thanh lý.");
         }
 
         var quote = await EnsureQuoteReadyForContractAsync(quoteId, ct);
@@ -1244,10 +1251,12 @@ public class ContractService(
     ///   <item>UnderReview → Draft | Cancelled (Approved via ContractReviewService)</item>
     ///   <item>Approved → Signed | Draft | Cancelled</item>
     ///   <item>Signed → InProgress | Cancelled</item>
-    ///   <item>InProgress → OnHold | Completed | Cancelled</item>
+    ///   <item>InProgress → OnHold | Cancelled</item>
     ///   <item>OnHold → InProgress | Cancelled</item>
     /// </list>
-    /// Completed and Cancelled are terminal states.
+    /// InProgress → Settled → Liquidated go only through <see cref="SettleAsync"/> and
+    /// <see cref="LiquidateAsync"/>, which need the closing date, value and minutes.
+    /// Liquidated and Cancelled are terminal states.
     /// </summary>
     private static void EnsureTransitionAllowed(ContractStatus from, ContractStatus to)
     {
@@ -1265,7 +1274,6 @@ public class ContractService(
             (ContractStatus.Signed, ContractStatus.InProgress) => true,
             (ContractStatus.Signed, ContractStatus.Cancelled) => true,
             (ContractStatus.InProgress, ContractStatus.OnHold) => true,
-            (ContractStatus.InProgress, ContractStatus.Completed) => true,
             (ContractStatus.InProgress, ContractStatus.Cancelled) => true,
             (ContractStatus.OnHold, ContractStatus.InProgress) => true,
             (ContractStatus.OnHold, ContractStatus.Cancelled) => true,
@@ -1299,27 +1307,106 @@ public class ContractService(
                     break;
                 }
 
-            case ContractStatus.Completed:
-                {
-                    var anyMilestone = await db.ContractPaymentMilestones
-                        .AsNoTracking()
-                        .AnyAsync(m => m.ContractId == entity.Id, ct);
-                    if (!anyMilestone)
-                    {
-                        throw new ContractValidationException(
-                            "Chưa có lịch thanh toán để hoàn thành hợp đồng.");
-                    }
-                    var anyUnpaid = await db.ContractPaymentMilestones
-                        .AsNoTracking()
-                        .AnyAsync(m => m.ContractId == entity.Id && m.Status != PaymentMilestoneStatus.Paid, ct);
-                    if (anyUnpaid)
-                    {
-                        throw new ContractValidationException(
-                            "Chỉ hoàn thành hợp đồng sau khi tất cả các đợt thanh toán đã Đã thanh toán.");
-                    }
-                    break;
-                }
         }
+    }
+
+    /// <summary>
+    /// Quyết toán (QT-06 step 5): records the approved final account of a contract in
+    /// execution — the date, the settlement value and the HD-04 minutes already uploaded.
+    /// The settlement payment may still be due, so unpaid milestones do not block it.
+    /// </summary>
+    public async Task<ContractResponse?> SettleAsync(
+        int id, DateTime? settledDate, decimal? settlementValue, int callerUserId, bool canSeeAll,
+        string? rowVersion, CancellationToken ct = default)
+    {
+        return await CloseAsync(id, callerUserId, canSeeAll, rowVersion, ContractStatus.InProgress,
+            ContractStatus.Settled, ContractAttachmentKind.SettlementMinutes, settledDate, ct, entity =>
+            {
+                if (settlementValue is not > 0)
+                    throw new ContractValidationException(
+                        "Nhập giá trị quyết toán lớn hơn 0, ví dụ 1.520.000.000.", "CONTRACT_SETTLEMENT_VALUE_REQUIRED");
+                if (settlementValue > MaxMoneyValue)
+                    throw new ContractValidationException(
+                        "Giá trị quyết toán vượt giới hạn cho phép.", "CONTRACT_SETTLEMENT_VALUE_REQUIRED");
+                if (entity.SignedDate is { } signed && settledDate!.Value.Date < signed.Date)
+                    throw new ContractValidationException(
+                        "Ngày quyết toán không được trước ngày ký hợp đồng.", "CONTRACT_CLOSING_DATE_INVALID");
+                entity.SettledDate = settledDate!.Value.Date;
+                entity.SettlementValue = settlementValue;
+                return Task.CompletedTask;
+            });
+    }
+
+    /// <summary>
+    /// Thanh lý (HD-05): closes a settled contract once every payment milestone is paid,
+    /// with the liquidation date and the HD-05 minutes already uploaded. Terminal.
+    /// </summary>
+    public async Task<ContractResponse?> LiquidateAsync(
+        int id, DateTime? liquidatedDate, int callerUserId, bool canSeeAll, string? rowVersion, CancellationToken ct = default)
+    {
+        return await CloseAsync(id, callerUserId, canSeeAll, rowVersion, ContractStatus.Settled,
+            ContractStatus.Liquidated, ContractAttachmentKind.LiquidationMinutes, liquidatedDate, ct, async entity =>
+            {
+                if (liquidatedDate!.Value.Date < entity.SettledDate?.Date)
+                    throw new ContractValidationException(
+                        "Ngày thanh lý không được trước ngày quyết toán.", "CONTRACT_CLOSING_DATE_INVALID");
+                var unpaid = await db.ContractPaymentMilestones.AsNoTracking()
+                    .CountAsync(m => m.ContractId == entity.Id && m.Status != PaymentMilestoneStatus.Paid, ct);
+                if (unpaid > 0)
+                    throw new ContractValidationException(
+                        $"Còn {unpaid} đợt thanh toán chưa thu/chi xong. Cập nhật các đợt sang Đã thanh toán rồi thanh lý hợp đồng.",
+                        "CONTRACT_UNPAID_MILESTONES");
+                entity.LiquidatedDate = liquidatedDate.Value.Date;
+            });
+    }
+
+    private async Task<ContractResponse?> CloseAsync(
+        int id, int callerUserId, bool canSeeAll, string? rowVersion, ContractStatus from, ContractStatus to,
+        ContractAttachmentKind minutes, DateTime? date, CancellationToken ct, Func<Contract, Task> apply)
+    {
+        await using var transaction = db.Database.IsRelational()
+            ? await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct)
+            : null;
+        var entity = await db.Contracts.FindAsync(new object?[] { id }, ct);
+        if (entity == null) return null;
+        if (!canSeeAll && entity.OwnerUserId != callerUserId) return null;
+
+        CrmConcurrency.Apply(db, entity, rowVersion);
+        if (entity.Status != from)
+        {
+            throw new ContractValidationException(
+                to == ContractStatus.Settled
+                    ? "Chỉ quyết toán được hợp đồng đang thực hiện."
+                    : "Chỉ thanh lý được hợp đồng đã quyết toán.",
+                "CONTRACT_CLOSING_STATUS_INVALID");
+        }
+        if (date is null)
+            throw new ContractValidationException(
+                to == ContractStatus.Settled ? "Chọn ngày quyết toán." : "Chọn ngày thanh lý.",
+                "CONTRACT_CLOSING_DATE_REQUIRED");
+        if (date.Value.Date > DateTime.UtcNow.Date)
+            throw new ContractValidationException(
+                "Ngày ghi nhận không được ở tương lai.", "CONTRACT_CLOSING_DATE_INVALID");
+        if (!await db.ContractAttachments.AsNoTracking().AnyAsync(a => a.ContractId == id && a.Kind == minutes, ct))
+        {
+            logger.LogWarning("Contract {ContractId} close to {Status} rejected: minutes {Kind} missing.", id, to, minutes);
+            throw new ContractValidationException(
+                to == ContractStatus.Settled
+                    ? "Tải biên bản quyết toán (HD-04) lên tab Tài liệu trước khi ghi nhận quyết toán."
+                    : "Tải biên bản thanh lý (HD-05) lên tab Tài liệu trước khi ghi nhận thanh lý.",
+                "CONTRACT_CLOSING_MINUTES_REQUIRED");
+        }
+
+        await apply(entity);
+        await closureInvariant.EnsureContractMutationPreservesWonAsync(
+            entity, entity.OpportunityId, entity.CustomerId, to, entity.SignedDate, deleting: false, ct: ct);
+        entity.Status = to;
+        entity.UpdatedAt = DateTime.UtcNow;
+        entity.UpdatedByUserId = callerUserId;
+        await CrmConcurrency.SaveChangesAsync(db, ct);
+        if (transaction is not null) await transaction.CommitAsync(ct);
+        logger.LogInformation("Contract {ContractId} recorded as {Status} by user {UserId}.", id, to, callerUserId);
+        return await GetAsync(id, callerUserId, canSeeAll: true, ct);
     }
 
     // -------- helpers --------
@@ -1919,6 +2006,9 @@ public class ContractService(
             SignedDate = entity.SignedDate,
             StartDate = entity.StartDate,
             EndDate = entity.EndDate,
+            SettledDate = entity.SettledDate,
+            SettlementValue = entity.SettlementValue,
+            LiquidatedDate = entity.LiquidatedDate,
             Value = entity.Value,
             Currency = entity.Currency,
             ApprovedVoTotal = approvedVoTotal,

@@ -17,6 +17,7 @@ import { ScheduleTab, EditScheduleTab } from "./contracts/ContractScheduleTabs";
 import { VoTab } from "./contracts/ContractAppendicesTab";
 import { DocumentsTab } from "./contracts/ContractDocumentsTab";
 import { TimelineTab } from "./contracts/ContractTimelineTab";
+import { ContractCloseDialog, type ContractCloseMode } from "./contracts/ContractCloseDialog";
 import { collectLookupPages } from "@/lib/pagination";
 import { getUiError } from "@/lib/apiError";
 import { useConfirm } from "@/components/ui/confirmation";
@@ -173,7 +174,9 @@ const ContractDetail = ({ mode = "all" }: ContractDetailProps) => {
     contract.direction === "Upstream" &&
     contract.quoteId == null &&
     contract.status !== "Cancelled" &&
-    contract.status !== "Completed";
+    contract.status !== "Settled" &&
+    contract.status !== "Liquidated";
+  const [closeMode, setCloseMode] = useState<ContractCloseMode | null>(null);
   const [appendices, setAppendices] = useState<ContractAppendixResponse[]>([]);
   const [attachments, setAttachments] = useState<ContractAttachmentResponse[]>([]);
   const [attachmentsError, setAttachmentsError] = useState<string | null>(null);
@@ -327,13 +330,10 @@ const ContractDetail = ({ mode = "all" }: ContractDetailProps) => {
         setLegalWizardOpen(true);
         return;
       }
-      if (next === "Completed") {
-        const anyUnpaid = contract.paymentMilestones.some((m) => m.status !== "Paid");
-        if (contract.paymentMilestones.length === 0 || anyUnpaid) {
-          toast({ variant: "destructive", title: t("contracts.detail.transition.needAllPaid") });
-          setTab("schedule");
-          return;
-        }
+      // Quyết toán / Thanh lý record a date, a value and the minutes, so they get a dialog.
+      if (next === "Settled" || next === "Liquidated") {
+        setCloseMode(next);
+        return;
       }
       if (
         next === "Cancelled" &&
@@ -679,7 +679,10 @@ const ContractDetail = ({ mode = "all" }: ContractDetailProps) => {
           contract={contract}
           returnTo={returnTo}
           canEdit={
-            canManageMaster && contract.status !== "UnderReview" && contract.status !== "Approved"
+            canManageMaster &&
+            contract.status !== "UnderReview" &&
+            contract.status !== "Approved" &&
+            contract.status !== "Liquidated"
           }
           canTransition={canManageMaster}
           editing={editing}
@@ -920,6 +923,18 @@ const ContractDetail = ({ mode = "all" }: ContractDetailProps) => {
             </Tabs>
           </div>
         </div>
+
+        <ContractCloseDialog
+          contract={contract}
+          mode={closeMode}
+          attachments={attachments}
+          onClose={() => setCloseMode(null)}
+          onDone={refreshContract}
+          onOpenTab={(next) => {
+            setCloseMode(null);
+            setTab(next);
+          }}
+        />
 
         <Dialog
           open={milestoneActionDraft !== null}

@@ -548,7 +548,8 @@ public class OperationalProjectServiceTests : IDisposable
     [InlineData(ContractDirection.Upstream, ContractStatus.Signed, true, true)]
     [InlineData(ContractDirection.Upstream, ContractStatus.InProgress, true, true)]
     [InlineData(ContractDirection.Upstream, ContractStatus.OnHold, true, true)]
-    [InlineData(ContractDirection.Upstream, ContractStatus.Completed, true, true)]
+    [InlineData(ContractDirection.Upstream, ContractStatus.Settled, true, true)]
+    [InlineData(ContractDirection.Upstream, ContractStatus.Liquidated, true, true)]
     [InlineData(ContractDirection.Downstream, ContractStatus.Signed, true, false)]
     public async Task RenameCodeAsync_IsLockedOnceACustomerContractIsSigned(
         ContractDirection direction, ContractStatus contractStatus, bool wasSigned, bool locked)

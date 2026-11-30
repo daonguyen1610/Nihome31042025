@@ -112,7 +112,8 @@ const STATUS_VARIANT: Record<ContractStatus, string> = {
   Signed: "border-info/40 bg-info-soft text-info-strong",
   InProgress: "border-info/40 bg-info-soft text-info-strong",
   OnHold: "border-warning/40 bg-warning-soft text-warning-strong",
-  Completed: "border-success/40 bg-success-soft text-success-strong",
+  Settled: "border-success/40 bg-success-soft text-success-strong",
+  Liquidated: "border-border bg-muted text-foreground",
   Cancelled: "border-destructive/20 bg-destructive/10 text-destructive",
 };
 

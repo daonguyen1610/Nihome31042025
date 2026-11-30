@@ -591,7 +591,7 @@ public class OperationalProjectsControllerTests : IntegrationTestBase
                 OperationalProjectId = projectId,
                 Direction = ContractDirection.Upstream,
                 Type = ContractType.DesignAndBuild,
-                Status = ContractStatus.Completed,
+                Status = ContractStatus.Settled,
             });
             await db.SaveChangesAsync();
         });

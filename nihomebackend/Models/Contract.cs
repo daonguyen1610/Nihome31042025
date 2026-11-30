@@ -81,6 +81,13 @@ public class Contract : IConcurrencyTracked
     /// <summary>Face value in <see cref="Currency"/> (base amount, before VO adjustments).</summary>
     public decimal Value { get; set; }
 
+    /// <summary>Quyết toán: date the final account (HD-04) was approved. Set with <see cref="SettlementValue"/>.</summary>
+    public DateTime? SettledDate { get; set; }
+    /// <summary>Quyết toán: final account value in <see cref="Currency"/>, replacing the planned value for closing.</summary>
+    public decimal? SettlementValue { get; set; }
+    /// <summary>Thanh lý: date the liquidation minutes (HD-05) were signed; the contract is then closed.</summary>
+    public DateTime? LiquidatedDate { get; set; }
+
     /// <summary>ISO 4217 code captured when the contract was created; all amounts are stored in it.</summary>
     public string Currency { get; set; } = SiteSettings.DefaultCurrencyCode;
 
@@ -107,21 +114,30 @@ public enum ContractStatus
     InProgress = 2,
     /// <summary>Temporarily paused by mutual agreement.</summary>
     OnHold = 3,
-    /// <summary>All milestones fulfilled and closed.</summary>
-    Completed = 4,
+    /// <summary>
+    /// Đã quyết toán: execution finished and the final account (HD-04) is approved. The
+    /// settlement payment can still be due. Replaced the former "Completed" (NICON PRD v2).
+    /// </summary>
+    Settled = 4,
     /// <summary>Cancelled before or during execution.</summary>
     Cancelled = 5,
     /// <summary>Đang xem xét: the review chain decides step by step; the contract is read-only.</summary>
     UnderReview = 6,
     /// <summary>Đã duyệt: every reviewer approved; the contract can be signed.</summary>
     Approved = 7,
+    /// <summary>Đã thanh lý: liquidation minutes (HD-05) signed, every payment made; terminal.</summary>
+    Liquidated = 8,
 }
 
 public static class ContractStatuses
 {
     /// <summary>A contract in one of these states has been signed and still stands.</summary>
     public static readonly IReadOnlyList<ContractStatus> Signed =
-        [ContractStatus.Signed, ContractStatus.InProgress, ContractStatus.OnHold, ContractStatus.Completed];
+        [ContractStatus.Signed, ContractStatus.InProgress, ContractStatus.OnHold, ContractStatus.Settled,
+            ContractStatus.Liquidated];
+
+    /// <summary>Execution is over: the final account is approved, or the contract is liquidated.</summary>
+    public static readonly IReadOnlyList<ContractStatus> Closed = [ContractStatus.Settled, ContractStatus.Liquidated];
 }
 
 public enum ContractDirection

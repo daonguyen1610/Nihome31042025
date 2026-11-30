@@ -21,7 +21,7 @@ public sealed class ContractMilestoneNotificationService(
                 item.Contract.Direction == ContractDirection.Upstream &&
                 item.Contract.Status != ContractStatus.Draft &&
                 item.Contract.Status != ContractStatus.Cancelled &&
-                item.Contract.Status != ContractStatus.Completed)
+                item.Contract.Status != ContractStatus.Liquidated)
             .OrderBy(item => item.DueDate)
             .Select(item => item.Id)
             .Take(100)
@@ -44,7 +44,7 @@ public sealed class ContractMilestoneNotificationService(
         if (milestone?.DueNotificationSentAt is not null || milestone?.DueDate is null ||
             milestone.Status == PaymentMilestoneStatus.Paid || milestone.DueDate.Value.Date > today ||
             milestone.Contract.Direction != ContractDirection.Upstream ||
-            milestone.Contract.Status is ContractStatus.Draft or ContractStatus.Cancelled or ContractStatus.Completed)
+            milestone.Contract.Status is ContractStatus.Draft or ContractStatus.Cancelled or ContractStatus.Liquidated)
         {
             return;
         }

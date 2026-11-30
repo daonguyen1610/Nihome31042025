@@ -6,7 +6,8 @@ export type ContractStatus =
   | "Signed"
   | "InProgress"
   | "OnHold"
-  | "Completed"
+  | "Settled"
+  | "Liquidated"
   | "Cancelled";
 
 export const CONTRACT_STATUSES: ContractStatus[] = [
@@ -16,7 +17,8 @@ export const CONTRACT_STATUSES: ContractStatus[] = [
   "Signed",
   "InProgress",
   "OnHold",
-  "Completed",
+  "Settled",
+  "Liquidated",
   "Cancelled",
 ];
 

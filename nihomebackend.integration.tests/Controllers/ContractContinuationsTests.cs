@@ -139,7 +139,7 @@ public sealed class ContractContinuationsTests(NihomeWebApplicationFactory facto
     [Fact]
     public async Task OpportunityTracksNegotiation_AndContractInheritsProvenance()
     {
-        var source = await SourceAsync(ContractStatus.Completed);
+        var source = await SourceAsync(ContractStatus.Settled);
         var opportunity = Body(source, "Expansion");
         opportunity["name"] = "Phát triển nhà điều hành An Phú";
         opportunity["estimatedValue"] = 150000000;
@@ -224,7 +224,8 @@ public sealed class ContractContinuationsTests(NihomeWebApplicationFactory facto
     [Theory]
     [InlineData(ContractStatus.InProgress)]
     [InlineData(ContractStatus.OnHold)]
-    [InlineData(ContractStatus.Completed)]
+    [InlineData(ContractStatus.Settled)]
+    [InlineData(ContractStatus.Liquidated)]
     public async Task EligibleStatusesAllowMultipleIndependentDrafts(ContractStatus status)
     {
         var source = await SourceAsync(status);

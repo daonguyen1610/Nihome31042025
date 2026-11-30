@@ -2317,6 +2317,9 @@ namespace nihomebackend.Migrations
                     b.Property<DateTime?>("EndDate")
                         .HasColumnType("datetime2");
 
+                    b.Property<DateTime?>("LiquidatedDate")
+                        .HasColumnType("datetime2");
+
                     b.Property<string>("Note")
                         .HasMaxLength(4000)
                         .HasColumnType("nvarchar(4000)");
@@ -2350,6 +2353,12 @@ namespace nihomebackend.Migrations
 
                     b.Property<string>("ScopeOfWork")
                         .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime?>("SettledDate")
+                        .HasColumnType("datetime2");
+
+                    b.Property<decimal?>("SettlementValue")
+                        .HasColumnType("decimal(18,2)");
 
                     b.Property<DateTime?>("SignedDate")
                         .HasColumnType("datetime2");

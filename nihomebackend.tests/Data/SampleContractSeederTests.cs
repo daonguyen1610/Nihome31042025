@@ -46,7 +46,7 @@ public class SampleContractSeederTests : IDisposable
         Assert.Contains(ContractStatus.Signed, statuses);
         Assert.Contains(ContractStatus.InProgress, statuses);
         Assert.Contains(ContractStatus.OnHold, statuses);
-        Assert.Contains(ContractStatus.Completed, statuses);
+        Assert.Contains(ContractStatus.Liquidated, statuses);
         Assert.Equal(8, contracts.Count);
         var downstreamContract = Assert.Single(contracts, contract =>
             contract.Direction == ContractDirection.Downstream);
@@ -83,7 +83,7 @@ public class SampleContractSeederTests : IDisposable
             Assert.NotEqual(document.SubmittedByUserId, document.ApprovedByUserId));
         // A customer contract that needs Legal is past Signed only through the activation step.
         var activeLegalContracts = contracts.Where(contract => contract.Direction == ContractDirection.Upstream &&
-            contract.Status is ContractStatus.InProgress or ContractStatus.OnHold or ContractStatus.Completed &&
+            contract.Status is ContractStatus.InProgress or ContractStatus.OnHold or ContractStatus.Liquidated &&
             ContractTypes.RequiringLegalActivation.Contains(contract.Type)).ToList();
         Assert.NotEmpty(activeLegalContracts);
         Assert.All(activeLegalContracts, contract =>
@@ -137,7 +137,12 @@ public class SampleContractSeederTests : IDisposable
             Assert.Contains(quote.Status, new[] { QuoteStatus.Approved, QuoteStatus.SentToCustomer, QuoteStatus.CustomerApproved });
         });
 
-        var completed = Assert.Single(contracts, contract => contract.Status == ContractStatus.Completed);
+        var completed = Assert.Single(contracts, contract => contract.Status == ContractStatus.Liquidated);
+        // Closed per QT-06: final account incl. the approved VO, then liquidation, both with minutes.
+        Assert.Equal(998_000_000m, completed.SettlementValue);
+        Assert.True(completed.SettledDate < completed.LiquidatedDate);
+        Assert.Contains(_db.ContractAttachments, a => a.ContractId == completed.Id && a.Kind == ContractAttachmentKind.SettlementMinutes);
+        Assert.Contains(_db.ContractAttachments, a => a.ContractId == completed.Id && a.Kind == ContractAttachmentKind.LiquidationMinutes);
         var wonOpportunity = _db.Opportunities.Single(item => item.Id == completed.OpportunityId);
         Assert.Equal(OpportunityStage.Won, wonOpportunity.Stage);
         Assert.NotNull(wonOpportunity.WonQuoteId);
