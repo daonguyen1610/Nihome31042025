@@ -135,6 +135,40 @@ public sealed class VariationOrderServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task Approval_KeepsWorkbookSheets_AndNeverMakesDuplicateSheets()
+    {
+        await SetLimitAsync(100_000_000m);
+        var plain = await ApprovedAsync(new VariationOrderLineRequest { ItemCode = "GATE", Description = "Cổng", Unit = "bộ", QuantityDelta = 1m, UnitPrice = 1m });
+        Assert.Empty(await _db.ProjectBoqSheets.Where(x => x.ProjectBoqRevisionId == plain.ResultBoqRevisionId).ToListAsync());
+
+        // A BOQ imported from a workbook keeps its sheets and gets one more for the VO items.
+        var current = await _db.ProjectBoqRevisions.Include(x => x.Lines).SingleAsync(x => x.Id == plain.ResultBoqRevisionId);
+        foreach (var line in current.Lines) line.SheetName = "Kết cấu";
+        _db.ProjectBoqSheets.Add(new ProjectBoqSheet { ProjectBoqRevisionId = current.Id, Name = "Kết cấu", ItemCount = current.Lines.Count, SortOrder = 0 });
+        await _db.SaveChangesAsync();
+        var second = await ApprovedAsync(new VariationOrderLineRequest { ItemCode = "FENCE", Description = "Hàng rào", Unit = "m", QuantityDelta = 5m, UnitPrice = 1m });
+        var sheets = await _db.ProjectBoqSheets.Where(x => x.ProjectBoqRevisionId == second.ResultBoqRevisionId)
+            .OrderBy(x => x.SortOrder).Select(x => new { x.Name, x.ItemCount }).ToListAsync();
+        Assert.Equal([("Kết cấu", 3), ("VO-02", 1)], sheets.Select(x => (x.Name, x.ItemCount)));
+    }
+
+    [Fact]
+    public async Task Reduction_IsCheckedAgainAtApproval()
+    {
+        await SetLimitAsync(100_000_000m);
+        var vo = await _sut.CreateAsync(_projectId, Draft(new VariationOrderLineRequest { ProjectBoqLineId = _concreteLineId, QuantityDelta = -4m }), Qs, default);
+        vo = (await _sut.SubmitAsync(_projectId, vo.Id, vo.RowVersion, Qs, default))!;
+        vo = (await _sut.CheckAsync(_projectId, vo.Id, Decision(true, vo.RowVersion), Cm, default))!;
+        // Site takes 8 of 10 m3 while the VO waits: removing 4 would leave less than requested.
+        await AddMaterialRequestAsync(_concreteLineId, 8m);
+
+        var error = await Assert.ThrowsAsync<ConstructionOperationException>(() =>
+            _sut.DecideAsync(_projectId, vo.Id, Decision(true, vo.RowVersion), Pm, default));
+        Assert.Contains("CONCRETE", error.Message);
+        Assert.Empty(await _db.ContractAppendices.ToListAsync());
+    }
+
+    [Fact]
     public async Task NewItem_CannotReuseAnExistingBoqCode()
     {
         await Assert.ThrowsAsync<ConstructionOperationException>(() => _sut.CreateAsync(_projectId,
