@@ -65,6 +65,7 @@ const ALL_ADMIN_PATHS = [
   "/admin/construction/bch/resource-requests",
   "/admin/construction/bch/qa-qc",
   "/admin/construction/bch/qs",
+  "/admin/construction/variation-orders",
   "/admin/construction/cm",
   "/admin/activities",
   "/admin/news",
@@ -294,6 +295,7 @@ const matrix: RoleExpectation[] = [
       "/admin/construction/bch/resource-requests",
       "/admin/construction/bch/qa-qc",
       "/admin/construction/bch/qs",
+      "/admin/construction/variation-orders",
       "/admin/construction/cm",
     ],
   },
@@ -316,6 +318,7 @@ const matrix: RoleExpectation[] = [
       "/admin/construction/bch/resource-requests",
       "/admin/construction/bch/qa-qc",
       "/admin/construction/bch/qs",
+      "/admin/construction/variation-orders",
     ],
   },
   {
@@ -441,6 +444,7 @@ const matrix: RoleExpectation[] = [
       "/admin/workflows",
       "/admin/construction/bch/resource-requests",
       "/admin/construction/bch/qs",
+      "/admin/construction/variation-orders",
     ],
   },
   {

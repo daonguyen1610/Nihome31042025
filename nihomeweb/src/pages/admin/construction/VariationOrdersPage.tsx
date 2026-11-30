@@ -644,9 +644,11 @@ function VariationOrderForm({
                 <div key={line.key} className="grid gap-2 rounded-md border p-3 sm:grid-cols-12">
                   {line.projectBoqLineId !== null ? (
                     <div className="space-y-1 sm:col-span-6">
-                      <Label className="text-xs">{t("variationOrders.line.item")}</Label>
+                      <Label className="text-xs" htmlFor={`vo-line-${line.key}-item`}>
+                        {t("variationOrders.line.item")}
+                      </Label>
                       <select
-                        aria-label={t("variationOrders.line.item")}
+                        id={`vo-line-${line.key}-item`}
                         className={selectClass}
                         value={line.projectBoqLineId}
                         onChange={(e) => {
@@ -677,27 +679,33 @@ function VariationOrderForm({
                   ) : (
                     <>
                       <div className="space-y-1 sm:col-span-2">
-                        <Label className="text-xs">{t("variationOrders.line.code")}</Label>
+                        <Label className="text-xs" htmlFor={`vo-line-${line.key}-code`}>
+                          {t("variationOrders.line.code")}
+                        </Label>
                         <Input
-                          aria-label={t("variationOrders.line.code")}
+                          id={`vo-line-${line.key}-code`}
                           value={line.itemCode}
                           maxLength={80}
                           onChange={(e) => update(line.key, { itemCode: e.target.value })}
                         />
                       </div>
                       <div className="space-y-1 sm:col-span-3">
-                        <Label className="text-xs">{t("variationOrders.line.description")}</Label>
+                        <Label className="text-xs" htmlFor={`vo-line-${line.key}-description`}>
+                          {t("variationOrders.line.description")}
+                        </Label>
                         <Input
-                          aria-label={t("variationOrders.line.description")}
+                          id={`vo-line-${line.key}-description`}
                           value={line.description}
                           maxLength={500}
                           onChange={(e) => update(line.key, { description: e.target.value })}
                         />
                       </div>
                       <div className="space-y-1 sm:col-span-1">
-                        <Label className="text-xs">{t("variationOrders.line.unit")}</Label>
+                        <Label className="text-xs" htmlFor={`vo-line-${line.key}-unit`}>
+                          {t("variationOrders.line.unit")}
+                        </Label>
                         <Input
-                          aria-label={t("variationOrders.line.unit")}
+                          id={`vo-line-${line.key}-unit`}
                           value={line.unit}
                           maxLength={50}
                           onChange={(e) => update(line.key, { unit: e.target.value })}
@@ -706,9 +714,11 @@ function VariationOrderForm({
                     </>
                   )}
                   <div className="space-y-1 sm:col-span-2">
-                    <Label className="text-xs">{t("variationOrders.line.delta")}</Label>
+                    <Label className="text-xs" htmlFor={`vo-line-${line.key}-delta`}>
+                      {t("variationOrders.line.delta")}
+                    </Label>
                     <Input
-                      aria-label={t("variationOrders.line.delta")}
+                      id={`vo-line-${line.key}-delta`}
                       type="number"
                       step="any"
                       value={line.quantityDelta}
@@ -716,9 +726,11 @@ function VariationOrderForm({
                     />
                   </div>
                   <div className="space-y-1 sm:col-span-3">
-                    <Label className="text-xs">{t("variationOrders.line.price")}</Label>
+                    <Label className="text-xs" htmlFor={`vo-line-${line.key}-price`}>
+                      {t("variationOrders.line.price")}
+                    </Label>
                     <Input
-                      aria-label={t("variationOrders.line.price")}
+                      id={`vo-line-${line.key}-price`}
                       type="number"
                       min={0}
                       step="any"
