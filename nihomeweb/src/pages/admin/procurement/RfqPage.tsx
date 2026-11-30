@@ -62,6 +62,8 @@ export default function RfqPage() {
   const [params, setParams] = useSearchParams();
   const projectId = Number(params.get("projectId")) || 0;
   const rfqId = Number(params.get("rfqId")) || 0;
+  // M-03: opened from a tender to ask supplier prices for that bid.
+  const sourceTenderId = Number(params.get("sourceTenderId")) || 0;
   const [projects, setProjects] = useState<OperationalProjectListItemResponse[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -128,12 +130,14 @@ export default function RfqPage() {
                 key={projectId}
                 project={project}
                 rfqId={rfqId}
+                sourceTenderId={sourceTenderId}
+                onClearTender={() => setParams({ projectId: String(projectId) })}
                 onSelect={(id) =>
-                  setParams(
-                    id
-                      ? { projectId: String(projectId), rfqId: String(id) }
-                      : { projectId: String(projectId) },
-                  )
+                  setParams({
+                    projectId: String(projectId),
+                    ...(id ? { rfqId: String(id) } : {}),
+                    ...(sourceTenderId ? { sourceTenderId: String(sourceTenderId) } : {}),
+                  })
                 }
               />
             )}
@@ -147,10 +151,15 @@ export default function RfqPage() {
 function RfqWorkspace({
   project,
   rfqId,
+  sourceTenderId,
+  onClearTender,
   onSelect,
 }: {
   project: OperationalProjectListItemResponse;
   rfqId: number;
+  /** When set, the list shows and new RFQs ask prices for this tender (M-03). */
+  sourceTenderId: number;
+  onClearTender: () => void;
   onSelect: (id: number) => void;
 }) {
   const uiError = useUiError();
@@ -179,6 +188,7 @@ function RfqWorkspace({
     pageSize: 20,
     sortBy: "updatedAt",
     sortDirection: "desc",
+    ...(sourceTenderId ? { sourceTenderId } : {}),
   });
   const [rows, setRows] = useState<RfqHeader[]>([]);
   const [total, setTotal] = useState(0);
@@ -381,6 +391,28 @@ function RfqWorkspace({
           </>
         )}
       </nav>
+      {sourceTenderId && !rfqId ? (
+        <div
+          role="status"
+          className="flex flex-wrap items-center gap-2 rounded-lg border border-info/30 bg-info-soft p-3 text-sm"
+        >
+          <span>{t("rfq.tender.scoped")}</span>
+          <Link className="font-medium underline" to={`/admin/tenders/${sourceTenderId}`}>
+            {rows[0]?.sourceTenderCode ?? t("rfq.tender.open")}
+          </Link>
+          <Button size="sm" variant="ghost" onClick={onClearTender}>
+            {t("rfq.tender.showAll")}
+          </Button>
+        </div>
+      ) : null}
+      {rfqId && detail?.header.sourceTenderId ? (
+        <p className="text-sm text-muted-foreground">
+          {t("rfq.tender.source")}:{" "}
+          <Link className="underline" to={`/admin/tenders/${detail.header.sourceTenderId}`}>
+            {detail.header.sourceTenderCode}
+          </Link>
+        </p>
+      ) : null}
       <div className="flex flex-wrap gap-2">
         {rfqId ? (
           <Button variant="outline" disabled={busy} onClick={() => onSelect(0)}>
@@ -1127,6 +1159,7 @@ function RfqWorkspace({
                 detail={dialog === "edit" ? detail : null}
                 references={references}
                 busy={busy}
+                defaultTenderId={sourceTenderId}
                 onSave={(draft) =>
                   void mutate(() => rfqApi.save(projectId, dialog === "edit" ? rfqId : null, draft))
                 }

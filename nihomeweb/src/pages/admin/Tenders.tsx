@@ -364,7 +364,7 @@ const AdminTenders = () => {
         });
         toast({ title: t("tenders.updated") });
       } else {
-        await adminApi.createTender({
+        const created = await adminApi.createTender({
           name: form.name.trim(),
           customerId: form.customerId,
           operationalProjectId: form.operationalProjectId ?? null,
@@ -379,7 +379,30 @@ const AdminTenders = () => {
           infoSource: form.infoSource?.trim() || null,
           note: form.note?.trim() || null,
         });
-        toast({ title: t("tenders.created") });
+        // M-03: say which departments received their tender-plan package and which need one by hand.
+        const plan = created.data.autoPlan?.departments ?? [];
+        const department = (code: string) => t(`rbac.group.${code.toLowerCase()}`);
+        const handed = plan.filter((item) => item.workPackageId);
+        const skipped = plan.filter((item) => !item.workPackageId);
+        toast({
+          title: t("tenders.created"),
+          description: [
+            handed.length
+              ? t("tenders.autoPlan.handed", {
+                  count: handed.length,
+                  departments: handed.map((item) => department(item.departmentCode)).join(", "),
+                })
+              : null,
+            ...skipped.map((item) =>
+              t("tenders.autoPlan.skipped", {
+                department: department(item.departmentCode),
+                reason: t(`tenders.autoPlan.reason.${item.skippedReason ?? "Rejected"}`),
+              }),
+            ),
+          ]
+            .filter(Boolean)
+            .join(" "),
+        });
       }
       setDialogOpen(false);
       setEditingDetail(null);

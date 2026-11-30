@@ -4,7 +4,8 @@ public sealed record RfqListResponse(int Total, int Page, int PageSize, IReadOnl
 public sealed record RfqListItemResponse(int Id, int OperationalProjectId, string Code, string Title,
     string ProjectCode, string ProjectName, string CustomerName, int SourceBoqRevisionId, int BoqRevision,
     RfqStatus Status, int OwnerUserId, string OwnerName, int InvitedCount, int ReceivedCount,
-    DateTime? IssuedAt, DateTime DueAt, DateTime UpdatedAt, bool Overdue, string RowVersion);
+    DateTime? IssuedAt, DateTime DueAt, DateTime UpdatedAt, bool Overdue, string RowVersion,
+    int? SourceTenderId = null, string? SourceTenderCode = null);
 
 public sealed record RfqDetailResponse(RfqListItemResponse Header, string Currency, string? Note,
     IReadOnlyList<RfqLineResponse> Lines, IReadOnlyList<RfqVendorResponse> Vendors,
@@ -37,7 +38,10 @@ public sealed record RfqBoqOption(int Id, int Revision, string Currency, IReadOn
 public sealed record RfqBoqLineOption(int Id, string ItemCode, string Description, string Unit, decimal Quantity);
 public sealed record RfqReferenceResponse(IReadOnlyList<RfqBoqOption> Revisions,
     IReadOnlyList<RfqVendorResponse> Vendors, IReadOnlyList<RfqUserOption> Owners,
-    IReadOnlyList<RfqFileResponse> Documents);
+    IReadOnlyList<RfqFileResponse> Documents, IReadOnlyList<RfqTenderOption>? Tenders = null);
+
+/// <summary>A tender of the project still in preparation that an RFQ may price (M-03).</summary>
+public sealed record RfqTenderOption(int Id, string Code, string Name);
 
 public sealed record RfqScoringResponse(decimal PriceWeight, decimal LeadTimeWeight,
     decimal VendorRatingWeight, decimal CommercialWeight);

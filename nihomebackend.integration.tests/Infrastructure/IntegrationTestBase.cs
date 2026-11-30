@@ -420,6 +420,13 @@ public abstract class IntegrationTestBase : IClassFixture<NihomeWebApplicationFa
                 UpdatedByUserId = leadUserId,
             };
             db.DepartmentWorkPackages.Add(package);
+            // M-03: creating the tender already handed plan packages to the departments; finish them too.
+            foreach (var planned in await db.DepartmentWorkPackages
+                .Where(item => item.SourceTenderId == tenderId && item.Purpose == WorkPackagePurpose.TenderPlanning).ToListAsync())
+            {
+                planned.Status = WorkPackageStatus.Completed;
+                planned.CompletedAt = now;
+            }
             await db.SaveChangesAsync();
             return package.Id;
         });

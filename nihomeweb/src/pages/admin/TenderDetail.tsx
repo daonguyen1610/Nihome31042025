@@ -81,6 +81,7 @@ import {
   formatDateTime as formatDateTimeInZone,
 } from "@/lib/displaySettings";
 import { todayIsoDate } from "@/lib/displaySettings";
+import { rfqApi, type RfqHeader } from "@/services/rfqApi";
 
 // ---------------------------- shared helpers ----------------------------
 
@@ -1296,7 +1297,82 @@ const TenderPlanTab = ({
           </Link>
         ))}
       </div>
+      <TenderRfqSection tender={tender} />
     </div>
+  );
+};
+
+// ---------------------------- supplier quotes (M-03) ----------------------------
+
+/** QT-02 step 3: the RFQs Procurement sends to suppliers for this bid, and a shortcut to raise one. */
+const TenderRfqSection = ({ tender }: { tender: TenderResponse }) => {
+  const { t, lang } = useI18n();
+  const uiError = useUiError();
+  const { has } = usePermissions();
+  const projectId = tender.operationalProjectId;
+  const canView = has("proc.rfqs.view") && !!projectId;
+  const [rows, setRows] = useState<RfqHeader[]>([]);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    if (!canView || !projectId) return;
+    let cancelled = false;
+    rfqApi
+      .list(projectId, { sourceTenderId: tender.id, pageSize: 100 })
+      .then((response) => {
+        if (!cancelled) setRows(response.data.items);
+      })
+      .catch((e) => {
+        if (!cancelled) setError(uiError(e));
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [canView, projectId, tender.id, uiError]);
+  if (!canView) return null;
+  const scoped = `/admin/procurement-control/rfqs?projectId=${projectId}&sourceTenderId=${tender.id}`;
+  return (
+    <section className="space-y-2" data-testid="tender-rfqs">
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+        <div className="min-w-0">
+          <h2 className="text-base font-semibold text-foreground">{t("tenders.rfqs.title")}</h2>
+          <p className="text-sm text-muted-foreground">{t("tenders.rfqs.help")}</p>
+        </div>
+        <Button asChild variant="outline" className="w-full shrink-0 sm:w-auto">
+          <Link to={scoped}>
+            {has("proc.rfqs.manage") && tender.status === "Preparing"
+              ? t("tenders.rfqs.create")
+              : t("tenders.rfqs.open")}
+          </Link>
+        </Button>
+      </div>
+      {error ? (
+        <p role="alert" className="text-sm text-danger-strong">
+          {error}
+        </p>
+      ) : rows.length === 0 ? (
+        <p className="text-sm text-muted-foreground">{t("tenders.rfqs.empty")}</p>
+      ) : (
+        <ul className="divide-y rounded-lg border">
+          {rows.map((row) => (
+            <li
+              key={row.id}
+              className="flex flex-wrap items-center justify-between gap-2 p-3 text-sm"
+            >
+              <Link className="min-w-0 font-medium underline" to={`${scoped}&rfqId=${row.id}`}>
+                {row.code} · {row.title}
+              </Link>
+              <span className="flex items-center gap-3 text-xs text-muted-foreground">
+                <span>
+                  {row.receivedCount}/{row.invitedCount} {t("tenders.rfqs.quotes")}
+                </span>
+                <span>{formatDate(row.dueAt, lang)}</span>
+                <Badge variant="outline">{t(`rfq.status.${row.status}`)}</Badge>
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
   );
 };
 

@@ -1059,5 +1059,20 @@
   },
   {
     "key": "rfq.portal.successNote", "category": "rfq", "en": "Your quotation is recorded as a new immutable revision. Procurement will contact you about the next step.", "vi": "Báo giá đã được lưu thành một phiên bản mới không thể sửa. Bộ phận mua hàng sẽ liên hệ về bước tiếp theo.", "zh": "报价已保存为不可更改的新版本，采购人员将联系后续事项。", "ja": "見積は変更不可の新しい版として記録されました。次の手順は調達担当者から連絡します。"
+  },
+  {
+    "key": "rfq.tender.scoped", "category": "rfq", "en": "Showing RFQs of tender", "vi": "Đang xem RFQ của gói thầu", "zh": "正在查看投标的询价", "ja": "入札のRFQを表示中"
+  },
+  {
+    "key": "rfq.tender.open", "category": "rfq", "en": "Open tender", "vi": "Mở gói thầu", "zh": "打开投标", "ja": "入札を開く"
+  },
+  {
+    "key": "rfq.tender.showAll", "category": "rfq", "en": "Show all project RFQs", "vi": "Xem tất cả RFQ của dự án", "zh": "显示项目全部询价", "ja": "プロジェクトの全RFQを表示"
+  },
+  {
+    "key": "rfq.tender.source", "category": "rfq", "en": "Source tender", "vi": "Gói thầu nguồn", "zh": "来源投标", "ja": "元の入札"
+  },
+  {
+    "key": "rfq.tender.none", "category": "rfq", "en": "Not for a tender", "vi": "Không thuộc gói thầu", "zh": "不属于投标", "ja": "入札に紐付けない"
   }
 ]

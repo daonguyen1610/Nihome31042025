@@ -1,5 +1,12 @@
 namespace NihomeBackend.Models.DTOs.Responses;
 
+/// <summary>One department of the automatic tender plan: the package created, or the reason code it was skipped
+/// (DepartmentInactive, AlreadyPlanned, NoDepartmentHead, Rejected).</summary>
+public sealed record TenderAutoPlanDepartment(string DepartmentCode, int? WorkPackageId, string? SkippedReason);
+
+/// <summary>Result of the automatic tender plan (M-03, QT-02).</summary>
+public sealed record TenderAutoPlanResponse(IReadOnlyList<TenderAutoPlanDepartment> Departments);
+
 public class TenderAssigneeOptionResponse
 {
     public string RoleCode { get; set; } = string.Empty;
@@ -86,6 +93,8 @@ public class TenderSubmissionItemResponse
 
 public class TenderResponse
 {
+    /// <summary>Set only on create: the tender-plan packages handed to each department (M-03).</summary>
+    public TenderAutoPlanResponse? AutoPlan { get; set; }
     public int Id { get; set; }
     public string Code { get; set; } = string.Empty;
     public string Name { get; set; } = string.Empty;

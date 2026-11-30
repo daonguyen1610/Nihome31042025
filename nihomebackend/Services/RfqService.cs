@@ -26,7 +26,7 @@ public sealed class RfqService(AppDbContext db, INotificationService notificatio
 
     private IQueryable<Rfq> Query(bool forUpdate = false) => (forUpdate ? MutableRoots() : db.Rfqs)
         .Include(x => x.OperationalProject).ThenInclude(x => x.Customer)
-        .Include(x => x.SourceBoqRevision).Include(x => x.Owner)
+        .Include(x => x.SourceBoqRevision).Include(x => x.Owner).Include(x => x.SourceTender)
         .Include(x => x.Lines).Include(x => x.Invitations).ThenInclude(x => x.Vendor)
         .Include(x => x.Bids).ThenInclude(x => x.Lines)
         .Include(x => x.Bids).ThenInclude(x => x.SubmittedBy)
@@ -51,6 +51,7 @@ public sealed class RfqService(AppDbContext db, INotificationService notificatio
         }
         if (query.Status.HasValue) rows = rows.Where(x => x.Status == query.Status);
         if (query.OwnerUserId.HasValue) rows = rows.Where(x => x.OwnerUserId == query.OwnerUserId);
+        if (query.SourceTenderId.HasValue) rows = rows.Where(x => x.SourceTenderId == query.SourceTenderId);
         if (query.DueFrom.HasValue) rows = rows.Where(x => x.DueAt >= query.DueFrom);
         if (query.DueTo.HasValue) rows = rows.Where(x => x.DueAt <= query.DueTo);
         if (query.Overdue)
@@ -84,7 +85,8 @@ public sealed class RfqService(AppDbContext db, INotificationService notificatio
                 !x.Bids.Any(newer => newer.VendorId == b.VendorId && newer.Revision > b.Revision)).Count(),
             Utc(x.IssuedAt), Utc(x.DueAt), Utc(x.UpdatedAt),
             x.DueAt < now && (x.Status == RfqStatus.Issued || x.Status == RfqStatus.UnderEvaluation),
-            CrmConcurrency.Encode(x.RowVersion))).ToListAsync(ct);
+            CrmConcurrency.Encode(x.RowVersion), x.SourceTenderId,
+            x.SourceTender != null ? x.SourceTender.Code : null)).ToListAsync(ct);
         return new(total, query.Page, query.PageSize, items);
     }
 
@@ -126,9 +128,13 @@ x.Department != null && x.Department.IsActive ? x.Department.LabelKey : null)).T
             x.DesiredOperation != ProjectDocumentDesiredOperation.Delete && x.SyncStatus != ProjectDocumentSyncStatus.Deleted &&
             x.SourceEntityType == null && !db.RfqDocuments.Any(link => link.ProjectDocumentId == x.Id))
             .OrderByDescending(x => x.CreatedAt).Select(x => new RfqFileResponse(x.Id, null, x.OriginalFileName)).ToListAsync(ct);
+        // M-03: Procurement prices a bid without needing access to the tender module itself.
+        var tenders = await db.Tenders.AsNoTracking()
+            .Where(x => x.OperationalProjectId == projectId && x.Status == TenderStatus.Preparing)
+            .OrderBy(x => x.SubmissionDeadline).Select(x => new RfqTenderOption(x.Id, x.Code, x.Name)).ToListAsync(ct);
         return new(revisions.Select(x => new RfqBoqOption(x.Id, x.RevisionNumber, x.Currency,
             x.Lines.OrderBy(l => l.SortOrder).Select(l => new RfqBoqLineOption(l.Id, l.ItemCode, l.Description, l.Unit, l.ApprovedQuantity)).ToList())).ToList(),
-            vendors, owners, documents);
+            vendors, owners, documents, tenders);
     }
 
     public async Task<RfqDetailResponse?> SaveAsync(int projectId, int? id, RfqUpsertRequest request, int actor, CancellationToken ct)
@@ -145,6 +151,11 @@ x.Department != null && x.Department.IsActive ? x.Department.LabelKey : null)).T
         Require(!string.IsNullOrWhiteSpace(request.Title) && request.Title.Trim().Length <= 200, "Title is required and must be at most 200 characters.");
         Require(request.DueAt.Kind != DateTimeKind.Unspecified && request.DueAt.ToUniversalTime() > DateTime.UtcNow, "Due date must include a timezone and be in the future, e.g. 2026-12-01T09:00:00Z.");
         Require(await Owners(projectId).AnyAsync(x => x.Id == request.OwnerUserId, ct), "Owner must be an active Procurement member of this project.");
+        // M-03: supplier prices asked for a bid of this project, while the tender is still being prepared.
+        if (request.SourceTenderId.HasValue && request.SourceTenderId != entity.SourceTenderId)
+            Require(await db.Tenders.AnyAsync(x => x.Id == request.SourceTenderId && x.OperationalProjectId == projectId &&
+                x.Status == TenderStatus.Preparing, ct),
+                "The tender must belong to this project and still be in preparation.");
         var revision = await ApprovedBoqs(projectId).Include(x => x.Lines).SingleOrDefaultAsync(x => x.Id == request.SourceBoqRevisionId, ct);
         Require(revision is not null, "Source BOQ must be approved and belong to this project.");
         Require(request.VendorIds.Count is > 0 and <= 100 && request.VendorIds.Distinct().Count() == request.VendorIds.Count,
@@ -163,6 +174,7 @@ x.Department != null && x.Department.IsActive ? x.Department.LabelKey : null)).T
                 "Quantity must be positive, use at most 6 decimal places, and not exceed its source BOQ line.");
         entity.Title = request.Title.Trim();
         entity.SourceBoqRevisionId = revision.Id;
+        entity.SourceTenderId = request.SourceTenderId;
         entity.OwnerUserId = request.OwnerUserId;
         entity.DueAt = request.DueAt.ToUniversalTime();
         entity.Currency = revision.Currency;
@@ -985,7 +997,8 @@ x.Department != null && x.Department.IsActive ? x.Department.LabelKey : null)).T
             entity.OperationalProject.Code, entity.OperationalProject.Name, entity.OperationalProject.Customer.Name,
             entity.SourceBoqRevisionId, entity.SourceBoqRevision.RevisionNumber, entity.Status, entity.OwnerUserId, entity.Owner.FullName ?? entity.Owner.PhoneNumber,
             entity.Invitations.Count, current.Count(x => x.WithdrawnAt is null), Utc(entity.IssuedAt), Utc(entity.DueAt), Utc(entity.UpdatedAt),
-            entity.DueAt < DateTime.UtcNow && entity.Status is RfqStatus.Issued or RfqStatus.UnderEvaluation, CrmConcurrency.Encode(entity.RowVersion));
+            entity.DueAt < DateTime.UtcNow && entity.Status is RfqStatus.Issued or RfqStatus.UnderEvaluation, CrmConcurrency.Encode(entity.RowVersion),
+            entity.SourceTenderId, entity.SourceTender?.Code);
         var validLines = current.Where(x => x.WithdrawnAt is null && x.ValidUntil >= DateTime.UtcNow &&
             entity.Invitations.Any(v => v.VendorId == x.VendorId && v.Vendor.IsActive)).SelectMany(x => x.Lines).ToList();
         return new(header, entity.Currency, entity.Note,

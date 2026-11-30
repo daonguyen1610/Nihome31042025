@@ -40,16 +40,36 @@ export function RfqDraftForm({
   detail,
   references,
   busy,
+  defaultTenderId = 0,
   onSave,
 }: {
   detail: RfqDetail | null;
   references: RfqReferences;
   busy: boolean;
+  /** Tender the page was opened for; preselected on a new RFQ (M-03). */
+  defaultTenderId?: number;
   onSave: (draft: RfqDraft) => void;
 }) {
   const { t } = useI18n();
   const [title, setTitle] = useState(detail?.header.title ?? "");
   const [revisionId, setRevisionId] = useState(detail?.header.sourceBoqRevisionId ?? 0);
+  const [tenderId, setTenderId] = useState(
+    detail ? (detail.header.sourceTenderId ?? 0) : defaultTenderId,
+  );
+  // The linked tender stays selectable even after it left preparation.
+  const tenderOptions = [
+    ...(references.tenders ?? []),
+    ...(detail?.header.sourceTenderId &&
+    !references.tenders?.some((x) => x.id === detail.header.sourceTenderId)
+      ? [
+          {
+            id: detail.header.sourceTenderId,
+            code: detail.header.sourceTenderCode ?? "",
+            name: "",
+          },
+        ]
+      : []),
+  ];
   const [ownerId, setOwnerId] = useState(detail?.header.ownerUserId ?? 0);
   const [dueAt, setDueAt] = useState(detail ? rfqLocalDate(detail.header.dueAt) : "");
   const [note, setNote] = useState(detail?.note ?? "");
@@ -115,6 +135,7 @@ export function RfqDraftForm({
       lines,
       ...weights,
       rowVersion: detail?.header.rowVersion,
+      sourceTenderId: tenderId || null,
     });
   }
   return (
@@ -148,6 +169,20 @@ export function RfqDraftForm({
               {references.revisions.map((x) => (
                 <option key={x.id} value={x.id}>
                   BOQ #{x.revision} · {x.currency}
+                </option>
+              ))}
+            </select>
+          </RfqField>
+          <RfqField label={t("rfq.tender.source")}>
+            <select
+              className={rfqSelectClass}
+              value={tenderId || ""}
+              onChange={(e) => setTenderId(Number(e.target.value))}
+            >
+              <option value="">{t("rfq.tender.none")}</option>
+              {tenderOptions.map((x) => (
+                <option key={x.id} value={x.id}>
+                  {x.name ? `${x.code} · ${x.name}` : x.code}
                 </option>
               ))}
             </select>

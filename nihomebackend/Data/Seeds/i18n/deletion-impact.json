@@ -43,6 +43,7 @@
   {"key":"deletionImpact.item.tender.fileBlockers","category":"deletionImpact","vi":"Tệp checklist chưa thuộc vùng lưu trữ được quản lý","en":"Checklist files outside managed storage","zh":"托管存储区之外的检查文件","ja":"管理対象ストレージ外のチェックリストファイル"},
   {"key":"deletionImpact.item.tender.capabilityDocuments","category":"deletionImpact","vi":"Liên kết hồ sơ năng lực dùng chung","en":"Shared capability document links","zh":"共享资质文件链接","ja":"共有能力資料リンク"},
   {"key":"deletionImpact.item.tender.winningOpportunities","category":"deletionImpact","vi":"Cơ hội đang tham chiếu gói thầu thắng","en":"Opportunities referencing the winning tender","zh":"引用中标包的商机","ja":"落札案件を参照する商談"},
+  {"key":"deletionImpact.item.tender.rfqs","category":"deletionImpact","vi":"Yêu cầu báo giá NCC lập cho gói thầu (giữ lại, bỏ liên kết gói thầu)","en":"Supplier RFQs raised for the tender (kept, tender link removed)","zh":"为投标包发出的供应商询价（保留，解除关联）","ja":"入札用の仕入先見積依頼（保持し、入札との紐付けを解除）"},
   {"key":"deletionImpact.item.tender.wonOpportunity","category":"deletionImpact","vi":"Liên kết cơ hội thắng của gói thầu","en":"Tender winning-opportunity link","zh":"投标中标商机链接","ja":"入札の成約商談リンク"},
   {"key":"deletionImpact.item.tender.status","category":"deletionImpact","vi":"Trạng thái gói thầu không cho phép xoá","en":"Tender status does not allow deletion","zh":"投标状态不允许删除","ja":"入札ステータスにより削除不可"},
   {"key":"deletionImpact.item.quote.items","category":"deletionImpact","vi":"Hạng mục báo giá","en":"Quote line items","zh":"报价明细","ja":"見積明細"},

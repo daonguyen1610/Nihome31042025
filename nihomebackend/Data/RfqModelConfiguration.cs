@@ -30,6 +30,9 @@ internal static class RfqModelConfiguration
             b.HasOne(x => x.AwardedBy).WithMany().HasForeignKey(x => x.AwardedByUserId).OnDelete(DeleteBehavior.NoAction);
             b.HasOne(x => x.SelectedBid).WithMany().HasForeignKey(x => x.SelectedBidId).OnDelete(DeleteBehavior.NoAction);
             b.HasOne(x => x.Contract).WithMany().HasForeignKey(x => x.ContractId).OnDelete(DeleteBehavior.Restrict);
+            // Deleting a tender keeps its supplier quotes; they only lose the link (like its work packages).
+            b.HasOne(x => x.SourceTender).WithMany().HasForeignKey(x => x.SourceTenderId).OnDelete(DeleteBehavior.SetNull);
+            b.HasIndex(x => x.SourceTenderId);
         });
         model.Entity<RfqLine>(b =>
         {

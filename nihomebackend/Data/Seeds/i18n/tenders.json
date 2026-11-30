@@ -681,5 +681,101 @@
     "en": "The tender was cancelled. The process has stopped.",
     "zh": "投标已取消。流程已停止。",
     "ja": "入札は取り消されました。プロセスは停止しました。"
+  },
+  {
+    "key": "tenders.autoPlan.handed",
+    "category": "tenders",
+    "vi": "Đã giao Kế hoạch đấu thầu cho {count} phòng: {departments}.",
+    "en": "Tender plan handed to {count} departments: {departments}.",
+    "zh": "已向 {count} 个部门分派投标计划：{departments}。",
+    "ja": "入札計画を {count} 部門に割り当てました：{departments}。"
+  },
+  {
+    "key": "tenders.autoPlan.skipped",
+    "category": "tenders",
+    "vi": "{department}: chưa giao tự động – {reason} Hãy giao thủ công ở tab Kế hoạch.",
+    "en": "{department}: not handed automatically – {reason} Assign it by hand in the Plan tab.",
+    "zh": "{department}：未自动分派 – {reason} 请在计划选项卡中手动分派。",
+    "ja": "{department}：自動割当されませんでした – {reason} 計画タブで手動で割り当ててください。"
+  },
+  {
+    "key": "tenders.rfqs.title",
+    "category": "tenders",
+    "vi": "Hỏi giá NCC / thầu phụ",
+    "en": "Supplier and subcontractor quotes",
+    "zh": "供应商/分包询价",
+    "ja": "仕入先・下請見積"
+  },
+  {
+    "key": "tenders.rfqs.help",
+    "category": "tenders",
+    "vi": "QT-02 bước 3: Cung ứng gửi yêu cầu báo giá (RFQ) cho hạng mục chính để làm giá dự thầu. Cần BOQ dự án đã duyệt.",
+    "en": "QT-02 step 3: Procurement sends RFQs for the main items to price the bid. Requires an approved project BOQ.",
+    "zh": "QT-02 第 3 步：采购为主要项目发出询价（RFQ）以确定投标价。需要已批准的项目 BOQ。",
+    "ja": "QT-02 手順3：調達が主要項目の見積依頼（RFQ）を送り入札価格を算定します。承認済みのプロジェクトBOQが必要です。"
+  },
+  {
+    "key": "tenders.rfqs.create",
+    "category": "tenders",
+    "vi": "Tạo RFQ cho gói thầu",
+    "en": "Create RFQ for this tender",
+    "zh": "为此投标创建询价",
+    "ja": "この入札のRFQを作成"
+  },
+  {
+    "key": "tenders.rfqs.open",
+    "category": "tenders",
+    "vi": "Mở danh sách RFQ",
+    "en": "Open RFQ list",
+    "zh": "打开询价列表",
+    "ja": "RFQ一覧を開く"
+  },
+  {
+    "key": "tenders.rfqs.empty",
+    "category": "tenders",
+    "vi": "Chưa có RFQ nào cho gói thầu này.",
+    "en": "No RFQs for this tender yet.",
+    "zh": "此投标尚无询价。",
+    "ja": "この入札のRFQはまだありません。"
+  },
+  {
+    "key": "tenders.rfqs.quotes",
+    "category": "tenders",
+    "vi": "báo giá",
+    "en": "quotes",
+    "zh": "报价",
+    "ja": "見積"
+  },
+  {
+    "key": "tenders.autoPlan.reason.DepartmentInactive",
+    "category": "tenders",
+    "vi": "phòng ban không còn hoạt động.",
+    "en": "the department is inactive.",
+    "zh": "该部门已停用。",
+    "ja": "部門が無効です。"
+  },
+  {
+    "key": "tenders.autoPlan.reason.AlreadyPlanned",
+    "category": "tenders",
+    "vi": "phòng đã có nhóm Kế hoạch đấu thầu cho gói thầu này.",
+    "en": "the department already has a tender-plan package.",
+    "zh": "该部门已有投标计划工作包。",
+    "ja": "部門には既に入札計画パッケージがあります。"
+  },
+  {
+    "key": "tenders.autoPlan.reason.NoDepartmentHead",
+    "category": "tenders",
+    "vi": "chưa xác định được Trưởng bộ phận (cần một quản lý phòng, hoặc đúng một người có quyền phân công).",
+    "en": "no department head found (needs one department manager, or exactly one person who may assign work).",
+    "zh": "未找到部门负责人（需要一名部门经理，或仅一名有分派权限的人员）。",
+    "ja": "部門長が特定できません（部門マネージャー1名、または割当権限を持つ1名が必要です）。"
+  },
+  {
+    "key": "tenders.autoPlan.reason.Rejected",
+    "category": "tenders",
+    "vi": "hệ thống không tạo được nhóm việc (xem nhật ký).",
+    "en": "the work package could not be created (see the log).",
+    "zh": "无法创建工作包（请查看日志）。",
+    "ja": "作業パッケージを作成できませんでした（ログを参照）。"
   }
 ]

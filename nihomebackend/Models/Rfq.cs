@@ -11,6 +11,9 @@ public sealed class Rfq : IConcurrencyTracked
     public string Title { get; set; } = string.Empty;
     public int SourceBoqRevisionId { get; set; }
     public ProjectBoqRevision SourceBoqRevision { get; set; } = null!;
+    /// <summary>M-03: the tender this RFQ asks supplier prices for, before any contract exists.</summary>
+    public int? SourceTenderId { get; set; }
+    public Tender? SourceTender { get; set; }
     public int OwnerUserId { get; set; }
     public ApplicationUser Owner { get; set; } = null!;
     public DateTime DueAt { get; set; }

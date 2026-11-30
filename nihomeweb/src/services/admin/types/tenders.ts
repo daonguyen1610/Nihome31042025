@@ -108,7 +108,18 @@ export interface TenderSubmissionItemResponse {
   notApplicableReason?: string | null;
 }
 
+/** Result of the automatic tender plan (M-03): one entry per department. */
+export interface TenderAutoPlan {
+  departments: {
+    departmentCode: string;
+    workPackageId?: number | null;
+    skippedReason?: string | null;
+  }[];
+}
+
 export interface TenderResponse {
+  /** Only on create: the tender-plan work packages handed to each department. */
+  autoPlan?: TenderAutoPlan | null;
   id: number;
   code: string;
   name: string;

@@ -200,6 +200,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<ILegacyProjectTeamSyncService, LegacyProjectTeamSyncService>();
         services.AddScoped<IProjectTeamService, ProjectTeamService>();
         services.AddScoped<IDepartmentWorkPackageService, DepartmentWorkPackageService>();
+        services.AddScoped<ITenderPlanningService, TenderPlanningService>();
         services.AddScoped<MyWorkService>();
         services.AddScoped<DailyWorkReportService>();
         services.AddScoped<WorkTaskAttachmentService>();

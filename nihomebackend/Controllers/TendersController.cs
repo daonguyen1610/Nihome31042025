@@ -25,6 +25,7 @@ namespace NihomeBackend.Controllers;
 [Authorize]
 public class TendersController(
     ITenderService svc,
+    ITenderPlanningService planning,
     IWebHostEnvironment env,
     IAuditLogger audit,
     IPermissionService permissions,
@@ -92,6 +93,8 @@ public class TendersController(
         try
         {
             var response = await svc.CreateAsync(request, userId.Value, ct);
+            // M-03: hand the bid preparation to the departments (QT-02); never undoes the tender.
+            response.AutoPlan = await planning.CreateDefaultPlanAsync(response.Id, userId.Value, ct);
             audit.Log(new AuditEvent
             {
                 Action = "tender.create",

@@ -23,6 +23,9 @@ export interface RfqHeader {
   updatedAt: string;
   overdue: boolean;
   rowVersion: string;
+  /** Tender this RFQ prices supplier quotes for (M-03). */
+  sourceTenderId?: number | null;
+  sourceTenderCode?: string | null;
 }
 export interface RfqLine {
   id: number;
@@ -152,6 +155,8 @@ export interface RfqDetail {
   materialRequests: RfqMaterialRequestOption[];
 }
 export interface RfqReferences {
+  /** Tenders of the project still in preparation an RFQ may price (M-03). */
+  tenders?: { id: number; code: string; name: string }[];
   revisions: {
     id: number;
     revision: number;
@@ -175,6 +180,7 @@ export interface RfqDraft {
   vendorRatingWeight: number;
   commercialWeight: number;
   rowVersion?: string;
+  sourceTenderId?: number | null;
 }
 export interface RfqBidDraft {
   vendorId: number;
@@ -218,6 +224,7 @@ export interface RfqFilter {
   search?: string;
   status?: string;
   ownerUserId?: number;
+  sourceTenderId?: number;
   dueFrom?: string;
   dueTo?: string;
   overdue?: boolean;
