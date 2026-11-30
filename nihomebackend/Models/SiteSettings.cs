@@ -28,6 +28,12 @@ public class SiteSettings
 
     public decimal CmScheduleDelayThresholdPercent { get; set; } = 5m;
 
+    /// <summary>
+    /// Limit B of the NICON approval matrix (VND before VAT): a VO up to this value is approved by
+    /// the PM, above it by BGĐ. Null until BGĐ sets it, so every VO goes to BGĐ.
+    /// </summary>
+    public decimal? VariationOrderApprovalLimit { get; set; }
+
     public string? CmScheduleEmailSubjectTemplate { get; set; }
     public string? CmScheduleEmailBodyTemplate { get; set; }
 

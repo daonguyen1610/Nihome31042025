@@ -1,0 +1,562 @@
+[
+  {
+    "key": "nav.variationOrders",
+    "category": "nav",
+    "vi": "Phát sinh (VO)",
+    "en": "Variation orders (VO)",
+    "zh": "变更单 (VO)",
+    "ja": "変更指示 (VO)"
+  },
+  {
+    "key": "variationOrders.title",
+    "category": "variationOrders",
+    "vi": "Phát sinh (VO)",
+    "en": "Variation orders (VO)",
+    "zh": "变更单 (VO)",
+    "ja": "変更指示 (VO)"
+  },
+  {
+    "key": "variationOrders.description",
+    "category": "variationOrders",
+    "vi": "Phát sinh, thay đổi so với hợp đồng hoặc thiết kế (PH-05). Duyệt xong tự cập nhật BOQ và phụ lục hợp đồng.",
+    "en": "Changes against the contract or design (PH-05). Approval updates the BOQ and the contract appendix.",
+    "zh": "相对合同或设计的变更 (PH-05)。批准后自动更新BOQ和合同附录。",
+    "ja": "契約または設計からの変更 (PH-05)。承認するとBOQと契約付属書を更新します。"
+  },
+  {
+    "key": "variationOrders.flow",
+    "category": "variationOrders",
+    "vi": "CHT/QS lập → Phòng CM kiểm tra → PM duyệt nếu ≤ hạn mức B, BGĐ duyệt nếu > B.",
+    "en": "Site commander/QS prepares → CM checks → PM approves up to limit B, the Board above it.",
+    "zh": "现场指挥/QS编制 → CM检查 → 不超过限额B由PM批准，超过由董事会批准。",
+    "ja": "現場責任者/QSが作成 → CMが確認 → 限度額B以下はPM、超えるものは役員会が承認。"
+  },
+  {
+    "key": "variationOrders.limit",
+    "category": "variationOrders",
+    "vi": "Hạn mức B: {limit} (trước VAT).",
+    "en": "Limit B: {limit} (before VAT).",
+    "zh": "限额B：{limit}（税前）。",
+    "ja": "限度額B：{limit}（税抜）。"
+  },
+  {
+    "key": "variationOrders.limitUnset",
+    "category": "variationOrders",
+    "vi": "Chưa cấu hình hạn mức B: mọi phát sinh do BGĐ duyệt.",
+    "en": "Limit B is not set: the Board approves every VO.",
+    "zh": "尚未设置限额B：所有变更单由董事会批准。",
+    "ja": "限度額Bが未設定のため、すべてのVOを役員会が承認します。"
+  },
+  {
+    "key": "variationOrders.currentBoq",
+    "category": "variationOrders",
+    "vi": "Lập trên BOQ đang duyệt #{revision}.",
+    "en": "Prepared on the approved BOQ #{revision}.",
+    "zh": "基于已批准的BOQ #{revision}编制。",
+    "ja": "承認済みBOQ #{revision}に基づいて作成します。"
+  },
+  {
+    "key": "variationOrders.noBoq",
+    "category": "variationOrders",
+    "vi": "Dự án chưa có BOQ thi công được duyệt, chưa lập được phát sinh.",
+    "en": "The project has no approved construction BOQ yet, so no VO can be prepared.",
+    "zh": "项目尚无已批准的施工BOQ，无法编制变更单。",
+    "ja": "承認済みの施工BOQがないため、VOを作成できません。"
+  },
+  {
+    "key": "variationOrders.new",
+    "category": "variationOrders",
+    "vi": "Lập phát sinh",
+    "en": "New VO",
+    "zh": "新建变更单",
+    "ja": "VOを作成"
+  },
+  {
+    "key": "variationOrders.empty",
+    "category": "variationOrders",
+    "vi": "Chưa có phát sinh nào.",
+    "en": "No variation orders yet.",
+    "zh": "暂无变更单。",
+    "ja": "VOはまだありません。"
+  },
+  {
+    "key": "variationOrders.code",
+    "category": "variationOrders",
+    "vi": "Mã",
+    "en": "Code",
+    "zh": "编号",
+    "ja": "番号"
+  },
+  {
+    "key": "variationOrders.field.title",
+    "category": "variationOrders",
+    "vi": "Tiêu đề",
+    "en": "Title",
+    "zh": "标题",
+    "ja": "件名"
+  },
+  {
+    "key": "variationOrders.field.contract",
+    "category": "variationOrders",
+    "vi": "Hợp đồng",
+    "en": "Contract",
+    "zh": "合同",
+    "ja": "契約"
+  },
+  {
+    "key": "variationOrders.field.reason",
+    "category": "variationOrders",
+    "vi": "Lý do phát sinh",
+    "en": "Reason for the change",
+    "zh": "变更原因",
+    "ja": "変更理由"
+  },
+  {
+    "key": "variationOrders.total",
+    "category": "variationOrders",
+    "vi": "Giá trị (trước VAT)",
+    "en": "Value (before VAT)",
+    "zh": "金额（税前）",
+    "ja": "金額（税抜）"
+  },
+  {
+    "key": "variationOrders.approver",
+    "category": "variationOrders",
+    "vi": "Cấp duyệt",
+    "en": "Approved by",
+    "zh": "审批级别",
+    "ja": "承認者"
+  },
+  {
+    "key": "variationOrders.byPm",
+    "category": "variationOrders",
+    "vi": "PM (≤ B)",
+    "en": "PM (≤ B)",
+    "zh": "PM (≤ B)",
+    "ja": "PM (≤ B)"
+  },
+  {
+    "key": "variationOrders.byBoard",
+    "category": "variationOrders",
+    "vi": "BGĐ (> B)",
+    "en": "Board (> B)",
+    "zh": "董事会 (> B)",
+    "ja": "役員会 (> B)"
+  },
+  {
+    "key": "variationOrders.statusLabel",
+    "category": "variationOrders",
+    "vi": "Trạng thái",
+    "en": "Status",
+    "zh": "状态",
+    "ja": "状態"
+  },
+  {
+    "key": "variationOrders.status.Draft",
+    "category": "variationOrders",
+    "vi": "Nháp",
+    "en": "Draft",
+    "zh": "草稿",
+    "ja": "下書き"
+  },
+  {
+    "key": "variationOrders.status.Submitted",
+    "category": "variationOrders",
+    "vi": "Chờ Phòng CM kiểm tra",
+    "en": "Waiting for CM check",
+    "zh": "待CM检查",
+    "ja": "CM確認待ち"
+  },
+  {
+    "key": "variationOrders.status.Checked",
+    "category": "variationOrders",
+    "vi": "Chờ phê duyệt",
+    "en": "Waiting for approval",
+    "zh": "待批准",
+    "ja": "承認待ち"
+  },
+  {
+    "key": "variationOrders.status.Approved",
+    "category": "variationOrders",
+    "vi": "Đã duyệt",
+    "en": "Approved",
+    "zh": "已批准",
+    "ja": "承認済み"
+  },
+  {
+    "key": "variationOrders.status.Returned",
+    "category": "variationOrders",
+    "vi": "Bị trả lại",
+    "en": "Returned",
+    "zh": "已退回",
+    "ja": "差し戻し"
+  },
+  {
+    "key": "variationOrders.preparedBy",
+    "category": "variationOrders",
+    "vi": "Người lập",
+    "en": "Prepared by",
+    "zh": "编制人",
+    "ja": "作成者"
+  },
+  {
+    "key": "variationOrders.checkedBy",
+    "category": "variationOrders",
+    "vi": "Phòng CM kiểm tra",
+    "en": "Checked by CM",
+    "zh": "CM检查人",
+    "ja": "CM確認者"
+  },
+  {
+    "key": "variationOrders.approvedBy",
+    "category": "variationOrders",
+    "vi": "Người duyệt",
+    "en": "Approved by",
+    "zh": "批准人",
+    "ja": "承認者"
+  },
+  {
+    "key": "variationOrders.returnedBecause",
+    "category": "variationOrders",
+    "vi": "Bị trả lại: {reason}",
+    "en": "Returned: {reason}",
+    "zh": "已退回：{reason}",
+    "ja": "差し戻し：{reason}"
+  },
+  {
+    "key": "variationOrders.approvedResult",
+    "category": "variationOrders",
+    "vi": "Đã tạo BOQ #{revision} và phụ lục hợp đồng {contract}. Yêu cầu vật tư dùng hạn mức BOQ mới.",
+    "en": "BOQ #{revision} and an appendix to contract {contract} were created. Material requests now use the new BOQ limit.",
+    "zh": "已生成BOQ #{revision}及合同{contract}的附录。物资申请改用新的BOQ限额。",
+    "ja": "BOQ #{revision}と契約{contract}の付属書を作成しました。資材申請は新しいBOQ上限を使います。"
+  },
+  {
+    "key": "variationOrders.line.item",
+    "category": "variationOrders",
+    "vi": "Hạng mục BOQ",
+    "en": "BOQ item",
+    "zh": "BOQ项目",
+    "ja": "BOQ項目"
+  },
+  {
+    "key": "variationOrders.line.current",
+    "category": "variationOrders",
+    "vi": "KL hiện tại",
+    "en": "Current qty",
+    "zh": "当前数量",
+    "ja": "現在数量"
+  },
+  {
+    "key": "variationOrders.line.delta",
+    "category": "variationOrders",
+    "vi": "KL tăng/giảm",
+    "en": "Qty change",
+    "zh": "数量增减",
+    "ja": "数量増減"
+  },
+  {
+    "key": "variationOrders.line.price",
+    "category": "variationOrders",
+    "vi": "Đơn giá",
+    "en": "Unit price",
+    "zh": "单价",
+    "ja": "単価"
+  },
+  {
+    "key": "variationOrders.line.amount",
+    "category": "variationOrders",
+    "vi": "Thành tiền",
+    "en": "Amount",
+    "zh": "金额",
+    "ja": "金額"
+  },
+  {
+    "key": "variationOrders.line.code",
+    "category": "variationOrders",
+    "vi": "Mã hạng mục",
+    "en": "Item code",
+    "zh": "项目编号",
+    "ja": "項目コード"
+  },
+  {
+    "key": "variationOrders.line.description",
+    "category": "variationOrders",
+    "vi": "Mô tả",
+    "en": "Description",
+    "zh": "描述",
+    "ja": "説明"
+  },
+  {
+    "key": "variationOrders.line.unit",
+    "category": "variationOrders",
+    "vi": "Đơn vị",
+    "en": "Unit",
+    "zh": "单位",
+    "ja": "単位"
+  },
+  {
+    "key": "variationOrders.line.newBadge",
+    "category": "variationOrders",
+    "vi": "Hạng mục mới",
+    "en": "New item",
+    "zh": "新项目",
+    "ja": "新規項目"
+  },
+  {
+    "key": "variationOrders.line.usage",
+    "category": "variationOrders",
+    "vi": "BOQ: {approved} · đã yêu cầu vật tư: {committed}",
+    "en": "BOQ: {approved} · requested: {committed}",
+    "zh": "BOQ：{approved} · 已申请：{committed}",
+    "ja": "BOQ：{approved} · 申請済み：{committed}"
+  },
+  {
+    "key": "variationOrders.lines",
+    "category": "variationOrders",
+    "vi": "Khối lượng phát sinh",
+    "en": "Quantity changes",
+    "zh": "变更数量",
+    "ja": "数量変更"
+  },
+  {
+    "key": "variationOrders.addBoqLine",
+    "category": "variationOrders",
+    "vi": "Thêm dòng BOQ",
+    "en": "Add BOQ line",
+    "zh": "添加BOQ行",
+    "ja": "BOQ行を追加"
+  },
+  {
+    "key": "variationOrders.addNewItem",
+    "category": "variationOrders",
+    "vi": "Thêm hạng mục mới",
+    "en": "Add new item",
+    "zh": "添加新项目",
+    "ja": "新規項目を追加"
+  },
+  {
+    "key": "variationOrders.choose",
+    "category": "variationOrders",
+    "vi": "Chọn…",
+    "en": "Choose…",
+    "zh": "请选择…",
+    "ja": "選択…"
+  },
+  {
+    "key": "variationOrders.submit",
+    "category": "variationOrders",
+    "vi": "Gửi Phòng CM",
+    "en": "Send to CM",
+    "zh": "提交CM",
+    "ja": "CMへ送信"
+  },
+  {
+    "key": "variationOrders.submitted",
+    "category": "variationOrders",
+    "vi": "Đã gửi Phòng CM kiểm tra.",
+    "en": "Sent to CM for checking.",
+    "zh": "已提交CM检查。",
+    "ja": "CMの確認へ送信しました。"
+  },
+  {
+    "key": "variationOrders.check",
+    "category": "variationOrders",
+    "vi": "Đạt, chuyển phê duyệt",
+    "en": "Checked, send for approval",
+    "zh": "检查通过，提交批准",
+    "ja": "確認済み、承認へ"
+  },
+  {
+    "key": "variationOrders.approve",
+    "category": "variationOrders",
+    "vi": "Phê duyệt",
+    "en": "Approve",
+    "zh": "批准",
+    "ja": "承認"
+  },
+  {
+    "key": "variationOrders.approveHint",
+    "category": "variationOrders",
+    "vi": "Phê duyệt sẽ tạo phụ lục hợp đồng và phiên bản BOQ mới; không hoàn tác được.",
+    "en": "Approving creates the contract appendix and a new BOQ revision; it cannot be undone.",
+    "zh": "批准将生成合同附录和新的BOQ版本，且不可撤销。",
+    "ja": "承認すると契約付属書と新しいBOQ版を作成します。取り消せません。"
+  },
+  {
+    "key": "variationOrders.return",
+    "category": "variationOrders",
+    "vi": "Trả lại",
+    "en": "Return",
+    "zh": "退回",
+    "ja": "差し戻し"
+  },
+  {
+    "key": "variationOrders.returnReason",
+    "category": "variationOrders",
+    "vi": "Lý do trả lại (bắt buộc)",
+    "en": "Reason for returning (required)",
+    "zh": "退回原因（必填）",
+    "ja": "差し戻し理由（必須）"
+  },
+  {
+    "key": "variationOrders.note",
+    "category": "variationOrders",
+    "vi": "Ghi chú",
+    "en": "Note",
+    "zh": "备注",
+    "ja": "メモ"
+  },
+  {
+    "key": "variationOrders.saved",
+    "category": "variationOrders",
+    "vi": "Đã lưu phát sinh.",
+    "en": "Variation order saved.",
+    "zh": "变更单已保存。",
+    "ja": "VOを保存しました。"
+  },
+  {
+    "key": "variationOrders.returned",
+    "category": "variationOrders",
+    "vi": "Đã trả lại phát sinh.",
+    "en": "Variation order returned.",
+    "zh": "变更单已退回。",
+    "ja": "VOを差し戻しました。"
+  },
+  {
+    "key": "variationOrders.waitBoard",
+    "category": "variationOrders",
+    "vi": "Vượt hạn mức B: chờ BGĐ phê duyệt.",
+    "en": "Above limit B: waiting for the Board.",
+    "zh": "超过限额B：等待董事会批准。",
+    "ja": "限度額B超過：役員会の承認待ち。"
+  },
+  {
+    "key": "variationOrders.validation.required",
+    "category": "variationOrders",
+    "vi": "Chọn hợp đồng, nhập tiêu đề, lý do và ít nhất một dòng.",
+    "en": "Choose a contract and enter a title, a reason and at least one line.",
+    "zh": "请选择合同并填写标题、原因及至少一行。",
+    "ja": "契約を選び、件名・理由・1行以上を入力してください。"
+  },
+  {
+    "key": "variationOrders.validation.lines",
+    "category": "variationOrders",
+    "vi": "Mỗi dòng cần khối lượng khác 0 và đơn giá; hạng mục mới cần mã, mô tả, đơn vị.",
+    "en": "Each line needs a non-zero quantity and a price; a new item needs a code, description and unit.",
+    "zh": "每行需非零数量和单价；新项目需编号、描述和单位。",
+    "ja": "各行に0以外の数量と単価が必要です。新規項目はコード・説明・単位が必要です。"
+  },
+  {
+    "key": "variationOrders.limitTitle",
+    "category": "variationOrders",
+    "vi": "Hạn mức duyệt phát sinh (B)",
+    "en": "VO approval limit (B)",
+    "zh": "变更单审批限额 (B)",
+    "ja": "VO承認限度額 (B)"
+  },
+  {
+    "key": "variationOrders.limitHint",
+    "category": "variationOrders",
+    "vi": "Ma trận phê duyệt NICON: phát sinh có giá trị (trước VAT) đến hạn mức này do PM duyệt, vượt thì BGĐ duyệt. Để trống thì mọi phát sinh do BGĐ duyệt.",
+    "en": "NICON approval matrix: a VO worth up to this amount (before VAT) is approved by the PM, above it by the Board. Leave empty to send every VO to the Board.",
+    "zh": "NICON审批矩阵：不超过此金额（税前）的变更单由PM批准，超过由董事会批准。留空则全部由董事会批准。",
+    "ja": "NICON承認マトリクス：この金額（税抜）以下のVOはPM、超えるものは役員会が承認します。空欄ならすべて役員会が承認します。"
+  },
+  {
+    "key": "variationOrders.limitLabel",
+    "category": "variationOrders",
+    "vi": "Hạn mức B (VND, trước VAT)",
+    "en": "Limit B (VND, before VAT)",
+    "zh": "限额B（越南盾，税前）",
+    "ja": "限度額B（VND、税抜）"
+  },
+  {
+    "key": "variationOrders.limitSaved",
+    "category": "variationOrders",
+    "vi": "Đã lưu hạn mức B.",
+    "en": "Limit B saved.",
+    "zh": "限额B已保存。",
+    "ja": "限度額Bを保存しました。"
+  },
+  {
+    "key": "rbac.perm.construction.variation-orders.view.label",
+    "category": "rbac",
+    "vi": "Xem phát sinh (VO)",
+    "en": "View variation orders",
+    "zh": "查看变更单",
+    "ja": "VOを表示"
+  },
+  {
+    "key": "rbac.perm.construction.variation-orders.view.description",
+    "category": "rbac",
+    "vi": "Xem phát sinh của dự án được phân công.",
+    "en": "View VOs of assigned projects.",
+    "zh": "查看所分配项目的变更单。",
+    "ja": "担当プロジェクトのVOを表示します。"
+  },
+  {
+    "key": "rbac.perm.construction.variation-orders.create.label",
+    "category": "rbac",
+    "vi": "Lập phát sinh (VO)",
+    "en": "Prepare variation orders",
+    "zh": "编制变更单",
+    "ja": "VOを作成"
+  },
+  {
+    "key": "rbac.perm.construction.variation-orders.create.description",
+    "category": "rbac",
+    "vi": "CHT/QS lập, sửa và gửi phát sinh cho Phòng CM.",
+    "en": "Site commander/QS prepares, edits and sends VOs to CM.",
+    "zh": "现场指挥/QS编制、修改并提交变更单给CM。",
+    "ja": "現場責任者/QSがVOを作成・編集してCMへ送ります。"
+  },
+  {
+    "key": "rbac.perm.construction.variation-orders.cm-review.label",
+    "category": "rbac",
+    "vi": "Phòng CM kiểm tra phát sinh",
+    "en": "CM checks variation orders",
+    "zh": "CM检查变更单",
+    "ja": "CMがVOを確認"
+  },
+  {
+    "key": "rbac.perm.construction.variation-orders.cm-review.description",
+    "category": "rbac",
+    "vi": "Kiểm tra phát sinh trước khi phê duyệt, hoặc trả lại có lý do.",
+    "en": "Check a VO before approval, or return it with a reason.",
+    "zh": "批准前检查变更单，或附原因退回。",
+    "ja": "承認前にVOを確認するか、理由を付けて差し戻します。"
+  },
+  {
+    "key": "rbac.perm.construction.variation-orders.approve.label",
+    "category": "rbac",
+    "vi": "Phê duyệt phát sinh trong hạn mức B",
+    "en": "Approve VOs within limit B",
+    "zh": "批准限额B内的变更单",
+    "ja": "限度額B以内のVOを承認"
+  },
+  {
+    "key": "rbac.perm.construction.variation-orders.approve.description",
+    "category": "rbac",
+    "vi": "PM phê duyệt phát sinh có giá trị đến hạn mức B.",
+    "en": "The PM approves VOs worth up to limit B.",
+    "zh": "PM批准金额不超过限额B的变更单。",
+    "ja": "PMが限度額B以下のVOを承認します。"
+  },
+  {
+    "key": "rbac.perm.construction.variation-orders.approve-over-limit.label",
+    "category": "rbac",
+    "vi": "Phê duyệt phát sinh vượt hạn mức B",
+    "en": "Approve VOs above limit B",
+    "zh": "批准超过限额B的变更单",
+    "ja": "限度額B超過のVOを承認"
+  },
+  {
+    "key": "rbac.perm.construction.variation-orders.approve-over-limit.description",
+    "category": "rbac",
+    "vi": "BGĐ phê duyệt phát sinh có giá trị vượt hạn mức B.",
+    "en": "The Board approves VOs worth more than limit B.",
+    "zh": "董事会批准超过限额B的变更单。",
+    "ja": "役員会が限度額B超過のVOを承認します。"
+  }
+]

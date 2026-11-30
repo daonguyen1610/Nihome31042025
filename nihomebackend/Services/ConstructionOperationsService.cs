@@ -148,8 +148,11 @@ public sealed class ConstructionOperationsService(AppDbContext db, IProcurementS
     // submitted to procurement and BCH material requests waiting for CM; drafts don't count.
     private async Task<Dictionary<int, decimal>> CommittedBoqQuantitiesAsync(List<int> lineIds, CancellationToken ct)
     {
+        // M-10: requests raised on an earlier BOQ revision still count for the same item.
+        var lineage = await BoqLineage.SameItemLinesAsync(db, lineIds, ct);
+        var sameItemIds = lineage.Keys.ToList();
         var procurement = await db.MaterialRequestLines.AsNoTracking()
-            .Where(x => lineIds.Contains(x.ProjectBoqLineId) &&
+            .Where(x => sameItemIds.Contains(x.ProjectBoqLineId) &&
                 (x.MaterialRequest.Status == MaterialRequestStatus.Submitted ||
                  x.MaterialRequest.Status == MaterialRequestStatus.Approved ||
                  x.MaterialRequest.Status == MaterialRequestStatus.PartiallyFulfilled ||
@@ -159,12 +162,11 @@ public sealed class ConstructionOperationsService(AppDbContext db, IProcurementS
             .ToListAsync(ct);
         var site = await db.ConstructionResourceRequests.AsNoTracking()
             .Where(x => x.Type == ConstructionResourceType.Material && x.ProjectBoqLineId.HasValue &&
-                lineIds.Contains(x.ProjectBoqLineId.Value) && x.Status == ConstructionReviewStatus.PendingCmReview)
+                sameItemIds.Contains(x.ProjectBoqLineId.Value) && x.Status == ConstructionReviewStatus.PendingCmReview)
             .GroupBy(x => x.ProjectBoqLineId!.Value)
             .Select(group => new { ProjectBoqLineId = group.Key, Quantity = group.Sum(x => x.Quantity) })
             .ToListAsync(ct);
-        return procurement.Concat(site).GroupBy(x => x.ProjectBoqLineId)
-            .ToDictionary(group => group.Key, group => group.Sum(x => x.Quantity));
+        return BoqLineage.Fold(procurement.Concat(site).Select(x => (x.ProjectBoqLineId, x.Quantity)), lineage);
     }
 
     private async Task EnsureWithinBoqLimitAsync(ConstructionResourceType type, int? boqLineId, decimal quantity, CancellationToken ct)

@@ -143,6 +143,11 @@ const BchQsPage = lazyWithReload(() =>
     default: module.BchQsPage,
   })),
 );
+const VariationOrdersPage = lazyWithReload(() =>
+  import("./pages/admin/construction/VariationOrdersPage").then((module) => ({
+    default: module.VariationOrdersPage,
+  })),
+);
 const CmAreaPage = lazyWithReload(() =>
   import("./pages/admin/construction/CmAreaPage").then((module) => ({
     default: module.CmAreaPage,
@@ -540,6 +545,10 @@ const App = () => (
                       </Route>
                       <Route element={<RequirePermission code={ADMIN_PERMS.constructionQs} />}>
                         <Route path="/admin/construction/bch/qs" element={<BchQsPage />} />
+                        <Route
+                          path="/admin/construction/variation-orders"
+                          element={<VariationOrdersPage />}
+                        />
                       </Route>
                       <Route
                         element={

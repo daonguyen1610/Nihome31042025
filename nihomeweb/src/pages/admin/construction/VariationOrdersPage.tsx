@@ -1,0 +1,759 @@
+import { FormEvent, useCallback, useEffect, useState } from "react";
+import { FilePlus2, Plus, Trash2 } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { PageEmpty, PageError, PageLoading } from "@/components/PageState";
+import { useToast } from "@/hooks/use-toast";
+import { useUiError } from "@/hooks/useUiError";
+import { usePermissions } from "@/hooks/usePermissions";
+import { ADMIN_PERMS } from "@/lib/adminPermissions";
+import { formatDate, formatMoney } from "@/lib/displaySettings";
+import { useI18n } from "@/lib/i18n";
+import { useAppSelector } from "@/store";
+import { rowAction } from "@/lib/utils";
+import {
+  variationOrdersApi,
+  type VariationOrder,
+  type VariationOrderLineDraft,
+  type VariationOrderReferences,
+} from "@/services/variationOrdersApi";
+import { ConstructionWorkspaceShell } from "./ConstructionWorkspaceShell";
+
+const selectClass =
+  "flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+
+const STATUS_TONE: Record<VariationOrder["status"], string> = {
+  Draft: "border-border text-muted-foreground",
+  Submitted: "border-info/40 text-info-strong",
+  Checked: "border-warning/40 text-warning-strong",
+  Approved: "border-success/40 text-success-strong",
+  Returned: "border-destructive/40 text-danger-strong",
+};
+
+/** Phát sinh (VO, NICON PH-05 / M-10): CHT/QS lập → Phòng CM kiểm tra → PM ≤ B / BGĐ > B. */
+export function VariationOrdersPage() {
+  const { t } = useI18n();
+  return (
+    <ConstructionWorkspaceShell
+      title={t("variationOrders.title")}
+      description={t("variationOrders.description")}
+      testId="variation-orders-page"
+      touchFriendly
+    >
+      {({ projectId }) => <VariationOrdersPanel key={projectId} projectId={projectId} />}
+    </ConstructionWorkspaceShell>
+  );
+}
+
+function VariationOrdersPanel({ projectId }: { projectId: number }) {
+  const { t, lang } = useI18n();
+  const uiError = useUiError();
+  const { toast } = useToast();
+  const { has } = usePermissions();
+  const userId = useAppSelector((s) => s.auth.user?.userId ?? null);
+  const [items, setItems] = useState<VariationOrder[]>([]);
+  const [references, setReferences] = useState<VariationOrderReferences | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [selectedId, setSelectedId] = useState<number | null>(null);
+  const [editing, setEditing] = useState<VariationOrder | "new" | null>(null);
+  const [deciding, setDeciding] = useState<{ kind: "check" | "decide"; approved: boolean } | null>(
+    null,
+  );
+  const [reason, setReason] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const [list, refs] = await Promise.all([
+        variationOrdersApi.list(projectId),
+        variationOrdersApi.references(projectId),
+      ]);
+      setItems(list.data);
+      setReferences(refs.data);
+    } catch (cause) {
+      setError(uiError(cause));
+    } finally {
+      setLoading(false);
+    }
+  }, [projectId, uiError]);
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  const selected = items.find((x) => x.id === selectedId) ?? null;
+  const canCreate = has(ADMIN_PERMS.variationOrdersCreate);
+  const canCheck = has(ADMIN_PERMS.variationOrdersReview);
+  const canApprove = has(ADMIN_PERMS.variationOrdersApprove);
+  const canApproveOverLimit = has(ADMIN_PERMS.variationOrdersApproveOverLimit);
+
+  async function run(action: () => Promise<{ data: VariationOrder }>, message: string) {
+    setBusy(true);
+    setActionError(null);
+    try {
+      const { data } = await action();
+      setItems((rows) =>
+        rows.some((x) => x.id === data.id)
+          ? rows.map((x) => (x.id === data.id ? data : x))
+          : [data, ...rows],
+      );
+      setSelectedId(data.id);
+      toast({ title: message });
+      return true;
+    } catch (cause) {
+      setActionError(uiError(cause));
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (loading) return <PageLoading />;
+  if (error) return <PageError message={error} onRetry={() => void load()} />;
+
+  const limit = references?.approvalLimit;
+  return (
+    <div className="space-y-4" data-testid="variation-orders">
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+        <div className="space-y-1 text-sm text-muted-foreground">
+          <p>{t("variationOrders.flow")}</p>
+          <p>
+            {limit == null
+              ? t("variationOrders.limitUnset")
+              : t("variationOrders.limit", { limit: formatMoney(limit) })}
+          </p>
+          {references?.boqRevisionNumber ? (
+            <p>{t("variationOrders.currentBoq", { revision: references.boqRevisionNumber })}</p>
+          ) : (
+            <p className="text-warning-strong">{t("variationOrders.noBoq")}</p>
+          )}
+        </div>
+        {canCreate && references?.boqRevisionId ? (
+          <Button onClick={() => setEditing("new")} disabled={busy}>
+            <Plus className="mr-2 h-4 w-4" />
+            {t("variationOrders.new")}
+          </Button>
+        ) : null}
+      </div>
+      {actionError ? (
+        <p role="alert" className="text-sm text-danger-strong">
+          {actionError}
+        </p>
+      ) : null}
+      {items.length === 0 ? (
+        <PageEmpty message={t("variationOrders.empty")} />
+      ) : (
+        <div className="overflow-x-auto rounded-lg border">
+          <table className="w-full text-sm">
+            <thead className="bg-muted/40 text-left text-xs uppercase text-muted-foreground">
+              <tr>
+                <th className="p-3">{t("variationOrders.code")}</th>
+                <th className="p-3">{t("variationOrders.field.title")}</th>
+                <th className="p-3">{t("variationOrders.field.contract")}</th>
+                <th className="p-3 text-right">{t("variationOrders.total")}</th>
+                <th className="p-3">{t("variationOrders.approver")}</th>
+                <th className="p-3">{t("variationOrders.statusLabel")}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {items.map((item) => (
+                <tr
+                  key={item.id}
+                  className={`cursor-pointer border-t hover:bg-muted/30 ${item.id === selectedId ? "bg-muted/40" : ""}`}
+                  {...rowAction(() => setSelectedId(item.id))}
+                >
+                  <td className="p-3 font-medium">{item.code}</td>
+                  <td className="p-3">{item.title}</td>
+                  <td className="p-3">{item.contractNumber}</td>
+                  <td className="p-3 text-right tabular-nums">{formatMoney(item.totalAmount)}</td>
+                  <td className="p-3">
+                    {item.status === "Checked" || item.status === "Approved"
+                      ? t(
+                          item.requiresBoardApproval
+                            ? "variationOrders.byBoard"
+                            : "variationOrders.byPm",
+                        )
+                      : "—"}
+                  </td>
+                  <td className="p-3">
+                    <Badge variant="outline" className={STATUS_TONE[item.status]}>
+                      {t(`variationOrders.status.${item.status}`)}
+                    </Badge>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {selected ? (
+        <section className="space-y-3 rounded-lg border p-4" data-testid="variation-order-detail">
+          <div className="flex flex-wrap items-start justify-between gap-2">
+            <div>
+              <h2 className="text-base font-semibold">
+                {selected.code} · {selected.title}
+              </h2>
+              <p className="text-sm text-muted-foreground">{selected.reason}</p>
+            </div>
+            <Badge variant="outline" className={STATUS_TONE[selected.status]}>
+              {t(`variationOrders.status.${selected.status}`)}
+            </Badge>
+          </div>
+          <dl className="grid gap-2 text-sm sm:grid-cols-2 lg:grid-cols-4">
+            <div>
+              <dt className="text-muted-foreground">{t("variationOrders.preparedBy")}</dt>
+              <dd>{selected.preparedByName}</dd>
+            </div>
+            <div>
+              <dt className="text-muted-foreground">{t("variationOrders.checkedBy")}</dt>
+              <dd>
+                {selected.checkedByName
+                  ? `${selected.checkedByName} · ${formatDate(selected.checkedAt, lang)}`
+                  : "—"}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-muted-foreground">{t("variationOrders.approvedBy")}</dt>
+              <dd>
+                {selected.approvedByName
+                  ? `${selected.approvedByName} · ${formatDate(selected.approvedAt, lang)}`
+                  : "—"}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-muted-foreground">{t("variationOrders.total")}</dt>
+              <dd className="font-semibold tabular-nums">{formatMoney(selected.totalAmount)}</dd>
+            </div>
+          </dl>
+          {selected.status === "Returned" && selected.returnReason ? (
+            <p className="rounded-md border border-destructive/30 bg-destructive/5 p-2 text-sm">
+              {t("variationOrders.returnedBecause", { reason: selected.returnReason })}
+            </p>
+          ) : null}
+          {selected.status === "Approved" ? (
+            <p className="rounded-md border border-success/30 bg-success-soft p-2 text-sm text-success-strong">
+              {t("variationOrders.approvedResult", {
+                revision: selected.resultBoqRevisionNumber ?? "",
+                contract: selected.contractNumber,
+              })}
+            </p>
+          ) : null}
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead className="text-left text-xs uppercase text-muted-foreground">
+                <tr>
+                  <th className="p-2">{t("variationOrders.line.item")}</th>
+                  <th className="p-2 text-right">{t("variationOrders.line.current")}</th>
+                  <th className="p-2 text-right">{t("variationOrders.line.delta")}</th>
+                  <th className="p-2 text-right">{t("variationOrders.line.price")}</th>
+                  <th className="p-2 text-right">{t("variationOrders.line.amount")}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {selected.lines.map((line) => (
+                  <tr key={line.id} className="border-t">
+                    <td className="p-2">
+                      <span className="font-medium">{line.itemCode}</span> · {line.description} (
+                      {line.unit})
+                      {line.projectBoqLineId ? null : (
+                        <Badge variant="outline" className="ml-2">
+                          {t("variationOrders.line.newBadge")}
+                        </Badge>
+                      )}
+                    </td>
+                    <td className="p-2 text-right tabular-nums">
+                      {line.currentQuantity?.toLocaleString(lang) ?? "—"}
+                    </td>
+                    <td className="p-2 text-right tabular-nums">
+                      {line.quantityDelta > 0 ? "+" : ""}
+                      {line.quantityDelta.toLocaleString(lang)}
+                    </td>
+                    <td className="p-2 text-right tabular-nums">{formatMoney(line.unitPrice)}</td>
+                    <td className="p-2 text-right tabular-nums">{formatMoney(line.amount)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {(selected.status === "Draft" || selected.status === "Returned") &&
+            canCreate &&
+            selected.preparedByUserId === userId ? (
+              <>
+                <Button variant="outline" disabled={busy} onClick={() => setEditing(selected)}>
+                  {t("common.edit")}
+                </Button>
+                <Button
+                  disabled={busy}
+                  onClick={() =>
+                    void run(
+                      () => variationOrdersApi.submit(projectId, selected.id, selected.rowVersion),
+                      t("variationOrders.submitted"),
+                    )
+                  }
+                >
+                  {t("variationOrders.submit")}
+                </Button>
+              </>
+            ) : null}
+            {selected.status === "Submitted" && canCheck && selected.preparedByUserId !== userId ? (
+              <>
+                <Button
+                  disabled={busy}
+                  onClick={() => setDeciding({ kind: "check", approved: true })}
+                >
+                  {t("variationOrders.check")}
+                </Button>
+                <Button
+                  variant="outline"
+                  disabled={busy}
+                  onClick={() => setDeciding({ kind: "check", approved: false })}
+                >
+                  {t("variationOrders.return")}
+                </Button>
+              </>
+            ) : null}
+            {selected.status === "Checked" &&
+            canApprove &&
+            (!selected.requiresBoardApproval || canApproveOverLimit) &&
+            selected.preparedByUserId !== userId &&
+            selected.checkedByUserId !== userId ? (
+              <>
+                <Button
+                  disabled={busy}
+                  onClick={() => setDeciding({ kind: "decide", approved: true })}
+                >
+                  {t("variationOrders.approve")}
+                </Button>
+                <Button
+                  variant="outline"
+                  disabled={busy}
+                  onClick={() => setDeciding({ kind: "decide", approved: false })}
+                >
+                  {t("variationOrders.return")}
+                </Button>
+              </>
+            ) : null}
+            {selected.status === "Checked" &&
+            selected.requiresBoardApproval &&
+            !canApproveOverLimit ? (
+              <p className="text-sm text-muted-foreground">{t("variationOrders.waitBoard")}</p>
+            ) : null}
+          </div>
+        </section>
+      ) : null}
+
+      <Dialog
+        open={deciding !== null}
+        onOpenChange={(open) => {
+          if (!open) {
+            setDeciding(null);
+            setReason("");
+          }
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>
+              {deciding?.approved
+                ? t(deciding.kind === "check" ? "variationOrders.check" : "variationOrders.approve")
+                : t("variationOrders.return")}
+            </DialogTitle>
+          </DialogHeader>
+          {deciding?.approved && deciding.kind === "decide" ? (
+            <p className="text-sm text-muted-foreground">{t("variationOrders.approveHint")}</p>
+          ) : null}
+          <div className="space-y-1.5">
+            <Label htmlFor="vo-reason">
+              {t(deciding?.approved ? "variationOrders.note" : "variationOrders.returnReason")}
+            </Label>
+            <Textarea
+              id="vo-reason"
+              value={reason}
+              maxLength={1000}
+              onChange={(e) => setReason(e.target.value)}
+            />
+          </div>
+          <DialogFooter>
+            <Button
+              disabled={busy || !selected || (!deciding?.approved && reason.trim().length < 3)}
+              onClick={async () => {
+                if (!selected || !deciding) return;
+                const call =
+                  deciding.kind === "check" ? variationOrdersApi.check : variationOrdersApi.decide;
+                const ok = await run(
+                  () =>
+                    call(
+                      projectId,
+                      selected.id,
+                      deciding.approved,
+                      reason.trim(),
+                      selected.rowVersion,
+                    ),
+                  t(deciding.approved ? "variationOrders.saved" : "variationOrders.returned"),
+                );
+                if (ok) {
+                  setDeciding(null);
+                  setReason("");
+                  if (deciding.approved && deciding.kind === "decide") void load();
+                }
+              }}
+            >
+              {t("common.confirm")}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {editing && references ? (
+        <VariationOrderForm
+          references={references}
+          initial={editing === "new" ? null : editing}
+          busy={busy}
+          onClose={() => setEditing(null)}
+          onSave={async (draft) => {
+            const ok = await run(
+              () =>
+                editing === "new"
+                  ? variationOrdersApi.create(projectId, draft)
+                  : variationOrdersApi.update(projectId, editing.id, {
+                      ...draft,
+                      rowVersion: editing.rowVersion,
+                    }),
+              t("variationOrders.saved"),
+            );
+            if (ok) setEditing(null);
+          }}
+          error={actionError}
+        />
+      ) : null}
+    </div>
+  );
+}
+
+interface LineState {
+  key: number;
+  projectBoqLineId: number | null;
+  itemCode: string;
+  description: string;
+  unit: string;
+  quantityDelta: string;
+  unitPrice: string;
+}
+
+function VariationOrderForm({
+  references,
+  initial,
+  busy,
+  error,
+  onClose,
+  onSave,
+}: {
+  references: VariationOrderReferences;
+  initial: VariationOrder | null;
+  busy: boolean;
+  error: string | null;
+  onClose: () => void;
+  onSave: (draft: {
+    contractId: number;
+    title: string;
+    reason: string;
+    lines: VariationOrderLineDraft[];
+  }) => void;
+}) {
+  const { t, lang } = useI18n();
+  const [contractId, setContractId] = useState(
+    initial?.contractId ?? references.contracts[0]?.id ?? 0,
+  );
+  const [title, setTitle] = useState(initial?.title ?? "");
+  const [reason, setReason] = useState(initial?.reason ?? "");
+  const [lines, setLines] = useState<LineState[]>(
+    initial?.lines.map((line, index) => ({
+      key: index,
+      projectBoqLineId:
+        line.projectBoqLineId && references.boqLines.some((boq) => boq.id === line.projectBoqLineId)
+          ? line.projectBoqLineId
+          : null,
+      itemCode: line.itemCode,
+      description: line.description,
+      unit: line.unit,
+      quantityDelta: String(line.quantityDelta),
+      unitPrice: String(line.unitPrice),
+    })) ?? [],
+  );
+  const [localError, setLocalError] = useState<string | null>(null);
+  const update = (key: number, patch: Partial<LineState>) =>
+    setLines((rows) => rows.map((row) => (row.key === key ? { ...row, ...patch } : row)));
+  const total = lines.reduce(
+    (sum, line) => sum + (Number(line.quantityDelta) || 0) * (Number(line.unitPrice) || 0),
+    0,
+  );
+
+  function submit(event: FormEvent) {
+    event.preventDefault();
+    if (!contractId || !title.trim() || !reason.trim() || lines.length === 0) {
+      setLocalError(t("variationOrders.validation.required"));
+      return;
+    }
+    if (
+      lines.some(
+        (line) =>
+          !Number(line.quantityDelta) ||
+          line.unitPrice === "" ||
+          Number(line.unitPrice) < 0 ||
+          (!line.projectBoqLineId &&
+            (!line.itemCode.trim() || !line.description.trim() || !line.unit.trim())),
+      )
+    ) {
+      setLocalError(t("variationOrders.validation.lines"));
+      return;
+    }
+    setLocalError(null);
+    onSave({
+      contractId,
+      title: title.trim(),
+      reason: reason.trim(),
+      lines: lines.map((line) => ({
+        projectBoqLineId: line.projectBoqLineId,
+        itemCode: line.projectBoqLineId ? undefined : line.itemCode.trim(),
+        description: line.projectBoqLineId ? undefined : line.description.trim(),
+        unit: line.projectBoqLineId ? undefined : line.unit.trim(),
+        quantityDelta: Number(line.quantityDelta),
+        unitPrice: Number(line.unitPrice),
+      })),
+    });
+  }
+
+  return (
+    <Dialog open onOpenChange={(open) => !open && onClose()}>
+      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-4xl">
+        <DialogHeader>
+          <DialogTitle>
+            {initial ? `${initial.code} · ${t("common.edit")}` : t("variationOrders.new")}
+          </DialogTitle>
+        </DialogHeader>
+        <form onSubmit={submit} className="space-y-4">
+          {localError || error ? (
+            <p role="alert" className="text-sm text-danger-strong">
+              {localError ?? error}
+            </p>
+          ) : null}
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div className="space-y-1.5">
+              <Label htmlFor="vo-contract">{t("variationOrders.field.contract")}</Label>
+              <select
+                id="vo-contract"
+                className={selectClass}
+                value={contractId || ""}
+                onChange={(e) => setContractId(Number(e.target.value))}
+              >
+                <option value="">{t("variationOrders.choose")}</option>
+                {references.contracts.map((contract) => (
+                  <option key={contract.id} value={contract.id}>
+                    {contract.contractNumber} · {contract.customerName}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="vo-title">{t("variationOrders.field.title")}</Label>
+              <Input
+                id="vo-title"
+                value={title}
+                maxLength={300}
+                onChange={(e) => setTitle(e.target.value)}
+              />
+            </div>
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="vo-reason-field">{t("variationOrders.field.reason")}</Label>
+            <Textarea
+              id="vo-reason-field"
+              value={reason}
+              maxLength={4000}
+              onChange={(e) => setReason(e.target.value)}
+            />
+          </div>
+          <div className="space-y-2">
+            <div className="flex items-center justify-between">
+              <p className="text-sm font-medium">{t("variationOrders.lines")}</p>
+              <div className="flex gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() =>
+                    setLines((rows) => [
+                      ...rows,
+                      {
+                        key: Date.now(),
+                        projectBoqLineId: references.boqLines[0]?.id ?? null,
+                        itemCode: "",
+                        description: "",
+                        unit: "",
+                        quantityDelta: "",
+                        unitPrice: String(references.boqLines[0]?.budgetUnitPrice ?? ""),
+                      },
+                    ])
+                  }
+                >
+                  <Plus className="mr-1 h-4 w-4" />
+                  {t("variationOrders.addBoqLine")}
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() =>
+                    setLines((rows) => [
+                      ...rows,
+                      {
+                        key: Date.now(),
+                        projectBoqLineId: null,
+                        itemCode: "",
+                        description: "",
+                        unit: "",
+                        quantityDelta: "",
+                        unitPrice: "",
+                      },
+                    ])
+                  }
+                >
+                  <FilePlus2 className="mr-1 h-4 w-4" />
+                  {t("variationOrders.addNewItem")}
+                </Button>
+              </div>
+            </div>
+            {lines.map((line) => {
+              const boq = references.boqLines.find((x) => x.id === line.projectBoqLineId);
+              return (
+                <div key={line.key} className="grid gap-2 rounded-md border p-3 sm:grid-cols-12">
+                  {line.projectBoqLineId !== null ? (
+                    <div className="space-y-1 sm:col-span-6">
+                      <Label className="text-xs">{t("variationOrders.line.item")}</Label>
+                      <select
+                        aria-label={t("variationOrders.line.item")}
+                        className={selectClass}
+                        value={line.projectBoqLineId}
+                        onChange={(e) => {
+                          const next = references.boqLines.find(
+                            (x) => x.id === Number(e.target.value),
+                          );
+                          update(line.key, {
+                            projectBoqLineId: Number(e.target.value),
+                            unitPrice: String(next?.budgetUnitPrice ?? ""),
+                          });
+                        }}
+                      >
+                        {references.boqLines.map((x) => (
+                          <option key={x.id} value={x.id}>
+                            {x.itemCode} · {x.description} ({x.unit})
+                          </option>
+                        ))}
+                      </select>
+                      {boq ? (
+                        <p className="text-xs text-muted-foreground">
+                          {t("variationOrders.line.usage", {
+                            approved: boq.approvedQuantity.toLocaleString(lang),
+                            committed: boq.committedQuantity.toLocaleString(lang),
+                          })}
+                        </p>
+                      ) : null}
+                    </div>
+                  ) : (
+                    <>
+                      <div className="space-y-1 sm:col-span-2">
+                        <Label className="text-xs">{t("variationOrders.line.code")}</Label>
+                        <Input
+                          aria-label={t("variationOrders.line.code")}
+                          value={line.itemCode}
+                          maxLength={80}
+                          onChange={(e) => update(line.key, { itemCode: e.target.value })}
+                        />
+                      </div>
+                      <div className="space-y-1 sm:col-span-3">
+                        <Label className="text-xs">{t("variationOrders.line.description")}</Label>
+                        <Input
+                          aria-label={t("variationOrders.line.description")}
+                          value={line.description}
+                          maxLength={500}
+                          onChange={(e) => update(line.key, { description: e.target.value })}
+                        />
+                      </div>
+                      <div className="space-y-1 sm:col-span-1">
+                        <Label className="text-xs">{t("variationOrders.line.unit")}</Label>
+                        <Input
+                          aria-label={t("variationOrders.line.unit")}
+                          value={line.unit}
+                          maxLength={50}
+                          onChange={(e) => update(line.key, { unit: e.target.value })}
+                        />
+                      </div>
+                    </>
+                  )}
+                  <div className="space-y-1 sm:col-span-2">
+                    <Label className="text-xs">{t("variationOrders.line.delta")}</Label>
+                    <Input
+                      aria-label={t("variationOrders.line.delta")}
+                      type="number"
+                      step="any"
+                      value={line.quantityDelta}
+                      onChange={(e) => update(line.key, { quantityDelta: e.target.value })}
+                    />
+                  </div>
+                  <div className="space-y-1 sm:col-span-3">
+                    <Label className="text-xs">{t("variationOrders.line.price")}</Label>
+                    <Input
+                      aria-label={t("variationOrders.line.price")}
+                      type="number"
+                      min={0}
+                      step="any"
+                      value={line.unitPrice}
+                      onChange={(e) => update(line.key, { unitPrice: e.target.value })}
+                    />
+                  </div>
+                  <div className="flex items-end sm:col-span-1">
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      aria-label={t("common.delete")}
+                      onClick={() => setLines((rows) => rows.filter((row) => row.key !== line.key))}
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </Button>
+                  </div>
+                </div>
+              );
+            })}
+            <p className="text-right text-sm font-semibold">
+              {t("variationOrders.total")}: {formatMoney(total)}
+            </p>
+          </div>
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={onClose}>
+              {t("common.cancel")}
+            </Button>
+            <Button type="submit" disabled={busy}>
+              {t("common.save")}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
