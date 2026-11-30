@@ -20,7 +20,15 @@ import {
   type ContractResponse,
   type ContractDirection,
   type PaymentMilestoneStatus,
+  type DesignReviewStage,
 } from "@/services/adminApi";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { formatDate, MILESTONE_STATUS_STYLES, MilestoneDraft } from "./contractDetailShared";
 
 export interface ScheduleTabProps {
@@ -78,6 +86,19 @@ export const ScheduleTab = ({
                   <span>
                     • {t("contracts.milestone.dueDate")}: {formatDate(m.dueDate)}
                   </span>
+                  {m.opensOnDesignStage ? (
+                    <span>
+                      •{" "}
+                      {m.openedAt
+                        ? t("contracts.milestone.openedByDesign", {
+                            stage: t(`designProjects.stage.${m.opensOnDesignStage}`),
+                            date: formatDate(m.openedAt),
+                          })
+                        : t("contracts.milestone.waitingDesign", {
+                            stage: t(`designProjects.stage.${m.opensOnDesignStage}`),
+                          })}
+                    </span>
+                  ) : null}
                   {m.status === "Paid" ? (
                     <span>
                       •{" "}
@@ -169,6 +190,8 @@ export const ScheduleTab = ({
   );
 };
 
+const DESIGN_STAGES: DesignReviewStage[] = ["Concept", "BasicDesign", "ShopDrawing"];
+
 export interface EditScheduleTabProps {
   value: number;
   currency: string;
@@ -221,6 +244,8 @@ export const EditScheduleTab = ({
                 responsibleAccountantUserId: null,
                 requestedAt: null,
                 note: "",
+                opensOnDesignStage: null,
+                openedAt: null,
               },
             ])
           }
@@ -324,6 +349,50 @@ export const EditScheduleTab = ({
                     onChange={(event) => patch(index, { dueDate: event.target.value })}
                   />
                 </div>
+                {direction === "Upstream" && (
+                  <div className="space-y-1.5">
+                    <Label htmlFor={`milestone-design-stage-${index}`}>
+                      {t("contracts.milestone.opensOnDesignStage")}
+                    </Label>
+                    <Select
+                      value={milestone.opensOnDesignStage ?? "none"}
+                      disabled={milestone.openedAt != null}
+                      onValueChange={(next) =>
+                        patch(index, {
+                          opensOnDesignStage: next === "none" ? null : (next as DesignReviewStage),
+                        })
+                      }
+                    >
+                      <SelectTrigger
+                        id={`milestone-design-stage-${index}`}
+                        aria-describedby={`milestone-design-stage-hint-${index}`}
+                      >
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="none">
+                          {t("contracts.milestone.opensOnDesignStageNone")}
+                        </SelectItem>
+                        {DESIGN_STAGES.map((stage) => (
+                          <SelectItem key={stage} value={stage}>
+                            {t(`designProjects.stage.${stage}`)}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <p
+                      id={`milestone-design-stage-hint-${index}`}
+                      className="text-xs text-muted-foreground"
+                    >
+                      {milestone.openedAt
+                        ? t("contracts.milestone.openedByDesign", {
+                            stage: t(`designProjects.stage.${milestone.opensOnDesignStage}`),
+                            date: formatDate(milestone.openedAt),
+                          })
+                        : t("contracts.milestone.opensOnDesignStageHint")}
+                    </p>
+                  </div>
+                )}
                 <div className="space-y-1.5">
                   <span>{t("contracts.milestone.status")}</span>
                   <div className="flex h-10 items-center">

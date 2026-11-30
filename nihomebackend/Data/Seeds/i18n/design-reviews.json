@@ -46,5 +46,29 @@
     "en": "The {{stage}} dossier “{{title}}” was returned after the internal round. Open it to see the reason.",
     "zh": "{{stage}} 文件“{{title}}”在内部评审后被退回。打开查看原因。",
     "ja": "{{stage}} の書類「{{title}}」は社内確認後に差し戻されました。理由は書類で確認してください。"
+  },
+  {
+    "key": "designProjects.reviews.bb02.acceptance",
+    "category": "design-projects",
+    "vi": "Biên bản nghiệm thu hồ sơ thiết kế BB-02 đã ký",
+    "en": "Signed BB-02 design acceptance minutes",
+    "zh": "已签署的 BB-02 设计验收记录",
+    "ja": "署名済み BB-02 設計検収書"
+  },
+  {
+    "key": "designProjects.reviews.bb02.select",
+    "category": "design-projects",
+    "vi": "Chọn file BB-02 đã đồng bộ",
+    "en": "Select the synced BB-02 file",
+    "zh": "选择已同步的 BB-02 文件",
+    "ja": "同期済み BB-02 ファイルを選択"
+  },
+  {
+    "key": "designProjects.reviews.bb02.hint",
+    "category": "design-projects",
+    "vi": "Khi lưu khách duyệt, đợt thu gắn với giai đoạn này trên hợp đồng sẽ đến hạn và Kế toán phụ trách được báo.",
+    "en": "When you save the client approval, the contract milestone tied to this stage becomes due and the responsible accountant is told.",
+    "zh": "保存客户批准后，合同中与该阶段关联的收款节点到期并通知负责会计。",
+    "ja": "顧客承認を保存すると、この段階に紐付く契約の回収マイルストーンが期限となり担当経理に通知されます。"
   }
 ]

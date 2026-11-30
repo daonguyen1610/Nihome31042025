@@ -2733,6 +2733,16 @@ namespace nihomebackend.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)");
 
+                    b.Property<DateTime?>("OpenedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("OpenedByDesignReviewId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("OpensOnDesignStage")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
                     b.Property<int>("Order")
                         .HasColumnType("int");
 

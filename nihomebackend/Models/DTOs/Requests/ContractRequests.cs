@@ -95,6 +95,9 @@ public class ContractPaymentMilestoneRequest
 
     [StringLength(500)]
     public string? Note { get; set; }
+
+    /// <summary>Customer milestone opened by the signed BB-02 of this design stage (M-05).</summary>
+    public DesignReviewStage? OpensOnDesignStage { get; set; }
 }
 
 /// <summary>

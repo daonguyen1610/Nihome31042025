@@ -74,6 +74,43 @@ const sourceTypeByStage: Record<DesignReviewStage, string> = {
   ShopDrawing: "ShopDrawing",
 };
 
+/**
+ * Where the client's signed acceptance is uploaded: TK-M03 on the concept option, BB-02 on
+ * the same dossier record as the submitted basic/detail design files (server checks the same).
+ */
+const acceptanceSource = (review: DesignReviewResponse) => {
+  if (review.stage === "Concept")
+    return review.conceptOptionId
+      ? {
+          category: categoryByStage.Concept,
+          entityType: "ConceptOption",
+          recordId: review.conceptOptionId,
+        }
+      : null;
+  const source = review.documents.find(
+    (item) => item.sourceEntityType === sourceTypeByStage[review.stage],
+  );
+  return source
+    ? {
+        category: categoryByStage[review.stage],
+        entityType: source.sourceEntityType,
+        recordId: source.sourceRecordId,
+      }
+    : null;
+};
+
+const isAcceptanceCandidate = (review: DesignReviewResponse, item: ProjectDocumentResponse) =>
+  item.category === categoryByStage[review.stage] &&
+  (review.stage === "Concept"
+    ? item.sourceEntityType === "ConceptOption" && item.sourceRecordId === review.conceptOptionId
+    : review.documents.some(
+        (source) =>
+          source.sourceEntityType === item.sourceEntityType &&
+          source.sourceRecordId === item.sourceRecordId,
+      )) &&
+  !review.projectDocumentIds.includes(item.id) &&
+  ["application/pdf", "image/jpeg", "image/png"].includes(item.contentType);
+
 /** Button labels reused as the confirm label of each irreversible review step. */
 const REVIEW_ACTION_LABELS = {
   internal: "designProjects.reviews.submitInternal",
@@ -372,7 +409,7 @@ export const DesignReviewsTab = ({
           note || null,
           review.rowVersion,
           key,
-          action === "approve" && review.stage === "Concept"
+          action === "approve"
             ? {
                 documentId: Number(acceptanceDocumentIds[review.id]),
                 signedBy: signedBy[review.id]?.trim() ?? "",
@@ -593,13 +630,19 @@ export const DesignReviewsTab = ({
             ) : null}
             {isDesignManager &&
             review.canManage &&
-            review.stage === "Concept" &&
             review.status === "SubmittedToClient" &&
-            review.conceptOptionId ? (
+            acceptanceSource(review) ? (
               <div className="mt-3 space-y-2 rounded border p-3">
                 <Label className="block" htmlFor={`review-${review.id}-file`}>
-                  {t("concepts.dossier.acceptance")}
+                  {review.stage === "Concept"
+                    ? t("concepts.dossier.acceptance")
+                    : t("designProjects.reviews.bb02.acceptance")}
                 </Label>
+                {review.stage !== "Concept" ? (
+                  <p className="text-xs text-muted-foreground">
+                    {t("designProjects.reviews.bb02.hint")}
+                  </p>
+                ) : null}
                 <LocalizedFileInput
                   id={`review-${review.id}-file`}
                   disabled={busy === review.id}
@@ -619,18 +662,19 @@ export const DesignReviewsTab = ({
                   onClick={() =>
                     void (async () => {
                       const file = acceptanceFiles[review.id];
-                      if (!file || !operationalProjectId || !review.conceptOptionId) return;
+                      const source = acceptanceSource(review);
+                      if (!file || !operationalProjectId || !source) return;
                       setBusy(review.id);
                       try {
                         const uploaded = await adminApi.uploadProjectDocument(
                           operationalProjectId,
                           file,
-                          "DesignConcept",
+                          source.category,
                           newIdempotencyKey(),
                           {
                             module: "Design",
-                            entityType: "ConceptOption",
-                            recordId: review.conceptOptionId,
+                            entityType: source.entityType,
+                            recordId: source.recordId,
                           },
                         );
                         setAcceptanceDocumentIds((current) => ({
@@ -649,7 +693,9 @@ export const DesignReviewsTab = ({
                   {t("concepts.dossier.uploadAcceptance")}
                 </Button>
                 <Label className="block" htmlFor={`review-${review.id}-acceptance`}>
-                  {t("concepts.dossier.selectAcceptance")}
+                  {review.stage === "Concept"
+                    ? t("concepts.dossier.selectAcceptance")
+                    : t("designProjects.reviews.bb02.select")}
                 </Label>
                 <Select
                   disabled={busy === review.id}
@@ -659,20 +705,19 @@ export const DesignReviewsTab = ({
                   }
                 >
                   <SelectTrigger id={`review-${review.id}-acceptance`} className="min-h-11">
-                    <SelectValue placeholder={t("concepts.dossier.selectAcceptance")} />
+                    <SelectValue
+                      placeholder={
+                        review.stage === "Concept"
+                          ? t("concepts.dossier.selectAcceptance")
+                          : t("designProjects.reviews.bb02.select")
+                      }
+                    />
                   </SelectTrigger>
                   <SelectContent>
                     {documents
                       .filter(
                         (item) =>
-                          item.sourceEntityType === "ConceptOption" &&
-                          item.sourceRecordId === review.conceptOptionId &&
-                          item.category === "DesignConcept" &&
-                          !review.projectDocumentIds.includes(item.id) &&
-                          ["application/pdf", "image/jpeg", "image/png"].includes(
-                            item.contentType,
-                          ) &&
-                          item.syncStatus === "Synced",
+                          isAcceptanceCandidate(review, item) && item.syncStatus === "Synced",
                       )
                       .map((item) => (
                         <SelectItem key={item.id} value={String(item.id)}>
@@ -838,7 +883,7 @@ export const DesignReviewsTab = ({
                   <Button
                     disabled={
                       busy === review.id ||
-                      (review.stage === "Concept" &&
+                      (acceptanceSource(review) !== null &&
                         (!acceptanceDocumentIds[review.id] ||
                           !documents.some(
                             (item) =>

@@ -9,6 +9,7 @@ import {
   type ContractStatus,
   type ContractType,
   type PaymentMilestoneStatus,
+  type DesignReviewStage,
 } from "@/services/adminApi";
 import { todayIsoDate } from "@/lib/displaySettings";
 
@@ -62,6 +63,9 @@ export interface MilestoneDraft {
   responsibleAccountantUserId: number | null;
   requestedAt: string | null;
   note: string;
+  opensOnDesignStage: DesignReviewStage | null;
+  /** Set once the BB-02 opened it; the stage is then locked. */
+  openedAt: string | null;
 }
 
 export interface ContractEditForm {
@@ -116,6 +120,8 @@ export const toEditForm = (contract: ContractResponse): ContractEditForm => ({
     responsibleAccountantUserId: milestone.responsibleAccountantUserId ?? null,
     requestedAt: milestone.requestedAt ?? null,
     note: milestone.note ?? "",
+    opensOnDesignStage: milestone.opensOnDesignStage ?? null,
+    openedAt: milestone.openedAt ?? null,
   })),
 });
 
@@ -133,7 +139,8 @@ export const hasScheduleChanges = (
       milestone.dueDate !== toIsoDate(persisted.dueDate) ||
       milestone.actualPaymentDate !== toIsoDate(persisted.actualPaymentDate) ||
       milestone.status !== persisted.status ||
-      (milestone.note.trim() || null) !== (persisted.note?.trim() || null)
+      (milestone.note.trim() || null) !== (persisted.note?.trim() || null) ||
+      milestone.opensOnDesignStage !== (persisted.opensOnDesignStage ?? null)
     );
   });
 };
@@ -153,6 +160,7 @@ export const toMilestoneRequests = (
     responsibleAccountantUserId: milestone.responsibleAccountantUserId,
     requestedAt: milestone.requestedAt,
     note: milestone.note.trim() || null,
+    opensOnDesignStage: milestone.opensOnDesignStage,
   }));
 
 /**

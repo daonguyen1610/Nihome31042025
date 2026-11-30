@@ -1168,6 +1168,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             b.Property(m => m.ActualPaymentDate).HasColumnType("date");
             b.Property(m => m.Status).HasConversion<string>().HasMaxLength(20);
             b.Property(m => m.Note).HasMaxLength(500);
+            b.Property(m => m.OpensOnDesignStage).HasConversion<string>().HasMaxLength(20);
             b.HasOne(m => m.Contract)
                 .WithMany()
                 .HasForeignKey(m => m.ContractId)

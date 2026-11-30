@@ -40,6 +40,15 @@ public class ContractPaymentMilestone
     public DateTime? DueNotificationSentAt { get; set; }
 
     public PaymentMilestoneStatus Status { get; set; } = PaymentMilestoneStatus.Pending;
+    /// <summary>
+    /// M-05: the design stage whose signed client acceptance (BB-02) opens this
+    /// customer milestone. Null when the milestone does not depend on design.
+    /// </summary>
+    public DesignReviewStage? OpensOnDesignStage { get; set; }
+    /// <summary>When the BB-02 of <see cref="OpensOnDesignStage"/> opened this milestone.</summary>
+    public DateTime? OpenedAt { get; set; }
+    /// <summary>The design review whose BB-02 opened this milestone.</summary>
+    public int? OpenedByDesignReviewId { get; set; }
 
     public string? Note { get; set; }
 

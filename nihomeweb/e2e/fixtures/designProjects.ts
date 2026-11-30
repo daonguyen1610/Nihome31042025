@@ -372,6 +372,27 @@ export async function approveDesignStage(
       "upload signed Concept acceptance",
     );
     acceptanceDocumentId = acceptance.id;
+  } else {
+    // BB-02: the client's signed acceptance of the basic/detail design, on the same dossier record.
+    const sourceRecordId = options.sourceRecordIds[0];
+    const acceptance = await json<{ id: number }>(
+      await api.post(`/api/operational-projects/${project.operationalProjectId}/documents`, {
+        headers: { ...options.headers, "Idempotency-Key": `review-bb02-${unique}` },
+        multipart: {
+          file: {
+            name: `BB-02-${options.stage}-${sourceRecordId}-signed.pdf`,
+            mimeType: "application/pdf",
+            buffer: Buffer.from(`%PDF-1.4 NICON signed BB-02 ${options.stage} ${sourceRecordId}`),
+          },
+          category: options.category,
+          sourceModule: "Design",
+          sourceEntityType: options.sourceEntityType,
+          sourceRecordId: String(sourceRecordId),
+        },
+      }),
+      "upload signed BB-02 acceptance",
+    );
+    acceptanceDocumentId = acceptance.id;
   }
 
   for (let attempt = 0; attempt < 90; attempt += 1) {
