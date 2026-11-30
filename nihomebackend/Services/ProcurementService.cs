@@ -229,14 +229,7 @@ public sealed class ProcurementService(
         if (revision is null) return null;
 
         var lineIds = revision.Lines.Select(line => line.Id).ToList();
-        var committed = await db.MaterialRequestLines.AsNoTracking()
-            .Where(line => lineIds.Contains(line.ProjectBoqLineId) &&
-                (line.MaterialRequest.Status == MaterialRequestStatus.Approved ||
-                 line.MaterialRequest.Status == MaterialRequestStatus.PartiallyFulfilled ||
-                 line.MaterialRequest.Status == MaterialRequestStatus.Fulfilled))
-            .GroupBy(line => line.ProjectBoqLineId)
-            .Select(group => new { BoqLineId = group.Key, Quantity = group.Sum(line => line.RequestedQuantity) })
-            .ToDictionaryAsync(item => item.BoqLineId, item => item.Quantity, ct);
+        var committed = await ApprovedCommitmentsAsync(lineIds, null, ct);
 
         return new MaterialRequestBoqContextResponse
         {
@@ -1330,20 +1323,33 @@ public sealed class ProcurementService(
             .ToListAsync(ct);
         if (boqLines.Count != ids.Count)
             throw new ProcurementOperationException("Tất cả dòng yêu cầu phải thuộc phiên bản BOQ đang được duyệt của dự án.");
-        var committed = await db.MaterialRequestLines.AsNoTracking()
-            .Where(item => ids.Contains(item.ProjectBoqLineId) &&
-                (item.MaterialRequest.Status == MaterialRequestStatus.Approved ||
-                 item.MaterialRequest.Status == MaterialRequestStatus.PartiallyFulfilled ||
-                 item.MaterialRequest.Status == MaterialRequestStatus.Fulfilled))
-            .GroupBy(item => item.ProjectBoqLineId)
-            .Select(group => new { BoqLineId = group.Key, Quantity = group.Sum(item => item.RequestedQuantity) })
-            .ToDictionaryAsync(item => item.BoqLineId, item => item.Quantity, ct);
+        var committed = await ApprovedCommitmentsAsync(ids, null, ct);
         foreach (var line in request.Lines)
         {
             var boqLine = boqLines.Single(item => item.Id == line.ProjectBoqLineId);
             if (line.RequestedQuantity > boqLine.ApprovedQuantity - committed.GetValueOrDefault(line.ProjectBoqLineId))
                 throw new ProcurementOperationException($"Số lượng yêu cầu vượt hạn mức BOQ còn lại của mã '{boqLine.ItemCode}'.");
         }
+    }
+
+    /// <summary>
+    /// Approved material request quantity per BOQ line, counting requests raised on earlier
+    /// revisions of the same item (M-10: an approved VO creates a new revision).
+    /// </summary>
+    private async Task<Dictionary<int, decimal>> ApprovedCommitmentsAsync(
+        List<int> lineIds, int? excludeRequestId, CancellationToken ct)
+    {
+        var lineage = await BoqLineage.SameItemLinesAsync(db, lineIds, ct);
+        var sameItemIds = lineage.Keys.ToList();
+        var rows = await db.MaterialRequestLines.AsNoTracking()
+            .Where(item => sameItemIds.Contains(item.ProjectBoqLineId) && item.MaterialRequestId != excludeRequestId &&
+                (item.MaterialRequest.Status == MaterialRequestStatus.Approved ||
+                 item.MaterialRequest.Status == MaterialRequestStatus.PartiallyFulfilled ||
+                 item.MaterialRequest.Status == MaterialRequestStatus.Fulfilled))
+            .GroupBy(item => item.ProjectBoqLineId)
+            .Select(group => new { BoqLineId = group.Key, Quantity = group.Sum(item => item.RequestedQuantity) })
+            .ToListAsync(ct);
+        return BoqLineage.Fold(rows.Select(item => (item.BoqLineId, item.Quantity)), lineage);
     }
 
     private static void ApplyMaterialRequest(MaterialRequest entity, MaterialRequestUpsertRequest request)
@@ -1365,14 +1371,11 @@ public sealed class ProcurementService(
         var currentRevisionId = await CurrentApprovedRevisionIdAsync(request.OperationalProjectId, ct);
         if (!currentRevisionId.HasValue || request.Lines.Any(item => item.ProjectBoqLine.ProjectBoqRevisionId != currentRevisionId))
             throw new ProcurementOperationException("Yêu cầu phải được đối chiếu lại với phiên bản BOQ đang được duyệt.");
+        var allowance = await ApprovedCommitmentsAsync(
+            request.Lines.Select(item => item.ProjectBoqLineId).ToList(), request.Id, ct);
         foreach (var line in request.Lines)
         {
-            var committed = await db.MaterialRequestLines.AsNoTracking().Where(item =>
-                item.ProjectBoqLineId == line.ProjectBoqLineId && item.MaterialRequestId != request.Id &&
-                (item.MaterialRequest.Status == MaterialRequestStatus.Approved ||
-                 item.MaterialRequest.Status == MaterialRequestStatus.PartiallyFulfilled ||
-                 item.MaterialRequest.Status == MaterialRequestStatus.Fulfilled))
-                .SumAsync(item => (decimal?)item.RequestedQuantity, ct) ?? 0m;
+            var committed = allowance.GetValueOrDefault(line.ProjectBoqLineId);
             if (committed + line.RequestedQuantity > line.ProjectBoqLine.ApprovedQuantity)
                 throw new ProcurementOperationException($"Yêu cầu vượt hạn mức còn lại của mã '{line.ProjectBoqLine.ItemCode}'.");
         }

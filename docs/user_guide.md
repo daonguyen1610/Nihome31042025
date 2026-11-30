@@ -1124,7 +1124,16 @@ Ghi thay đổi thiết kế hoặc phạm vi, tính tăng/giảm chi phí, gắ
 - Chỉ VO **Đã duyệt** làm đổi giá trị hiện tại của hợp đồng.
 - Người có quyền sửa VO xóa vĩnh viễn được VO ở mọi trạng thái (có xác nhận). Xóa VO đã duyệt sẽ trừ khoản điều chỉnh khỏi giá trị hợp đồng.
 
-Đây là cách hệ thống đang chạy; chính sách VO chính thức của NICON vẫn chờ duyệt. VO không sửa ngầm baseline hay BOQ gốc.
+VO lập ở hợp đồng là phụ lục thương mại; VO phát sinh từ công trường lập ở **Thi công → Phát sinh (VO)** như dưới đây. VO không sửa ngầm baseline hay BOQ gốc.
+
+**Phát sinh từ công trường (PH-05).** Mở **Thi công → Phát sinh (VO)**, chọn dự án. Theo ma trận phê duyệt NICON:
+
+1. CHT hoặc QS bấm **Lập phát sinh**, chọn hợp đồng khách hàng đã ký, ghi tiêu đề, lý do và các dòng: tăng/giảm khối lượng của dòng BOQ đang duyệt (đơn giá mặc định là đơn giá BOQ) hoặc thêm hạng mục mới (mã, mô tả, đơn vị, đơn giá). Không giảm được một hạng mục xuống dưới khối lượng đã yêu cầu vật tư. Bấm **Gửi Phòng CM**.
+2. Phòng CM bấm **Đạt, chuyển phê duyệt** hoặc **Trả lại** (bắt buộc ghi lý do). Khi Phòng CM chuyển, hệ thống so giá trị VO (trước VAT) với **hạn mức B**: không vượt thì PM duyệt, vượt thì BGĐ duyệt.
+3. PM hoặc BGĐ bấm **Phê duyệt** hoặc **Trả lại** (có lý do). Người lập và người kiểm tra không tự duyệt được. VO bị trả lại được người lập sửa rồi gửi lại.
+4. Khi duyệt, hệ thống tạo phụ lục hợp đồng (đã duyệt, cộng vào giá trị hiện tại) và một phiên bản BOQ mới đã duyệt = BOQ cũ + phát sinh. Yêu cầu vật tư từ đó dùng hạn mức của BOQ mới, nên phần vượt BOQ đang bị chặn được mở. Khối lượng đã yêu cầu trên BOQ cũ vẫn được tính cho cùng hạng mục.
+
+Hạn mức B do BGĐ quyết định và ADMIN nhập ở **Cấu hình → Hạn mức duyệt phát sinh (B)** (VND, trước VAT). Chưa nhập thì mọi VO do BGĐ duyệt. Nếu BOQ đã có phiên bản mới sau khi lập VO, người duyệt trả lại để người lập cập nhật.
 
 **Kỳ kế toán** đi theo Đang mở → Đang đóng → Đã đóng. Sửa số liệu sau khi đóng kỳ dùng bút toán điều chỉnh hoặc đảo, không sửa trực tiếp số đã khóa.
 

@@ -18,7 +18,7 @@ public class SiteSettingsControllerTests : IDisposable
     {
         _db = DbContextFactory.Create();
         var svc = new SiteSettingsService(_db);
-        _sut = new SiteSettingsController(svc);
+        _sut = new SiteSettingsController(svc, Moq.Mock.Of<IVariationOrderService>());
     }
 
     public void Dispose() => _db.Dispose();

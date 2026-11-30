@@ -56,6 +56,7 @@ import {
   Boxes,
   FileCheck2,
   CircleDollarSign,
+  FileDiff,
   MonitorCheck,
   Search,
 } from "lucide-react";
@@ -420,6 +421,12 @@ const AdminLayout = ({ children }: { children: ReactNode }) => {
             label: t("nav.constructionQs"),
             icon: CircleDollarSign,
             permission: ADMIN_PERMS.constructionQs,
+          },
+          {
+            to: "/admin/construction/variation-orders",
+            label: t("nav.variationOrders"),
+            icon: FileDiff,
+            permission: ADMIN_PERMS.variationOrders,
           },
         ],
       },

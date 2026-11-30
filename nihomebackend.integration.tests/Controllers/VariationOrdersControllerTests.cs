@@ -1,0 +1,141 @@
+using System.Net;
+using System.Net.Http.Json;
+using System.Text.Json;
+using Microsoft.EntityFrameworkCore;
+using NihomeBackend.Models;
+
+namespace NihomeBackend.IntegrationTests.Controllers;
+
+/// <summary>NICON PH-05 / M-10 through the API, with the default role grants.</summary>
+public sealed class VariationOrdersControllerTests(NihomeWebApplicationFactory factory) : IntegrationTestBase(factory)
+{
+    [Fact]
+    public async Task SiteDraftsVo_CmChecks_BoardApprovesOverLimit_AndMaterialRequestLimitRises()
+    {
+        var fixture = await SeedAsync();
+        var path = $"/api/operational-projects/{fixture.ProjectId}/construction/variation-orders";
+
+        await LoginAsync("SITE_COMMANDER");
+        var created = await ReadJsonAsync(await PostAsync(path, new
+        {
+            contractId = fixture.ContractId,
+            title = "Mở rộng móng M3",
+            reason = "CĐT yêu cầu tăng kích thước móng",
+            lines = new object[] { new { projectBoqLineId = fixture.LineId, quantityDelta = 4m } },
+        }, HttpStatusCode.Created));
+        var id = created.GetProperty("id").GetInt32();
+        var submitted = await ReadJsonAsync(await PostAsync($"{path}/{id}/submit",
+            new { rowVersion = created.GetProperty("rowVersion").GetString() }));
+        // The preparer cannot check their own VO; Phòng CM needs the cm-review grant.
+        (await PostAsync($"{path}/{id}/cm-check", new { approved = true, rowVersion = Version(submitted) }, HttpStatusCode.Forbidden))
+            .Dispose();
+
+        await LoginAsync("PM");
+        var checkedVo = await ReadJsonAsync(await PostAsync($"{path}/{id}/cm-check",
+            new { approved = true, rowVersion = Version(submitted) }));
+        checkedVo.GetProperty("requiresBoardApproval").GetBoolean().Should().BeTrue("no limit B is configured");
+        // The checker may not also approve, and the PM may not approve above limit B.
+        (await PostAsync($"{path}/{id}/decision", new { approved = true, rowVersion = Version(checkedVo) }, HttpStatusCode.BadRequest))
+            .Dispose();
+
+        await LoginAsync("BGD");
+        var approved = await ReadJsonAsync(await PostAsync($"{path}/{id}/decision",
+            new { approved = true, rowVersion = Version(checkedVo) }));
+        approved.GetProperty("status").GetString().Should().Be("Approved");
+
+        var revisionId = approved.GetProperty("resultBoqRevisionId").GetInt32();
+        var state = await WithDbAsync(async db => new
+        {
+            Appendix = await db.ContractAppendices.AsNoTracking()
+                .SingleAsync(x => x.Id == approved.GetProperty("contractAppendixId").GetInt32()),
+            Quantity = await db.ProjectBoqLines.AsNoTracking()
+                .Where(x => x.ProjectBoqRevisionId == revisionId && x.ItemCode == "CONCRETE")
+                .Select(x => x.ApprovedQuantity).SingleAsync(),
+        });
+        state.Appendix.Status.Should().Be(ContractAppendixStatus.Approved);
+        state.Appendix.ValueDelta.Should().Be(4_000_000m);
+        state.Quantity.Should().Be(14m);
+
+        await LoginAsync("SITE_COMMANDER");
+        var references = await ReadJsonAsync(await Client.GetAsync($"{path}/references"));
+        references.GetProperty("boqRevisionId").GetInt32().Should().Be(revisionId);
+    }
+
+    private static string Version(JsonElement json) => json.GetProperty("rowVersion").GetString()!;
+
+    private async Task<HttpResponseMessage> PostAsync(string url, object body, HttpStatusCode expected = HttpStatusCode.OK)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Post, url) { Content = JsonContent.Create(body) };
+        request.Headers.Add("Idempotency-Key", Guid.NewGuid().ToString());
+        var response = await Client.SendAsync(request);
+        response.StatusCode.Should().Be(expected, await response.Content.ReadAsStringAsync());
+        return response;
+    }
+
+    private async Task LoginAsync(string role)
+    {
+        Client.DefaultRequestHeaders.Authorization = null;
+        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, role));
+    }
+
+    private sealed record Fixture(int ProjectId, int ContractId, int LineId);
+
+    private Task<Fixture> SeedAsync() => WithDbAsync(async db =>
+    {
+        var phones = new[] { "SITE_COMMANDER", "PM" }.Select(code => TestDataSeeder.BusinessRolePhonesByCode[code]).ToList();
+        var users = await db.Users.Where(x => phones.Contains(x.PhoneNumber!)).ToListAsync();
+        var pm = users.Single(x => x.PhoneNumber == TestDataSeeder.BusinessRolePhonesByCode["PM"]);
+        var customer = new Customer
+        {
+            Name = "VO customer",
+            Type = CustomerType.Company,
+            SourceCode = "referral",
+            Contacts = [new() { FullName = "VO contact", Phone = "0912345678", IsPrimary = true }],
+        };
+        var project = new OperationalProject
+        {
+            Code = UniqueSlug("PJ-VO").ToUpperInvariant(),
+            Name = "Nhà xưởng phát sinh",
+            Customer = customer,
+            ProjectManagerUserId = pm.Id,
+            Status = OperationalProjectStatus.Active,
+        };
+        db.OperationalProjects.Add(project);
+        await db.SaveChangesAsync();
+        foreach (var user in users)
+            db.OperationalProjectMembers.Add(new OperationalProjectMember
+            {
+                OperationalProjectId = project.Id,
+                UserId = user.Id,
+                Position = user.Id == pm.Id ? "PM" : "SiteCommander",
+                StartedAt = DateTime.UtcNow,
+                CreatedByUserId = pm.Id,
+                UpdatedByUserId = pm.Id,
+            });
+        var contract = new Contract
+        {
+            ContractNumber = UniqueSlug("HD-VO").ToUpperInvariant(),
+            CustomerId = customer.Id,
+            OperationalProjectId = project.Id,
+            Direction = ContractDirection.Upstream,
+            Status = ContractStatus.InProgress,
+            SignedDate = DateTime.UtcNow.AddDays(-20),
+            Value = 900_000_000m,
+        };
+        db.Contracts.Add(contract);
+        var revision = new ProjectBoqRevision
+        {
+            OperationalProjectId = project.Id,
+            RevisionNumber = 1,
+            Currency = "VND",
+            Status = ProjectBoqRevisionStatus.Approved,
+            PreparedByUserId = pm.Id,
+            ApprovedByUserId = pm.Id,
+            ApprovedAt = DateTime.UtcNow.AddDays(-5),
+            Lines = [new() { ItemCode = "CONCRETE", Description = "Bê tông", Unit = "m3", ApprovedQuantity = 10m, BudgetUnitPrice = 1_000_000m, Amount = 10_000_000m }],
+        };
+        db.ProjectBoqRevisions.Add(revision);
+        await db.SaveChangesAsync();
+        return new Fixture(project.Id, contract.Id, revision.Lines[0].Id);
+    });
+}

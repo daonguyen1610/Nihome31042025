@@ -2436,6 +2436,30 @@ Menu Thi công chia theo vai trò; mỗi màn thuộc đúng một mục menu.
 
 ### 13.2 Phần đã triển khai
 
+**Phát sinh công trường (VO, PH-05 / M-10).** Route
+`/api/operational-projects/{projectId}/construction/variation-orders` (và `/api/v1`), dịch vụ
+`IVariationOrderService`:
+
+| Method/path | Permission | Mục đích |
+|---|---|---|
+| `GET /`, `GET /{id}`, `GET /references` | `construction.variation-orders.view` | Danh sách, chi tiết; hợp đồng đầu ra đã ký, BOQ hiện hành (kèm khối lượng đã yêu cầu), hạn mức B |
+| `POST /`, `PUT /{id}`, `POST /{id}/submit` | `…create` (CHT, QS) | Lập/sửa (chỉ người lập, Draft/Returned), gửi Phòng CM |
+| `POST /{id}/cm-check` | `…cm-review` (PM = Phòng CM) | Đạt → `Checked`, chốt `RequiresBoardApproval = B null hoặc |Total| > B`; trả lại cần lý do ≥ 3 ký tự |
+| `POST /{id}/decision` | `…approve` (PM, BGĐ); vượt B cần thêm `…approve-over-limit` (BGĐ) | Duyệt hoặc trả lại |
+
+Trạng thái `Draft → Submitted → Checked → Approved`, trả lại ở bước kiểm tra/duyệt về `Returned`.
+Người lập không kiểm tra/duyệt; người kiểm tra không duyệt. Duyệt chạy trong một transaction:
+tạo `ContractAppendix` `Approved` (`ValueDelta = TotalAmount`, `VoNumber` kế tiếp của hợp đồng)
+và `ProjectBoqRevision` `Approved` mới (copy dòng của bản nguồn + delta, hạng mục mới vào sheet
+`VO-nn`, `SourceContractAppendixId`, `UpstreamContractId`). Bản nguồn phải còn là BOQ hiện hành
+(Approved mới nhất theo `ApprovedAt`, cùng quy tắc MR), nếu không thì từ chối. Hạn mức B ở
+`SiteSettings.VariationOrderApprovalLimit` (`GET/PUT /api/site-settings/variation-order-limit`,
+`system.settings.view/manage`, null = mọi VO lên BGĐ).
+
+Cam kết BOQ theo hạng mục (`BoqLineage`): MR/yêu cầu vật tư BCH tính theo (dự án, `ItemCode`)
+qua mọi revision, nên bản BOQ mới từ VO không "xoá" khối lượng đã yêu cầu trên bản cũ. Áp dụng
+cho kiểm tra hạn mức MR của Cung ứng và BCH, và cho giảm khối lượng trong VO.
+
 **Tiến độ CM và so sánh với thực tế (Partial).** Route
 `/api/operational-projects/{projectId}/construction/schedule`:
 

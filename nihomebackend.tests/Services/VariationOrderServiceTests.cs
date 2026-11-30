@@ -1,0 +1,236 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging.Abstractions;
+using Moq;
+using NihomeBackend.Data;
+using NihomeBackend.Models;
+using NihomeBackend.Models.DTOs.Requests;
+using NihomeBackend.Services;
+using nihomebackend.tests.Helpers;
+
+namespace nihomebackend.tests.Services;
+
+/// <summary>NICON PH-05 / M-10: CHT/QS lập → Phòng CM kiểm tra → PM ≤ B, BGĐ > B; approval updates BOQ and contract.</summary>
+public sealed class VariationOrderServiceTests : IDisposable
+{
+    private const int Qs = 1, Cm = 2, Pm = 3, Board = 4;
+    private readonly AppDbContext _db = DbContextFactory.Create();
+    private readonly Mock<IPermissionService> _permissions = new();
+    private readonly VariationOrderService _sut;
+    private int _projectId, _contractId, _concreteLineId, _steelLineId;
+
+    public VariationOrderServiceTests()
+    {
+        _permissions.Setup(x => x.HasAsync(Board, "construction.variation-orders.approve-over-limit", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(true);
+        _sut = new VariationOrderService(_db, _permissions.Object, NullLogger<VariationOrderService>.Instance);
+        Seed();
+    }
+
+    public void Dispose() => _db.Dispose();
+
+    [Fact]
+    public async Task WithinLimitB_PmApproves_AndApprovalWritesAppendixAndNewBoq()
+    {
+        await SetLimitAsync(100_000_000m);
+        var vo = await _sut.CreateAsync(_projectId, Draft(
+            new VariationOrderLineRequest { ProjectBoqLineId = _concreteLineId, QuantityDelta = 5m },
+            new VariationOrderLineRequest { ItemCode = "drain-01", Description = "Rãnh thoát nước", Unit = "m", QuantityDelta = 20m, UnitPrice = 300_000m }), Qs, default);
+        Assert.Equal("VO-01", vo.Code);
+        Assert.Equal(5m * 1_000_000m + 20m * 300_000m, vo.TotalAmount);
+
+        vo = (await _sut.SubmitAsync(_projectId, vo.Id, vo.RowVersion, Qs, default))!;
+        vo = (await _sut.CheckAsync(_projectId, vo.Id, Decision(true, vo.RowVersion), Cm, default))!;
+        Assert.Equal("Checked", vo.Status);
+        Assert.False(vo.RequiresBoardApproval);
+        vo = (await _sut.DecideAsync(_projectId, vo.Id, Decision(true, vo.RowVersion), Pm, default))!;
+
+        Assert.Equal("Approved", vo.Status);
+        var appendix = await _db.ContractAppendices.SingleAsync(x => x.Id == vo.ContractAppendixId);
+        Assert.Equal(ContractAppendixStatus.Approved, appendix.Status);
+        Assert.Equal(vo.TotalAmount, appendix.ValueDelta);
+        var revision = await _db.ProjectBoqRevisions.Include(x => x.Lines).SingleAsync(x => x.Id == vo.ResultBoqRevisionId);
+        Assert.Equal(ProjectBoqRevisionStatus.Approved, revision.Status);
+        Assert.Equal(2, revision.RevisionNumber);
+        Assert.Equal(appendix.Id, revision.SourceContractAppendixId);
+        Assert.Equal(15m, revision.Lines.Single(x => x.ItemCode == "CONCRETE").ApprovedQuantity);
+        Assert.Equal(20m, revision.Lines.Single(x => x.ItemCode == "DRAIN-01").ApprovedQuantity);
+        // The new revision is what material requests are now checked against.
+        var references = await _sut.GetReferencesAsync(_projectId, default);
+        Assert.Equal(revision.Id, references.BoqRevisionId);
+    }
+
+    [Fact]
+    public async Task NoLimitConfigured_OnlyTheBoardApproves()
+    {
+        var vo = await SubmittedAsync();
+        vo = (await _sut.CheckAsync(_projectId, vo.Id, Decision(true, vo.RowVersion), Cm, default))!;
+        Assert.True(vo.RequiresBoardApproval);
+
+        var pm = await Assert.ThrowsAsync<ConstructionOperationException>(() =>
+            _sut.DecideAsync(_projectId, vo.Id, Decision(true, vo.RowVersion), Pm, default));
+        Assert.Contains("BGĐ", pm.Message);
+        vo = (await _sut.DecideAsync(_projectId, vo.Id, Decision(true, vo.RowVersion), Board, default))!;
+        Assert.Equal("Approved", vo.Status);
+    }
+
+    [Fact]
+    public async Task AboveLimitB_GoesToTheBoard()
+    {
+        await SetLimitAsync(1_000_000m);
+        var vo = await SubmittedAsync();
+        vo = (await _sut.CheckAsync(_projectId, vo.Id, Decision(true, vo.RowVersion), Cm, default))!;
+        Assert.True(vo.RequiresBoardApproval);
+        Assert.Equal(1_000_000m, vo.ApprovalLimit);
+    }
+
+    [Fact]
+    public async Task NobodyChecksOrApprovesTheirOwnStep()
+    {
+        await SetLimitAsync(100_000_000m);
+        var vo = await SubmittedAsync();
+        await Assert.ThrowsAsync<ConstructionOperationException>(() =>
+            _sut.CheckAsync(_projectId, vo.Id, Decision(true, vo.RowVersion), Qs, default));
+        vo = (await _sut.CheckAsync(_projectId, vo.Id, Decision(true, vo.RowVersion), Cm, default))!;
+        await Assert.ThrowsAsync<ConstructionOperationException>(() =>
+            _sut.DecideAsync(_projectId, vo.Id, Decision(true, vo.RowVersion), Cm, default));
+        await Assert.ThrowsAsync<ConstructionOperationException>(() =>
+            _sut.DecideAsync(_projectId, vo.Id, Decision(true, vo.RowVersion), Qs, default));
+    }
+
+    [Fact]
+    public async Task Return_NeedsAReason_AndThePreparerResubmits()
+    {
+        var vo = await SubmittedAsync();
+        await Assert.ThrowsAsync<ConstructionOperationException>(() =>
+            _sut.CheckAsync(_projectId, vo.Id, Decision(false, vo.RowVersion), Cm, default));
+        var returned = await _sut.CheckAsync(_projectId, vo.Id,
+            new VariationOrderDecisionRequest { Approved = false, Reason = "Thiếu biên bản hiện trường", RowVersion = vo.RowVersion }, Cm, default);
+        Assert.Equal("Returned", returned!.Status);
+        Assert.Equal("Thiếu biên bản hiện trường", returned.ReturnReason);
+
+        var request = Draft(new VariationOrderLineRequest { ProjectBoqLineId = _steelLineId, QuantityDelta = 1m });
+        request.RowVersion = returned.RowVersion;
+        var updated = await _sut.UpdateAsync(_projectId, vo.Id, request, Qs, default);
+        var resubmitted = await _sut.SubmitAsync(_projectId, vo.Id, updated!.RowVersion, Qs, default);
+        Assert.Equal("Submitted", resubmitted!.Status);
+        Assert.Equal("STEEL", resubmitted.Lines.Single().ItemCode);
+    }
+
+    [Fact]
+    public async Task Reduction_CannotGoBelowWhatMaterialRequestsTook_EvenOnAnEarlierRevision()
+    {
+        await AddMaterialRequestAsync(_concreteLineId, 8m);
+        // Raise the BOQ through a first VO so the MR sits on the previous revision.
+        await SetLimitAsync(100_000_000m);
+        var first = await ApprovedAsync(new VariationOrderLineRequest { ProjectBoqLineId = _concreteLineId, QuantityDelta = 2m });
+        var currentConcrete = await _db.ProjectBoqLines
+            .SingleAsync(x => x.ProjectBoqRevisionId == first.ResultBoqRevisionId && x.ItemCode == "CONCRETE");
+        Assert.Equal(12m, currentConcrete.ApprovedQuantity);
+
+        var references = await _sut.GetReferencesAsync(_projectId, default);
+        Assert.Equal(8m, references.BoqLines.Single(x => x.ItemCode == "CONCRETE").CommittedQuantity);
+        var error = await Assert.ThrowsAsync<ConstructionOperationException>(() => _sut.CreateAsync(_projectId,
+            Draft(new VariationOrderLineRequest { ProjectBoqLineId = currentConcrete.Id, QuantityDelta = -5m }), Qs, default));
+        Assert.Contains("CONCRETE", error.Message);
+    }
+
+    [Fact]
+    public async Task NewItem_CannotReuseAnExistingBoqCode()
+    {
+        await Assert.ThrowsAsync<ConstructionOperationException>(() => _sut.CreateAsync(_projectId,
+            Draft(new VariationOrderLineRequest { ItemCode = "steel", Description = "Thép", Unit = "tấn", QuantityDelta = 1m, UnitPrice = 1m }), Qs, default));
+    }
+
+    [Fact]
+    public async Task LimitB_MustBeAWholeNonNegativeAmount()
+    {
+        await Assert.ThrowsAsync<ConstructionOperationException>(() => _sut.SetApprovalLimitAsync(-1m, default));
+        await Assert.ThrowsAsync<ConstructionOperationException>(() => _sut.SetApprovalLimitAsync(10.5m, default));
+        Assert.Null(await _sut.SetApprovalLimitAsync(null, default));
+        Assert.Equal(50_000_000m, await _sut.SetApprovalLimitAsync(50_000_000m, default));
+    }
+
+    private async Task<NihomeBackend.Models.DTOs.Responses.VariationOrderResponse> SubmittedAsync()
+    {
+        var vo = await _sut.CreateAsync(_projectId, Draft(new VariationOrderLineRequest { ProjectBoqLineId = _concreteLineId, QuantityDelta = 5m }), Qs, default);
+        return (await _sut.SubmitAsync(_projectId, vo.Id, vo.RowVersion, Qs, default))!;
+    }
+
+    private async Task<NihomeBackend.Models.DTOs.Responses.VariationOrderResponse> ApprovedAsync(VariationOrderLineRequest line)
+    {
+        var vo = await _sut.CreateAsync(_projectId, Draft(line), Qs, default);
+        vo = (await _sut.SubmitAsync(_projectId, vo.Id, vo.RowVersion, Qs, default))!;
+        vo = (await _sut.CheckAsync(_projectId, vo.Id, Decision(true, vo.RowVersion), Cm, default))!;
+        return (await _sut.DecideAsync(_projectId, vo.Id, Decision(true, vo.RowVersion), Pm, default))!;
+    }
+
+    private VariationOrderUpsertRequest Draft(params VariationOrderLineRequest[] lines) => new()
+    {
+        ContractId = _contractId,
+        Title = "Bổ sung bê tông móng",
+        Reason = "CĐT yêu cầu mở rộng móng M3",
+        Lines = lines.ToList(),
+    };
+
+    private static VariationOrderDecisionRequest Decision(bool approved, string rowVersion) =>
+        new() { Approved = approved, Reason = approved ? null : "", RowVersion = rowVersion };
+
+    private async Task SetLimitAsync(decimal limit) => await _sut.SetApprovalLimitAsync(limit, default);
+
+    private async Task AddMaterialRequestAsync(int lineId, decimal quantity)
+    {
+        _db.MaterialRequests.Add(new MaterialRequest
+        {
+            OperationalProjectId = _projectId,
+            Code = "MR-01",
+            Status = MaterialRequestStatus.Approved,
+            SiteRequesterUserId = Qs,
+            ResponsibleSiteUserId = Qs,
+            AssignedProcurementUserId = Qs,
+            RequiredAt = DateTime.UtcNow.AddDays(7),
+            Lines = [new() { ProjectBoqLineId = lineId, RequestedQuantity = quantity }],
+        });
+        await _db.SaveChangesAsync();
+    }
+
+    private void Seed()
+    {
+        _db.SiteSettings.Add(new SiteSettings());
+        foreach (var id in new[] { Qs, Cm, Pm, Board })
+            _db.Users.Add(new ApplicationUser { Id = id, PhoneNumber = $"090000000{id}", FullName = $"User {id}" });
+        var customer = new Customer { Name = "Cơ khí Hòa Bình", Type = CustomerType.Company, SourceCode = "referral" };
+        var project = new OperationalProject { Code = "PJ-VO", Name = "Nhà xưởng", Customer = customer, ProjectManagerUserId = Pm };
+        _db.OperationalProjects.Add(project);
+        _db.SaveChanges();
+        var contract = new Contract
+        {
+            ContractNumber = "HD-VO-01",
+            CustomerId = customer.Id,
+            OperationalProjectId = project.Id,
+            Direction = ContractDirection.Upstream,
+            Status = ContractStatus.InProgress,
+            SignedDate = DateTime.UtcNow.AddDays(-30),
+            Value = 1_000_000_000m,
+        };
+        _db.Contracts.Add(contract);
+        var revision = new ProjectBoqRevision
+        {
+            OperationalProjectId = project.Id,
+            RevisionNumber = 1,
+            Status = ProjectBoqRevisionStatus.Approved,
+            PreparedByUserId = Qs,
+            ApprovedAt = DateTime.UtcNow.AddDays(-10),
+            Lines =
+            [
+                new() { ItemCode = "CONCRETE", Description = "Bê tông", Unit = "m3", ApprovedQuantity = 10m, BudgetUnitPrice = 1_000_000m, Amount = 10_000_000m, SortOrder = 0 },
+                new() { ItemCode = "STEEL", Description = "Thép", Unit = "tấn", ApprovedQuantity = 2m, BudgetUnitPrice = 20_000_000m, Amount = 40_000_000m, SortOrder = 1 },
+            ],
+        };
+        _db.ProjectBoqRevisions.Add(revision);
+        _db.SaveChanges();
+        _projectId = project.Id;
+        _contractId = contract.Id;
+        _concreteLineId = revision.Lines[0].Id;
+        _steelLineId = revision.Lines[1].Id;
+    }
+}

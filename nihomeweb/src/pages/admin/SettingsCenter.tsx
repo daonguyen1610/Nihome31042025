@@ -8,6 +8,7 @@ import {
   ExternalLink,
   FileText,
   Gauge,
+  Scale,
   Globe2,
   Award,
   Gavel,
@@ -37,6 +38,7 @@ import {
 import { usePermissions } from "@/hooks/usePermissions";
 import { ADMIN_PERMS } from "@/lib/adminPermissions";
 import CmSchedulePolicy from "./settings/CmSchedulePolicy";
+import VariationOrderLimit from "./settings/VariationOrderLimit";
 import DisplaySettingsTab from "./settings/DisplaySettingsTab";
 import SlideshowSettings from "./settings/SlideshowSettings";
 import GoogleDriveConfigurationForm from "./settings/GoogleDriveConfigurationForm";
@@ -60,6 +62,7 @@ type Tab = "general" | "drive";
 type SectionKey =
   | "display"
   | "cm-schedule"
+  | "variation-order-limit"
   | "security"
   | "contracts"
   | "design-files"
@@ -83,6 +86,7 @@ const tabs: { key: Tab; labelKey: string }[] = [
 const sections: { key: SectionKey; labelKey: string; icon: LucideIcon }[] = [
   { key: "display", labelKey: "settings.display.tab", icon: Globe2 },
   { key: "cm-schedule", labelKey: "cmSchedule.policyTitle", icon: Gauge },
+  { key: "variation-order-limit", labelKey: "variationOrders.limitTitle", icon: Scale },
   { key: "security", labelKey: "settings.tab.security", icon: ShieldCheck },
   { key: "contracts", labelKey: "settings.contractUploads.tab", icon: FileText },
   { key: "design-files", labelKey: "settings.designUploads.tab", icon: PencilRuler },
@@ -997,6 +1001,7 @@ const SettingsCenter = () => {
             <div className="min-w-0 rounded-xl border bg-card">
               <DisplaySettingsTab />
               <CmSchedulePolicy />
+              <VariationOrderLimit />
               <SecurityTab />
               <UploadLimitTab
                 sectionKey="contracts"

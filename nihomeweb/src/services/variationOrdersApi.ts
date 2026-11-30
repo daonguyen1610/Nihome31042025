@@ -1,0 +1,112 @@
+import api, { withIfMatch } from "@/lib/api";
+import { postIdempotent } from "@/services/admin/helpers";
+
+export type VariationOrderStatus = "Draft" | "Submitted" | "Checked" | "Approved" | "Returned";
+
+export interface VariationOrderLine {
+  id: number;
+  projectBoqLineId: number | null;
+  itemCode: string;
+  description: string;
+  unit: string;
+  currentQuantity: number | null;
+  quantityDelta: number;
+  unitPrice: number;
+  amount: number;
+}
+
+export interface VariationOrder {
+  id: number;
+  operationalProjectId: number;
+  code: string;
+  contractId: number;
+  contractNumber: string;
+  title: string;
+  reason: string;
+  status: VariationOrderStatus;
+  totalAmount: number;
+  sourceBoqRevisionId: number;
+  sourceBoqRevisionNumber: number;
+  preparedByUserId: number;
+  preparedByName: string;
+  submittedAt: string | null;
+  checkedByUserId: number | null;
+  checkedByName: string | null;
+  checkedAt: string | null;
+  requiresBoardApproval: boolean;
+  approvalLimit: number | null;
+  approvedByUserId: number | null;
+  approvedByName: string | null;
+  approvedAt: string | null;
+  returnedAt: string | null;
+  returnReason: string | null;
+  contractAppendixId: number | null;
+  resultBoqRevisionId: number | null;
+  resultBoqRevisionNumber: number | null;
+  updatedAt: string;
+  rowVersion: string;
+  lines: VariationOrderLine[];
+}
+
+export interface VariationOrderReferences {
+  contracts: { id: number; contractNumber: string; customerName: string }[];
+  boqRevisionId: number | null;
+  boqRevisionNumber: number | null;
+  boqLines: {
+    id: number;
+    itemCode: string;
+    description: string;
+    unit: string;
+    approvedQuantity: number;
+    budgetUnitPrice: number;
+    committedQuantity: number;
+  }[];
+  approvalLimit: number | null;
+}
+
+export interface VariationOrderLineDraft {
+  projectBoqLineId: number | null;
+  itemCode?: string;
+  description?: string;
+  unit?: string;
+  quantityDelta: number;
+  unitPrice: number | null;
+}
+
+export interface VariationOrderDraft {
+  contractId: number;
+  title: string;
+  reason: string;
+  lines: VariationOrderLineDraft[];
+  rowVersion?: string;
+}
+
+const base = (projectId: number) =>
+  `/operational-projects/${projectId}/construction/variation-orders`;
+
+export const variationOrdersApi = {
+  list: (projectId: number) => api.get<VariationOrder[]>(base(projectId)),
+  references: (projectId: number) =>
+    api.get<VariationOrderReferences>(`${base(projectId)}/references`),
+  create: (projectId: number, draft: VariationOrderDraft) =>
+    postIdempotent<VariationOrder>(base(projectId), draft),
+  update: (projectId: number, id: number, draft: VariationOrderDraft) =>
+    api.put<VariationOrder>(`${base(projectId)}/${id}`, draft, withIfMatch(draft.rowVersion)),
+  submit: (projectId: number, id: number, rowVersion: string) =>
+    postIdempotent<VariationOrder>(`${base(projectId)}/${id}/submit`, { rowVersion }),
+  check: (projectId: number, id: number, approved: boolean, reason: string, rowVersion: string) =>
+    postIdempotent<VariationOrder>(`${base(projectId)}/${id}/cm-check`, {
+      approved,
+      reason,
+      rowVersion,
+    }),
+  decide: (projectId: number, id: number, approved: boolean, reason: string, rowVersion: string) =>
+    postIdempotent<VariationOrder>(`${base(projectId)}/${id}/decision`, {
+      approved,
+      reason,
+      rowVersion,
+    }),
+  limit: () => api.get<{ limit: number | null }>("/site-settings/variation-order-limit"),
+  setLimit: (limit: number | null) =>
+    api.put<{ limit: number | null }>("/site-settings/variation-order-limit", { limit }),
+};

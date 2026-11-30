@@ -10,8 +10,20 @@ namespace NihomeBackend.Controllers;
 
 [ApiController]
 [Route("api/site-settings")]
-public class SiteSettingsController(SiteSettingsService svc) : ControllerBase
+public class SiteSettingsController(SiteSettingsService svc, IVariationOrderService variationOrders) : ControllerBase
 {
+    /// <summary>Limit B of the NICON approval matrix: a VO up to it is approved by the PM, above it by BGĐ.</summary>
+    [HttpGet("variation-order-limit"), Authorize, RequirePermission("system.settings", "view")]
+    public async Task<IActionResult> VariationOrderLimit(CancellationToken ct) =>
+        Ok(new { limit = await variationOrders.GetApprovalLimitAsync(ct) });
+
+    [HttpPut("variation-order-limit"), Authorize, RequirePermission("system.settings", "manage")]
+    public async Task<IActionResult> UpdateVariationOrderLimit([FromBody] VariationOrderLimitRequest request, CancellationToken ct)
+    {
+        try { return Ok(new { limit = await variationOrders.SetApprovalLimitAsync(request.Limit, ct) }); }
+        catch (ConstructionOperationException ex) { return BadRequest(new { field = "limit", message = ex.Message }); }
+    }
+
     [HttpGet("cm-schedule"), Authorize, RequirePermission("system.settings", "view")]
     public async Task<IActionResult> CmSchedulePolicy() => Ok(new { thresholdPercent = (await svc.GetAsync())?.CmScheduleDelayThresholdPercent });
     [HttpPut("cm-schedule"), Authorize, RequirePermission("system.settings", "manage")]

@@ -11076,6 +11076,10 @@ namespace nihomebackend.Migrations
                         .HasColumnType("decimal(18,4)")
                         .HasDefaultValue(25000m);
 
+                    b.Property<decimal?>("VariationOrderApprovalLimit")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
                     b.Property<string>("WorkPackageApprovalEmailBodyTemplate")
                         .HasColumnType("nvarchar(max)");
 
@@ -12334,6 +12338,175 @@ namespace nihomebackend.Migrations
                     b.HasIndex("UserId", "CreatedAt");
 
                     b.ToTable("user_documents", (string)null);
+                });
+
+            modelBuilder.Entity("NihomeBackend.Models.VariationOrder", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<decimal?>("ApprovalLimit")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<DateTime?>("ApprovedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("ApprovedByUserId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("CheckedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("CheckedByUserId")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("ContractAppendixId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("ContractId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("Number")
+                        .HasColumnType("int");
+
+                    b.Property<int>("OperationalProjectId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("PreparedByUserId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(4000)
+                        .HasColumnType("nvarchar(4000)");
+
+                    b.Property<bool>("RequiresBoardApproval")
+                        .HasColumnType("bit");
+
+                    b.Property<int?>("ResultBoqRevisionId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("ReturnReason")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<DateTime?>("ReturnedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("ReturnedByUserId")
+                        .HasColumnType("int");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<int>("SourceBoqRevisionId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<DateTime?>("SubmittedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<decimal>("TotalAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ApprovedByUserId");
+
+                    b.HasIndex("CheckedByUserId");
+
+                    b.HasIndex("ContractAppendixId");
+
+                    b.HasIndex("ContractId");
+
+                    b.HasIndex("PreparedByUserId");
+
+                    b.HasIndex("ResultBoqRevisionId");
+
+                    b.HasIndex("SourceBoqRevisionId");
+
+                    b.HasIndex("OperationalProjectId", "Number")
+                        .IsUnique();
+
+                    b.HasIndex("OperationalProjectId", "Status");
+
+                    b.ToTable("variation_orders", (string)null);
+                });
+
+            modelBuilder.Entity("NihomeBackend.Models.VariationOrderLine", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("ItemCode")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("nvarchar(80)");
+
+                    b.Property<int?>("ProjectBoqLineId")
+                        .HasColumnType("int");
+
+                    b.Property<decimal>("QuantityDelta")
+                        .HasPrecision(18, 6)
+                        .HasColumnType("decimal(18,6)");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Unit")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<decimal>("UnitPrice")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)");
+
+                    b.Property<int>("VariationOrderId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ProjectBoqLineId");
+
+                    b.HasIndex("VariationOrderId");
+
+                    b.ToTable("variation_order_lines", (string)null);
                 });
 
             modelBuilder.Entity("NihomeBackend.Models.Vendor", b =>
@@ -16452,6 +16625,87 @@ namespace nihomebackend.Migrations
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("NihomeBackend.Models.VariationOrder", b =>
+                {
+                    b.HasOne("NihomeBackend.Models.ApplicationUser", "ApprovedBy")
+                        .WithMany()
+                        .HasForeignKey("ApprovedByUserId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.HasOne("NihomeBackend.Models.ApplicationUser", "CheckedBy")
+                        .WithMany()
+                        .HasForeignKey("CheckedByUserId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.HasOne("NihomeBackend.Models.ContractAppendix", "ContractAppendix")
+                        .WithMany()
+                        .HasForeignKey("ContractAppendixId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.HasOne("NihomeBackend.Models.Contract", "Contract")
+                        .WithMany()
+                        .HasForeignKey("ContractId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("NihomeBackend.Models.OperationalProject", "OperationalProject")
+                        .WithMany()
+                        .HasForeignKey("OperationalProjectId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("NihomeBackend.Models.ApplicationUser", "PreparedBy")
+                        .WithMany()
+                        .HasForeignKey("PreparedByUserId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("NihomeBackend.Models.ProjectBoqRevision", "ResultBoqRevision")
+                        .WithMany()
+                        .HasForeignKey("ResultBoqRevisionId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.HasOne("NihomeBackend.Models.ProjectBoqRevision", "SourceBoqRevision")
+                        .WithMany()
+                        .HasForeignKey("SourceBoqRevisionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("ApprovedBy");
+
+                    b.Navigation("CheckedBy");
+
+                    b.Navigation("Contract");
+
+                    b.Navigation("ContractAppendix");
+
+                    b.Navigation("OperationalProject");
+
+                    b.Navigation("PreparedBy");
+
+                    b.Navigation("ResultBoqRevision");
+
+                    b.Navigation("SourceBoqRevision");
+                });
+
+            modelBuilder.Entity("NihomeBackend.Models.VariationOrderLine", b =>
+                {
+                    b.HasOne("NihomeBackend.Models.ProjectBoqLine", "ProjectBoqLine")
+                        .WithMany()
+                        .HasForeignKey("ProjectBoqLineId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.HasOne("NihomeBackend.Models.VariationOrder", "VariationOrder")
+                        .WithMany("Lines")
+                        .HasForeignKey("VariationOrderId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("ProjectBoqLine");
+
+                    b.Navigation("VariationOrder");
+                });
+
             modelBuilder.Entity("NihomeBackend.Models.Vendor", b =>
                 {
                     b.HasOne("NihomeBackend.Models.ApplicationUser", "CreatedBy")
@@ -17065,6 +17319,11 @@ namespace nihomebackend.Migrations
             modelBuilder.Entity("NihomeBackend.Models.TenderSubmission", b =>
                 {
                     b.Navigation("Items");
+                });
+
+            modelBuilder.Entity("NihomeBackend.Models.VariationOrder", b =>
+                {
+                    b.Navigation("Lines");
                 });
 
             modelBuilder.Entity("NihomeBackend.Models.WarehouseIssue", b =>

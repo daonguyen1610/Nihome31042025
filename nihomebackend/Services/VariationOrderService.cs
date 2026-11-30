@@ -1,0 +1,441 @@
+using Microsoft.EntityFrameworkCore;
+using NihomeBackend.Data;
+using NihomeBackend.Models;
+using NihomeBackend.Models.DTOs.Requests;
+using NihomeBackend.Models.DTOs.Responses;
+
+namespace NihomeBackend.Services;
+
+/// <summary>
+/// Phát sinh (VO, NICON PH-05 / M-10). Approval matrix (Bộ quy trình §6): CHT/QS prepare,
+/// Phòng CM checks, the PM approves up to limit B and BGĐ above it. Nobody decides a VO they
+/// prepared or checked. Approval writes the contract appendix and a new approved BOQ revision.
+/// </summary>
+public interface IVariationOrderService
+{
+    Task<IReadOnlyList<VariationOrderResponse>> ListAsync(int projectId, CancellationToken ct);
+    Task<VariationOrderResponse?> GetAsync(int projectId, int id, CancellationToken ct);
+    Task<VariationOrderReferencesResponse> GetReferencesAsync(int projectId, CancellationToken ct);
+    Task<VariationOrderResponse> CreateAsync(int projectId, VariationOrderUpsertRequest request, int userId, CancellationToken ct);
+    Task<VariationOrderResponse?> UpdateAsync(int projectId, int id, VariationOrderUpsertRequest request, int userId, CancellationToken ct);
+    Task<VariationOrderResponse?> SubmitAsync(int projectId, int id, string? rowVersion, int userId, CancellationToken ct);
+    Task<VariationOrderResponse?> CheckAsync(int projectId, int id, VariationOrderDecisionRequest request, int userId, CancellationToken ct);
+    Task<VariationOrderResponse?> DecideAsync(int projectId, int id, VariationOrderDecisionRequest request, int userId, CancellationToken ct);
+    Task<decimal?> GetApprovalLimitAsync(CancellationToken ct);
+    Task<decimal?> SetApprovalLimitAsync(decimal? limit, CancellationToken ct);
+}
+
+public sealed class VariationOrderService(
+    AppDbContext db,
+    IPermissionService permissions,
+    ILogger<VariationOrderService> logger) : IVariationOrderService
+{
+    private const string OverLimitPermission = "construction.variation-orders.approve-over-limit";
+
+    public async Task<IReadOnlyList<VariationOrderResponse>> ListAsync(int projectId, CancellationToken ct)
+    {
+        var items = await Query().AsNoTracking().Where(x => x.OperationalProjectId == projectId)
+            .OrderByDescending(x => x.Number).ToListAsync(ct);
+        return Map(items);
+    }
+
+    public async Task<VariationOrderResponse?> GetAsync(int projectId, int id, CancellationToken ct)
+    {
+        var entity = await Query().AsNoTracking().SingleOrDefaultAsync(x => x.OperationalProjectId == projectId && x.Id == id, ct);
+        return entity is null ? null : Map([entity])[0];
+    }
+
+    public async Task<VariationOrderReferencesResponse> GetReferencesAsync(int projectId, CancellationToken ct)
+    {
+        var contracts = await SignedContracts(projectId).OrderBy(x => x.ContractNumber)
+            .Select(x => new VariationOrderContractOption(x.Id, x.ContractNumber, x.Customer.Name)).ToListAsync(ct);
+        var revision = await CurrentBoqAsync(projectId, ct);
+        var lines = new List<VariationOrderBoqLineOption>();
+        if (revision is not null)
+        {
+            var source = await db.ProjectBoqLines.AsNoTracking().Where(x => x.ProjectBoqRevisionId == revision.Value.Id)
+                .OrderBy(x => x.SortOrder).ToListAsync(ct);
+            var committed = await CommittedAsync(source.Select(x => x.Id).ToList(), ct);
+            lines.AddRange(source.Select(x => new VariationOrderBoqLineOption(x.Id, x.ItemCode, x.Description, x.Unit,
+                x.ApprovedQuantity, x.BudgetUnitPrice, committed.GetValueOrDefault(x.Id))));
+        }
+        return new(contracts, revision?.Id, revision?.Number, lines, await GetApprovalLimitAsync(ct));
+    }
+
+    public async Task<VariationOrderResponse> CreateAsync(int projectId, VariationOrderUpsertRequest request, int userId, CancellationToken ct)
+    {
+        await EnsureMutableProjectAsync(projectId, ct);
+        var revision = await CurrentBoqAsync(projectId, ct)
+            ?? throw Error("Dự án chưa có BOQ thi công được duyệt để lập phát sinh.");
+        var number = (await db.VariationOrders.Where(x => x.OperationalProjectId == projectId)
+            .MaxAsync(x => (int?)x.Number, ct) ?? 0) + 1;
+        var entity = new VariationOrder
+        {
+            OperationalProjectId = projectId,
+            Number = number,
+            PreparedByUserId = userId,
+            SourceBoqRevisionId = revision.Id,
+        };
+        await ApplyAsync(entity, request, projectId, revision.Id, ct);
+        db.VariationOrders.Add(entity);
+        await db.SaveChangesAsync(ct);
+        logger.LogInformation("VO {Number} created on project {ProjectId} by {UserId}", number, projectId, userId);
+        return (await GetAsync(projectId, entity.Id, ct))!;
+    }
+
+    public async Task<VariationOrderResponse?> UpdateAsync(int projectId, int id, VariationOrderUpsertRequest request, int userId, CancellationToken ct)
+    {
+        await EnsureMutableProjectAsync(projectId, ct);
+        var entity = await db.VariationOrders.Include(x => x.Lines)
+            .SingleOrDefaultAsync(x => x.OperationalProjectId == projectId && x.Id == id, ct);
+        if (entity is null) return null;
+        if (entity.Status is not (VariationOrderStatus.Draft or VariationOrderStatus.Returned))
+            throw Error("Chỉ sửa được phát sinh đang nháp hoặc bị trả lại.");
+        if (entity.PreparedByUserId != userId) throw Error("Chỉ người lập được sửa phát sinh này.");
+        CrmConcurrency.Apply(db, entity, request.RowVersion);
+        // A returned VO is re-based on the BOQ approved since, so its quantities stay meaningful.
+        var revision = await CurrentBoqAsync(projectId, ct) ?? throw Error("Dự án chưa có BOQ thi công được duyệt.");
+        entity.SourceBoqRevisionId = revision.Id;
+        db.VariationOrderLines.RemoveRange(entity.Lines);
+        entity.Lines = [];
+        await ApplyAsync(entity, request, projectId, revision.Id, ct);
+        entity.UpdatedAt = DateTime.UtcNow;
+        await CrmConcurrency.SaveChangesAsync(db, ct);
+        return await GetAsync(projectId, id, ct);
+    }
+
+    public async Task<VariationOrderResponse?> SubmitAsync(int projectId, int id, string? rowVersion, int userId, CancellationToken ct)
+    {
+        await EnsureMutableProjectAsync(projectId, ct);
+        var entity = await db.VariationOrders.SingleOrDefaultAsync(x => x.OperationalProjectId == projectId && x.Id == id, ct);
+        if (entity is null) return null;
+        if (entity.Status == VariationOrderStatus.Submitted) return await GetAsync(projectId, id, ct);
+        if (entity.Status is not (VariationOrderStatus.Draft or VariationOrderStatus.Returned))
+            throw Error("Chỉ gửi được phát sinh đang nháp hoặc bị trả lại.");
+        if (entity.PreparedByUserId != userId) throw Error("Chỉ người lập được gửi phát sinh này.");
+        CrmConcurrency.Apply(db, entity, rowVersion);
+        entity.Status = VariationOrderStatus.Submitted;
+        entity.SubmittedAt = DateTime.UtcNow;
+        entity.CheckedByUserId = null;
+        entity.CheckedAt = null;
+        entity.UpdatedAt = DateTime.UtcNow;
+        await CrmConcurrency.SaveChangesAsync(db, ct);
+        return await GetAsync(projectId, id, ct);
+    }
+
+    public async Task<VariationOrderResponse?> CheckAsync(int projectId, int id, VariationOrderDecisionRequest request, int userId, CancellationToken ct)
+    {
+        await EnsureMutableProjectAsync(projectId, ct);
+        var entity = await db.VariationOrders.SingleOrDefaultAsync(x => x.OperationalProjectId == projectId && x.Id == id, ct);
+        if (entity is null) return null;
+        if (entity.Status != VariationOrderStatus.Submitted) throw Error("Phát sinh không ở bước Phòng CM kiểm tra.");
+        if (entity.PreparedByUserId == userId) throw Error("Người lập không được tự kiểm tra phát sinh.");
+        CrmConcurrency.Apply(db, entity, request.RowVersion);
+        var now = DateTime.UtcNow;
+        if (!request.Approved)
+        {
+            Return(entity, request.Reason, userId, now);
+        }
+        else
+        {
+            var limit = await GetApprovalLimitAsync(ct);
+            entity.Status = VariationOrderStatus.Checked;
+            entity.CheckedByUserId = userId;
+            entity.CheckedAt = now;
+            entity.ApprovalLimit = limit;
+            // No limit configured yet: BGĐ decides every VO.
+            entity.RequiresBoardApproval = limit is null || Math.Abs(entity.TotalAmount) > limit.Value;
+        }
+        entity.UpdatedAt = now;
+        await CrmConcurrency.SaveChangesAsync(db, ct);
+        return await GetAsync(projectId, id, ct);
+    }
+
+    public async Task<VariationOrderResponse?> DecideAsync(int projectId, int id, VariationOrderDecisionRequest request, int userId, CancellationToken ct)
+    {
+        await EnsureMutableProjectAsync(projectId, ct);
+        await using var transaction = await BeginAsync(ct);
+        var entity = await db.VariationOrders.Include(x => x.Lines)
+            .SingleOrDefaultAsync(x => x.OperationalProjectId == projectId && x.Id == id, ct);
+        if (entity is null) return null;
+        if (entity.Status != VariationOrderStatus.Checked) throw Error("Phát sinh chưa được Phòng CM kiểm tra.");
+        if (entity.PreparedByUserId == userId || entity.CheckedByUserId == userId)
+            throw Error("Người lập hoặc người kiểm tra không được phê duyệt phát sinh này.");
+        if (entity.RequiresBoardApproval && !await permissions.HasAsync(userId, OverLimitPermission, ct))
+            throw Error("Phát sinh vượt hạn mức B: chỉ BGĐ phê duyệt.");
+        CrmConcurrency.Apply(db, entity, request.RowVersion);
+        var now = DateTime.UtcNow;
+        if (!request.Approved)
+        {
+            Return(entity, request.Reason, userId, now);
+        }
+        else
+        {
+            var current = await CurrentBoqAsync(projectId, ct);
+            if (current?.Id != entity.SourceBoqRevisionId)
+                throw Error("BOQ đã có phiên bản mới sau khi lập phát sinh. Trả lại để người lập cập nhật.");
+            if (!await SignedContracts(projectId).AnyAsync(x => x.Id == entity.ContractId, ct))
+                throw Error("Hợp đồng không còn ở trạng thái được ký phụ lục.");
+            await ApproveAsync(entity, userId, now, ct);
+        }
+        entity.UpdatedAt = now;
+        await CrmConcurrency.SaveChangesAsync(db, ct);
+        if (transaction is not null) await transaction.CommitAsync(ct);
+        return await GetAsync(projectId, id, ct);
+    }
+
+    public async Task<decimal?> GetApprovalLimitAsync(CancellationToken ct) =>
+        await db.SiteSettings.AsNoTracking().Select(x => x.VariationOrderApprovalLimit).FirstOrDefaultAsync(ct);
+
+    public async Task<decimal?> SetApprovalLimitAsync(decimal? limit, CancellationToken ct)
+    {
+        if (limit is < 0m || (limit.HasValue && decimal.Round(limit.Value, 0) != limit.Value))
+            throw Error("Hạn mức B phải là số tiền VND không âm, không có phần lẻ.");
+        var settings = await db.SiteSettings.FirstAsync(ct);
+        settings.VariationOrderApprovalLimit = limit;
+        settings.UpdatedAt = DateTime.UtcNow;
+        await db.SaveChangesAsync(ct);
+        return limit;
+    }
+
+    /// <summary>Appendix for the contract value, and the BOQ revision that becomes the new MR limit.</summary>
+    private async Task ApproveAsync(VariationOrder entity, int userId, DateTime now, CancellationToken ct)
+    {
+        var code = Code(entity.Number);
+        var voNumber = (await db.ContractAppendices.Where(x => x.ContractId == entity.ContractId)
+            .MaxAsync(x => (int?)x.VoNumber, ct) ?? 0) + 1;
+        var appendix = new ContractAppendix
+        {
+            ContractId = entity.ContractId,
+            VoNumber = voNumber,
+            Title = $"{code} · {entity.Title}",
+            Reason = entity.Reason,
+            ValueDelta = entity.TotalAmount,
+            Status = ContractAppendixStatus.Approved,
+            SubmittedAt = entity.SubmittedAt,
+            SubmittedByUserId = entity.PreparedByUserId,
+            DecidedAt = now,
+            DecidedByUserId = userId,
+            CreatedAt = now,
+            CreatedByUserId = userId,
+            UpdatedAt = now,
+            UpdatedByUserId = userId,
+        };
+        db.ContractAppendices.Add(appendix);
+
+        var source = await db.ProjectBoqRevisions.AsNoTracking().Include(x => x.Lines).Include(x => x.Sheets)
+            .SingleAsync(x => x.Id == entity.SourceBoqRevisionId, ct);
+        var nextNumber = await db.ProjectBoqRevisions.Where(x => x.OperationalProjectId == entity.OperationalProjectId)
+            .MaxAsync(x => x.RevisionNumber, ct) + 1;
+        var deltas = entity.Lines.Where(x => x.ProjectBoqLineId.HasValue)
+            .ToDictionary(x => x.ProjectBoqLineId!.Value);
+        var lines = source.Lines.OrderBy(x => x.SortOrder).Select(line =>
+        {
+            var quantity = line.ApprovedQuantity + (deltas.TryGetValue(line.Id, out var delta) ? delta.QuantityDelta : 0m);
+            return new ProjectBoqLine
+            {
+                ItemCode = line.ItemCode,
+                Description = line.Description,
+                Unit = line.Unit,
+                ApprovedQuantity = quantity,
+                BudgetUnitPrice = line.BudgetUnitPrice,
+                Amount = Math.Round(quantity * line.BudgetUnitPrice, 4, MidpointRounding.AwayFromZero),
+                SortOrder = line.SortOrder,
+                SheetName = line.SheetName,
+                SourceRow = line.SourceRow,
+                Stt = line.Stt,
+                GroupName = line.GroupName,
+                PriceMissing = line.PriceMissing,
+            };
+        }).ToList();
+        var nextSort = lines.Count == 0 ? 0 : lines.Max(x => x.SortOrder) + 1;
+        foreach (var added in entity.Lines.Where(x => !x.ProjectBoqLineId.HasValue).OrderBy(x => x.SortOrder))
+        {
+            lines.Add(new ProjectBoqLine
+            {
+                ItemCode = added.ItemCode,
+                Description = added.Description,
+                Unit = added.Unit,
+                ApprovedQuantity = added.QuantityDelta,
+                BudgetUnitPrice = added.UnitPrice,
+                Amount = Math.Round(added.QuantityDelta * added.UnitPrice, 4, MidpointRounding.AwayFromZero),
+                SortOrder = nextSort++,
+                SheetName = code,
+                GroupName = code,
+            });
+        }
+        var sheets = lines.GroupBy(x => x.SheetName).Select((group, index) => new ProjectBoqSheet
+        {
+            Name = group.Key ?? code,
+            ItemCount = group.Count(),
+            MissingPriceCount = group.Count(x => x.PriceMissing),
+            Total = group.Sum(x => x.Amount),
+            SortOrder = source.Sheets.FirstOrDefault(sheet => sheet.Name == group.Key)?.SortOrder ?? 1000 + index,
+        }).ToList();
+        var revision = new ProjectBoqRevision
+        {
+            OperationalProjectId = entity.OperationalProjectId,
+            UpstreamContractId = entity.ContractId,
+            RevisionNumber = nextNumber,
+            Currency = source.Currency,
+            Status = ProjectBoqRevisionStatus.Approved,
+            SourceContractAppendix = appendix,
+            CostTotal = lines.Sum(x => x.Amount),
+            PreparedByUserId = entity.PreparedByUserId,
+            SubmittedAt = entity.SubmittedAt,
+            SubmittedByUserId = entity.PreparedByUserId,
+            ApprovedAt = now,
+            ApprovedByUserId = userId,
+            DecisionReason = $"{code}: {entity.Title}",
+            TemplateCode = source.TemplateCode,
+            CreatedAt = now,
+            UpdatedAt = now,
+            Lines = lines,
+            Sheets = sheets,
+        };
+        db.ProjectBoqRevisions.Add(revision);
+        entity.Status = VariationOrderStatus.Approved;
+        entity.ApprovedByUserId = userId;
+        entity.ApprovedAt = now;
+        entity.ContractAppendix = appendix;
+        entity.ResultBoqRevision = revision;
+        logger.LogInformation("VO {Code} on project {ProjectId} approved by {UserId}: BOQ revision {Revision}",
+            code, entity.OperationalProjectId, userId, nextNumber);
+    }
+
+    private async Task ApplyAsync(VariationOrder entity, VariationOrderUpsertRequest request, int projectId, int revisionId, CancellationToken ct)
+    {
+        if (!await SignedContracts(projectId).AnyAsync(x => x.Id == request.ContractId, ct))
+            throw Error("Chọn hợp đồng khách hàng đã ký của dự án.");
+        if (string.IsNullOrWhiteSpace(request.Title) || string.IsNullOrWhiteSpace(request.Reason))
+            throw Error("Nhập tiêu đề và lý do phát sinh.");
+        if (request.Lines.Count == 0) throw Error("Phát sinh phải có ít nhất một dòng khối lượng.");
+        var boq = await db.ProjectBoqLines.AsNoTracking().Where(x => x.ProjectBoqRevisionId == revisionId).ToListAsync(ct);
+        var byId = boq.ToDictionary(x => x.Id);
+        var codes = boq.Select(x => x.ItemCode).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var committed = await CommittedAsync(request.Lines.Where(x => x.ProjectBoqLineId.HasValue)
+            .Select(x => x.ProjectBoqLineId!.Value).ToList(), ct);
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var lines = new List<VariationOrderLine>();
+        foreach (var (input, index) in request.Lines.Select((x, i) => (x, i)))
+        {
+            if (input.QuantityDelta == 0m || decimal.Round(input.QuantityDelta, 6) != input.QuantityDelta)
+                throw Error("Khối lượng phát sinh phải khác 0 và tối đa 6 chữ số thập phân.");
+            VariationOrderLine line;
+            if (input.ProjectBoqLineId is int lineId)
+            {
+                if (!byId.TryGetValue(lineId, out var source))
+                    throw Error("Dòng BOQ phải thuộc phiên bản BOQ đang được duyệt của dự án.");
+                var remaining = source.ApprovedQuantity + input.QuantityDelta;
+                // A reduction cannot go below what material requests already took on this item.
+                if (remaining < committed.GetValueOrDefault(lineId))
+                    throw Error($"Không được giảm mã '{source.ItemCode}' xuống dưới khối lượng đã yêu cầu vật tư.");
+                line = new VariationOrderLine
+                {
+                    ProjectBoqLineId = lineId,
+                    ItemCode = source.ItemCode,
+                    Description = source.Description,
+                    Unit = source.Unit,
+                    UnitPrice = input.UnitPrice ?? source.BudgetUnitPrice,
+                };
+            }
+            else
+            {
+                var code = input.ItemCode?.Trim().ToUpperInvariant();
+                if (string.IsNullOrEmpty(code) || string.IsNullOrWhiteSpace(input.Description) || string.IsNullOrWhiteSpace(input.Unit))
+                    throw Error("Hạng mục mới cần mã, mô tả và đơn vị.");
+                if (codes.Contains(code)) throw Error($"Mã '{code}' đã có trong BOQ; chọn dòng BOQ đó thay vì thêm mới.");
+                if (input.QuantityDelta < 0m) throw Error("Hạng mục mới phải có khối lượng dương.");
+                if (input.UnitPrice is null) throw Error("Hạng mục mới cần đơn giá.");
+                line = new VariationOrderLine
+                {
+                    ItemCode = code,
+                    Description = input.Description.Trim(),
+                    Unit = input.Unit.Trim(),
+                    UnitPrice = input.UnitPrice.Value,
+                };
+            }
+            if (!seen.Add(line.ItemCode)) throw Error($"Mã '{line.ItemCode}' xuất hiện hai lần trong phát sinh.");
+            line.QuantityDelta = input.QuantityDelta;
+            line.Amount = Math.Round(input.QuantityDelta * line.UnitPrice, 2, MidpointRounding.AwayFromZero);
+            line.SortOrder = index;
+            lines.Add(line);
+        }
+        entity.ContractId = request.ContractId;
+        entity.Title = request.Title.Trim();
+        entity.Reason = request.Reason.Trim();
+        entity.Lines = lines;
+        entity.TotalAmount = lines.Sum(x => x.Amount);
+    }
+
+    private static void Return(VariationOrder entity, string? reason, int userId, DateTime now)
+    {
+        if ((reason?.Trim().Length ?? 0) < 3) throw Error("Ghi lý do trả lại (ít nhất 3 ký tự).");
+        entity.Status = VariationOrderStatus.Returned;
+        entity.ReturnedByUserId = userId;
+        entity.ReturnedAt = now;
+        entity.ReturnReason = reason!.Trim();
+    }
+
+    private IQueryable<VariationOrder> Query() => db.VariationOrders
+        .Include(x => x.Contract).Include(x => x.SourceBoqRevision).Include(x => x.ResultBoqRevision)
+        .Include(x => x.PreparedBy).Include(x => x.CheckedBy).Include(x => x.ApprovedBy)
+        .Include(x => x.Lines).ThenInclude(x => x.ProjectBoqLine);
+
+    private IQueryable<Contract> SignedContracts(int projectId) => db.Contracts.AsNoTracking().Where(x =>
+        x.OperationalProjectId == projectId && x.Direction == ContractDirection.Upstream && x.SignedDate != null &&
+        (x.Status == ContractStatus.Signed || x.Status == ContractStatus.InProgress || x.Status == ContractStatus.OnHold));
+
+    /// <summary>The approved BOQ material requests are checked against (same rule as Cung ứng).</summary>
+    private async Task<(int Id, int Number)?> CurrentBoqAsync(int projectId, CancellationToken ct)
+    {
+        var row = await db.ProjectBoqRevisions.AsNoTracking()
+            .Where(x => x.OperationalProjectId == projectId && x.Status == ProjectBoqRevisionStatus.Approved)
+            .OrderByDescending(x => x.ApprovedAt).ThenByDescending(x => x.RevisionNumber)
+            .Select(x => new { x.Id, x.RevisionNumber }).FirstOrDefaultAsync(ct);
+        return row is null ? null : (row.Id, row.RevisionNumber);
+    }
+
+    private async Task<Dictionary<int, decimal>> CommittedAsync(List<int> lineIds, CancellationToken ct)
+    {
+        var lineage = await BoqLineage.SameItemLinesAsync(db, lineIds, ct);
+        var ids = lineage.Keys.ToList();
+        var rows = await db.MaterialRequestLines.AsNoTracking()
+            .Where(x => ids.Contains(x.ProjectBoqLineId) &&
+                (x.MaterialRequest.Status == MaterialRequestStatus.Submitted ||
+                 x.MaterialRequest.Status == MaterialRequestStatus.Approved ||
+                 x.MaterialRequest.Status == MaterialRequestStatus.PartiallyFulfilled ||
+                 x.MaterialRequest.Status == MaterialRequestStatus.Fulfilled))
+            .GroupBy(x => x.ProjectBoqLineId)
+            .Select(group => new { group.Key, Quantity = group.Sum(x => x.RequestedQuantity) })
+            .ToListAsync(ct);
+        return BoqLineage.Fold(rows.Select(x => (x.Key, x.Quantity)), lineage);
+    }
+
+    private async Task EnsureMutableProjectAsync(int projectId, CancellationToken ct)
+    {
+        var status = await db.OperationalProjects.AsNoTracking().Where(x => x.Id == projectId)
+            .Select(x => (OperationalProjectStatus?)x.Status).SingleOrDefaultAsync(ct);
+        if (status is null or OperationalProjectStatus.Completed or OperationalProjectStatus.Cancelled)
+            throw Error("Dự án đã đóng, không lập hay duyệt phát sinh được.");
+    }
+
+    private async Task<Microsoft.EntityFrameworkCore.Storage.IDbContextTransaction?> BeginAsync(CancellationToken ct) =>
+        db.Database.IsRelational() ? await db.Database.BeginTransactionAsync(ct) : null;
+
+    private static List<VariationOrderResponse> Map(List<VariationOrder> items) =>
+        items.Select(x => new VariationOrderResponse(x.Id, x.OperationalProjectId, Code(x.Number), x.ContractId,
+            x.Contract.ContractNumber, x.Title, x.Reason, x.Status.ToString(), x.TotalAmount, x.SourceBoqRevisionId,
+            x.SourceBoqRevision.RevisionNumber, x.PreparedByUserId, x.PreparedBy.FullName ?? x.PreparedBy.PhoneNumber ?? "",
+            Utc(x.SubmittedAt), x.CheckedByUserId, x.CheckedBy?.FullName, Utc(x.CheckedAt), x.RequiresBoardApproval,
+            x.ApprovalLimit, x.ApprovedByUserId, x.ApprovedBy?.FullName, Utc(x.ApprovedAt), Utc(x.ReturnedAt), x.ReturnReason,
+            x.ContractAppendixId, x.ResultBoqRevisionId, x.ResultBoqRevision?.RevisionNumber,
+            DateTime.SpecifyKind(x.UpdatedAt, DateTimeKind.Utc), CrmConcurrency.Encode(x.RowVersion),
+            x.Lines.OrderBy(l => l.SortOrder).Select(l => new VariationOrderLineResponse(l.Id, l.ProjectBoqLineId,
+                l.ItemCode, l.Description, l.Unit, l.ProjectBoqLine?.ApprovedQuantity, l.QuantityDelta, l.UnitPrice, l.Amount))
+                .ToList())).ToList();
+
+    private static string Code(int number) => $"VO-{number:00}";
+    private static DateTime? Utc(DateTime? value) => value.HasValue ? DateTime.SpecifyKind(value.Value, DateTimeKind.Utc) : null;
+    private static ConstructionOperationException Error(string message) => new(message);
+}
