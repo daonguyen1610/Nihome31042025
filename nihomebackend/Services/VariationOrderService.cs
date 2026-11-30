@@ -176,6 +176,8 @@ public sealed class VariationOrderService(
                 throw Error("BOQ đã có phiên bản mới sau khi lập phát sinh. Trả lại để người lập cập nhật.");
             if (!await SignedContracts(projectId).AnyAsync(x => x.Id == entity.ContractId, ct))
                 throw Error("Hợp đồng không còn ở trạng thái được ký phụ lục.");
+            // Material requests may have been approved since the VO was prepared.
+            await EnsureReductionsCoveredAsync(entity.Lines, ct);
             await ApproveAsync(entity, userId, now, ct);
         }
         entity.UpdatedAt = now;
@@ -260,13 +262,15 @@ public sealed class VariationOrderService(
                 BudgetUnitPrice = added.UnitPrice,
                 Amount = Math.Round(added.QuantityDelta * added.UnitPrice, 4, MidpointRounding.AwayFromZero),
                 SortOrder = nextSort++,
-                SheetName = code,
+                // A BOQ imported from a workbook keeps its sheets; the VO items get their own.
+                SheetName = source.Sheets.Count > 0 ? code : null,
                 GroupName = code,
             });
         }
-        var sheets = lines.GroupBy(x => x.SheetName).Select((group, index) => new ProjectBoqSheet
+        var sheets = source.Sheets.Count == 0 ? [] : lines.Where(x => x.SheetName != null)
+            .GroupBy(x => x.SheetName!).Select((group, index) => new ProjectBoqSheet
         {
-            Name = group.Key ?? code,
+            Name = group.Key,
             ItemCount = group.Count(),
             MissingPriceCount = group.Count(x => x.PriceMissing),
             Total = group.Sum(x => x.Amount),
@@ -367,6 +371,21 @@ public sealed class VariationOrderService(
         entity.Reason = request.Reason.Trim();
         entity.Lines = lines;
         entity.TotalAmount = lines.Sum(x => x.Amount);
+    }
+
+    /// <summary>A reduction may not take an item below what material requests already took.</summary>
+    private async Task EnsureReductionsCoveredAsync(IEnumerable<VariationOrderLine> lines, CancellationToken ct)
+    {
+        var reductions = lines.Where(x => x.ProjectBoqLineId.HasValue && x.QuantityDelta < 0m).ToList();
+        if (reductions.Count == 0) return;
+        var ids = reductions.Select(x => x.ProjectBoqLineId!.Value).ToList();
+        var approved = await db.ProjectBoqLines.AsNoTracking().Where(x => ids.Contains(x.Id))
+            .ToDictionaryAsync(x => x.Id, x => x.ApprovedQuantity, ct);
+        var committed = await CommittedAsync(ids, ct);
+        foreach (var line in reductions)
+            if (approved.GetValueOrDefault(line.ProjectBoqLineId!.Value) + line.QuantityDelta <
+                committed.GetValueOrDefault(line.ProjectBoqLineId.Value))
+                throw Error($"Không được giảm mã '{line.ItemCode}' xuống dưới khối lượng đã yêu cầu vật tư.");
     }
 
     private static void Return(VariationOrder entity, string? reason, int userId, DateTime now)

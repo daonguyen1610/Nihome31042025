@@ -484,10 +484,12 @@ function VariationOrderForm({
   const [lines, setLines] = useState<LineState[]>(
     initial?.lines.map((line, index) => ({
       key: index,
-      projectBoqLineId:
-        line.projectBoqLineId && references.boqLines.some((boq) => boq.id === line.projectBoqLineId)
-          ? line.projectBoqLineId
-          : null,
+      // A returned VO may predate the current BOQ: match its lines by item code.
+      projectBoqLineId: line.projectBoqLineId
+        ? (references.boqLines.find((boq) => boq.id === line.projectBoqLineId)?.id ??
+          references.boqLines.find((boq) => boq.itemCode === line.itemCode)?.id ??
+          null)
+        : null,
       itemCode: line.itemCode,
       description: line.description,
       unit: line.unit,
