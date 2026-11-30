@@ -130,6 +130,12 @@ export const DocumentsTab = ({ contract, rows, canManage, error, refresh }: Docu
                   <SelectItem value="Supporting">
                     {t("contracts.documents.kind.Supporting")}
                   </SelectItem>
+                  <SelectItem value="SettlementMinutes">
+                    {t("contracts.documents.kind.SettlementMinutes")}
+                  </SelectItem>
+                  <SelectItem value="LiquidationMinutes">
+                    {t("contracts.documents.kind.LiquidationMinutes")}
+                  </SelectItem>
                 </SelectContent>
               </Select>
             </FieldScope>
@@ -224,7 +230,7 @@ export const DocumentsTab = ({ contract, rows, canManage, error, refresh }: Docu
                       <Badge
                         className={cn(
                           "border",
-                          att.kind === "SignedScan"
+                          att.kind !== "Supporting"
                             ? "border-success/30 bg-success-soft text-success-strong"
                             : "border-border bg-muted/30 text-foreground",
                         )}

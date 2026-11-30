@@ -41,4 +41,8 @@ public enum ContractAttachmentKind
     SignedScan = 0,
     /// <summary>Additional supporting document (photos, drawings, etc.).</summary>
     Supporting = 1,
+    /// <summary>Biên bản quyết toán (HD-04). Required to record the contract as settled.</summary>
+    SettlementMinutes = 2,
+    /// <summary>Biên bản thanh lý (HD-05). Required to record the contract as liquidated.</summary>
+    LiquidationMinutes = 3,
 }

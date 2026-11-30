@@ -1187,12 +1187,32 @@ không cần quyền quản lý user).
 ### 8.4 Hợp đồng: tạo, nguồn và trạng thái
 
 - Hợp đồng mới luôn `Draft`; create/update từ chối mọi cách vượt state machine.
-  Đổi trạng thái chỉ qua `POST /api/contracts/{id}/transition`.
+  Đổi trạng thái chỉ qua `POST /api/contracts/{id}/transition`, trừ hai bước đóng hợp
+  đồng bên dưới.
 - Draft → Signed cần attachment `SignedScan` của chính hợp đồng đó; thiếu trả
   `400` `CONTRACT_SIGNED_SCAN_REQUIRED` và không đổi gì. Attachment Supporting hoặc
   scan của hợp đồng khác không tính. Hợp đồng Signed cũ không có scan không bị hạ
   cấp. Signed trở đi cần ngày ký, ngày bắt đầu không trước ngày ký, ngày kết thúc
   không trước ngày bắt đầu.
+- Đóng hợp đồng (PRD v2, QT-06): `POST /api/contracts/{id}/settlement`
+  `{settledDate, settlementValue, rowVersion}` chuyển `InProgress` → `Settled`;
+  `POST /api/contracts/{id}/liquidation` `{liquidatedDate, rowVersion}` chuyển
+  `Settled` → `Liquidated` (cuối). Cả hai cần `crm.contracts.manage`, header
+  `Idempotency-Key`, row version (sai trả `409`) và attachment
+  `SettlementMinutes` (HD-04) / `LiquidationMinutes` (HD-05). Lỗi `400` có `code`:
+  `CONTRACT_CLOSING_STATUS_INVALID`, `CONTRACT_CLOSING_DATE_REQUIRED`,
+  `CONTRACT_CLOSING_DATE_INVALID` (tương lai, trước ngày ký hoặc trước ngày quyết
+  toán), `CONTRACT_SETTLEMENT_VALUE_REQUIRED`, `CONTRACT_CLOSING_MINUTES_REQUIRED`,
+  `CONTRACT_UNPAID_MILESTONES` (thanh lý khi còn đợt chưa `Paid`). Quyết toán
+  không chặn đợt chưa thu vì đợt quyết toán thu sau. `/transition` không đi tới
+  hai trạng thái này. Xóa biên bản cuối cùng của hợp đồng đã ở trạng thái tương ứng
+  trả `400` `CONTRACT_CLOSING_MINUTES_REQUIRED`; sửa hợp đồng `Liquidated` trả
+  `CONTRACT_LIQUIDATED_LOCKED`. Migration `ContractSettlementLiquidation` đổi
+  `Completed` cũ thành `Settled` (ngày/giá trị quyết toán để trống, không suy
+  diễn); Down gộp `Settled`/`Liquidated` về `Completed`. Nhắc đợt thu chạy tới khi
+  thanh lý; nhắc hạn hợp đồng dừng từ khi quyết toán. Hoàn thành dự án và đánh giá
+  nhà cung cấp nhận hợp đồng `Settled` hoặc `Liquidated` (`ContractStatuses.Closed`).
+  Test: `ContractClosingTests`, `ContractServiceTests`.
 - Contract Upstream thiết kế/thi công/D&B không thể Signed → InProgress qua
   transition chung (trả `LEGAL_ACTIVATION_REQUIRED`); xem
   [12.5](#125-kích-hoạt-pháp-lý-và-permit).
@@ -1428,7 +1448,7 @@ website hay `DesignProject`. Route `/api/operational-projects` (và `/api/v1`):
 (`OperationalProjectCodeAllocator`). `code` khi tạo được viết hoa, dài 2–40 ký tự an toàn,
 không trùng. Đổi mã sau đó cần lý do và row version, ghi lịch sử cũ/mới bất biến, và bị
 chặn (`OPERATIONAL_PROJECT_CODE_LOCKED`, tham số `contract`) khi dự án có hợp đồng khách
-hàng (`Upstream`) ở `ContractStatuses.Signed` (`Signed`/`InProgress`/`OnHold`/`Completed`): cổng
+hàng (`Upstream`) ở `ContractStatuses.Signed` (`Signed`/`InProgress`/`OnHold`/`Settled`/`Liquidated`): cổng
 3, NICON Góp ý lập trình v2 câu 2. Hợp đồng mua vào (`Downstream`) và hợp đồng đã hủy không
 khoá mã (không có lịch sử trạng thái để biết hợp đồng hủy từng ký hay chưa; bản nháp có thể
 đã ghi ngày ký dự kiến). Khoá tính theo hợp đồng đang gắn với dự án lúc đổi mã. Chi tiết dự án trả `codeLocked` để giao diện làm mờ

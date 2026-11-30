@@ -924,6 +924,8 @@ public static class SampleCrmDataSeeder
     }
 
     private const string SampleContractMarker = "[SAMPLE_CONTRACT]";
+    /// <summary>Approved lighting VO on the closed Tân Phúc sample; part of its settlement value.</summary>
+    private const decimal SampleClosedContractVoValue = 18_000_000m;
 
     private static void SeedContractContinuations(AppDbContext db, ApplicationUser owner, DateTime now)
     {
@@ -1048,7 +1050,7 @@ public static class SampleCrmDataSeeder
             (2, ContractType.DesignAndBuild, ContractStatus.InProgress, -90, 100, 1_500_000_000m, "Nhà máy may An Phú · đang thi công"),
             (3, ContractType.DesignAndBuild, ContractStatus.InProgress, -30, 240, 620_000_000m, "Showroom Nội thất Thành Đạt · đang thi công"),
             (3, ContractType.Construction, ContractStatus.OnHold, -30, 180, 480_000_000m, "Showroom Nội thất Thành Đạt · tạm dừng"),
-            (4, ContractType.DesignAndBuild, ContractStatus.Completed, -240, 180, 980_000_000m, "Trụ sở Gia dụng Tân Phúc · đã bàn giao"),
+            (4, ContractType.DesignAndBuild, ContractStatus.Liquidated, -240, 180, 980_000_000m, "Trụ sở Gia dụng Tân Phúc · đã bàn giao"),
         };
 
         for (var index = 0; index < seeds.Length; index++)
@@ -1060,6 +1062,12 @@ public static class SampleCrmDataSeeder
             var signedDate = status == ContractStatus.Draft ? (DateTime?)null : now.AddDays(signedOffset);
             var startDate = signedDate?.AddDays(7);
             var endDate = startDate?.AddDays(durationDays);
+            // Tân Phúc closed per QT-06: final account 20 days after handover (value incl. the
+            // approved lighting VO), liquidation once the warranty payment was collected.
+            var closing = ContractStatuses.Closed.Contains(status) && endDate is { } handover
+                ? (Settled: handover.AddDays(20).Date, Value: value + SampleClosedContractVoValue,
+                    Liquidated: status == ContractStatus.Liquidated ? handover.AddDays(43).Date : (DateTime?)null)
+                : default;
             var number = $"HD-SAMPLE-{index + 1:D3}";
             if (deletedContractNumbers.Contains(number)) continue;
             var sampleNote = $"{SampleContractMarker} {label}";
@@ -1074,6 +1082,13 @@ public static class SampleCrmDataSeeder
                 }
                 // Do not overwrite an admin-managed relationship on rerun.
                 if (existing.QuoteId.HasValue) usedQuoteIds.Add(existing.QuoteId.Value);
+                // A sample contract closed before Quyết toán had a date and value gets them once.
+                if (ContractStatuses.Closed.Contains(existing.Status) && existing.SettledDate is null &&
+                    closing.Settled != default)
+                {
+                    existing.SettledDate = closing.Settled;
+                    existing.SettlementValue = closing.Value;
+                }
                 continue;
             }
 
@@ -1094,6 +1109,9 @@ public static class SampleCrmDataSeeder
                 StartDate = startDate,
                 EndDate = endDate,
                 Value = value,
+                SettledDate = closing.Settled == default ? null : closing.Settled,
+                SettlementValue = closing.Settled == default ? null : closing.Value,
+                LiquidatedDate = closing.Liquidated,
                 ScopeOfWork = type switch
                 {
                     ContractType.Design => "Lập phương án concept và hồ sơ thiết kế nhà phố.",
@@ -1181,9 +1199,9 @@ public static class SampleCrmDataSeeder
             var milestones = new[]
             {
                 new ContractPaymentMilestone { ContractId = c.Id, Order = 1, Name = "Đợt 1 - Tạm ứng khi ký HĐ", PercentValue = 30m, DueDate = c.SignedDate!.Value.AddDays(7), Status = PaymentMilestoneStatus.Paid, CreatedAt = now, UpdatedAt = now },
-                new ContractPaymentMilestone { ContractId = c.Id, Order = 2, Name = "Đợt 2 - Nghiệm thu 50%", PercentValue = 30m, DueDate = mid, Status = c.Status == ContractStatus.Completed ? PaymentMilestoneStatus.Paid : PaymentMilestoneStatus.Requested, CreatedAt = now, UpdatedAt = now },
-                new ContractPaymentMilestone { ContractId = c.Id, Order = 3, Name = "Đợt 3 - Bàn giao", PercentValue = 30m, DueDate = end, Status = c.Status == ContractStatus.Completed ? PaymentMilestoneStatus.Paid : PaymentMilestoneStatus.Pending, CreatedAt = now, UpdatedAt = now },
-                new ContractPaymentMilestone { ContractId = c.Id, Order = 4, Name = "Đợt 4 - Quyết toán bảo hành", PercentValue = 10m, DueDate = end.AddDays(30), Status = c.Status == ContractStatus.Completed ? PaymentMilestoneStatus.Paid : PaymentMilestoneStatus.Pending, CreatedAt = now, UpdatedAt = now },
+                new ContractPaymentMilestone { ContractId = c.Id, Order = 2, Name = "Đợt 2 - Nghiệm thu 50%", PercentValue = 30m, DueDate = mid, Status = ContractStatuses.Closed.Contains(c.Status) ? PaymentMilestoneStatus.Paid : PaymentMilestoneStatus.Requested, CreatedAt = now, UpdatedAt = now },
+                new ContractPaymentMilestone { ContractId = c.Id, Order = 3, Name = "Đợt 3 - Bàn giao", PercentValue = 30m, DueDate = end, Status = ContractStatuses.Closed.Contains(c.Status) ? PaymentMilestoneStatus.Paid : PaymentMilestoneStatus.Pending, CreatedAt = now, UpdatedAt = now },
+                new ContractPaymentMilestone { ContractId = c.Id, Order = 4, Name = "Đợt 4 - Quyết toán bảo hành", PercentValue = 10m, DueDate = end.AddDays(30), Status = ContractStatuses.Closed.Contains(c.Status) ? PaymentMilestoneStatus.Paid : PaymentMilestoneStatus.Pending, CreatedAt = now, UpdatedAt = now },
             };
             foreach (var milestone in milestones)
             {
@@ -1268,14 +1286,15 @@ public static class SampleCrmDataSeeder
                             UpdatedAt = now.AddDays(-2),
                         });
                     break;
-                case ContractStatus.Completed:
+                case ContractStatus.Settled:
+                case ContractStatus.Liquidated:
                     AddMissingContractAppendices(db, c.Id, new ContractAppendix
                     {
                         ContractId = c.Id,
                         VoNumber = 1,
                         Title = "Nâng cấp hệ thống chiếu sáng",
                         Reason = "Bổ sung 12 đèn downlight LED theo yêu cầu KH.",
-                        ValueDelta = 18_000_000m,
+                        ValueDelta = SampleClosedContractVoValue,
                         Status = ContractAppendixStatus.Approved,
                         SubmittedAt = now.AddDays(-200),
                         SubmittedByUserId = owner.Id,
@@ -1415,6 +1434,29 @@ public static class SampleCrmDataSeeder
                     ContentType = "application/pdf",
                     Label = "Bảng khối lượng chi tiết",
                     CreatedAt = now.AddHours(-4),
+                    UploadedByUserId = owner.Id,
+                });
+            }
+
+            // A closed contract carries the minutes that recorded it (HD-04, then HD-05).
+            var closingMinutes = new List<(ContractAttachmentKind Kind, string Suffix, string Label)>();
+            if (ContractStatuses.Closed.Contains(c.Status))
+                closingMinutes.Add((ContractAttachmentKind.SettlementMinutes, "quyet-toan", "Biên bản quyết toán (HD-04)"));
+            if (c.Status == ContractStatus.Liquidated)
+                closingMinutes.Add((ContractAttachmentKind.LiquidationMinutes, "thanh-ly", "Biên bản thanh lý (HD-05)"));
+            foreach (var (kind, suffix, label) in closingMinutes)
+            {
+                if (db.ContractAttachments.Any(a => a.ContractId == c.Id && a.Kind == kind)) continue;
+                db.ContractAttachments.Add(new ContractAttachment
+                {
+                    ContractId = c.Id,
+                    Kind = kind,
+                    FilePath = SamplePlaceholderPath,
+                    OriginalFileName = $"{c.ContractNumber}-{suffix}.pdf",
+                    FileSize = placeholderSize,
+                    ContentType = "application/pdf",
+                    Label = label,
+                    CreatedAt = now.AddDays(-1),
                     UploadedByUserId = owner.Id,
                 });
             }
@@ -2252,7 +2294,7 @@ public static class SampleCrmDataSeeder
                 && contract.Direction == ContractDirection.Upstream
                 && contract.OperationalProjectId != null
                 && (contract.Status == ContractStatus.InProgress || contract.Status == ContractStatus.OnHold
-                    || contract.Status == ContractStatus.Completed)
+                    || contract.Status == ContractStatus.Settled || contract.Status == ContractStatus.Liquidated)
                 && !db.ContractLegalActivations.Any(activation => activation.ContractId == contract.Id))
             .OrderBy(contract => contract.Id)
             .ToList()
@@ -2284,7 +2326,7 @@ public static class SampleCrmDataSeeder
                     OperationalProjectId = projectId,
                     DepartmentRoleGroupId = constructionGroupId,
                     LeadUserId = legalLead.Id,
-                    Status = contract.Status == ContractStatus.Completed ? WorkPackageStatus.Completed : WorkPackageStatus.Active,
+                    Status = ContractStatuses.Closed.Contains(contract.Status) ? WorkPackageStatus.Completed : WorkPackageStatus.Active,
                     PlannedStart = activatedAt,
                     PlannedEnd = activatedAt.AddDays(90),
                     CreatedAt = activatedAt,
@@ -4129,7 +4171,8 @@ public static class SampleCrmDataSeeder
             [ContractStatus.Signed] = 1,
             [ContractStatus.InProgress] = 2,
             [ContractStatus.OnHold] = 3,
-            [ContractStatus.Completed] = 4,
+            [ContractStatus.Settled] = 4,
+            [ContractStatus.Liquidated] = 4,
         };
         if (opportunities.Count > 0)
         {

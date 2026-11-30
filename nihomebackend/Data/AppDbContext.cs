@@ -1119,6 +1119,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
                 .HasDefaultValue(ContractType.Unclassified);
             b.Property(c => c.Status).HasConversion<string>().HasMaxLength(30);
             b.Property(c => c.Value).HasColumnType("decimal(18,2)");
+            b.Property(c => c.SettlementValue).HasColumnType("decimal(18,2)");
             b.Property(c => c.Currency).HasMaxLength(3).IsRequired()
                 .HasDefaultValue(NihomeBackend.Models.SiteSettings.DefaultCurrencyCode);
             b.Property(c => c.ScopeOfWork).HasColumnType("nvarchar(max)");

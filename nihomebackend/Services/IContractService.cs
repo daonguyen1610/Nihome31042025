@@ -70,6 +70,15 @@ public interface IContractService
     Task<ContractResponse?> TransitionStatusAsync(
         int id, ContractStatus newStatus, int callerUserId, bool canSeeAll, CancellationToken ct = default, string? rowVersion = null);
 
+    /// <summary>Quyết toán: InProgress → Settled with date, value and uploaded HD-04 minutes.</summary>
+    Task<ContractResponse?> SettleAsync(
+        int id, DateTime? settledDate, decimal? settlementValue, int callerUserId, bool canSeeAll,
+        string? rowVersion, CancellationToken ct = default);
+
+    /// <summary>Thanh lý: Settled → Liquidated with date, uploaded HD-05 minutes and every milestone paid.</summary>
+    Task<ContractResponse?> LiquidateAsync(
+        int id, DateTime? liquidatedDate, int callerUserId, bool canSeeAll, string? rowVersion, CancellationToken ct = default);
+
     /// <summary>Update a single milestone's status (Pending / Requested /
     /// Paid). Returns the refreshed contract response, or <c>null</c> if
     /// the contract or milestone is not found / not owned.</summary>

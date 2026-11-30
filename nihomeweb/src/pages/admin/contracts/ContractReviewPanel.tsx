@@ -26,14 +26,15 @@ import {
 } from "@/services/adminApi";
 import { formatDate } from "./contractDetailShared";
 
-/** The usual contract flow (NICON M-04); On hold sits on In progress. */
+/** The usual contract flow (NICON M-04); On hold sits on In progress; Settled → Liquidated close it (PRD v2). */
 const FLOW: ContractStatus[] = [
   "Draft",
   "UnderReview",
   "Approved",
   "Signed",
   "InProgress",
-  "Completed",
+  "Settled",
+  "Liquidated",
 ];
 
 interface Props {
@@ -128,7 +129,7 @@ export function ContractReviewPanel({ contract, currentUserId, canSubmit, onChan
       {flowIndex >= 0 && (
         <ol className="mt-3 flex flex-wrap gap-2">
           {FLOW.map((status, index) => {
-            const done = index < flowIndex || (index === flowIndex && status === "Completed");
+            const done = index < flowIndex || (index === flowIndex && status === "Liquidated");
             const isCurrent = index === flowIndex && !done;
             return (
               <li

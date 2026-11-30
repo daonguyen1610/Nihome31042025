@@ -19,7 +19,8 @@ export const STATUS_STYLES: Record<ContractStatus, string> = {
   Signed: "border-info/30 bg-info-soft text-info-strong",
   InProgress: "border-warning/40 bg-warning-soft text-warning-strong",
   OnHold: "border-warning/40 bg-warning-soft text-warning-strong",
-  Completed: "border-success/30 bg-success-soft text-success-strong",
+  Settled: "border-success/30 bg-success-soft text-success-strong",
+  Liquidated: "border-border bg-muted text-foreground",
   Cancelled: "border-border bg-muted text-muted-foreground",
 };
 
@@ -161,7 +162,8 @@ export const toMilestoneRequests = (
 export const FORWARD_TRANSITION: Partial<Record<ContractStatus, ContractStatus>> = {
   Approved: "Signed",
   Signed: "InProgress",
-  InProgress: "Completed",
+  InProgress: "Settled",
+  Settled: "Liquidated",
   OnHold: "InProgress",
 };
 
@@ -171,9 +173,10 @@ export const AVAILABLE_TRANSITIONS: Record<ContractStatus, ContractStatus[]> = {
   UnderReview: ["Draft", "Cancelled"],
   Approved: ["Signed", "Draft", "Cancelled"],
   Signed: ["InProgress", "Cancelled"],
-  InProgress: ["OnHold", "Completed", "Cancelled"],
+  InProgress: ["OnHold", "Settled", "Cancelled"],
   OnHold: ["InProgress", "Cancelled"],
-  Completed: [],
+  Settled: ["Liquidated"],
+  Liquidated: [],
   Cancelled: [],
 };
 
@@ -181,7 +184,8 @@ export const TRANSITION_ICON: Record<ContractStatus, JSX.Element> = {
   Signed: <CheckCircle2 className="h-4 w-4" />,
   InProgress: <Play className="h-4 w-4" />,
   OnHold: <Clock className="h-4 w-4" />,
-  Completed: <ShieldCheck className="h-4 w-4" />,
+  Settled: <ShieldCheck className="h-4 w-4" />,
+  Liquidated: <ShieldCheck className="h-4 w-4" />,
   Cancelled: <XCircle className="h-4 w-4" />,
   Draft: <Pencil className="h-4 w-4" />,
   UnderReview: <Clock className="h-4 w-4" />,
@@ -194,7 +198,8 @@ export const TRANSITION_LABEL_KEY: Record<ContractStatus, string> = {
   // "start" from Signed. Resolved at render time below.
   InProgress: "contracts.detail.transition.markInProgress",
   OnHold: "contracts.detail.transition.markOnHold",
-  Completed: "contracts.detail.transition.markCompleted",
+  Settled: "contracts.detail.transition.markSettled",
+  Liquidated: "contracts.detail.transition.markLiquidated",
   Cancelled: "contracts.detail.transition.markCancelled",
   Draft: "contracts.detail.transition.backToDraft",
   UnderReview: "",

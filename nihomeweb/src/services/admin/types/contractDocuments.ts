@@ -54,7 +54,8 @@ export interface UpsertContractAppendixRequest {
   contentType?: string | null;
 }
 
-export type ContractAttachmentKind = "SignedScan" | "Supporting";
+export type ContractAttachmentKind =
+  "SignedScan" | "Supporting" | "SettlementMinutes" | "LiquidationMinutes";
 
 export const CONTRACT_ATTACHMENT_KINDS: ContractAttachmentKind[] = ["SignedScan", "Supporting"];
 

@@ -58,6 +58,21 @@ export const InfoTab = ({
     [t("contracts.field.endDate"), formatDate(contract.endDate)],
     [t("contracts.field.value"), `${formatMoney(contract.value, contract.currency)}`],
   ];
+  // Quyết toán / Thanh lý (PRD v2) show once the contract reached them.
+  if (contract.status === "Settled" || contract.status === "Liquidated") {
+    rows.push(
+      [t("contracts.field.settledDate"), formatDate(contract.settledDate)],
+      [
+        t("contracts.field.settlementValue"),
+        contract.settlementValue == null
+          ? "—"
+          : formatMoney(contract.settlementValue, contract.currency),
+      ],
+    );
+  }
+  if (contract.status === "Liquidated") {
+    rows.push([t("contracts.field.liquidatedDate"), formatDate(contract.liquidatedDate)]);
+  }
 
   return (
     <div className="space-y-4">

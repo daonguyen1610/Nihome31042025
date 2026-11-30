@@ -1641,8 +1641,8 @@ public sealed class ProcurementService(
     {
         var contract = await db.Contracts.AsNoTracking().SingleOrDefaultAsync(item => item.Id == request.ContractId, ct);
         if (contract is null || contract.OperationalProjectId != projectId || contract.Direction != ContractDirection.Downstream ||
-            contract.VendorId is null || contract.Status != ContractStatus.Completed)
-            throw new ProcurementOperationException("Chỉ hợp đồng đối tác đầu ra đã hoàn thành của dự án mới được đánh giá.");
+            contract.VendorId is null || !ContractStatuses.Closed.Contains(contract.Status))
+            throw new ProcurementOperationException("Chỉ hợp đồng đối tác đầu ra đã quyết toán hoặc thanh lý của dự án mới được đánh giá.");
         var owners = await db.ContractLines.AsNoTracking().Where(item => item.ContractId == contract.Id)
             .Select(item => item.ProcurementOwnerUserId).Distinct().ToListAsync(ct);
         if (owners.Count != 1)

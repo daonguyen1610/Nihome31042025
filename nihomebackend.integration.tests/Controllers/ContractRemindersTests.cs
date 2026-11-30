@@ -212,7 +212,8 @@ public sealed class ContractRemindersTests(NihomeWebApplicationFactory factory) 
     [Theory]
     [InlineData(ContractStatus.Draft, ContractDirection.Upstream)]
     [InlineData(ContractStatus.Cancelled, ContractDirection.Upstream)]
-    [InlineData(ContractStatus.Completed, ContractDirection.Upstream)]
+    [InlineData(ContractStatus.Settled, ContractDirection.Upstream)]
+    [InlineData(ContractStatus.Liquidated, ContractDirection.Upstream)]
     [InlineData(ContractStatus.Signed, ContractDirection.Downstream)]
     public async Task IneligibleContractsCannotPreview(ContractStatus status, ContractDirection direction)
     {
