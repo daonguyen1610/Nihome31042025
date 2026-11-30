@@ -1,0 +1,212 @@
+# Danh sách cụm cấm cho check.py. Mỗi dòng một cụm, không phân biệt hoa thường.
+#   cụm          báo ở mọi vị trí
+#   start: cụm   chỉ báo khi đứng đầu câu
+#   re: regex    biểu thức chính quy Python
+
+# --- Tiếng Anh: thổi phồng ---
+delve
+delves
+delving
+tapestry
+testament
+pivotal
+crucial
+vital role
+vibrant
+intricate
+intricacies
+meticulous
+meticulously
+interplay
+multifaceted
+robust
+seamless
+seamlessly
+groundbreaking
+renowned
+nestled
+in the heart of
+indelible mark
+deeply rooted
+rich heritage
+rich history
+rich culture
+boasts
+showcase
+showcases
+showcasing
+underscore
+underscores
+underscoring
+highlighting
+garner
+garnered
+bolster
+bolstered
+foster
+fosters
+fostering
+enhance
+enhances
+enhancing
+elevate
+unlock
+empower
+game-changer
+game changer
+cutting-edge
+state-of-the-art
+landscape
+realm
+journey
+navigate
+navigating
+leverage
+leveraging
+align with
+aligns with
+resonate with
+resonates with
+valuable insights
+key takeaway
+evolving landscape
+ever-changing
+ever-evolving
+fast-paced world
+in today's world
+in an era where
+at its core
+serves as
+stands as
+functions as
+plays a role
+plays a key role
+plays a crucial role
+marks a shift
+key turning point
+setting the stage for
+sets the stage for
+paving the way for
+paves the way for
+shaping the future
+has shaped conversations
+digital presence
+commitment to excellence
+diverse array
+utilize
+utilizes
+utilized
+relocated
+passed away
+
+# --- Tiếng Anh: rào đón ---
+it's important to note
+it is important to note
+it's worth noting
+it is worth noting
+it should be noted
+notably
+importantly
+interestingly
+while specific details are limited
+based on available information
+not widely documented
+does not by itself establish
+as an ai
+as a language model
+as of my last update
+as of my last knowledge update
+
+# --- Tiếng Anh: chiều lòng ---
+start: certainly
+start: of course
+start: absolutely
+great question
+you're absolutely right
+you are absolutely right
+i hope this helps
+hope this helps
+feel free to
+don't hesitate to
+let me know if
+would you like me to
+is there anything else
+happy to help
+
+# --- Tiếng Anh: từ nối đầu câu và kết bài ---
+start: additionally
+start: furthermore
+start: moreover
+start: in addition
+start: consequently
+start: thus
+start: hence
+start: essentially
+start: fundamentally
+start: overall
+start: ultimately
+in conclusion
+in summary
+to sum up
+all in all
+only time will tell
+looking ahead
+moving forward
+
+# --- Tiếng Việt: mở bài ---
+trong bối cảnh hiện nay
+trong thời đại số
+trong thế giới ngày nay
+có thể nói rằng
+không thể phủ nhận
+ai cũng biết rằng
+
+# --- Tiếng Việt: thổi phồng ---
+đóng vai trò then chốt
+đóng vai trò quan trọng
+đóng vai trò là
+minh chứng cho
+góp phần không nhỏ
+mang đậm dấu ấn
+bức tranh đa sắc màu
+nâng tầm
+bứt phá
+khai phá tiềm năng
+trải nghiệm tuyệt vời
+vô cùng
+cực kỳ
+sử dụng
+
+# --- Tiếng Việt: rào đón ---
+điều quan trọng cần lưu ý
+đáng chú ý là
+cần lưu ý rằng
+theo thông tin hiện có
+
+# --- Tiếng Việt: chiều lòng ---
+chắc chắn rồi
+câu hỏi rất hay
+bạn hoàn toàn đúng
+hy vọng bài viết
+hy vọng thông tin
+đừng ngần ngại
+nếu bạn cần thêm bất cứ
+
+# --- Tiếng Việt: từ nối đầu câu và kết bài ---
+start: bên cạnh đó
+start: ngoài ra
+start: hơn nữa
+start: thêm vào đó
+start: do đó
+start: vì vậy
+start: tóm lại
+start: nhìn chung
+start: có thể thấy
+start: tổng kết lại
+start: nói tóm lại
+
+# --- Cấu trúc bắt được bằng biểu thức ---
+re: \bnot (?:just|only)\b[^.]{0,80}\bbut\b
+re: \bit'?s not\b[^.]{0,60}[,;]\s*it'?s\b
+re: không chỉ[^.]{0,80}mà còn
+re: không phải là?[^.]{0,60}mà là
