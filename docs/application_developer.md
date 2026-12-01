@@ -1244,7 +1244,11 @@ không cần quyền quản lý user).
 - Hợp đồng mới luôn `Draft`; create/update từ chối mọi cách vượt state machine.
   Đổi trạng thái chỉ qua `POST /api/contracts/{id}/transition`, trừ hai bước đóng hợp
   đồng bên dưới.
-- Draft → Signed cần attachment `SignedScan` của chính hợp đồng đó; thiếu trả
+- Hợp đồng bán ra (`Upstream`) chỉ sang Signed từ Approved (ma trận phê duyệt PRD v2 mục 4,
+  sheet dòng 8); Draft → Signed trả `400` `CONTRACT_REVIEW_REQUIRED` và không đổi gì.
+  Hợp đồng mua vào (`Downstream`) vẫn Draft → Signed vì được duyệt ở bước chọn NCC.
+  Test tích hợp dùng `ApproveContractReviewAsync`, E2E dùng `approveContractReview`.
+- Signed cần attachment `SignedScan` của chính hợp đồng đó; thiếu trả
   `400` `CONTRACT_SIGNED_SCAN_REQUIRED` và không đổi gì. Attachment Supporting hoặc
   scan của hợp đồng khác không tính. Hợp đồng Signed cũ không có scan không bị hạ
   cấp. Signed trở đi cần ngày ký, ngày bắt đầu không trước ngày ký, ngày kết thúc

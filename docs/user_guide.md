@@ -220,6 +220,7 @@ Theo quyết định họp 31/10/2026, mỗi Dự án có một BOQ gốc; khi t
 | 13/11/2026 | Cung ứng upload BOQ trong nhóm công việc yêu cầu giá đầu vào; trang Mẫu báo giá → BOQ thành thư viện mẫu chỉ đọc | Triển khai |
 | 14/11/2026 | Chuyển BOQ dự thầu thành BOQ hợp đồng; hai nguồn giá đầu vào chung khung **Báo giá đầu vào**; thêm 4 mẫu BOQ | Triển khai |
 | 19/11/2026 | Cả phòng Cung ứng (trưởng phòng và nhân viên) xem được mọi báo giá của NICON; chỉ người được chọn duyệt mới duyệt được và nhận thông báo kèm link tới báo giá | Người dùng |
+| 02/12/2026 | Hợp đồng bán ra phải được xem xét và duyệt trước khi ký (sheet dòng 8). Căn cứ: ma trận phê duyệt PRD v2 mục 4 và Bộ quy trình mục 6 có bước Kiểm tra (Pháp lý + Kế toán) cho "Ký hợp đồng bán ra" | Chủ sản phẩm, theo tài liệu NICON |
 
 Mục tiêu đã ghi nhận ngày 07/11/2026 (chưa có): bản dịch cập nhật của mẫu checklist pháp lý và QA/QC áp dụng cả cho hồ sơ đã tạo; file BOQ tải trước khi đổi nhãn vẫn nhập được.
 
@@ -614,14 +615,14 @@ Ghi khảo sát gắn với Cơ hội hoặc Dự án: chụp ảnh, quay video 
 | Bản nháp | — / **Chuyển về Nháp để sửa** | Trạng thái khi tạo; từ Đang xem xét hoặc Đã duyệt khi cần sửa (phải gửi xem xét lại) |
 | Đang xem xét | **Gửi xem xét** | Hợp đồng đã phân loại. Chỉ đọc trong lúc xem xét |
 | Đã duyệt | Người xem xét cuối bấm **Duyệt bước này** | Mọi bước xem xét đã duyệt. Chỉ đọc |
-| Đã ký | **Đánh dấu Đã ký** | Từ Bản nháp hoặc Đã duyệt. Đã tải **Bản scan hợp đồng đã ký** ở tab **Tài liệu**; có ngày ký |
+| Đã ký | **Đánh dấu Đã ký** | Hợp đồng bán ra: chỉ từ Đã duyệt. Hợp đồng mua vào: từ Bản nháp hoặc Đã duyệt. Đã tải **Bản scan hợp đồng đã ký** ở tab **Tài liệu**; có ngày ký |
 | Đang thực hiện | **Chuyển Đang thực hiện** | Có ngày ký. Với hợp đồng thiết kế/thi công/D&B, PM hoặc Admin hoàn tất kích hoạt pháp lý ([3.3](#33-pháp-lý)) |
 | Tạm dừng | **Tạm dừng** / **Tiếp tục thực hiện** | — |
 | Đã quyết toán | **Ghi nhận quyết toán** | Từ Đang thực hiện. Đã tải **Biên bản quyết toán (HD-04)** ở tab **Tài liệu**; nhập ngày (từ ngày ký tới hôm nay) và giá trị quyết toán đã được BGĐ duyệt. Đợt thu quyết toán vẫn theo dõi tiếp |
 | Đã thanh lý | **Ghi nhận thanh lý** | Từ Đã quyết toán. Đã tải **Biên bản thanh lý (HD-05)**; mọi đợt thanh toán đã Đã thanh toán; ngày không trước ngày quyết toán. Trạng thái cuối: không sửa, không huỷ được |
 | Đã huỷ | **Huỷ hợp đồng** | — |
 
-**Xem xét nội bộ.** Khung **Quy trình hợp đồng** trên trang chi tiết hiện các bước Nháp → Đang xem xét → Đã duyệt → Đã ký → Đang thực hiện → Đã quyết toán → Đã thanh lý và việc cần làm tiếp. Bấm **Gửi xem xét**, tag người review nội bộ (không bắt buộc, xem xét trước và lần lượt) và chọn người duyệt cho từng bước của luồng **Ký hợp đồng** trong **Cấu hình → Luồng duyệt** (bước chỉ có một người đủ điều kiện được chọn sẵn). Mỗi người chỉ ở một bước; người gửi và người phụ trách hợp đồng không duyệt. Người đến lượt nhận thông báo, mở hợp đồng và bấm **Duyệt bước này** (hợp đồng tự chuyển sang người kế tiếp, bước cuối thì sang **Đã duyệt** và báo người gửi) hoặc **Trả lại** kèm lý do bắt buộc (hợp đồng về Nháp, người gửi nhận lý do). Người khác bấm trước lượt bị từ chối. Người gửi có thể **Chuyển về Nháp để sửa** bất cứ lúc nào; khi đó chuỗi xem xét bị hủy.
+**Xem xét nội bộ.** Hợp đồng bán ra phải qua xem xét và được duyệt trước khi ký, theo ma trận phê duyệt của NICON (Lập: Kinh doanh; Kiểm tra: Pháp lý + Kế toán; Phê duyệt: Trưởng bộ phận Kinh doanh → Giám đốc). Hợp đồng bán ra ở Bản nháp không có nút **Đánh dấu Đã ký**. Hợp đồng mua vào được duyệt khi chọn nhà cung cấp nên vẫn ký được từ Bản nháp. Khung **Quy trình hợp đồng** trên trang chi tiết hiện các bước Nháp → Đang xem xét → Đã duyệt → Đã ký → Đang thực hiện → Đã quyết toán → Đã thanh lý và việc cần làm tiếp. Bấm **Gửi xem xét**, tag người review nội bộ (không bắt buộc, xem xét trước và lần lượt) và chọn người duyệt cho từng bước của luồng **Ký hợp đồng** trong **Cấu hình → Luồng duyệt** (bước chỉ có một người đủ điều kiện được chọn sẵn). Mỗi người chỉ ở một bước; người gửi và người phụ trách hợp đồng không duyệt. Người đến lượt nhận thông báo, mở hợp đồng và bấm **Duyệt bước này** (hợp đồng tự chuyển sang người kế tiếp, bước cuối thì sang **Đã duyệt** và báo người gửi) hoặc **Trả lại** kèm lý do bắt buộc (hợp đồng về Nháp, người gửi nhận lý do). Người khác bấm trước lượt bị từ chối. Người gửi có thể **Chuyển về Nháp để sửa** bất cứ lúc nào; khi đó chuỗi xem xét bị hủy.
 
 - Bản scan phải có loại tài liệu là bản scan hợp đồng đã ký và thuộc đúng hợp đồng này; tài liệu hỗ trợ không thay được. Thiếu bản scan thì ứng dụng mở tab Tài liệu và hợp đồng giữ Bản nháp. Hợp đồng đã ký trước đây mà chưa có bản scan vẫn giữ trạng thái; hãy bổ sung trước khi triển khai.
 - Ngày phải theo thứ tự ký → bắt đầu → kết thúc. Sửa thông tin chung không bỏ qua được các kiểm tra trạng thái.
