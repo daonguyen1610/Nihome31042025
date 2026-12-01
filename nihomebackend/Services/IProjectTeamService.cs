@@ -104,7 +104,9 @@ public interface IProjectTeamService
     Task<OperationalProjectTeamResponse?> GetAsync(int projectId, int callerUserId, CancellationToken ct = default, int? designProjectId = null);
     Task<IReadOnlyList<OperationalProjectTeamHistoryResponse>?> GetHistoryAsync(int projectId, int callerUserId, CancellationToken ct = default, int? designProjectId = null);
     Task<IReadOnlyList<ProjectMemberCandidateResponse>?> GetCandidatesAsync(int projectId, int callerUserId, CancellationToken ct = default, int? designProjectId = null);
-    Task<OperationalProjectMemberResponse> AddMemberAsync(int projectId, UpsertOperationalProjectMemberRequest request, int callerUserId, CancellationToken ct = default);
+    /// <param name="callerAuthorized">The calling flow already checked the caller's right to add
+    /// this member (for example a department head assigning an RFI); skips the team-manager check only.</param>
+    Task<OperationalProjectMemberResponse> AddMemberAsync(int projectId, UpsertOperationalProjectMemberRequest request, int callerUserId, CancellationToken ct = default, bool callerAuthorized = false);
     Task<OperationalProjectMemberResponse?> UpdateMemberAsync(int projectId, int memberId, UpsertOperationalProjectMemberRequest request, int callerUserId, CancellationToken ct = default);
     Task<OperationalProjectMemberResponse?> UpdateMemberPermissionsAsync(int projectId, int memberId, UpdateDesignProjectMemberPermissionsRequest request, int callerUserId, CancellationToken ct = default);
     Task<OperationalProjectAssignmentResponse> AddAssignmentAsync(int projectId, UpsertOperationalProjectAssignmentRequest request, int callerUserId, CancellationToken ct = default);

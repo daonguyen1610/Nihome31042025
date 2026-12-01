@@ -27,6 +27,11 @@ public sealed class Rfi : IConcurrencyTracked
     /// <summary>Người thực hiện: the project member who answers.</summary>
     public int AssignedToUserId { get; set; }
     public ApplicationUser AssignedTo { get; set; } = null!;
+    /// <summary>
+    /// Góp ý v2 §7 câu 3: sent to Thiết kế without a named person, so it waits in the design
+    /// department head's queue (<see cref="AssignedToUserId"/> is the head) until they assign someone.
+    /// </summary>
+    public bool AwaitingAssignment { get; set; }
     /// <summary>Ngày cung cấp thông tin: the latest answer.</summary>
     public DateTime? AnsweredAt { get; set; }
     public DateTime? ClosedAt { get; set; }

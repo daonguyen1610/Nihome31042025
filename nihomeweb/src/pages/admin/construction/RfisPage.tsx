@@ -1,5 +1,5 @@
 import { FormEvent, useCallback, useEffect, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { Plus } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -22,7 +22,7 @@ import { formatDate, formatDateTime, todayIsoDate } from "@/lib/displaySettings"
 import { useI18n } from "@/lib/i18n";
 import { rowAction } from "@/lib/utils";
 import { useAppSelector } from "@/store";
-import { rfisApi, type Rfi, type RfiDraft, type RfiResponder } from "@/services/rfisApi";
+import { rfisApi, type Rfi, type RfiDraft, type RfiResponders } from "@/services/rfisApi";
 import { ConstructionWorkspaceShell } from "./ConstructionWorkspaceShell";
 
 const selectClass =
@@ -57,7 +57,7 @@ function RfisPanel({ projectId }: { projectId: number }) {
   const userId = useAppSelector((s) => s.auth.user?.userId ?? null);
   const [params] = useSearchParams();
   const [items, setItems] = useState<Rfi[]>([]);
-  const [responders, setResponders] = useState<RfiResponder[]>([]);
+  const [responders, setResponders] = useState<RfiResponders>({ members: [], designHead: null });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState<number | null>(Number(params.get("rfiId")) || null);
@@ -118,7 +118,12 @@ function RfisPanel({ projectId }: { projectId: number }) {
   return (
     <div className="space-y-4" data-testid="rfis">
       <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
-        <p className="text-sm text-muted-foreground">{t("rfis.flow")}</p>
+        <div className="space-y-1">
+          <p className="text-sm text-muted-foreground">{t("rfis.flow")}</p>
+          <Link className="text-sm underline" to="/admin/construction/rfis/queue">
+            {t("rfis.queue.link")}
+          </Link>
+        </div>
         {canCreate ? (
           <Button onClick={() => setCreating(true)} disabled={busy}>
             <Plus className="mr-2 h-4 w-4" />
@@ -181,7 +186,9 @@ function RfisPanel({ projectId }: { projectId: number }) {
                   </td>
                   <td className="p-3">
                     <Badge variant="outline" className={STATUS_TONE[item.status]}>
-                      {t(`rfis.status.${item.status}`)}
+                      {item.awaitingAssignment
+                        ? t("rfis.status.AwaitingAssignment")
+                        : t(`rfis.status.${item.status}`)}
                     </Badge>
                   </td>
                 </tr>
@@ -284,7 +291,10 @@ function RfisPanel({ projectId }: { projectId: number }) {
 
       {creating ? (
         <RfiForm
-          responders={responders.filter((x) => x.userId !== userId)}
+          responders={{
+            members: responders.members.filter((x) => x.userId !== userId),
+            designHead: responders.designHead,
+          }}
           busy={busy}
           error={actionError}
           onClose={() => setCreating(false)}
@@ -305,7 +315,7 @@ function RfiForm({
   onClose,
   onSave,
 }: {
-  responders: RfiResponder[];
+  responders: RfiResponders;
   busy: boolean;
   error: string | null;
   onClose: () => void;
@@ -321,6 +331,7 @@ function RfiForm({
     requiredBy: todayIsoDate(),
     // No preselected responder: the requester names who answers.
     assignedToUserId: 0,
+    routeToDesignHead: false,
   });
   const [localError, setLocalError] = useState<string | null>(null);
   const set = (patch: Partial<RfiDraft>) => setDraft((x) => ({ ...x, ...patch }));
@@ -333,7 +344,7 @@ function RfiForm({
       !draft.subject.trim() ||
       !draft.question.trim() ||
       !draft.requiredBy ||
-      !draft.assignedToUserId
+      (!draft.assignedToUserId && !draft.routeToDesignHead)
     ) {
       setLocalError(t("rfis.validation.required"));
       return;
@@ -396,11 +407,20 @@ function RfiForm({
               <select
                 id="rfi-assigned-to"
                 className={selectClass}
-                value={draft.assignedToUserId || ""}
-                onChange={(e) => set({ assignedToUserId: Number(e.target.value) })}
+                value={draft.routeToDesignHead ? "design-head" : draft.assignedToUserId || ""}
+                onChange={(e) =>
+                  e.target.value === "design-head"
+                    ? set({ routeToDesignHead: true, assignedToUserId: 0 })
+                    : set({ routeToDesignHead: false, assignedToUserId: Number(e.target.value) })
+                }
               >
                 <option value="">{t("rfis.choose")}</option>
-                {responders.map((person) => (
+                {responders.designHead ? (
+                  <option value="design-head">
+                    {t("rfis.toDesignHead", { name: responders.designHead.name })}
+                  </option>
+                ) : null}
+                {responders.members.map((person) => (
                   <option key={person.userId} value={person.userId}>
                     {person.position ? `${person.name} · ${person.position}` : person.name}
                   </option>

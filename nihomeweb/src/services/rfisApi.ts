@@ -32,12 +32,33 @@ export interface Rfi {
   closedAt: string | null;
   rowVersion: string;
   entries: RfiEntry[];
+  /** Sent to Thiết kế without a person: waiting for the design department head. */
+  awaitingAssignment: boolean;
 }
 
 export interface RfiResponder {
   userId: number;
   name: string;
   position: string | null;
+}
+
+export interface RfiResponders {
+  members: RfiResponder[];
+  designHead: RfiResponder | null;
+}
+
+export interface RfiQueueItem {
+  id: number;
+  operationalProjectId: number;
+  projectCode: string;
+  projectName: string;
+  code: string;
+  workItem: string;
+  subject: string;
+  requiredBy: string;
+  requestedByName: string;
+  createdAt: string;
+  rowVersion: string;
 }
 
 export interface RfiDraft {
@@ -48,13 +69,18 @@ export interface RfiDraft {
   question: string;
   requiredBy: string;
   assignedToUserId: number;
+  routeToDesignHead: boolean;
 }
 
 const base = (projectId: number) => `/operational-projects/${projectId}/construction/rfis`;
 
 export const rfisApi = {
   list: (projectId: number) => api.get<Rfi[]>(base(projectId)),
-  responders: (projectId: number) => api.get<RfiResponder[]>(`${base(projectId)}/responders`),
+  responders: (projectId: number) => api.get<RfiResponders>(`${base(projectId)}/responders`),
+  queue: () => api.get<RfiQueueItem[]>("/rfi-queue"),
+  designers: () => api.get<RfiResponder[]>("/rfi-queue/designers"),
+  assign: (id: number, userId: number, rowVersion: string) =>
+    postIdempotent<Rfi>(`/rfi-queue/${id}/assign`, { userId, rowVersion }),
   create: (projectId: number, draft: RfiDraft) => postIdempotent<Rfi>(base(projectId), draft),
   answer: (projectId: number, id: number, text: string, rowVersion: string) =>
     postIdempotent<Rfi>(`${base(projectId)}/${id}/answer`, { text, rowVersion }),

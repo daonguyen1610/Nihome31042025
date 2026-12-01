@@ -67,6 +67,7 @@ const ALL_ADMIN_PATHS = [
   "/admin/construction/bch/qs",
   "/admin/construction/variation-orders",
   "/admin/construction/rfis",
+  "/admin/construction/rfis/queue",
   "/admin/construction/cm",
   "/admin/activities",
   "/admin/news",
@@ -258,6 +259,7 @@ const matrix: RoleExpectation[] = [
       // The BCH QA/QC portal hosts the punch/acceptance tabs these roles reach.
       "/admin/construction/bch/qa-qc",
       "/admin/construction/rfis",
+      "/admin/construction/rfis/queue",
     ],
   },
   {
@@ -300,6 +302,7 @@ const matrix: RoleExpectation[] = [
       "/admin/construction/variation-orders",
       "/admin/construction/cm",
       "/admin/construction/rfis",
+      "/admin/construction/rfis/queue",
     ],
   },
   {
@@ -323,6 +326,7 @@ const matrix: RoleExpectation[] = [
       "/admin/construction/bch/qs",
       "/admin/construction/variation-orders",
       "/admin/construction/rfis",
+      "/admin/construction/rfis/queue",
     ],
   },
   {
@@ -343,6 +347,7 @@ const matrix: RoleExpectation[] = [
       "/admin/construction/bch/resource-requests",
       "/admin/construction/bch/qa-qc",
       "/admin/construction/rfis",
+      "/admin/construction/rfis/queue",
     ],
   },
   {
@@ -382,6 +387,7 @@ const matrix: RoleExpectation[] = [
       // The BCH QA/QC portal hosts the punch/acceptance tabs these roles reach.
       "/admin/construction/bch/qa-qc",
       "/admin/construction/rfis",
+      "/admin/construction/rfis/queue",
     ],
   },
   ...[TEST_USERS.architect, TEST_USERS.mepEngineer, TEST_USERS.structuralEngineer].map(
@@ -409,6 +415,7 @@ const matrix: RoleExpectation[] = [
         "/admin/construction/bch/qa-qc",
         // Design answers RFIs (PH-08).
         "/admin/construction/rfis",
+        "/admin/construction/rfis/queue",
       ],
     }),
   ),
@@ -454,6 +461,7 @@ const matrix: RoleExpectation[] = [
       "/admin/construction/bch/qs",
       "/admin/construction/variation-orders",
       "/admin/construction/rfis",
+      "/admin/construction/rfis/queue",
     ],
   },
   {

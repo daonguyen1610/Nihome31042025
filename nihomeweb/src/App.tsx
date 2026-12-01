@@ -153,6 +153,11 @@ const RfisPage = lazyWithReload(() =>
     default: module.RfisPage,
   })),
 );
+const RfiQueuePage = lazyWithReload(() =>
+  import("./pages/admin/construction/RfiQueuePage").then((module) => ({
+    default: module.RfiQueuePage,
+  })),
+);
 const CmAreaPage = lazyWithReload(() =>
   import("./pages/admin/construction/CmAreaPage").then((module) => ({
     default: module.CmAreaPage,
@@ -560,6 +565,7 @@ const App = () => (
                       {/* Design answers RFIs without QS access, so RFIs have their own guard. */}
                       <Route element={<RequirePermission code={ADMIN_PERMS.rfis} />}>
                         <Route path="/admin/construction/rfis" element={<RfisPage />} />
+                        <Route path="/admin/construction/rfis/queue" element={<RfiQueuePage />} />
                       </Route>
                       <Route
                         element={

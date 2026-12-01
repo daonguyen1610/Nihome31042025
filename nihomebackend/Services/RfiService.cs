@@ -3,6 +3,7 @@ using NihomeBackend.Data;
 using NihomeBackend.Models;
 using NihomeBackend.Models.DTOs.Requests;
 using NihomeBackend.Models.DTOs.Responses;
+using NihomeBackend.Models.Rbac;
 
 namespace NihomeBackend.Services;
 
@@ -15,7 +16,12 @@ public interface IRfiService
 {
     Task<IReadOnlyList<RfiResponse>> ListAsync(int projectId, CancellationToken ct);
     Task<RfiResponse?> GetAsync(int projectId, int id, CancellationToken ct);
-    Task<IReadOnlyList<RfiResponderOption>> GetRespondersAsync(int projectId, CancellationToken ct);
+    Task<RfiRespondersResponse> GetRespondersAsync(int projectId, CancellationToken ct);
+    /// <summary>The design department head's queue: RFIs sent to Thiết kế without a named person.</summary>
+    Task<IReadOnlyList<RfiQueueItem>> ListQueueAsync(int userId, CancellationToken ct);
+    /// <summary>Active members of the design department the head can assign.</summary>
+    Task<IReadOnlyList<RfiResponderOption>> GetDesignersAsync(CancellationToken ct);
+    Task<RfiResponse?> AssignAsync(int id, RfiAssignRequest request, int userId, CancellationToken ct);
     Task<RfiResponse> CreateAsync(int projectId, RfiCreateRequest request, int userId, CancellationToken ct);
     Task<RfiResponse?> AnswerAsync(int projectId, int id, RfiMessageRequest request, int userId, CancellationToken ct);
     Task<RfiResponse?> FollowUpAsync(int projectId, int id, RfiMessageRequest request, int userId, CancellationToken ct);
@@ -25,10 +31,13 @@ public interface IRfiService
 public sealed class RfiService(
     AppDbContext db,
     INotificationService notifications,
+    IProjectAccessService access,
+    IProjectTeamService team,
     ILogger<RfiService> logger) : IRfiService
 {
     public const string AssignedTemplate = "construction.rfi.assigned";
     public const string AnsweredTemplate = "construction.rfi.answered";
+    public const string QueuedTemplate = "construction.rfi.queued";
 
     public async Task<IReadOnlyList<RfiResponse>> ListAsync(int projectId, CancellationToken ct)
     {
@@ -45,8 +54,14 @@ public sealed class RfiService(
         return Map(entity, DisplaySettings.TodayIn(await DisplaySettings.ZoneAsync(db, ct)));
     }
 
-    /// <summary>Who may answer: the active members of the project and its PM.</summary>
-    public async Task<IReadOnlyList<RfiResponderOption>> GetRespondersAsync(int projectId, CancellationToken ct)
+    /// <summary>
+    /// Who may answer: the active members of the project and its PM (Góp ý v2 §7 câu 3: "đã có
+    /// trong đội dự án thì giao thẳng"), plus the design department head for the queue.
+    /// </summary>
+    public async Task<RfiRespondersResponse> GetRespondersAsync(int projectId, CancellationToken ct) =>
+        new(await MembersAsync(projectId, ct), await DesignHeadAsync(ct));
+
+    private async Task<List<RfiResponderOption>> MembersAsync(int projectId, CancellationToken ct)
     {
         var members = await db.OperationalProjectMembers.AsNoTracking()
             .Where(x => x.OperationalProjectId == projectId && x.EndedAt == null && x.User.IsActive)
@@ -66,9 +81,18 @@ public sealed class RfiService(
         if (string.IsNullOrWhiteSpace(request.IssuingUnit) || string.IsNullOrWhiteSpace(request.WorkItem) ||
             string.IsNullOrWhiteSpace(request.Subject) || string.IsNullOrWhiteSpace(request.Question))
             throw Error("Nhập đơn vị phát hành, hạng mục, tiêu đề và nội dung cần làm rõ.");
-        if (request.AssignedToUserId == userId) throw Error("Chọn người khác để trả lời RFI.");
-        if (!(await GetRespondersAsync(projectId, ct)).Any(x => x.UserId == request.AssignedToUserId))
-            throw Error("Người thực hiện phải là thành viên đang tham gia dự án.");
+        var assignee = request.AssignedToUserId;
+        if (request.RouteToDesignHead)
+        {
+            assignee = (await DesignHeadAsync(ct))?.UserId
+                ?? throw Error("Chưa xác định được Trưởng bộ phận Thiết kế. Chọn người thực hiện trong đội dự án.");
+        }
+        else
+        {
+            if (assignee == userId) throw Error("Chọn người khác để trả lời RFI.");
+            if (!(await MembersAsync(projectId, ct)).Any(x => x.UserId == assignee))
+                throw Error("Người thực hiện phải là thành viên đang tham gia dự án.");
+        }
         var today = DisplaySettings.TodayIn(await DisplaySettings.ZoneAsync(db, ct));
         var requiredBy = DateTime.SpecifyKind(request.RequiredBy.Date, DateTimeKind.Utc);
         if (requiredBy < today) throw Error("Ngày cần thông tin không được trước hôm nay.");
@@ -83,12 +107,16 @@ public sealed class RfiService(
             Subject = request.Subject.Trim(),
             RequiredBy = requiredBy,
             RequestedByUserId = userId,
-            AssignedToUserId = request.AssignedToUserId,
+            AssignedToUserId = assignee,
+            AwaitingAssignment = request.RouteToDesignHead,
             Entries = [new() { Kind = RfiEntryKind.Question, Text = request.Question.Trim(), UserId = userId }],
         };
         db.Rfis.Add(entity);
         await db.SaveChangesAsync(ct);
-        await NotifyAsync(entity, AssignedTemplate, entity.AssignedToUserId, ct);
+        if (entity.AwaitingAssignment)
+            await NotifyAsync(entity, QueuedTemplate, entity.AssignedToUserId, ct, "/admin/construction/rfis/queue");
+        else
+            await NotifyAsync(entity, AssignedTemplate, entity.AssignedToUserId, ct);
         return (await GetAsync(projectId, entity.Id, ct))!;
     }
 
@@ -97,6 +125,7 @@ public sealed class RfiService(
         var entity = await LoadAsync(projectId, id, request.RowVersion, ct);
         if (entity is null) return null;
         if (entity.AssignedToUserId != userId) throw Error("Chỉ người thực hiện được trả lời RFI này.");
+        if (entity.AwaitingAssignment) throw Error("RFI đang chờ Trưởng bộ phận Thiết kế phân người.");
         if (entity.Status != RfiStatus.Open) throw Error("RFI không ở trạng thái chờ trả lời.");
         var now = DateTime.UtcNow;
         entity.Entries.Add(new() { Kind = RfiEntryKind.Answer, Text = RequireText(request.Text), UserId = userId, CreatedAt = now });
@@ -137,6 +166,77 @@ public sealed class RfiService(
         return await GetAsync(projectId, id, ct);
     }
 
+    public async Task<IReadOnlyList<RfiQueueItem>> ListQueueAsync(int userId, CancellationToken ct) =>
+        await db.Rfis.AsNoTracking()
+            .Where(x => x.AssignedToUserId == userId && x.AwaitingAssignment && x.Status == RfiStatus.Open)
+            .OrderBy(x => x.RequiredBy).ThenBy(x => x.Id)
+            .Select(x => new RfiQueueItem(x.Id, x.OperationalProjectId, x.OperationalProject.Code, x.OperationalProject.Name,
+                "RFI-" + (x.Number < 10 ? "0" : "") + x.Number, x.WorkItem, x.Subject,
+                DateTime.SpecifyKind(x.RequiredBy, DateTimeKind.Utc), x.RequestedBy.FullName ?? x.RequestedBy.PhoneNumber ?? "",
+                DateTime.SpecifyKind(x.CreatedAt, DateTimeKind.Utc), Convert.ToBase64String(x.RowVersion)))
+            .ToListAsync(ct);
+
+    public async Task<IReadOnlyList<RfiResponderOption>> GetDesignersAsync(CancellationToken ct) =>
+        await db.Users.AsNoTracking()
+            .Where(x => x.IsActive && x.Department != null && x.Department.Code == RoleGroupCodes.Design)
+            .OrderBy(x => x.FullName)
+            .Select(x => new RfiResponderOption(x.Id, x.FullName ?? x.PhoneNumber ?? "", x.RoleEntity != null ? x.RoleEntity.Name : null))
+            .ToListAsync(ct);
+
+    /// <summary>
+    /// The department head assigns a queued RFI to someone of Thiết kế. A person outside the project
+    /// team is added to it first, so they can open and answer the RFI.
+    /// </summary>
+    public async Task<RfiResponse?> AssignAsync(int id, RfiAssignRequest request, int userId, CancellationToken ct)
+    {
+        var entity = await db.Rfis.Include(x => x.Entries).SingleOrDefaultAsync(x => x.Id == id, ct);
+        if (entity is null) return null;
+        await EnsureOpenProjectAsync(entity.OperationalProjectId, ct);
+        if (entity.AssignedToUserId != userId || !entity.AwaitingAssignment || entity.Status != RfiStatus.Open)
+            throw Error("RFI không nằm trong hàng chờ phân người của bạn.");
+        CrmConcurrency.Apply(db, entity, request.RowVersion);
+        var designer = await db.Users.AsNoTracking()
+            .Where(x => x.Id == request.UserId && x.IsActive && x.Department != null && x.Department.Code == RoleGroupCodes.Design)
+            .Select(x => new { x.Id, RoleCode = x.RoleEntity != null ? x.RoleEntity.Code : null })
+            .SingleOrDefaultAsync(ct)
+            ?? throw Error("Chọn một người đang làm việc ở phòng Thiết kế.");
+        if (!await access.CanViewOperationalProjectAsync(designer.Id, entity.OperationalProjectId, ct))
+        {
+            await team.AddMemberAsync(entity.OperationalProjectId, new UpsertOperationalProjectMemberRequest
+            {
+                UserId = designer.Id,
+                Position = $"Thiết kế ({Code(entity.Number)})",
+                StartedAt = DateTime.UtcNow,
+                Roles = [new ProjectMemberRoleRequest { RoleCode = TeamRole(designer.RoleCode), Scope = nameof(ProjectRoleScope.Project) }],
+            }, userId, ct, callerAuthorized: true);
+        }
+        entity.AssignedToUserId = designer.Id;
+        entity.AwaitingAssignment = false;
+        entity.UpdatedAt = DateTime.UtcNow;
+        await CrmConcurrency.SaveChangesAsync(db, ct);
+        await NotifyAsync(entity, AssignedTemplate, entity.AssignedToUserId, ct);
+        return await GetAsync(entity.OperationalProjectId, id, ct);
+    }
+
+    /// <summary>The design department head: the only active manager of Thiết kế (TBP, role table §2).</summary>
+    private async Task<RfiResponderOption?> DesignHeadAsync(CancellationToken ct)
+    {
+        var heads = await db.Users.AsNoTracking()
+            .Where(x => x.IsActive && x.Department != null && x.Department.Code == RoleGroupCodes.Design &&
+                x.RoleEntity != null && x.RoleEntity.IsActive && x.RoleEntity.Code.EndsWith("_MANAGER"))
+            .Select(x => new RfiResponderOption(x.Id, x.FullName ?? x.PhoneNumber ?? "", x.RoleEntity!.Name))
+            .Take(2).ToListAsync(ct);
+        return heads.Count == 1 ? heads[0] : null;
+    }
+
+    private static string TeamRole(string? roleCode) => roleCode switch
+    {
+        "ARCHITECT" => nameof(ProjectTeamRoleCode.Architect),
+        "STRUCT_ENGINEER" => nameof(ProjectTeamRoleCode.StructuralEngineer),
+        "MEP_ENGINEER" => nameof(ProjectTeamRoleCode.MepEngineer),
+        _ => nameof(ProjectTeamRoleCode.Observer),
+    };
+
     private async Task<Rfi?> LoadAsync(int projectId, int id, string? rowVersion, CancellationToken ct)
     {
         await EnsureOpenProjectAsync(projectId, ct);
@@ -146,7 +246,7 @@ public sealed class RfiService(
         return entity;
     }
 
-    private async Task NotifyAsync(Rfi entity, string template, int recipientId, CancellationToken ct)
+    private async Task NotifyAsync(Rfi entity, string template, int recipientId, CancellationToken ct, string? link = null)
     {
         try
         {
@@ -158,7 +258,7 @@ public sealed class RfiService(
                 ["subject"] = entity.Subject,
                 ["projectCode"] = project,
                 ["requiredBy"] = entity.RequiredBy.ToString("dd/MM/yyyy"),
-            }, nameof(Rfi), entity.Id, $"/admin/construction/rfis?projectId={entity.OperationalProjectId}&rfiId={entity.Id}");
+            }, nameof(Rfi), entity.Id, link ?? $"/admin/construction/rfis?projectId={entity.OperationalProjectId}&rfiId={entity.Id}");
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
@@ -185,7 +285,8 @@ public sealed class RfiService(
         Name(x.RequestedBy), x.AssignedToUserId, Name(x.AssignedTo), Utc(x.CreatedAt), UtcOrNull(x.AnsweredAt),
         UtcOrNull(x.ClosedAt), CrmConcurrency.Encode(x.RowVersion),
         x.Entries.OrderBy(e => e.CreatedAt).ThenBy(e => e.Id)
-            .Select(e => new RfiEntryResponse(e.Id, e.Kind.ToString(), e.Text, e.UserId, Name(e.User), Utc(e.CreatedAt))).ToList());
+            .Select(e => new RfiEntryResponse(e.Id, e.Kind.ToString(), e.Text, e.UserId, Name(e.User), Utc(e.CreatedAt))).ToList(),
+        x.AwaitingAssignment);
 
     private static string RequireText(string? text) =>
         string.IsNullOrWhiteSpace(text) ? throw Error("Nhập nội dung.") : text.Trim();

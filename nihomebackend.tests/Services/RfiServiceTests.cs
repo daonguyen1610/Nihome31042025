@@ -4,6 +4,7 @@ using NihomeBackend.Data;
 using NihomeBackend.Models;
 using NihomeBackend.Models.DTOs.Requests;
 using NihomeBackend.Models.DTOs.Responses;
+using NihomeBackend.Models.Rbac;
 using NihomeBackend.Services;
 using nihomebackend.tests.Helpers;
 
@@ -12,15 +13,17 @@ namespace nihomebackend.tests.Services;
 /// <summary>NICON PH-08 / TC-M16: BCH raises an RFI, the named member answers, the requester closes or asks again.</summary>
 public sealed class RfiServiceTests : IDisposable
 {
-    private const int Site = 1, Designer = 2, Outsider = 3, Pm = 4;
+    private const int Site = 1, Designer = 2, Outsider = 3, Pm = 4, DesignHead = 6, Architect = 7;
     private readonly AppDbContext _db = DbContextFactory.Create();
     private readonly Mock<INotificationService> _notifications = new();
+    private readonly Mock<IProjectAccessService> _access = new();
+    private readonly Mock<IProjectTeamService> _team = new();
     private readonly RfiService _sut;
     private int _projectId;
 
     public RfiServiceTests()
     {
-        _sut = new RfiService(_db, _notifications.Object, NullLogger<RfiService>.Instance);
+        _sut = new RfiService(_db, _notifications.Object, _access.Object, _team.Object, NullLogger<RfiService>.Instance);
         Seed();
     }
 
@@ -100,7 +103,50 @@ public sealed class RfiServiceTests : IDisposable
     public async Task Responders_AreActiveMembersAndThePm()
     {
         var responders = await _sut.GetRespondersAsync(_projectId, default);
-        Assert.Equal([Site, Designer, Pm], responders.Select(x => x.UserId).Order());
+        Assert.Equal([Site, Designer, Pm], responders.Members.Select(x => x.UserId).Order());
+        Assert.Equal(DesignHead, responders.DesignHead?.UserId);
+    }
+
+    [Fact]
+    public async Task ToDesign_WaitsInTheHeadsQueue_UntilTheHeadAssignsSomeone()
+    {
+        // Góp ý v2 §7 câu 3: no designer in the team yet, so the design department head assigns one.
+        var draft = Draft(0);
+        draft.RouteToDesignHead = true;
+        var rfi = await _sut.CreateAsync(_projectId, draft, Site, default);
+
+        Assert.True(rfi.AwaitingAssignment);
+        Assert.Equal(DesignHead, rfi.AssignedToUserId);
+        _notifications.Verify(x => x.NotifyFromTemplateAsync(DesignHead, RfiService.QueuedTemplate,
+            It.IsAny<IDictionary<string, string>>(), nameof(Rfi), rfi.Id, "/admin/construction/rfis/queue", "vi"), Times.Once);
+        await Assert.ThrowsAsync<ConstructionOperationException>(() =>
+            _sut.AnswerAsync(_projectId, rfi.Id, Message("Trả lời luôn", rfi), DesignHead, default));
+        var queue = await _sut.ListQueueAsync(DesignHead, default);
+        Assert.Equal("RFI-01", queue.Single().Code);
+
+        // The architect is outside the project team, so the head's assignment adds them to it.
+        _access.Setup(x => x.CanViewOperationalProjectAsync(Architect, _projectId, It.IsAny<CancellationToken>())).ReturnsAsync(false);
+        var assigned = await _sut.AssignAsync(rfi.Id, new RfiAssignRequest { UserId = Architect, RowVersion = queue[0].RowVersion }, DesignHead, default);
+
+        Assert.False(assigned!.AwaitingAssignment);
+        Assert.Equal(Architect, assigned.AssignedToUserId);
+        _team.Verify(x => x.AddMemberAsync(_projectId, It.Is<UpsertOperationalProjectMemberRequest>(r =>
+            r.UserId == Architect && r.Roles.Single().RoleCode == "Architect"), DesignHead, It.IsAny<CancellationToken>(), true), Times.Once);
+        _notifications.Verify(x => x.NotifyFromTemplateAsync(Architect, RfiService.AssignedTemplate,
+            It.IsAny<IDictionary<string, string>>(), nameof(Rfi), rfi.Id, It.IsAny<string>(), "vi"), Times.Once);
+        Assert.Empty(await _sut.ListQueueAsync(DesignHead, default));
+    }
+
+    [Fact]
+    public async Task OnlyTheHead_AssignsQueuedRfis_ToSomeoneOfDesign()
+    {
+        var draft = Draft(0);
+        draft.RouteToDesignHead = true;
+        var rfi = await _sut.CreateAsync(_projectId, draft, Site, default);
+        await Assert.ThrowsAsync<ConstructionOperationException>(() =>
+            _sut.AssignAsync(rfi.Id, new RfiAssignRequest { UserId = Architect, RowVersion = rfi.RowVersion }, Pm, default));
+        await Assert.ThrowsAsync<ConstructionOperationException>(() =>
+            _sut.AssignAsync(rfi.Id, new RfiAssignRequest { UserId = Outsider, RowVersion = rfi.RowVersion }, DesignHead, default));
     }
 
     private static RfiCreateRequest Draft(int responder) => new()
@@ -119,6 +165,15 @@ public sealed class RfiServiceTests : IDisposable
     {
         foreach (var id in new[] { Site, Designer, Outsider, Pm })
             _db.Users.Add(new ApplicationUser { Id = id, PhoneNumber = $"090000000{id}", FullName = $"User {id}", IsActive = true });
+        var design = new RoleGroup { Code = RoleGroupCodes.Design, LabelKey = "rbac.group.design" };
+        _db.RoleGroups.Add(design);
+        _db.SaveChanges();
+        var manager = new Role { Code = "DESIGN_MANAGER", Name = "Design Manager", RoleGroupId = design.Id };
+        var architect = new Role { Code = "ARCHITECT", Name = "Architect", RoleGroupId = design.Id };
+        _db.Roles.AddRange(manager, architect);
+        _db.SaveChanges();
+        _db.Users.Add(new ApplicationUser { Id = DesignHead, PhoneNumber = "0900000006", FullName = "Trưởng phòng TK", IsActive = true, RoleEntityId = manager.Id });
+        _db.Users.Add(new ApplicationUser { Id = Architect, PhoneNumber = "0900000007", FullName = "KTS", IsActive = true, RoleEntityId = architect.Id });
         var customer = new Customer { Name = "Chủ đầu tư", Type = CustomerType.Company, SourceCode = "referral" };
         var project = new OperationalProject { Code = "PJ-RFI", Name = "Nhà xưởng", Customer = customer, ProjectManagerUserId = Pm };
         _db.OperationalProjects.Add(project);

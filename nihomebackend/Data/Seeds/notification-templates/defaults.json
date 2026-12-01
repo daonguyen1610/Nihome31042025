@@ -159,6 +159,7 @@
     {"code": "crm.contract.milestone-opened-by-design", "module": "crm.contracts", "channel": "InApp", "adminDescription": "Notify the contract owner and responsible accountant when the signed BB-02 design acceptance opens a customer collection milestone (M-05)."},
     {"code": "construction.rfi.assigned", "module": "construction.rfis", "channel": "InApp", "adminDescription": "Notify the named responder when an RFI (PH-08) is raised or asked again."},
     {"code": "construction.rfi.answered", "module": "construction.rfis", "channel": "InApp", "adminDescription": "Notify the RFI requester when the responder answers."},
+    {"code": "construction.rfi.queued", "module": "construction.rfis", "channel": "InApp", "adminDescription": "Notify the design department head when an RFI is sent to Thiết kế without a named person, so they assign someone."},
     {
       "code": "procurement.material-alert.detected",
       "module": "procurement.material-alerts",
