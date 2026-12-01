@@ -17,7 +17,7 @@ public sealed class RfisControllerTests(NihomeWebApplicationFactory factory) : I
 
         await LoginAsync("SITE_COMMANDER");
         var responders = await ReadJsonAsync(await Client.GetAsync($"{path}/responders"));
-        responders.EnumerateArray().Select(x => x.GetProperty("userId").GetInt32()).Should().Contain(fixture.ArchitectId);
+        responders.GetProperty("members").EnumerateArray().Select(x => x.GetProperty("userId").GetInt32()).Should().Contain(fixture.ArchitectId);
         var created = await ReadJsonAsync(await PostAsync(path, new
         {
             issuingUnit = "NICON",

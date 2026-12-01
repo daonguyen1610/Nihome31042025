@@ -2446,6 +2446,15 @@ Menu Thi công chia theo vai trò; mỗi màn thuộc đúng một mục menu.
 | `POST /{id}/answer` | `…view` và đúng `AssignedToUserId` | `Open → Answered`, ghi `AnsweredAt` |
 | `POST /{id}/follow-up`, `/close` | `…create` và đúng người lập | Hỏi lại (`Answered → Open`) hoặc đóng (`Answered → Closed`) |
 
+`POST /` với `RouteToDesignHead = true` (Góp ý v2 §7 câu 3) giao RFI cho TBP Thiết kế, tức người dùng
+duy nhất đang hoạt động thuộc phòng `DESIGN` có vai trò `*_MANAGER` (`/responders` trả `DesignHead`,
+`null` khi không có hoặc có nhiều hơn một người), và đặt `AwaitingAssignment`. Khi cờ này bật thì không
+trả lời được. Hàng chờ ở route `/api/rfi-queue` (`construction.rfis.view`, lọc theo người được giao):
+`GET /` danh sách, `GET /designers` người phòng Thiết kế, `POST /{id}/assign` (idempotency, rowVersion)
+chuyển cho một người phòng Thiết kế. Người đó chưa xem được dự án thì được thêm vào đội với vai trò theo
+chức danh (KTS, kết cấu, MEP; còn lại là Observer) qua `AddMemberAsync(..., callerAuthorized: true)`.
+Thông báo `construction.rfi.queued` báo cho TBP, link tới `/admin/construction/rfis/queue`.
+
 Thiết kế (DESIGN, DESIGN_LEAD, DESIGN_MANAGER, KTS, kỹ sư MEP/kết cấu) có `view` để trả lời.
 Mỗi lần hỏi/đáp là một `RfiEntry` (`Question`, `Answer`, `FollowUp`). Thông báo InApp
 `construction.rfi.assigned` (lập, hỏi lại → người thực hiện) và `construction.rfi.answered`

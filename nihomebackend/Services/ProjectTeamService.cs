@@ -137,9 +137,10 @@ public sealed class ProjectTeamService(
         int projectId,
         UpsertOperationalProjectMemberRequest request,
         int callerUserId,
-        CancellationToken ct = default)
+        CancellationToken ct = default,
+        bool callerAuthorized = false)
     {
-        await EnsureCanManageAsync(projectId, callerUserId, ct, request.DesignProjectId);
+        if (!callerAuthorized) await EnsureCanManageAsync(projectId, callerUserId, ct, request.DesignProjectId);
         await using var transaction = db.Database.IsRelational()
             ? await db.Database.BeginTransactionAsync(
                 request.DesignProjectId.HasValue ? IsolationLevel.Serializable : IsolationLevel.ReadCommitted, ct)

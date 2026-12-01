@@ -350,5 +350,101 @@
     "en": "The site team raises RFIs and closes or follows up its own.",
     "zh": "现场团队提出RFI，并关闭或追问自己的RFI。",
     "ja": "現場チームがRFIを起票し、自分のRFIを完了または再質問します。"
+  },
+  {
+    "key": "rfis.status.AwaitingAssignment",
+    "category": "rfis",
+    "vi": "Chờ phân người",
+    "en": "Awaiting assignment",
+    "zh": "待分配",
+    "ja": "担当者割当待ち"
+  },
+  {
+    "key": "rfis.toDesignHead",
+    "category": "rfis",
+    "vi": "Phòng Thiết kế (TBP {name} phân người)",
+    "en": "Design department (head {name} assigns)",
+    "zh": "设计部（部门负责人 {name} 分配）",
+    "ja": "設計部（部門長 {name} が割当）"
+  },
+  {
+    "key": "rfis.queue.link",
+    "category": "rfis",
+    "vi": "Hàng chờ phân người của TBP Thiết kế",
+    "en": "Design head assignment queue",
+    "zh": "设计部负责人待分配队列",
+    "ja": "設計部門長の割当待ち"
+  },
+  {
+    "key": "rfis.queue.title",
+    "category": "rfis",
+    "vi": "RFI chờ phân người",
+    "en": "RFIs awaiting assignment",
+    "zh": "待分配的RFI",
+    "ja": "割当待ちのRFI"
+  },
+  {
+    "key": "rfis.queue.description",
+    "category": "rfis",
+    "vi": "RFI gửi phòng Thiết kế mà dự án chưa có người thiết kế. Chọn người trả lời; người ngoài đội dự án sẽ được thêm vào đội.",
+    "en": "RFIs sent to Design while the project has no designer. Choose who answers; a person outside the project team is added to it.",
+    "zh": "发送给设计部但项目尚无设计人员的RFI。请选择答复人；项目团队外的人员将被加入团队。",
+    "ja": "プロジェクトに設計者がいない状態で設計部に送られたRFIです。回答者を選択してください。チーム外の人はチームに追加されます。"
+  },
+  {
+    "key": "rfis.queue.empty",
+    "category": "rfis",
+    "vi": "Không có RFI nào chờ phân người.",
+    "en": "No RFIs are awaiting assignment.",
+    "zh": "没有待分配的RFI。",
+    "ja": "割当待ちのRFIはありません。"
+  },
+  {
+    "key": "rfis.queue.meta",
+    "category": "rfis",
+    "vi": "Hạng mục {workItem} · Người lập {requester} · Cần trước {date}",
+    "en": "Work item {workItem} · Raised by {requester} · Needed by {date}",
+    "zh": "分项 {workItem} · 提出人 {requester} · 需在 {date} 前",
+    "ja": "工種 {workItem} · 起票者 {requester} · 期限 {date}"
+  },
+  {
+    "key": "rfis.queue.assignTo",
+    "category": "rfis",
+    "vi": "Giao cho",
+    "en": "Assign to",
+    "zh": "分配给",
+    "ja": "割当先"
+  },
+  {
+    "key": "rfis.queue.assign",
+    "category": "rfis",
+    "vi": "Phân người",
+    "en": "Assign",
+    "zh": "分配",
+    "ja": "割当"
+  },
+  {
+    "key": "rfis.queue.assigned",
+    "category": "rfis",
+    "vi": "Đã phân người trả lời RFI.",
+    "en": "The RFI was assigned.",
+    "zh": "RFI已分配。",
+    "ja": "RFIを割り当てました。"
+  },
+  {
+    "key": "notification.construction.rfi.queued.title",
+    "category": "notifications",
+    "vi": "RFI {{rfiCode}} chờ bạn phân người",
+    "en": "RFI {{rfiCode}} needs an assignee",
+    "zh": "RFI {{rfiCode}} 待您分配",
+    "ja": "RFI {{rfiCode}} の担当者割当をお願いします"
+  },
+  {
+    "key": "notification.construction.rfi.queued.body",
+    "category": "notifications",
+    "vi": "Dự án {{projectCode}}: {{subject}}. Chọn người của phòng Thiết kế trả lời trước ngày {{requiredBy}}.",
+    "en": "Project {{projectCode}}: {{subject}}. Choose someone of Design to answer by {{requiredBy}}.",
+    "zh": "项目 {{projectCode}}：{{subject}}。请选择设计部人员在 {{requiredBy}} 前答复。",
+    "ja": "プロジェクト {{projectCode}}：{{subject}}。{{requiredBy}} までに回答する設計部の担当者を選んでください。"
   }
 ]
