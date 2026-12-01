@@ -407,6 +407,8 @@ const matrix: RoleExpectation[] = [
         "/admin/construction/handover",
         // The BCH QA/QC portal hosts the punch/acceptance tabs these roles reach.
         "/admin/construction/bch/qa-qc",
+        // Design answers RFIs (PH-08).
+        "/admin/construction/rfis",
       ],
     }),
   ),
