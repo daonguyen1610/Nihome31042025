@@ -1273,7 +1273,7 @@ public class ContractsControllerTests : IntegrationTestBase
         await AddSignedScanAsync(id);
         var transition = await Client.PostAsJsonAsync(
             $"/api/contracts/{id}/transition",
-            new { newStatus = "Signed", rowVersion = (await ReadJsonAsync(update)).GetProperty("rowVersion").GetString() });
+            new { newStatus = "Signed", rowVersion = await ApproveContractReviewAsync(id) });
         transition.StatusCode.Should().Be(HttpStatusCode.OK);
         (await ReadJsonAsync(transition)).GetProperty("status").GetString().Should().Be("Signed");
 
@@ -1681,7 +1681,7 @@ public class ContractsControllerTests : IntegrationTestBase
             var transition = await Client.PostAsJsonAsync($"/api/contracts/{id}/transition", new
             {
                 newStatus = "Signed",
-                rowVersion = body.GetProperty("rowVersion").GetString(),
+                rowVersion = await ApproveContractReviewAsync(id),
             });
             transition.StatusCode.Should().Be(HttpStatusCode.OK, await transition.Content.ReadAsStringAsync());
         }
@@ -1771,11 +1771,12 @@ public class ContractsControllerTests : IntegrationTestBase
     }
 
     [Fact]
-    public async Task Transition_DraftToSigned_WithoutSignedScan_RejectsAndPreservesDraft()
+    public async Task Transition_ApprovedToSigned_WithoutSignedScan_RejectsAndKeepsTheStatus()
     {
         await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var customerId = await CreateCustomerAsync();
         var contractId = await CreateContractAsync(customerId);
+        await ApproveContractReviewAsync(contractId);
         var before = await WithDbAsync(db => db.Contracts.AsNoTracking().SingleAsync(c => c.Id == contractId));
 
         var response = await Client.PostAsJsonAsync($"/api/contracts/{contractId}/transition", new
@@ -1803,6 +1804,7 @@ public class ContractsControllerTests : IntegrationTestBase
         var customerId = await CreateCustomerAsync();
         var contractId = await CreateContractAsync(customerId);
         await AddSignedScanAsync(contractId);
+        await ApproveContractReviewAsync(contractId);
         var before = await WithDbAsync(db => db.Contracts.AsNoTracking().SingleAsync(c => c.Id == contractId));
         using var anonymous = Factory.CreateClient();
         (await anonymous.PostAsJsonAsync($"/api/contracts/{contractId}/transition", new { newStatus = "Signed" }))
@@ -1830,7 +1832,7 @@ public class ContractsControllerTests : IntegrationTestBase
         });
         stale.StatusCode.Should().Be(HttpStatusCode.Conflict);
         var current = await WithDbAsync(db => db.Contracts.AsNoTracking().SingleAsync(c => c.Id == contractId));
-        current.Status.Should().Be(ContractStatus.Draft);
+        current.Status.Should().Be(ContractStatus.Approved);
         var key = Guid.NewGuid().ToString();
         JsonElement? first = null;
         for (var attempt = 0; attempt < 2; attempt++)
@@ -1883,8 +1885,10 @@ public class ContractsControllerTests : IntegrationTestBase
     }
 
     [Fact]
-    public async Task Transition_DraftToSigned_Succeeds()
+    public async Task SaleContract_IsSignedOnlyAfterTheInternalReviewApproves()
     {
+        // NICON approval matrix (PRD v2 section 4): a sale contract is checked and approved
+        // before it is signed (sheet row 8).
         await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var customerId = await CreateCustomerAsync();
         var contractId = await CreateContractAsync(customerId);
@@ -1893,15 +1897,37 @@ public class ContractsControllerTests : IntegrationTestBase
         var uploaded = await Client.PostAsync($"/api/contracts/{contractId}/attachments", form);
         uploaded.StatusCode.Should().Be(HttpStatusCode.Created, await uploaded.Content.ReadAsStringAsync());
 
-        var res = await Client.PostAsJsonAsync($"/api/contracts/{contractId}/transition", new { newStatus = "Signed" });
-        res.StatusCode.Should().Be(HttpStatusCode.OK);
-        (await ReadJsonAsync(res)).GetProperty("status").GetString().Should().Be("Signed");
+        var direct = await Client.PostAsJsonAsync($"/api/contracts/{contractId}/transition", new { newStatus = "Signed" });
+        direct.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await ReadJsonAsync(direct)).GetProperty("code").GetString().Should().Be("CONTRACT_REVIEW_REQUIRED");
+        (await WithDbAsync(db => db.Contracts.AsNoTracking().SingleAsync(item => item.Id == contractId)))
+            .Status.Should().Be(ContractStatus.Draft);
+
+        var reviewerId = await WithDbAsync(db => db.Users
+            .Where(user => user.PhoneNumber == TestDataSeeder.BusinessRolePhonesByCode["BGD"])
+            .Select(user => user.Id).SingleAsync());
+        var submitted = await Client.PostAsJsonAsync($"/api/contracts/{contractId}/review/submit",
+            new { reviewerUserIds = new[] { reviewerId } });
+        submitted.StatusCode.Should().Be(HttpStatusCode.OK, await submitted.Content.ReadAsStringAsync());
+        (await ReadJsonAsync(submitted)).GetProperty("status").GetString().Should().Be("UnderReview");
+        (await Client.PostAsJsonAsync($"/api/contracts/{contractId}/transition", new { newStatus = "Signed" }))
+            .StatusCode.Should().Be(HttpStatusCode.BadRequest);
+
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "BGD"));
+        var approved = await Client.PostAsJsonAsync($"/api/contracts/{contractId}/review/approve", new { });
+        approved.StatusCode.Should().Be(HttpStatusCode.OK, await approved.Content.ReadAsStringAsync());
+        (await ReadJsonAsync(approved)).GetProperty("status").GetString().Should().Be("Approved");
+
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
+        var signed = await Client.PostAsJsonAsync($"/api/contracts/{contractId}/transition", new { newStatus = "Signed" });
+        signed.StatusCode.Should().Be(HttpStatusCode.OK, await signed.Content.ReadAsStringAsync());
+        (await ReadJsonAsync(signed)).GetProperty("status").GetString().Should().Be("Signed");
     }
 
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task Transition_DraftToSigned_NonqualifyingAttachment_DoesNotPermitSigning(bool otherContract)
+    public async Task Transition_ApprovedToSigned_NonqualifyingAttachment_DoesNotPermitSigning(bool otherContract)
     {
         await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var customerId = await CreateCustomerAsync();
@@ -1911,13 +1937,14 @@ public class ContractsControllerTests : IntegrationTestBase
         form.Add(new StringContent(otherContract ? "SignedScan" : "Supporting"), "kind");
         var uploaded = await Client.PostAsync($"/api/contracts/{attachmentContractId}/attachments", form);
         uploaded.StatusCode.Should().Be(HttpStatusCode.Created, await uploaded.Content.ReadAsStringAsync());
+        await ApproveContractReviewAsync(contractId);
 
         var response = await Client.PostAsJsonAsync($"/api/contracts/{contractId}/transition", new { newStatus = "Signed" });
 
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
         (await ReadJsonAsync(response)).GetProperty("code").GetString().Should().Be("CONTRACT_SIGNED_SCAN_REQUIRED");
         (await WithDbAsync(db => db.Contracts.AsNoTracking().SingleAsync(item => item.Id == contractId)))
-            .Status.Should().Be(ContractStatus.Draft);
+            .Status.Should().Be(ContractStatus.Approved);
     }
 
     [Fact]
@@ -1960,6 +1987,7 @@ public class ContractsControllerTests : IntegrationTestBase
         await SeedApprovedQuoteAsync(customerId);
         var contractId = await CreateContractAsync(customerId);
         await AddSignedScanAsync(contractId);
+        await ApproveContractReviewAsync(contractId);
 
         var missingTax = await Client.PostAsJsonAsync(
             $"/api/contracts/{contractId}/transition",
@@ -1970,7 +1998,7 @@ public class ContractsControllerTests : IntegrationTestBase
             .Contain("Signing gate company").And.Contain("thiếu mã số thuế").And.Contain("trang Khách hàng");
         var afterMissingTax = await WithDbAsync(db => db.Contracts.AsNoTracking()
             .SingleAsync(item => item.Id == contractId));
-        afterMissingTax.Status.Should().Be(ContractStatus.Draft);
+        afterMissingTax.Status.Should().Be(ContractStatus.Approved);
         var unchangedRowVersion = afterMissingTax.RowVersion.ToArray();
         var unchangedUpdatedAt = afterMissingTax.UpdatedAt;
 
@@ -1991,7 +2019,7 @@ public class ContractsControllerTests : IntegrationTestBase
             .Contain("thiếu người đại diện theo pháp luật").And.NotContain("mã số thuế");
         var afterMissingRepresentative = await WithDbAsync(db => db.Contracts.AsNoTracking()
             .SingleAsync(item => item.Id == contractId));
-        afterMissingRepresentative.Status.Should().Be(ContractStatus.Draft);
+        afterMissingRepresentative.Status.Should().Be(ContractStatus.Approved);
         afterMissingRepresentative.RowVersion.Should().Equal(unchangedRowVersion);
         afterMissingRepresentative.UpdatedAt.Should().Be(unchangedUpdatedAt);
 

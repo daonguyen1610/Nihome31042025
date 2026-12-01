@@ -1,4 +1,4 @@
-import { uploadSignedContractScan } from "../fixtures/contracts";
+import { approveContractReview, uploadSignedContractScan } from "../fixtures/contracts";
 import { expect, test, TEST_USERS } from "../fixtures/auth";
 import { createOwnCustomer } from "../fixtures/designProjects";
 import { execSql } from "../fixtures/db";
@@ -758,7 +758,10 @@ test.describe("Master schedule — MoM one-way planning contract", () => {
     const signed = await expectJson<{ id: number }>(
       await api.post(`/api/contracts/${contract.id}/transition`, {
         headers: { ...adminHeaders, "Idempotency-Key": `schedule-sign-${suffix}` },
-        data: { newStatus: "Signed", rowVersion: contract.rowVersion },
+        data: {
+          newStatus: "Signed",
+          rowVersion: await approveContractReview(api, adminHeaders, contract.id),
+        },
       }),
       "sign upstream contract",
     );

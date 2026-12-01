@@ -1,4 +1,4 @@
-import { uploadSignedContractScan } from "../fixtures/contracts";
+import { approveContractReview, uploadSignedContractScan } from "../fixtures/contracts";
 import { test, expect, TEST_USERS } from "../fixtures/auth";
 import { randomUUID } from "node:crypto";
 import type { APIRequestContext } from "@playwright/test";
@@ -284,7 +284,11 @@ test.describe("CRM Pipeline: Lead → Opportunity → Quote → Contract", () =>
       await uploadSignedContractScan(api, { Authorization: `Bearer ${token}` }, contractId);
       const signRes = await c.post(`/api/contracts/${contractId}/transition`, {
         newStatus: "Signed",
-        rowVersion: contract.rowVersion,
+        rowVersion: await approveContractReview(
+          api,
+          { Authorization: `Bearer ${token}` },
+          contractId,
+        ),
       });
       expect(signRes.status(), await signRes.text()).toBe(200);
       const signedContract = await signRes.json();

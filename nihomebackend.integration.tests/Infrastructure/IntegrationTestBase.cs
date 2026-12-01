@@ -332,6 +332,20 @@ public abstract class IntegrationTestBase : IClassFixture<NihomeWebApplicationFa
         });
 
     /// <summary>
+    /// Marks a draft contract as approved by the internal review, so a test whose subject is not
+    /// the review can sign it. A sale contract is signed only from Approved (NICON approval
+    /// matrix); ContractsControllerTests covers the review itself. Returns the new row version.
+    /// </summary>
+    protected Task<string> ApproveContractReviewAsync(int contractId) =>
+        WithDbAsync(async db =>
+        {
+            var contract = await db.Contracts.SingleAsync(item => item.Id == contractId);
+            contract.Status = ContractStatus.Approved;
+            await db.SaveChangesAsync();
+            return NihomeBackend.Services.CrmConcurrency.Encode(contract.RowVersion);
+        });
+
+    /// <summary>
     /// Records an approved Finance – Accounting review for a quote
     /// (<see cref="WorkPackagePurpose.FinanceCommercialReview"/>) or a tender
     /// (<see cref="WorkPackagePurpose.FinanceTenderReview"/>) so the pre-contract

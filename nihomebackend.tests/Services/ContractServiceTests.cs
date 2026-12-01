@@ -1397,13 +1397,36 @@ public class ContractServiceTests : IDisposable
         await _db.SaveChangesAsync();
     }
 
+    /// <summary>A sale contract is signed only after the internal review approves it.</summary>
+    private async Task ApproveReviewAsync(int contractId)
+    {
+        (await _db.Contracts.FindAsync(contractId))!.Status = ContractStatus.Approved;
+        await _db.SaveChangesAsync();
+    }
+
     // ---------------- State transitions (NIH-104) ----------------
 
     [Fact]
-    public async Task Transition_DraftToSigned_StampsSignedDateWhenMissing()
+    public async Task Transition_SaleContractFromDraftToSigned_NeedsTheReviewApproved()
+    {
+        // NICON approval matrix (PRD v2 section 4): a sale contract is checked and approved first.
+        var contract = await _sut.CreateAsync(Req(), 1, canReassignOwner: true);
+        await AddSignedScanAsync(contract.Id);
+
+        var error = await Assert.ThrowsAsync<ContractValidationException>(() =>
+            _sut.TransitionStatusAsync(contract.Id, ContractStatus.Signed, 1, canSeeAll: true));
+
+        Assert.Equal("CONTRACT_REVIEW_REQUIRED", error.Code);
+        _db.ChangeTracker.Clear();
+        Assert.Equal(ContractStatus.Draft, (await _db.Contracts.FindAsync(contract.Id))!.Status);
+    }
+
+    [Fact]
+    public async Task Transition_ApprovedToSigned_StampsSignedDateWhenMissing()
     {
         var contract = await _sut.CreateAsync(Req(), 1, canReassignOwner: true);
         await AddSignedScanAsync(contract.Id);
+        await ApproveReviewAsync(contract.Id);
         Assert.Null(contract.SignedDate);
 
         var updated = await _sut.TransitionStatusAsync(contract.Id, ContractStatus.Signed, 1, canSeeAll: true);
@@ -1413,9 +1436,10 @@ public class ContractServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task Transition_DraftToSigned_RejectsFinanceReviewForOldQuoteVersion()
+    public async Task Transition_ApprovedToSigned_RejectsFinanceReviewForOldQuoteVersion()
     {
         var contract = await _sut.CreateAsync(Req(), 1, canReassignOwner: true);
+        await ApproveReviewAsync(contract.Id);
         var review = _db.DepartmentFinanceReviews.Single(item =>
             item.WorkPackage.SourceQuoteId == contract.QuoteId);
         review.ReviewedQuoteVersion = 0;
@@ -1426,7 +1450,7 @@ public class ContractServiceTests : IDisposable
 
         _db.ChangeTracker.Clear();
         var unchanged = await _db.Contracts.FindAsync(contract.Id);
-        Assert.Equal(ContractStatus.Draft, unchanged!.Status);
+        Assert.Equal(ContractStatus.Approved, unchanged!.Status);
         Assert.Null(unchanged.SignedDate);
     }
 
@@ -1435,6 +1459,7 @@ public class ContractServiceTests : IDisposable
     {
         var contract = await _sut.CreateAsync(Req(), 1, canReassignOwner: true);
         await AddSignedScanAsync(contract.Id);
+        await ApproveReviewAsync(contract.Id);
         var signed = (await _sut.TransitionStatusAsync(
             contract.Id, ContractStatus.Signed, 1, canSeeAll: true))!;
         var update = Req(number: signed.ContractNumber, status: ContractStatus.Signed);
@@ -1461,6 +1486,7 @@ public class ContractServiceTests : IDisposable
     {
         var contract = await _sut.CreateAsync(Req(), 1, canReassignOwner: true);
         await AddSignedScanAsync(contract.Id);
+        await ApproveReviewAsync(contract.Id);
         contract = (await _sut.TransitionStatusAsync(
             contract.Id, ContractStatus.Signed, 1, canSeeAll: true))!;
         var ex = await Assert.ThrowsAsync<ContractValidationException>(
@@ -1491,6 +1517,7 @@ public class ContractServiceTests : IDisposable
         request.Type = ContractType.Consulting;
         var contract = await _sut.CreateAsync(request, 1, canReassignOwner: true);
         await AddSignedScanAsync(contract.Id);
+        await ApproveReviewAsync(contract.Id);
         await _sut.TransitionStatusAsync(contract.Id, ContractStatus.Signed, 1, canSeeAll: true);
 
         var started = await _sut.TransitionStatusAsync(
@@ -1511,6 +1538,7 @@ public class ContractServiceTests : IDisposable
         };
         var contract = await _sut.CreateAsync(initial, 1, canReassignOwner: true);
         await AddSignedScanAsync(contract.Id);
+        await ApproveReviewAsync(contract.Id);
         await _sut.TransitionStatusAsync(contract.Id, ContractStatus.Signed, 1, canSeeAll: true);
         _db.Contracts.Find(contract.Id)!.Status = ContractStatus.InProgress;
         await _db.SaveChangesAsync();
@@ -1624,6 +1652,7 @@ public class ContractServiceTests : IDisposable
     {
         var contract = await _sut.CreateAsync(Req(signed: DateTime.UtcNow), 1, canReassignOwner: true);
         await AddSignedScanAsync(contract.Id);
+        await ApproveReviewAsync(contract.Id);
         await _sut.TransitionStatusAsync(contract.Id, ContractStatus.Signed, 1, canSeeAll: true);
         var updated = await _sut.TransitionStatusAsync(contract.Id, ContractStatus.Signed, 1, canSeeAll: true);
         Assert.NotNull(updated);

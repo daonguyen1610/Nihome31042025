@@ -37,7 +37,7 @@ public sealed class DesignPermitIfcPipelineTests(NihomeWebApplicationFactory fac
         contract = await PostAsync($"/api/contracts/{Id(contract)}/transition", new
         {
             newStatus = "Signed",
-            rowVersion = contract.GetProperty("rowVersion").GetString(),
+            rowVersion = await ApproveContractReviewAsync(Id(contract)),
         });
         await LoginAsync("SUPER_ADMIN");
         var design = await PostAsync("/api/design-projects", new

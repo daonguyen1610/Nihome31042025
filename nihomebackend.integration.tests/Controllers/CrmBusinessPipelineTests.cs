@@ -39,7 +39,7 @@ public sealed class CrmBusinessPipelineTests(NihomeWebApplicationFactory factory
         contract.GetProperty("quoteId").ValueKind.Should().Be(JsonValueKind.Null);
         await UploadSignedContractScanAsync(Id(contract));
         contract = await WriteAsync(HttpMethod.Post, $"/api/contracts/{Id(contract)}/transition",
-            new { newStatus = "Signed", rowVersion = Version(contract) });
+            new { newStatus = "Signed", rowVersion = await ApproveContractReviewAsync(Id(contract)) });
         contract.GetProperty("status").GetString().Should().Be("Signed");
         opportunity = await WriteAsync(HttpMethod.Patch, opportunityPath + "/stage",
             new { targetStage = "Won", rowVersion = Version(opportunity) });
@@ -153,7 +153,7 @@ public sealed class CrmBusinessPipelineTests(NihomeWebApplicationFactory factory
                 scopeOfWork = "Factory shell design and construction",
             });
             await UploadSignedContractScanAsync(Id(contract));
-            contract = await WriteAsync(HttpMethod.Post, $"/api/contracts/{Id(contract)}/transition", new { newStatus = "Signed", rowVersion = Version(contract) });
+            contract = await WriteAsync(HttpMethod.Post, $"/api/contracts/{Id(contract)}/transition", new { newStatus = "Signed", rowVersion = await ApproveContractReviewAsync(Id(contract)) });
             contract.GetProperty("status").GetString().Should().Be("Signed");
             contract.GetProperty("customerId").GetInt32().Should().Be(customerId);
             contract.GetProperty("operationalProjectId").GetInt32().Should().Be(projectId);

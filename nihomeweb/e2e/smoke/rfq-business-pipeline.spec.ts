@@ -1,4 +1,4 @@
-import { uploadSignedContractScan } from "../fixtures/contracts";
+import { approveContractReview, uploadSignedContractScan } from "../fixtures/contracts";
 import { randomUUID } from "node:crypto";
 import { test, expect, TEST_USERS, type TestUser } from "../fixtures/auth";
 import { createOwnCustomer } from "../fixtures/designProjects";
@@ -108,7 +108,10 @@ for (const outcome of ["Paid", "Rejected", "Cancelled"] as const) {
     await uploadSignedContractScan(api, headers, upstreamContract.id);
     const signedResponse = await api.post(`/api/contracts/${upstreamContract.id}/transition`, {
       headers,
-      data: { newStatus: "Signed", rowVersion: upstreamContract.rowVersion },
+      data: {
+        newStatus: "Signed",
+        rowVersion: await approveContractReview(api, headers, upstreamContract.id),
+      },
     });
     expect(signedResponse.status(), await signedResponse.text()).toBe(200);
     expect((await signedResponse.json()).signedDate).toBeTruthy();

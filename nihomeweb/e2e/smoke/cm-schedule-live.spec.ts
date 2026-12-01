@@ -2,7 +2,7 @@ import { randomInt, randomUUID } from "node:crypto";
 import { expect, test, TEST_USERS } from "../fixtures/auth";
 import { createOwnCustomer } from "../fixtures/designProjects";
 import { hardDeleteBusinessRoot } from "../fixtures/hardDelete";
-import { uploadSignedContractScan } from "../fixtures/contracts";
+import { approveContractReview, uploadSignedContractScan } from "../fixtures/contracts";
 import { execSql } from "../fixtures/db";
 import type { APIResponse } from "@playwright/test";
 
@@ -100,7 +100,7 @@ test("CM baseline approval, BCH offline retry and independent recovery work on C
     await json(
       await post(`/api/contracts/${contractId}/transition`, {
         newStatus: "Signed",
-        rowVersion: contract.rowVersion,
+        rowVersion: await approveContractReview(api, admin, contract.id),
       }),
     );
 

@@ -1,4 +1,4 @@
-import { uploadSignedContractScan } from "../fixtures/contracts";
+import { approveContractReview, uploadSignedContractScan } from "../fixtures/contracts";
 import { randomUUID } from "node:crypto";
 import { test, expect, TEST_USERS } from "../fixtures/auth";
 import { createOwnCustomer } from "../fixtures/designProjects";
@@ -173,7 +173,10 @@ test("superseded QS blocks payment until the same request is revised and approve
   await uploadSignedContractScan(api, headers(adminToken), contract.id);
   const signedResponse = await api.post(`/api/contracts/${contract.id}/transition`, {
     headers: headers(adminToken),
-    data: { newStatus: "Signed", rowVersion: contract.rowVersion },
+    data: {
+      newStatus: "Signed",
+      rowVersion: await approveContractReview(api, headers(adminToken), contract.id),
+    },
   });
   expect(signedResponse.status(), await signedResponse.text()).toBe(200);
 
