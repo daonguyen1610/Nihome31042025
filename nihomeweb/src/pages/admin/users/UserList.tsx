@@ -659,6 +659,7 @@ export default function UserList() {
         open={modalOpen}
         onOpenChange={setModalOpen}
         roles={roles}
+        departments={departments}
         user={editingUser}
         submitting={submitting}
         onSubmit={submitUser}

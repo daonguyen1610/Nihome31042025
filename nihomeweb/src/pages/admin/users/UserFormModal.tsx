@@ -19,13 +19,15 @@ import {
 import { Switch } from "@/components/ui/switch";
 import { useI18n } from "@/lib/i18n";
 import type { CreateUserRequest, UpdateUserRequest, UserDetailResponse } from "@/services/adminApi";
-import type { RoleResponse } from "@/services/rbacApi";
+import type { RoleGroupResponse, RoleResponse } from "@/services/rbacApi";
 
 type UserFormModalProps = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   /** Full RBAC role catalog (system + custom). Inactive roles are filtered by the parent. */
   roles: RoleResponse[];
+  /** Departments a department head (Trưởng bộ phận) can lead. */
+  departments: RoleGroupResponse[];
   user: UserDetailResponse | null;
   submitting: boolean;
   onSubmit: (payload: CreateUserRequest | UpdateUserRequest) => Promise<void>;
@@ -38,6 +40,8 @@ type FormState = {
   password: string;
   /** Selected RBAC role code (e.g. "ADMIN", "PROJECT_MANAGER"). */
   role: string;
+  /** The department a department head leads; empty for other roles. */
+  departmentId: string;
   isActive: boolean;
 };
 
@@ -49,6 +53,7 @@ const emptyForm: FormState = {
   email: "",
   password: "",
   role: "",
+  departmentId: "",
   isActive: true,
 };
 
@@ -56,11 +61,12 @@ export default function UserFormModal({
   open,
   onOpenChange,
   roles,
+  departments,
   user,
   submitting,
   onSubmit,
 }: UserFormModalProps) {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const [form, setForm] = useState<FormState>(emptyForm);
   const [error, setError] = useState<string | null>(null);
   const isEdit = Boolean(user);
@@ -94,6 +100,7 @@ export default function UserFormModal({
             email: user.email ?? "",
             password: "",
             role: user.role,
+            departmentId: user.departmentId ? String(user.departmentId) : "",
             isActive: user.isActive,
           }
         : {
@@ -115,8 +122,15 @@ export default function UserFormModal({
     return null;
   };
 
+  const headsDepartment = roles.some((role) => role.code === form.role && role.grantsByDepartment);
+  const departmentId = headsDepartment && form.departmentId ? Number(form.departmentId) : null;
+
   const submit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (headsDepartment && !departmentId) {
+      setError(t("adminUsers.validation.department"));
+      return;
+    }
     const validationError = validate();
     if (validationError) {
       setError(validationError);
@@ -136,6 +150,7 @@ export default function UserFormModal({
         fullName: form.fullName.trim(),
         email,
         role: form.role,
+        departmentId,
         isActive: form.isActive,
       });
       return;
@@ -147,6 +162,7 @@ export default function UserFormModal({
       email,
       password: form.password,
       role: form.role,
+      departmentId,
     });
   };
 
@@ -233,6 +249,32 @@ export default function UserFormModal({
                 </SelectContent>
               </Select>
             </div>
+
+            {headsDepartment && (
+              <div className="space-y-1.5">
+                <Label className="text-xs" htmlFor="user-department">
+                  {t("adminUsers.department")} *
+                </Label>
+                <Select
+                  value={form.departmentId}
+                  onValueChange={(v) => updateField("departmentId", v)}
+                >
+                  <SelectTrigger id="user-department">
+                    <SelectValue placeholder={t("adminUsers.departmentPlaceholder")} />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {departments.map((group) => (
+                      <SelectItem key={group.id} value={String(group.id)}>
+                        {group.names?.[lang] || t(group.labelKey)}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <p className="text-xs text-muted-foreground">
+                  {t("adminUsers.departmentHeadHelp")}
+                </p>
+              </div>
+            )}
 
             {isEdit && (
               <div className="mt-6 flex items-center justify-between gap-3 rounded-md border px-4 py-3">

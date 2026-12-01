@@ -82,7 +82,7 @@ test("an approval workflow is set up by business action and approver, without co
     expect(created.steps).toEqual([
       expect.objectContaining({
         name: "Trưởng phòng Cung ứng duyệt",
-        approverRoleCode: "PROCUREMENT_MANAGER",
+        approverRoleCode: "DEPT_HEAD:PROCUREMENT",
       }),
     ]);
 

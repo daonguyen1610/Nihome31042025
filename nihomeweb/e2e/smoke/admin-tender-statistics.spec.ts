@@ -40,7 +40,7 @@ for (const width of [390, 768, 1440]) {
           refreshToken: "browser-fixture",
           userId: 1,
           fullName: "Nicon Tender Manager",
-          role: "SALES_MANAGER",
+          role: "DEPT_HEAD",
           roleId: 2,
           isActive: true,
         };
@@ -49,12 +49,12 @@ for (const width of [390, 768, 1440]) {
           id: 1,
           phoneNumber: "0911000010",
           fullName: "Nicon Tender Manager",
-          role: "SALES_MANAGER",
+          role: "DEPT_HEAD",
           roleId: 2,
           isActive: true,
         };
       else if (endpoint === "/users/me/permissions")
-        body = { role: "SALES_MANAGER", roleId: 2, permissions: ["crm.tenders.view"] };
+        body = { role: "DEPT_HEAD", roleId: 2, permissions: ["crm.tenders.view"] };
       else if (endpoint.startsWith("/translations/")) {
         const lang = endpoint.split("/").at(-1)!;
         body = {

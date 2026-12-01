@@ -848,7 +848,8 @@ const AdminQuoteDetail = () => {
           }
         : {
             name: quote.approvalApproverName ?? "—",
-            role: t("rbac.role.PROCUREMENT_MANAGER.label"),
+            // A quote sent before approval chains waits for the head of Cung ứng.
+            role: `${t("rbac.role.DEPT_HEAD.label")} · ${t("rbac.group.procurement")}`,
             current: 1,
             total: 1,
             available: quote.approvalApproverAvailable !== false,

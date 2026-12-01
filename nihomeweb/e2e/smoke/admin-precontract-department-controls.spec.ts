@@ -648,7 +648,7 @@ test.describe("MoM §5 pre-contract department controls", () => {
       `/api/quotes/${quoteId}/approval-candidates`,
     )) as unknown as { id: number; name: string }[];
     const quoteApprover = quoteApprovers.find(
-      (candidate) => candidate.roleCode === "PROCUREMENT_MANAGER",
+      (candidate) => candidate.roleCode === "DEPT_HEAD:PROCUREMENT",
     )!;
     expect(quoteApprover).toBeTruthy();
     const quotePreview = await call(

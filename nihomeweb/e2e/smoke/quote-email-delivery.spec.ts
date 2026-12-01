@@ -115,7 +115,7 @@ test("approved opportunity quote sends the edited preview through SMTP before cu
         roleCode: string;
         email: string;
       }[]
-    ).find((candidate) => candidate.roleCode === "PROCUREMENT_MANAGER")!;
+    ).find((candidate) => candidate.roleCode === "DEPT_HEAD:PROCUREMENT")!;
     expect(approver).toBeTruthy();
     const beforeMailResponse = await api.get(`${mailSinkUrl}/messages`);
     expect(beforeMailResponse.status()).toBe(200);

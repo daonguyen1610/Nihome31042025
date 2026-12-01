@@ -185,7 +185,7 @@ const matrix: RoleExpectation[] = [
     ],
   },
   {
-    // SALES_MANAGER: crm.** (full — includes quotes.approve on top of manage)
+    // DEPT_HEAD (Kinh doanh): crm.** (full — includes quotes.approve on top of manage)
     // + contacts.view + recruitment.applications.view. Same admin footprint
     // as SALE plus view.all across CRM entities; routes rendered are
     // identical (server enforces scope).
@@ -213,53 +213,6 @@ const matrix: RoleExpectation[] = [
       "/admin/recruitment",
       "/admin/master-data",
       "/admin/workflows",
-    ],
-  },
-  {
-    // DESIGN: Design Manager baseline, including downstream-contract, vendor,
-    // and RFQ access needed to coordinate design subcontractors. Unrelated
-    // CRM sales and procurement execution routes remain denied.
-    user: TEST_USERS.design,
-    allowed: [
-      "/admin",
-      "/admin/notifications",
-      "/admin/design-approvals",
-      "/admin/activities",
-      "/admin/news",
-      "/admin/projects",
-      "/admin/services",
-      "/admin/categories",
-      "/admin/about",
-      "/admin/clients",
-      "/admin/partners",
-      "/admin/suppliers",
-      "/admin/awards",
-      "/admin/languages",
-      "/admin/translations",
-      "/admin/master-data",
-      "/admin/workflows",
-      "/admin/processes/general",
-      "/admin/contracts",
-      "/admin/finance/input-contracts",
-      "/admin/vendors",
-      "/admin/procurement-control/rfqs",
-      "/admin/design-projects",
-      "/admin/operational-projects",
-      "/admin/work-packages",
-      "/admin/kpi",
-      "/admin/construction/tasks",
-      "/admin/construction/progress",
-      "/admin/construction/diary",
-      "/admin/construction/punchlist",
-      "/admin/construction/hse",
-      "/admin/construction/acceptance",
-      "/admin/construction/asbuilt",
-      "/admin/construction/asbuilt-categories",
-      "/admin/construction/handover",
-      // The BCH QA/QC portal hosts the punch/acceptance tabs these roles reach.
-      "/admin/construction/bch/qa-qc",
-      "/admin/construction/rfis",
-      "/admin/construction/rfis/queue",
     ],
   },
   {
@@ -390,35 +343,39 @@ const matrix: RoleExpectation[] = [
       "/admin/construction/rfis/queue",
     ],
   },
-  ...[TEST_USERS.architect, TEST_USERS.mepEngineer, TEST_USERS.structuralEngineer].map(
-    (user): RoleExpectation => ({
-      user,
-      allowed: [
-        "/admin",
-        "/admin/notifications",
-        "/admin/design-approvals",
-        "/admin/master-data",
-        "/admin/workflows",
-        "/admin/design-projects",
-        "/admin/operational-projects",
-        "/admin/construction/tasks",
-        "/admin/construction/progress",
-        "/admin/work-packages",
-        "/admin/kpi",
-        "/admin/construction/diary",
-        "/admin/construction/punchlist",
-        "/admin/construction/acceptance",
-        "/admin/construction/asbuilt",
-        "/admin/construction/asbuilt-categories",
-        "/admin/construction/handover",
-        // The BCH QA/QC portal hosts the punch/acceptance tabs these roles reach.
-        "/admin/construction/bch/qa-qc",
-        // Design answers RFIs (PH-08).
-        "/admin/construction/rfis",
-        "/admin/construction/rfis/queue",
-      ],
-    }),
-  ),
+  // N-05: DESIGN merged into ARCHITECT, so the former DESIGN account has the same pages.
+  ...[
+    TEST_USERS.design,
+    TEST_USERS.architect,
+    TEST_USERS.mepEngineer,
+    TEST_USERS.structuralEngineer,
+  ].map((user): RoleExpectation => ({
+    user,
+    allowed: [
+      "/admin",
+      "/admin/notifications",
+      "/admin/design-approvals",
+      "/admin/master-data",
+      "/admin/workflows",
+      "/admin/design-projects",
+      "/admin/operational-projects",
+      "/admin/construction/tasks",
+      "/admin/construction/progress",
+      "/admin/work-packages",
+      "/admin/kpi",
+      "/admin/construction/diary",
+      "/admin/construction/punchlist",
+      "/admin/construction/acceptance",
+      "/admin/construction/asbuilt",
+      "/admin/construction/asbuilt-categories",
+      "/admin/construction/handover",
+      // The BCH QA/QC portal hosts the punch/acceptance tabs these roles reach.
+      "/admin/construction/bch/qa-qc",
+      // Design answers RFIs (PH-08).
+      "/admin/construction/rfis",
+      "/admin/construction/rfis/queue",
+    ],
+  })),
   {
     user: TEST_USERS.legalOfficer,
     allowed: [
@@ -436,11 +393,32 @@ const matrix: RoleExpectation[] = [
     ],
   },
   {
-    // QS: content.projects.view + processes.view + crm.quotes.view +
-    // crm.tenders.view (read-only access to approved quotes / tenders
-    // for takeoff / cost tracking) + proc.boq.{view|manage}, which owns the
-    // project BOQ upload since the 31/10/2026 meeting and opens Procurement control.
+    // SITE_QS (QS công trường, N-05): site quantities, VO, RFI and resource requests.
     user: TEST_USERS.qs,
+    allowed: [
+      "/admin",
+      "/admin/notifications",
+      "/admin/design-approvals",
+      "/admin/contracts",
+      "/admin/procurement-control",
+      "/admin/operational-projects",
+      "/admin/work-packages",
+      "/admin/kpi",
+      "/admin/processes/general",
+      "/admin/master-data",
+      "/admin/workflows",
+      "/admin/construction/bch/resource-requests",
+      "/admin/construction/bch/qs",
+      "/admin/construction/variation-orders",
+      "/admin/construction/rfis",
+      "/admin/construction/rfis/queue",
+    ],
+  },
+  {
+    // TENDER_QS (Kỹ sư đấu thầu / QS văn phòng, N-05): read-only quotes and tenders for
+    // takeoff and cost tracking, plus proc.boq.{view|manage}, which owns the project BOQ
+    // upload since the 31/10/2026 meeting and opens Procurement control.
+    user: TEST_USERS.tenderQs,
     allowed: [
       "/admin",
       "/admin/notifications",
@@ -457,11 +435,6 @@ const matrix: RoleExpectation[] = [
       "/admin/processes/general",
       "/admin/master-data",
       "/admin/workflows",
-      "/admin/construction/bch/resource-requests",
-      "/admin/construction/bch/qs",
-      "/admin/construction/variation-orders",
-      "/admin/construction/rfis",
-      "/admin/construction/rfis/queue",
     ],
   },
   {

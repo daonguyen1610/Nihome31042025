@@ -30,7 +30,7 @@ const expectNoPageOverflow = async (page: Page, context: string) => {
  * role that has view access and does not throw JS errors. Cross-role
  * route gating lives in admin-rbac-matrix.spec.ts.
  */
-test("SPA renders /admin/tenders without console errors for SALES_MANAGER", async ({
+test("SPA renders /admin/tenders without console errors for the head of Kinh doanh", async ({
   page,
   loginInBrowserAs,
   baseURL,
