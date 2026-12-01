@@ -122,9 +122,9 @@ public sealed class TenderPlanningService(
 
     /// <summary>
     /// The department head who hands out the work, among active members of the department who may
-    /// assign work packages: the single department manager; else the project manager of the tender's project
-    /// when they belong to the department (QT-02: bid BOQ and estimate are prepared under the PM);
-    /// else the only such person. Never a guess between several.
+    /// assign work packages: the single Trưởng bộ phận (DEPT_HEAD, NICON N-05); else the project
+    /// manager of the tender's project when they belong to the department (QT-02: bid BOQ and
+    /// estimate are prepared under the PM); else the only such person. Never a guess between several.
     /// </summary>
     private async Task<int?> DepartmentHeadAsync(int groupId, int? projectManagerUserId, CancellationToken ct)
     {
@@ -137,9 +137,9 @@ public sealed class TenderPlanningService(
             .OrderBy(user => user.Id)
             .Select(user => new { user.Id, RoleCode = user.RoleEntity!.Code })
             .ToListAsync(ct);
-        var managers = candidates.Where(user => user.RoleCode.EndsWith("_MANAGER", StringComparison.Ordinal)).ToList();
-        if (managers.Count == 1) return managers[0].Id;
-        if (managers.Count == 0 && candidates.Any(user => user.Id == projectManagerUserId)) return projectManagerUserId;
-        return managers.Count == 0 && candidates.Count == 1 ? candidates[0].Id : null;
+        var heads = candidates.Where(user => user.RoleCode == RbacRoleCodes.DepartmentHead).ToList();
+        if (heads.Count == 1) return heads[0].Id;
+        if (heads.Count == 0 && candidates.Any(user => user.Id == projectManagerUserId)) return projectManagerUserId;
+        return heads.Count == 0 && candidates.Count == 1 ? candidates[0].Id : null;
     }
 }

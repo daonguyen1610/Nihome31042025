@@ -42,7 +42,7 @@ public sealed class TenderPlanningServiceTests : IDisposable
         var heads = new Dictionary<string, int>();
         foreach (var code in new[] { RoleGroupCodes.Crm, RoleGroupCodes.Design, RoleGroupCodes.Construction, RoleGroupCodes.Procurement })
         {
-            heads[code] = await AddUserAsync(code, $"{code}_MANAGER", assign);
+            heads[code] = await AddHeadAsync(code, assign);
             await AddUserAsync(code, $"{code}_STAFF", null); // no assign permission: never the head
         }
         // The plan ends on the submission day itself, which the work-package rule accepts.
@@ -65,15 +65,34 @@ public sealed class TenderPlanningServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task EachDepartment_GoesToItsHead_EvenWhenOthersThereMayAssignWork()
+    {
+        // Sheet row 10 after N-05: Chủ nhiệm thiết kế, Cung ứng staff and the PM can also assign
+        // work, but the tender plan goes to the Trưởng bộ phận of each department.
+        var assign = await SeedPermissionAsync();
+        var heads = new Dictionary<string, int>();
+        foreach (var code in new[] { RoleGroupCodes.Crm, RoleGroupCodes.Design, RoleGroupCodes.Construction, RoleGroupCodes.Procurement })
+            heads[code] = await AddHeadAsync(code, assign);
+        await AddUserAsync(RoleGroupCodes.Design, "DESIGN_MANAGER", assign);
+        var pm = await AddUserAsync(RoleGroupCodes.Construction, "PM", assign);
+        await AddUserAsync(RoleGroupCodes.Procurement, "PROCUREMENT", assign);
+        var tenderId = await AddTenderAsync(TenderStatus.Preparing, withProject: true, DateTime.UtcNow.AddDays(5), pm);
+
+        await Service().CreateDefaultPlanAsync(tenderId, 1, CancellationToken.None);
+
+        Assert.Equal(heads.Values, _requests.Select(request => request.LeadUserId));
+    }
+
+    [Fact]
     public async Task Department_WithoutASingleHeadOrAlreadyPlanned_IsSkippedWithAReason()
     {
         var assign = await SeedPermissionAsync();
-        await AddUserAsync(RoleGroupCodes.Crm, "CRM_MANAGER", assign);
-        await AddUserAsync(RoleGroupCodes.Design, "DESIGN_MANAGER", assign);
-        // Two people may assign work in Construction but none is its manager: nobody is guessed.
+        await AddHeadAsync(RoleGroupCodes.Crm, assign);
+        await AddHeadAsync(RoleGroupCodes.Design, assign);
+        // Two people may assign work in Construction but none is its head: nobody is guessed.
         await AddUserAsync(RoleGroupCodes.Construction, "PM", assign);
-        await AddUserAsync(RoleGroupCodes.Construction, "QS", assign);
-        await AddUserAsync(RoleGroupCodes.Procurement, "PROCUREMENT_MANAGER", assign);
+        await AddUserAsync(RoleGroupCodes.Construction, "SITE_COMMANDER", assign);
+        await AddHeadAsync(RoleGroupCodes.Procurement, assign);
         var tenderId = await AddTenderAsync(TenderStatus.Preparing, withProject: true, DateTime.UtcNow.AddDays(5));
         _packages.Setup(x => x.CreateAsync(It.Is<CreateDepartmentWorkPackageRequest>(r => r.DepartmentRoleGroupId == _groups[RoleGroupCodes.Procurement]),
                 It.IsAny<int>(), It.IsAny<CancellationToken>()))
@@ -92,9 +111,9 @@ public sealed class TenderPlanningServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task Department_WithoutManager_IsLedByTheProjectManager_WhenTheyBelongToIt()
+    public async Task Department_WithoutHead_IsLedByTheProjectManager_WhenTheyBelongToIt()
     {
-        // NICON: Construction (QS dự thầu) has no department manager role; the bid BOQ is prepared under the PM.
+        // Construction with no DEPT_HEAD yet: the bid BOQ is prepared under the PM (QT-02).
         var assign = await SeedPermissionAsync();
         var pm = await AddUserAsync(RoleGroupCodes.Construction, "PM", assign);
         await AddUserAsync(RoleGroupCodes.Construction, "LEGAL_OFFICER", assign);
@@ -112,7 +131,7 @@ public sealed class TenderPlanningServiceTests : IDisposable
     public async Task TenderWithoutProjectOrNoLongerPreparing_GetsNoPlan(bool withProject, TenderStatus status)
     {
         var assign = await SeedPermissionAsync();
-        await AddUserAsync(RoleGroupCodes.Crm, "CRM_MANAGER", assign);
+        await AddHeadAsync(RoleGroupCodes.Crm, assign);
         var tenderId = await AddTenderAsync(status, withProject, DateTime.UtcNow.AddDays(5));
 
         var result = await Service().CreateDefaultPlanAsync(tenderId, 1, CancellationToken.None);
@@ -148,6 +167,34 @@ public sealed class TenderPlanningServiceTests : IDisposable
             PhoneNumber = $"09{Random.Shared.Next(10000000, 99999999)}",
             Email = $"{roleCode.ToLowerInvariant()}@nicon.test",
             RoleEntityId = role.Id,
+            IsActive = true,
+        };
+        _db.Users.Add(user);
+        await _db.SaveChangesAsync();
+        return user.Id;
+    }
+
+    private async Task<int> AddHeadAsync(string groupCode, Permission permission)
+    {
+        var role = await _db.Roles.SingleOrDefaultAsync(r => r.Code == RbacRoleCodes.DepartmentHead);
+        if (role is null)
+        {
+            role = new Role { Code = RbacRoleCodes.DepartmentHead, Name = "Department Head", GrantsByDepartment = true };
+            _db.Roles.Add(role);
+            await _db.SaveChangesAsync();
+        }
+        _db.RolePermissions.Add(new RolePermission
+        {
+            RoleId = role.Id,
+            PermissionId = permission.Id,
+            RoleGroupId = _groups[groupCode],
+        });
+        var user = new ApplicationUser
+        {
+            PhoneNumber = $"09{Random.Shared.Next(10000000, 99999999)}",
+            Email = $"head.{groupCode.ToLowerInvariant()}@nicon.test",
+            RoleEntityId = role.Id,
+            DepartmentRoleGroupId = _groups[groupCode],
             IsActive = true,
         };
         _db.Users.Add(user);
