@@ -586,9 +586,9 @@
   {
     "key": "adminUsers.validation.department",
     "category": "adminUsers",
-    "vi": "Chọn phòng ban cho Trưởng bộ phận.",
-    "en": "Choose the department for the department head.",
-    "zh": "请为部门负责人选择部门。",
-    "ja": "部門長の部署を選択してください。"
+    "vi": "Phòng ban là bắt buộc với Trưởng bộ phận: chọn phòng người này phụ trách, ví dụ Cung ứng.",
+    "en": "Department is required for a department head: choose the department this person leads, for example Procurement.",
+    "zh": "部门负责人必须选择部门：请选择此人负责的部门，例如采购部。",
+    "ja": "部門長には部門の選択が必要です。この人が担当する部門を選んでください（例：調達）。"
   }
 ]

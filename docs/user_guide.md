@@ -1355,14 +1355,14 @@ Có 16 vai trò theo PRD v2 mục 4: 15 vai trò nghiệp vụ trong bảng trê
 | Tài chính | Như Kế toán, thêm duyệt điều chỉnh tài chính |
 | Hành chính nhân sự | Như Hành chính nhân sự |
 
-Trưởng bộ phận của mọi phòng còn xem được mọi dự án (chỉ xem), duyệt báo cáo ngày và giao việc trong nhóm công việc. Trong luồng duyệt (`/admin/workflows`), bước của Trưởng bộ phận chọn kèm phòng, ví dụ "Trưởng bộ phận · Cung ứng"; chỉ trưởng của phòng đó duyệt được bước ấy.
+Trưởng bộ phận của mọi phòng còn xem được mọi dự án, duyệt báo cáo ngày và giao việc trong nhóm công việc. Chỉ Trưởng bộ phận Kinh doanh sửa và xóa được dự án (như Trưởng phòng Kinh doanh trước đây); trưởng các phòng khác chỉ xem. Trong luồng duyệt (`/admin/workflows`), bước của Trưởng bộ phận chọn kèm phòng, ví dụ "Trưởng bộ phận · Cung ứng"; chỉ trưởng của phòng đó duyệt được bước ấy.
 
 **Chuyển sang 16 vai trò.** Lần khởi động đầu tiên sau bản cập nhật N-05, hệ thống tự chuyển người dùng và ghi từng thay đổi vào nhật ký khởi động:
 
-- `SALES_MANAGER`, `DESIGN_LEAD`, `PROCUREMENT_MANAGER` thành `DEPT_HEAD` của Kinh doanh, Thiết kế, Cung ứng. Các quyền quản trị viên đã thêm cho vai trò cũ được chép sang bộ quyền của phòng tương ứng. `CM_MANAGER` và `V_DESIGN_MANAGER`, nếu quản trị viên đã tạo, cũng được chuyển (Thi công, Thiết kế).
+- `SALES_MANAGER`, `DESIGN_LEAD`, `PROCUREMENT_MANAGER` thành `DEPT_HEAD` của Kinh doanh, Thiết kế, Cung ứng. Các quyền quản trị viên đã thêm cho vai trò cũ được chép sang bộ quyền của phòng tương ứng. `CM_MANAGER` và `V_DESIGN_MANAGER`, nếu quản trị viên đã tạo, cũng được chuyển (Thi công, Thiết kế). PRD v2 coi phó phòng là người được ủy quyền, nhưng hệ thống chưa có ủy quyền có thời hạn, nên phó phòng nhận đủ quyền của Trưởng bộ phận Thiết kế; nếu không muốn vậy, quản trị viên đổi lại vai trò của người đó.
 - `DESIGN` thành `ARCHITECT` và nhận quyền của Kiến trúc sư; `CIVIL_ENGINEER`, nếu có, thành `SITE_QAQC`.
 - `QS` thành `SITE_QS` nếu người đó đang là QS trong đội một dự án, còn lại thành `TENDER_QS`.
-- Bước duyệt đang lưu (luồng duyệt, báo giá và hợp đồng đang duyệt) đổi sang vai trò mới.
+- Bước duyệt đang lưu (luồng duyệt, báo giá và hợp đồng đang duyệt) đổi sang vai trò mới. Bước ghi `QS` thành `TENDER_QS`; nhật ký khởi động ghi rõ từng bước này để quản trị viên đổi sang `SITE_QS` nếu bước đó dành cho QS công trường.
 
 Sau khi chuyển, quản trị viên nên kiểm tra: người nào cần đổi giữa `SITE_QS` và `TENDER_QS`, ai là trưởng Thi công, Tài chính, Hành chính nhân sự (chưa ai được chuyển tự động vào ba phòng này), và các vai trò tự tạo khác vẫn giữ nguyên.
 

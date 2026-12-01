@@ -132,24 +132,32 @@ public static class RbacRoleConsolidation
     {
         var legacy = StepRoleMap.Keys.ToList();
         bool Mentions(string? json) => json is not null && legacy.Any(code => json.Contains($"\"{code}\"", StringComparison.OrdinalIgnoreCase));
+        // A step has no project team to tell site QS from tender QS, so QS becomes TENDER_QS; say so.
+        string QsNote(string? json) => json is not null &&
+            json.Contains($"\"{LegacyRbacRoleCodes.QuantitySurveyor}\"", StringComparison.OrdinalIgnoreCase)
+            ? $" A step that named {LegacyRbacRoleCodes.QuantitySurveyor} now names {RbacRoleCodes.TenderQs}; change it to {RbacRoleCodes.SiteQs} if it meant the site QS."
+            : "";
 
         foreach (var workflow in db.WorkflowConfigs.ToList().Where(w => Mentions(w.StepsJson)))
             if (RewriteSteps(workflow.StepsJson) is { } next)
             {
+                var note = QsNote(workflow.StepsJson);
                 workflow.StepsJson = next;
-                yield return $"Workflow {workflow.Module}/{workflow.Action}: approval steps renamed.";
+                yield return $"Workflow {workflow.Module}/{workflow.Action}: approval steps renamed.{note}";
             }
         foreach (var quote in db.Quotes.Where(q => q.ApprovalStepsJson != null).ToList().Where(q => Mentions(q.ApprovalStepsJson)))
             if (RewriteSteps(quote.ApprovalStepsJson) is { } next)
             {
+                var note = QsNote(quote.ApprovalStepsJson);
                 quote.ApprovalStepsJson = next;
-                yield return $"Quote {quote.Id}: approval steps renamed.";
+                yield return $"Quote {quote.Id}: approval steps renamed.{note}";
             }
         foreach (var contract in db.Contracts.Where(c => c.ReviewStepsJson != null).ToList().Where(c => Mentions(c.ReviewStepsJson)))
             if (RewriteSteps(contract.ReviewStepsJson) is { } next)
             {
+                var note = QsNote(contract.ReviewStepsJson);
                 contract.ReviewStepsJson = next;
-                yield return $"Contract {contract.Id}: review steps renamed.";
+                yield return $"Contract {contract.Id}: review steps renamed.{note}";
             }
     }
 

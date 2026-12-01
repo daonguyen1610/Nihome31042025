@@ -483,7 +483,7 @@ public class UserService(AppDbContext db, PasswordService passwordService, INoti
         if (departmentId is int id && await db.RoleGroups.AnyAsync(g => g.Id == id && g.IsActive)) return id;
         throw new UserServiceException(
             UserServiceError.DepartmentRequired,
-            "Choose the department this department head leads.");
+            "departmentId is required for a department head: choose the active department this person leads, for example Procurement.");
     }
 
     /// <summary>Refuses a change that would make more than <see cref="MaxActiveSuperAdmins"/> active Super Admins.</summary>

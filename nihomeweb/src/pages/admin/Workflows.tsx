@@ -26,12 +26,6 @@ import {
   type UpsertWorkflowConfigRequest,
 } from "@/services/adminApi";
 import { rbacApi, type RoleGroupResponse, type RoleResponse } from "@/services/rbacApi";
-
-/** A step names a role, or a department role with its department: "DEPT_HEAD:PROCUREMENT". */
-const splitRoleRef = (value: string): [string, string | null] => {
-  const at = value.indexOf(":");
-  return at < 0 ? [value, null] : [value.slice(0, at), value.slice(at + 1) || null];
-};
 import { usePermissions } from "@/hooks/usePermissions";
 import { ADMIN_PERMS } from "@/lib/adminPermissions";
 import { BulkActionBar } from "@/components/admin/BulkActionBar";
@@ -59,6 +53,13 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+
+/** A step names a role, or a department role with its department: "DEPT_HEAD:PROCUREMENT". */
+const splitRoleRef = (value: string): [string, string | null] => {
+  const text = value.trim();
+  const at = text.indexOf(":");
+  return at < 0 ? [text, null] : [text.slice(0, at).trim(), text.slice(at + 1).trim() || null];
+};
 
 // Same regex as the backend normalization: lowercase slug, digits, dash / dot.
 const IDENTIFIER_RE = /^[a-z0-9][a-z0-9._-]{0,58}[a-z0-9]$|^[a-z0-9]$/;

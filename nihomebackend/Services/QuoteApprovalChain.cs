@@ -104,10 +104,12 @@ public static class QuoteApprovalChain
                 DepartmentCode = u.Department != null && u.Department.IsActive ? u.Department.Code : null,
                 DepartmentLabelKey = u.Department != null && u.Department.IsActive ? u.Department.LabelKey : null,
             }).ToListAsync(ct);
+        var roleOf = (RoleReference reference) =>
+            roles.FirstOrDefault(item => string.Equals(item.Code, reference.RoleCode, StringComparison.OrdinalIgnoreCase));
         var matches = steps.Distinct().SelectMany(step =>
         {
             var reference = RoleReference.Parse(step.RoleCode);
-            var role = roles.FirstOrDefault(item => string.Equals(item.Code, reference.RoleCode, StringComparison.OrdinalIgnoreCase));
+            var role = roleOf(reference);
             return role is null
                 ? []
                 : users.Where(user => user.RoleId == role.Id && reference.Matches(role.Code, user.DepartmentCode))
@@ -117,8 +119,7 @@ public static class QuoteApprovalChain
             matches.Select(match => (match.User.Id, match.Step)).Distinct().ToList(), permissionCodes, ct);
         return steps.Select(step =>
         {
-            var reference = RoleReference.Parse(step.RoleCode);
-            var role = roles.FirstOrDefault(item => string.Equals(item.Code, reference.RoleCode, StringComparison.OrdinalIgnoreCase));
+            var role = roleOf(RoleReference.Parse(step.RoleCode));
             var people = matches.Where(match => match.Step == step.RoleCode && canDecide.Contains((match.User.Id, step.RoleCode)))
                 .Select(match => new QuoteApprovalCandidateResponse(match.User.Id, match.User.FullName ?? match.User.Email,
                     match.User.Email, step.RoleCode, match.Role.Name, match.Role.LabelKey,
