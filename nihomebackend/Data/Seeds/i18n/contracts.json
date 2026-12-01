@@ -3029,5 +3029,13 @@
     "en": "Waiting for client acceptance of {stage} (BB-02)",
     "zh": "等待客户验收{stage} (BB-02)",
     "ja": "{stage}の顧客検収待ち (BB-02)"
+  },
+  {
+    "key": "contracts.review.error.required",
+    "category": "contracts",
+    "vi": "Hợp đồng bán ra phải được xem xét và duyệt trước khi ký. Gửi xem xét ở khung Xem xét nội bộ, chờ các bước duyệt xong, rồi chuyển sang Đã ký.",
+    "en": "A sale contract must be reviewed and approved before it is signed. Send it for review in the Internal review panel, wait until every step approves, then mark it Signed.",
+    "zh": "销售合同在签署前必须经过审查和批准。请在内部审查面板中提交审查，待所有步骤批准后再标记为已签署。",
+    "ja": "販売契約は署名前に審査と承認が必要です。社内審査パネルから審査に出し、すべての段階が承認されてから署名済みにしてください。"
   }
 ]
