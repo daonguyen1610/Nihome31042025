@@ -1319,7 +1319,7 @@ Quyền gắn với vai trò; mỗi vai trò là một bộ quyền quản trị
 |---|---|
 | `USER` | Tài khoản đăng ký mặc định; chỉ xem và sửa hồ sơ của mình |
 | `ADMIN` | Gần như mọi quyền. Xem được người dùng và nhật ký nhưng không tạo/sửa/khóa người dùng, không đổi cấu hình lưu nhật ký, không xóa vĩnh viễn hồ sơ thiết kế không đạt |
-| `SUPER_ADMIN` | Toàn bộ quyền. Không tự đổi vai trò, tự khóa mình, hay gỡ SUPER_ADMIN đang hoạt động cuối cùng |
+| `SUPER_ADMIN` | Toàn bộ quyền. Không tự đổi vai trò, tự khóa mình, hay gỡ SUPER_ADMIN đang hoạt động cuối cùng. Hệ thống có tối đa 2 SUPER_ADMIN đang hoạt động (NICON N-05); muốn thêm người thì đổi vai trò hoặc khóa một SUPER_ADMIN khác trước |
 
 ### 4.2 Vai trò nghiệp vụ
 
@@ -1353,6 +1353,8 @@ Trong **Quản lý vai trò**, quản trị viên:
 - Xem vai trò theo nhóm, tìm vai trò và quyền, so sánh nhiều vai trò trên ma trận. Vai trò hệ thống chỉ xem.
 - Tạo, sửa, xóa vai trò không phải hệ thống. Khi tạo có thể chép bộ quyền mẫu của nhóm làm điểm bắt đầu; sửa bộ quyền mẫu sau đó không đổi các vai trò đã tạo. Không ai cấp được quyền mình không có.
 - Đổi tên hiển thị của vai trò; mã vai trò và quyền giữ nguyên.
+- Bấm **Xuất ma trận quyền** để tải file Excel: mỗi quyền một dòng, mỗi vai trò một cột, kèm sheet danh sách vai trò, phòng ban và số người dùng.
+- Vai trò giữ bộ quyền theo từng phòng (Trưởng bộ phận) hiện thêm ô **Phòng của Trưởng bộ phận**: chọn phòng để xem và sửa bộ quyền của phòng đó. Người mang vai trò này chỉ nhận bộ quyền của phòng mình.
 - Tạo nhóm phòng ban với mã cố định và tên 4 ngôn ngữ. Xóa nhóm phải xem trước ảnh hưởng và gõ mã; bị chặn khi còn vai trò, người dùng thuộc phòng, nhóm công việc, công việc hay bộ quyền liên kết. 6 nhóm có sẵn không xóa được.
 
 Mỗi người dùng có một phòng ban. Vai trò thuộc một nhóm thì phòng ban tự theo nhóm đó (đổi vai trò hoặc chuyển vai trò sang nhóm khác thì phòng ban đổi theo). Vai trò không thuộc nhóm nào thì người dùng không thuộc phòng ban nào.

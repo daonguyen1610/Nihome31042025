@@ -550,5 +550,13 @@
     "en": "Manage project categories",
     "zh": "管理项目分类",
     "ja": "プロジェクトカテゴリ管理"
+  },
+  {
+    "key": "adminUsers.error.tooManySuperAdmins",
+    "category": "admin-users",
+    "vi": "Hệ thống chỉ cho tối đa {max} Super Admin đang hoạt động. Hãy đổi vai trò hoặc khóa một Super Admin khác trước.",
+    "en": "At most {max} active Super Admin accounts are allowed. Change the role of another Super Admin or lock that account first.",
+    "zh": "最多只能有 {max} 个活跃的超级管理员。请先更改另一位超级管理员的角色或锁定其账户。",
+    "ja": "有効なスーパー管理者は最大 {max} 人までです。先に別のスーパー管理者の役割を変更するか、アカウントをロックしてください。"
   }
 ]
