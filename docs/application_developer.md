@@ -454,7 +454,7 @@ thiết kế/thi công chỉ seed ở môi trường `Development`
   `GET /contracts/{id}/review-chain`, `POST /contracts/{id}/review/{submit|approve|reject}`;
   người duyệt cần `crm.contracts.view` và đúng vai trò của bước; migration
   `AddContractReview`, `Down` đưa UnderReview/Approved về Draft); các luồng khác là cấu hình tham chiếu. Mặc định
-  `quotes|approve` là một bước `PROCUREMENT_MANAGER`. Migration `AlignQuoteApprovalWorkflow` sửa chuỗi cũ (Sales
+  `quotes|approve` là một bước `DEPT_HEAD:PROCUREMENT` (trước N-05 là `PROCUREMENT_MANAGER`). Migration `AlignQuoteApprovalWorkflow` sửa chuỗi cũ (Sales
   Manager → BGĐ) và ghi chú mẫu thông báo trên DB đang chạy, chỉ khi admin chưa sửa; `Down`
   khôi phục. Một dòng chỉ được coi là "chưa sửa" khi mô tả khớp và từng bước (tên, vai trò,
   thời hạn, "cần tất cả", đọc bằng `OPENJSON`) đúng bản mặc định; `Down` dùng cùng cách so
@@ -660,6 +660,29 @@ Các module bên dưới chỉ ghi phần khác biệt; mặc định áp dụng
   trò theo phòng, bị từ chối với vai trò khác). Seed khai báo
   `"grantsByDepartment": true` ở `businessRoles` và
   `rolePermissions.<ROLE>.departments.<GROUP_CODE>` gồm `patterns`/`deny`.
+- **Tham chiếu vai trò kèm phòng (`RoleReference`).** Nơi lưu mã vai trò của một bước
+  duyệt (`WorkflowConfigs.StepsJson`, `Quotes.ApprovalStepsJson`,
+  `Contracts.ReviewStepsJson`) ghi Trưởng bộ phận dạng `CODE:GROUP`, ví dụ
+  `DEPT_HEAD:PROCUREMENT`; mã không có dấu hai chấm giữ nghĩa cũ. Dùng
+  `RoleReference.Parse(...).Matches(roleCode, departmentCode)` khi so người dùng với bước,
+  và lọc ứng viên theo cả `RoleEntity.Code` lẫn `Department.Code`. `WorkflowConfigService`
+  từ chối bước có phòng khi vai trò không theo phòng, bước Trưởng bộ phận thiếu phòng hoặc
+  phòng không tồn tại (`WORKFLOW_STEP_DEPARTMENT_INVALID`). `UserService` bắt buộc
+  `departmentId` khi vai trò theo phòng (`USER_DEPARTMENT_REQUIRED`), giữ phòng hiện tại
+  khi sửa mà không chọn phòng mới, và đánh dấu `DepartmentRoleGroupId` là modified để
+  `AppDbContext` không xoá phòng (vai trò không có nhóm). Đổi phòng thu hồi refresh token
+  như đổi vai trò.
+- **Chuyển sang 16 vai trò (`RbacRoleConsolidation`).** `RbacSeeder.Seed` gọi
+  `RbacRoleConsolidation.Apply` mỗi lần khởi động, sau khi seed nhóm vai trò; không còn vai
+  trò cũ thì không làm gì. Trưởng phòng cũ (`SALES_MANAGER`, `DESIGN_LEAD`,
+  `PROCUREMENT_MANAGER`, và `CM_MANAGER`, `V_DESIGN_MANAGER` nếu có) được chép các dòng
+  `role_permissions` không gắn phòng sang `DEPT_HEAD` với `RoleGroupId` của phòng đó, rồi
+  người dùng được chuyển (vai trò và phòng). `DESIGN` thành `ARCHITECT`,
+  `CIVIL_ENGINEER` thành `SITE_QAQC`. `QS` thành `SITE_QS` khi người đó có vai trò đội
+  `QuantitySurveyor` đang hiệu lực trong một dự án, còn lại `TENDER_QS`. `StepRoleMap`
+  đổi mã trong ba cột bước duyệt nêu trên (thuộc tính `approverRoleCode` hoặc `roleCode`).
+  Vai trò cũ bị xoá; mỗi thay đổi ghi một dòng log `NihomeBackend.Data.RbacSeeder`. Mã cũ
+  nằm trong `LegacyRbacRoleCodes`, chỉ dùng cho bước chuyển này.
 - **Xuất ma trận quyền (N-05).** `GET /api/admin/rbac/permission-matrix/export`
   (`rbac.roles.view`, `RbacMatrixExporter`) trả Excel: sheet 1 mỗi quyền một dòng,
   đánh số theo phân hệ như trang Quản lý vai trò, mỗi vai trò một cột, vai trò theo
@@ -1023,7 +1046,7 @@ tạo kèm giá cũ vẫn giữ cho tích hợp và test lịch sử. Sales khô
 Opportunity của owner khác. Gửi lại `Idempotency-Key` trả response tạo ban đầu.
 
 Duyệt nội bộ theo luồng `quotes|approve` ở `/admin/workflows` (`QuoteApprovalChain`; không
-có luồng đang bật thì một bước `PROCUREMENT_MANAGER`, theo ghi chú 30/10/2026 và xác nhận
+có luồng đang bật thì một bước `DEPT_HEAD:PROCUREMENT`, `QuoteApprovalChain.DefaultApproverRole`, theo ghi chú 30/10/2026 và xác nhận
 31/10/2026):
 
 - `approval-chain` trả từng bước với user đang hoạt động có role của bước, có
@@ -1035,7 +1058,7 @@ có luồng đang bật thì một bước `PROCUREMENT_MANAGER`, theo ghi chú 
   chuỗi vào `Quote.ApprovalStepsJson` + `ApprovalStepIndex` (tên, role, hạn giờ, người
   duyệt, lúc bắt đầu/quyết định). Đổi luồng sau đó không đổi chuỗi đã ghim. Báo giá chờ
   duyệt trước migration `AddQuoteApprovalChain` có cột rỗng: một bước, role
-  `PROCUREMENT_MANAGER`.
+  `DEPT_HEAD:PROCUREMENT`.
 - `approve` của bước chưa cuối giữ `PendingApproval`, ghi `DecidedAt`, chuyển
   `ApprovalApproverUserId` sang người bước sau và xếp hàng email yêu cầu cho họ trong cùng
   lần lưu (thông báo in-app qua `quote.approval-requested`), nhật ký ghi `ApproveStep`;
@@ -2316,9 +2339,9 @@ chỉnh); việc được giao từng review vẫn quyết định quyền truy 
 **Bộ hồ sơ thiết kế không xoá được** (Góp ý lập trình v2, mục 7 và N-03). Hồ sơ không
 tiếp tục (khách dừng, trượt thầu) được đóng bằng `POST /api/design-projects/{id}/close`
 với `reason` (bắt buộc, tối đa 1.000 ký tự), quyền `design.projects.close`. Mặc định cấp
-cho `DESIGN_LEAD` (vai trò trưởng bộ phận theo PRD v2, mục 4) và quản trị viên;
+cho `DEPT_HEAD` phòng Thiết kế (PRD v2, mục 4) và quản trị viên;
 `DESIGN_MANAGER` không có. Đây là ngoại lệ duy nhất của quy tắc `DESIGN_MANAGER` bao gồm
-mọi quyền của `DESIGN_LEAD`. Hồ sơ đóng có `Status=Cancelled`, lưu lý do, người và thời
+mọi quyền thiết kế của bộ quyền `DEPT_HEAD` phòng Thiết kế. Hồ sơ đóng có `Status=Cancelled`, lưu lý do, người và thời
 điểm đóng; chỉ xem được với mọi người kể cả quản trị viên, không mở lại. Form sửa không
 đặt được `Cancelled`. Phạm vi này chưa gồm các nút xoá khác trong N-03 (báo giá, cơ hội,
 dự án) và xoá bản ghi con bên dưới. Xoá vĩnh viễn Operational Project vẫn theo mục 7.
@@ -2470,7 +2493,7 @@ Menu Thi công chia theo vai trò; mỗi màn thuộc đúng một mục menu.
 | `POST /export` | `…create` | `IRfiRegisterExportService`: sổ TC-CB-M16 (xlsx, 8 cột TC-M16, ngày theo múi giờ ADMIN), lưu qua `IProjectDocumentService.UploadAsync` với category `ConstructionPreparation` (Drive `05_ThiCong/01_ChuanBi`) rồi trả file |
 
 `POST /` với `RouteToDesignHead = true` (Góp ý v2 §7 câu 3) giao RFI cho TBP Thiết kế, tức người dùng
-duy nhất đang hoạt động thuộc phòng `DESIGN` có vai trò `*_MANAGER` (`/responders` trả `DesignHead`,
+duy nhất đang hoạt động có vai trò `DEPT_HEAD` và phòng `DESIGN` (trước N-05 là vai trò `*_MANAGER` của phòng; `/responders` trả `DesignHead`,
 `null` khi không có hoặc có nhiều hơn một người), và đặt `AwaitingAssignment`. Khi cờ này bật thì không
 trả lời được. Hàng chờ ở route `/api/rfi-queue` (`construction.rfis.view`, lọc theo người được giao):
 `GET /` danh sách, `GET /designers` người phòng Thiết kế, `POST /{id}/assign` (idempotency, rowVersion)
@@ -2478,7 +2501,7 @@ chuyển cho một người phòng Thiết kế. Người đó chưa xem đượ
 chức danh (KTS, kết cấu, MEP; còn lại là Observer) qua `AddMemberAsync(..., callerAuthorized: true)`.
 Thông báo `construction.rfi.queued` báo cho TBP, link tới `/admin/construction/rfis/queue`.
 
-Thiết kế (DESIGN, DESIGN_LEAD, DESIGN_MANAGER, KTS, kỹ sư MEP/kết cấu) có `view` để trả lời.
+Thiết kế (`DEPT_HEAD` phòng Thiết kế, DESIGN_MANAGER, KTS, kỹ sư MEP/kết cấu) có `view` để trả lời.
 Mỗi lần hỏi/đáp là một `RfiEntry` (`Question`, `Answer`, `FollowUp`). Thông báo InApp
 `construction.rfi.assigned` (lập, hỏi lại → người thực hiện) và `construction.rfi.answered`
 (trả lời → người lập); lỗi gửi thông báo chỉ ghi log, không huỷ thao tác.
@@ -3202,8 +3225,8 @@ có hai RFQ, BOQ điện đã duyệt, vendor và báo giá cạnh tranh. Tên h
 `[SAMPLE_DP]`), bản ghi con chỉ gắn vào dự án mẫu có marker. KPI seed chỉ là định nghĩa,
 không phải kết quả. Seed idempotent: chạy lại giữ số dòng và nội dung/trạng thái/quan hệ
 admin đã sửa; thu nhỏ manifest không xoá dòng đã seed; backfill chỉ điền quan hệ còn thiếu
-(Sales thuộc user SALE, dự án và thi công ưu tiên PM, tài liệu thiết kế ưu tiên DESIGN_LEAD
-rồi DESIGN, pháp lý ưu tiên LEGAL_OFFICER). Khi có web root, seed tạo PDF giữ chỗ dưới
+(Sales thuộc user SALE, dự án và thi công ưu tiên PM, tài liệu thiết kế ưu tiên `DEPT_HEAD` phòng Thiết kế
+rồi ARCHITECT, pháp lý ưu tiên LEGAL_OFFICER). Khi có web root, seed tạo PDF giữ chỗ dưới
 `wwwroot/files/capability/`, `files/contracts/`, `files/asbuilt/`. Mọi tên, số điện thoại,
 email trong dữ liệu mẫu là giả.
 
