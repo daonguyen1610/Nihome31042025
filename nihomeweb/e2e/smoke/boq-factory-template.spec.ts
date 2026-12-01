@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { expect, test, TEST_USERS } from "../fixtures/auth";
-import { uploadSignedContractScan } from "../fixtures/contracts";
+import { approveContractReview, uploadSignedContractScan } from "../fixtures/contracts";
 import { createOwnCustomer } from "../fixtures/designProjects";
 import { fillWorkbook, xlsxType } from "../fixtures/projectBoq";
 
@@ -41,7 +41,10 @@ test("a filled factory BOQ is read from its own sheet and adds up to the sheet t
   await uploadSignedContractScan(api, headers, contract.id);
   const signed = await api.post(`/api/contracts/${contract.id}/transition`, {
     headers,
-    data: { newStatus: "Signed", rowVersion: contract.rowVersion },
+    data: {
+      newStatus: "Signed",
+      rowVersion: await approveContractReview(api, headers, contract.id),
+    },
   });
   expect(signed.status(), await signed.text()).toBe(200);
 

@@ -1,14 +1,18 @@
 import { expect, test, TEST_USERS } from "../fixtures/auth";
+import { approveContractReview } from "../fixtures/contracts";
 import { createOwnCustomer } from "../fixtures/designProjects";
 import { hardDeleteBusinessRoot } from "../fixtures/hardDelete";
 
-test("signing without a scan opens Documents and preserves the draft in every language", async ({
+test("signing without a scan opens Documents and keeps the approved contract in every language", async ({
   api,
   page,
   loginAs,
   loginInBrowserAs,
 }, testInfo) => {
   const headers = { Authorization: `Bearer ${await loginAs(TEST_USERS.salesManager)}` };
+  // The super admin owns the contract and sends it for review, so the head of Kinh doanh can
+  // approve the "Trưởng bộ phận Kinh doanh" step (the chain leaves out the owner).
+  const adminHeaders = { Authorization: `Bearer ${await loginAs(TEST_USERS.superAdmin)}` };
   const customerId = await createOwnCustomer(api, headers, "NICON – Hồ sơ ký hợp đồng thiết kế");
   let projectId: number | undefined;
   let contractId: number | undefined;
@@ -20,7 +24,7 @@ test("signing without a scan opens Documents and preserves the draft in every la
     expect(project.status(), await project.text()).toBe(201);
     projectId = (await project.json()).id;
     const created = await api.post("/api/contracts", {
-      headers,
+      headers: adminHeaders,
       data: {
         customerId,
         operationalProjectId: projectId,
@@ -32,6 +36,8 @@ test("signing without a scan opens Documents and preserves the draft in every la
     });
     expect(created.status(), await created.text()).toBe(201);
     contractId = (await created.json()).id;
+    // A sale contract is signed only after the internal review approves it.
+    await approveContractReview(api, adminHeaders, contractId!);
     await loginInBrowserAs(page, TEST_USERS.salesManager);
     await page.goto("/");
     for (const scenario of [
@@ -82,13 +88,13 @@ test("signing without a scan opens Documents and preserves the draft in every la
       );
       const current = await api.get(`/api/contracts/${contractId}`, { headers });
       expect(current.ok()).toBe(true);
-      expect((await current.json()).status).toBe("Draft");
+      expect((await current.json()).status).toBe("Approved");
       await page.screenshot({
         path: testInfo.outputPath(`scan-required-${scenario.language}.png`),
       });
     }
   } finally {
-    if (contractId) await hardDeleteBusinessRoot(api, headers, `/api/contracts/${contractId}`);
+    if (contractId) await hardDeleteBusinessRoot(api, adminHeaders, `/api/contracts/${contractId}`);
     if (projectId)
       await hardDeleteBusinessRoot(api, headers, `/api/operational-projects/${projectId}`);
     await hardDeleteBusinessRoot(api, headers, `/api/customers/${customerId}`);
