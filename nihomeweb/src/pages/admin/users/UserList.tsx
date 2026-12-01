@@ -21,7 +21,7 @@ import { cn } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
 import { useBulkSelection } from "@/hooks/useBulkSelection";
 import { useI18n, translateError } from "@/lib/i18n";
-import { extractApiError } from "@/lib/apiError";
+import { codedErrorMessage, extractApiError } from "@/lib/apiError";
 import {
   adminApi,
   type CreateUserRequest,
@@ -42,7 +42,10 @@ const ROLE_STYLES: Record<string, string> = {
   USER: "border-border bg-muted text-foreground",
 };
 
-const getErrorMessage = (error: unknown, t: (key: string) => string) => {
+const getErrorMessage = (
+  error: unknown,
+  t: (key: string, params?: Record<string, string | number>) => string,
+) => {
   if (
     typeof error === "object" &&
     error !== null &&
@@ -61,6 +64,8 @@ const getErrorMessage = (error: unknown, t: (key: string) => string) => {
     };
     if (data.code === "PEOPLE_DEPARTMENT_FILTER_INVALID" || data.errors?.departmentId)
       return t("people.invalidDepartment");
+    const coded = codedErrorMessage(data, t);
+    if (coded) return coded;
     if (typeof data.detail === "string") return data.detail;
     if (typeof data.message === "string") return data.message;
   }

@@ -647,6 +647,28 @@ Các module bên dưới chỉ ghi phần khác biệt; mặc định áp dụng
   `PermissionService.GetForUserAsync` mở thành mọi `{module}.*.view` đang hoạt
   động của phân hệ (không gồm `view.all`, không quyền ghi). Bộ lọc chỉ theo vai
   trò `FilterByRolePermission(s)Async` không mở rộng các mã này.
+- **Quyền theo phòng ban (N-05).** Vai trò có `roles.GrantsByDepartment` (Trưởng
+  bộ phận, PRD v2 mục 4) giữ một bộ quyền cho mỗi phòng: dòng `role_permissions`
+  có `RoleGroupId`. Dòng có `RoleGroupId` chỉ áp cho người dùng có
+  `DepartmentRoleGroupId` trùng; dòng `RoleGroupId = null` áp cho mọi người mang
+  vai trò. `PermissionService.GetForUserAsync`, `FilterByRolePermission(s)Async`
+  và mọi truy vấn tìm người duyệt dạng `user.RoleEntity.RolePermissions.Any(...)`
+  phải giữ điều kiện này. Index unique `(RoleId, PermissionId, RoleGroupId)` dùng
+  `HasFilter(null)`; khoá ngoại sang `role_groups` không cascade, nên xoá phòng ban
+  tự xoá các dòng này trong `RoleService`. API ma trận:
+  `GET/PUT /api/admin/rbac/roles/{id}/permissions?roleGroupId=` (bắt buộc với vai
+  trò theo phòng, bị từ chối với vai trò khác). Seed khai báo
+  `"grantsByDepartment": true` ở `businessRoles` và
+  `rolePermissions.<ROLE>.departments.<GROUP_CODE>` gồm `patterns`/`deny`.
+- **Xuất ma trận quyền (N-05).** `GET /api/admin/rbac/permission-matrix/export`
+  (`rbac.roles.view`, `RbacMatrixExporter`) trả Excel: sheet 1 mỗi quyền một dòng,
+  đánh số theo phân hệ như trang Quản lý vai trò, mỗi vai trò một cột, vai trò theo
+  phòng một cột cho mỗi phòng; sheet 2 liệt kê vai trò, phòng và số người dùng đang
+  hoạt động. Nhãn theo ngôn ngữ `X-Nihome-Lang`.
+- **Tối đa 2 Super Admin (N-05).** `UserService` từ chối (`TooManySuperAdmins`,
+  `400`) khi tạo, đổi vai trò hoặc mở khoá làm số `SUPER_ADMIN` đang hoạt động vượt
+  `UserService.MaxActiveSuperAdmins` (2). Đây là chính sách an toàn theo Góp ý v2,
+  không phải cấu hình nghiệp vụ.
 - **Tách người làm và người duyệt.** Người tạo/trình không tự duyệt bản ghi của
   mình; server kiểm, UI chỉ ẩn nút.
 - **Từ chối không để lại dấu vết.** Thao tác bị từ chối không đổi bản ghi gốc,

@@ -321,4 +321,34 @@ public class UsersControllerTests : IntegrationTestBase
         impact.GetProperty("canDelete").GetBoolean().Should().BeFalse();
         impact.ToString().Should().Contain("roleGroups.users");
     }
+
+    [Fact]
+    public async Task Create_RefusesMoreThanTwoActiveSuperAdmins()
+    {
+        // NICON N-05: at most two Super Admin accounts. The seeded Super Admin is the first.
+        await AuthTestHelper.AuthenticateAsync(Client, AuthTestHelper.LoginAsSuperAdminAsync);
+        var second = await Client.PostAsJsonAsync("/api/users", new
+        {
+            phoneNumber = "0900007001",
+            fullName = "Quản trị hệ thống 2",
+            email = "quantri2@nicon.vn",
+            password = "P@ssword1",
+            role = "SUPER_ADMIN",
+        });
+        second.IsSuccessStatusCode.Should().BeTrue(await second.Content.ReadAsStringAsync());
+
+        var third = await Client.PostAsJsonAsync("/api/users", new
+        {
+            phoneNumber = "0900007002",
+            fullName = "Quản trị hệ thống 3",
+            email = "quantri3@nicon.vn",
+            password = "P@ssword1",
+            role = "SUPER_ADMIN",
+        });
+
+        third.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        var problem = System.Text.Json.JsonDocument.Parse(await third.Content.ReadAsStringAsync()).RootElement;
+        problem.GetProperty("code").GetString().Should().Be("USER_TOO_MANY_SUPER_ADMINS");
+        problem.GetProperty("params").GetProperty("max").GetInt32().Should().Be(2);
+    }
 }

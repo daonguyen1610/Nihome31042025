@@ -14,6 +14,7 @@ public enum UserServiceError
     InvalidRole,
     SelfActionNotAllowed,
     LastSuperAdmin,
+    TooManySuperAdmins,
 }
 
 public class UserServiceException(UserServiceError error, string message) : InvalidOperationException(message)
@@ -23,6 +24,8 @@ public class UserServiceException(UserServiceError error, string message) : Inva
 
 public class UserService(AppDbContext db, PasswordService passwordService, INotificationService notifications, RefreshTokenService refreshTokenService)
 {
+    /// <summary>NICON N-05 (Góp ý v2): at most two active Super Admin accounts, used only for setup.</summary>
+    public const int MaxActiveSuperAdmins = 2;
     private const int DefaultTake = 20;
     private const int MaxTake = 100;
 
@@ -176,6 +179,8 @@ public class UserService(AppDbContext db, PasswordService passwordService, INoti
         }
 
         var resolved = await ResolveRoleAsync(req.Role);
+        if (resolved.RoleEntity?.Code == SystemRoleCodes.SuperAdmin || resolved.MirrorEnum == UserRole.SUPER_ADMIN)
+            await EnsureSuperAdminSeatAsync(excludeUserId: null, resolved.RoleEntity?.Id);
 
         var user = new ApplicationUser
         {
@@ -424,6 +429,9 @@ public class UserService(AppDbContext db, PasswordService passwordService, INoti
         var isCurrentlySuperAdmin = IsSuperAdmin(user.RoleEntityId, user.Role, superAdminRoleId);
         var willBeSuperAdmin = IsSuperAdmin(nextRoleEntityId, nextMirrorEnum, superAdminRoleId);
 
+        if (willBeSuperAdmin && nextIsActive && !(isCurrentlySuperAdmin && user.IsActive))
+            await EnsureSuperAdminSeatAsync(user.Id, superAdminRoleId);
+
         if (isCurrentlySuperAdmin && user.IsActive && (!nextIsActive || !willBeSuperAdmin))
         {
             // Count *other* active super admins. Matches either the RBAC FK or the
@@ -444,6 +452,20 @@ public class UserService(AppDbContext db, PasswordService passwordService, INoti
                     "At least one active SUPER_ADMIN account is required.");
             }
         }
+    }
+
+    /// <summary>Refuses a change that would make more than <see cref="MaxActiveSuperAdmins"/> active Super Admins.</summary>
+    private async Task EnsureSuperAdminSeatAsync(int? excludeUserId, int? superAdminRoleId)
+    {
+        var active = db.Users.AsNoTracking().Where(u => u.IsActive && u.Id != excludeUserId);
+        var count = superAdminRoleId.HasValue
+            ? await active.CountAsync(u => u.RoleEntityId == superAdminRoleId.Value ||
+                (u.RoleEntityId == null && u.Role == UserRole.SUPER_ADMIN))
+            : await active.CountAsync(u => u.RoleEntityId == null && u.Role == UserRole.SUPER_ADMIN);
+        if (count >= MaxActiveSuperAdmins)
+            throw new UserServiceException(
+                UserServiceError.TooManySuperAdmins,
+                $"At most {MaxActiveSuperAdmins} active SUPER_ADMIN accounts are allowed. Change the role of another SUPER_ADMIN or lock that account first.");
     }
 
     private static bool IsSuperAdmin(int? roleEntityId, UserRole mirrorEnum, int? superAdminRoleId)

@@ -91,6 +91,11 @@ public sealed class GlobalExceptionHandler(
         {
             problem.Extensions["code"] = "idempotency_key_conflict";
         }
+        else if (exception is UserServiceException { Error: UserServiceError.TooManySuperAdmins })
+        {
+            problem.Extensions["code"] = "USER_TOO_MANY_SUPER_ADMINS";
+            problem.Extensions["params"] = new Dictionary<string, object> { ["max"] = UserService.MaxActiveSuperAdmins };
+        }
 
         // Only echo the raw exception message in Development to avoid leaking
         // internals (e.g. SQL fragments) to clients in production.

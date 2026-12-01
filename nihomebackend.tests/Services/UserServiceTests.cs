@@ -317,6 +317,59 @@ public class UserServiceTests : IDisposable
         Assert.True(ok);
     }
 
+    // -------------------- Super Admin limit (NICON N-05) --------------------
+
+    [Fact]
+    public async Task CreateAsync_RefusesAThirdActiveSuperAdmin()
+    {
+        await SeedRole(SystemRoleCodes.SuperAdmin, "Super Admin");
+        await SeedUser("0900003001", "Quản trị 1", UserRole.SUPER_ADMIN);
+        await SeedUser("0900003002", "Quản trị 2", UserRole.SUPER_ADMIN);
+
+        var ex = await Assert.ThrowsAsync<UserServiceException>(() => _sut.CreateAsync(new CreateUserRequest
+        {
+            PhoneNumber = "0900003003",
+            FullName = "Quản trị 3",
+            Email = "quantri3@nicon.vn",
+            Password = "Admin@123",
+            Role = SystemRoleCodes.SuperAdmin,
+        }));
+
+        Assert.Equal(UserServiceError.TooManySuperAdmins, ex.Error);
+        Assert.False(_db.Users.Any(u => u.PhoneNumber == "0900003003"));
+    }
+
+    [Fact]
+    public async Task UpdateAsync_AllowsASecondSuperAdmin_ButNotAThird()
+    {
+        var saRole = await SeedRole(SystemRoleCodes.SuperAdmin, "Super Admin");
+        await SeedRole("USER", "User");
+        var actor = await SeedUser("0900003011", "Quản trị 1", UserRole.SUPER_ADMIN, roleEntityId: saRole.Id);
+        var second = await SeedUser("0900003012", "Kỹ sư IT", UserRole.USER);
+        var third = await SeedUser("0900003013", "Nhân viên", UserRole.USER);
+
+        var promoted = await _sut.UpdateAsync(second.Id, new UpdateUserRequest { Role = SystemRoleCodes.SuperAdmin }, actor.Id);
+        var ex = await Assert.ThrowsAsync<UserServiceException>(() =>
+            _sut.UpdateAsync(third.Id, new UpdateUserRequest { Role = SystemRoleCodes.SuperAdmin }, actor.Id));
+
+        Assert.Equal(SystemRoleCodes.SuperAdmin, promoted!.Role);
+        Assert.Equal(UserServiceError.TooManySuperAdmins, ex.Error);
+    }
+
+    [Fact]
+    public async Task ToggleActiveAsync_RefusesToUnlockASuperAdminWhenTwoAreActive()
+    {
+        var saRole = await SeedRole(SystemRoleCodes.SuperAdmin, "Super Admin");
+        var actor = await SeedUser("0900003021", "Quản trị 1", UserRole.SUPER_ADMIN, roleEntityId: saRole.Id);
+        await SeedUser("0900003022", "Quản trị 2", UserRole.SUPER_ADMIN, roleEntityId: saRole.Id);
+        var locked = await SeedUser("0900003023", "Quản trị cũ", UserRole.SUPER_ADMIN, isActive: false, roleEntityId: saRole.Id);
+
+        var ex = await Assert.ThrowsAsync<UserServiceException>(() => _sut.ToggleActiveAsync(locked.Id, actor.Id));
+
+        Assert.Equal(UserServiceError.TooManySuperAdmins, ex.Error);
+        Assert.False(_db.Users.Single(u => u.Id == locked.Id).IsActive);
+    }
+
     // -------------------- Hard Delete --------------------
 
     [Fact]

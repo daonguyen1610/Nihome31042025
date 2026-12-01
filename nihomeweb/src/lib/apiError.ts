@@ -50,6 +50,7 @@ const CODED_ERRORS: Record<string, string> = {
   DAILY_REPORT_NO_DEPARTMENT: "dailyReport.error.noDepartment",
   DAILY_REPORT_REVIEWED: "dailyReport.error.reviewed",
   DAILY_REPORT_OWN_REVIEW: "dailyReport.error.ownReview",
+  USER_TOO_MANY_SUPER_ADMINS: "adminUsers.error.tooManySuperAdmins",
 };
 
 /** The localized message for a coded business error, or null when the code is not one of them. */
