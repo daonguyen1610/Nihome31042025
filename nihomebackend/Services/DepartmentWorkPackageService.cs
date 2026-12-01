@@ -187,6 +187,7 @@ public sealed partial class DepartmentWorkPackageService(
                 RoleLabelKey = item.RoleEntity.LabelKey,
                 DepartmentLabelKey = item.Department!.LabelKey,
                 CanLead = item.RoleEntity.RolePermissions.Any(rolePermission =>
+                    (rolePermission.RoleGroupId == null || rolePermission.RoleGroupId == item.DepartmentRoleGroupId) &&
                     rolePermission.Permission.IsActive &&
                     rolePermission.Permission.Module == "work.packages" &&
                     rolePermission.Permission.Action == "assign"),
@@ -1373,6 +1374,7 @@ public sealed partial class DepartmentWorkPackageService(
         var canLead = await db.Users.AsNoTracking().AnyAsync(item =>
             item.Id == userId && item.IsActive && item.RoleEntity != null && item.RoleEntity.IsActive &&
             item.DepartmentRoleGroupId == roleGroupId && item.RoleEntity.RolePermissions.Any(rolePermission =>
+                (rolePermission.RoleGroupId == null || rolePermission.RoleGroupId == item.DepartmentRoleGroupId) &&
                 rolePermission.Permission.IsActive &&
                 rolePermission.Permission.Module == "work.packages" &&
                 rolePermission.Permission.Action == "assign"), ct);

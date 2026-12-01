@@ -9810,6 +9810,9 @@ namespace nihomebackend.Migrations
                         .HasMaxLength(150)
                         .HasColumnType("nvarchar(150)");
 
+                    b.Property<bool>("GrantsByDepartment")
+                        .HasColumnType("bit");
+
                     b.Property<bool>("InitialGroupSeeded")
                         .HasColumnType("bit");
 
@@ -9929,6 +9932,9 @@ namespace nihomebackend.Migrations
                     b.Property<int>("PermissionId")
                         .HasColumnType("int");
 
+                    b.Property<int?>("RoleGroupId")
+                        .HasColumnType("int");
+
                     b.Property<int>("RoleId")
                         .HasColumnType("int");
 
@@ -9936,7 +9942,9 @@ namespace nihomebackend.Migrations
 
                     b.HasIndex("PermissionId");
 
-                    b.HasIndex("RoleId", "PermissionId")
+                    b.HasIndex("RoleGroupId");
+
+                    b.HasIndex("RoleId", "PermissionId", "RoleGroupId")
                         .IsUnique();
 
                     b.ToTable("role_permissions", (string)null);
@@ -16064,6 +16072,11 @@ namespace nihomebackend.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
+                    b.HasOne("NihomeBackend.Models.Rbac.RoleGroup", "RoleGroup")
+                        .WithMany()
+                        .HasForeignKey("RoleGroupId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
                     b.HasOne("NihomeBackend.Models.Rbac.Role", "Role")
                         .WithMany("RolePermissions")
                         .HasForeignKey("RoleId")
@@ -16073,6 +16086,8 @@ namespace nihomebackend.Migrations
                     b.Navigation("Permission");
 
                     b.Navigation("Role");
+
+                    b.Navigation("RoleGroup");
                 });
 
             modelBuilder.Entity("NihomeBackend.Models.RefreshToken", b =>

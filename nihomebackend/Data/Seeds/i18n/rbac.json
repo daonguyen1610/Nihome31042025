@@ -2830,5 +2830,18 @@
   {"key": "adminRbac.groups.keepEditing", "category": "rbac", "vi": "Tiếp tục chỉnh sửa", "en": "Keep editing", "zh": "继续编辑", "ja": "編集を続ける"},
   {"key": "adminRbac.groups.discard", "category": "rbac", "vi": "Bỏ thay đổi", "en": "Discard changes", "zh": "放弃更改", "ja": "変更を破棄"},
   {"key": "adminRbac.groups.permissionDenied", "category": "rbac", "vi": "Bạn không được cấp thêm quyền mà mình chưa có. Hãy hoàn tác hoặc bỏ các quyền vừa thêm rồi lưu lại.", "en": "You cannot grant additional permissions you do not hold. Reset or remove the newly added permissions, then save again.", "zh": "您不能授予自己尚未拥有的额外权限。请重置或移除新添加的权限后重新保存。", "ja": "自分が持っていない権限を新たに付与することはできません。変更を元に戻すか追加した権限を外して、再度保存してください。"},
-  {"key": "adminRbac.groups.retrySave", "category": "rbac", "vi": "Chưa lưu được quyền mẫu. Kiểm tra kết nối và thử lưu lại; các thay đổi của bạn vẫn được giữ.", "en": "The baseline was not saved. Check your connection and try saving again; your changes are preserved.", "zh": "权限基线未保存。请检查网络连接后重试；您的更改已保留。", "ja": "権限基準を保存できませんでした。接続を確認して再度保存してください。変更内容は保持されています。"}
+  {"key": "adminRbac.groups.retrySave", "category": "rbac", "vi": "Chưa lưu được quyền mẫu. Kiểm tra kết nối và thử lưu lại; các thay đổi của bạn vẫn được giữ.", "en": "The baseline was not saved. Check your connection and try saving again; your changes are preserved.", "zh": "权限基线未保存。请检查网络连接后重试；您的更改已保留。", "ja": "権限基準を保存できませんでした。接続を確認して再度保存してください。変更内容は保持されています。"},
+  {"key":"adminRbac.deptHeadDepartment", "category":"rbac", "vi":"Phòng của Trưởng bộ phận", "en":"Department head of", "zh":"部门负责人所属部门", "ja":"部門長の部署"},
+  {"key":"adminRbac.deptHeadDepartmentHelp", "category":"rbac", "vi":"Trưởng bộ phận là một vai trò chung; mỗi phòng có bộ quyền riêng. Chọn phòng để xem và sửa bộ quyền của phòng đó.", "en":"Department head is one role with a permission set per department. Choose a department to view and edit its set.", "zh":"部门负责人是同一个角色，每个部门有各自的权限集。选择部门以查看和编辑。", "ja":"部門長は共通の役割で、部署ごとに権限セットがあります。部署を選んで表示・編集します。"},
+  {"key":"adminRbac.exportMatrix", "category":"rbac", "vi":"Xuất ma trận quyền", "en":"Export permission matrix", "zh":"导出权限矩阵", "ja":"権限マトリクスを出力"},
+  {"key":"adminRbac.exportMatrixFailed", "category":"rbac", "vi":"Không xuất được ma trận quyền", "en":"Could not export the permission matrix", "zh":"无法导出权限矩阵", "ja":"権限マトリクスを出力できませんでした"},
+  {"key":"adminRbac.export.number", "category":"rbac", "vi":"STT", "en":"No.", "zh":"序号", "ja":"No."},
+  {"key":"adminRbac.export.module", "category":"rbac", "vi":"Phân hệ", "en":"Module", "zh":"模块", "ja":"モジュール"},
+  {"key":"adminRbac.export.permission", "category":"rbac", "vi":"Quyền", "en":"Permission", "zh":"权限", "ja":"権限"},
+  {"key":"adminRbac.export.code", "category":"rbac", "vi":"Mã", "en":"Code", "zh":"代码", "ja":"コード"},
+  {"key":"adminRbac.export.matrixSheet", "category":"rbac", "vi":"Ma trận quyền", "en":"Permission matrix", "zh":"权限矩阵", "ja":"権限マトリクス"},
+  {"key":"adminRbac.export.rolesSheet", "category":"rbac", "vi":"Vai trò", "en":"Roles", "zh":"角色", "ja":"役割"},
+  {"key":"adminRbac.export.role", "category":"rbac", "vi":"Vai trò", "en":"Role", "zh":"角色", "ja":"役割"},
+  {"key":"adminRbac.export.department", "category":"rbac", "vi":"Phòng ban", "en":"Department", "zh":"部门", "ja":"部署"},
+  {"key":"adminRbac.export.users", "category":"rbac", "vi":"Số người dùng đang hoạt động", "en":"Active users", "zh":"活跃用户数", "ja":"有効ユーザー数"}
 ]

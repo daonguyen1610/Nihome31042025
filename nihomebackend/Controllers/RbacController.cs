@@ -13,10 +13,20 @@ namespace NihomeBackend.Controllers;
 [Authorize]
 public class RbacController(
     IRoleService roles,
-    IPermissionService permissions) : ControllerBase
+    IPermissionService permissions,
+    IRbacMatrixExporter matrixExporter) : ControllerBase
 {
     private const string PermView = "rbac.roles.view";
     private const string PermManage = "rbac.roles.manage";
+
+    /// <summary>NICON N-05: the role × permission matrix as Excel, DEPT_HEAD shown per department.</summary>
+    [HttpGet("permission-matrix/export")]
+    public async Task<IActionResult> ExportPermissionMatrix(CancellationToken ct)
+    {
+        if (!await RequirePermissionAsync(PermView, ct)) return Forbid();
+        var (content, fileName) = await matrixExporter.ExportAsync(ct);
+        return File(content, RbacMatrixExporter.ContentType, fileName);
+    }
 
     [HttpGet("permissions")]
     public async Task<ActionResult<List<PermissionResponse>>> ListPermissions(CancellationToken ct)
@@ -93,10 +103,11 @@ public class RbacController(
     }
 
     [HttpGet("roles/{id:int}/permissions")]
-    public async Task<ActionResult<RolePermissionsResponse>> GetRolePermissions(int id, CancellationToken ct)
+    public async Task<ActionResult<RolePermissionsResponse>> GetRolePermissions(
+        int id, [FromQuery] int? roleGroupId, CancellationToken ct)
     {
         if (!await RequirePermissionAsync(PermView, ct)) return Forbid();
-        var rp = await roles.GetRolePermissionsAsync(id, ct);
+        var rp = await roles.GetRolePermissionsAsync(id, ct, roleGroupId);
         return rp == null ? NotFound() : Ok(rp);
     }
 
@@ -126,13 +137,13 @@ public class RbacController(
 
     [HttpPut("roles/{id:int}/permissions")]
     public async Task<ActionResult<RolePermissionsResponse>> UpdateRolePermissions(
-        int id, [FromBody] UpdateRolePermissionsRequest req, CancellationToken ct)
+        int id, [FromBody] UpdateRolePermissionsRequest req, [FromQuery] int? roleGroupId, CancellationToken ct)
     {
         if (!await RequirePermissionAsync(PermManage, ct)) return Forbid();
         var actorId = GetCurrentUserId();
         if (actorId <= 0) return Unauthorized();
 
-        var result = await roles.UpdateRolePermissionsAsync(id, req, actorId, ct);
+        var result = await roles.UpdateRolePermissionsAsync(id, req, actorId, ct, roleGroupId);
         return MapWrite(result);
     }
 

@@ -122,6 +122,7 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<FingerprintService>();
         services.AddScoped<IPermissionService, PermissionService>();
         services.AddScoped<IRoleService, RoleService>();
+        services.AddScoped<IRbacMatrixExporter, RbacMatrixExporter>();
         services.AddScoped<IMasterDataService, MasterDataService>();
         services.AddScoped<IWorkflowConfigService, WorkflowConfigService>();
         services.AddScoped<IEmailService, EmailService>();

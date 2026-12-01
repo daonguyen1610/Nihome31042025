@@ -39,7 +39,8 @@ public static class PermissionCatalog
         string Name,
         string LabelKey,
         string DescriptionKey,
-        string? GroupCode);
+        string? GroupCode,
+        bool GrantsByDepartment = false);
 
     /// <summary>
     /// Merges a base catalog (from JSON seed) with auto-discovered entries.

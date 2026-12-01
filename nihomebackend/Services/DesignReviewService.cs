@@ -44,6 +44,7 @@ public sealed class DesignReviewService(
         return await db.Users.AsNoTracking()
             .Where(item => item.IsActive && item.Id != callerUserId &&
                 item.RoleEntity != null && item.RoleEntity.IsActive && item.RoleEntity.RolePermissions.Any(grant =>
+                    (grant.RoleGroupId == null || grant.RoleGroupId == item.DepartmentRoleGroupId) &&
                     grant.Permission.IsActive && grant.Permission.Module == RecipientPermissionModule && grant.Permission.Action == "receive"))
             .OrderBy(item => item.FullName).ThenBy(item => item.Email)
             .Select(item => new DesignReviewRecipientResponse
@@ -469,7 +470,8 @@ public sealed class DesignReviewService(
             .Where(user => user.IsActive && user.Id != managerId &&
                 user.RoleEntity != null && user.RoleEntity.IsActive && user.DepartmentRoleGroupId != null &&
                 activeDepartmentIds.Contains(user.DepartmentRoleGroupId.Value) &&
-                user.RoleEntity.RolePermissions.Any(grant => grant.Permission.IsActive &&
+                user.RoleEntity.RolePermissions.Any(grant =>
+                    (grant.RoleGroupId == null || grant.RoleGroupId == user.DepartmentRoleGroupId) && grant.Permission.IsActive &&
                     grant.Permission.Module == RecipientPermissionModule && grant.Permission.Action == "receive"))
             .Select(user => new { user.Id, RoleGroupId = user.DepartmentRoleGroupId!.Value })
             .ToListAsync(ct);
@@ -491,6 +493,7 @@ public sealed class DesignReviewService(
         var count = await db.Users.AsNoTracking().CountAsync(item =>
             ids.Contains(item.Id) && item.IsActive &&
             item.RoleEntity != null && item.RoleEntity.IsActive && item.RoleEntity.RolePermissions.Any(grant =>
+                (grant.RoleGroupId == null || grant.RoleGroupId == item.DepartmentRoleGroupId) &&
                 grant.Permission.IsActive && grant.Permission.Module == RecipientPermissionModule && grant.Permission.Action == "receive"), ct);
         if (count != ids.Count) throw new DesignReviewOperationException("Người nhận phải đang hoạt động và có quyền nhận hồ sơ trình nội bộ Thiết kế.");
     }

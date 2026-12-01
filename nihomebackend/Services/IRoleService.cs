@@ -14,7 +14,9 @@ public interface IRoleService
     Task<List<RoleResponse>> ListRolesAsync(CancellationToken ct = default);
     Task<RoleResponse?> GetRoleAsync(int id, CancellationToken ct = default);
     Task<List<PermissionResponse>> ListPermissionsAsync(CancellationToken ct = default);
-    Task<RolePermissionsResponse?> GetRolePermissionsAsync(int id, CancellationToken ct = default);
+    /// <param name="roleGroupId">Required for a role with GrantsByDepartment (the department whose
+    /// set to read); must be null for any other role.</param>
+    Task<RolePermissionsResponse?> GetRolePermissionsAsync(int id, CancellationToken ct = default, int? roleGroupId = null);
     Task<List<RoleGroupResponse>> ListRoleGroupsAsync(CancellationToken ct = default);
     Task<RoleWriteResult<RoleGroupResponse>> CreateRoleGroupAsync(
         CreateRoleGroupRequest req, int actorUserId, CancellationToken ct = default);
@@ -31,7 +33,7 @@ public interface IRoleService
         int id, UpdateRoleRequest req, int actorUserId, CancellationToken ct = default);
 
     Task<RoleWriteResult<RolePermissionsResponse>> UpdateRolePermissionsAsync(
-        int id, UpdateRolePermissionsRequest req, int actorUserId, CancellationToken ct = default);
+        int id, UpdateRolePermissionsRequest req, int actorUserId, CancellationToken ct = default, int? roleGroupId = null);
 
     Task<RoleWriteResult<RoleGroupResponse>> UpdateRoleGroupBaselineAsync(
         int id, UpdateRolePermissionsRequest req, int actorUserId, CancellationToken ct = default);

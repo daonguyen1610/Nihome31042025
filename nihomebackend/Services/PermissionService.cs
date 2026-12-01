@@ -48,7 +48,7 @@ public sealed class PermissionService(AppDbContext db) : IPermissionService
 
         var user = await db.Users.AsNoTracking()
             .Where(u => u.Id == userId)
-            .Select(u => new { u.Id, u.IsActive, u.Role, u.RoleEntityId })
+            .Select(u => new { u.Id, u.IsActive, u.Role, u.RoleEntityId, u.DepartmentRoleGroupId })
             .FirstOrDefaultAsync(ct);
 
         if (user == null || !user.IsActive) return Empty;
@@ -57,7 +57,8 @@ public sealed class PermissionService(AppDbContext db) : IPermissionService
         if (roleId == null) return Empty;
 
         var codes = await db.RolePermissions.AsNoTracking()
-            .Where(rp => rp.RoleId == roleId && rp.Permission.IsActive)
+            .Where(rp => rp.RoleId == roleId && rp.Permission.IsActive &&
+                (rp.RoleGroupId == null || rp.RoleGroupId == user.DepartmentRoleGroupId))
             .Select(rp => rp.Permission.Module + RbacConventions.CodeSeparator + rp.Permission.Action)
             .ToListAsync(ct);
 
@@ -156,7 +157,7 @@ public sealed class PermissionService(AppDbContext db) : IPermissionService
         IReadOnlyCollection<string> permissionCodes, CancellationToken ct = default)
     {
         var users = await db.Users.AsNoTracking().Where(user => userIds.Contains(user.Id) && user.IsActive)
-            .Select(user => new { user.Id, user.RoleEntityId, user.Role }).ToListAsync(ct);
+            .Select(user => new { user.Id, user.RoleEntityId, user.Role, user.DepartmentRoleGroupId }).ToListAsync(ct);
         var roles = await db.Roles.AsNoTracking()
             .Select(role => new RoleState(role.Id, role.Code, role.IsActive, role.IsSystem)).ToListAsync(ct);
         var grants = await db.RolePermissions.AsNoTracking()
@@ -165,12 +166,13 @@ public sealed class PermissionService(AppDbContext db) : IPermissionService
             .Select(grant => new
             {
                 grant.RoleId,
+                grant.RoleGroupId,
                 Code = grant.Permission.Module + RbacConventions.CodeSeparator + grant.Permission.Action,
             }).ToListAsync(ct);
-        var codesByRole = grants.GroupBy(grant => grant.RoleId)
-            .ToDictionary(group => group.Key, group => group.Select(grant => grant.Code).ToHashSet());
+        // A department-scoped grant counts only for users of that department.
         return users.Where(user => ResolveActiveRoleId(user.RoleEntityId, UserRoleCodeMapper.ToCode(user.Role), roles) is int roleId &&
-                codesByRole.TryGetValue(roleId, out var held) && permissionCodes.All(held.Contains))
+                permissionCodes.All(code => grants.Any(grant => grant.RoleId == roleId && grant.Code == code &&
+                    (grant.RoleGroupId == null || grant.RoleGroupId == user.DepartmentRoleGroupId))))
             .Select(user => user.Id).ToHashSet();
     }
 }

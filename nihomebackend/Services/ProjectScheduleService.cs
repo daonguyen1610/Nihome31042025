@@ -345,7 +345,8 @@ public sealed class ProjectScheduleService(
         return await db.Users.AsNoTracking().AnyAsync(user => user.Id == userId && user.IsActive && user.Email != null && user.RoleEntity != null &&
             user.RoleEntity.IsActive && user.RoleEntity.Code == RbacRoleCodes.SalesManager &&
             user.Department != null && user.Department.Code == RoleGroupCodes.Crm &&
-            user.RoleEntity.RolePermissions.Any(grant => grant.Permission.IsActive &&
+            user.RoleEntity.RolePermissions.Any(grant =>
+                    (grant.RoleGroupId == null || grant.RoleGroupId == user.DepartmentRoleGroupId) && grant.Permission.IsActive &&
                 grant.Permission.Module == "crm.opportunities" && grant.Permission.Action == "manage"), ct);
     }
 
@@ -651,7 +652,8 @@ public sealed class ProjectScheduleService(
             : await db.Users.AsNoTracking().Where(user => user.IsActive && user.Email != null && user.RoleEntity != null &&
                     user.RoleEntity.IsActive && user.RoleEntity.Code == RbacRoleCodes.SalesManager &&
                     user.Department != null && user.Department.Code == RoleGroupCodes.Crm &&
-                    user.RoleEntity.RolePermissions.Any(grant => grant.Permission.IsActive &&
+                    user.RoleEntity.RolePermissions.Any(grant =>
+                    (grant.RoleGroupId == null || grant.RoleGroupId == user.DepartmentRoleGroupId) && grant.Permission.IsActive &&
                         grant.Permission.Module == "crm.opportunities" && grant.Permission.Action == "manage"))
                 .OrderBy(user => user.FullName).Select(user => new ProjectScheduleApproverResponse
                 { UserId = user.Id, Name = user.FullName ?? user.PhoneNumber, Email = user.Email }).ToListAsync(ct);

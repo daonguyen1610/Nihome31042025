@@ -297,7 +297,15 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
 
         modelBuilder.Entity<RolePermission>().ToTable("role_permissions");
         modelBuilder.Entity<RolePermission>().HasKey(rp => rp.Id);
-        modelBuilder.Entity<RolePermission>().HasIndex(rp => new { rp.RoleId, rp.PermissionId }).IsUnique();
+        // HasFilter(null): SQL Server treats NULLs as equal here, so an ordinary role keeps one row per
+        // permission while a department-scoped role keeps one row per permission and department.
+        modelBuilder.Entity<RolePermission>().HasIndex(rp => new { rp.RoleId, rp.PermissionId, rp.RoleGroupId })
+            .IsUnique().HasFilter(null);
+        modelBuilder.Entity<RolePermission>()
+            .HasOne(rp => rp.RoleGroup)
+            .WithMany()
+            .HasForeignKey(rp => rp.RoleGroupId)
+            .OnDelete(DeleteBehavior.NoAction);
         modelBuilder.Entity<RolePermission>()
             .HasOne(rp => rp.Role)
             .WithMany(r => r.RolePermissions)

@@ -37,6 +37,7 @@ public sealed class RoleService(
                 r.RoleGroupId,
                 RoleGroupCode = r.RoleGroup != null ? r.RoleGroup.Code : null,
                 RoleGroupLabelKey = r.RoleGroup != null ? r.RoleGroup.LabelKey : null,
+                r.GrantsByDepartment,
             })
             .ToListAsync(ct);
 
@@ -70,6 +71,7 @@ public sealed class RoleService(
             RoleGroupId = r.RoleGroupId,
             RoleGroupCode = r.RoleGroupCode,
             RoleGroupLabelKey = r.RoleGroupLabelKey,
+            GrantsByDepartment = r.GrantsByDepartment,
         }).ToList();
     }
 
@@ -91,6 +93,7 @@ public sealed class RoleService(
                 RoleGroupId = r.RoleGroupId,
                 RoleGroupCode = r.RoleGroup != null ? r.RoleGroup.Code : null,
                 RoleGroupLabelKey = r.RoleGroup != null ? r.RoleGroup.LabelKey : null,
+                GrantsByDepartment = r.GrantsByDepartment,
             })
             .FirstOrDefaultAsync(ct);
     }
@@ -143,18 +146,22 @@ public sealed class RoleService(
             .ToListAsync(ct);
     }
 
-    public async Task<RolePermissionsResponse?> GetRolePermissionsAsync(int id, CancellationToken ct = default)
+    public async Task<RolePermissionsResponse?> GetRolePermissionsAsync(int id, CancellationToken ct = default, int? roleGroupId = null)
     {
         var role = await GetRoleAsync(id, ct);
         if (role == null) return null;
+        // A department-scoped role is read one department at a time; without one, show no grants.
+        var scope = role.GrantsByDepartment ? roleGroupId : null;
 
-        var codes = await db.RolePermissions.AsNoTracking()
-            .Where(rp => rp.RoleId == id && rp.Permission.IsActive)
-            .Select(rp => rp.Permission.Module + RbacConventions.CodeSeparator + rp.Permission.Action)
-            .OrderBy(c => c)
-            .ToListAsync(ct);
+        var codes = role.GrantsByDepartment && scope is null
+            ? []
+            : await db.RolePermissions.AsNoTracking()
+                .Where(rp => rp.RoleId == id && rp.Permission.IsActive && rp.RoleGroupId == scope)
+                .Select(rp => rp.Permission.Module + RbacConventions.CodeSeparator + rp.Permission.Action)
+                .OrderBy(c => c)
+                .ToListAsync(ct);
 
-        return new RolePermissionsResponse { Role = role, Permissions = codes };
+        return new RolePermissionsResponse { Role = role, Permissions = codes, RoleGroupId = scope };
     }
 
     public async Task<RoleWriteResult<RoleResponse>> UpdateRoleAsync(
@@ -224,10 +231,16 @@ public sealed class RoleService(
     }
 
     public async Task<RoleWriteResult<RolePermissionsResponse>> UpdateRolePermissionsAsync(
-        int id, UpdateRolePermissionsRequest req, int actorUserId, CancellationToken ct = default)
+        int id, UpdateRolePermissionsRequest req, int actorUserId, CancellationToken ct = default, int? roleGroupId = null)
     {
         var role = await db.Roles.FirstOrDefaultAsync(r => r.Id == id, ct);
         if (role == null) return RoleWriteResult<RolePermissionsResponse>.NotFound();
+        if (role.GrantsByDepartment != roleGroupId.HasValue)
+            return RoleWriteResult<RolePermissionsResponse>.Invalid(role.GrantsByDepartment
+                ? "Choose the department whose permissions you are changing."
+                : "This role does not keep permissions by department.");
+        if (roleGroupId.HasValue && !await db.RoleGroups.AnyAsync(g => g.Id == roleGroupId && g.IsActive, ct))
+            return RoleWriteResult<RolePermissionsResponse>.Invalid("Role group does not exist.");
         // All 3 system roles (SUPER_ADMIN, ADMIN, USER) have an immutable
         // matrix: SUPER_ADMIN is re-synced to the full catalog every boot,
         // ADMIN and USER are sized by the seeder to guarantee no self-lockout
@@ -259,7 +272,7 @@ public sealed class RoleService(
         // the full catalog, so escalations is always empty for them.
         var actorPerms = await permissions.GetForUserAsync(actorUserId, ct);
         var existingCodes = await db.RolePermissions.AsNoTracking()
-            .Where(rp => rp.RoleId == id)
+            .Where(rp => rp.RoleId == id && rp.RoleGroupId == roleGroupId)
             .Select(rp => rp.Permission.Module + RbacConventions.CodeSeparator + rp.Permission.Action)
             .ToListAsync(ct);
         var existingSet = existingCodes.ToHashSet(StringComparer.OrdinalIgnoreCase);
@@ -273,7 +286,7 @@ public sealed class RoleService(
         // existingSet computed above where possible — but we need the tracked
         // entities (with Permission nav) to actually remove rows.
         var existing = await db.RolePermissions
-            .Where(rp => rp.RoleId == id)
+            .Where(rp => rp.RoleId == id && rp.RoleGroupId == roleGroupId)
             .Include(rp => rp.Permission)
             .ToListAsync(ct);
         var existingByCode = existing.ToDictionary(
@@ -287,13 +300,14 @@ public sealed class RoleService(
             {
                 RoleId = id,
                 PermissionId = idByCode[c],
+                RoleGroupId = roleGroupId,
                 CreatedAt = DateTime.UtcNow,
             })
             .ToList();
 
         if (toRemove.Count == 0 && toAdd.Count == 0)
         {
-            var unchanged = (await GetRolePermissionsAsync(id, ct))!;
+            var unchanged = (await GetRolePermissionsAsync(id, ct, roleGroupId))!;
             return RoleWriteResult<RolePermissionsResponse>.Ok(unchanged);
         }
 
@@ -302,7 +316,7 @@ public sealed class RoleService(
         role.UpdatedAt = DateTime.UtcNow;
         await db.SaveChangesAsync(ct);
 
-        var response = (await GetRolePermissionsAsync(id, ct))!;
+        var response = (await GetRolePermissionsAsync(id, ct, roleGroupId))!;
 
         var added = toAdd.Select(rp => catalog.First(p => p.Id == rp.PermissionId).Code)
             .OrderBy(c => c).ToList();
@@ -318,7 +332,7 @@ public sealed class RoleService(
             Status = "success",
             OldValue = new { permissions = existingByCode.Keys.OrderBy(c => c).ToList() },
             NewValue = new { permissions = response.Permissions },
-            Metadata = new { added, removed },
+            Metadata = new { added, removed, roleGroupId },
         });
 
         await notifications.CreateForAdminsAsync(
@@ -694,6 +708,8 @@ public sealed class RoleService(
         db.EntityTranslations.RemoveRange(entityRows);
         var baseline = await db.RoleGroupPermissions.Where(item => item.RoleGroupId == id).ToListAsync(ct);
         db.RoleGroupPermissions.RemoveRange(baseline);
+        // Department-scoped grants (DEPT_HEAD) have no cascade from role_groups; remove them here.
+        db.RolePermissions.RemoveRange(await db.RolePermissions.Where(item => item.RoleGroupId == id).ToListAsync(ct));
         db.RoleGroups.Remove(group);
         await db.SaveChangesAsync(ct);
         if (transaction is not null) await transaction.CommitAsync(ct);
