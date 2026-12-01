@@ -550,10 +550,15 @@ const App = () => (
                       </Route>
                       <Route element={<RequirePermission code={ADMIN_PERMS.constructionQs} />}>
                         <Route path="/admin/construction/bch/qs" element={<BchQsPage />} />
+                      </Route>
+                      <Route element={<RequirePermission code={ADMIN_PERMS.variationOrders} />}>
                         <Route
                           path="/admin/construction/variation-orders"
                           element={<VariationOrdersPage />}
                         />
+                      </Route>
+                      {/* Design answers RFIs without QS access, so RFIs have their own guard. */}
+                      <Route element={<RequirePermission code={ADMIN_PERMS.rfis} />}>
                         <Route path="/admin/construction/rfis" element={<RfisPage />} />
                       </Route>
                       <Route
