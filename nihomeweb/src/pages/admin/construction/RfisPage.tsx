@@ -319,7 +319,8 @@ function RfiForm({
     subject: "",
     question: "",
     requiredBy: todayIsoDate(),
-    assignedToUserId: responders[0]?.userId ?? 0,
+    // No preselected responder: the requester names who answers.
+    assignedToUserId: 0,
   });
   const [localError, setLocalError] = useState<string | null>(null);
   const set = (patch: Partial<RfiDraft>) => setDraft((x) => ({ ...x, ...patch }));

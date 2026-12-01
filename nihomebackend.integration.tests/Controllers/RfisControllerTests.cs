@@ -33,8 +33,16 @@ public sealed class RfisControllerTests(NihomeWebApplicationFactory factory) : I
 
         await LoginAsync("ARCHITECT");
         // Design reads and answers RFIs but does not raise them.
-        (await PostAsync(path, new { issuingUnit = "x", workItem = "x", subject = "x", question = "x",
-            requiredBy = DateTime.UtcNow.Date, assignedToUserId = fixture.ArchitectId }, HttpStatusCode.Forbidden)).Dispose();
+        var designDraft = new
+        {
+            issuingUnit = "x",
+            workItem = "x",
+            subject = "x",
+            question = "x",
+            requiredBy = DateTime.UtcNow.Date,
+            assignedToUserId = fixture.ArchitectId,
+        };
+        (await PostAsync(path, designDraft, HttpStatusCode.Forbidden)).Dispose();
         var answered = await ReadJsonAsync(await PostAsync($"{path}/{id}/answer",
             new { text = "Dùng D16 theo bản vẽ KC-05 Rev 02.", rowVersion = Version(created) }));
         answered.GetProperty("status").GetString().Should().Be("Answered");
