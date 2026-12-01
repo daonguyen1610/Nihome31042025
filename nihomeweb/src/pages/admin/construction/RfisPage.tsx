@@ -15,6 +15,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { PageEmpty, PageError, PageLoading } from "@/components/PageState";
 import { useToast } from "@/hooks/use-toast";
+import { extractDownloadError } from "@/lib/apiError";
 import { saveBlob } from "@/lib/boqWorkbook";
 import { useUiError } from "@/hooks/useUiError";
 import { usePermissions } from "@/hooks/usePermissions";
@@ -120,7 +121,7 @@ function RfisPanel({ projectId }: { projectId: number }) {
       saveBlob(response.data, name);
       toast({ title: t("rfis.exported") });
     } catch (cause) {
-      setActionError(uiError(cause));
+      setActionError(await extractDownloadError(cause, t("common.error"), t));
     } finally {
       setBusy(false);
     }

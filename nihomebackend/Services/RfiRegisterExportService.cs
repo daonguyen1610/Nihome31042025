@@ -43,6 +43,7 @@ public sealed class RfiRegisterExportService(AppDbContext db, IProjectDocumentSe
                 x.CreatedAt,
                 x.WorkItem,
                 Assignee = x.AssignedTo.FullName ?? x.AssignedTo.PhoneNumber ?? "",
+                x.AwaitingAssignment,
                 x.RequiredBy,
                 x.AnsweredAt,
             })
@@ -73,7 +74,8 @@ public sealed class RfiRegisterExportService(AppDbContext db, IProjectDocumentSe
             sheet.Cell(r, 3).Value = row.IssuerReference ?? "";
             sheet.Cell(r, 4).Value = Local(row.CreatedAt);
             sheet.Cell(r, 5).Value = row.WorkItem;
-            sheet.Cell(r, 6).Value = row.Assignee;
+            // A queued RFI is held by the design head until they name the person who answers.
+            sheet.Cell(r, 6).Value = row.AwaitingAssignment ? $"Phòng Thiết kế (chờ TBP {row.Assignee} phân người)" : row.Assignee;
             sheet.Cell(r, 7).Value = row.RequiredBy.Date;
             if (row.AnsweredAt is { } answered) sheet.Cell(r, 8).Value = Local(answered);
         }
