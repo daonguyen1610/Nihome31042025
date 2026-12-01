@@ -59,7 +59,8 @@ public sealed class VariationOrderService(
             lines.AddRange(source.Select(x => new VariationOrderBoqLineOption(x.Id, x.ItemCode, x.Description, x.Unit,
                 x.ApprovedQuantity, x.BudgetUnitPrice, committed.GetValueOrDefault(x.Id))));
         }
-        return new(contracts, revision?.Id, revision?.Number, lines, await GetApprovalLimitAsync(ct));
+        return new(contracts, revision?.Id, revision?.Number, lines, await GetApprovalLimitAsync(ct),
+            await ProjectManagerAsync(projectId, ct));
     }
 
     public async Task<VariationOrderResponse> CreateAsync(int projectId, VariationOrderUpsertRequest request, int userId, CancellationToken ct)
@@ -161,8 +162,12 @@ public sealed class VariationOrderService(
         if (entity.Status != VariationOrderStatus.Checked) throw Error("Phát sinh chưa được Phòng CM kiểm tra.");
         if (entity.PreparedByUserId == userId || entity.CheckedByUserId == userId)
             throw Error("Người lập hoặc người kiểm tra không được phê duyệt phát sinh này.");
-        if (entity.RequiresBoardApproval && !await permissions.HasAsync(userId, OverLimitPermission, ct))
+        var board = await permissions.HasAsync(userId, OverLimitPermission, ct);
+        if (entity.RequiresBoardApproval && !board)
             throw Error("Phát sinh vượt hạn mức B: chỉ BGĐ phê duyệt.");
+        // Role 4 of the NICON role table: the PM who runs this project approves VOs up to limit B.
+        if (!entity.RequiresBoardApproval && !board && userId != await ProjectManagerAsync(projectId, ct))
+            throw Error("Phát sinh trong hạn mức B do PM của dự án phê duyệt.");
         CrmConcurrency.Apply(db, entity, request.RowVersion);
         var now = DateTime.UtcNow;
         if (!request.Approved)
@@ -439,6 +444,10 @@ public sealed class VariationOrderService(
             .ToListAsync(ct);
         return BoqLineage.Fold(rows.Select(x => (x.Key, x.Quantity)), lineage);
     }
+
+    private Task<int?> ProjectManagerAsync(int projectId, CancellationToken ct) =>
+        db.OperationalProjects.AsNoTracking().Where(x => x.Id == projectId)
+            .Select(x => x.ProjectManagerUserId).SingleOrDefaultAsync(ct);
 
     private async Task EnsureMutableProjectAsync(int projectId, CancellationToken ct)
     {

@@ -560,6 +560,14 @@
     "ja": "役員会が限度額B超過のVOを承認します。"
   },
   {
+    "key": "variationOrders.waitPm",
+    "category": "variationOrders",
+    "vi": "Trong hạn mức B: chờ PM của dự án phê duyệt.",
+    "en": "Within limit B: waiting for the project PM.",
+    "zh": "在限额B内：等待项目PM批准。",
+    "ja": "限度額B以内：プロジェクトPMの承認待ち。"
+  },
+  {
     "key": "variationOrders.approvedInternal",
     "category": "variationOrders",
     "vi": "Đã tạo BOQ #{revision}. Phát sinh nội bộ, không đổi giá với CĐT nên không lập phụ lục hợp đồng.",

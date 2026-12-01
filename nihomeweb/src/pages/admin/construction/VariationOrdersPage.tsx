@@ -337,7 +337,8 @@ function VariationOrdersPanel({ projectId }: { projectId: number }) {
             ) : null}
             {selected.status === "Checked" &&
             canApprove &&
-            (!selected.requiresBoardApproval || canApproveOverLimit) &&
+            (canApproveOverLimit ||
+              (!selected.requiresBoardApproval && references?.projectManagerUserId === userId)) &&
             selected.preparedByUserId !== userId &&
             selected.checkedByUserId !== userId ? (
               <>
@@ -360,6 +361,12 @@ function VariationOrdersPanel({ projectId }: { projectId: number }) {
             selected.requiresBoardApproval &&
             !canApproveOverLimit ? (
               <p className="text-sm text-muted-foreground">{t("variationOrders.waitBoard")}</p>
+            ) : null}
+            {selected.status === "Checked" &&
+            !selected.requiresBoardApproval &&
+            !canApproveOverLimit &&
+            references?.projectManagerUserId !== userId ? (
+              <p className="text-sm text-muted-foreground">{t("variationOrders.waitPm")}</p>
             ) : null}
           </div>
         </section>

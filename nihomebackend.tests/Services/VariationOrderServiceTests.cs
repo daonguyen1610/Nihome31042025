@@ -12,7 +12,7 @@ namespace nihomebackend.tests.Services;
 /// <summary>NICON PH-05 / M-10: CHT/QS lập → Phòng CM kiểm tra → PM ≤ B, BGĐ > B; approval updates BOQ and contract.</summary>
 public sealed class VariationOrderServiceTests : IDisposable
 {
-    private const int Qs = 1, Cm = 2, Pm = 3, Board = 4;
+    private const int Qs = 1, Cm = 2, Pm = 3, Board = 4, OtherPm = 5;
     private readonly AppDbContext _db = DbContextFactory.Create();
     private readonly Mock<IPermissionService> _permissions = new();
     private readonly VariationOrderService _sut;
@@ -57,6 +57,21 @@ public sealed class VariationOrderServiceTests : IDisposable
         // The new revision is what material requests are now checked against.
         var references = await _sut.GetReferencesAsync(_projectId, default);
         Assert.Equal(revision.Id, references.BoqRevisionId);
+    }
+
+    [Fact]
+    public async Task WithinLimitB_OnlyThePmOfTheProjectOrTheBoardApproves()
+    {
+        await SetLimitAsync(100_000_000m);
+        var vo = await SubmittedAsync();
+        vo = (await _sut.CheckAsync(_projectId, vo.Id, Decision(true, vo.RowVersion), Cm, default))!;
+
+        var other = await Assert.ThrowsAsync<ConstructionOperationException>(() =>
+            _sut.DecideAsync(_projectId, vo.Id, Decision(true, vo.RowVersion), OtherPm, default));
+        Assert.Contains("PM của dự án", other.Message);
+        vo = (await _sut.DecideAsync(_projectId, vo.Id, Decision(true, vo.RowVersion), Board, default))!;
+        Assert.Equal("Approved", vo.Status);
+        Assert.Equal(Pm, (await _sut.GetReferencesAsync(_projectId, default)).ProjectManagerUserId);
     }
 
     [Fact]
@@ -251,7 +266,7 @@ public sealed class VariationOrderServiceTests : IDisposable
     private void Seed()
     {
         _db.SiteSettings.Add(new SiteSettings());
-        foreach (var id in new[] { Qs, Cm, Pm, Board })
+        foreach (var id in new[] { Qs, Cm, Pm, Board, OtherPm })
             _db.Users.Add(new ApplicationUser { Id = id, PhoneNumber = $"090000000{id}", FullName = $"User {id}" });
         var customer = new Customer { Name = "Cơ khí Hòa Bình", Type = CustomerType.Company, SourceCode = "referral" };
         var project = new OperationalProject { Code = "PJ-VO", Name = "Nhà xưởng", Customer = customer, ProjectManagerUserId = Pm };

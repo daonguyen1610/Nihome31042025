@@ -65,6 +65,8 @@ export interface VariationOrderReferences {
     committedQuantity: number;
   }[];
   approvalLimit: number | null;
+  /** The project's PM: the only approver of a VO within limit B, besides BGĐ. */
+  projectManagerUserId: number | null;
 }
 
 export interface VariationOrderLineDraft {
