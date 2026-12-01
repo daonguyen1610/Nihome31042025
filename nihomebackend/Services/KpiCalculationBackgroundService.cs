@@ -77,7 +77,7 @@ public sealed class KpiCalculationBackgroundService(
     }
 
     internal static bool HasKpiPosition(string roleCode) => roleCode is
-        RbacRoleCodes.Sale or RbacRoleCodes.SalesManager or
-        RbacRoleCodes.Design or RbacRoleCodes.DesignManager or RbacRoleCodes.DesignLead or RbacRoleCodes.Architect or RbacRoleCodes.MepEngineer or RbacRoleCodes.StructuralEngineer or
-        RbacRoleCodes.ProjectManager or RbacRoleCodes.QuantitySurveyor or RbacRoleCodes.Procurement or RbacRoleCodes.Accountant;
+        RbacRoleCodes.Sale or
+        RbacRoleCodes.DesignManager or RbacRoleCodes.Architect or RbacRoleCodes.MepEngineer or RbacRoleCodes.StructuralEngineer or
+        RbacRoleCodes.ProjectManager or RbacRoleCodes.TenderQs or RbacRoleCodes.Procurement or RbacRoleCodes.Accountant;
 }

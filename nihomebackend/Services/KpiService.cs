@@ -746,12 +746,17 @@ public sealed class KpiService(AppDbContext db, INotificationService notificatio
                 KpiPosition(user.RoleEntity != null ? user.RoleEntity.Code : user.Role.ToString())))
             .SingleOrDefaultAsync(ct);
 
+    /// <summary>KPI position of the design staff (PRD v2 section 6, position 8).</summary>
+    internal const string DesignPosition = "DESIGN";
+
+    // No KPI position: DEPT_HEAD is not one of the 11 positions (PRD v2 section 6). SITE_QS is
+    // position 4 there, but its indicators have no data source yet.
     internal static string KpiPosition(string roleCode) => roleCode switch
     {
-        RbacRoleCodes.Sale or RbacRoleCodes.SalesManager => "SALES",
-        RbacRoleCodes.Design or RbacRoleCodes.DesignManager or RbacRoleCodes.DesignLead or RbacRoleCodes.Architect or RbacRoleCodes.MepEngineer or RbacRoleCodes.StructuralEngineer => RbacRoleCodes.Design,
+        RbacRoleCodes.Sale => "SALES",
+        RbacRoleCodes.DesignManager or RbacRoleCodes.Architect or RbacRoleCodes.MepEngineer or RbacRoleCodes.StructuralEngineer => DesignPosition,
         RbacRoleCodes.ProjectManager => "SITE",
-        RbacRoleCodes.QuantitySurveyor => "TENDERING",
+        RbacRoleCodes.TenderQs => "TENDERING",
         RbacRoleCodes.Procurement => RbacRoleCodes.Procurement,
         RbacRoleCodes.Accountant => "PROJECT_ACCOUNTING",
         _ => roleCode,

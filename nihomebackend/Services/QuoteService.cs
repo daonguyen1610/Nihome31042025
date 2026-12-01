@@ -1755,7 +1755,7 @@ public class QuoteService(
         // The person the quote is with, in the role deciding and withdrawing use: the current
         // step's, or the Procurement Manager's when there is no valid current step.
         var currentRole = response.ApprovalSteps.FirstOrDefault(step => step.State == "Current")?.RoleCode
-            ?? RbacRoleCodes.ProcurementManager;
+            ?? QuoteApprovalChain.DefaultApproverRole;
         var open = response.ApprovalSteps.Where(step => step.State != "Approved")
             .Select(step => (step.ApproverUserId, step.RoleCode)).ToList();
         if (response.ApprovalApproverUserId is int approverId) open.Add((approverId, currentRole));

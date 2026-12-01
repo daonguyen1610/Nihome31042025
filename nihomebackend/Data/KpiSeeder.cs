@@ -1,5 +1,6 @@
 using NihomeBackend.Models;
 using NihomeBackend.Models.Rbac;
+using NihomeBackend.Services;
 
 namespace NihomeBackend.Data;
 
@@ -23,9 +24,9 @@ public static class KpiSeeder
         new("TENDER_WIN_RATE", "TENDERING", "M1", "TenderWinRate", 0.40m),
         new("TENDER_ON_TIME", "TENDERING", "M1", "TenderOnTimePreparationRate", 0.30m),
         new("TENDER_ESTIMATE_ACCURACY", "TENDERING", "M5", "TenderEstimateAccuracy", 0.30m),
-        new("DESIGN_ON_TIME", RbacRoleCodes.Design, "M2", "DesignReleaseOnTimeRate", 0.40m),
-        new("DESIGN_FIRST_PASS", RbacRoleCodes.Design, "M2", "DesignFirstPassRate", 0.30m),
-        new("DESIGN_SITE_ERRORS", RbacRoleCodes.Design, "M4", "DesignSiteErrorCount", 0.30m, KpiTargetDirection.LowerIsBetter),
+        new("DESIGN_ON_TIME", KpiService.DesignPosition, "M2", "DesignReleaseOnTimeRate", 0.40m),
+        new("DESIGN_FIRST_PASS", KpiService.DesignPosition, "M2", "DesignFirstPassRate", 0.30m),
+        new("DESIGN_SITE_ERRORS", KpiService.DesignPosition, "M4", "DesignSiteErrorCount", 0.30m, KpiTargetDirection.LowerIsBetter),
         new("SITE_PROGRESS", "SITE", "M4", "SiteProgressVariance", 0.30m, KpiTargetDirection.LowerIsBetter),
         new("SITE_MATERIAL_WASTE", "SITE", "M5", "MaterialWasteRate", 0.30m, KpiTargetDirection.LowerIsBetter),
         new("SITE_FIRST_ACCEPTANCE", "SITE", "M4", "FirstAcceptanceRate", 0.20m),
@@ -40,7 +41,7 @@ public static class KpiSeeder
             KpiTargetDirection.HigherIsBetter, 1m, false),
         new("TENDER_VERIFIED_WORK", "TENDERING", "WORK", "VerifiedWorkTaskCount", 0.10m,
             KpiTargetDirection.HigherIsBetter, 1m, false),
-        new("DESIGN_VERIFIED_WORK", RbacRoleCodes.Design, "WORK", "VerifiedWorkTaskCount", 0.10m,
+        new("DESIGN_VERIFIED_WORK", KpiService.DesignPosition, "WORK", "VerifiedWorkTaskCount", 0.10m,
             KpiTargetDirection.HigherIsBetter, 1m, false),
         new("SITE_VERIFIED_WORK", "SITE", "WORK", "VerifiedWorkTaskCount", 0.10m,
             KpiTargetDirection.HigherIsBetter, 1m, false),

@@ -343,7 +343,7 @@ public sealed class ProjectScheduleService(
         if (project.HasSignedContract)
             return project.ProjectManagerUserId == userId && await db.Users.AsNoTracking().AnyAsync(user => user.Id == userId && user.IsActive && user.Email != null, ct);
         return await db.Users.AsNoTracking().AnyAsync(user => user.Id == userId && user.IsActive && user.Email != null && user.RoleEntity != null &&
-            user.RoleEntity.IsActive && user.RoleEntity.Code == RbacRoleCodes.SalesManager &&
+            user.RoleEntity.IsActive && user.RoleEntity.Code == RbacRoleCodes.DepartmentHead &&
             user.Department != null && user.Department.Code == RoleGroupCodes.Crm &&
             user.RoleEntity.RolePermissions.Any(grant =>
                     (grant.RoleGroupId == null || grant.RoleGroupId == user.DepartmentRoleGroupId) && grant.Permission.IsActive &&
@@ -650,7 +650,7 @@ public sealed class ProjectScheduleService(
                 .Select(user => new ProjectScheduleApproverResponse { UserId = user.Id, Name = user.FullName ?? user.PhoneNumber, Email = user.Email })
                 .ToListAsync(ct)
             : await db.Users.AsNoTracking().Where(user => user.IsActive && user.Email != null && user.RoleEntity != null &&
-                    user.RoleEntity.IsActive && user.RoleEntity.Code == RbacRoleCodes.SalesManager &&
+                    user.RoleEntity.IsActive && user.RoleEntity.Code == RbacRoleCodes.DepartmentHead &&
                     user.Department != null && user.Department.Code == RoleGroupCodes.Crm &&
                     user.RoleEntity.RolePermissions.Any(grant =>
                     (grant.RoleGroupId == null || grant.RoleGroupId == user.DepartmentRoleGroupId) && grant.Permission.IsActive &&

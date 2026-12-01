@@ -46,7 +46,7 @@ public static class ConstructionSampleSeeder
         var site = ResolveUser(db, RbacRoleCodes.SiteCommander);
         if (cm is null || site is null || site.Id == cm.Id) return;
         var qa = ResolveUser(db, RbacRoleCodes.SiteQaQc) ?? site;
-        var qs = ResolveUser(db, RbacRoleCodes.QuantitySurveyor) ?? site;
+        var qs = ResolveUser(db, RbacRoleCodes.SiteQs) ?? site;
         var procurement = ResolveUser(db, RbacRoleCodes.Procurement) ?? qs;
 
         EnsureMember(db, project.Id, site.Id, "Chỉ huy trưởng công trường", cm.Id, now);

@@ -15,6 +15,7 @@ public enum UserServiceError
     SelfActionNotAllowed,
     LastSuperAdmin,
     TooManySuperAdmins,
+    DepartmentRequired,
 }
 
 public class UserServiceException(UserServiceError error, string message) : InvalidOperationException(message)
@@ -181,6 +182,7 @@ public class UserService(AppDbContext db, PasswordService passwordService, INoti
         var resolved = await ResolveRoleAsync(req.Role);
         if (resolved.RoleEntity?.Code == SystemRoleCodes.SuperAdmin || resolved.MirrorEnum == UserRole.SUPER_ADMIN)
             await EnsureSuperAdminSeatAsync(excludeUserId: null, resolved.RoleEntity?.Id);
+        var headedDepartment = await HeadedDepartmentAsync(resolved.RoleEntity, req.DepartmentId);
 
         var user = new ApplicationUser
         {
@@ -189,6 +191,7 @@ public class UserService(AppDbContext db, PasswordService passwordService, INoti
             Email = email,
             Role = resolved.MirrorEnum,
             RoleEntityId = resolved.RoleEntity?.Id,
+            DepartmentRoleGroupId = headedDepartment,
             IsActive = true,
         };
         user.PasswordHash = passwordService.Hash(user, req.Password);
@@ -203,6 +206,7 @@ public class UserService(AppDbContext db, PasswordService passwordService, INoti
         {
             user.RoleEntity = resolved.RoleEntity;
         }
+        if (headedDepartment.HasValue) await db.Entry(user).Reference(u => u.Department).LoadAsync();
 
         try
         {
@@ -244,6 +248,12 @@ public class UserService(AppDbContext db, PasswordService passwordService, INoti
 
         await EnsureRoleAndStatusChangeAllowedAsync(
             user, currentUserId, nextRoleEntityId, nextMirrorEnum, nextIsActive);
+        // A department head keeps the department unless a new one is chosen. Someone moving into
+        // the role must have one chosen: their old department does not make them its head.
+        var headedDepartment = nextRoleEntity is { GrantsByDepartment: true }
+            ? await HeadedDepartmentAsync(nextRoleEntity,
+                req.DepartmentId ?? (user.RoleEntityId == nextRoleEntity.Id ? user.DepartmentRoleGroupId : null))
+            : null;
 
         if (req.FullName != null)
         {
@@ -275,10 +285,19 @@ public class UserService(AppDbContext db, PasswordService passwordService, INoti
         var roleChanged = user.Role != nextMirrorEnum || user.RoleEntityId != nextRoleEntityId;
         var wasActive = user.IsActive;
 
+        roleChanged |= headedDepartment.HasValue && headedDepartment != user.DepartmentRoleGroupId;
         user.Role = nextMirrorEnum;
         user.RoleEntityId = nextRoleEntityId;
         user.RoleEntity = nextRoleEntity;
         user.IsActive = nextIsActive;
+        if (headedDepartment.HasValue)
+        {
+            user.DepartmentRoleGroupId = headedDepartment;
+            // Point the navigation at the same department: a null navigation would clear the id on save.
+            user.Department = await db.RoleGroups.FindAsync(headedDepartment.Value);
+            // The role has no role group; mark the department as set so the save keeps it.
+            db.Entry(user).Property(u => u.DepartmentRoleGroupId).IsModified = true;
+        }
 
         await db.SaveChangesAsync();
 
@@ -452,6 +471,19 @@ public class UserService(AppDbContext db, PasswordService passwordService, INoti
                     "At least one active SUPER_ADMIN account is required.");
             }
         }
+    }
+
+    /// <summary>
+    /// The department of a department role (Trưởng bộ phận, NICON N-05): required and must be an
+    /// active department. Null for any other role, whose department follows its role group.
+    /// </summary>
+    private async Task<int?> HeadedDepartmentAsync(Role? role, int? departmentId)
+    {
+        if (role is not { GrantsByDepartment: true }) return null;
+        if (departmentId is int id && await db.RoleGroups.AnyAsync(g => g.Id == id && g.IsActive)) return id;
+        throw new UserServiceException(
+            UserServiceError.DepartmentRequired,
+            "Choose the department this department head leads.");
     }
 
     /// <summary>Refuses a change that would make more than <see cref="MaxActiveSuperAdmins"/> active Super Admins.</summary>
