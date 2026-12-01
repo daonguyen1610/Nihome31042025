@@ -525,7 +525,10 @@ const FORBIDDEN_BODY = /Access denied|Truy cập bị từ chối|访问被拒�
 
 test.describe("Phase 6 — RBAC matrix per seeded role", () => {
   for (const c of matrix) {
-    test(`${c.user.role} matches the live permission set`, async ({ page, loginInBrowserAs }) => {
+    test(`${c.user.role} (${c.user.phoneNumber}) matches the live permission set`, async ({
+      page,
+      loginInBrowserAs,
+    }) => {
       // Each route gets a fresh token pair because navigation can rotate the
       // single-use refresh token. Full-access roles exercise every admin route,
       // so allow enough time for those real login and navigation round-trips.
