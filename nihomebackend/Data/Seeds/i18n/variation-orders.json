@@ -18,10 +18,10 @@
   {
     "key": "variationOrders.description",
     "category": "variationOrders",
-    "vi": "Phát sinh, thay đổi so với hợp đồng hoặc thiết kế (PH-05). Duyệt xong tự cập nhật BOQ và phụ lục hợp đồng.",
-    "en": "Changes against the contract or design (PH-05). Approval updates the BOQ and the contract appendix.",
-    "zh": "相对合同或设计的变更 (PH-05)。批准后自动更新BOQ和合同附录。",
-    "ja": "契約または設計からの変更 (PH-05)。承認するとBOQと契約付属書を更新します。"
+    "vi": "Phát sinh, thay đổi so với hợp đồng hoặc thiết kế (PH-05). Duyệt xong tự cập nhật BOQ; phát sinh đổi giá với CĐT có thêm phụ lục hợp đồng.",
+    "en": "Changes against the contract or design (PH-05). Approval updates the BOQ; a change in the price with the client also adds a contract appendix.",
+    "zh": "相对合同或设计的变更 (PH-05)。批准后自动更新BOQ；改变对业主价格的变更另生成合同附录。",
+    "ja": "契約または設計からの変更 (PH-05)。承認するとBOQを更新します。施主への価格が変わる場合は契約付属書も作成します。"
   },
   {
     "key": "variationOrders.flow",
@@ -378,10 +378,10 @@
   {
     "key": "variationOrders.approveHint",
     "category": "variationOrders",
-    "vi": "Phê duyệt sẽ tạo phụ lục hợp đồng và phiên bản BOQ mới; không hoàn tác được.",
-    "en": "Approving creates the contract appendix and a new BOQ revision; it cannot be undone.",
-    "zh": "批准将生成合同附录和新的BOQ版本，且不可撤销。",
-    "ja": "承認すると契約付属書と新しいBOQ版を作成します。取り消せません。"
+    "vi": "Phê duyệt sẽ tạo phiên bản BOQ mới và phụ lục hợp đồng gửi duyệt theo luồng hợp đồng; không hoàn tác được.",
+    "en": "Approving creates a new BOQ revision and a contract appendix sent for contract approval; it cannot be undone.",
+    "zh": "批准将生成新的BOQ版本和合同附录（按合同流程审批），且不可撤销。",
+    "ja": "承認すると新しいBOQ版と契約付属書（契約の承認フローへ）を作成します。取り消せません。"
   },
   {
     "key": "variationOrders.return",
@@ -622,5 +622,37 @@
     "en": "rejected",
     "zh": "已拒绝",
     "ja": "却下"
+  },
+  {
+    "key": "variationOrders.approveHintInternal",
+    "category": "variationOrders",
+    "vi": "Phê duyệt sẽ tạo phiên bản BOQ mới. Phát sinh nội bộ nên không lập phụ lục hợp đồng. Không hoàn tác được.",
+    "en": "Approving creates a new BOQ revision. This is an internal change, so no contract appendix. It cannot be undone.",
+    "zh": "批准将生成新的BOQ版本。此为内部变更，不生成合同附录。不可撤销。",
+    "ja": "承認すると新しいBOQ版を作成します。社内変更のため契約付属書は作成しません。取り消せません。"
+  },
+  {
+    "key": "variationOrders.priceImpact",
+    "category": "variationOrders",
+    "vi": "Giá với CĐT",
+    "en": "Price with the client",
+    "zh": "对业主价格",
+    "ja": "施主への価格"
+  },
+  {
+    "key": "variationOrders.priceImpact.changes",
+    "category": "variationOrders",
+    "vi": "Đổi giá, có phụ lục hợp đồng",
+    "en": "Changes, with a contract appendix",
+    "zh": "改变，生成合同附录",
+    "ja": "変更あり（契約付属書あり）"
+  },
+  {
+    "key": "variationOrders.priceImpact.internal",
+    "category": "variationOrders",
+    "vi": "Nội bộ, không phụ lục",
+    "en": "Internal, no appendix",
+    "zh": "内部，无附录",
+    "ja": "社内（付属書なし）"
   }
 ]
