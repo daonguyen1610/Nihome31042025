@@ -72,7 +72,7 @@ public class TendersControllerTests : IntegrationTestBase
     [Fact]
     public async Task Create_HappyPath_ReturnsAutoChecklist()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var customerId = await CreateCustomerAsync();
         var projectId = await CreateOperationalProjectAsync(customerId);
 
@@ -98,7 +98,7 @@ public class TendersControllerTests : IntegrationTestBase
     [Fact]
     public async Task Create_AfterDeletingATender_AllocatesAnUnusedCode()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var deletedId = await CreateTenderAsync();
         await CreateTenderAsync();
         var impactResponse = await Client.GetAsync($"/api/tenders/{deletedId}/deletion-impact");
@@ -129,7 +129,7 @@ public class TendersControllerTests : IntegrationTestBase
     [Fact]
     public async Task Create_WithPastDeadline_IsBadRequest()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var customerId = await CreateCustomerAsync();
         var res = await Client.PostAsJsonAsync("/api/tenders", new
         {
@@ -145,7 +145,7 @@ public class TendersControllerTests : IntegrationTestBase
     [Fact]
     public async Task Create_WithUnknownCustomer_IsBadRequest()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var res = await Client.PostAsJsonAsync("/api/tenders", new
         {
             name = "Bad customer",
@@ -179,7 +179,7 @@ public class TendersControllerTests : IntegrationTestBase
     [Fact]
     public async Task Update_WhilePreparing_UpdatesAllEditableFields()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var id = await CreateTenderAsync();
         var newDeadline = DateTime.UtcNow.AddDays(30);
         var res = await Client.PutAsJsonAsync($"/api/tenders/{id}", new
@@ -198,7 +198,7 @@ public class TendersControllerTests : IntegrationTestBase
     [Fact]
     public async Task DeadlineReminderDays_DefaultsToThreeAndKeepsUserChoiceIncludingZero()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var id = await CreateTenderAsync("Gói thầu nhà máy An Phú " + Guid.NewGuid().ToString("N")[..6]);
         (await ReadJsonAsync(await Client.GetAsync($"/api/tenders/{id}")))
             .GetProperty("deadlineReminderDays").GetInt32().Should().Be(3);
@@ -232,7 +232,7 @@ public class TendersControllerTests : IntegrationTestBase
     [Fact]
     public async Task Update_WhilePreparing_BlankNameIsBadRequestAndPreservesTender()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var id = await CreateTenderAsync();
         var original = await WithDbAsync(db => db.Tenders.AsNoTracking().SingleAsync(item => item.Id == id));
 
@@ -251,7 +251,7 @@ public class TendersControllerTests : IntegrationTestBase
     [Fact]
     public async Task Delete_Submitted_IsBadRequestAndPreservesTenderAndChecklist()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var id = await CreateTenderAsync();
         var customerId = await WithDbAsync(async db =>
         {
@@ -278,7 +278,7 @@ public class TendersControllerTests : IntegrationTestBase
     [Fact]
     public async Task Delete_MissingTender_ReturnsNotFound()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         (await DeleteWithBodyAsync(9_999_999, new string('a', 64), "TD-404"))
             .StatusCode.Should().Be(HttpStatusCode.NotFound);
     }
@@ -294,7 +294,7 @@ public class TendersControllerTests : IntegrationTestBase
     [Fact]
     public async Task Delete_AsSaleWithManagePermission_PreviewsAndDeletesPreparingTender()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var tenderId = await CreateTenderAsync();
         await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALE"));
 
@@ -309,7 +309,7 @@ public class TendersControllerTests : IntegrationTestBase
     [Fact]
     public async Task Delete_Preparing_PurgesOwnedFileAndGraphButPreservesCapabilityAndTargets()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var tenderId = await CreateTenderAsync();
         var detail = await ReadJsonAsync(await Client.GetAsync($"/api/tenders/{tenderId}"));
         var checklistItems = detail.GetProperty("checklistItems").EnumerateArray().ToList();
@@ -420,7 +420,7 @@ public class TendersControllerTests : IntegrationTestBase
     [Fact]
     public async Task Delete_WithUnmanagedChecklistFile_IsBlockedAndPreservesGraphAndFile()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var tenderId = await CreateTenderAsync();
         const string unmanagedPath = "/files/contracts/unmanaged-tender.pdf";
         var environment = Factory.Services.GetRequiredService<IWebHostEnvironment>();
@@ -490,7 +490,7 @@ public class TendersControllerTests : IntegrationTestBase
     [Fact]
     public async Task Delete_WhenPlanChanges_ReturnsConflictAndPreservesTender()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var tenderId = await CreateTenderAsync();
         var impact = await ReadJsonAsync(await Client.GetAsync($"/api/tenders/{tenderId}/deletion-impact"));
         await WithDbAsync(async db =>
@@ -513,7 +513,7 @@ public class TendersControllerTests : IntegrationTestBase
     [Fact]
     public async Task Delete_InvalidConfirmation_ReturnsBadRequestAndPreservesTender()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var tenderId = await CreateTenderAsync();
         var impact = await ReadJsonAsync(await Client.GetAsync($"/api/tenders/{tenderId}/deletion-impact"));
 
@@ -527,7 +527,7 @@ public class TendersControllerTests : IntegrationTestBase
     [Fact]
     public async Task List_FilterBySearchAndStatus()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         await CreateTenderAsync(name: "Uniquely-tagged Alpha");
         await CreateTenderAsync(name: "Other tender");
 
@@ -565,7 +565,7 @@ public class TendersControllerTests : IntegrationTestBase
     public async Task Create_WithProject_HandsTenderPlanPackagesToDepartmentHeads()
     {
         // M-03 / QT-02: nobody has to remember to hand out the bid preparation.
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var customerId = await CreateCustomerAsync();
         var projectId = await CreateOperationalProjectAsync(customerId);
         var res = await Client.PostAsJsonAsync("/api/tenders", new
@@ -654,7 +654,7 @@ public class TendersControllerTests : IntegrationTestBase
     [Fact]
     public async Task PatchChecklist_ChangesStatusAndBumpsPercent()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var id = await CreateTenderAsync();
         var itemId = await FirstChecklistItemIdAsync(id, "boq");
         await WithDbAsync(async db =>
@@ -677,7 +677,7 @@ public class TendersControllerTests : IntegrationTestBase
     [Fact]
     public async Task PatchChecklist_CompletedWithoutFile_IsBadRequestAndPreservesItem()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var tenderId = await CreateTenderAsync();
         var itemId = await FirstChecklistItemIdAsync(tenderId, "boq");
 
@@ -694,7 +694,7 @@ public class TendersControllerTests : IntegrationTestBase
     [Fact]
     public async Task PatchChecklist_InvalidStatus_IsBadRequest()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var id = await CreateTenderAsync();
         var itemId = await FirstChecklistItemIdAsync(id);
 
@@ -708,7 +708,7 @@ public class TendersControllerTests : IntegrationTestBase
     [Fact]
     public async Task PatchChecklist_UnknownItem_Is404()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var id = await CreateTenderAsync();
         var res = await Client.PatchAsJsonAsync($"/api/tenders/{id}/checklist/9999", new { status = "Done" });
         res.StatusCode.Should().Be(HttpStatusCode.NotFound);
@@ -717,7 +717,7 @@ public class TendersControllerTests : IntegrationTestBase
     [Fact]
     public async Task CustomOptionalChecklist_RequiresNotApplicableReasonAndCanBeDeleted()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var tenderId = await CreateTenderAsync();
         var created = await Client.PostAsJsonAsync($"/api/tenders/{tenderId}/checklist", new
         {
@@ -748,7 +748,7 @@ public class TendersControllerTests : IntegrationTestBase
     [Fact]
     public async Task SubmitTender_RequiresDedicatedSubmitPermission()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var tenderId = await CreateTenderAsync();
 
         await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALE"));
@@ -763,7 +763,7 @@ public class TendersControllerTests : IntegrationTestBase
     [Fact]
     public async Task AssigneeOptions_ReturnOnlyActiveUsersWhoCanManageTenders()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
 
         var response = await Client.GetAsync("/api/tenders/assignee-options");
 
@@ -783,7 +783,7 @@ public class TendersControllerTests : IntegrationTestBase
     [Fact]
     public async Task PatchChecklist_AssignsOwnerAndCreatesOneLinkedNotification()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var tenderId = await CreateTenderAsync();
         var itemId = await FirstChecklistItemIdAsync(tenderId, "boq");
         var optionResponse = await Client.GetAsync("/api/tenders/assignee-options");
@@ -818,7 +818,7 @@ public class TendersControllerTests : IntegrationTestBase
     [Fact]
     public async Task PatchChecklist_RejectsDeadlineAfterSubmissionAndPreservesItem()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var tenderId = await CreateTenderAsync();
         var itemId = await FirstChecklistItemIdAsync(tenderId, "capability");
         var submissionDeadline = await WithDbAsync(db => db.Tenders
@@ -840,7 +840,7 @@ public class TendersControllerTests : IntegrationTestBase
     [Fact]
     public async Task UploadChecklist_ContentIsResourceBoundAndStaticPathIsPrivate()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var tenderId = await CreateTenderAsync();
         var itemId = await FirstChecklistItemIdAsync(tenderId, "boq");
         string? storedPath = null;
@@ -899,7 +899,7 @@ public class TendersControllerTests : IntegrationTestBase
     [InlineData("library")]
     public async Task ChecklistMutation_WonTender_IsBadRequestAndPreservesItem(string operation)
     {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var tenderId = await CreateTenderAsync();
         var itemId = await FirstChecklistItemIdAsync(tenderId, "capability");
         var docId = await CreateCapabilityDocumentAsync();
@@ -957,7 +957,7 @@ public class TendersControllerTests : IntegrationTestBase
     [Fact]
     public async Task AttachFromLibrary_HappyPath_CopiesFileMetadata()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var tenderId = await CreateTenderAsync();
         var itemId = await FirstChecklistItemIdAsync(tenderId);
         var docId = await CreateCapabilityDocumentAsync();
@@ -981,7 +981,7 @@ public class TendersControllerTests : IntegrationTestBase
     [Fact]
     public async Task AttachFromLibrary_ContentRemainsAvailableBecauseReferencedDocumentCannotBeDeleted()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var tenderId = await CreateTenderAsync();
         var itemId = await FirstChecklistItemIdAsync(tenderId);
         var documentId = await CreateCapabilityDocumentAsync();
@@ -1037,7 +1037,7 @@ public class TendersControllerTests : IntegrationTestBase
     [Fact]
     public async Task AttachFromLibrary_UnknownDocument_IsBadRequest()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var tenderId = await CreateTenderAsync();
         var itemId = await FirstChecklistItemIdAsync(tenderId, "capability");
 
@@ -1051,7 +1051,7 @@ public class TendersControllerTests : IntegrationTestBase
     [Fact]
     public async Task AttachFromLibrary_ProjectSpecificItem_IsBadRequestAndPreservesItem()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var tenderId = await CreateTenderAsync();
         var itemId = await FirstChecklistItemIdAsync(tenderId, "boq");
         var documentId = await CreateCapabilityDocumentAsync();
@@ -1071,7 +1071,7 @@ public class TendersControllerTests : IntegrationTestBase
     [Fact]
     public async Task Submit_WithCompletedGates_RejectsLegacyTransitionAndIsIdempotent()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var tenderId = await CreateTenderAsync("Gói thầu đủ điều kiện nộp NICON");
         await WithDbAsync(async db =>
         {
@@ -1252,7 +1252,7 @@ public class TendersControllerTests : IntegrationTestBase
     public async Task Submit_AsSaleWithoutSubmitPermission_IsForbiddenAndCreatesNoSnapshot()
     {
         await AuthTestHelper.AuthenticateAsync(Client,
-            client => AuthTestHelper.LoginAsRoleAsync(client, "SALES_MANAGER"));
+            client => AuthTestHelper.LoginAsRoleAsync(client, "DEPT_HEAD:CRM"));
         var tenderId = await CreateTenderAsync("Gói thầu kiểm tra quyền nộp riêng");
         var detail = await Client.GetFromJsonAsync<JsonElement>($"/api/tenders/{tenderId}");
 
@@ -1278,7 +1278,7 @@ public class TendersControllerTests : IntegrationTestBase
     [Fact]
     public async Task TransitionSubmitted_AlwaysRequiresDedicatedSubmitEndpoint()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var tenderId = await CreateTenderAsync("Gói thầu chưa có kế hoạch");
 
         var response = await Client.PostAsJsonAsync($"/api/tenders/{tenderId}/transition", new
@@ -1299,7 +1299,7 @@ public class TendersControllerTests : IntegrationTestBase
     [Fact]
     public async Task MarkWon_AsSalesManager_SetsWonAndOpportunity()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var tenderId = await CreateTenderAsync();
         await SetTenderStatusAsync(tenderId, TenderStatus.Submitted);
         var scope = await WithDbAsync(db => db.Tenders.Where(item => item.Id == tenderId)
@@ -1322,7 +1322,7 @@ public class TendersControllerTests : IntegrationTestBase
     [Fact]
     public async Task MarkWon_ExistingOpportunityInDifferentProject_IsRejectedWithoutMutation()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var tenderId = await CreateTenderAsync();
         await SetTenderStatusAsync(tenderId, TenderStatus.Submitted);
         var scope = await WithDbAsync(db => db.Tenders.Where(item => item.Id == tenderId)
@@ -1349,7 +1349,7 @@ public class TendersControllerTests : IntegrationTestBase
         // Scenario C: the won bid becomes the deal. The tender opens the
         // negotiation opportunity in the existing project, so the contract
         // needs no duplicate business root or extra setup.
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var tenderId = await CreateTenderAsync("Gói thầu nhà xưởng KCN Tân Uyên");
         await SetTenderStatusAsync(tenderId, TenderStatus.Submitted);
         var tenderScope = await WithDbAsync(async db =>
@@ -1403,8 +1403,7 @@ public class TendersControllerTests : IntegrationTestBase
         quoteResponse.StatusCode.Should().Be(HttpStatusCode.Created, await quoteResponse.Content.ReadAsStringAsync());
         var quote = await ReadJsonAsync(quoteResponse);
         var quoteId = quote.GetProperty("id").GetInt32();
-        var approverId = await WithDbAsync(db => db.Users.Where(user => user.RoleEntity != null &&
-                user.RoleEntity.Code == "PROCUREMENT_MANAGER")
+        var approverId = await WithDbAsync(db => db.Users.Where(user => user.PhoneNumber == TestDataSeeder.BusinessRolePhonesByCode["DEPT_HEAD:PROCUREMENT"])
             .Select(user => user.Id).SingleAsync());
         var approvalPreview = await Client.PostAsJsonAsync($"/api/quotes/{quoteId}/approval-email-preview", new
         {
@@ -1421,7 +1420,7 @@ public class TendersControllerTests : IntegrationTestBase
         submitted.StatusCode.Should().Be(HttpStatusCode.OK, await submitted.Content.ReadAsStringAsync());
         var previousAuthorization = Client.DefaultRequestHeaders.Authorization;
         await AuthTestHelper.AuthenticateAsync(Client,
-            actor => AuthTestHelper.LoginAsRoleAsync(actor, "PROCUREMENT_MANAGER"));
+            actor => AuthTestHelper.LoginAsRoleAsync(actor, "DEPT_HEAD:PROCUREMENT"));
         var approved = await Client.PostAsJsonAsync($"/api/quotes/{quoteId}/approve", new
         {
             rowVersion = (await ReadJsonAsync(submitted)).GetProperty("rowVersion").GetString(),
@@ -1488,7 +1487,7 @@ public class TendersControllerTests : IntegrationTestBase
     [Fact]
     public async Task MarkLost_HappyPath_SetsLostAndReason()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var tenderId = await CreateTenderAsync();
         await SetTenderStatusAsync(tenderId, TenderStatus.Submitted);
         var reasonCode = await FirstOpportunityLostReasonAsync();
@@ -1507,7 +1506,7 @@ public class TendersControllerTests : IntegrationTestBase
     [Fact]
     public async Task MarkLost_UnknownReason_IsBadRequest()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var tenderId = await CreateTenderAsync();
         await SetTenderStatusAsync(tenderId, TenderStatus.Submitted);
         var res = await Client.PostAsJsonAsync($"/api/tenders/{tenderId}/mark-lost", new
@@ -1520,7 +1519,7 @@ public class TendersControllerTests : IntegrationTestBase
     [Fact]
     public async Task MarkWon_AfterAlreadyWon_IsBadRequest()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var tenderId = await CreateTenderAsync();
         await SetTenderStatusAsync(tenderId, TenderStatus.Submitted);
         var scope = await WithDbAsync(db => db.Tenders.Where(item => item.Id == tenderId)
@@ -1538,7 +1537,7 @@ public class TendersControllerTests : IntegrationTestBase
     [Fact]
     public async Task Timeline_ReturnsAuditRowsForTender()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var tenderId = await CreateTenderAsync();
         // Trigger at least one auditable action.
         await Client.PutAsJsonAsync($"/api/tenders/{tenderId}", new
@@ -1558,7 +1557,7 @@ public class TendersControllerTests : IntegrationTestBase
     [Fact]
     public async Task Timeline_UnknownTender_Is404()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         (await Client.GetAsync("/api/tenders/9999999/timeline")).StatusCode.Should().Be(HttpStatusCode.NotFound);
     }
 
@@ -1649,16 +1648,16 @@ public class TendersControllerTests : IntegrationTestBase
                 Module = "tenders",
                 Action = "advance-stage",
                 Name = "Duyệt chuyển bước gói thầu",
-                StepsJson = """[{"order":1,"name":"Duyệt hoàn tất Nhận thông tin","approverRoleCode":"SALES_MANAGER","slaHours":24}]""",
+                StepsJson = """[{"order":1,"name":"Duyệt hoàn tất Nhận thông tin","approverRoleCode":"DEPT_HEAD:CRM","slaHours":24}]""",
             });
             await db.SaveChangesAsync();
         });
         await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "SALE"));
         var tenderId = await CreateTenderAsync("Gói thầu nhà xưởng duyệt chuyển bước");
         var approvers = await ReadJsonAsync(await Client.GetAsync($"/api/tenders/{tenderId}/stage-approval/approvers"));
-        approvers.GetProperty("roleCode").GetString().Should().Be("SALES_MANAGER");
+        approvers.GetProperty("roleCode").GetString().Should().Be("DEPT_HEAD:CRM");
         var managerId = await WithDbAsync(db => db.Users.AsNoTracking()
-            .Where(user => user.PhoneNumber == TestDataSeeder.BusinessRolePhonesByCode["SALES_MANAGER"])
+            .Where(user => user.PhoneNumber == TestDataSeeder.BusinessRolePhonesByCode["DEPT_HEAD:CRM"])
             .Select(user => user.Id).SingleAsync());
         approvers.GetProperty("candidates").EnumerateArray().Select(item => item.GetProperty("id").GetInt32())
             .Should().Contain(managerId);
@@ -1679,7 +1678,7 @@ public class TendersControllerTests : IntegrationTestBase
             .StatusCode.Should().Be(HttpStatusCode.BadRequest);
 
         await AuthTestHelper.AuthenticateAsync(Client,
-            client => AuthTestHelper.LoginAsRoleAsync(client, "SALES_MANAGER"));
+            client => AuthTestHelper.LoginAsRoleAsync(client, "DEPT_HEAD:CRM"));
         var approved = await Client.PostAsJsonAsync($"/api/tenders/{tenderId}/stage-approval/approve",
             new { rowVersion = pending.GetProperty("rowVersion").GetString() });
         approved.StatusCode.Should().Be(HttpStatusCode.OK);

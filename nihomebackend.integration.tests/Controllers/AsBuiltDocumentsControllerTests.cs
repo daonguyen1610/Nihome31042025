@@ -31,7 +31,7 @@ public class AsBuiltDocumentsControllerTests : IntegrationTestBase
     [Fact]
     public async Task List_AsDesign_ReturnsOk()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DESIGN"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "ARCHITECT"));
         (await Client.GetAsync("/api/as-built-documents")).StatusCode.Should().Be(HttpStatusCode.OK);
     }
 
@@ -117,7 +117,7 @@ public class AsBuiltDocumentsControllerTests : IntegrationTestBase
         await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SUPER_ADMIN"));
         var (_, id) = await CreateSubmittedAsync();
 
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DESIGN"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "ARCHITECT"));
         var res = await Client.PostAsJsonAsync($"/api/as-built-documents/{id}/approve", new
         {
             status = "Approved",

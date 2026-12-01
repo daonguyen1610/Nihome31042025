@@ -173,7 +173,7 @@ public abstract class IntegrationTestBase : IClassFixture<NihomeWebApplicationFa
             var project = await db.DesignProjects.AsNoTracking()
                 .SingleAsync(item => item.Id == projectId);
             var managerId = await db.Users.AsNoTracking()
-                .Where(user => user.PhoneNumber == TestDataSeeder.BusinessRolePhonesByCode["DESIGN"])
+                .Where(user => user.PhoneNumber == TestDataSeeder.BusinessRolePhonesByCode["ARCHITECT"])
                 .Select(user => user.Id)
                 .SingleAsync();
             var documents = sourceRecordIds.Select(id => new ProjectDocument

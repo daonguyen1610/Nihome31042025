@@ -43,7 +43,7 @@ public class CapabilityDocumentsControllerTests : IntegrationTestBase
     public async Task Sale_CanViewListButCannotUpload()
     {
         // Sales Manager creates a doc first so the list has something.
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         await UploadAndCreateAsync("ISO 9001.pdf", "iso");
 
         await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALE"));
@@ -60,7 +60,7 @@ public class CapabilityDocumentsControllerTests : IntegrationTestBase
     [Fact]
     public async Task Upload_Then_Create_ReturnsMetadata()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
 
         var upload = await UploadPdfAsync("Portfolio Kiến trúc.pdf");
         upload.StatusCode.Should().Be(HttpStatusCode.OK);
@@ -88,7 +88,7 @@ public class CapabilityDocumentsControllerTests : IntegrationTestBase
     [Fact]
     public async Task Upload_WithUnsupportedExtension_IsBadRequest()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var content = new MultipartFormDataContent();
         var fileContent = new ByteArrayContent(Encoding.UTF8.GetBytes("payload"));
         fileContent.Headers.ContentType = new MediaTypeHeaderValue("application/octet-stream");
@@ -135,7 +135,7 @@ public class CapabilityDocumentsControllerTests : IntegrationTestBase
     [Fact]
     public async Task Create_WithInvalidTag_IsBadRequest()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var upload = await UploadPdfAsync("x.pdf");
         var uploadBody = await ReadJsonAsync(upload);
         var res = await Client.PostAsJsonAsync("/api/capability-documents", new
@@ -153,7 +153,7 @@ public class CapabilityDocumentsControllerTests : IntegrationTestBase
     [Fact]
     public async Task ReplaceFile_BumpsVersionAndSnapshotsPrevious()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var docId = await UploadAndCreateAsync("v1.pdf", "iso");
 
         var upload2 = await UploadPdfAsync("v2.pdf");
@@ -177,7 +177,7 @@ public class CapabilityDocumentsControllerTests : IntegrationTestBase
     [Fact]
     public async Task List_FilterByTag_ReturnsOnlyMatching()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         await UploadAndCreateAsync("iso.pdf", "iso");
         await UploadAndCreateAsync("mep.pdf", "mep");
 
@@ -194,7 +194,7 @@ public class CapabilityDocumentsControllerTests : IntegrationTestBase
     [Fact]
     public async Task DownloadZip_ReturnsZipStream()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var idA = await UploadAndCreateAsync("Giấy phép xây dựng.pdf", "giay-phep");
         var idB = await UploadAndCreateAsync("ISO 9001.pdf", "iso");
 
@@ -225,7 +225,7 @@ public class CapabilityDocumentsControllerTests : IntegrationTestBase
     [Fact]
     public async Task Delete_WithPreviewConfirmationRemovesDocumentAndManagedFile()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var docId = await UploadAndCreateAsync("to-delete.pdf", "iso");
         var filePath = await WithDbAsync(db => db.CapabilityDocuments.AsNoTracking()
             .Where(item => item.Id == docId).Select(item => item.FilePath).SingleAsync());
@@ -246,7 +246,7 @@ public class CapabilityDocumentsControllerTests : IntegrationTestBase
     [Fact]
     public async Task Delete_RejectsMissingOrInvalidConfirmationAndStalePlanWithoutMutation()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var docId = await UploadAndCreateAsync("reject-delete.pdf", "iso");
         var impact = await GetDeletionImpactAsync(docId);
         var token = impact.GetProperty("planToken").GetString()!;
@@ -264,7 +264,7 @@ public class CapabilityDocumentsControllerTests : IntegrationTestBase
     [Fact]
     public async Task DeletionImpact_WithTenderReferenceReportsBlockerAndPreservesState()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var docId = await UploadAndCreateAsync("referenced.pdf", "iso");
         var checklistId = await WithDbAsync(async db =>
         {
@@ -309,7 +309,7 @@ public class CapabilityDocumentsControllerTests : IntegrationTestBase
     [Fact]
     public async Task UploadedFile_UsesAuthenticatedContentRouteAndBlocksStaticPath()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var upload = await UploadPdfAsync("private-capability.pdf");
         upload.EnsureSuccessStatusCode();
         var path = (await ReadJsonAsync(upload)).GetProperty("filePath").GetString()!;

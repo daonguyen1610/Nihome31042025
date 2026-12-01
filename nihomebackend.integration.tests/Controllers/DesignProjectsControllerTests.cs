@@ -51,7 +51,7 @@ public class DesignProjectsControllerTests : IntegrationTestBase
             var manager = await db.Users.SingleAsync(user =>
                 user.PhoneNumber == TestDataSeeder.BusinessRolePhonesByCode["DESIGN_MANAGER"]);
             var lead = await db.Users.SingleAsync(user =>
-                user.PhoneNumber == TestDataSeeder.BusinessRolePhonesByCode["DESIGN_LEAD"]);
+                user.PhoneNumber == TestDataSeeder.BusinessRolePhonesByCode["ARCHITECT"]);
             var customer = new Customer
             {
                 Name = $"Chủ đầu tư phân công Chủ nhiệm {Guid.NewGuid():N}",
@@ -161,7 +161,7 @@ public class DesignProjectsControllerTests : IntegrationTestBase
             .StatusCode.Should().Be(HttpStatusCode.OK);
 
         await AuthTestHelper.AuthenticateAsync(Client,
-            client => AuthTestHelper.LoginAsRoleAsync(client, "DESIGN_LEAD"));
+            client => AuthTestHelper.LoginAsRoleAsync(client, "ARCHITECT"));
         var leadDocumentsResponse = await Client.GetAsync(
             $"/api/operational-projects/{fixture.OperationalId}/documents");
         leadDocumentsResponse.StatusCode.Should().Be(HttpStatusCode.OK);
@@ -322,22 +322,23 @@ public class DesignProjectsControllerTests : IntegrationTestBase
     {
         // Sales owns the handoff from Opportunity. Design receives the Concept
         // after assignment but cannot create a new business root itself.
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var (customerId, projectId) = await ConvertLeadAsync("Nhà máy Minh Phúc giai đoạn 2");
         var (_, otherProjectId) = await ConvertLeadAsync("Kho lạnh Hậu Giang");
         var designLeadId = await WithDbAsync(db => db.Users
-            .Where(user => user.PhoneNumber == TestDataSeeder.BusinessRolePhonesByCode["DESIGN_LEAD"])
+            .Where(user => user.PhoneNumber == TestDataSeeder.BusinessRolePhonesByCode["DEPT_HEAD:DESIGN"])
             .Select(user => user.Id)
             .SingleAsync());
 
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DESIGN_LEAD"));
-        (await CreateDesignAsync(customerId, projectId)).StatusCode.Should().Be(HttpStatusCode.NotFound);
+        // NICON N-05: department heads view every project, so the head sees it but still cannot create.
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:DESIGN"));
+        (await CreateDesignAsync(customerId, projectId)).StatusCode.Should().Be(HttpStatusCode.Forbidden);
 
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         (await AddTeamMemberAsync(otherProjectId, designLeadId, "Architect")).StatusCode.Should().Be(HttpStatusCode.Created);
         (await AddTeamMemberAsync(projectId, designLeadId, "DesignLead")).StatusCode.Should().Be(HttpStatusCode.Created);
 
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DESIGN_LEAD"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:DESIGN"));
         using var notLead = await CreateDesignAsync(customerId, otherProjectId);
         notLead.StatusCode.Should().Be(HttpStatusCode.Forbidden);
         (await ReadJsonAsync(notLead)).GetProperty("message").GetString().Should().Contain("Kinh doanh");

@@ -15,7 +15,7 @@ public sealed class ContractQuoteLinkTests(NihomeWebApplicationFactory factory) 
     [Fact]
     public async Task ApprovedQuote_LinksToExistingContract_AndBlockedCasesChangeNothing()
     {
-        await LoginAsync("SALES_MANAGER");
+        await LoginAsync("DEPT_HEAD:CRM");
         var deal = await ConvertLeadAsync("Kho lạnh Hậu Giang");
         var draftQuote = await CreateQuoteAsync(deal.OpportunityId, 900_000m);
         var approvedQuote = await ApproveAsync(await CreateQuoteAsync(deal.OpportunityId, 1_000_000m));
@@ -37,14 +37,14 @@ public sealed class ContractQuoteLinkTests(NihomeWebApplicationFactory factory) 
         }
         (await WithDbAsync(db => db.Contracts.SingleAsync(item => item.Id == contractId))).QuoteId.Should().BeNull();
 
-        await LoginAsync("DESIGN");
+        await LoginAsync("ARCHITECT");
         using (var forbidden = await SendAsync(HttpMethod.Post, $"/api/contracts/{contractId}/link-quote",
                    new { quoteId = Id(approvedQuote), rowVersion = Version(contract) }))
         {
             forbidden.StatusCode.Should().Be(HttpStatusCode.Forbidden);
         }
 
-        await LoginAsync("SALES_MANAGER");
+        await LoginAsync("DEPT_HEAD:CRM");
         var linked = await WriteAsync(HttpMethod.Post, $"/api/contracts/{contractId}/link-quote",
             new { quoteId = Id(approvedQuote), rowVersion = Version(contract) });
         linked.GetProperty("quoteId").GetInt32().Should().Be(Id(approvedQuote));
@@ -72,7 +72,7 @@ public sealed class ContractQuoteLinkTests(NihomeWebApplicationFactory factory) 
     [Fact]
     public async Task CreateContract_WithUnapprovedQuote_IsRejected()
     {
-        await LoginAsync("SALES_MANAGER");
+        await LoginAsync("DEPT_HEAD:CRM");
         var deal = await ConvertLeadAsync("Xưởng cơ khí Bình Dương");
         var draftQuote = await CreateQuoteAsync(deal.OpportunityId, 750_000m);
         var before = await WithDbAsync(db => db.Contracts.CountAsync(item => item.CustomerId == deal.CustomerId));
@@ -127,9 +127,8 @@ public sealed class ContractQuoteLinkTests(NihomeWebApplicationFactory factory) 
     private async Task<JsonElement> ApproveAsync(JsonElement quote)
     {
         var previousAuthorization = Client.DefaultRequestHeaders.Authorization;
-        await LoginAsync("SALES_MANAGER");
-        var approverId = await WithDbAsync(db => db.Users.Where(user => user.RoleEntity != null &&
-                user.RoleEntity.Code == "PROCUREMENT_MANAGER")
+        await LoginAsync("DEPT_HEAD:CRM");
+        var approverId = await WithDbAsync(db => db.Users.Where(user => user.PhoneNumber == TestDataSeeder.BusinessRolePhonesByCode["DEPT_HEAD:PROCUREMENT"])
             .Select(user => user.Id).SingleAsync());
         var preview = await WriteAsync(HttpMethod.Post, $"/api/quotes/{Id(quote)}/approval-email-preview",
             new { approverUserId = approverId, rowVersion = Version(quote) });
@@ -140,7 +139,7 @@ public sealed class ContractQuoteLinkTests(NihomeWebApplicationFactory factory) 
             previewToken = preview.GetProperty("previewToken").GetString(),
         });
         await AuthTestHelper.AuthenticateAsync(Client,
-            actor => AuthTestHelper.LoginAsRoleAsync(actor, "PROCUREMENT_MANAGER"));
+            actor => AuthTestHelper.LoginAsRoleAsync(actor, "DEPT_HEAD:PROCUREMENT"));
         var approved = await WriteAsync(HttpMethod.Post, $"/api/quotes/{Id(quote)}/approve",
             new { rowVersion = Version(quote) });
         Client.DefaultRequestHeaders.Authorization = previousAuthorization;

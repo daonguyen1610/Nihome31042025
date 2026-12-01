@@ -99,11 +99,11 @@ public class BoqTemplatesControllerTests(NihomeWebApplicationFactory factory) : 
     [Fact]
     public async Task UnknownTemplateOrSheet_IsNotFound_AndOtherRolesAreRefused()
     {
-        await LoginAsync("PROCUREMENT_MANAGER");
+        await LoginAsync("DEPT_HEAD:PROCUREMENT");
         (await Client.GetAsync("/api/boq-templates/KHONG-CO/file")).StatusCode.Should().Be(HttpStatusCode.NotFound);
         (await Client.GetAsync("/api/boq-templates/PCCC-CAN-HO/sheets/khong-co")).StatusCode.Should().Be(HttpStatusCode.NotFound);
 
-        await LoginAsync("DESIGN");
+        await LoginAsync("ARCHITECT");
         (await Client.GetAsync("/api/boq-templates")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
 
         Client.DefaultRequestHeaders.Authorization = null;

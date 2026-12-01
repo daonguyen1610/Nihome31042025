@@ -19,7 +19,7 @@ public sealed class SalesFunnelControllerTests : IntegrationTestBase
         own.StatusCode.Should().Be(HttpStatusCode.OK);
         (await ReadJsonAsync(own)).GetProperty("includesAllOwners").GetBoolean().Should().BeFalse();
 
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var all = await Client.GetAsync("/api/reports/sales-funnel?from=2026-01-01&to=2026-12-31");
         all.StatusCode.Should().Be(HttpStatusCode.OK);
         var body = await ReadJsonAsync(all);
@@ -31,7 +31,7 @@ public sealed class SalesFunnelControllerTests : IntegrationTestBase
     [Fact]
     public async Task Get_ReversedRange_IsBadRequestWithVietnameseMessage()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
 
         var res = await Client.GetAsync("/api/reports/sales-funnel?from=2026-12-31&to=2026-01-01");
 

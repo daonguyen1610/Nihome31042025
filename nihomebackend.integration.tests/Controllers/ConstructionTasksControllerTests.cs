@@ -86,7 +86,7 @@ public class ConstructionTasksControllerTests : IntegrationTestBase
 
     [Theory]
     [InlineData("SALE", HttpStatusCode.Forbidden)]
-    [InlineData("DESIGN", HttpStatusCode.Forbidden)]
+    [InlineData("ARCHITECT", HttpStatusCode.Forbidden)]
     public async Task Drawings_ManageRequiresConstructionPermission(string role, HttpStatusCode expected)
     {
         await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, role));
@@ -239,7 +239,7 @@ public class ConstructionTasksControllerTests : IntegrationTestBase
     [Fact]
     public async Task List_AsDesign_ReturnsOk()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DESIGN"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "ARCHITECT"));
         (await Client.GetAsync("/api/construction-tasks")).StatusCode.Should().Be(HttpStatusCode.OK);
     }
 
@@ -247,7 +247,7 @@ public class ConstructionTasksControllerTests : IntegrationTestBase
     public async Task Create_AsDesignManageOnly_IsForbidden()
     {
         // DESIGN has view but not construction.tasks.manage.
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DESIGN"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "ARCHITECT"));
         var res = await Client.PostAsJsonAsync("/api/construction-tasks", new
         {
             designProjectId = 999999,

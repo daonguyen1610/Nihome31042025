@@ -340,13 +340,16 @@ public class SampleContractSeederTests : IDisposable
         var linkedContract = _db.Contracts.Single(contract => contract.Id == linkedProject.ContractId);
         Assert.Equal(linkedContract.CustomerId, linkedProject.CustomerId);
         var designManagerRoleId = _db.Roles.Single(role => role.Code == "DESIGN_MANAGER").Id;
-        var designLeadRoleId = _db.Roles.Single(role => role.Code == "DESIGN_LEAD").Id;
+        // NICON N-05: the design lead is DEPT_HEAD of the Design department.
+        var departmentHeadRoleId = _db.Roles.Single(role => role.Code == "DEPT_HEAD").Id;
+        var designGroupId = _db.RoleGroups.Single(group => group.Code == "DESIGN").Id;
         Assert.All(_db.DesignProjects.Where(project => sampleProjectIds.Contains(project.Id)), project =>
         {
             Assert.Equal(designManagerRoleId,
                 _db.Users.Single(user => user.Id == project.ProjectManagerUserId).RoleEntityId);
-            Assert.Equal(designLeadRoleId,
-                _db.Users.Single(user => user.Id == project.DesignLeadUserId).RoleEntityId);
+            var lead = _db.Users.Single(user => user.Id == project.DesignLeadUserId);
+            Assert.Equal(departmentHeadRoleId, lead.RoleEntityId);
+            Assert.Equal(designGroupId, lead.DepartmentRoleGroupId);
         });
 
         Assert.All(_db.ConceptOptions.Where(item => item.InternalNote == "Sample option — theo dõi demo."),

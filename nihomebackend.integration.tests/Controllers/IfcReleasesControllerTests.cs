@@ -137,7 +137,7 @@ public class IfcReleasesControllerTests : IntegrationTestBase
             (await db.IfcReleases.SingleAsync(x => x.Id == releaseId)).Status.Should().Be(IfcReleaseStatus.Draft);
             var member = await db.OperationalProjectMembers.SingleAsync(x => x.OperationalProjectId == context.ProjectId && x.UserId == context.ReceiverId);
             member.EndedAt = null;
-            var other = await db.Users.SingleAsync(x => x.PhoneNumber == TestDataSeeder.BusinessRolePhonesByCode["PROCUREMENT_MANAGER"]);
+            var other = await db.Users.SingleAsync(x => x.PhoneNumber == TestDataSeeder.BusinessRolePhonesByCode["DEPT_HEAD:PROCUREMENT"]);
             db.OperationalProjectMembers.Add(new OperationalProjectMember
             {
                 OperationalProjectId = context.ProjectId,
@@ -148,7 +148,7 @@ public class IfcReleasesControllerTests : IntegrationTestBase
             await db.SaveChangesAsync();
         });
         (await Client.PostAsync($"/api/ifc-releases/{releaseId}/release", null)).EnsureSuccessStatusCode();
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "PROCUREMENT_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:PROCUREMENT"));
         (await ReadJsonAsync(await Client.GetAsync(path))).GetProperty("items").GetArrayLength().Should().Be(0);
         (await Client.PostAsJsonAsync($"{path}/{internalRecipientId}/acknowledge", new { rowVersion = Convert.ToBase64String(new byte[8]) }))
             .StatusCode.Should().Be(HttpStatusCode.NotFound);
@@ -163,7 +163,7 @@ public class IfcReleasesControllerTests : IntegrationTestBase
         var otherProjectId = await CreateOperationalProjectAsync(await FirstCustomerIdAsync());
         (await Client.GetAsync($"/api/operational-projects/{otherProjectId}/procurement/ifc/{recipientId}/items/{itemId}/content"))
             .StatusCode.Should().Be(HttpStatusCode.NotFound);
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "PROCUREMENT_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:PROCUREMENT"));
         (await Client.GetAsync(downloadPath)).StatusCode.Should().Be(HttpStatusCode.NotFound);
         await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "PROCUREMENT"));
         var file = await Client.GetAsync(downloadPath);
@@ -246,7 +246,7 @@ public class IfcReleasesControllerTests : IntegrationTestBase
     {
         await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SUPER_ADMIN"));
         var (projectId, _, _) = await CreateShopStageProjectWithApprovedDrawingAsync();
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DESIGN"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DESIGN_MANAGER"));
         (await Client.GetAsync($"/api/ifc-releases?designProjectId={projectId}")).StatusCode.Should().Be(HttpStatusCode.OK);
     }
 
@@ -265,7 +265,7 @@ public class IfcReleasesControllerTests : IntegrationTestBase
         await WithDbAsync(async db =>
         {
             var userId = await db.Users
-                .Where(user => user.PhoneNumber == TestDataSeeder.BusinessRolePhonesByCode["DESIGN"])
+                .Where(user => user.PhoneNumber == TestDataSeeder.BusinessRolePhonesByCode["DESIGN_MANAGER"])
                 .Select(user => user.Id)
                 .SingleAsync();
             var superAdminId = await db.Users
@@ -299,7 +299,7 @@ public class IfcReleasesControllerTests : IntegrationTestBase
             await db.SaveChangesAsync();
         });
 
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DESIGN"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DESIGN_MANAGER"));
 
         (await Client.GetAsync($"/api/ifc-releases?designProjectId={projectId}"))
             .StatusCode.Should().Be(HttpStatusCode.NotFound);
@@ -381,7 +381,7 @@ public class IfcReleasesControllerTests : IntegrationTestBase
         var releaseId = await CreateFullDraftAsync(projectId, approvedId);
 
         // DESIGN role has design.ifc.view + manage but NOT release (only Design Lead + BGD do).
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DESIGN"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DESIGN_MANAGER"));
         var res = await Client.PostAsync($"/api/ifc-releases/{releaseId}/release", null);
         res.StatusCode.Should().Be(HttpStatusCode.NotFound);
     }
@@ -548,7 +548,7 @@ public class IfcReleasesControllerTests : IntegrationTestBase
         return await WithDbAsync<int>(async db =>
         {
             var designUserId = await db.Users
-                .Where(user => user.PhoneNumber == TestDataSeeder.BusinessRolePhonesByCode["DESIGN"])
+                .Where(user => user.PhoneNumber == TestDataSeeder.BusinessRolePhonesByCode["DESIGN_MANAGER"])
                 .Select(user => user.Id)
                 .SingleAsync();
             var project = new OperationalProject

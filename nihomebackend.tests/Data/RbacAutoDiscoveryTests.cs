@@ -53,13 +53,14 @@ public class RbacAutoDiscoveryTests : IDisposable
     [Fact]
     public void WildcardDefaults_GrantNewlyDiscoveredPermissionsToMatchingRoles()
     {
-        // DESIGN's default pattern is "content.**" so it must inherit any new
-        // content.* permission discovered at boot — zero edits to the catalog.
+        // The head of Thiết kế's default pattern is "content.**" so the DESIGN set of DEPT_HEAD
+        // must inherit any new content.* permission discovered at boot — zero edits to the catalog.
         RbacSeeder.Seed(_db, new[] { typeof(RbacAutoDiscoveryTests).Assembly });
 
-        var design = _db.Roles.Single(r => r.Code == "DESIGN");
+        var design = _db.Roles.Single(r => r.Code == "DEPT_HEAD");
+        var designGroup = _db.RoleGroups.Single(g => g.Code == "DESIGN").Id;
         var designPerms = _db.RolePermissions
-            .Where(rp => rp.RoleId == design.Id)
+            .Where(rp => rp.RoleId == design.Id && rp.RoleGroupId == designGroup)
             .Join(_db.Permissions, rp => rp.PermissionId, p => p.Id, (_, p) => p.Module + "." + p.Action)
             .ToList();
 

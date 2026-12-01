@@ -187,11 +187,12 @@ public sealed class RfiServiceTests : IDisposable
         var design = new RoleGroup { Code = RoleGroupCodes.Design, LabelKey = "rbac.group.design" };
         _db.RoleGroups.Add(design);
         _db.SaveChanges();
-        var manager = new Role { Code = "DESIGN_MANAGER", Name = "Design Manager", RoleGroupId = design.Id };
+        // NICON N-05: the head of Thiết kế is DEPT_HEAD with the Design department.
+        var manager = new Role { Code = "DEPT_HEAD", Name = "Trưởng bộ phận", GrantsByDepartment = true };
         var architect = new Role { Code = "ARCHITECT", Name = "Architect", RoleGroupId = design.Id };
         _db.Roles.AddRange(manager, architect);
         _db.SaveChanges();
-        _db.Users.Add(new ApplicationUser { Id = DesignHead, PhoneNumber = "0900000006", FullName = "Trưởng phòng TK", IsActive = true, RoleEntityId = manager.Id });
+        _db.Users.Add(new ApplicationUser { Id = DesignHead, PhoneNumber = "0900000006", FullName = "Trưởng phòng TK", IsActive = true, RoleEntityId = manager.Id, DepartmentRoleGroupId = design.Id });
         _db.Users.Add(new ApplicationUser { Id = Architect, PhoneNumber = "0900000007", FullName = "KTS", IsActive = true, RoleEntityId = architect.Id });
         var customer = new Customer { Name = "Chủ đầu tư", Type = CustomerType.Company, SourceCode = "referral" };
         var project = new OperationalProject { Code = "PJ-RFI", Name = "Nhà xưởng", Customer = customer, ProjectManagerUserId = Pm };

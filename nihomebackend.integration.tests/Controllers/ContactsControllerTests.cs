@@ -74,7 +74,7 @@ public class ContactsControllerTests : IntegrationTestBase
             return contact.Id;
         });
 
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DESIGN"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "ARCHITECT"));
         (await Client.PostAsync($"/api/contacts/{contactId}/lead", null)).StatusCode.Should().Be(HttpStatusCode.Forbidden);
 
         await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SUPER_ADMIN"));

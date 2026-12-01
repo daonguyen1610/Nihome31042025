@@ -395,7 +395,7 @@ public class TranslationsControllerTests : IntegrationTestBase
         {
             await AuthTestHelper.AuthenticateAsync(
                 Client,
-                client => AuthTestHelper.LoginAsRoleAsync(client, "DESIGN_LEAD"));
+                client => AuthTestHelper.LoginAsRoleAsync(client, "DEPT_HEAD:DESIGN"));
 
             var saveResponse = await Client.PostAsJsonAsync(
                 $"/api/translations/entity/Slideshow/{entityId}",

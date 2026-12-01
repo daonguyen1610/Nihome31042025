@@ -18,8 +18,14 @@ public class WorkflowConfigSeederTests : IDisposable
     {
         _db = DbContextFactory.Create();
         SeedRoles(
-            "SALES_MANAGER", "BGD", "LEGAL_OFFICER", "QS",
-            "DESIGN_LEAD", "PM", "SUPER_ADMIN", "ADMIN", "PROCUREMENT_MANAGER");
+            "BGD", "LEGAL_OFFICER", "TENDER_QS",
+            "DESIGN_MANAGER", "PM", "SUPER_ADMIN", "ADMIN");
+        // NICON N-05: Trưởng bộ phận is one role whose steps name the department (DEPT_HEAD:CRM).
+        _db.Roles.Add(new Role { Code = "DEPT_HEAD", Name = "DEPT_HEAD", GrantsByDepartment = true });
+        _db.RoleGroups.AddRange(
+            new RoleGroup { Code = "CRM", LabelKey = "rbac.group.crm" },
+            new RoleGroup { Code = "PROCUREMENT", LabelKey = "rbac.group.procurement" });
+        _db.SaveChanges();
     }
 
     public void Dispose() => _db.Dispose();
@@ -56,7 +62,7 @@ public class WorkflowConfigSeederTests : IDisposable
         var quote = _db.WorkflowConfigs.Single(w => w.Module == "quotes" && w.Action == "approve");
         using var doc = JsonDocument.Parse(quote.StepsJson);
         var step = Assert.Single(doc.RootElement.EnumerateArray());
-        Assert.Equal("PROCUREMENT_MANAGER", step.GetProperty("approverRoleCode").GetString());
+        Assert.Equal("DEPT_HEAD:PROCUREMENT", step.GetProperty("approverRoleCode").GetString());
         Assert.Contains("Trưởng phòng Cung ứng", quote.Description);
     }
 
@@ -98,14 +104,14 @@ public class WorkflowConfigSeederTests : IDisposable
     [Fact]
     public void Seed_MatchesWorkflowAndRoleCodesCaseInsensitively()
     {
-        var salesManager = _db.Roles.Single(role => role.Code == "SALES_MANAGER");
-        salesManager.Code = "sales_manager";
+        var board = _db.Roles.Single(role => role.Code == "BGD");
+        board.Code = "bgd";
         _db.WorkflowConfigs.Add(new WorkflowConfig
         {
             Module = "QUOTES",
             Action = "APPROVE",
             Name = "Admin case-preserved workflow",
-            StepsJson = "[{\"order\":1,\"name\":\"Custom\",\"approverRoleCode\":\"sales_manager\"}]",
+            StepsJson = "[{\"order\":1,\"name\":\"Custom\",\"approverRoleCode\":\"bgd\"}]",
             IsActive = false,
             CreatedAt = DateTime.UtcNow,
             UpdatedAt = DateTime.UtcNow,
@@ -332,13 +338,13 @@ public class WorkflowConfigSeederTests : IDisposable
     [Fact]
     public void Seed_RejectsWorkflowsThatReferenceUnknownRoles()
     {
-        var designLead = _db.Roles.Single(r => r.Code == "DESIGN_LEAD");
-        _db.Roles.Remove(designLead);
+        var designManager = _db.Roles.Single(r => r.Code == "DESIGN_MANAGER");
+        _db.Roles.Remove(designManager);
         _db.SaveChanges();
 
         var error = Assert.Throws<InvalidDataException>(() => WorkflowConfigSeeder.Seed(_db));
 
-        Assert.Contains("DESIGN_LEAD", error.Message);
+        Assert.Contains("DESIGN_MANAGER", error.Message);
         Assert.Empty(_db.WorkflowConfigs);
     }
 }

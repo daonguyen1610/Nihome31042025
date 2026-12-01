@@ -20,7 +20,7 @@ public class WorkflowsControllerTests : IntegrationTestBase
     {
         steps ??= new object[]
         {
-            new { order = 1, name = "Trưởng nhóm", approverRoleCode = "SALES_MANAGER", slaHours = 24, requireAllApprovers = false },
+            new { order = 1, name = "Trưởng nhóm", approverRoleCode = "DEPT_HEAD:CRM", slaHours = 24, requireAllApprovers = false },
             new { order = 2, name = "Giám đốc", approverRoleCode = "BGD", slaHours = 48, requireAllApprovers = true },
         };
         return new
@@ -142,5 +142,25 @@ public class WorkflowsControllerTests : IntegrationTestBase
                 new { order = 1, name = "X", approverRoleCode = "GHOST_ROLE_NOT_IN_RBAC", slaHours = 24, requireAllApprovers = false },
             }));
         res.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+    }
+
+    [Theory]
+    // NICON N-05: a department head step names the department; other roles take none.
+    [InlineData("DEPT_HEAD")]
+    [InlineData("DEPT_HEAD:NO_SUCH_DEPARTMENT")]
+    [InlineData("PM:CONSTRUCTION")]
+    public async Task Create_WithAWrongDepartmentOnTheStep_ReturnsBadRequest(string approverRoleCode)
+    {
+        await AuthTestHelper.AuthenticateAsync(Client, AuthTestHelper.LoginAsAdminAsync);
+
+        var res = await Client.PostAsJsonAsync("/api/workflows", BuildPayload(
+            action: RandomAction(),
+            steps: new object[]
+            {
+                new { order = 1, name = "X", approverRoleCode, slaHours = 24, requireAllApprovers = false },
+            }));
+
+        res.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await ReadJsonAsync(res)).GetProperty("code").GetString().Should().Be("WORKFLOW_STEP_DEPARTMENT_INVALID");
     }
 }

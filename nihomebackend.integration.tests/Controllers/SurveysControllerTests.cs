@@ -39,7 +39,7 @@ public class SurveysControllerTests : IntegrationTestBase
     [Fact]
     public async Task List_AsSalesManager_ReturnsOk()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var res = await Client.GetAsync("/api/surveys");
         res.StatusCode.Should().Be(HttpStatusCode.OK);
         var body = await ReadJsonAsync(res);
@@ -163,7 +163,7 @@ public class SurveysControllerTests : IntegrationTestBase
     [Fact]
     public async Task Create_HappyPath_ReturnsAutoCode()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var operationalProjectId = await CreateOperationalProjectAsync();
         var res = await Client.PostAsJsonAsync("/api/surveys", new
         {
@@ -182,7 +182,7 @@ public class SurveysControllerTests : IntegrationTestBase
     [Fact]
     public async Task CompleteAndReopen_RecordTheSurveyAndItsTime()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var operationalProjectId = await CreateOperationalProjectAsync();
         var created = await Client.PostAsJsonAsync("/api/surveys", new
         {
@@ -220,7 +220,7 @@ public class SurveysControllerTests : IntegrationTestBase
     [InlineData(0)]
     public async Task Create_WithoutValidOperationalProject_IsBadRequest(int? operationalProjectId)
     {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var res = await Client.PostAsJsonAsync("/api/surveys", new
         {
             location = "Invalid project routing",
@@ -235,7 +235,7 @@ public class SurveysControllerTests : IntegrationTestBase
     [Fact]
     public async Task Create_WithMismatchedOpportunityProject_IsBadRequest()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var context = await WithDbAsync(async db =>
         {
             var customer = new Customer { Name = $"Survey mismatch {Guid.NewGuid():N}", Type = CustomerType.Company };
@@ -281,7 +281,7 @@ public class SurveysControllerTests : IntegrationTestBase
     [Fact]
     public async Task Create_WithUnknownConstructionType_IsBadRequest()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var res = await Client.PostAsJsonAsync("/api/surveys", new
         {
             location = "Bad type",
@@ -308,14 +308,14 @@ public class SurveysControllerTests : IntegrationTestBase
     [Fact]
     public async Task Get_UnknownId_Is404()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         (await Client.GetAsync("/api/surveys/9999999")).StatusCode.Should().Be(HttpStatusCode.NotFound);
     }
 
     [Fact]
     public async Task List_FilterBySearchAndConstructionType()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var tag = "Uniquely-tagged " + Guid.NewGuid().ToString("N")[..6];
         await CreateSurveyAsync(location: $"{tag} Alpha", type: "residential");
         await CreateSurveyAsync(location: $"{tag} Beta", type: "commercial");
@@ -340,7 +340,7 @@ public class SurveysControllerTests : IntegrationTestBase
     [Fact]
     public async Task Update_HappyPath_ReturnsOk()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var id = await CreateSurveyAsync("Old location " + Guid.NewGuid().ToString("N")[..4], "residential");
         var operationalProjectId = await GetOperationalProjectIdAsync(id);
 
@@ -362,7 +362,7 @@ public class SurveysControllerTests : IntegrationTestBase
     [Fact]
     public async Task Update_UnknownId_Is404()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var operationalProjectId = await CreateOperationalProjectAsync();
         var res = await Client.PutAsJsonAsync("/api/surveys/9999999", new
         {
@@ -377,7 +377,7 @@ public class SurveysControllerTests : IntegrationTestBase
     [Fact]
     public async Task Update_InvalidConstructionType_IsBadRequest()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var id = await CreateSurveyAsync("Bad update", "residential");
         var operationalProjectId = await GetOperationalProjectIdAsync(id);
         var res = await Client.PutAsJsonAsync($"/api/surveys/{id}", new
@@ -393,7 +393,7 @@ public class SurveysControllerTests : IntegrationTestBase
     [Fact]
     public async Task Warehouse_CannotUpdate()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var id = await CreateSurveyAsync("SM created", "residential");
 
         await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "WAREHOUSE"));
@@ -409,7 +409,7 @@ public class SurveysControllerTests : IntegrationTestBase
     [Fact]
     public async Task Delete_NotSynced_WithPreviewConfirmationSucceeds()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var id = await CreateSurveyAsync("Delete me", "residential");
         var impact = await GetDeletionImpactAsync(id);
         impact.GetProperty("resourceType").GetString().Should().Be("Survey");
@@ -430,7 +430,7 @@ public class SurveysControllerTests : IntegrationTestBase
         (await Client.GetAsync("/api/surveys/1/deletion-impact"))
             .StatusCode.Should().Be(HttpStatusCode.Forbidden);
 
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var id = await CreateSurveyAsync("Manager owned", "residential");
 
         await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALE"));
@@ -444,7 +444,7 @@ public class SurveysControllerTests : IntegrationTestBase
     [Fact]
     public async Task Delete_RejectsMissingOrInvalidConfirmationAndStalePlanWithoutMutation()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var id = await CreateSurveyAsync("Rejected delete", "residential");
         var impact = await GetDeletionImpactAsync(id);
         var token = impact.GetProperty("planToken").GetString()!;
@@ -462,7 +462,7 @@ public class SurveysControllerTests : IntegrationTestBase
     [Fact]
     public async Task Delete_MissingSurvey_ReturnsNotFound()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         (await DeleteSurveyAsync(9999999, new string('a', 64), "SV-MISSING"))
             .StatusCode.Should().Be(HttpStatusCode.NotFound);
     }
@@ -480,7 +480,7 @@ public class SurveysControllerTests : IntegrationTestBase
     [Fact]
     public async Task Timeline_ReturnsArrayForKnownSurvey()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var id = await CreateSurveyAsync("Timeline probe", "residential");
         var operationalProjectId = await GetOperationalProjectIdAsync(id);
         // Fire an auditable action so the timeline has content queued.
@@ -502,7 +502,7 @@ public class SurveysControllerTests : IntegrationTestBase
     [Fact]
     public async Task Timeline_UnknownSurvey_Is404()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         (await Client.GetAsync("/api/surveys/9999999/timeline")).StatusCode.Should().Be(HttpStatusCode.NotFound);
     }
 
@@ -857,7 +857,7 @@ public class SurveyMediaControllerTests : IntegrationTestBase, IAsyncLifetime
     {
         await AuthenticateAsSalesManagerAsync();
         var (manager, lead, companion) = await WithDbAsync(async db => (
-            (await db.Users.SingleAsync(u => u.PhoneNumber == TestDataSeeder.BusinessRolePhonesByCode["SALES_MANAGER"])).Id,
+            (await db.Users.SingleAsync(u => u.PhoneNumber == TestDataSeeder.BusinessRolePhonesByCode["DEPT_HEAD:CRM"])).Id,
             (await db.Users.SingleAsync(u => u.PhoneNumber == TestDataSeeder.BusinessRolePhonesByCode["SALE"])).Id,
             (await db.Users.SingleAsync(u => u.PhoneNumber == TestDataSeeder.BusinessRolePhonesByCode["PM"])).Id));
         var operationalProjectId = await CreateOperationalProjectAsync();
@@ -1061,7 +1061,7 @@ public class SurveyMediaControllerTests : IntegrationTestBase, IAsyncLifetime
     }
 
     private Task AuthenticateAsSalesManagerAsync() =>
-        AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
 
     private async Task<int> CreateSurveyAsync(string prefix)
     {

@@ -164,7 +164,7 @@ public class ConfiguredBoqControllerTests(NihomeWebApplicationFactory factory) :
         var bytes = await FilledAsync(first.Catalog);
         using var content = Upload(bytes);
         (await Client.PostAsync($"/api/material-rate-catalogs/{second.Catalog}/configured-boq-preview", content)).StatusCode.Should().Be(HttpStatusCode.BadRequest);
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DESIGN"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "ARCHITECT"));
         (await Client.PutAsJsonAsync($"/api/material-rate-catalogs/{first.Catalog}/boq-configuration", new { expectedUpdatedAt = DateTime.UtcNow, configuration = Config() })).StatusCode.Should().Be(HttpStatusCode.Forbidden);
     }
 }

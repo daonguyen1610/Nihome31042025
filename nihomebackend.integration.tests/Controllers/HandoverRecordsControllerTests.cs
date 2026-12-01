@@ -28,7 +28,7 @@ public class HandoverRecordsControllerTests : IntegrationTestBase
     [Fact]
     public async Task CreateListAndDetail_AsDesign_EnforceProjectScope()
     {
-        var designUserId = await UserIdForRoleAsync("DESIGN");
+        var designUserId = await UserIdForRoleAsync("ARCHITECT");
         var pmUserId = await UserIdForRoleAsync("PM");
         var assignedProjectId = await CreateProjectAsync(designLeadUserId: designUserId);
         var outOfScopeProjectId = await CreateProjectAsync();
@@ -38,7 +38,7 @@ public class HandoverRecordsControllerTests : IntegrationTestBase
         var outOfScope = await CreateHandoverAsync(outOfScopeProjectId, pmUserId,
             $"Out of scope {Guid.NewGuid():N}");
 
-        await AuthenticateAsAsync("DESIGN");
+        await AuthenticateAsAsync("ARCHITECT");
         var create = await Client.PostAsJsonAsync("/api/handover-records", new
         {
             designProjectId = assignedProjectId,
@@ -90,7 +90,7 @@ public class HandoverRecordsControllerTests : IntegrationTestBase
         });
         ready.EnsureSuccessStatusCode();
 
-        await AuthenticateAsAsync("DESIGN");
+        await AuthenticateAsAsync("ARCHITECT");
         (await Client.PostAsJsonAsync($"/api/handover-records/{handoverId}/complete", new
         {
             status = "HandedOver",
@@ -210,7 +210,7 @@ public class HandoverRecordsControllerTests : IntegrationTestBase
         content.StatusCode.Should().Be(HttpStatusCode.OK);
         (await content.Content.ReadAsStringAsync()).Should().Be("handover evidence");
 
-        await AuthenticateAsAsync("DESIGN");
+        await AuthenticateAsAsync("ARCHITECT");
         (await Client.GetAsync($"/api/handover-records/{id}/documents/{fileName}/content"))
             .StatusCode.Should().Be(HttpStatusCode.NotFound);
     }

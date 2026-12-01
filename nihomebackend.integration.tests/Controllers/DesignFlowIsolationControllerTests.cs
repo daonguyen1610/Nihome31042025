@@ -106,9 +106,9 @@ public sealed class DesignFlowIsolationControllerTests(NihomeWebApplicationFacto
             var users = await db.Users.Where(user => new[]
             {
                 TestDataSeeder.BusinessRolePhonesByCode["DESIGN_MANAGER"],
-                TestDataSeeder.BusinessRolePhonesByCode["DESIGN_LEAD"],
+                TestDataSeeder.BusinessRolePhonesByCode["DEPT_HEAD:DESIGN"],
                 TestDataSeeder.BusinessRolePhonesByCode["ARCHITECT"],
-                TestDataSeeder.BusinessRolePhonesByCode["DESIGN"],
+                TestDataSeeder.BusinessRolePhonesByCode["ARCHITECT"],
             }.Contains(user.PhoneNumber)).ToDictionaryAsync(user => user.PhoneNumber);
             var customer = new Customer { Name = "NICON – Nhóm thiết kế nhà máy", Type = CustomerType.Company, SourceCode = "referral" };
             var root = new OperationalProject { Code = $"OP-LEADS-{Guid.NewGuid():N}"[..30], Name = customer.Name, Customer = customer };
@@ -119,14 +119,14 @@ public sealed class DesignFlowIsolationControllerTests(NihomeWebApplicationFacto
                 ProjectCode = $"DP-LEADS-{Guid.NewGuid():N}"[..30],
                 Name = customer.Name,
                 ProjectManagerUserId = users[TestDataSeeder.BusinessRolePhonesByCode["DESIGN_MANAGER"]].Id,
-                DesignLeadUserId = users[TestDataSeeder.BusinessRolePhonesByCode["DESIGN_LEAD"]].Id,
+                DesignLeadUserId = users[TestDataSeeder.BusinessRolePhonesByCode["DEPT_HEAD:DESIGN"]].Id,
             };
             db.DesignProjects.Add(flow);
             await db.SaveChangesAsync();
             return (Root: root.Id, Flow: flow.Id,
-                Lead: users[TestDataSeeder.BusinessRolePhonesByCode["DESIGN_LEAD"]].Id,
+                Lead: users[TestDataSeeder.BusinessRolePhonesByCode["DEPT_HEAD:DESIGN"]].Id,
                 Architect: users[TestDataSeeder.BusinessRolePhonesByCode["ARCHITECT"]].Id,
-                Design: users[TestDataSeeder.BusinessRolePhonesByCode["DESIGN"]].Id);
+                Design: users[TestDataSeeder.BusinessRolePhonesByCode["ARCHITECT"]].Id);
         });
         async Task<HttpResponseMessage> Add(int userId, string role) => await SendAsync(
             $"/api/operational-projects/{fixture.Root}/team/members",
@@ -176,11 +176,11 @@ public sealed class DesignFlowIsolationControllerTests(NihomeWebApplicationFacto
             var users = await db.Users.Where(user => new[]
             {
                 TestDataSeeder.BusinessRolePhonesByCode["DESIGN_MANAGER"],
-                TestDataSeeder.BusinessRolePhonesByCode["DESIGN_LEAD"],
+                TestDataSeeder.BusinessRolePhonesByCode["DEPT_HEAD:DESIGN"],
                 TestDataSeeder.BusinessRolePhonesByCode["ARCHITECT"],
             }.Contains(user.PhoneNumber)).ToDictionaryAsync(user => user.PhoneNumber);
             var manager = users[TestDataSeeder.BusinessRolePhonesByCode["DESIGN_MANAGER"]];
-            var lead = users[TestDataSeeder.BusinessRolePhonesByCode["DESIGN_LEAD"]];
+            var lead = users[TestDataSeeder.BusinessRolePhonesByCode["DEPT_HEAD:DESIGN"]];
             var architect = users[TestDataSeeder.BusinessRolePhonesByCode["ARCHITECT"]];
             var customer = new Customer { Name = "NICON – Nhà máy và văn phòng độc lập", Type = CustomerType.Company, SourceCode = "referral" };
             var root = new OperationalProject { Code = $"OP-ISOLATE-{Guid.NewGuid():N}"[..30], Name = customer.Name, Customer = customer };

@@ -31,14 +31,15 @@ public class PunchItemsControllerTests : IntegrationTestBase
     [Fact]
     public async Task List_AsDesign_ReturnsOk()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DESIGN"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DESIGN_MANAGER"));
         (await Client.GetAsync("/api/punch-items")).StatusCode.Should().Be(HttpStatusCode.OK);
     }
 
     [Fact]
-    public async Task Create_AsDesignViewOnly_IsForbidden()
+    public async Task Create_AsViewOnlyRole_IsForbidden()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DESIGN"));
+        // BGĐ only views site records. (The design roles can now write them: N-05 merged DESIGN into ARCHITECT.)
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "BGD"));
         var res = await Client.PostAsJsonAsync("/api/punch-items", new
         {
             designProjectId = 1,
@@ -295,7 +296,7 @@ public class PunchItemsControllerTests : IntegrationTestBase
             .Select(user => user.Id)
             .SingleAsync());
         var designLeadUserId = await WithDbAsync(db => db.Users
-            .Where(user => user.PhoneNumber == TestDataSeeder.BusinessRolePhonesByCode["DESIGN"])
+            .Where(user => user.PhoneNumber == TestDataSeeder.BusinessRolePhonesByCode["DESIGN_MANAGER"])
             .Select(user => user.Id)
             .SingleAsync());
         var res = await Client.PostAsJsonAsync("/api/design-projects", new

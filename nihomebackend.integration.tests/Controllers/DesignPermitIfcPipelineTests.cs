@@ -22,7 +22,7 @@ public sealed class DesignPermitIfcPipelineTests(NihomeWebApplicationFactory fac
         var fixture = await SeedFoundationAsync();
         await CreateApprovedFinanceReviewAsync(fixture.OperationalProjectId,
             "FinanceCommercialReview", quoteId: fixture.QuoteId);
-        await LoginAsync("SALES_MANAGER");
+        await LoginAsync("DEPT_HEAD:CRM");
         var contract = await PostAsync("/api/contracts", new
         {
             customerId = fixture.CustomerId,
@@ -54,7 +54,7 @@ public sealed class DesignPermitIfcPipelineTests(NihomeWebApplicationFactory fac
                     TestDataSeeder.BusinessRolePhonesByCode["LEGAL_OFFICER"])
                 .Select(user => user.Id).SingleAsync(),
             AssigneeId = await db.Users.Where(user => user.PhoneNumber ==
-                    TestDataSeeder.BusinessRolePhonesByCode["DESIGN"])
+                    TestDataSeeder.BusinessRolePhonesByCode["DESIGN_MANAGER"])
                 .Select(user => user.Id).SingleAsync(),
         });
         await WithDbAsync(async db =>
@@ -108,7 +108,7 @@ public sealed class DesignPermitIfcPipelineTests(NihomeWebApplicationFactory fac
         (await GetAsync($"/api/permits?designProjectId={projectId}&pageSize=100"))
             .GetProperty("items").GetArrayLength().Should().Be(permitCount);
 
-        await LoginAsync("DESIGN");
+        await LoginAsync("DESIGN_MANAGER");
         await RejectAsync("/api/basic-design-docs", new { designProjectId = projectId, disciplineCode = "architecture", title = "Premature basic drawing" }, HttpStatusCode.BadRequest);
         (await WithDbAsync(db => db.BasicDesignDocs.CountAsync(d => d.DesignProjectId == projectId))).Should().Be(0);
         var concept = await PostAsync("/api/concept-options", new { designProjectId = projectId, name = "Factory layout with separated loading access" });
@@ -123,7 +123,7 @@ public sealed class DesignPermitIfcPipelineTests(NihomeWebApplicationFactory fac
         (await GetAsync(conceptPath)).GetProperty("status").GetString().Should().Be("Drafting");
         await AssertStageAsync(projectId, DesignProjectStage.Concept);
         await ApproveReviewAsync(projectId, DesignReviewStage.Concept, Id(concept));
-        await LoginAsync("DESIGN_LEAD");
+        await LoginAsync("DEPT_HEAD:DESIGN");
         await StatusAsync(conceptPath, "Finalized");
         await AssertStageAsync(projectId, DesignProjectStage.BasicDesign);
         (await GetAsync($"/api/concept-options/{Id(alternative)}")).GetProperty("status").GetString().Should().Be("Discarded");
@@ -131,7 +131,7 @@ public sealed class DesignPermitIfcPipelineTests(NihomeWebApplicationFactory fac
         var basicIds = new List<int>();
         foreach (var discipline in new[] { "architecture", "structure", "mep" })
         {
-            await LoginAsync("DESIGN");
+            await LoginAsync("DESIGN_MANAGER");
             var basic = await PostAsync("/api/basic-design-docs", new { designProjectId = projectId, disciplineCode = discipline, title = $"Factory permit {discipline}" });
             var basicId = Id(basic);
             basicIds.Add(basicId);
@@ -140,14 +140,14 @@ public sealed class DesignPermitIfcPipelineTests(NihomeWebApplicationFactory fac
             await StatusAsync(path, "SubmittedForReview");
             await RejectAsync(path + "/status", new { status = "InternallyApproved" }, HttpStatusCode.NotFound);
             (await WithDbAsync(db => db.BasicDesignDocs.SingleAsync(d => d.Id == basicId))).Status.Should().Be(BasicDesignDocStatus.SubmittedForReview);
-            await LoginAsync("DESIGN_LEAD");
+            await LoginAsync("DEPT_HEAD:DESIGN");
             if (needsCorrection && discipline == "architecture")
             {
                 await StatusAsync(path, "InProgress");
-                await LoginAsync("DESIGN");
+                await LoginAsync("DESIGN_MANAGER");
                 await PostAsync("/api/drawing-revisions", new { targetType = "BasicDesignDoc", targetId = basicId, reasonCode = "client-request", note = "Revise emergency entrance clearance for permit submission." });
                 await StatusAsync(path, "SubmittedForReview");
-                await LoginAsync("DESIGN_LEAD");
+                await LoginAsync("DEPT_HEAD:DESIGN");
             }
             await StatusAsync(path, "InternallyApproved");
             if (discipline == "architecture")
@@ -183,7 +183,7 @@ public sealed class DesignPermitIfcPipelineTests(NihomeWebApplicationFactory fac
         (await Client.PatchAsJsonAsync($"/api/permits/{permitId}", new { status = "Rejected" })).StatusCode.Should().Be(HttpStatusCode.Forbidden);
         (await WithDbAsync(db => db.PermitChecklistItems.SingleAsync(p => p.Id == permitId))).Status.Should().Be(PermitStatus.Issued);
 
-        await LoginAsync("DESIGN_LEAD");
+        await LoginAsync("DEPT_HEAD:DESIGN");
         foreach (var basicId in basicIds) await StatusAsync($"/api/basic-design-docs/{basicId}", "PermitApproved");
         await ApproveReviewAsync(projectId, DesignReviewStage.BasicDesign, basicIds.ToArray());
         await PostAsync($"/api/basic-design-docs/design-project/{projectId}/unlock-shop-drawing");
@@ -193,7 +193,7 @@ public sealed class DesignPermitIfcPipelineTests(NihomeWebApplicationFactory fac
         await RejectAsync(releasePath + "/release", null, HttpStatusCode.BadRequest);
         (await GetAsync(releasePath)).GetProperty("status").GetString().Should().Be("Draft");
 
-        await LoginAsync("DESIGN");
+        await LoginAsync("DESIGN_MANAGER");
         var shop = await PostAsync("/api/shop-drawings", new { designProjectId = projectId, disciplineCode = "architecture", constructionItem = "Factory emergency entrance", title = "Entrance reinforcement detail" });
         var shopId = Id(shop);
         var shopPath = $"/api/shop-drawings/{shopId}";
@@ -202,18 +202,18 @@ public sealed class DesignPermitIfcPipelineTests(NihomeWebApplicationFactory fac
         await RejectAsync("/api/drawing-revisions", new { targetType = "ShopDrawing", targetId = shopId, reasonCode = "client-request", note = " " }, HttpStatusCode.BadRequest);
         (await WithDbAsync(db => db.DrawingRevisions.CountAsync(r => r.TargetType == DrawingRevisionTargetType.ShopDrawing && r.TargetId == shopId))).Should().Be(1);
         await StatusAsync(shopPath, "InReview");
-        await LoginAsync("DESIGN_LEAD");
+        await LoginAsync("DEPT_HEAD:DESIGN");
         await RejectAsync(releasePath + "/items", new { shopDrawingIds = new[] { shopId } }, HttpStatusCode.BadRequest);
         (await GetAsync(releasePath)).GetProperty("items").GetArrayLength().Should().Be(0);
         if (needsCorrection)
         {
             await StatusAsync(shopPath, "Drafting");
-            await LoginAsync("DESIGN");
+            await LoginAsync("DESIGN_MANAGER");
             var revision = await RevisionAsync(shopId, "Resolve MEP clearance conflict before IFC issue.");
             revision.GetProperty("revisionNumber").GetInt32().Should().Be(2);
             (await GetAsync($"/api/drawing-revisions/{Id(firstRevision)}")).GetProperty("isCurrent").GetBoolean().Should().BeFalse();
             await StatusAsync(shopPath, "InReview");
-            await LoginAsync("DESIGN_LEAD");
+            await LoginAsync("DEPT_HEAD:DESIGN");
         }
         await StatusAsync(shopPath, "Approved");
         await ApproveReviewAsync(projectId, DesignReviewStage.ShopDrawing, shopId);
@@ -225,10 +225,10 @@ public sealed class DesignPermitIfcPipelineTests(NihomeWebApplicationFactory fac
         var recipientId = Id(release.GetProperty("recipients")[0]);
         await RejectAsync(releasePath + $"/recipients/{recipientId}/acknowledge", new { acknowledgementNote = "Too early" }, HttpStatusCode.BadRequest);
         (await GetAsync(releasePath)).GetProperty("recipients")[0].GetProperty("isAcknowledged").GetBoolean().Should().BeFalse();
-        await LoginAsync("DESIGN");
+        await LoginAsync("DESIGN_MANAGER");
         await RejectAsync(releasePath + "/release", null, HttpStatusCode.NotFound);
         (await GetAsync(releasePath)).GetProperty("status").GetString().Should().Be("Draft");
-        await LoginAsync("DESIGN_LEAD");
+        await LoginAsync("DEPT_HEAD:DESIGN");
         release = await PostAsync(releasePath + "/release");
         release.GetProperty("status").GetString().Should().Be("Released");
         release.GetProperty("issuedByUserId").GetInt32().Should().Be(fixture.LeadId);
@@ -341,7 +341,7 @@ public sealed class DesignPermitIfcPipelineTests(NihomeWebApplicationFactory fac
         await WithDbAsync(async db =>
         {
             var roleIds = new Dictionary<string, int>();
-            foreach (var role in new[] { "PM", "DESIGN", "DESIGN_LEAD" })
+            foreach (var role in new[] { "PM", "DESIGN_MANAGER", "DEPT_HEAD:DESIGN" })
                 roleIds[role] = await db.Users.Where(u => u.PhoneNumber == TestDataSeeder.BusinessRolePhonesByCode[role]).Select(u => u.Id).SingleAsync();
             var customer = new Customer { Name = UniqueSlug("Factory design customer"), SourceCode = "referral", Type = CustomerType.Company, RelationshipStatus = CustomerRelationshipStatus.Signed, TaxId = "0312345678", Address = "15 Industrial Park Road", RepresentativeName = "Nguyen Minh An", Contacts = [new() { FullName = "Nguyen Minh An", Phone = "0912345678", Email = "an@example.com", IsPrimary = true, IsLegalRepresentative = true }] };
             db.Customers.Add(customer);
@@ -364,7 +364,7 @@ public sealed class DesignPermitIfcPipelineTests(NihomeWebApplicationFactory fac
             };
             db.Quotes.Add(quote);
             await db.SaveChangesAsync();
-            foreach (var member in new[] { ("PM", ProjectTeamRoleCode.ProjectManager), ("DESIGN_LEAD", ProjectTeamRoleCode.DesignLead), ("DESIGN", ProjectTeamRoleCode.Architect) })
+            foreach (var member in new[] { ("PM", ProjectTeamRoleCode.ProjectManager), ("DEPT_HEAD:DESIGN", ProjectTeamRoleCode.DesignLead), ("DESIGN_MANAGER", ProjectTeamRoleCode.Architect) })
                 db.OperationalProjectMembers.Add(new OperationalProjectMember
                 {
                     OperationalProjectId = operational.Id,
@@ -376,6 +376,6 @@ public sealed class DesignPermitIfcPipelineTests(NihomeWebApplicationFactory fac
                     Roles = [new() { RoleCode = member.Item2, Scope = ProjectRoleScope.Project, StartedAt = DateTime.UtcNow.AddDays(-1) }],
                 });
             await db.SaveChangesAsync();
-            return (customer.Id, operational.Id, roleIds["DESIGN_LEAD"], quote.Id);
+            return (customer.Id, operational.Id, roleIds["DEPT_HEAD:DESIGN"], quote.Id);
         });
 }

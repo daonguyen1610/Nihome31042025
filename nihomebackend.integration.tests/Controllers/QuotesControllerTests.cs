@@ -129,7 +129,7 @@ public class QuotesControllerTests : IntegrationTestBase
     [Fact]
     public async Task ExpiryReminderDays_ChangeOnSentQuoteKeepsTheSameVersion()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var quoteId = await CreateQuoteAsync();
         var created = await ReadJsonAsync(await Client.GetAsync($"/api/quotes/{quoteId}"));
         created.GetProperty("expiryReminderDays").GetInt32().Should().Be(3);
@@ -165,7 +165,7 @@ public class QuotesControllerTests : IntegrationTestBase
     [Fact]
     public async Task Create_Concurrently_AssignsDistinctCodes()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var firstOpportunityId = await CreateOpportunityAsync();
         var secondOpportunityId = await CreateOpportunityAsync();
 
@@ -216,7 +216,7 @@ public class QuotesControllerTests : IntegrationTestBase
     [Fact]
     public async Task Boq_CreateReopenApplyNewerBoqAndApprove_PreservesTotalsAndItems()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var oppId = await CreateOpportunityAsync();
         var firstBoqId = await SeedApprovedProjectBoqAsync(oppId,
             ("BOQ-01", "Concrete", "m3", 2.5m, 100m), ("BOQ-02", "Steel", "kg", 3m, 50m));
@@ -276,7 +276,7 @@ public class QuotesControllerTests : IntegrationTestBase
     [Fact]
     public async Task Boq_WithoutApprovedProjectBoqOrWithCatalogOrManualLines_IsRejected()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var oppId = await CreateOpportunityAsync();
         var catalog = await CreateBoqRateCatalogAsync();
 
@@ -316,7 +316,7 @@ public class QuotesControllerTests : IntegrationTestBase
     [Fact]
     public async Task ProjectBoqLookup_FollowsQuoteVisibility()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var oppId = await CreateOpportunityAsync();
         var boqId = await SeedApprovedProjectBoqAsync(oppId, ("BOQ-01", "Concrete", "m3", 1m, 100m));
         var quote = await ReadJsonAsync(await Client.PostAsJsonAsync("/api/quotes", new
@@ -331,14 +331,14 @@ public class QuotesControllerTests : IntegrationTestBase
         (await Client.GetAsync($"/api/quotes/{quoteId}/project-boq")).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
         await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALE"));
         (await Client.GetAsync($"/api/quotes/{quoteId}/project-boq")).StatusCode.Should().Be(HttpStatusCode.NotFound);
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DESIGN"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "ARCHITECT"));
         (await Client.GetAsync($"/api/quotes/{quoteId}/project-boq")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
     }
 
     [Fact]
     public async Task Boq_CreateRetryWithSameKey_DoesNotDuplicateQuote()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var oppId = await CreateOpportunityAsync();
         var payload = new
         {
@@ -375,7 +375,7 @@ public class QuotesControllerTests : IntegrationTestBase
     [Fact]
     public async Task Sale_CannotCreateBoqForAnotherOwnersOpportunity()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var oppId = await CreateOpportunityAsync();
         Client.DefaultRequestHeaders.Authorization = null;
         await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALE"));
@@ -393,7 +393,7 @@ public class QuotesControllerTests : IntegrationTestBase
     [Fact]
     public async Task Create_UnknownOpportunity_IsBadRequest()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var res = await Client.PostAsJsonAsync("/api/quotes", new
         {
             opportunityId = 999_999,
@@ -407,7 +407,7 @@ public class QuotesControllerTests : IntegrationTestBase
     [Fact]
     public async Task Create_ForWonOpportunity_LinksWinningQuoteAndRejectsSecondQuote()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var oppId = await CreateOpportunityAsync();
         var rateCatalogId = await CreateRateCatalogAsync(8_000_000m);
         await WithDbAsync(async db =>
@@ -459,7 +459,7 @@ public class QuotesControllerTests : IntegrationTestBase
     [Fact]
     public async Task Submit_RequiresApprovalEmailPreviewAndSelectedApprover()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var quoteId = await CreateQuoteAsync();
 
         var response = await Client.PostAsJsonAsync($"/api/quotes/{quoteId}/submit", new { });
@@ -472,13 +472,13 @@ public class QuotesControllerTests : IntegrationTestBase
     [Fact]
     public async Task Submit_QueuesRenderedEmailAndRestrictsDecisionToSelectedApprover()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var quoteId = await CreateQuoteAsync();
         var quote = await ReadJsonAsync(await Client.GetAsync($"/api/quotes/{quoteId}"));
         var candidates = await ReadJsonAsync(await Client.GetAsync($"/api/quotes/{quoteId}/approval-candidates"));
         candidates.EnumerateArray().Should().OnlyContain(candidate =>
-            candidate.GetProperty("roleCode").GetString() == "PROCUREMENT_MANAGER");
-        var approver = candidates.EnumerateArray().First(c => c.GetProperty("roleCode").GetString() == "PROCUREMENT_MANAGER");
+            candidate.GetProperty("roleCode").GetString() == "DEPT_HEAD:PROCUREMENT");
+        var approver = candidates.EnumerateArray().First(c => c.GetProperty("roleCode").GetString() == "DEPT_HEAD:PROCUREMENT");
         var approverId = approver.GetProperty("id").GetInt32();
         var rowVersion = quote.GetProperty("rowVersion").GetString();
 
@@ -501,7 +501,7 @@ public class QuotesControllerTests : IntegrationTestBase
 
         (await Client.PostAsJsonAsync($"/api/quotes/{quoteId}/approve", new { }))
             .StatusCode.Should().Be(HttpStatusCode.BadRequest);
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "PROCUREMENT_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:PROCUREMENT"));
         (await Client.PostAsJsonAsync($"/api/quotes/{quoteId}/approve", new { }))
             .StatusCode.Should().Be(HttpStatusCode.OK);
     }
@@ -511,17 +511,17 @@ public class QuotesControllerTests : IntegrationTestBase
     [Fact]
     public async Task QuoteApproval_FollowsTheConfiguredChain_StepByStep() => await WithQuoteWorkflowAsync(async () =>
     {
-        (await SaveQuoteWorkflowAsync(("PROCUREMENT_MANAGER", false), ("ADMIN", false))).EnsureSuccessStatusCode();
-        var procurement = await UserIdAsync("PROCUREMENT_MANAGER");
+        (await SaveQuoteWorkflowAsync(("DEPT_HEAD:PROCUREMENT", false), ("ADMIN", false))).EnsureSuccessStatusCode();
+        var procurement = await UserIdAsync("DEPT_HEAD:PROCUREMENT");
         var admin = await UserIdAsync("ADMIN");
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var quoteId = await CreateQuoteAsync();
 
         // The sender sees each step with the people who may approve it.
         var chain = (await ReadJsonAsync(await Client.GetAsync($"/api/quotes/{quoteId}/approval-chain")))
             .EnumerateArray().ToList();
         chain.Select(step => step.GetProperty("roleCode").GetString())
-            .Should().Equal("PROCUREMENT_MANAGER", "ADMIN");
+            .Should().Equal("DEPT_HEAD:PROCUREMENT", "ADMIN");
         chain[1].GetProperty("candidates").EnumerateArray().Select(c => c.GetProperty("id").GetInt32())
             .Should().Contain(admin);
 
@@ -537,21 +537,21 @@ public class QuotesControllerTests : IntegrationTestBase
         earlyBody.GetProperty("code").GetString().Should().Be("QUOTE_APPROVAL_NOT_YOUR_TURN");
         earlyBody.GetProperty("params").GetProperty("current").GetInt32().Should().Be(1);
         earlyBody.GetProperty("params").GetProperty("total").GetInt32().Should().Be(2);
-        (await DecideAsAsync("PROCUREMENT_MANAGER", quoteId, "approve")).StatusCode.Should().Be(HttpStatusCode.OK);
+        (await DecideAsAsync("DEPT_HEAD:PROCUREMENT", quoteId, "approve")).StatusCode.Should().Be(HttpStatusCode.OK);
         var waiting = await WithDbAsync(db => db.Quotes.AsNoTracking().SingleAsync(q => q.Id == quoteId));
         waiting.Status.Should().Be(QuoteStatus.PendingApproval);
         waiting.ApprovalApproverUserId.Should().Be(admin);
         waiting.ApprovalStepIndex.Should().Be(1);
         (await WithDbAsync(db => db.QuoteApprovalEmails.CountAsync(e => e.QuoteId == quoteId &&
             e.ApproverUserId == admin && e.Kind != "Decision"))).Should().Be(1, "the next approver is asked by email");
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var shown = await ReadJsonAsync(await Client.GetAsync($"/api/quotes/{quoteId}"));
         shown.GetProperty("approvalSteps").EnumerateArray().Select(step => step.GetProperty("state").GetString())
             .Should().Equal("Approved", "Current");
 
         // The administrator applies another chain while the quote waits: the quote keeps
         // the chain it was sent with.
-        (await SaveQuoteWorkflowAsync(("PROCUREMENT_MANAGER", false))).EnsureSuccessStatusCode();
+        (await SaveQuoteWorkflowAsync(("DEPT_HEAD:PROCUREMENT", false))).EnsureSuccessStatusCode();
         (await DecideAsAsync("ADMIN", quoteId, "approve")).StatusCode.Should().Be(HttpStatusCode.OK);
         var approved = await WithDbAsync(db => db.Quotes.AsNoTracking().SingleAsync(q => q.Id == quoteId));
         approved.Status.Should().Be(QuoteStatus.Approved);
@@ -566,12 +566,12 @@ public class QuotesControllerTests : IntegrationTestBase
     [Fact]
     public async Task QuoteApproval_RejectedAtALaterStep_GoesBackToSalesWithoutTheChain() => await WithQuoteWorkflowAsync(async () =>
     {
-        (await SaveQuoteWorkflowAsync(("PROCUREMENT_MANAGER", false), ("ADMIN", false))).EnsureSuccessStatusCode();
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        (await SaveQuoteWorkflowAsync(("DEPT_HEAD:PROCUREMENT", false), ("ADMIN", false))).EnsureSuccessStatusCode();
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var quoteId = await CreateQuoteAsync();
-        (await SubmitWithChainAsync(quoteId, await UserIdAsync("PROCUREMENT_MANAGER"), await UserIdAsync("ADMIN")))
+        (await SubmitWithChainAsync(quoteId, await UserIdAsync("DEPT_HEAD:PROCUREMENT"), await UserIdAsync("ADMIN")))
             .StatusCode.Should().Be(HttpStatusCode.OK);
-        (await DecideAsAsync("PROCUREMENT_MANAGER", quoteId, "approve")).StatusCode.Should().Be(HttpStatusCode.OK);
+        (await DecideAsAsync("DEPT_HEAD:PROCUREMENT", quoteId, "approve")).StatusCode.Should().Be(HttpStatusCode.OK);
 
         (await DecideAsAsync("ADMIN", quoteId, "reject-internal", "Thiếu chi phí vận chuyển thép"))
             .StatusCode.Should().Be(HttpStatusCode.OK);
@@ -588,11 +588,11 @@ public class QuotesControllerTests : IntegrationTestBase
     [Fact]
     public async Task QuoteApproval_OnePersonApprovesOneStep() => await WithQuoteWorkflowAsync(async () =>
     {
-        (await SaveQuoteWorkflowAsync(("PROCUREMENT_MANAGER", false), ("PROCUREMENT_MANAGER", false)))
+        (await SaveQuoteWorkflowAsync(("DEPT_HEAD:PROCUREMENT", false), ("DEPT_HEAD:PROCUREMENT", false)))
             .EnsureSuccessStatusCode();
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var quoteId = await CreateQuoteAsync();
-        var procurement = await UserIdAsync("PROCUREMENT_MANAGER");
+        var procurement = await UserIdAsync("DEPT_HEAD:PROCUREMENT");
 
         var response = await SubmitWithChainAsync(quoteId, procurement, procurement);
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
@@ -602,22 +602,22 @@ public class QuotesControllerTests : IntegrationTestBase
     [Fact]
     public async Task QuoteApproval_EveryoneInARoleApprovesInTurn_WithoutBeingChosen() => await WithQuoteWorkflowAsync(async () =>
     {
-        (await SaveQuoteWorkflowAsync(("ADMIN", false), ("PROCUREMENT_MANAGER", true))).EnsureSuccessStatusCode();
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        (await SaveQuoteWorkflowAsync(("ADMIN", false), ("DEPT_HEAD:PROCUREMENT", true))).EnsureSuccessStatusCode();
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var quoteId = await CreateQuoteAsync();
 
         (await SubmitWithChainAsync(quoteId, await UserIdAsync("ADMIN"))).StatusCode.Should().Be(HttpStatusCode.OK);
         var steps = QuoteApprovalChain.Read((await WithDbAsync(db =>
             db.Quotes.AsNoTracking().SingleAsync(q => q.Id == quoteId))).ApprovalStepsJson);
         steps.Should().HaveCountGreaterThan(1);
-        steps.Skip(1).Should().OnlyContain(step => step.RoleCode == "PROCUREMENT_MANAGER");
+        steps.Skip(1).Should().OnlyContain(step => step.RoleCode == "DEPT_HEAD:PROCUREMENT");
     });
 
     [Fact]
     public async Task QuoteWorkflow_CannotUseARoleThatCannotApproveQuotes() => await WithQuoteWorkflowAsync(async () =>
     {
         // The Board has no quote approval permission, so nobody could decide that step.
-        var response = await SaveQuoteWorkflowAsync(("PROCUREMENT_MANAGER", false), ("BGD", false));
+        var response = await SaveQuoteWorkflowAsync(("DEPT_HEAD:PROCUREMENT", false), ("BGD", false));
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
         var body = await ReadJsonAsync(response);
         body.GetProperty("code").GetString().Should().Be("QUOTE_WORKFLOW_STEPS_BLOCKED");
@@ -630,7 +630,7 @@ public class QuotesControllerTests : IntegrationTestBase
     [Fact]
     public async Task QuoteApproval_SentBeforeChains_IsDecidedByItsOneProcurementManager()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var quoteId = await CreateQuoteAsync();
         (await SubmitWithApprovalAsync(quoteId)).StatusCode.Should().Be(HttpStatusCode.OK);
         // As a quote waiting when this release is deployed: one approver and no chain.
@@ -642,9 +642,9 @@ public class QuotesControllerTests : IntegrationTestBase
             return await db.SaveChangesAsync();
         });
 
-        (await DecideAsAsync("SALES_MANAGER", quoteId, "approve")).StatusCode
+        (await DecideAsAsync("DEPT_HEAD:CRM", quoteId, "approve")).StatusCode
             .Should().BeOneOf(HttpStatusCode.BadRequest, HttpStatusCode.Forbidden);
-        (await DecideAsAsync("PROCUREMENT_MANAGER", quoteId, "approve")).StatusCode.Should().Be(HttpStatusCode.OK);
+        (await DecideAsAsync("DEPT_HEAD:PROCUREMENT", quoteId, "approve")).StatusCode.Should().Be(HttpStatusCode.OK);
         (await WithDbAsync(db => db.Quotes.AsNoTracking().SingleAsync(q => q.Id == quoteId))).Status
             .Should().Be(QuoteStatus.Approved);
     }
@@ -652,11 +652,11 @@ public class QuotesControllerTests : IntegrationTestBase
     [Fact]
     public async Task QuoteApproval_NextApproverNoLongerEligible_StopsTheHandOverAndSaysWhatToDo() => await WithQuoteWorkflowAsync(async () =>
     {
-        (await SaveQuoteWorkflowAsync(("PROCUREMENT_MANAGER", false), ("ADMIN", false))).EnsureSuccessStatusCode();
+        (await SaveQuoteWorkflowAsync(("DEPT_HEAD:PROCUREMENT", false), ("ADMIN", false))).EnsureSuccessStatusCode();
         var admin = await UserIdAsync("ADMIN");
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var quoteId = await CreateQuoteAsync();
-        (await SubmitWithChainAsync(quoteId, await UserIdAsync("PROCUREMENT_MANAGER"), admin))
+        (await SubmitWithChainAsync(quoteId, await UserIdAsync("DEPT_HEAD:PROCUREMENT"), admin))
             .StatusCode.Should().Be(HttpStatusCode.OK);
 
         await WithUserInactiveAsync(admin, async () =>
@@ -668,7 +668,7 @@ public class QuotesControllerTests : IntegrationTestBase
             steps[1].GetProperty("available").GetBoolean().Should().BeFalse();
 
             // Negative: step 1 cannot hand the quote to someone who cannot decide it.
-            var approve = await DecideAsAsync("PROCUREMENT_MANAGER", quoteId, "approve");
+            var approve = await DecideAsAsync("DEPT_HEAD:PROCUREMENT", quoteId, "approve");
             approve.StatusCode.Should().Be(HttpStatusCode.BadRequest);
             var body = await ReadJsonAsync(approve);
             body.GetProperty("code").GetString().Should().Be("QUOTE_NEXT_APPROVER_UNAVAILABLE");
@@ -679,7 +679,7 @@ public class QuotesControllerTests : IntegrationTestBase
                 .Should().Be(0, "no request goes to someone who cannot decide");
 
             // The way out: step 1 rejects, and Sales can send it again with someone else.
-            (await DecideAsAsync("PROCUREMENT_MANAGER", quoteId, "reject-internal", "Người duyệt bước 2 đã nghỉ việc"))
+            (await DecideAsAsync("DEPT_HEAD:PROCUREMENT", quoteId, "reject-internal", "Người duyệt bước 2 đã nghỉ việc"))
                 .StatusCode.Should().Be(HttpStatusCode.OK);
             (await WithDbAsync(db => db.Quotes.AsNoTracking().SingleAsync(q => q.Id == quoteId))).Status
                 .Should().Be(QuoteStatus.Draft);
@@ -689,7 +689,7 @@ public class QuotesControllerTests : IntegrationTestBase
     [Fact]
     public async Task QuoteApproval_WithdrawnBySales_OnlyWhenTheApproverCanNoLongerDecide()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var quoteId = await CreateQuoteAsync();
         var draftVersion = await QuoteRowVersionAsync(quoteId);
         (await SubmitWithApprovalAsync(quoteId)).StatusCode.Should().Be(HttpStatusCode.OK);
@@ -702,7 +702,7 @@ public class QuotesControllerTests : IntegrationTestBase
             .StatusCode.Should().Be(HttpStatusCode.BadRequest);
         // Negative: while the Procurement Manager can still decide, Sales cannot take it back,
         // even when their email no longer works (it only affects the request email).
-        var procurementId = await UserIdAsync("PROCUREMENT_MANAGER");
+        var procurementId = await UserIdAsync("DEPT_HEAD:PROCUREMENT");
         var email = await WithDbAsync(db => db.Users.Where(user => user.Id == procurementId)
             .Select(user => user.Email).SingleAsync());
         await SetUserEmailAsync(procurementId, "khong-con-email");
@@ -717,7 +717,7 @@ public class QuotesControllerTests : IntegrationTestBase
         }
         finally { await SetUserEmailAsync(procurementId, email); }
 
-        var procurement = await UserIdAsync("PROCUREMENT_MANAGER");
+        var procurement = await UserIdAsync("DEPT_HEAD:PROCUREMENT");
         await WithUserInactiveAsync(procurement, async () =>
         {
             var shown = await ReadJsonAsync(await Client.GetAsync($"/api/quotes/{quoteId}"));
@@ -737,7 +737,7 @@ public class QuotesControllerTests : IntegrationTestBase
 
         // Back at work with the old page open: they are told the quote is no longer waiting,
         // not that they lost their role.
-        var late = await DecideAsAsync("PROCUREMENT_MANAGER", quoteId, "approve");
+        var late = await DecideAsAsync("DEPT_HEAD:PROCUREMENT", quoteId, "approve");
         late.StatusCode.Should().Be(HttpStatusCode.BadRequest);
         (await ReadJsonAsync(late)).GetProperty("code").GetString().Should().Be("QUOTE_APPROVAL_NOT_PENDING");
     }
@@ -745,20 +745,20 @@ public class QuotesControllerTests : IntegrationTestBase
     [Fact]
     public async Task QuoteApproval_EveryoneInTheChain_SeesTheQuote_WithoutSeeingAllQuotes() => await WithQuoteWorkflowAsync(async () =>
     {
-        (await SaveQuoteWorkflowAsync(("PROCUREMENT_MANAGER", false), ("ADMIN", false))).EnsureSuccessStatusCode();
-        await WithoutViewAllAsync("PROCUREMENT_MANAGER", async () =>
+        (await SaveQuoteWorkflowAsync(("DEPT_HEAD:PROCUREMENT", false), ("ADMIN", false))).EnsureSuccessStatusCode();
+        await WithoutViewAllAsync("DEPT_HEAD:PROCUREMENT", async () =>
         {
-            await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+            await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
             var quoteId = await CreateQuoteAsync();
-            (await SubmitWithChainAsync(quoteId, await UserIdAsync("PROCUREMENT_MANAGER"), await UserIdAsync("ADMIN")))
+            (await SubmitWithChainAsync(quoteId, await UserIdAsync("DEPT_HEAD:PROCUREMENT"), await UserIdAsync("ADMIN")))
                 .StatusCode.Should().Be(HttpStatusCode.OK);
-            (await DecideAsAsync("PROCUREMENT_MANAGER", quoteId, "approve")).StatusCode.Should().Be(HttpStatusCode.OK);
+            (await DecideAsAsync("DEPT_HEAD:PROCUREMENT", quoteId, "approve")).StatusCode.Should().Be(HttpStatusCode.OK);
             (await WithDbAsync(db => db.QuoteChainApprovers.Where(item => item.QuoteId == quoteId)
                     .Select(item => item.UserId).OrderBy(id => id).ToListAsync()))
-                .Should().BeEquivalentTo(new[] { await UserIdAsync("PROCUREMENT_MANAGER"), await UserIdAsync("ADMIN") });
+                .Should().BeEquivalentTo(new[] { await UserIdAsync("DEPT_HEAD:PROCUREMENT"), await UserIdAsync("ADMIN") });
 
             // Step 1 already approved and the quote moved on: it still opens and lists for them.
-            await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "PROCUREMENT_MANAGER"));
+            await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:PROCUREMENT"));
             (await Client.GetAsync($"/api/quotes/{quoteId}")).StatusCode.Should().Be(HttpStatusCode.OK);
             (await Client.GetAsync($"/api/quotes/{quoteId}/project-boq")).StatusCode.Should().Be(HttpStatusCode.OK);
             // What they need to decide: earlier versions and the quote's documents.
@@ -773,11 +773,11 @@ public class QuotesControllerTests : IntegrationTestBase
     [Fact]
     public async Task QuoteApproval_PersonInTwoSteps_IsNamed() => await WithQuoteWorkflowAsync(async () =>
     {
-        (await SaveQuoteWorkflowAsync(("PROCUREMENT_MANAGER", false), ("PROCUREMENT_MANAGER", false)))
+        (await SaveQuoteWorkflowAsync(("DEPT_HEAD:PROCUREMENT", false), ("DEPT_HEAD:PROCUREMENT", false)))
             .EnsureSuccessStatusCode();
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var quoteId = await CreateQuoteAsync();
-        var procurement = await UserIdAsync("PROCUREMENT_MANAGER");
+        var procurement = await UserIdAsync("DEPT_HEAD:PROCUREMENT");
 
         var body = await ReadJsonAsync(await SubmitWithChainAsync(quoteId, procurement, procurement));
 
@@ -790,11 +790,11 @@ public class QuotesControllerTests : IntegrationTestBase
     {
         // As a database where an administrator edited the old chain before this release, so the
         // migration left "Sales Manager, then Board" in place: the Board cannot approve quotes.
-        (await SaveQuoteWorkflowAsync(("SALES_MANAGER", false))).EnsureSuccessStatusCode();
+        (await SaveQuoteWorkflowAsync(("DEPT_HEAD:CRM", false))).EnsureSuccessStatusCode();
         await WithDbAsync(async db =>
         {
             var row = await db.WorkflowConfigs.SingleAsync(item => item.Module == "quotes" && item.Action == "approve");
-            row.StepsJson = """[{"order":1,"name":"Trưởng phòng Kinh doanh duyệt","approverRoleCode":"SALES_MANAGER","slaHours":24,"requireAllApprovers":false},{"order":2,"name":"Ban Giám đốc phê duyệt","approverRoleCode":"BGD","slaHours":48,"requireAllApprovers":true}]""";
+            row.StepsJson = """[{"order":1,"name":"Trưởng phòng Kinh doanh duyệt","approverRoleCode":"DEPT_HEAD:CRM","slaHours":24,"requireAllApprovers":false},{"order":2,"name":"Ban Giám đốc phê duyệt","approverRoleCode":"BGD","slaHours":48,"requireAllApprovers":true}]""";
             return await db.SaveChangesAsync();
         });
 
@@ -809,7 +809,7 @@ public class QuotesControllerTests : IntegrationTestBase
         // Sales hears the same at submission, with the step and its role.
         await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALE"));
         var quoteId = await CreateQuoteAsync();
-        var body = await ReadJsonAsync(await SubmitWithChainAsync(quoteId, await UserIdAsync("SALES_MANAGER")));
+        var body = await ReadJsonAsync(await SubmitWithChainAsync(quoteId, await UserIdAsync("DEPT_HEAD:CRM")));
         body.GetProperty("code").GetString().Should().Be("QUOTE_APPROVAL_STEP_NO_APPROVER");
         body.GetProperty("params").GetProperty("step").GetInt32().Should().Be(2);
         body.GetProperty("params").GetProperty("roleLabelKey").GetString().Should().Be("rbac.role.BGD.label");
@@ -925,9 +925,15 @@ public class QuotesControllerTests : IntegrationTestBase
         finally { Client.DefaultRequestHeaders.Authorization = prior; }
     }
 
-    private Task<int> UserIdAsync(string roleCode) => WithDbAsync(db => db.Users.AsNoTracking()
-        .Where(user => user.RoleEntity != null && user.RoleEntity.Code == roleCode)
-        .Select(user => user.Id).FirstAsync());
+    private Task<int> UserIdAsync(string roleCode)
+    {
+        var phone = TestDataSeeder.BusinessRolePhonesByCode.GetValueOrDefault(roleCode);
+        return WithDbAsync(db => db.Users.AsNoTracking()
+            .Where(user => phone != null
+                ? user.PhoneNumber == phone
+                : user.RoleEntity != null && user.RoleEntity.Code == roleCode)
+            .Select(user => user.Id).FirstAsync());
+    }
 
     /// <summary>Previews and sends the quote for approval with one chosen person per step.</summary>
     private async Task<HttpResponseMessage> SubmitWithChainAsync(int quoteId, params int[] approverUserIds)
@@ -959,13 +965,12 @@ public class QuotesControllerTests : IntegrationTestBase
     [Fact]
     public async Task ApprovalPreview_CopiesOnlyActiveTeamMembersWithQuoteAccess()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var quoteId = await CreateQuoteAsync();
         var projectId = await AttachSharedProjectAsync(quoteId);
         var managerEmail = await WithDbAsync(async db =>
         {
-            var manager = await db.Users.Include(user => user.RoleEntity).SingleAsync(user => user.RoleEntity != null &&
-                user.RoleEntity.Code == "SALES_MANAGER");
+            var manager = await db.Users.Include(user => user.RoleEntity).SingleAsync(user => user.PhoneNumber == TestDataSeeder.BusinessRolePhonesByCode["DEPT_HEAD:CRM"]);
             var warehouse = await db.Users.Include(user => user.RoleEntity).SingleAsync(user => user.RoleEntity != null &&
                 user.RoleEntity.Code == "WAREHOUSE");
             foreach (var user in new[] { manager, warehouse })
@@ -983,7 +988,7 @@ public class QuotesControllerTests : IntegrationTestBase
         });
         var quote = await ReadJsonAsync(await Client.GetAsync($"/api/quotes/{quoteId}"));
         var approverId = await WithDbAsync(db => db.Users.Where(user =>
-            user.RoleEntity != null && user.RoleEntity.Code == "PROCUREMENT_MANAGER")
+            user.PhoneNumber == TestDataSeeder.BusinessRolePhonesByCode["DEPT_HEAD:PROCUREMENT"])
             .Select(user => user.Id).SingleAsync());
         var rowVersion = quote.GetProperty("rowVersion").GetString();
         var preview = await ReadJsonAsync(await Client.PostAsJsonAsync(
@@ -1006,7 +1011,7 @@ public class QuotesControllerTests : IntegrationTestBase
     [Fact]
     public async Task Submit_RejectsSelfApprovalAndMismatchedPreviewWithoutChangingQuote()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var quoteId = await CreateQuoteAsync();
         var quote = await ReadJsonAsync(await Client.GetAsync($"/api/quotes/{quoteId}"));
         var rowVersion = quote.GetProperty("rowVersion").GetString();
@@ -1017,7 +1022,7 @@ public class QuotesControllerTests : IntegrationTestBase
 
         var candidates = await ReadJsonAsync(await Client.GetAsync($"/api/quotes/{quoteId}/approval-candidates"));
         var approverId = candidates.EnumerateArray()
-            .First(candidate => candidate.GetProperty("roleCode").GetString() == "PROCUREMENT_MANAGER")
+            .First(candidate => candidate.GetProperty("roleCode").GetString() == "DEPT_HEAD:PROCUREMENT")
             .GetProperty("id").GetInt32();
         var preview = await ReadJsonAsync(await Client.PostAsJsonAsync(
             $"/api/quotes/{quoteId}/approval-email-preview",
@@ -1039,7 +1044,7 @@ public class QuotesControllerTests : IntegrationTestBase
     public async Task ApprovalTemplate_RequiresSettingsPermissionAndSafeEditableContent()
     {
         const string path = "/api/site-settings/quote-approval-template";
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         (await Client.GetAsync(path)).StatusCode.Should().Be(HttpStatusCode.Forbidden);
         (await Client.PutAsJsonAsync(path, new { subject = "Changed", body = "<p>Changed</p>" }))
             .StatusCode.Should().Be(HttpStatusCode.Forbidden);
@@ -1091,7 +1096,7 @@ public class QuotesControllerTests : IntegrationTestBase
     [Fact]
     public async Task Submit_Approve_Send_HappyPath()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var quoteId = await CreateQuoteAsync();
 
         (await SubmitWithApprovalAsync(quoteId))
@@ -1131,7 +1136,7 @@ public class QuotesControllerTests : IntegrationTestBase
     [Fact]
     public async Task Send_WithoutRecipient_ReturnsBadRequestAndKeepsApprovedStatus()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var quoteId = await CreateQuoteAsync();
         (await SubmitWithApprovalAsync(quoteId))
             .StatusCode.Should().Be(HttpStatusCode.OK);
@@ -1166,7 +1171,7 @@ public class QuotesControllerTests : IntegrationTestBase
     [Fact]
     public async Task Update_AfterApproval_SpawnsVersionTwo()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var quoteId = await CreateQuoteAsync();
         (await SubmitWithApprovalAsync(quoteId))
             .EnsureSuccessStatusCode();
@@ -1210,7 +1215,7 @@ public class QuotesControllerTests : IntegrationTestBase
             .StatusCode.Should().Be(HttpStatusCode.Forbidden);
 
         Client.DefaultRequestHeaders.Authorization = null;
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         (await Client.GetAsync($"/api/quotes/{quoteId}/versions"))
             .StatusCode.Should().Be(HttpStatusCode.OK);
 
@@ -1225,7 +1230,7 @@ public class QuotesControllerTests : IntegrationTestBase
     public async Task Sale_CannotSeeAnotherSalesQuote()
     {
         // SALES_MANAGER creates the quote → owned by that user.
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var quoteId = await CreateQuoteAsync();
 
         await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALE"));
@@ -1235,7 +1240,7 @@ public class QuotesControllerTests : IntegrationTestBase
     [Fact]
     public async Task Delete_QuoteReferencedByContract_BlocksAndPreservesBothRecords()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var quoteId = await CreateQuoteAsync();
         var quote = await ReadJsonAsync(await Client.GetAsync($"/api/quotes/{quoteId}"));
         var opportunityId = quote.GetProperty("opportunityId").GetInt32();
@@ -1284,7 +1289,7 @@ public class QuotesControllerTests : IntegrationTestBase
     [Fact]
     public async Task Delete_MissingQuote_ReturnsNotFound()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         (await DeleteQuoteAsync(9999999, new string('a', 64), "QT-MISSING", "AAAAAAAAAAA="))
             .StatusCode.Should().Be(HttpStatusCode.NotFound);
     }
@@ -1299,7 +1304,7 @@ public class QuotesControllerTests : IntegrationTestBase
     [Fact]
     public async Task Delete_OtherOwnersQuote_ReturnsNotFound()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var quoteId = await CreateQuoteAsync();
 
         Client.DefaultRequestHeaders.Authorization = null;
@@ -1312,7 +1317,7 @@ public class QuotesControllerTests : IntegrationTestBase
     [Fact]
     public async Task Delete_RejectsWhitespaceConfirmationMissingAndStaleRowVersionWithoutCreatingOperation()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var quoteId = await CreateQuoteAsync();
         var quote = await ReadJsonAsync(await Client.GetAsync($"/api/quotes/{quoteId}"));
         var impact = await ReadJsonAsync(await Client.GetAsync($"/api/quotes/{quoteId}/deletion-impact"));
@@ -1343,7 +1348,7 @@ public class QuotesControllerTests : IntegrationTestBase
     [Fact]
     public async Task Delete_StalePlanReturnsConflictWithoutCreatingOperation()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var quoteId = await CreateQuoteAsync();
         var quote = await ReadJsonAsync(await Client.GetAsync($"/api/quotes/{quoteId}"));
         var impact = await ReadJsonAsync(await Client.GetAsync($"/api/quotes/{quoteId}/deletion-impact"));
@@ -1494,7 +1499,7 @@ public class QuotesControllerTests : IntegrationTestBase
     [Fact]
     public async Task Documents_OtherOwnersQuote_ReturnsNotFound()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var quoteId = await CreateQuoteAsync();
 
         Client.DefaultRequestHeaders.Authorization = null;
@@ -1572,7 +1577,7 @@ public class QuotesControllerTests : IntegrationTestBase
     [Fact]
     public async Task UnitCost_SalesManagerCanOverrideWithVietnameseReason()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var opportunityId = await CreateOpportunityAsync();
         var catalogId = await CreateRateCatalogAsync(7_500_000m);
 
@@ -1599,7 +1604,7 @@ public class QuotesControllerTests : IntegrationTestBase
     [Fact]
     public async Task ExportSpreadsheet_ReturnsStructuredWorkbookAndRequiresAuthentication()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var quoteId = await CreateQuoteAsync();
         using (var scope = Factory.Services.CreateScope())
         {
@@ -1647,7 +1652,7 @@ public class QuotesControllerTests : IntegrationTestBase
     [Fact]
     public async Task ExportSpreadsheet_BoqQuote_PreservesPricedLinesAndTotals()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var opportunityId = await CreateOpportunityAsync();
         var created = await Client.PostAsJsonAsync("/api/quotes", new
         {
@@ -1688,7 +1693,7 @@ public class QuotesControllerTests : IntegrationTestBase
     [InlineData("ja", "見積書", "概算")]
     public async Task ExportSpreadsheet_SupportsLocalizedUnicodeText(string language, string title, string watermark)
     {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var quoteId = await CreateQuoteAsync();
         using (var scope = Factory.Services.CreateScope())
         {
@@ -1721,7 +1726,7 @@ public class QuotesControllerTests : IntegrationTestBase
     [Fact]
     public async Task ExportSpreadsheet_RejectsUnsupportedLanguage()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var quoteId = await CreateQuoteAsync();
 
         var response = await Client.GetAsync($"/api/quotes/{quoteId}/export.xlsx?lang=fr");
@@ -1798,7 +1803,7 @@ public class QuotesControllerTests : IntegrationTestBase
     {
         var quote = await ReadJsonAsync(await Client.GetAsync($"/api/quotes/{quoteId}"));
         var approverId = await WithDbAsync(db => db.Users.AsNoTracking()
-            .Where(user => user.RoleEntity != null && user.RoleEntity.Code == "PROCUREMENT_MANAGER")
+            .Where(user => user.PhoneNumber == TestDataSeeder.BusinessRolePhonesByCode["DEPT_HEAD:PROCUREMENT"])
             .Select(user => user.Id).SingleAsync());
         var rowVersion = quote.GetProperty("rowVersion").GetString();
         var previewResponse = await Client.PostAsJsonAsync($"/api/quotes/{quoteId}/approval-email-preview",
@@ -1818,7 +1823,7 @@ public class QuotesControllerTests : IntegrationTestBase
         var prior = Client.DefaultRequestHeaders.Authorization;
         try
         {
-            await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "PROCUREMENT_MANAGER"));
+            await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:PROCUREMENT"));
             return await Client.PostAsJsonAsync($"/api/quotes/{quoteId}/approve", body);
         }
         finally { Client.DefaultRequestHeaders.Authorization = prior; }

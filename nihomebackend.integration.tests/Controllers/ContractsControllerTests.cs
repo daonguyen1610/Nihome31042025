@@ -126,7 +126,7 @@ public class ContractsControllerTests : IntegrationTestBase
     {
         // NICON feedback row 25: the contract shows the project's address, type of works,
         // sector and area without typing them again.
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var customerId = await CreateCustomerAsync();
         var contractId = await CreateContractAsync(customerId);
         await WithDbAsync(async db =>
@@ -152,7 +152,7 @@ public class ContractsControllerTests : IntegrationTestBase
     public async Task Export_CarriesTheSiteDetailsOfProjectsTheCallerMayOpen()
     {
         // NICON feedback row 25: "Khi xuất file excel: Truy xuất được tất cả các thông tin trên".
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var customerId = await CreateCustomerAsync();
         var contractId = await CreateContractAsync(customerId);
         var projectId = await WithDbAsync(async db =>
@@ -181,7 +181,7 @@ public class ContractsControllerTests : IntegrationTestBase
     public async Task Export_LeavesOutSiteDetails_OfAProjectTheCallerCannotOpen()
     {
         // The contract's Sales owner reads the contract, but the project belongs to someone else.
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var customerId = await CreateCustomerAsync();
         var contractId = await CreateContractAsync(customerId);
         await WithDbAsync(async db =>
@@ -204,7 +204,7 @@ public class ContractsControllerTests : IntegrationTestBase
     [Fact]
     public async Task Create_FromQuoteWithoutOpportunity_LinksQuoteOpportunity()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var customerId = await CreateCustomerAsync();
         var quoteId = _approvedQuoteIds[customerId];
         var opportunityId = await WithDbAsync(db => db.Quotes.Where(q => q.Id == quoteId).Select(q => q.OpportunityId).SingleAsync());
@@ -220,7 +220,7 @@ public class ContractsControllerTests : IntegrationTestBase
     [InlineData(true)]
     public async Task Update_FromQuoteWithoutOpportunity_LinksQuoteOpportunity(bool legacyQuoteLink)
     {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var customerId = await CreateCustomerAsync();
         var quoteId = _approvedQuoteIds[customerId];
         var opportunityId = await WithDbAsync(db => db.Quotes.Where(q => q.Id == quoteId).Select(q => q.OpportunityId).SingleAsync());
@@ -254,7 +254,7 @@ public class ContractsControllerTests : IntegrationTestBase
     [Fact]
     public async Task Create_FromQuoteAndDifferentOpportunity_IsRejected()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var customerId = await CreateCustomerAsync();
         var otherOpportunityId = await WithDbAsync(async db =>
         {
@@ -280,7 +280,7 @@ public class ContractsControllerTests : IntegrationTestBase
     [Fact]
     public async Task Sign_RequiresApprovedFinanceReviewOfSourceQuoteVersion()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var customerId = await CreateCustomerAsync();
         var created = await Client.PostAsJsonAsync("/api/contracts", ContractBody(customerId));
         created.StatusCode.Should().Be(HttpStatusCode.Created);
@@ -313,7 +313,7 @@ public class ContractsControllerTests : IntegrationTestBase
     [Fact]
     public async Task List_AsSalesManager_ReturnsOkShape()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var res = await Client.GetAsync("/api/contracts");
         res.StatusCode.Should().Be(HttpStatusCode.OK);
         var body = await ReadJsonAsync(res);
@@ -856,7 +856,7 @@ public class ContractsControllerTests : IntegrationTestBase
     {
         await AuthTestHelper.AuthenticateAsync(
             Client,
-            client => AuthTestHelper.LoginAsRoleAsync(client, "SALES_MANAGER"));
+            client => AuthTestHelper.LoginAsRoleAsync(client, "DEPT_HEAD:CRM"));
 
         var response = await Client.GetAsync("/api/contracts/classification-options");
 
@@ -889,7 +889,7 @@ public class ContractsControllerTests : IntegrationTestBase
     [Fact]
     public async Task ContractAttachment_AcceptsFileAboveFormerTwentyMegabyteLimit()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var customerId = await CreateCustomerAsync();
         var contractId = await CreateContractAsync(customerId);
         using var form = new MultipartFormDataContent();
@@ -931,7 +931,7 @@ public class ContractsControllerTests : IntegrationTestBase
     public async Task PermitAndConstructionContract_RoundTripsAndRejectsDownstreamDirection()
     {
         await AuthTestHelper.AuthenticateAsync(Client,
-            client => AuthTestHelper.LoginAsRoleAsync(client, "SALES_MANAGER"));
+            client => AuthTestHelper.LoginAsRoleAsync(client, "DEPT_HEAD:CRM"));
         var customerId = await CreateCustomerAsync();
         var payload = new
         {
@@ -963,7 +963,7 @@ public class ContractsControllerTests : IntegrationTestBase
     {
         await AuthTestHelper.AuthenticateAsync(
             Client,
-            client => AuthTestHelper.LoginAsRoleAsync(client, "SALES_MANAGER"));
+            client => AuthTestHelper.LoginAsRoleAsync(client, "DEPT_HEAD:CRM"));
         var customerId = await CreateCustomerAsync();
 
         var invalidCreate = await Client.PostAsJsonAsync("/api/contracts", new
@@ -1000,7 +1000,7 @@ public class ContractsControllerTests : IntegrationTestBase
     [Fact]
     public async Task Create_UpstreamWithAgreedValue_WithoutQuote_Persists()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var customerId = await CreateCustomerAsync();
 
         var response = await Client.PostAsJsonAsync("/api/contracts", new
@@ -1022,7 +1022,7 @@ public class ContractsControllerTests : IntegrationTestBase
     [Fact]
     public async Task Update_UpstreamCanRemoveSourceQuote()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var customerId = await CreateCustomerAsync();
         var created = await Client.PostAsJsonAsync("/api/contracts", ContractBody(customerId));
         created.StatusCode.Should().Be(HttpStatusCode.Created, await created.Content.ReadAsStringAsync());
@@ -1050,7 +1050,7 @@ public class ContractsControllerTests : IntegrationTestBase
     [Fact]
     public async Task OpportunityDetail_IdentifiesQuoteAlreadyUsedByContract()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var customerId = await CreateCustomerAsync();
         var quoteId = _approvedQuoteIds[customerId];
         var opportunityId = await WithDbAsync(db => db.Quotes
@@ -1081,7 +1081,7 @@ public class ContractsControllerTests : IntegrationTestBase
     {
         await AuthTestHelper.AuthenticateAsync(
             Client,
-            client => AuthTestHelper.LoginAsRoleAsync(client, "SALES_MANAGER"));
+            client => AuthTestHelper.LoginAsRoleAsync(client, "DEPT_HEAD:CRM"));
         var customerId = await CreateCustomerAsync();
 
         async Task<int> CreateProjectAsync(string name)
@@ -1139,7 +1139,7 @@ public class ContractsControllerTests : IntegrationTestBase
     {
         await AuthTestHelper.AuthenticateAsync(
             Client,
-            client => AuthTestHelper.LoginAsRoleAsync(client, "SALES_MANAGER"));
+            client => AuthTestHelper.LoginAsRoleAsync(client, "DEPT_HEAD:CRM"));
         var customerId = await CreateCustomerAsync(createOperationalProject: false);
 
         var response = await Client.PostAsJsonAsync("/api/contracts", new
@@ -1160,7 +1160,7 @@ public class ContractsControllerTests : IntegrationTestBase
     {
         await AuthTestHelper.AuthenticateAsync(
             Client,
-            client => AuthTestHelper.LoginAsRoleAsync(client, "SALES_MANAGER"));
+            client => AuthTestHelper.LoginAsRoleAsync(client, "DEPT_HEAD:CRM"));
         var customerId = await CreateCustomerAsync();
         var secondProject = await Client.PostAsJsonAsync("/api/operational-projects", new
         {
@@ -1187,7 +1187,7 @@ public class ContractsControllerTests : IntegrationTestBase
     {
         await AuthTestHelper.AuthenticateAsync(
             Client,
-            client => AuthTestHelper.LoginAsRoleAsync(client, "SALES_MANAGER"));
+            client => AuthTestHelper.LoginAsRoleAsync(client, "DEPT_HEAD:CRM"));
         var contractCustomerId = await CreateCustomerAsync();
         var projectCustomerId = await CreateCustomerAsync();
         var projectResponse = await Client.PostAsJsonAsync("/api/operational-projects", new
@@ -1223,7 +1223,7 @@ public class ContractsControllerTests : IntegrationTestBase
     [Fact]
     public async Task PreviewNextNumber_WithManagePermission_ReturnsEditableSuggestion()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
 
         var res = await Client.GetAsync("/api/contracts/next-number");
 
@@ -1244,7 +1244,7 @@ public class ContractsControllerTests : IntegrationTestBase
     [Fact]
     public async Task FullRoundTrip_AsSalesManager_Create_Update_PreviewDelete()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var customerId = await CreateCustomerAsync();
 
         var created = await Client.PostAsJsonAsync("/api/contracts", ContractBody(customerId));
@@ -1296,7 +1296,7 @@ public class ContractsControllerTests : IntegrationTestBase
         (await Client.GetAsync("/api/contracts/1/deletion-impact"))
             .StatusCode.Should().Be(HttpStatusCode.Forbidden);
 
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var customerId = await CreateCustomerAsync();
         var contractId = await CreateContractAsync(customerId);
 
@@ -1311,13 +1311,13 @@ public class ContractsControllerTests : IntegrationTestBase
     [Fact]
     public async Task Delete_WithWorkPackage_UnlinksPackageAndPreservesProjectWork()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var customerId = await CreateCustomerAsync();
         var contractId = await CreateContractAsync(customerId);
         var seeded = await WithDbAsync(async db =>
         {
             var groupId = await db.RoleGroups.Where(item => item.Code == "DESIGN").Select(item => item.Id).SingleAsync();
-            var leadId = await db.Users.Where(item => item.RoleEntity != null && item.RoleEntity.Code == "DESIGN_LEAD")
+            var leadId = await db.Users.Where(item => item.PhoneNumber == TestDataSeeder.BusinessRolePhonesByCode["DEPT_HEAD:DESIGN"])
                 .Select(item => item.Id).SingleAsync();
             var project = new OperationalProject
             {
@@ -1364,7 +1364,7 @@ public class ContractsControllerTests : IntegrationTestBase
     [Fact]
     public async Task Delete_RejectsMissingOrInvalidConfirmationAndStalePlanWithoutMutation()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var customerId = await CreateCustomerAsync();
         var contractId = await CreateContractAsync(customerId);
         var impact = await GetDeletionImpactAsync(contractId);
@@ -1384,7 +1384,7 @@ public class ContractsControllerTests : IntegrationTestBase
     [Fact]
     public async Task Delete_RequiresWellFormedCurrentRowVersionAndEmitsOneCompletionAudit()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var customerId = await CreateCustomerAsync();
         var contractId = await CreateContractAsync(customerId);
         var impact = await GetDeletionImpactAsync(contractId);
@@ -1412,7 +1412,7 @@ public class ContractsControllerTests : IntegrationTestBase
     [Fact]
     public async Task Create_DuplicateExplicitNumber_ReturnsConflict()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var customerId = await CreateCustomerAsync();
         var number = "HD-INT-" + Guid.NewGuid().ToString("N")[..6];
 
@@ -1447,7 +1447,7 @@ public class ContractsControllerTests : IntegrationTestBase
     [Fact]
     public async Task Create_UnknownCustomer_ReturnsBadRequest()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var res = await Client.PostAsJsonAsync("/api/contracts", ContractBody(9_999_999));
         res.StatusCode.Should().Be(HttpStatusCode.BadRequest);
     }
@@ -1457,7 +1457,7 @@ public class ContractsControllerTests : IntegrationTestBase
     {
         await AuthTestHelper.AuthenticateAsync(
             Client,
-            client => AuthTestHelper.LoginAsRoleAsync(client, "SALES_MANAGER"));
+            client => AuthTestHelper.LoginAsRoleAsync(client, "DEPT_HEAD:CRM"));
         var customerId = await CreateCustomerAsync();
 
         var response = await Client.PostAsJsonAsync("/api/contracts", new
@@ -1475,7 +1475,7 @@ public class ContractsControllerTests : IntegrationTestBase
     {
         await AuthTestHelper.AuthenticateAsync(
             Client,
-            client => AuthTestHelper.LoginAsRoleAsync(client, "SALES_MANAGER"));
+            client => AuthTestHelper.LoginAsRoleAsync(client, "DEPT_HEAD:CRM"));
         var customerId = await CreateCustomerAsync();
         var vendor = await WithDbAsync(async db =>
         {
@@ -1616,7 +1616,7 @@ public class ContractsControllerTests : IntegrationTestBase
     [Fact]
     public async Task Create_WithMilestonesSumming100_PersistsSchedule()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var customerId = await CreateCustomerAsync();
 
         var res = await Client.PostAsJsonAsync("/api/contracts", new
@@ -1647,7 +1647,7 @@ public class ContractsControllerTests : IntegrationTestBase
     [Fact]
     public async Task Create_WithMilestonesNotSumming100_ReturnsBadRequest()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var customerId = await CreateCustomerAsync();
 
         var res = await Client.PostAsJsonAsync("/api/contracts", new
@@ -1705,7 +1705,7 @@ public class ContractsControllerTests : IntegrationTestBase
     [Fact]
     public async Task PrivateFiles_RequireAuthenticatedContentRoutesAndBlockStaticPaths()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var customerId = await CreateCustomerAsync();
         var contractId = await CreateContractAsync(customerId);
 
@@ -1773,7 +1773,7 @@ public class ContractsControllerTests : IntegrationTestBase
     [Fact]
     public async Task Transition_DraftToSigned_WithoutSignedScan_RejectsAndPreservesDraft()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var customerId = await CreateCustomerAsync();
         var contractId = await CreateContractAsync(customerId);
         var before = await WithDbAsync(db => db.Contracts.AsNoTracking().SingleAsync(c => c.Id == contractId));
@@ -1799,7 +1799,7 @@ public class ContractsControllerTests : IntegrationTestBase
     [Fact]
     public async Task Sign_EnforcesAccessConcurrencyAndReplay()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var customerId = await CreateCustomerAsync();
         var contractId = await CreateContractAsync(customerId);
         await AddSignedScanAsync(contractId);
@@ -1816,7 +1816,7 @@ public class ContractsControllerTests : IntegrationTestBase
         (await WithDbAsync(db => db.Contracts.AsNoTracking().SingleAsync(c => c.Id == contractId)))
             .RowVersion.Should().Equal(before.RowVersion);
 
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         await WithDbAsync(async db =>
         {
             var contract = await db.Contracts.SingleAsync(c => c.Id == contractId);
@@ -1856,7 +1856,7 @@ public class ContractsControllerTests : IntegrationTestBase
     [Fact]
     public async Task LegacyDownstream_StartWithoutScan_ReturnsScanCodeAndPreservesState()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var customerId = await CreateCustomerAsync();
         var contractId = await CreateContractAsync(customerId);
         var before = await WithDbAsync(async db =>
@@ -1885,7 +1885,7 @@ public class ContractsControllerTests : IntegrationTestBase
     [Fact]
     public async Task Transition_DraftToSigned_Succeeds()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var customerId = await CreateCustomerAsync();
         var contractId = await CreateContractAsync(customerId);
         using var form = CreateFileForm("NICON signed design contract", "NICON-hop-dong-da-ky.pdf");
@@ -1903,7 +1903,7 @@ public class ContractsControllerTests : IntegrationTestBase
     [InlineData(true)]
     public async Task Transition_DraftToSigned_NonqualifyingAttachment_DoesNotPermitSigning(bool otherContract)
     {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var customerId = await CreateCustomerAsync();
         var contractId = await CreateContractAsync(customerId);
         var attachmentContractId = otherContract ? await CreateContractAsync(customerId) : contractId;
@@ -1925,7 +1925,7 @@ public class ContractsControllerTests : IntegrationTestBase
     {
         await AuthTestHelper.AuthenticateAsync(
             Client,
-            client => AuthTestHelper.LoginAsRoleAsync(client, "SALES_MANAGER"));
+            client => AuthTestHelper.LoginAsRoleAsync(client, "DEPT_HEAD:CRM"));
         var customerId = await WithDbAsync(async db =>
         {
             var customer = new Customer
@@ -2011,7 +2011,7 @@ public class ContractsControllerTests : IntegrationTestBase
     [Fact]
     public async Task Transition_SignedToInProgress_WithoutScan_ReturnsBadRequest()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var customerId = await CreateCustomerAsync();
         var contractId = await CreateContractAsync(customerId);
         await WithDbAsync(async db =>
@@ -2041,7 +2041,7 @@ public class ContractsControllerTests : IntegrationTestBase
     [Fact]
     public async Task Transition_SignedToInProgress_RequiresLegalActivation()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var customerId = await CreateCustomerAsync();
         var contractId = await CreateContractAsync(customerId, status: "Signed");
         await WithDbAsync(async db =>
@@ -2075,7 +2075,7 @@ public class ContractsControllerTests : IntegrationTestBase
         var customerId = await CreateCustomerAsync();
         var contractId = await CreateContractAsync(customerId);
 
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DESIGN_LEAD"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:DESIGN"));
         var response = await Client.PostAsync($"/api/contracts/{contractId}/design-project", null);
 
         response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
@@ -2167,7 +2167,7 @@ public class ContractsControllerTests : IntegrationTestBase
     [Fact]
     public async Task Transition_IllegalPath_ReturnsBadRequest()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var customerId = await CreateCustomerAsync();
         var contractId = await CreateContractAsync(customerId);
 
@@ -2180,7 +2180,7 @@ public class ContractsControllerTests : IntegrationTestBase
     {
         await AuthTestHelper.AuthenticateAsync(
             Client,
-            client => AuthTestHelper.LoginAsRoleAsync(client, "SALES_MANAGER"));
+            client => AuthTestHelper.LoginAsRoleAsync(client, "DEPT_HEAD:CRM"));
         var customerId = await CreateCustomerAsync();
         var contractId = await WithDbAsync(async db =>
         {
@@ -2209,7 +2209,7 @@ public class ContractsControllerTests : IntegrationTestBase
     [Fact]
     public async Task Milestone_StatusUpdate_RequiresPersistsAndClearsActualPaymentDate()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var customerId = await CreateCustomerAsync();
         var accountantUserId = await WithDbAsync(db => db.Users
             .Where(user => user.PhoneNumber == TestDataSeeder.BusinessRolePhonesByCode["ACCOUNTANT"])
@@ -2273,7 +2273,7 @@ public class ContractsControllerTests : IntegrationTestBase
     [Fact]
     public async Task Milestone_StatusUpdate_WithoutManagePermission_IsForbiddenAndPreservesState()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var customerId = await CreateCustomerAsync();
         var created = await Client.PostAsJsonAsync("/api/contracts", new
         {
@@ -2309,7 +2309,7 @@ public class ContractsControllerTests : IntegrationTestBase
     [Fact]
     public async Task VoWorkflow_CreateSubmitApprove_UpdatesCurrentValue()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var customerId = await CreateCustomerAsync();
         var contractId = await CreateContractAsync(customerId, status: "Signed", value: 500_000_000m);
 
@@ -2363,7 +2363,7 @@ public class ContractsControllerTests : IntegrationTestBase
         (await Client.PostAsync($"/api/contracts/{contractId}/appendices/{voId}/submit", null))
             .StatusCode.Should().Be(HttpStatusCode.OK);
 
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         (await Client.PostAsJsonAsync(
             $"/api/contracts/{contractId}/appendices/{voId}/approve",
             new { note = "Approved" })).StatusCode.Should().Be(HttpStatusCode.OK);
@@ -2379,7 +2379,7 @@ public class ContractsControllerTests : IntegrationTestBase
     [Fact]
     public async Task CreateAppendix_SameIdempotencyKey_ReplaysWithoutDuplicate()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var customerId = await CreateCustomerAsync();
         var contractId = await CreateContractAsync(customerId);
         var key = $"contract-vo-{Guid.NewGuid():N}";
@@ -2414,7 +2414,7 @@ public class ContractsControllerTests : IntegrationTestBase
     [Fact]
     public async Task UpdateAppendix_ThroughDifferentContract_ReturnsNotFound()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var customerId = await CreateCustomerAsync();
         var sourceContractId = await CreateContractAsync(customerId);
         var otherContractId = await CreateContractAsync(customerId);
@@ -2441,7 +2441,7 @@ public class ContractsControllerTests : IntegrationTestBase
     [Fact]
     public async Task DeleteAppendix_MissingAppendix_ReturnsNotFound()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var customerId = await CreateCustomerAsync();
         var contractId = await CreateContractAsync(customerId);
 
@@ -2460,7 +2460,7 @@ public class ContractsControllerTests : IntegrationTestBase
     [Fact]
     public async Task VoReject_WithoutNote_ReturnsBadRequest()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var customerId = await CreateCustomerAsync();
         var contractId = await CreateContractAsync(customerId, status: "Signed");
 
@@ -2503,7 +2503,7 @@ public class ContractsControllerTests : IntegrationTestBase
     [Fact]
     public async Task Get_ReturnsCurrentValueAndCounts()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var customerId = await CreateCustomerAsync();
         var contractId = await CreateContractAsync(customerId);
 
@@ -2518,7 +2518,7 @@ public class ContractsControllerTests : IntegrationTestBase
     [Fact]
     public async Task Timeline_ReturnsAuditEvents()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var customerId = await CreateCustomerAsync();
         var contractId = await CreateContractAsync(customerId);
         await AddSignedScanAsync(contractId);
@@ -2533,7 +2533,7 @@ public class ContractsControllerTests : IntegrationTestBase
     [Fact]
     public async Task WonOpportunity_LastQualifyingContract_CannotBeCancelledOrDeleted()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var ids = await WithDbAsync(async db =>
         {
             var customer = new Customer { Name = "Won customer", Type = CustomerType.Company, SourceCode = "marketing" };

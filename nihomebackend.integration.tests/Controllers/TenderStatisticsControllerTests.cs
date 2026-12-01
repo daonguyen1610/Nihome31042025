@@ -94,7 +94,7 @@ public class TenderStatisticsControllerTests(NihomeWebApplicationFactory factory
     }
 
     private Task LoginAsync() => AuthTestHelper.AuthenticateAsync(Client,
-        c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
 
     private Task<(int CustomerId, int OwnerId, int PendingId)> SeedAsync() => WithDbAsync(async db =>
     {

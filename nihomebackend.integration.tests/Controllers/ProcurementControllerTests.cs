@@ -376,7 +376,7 @@ public class ProcurementControllerTests : IntegrationTestBase
     [Fact]
     public async Task MaterialRequests_List_WithoutPermission_ReturnsForbidden()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "DESIGN"));
+        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "ARCHITECT"));
 
         (await Client.GetAsync("/api/operational-projects/1/procurement/material-requests"))
             .StatusCode.Should().Be(HttpStatusCode.Forbidden);

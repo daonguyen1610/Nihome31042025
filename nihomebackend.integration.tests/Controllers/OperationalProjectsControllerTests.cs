@@ -802,7 +802,7 @@ public class OperationalProjectsControllerTests : IntegrationTestBase
             .Select(user => user.Id)
             .SingleAsync());
         var designLeadId = await WithDbAsync(db => db.Users
-            .Where(user => user.PhoneNumber == TestDataSeeder.BusinessRolePhonesByCode["DESIGN_LEAD"])
+            .Where(user => user.PhoneNumber == TestDataSeeder.BusinessRolePhonesByCode["DEPT_HEAD:DESIGN"])
             .Select(user => user.Id)
             .SingleAsync());
         var projectResponse = await Client.PostAsJsonAsync("/api/operational-projects", new
@@ -969,7 +969,7 @@ public class OperationalProjectsControllerTests : IntegrationTestBase
         {
             var groupId = await db.RoleGroups.Where(item => item.Code == "DESIGN")
                 .Select(item => item.Id).SingleAsync();
-            var leadId = await db.Users.Where(item => item.RoleEntity != null && item.RoleEntity.Code == "DESIGN_LEAD")
+            var leadId = await db.Users.Where(item => item.PhoneNumber == TestDataSeeder.BusinessRolePhonesByCode["DEPT_HEAD:DESIGN"])
                 .Select(item => item.Id).SingleAsync();
             var package = new DepartmentWorkPackage
             {

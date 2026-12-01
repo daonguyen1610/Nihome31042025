@@ -636,7 +636,7 @@ public sealed class LegalActivationControllerTests : IntegrationTestBase
             var legal = await db.Users.SingleAsync(item => item.PhoneNumber ==
                 TestDataSeeder.BusinessRolePhonesByCode["LEGAL_OFFICER"]);
             var assignee = await db.Users.SingleAsync(item => item.PhoneNumber ==
-                TestDataSeeder.BusinessRolePhonesByCode["DESIGN"]);
+                TestDataSeeder.BusinessRolePhonesByCode["DESIGN_MANAGER"]);
             var customer = new Customer { Name = $"Legal customer {Guid.NewGuid():N}", Type = CustomerType.Company };
             var project = new OperationalProject
             {

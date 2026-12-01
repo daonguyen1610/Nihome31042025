@@ -24,7 +24,7 @@ public class LeadsControllerTests : IntegrationTestBase
     public async Task List_AsRoleWithoutViewPerm_IsForbidden()
     {
         // DESIGN role does not have crm.leads.*
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DESIGN"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "ARCHITECT"));
         (await Client.GetAsync("/api/leads")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
     }
 
@@ -55,7 +55,7 @@ public class LeadsControllerTests : IntegrationTestBase
     [Fact]
     public async Task Create_RejectsUnknownSegment_AndListFiltersBySegment()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
 
         var invalid = await Client.PostAsJsonAsync("/api/leads", new
         {
@@ -142,7 +142,7 @@ public class LeadsControllerTests : IntegrationTestBase
         var adminId = await WithDbAsync(async db =>
             (await db.Users.FirstAsync(u => u.PhoneNumber == TestDataSeeder.AdminPhone)).Id);
 
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var created = await Client.PostAsJsonAsync("/api/leads", new
         {
             name = "Manager-owned " + Guid.NewGuid().ToString("N")[..6],
@@ -199,7 +199,7 @@ public class LeadsControllerTests : IntegrationTestBase
     [Fact]
     public async Task ResponseDueDate_RejectsNewPastDatesAndFlagsOverdueLeads()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var today = await WithDbAsync(db => DisplaySettings.TodayAsync(db, CancellationToken.None));
         var name = "Chị Lan - cải tạo căn hộ Quận 7 " + Guid.NewGuid().ToString("N")[..6];
 
@@ -257,7 +257,7 @@ public class LeadsControllerTests : IntegrationTestBase
     [Fact]
     public async Task Update_AsSalesManager_CanMoveToJunk()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
 
         var created = await Client.PostAsJsonAsync("/api/leads", new
         {
@@ -286,7 +286,7 @@ public class LeadsControllerTests : IntegrationTestBase
     [Fact]
     public async Task Update_DirectTransitionToConverted_IsRejected()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
 
         var created = await Client.PostAsJsonAsync("/api/leads", new
         {
@@ -431,7 +431,7 @@ public class LeadsControllerTests : IntegrationTestBase
         // so ADMIN does have crm.leads.convert. Use a role that lacks it.
         // DESIGN role has no crm.leads.*, so /convert returns Forbidden at
         // the RequirePermission attribute layer.
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DESIGN"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "ARCHITECT"));
 
         var res = await Client.PostAsJsonAsync("/api/leads/999999/convert", new { });
         res.StatusCode.Should().Be(HttpStatusCode.Forbidden);
@@ -471,7 +471,7 @@ public class LeadsControllerTests : IntegrationTestBase
     [Fact]
     public async Task Delete_AsSalesManager_RemovesUnconvertedLead()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
 
         var created = await Client.PostAsJsonAsync("/api/leads", new
         {
@@ -489,7 +489,7 @@ public class LeadsControllerTests : IntegrationTestBase
     [Fact]
     public async Task Delete_ConvertedLead_RemovesLeadButPreservesConvertedPrincipals()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
 
         var created = await Client.PostAsJsonAsync("/api/leads", new
         {
@@ -534,7 +534,7 @@ public class LeadsControllerTests : IntegrationTestBase
     [Fact]
     public async Task Delete_MissingLead_ReturnsNotFound()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         (await DeleteWithBodyAsync(9999999, new string('a', 64), "LEAD-9999999", "AAAAAAAAAAA="))
             .StatusCode.Should().Be(HttpStatusCode.NotFound);
     }
@@ -552,7 +552,7 @@ public class LeadsControllerTests : IntegrationTestBase
     {
         // SECURITY regression guard mirroring Customer — cross-owner delete
         // is refused with 404 so existence is not leaked.
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var adminId = await WithDbAsync(async db =>
             (await db.Users.FirstAsync(u => u.PhoneNumber == TestDataSeeder.AdminPhone)).Id);
         var created = await Client.PostAsJsonAsync("/api/leads", new
@@ -573,7 +573,7 @@ public class LeadsControllerTests : IntegrationTestBase
 
         // Manager confirms lead still exists.
         Client.DefaultRequestHeaders.Authorization = null;
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         (await Client.GetAsync($"/api/leads/{leadId}")).StatusCode.Should().Be(HttpStatusCode.OK);
     }
 

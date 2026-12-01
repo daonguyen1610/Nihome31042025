@@ -83,7 +83,7 @@ public class ConstructionHandoverPipelineTests(NihomeWebApplicationFactory facto
         var acceptancePath = $"/api/acceptance-records/{Id(acceptance)}";
         await RejectUnchangedAsync(acceptancePath, "approve", new { status = "Approved" }, HttpStatusCode.BadRequest);
         await PostAsync(acceptancePath + "/status", new { status = "Submitted" });
-        await AuthenticateAsync("DESIGN");
+        await AuthenticateAsync("ARCHITECT");
         await RejectUnchangedAsync(acceptancePath, "approve", new { status = "Approved" }, HttpStatusCode.Forbidden);
         await AuthenticateAsync("PM");
         if (reviseAndReopen)
@@ -132,7 +132,7 @@ public class ConstructionHandoverPipelineTests(NihomeWebApplicationFactory facto
         var documentIds = new List<int>();
         foreach (var category in categories)
         {
-            await AuthenticateAsync("DESIGN");
+            await AuthenticateAsync("ARCHITECT");
             var evidence = $"Approved factory fire-water evidence: {category}";
             var filePath = await UploadAsync(evidence, $"{category}.pdf");
             var document = await PostAsync("/api/as-built-documents", new
@@ -167,7 +167,7 @@ public class ConstructionHandoverPipelineTests(NihomeWebApplicationFactory facto
             await PostAsync(punchPath + "/verify", new { status = "Verified", rootCause = "Construction" });
             (await GetAsync(punchPath)).GetProperty("reopenCount").GetInt32().Should().Be(1);
         }
-        await AuthenticateAsync("DESIGN");
+        await AuthenticateAsync("ARCHITECT");
         await RejectUnchangedAsync(handoverPath, "complete", new { status = "HandedOver" }, HttpStatusCode.Forbidden);
         await AuthenticateAsync("PM");
         await PostAsync(handoverPath + "/complete", new { status = "HandedOver", note = "Client accepted commissioned fire-water installation and complete dossier." });
@@ -274,7 +274,7 @@ public class ConstructionHandoverPipelineTests(NihomeWebApplicationFactory facto
     private Task<(int ProjectId, int PmId)> CreateFoundationAsync() => WithDbAsync(async db =>
     {
         var pm = await db.Users.SingleAsync(user => user.PhoneNumber == TestDataSeeder.BusinessRolePhonesByCode["PM"]);
-        var design = await db.Users.SingleAsync(user => user.PhoneNumber == TestDataSeeder.BusinessRolePhonesByCode["DESIGN"]);
+        var design = await db.Users.SingleAsync(user => user.PhoneNumber == TestDataSeeder.BusinessRolePhonesByCode["ARCHITECT"]);
         var suffix = Guid.NewGuid().ToString("N")[..10];
         var customer = new Customer
         {

@@ -53,7 +53,11 @@ public class RbacSeedDataTests
     {
         var roles = RbacSeedData.Default.BusinessRoles.ToDictionary(role => role.Code);
 
-        Assert.Equal("CRM", roles["SALES_MANAGER"].GroupCode);
+        // DEPT_HEAD (Trưởng bộ phận) belongs to no group: its sets are kept per department.
+        Assert.Null(roles["DEPT_HEAD"].GroupCode);
+        Assert.True(roles["DEPT_HEAD"].GrantsByDepartment);
+        Assert.Equal("CONSTRUCTION", roles["SITE_QS"].GroupCode);
+        Assert.Equal("CONSTRUCTION", roles["TENDER_QS"].GroupCode);
         Assert.Equal("CONSTRUCTION", roles["LEGAL_OFFICER"].GroupCode);
         Assert.Equal("DESIGN", roles["ARCHITECT"].GroupCode);
         Assert.Equal("CONSTRUCTION", roles["PM"].GroupCode);
@@ -84,11 +88,13 @@ public class RbacSeedDataTests
 
     public static readonly TheoryData<string> NiconBusinessRoles = new()
     {
-        "SALE", "SALES_MANAGER",
-        "DESIGN", "DESIGN_MANAGER", "DESIGN_LEAD",
+        // NICON N-05 (PRD v2 section 4): the 16 roles. ARCHITECT, STRUCT_ENGINEER and MEP_ENGINEER
+        // are one role with three codes; ADMIN is a system role.
+        "SALE", "DEPT_HEAD",
+        "DESIGN_MANAGER",
         "ARCHITECT", "MEP_ENGINEER", "STRUCT_ENGINEER",
-        "PM", "LEGAL_OFFICER",
-        "QS", "PROCUREMENT", "ACCOUNTANT", "HR", "WAREHOUSE", "BGD",
+        "PM", "SITE_COMMANDER", "SITE_QAQC", "LEGAL_OFFICER",
+        "SITE_QS", "TENDER_QS", "PROCUREMENT", "ACCOUNTANT", "HR", "WAREHOUSE", "BGD",
     };
 
     [Fact]
@@ -113,7 +119,12 @@ public class RbacSeedDataTests
         Assert.True(
             bundle.RolePermissions.ContainsKey(code),
             $"missing rolePermissions entry for {code}");
-        Assert.NotEmpty(bundle.RolePermissions[code].Patterns);
+        var defaults = bundle.RolePermissions[code];
+        // A department role (DEPT_HEAD) declares one set per department instead of patterns.
+        if (bundle.BusinessRoles.Single(r => r.Code == code).GrantsByDepartment)
+            Assert.All(defaults.Departments!.Values, set => Assert.NotEmpty(set.Patterns));
+        else
+            Assert.NotEmpty(defaults.Patterns);
     }
 
     public static readonly TheoryData<string> Gd2CatalogModules = new()
@@ -163,12 +174,9 @@ public class RbacSeedDataTests
     }
 
     [Fact]
-    public void SalesManager_ExpandsToWriteAccessOnQuotesAndContracts()
+    public void HeadOfKinhDoanh_ExpandsToWriteAccessOnQuotesAndContracts()
     {
-        var bundle = RbacSeedData.Default;
-        var allCodes = bundle.BaseCatalog.Select(e => e.Code).ToList();
-        var mgr = bundle.RolePermissions["SALES_MANAGER"];
-        var expanded = PermissionCatalog.ExpandPatterns(mgr.Patterns, allCodes, mgr.Deny);
+        var expanded = Department("CRM");
 
         Assert.Contains("crm.quotes.approve", expanded);
         Assert.Contains("crm.contracts.activate", expanded);
@@ -176,6 +184,39 @@ public class RbacSeedDataTests
         Assert.Contains("crm.tenders.mark-result", expanded);
     }
 
+    [Fact]
+    public void EveryDepartmentHead_ViewsAllProjects_AndReviewsDailyReports()
+    {
+        foreach (var department in new[] { "CRM", "DESIGN", "PROCUREMENT", "CONSTRUCTION", "FINANCE", "HR" })
+        {
+            var expanded = Department(department);
+            Assert.Contains("operations.projects.view.all", expanded);
+            Assert.Contains("work.daily-reports.review", expanded);
+            Assert.Contains("work.packages.assign", expanded);
+        }
+    }
+
+    [Fact]
+    public void HeadOfPhongCm_ChecksSiteRecords_ButDoesNotApproveVariationOrders()
+    {
+        var expanded = Department("CONSTRUCTION");
+
+        Assert.Contains("construction.variation-orders.cm-review", expanded);
+        Assert.Contains("construction.qa-qc.cm-review", expanded);
+        Assert.Contains("construction.qs.cm-review", expanded);
+        Assert.Contains("construction.resource-request.cm-review", expanded);
+        Assert.DoesNotContain("construction.variation-orders.approve", expanded);
+        // One department's set does not leak another's approvals.
+        Assert.DoesNotContain("crm.quotes.approve", expanded);
+    }
+
+    private static IReadOnlySet<string> Department(string groupCode)
+    {
+        var bundle = RbacSeedData.Default;
+        var allCodes = bundle.BaseCatalog.Select(e => e.Code).ToList();
+        var set = bundle.RolePermissions["DEPT_HEAD"].Departments![groupCode];
+        return PermissionCatalog.ExpandPatterns(set.Patterns, allCodes, set.Deny).ToHashSet();
+    }
     [Fact]
     public void Sales_HasWriteOnPipelineButCannotApproveQuotes()
     {
@@ -198,12 +239,9 @@ public class RbacSeedDataTests
     }
 
     [Fact]
-    public void DesignLead_CanFinalizeConceptAndReleaseIfc()
+    public void HeadOfThietKe_CanFinalizeConceptAndReleaseIfc()
     {
-        var bundle = RbacSeedData.Default;
-        var allCodes = bundle.BaseCatalog.Select(e => e.Code).ToList();
-        var lead = bundle.RolePermissions["DESIGN_LEAD"];
-        var expanded = PermissionCatalog.ExpandPatterns(lead.Patterns, allCodes, lead.Deny);
+        var expanded = Department("DESIGN");
 
         Assert.Contains("design.concepts.finalize", expanded);
         Assert.Contains("design.basic.approve", expanded);
@@ -211,48 +249,44 @@ public class RbacSeedDataTests
         Assert.Contains("design.ifc.release", expanded);
         Assert.Contains("design.schedule.manage", expanded);
     }
-
     [Fact]
-    public void DesignManager_StrictlyIncludesDesignLeadPermissionsAndManagesDesignSubcontractors()
+    public void DesignManager_StrictlyIncludesTheHeadsDesignPermissionsAndManagesDesignSubcontractors()
     {
         var bundle = RbacSeedData.Default;
         var allCodes = bundle.BaseCatalog.Select(entry => entry.Code).ToList();
         var managerDefaults = bundle.RolePermissions["DESIGN_MANAGER"];
-        var leadDefaults = bundle.RolePermissions["DESIGN_LEAD"];
         var manager = PermissionCatalog.ExpandPatterns(
             managerDefaults.Patterns, allCodes, managerDefaults.Deny).ToHashSet();
-        var lead = PermissionCatalog.ExpandPatterns(
-            leadDefaults.Patterns, allCodes, leadDefaults.Deny).ToHashSet();
+        var head = Department("DESIGN").Where(code => code.StartsWith("design.", StringComparison.Ordinal)).ToHashSet();
 
         // One exception: closing a whole dossier belongs to the head of Design only (NICON feedback v2,
-        // section 7). PRD v2 section 4 maps DESIGN_LEAD to the department head role.
-        Assert.Contains("design.projects.close", lead);
+        // section 7). PRD v2 section 4 makes that head DEPT_HEAD of Thiết kế.
+        Assert.Contains("design.projects.close", head);
         Assert.DoesNotContain("design.projects.close", manager);
-        Assert.True(manager.IsProperSupersetOf(lead.Except(["design.projects.close"])));
+        Assert.True(manager.IsSupersetOf(head.Except(["design.projects.close"])));
         Assert.Contains("proc.vendors.manage", manager);
         Assert.Contains("proc.rfqs.manage", manager);
         Assert.Contains("crm.contracts.view.downstream.all", manager);
         Assert.DoesNotContain("design.records.hard-delete", manager);
         Assert.Contains("design.reviews.receive", manager);
-        Assert.Contains("design.reviews.receive", lead);
+        Assert.Contains("design.reviews.receive", head);
     }
-
     [Fact]
-    public void Design_CanReleaseIfcButCannotApproveDesignStages()
+    public void Architect_DraftsDrawings_ButCannotApproveOrReleaseIfc()
     {
+        // N-05 merged DESIGN into ARCHITECT. NICON matrix: KTS drafts, Chủ nhiệm TK checks, PM releases IFC.
         var bundle = RbacSeedData.Default;
         var allCodes = bundle.BaseCatalog.Select(e => e.Code).ToList();
-        var design = bundle.RolePermissions["DESIGN"];
-        var expanded = PermissionCatalog.ExpandPatterns(design.Patterns, allCodes, design.Deny);
+        var architect = bundle.RolePermissions["ARCHITECT"];
+        var expanded = PermissionCatalog.ExpandPatterns(architect.Patterns, allCodes, architect.Deny);
 
         Assert.Contains("design.basic.manage", expanded);
         Assert.Contains("design.shop.manage", expanded);
-        Assert.Contains("design.ifc.release", expanded);
+        Assert.DoesNotContain("design.ifc.release", expanded);
         Assert.DoesNotContain("design.basic.approve", expanded);
         Assert.DoesNotContain("design.shop.approve", expanded);
         Assert.DoesNotContain("design.concepts.finalize", expanded);
     }
-
     [Fact]
     public void LegalOfficer_HasFullPermitAccessButNoDesignWrite()
     {

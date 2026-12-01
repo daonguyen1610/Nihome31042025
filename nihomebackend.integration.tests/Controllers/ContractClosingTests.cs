@@ -154,7 +154,7 @@ public sealed class ContractClosingTests(NihomeWebApplicationFactory factory) : 
         });
         stale.StatusCode.Should().Be(HttpStatusCode.Conflict);
 
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DESIGN"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "ARCHITECT"));
         var forbidden = await PostAsync($"/api/contracts/{contract.Id}/settlement", new JsonObject
         {
             ["settledDate"] = Day(-3),

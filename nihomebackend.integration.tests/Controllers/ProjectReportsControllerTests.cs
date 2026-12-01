@@ -440,7 +440,7 @@ public sealed class ProjectReportsControllerTests : IntegrationTestBase
             db.ContractPaymentMilestones.Add(milestone);
             await db.SaveChangesAsync();
             var siteQsUserId = await db.Users.Where(user => user.PhoneNumber ==
-                TestDataSeeder.BusinessRolePhonesByCode["QS"]).Select(user => user.Id).SingleAsync();
+                TestDataSeeder.BusinessRolePhonesByCode["SITE_QS"]).Select(user => user.Id).SingleAsync();
             db.ConstructionQsBatches.Add(new ConstructionQsBatch
             {
                 OperationalProjectId = accessible.Id,

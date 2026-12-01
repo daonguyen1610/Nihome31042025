@@ -102,7 +102,7 @@ public sealed class ProjectScheduleServiceTests
         var (parentNode, _) = SeedProject(db);
         var roleGroup = new RoleGroup { Code = RoleGroupCodes.Crm, LabelKey = "crm" };
         var permission = new Permission { Module = "crm.opportunities", Action = "manage" };
-        var role = new Role { Code = RbacRoleCodes.SalesManager, Name = "Sales Manager", RoleGroup = roleGroup };
+        var role = new Role { Code = RbacRoleCodes.DepartmentHead, Name = "Trưởng bộ phận", RoleGroup = roleGroup };
         role.RolePermissions.Add(new RolePermission { Permission = permission });
         db.Users.Add(new ApplicationUser
         {
@@ -146,7 +146,7 @@ public sealed class ProjectScheduleServiceTests
         var (parentNode, _) = SeedProject(db);
         var roleGroup = new RoleGroup { Code = RoleGroupCodes.Crm, LabelKey = "crm" };
         var permission = new Permission { Module = "crm.opportunities", Action = "manage" };
-        var role = new Role { Code = RbacRoleCodes.SalesManager, Name = "Sales Manager", RoleGroup = roleGroup };
+        var role = new Role { Code = RbacRoleCodes.DepartmentHead, Name = "Trưởng bộ phận", RoleGroup = roleGroup };
         role.RolePermissions.Add(new RolePermission { Permission = permission });
         db.Users.Add(new ApplicationUser
         {

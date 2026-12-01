@@ -15,7 +15,7 @@ public sealed class DetailDesignScheduleControllerTests : IntegrationTestBase
     [Fact]
     public async Task Get_EnforcesAuthenticationPermissionAndProjectMembership()
     {
-        var projectId = await CreateProjectAsync(await UserIdAsync("DESIGN_LEAD"));
+        var projectId = await CreateProjectAsync(await UserIdAsync("DEPT_HEAD:DESIGN"));
 
         (await Client.GetAsync($"/api/operational-projects/{projectId}/design-schedule"))
             .StatusCode.Should().Be(HttpStatusCode.Unauthorized);
@@ -32,7 +32,7 @@ public sealed class DetailDesignScheduleControllerTests : IntegrationTestBase
     [InlineData("BGD")]
     public async Task PortfolioViewWithoutScheduleManage_IsReadOnly(string roleCode)
     {
-        var fixture = await CreateFixtureAsync("DESIGN_LEAD");
+        var fixture = await CreateFixtureAsync("DEPT_HEAD:DESIGN");
         await AuthenticateAsync(roleCode);
 
         using var getResponse = await Client.GetAsync(
@@ -61,7 +61,7 @@ public sealed class DetailDesignScheduleControllerTests : IntegrationTestBase
     [Fact]
     public async Task Admin_CanInitializeExistingUnassignedProject()
     {
-        var fixture = await CreateFixtureAsync("DESIGN_LEAD");
+        var fixture = await CreateFixtureAsync("DEPT_HEAD:DESIGN");
         await AuthenticateAsync("ADMIN");
 
         using var response = await InitializeAsync(fixture.ProjectId, InitializePayload());
@@ -77,7 +77,7 @@ public sealed class DetailDesignScheduleControllerTests : IntegrationTestBase
         var designModule = await CreateFixtureAsync("PM");
         var disciplineOnly = await CreateFixtureAsync("PM");
         var expired = await CreateFixtureAsync("PM");
-        var designLeadId = await UserIdAsync("DESIGN_LEAD");
+        var designLeadId = await UserIdAsync("DEPT_HEAD:DESIGN");
         await WithDbAsync(async db =>
         {
             var directDesignProject = await db.DesignProjects.SingleAsync(item =>
@@ -116,7 +116,7 @@ public sealed class DetailDesignScheduleControllerTests : IntegrationTestBase
             }
             await db.SaveChangesAsync();
         });
-        await AuthenticateAsync("DESIGN_LEAD");
+        await AuthenticateAsync("DEPT_HEAD:DESIGN");
 
         using var directResponse = await InitializeAsync(direct.ProjectId, InitializePayload());
         using var moduleResponse = await InitializeAsync(designModule.ProjectId, InitializePayload());
@@ -138,7 +138,7 @@ public sealed class DetailDesignScheduleControllerTests : IntegrationTestBase
     public async Task Mutations_EnforceAuthenticationPermissionAndProjectManagement()
     {
         await AuthenticateAsync("SUPER_ADMIN");
-        var fixture = await CreateFixtureAsync("DESIGN_LEAD");
+        var fixture = await CreateFixtureAsync("DEPT_HEAD:DESIGN");
         using var initializedResponse = await SendJsonWithKeyAsync(HttpMethod.Post,
             $"/api/operational-projects/{fixture.ProjectId}/design-schedule/initialize",
             InitializePayload(), $"authorization-init-{Guid.NewGuid():N}");
@@ -159,7 +159,7 @@ public sealed class DetailDesignScheduleControllerTests : IntegrationTestBase
         await AuthenticateAsync("PM");
         await AssertMutationStatusesAsync(HttpStatusCode.NotFound, fixture, phase, task);
 
-        await AuthenticateAsync("DESIGN_LEAD");
+        await AuthenticateAsync("DEPT_HEAD:DESIGN");
         using var designLeadUpdate = await SendJsonWithKeyAsync(HttpMethod.Put,
             $"/api/operational-projects/{fixture.ProjectId}/design-schedule/tasks/{task.Id}",
             TaskPayload("AUTH-001", fixture.MemberId, 10, "InProgress",
@@ -261,7 +261,7 @@ public sealed class DetailDesignScheduleControllerTests : IntegrationTestBase
     public async Task CreateExternalTask_PersistsMatchingVendorAndDownstreamContract()
     {
         await AuthenticateAsync("SUPER_ADMIN");
-        var fixture = await CreateFixtureAsync("DESIGN_LEAD");
+        var fixture = await CreateFixtureAsync("DEPT_HEAD:DESIGN");
         using var initializedResponse = await InitializeAsync(fixture.ProjectId, InitializePayload());
         initializedResponse.StatusCode.Should().Be(HttpStatusCode.OK,
             await initializedResponse.Content.ReadAsStringAsync());
@@ -293,7 +293,7 @@ public sealed class DetailDesignScheduleControllerTests : IntegrationTestBase
             await db.SaveChangesAsync();
             return new { VendorId = vendor.Id, ContractId = contract.Id };
         });
-        await AuthenticateAsync("DESIGN_LEAD");
+        await AuthenticateAsync("DEPT_HEAD:DESIGN");
         using var optionsResponse = await Client.GetAsync(
             $"/api/operational-projects/{fixture.ProjectId}/design-schedule/outsource-options");
         optionsResponse.StatusCode.Should().Be(HttpStatusCode.OK,
@@ -877,7 +877,7 @@ public sealed class DetailDesignScheduleControllerTests : IntegrationTestBase
     }
 
     private async Task<Fixture> CreateFixtureAsync(
-        string managerRoleCode = "DESIGN",
+        string managerRoleCode = "ARCHITECT",
         DateTime? startDate = default,
         DateTime? deadline = default,
         bool useDefaultDates = true)
@@ -895,7 +895,7 @@ public sealed class DetailDesignScheduleControllerTests : IntegrationTestBase
             db.Customers.Add(customer);
             await db.SaveChangesAsync();
             var designLeadRoleId = await db.Users.AsNoTracking()
-                .Where(user => user.PhoneNumber == TestDataSeeder.BusinessRolePhonesByCode["DESIGN_LEAD"])
+                .Where(user => user.PhoneNumber == TestDataSeeder.BusinessRolePhonesByCode["DEPT_HEAD:DESIGN"])
                 .Select(user => user.RoleEntityId).SingleAsync();
             var localLead = new ApplicationUser
             {
@@ -924,8 +924,8 @@ public sealed class DetailDesignScheduleControllerTests : IntegrationTestBase
                 ProjectCode = $"DP-DS-{Guid.NewGuid():N}"[..30],
                 Name = "Detail design schedule",
                 CustomerId = customer.Id,
-                ProjectManagerUserId = managerRoleCode == "DESIGN" ? managerId : null,
-                DesignLeadUserId = managerRoleCode == "DESIGN_LEAD" ? managerId : localLead.Id,
+                ProjectManagerUserId = managerRoleCode == "ARCHITECT" ? managerId : null,
+                DesignLeadUserId = managerRoleCode == "DEPT_HEAD:DESIGN" ? managerId : localLead.Id,
                 StartDate = useDefaultDates
                     ? startDate ?? new DateTime(2026, 9, 1, 0, 0, 0, DateTimeKind.Utc)
                     : startDate,
@@ -948,7 +948,7 @@ public sealed class DetailDesignScheduleControllerTests : IntegrationTestBase
             {
                 OperationalProjectId = project.Id,
                 DesignProject = designProject,
-                UserId = managerRoleCode == "DESIGN_LEAD" ? managerId : localLead.Id,
+                UserId = managerRoleCode == "DEPT_HEAD:DESIGN" ? managerId : localLead.Id,
                 Position = "Design Lead",
                 StartedAt = DateTime.UtcNow.AddDays(-1),
                 CreatedByUserId = managerId,

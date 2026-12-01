@@ -201,7 +201,7 @@ public sealed class ContractRemindersTests(NihomeWebApplicationFactory factory) 
     [Fact]
     public async Task NonOwnerCannotAccessScheduleOrUseAnotherOwnersPreview()
     {
-        var id = await SeedAsync("SALES_MANAGER"); await LoginAsync("SALES_MANAGER");
+        var id = await SeedAsync("DEPT_HEAD:CRM"); await LoginAsync("DEPT_HEAD:CRM");
         var token = await TokenAsync(id);
         await LoginAsync();
         (await Client.GetAsync($"/api/contracts/{id}/reminders")).StatusCode.Should().Be(HttpStatusCode.NotFound);

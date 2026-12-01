@@ -156,7 +156,7 @@ public sealed class ContractCareActivitiesTests(NihomeWebApplicationFactory fact
         (await AddAsync(id, new { type = "Note", content = "Denied" })).StatusCode.Should().Be(HttpStatusCode.NotFound);
         (await Client.GetAsync($"/api/contracts/{downstreamId}/care-activities")).StatusCode.Should().Be(HttpStatusCode.BadRequest);
         (await AddAsync(downstreamId, new { type = "Note", content = "Denied" })).StatusCode.Should().Be(HttpStatusCode.BadRequest);
-        await LoginAsync("SALES_MANAGER");
+        await LoginAsync("DEPT_HEAD:CRM");
         (await AddAsync(id, new { type = "Meeting", content = "CM coordination with the owner." })).StatusCode.Should().Be(HttpStatusCode.Created);
         (await WithDbAsync(db => db.ContractCareActivities.CountAsync(item => item.ContractId == id))).Should().Be(1);
         (await WithDbAsync(db => db.ContractCareActivities.AnyAsync(item => item.ContractId == downstreamId))).Should().BeFalse();

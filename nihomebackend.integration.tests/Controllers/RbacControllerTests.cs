@@ -98,7 +98,7 @@ public class RbacControllerTests : IntegrationTestBase
         groups.Select(group => group.GetProperty("code").GetString())
             .Should().Equal("CRM", "HR", "PROCUREMENT", "CONSTRUCTION", "DESIGN", "FINANCE");
         groups.Select(group => group.GetProperty("roleCount").GetInt32())
-            .Should().Equal(2, 1, 3, 5, 6, 1);
+            .Should().Equal(1, 1, 2, 6, 4, 1);
     }
 
     [Fact]

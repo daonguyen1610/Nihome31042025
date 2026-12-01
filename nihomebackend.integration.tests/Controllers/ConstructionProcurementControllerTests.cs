@@ -236,7 +236,7 @@ public sealed class ConstructionProcurementControllerTests(NihomeWebApplicationF
     {
         var f = await SeedAsync();
         (await Client.GetAsync(Path(f.ProjectId))).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
-        await Login("QS");
+        await Login("SITE_QS");
         (await Client.GetAsync(Path(f.ProjectId))).StatusCode.Should().Be(HttpStatusCode.Forbidden);
         using var noPermission = await Post($"{Path(f.ProjectId)}/{f.RequestId}/contract", new { contractId = f.ContractId, rowVersion = await Version(f.RequestId) });
         noPermission.StatusCode.Should().Be(HttpStatusCode.Forbidden);
@@ -297,7 +297,7 @@ public sealed class ConstructionProcurementControllerTests(NihomeWebApplicationF
     private Task<Fixture> SeedAsync(ConstructionReviewStatus status = ConstructionReviewStatus.CmApproved) => WithDbAsync(async db =>
     {
         async Task<int> User(string role) => (await db.Users.SingleAsync(x => x.PhoneNumber == TestDataSeeder.BusinessRolePhonesByCode[role])).Id;
-        var pm = await User("PM"); var procurement = await User("PROCUREMENT"); var qs = await User("QS");
+        var pm = await User("PM"); var procurement = await User("PROCUREMENT"); var qs = await User("SITE_QS");
         var customerNumber = await db.Customers.CountAsync() + 1;
         var project = new OperationalProject
         {
