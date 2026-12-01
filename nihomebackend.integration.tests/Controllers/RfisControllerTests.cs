@@ -1,8 +1,10 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using ClosedXML.Excel;
 using Microsoft.EntityFrameworkCore;
 using NihomeBackend.Models;
+using NihomeBackend.Services;
 
 namespace NihomeBackend.IntegrationTests.Controllers;
 
@@ -52,6 +54,24 @@ public sealed class RfisControllerTests(NihomeWebApplicationFactory factory) : I
         closed.GetProperty("status").GetString().Should().Be("Closed");
         (await WithDbAsync(db => db.Notifications.CountAsync(x => x.RefEntityType == nameof(Rfi) && x.RefEntityId == id)))
             .Should().Be(2, "the responder heard about the RFI and the requester about the answer");
+
+        // PH-08: the register goes out as form TC-CB-M16 and is filed with the project documents.
+        using var export = await Client.PostAsync($"{path}/export", null);
+        export.StatusCode.Should().Be(HttpStatusCode.OK, await export.Content.ReadAsStringAsync());
+        export.Content.Headers.ContentType!.MediaType.Should().Be(RfiRegisterExportService.ContentType);
+        using var workbook = new XLWorkbook(await export.Content.ReadAsStreamAsync());
+        var sheet = workbook.Worksheet(1);
+        sheet.Cell(2, 1).GetString().Should().Be("Biểu mẫu: TC-CB-M16");
+        sheet.Cell(6, 8).GetString().Should().Be("Ngày CCTT");
+        sheet.Cell(7, 1).GetString().Should().Be("RFI-01");
+        sheet.Cell(7, 3).GetString().Should().Be("BCH-07");
+        sheet.Cell(7, 8).IsEmpty().Should().BeFalse("the answer date fills Ngày CCTT");
+        (await WithDbAsync(db => db.ProjectDocuments.CountAsync(x => x.OperationalProjectId == fixture.ProjectId &&
+            x.Category == ProjectDocumentCategory.ConstructionPreparation && x.OriginalFileName.StartsWith("TC-CB-M16_RFI_"))))
+            .Should().Be(1);
+
+        await LoginAsync("ARCHITECT");
+        (await Client.PostAsync($"{path}/export", null)).StatusCode.Should().Be(HttpStatusCode.Forbidden);
     }
 
     private static string Version(JsonElement json) => json.GetProperty("rowVersion").GetString()!;

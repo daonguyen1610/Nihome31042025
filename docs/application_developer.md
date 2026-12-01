@@ -2445,6 +2445,7 @@ Menu Thi công chia theo vai trò; mỗi màn thuộc đúng một mục menu.
 | `POST /` | `…create` (PM, CHT, QA/QC công trường, QS) | Lập RFI, `Number` kế tiếp theo dự án, người thực hiện khác người lập |
 | `POST /{id}/answer` | `…view` và đúng `AssignedToUserId` | `Open → Answered`, ghi `AnsweredAt` |
 | `POST /{id}/follow-up`, `/close` | `…create` và đúng người lập | Hỏi lại (`Answered → Open`) hoặc đóng (`Answered → Closed`) |
+| `POST /export` | `…create` | `IRfiRegisterExportService`: sổ TC-CB-M16 (xlsx, 8 cột TC-M16, ngày theo múi giờ ADMIN), lưu qua `IProjectDocumentService.UploadAsync` với category `ConstructionPreparation` (Drive `05_ThiCong/01_ChuanBi`) rồi trả file |
 
 `POST /` với `RouteToDesignHead = true` (Góp ý v2 §7 câu 3) giao RFI cho TBP Thiết kế, tức người dùng
 duy nhất đang hoạt động thuộc phòng `DESIGN` có vai trò `*_MANAGER` (`/responders` trả `DesignHead`,

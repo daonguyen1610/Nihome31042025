@@ -81,6 +81,9 @@ export const rfisApi = {
   designers: () => api.get<RfiResponder[]>("/rfi-queue/designers"),
   assign: (id: number, userId: number, rowVersion: string) =>
     postIdempotent<Rfi>(`/rfi-queue/${id}/assign`, { userId, rowVersion }),
+  /** PH-08: the register as form TC-CB-M16, also filed in the project documents (Drive 05_ThiCong). */
+  exportRegister: (projectId: number) =>
+    api.post<Blob>(`${base(projectId)}/export`, null, { responseType: "blob" }),
   create: (projectId: number, draft: RfiDraft) => postIdempotent<Rfi>(base(projectId), draft),
   answer: (projectId: number, id: number, text: string, rowVersion: string) =>
     postIdempotent<Rfi>(`${base(projectId)}/${id}/answer`, { text, rowVersion }),

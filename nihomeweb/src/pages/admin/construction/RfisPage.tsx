@@ -1,6 +1,6 @@
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { Plus } from "lucide-react";
+import { Download, Plus } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -15,6 +15,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { PageEmpty, PageError, PageLoading } from "@/components/PageState";
 import { useToast } from "@/hooks/use-toast";
+import { saveBlob } from "@/lib/boqWorkbook";
 import { useUiError } from "@/hooks/useUiError";
 import { usePermissions } from "@/hooks/usePermissions";
 import { ADMIN_PERMS } from "@/lib/adminPermissions";
@@ -109,6 +110,22 @@ function RfisPanel({ projectId }: { projectId: number }) {
     }
   }
 
+  async function exportRegister() {
+    setBusy(true);
+    setActionError(null);
+    try {
+      const response = await rfisApi.exportRegister(projectId);
+      const disposition = String(response.headers["content-disposition"] ?? "");
+      const name = /filename="?([^";]+)"?/.exec(disposition)?.[1] ?? "TC-CB-M16_RFI.xlsx";
+      saveBlob(response.data, name);
+      toast({ title: t("rfis.exported") });
+    } catch (cause) {
+      setActionError(uiError(cause));
+    } finally {
+      setBusy(false);
+    }
+  }
+
   if (loading) return <PageLoading />;
   if (error) return <PageError message={error} onRetry={() => void load()} />;
 
@@ -125,10 +142,16 @@ function RfisPanel({ projectId }: { projectId: number }) {
           </Link>
         </div>
         {canCreate ? (
-          <Button onClick={() => setCreating(true)} disabled={busy}>
-            <Plus className="mr-2 h-4 w-4" />
-            {t("rfis.new")}
-          </Button>
+          <div className="flex gap-2">
+            <Button variant="outline" onClick={() => void exportRegister()} disabled={busy}>
+              <Download className="mr-2 h-4 w-4" />
+              {t("rfis.export")}
+            </Button>
+            <Button onClick={() => setCreating(true)} disabled={busy}>
+              <Plus className="mr-2 h-4 w-4" />
+              {t("rfis.new")}
+            </Button>
+          </div>
         ) : null}
       </div>
       {actionError ? (

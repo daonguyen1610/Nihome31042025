@@ -1017,6 +1017,8 @@ Mở **Ban chỉ huy công trường → Yêu cầu thông tin (RFI)**, chọn d
 
 Các lần hỏi và trả lời được giữ theo thứ tự. RFI chờ trả lời đã quá ngày yêu cầu hiện **Quá hạn**.
 
+Người lập RFI bấm **Xuất sổ TC-M16** để tải sổ RFI của dự án theo biểu mẫu TC-CB-M16 (Excel, 8 cột như trên). Mỗi lần xuất, hệ thống lưu một bản vào tài liệu dự án, nhóm Chuẩn bị thi công. Khi bật đồng bộ Google Drive, bản này lên thư mục `05_ThiCong/01_ChuanBi` cùng các biểu mẫu TC-CB khác.
+
 ### 3.5 Cung ứng
 
 Các màn hình theo dự án nằm trong **Cung ứng → Kiểm soát cung ứng**: chọn Dự án rồi chọn tab.
