@@ -44,7 +44,8 @@ public static class RbacSeedData
                 r.Name,
                 $"rbac.role.{r.Code}.label",
                 $"rbac.role.{r.Code}.description",
-                r.GroupCode))
+                r.GroupCode,
+                r.GrantsByDepartment))
             .ToList();
 
         var rolePermissions = (raw.RolePermissions ?? new())
@@ -52,7 +53,11 @@ public static class RbacSeedData
                 kv => kv.Key,
                 kv => new RolePermissionDefaults(
                     kv.Value?.Patterns ?? [],
-                    kv.Value?.Deny ?? []),
+                    kv.Value?.Deny ?? [],
+                    (kv.Value?.Departments ?? new()).ToDictionary(
+                        d => d.Key,
+                        d => new RolePermissionDefaults(d.Value?.Patterns ?? [], d.Value?.Deny ?? []),
+                        StringComparer.OrdinalIgnoreCase)),
                 StringComparer.OrdinalIgnoreCase);
 
         var roleGroups = (raw.RoleGroups ?? [])
@@ -72,7 +77,12 @@ public static class RbacSeedData
         IReadOnlyDictionary<string, RolePermissionDefaults> RolePermissions,
         IReadOnlyList<RoleGroupDefaults> RoleGroups);
 
-    public sealed record RolePermissionDefaults(IReadOnlyList<string> Patterns, IReadOnlyList<string> Deny);
+    /// <param name="Departments">For a role with GrantsByDepartment: the set for each department
+    /// (role group code). <see cref="Patterns"/> is then unused.</param>
+    public sealed record RolePermissionDefaults(
+        IReadOnlyList<string> Patterns,
+        IReadOnlyList<string> Deny,
+        IReadOnlyDictionary<string, RolePermissionDefaults>? Departments = null);
     public sealed record RoleGroupDefaults(
         string Code,
         string LabelKey,
@@ -98,12 +108,14 @@ public static class RbacSeedData
         public string Code { get; set; } = "";
         public string Name { get; set; } = "";
         public string? GroupCode { get; set; }
+        public bool GrantsByDepartment { get; set; }
     }
 
     private sealed class RawRolePerms
     {
         public List<string>? Patterns { get; set; }
         public List<string>? Deny { get; set; }
+        public Dictionary<string, RawRolePerms>? Departments { get; set; }
     }
 
     private sealed class RawRoleGroup

@@ -16,6 +16,7 @@ import {
   ShieldCheck,
   Trash2,
   Users,
+  Download,
 } from "lucide-react";
 import RoleGroupPermissionsDialog from "./RoleGroupPermissionsDialog";
 import RoleGroupEditorDialog from "./RoleGroupEditorDialog";
@@ -45,6 +46,8 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { saveBlob } from "@/lib/boqWorkbook";
+import { extractDownloadError } from "@/lib/apiError";
 import { useToast } from "@/hooks/use-toast";
 import { usePermissions } from "@/hooks/usePermissions";
 import { TRANSLATIONS_CHANGED_EVENT, useI18n } from "@/lib/i18n";
@@ -99,13 +102,22 @@ export default function RoleList() {
     queryFn: async () => (await rbacApi.listRoleGroups()).data,
   });
 
-  const roleIds = rolesQuery.data?.map((r) => r.id) ?? [];
+  // DEPT_HEAD keeps one permission set per department; the matrix shows the chosen department's set.
+  const [deptHeadGroupId, setDeptHeadGroupId] = useState<number | null>(null);
+  const hasDepartmentRole = rolesQuery.data?.some((r) => r.grantsByDepartment) ?? false;
+  const deptGroupId = deptHeadGroupId ?? groupsQuery.data?.[0]?.id ?? null;
+  const scopeOf = (roleId: number) =>
+    rolesQuery.data?.find((r) => r.id === roleId)?.grantsByDepartment ? deptGroupId : null;
+  const allRoles = rolesQuery.data ?? [];
   const rolePermissionData = useQueries({
-    queries: roleIds.map((id) => ({
-      queryKey: ["rbac", "rolePermissions", id],
-      queryFn: async () => (await rbacApi.getRolePermissions(id)).data,
-      enabled: roleIds.length > 0,
-    })),
+    queries: allRoles.map((role) => {
+      const scope = role.grantsByDepartment ? deptGroupId : null;
+      return {
+        queryKey: ["rbac", "rolePermissions", role.id, scope],
+        queryFn: async () => (await rbacApi.getRolePermissions(role.id, scope)).data,
+        enabled: !role.grantsByDepartment || scope !== null,
+      };
+    }),
     combine: combineRolePermissionData,
   });
 
@@ -201,7 +213,7 @@ export default function RoleList() {
 
   const savePermsMutation = useMutation({
     mutationFn: async ({ roleId, permissions }: { roleId: number; permissions: string[] }) => {
-      await rbacApi.updateRolePermissions(roleId, { permissions });
+      await rbacApi.updateRolePermissions(roleId, { permissions }, scopeOf(roleId));
     },
     onSuccess: async () => {
       await invalidateAll();
@@ -209,6 +221,25 @@ export default function RoleList() {
     },
     onError: (err) => reportError(err, "adminRbac.toast.saveFailed"),
   });
+
+  const [exporting, setExporting] = useState(false);
+  const exportMatrix = async () => {
+    setExporting(true);
+    try {
+      const response = await rbacApi.exportPermissionMatrix();
+      const disposition = String(response.headers["content-disposition"] ?? "");
+      const name = /filename="?([^";]+)"?/.exec(disposition)?.[1] ?? "Ma-tran-quyen.xlsx";
+      saveBlob(response.data, name);
+    } catch (err) {
+      toast({
+        title: t("adminRbac.exportMatrixFailed"),
+        description: await extractDownloadError(err, t("common.error"), t),
+        variant: "destructive",
+      });
+    } finally {
+      setExporting(false);
+    }
+  };
 
   const deleteMutation = useMutation({
     mutationFn: async (roleId: number) => {
@@ -439,12 +470,23 @@ export default function RoleList() {
             <h1 className="text-2xl font-semibold">{t("adminRbac.title")}</h1>
             <p className="text-xs italic text-muted-foreground">{t("adminRbac.description")}</p>
           </div>
-          <Can permission={PERM_MANAGE}>
-            <Button onClick={() => setCreateOpen(true)} data-testid="rbac-create-role">
-              <Plus className="mr-1.5 h-4 w-4" />
-              {t("adminRbac.createRole")}
+          <div className="flex flex-wrap gap-2">
+            <Button
+              variant="outline"
+              onClick={() => void exportMatrix()}
+              disabled={exporting}
+              data-testid="rbac-export-matrix"
+            >
+              <Download className="mr-1.5 h-4 w-4" />
+              {t("adminRbac.exportMatrix")}
             </Button>
-          </Can>
+            <Can permission={PERM_MANAGE}>
+              <Button onClick={() => setCreateOpen(true)} data-testid="rbac-create-role">
+                <Plus className="mr-1.5 h-4 w-4" />
+                {t("adminRbac.createRole")}
+              </Button>
+            </Can>
+          </div>
         </header>
 
         {loading ? (
@@ -460,6 +502,27 @@ export default function RoleList() {
           />
         ) : (
           <>
+            {hasDepartmentRole ? (
+              <div className="flex flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-3">
+                <Label htmlFor="rbac-dept-head-group">{t("adminRbac.deptHeadDepartment")}</Label>
+                <select
+                  id="rbac-dept-head-group"
+                  className="h-10 rounded-md border border-input bg-background px-3 text-sm sm:w-64"
+                  value={deptGroupId ?? ""}
+                  onChange={(e) => setDeptHeadGroupId(Number(e.target.value))}
+                  data-testid="rbac-dept-head-group"
+                >
+                  {(groupsQuery.data ?? []).map((group) => (
+                    <option key={group.id} value={group.id}>
+                      {t(group.labelKey)}
+                    </option>
+                  ))}
+                </select>
+                <p className="text-xs text-muted-foreground">
+                  {t("adminRbac.deptHeadDepartmentHelp")}
+                </p>
+              </div>
+            ) : null}
             <div className="flex w-full flex-col gap-2 rounded-xl border bg-card p-1 sm:w-fit sm:flex-row">
               <button
                 type="button"

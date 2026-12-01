@@ -2,6 +2,7 @@ using System.Net;
 using System.Text.Json;
 using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
+using NihomeBackend.Models.Rbac;
 
 namespace NihomeBackend.IntegrationTests.Controllers;
 
@@ -614,5 +615,55 @@ public class RbacControllerTests : IntegrationTestBase
             u.RoleEntityId = db.Roles.Single(r => r.Code == "USER").Id;
             await db.SaveChangesAsync();
         });
+    }
+
+    // ---------- Department-scoped grants and matrix export (NICON N-05) ----------
+
+    [Fact]
+    public async Task DepartmentRole_PermissionsApi_ReadsAndWritesOneDepartmentAtATime()
+    {
+        await AuthTestHelper.AuthenticateAsync(Client, AuthTestHelper.LoginAsSuperAdminAsync);
+        var (roleId, salesId, supplyId) = await WithDbAsync(async db =>
+        {
+            var role = new Role { Code = "HEAD_IT", Name = "Trưởng bộ phận (kiểm thử)", GrantsByDepartment = true, IsActive = true };
+            db.Roles.Add(role);
+            await db.SaveChangesAsync();
+            return (role.Id, db.RoleGroups.Single(g => g.Code == "CRM").Id, db.RoleGroups.Single(g => g.Code == "PROCUREMENT").Id);
+        });
+        var path = $"/api/admin/rbac/roles/{roleId}/permissions";
+
+        var saved = await Client.PutAsJsonAsync($"{path}?roleGroupId={salesId}",
+            new { permissions = new[] { "crm.quotes.view", "crm.quotes.approve" } });
+        saved.StatusCode.Should().Be(HttpStatusCode.OK, await saved.Content.ReadAsStringAsync());
+        var body = JsonDocument.Parse(await saved.Content.ReadAsStringAsync()).RootElement;
+        body.GetProperty("roleGroupId").GetInt32().Should().Be(salesId);
+        body.GetProperty("permissions").GetArrayLength().Should().Be(2);
+        body.GetProperty("role").GetProperty("grantsByDepartment").GetBoolean().Should().BeTrue();
+
+        var supply = JsonDocument.Parse(await Client.GetStringAsync($"{path}?roleGroupId={supplyId}")).RootElement;
+        supply.GetProperty("permissions").GetArrayLength().Should().Be(0);
+        (await Client.PutAsJsonAsync(path, new { permissions = new[] { "crm.quotes.view" } }))
+            .StatusCode.Should().Be(HttpStatusCode.BadRequest, "a department role is edited one department at a time");
+
+        (await WithDbAsync(db => Task.FromResult(db.RolePermissions.Count(rp => rp.RoleId == roleId && rp.RoleGroupId == salesId))))
+            .Should().Be(2);
+    }
+
+    [Fact]
+    public async Task ExportPermissionMatrix_ReturnsTheWorkbook_ForRoleViewersOnly()
+    {
+        await AuthTestHelper.AuthenticateAsync(Client, AuthTestHelper.LoginAsCustomerAsync);
+        (await Client.GetAsync("/api/admin/rbac/permission-matrix/export")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+
+        await AuthTestHelper.AuthenticateAsync(Client, AuthTestHelper.LoginAsAdminAsync);
+        using var res = await Client.GetAsync("/api/admin/rbac/permission-matrix/export");
+
+        res.StatusCode.Should().Be(HttpStatusCode.OK);
+        res.Content.Headers.ContentType!.MediaType.Should().Be(NihomeBackend.Services.RbacMatrixExporter.ContentType);
+        using var workbook = new ClosedXML.Excel.XLWorkbook(await res.Content.ReadAsStreamAsync());
+        var sheet = workbook.Worksheet(1);
+        sheet.RowsUsed().Should().Contain(r => r.Cell(4).GetString() == "crm.quotes.approve");
+        sheet.Row(1).CellsUsed().Select(c => c.GetString()).Should().Contain(h => h.Length > 0);
+        workbook.Worksheet(2).RowsUsed().Should().Contain(r => r.Cell(1).GetString() == "BGD");
     }
 }

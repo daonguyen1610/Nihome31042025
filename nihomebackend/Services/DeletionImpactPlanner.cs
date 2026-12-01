@@ -36,6 +36,9 @@ internal static class DeletionImpactPlanner
         await AddAsync(items, "roleGroups.baseline", DeletionImpactActions.Delete,
             db.RoleGroupPermissions.Where(item => item.RoleGroupId == id),
             item => item.Id, item => item.Permission.Module + "." + item.Permission.Action, ct);
+        await AddAsync(items, "roleGroups.departmentGrants", DeletionImpactActions.Delete,
+            db.RolePermissions.Where(item => item.RoleGroupId == id),
+            item => item.Id, item => item.Permission.Module + "." + item.Permission.Action, ct);
         if (group.LabelKey.StartsWith("rbac.group.custom.", StringComparison.Ordinal))
         {
             await AddAsync(items, "roleGroups.translations", DeletionImpactActions.Delete,

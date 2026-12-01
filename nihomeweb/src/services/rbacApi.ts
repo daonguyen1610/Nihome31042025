@@ -25,6 +25,8 @@ export interface RoleResponse {
   roleGroupId?: number | null;
   roleGroupCode?: string | null;
   roleGroupLabelKey?: string | null;
+  /** One permission set per department (DEPT_HEAD, PRD v2 section 4). */
+  grantsByDepartment?: boolean;
 }
 
 export interface RoleGroupResponse {
@@ -58,6 +60,7 @@ export interface UpdateRoleGroupRequest {
 export interface RolePermissionsResponse {
   role: RoleResponse;
   permissions: string[];
+  roleGroupId?: number | null;
 }
 
 export interface MePermissionsResponse {
@@ -104,18 +107,30 @@ export const rbacApi = {
 
   getRole: (id: number) => api.get<RoleResponse>(`/admin/rbac/roles/${id}`),
 
-  getRolePermissions: (id: number) =>
-    api.get<RolePermissionsResponse>(`/admin/rbac/roles/${id}/permissions`),
+  getRolePermissions: (id: number, roleGroupId?: number | null) =>
+    api.get<RolePermissionsResponse>(`/admin/rbac/roles/${id}/permissions`, {
+      params: roleGroupId ? { roleGroupId } : undefined,
+    }),
 
   listPermissions: () => api.get<PermissionResponse[]>("/admin/rbac/permissions"),
+
+  /** NICON N-05: role × permission matrix as Excel; DEPT_HEAD has one column per department. */
+  exportPermissionMatrix: () =>
+    api.get<Blob>("/admin/rbac/permission-matrix/export", { responseType: "blob" }),
 
   createRole: (data: CreateRoleRequest) => api.post<RoleResponse>("/admin/rbac/roles", data),
 
   updateRole: (id: number, data: UpdateRoleRequest) =>
     api.put<RoleResponse>(`/admin/rbac/roles/${id}`, data),
 
-  updateRolePermissions: (id: number, data: UpdateRolePermissionsRequest) =>
-    api.put<RolePermissionsResponse>(`/admin/rbac/roles/${id}/permissions`, data),
+  updateRolePermissions: (
+    id: number,
+    data: UpdateRolePermissionsRequest,
+    roleGroupId?: number | null,
+  ) =>
+    api.put<RolePermissionsResponse>(`/admin/rbac/roles/${id}/permissions`, data, {
+      params: roleGroupId ? { roleGroupId } : undefined,
+    }),
 
   setRoleGroup: (id: number, roleGroupId: number | null) =>
     api.put<RoleResponse>(`/admin/rbac/roles/${id}/group`, { roleGroupId }),

@@ -131,7 +131,8 @@ public sealed class TenderPlanningService(
         var candidates = await db.Users.AsNoTracking()
             .Where(user => user.IsActive && user.DepartmentRoleGroupId == groupId &&
                 user.RoleEntity != null && user.RoleEntity.IsActive &&
-                user.RoleEntity.RolePermissions.Any(rolePermission => rolePermission.Permission.IsActive &&
+                user.RoleEntity.RolePermissions.Any(rolePermission =>
+                    (rolePermission.RoleGroupId == null || rolePermission.RoleGroupId == user.DepartmentRoleGroupId) && rolePermission.Permission.IsActive &&
                     rolePermission.Permission.Module == "work.packages" && rolePermission.Permission.Action == "assign"))
             .OrderBy(user => user.Id)
             .Select(user => new { user.Id, RoleCode = user.RoleEntity!.Code })

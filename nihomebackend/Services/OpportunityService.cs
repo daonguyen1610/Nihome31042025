@@ -204,6 +204,7 @@ public class OpportunityService(
             .Where(user => user.IsActive &&
                 user.RoleEntity != null && user.RoleEntity.IsActive &&
                 user.RoleEntity.RolePermissions.Any(grant =>
+                    (grant.RoleGroupId == null || grant.RoleGroupId == user.DepartmentRoleGroupId) &&
                     grant.Permission.Module == "crm.opportunities" && grant.Permission.Action == "manage"))
             .OrderBy(user => user.FullName)
             .Select(user => new OpportunityOwnerOptionResponse

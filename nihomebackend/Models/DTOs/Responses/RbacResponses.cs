@@ -23,6 +23,8 @@ public class RoleResponse
     public int? RoleGroupId { get; set; }
     public string? RoleGroupCode { get; set; }
     public string? RoleGroupLabelKey { get; set; }
+    /// <summary>The role keeps one permission set per department (DEPT_HEAD).</summary>
+    public bool GrantsByDepartment { get; set; }
 }
 
 public class RoleGroupOptionResponse
@@ -47,6 +49,8 @@ public class RolePermissionsResponse
 {
     public RoleResponse Role { get; set; } = new();
     public List<string> Permissions { get; set; } = [];
+    /// <summary>The department these permissions apply to, for a role with GrantsByDepartment.</summary>
+    public int? RoleGroupId { get; set; }
 }
 
 public class MePermissionsResponse

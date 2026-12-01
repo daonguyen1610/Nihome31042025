@@ -249,6 +249,11 @@ public static class RbacSeeder
             });
         }
 
+        // GrantsByDepartment is a property of the role's design, not an admin choice: keep it in step.
+        var flags = bundle.BusinessRoles.ToDictionary(br => br.Code, br => br.GrantsByDepartment, StringComparer.OrdinalIgnoreCase);
+        foreach (var role in db.Roles.Where(r => !r.IsSystem).ToList())
+            if (flags.TryGetValue(role.Code, out var byDepartment)) role.GrantsByDepartment = byDepartment;
+
         foreach (var br in bundle.BusinessRoles)
         {
             if (existingCodes.Contains(br.Code)) continue;
@@ -263,13 +268,13 @@ public static class RbacSeeder
                 RoleGroupId = br.GroupCode != null && groupIdByCode.TryGetValue(br.GroupCode, out var groupId)
                     ? groupId
                     : null,
+                GrantsByDepartment = br.GrantsByDepartment,
                 InitialGroupSeeded = true,
                 CreatedAt = now,
             });
         }
 
-        if (toAdd.Count == 0) return;
-        db.Roles.AddRange(toAdd);
+        if (toAdd.Count > 0) db.Roles.AddRange(toAdd);
         db.SaveChanges();
     }
 
@@ -375,9 +380,15 @@ public static class RbacSeeder
         // System roles are handled by ForceSyncSystemRolePermissions.
         var businessRoles = db.Roles.Where(r => !r.IsSystem).ToList();
 
+        var groupIdByCode = db.RoleGroups.ToDictionary(g => g.Code, g => g.Id, StringComparer.OrdinalIgnoreCase);
         foreach (var role in businessRoles)
         {
             if (!bundle.RolePermissions.TryGetValue(role.Code, out var defaults)) continue;
+            if (role.GrantsByDepartment)
+            {
+                SeedDepartmentGrants(db, role, defaults, allCodes, permissionIdByCode, groupIdByCode);
+                continue;
+            }
 
             var declaredCodes = PermissionCatalog
                 .ExpandPatterns(defaults.Patterns, allCodes, defaults.Deny)
@@ -435,6 +446,44 @@ public static class RbacSeeder
         }
 
         db.SaveChanges();
+    }
+
+    /// <summary>
+    /// A department-scoped role (DEPT_HEAD) gets each department's declared set on first seed, then
+    /// only newly shipped codes, the same grow-only rule as other business roles.
+    /// </summary>
+    private static void SeedDepartmentGrants(
+        AppDbContext db,
+        Role role,
+        RbacSeedData.RolePermissionDefaults defaults,
+        IReadOnlyList<string> allCodes,
+        IReadOnlyDictionary<string, int> permissionIdByCode,
+        IReadOnlyDictionary<string, int> groupIdByCode)
+    {
+        foreach (var (groupCode, department) in defaults.Departments ?? new Dictionary<string, RbacSeedData.RolePermissionDefaults>())
+        {
+            if (!groupIdByCode.TryGetValue(groupCode, out var groupId))
+                throw new InvalidOperationException($"RBAC role '{role.Code}' references unknown group '{groupCode}'.");
+            var existingIds = db.RolePermissions
+                .Where(rp => rp.RoleId == role.Id && rp.RoleGroupId == groupId)
+                .Select(rp => rp.PermissionId)
+                .ToHashSet();
+            var rows = PermissionCatalog.ExpandPatterns(department.Patterns, allCodes, department.Deny)
+                .Where(permissionIdByCode.ContainsKey)
+                .Where(code => !role.InitialPermissionsSeeded ||
+                    !code.StartsWith("permit.templates.", StringComparison.OrdinalIgnoreCase))
+                .Select(code => permissionIdByCode[code])
+                .Where(id => !existingIds.Contains(id))
+                .Select(id => new RolePermission
+                {
+                    RoleId = role.Id,
+                    PermissionId = id,
+                    RoleGroupId = groupId,
+                    CreatedAt = DateTime.UtcNow,
+                });
+            db.RolePermissions.AddRange(rows);
+        }
+        role.InitialPermissionsSeeded = true;
     }
 
     private static void BackfillUserRoleEntityIds(AppDbContext db)

@@ -219,6 +219,7 @@ public class TenderService(
             .Where(user => user.IsActive &&
                 user.RoleEntity != null && user.RoleEntity.IsActive &&
                 user.RoleEntity.RolePermissions.Any(grant =>
+                    (grant.RoleGroupId == null || grant.RoleGroupId == user.DepartmentRoleGroupId) &&
                     grant.Permission.Module == "crm.tenders" && grant.Permission.Action == "manage"))
             .OrderBy(user => user.FullName)
             .ThenBy(user => user.Id)
@@ -525,6 +526,7 @@ public class TenderService(
                 user.Id == request.OwnerUserId.Value && user.IsActive &&
                 user.RoleEntity != null && user.RoleEntity.IsActive &&
                 user.RoleEntity.RolePermissions.Any(grant =>
+                    (grant.RoleGroupId == null || grant.RoleGroupId == user.DepartmentRoleGroupId) &&
                     grant.Permission.Module == "crm.tenders" && grant.Permission.Action == "manage"), ct);
             if (!isEligibleAssignee)
             {
@@ -1101,6 +1103,7 @@ public class TenderService(
             user.Id != preparerUserId &&
             user.RoleEntity != null && user.RoleEntity.IsActive && user.RoleEntity.Code == roleCode &&
             user.RoleEntity.RolePermissions.Any(grant =>
+                (grant.RoleGroupId == null || grant.RoleGroupId == user.DepartmentRoleGroupId) &&
                 grant.Permission.Module == "crm.tenders" && grant.Permission.Action == "view"));
 
     private async Task<Tender?> LoadStageDecisionAsync(int tenderId, TenderStageDecisionRequest request,
@@ -1649,6 +1652,7 @@ public class TenderService(
             user.Id == userId && user.IsActive &&
             user.RoleEntity != null && user.RoleEntity.IsActive &&
             user.RoleEntity.RolePermissions.Any(grant =>
+                (grant.RoleGroupId == null || grant.RoleGroupId == user.DepartmentRoleGroupId) &&
                 grant.Permission.Module == "crm.tenders" && grant.Permission.Action == "manage"), ct);
         if (!eligible)
             throw new TenderOperationException(

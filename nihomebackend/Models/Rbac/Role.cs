@@ -40,6 +40,13 @@ public class Role
     /// </summary>
     public bool InitialPermissionsSeeded { get; set; }
 
+    /// <summary>
+    /// The role carries one permission set per department (PRD v2 section 4: "Trưởng bộ phận" is one
+    /// role tied to a department). Its grants have <see cref="RolePermission.RoleGroupId"/> set, and a
+    /// user receives only the grants of their own department.
+    /// </summary>
+    public bool GrantsByDepartment { get; set; }
+
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     public DateTime? UpdatedAt { get; set; }
 
