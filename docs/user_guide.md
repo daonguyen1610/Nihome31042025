@@ -1006,6 +1006,16 @@ Trạng thái: **Mở → Đang xử lý → Đã sửa → Đã xác nhận**, 
 
 Chi tiết kỹ thuật: [Permanent Aggregate Deletion](application_developer.md#77-permanent-aggregate-deletion).
 
+#### 3.4.8 Yêu cầu cung cấp thông tin (RFI)
+
+Mở **Ban chỉ huy công trường → Yêu cầu thông tin (RFI)**, chọn dự án. Trang là sổ RFI theo biểu mẫu TC-M16 (PH-08): số TT NICON, đơn vị phát hành và số của đơn vị, hạng mục, người thực hiện, ngày phát hành, ngày yêu cầu, ngày cung cấp thông tin.
+
+1. CHT, KS hiện trường, QS hoặc PM bấm **Lập RFI**: ghi đơn vị phát hành (mặc định NICON; RFI của thầu phụ hay CĐT thì ghi tên và số của họ), hạng mục, tiêu đề, nội dung cần làm rõ, ngày cần thông tin, và chọn người thực hiện trong đội dự án (thường là Thiết kế hoặc PM). Hệ thống đánh số RFI-01, RFI-02… theo dự án và báo cho người thực hiện.
+2. Người thực hiện mở RFI và **Gửi trả lời**. Người lập nhận thông báo.
+3. Người lập **Đóng RFI**, hoặc **Gửi câu hỏi lại** nếu chưa đủ thông tin; RFI quay về chờ trả lời và người thực hiện được báo lại.
+
+Các lần hỏi và trả lời được giữ theo thứ tự. RFI chờ trả lời đã quá ngày yêu cầu hiện **Quá hạn**.
+
 ### 3.5 Cung ứng
 
 Các màn hình theo dự án nằm trong **Cung ứng → Kiểm soát cung ứng**: chọn Dự án rồi chọn tab.

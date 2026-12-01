@@ -155,6 +155,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<Rfq> Rfqs => Set<Rfq>();
     public DbSet<VariationOrder> VariationOrders => Set<VariationOrder>();
     public DbSet<VariationOrderLine> VariationOrderLines => Set<VariationOrderLine>();
+    public DbSet<Rfi> Rfis => Set<Rfi>();
+    public DbSet<RfiEntry> RfiEntries => Set<RfiEntry>();
     public DbSet<RfqBid> RfqBids => Set<RfqBid>();
     public DbSet<RfqInvitation> RfqInvitations => Set<RfqInvitation>();
     public DbSet<RfqDocument> RfqDocuments => Set<RfqDocument>();
@@ -1755,6 +1757,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
 
         RfqModelConfiguration.Configure(modelBuilder);
         VariationOrderModelConfiguration.Configure(modelBuilder);
+        RfiModelConfiguration.Configure(modelBuilder);
 
         modelBuilder.Entity<ProjectBoqRevision>(b =>
         {

@@ -1,0 +1,354 @@
+[
+  {
+    "key": "nav.rfis",
+    "category": "nav",
+    "vi": "Yêu cầu thông tin (RFI)",
+    "en": "Requests for information (RFI)",
+    "zh": "信息请求 (RFI)",
+    "ja": "情報提供依頼 (RFI)"
+  },
+  {
+    "key": "rfis.title",
+    "category": "rfis",
+    "vi": "Yêu cầu cung cấp thông tin (RFI)",
+    "en": "Requests for information (RFI)",
+    "zh": "信息请求 (RFI)",
+    "ja": "情報提供依頼 (RFI)"
+  },
+  {
+    "key": "rfis.description",
+    "category": "rfis",
+    "vi": "Danh mục RFI của dự án (PH-08, biểu mẫu TC-M16). Mọi RFI được đánh số theo NICON.",
+    "en": "The project's RFI register (PH-08, form TC-M16). Every RFI gets a NICON number.",
+    "zh": "项目的RFI登记 (PH-08，表格TC-M16)。每个RFI都按NICON编号。",
+    "ja": "プロジェクトのRFI台帳 (PH-08、様式TC-M16)。すべてのRFIにNICON番号を付けます。"
+  },
+  {
+    "key": "rfis.flow",
+    "category": "rfis",
+    "vi": "BCH lập RFI và chọn người thực hiện trong đội dự án. Người thực hiện trả lời; người lập đóng RFI hoặc hỏi lại.",
+    "en": "The site team raises an RFI and names a project member to answer. That person answers; the requester closes it or asks again.",
+    "zh": "现场团队提出RFI并指定项目成员答复。答复后由提出人关闭或追问。",
+    "ja": "現場チームがRFIを起票し、回答するプロジェクトメンバーを指定します。回答後、起票者が完了または再質問します。"
+  },
+  {
+    "key": "rfis.new",
+    "category": "rfis",
+    "vi": "Lập RFI",
+    "en": "New RFI",
+    "zh": "新建RFI",
+    "ja": "RFIを起票"
+  },
+  {
+    "key": "rfis.empty",
+    "category": "rfis",
+    "vi": "Chưa có RFI nào.",
+    "en": "No RFIs yet.",
+    "zh": "暂无RFI。",
+    "ja": "RFIはまだありません。"
+  },
+  {
+    "key": "rfis.code",
+    "category": "rfis",
+    "vi": "Số TT NICON",
+    "en": "NICON no.",
+    "zh": "NICON编号",
+    "ja": "NICON番号"
+  },
+  {
+    "key": "rfis.field.issuingUnit",
+    "category": "rfis",
+    "vi": "Đơn vị phát hành",
+    "en": "Issuing unit",
+    "zh": "发出单位",
+    "ja": "発行元"
+  },
+  {
+    "key": "rfis.field.issuerReference",
+    "category": "rfis",
+    "vi": "Số TT của đơn vị",
+    "en": "Issuer's number",
+    "zh": "发出单位编号",
+    "ja": "発行元の番号"
+  },
+  {
+    "key": "rfis.field.workItem",
+    "category": "rfis",
+    "vi": "Hạng mục",
+    "en": "Work item",
+    "zh": "工程项目",
+    "ja": "工種"
+  },
+  {
+    "key": "rfis.field.subject",
+    "category": "rfis",
+    "vi": "Tiêu đề",
+    "en": "Subject",
+    "zh": "标题",
+    "ja": "件名"
+  },
+  {
+    "key": "rfis.field.question",
+    "category": "rfis",
+    "vi": "Nội dung cần làm rõ",
+    "en": "Question",
+    "zh": "需澄清的内容",
+    "ja": "確認したい内容"
+  },
+  {
+    "key": "rfis.field.assignedTo",
+    "category": "rfis",
+    "vi": "Thực hiện",
+    "en": "Responder",
+    "zh": "答复人",
+    "ja": "回答者"
+  },
+  {
+    "key": "rfis.field.requiredBy",
+    "category": "rfis",
+    "vi": "Ngày yêu cầu",
+    "en": "Needed by",
+    "zh": "需要日期",
+    "ja": "期限"
+  },
+  {
+    "key": "rfis.issuedOn",
+    "category": "rfis",
+    "vi": "Ngày phát hành",
+    "en": "Issued on",
+    "zh": "发出日期",
+    "ja": "発行日"
+  },
+  {
+    "key": "rfis.answeredOn",
+    "category": "rfis",
+    "vi": "Ngày CCTT",
+    "en": "Answered on",
+    "zh": "答复日期",
+    "ja": "回答日"
+  },
+  {
+    "key": "rfis.statusLabel",
+    "category": "rfis",
+    "vi": "Trạng thái",
+    "en": "Status",
+    "zh": "状态",
+    "ja": "状態"
+  },
+  {
+    "key": "rfis.status.Open",
+    "category": "rfis",
+    "vi": "Chờ trả lời",
+    "en": "Waiting for answer",
+    "zh": "待答复",
+    "ja": "回答待ち"
+  },
+  {
+    "key": "rfis.status.Answered",
+    "category": "rfis",
+    "vi": "Đã trả lời",
+    "en": "Answered",
+    "zh": "已答复",
+    "ja": "回答済み"
+  },
+  {
+    "key": "rfis.status.Closed",
+    "category": "rfis",
+    "vi": "Đã đóng",
+    "en": "Closed",
+    "zh": "已关闭",
+    "ja": "完了"
+  },
+  {
+    "key": "rfis.overdue",
+    "category": "rfis",
+    "vi": "Quá hạn",
+    "en": "Overdue",
+    "zh": "已逾期",
+    "ja": "期限切れ"
+  },
+  {
+    "key": "rfis.detailMeta",
+    "category": "rfis",
+    "vi": "Người lập: {requester} · Thực hiện: {responder}",
+    "en": "Raised by {requester} · Responder: {responder}",
+    "zh": "提出人：{requester} · 答复人：{responder}",
+    "ja": "起票者：{requester} · 回答者：{responder}"
+  },
+  {
+    "key": "rfis.entry.Question",
+    "category": "rfis",
+    "vi": "Câu hỏi",
+    "en": "Question",
+    "zh": "问题",
+    "ja": "質問"
+  },
+  {
+    "key": "rfis.entry.Answer",
+    "category": "rfis",
+    "vi": "Trả lời",
+    "en": "Answer",
+    "zh": "答复",
+    "ja": "回答"
+  },
+  {
+    "key": "rfis.entry.FollowUp",
+    "category": "rfis",
+    "vi": "Hỏi lại",
+    "en": "Follow-up",
+    "zh": "追问",
+    "ja": "再質問"
+  },
+  {
+    "key": "rfis.answer",
+    "category": "rfis",
+    "vi": "Trả lời",
+    "en": "Answer",
+    "zh": "答复",
+    "ja": "回答"
+  },
+  {
+    "key": "rfis.sendAnswer",
+    "category": "rfis",
+    "vi": "Gửi trả lời",
+    "en": "Send answer",
+    "zh": "发送答复",
+    "ja": "回答を送信"
+  },
+  {
+    "key": "rfis.answered",
+    "category": "rfis",
+    "vi": "Đã gửi trả lời.",
+    "en": "Answer sent.",
+    "zh": "答复已发送。",
+    "ja": "回答を送信しました。"
+  },
+  {
+    "key": "rfis.followUp",
+    "category": "rfis",
+    "vi": "Hỏi lại (nếu chưa đủ thông tin)",
+    "en": "Ask again (if the answer is not enough)",
+    "zh": "追问（如信息不足）",
+    "ja": "再質問（情報が不足する場合）"
+  },
+  {
+    "key": "rfis.sendFollowUp",
+    "category": "rfis",
+    "vi": "Gửi câu hỏi lại",
+    "en": "Send follow-up",
+    "zh": "发送追问",
+    "ja": "再質問を送信"
+  },
+  {
+    "key": "rfis.followedUp",
+    "category": "rfis",
+    "vi": "Đã gửi câu hỏi lại.",
+    "en": "Follow-up sent.",
+    "zh": "追问已发送。",
+    "ja": "再質問を送信しました。"
+  },
+  {
+    "key": "rfis.close",
+    "category": "rfis",
+    "vi": "Đóng RFI",
+    "en": "Close RFI",
+    "zh": "关闭RFI",
+    "ja": "RFIを完了"
+  },
+  {
+    "key": "rfis.closed",
+    "category": "rfis",
+    "vi": "Đã đóng RFI.",
+    "en": "RFI closed.",
+    "zh": "RFI已关闭。",
+    "ja": "RFIを完了しました。"
+  },
+  {
+    "key": "rfis.saved",
+    "category": "rfis",
+    "vi": "Đã lập RFI và báo người thực hiện.",
+    "en": "RFI raised; the responder was notified.",
+    "zh": "已提出RFI并通知答复人。",
+    "ja": "RFIを起票し、回答者に通知しました。"
+  },
+  {
+    "key": "rfis.choose",
+    "category": "rfis",
+    "vi": "Chọn…",
+    "en": "Choose…",
+    "zh": "请选择…",
+    "ja": "選択…"
+  },
+  {
+    "key": "rfis.validation.required",
+    "category": "rfis",
+    "vi": "Nhập đủ đơn vị phát hành, hạng mục, tiêu đề, nội dung, ngày yêu cầu và chọn người thực hiện.",
+    "en": "Enter the issuing unit, work item, subject, question and date, and choose a responder.",
+    "zh": "请填写发出单位、工程项目、标题、内容和日期，并选择答复人。",
+    "ja": "発行元・工種・件名・内容・期限を入力し、回答者を選んでください。"
+  },
+  {
+    "key": "notification.construction.rfi.assigned.title",
+    "category": "notifications",
+    "vi": "RFI {{rfiCode}} cần bạn trả lời",
+    "en": "RFI {{rfiCode}} needs your answer",
+    "zh": "RFI {{rfiCode}} 需要您答复",
+    "ja": "RFI {{rfiCode}} への回答をお願いします"
+  },
+  {
+    "key": "notification.construction.rfi.assigned.body",
+    "category": "notifications",
+    "vi": "Dự án {{projectCode}}: {{subject}}. Cần thông tin trước ngày {{requiredBy}}.",
+    "en": "Project {{projectCode}}: {{subject}}. Information is needed by {{requiredBy}}.",
+    "zh": "项目 {{projectCode}}：{{subject}}。需在 {{requiredBy}} 前提供信息。",
+    "ja": "プロジェクト {{projectCode}}：{{subject}}。{{requiredBy}} までに情報が必要です。"
+  },
+  {
+    "key": "notification.construction.rfi.answered.title",
+    "category": "notifications",
+    "vi": "RFI {{rfiCode}} đã có trả lời",
+    "en": "RFI {{rfiCode}} was answered",
+    "zh": "RFI {{rfiCode}} 已答复",
+    "ja": "RFI {{rfiCode}} に回答がありました"
+  },
+  {
+    "key": "notification.construction.rfi.answered.body",
+    "category": "notifications",
+    "vi": "Dự án {{projectCode}}: {{subject}}. Xem trả lời rồi đóng RFI hoặc hỏi lại.",
+    "en": "Project {{projectCode}}: {{subject}}. Read the answer, then close the RFI or ask again.",
+    "zh": "项目 {{projectCode}}：{{subject}}。请查看答复后关闭RFI或追问。",
+    "ja": "プロジェクト {{projectCode}}：{{subject}}。回答を確認し、RFIを完了するか再質問してください。"
+  },
+  {
+    "key": "rbac.perm.construction.rfis.view.label",
+    "category": "rbac",
+    "vi": "Xem và trả lời RFI",
+    "en": "View and answer RFIs",
+    "zh": "查看并答复RFI",
+    "ja": "RFIの閲覧と回答"
+  },
+  {
+    "key": "rbac.perm.construction.rfis.view.description",
+    "category": "rbac",
+    "vi": "Xem RFI của dự án được phân công; người được chỉ định trả lời.",
+    "en": "View RFIs of assigned projects; the named responder answers.",
+    "zh": "查看所分配项目的RFI；被指定人答复。",
+    "ja": "担当プロジェクトのRFIを閲覧し、指定された人が回答します。"
+  },
+  {
+    "key": "rbac.perm.construction.rfis.create.label",
+    "category": "rbac",
+    "vi": "Lập RFI",
+    "en": "Raise RFIs",
+    "zh": "提出RFI",
+    "ja": "RFIを起票"
+  },
+  {
+    "key": "rbac.perm.construction.rfis.create.description",
+    "category": "rbac",
+    "vi": "BCH lập RFI, đóng hoặc hỏi lại RFI của mình.",
+    "en": "The site team raises RFIs and closes or follows up its own.",
+    "zh": "现场团队提出RFI，并关闭或追问自己的RFI。",
+    "ja": "現場チームがRFIを起票し、自分のRFIを完了または再質問します。"
+  }
+]
