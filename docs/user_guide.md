@@ -671,7 +671,7 @@ Hợp đồng nguồn phải là hợp đồng đầu ra có ngày ký, ở Đã
 Trong chi tiết Dự án, người có quyền quản lý dự án lập tiến độ tổng dạng WBS các mốc có ngày.
 
 1. Lưu tạo một phiên bản nháp.
-2. Chọn người duyệt và gửi. Trước khi ký hợp đồng đầu ra, người duyệt phải có vai trò `SALES_MANAGER` và quyền quản lý Cơ hội. Sau khi ký, chỉ PM của dự án được duyệt.
+2. Chọn người duyệt và gửi. Trước khi ký hợp đồng đầu ra, người duyệt phải là Trưởng bộ phận (`DEPT_HEAD`) của phòng Kinh doanh và có quyền quản lý Cơ hội. Sau khi ký, chỉ PM của dự án được duyệt.
 3. Người duyệt **Duyệt và phát hành** hoặc trả lại kèm lý do. Phiên bản đã phát hành trước đó vẫn hiệu lực đến khi bản mới được duyệt.
 
 - **Nhập từ MS Project.** Trong MS Project chọn **File → Save As → XML**, rồi trong phần chỉnh sửa tiến độ bấm **Nhập từ MS Project (.xml)** và chọn tệp đó (tối đa 10 MB, 500 công việc). Hệ thống lấy cấp công việc, mã WBS, tên, ngày bắt đầu/kết thúc, mốc, liên kết (FS, SS, FF, SF và số ngày lệch) và baseline; không lấy tài nguyên, chi phí. Các hạng mục đang soạn được thay bằng nội dung tệp và chưa có gì được lưu: kiểm tra lại, sửa nếu cần, rồi **Lưu thay đổi** và gửi duyệt như thường lệ. Mỗi lần nhập rồi lưu là một phiên bản; người duyệt phát hành thì phiên bản đó thành kế hoạch gốc. Tệp `.mpp` không đọc trực tiếp được, phải lưu thành XML trước.
@@ -794,7 +794,7 @@ Xác nhận này không phải duyệt thiết kế và không tạo RFQ hay đ�
 
 #### 3.2.8 Đóng hồ sơ và xóa bản ghi thiết kế
 
-- **Không ai xóa bộ hồ sơ thiết kế.** Hồ sơ không tiếp tục (khách dừng, trượt thầu) được **đóng**: ở danh sách Hồ sơ thiết kế chọn **Đóng hồ sơ** và ghi lý do. Quyền này mặc định cấp cho trưởng nhóm thiết kế (`DESIGN_LEAD`, vai trò trưởng bộ phận) và quản trị viên.
+- **Không ai xóa bộ hồ sơ thiết kế.** Hồ sơ không tiếp tục (khách dừng, trượt thầu) được **đóng**: ở danh sách Hồ sơ thiết kế chọn **Đóng hồ sơ** và ghi lý do. Quyền này mặc định cấp cho Trưởng bộ phận (`DEPT_HEAD`) phòng Thiết kế và quản trị viên.
 - Hồ sơ đã đóng giữ nguyên dữ liệu, chỉ xem được, không mở lại. Trang hồ sơ hiện lý do và ngày đóng.
 - Với bản ghi con (phương án đã loại bỏ, bản vẽ bị từ chối, đợt IFC đã hủy): hồ sơ đã trình khách không xóa vĩnh viễn được; chỉ BGD hoặc SUPER_ADMIN xóa được bản ghi đủ điều kiện, sau khi xem bảng ảnh hưởng và gõ đúng mã.
 - Không xóa hàng loạt bản vẽ Thiết kế chi tiết; mỗi hồ sơ phải xem và xác nhận riêng.
@@ -1277,14 +1277,14 @@ Hiện có 19 chỉ số trong 6 nhóm:
 
 | Nhóm | Vai trò |
 |---|---|
-| Kinh doanh | `SALE`, `SALES_MANAGER` |
-| Đấu thầu | `QS` |
-| Thiết kế | `DESIGN`, `DESIGN_MANAGER`, `DESIGN_LEAD`, `ARCHITECT`, `MEP_ENGINEER`, `STRUCT_ENGINEER` |
+| Kinh doanh | `SALE` |
+| Đấu thầu | `TENDER_QS` |
+| Thiết kế | `DESIGN_MANAGER`, `ARCHITECT`, `MEP_ENGINEER`, `STRUCT_ENGINEER` |
 | Công trường | `PM` |
 | Cung ứng | `PROCUREMENT` |
 | Kế toán dự án | `ACCOUNTANT` |
 
-Chưa đủ khung 11 vị trí của NICON: PM CM, Chỉ huy trưởng BCH, Kỹ sư hiện trường/QA-QC, QS công trường, Pháp lý, Hành chính nhân sự cần có luồng nguồn và định nghĩa được duyệt trước. Nguồn và cách tính từng chỉ số: [KPI Framework and Source Evidence](application_developer.md#719-kpi-framework-and-source-evidence).
+Trưởng bộ phận (`DEPT_HEAD`) không thuộc nhóm KPI nào vì không nằm trong 11 vị trí KPI (PRD v2 mục 6). Trước N-05, Trưởng phòng Kinh doanh và Chủ trì thiết kế được tính KPI theo nhóm Kinh doanh và Thiết kế. Chưa đủ khung 11 vị trí của NICON: PM CM, Chỉ huy trưởng BCH, Kỹ sư hiện trường/QA-QC, QS công trường, Pháp lý, Hành chính nhân sự cần có luồng nguồn và định nghĩa được duyệt trước. Nguồn và cách tính từng chỉ số: [KPI Framework and Source Evidence](application_developer.md#719-kpi-framework-and-source-evidence).
 
 ### 3.9 Thông báo và tính năng dùng chung
 
@@ -1328,25 +1328,49 @@ Vai trò nghiệp vụ được tạo sẵn và chỉnh ở **Quản lý vai tr�
 | Vai trò | Làm gì trên hệ thống |
 |---|---|
 | Kinh doanh (`SALE`) | Lead, Cơ hội, Khảo sát, Báo giá, Đấu thầu, Hợp đồng trong phạm vi khách/cơ hội của mình. Tạo Dự án và khởi tạo hồ sơ thiết kế từ Cơ hội |
-| Trưởng phòng Kinh doanh (`SALES_MANAGER`) | Như Kinh doanh; duyệt tiến độ tổng dự án trước khi ký hợp đồng |
-| Trưởng phòng Cung ứng (`PROCUREMENT_MANAGER`) | Người duyệt báo giá đầu ra theo luồng mặc định (một bước); tải mẫu BOQ |
+| Trưởng bộ phận (`DEPT_HEAD`) | Một vai trò cho trưởng của cả 6 phòng; quyền theo phòng của người đó (xem dưới bảng) |
 | Cung ứng (`PROCUREMENT`) | Giá đầu vào, BOQ, nhà cung cấp, RFQ, yêu cầu vật tư; nhận máy/nhân công CM đã duyệt, soạn và gắn hợp đồng đầu vào, xác nhận cung ứng. Không ký hợp đồng, không duyệt CM, không duyệt/chi thanh toán |
 | Thủ kho (`WAREHOUSE`) | Nhập, xuất, cấp phát vật tư |
-| Chủ nhiệm thiết kế (`DESIGN_MANAGER`) | Mọi việc của Chủ trì thiết kế, thêm phối hợp nhà cung cấp/RFQ và xem hợp đồng thầu phụ. Không xóa vĩnh viễn hồ sơ thiết kế không đạt (chờ Q-08) |
-| Thiết kế (`DESIGN`, `DESIGN_LEAD`, `ARCHITECT`, `MEP_ENGINEER`, `STRUCT_ENGINEER`) | Hồ sơ thiết kế, công việc và bản vẽ theo bộ môn. Không tự tạo Dự án hay khởi tạo luồng từ Cơ hội |
+| Chủ nhiệm thiết kế (`DESIGN_MANAGER`) | Mọi việc thiết kế của Trưởng bộ phận Thiết kế trừ đóng cả hồ sơ, thêm phối hợp nhà cung cấp/RFQ và xem hợp đồng thầu phụ. Chốt phương án Concept và kiểm tra trước khi phát hành IFC theo luồng mặc định. Không xóa vĩnh viễn hồ sơ thiết kế không đạt (chờ Q-08) |
+| Kiến trúc sư, Kỹ sư kết cấu, Kỹ sư MEP (`ARCHITECT`, `STRUCT_ENGINEER`, `MEP_ENGINEER`) | Hồ sơ thiết kế, công việc và bản vẽ theo bộ môn. Không duyệt, không chốt phương án, không phát hành IFC. Không tự tạo Dự án hay khởi tạo luồng từ Cơ hội |
 | PM (`PM`) | Quản lý dự án được giao (không tạo được bản ghi bán hàng). Đại diện Phòng CM: chuẩn bị thi công, duyệt độc lập, xuất bản mẫu checklist pháp lý, kích hoạt pháp lý |
 | Chỉ huy trưởng (`SITE_COMMANDER`), QA/QC (`SITE_QAQC`) | Việc tại công trường: đề xuất nguồn lực, nhật ký, QA/QC, punchlist, HSE |
 | Pháp lý (`LEGAL_OFFICER`) | Soạn mẫu checklist pháp lý, quản lý giấy phép |
-| QS (`QS`) | Đấu thầu/dự toán; QS công trường và đề xuất nguồn lực |
+| QS công trường (`SITE_QS`) | Đo bóc, nghiệm thu khối lượng, VO và đề xuất nguồn lực tại công trường |
+| QS đấu thầu (`TENDER_QS`) | Dự toán, BOQ và hồ sơ thầu; soát chi phí khi nộp thầu |
 | Kế toán (`ACCOUNTANT`) | Xem hợp đồng đầu ra và đầu vào trên toàn danh mục dự án; cập nhật lịch thu/chi, kế toán phụ trách, ngày thu/chi thực tế; đề nghị thanh toán. Không tạo/sửa thông tin chính, ký, đính kèm, phụ lục, VO hay xóa hợp đồng |
 | Hành chính nhân sự (`HR`) | Tuyển dụng, vị trí, tùy chọn tuyển dụng, liên hệ, dữ liệu chuẩn. Không có quyền thanh toán, kỳ kế toán, hợp đồng, duyệt hay đổi mã dự án |
 | Ban giám đốc (`BGD`) | Xem rộng toàn công ty; trao thầu RFQ; xóa vĩnh viễn hồ sơ thiết kế không đạt |
 
-Mỗi người dùng có đúng một vai trò (NICON N-05, PRD v2 mục 4); cần thêm quyền thì sửa bộ quyền của vai trò đó trong **Quản lý vai trò**. Các vai trò này là bộ quyền, không phải khung 11 vị trí KPI; không gộp hay suy nghĩa vai trò từ nhóm KPI.
+Có 16 vai trò theo PRD v2 mục 4: 15 vai trò nghiệp vụ trong bảng trên (Kiến trúc sư, Kỹ sư kết cấu và Kỹ sư MEP tính là một) và `ADMIN`.
+
+**Trưởng bộ phận theo phòng.** `DEPT_HEAD` giữ 6 bộ quyền, mỗi phòng một bộ. Người mang vai trò này phải được chọn phòng khi tạo hoặc sửa tài khoản và chỉ nhận bộ quyền của phòng đó:
+
+| Phòng | Bộ quyền mặc định |
+|---|---|
+| Kinh doanh | Như Trưởng phòng Kinh doanh cũ: duyệt báo giá, kích hoạt hợp đồng, kết quả thầu, duyệt tiến độ tổng trước khi ký. Không đổi mã dự án |
+| Thiết kế | Như Chủ trì thiết kế cũ: chốt phương án, duyệt thiết kế cơ sở và shop, phát hành IFC, đóng cả hồ sơ, trả lời RFI chờ trưởng thiết kế. Không xóa vĩnh viễn hồ sơ không đạt |
+| Cung ứng | Như Trưởng phòng Cung ứng cũ: duyệt báo giá đầu ra theo luồng mặc định, tải mẫu BOQ |
+| Thi công (Phòng CM) | Xem toàn bộ thi công, chuẩn bị CM, duyệt cấp CM cho nguồn lực, QA/QC, QS và VO, duyệt nghiệm thu, hoàn công, đóng HSE, xác nhận punchlist. Không duyệt VO cuối (PM vẫn giữ quyền duyệt CM) |
+| Tài chính | Như Kế toán, thêm duyệt điều chỉnh tài chính |
+| Hành chính nhân sự | Như Hành chính nhân sự |
+
+Trưởng bộ phận của mọi phòng còn xem được mọi dự án (chỉ xem), duyệt báo cáo ngày và giao việc trong nhóm công việc. Trong luồng duyệt (`/admin/workflows`), bước của Trưởng bộ phận chọn kèm phòng, ví dụ "Trưởng bộ phận · Cung ứng"; chỉ trưởng của phòng đó duyệt được bước ấy.
+
+**Chuyển sang 16 vai trò.** Lần khởi động đầu tiên sau bản cập nhật N-05, hệ thống tự chuyển người dùng và ghi từng thay đổi vào nhật ký khởi động:
+
+- `SALES_MANAGER`, `DESIGN_LEAD`, `PROCUREMENT_MANAGER` thành `DEPT_HEAD` của Kinh doanh, Thiết kế, Cung ứng. Các quyền quản trị viên đã thêm cho vai trò cũ được chép sang bộ quyền của phòng tương ứng. `CM_MANAGER` và `V_DESIGN_MANAGER`, nếu quản trị viên đã tạo, cũng được chuyển (Thi công, Thiết kế).
+- `DESIGN` thành `ARCHITECT` và nhận quyền của Kiến trúc sư; `CIVIL_ENGINEER`, nếu có, thành `SITE_QAQC`.
+- `QS` thành `SITE_QS` nếu người đó đang là QS trong đội một dự án, còn lại thành `TENDER_QS`.
+- Bước duyệt đang lưu (luồng duyệt, báo giá và hợp đồng đang duyệt) đổi sang vai trò mới.
+
+Sau khi chuyển, quản trị viên nên kiểm tra: người nào cần đổi giữa `SITE_QS` và `TENDER_QS`, ai là trưởng Thi công, Tài chính, Hành chính nhân sự (chưa ai được chuyển tự động vào ba phòng này), và các vai trò tự tạo khác vẫn giữ nguyên.
+
+Mỗi người dùng có đúng một vai trò; cần thêm quyền thì sửa bộ quyền của vai trò đó (với `DEPT_HEAD` là bộ quyền của phòng) trong **Quản lý vai trò**. Các vai trò này là bộ quyền, không phải khung 11 vị trí KPI; không gộp hay suy nghĩa vai trò từ nhóm KPI.
 
 ### 4.3 Nhóm phòng ban và quản lý vai trò
 
-Vai trò được xếp vào 6 nhóm: CRM (Kinh doanh), Cung ứng (Cung ứng, Trưởng phòng Cung ứng, Thủ kho), Thi công (PM, công trường, Pháp lý, QS), Thiết kế, Tài chính (Kế toán), Hành chính nhân sự. BGĐ không thuộc nhóm nào. Đây là đề xuất triển khai; NICON mới nêu 5 phòng và chưa chốt vị trí của Cung ứng và Pháp lý. Nhóm phòng ban cũng là danh sách phòng ban dùng trong tiến độ thiết kế và vị trí tuyển dụng.
+Vai trò được xếp vào 6 nhóm: CRM (Kinh doanh), Cung ứng (Cung ứng, Thủ kho), Thi công (PM, công trường, Pháp lý, QS công trường, QS đấu thầu), Thiết kế, Tài chính (Kế toán), Hành chính nhân sự. BGĐ và Trưởng bộ phận không thuộc nhóm nào. Đây là đề xuất triển khai; NICON mới nêu 5 phòng và chưa chốt vị trí của Cung ứng và Pháp lý. Nhóm phòng ban cũng là danh sách phòng ban dùng trong tiến độ thiết kế và vị trí tuyển dụng.
 
 Trong **Quản lý vai trò**, quản trị viên:
 
@@ -1357,7 +1381,7 @@ Trong **Quản lý vai trò**, quản trị viên:
 - Vai trò giữ bộ quyền theo từng phòng (Trưởng bộ phận) hiện thêm ô **Phòng của Trưởng bộ phận**: chọn phòng để xem và sửa bộ quyền của phòng đó. Người mang vai trò này chỉ nhận bộ quyền của phòng mình.
 - Tạo nhóm phòng ban với mã cố định và tên 4 ngôn ngữ. Xóa nhóm phải xem trước ảnh hưởng và gõ mã; bị chặn khi còn vai trò, người dùng thuộc phòng, nhóm công việc, công việc hay bộ quyền liên kết. 6 nhóm có sẵn không xóa được.
 
-Mỗi người dùng có một phòng ban. Vai trò thuộc một nhóm thì phòng ban tự theo nhóm đó (đổi vai trò hoặc chuyển vai trò sang nhóm khác thì phòng ban đổi theo). Vai trò không thuộc nhóm nào thì người dùng không thuộc phòng ban nào.
+Mỗi người dùng có một phòng ban. Vai trò thuộc một nhóm thì phòng ban tự theo nhóm đó (đổi vai trò hoặc chuyển vai trò sang nhóm khác thì phòng ban đổi theo). Trưởng bộ phận thì quản trị viên chọn phòng ở ô **Phòng** trên form người dùng; ô này bắt buộc với vai trò đó, và đổi phòng thì người đó phải đăng nhập lại. Vai trò khác không thuộc nhóm nào thì người dùng không thuộc phòng ban nào.
 
 **Người dùng** (`/admin/users`): tìm, lọc theo vai trò và phòng ban, tạo/sửa, khóa/mở, xóa (ẩn tài khoản). Chỉ SUPER_ADMIN được thay đổi người dùng.
 
@@ -1387,10 +1411,10 @@ Chủ nhiệm thiết kế là người phụ trách thiết kế cấp phòng; 
 | PM Phòng CM | Tiến độ, ngân sách, QA/QC, HSE, QS, VO toàn danh mục | `PM`; phần chuẩn bị/duyệt CM đã có, toàn danh mục còn thiếu |
 | Chỉ huy trưởng BCH | Điều hành một công trường | `SITE_COMMANDER`; offline/toàn bộ công trường còn thiếu |
 | Kỹ sư hiện trường / QA-QC | Bằng chứng hằng ngày, QA/QC, punchlist | Cấp theo quyền thi công cụ thể, không chỉ theo tên vai trò |
-| Kỹ sư QS hiện trường | Nghiệm thu khối lượng đầu ra và đầu vào | `QS` không tự động gồm cả QS công trường và đấu thầu |
+| Kỹ sư QS hiện trường | Nghiệm thu khối lượng đầu ra và đầu vào | `SITE_QS` |
 | Nhân viên Cung ứng | RFQ, trao thầu, mua hàng, đánh giá nhà cung cấp | `PROCUREMENT`, tách với giữ kho |
-| Nhân viên Kinh doanh / CRM | Lead, cơ hội, báo giá, doanh thu đầu ra | `SALE` / `SALES_MANAGER` |
-| Kỹ sư Đấu thầu / QS văn phòng | Kế hoạch thầu, nộp thầu, dự toán | `QS` |
+| Nhân viên Kinh doanh / CRM | Lead, cơ hội, báo giá, doanh thu đầu ra | `SALE`; trưởng phòng là `DEPT_HEAD` Kinh doanh |
+| Kỹ sư Đấu thầu / QS văn phòng | Kế hoạch thầu, nộp thầu, dự toán | `TENDER_QS` |
 | Kỹ sư / Kiến trúc sư Thiết kế | Công việc thiết kế, revision, bản vẽ bộ môn | Các vai trò thiết kế |
 | Kỹ sư Pháp lý & Xin phép | Checklist pháp lý, nộp hồ sơ cơ quan | `LEGAL_OFFICER` |
 | Kế toán Dự án | Phải thu, phải trả, dòng tiền, lãi lỗ | `ACCOUNTANT` |
