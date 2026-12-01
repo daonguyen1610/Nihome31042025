@@ -198,7 +198,7 @@ test("Roles without crm.opportunities.view get 403 on the endpoint", async ({ ap
   }
 });
 
-test("SPA renders /admin/opportunities without console errors for SALES_MANAGER", async ({
+test("SPA renders /admin/opportunities without console errors for the head of Kinh doanh", async ({
   page,
   loginInBrowserAs,
   baseURL,

@@ -15,7 +15,7 @@ export async function submitAndApproveQuote(
   });
   expect(candidates.status(), await candidates.text()).toBe(200);
   const approver = ((await candidates.json()) as { id: number; roleCode: string }[]).find(
-    (candidate) => candidate.roleCode === "PROCUREMENT_MANAGER",
+    (candidate) => candidate.roleCode === "DEPT_HEAD:PROCUREMENT",
   );
   expect(approver, "Head of Procurement must be an eligible quote approver").toBeTruthy();
 

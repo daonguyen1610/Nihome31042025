@@ -25,7 +25,13 @@ import {
   type WorkflowStepIssue,
   type UpsertWorkflowConfigRequest,
 } from "@/services/adminApi";
-import { rbacApi, type RoleResponse } from "@/services/rbacApi";
+import { rbacApi, type RoleGroupResponse, type RoleResponse } from "@/services/rbacApi";
+
+/** A step names a role, or a department role with its department: "DEPT_HEAD:PROCUREMENT". */
+const splitRoleRef = (value: string): [string, string | null] => {
+  const at = value.indexOf(":");
+  return at < 0 ? [value, null] : [value.slice(0, at), value.slice(at + 1) || null];
+};
 import { usePermissions } from "@/hooks/usePermissions";
 import { ADMIN_PERMS } from "@/lib/adminPermissions";
 import { BulkActionBar } from "@/components/admin/BulkActionBar";
@@ -112,7 +118,7 @@ const emptyForm: FormData = {
 
 const Workflows = () => {
   const confirmAction = useConfirm();
-  const { t, tSource } = useI18n();
+  const { t, tSource, lang } = useI18n();
   const uiError = useUiError();
   const { toast } = useToast();
   const { has } = usePermissions();
@@ -122,16 +128,22 @@ const Workflows = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [roles, setRoles] = useState<RoleResponse[]>([]);
+  const [groups, setGroups] = useState<RoleGroupResponse[]>([]);
   const [query, setQuery] = useState("");
 
   const load = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
-      const [w, r] = await Promise.all([adminApi.listWorkflows(true), rbacApi.listRoles()]);
+      const [w, r, g] = await Promise.all([
+        adminApi.listWorkflows(true),
+        rbacApi.listRoles(),
+        rbacApi.listRoleGroups(),
+      ]);
       setWorkflows(w.data);
       // Every role, so a step naming a role that was since deactivated still reads by name.
       setRoles(r.data);
+      setGroups(g.data);
     } catch (err) {
       setError(uiError(err));
     } finally {
@@ -145,27 +157,54 @@ const Workflows = () => {
 
   // Who approves, by role name: the chain itself, not only how many steps it has.
   const findRole = useCallback(
-    (code: string) => roles.find((item) => item.code.toLowerCase() === code.toLowerCase()),
+    (code: string) => {
+      const [roleCode] = splitRoleRef(code);
+      return roles.find((item) => item.code.toLowerCase() === roleCode.toLowerCase());
+    },
     [roles],
+  );
+  const findGroup = useCallback(
+    (code: string) => {
+      const [, department] = splitRoleRef(code);
+      return department
+        ? groups.find((group) => group.code.toLowerCase() === department.toLowerCase())
+        : undefined;
+    },
+    [groups],
   );
   const roleLabel = useCallback(
     (code: string) => {
       const role = findRole(code);
-      return role ? (role.labelKey ? t(role.labelKey) : role.name) : code;
+      const group = findGroup(code);
+      const name = role ? (role.labelKey ? t(role.labelKey) : role.name) : code;
+      return group ? `${name} · ${group.names?.[lang] || t(group.labelKey)}` : name;
     },
-    [findRole, t],
+    [findRole, findGroup, t, lang],
   );
   // A blank step is saved under its approver's name in the source language (Vietnamese),
   // whatever language the administrator uses: forms collect source-language content only.
   const defaultStepName = useCallback(
     (code: string) => {
       const role = findRole(code);
-      const label = role ? (role.labelKey ? tSource(role.labelKey) : role.name) : code;
+      const group = findGroup(code);
+      const name = role ? (role.labelKey ? tSource(role.labelKey) : role.name) : code;
+      const label = group ? `${name} · ${group.names?.vi || tSource(group.labelKey)}` : name;
       return tSource("workflow.stepDefaultName", { role: label });
     },
-    [findRole, tSource],
+    [findRole, findGroup, tSource],
   );
-  const activeRoles = useMemo(() => roles.filter((role) => role.isActive), [roles]);
+  // A department role (Trưởng bộ phận) is chosen per department.
+  const activeRoles = useMemo(
+    () =>
+      roles
+        .filter((role) => role.isActive)
+        .flatMap((role) =>
+          role.grantsByDepartment
+            ? groups.map((group) => ({ ...role, code: `${role.code}:${group.code}` }))
+            : [role],
+        ),
+    [roles, groups],
+  );
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -900,7 +939,7 @@ const Workflows = () => {
                         <SelectContent>
                           {activeRoles.map((r) => (
                             <SelectItem key={r.code} value={r.code}>
-                              {r.labelKey ? t(r.labelKey) : r.name}
+                              {roleLabel(r.code)}
                             </SelectItem>
                           ))}
                           {step.approverRoleCode &&

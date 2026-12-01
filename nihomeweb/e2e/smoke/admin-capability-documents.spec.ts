@@ -7,7 +7,7 @@ import { test, expect, TEST_USERS } from "../fixtures/auth";
  * for a role that has view access and does not throw JS errors. Cross-role
  * route access is already checked in admin-rbac-matrix.spec.ts.
  */
-test("SPA renders /admin/capability-documents without console errors for SALES_MANAGER", async ({
+test("SPA renders /admin/capability-documents without console errors for the head of Kinh doanh", async ({
   page,
   loginInBrowserAs,
   baseURL,

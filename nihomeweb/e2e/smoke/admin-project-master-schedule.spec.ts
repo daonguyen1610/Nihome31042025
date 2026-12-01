@@ -404,6 +404,14 @@ test.describe("Master schedule — MoM one-way planning contract", () => {
     // The CRM department head may hand the review to another eligible watcher
     // while the revision is pending.
     const secondReviewerPhone = `09${Date.now().toString().slice(-8)}`;
+    // NICON N-05: the head of Kinh doanh is DEPT_HEAD with the CRM department.
+    const crmDepartmentId = (
+      (await (await api.get("/api/admin/rbac/role-groups", { headers: adminHeaders })).json()) as {
+        id: number;
+        code: string;
+      }[]
+    ).find((group) => group.code === "CRM")!.id;
+
     const secondReviewer = await expectJson<{ id: number }>(
       await api.post("/api/users", {
         headers: { ...adminHeaders, "Idempotency-Key": `schedule-reviewer-${suffix}` },
@@ -412,7 +420,8 @@ test.describe("Master schedule — MoM one-way planning contract", () => {
           fullName: `Trưởng phòng Kinh doanh ${suffix}`,
           email: `schedule-reviewer-${suffix}@nihome.test`,
           password: "Demo@123!",
-          role: "SALES_MANAGER",
+          role: "DEPT_HEAD",
+          departmentId: crmDepartmentId,
         },
       }),
       "create second CRM manager",

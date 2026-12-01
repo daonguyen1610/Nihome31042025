@@ -41,12 +41,15 @@ export interface CreateUserRequest {
   email: string;
   password: string;
   role: UserRole;
+  /** Required for a department role (Trưởng bộ phận): the department the person heads. */
+  departmentId?: number | null;
 }
 
 export interface UpdateUserRequest {
   fullName?: string;
   email?: string;
   role?: UserRole;
+  departmentId?: number | null;
   isActive?: boolean;
 }
 

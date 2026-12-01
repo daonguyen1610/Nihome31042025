@@ -23,6 +23,14 @@ test("superseded QS blocks payment until the same request is revised and approve
   const adminHeaders = headers(adminToken);
   const customerId = await createOwnCustomer(api, adminHeaders, "Payment revision");
   const reviewerPhone = `09${Date.now().toString().slice(-8)}`;
+  // NICON N-05: the head of Kinh doanh is DEPT_HEAD with the CRM department.
+  const crmDepartmentId = (
+    (await (await api.get("/api/admin/rbac/role-groups", { headers: adminHeaders })).json()) as {
+      id: number;
+      code: string;
+    }[]
+  ).find((group) => group.code === "CRM")!.id;
+
   const reviewerResponse = await api.post("/api/users", {
     headers: headers(adminToken),
     data: {
@@ -30,7 +38,8 @@ test("superseded QS blocks payment until the same request is revised and approve
       fullName: `E2E schedule reviewer ${suffix}`,
       email: `schedule-reviewer-${suffix}@nihome.test`,
       password: "Demo@123!",
-      role: "SALES_MANAGER",
+      role: "DEPT_HEAD",
+      departmentId: crmDepartmentId,
     },
   });
   expect(reviewerResponse.status(), await reviewerResponse.text()).toBe(201);
@@ -38,7 +47,7 @@ test("superseded QS blocks payment until the same request is revised and approve
   const reviewerToken = await loginAs({
     phoneNumber: reviewerPhone,
     password: "Demo@123!",
-    role: "SALES_MANAGER",
+    role: "DEPT_HEAD",
   });
   const reviewerHeaders = headers(reviewerToken);
   const salesManagerId = reviewer.id;
@@ -65,7 +74,7 @@ test("superseded QS blocks payment until the same request is revised and approve
     return user.id as number;
   }
   const pmId = await userId("PM", TEST_USERS.pm.phoneNumber);
-  const qsId = await userId("QS", TEST_USERS.qs.phoneNumber);
+  const qsId = await userId("SITE_QS", TEST_USERS.qs.phoneNumber);
   const accountantId = await userId("ACCOUNTANT", TEST_USERS.accountant.phoneNumber);
   const projectResponse = await api.post("/api/operational-projects", {
     headers: headers(adminToken),

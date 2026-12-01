@@ -52,7 +52,7 @@ test("the sender picks the input price approver, who alone approves it", async (
     );
     const manager = options.users.find(
       (item: { roleGroupId: number; roleCode: string }) =>
-        item.roleGroupId === procurement.id && item.roleCode === "PROCUREMENT_MANAGER",
+        item.roleGroupId === procurement.id && item.roleCode === "DEPT_HEAD",
     );
     response = await api.post("/api/work-packages", {
       headers: writes(admin),

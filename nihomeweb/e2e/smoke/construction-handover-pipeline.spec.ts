@@ -26,7 +26,7 @@ test("PM and Design deliver completed site works and a verified dossier to the c
     return match as { id: number; fullName: string };
   }
   const pm = await user("PM", TEST_USERS.pm.phoneNumber);
-  const design = await user("DESIGN", TEST_USERS.design.phoneNumber);
+  const design = await user("ARCHITECT", TEST_USERS.design.phoneNumber);
   const projectName = `Factory fire-water ${suffix}`;
   const operational = await api.post("/api/operational-projects", {
     headers,

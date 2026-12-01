@@ -51,6 +51,8 @@ const CODED_ERRORS: Record<string, string> = {
   DAILY_REPORT_REVIEWED: "dailyReport.error.reviewed",
   DAILY_REPORT_OWN_REVIEW: "dailyReport.error.ownReview",
   USER_TOO_MANY_SUPER_ADMINS: "adminUsers.error.tooManySuperAdmins",
+  USER_DEPARTMENT_REQUIRED: "adminUsers.validation.department",
+  WORKFLOW_STEP_DEPARTMENT_INVALID: "workflow.error.stepDepartment",
 };
 
 /** The localized message for a coded business error, or null when the code is not one of them. */

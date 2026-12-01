@@ -42,7 +42,7 @@ test("procurement uploads the filled BOQ in its work package and the lead approv
     (item: { code: string }) => item.code === "PROCUREMENT",
   );
   const managers = await api.get(
-    `/api/users?role=PROCUREMENT_MANAGER&search=${TEST_USERS.procurementManager.phoneNumber}&take=10`,
+    `/api/users?role=DEPT_HEAD&search=${TEST_USERS.procurementManager.phoneNumber}&take=10`,
     { headers },
   );
   const leadUserId = (await managers.json()).items[0].id as number;

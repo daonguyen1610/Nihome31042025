@@ -209,37 +209,40 @@ test.describe("Business role access verification", () => {
     expect(jsErrors).toHaveLength(0);
   });
 
-  test("SALES_MANAGER has broader CRM access than SALE", async ({ page, loginInBrowserAs }) => {
+  test("The head of Kinh doanh has broader CRM access than SALE", async ({
+    page,
+    loginInBrowserAs,
+  }) => {
     const jsErrors: string[] = [];
     page.on("pageerror", (err) => jsErrors.push(err.message));
 
     await loginInBrowserAs(page, TEST_USERS.salesManager);
 
-    // SALES_MANAGER should access leads
+    // The head of Kinh doanh should access leads
     await page.goto("/admin/leads");
     await expect(page.locator("text=/^403$/").first()).toHaveCount(0);
 
-    // SALES_MANAGER should access opportunities
+    // The head of Kinh doanh should access opportunities
     await loginInBrowserAs(page, TEST_USERS.salesManager);
     await page.goto("/admin/opportunities");
     await expect(page.locator("text=/^403$/").first()).toHaveCount(0);
 
-    // SALES_MANAGER should access quotes
+    // The head of Kinh doanh should access quotes
     await loginInBrowserAs(page, TEST_USERS.salesManager);
     await page.goto("/admin/quotes");
     await expect(page.locator("text=/^403$/").first()).toHaveCount(0);
 
-    // SALES_MANAGER should access contracts
+    // The head of Kinh doanh should access contracts
     await loginInBrowserAs(page, TEST_USERS.salesManager);
     await page.goto("/admin/contracts");
     await expect(page.locator("text=/^403$/").first()).toHaveCount(0);
 
-    // SALES_MANAGER should be DENIED on user management
+    // The head of Kinh doanh should be DENIED on user management
     await loginInBrowserAs(page, TEST_USERS.salesManager);
     await page.goto("/admin/users");
     await expect(
       page.locator("text=/^403$/").first(),
-      "SALES_MANAGER should not access user management",
+      "The head of Kinh doanh should not access user management",
     ).toBeVisible();
 
     expect(jsErrors).toHaveLength(0);

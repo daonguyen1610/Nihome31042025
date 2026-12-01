@@ -72,7 +72,9 @@ test("Procurement sees every quote and the chosen approver is notified with a li
     const candidates = (await (
       await api.get(`/api/quotes/${quoteId}/approval-candidates`, { headers: sales })
     ).json()) as { id: number; roleCode: string }[];
-    const approver = candidates.find((candidate) => candidate.roleCode === "PROCUREMENT_MANAGER")!;
+    const approver = candidates.find(
+      (candidate) => candidate.roleCode === "DEPT_HEAD:PROCUREMENT",
+    )!;
     expect(approver, "the Procurement head can be chosen").toBeTruthy();
     const preview = await api.post(`/api/quotes/${quoteId}/approval-email-preview`, {
       headers: sales,

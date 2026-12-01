@@ -120,8 +120,8 @@ test("a quote is approved step by step along the configured chain", async ({
   const admin = { Authorization: `Bearer ${await loginAs(TEST_USERS.admin)}` };
   const sale = { Authorization: `Bearer ${await loginAs(TEST_USERS.sale)}` };
   const original = await applyQuoteChain(api, admin, [
-    { name: "Trưởng phòng Cung ứng duyệt", approverRoleCode: "PROCUREMENT_MANAGER" },
-    { name: "Trưởng phòng Kinh doanh duyệt", approverRoleCode: "SALES_MANAGER" },
+    { name: "Trưởng phòng Cung ứng duyệt", approverRoleCode: "DEPT_HEAD:PROCUREMENT" },
+    { name: "Trưởng phòng Kinh doanh duyệt", approverRoleCode: "DEPT_HEAD:CRM" },
   ]);
   const created: Created = { customerId: 0, opportunityId: 0, projectId: 0, quoteId: 0, code: "" };
 
@@ -190,7 +190,7 @@ test("a quote whose approver can no longer decide it is taken back by Sales", as
   const admin = { Authorization: `Bearer ${await loginAs(TEST_USERS.admin)}` };
   const sale = { Authorization: `Bearer ${await loginAs(TEST_USERS.sale)}` };
   const original = await applyQuoteChain(api, admin, [
-    { name: "Trưởng phòng Cung ứng duyệt", approverRoleCode: "PROCUREMENT_MANAGER" },
+    { name: "Trưởng phòng Cung ứng duyệt", approverRoleCode: "DEPT_HEAD:PROCUREMENT" },
   ]);
   const stamp = Date.now().toString().slice(-7);
   let approverId = 0;

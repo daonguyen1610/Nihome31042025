@@ -8,14 +8,17 @@ export const TEST_USERS = {
   superAdmin: { phoneNumber: "0335240370", password: "Admin@123", role: "SUPER_ADMIN" },
   admin: { phoneNumber: "0911111111", password: "Admin@123", role: "ADMIN" },
   sale: { phoneNumber: "0911000003", password: "Admin@123", role: "SALE" },
-  salesManager: { phoneNumber: "0911000010", password: "Admin@123", role: "SALES_MANAGER" },
-  design: { phoneNumber: "0911000004", password: "Admin@123", role: "DESIGN" },
+  // NICON N-05 (PRD v2 section 4): one Trưởng bộ phận role (DEPT_HEAD) tied to a department.
+  salesManager: { phoneNumber: "0911000010", password: "Admin@123", role: "DEPT_HEAD" },
+  // DESIGN merged into ARCHITECT.
+  design: { phoneNumber: "0911000004", password: "Admin@123", role: "ARCHITECT" },
   designManager: {
-    phoneNumber: "0911000021",
+    phoneNumber: "0911000011",
     password: "Admin@123",
     role: "DESIGN_MANAGER",
   },
-  designLead: { phoneNumber: "0911000011", password: "Admin@123", role: "DESIGN_LEAD" },
+  // Head of Thiết kế (chị Yến, MoM 03/10), formerly DESIGN_LEAD.
+  designLead: { phoneNumber: "0911000021", password: "Admin@123", role: "DEPT_HEAD" },
   architect: { phoneNumber: "0911000012", password: "Admin@123", role: "ARCHITECT" },
   mepEngineer: { phoneNumber: "0911000013", password: "Admin@123", role: "MEP_ENGINEER" },
   structuralEngineer: { phoneNumber: "0911000014", password: "Admin@123", role: "STRUCT_ENGINEER" },
@@ -23,13 +26,18 @@ export const TEST_USERS = {
   siteCommander: { phoneNumber: "0911000019", password: "Admin@123", role: "SITE_COMMANDER" },
   siteQaQc: { phoneNumber: "0911000020", password: "Admin@123", role: "SITE_QAQC" },
   legalOfficer: { phoneNumber: "0911000015", password: "Admin@123", role: "LEGAL_OFFICER" },
-  qs: { phoneNumber: "0911000006", password: "Admin@123", role: "QS" },
+  // QS split into QS công trường (SITE_QS) and Kỹ sư đấu thầu / QS văn phòng (TENDER_QS).
+  qs: { phoneNumber: "0911000006", password: "Admin@123", role: "SITE_QS" },
+  tenderQs: { phoneNumber: "0911000026", password: "Admin@123", role: "TENDER_QS" },
   procurement: { phoneNumber: "0911000016", password: "Admin@123", role: "PROCUREMENT" },
   procurementManager: {
     phoneNumber: "0911000022",
     password: "Admin@123",
-    role: "PROCUREMENT_MANAGER",
+    role: "DEPT_HEAD",
   },
+  cmHead: { phoneNumber: "0911000023", password: "Admin@123", role: "DEPT_HEAD" },
+  chiefAccountant: { phoneNumber: "0911000024", password: "Admin@123", role: "DEPT_HEAD" },
+  hrHead: { phoneNumber: "0911000025", password: "Admin@123", role: "DEPT_HEAD" },
   procurementOfficer: { phoneNumber: "0911000017", password: "Admin@123", role: "PROCUREMENT" },
   accountant: { phoneNumber: "0911000007", password: "Admin@123", role: "ACCOUNTANT" },
   hr: { phoneNumber: "0911000018", password: "Admin@123", role: "HR" },
