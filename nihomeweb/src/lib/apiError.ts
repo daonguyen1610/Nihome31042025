@@ -10,6 +10,7 @@ const CODED_ERRORS: Record<string, string> = {
   IFC_RELEASED_FILE_CHANGED: "procurement.ifc.fileChanged",
   CONTRACT_SIGNED_SCAN_REQUIRED: "contracts.detail.transition.needScan",
   CONTRACT_REVIEW_NOT_DRAFT: "contracts.review.error.notDraft",
+  CONTRACT_REVIEW_REQUIRED: "contracts.review.error.required",
   CONTRACT_REVIEW_INVALID_REVIEWER: "contracts.review.error.invalidReviewer",
   CONTRACT_REVIEW_STEP_UNCHOSEN: "contracts.review.error.stepUnchosen",
   CONTRACT_REVIEW_EMPTY: "contracts.review.error.empty",

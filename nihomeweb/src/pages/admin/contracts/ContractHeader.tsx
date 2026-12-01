@@ -43,8 +43,19 @@ export const ContractHeader = ({
 }: HeaderProps) => {
   const { t } = useI18n();
 
+  // A sale contract is reviewed and approved before it is signed (NICON approval matrix):
+  // from Draft it moves on through the review panel, not straight to Signed.
   const transitions =
-    contract.type === "Unclassified" ? [] : (AVAILABLE_TRANSITIONS[contract.status] ?? []);
+    contract.type === "Unclassified"
+      ? []
+      : (AVAILABLE_TRANSITIONS[contract.status] ?? []).filter(
+          (target) =>
+            !(
+              contract.status === "Draft" &&
+              contract.direction === "Upstream" &&
+              target === "Signed"
+            ),
+        );
   const label = (target: ContractStatus): string => {
     // Signed -> InProgress on the Signed row = "Move to In progress",
     // OnHold -> InProgress = "Resume". Same icon, clearer wording.
