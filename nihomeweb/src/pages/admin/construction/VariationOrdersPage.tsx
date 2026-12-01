@@ -239,6 +239,16 @@ function VariationOrdersPanel({ projectId }: { projectId: number }) {
               <dt className="text-muted-foreground">{t("variationOrders.total")}</dt>
               <dd className="font-semibold tabular-nums">{formatMoney(selected.totalAmount)}</dd>
             </div>
+            <div>
+              <dt className="text-muted-foreground">{t("variationOrders.priceImpact")}</dt>
+              <dd>
+                {t(
+                  selected.changesContractPrice
+                    ? "variationOrders.priceImpact.changes"
+                    : "variationOrders.priceImpact.internal",
+                )}
+              </dd>
+            </div>
           </dl>
           {selected.status === "Returned" && selected.returnReason ? (
             <p className="rounded-md border border-destructive/30 bg-destructive/5 p-2 text-sm">
@@ -390,7 +400,13 @@ function VariationOrdersPanel({ projectId }: { projectId: number }) {
             </DialogTitle>
           </DialogHeader>
           {deciding?.approved && deciding.kind === "decide" ? (
-            <p className="text-sm text-muted-foreground">{t("variationOrders.approveHint")}</p>
+            <p className="text-sm text-muted-foreground">
+              {t(
+                selected?.changesContractPrice === false
+                  ? "variationOrders.approveHintInternal"
+                  : "variationOrders.approveHint",
+              )}
+            </p>
           ) : null}
           <div className="space-y-1.5">
             <Label htmlFor="vo-reason">

@@ -290,10 +290,10 @@
   {
     "key": "notification.construction.rfi.assigned.title",
     "category": "notifications",
-    "vi": "RFI {{rfiCode}} cần bạn trả lời",
-    "en": "RFI {{rfiCode}} needs your answer",
-    "zh": "RFI {{rfiCode}} 需要您答复",
-    "ja": "RFI {{rfiCode}} への回答をお願いします"
+    "vi": "{{rfiCode}} cần bạn trả lời",
+    "en": "{{rfiCode}} needs your answer",
+    "zh": "{{rfiCode}} 需要您答复",
+    "ja": "{{rfiCode}} への回答をお願いします"
   },
   {
     "key": "notification.construction.rfi.assigned.body",
@@ -306,10 +306,10 @@
   {
     "key": "notification.construction.rfi.answered.title",
     "category": "notifications",
-    "vi": "RFI {{rfiCode}} đã có trả lời",
-    "en": "RFI {{rfiCode}} was answered",
-    "zh": "RFI {{rfiCode}} 已答复",
-    "ja": "RFI {{rfiCode}} に回答がありました"
+    "vi": "{{rfiCode}} đã có trả lời",
+    "en": "{{rfiCode}} was answered",
+    "zh": "{{rfiCode}} 已答复",
+    "ja": "{{rfiCode}} に回答がありました"
   },
   {
     "key": "notification.construction.rfi.answered.body",
@@ -434,10 +434,10 @@
   {
     "key": "notification.construction.rfi.queued.title",
     "category": "notifications",
-    "vi": "RFI {{rfiCode}} chờ bạn phân người",
-    "en": "RFI {{rfiCode}} needs an assignee",
-    "zh": "RFI {{rfiCode}} 待您分配",
-    "ja": "RFI {{rfiCode}} の担当者割当をお願いします"
+    "vi": "{{rfiCode}} chờ bạn phân người",
+    "en": "{{rfiCode}} needs an assignee",
+    "zh": "{{rfiCode}} 待您分配",
+    "ja": "{{rfiCode}} の担当者割当をお願いします"
   },
   {
     "key": "notification.construction.rfi.queued.body",
@@ -462,5 +462,21 @@
     "en": "The RFI register was exported and filed in the project documents (05_ThiCong/01_ChuanBi).",
     "zh": "RFI登记表已导出并保存到项目文档（05_ThiCong/01_ChuanBi）。",
     "ja": "RFI台帳を出力し、プロジェクト文書（05_ThiCong/01_ChuanBi）に保存しました。"
+  },
+  {
+    "key": "rfis.savedQueued",
+    "category": "rfis",
+    "vi": "Đã lập RFI và gửi TBP Thiết kế phân người.",
+    "en": "RFI raised and sent to the design head to assign.",
+    "zh": "已提出RFI并发送设计部负责人分配。",
+    "ja": "RFIを起票し、設計部門長に割当を依頼しました。"
+  },
+  {
+    "key": "rfis.awaitingHead",
+    "category": "rfis",
+    "vi": "Phòng Thiết kế (chờ TBP {name} phân người)",
+    "en": "Design department (waiting for head {name} to assign)",
+    "zh": "设计部（等待负责人 {name} 分配）",
+    "ja": "設計部（部門長 {name} の割当待ち）"
   }
 ]

@@ -131,16 +131,25 @@ function RfisPanel({ projectId }: { projectId: number }) {
   if (error) return <PageError message={error} onRetry={() => void load()} />;
 
   const selected = items.find((x) => x.id === selectedId) ?? null;
-  const isResponder = selected?.assignedToUserId === userId;
+  // A queued RFI is held by the design head, who assigns it rather than answering it.
+  const isResponder = selected?.assignedToUserId === userId && !selected?.awaitingAssignment;
+  const responderLabel = (item: Rfi) =>
+    item.awaitingAssignment
+      ? t("rfis.awaitingHead", { name: item.assignedToName })
+      : item.assignedToName;
+  const statusLabel = (item: Rfi) =>
+    item.awaitingAssignment ? t("rfis.status.AwaitingAssignment") : t(`rfis.status.${item.status}`);
   const isRequester = selected?.requestedByUserId === userId;
   return (
     <div className="space-y-4" data-testid="rfis">
       <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
         <div className="space-y-1">
           <p className="text-sm text-muted-foreground">{t("rfis.flow")}</p>
-          <Link className="text-sm underline" to="/admin/construction/rfis/queue">
-            {t("rfis.queue.link")}
-          </Link>
+          {responders.designHead?.userId === userId ? (
+            <Link className="text-sm underline" to="/admin/construction/rfis/queue">
+              {t("rfis.queue.link")}
+            </Link>
+          ) : null}
         </div>
         {canCreate ? (
           <div className="flex gap-2">
@@ -197,7 +206,7 @@ function RfisPanel({ projectId }: { projectId: number }) {
                     <span className="block">{item.workItem}</span>
                     <span className="block text-xs text-muted-foreground">{item.subject}</span>
                   </td>
-                  <td className="p-3">{item.assignedToName}</td>
+                  <td className="p-3">{responderLabel(item)}</td>
                   <td className="p-3">{formatDate(item.createdAt, lang)}</td>
                   <td className={`p-3 ${item.overdue ? "font-semibold text-danger-strong" : ""}`}>
                     {formatDate(item.requiredBy, lang, { timeZone: "UTC" })}
@@ -210,9 +219,7 @@ function RfisPanel({ projectId }: { projectId: number }) {
                   </td>
                   <td className="p-3">
                     <Badge variant="outline" className={STATUS_TONE[item.status]}>
-                      {item.awaitingAssignment
-                        ? t("rfis.status.AwaitingAssignment")
-                        : t(`rfis.status.${item.status}`)}
+                      {statusLabel(item)}
                     </Badge>
                   </td>
                 </tr>
@@ -232,12 +239,12 @@ function RfisPanel({ projectId }: { projectId: number }) {
               <p className="text-sm text-muted-foreground">
                 {t("rfis.detailMeta", {
                   requester: selected.requestedByName,
-                  responder: selected.assignedToName,
+                  responder: responderLabel(selected),
                 })}
               </p>
             </div>
             <Badge variant="outline" className={STATUS_TONE[selected.status]}>
-              {t(`rfis.status.${selected.status}`)}
+              {statusLabel(selected)}
             </Badge>
           </div>
           <ol className="space-y-2">
@@ -323,7 +330,12 @@ function RfisPanel({ projectId }: { projectId: number }) {
           error={actionError}
           onClose={() => setCreating(false)}
           onSave={async (draft) => {
-            if (await run(() => rfisApi.create(projectId, draft), t("rfis.saved")))
+            if (
+              await run(
+                () => rfisApi.create(projectId, draft),
+                t(draft.routeToDesignHead ? "rfis.savedQueued" : "rfis.saved"),
+              )
+            )
               setCreating(false);
           }}
         />
