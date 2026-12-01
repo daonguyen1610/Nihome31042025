@@ -1,5 +1,6 @@
 using System.Reflection;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 using NihomeBackend.Models.Rbac;
 
 namespace NihomeBackend.Data;
@@ -27,12 +28,16 @@ public static class RbacSeeder
 {
     public static void Seed(AppDbContext db) => Seed(db, assemblies: null, seedData: null);
 
+    /// <summary>Startup entry: also logs each change of the one-time 16-role conversion (N-05).</summary>
+    public static void Seed(AppDbContext db, ILogger? logger) => Seed(db, assemblies: null, seedData: null, logger);
+
     /// <summary>
     /// Test hook: pass custom assemblies (for [RequirePermission] discovery)
     /// and/or a custom <see cref="RbacSeedData.Bundle"/> so tests can isolate
     /// from the shipped defaults.
     /// </summary>
-    public static void Seed(AppDbContext db, IEnumerable<Assembly>? assemblies, RbacSeedData.Bundle? seedData = null)
+    public static void Seed(AppDbContext db, IEnumerable<Assembly>? assemblies, RbacSeedData.Bundle? seedData = null,
+        ILogger? logger = null)
     {
         var bundle = seedData ?? RbacSeedData.Default;
         var discovered = PermissionDiscovery.Discover(assemblies);
@@ -50,6 +55,8 @@ public static class RbacSeeder
         SeedInitialRoleGroupPermissionsIfMissing(db, catalog, bundle);
         SeedRoles(db, bundle);
         SeedInitialBusinessRoleGroupsIfMissing(db, bundle);
+        foreach (var line in RbacRoleConsolidation.Apply(db))
+            logger?.LogInformation("RBAC 16-role conversion (N-05): {Change}", line);
         ForceSyncSystemRolePermissions(db, catalog, bundle);
         SeedInitialBusinessRolePermissionsIfMissing(db, catalog, bundle);
         RemoveAccidentalDesignLeadDeletionGrant(db);
@@ -81,10 +88,12 @@ public static class RbacSeeder
 
     private static void RemoveAccidentalDesignLeadDeletionGrant(AppDbContext db)
     {
-        // Earlier design.** defaults granted this destructive capability to
-        // existing Design Lead roles. Correct that specific unsafe default;
-        // preserve every other grant and explicitly configured custom role.
-        var grants = db.RolePermissions.Where(item => item.Role.Code == RbacRoleCodes.DesignLead &&
+        // Earlier design.** defaults granted this destructive capability to the
+        // head of Design (Design Lead, now DEPT_HEAD of Thiết kế). Correct that
+        // specific unsafe default; preserve every other grant.
+        var designId = db.RoleGroups.Where(g => g.Code == RoleGroupCodes.Design).Select(g => (int?)g.Id).FirstOrDefault();
+        var grants = db.RolePermissions.Where(item => item.Role.Code == RbacRoleCodes.DepartmentHead &&
+            item.RoleGroupId == designId &&
             item.Permission.Module == "design.records" && item.Permission.Action == "hard-delete").ToList();
         if (grants.Count == 0) return;
         db.RolePermissions.RemoveRange(grants);
@@ -93,17 +102,20 @@ public static class RbacSeeder
 
     private static void GrantDossierClosingToDesignHead(AppDbContext db)
     {
-        // Closing a dossier belongs to the head of Design. Granted once, so a later revocation stays.
+        // Closing a dossier belongs to the head of Design (DEPT_HEAD of Thiết kế). Granted once,
+        // so a later revocation stays.
         var permission = db.Permissions.SingleOrDefault(item =>
             item.Module == "design.projects" && item.Action == "close");
-        var role = db.Roles.SingleOrDefault(item => item.Code == RbacRoleCodes.DesignLead);
-        if (permission is null || role is null ||
-            db.RolePermissions.Any(item => item.RoleId == role.Id && item.PermissionId == permission.Id))
+        var role = db.Roles.SingleOrDefault(item => item.Code == RbacRoleCodes.DepartmentHead);
+        var designId = db.RoleGroups.Where(g => g.Code == RoleGroupCodes.Design).Select(g => (int?)g.Id).FirstOrDefault();
+        if (permission is null || role is null || designId is null ||
+            db.RolePermissions.Any(item => item.RoleId == role.Id && item.RoleGroupId == designId && item.PermissionId == permission.Id))
             return;
         db.RolePermissions.Add(new RolePermission
         {
             RoleId = role.Id,
             PermissionId = permission.Id,
+            RoleGroupId = designId,
             CreatedAt = DateTime.UtcNow,
         });
         db.SaveChanges();

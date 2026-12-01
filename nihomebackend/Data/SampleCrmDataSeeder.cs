@@ -66,7 +66,7 @@ public static class SampleCrmDataSeeder
                     ?? db.Users.OrderBy(u => u.Id).FirstOrDefault();
         if (owner is null) return;
         var projectManager = ResolveRoleUser(db, RbacRoleCodes.ProjectManager, owner);
-        var designOwner = ResolveRoleUser(db, RbacRoleCodes.DesignLead, ResolveRoleUser(db, RbacRoleCodes.Design, owner));
+        var designOwner = ResolveRoleUser(db, RoleReference.Format(RbacRoleCodes.DepartmentHead, RoleGroupCodes.Design), ResolveRoleUser(db, RbacRoleCodes.Architect, owner));
         var legalOwner = ResolveRoleUser(db, RbacRoleCodes.LegalOfficer, projectManager);
 
         SeedLeads(db, owner, now);
@@ -109,7 +109,7 @@ public static class SampleCrmDataSeeder
     {
         var project = db.OperationalProjects.FirstOrDefault(x => x.Code == "PJ-SAMPLE-003");
         if (project is null) return;
-        var bch = ResolveRoleUser(db, RbacRoleCodes.QuantitySurveyor, fallback);
+        var bch = ResolveRoleUser(db, RbacRoleCodes.SiteQs, fallback);
         var procurement = ResolveRoleUser(db, RbacRoleCodes.Procurement, fallback);
         if (bch.Id == cm.Id) return;
         foreach (var user in new[] { bch, procurement }.DistinctBy(x => x.Id))
@@ -627,7 +627,7 @@ public static class SampleCrmDataSeeder
             .Select(item => item.ResourceKey)
             .ToHashSet();
         // Only a chosen Procurement Manager, other than the sender, approves a quote.
-        var approver = ResolveOtherRoleUser(db, RbacRoleCodes.ProcurementManager, owner);
+        var approver = ResolveOtherRoleUser(db, RoleReference.Format(RbacRoleCodes.DepartmentHead, RoleGroupCodes.Procurement), owner);
 
         // Keep one quote per commercial step, including the customer-approved
         // version used by the won opportunity and completed contract.
@@ -1239,7 +1239,7 @@ public static class SampleCrmDataSeeder
             .OrderBy(c => c.Id)
             .ToList();
         // A VO is decided by a manager who can see every contract, not by the Sales author.
-        var decider = ResolveOtherRoleUser(db, RbacRoleCodes.SalesManager, owner);
+        var decider = ResolveOtherRoleUser(db, RoleReference.Format(RbacRoleCodes.DepartmentHead, RoleGroupCodes.Crm), owner);
         foreach (var c in contracts)
         {
             switch (c.Status)
@@ -2051,8 +2051,8 @@ public static class SampleCrmDataSeeder
         if (sampleCustomers.All(customer => customer is null)) return;
 
         var legacyProjectManager = ResolveRoleUser(db, RbacRoleCodes.ProjectManager, owner);
-        var designManager = ResolveRoleUser(db, RbacRoleCodes.DesignManager, ResolveRoleUser(db, RbacRoleCodes.Design, owner));
-        var designLead = ResolveRoleUser(db, RbacRoleCodes.DesignLead, ResolveRoleUser(db, RbacRoleCodes.Design, owner));
+        var designManager = ResolveRoleUser(db, RbacRoleCodes.DesignManager, ResolveRoleUser(db, RbacRoleCodes.Architect, owner));
+        var designLead = ResolveRoleUser(db, RoleReference.Format(RbacRoleCodes.DepartmentHead, RoleGroupCodes.Design), ResolveRoleUser(db, RbacRoleCodes.Architect, owner));
         var newDesignProjects = new List<DesignProject>();
         var deletedProjectCodes = db.SeededRootDeletions
             .Where(item => item.ResourceType == EntityTypes.DesignProject)
@@ -2238,7 +2238,7 @@ public static class SampleCrmDataSeeder
         foreach (var quote in db.Quotes.Where(item => item.Code.StartsWith("QT-SAMPLE-") &&
                      item.ApprovedByUserId != null && item.ApprovedByUserId == item.SubmittedByUserId).ToList())
         {
-            var approver = ResolveOtherRoleUser(db, RbacRoleCodes.ProcurementManager, UserOf(quote.SubmittedByUserId!.Value));
+            var approver = ResolveOtherRoleUser(db, RoleReference.Format(RbacRoleCodes.DepartmentHead, RoleGroupCodes.Procurement), UserOf(quote.SubmittedByUserId!.Value));
             if (approver.Id == quote.SubmittedByUserId) continue;
             foreach (var log in db.QuoteApprovalLogs.Where(item => item.QuoteId == quote.Id &&
                          item.Action == QuoteWorkflowAction.Approve && item.ByUserId == quote.SubmittedByUserId))
@@ -2254,7 +2254,7 @@ public static class SampleCrmDataSeeder
         {
             var author = appendix.CreatedByUserId ?? appendix.SubmittedByUserId;
             if (author is null) continue;
-            var decider = ResolveOtherRoleUser(db, RbacRoleCodes.SalesManager, UserOf(author.Value));
+            var decider = ResolveOtherRoleUser(db, RoleReference.Format(RbacRoleCodes.DepartmentHead, RoleGroupCodes.Crm), UserOf(author.Value));
             if (decider.Id == appendix.CreatedByUserId || decider.Id == appendix.SubmittedByUserId) continue;
             appendix.DecidedByUserId = decider.Id;
         }
@@ -2369,8 +2369,9 @@ public static class SampleCrmDataSeeder
         if (project is null || db.DepartmentWorkPackages.Any(item => item.OperationalProjectId == project.Id &&
                 item.Purpose == WorkPackagePurpose.LegalPermitting)) return;
         var constructionGroup = db.RoleGroups.SingleOrDefault(item => item.Code == RoleGroupCodes.Construction);
+        // A department head (DEPT_HEAD) has no role group; their department stands in for it.
         int GroupOf(ApplicationUser user) => db.Roles.Where(role => role.Id == user.RoleEntityId)
-            .Select(role => role.RoleGroupId ?? 0).SingleOrDefault();
+            .Select(role => role.RoleGroupId ?? user.DepartmentRoleGroupId ?? 0).SingleOrDefault();
         var legalGroupId = GroupOf(legalLead);
         var assigneeGroupId = GroupOf(crossDepartmentAssignee);
         if (constructionGroup is null || legalGroupId == 0 || assigneeGroupId == 0 ||
@@ -3877,16 +3878,12 @@ public static class SampleCrmDataSeeder
         db.SaveChanges();
     }
 
-    private static ApplicationUser ResolveRoleUser(AppDbContext db, string roleCode, ApplicationUser fallback)
+    private static ApplicationUser ResolveRoleUser(AppDbContext db, string roleRef, ApplicationUser fallback)
     {
-        var roleId = db.Roles
-            .Where(role => role.Code == roleCode)
-            .Select(role => (int?)role.Id)
-            .FirstOrDefault();
-        return roleId.HasValue
-            ? db.Users.Where(user => user.RoleEntityId == roleId.Value && user.IsActive)
-                .OrderBy(user => user.Id).FirstOrDefault() ?? fallback
-            : fallback;
+        var reference = RoleReference.Parse(roleRef);
+        return db.Users.Where(user => user.IsActive && user.RoleEntity != null && user.RoleEntity.Code == reference.RoleCode &&
+                (reference.DepartmentCode == null || user.Department != null && user.Department.Code == reference.DepartmentCode))
+            .OrderBy(user => user.Id).FirstOrDefault() ?? fallback;
     }
 
     /// <summary>
@@ -3894,10 +3891,12 @@ public static class SampleCrmDataSeeder
     /// user, so a seeded record never shows its author approving it. Only a database with a
     /// single user (a bare test database) gets <paramref name="other"/> back.
     /// </summary>
-    private static ApplicationUser ResolveOtherRoleUser(AppDbContext db, string roleCode, ApplicationUser other)
+    private static ApplicationUser ResolveOtherRoleUser(AppDbContext db, string roleRef, ApplicationUser other)
     {
+        var reference = RoleReference.Parse(roleRef);
         var active = db.Users.Where(user => user.IsActive && user.Id != other.Id);
-        return active.Where(user => user.RoleEntity != null && user.RoleEntity.Code == roleCode)
+        return active.Where(user => user.RoleEntity != null && user.RoleEntity.Code == reference.RoleCode &&
+                       (reference.DepartmentCode == null || user.Department != null && user.Department.Code == reference.DepartmentCode))
                    .OrderBy(user => user.Id).FirstOrDefault()
                ?? active.OrderBy(user => user.Id).FirstOrDefault()
                ?? other;
@@ -4215,7 +4214,7 @@ public static class SampleCrmDataSeeder
         }
 
         var projectManager = ResolveRoleUser(db, RbacRoleCodes.ProjectManager, owner);
-        var designLead = ResolveRoleUser(db, RbacRoleCodes.DesignLead, ResolveRoleUser(db, RbacRoleCodes.Design, owner));
+        var designLead = ResolveRoleUser(db, RoleReference.Format(RbacRoleCodes.DepartmentHead, RoleGroupCodes.Design), ResolveRoleUser(db, RbacRoleCodes.Architect, owner));
         var sampleProjects = db.DesignProjects
             .Where(project => project.Note != null && project.Note.StartsWith(SampleDesignProjectMarker))
             .OrderBy(project => project.Id)

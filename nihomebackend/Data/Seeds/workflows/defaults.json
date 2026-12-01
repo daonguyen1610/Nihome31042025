@@ -9,7 +9,7 @@
       "sortOrder": 10,
       "isActive": true,
       "steps": [
-        { "order": 1, "name": "Trưởng phòng Cung ứng được chọn duyệt", "approverRoleCode": "PROCUREMENT_MANAGER", "slaHours": 24, "requireAllApprovers": false }
+        { "order": 1, "name": "Trưởng phòng Cung ứng được chọn duyệt", "approverRoleCode": "DEPT_HEAD:PROCUREMENT", "slaHours": 24, "requireAllApprovers": false }
       ]
     },
     {
@@ -21,7 +21,7 @@
       "isActive": true,
       "steps": [
         { "order": 1, "name": "Pháp chế soát xét", "approverRoleCode": "LEGAL_OFFICER", "slaHours": 24, "requireAllApprovers": false },
-        { "order": 2, "name": "Trưởng phòng Kinh doanh xác nhận", "approverRoleCode": "SALES_MANAGER", "slaHours": 24, "requireAllApprovers": false },
+        { "order": 2, "name": "Trưởng phòng Kinh doanh xác nhận", "approverRoleCode": "DEPT_HEAD:CRM", "slaHours": 24, "requireAllApprovers": false },
         { "order": 3, "name": "Ban Giám đốc ký", "approverRoleCode": "BGD", "slaHours": 48, "requireAllApprovers": true }
       ]
     },
@@ -33,8 +33,8 @@
       "sortOrder": 30,
       "isActive": true,
       "steps": [
-        { "order": 1, "name": "QS soát chi phí", "approverRoleCode": "QS", "slaHours": 24, "requireAllApprovers": false },
-        { "order": 2, "name": "Trưởng phòng Kinh doanh duyệt cuối", "approverRoleCode": "SALES_MANAGER", "slaHours": 24, "requireAllApprovers": false }
+        { "order": 1, "name": "QS soát chi phí", "approverRoleCode": "TENDER_QS", "slaHours": 24, "requireAllApprovers": false },
+        { "order": 2, "name": "Trưởng phòng Kinh doanh duyệt cuối", "approverRoleCode": "DEPT_HEAD:CRM", "slaHours": 24, "requireAllApprovers": false }
       ]
     },
     {
@@ -45,21 +45,21 @@
       "sortOrder": 35,
       "isActive": true,
       "steps": [
-        { "order": 1, "name": "Duyệt hoàn tất Nhận thông tin", "approverRoleCode": "SALES_MANAGER", "slaHours": 24, "requireAllApprovers": false },
-        { "order": 2, "name": "Duyệt Kế hoạch đấu thầu", "approverRoleCode": "SALES_MANAGER", "slaHours": 24, "requireAllApprovers": false },
-        { "order": 3, "name": "Duyệt hồ sơ thầu đã lập", "approverRoleCode": "QS", "slaHours": 24, "requireAllApprovers": false },
-        { "order": 4, "name": "Duyệt đánh giá hồ sơ thầu", "approverRoleCode": "SALES_MANAGER", "slaHours": 24, "requireAllApprovers": false }
+        { "order": 1, "name": "Duyệt hoàn tất Nhận thông tin", "approverRoleCode": "DEPT_HEAD:CRM", "slaHours": 24, "requireAllApprovers": false },
+        { "order": 2, "name": "Duyệt Kế hoạch đấu thầu", "approverRoleCode": "DEPT_HEAD:CRM", "slaHours": 24, "requireAllApprovers": false },
+        { "order": 3, "name": "Duyệt hồ sơ thầu đã lập", "approverRoleCode": "TENDER_QS", "slaHours": 24, "requireAllApprovers": false },
+        { "order": 4, "name": "Duyệt đánh giá hồ sơ thầu", "approverRoleCode": "DEPT_HEAD:CRM", "slaHours": 24, "requireAllApprovers": false }
       ]
     },
     {
       "module": "design.concepts",
       "action": "approve",
       "name": "Duyệt thiết kế Concept",
-      "description": "Duyệt phương án thiết kế sơ bộ theo Design Lead.",
+      "description": "Chủ nhiệm thiết kế chốt phương án thiết kế sơ bộ (ma trận phê duyệt NICON).",
       "sortOrder": 40,
       "isActive": true,
       "steps": [
-        { "order": 1, "name": "Kiến trúc trưởng xét duyệt", "approverRoleCode": "DESIGN_LEAD", "slaHours": 48, "requireAllApprovers": false }
+        { "order": 1, "name": "Chủ nhiệm thiết kế chốt phương án", "approverRoleCode": "DESIGN_MANAGER", "slaHours": 48, "requireAllApprovers": false }
       ]
     },
     {
@@ -70,7 +70,7 @@
       "sortOrder": 50,
       "isActive": true,
       "steps": [
-        { "order": 1, "name": "Design Lead soát xét", "approverRoleCode": "DESIGN_LEAD", "slaHours": 24, "requireAllApprovers": false },
+        { "order": 1, "name": "Chủ nhiệm thiết kế kiểm tra", "approverRoleCode": "DESIGN_MANAGER", "slaHours": 24, "requireAllApprovers": false },
         { "order": 2, "name": "PM xác nhận phát hành", "approverRoleCode": "PM", "slaHours": 24, "requireAllApprovers": false }
       ]
     }

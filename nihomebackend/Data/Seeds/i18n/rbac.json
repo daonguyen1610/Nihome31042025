@@ -2843,5 +2843,53 @@
   {"key":"adminRbac.export.rolesSheet", "category":"rbac", "vi":"Vai trò", "en":"Roles", "zh":"角色", "ja":"役割"},
   {"key":"adminRbac.export.role", "category":"rbac", "vi":"Vai trò", "en":"Role", "zh":"角色", "ja":"役割"},
   {"key":"adminRbac.export.department", "category":"rbac", "vi":"Phòng ban", "en":"Department", "zh":"部门", "ja":"部署"},
-  {"key":"adminRbac.export.users", "category":"rbac", "vi":"Số người dùng đang hoạt động", "en":"Active users", "zh":"活跃用户数", "ja":"有効ユーザー数"}
+  {"key":"adminRbac.export.users", "category":"rbac", "vi":"Số người dùng đang hoạt động", "en":"Active users", "zh":"活跃用户数", "ja":"有効ユーザー数"},
+  {
+    "key": "rbac.role.DEPT_HEAD.label",
+    "category": "rbac",
+    "vi": "Trưởng bộ phận",
+    "en": "Department Head",
+    "zh": "部门负责人",
+    "ja": "部門長"
+  },
+  {
+    "key": "rbac.role.DEPT_HEAD.description",
+    "category": "rbac",
+    "vi": "Lập kế hoạch, giao việc và đánh giá nhân sự của bộ phận; kiểm tra phiếu của bộ phận. Mỗi phòng có bộ quyền riêng; người giữ vai trò nhận bộ quyền của phòng mình.",
+    "en": "Plans, assigns and reviews the work of the department and checks its requests. Each department has its own permission set; a holder receives the set of their department.",
+    "zh": "规划、分配并评估本部门工作，审核本部门申请。每个部门有各自的权限集，持有人获得本部门的权限。",
+    "ja": "部署の計画、業務割当、評価を行い、部署の申請を確認します。部署ごとに権限セットがあり、担当者は自部署のセットを受け取ります。"
+  },
+  {
+    "key": "rbac.role.SITE_QS.label",
+    "category": "rbac",
+    "vi": "QS công trường",
+    "en": "Site Quantity Surveyor",
+    "zh": "现场造价工程师",
+    "ja": "現場積算担当"
+  },
+  {
+    "key": "rbac.role.SITE_QS.description",
+    "category": "rbac",
+    "vi": "Khối lượng với CĐT và thầu phụ, phát sinh (VO), RFI và đề xuất nguồn lực tại công trường.",
+    "en": "Quantities with the client and subcontractors, variation orders, RFIs and resource requests on site.",
+    "zh": "现场与业主及分包商的工程量、变更（VO）、RFI 和资源申请。",
+    "ja": "施主・下請との数量、変更（VO）、RFI、現場の資源要請を担当します。"
+  },
+  {
+    "key": "rbac.role.TENDER_QS.label",
+    "category": "rbac",
+    "vi": "Kỹ sư đấu thầu / QS văn phòng",
+    "en": "Tender Engineer / Office QS",
+    "zh": "投标工程师 / 办公室造价",
+    "ja": "入札エンジニア / 事務所積算"
+  },
+  {
+    "key": "rbac.role.TENDER_QS.description",
+    "category": "rbac",
+    "vi": "BOQ dự thầu, dự toán, hồ sơ thầu và giá nhà cung cấp cho báo giá.",
+    "en": "Tender BOQ, estimates, tender documents and supplier prices for quotations.",
+    "zh": "投标 BOQ、预算、投标文件以及报价所需的供应商价格。",
+    "ja": "入札 BOQ、見積、入札書類、見積用の仕入先価格を担当します。"
+  }
 ]

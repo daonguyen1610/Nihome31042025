@@ -218,12 +218,12 @@ public sealed class RfiService(
         return await GetAsync(entity.OperationalProjectId, id, ct);
     }
 
-    /// <summary>The design department head: the only active manager of Thiết kế (TBP, role table §2).</summary>
+    /// <summary>The design department head: the only active DEPT_HEAD of Thiết kế (TBP, role table §2, N-05).</summary>
     private async Task<RfiResponderOption?> DesignHeadAsync(CancellationToken ct)
     {
         var heads = await db.Users.AsNoTracking()
             .Where(x => x.IsActive && x.Department != null && x.Department.Code == RoleGroupCodes.Design &&
-                x.RoleEntity != null && x.RoleEntity.IsActive && x.RoleEntity.Code.EndsWith("_MANAGER"))
+                x.RoleEntity != null && x.RoleEntity.IsActive && x.RoleEntity.Code == RbacRoleCodes.DepartmentHead)
             .Select(x => new RfiResponderOption(x.Id, x.FullName ?? x.PhoneNumber ?? "", x.RoleEntity!.Name))
             .Take(2).ToListAsync(ct);
         return heads.Count == 1 ? heads[0] : null;

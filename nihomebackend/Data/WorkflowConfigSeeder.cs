@@ -2,6 +2,7 @@ using System.Reflection;
 using System.Text.Json;
 using NihomeBackend.Models;
 using NihomeBackend.Models.DTOs.Responses;
+using NihomeBackend.Models.Rbac;
 
 namespace NihomeBackend.Data;
 
@@ -49,6 +50,11 @@ public static class WorkflowConfigSeeder
 
         var knownRoleCodes = db.Roles
             .ToDictionary(r => r.Code, r => r.Code, StringComparer.OrdinalIgnoreCase);
+        var knownGroups = db.RoleGroups.Select(g => g.Code).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        // A department role is named with its department (DEPT_HEAD:PROCUREMENT).
+        foreach (var role in db.Roles.Where(r => r.GrantsByDepartment).ToList())
+            foreach (var group in knownGroups)
+                knownRoleCodes[RoleReference.Format(role.Code, group)] = RoleReference.Format(role.Code, group);
         var now = DateTime.UtcNow;
         var toInsert = new List<WorkflowConfig>();
         var definedPairs = new HashSet<string>(StringComparer.OrdinalIgnoreCase);

@@ -558,5 +558,37 @@
     "en": "At most {max} active Super Admin accounts are allowed. Change the role of another Super Admin or lock that account first.",
     "zh": "最多只能有 {max} 个活跃的超级管理员。请先更改另一位超级管理员的角色或锁定其账户。",
     "ja": "有効なスーパー管理者は最大 {max} 人までです。先に別のスーパー管理者の役割を変更するか、アカウントをロックしてください。"
+  },
+  {
+    "key": "adminUsers.department",
+    "category": "adminUsers",
+    "vi": "Phòng ban",
+    "en": "Department",
+    "zh": "部门",
+    "ja": "部署"
+  },
+  {
+    "key": "adminUsers.departmentPlaceholder",
+    "category": "adminUsers",
+    "vi": "Chọn phòng do người này phụ trách",
+    "en": "Choose the department this person leads",
+    "zh": "选择此人负责的部门",
+    "ja": "この人が率いる部署を選択"
+  },
+  {
+    "key": "adminUsers.departmentHeadHelp",
+    "category": "adminUsers",
+    "vi": "Trưởng bộ phận nhận bộ quyền của phòng được chọn.",
+    "en": "A department head receives the permission set of the chosen department.",
+    "zh": "部门负责人获得所选部门的权限集。",
+    "ja": "部門長は選択した部署の権限セットを受け取ります。"
+  },
+  {
+    "key": "adminUsers.validation.department",
+    "category": "adminUsers",
+    "vi": "Chọn phòng ban cho Trưởng bộ phận.",
+    "en": "Choose the department for the department head.",
+    "zh": "请为部门负责人选择部门。",
+    "ja": "部門長の部署を選択してください。"
   }
 ]

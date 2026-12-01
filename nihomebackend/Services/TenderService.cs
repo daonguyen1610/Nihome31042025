@@ -4,6 +4,7 @@ using NihomeBackend.Data;
 using NihomeBackend.Models;
 using NihomeBackend.Models.DTOs.Requests;
 using NihomeBackend.Models.DTOs.Responses;
+using NihomeBackend.Models.Rbac;
 using NihomeBackend.Services.HardDelete;
 
 namespace NihomeBackend.Services;
@@ -985,7 +986,8 @@ public class TenderService(
         if (tender is null) return null;
         var roleCode = await TenderStageFlow.ApproverRoleAsync(db, tender.Stage, ct);
         if (roleCode is null) return new TenderStageApproverOptionsResponse();
-        var role = await db.Roles.AsNoTracking().Where(r => r.Code == roleCode)
+        var stageRole = RoleReference.Parse(roleCode).RoleCode;
+        var role = await db.Roles.AsNoTracking().Where(r => r.Code == stageRole)
             .Select(r => new { r.Name, r.LabelKey }).FirstOrDefaultAsync(ct);
         return new TenderStageApproverOptionsResponse
         {
@@ -1097,14 +1099,21 @@ public class TenderService(
         return await GetAsync(tenderId, ct);
     }
 
-    /// <summary>Active users in the stage's role who can view tenders, other than the requester and preparer.</summary>
-    private IQueryable<ApplicationUser> StageApproverCandidates(string roleCode, int callerUserId, int? preparerUserId) =>
-        db.Users.AsNoTracking().Where(user => user.IsActive && user.Id != callerUserId &&
+    /// <summary>
+    /// Active users in the stage's role (for a department role, of its department: DEPT_HEAD:CRM) who
+    /// can view tenders, other than the requester and preparer.
+    /// </summary>
+    private IQueryable<ApplicationUser> StageApproverCandidates(string roleRef, int callerUserId, int? preparerUserId)
+    {
+        var (roleCode, department) = RoleReference.Parse(roleRef);
+        return db.Users.AsNoTracking().Where(user => user.IsActive && user.Id != callerUserId &&
             user.Id != preparerUserId &&
             user.RoleEntity != null && user.RoleEntity.IsActive && user.RoleEntity.Code == roleCode &&
+            (department == null || user.Department != null && user.Department.Code == department) &&
             user.RoleEntity.RolePermissions.Any(grant =>
                 (grant.RoleGroupId == null || grant.RoleGroupId == user.DepartmentRoleGroupId) &&
                 grant.Permission.Module == "crm.tenders" && grant.Permission.Action == "view"));
+    }
 
     private async Task<Tender?> LoadStageDecisionAsync(int tenderId, TenderStageDecisionRequest request,
         int callerUserId, string action, CancellationToken ct)

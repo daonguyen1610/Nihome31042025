@@ -446,5 +446,13 @@
     "en": "Role deleted",
     "zh": "角色已删除",
     "ja": "削除されたロール"
+  },
+  {
+    "key": "workflow.error.stepDepartment",
+    "category": "workflow",
+    "vi": "Bước duyệt của Trưởng bộ phận cần chọn đúng phòng ban. Chọn lại người duyệt cho bước này.",
+    "en": "A department head step needs a valid department. Choose the approver for this step again.",
+    "zh": "部门负责人审批步骤需要选择有效的部门。请重新选择该步骤的审批人。",
+    "ja": "部門長の承認ステップには有効な部署が必要です。このステップの承認者を選び直してください。"
   }
 ]

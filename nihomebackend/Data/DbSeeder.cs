@@ -223,7 +223,7 @@ public static class DbSeeder
         ContentSeeder.Seed(db, loggerFactory?.CreateLogger("NihomeBackend.Data.ContentSeeder"));
         TranslationSeeder.Seed(db);
         BoqCategorySeeder.Seed(db);
-        RbacSeeder.Seed(db);
+        RbacSeeder.Seed(db, loggerFactory?.CreateLogger("NihomeBackend.Data.RbacSeeder"));
         MasterDataSeeder.Seed(db);
         WorkflowConfigSeeder.Seed(db);
         NotificationTemplateSeeder.Seed(db);
@@ -281,19 +281,20 @@ public static class DbSeeder
     // Phone numbers used here are stable, predictable test credentials so the
     // RBAC test matrix (see the Users RBAC section of docs/application_developer.md)
     // and the playwright/integration tests can always log in as any role.
+    // DEPT_HEAD (Trưởng bộ phận) is written with its department, for example DEPT_HEAD:CRM.
     private static readonly (string RoleCode, string Phone, string FullName, string Email, string? LegacyName, string? LegacyEmail)[] _businessRoleUsers =
     [
         (RbacRoleCodes.Sale, "0911000003", "Nguyễn Minh Anh", "minh.anh.sale@nihome.vn", "Sale Tester", "sale.test@nihome.vn"),
-        (RbacRoleCodes.SalesManager, "0911000010", "Trần Quốc Huy", "quoc.huy.sales@nihome.vn", "Sales Manager Tester", "sales.manager.test@nihome.vn"),
-        (RbacRoleCodes.Design, "0911000004", "Lê Hoàng Nam", "hoang.nam.design@nihome.vn", "Design Tester", "design.test@nihome.vn"),
-        (RbacRoleCodes.DesignManager, "0911000021", "Nguyễn Hoàng Yến", "hoang.yen.design.manager@nihome.vn", null, null),
-        (RbacRoleCodes.DesignLead, "0911000011", "Phạm Thu Hà", "thu.ha.design@nihome.vn", null, null),
+        (RoleReference.Format(RbacRoleCodes.DepartmentHead, RoleGroupCodes.Crm), "0911000010", "Trần Quốc Huy", "quoc.huy.sales@nihome.vn", "Sales Manager Tester", "sales.manager.test@nihome.vn"),
+        (RbacRoleCodes.Architect, "0911000004", "Lê Hoàng Nam", "hoang.nam.design@nihome.vn", "Design Tester", "design.test@nihome.vn"),
+        (RoleReference.Format(RbacRoleCodes.DepartmentHead, RoleGroupCodes.Design), "0911000021", "Nguyễn Hoàng Yến", "hoang.yen.design.manager@nihome.vn", null, null),
+        (RbacRoleCodes.DesignManager, "0911000011", "Phạm Thu Hà", "thu.ha.design@nihome.vn", null, null),
         (RbacRoleCodes.Architect, "0911000012", "Vũ Đức Long", "duc.long.architect@nihome.vn", null, null),
         (RbacRoleCodes.MepEngineer, "0911000013", "Đỗ Thành Công", "thanh.cong.mep@nihome.vn", null, null),
         (RbacRoleCodes.StructuralEngineer, "0911000014", "Bùi Quang Khải", "quang.khai.struct@nihome.vn", null, null),
         (RbacRoleCodes.ProjectManager, "0911000005", "Ngô Tuấn Kiệt", "tuan.kiet.pm@nihome.vn", "PM Tester", "pm.test@nihome.vn"),
         (RbacRoleCodes.LegalOfficer, "0911000015", "Đặng Ngọc Mai", "ngoc.mai.legal@nihome.vn", null, null),
-        (RbacRoleCodes.QuantitySurveyor, "0911000006", "Hoàng Gia Bảo", "gia.bao.qs@nihome.vn", "QS Tester", "qs.test@nihome.vn"),
+        (RbacRoleCodes.SiteQs, "0911000006", "Hoàng Gia Bảo", "gia.bao.qs@nihome.vn", "QS Tester", "qs.test@nihome.vn"),
         (RbacRoleCodes.Procurement, "0911000016", "Đinh Hải Yến", "hai.yen.procurement@nihome.vn", null, null),
         (RbacRoleCodes.Accountant, "0911000007", "Nguyễn Thùy Linh", "thuy.linh.accounting@nihome.vn", "Accountant Tester", "accountant.test@nihome.vn"),
         (RbacRoleCodes.HumanResources, "0911000018", "Võ Thanh Hương", "thanh.huong.hr@nihome.vn", null, null),
@@ -307,7 +308,13 @@ public static class DbSeeder
         // people, so the demo data contradicted the business rule. Appended last
         // so existing seeded accounts keep their identifiers.
         (RbacRoleCodes.Procurement, "0911000017", "Lý Thanh Tùng", "thanh.tung.procurement@nihome.vn", null, null),
-        (RbacRoleCodes.ProcurementManager, "0911000022", "Nguyễn Thị Thu Trang", "thu.trang.procurement.manager@nihome.vn", null, null),
+        (RoleReference.Format(RbacRoleCodes.DepartmentHead, RoleGroupCodes.Procurement), "0911000022", "Nguyễn Thị Thu Trang", "thu.trang.procurement.manager@nihome.vn", null, null),
+        // N-05 adds the heads of Phòng CM, Kế toán and HCNS and the office QS. Appended last so
+        // existing seeded accounts keep their identifiers.
+        (RoleReference.Format(RbacRoleCodes.DepartmentHead, RoleGroupCodes.Construction), "0911000023", "Lương Văn Thịnh", "van.thinh.cm@nihome.vn", null, null),
+        (RoleReference.Format(RbacRoleCodes.DepartmentHead, RoleGroupCodes.Finance), "0911000024", "Hà Thị Kim Oanh", "kim.oanh.ketoantruong@nihome.vn", null, null),
+        (RoleReference.Format(RbacRoleCodes.DepartmentHead, RoleGroupCodes.HumanResources), "0911000025", "Đoàn Minh Châu", "minh.chau.hcns@nihome.vn", null, null),
+        (RbacRoleCodes.TenderQs, "0911000026", "Mai Xuân Trường", "xuan.truong.dauthau@nihome.vn", null, null),
     ];
 
     private static void SeedBusinessRoleUsers(AppDbContext db)
@@ -316,11 +323,14 @@ public static class DbSeeder
         var rolesByCode = db.Roles
             .Where(r => !r.IsSystem)
             .ToDictionary(r => r.Code, r => r.Id, StringComparer.OrdinalIgnoreCase);
+        var groupsByCode = db.RoleGroups.ToDictionary(g => g.Code, g => g.Id, StringComparer.OrdinalIgnoreCase);
         var existingEmails = db.Users.Select(user => user.Email).ToHashSet(StringComparer.OrdinalIgnoreCase);
 
-        foreach (var (code, phone, fullName, preferredEmail, legacyName, legacyEmail) in _businessRoleUsers)
+        foreach (var (roleRef, phone, fullName, preferredEmail, legacyName, legacyEmail) in _businessRoleUsers)
         {
-            if (!rolesByCode.TryGetValue(code, out var roleId)) continue;
+            var reference = RoleReference.Parse(roleRef);
+            if (!rolesByCode.TryGetValue(reference.RoleCode, out var roleId)) continue;
+            int? departmentId = reference.DepartmentCode is { } dept && groupsByCode.TryGetValue(dept, out var groupId) ? groupId : null;
 
             var existingUser = db.Users.FirstOrDefault(u => u.PhoneNumber == phone);
             if (existingUser is not null)
@@ -330,6 +340,7 @@ public static class DbSeeder
                 if (!existingUser.RoleEntityId.HasValue || hasLegacyIdentity)
                 {
                     existingUser.RoleEntityId = roleId;
+                    if (departmentId.HasValue) existingUser.DepartmentRoleGroupId = departmentId;
                 }
                 if (legacyName is not null && existingUser.FullName == legacyName)
                 {
@@ -353,6 +364,8 @@ public static class DbSeeder
                 // reads from there first.
                 Role = UserRole.USER,
                 RoleEntityId = roleId,
+                // DEPT_HEAD has no role group; its department comes from the seed row.
+                DepartmentRoleGroupId = departmentId,
                 IsActive = true,
             };
             user.PasswordHash = passwordService.Hash(user, "Admin@123");

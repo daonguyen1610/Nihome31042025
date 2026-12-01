@@ -28,8 +28,12 @@ public static class QuoteApprovalChain
 
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
+    /// <summary>The head of Cung ứng (DEPT_HEAD of PROCUREMENT) approves a quote when no workflow is set.</summary>
+    // Declared before Default: static fields initialise in textual order.
+    public static readonly string DefaultApproverRole = RoleReference.Format(RbacRoleCodes.DepartmentHead, RoleGroupCodes.Procurement);
+
     private static readonly QuoteWorkflowStep Default =
-        new(1, "Trưởng phòng Cung ứng được chọn duyệt", RbacRoleCodes.ProcurementManager, 24, false);
+        new(1, "Trưởng phòng Cung ứng được chọn duyệt", DefaultApproverRole, 24, false);
 
     public static async Task<IReadOnlyList<QuoteWorkflowStep>> ConfiguredAsync(AppDbContext db, CancellationToken ct)
     {
@@ -73,7 +77,9 @@ public static class QuoteApprovalChain
         IPermissionService permissions, IReadOnlyList<QuoteWorkflowStep> steps, IReadOnlyCollection<int> excludedUserIds,
         IReadOnlyCollection<string> permissionCodes, CancellationToken ct)
     {
-        var codes = steps.Select(step => step.RoleCode).Distinct().ToList();
+        // A step names a role, or a department role with its department (DEPT_HEAD:PROCUREMENT).
+        var references = steps.Select(step => RoleReference.Parse(step.RoleCode)).ToList();
+        var codes = references.Select(reference => reference.RoleCode).Distinct().ToList();
         var roles = await db.Roles.AsNoTracking().Where(r => r.IsActive && codes.Contains(r.Code))
             .Select(r => new
             {
@@ -88,23 +94,39 @@ public static class QuoteApprovalChain
         var users = await db.Users.AsNoTracking()
             .Where(u => u.IsActive && !excludedUserIds.Contains(u.Id) && u.RoleEntityId != null &&
                 roleIds.Contains(u.RoleEntityId.Value))
-            .Select(u => new { u.Id, u.FullName, u.Email, RoleId = u.RoleEntityId!.Value }).ToListAsync(ct);
-        var candidatesByRole = roles.ToDictionary(role => role.Id, _ => new List<QuoteApprovalCandidateResponse>());
-        var canDecide = await CanDecideAsync(db, permissions, users
-            .Select(user => (user.Id, roles.Single(role => role.Id == user.RoleId).Code)).ToList(), permissionCodes, ct);
-        foreach (var user in users)
+            .Select(u => new
+            {
+                u.Id,
+                u.FullName,
+                u.Email,
+                RoleId = u.RoleEntityId!.Value,
+                DepartmentId = u.Department != null && u.Department.IsActive ? u.DepartmentRoleGroupId : null,
+                DepartmentCode = u.Department != null && u.Department.IsActive ? u.Department.Code : null,
+                DepartmentLabelKey = u.Department != null && u.Department.IsActive ? u.Department.LabelKey : null,
+            }).ToListAsync(ct);
+        var matches = steps.Distinct().SelectMany(step =>
         {
-            var role = roles.Single(item => item.Id == user.RoleId);
-            if (!canDecide.Contains((user.Id, role.Code))) continue;
-            candidatesByRole[role.Id].Add(new QuoteApprovalCandidateResponse(user.Id, user.FullName ?? user.Email,
-                user.Email, role.Code, role.Name, role.LabelKey, role.DepartmentId, role.DepartmentLabelKey));
-        }
+            var reference = RoleReference.Parse(step.RoleCode);
+            var role = roles.FirstOrDefault(item => string.Equals(item.Code, reference.RoleCode, StringComparison.OrdinalIgnoreCase));
+            return role is null
+                ? []
+                : users.Where(user => user.RoleId == role.Id && reference.Matches(role.Code, user.DepartmentCode))
+                    .Select(user => (Step: step.RoleCode, Role: role, User: user));
+        }).ToList();
+        var canDecide = await CanDecideAsync(db, permissions,
+            matches.Select(match => (match.User.Id, match.Step)).Distinct().ToList(), permissionCodes, ct);
         return steps.Select(step =>
         {
-            var role = roles.FirstOrDefault(item => string.Equals(item.Code, step.RoleCode, StringComparison.OrdinalIgnoreCase));
+            var reference = RoleReference.Parse(step.RoleCode);
+            var role = roles.FirstOrDefault(item => string.Equals(item.Code, reference.RoleCode, StringComparison.OrdinalIgnoreCase));
+            var people = matches.Where(match => match.Step == step.RoleCode && canDecide.Contains((match.User.Id, step.RoleCode)))
+                .Select(match => new QuoteApprovalCandidateResponse(match.User.Id, match.User.FullName ?? match.User.Email,
+                    match.User.Email, step.RoleCode, match.Role.Name, match.Role.LabelKey,
+                    match.Role.DepartmentId ?? match.User.DepartmentId, match.Role.DepartmentLabelKey ?? match.User.DepartmentLabelKey))
+                .DistinctBy(person => person.Id)
+                .OrderBy(person => person.Name).ToList();
             return new QuoteApprovalChainStepResponse(step.Order, step.Name, step.RoleCode, role?.Name ?? step.RoleCode,
-                role?.LabelKey, step.SlaHours, step.EveryoneApproves,
-                role is null ? [] : candidatesByRole[role.Id].OrderBy(user => user.Name).ToList());
+                role?.LabelKey, step.SlaHours, step.EveryoneApproves, people);
         }).ToList();
     }
 
@@ -122,13 +144,18 @@ public static class QuoteApprovalChain
         var ids = approvers.Select(approver => approver.UserId).Distinct().ToList();
         var roles = await db.Users.AsNoTracking()
             .Where(user => ids.Contains(user.Id) && user.IsActive && user.RoleEntity != null && user.RoleEntity.IsActive)
-            .Select(user => new { user.Id, user.RoleEntity!.Code }).ToListAsync(ct);
+            .Select(user => new
+            {
+                user.Id,
+                user.RoleEntity!.Code,
+                Department = user.Department != null && user.Department.IsActive ? user.Department.Code : null,
+            }).ToListAsync(ct);
         var permitted = await permissions.FilterByRolePermissionsAsync(ids, permissionCodes, ct);
         foreach (var approver in approvers)
         {
             if (permitted.Contains(approver.UserId) &&
                 roles.Any(role => role.Id == approver.UserId && (approver.RoleCode.Length == 0 ||
-                    string.Equals(role.Code, approver.RoleCode, StringComparison.OrdinalIgnoreCase))))
+                    RoleReference.Parse(approver.RoleCode).Matches(role.Code, role.Department))))
                 result.Add(approver);
         }
         return result;
@@ -187,6 +214,6 @@ public static class QuoteApprovalChain
         var steps = Read(stepsJson);
         return stepIndex is int index && index >= 0 && index < steps.Count
             ? steps[index].RoleCode
-            : RbacRoleCodes.ProcurementManager;
+            : DefaultApproverRole;
     }
 }

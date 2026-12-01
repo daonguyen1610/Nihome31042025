@@ -19,6 +19,9 @@ public class CreateUserRequest
 
     [Required]
     public string Role { get; set; } = string.Empty;
+
+    /// <summary>Required for a department role (Trưởng bộ phận): the department the person heads.</summary>
+    public int? DepartmentId { get; set; }
 }
 
 public class UpdateUserRequest
@@ -30,6 +33,9 @@ public class UpdateUserRequest
     public string? Email { get; set; }
 
     public string? Role { get; set; }
+
+    /// <summary>For a department role (Trưởng bộ phận): the department the person heads.</summary>
+    public int? DepartmentId { get; set; }
 
     public bool? IsActive { get; set; }
 }
