@@ -52,7 +52,8 @@ public sealed class VariationOrdersControllerTests(NihomeWebApplicationFactory f
                 .Where(x => x.ProjectBoqRevisionId == revisionId && x.ItemCode == "CONCRETE")
                 .Select(x => x.ApprovedQuantity).SingleAsync(),
         });
-        state.Appendix.Status.Should().Be(ContractAppendixStatus.Approved);
+        // The appendix follows the contract approval; it is not approved by the VO.
+        state.Appendix.Status.Should().Be(ContractAppendixStatus.Submitted);
         state.Appendix.ValueDelta.Should().Be(4_000_000m);
         state.Quantity.Should().Be(14m);
 

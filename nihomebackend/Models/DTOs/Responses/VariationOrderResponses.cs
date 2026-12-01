@@ -8,7 +8,8 @@ public sealed record VariationOrderResponse(int Id, int OperationalProjectId, st
     int PreparedByUserId, string PreparedByName, DateTime? SubmittedAt, int? CheckedByUserId, string? CheckedByName,
     DateTime? CheckedAt, bool RequiresBoardApproval, decimal? ApprovalLimit, int? ApprovedByUserId, string? ApprovedByName,
     DateTime? ApprovedAt, DateTime? ReturnedAt, string? ReturnReason, int? ContractAppendixId, int? ResultBoqRevisionId,
-    int? ResultBoqRevisionNumber, DateTime UpdatedAt, string RowVersion, IReadOnlyList<VariationOrderLineResponse> Lines);
+    int? ResultBoqRevisionNumber, DateTime UpdatedAt, string RowVersion, IReadOnlyList<VariationOrderLineResponse> Lines,
+    bool ChangesContractPrice = true, string? ContractAppendixStatus = null);
 
 public sealed record VariationOrderContractOption(int Id, string ContractNumber, string CustomerName);
 

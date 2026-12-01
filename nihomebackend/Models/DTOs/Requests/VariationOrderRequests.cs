@@ -7,6 +7,8 @@ public sealed class VariationOrderUpsertRequest : IConcurrencyRequest
     [Range(1, int.MaxValue)] public int ContractId { get; set; }
     [Required, MaxLength(300)] public string Title { get; set; } = string.Empty;
     [Required, MaxLength(4000)] public string Reason { get; set; } = string.Empty;
+    /// <summary>The client pays the change: approval sends a contract appendix for approval.</summary>
+    public bool ChangesContractPrice { get; set; } = true;
     [Required, MinLength(1), MaxLength(500)] public List<VariationOrderLineRequest> Lines { get; set; } = [];
     public string? RowVersion { get; set; }
 }

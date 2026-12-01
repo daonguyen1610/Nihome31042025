@@ -14,6 +14,8 @@ internal static class VariationOrderModelConfiguration
             b.Property(x => x.Title).HasMaxLength(300);
             b.Property(x => x.Reason).HasMaxLength(4000);
             b.Property(x => x.ReturnReason).HasMaxLength(1000);
+            // VOs approved before this column always created an appendix.
+            b.Property(x => x.ChangesContractPrice).HasDefaultValue(true);
             b.Property(x => x.Status).HasConversion<string>().HasMaxLength(20);
             b.Property(x => x.TotalAmount).HasPrecision(18, 2);
             b.Property(x => x.ApprovalLimit).HasPrecision(18, 2);

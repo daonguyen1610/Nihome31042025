@@ -12473,6 +12473,11 @@ namespace nihomebackend.Migrations
                     b.Property<int?>("ApprovedByUserId")
                         .HasColumnType("int");
 
+                    b.Property<bool>("ChangesContractPrice")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(true);
+
                     b.Property<DateTime?>("CheckedAt")
                         .HasColumnType("datetime2");
 
