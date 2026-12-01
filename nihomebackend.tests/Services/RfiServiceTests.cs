@@ -1,3 +1,4 @@
+using ClosedXML.Excel;
 using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
 using NihomeBackend.Data;
@@ -147,6 +148,24 @@ public sealed class RfiServiceTests : IDisposable
             _sut.AssignAsync(rfi.Id, new RfiAssignRequest { UserId = Architect, RowVersion = rfi.RowVersion }, Pm, default));
         await Assert.ThrowsAsync<ConstructionOperationException>(() =>
             _sut.AssignAsync(rfi.Id, new RfiAssignRequest { UserId = Outsider, RowVersion = rfi.RowVersion }, DesignHead, default));
+    }
+
+    [Fact]
+    public async Task Register_ShowsAQueuedRfi_AsWaitingForTheDesignHead()
+    {
+        var draft = Draft(0);
+        draft.RouteToDesignHead = true;
+        await _sut.CreateAsync(_projectId, draft, Site, default);
+        var documents = new Mock<IProjectDocumentService>();
+        documents.Setup(x => x.UploadAsync(_projectId, It.Is<ProjectDocumentUploadRequest>(r =>
+                r.Category == ProjectDocumentCategory.ConstructionPreparation), Site, true, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new ProjectDocumentResponse { Id = 9 });
+
+        var export = await new RfiRegisterExportService(_db, documents.Object).ExportAsync(_projectId, Site, default);
+
+        using var workbook = new XLWorkbook(new MemoryStream(export.Content));
+        Assert.Equal("Phòng Thiết kế (chờ TBP Trưởng phòng TK phân người)", workbook.Worksheet(1).Cell(7, 6).GetString());
+        Assert.Equal(9, export.DocumentId);
     }
 
     private static RfiCreateRequest Draft(int responder) => new()
