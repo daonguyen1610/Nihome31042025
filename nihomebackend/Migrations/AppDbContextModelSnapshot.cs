@@ -10054,6 +10054,121 @@ namespace nihomebackend.Migrations
                     b.ToTable("registration_otp", (string)null);
                 });
 
+            modelBuilder.Entity("NihomeBackend.Models.Rfi", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime?>("AnsweredAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("AssignedToUserId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("ClosedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("IssuerReference")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("IssuingUnit")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<int>("Number")
+                        .HasColumnType("int");
+
+                    b.Property<int>("OperationalProjectId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("RequestedByUserId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("RequiredBy")
+                        .HasColumnType("datetime2");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("Subject")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("WorkItem")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("RequestedByUserId");
+
+                    b.HasIndex("AssignedToUserId", "Status");
+
+                    b.HasIndex("OperationalProjectId", "Number")
+                        .IsUnique();
+
+                    b.HasIndex("OperationalProjectId", "Status", "RequiredBy");
+
+                    b.ToTable("rfis", (string)null);
+                });
+
+            modelBuilder.Entity("NihomeBackend.Models.RfiEntry", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<int>("RfiId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Text")
+                        .IsRequired()
+                        .HasMaxLength(4000)
+                        .HasColumnType("nvarchar(4000)");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("RfiId");
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("rfi_entries", (string)null);
+                });
+
             modelBuilder.Entity("NihomeBackend.Models.Rfq", b =>
                 {
                     b.Property<int>("Id")
@@ -15963,6 +16078,52 @@ namespace nihomebackend.Migrations
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("NihomeBackend.Models.Rfi", b =>
+                {
+                    b.HasOne("NihomeBackend.Models.ApplicationUser", "AssignedTo")
+                        .WithMany()
+                        .HasForeignKey("AssignedToUserId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("NihomeBackend.Models.OperationalProject", "OperationalProject")
+                        .WithMany()
+                        .HasForeignKey("OperationalProjectId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("NihomeBackend.Models.ApplicationUser", "RequestedBy")
+                        .WithMany()
+                        .HasForeignKey("RequestedByUserId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.Navigation("AssignedTo");
+
+                    b.Navigation("OperationalProject");
+
+                    b.Navigation("RequestedBy");
+                });
+
+            modelBuilder.Entity("NihomeBackend.Models.RfiEntry", b =>
+                {
+                    b.HasOne("NihomeBackend.Models.Rfi", "Rfi")
+                        .WithMany("Entries")
+                        .HasForeignKey("RfiId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("NihomeBackend.Models.ApplicationUser", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.Navigation("Rfi");
+
+                    b.Navigation("User");
+                });
+
             modelBuilder.Entity("NihomeBackend.Models.Rfq", b =>
                 {
                     b.HasOne("NihomeBackend.Models.ApplicationUser", "AwardedBy")
@@ -17250,6 +17411,11 @@ namespace nihomebackend.Migrations
                     b.Navigation("BaselinePermissions");
 
                     b.Navigation("Roles");
+                });
+
+            modelBuilder.Entity("NihomeBackend.Models.Rfi", b =>
+                {
+                    b.Navigation("Entries");
                 });
 
             modelBuilder.Entity("NihomeBackend.Models.Rfq", b =>

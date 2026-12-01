@@ -148,6 +148,11 @@ const VariationOrdersPage = lazyWithReload(() =>
     default: module.VariationOrdersPage,
   })),
 );
+const RfisPage = lazyWithReload(() =>
+  import("./pages/admin/construction/RfisPage").then((module) => ({
+    default: module.RfisPage,
+  })),
+);
 const CmAreaPage = lazyWithReload(() =>
   import("./pages/admin/construction/CmAreaPage").then((module) => ({
     default: module.CmAreaPage,
@@ -549,6 +554,7 @@ const App = () => (
                           path="/admin/construction/variation-orders"
                           element={<VariationOrdersPage />}
                         />
+                        <Route path="/admin/construction/rfis" element={<RfisPage />} />
                       </Route>
                       <Route
                         element={

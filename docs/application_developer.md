@@ -2436,6 +2436,21 @@ Menu Thi công chia theo vai trò; mỗi màn thuộc đúng một mục menu.
 
 ### 13.2 Phần đã triển khai
 
+**RFI (PH-08, sổ TC-M16).** Route `/api/operational-projects/{projectId}/construction/rfis`
+(và `/api/v1`), dịch vụ `IRfiService`:
+
+| Method/path | Permission | Mục đích |
+|---|---|---|
+| `GET /`, `GET /{id}`, `GET /responders` | `construction.rfis.view` | Sổ RFI (cờ `Overdue` khi `Open` và `RequiredBy` trước hôm nay theo múi giờ ADMIN); người trả lời được chọn = thành viên dự án đang hoạt động và PM |
+| `POST /` | `…create` (PM, CHT, QA/QC công trường, QS) | Lập RFI, `Number` kế tiếp theo dự án, người thực hiện khác người lập |
+| `POST /{id}/answer` | `…view` và đúng `AssignedToUserId` | `Open → Answered`, ghi `AnsweredAt` |
+| `POST /{id}/follow-up`, `/close` | `…create` và đúng người lập | Hỏi lại (`Answered → Open`) hoặc đóng (`Answered → Closed`) |
+
+Thiết kế (DESIGN, DESIGN_LEAD, DESIGN_MANAGER, KTS, kỹ sư MEP/kết cấu) có `view` để trả lời.
+Mỗi lần hỏi/đáp là một `RfiEntry` (`Question`, `Answer`, `FollowUp`). Thông báo InApp
+`construction.rfi.assigned` (lập, hỏi lại → người thực hiện) và `construction.rfi.answered`
+(trả lời → người lập); lỗi gửi thông báo chỉ ghi log, không huỷ thao tác.
+
 **Phát sinh công trường (VO, PH-05 / M-10).** Route
 `/api/operational-projects/{projectId}/construction/variation-orders` (và `/api/v1`), dịch vụ
 `IVariationOrderService`:

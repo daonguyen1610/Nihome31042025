@@ -57,6 +57,7 @@ import {
   FileCheck2,
   CircleDollarSign,
   FileDiff,
+  MessageCircleQuestion,
   MonitorCheck,
   Search,
 } from "lucide-react";
@@ -427,6 +428,12 @@ const AdminLayout = ({ children }: { children: ReactNode }) => {
             label: t("nav.variationOrders"),
             icon: FileDiff,
             permission: ADMIN_PERMS.variationOrders,
+          },
+          {
+            to: "/admin/construction/rfis",
+            label: t("nav.rfis"),
+            icon: MessageCircleQuestion,
+            permission: ADMIN_PERMS.rfis,
           },
         ],
       },

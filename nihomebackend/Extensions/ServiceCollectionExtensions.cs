@@ -202,6 +202,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IDepartmentWorkPackageService, DepartmentWorkPackageService>();
         services.AddScoped<ITenderPlanningService, TenderPlanningService>();
         services.AddScoped<IVariationOrderService, VariationOrderService>();
+        services.AddScoped<IRfiService, RfiService>();
         services.AddScoped<MyWorkService>();
         services.AddScoped<DailyWorkReportService>();
         services.AddScoped<WorkTaskAttachmentService>();

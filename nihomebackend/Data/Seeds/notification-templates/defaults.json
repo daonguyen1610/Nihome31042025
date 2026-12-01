@@ -157,6 +157,8 @@
     {"code": "procurement.rfq.overdue", "module": "procurement.rfqs", "channel": "InApp", "adminDescription": "Notify RFQ owner and project manager: overdue"},
     {"code": "crm.contract.milestone-due", "module": "crm.contracts", "channel": "InApp", "adminDescription": "Notify the contract owner and responsible accountant once when an upstream collection milestone reaches its due date."},
     {"code": "crm.contract.milestone-opened-by-design", "module": "crm.contracts", "channel": "InApp", "adminDescription": "Notify the contract owner and responsible accountant when the signed BB-02 design acceptance opens a customer collection milestone (M-05)."},
+    {"code": "construction.rfi.assigned", "module": "construction.rfis", "channel": "InApp", "adminDescription": "Notify the named responder when an RFI (PH-08) is raised or asked again."},
+    {"code": "construction.rfi.answered", "module": "construction.rfis", "channel": "InApp", "adminDescription": "Notify the RFI requester when the responder answers."},
     {
       "code": "procurement.material-alert.detected",
       "module": "procurement.material-alerts",

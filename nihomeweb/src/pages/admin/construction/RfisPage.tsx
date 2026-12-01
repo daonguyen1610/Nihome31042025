@@ -1,0 +1,441 @@
+import { FormEvent, useCallback, useEffect, useState } from "react";
+import { useSearchParams } from "react-router-dom";
+import { Plus } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { PageEmpty, PageError, PageLoading } from "@/components/PageState";
+import { useToast } from "@/hooks/use-toast";
+import { useUiError } from "@/hooks/useUiError";
+import { usePermissions } from "@/hooks/usePermissions";
+import { ADMIN_PERMS } from "@/lib/adminPermissions";
+import { formatDate, formatDateTime, todayIsoDate } from "@/lib/displaySettings";
+import { useI18n } from "@/lib/i18n";
+import { rowAction } from "@/lib/utils";
+import { useAppSelector } from "@/store";
+import { rfisApi, type Rfi, type RfiDraft, type RfiResponder } from "@/services/rfisApi";
+import { ConstructionWorkspaceShell } from "./ConstructionWorkspaceShell";
+
+const selectClass =
+  "flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+
+const STATUS_TONE: Record<Rfi["status"], string> = {
+  Open: "border-info/40 text-info-strong",
+  Answered: "border-warning/40 text-warning-strong",
+  Closed: "border-success/40 text-success-strong",
+};
+
+/** Yêu cầu cung cấp thông tin (RFI, NICON PH-08): the TC-M16 register of a project. */
+export function RfisPage() {
+  const { t } = useI18n();
+  return (
+    <ConstructionWorkspaceShell
+      title={t("rfis.title")}
+      description={t("rfis.description")}
+      testId="rfis-page"
+      touchFriendly
+    >
+      {({ projectId }) => <RfisPanel key={projectId} projectId={projectId} />}
+    </ConstructionWorkspaceShell>
+  );
+}
+
+function RfisPanel({ projectId }: { projectId: number }) {
+  const { t, lang } = useI18n();
+  const uiError = useUiError();
+  const { toast } = useToast();
+  const { has } = usePermissions();
+  const userId = useAppSelector((s) => s.auth.user?.userId ?? null);
+  const [params] = useSearchParams();
+  const [items, setItems] = useState<Rfi[]>([]);
+  const [responders, setResponders] = useState<RfiResponder[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [selectedId, setSelectedId] = useState<number | null>(Number(params.get("rfiId")) || null);
+  const [creating, setCreating] = useState(false);
+  const [reply, setReply] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const canCreate = has(ADMIN_PERMS.rfisCreate);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const [list, people] = await Promise.all([
+        rfisApi.list(projectId),
+        rfisApi.responders(projectId),
+      ]);
+      setItems(list.data);
+      setResponders(people.data);
+    } catch (cause) {
+      setError(uiError(cause));
+    } finally {
+      setLoading(false);
+    }
+  }, [projectId, uiError]);
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  async function run(action: () => Promise<{ data: Rfi }>, message: string) {
+    setBusy(true);
+    setActionError(null);
+    try {
+      const { data } = await action();
+      setItems((rows) =>
+        rows.some((x) => x.id === data.id)
+          ? rows.map((x) => (x.id === data.id ? data : x))
+          : [data, ...rows],
+      );
+      setSelectedId(data.id);
+      setReply("");
+      toast({ title: message });
+      return true;
+    } catch (cause) {
+      setActionError(uiError(cause));
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (loading) return <PageLoading />;
+  if (error) return <PageError message={error} onRetry={() => void load()} />;
+
+  const selected = items.find((x) => x.id === selectedId) ?? null;
+  const isResponder = selected?.assignedToUserId === userId;
+  const isRequester = selected?.requestedByUserId === userId;
+  return (
+    <div className="space-y-4" data-testid="rfis">
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+        <p className="text-sm text-muted-foreground">{t("rfis.flow")}</p>
+        {canCreate ? (
+          <Button onClick={() => setCreating(true)} disabled={busy}>
+            <Plus className="mr-2 h-4 w-4" />
+            {t("rfis.new")}
+          </Button>
+        ) : null}
+      </div>
+      {actionError ? (
+        <p role="alert" className="text-sm text-danger-strong">
+          {actionError}
+        </p>
+      ) : null}
+      {items.length === 0 ? (
+        <PageEmpty message={t("rfis.empty")} />
+      ) : (
+        <div className="overflow-x-auto rounded-lg border">
+          <table className="w-full text-sm">
+            <thead className="bg-muted/40 text-left text-xs uppercase text-muted-foreground">
+              <tr>
+                <th className="p-3">{t("rfis.code")}</th>
+                <th className="p-3">{t("rfis.field.issuingUnit")}</th>
+                <th className="p-3">{t("rfis.field.workItem")}</th>
+                <th className="p-3">{t("rfis.field.assignedTo")}</th>
+                <th className="p-3">{t("rfis.issuedOn")}</th>
+                <th className="p-3">{t("rfis.field.requiredBy")}</th>
+                <th className="p-3">{t("rfis.answeredOn")}</th>
+                <th className="p-3">{t("rfis.statusLabel")}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {items.map((item) => (
+                <tr
+                  key={item.id}
+                  className={`cursor-pointer border-t hover:bg-muted/30 ${item.id === selectedId ? "bg-muted/40" : ""}`}
+                  {...rowAction(() => setSelectedId(item.id))}
+                >
+                  <td className="p-3 font-medium">{item.code}</td>
+                  <td className="p-3">
+                    {item.issuingUnit}
+                    {item.issuerReference ? (
+                      <span className="block text-xs text-muted-foreground">
+                        {item.issuerReference}
+                      </span>
+                    ) : null}
+                  </td>
+                  <td className="p-3">
+                    <span className="block">{item.workItem}</span>
+                    <span className="block text-xs text-muted-foreground">{item.subject}</span>
+                  </td>
+                  <td className="p-3">{item.assignedToName}</td>
+                  <td className="p-3">{formatDate(item.createdAt, lang)}</td>
+                  <td className={`p-3 ${item.overdue ? "font-semibold text-danger-strong" : ""}`}>
+                    {formatDate(item.requiredBy, lang, { timeZone: "UTC" })}
+                    {item.overdue ? (
+                      <span className="block text-xs">{t("rfis.overdue")}</span>
+                    ) : null}
+                  </td>
+                  <td className="p-3">
+                    {item.answeredAt ? formatDate(item.answeredAt, lang) : "—"}
+                  </td>
+                  <td className="p-3">
+                    <Badge variant="outline" className={STATUS_TONE[item.status]}>
+                      {t(`rfis.status.${item.status}`)}
+                    </Badge>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {selected ? (
+        <section className="space-y-3 rounded-lg border p-4" data-testid="rfi-detail">
+          <div className="flex flex-wrap items-start justify-between gap-2">
+            <div>
+              <h2 className="text-base font-semibold">
+                {selected.code} · {selected.subject}
+              </h2>
+              <p className="text-sm text-muted-foreground">
+                {t("rfis.detailMeta", {
+                  requester: selected.requestedByName,
+                  responder: selected.assignedToName,
+                })}
+              </p>
+            </div>
+            <Badge variant="outline" className={STATUS_TONE[selected.status]}>
+              {t(`rfis.status.${selected.status}`)}
+            </Badge>
+          </div>
+          <ol className="space-y-2">
+            {selected.entries.map((entry) => (
+              <li
+                key={entry.id}
+                className={`rounded-md border p-3 text-sm ${entry.kind === "Answer" ? "border-success/30 bg-success-soft" : ""}`}
+              >
+                <p className="mb-1 text-xs text-muted-foreground">
+                  {t(`rfis.entry.${entry.kind}`)} · {entry.userName} ·{" "}
+                  {formatDateTime(entry.createdAt, lang)}
+                </p>
+                <p className="whitespace-pre-wrap">{entry.text}</p>
+              </li>
+            ))}
+          </ol>
+          {(selected.status === "Open" && isResponder) ||
+          (selected.status === "Answered" && isRequester && canCreate) ? (
+            <div className="space-y-2">
+              <Label htmlFor="rfi-reply">
+                {selected.status === "Open" ? t("rfis.answer") : t("rfis.followUp")}
+              </Label>
+              <Textarea
+                id="rfi-reply"
+                value={reply}
+                maxLength={4000}
+                onChange={(e) => setReply(e.target.value)}
+              />
+              <div className="flex flex-wrap gap-2">
+                {selected.status === "Open" ? (
+                  <Button
+                    disabled={busy || !reply.trim()}
+                    onClick={() =>
+                      void run(
+                        () => rfisApi.answer(projectId, selected.id, reply, selected.rowVersion),
+                        t("rfis.answered"),
+                      )
+                    }
+                  >
+                    {t("rfis.sendAnswer")}
+                  </Button>
+                ) : (
+                  <>
+                    <Button
+                      disabled={busy}
+                      onClick={() =>
+                        void run(
+                          () => rfisApi.close(projectId, selected.id, selected.rowVersion),
+                          t("rfis.closed"),
+                        )
+                      }
+                    >
+                      {t("rfis.close")}
+                    </Button>
+                    <Button
+                      variant="outline"
+                      disabled={busy || !reply.trim()}
+                      onClick={() =>
+                        void run(
+                          () =>
+                            rfisApi.followUp(projectId, selected.id, reply, selected.rowVersion),
+                          t("rfis.followedUp"),
+                        )
+                      }
+                    >
+                      {t("rfis.sendFollowUp")}
+                    </Button>
+                  </>
+                )}
+              </div>
+            </div>
+          ) : null}
+        </section>
+      ) : null}
+
+      {creating ? (
+        <RfiForm
+          responders={responders.filter((x) => x.userId !== userId)}
+          busy={busy}
+          error={actionError}
+          onClose={() => setCreating(false)}
+          onSave={async (draft) => {
+            if (await run(() => rfisApi.create(projectId, draft), t("rfis.saved")))
+              setCreating(false);
+          }}
+        />
+      ) : null}
+    </div>
+  );
+}
+
+function RfiForm({
+  responders,
+  busy,
+  error,
+  onClose,
+  onSave,
+}: {
+  responders: RfiResponder[];
+  busy: boolean;
+  error: string | null;
+  onClose: () => void;
+  onSave: (draft: RfiDraft) => void;
+}) {
+  const { t } = useI18n();
+  const [draft, setDraft] = useState<RfiDraft>({
+    issuingUnit: "NICON",
+    issuerReference: "",
+    workItem: "",
+    subject: "",
+    question: "",
+    requiredBy: todayIsoDate(),
+    assignedToUserId: responders[0]?.userId ?? 0,
+  });
+  const [localError, setLocalError] = useState<string | null>(null);
+  const set = (patch: Partial<RfiDraft>) => setDraft((x) => ({ ...x, ...patch }));
+
+  function submit(event: FormEvent) {
+    event.preventDefault();
+    if (
+      !draft.issuingUnit.trim() ||
+      !draft.workItem.trim() ||
+      !draft.subject.trim() ||
+      !draft.question.trim() ||
+      !draft.requiredBy ||
+      !draft.assignedToUserId
+    ) {
+      setLocalError(t("rfis.validation.required"));
+      return;
+    }
+    setLocalError(null);
+    onSave({ ...draft, requiredBy: `${draft.requiredBy}T00:00:00Z` });
+  }
+
+  return (
+    <Dialog open onOpenChange={(open) => !open && onClose()}>
+      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
+        <DialogHeader>
+          <DialogTitle>{t("rfis.new")}</DialogTitle>
+        </DialogHeader>
+        <form onSubmit={submit} className="space-y-3">
+          {localError || error ? (
+            <p role="alert" className="text-sm text-danger-strong">
+              {localError ?? error}
+            </p>
+          ) : null}
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div className="space-y-1.5">
+              <Label htmlFor="rfi-issuing-unit">{t("rfis.field.issuingUnit")}</Label>
+              <Input
+                id="rfi-issuing-unit"
+                value={draft.issuingUnit}
+                maxLength={200}
+                onChange={(e) => set({ issuingUnit: e.target.value })}
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="rfi-issuer-reference">{t("rfis.field.issuerReference")}</Label>
+              <Input
+                id="rfi-issuer-reference"
+                value={draft.issuerReference}
+                maxLength={100}
+                onChange={(e) => set({ issuerReference: e.target.value })}
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="rfi-work-item">{t("rfis.field.workItem")}</Label>
+              <Input
+                id="rfi-work-item"
+                value={draft.workItem}
+                maxLength={300}
+                onChange={(e) => set({ workItem: e.target.value })}
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="rfi-subject">{t("rfis.field.subject")}</Label>
+              <Input
+                id="rfi-subject"
+                value={draft.subject}
+                maxLength={300}
+                onChange={(e) => set({ subject: e.target.value })}
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="rfi-assigned-to">{t("rfis.field.assignedTo")}</Label>
+              <select
+                id="rfi-assigned-to"
+                className={selectClass}
+                value={draft.assignedToUserId || ""}
+                onChange={(e) => set({ assignedToUserId: Number(e.target.value) })}
+              >
+                <option value="">{t("rfis.choose")}</option>
+                {responders.map((person) => (
+                  <option key={person.userId} value={person.userId}>
+                    {person.position ? `${person.name} · ${person.position}` : person.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="rfi-required-by">{t("rfis.field.requiredBy")}</Label>
+              <Input
+                id="rfi-required-by"
+                type="date"
+                min={todayIsoDate()}
+                value={draft.requiredBy}
+                onChange={(e) => set({ requiredBy: e.target.value })}
+              />
+            </div>
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="rfi-question">{t("rfis.field.question")}</Label>
+            <Textarea
+              id="rfi-question"
+              value={draft.question}
+              maxLength={4000}
+              onChange={(e) => set({ question: e.target.value })}
+            />
+          </div>
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={onClose}>
+              {t("common.cancel")}
+            </Button>
+            <Button type="submit" disabled={busy}>
+              {t("common.save")}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}

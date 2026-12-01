@@ -167,6 +167,8 @@ export const ADMIN_PERMS = {
   variationOrdersReview: "construction.variation-orders.cm-review",
   variationOrdersApprove: "construction.variation-orders.approve",
   variationOrdersApproveOverLimit: "construction.variation-orders.approve-over-limit",
+  rfis: "construction.rfis.view",
+  rfisCreate: "construction.rfis.create",
   recruitment: "recruitment.applications.view",
   recruitmentPositions: "recruitment.positions.view",
   recruitmentOptions: "recruitment.options.view",
