@@ -226,10 +226,10 @@
   {
     "key": "variationOrders.approvedResult",
     "category": "variationOrders",
-    "vi": "Đã tạo BOQ #{revision} và phụ lục hợp đồng {contract}. Yêu cầu vật tư dùng hạn mức BOQ mới.",
-    "en": "BOQ #{revision} and an appendix to contract {contract} were created. Material requests now use the new BOQ limit.",
-    "zh": "已生成BOQ #{revision}及合同{contract}的附录。物资申请改用新的BOQ限额。",
-    "ja": "BOQ #{revision}と契約{contract}の付属書を作成しました。資材申請は新しいBOQ上限を使います。"
+    "vi": "Đã tạo BOQ #{revision}. Phụ lục hợp đồng {contract}: {status}. Phụ lục chỉ cộng vào giá trị hợp đồng khi được duyệt theo luồng hợp đồng.",
+    "en": "BOQ #{revision} was created. Appendix to contract {contract}: {status}. It counts in the contract value only once approved through the contract flow.",
+    "zh": "已生成BOQ #{revision}。合同{contract}的附录：{status}。附录须经合同流程批准后才计入合同金额。",
+    "ja": "BOQ #{revision}を作成しました。契約{contract}の付属書：{status}。契約の承認フローで承認されてから契約金額に加算されます。"
   },
   {
     "key": "variationOrders.line.item",
@@ -558,5 +558,61 @@
     "en": "The Board approves VOs worth more than limit B.",
     "zh": "董事会批准超过限额B的变更单。",
     "ja": "役員会が限度額B超過のVOを承認します。"
+  },
+  {
+    "key": "variationOrders.approvedInternal",
+    "category": "variationOrders",
+    "vi": "Đã tạo BOQ #{revision}. Phát sinh nội bộ, không đổi giá với CĐT nên không lập phụ lục hợp đồng.",
+    "en": "BOQ #{revision} was created. This is an internal change with no price change for the client, so no contract appendix.",
+    "zh": "已生成BOQ #{revision}。此为内部变更，不改变对业主的价格，因此不生成合同附录。",
+    "ja": "BOQ #{revision}を作成しました。施主への価格変更がない社内変更のため、契約付属書は作成しません。"
+  },
+  {
+    "key": "variationOrders.field.changesContractPrice",
+    "category": "variationOrders",
+    "vi": "Thay đổi giá với CĐT (lập phụ lục hợp đồng)",
+    "en": "Changes the price with the client (contract appendix)",
+    "zh": "改变对业主的价格（生成合同附录）",
+    "ja": "施主への価格を変更（契約付属書を作成）"
+  },
+  {
+    "key": "variationOrders.field.changesContractPriceHelp",
+    "category": "variationOrders",
+    "vi": "Bỏ chọn khi phát sinh do sai sót thiết kế, sai BOQ đấu thầu hoặc điều kiện hiện trường: vẫn cập nhật BOQ nhưng không lập phụ lục (QT-05 bước 10).",
+    "en": "Clear it for design errors, tender BOQ errors or site conditions: the BOQ is still updated but no appendix is made (QT-05 step 10).",
+    "zh": "因设计错误、投标BOQ错误或现场条件引起时请取消勾选：仍更新BOQ，但不生成附录（QT-05第10步）。",
+    "ja": "設計ミス、入札BOQの誤り、現場条件による場合は外してください。BOQは更新しますが付属書は作成しません（QT-05 手順10）。"
+  },
+  {
+    "key": "variationOrders.appendixStatus.Draft",
+    "category": "variationOrders",
+    "vi": "nháp",
+    "en": "draft",
+    "zh": "草稿",
+    "ja": "下書き"
+  },
+  {
+    "key": "variationOrders.appendixStatus.Submitted",
+    "category": "variationOrders",
+    "vi": "chờ duyệt theo luồng hợp đồng",
+    "en": "waiting for contract approval",
+    "zh": "待合同流程批准",
+    "ja": "契約承認待ち"
+  },
+  {
+    "key": "variationOrders.appendixStatus.Approved",
+    "category": "variationOrders",
+    "vi": "đã duyệt",
+    "en": "approved",
+    "zh": "已批准",
+    "ja": "承認済み"
+  },
+  {
+    "key": "variationOrders.appendixStatus.Rejected",
+    "category": "variationOrders",
+    "vi": "bị từ chối",
+    "en": "rejected",
+    "zh": "已拒绝",
+    "ja": "却下"
   }
 ]

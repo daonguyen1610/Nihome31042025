@@ -1138,10 +1138,10 @@ VO lập ở hợp đồng là phụ lục thương mại; VO phát sinh từ c�
 
 **Phát sinh từ công trường (PH-05).** Mở **Thi công → Phát sinh (VO)**, chọn dự án. Theo ma trận phê duyệt NICON:
 
-1. CHT hoặc QS bấm **Lập phát sinh**, chọn hợp đồng khách hàng đã ký, ghi tiêu đề, lý do và các dòng: tăng/giảm khối lượng của dòng BOQ đang duyệt (đơn giá mặc định là đơn giá BOQ) hoặc thêm hạng mục mới (mã, mô tả, đơn vị, đơn giá). Không giảm được một hạng mục xuống dưới khối lượng đã yêu cầu vật tư. Bấm **Gửi Phòng CM**.
+1. CHT hoặc QS bấm **Lập phát sinh**, chọn hợp đồng khách hàng đã ký, ghi tiêu đề, lý do và các dòng: tăng/giảm khối lượng của dòng BOQ đang duyệt (đơn giá mặc định là đơn giá BOQ) hoặc thêm hạng mục mới (mã, mô tả, đơn vị, đơn giá). Không giảm được một hạng mục xuống dưới khối lượng đã yêu cầu vật tư. Giữ ô **Thay đổi giá với CĐT** khi CĐT trả tiền phần phát sinh; bỏ chọn khi phát sinh do sai sót thiết kế, sai BOQ đấu thầu hay điều kiện hiện trường. Bấm **Gửi Phòng CM**.
 2. Phòng CM bấm **Đạt, chuyển phê duyệt** hoặc **Trả lại** (bắt buộc ghi lý do). Khi Phòng CM chuyển, hệ thống so giá trị VO (trước VAT) với **hạn mức B**: không vượt thì PM duyệt, vượt thì BGĐ duyệt.
 3. PM hoặc BGĐ bấm **Phê duyệt** hoặc **Trả lại** (có lý do). Người lập và người kiểm tra không tự duyệt được. VO bị trả lại được người lập sửa rồi gửi lại.
-4. Khi duyệt, hệ thống tạo phụ lục hợp đồng (đã duyệt, cộng vào giá trị hiện tại) và một phiên bản BOQ mới đã duyệt = BOQ cũ + phát sinh. Yêu cầu vật tư từ đó dùng hạn mức của BOQ mới, nên phần vượt BOQ đang bị chặn được mở. Khối lượng đã yêu cầu trên BOQ cũ vẫn được tính cho cùng hạng mục.
+4. Khi duyệt, hệ thống tạo một phiên bản BOQ mới đã duyệt = BOQ cũ + phát sinh. Nếu VO đổi giá với CĐT, hệ thống tạo thêm phụ lục hợp đồng ở trạng thái **Đã gửi duyệt** (QT-05 bước 10). Người duyệt hợp đồng duyệt phụ lục ở trang hợp đồng, và chỉ khi đó phụ lục mới cộng vào giá trị hiện tại. VO nội bộ không có phụ lục. Yêu cầu vật tư từ đó dùng hạn mức của BOQ mới, nên phần vượt BOQ đang bị chặn được mở. Khối lượng đã yêu cầu trên BOQ cũ vẫn được tính cho cùng hạng mục.
 
 Hạn mức B do BGĐ quyết định và ADMIN nhập ở **Cấu hình → Hạn mức duyệt phát sinh (B)** (VND, trước VAT). Chưa nhập thì mọi VO do BGĐ duyệt. Nếu BOQ đã có phiên bản mới sau khi lập VO, người duyệt trả lại để người lập cập nhật.
 

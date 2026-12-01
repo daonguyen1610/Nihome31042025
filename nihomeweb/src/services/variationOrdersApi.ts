@@ -46,6 +46,9 @@ export interface VariationOrder {
   updatedAt: string;
   rowVersion: string;
   lines: VariationOrderLine[];
+  /** QT-05 step 10: the client pays, so approval sends a contract appendix for approval. */
+  changesContractPrice: boolean;
+  contractAppendixStatus: "Draft" | "Submitted" | "Approved" | "Rejected" | null;
 }
 
 export interface VariationOrderReferences {
@@ -77,6 +80,7 @@ export interface VariationOrderDraft {
   contractId: number;
   title: string;
   reason: string;
+  changesContractPrice: boolean;
   lines: VariationOrderLineDraft[];
   rowVersion?: string;
 }

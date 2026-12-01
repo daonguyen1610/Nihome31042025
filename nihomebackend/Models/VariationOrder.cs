@@ -3,8 +3,9 @@ namespace NihomeBackend.Models;
 /// <summary>
 /// Phát sinh (VO, NICON PH-05 / M-10): a change against the signed contract or design raised on
 /// site. CHT/QS prepare it on the current approved BOQ, Phòng CM checks it, then the PM approves
-/// when its value is within limit B (Cấu hình) and BGĐ above it. Approval creates the contract
-/// appendix and a new approved BOQ revision, which lifts the BOQ limit that blocks material requests.
+/// when its value is within limit B (Cấu hình) and BGĐ above it. Approval creates a new approved BOQ
+/// revision, which lifts the BOQ limit that blocks material requests, and, when the client pays,
+/// a contract appendix sent for contract approval.
 /// </summary>
 public sealed class VariationOrder : IConcurrencyTracked
 {
@@ -18,6 +19,12 @@ public sealed class VariationOrder : IConcurrencyTracked
     public int Number { get; set; }
     public string Title { get; set; } = string.Empty;
     public string Reason { get; set; } = string.Empty;
+    /// <summary>
+    /// QT-05 step 10: only a VO that changes the price with the client gets a contract appendix,
+    /// which then follows the contract approval. Internal causes (design or tender BOQ errors,
+    /// site conditions) still update the BOQ but not the contract.
+    /// </summary>
+    public bool ChangesContractPrice { get; set; } = true;
     public VariationOrderStatus Status { get; set; } = VariationOrderStatus.Draft;
     /// <summary>Approved BOQ revision the quantities change; approval is refused once a newer one exists.</summary>
     public int SourceBoqRevisionId { get; set; }

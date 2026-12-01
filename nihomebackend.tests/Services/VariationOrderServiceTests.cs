@@ -46,7 +46,7 @@ public sealed class VariationOrderServiceTests : IDisposable
 
         Assert.Equal("Approved", vo.Status);
         var appendix = await _db.ContractAppendices.SingleAsync(x => x.Id == vo.ContractAppendixId);
-        Assert.Equal(ContractAppendixStatus.Approved, appendix.Status);
+        Assert.Equal(ContractAppendixStatus.Submitted, appendix.Status);
         Assert.Equal(vo.TotalAmount, appendix.ValueDelta);
         var revision = await _db.ProjectBoqRevisions.Include(x => x.Lines).SingleAsync(x => x.Id == vo.ResultBoqRevisionId);
         Assert.Equal(ProjectBoqRevisionStatus.Approved, revision.Status);
@@ -57,6 +57,27 @@ public sealed class VariationOrderServiceTests : IDisposable
         // The new revision is what material requests are now checked against.
         var references = await _sut.GetReferencesAsync(_projectId, default);
         Assert.Equal(revision.Id, references.BoqRevisionId);
+    }
+
+    [Fact]
+    public async Task InternalVo_UpdatesTheBoq_WithoutAContractAppendix()
+    {
+        // QT-05 step 10: a design or tender BOQ error is a cost to NICON, not a price change for the client.
+        await SetLimitAsync(100_000_000m);
+        var request = Draft(new VariationOrderLineRequest { ProjectBoqLineId = _concreteLineId, QuantityDelta = 3m });
+        request.ChangesContractPrice = false;
+        var vo = await _sut.CreateAsync(_projectId, request, Qs, default);
+        vo = (await _sut.SubmitAsync(_projectId, vo.Id, vo.RowVersion, Qs, default))!;
+        vo = (await _sut.CheckAsync(_projectId, vo.Id, Decision(true, vo.RowVersion), Cm, default))!;
+        vo = (await _sut.DecideAsync(_projectId, vo.Id, Decision(true, vo.RowVersion), Pm, default))!;
+
+        Assert.Equal("Approved", vo.Status);
+        Assert.False(vo.ChangesContractPrice);
+        Assert.Null(vo.ContractAppendixId);
+        Assert.Empty(await _db.ContractAppendices.ToListAsync());
+        var revision = await _db.ProjectBoqRevisions.Include(x => x.Lines).SingleAsync(x => x.Id == vo.ResultBoqRevisionId);
+        Assert.Null(revision.SourceContractAppendixId);
+        Assert.Equal(13m, revision.Lines.Single(x => x.ItemCode == "CONCRETE").ApprovedQuantity);
     }
 
     [Fact]

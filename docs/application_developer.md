@@ -2464,8 +2464,9 @@ Mỗi lần hỏi/đáp là một `RfiEntry` (`Question`, `Answer`, `FollowUp`).
 
 Trạng thái `Draft → Submitted → Checked → Approved`, trả lại ở bước kiểm tra/duyệt về `Returned`.
 Người lập không kiểm tra/duyệt; người kiểm tra không duyệt. Duyệt chạy trong một transaction:
-tạo `ContractAppendix` `Approved` (`ValueDelta = TotalAmount`, `VoNumber` kế tiếp của hợp đồng)
-và `ProjectBoqRevision` `Approved` mới (copy dòng của bản nguồn + delta, hạng mục mới vào sheet
+khi `ChangesContractPrice` (QT-05 bước 10: chỉ VO đổi giá với CĐT có phụ lục) tạo `ContractAppendix`
+`Submitted` (`ValueDelta = TotalAmount`, `VoNumber` kế tiếp của hợp đồng) để người duyệt hợp đồng
+duyệt như mọi phụ lục, chỉ `Approved` mới cộng vào giá trị hiện tại; luôn tạo `ProjectBoqRevision` `Approved` mới (copy dòng của bản nguồn + delta, hạng mục mới vào sheet
 `VO-nn`, `SourceContractAppendixId`, `UpstreamContractId`). Bản nguồn phải còn là BOQ hiện hành
 (Approved mới nhất theo `ApprovedAt`, cùng quy tắc MR), nếu không thì từ chối. Hạn mức B ở
 `SiteSettings.VariationOrderApprovalLimit` (`GET/PUT /api/site-settings/variation-order-limit`,

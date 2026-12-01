@@ -1,6 +1,7 @@
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import { FilePlus2, Plus, Trash2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -246,10 +247,17 @@ function VariationOrdersPanel({ projectId }: { projectId: number }) {
           ) : null}
           {selected.status === "Approved" ? (
             <p className="rounded-md border border-success/30 bg-success-soft p-2 text-sm text-success-strong">
-              {t("variationOrders.approvedResult", {
-                revision: selected.resultBoqRevisionNumber ?? "",
-                contract: selected.contractNumber,
-              })}
+              {selected.changesContractPrice
+                ? t("variationOrders.approvedResult", {
+                    revision: selected.resultBoqRevisionNumber ?? "",
+                    contract: selected.contractNumber,
+                    status: t(
+                      `variationOrders.appendixStatus.${selected.contractAppendixStatus ?? "Submitted"}`,
+                    ),
+                  })
+                : t("variationOrders.approvedInternal", {
+                    revision: selected.resultBoqRevisionNumber ?? "",
+                  })}
             </p>
           ) : null}
           <div className="overflow-x-auto">
@@ -472,6 +480,7 @@ function VariationOrderForm({
     contractId: number;
     title: string;
     reason: string;
+    changesContractPrice: boolean;
     lines: VariationOrderLineDraft[];
   }) => void;
 }) {
@@ -481,6 +490,9 @@ function VariationOrderForm({
   );
   const [title, setTitle] = useState(initial?.title ?? "");
   const [reason, setReason] = useState(initial?.reason ?? "");
+  const [changesContractPrice, setChangesContractPrice] = useState(
+    initial?.changesContractPrice ?? true,
+  );
   const [lines, setLines] = useState<LineState[]>(
     initial?.lines.map((line, index) => ({
       key: index,
@@ -529,6 +541,7 @@ function VariationOrderForm({
       contractId,
       title: title.trim(),
       reason: reason.trim(),
+      changesContractPrice,
       lines: lines.map((line) => ({
         projectBoqLineId: line.projectBoqLineId,
         itemCode: line.projectBoqLineId ? undefined : line.itemCode.trim(),
@@ -589,6 +602,18 @@ function VariationOrderForm({
               maxLength={4000}
               onChange={(e) => setReason(e.target.value)}
             />
+          </div>
+          <div className="space-y-1">
+            <label className="flex items-center gap-2 text-sm font-medium">
+              <Checkbox
+                checked={changesContractPrice}
+                onCheckedChange={(value) => setChangesContractPrice(!!value)}
+              />
+              {t("variationOrders.field.changesContractPrice")}
+            </label>
+            <p className="text-xs text-muted-foreground">
+              {t("variationOrders.field.changesContractPriceHelp")}
+            </p>
           </div>
           <div className="space-y-2">
             <div className="flex items-center justify-between">

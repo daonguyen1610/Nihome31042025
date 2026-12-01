@@ -200,30 +200,36 @@ public sealed class VariationOrderService(
         return limit;
     }
 
-    /// <summary>Appendix for the contract value, and the BOQ revision that becomes the new MR limit.</summary>
+    /// <summary>
+    /// The BOQ revision that becomes the new MR limit and, when the client pays, a contract appendix.
+    /// The appendix is only submitted: it counts in the contract value once contract approvers
+    /// approve it (QT-05 step 10, "ký theo luồng ký hợp đồng").
+    /// </summary>
     private async Task ApproveAsync(VariationOrder entity, int userId, DateTime now, CancellationToken ct)
     {
         var code = Code(entity.Number);
-        var voNumber = (await db.ContractAppendices.Where(x => x.ContractId == entity.ContractId)
-            .MaxAsync(x => (int?)x.VoNumber, ct) ?? 0) + 1;
-        var appendix = new ContractAppendix
+        ContractAppendix? appendix = null;
+        if (entity.ChangesContractPrice)
         {
-            ContractId = entity.ContractId,
-            VoNumber = voNumber,
-            Title = $"{code} · {entity.Title}",
-            Reason = entity.Reason,
-            ValueDelta = entity.TotalAmount,
-            Status = ContractAppendixStatus.Approved,
-            SubmittedAt = entity.SubmittedAt,
-            SubmittedByUserId = entity.PreparedByUserId,
-            DecidedAt = now,
-            DecidedByUserId = userId,
-            CreatedAt = now,
-            CreatedByUserId = userId,
-            UpdatedAt = now,
-            UpdatedByUserId = userId,
-        };
-        db.ContractAppendices.Add(appendix);
+            var voNumber = (await db.ContractAppendices.Where(x => x.ContractId == entity.ContractId)
+                .MaxAsync(x => (int?)x.VoNumber, ct) ?? 0) + 1;
+            appendix = new ContractAppendix
+            {
+                ContractId = entity.ContractId,
+                VoNumber = voNumber,
+                Title = $"{code} · {entity.Title}",
+                Reason = entity.Reason,
+                ValueDelta = entity.TotalAmount,
+                Status = ContractAppendixStatus.Submitted,
+                SubmittedAt = now,
+                SubmittedByUserId = userId,
+                CreatedAt = now,
+                CreatedByUserId = userId,
+                UpdatedAt = now,
+                UpdatedByUserId = userId,
+            };
+            db.ContractAppendices.Add(appendix);
+        }
 
         var source = await db.ProjectBoqRevisions.AsNoTracking().Include(x => x.Lines).Include(x => x.Sheets)
             .SingleAsync(x => x.Id == entity.SourceBoqRevisionId, ct);
@@ -367,6 +373,7 @@ public sealed class VariationOrderService(
             lines.Add(line);
         }
         entity.ContractId = request.ContractId;
+        entity.ChangesContractPrice = request.ChangesContractPrice;
         entity.Title = request.Title.Trim();
         entity.Reason = request.Reason.Trim();
         entity.Lines = lines;
@@ -399,6 +406,7 @@ public sealed class VariationOrderService(
 
     private IQueryable<VariationOrder> Query() => db.VariationOrders
         .Include(x => x.Contract).Include(x => x.SourceBoqRevision).Include(x => x.ResultBoqRevision)
+        .Include(x => x.ContractAppendix)
         .Include(x => x.PreparedBy).Include(x => x.CheckedBy).Include(x => x.ApprovedBy)
         .Include(x => x.Lines).ThenInclude(x => x.ProjectBoqLine);
 
@@ -453,7 +461,7 @@ public sealed class VariationOrderService(
             DateTime.SpecifyKind(x.UpdatedAt, DateTimeKind.Utc), CrmConcurrency.Encode(x.RowVersion),
             x.Lines.OrderBy(l => l.SortOrder).Select(l => new VariationOrderLineResponse(l.Id, l.ProjectBoqLineId,
                 l.ItemCode, l.Description, l.Unit, l.ProjectBoqLine?.ApprovedQuantity, l.QuantityDelta, l.UnitPrice, l.Amount))
-                .ToList())).ToList();
+                .ToList(), x.ChangesContractPrice, x.ContractAppendix?.Status.ToString())).ToList();
 
     private static string Code(int number) => $"VO-{number:00}";
     private static DateTime? Utc(DateTime? value) => value.HasValue ? DateTime.SpecifyKind(value.Value, DateTimeKind.Utc) : null;
