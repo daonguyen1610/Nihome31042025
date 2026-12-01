@@ -196,7 +196,7 @@ public sealed class RfqProcurementPipelineTests(NihomeWebApplicationFactory fact
         (await WithDbAsync(db => db.PaymentRequests.CountAsync(x => x.ContractId == contractId))).Should().Be(0);
         // Procurement owns the generated contract, but signing is delegated to
         // the existing contract manager role, which has manage + view.all.
-        await LoginAsync("SALES_MANAGER");
+        await LoginAsync("DEPT_HEAD:CRM");
         await UploadSignedContractScanAsync(contractId);
         var signed = await PostAsync($"/api/contracts/{contractId}/transition", new
         {
@@ -340,7 +340,7 @@ public sealed class RfqProcurementPipelineTests(NihomeWebApplicationFactory fact
     private async Task AssertAwardCommercialIntegrityAsync(Foundation fixture, JsonElement rfq,
         Contract contract, ContractLine line, int spareBoqLineId)
     {
-        await LoginAsync("SALES_MANAGER");
+        await LoginAsync("DEPT_HEAD:CRM");
         var contractPath = $"/api/contracts/{contract.Id}";
         using var beforeResponse = await Client.GetAsync(contractPath);
         beforeResponse.EnsureSuccessStatusCode();
@@ -464,7 +464,7 @@ public sealed class RfqProcurementPipelineTests(NihomeWebApplicationFactory fact
 
     private async Task<int> PrepareWonTenderEstimateAsync(Foundation fixture)
     {
-        await LoginAsync("SALES_MANAGER");
+        await LoginAsync("DEPT_HEAD:CRM");
         var opportunity = await PostAsync("/api/opportunities", new { name = "Factory tender opportunity", customerId = fixture.CustomerId, operationalProjectId = fixture.ProjectId });
         var tender = await PostAsync("/api/tenders", new { name = "Factory electrical installation tender", customerId = fixture.CustomerId, operationalProjectId = fixture.ProjectId, invitationReceivedAt = DateTime.UtcNow.AddDays(-1), invitationSource = "Customer portal", submissionDeadline = DateTime.UtcNow.AddDays(14) });
         var tenderPath = $"/api/tenders/{Id(tender)}";
@@ -483,7 +483,7 @@ public sealed class RfqProcurementPipelineTests(NihomeWebApplicationFactory fact
         await LoginAsync("SALE");
         await RejectAsync(estimatePath + "/approve", new { note = "Unauthorized estimate decision" }, HttpStatusCode.Forbidden);
         (await WithDbAsync(db => db.TenderEstimateRevisions.SingleAsync(x => x.Id == estimateId))).Status.Should().Be(TenderEstimateRevisionStatus.Submitted);
-        await LoginAsync("SALES_MANAGER");
+        await LoginAsync("DEPT_HEAD:CRM");
         await PostAsync(estimatePath + "/approve", new { note = "Approved scope and costing" });
         await CompleteTenderChecklistWithEvidenceAsync(Id(tender));
         await CreateCompletedTenderPlanAsync(fixture.ProjectId, Id(tender));
@@ -500,7 +500,7 @@ public sealed class RfqProcurementPipelineTests(NihomeWebApplicationFactory fact
             lines = new[] { new { itemCode = "CABLE-PIPELINE", description = "Factory power cable", unit = "m", approvedQuantity = 10m, budgetUnitPrice = 120m } },
         }, HttpStatusCode.BadRequest);
         (await WithDbAsync(db => db.ProjectBoqRevisions.CountAsync(x => x.OperationalProjectId == fixture.ProjectId))).Should().Be(0);
-        await LoginAsync("SALES_MANAGER");
+        await LoginAsync("DEPT_HEAD:CRM");
         tender = await PostAsync(tenderPath + "/mark-won", new { opportunityId = Id(opportunity), note = "Customer selected factory installation tender" });
         tender.GetProperty("status").GetString().Should().Be("Won");
         tender.GetProperty("wonOpportunityId").GetInt32().Should().Be(Id(opportunity));

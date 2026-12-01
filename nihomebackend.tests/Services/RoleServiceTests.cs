@@ -117,7 +117,8 @@ public class RoleServiceTests : IDisposable
         Assert.Equal(new[] { "CRM", "HR", "PROCUREMENT", "CONSTRUCTION", "DESIGN", "FINANCE" },
             groups.Select(group => group.Code));
         Assert.All(groups, group => Assert.NotEmpty(group.BaselinePermissions));
-        Assert.Equal(new[] { 2, 1, 3, 5, 6, 1 }, groups.Select(group => group.RoleCount));
+        // N-05: DEPT_HEAD has no group (one role for every department); QS is SITE_QS and TENDER_QS.
+        Assert.Equal(new[] { 1, 1, 2, 6, 4, 1 }, groups.Select(group => group.RoleCount));
     }
 
     // ---------- UpdateRole ----------

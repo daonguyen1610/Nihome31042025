@@ -260,7 +260,7 @@ public class ProjectBoqWorkbooksControllerTests(NihomeWebApplicationFactory fact
         Client.DefaultRequestHeaders.Authorization = null;
         (await Client.GetAsync($"{Base(projectId)}/boq-templates")).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
 
-        await LoginAsync("DESIGN");
+        await LoginAsync("ARCHITECT");
         (await PreviewAsync(projectId, bytes)).StatusCode.Should().Be(HttpStatusCode.Forbidden);
         (await ImportAsync(projectId, bytes, new string('0', 64))).StatusCode.Should().Be(HttpStatusCode.Forbidden);
     }
@@ -273,12 +273,12 @@ public class ProjectBoqWorkbooksControllerTests(NihomeWebApplicationFactory fact
         var projectId = await CreateProjectAsync();
         var bytes = Fill(await TemplateAsync(projectId), priced: true);
 
-        await LoginAsync("QS");
+        await LoginAsync("TENDER_QS");
         (await PreviewAsync(projectId, bytes)).StatusCode.Should().Be(HttpStatusCode.NotFound);
 
         await WithDbAsync(async db =>
         {
-            var qs = await db.Users.Where(user => user.PhoneNumber == TestDataSeeder.BusinessRolePhonesByCode["QS"])
+            var qs = await db.Users.Where(user => user.PhoneNumber == TestDataSeeder.BusinessRolePhonesByCode["TENDER_QS"])
                 .Select(user => user.Id).SingleAsync();
             db.OperationalProjectMembers.Add(new OperationalProjectMember
             {
@@ -324,7 +324,7 @@ public class ProjectBoqWorkbooksControllerTests(NihomeWebApplicationFactory fact
         var tender = await SubmitAndApproveAsync(projectId, await ImportOkAsync(projectId, Fill(await TemplateAsync(projectId), priced: true)));
         var id = tender.GetProperty("id").GetInt32();
 
-        await LoginAsync("QS");
+        await LoginAsync("SITE_QS");
         (await ConvertAsync(projectId, tender, contractId)).StatusCode.Should().Be(HttpStatusCode.Forbidden);
 
         await LoginAsync("PM");

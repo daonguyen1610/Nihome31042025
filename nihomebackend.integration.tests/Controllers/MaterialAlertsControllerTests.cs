@@ -187,7 +187,7 @@ public sealed class MaterialAlertsControllerTests : IntegrationTestBase
     public async Task Alerts_EnforcePermissionAndProjectScope()
     {
         var fixture = await CreateAlertFixtureAsync();
-        await LoginAsRoleAsync("DESIGN");
+        await LoginAsRoleAsync("ARCHITECT");
         (await Client.GetAsync($"/api/operational-projects/{fixture.ProjectId}/procurement/material-alerts"))
             .StatusCode.Should().Be(HttpStatusCode.Forbidden);
 

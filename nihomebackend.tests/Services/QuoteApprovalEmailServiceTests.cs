@@ -26,7 +26,7 @@ public sealed class QuoteApprovalEmailServiceTests : IDisposable
     [InlineData(false)]
     public async Task Worker_SendsCcOnlyWhileTeamMemberStillCanViewQuote(bool ownerCanView)
     {
-        var managerRole = new Role { Code = "PROCUREMENT_MANAGER", Name = "Head of Procurement" };
+        var managerRole = new Role { Code = "DEPT_HEAD", Name = "Trưởng bộ phận", RoleGroup = new RoleGroup { Code = "PROCUREMENT", LabelKey = "rbac.group.procurement" } };
         var owner = new ApplicationUser
         {
             Email = "sales@example.com",
@@ -267,7 +267,8 @@ public sealed class QuoteApprovalEmailServiceTests : IDisposable
 
     private async Task<(Quote Quote, ApplicationUser Owner, ApplicationUser Approver)> SeedPendingQuoteAsync()
     {
-        var managerRole = new Role { Code = RbacRoleCodes.ProcurementManager, Name = "Head of Procurement" };
+        // The head of Cung ứng (DEPT_HEAD of PROCUREMENT) approves when no workflow is set.
+        var managerRole = new Role { Code = RbacRoleCodes.DepartmentHead, Name = "Trưởng bộ phận", RoleGroup = new RoleGroup { Code = RoleGroupCodes.Procurement, LabelKey = "rbac.group.procurement" } };
         var owner = new ApplicationUser
         {
             Email = "sales@example.com",

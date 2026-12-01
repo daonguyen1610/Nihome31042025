@@ -16,9 +16,10 @@ public class PermissionCatalogExpansionTests
 
     [Theory]
     [InlineData("SALE")]
-    [InlineData("DESIGN")]
+    [InlineData("ARCHITECT")]
     [InlineData("PM")]
-    [InlineData("QS")]
+    [InlineData("SITE_QS")]
+    [InlineData("TENDER_QS")]
     [InlineData("PROCUREMENT")]
     [InlineData("ACCOUNTANT")]
     [InlineData("WAREHOUSE")]
@@ -43,9 +44,11 @@ public class PermissionCatalogExpansionTests
     }
 
     [Fact]
-    public void DesignCoversAllContentButNotProcessesManage()
+    public void HeadOfThietKeCoversAllContentButNotProcessesManage()
     {
-        var codes = Expand("DESIGN");
+        // N-05: website content stays with the head of Thiết kế (the former DESIGN_LEAD set).
+        var set = RbacSeedData.Default.RolePermissions["DEPT_HEAD"].Departments!["DESIGN"];
+        var codes = PermissionCatalog.ExpandPatterns(set.Patterns, AllCodes(), set.Deny);
         Assert.Contains("content.about.manage", codes);
         Assert.Contains("content.activities.manage", codes);
         Assert.Contains("content.news.manage", codes);
@@ -71,9 +74,9 @@ public class PermissionCatalogExpansionTests
     }
 
     [Fact]
-    public void QsIsReadOnlyOnProjectsAndProcesses()
+    public void TenderQsIsReadOnlyOnProjectsAndProcesses()
     {
-        var codes = Expand("QS");
+        var codes = Expand("TENDER_QS");
         Assert.Contains("content.projects.view", codes);
         Assert.Contains("processes.view", codes);
         Assert.DoesNotContain("content.projects.manage", codes);

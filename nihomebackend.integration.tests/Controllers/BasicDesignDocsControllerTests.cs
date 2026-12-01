@@ -37,7 +37,7 @@ public class BasicDesignDocsControllerTests : IntegrationTestBase
     {
         await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SUPER_ADMIN"));
         var projectId = await CreateBasicStageProjectAsync();
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DESIGN"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DESIGN_MANAGER"));
         var res = await Client.GetAsync($"/api/basic-design-docs?designProjectId={projectId}");
         res.StatusCode.Should().Be(HttpStatusCode.OK);
         var body = await ReadJsonAsync(res);
@@ -530,7 +530,7 @@ public class BasicDesignDocsControllerTests : IntegrationTestBase
         return await WithDbAsync<int>(async db =>
         {
             var designUserId = await db.Users
-                .Where(user => user.PhoneNumber == TestDataSeeder.BusinessRolePhonesByCode["DESIGN"])
+                .Where(user => user.PhoneNumber == TestDataSeeder.BusinessRolePhonesByCode["DESIGN_MANAGER"])
                 .Select(user => user.Id)
                 .SingleAsync();
             var project = new OperationalProject

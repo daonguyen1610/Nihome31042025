@@ -32,7 +32,7 @@ public sealed class OperationalProjectDocumentsControllerTests(
 
     [Theory]
     [InlineData("SITE_QAQC", ProjectDocumentCategory.ConstructionAcceptance)]
-    [InlineData("QS", ProjectDocumentCategory.ConstructionAcceptance)]
+    [InlineData("SITE_QS", ProjectDocumentCategory.ConstructionAcceptance)]
     [InlineData("LEGAL_OFFICER", ProjectDocumentCategory.LegalPermits)]
     public async Task ActiveMember_ReadsPermittedEvidenceWithoutFinanceAccessOrMutationRights(
         string role, ProjectDocumentCategory category)

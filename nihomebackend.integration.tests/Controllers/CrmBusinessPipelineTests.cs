@@ -11,7 +11,7 @@ public sealed class CrmBusinessPipelineTests(NihomeWebApplicationFactory factory
     [Fact]
     public async Task AgreedValue_OpportunityToSignedContractAndWon_NeedsNoQuote()
     {
-        await LoginAsync("SALES_MANAGER");
+        await LoginAsync("DEPT_HEAD:CRM");
         var lead = await WriteAsync(HttpMethod.Post, "/api/leads", new
         {
             name = UniqueSlug("Factory owner agreed value"),
@@ -53,7 +53,7 @@ public sealed class CrmBusinessPipelineTests(NihomeWebApplicationFactory factory
     [InlineData("Lost")]
     public async Task LeadConversion_QuoteDecision_ContractAndOpportunityClosure_PreserveCommercialContext(string outcome)
     {
-        await LoginAsync("SALES_MANAGER");
+        await LoginAsync("DEPT_HEAD:CRM");
         var phone = "09" + Random.Shared.Next(10_000_000, 99_999_999);
         var lead = await WriteAsync(HttpMethod.Post, "/api/leads", new
         {
@@ -103,7 +103,7 @@ public sealed class CrmBusinessPipelineTests(NihomeWebApplicationFactory factory
         await LoginAsync("SALE");
         await RejectAsync(HttpMethod.Post, $"/api/quotes/{Id(quote)}/approve", new { rowVersion = Version(quote) }, HttpStatusCode.Forbidden);
         (await WithDbAsync(db => db.Quotes.SingleAsync(x => x.Id == Id(quote)))).Status.Should().Be(QuoteStatus.PendingApproval);
-        await LoginAsync("SALES_MANAGER");
+        await LoginAsync("DEPT_HEAD:CRM");
         quote = await MoveQuoteAsync(quote, "approve");
         if (outcome == "RevisedWon")
         {
@@ -221,13 +221,13 @@ public sealed class CrmBusinessPipelineTests(NihomeWebApplicationFactory factory
         return await WithDbAsync(async db =>
         {
             var salesManagerId = await db.Users.Where(user => user.PhoneNumber ==
-                    TestDataSeeder.BusinessRolePhonesByCode["SALES_MANAGER"])
+                    TestDataSeeder.BusinessRolePhonesByCode["DEPT_HEAD:CRM"])
                 .Select(user => user.Id).SingleAsync();
             var legalLeadUserId = await db.Users.Where(user => user.PhoneNumber ==
                     TestDataSeeder.BusinessRolePhonesByCode["LEGAL_OFFICER"])
                 .Select(user => user.Id).SingleAsync();
             var assigneeUserId = await db.Users.Where(user => user.PhoneNumber ==
-                    TestDataSeeder.BusinessRolePhonesByCode["DESIGN"])
+                    TestDataSeeder.BusinessRolePhonesByCode["ARCHITECT"])
                 .Select(user => user.Id).SingleAsync();
             var project = await db.OperationalProjects.SingleAsync(item => item.Id == projectId);
             project.ProjectManagerUserId = salesManagerId;

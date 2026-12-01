@@ -1,5 +1,6 @@
 using NihomeBackend.Data;
 using NihomeBackend.Models;
+using NihomeBackend.Models.Rbac;
 using NihomeBackend.Services;
 
 namespace NihomeBackend.IntegrationTests.Infrastructure;
@@ -17,8 +18,9 @@ public static class TestDataSeeder
     public const string DefaultPassword = "Admin@123";
 
     /// <summary>
-    /// One test user per business role. Keys are the role <c>Code</c> exposed
-    /// by <see cref="NihomeBackend.Data.RbacSeedData"/>; values are stable
+    /// One test user per business role. Keys are role references (<see cref="RoleReference"/>):
+    /// the role <c>Code</c> exposed by <see cref="NihomeBackend.Data.RbacSeedData"/>, and for a
+    /// department head the department too, as <c>DEPT_HEAD:CRM</c>. Values are stable
     /// phone numbers reserved for tests. Kept in sync with
     /// <see cref="NihomeBackend.Data.DbSeeder"/> so dev and tests share the
     /// same credentials.
@@ -27,10 +29,9 @@ public static class TestDataSeeder
         new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
         {
             ["SALE"] = "0911000003",
-            ["SALES_MANAGER"] = "0911000010",
-            ["DESIGN"] = "0911000004",
+            ["DEPT_HEAD:CRM"] = "0911000010",
             ["DESIGN_MANAGER"] = "0911000021",
-            ["DESIGN_LEAD"] = "0911000011",
+            ["DEPT_HEAD:DESIGN"] = "0911000011",
             ["ARCHITECT"] = "0911000012",
             ["MEP_ENGINEER"] = "0911000013",
             ["STRUCT_ENGINEER"] = "0911000014",
@@ -38,9 +39,10 @@ public static class TestDataSeeder
             ["SITE_COMMANDER"] = "0911000019",
             ["SITE_QAQC"] = "0911000020",
             ["LEGAL_OFFICER"] = "0911000015",
-            ["QS"] = "0911000006",
+            ["SITE_QS"] = "0911000006",
+            ["TENDER_QS"] = "0911000026",
             ["PROCUREMENT"] = "0911000016",
-            ["PROCUREMENT_MANAGER"] = "0911000022",
+            ["DEPT_HEAD:PROCUREMENT"] = "0911000022",
             ["ACCOUNTANT"] = "0911000007",
             ["HR"] = "0911000018",
             ["WAREHOUSE"] = "0911000008",
@@ -200,18 +202,22 @@ public static class TestDataSeeder
             .Where(r => !r.IsSystem)
             .ToDictionary(r => r.Code, r => r.Id, StringComparer.OrdinalIgnoreCase);
 
+        var groupsByCode = db.RoleGroups.ToDictionary(g => g.Code, g => g.Id, StringComparer.OrdinalIgnoreCase);
+
         foreach (var (code, phone) in BusinessRolePhonesByCode)
         {
-            if (!rolesByCode.TryGetValue(code, out var roleId)) continue;
+            var reference = RoleReference.Parse(code);
+            if (!rolesByCode.TryGetValue(reference.RoleCode, out var roleId)) continue;
             if (db.Users.Any(u => u.PhoneNumber == phone)) continue;
 
             var user = new ApplicationUser
             {
                 PhoneNumber = phone,
                 FullName = $"{code} Tester",
-                Email = $"{code.ToLowerInvariant()}.test@nihome.test",
+                Email = $"{code.Replace(':', '.').ToLowerInvariant()}.test@nihome.test",
                 Role = UserRole.USER,
                 RoleEntityId = roleId,
+                DepartmentRoleGroupId = reference.DepartmentCode is { } department ? groupsByCode[department] : null,
                 IsActive = true,
             };
             user.PasswordHash = password.Hash(user, DefaultPassword);

@@ -304,7 +304,7 @@ public sealed class FinanceControllerTests : IntegrationTestBase
         var qsId = await WithDbAsync(async db =>
         {
             var siteQsUserId = await db.Users.Where(user => user.PhoneNumber ==
-                TestDataSeeder.BusinessRolePhonesByCode["QS"]).Select(user => user.Id).SingleAsync();
+                TestDataSeeder.BusinessRolePhonesByCode["SITE_QS"]).Select(user => user.Id).SingleAsync();
             var qs = new ConstructionQsBatch
             {
                 OperationalProjectId = fixture.ProjectId,
@@ -402,7 +402,7 @@ public sealed class FinanceControllerTests : IntegrationTestBase
         var originalId = await WithDbAsync(async db =>
         {
             var siteQsUserId = await db.Users.Where(user => user.PhoneNumber ==
-                TestDataSeeder.BusinessRolePhonesByCode["QS"]).Select(user => user.Id).SingleAsync();
+                TestDataSeeder.BusinessRolePhonesByCode["SITE_QS"]).Select(user => user.Id).SingleAsync();
             var original = new ConstructionQsBatch
             {
                 OperationalProjectId = fixture.ProjectId,
@@ -441,7 +441,7 @@ public sealed class FinanceControllerTests : IntegrationTestBase
         var replacementId = await WithDbAsync(async db =>
         {
             var siteQsUserId = await db.Users.Where(user => user.PhoneNumber ==
-                TestDataSeeder.BusinessRolePhonesByCode["QS"]).Select(user => user.Id).SingleAsync();
+                TestDataSeeder.BusinessRolePhonesByCode["SITE_QS"]).Select(user => user.Id).SingleAsync();
             var original = await db.ConstructionQsBatches.SingleAsync(item => item.Id == originalId);
             original.RecordState = ConstructionQsRecordState.Superseded;
             original.IsActiveLineage = false;
@@ -621,7 +621,7 @@ public sealed class FinanceControllerTests : IntegrationTestBase
         var qsId = await WithDbAsync(async db =>
         {
             var siteQsUserId = await db.Users.Where(user => user.PhoneNumber ==
-                TestDataSeeder.BusinessRolePhonesByCode["QS"]).Select(user => user.Id).SingleAsync();
+                TestDataSeeder.BusinessRolePhonesByCode["SITE_QS"]).Select(user => user.Id).SingleAsync();
             var qs = new ConstructionQsBatch
             {
                 OperationalProjectId = fixture.ProjectId,
@@ -958,7 +958,7 @@ public sealed class FinanceControllerTests : IntegrationTestBase
     private Task<int> CreateApprovedDownstreamQsAsync(FinanceFixture fixture, int? supersedesId = null) =>
         WithDbAsync(async db =>
         {
-            var qsUserId = await UserIdAsync(db, "QS");
+            var qsUserId = await UserIdAsync(db, "SITE_QS");
             var qs = new ConstructionQsBatch
             {
                 OperationalProjectId = fixture.ProjectId,

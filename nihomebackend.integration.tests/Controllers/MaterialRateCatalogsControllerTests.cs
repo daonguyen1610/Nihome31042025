@@ -26,7 +26,7 @@ public class MaterialRateCatalogsControllerTests : IntegrationTestBase
     [Fact]
     public async Task List_AsRoleWithoutPermission_ReturnsForbidden()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "DESIGN"));
+        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "ARCHITECT"));
 
         var response = await Client.GetAsync("/api/material-rate-catalogs");
 
@@ -55,7 +55,7 @@ public class MaterialRateCatalogsControllerTests : IntegrationTestBase
     [Fact]
     public async Task Delete_AsRoleWithoutManagePermission_ReturnsForbidden()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "DESIGN"));
+        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "ARCHITECT"));
 
         (await Client.DeleteAsync("/api/material-rate-catalogs/1"))
             .StatusCode.Should().Be(HttpStatusCode.Forbidden);
@@ -64,7 +64,7 @@ public class MaterialRateCatalogsControllerTests : IntegrationTestBase
     [Fact]
     public async Task Delete_UnreferencedCatalog_RemovesAggregateAndReturnsNoContent()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "DEPT_HEAD:CRM"));
         var code = "DELETE-" + Guid.NewGuid().ToString("N")[..8].ToUpperInvariant();
         var createResponse = await Client.PostAsJsonAsync("/api/material-rate-catalogs", new
         {
@@ -94,7 +94,7 @@ public class MaterialRateCatalogsControllerTests : IntegrationTestBase
     [Fact]
     public async Task Delete_MissingCatalog_ReturnsNotFound()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "DEPT_HEAD:CRM"));
 
         (await Client.DeleteAsync("/api/material-rate-catalogs/2147483647"))
             .StatusCode.Should().Be(HttpStatusCode.NotFound);
@@ -103,7 +103,7 @@ public class MaterialRateCatalogsControllerTests : IntegrationTestBase
     [Fact]
     public async Task Delete_CatalogUsedByQuote_ReturnsLocalizedConflictAndPreservesCatalog()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "DEPT_HEAD:CRM"));
         var code = "DELETE-BLOCK-" + Guid.NewGuid().ToString("N")[..8].ToUpperInvariant();
         var createResponse = await Client.PostAsJsonAsync("/api/material-rate-catalogs", new
         {
@@ -140,7 +140,7 @@ public class MaterialRateCatalogsControllerTests : IntegrationTestBase
     [Fact]
     public async Task List_WithCatalogType_ReturnsOnlyMatchingCatalogsAndSerializesType()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "DEPT_HEAD:CRM"));
         var suffix = Guid.NewGuid().ToString("N")[..8].ToUpperInvariant();
         var investmentCode = $"INV-{suffix}";
         var boqCode = $"BOQ-{suffix}";
@@ -177,7 +177,7 @@ public class MaterialRateCatalogsControllerTests : IntegrationTestBase
     [Fact]
     public async Task CsvTemplate_ForBoq_ReturnsBoqHeaders()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "DEPT_HEAD:CRM"));
 
         var response = await Client.GetAsync("/api/material-rate-catalogs/csv-template?catalogType=Boq");
 
@@ -191,7 +191,7 @@ public class MaterialRateCatalogsControllerTests : IntegrationTestBase
     [Fact]
     public async Task Create_WithUnsupportedCatalogType_ReturnsBadRequest()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "DEPT_HEAD:CRM"));
 
         var response = await Client.PostAsJsonAsync("/api/material-rate-catalogs", new
         {
@@ -207,7 +207,7 @@ public class MaterialRateCatalogsControllerTests : IntegrationTestBase
     [Fact]
     public async Task BoqLifecycle_ImportsApprovesAndReturnsTypedEffectiveRevision()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "DEPT_HEAD:CRM"));
         var code = "BOQ-LIFE-" + Guid.NewGuid().ToString("N")[..8].ToUpperInvariant();
         var catalogResponse = await Client.PostAsJsonAsync("/api/material-rate-catalogs", new
         {
@@ -256,7 +256,7 @@ public class MaterialRateCatalogsControllerTests : IntegrationTestBase
     [Fact]
     public async Task BoqLines_CreateUpdateDelete_RoundTripsAuthoritativeRevision()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "DEPT_HEAD:CRM"));
         var catalogResponse = await Client.PostAsJsonAsync("/api/material-rate-catalogs", new
         {
             catalogType = "Boq",
@@ -345,7 +345,7 @@ public class MaterialRateCatalogsControllerTests : IntegrationTestBase
     [Fact]
     public async Task InvestmentLines_CreateUpdateDelete_RoundTripDecimalStringsAndAudit()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "DEPT_HEAD:CRM"));
         var catalogResponse = await Client.PostAsJsonAsync("/api/material-rate-catalogs", new
         {
             catalogType = "InvestmentRate",
@@ -417,7 +417,7 @@ public class MaterialRateCatalogsControllerTests : IntegrationTestBase
     [Fact]
     public async Task InvestmentLineMutations_AsRoleWithoutManagePermission_ReturnForbidden()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "DESIGN"));
+        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "ARCHITECT"));
         var request = new
         {
             materialCode = "VL-01",
@@ -439,7 +439,7 @@ public class MaterialRateCatalogsControllerTests : IntegrationTestBase
     [Fact]
     public async Task BoqLineMutations_AsRoleWithoutManagePermission_ReturnForbidden()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "DESIGN"));
+        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "ARCHITECT"));
 
         var request = new
         {
@@ -461,7 +461,7 @@ public class MaterialRateCatalogsControllerTests : IntegrationTestBase
     [Fact]
     public async Task CreateBoqLine_OnApprovedRevision_ReturnsLocalizedBadRequest()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "DEPT_HEAD:CRM"));
         var catalogResponse = await Client.PostAsJsonAsync("/api/material-rate-catalogs", new
         {
             catalogType = "Boq",
@@ -505,7 +505,7 @@ public class MaterialRateCatalogsControllerTests : IntegrationTestBase
     [Fact]
     public async Task CreateBoqLine_WithMissingField_ReturnsLocalizedBusinessKey()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "DEPT_HEAD:CRM"));
         var catalogResponse = await Client.PostAsJsonAsync("/api/material-rate-catalogs", new
         {
             catalogType = "Boq",
@@ -532,7 +532,7 @@ public class MaterialRateCatalogsControllerTests : IntegrationTestBase
     [Fact]
     public async Task BoqLineMutations_WithMismatchedNestedIds_ReturnNotFound()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "DEPT_HEAD:CRM"));
         var catalogResponse = await Client.PostAsJsonAsync("/api/material-rate-catalogs", new
         {
             catalogType = "Boq",
@@ -577,7 +577,7 @@ public class MaterialRateCatalogsControllerTests : IntegrationTestBase
     [Fact]
     public async Task Lifecycle_ImportsApprovesAndReturnsEffectiveRevision()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "DEPT_HEAD:CRM"));
         var code = "RATE-" + Guid.NewGuid().ToString("N")[..8].ToUpperInvariant();
         var catalogResponse = await Client.PostAsJsonAsync("/api/material-rate-catalogs", new
         {
@@ -636,7 +636,7 @@ public class MaterialRateCatalogsControllerTests : IntegrationTestBase
         {
             TranslationSeeder.Seed(scope.ServiceProvider.GetRequiredService<AppDbContext>());
         }
-        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "DEPT_HEAD:CRM"));
 
         var templateResponse = await Client.GetAsync($"/api/material-rate-catalogs/excel-template?language={language}");
         templateResponse.StatusCode.Should().Be(HttpStatusCode.OK);
@@ -712,7 +712,7 @@ public class MaterialRateCatalogsControllerTests : IntegrationTestBase
     [Fact]
     public async Task ExcelTemplate_WithUnsupportedLanguage_ReturnsBadRequest()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "DEPT_HEAD:CRM"));
 
         (await Client.GetAsync("/api/material-rate-catalogs/excel-template?language=fr"))
             .StatusCode.Should().Be(HttpStatusCode.BadRequest);
@@ -721,7 +721,7 @@ public class MaterialRateCatalogsControllerTests : IntegrationTestBase
     [Fact]
     public async Task Import_WithEmptyFile_ReturnsLocalizedValidationKey()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "DEPT_HEAD:CRM"));
         using var multipart = new MultipartFormDataContent();
         multipart.Add(new ByteArrayContent([]), "file", "empty.csv");
 
@@ -735,7 +735,7 @@ public class MaterialRateCatalogsControllerTests : IntegrationTestBase
     [Fact]
     public async Task Import_WithOversizedFile_ReturnsLocalizedValidationArguments()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "DEPT_HEAD:CRM"));
         using var multipart = new MultipartFormDataContent();
         multipart.Add(new ByteArrayContent(new byte[5 * 1024 * 1024 + 1]), "file", "oversized.xlsx");
 
@@ -750,7 +750,7 @@ public class MaterialRateCatalogsControllerTests : IntegrationTestBase
     [Fact]
     public async Task Import_WithAnyInvalidRow_ReturnsBadRequestWithoutPersistingLines()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "DEPT_HEAD:CRM"));
         var code = "ATOMIC-" + Guid.NewGuid().ToString("N")[..8].ToUpperInvariant();
         var catalogResponse = await Client.PostAsJsonAsync("/api/material-rate-catalogs", new
         {
@@ -787,7 +787,7 @@ public class MaterialRateCatalogsControllerTests : IntegrationTestBase
     [Fact]
     public async Task BoqWorkbook_PreviewAndImport_ReplacesDraftLinesAndKeepsProvenance()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "DEPT_HEAD:CRM"));
         var code = "BOQ-WB-" + Guid.NewGuid().ToString("N")[..8].ToUpperInvariant();
         var catalog = await Client.PostAsJsonAsync("/api/material-rate-catalogs", new { catalogType = "Boq", code, name = "BOQ nhà xưởng mẫu", currency = "VND", isActive = true });
         catalog.EnsureSuccessStatusCode();
@@ -826,7 +826,7 @@ public class MaterialRateCatalogsControllerTests : IntegrationTestBase
     [Fact]
     public async Task BoqWorkbook_ImportChangedFile_ReturnsBadRequestAndKeepsDraftEmpty()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "DEPT_HEAD:CRM"));
         var code = "BOQ-HASH-" + Guid.NewGuid().ToString("N")[..8].ToUpperInvariant();
         var catalog = await Client.PostAsJsonAsync("/api/material-rate-catalogs", new { catalogType = "Boq", code, name = "BOQ kiểm tra file", currency = "VND", isActive = true });
         var catalogId = (await ReadJsonAsync(catalog)).GetProperty("id").GetInt32();
@@ -844,7 +844,7 @@ public class MaterialRateCatalogsControllerTests : IntegrationTestBase
     [Fact]
     public async Task BoqWorkbook_PreviewWithExternalLink_ReturnsBadRequest()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "DEPT_HEAD:CRM"));
         var code = "BOQ-SAFE-" + Guid.NewGuid().ToString("N")[..8].ToUpperInvariant();
         var catalog = await Client.PostAsJsonAsync("/api/material-rate-catalogs", new { catalogType = "Boq", code, name = "BOQ kiểm tra an toàn", currency = "VND", isActive = true });
         var catalogId = (await ReadJsonAsync(catalog)).GetProperty("id").GetInt32();

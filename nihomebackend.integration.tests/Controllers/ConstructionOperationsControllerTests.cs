@@ -20,7 +20,7 @@ public sealed class ConstructionOperationsControllerTests : IntegrationTestBase
     public async Task ResourceReferences_ProjectQsCanReadWithoutProcurementPermission()
     {
         var fixture = await CreateProjectAsync();
-        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "QS"));
+        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "SITE_QS"));
 
         using var response = await Client.GetAsync(
             $"/api/operational-projects/{fixture.ProjectId}/construction/resource-references");
@@ -48,7 +48,7 @@ public sealed class ConstructionOperationsControllerTests : IntegrationTestBase
     public async Task ResourceRequest_CreateReplaySubmitAndCmApproval_PreservesSingleRecord()
     {
         var fixture = await CreateProjectAsync();
-        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "QS"));
+        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "SITE_QS"));
         var key = Guid.NewGuid().ToString("N");
         var payload = ValidEquipmentRequest(fixture.WbsNodeId);
 
@@ -95,7 +95,7 @@ public sealed class ConstructionOperationsControllerTests : IntegrationTestBase
     public async Task ResourceRequest_CreateWithoutPublishedWbsNode_IsRejectedWithoutSaving()
     {
         var fixture = await CreateProjectAsync();
-        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "QS"));
+        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "SITE_QS"));
         var payload = new
         {
             type = "Equipment",
@@ -160,7 +160,7 @@ public sealed class ConstructionOperationsControllerTests : IntegrationTestBase
     public async Task CmDecision_WhenReviewerEditedAndSubmittedDraft_ReturnsBadRequest()
     {
         var fixture = await CreateProjectAsync();
-        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "QS"));
+        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "SITE_QS"));
         using var createdResponse = await SendAsync(
             HttpMethod.Post,
             $"/api/operational-projects/{fixture.ProjectId}/construction/resource-requests",
@@ -208,7 +208,7 @@ public sealed class ConstructionOperationsControllerTests : IntegrationTestBase
     public async Task DeleteResource_RequiresCurrentImpactAndTypedCode()
     {
         var fixture = await CreateProjectAsync();
-        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "QS"));
+        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "SITE_QS"));
         using var createdResponse = await SendAsync(
             HttpMethod.Post,
             $"/api/operational-projects/{fixture.ProjectId}/construction/resource-requests",
@@ -241,7 +241,7 @@ public sealed class ConstructionOperationsControllerTests : IntegrationTestBase
     public async Task DeleteResource_WhenCmReviewerIsNotAuthor_ReturnsBadRequestAndPreservesDraft()
     {
         var fixture = await CreateProjectAsync();
-        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "QS"));
+        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "SITE_QS"));
         using var createdResponse = await SendAsync(
             HttpMethod.Post,
             $"/api/operational-projects/{fixture.ProjectId}/construction/resource-requests",
@@ -263,7 +263,7 @@ public sealed class ConstructionOperationsControllerTests : IntegrationTestBase
     public async Task UpdateQs_WithoutConcurrencyToken_ReturnsBadRequest()
     {
         var fixture = await CreateProjectAsync();
-        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "QS"));
+        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "SITE_QS"));
 
         using var response = await SendAsync(
             HttpMethod.Put,
@@ -374,7 +374,7 @@ public sealed class ConstructionOperationsControllerTests : IntegrationTestBase
         await WithDbAsync(async db =>
         {
             var pm = await db.Users.SingleAsync(x => x.PhoneNumber == TestDataSeeder.BusinessRolePhonesByCode["PM"]);
-            var qs = await db.Users.SingleAsync(x => x.PhoneNumber == TestDataSeeder.BusinessRolePhonesByCode["QS"]);
+            var qs = await db.Users.SingleAsync(x => x.PhoneNumber == TestDataSeeder.BusinessRolePhonesByCode["SITE_QS"]);
             var customer = new Customer
             {
                 Name = "Module 4 test customer " + Guid.NewGuid().ToString("N")[..8],

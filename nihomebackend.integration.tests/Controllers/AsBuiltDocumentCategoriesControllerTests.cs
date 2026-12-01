@@ -31,7 +31,7 @@ public class AsBuiltDocumentCategoriesControllerTests : IntegrationTestBase
     {
         await AuthTestHelper.AuthenticateAsync(
             Client,
-            client => AuthTestHelper.LoginAsRoleAsync(client, "DESIGN"));
+            client => AuthTestHelper.LoginAsRoleAsync(client, "ARCHITECT"));
 
         var listRes = await Client.GetAsync("/api/asbuilt-categories?includeInactive=true");
         listRes.StatusCode.Should().Be(HttpStatusCode.OK);

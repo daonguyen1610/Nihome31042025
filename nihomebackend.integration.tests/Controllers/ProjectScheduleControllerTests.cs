@@ -15,7 +15,7 @@ public sealed class ProjectScheduleControllerTests : IntegrationTestBase
     public async Task Submit_RequiresTheEmailPreviewBeforeQueueing()
     {
         var projectId = await CreateProjectAsync(await UserIdAsync("PM"));
-        var approverId = await UserIdAsync("SALES_MANAGER");
+        var approverId = await UserIdAsync("DEPT_HEAD:CRM");
         await AuthenticateAsync("SUPER_ADMIN");
         using var createdResponse = await SendJsonWithKeyAsync(HttpMethod.Post,
             $"/api/operational-projects/{projectId}/master-schedule/revisions",
@@ -38,7 +38,7 @@ public sealed class ProjectScheduleControllerTests : IntegrationTestBase
     public async Task Submit_RejectsPreviewAfterRecipientChangesAndQueuesFreshPreview()
     {
         var projectId = await CreateProjectAsync(await UserIdAsync("PM"));
-        var approverId = await UserIdAsync("SALES_MANAGER");
+        var approverId = await UserIdAsync("DEPT_HEAD:CRM");
         await AuthenticateAsync("SUPER_ADMIN");
         using var createdResponse = await SendJsonWithKeyAsync(HttpMethod.Post,
             $"/api/operational-projects/{projectId}/master-schedule/revisions",
@@ -97,7 +97,7 @@ public sealed class ProjectScheduleControllerTests : IntegrationTestBase
     public async Task SubmitAndApprove_PublishesRevisionAndQueuesDurableApprovalEmail()
     {
         var projectId = await CreateProjectAsync(await UserIdAsync("PM"));
-        var approverId = await UserIdAsync("SALES_MANAGER");
+        var approverId = await UserIdAsync("DEPT_HEAD:CRM");
         var approver = await WithDbAsync(db => db.Users.AsNoTracking()
             .Where(user => user.Id == approverId).Select(user => new { user.Email, user.FullName }).SingleAsync());
         await AuthenticateAsync("SUPER_ADMIN");
@@ -175,7 +175,7 @@ public sealed class ProjectScheduleControllerTests : IntegrationTestBase
         deliveredApproval.Status.Should().Be(ProjectScheduleEmail.SentStatus);
         deliveredApproval.SentAt.Should().NotBeNull();
 
-        await AuthenticateAsync("SALES_MANAGER");
+        await AuthenticateAsync("DEPT_HEAD:CRM");
         using var publicationPreviewResponse = await Client.GetAsync(
             $"/api/operational-projects/{projectId}/master-schedule/revisions/{revisionId}/email-preview?action=Publish");
         publicationPreviewResponse.StatusCode.Should().Be(HttpStatusCode.OK);
@@ -245,7 +245,7 @@ public sealed class ProjectScheduleControllerTests : IntegrationTestBase
             return messages.Select(item => item.Id).ToArray();
         });
 
-        await AuthenticateAsync("SALES_MANAGER");
+        await AuthenticateAsync("DEPT_HEAD:CRM");
         (await Client.GetAsync($"/api/operational-projects/{projectId}/master-schedule/emails/needs-review"))
             .StatusCode.Should().Be(HttpStatusCode.Forbidden);
         using var denied = await Client.PostAsJsonAsync(
@@ -286,7 +286,7 @@ public sealed class ProjectScheduleControllerTests : IntegrationTestBase
     public async Task MasterSchedule_EnforcesAuthorizationAndValidation()
     {
         var projectId = await CreateProjectAsync(await UserIdAsync("PM"));
-        var approverId = await UserIdAsync("SALES_MANAGER");
+        var approverId = await UserIdAsync("DEPT_HEAD:CRM");
         var otherApproverId = await UserIdAsync("BGD");
 
         Client.DefaultRequestHeaders.Authorization = null;
@@ -401,7 +401,7 @@ public sealed class ProjectScheduleControllerTests : IntegrationTestBase
             .SingleAsync(item => item.Id == revisionId))).Status
             .Should().Be(ProjectScheduleRevisionStatus.PendingApproval);
 
-        await AuthenticateAsync("SALES_MANAGER");
+        await AuthenticateAsync("DEPT_HEAD:CRM");
         using var rejectWithoutReason = await SendJsonWithKeyAsync(HttpMethod.Post,
             $"/api/operational-projects/{projectId}/master-schedule/revisions/{revisionId}/review",
             new { decision = "Reject", rowVersion = pendingVersion },
@@ -425,7 +425,7 @@ public sealed class ProjectScheduleControllerTests : IntegrationTestBase
     public async Task Publishing_IgnoresDisabledDepartmentTasksButStillBlocksOnActiveOnes()
     {
         var projectId = await CreateProjectAsync(await UserIdAsync("PM"));
-        var approverId = await UserIdAsync("SALES_MANAGER");
+        var approverId = await UserIdAsync("DEPT_HEAD:CRM");
         await AuthenticateAsync("SUPER_ADMIN");
         using var createdResponse = await SendJsonWithKeyAsync(HttpMethod.Post,
             $"/api/operational-projects/{projectId}/master-schedule/revisions",
@@ -455,7 +455,7 @@ public sealed class ProjectScheduleControllerTests : IntegrationTestBase
         var pendingVersion = (await ReadJsonAsync(submitted)).GetProperty("revisions")[0]
             .GetProperty("rowVersion").GetString();
 
-        await AuthenticateAsync("SALES_MANAGER");
+        await AuthenticateAsync("DEPT_HEAD:CRM");
         var publishPreviewPath =
             $"/api/operational-projects/{projectId}/master-schedule/revisions/{revisionId}/email-preview?action=Publish";
         var publishToken = (await ReadJsonAsync(await Client.GetAsync(publishPreviewPath)))
@@ -481,7 +481,7 @@ public sealed class ProjectScheduleControllerTests : IntegrationTestBase
         disabled.StatusCode.Should().Be(HttpStatusCode.NoContent,
             await disabled.Content.ReadAsStringAsync());
 
-        await AuthenticateAsync("SALES_MANAGER");
+        await AuthenticateAsync("DEPT_HEAD:CRM");
         var freshPublishToken = (await ReadJsonAsync(await Client.GetAsync(publishPreviewPath)))
             .GetProperty("previewToken").GetString();
         using var approved = await SendJsonWithKeyAsync(HttpMethod.Post,
@@ -502,9 +502,9 @@ public sealed class ProjectScheduleControllerTests : IntegrationTestBase
     [Fact]
     public async Task ExcelTemplate_FilledIn_ImportsAsADraftOfTheMasterSchedule()
     {
-        var salesManager = await UserIdAsync("SALES_MANAGER");
+        var salesManager = await UserIdAsync("DEPT_HEAD:CRM");
         var projectId = await CreateProjectAsync(salesManager);
-        await AuthenticateAsync("SALES_MANAGER");
+        await AuthenticateAsync("DEPT_HEAD:CRM");
 
         using var template = await Client.GetAsync(
             $"/api/operational-projects/{projectId}/master-schedule/import-template?language=vi");
@@ -537,8 +537,8 @@ public sealed class ProjectScheduleControllerTests : IntegrationTestBase
     [Fact]
     public async Task ExcelImport_ReportsEveryBadRowAndSavesNothing()
     {
-        var projectId = await CreateProjectAsync(await UserIdAsync("SALES_MANAGER"));
-        await AuthenticateAsync("SALES_MANAGER");
+        var projectId = await CreateProjectAsync(await UserIdAsync("DEPT_HEAD:CRM"));
+        await AuthenticateAsync("DEPT_HEAD:CRM");
         using var template = await Client.GetAsync($"/api/operational-projects/{projectId}/master-schedule/import-template");
         var filled = FillTemplate(await template.Content.ReadAsByteArrayAsync(),
             ["1", "Móng", null, "05/02/2027", "01/02/2027", null, null, null, null],

@@ -294,6 +294,55 @@ public class UsersControllerTests : IntegrationTestBase
     }
 
     [Fact]
+    public async Task DepartmentHead_NeedsADepartment_AndKeepsTheOneChosen()
+    {
+        // NICON N-05: DEPT_HEAD is one role; the department decides which set of permissions applies.
+        await AuthTestHelper.AuthenticateAsync(Client, AuthTestHelper.LoginAsSuperAdminAsync);
+        var financeId = WithDb(db => db.RoleGroups.Single(group => group.Code == "FINANCE").Id);
+        var phone = "0983" + new Random().Next(100000, 999999);
+        object Payload(int? departmentId) => new
+        {
+            phoneNumber = phone,
+            fullName = "Kế toán trưởng mới",
+            email = $"{phone}@nicon.test",
+            password = "P@ssword1",
+            role = "DEPT_HEAD",
+            departmentId,
+        };
+
+        var missing = await Client.PostAsJsonAsync("/api/users", Payload(null));
+        missing.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await ReadJsonAsync(missing)).GetProperty("code").GetString().Should().Be("USER_DEPARTMENT_REQUIRED");
+
+        var created = await Client.PostAsJsonAsync("/api/users", Payload(financeId));
+        created.StatusCode.Should().Be(HttpStatusCode.Created, await created.Content.ReadAsStringAsync());
+        var body = await ReadJsonAsync(created);
+        body.GetProperty("departmentId").GetInt32().Should().Be(financeId);
+
+        // Editing the name keeps the department; the role group sync must not clear it.
+        var renamed = await Client.PutAsJsonAsync($"/api/users/{body.GetProperty("id").GetInt32()}",
+            new { fullName = "Kế toán trưởng" });
+        renamed.StatusCode.Should().Be(HttpStatusCode.OK, await renamed.Content.ReadAsStringAsync());
+        (await ReadJsonAsync(renamed)).GetProperty("departmentId").GetInt32().Should().Be(financeId);
+
+        // A salesperson promoted without a department picked does not become head of Kinh doanh.
+        var salePhone = "0982" + new Random().Next(100000, 999999);
+        var sale = await Client.PostAsJsonAsync("/api/users", new
+        {
+            phoneNumber = salePhone,
+            fullName = "Nhân viên kinh doanh",
+            email = $"{salePhone}@nicon.test",
+            password = "P@ssword1",
+            role = "SALE",
+        });
+        sale.StatusCode.Should().Be(HttpStatusCode.Created);
+        var promoted = await Client.PutAsJsonAsync($"/api/users/{(await ReadJsonAsync(sale)).GetProperty("id").GetInt32()}",
+            new { role = "DEPT_HEAD" });
+        promoted.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await ReadJsonAsync(promoted)).GetProperty("code").GetString().Should().Be("USER_DEPARTMENT_REQUIRED");
+    }
+
+    [Fact]
     public async Task RoleGroupDeletionImpact_IsBlockedWhileSomeoneBelongsToTheDepartment()
     {
         await AuthTestHelper.AuthenticateAsync(Client, AuthTestHelper.LoginAsSuperAdminAsync);

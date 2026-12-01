@@ -311,7 +311,7 @@ public class CrmMultiUserConcurrencyTests : IntegrationTestBase
     {
         var manager = Factory.CreateClient();
         var admin = Factory.CreateClient();
-        await AuthTestHelper.AuthenticateAsync(manager, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(manager, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         await AuthTestHelper.AuthenticateAsync(admin, AuthTestHelper.LoginAsAdminAsync);
         return (manager, admin);
     }

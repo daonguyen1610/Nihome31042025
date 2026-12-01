@@ -113,7 +113,7 @@ public sealed class OperationalProjectTeamControllerTests : IntegrationTestBase
     [Fact]
     public async Task SamePerson_CanJoinTwoProjectsButCannotDuplicateOrReadUnassignedThirdProject()
     {
-        var manager = await UserIdAsync("DESIGN_LEAD");
+        var manager = await UserIdAsync("DEPT_HEAD:DESIGN");
         var person = await UserIdAsync("SITE_COMMANDER");
         var first = await CreateProjectAsync(manager);
         var second = await CreateProjectAsync(manager);
@@ -131,7 +131,7 @@ public sealed class OperationalProjectTeamControllerTests : IntegrationTestBase
     [Fact]
     public async Task Get_NonmemberCrossProject_ReturnsNotFound()
     {
-        var designLeadId = await UserIdAsync("DESIGN_LEAD");
+        var designLeadId = await UserIdAsync("DEPT_HEAD:DESIGN");
         var projectId = await CreateProjectAsync(designLeadId);
         await AuthenticateAsync("PM");
 
@@ -143,8 +143,8 @@ public sealed class OperationalProjectTeamControllerTests : IntegrationTestBase
     public async Task ProjectManagerCanMutateRootTeam_OtherRolesCannotMutate()
     {
         var projectManagerId = await UserIdAsync("PM");
-        var designLeadId = await UserIdAsync("DESIGN_LEAD");
-        var observerId = await UserIdAsync("DESIGN");
+        var designLeadId = await UserIdAsync("DEPT_HEAD:DESIGN");
+        var observerId = await UserIdAsync("DESIGN_MANAGER");
         var architectId = await UserIdAsync("ARCHITECT");
         var mepId = await UserIdAsync("MEP_ENGINEER");
         var structuralId = await UserIdAsync("STRUCT_ENGINEER");
@@ -157,11 +157,11 @@ public sealed class OperationalProjectTeamControllerTests : IntegrationTestBase
             .StatusCode.Should().Be(HttpStatusCode.Created);
 
         var memberCount = await WithDbAsync(db => db.OperationalProjectMembers.CountAsync(member => member.OperationalProjectId == projectId));
-        await AuthenticateAsync("DESIGN_LEAD");
+        await AuthenticateAsync("DEPT_HEAD:DESIGN");
         (await PostMemberAsync(projectId, mepId, "MEP Engineer", "MepEngineer"))
             .StatusCode.Should().Be(HttpStatusCode.NotFound);
 
-        await AuthenticateAsync("DESIGN");
+        await AuthenticateAsync("DESIGN_MANAGER");
         var team = await Client.GetAsync($"/api/operational-projects/{projectId}/team");
         team.StatusCode.Should().Be(HttpStatusCode.OK);
         (await ReadJsonAsync(team)).GetProperty("canManage").GetBoolean().Should().BeFalse();

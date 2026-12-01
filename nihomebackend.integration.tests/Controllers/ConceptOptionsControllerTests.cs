@@ -32,7 +32,7 @@ public class ConceptOptionsControllerTests : IntegrationTestBase
     {
         await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SUPER_ADMIN"));
         var projectId = await CreateDesignProjectAsync();
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DESIGN"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "ARCHITECT"));
         var res = await Client.GetAsync($"/api/concept-options?designProjectId={projectId}");
         res.StatusCode.Should().Be(HttpStatusCode.OK);
         var body = await ReadJsonAsync(res);
@@ -185,7 +185,7 @@ public class ConceptOptionsControllerTests : IntegrationTestBase
         var projectId = await CreateDesignProjectAsync();
         var id = await CreateOptionAsync(projectId);
 
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DESIGN"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "ARCHITECT"));
         var toReview = await Client.PostAsJsonAsync($"/api/concept-options/{id}/status", new { status = "PendingInternalReview" });
         toReview.StatusCode.Should().Be(HttpStatusCode.BadRequest);
         var toPresented = await Client.PostAsJsonAsync($"/api/concept-options/{id}/status", new { status = "PresentedToClient" });
@@ -228,7 +228,7 @@ public class ConceptOptionsControllerTests : IntegrationTestBase
         return await WithDbAsync<int>(async db =>
         {
             var designUserId = await db.Users
-                .Where(user => user.PhoneNumber == TestDataSeeder.BusinessRolePhonesByCode["DESIGN"])
+                .Where(user => user.PhoneNumber == TestDataSeeder.BusinessRolePhonesByCode["ARCHITECT"])
                 .Select(user => user.Id)
                 .SingleAsync();
             var project = new OperationalProject

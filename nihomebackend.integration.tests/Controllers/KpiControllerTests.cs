@@ -15,7 +15,7 @@ public class KpiControllerTests : IntegrationTestBase
     {
         await AuthTestHelper.AuthenticateAsync(
             Client,
-            client => AuthTestHelper.LoginAsRoleAsync(client, "SALES_MANAGER"));
+            client => AuthTestHelper.LoginAsRoleAsync(client, "DEPT_HEAD:CRM"));
         var saleUserId = await SeedSalesDataAsync();
         await WithDbAsync(db =>
         {
@@ -123,7 +123,7 @@ public class KpiControllerTests : IntegrationTestBase
                     .Where(user => user.PhoneNumber == TestDataSeeder.BusinessRolePhonesByCode["PM"])
                     .Select(user => user.Id).SingleAsync();
                 var tenderUserId = await db.Users
-                    .Where(user => user.PhoneNumber == TestDataSeeder.BusinessRolePhonesByCode["QS"])
+                    .Where(user => user.PhoneNumber == TestDataSeeder.BusinessRolePhonesByCode["TENDER_QS"])
                     .Select(user => user.Id).SingleAsync();
                 var customer = new Customer { Type = CustomerType.Company, Name = "KPI Procurement Customer", SourceCode = "referral" };
                 var vendor = new Vendor { VendorCode = $"KPI-{Guid.NewGuid():N}"[..20], CompanyName = "KPI Supplier", VendorType = VendorType.Supplier, CreatedByUserId = procurementUserId };
@@ -445,7 +445,7 @@ public class KpiControllerTests : IntegrationTestBase
         var users = await WithDbAsync(async db =>
         {
             KpiSeeder.Seed(db);
-            var designUserId = await db.Users.Where(user => user.PhoneNumber == TestDataSeeder.BusinessRolePhonesByCode["DESIGN"])
+            var designUserId = await db.Users.Where(user => user.PhoneNumber == TestDataSeeder.BusinessRolePhonesByCode["ARCHITECT"])
                 .Select(user => user.Id).SingleAsync();
             var pmUserId = await db.Users.Where(user => user.PhoneNumber == TestDataSeeder.BusinessRolePhonesByCode["PM"])
                 .Select(user => user.Id).SingleAsync();

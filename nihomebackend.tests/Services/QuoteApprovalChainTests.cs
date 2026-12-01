@@ -33,7 +33,7 @@ public class QuoteApprovalChainTests
 
         var step = Assert.Single(await QuoteApprovalChain.ConfiguredAsync(db, CancellationToken.None));
 
-        Assert.Equal("PROCUREMENT_MANAGER", step.RoleCode);
+        Assert.Equal("DEPT_HEAD:PROCUREMENT", step.RoleCode);
         Assert.False(step.EveryoneApproves);
     }
 

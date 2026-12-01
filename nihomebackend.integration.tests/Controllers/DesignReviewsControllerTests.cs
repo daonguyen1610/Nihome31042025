@@ -9,7 +9,7 @@ public sealed class DesignReviewsControllerTests : IntegrationTestBase
     public async Task RecipientCandidates_IdentifyRoleAndDepartmentWithoutWideningEligibility()
     {
         var fixture = await CreateFixtureAsync();
-        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "DESIGN"));
+        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "DESIGN_MANAGER"));
         var response = await Client.GetAsync($"/api/design-projects/{fixture.DesignProjectId}/reviews/recipient-candidates");
         response.StatusCode.Should().Be(HttpStatusCode.OK);
         var candidates = (await ReadJsonAsync(response)).EnumerateArray().ToList();
@@ -25,7 +25,7 @@ public sealed class DesignReviewsControllerTests : IntegrationTestBase
 
     [Theory]
     [InlineData("ADMIN")]
-    [InlineData("DESIGN_LEAD")]
+    [InlineData("DEPT_HEAD:DESIGN")]
     public async Task OrdinaryDefaultRole_CannotPreviewPermanentDesignDeletion(string role)
     {
         await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, role));
@@ -69,7 +69,7 @@ public sealed class DesignReviewsControllerTests : IntegrationTestBase
             await db.SaveChangesAsync();
             return new { user.Id, user.PhoneNumber };
         });
-        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "DESIGN"));
+        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "DESIGN_MANAGER"));
         using var candidates = await Client.GetAsync($"/api/design-projects/{fixture.DesignProjectId}/reviews/recipient-candidates");
         candidates.StatusCode.Should().Be(HttpStatusCode.OK);
         (await ReadJsonAsync(candidates)).EnumerateArray().Any(item => item.GetProperty("userId").GetInt32() == recipient.Id)
@@ -112,7 +112,7 @@ public sealed class DesignReviewsControllerTests : IntegrationTestBase
     public async Task ConceptDraft_CanCorrectFileAndWaiver_ButFrozenRevisionCannotChange()
     {
         var fixture = await CreateFixtureAsync();
-        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "DESIGN"));
+        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "DESIGN_MANAGER"));
         using var revisions = await Client.GetAsync($"/api/concept-options/{fixture.ConceptOptionId}/revisions");
         revisions.StatusCode.Should().Be(HttpStatusCode.OK);
         var artifactId = (await ReadJsonAsync(revisions))[0].GetProperty("artifacts")
@@ -170,7 +170,7 @@ public sealed class DesignReviewsControllerTests : IntegrationTestBase
     public async Task Lifecycle_EnforcesApprovedTaskAndRecipientScopedCommenting()
     {
         var fixture = await CreateFixtureAsync();
-        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "DESIGN"));
+        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "DESIGN_MANAGER"));
 
         using var create = await SendWithKeyAsync(HttpMethod.Post,
             $"/api/design-projects/{fixture.DesignProjectId}/reviews", new
@@ -250,7 +250,7 @@ public sealed class DesignReviewsControllerTests : IntegrationTestBase
             .Select(user => user.RoleEntity!.RoleGroupId)
             .SingleAsync());
         departmentId.Should().NotBeNull("business roles are grouped by department");
-        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "DESIGN"));
+        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "DESIGN_MANAGER"));
 
         using var create = await SendWithKeyAsync(HttpMethod.Post,
             $"/api/design-projects/{fixture.DesignProjectId}/reviews", new
@@ -273,7 +273,7 @@ public sealed class DesignReviewsControllerTests : IntegrationTestBase
     public async Task SubmitInternal_WhenEvidenceHashChanged_ReturnsBadRequestAndKeepsDraft()
     {
         var fixture = await CreateFixtureAsync();
-        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "DESIGN"));
+        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "DESIGN_MANAGER"));
         using var create = await SendWithKeyAsync(HttpMethod.Post,
             $"/api/design-projects/{fixture.DesignProjectId}/reviews", new
             {
@@ -308,7 +308,7 @@ public sealed class DesignReviewsControllerTests : IntegrationTestBase
     public async Task ConceptDecision_RequiresSignedAcceptanceAndPreservesRejectedState()
     {
         var fixture = await CreateFixtureAsync();
-        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "DESIGN"));
+        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "DESIGN_MANAGER"));
         using var create = await SendWithKeyAsync(HttpMethod.Post,
             $"/api/design-projects/{fixture.DesignProjectId}/reviews", new
             {
@@ -413,7 +413,7 @@ public sealed class DesignReviewsControllerTests : IntegrationTestBase
     public async Task ConceptReview_RejectsUnselectedRevisionAndKeepsState()
     {
         var fixture = await CreateFixtureAsync();
-        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "DESIGN"));
+        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "DESIGN_MANAGER"));
         using var create = await SendWithKeyAsync(HttpMethod.Post,
             $"/api/design-projects/{fixture.DesignProjectId}/reviews", new
             {
@@ -435,7 +435,7 @@ public sealed class DesignReviewsControllerTests : IntegrationTestBase
     public async Task ClientChanges_CreateR01_PreservesR00AndRejectsIncompleteSubmission(bool newerDraft, bool legacyShared)
     {
         var fixture = await CreateFixtureAsync();
-        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "DESIGN"));
+        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "DESIGN_MANAGER"));
         using var create = await SendWithKeyAsync(HttpMethod.Post,
             $"/api/design-projects/{fixture.DesignProjectId}/reviews", new
             {
@@ -537,7 +537,7 @@ public sealed class DesignReviewsControllerTests : IntegrationTestBase
     {
         var fixture = await CreateFixtureAsync();
         await AuthTestHelper.AuthenticateAsync(Client,
-            client => AuthTestHelper.LoginAsRoleAsync(client, "DESIGN"));
+            client => AuthTestHelper.LoginAsRoleAsync(client, "DESIGN_MANAGER"));
 
         await WithDbAsync(async db =>
         {
@@ -612,7 +612,7 @@ public sealed class DesignReviewsControllerTests : IntegrationTestBase
             return item;
         });
         await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client,
-            reviewing ? "DESIGN_LEAD" : "DESIGN"));
+            reviewing ? "DEPT_HEAD:DESIGN" : "DESIGN_MANAGER"));
         var uri = $"/api/operational-projects/{task.OperationalProjectId}/design-schedule/tasks/{task.Id}";
         using var response = await SendWithKeyAsync(HttpMethod.Post, uri + (reviewing ? "/review" : "/complete"),
             new { decision = "Approve", rowVersion = Convert.ToBase64String(task.RowVersion) });
@@ -637,7 +637,7 @@ public sealed class DesignReviewsControllerTests : IntegrationTestBase
             await db.SaveChangesAsync();
             return item;
         });
-        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "DESIGN_LEAD"));
+        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "DEPT_HEAD:DESIGN"));
         using var response = await SendWithKeyAsync(HttpMethod.Post,
             $"/api/operational-projects/{task.OperationalProjectId}/design-schedule/tasks/{task.Id}/review",
             new { decision = "Approve", rowVersion = Convert.ToBase64String(task.RowVersion) });
@@ -659,7 +659,7 @@ public sealed class DesignReviewsControllerTests : IntegrationTestBase
             .Select(item => new { item.Id, item.IsActive, RoleCode = item.RoleEntity!.Code })
             .SingleAsync());
         manager.IsActive.Should().BeTrue();
-        manager.RoleCode.Should().Be("DESIGN");
+        manager.RoleCode.Should().Be("DESIGN_MANAGER");
         (await WithDbAsync(db => db.OperationalProjectMembers.AnyAsync(member =>
             member.OperationalProjectId == project.OperationalProjectId &&
             member.UserId == manager.Id && member.EndedAt == null))).Should().BeTrue();
@@ -679,7 +679,7 @@ public sealed class DesignReviewsControllerTests : IntegrationTestBase
         }
 
         await AuthTestHelper.AuthenticateAsync(Client,
-            client => AuthTestHelper.LoginAsRoleAsync(client, "DESIGN"));
+            client => AuthTestHelper.LoginAsRoleAsync(client, "DESIGN_MANAGER"));
 
         using var content = new MultipartFormDataContent();
         var pdfBytes = System.Text.Encoding.ASCII.GetBytes(
@@ -725,7 +725,7 @@ public sealed class DesignReviewsControllerTests : IntegrationTestBase
     public async Task InternalReturn_SendsTheDossierBack_AndTheFixIsANewRevision(bool afterConsolidation)
     {
         var fixture = await CreateFixtureAsync();
-        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "DESIGN"));
+        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "DESIGN_MANAGER"));
         var (reviewId, review) = await SubmitConceptInternallyAsync(fixture);
         var root = $"/api/design-projects/{fixture.DesignProjectId}/reviews/{reviewId}";
         if (afterConsolidation)
@@ -749,7 +749,7 @@ public sealed class DesignReviewsControllerTests : IntegrationTestBase
             new { reason = "Người nhận không được trả lại.", rowVersion });
         byRecipient.IsSuccessStatusCode.Should().BeFalse();
 
-        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "DESIGN"));
+        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "DESIGN_MANAGER"));
         using var returned = await SendWithKeyAsync(HttpMethod.Post, $"{root}/return-internal",
             new { reason = "Sai chỉ giới xây dựng.", rowVersion });
         returned.StatusCode.Should().Be(HttpStatusCode.OK, await returned.Content.ReadAsStringAsync());
@@ -779,7 +779,7 @@ public sealed class DesignReviewsControllerTests : IntegrationTestBase
     public async Task InternalReturn_IsRefusedOnceTheClientHasTheDossier()
     {
         var fixture = await CreateFixtureAsync();
-        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "DESIGN"));
+        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "DESIGN_MANAGER"));
         var (reviewId, review) = await SubmitConceptInternallyAsync(fixture);
         var root = $"/api/design-projects/{fixture.DesignProjectId}/reviews/{reviewId}";
         foreach (var action in new[] { "consolidate", "submit-client" })
@@ -834,7 +834,7 @@ public sealed class DesignReviewsControllerTests : IntegrationTestBase
             await db.SaveChangesAsync();
             return 0;
         });
-        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "DESIGN"));
+        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "DESIGN_MANAGER"));
 
         using var response = await Client.GetAsync($"/api/concept-options/{fixture.ConceptOptionId}/revisions");
         var latest = (await ReadJsonAsync(response))[0];
@@ -855,12 +855,12 @@ public sealed class DesignReviewsControllerTests : IntegrationTestBase
         var fixture = await CreateFixtureAsync();
         var uri = $"/api/design-projects/{fixture.DesignProjectId}";
 
-        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "DESIGN"));
+        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "DESIGN_MANAGER"));
         using var byDesigner = await Client.PostAsJsonAsync($"{uri}/close", new { reason = "Khách dừng." });
         byDesigner.StatusCode.Should().Be(HttpStatusCode.Forbidden);
 
         await AuthTestHelper.AuthenticateAsync(Client,
-            client => AuthTestHelper.LoginAsRoleAsync(client, "DESIGN_LEAD"));
+            client => AuthTestHelper.LoginAsRoleAsync(client, "DEPT_HEAD:DESIGN"));
         using var noReason = await Client.PostAsJsonAsync($"{uri}/close", new { reason = "" });
         noReason.StatusCode.Should().Be(HttpStatusCode.BadRequest);
         using var closed = await Client.PostAsJsonAsync($"{uri}/close", new { reason = "Khách dừng dự án." });
@@ -904,7 +904,7 @@ public sealed class DesignReviewsControllerTests : IntegrationTestBase
     public async Task ClosingADossier_ClearsItsPendingReviewFromTheRecipientsInbox()
     {
         var fixture = await CreateFixtureAsync();
-        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "DESIGN"));
+        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "DESIGN_MANAGER"));
         await SubmitConceptInternallyAsync(fixture);
         async Task<int> PendingReviewsAsync()
         {
@@ -918,7 +918,7 @@ public sealed class DesignReviewsControllerTests : IntegrationTestBase
         (await PendingReviewsAsync()).Should().Be(1);
 
         await AuthTestHelper.AuthenticateAsync(Client,
-            client => AuthTestHelper.LoginAsRoleAsync(client, "DESIGN_LEAD"));
+            client => AuthTestHelper.LoginAsRoleAsync(client, "DEPT_HEAD:DESIGN"));
         using var closed = await Client.PostAsJsonAsync(
             $"/api/design-projects/{fixture.DesignProjectId}/close", new { reason = "Khách dừng dự án." });
         closed.EnsureSuccessStatusCode();
@@ -934,7 +934,7 @@ public sealed class DesignReviewsControllerTests : IntegrationTestBase
             (await db.DesignProjects.SingleAsync(item => item.Id == fixture.DesignProjectId)).OperationalProjectId!.Value,
             (await UserAsync(db, "ARCHITECT")).Id));
         await AuthTestHelper.AuthenticateAsync(Client,
-            client => AuthTestHelper.LoginAsRoleAsync(client, "DESIGN_LEAD"));
+            client => AuthTestHelper.LoginAsRoleAsync(client, "DEPT_HEAD:DESIGN"));
         using var closed = await Client.PostAsJsonAsync(
             $"/api/design-projects/{fixture.DesignProjectId}/close", new { reason = "Khách dừng dự án." });
         closed.EnsureSuccessStatusCode();
@@ -1015,8 +1015,8 @@ public sealed class DesignReviewsControllerTests : IntegrationTestBase
 
     private async Task<Fixture> CreateFixtureAsync() => await WithDbAsync(async db =>
     {
-        var manager = await UserAsync(db, "DESIGN");
-        var lead = await UserAsync(db, "DESIGN_LEAD");
+        var manager = await UserAsync(db, "DESIGN_MANAGER");
+        var lead = await UserAsync(db, "DEPT_HEAD:DESIGN");
         var recipient = await UserAsync(db, "SALE");
         var customer = new Customer
         {

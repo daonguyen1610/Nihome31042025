@@ -22,16 +22,18 @@ public class RbacSeederTests : IDisposable
     {
         RbacSeeder.Seed(_db);
         var permission = _db.Permissions.Single(item => item.Module == "design.records" && item.Action == "hard-delete");
-        var lead = _db.Roles.Single(item => item.Code == "DESIGN_LEAD");
+        // The head of Thiết kế is DEPT_HEAD with the DESIGN department (N-05).
+        var lead = _db.Roles.Single(item => item.Code == "DEPT_HEAD");
+        var design = _db.RoleGroups.Single(item => item.Code == "DESIGN").Id;
         Assert.DoesNotContain(_db.RolePermissions, item => item.PermissionId == permission.Id &&
-            (item.Role.Code == "DESIGN_LEAD" || item.Role.Code == "ADMIN"));
+            (item.Role.Code == "DEPT_HEAD" || item.Role.Code == "ADMIN"));
         foreach (var code in new[] { "BGD", "SUPER_ADMIN" })
             Assert.Contains(_db.RolePermissions, item => item.PermissionId == permission.Id && item.Role.Code == code);
 
         var custom = new Role { Code = "NICON_DIRECTOR", Name = "NICON director", IsActive = true };
         _db.Add(custom);
         _db.RolePermissions.AddRange(
-            new RolePermission { RoleId = lead.Id, PermissionId = permission.Id },
+            new RolePermission { RoleId = lead.Id, PermissionId = permission.Id, RoleGroupId = design },
             new RolePermission { Role = custom, PermissionId = permission.Id });
         _db.SaveChanges();
         RbacSeeder.Seed(_db);
@@ -39,8 +41,8 @@ public class RbacSeederTests : IDisposable
 
         Assert.DoesNotContain(_db.RolePermissions, item => item.RoleId == lead.Id && item.PermissionId == permission.Id);
         Assert.Contains(_db.RolePermissions, item => item.RoleId == custom.Id && item.PermissionId == permission.Id);
-        Assert.Contains(_db.RolePermissions, item => item.RoleId == lead.Id && item.Permission.Module == "design.projects" &&
-            item.Permission.Action == "manage");
+        Assert.Contains(_db.RolePermissions, item => item.RoleId == lead.Id && item.RoleGroupId == design &&
+            item.Permission.Module == "design.projects" && item.Permission.Action == "manage");
     }
 
     [Fact]
@@ -146,7 +148,9 @@ public class RbacSeederTests : IDisposable
         Assert.Equal("CRM", groupByRole["SALE"]);
         Assert.Equal("CONSTRUCTION", groupByRole["LEGAL_OFFICER"]);
         Assert.Equal("DESIGN", groupByRole["DESIGN_MANAGER"]);
-        Assert.Equal("DESIGN", groupByRole["DESIGN_LEAD"]);
+        Assert.Null(groupByRole["DEPT_HEAD"]);
+        Assert.Equal("CONSTRUCTION", groupByRole["SITE_QS"]);
+        Assert.Equal("CONSTRUCTION", groupByRole["TENDER_QS"]);
         Assert.Equal("PROCUREMENT", groupByRole["WAREHOUSE"]);
         Assert.Equal("PROCUREMENT", groupByRole["PROCUREMENT"]);
         Assert.Equal("FINANCE", groupByRole["ACCOUNTANT"]);
@@ -232,7 +236,7 @@ public class RbacSeederTests : IDisposable
         }
         Assert.Contains("reports.projects.view", permissionCodesByRole["PM"]);
         Assert.DoesNotContain("reports.projects.export", permissionCodesByRole["PM"]);
-        foreach (var roleCode in new[] { "SALE", "DESIGN", "LEGAL_OFFICER", "QS", "WAREHOUSE" })
+        foreach (var roleCode in new[] { "SALE", "ARCHITECT", "LEGAL_OFFICER", "SITE_QS", "TENDER_QS", "WAREHOUSE" })
         {
             Assert.DoesNotContain("reports.projects.view", permissionCodesByRole[roleCode]);
             Assert.DoesNotContain("reports.projects.export", permissionCodesByRole[roleCode]);

@@ -26,7 +26,7 @@ public sealed class PrecontractCrossDepartmentControlsTests(NihomeWebApplication
 
         // Sales creates the basic quote first, then routes its input-pricing
         // request to Procurement from the quote detail.
-        await LoginAsync("SALES_MANAGER");
+        await LoginAsync("DEPT_HEAD:CRM");
         var draft = await PostAsync("/api/quotes", new
         {
             opportunityId = scope.OpportunityId,
@@ -131,7 +131,7 @@ public sealed class PrecontractCrossDepartmentControlsTests(NihomeWebApplication
 
         // Sales now completes the existing basic draft from the approved input
         // price, and the quote keeps a snapshot for later traceability.
-        await LoginAsync("SALES_MANAGER");
+        await LoginAsync("DEPT_HEAD:CRM");
         var quote = await WriteAsync(HttpMethod.Put, $"/api/quotes/{quoteId}", new
         {
             rowVersion = draft.GetProperty("rowVersion").GetString(),
@@ -170,7 +170,7 @@ public sealed class PrecontractCrossDepartmentControlsTests(NihomeWebApplication
     public async Task QuoteSend_RequiresApprovedFinanceCommercialReview()
     {
         var scope = await SeedScopeAsync();
-        await LoginAsync("SALES_MANAGER");
+        await LoginAsync("DEPT_HEAD:CRM");
         var quoteId = await CreateQuoteAsync(scope);
         await MoveQuoteAsync(quoteId, "submit");
         await MoveQuoteAsync(quoteId, "approve");
@@ -186,7 +186,7 @@ public sealed class PrecontractCrossDepartmentControlsTests(NihomeWebApplication
         // guarantees and payment terms, submitted by the department and
         // independently approved. Sales requests the review as the opportunity
         // owner; Finance performs it.
-        await LoginAsync("SALES_MANAGER");
+        await LoginAsync("DEPT_HEAD:CRM");
         var package = await PostAsync("/api/work-packages", new
         {
             kind = "Project",
@@ -214,13 +214,13 @@ public sealed class PrecontractCrossDepartmentControlsTests(NihomeWebApplication
         review.GetProperty("status").GetString().Should().Be("Submitted");
 
         // Submitted but not yet approved still blocks the customer send.
-        await LoginAsync("SALES_MANAGER");
+        await LoginAsync("DEPT_HEAD:CRM");
         (await SendQuoteAsync(quoteId)).StatusCode.Should().Be(HttpStatusCode.BadRequest);
 
         await LoginAsync("SUPER_ADMIN");
         await PostAsync($"{reviewPath}/decision", new { approved = true, rowVersion = Version(review) });
 
-        await LoginAsync("SALES_MANAGER");
+        await LoginAsync("DEPT_HEAD:CRM");
         var preview = await ReadAsync($"/api/quotes/{quoteId}/email-preview");
         var sent = await PostAsync($"/api/quotes/{quoteId}/send", new
         {
@@ -238,7 +238,7 @@ public sealed class PrecontractCrossDepartmentControlsTests(NihomeWebApplication
     public async Task TenderUpdate_KeepsSharedProjectWhenFieldOmitted()
     {
         var scope = await SeedScopeAsync();
-        await LoginAsync("SALES_MANAGER");
+        await LoginAsync("DEPT_HEAD:CRM");
         var tender = await PostAsync("/api/tenders", new
         {
             name = "Gói thầu cơ điện nhà máy cơ khí",
@@ -267,7 +267,7 @@ public sealed class PrecontractCrossDepartmentControlsTests(NihomeWebApplication
     public async Task QuoteSend_RequiresFreshFinanceReviewAfterMaterialChange()
     {
         var scope = await SeedScopeAsync();
-        await LoginAsync("SALES_MANAGER");
+        await LoginAsync("DEPT_HEAD:CRM");
         var quoteId = await CreateQuoteAsync(scope);
         await MoveQuoteAsync(quoteId, "submit");
         await MoveQuoteAsync(quoteId, "approve");
@@ -304,7 +304,7 @@ public sealed class PrecontractCrossDepartmentControlsTests(NihomeWebApplication
 
         // Sales then changes the price, which re-versions the quote and sends it
         // back to Draft for a fresh internal approval.
-        await LoginAsync("SALES_MANAGER");
+        await LoginAsync("DEPT_HEAD:CRM");
         var versioned = await WriteAsync(HttpMethod.Put, $"/api/quotes/{quoteId}", new
         {
             rowVersion = await VersionAsync($"/api/quotes/{quoteId}"),
@@ -329,7 +329,7 @@ public sealed class PrecontractCrossDepartmentControlsTests(NihomeWebApplication
     public async Task QuoteSend_RejectsReviewFromCancelledFinancePackage()
     {
         var scope = await SeedScopeAsync();
-        await LoginAsync("SALES_MANAGER");
+        await LoginAsync("DEPT_HEAD:CRM");
         var quoteId = await CreateQuoteAsync(scope);
         await MoveQuoteAsync(quoteId, "submit");
         await MoveQuoteAsync(quoteId, "approve");
@@ -359,7 +359,7 @@ public sealed class PrecontractCrossDepartmentControlsTests(NihomeWebApplication
         await LoginAsync("SUPER_ADMIN");
         await PostAsync($"{reviewPath}/decision", new { approved = true, rowVersion = Version(review) });
 
-        await LoginAsync("SALES_MANAGER");
+        await LoginAsync("DEPT_HEAD:CRM");
         await WriteAsync(HttpMethod.Put, $"/api/work-packages/{packageId}", new
         {
             name = package.GetProperty("name").GetString(),
@@ -385,7 +385,7 @@ public sealed class PrecontractCrossDepartmentControlsTests(NihomeWebApplication
     public async Task TenderSubmission_RequiresSharedProjectAndApprovedFinanceTenderReview()
     {
         var scope = await SeedScopeAsync();
-        await LoginAsync("SALES_MANAGER");
+        await LoginAsync("DEPT_HEAD:CRM");
 
         // A tender cannot be created outside the shared OperationalProject
         // aggregate because its plan and Finance review use that root.
@@ -459,7 +459,7 @@ public sealed class PrecontractCrossDepartmentControlsTests(NihomeWebApplication
         await LoginAsync("SUPER_ADMIN");
         await PostAsync($"{reviewPath}/decision", new { approved = true, rowVersion = Version(review) });
 
-        await LoginAsync("SALES_MANAGER");
+        await LoginAsync("DEPT_HEAD:CRM");
         using var submittedResponse = await SubmitTenderAsync(tenderId);
         submittedResponse.StatusCode.Should().Be(HttpStatusCode.OK, await submittedResponse.Content.ReadAsStringAsync());
         var submitted = await ReadJsonAsync(submittedResponse);
@@ -511,7 +511,7 @@ public sealed class PrecontractCrossDepartmentControlsTests(NihomeWebApplication
     public async Task WorkPackageBoq_UploadedByProcurementAndApprovedInThePackage_BecomesTheProjectTenderBoq()
     {
         var scope = await SeedScopeAsync();
-        await LoginAsync("SALES_MANAGER");
+        await LoginAsync("DEPT_HEAD:CRM");
         var quoteId = Id(await PostAsync("/api/quotes", new { opportunityId = scope.OpportunityId, draftOnly = true }));
         var packageId = Id(await PostAsync("/api/work-packages", new
         {
@@ -565,12 +565,12 @@ public sealed class PrecontractCrossDepartmentControlsTests(NihomeWebApplication
             file.StatusCode.Should().Be(HttpStatusCode.OK);
 
         // Sales sees it as the project BOQ the quote applies.
-        await LoginAsync("SALES_MANAGER");
+        await LoginAsync("DEPT_HEAD:CRM");
         (await ReadAsync($"/api/quotes/{quoteId}/project-boq")).GetProperty("latest").GetProperty("revisionId")
             .GetInt32().Should().Be(revisionId);
 
         // Another department cannot upload into this package.
-        await LoginAsync("DESIGN");
+        await LoginAsync("ARCHITECT");
         using var form = BoqForm(FillPccc(template, priced: true), "x");
         using var foreign = await Client.PostAsync($"{basePath}/preview", form);
         foreign.StatusCode.Should().BeOneOf(HttpStatusCode.NotFound, HttpStatusCode.Forbidden);
@@ -629,7 +629,7 @@ public sealed class PrecontractCrossDepartmentControlsTests(NihomeWebApplication
             .Where(item => item.PhoneNumber == TestDataSeeder.BusinessRolePhonesByCode["ACCOUNTANT"])
             .Select(item => item.Id).SingleAsync();
         var salesManagerId = await db.Users
-            .Where(item => item.PhoneNumber == TestDataSeeder.BusinessRolePhonesByCode["SALES_MANAGER"])
+            .Where(item => item.PhoneNumber == TestDataSeeder.BusinessRolePhonesByCode["DEPT_HEAD:CRM"])
             .Select(item => item.Id).SingleAsync();
         var procurementGroupId = await db.RoleGroups.Where(item => item.Code == "PROCUREMENT")
             .Select(item => item.Id).SingleAsync();

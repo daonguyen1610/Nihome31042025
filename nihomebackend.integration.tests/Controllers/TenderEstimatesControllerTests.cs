@@ -14,7 +14,7 @@ public class TenderEstimatesControllerTests : IntegrationTestBase
     [Fact]
     public async Task EstimateFlow_ImportsSubmitsEnforcesApprovalPermissionAndApproves()
     {
-        await AuthenticateAsAsync("SALES_MANAGER");
+        await AuthenticateAsAsync("DEPT_HEAD:CRM");
         var (tenderId, _, _) = await CreateTenderAsync();
 
         var template = await Client.GetAsync($"/api/tenders/{tenderId}/estimates/template");
@@ -44,7 +44,7 @@ public class TenderEstimatesControllerTests : IntegrationTestBase
         (await WithDbAsync(db => db.TenderEstimateRevisions.AsNoTracking()
             .SingleAsync(item => item.Id == revisionId))).Status.Should().Be(TenderEstimateRevisionStatus.Submitted);
 
-        await AuthenticateAsAsync("SALES_MANAGER");
+        await AuthenticateAsAsync("DEPT_HEAD:CRM");
         var approve = await Client.PostAsJsonAsync(
             $"/api/tenders/{tenderId}/estimates/{revisionId}/approve", new { note = "Đồng ý" });
         approve.StatusCode.Should().Be(HttpStatusCode.OK);
@@ -60,7 +60,7 @@ public class TenderEstimatesControllerTests : IntegrationTestBase
     [Fact]
     public async Task InvalidImport_IsAtomicAndDoesNotConsumeVersion()
     {
-        await AuthenticateAsAsync("SALES_MANAGER");
+        await AuthenticateAsAsync("DEPT_HEAD:CRM");
         var (tenderId, _, _) = await CreateTenderAsync();
         const string invalidCsv = "ItemCode,Description,Unit,Quantity,UnitCost,BidUnitPrice,VatPercent,Note\nA,Hạng mục,m2,1,10,20,10,\nA,Hạng mục,m2,0,10,20,8,";
 
@@ -76,7 +76,7 @@ public class TenderEstimatesControllerTests : IntegrationTestBase
     [Fact]
     public async Task TenderSubmission_RequiresCompletedChecklistAndApprovedEstimate()
     {
-        await AuthenticateAsAsync("SALES_MANAGER");
+        await AuthenticateAsAsync("DEPT_HEAD:CRM");
         var (tenderId, _, tenderProjectId) = await CreateTenderAsync();
 
         // §5 pre-contract control: submission also needs a shared project and an
@@ -200,7 +200,7 @@ public class TenderEstimatesControllerTests : IntegrationTestBase
     [Fact]
     public async Task WonTransition_RequiresSubmittedTenderAndSameCustomerOpportunity()
     {
-        await AuthenticateAsAsync("SALES_MANAGER");
+        await AuthenticateAsAsync("DEPT_HEAD:CRM");
         var (tenderId, _, _) = await CreateTenderAsync();
         var otherCustomerId = await CreateCustomerAsync();
         var opportunity = await Client.PostAsJsonAsync("/api/opportunities", new

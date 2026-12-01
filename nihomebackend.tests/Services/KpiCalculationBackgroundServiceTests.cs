@@ -20,7 +20,8 @@ public class KpiCalculationBackgroundServiceTests
     [Theory]
     [InlineData("DESIGN_MANAGER", "DESIGN")]
     [InlineData("PROCUREMENT", "PROCUREMENT")]
-    [InlineData("QS", "TENDERING")]
+    [InlineData("TENDER_QS", "TENDERING")]
+    [InlineData("ARCHITECT", "DESIGN")]
     public void KpiPosition_MapsApprovedBusinessRoles(string roleCode, string expectedPosition)
     {
         Assert.True(KpiCalculationBackgroundService.HasKpiPosition(roleCode));

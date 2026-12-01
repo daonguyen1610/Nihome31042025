@@ -144,7 +144,7 @@ public class CustomersControllerTests : IntegrationTestBase
             primaryContact = new { fullName = "Contact", phone = "0911" + Random.Shared.Next(100000, 999999) },
         };
 
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         using var firstRequest = new HttpRequestMessage(HttpMethod.Post, "/api/customers")
         {
             Content = JsonContent.Create(payload),
@@ -222,7 +222,7 @@ public class CustomersControllerTests : IntegrationTestBase
     [Fact]
     public async Task Create_DuplicateTaxId_Returns409WithoutReason()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
 
         var taxId = "TAX-" + Guid.NewGuid().ToString("N")[..6];
         var basePayload = new
@@ -250,7 +250,7 @@ public class CustomersControllerTests : IntegrationTestBase
     [Fact]
     public async Task Create_DuplicateTaxId_AllowedWithOverrideReason()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
 
         var taxId = "TAX-" + Guid.NewGuid().ToString("N")[..6];
         var basePayload = new
@@ -285,7 +285,7 @@ public class CustomersControllerTests : IntegrationTestBase
     public async Task List_AsSale_HidesOtherOwnersCustomer()
     {
         // Sales Manager creates a customer, Sale role should not see it.
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var created = await Client.PostAsJsonAsync("/api/customers", new
         {
             type = "Individual",
@@ -340,7 +340,7 @@ public class CustomersControllerTests : IntegrationTestBase
     [Fact]
     public async Task Update_AsManager_CanSuspend()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
 
         var created = await Client.PostAsJsonAsync("/api/customers", new
         {
@@ -367,7 +367,7 @@ public class CustomersControllerTests : IntegrationTestBase
     [Fact]
     public async Task Update_WithStaleRowVersion_ReturnsConflictWithoutOverwritingLatestData()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var created = await Client.PostAsJsonAsync("/api/customers", new
         {
             type = "Individual",
@@ -412,7 +412,7 @@ public class CustomersControllerTests : IntegrationTestBase
     [Fact]
     public async Task Update_WithMalformedOrConflictingToken_ReturnsBadRequest()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var created = await Client.PostAsJsonAsync("/api/customers", new
         {
             type = "Individual",
@@ -541,7 +541,7 @@ public class CustomersControllerTests : IntegrationTestBase
     [Fact]
     public async Task CustomerTypeChange_ClearsAndRestoresLegalRepresentative()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var created = await Client.PostAsJsonAsync("/api/customers", new
         {
             type = "Company",
@@ -615,7 +615,7 @@ public class CustomersControllerTests : IntegrationTestBase
         // SECURITY regression guard — Sales must never wipe another user's
         // record just by knowing the id. Endpoint returns 404 (not 403) so
         // callers cannot even infer whether the row exists.
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var created = await Client.PostAsJsonAsync("/api/customers", new
         {
             type = "Individual",
@@ -647,7 +647,7 @@ public class CustomersControllerTests : IntegrationTestBase
 
         // Manager can still see it.
         Client.DefaultRequestHeaders.Authorization = null;
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         (await Client.GetAsync($"/api/customers/{id}")).StatusCode.Should().Be(HttpStatusCode.OK);
     }
 
@@ -673,7 +673,7 @@ public class CustomersControllerTests : IntegrationTestBase
     [Fact]
     public async Task Delete_WithoutDownstreamRoots_RemovesCustomerAggregate()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var created = await Client.PostAsJsonAsync("/api/customers", new
         {
             type = "Individual",
@@ -792,7 +792,7 @@ public class CustomersControllerTests : IntegrationTestBase
     [Fact]
     public async Task Delete_MissingOrStaleRowVersion_IsRejectedWithoutCreatingOperation()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var customerId = await CreateIndividualCustomerAsync("Concurrency delete");
         var impact = await ReadJsonAsync(
             await Client.GetAsync($"/api/customers/{customerId}/deletion-impact"));
@@ -851,7 +851,7 @@ public class CustomersControllerTests : IntegrationTestBase
     [Fact]
     public async Task Delete_WhenProjectDocumentSharesManagedFile_IsBlockedAndPreservesFile()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var customerId = await CreateIndividualCustomerAsync("Shared file delete");
         using var form = new MultipartFormDataContent();
         var content = new ByteArrayContent(Encoding.UTF8.GetBytes("shared customer file"));
@@ -933,7 +933,7 @@ public class CustomersControllerTests : IntegrationTestBase
     [Fact]
     public async Task Delete_WithDownstreamAggregates_IsBlockedAndPreservesCompleteCustomerGraph()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var created = await Client.PostAsJsonAsync("/api/customers", new
         {
             type = "Individual",
@@ -1281,7 +1281,7 @@ public class CustomersControllerTests : IntegrationTestBase
     [Fact]
     public async Task Documents_AsSale_CannotAccessAnotherOwnersCustomer()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var customerId = await CreateIndividualCustomerAsync("Manager document owner");
         Client.DefaultRequestHeaders.Authorization = null;
         await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALE"));

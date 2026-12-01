@@ -226,7 +226,7 @@ public sealed class HseViolationsControllerTests : IntegrationTestBase
         createdResponse.EnsureSuccessStatusCode();
         var id = (await ReadJsonAsync(createdResponse)).GetProperty("id").GetInt32();
 
-        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "DESIGN"));
+        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "DESIGN_MANAGER"));
         var visible = await GetAsync(fixture.ProjectId, id);
         visible.GetProperty("code").GetString().Should().StartWith("HSE-");
         visible.GetProperty("penaltyReference").ValueKind.Should().Be(JsonValueKind.Null);
@@ -252,7 +252,7 @@ public sealed class HseViolationsControllerTests : IntegrationTestBase
                 .Select(user => user.Id)
                 .SingleAsync();
             var designUserId = await db.Users
-                .Where(user => user.PhoneNumber == TestDataSeeder.BusinessRolePhonesByCode["DESIGN"])
+                .Where(user => user.PhoneNumber == TestDataSeeder.BusinessRolePhonesByCode["DESIGN_MANAGER"])
                 .Select(user => user.Id)
                 .SingleAsync();
             var customer = new Customer

@@ -78,7 +78,7 @@ public sealed class DesignReviewDownloadTests : IClassFixture<DesignReviewDownlo
     {
         using var scope = factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-        var manager = await db.Users.Include(item => item.RoleEntity).FirstAsync(item => item.RoleEntity!.Code == "DESIGN");
+        var manager = await db.Users.Include(item => item.RoleEntity).FirstAsync(item => item.RoleEntity!.Code == "ARCHITECT");
         var recipient = await db.Users.Include(item => item.RoleEntity).FirstAsync(item => item.RoleEntity!.Code == "SALE");
         var customer = new Customer { Name = "Chủ đầu tư nhà xưởng NICON kiểm tra hồ sơ" };
         var project = new OperationalProject

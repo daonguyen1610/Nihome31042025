@@ -46,10 +46,15 @@ public class QuoteServiceTests : IDisposable
             {
                 var holding = new HashSet<(int UserId, string RoleCode)>();
                 foreach (var approver in approvers)
+                {
+                    // A department role is matched with its department (DEPT_HEAD:PROCUREMENT).
+                    var (roleCode, department) = RoleReference.Parse(approver.RoleCode);
                     if (await _db.Users.AnyAsync(user => user.Id == approver.UserId && user.IsActive &&
                             user.RoleEntity != null && user.RoleEntity.IsActive &&
-                            user.RoleEntity.Code == approver.RoleCode, ct))
+                            user.RoleEntity.Code == roleCode &&
+                            (department == null || user.Department != null && user.Department.Code == department), ct))
                         holding.Add(approver);
+                }
                 return holding;
             });
         _quoteSpreadsheet = new Mock<IQuoteSpreadsheetService>();
@@ -1871,11 +1876,19 @@ public class QuoteServiceTests : IDisposable
         OpportunityStage stage = OpportunityStage.Proposal)
     {
         var user = await SeedUserAsync();
-        var managerRole = await _db.Roles.SingleOrDefaultAsync(role => role.Code == "PROCUREMENT_MANAGER");
+        // NICON N-05: the head of Cung ứng is DEPT_HEAD of the PROCUREMENT department.
+        var managerRole = await _db.Roles.SingleOrDefaultAsync(role => role.Code == "DEPT_HEAD");
         if (managerRole is null)
         {
-            managerRole = new Role { Code = "PROCUREMENT_MANAGER", Name = "Head of Procurement", IsActive = true };
+            managerRole = new Role { Code = "DEPT_HEAD", Name = "Trưởng bộ phận", IsActive = true, GrantsByDepartment = true };
             _db.Roles.Add(managerRole);
+            await _db.SaveChangesAsync();
+        }
+        var procurement = await _db.RoleGroups.FirstOrDefaultAsync(group => group.Code == "PROCUREMENT");
+        if (procurement is null)
+        {
+            procurement = new RoleGroup { Code = "PROCUREMENT", LabelKey = "rbac.group.procurement" };
+            _db.RoleGroups.Add(procurement);
             await _db.SaveChangesAsync();
         }
         var manager = new ApplicationUser
@@ -1884,6 +1897,7 @@ public class QuoteServiceTests : IDisposable
             PasswordHash = "hash",
             Role = UserRole.USER,
             RoleEntityId = managerRole.Id,
+            DepartmentRoleGroupId = procurement.Id,
             IsActive = true,
             Email = $"procurement-manager-{Guid.NewGuid():N}@nihome.test",
             FullName = "Head of Procurement",

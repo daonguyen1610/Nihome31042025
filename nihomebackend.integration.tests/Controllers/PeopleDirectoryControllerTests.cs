@@ -66,7 +66,7 @@ public sealed class PeopleDirectoryControllerTests(NihomeWebApplicationFactory f
     [Fact]
     public async Task OpportunityOwners_ExposeRoleAndDepartmentWithinExistingSalesScope()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "DEPT_HEAD:CRM"));
         var response = await Client.GetAsync("/api/opportunities/owner-options");
         response.StatusCode.Should().Be(HttpStatusCode.OK);
         var items = (await ReadJsonAsync(response)).EnumerateArray().ToList();
@@ -76,8 +76,8 @@ public sealed class PeopleDirectoryControllerTests(NihomeWebApplicationFactory f
             item.GetProperty("roleName").GetString().Should().NotBeNullOrWhiteSpace();
             var userId = item.GetProperty("id").GetInt32();
             var expectedDepartment = await WithDbAsync(db => db.Users.Where(user => user.Id == userId)
-                .Select(user => user.RoleEntity != null && user.RoleEntity.RoleGroup != null && user.RoleEntity.RoleGroup.IsActive
-                    ? user.RoleEntity.RoleGroup.LabelKey : null).SingleAsync());
+                .Select(user => user.Department != null && user.Department.IsActive
+                    ? user.Department.LabelKey : null).SingleAsync());
             item.GetProperty("departmentLabelKey").GetString().Should().Be(expectedDepartment);
         }
         items.Should().Contain(item => item.GetProperty("departmentId").ValueKind == System.Text.Json.JsonValueKind.Number);
@@ -89,7 +89,7 @@ public sealed class PeopleDirectoryControllerTests(NihomeWebApplicationFactory f
         await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "SUPER_ADMIN"));
         var group = await WithDbAsync(db => db.RoleGroups.SingleAsync(item => item.Code == "PROCUREMENT"));
         var expected = await WithDbAsync(db => db.Users.Where(user => user.RoleEntity != null &&
-            user.RoleEntity.RoleGroupId == group.Id).Select(user => user.Id).ToListAsync());
+            user.DepartmentRoleGroupId == group.Id).Select(user => user.Id).ToListAsync());
         expected.Should().NotBeEmpty();
         var response = await Client.GetAsync($"/api/users?departmentId={group.Id}&take=100");
         response.StatusCode.Should().Be(HttpStatusCode.OK);
@@ -113,7 +113,7 @@ public sealed class PeopleDirectoryControllerTests(NihomeWebApplicationFactory f
 
     [Theory]
     [InlineData(null, HttpStatusCode.Unauthorized)]
-    [InlineData("SALES_MANAGER", HttpStatusCode.Forbidden)]
+    [InlineData("DEPT_HEAD:CRM", HttpStatusCode.Forbidden)]
     public async Task DepartmentFilter_PreservesDirectoryAuthorization(string? role, HttpStatusCode expected)
     {
         if (role != null)
@@ -126,7 +126,7 @@ public sealed class PeopleDirectoryControllerTests(NihomeWebApplicationFactory f
     {
         await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "SUPER_ADMIN"));
         var groupId = await WithDbAsync(db => db.RoleGroups.Where(group => group.Code == "PROCUREMENT").Select(group => group.Id).SingleAsync());
-        var expected = await WithDbAsync(db => db.Users.Where(user => user.RoleEntity != null && user.RoleEntity.RoleGroupId == groupId)
+        var expected = await WithDbAsync(db => db.Users.Where(user => user.RoleEntity != null && user.DepartmentRoleGroupId == groupId)
             .OrderByDescending(user => user.Id).Select(user => new { user.Id, user.PhoneNumber, Role = user.RoleEntity!.Code }).ToListAsync());
         expected.Count.Should().BeGreaterThan(1);
         var page = await ReadJsonAsync(await Client.GetAsync($"/api/users?departmentId={groupId}&take=1&skip=1"));
@@ -151,7 +151,7 @@ public sealed class PeopleDirectoryControllerTests(NihomeWebApplicationFactory f
         try
         {
             await WithDbAsync(async db => { (await db.RoleGroups.FindAsync(groupId))!.IsActive = false; await db.SaveChangesAsync(); });
-            var expectedIds = await WithDbAsync(db => db.Users.Where(user => user.RoleEntity != null && user.RoleEntity.RoleGroupId == groupId).Select(user => user.Id).ToListAsync());
+            var expectedIds = await WithDbAsync(db => db.Users.Where(user => user.RoleEntity != null && user.DepartmentRoleGroupId == groupId).Select(user => user.Id).ToListAsync());
             expectedIds.Should().NotBeEmpty();
             var body = await ReadJsonAsync(await Client.GetAsync("/api/users?departmentId=0&take=100"));
             var items = body.GetProperty("items").EnumerateArray().Where(item => expectedIds.Contains(item.GetProperty("id").GetInt32())).ToList();
@@ -178,7 +178,7 @@ public sealed class PeopleDirectoryControllerTests(NihomeWebApplicationFactory f
     // the user-administration right.
     [Theory]
     [InlineData("SALE")]
-    [InlineData("SALES_MANAGER")]
+    [InlineData("DEPT_HEAD:CRM")]
     [InlineData("PM")]
     [InlineData("DESIGN_MANAGER")]
     [InlineData("LEGAL_OFFICER")]

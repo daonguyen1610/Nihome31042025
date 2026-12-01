@@ -101,7 +101,7 @@ public class OpportunitiesControllerTests : IntegrationTestBase
     [Fact]
     public async Task StartDesign_RejectsMissingProject_LostAndForeignOpportunity()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var missingProjectId = await CreateOpportunityAsync();
         (await Client.PostAsJsonAsync($"/api/opportunities/{missingProjectId}/design-project", new { name = "Thiết kế" }))
             .StatusCode.Should().Be(HttpStatusCode.BadRequest);
@@ -140,7 +140,7 @@ public class OpportunitiesControllerTests : IntegrationTestBase
     [Fact]
     public async Task StartDesign_WithoutOpportunityPermission_IsForbidden()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DESIGN_LEAD"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:DESIGN"));
         (await Client.PostAsJsonAsync("/api/opportunities/1/design-project", new { name = "Thiết kế" }))
             .StatusCode.Should().Be(HttpStatusCode.Forbidden);
     }
@@ -160,7 +160,7 @@ public class OpportunitiesControllerTests : IntegrationTestBase
         opportunityResponse.StatusCode.Should().Be(HttpStatusCode.Created);
         var opportunityId = (await ReadJsonAsync(opportunityResponse)).GetProperty("id").GetInt32();
 
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var foreignResponse = await Client.PostAsJsonAsync("/api/operational-projects", new
         {
             name = "Other team's project",
@@ -265,7 +265,7 @@ public class OpportunitiesControllerTests : IntegrationTestBase
     [Fact]
     public async Task Create_AsSale_CannotUseAnotherOwnersCustomer()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var foreignCustomerId = await CreateCustomerAsync();
         await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALE"));
 
@@ -285,7 +285,7 @@ public class OpportunitiesControllerTests : IntegrationTestBase
     [Fact]
     public async Task Create_WithUnknownCustomer_IsBadRequest()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
 
         var res = await Client.PostAsJsonAsync("/api/opportunities", new
         {
@@ -301,7 +301,7 @@ public class OpportunitiesControllerTests : IntegrationTestBase
     [Fact]
     public async Task Create_StageAfterProspecting_IsBadRequest()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var customerId = await CreateCustomerAsync();
 
         var res = await Client.PostAsJsonAsync("/api/opportunities", new
@@ -319,7 +319,7 @@ public class OpportunitiesControllerTests : IntegrationTestBase
     [Fact]
     public async Task ChangeStage_ToLost_RequiresReasonAndNote()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var opId = await CreateOpportunityAsync();
 
         var res = await Client.PatchAsJsonAsync($"/api/opportunities/{opId}/stage", new
@@ -332,7 +332,7 @@ public class OpportunitiesControllerTests : IntegrationTestBase
     [Fact]
     public async Task ChangeStage_ToLost_WithReasonAndNote_Succeeds()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var opId = await CreateOpportunityAsync();
 
         var res = await Client.PatchAsJsonAsync($"/api/opportunities/{opId}/stage", new
@@ -352,7 +352,7 @@ public class OpportunitiesControllerTests : IntegrationTestBase
     [Fact]
     public async Task ChangeStage_ToWon_RequiresSignedContractAndSetsProbability100()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var opId = await CreateOpportunityAsync();
 
         await WithDbAsync(async db =>
@@ -407,7 +407,7 @@ public class OpportunitiesControllerTests : IntegrationTestBase
     [Fact]
     public async Task ChangeStage_FromTerminal_IsRejected()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var opId = await CreateOpportunityAsync();
 
         await WithDbAsync(async db =>
@@ -427,7 +427,7 @@ public class OpportunitiesControllerTests : IntegrationTestBase
     [Fact]
     public async Task ChangeStage_SkippingPipelineStage_IsBadRequestAndPreservesState()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var opId = await CreateOpportunityAsync();
 
         var response = await Client.PatchAsJsonAsync($"/api/opportunities/{opId}/stage",
@@ -442,7 +442,7 @@ public class OpportunitiesControllerTests : IntegrationTestBase
     [Fact]
     public async Task ChangeStage_WithoutPermission_IsForbiddenAndPreservesState()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var opId = await CreateOpportunityAsync();
 
         await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "WAREHOUSE"));
@@ -458,7 +458,7 @@ public class OpportunitiesControllerTests : IntegrationTestBase
     [Fact]
     public async Task Pipeline_ReturnsSixColumnsWithTotals()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         await CreateOpportunityAsync(value: 100);
         await CreateOpportunityAsync(value: 200);
 
@@ -480,7 +480,7 @@ public class OpportunitiesControllerTests : IntegrationTestBase
         (await Client.GetAsync("/api/opportunities/1/deletion-impact"))
             .StatusCode.Should().Be(HttpStatusCode.Forbidden);
 
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var opId = await CreateOpportunityAsync();
 
         await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALE"));
@@ -489,7 +489,7 @@ public class OpportunitiesControllerTests : IntegrationTestBase
         (await DeleteOpportunityAsync(opId, new string('a', 64), $"OPPORTUNITY-{opId}"))
             .StatusCode.Should().Be(HttpStatusCode.NotFound);
 
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var impact = await GetDeletionImpactAsync(opId);
         impact.GetProperty("resourceType").GetString().Should().Be("Opportunity");
         impact.GetProperty("requiredConfirmation").GetString().Should().Be($"OPPORTUNITY-{opId}");
@@ -499,7 +499,7 @@ public class OpportunitiesControllerTests : IntegrationTestBase
     [Fact]
     public async Task Delete_WithIndependentLinks_ReturnsNoContentAndUnlinksRelatedRoots()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var opportunityId = await CreateOpportunityAsync();
         var ids = await WithDbAsync(async db =>
         {
@@ -518,7 +518,7 @@ public class OpportunitiesControllerTests : IntegrationTestBase
                 LinkedOpportunityId = opportunityId,
             };
             var groupId = await db.RoleGroups.Where(item => item.Code == "DESIGN").Select(item => item.Id).SingleAsync();
-            var leadId = await db.Users.Where(item => item.RoleEntity != null && item.RoleEntity.Code == "DESIGN_LEAD")
+            var leadId = await db.Users.Where(item => item.PhoneNumber == TestDataSeeder.BusinessRolePhonesByCode["DEPT_HEAD:DESIGN"])
                 .Select(item => item.Id).SingleAsync();
             var project = new OperationalProject
             {
@@ -568,7 +568,7 @@ public class OpportunitiesControllerTests : IntegrationTestBase
     [Fact]
     public async Task DeletionImpact_WithQuoteReportsBlockerAndDeletePreservesState()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var opportunityId = await CreateOpportunityAsync();
         var quoteId = await WithDbAsync(async db =>
         {
@@ -600,7 +600,7 @@ public class OpportunitiesControllerTests : IntegrationTestBase
     [Fact]
     public async Task Delete_RejectsMissingOrInvalidConfirmationAndStalePlanWithoutMutation()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var opportunityId = await CreateOpportunityAsync();
         var impact = await GetDeletionImpactAsync(opportunityId);
         var token = impact.GetProperty("planToken").GetString()!;
@@ -619,7 +619,7 @@ public class OpportunitiesControllerTests : IntegrationTestBase
     [Fact]
     public async Task Delete_RequiresWellFormedCurrentRowVersionAndEmitsOneCompletionAudit()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var opportunityId = await CreateOpportunityAsync();
         var impact = await GetDeletionImpactAsync(opportunityId);
         var planToken = impact.GetProperty("planToken").GetString();
@@ -648,14 +648,14 @@ public class OpportunitiesControllerTests : IntegrationTestBase
     [Fact]
     public async Task Get_UnknownId_Returns404()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         (await Client.GetAsync("/api/opportunities/999999")).StatusCode.Should().Be(HttpStatusCode.NotFound);
     }
 
     [Fact]
     public async Task Update_UnknownId_Returns404()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var customerId = await CreateCustomerAsync();
 
         var res = await Client.PutAsJsonAsync("/api/opportunities/999999", new
@@ -671,7 +671,7 @@ public class OpportunitiesControllerTests : IntegrationTestBase
     [Fact]
     public async Task Update_TerminalOpportunity_IsBadRequestAndPreservesState()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var opportunityId = await CreateOpportunityAsync();
         string originalName = null!;
         int customerId = 0;
@@ -719,7 +719,7 @@ public class OpportunitiesControllerTests : IntegrationTestBase
         var opportunityId = created.GetProperty("id").GetInt32();
         var ownerUserId = created.GetProperty("ownerUserId").GetInt32();
 
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var foreignCustomerId = await CreateCustomerAsync();
         await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALE"));
 
@@ -755,7 +755,7 @@ public class OpportunitiesControllerTests : IntegrationTestBase
     [Fact]
     public async Task Delete_UnknownId_Returns404()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         (await DeleteOpportunityAsync(999999, new string('a', 64), "OPPORTUNITY-999999"))
             .StatusCode.Should().Be(HttpStatusCode.NotFound);
     }
@@ -763,7 +763,7 @@ public class OpportunitiesControllerTests : IntegrationTestBase
     [Fact]
     public async Task List_FiltersByStageAndMinValue()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var customerId = await CreateCustomerAsync();
 
         // Create three opportunities: one low-value Prospecting, one high-value Prospecting, one Qualification
@@ -809,7 +809,7 @@ public class OpportunitiesControllerTests : IntegrationTestBase
     [Fact]
     public async Task List_QuoteEligibleOnly_ExcludesClosedOpportunities()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var eligibleId = await CreateOpportunityAsync();
         var lostId = await CreateOpportunityAsync();
         var wonId = await CreateOpportunityAsync();
@@ -843,7 +843,7 @@ public class OpportunitiesControllerTests : IntegrationTestBase
     [Fact]
     public async Task AddActivity_PersistsAndAppearsOnDetail()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var opId = await CreateOpportunityAsync();
 
         var res = await Client.PostAsJsonAsync($"/api/opportunities/{opId}/activities", new
@@ -864,7 +864,7 @@ public class OpportunitiesControllerTests : IntegrationTestBase
     [Fact]
     public async Task GetDetail_ReturnsLinkedContractsForContractManagers()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var opId = await CreateOpportunityAsync();
 
         await WithDbAsync(async db =>
@@ -894,7 +894,7 @@ public class OpportunitiesControllerTests : IntegrationTestBase
     [Fact]
     public async Task ChangeStage_ForwardTransition_AutoAppendsStageChangeActivity()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var opId = await CreateOpportunityAsync();
 
         (await Client.PatchAsJsonAsync($"/api/opportunities/{opId}/stage",
@@ -910,7 +910,7 @@ public class OpportunitiesControllerTests : IntegrationTestBase
     [Fact]
     public async Task ChangeStage_ToLost_WithInvalidReasonCode_IsBadRequest()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var opId = await CreateOpportunityAsync();
 
         var res = await Client.PatchAsJsonAsync($"/api/opportunities/{opId}/stage", new
@@ -926,7 +926,7 @@ public class OpportunitiesControllerTests : IntegrationTestBase
     public async Task Pipeline_RespectsOwnerScoping_ForSaleUser()
     {
         // Manager creates an opportunity as SALES_MANAGER (won't be in SALE's scope)
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         await CreateOpportunityAsync(value: 5_000_000m);
 
         // SALE gets its own pipeline
@@ -945,7 +945,7 @@ public class OpportunitiesControllerTests : IntegrationTestBase
     [Fact]
     public async Task Create_WithNegativeEstimatedValue_IsBadRequest()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var customerId = await CreateCustomerAsync();
 
         var res = await Client.PostAsJsonAsync("/api/opportunities", new
@@ -961,7 +961,7 @@ public class OpportunitiesControllerTests : IntegrationTestBase
     [Fact]
     public async Task Create_WithWinProbabilityOutOfRange_IsBadRequest()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var customerId = await CreateCustomerAsync();
 
         var res = await Client.PostAsJsonAsync("/api/opportunities", new
@@ -980,7 +980,7 @@ public class OpportunitiesControllerTests : IntegrationTestBase
     public async Task OwnerOptions_ListsSalesWithoutDirectoryAccess()
     {
         // Sales Manager reassigns owners but deliberately lacks users.view.
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         (await Client.GetAsync("/api/users?take=5")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
 
         var res = await Client.GetAsync("/api/opportunities/owner-options");
@@ -989,7 +989,7 @@ public class OpportunitiesControllerTests : IntegrationTestBase
         var options = (await ReadJsonAsync(res)).EnumerateArray().ToList();
         var ids = options.Select(option => option.GetProperty("id").GetInt32()).ToList();
         var saleId = await UserIdAsync("SALE");
-        var designId = await UserIdAsync("DESIGN");
+        var designId = await UserIdAsync("ARCHITECT");
         ids.Should().Contain(saleId).And.NotContain(designId);
         options.Should().AllSatisfy(option =>
         {
@@ -1008,7 +1008,7 @@ public class OpportunitiesControllerTests : IntegrationTestBase
     [Fact]
     public async Task History_ShowsTheOpportunityChangesWithinRecordScope()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALES_MANAGER"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         (await Client.GetAsync("/api/audit-logs?resourceType=Opportunity")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
         var opportunityId = await CreateOpportunityAsync();
         var otherId = await CreateOpportunityAsync();

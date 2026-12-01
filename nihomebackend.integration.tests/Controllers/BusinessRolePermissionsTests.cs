@@ -18,14 +18,19 @@ public class BusinessRolePermissionsTests : IntegrationTestBase
         { "SUPER_ADMIN", new[] { "dashboard.view" }, Array.Empty<string>() },
         { "SALE",       new[] { "dashboard.view", "contacts.view", "contacts.manage", "recruitment.applications.view", "profile.me.view", "crm.leads.view", "crm.leads.manage", "crm.customers.view", "crm.customers.manage", "crm.opportunities.view", "crm.opportunities.manage" },
                         new[] { "users.view", "users.manage", "content.news.manage", "processes.manage", "crm.leads.view.all", "crm.customers.view.all", "crm.opportunities.view.all" } },
-        { "SALES_MANAGER", new[] { "dashboard.view", "contacts.view", "crm.leads.view", "crm.leads.manage", "crm.leads.view.all", "crm.customers.view", "crm.customers.manage", "crm.customers.view.all", "crm.opportunities.view", "crm.opportunities.manage", "crm.opportunities.view.all", "profile.me.view" },
+        { "DEPT_HEAD:CRM", new[] { "dashboard.view", "contacts.view", "crm.leads.view", "crm.leads.manage", "crm.leads.view.all", "crm.customers.view", "crm.customers.manage", "crm.customers.view.all", "crm.opportunities.view", "crm.opportunities.manage", "crm.opportunities.view.all", "profile.me.view" },
                         new[] { "users.view", "users.manage", "content.news.manage", "processes.manage", "operations.projects.rename" } },
-        { "DESIGN",     new[] { "dashboard.view", "content.news.view", "content.news.manage", "content.projects.manage", "processes.view", "profile.me.view" },
-                        new[] { "users.view", "users.manage", "processes.manage", "contacts.manage" } },
+        // NICON N-05: one DEPT_HEAD role; each person gets only their own department's set.
+        { "DEPT_HEAD:DESIGN", new[] { "dashboard.view", "design.projects.close", "operations.projects.view.all", "work.daily-reports.review" },
+                        new[] { "crm.quotes.approve", "crm.leads.manage", "design.records.hard-delete", "users.manage" } },
+        { "ARCHITECT",  new[] { "dashboard.view", "design.basic.manage", "design.shop.manage", "design.revisions.manage", "profile.me.view" },
+                        new[] { "users.view", "users.manage", "processes.manage", "contacts.manage", "design.ifc.release", "design.basic.approve" } },
         { "PM",         new[] { "dashboard.view", "content.projects.view", "content.projects.manage", "processes.view", "processes.manage", "recruitment.applications.view", "profile.me.view" },
                         new[] { "users.view", "users.manage", "content.news.manage" } },
-        { "QS",         new[] { "dashboard.view", "content.projects.view", "processes.view", "profile.me.view", "proc.boq.view", "proc.boq.manage" },
-                        new[] { "content.projects.manage", "processes.manage", "users.view", "proc.boq.approve" } },
+        { "SITE_QS",    new[] { "dashboard.view", "processes.view", "profile.me.view", "proc.boq.view", "construction.qs.create", "construction.variation-orders.create" },
+                        new[] { "proc.boq.manage", "proc.boq.approve", "users.view", "construction.variation-orders.approve" } },
+        { "TENDER_QS",  new[] { "dashboard.view", "content.projects.view", "processes.view", "profile.me.view", "proc.boq.view", "proc.boq.manage", "crm.tenders.view" },
+                        new[] { "proc.boq.approve", "construction.qs.create", "users.view" } },
         { "ACCOUNTANT", new[] { "dashboard.view", "contacts.view", "system.audit.view", "profile.me.view", "crm.customers.view", "crm.customers.view.all", "crm.contracts.view.upstream.all", "crm.contracts.view.downstream.all" },
                         new[] { "contacts.manage", "system.audit.manage", "users.view", "crm.customers.manage", "crm.contracts.manage", "crm.contracts.view.all" } },
         { "HR",         new[] { "dashboard.view", "contacts.view", "master-data.view", "recruitment.applications.view", "recruitment.applications.manage", "recruitment.positions.view", "recruitment.positions.manage", "recruitment.options.view", "recruitment.options.manage", "profile.me.view" },
@@ -60,10 +65,11 @@ public class BusinessRolePermissionsTests : IntegrationTestBase
 
     [Theory]
     [InlineData("SALE")]
-    [InlineData("SALES_MANAGER")]
-    [InlineData("DESIGN")]
+    [InlineData("DEPT_HEAD:CRM")]
+    [InlineData("ARCHITECT")]
     [InlineData("PM")]
-    [InlineData("QS")]
+    [InlineData("SITE_QS")]
+    [InlineData("TENDER_QS")]
     [InlineData("ACCOUNTANT")]
     [InlineData("HR")]
     [InlineData("WAREHOUSE")]
