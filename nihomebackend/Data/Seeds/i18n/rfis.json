@@ -446,5 +446,21 @@
     "en": "Project {{projectCode}}: {{subject}}. Choose someone of Design to answer by {{requiredBy}}.",
     "zh": "项目 {{projectCode}}：{{subject}}。请选择设计部人员在 {{requiredBy}} 前答复。",
     "ja": "プロジェクト {{projectCode}}：{{subject}}。{{requiredBy}} までに回答する設計部の担当者を選んでください。"
+  },
+  {
+    "key": "rfis.export",
+    "category": "rfis",
+    "vi": "Xuất sổ TC-M16",
+    "en": "Export TC-M16 register",
+    "zh": "导出TC-M16登记表",
+    "ja": "TC-M16台帳を出力"
+  },
+  {
+    "key": "rfis.exported",
+    "category": "rfis",
+    "vi": "Đã xuất sổ RFI và lưu vào tài liệu dự án (05_ThiCong/01_ChuanBi).",
+    "en": "The RFI register was exported and filed in the project documents (05_ThiCong/01_ChuanBi).",
+    "zh": "RFI登记表已导出并保存到项目文档（05_ThiCong/01_ChuanBi）。",
+    "ja": "RFI台帳を出力し、プロジェクト文書（05_ThiCong/01_ChuanBi）に保存しました。"
   }
 ]

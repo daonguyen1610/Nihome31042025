@@ -11,7 +11,7 @@ namespace NihomeBackend.Controllers;
 [ApiController, Authorize]
 [Route("api/operational-projects/{projectId:int}/construction/rfis")]
 [Route("api/v1/operational-projects/{projectId:int}/construction/rfis")]
-public sealed class RfisController(IRfiService service, IProjectAccessService access) : ControllerBase
+public sealed class RfisController(IRfiService service, IProjectAccessService access, IRfiRegisterExportService register) : ControllerBase
 {
     private const string Module = "construction.rfis";
 
@@ -48,6 +48,25 @@ public sealed class RfisController(IRfiService service, IProjectAccessService ac
     {
         request.RowVersion = CrmConcurrency.ResolveRequiredRequestToken(Request, request.RowVersion);
         return Run(projectId, uid => service.CloseAsync(projectId, id, request, uid, ct));
+    }
+
+    /// <summary>
+    /// PH-08: exports the register as form TC-CB-M16, files it in the project documents (Drive
+    /// 05_ThiCong/01_ChuanBi when sync is on) and returns the workbook.
+    /// </summary>
+    [HttpPost("export"), RequirePermission(Module, "create")]
+    public async Task<IActionResult> Export(int projectId, CancellationToken ct)
+    {
+        var raw = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? User.FindFirstValue("sub");
+        if (!int.TryParse(raw, out var userId)) return Unauthorized();
+        if (!await access.CanViewOperationalProjectAsync(userId, projectId, ct)) return NotFound();
+        try
+        {
+            var result = await register.ExportAsync(projectId, userId, ct);
+            return File(result.Content, RfiRegisterExportService.ContentType, result.FileName);
+        }
+        catch (ConstructionOperationException ex) { return BadRequest(new { message = ex.Message }); }
+        catch (ProjectDocumentValidationException ex) { return BadRequest(new { message = ex.Message }); }
     }
 
     private async Task<IActionResult> Run<T>(int projectId, Func<int, Task<T>> action, bool created = false)
