@@ -269,13 +269,13 @@ public sealed class VariationOrderService(
         }
         var sheets = source.Sheets.Count == 0 ? [] : lines.Where(x => x.SheetName != null)
             .GroupBy(x => x.SheetName!).Select((group, index) => new ProjectBoqSheet
-        {
-            Name = group.Key,
-            ItemCount = group.Count(),
-            MissingPriceCount = group.Count(x => x.PriceMissing),
-            Total = group.Sum(x => x.Amount),
-            SortOrder = source.Sheets.FirstOrDefault(sheet => sheet.Name == group.Key)?.SortOrder ?? 1000 + index,
-        }).ToList();
+            {
+                Name = group.Key,
+                ItemCount = group.Count(),
+                MissingPriceCount = group.Count(x => x.PriceMissing),
+                Total = group.Sum(x => x.Amount),
+                SortOrder = source.Sheets.FirstOrDefault(sheet => sheet.Name == group.Key)?.SortOrder ?? 1000 + index,
+            }).ToList();
         var revision = new ProjectBoqRevision
         {
             OperationalProjectId = entity.OperationalProjectId,
