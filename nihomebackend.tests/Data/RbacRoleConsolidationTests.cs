@@ -102,6 +102,26 @@ public sealed class RbacRoleConsolidationTests : IDisposable
         Assert.Empty(RbacRoleConsolidation.Apply(_db));
     }
 
+    [Fact]
+    public void QsStep_BecomesTenderQs_AndTheLogAsksToCheckIt()
+    {
+        // A step has no project team, so the conversion cannot tell site QS from tender QS.
+        LegacyRole(LegacyRbacRoleCodes.QuantitySurveyor, Group(RoleGroupCodes.Construction));
+        _db.WorkflowConfigs.Add(new WorkflowConfig
+        {
+            Module = "tenders",
+            Action = "submit",
+            Name = "Nộp hồ sơ dự thầu",
+            StepsJson = """[{"order":1,"name":"QS soát chi phí","approverRoleCode":"QS","slaHours":24}]""",
+        });
+        _db.SaveChanges();
+
+        var log = RbacRoleConsolidation.Apply(_db);
+
+        Assert.Contains("\"TENDER_QS\"", _db.WorkflowConfigs.Single(w => w.Module == "tenders").StepsJson);
+        Assert.Contains(log, line => line.Contains("tenders/submit") && line.Contains("SITE_QS"));
+    }
+
     [Theory]
     [InlineData("""[{"roleCode":"PROCUREMENT_MANAGER","approverUserId":7}]""", "DEPT_HEAD:PROCUREMENT")]
     [InlineData("""[{"roleCode":"QS"},{"roleCode":"DESIGN_LEAD"}]""", "DEPT_HEAD:DESIGN")]
