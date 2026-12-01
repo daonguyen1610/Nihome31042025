@@ -2460,7 +2460,7 @@ Mỗi lần hỏi/đáp là một `RfiEntry` (`Question`, `Answer`, `FollowUp`).
 | `GET /`, `GET /{id}`, `GET /references` | `construction.variation-orders.view` | Danh sách, chi tiết; hợp đồng đầu ra đã ký, BOQ hiện hành (kèm khối lượng đã yêu cầu), hạn mức B |
 | `POST /`, `PUT /{id}`, `POST /{id}/submit` | `…create` (CHT, QS) | Lập/sửa (chỉ người lập, Draft/Returned), gửi Phòng CM |
 | `POST /{id}/cm-check` | `…cm-review` (PM = Phòng CM) | Đạt → `Checked`, chốt `RequiresBoardApproval = B null hoặc |Total| > B`; trả lại cần lý do ≥ 3 ký tự |
-| `POST /{id}/decision` | `…approve` (PM, BGĐ); vượt B cần thêm `…approve-over-limit` (BGĐ) | Duyệt hoặc trả lại |
+| `POST /{id}/decision` | `…approve` (PM, BGĐ); trong B chỉ `ProjectManagerUserId` của dự án hoặc người có `…approve-over-limit`; vượt B chỉ `…approve-over-limit` (BGĐ) | Duyệt hoặc trả lại; `/references` trả `ProjectManagerUserId` để UI ẩn nút |
 
 Trạng thái `Draft → Submitted → Checked → Approved`, trả lại ở bước kiểm tra/duyệt về `Returned`.
 Người lập không kiểm tra/duyệt; người kiểm tra không duyệt. Duyệt chạy trong một transaction:

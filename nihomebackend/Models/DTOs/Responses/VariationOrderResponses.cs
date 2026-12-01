@@ -18,4 +18,5 @@ public sealed record VariationOrderBoqLineOption(int Id, string ItemCode, string
 
 /// <summary>What a VO is prepared against: signed customer contracts, the current BOQ and limit B.</summary>
 public sealed record VariationOrderReferencesResponse(IReadOnlyList<VariationOrderContractOption> Contracts,
-    int? BoqRevisionId, int? BoqRevisionNumber, IReadOnlyList<VariationOrderBoqLineOption> BoqLines, decimal? ApprovalLimit);
+    int? BoqRevisionId, int? BoqRevisionNumber, IReadOnlyList<VariationOrderBoqLineOption> BoqLines, decimal? ApprovalLimit,
+    int? ProjectManagerUserId = null);
