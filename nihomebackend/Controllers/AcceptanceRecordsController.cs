@@ -179,6 +179,19 @@ public class AcceptanceRecordsController(
         }
     }
 
+    /// <summary>
+    /// A reviewer sends a submitted record back. The head of Thi công reviews with the approve
+    /// right and holds no manage right, so rejecting cannot go through the manage-only status route.
+    /// </summary>
+    [HttpPost("{id:int}/reject")]
+    [RequirePermission("construction.acceptance", "approve")]
+    public Task<ActionResult<AcceptanceRecordResponse>> Reject(
+        int id, [FromBody] TransitionAcceptanceStatusRequest request, CancellationToken ct)
+    {
+        request.Status = "Rejected";
+        return Transition(id, request, ct);
+    }
+
     [HttpPost("{id:int}/approve")]
     [RequirePermission("construction.acceptance", "approve")]
     public async Task<ActionResult<AcceptanceRecordResponse>> Approve(
