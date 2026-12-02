@@ -44,6 +44,7 @@ public class TenderSubmitChainMigrationTests : IDisposable
         _db.Roles.Add(new Role { Code = "TENDER_QS", Name = "TENDER_QS" });
         _db.Roles.Add(new Role { Code = "DESIGN_MANAGER", Name = "DESIGN_MANAGER" });
         _db.Roles.Add(new Role { Code = "PM", Name = "PM" });
+        _db.Roles.Add(new Role { Code = "ACCOUNTANT", Name = "ACCOUNTANT" });
         _db.RoleGroups.AddRange(
             new RoleGroup { Code = "CRM", LabelKey = "rbac.group.crm" },
             new RoleGroup { Code = "PROCUREMENT", LabelKey = "rbac.group.procurement" });

@@ -2,6 +2,8 @@ export interface WorkflowStep {
   order: number;
   name: string;
   approverRoleCode: string;
+  /** More roles that decide the step too, one person each, in order (not for quotes or tender stages). */
+  additionalApproverRoleCodes?: string[] | null;
   slaHours: number;
   requireAllApprovers: boolean;
   conditionExpression?: string | null;

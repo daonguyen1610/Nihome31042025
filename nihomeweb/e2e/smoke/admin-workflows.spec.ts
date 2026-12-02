@@ -230,3 +230,28 @@ test("a chain stops at 3 steps and says why, except the tender stage flow", asyn
       await api.delete(`/api/workflows/${item.id}`, { headers });
   }
 });
+
+test("Ký hợp đồng has Pháp chế and Kế toán in step 1; the tender stage flow takes no co-approver", async ({
+  page,
+  loginInBrowserAs,
+}) => {
+  // NICON decision D1: Kế toán reviews a contract in the same step as Pháp chế.
+  await loginInBrowserAs(page, TEST_USERS.admin);
+  await page.addInitScript(() => localStorage.setItem("nicon_lang", "vi"));
+  await page.goto("/admin/workflows", { waitUntil: "networkidle" });
+
+  const sign = page.getByRole("row", { name: /Ký hợp đồng/ }).first();
+  await expect(sign.getByText(/\+ Kế toán/)).toBeVisible();
+  await sign.getByRole("button", { name: "Sửa" }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByLabel("Vai trò cùng duyệt 1")).toHaveText(/Kế toán/);
+  await expect(dialog.getByRole("button", { name: "Thêm vai trò cùng duyệt" })).toHaveCount(3);
+  await dialog.getByRole("button", { name: "Huỷ" }).click();
+
+  await page
+    .getByRole("row", { name: /Duyệt chuyển bước gói thầu/ })
+    .getByRole("button", { name: "Sửa" })
+    .click();
+  await expect(dialog.getByTestId("wf-step-1")).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "Thêm vai trò cùng duyệt" })).toHaveCount(0);
+});

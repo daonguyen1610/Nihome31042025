@@ -16,11 +16,11 @@
       "module": "contracts",
       "action": "sign",
       "name": "Ký hợp đồng",
-      "description": "Chuỗi ký hợp đồng chính thức: Pháp chế, Sales Manager, Giám đốc.",
+      "description": "Chuỗi ký hợp đồng chính thức: Pháp chế và Kế toán, Trưởng phòng Kinh doanh, Ban Giám đốc.",
       "sortOrder": 20,
       "isActive": true,
       "steps": [
-        { "order": 1, "name": "Pháp chế soát xét", "approverRoleCode": "LEGAL_OFFICER", "slaHours": 24, "requireAllApprovers": false },
+        { "order": 1, "name": "Pháp chế và Kế toán soát xét", "approverRoleCode": "LEGAL_OFFICER", "additionalApproverRoleCodes": ["ACCOUNTANT"], "slaHours": 24, "requireAllApprovers": false },
         { "order": 2, "name": "Trưởng phòng Kinh doanh xác nhận", "approverRoleCode": "DEPT_HEAD:CRM", "slaHours": 24, "requireAllApprovers": false },
         { "order": 3, "name": "Ban Giám đốc ký", "approverRoleCode": "BGD", "slaHours": 48, "requireAllApprovers": true }
       ]

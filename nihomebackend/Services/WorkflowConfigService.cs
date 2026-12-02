@@ -142,7 +142,24 @@ public class WorkflowConfigService(AppDbContext db, ILogger<WorkflowConfigServic
             }
         }
 
-        var approverRoleCodes = req.Steps.Select(s => s.ApproverRoleCode.Trim()).Distinct().ToList();
+        // Co-approver roles: one person per role decides the step. Quotes and the tender stage
+        // flow pick one approver per step, so they take none.
+        var isQuoteWorkflow = module == QuoteApprovalChain.Module && action == QuoteApprovalChain.Action;
+        if ((isTenderStageFlow || isQuoteWorkflow) && req.Steps.Any(s => RolesOf(s).Count > 1))
+        {
+            throw new WorkflowConfigValidationException(
+                "Luồng này chọn một người duyệt cho mỗi bước nên không thêm vai trò cùng duyệt.",
+                "WORKFLOW_CO_APPROVER_NOT_ALLOWED");
+        }
+        if (req.Steps.Any(s => RolesOf(s).Any(code => code.Length > 60) ||
+                RolesOf(s).GroupBy(code => code, StringComparer.OrdinalIgnoreCase).Any(g => g.Count() > 1)))
+        {
+            throw new WorkflowConfigValidationException(
+                "Mỗi vai trò chỉ có mặt một lần trong một bước. Bỏ vai trò cùng duyệt bị trùng.",
+                "WORKFLOW_STEP_ROLE_TWICE");
+        }
+
+        var approverRoleCodes = req.Steps.SelectMany(RolesOf).Distinct().ToList();
         // A department role (Trưởng bộ phận) is named with its department: DEPT_HEAD:PROCUREMENT.
         var references = approverRoleCodes.Select(RoleReference.Parse).ToList();
         var referencedCodes = references.Select(r => r.RoleCode).Distinct().ToList();
@@ -161,7 +178,6 @@ public class WorkflowConfigService(AppDbContext db, ILogger<WorkflowConfigServic
                 ? $"Bước duyệt của vai trò {departmentIssue.RoleCode} cần chọn phòng ban (ví dụ Trưởng bộ phận phòng Cung ứng)."
                 : $"Vai trò {departmentIssue.RoleCode} không gắn phòng ban, hoặc phòng {departmentIssue.DepartmentCode} không còn dùng. Chọn lại người duyệt cho bước này.",
                 "WORKFLOW_STEP_DEPARTMENT_INVALID");
-        var isQuoteWorkflow = module == QuoteApprovalChain.Module && action == QuoteApprovalChain.Action;
         var unknown = references.Where(r => !knownRoles.Any(role =>
                 string.Equals(role.Code, r.RoleCode, StringComparison.OrdinalIgnoreCase)))
             .Select(r => r.ToString()).ToList();
@@ -314,6 +330,11 @@ public class WorkflowConfigService(AppDbContext db, ILogger<WorkflowConfigServic
     private static string Normalize(string value) =>
         (value ?? string.Empty).Trim().ToLowerInvariant();
 
+    /// <summary>The step's role, then its co-approver roles, trimmed, without blanks.</summary>
+    private static List<string> RolesOf(WorkflowStepRequest step) =>
+        new[] { step.ApproverRoleCode }.Concat(step.AdditionalApproverRoleCodes ?? [])
+            .Select(code => (code ?? "").Trim()).Where(code => code.Length > 0).ToList();
+
     private static string SerializeSteps(List<WorkflowStepRequest> steps)
     {
         var ordered = steps
@@ -323,6 +344,7 @@ public class WorkflowConfigService(AppDbContext db, ILogger<WorkflowConfigServic
                 Order = s.Order,
                 Name = s.Name.Trim(),
                 ApproverRoleCode = s.ApproverRoleCode.Trim(),
+                AdditionalApproverRoleCodes = RolesOf(s).Skip(1).ToList() is { Count: > 0 } coApprovers ? coApprovers : null,
                 SlaHours = s.SlaHours,
                 RequireAllApprovers = s.RequireAllApprovers,
                 ConditionExpression = string.IsNullOrWhiteSpace(s.ConditionExpression) ? null : s.ConditionExpression.Trim(),

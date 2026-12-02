@@ -59,6 +59,8 @@ const CODED_ERRORS: Record<string, string> = {
   USER_DEPARTMENT_REQUIRED: "adminUsers.validation.department",
   WORKFLOW_STEP_DEPARTMENT_INVALID: "workflow.error.stepDepartment",
   WORKFLOW_TOO_MANY_STEPS: "workflow.error.tooManySteps",
+  WORKFLOW_CO_APPROVER_NOT_ALLOWED: "workflow.error.coApproverNotAllowed",
+  WORKFLOW_STEP_ROLE_TWICE: "workflow.error.stepRoleTwice",
   MY_WORK_DUE_SOON_DAYS_INVALID: "myWork.error.dueSoonInvalid",
   WORK_TASK_OVERDUE_INTERVAL_INVALID: "myWork.error.overdueIntervalInvalid",
   PROJECT_RECORD_AUTHOR_CANNOT_DECIDE: "procurement.error.authorCannotDecide",

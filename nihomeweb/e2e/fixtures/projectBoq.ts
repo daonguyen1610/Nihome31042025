@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import JSZip from "jszip";
 import { expect, type APIRequestContext } from "@playwright/test";
+import { loginToken, TEST_USERS } from "./auth";
 
 export const xlsxType = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 const sheetPart = "xl/worksheets/sheet1.xml";
@@ -86,17 +87,20 @@ export async function approveProjectBoq(
   });
   expect(created.status(), await created.text()).toBe(201);
   const revision = await created.json();
-  const write = (path: string, data: object) =>
+  const write = (path: string, data: object, as = headers) =>
     api.post(`${base}/boq-revisions/${revision.id}/${path}`, {
-      headers: { ...headers, "Idempotency-Key": randomUUID() },
+      headers: { ...as, "Idempotency-Key": randomUUID() },
       data,
     });
   const submitted = await write("submit", { rowVersion: revision.rowVersion });
   expect(submitted.status(), await submitted.text()).toBe(200);
-  const approved = await write("decision", {
-    approved: true,
-    rowVersion: (await submitted.json()).rowVersion,
-  });
+  // The sender cannot decide the BOQ they sent; Ban Giám đốc decides it.
+  const board = { Authorization: `Bearer ${await loginToken(api, TEST_USERS.bgd)}` };
+  const approved = await write(
+    "decision",
+    { approved: true, rowVersion: (await submitted.json()).rowVersion },
+    board,
+  );
   expect(approved.status(), await approved.text()).toBe(200);
   expect((await approved.json()).status).toBe("TenderApproved");
   return { id: revision.id as number, total };

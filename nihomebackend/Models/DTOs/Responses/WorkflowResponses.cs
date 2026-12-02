@@ -5,6 +5,9 @@ public class WorkflowStepResponse
     public int Order { get; set; }
     public string Name { get; set; } = string.Empty;
     public string ApproverRoleCode { get; set; } = string.Empty;
+    /// <summary>Co-approver roles of the step; left out when there are none, so steps without them store as before.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public List<string>? AdditionalApproverRoleCodes { get; set; }
     public int SlaHours { get; set; }
     public bool RequireAllApprovers { get; set; }
     public string? ConditionExpression { get; set; }
