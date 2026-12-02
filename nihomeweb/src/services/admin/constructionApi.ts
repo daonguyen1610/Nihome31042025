@@ -612,6 +612,9 @@ export const constructionApi = {
     api.post<AcceptanceRecordResponse>(`/acceptance-records/${id}/status`, body),
   approveAcceptanceRecord: (id: number, body: TransitionAcceptanceStatusRequest) =>
     api.post<AcceptanceRecordResponse>(`/acceptance-records/${id}/approve`, body),
+  // A reviewer with only the approve right sends a record back through this route.
+  rejectAcceptanceRecord: (id: number, body: TransitionAcceptanceStatusRequest) =>
+    api.post<AcceptanceRecordResponse>(`/acceptance-records/${id}/reject`, body),
   deleteAcceptanceRecord: (id: number) => api.delete(`/acceptance-records/${id}`),
   bulkDeleteAcceptanceRecords: (body: BulkDeleteAcceptanceRecordsRequest) =>
     api.post<AcceptanceRecordBulkDeleteResponse>("/acceptance-records/bulk-delete", body),

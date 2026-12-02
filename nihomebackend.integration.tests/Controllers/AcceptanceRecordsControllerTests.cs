@@ -139,6 +139,34 @@ public class AcceptanceRecordsControllerTests : IntegrationTestBase
     }
 
     [Fact]
+    public async Task HeadOfConstruction_RejectsASubmittedRecord_WithOnlyTheApproveRight()
+    {
+        // The head of Thi công (Phòng CM) reviews acceptance records: they may approve or send
+        // one back, but they do not write records (no manage right). The PM, who manages the
+        // project, writes and submits it.
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SUPER_ADMIN"));
+        var projectId = await CreateProjectAsync();
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "PM"));
+        var (_, id) = await CreateSubmittedAsync(projectId);
+
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CONSTRUCTION"));
+        // The general status route needs the manage right, which the head does not hold.
+        (await Client.PostAsJsonAsync($"/api/acceptance-records/{id}/status", new { status = "Rejected", resolutionNote = "Fix rỗ" }))
+            .StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        var rejected = await Client.PostAsJsonAsync($"/api/acceptance-records/{id}/reject", new { status = "Rejected", resolutionNote = "Fix rỗ" });
+        rejected.StatusCode.Should().Be(HttpStatusCode.OK, await rejected.Content.ReadAsStringAsync());
+        (await ReadJsonAsync(rejected)).GetProperty("status").GetString().Should().Be("Rejected");
+
+        // Reject is only for a record waiting for review.
+        (await Client.PostAsJsonAsync($"/api/acceptance-records/{id}/reject", new { status = "Rejected" }))
+            .StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        // Nobody without the approve right can use it.
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SITE_QAQC"));
+        (await Client.PostAsJsonAsync($"/api/acceptance-records/{id}/reject", new { status = "Rejected" }))
+            .StatusCode.Should().Be(HttpStatusCode.Forbidden);
+    }
+
+    [Fact]
     public async Task Update_LockedAfterApproved()
     {
         await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SUPER_ADMIN"));

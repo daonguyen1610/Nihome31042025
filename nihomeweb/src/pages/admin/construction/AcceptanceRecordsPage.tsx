@@ -444,6 +444,11 @@ export function AcceptanceRecordsPanel({
           status: "Approved",
           resolutionNote: note || null,
         });
+      } else if (next === "Rejected") {
+        await adminApi.rejectAcceptanceRecord(id, {
+          status: "Rejected",
+          resolutionNote: note || null,
+        });
       } else {
         await adminApi.transitionAcceptanceStatus(id, {
           status: next,
