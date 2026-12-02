@@ -17,7 +17,7 @@ public sealed class LegalActivationControllerTests : IntegrationTestBase
     [InlineData(false)]
     public async Task SharedAndDesignMemberships_DoNotDuplicateLegalCandidatesOrBlockActivation(bool activateContract)
     {
-        await AuthTestHelper.AuthenticateAsync(Client, AuthTestHelper.LoginAsSuperAdminAsync);
+        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "PM"));
         var fixture = await SeedFixtureAsync();
         var designOnlyUserId = await AddDesignMembershipsAsync(fixture);
         var request = ActivationRequest(fixture, includePermit: true);
@@ -35,7 +35,7 @@ public sealed class LegalActivationControllerTests : IntegrationTestBase
     [Fact]
     public async Task Activation_RejectsDesignOnlyAssigneeWithoutCreatingLegalRecords()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, AuthTestHelper.LoginAsSuperAdminAsync);
+        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "PM"));
         var fixture = await SeedFixtureAsync();
         var designOnlyUserId = await AddDesignMembershipsAsync(fixture, duplicateLegalLead: false);
         var before = await CountsAsync(fixture.ProjectId);
@@ -52,12 +52,14 @@ public sealed class LegalActivationControllerTests : IntegrationTestBase
     [InlineData(true)]
     public async Task LegalTaskUpdate_RejectsDesignOnlyAssigneeOrApproverWithoutWrites(bool changeApprover)
     {
-        await AuthTestHelper.AuthenticateAsync(Client, AuthTestHelper.LoginAsSuperAdminAsync);
+        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "PM"));
         var fixture = await SeedFixtureAsync();
         (await PostActivationAsync(fixture.ContractId, ActivationRequest(fixture, true), Guid.NewGuid().ToString("N"))).EnsureSuccessStatusCode();
         var designOnlyUserId = await AddDesignMembershipsAsync(fixture);
         var task = await WithDbAsync(db => db.DepartmentWorkTasks.AsNoTracking().SingleAsync(item => item.WorkPackage.OperationalProjectId == fixture.ProjectId));
         var before = await LegalStateAsync(fixture.ProjectId);
+        // The Pháp lý lead runs the legal package and hands out its tasks.
+        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "LEGAL_OFFICER"));
         using var request = new HttpRequestMessage(HttpMethod.Put, $"/api/work-packages/{task.WorkPackageId}/tasks/{task.Id}")
         {
             Content = JsonContent.Create(new
@@ -86,7 +88,7 @@ public sealed class LegalActivationControllerTests : IntegrationTestBase
     [Fact]
     public async Task PreviewIsReadOnly_DirectTransitionIsBlocked_ActivationIsAtomicAndIdempotent()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, AuthTestHelper.LoginAsSuperAdminAsync);
+        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "PM"));
         var fixture = await SeedFixtureAsync();
         var before = await CountsAsync(fixture.ProjectId);
 
@@ -97,6 +99,8 @@ public sealed class LegalActivationControllerTests : IntegrationTestBase
         preview.GetProperty("operationalProjectId").GetInt32().Should().Be(fixture.ProjectId);
         (await CountsAsync(fixture.ProjectId)).Should().Be(before);
 
+        // Kinh doanh, who may move sale contracts, still cannot skip the legal activation.
+        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "DEPT_HEAD:CRM"));
         var direct = await Client.PostAsJsonAsync($"/api/contracts/{fixture.ContractId}/transition", new
         {
             newStatus = "InProgress",
@@ -104,6 +108,7 @@ public sealed class LegalActivationControllerTests : IntegrationTestBase
         });
         direct.StatusCode.Should().Be(HttpStatusCode.BadRequest);
         (await ReadJsonAsync(direct)).GetProperty("code").GetString().Should().Be("LEGAL_ACTIVATION_REQUIRED");
+        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "PM"));
 
         var request = ActivationRequest(fixture, includePermit: true);
         var activated = await PostActivationAsync(fixture.ContractId, request, Guid.NewGuid().ToString("N"));
@@ -130,7 +135,7 @@ public sealed class LegalActivationControllerTests : IntegrationTestBase
     [Fact]
     public async Task InvalidPermitRollsBack_AndSecondContractReusesExistingPackage()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, AuthTestHelper.LoginAsSuperAdminAsync);
+        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "PM"));
         var fixture = await SeedFixtureAsync();
         var invalid = ActivationRequest(fixture, includePermit: true, selfApprove: true);
 
@@ -173,8 +178,8 @@ public sealed class LegalActivationControllerTests : IntegrationTestBase
     [Fact]
     public async Task NonProjectManagerCannotPreviewOrActivate()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, AuthTestHelper.LoginAsSuperAdminAsync);
-        var fixture = await SeedFixtureAsync();
+        // A PM who does not manage this project (its PM is the site commander) is refused.
+        var fixture = await SeedFixtureAsync(projectManagerRole: "SITE_COMMANDER");
         await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "PM"));
 
         (await Client.GetAsync($"/api/contracts/{fixture.ContractId}/legal-activation-preview")).StatusCode
@@ -187,7 +192,7 @@ public sealed class LegalActivationControllerTests : IntegrationTestBase
     [Fact]
     public async Task StaleContractVersionRejectsActivationWithoutPartialWrites()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, AuthTestHelper.LoginAsSuperAdminAsync);
+        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "PM"));
         var fixture = await SeedFixtureAsync();
         await WithDbAsync(async db =>
         {
@@ -216,7 +221,7 @@ public sealed class LegalActivationControllerTests : IntegrationTestBase
     [Fact]
     public async Task LegacyProjectSetup_LinksExistingPermitWithoutLosingDesignProject()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, AuthTestHelper.LoginAsSuperAdminAsync);
+        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "PM"));
         var fixture = await SeedFixtureAsync();
         var legacy = await WithDbAsync(async db =>
         {
@@ -285,7 +290,7 @@ public sealed class LegalActivationControllerTests : IntegrationTestBase
     [Fact]
     public async Task MissingRequiredPermitAndUnpublishedTemplateDoNotActivateContract()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, AuthTestHelper.LoginAsSuperAdminAsync);
+        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "PM"));
         var fixture = await SeedFixtureAsync();
         var before = await CountsAsync(fixture.ProjectId);
         var missing = await PostActivationAsync(fixture.ContractId, ActivationRequest(fixture, false), Guid.NewGuid().ToString("N"));
@@ -306,7 +311,7 @@ public sealed class LegalActivationControllerTests : IntegrationTestBase
     [Fact]
     public async Task ContractActivationCanApplyTemplateToExistingLegacyPackage()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, AuthTestHelper.LoginAsSuperAdminAsync);
+        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "PM"));
         var fixture = await SeedFixtureAsync();
         (await PostActivationAsync(fixture.ContractId, ActivationRequest(fixture, true), Guid.NewGuid().ToString("N"))).EnsureSuccessStatusCode();
         var original = await WithDbAsync(async db =>
@@ -346,7 +351,7 @@ public sealed class LegalActivationControllerTests : IntegrationTestBase
     [Fact]
     public async Task GenericWorkPackageEndpointCannotBypassLegalTemplateSetup()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, AuthTestHelper.LoginAsSuperAdminAsync);
+        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "PM"));
         var fixture = await SeedFixtureAsync();
         var before = await CountsAsync(fixture.ProjectId);
         var groupId = await WithDbAsync(db => db.RoleGroups.Where(x => x.Code == "CONSTRUCTION").Select(x => x.Id).SingleAsync());
@@ -375,7 +380,7 @@ public sealed class LegalActivationControllerTests : IntegrationTestBase
     [InlineData(WorkPackageStatus.Cancelled)]
     public async Task ClosedLegalPackageRejectsSetupAndSecondContractWithoutWrites(WorkPackageStatus status)
     {
-        await AuthTestHelper.AuthenticateAsync(Client, AuthTestHelper.LoginAsSuperAdminAsync);
+        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "PM"));
         var fixture = await SeedFixtureAsync();
         (await PostActivationAsync(fixture.ContractId, ActivationRequest(fixture, true), Guid.NewGuid().ToString("N"))).EnsureSuccessStatusCode();
         await WithDbAsync(async db =>
@@ -411,7 +416,7 @@ public sealed class LegalActivationControllerTests : IntegrationTestBase
     [InlineData(true, true)]
     public async Task StalePackageRejectsSetupAndActivationWithoutOverwritingHistory(bool legacy, bool activate)
     {
-        await AuthTestHelper.AuthenticateAsync(Client, AuthTestHelper.LoginAsSuperAdminAsync);
+        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "PM"));
         var fixture = await SeedFixtureAsync();
         (await PostActivationAsync(fixture.ContractId, ActivationRequest(fixture, true), Guid.NewGuid().ToString("N"))).EnsureSuccessStatusCode();
         if (legacy)
@@ -445,7 +450,7 @@ public sealed class LegalActivationControllerTests : IntegrationTestBase
     [Fact]
     public async Task ExistingPackageRequiresTokenAndAuditsConfirmedScheduleChanges()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, AuthTestHelper.LoginAsSuperAdminAsync);
+        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "PM"));
         var fixture = await SeedFixtureAsync();
         (await PostActivationAsync(fixture.ContractId, ActivationRequest(fixture, true), Guid.NewGuid().ToString("N"))).EnsureSuccessStatusCode();
         var body = await ExistingSetupBodyAsync(fixture);
@@ -479,7 +484,7 @@ public sealed class LegalActivationControllerTests : IntegrationTestBase
     [Fact]
     public async Task NewPermitCanDependOnConfiguredPermitButNotUnconfiguredOrOtherProjectPermit()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, AuthTestHelper.LoginAsSuperAdminAsync);
+        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "PM"));
         var fixture = await SeedFixtureAsync();
         (await PostActivationAsync(fixture.ContractId, ActivationRequest(fixture, true), Guid.NewGuid().ToString("N"))).EnsureSuccessStatusCode();
         await WithDbAsync(async db =>
@@ -544,7 +549,7 @@ public sealed class LegalActivationControllerTests : IntegrationTestBase
     [Fact]
     public async Task SecondContractCanReuseCompletedLegalPackageWithoutMutatingItsDossier()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, AuthTestHelper.LoginAsSuperAdminAsync);
+        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "PM"));
         var fixture = await SeedFixtureAsync();
         (await PostActivationAsync(fixture.ContractId, ActivationRequest(fixture, true), Guid.NewGuid().ToString("N"))).EnsureSuccessStatusCode();
         await WithDbAsync(async db =>
@@ -628,11 +633,12 @@ public sealed class LegalActivationControllerTests : IntegrationTestBase
         return architect.Id;
     });
 
-    private async Task<LegalFixture> SeedFixtureAsync()
+    private async Task<LegalFixture> SeedFixtureAsync(string projectManagerRole = "PM")
     {
         var fixture = await WithDbAsync(async db =>
         {
-            var admin = await db.Users.SingleAsync(item => item.PhoneNumber == TestDataSeeder.SuperAdminPhone);
+            var admin = await db.Users.SingleAsync(item => item.PhoneNumber ==
+                TestDataSeeder.BusinessRolePhonesByCode[projectManagerRole]);
             var legal = await db.Users.SingleAsync(item => item.PhoneNumber ==
                 TestDataSeeder.BusinessRolePhonesByCode["LEGAL_OFFICER"]);
             var assignee = await db.Users.SingleAsync(item => item.PhoneNumber ==
