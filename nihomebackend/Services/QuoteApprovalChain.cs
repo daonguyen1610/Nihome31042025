@@ -92,7 +92,7 @@ public static class QuoteApprovalChain
                 DepartmentLabelKey = r.RoleGroup != null && r.RoleGroup.IsActive ? r.RoleGroup.LabelKey : null
             }).ToListAsync(ct);
         var departmentCodes = references.Select(reference => reference.DepartmentCode).OfType<string>().Distinct().ToList();
-        var departmentLabels = await db.RoleGroups.AsNoTracking().Where(g => departmentCodes.Contains(g.Code))
+        var departmentLabels = await db.RoleGroups.AsNoTracking().Where(g => g.IsActive && departmentCodes.Contains(g.Code))
             .ToDictionaryAsync(g => g.Code, g => g.LabelKey, StringComparer.OrdinalIgnoreCase, ct);
         var roleIds = roles.Select(role => role.Id).ToList();
         var users = await db.Users.AsNoTracking()
