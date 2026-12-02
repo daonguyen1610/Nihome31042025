@@ -425,13 +425,14 @@ test("approved opportunity quote sends the edited preview through SMTP before cu
     expect(usersResponse.status(), await usersResponse.text()).toBe(200);
     const qualitySurveyor = (
       (await usersResponse.json()) as { items: { id: number; phoneNumber: string }[] }
-    ).items.find((user) => user.phoneNumber === TEST_USERS.qs.phoneNumber);
-    expect(qualitySurveyor, "the QS test account must exist").toBeTruthy();
+    ).items.find((user) => user.phoneNumber === TEST_USERS.tenderQs.phoneNumber);
+    // The tender QS reads contracts and quotes but does not manage work groups (NICON N-05).
+    expect(qualitySurveyor, "the tender QS test account must exist").toBeTruthy();
     // The contract owner is the only caller with crm.contracts.view but without
     // work.packages.manage in this fixture, so the view-only branch is reachable.
     execSql(`SET QUOTED_IDENTIFIER ON;
       UPDATE contracts SET OwnerUserId=${qualitySurveyor!.id} WHERE Id=${contractId};`);
-    await loginInBrowserAs(page, TEST_USERS.qs);
+    await loginInBrowserAs(page, TEST_USERS.tenderQs);
     await page.addInitScript(() => localStorage.setItem("nicon_lang", "vi"));
     await page.goto(`/admin/contracts/${contractId}`);
     await expect(page.getByTestId("contract-finance-review-link")).toHaveAttribute(

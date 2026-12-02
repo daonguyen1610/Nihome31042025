@@ -199,12 +199,13 @@ test("a quote whose approver can no longer decide it is taken back by Sales", as
   try {
     // A Head of Procurement of its own, so the seeded one stays active for other tests.
     // Administrators here cannot manage users through the API, so it copies the seeded
-    // one's role in SQL, as other fixtures do for setup without a public API.
+    // one's role and department (Trưởng bộ phận of Cung ứng) in SQL, as other fixtures do for
+    // setup without a public API.
     const inserted = execSql(
-      `SET NOCOUNT ON; INSERT INTO users (PhoneNumber, FullName, Email, PasswordHash, Role, IsActive, RoleEntityId)
+      `SET NOCOUNT ON; INSERT INTO users (PhoneNumber, FullName, Email, PasswordHash, Role, IsActive, RoleEntityId, DepartmentRoleGroupId)
        OUTPUT INSERTED.Id
        SELECT N'0917${stamp}', N'Lâm Quốc Bảo ${stamp}', N'quoc.bao.${stamp}@e2e.nihome.local',
-              PasswordHash, Role, 1, RoleEntityId
+              PasswordHash, Role, 1, RoleEntityId, DepartmentRoleGroupId
        FROM users WHERE PhoneNumber = N'${TEST_USERS.procurementManager.phoneNumber}'`,
     );
     approverId = Number(inserted.trim().split(/\s+/)[0]);
