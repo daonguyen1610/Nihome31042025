@@ -485,6 +485,7 @@ test("material request detail edits safely and completes its workflow", async ({
     status: "Draft",
     siteRequesterUserId: 1,
     siteRequesterName: "Super Admin",
+    canDecide: false,
     requiredAt: "2099-09-20T08:00:00Z",
     submittedAt: null as string | null,
     submittedByUserId: null as number | null,
@@ -595,8 +596,8 @@ test("material request detail edits safely and completes its workflow", async ({
         ...detail,
         status: "Approved",
         approvedAt: "2026-09-08T10:00:00Z",
-        approvedByUserId: 1,
-        approvedByName: "Super Admin",
+        approvedByUserId: 9,
+        approvedByName: "Ban Giám đốc",
         rowVersion: "detail-row-4",
       };
       await route.fulfill({
@@ -716,6 +717,11 @@ test("material request detail edits safely and completes its workflow", async ({
 
   await page.getByRole("button", { name: /Trình duyệt|Submit|提交|提出/i }).click();
   await expect(page.getByText(/Đã trình|Submitted|已提交|提出済み/i).first()).toBeVisible();
+  // The person who raised the request does not decide it.
+  await expect(page.getByRole("button", { name: /Phê duyệt|Approve|批准|承認/i })).toHaveCount(0);
+  // The server reports that the reader may decide (the project's PM or BGĐ), so the actions appear.
+  detail = { ...detail, canDecide: true };
+  await page.reload();
   await page.getByRole("button", { name: /Phê duyệt|Approve|批准|承認/i }).click();
   await page
     .getByRole("dialog")

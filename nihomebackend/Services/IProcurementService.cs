@@ -11,6 +11,8 @@ public interface IProcurementService
     Task<ProjectBoqRevisionListResponse> ListBoqRevisionsAsync(int projectId, ProjectBoqRevisionListQuery query, CancellationToken ct = default);
     Task<IReadOnlyList<ProjectBoqRevisionListItemResponse>> ExportBoqRevisionsAsync(int projectId, ProjectBoqRevisionListQuery query, CancellationToken ct = default);
     Task<ProjectBoqRevisionResponse?> GetBoqRevisionAsync(int projectId, int id, CancellationToken ct = default);
+    /// <summary>The decide rule for a material request or project BOQ: the project's PM or BGĐ, never the author.</summary>
+    Task<bool> MayDecideProjectRecordAsync(int projectId, int authorUserId, int userId, CancellationToken ct = default);
     Task<ProjectBoqRevisionResponse> CreateBoqRevisionAsync(int projectId, ProjectBoqRevisionRequest request, int userId, CancellationToken ct = default);
     Task EnsureBoqUploadAllowedAsync(int projectId, int? upstreamContractId, CancellationToken ct = default);
     Task<ProjectBoqRevisionResponse?> FindDraftWorkbookRevisionAsync(int projectId, string templateCode, string sha256, int? upstreamContractId, CancellationToken ct = default, int? sourceWorkPackageId = null);

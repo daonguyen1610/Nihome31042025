@@ -36,6 +36,8 @@ public sealed class ProjectBoqRevisionListItemResponse
 public sealed class ProjectBoqRevisionResponse
 {
     public int Id { get; set; }
+    /// <summary>Set on the detail read: whether the caller is the project's PM or BGĐ and did not prepare it.</summary>
+    public bool CanDecide { get; set; }
     public int OperationalProjectId { get; set; }
     public int? UpstreamContractId { get; set; }
     public string? UpstreamContractNumber { get; set; }
@@ -121,6 +123,8 @@ public class MaterialRequestResponse
 
 public sealed class MaterialRequestDetailResponse : MaterialRequestResponse
 {
+    /// <summary>Whether the caller is the project's PM or BGĐ and did not raise the request.</summary>
+    public bool CanDecide { get; set; }
     public string OperationalProjectCode { get; set; } = string.Empty;
     public string OperationalProjectName { get; set; } = string.Empty;
     public int CustomerId { get; set; }

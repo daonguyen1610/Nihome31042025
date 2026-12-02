@@ -409,7 +409,7 @@ const BoqRevisionDetailPage = () => {
                 {t("boqWorkbook.contractConvert.action")}
               </Button>
             )}
-            {canApprove && reviewedHere && boq.status === "Submitted" && (
+            {canApprove && boq.canDecide && reviewedHere && boq.status === "Submitted" && (
               <>
                 <Button
                   onClick={() => {

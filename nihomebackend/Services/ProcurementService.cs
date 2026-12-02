@@ -407,12 +407,21 @@ public sealed class ProcurementService(
     }
 
     /// <summary>Only the project's PM or a member of BGĐ decides a material request or BOQ revision, never its author.</summary>
-    private async Task EnsureProjectRecordDeciderAsync(int projectId, int authorUserId, int userId, CancellationToken ct)
+    private async Task<ProjectRecordDecisionBlock> ProjectRecordDecisionBlockAsync(int projectId, int authorUserId, int userId,
+        CancellationToken ct)
     {
         var projectManagerUserId = await db.OperationalProjects.AsNoTracking().Where(project => project.Id == projectId)
             .Select(project => project.ProjectManagerUserId).SingleAsync(ct);
-        var block = ApprovalDecisionRules.ProjectRecordDecisionBlockOf(projectManagerUserId,
+        return ApprovalDecisionRules.ProjectRecordDecisionBlockOf(projectManagerUserId,
             await ApprovalDecisionRules.IsBoardMemberAsync(db, userId, ct), authorUserId, userId);
+    }
+
+    public async Task<bool> MayDecideProjectRecordAsync(int projectId, int authorUserId, int userId, CancellationToken ct = default) =>
+        await ProjectRecordDecisionBlockAsync(projectId, authorUserId, userId, ct) == ProjectRecordDecisionBlock.None;
+
+    private async Task EnsureProjectRecordDeciderAsync(int projectId, int authorUserId, int userId, CancellationToken ct)
+    {
+        var block = await ProjectRecordDecisionBlockAsync(projectId, authorUserId, userId, ct);
         if (block == ProjectRecordDecisionBlock.Author)
             throw new ProcurementOperationException("Người lập không được tự phê duyệt hoặc từ chối hồ sơ của mình.",
                 "PROJECT_RECORD_AUTHOR_CANNOT_DECIDE");

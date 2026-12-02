@@ -76,7 +76,9 @@ public sealed class ProcurementController(
         if (userId is null) return Unauthorized();
         if (!await access.CanViewOperationalProjectAsync(userId.Value, projectId, ct)) return NotFound();
         var result = await service.GetBoqRevisionAsync(projectId, id, ct);
-        return result is null ? NotFound() : Ok(result);
+        if (result is null) return NotFound();
+        result.CanDecide = await service.MayDecideProjectRecordAsync(projectId, result.PreparedByUserId, userId.Value, ct);
+        return Ok(result);
     }
 
     [HttpGet]
@@ -128,7 +130,9 @@ public sealed class ProcurementController(
         if (userId is null) return Unauthorized();
         if (!await access.CanViewOperationalProjectAsync(userId.Value, projectId, ct)) return NotFound();
         var result = await service.GetMaterialRequestAsync(projectId, id, ct);
-        return result is null ? NotFound() : Ok(result);
+        if (result is null) return NotFound();
+        result.CanDecide = await service.MayDecideProjectRecordAsync(projectId, result.SiteRequesterUserId, userId.Value, ct);
+        return Ok(result);
     }
 
     [HttpPost("boq-revisions")]

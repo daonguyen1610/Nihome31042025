@@ -87,6 +87,8 @@ export interface ProjectBoqWorkbookPreviewResponse {
 
 export interface ProjectBoqRevisionResponse {
   id: number;
+  /** Detail read only: the caller is the project's PM or BGĐ and did not prepare it. */
+  canDecide?: boolean;
   operationalProjectId: number;
   upstreamContractId?: number | null;
   upstreamContractNumber?: string | null;
@@ -196,6 +198,8 @@ export interface MaterialRequestResponse {
 }
 
 export interface MaterialRequestDetailResponse extends MaterialRequestResponse {
+  /** The caller is the project's PM or BGĐ and did not raise the request. */
+  canDecide?: boolean;
   operationalProjectCode: string;
   operationalProjectName: string;
   customerId: number;
