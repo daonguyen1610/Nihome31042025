@@ -639,7 +639,9 @@ public sealed class ProcurementService(
                 .Where(user => user.IsActive && user.RoleEntity != null && user.RoleEntity.IsActive
                     && user.RoleEntity.Code == RbacRoleCodes.BoardOfDirectors)
                 .Select(user => user.Id).ToListAsync(ct)
-            : project.ProjectManagerUserId is int pm ? [pm] : [];
+            : await db.Users.AsNoTracking()
+                .Where(user => user.Id == project.ProjectManagerUserId && user.IsActive)
+                .Select(user => user.Id).ToListAsync(ct);
         var recipients = deciders.Where(id => id != actorUserId && id != entity.AssignedProcurementUserId).Distinct().ToList();
         if (recipients.Count == 0) return;
         try
