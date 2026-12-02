@@ -407,23 +407,25 @@ public sealed class ProcurementService(
     }
 
     /// <summary>Only the project's PM or a member of BGĐ decides a material request or BOQ revision, never its author.</summary>
-    private async Task<ProjectRecordDecisionBlock> ProjectRecordDecisionBlockAsync(int projectId, int authorUserId, int userId,
-        CancellationToken ct)
+    private async Task<ProjectRecordDecisionBlock> ProjectRecordDecisionBlockAsync(int projectId, int authorUserId,
+        int? submittedByUserId, int userId, CancellationToken ct)
     {
         var projectManagerUserId = await db.OperationalProjects.AsNoTracking().Where(project => project.Id == projectId)
             .Select(project => project.ProjectManagerUserId).SingleAsync(ct);
         return ApprovalDecisionRules.ProjectRecordDecisionBlockOf(projectManagerUserId,
-            await ApprovalDecisionRules.IsBoardMemberAsync(db, userId, ct), authorUserId, userId);
+            await ApprovalDecisionRules.IsBoardMemberAsync(db, userId, ct), authorUserId, submittedByUserId, userId);
     }
 
-    public async Task<bool> MayDecideProjectRecordAsync(int projectId, int authorUserId, int userId, CancellationToken ct = default) =>
-        await ProjectRecordDecisionBlockAsync(projectId, authorUserId, userId, ct) == ProjectRecordDecisionBlock.None;
+    public async Task<bool> MayDecideProjectRecordAsync(int projectId, int authorUserId, int? submittedByUserId, int userId,
+        CancellationToken ct = default) =>
+        await ProjectRecordDecisionBlockAsync(projectId, authorUserId, submittedByUserId, userId, ct) == ProjectRecordDecisionBlock.None;
 
-    private async Task EnsureProjectRecordDeciderAsync(int projectId, int authorUserId, int userId, CancellationToken ct)
+    private async Task EnsureProjectRecordDeciderAsync(int projectId, int authorUserId, int? submittedByUserId, int userId,
+        CancellationToken ct)
     {
-        var block = await ProjectRecordDecisionBlockAsync(projectId, authorUserId, userId, ct);
+        var block = await ProjectRecordDecisionBlockAsync(projectId, authorUserId, submittedByUserId, userId, ct);
         if (block == ProjectRecordDecisionBlock.Author)
-            throw new ProcurementOperationException("Người lập không được tự phê duyệt hoặc từ chối hồ sơ của mình.",
+            throw new ProcurementOperationException("Người lập hoặc người gửi duyệt không được tự phê duyệt hoặc từ chối hồ sơ này.",
                 "PROJECT_RECORD_AUTHOR_CANNOT_DECIDE");
         if (block == ProjectRecordDecisionBlock.NotProjectManagerOrBoard)
             throw new ProcurementOperationException("Chỉ PM của dự án hoặc BGĐ được phê duyệt hoặc từ chối hồ sơ này.",
@@ -438,7 +440,7 @@ public sealed class ProcurementService(
             item.Id == id && item.OperationalProjectId == projectId, ct);
         if (entity is null) return null;
         if (entity.SourceWorkPackageId.HasValue) throw new BoqWorkbookException("workPackageReview");
-        await EnsureProjectRecordDeciderAsync(projectId, entity.PreparedByUserId, userId, ct);
+        await EnsureProjectRecordDeciderAsync(projectId, entity.PreparedByUserId, entity.SubmittedByUserId, userId, ct);
         var approvedStatus = entity.SourceWorkbookPath != null && entity.UpstreamContractId == null
             ? ProjectBoqRevisionStatus.TenderApproved
             : ProjectBoqRevisionStatus.Approved;
@@ -618,7 +620,8 @@ public sealed class ProcurementService(
             .ThenInclude(line => line.ProjectBoqLine).ThenInclude(line => line.ProjectBoqRevision)
             .SingleOrDefaultAsync(item => item.Id == id && item.OperationalProjectId == projectId, ct);
         if (entity is null) return null;
-        await EnsureProjectRecordDeciderAsync(projectId, entity.SiteRequesterUserId, userId, ct);
+        // Only the requester sends a material request, so the requester is also its sender.
+        await EnsureProjectRecordDeciderAsync(projectId, entity.SiteRequesterUserId, null, userId, ct);
         var target = request.Approved ? MaterialRequestStatus.Approved : MaterialRequestStatus.Rejected;
         if (entity.Status == target) return await GetRequestAsync(projectId, id, ct);
         if (entity.Status != MaterialRequestStatus.Submitted)
@@ -1910,6 +1913,7 @@ public sealed class ProcurementService(
         PreparedByUserId = item.PreparedByUserId,
         PreparedByName = item.PreparedBy.FullName,
         SubmittedAt = item.SubmittedAt,
+        SubmittedByUserId = item.SubmittedByUserId,
         ApprovedAt = item.ApprovedAt,
         RejectedAt = item.RejectedAt,
         DecisionReason = item.DecisionReason,

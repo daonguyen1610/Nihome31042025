@@ -1650,8 +1650,10 @@ public sealed partial class DepartmentWorkPackageService(
         package.SourceTender?.Status is not (TenderStatus.Won or TenderStatus.Lost or TenderStatus.Cancelled);
 
     private static bool IsTenderPlanningPackage(DepartmentWorkPackage package) =>
-        package.SourceTenderId.HasValue &&
-        package.Purpose is WorkPackagePurpose.TenderPlanning or WorkPackagePurpose.General;
+        IsTenderPlanning(package.Purpose, package.SourceTenderId);
+
+    private static bool IsTenderPlanning(WorkPackagePurpose purpose, int? sourceTenderId) =>
+        sourceTenderId.HasValue && purpose is WorkPackagePurpose.TenderPlanning or WorkPackagePurpose.General;
 
     /// <summary>
     /// Machine-readable reasons the package cannot be closed yet, mirroring
@@ -1689,8 +1691,7 @@ public sealed partial class DepartmentWorkPackageService(
 
     public static bool RequiresIndependentVerification(WorkPackageKind kind, WorkPackagePurpose purpose,
         int? sourceTenderId, int? kpiDefinitionId) =>
-        kind == WorkPackageKind.Project || kpiDefinitionId.HasValue ||
-        sourceTenderId.HasValue && purpose is WorkPackagePurpose.TenderPlanning or WorkPackagePurpose.General ||
+        kind == WorkPackageKind.Project || kpiDefinitionId.HasValue || IsTenderPlanning(purpose, sourceTenderId) ||
         purpose == WorkPackagePurpose.LegalPermitting;
 
     /// <summary>

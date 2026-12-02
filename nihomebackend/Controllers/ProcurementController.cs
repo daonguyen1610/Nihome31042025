@@ -77,7 +77,8 @@ public sealed class ProcurementController(
         if (!await access.CanViewOperationalProjectAsync(userId.Value, projectId, ct)) return NotFound();
         var result = await service.GetBoqRevisionAsync(projectId, id, ct);
         if (result is null) return NotFound();
-        result.CanDecide = await service.MayDecideProjectRecordAsync(projectId, result.PreparedByUserId, userId.Value, ct);
+        result.CanDecide = await service.MayDecideProjectRecordAsync(projectId, result.PreparedByUserId,
+            result.SubmittedByUserId, userId.Value, ct);
         return Ok(result);
     }
 
@@ -131,7 +132,8 @@ public sealed class ProcurementController(
         if (!await access.CanViewOperationalProjectAsync(userId.Value, projectId, ct)) return NotFound();
         var result = await service.GetMaterialRequestAsync(projectId, id, ct);
         if (result is null) return NotFound();
-        result.CanDecide = await service.MayDecideProjectRecordAsync(projectId, result.SiteRequesterUserId, userId.Value, ct);
+        result.CanDecide = await service.MayDecideProjectRecordAsync(projectId, result.SiteRequesterUserId, null,
+            userId.Value, ct);
         return Ok(result);
     }
 

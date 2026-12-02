@@ -437,6 +437,32 @@ public sealed class PendingApprovalsControllerTests(NihomeWebApplicationFactory 
     }
 
 
+    [Fact]
+    public async Task AProjectBoqRevision_IsRefusedForThePmWhoSentIt_EvenWhenSomeoneElsePreparedIt()
+    {
+        var waiting = await BoqRevisionAsync();
+        await WithDbAsync(async db =>
+        {
+            var revision = await db.ProjectBoqRevisions.SingleAsync(x => x.Id == waiting.RecordId);
+            revision.PreparedByUserId = await PendingApprovalFixture.UserIdAsync(db, "PROCUREMENT");
+            revision.SubmittedByUserId = await PendingApprovalFixture.UserIdAsync(db, "PM");
+            await db.SaveChangesAsync();
+        });
+        var (projectId, version) = await BoqStateAsync(waiting.RecordId);
+        var reject = new { approved = false, reason = "Thiếu đơn giá hạng mục móng.", rowVersion = version };
+
+        (await SeesAsync("PM", waiting)).Should().BeFalse("the PM sent this BOQ for approval");
+        (await DetailSaysCanDecideAsync("PM", BoqDecisionUrl(projectId, waiting.RecordId))).Should().BeFalse();
+        var sender = await TryDecideAsync("PM", BoqDecisionUrl(projectId, waiting.RecordId), reject);
+        sender.Status.Should().Be(HttpStatusCode.BadRequest, sender.Body);
+        sender.Body.Should().Contain("PROJECT_RECORD_AUTHOR_CANNOT_DECIDE");
+
+        (await SeesAsync("BGD", waiting)).Should().BeTrue();
+        await DecideAsync("BGD", BoqDecisionUrl(projectId, waiting.RecordId), reject);
+        (await WithDbAsync(db => db.ProjectBoqRevisions.AsNoTracking().SingleAsync(x => x.Id == waiting.RecordId)))
+            .Status.Should().Be(ProjectBoqRevisionStatus.Rejected);
+    }
+
     private async Task<Waiting> BoqRevisionAsync()
     {
         var (projectId, revisionId, version) = await WithDbAsync(async db =>

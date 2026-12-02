@@ -56,6 +56,11 @@ public sealed class VariationOrdersControllerTests(NihomeWebApplicationFactory f
         state.Appendix.Status.Should().Be(ContractAppendixStatus.Submitted);
         state.Appendix.ValueDelta.Should().Be(4_000_000m);
         state.Quantity.Should().Be(14m);
+        // The VO's author sends the appendix, so BGĐ, who approved the VO, can still approve the appendix.
+        state.Appendix.SubmittedByUserId.Should().Be(created.GetProperty("preparedByUserId").GetInt32());
+        using (var appendixApproved = await PostAsync(
+            $"/api/contracts/{fixture.ContractId}/appendices/{state.Appendix.Id}/approve", new { note = "Đồng ý phát sinh" }))
+            (await ReadJsonAsync(appendixApproved)).GetProperty("status").GetString().Should().Be("Approved");
 
         await LoginAsync("SITE_COMMANDER");
         var references = await ReadJsonAsync(await Client.GetAsync($"{path}/references"));
