@@ -201,7 +201,7 @@ public sealed class CmScheduleService(AppDbContext db, IConstructionTaskService 
         await using var transaction = db.Database.IsRelational() ? await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct) : null;
         var row = await BaselineAsync(projectId, id, ct);
         var pm = await db.OperationalProjects.Where(x => x.Id == projectId).Select(x => x.ProjectManagerUserId).SingleAsync(ct);
-        Require(row.ApproverUserId == actor && pm == actor && actor != row.CreatedByUserId, "independentReview");
+        Require(ApprovalDecisionRules.CmBaselineApproverMayDecide(row.ApproverUserId, pm, row.CreatedByUserId, actor), "independentReview");
         Require(row.Status == "PendingApproval", "stateInvalid");
         Require(request.Approve || request.Note?.Trim().Length >= 3, "reasonRequired");
         if (request.Approve)

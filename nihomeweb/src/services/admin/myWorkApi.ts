@@ -36,6 +36,21 @@ export interface MyWorkDueSoonSetting {
   max: number;
 }
 
+/** A record waiting for the signed-in person to decide it, from any flow. */
+export interface PendingApprovalItem {
+  source: string;
+  id: number;
+  code: string;
+  title: string;
+  projectCode?: string | null;
+  submittedAt?: string | null;
+  submittedByName?: string | null;
+  stepName?: string | null;
+  /** A completed task the assigner confirms: not an approval flow. */
+  isConfirmation: boolean;
+  linkUrl: string;
+}
+
 export interface DailyWorkReportItem {
   sourceType?: string | null;
   sourceId?: number | null;
@@ -76,6 +91,7 @@ export const myWorkApi = {
   dueSoonSetting: () => api.get<MyWorkDueSoonSetting>("/site-settings/my-work-due-soon"),
   setDueSoonSetting: (days: number) =>
     api.put<MyWorkDueSoonSetting>("/site-settings/my-work-due-soon", { days }),
+  approvals: () => api.get<{ items: PendingApprovalItem[] }>("/my-work/approvals"),
   todayReport: () => api.get<DailyWorkReport>("/my-work/daily-reports/today"),
   myReports: () => api.get<DailyWorkReport[]>("/my-work/daily-reports/mine"),
   submitToday: (body: {

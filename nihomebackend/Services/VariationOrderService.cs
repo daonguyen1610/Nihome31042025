@@ -30,7 +30,7 @@ public sealed class VariationOrderService(
     IPermissionService permissions,
     ILogger<VariationOrderService> logger) : IVariationOrderService
 {
-    private const string OverLimitPermission = "construction.variation-orders.approve-over-limit";
+    public const string OverLimitPermission = "construction.variation-orders.approve-over-limit";
 
     public async Task<IReadOnlyList<VariationOrderResponse>> ListAsync(int projectId, CancellationToken ct)
     {
@@ -130,7 +130,8 @@ public sealed class VariationOrderService(
         var entity = await db.VariationOrders.SingleOrDefaultAsync(x => x.OperationalProjectId == projectId && x.Id == id, ct);
         if (entity is null) return null;
         if (entity.Status != VariationOrderStatus.Submitted) throw Error("Phát sinh không ở bước Phòng CM kiểm tra.");
-        if (entity.PreparedByUserId == userId) throw Error("Người lập không được tự kiểm tra phát sinh.");
+        if (!ApprovalDecisionRules.VariationOrderMayBeChecked(entity.PreparedByUserId, userId))
+            throw Error("Người lập không được tự kiểm tra phát sinh.");
         CrmConcurrency.Apply(db, entity, request.RowVersion);
         var now = DateTime.UtcNow;
         if (!request.Approved)
@@ -160,14 +161,18 @@ public sealed class VariationOrderService(
             .SingleOrDefaultAsync(x => x.OperationalProjectId == projectId && x.Id == id, ct);
         if (entity is null) return null;
         if (entity.Status != VariationOrderStatus.Checked) throw Error("Phát sinh chưa được Phòng CM kiểm tra.");
-        if (entity.PreparedByUserId == userId || entity.CheckedByUserId == userId)
-            throw Error("Người lập hoặc người kiểm tra không được phê duyệt phát sinh này.");
         var board = await permissions.HasAsync(userId, OverLimitPermission, ct);
-        if (entity.RequiresBoardApproval && !board)
-            throw Error("Phát sinh vượt hạn mức B: chỉ BGĐ phê duyệt.");
         // Role 4 of the NICON role table: the PM who runs this project approves VOs up to limit B.
-        if (!entity.RequiresBoardApproval && !board && userId != await ProjectManagerAsync(projectId, ct))
-            throw Error("Phát sinh trong hạn mức B do PM của dự án phê duyệt.");
+        switch (ApprovalDecisionRules.VariationOrderDecisionBlockOf(entity.PreparedByUserId, entity.CheckedByUserId,
+                    entity.RequiresBoardApproval, board, await ProjectManagerAsync(projectId, ct), userId))
+        {
+            case VariationOrderDecisionBlock.Involved:
+                throw Error("Người lập hoặc người kiểm tra không được phê duyệt phát sinh này.");
+            case VariationOrderDecisionBlock.BoardOnly:
+                throw Error("Phát sinh vượt hạn mức B: chỉ BGĐ phê duyệt.");
+            case VariationOrderDecisionBlock.ProjectManagerOnly:
+                throw Error("Phát sinh trong hạn mức B do PM của dự án phê duyệt.");
+        }
         CrmConcurrency.Apply(db, entity, request.RowVersion);
         var now = DateTime.UtcNow;
         if (!request.Approved)
@@ -472,7 +477,7 @@ public sealed class VariationOrderService(
                 l.ItemCode, l.Description, l.Unit, l.ProjectBoqLine?.ApprovedQuantity, l.QuantityDelta, l.UnitPrice, l.Amount))
                 .ToList(), x.ChangesContractPrice, x.ContractAppendix?.Status.ToString())).ToList();
 
-    private static string Code(int number) => $"VO-{number:00}";
+    public static string Code(int number) => $"VO-{number:00}";
     private static DateTime? Utc(DateTime? value) => value.HasValue ? DateTime.SpecifyKind(value.Value, DateTimeKind.Utc) : null;
     private static ConstructionOperationException Error(string message) => new(message);
 }

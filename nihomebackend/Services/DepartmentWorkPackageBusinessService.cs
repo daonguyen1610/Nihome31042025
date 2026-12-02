@@ -153,7 +153,7 @@ public sealed partial class DepartmentWorkPackageService
         if (offer is null) return null;
         // Only the approver the sender chose decides (the lead for offers sent before that choice existed).
         if (!await IsAdministratorAsync(callerUserId, ct) &&
-            (offer.ApprovalApproverUserId ?? package.LeadUserId) != callerUserId)
+            !ApprovalDecisionRules.IsNamedApprover(offer.ApprovalApproverUserId, package.LeadUserId, callerUserId))
             throw ScopeError();
         if (offer.Status != InputPriceOfferStatus.Submitted)
             throw Error("Chỉ giá đầu vào đã gửi duyệt mới được quyết định.");
@@ -260,7 +260,7 @@ public sealed partial class DepartmentWorkPackageService
         if (review is null) return null;
         // Only the approver the sender chose decides (the assigner for reviews sent before that choice existed).
         if (!await IsAdministratorAsync(callerUserId, ct) &&
-            (review.ApprovalApproverUserId ?? package.LeadUserId) != callerUserId)
+            !ApprovalDecisionRules.IsNamedApprover(review.ApprovalApproverUserId, package.LeadUserId, callerUserId))
             throw ScopeError();
         if (review.Status != FinanceReviewStatus.Submitted)
             throw Error("Chỉ hồ sơ đã gửi rà soát mới được quyết định.");

@@ -994,7 +994,7 @@ public class TenderService(
             RoleCode = roleCode,
             RoleName = role?.Name ?? roleCode,
             RoleLabelKey = role?.LabelKey,
-            Candidates = await StageApproverCandidates(roleCode, callerUserId, tender.PreparerUserId)
+            Candidates = await StageApproverCandidates(db, roleCode, callerUserId, tender.PreparerUserId)
                 .OrderBy(user => user.FullName).ThenBy(user => user.Id)
                 .Select(user => new TenderAssigneeOptionResponse
                 {
@@ -1022,7 +1022,7 @@ public class TenderService(
         var roleCode = await TenderStageFlow.ApproverRoleAsync(db, tender.Stage, ct)
             ?? throw new TenderOperationException(
                 $"Luồng duyệt chưa có vai trò duyệt bước \"{TenderStageFlow.Label(tender.Stage)}\". Nhờ quản trị cấu hình Cấu hình → Luồng duyệt → Duyệt chuyển bước gói thầu.");
-        var approver = await StageApproverCandidates(roleCode, callerUserId, tender.PreparerUserId)
+        var approver = await StageApproverCandidates(db, roleCode, callerUserId, tender.PreparerUserId)
             .FirstOrDefaultAsync(user => user.Id == request.ApproverUserId, ct)
             ?? throw new TenderOperationException(
                 "Người duyệt phải đang hoạt động, có vai trò duyệt bước này, có quyền xem gói thầu, và khác người gửi, người phụ trách gói thầu.");
@@ -1051,12 +1051,12 @@ public class TenderService(
         var tender = await LoadStageDecisionAsync(tenderId, request, callerUserId, "duyệt", ct);
         if (tender is null) return null;
         // Author ≠ approver: the preparer may have been changed to the approver after the request.
-        if (tender.StageRequestedByUserId == callerUserId || tender.PreparerUserId == callerUserId)
+        if (ApprovalDecisionRules.IsTenderStageAuthor(tender.StageRequestedByUserId, tender.PreparerUserId, callerUserId))
             throw new TenderOperationException(
                 "Người gửi hoặc người phụ trách gói thầu không tự duyệt bước của mình. Hãy Trả lại để chọn người duyệt khác.");
         // The approver was valid when chosen; their role or tender access may have changed since.
         var roleCode = await TenderStageFlow.ApproverRoleAsync(db, tender.Stage, ct);
-        if (roleCode is null || !await StageApproverCandidates(roleCode, tender.StageRequestedByUserId ?? 0,
+        if (roleCode is null || !await StageApproverCandidates(db, roleCode, tender.StageRequestedByUserId ?? 0,
                 tender.PreparerUserId).AnyAsync(user => user.Id == callerUserId, ct))
             throw new TenderOperationException(
                 "Bạn không còn đủ điều kiện duyệt bước này (vai trò hoặc quyền xem gói thầu đã đổi). Hãy Trả lại để người gửi chọn người duyệt khác.");
@@ -1103,7 +1103,7 @@ public class TenderService(
     /// Active users in the stage's role (for a department role, of its department: DEPT_HEAD:CRM) who
     /// can view tenders, other than the requester and preparer.
     /// </summary>
-    private IQueryable<ApplicationUser> StageApproverCandidates(string roleRef, int callerUserId, int? preparerUserId)
+    public static IQueryable<ApplicationUser> StageApproverCandidates(AppDbContext db, string roleRef, int callerUserId, int? preparerUserId)
     {
         var (roleCode, department) = RoleReference.Parse(roleRef);
         return db.Users.AsNoTracking().Where(user => user.IsActive && user.Id != callerUserId &&

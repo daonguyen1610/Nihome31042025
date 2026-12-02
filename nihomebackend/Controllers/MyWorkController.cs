@@ -15,6 +15,7 @@ namespace NihomeBackend.Controllers;
 [Authorize]
 public sealed class MyWorkController(
     MyWorkService myWork,
+    PendingApprovalService pendingApprovals,
     DailyWorkReportService reports,
     IPermissionService permissions) : ControllerBase
 {
@@ -25,6 +26,11 @@ public sealed class MyWorkController(
         try { return Ok(await myWork.GetAsync(UserId(), from, to, ct)); }
         catch (ArgumentException exception) { return BadRequest(new { message = exception.Message }); }
     }
+
+    /// <summary>Records waiting for the caller's decision. Each source applies its own decide rule.</summary>
+    [HttpGet("approvals")]
+    public async Task<ActionResult<PendingApprovalsResponse>> Approvals(CancellationToken ct)
+        => Ok(await pendingApprovals.ListAsync(UserId(), ct));
 
     [HttpGet("daily-reports/today")]
     [RequirePermission("work.packages", "view")]

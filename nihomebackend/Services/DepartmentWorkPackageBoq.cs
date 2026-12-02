@@ -95,7 +95,7 @@ public sealed partial class DepartmentWorkPackageService
         if (revision is null) return null;
         // Only the approver the sender chose decides (the lead for BOQs sent before that choice existed).
         if (!await IsAdministratorAsync(callerUserId, ct) &&
-            (revision.ApprovalApproverUserId ?? package.LeadUserId) != callerUserId)
+            !ApprovalDecisionRules.IsNamedApprover(revision.ApprovalApproverUserId, package.LeadUserId, callerUserId))
             throw ScopeError();
         if (revision.Status != ProjectBoqRevisionStatus.Submitted)
             throw Error("Chỉ BOQ đã gửi duyệt mới được quyết định.");

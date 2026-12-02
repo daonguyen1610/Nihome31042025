@@ -18,7 +18,7 @@ public sealed class ContractReviewService(AppDbContext db, IPermissionService pe
     public const string Module = "contracts";
     public const string Action = "sign";
     private const string TaggedStepName = "Review nội bộ";
-    private static readonly string[] ReviewPermissions = ["crm.contracts.view"];
+    public static readonly string[] ReviewPermissions = ["crm.contracts.view"];
 
     public async Task<ContractReviewChainResponse> ChainAsync(int contractId, int callerId, CancellationToken ct)
     {
@@ -153,17 +153,18 @@ public sealed class ContractReviewService(AppDbContext db, IPermissionService pe
         if (entity is null || !InChain(entity.ReviewStepsJson, callerId)) return (null, [], 0);
         CrmConcurrency.Apply(db, entity, rowVersion);
         var steps = QuoteApprovalChain.Read(entity.ReviewStepsJson);
-        if (entity.Status != ContractStatus.UnderReview || entity.ReviewStepIndex is not int index ||
-            index < 0 || index >= steps.Count)
+        var turn = ApprovalDecisionRules.ContractReviewTurnOf(entity.Status == ContractStatus.UnderReview,
+            entity.ReviewStepIndex, steps, entity.ReviewSubmittedByUserId, entity.OwnerUserId, callerId);
+        if (turn == ContractReviewTurn.NotPending)
             throw new ContractValidationException("Hợp đồng không còn chờ xem xét. Tải lại trang.",
                 "CONTRACT_REVIEW_NOT_PENDING");
-        var current = steps[index];
-        if (current.ApproverUserId != callerId)
+        if (turn == ContractReviewTurn.NotYourTurn)
             throw new ContractValidationException("Chưa đến lượt bạn: bước này đang chờ người khác xem xét.",
                 "CONTRACT_REVIEW_NOT_YOUR_TURN");
+        var index = entity.ReviewStepIndex!.Value;
         // The author never reviews their own contract, even if they joined the role later.
-        if (callerId == entity.ReviewSubmittedByUserId || callerId == entity.OwnerUserId ||
-            (await QuoteApprovalChain.CanDecideAsync(db, permissions, [(callerId, current.RoleCode)],
+        if (turn == ContractReviewTurn.Author ||
+            (await QuoteApprovalChain.CanDecideAsync(db, permissions, [(callerId, steps[index].RoleCode)],
                 ReviewPermissions, ct)).Count == 0)
             throw new ContractValidationException(
                 "Bạn không còn đủ điều kiện xem xét bước này (vai trò hoặc quyền xem hợp đồng đã đổi).",

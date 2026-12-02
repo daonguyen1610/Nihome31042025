@@ -757,7 +757,7 @@ public class QuoteService(
 
     private static void EnsureCurrentApprover(Quote quote, int caller, string verb)
     {
-        if (quote.ApprovalApproverUserId != caller || quote.SubmittedByUserId == caller)
+        if (!ApprovalDecisionRules.QuoteApproverMayDecide(quote.ApprovalApproverUserId, quote.SubmittedByUserId, caller))
             throw new QuoteOperationException($"Chỉ người được chọn cho bước hiện tại, khác người gửi duyệt, mới được {verb} báo giá.");
     }
 

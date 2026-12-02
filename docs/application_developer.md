@@ -1703,6 +1703,34 @@ kế hoạch, kích hoạt pháp lý của hợp đồng, file nguồn còn lạ
 local hay Drive. Thành công trả `204`. Xoá Operational Project coi gói là `Delete`;
 xoá Contract/Opportunity coi tham chiếu là `Unlink`.
 
+#### Chờ tôi duyệt trong Việc của tôi
+
+`GET /api/my-work/approvals` (chỉ cần đăng nhập; mỗi nguồn tự kiểm quyền) trả `{ items: PendingApprovalItemResponse[] }`
+(`source`, `id`, `code`, `title`, `projectCode`, `submittedAt`, `submittedByName`, `stepName`, `isConfirmation`,
+`linkUrl`), xếp theo `submittedAt` cũ nhất trước. `PendingApprovalService` chạy lần lượt từng nguồn
+(`PendingApprovalSources`), mỗi nguồn một truy vấn thu hẹp rồi áp đúng quy tắc mà hành động quyết định của nguồn đó dùng.
+Quy tắc nằm một chỗ trong `ApprovalDecisionRules`; hành động quyết định và danh sách cùng gọi nó, nên không lệch nhau:
+
+| Nguồn | Ai thấy | Quy tắc dùng chung |
+|---|---|---|
+| `Quote` | người duyệt bước hiện tại, còn đúng vai trò và quyền | `QuoteApproverMayDecide` + `IQuoteApprovalEmailService.CanDecideAsync` |
+| `ContractReview` | người của bước hiện tại, không phải người gửi hay chủ hợp đồng | `ContractReviewTurnOf` + `QuoteApprovalChain.CanDecideAsync` |
+| `TenderStage` | `StageApproverUserId`, còn đúng vai trò của bước và quyền xem gói thầu, không phải người gửi hay người phụ trách | `TenderStageApproverMayApprove`, `TenderService.StageApproverCandidates` |
+| `ContractAppendix` | người có `crm.contracts.view.all`, trừ người gửi | quyền của hành động duyệt |
+| `InputPriceOffer`, `FinanceReview`, `WorkPackageBoq` | người duyệt đã chọn, hoặc trưởng gói với hồ sơ cũ, có `work.packages.verify`; không phải người lập | `IsNamedApprover`, `WorkPackageRecordMayBeDecidedBy` |
+| `TaskConfirmation` | `ApproverUserId ?? LeadUserId` của việc `Completed`, gói `Active`, không phải người thực hiện | `IsNamedApprover` + `DepartmentWorkPackageService.RequiresIndependentVerification` |
+| `BoqRevision`, `MaterialRequest` | PM của dự án có `proc.boq.approve` / `proc.material-requests.approve`, không phải người lập | `ProjectManagerMayDecide` |
+| `VariationOrderCheck`, `VariationOrder` | quyền `cm-review` (trừ người lập); PM trong hạn mức B hoặc người có `approve-over-limit` | `VariationOrderMayBeChecked`, `VariationOrderDecisionBlockOf` |
+| `DesignTask`, `DesignReview` | `DesignApprovalInboxService.PendingTasks` / `PendingReviews` | cùng truy vấn với trang duyệt thiết kế |
+| `CmSchedule`, `ProjectSchedule` | PM ghi trên mốc CM; người duyệt ghi trên bản tiến độ tổng thể | `CmBaselineApproverMayDecide`, `ProjectScheduleService.IsEligibleApproverAsync` |
+
+Khác với hành động quyết định: quản trị viên (`IsAdministratorAsync`) vẫn quyết định được hồ sơ gói công việc nhưng không
+thấy chúng ở danh sách này; yêu cầu vật tư và BOQ dự án chỉ yêu cầu quyền ở hành động quyết định, danh sách thu hẹp về PM
+của dự án; phụ lục hợp đồng không chặn người gửi tự duyệt ở hành động quyết định, danh sách vẫn loại người gửi.
+Chưa nối: biên bản nghiệm thu, nhật ký công trường, giấy phép, đề nghị thanh toán, hồ sơ hoàn công, bản vẽ thi công.
+Test: `PendingApprovalsControllerTests` (mỗi nguồn: người duyệt thấy, người lập và người ngoài không thấy, hồ sơ rời danh sách
+khi đã quyết định qua endpoint thật; người lập đồng thời là người duyệt cũng không thấy).
+
 ### 9.3 Kiểm soát liên phòng trước hợp đồng
 
 `DepartmentWorkPackage.Purpose` chọn luồng; mỗi purpose gắn một phòng nhận và một

@@ -206,6 +206,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IRfiService, RfiService>();
         services.AddScoped<IRfiRegisterExportService, RfiRegisterExportService>();
         services.AddScoped<MyWorkService>();
+        services.AddScoped<PendingApprovalService>();
         services.AddScoped<DailyWorkReportService>();
         services.AddScoped<WorkTaskAttachmentService>();
         services.AddScoped<WorkTaskAttachmentIdempotencyGuard>();

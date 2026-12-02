@@ -108,19 +108,20 @@ public sealed class DesignApprovalInboxService(AppDbContext db)
         }), query, ct);
     }
 
-    /// <summary>Tasks the user can approve now: still the approver and still on the team.</summary>
-    private IQueryable<DesignScheduleTask> PendingTasks(int userId)
+    /// <summary>Tasks the user can approve now: still the approver and still on the team, and not the one who did the work.</summary>
+    public IQueryable<DesignScheduleTask> PendingTasks(int userId)
     {
         var now = DateTime.UtcNow;
         return db.DesignScheduleTasks.AsNoTracking()
             .Where(task => task.DesignProject.Status != DesignProjectStatus.Cancelled
                 && task.ApprovalStatus == DesignTaskApprovalStatus.Pending
                 && task.ApproverMember.UserId == userId
+                && task.AssigneeMember.UserId != userId
                 && task.ApproverMember.StartedAt <= now
                 && (task.ApproverMember.EndedAt == null || task.ApproverMember.EndedAt > now));
     }
 
-    private IQueryable<DesignReview> PendingReviews(int userId) =>
+    public IQueryable<DesignReview> PendingReviews(int userId) =>
         db.DesignReviews.AsNoTracking()
             .Where(review => review.DesignProject.Status != DesignProjectStatus.Cancelled
                 && review.Status == DesignReviewStatus.InternalReview

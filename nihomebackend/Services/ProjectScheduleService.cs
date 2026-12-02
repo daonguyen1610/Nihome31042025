@@ -330,7 +330,14 @@ public sealed class ProjectScheduleService(
         return await BuildResponseAsync(projectId, ct, callerUserId, canManage);
     }
 
-    private async Task<bool> IsEligibleApproverAsync(int projectId, int userId, CancellationToken ct)
+    private Task<bool> IsEligibleApproverAsync(int projectId, int userId, CancellationToken ct) =>
+        IsEligibleApproverAsync(db, projectId, userId, ct);
+
+    /// <summary>
+    /// Who may approve a master schedule revision of the project: its PM once a contract is signed,
+    /// before that the head of CRM. The one rule for choosing the approver, deciding and listing.
+    /// </summary>
+    public static async Task<bool> IsEligibleApproverAsync(AppDbContext db, int projectId, int userId, CancellationToken ct)
     {
         var project = await db.OperationalProjects.AsNoTracking().Where(item => item.Id == projectId)
             .Select(item => new
