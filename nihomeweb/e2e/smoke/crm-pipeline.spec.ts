@@ -181,11 +181,12 @@ test.describe("CRM Pipeline: Lead → Opportunity → Quote → Contract", () =>
       expect(optionsResponse.status(), await optionsResponse.text()).toBe(200);
       const options = (await optionsResponse.json()) as {
         departments: { id: number; code: string }[];
-        users: { userId: number; roleGroupId: number; canLead: boolean }[];
+        users: { userId: number; roleGroupId: number; roleCode: string; canLead: boolean }[];
       };
       const financeGroup = options.departments.find((group) => group.code === "FINANCE")!;
       const accountant = options.users.find(
-        (user) => user.roleGroupId === financeGroup.id && user.canLead,
+        (user) =>
+          user.roleGroupId === financeGroup.id && user.canLead && user.roleCode === "ACCOUNTANT",
       )!;
       const packageResponse = await api.post("/api/work-packages", {
         headers: { Authorization: `Bearer ${token}`, "Idempotency-Key": randomUUID() },

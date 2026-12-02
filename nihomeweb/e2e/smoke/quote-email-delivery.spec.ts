@@ -195,11 +195,18 @@ test("approved opportunity quote sends the edited preview through SMTP before cu
     expect(optionsResponse.status(), await optionsResponse.text()).toBe(200);
     const options = (await optionsResponse.json()) as {
       departments: { id: number; code: string }[];
-      users: { userId: number; name: string; roleGroupId: number; canLead: boolean }[];
+      users: {
+        userId: number;
+        name: string;
+        roleGroupId: number;
+        roleCode: string;
+        canLead: boolean;
+      }[];
     };
     const financeGroup = options.departments.find((group) => group.code === "FINANCE")!;
     const accountant = options.users.find(
-      (user) => user.roleGroupId === financeGroup.id && user.canLead,
+      (user) =>
+        user.roleGroupId === financeGroup.id && user.canLead && user.roleCode === "ACCOUNTANT",
     )!;
     const financePackageResponse = await api.post("/api/work-packages", {
       headers: { ...headers, "Idempotency-Key": randomUUID() },

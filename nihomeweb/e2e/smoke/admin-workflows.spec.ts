@@ -63,7 +63,7 @@ test("an approval workflow is set up by business action and approver, without co
 
     // The approver is the only thing a step needs.
     await dialog.getByTestId("wf-step-0").getByRole("combobox").click();
-    await page.getByRole("option", { name: "Trưởng phòng Cung ứng", exact: true }).click();
+    await page.getByRole("option", { name: "Trưởng bộ phận · Cung ứng", exact: true }).click();
     const saved = page.waitForResponse(
       (response) =>
         response.request().method() === "POST" && response.url().endsWith("/api/workflows"),
@@ -81,7 +81,7 @@ test("an approval workflow is set up by business action and approver, without co
     expect(created.module).toBe("e2e.workflow");
     expect(created.steps).toEqual([
       expect.objectContaining({
-        name: "Trưởng phòng Cung ứng duyệt",
+        name: "Trưởng bộ phận · Cung ứng duyệt",
         approverRoleCode: "DEPT_HEAD:PROCUREMENT",
       }),
     ]);
@@ -146,7 +146,7 @@ test("an unnamed step is saved under its approver in Vietnamese, whatever the UI
     await dialog.locator("#wf-action").fill(action);
     await dialog.locator("#wf-name").fill("Source language check");
     await dialog.getByTestId("wf-step-0").getByRole("combobox").click();
-    await page.getByRole("option", { name: "Head of Procurement", exact: true }).click();
+    await page.getByRole("option", { name: "Department Head · Procurement", exact: true }).click();
     const saved = page.waitForResponse(
       (response) =>
         response.request().method() === "POST" && response.url().endsWith("/api/workflows"),
@@ -160,7 +160,7 @@ test("an unnamed step is saved under its approver in Vietnamese, whatever the UI
         steps: { name: string }[];
       }[]
     ).find((item) => item.action === action)!;
-    expect(created.steps.map((step) => step.name)).toEqual(["Trưởng phòng Cung ứng duyệt"]);
+    expect(created.steps.map((step) => step.name)).toEqual(["Trưởng bộ phận · Cung ứng duyệt"]);
   } finally {
     const all = (await (
       await api.get("/api/workflows?includeInactive=true", { headers })
