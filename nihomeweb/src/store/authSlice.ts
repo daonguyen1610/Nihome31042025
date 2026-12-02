@@ -1,6 +1,5 @@
 import { createSlice, createAsyncThunk, type PayloadAction } from "@reduxjs/toolkit";
 import { authApi, type AuthResponse } from "@/services/authApi";
-import { newIdempotencyKey } from "@/lib/api";
 import { queryClient } from "@/lib/queryClient";
 import { isAxiosError } from "axios";
 import { meApi } from "@/services/meApi";
@@ -30,8 +29,7 @@ interface AuthState {
   otpRequired: boolean;
   otpEmail: string | null;
   otpPhone: string | null;
-  otpFlow: "register" | "forgot" | null;
-  otpPassword: string | null; // kept in memory for register-complete
+  otpFlow: "forgot" | null;
 }
 
 // --- Helpers ---
@@ -109,75 +107,6 @@ export const loginThunk = createAsyncThunk(
     try {
       const { data } = await authApi.login(payload.identifier, payload.password);
       persistTokens(data.accessToken, data.refreshToken);
-      return data;
-    } catch (err) {
-      return rejectWithValue(extractError(err));
-    }
-  },
-);
-
-export const registerStartThunk = createAsyncThunk(
-  "auth/registerStart",
-  async (
-    payload: {
-      phone: string;
-      fullName: string;
-      email: string;
-      password: string;
-      idempotencyKey?: string;
-    },
-    { rejectWithValue },
-  ) => {
-    try {
-      const key = payload.idempotencyKey ?? newIdempotencyKey();
-      const { data } = await authApi.registerStart(
-        payload.phone,
-        payload.fullName,
-        payload.email,
-        payload.password,
-        key,
-      );
-      return { data, password: payload.password, phone: payload.phone, email: payload.email };
-    } catch (err) {
-      return rejectWithValue(extractError(err));
-    }
-  },
-);
-
-export const registerVerifyOtpThunk = createAsyncThunk(
-  "auth/registerVerifyOtp",
-  async (payload: { phone: string; otpCode: string }, { rejectWithValue }) => {
-    try {
-      const { data } = await authApi.registerVerifyOtp(payload.phone, payload.otpCode);
-      return data;
-    } catch (err) {
-      return rejectWithValue(extractError(err));
-    }
-  },
-);
-
-export const registerCompleteThunk = createAsyncThunk(
-  "auth/registerComplete",
-  async (
-    payload: { phone: string; password: string; idempotencyKey?: string },
-    { rejectWithValue },
-  ) => {
-    try {
-      const key = payload.idempotencyKey ?? newIdempotencyKey();
-      const { data } = await authApi.registerComplete(payload.phone, payload.password, key);
-      persistTokens(data.accessToken, data.refreshToken);
-      return data;
-    } catch (err) {
-      return rejectWithValue(extractError(err));
-    }
-  },
-);
-
-export const resendRegisterOtpThunk = createAsyncThunk(
-  "auth/resendRegisterOtp",
-  async (phone: string, { rejectWithValue }) => {
-    try {
-      const { data } = await authApi.registerResendOtp(phone);
       return data;
     } catch (err) {
       return rejectWithValue(extractError(err));
@@ -318,7 +247,6 @@ const initialState: AuthState = {
   otpEmail: null,
   otpPhone: null,
   otpFlow: null,
-  otpPassword: null,
 };
 
 // --- Slice ---
@@ -335,7 +263,6 @@ const authSlice = createSlice({
       state.otpEmail = null;
       state.otpPhone = null;
       state.otpFlow = null;
-      state.otpPassword = null;
     },
     setUser(state, action: PayloadAction<AuthUser | null>) {
       state.user = action.payload;
@@ -355,74 +282,6 @@ const authSlice = createSlice({
     });
     builder.addCase(loginThunk.rejected, (state, { payload }) => {
       state.loading = false;
-      state.error = payload as string;
-    });
-
-    // Register start
-    builder.addCase(registerStartThunk.pending, (state) => {
-      state.loading = true;
-      state.error = null;
-    });
-    builder.addCase(registerStartThunk.fulfilled, (state, { payload }) => {
-      state.loading = false;
-      const d = payload.data;
-      if ("accessToken" in d) {
-        // OTP disabled → auto-completed registration
-        const auth = d as AuthResponse;
-        state.user = userFromAuth(auth);
-        state.accessToken = auth.accessToken;
-        state.refreshToken = auth.refreshToken;
-        persistTokens(auth.accessToken, auth.refreshToken);
-      } else {
-        // OTP required
-        state.otpRequired = true;
-        state.otpEmail = payload.email;
-        state.otpPhone = payload.phone;
-        state.otpFlow = "register";
-        state.otpPassword = payload.password;
-      }
-    });
-    builder.addCase(registerStartThunk.rejected, (state, { payload }) => {
-      state.loading = false;
-      state.error = payload as string;
-    });
-
-    // Register verify OTP
-    builder.addCase(registerVerifyOtpThunk.pending, (state) => {
-      state.loading = true;
-      state.error = null;
-    });
-    builder.addCase(registerVerifyOtpThunk.fulfilled, (state) => {
-      state.loading = false;
-    });
-    builder.addCase(registerVerifyOtpThunk.rejected, (state, { payload }) => {
-      state.loading = false;
-      state.error = payload as string;
-    });
-
-    // Register complete
-    builder.addCase(registerCompleteThunk.pending, (state) => {
-      state.loading = true;
-      state.error = null;
-    });
-    builder.addCase(registerCompleteThunk.fulfilled, (state, { payload }) => {
-      state.loading = false;
-      state.user = userFromAuth(payload);
-      state.accessToken = payload.accessToken;
-      state.refreshToken = payload.refreshToken;
-      state.otpRequired = false;
-      state.otpEmail = null;
-      state.otpPhone = null;
-      state.otpFlow = null;
-      state.otpPassword = null;
-    });
-    builder.addCase(registerCompleteThunk.rejected, (state, { payload }) => {
-      state.loading = false;
-      state.error = payload as string;
-    });
-
-    // Resend register OTP
-    builder.addCase(resendRegisterOtpThunk.rejected, (state, { payload }) => {
       state.error = payload as string;
     });
 
@@ -523,7 +382,6 @@ const authSlice = createSlice({
       state.otpEmail = null;
       state.otpPhone = null;
       state.otpFlow = null;
-      state.otpPassword = null;
     });
   },
 });
