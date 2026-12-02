@@ -36,6 +36,7 @@ public class SiteDiaryResponse
     public int? ConfirmedByUserId { get; set; }
     public string? ConfirmedByName { get; set; }
 
+    public int? CreatedByUserId { get; set; }
     public DateTime CreatedAt { get; set; }
     public DateTime UpdatedAt { get; set; }
 }

@@ -168,8 +168,9 @@ public class AcceptanceRecordsController(
             if (response.Status == "Submitted")
                 await NotifyAdminsBestEffortAsync(
                     $"Biên bản nghiệm thu chờ duyệt: {response.AcceptanceCode}", response.Title);
-            else if (response.CreatedByUserId.HasValue && response.CreatedByUserId.Value != userId.Value)
-                await NotifyUserBestEffortAsync(response.CreatedByUserId.Value,
+            else if ((response.SubmittedByUserId ?? response.CreatedByUserId) is int recipientId &&
+                     recipientId != userId.Value)
+                await NotifyUserBestEffortAsync(recipientId,
                     $"Biên bản nghiệm thu chuyển sang {response.Status}: {response.AcceptanceCode}", response.Title);
             return Ok(response);
         }

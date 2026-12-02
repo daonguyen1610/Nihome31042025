@@ -122,11 +122,16 @@ public class AcceptanceRecordsControllerTests : IntegrationTestBase
         await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SUPER_ADMIN"));
         var (_, id) = await CreateSubmittedAsync();
 
-        (await Client.PostAsJsonAsync($"/api/acceptance-records/{id}/status", new
+        // The head of Thi công sends it back; the author cannot reject their own record.
+        (await Client.PostAsJsonAsync($"/api/acceptance-records/{id}/status", new { status = "Rejected" }))
+            .StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CONSTRUCTION"));
+        (await Client.PostAsJsonAsync($"/api/acceptance-records/{id}/reject", new
         {
             status = "Rejected",
             resolutionNote = "Fix rỗ",
         })).StatusCode.Should().Be(HttpStatusCode.OK);
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SUPER_ADMIN"));
 
         var revised = await Client.PostAsJsonAsync($"/api/acceptance-records/{id}/status", new
         {
@@ -171,8 +176,7 @@ public class AcceptanceRecordsControllerTests : IntegrationTestBase
     {
         await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SUPER_ADMIN"));
         var (_, id) = await CreateSubmittedAsync();
-        (await Client.PostAsJsonAsync($"/api/acceptance-records/{id}/approve", new { status = "Approved" }))
-            .EnsureSuccessStatusCode();
+        await ApproveAsHeadOfConstructionAsync(id);
 
         var res = await Client.PutAsJsonAsync($"/api/acceptance-records/{id}", new
         {
@@ -187,8 +191,7 @@ public class AcceptanceRecordsControllerTests : IntegrationTestBase
     {
         await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SUPER_ADMIN"));
         var (projectId, id) = await CreateSubmittedAsync();
-        (await Client.PostAsJsonAsync($"/api/acceptance-records/{id}/approve", new { status = "Approved" }))
-            .EnsureSuccessStatusCode();
+        await ApproveAsHeadOfConstructionAsync(id);
 
         (await Client.DeleteAsync($"/api/acceptance-records/{id}")).StatusCode.Should().Be(HttpStatusCode.NoContent);
         (await Client.GetAsync($"/api/acceptance-records/{id}")).StatusCode.Should().Be(HttpStatusCode.NotFound);
@@ -203,8 +206,7 @@ public class AcceptanceRecordsControllerTests : IntegrationTestBase
 
         var draftId = await CreateAsync(projectId);
         var (_, submittedId) = await CreateSubmittedAsync(projectId);
-        (await Client.PostAsJsonAsync($"/api/acceptance-records/{submittedId}/approve", new { status = "Approved" }))
-            .EnsureSuccessStatusCode();
+        await ApproveAsHeadOfConstructionAsync(submittedId);
 
         var res = await Client.PostAsJsonAsync("/api/acceptance-records/bulk-delete", new
         {
@@ -320,6 +322,16 @@ public class AcceptanceRecordsControllerTests : IntegrationTestBase
     }
 
     // -------- helpers --------
+
+    // The author never approves their own record, so the head of Thi công approves it; the
+    // client then acts as the fixture author (Super Admin) again.
+    private async Task ApproveAsHeadOfConstructionAsync(int id)
+    {
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CONSTRUCTION"));
+        (await Client.PostAsJsonAsync($"/api/acceptance-records/{id}/approve", new { status = "Approved" }))
+            .EnsureSuccessStatusCode();
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SUPER_ADMIN"));
+    }
 
     private async Task<(int projectId, int id)> CreateSubmittedAsync(int? projectId = null)
     {

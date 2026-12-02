@@ -95,11 +95,15 @@ public class ConstructionHandoverPipelineTests(NihomeWebApplicationFactory facto
         await PostAsync(acceptancePath + "/status", new { status = "Submitted" });
         await AuthenticateAsync("ARCHITECT");
         await RejectUnchangedAsync(acceptancePath, "approve", new { status = "Approved" }, HttpStatusCode.Forbidden);
+        // The PM wrote the record, so the PM may not approve it; the head of Thi công reviews it.
         await AuthenticateAsync("PM");
+        await RejectUnchangedAsync(acceptancePath, "approve", new { status = "Approved" }, HttpStatusCode.BadRequest);
+        await AuthenticateAsync("DEPT_HEAD:CONSTRUCTION");
         if (reviseAndReopen)
         {
-            await PostAsync(acceptancePath + "/status", new { status = "Rejected", resolutionNote = "Add measured pressure and test duration." });
+            await PostAsync(acceptancePath + "/reject", new { status = "Rejected", resolutionNote = "Add measured pressure and test duration." });
             await RejectUnchangedAsync(acceptancePath, "approve", new { status = "Approved" }, HttpStatusCode.BadRequest);
+            await AuthenticateAsync("PM");
             await PostAsync(acceptancePath + "/status", new { status = "Draft" });
             (await Client.PutAsJsonAsync(acceptancePath, new
             {
@@ -109,8 +113,10 @@ public class ConstructionHandoverPipelineTests(NihomeWebApplicationFactory facto
                 findings = "Retested at 12 bar for 2 hours after replacing flange seal; no leakage.",
             })).EnsureSuccessStatusCode();
             await PostAsync(acceptancePath + "/status", new { status = "Submitted" });
+            await AuthenticateAsync("DEPT_HEAD:CONSTRUCTION");
         }
         await PostAsync(acceptancePath + "/approve", new { status = "Approved", resolutionNote = "Partial works accepted; punch closure required for handover." });
+        await AuthenticateAsync("PM");
         await AssertReadinessAsync(handoverPath, accepted: 1, openPunch: 0, approvedCategories: 0, ready: false);
 
         var punch = await PostAsync("/api/punch-items", new
@@ -197,7 +203,11 @@ public class ConstructionHandoverPipelineTests(NihomeWebApplicationFactory facto
             (await db.SiteDiaries.SingleAsync(item => item.Id == diaryId)).Status.Should().Be(SiteDiaryStatus.Confirmed);
             var persistedAcceptance = await db.AcceptanceRecords.SingleAsync(item => item.Id == Id(acceptance));
             persistedAcceptance.ConstructionTaskId.Should().Be(taskId);
-            persistedAcceptance.ApprovedByUserId.Should().Be(pmId);
+            // The head of Thi công approved the record the PM wrote.
+            var headOfConstructionId = (await db.Users.SingleAsync(user =>
+                user.PhoneNumber == TestDataSeeder.BusinessRolePhonesByCode["DEPT_HEAD:CONSTRUCTION"])).Id;
+            persistedAcceptance.ApprovedByUserId.Should().Be(headOfConstructionId);
+            persistedAcceptance.ApprovedByUserId.Should().NotBe(pmId);
             (await db.PunchItems.SingleAsync(item => item.Id == Id(punch))).VerifiedByUserId.Should().Be(pmId);
             (await db.AsBuiltDocuments.CountAsync(item => documentIds.Contains(item.Id) && item.DesignProjectId == projectId && item.Status == AsBuiltStatus.Approved))
                 .Should().Be(categories.Length);

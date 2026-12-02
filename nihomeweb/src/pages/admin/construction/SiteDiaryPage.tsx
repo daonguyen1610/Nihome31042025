@@ -1,4 +1,5 @@
 import { useUiError } from "@/hooks/useUiError";
+import { useAppSelector } from "@/store";
 import { getUiError } from "@/lib/apiError";
 import { useRequestGuard } from "@/hooks/useRequestGuard";
 import StatTile from "./ConstructionStatTile";
@@ -159,6 +160,11 @@ export const SiteDiaryPanel = ({ designProjectId, scope }: DesignProjectScopePro
   const { has } = usePermissions();
   const canManage = has(ADMIN_PERMS.constructionDiaryManage);
   const canConfirm = scope === "review" && has(ADMIN_PERMS.constructionDiaryConfirm);
+  const currentUserId = useAppSelector((state) => state.auth.user?.userId);
+  // The author or submitter of a diary does not confirm it; the server refuses that too.
+  const isOwnDiary = (row: SiteDiaryResponse) =>
+    currentUserId != null &&
+    (row.createdByUserId === currentUserId || row.submittedByUserId === currentUserId);
 
   // list state
   const [rows, setRows] = useState<SiteDiaryResponse[]>([]);
@@ -1266,7 +1272,7 @@ export const SiteDiaryPanel = ({ designProjectId, scope }: DesignProjectScopePro
                           {t("siteDiary.action.submit")}
                         </Button>
                       )}
-                      {canConfirm && detail.status === "Submitted" && (
+                      {canConfirm && detail.status === "Submitted" && !isOwnDiary(detail) && (
                         <Button
                           variant="outline"
                           size="sm"

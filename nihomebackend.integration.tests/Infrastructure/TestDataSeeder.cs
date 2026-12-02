@@ -44,8 +44,6 @@ public static class TestDataSeeder
             ["PROCUREMENT"] = "0911000016",
             ["DEPT_HEAD:PROCUREMENT"] = "0911000022",
             ["DEPT_HEAD:CONSTRUCTION"] = "0911000023",
-            ["DEPT_HEAD:FINANCE"] = "0911000024",
-            ["DEPT_HEAD:HR"] = "0911000025",
             ["ACCOUNTANT"] = "0911000007",
             ["HR"] = "0911000018",
             ["WAREHOUSE"] = "0911000008",
