@@ -1407,6 +1407,23 @@ public class ContractServiceTests : IDisposable
     // ---------------- State transitions (NIH-104) ----------------
 
     [Fact]
+    public async Task Transition_TheOwningSalespersonSigns_AnotherSalespersonCannot()
+    {
+        // The salesperson who owns the sale signs it through the owner rule, without see-all;
+        // a colleague without see-all cannot reach it at all.
+        var contract = await _sut.CreateAsync(Req(owner: 100), 100, canReassignOwner: false);
+        await AddSignedScanAsync(contract.Id);
+        await ApproveReviewAsync(contract.Id);
+
+        Assert.Null(await _sut.TransitionStatusAsync(contract.Id, ContractStatus.Signed, 200, canSeeAll: false));
+        _db.ChangeTracker.Clear();
+        Assert.Equal(ContractStatus.Approved, (await _db.Contracts.FindAsync(contract.Id))!.Status);
+
+        var signed = await _sut.TransitionStatusAsync(contract.Id, ContractStatus.Signed, 100, canSeeAll: false);
+        Assert.Equal(ContractStatus.Signed, signed!.Status);
+    }
+
+    [Fact]
     public async Task Transition_SaleContractFromDraftToSigned_NeedsTheReviewApproved()
     {
         // NICON approval matrix (PRD v2 section 4): a sale contract is checked and approved first.

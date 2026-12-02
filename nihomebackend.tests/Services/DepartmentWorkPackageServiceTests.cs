@@ -50,8 +50,8 @@ public sealed class DepartmentWorkPackageServiceTests : IDisposable
         _procurementLead = AddUser("PROCUREMENT", _procurementGroup);
         _warehouseStaff = AddUser("WAREHOUSE", _procurementGroup);
         _sales = AddUser("SALE", _crmGroup);
-        _accountantLead = AddUser("ACCOUNTANT", _financeGroup);
-        _accountantStaff = AddUser("ACCOUNTANT_STAFF", _financeGroup);
+        _accountantLead = AddHead(_financeGroup);
+        _accountantStaff = AddUser("ACCOUNTANT", _financeGroup);
         var customer = new Customer { Name = "NICON Industrial Client", Type = CustomerType.Company, SourceCode = "referral" };
         _project = new OperationalProject
         {
@@ -97,7 +97,7 @@ public sealed class DepartmentWorkPackageServiceTests : IDisposable
     [Fact]
     public async Task EditingAPackage_CanHandItToAnotherAssignerInTheReceivingDepartment()
     {
-        var manager = AddUser("PROCUREMENT_MANAGER", _procurementGroup, canAssign: true);
+        var manager = AddHead(_procurementGroup, canAssign: true);
         var package = await _service.CreateAsync(ProjectRequest(), _pm.Id);
         UpdateDepartmentWorkPackageRequest Edit(int leadUserId, string rowVersion) => new()
         {
@@ -141,7 +141,7 @@ public sealed class DepartmentWorkPackageServiceTests : IDisposable
         request.Kind = "Internal";
         request.OperationalProjectId = null;
         var package = await _service.CreateAsync(request, _procurementLead.Id);
-        var colleague = AddUser("PROCUREMENT_MANAGER", _procurementGroup, canAssign: true);
+        var colleague = AddHead(_procurementGroup, canAssign: true);
 
         var refused = await Assert.ThrowsAsync<DepartmentWorkPackageOperationException>(() =>
             _service.UpdateAsync(package.Id, new UpdateDepartmentWorkPackageRequest
@@ -1280,8 +1280,8 @@ public sealed class DepartmentWorkPackageServiceTests : IDisposable
     public async Task TenderPlan_AllowsAnyDepartmentAndVerifiesTaskWithoutKpi()
     {
         var designGroup = AddGroup("DESIGN");
-        var designLead = AddUser("DESIGN_LEAD", designGroup, canAssign: true);
-        var designer = AddUser("DESIGN", designGroup);
+        var designLead = AddHead(designGroup, canAssign: true);
+        var designer = AddUser("ARCHITECT", designGroup);
         var tender = new Tender
         {
             Code = "TD-PLAN-DESIGN-001",
@@ -1386,7 +1386,8 @@ public sealed class DepartmentWorkPackageServiceTests : IDisposable
                 new() { ItemCode = "MEP-CABLE-01", Description = "Cáp điện chống cháy", Unit = "m", Quantity = 1200, UnitPrice = 85000, VatPercent = 10, SortOrder = 1 },
             ],
         }, _procurementLead.Id);
-        package.LeadUserId = _admin.Id;
+        var procurementHead = AddHead(_procurementGroup, canAssign: true);
+        package.LeadUserId = procurementHead.Id;
         var storedOffer = await _db.ProcurementInputPriceOffers.SingleAsync(item => item.Id == offer.Id);
         storedOffer.RowVersion = BitConverter.GetBytes(1L);
         offer.RowVersion = Convert.ToBase64String(storedOffer.RowVersion);
@@ -1396,7 +1397,7 @@ public sealed class DepartmentWorkPackageServiceTests : IDisposable
             new SubmitBusinessRecordRequest { RowVersion = offer.RowVersion, PreviewToken = preview.PreviewToken }, _procurementLead.Id))!;
         Assert.Single(await _db.WorkPackageApprovalEmails.ToListAsync());
         await _approvalEmails.SendPendingAsync(default);
-        _email.Verify(item => item.SendEmailAsync(_admin.Email, preview.Subject, preview.Body), Times.Once);
+        _email.Verify(item => item.SendEmailAsync(procurementHead.Email, preview.Subject, preview.Body), Times.Once);
         await _service.SubmitInputPriceOfferAsync(package.Id, offer.Id,
             new SubmitBusinessRecordRequest { RowVersion = offer.RowVersion, PreviewToken = preview.PreviewToken }, _procurementLead.Id);
         Assert.Single(await _db.WorkPackageApprovalEmails.ToListAsync());
@@ -1409,7 +1410,7 @@ public sealed class DepartmentWorkPackageServiceTests : IDisposable
                 new DecideBusinessRecordRequest { Approved = true, RowVersion = offer.RowVersion }, _procurementLead.Id));
 
         var approved = await _service.DecideInputPriceOfferAsync(package.Id, offer.Id,
-            new DecideBusinessRecordRequest { Approved = true, RowVersion = offer.RowVersion }, _admin.Id);
+            new DecideBusinessRecordRequest { Approved = true, RowVersion = offer.RowVersion }, procurementHead.Id);
 
         Assert.Equal("Approved", approved!.Status);
         Assert.Equal(112_200_000m, approved.GrandTotal);
@@ -1458,7 +1459,7 @@ public sealed class DepartmentWorkPackageServiceTests : IDisposable
         // and only they are offered the decision.
         var approverView = await _service.GetAsync(package.Id, _accountantLead.Id, canViewAll: false);
         Assert.True(approverView!.InputPriceOffers.Single().CanDecide);
-        Assert.Equal("ACCOUNTANT", approverView.InputPriceOffers.Single().ApprovalApproverName);
+        Assert.Equal(_accountantLead.FullName, approverView.InputPriceOffers.Single().ApprovalApproverName);
         var leadView = await _service.GetAsync(package.Id, _procurementLead.Id, canViewAll: false);
         Assert.False(leadView!.InputPriceOffers.Single().CanDecide);
         // The department lead was not chosen, so cannot decide.
@@ -2032,6 +2033,36 @@ public sealed class DepartmentWorkPackageServiceTests : IDisposable
             FullName = roleCode,
             Role = UserRole.USER,
             RoleEntity = role,
+            IsActive = true,
+        };
+        _db.Users.Add(user);
+        _db.SaveChanges();
+        return user;
+    }
+
+    /// <summary>
+    /// The Trưởng bộ phận of a department (NICON N-05): the one DEPT_HEAD role, with its rights
+    /// held for that department only.
+    /// </summary>
+    private ApplicationUser AddHead(RoleGroup group, bool canAssign = false)
+    {
+        var role = _db.Roles.SingleOrDefault(item => item.Code == "DEPT_HEAD")
+            ?? new Role { Code = "DEPT_HEAD", Name = "Department Head", IsActive = true, GrantsByDepartment = true };
+        if (canAssign)
+        {
+            var permission = _db.Permissions.SingleOrDefault(item =>
+                item.Module == "work.packages" && item.Action == "assign") ??
+                new Permission { Module = "work.packages", Action = "assign", IsActive = true };
+            role.RolePermissions.Add(new RolePermission { Permission = permission, RoleGroupId = group.Id });
+        }
+        var user = new ApplicationUser
+        {
+            PhoneNumber = $"09{_db.Users.Count() + 1:00000000}",
+            Email = $"head.{group.Code.ToLowerInvariant()}.{_db.Users.Count() + 1}@nihome.test",
+            FullName = $"Trưởng bộ phận {group.Code}",
+            Role = UserRole.USER,
+            RoleEntity = role,
+            Department = group,
             IsActive = true,
         };
         _db.Users.Add(user);

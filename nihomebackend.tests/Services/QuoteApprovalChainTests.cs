@@ -16,14 +16,14 @@ public class QuoteApprovalChainTests
             Action = "approve",
             Name = "Duyệt báo giá",
             IsActive = true,
-            StepsJson = """[{"order":1,"name":null,"approverRoleCode":"PROCUREMENT_MANAGER","slaHours":24,"requireAllApprovers":false}]""",
+            StepsJson = """[{"order":1,"name":null,"approverRoleCode":"DEPT_HEAD:PROCUREMENT","slaHours":24,"requireAllApprovers":false}]""",
         });
         await db.SaveChangesAsync();
 
         var steps = await QuoteApprovalChain.ConfiguredAsync(db, CancellationToken.None);
 
         Assert.Equal("", Assert.Single(steps).Name);
-        Assert.Equal("PROCUREMENT_MANAGER", steps[0].RoleCode);
+        Assert.Equal("DEPT_HEAD:PROCUREMENT", steps[0].RoleCode);
     }
 
     [Fact]
@@ -44,7 +44,7 @@ public class QuoteApprovalChainTests
         var quote = new Quote { Code = "QT-2026-0101", OwnerUserId = 7 };
         db.Quotes.Add(quote);
         await db.SaveChangesAsync();
-        QuoteApprovalStep Step(int order, int userId) => new(order, $"Bước {order}", "PROCUREMENT_MANAGER", null, 24,
+        QuoteApprovalStep Step(int order, int userId) => new(order, $"Bước {order}", "DEPT_HEAD:PROCUREMENT", null, 24,
             userId, $"Người {userId}", null, null);
 
         // Sent with a chain in which 12 approves twice (an "everyone approves" step) and 120 once.

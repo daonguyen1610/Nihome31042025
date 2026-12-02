@@ -16,9 +16,13 @@ public class WorkflowConfigServiceTests : IDisposable
     public WorkflowConfigServiceTests()
     {
         _db = DbContextFactory.Create();
-        SeedRoles("SUPER_ADMIN", "ADMIN", "SALES_MANAGER", "BGD", "PM");
+        SeedRoles("SUPER_ADMIN", "ADMIN", "DEPT_HEAD", "BGD", "PM");
+        // NICON N-05: one Trưởng bộ phận role; a step names it with the department (DEPT_HEAD:CRM).
+        _db.Roles.Single(role => role.Code == "DEPT_HEAD").GrantsByDepartment = true;
+        _db.RoleGroups.Add(new RoleGroup { Code = "CRM", LabelKey = "rbac.group.crm", IsActive = true });
+        _db.SaveChanges();
         // The quote workflow needs approvers who can view and approve quotes; PM cannot.
-        GrantQuoteApproval("SUPER_ADMIN", "ADMIN", "SALES_MANAGER", "BGD");
+        GrantQuoteApproval("SUPER_ADMIN", "ADMIN", "DEPT_HEAD", "BGD");
         _sut = new WorkflowConfigService(_db, NullLogger<WorkflowConfigService>.Instance);
     }
 
@@ -39,17 +43,37 @@ public class WorkflowConfigServiceTests : IDisposable
             .Select(action => new Permission { Module = "crm.quotes", Action = action }).ToList();
         _db.Permissions.AddRange(permissions);
         _db.SaveChanges();
+        var crm = _db.RoleGroups.Single(group => group.Code == "CRM").Id;
         foreach (var role in _db.Roles.Where(role => codes.Contains(role.Code)).ToList())
             foreach (var permission in permissions)
-                _db.RolePermissions.Add(new RolePermission { RoleId = role.Id, PermissionId = permission.Id });
+                _db.RolePermissions.Add(new RolePermission
+                {
+                    RoleId = role.Id,
+                    PermissionId = permission.Id,
+                    // A department role holds its rights per department.
+                    RoleGroupId = role.GrantsByDepartment ? crm : null,
+                });
         _db.SaveChanges();
+    }
+
+    [Theory]
+    [InlineData("DEPT_HEAD")]
+    [InlineData("DEPT_HEAD:NO_SUCH_DEPARTMENT")]
+    [InlineData("BGD:CRM")]
+    public async Task Create_RejectsAStepWithAMissingOrWrongDepartment(string approverRoleCode)
+    {
+        var error = await Assert.ThrowsAsync<WorkflowConfigValidationException>(() => _sut.CreateAsync(
+            Req(module: "contracts", action: "sign", steps: [(1, "Bước duyệt", approverRoleCode)])));
+
+        Assert.Equal("WORKFLOW_STEP_DEPARTMENT_INVALID", error.Code);
+        Assert.Empty(_db.WorkflowConfigs);
     }
 
     [Fact]
     public async Task Create_QuoteWorkflow_RejectsARoleThatCannotApproveQuotes()
     {
         var error = await Assert.ThrowsAsync<WorkflowConfigValidationException>(() => _sut.CreateAsync(
-            Req(steps: [(1, "Trưởng phòng Kinh doanh duyệt", "SALES_MANAGER"), (2, "Quản lý dự án duyệt", "PM")])));
+            Req(steps: [(1, "Trưởng phòng Kinh doanh duyệt", "DEPT_HEAD:CRM"), (2, "Quản lý dự án duyệt", "PM")])));
 
         Assert.Equal("QUOTE_WORKFLOW_STEPS_BLOCKED", error.Code);
         Assert.Contains("Bước 2 (PM): vai trò chưa có quyền", error.Message);
@@ -66,7 +90,7 @@ public class WorkflowConfigServiceTests : IDisposable
         await _db.SaveChangesAsync();
 
         var error = await Assert.ThrowsAsync<WorkflowConfigValidationException>(() => _sut.CreateAsync(
-            Req(steps: [(1, "Trưởng phòng Kinh doanh duyệt", "SALES_MANAGER"), (2, "Ban Giám đốc duyệt", "BGD")])));
+            Req(steps: [(1, "Trưởng phòng Kinh doanh duyệt", "DEPT_HEAD:CRM"), (2, "Ban Giám đốc duyệt", "BGD")])));
 
         Assert.Equal("QUOTE_WORKFLOW_STEPS_BLOCKED", error.Code);
         Assert.Contains("Bước 2 (BGD): vai trò đã ngừng dùng.", error.Message);
@@ -79,7 +103,7 @@ public class WorkflowConfigServiceTests : IDisposable
         await _db.SaveChangesAsync();
 
         var error = await Assert.ThrowsAsync<WorkflowConfigValidationException>(() => _sut.CreateAsync(
-            Req(steps: [(1, "Quản lý dự án duyệt", "PM"), (2, "Trưởng phòng Kinh doanh duyệt", "SALES_MANAGER"),
+            Req(steps: [(1, "Quản lý dự án duyệt", "PM"), (2, "Trưởng phòng Kinh doanh duyệt", "DEPT_HEAD:CRM"),
                 (3, "Ban Giám đốc duyệt", "BGD")])));
 
         // Both blocked steps at once, so the administrator fixes them in one go.
@@ -92,9 +116,9 @@ public class WorkflowConfigServiceTests : IDisposable
     [Fact]
     public async Task Get_QuoteWorkflow_FlagsAStepWhoseRoleWasDeleted()
     {
-        var created = await _sut.CreateAsync(Req(steps: [(1, "Trưởng phòng Kinh doanh duyệt", "SALES_MANAGER")]));
+        var created = await _sut.CreateAsync(Req(steps: [(1, "Trưởng phòng Kinh doanh duyệt", "DEPT_HEAD:CRM")]));
         var row = _db.WorkflowConfigs.Single(item => item.Id == created.Id);
-        row.StepsJson = row.StepsJson.Replace("SALES_MANAGER", "RETIRED_ROLE");
+        row.StepsJson = row.StepsJson.Replace("DEPT_HEAD:CRM", "RETIRED_ROLE");
         await _db.SaveChangesAsync();
 
         var issue = Assert.Single((await _sut.GetByIdAsync(created.Id))!.StepIssues);
@@ -175,7 +199,7 @@ public class WorkflowConfigServiceTests : IDisposable
     {
         if (steps.Length == 0)
         {
-            steps = new[] { (1, "Trưởng nhóm", "SALES_MANAGER") };
+            steps = new[] { (1, "Trưởng nhóm", "DEPT_HEAD:CRM") };
         }
         return new UpsertWorkflowConfigRequest
         {
@@ -201,14 +225,14 @@ public class WorkflowConfigServiceTests : IDisposable
     public async Task Create_PersistsWorkflow_WithSortedSteps()
     {
         var result = await _sut.CreateAsync(Req(
-            steps: new[] { (2, "Giám đốc", "BGD"), (1, "Trưởng nhóm", "SALES_MANAGER") }));
+            steps: new[] { (2, "Giám đốc", "BGD"), (1, "Trưởng nhóm", "DEPT_HEAD:CRM") }));
 
         Assert.True(result.Id > 0);
         Assert.Equal("quotes", result.Module);
         Assert.Equal("approve", result.Action);
         Assert.Equal(2, result.Steps.Count);
         Assert.Equal(1, result.Steps[0].Order);
-        Assert.Equal("SALES_MANAGER", result.Steps[0].ApproverRoleCode);
+        Assert.Equal("DEPT_HEAD:CRM", result.Steps[0].ApproverRoleCode);
         Assert.Equal(2, result.Steps[1].Order);
     }
 
@@ -239,7 +263,7 @@ public class WorkflowConfigServiceTests : IDisposable
     [Fact]
     public async Task Create_WithDuplicateStepOrder_Throws()
     {
-        var req = Req(steps: new[] { (1, "A", "SALES_MANAGER"), (1, "B", "BGD") });
+        var req = Req(steps: new[] { (1, "A", "DEPT_HEAD:CRM"), (1, "B", "BGD") });
         await Assert.ThrowsAsync<WorkflowConfigValidationException>(() => _sut.CreateAsync(req));
     }
 
@@ -258,7 +282,7 @@ public class WorkflowConfigServiceTests : IDisposable
         var created = await _sut.CreateAsync(Req());
 
         var req = Req(module: "quotes", action: "approve", name: "Renamed",
-            steps: new[] { (1, "Trưởng nhóm", "SALES_MANAGER"), (2, "Giám đốc", "BGD") });
+            steps: new[] { (1, "Trưởng nhóm", "DEPT_HEAD:CRM"), (2, "Giám đốc", "BGD") });
         req.Description = "Updated";
         req.IsActive = false;
 

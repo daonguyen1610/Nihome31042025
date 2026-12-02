@@ -1704,16 +1704,20 @@ public class TenderServiceTests : IDisposable
 
     // ---------------- Stage approval (NICON feedback rows 10–11) ----------------
 
-    private ApplicationUser AddStageUser(string name, string roleCode, bool canView = true)
+    private ApplicationUser AddStageUser(string name, string roleReference, bool canView = true)
     {
+        var (roleCode, departmentCode) = RoleReference.Parse(roleReference);
         var role = _db.Roles.FirstOrDefault(r => r.Code == roleCode)
-            ?? new Role { Code = roleCode, Name = roleCode, IsActive = true };
-        if (canView && role.RolePermissions.Count == 0)
-            role.RolePermissions.Add(new RolePermission
-            {
-                Role = role,
-                Permission = new Permission { Module = "crm.tenders", Action = "view" },
-            });
+            ?? new Role { Code = roleCode, Name = roleCode, IsActive = true, GrantsByDepartment = departmentCode != null };
+        var department = departmentCode is null ? null
+            : _db.RoleGroups.FirstOrDefault(g => g.Code == departmentCode)
+                ?? new RoleGroup { Code = departmentCode, LabelKey = $"rbac.group.{departmentCode.ToLowerInvariant()}", IsActive = true };
+        if (canView)
+        {
+            var view = _db.Permissions.FirstOrDefault(x => x.Module == "crm.tenders" && x.Action == "view")
+                ?? new Permission { Module = "crm.tenders", Action = "view" };
+            role.RolePermissions.Add(new RolePermission { Role = role, Permission = view, RoleGroup = department });
+        }
         var user = new ApplicationUser
         {
             PhoneNumber = $"09{Random.Shared.Next(10000000, 99999999)}",
@@ -1723,6 +1727,7 @@ public class TenderServiceTests : IDisposable
             IsActive = true,
             PasswordHash = "x",
             RoleEntity = role,
+            Department = department,
         };
         _db.Users.Add(user);
         _db.SaveChanges();
@@ -1751,8 +1756,8 @@ public class TenderServiceTests : IDisposable
     [Fact]
     public async Task StageApproval_AssignedApproverAdvancesStageAndNotifiesNextActor()
     {
-        ConfigureStageFlow("SALES_MANAGER");
-        var approver = AddStageUser("Trần Trưởng phòng KD", "SALES_MANAGER");
+        ConfigureStageFlow("DEPT_HEAD:CRM");
+        var approver = AddStageUser("Trần Quốc Huy, Trưởng bộ phận Kinh doanh", "DEPT_HEAD:CRM");
         var created = await _sut.CreateAsync(ValidCreate(), _userId);
         Assert.Equal("Received", created.Stage);
 
@@ -1779,16 +1784,20 @@ public class TenderServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task StageApproval_RejectsSelfApprovalWrongRoleAndOtherDeciders()
+    public async Task StageApproval_RejectsSelfApprovalWrongRoleWrongDepartmentAndOtherDeciders()
     {
-        ConfigureStageFlow("SALES_MANAGER");
-        var approver = AddStageUser("Trưởng phòng KD", "SALES_MANAGER");
-        var qs = AddStageUser("Kỹ sư QS", "QS");
-        var noView = AddStageUser("Trưởng phòng KD mới", "SALES_MANAGER_NO_VIEW", canView: false);
+        ConfigureStageFlow("DEPT_HEAD:CRM");
+        var approver = AddStageUser("Trưởng bộ phận Kinh doanh", "DEPT_HEAD:CRM");
+        var qs = AddStageUser("Kỹ sư đấu thầu", "TENDER_QS");
+        // Same role, other department: the head of Thiết kế does not approve Kinh doanh's step.
+        var designHead = AddStageUser("Trưởng bộ phận Thiết kế", "DEPT_HEAD:DESIGN");
+        // A head whose department set has no right to see tenders.
+        var noView = AddStageUser("Trưởng bộ phận Hành chính nhân sự", "DEPT_HEAD:HR", canView: false);
         var created = await _sut.CreateAsync(ValidCreate(), _userId);
 
-        // The preparer/requester cannot approve, nor can someone outside the role or without view.
-        foreach (var candidate in new[] { _userId, qs.Id, noView.Id })
+        // The preparer/requester cannot approve, nor can someone outside the role, the department,
+        // or the right to view tenders.
+        foreach (var candidate in new[] { _userId, qs.Id, designHead.Id, noView.Id })
             await Assert.ThrowsAsync<TenderOperationException>(() => _sut.RequestStageApprovalAsync(created.Id,
                 new RequestTenderStageApprovalRequest { ApproverUserId = candidate }, _userId));
 
@@ -1808,17 +1817,19 @@ public class TenderServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task StageApproval_ApproverWhoLostTheRoleCannotApproveButCanReturn()
+    public async Task StageApproval_ApproverWhoMovedDepartmentCannotApproveButCanReturn()
     {
-        ConfigureStageFlow("SALES_MANAGER");
-        var approver = AddStageUser("Trưởng phòng KD", "SALES_MANAGER");
-        var qs = AddStageUser("Kỹ sư QS", "QS");
+        ConfigureStageFlow("DEPT_HEAD:CRM");
+        var approver = AddStageUser("Trưởng bộ phận Kinh doanh", "DEPT_HEAD:CRM");
+        var designHead = AddStageUser("Trưởng bộ phận Thiết kế", "DEPT_HEAD:DESIGN");
         var created = await _sut.CreateAsync(ValidCreate(), _userId);
         await _sut.RequestStageApprovalAsync(created.Id,
             new RequestTenderStageApprovalRequest { ApproverUserId = approver.Id }, _userId);
 
+        // Still a department head, now of Thiết kế: the Kinh doanh step is no longer theirs.
         var moved = await _db.Users.SingleAsync(u => u.Id == approver.Id);
-        moved.RoleEntityId = (await _db.Users.AsNoTracking().SingleAsync(u => u.Id == qs.Id)).RoleEntityId;
+        moved.DepartmentRoleGroupId = (await _db.Users.AsNoTracking().SingleAsync(u => u.Id == designHead.Id)).DepartmentRoleGroupId;
+        _db.Entry(moved).Property(u => u.DepartmentRoleGroupId).IsModified = true;
         await _db.SaveChangesAsync();
 
         await Assert.ThrowsAsync<TenderOperationException>(() =>
@@ -1832,8 +1843,8 @@ public class TenderServiceTests : IDisposable
     [Fact]
     public async Task StageApproval_ReturnNeedsReasonAndKeepsStage()
     {
-        ConfigureStageFlow("SALES_MANAGER");
-        var approver = AddStageUser("Trưởng phòng KD", "SALES_MANAGER");
+        ConfigureStageFlow("DEPT_HEAD:CRM");
+        var approver = AddStageUser("Trưởng bộ phận Kinh doanh", "DEPT_HEAD:CRM");
         var created = await _sut.CreateAsync(ValidCreate(), _userId);
         await _sut.RequestStageApprovalAsync(created.Id,
             new RequestTenderStageApprovalRequest { ApproverUserId = approver.Id }, _userId);
@@ -1853,7 +1864,7 @@ public class TenderServiceTests : IDisposable
     [Fact]
     public async Task StageApproval_WithoutConfiguredFlow_ExplainsAndSubmitStaysBlocked()
     {
-        var approver = AddStageUser("Trưởng phòng KD", "SALES_MANAGER");
+        var approver = AddStageUser("Trưởng bộ phận Kinh doanh", "DEPT_HEAD:CRM");
         var created = await _sut.CreateAsync(ValidCreate(), _userId);
 
         var error = await Assert.ThrowsAsync<TenderOperationException>(() => _sut.RequestStageApprovalAsync(
