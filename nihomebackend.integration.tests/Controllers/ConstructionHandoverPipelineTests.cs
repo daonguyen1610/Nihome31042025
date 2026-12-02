@@ -29,6 +29,9 @@ public class ConstructionHandoverPipelineTests(NihomeWebApplicationFactory facto
             plannedEnd = "2026-09-10",
         }, HttpStatusCode.Created);
         var taskId = Id(task);
+        // The site commander keeps the diary and submits it; the PM confirms it. The author of a
+        // site record does not confirm it (user guide 4.4).
+        await AuthenticateAsync("SITE_COMMANDER");
         var diary = await PostAsync("/api/site-diaries", new
         {
             designProjectId = projectId,
@@ -43,8 +46,15 @@ public class ConstructionHandoverPipelineTests(NihomeWebApplicationFactory facto
         }, HttpStatusCode.Created);
         var diaryId = Id(diary);
         diary.GetProperty("headcountTotal").GetInt32().Should().Be(14);
+        // A draft cannot be confirmed, even by the PM who may confirm.
+        await AuthenticateAsync("PM");
         await RejectUnchangedAsync($"/api/site-diaries/{diaryId}", "confirm", new { }, HttpStatusCode.BadRequest);
+        await AuthenticateAsync("SITE_COMMANDER");
         await PostAsync($"/api/site-diaries/{diaryId}/submit", new { });
+        // The site commander has no right to confirm; the PM does.
+        (await Client.PostAsJsonAsync($"/api/site-diaries/{diaryId}/confirm", new { }))
+            .StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        await AuthenticateAsync("PM");
         await PostAsync($"/api/site-diaries/{diaryId}/confirm", new { });
         (await GetAsync($"/api/site-diaries/{diaryId}")).GetProperty("confirmedByUserId").GetInt32().Should().Be(pmId);
 
