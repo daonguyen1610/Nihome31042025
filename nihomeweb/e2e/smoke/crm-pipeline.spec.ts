@@ -27,8 +27,13 @@ test.describe("CRM Pipeline: Lead → Opportunity → Quote → Contract", () =>
   test("complete sales cycle from lead to signed contract", async ({ api, loginAs }) => {
     test.setTimeout(90_000);
 
-    const token = await loginAs(TEST_USERS.salesManager);
+    // The salesperson runs the sale (NICON approval matrix: Lập = Sales), so the head of
+    // Kinh doanh can approve the contract review step. The head only prepares the price list
+    // fixture and cleans up.
+    const headToken = await loginAs(TEST_USERS.salesManager);
+    const token = await loginAs(TEST_USERS.sale);
     const c = authed(api, token);
+    const head = authed(api, headToken);
     const unique = Date.now().toString();
 
     // Cleanup IDs to delete at end
@@ -139,7 +144,7 @@ test.describe("CRM Pipeline: Lead → Opportunity → Quote → Contract", () =>
       console.log("Step 6: Creating quote...");
       investmentRate = await createApprovedInvestmentRate(
         api,
-        { Authorization: `Bearer ${token}` },
+        { Authorization: `Bearer ${headToken}` },
         unique,
         3_500_000,
       );
@@ -340,13 +345,13 @@ test.describe("CRM Pipeline: Lead → Opportunity → Quote → Contract", () =>
       console.log("✓ Full CRM pipeline test completed successfully!");
     } finally {
       // Cleanup in reverse order
-      if (contractId) await c.del(`/api/contracts/${contractId}`).catch(() => {});
-      if (quoteId) await c.del(`/api/quotes/${quoteId}`).catch(() => {});
-      if (opportunityId) await c.del(`/api/opportunities/${opportunityId}`).catch(() => {});
-      if (customerId) await c.del(`/api/customers/${customerId}`).catch(() => {});
-      if (leadId) await c.del(`/api/leads/${leadId}`).catch(() => {});
+      if (contractId) await head.del(`/api/contracts/${contractId}`).catch(() => {});
+      if (quoteId) await head.del(`/api/quotes/${quoteId}`).catch(() => {});
+      if (opportunityId) await head.del(`/api/opportunities/${opportunityId}`).catch(() => {});
+      if (customerId) await head.del(`/api/customers/${customerId}`).catch(() => {});
+      if (leadId) await head.del(`/api/leads/${leadId}`).catch(() => {});
       if (investmentRate) {
-        await retireInvestmentRate(api, { Authorization: `Bearer ${token}` }, investmentRate);
+        await retireInvestmentRate(api, { Authorization: `Bearer ${headToken}` }, investmentRate);
       }
     }
   });

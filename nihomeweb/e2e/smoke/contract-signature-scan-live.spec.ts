@@ -9,9 +9,9 @@ test("signing without a scan opens Documents and keeps the approved contract in 
   loginAs,
   loginInBrowserAs,
 }, testInfo) => {
-  const headers = { Authorization: `Bearer ${await loginAs(TEST_USERS.salesManager)}` };
-  // The super admin owns the contract and sends it for review, so the head of Kinh doanh can
-  // approve the "Trưởng bộ phận Kinh doanh" step (the chain leaves out the owner).
+  // The salesperson owns the sale and signs it; the head of Kinh doanh approves the review
+  // step "Trưởng bộ phận Kinh doanh" (NICON approval matrix). Admin only cleans up.
+  const headers = { Authorization: `Bearer ${await loginAs(TEST_USERS.sale)}` };
   const adminHeaders = { Authorization: `Bearer ${await loginAs(TEST_USERS.superAdmin)}` };
   const customerId = await createOwnCustomer(api, headers, "NICON – Hồ sơ ký hợp đồng thiết kế");
   let projectId: number | undefined;
@@ -24,7 +24,7 @@ test("signing without a scan opens Documents and keeps the approved contract in 
     expect(project.status(), await project.text()).toBe(201);
     projectId = (await project.json()).id;
     const created = await api.post("/api/contracts", {
-      headers: adminHeaders,
+      headers,
       data: {
         customerId,
         operationalProjectId: projectId,
@@ -37,8 +37,8 @@ test("signing without a scan opens Documents and keeps the approved contract in 
     expect(created.status(), await created.text()).toBe(201);
     contractId = (await created.json()).id;
     // A sale contract is signed only after the internal review approves it.
-    await approveContractReview(api, adminHeaders, contractId!);
-    await loginInBrowserAs(page, TEST_USERS.salesManager);
+    await approveContractReview(api, headers, contractId!);
+    await loginInBrowserAs(page, TEST_USERS.sale);
     await page.goto("/");
     for (const scenario of [
       {
@@ -96,7 +96,7 @@ test("signing without a scan opens Documents and keeps the approved contract in 
   } finally {
     if (contractId) await hardDeleteBusinessRoot(api, adminHeaders, `/api/contracts/${contractId}`);
     if (projectId)
-      await hardDeleteBusinessRoot(api, headers, `/api/operational-projects/${projectId}`);
-    await hardDeleteBusinessRoot(api, headers, `/api/customers/${customerId}`);
+      await hardDeleteBusinessRoot(api, adminHeaders, `/api/operational-projects/${projectId}`);
+    await hardDeleteBusinessRoot(api, adminHeaders, `/api/customers/${customerId}`);
   }
 });
