@@ -34,6 +34,12 @@ public class SiteSettings
     /// </summary>
     public decimal? VariationOrderApprovalLimit { get; set; }
 
+    /// <summary>
+    /// Limit A of the NICON approval matrix (VND before VAT): a material request up to this value is
+    /// approved by the project's PM, above it by BGĐ. Null means the PM approves every request.
+    /// </summary>
+    public decimal? ProcurementApprovalLimit { get; set; }
+
     public const int MinMyWorkDueSoonDays = 1;
     public const int MaxMyWorkDueSoonDays = 90;
 

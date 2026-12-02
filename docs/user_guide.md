@@ -1067,9 +1067,11 @@ Mở **Kiểm soát cung ứng**, chọn dự án, tab **Yêu cầu vật tư**.
 | Trạng thái | Ý nghĩa |
 |---|---|
 | Nháp | Người yêu cầu sửa được; lỗi không làm mất dữ liệu đã nhập |
-| Đã trình | Chờ PM của dự án hoặc BGĐ duyệt; khóa sửa. Người yêu cầu không tự duyệt; Cung ứng và Admin không duyệt yêu cầu vật tư, nên nút Phê duyệt / Từ chối chỉ hiện cho PM của dự án và BGĐ |
+| Đã trình | Chờ PM của dự án hoặc BGĐ duyệt; khóa sửa. Người yêu cầu không tự duyệt; Cung ứng và Admin không duyệt yêu cầu vật tư, nên nút Phê duyệt / Từ chối chỉ hiện cho PM của dự án và BGĐ. Yêu cầu vượt hạn mức A thì chỉ BGĐ duyệt |
 | Đã duyệt / Từ chối | Đã quyết định; khóa sửa |
 | Đáp ứng một phần / Đã đáp ứng | Theo hàng đã nhận |
+
+**Hạn mức A.** Giá trị của yêu cầu vật tư là khối lượng yêu cầu nhân đơn giá BOQ, cộng các dòng (trước VAT). Khi bấm **Trình duyệt**, hệ thống so giá trị này với hạn mức A mà Admin đặt ở **Cài đặt → Hạn mức duyệt yêu cầu vật tư (A)**. Không vượt thì PM của dự án hoặc BGĐ duyệt. Vượt thì chỉ BGĐ duyệt, trang chi tiết hiện nhãn "Vượt hạn mức A · BGĐ duyệt" và yêu cầu chỉ vào tab Chờ tôi duyệt của BGĐ. Hạn mức được ghi vào yêu cầu lúc trình, nên đổi hạn mức sau đó không làm đổi người duyệt của yêu cầu đã trình. Để trống hạn mức thì PM duyệt mọi yêu cầu.
 | Đã huỷ | Hủy kèm lý do (từ trạng thái chưa kết thúc) |
 
 Khi tạo: chọn người trong dự án, ngày cần trong tương lai, hạng mục không trùng trong BOQ hiện hành, khối lượng không vượt hạn mức còn lại. Người phụ trách cung ứng và người yêu cầu nhận thông báo khi trách nhiệm thay đổi. Người ngoài dự án không thấy bản ghi; nút tạo/gửi/duyệt chỉ hiện khi có quyền.

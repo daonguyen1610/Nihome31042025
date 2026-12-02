@@ -719,12 +719,21 @@ test("material request detail edits safely and completes its workflow", async ({
   await expect(page.getByText(/Đã trình|Submitted|已提交|提出済み/i).first()).toBeVisible();
   // The person who raised the request does not decide it.
   await expect(page.getByRole("button", { name: /Phê duyệt|Approve|批准|承認/i })).toHaveCount(0);
-  // BGĐ opens the request; the server reports that they may decide it, so the actions appear.
+  // The request is above limit A, so it goes to BGĐ; BGĐ opens it and the actions appear.
   const detailUrl = page.url();
-  detail = { ...detail, canDecide: true };
+  detail = {
+    ...detail,
+    canDecide: true,
+    requestedAmount: 150_000_000,
+    approvalLimit: 100_000_000,
+    requiresBoardApproval: true,
+  };
   await page.context().clearCookies();
   await loginInBrowserAs(page, TEST_USERS.bgd);
   await page.goto(detailUrl, { waitUntil: "networkidle" });
+  await expect(
+    page.getByText(/Vượt hạn mức A|Above limit A|超过限额A|限度額A超過/i).first(),
+  ).toBeVisible();
   await page.getByRole("button", { name: /Phê duyệt|Approve|批准|承認/i }).click();
   await page
     .getByRole("dialog")

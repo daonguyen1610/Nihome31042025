@@ -73,6 +73,22 @@ public class SiteSettingsService(AppDbContext db)
         return days;
     }
 
+    /// <summary>Limit A of the approval matrix for material requests (VND before VAT), or null when none is set.</summary>
+    public static async Task<decimal?> GetProcurementApprovalLimitAsync(AppDbContext db, CancellationToken ct) =>
+        await db.SiteSettings.AsNoTracking().Select(settings => settings.ProcurementApprovalLimit).FirstOrDefaultAsync(ct);
+
+    public async Task<decimal?> GetProcurementApprovalLimitAsync(CancellationToken ct) =>
+        await GetProcurementApprovalLimitAsync(db, ct);
+
+    public async Task<decimal?> UpdateProcurementApprovalLimitAsync(decimal? limit, CancellationToken ct)
+    {
+        var settings = await db.SiteSettings.FirstAsync(ct);
+        settings.ProcurementApprovalLimit = limit;
+        settings.UpdatedAt = DateTime.UtcNow;
+        await db.SaveChangesAsync(ct);
+        return limit;
+    }
+
     public async Task<int> UpdateUploadLimitAsync(UploadLimitKind kind, int maxFileSizeMb, CancellationToken ct)
     {
         var settings = await db.SiteSettings.FirstOrDefaultAsync(ct)

@@ -182,6 +182,12 @@ export interface MaterialRequestResponse {
   submittedAt?: string | null;
   submittedByUserId?: number | null;
   submittedByName?: string | null;
+  /** Requested quantity × BOQ unit price, summed over the lines (VND before VAT). */
+  requestedAmount: number;
+  /** Limit A when the request was sent; null when none was set. */
+  approvalLimit?: number | null;
+  /** Above limit A when sent: only BGĐ decides it. */
+  requiresBoardApproval?: boolean;
   approvedAt?: string | null;
   approvedByUserId?: number | null;
   approvedByName?: string | null;
@@ -198,7 +204,7 @@ export interface MaterialRequestResponse {
 }
 
 export interface MaterialRequestDetailResponse extends MaterialRequestResponse {
-  /** The caller is the project's PM or BGĐ and did not raise the request. */
+  /** The caller may decide: the project's PM (within limit A) or BGĐ, and not the requester. */
   canDecide?: boolean;
   operationalProjectCode: string;
   operationalProjectName: string;

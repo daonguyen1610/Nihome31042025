@@ -62,6 +62,8 @@ const CODED_ERRORS: Record<string, string> = {
   MY_WORK_DUE_SOON_DAYS_INVALID: "myWork.error.dueSoonInvalid",
   PROJECT_RECORD_AUTHOR_CANNOT_DECIDE: "procurement.error.authorCannotDecide",
   PROJECT_RECORD_PM_OR_BOARD_ONLY: "procurement.error.pmOrBoardOnly",
+  MATERIAL_REQUEST_BOARD_ONLY: "procurement.error.boardOnly",
+  PROCUREMENT_LIMIT_INVALID: "procurement.limit.invalid",
   CONTRACT_APPENDIX_SUBMITTER_CANNOT_DECIDE: "contracts.error.appendixSubmitterCannotDecide",
 };
 

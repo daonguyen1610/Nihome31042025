@@ -40,6 +40,7 @@ import { usePermissions } from "@/hooks/usePermissions";
 import { ADMIN_PERMS } from "@/lib/adminPermissions";
 import CmSchedulePolicy from "./settings/CmSchedulePolicy";
 import VariationOrderLimit from "./settings/VariationOrderLimit";
+import ProcurementApprovalLimit from "./settings/ProcurementApprovalLimit";
 import MyWorkDueSoon from "./settings/MyWorkDueSoon";
 import DisplaySettingsTab from "./settings/DisplaySettingsTab";
 import SlideshowSettings from "./settings/SlideshowSettings";
@@ -66,6 +67,7 @@ type SectionKey =
   | "cm-schedule"
   | "my-work"
   | "variation-order-limit"
+  | "procurement-limit"
   | "security"
   | "contracts"
   | "design-files"
@@ -91,6 +93,7 @@ const sections: { key: SectionKey; labelKey: string; icon: LucideIcon }[] = [
   { key: "cm-schedule", labelKey: "cmSchedule.policyTitle", icon: Gauge },
   { key: "my-work", labelKey: "myWork.settings.title", icon: CalendarClock },
   { key: "variation-order-limit", labelKey: "variationOrders.limitTitle", icon: Scale },
+  { key: "procurement-limit", labelKey: "procurement.limit.title", icon: Scale },
   { key: "security", labelKey: "settings.tab.security", icon: ShieldCheck },
   { key: "contracts", labelKey: "settings.contractUploads.tab", icon: FileText },
   { key: "design-files", labelKey: "settings.designUploads.tab", icon: PencilRuler },
@@ -998,6 +1001,7 @@ const SettingsCenter = () => {
               <CmSchedulePolicy />
               <MyWorkDueSoon />
               <VariationOrderLimit />
+              <ProcurementApprovalLimit />
               <SecurityTab />
               <UploadLimitTab
                 sectionKey="contracts"

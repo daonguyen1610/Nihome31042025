@@ -357,6 +357,10 @@ export const constructionApi = {
       `/operational-projects/${projectId}/procurement/boq-revisions/${id}/contract`,
       { upstreamContractId, rowVersion },
     ),
+  /** Limit A of the NICON approval matrix: a material request above it is approved by BGĐ. */
+  procurementLimit: () => api.get<{ limit: number | null }>("/site-settings/procurement-limit"),
+  setProcurementLimit: (limit: number | null) =>
+    api.put<{ limit: number | null }>("/site-settings/procurement-limit", { limit }),
   createMaterialRequest: (projectId: number, body: MaterialRequestUpsertRequest) =>
     postIdempotent<MaterialRequestResponse>(
       `/operational-projects/${projectId}/procurement/material-requests`,

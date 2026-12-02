@@ -1727,7 +1727,8 @@ Quy tắc nằm một chỗ trong `ApprovalDecisionRules`; hành động quyết
 Khác với hành động quyết định: quản trị viên (`IsAdministratorAsync`) vẫn quyết định được hồ sơ gói công việc nhưng không
 thấy chúng ở danh sách này. Yêu cầu vật tư, BOQ dự án và phụ lục hợp đồng dùng cùng quy tắc ở cả hai nơi. Hành động quyết
 định trả lỗi có mã: `PROJECT_RECORD_AUTHOR_CANNOT_DECIDE` khi người lập hoặc người gửi duyệt tự quyết, `PROJECT_RECORD_PM_OR_BOARD_ONLY` khi người
-quyết không phải PM của dự án hay BGĐ (kể cả Cung ứng và Admin), `CONTRACT_APPENDIX_SUBMITTER_CANNOT_DECIDE` khi người gửi
+quyết không phải PM của dự án hay BGĐ (kể cả Cung ứng và Admin), `MATERIAL_REQUEST_BOARD_ONLY` khi yêu cầu vật tư vượt hạn
+mức A mà người quyết không thuộc BGĐ, `CONTRACT_APPENDIX_SUBMITTER_CANNOT_DECIDE` khi người gửi
 phụ lục tự duyệt hoặc từ chối. Trang chi tiết yêu cầu vật tư và BOQ đọc `canDecide` (`IProcurementService.MayDecideProjectRecordAsync`,
 cùng quy tắc) để chỉ hiện Phê duyệt / Từ chối cho người được quyết định.
 Chưa nối: biên bản nghiệm thu, nhật ký công trường, giấy phép, đề nghị thanh toán, hồ sơ hoàn công, bản vẽ thi công.
@@ -2592,6 +2593,13 @@ duyệt như mọi phụ lục, chỉ `Approved` mới cộng vào giá trị hi
 (Approved mới nhất theo `ApprovedAt`, cùng quy tắc MR), nếu không thì từ chối. Hạn mức B ở
 `SiteSettings.VariationOrderApprovalLimit` (`GET/PUT /api/site-settings/variation-order-limit`,
 `system.settings.view/manage`, null = mọi VO lên BGĐ).
+
+Hạn mức A cho yêu cầu vật tư ở `SiteSettings.ProcurementApprovalLimit` (`GET/PUT /api/site-settings/procurement-limit`,
+`system.settings.view/manage`, lỗi `PROCUREMENT_LIMIT_INVALID`; null = PM duyệt mọi yêu cầu). Khi trình,
+`SubmitMaterialRequestAsync` ghi `MaterialRequest.ApprovalLimit` và `RequiresBoardApproval` (giá trị = tổng
+`RequestedQuantity × ProjectBoqLine.BudgetUnitPrice` > hạn mức). `ProjectRecordDecisionBlockOf(..., boardOnly, ...)` trả
+`BoardOnly` cho người không thuộc BGĐ; danh sách Chờ tôi duyệt và `canDecide` dùng cùng cờ. Response có `requestedAmount`,
+`approvalLimit`, `requiresBoardApproval`.
 
 Cam kết BOQ theo hạng mục (`BoqLineage`): MR/yêu cầu vật tư BCH tính theo (dự án, `ItemCode`)
 qua mọi revision, nên bản BOQ mới từ VO không "xoá" khối lượng đã yêu cầu trên bản cũ. Áp dụng
