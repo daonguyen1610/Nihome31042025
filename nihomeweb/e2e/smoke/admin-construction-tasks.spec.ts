@@ -4,6 +4,7 @@ import {
   createOwnCustomer,
   getOperationalProjectId,
 } from "../fixtures/designProjects";
+import { seededUserId } from "../fixtures/seededUsers";
 
 /**
  * NIH-141 M4 Gantt end-to-end. Real-user path through the running
@@ -28,7 +29,7 @@ const plusDays = (n: number) => {
 };
 
 test.describe("NIH-141 — Construction Gantt (real-user flow)", () => {
-  test("Super Admin can create, edit progress and bulk-delete Gantt tasks", async ({
+  test("the PM can create, edit progress and bulk-delete Gantt tasks", async ({
     page,
     api,
     loginAs,
@@ -38,21 +39,24 @@ test.describe("NIH-141 — Construction Gantt (real-user flow)", () => {
     test.slow();
 
     // ---------- 1. Set up a project via API ----------
-    const token = await loginAs(TEST_USERS.superAdmin);
-    const authHeader = { Authorization: `Bearer ${token}` };
+    // An administrator provisions the project and puts the PM on its team (fixture only).
+    const adminHeader = { Authorization: `Bearer ${await loginAs(TEST_USERS.superAdmin)}` };
 
-    const customerId = await createOwnCustomer(api, authHeader, "Gantt");
+    const customerId = await createOwnCustomer(api, adminHeader, "Gantt");
 
     const projSuffix = uid();
+    const pmId = await seededUserId(api, adminHeader, TEST_USERS.pm);
     const projectId = await createDesignProject(api, {
-      headers: authHeader,
+      headers: adminHeader,
       name: `E2E-GANTT ${projSuffix}`,
       customerId,
+      projectManagerUserId: pmId,
     });
 
-    // ---------- 2. Open the Gantt page scoped to this project ----------
-    const operationalProjectId = await getOperationalProjectId(api, authHeader, projectId);
-    await loginInBrowserAs(page, TEST_USERS.superAdmin);
+    // ---------- 2. The PM opens the Gantt page scoped to this project ----------
+    const operationalProjectId = await getOperationalProjectId(api, adminHeader, projectId);
+    const authHeader = { Authorization: `Bearer ${await loginAs(TEST_USERS.pm)}` };
+    await loginInBrowserAs(page, TEST_USERS.pm);
     // The CM/BCH workspaces scope by operational project; deep-link into the
     // created scope instead of relying on which project the shell preselects.
     await Promise.all([

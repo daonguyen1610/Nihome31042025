@@ -1,0 +1,55 @@
+import { randomUUID } from "node:crypto";
+import { expect, type APIRequestContext } from "@playwright/test";
+import { TEST_USERS } from "./auth";
+
+type SeededUser = (typeof TEST_USERS)[keyof typeof TEST_USERS];
+
+/**
+ * The database id of a seeded account. Site records are scoped to the design project's manager
+ * and to the owner of a construction task, so a test gives the real actor that role (the PM
+ * manages the project; the QA/QC engineer owns the task) instead of acting as an administrator.
+ * `adminHeaders` only looks the id up (fixture setup).
+ */
+export async function seededUserId(
+  api: APIRequestContext,
+  adminHeaders: Record<string, string>,
+  user: SeededUser,
+): Promise<number> {
+  const users = await api.get("/api/users?take=200", { headers: adminHeaders });
+  expect(users.status(), await users.text()).toBe(200);
+  const id = ((await users.json()) as { items: { id: number; phoneNumber: string }[] }).items.find(
+    (item) => item.phoneNumber === user.phoneNumber,
+  )?.id;
+  expect(id, `seeded account ${user.phoneNumber} must exist`).toBeTruthy();
+  return id!;
+}
+
+/**
+ * Puts a seeded account on a project's team, so the project appears in its lists. A non-admin
+ * user sees only the projects they belong to. The main PM is the project's manager, not a team
+ * member; use `roleCode` "Architect", "SiteEngineer", "QuantitySurveyor" and so on for others.
+ */
+export async function addProjectMember(
+  api: APIRequestContext,
+  adminHeaders: Record<string, string>,
+  operationalProjectId: number,
+  user: SeededUser,
+  roleCode: string,
+  position: string,
+): Promise<number> {
+  const userId = await seededUserId(api, adminHeaders, user);
+  const response = await api.post(
+    `/api/operational-projects/${operationalProjectId}/team/members`,
+    {
+      headers: { ...adminHeaders, "Idempotency-Key": randomUUID() },
+      data: {
+        userId,
+        position,
+        startedAt: new Date(Date.now() - 86_400_000).toISOString(),
+        roles: [{ roleCode, scope: "Project" }],
+      },
+    },
+  );
+  expect(response.status(), await response.text()).toBe(201);
+  return userId;
+}

@@ -7,7 +7,7 @@ test("agreed opportunity value creates an upstream contract without a quote", as
   loginInBrowserAs,
   page,
 }) => {
-  const headers = { Authorization: `Bearer ${await loginAs(TEST_USERS.salesManager)}` };
+  const headers = { Authorization: `Bearer ${await loginAs(TEST_USERS.sale)}` };
   const suffix = Math.random().toString(36).slice(2, 10);
   let customerId = 0;
   let opportunityId = 0;
@@ -42,7 +42,7 @@ test("agreed opportunity value creates an upstream contract without a quote", as
     expect(opportunityResponse.status(), await opportunityResponse.text()).toBe(201);
     opportunityId = (await opportunityResponse.json()).id as number;
 
-    await loginInBrowserAs(page, TEST_USERS.salesManager);
+    await loginInBrowserAs(page, TEST_USERS.sale);
     await page.addInitScript(() => localStorage.setItem("nicon_lang", "vi"));
     await page.goto(`/admin/opportunities/${opportunityId}`, { waitUntil: "networkidle" });
     await page.getByTestId("opportunity-create-contract").click();

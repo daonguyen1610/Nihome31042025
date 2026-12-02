@@ -4,16 +4,17 @@ import {
   createOwnCustomer,
   getOperationalProjectId,
 } from "../fixtures/designProjects";
+import { addProjectMember, seededUserId } from "../fixtures/seededUsers";
 
 /**
  * NIH-145 M4 As-built dossier end-to-end. Real path through the
  * running docker stack. Verifies:
  *
- *   1. SUPER_ADMIN provisions a DesignProject.
+ *   1. An administrator provisions a DesignProject and its team (fixture only).
  *   2. The /admin/construction/asbuilt page renders + accepts the
  *      New document dialog.
- *   3. Workflow toolbar walks Draft → Submitted → Approved via the
- *      dedicated /approve endpoint.
+ *   3. The architect drafts and submits the dossier; the PM approves it via the
+ *      dedicated /approve endpoint and removes it.
  *   4. Completeness roll-up reflects Approved category coverage.
  *   5. SALE is blocked from the API.
  */
@@ -21,7 +22,7 @@ import {
 const uid = () => Math.random().toString(36).slice(2, 8);
 
 test.describe("NIH-145 — As-built dossier (real-user flow)", () => {
-  test("SUPER_ADMIN drafts, submits, approves and completeness updates", async ({
+  test("the architect drafts and submits; the PM approves and completeness updates", async ({
     page,
     api,
     loginAs,
@@ -30,20 +31,30 @@ test.describe("NIH-145 — As-built dossier (real-user flow)", () => {
   }) => {
     test.slow();
 
-    const token = await loginAs(TEST_USERS.superAdmin);
-    const authHeader = { Authorization: `Bearer ${token}` };
-
-    const customerId = await createOwnCustomer(api, authHeader, "AB");
+    // Fixture: an administrator provisions the project and its team.
+    const adminHeader = { Authorization: `Bearer ${await loginAs(TEST_USERS.superAdmin)}` };
+    const customerId = await createOwnCustomer(api, adminHeader, "AB");
 
     const projSuffix = uid();
+    const pmId = await seededUserId(api, adminHeader, TEST_USERS.pm);
     const projectId = await createDesignProject(api, {
-      headers: authHeader,
+      headers: adminHeader,
       name: `E2E-AB ${projSuffix}`,
       customerId,
+      projectManagerUserId: pmId,
     });
 
-    const operationalProjectId = await getOperationalProjectId(api, authHeader, projectId);
-    await loginInBrowserAs(page, TEST_USERS.superAdmin);
+    const operationalProjectId = await getOperationalProjectId(api, adminHeader, projectId);
+    await addProjectMember(
+      api,
+      adminHeader,
+      operationalProjectId,
+      TEST_USERS.architect,
+      "Architect",
+      "KTS",
+    );
+    const authHeader = { Authorization: `Bearer ${await loginAs(TEST_USERS.pm)}` };
+    await loginInBrowserAs(page, TEST_USERS.architect);
     // The CM/BCH workspaces scope by operational project; deep-link into the
     // created scope instead of relying on which project the shell preselects.
     await Promise.all([
@@ -164,6 +175,13 @@ test.describe("NIH-145 — As-built dossier (real-user flow)", () => {
       ),
       submitConfirm.click(),
     ]);
+    // The architect does not approve their own dossier; the PM does.
+    await expect(page.getByTestId("asbuilt-approve")).toHaveCount(0);
+    await loginInBrowserAs(page, TEST_USERS.pm);
+    await page.goto(`${baseURL}/admin/construction/asbuilt?projectId=${operationalProjectId}`, {
+      waitUntil: "networkidle",
+    });
+    await page.locator('[data-testid^="asbuilt-row-"]').filter({ hasText: updatedTitle }).click();
     await expect(page.getByTestId("asbuilt-approve")).toBeVisible();
 
     // Submitted → Approved via /approve

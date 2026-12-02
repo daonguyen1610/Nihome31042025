@@ -12,7 +12,7 @@ test("sales follows a new lead through conversion, negotiation and a reasoned lo
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await page.addInitScript(() => localStorage.setItem("nicon_lang", "en"));
-  await loginInBrowserAs(page, TEST_USERS.salesManager);
+  await loginInBrowserAs(page, TEST_USERS.sale);
   await page.goto("/admin/leads");
   await page.getByRole("button", { name: "New lead", exact: true }).click();
   const create = page.getByRole("dialog", { name: "New lead", exact: true });

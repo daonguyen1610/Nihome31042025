@@ -14,7 +14,7 @@ test("Procurement sees every quote and the chosen approver is notified with a li
   loginInBrowserAs,
 }) => {
   test.setTimeout(180_000);
-  const sales = { Authorization: `Bearer ${await loginAs(TEST_USERS.salesManager)}` };
+  const sales = { Authorization: `Bearer ${await loginAs(TEST_USERS.sale)}` };
   const admin = { Authorization: `Bearer ${await loginAs(TEST_USERS.admin)}` };
   const head = { Authorization: `Bearer ${await loginAs(TEST_USERS.procurementManager)}` };
   const officer = { Authorization: `Bearer ${await loginAs(TEST_USERS.procurementOfficer)}` };

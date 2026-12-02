@@ -18,7 +18,7 @@ test("approved opportunity quote sends the edited preview through SMTP before cu
     "Run with docker-compose-e2e.yaml and MAIL_SINK_URL=http://127.0.0.1:8025",
   );
 
-  const headers = { Authorization: `Bearer ${await loginAs(TEST_USERS.salesManager)}` };
+  const headers = { Authorization: `Bearer ${await loginAs(TEST_USERS.sale)}` };
   const suffix = Math.random().toString(36).slice(2, 10);
   const recipient = `quote-${suffix}@example.test`;
   const marker = `E2E-QUOTE-${suffix}`;
@@ -122,7 +122,7 @@ test("approved opportunity quote sends the edited preview through SMTP before cu
     const approverMailCountBefore = (
       (await beforeMailResponse.json()) as Array<{ recipient: string }>
     ).filter((message) => message.recipient === approver.email).length;
-    await loginInBrowserAs(page, TEST_USERS.salesManager);
+    await loginInBrowserAs(page, TEST_USERS.sale);
     await page.addInitScript(() => localStorage.setItem("nicon_lang", "vi"));
     await page.goto(`/admin/quotes/${quoteId}`, { waitUntil: "networkidle" });
     await page.getByRole("button", { name: "Gửi duyệt" }).click();
@@ -204,9 +204,11 @@ test("approved opportunity quote sends the edited preview through SMTP before cu
       }[];
     };
     const financeGroup = options.departments.find((group) => group.code === "FINANCE")!;
+    // The head of Tài chính leads the package and decides; a project accountant authors the
+    // dossier (approval matrix: the author does not decide).
     const accountant = options.users.find(
       (user) =>
-        user.roleGroupId === financeGroup.id && user.canLead && user.roleCode === "ACCOUNTANT",
+        user.roleGroupId === financeGroup.id && user.canLead && user.roleCode === "DEPT_HEAD",
     )!;
     const financePackageResponse = await api.post("/api/work-packages", {
       headers: { ...headers, "Idempotency-Key": randomUUID() },
@@ -225,7 +227,7 @@ test("approved opportunity quote sends the edited preview through SMTP before cu
     const financePackageId = (await financePackageResponse.json()).id as number;
 
     const accountantHeaders = {
-      Authorization: `Bearer ${await loginAs(TEST_USERS.superAdmin)}`,
+      Authorization: `Bearer ${await loginAs(TEST_USERS.accountant)}`,
       "Idempotency-Key": randomUUID(),
     };
     let reviewResponse = await api.put(`/api/work-packages/${financePackageId}/finance-review`, {
@@ -275,7 +277,7 @@ test("approved opportunity quote sends the edited preview through SMTP before cu
       `/api/work-packages/${financePackageId}/finance-review/decision`,
       {
         headers: {
-          Authorization: `Bearer ${await loginAs(TEST_USERS.accountant)}`,
+          Authorization: `Bearer ${await loginAs(TEST_USERS.chiefAccountant)}`,
           "Idempotency-Key": randomUUID(),
         },
         data: { approved: true, rowVersion: review.rowVersion },
@@ -284,7 +286,7 @@ test("approved opportunity quote sends the edited preview through SMTP before cu
     expect(reviewResponse.status(), await reviewResponse.text()).toBe(200);
     expect(((await reviewResponse.json()) as { status: string }).status).toBe("Approved");
 
-    await loginInBrowserAs(page, TEST_USERS.salesManager);
+    await loginInBrowserAs(page, TEST_USERS.sale);
     await page.addInitScript(() => localStorage.setItem("nicon_lang", "vi"));
     await page.goto(`/admin/quotes/${quoteId}`, { waitUntil: "networkidle" });
     await page.getByRole("button", { name: "Gửi khách" }).click();
@@ -440,7 +442,9 @@ test("approved opportunity quote sends the edited preview through SMTP before cu
       `/admin/quotes/${quoteId}`,
     );
 
-    await loginInBrowserAs(page, TEST_USERS.superAdmin);
+    // The head of Kinh doanh, who may open every contract and request work from other
+    // departments, asks Tài chính to review again.
+    await loginInBrowserAs(page, TEST_USERS.salesManager);
     await page.addInitScript(() => localStorage.setItem("nicon_lang", "vi"));
     await page.goto(`/admin/contracts/${contractId}`);
     const createLink = page.getByTestId("contract-finance-review-link");

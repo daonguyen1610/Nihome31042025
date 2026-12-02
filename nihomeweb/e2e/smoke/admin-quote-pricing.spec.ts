@@ -9,7 +9,7 @@ test("creates a basic draft without choosing an output method", async ({
   page,
 }) => {
   test.setTimeout(120_000);
-  const token = await loginAs(TEST_USERS.salesManager);
+  const token = await loginAs(TEST_USERS.sale);
   const headers = { Authorization: `Bearer ${token}`, "Idempotency-Key": randomUUID() };
   const suffix = randomUUID().slice(0, 8);
   const leadResponse = await api.post("/api/leads", {
@@ -36,7 +36,7 @@ test("creates a basic draft without choosing an output method", async ({
     customerId = converted.convertedCustomerId as number;
     const opportunityId = converted.convertedOpportunityId as number;
 
-    await loginInBrowserAs(page, TEST_USERS.salesManager);
+    await loginInBrowserAs(page, TEST_USERS.sale);
     await page.setViewportSize({ width: 320, height: 568 });
     await page.goto(`/admin/quotes?create=1&opportunityId=${opportunityId}`);
     const dialog = page.getByTestId("quote-create-dialog");
