@@ -1439,6 +1439,43 @@ public class ContractServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task Update_ASignedPurchaseContract_CannotBecomeASaleContract()
+    {
+        // A purchase contract signs from Draft without review. If a signed one could switch to a
+        // sale contract, a sale contract would skip the review that PRD v2 section 4 requires.
+        var supplier = new Vendor
+        {
+            VendorCode = "SUP-DIRECTION-LOCK",
+            CompanyName = "Direction locked supplier",
+            VendorType = VendorType.Supplier,
+            IsActive = true,
+        };
+        _db.Vendors.Add(supplier);
+        await _db.SaveChangesAsync();
+        var request = Req();
+        request.Direction = ContractDirection.Downstream;
+        request.Type = ContractType.Supply;
+        request.VendorId = supplier.Id;
+        request.QuoteId = null;
+        var created = await _sut.CreateAsync(request, 1, canReassignOwner: true);
+        await AddSignedScanAsync(created.Id);
+        var signed = await _sut.TransitionStatusAsync(created.Id, ContractStatus.Signed, 1, canSeeAll: true);
+        Assert.Equal(ContractStatus.Signed, signed!.Status);
+
+        request.Status = ContractStatus.Signed;
+        request.Direction = ContractDirection.Upstream;
+        request.Type = ContractType.DesignAndBuild;
+        request.VendorId = null;
+        request.RowVersion = signed.RowVersion;
+        var error = await Assert.ThrowsAsync<ContractValidationException>(() =>
+            _sut.UpdateAsync(created.Id, request, 1, canSeeAll: true, canReassignOwner: true));
+
+        Assert.Equal("CONTRACT_DIRECTION_LOCKED", error.Code);
+        _db.ChangeTracker.Clear();
+        Assert.Equal(ContractDirection.Downstream, (await _db.Contracts.FindAsync(created.Id))!.Direction);
+    }
+
+    [Fact]
     public async Task Transition_ApprovedToSigned_StampsSignedDateWhenMissing()
     {
         var contract = await _sut.CreateAsync(Req(), 1, canReassignOwner: true);
