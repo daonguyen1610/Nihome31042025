@@ -1728,7 +1728,8 @@ Khác với hành động quyết định: quản trị viên (`IsAdministratorA
 thấy chúng ở danh sách này. Yêu cầu vật tư, BOQ dự án và phụ lục hợp đồng dùng cùng quy tắc ở cả hai nơi. Hành động quyết
 định trả lỗi có mã: `PROJECT_RECORD_AUTHOR_CANNOT_DECIDE` khi người lập tự quyết, `PROJECT_RECORD_PM_OR_BOARD_ONLY` khi người
 quyết không phải PM của dự án hay BGĐ (kể cả Cung ứng và Admin), `CONTRACT_APPENDIX_SUBMITTER_CANNOT_DECIDE` khi người gửi
-phụ lục tự duyệt hoặc từ chối.
+phụ lục tự duyệt hoặc từ chối. Trang chi tiết yêu cầu vật tư và BOQ đọc `canDecide` (`IProcurementService.MayDecideProjectRecordAsync`,
+cùng quy tắc) để chỉ hiện Phê duyệt / Từ chối cho người được quyết định.
 Chưa nối: biên bản nghiệm thu, nhật ký công trường, giấy phép, đề nghị thanh toán, hồ sơ hoàn công, bản vẽ thi công.
 Test: `PendingApprovalsControllerTests` (mỗi nguồn: người duyệt thấy, người lập và người ngoài không thấy, hồ sơ rời danh sách
 khi đã quyết định qua endpoint thật; người lập đồng thời là người duyệt cũng không thấy).

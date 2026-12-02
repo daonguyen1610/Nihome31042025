@@ -1067,7 +1067,7 @@ Mở **Kiểm soát cung ứng**, chọn dự án, tab **Yêu cầu vật tư**.
 | Trạng thái | Ý nghĩa |
 |---|---|
 | Nháp | Người yêu cầu sửa được; lỗi không làm mất dữ liệu đã nhập |
-| Đã trình | Chờ PM của dự án hoặc BGĐ duyệt; khóa sửa. Người yêu cầu không tự duyệt; Cung ứng và Admin không duyệt yêu cầu vật tư |
+| Đã trình | Chờ PM của dự án hoặc BGĐ duyệt; khóa sửa. Người yêu cầu không tự duyệt; Cung ứng và Admin không duyệt yêu cầu vật tư, nên nút Phê duyệt / Từ chối chỉ hiện cho PM của dự án và BGĐ |
 | Đã duyệt / Từ chối | Đã quyết định; khóa sửa |
 | Đáp ứng một phần / Đã đáp ứng | Theo hàng đã nhận |
 | Đã huỷ | Hủy kèm lý do (từ trạng thái chưa kết thúc) |

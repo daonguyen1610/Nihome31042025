@@ -334,6 +334,14 @@ public sealed class PendingApprovalsControllerTests(NihomeWebApplicationFactory 
         return (response.StatusCode, await response.Content.ReadAsStringAsync());
     }
 
+    /// <summary>The detail read tells the page whether to show Phê duyệt / Từ chối.</summary>
+    private async Task<bool> DetailSaysCanDecideAsync(string role, string decisionUrl)
+    {
+        using var response = await SendAsync(role, HttpMethod.Get, decisionUrl[..^"/decision".Length], null);
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        return (await ReadJsonAsync(response)).GetProperty("canDecide").GetBoolean();
+    }
+
     private static string MaterialRequestDecisionUrl(int projectId, int requestId) =>
         $"/api/operational-projects/{projectId}/procurement/material-requests/{requestId}/decision";
 
@@ -364,11 +372,14 @@ public sealed class PendingApprovalsControllerTests(NihomeWebApplicationFactory 
         admin.Body.Should().Contain("PROJECT_RECORD_PM_OR_BOARD_ONLY", "Admin holds the right and sees every project, but is not its PM or BGĐ");
 
         (await SeesAsync("BGD", waiting)).Should().BeTrue("BGĐ may decide a material request of any project");
+        (await DetailSaysCanDecideAsync("ADMIN", MaterialRequestDecisionUrl(projectId, waiting.RecordId))).Should().BeFalse();
+        (await DetailSaysCanDecideAsync("BGD", MaterialRequestDecisionUrl(projectId, waiting.RecordId))).Should().BeTrue();
 
         await SelfSendAsync(waiting);
         var author = await TryDecideAsync("PM", MaterialRequestDecisionUrl(projectId, waiting.RecordId), reject);
         author.Status.Should().Be(HttpStatusCode.BadRequest, author.Body);
         author.Body.Should().Contain("PROJECT_RECORD_AUTHOR_CANNOT_DECIDE", "the PM made this request themselves");
+        (await DetailSaysCanDecideAsync("PM", MaterialRequestDecisionUrl(projectId, waiting.RecordId))).Should().BeFalse();
 
         (_, version) = await MaterialRequestStateAsync(waiting.RecordId);
         await DecideAsync("BGD", MaterialRequestDecisionUrl(projectId, waiting.RecordId), reject with { rowVersion = version });
@@ -388,11 +399,14 @@ public sealed class PendingApprovalsControllerTests(NihomeWebApplicationFactory 
         admin.Body.Should().Contain("PROJECT_RECORD_PM_OR_BOARD_ONLY", "Admin configures the system and does not approve a project's BOQ");
 
         (await SeesAsync("BGD", waiting)).Should().BeTrue("BGĐ may decide a BOQ revision of any project");
+        (await DetailSaysCanDecideAsync("ADMIN", BoqDecisionUrl(projectId, waiting.RecordId))).Should().BeFalse();
+        (await DetailSaysCanDecideAsync("BGD", BoqDecisionUrl(projectId, waiting.RecordId))).Should().BeTrue();
 
         await SelfSendAsync(waiting);
         var author = await TryDecideAsync("PM", BoqDecisionUrl(projectId, waiting.RecordId), reject);
         author.Status.Should().Be(HttpStatusCode.BadRequest, author.Body);
         author.Body.Should().Contain("PROJECT_RECORD_AUTHOR_CANNOT_DECIDE", "the PM prepared this BOQ themselves");
+        (await DetailSaysCanDecideAsync("PM", BoqDecisionUrl(projectId, waiting.RecordId))).Should().BeFalse();
 
         (_, version) = await BoqStateAsync(waiting.RecordId);
         await DecideAsync("BGD", BoqDecisionUrl(projectId, waiting.RecordId), reject with { rowVersion = version });

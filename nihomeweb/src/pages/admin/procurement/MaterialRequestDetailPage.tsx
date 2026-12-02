@@ -424,7 +424,7 @@ const MaterialRequestDetailPage = () => {
                 {t("procurement.action.submit")}
               </Button>
             )}
-            {canApprove && request.status === "Submitted" && (
+            {canApprove && request.canDecide && request.status === "Submitted" && (
               <>
                 <Button
                   onClick={() => {
