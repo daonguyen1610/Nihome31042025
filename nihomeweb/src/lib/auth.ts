@@ -1,5 +1,5 @@
 // Bridge between Redux auth state and legacy components that call getCurrentUser / logout.
-// Login and Register pages now use Redux directly.
+// The Login page uses Redux directly.
 
 import { store } from "@/store";
 import { logoutThunk, type AuthUser } from "@/store/authSlice";

@@ -130,4 +130,28 @@ public class AuthControllerTests : IntegrationTestBase
 
         response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
     }
+
+    [Theory]
+    [InlineData("/api/auth/register/start")]
+    [InlineData("/api/auth/register/verify-otp")]
+    [InlineData("/api/auth/register/complete")]
+    [InlineData("/api/auth/register/resend-otp")]
+    public async Task Register_Endpoints_AreGone_AndCreateNoUser(string path)
+    {
+        const string phone = "0900123456";
+
+        var response = await Client.PostAsJsonAsync(path, new
+        {
+            phoneNumber = phone,
+            fullName = "Nguyen Van Tu Dang Ky",
+            email = "tu.dang.ky@nicon.vn",
+            password = "MatKhau#2026",
+            otpCode = "123456",
+        });
+
+        // No route is left for these paths. A POST gets 405 because only the SPA
+        // fallback (GET/HEAD) still matches; 404 is what a router without it returns.
+        response.StatusCode.Should().BeOneOf(HttpStatusCode.NotFound, HttpStatusCode.MethodNotAllowed);
+        WithDb(db => db.Users.Any(u => u.PhoneNumber == phone)).Should().BeFalse();
+    }
 }

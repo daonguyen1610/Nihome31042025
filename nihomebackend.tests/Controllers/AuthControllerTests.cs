@@ -80,112 +80,6 @@ public class AuthControllerTests : IDisposable
 
     public void Dispose() => _db.Dispose();
 
-    // --- Registration (OTP disabled) ---
-
-    [Fact]
-    public async Task StartRegister_OtpDisabled_CreatesUserAndReturnsAuthResponse()
-    {
-        await SeedSettings(enableOtpForRegistration: false);
-
-        var result = await _sut.StartRegister(new RegisterStartRequest
-        {
-            PhoneNumber = "0123456789",
-            FullName = "New User",
-            Email = "new@test.com",
-            Password = "SecurePass1!"
-        }, CancellationToken.None);
-
-        var ok = Assert.IsType<OkObjectResult>(result);
-        var response = Assert.IsType<AuthResponse>(ok.Value);
-        Assert.Equal("0123456789", response.PhoneNumber);
-        Assert.False(response.OtpRequired);
-        Assert.False(string.IsNullOrWhiteSpace(response.AccessToken));
-    }
-
-    [Fact]
-    public async Task StartRegister_DuplicatePhone_ReturnsBadRequest()
-    {
-        await SeedUser("0123456789");
-        await SeedSettings(enableOtpForRegistration: false);
-
-        var result = await _sut.StartRegister(new RegisterStartRequest
-        {
-            PhoneNumber = "0123456789",
-            FullName = "Dup User",
-            Email = "dupphone@test.com",
-            Password = "Pass1!"
-        }, CancellationToken.None);
-
-        Assert.IsType<BadRequestObjectResult>(result);
-    }
-
-    [Fact]
-    public async Task StartRegister_OtpEnabled_ReturnsOtpRequired()
-    {
-        await SeedSettings(enableOtpForRegistration: true);
-
-        var result = await _sut.StartRegister(new RegisterStartRequest
-        {
-            PhoneNumber = "0123456789",
-            FullName = "New User",
-            Email = "new@test.com",
-            Password = "SecurePass1!"
-        }, CancellationToken.None);
-
-        var ok = Assert.IsType<OkObjectResult>(result);
-        var json = ok.Value;
-        var otpRequired = json?.GetType().GetProperty("otpRequired")?.GetValue(json);
-        Assert.Equal(true, otpRequired);
-    }
-
-    // --- Registration Complete (OTP enabled) ---
-
-    [Fact]
-    public async Task CompleteRegister_OtpDisabled_ReturnsBadRequest()
-    {
-        await SeedSettings(enableOtpForRegistration: false);
-
-        var result = await _sut.CompleteRegister(new RegistrationCompleteRequest
-        {
-            PhoneNumber = "0123456789",
-            Password = "Pass1!"
-        }, CancellationToken.None);
-
-        Assert.IsType<BadRequestObjectResult>(result);
-    }
-
-    [Fact]
-    public async Task CompleteRegister_ValidOtp_CreatesUserAndReturnsAuth()
-    {
-        await SeedSettings(enableOtpForRegistration: true);
-        var otp = await _otpService.GenerateOtp("0123456789", "Test User", "t@t.com");
-
-        var result = await _sut.CompleteRegister(new RegistrationCompleteRequest
-        {
-            PhoneNumber = "0123456789",
-            Password = "SecurePass1!"
-        }, CancellationToken.None);
-
-        var ok = Assert.IsType<OkObjectResult>(result);
-        Assert.IsType<AuthResponse>(ok.Value);
-        Assert.Single(_db.Users.Where(u => u.PhoneNumber == "0123456789"));
-    }
-
-    [Fact]
-    public async Task CompleteRegister_DuplicatePhone_ReturnsBadRequest()
-    {
-        await SeedUser("0123456789");
-        await SeedSettings(enableOtpForRegistration: true);
-
-        var result = await _sut.CompleteRegister(new RegistrationCompleteRequest
-        {
-            PhoneNumber = "0123456789",
-            Password = "Pass1!"
-        }, CancellationToken.None);
-
-        Assert.IsType<BadRequestObjectResult>(result);
-    }
-
     // --- Login ---
 
     [Fact]
@@ -462,33 +356,6 @@ public class AuthControllerTests : IDisposable
     // --- Resend OTP ---
 
     [Fact]
-    public async Task ResendRegisterOtp_OtpDisabled_ReturnsBadRequest()
-    {
-        await SeedSettings(enableOtpForRegistration: false);
-
-        var result = await _sut.ResendRegisterOtp(new ResendOtpRequest
-        {
-            PhoneNumber = "0123456789"
-        });
-
-        Assert.IsType<BadRequestObjectResult>(result);
-    }
-
-    [Fact]
-    public async Task ResendRegisterOtp_AlreadyRegistered_ReturnsBadRequest()
-    {
-        await SeedUser("0123456789");
-        await SeedSettings(enableOtpForRegistration: true);
-
-        var result = await _sut.ResendRegisterOtp(new ResendOtpRequest
-        {
-            PhoneNumber = "0123456789"
-        });
-
-        Assert.IsType<BadRequestObjectResult>(result);
-    }
-
-    [Fact]
     public async Task ResendForgotOtp_OtpDisabled_ReturnsBadRequest()
     {
         await SeedSettings(enableOtpForForgotPassword: false);
@@ -536,54 +403,12 @@ public class AuthControllerTests : IDisposable
         return user;
     }
 
-    private async Task SeedSettings(
-        bool enableOtpForRegistration = false,
-        bool enableOtpForForgotPassword = false)
+    private async Task SeedSettings(bool enableOtpForForgotPassword = false)
     {
         _db.SiteSettings.Add(new SiteSettings
         {
-            EnableOtpForRegistration = enableOtpForRegistration,
             EnableOtpForForgotPassword = enableOtpForForgotPassword
         });
         await _db.SaveChangesAsync();
     }
-
-    // --- Email uniqueness + idempotency ---
-
-    [Fact]
-    public async Task StartRegister_DuplicateEmail_ReturnsConflict()
-    {
-        // Stored value matches what the normal register path would save (lowercase).
-        await SeedUser("0900000111", email: "taken@nihome.vn");
-        await SeedSettings(enableOtpForRegistration: false);
-
-        // New request uses different casing — normalization makes it collide.
-        var result = await _sut.StartRegister(new RegisterStartRequest
-        {
-            PhoneNumber = "0900000222",
-            FullName = "Other",
-            Email = "TAKEN@nihome.vn",
-            Password = "Secret123",
-        }, CancellationToken.None);
-
-        Assert.IsType<ConflictObjectResult>(result);
-    }
-
-    [Fact]
-    public async Task StartRegister_NormalizesEmailLowercase()
-    {
-        await SeedSettings(enableOtpForRegistration: false);
-
-        await _sut.StartRegister(new RegisterStartRequest
-        {
-            PhoneNumber = "0900000333",
-            FullName = "Mixed Case",
-            Email = "Mixed.Case@Example.COM",
-            Password = "Secret123",
-        }, CancellationToken.None);
-
-        var saved = _db.Users.Single(u => u.PhoneNumber == "0900000333");
-        Assert.Equal("mixed.case@example.com", saved.Email);
-    }
-
 }

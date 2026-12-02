@@ -261,6 +261,7 @@ Key cấu hình: `ConnectionStrings:DefaultConnection`.
   trợ xoay vòng; `ActiveKeyId` chọn khoá ký token mới. Refresh token chỉ dùng
   một lần.
 - `Frontend:AllowedOrigins` phải khớp chính xác origin (giao thức và port).
+- Không có tự đăng ký (NICON N-04): `AuthController` không có `register/*`, trang `/register` đã bỏ, và `POST /api/auth/register/*` trả 404. Quản trị viên tạo tài khoản qua `/api/users`. Cột `site_settings.EnableOtpForRegistration` còn trong database và API cài đặt OTP nhưng không luồng nào dùng, màn Cài đặt không hiện nút của nó. OTP chỉ còn dùng cho quên mật khẩu.
 - Link trong email (duyệt báo giá, nhóm công việc, mời báo giá RFQ) lấy địa chỉ từ
   chính request đang xử lý (`PublicOrigin.FromRequest`), không đọc cấu hình: header
   `Origin` của trình duyệt khi trùng host (hoặc localhost khi dev), nếu không thì

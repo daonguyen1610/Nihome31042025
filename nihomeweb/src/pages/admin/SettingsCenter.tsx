@@ -247,15 +247,6 @@ const SecurityTab = () => {
       ) : (
         <div className="max-w-2xl divide-y">
           <OtpToggleControl
-            label={t("set.otp.registrationLabel")}
-            description={t("set.otp.registrationDesc")}
-            enabled={otpSettings.enableOtpForRegistration}
-            disabled={otpSavingKey !== null}
-            saving={otpSavingKey === "enableOtpForRegistration"}
-            savingLabel={t("set.otp.saving")}
-            onToggle={(value) => updateOtpSetting("enableOtpForRegistration", value)}
-          />
-          <OtpToggleControl
             label={t("set.otp.forgotLabel")}
             description={t("set.otp.forgotDesc")}
             enabled={otpSettings.enableOtpForForgotPassword}

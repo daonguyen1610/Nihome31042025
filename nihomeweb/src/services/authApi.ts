@@ -1,4 +1,4 @@
-import api, { withIdempotencyKey } from "@/lib/api";
+import api from "@/lib/api";
 
 // --- Types matching backend DTOs ---
 
@@ -19,13 +19,6 @@ export interface AuthResponse {
   avatarUrl?: string;
 }
 
-export interface RegisterStartResponse {
-  message: string;
-  phone?: string;
-  email?: string;
-  otpRequired: boolean;
-}
-
 export interface OtpMessageResponse {
   message: string;
 }
@@ -42,32 +35,6 @@ export interface ForgotStartResponse {
 export const authApi = {
   login: (identifier: string, password: string) =>
     api.post<AuthResponse>("/auth/login", { phoneNumber: identifier, password }),
-
-  registerStart: (
-    phoneNumber: string,
-    fullName: string,
-    email: string,
-    password: string,
-    idempotencyKey?: string,
-  ) =>
-    api.post<AuthResponse | RegisterStartResponse>(
-      "/auth/register/start",
-      { phoneNumber, fullName, email, password },
-      withIdempotencyKey(idempotencyKey),
-    ),
-
-  registerVerifyOtp: (phoneNumber: string, otpCode: string) =>
-    api.post<OtpMessageResponse>("/auth/register/verify-otp", { phoneNumber, otpCode }),
-
-  registerComplete: (phoneNumber: string, password: string, idempotencyKey?: string) =>
-    api.post<AuthResponse>(
-      "/auth/register/complete",
-      { phoneNumber, password },
-      withIdempotencyKey(idempotencyKey),
-    ),
-
-  registerResendOtp: (phoneNumber: string) =>
-    api.post<OtpMessageResponse>("/auth/register/resend-otp", { phoneNumber }),
 
   forgotStart: (identifier: string) =>
     api.post<ForgotStartResponse>("/auth/forgot/start", { phoneNumber: identifier }),

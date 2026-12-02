@@ -104,15 +104,6 @@ const Login = () => {
                 {t("auth.login.forgot")}
               </Link>
             </div>
-
-            <div className="text-center mt-6 pt-6 border-t border-border">
-              <p className="text-sm text-muted-foreground">
-                {t("auth.login.noAcc")}{" "}
-                <Link to="/register" className="font-bold text-primary link-underline">
-                  {t("auth.login.signup")}
-                </Link>
-              </p>
-            </div>
           </div>
         </div>
       </section>

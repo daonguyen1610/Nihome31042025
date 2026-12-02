@@ -23,7 +23,7 @@ Cập nhật lần cuối: 17/11/2026
    - [3.8 Báo cáo và KPI](#38-báo-cáo-và-kpi)
    - [3.9 Thông báo và tính năng dùng chung](#39-thông-báo-và-tính-năng-dùng-chung)
 4. [Vai trò và phân quyền](#4-vai-trò-và-phân-quyền)
-5. [Đăng ký, đăng nhập, mật khẩu](#5-đăng-ký-đăng-nhập-mật-khẩu)
+5. [Đăng nhập, mật khẩu](#5-đăng-nhập-mật-khẩu)
 6. [Website công khai](#6-website-công-khai)
 7. [Trang quản trị](#7-trang-quản-trị)
 8. [Quản lý nội dung website](#8-quản-lý-nội-dung-website)
@@ -108,7 +108,7 @@ Menu CRM theo thứ tự NICON làm việc: Quản lý Khách hàng, Dự án, Q
 
 | Thành phần | Tình trạng |
 |---|---|
-| Đăng ký, đăng nhập, OTP, quên mật khẩu | Đã triển khai |
+| Đăng nhập, OTP, quên mật khẩu (tài khoản do Quản trị viên tạo, không tự đăng ký) | Đã triển khai |
 | Website: tin tức, hoạt động, dự án, dịch vụ, slideshow, logo, quy trình | Đã triển khai |
 | Tuyển dụng, liên hệ, email, tải tệp, cài đặt, thông báo trong ứng dụng | Đã triển khai |
 | Đa ngôn ngữ (Việt, Anh, Trung, Nhật) | Đã triển khai |
@@ -1292,7 +1292,7 @@ Trưởng bộ phận (`DEPT_HEAD`) không thuộc nhóm KPI nào vì không n�
 | Tính năng | Tình trạng |
 |---|---|
 | Trung tâm thông báo: bảng kéo xuống, trang danh sách, phân theo phân hệ, đánh dấu đã đọc, xóa, mở bản ghi | Đã triển khai |
-| Đăng nhập, quên mật khẩu, hồ sơ cá nhân | Đã triển khai (xem [5](#5-đăng-ký-đăng-nhập-mật-khẩu)) |
+| Đăng nhập, quên mật khẩu, hồ sơ cá nhân | Đã triển khai (xem [5](#5-đăng-nhập-mật-khẩu)) |
 | Thanh bên thu gọn/mở rộng, menu trên mobile, trang lỗi 403 | Đã triển khai |
 | Vai trò và phân quyền | Đã triển khai (xem [4](#4-vai-trò-và-phân-quyền)) |
 | Trình dựng luồng duyệt kéo thả | Mục tiêu |
@@ -1318,7 +1318,7 @@ Quyền gắn với vai trò; mỗi vai trò là một bộ quyền quản trị
 
 | Vai trò | Quyền |
 |---|---|
-| `USER` | Tài khoản đăng ký mặc định; chỉ xem và sửa hồ sơ của mình |
+| `USER` | Vai trò mặc định khi Quản trị viên chưa gán vai trò nghiệp vụ; chỉ xem và sửa hồ sơ của mình |
 | `ADMIN` | Gần như mọi quyền. Xem được người dùng và nhật ký nhưng không tạo/sửa/khóa người dùng, không đổi cấu hình lưu nhật ký, không xóa vĩnh viễn hồ sơ thiết kế không đạt |
 | `SUPER_ADMIN` | Toàn bộ quyền. Không tự đổi vai trò, tự khóa mình, hay gỡ SUPER_ADMIN đang hoạt động cuối cùng. Hệ thống có tối đa 2 SUPER_ADMIN đang hoạt động (NICON N-05); muốn thêm người thì đổi vai trò hoặc khóa một SUPER_ADMIN khác trước |
 
@@ -1423,13 +1423,9 @@ Chủ nhiệm thiết kế là người phụ trách thiết kế cấp phòng; 
 
 ---
 
-## 5. Đăng ký, đăng nhập, mật khẩu
+## 5. Đăng nhập, mật khẩu
 
-**Đăng ký** (`/register`)
-
-1. Nhập số điện thoại, họ tên, email, mật khẩu.
-2. Nếu bật OTP, hệ thống gửi mã tới email; nhập mã để xác thực. Nút gửi lại bị khóa và đếm ngược khi mã cũ còn hiệu lực.
-3. Tài khoản được tạo với vai trò `USER`. Nếu tắt OTP, đăng ký xong ngay sau bước 1.
+**Tạo tài khoản.** Trang đăng nhập không có nút đăng ký. Quản trị viên tạo tài khoản và gán vai trò ở **Người dùng** (`/admin/users`; hiện chỉ SUPER_ADMIN có quyền này); nhân viên nhận số điện thoại và mật khẩu từ Quản trị viên (quy trình QT-11, bước 2).
 
 **Đăng nhập** (`/login`) bằng số điện thoại hoặc email và mật khẩu. Phiên đăng nhập tự gia hạn (mã truy cập 7 ngày, mã làm mới 30 ngày) nên không phải đăng nhập lại thường xuyên. **Đăng xuất** kết thúc phiên.
 
@@ -1439,7 +1435,7 @@ Chủ nhiệm thiết kế là người phụ trách thiết kế cấp phòng; 
 2. Nếu bật OTP, nhập mã gửi về email (cùng cơ chế đếm ngược gửi lại).
 3. Đặt mật khẩu mới. Nếu tắt OTP, đặt lại trực tiếp.
 
-Quản trị viên bật/tắt OTP cho đăng ký và quên mật khẩu ở **Cài đặt** (`/admin/settings`), tab Bảo mật.
+Quản trị viên bật/tắt OTP cho quên mật khẩu ở **Cài đặt** (`/admin/settings`), tab Bảo mật.
 
 ---
 
@@ -1456,7 +1452,7 @@ Quản trị viên bật/tắt OTP cho đăng ký và quên mật khẩu ở **C
 | Tuyển dụng | `/recruitment` | Vị trí đang tuyển, nộp hồ sơ |
 | Liên hệ | `/contact` | Form liên hệ |
 | Giới thiệu công ty | `/profile` | Thông tin công ty |
-| Đăng nhập / Đăng ký / Quên mật khẩu | `/login`, `/register`, `/forgot-password` | Tài khoản |
+| Đăng nhập / Quên mật khẩu | `/login`, `/forgot-password` | Tài khoản |
 | Hồ sơ của tôi | `/my-profile` | Hồ sơ, mật khẩu, tài liệu cá nhân |
 | Không có quyền | `/forbidden` | Thông báo từ chối truy cập |
 
@@ -1569,7 +1565,6 @@ Hệ thống hỗ trợ tiếng Việt (`vi`, ngôn ngữ gốc), tiếng Anh (`
 
 | Email | Người nhận | Khi nào |
 |---|---|---|
-| OTP đăng ký | Người đăng ký | Bắt đầu đăng ký (bật OTP) |
 | OTP quên mật khẩu | Chủ tài khoản | Bắt đầu đặt lại mật khẩu (bật OTP) |
 | Thông báo hồ sơ ứng tuyển | Địa chỉ nhận thông báo | Ứng viên nộp hồ sơ |
 | Trả lời liên hệ | Người gửi liên hệ | Quản trị viên trả lời |
@@ -1626,7 +1621,7 @@ Sau khi gửi, màn hình theo dõi tối đa 2 phút và báo SMTP đã nhận 
 
 ### 12.3 Cài đặt email
 
-Trong **Cài đặt** (`/admin/settings`): bật/tắt OTP đăng ký và quên mật khẩu (tab Bảo mật), tiêu đề và nội dung email OTP, tiêu đề và nội dung email hồ sơ ứng tuyển, địa chỉ nhận thông báo ứng tuyển, tiêu đề và nội dung điền sẵn khi gửi báo giá.
+Trong **Cài đặt** (`/admin/settings`): bật/tắt OTP quên mật khẩu (tab Bảo mật), tiêu đề và nội dung email OTP, tiêu đề và nội dung email hồ sơ ứng tuyển, địa chỉ nhận thông báo ứng tuyển, tiêu đề và nội dung điền sẵn khi gửi báo giá.
 
 ---
 

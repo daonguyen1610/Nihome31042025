@@ -23,12 +23,9 @@ const backendErrorMap: Record<string, string> = {
   "Account not found.": "auth.err.accountNotFound",
   "Refresh token is invalid.": "auth.err.refreshTokenInvalid",
   "User not found.": "auth.err.userNotFound",
-  "OTP verification is disabled for registration.": "auth.err.otpDisabledRegister",
   "OTP verification is disabled for forgot password.": "auth.err.otpDisabledForgot",
   "OTP verification is required. Please use the standard forgot password flow.":
     "auth.err.otpRequiredForgot",
-  "OTP verification is disabled. Complete registration from register/start.":
-    "auth.err.otpDisabledComplete",
   "Network Error": "auth.err.networkError",
   "An unexpected error occurred": "auth.err.unexpected",
   "Người phụ trách phải là thành viên đang hiệu lực trong đội ngũ Hợp đồng Thiết kế.":

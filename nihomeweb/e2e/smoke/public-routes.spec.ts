@@ -15,7 +15,6 @@ const publicRoutes = [
   "/recruitment",
   "/contact",
   "/login",
-  "/register",
   "/forgot-password",
 ];
 
@@ -36,3 +35,9 @@ for (const path of publicRoutes) {
     expect(errors, `no JS errors on ${path}`).toEqual([]);
   });
 }
+
+test("login page offers no self-registration link", async ({ page }) => {
+  await page.goto("/login");
+  await expect(page.locator("#root")).not.toBeEmpty();
+  await expect(page.locator('a[href="/register"]')).toHaveCount(0);
+});

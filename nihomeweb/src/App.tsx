@@ -39,7 +39,6 @@ const Clients = lazyWithReload(() => import("./pages/Clients.tsx"));
 const Recruitment = lazyWithReload(() => import("./pages/Recruitment.tsx"));
 const Contact = lazyWithReload(() => import("./pages/Contact.tsx"));
 const Login = lazyWithReload(() => import("./pages/Login.tsx"));
-const Register = lazyWithReload(() => import("./pages/Register.tsx"));
 const ForgotPassword = lazyWithReload(() => import("./pages/ForgotPassword.tsx"));
 const VendorRfqPortal = lazyWithReload(() => import("./pages/VendorRfqPortal.tsx"));
 const MyProfile = lazyWithReload(() => import("./pages/MyProfile.tsx"));
@@ -236,7 +235,6 @@ const App = () => (
                     <Route path="/recruitment" element={<Recruitment />} />
                     <Route path="/contact" element={<Contact />} />
                     <Route path="/login" element={<Login />} />
-                    <Route path="/register" element={<Register />} />
                     <Route path="/forgot-password" element={<ForgotPassword />} />
                     <Route path="/vendor/rfqs" element={<VendorRfqPortal />} />
                     <Route element={<ProtectedRoute />}>
