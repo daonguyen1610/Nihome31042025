@@ -67,13 +67,17 @@ public static class QuoteApprovalChain
             .OrderBy(step => step.Order)
             // A step with co-approver roles becomes one entry per role, in order, under the same
             // step: each role's person decides in turn before the chain moves on.
-            .SelectMany(step => new[] { step.ApproverRoleCode }.Concat(step.AdditionalApproverRoleCodes ?? [])
-                .Where(code => !string.IsNullOrWhiteSpace(code)).Select(code => code.Trim())
+            .SelectMany(step => StepRoles(step.ApproverRoleCode, step.AdditionalApproverRoleCodes)
                 .Distinct(StringComparer.OrdinalIgnoreCase)
                 .Select(code => new QuoteWorkflowStep(step.Order, (step.Name ?? "").Trim(), code,
                     step.SlaHours, step.RequireAllApprovers)))
             .ToList();
     }
+
+    /// <summary>A step's role, then its co-approver roles, trimmed, without blanks (repeats kept).</summary>
+    public static List<string> StepRoles(string? approverRoleCode, IEnumerable<string?>? additionalRoleCodes) =>
+        new[] { approverRoleCode }.Concat(additionalRoleCodes ?? [])
+            .Select(code => (code ?? "").Trim()).Where(code => code.Length > 0).ToList();
 
     /// <summary>
     /// Each step with the people who may decide it: active, in the step's active role, holding

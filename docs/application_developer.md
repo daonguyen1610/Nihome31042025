@@ -363,7 +363,7 @@ Không xoá `sqlserver_data` để làm mới code: volume này chứa dữ li�
   mỗi giờ (bỏ qua phiên đang dùng; xoá cả file `.part` không còn phiên). Huỷ phiên chờ
   phần đang ghi xong rồi mới xoá file. Upload ẩn danh (CV ứng tuyển) vẫn gửi một request.
 - `MyWorkDueSoonDays`: số ngày một việc được xếp vào "Sắp đến hạn" ở Việc của tôi, sửa tại `/admin/settings` (mục "Báo sắp đến hạn trong Việc của tôi"). Mặc định 3 (`ReminderDefaults.DaysBefore`), nhận số nguyên 1–90 (`SiteSettings.MinMyWorkDueSoonDays`, `MaxMyWorkDueSoonDays`); ngoài khoảng đó thì `400 MY_WORK_DUE_SOON_DAYS_INVALID` và giá trị cũ giữ nguyên. API: `GET/PUT /api/site-settings/my-work-due-soon` (`system.settings.view/manage`, cùng quyền với ngưỡng chậm tiến độ CM; GET trả thêm `min`, `max`). `MyWorkService` đọc giá trị này mỗi lần và trả trong `MyWorkResponse.DueSoonDays`; không còn hằng số trong code.
-- `WorkTaskOverdueReminderIntervalDays`: số ngày giữa hai lần nhắc một đầu việc quá hạn (QT-08 bước 6), mặc định 1, nhận 1–30; ngoài khoảng thì `400 WORK_TASK_OVERDUE_INTERVAL_INVALID`. API: `GET/PUT /api/site-settings/work-task-overdue-reminder`. `WorkTaskOverdueReminderWorker` (5 phút một lần) gọi `WorkTaskOverdueReminderService.SendDueAsync(today)`: đầu việc `Planned`/`InProgress`, `PlannedEnd` trước hôm nay, gói chưa xong hay hủy, không còn việc con đang mở. Mỗi lần nhắc ghi một dòng `work_task_overdue_reminders` (khóa duy nhất `WorkTaskId, PlannedEnd, Sequence`), nên không gửi trùng và đổi `PlannedEnd` thì đếm lại. Template `work-task.overdue` gửi người làm; lần thứ hai thêm `work-task.overdue-escalated` cho người tạo đầu việc và `DEPT_HEAD` đang hoạt động của phòng người làm.
+- `WorkTaskOverdueReminderIntervalDays`: số ngày giữa hai lần nhắc một đầu việc quá hạn (QT-08 bước 6), mặc định 1, nhận 1–30; ngoài khoảng thì `400 WORK_TASK_OVERDUE_INTERVAL_INVALID`. API: `GET/PUT /api/site-settings/work-task-overdue-reminder`. `WorkTaskOverdueReminderWorker` (5 phút một lần) gọi `WorkTaskOverdueReminderService.SendDueAsync(today)`: đầu việc `Planned`/`InProgress`, `PlannedEnd` trước hôm nay, gói chưa xong hay hủy, không còn việc con đang mở. Lần nhắc n đến hạn vào ngày `PlannedEnd + 1 + (n − 1) × interval` (`IsDue`), và không quá một lần mỗi ngày, nên sau thời gian ngừng chạy thì gửi bù từng ngày một. Mỗi lần nhắc ghi một dòng `work_task_overdue_reminders` (khóa duy nhất `WorkTaskId, PlannedEnd, Sequence`), nên không gửi trùng và đổi `PlannedEnd` thì đếm lại. Template `work-task.overdue` gửi người làm; lần thứ hai thêm `work-task.overdue-escalated` cho người tạo đầu việc và `DEPT_HEAD` đang hoạt động của phòng người làm.
 - Template email: xem [6.3](#63-email-ứng-dụng).
 - Google Drive: cấu hình trong database, xem [18.3](#183-google-drive-trên-iis).
 
@@ -2607,7 +2607,10 @@ Hạn mức A cho yêu cầu vật tư ở `SiteSettings.ProcurementApprovalLimi
 `SubmitMaterialRequestAsync` ghi `MaterialRequest.ApprovalLimit` và `RequiresBoardApproval` (giá trị = tổng
 `RequestedQuantity × ProjectBoqLine.BudgetUnitPrice` > hạn mức). `ProjectRecordDecisionBlockOf(..., boardOnly, ...)` trả
 `BoardOnly` cho người không thuộc BGĐ; danh sách Chờ tôi duyệt và `canDecide` dùng cùng cờ. Response có `requestedAmount`,
-`approvalLimit`, `requiresBoardApproval`.
+`approvalLimit`, `requiresBoardApproval`. Khi trình, ngoài Cung ứng được giao, template `procurement.material-request.submitted`
+còn gửi người duyệt: PM của dự án, hoặc mọi người dùng `BGD` đang hoạt động khi `RequiresBoardApproval`.
+Mã quá hạn mức của cài đặt (`PROCUREMENT_LIMIT_INVALID`, `MY_WORK_DUE_SOON_DAYS_INVALID`,
+`WORK_TASK_OVERDUE_INTERVAL_INVALID`) do `SiteSettingsService` kiểm tra và ném `SiteSettingsValidationException`.
 
 Cam kết BOQ theo hạng mục (`BoqLineage`): MR/yêu cầu vật tư BCH tính theo (dự án, `ItemCode`)
 qua mọi revision, nên bản BOQ mới từ VO không "xoá" khối lượng đã yêu cầu trên bản cũ. Áp dụng

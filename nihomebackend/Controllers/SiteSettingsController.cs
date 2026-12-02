@@ -32,19 +32,9 @@ public class SiteSettingsController(SiteSettingsService svc, IVariationOrderServ
     [HttpPut("procurement-limit"), Authorize, RequirePermission("system.settings", "manage")]
     public async Task<IActionResult> UpdateProcurementLimit([FromBody] ProcurementLimitRequest request, CancellationToken ct)
     {
-        if (request.Limit is < 0m or > MaxMoney || (request.Limit is { } limit && decimal.Round(limit, 0) != limit))
-            return BadRequest(new
-            {
-                code = "PROCUREMENT_LIMIT_INVALID",
-                field = "limit",
-                message = "Hạn mức A phải là số tiền VND không âm, không có phần lẻ. Ví dụ: 100000000.",
-            });
-        return Ok(new { limit = await svc.UpdateProcurementApprovalLimitAsync(request.Limit, ct) });
+        try { return Ok(new { limit = await svc.UpdateProcurementApprovalLimitAsync(request.Limit, ct) }); }
+        catch (SiteSettingsValidationException ex) { return BadRequest(ex.ToResponse()); }
     }
-
-    // The largest whole amount a decimal(18,2) column holds.
-    private const decimal MaxMoney = 9_999_999_999_999_999m;
-
     public sealed class ProcurementLimitRequest
     {
         public decimal? Limit { get; set; }
@@ -72,17 +62,10 @@ public class SiteSettingsController(SiteSettingsService svc, IVariationOrderServ
         Ok(DueSoonBody(await svc.GetMyWorkDueSoonDaysAsync(ct)));
 
     [HttpPut("my-work-due-soon"), Authorize, RequirePermission("system.settings", "manage")]
-    public async Task<IActionResult> UpdateMyWorkDueSoon([FromBody] MyWorkDueSoonRequest request, CancellationToken ct)
+    public async Task<IActionResult> UpdateMyWorkDueSoon([FromBody] DaysSettingRequest request, CancellationToken ct)
     {
-        if (request.Days is not { } days || days < SiteSettings.MinMyWorkDueSoonDays || days > SiteSettings.MaxMyWorkDueSoonDays)
-            return BadRequest(new
-            {
-                code = "MY_WORK_DUE_SOON_DAYS_INVALID",
-                field = "days",
-                @params = new { min = SiteSettings.MinMyWorkDueSoonDays, max = SiteSettings.MaxMyWorkDueSoonDays },
-                message = $"Số ngày báo sắp đến hạn phải từ {SiteSettings.MinMyWorkDueSoonDays} đến {SiteSettings.MaxMyWorkDueSoonDays}. Ví dụ: 3.",
-            });
-        return Ok(DueSoonBody(await svc.UpdateMyWorkDueSoonDaysAsync(days, ct)));
+        try { return Ok(DueSoonBody(await svc.UpdateMyWorkDueSoonDaysAsync(request.Days, ct))); }
+        catch (SiteSettingsValidationException ex) { return BadRequest(ex.ToResponse()); }
     }
 
     /// <summary>Days between overdue reminders of one work task.</summary>
@@ -91,31 +74,23 @@ public class SiteSettingsController(SiteSettingsService svc, IVariationOrderServ
         Ok(OverdueReminderBody(await svc.GetWorkTaskOverdueReminderIntervalDaysAsync(ct)));
 
     [HttpPut("work-task-overdue-reminder"), Authorize, RequirePermission("system.settings", "manage")]
-    public async Task<IActionResult> UpdateWorkTaskOverdueReminder([FromBody] MyWorkDueSoonRequest request, CancellationToken ct)
+    public async Task<IActionResult> UpdateWorkTaskOverdueReminder([FromBody] DaysSettingRequest request, CancellationToken ct)
     {
-        const int min = SiteSettings.MinWorkTaskOverdueReminderIntervalDays, max = SiteSettings.MaxWorkTaskOverdueReminderIntervalDays;
-        if (request.Days is not { } days || days < min || days > max)
-            return BadRequest(new
-            {
-                code = "WORK_TASK_OVERDUE_INTERVAL_INVALID",
-                field = "days",
-                @params = new { min, max },
-                message = $"Số ngày giữa hai lần nhắc việc quá hạn phải từ {min} đến {max}. Ví dụ: 1.",
-            });
-        return Ok(OverdueReminderBody(await svc.UpdateWorkTaskOverdueReminderIntervalDaysAsync(days, ct)));
+        try { return Ok(OverdueReminderBody(await svc.UpdateWorkTaskOverdueReminderIntervalDaysAsync(request.Days, ct))); }
+        catch (SiteSettingsValidationException ex) { return BadRequest(ex.ToResponse()); }
     }
 
-    private static object OverdueReminderBody(int days) => new
-    {
-        days,
-        min = SiteSettings.MinWorkTaskOverdueReminderIntervalDays,
-        max = SiteSettings.MaxWorkTaskOverdueReminderIntervalDays,
-    };
+    private static object OverdueReminderBody(int days) =>
+        DaysBody(days, SiteSettings.MinWorkTaskOverdueReminderIntervalDays, SiteSettings.MaxWorkTaskOverdueReminderIntervalDays);
 
     private static object DueSoonBody(int days) =>
-        new { days, min = SiteSettings.MinMyWorkDueSoonDays, max = SiteSettings.MaxMyWorkDueSoonDays };
+        DaysBody(days, SiteSettings.MinMyWorkDueSoonDays, SiteSettings.MaxMyWorkDueSoonDays);
 
-    public sealed class MyWorkDueSoonRequest
+    /// <summary>A whole-day setting with the range Admin may choose from.</summary>
+    private static object DaysBody(int days, int min, int max) => new { days, min, max };
+
+    /// <summary>A setting given in whole days.</summary>
+    public sealed class DaysSettingRequest
     {
         public int? Days { get; set; }
     }

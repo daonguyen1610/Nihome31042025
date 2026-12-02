@@ -34,8 +34,8 @@ export interface MyWorkResponse {
   items: MyWorkItem[];
 }
 
-/** The "sắp đến hạn" window ADMIN sets, with the range the server accepts. */
-export interface MyWorkDueSoonSetting {
+/** A setting in whole days ADMIN sets (sắp đến hạn, nhắc quá hạn), with the range the server accepts. */
+export interface DaysSetting {
   days: number;
   min: number;
   max: number;
@@ -94,14 +94,14 @@ export interface DepartmentDailyReports {
 export const myWorkApi = {
   get: (params: { from?: string; to?: string } = {}) =>
     api.get<MyWorkResponse>("/my-work", { params }),
-  dueSoonSetting: () => api.get<MyWorkDueSoonSetting>("/site-settings/my-work-due-soon"),
+  dueSoonSetting: () => api.get<DaysSetting>("/site-settings/my-work-due-soon"),
   setDueSoonSetting: (days: number) =>
-    api.put<MyWorkDueSoonSetting>("/site-settings/my-work-due-soon", { days }),
+    api.put<DaysSetting>("/site-settings/my-work-due-soon", { days }),
   /** Days between two overdue reminders of one work task; same shape as the due-soon setting. */
   overdueReminderSetting: () =>
-    api.get<MyWorkDueSoonSetting>("/site-settings/work-task-overdue-reminder"),
+    api.get<DaysSetting>("/site-settings/work-task-overdue-reminder"),
   setOverdueReminderSetting: (days: number) =>
-    api.put<MyWorkDueSoonSetting>("/site-settings/work-task-overdue-reminder", { days }),
+    api.put<DaysSetting>("/site-settings/work-task-overdue-reminder", { days }),
   approvals: () => api.get<{ items: PendingApprovalItem[] }>("/my-work/approvals"),
   todayReport: () => api.get<DailyWorkReport>("/my-work/daily-reports/today"),
   myReports: () => api.get<DailyWorkReport[]>("/my-work/daily-reports/mine"),

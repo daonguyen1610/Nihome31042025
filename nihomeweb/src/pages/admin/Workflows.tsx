@@ -93,11 +93,11 @@ const isTenderStageFlow = (module: string, action: string) =>
 /** Quotes and tender stages pick one approver per step, so their steps take no co-approver role. */
 const takesCoApprovers = (module: string, action: string) =>
   !isTenderStageFlow(module, action) && !(module === "quotes" && action === "approve");
-/** The step's role, then its co-approver roles. */
-const stepRoles = (step: WorkflowStep) => [
-  step.approverRoleCode,
-  ...(step.additionalApproverRoleCodes ?? []),
-];
+/** The step's role, then its co-approver roles, trimmed, without blanks (as the server reads them). */
+const stepRoles = (step: WorkflowStep) =>
+  [step.approverRoleCode, ...(step.additionalApproverRoleCodes ?? [])]
+    .map((code) => code.trim())
+    .filter(Boolean);
 const businessKeyOf = (module: string, action: string) => `${module}|${action}`;
 
 type FormData = {

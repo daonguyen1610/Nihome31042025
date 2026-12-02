@@ -17,9 +17,12 @@ public sealed class WorkTaskOverdueReminderService(AppDbContext db, INotificatio
     public const string ReminderTemplate = "work-task.overdue";
     public const string EscalationTemplate = "work-task.overdue-escalated";
 
-    /// <summary>The first reminder is due at once; each later one waits for the interval since the previous one.</summary>
-    public static bool IsDue(DateOnly? lastSentOn, DateOnly today, int intervalDays) =>
-        lastSentOn is null || lastSentOn.Value.AddDays(intervalDays) <= today;
+    /// <summary>
+    /// Reminder n is due on overdue day 1 + (n - 1) × interval, counted from the first day after the
+    /// planned end. After downtime a late reminder is still sent, but never more than one a day.
+    /// </summary>
+    public static bool IsDue(int sequence, DateOnly firstOverdueDay, DateOnly? lastSentOn, DateOnly today, int intervalDays) =>
+        firstOverdueDay.AddDays((sequence - 1) * intervalDays) <= today && (lastSentOn is null || lastSentOn < today);
 
     public static bool Escalates(int sequence) => sequence == 2;
 
@@ -58,7 +61,8 @@ public sealed class WorkTaskOverdueReminderService(AppDbContext db, INotificatio
                 var last = sent.GetValueOrDefault((task.Id, task.PlannedEnd));
                 return new { Task = task, Sequence = (last?.Sequence ?? 0) + 1, LastSentOn = last?.SentOn };
             })
-            .Where(item => IsDue(item.LastSentOn, today, interval)).ToList();
+            .Where(item => IsDue(item.Sequence, DateOnly.FromDateTime(item.Task.PlannedEnd).AddDays(1), item.LastSentOn,
+                today, interval)).ToList();
         if (due.Count == 0) return;
 
         var departments = due.Where(item => Escalates(item.Sequence) && item.Task.AssigneeDepartmentId.HasValue)
