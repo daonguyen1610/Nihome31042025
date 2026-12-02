@@ -10,7 +10,7 @@ test("creating an opportunity can create and select its operational project in p
   loginAs,
   loginInBrowserAs,
 }) => {
-  const headers = { Authorization: `Bearer ${await loginAs(TEST_USERS.salesManager)}` };
+  const headers = { Authorization: `Bearer ${await loginAs(TEST_USERS.sale)}` };
   const unique = Date.now();
   const customerName = `Công ty Cơ khí Bình Dương ${unique}`;
   const opportunityName = `Nhà xưởng cơ khí giai đoạn 2 ${unique}`;
@@ -20,7 +20,7 @@ test("creating an opportunity can create and select its operational project in p
 
   try {
     customerId = await createOwnCustomer(api, headers, customerName);
-    await loginInBrowserAs(page, TEST_USERS.salesManager);
+    await loginInBrowserAs(page, TEST_USERS.sale);
     await page.addInitScript(() => localStorage.setItem("nicon_lang", "vi"));
     await page.goto("/admin/opportunities", { waitUntil: "networkidle" });
     await page

@@ -4,17 +4,17 @@ import {
   createOwnCustomer,
   getOperationalProjectId,
 } from "../fixtures/designProjects";
+import { addProjectMember, seededUserId } from "../fixtures/seededUsers";
 
 /**
  * NIH-146 M4 Punch list end-to-end. Real-user path through the running
  * `docker compose` stack — the API is not mocked. Verifies:
  *
- *   1. SUPER_ADMIN provisions a fresh DesignProject.
+ *   1. An administrator provisions a fresh DesignProject and its team (fixture only).
  *   2. The `/admin/construction/punchlist` page renders + accepts the
  *      "New punch" dialog.
- *   3. Explicit View/Edit/Delete actions execute complete CRUD; walking Open → InProgress →
- *      Fixed → Verified via the toolbar buttons hits the correct
- *      endpoints (Verify goes through the dedicated /verify route).
+ *   3. The site QA/QC engineer opens the item and walks Open → InProgress → Fixed;
+ *      the PM verifies it (the dedicated /verify route), reopens and deletes it.
  *   4. Reopen from Verified flips the row back to Open and bumps the
  *      reopen counter, then permanent Delete removes the item.
  *   5. SALE is bounced from the endpoints.
@@ -23,7 +23,7 @@ import {
 const uid = () => Math.random().toString(36).slice(2, 8);
 
 test.describe("NIH-146 — Punch list (real-user flow)", () => {
-  test("Super Admin walks a punch item through Open → InProgress → Fixed → Verified → Reopen", async ({
+  test("QA/QC raises and fixes a punch item; the PM verifies, reopens and deletes it", async ({
     page,
     api,
     loginAs,
@@ -32,21 +32,31 @@ test.describe("NIH-146 — Punch list (real-user flow)", () => {
   }) => {
     test.slow();
 
-    const token = await loginAs(TEST_USERS.superAdmin);
-    const authHeader = { Authorization: `Bearer ${token}` };
-
-    const customerId = await createOwnCustomer(api, authHeader, "Punch");
+    // Fixture: an administrator provisions the project and its team.
+    const adminHeader = { Authorization: `Bearer ${await loginAs(TEST_USERS.superAdmin)}` };
+    const customerId = await createOwnCustomer(api, adminHeader, "Punch");
 
     const projSuffix = uid();
+    const pmId = await seededUserId(api, adminHeader, TEST_USERS.pm);
     const projectId = await createDesignProject(api, {
-      headers: authHeader,
+      headers: adminHeader,
       name: `E2E-PUNCH ${projSuffix}`,
       customerId,
+      projectManagerUserId: pmId,
     });
 
     // Open the page scoped to this project
-    const operationalProjectId = await getOperationalProjectId(api, authHeader, projectId);
-    await loginInBrowserAs(page, TEST_USERS.superAdmin);
+    const operationalProjectId = await getOperationalProjectId(api, adminHeader, projectId);
+    await addProjectMember(
+      api,
+      adminHeader,
+      operationalProjectId,
+      TEST_USERS.siteQaQc,
+      "SiteEngineer",
+      "KS QA/QC",
+    );
+    const authHeader = { Authorization: `Bearer ${await loginAs(TEST_USERS.pm)}` };
+    await loginInBrowserAs(page, TEST_USERS.siteQaQc);
     // The CM/BCH workspaces scope by operational project; deep-link into the
     // created scope instead of relying on which project the shell preselects.
     await Promise.all([
@@ -119,6 +129,17 @@ test.describe("NIH-146 — Punch list (real-user flow)", () => {
       ),
       page.getByTestId("punch-fix").click(),
     ]);
+    // QA/QC does not verify its own fix; the PM does.
+    await expect(page.getByTestId("punch-verify")).toHaveCount(0);
+    await loginInBrowserAs(page, TEST_USERS.pm);
+    await page.goto(`${baseURL}/admin/construction/punchlist?projectId=${operationalProjectId}`, {
+      waitUntil: "networkidle",
+    });
+    await page
+      .locator('[data-testid^="punch-row-"]')
+      .filter({ hasText: updatedTitle })
+      .locator('[data-testid^="punch-view-"]')
+      .click();
     await expect(page.getByTestId("punch-verify")).toBeVisible();
 
     await page.getByTestId("punch-verify").click();

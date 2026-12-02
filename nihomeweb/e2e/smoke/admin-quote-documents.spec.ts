@@ -66,7 +66,7 @@ test.describe.serial("quote document management", () => {
   }) => {
     test.setTimeout(90_000);
 
-    const token = await loginAs(TEST_USERS.salesManager);
+    const token = await loginAs(TEST_USERS.sale);
     const headers = { Authorization: `Bearer ${token}` };
     const unique = Date.now().toString();
     const fileName = `nih-430-${unique}.docx`;
@@ -153,7 +153,7 @@ test.describe.serial("quote document management", () => {
       expect(updateResponse.status(), await updateResponse.text()).toBe(200);
       expect((await updateResponse.json()).version).toBe(2);
 
-      await loginInBrowserAs(page, TEST_USERS.salesManager);
+      await loginInBrowserAs(page, TEST_USERS.sale);
       await page.goto("/admin/quotes", { waitUntil: "networkidle" });
       await page
         .locator("main")
@@ -279,7 +279,7 @@ test.describe.serial("quote document management", () => {
     // both waits and dependency-ordered cleanup in this workflow's budget.
     test.setTimeout(90_000);
 
-    const token = await loginAs(TEST_USERS.salesManager);
+    const token = await loginAs(TEST_USERS.sale);
     const headers = { Authorization: `Bearer ${token}` };
     // QS-side setup: the project BOQ is uploaded and approved by an account with BOQ rights.
     const boqHeaders = { Authorization: `Bearer ${await loginAs(TEST_USERS.superAdmin)}` };
@@ -372,7 +372,7 @@ test.describe.serial("quote document management", () => {
       expect((await updateResponse.json()).version).toBe(2);
 
       await page.setViewportSize({ width: 390, height: 844 });
-      await loginInBrowserAs(page, TEST_USERS.salesManager);
+      await loginInBrowserAs(page, TEST_USERS.sale);
       await page.goto("/admin/quotes", { waitUntil: "networkidle" });
       await page
         .locator("main")

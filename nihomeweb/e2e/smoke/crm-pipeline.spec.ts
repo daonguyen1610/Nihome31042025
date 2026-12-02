@@ -189,9 +189,11 @@ test.describe("CRM Pipeline: Lead → Opportunity → Quote → Contract", () =>
         users: { userId: number; roleGroupId: number; roleCode: string; canLead: boolean }[];
       };
       const financeGroup = options.departments.find((group) => group.code === "FINANCE")!;
+      // Kinh doanh asks Tài chính for the review; the head of Tài chính leads the package and
+      // decides, and a project accountant authors the dossier (approval matrix: author ≠ decider).
       const accountant = options.users.find(
         (user) =>
-          user.roleGroupId === financeGroup.id && user.canLead && user.roleCode === "ACCOUNTANT",
+          user.roleGroupId === financeGroup.id && user.canLead && user.roleCode === "DEPT_HEAD",
       )!;
       const packageResponse = await api.post("/api/work-packages", {
         headers: { Authorization: `Bearer ${token}`, "Idempotency-Key": randomUUID() },
@@ -209,7 +211,7 @@ test.describe("CRM Pipeline: Lead → Opportunity → Quote → Contract", () =>
       expect(packageResponse.status(), await packageResponse.text()).toBe(201);
       const financePackageId = ((await packageResponse.json()) as { id: number }).id;
       const authorHeaders = {
-        Authorization: `Bearer ${await loginAs(TEST_USERS.superAdmin)}`,
+        Authorization: `Bearer ${await loginAs(TEST_USERS.accountant)}`,
         "Idempotency-Key": randomUUID(),
       };
       const reviewResponse = await api.put(
@@ -245,7 +247,7 @@ test.describe("CRM Pipeline: Lead → Opportunity → Quote → Contract", () =>
         `/api/work-packages/${financePackageId}/finance-review/decision`,
         {
           headers: {
-            Authorization: `Bearer ${await loginAs(TEST_USERS.accountant)}`,
+            Authorization: `Bearer ${await loginAs(TEST_USERS.chiefAccountant)}`,
             "Idempotency-Key": randomUUID(),
           },
           data: { approved: true, rowVersion: submittedReview.rowVersion },

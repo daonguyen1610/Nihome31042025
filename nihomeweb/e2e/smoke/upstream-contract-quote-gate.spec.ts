@@ -7,7 +7,7 @@ test("customer contract form permits an agreed value without a quote", async ({
   loginInBrowserAs,
   page,
 }) => {
-  await loginInBrowserAs(page, TEST_USERS.salesManager);
+  await loginInBrowserAs(page, TEST_USERS.sale);
   await page.addInitScript(() => localStorage.setItem("nicon_lang", "vi"));
 
   for (const width of [390, 768]) {
@@ -38,7 +38,7 @@ test("Opportunity offers a direct contract and optionally prefills an approved q
   page,
 }) => {
   test.setTimeout(90_000);
-  const headers = { Authorization: `Bearer ${await loginAs(TEST_USERS.salesManager)}` };
+  const headers = { Authorization: `Bearer ${await loginAs(TEST_USERS.sale)}` };
   const suffix = Math.random().toString(36).slice(2, 10);
   let customerId = 0;
   let projectId = 0;
@@ -89,7 +89,7 @@ test("Opportunity offers a direct contract and optionally prefills an approved q
       expect(response.status(), await response.text()).toBe(200);
     }
 
-    await loginInBrowserAs(page, TEST_USERS.salesManager);
+    await loginInBrowserAs(page, TEST_USERS.sale);
     await page.goto(`/admin/opportunities/${opportunityId}`, { waitUntil: "networkidle" });
     await page.getByTestId("opportunity-create-contract").click();
     await expect(page).toHaveURL(new RegExp(`opportunityId=${opportunityId}`));

@@ -4,16 +4,17 @@ import {
   createOwnCustomer,
   getOperationalProjectId,
 } from "../fixtures/designProjects";
+import { addProjectMember, seededUserId } from "../fixtures/seededUsers";
 
 /**
  * NIH-143 M4 Partial Acceptance — real-user path through the running
  * docker stack. Verifies:
  *
- *   1. SUPER_ADMIN provisions a DesignProject.
- *   2. The /admin/construction/acceptance page renders + accepts the
- *      New record dialog.
- *   3. Detail-sheet workflow walks Draft → Submitted → Approved via
- *      the dedicated /approve endpoint.
+ *   1. An administrator provisions the project and its team (fixture only).
+ *   2. The site QA/QC engineer opens /admin/construction/acceptance, creates,
+ *      edits and submits the record (NICON approval matrix: Lập = KS QA/QC).
+ *   3. QA/QC cannot approve; the head of Thi công (Phòng CM) approves via /approve,
+ *      and the PM, who manages the project, deletes it.
  *   4. Reject + Revise increments the revision counter.
  *   5. SALE is blocked from the API.
  */
@@ -22,7 +23,7 @@ const uid = () => Math.random().toString(36).slice(2, 8);
 const escapeRegExp = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 test.describe("NIH-143 — Partial acceptance (real-user flow)", () => {
-  test("SUPER_ADMIN drafts, submits and approves an acceptance record", async ({
+  test("QA/QC drafts and submits an acceptance record; the head of Thi công approves it", async ({
     page,
     api,
     loginAs,
@@ -31,30 +32,42 @@ test.describe("NIH-143 — Partial acceptance (real-user flow)", () => {
   }) => {
     test.slow();
 
-    const token = await loginAs(TEST_USERS.superAdmin);
-    const authHeader = { Authorization: `Bearer ${token}` };
-
-    const customerId = await createOwnCustomer(api, authHeader, "Acc");
+    // Fixture: an administrator provisions the project, its team and a construction task.
+    const adminHeader = { Authorization: `Bearer ${await loginAs(TEST_USERS.superAdmin)}` };
+    const customerId = await createOwnCustomer(api, adminHeader, "Acc");
 
     const projSuffix = uid();
+    const pmId = await seededUserId(api, adminHeader, TEST_USERS.pm);
+    const qaqcId = await seededUserId(api, adminHeader, TEST_USERS.siteQaQc);
     const projectId = await createDesignProject(api, {
-      headers: authHeader,
+      headers: adminHeader,
       name: `E2E-ACC ${projSuffix}`,
       customerId,
+      projectManagerUserId: pmId,
     });
+    const operationalProjectId = await getOperationalProjectId(api, adminHeader, projectId);
+    await addProjectMember(
+      api,
+      adminHeader,
+      operationalProjectId,
+      TEST_USERS.siteQaQc,
+      "SiteEngineer",
+      "KS QA/QC",
+    );
+    const authHeader = { Authorization: `Bearer ${await loginAs(TEST_USERS.pm)}` };
     const taskName = `Acceptance task ${uid()}`;
     const taskResponse = await api.post("/api/construction-tasks", {
       headers: authHeader,
       data: {
         designProjectId: projectId,
         name: taskName,
+        ownerUserId: qaqcId,
         plannedStart: "2026-08-01",
         plannedEnd: "2026-08-31",
       },
     });
     expect(taskResponse.ok(), await taskResponse.text()).toBeTruthy();
-    const operationalProjectId = await getOperationalProjectId(api, authHeader, projectId);
-    await loginInBrowserAs(page, TEST_USERS.superAdmin);
+    await loginInBrowserAs(page, TEST_USERS.siteQaQc);
     // The CM/BCH workspaces scope by operational project; deep-link into the
     // created scope instead of relying on which project the shell preselects.
     await Promise.all([
@@ -160,7 +173,19 @@ test.describe("NIH-143 — Partial acceptance (real-user flow)", () => {
       ),
       page.getByRole("alertdialog").getByTestId("acceptance-action-confirm").click(),
     ]);
-    await expect(page.getByTestId("acceptance-approve")).toBeVisible();
+    // QA/QC may not approve its own record; the head of Thi công (Phòng CM) does.
+    await expect(page.getByTestId("acceptance-approve")).toHaveCount(0);
+    await loginInBrowserAs(page, TEST_USERS.cmHead);
+    // Approve and reject live in the CM review scope, not on the BCH page.
+    await page.goto(
+      `${baseURL}/admin/construction/cm/quality?projectId=${operationalProjectId}&tab=acceptance`,
+      { waitUntil: "networkidle" },
+    );
+    await page
+      .locator('[data-testid^="acceptance-row-"]')
+      .filter({ hasText: updatedTitle })
+      .locator('[data-testid^="acceptance-row-view-"]')
+      .click();
 
     // Submitted -> Approved via /approve
     await page.getByTestId("acceptance-approve").click();
@@ -191,6 +216,16 @@ test.describe("NIH-143 — Partial acceptance (real-user flow)", () => {
       )
       .toMatchObject({ status: "Approved" });
 
+    // The PM, who manages the project, removes the record.
+    await loginInBrowserAs(page, TEST_USERS.pm);
+    await page.goto(`${baseURL}/admin/construction/acceptance?projectId=${operationalProjectId}`, {
+      waitUntil: "networkidle",
+    });
+    await page
+      .locator('[data-testid^="acceptance-row-"]')
+      .filter({ hasText: updatedTitle })
+      .locator('[data-testid^="acceptance-row-view-"]')
+      .click();
     await page.getByTestId("acceptance-delete").click();
     const [deleteResponse] = await Promise.all([
       page.waitForResponse(
@@ -203,37 +238,68 @@ test.describe("NIH-143 — Partial acceptance (real-user flow)", () => {
   });
 
   test("Reject then revise bumps revisionCount", async ({ api, loginAs }) => {
-    const token = await loginAs(TEST_USERS.superAdmin);
-    const authHeader = { Authorization: `Bearer ${token}` };
-
-    const customerId = await createOwnCustomer(api, authHeader, "AC");
-
+    const adminHeader = { Authorization: `Bearer ${await loginAs(TEST_USERS.superAdmin)}` };
+    const customerId = await createOwnCustomer(api, adminHeader, "AC");
+    const pmId = await seededUserId(api, adminHeader, TEST_USERS.pm);
+    const qaqcId = await seededUserId(api, adminHeader, TEST_USERS.siteQaQc);
     const projectId = await createDesignProject(api, {
-      headers: authHeader,
+      headers: adminHeader,
       name: `E2E-ACC-REV ${uid()}`,
       customerId,
+      projectManagerUserId: pmId,
     });
-
-    const create = await api.post("/api/acceptance-records", {
-      headers: authHeader,
+    const operationalProjectId = await getOperationalProjectId(api, adminHeader, projectId);
+    await addProjectMember(
+      api,
+      adminHeader,
+      operationalProjectId,
+      TEST_USERS.siteQaQc,
+      "SiteEngineer",
+      "KS QA/QC",
+    );
+    // QA/QC acts on acceptance for the work it owns: the PM creates the task for it.
+    const pm = { Authorization: `Bearer ${await loginAs(TEST_USERS.pm)}` };
+    const task = await api.post("/api/construction-tasks", {
+      headers: pm,
       data: {
         designProjectId: projectId,
+        name: `Task ${uid()}`,
+        ownerUserId: qaqcId,
+        plannedStart: "2026-08-01",
+        plannedEnd: "2026-08-31",
+      },
+    });
+    expect(task.status(), await task.text()).toBe(201);
+    const taskId = (await task.json()).id as number;
+    const qaqc = { Authorization: `Bearer ${await loginAs(TEST_USERS.siteQaQc)}` };
+    const cmHead = { Authorization: `Bearer ${await loginAs(TEST_USERS.cmHead)}` };
+
+    // QA/QC drafts and submits; the head of Thi công rejects with a reason; QA/QC revises.
+    const create = await api.post("/api/acceptance-records", {
+      headers: qaqc,
+      data: {
+        designProjectId: projectId,
+        constructionTaskId: taskId,
         title: `Rev ${uid()}`,
         acceptanceDate: "2026-06-15",
       },
     });
+    expect(create.status(), await create.text()).toBe(201);
     const id = (await create.json()).id as number;
 
-    await api.post(`/api/acceptance-records/${id}/status`, {
-      headers: authHeader,
+    const submitted = await api.post(`/api/acceptance-records/${id}/status`, {
+      headers: qaqc,
       data: { status: "Submitted" },
     });
-    await api.post(`/api/acceptance-records/${id}/status`, {
-      headers: authHeader,
+    expect(submitted.status(), await submitted.text()).toBe(200);
+    const rejected = await api.post(`/api/acceptance-records/${id}/reject`, {
+      headers: cmHead,
       data: { status: "Rejected", resolutionNote: "fix" },
     });
+    expect(rejected.status(), await rejected.text()).toBe(200);
+    expect((await rejected.json()).status).toBe("Rejected");
     const revised = await api.post(`/api/acceptance-records/${id}/status`, {
-      headers: authHeader,
+      headers: qaqc,
       data: { status: "Draft" },
     });
     expect(revised.ok()).toBeTruthy();

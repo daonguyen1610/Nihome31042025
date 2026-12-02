@@ -11,7 +11,7 @@ test("a BOQ quote is created in the browser from the approved project BOQ", asyn
   loginInBrowserAs,
 }) => {
   test.setTimeout(180_000);
-  const sales = { Authorization: `Bearer ${await loginAs(TEST_USERS.salesManager)}` };
+  const sales = { Authorization: `Bearer ${await loginAs(TEST_USERS.sale)}` };
   const admin = { Authorization: `Bearer ${await loginAs(TEST_USERS.admin)}` };
   const suffix = Math.random().toString(36).slice(2, 10);
   const pageErrors: string[] = [];
@@ -58,7 +58,7 @@ test("a BOQ quote is created in the browser from the approved project BOQ", asyn
       { name: "Panel cách nhiệt PU 100mm", unit: "m2", quantity: 3.75, unitPrice: 1_234_567 },
     ]);
 
-    await loginInBrowserAs(page, TEST_USERS.salesManager);
+    await loginInBrowserAs(page, TEST_USERS.sale);
     await page.addInitScript(() => localStorage.setItem("nicon_lang", "vi"));
     await page.goto(`/admin/quotes?create=1&opportunityId=${opportunityId}`, {
       waitUntil: "networkidle",

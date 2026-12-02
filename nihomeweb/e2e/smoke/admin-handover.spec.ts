@@ -1,25 +1,30 @@
 import { expect, test, TEST_USERS } from "../fixtures/auth";
 import { createDesignProject, createOwnCustomer } from "../fixtures/designProjects";
+import { seededUserId } from "../fixtures/seededUsers";
 
 const uid = () => Math.random().toString(36).slice(2, 8);
 
 test.describe("NIH-144 — Project handover", () => {
-  test("authorized user can create, view, edit and delete a handover", async ({
+  test("the PM can create, view, edit and delete a handover", async ({
     page,
     api,
     loginAs,
     loginInBrowserAs,
     baseURL,
   }) => {
-    const token = await loginAs(TEST_USERS.superAdmin);
-    const authHeader = { Authorization: `Bearer ${token}` };
-    const customerId = await createOwnCustomer(api, authHeader, "HO");
+    // An administrator provisions the project and puts the PM on its team (fixture only);
+    // the handover to the client is the PM's step (QT-06).
+    const adminHeader = { Authorization: `Bearer ${await loginAs(TEST_USERS.superAdmin)}` };
+    const customerId = await createOwnCustomer(api, adminHeader, "HO");
     const projectName = `E2E-HO ${uid()}`;
+    const pmId = await seededUserId(api, adminHeader, TEST_USERS.pm);
     const projectId = await createDesignProject(api, {
-      headers: authHeader,
+      headers: adminHeader,
       name: projectName,
       customerId,
+      projectManagerUserId: pmId,
     });
+    const authHeader = { Authorization: `Bearer ${await loginAs(TEST_USERS.pm)}` };
     const currentUser = await api.get("/api/users/me", { headers: authHeader });
     expect(currentUser.ok(), await currentUser.text()).toBeTruthy();
     const responsibleUserId = (await currentUser.json()).id as number;
@@ -48,7 +53,7 @@ test.describe("NIH-144 — Project handover", () => {
     const handoverId = (await created.json()).id as number;
     expect(handoverId).toBeGreaterThan(0);
 
-    await loginInBrowserAs(page, TEST_USERS.superAdmin);
+    await loginInBrowserAs(page, TEST_USERS.pm);
     await page.goto(`${baseURL}/admin/construction/handover`, { waitUntil: "networkidle" });
 
     await expect(page.getByTestId("handover-page")).toBeVisible();

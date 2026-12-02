@@ -54,7 +54,7 @@ test.describe("CRM quote entry", () => {
     loginInBrowserAs,
     page,
   }) => {
-    const token = await loginAs(TEST_USERS.salesManager);
+    const token = await loginAs(TEST_USERS.sale);
     const lead = await convertLead(api, token);
     try {
       const opportunity = (await (
@@ -65,7 +65,7 @@ test.describe("CRM quote entry", () => {
       expect(opportunity.stage).toBe("Prospecting");
       expect(opportunity.operationalProjectId).not.toBeNull();
 
-      await loginInBrowserAs(page, TEST_USERS.salesManager);
+      await loginInBrowserAs(page, TEST_USERS.sale);
       await page.goto(`/admin/opportunities/${lead.convertedOpportunityId}`);
       await expect(page.getByTestId("opportunity-create-quote")).toBeVisible();
       await page.getByTestId("opportunity-quotes-tab").click();
@@ -85,11 +85,11 @@ test.describe("CRM quote entry", () => {
     loginInBrowserAs,
     page,
   }) => {
-    const token = await loginAs(TEST_USERS.salesManager);
+    const token = await loginAs(TEST_USERS.sale);
     const lead = await convertLead(api, token);
     let quoteId = 0;
     try {
-      await loginInBrowserAs(page, TEST_USERS.salesManager);
+      await loginInBrowserAs(page, TEST_USERS.sale);
       await page.setViewportSize({ width: 390, height: 844 });
       await page.goto(`/admin/quotes?create=1&opportunityId=${lead.convertedOpportunityId}`);
       const dialog = page.getByTestId("quote-create-dialog");
@@ -142,7 +142,7 @@ test.describe("CRM quote entry", () => {
     loginInBrowserAs,
     page,
   }) => {
-    await loginInBrowserAs(page, TEST_USERS.salesManager);
+    await loginInBrowserAs(page, TEST_USERS.sale);
     await page.goto(
       "/admin/material-rates/investment?returnTo=%2F%2Fevil.example%2Fadmin%2Fquotes",
     );

@@ -4,6 +4,7 @@ import {
   createOwnCustomer,
   getOperationalProjectId,
 } from "../fixtures/designProjects";
+import { addProjectMember, seededUserId } from "../fixtures/seededUsers";
 
 /**
  * NIH-142 M4 Site Diary end-to-end. Real-user path through the
@@ -38,13 +39,23 @@ test.describe("NIH-142 — Site Diary (real-user flow)", () => {
     const customerId = await createOwnCustomer(api, authHeader, "Diary");
 
     const projSuffix = uid();
+    // The PM manages the project, so it appears in the PM's review scope.
     const projectId = await createDesignProject(api, {
       headers: authHeader,
       name: `E2E-DIARY ${projSuffix}`,
       customerId,
+      projectManagerUserId: await seededUserId(api, authHeader, TEST_USERS.pm),
     });
 
     const operationalProjectId = await getOperationalProjectId(api, authHeader, projectId);
+    await addProjectMember(
+      api,
+      authHeader,
+      operationalProjectId,
+      TEST_USERS.siteCommander,
+      "SiteEngineer",
+      "Chỉ huy trưởng",
+    );
 
     // ---------- 2. The site commander (BCH) writes and submits the diary ----------
     const commander = { Authorization: `Bearer ${await loginAs(TEST_USERS.siteCommander)}` };
