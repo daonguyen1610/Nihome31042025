@@ -135,8 +135,8 @@ test("a quote is approved step by step along the configured chain", async ({
     await page.goto(`/admin/quotes/${quoteId}`, { waitUntil: "networkidle" });
     await page.getByRole("button", { name: "Gửi duyệt" }).click();
     const send = page.getByRole("dialog");
-    await expect(send).toContainText("Bước 1 · Trưởng phòng Cung ứng");
-    await expect(send).toContainText("Bước 2 · Trưởng phòng Kinh doanh");
+    await expect(send).toContainText("Bước 1 · Trưởng bộ phận · Cung ứng");
+    await expect(send).toContainText("Bước 2 · Trưởng bộ phận · Phát triển kinh doanh / CRM");
     await expect(send.getByRole("button", { name: "Xem trước email" })).toBeDisabled();
     await send.getByTestId("quote-approval-approver").click();
     await page.getByRole("option", { name: /Nguyễn Thị Thu Trang/ }).click();

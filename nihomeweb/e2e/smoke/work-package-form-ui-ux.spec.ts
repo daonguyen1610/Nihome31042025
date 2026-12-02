@@ -142,7 +142,7 @@ test("the assigner defaults to the receiving department's head and follows the d
       index: options.departments.indexOf(department),
       head: options.users.find(
         (user: { roleGroupId: number; roleCode: string; canLead: boolean }) =>
-          user.roleGroupId === department.id && user.canLead && user.roleCode.endsWith("_MANAGER"),
+          user.roleGroupId === department.id && user.canLead && user.roleCode === "DEPT_HEAD",
       ) as { name: string },
     };
   };
@@ -181,7 +181,7 @@ test("editing a work package hands it to another assigner", async ({
     (user: { roleGroupId: number; canLead: boolean }) =>
       user.roleGroupId === procurement.id && user.canLead,
   ) as { userId: number; name: string; roleCode: string }[];
-  const current = assigners.find((user) => user.roleCode.endsWith("_MANAGER"))!;
+  const current = assigners.find((user) => user.roleCode === "DEPT_HEAD")!;
   const next = assigners.find((user) => user.userId !== current.userId)!;
   expect(current && next, "two procurement assigners are seeded").toBeTruthy();
   const projects = await (

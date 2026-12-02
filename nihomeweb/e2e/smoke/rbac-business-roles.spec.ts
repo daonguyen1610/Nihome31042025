@@ -80,10 +80,12 @@ test.describe("Business role access verification", () => {
     expect(jsErrors).toHaveLength(0);
   });
 
-  test("DESIGN user can access design and subcontractor pages but not CRM sales", async ({
+  test("A former DESIGN user, now ARCHITECT, works on design but not on contracts or CRM sales", async ({
     page,
     loginInBrowserAs,
   }) => {
+    // NICON N-05 merged DESIGN into ARCHITECT: an architect drafts drawings; the Chủ nhiệm
+    // thiết kế coordinates design subcontractors and reads their contracts.
     const jsErrors: string[] = [];
     page.on("pageerror", (err) => jsErrors.push(err.message));
 
@@ -93,15 +95,20 @@ test.describe("Business role access verification", () => {
     await page.goto("/admin");
     await expect(page.locator("text=/^403$/").first()).toHaveCount(0);
 
-    // DESIGN coordinates design subcontractors and may read contracts.
+    await loginInBrowserAs(page, TEST_USERS.design);
+    await page.goto("/admin/design-projects");
+    await expect(
+      page.locator("text=/^403$/").first(),
+      "ARCHITECT should access design dossiers",
+    ).toHaveCount(0);
+
     await loginInBrowserAs(page, TEST_USERS.design);
     await page.goto("/admin/contracts");
     await expect(
       page.locator("text=/^403$/").first(),
-      "DESIGN should access contracts",
-    ).toHaveCount(0);
+      "ARCHITECT should not access contracts",
+    ).toBeVisible();
 
-    // Contract access does not grant access to the CRM sales pipeline.
     await loginInBrowserAs(page, TEST_USERS.design);
     await page.goto("/admin/leads");
     await expect(
