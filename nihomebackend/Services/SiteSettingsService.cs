@@ -64,8 +64,11 @@ public class SiteSettingsService(AppDbContext db)
 
     public async Task<int> GetMyWorkDueSoonDaysAsync(CancellationToken ct) => await GetMyWorkDueSoonDaysAsync(db, ct);
 
-    public async Task<int> UpdateMyWorkDueSoonDaysAsync(int days, CancellationToken ct)
+    public async Task<int> UpdateMyWorkDueSoonDaysAsync(int? value, CancellationToken ct)
     {
+        const int min = SiteSettings.MinMyWorkDueSoonDays, max = SiteSettings.MaxMyWorkDueSoonDays;
+        var days = DaysInRange(value, min, max, "MY_WORK_DUE_SOON_DAYS_INVALID",
+            $"Số ngày báo sắp đến hạn phải từ {min} đến {max}. Ví dụ: 3.");
         var settings = await db.SiteSettings.FirstAsync(ct);
         settings.MyWorkDueSoonDays = days;
         settings.UpdatedAt = DateTime.UtcNow;
@@ -81,8 +84,11 @@ public class SiteSettingsService(AppDbContext db)
     public async Task<int> GetWorkTaskOverdueReminderIntervalDaysAsync(CancellationToken ct) =>
         await GetWorkTaskOverdueReminderIntervalDaysAsync(db, ct);
 
-    public async Task<int> UpdateWorkTaskOverdueReminderIntervalDaysAsync(int days, CancellationToken ct)
+    public async Task<int> UpdateWorkTaskOverdueReminderIntervalDaysAsync(int? value, CancellationToken ct)
     {
+        const int min = SiteSettings.MinWorkTaskOverdueReminderIntervalDays, max = SiteSettings.MaxWorkTaskOverdueReminderIntervalDays;
+        var days = DaysInRange(value, min, max, "WORK_TASK_OVERDUE_INTERVAL_INVALID",
+            $"Số ngày giữa hai lần nhắc việc quá hạn phải từ {min} đến {max}. Ví dụ: 1.");
         var settings = await db.SiteSettings.FirstAsync(ct);
         settings.WorkTaskOverdueReminderIntervalDays = days;
         settings.UpdatedAt = DateTime.UtcNow;
@@ -99,12 +105,23 @@ public class SiteSettingsService(AppDbContext db)
 
     public async Task<decimal?> UpdateProcurementApprovalLimitAsync(decimal? limit, CancellationToken ct)
     {
+        if (limit is < 0m or > MaxMoney || (limit is { } amount && decimal.Round(amount, 0) != amount))
+            throw new SiteSettingsValidationException("PROCUREMENT_LIMIT_INVALID", "limit",
+                "Hạn mức A phải là số tiền VND không âm, không có phần lẻ. Ví dụ: 100000000.");
         var settings = await db.SiteSettings.FirstAsync(ct);
         settings.ProcurementApprovalLimit = limit;
         settings.UpdatedAt = DateTime.UtcNow;
         await db.SaveChangesAsync(ct);
         return limit;
     }
+
+    // The largest whole amount a decimal(18,2) column holds.
+    private const decimal MaxMoney = 9_999_999_999_999_999m;
+
+    private static int DaysInRange(int? value, int min, int max, string code, string message) =>
+        value is { } days && days >= min && days <= max
+            ? days
+            : throw new SiteSettingsValidationException(code, "days", message, new { min, max });
 
     public async Task<int> UpdateUploadLimitAsync(UploadLimitKind kind, int maxFileSizeMb, CancellationToken ct)
     {
@@ -261,3 +278,10 @@ public class SiteSettingsService(AppDbContext db)
 public sealed record ProjectScheduleEmailReviewItem(int Id, int ProjectId, int RevisionId,
     int Version, string ProjectCode, int AttemptCount, DateTime? LastAttemptAt,
     string? ToEmail = null, string? Subject = null, string? Body = null);
+
+/// <summary>A setting value outside its allowed range; the controller returns it as a coded 400.</summary>
+public sealed class SiteSettingsValidationException(string code, string field, string message, object? parameters = null)
+    : InvalidOperationException(message)
+{
+    public object ToResponse() => new { code, field, @params = parameters, message = Message };
+}

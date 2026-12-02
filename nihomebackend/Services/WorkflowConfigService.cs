@@ -151,8 +151,8 @@ public class WorkflowConfigService(AppDbContext db, ILogger<WorkflowConfigServic
                 "Luồng này chọn một người duyệt cho mỗi bước nên không thêm vai trò cùng duyệt.",
                 "WORKFLOW_CO_APPROVER_NOT_ALLOWED");
         }
-        if (req.Steps.Any(s => RolesOf(s).Any(code => code.Length > 60) ||
-                RolesOf(s).GroupBy(code => code, StringComparer.OrdinalIgnoreCase).Any(g => g.Count() > 1)))
+        // A code that names no role (too long included) is refused below as an unknown role.
+        if (req.Steps.Any(s => RolesOf(s).GroupBy(code => code, StringComparer.OrdinalIgnoreCase).Any(g => g.Count() > 1)))
         {
             throw new WorkflowConfigValidationException(
                 "Mỗi vai trò chỉ có mặt một lần trong một bước. Bỏ vai trò cùng duyệt bị trùng.",
@@ -330,10 +330,8 @@ public class WorkflowConfigService(AppDbContext db, ILogger<WorkflowConfigServic
     private static string Normalize(string value) =>
         (value ?? string.Empty).Trim().ToLowerInvariant();
 
-    /// <summary>The step's role, then its co-approver roles, trimmed, without blanks.</summary>
     private static List<string> RolesOf(WorkflowStepRequest step) =>
-        new[] { step.ApproverRoleCode }.Concat(step.AdditionalApproverRoleCodes ?? [])
-            .Select(code => (code ?? "").Trim()).Where(code => code.Length > 0).ToList();
+        QuoteApprovalChain.StepRoles(step.ApproverRoleCode, step.AdditionalApproverRoleCodes);
 
     private static string SerializeSteps(List<WorkflowStepRequest> steps)
     {

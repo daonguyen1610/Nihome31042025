@@ -29,10 +29,14 @@ public sealed class MaterialRequestApprovalLimitTests(NihomeWebApplicationFactor
             within.GetProperty("requiresBoardApproval").GetBoolean().Should().BeFalse();
             within.GetProperty("approvalLimit").GetDecimal().Should().Be(100_000_000m);
             within.GetProperty("requestedAmount").GetDecimal().Should().Be(50_000_000m);
+            var (pm, bgd) = await WithDbAsync(async db =>
+                (await PendingApprovalFixture.UserIdAsync(db, "PM"), await PendingApprovalFixture.UserIdAsync(db, "BGD")));
+            (await NotifiedAsync(Id(within))).Should().Contain(pm).And.NotContain(bgd, "the PM decides a request within limit A");
             (await DecideAsync("PM", fixture, within)).StatusCode.Should().Be(HttpStatusCode.OK);
 
             var above = await SendRequestAsync(fixture, 150m);
             above.GetProperty("requiresBoardApproval").GetBoolean().Should().BeTrue();
+            (await NotifiedAsync(Id(above))).Should().Contain(bgd).And.NotContain(pm, "BGĐ decides a request above limit A");
             (await PmSeesAsync(Id(above))).Should().BeFalse("only BGĐ decides a request above limit A");
             (await DetailAsync("PM", fixture, Id(above))).GetProperty("canDecide").GetBoolean().Should().BeFalse();
             using (var refused = await DecideAsync("PM", fixture, above))
@@ -168,6 +172,10 @@ public sealed class MaterialRequestApprovalLimitTests(NihomeWebApplicationFactor
         return body.GetProperty("items").EnumerateArray().Any(item =>
             item.GetProperty("source").GetString() == PendingApprovalSources.MaterialRequest && item.GetProperty("id").GetInt32() == id);
     }
+
+    private Task<List<int>> NotifiedAsync(int requestId) => WithDbAsync(db => db.Notifications.AsNoTracking()
+        .Where(item => item.RefEntityId == requestId && item.TemplateCode == "procurement.material-request.submitted")
+        .Select(item => item.UserId).ToListAsync());
 
     private static int Id(JsonElement json) => json.GetProperty("id").GetInt32();
     private static string Version(JsonElement json) => json.GetProperty("rowVersion").GetString()!;

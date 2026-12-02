@@ -620,7 +620,45 @@ public sealed class ProcurementService(
         entity.UpdatedAt = DateTime.UtcNow;
         await CrmConcurrency.SaveChangesAsync(db, ct);
         await NotifyMaterialRequestAsync(entity, userId, MaterialRequestSubmittedTemplate, entity.AssignedProcurementUserId, ct);
+        await NotifyMaterialRequestDecidersAsync(entity, userId, ct);
         return await GetRequestAsync(projectId, id, ct);
+    }
+
+    /// <summary>
+    /// Tells who decides a sent request: the project PM, or every active BGĐ member when it is above
+    /// limit A. The sender and the Procurement user already told are left out.
+    /// </summary>
+    private async Task NotifyMaterialRequestDecidersAsync(MaterialRequest entity, int actorUserId, CancellationToken ct)
+    {
+        var project = await db.OperationalProjects.AsNoTracking()
+            .Where(item => item.Id == entity.OperationalProjectId)
+            .Select(item => new { item.Code, item.ProjectManagerUserId })
+            .SingleAsync(ct);
+        var deciders = entity.RequiresBoardApproval
+            ? await db.Users.AsNoTracking()
+                .Where(user => user.IsActive && user.RoleEntity != null && user.RoleEntity.IsActive
+                    && user.RoleEntity.Code == RbacRoleCodes.BoardOfDirectors)
+                .Select(user => user.Id).ToListAsync(ct)
+            : project.ProjectManagerUserId is int pm ? [pm] : [];
+        var recipients = deciders.Where(id => id != actorUserId && id != entity.AssignedProcurementUserId).Distinct().ToList();
+        if (recipients.Count == 0) return;
+        try
+        {
+            await notifications.NotifyManyFromTemplateAsync(recipients, MaterialRequestSubmittedTemplate,
+                new Dictionary<string, string>
+                {
+                    ["requestCode"] = entity.Code,
+                    ["projectCode"] = project.Code,
+                    ["reason"] = "-",
+                },
+                EntityTypes.MaterialRequest, entity.Id,
+                $"/admin/procurement-control/projects/{entity.OperationalProjectId}/material-requests/{entity.Id}");
+        }
+        catch (Exception exception)
+        {
+            logger.LogWarning(exception,
+                "Material request {MaterialRequestId} was sent but the deciders were not notified.", entity.Id);
+        }
     }
 
     public async Task<MaterialRequestResponse?> DecideMaterialRequestAsync(

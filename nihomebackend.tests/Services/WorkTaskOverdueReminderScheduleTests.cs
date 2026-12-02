@@ -3,28 +3,39 @@ using NihomeBackend.Services;
 namespace nihomebackend.tests.Services;
 
 /// <summary>
-/// QT-08 step 6: an overdue work task is reminded on its first overdue day, then again every
-/// "interval" days (an ADMIN setting). The count restarts when the deadline moves.
+/// QT-08 step 6: reminder n of an overdue work task is due on overdue day 1 + (n - 1) × interval
+/// (an ADMIN setting), counted from the day after the planned end, and never twice on one day.
 /// </summary>
 public sealed class WorkTaskOverdueReminderScheduleTests
 {
-    private static readonly DateOnly Today = new(2026, 12, 10);
+    private static readonly DateOnly FirstOverdueDay = new(2026, 12, 10);
 
     [Fact]
-    public void TheFirstReminderIsDueAtOnce()
+    public void TheFirstReminderIsDueOnTheFirstOverdueDay()
     {
-        Assert.True(WorkTaskOverdueReminderService.IsDue(lastSentOn: null, Today, intervalDays: 3));
+        Assert.True(WorkTaskOverdueReminderService.IsDue(1, FirstOverdueDay, lastSentOn: null, FirstOverdueDay, 3));
+        Assert.False(WorkTaskOverdueReminderService.IsDue(1, FirstOverdueDay, lastSentOn: null, FirstOverdueDay.AddDays(-1), 3));
     }
 
     [Theory]
-    [InlineData(1, -1, true)]
-    [InlineData(1, 0, false)]
-    [InlineData(3, -2, false)]
-    [InlineData(3, -3, true)]
-    [InlineData(3, -5, true)]
-    public void TheNextReminderWaitsForTheInterval(int intervalDays, int lastSentOffsetDays, bool due)
+    [InlineData(2, 1, 1, true)]
+    [InlineData(2, 1, 0, false)]
+    [InlineData(2, 3, 2, false)]
+    [InlineData(2, 3, 3, true)]
+    [InlineData(3, 3, 6, true)]
+    [InlineData(3, 3, 5, false)]
+    public void ReminderNIsDueOnDayOnePlusNMinusOneIntervals(int sequence, int intervalDays, int dayOffset, bool due)
     {
-        Assert.Equal(due, WorkTaskOverdueReminderService.IsDue(Today.AddDays(lastSentOffsetDays), Today, intervalDays));
+        var today = FirstOverdueDay.AddDays(dayOffset);
+        Assert.Equal(due, WorkTaskOverdueReminderService.IsDue(sequence, FirstOverdueDay, FirstOverdueDay, today, intervalDays));
+    }
+
+    [Fact]
+    public void AfterDowntimeOnlyOneLateReminderGoesOutADay()
+    {
+        var today = FirstOverdueDay.AddDays(10);
+        Assert.True(WorkTaskOverdueReminderService.IsDue(2, FirstOverdueDay, FirstOverdueDay, today, 1));
+        Assert.False(WorkTaskOverdueReminderService.IsDue(3, FirstOverdueDay, today, today, 1));
     }
 
     [Theory]
