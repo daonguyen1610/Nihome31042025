@@ -1246,7 +1246,9 @@ không cần quyền quản lý user).
   đồng bên dưới.
 - Hợp đồng bán ra (`Upstream`) chỉ sang Signed từ Approved (ma trận phê duyệt PRD v2 mục 4,
   sheet dòng 8); Draft → Signed trả `400` `CONTRACT_REVIEW_REQUIRED` và không đổi gì.
-  Hợp đồng mua vào (`Downstream`) vẫn Draft → Signed vì được duyệt ở bước chọn NCC.
+  Hợp đồng mua vào (`Downstream`) vẫn Draft → Signed; duyệt theo hạn mức A cho
+  đơn hàng/HĐ mua vào thuộc N-06, chưa làm. Luồng `contracts|sign` seed sẵn chưa có
+  bước `ACCOUNTANT` dù ma trận ghi Kiểm tra: Pháp lý + Kế toán.
   Test tích hợp dùng `ApproveContractReviewAsync`, E2E dùng `approveContractReview`.
 - Signed cần attachment `SignedScan` của chính hợp đồng đó; thiếu trả
   `400` `CONTRACT_SIGNED_SCAN_REQUIRED` và không đổi gì. Attachment Supporting hoặc
