@@ -29,9 +29,9 @@ public sealed class LegalActivationServiceTests : IDisposable
     {
         _construction = AddGroup("CONSTRUCTION");
         _engineering = AddGroup("DESIGN");
-        _pm = AddUser("PROJECT_MANAGER", _construction);
+        _pm = AddUser("PM", _construction);
         _legalLead = AddUser("LEGAL_OFFICER", _construction);
-        _assignee = AddUser("DESIGN_ENGINEER", _engineering);
+        _assignee = AddUser("ARCHITECT", _engineering);
         _customer = new Customer { Name = "NICON Industrial Client", Type = CustomerType.Company };
         _project = new OperationalProject
         {

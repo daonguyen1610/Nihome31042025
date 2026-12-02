@@ -30,7 +30,7 @@ public class ContractReviewServiceTests : IDisposable
         _sut = new ContractReviewService(_db, permissions.Object, _contracts, _notifications.Object,
             NullLogger<ContractReviewService>.Instance);
 
-        var sales = new Role { Code = "SALES", Name = "Sales" };
+        var sales = new Role { Code = "SALE", Name = "Sales" };
         var legal = new Role { Code = "LEGAL_OFFICER", Name = "Legal Officer" };
         ApplicationUser User(string name, Role role) => new()
         {
@@ -153,7 +153,7 @@ public class ContractReviewServiceTests : IDisposable
     {
         await Submit();
         Assert.Contains("Illegal", (await Assert.ThrowsAsync<ContractValidationException>(() =>
-            _contracts.TransitionStatusAsync(_contractId, ContractStatus.Approved, _author, canSeeAll: true))).Message);
+            _contracts.TransitionStatusAsync(_contractId, ContractStatus.Approved, _author, canSeeAll: false))).Message);
         var contract = _db.Contracts.Single();
         Assert.Equal("CONTRACT_REVIEW_LOCKED", await CodeOf(() => _contracts.UpdateAsync(_contractId,
             new UpsertContractRequest
@@ -163,9 +163,9 @@ public class ContractReviewServiceTests : IDisposable
                 Type = contract.Type,
                 Status = ContractStatus.UnderReview,
                 Value = 2m,
-            }, _author, canSeeAll: true, canReassignOwner: false)));
+            }, _author, canSeeAll: false, canReassignOwner: false)));
 
-        var withdrawn = await _contracts.TransitionStatusAsync(_contractId, ContractStatus.Draft, _author, canSeeAll: true);
+        var withdrawn = await _contracts.TransitionStatusAsync(_contractId, ContractStatus.Draft, _author, canSeeAll: false);
 
         Assert.Equal(ContractStatus.Draft, withdrawn!.Status);
         Assert.Empty(withdrawn.ReviewSteps);
