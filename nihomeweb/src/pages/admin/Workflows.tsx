@@ -1033,7 +1033,9 @@ const Workflows = () => {
                                 </SelectTrigger>
                                 <SelectContent>
                                   {activeRoles
-                                    .filter((r) => r.code === code || !stepRoles(step).includes(r.code))
+                                    .filter(
+                                      (r) => r.code === code || !stepRoles(step).includes(r.code),
+                                    )
                                     .map((r) => (
                                       <SelectItem key={r.code} value={r.code}>
                                         {roleLabel(r.code)}
@@ -1079,7 +1081,9 @@ const Workflows = () => {
                           <Plus className="mr-1 h-3.5 w-3.5" />
                           {t("workflow.addCoApprover")}
                         </Button>
-                        <p className="text-xs text-muted-foreground">{t("workflow.coApproverHint")}</p>
+                        <p className="text-xs text-muted-foreground">
+                          {t("workflow.coApproverHint")}
+                        </p>
                       </FieldScope>
                     )}
                     <div className="grid gap-3 sm:grid-cols-2">

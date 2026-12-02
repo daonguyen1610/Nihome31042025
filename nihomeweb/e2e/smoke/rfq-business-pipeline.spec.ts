@@ -210,7 +210,8 @@ for (const outcome of ["Paid", "Rejected", "Cancelled"] as const) {
       await expect(dialog).not.toBeVisible();
       await page.getByRole("button", { name: "Submit", exact: true }).click();
       await expect(page.getByRole("cell", { name: "Submitted", exact: true })).toBeVisible();
-      await loginInBrowserAs(page, TEST_USERS.procurement);
+      // The project PM or BGĐ decides a material request; the PM raised this one, so BGĐ decides it.
+      await loginInBrowserAs(page, TEST_USERS.bgd);
       await page.goto(`${workspace}&tab=requests`);
       await page.getByRole("button", { name: "Approve", exact: true }).click();
       await dialog.getByRole("button", { name: "Approve", exact: true }).click();
