@@ -18,6 +18,8 @@ public class SiteDiaryServiceTests : IDisposable
     private readonly AppDbContext _db;
     private readonly SiteDiaryService _sut;
     private readonly int _userId;
+    // The site commander (_userId) keeps the diary; the PM confirms it.
+    private readonly int _pmId;
     private readonly int _projectId;
     private readonly int _otherProjectId;
 
@@ -36,6 +38,16 @@ public class SiteDiaryServiceTests : IDisposable
             PasswordHash = "x",
         };
         _db.Users.Add(user);
+        var pm = new ApplicationUser
+        {
+            PhoneNumber = "0900000143",
+            FullName = "Diary PM",
+            Email = "diary.pm@example.com",
+            Role = UserRole.USER,
+            IsActive = true,
+            PasswordHash = "x",
+        };
+        _db.Users.Add(pm);
 
         _db.MasterDataOptions.AddRange(
             new MasterDataOption { Category = "diary_weather", Code = "sunny", Name = "Nắng", IsActive = true, SortOrder = 1 },
@@ -64,6 +76,7 @@ public class SiteDiaryServiceTests : IDisposable
         _db.SaveChanges();
 
         _userId = user.Id;
+        _pmId = pm.Id;
         _projectId = project.Id;
         _otherProjectId = other.Id;
     }
@@ -215,17 +228,21 @@ public class SiteDiaryServiceTests : IDisposable
         Assert.Equal("Submitted", s.Status);
         Assert.NotNull(s.SubmittedAt);
 
-        var c = await _sut.ConfirmAsync(d.Id, _userId);
+        // The author does not confirm their own diary.
+        await Assert.ThrowsAsync<SiteDiaryOperationException>(() => _sut.ConfirmAsync(d.Id, _userId));
+
+        var c = await _sut.ConfirmAsync(d.Id, _pmId);
         Assert.Equal("Confirmed", c.Status);
         Assert.NotNull(c.ConfirmedAt);
+        Assert.Equal(_pmId, c.ConfirmedByUserId);
 
         // Confirm again should fail (already Confirmed).
         await Assert.ThrowsAsync<SiteDiaryOperationException>(() =>
-            _sut.ConfirmAsync(d.Id, _userId));
+            _sut.ConfirmAsync(d.Id, _pmId));
 
         // Reopen clears the confirm/submit stamps so a resubmit recaptures
         // the fresh timeline.
-        var r = await _sut.ReopenAsync(d.Id, _userId);
+        var r = await _sut.ReopenAsync(d.Id, _pmId);
         Assert.Equal("Draft", r.Status);
         Assert.Null(r.SubmittedAt);
         Assert.Null(r.ConfirmedAt);
@@ -244,7 +261,7 @@ public class SiteDiaryServiceTests : IDisposable
     {
         var d = await _sut.CreateAsync(Req(), _userId);
         await _sut.SubmitAsync(d.Id, _userId);
-        await _sut.ConfirmAsync(d.Id, _userId);
+        await _sut.ConfirmAsync(d.Id, _pmId);
 
         Assert.True(await _sut.DeleteAsync(d.Id));
         Assert.Null(await _sut.GetAsync(d.Id));

@@ -234,6 +234,12 @@ public class SiteDiaryService(
         {
             throw new SiteDiaryOperationException("Chỉ xác nhận được nhật ký ở trạng thái Đã gửi.");
         }
+        // User guide 4.4: the author of a site record does not approve it, whatever their role.
+        if (callerUserId == entity.CreatedByUserId || callerUserId == entity.SubmittedByUserId)
+        {
+            throw new SiteDiaryOperationException(
+                "Người lập hoặc người gửi nhật ký không tự xác nhận được. Nhờ PM khác hoặc Phòng CM xác nhận.");
+        }
         entity.Status = SiteDiaryStatus.Confirmed;
         entity.ConfirmedAt = DateTime.UtcNow;
         entity.ConfirmedByUserId = callerUserId;

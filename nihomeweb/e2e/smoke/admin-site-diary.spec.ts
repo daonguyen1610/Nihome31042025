@@ -22,7 +22,7 @@ const uid = () => Math.random().toString(36).slice(2, 8);
 const today = new Date().toISOString().slice(0, 10);
 
 test.describe("NIH-142 — Site Diary (real-user flow)", () => {
-  test("Super Admin walks a diary through Draft → Submitted → Confirmed → Reopen", async ({
+  test("the site commander submits a diary; the PM confirms and reopens it", async ({
     page,
     api,
     loginAs,
@@ -31,7 +31,7 @@ test.describe("NIH-142 — Site Diary (real-user flow)", () => {
   }) => {
     test.slow();
 
-    // ---------- 1. Set up a project via API ----------
+    // ---------- 1. Set up a project via API (admin builds the fixture only) ----------
     const token = await loginAs(TEST_USERS.superAdmin);
     const authHeader = { Authorization: `Bearer ${token}` };
 
@@ -46,10 +46,35 @@ test.describe("NIH-142 — Site Diary (real-user flow)", () => {
 
     const operationalProjectId = await getOperationalProjectId(api, authHeader, projectId);
 
-    // ---------- 2. Open the CM review-scope diary for this project ----------
+    // ---------- 2. The site commander (BCH) writes and submits the diary ----------
+    const commander = { Authorization: `Bearer ${await loginAs(TEST_USERS.siteCommander)}` };
+    const workText = `E2E work ${uid()}`;
+    const created = await api.post("/api/site-diaries", {
+      headers: commander,
+      data: {
+        designProjectId: projectId,
+        diaryDate: today,
+        weatherCode: "sunny",
+        workPerformed: workText,
+        headcountLabor: 10,
+        headcountEngineers: 1,
+        headcountSupervisors: 1,
+        headcountSubcontractors: 0,
+      },
+    });
+    expect(created.status(), await created.text()).toBe(201);
+    const diaryId = ((await created.json()) as { id: number }).id;
+    const submitted = await api.post(`/api/site-diaries/${diaryId}/submit`, { headers: commander });
+    expect(submitted.status(), await submitted.text()).toBe(200);
+    // The site commander keeps the diary but does not confirm it.
+    expect(
+      (await api.post(`/api/site-diaries/${diaryId}/confirm`, { headers: commander })).status(),
+    ).toBe(403);
+
+    // ---------- 3. The PM opens the CM review-scope diary for this project ----------
     // The legacy `/admin/construction/diary` route redirects to BCH operations,
     // which has no review actions; diaries are confirmed from CM review scope.
-    await loginInBrowserAs(page, TEST_USERS.superAdmin);
+    await loginInBrowserAs(page, TEST_USERS.pm);
     const diaryListLoaded = page.waitForResponse(
       (r) =>
         r.url().includes("/api/site-diaries") && r.url().includes(`designProjectId=${projectId}`),
@@ -64,44 +89,13 @@ test.describe("NIH-142 — Site Diary (real-user flow)", () => {
     });
     await expect(page.getByTestId("site-diary-page")).toBeVisible();
     await diaryListLoaded;
-
-    // ---------- 3. Create the diary via the dialog ----------
-    await page.getByTestId("diary-new").click();
-    await page.waitForSelector('[data-testid="diary-new-work"]');
-    const workText = `E2E work ${uid()}`;
-    await page.getByTestId("diary-new-work").fill(workText);
-    await Promise.all([
-      page.waitForResponse(
-        (r) =>
-          r.url().endsWith("/api/site-diaries") &&
-          r.request().method() === "POST" &&
-          r.status() === 201,
-      ),
-      // Not forced: the dialog animates in, so a forced click can fire at the
-      // pre-animation coordinates, miss the button and time the POST out.
-      page.getByTestId("diary-new-save").click(),
-    ]);
-    await page.waitForResponse(
-      (r) => r.url().includes("/api/site-diaries?") && r.request().method() === "GET",
-    );
     const row = page.locator('[data-testid^="diary-row-"]').filter({ hasText: workText });
     await expect(row).toBeVisible();
 
-    // ---------- 4. Submit → Confirm → Reopen via the detail sheet ----------
+    // ---------- 4. Confirm → Reopen via the detail sheet ----------
     await row.locator('[data-testid^="diary-view-"]').click();
-    await expect(page.getByTestId("diary-submit")).toBeVisible();
-    await page.getByTestId("diary-submit").click();
     const actionDialog = page.getByRole("alertdialog");
     const confirmAction = actionDialog.getByTestId("diary-action-confirm");
-    await expect(confirmAction).toBeVisible();
-    await Promise.all([
-      page.waitForResponse(
-        (r) => /\/api\/site-diaries\/\d+\/submit$/.test(r.url()) && r.status() === 200,
-      ),
-      confirmAction.click(),
-    ]);
-    await expect(actionDialog).toBeHidden();
-
     await page.getByTestId("diary-confirm").click();
     await expect(confirmAction).toBeVisible();
     await Promise.all([
@@ -112,23 +106,15 @@ test.describe("NIH-142 — Site Diary (real-user flow)", () => {
     ]);
     await expect(actionDialog).toBeHidden();
 
-    // API sanity — status is Confirmed on the row we just walked.
-    await expect
-      .poll(
-        async () => {
-          const list = await api.get(`/api/site-diaries?designProjectId=${projectId}&pageSize=50`, {
-            headers: authHeader,
-          });
-          if (!list.ok()) return "err";
-          const items = (await list.json()).items as Array<{
-            workPerformed: string;
-            status: string;
-          }>;
-          return items.find((i) => i.workPerformed === workText)?.status ?? "missing";
-        },
-        { timeout: 5_000 },
-      )
-      .toBe("Confirmed");
+    const statusOf = async () => {
+      const list = await api.get(`/api/site-diaries?designProjectId=${projectId}&pageSize=50`, {
+        headers: authHeader,
+      });
+      if (!list.ok()) return "err";
+      const items = (await list.json()).items as Array<{ workPerformed: string; status: string }>;
+      return items.find((i) => i.workPerformed === workText)?.status ?? "missing";
+    };
+    await expect.poll(statusOf, { timeout: 5_000 }).toBe("Confirmed");
 
     // Reopen — must appear only for confirm-permission holders.
     await page.getByTestId("diary-reopen").click();
@@ -140,26 +126,7 @@ test.describe("NIH-142 — Site Diary (real-user flow)", () => {
       confirmAction.click(),
     ]);
     await expect(actionDialog).toBeHidden();
-
-    await expect
-      .poll(
-        async () => {
-          const list = await api.get(`/api/site-diaries?designProjectId=${projectId}&pageSize=50`, {
-            headers: authHeader,
-          });
-          if (!list.ok()) return "err";
-          const items = (await list.json()).items as Array<{
-            workPerformed: string;
-            status: string;
-          }>;
-          return items.find((i) => i.workPerformed === workText)?.status ?? "missing";
-        },
-        { timeout: 5_000 },
-      )
-      .toBe("Draft");
-
-    // Silence the linter — `today` is imported for future date-filter tests.
-    expect(today).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    await expect.poll(statusOf, { timeout: 5_000 }).toBe("Draft");
   });
 
   test("SALE role is blocked from Site Diary endpoints", async ({ api, loginAs }) => {

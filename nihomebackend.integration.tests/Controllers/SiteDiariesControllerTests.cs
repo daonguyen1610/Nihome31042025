@@ -56,7 +56,7 @@ public class SiteDiariesControllerTests : IntegrationTestBase
     [Fact]
     public async Task Create_HappyPath_ReturnsDraft()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SUPER_ADMIN"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SITE_COMMANDER"));
         var projectId = await CreateProjectAsync();
 
         var res = await Client.PostAsJsonAsync("/api/site-diaries", new
@@ -80,7 +80,7 @@ public class SiteDiariesControllerTests : IntegrationTestBase
     [Fact]
     public async Task Create_DuplicateDate_IsBadRequest()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SUPER_ADMIN"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SITE_COMMANDER"));
         var projectId = await CreateProjectAsync();
         await CreateDiaryAsync(projectId, "2026-07-02");
 
@@ -101,14 +101,23 @@ public class SiteDiariesControllerTests : IntegrationTestBase
     [Fact]
     public async Task LifecycleFlow_Submit_Confirm_Reopen()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SUPER_ADMIN"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SITE_COMMANDER"));
         var projectId = await CreateProjectAsync();
         var id = await CreateDiaryAsync(projectId, "2026-07-03");
 
         (await Client.PostAsync($"/api/site-diaries/{id}/submit", null))
             .StatusCode.Should().Be(HttpStatusCode.OK);
+        // The site commander keeps the diary but does not confirm it.
         (await Client.PostAsync($"/api/site-diaries/{id}/confirm", null))
-            .StatusCode.Should().Be(HttpStatusCode.OK);
+            .StatusCode.Should().Be(HttpStatusCode.Forbidden);
+
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "PM"));
+        var confirmed = await Client.PostAsync($"/api/site-diaries/{id}/confirm", null);
+        confirmed.StatusCode.Should().Be(HttpStatusCode.OK);
+        var pmId = await WithDbAsync(db => db.Users
+            .Where(user => user.PhoneNumber == TestDataSeeder.BusinessRolePhonesByCode["PM"])
+            .Select(user => user.Id).SingleAsync());
+        (await ReadJsonAsync(confirmed)).GetProperty("confirmedByUserId").GetInt32().Should().Be(pmId);
 
         // Cannot re-confirm.
         (await Client.PostAsync($"/api/site-diaries/{id}/confirm", null))
@@ -124,8 +133,8 @@ public class SiteDiariesControllerTests : IntegrationTestBase
     [Fact]
     public async Task Confirm_AsSalesManager_IsForbidden()
     {
-        // SALES_MANAGER has no construction permissions at all.
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SUPER_ADMIN"));
+        // The head of Kinh doanh has no construction permissions at all.
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SITE_COMMANDER"));
         var projectId = await CreateProjectAsync();
         var id = await CreateDiaryAsync(projectId, "2026-07-04");
         (await Client.PostAsync($"/api/site-diaries/{id}/submit", null)).EnsureSuccessStatusCode();
@@ -136,9 +145,26 @@ public class SiteDiariesControllerTests : IntegrationTestBase
     }
 
     [Fact]
+    public async Task Confirm_ByTheDiaryAuthor_IsRefused()
+    {
+        // User guide 4.4: the author of a site record does not approve it, even with a role
+        // that may approve. A PM who wrote the diary has another PM or the CM confirm it.
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "PM"));
+        var projectId = await CreateProjectAsync();
+        var id = await CreateDiaryAsync(projectId, "2026-07-06");
+        (await Client.PostAsync($"/api/site-diaries/{id}/submit", null)).EnsureSuccessStatusCode();
+
+        var response = await Client.PostAsync($"/api/site-diaries/{id}/confirm", null);
+
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await ReadJsonAsync(await Client.GetAsync($"/api/site-diaries/{id}")))
+            .GetProperty("status").GetString().Should().Be("Submitted");
+    }
+
+    [Fact]
     public async Task Update_AfterSubmit_IsBadRequest()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SUPER_ADMIN"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SITE_COMMANDER"));
         var projectId = await CreateProjectAsync();
         var id = await CreateDiaryAsync(projectId, "2026-07-05");
         (await Client.PostAsync($"/api/site-diaries/{id}/submit", null)).EnsureSuccessStatusCode();
@@ -159,14 +185,16 @@ public class SiteDiariesControllerTests : IntegrationTestBase
     [Fact]
     public async Task Delete_RemovesDiariesInEveryStatus()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SUPER_ADMIN"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SITE_COMMANDER"));
         var projectId = await CreateProjectAsync();
         var draftId = await CreateDiaryAsync(projectId, "2026-07-15");
         var submittedId = await CreateDiaryAsync(projectId, "2026-07-16");
         var confirmedId = await CreateDiaryAsync(projectId, "2026-07-17");
         (await Client.PostAsync($"/api/site-diaries/{submittedId}/submit", null)).EnsureSuccessStatusCode();
         (await Client.PostAsync($"/api/site-diaries/{confirmedId}/submit", null)).EnsureSuccessStatusCode();
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "PM"));
         (await Client.PostAsync($"/api/site-diaries/{confirmedId}/confirm", null)).EnsureSuccessStatusCode();
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SITE_COMMANDER"));
 
         (await Client.DeleteAsync($"/api/site-diaries/{draftId}")).StatusCode.Should().Be(HttpStatusCode.NoContent);
         (await Client.GetAsync($"/api/site-diaries/{draftId}")).StatusCode.Should().Be(HttpStatusCode.NotFound);
@@ -206,33 +234,34 @@ public class SiteDiariesControllerTests : IntegrationTestBase
 
     // -------- helpers --------
 
+    // The project is a fixture, not the flow under test: it is written straight to the database,
+    // with the PM as its project manager.
     private async Task<int> CreateProjectAsync()
     {
         var customerId = await FirstCustomerIdAsync();
-        var operationalProjectId = await CreateOperationalProjectAsync(customerId);
-        var res = await Client.PostAsJsonAsync("/api/design-projects", new
-        {
-            name = $"Diary fixture {Guid.NewGuid():N}",
-            customerId,
-            operationalProjectId,
-        });
-        res.EnsureSuccessStatusCode();
-        return (await ReadJsonAsync(res)).GetProperty("id").GetInt32();
-    }
-
-    private async Task<int> CreateOperationalProjectAsync(int customerId)
-    {
         return await WithDbAsync<int>(async db =>
         {
+            var pmId = await db.Users
+                .Where(user => user.PhoneNumber == TestDataSeeder.BusinessRolePhonesByCode["PM"])
+                .Select(user => user.Id).SingleAsync();
             var project = new OperationalProject
             {
                 Code = $"PJ-DIARY-{Guid.NewGuid():N}"[..40],
                 Name = "Site diary integration fixture",
                 CustomerId = customerId,
+                ProjectManagerUserId = pmId,
             };
-            db.OperationalProjects.Add(project);
+            var design = new DesignProject
+            {
+                ProjectCode = $"DP-DIARY-{Guid.NewGuid():N}"[..30],
+                Name = $"Diary fixture {Guid.NewGuid():N}",
+                CustomerId = customerId,
+                OperationalProject = project,
+                ProjectManagerUserId = pmId,
+            };
+            db.DesignProjects.Add(design);
             await db.SaveChangesAsync();
-            return project.Id;
+            return design.Id;
         });
     }
 

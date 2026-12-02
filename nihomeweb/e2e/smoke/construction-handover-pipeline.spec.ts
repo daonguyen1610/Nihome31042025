@@ -4,8 +4,9 @@ import { test, expect, TEST_USERS } from "../fixtures/auth";
 import { createOwnCustomer } from "../fixtures/designProjects";
 import { personOption } from "../fixtures/people";
 
-// APIs provision only customer, project and team foundations. All construction
-// records, evidence uploads, approvals and handover transitions use the browser.
+// APIs provision customer, project and team foundations, and the site commander's diary.
+// The PM's and Design's construction records, evidence uploads, approvals and handover
+// transitions use the browser.
 test("PM and Design deliver completed site works and a verified dossier to the client", async ({
   page,
   api,
@@ -109,21 +110,32 @@ test("PM and Design deliver completed site works and a verified dossier to the c
     );
     expect(completed.status).toBe("Completed");
 
-    // Diaries are confirmed from the CM review scope; the BCH portal only
-    // submits them.
+    // The site commander keeps and submits the diary (BCH); the PM confirms it from the CM
+    // review scope. The author of a site record does not confirm it (user guide 4.4).
+    const commander = {
+      Authorization: `Bearer ${await loginAs(TEST_USERS.siteCommander)}`,
+    };
+    const created = await api.post("/api/site-diaries", {
+      headers: commander,
+      data: {
+        designProjectId: projectId,
+        diaryDate: new Date().toISOString().slice(0, 10),
+        weatherCode: "sunny",
+        workPerformed: `Installed fire-water pipework for ${taskName}; flange seal requires retest.`,
+        headcountLabor: 12,
+        headcountEngineers: 1,
+        headcountSupervisors: 1,
+        headcountSubcontractors: 0,
+      },
+    });
+    expect(created.status(), await created.text()).toBe(201);
+    const diary = (await created.json()) as { id: number };
+    const submitted = await api.post(`/api/site-diaries/${diary.id}/submit`, {
+      headers: commander,
+    });
+    expect(submitted.status(), await submitted.text()).toBe(200);
     await openProjectPage("cm/schedule?tab=diary");
-    await page.getByTestId("diary-new").click();
-    await page
-      .getByTestId("diary-new-work")
-      .fill(`Installed fire-water pipework for ${taskName}; flange seal requires retest.`);
-    const diary = await mutate(
-      "/api/site-diaries",
-      "POST",
-      () => page.getByTestId("diary-new-save").click(),
-      201,
-    );
     await page.getByTestId(`diary-row-${diary.id}`).getByTestId(`diary-view-${diary.id}`).click();
-    await confirmAction("diary", "submit", `/api/site-diaries/${diary.id}/submit`);
     await confirmAction("diary", "confirm", `/api/site-diaries/${diary.id}/confirm`);
     await expect(page.getByTestId("diary-reopen")).toBeVisible();
   });
