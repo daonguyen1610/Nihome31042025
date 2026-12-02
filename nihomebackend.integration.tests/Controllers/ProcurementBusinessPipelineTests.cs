@@ -89,11 +89,14 @@ public sealed class ProcurementBusinessPipelineTests : IntegrationTestBase
             new { }, rowVersion: boqDraft.GetProperty("rowVersion").GetString());
         boqSubmitted.StatusCode.Should().Be(HttpStatusCode.OK, await boqSubmitted.Content.ReadAsStringAsync());
         var submittedBoq = await ReadJsonAsync(boqSubmitted);
+        // BGĐ decides the BOQ the Super Admin prepared here.
+        await LoginAsRoleAsync("BGD");
         var boqApproved = await SendAsync(HttpMethod.Post,
             $"/api/operational-projects/{context.ProjectId}/procurement/boq-revisions/{boqId}/decision",
             new { approved = true }, rowVersion: submittedBoq.GetProperty("rowVersion").GetString());
         boqApproved.StatusCode.Should().Be(HttpStatusCode.OK, await boqApproved.Content.ReadAsStringAsync());
         (await ReadJsonAsync(boqApproved)).GetProperty("status").GetString().Should().Be("Approved");
+        await LoginAsRoleAsync("SUPER_ADMIN");
 
         var contractCreated = await SendAsync(HttpMethod.Post, "/api/contracts", new
         {
@@ -155,7 +158,11 @@ public sealed class ProcurementBusinessPipelineTests : IntegrationTestBase
         requestSubmitted.StatusCode.Should().Be(HttpStatusCode.OK, await requestSubmitted.Content.ReadAsStringAsync());
         var submittedRequest = await ReadJsonAsync(requestSubmitted);
 
-        await LoginAsRoleAsync("PROCUREMENT");
+        // The PM raised the request, so BGĐ approves it; Cung ứng carries it out.
+        await LoginAsRoleAsync("BGD");
+        var boardUserId = await WithDbAsync(db => db.Users.AsNoTracking()
+            .Where(user => user.PhoneNumber == TestDataSeeder.BusinessRolePhonesByCode["BGD"])
+            .Select(user => user.Id).SingleAsync());
         var requestApproved = await SendAsync(HttpMethod.Post,
             $"/api/operational-projects/{context.ProjectId}/procurement/material-requests/{requestId}/decision",
             new { approved = true }, rowVersion: submittedRequest.GetProperty("rowVersion").GetString());
@@ -165,6 +172,7 @@ public sealed class ProcurementBusinessPipelineTests : IntegrationTestBase
             item.UserId == context.ProjectManagerUserId &&
             item.TemplateCode == "procurement.material-request.approved" &&
             item.RefEntityId == requestId))).Should().BeTrue();
+        await LoginAsRoleAsync("PROCUREMENT");
 
         await LoginAsRoleAsync("WAREHOUSE");
         var receiptKey = Guid.NewGuid().ToString();
@@ -321,7 +329,7 @@ public sealed class ProcurementBusinessPipelineTests : IntegrationTestBase
         await WaitForAuditAsync([
             ("proc.boq.create", "ProjectBoqRevision", boqId, context.SuperAdminUserId),
             ("proc.material-request.create", "MaterialRequest", requestId, context.ProjectManagerUserId),
-            ("proc.material-request.decision", "MaterialRequest", requestId, context.ProcurementUserId),
+            ("proc.material-request.decision", "MaterialRequest", requestId, boardUserId),
             ("proc.contract-line.create", "ContractLine", contractLineId, context.ProcurementUserId),
             ("proc.receipt.create", "WarehouseReceipt", receiptId, context.WarehouseUserId),
             ("proc.receipt.post", "WarehouseReceipt", receiptId, context.WarehouseUserId),

@@ -112,19 +112,20 @@ public sealed class PendingApprovalService(AppDbContext db, IPermissionService p
             .Where(item => ApprovalDecisionRules.ContractReviewTurnOf(true, item.Contract.ReviewStepIndex, item.Steps,
                 item.Contract.ReviewSubmittedByUserId, item.Contract.OwnerUserId, userId) == ContractReviewTurn.Yours)
             .ToList();
+        var current = mine.Select(item => (item.Contract, Step: item.Steps[item.Contract.ReviewStepIndex!.Value])).ToList();
         var canDecide = await QuoteApprovalChain.CanDecideAsync(db, permissions,
-            mine.Select(item => (userId, item.Steps[item.Contract.ReviewStepIndex!.Value].RoleCode)).Distinct().ToList(),
+            current.Select(item => (userId, item.Step.RoleCode)).Distinct().ToList(),
             ContractReviewService.ReviewPermissions, ct);
-        return mine
-            .Where(item => canDecide.Contains((userId, item.Steps[item.Contract.ReviewStepIndex!.Value].RoleCode)))
+        return current
+            .Where(item => canDecide.Contains((userId, item.Step.RoleCode)))
             .Select(item => new Entry(new PendingApprovalItemResponse
             {
                 Source = PendingApprovalSources.ContractReview,
                 Id = item.Contract.Id,
                 Code = item.Contract.ContractNumber,
                 Title = item.Contract.Title,
-                SubmittedAt = item.Steps[item.Contract.ReviewStepIndex!.Value].StartedAt,
-                StepName = item.Steps[item.Contract.ReviewStepIndex!.Value].Name,
+                SubmittedAt = item.Step.StartedAt,
+                StepName = item.Step.Name,
                 LinkUrl = $"/admin/contracts/{item.Contract.Id}",
             }, item.Contract.ReviewSubmittedByUserId)).ToList();
     }
@@ -150,13 +151,22 @@ public sealed class PendingApprovalService(AppDbContext db, IPermissionService p
                 tender.PreparerUserId,
             }).ToListAsync(ct);
         var entries = new List<Entry>();
+        // The stage's approver role and whether the caller holds it are the same for every tender in
+        // that stage, so each is read once per stage or role, not once per tender. The sender and
+        // preparer are already excluded by the rule above.
+        var roleByStage = new Dictionary<TenderStage, string?>();
+        var holdsRole = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
         foreach (var tender in waiting)
         {
             if (!ApprovalDecisionRules.TenderStageApproverMayApprove(
                     tender.StageApproverUserId, tender.StageRequestedByUserId, tender.PreparerUserId, userId)) continue;
-            var roleCode = await TenderStageFlow.ApproverRoleAsync(db, tender.Stage, ct);
-            if (roleCode is null || !await TenderService.StageApproverCandidates(db, roleCode, tender.StageRequestedByUserId ?? 0,
-                    tender.PreparerUserId).AnyAsync(user => user.Id == userId, ct)) continue;
+            if (!roleByStage.TryGetValue(tender.Stage, out var roleCode))
+                roleByStage[tender.Stage] = roleCode = await TenderStageFlow.ApproverRoleAsync(db, tender.Stage, ct);
+            if (roleCode is null) continue;
+            if (!holdsRole.TryGetValue(roleCode, out var holds))
+                holdsRole[roleCode] = holds = await TenderService.StageApproverCandidates(db, roleCode, 0, null)
+                    .AnyAsync(user => user.Id == userId, ct);
+            if (!holds) continue;
             entries.Add(new Entry(new PendingApprovalItemResponse
             {
                 Source = PendingApprovalSources.TenderStage,
@@ -165,7 +175,7 @@ public sealed class PendingApprovalService(AppDbContext db, IPermissionService p
                 Title = tender.Name,
                 ProjectCode = tender.ProjectCode,
                 SubmittedAt = tender.StageRequestedAt,
-                StepName = TenderStageFlow.Label(tender.Stage),
+                StepNameKey = $"tenders.stage.{tender.Stage}",
                 LinkUrl = $"/admin/tenders/{tender.Id}",
             }, tender.StageRequestedByUserId));
         }
@@ -180,7 +190,7 @@ public sealed class PendingApprovalService(AppDbContext db, IPermissionService p
     {
         if (!await permissions.HasAsync(userId, "crm.contracts.view.all", ct)) return [];
         var waiting = await db.ContractAppendices.AsNoTracking()
-            .Where(appendix => appendix.Status == ContractAppendixStatus.Submitted && appendix.SubmittedByUserId != userId)
+            .Where(appendix => appendix.Status == ContractAppendixStatus.Submitted)
             .Select(appendix => new
             {
                 appendix.Id,
@@ -191,15 +201,16 @@ public sealed class PendingApprovalService(AppDbContext db, IPermissionService p
                 appendix.SubmittedAt,
                 appendix.SubmittedByUserId,
             }).ToListAsync(ct);
-        return waiting.Select(appendix => new Entry(new PendingApprovalItemResponse
-        {
-            Source = PendingApprovalSources.ContractAppendix,
-            Id = appendix.Id,
-            Code = $"{appendix.ContractNumber} · VO{appendix.VoNumber}",
-            Title = appendix.Title,
-            SubmittedAt = appendix.SubmittedAt,
-            LinkUrl = $"/admin/contracts/{appendix.ContractId}",
-        }, appendix.SubmittedByUserId)).ToList();
+        return waiting.Where(appendix => ApprovalDecisionRules.ContractAppendixMayBeDecidedBy(appendix.SubmittedByUserId, userId))
+            .Select(appendix => new Entry(new PendingApprovalItemResponse
+            {
+                Source = PendingApprovalSources.ContractAppendix,
+                Id = appendix.Id,
+                Code = $"{appendix.ContractNumber} · VO{appendix.VoNumber}",
+                Title = appendix.Title,
+                SubmittedAt = appendix.SubmittedAt,
+                LinkUrl = $"/admin/contracts/{appendix.ContractId}",
+            }, appendix.SubmittedByUserId)).ToList();
     }
 
     // Work package records are decided with the work.packages.verify right (checked by the caller of these methods)
@@ -328,16 +339,12 @@ public sealed class PendingApprovalService(AppDbContext db, IPermissionService p
                 task.WbsCode,
                 task.AssigneeUserId,
                 task.CompletedAt,
-                task.KpiDefinitionId,
-                task.WorkPackage.Kind,
-                task.WorkPackage.Purpose,
-                task.WorkPackage.SourceTenderId,
                 PackageCode = task.WorkPackage.Code,
                 ProjectCode = task.WorkPackage.OperationalProject != null ? task.WorkPackage.OperationalProject.Code : null,
             }).ToListAsync(ct);
+        // The confirmer here is never the assignee, so every one of these tasks waits for confirmation
+        // (DepartmentWorkPackageService.RequiresConfirmation).
         return waiting
-            .Where(task => DepartmentWorkPackageService.RequiresIndependentVerification(
-                new DepartmentWorkPackage { Kind = task.Kind, Purpose = task.Purpose, SourceTenderId = task.SourceTenderId }, task.KpiDefinitionId))
             .Select(task => new Entry(new PendingApprovalItemResponse
             {
                 Source = PendingApprovalSources.TaskConfirmation,
@@ -351,13 +358,14 @@ public sealed class PendingApprovalService(AppDbContext db, IPermissionService p
             }, task.AssigneeUserId)).ToList();
     }
 
-    /// <summary>BOQ revision of a project (not of a work package): the project's PM, with the BOQ approve right.</summary>
+    /// <summary>BOQ revision of a project (not of a work package): the project's PM or a member of BGĐ, with the BOQ approve right, never its author.</summary>
     private async Task<List<Entry>> BoqRevisionsAsync(int userId, CancellationToken ct)
     {
         if (!await permissions.HasAsync(userId, "proc.boq.approve", ct)) return [];
+        var board = await ApprovalDecisionRules.IsBoardMemberAsync(db, userId, ct);
         var waiting = await db.ProjectBoqRevisions.AsNoTracking()
             .Where(revision => revision.Status == ProjectBoqRevisionStatus.Submitted && revision.SourceWorkPackageId == null
-                && revision.OperationalProject.ProjectManagerUserId == userId)
+                && (board || revision.OperationalProject.ProjectManagerUserId == userId))
             .Select(revision => new
             {
                 revision.Id,
@@ -370,7 +378,8 @@ public sealed class PendingApprovalService(AppDbContext db, IPermissionService p
                 revision.PreparedByUserId,
             }).ToListAsync(ct);
         return waiting
-            .Where(revision => ApprovalDecisionRules.ProjectManagerMayDecide(revision.ProjectManagerUserId, revision.PreparedByUserId, userId))
+            .Where(revision => ApprovalDecisionRules.ProjectRecordDecisionBlockOf(revision.ProjectManagerUserId, board,
+                revision.PreparedByUserId, userId) == ProjectRecordDecisionBlock.None)
             .Select(revision => new Entry(new PendingApprovalItemResponse
             {
                 Source = PendingApprovalSources.BoqRevision,
@@ -383,13 +392,14 @@ public sealed class PendingApprovalService(AppDbContext db, IPermissionService p
             }, revision.PreparedByUserId)).ToList();
     }
 
-    /// <summary>Material request: the project's PM, with the material request approve right.</summary>
+    /// <summary>Material request: the project's PM or a member of BGĐ, with the approve right, never its author.</summary>
     private async Task<List<Entry>> MaterialRequestsAsync(int userId, CancellationToken ct)
     {
         if (!await permissions.HasAsync(userId, "proc.material-requests.approve", ct)) return [];
+        var board = await ApprovalDecisionRules.IsBoardMemberAsync(db, userId, ct);
         var waiting = await db.MaterialRequests.AsNoTracking()
             .Where(request => request.Status == MaterialRequestStatus.Submitted
-                && request.OperationalProject.ProjectManagerUserId == userId)
+                && (board || request.OperationalProject.ProjectManagerUserId == userId))
             .Select(request => new
             {
                 request.Id,
@@ -402,7 +412,8 @@ public sealed class PendingApprovalService(AppDbContext db, IPermissionService p
                 request.SiteRequesterUserId,
             }).ToListAsync(ct);
         return waiting
-            .Where(request => ApprovalDecisionRules.ProjectManagerMayDecide(request.ProjectManagerUserId, request.SiteRequesterUserId, userId))
+            .Where(request => ApprovalDecisionRules.ProjectRecordDecisionBlockOf(request.ProjectManagerUserId, board,
+                request.SiteRequesterUserId, userId) == ProjectRecordDecisionBlock.None)
             .Select(request => new Entry(new PendingApprovalItemResponse
             {
                 Source = PendingApprovalSources.MaterialRequest,
@@ -571,14 +582,19 @@ public sealed class PendingApprovalService(AppDbContext db, IPermissionService p
                 revision.SubmittedByUserId,
             }).ToListAsync(ct);
         var entries = new List<Entry>();
+        // Whether the caller may approve depends on the project, not the revision: one check per project.
+        var eligibleByProject = new Dictionary<int, bool>();
         foreach (var revision in waiting)
         {
-            if (!await ProjectScheduleService.IsEligibleApproverAsync(db, revision.OperationalProjectId, userId, ct)) continue;
+            if (!eligibleByProject.TryGetValue(revision.OperationalProjectId, out var eligible))
+                eligibleByProject[revision.OperationalProjectId] = eligible =
+                    await ProjectScheduleService.IsEligibleApproverAsync(db, revision.OperationalProjectId, userId, ct);
+            if (!eligible) continue;
             entries.Add(new Entry(new PendingApprovalItemResponse
             {
                 Source = PendingApprovalSources.ProjectSchedule,
                 Id = revision.Id,
-                Code = $"TD v{revision.Version}",
+                Code = $"v{revision.Version}",
                 Title = revision.ProjectName,
                 ProjectCode = revision.ProjectCode,
                 SubmittedAt = revision.SubmittedAt,

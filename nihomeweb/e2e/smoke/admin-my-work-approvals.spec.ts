@@ -66,10 +66,10 @@ test("an empty list says nothing is waiting", async ({ page, loginInBrowserAs })
 
 test("a failed load shows the error and retries", async ({ page, loginInBrowserAs }) => {
   await page.addInitScript(() => localStorage.setItem("nicon_lang", "vi"));
-  let calls = 0;
+  // The server fails until the person presses Thử lại, however often the page loads the list.
+  let retried = false;
   await page.route("**/api/my-work/approvals", async (route) => {
-    calls += 1;
-    if (calls === 1) await route.fulfill({ status: 500, json: { message: "Lỗi máy chủ" } });
+    if (!retried) await route.fulfill({ status: 500, json: { message: "Lỗi máy chủ" } });
     else await route.fulfill({ json: { items: [] } });
   });
   await loginInBrowserAs(page, TEST_USERS.pm);
@@ -77,6 +77,7 @@ test("a failed load shows the error and retries", async ({ page, loginInBrowserA
 
   await page.getByRole("tab", { name: /Chờ tôi duyệt/ }).click();
   await expect(page.getByRole("alert")).toBeVisible();
+  retried = true;
   await page.getByRole("button", { name: "Thử lại" }).click();
 
   await expect(page.getByText("Hiện không có hồ sơ nào chờ bạn duyệt.")).toBeVisible();

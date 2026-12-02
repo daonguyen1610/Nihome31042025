@@ -60,6 +60,9 @@ const CODED_ERRORS: Record<string, string> = {
   WORKFLOW_STEP_DEPARTMENT_INVALID: "workflow.error.stepDepartment",
   WORKFLOW_TOO_MANY_STEPS: "workflow.error.tooManySteps",
   MY_WORK_DUE_SOON_DAYS_INVALID: "myWork.error.dueSoonInvalid",
+  PROJECT_RECORD_AUTHOR_CANNOT_DECIDE: "procurement.error.authorCannotDecide",
+  PROJECT_RECORD_PM_OR_BOARD_ONLY: "procurement.error.pmOrBoardOnly",
+  CONTRACT_APPENDIX_SUBMITTER_CANNOT_DECIDE: "contracts.error.appendixSubmitterCannotDecide",
 };
 
 /** The localized message for a coded business error, or null when the code is not one of them. */

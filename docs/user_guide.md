@@ -328,9 +328,9 @@ Hồ sơ chuyên môn của Thiết kế và Thi công vẫn làm ở màn hình
 
 1. Bắt đầu nhóm (chuyển **Đang thực hiện**) trước khi giao người cập nhật tiến độ.
 2. Người được giao nhận thông báo có liên kết tới công việc. Thành viên của phòng phụ trách hoặc PM dự án cũng có thể cập nhật tiến độ 1–99%, hoàn thành, hủy, mở lại hoặc xóa công việc trong phạm vi được giao. Công việc có tiền nhiệm chỉ bắt đầu được khi mọi tiền nhiệm đã xong.
-3. Công việc theo dự án chuyển **Chờ xác nhận**. Người xác nhận xác nhận, hoặc trả về **Đang thực hiện** kèm lý do. Công việc nội bộ không có KPI thì không cần xác nhận.
+3. Công việc giao cho người khác chuyển **Chờ xác nhận** khi hoàn thành, dù là việc dự án hay việc nội bộ. Người giao (người duyệt của công việc, nếu không có thì người phụ trách nhóm) xác nhận, hoặc trả về **Đang thực hiện** kèm lý do. Người được giao không tự xác nhận việc của mình. Việc nội bộ mà người phụ trách tự giao cho chính mình thì hoàn thành là xong. Việc nội bộ đã hoàn thành trước khi có luật này được tính là đã xác nhận.
 4. Chỉ công việc có KPI đạt trạng thái đã xác nhận mới được tính KPI.
-5. Đóng nhóm theo dự án khi mọi công việc đã được xác nhận.
+5. Đóng nhóm khi mọi công việc đã được xác nhận, trừ việc người phụ trách tự giao cho mình.
 
 | Trạng thái công việc | Ý nghĩa |
 |---|---|
@@ -355,7 +355,7 @@ Nhóm công việc đi theo **Dự kiến → Đang thực hiện → Hoàn thà
 - Tab **Cần chú ý**: Quá hạn, Hôm nay (đang trong thời gian kế hoạch), Sắp đến hạn (trong số ngày tới do Quản trị viên đặt ở **Cài đặt** (`/admin/settings`), mục "Báo sắp đến hạn trong Việc của tôi"; từ 1 đến 90 ngày, mặc định 3), Việc ưu tiên (người giao đánh dấu, hoặc việc thiết kế trên đường găng) và toàn bộ việc đang thực hiện. Chỉ tính việc chưa xong; ngày "hôm nay" theo múi giờ hiển thị trong Cài đặt.
 - Tab **Chờ tôi duyệt** (kèm số hồ sơ): mọi hồ sơ đang chờ chính bạn quyết định ngay lúc này, gom theo loại: báo giá, xem xét hợp đồng, phụ lục hợp đồng, chuyển bước gói thầu, giá đầu vào, rà soát của Tài chính và Kế toán, BOQ, yêu cầu vật tư, phát sinh (kiểm tra và phê duyệt), tiến độ thi công và tiến độ tổng thể, đầu việc thiết kế và hồ sơ thiết kế cần góp ý. Việc đã hoàn thành chờ bạn xác nhận cũng nằm ở đây, dưới nhóm **Chờ tôi xác nhận**. Mỗi dòng cho biết mã, dự án, bước đang chờ, người gửi và ngày gửi; bấm vào dòng để mở hồ sơ rồi quyết định ở đó. Hồ sơ do chính bạn lập không hiện ở đây, và hồ sơ biến mất khỏi danh sách ngay khi đã có quyết định. Chưa có ở tab này: biên bản nghiệm thu, nhật ký công trường, giấy phép, đề nghị thanh toán, hồ sơ hoàn công, bản vẽ thi công.
 - Tab **Kế hoạch**: chọn Ngày/Tuần (thứ Hai–Chủ nhật)/Tháng/Năm và một ngày trong kỳ để xem mọi việc có thời gian kế hoạch giao với kỳ đó, kể cả việc đã xong.
-- Tab **Bảng**: cùng cách chọn kỳ, mặc định là tháng hiện tại. Việc chia bốn cột **Mới**, **Đang làm**, **Chờ xác nhận** và **Xong**. Để chuyển thẻ, bấm nút chuyển cột trên thẻ (dùng được bằng bàn phím) hoặc kéo thẻ sang cột khác. Người làm đưa việc sang Đang làm rồi báo xong. Việc theo dự án và việc có KPI nằm ở Chờ xác nhận đến khi người xác nhận chuyển sang Xong. Việc nội bộ không có KPI không cần xác nhận nên báo xong là vào cột Xong. Không chuyển được thẻ về Mới. Khi máy chủ từ chối, lý do hiện ngay trên bảng và thẻ giữ nguyên cột. Đầu việc tiến độ thiết kế chỉ để xem, cập nhật tại hồ sơ thiết kế.
+- Tab **Bảng**: cùng cách chọn kỳ, mặc định là tháng hiện tại. Việc chia bốn cột **Mới**, **Đang làm**, **Chờ xác nhận** và **Xong**. Để chuyển thẻ, bấm nút chuyển cột trên thẻ (dùng được bằng bàn phím) hoặc kéo thẻ sang cột khác. Người làm đưa việc sang Đang làm rồi báo xong. Việc giao cho người khác nằm ở Chờ xác nhận đến khi người giao chuyển sang Xong. Việc bạn tự giao cho mình không cần xác nhận nên báo xong là vào cột Xong. Không chuyển được thẻ về Mới. Khi máy chủ từ chối, lý do hiện ngay trên bảng và thẻ giữ nguyên cột. Đầu việc tiến độ thiết kế chỉ để xem, cập nhật tại hồ sơ thiết kế.
 
 **Báo cáo ngày** (CV-02, theo mẫu QLNS-M05). Mỗi người mở **Báo cáo ngày**, hệ thống điền sẵn việc được giao đang thực hiện, đang trong kế hoạch hôm nay hoặc quá hạn, kèm % hiện tại. Sửa %, ghi chú, thêm/xóa dòng, nhập đề xuất và **kế hoạch ngày mai** (bắt buộc) rồi **Gửi báo cáo**. Chỉ báo cáo cho ngày hôm nay; gửi lại sẽ thay báo cáo cũ cho đến khi trưởng bộ phận nhận xét. Báo cáo không tự thay đổi tiến độ công việc — cập nhật tiến độ vẫn làm trên công việc. Trưởng bộ phận (thành viên của phòng có quyền **Xem và nhận xét báo cáo ngày của phòng**; mặc định cấp cho Sales Manager, Design Manager, Design Lead, PM và Head of Procurement, quản trị viên đổi được trong phân quyền vai trò) thấy mục **Báo cáo của phòng**: chọn ngày, xem báo cáo, danh sách người chưa gửi và gửi nhận xét. Người có quyền xem mọi nhóm công việc chọn được phòng ban bất kỳ. Không ai tự nhận xét báo cáo của chính mình.
 
@@ -419,7 +419,7 @@ Người duyệt phải khác người lập. Chào giá đã được báo giá
 
 Với mọi mẫu, đơn giá lưu là tổng các cột đơn giá thành phần; thành tiền lấy theo cột tổng/thành tiền của mẫu.
 
-**BOQ hợp đồng.** Khi trúng thầu và hợp đồng đầu ra đã ký, PM (hoặc BGĐ) mở BOQ dự thầu đã duyệt mới nhất, chọn **Chuyển thành BOQ hợp đồng**, chọn hợp đồng đã ký rồi xác nhận. Bản này giữ nguyên file và dòng, không tạo file mới, và từ đó là hạn mức cho yêu cầu vật tư, RFQ và kho. Mỗi dự án chỉ chuyển một lần. Khi BOQ hợp đồng khác BOQ dự thầu, hoặc có thay đổi sau hợp đồng, Cung ứng/QS chọn **Upload BOQ hợp đồng** ở mục BOQ của trang Dự án, chọn hợp đồng đã ký và file đã điền. Hệ thống tạo phiên bản Nháp; Cung ứng/QS **Gửi duyệt** ở trang chi tiết BOQ, PM **Duyệt**. Việc Cung ứng kiểm soát BOQ đã ký sau hợp đồng là bước riêng, không thay cho báo giá đầu vào.
+**BOQ hợp đồng.** Khi trúng thầu và hợp đồng đầu ra đã ký, PM (hoặc BGĐ) mở BOQ dự thầu đã duyệt mới nhất, chọn **Chuyển thành BOQ hợp đồng**, chọn hợp đồng đã ký rồi xác nhận. Bản này giữ nguyên file và dòng, không tạo file mới, và từ đó là hạn mức cho yêu cầu vật tư, RFQ và kho. Mỗi dự án chỉ chuyển một lần. Khi BOQ hợp đồng khác BOQ dự thầu, hoặc có thay đổi sau hợp đồng, Cung ứng/QS chọn **Upload BOQ hợp đồng** ở mục BOQ của trang Dự án, chọn hợp đồng đã ký và file đã điền. Hệ thống tạo phiên bản Nháp; Cung ứng/QS **Gửi duyệt** ở trang chi tiết BOQ, PM của dự án hoặc BGĐ **Duyệt**. Người lập BOQ không tự duyệt, kể cả khi người đó là PM. Việc Cung ứng kiểm soát BOQ đã ký sau hợp đồng là bước riêng, không thay cho báo giá đầu vào.
 
 **Tài chính rà soát thương mại.** Sau khi Kinh doanh duyệt báo giá, Tài chính rà soát điều kiện hợp đồng, bảo lãnh và điều khoản thanh toán: đánh dấu checklist, ghi nhận xét, rồi một người khác duyệt độc lập.
 
@@ -1067,7 +1067,7 @@ Mở **Kiểm soát cung ứng**, chọn dự án, tab **Yêu cầu vật tư**.
 | Trạng thái | Ý nghĩa |
 |---|---|
 | Nháp | Người yêu cầu sửa được; lỗi không làm mất dữ liệu đã nhập |
-| Đã trình | Chờ duyệt; khóa sửa |
+| Đã trình | Chờ PM của dự án hoặc BGĐ duyệt; khóa sửa. Người yêu cầu không tự duyệt; Cung ứng và Admin không duyệt yêu cầu vật tư |
 | Đã duyệt / Từ chối | Đã quyết định; khóa sửa |
 | Đáp ứng một phần / Đã đáp ứng | Theo hàng đã nhận |
 | Đã huỷ | Hủy kèm lý do (từ trạng thái chưa kết thúc) |
@@ -1147,7 +1147,7 @@ VO lập ở hợp đồng là phụ lục thương mại; VO phát sinh từ c�
 1. CHT hoặc QS bấm **Lập phát sinh**, chọn hợp đồng khách hàng đã ký, ghi tiêu đề, lý do và các dòng: tăng/giảm khối lượng của dòng BOQ đang duyệt (đơn giá mặc định là đơn giá BOQ) hoặc thêm hạng mục mới (mã, mô tả, đơn vị, đơn giá). Không giảm được một hạng mục xuống dưới khối lượng đã yêu cầu vật tư. Giữ ô **Thay đổi giá với CĐT** khi CĐT trả tiền phần phát sinh; bỏ chọn khi phát sinh do sai sót thiết kế, sai BOQ đấu thầu hay điều kiện hiện trường. Bấm **Gửi Phòng CM**.
 2. Phòng CM bấm **Đạt, chuyển phê duyệt** hoặc **Trả lại** (bắt buộc ghi lý do). Khi Phòng CM chuyển, hệ thống so giá trị VO (trước VAT) với **hạn mức B**: không vượt thì PM duyệt, vượt thì BGĐ duyệt.
 3. PM của dự án (VO trong hạn mức B) hoặc BGĐ (mọi VO) bấm **Phê duyệt** hoặc **Trả lại** (có lý do). PM của dự án khác không duyệt được. Người lập và người kiểm tra không tự duyệt được. VO bị trả lại được người lập sửa rồi gửi lại.
-4. Khi duyệt, hệ thống tạo một phiên bản BOQ mới đã duyệt = BOQ cũ + phát sinh. Nếu VO đổi giá với CĐT, hệ thống tạo thêm phụ lục hợp đồng ở trạng thái **Đã gửi duyệt** (QT-05 bước 10). Người duyệt hợp đồng duyệt phụ lục ở trang hợp đồng, và chỉ khi đó phụ lục mới cộng vào giá trị hiện tại. VO nội bộ không có phụ lục. Yêu cầu vật tư từ đó dùng hạn mức của BOQ mới, nên phần vượt BOQ đang bị chặn được mở. Khối lượng đã yêu cầu trên BOQ cũ vẫn được tính cho cùng hạng mục.
+4. Khi duyệt, hệ thống tạo một phiên bản BOQ mới đã duyệt = BOQ cũ + phát sinh. Nếu VO đổi giá với CĐT, hệ thống tạo thêm phụ lục hợp đồng ở trạng thái **Đã gửi duyệt** (QT-05 bước 10). Người duyệt hợp đồng duyệt phụ lục ở trang hợp đồng, và chỉ khi đó phụ lục mới cộng vào giá trị hiện tại. Người gửi phụ lục không tự duyệt hoặc từ chối phụ lục đó. VO nội bộ không có phụ lục. Yêu cầu vật tư từ đó dùng hạn mức của BOQ mới, nên phần vượt BOQ đang bị chặn được mở. Khối lượng đã yêu cầu trên BOQ cũ vẫn được tính cho cùng hạng mục.
 
 Hạn mức B do BGĐ quyết định và ADMIN nhập ở **Cấu hình → Hạn mức duyệt phát sinh (B)** (VND, trước VAT). Chưa nhập thì mọi VO do BGĐ duyệt. Nếu BOQ đã có phiên bản mới sau khi lập VO, người duyệt trả lại để người lập cập nhật.
 

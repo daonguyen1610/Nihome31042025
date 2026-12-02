@@ -2382,11 +2382,14 @@ public class ContractsControllerTests : IntegrationTestBase
         var submit = await Client.PostAsync($"/api/contracts/{contractId}/appendices/{voId}/submit", null);
         submit.StatusCode.Should().Be(HttpStatusCode.OK);
 
+        // The Trưởng phòng Kinh doanh sent the appendix, so BGĐ approves it.
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "BGD"));
         var approve = await Client.PostAsJsonAsync(
             $"/api/contracts/{contractId}/appendices/{voId}/approve",
             new { note = "OK" });
-        approve.StatusCode.Should().Be(HttpStatusCode.OK);
+        approve.StatusCode.Should().Be(HttpStatusCode.OK, await approve.Content.ReadAsStringAsync());
         (await ReadJsonAsync(approve)).GetProperty("status").GetString().Should().Be("Approved");
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
 
         var refreshed = await Client.GetAsync($"/api/contracts/{contractId}");
         var body = await ReadJsonAsync(refreshed);

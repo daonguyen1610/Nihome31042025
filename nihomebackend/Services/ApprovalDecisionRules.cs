@@ -1,3 +1,7 @@
+using Microsoft.EntityFrameworkCore;
+using NihomeBackend.Data;
+using NihomeBackend.Models.Rbac;
+
 namespace NihomeBackend.Services;
 
 /// <summary>Where a contract's internal review stands for one person.</summary>
@@ -24,11 +28,22 @@ public enum VariationOrderDecisionBlock
     ProjectManagerOnly,
 }
 
+/// <summary>Why a person may not decide a project's material request or BOQ revision, if they may not.</summary>
+public enum ProjectRecordDecisionBlock
+{
+    None,
+    /// <summary>They made the record.</summary>
+    Author,
+    /// <summary>They are neither the project's PM nor a member of BGĐ.</summary>
+    NotProjectManagerOrBoard,
+}
+
 /// <summary>
 /// "Who decides this record now": one definition per flow. The decide action enforces it and the
-/// "Chờ tôi duyệt" list in Việc của tôi shows the records it lets through, so the two cannot drift apart.
-/// Rules that depend on a role or permission the person holds are checked next to the call,
-/// because that needs the database.
+/// "Chờ tôi duyệt" list in Việc của tôi shows the records it lets through. A work package record's
+/// decide action checks the named approver and the author in two steps, to give each its own message;
+/// <see cref="WorkPackageRecordMayBeDecidedBy"/> is the same rule in one call for the list.
+/// Permissions are checked next to the call, because that needs the database.
 /// </summary>
 public static class ApprovalDecisionRules
 {
@@ -85,11 +100,25 @@ public static class ApprovalDecisionRules
     }
 
     /// <summary>
-    /// The PM of the project, who is not the author of the record. The material request and BOQ revision decide actions
-    /// only ask for a permission; the list narrows it to the PM, who is the person told when they are submitted.
+    /// A project's material request or BOQ revision is decided by the project's PM or a member of BGĐ
+    /// (NICON approval matrix: "PM nếu ≤ A; BGĐ nếu > A"), and never by the person who made it.
     /// </summary>
-    public static bool ProjectManagerMayDecide(int? projectManagerUserId, int authorUserId, int userId) =>
-        projectManagerUserId == userId && authorUserId != userId;
+    public static ProjectRecordDecisionBlock ProjectRecordDecisionBlockOf(int? projectManagerUserId, bool isBoardMember,
+        int authorUserId, int userId)
+    {
+        if (authorUserId == userId) return ProjectRecordDecisionBlock.Author;
+        return projectManagerUserId == userId || isBoardMember
+            ? ProjectRecordDecisionBlock.None
+            : ProjectRecordDecisionBlock.NotProjectManagerOrBoard;
+    }
+
+    /// <summary>Whether the user is active and holds the active BGĐ role, which approval chains name as "BGD".</summary>
+    public static Task<bool> IsBoardMemberAsync(AppDbContext db, int userId, CancellationToken ct) =>
+        db.Users.AsNoTracking().AnyAsync(user => user.Id == userId && user.IsActive && user.RoleEntity != null &&
+            user.RoleEntity.IsActive && user.RoleEntity.Code == RbacRoleCodes.BoardOfDirectors, ct);
+
+    /// <summary>The person who submitted a contract appendix never approves or rejects it.</summary>
+    public static bool ContractAppendixMayBeDecidedBy(int? submittedByUserId, int userId) => submittedByUserId != userId;
 
     /// <summary>The named approver of a submitted work package record, other than the person who made it.</summary>
     public static bool WorkPackageRecordMayBeDecidedBy(int? chosenApproverUserId, int leadUserId, int authorUserId, int userId) =>
