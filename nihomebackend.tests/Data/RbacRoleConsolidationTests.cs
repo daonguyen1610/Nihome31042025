@@ -47,6 +47,24 @@ public sealed class RbacRoleConsolidationTests : IDisposable
     }
 
     [Fact]
+    public void DesignLead_AndViceDesignManager_WithTheSameGrant_GiveTheHeadOfThietKeOneRow()
+    {
+        // Both retired roles become DEPT_HEAD of Thiết kế. A grant they share, which the head does not
+        // have yet, is copied once; a second copy breaks the unique index on (RoleId, PermissionId,
+        // RoleGroupId) and stopped startup on PROD.
+        var design = Group(RoleGroupCodes.Design);
+        LegacyRole(LegacyRbacRoleCodes.DesignLead, design, "finance.payments.view");
+        LegacyRole(LegacyRbacRoleCodes.ViceDesignManager, design, "finance.payments.view");
+
+        RbacRoleConsolidation.Apply(_db);
+
+        var head = _db.Roles.Single(r => r.Code == RbacRoleCodes.DepartmentHead);
+        var permission = _db.Permissions.Single(p => p.Module + "." + p.Action == "finance.payments.view");
+        Assert.Equal(1, _db.RolePermissions.Count(rp =>
+            rp.RoleId == head.Id && rp.RoleGroupId == design && rp.PermissionId == permission.Id));
+    }
+
+    [Fact]
     public void Design_BecomesArchitect_AndCivilEngineer_BecomesSiteQaQc()
     {
         var design = LegacyRole(LegacyRbacRoleCodes.Design, Group(RoleGroupCodes.Design), "design.ifc.release");

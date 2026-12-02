@@ -165,6 +165,11 @@ public static class RbacRoleConsolidation
     {
         var existing = db.RolePermissions.Where(rp => rp.RoleId == headId && rp.RoleGroupId == groupId)
             .Select(rp => rp.PermissionId).ToHashSet();
+        // Two retired roles can map to the same department (DESIGN_LEAD and V_DESIGN_MANAGER); the
+        // first one's copies are not saved yet, so the query above does not see them.
+        existing.UnionWith(db.RolePermissions.Local
+            .Where(rp => rp.RoleId == headId && rp.RoleGroupId == groupId)
+            .Select(rp => rp.PermissionId));
         var copies = db.RolePermissions.Where(rp => rp.RoleId == fromRoleId && rp.RoleGroupId == null)
             .Select(rp => rp.PermissionId).ToList()
             .Where(existing.Add)
