@@ -22,6 +22,7 @@ export interface SiteDiaryResponse {
   status: SiteDiaryStatus;
   submittedAt?: string | null;
   submittedByUserId?: number | null;
+  createdByUserId?: number | null;
   submittedByName?: string | null;
   confirmedAt?: string | null;
   confirmedByUserId?: number | null;

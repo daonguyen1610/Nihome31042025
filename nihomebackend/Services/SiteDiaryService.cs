@@ -379,6 +379,7 @@ public class SiteDiaryService(
         Status = d.Status.ToString(),
         SubmittedAt = d.SubmittedAt,
         SubmittedByUserId = d.SubmittedByUserId,
+        CreatedByUserId = d.CreatedByUserId,
         SubmittedByName = d.SubmittedBy?.FullName,
         ConfirmedAt = d.ConfirmedAt,
         ConfirmedByUserId = d.ConfirmedByUserId,

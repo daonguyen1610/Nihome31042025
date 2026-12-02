@@ -22,6 +22,8 @@ public class AcceptanceRecordServiceTests : IDisposable
     private readonly Mock<IProjectDocumentStagingService> _projectDocuments = new();
     private readonly AcceptanceRecordService _sut;
     private readonly int _userId;
+    // The reviewer (head of Thi công) is never the person who drafted the record.
+    private readonly int _reviewerId;
     private readonly int _projectId;
     private readonly int _taskId;
 
@@ -44,6 +46,16 @@ public class AcceptanceRecordServiceTests : IDisposable
             PasswordHash = "x",
         };
         _db.Users.Add(user);
+        var reviewer = new ApplicationUser
+        {
+            PhoneNumber = "0900000144",
+            FullName = "Acceptance Reviewer",
+            Email = "acc.reviewer@example.com",
+            Role = UserRole.USER,
+            IsActive = true,
+            PasswordHash = "x",
+        };
+        _db.Users.Add(reviewer);
         var customer = new Customer { Name = "AccCo", Type = CustomerType.Company };
         _db.Customers.Add(customer);
         _db.SaveChanges();
@@ -80,6 +92,7 @@ public class AcceptanceRecordServiceTests : IDisposable
         _db.SaveChanges();
 
         _userId = user.Id;
+        _reviewerId = reviewer.Id;
         _projectId = project.Id;
         _taskId = task.Id;
     }
@@ -218,7 +231,7 @@ public class AcceptanceRecordServiceTests : IDisposable
         Assert.Equal("Submitted", submitted!.Status);
         Assert.NotNull(submitted.SubmittedAt);
 
-        var approved = await _sut.ApproveAsync(a.Id, new TransitionAcceptanceStatusRequest { Status = "Approved", ResolutionNote = "OK" }, _userId);
+        var approved = await _sut.ApproveAsync(a.Id, new TransitionAcceptanceStatusRequest { Status = "Approved", ResolutionNote = "OK" }, _reviewerId);
         Assert.Equal("Approved", approved!.Status);
         Assert.Equal("OK", approved.ResolutionNote);
     }
@@ -238,7 +251,7 @@ public class AcceptanceRecordServiceTests : IDisposable
     {
         var a = await _sut.CreateAsync(Req("Rev"), _userId);
         await _sut.TransitionAsync(a.Id, new TransitionAcceptanceStatusRequest { Status = "Submitted" }, _userId);
-        var rejected = await _sut.TransitionAsync(a.Id, new TransitionAcceptanceStatusRequest { Status = "Rejected", ResolutionNote = "Fix rỗ" }, _userId);
+        var rejected = await _sut.TransitionAsync(a.Id, new TransitionAcceptanceStatusRequest { Status = "Rejected", ResolutionNote = "Fix rỗ" }, _reviewerId);
         Assert.Equal("Rejected", rejected!.Status);
         Assert.NotNull(rejected.RejectedAt);
         Assert.Equal(0, rejected.RevisionCount);
@@ -246,6 +259,19 @@ public class AcceptanceRecordServiceTests : IDisposable
         var revised = await _sut.TransitionAsync(a.Id, new TransitionAcceptanceStatusRequest { Status = "Draft" }, _userId);
         Assert.Equal("Draft", revised!.Status);
         Assert.Equal(1, revised.RevisionCount);
+    }
+
+    [Fact]
+    public async Task The_author_cannot_approve_or_reject_their_own_record()
+    {
+        var a = await _sut.CreateAsync(Req("Own"), _userId);
+        await _sut.TransitionAsync(a.Id, new TransitionAcceptanceStatusRequest { Status = "Submitted" }, _userId);
+
+        await Assert.ThrowsAsync<AcceptanceRecordOperationException>(
+            () => _sut.ApproveAsync(a.Id, new TransitionAcceptanceStatusRequest { Status = "Approved" }, _userId));
+        await Assert.ThrowsAsync<AcceptanceRecordOperationException>(
+            () => _sut.TransitionAsync(a.Id, new TransitionAcceptanceStatusRequest { Status = "Rejected" }, _userId));
+        Assert.Equal("Submitted", (await _sut.GetAsync(a.Id, _userId, true))!.Status);
     }
 
     [Fact]
@@ -271,7 +297,7 @@ public class AcceptanceRecordServiceTests : IDisposable
     {
         var a = await _sut.CreateAsync(Req("Lock"), _userId);
         await _sut.TransitionAsync(a.Id, new TransitionAcceptanceStatusRequest { Status = "Submitted" }, _userId);
-        await _sut.ApproveAsync(a.Id, new TransitionAcceptanceStatusRequest { Status = "Approved" }, _userId);
+        await _sut.ApproveAsync(a.Id, new TransitionAcceptanceStatusRequest { Status = "Approved" }, _reviewerId);
 
         await Assert.ThrowsAsync<AcceptanceRecordOperationException>(
             () => _sut.UpdateAsync(a.Id, new UpdateAcceptanceRecordRequest
@@ -286,7 +312,7 @@ public class AcceptanceRecordServiceTests : IDisposable
     {
         var a = await _sut.CreateAsync(Req("NoDel"), _userId);
         await _sut.TransitionAsync(a.Id, new TransitionAcceptanceStatusRequest { Status = "Submitted" }, _userId);
-        await _sut.ApproveAsync(a.Id, new TransitionAcceptanceStatusRequest { Status = "Approved" }, _userId);
+        await _sut.ApproveAsync(a.Id, new TransitionAcceptanceStatusRequest { Status = "Approved" }, _reviewerId);
 
         Assert.True(await _sut.DeleteAsync(a.Id));
         Assert.False(await _db.AcceptanceRecords.AnyAsync(record => record.Id == a.Id));
@@ -300,7 +326,7 @@ public class AcceptanceRecordServiceTests : IDisposable
         var a1 = await _sut.CreateAsync(Req("Bulk1"), _userId);
         var a2 = await _sut.CreateAsync(Req("Bulk2"), _userId);
         await _sut.TransitionAsync(a2.Id, new TransitionAcceptanceStatusRequest { Status = "Submitted" }, _userId);
-        await _sut.ApproveAsync(a2.Id, new TransitionAcceptanceStatusRequest { Status = "Approved" }, _userId);
+        await _sut.ApproveAsync(a2.Id, new TransitionAcceptanceStatusRequest { Status = "Approved" }, _reviewerId);
 
         var res = await _sut.BulkDeleteAsync(new BulkDeleteAcceptanceRecordsRequest
         {
@@ -368,7 +394,7 @@ public class AcceptanceRecordServiceTests : IDisposable
         var a1 = await _sut.CreateAsync(Req("Draft"), _userId);
         var a2 = await _sut.CreateAsync(Req("Done"), _userId);
         await _sut.TransitionAsync(a2.Id, new TransitionAcceptanceStatusRequest { Status = "Submitted" }, _userId);
-        await _sut.ApproveAsync(a2.Id, new TransitionAcceptanceStatusRequest { Status = "Approved" }, _userId);
+        await _sut.ApproveAsync(a2.Id, new TransitionAcceptanceStatusRequest { Status = "Approved" }, _reviewerId);
 
         var list = await _sut.ListAsync(
             new AcceptanceRecordListParams { DesignProjectId = _projectId, OpenOnly = true }, _userId, true);

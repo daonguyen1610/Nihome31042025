@@ -280,6 +280,7 @@ public class AcceptanceRecordService(
         }
 
         EnsureTransitionAllowed(entity.Status, next);
+        if (next == AcceptanceStatus.Rejected) EnsureNotOwnRecord(entity, callerUserId);
 
         var previous = entity.Status;
         ApplyTransition(entity, next, callerUserId, request.ResolutionNote);
@@ -297,6 +298,7 @@ public class AcceptanceRecordService(
         if (entity is null) return null;
 
         EnsureTransitionAllowed(entity.Status, AcceptanceStatus.Approved);
+        EnsureNotOwnRecord(entity, callerUserId);
         ApplyTransition(entity, AcceptanceStatus.Approved, callerUserId, request.ResolutionNote);
         await db.SaveChangesAsync(ct);
         logger.LogInformation("AcceptanceRecord {Id} approved by user {UserId}", id, callerUserId);
@@ -405,6 +407,16 @@ public class AcceptanceRecordService(
             .Select(entry => entry.Entity));
         db.AcceptanceRecords.Remove(entity);
         await db.SaveChangesAsync(ct);
+    }
+
+    // The approval matrix keeps the reviewer apart from the person who drafted or submitted the record.
+    private static void EnsureNotOwnRecord(AcceptanceRecord entity, int callerUserId)
+    {
+        if (callerUserId == entity.CreatedByUserId || callerUserId == entity.SubmittedByUserId)
+        {
+            throw new AcceptanceRecordOperationException(
+                "Người lập hoặc người gửi biên bản không tự duyệt hay từ chối được. Nhờ PM khác hoặc Phòng CM xem xét.");
+        }
     }
 
     private static IQueryable<AcceptanceRecord> ApplyScope(

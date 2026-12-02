@@ -1,4 +1,5 @@
 import { useUiError } from "@/hooks/useUiError";
+import { useAppSelector } from "@/store";
 import { getUiError } from "@/lib/apiError";
 import { useRequestGuard } from "@/hooks/useRequestGuard";
 import { collectLookupPages } from "@/lib/pagination";
@@ -152,6 +153,7 @@ export function AcceptanceRecordsPanel({
   const { has } = usePermissions();
   const canManage = has(ADMIN_PERMS.constructionAcceptanceManage);
   const canApprove = scope === "review" && has(ADMIN_PERMS.constructionAcceptanceApprove);
+  const currentUserId = useAppSelector((state) => state.auth.user?.userId);
 
   const [projects, setProjects] = useState<DesignProjectListItemResponse[]>([]);
   const [tasks, setTasks] = useState<ConstructionTaskResponse[]>([]);
@@ -533,6 +535,9 @@ export function AcceptanceRecordsPanel({
       testId: string;
       requiresPerm: boolean;
     }> = [];
+    const isOwnRecord =
+      currentUserId != null &&
+      (r.createdByUserId === currentUserId || r.submittedByUserId === currentUserId);
     switch (r.status) {
       case "Draft":
         if (canManage)
@@ -551,14 +556,15 @@ export function AcceptanceRecordsPanel({
           });
         break;
       case "Submitted":
-        if (canApprove)
+        // The author or submitter does not review their own record; the server refuses that too.
+        if (canApprove && !isOwnRecord)
           out.push({
             next: "Approved",
             label: t("acceptance.action.approve"),
             testId: "acceptance-approve",
             requiresPerm: true,
           });
-        if (canApprove)
+        if (canApprove && !isOwnRecord)
           out.push({
             next: "Rejected",
             label: t("acceptance.action.reject"),

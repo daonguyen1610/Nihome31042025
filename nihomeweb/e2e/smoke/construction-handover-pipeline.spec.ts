@@ -176,7 +176,7 @@ test("PM and Design deliver completed site works and a verified dossier to the c
     ).toBeDisabled();
   });
 
-  await test.step("PM approves linked partial acceptance and verifies repair of the site defect", async () => {
+  await test.step("PM records a linked partial acceptance; the head of Thi công approves it; the PM verifies the repair", async () => {
     await openProjectPage("acceptance");
     await page.getByTestId("acceptance-new").click();
     await page.getByTestId("acceptance-form-title").fill(`Fire-water pressure test ${suffix}`);
@@ -191,8 +191,14 @@ test("PM and Design deliver completed site works and a verified dossier to the c
     await page.getByTestId(`acceptance-row-view-${accepted.id}`).click();
     await expect(page.getByText(taskName, { exact: true })).toBeVisible();
     await confirmAction("acceptance", "submit", `/api/acceptance-records/${accepted.id}/status`);
+    // The PM wrote the record, so the PM does not approve it; the head of Thi công does.
+    await expect(page.getByTestId("acceptance-approve")).toHaveCount(0);
+    await loginInBrowserAs(page, TEST_USERS.cmHead);
+    await openProjectPage("acceptance");
+    await page.getByTestId(`acceptance-row-view-${accepted.id}`).click();
     await confirmAction("acceptance", "approve", `/api/acceptance-records/${accepted.id}/approve`);
 
+    await loginInBrowserAs(page, TEST_USERS.pm);
     await openProjectPage("punchlist");
     await page.getByTestId("punch-new").click();
     await page.getByTestId("punch-new-title").fill(`Replace flange seal ${suffix}`);
