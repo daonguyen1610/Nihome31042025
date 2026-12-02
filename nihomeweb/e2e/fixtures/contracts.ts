@@ -39,21 +39,33 @@ export async function approveContractReview(
     steps: { everyoneApproves: boolean; candidates: { id: number }[] }[];
     reviewers: { id: number }[];
   };
-  // Pick a seeded account for each step: other tests create users whose password is not known.
+  // Pick seeded accounts: other tests create users whose password is not known.
+  const firstSeeded = async (people: { id: number }[]) => {
+    for (const person of people) if (await seededUserById(api, admin, person.id)) return person.id;
+    return undefined;
+  };
   const approverUserIds: number[] = [];
-  for (const step of chain.steps.filter((item) => !item.everyoneApproves)) {
-    let chosen: number | undefined;
-    for (const candidate of step.candidates) {
-      if (await seededUserById(api, admin, candidate.id)) {
-        chosen = candidate.id;
-        break;
-      }
+  for (const step of chain.steps) {
+    if (step.everyoneApproves) {
+      // Everyone in the role approves, so the fixture must be able to sign in as each of them.
+      for (const candidate of step.candidates)
+        expect(
+          await seededUserById(api, admin, candidate.id),
+          `user ${candidate.id} must approve an everyone-approves step but is not a seeded account`,
+        ).toBeDefined();
+      continue;
     }
+    const chosen = await firstSeeded(step.candidates);
     expect(chosen, "each review step needs a seeded approver").toBeDefined();
     approverUserIds.push(chosen!);
   }
-  // With no configured workflow, tag one reviewer so the review has a step.
-  const reviewerUserIds = chain.steps.length === 0 ? [chain.reviewers[0].id] : [];
+  // With no configured workflow, tag one seeded reviewer so the review has a step.
+  const reviewerUserIds: number[] = [];
+  if (chain.steps.length === 0) {
+    const reviewer = await firstSeeded(chain.reviewers);
+    expect(reviewer, "a seeded account must be able to review the contract").toBeDefined();
+    reviewerUserIds.push(reviewer!);
+  }
   const current = await (await api.get(`/api/contracts/${contractId}`, { headers })).json();
   const submitted = await api.post(`/api/contracts/${contractId}/review/submit`, {
     headers,

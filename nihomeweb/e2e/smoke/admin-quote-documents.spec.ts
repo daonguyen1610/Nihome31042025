@@ -142,9 +142,9 @@ test.describe.serial("quote document management", () => {
       const updateResponse = await api.put(`/api/quotes/${quoteId}`, {
         headers,
         data: {
+          // A salesperson keeps the catalog rate; overriding it needs a separate right.
           areaSqm: 120,
-          unitPricePerSqm: 4_500_000,
-          rateOverrideReason: "Điều chỉnh đơn giá theo phạm vi hồ sơ cập nhật",
+          unitPricePerSqm: 4_300_000,
           packageDescription: currentPackageDescription,
           items: [],
           discountPercent: 0,
