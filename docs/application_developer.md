@@ -768,6 +768,7 @@ chọn file local ngoài field URL ngoài. File lưu ở
 | `POST` | `/api/permits/{id}/documents/{kind}` | `permit.checklists.view` + scope dự án | Upload `SubmittedPackage` hoặc `IssuedPermit` |
 | `GET` | `/api/vendors/{id}/capability-file/content` | `proc.vendors.view` | Đọc file của vendor đã lưu |
 | `GET` | `/api/acceptance-records/{id}/documents/{fileName}/content` | `construction.acceptance.view` | Đọc trong scope dự án |
+| `POST` | `/api/acceptance-records/{id}/reject` | `construction.acceptance.approve` | Người duyệt trả biên bản Submitted về Rejected; route `/status` cần `manage` mà Trưởng Thi công không có |
 | `GET` | `/api/as-built-documents/{id}/content` | `construction.asbuilt.view` | Đọc file hồ sơ hoàn công |
 | `GET` | `/api/handover-records/{id}/documents/{fileName}/content` | `construction.handover.view` | Đọc trong scope dự án |
 | `GET` | `/api/permits/{id}/documents/{fileName}/content` | `permit.checklists.view` | Đọc file hồ sơ nộp/giấy phép |
@@ -1246,6 +1247,8 @@ không cần quyền quản lý user).
   đồng bên dưới.
 - Hợp đồng bán ra (`Upstream`) chỉ sang Signed từ Approved (ma trận phê duyệt PRD v2 mục 4,
   sheet dòng 8); Draft → Signed trả `400` `CONTRACT_REVIEW_REQUIRED` và không đổi gì.
+  Hợp đồng mua vào đã qua Draft không đổi `Direction` thành `Upstream` (`400`
+  `CONTRACT_DIRECTION_LOCKED`), vì như vậy sẽ có hợp đồng bán đã ký mà chưa review.
   Hợp đồng mua vào (`Downstream`) vẫn Draft → Signed; duyệt theo hạn mức A cho
   đơn hàng/HĐ mua vào thuộc N-06, chưa làm. Luồng `contracts|sign` seed sẵn chưa có
   bước `ACCOUNTANT` dù ma trận ghi Kiểm tra: Pháp lý + Kế toán.
@@ -2470,7 +2473,11 @@ Menu Thi công chia theo vai trò; mỗi màn thuộc đúng một mục menu.
   tác giả.
 - CM tạo, sửa, trình, xoá và giám sát bản ghi BCH thực hiện. Người giám sát CM sửa bản
   nháp của BCH không trở thành tác giả, nên `createdByUserId ≠ approverUserId` vẫn giữ.
-  Server luôn kiểm review độc lập.
+  Server luôn kiểm review độc lập: người lập hoặc người gửi biên bản nghiệm thu không
+  `/approve` hay từ chối được (`400`), người lập hoặc người gửi nhật ký không `/confirm`
+  được. UI ẩn các nút đó theo `createdByUserId`/`submittedByUserId` của dòng.
+- `DEPT_HEAD:CONSTRUCTION` có `construction.acceptance.view.all` và `approve`, không có
+  `manage`: thấy mọi biên bản để duyệt hoặc từ chối (`/reject`), không lập hay sửa.
 - Resource request, hồ sơ QA/QC, QS batch, HSE có `DELETE` sau cùng gate. Chỉ xoá Draft
   và CmRejected (HSE: Draft, Rejected, Cancelled); bản ghi khác phải đi qua chuyển trạng
   thái. Xoá không đụng project document liên kết. Quyền xoá HSE
