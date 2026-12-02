@@ -44,7 +44,6 @@ import { newIdempotencyKey } from "@/lib/api";
 import { extractApiError, extractDownloadError } from "@/lib/apiError";
 import { useI18n } from "@/lib/i18n";
 import { useAppSelector } from "@/store";
-import { usePermissions } from "@/hooks/usePermissions";
 import { useProjectDocumentSync } from "@/hooks/useProjectDocumentSync";
 import { PeopleChecklist } from "@/components/admin/PeopleChecklist";
 import { personRole, type PersonIdentity } from "@/lib/people";
@@ -133,14 +132,17 @@ export const DesignReviewsTab = ({
   const { toast } = useToast();
   const confirm = useConfirm();
   const currentUserId = useAppSelector((state) => state.auth.user?.userId ?? null);
-  const { has } = usePermissions();
+  const currentRole = useAppSelector((state) => state.auth.user?.role ?? null);
   // A closed dossier is read-only for everyone.
   const closed = project?.status === "Cancelled";
   const isDesignManager =
     !closed &&
     Boolean(project) &&
+    // Same rule as the backend: the dossier's manager, or Admin / Super Admin. Viewing every
+    // project (department heads, NICON N-05) does not make someone the dossier's manager.
     (currentUserId === (project?.designManagerUserId ?? project?.projectManagerUserId) ||
-      has("operations.projects.view.all"));
+      currentRole === "ADMIN" ||
+      currentRole === "SUPER_ADMIN");
   const [reviews, setReviews] = useState<DesignReviewResponse[]>([]);
   const [recipientCandidates, setRecipientCandidates] = useState<
     Array<
