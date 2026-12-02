@@ -1,0 +1,148 @@
+import { randomUUID } from "node:crypto";
+import { expect, test, TEST_USERS } from "../fixtures/auth";
+import { hardDeleteBusinessRoot } from "../fixtures/hardDelete";
+
+// Seeded actors: the Trưởng bộ phận Thiết kế assigns, the KTS does the work. A project task waits
+// for the assigner in Chờ xác nhận; an internal one without KPI is done when the KTS completes it.
+test("assignee moves a card to Chờ xác nhận, only the assigner moves it to Xong", async ({
+  page,
+  api,
+  loginAs,
+  loginInBrowserAs,
+}) => {
+  await page.addInitScript(() => localStorage.setItem("nicon_lang", "vi"));
+  const login = async (user: { phoneNumber: string; password: string }) => {
+    const response = await api.post("/api/auth/login", {
+      data: { phoneNumber: user.phoneNumber, password: user.password },
+    });
+    expect(response.status()).toBe(200);
+    const body = await response.json();
+    return { id: body.userId as number, headers: { Authorization: `Bearer ${body.accessToken}` } };
+  };
+  const assigner = await login(TEST_USERS.designLead);
+  const assignee = await login(TEST_USERS.architect);
+  const adminHeaders = { Authorization: `Bearer ${await loginAs(TEST_USERS.superAdmin)}` };
+  const write = () => ({ ...assigner.headers, "Idempotency-Key": randomUUID() });
+
+  const options = await (
+    await api.get("/api/work-packages/options", { headers: assigner.headers })
+  ).json();
+  const department = options.users.find(
+    (item: { userId: number }) => item.userId === assigner.id,
+  ).roleGroupId;
+  const projects = await (
+    await api.get("/api/operational-projects?pageSize=1", { headers: adminHeaders })
+  ).json();
+  const today = new Date().toISOString().slice(0, 10);
+  const stamp = Date.now();
+  const taskTitle = `Soát bản vẽ mặt bằng tầng 2 ${stamp}`;
+  const trainingTitle = `Tự học quy trình BIM ${stamp}`;
+  const packageIds: number[] = [];
+
+  /** A package with one task for the KTS, set Đang thực hiện so the task can move. */
+  const addWork = async (kind: "Project" | "Internal", name: string, title: string) => {
+    // Only the project PM or sales hands project work to a department; that step is setup here.
+    const created = await api.post("/api/work-packages", {
+      headers: kind === "Project" ? { ...adminHeaders, "Idempotency-Key": randomUUID() } : write(),
+      data: {
+        kind,
+        purpose: "General",
+        name: `${name} ${stamp}`,
+        operationalProjectId: kind === "Project" ? projects.items[0].id : undefined,
+        departmentRoleGroupId: department,
+        leadUserId: assigner.id,
+      },
+    });
+    expect(created.status(), await created.text()).toBe(201);
+    const id = (await created.json()).id as number;
+    packageIds.push(id);
+    const task = await api.post(`/api/work-packages/${id}/tasks`, {
+      headers: write(),
+      data: {
+        wbsCode: "BIM-01",
+        title,
+        departmentRoleGroupId: department,
+        assigneeUserId: assignee.id,
+        approverUserId: assigner.id,
+        plannedStart: `${today}T00:00:00Z`,
+        plannedEnd: `${today}T00:00:00Z`,
+      },
+    });
+    expect(task.status(), await task.text()).toBe(201);
+    const manager = kind === "Project" ? adminHeaders : assigner.headers;
+    const current = await (await api.get(`/api/work-packages/${id}`, { headers: manager })).json();
+    const activated = await api.put(`/api/work-packages/${id}`, {
+      headers: {
+        ...manager,
+        "Idempotency-Key": randomUUID(),
+        "If-Match": `"${current.rowVersion}"`,
+      },
+      data: { name: current.name, status: "Active", rowVersion: current.rowVersion },
+    });
+    expect(activated.status(), await activated.text()).toBe(200);
+  };
+
+  try {
+    await addWork("Project", "Hồ sơ thiết kế kỹ thuật", taskTitle);
+    await addWork("Internal", "Đào tạo nội bộ BIM", trainingTitle);
+
+    const column = (name: string) => page.getByRole("region", { name: new RegExp(`^${name} \\(`) });
+    const card = (name: string, title = taskTitle) =>
+      column(name)
+        .getByTestId(/^board-card-WorkTask-/)
+        .filter({ hasText: title });
+    const openMenu = (from: string, title = taskTitle) =>
+      card(from, title)
+        .getByRole("button", { name: /^Chuyển cột cho thẻ/ })
+        .click();
+    const move = async (from: string, target: string, title = taskTitle) => {
+      await openMenu(from, title);
+      await page.getByRole("menuitem", { name: `Chuyển sang ${target}` }).click();
+    };
+    const openBoard = async () => {
+      await page.goto("/admin/my-work");
+      await page.getByRole("tab", { name: "Bảng" }).click();
+    };
+
+    // The KTS: Mới -> Đang làm -> Chờ xác nhận, and cannot confirm its own work.
+    await loginInBrowserAs(page, TEST_USERS.architect);
+    await openBoard();
+    await expect(card("Mới")).toHaveCount(1);
+    // By keyboard: focus the card's button, open the menu, choose with Enter.
+    await card("Mới")
+      .getByRole("button", { name: /^Chuyển cột cho thẻ/ })
+      .focus();
+    await page.keyboard.press("Enter");
+    await page.getByRole("menuitem", { name: "Chuyển sang Đang làm" }).focus();
+    await page.keyboard.press("Enter");
+    await expect(card("Đang làm")).toHaveCount(1);
+    await move("Đang làm", "Chờ xác nhận");
+    await expect(card("Chờ xác nhận")).toHaveCount(1);
+    await move("Chờ xác nhận", "Xong");
+    await expect(page.getByRole("alert")).toBeVisible();
+    await expect(card("Chờ xác nhận")).toHaveCount(1);
+    await expect(card("Xong")).toHaveCount(0);
+
+    // Internal and no KPI, so there is nothing to confirm: completing it puts it in Xong.
+    // By drag and drop.
+    await card("Mới", trainingTitle).dragTo(column("Đang làm"));
+    await expect(card("Đang làm", trainingTitle)).toHaveCount(1);
+    await openMenu("Đang làm", trainingTitle);
+    await expect(page.getByRole("menuitem", { name: "Chuyển sang Chờ xác nhận" })).toHaveCount(0);
+    await page.keyboard.press("Escape");
+    await move("Đang làm", "Xong", trainingTitle);
+    await expect(card("Xong", trainingTitle)).toHaveCount(1);
+
+    // The Trưởng bộ phận who gave the task confirms it.
+    await page.context().clearCookies();
+    await loginInBrowserAs(page, TEST_USERS.designLead);
+    await openBoard();
+    await expect(card("Chờ xác nhận")).toHaveCount(1);
+    await move("Chờ xác nhận", "Xong");
+    await expect(card("Xong")).toHaveCount(1);
+    await expect(card("Chờ xác nhận")).toHaveCount(0);
+  } finally {
+    for (const id of packageIds)
+      await hardDeleteBusinessRoot(api, adminHeaders, `/api/work-packages/${id}`);
+  }
+});

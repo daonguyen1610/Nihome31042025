@@ -113,5 +113,17 @@
   {"key":"myWork.approvals.source.DesignTask","category":"my-work","vi":"Đầu việc thiết kế","en":"Design tasks","zh":"设计任务","ja":"設計タスク"},
   {"key":"myWork.approvals.source.DesignReview","category":"my-work","vi":"Hồ sơ thiết kế cần góp ý","en":"Design reviews to comment on","zh":"待评论的设计审阅","ja":"コメント待ちの設計レビュー"},
   {"key":"myWork.approvals.source.CmSchedule","category":"my-work","vi":"Tiến độ thi công (CM)","en":"Construction schedule (CM)","zh":"施工进度（CM）","ja":"施工工程（CM）"},
-  {"key":"myWork.approvals.source.ProjectSchedule","category":"my-work","vi":"Tiến độ tổng thể","en":"Master schedule","zh":"总进度","ja":"マスター工程"}
+  {"key":"myWork.approvals.source.ProjectSchedule","category":"my-work","vi":"Tiến độ tổng thể","en":"Master schedule","zh":"总进度","ja":"マスター工程"},
+  {"key":"myWork.tab.board","category":"my-work","vi":"Bảng","en":"Board","zh":"看板","ja":"ボード"},
+  {"key":"myWork.board.help","category":"my-work","vi":"Bấm nút chuyển cột trên thẻ hoặc kéo thẻ sang cột khác. Việc dự án và việc có KPI chờ người giao xác nhận rồi mới Xong; việc nội bộ không có KPI vào thẳng Xong. Không chuyển được thẻ về Mới.","en":"Use the move button on a card or drag it to another column. Project work and KPI work wait for the assigner to confirm before Done; internal work without KPI goes straight to Done. A card cannot go back to New.","zh":"使用卡片上的移动按钮，或将卡片拖到其他列。项目工作和 KPI 工作需分派人确认后才算完成；无 KPI 的内部工作直接完成。卡片不能退回“新建”。","ja":"カードの移動ボタンを使うか、別の列へドラッグします。プロジェクトの仕事とKPI対象の仕事は依頼者の確認後に完了となります。KPIのない社内の仕事はそのまま完了です。カードは「新規」へ戻せません。"},
+  {"key":"myWork.board.column.todo","category":"my-work","vi":"Mới","en":"New","zh":"新建","ja":"新規"},
+  {"key":"myWork.board.column.doing","category":"my-work","vi":"Đang làm","en":"In progress","zh":"进行中","ja":"作業中"},
+  {"key":"myWork.board.column.review","category":"my-work","vi":"Chờ xác nhận","en":"Awaiting confirmation","zh":"待确认","ja":"確認待ち"},
+  {"key":"myWork.board.column.done","category":"my-work","vi":"Xong","en":"Done","zh":"完成","ja":"完了"},
+  {"key":"myWork.board.moveFor","category":"my-work","vi":"Chuyển cột cho thẻ {code}: {title}","en":"Move card {code}: {title}","zh":"移动卡片 {code}：{title}","ja":"カード {code} を移動: {title}"},
+  {"key":"myWork.board.moveTo","category":"my-work","vi":"Chuyển sang {column}","en":"Move to {column}","zh":"移至{column}","ja":"{column}へ移動"},
+  {"key":"myWork.board.moved","category":"my-work","vi":"Đã chuyển {code} sang {column}.","en":"Moved {code} to {column}.","zh":"已将 {code} 移至{column}。","ja":"{code} を{column}へ移動しました。"},
+  {"key":"myWork.board.moveError","category":"my-work","vi":"Không chuyển được thẻ. Tải lại trang rồi thử lại.","en":"The card could not be moved. Reload the page and try again.","zh":"无法移动卡片。请刷新页面后重试。","ja":"カードを移動できませんでした。ページを再読み込みしてもう一度お試しください。"},
+  {"key":"myWork.board.readOnly","category":"my-work","vi":"Cập nhật tại hồ sơ thiết kế.","en":"Update it in the design dossier.","zh":"请在设计档案中更新。","ja":"設計案件の画面で更新してください。"},
+  {"key":"myWork.board.emptyColumn","category":"my-work","vi":"Không có việc.","en":"No work.","zh":"暂无工作。","ja":"仕事はありません。"}
 ]

@@ -54,6 +54,7 @@ public sealed class MyWorkService(AppDbContext db)
         {
             task.Id,
             task.WorkPackageId,
+            task.RowVersion,
             task.WbsCode,
             task.Title,
             task.Status,
@@ -66,13 +67,21 @@ public sealed class MyWorkService(AppDbContext db)
             PackageCode = task.WorkPackage.Code,
             PackageName = task.WorkPackage.Name,
             IsInternal = task.WorkPackage.Kind == WorkPackageKind.Internal,
+            task.KpiDefinitionId,
+            task.WorkPackage.Kind,
+            task.WorkPackage.Purpose,
+            task.WorkPackage.SourceTenderId,
         }).ToListAsync(ct))
         {
             items.Add(Item(today, dueSoonDays, MyWorkSources.WorkTask, task.Id, task.WbsCode, task.Title,
                 task.PackageCode, task.PackageName, task.IsInternal, task.AssigneeUserId == userId, task.AssigneeName,
                 task.Status.ToString(), task.Status is WorkTaskStatus.Planned or WorkTaskStatus.InProgress,
                 task.ProgressPercent, DateOnly.FromDateTime(task.PlannedStart), DateOnly.FromDateTime(task.PlannedEnd),
-                task.IsPriority, $"/admin/work-packages/{task.WorkPackageId}?taskId={task.Id}"));
+                task.IsPriority, $"/admin/work-packages/{task.WorkPackageId}?taskId={task.Id}",
+                task.WorkPackageId, Convert.ToBase64String(task.RowVersion),
+                DepartmentWorkPackageService.RequiresIndependentVerification(
+                    new DepartmentWorkPackage { Kind = task.Kind, Purpose = task.Purpose, SourceTenderId = task.SourceTenderId },
+                    task.KpiDefinitionId)));
         }
         foreach (var task in await designTasks.Select(task => new
         {
@@ -109,7 +118,8 @@ public sealed class MyWorkService(AppDbContext db)
     private static MyWorkItemResponse Item(
         DateOnly today, int dueSoonDays, string source, int id, string code, string title, string? containerCode, string? containerName,
         bool isInternal, bool assignedToMe, string? assigneeName, string status, bool isOpen, int progress,
-        DateOnly start, DateOnly end, bool isPriority, string link)
+        DateOnly start, DateOnly end, bool isPriority, string link, int? containerId = null, string? rowVersion = null,
+        bool requiresVerification = false)
     {
         var daysLate = today.DayNumber - end.DayNumber;
         return new MyWorkItemResponse
@@ -120,6 +130,9 @@ public sealed class MyWorkService(AppDbContext db)
             Title = title,
             ContainerCode = containerCode,
             ContainerName = containerName,
+            ContainerId = containerId,
+            RowVersion = rowVersion,
+            RequiresVerification = requiresVerification,
             IsInternal = isInternal,
             Relation = assignedToMe ? "Assigned" : "Created",
             AssigneeName = assigneeName,
