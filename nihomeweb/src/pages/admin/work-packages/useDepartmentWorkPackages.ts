@@ -628,12 +628,12 @@ export function useDepartmentWorkPackages() {
       ),
     [options.users, packageForm.departmentRoleGroupId],
   );
-  // The assigner defaults to the receiving department's head (TBP): a *_MANAGER
-  // role, or the only person there who may assign work. It can still be changed.
+  // The assigner defaults to the receiving department's head (TBP, role DEPT_HEAD since
+  // NICON N-05), or the only person there who may assign work. It can still be changed.
   useEffect(() => {
     if (!packageOpen || packageForm.leadUserId || departmentUsers.length === 0) return;
     const head =
-      departmentUsers.find((user) => user.roleCode?.endsWith("_MANAGER")) ??
+      departmentUsers.find((user) => user.roleCode === "DEPT_HEAD") ??
       (departmentUsers.length === 1 ? departmentUsers[0] : undefined);
     if (head) setPackageForm((current) => ({ ...current, leadUserId: head.userId }));
   }, [packageOpen, packageForm.leadUserId, departmentUsers]);
