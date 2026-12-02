@@ -36,6 +36,8 @@ public enum ProjectRecordDecisionBlock
     Author,
     /// <summary>They are neither the project's PM nor a member of BGĐ.</summary>
     NotProjectManagerOrBoard,
+    /// <summary>The material request is above limit A and they are not a member of BGĐ.</summary>
+    BoardOnly,
 }
 
 /// <summary>
@@ -104,10 +106,12 @@ public static class ApprovalDecisionRules
     /// (NICON approval matrix: "PM nếu ≤ A; BGĐ nếu > A"), and never by the person who made it or sent it for
     /// approval: both stand on the "Lập" side of Lập → Kiểm tra → Phê duyệt.
     /// </summary>
+    /// <remarks>A material request above limit A (<paramref name="boardOnly"/>) is decided by BGĐ only.</remarks>
     public static ProjectRecordDecisionBlock ProjectRecordDecisionBlockOf(int? projectManagerUserId, bool isBoardMember,
-        int authorUserId, int? submittedByUserId, int userId)
+        int authorUserId, int? submittedByUserId, bool boardOnly, int userId)
     {
         if (authorUserId == userId || submittedByUserId == userId) return ProjectRecordDecisionBlock.Author;
+        if (boardOnly && !isBoardMember) return ProjectRecordDecisionBlock.BoardOnly;
         return projectManagerUserId == userId || isBoardMember
             ? ProjectRecordDecisionBlock.None
             : ProjectRecordDecisionBlock.NotProjectManagerOrBoard;

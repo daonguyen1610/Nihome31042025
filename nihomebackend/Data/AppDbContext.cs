@@ -1840,6 +1840,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             b.ToTable("material_requests");
             b.HasKey(item => item.Id);
             b.Property(item => item.Code).HasMaxLength(60).IsRequired();
+            b.Property(item => item.ApprovalLimit).HasPrecision(18, 2);
             b.Property(item => item.Status).HasConversion<string>().HasMaxLength(30);
             b.Property(item => item.Note).HasMaxLength(2000);
             b.Property(item => item.DecisionReason).HasMaxLength(2000);

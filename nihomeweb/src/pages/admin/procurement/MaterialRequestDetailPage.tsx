@@ -42,7 +42,7 @@ import {
   type MaterialRequestUpsertRequest,
 } from "@/services/adminApi";
 import { useAppSelector } from "@/store";
-import { formatDateTime } from "@/lib/displaySettings";
+import { formatDateTime, formatMoney } from "@/lib/displaySettings";
 import { randomId } from "@/lib/randomId";
 
 type UserOption = PersonIdentity & { userId: number; userName: string };
@@ -406,6 +406,9 @@ const MaterialRequestDetailPage = () => {
               <Badge variant="outline" className={statusClass[request.status] ?? ""}>
                 {t(`procurement.status.${request.status}`)}
               </Badge>
+              {request.requiresBoardApproval && (
+                <Badge variant="outline">{t("procurement.request.boardApproval")}</Badge>
+              )}
             </div>
             <p className="mt-1 text-sm text-muted-foreground">
               {t("procurement.request.detail.subtitle")}
@@ -488,6 +491,16 @@ const MaterialRequestDetailPage = () => {
             value={request.assignedProcurementUserName ?? `#${request.assignedProcurementUserId}`}
           />
           <Datum label={t("procurement.field.requiredAt")} value={dateTime(request.requiredAt)} />
+          <Datum
+            label={t("procurement.field.requestedAmount")}
+            value={formatMoney(request.requestedAmount)}
+          />
+          {request.approvalLimit != null && (
+            <Datum
+              label={t("procurement.field.approvalLimit")}
+              value={formatMoney(request.approvalLimit)}
+            />
+          )}
         </section>
 
         <section aria-labelledby="request-lines-heading" className="space-y-3">

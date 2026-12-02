@@ -96,6 +96,10 @@ public sealed class MaterialRequest : IConcurrencyTracked
     public DateTime RequiredAt { get; set; }
     public string? Note { get; set; }
     public DateTime? SubmittedAt { get; set; }
+    /// <summary>Limit A when the request was sent; null when none was set.</summary>
+    public decimal? ApprovalLimit { get; set; }
+    /// <summary>The request was above limit A when sent, so only BGĐ decides it.</summary>
+    public bool RequiresBoardApproval { get; set; }
     public DateTime? ApprovedAt { get; set; }
     public int? ApprovedByUserId { get; set; }
     public ApplicationUser? ApprovedBy { get; set; }

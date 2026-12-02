@@ -11,8 +11,11 @@ public interface IProcurementService
     Task<ProjectBoqRevisionListResponse> ListBoqRevisionsAsync(int projectId, ProjectBoqRevisionListQuery query, CancellationToken ct = default);
     Task<IReadOnlyList<ProjectBoqRevisionListItemResponse>> ExportBoqRevisionsAsync(int projectId, ProjectBoqRevisionListQuery query, CancellationToken ct = default);
     Task<ProjectBoqRevisionResponse?> GetBoqRevisionAsync(int projectId, int id, CancellationToken ct = default);
-    /// <summary>The decide rule for a material request or project BOQ: the project's PM or BGĐ, never its author or sender.</summary>
-    Task<bool> MayDecideProjectRecordAsync(int projectId, int authorUserId, int? submittedByUserId, int userId,
+    /// <summary>
+    /// The decide rule for a material request or project BOQ: the project's PM or BGĐ, never its author or sender.
+    /// With <paramref name="boardOnly"/> (a material request above limit A) only BGĐ decides.
+    /// </summary>
+    Task<bool> MayDecideProjectRecordAsync(int projectId, int authorUserId, int? submittedByUserId, bool boardOnly, int userId,
         CancellationToken ct = default);
     Task<ProjectBoqRevisionResponse> CreateBoqRevisionAsync(int projectId, ProjectBoqRevisionRequest request, int userId, CancellationToken ct = default);
     Task EnsureBoqUploadAllowedAsync(int projectId, int? upstreamContractId, CancellationToken ct = default);

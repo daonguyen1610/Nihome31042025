@@ -24,6 +24,32 @@ public class SiteSettingsController(SiteSettingsService svc, IVariationOrderServ
         catch (ConstructionOperationException ex) { return BadRequest(new { field = "limit", message = ex.Message }); }
     }
 
+    /// <summary>Limit A of the NICON approval matrix: a material request up to it is approved by the PM, above it by BGĐ.</summary>
+    [HttpGet("procurement-limit"), Authorize, RequirePermission("system.settings", "view")]
+    public async Task<IActionResult> ProcurementLimit(CancellationToken ct) =>
+        Ok(new { limit = await svc.GetProcurementApprovalLimitAsync(ct) });
+
+    [HttpPut("procurement-limit"), Authorize, RequirePermission("system.settings", "manage")]
+    public async Task<IActionResult> UpdateProcurementLimit([FromBody] ProcurementLimitRequest request, CancellationToken ct)
+    {
+        if (request.Limit is < 0m or > MaxMoney || (request.Limit is { } limit && decimal.Round(limit, 0) != limit))
+            return BadRequest(new
+            {
+                code = "PROCUREMENT_LIMIT_INVALID",
+                field = "limit",
+                message = "Hạn mức A phải là số tiền VND không âm, không có phần lẻ. Ví dụ: 100000000.",
+            });
+        return Ok(new { limit = await svc.UpdateProcurementApprovalLimitAsync(request.Limit, ct) });
+    }
+
+    // The largest whole amount a decimal(18,2) column holds.
+    private const decimal MaxMoney = 9_999_999_999_999_999m;
+
+    public sealed class ProcurementLimitRequest
+    {
+        public decimal? Limit { get; set; }
+    }
+
     [HttpGet("cm-schedule"), Authorize, RequirePermission("system.settings", "view")]
     public async Task<IActionResult> CmSchedulePolicy() => Ok(new { thresholdPercent = (await svc.GetAsync())?.CmScheduleDelayThresholdPercent });
     [HttpPut("cm-schedule"), Authorize, RequirePermission("system.settings", "manage")]

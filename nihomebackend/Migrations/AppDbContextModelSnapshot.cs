@@ -6513,6 +6513,10 @@ namespace nihomebackend.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
+                    b.Property<decimal?>("ApprovalLimit")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
                     b.Property<DateTime?>("ApprovedAt")
                         .HasColumnType("datetime2");
 
@@ -6555,6 +6559,9 @@ namespace nihomebackend.Migrations
 
                     b.Property<DateTime>("RequiredAt")
                         .HasColumnType("datetime2");
+
+                    b.Property<bool>("RequiresBoardApproval")
+                        .HasColumnType("bit");
 
                     b.Property<int>("ResponsibleSiteUserId")
                         .HasColumnType("int");
@@ -11138,6 +11145,10 @@ namespace nihomebackend.Migrations
 
                     b.Property<string>("PrimaryPhone")
                         .HasColumnType("nvarchar(max)");
+
+                    b.Property<decimal?>("ProcurementApprovalLimit")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
 
                     b.Property<int>("ProjectDocumentMaxFileSizeMb")
                         .ValueGeneratedOnAdd()

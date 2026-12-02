@@ -380,7 +380,7 @@ public sealed class PendingApprovalService(AppDbContext db, IPermissionService p
             }).ToListAsync(ct);
         return waiting
             .Where(revision => ApprovalDecisionRules.ProjectRecordDecisionBlockOf(revision.ProjectManagerUserId, board,
-                revision.PreparedByUserId, revision.SubmittedByUserId, userId) == ProjectRecordDecisionBlock.None)
+                revision.PreparedByUserId, revision.SubmittedByUserId, false, userId) == ProjectRecordDecisionBlock.None)
             .Select(revision => new Entry(new PendingApprovalItemResponse
             {
                 Source = PendingApprovalSources.BoqRevision,
@@ -393,14 +393,14 @@ public sealed class PendingApprovalService(AppDbContext db, IPermissionService p
             }, revision.PreparedByUserId)).ToList();
     }
 
-    /// <summary>Material request: the project's PM or a member of BGĐ, with the approve right, never its author.</summary>
+    /// <summary>Material request: the project's PM (within limit A) or a member of BGĐ, with the approve right, never its author.</summary>
     private async Task<List<Entry>> MaterialRequestsAsync(int userId, CancellationToken ct)
     {
         if (!await permissions.HasAsync(userId, "proc.material-requests.approve", ct)) return [];
         var board = await ApprovalDecisionRules.IsBoardMemberAsync(db, userId, ct);
         var waiting = await db.MaterialRequests.AsNoTracking()
             .Where(request => request.Status == MaterialRequestStatus.Submitted
-                && (board || request.OperationalProject.ProjectManagerUserId == userId))
+                && (board || request.OperationalProject.ProjectManagerUserId == userId && !request.RequiresBoardApproval))
             .Select(request => new
             {
                 request.Id,
@@ -411,10 +411,11 @@ public sealed class PendingApprovalService(AppDbContext db, IPermissionService p
                 ProjectManagerUserId = request.OperationalProject.ProjectManagerUserId,
                 request.SubmittedAt,
                 request.SiteRequesterUserId,
+                request.RequiresBoardApproval,
             }).ToListAsync(ct);
         return waiting
             .Where(request => ApprovalDecisionRules.ProjectRecordDecisionBlockOf(request.ProjectManagerUserId, board,
-                request.SiteRequesterUserId, null, userId) == ProjectRecordDecisionBlock.None)
+                request.SiteRequesterUserId, null, request.RequiresBoardApproval, userId) == ProjectRecordDecisionBlock.None)
             .Select(request => new Entry(new PendingApprovalItemResponse
             {
                 Source = PendingApprovalSources.MaterialRequest,

@@ -107,6 +107,10 @@ public class MaterialRequestResponse
     public DateTime? SubmittedAt { get; set; }
     public int? SubmittedByUserId { get; set; }
     public string? SubmittedByName { get; set; }
+    /// <summary>Requested quantity × BOQ unit price, summed over the lines (VND before VAT).</summary>
+    public decimal RequestedAmount { get; set; }
+    public decimal? ApprovalLimit { get; set; }
+    public bool RequiresBoardApproval { get; set; }
     public DateTime? ApprovedAt { get; set; }
     public int? ApprovedByUserId { get; set; }
     public string? ApprovedByName { get; set; }
@@ -124,7 +128,7 @@ public class MaterialRequestResponse
 
 public sealed class MaterialRequestDetailResponse : MaterialRequestResponse
 {
-    /// <summary>Whether the caller is the project's PM or BGĐ and did not raise the request.</summary>
+    /// <summary>Whether the caller may decide: the project's PM (within limit A) or BGĐ, and not the requester.</summary>
     public bool CanDecide { get; set; }
     public string OperationalProjectCode { get; set; } = string.Empty;
     public string OperationalProjectName { get; set; } = string.Empty;
