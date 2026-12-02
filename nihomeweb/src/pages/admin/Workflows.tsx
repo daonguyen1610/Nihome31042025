@@ -398,15 +398,22 @@ const Workflows = () => {
       steps: prev.steps.map((step, i) => {
         if (i !== index) return step;
         const previous = step.approverRoleCode ? findRole(step.approverRoleCode) : undefined;
-        // For a department role (Trưởng bộ phận · Cung ứng) the department names the approver too,
-        // as in an older name such as "Trưởng phòng Cung ứng duyệt".
+        // For a department role the head of that department names the approver too, as in an
+        // older name such as "Trưởng phòng Cung ứng duyệt". The department name alone does not:
+        // "Kiểm tra khối lượng Thi công" is the administrator's own name and stays.
         const previousGroup = step.approverRoleCode ? findGroup(step.approverRoleCode) : undefined;
+        const departmentNames = previousGroup
+          ? [previousGroup.names?.vi ?? "", tSource(previousGroup.labelKey)].filter(Boolean)
+          : [];
         const previousLabels = previous
           ? [
-              roleLabel(previous.code),
+              roleLabel(step.approverRoleCode),
+              defaultStepName(step.approverRoleCode),
               previous.labelKey ? tSource(previous.labelKey) : "",
-              previousGroup?.names?.vi ?? "",
-              previousGroup ? tSource(previousGroup.labelKey) : "",
+              ...departmentNames.flatMap((name) => [
+                `Trưởng phòng ${name}`,
+                `Trưởng bộ phận ${name}`,
+              ]),
             ]
           : [];
         const namesPrevious = previousLabels.some((label) => label && step.name.includes(label));
