@@ -16,6 +16,9 @@ namespace NihomeBackend.Services;
 public class WorkflowConfigService(AppDbContext db, ILogger<WorkflowConfigService> logger)
     : IWorkflowConfigService
 {
+    /// <summary>NICON approval matrix (QT section 6): Lập → Kiểm tra → Phê duyệt. The creator is not a step.</summary>
+    public const int MaxApprovalSteps = 3;
+
     private static readonly JsonSerializerOptions StepsJsonOptions = new(JsonSerializerDefaults.Web);
 
     public async Task<List<WorkflowConfigResponse>> ListAsync(
@@ -117,6 +120,17 @@ public class WorkflowConfigService(AppDbContext db, ILogger<WorkflowConfigServic
         if (req.Steps.Count == 0)
         {
             throw new WorkflowConfigValidationException("Workflow must have at least one step.");
+        }
+
+        // The creator (Lập) is not a step. The tender stage flow is the exception: it maps one
+        // approver to each tender stage, so its length follows the stages, not this limit.
+        var isTenderStageFlow = module == TenderStageFlow.Module && action == TenderStageFlow.Action;
+        if (!isTenderStageFlow && req.Steps.Count > MaxApprovalSteps)
+        {
+            throw new WorkflowConfigValidationException(
+                $"Mỗi luồng duyệt có tối đa {MaxApprovalSteps} bước (Lập → Kiểm tra → Phê duyệt), người lập không tính là một bước. Luồng này có {req.Steps.Count} bước: gộp hoặc bỏ bớt bước.",
+                "WORKFLOW_TOO_MANY_STEPS",
+                new Dictionary<string, object> { ["max"] = MaxApprovalSteps, ["count"] = req.Steps.Count });
         }
 
         var orderSet = new HashSet<int>();

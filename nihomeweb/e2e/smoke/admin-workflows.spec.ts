@@ -169,3 +169,64 @@ test("an unnamed step is saved under its approver in Vietnamese, whatever the UI
       await api.delete(`/api/workflows/${item.id}`, { headers });
   }
 });
+
+// N-06: an approval chain has at most 3 steps (Lập → Kiểm tra → Phê duyệt), except the tender
+// stage flow, which has one step per tender stage.
+test("a chain stops at 3 steps and says why, except the tender stage flow", async ({
+  page,
+  api,
+  loginAs,
+  loginInBrowserAs,
+}) => {
+  const headers = { Authorization: `Bearer ${await loginAs(TEST_USERS.admin)}` };
+  const action = `toi-da-${Date.now()}`;
+  const step = (order: number, approverRoleCode: string) => ({
+    order,
+    name: `Bước ${order}`,
+    approverRoleCode,
+    slaHours: 24,
+    requireAllApprovers: false,
+  });
+  const created = await api.post("/api/workflows", {
+    headers,
+    data: {
+      module: "e2e.workflow",
+      action,
+      name: `Chuỗi ba bước ${action}`,
+      isActive: true,
+      sortOrder: 99,
+      steps: [step(1, "LEGAL_OFFICER"), step(2, "DEPT_HEAD:CRM"), step(3, "BGD")],
+    },
+  });
+  expect(created.status()).toBe(201);
+  await loginInBrowserAs(page, TEST_USERS.admin);
+  await page.addInitScript(() => localStorage.setItem("nicon_lang", "vi"));
+  await page.goto("/admin/workflows", { waitUntil: "networkidle" });
+
+  try {
+    await page
+      .getByRole("row", { name: new RegExp(`Chuỗi ba bước ${action}`) })
+      .getByRole("button", { name: "Sửa" })
+      .click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog.getByTestId("wf-step-2")).toBeVisible();
+    const addStep = dialog.getByRole("button", { name: "Thêm bước" });
+    await expect(addStep).toBeDisabled();
+    await expect(dialog.getByText("Đã đủ 3 bước")).toBeVisible();
+    await dialog.getByRole("button", { name: "Huỷ" }).click();
+
+    await page
+      .getByRole("row", { name: /Duyệt chuyển bước gói thầu/ })
+      .getByRole("button", { name: "Sửa" })
+      .click();
+    await expect(dialog.getByTestId("wf-step-3")).toBeVisible();
+    await expect(dialog.getByRole("button", { name: "Thêm bước" })).toBeEnabled();
+    await expect(dialog.getByText("Đã đủ 3 bước")).toHaveCount(0);
+  } finally {
+    const all = (await (
+      await api.get("/api/workflows?includeInactive=true", { headers })
+    ).json()) as { id: number; action: string }[];
+    for (const item of all.filter((entry) => entry.action === action))
+      await api.delete(`/api/workflows/${item.id}`, { headers });
+  }
+});

@@ -1482,7 +1482,7 @@ Trang quản trị ở `/admin`, dành cho người đã đăng nhập và có q
 
 Đường dẫn cũ `/admin/posts/*`, `/admin/project-categories`, `/admin/slideshow` tự chuyển sang vị trí mới.
 
-**Luồng duyệt.** Trang **Cấu hình → Luồng duyệt** liệt kê từng nghiệp vụ cùng chuỗi người duyệt theo thứ tự (ví dụ "1 Phụ trách Pháp lý › 2 Trưởng phòng Kinh doanh"), tìm được theo tên luồng hoặc vai trò duyệt.
+**Luồng duyệt.** Trang **Cấu hình → Luồng duyệt** liệt kê từng nghiệp vụ cùng chuỗi người duyệt theo thứ tự (ví dụ "1 Phụ trách Pháp lý › 2 Trưởng phòng Kinh doanh"), tìm được theo tên luồng hoặc vai trò duyệt. Mỗi luồng có tối đa 3 bước (Lập → Kiểm tra → Phê duyệt); người lập không tính là một bước. Khi luồng đã có 3 bước, nút **Thêm bước** bị khóa và trang nói rõ lý do; muốn thêm bước thì bỏ hoặc gộp một bước hiện có. Luồng **Gói thầu – duyệt chuyển bước** là ngoại lệ vì mỗi bước ứng với một bước của gói thầu. Luồng đang có hơn 3 bước từ trước vẫn chạy, nhưng khi sửa phải đưa về tối đa 3 bước mới lưu được. Luồng **Nộp hồ sơ dự thầu** mặc định là Trưởng phòng Kinh doanh kiểm tra, rồi Ban Giám đốc phê duyệt.
 
 - Thêm hoặc sửa luồng: chọn **Nghiệp vụ cần duyệt** (nghiệp vụ đã có luồng sẽ mờ, vì mỗi nghiệp vụ chỉ có một luồng), đặt tên, rồi với mỗi bước chỉ cần chọn **Vai trò duyệt**. Tên bước để trống thì hệ thống ghi theo vai trò, ví dụ "Trưởng phòng Cung ứng duyệt". **Thời hạn xử lý** tính bằng giờ (24 giờ = 1 ngày). Tắt **Đang áp dụng** để tạm ngưng luồng mà không xoá.
 - Mã kỹ thuật chỉ cần nhập khi chọn **Nghiệp vụ khác**.

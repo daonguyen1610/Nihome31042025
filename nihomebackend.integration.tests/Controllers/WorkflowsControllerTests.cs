@@ -163,4 +163,75 @@ public class WorkflowsControllerTests : IntegrationTestBase
         res.StatusCode.Should().Be(HttpStatusCode.BadRequest);
         (await ReadJsonAsync(res)).GetProperty("code").GetString().Should().Be("WORKFLOW_STEP_DEPARTMENT_INVALID");
     }
+
+    // ---------------- At most 3 steps (N-06: Lập → Kiểm tra → Phê duyệt) ----------------
+
+    private static object[] Steps(params string[] approverRoleCodes) =>
+        approverRoleCodes.Select((code, index) => (object)new
+        {
+            order = index + 1,
+            name = $"Bước {index + 1}",
+            approverRoleCode = code,
+            slaHours = 24,
+            requireAllApprovers = false,
+        }).ToArray();
+
+    /// <summary>Saves the chain of one module and action as Admin, the configuration actor.</summary>
+    private async Task<HttpResponseMessage> SaveChainAsync(string module, string action, params string[] roles)
+    {
+        var list = await ReadJsonAsync(await Client.GetAsync("/api/workflows?includeInactive=true"));
+        var existing = list.EnumerateArray().FirstOrDefault(item =>
+            item.GetProperty("module").GetString() == module && item.GetProperty("action").GetString() == action);
+        var payload = BuildPayload(module, action, steps: Steps(roles));
+        return existing.ValueKind == System.Text.Json.JsonValueKind.Undefined
+            ? await Client.PostAsJsonAsync("/api/workflows", payload)
+            : await Client.PutAsJsonAsync($"/api/workflows/{existing.GetProperty("id").GetInt32()}", payload);
+    }
+
+    private async Task<int> StepCountAsync(string module, string action)
+    {
+        var list = await ReadJsonAsync(await Client.GetAsync("/api/workflows?includeInactive=true"));
+        return list.EnumerateArray().Single(item =>
+                item.GetProperty("module").GetString() == module && item.GetProperty("action").GetString() == action)
+            .GetProperty("steps").GetArrayLength();
+    }
+
+    [Fact]
+    public async Task Save_FourStepsOnContractSign_IsRefusedWithCode_AndKeepsTheChain()
+    {
+        await AuthTestHelper.AuthenticateAsync(Client, AuthTestHelper.LoginAsAdminAsync);
+        (await SaveChainAsync("contracts", "sign", "LEGAL_OFFICER", "DEPT_HEAD:CRM", "BGD"))
+            .IsSuccessStatusCode.Should().BeTrue();
+
+        var res = await SaveChainAsync("contracts", "sign", "LEGAL_OFFICER", "ACCOUNTANT", "DEPT_HEAD:CRM", "BGD");
+
+        res.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        var body = await ReadJsonAsync(res);
+        body.GetProperty("code").GetString().Should().Be("WORKFLOW_TOO_MANY_STEPS");
+        body.GetProperty("message").GetString().Should().Contain("tối đa 3 bước");
+        (await StepCountAsync("contracts", "sign")).Should().Be(3);
+    }
+
+    [Fact]
+    public async Task Save_ThreeStepsOnContractSign_IsSaved()
+    {
+        await AuthTestHelper.AuthenticateAsync(Client, AuthTestHelper.LoginAsAdminAsync);
+
+        var res = await SaveChainAsync("contracts", "sign", "LEGAL_OFFICER", "DEPT_HEAD:CRM", "BGD");
+
+        res.IsSuccessStatusCode.Should().BeTrue(await res.Content.ReadAsStringAsync());
+        (await StepCountAsync("contracts", "sign")).Should().Be(3);
+    }
+
+    [Fact]
+    public async Task Save_FourStepsOnTenderAdvanceStage_IsSaved_BecauseEachStepIsOneTenderStage()
+    {
+        await AuthTestHelper.AuthenticateAsync(Client, AuthTestHelper.LoginAsAdminAsync);
+
+        var res = await SaveChainAsync("tenders", "advance-stage",
+            "DEPT_HEAD:CRM", "DEPT_HEAD:CRM", "TENDER_QS", "DEPT_HEAD:CRM");
+
+        res.IsSuccessStatusCode.Should().BeTrue(await res.Content.ReadAsStringAsync());
+        (await StepCountAsync("tenders", "advance-stage")).Should().Be(4);
+    }
 }

@@ -454,5 +454,21 @@
     "en": "A department head step needs a valid department. Choose the approver for this step again.",
     "zh": "部门负责人审批步骤需要选择有效的部门。请重新选择该步骤的审批人。",
     "ja": "部門長の承認ステップには有効な部署が必要です。このステップの承認者を選び直してください。"
+  },
+  {
+    "key": "workflow.error.tooManySteps",
+    "category": "workflow",
+    "vi": "Mỗi luồng duyệt có tối đa {max} bước (Lập → Kiểm tra → Phê duyệt); người lập không tính là một bước. Luồng này có {count} bước. Gộp hoặc bỏ bớt bước rồi lưu lại.",
+    "en": "An approval workflow has at most {max} steps (Prepare → Check → Approve); the person who prepares is not a step. This workflow has {count} steps. Merge or remove steps, then save again.",
+    "zh": "每个审批流程最多 {max} 步（编制 → 检查 → 批准），编制人不算一步。此流程有 {count} 步。请合并或删除部分步骤后再保存。",
+    "ja": "承認フローのステップは最大 {max} 件です（作成 → 確認 → 承認）。作成者はステップに数えません。このフローは {count} ステップあります。ステップをまとめるか削除してから保存してください。"
+  },
+  {
+    "key": "workflow.stepsLimit",
+    "category": "workflow",
+    "vi": "Đã đủ {max} bước (người lập không tính là một bước). Muốn thêm bước, hãy bỏ hoặc gộp một bước hiện có.",
+    "en": "The limit of {max} steps is reached (the person who prepares is not a step). To add a step, remove or merge an existing one.",
+    "zh": "已达到 {max} 步的上限（编制人不算一步）。如需新增步骤，请先删除或合并现有步骤。",
+    "ja": "ステップ数が上限の {max} 件に達しました（作成者はステップに数えません）。追加するには、既存のステップを削除またはまとめてください。"
   }
 ]

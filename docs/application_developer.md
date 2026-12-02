@@ -1098,6 +1098,12 @@ có luồng đang bật thì một bước `DEPT_HEAD:PROCUREMENT`, `QuoteApprov
   có bước mà role đã ngừng dùng hoặc thiếu grant đang bật `crm.quotes.view`/`approve`
   (`QUOTE_WORKFLOW_STEPS_BLOCKED`, `params.items` liệt kê mọi bước bị chặn theo thứ tự), hoặc
   role có bước `requireAllApprovers` lặp ở bước khác (`QUOTE_WORKFLOW_EVERYONE_ROLE_REPEATED`).
+- Mọi luồng lưu qua `WorkflowConfigService.ValidateAsync` có tối đa `MaxApprovalSteps` = 3 bước
+  (Lập → Kiểm tra → Phê duyệt, người lập không tính); vượt thì `400 WORKFLOW_TOO_MANY_STEPS`
+  (`params.max`, `params.count`). Ngoại lệ: `tenders|advance-stage` (`TenderStageFlow`), mỗi bước ứng
+  với một bước gói thầu. Luồng đã lưu với hơn 3 bước không bị đổi; giới hạn chỉ áp khi lưu.
+  Seed `tenders|submit` là Trưởng bộ phận Kinh doanh (`DEPT_HEAD:CRM`) → `BGD`; migration
+  `TenderSubmitChainTbpThenBgd` chuyển dòng cũ chỉ khi `StepsJson` còn đúng bằng seed trước đó.
   Tắt luồng thì không bị kiểm, để admin tắt được luồng đang hỏng. Danh sách và chi tiết luồng
   đang bật trả `stepIssues` (`RoleMissing` khi role đã bị xoá, `RoleInactive`,
   `RoleCannotApprove`, `NoEligibleUser`) cho dòng đã lưu trước khi có các kiểm tra này.
