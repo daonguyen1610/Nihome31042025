@@ -398,8 +398,15 @@ const Workflows = () => {
       steps: prev.steps.map((step, i) => {
         if (i !== index) return step;
         const previous = step.approverRoleCode ? findRole(step.approverRoleCode) : undefined;
+        // For a department role (Trưởng bộ phận · Cung ứng) the department names the approver too,
+        // as in an older name such as "Trưởng phòng Cung ứng duyệt".
+        const previousGroup = step.approverRoleCode ? findGroup(step.approverRoleCode) : undefined;
         const previousLabels = previous
-          ? [roleLabel(previous.code), previous.labelKey ? tSource(previous.labelKey) : ""]
+          ? [
+              roleLabel(previous.code),
+              previous.labelKey ? tSource(previous.labelKey) : "",
+              previousGroup ? previousGroup.names?.vi || tSource(previousGroup.labelKey) : "",
+            ]
           : [];
         const namesPrevious = previousLabels.some((label) => label && step.name.includes(label));
         return { ...step, approverRoleCode: code, name: namesPrevious ? "" : step.name };

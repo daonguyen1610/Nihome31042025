@@ -49,9 +49,23 @@ export async function approveContractReview(
     steps: { everyoneApproves: boolean; candidates: { id: number }[] }[];
     reviewers: { id: number }[];
   };
-  const approverUserIds = chain.steps
-    .filter((step) => !step.everyoneApproves)
-    .map((step) => step.candidates[0]?.id);
+  // Pick a seeded account for each step: other tests create users whose password is not known.
+  const seededPhones = new Set<string>(Object.values(TEST_USERS).map((user) => user.phoneNumber));
+  const phoneOf = async (userId: number): Promise<string> =>
+    (await (await api.get(`/api/users/${userId}`, { headers: admin })).json())
+      .phoneNumber as string;
+  const approverUserIds: number[] = [];
+  for (const step of chain.steps.filter((item) => !item.everyoneApproves)) {
+    let chosen: number | undefined;
+    for (const candidate of step.candidates) {
+      if (seededPhones.has(await phoneOf(candidate.id))) {
+        chosen = candidate.id;
+        break;
+      }
+    }
+    expect(chosen, "each review step needs a seeded approver").toBeDefined();
+    approverUserIds.push(chosen!);
+  }
   // With no configured workflow, tag one reviewer so the review has a step.
   const reviewerUserIds = chain.steps.length === 0 ? [chain.reviewers[0].id] : [];
   const current = await (await api.get(`/api/contracts/${contractId}`, { headers })).json();
