@@ -154,12 +154,15 @@ public class QuoteResponse
 
 /// <param name="State">Approved, Current or Waiting.</param>
 /// <param name="Available">False when this approver can no longer approve (deactivated, other role, no permission).</param>
+/// <param name="DepartmentLabelKey">For a department role (Trưởng bộ phận), the department it names.</param>
 public sealed record QuoteApprovalStepResponse(int Order, string Name, string RoleCode, string? RoleLabelKey,
-    int ApproverUserId, string ApproverName, string State, DateTime? DecidedAt, DateTime? DueAt, bool Available = true);
+    int ApproverUserId, string ApproverName, string State, DateTime? DecidedAt, DateTime? DueAt, bool Available = true,
+    string? DepartmentLabelKey = null);
 
 /// <summary>A step of the quote workflow as it applies to the next submission, with who can approve it.</summary>
 public sealed record QuoteApprovalChainStepResponse(int Order, string Name, string RoleCode, string RoleName,
-    string? RoleLabelKey, int SlaHours, bool EveryoneApproves, IReadOnlyList<QuoteApprovalCandidateResponse> Candidates);
+    string? RoleLabelKey, int SlaHours, bool EveryoneApproves, IReadOnlyList<QuoteApprovalCandidateResponse> Candidates,
+    string? DepartmentLabelKey = null);
 
 public class QuoteEmailPreviewResponse
 {

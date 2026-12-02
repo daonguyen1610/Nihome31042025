@@ -101,7 +101,7 @@ public sealed class QuoteApprovalEmailService(AppDbContext db, IDataProtectionPr
                 people = [person];
             }
             result.AddRange(people.Select(person => new QuoteApprovalStep(step.Order, step.Name, step.RoleCode,
-                step.RoleLabelKey, step.SlaHours, person.Id, person.Name, null, null)));
+                step.RoleLabelKey, step.SlaHours, person.Id, person.Name, null, null, step.DepartmentLabelKey)));
         }
         if (picks.Count > 0)
             throw new QuoteOperationException("Luồng duyệt vừa thay đổi. Tải lại trang rồi chọn lại người duyệt.",

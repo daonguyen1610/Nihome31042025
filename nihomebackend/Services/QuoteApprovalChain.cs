@@ -15,7 +15,8 @@ public sealed record QuoteWorkflowStep(int Order, string Name, string RoleCode, 
 /// A step where everyone in the role approves becomes one entry per person.
 /// </summary>
 public sealed record QuoteApprovalStep(int Order, string Name, string RoleCode, string? RoleLabelKey,
-    int SlaHours, int ApproverUserId, string ApproverName, DateTime? StartedAt, DateTime? DecidedAt);
+    int SlaHours, int ApproverUserId, string ApproverName, DateTime? StartedAt, DateTime? DecidedAt,
+    string? DepartmentLabelKey = null);
 
 /// <summary>
 /// The quote approval chain comes from the "quotes / approve" workflow. Without an active
@@ -90,6 +91,9 @@ public static class QuoteApprovalChain
                 DepartmentId = r.RoleGroup != null && r.RoleGroup.IsActive ? r.RoleGroupId : null,
                 DepartmentLabelKey = r.RoleGroup != null && r.RoleGroup.IsActive ? r.RoleGroup.LabelKey : null
             }).ToListAsync(ct);
+        var departmentCodes = references.Select(reference => reference.DepartmentCode).OfType<string>().Distinct().ToList();
+        var departmentLabels = await db.RoleGroups.AsNoTracking().Where(g => departmentCodes.Contains(g.Code))
+            .ToDictionaryAsync(g => g.Code, g => g.LabelKey, StringComparer.OrdinalIgnoreCase, ct);
         var roleIds = roles.Select(role => role.Id).ToList();
         var users = await db.Users.AsNoTracking()
             .Where(u => u.IsActive && !excludedUserIds.Contains(u.Id) && u.RoleEntityId != null &&
@@ -119,7 +123,8 @@ public static class QuoteApprovalChain
             matches.Select(match => (match.User.Id, match.Step)).Distinct().ToList(), permissionCodes, ct);
         return steps.Select(step =>
         {
-            var role = roleOf(RoleReference.Parse(step.RoleCode));
+            var reference = RoleReference.Parse(step.RoleCode);
+            var role = roleOf(reference);
             var people = matches.Where(match => match.Step == step.RoleCode && canDecide.Contains((match.User.Id, step.RoleCode)))
                 .Select(match => new QuoteApprovalCandidateResponse(match.User.Id, match.User.FullName ?? match.User.Email,
                     match.User.Email, step.RoleCode, match.Role.Name, match.Role.LabelKey,
@@ -127,7 +132,8 @@ public static class QuoteApprovalChain
                 .DistinctBy(person => person.Id)
                 .OrderBy(person => person.Name).ToList();
             return new QuoteApprovalChainStepResponse(step.Order, step.Name, step.RoleCode, role?.Name ?? step.RoleCode,
-                role?.LabelKey, step.SlaHours, step.EveryoneApproves, people);
+                role?.LabelKey, step.SlaHours, step.EveryoneApproves, people,
+                reference.DepartmentCode is { } department ? departmentLabels.GetValueOrDefault(department) : null);
         }).ToList();
     }
 
@@ -180,7 +186,7 @@ public static class QuoteApprovalChain
         Read(stepsJson).Select((step, index) => new QuoteApprovalStepResponse(step.Order, step.Name, step.RoleCode,
             step.RoleLabelKey, step.ApproverUserId, step.ApproverName,
             step.DecidedAt is not null ? "Approved" : waiting && index == currentIndex ? "Current" : "Waiting",
-            step.DecidedAt, step.StartedAt?.AddHours(step.SlaHours))).ToList();
+            step.DecidedAt, step.StartedAt?.AddHours(step.SlaHours), DepartmentLabelKey: step.DepartmentLabelKey)).ToList();
 
     public static string Write(IEnumerable<QuoteApprovalStep> steps) => JsonSerializer.Serialize(steps, Json);
 

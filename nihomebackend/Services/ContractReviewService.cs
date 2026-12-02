@@ -73,7 +73,7 @@ public sealed class ContractReviewService(AppDbContext db, IPermissionService pe
                     "Mỗi bước của luồng Ký hợp đồng cần một người duyệt đang hoạt động, đúng vai trò, có quyền xem hợp đồng và khác người gửi.",
                     "CONTRACT_REVIEW_STEP_UNCHOSEN");
             steps.AddRange(people.Select(p => new QuoteApprovalStep(step.Order, step.Name, step.RoleCode,
-                step.RoleLabelKey, step.SlaHours, p.Id, p.Name, null, null)));
+                step.RoleLabelKey, step.SlaHours, p.Id, p.Name, null, null, step.DepartmentLabelKey)));
         }
         if (steps.Count == 0)
             throw new ContractValidationException(

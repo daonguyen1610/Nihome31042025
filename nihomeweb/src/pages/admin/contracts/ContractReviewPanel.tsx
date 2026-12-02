@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { withDepartment } from "@/lib/approvalStepLabel";
 import { Check, Loader2, X } from "lucide-react";
 import { useI18n } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
@@ -63,11 +64,16 @@ export function ContractReviewPanel({ contract, currentUserId, canSubmit, onChan
   const steps = contract.reviewSteps ?? [];
   const current = steps.find((step) => step.state === "Current");
   const myTurn = contract.status === "UnderReview" && current?.approverUserId === currentUserId;
-  const stepLabel = (step: { roleCode: string; roleLabelKey?: string | null; name: string }) =>
+  const stepLabel = (step: {
+    roleCode: string;
+    roleLabelKey?: string | null;
+    departmentLabelKey?: string | null;
+    name: string;
+  }) =>
     step.roleCode === ""
       ? t("contracts.review.taggedStep")
       : step.roleLabelKey
-        ? t(step.roleLabelKey)
+        ? withDepartment(t, t(step.roleLabelKey), step.departmentLabelKey)
         : step.name;
 
   const run = async (action: () => Promise<{ data: ContractResponse }>, done: string) => {
@@ -268,7 +274,11 @@ export function ContractReviewPanel({ contract, currentUserId, canSubmit, onChan
                 )}
               </div>
               {chain.steps.map((step, index) => {
-                const role = step.roleLabelKey ? t(step.roleLabelKey) : step.roleName;
+                const role = withDepartment(
+                  t,
+                  step.roleLabelKey ? t(step.roleLabelKey) : step.roleName,
+                  step.departmentLabelKey,
+                );
                 const title = t("contracts.review.stepTitle", { n: index + 1, role });
                 return (
                   <div key={`${step.order}-${index}`} className="space-y-1.5">
