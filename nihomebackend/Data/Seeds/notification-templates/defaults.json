@@ -209,6 +209,18 @@
       "adminDescription": "Người phụ trách được thông báo khi đầu việc Pháp lý được người duyệt xác nhận."
     },
     {
+      "code": "work-task.overdue",
+      "module": "work.packages",
+      "channel": "InApp",
+      "adminDescription": "Người làm được nhắc khi đầu việc quá hạn, lặp lại theo số ngày Admin đặt."
+    },
+    {
+      "code": "work-task.overdue-escalated",
+      "module": "work.packages",
+      "channel": "InApp",
+      "adminDescription": "Lần nhắc quá hạn thứ hai cũng gửi người giao việc và Trưởng bộ phận của người làm."
+    },
+    {
       "code": "work-task.returned",
       "module": "work.packages",
       "channel": "InApp",

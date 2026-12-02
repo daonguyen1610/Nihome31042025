@@ -126,6 +126,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<DailyWorkReport> DailyWorkReports => Set<DailyWorkReport>();
     public DbSet<DailyWorkReportItem> DailyWorkReportItems => Set<DailyWorkReportItem>();
     public DbSet<DepartmentWorkTaskCc> DepartmentWorkTaskCcUsers => Set<DepartmentWorkTaskCc>();
+    public DbSet<WorkTaskOverdueReminder> WorkTaskOverdueReminders => Set<WorkTaskOverdueReminder>();
     public DbSet<DepartmentWorkTaskDependency> DepartmentWorkTaskDependencies => Set<DepartmentWorkTaskDependency>();
     public DbSet<DepartmentWorkPackageHistory> DepartmentWorkPackageHistory => Set<DepartmentWorkPackageHistory>();
     public DbSet<ProcurementInputPriceOffer> ProcurementInputPriceOffers => Set<ProcurementInputPriceOffer>();
@@ -2706,6 +2707,14 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             b.HasOne(item => item.RoleGroup).WithMany()
                 .HasForeignKey(item => item.RoleGroupId).OnDelete(DeleteBehavior.Restrict);
             b.HasIndex(item => item.RoleGroupId);
+        });
+
+        modelBuilder.Entity<WorkTaskOverdueReminder>(b =>
+        {
+            b.ToTable("work_task_overdue_reminders");
+            b.HasIndex(item => new { item.WorkTaskId, item.PlannedEnd, item.Sequence }).IsUnique();
+            b.HasOne(item => item.WorkTask).WithMany()
+                .HasForeignKey(item => item.WorkTaskId).OnDelete(DeleteBehavior.Cascade);
         });
 
         modelBuilder.Entity<DepartmentWorkTaskCc>(b =>

@@ -11231,6 +11231,9 @@ namespace nihomebackend.Migrations
                         .HasColumnType("int")
                         .HasDefaultValue(20);
 
+                    b.Property<int>("WorkTaskOverdueReminderIntervalDays")
+                        .HasColumnType("int");
+
                     b.HasKey("Id");
 
                     b.ToTable("site_settings", (string)null);
@@ -13192,6 +13195,37 @@ namespace nihomebackend.Migrations
                     b.HasIndex("Status", "CreatedAt");
 
                     b.ToTable("work_package_approval_emails", (string)null);
+                });
+
+            modelBuilder.Entity("NihomeBackend.Models.WorkTaskOverdueReminder", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("PlannedEnd")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateOnly>("SentOn")
+                        .HasColumnType("date");
+
+                    b.Property<int>("Sequence")
+                        .HasColumnType("int");
+
+                    b.Property<int>("WorkTaskId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("WorkTaskId", "PlannedEnd", "Sequence")
+                        .IsUnique();
+
+                    b.ToTable("work_task_overdue_reminders", (string)null);
                 });
 
             modelBuilder.Entity("NihomeBackend.Models.WorkflowConfig", b =>
@@ -17130,6 +17164,17 @@ namespace nihomebackend.Migrations
                         .IsRequired();
 
                     b.Navigation("WorkPackage");
+                });
+
+            modelBuilder.Entity("NihomeBackend.Models.WorkTaskOverdueReminder", b =>
+                {
+                    b.HasOne("NihomeBackend.Models.DepartmentWorkTask", "WorkTask")
+                        .WithMany()
+                        .HasForeignKey("WorkTaskId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("WorkTask");
                 });
 
             modelBuilder.Entity("NihomeBackend.Models.AccountingPeriod", b =>

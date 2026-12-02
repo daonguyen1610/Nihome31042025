@@ -252,6 +252,8 @@ public static class ServiceCollectionExtensions
         services.AddScoped<RfqService>();
         services.AddScoped<RfqIdempotencyGuard>();
         services.AddHostedService<RfqOverdueWorker>();
+        services.AddScoped<WorkTaskOverdueReminderService>();
+        services.AddHostedService<WorkTaskOverdueReminderWorker>();
         services.AddScoped<CrmDueReminderService>();
         services.AddScoped<SalesFunnelService>();
         services.AddScoped<DesignApprovalInboxService>();

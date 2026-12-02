@@ -49,6 +49,15 @@ public class SiteSettings
     /// </summary>
     public int MyWorkDueSoonDays { get; set; } = ReminderDefaults.DaysBefore;
 
+    public const int MinWorkTaskOverdueReminderIntervalDays = 1;
+    public const int MaxWorkTaskOverdueReminderIntervalDays = 30;
+
+    /// <summary>
+    /// Days between overdue reminders of one work task (QT-08 step 6). Set by ADMIN, from
+    /// <see cref="MinWorkTaskOverdueReminderIntervalDays"/> to <see cref="MaxWorkTaskOverdueReminderIntervalDays"/>.
+    /// </summary>
+    public int WorkTaskOverdueReminderIntervalDays { get; set; } = 1;
+
     public string? CmScheduleEmailSubjectTemplate { get; set; }
     public string? CmScheduleEmailBodyTemplate { get; set; }
 
