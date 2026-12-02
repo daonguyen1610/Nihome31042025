@@ -57,6 +57,15 @@ export interface AuthFixtures {
   loginInBrowserAs: (page: Page, user: TestUser) => Promise<void>;
 }
 
+/** Logs a seeded account in through the real endpoint and returns its access token. */
+export async function loginToken(api: APIRequestContext, user: TestUser): Promise<string> {
+  const res = await api.post("/api/auth/login", {
+    data: { phoneNumber: user.phoneNumber, password: user.password },
+  });
+  expect(res.status(), `login as ${user.role}`).toBe(200);
+  return (await res.json()).accessToken as string;
+}
+
 export const test = base.extend<AuthFixtures>({
   api: async ({ playwright, baseURL }, use) => {
     const ctx = await request.newContext({ baseURL });
@@ -65,14 +74,7 @@ export const test = base.extend<AuthFixtures>({
   },
 
   loginAs: async ({ api }, use) => {
-    await use(async (user) => {
-      const res = await api.post("/api/auth/login", {
-        data: { phoneNumber: user.phoneNumber, password: user.password },
-      });
-      expect(res.status(), `login as ${user.role}`).toBe(200);
-      const body = await res.json();
-      return body.accessToken as string;
-    });
+    await use((user) => loginToken(api, user));
   },
 
   loginInBrowserAs: async ({ api, baseURL }, use) => {

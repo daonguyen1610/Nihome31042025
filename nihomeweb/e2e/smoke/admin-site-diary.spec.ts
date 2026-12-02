@@ -10,17 +10,16 @@ import { addProjectMember, seededUserId } from "../fixtures/seededUsers";
  * NIH-142 M4 Site Diary end-to-end. Real-user path through the
  * running `docker compose` stack — the API is not mocked. Verifies:
  *
- *   1. SUPER_ADMIN provisions a fresh DesignProject via the API.
- *   2. The `/admin/construction/diary` page renders + accepts the
- *      "New diary" dialog.
- *   3. Clicking the new row's View action opens the detail sheet; Submit fires
- *      the workflow endpoint and flips the row to `Submitted`.
- *   4. Confirm flips it to `Confirmed`, Reopen returns to `Draft`.
+ *   1. An administrator provisions the project, with the PM as its manager and the
+ *      site commander on its team (fixture only).
+ *   2. The site commander opens the BCH diary page, creates a diary in the
+ *      "New diary" dialog and submits it from the detail sheet. The BCH page has
+ *      no review actions and the commander cannot confirm through the API.
+ *   3. The PM confirms it from the CM review scope, then reopens it to Draft.
  *   5. SALE role is bounced from the endpoints (no perms).
  */
 
 const uid = () => Math.random().toString(36).slice(2, 8);
-const today = new Date().toISOString().slice(0, 10);
 
 test.describe("NIH-142 — Site Diary (real-user flow)", () => {
   test("the site commander submits a diary; the PM confirms and reopens it", async ({
@@ -57,26 +56,46 @@ test.describe("NIH-142 — Site Diary (real-user flow)", () => {
       "Chỉ huy trưởng",
     );
 
-    // ---------- 2. The site commander (BCH) writes and submits the diary ----------
-    const commander = { Authorization: `Bearer ${await loginAs(TEST_USERS.siteCommander)}` };
-    const workText = `E2E work ${uid()}`;
-    const created = await api.post("/api/site-diaries", {
-      headers: commander,
-      data: {
-        designProjectId: projectId,
-        diaryDate: today,
-        weatherCode: "sunny",
-        workPerformed: workText,
-        headcountLabor: 10,
-        headcountEngineers: 1,
-        headcountSupervisors: 1,
-        headcountSubcontractors: 0,
-      },
+    // ---------- 2. The site commander (BCH) writes and submits the diary in the browser ----------
+    await loginInBrowserAs(page, TEST_USERS.siteCommander);
+    await page.goto(
+      `${baseURL}/admin/construction/bch/operations?tab=diary&projectId=${operationalProjectId}`,
+      { waitUntil: "networkidle" },
+    );
+    await page.evaluate(() => {
+      const region = document.querySelector('[aria-label*="Notifications ("]');
+      region?.remove();
     });
-    expect(created.status(), await created.text()).toBe(201);
-    const diaryId = ((await created.json()) as { id: number }).id;
-    const submitted = await api.post(`/api/site-diaries/${diaryId}/submit`, { headers: commander });
-    expect(submitted.status(), await submitted.text()).toBe(200);
+    await expect(page.getByTestId("site-diary-page")).toBeVisible();
+    await page.getByTestId("diary-new").click();
+    await page.waitForSelector('[data-testid="diary-new-work"]');
+    const workText = `E2E work ${uid()}`;
+    await page.getByTestId("diary-new-work").fill(workText);
+    const [createdResponse] = await Promise.all([
+      page.waitForResponse(
+        (r) =>
+          r.url().endsWith("/api/site-diaries") &&
+          r.request().method() === "POST" &&
+          r.status() === 201,
+      ),
+      // Not forced: the dialog animates in, so a forced click can fire at the
+      // pre-animation coordinates, miss the button and time the POST out.
+      page.getByTestId("diary-new-save").click(),
+    ]);
+    const diaryId = ((await createdResponse.json()) as { id: number }).id;
+    const commanderRow = page.locator('[data-testid^="diary-row-"]').filter({ hasText: workText });
+    await expect(commanderRow).toBeVisible();
+    await commanderRow.locator('[data-testid^="diary-view-"]').click();
+    await page.getByTestId("diary-submit").click();
+    await Promise.all([
+      page.waitForResponse(
+        (r) => /\/api\/site-diaries\/\d+\/submit$/.test(r.url()) && r.status() === 200,
+      ),
+      page.getByRole("alertdialog").getByTestId("diary-action-confirm").click(),
+    ]);
+    // The BCH page has no review actions.
+    await expect(page.getByTestId("diary-confirm")).toHaveCount(0);
+    const commander = { Authorization: `Bearer ${await loginAs(TEST_USERS.siteCommander)}` };
     // The site commander keeps the diary but does not confirm it.
     expect(
       (await api.post(`/api/site-diaries/${diaryId}/confirm`, { headers: commander })).status(),

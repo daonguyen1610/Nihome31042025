@@ -15,7 +15,10 @@ export async function seededUserId(
   adminHeaders: Record<string, string>,
   user: SeededUser,
 ): Promise<number> {
-  const users = await api.get("/api/users?take=200", { headers: adminHeaders });
+  // Search by phone: tests keep adding users, so the seeded one may not be on a first page.
+  const users = await api.get(`/api/users?search=${encodeURIComponent(user.phoneNumber)}`, {
+    headers: adminHeaders,
+  });
   expect(users.status(), await users.text()).toBe(200);
   const id = ((await users.json()) as { items: { id: number; phoneNumber: string }[] }).items.find(
     (item) => item.phoneNumber === user.phoneNumber,
@@ -52,4 +55,16 @@ export async function addProjectMember(
   );
   expect(response.status(), await response.text()).toBe(201);
   return userId;
+}
+
+/** The seeded account with this database id, or undefined for a user a test created. */
+export async function seededUserById(
+  api: APIRequestContext,
+  adminHeaders: Record<string, string>,
+  userId: number,
+): Promise<SeededUser | undefined> {
+  const response = await api.get(`/api/users/${userId}`, { headers: adminHeaders });
+  expect(response.status(), await response.text()).toBe(200);
+  const phoneNumber = ((await response.json()) as { phoneNumber: string }).phoneNumber;
+  return Object.values(TEST_USERS).find((user) => user.phoneNumber === phoneNumber);
 }
