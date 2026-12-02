@@ -40,6 +40,33 @@ public class SiteSettingsController(SiteSettingsService svc, IVariationOrderServ
         public decimal? ThresholdPercent { get; set; }
     }
 
+    /// <summary>"Sắp đến hạn" window of Việc của tôi, in days.</summary>
+    [HttpGet("my-work-due-soon"), Authorize, RequirePermission("system.settings", "view")]
+    public async Task<IActionResult> MyWorkDueSoon(CancellationToken ct) =>
+        Ok(DueSoonBody(await svc.GetMyWorkDueSoonDaysAsync(ct)));
+
+    [HttpPut("my-work-due-soon"), Authorize, RequirePermission("system.settings", "manage")]
+    public async Task<IActionResult> UpdateMyWorkDueSoon([FromBody] MyWorkDueSoonRequest request, CancellationToken ct)
+    {
+        if (request.Days is not { } days || days < SiteSettings.MinMyWorkDueSoonDays || days > SiteSettings.MaxMyWorkDueSoonDays)
+            return BadRequest(new
+            {
+                code = "MY_WORK_DUE_SOON_DAYS_INVALID",
+                field = "days",
+                @params = new { min = SiteSettings.MinMyWorkDueSoonDays, max = SiteSettings.MaxMyWorkDueSoonDays },
+                message = $"Số ngày báo sắp đến hạn phải từ {SiteSettings.MinMyWorkDueSoonDays} đến {SiteSettings.MaxMyWorkDueSoonDays}. Ví dụ: 3.",
+            });
+        return Ok(DueSoonBody(await svc.UpdateMyWorkDueSoonDaysAsync(days, ct)));
+    }
+
+    private static object DueSoonBody(int days) =>
+        new { days, min = SiteSettings.MinMyWorkDueSoonDays, max = SiteSettings.MaxMyWorkDueSoonDays };
+
+    public sealed class MyWorkDueSoonRequest
+    {
+        public int? Days { get; set; }
+    }
+
     /// <summary>
     /// Per-file upload limit of a module (design, tenders, capability, contracts). Readable by
     /// every signed-in user because the upload forms check it before sending a file.

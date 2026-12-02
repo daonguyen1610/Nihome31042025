@@ -29,6 +29,13 @@ export interface MyWorkResponse {
   items: MyWorkItem[];
 }
 
+/** The "sắp đến hạn" window ADMIN sets, with the range the server accepts. */
+export interface MyWorkDueSoonSetting {
+  days: number;
+  min: number;
+  max: number;
+}
+
 export interface DailyWorkReportItem {
   sourceType?: string | null;
   sourceId?: number | null;
@@ -66,6 +73,9 @@ export interface DepartmentDailyReports {
 export const myWorkApi = {
   get: (params: { from?: string; to?: string } = {}) =>
     api.get<MyWorkResponse>("/my-work", { params }),
+  dueSoonSetting: () => api.get<MyWorkDueSoonSetting>("/site-settings/my-work-due-soon"),
+  setDueSoonSetting: (days: number) =>
+    api.put<MyWorkDueSoonSetting>("/site-settings/my-work-due-soon", { days }),
   todayReport: () => api.get<DailyWorkReport>("/my-work/daily-reports/today"),
   myReports: () => api.get<DailyWorkReport[]>("/my-work/daily-reports/mine"),
   submitToday: (body: {

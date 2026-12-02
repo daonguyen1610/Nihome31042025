@@ -362,6 +362,7 @@ Không xoá `sqlserver_data` để làm mới code: volume này chứa dữ li�
   bảng `upload_sessions`; phiên rảnh quá 24 giờ bị `UploadSessionCleanupWorker` xoá
   mỗi giờ (bỏ qua phiên đang dùng; xoá cả file `.part` không còn phiên). Huỷ phiên chờ
   phần đang ghi xong rồi mới xoá file. Upload ẩn danh (CV ứng tuyển) vẫn gửi một request.
+- `MyWorkDueSoonDays`: số ngày một việc được xếp vào "Sắp đến hạn" ở Việc của tôi, sửa tại `/admin/settings` (mục "Báo sắp đến hạn trong Việc của tôi"). Mặc định 3 (`ReminderDefaults.DaysBefore`), nhận số nguyên 1–90 (`SiteSettings.MinMyWorkDueSoonDays`, `MaxMyWorkDueSoonDays`); ngoài khoảng đó thì `400 MY_WORK_DUE_SOON_DAYS_INVALID` và giá trị cũ giữ nguyên. API: `GET/PUT /api/site-settings/my-work-due-soon` (`system.settings.view/manage`, cùng quyền với ngưỡng chậm tiến độ CM; GET trả thêm `min`, `max`). `MyWorkService` đọc giá trị này mỗi lần và trả trong `MyWorkResponse.DueSoonDays`; không còn hằng số trong code.
 - Template email: xem [6.3](#63-email-ứng-dụng).
 - Google Drive: cấu hình trong database, xem [18.3](#183-google-drive-trên-iis).
 

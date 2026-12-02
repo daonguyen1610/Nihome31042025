@@ -34,6 +34,15 @@ public class SiteSettings
     /// </summary>
     public decimal? VariationOrderApprovalLimit { get; set; }
 
+    public const int MinMyWorkDueSoonDays = 1;
+    public const int MaxMyWorkDueSoonDays = 90;
+
+    /// <summary>
+    /// How many days before the planned end a task shows as "sắp đến hạn" in Việc của tôi.
+    /// Set by ADMIN, from <see cref="MinMyWorkDueSoonDays"/> to <see cref="MaxMyWorkDueSoonDays"/>.
+    /// </summary>
+    public int MyWorkDueSoonDays { get; set; } = ReminderDefaults.DaysBefore;
+
     public string? CmScheduleEmailSubjectTemplate { get; set; }
     public string? CmScheduleEmailBodyTemplate { get; set; }
 
