@@ -1888,8 +1888,26 @@ public class ContractsControllerTests : IntegrationTestBase
     public async Task SaleContract_IsSignedOnlyAfterTheInternalReviewApproves()
     {
         // NICON approval matrix (PRD v2 section 4): a sale contract is checked and approved
-        // before it is signed (sheet row 8).
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
+        // before it is signed (sheet row 8). The administrator only configures the "Ký hợp đồng"
+        // chain (Pháp chế → Trưởng phòng Kinh doanh → Ban Giám đốc, as the seeded default); the
+        // salesperson drafts, sends and signs, and each reviewer decides their own step.
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SUPER_ADMIN"));
+        (await Client.PostAsJsonAsync("/api/workflows", new
+        {
+            module = "contracts",
+            action = "sign",
+            name = "Ký hợp đồng",
+            isActive = true,
+            sortOrder = 20,
+            steps = new object[]
+            {
+                new { order = 1, name = "Pháp chế soát xét", approverRoleCode = "LEGAL_OFFICER", slaHours = 24, requireAllApprovers = false },
+                new { order = 2, name = "Trưởng phòng Kinh doanh xác nhận", approverRoleCode = "DEPT_HEAD:CRM", slaHours = 24, requireAllApprovers = false },
+                new { order = 3, name = "Ban Giám đốc ký", approverRoleCode = "BGD", slaHours = 48, requireAllApprovers = true },
+            },
+        })).StatusCode.Should().Be(HttpStatusCode.Created);
+
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALE"));
         var customerId = await CreateCustomerAsync();
         var contractId = await CreateContractAsync(customerId);
         using var form = CreateFileForm("NICON signed design contract", "NICON-hop-dong-da-ky.pdf");
@@ -1903,26 +1921,37 @@ public class ContractsControllerTests : IntegrationTestBase
         (await WithDbAsync(db => db.Contracts.AsNoTracking().SingleAsync(item => item.Id == contractId)))
             .Status.Should().Be(ContractStatus.Draft);
 
-        var reviewerId = await WithDbAsync(db => db.Users
-            .Where(user => user.PhoneNumber == TestDataSeeder.BusinessRolePhonesByCode["BGD"])
-            .Select(user => user.Id).SingleAsync());
+        var legalId = await SeededUserIdAsync("LEGAL_OFFICER");
+        var salesHeadId = await SeededUserIdAsync("DEPT_HEAD:CRM");
         var submitted = await Client.PostAsJsonAsync($"/api/contracts/{contractId}/review/submit",
-            new { reviewerUserIds = new[] { reviewerId } });
+            new { reviewerUserIds = Array.Empty<int>(), approverUserIds = new[] { legalId, salesHeadId } });
         submitted.StatusCode.Should().Be(HttpStatusCode.OK, await submitted.Content.ReadAsStringAsync());
         (await ReadJsonAsync(submitted)).GetProperty("status").GetString().Should().Be("UnderReview");
         (await Client.PostAsJsonAsync($"/api/contracts/{contractId}/transition", new { newStatus = "Signed" }))
             .StatusCode.Should().Be(HttpStatusCode.BadRequest);
 
+        // A later step cannot decide before the current one.
         await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "BGD"));
-        var approved = await Client.PostAsJsonAsync($"/api/contracts/{contractId}/review/approve", new { });
-        approved.StatusCode.Should().Be(HttpStatusCode.OK, await approved.Content.ReadAsStringAsync());
-        (await ReadJsonAsync(approved)).GetProperty("status").GetString().Should().Be("Approved");
+        (await Client.PostAsJsonAsync($"/api/contracts/{contractId}/review/approve", new { }))
+            .IsSuccessStatusCode.Should().BeFalse();
+        foreach (var role in new[] { "LEGAL_OFFICER", "DEPT_HEAD:CRM", "BGD" })
+        {
+            await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, role));
+            var approved = await Client.PostAsJsonAsync($"/api/contracts/{contractId}/review/approve", new { });
+            approved.StatusCode.Should().Be(HttpStatusCode.OK, $"{role}: {await approved.Content.ReadAsStringAsync()}");
+            (await ReadJsonAsync(approved)).GetProperty("status").GetString()
+                .Should().Be(role == "BGD" ? "Approved" : "UnderReview");
+        }
 
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALE"));
         var signed = await Client.PostAsJsonAsync($"/api/contracts/{contractId}/transition", new { newStatus = "Signed" });
         signed.StatusCode.Should().Be(HttpStatusCode.OK, await signed.Content.ReadAsStringAsync());
         (await ReadJsonAsync(signed)).GetProperty("status").GetString().Should().Be("Signed");
     }
+
+    private Task<int> SeededUserIdAsync(string roleCode) => WithDbAsync(db => db.Users.AsNoTracking()
+        .Where(user => user.PhoneNumber == TestDataSeeder.BusinessRolePhonesByCode[roleCode])
+        .Select(user => user.Id).SingleAsync());
 
     [Theory]
     [InlineData(false)]
