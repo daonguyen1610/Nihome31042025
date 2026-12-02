@@ -267,8 +267,9 @@ public class AcceptanceRecordServiceTests : IDisposable
         var a = await _sut.CreateAsync(Req("Own"), _userId);
         await _sut.TransitionAsync(a.Id, new TransitionAcceptanceStatusRequest { Status = "Submitted" }, _userId);
 
-        await Assert.ThrowsAsync<AcceptanceRecordOperationException>(
+        var own = await Assert.ThrowsAsync<AcceptanceRecordOperationException>(
             () => _sut.ApproveAsync(a.Id, new TransitionAcceptanceStatusRequest { Status = "Approved" }, _userId));
+        Assert.Equal("ACCEPTANCE_SELF_REVIEW", own.Code);
         await Assert.ThrowsAsync<AcceptanceRecordOperationException>(
             () => _sut.TransitionAsync(a.Id, new TransitionAcceptanceStatusRequest { Status = "Rejected" }, _userId));
         Assert.Equal("Submitted", (await _sut.GetAsync(a.Id, _userId, true))!.Status);

@@ -106,7 +106,7 @@ public class AcceptanceRecordsController(
         }
         catch (AcceptanceRecordOperationException ex)
         {
-            return BadRequest(new { message = ex.Message });
+            return BadRequest(new { message = ex.Message, code = ex.Code });
         }
     }
 
@@ -139,14 +139,29 @@ public class AcceptanceRecordsController(
         }
         catch (AcceptanceRecordOperationException ex)
         {
-            return BadRequest(new { message = ex.Message });
+            return BadRequest(new { message = ex.Message, code = ex.Code });
         }
     }
 
     [HttpPost("{id:int}/status")]
     [RequirePermission("construction.acceptance", "manage")]
-    public async Task<ActionResult<AcceptanceRecordResponse>> Transition(
+    public Task<ActionResult<AcceptanceRecordResponse>> Transition(
         int id, [FromBody] TransitionAcceptanceStatusRequest request, CancellationToken ct)
+    {
+        // Rejecting is a review decision: it needs the approve right, so it goes through /reject.
+        if (string.Equals(request.Status?.Trim(), "Rejected", StringComparison.OrdinalIgnoreCase))
+        {
+            return Task.FromResult<ActionResult<AcceptanceRecordResponse>>(BadRequest(new
+            {
+                message = "Từ chối biên bản là quyết định duyệt: dùng /reject, cần quyền duyệt nghiệm thu.",
+                code = "ACCEPTANCE_REJECT_NEEDS_REVIEWER",
+            }));
+        }
+        return TransitionCoreAsync(id, request, ct);
+    }
+
+    private async Task<ActionResult<AcceptanceRecordResponse>> TransitionCoreAsync(
+        int id, TransitionAcceptanceStatusRequest request, CancellationToken ct)
     {
         var userId = GetUserId();
         if (userId is null) return Unauthorized();
@@ -176,7 +191,7 @@ public class AcceptanceRecordsController(
         }
         catch (AcceptanceRecordOperationException ex)
         {
-            return BadRequest(new { message = ex.Message });
+            return BadRequest(new { message = ex.Message, code = ex.Code });
         }
     }
 
@@ -190,7 +205,7 @@ public class AcceptanceRecordsController(
         int id, [FromBody] TransitionAcceptanceStatusRequest request, CancellationToken ct)
     {
         request.Status = "Rejected";
-        return Transition(id, request, ct);
+        return TransitionCoreAsync(id, request, ct);
     }
 
     [HttpPost("{id:int}/approve")]
@@ -223,7 +238,7 @@ public class AcceptanceRecordsController(
         }
         catch (AcceptanceRecordOperationException ex)
         {
-            return BadRequest(new { message = ex.Message });
+            return BadRequest(new { message = ex.Message, code = ex.Code });
         }
     }
 
@@ -251,7 +266,7 @@ public class AcceptanceRecordsController(
         }
         catch (AcceptanceRecordOperationException ex)
         {
-            return BadRequest(new { message = ex.Message });
+            return BadRequest(new { message = ex.Message, code = ex.Code });
         }
     }
 
@@ -277,7 +292,7 @@ public class AcceptanceRecordsController(
         }
         catch (AcceptanceRecordOperationException ex)
         {
-            return BadRequest(new { message = ex.Message });
+            return BadRequest(new { message = ex.Message, code = ex.Code });
         }
     }
 

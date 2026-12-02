@@ -63,7 +63,7 @@ public class SiteDiariesController(
         }
         catch (SiteDiaryOperationException ex)
         {
-            return BadRequest(new { message = ex.Message });
+            return BadRequest(new { message = ex.Message, code = ex.Code });
         }
     }
 
@@ -90,7 +90,7 @@ public class SiteDiariesController(
         }
         catch (SiteDiaryOperationException ex)
         {
-            return BadRequest(new { message = ex.Message });
+            return BadRequest(new { message = ex.Message, code = ex.Code });
         }
     }
 
@@ -115,7 +115,7 @@ public class SiteDiariesController(
         }
         catch (SiteDiaryOperationException ex)
         {
-            return BadRequest(new { message = ex.Message });
+            return BadRequest(new { message = ex.Message, code = ex.Code });
         }
     }
 
@@ -140,7 +140,7 @@ public class SiteDiariesController(
         }
         catch (SiteDiaryOperationException ex)
         {
-            return BadRequest(new { message = ex.Message });
+            return BadRequest(new { message = ex.Message, code = ex.Code });
         }
     }
 
@@ -165,7 +165,7 @@ public class SiteDiariesController(
         }
         catch (SiteDiaryOperationException ex)
         {
-            return BadRequest(new { message = ex.Message });
+            return BadRequest(new { message = ex.Message, code = ex.Code });
         }
     }
 
@@ -191,7 +191,7 @@ public class SiteDiariesController(
         }
         catch (SiteDiaryOperationException ex)
         {
-            return BadRequest(new { message = ex.Message });
+            return BadRequest(new { message = ex.Message, code = ex.Code });
         }
     }
 
@@ -214,7 +214,7 @@ public class SiteDiariesController(
         }
         catch (SiteDiaryOperationException ex)
         {
-            return BadRequest(new { message = ex.Message });
+            return BadRequest(new { message = ex.Message, code = ex.Code });
         }
     }
 

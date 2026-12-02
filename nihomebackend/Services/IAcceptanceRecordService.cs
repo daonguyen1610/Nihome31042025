@@ -4,8 +4,10 @@ using NihomeBackend.Models.DTOs.Responses;
 namespace NihomeBackend.Services;
 
 /// <summary>Thrown for expected business-rule violations in the acceptance workflow (converted to HTTP 400).</summary>
-public class AcceptanceRecordOperationException(string message) : Exception(message)
+public class AcceptanceRecordOperationException(string message, string? code = null) : Exception(message)
 {
+    /// <summary>A stable code the UI maps to a translated message; null for older rules.</summary>
+    public string? Code { get; } = code;
 }
 
 /// <summary>

@@ -238,7 +238,8 @@ public class SiteDiaryService(
         if (callerUserId == entity.CreatedByUserId || callerUserId == entity.SubmittedByUserId)
         {
             throw new SiteDiaryOperationException(
-                "Người lập hoặc người gửi nhật ký không tự xác nhận được. Nhờ PM khác hoặc Phòng CM xác nhận.");
+                "Người lập hoặc người gửi nhật ký không tự xác nhận được. Nhờ PM khác hoặc Phòng CM xác nhận.",
+                "SITE_DIARY_SELF_CONFIRM");
         }
         entity.Status = SiteDiaryStatus.Confirmed;
         entity.ConfirmedAt = DateTime.UtcNow;

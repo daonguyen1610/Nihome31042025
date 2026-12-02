@@ -20,4 +20,8 @@ public interface ISiteDiaryService
     Task<SiteDiaryBulkDeleteResponse> BulkDeleteAsync(IReadOnlyList<int> ids, CancellationToken ct = default);
 }
 
-public class SiteDiaryOperationException(string message) : Exception(message);
+public class SiteDiaryOperationException(string message, string? code = null) : Exception(message)
+{
+    /// <summary>A stable code the UI maps to a translated message; null for older rules.</summary>
+    public string? Code { get; } = code;
+}
