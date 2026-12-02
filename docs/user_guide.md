@@ -947,13 +947,13 @@ Mở **Ban chỉ huy công trường → Vận hành công trường → Nhật 
 | Đã gửi | Chờ xác nhận |
 | Đã xác nhận | Đã xác nhận |
 
-Muốn sửa nhật ký Đã gửi hoặc Đã xác nhận thì mở lại về Nháp. Người có quyền quản lý xóa vĩnh viễn được nhật ký ở mọi trạng thái (xóa từng cái hoặc nhiều cái); luôn có xác nhận và không hoàn tác được. Tải ảnh từ camera trên mobile chưa có.
+Người lập hoặc người gửi nhật ký không tự xác nhận được, nên nút Xác nhận không hiện với họ. PM khác hoặc Phòng CM xác nhận ở **Phòng CM → Tiến độ → Nhật ký**. Muốn sửa nhật ký Đã gửi hoặc Đã xác nhận thì mở lại về Nháp. Người có quyền quản lý xóa vĩnh viễn được nhật ký ở mọi trạng thái (xóa từng cái hoặc nhiều cái); luôn có xác nhận và không hoàn tác được. Tải ảnh từ camera trên mobile chưa có.
 
 #### 3.4.3 Nghiệm thu từng phần
 
 Mở **Ban chỉ huy công trường → Hồ sơ QA/QC công trường → Nghiệm thu từng phần**. Tìm, lọc, sắp xếp theo dự án, công việc thi công, người phụ trách, ngày nghiệm thu, trạng thái. Hồ sơ gồm thành phần tham gia, kết quả, đường dẫn tài liệu/ảnh.
 
-Trạng thái: Bản nháp → Chờ duyệt → Đã duyệt / Bị từ chối, hoặc Đã huỷ. Bị từ chối thì sửa và gửi lại; Đã duyệt và Đã huỷ bị khóa. Không có quyền xem tất cả thì chỉ thấy hồ sơ liên quan tới phân công dự án, công việc mình phụ trách, mình tạo hoặc tham gia duyệt.
+Trạng thái: Bản nháp → Chờ duyệt → Đã duyệt / Bị từ chối, hoặc Đã huỷ. Bị từ chối thì sửa và gửi lại; Đã duyệt và Đã huỷ bị khóa. Duyệt và từ chối làm ở **Phòng CM → Chất lượng → Nghiệm thu từng phần**, do PM, Design Manager, Trưởng bộ phận Thiết kế hoặc Trưởng bộ phận Thi công. Người lập hoặc người gửi biên bản không tự duyệt hay tự từ chối được; khi bị từ chối, người gửi nhận thông báo. Trưởng bộ phận Thi công thấy mọi biên bản để duyệt nhưng không lập hay sửa biên bản. Không có quyền xem tất cả thì chỉ thấy hồ sơ liên quan tới phân công dự án, công việc mình phụ trách, mình tạo hoặc tham gia duyệt.
 
 #### 3.4.4 Bàn giao
 
