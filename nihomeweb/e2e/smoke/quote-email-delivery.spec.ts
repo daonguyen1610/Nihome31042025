@@ -476,12 +476,14 @@ test("approved opportunity quote sends the edited preview through SMTP before cu
     expect(createdPackageBody.purpose).toBe("FinanceCommercialReview");
     expect(createdPackageBody.sourceQuoteId).toBe(quoteId);
   } finally {
-    if (contractId) await hardDeleteBusinessRoot(api, headers, `/api/contracts/${contractId}`);
-    if (quoteId) await hardDeleteBusinessRoot(api, headers, `/api/quotes/${quoteId}`);
+    // Hard delete is fixture cleanup, an administrator task, not a sales step.
+    const cleanup = { Authorization: `Bearer ${await loginAs(TEST_USERS.superAdmin)}` };
+    if (contractId) await hardDeleteBusinessRoot(api, cleanup, `/api/contracts/${contractId}`);
+    if (quoteId) await hardDeleteBusinessRoot(api, cleanup, `/api/quotes/${quoteId}`);
     if (opportunityId)
-      await hardDeleteBusinessRoot(api, headers, `/api/opportunities/${opportunityId}`);
+      await hardDeleteBusinessRoot(api, cleanup, `/api/opportunities/${opportunityId}`);
     if (projectId)
-      await hardDeleteBusinessRoot(api, headers, `/api/operational-projects/${projectId}`);
-    if (customerId) await hardDeleteBusinessRoot(api, headers, `/api/customers/${customerId}`);
+      await hardDeleteBusinessRoot(api, cleanup, `/api/operational-projects/${projectId}`);
+    if (customerId) await hardDeleteBusinessRoot(api, cleanup, `/api/customers/${customerId}`);
   }
 });
