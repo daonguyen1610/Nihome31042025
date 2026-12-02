@@ -120,7 +120,13 @@ function ApprovalRow({ item }: { item: PendingApprovalItem }) {
           {item.projectCode && <Badge variant="secondary">{item.projectCode}</Badge>}
         </div>
         <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground">
-          {item.stepName && <span>{t("myWork.approvals.step", { step: item.stepName })}</span>}
+          {(item.stepNameKey || item.stepName) && (
+            <span>
+              {t("myWork.approvals.step", {
+                step: item.stepNameKey ? t(item.stepNameKey) : (item.stepName ?? ""),
+              })}
+            </span>
+          )}
           {item.submittedByName && (
             <span>{t("myWork.approvals.submittedBy", { name: item.submittedByName })}</span>
           )}

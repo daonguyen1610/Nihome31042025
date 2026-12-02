@@ -326,7 +326,102 @@ public sealed class PendingApprovalsControllerTests(NihomeWebApplicationFactory 
         (await SeesAsync("PM", waiting)).Should().BeFalse("the PM decides only within limit B");
     }
 
-    // ---- Material request and BOQ revision: the project's PM, never the person who made it ----
+    // ---- Material request and BOQ revision: the project's PM or BGĐ, never the person who made it ----
+
+    private async Task<(HttpStatusCode Status, string Body)> TryDecideAsync(string role, string url, object body)
+    {
+        using var response = await SendAsync(role, HttpMethod.Post, url, body);
+        return (response.StatusCode, await response.Content.ReadAsStringAsync());
+    }
+
+    private static string MaterialRequestDecisionUrl(int projectId, int requestId) =>
+        $"/api/operational-projects/{projectId}/procurement/material-requests/{requestId}/decision";
+
+    private static string BoqDecisionUrl(int projectId, int revisionId) =>
+        $"/api/operational-projects/{projectId}/procurement/boq-revisions/{revisionId}/decision";
+
+    private Task<(int ProjectId, string RowVersion)> MaterialRequestStateAsync(int requestId) => WithDbAsync(async db =>
+    {
+        var request = await db.MaterialRequests.AsNoTracking().SingleAsync(x => x.Id == requestId);
+        return (request.OperationalProjectId, Convert.ToBase64String(request.RowVersion));
+    });
+
+    private Task<(int ProjectId, string RowVersion)> BoqStateAsync(int revisionId) => WithDbAsync(async db =>
+    {
+        var revision = await db.ProjectBoqRevisions.AsNoTracking().SingleAsync(x => x.Id == revisionId);
+        return (revision.OperationalProjectId, Convert.ToBase64String(revision.RowVersion));
+    });
+
+    [Fact]
+    public async Task AMaterialRequest_IsRefusedForAdminAndForItsAuthor_AndBgdMayDecideIt()
+    {
+        var waiting = await MaterialRequestAsync();
+        var (projectId, version) = await MaterialRequestStateAsync(waiting.RecordId);
+        var reject = new { approved = false, reason = "Khối lượng vượt kế hoạch tuần.", rowVersion = version };
+
+        var admin = await TryDecideAsync("ADMIN", MaterialRequestDecisionUrl(projectId, waiting.RecordId), reject);
+        admin.Status.Should().Be(HttpStatusCode.BadRequest, admin.Body);
+        admin.Body.Should().Contain("PROJECT_RECORD_PM_OR_BOARD_ONLY", "Admin holds the right and sees every project, but is not its PM or BGĐ");
+
+        (await SeesAsync("BGD", waiting)).Should().BeTrue("BGĐ may decide a material request of any project");
+
+        await SelfSendAsync(waiting);
+        var author = await TryDecideAsync("PM", MaterialRequestDecisionUrl(projectId, waiting.RecordId), reject);
+        author.Status.Should().Be(HttpStatusCode.BadRequest, author.Body);
+        author.Body.Should().Contain("PROJECT_RECORD_AUTHOR_CANNOT_DECIDE", "the PM made this request themselves");
+
+        (_, version) = await MaterialRequestStateAsync(waiting.RecordId);
+        await DecideAsync("BGD", MaterialRequestDecisionUrl(projectId, waiting.RecordId), reject with { rowVersion = version });
+        (await WithDbAsync(db => db.MaterialRequests.AsNoTracking().SingleAsync(x => x.Id == waiting.RecordId)))
+            .Status.Should().Be(MaterialRequestStatus.Rejected);
+    }
+
+    [Fact]
+    public async Task AProjectBoqRevision_IsRefusedForAdminAndForItsAuthor_AndBgdMayDecideIt()
+    {
+        var waiting = await BoqRevisionAsync();
+        var (projectId, version) = await BoqStateAsync(waiting.RecordId);
+        var reject = new { approved = false, reason = "Thiếu đơn giá hạng mục móng.", rowVersion = version };
+
+        var admin = await TryDecideAsync("ADMIN", BoqDecisionUrl(projectId, waiting.RecordId), reject);
+        admin.Status.Should().Be(HttpStatusCode.BadRequest, admin.Body);
+        admin.Body.Should().Contain("PROJECT_RECORD_PM_OR_BOARD_ONLY", "Admin configures the system and does not approve a project's BOQ");
+
+        (await SeesAsync("BGD", waiting)).Should().BeTrue("BGĐ may decide a BOQ revision of any project");
+
+        await SelfSendAsync(waiting);
+        var author = await TryDecideAsync("PM", BoqDecisionUrl(projectId, waiting.RecordId), reject);
+        author.Status.Should().Be(HttpStatusCode.BadRequest, author.Body);
+        author.Body.Should().Contain("PROJECT_RECORD_AUTHOR_CANNOT_DECIDE", "the PM prepared this BOQ themselves");
+
+        (_, version) = await BoqStateAsync(waiting.RecordId);
+        await DecideAsync("BGD", BoqDecisionUrl(projectId, waiting.RecordId), reject with { rowVersion = version });
+        (await WithDbAsync(db => db.ProjectBoqRevisions.AsNoTracking().SingleAsync(x => x.Id == waiting.RecordId)))
+            .Status.Should().Be(ProjectBoqRevisionStatus.Rejected);
+    }
+
+    [Fact]
+    public async Task AContractAppendix_CannotBeApprovedOrRejectedByThePersonWhoSubmittedIt()
+    {
+        var waiting = await ContractAppendixAsync();
+        await SelfSendAsync(waiting);
+        var contractId = await WithDbAsync(db => db.ContractAppendices.AsNoTracking()
+            .Where(x => x.Id == waiting.RecordId).Select(x => x.ContractId).SingleAsync());
+
+        foreach (var (action, body) in new (string, object)[]
+                 {
+                     ("approve", new { note = "Đồng ý." }),
+                     ("reject", new { note = "Thiếu biên bản xác nhận khối lượng." }),
+                 })
+        {
+            var result = await TryDecideAsync(waiting.ApproverRole, $"/api/contracts/{contractId}/appendices/{waiting.RecordId}/{action}", body);
+            result.Status.Should().Be(HttpStatusCode.BadRequest, result.Body);
+            result.Body.Should().Contain("CONTRACT_APPENDIX_SUBMITTER_CANNOT_DECIDE");
+        }
+        (await WithDbAsync(db => db.ContractAppendices.AsNoTracking().SingleAsync(x => x.Id == waiting.RecordId)))
+            .Status.Should().Be(ContractAppendixStatus.Submitted);
+    }
+
 
     private async Task<Waiting> BoqRevisionAsync()
     {

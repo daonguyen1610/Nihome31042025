@@ -1716,17 +1716,19 @@ Quy tắc nằm một chỗ trong `ApprovalDecisionRules`; hành động quyết
 | `Quote` | người duyệt bước hiện tại, còn đúng vai trò và quyền | `QuoteApproverMayDecide` + `IQuoteApprovalEmailService.CanDecideAsync` |
 | `ContractReview` | người của bước hiện tại, không phải người gửi hay chủ hợp đồng | `ContractReviewTurnOf` + `QuoteApprovalChain.CanDecideAsync` |
 | `TenderStage` | `StageApproverUserId`, còn đúng vai trò của bước và quyền xem gói thầu, không phải người gửi hay người phụ trách | `TenderStageApproverMayApprove`, `TenderService.StageApproverCandidates` |
-| `ContractAppendix` | người có `crm.contracts.view.all`, trừ người gửi | quyền của hành động duyệt |
+| `ContractAppendix` | người có `crm.contracts.view.all`, trừ người gửi | `ContractAppendixMayBeDecidedBy` |
 | `InputPriceOffer`, `FinanceReview`, `WorkPackageBoq` | người duyệt đã chọn, hoặc trưởng gói với hồ sơ cũ, có `work.packages.verify`; không phải người lập | `IsNamedApprover`, `WorkPackageRecordMayBeDecidedBy` |
-| `TaskConfirmation` | `ApproverUserId ?? LeadUserId` của việc `Completed`, gói `Active`, không phải người thực hiện | `IsNamedApprover` + `DepartmentWorkPackageService.RequiresIndependentVerification` |
-| `BoqRevision`, `MaterialRequest` | PM của dự án có `proc.boq.approve` / `proc.material-requests.approve`, không phải người lập | `ProjectManagerMayDecide` |
+| `TaskConfirmation` | `ApproverUserId ?? LeadUserId` của việc `Completed`, gói `Active`, không phải người thực hiện | `IsNamedApprover` (người xác nhận khác người thực hiện nên việc luôn cần xác nhận, xem `RequiresConfirmation`) |
+| `BoqRevision`, `MaterialRequest` | PM của dự án hoặc BGĐ (vai trò `BGD`), có `proc.boq.approve` / `proc.material-requests.approve`, không phải người lập | `ProjectRecordDecisionBlockOf`, `IsBoardMemberAsync` |
 | `VariationOrderCheck`, `VariationOrder` | quyền `cm-review` (trừ người lập); PM trong hạn mức B hoặc người có `approve-over-limit` | `VariationOrderMayBeChecked`, `VariationOrderDecisionBlockOf` |
 | `DesignTask`, `DesignReview` | `DesignApprovalInboxService.PendingTasks` / `PendingReviews` | cùng truy vấn với trang duyệt thiết kế |
 | `CmSchedule`, `ProjectSchedule` | PM ghi trên mốc CM; người duyệt ghi trên bản tiến độ tổng thể | `CmBaselineApproverMayDecide`, `ProjectScheduleService.IsEligibleApproverAsync` |
 
 Khác với hành động quyết định: quản trị viên (`IsAdministratorAsync`) vẫn quyết định được hồ sơ gói công việc nhưng không
-thấy chúng ở danh sách này; yêu cầu vật tư và BOQ dự án chỉ yêu cầu quyền ở hành động quyết định, danh sách thu hẹp về PM
-của dự án; phụ lục hợp đồng không chặn người gửi tự duyệt ở hành động quyết định, danh sách vẫn loại người gửi.
+thấy chúng ở danh sách này. Yêu cầu vật tư, BOQ dự án và phụ lục hợp đồng dùng cùng quy tắc ở cả hai nơi. Hành động quyết
+định trả lỗi có mã: `PROJECT_RECORD_AUTHOR_CANNOT_DECIDE` khi người lập tự quyết, `PROJECT_RECORD_PM_OR_BOARD_ONLY` khi người
+quyết không phải PM của dự án hay BGĐ (kể cả Cung ứng và Admin), `CONTRACT_APPENDIX_SUBMITTER_CANNOT_DECIDE` khi người gửi
+phụ lục tự duyệt hoặc từ chối.
 Chưa nối: biên bản nghiệm thu, nhật ký công trường, giấy phép, đề nghị thanh toán, hồ sơ hoàn công, bản vẽ thi công.
 Test: `PendingApprovalsControllerTests` (mỗi nguồn: người duyệt thấy, người lập và người ngoài không thấy, hồ sơ rời danh sách
 khi đã quyết định qua endpoint thật; người lập đồng thời là người duyệt cũng không thấy).
@@ -1735,7 +1737,11 @@ khi đã quyết định qua endpoint thật; người lập đồng thời là 
 
 Tab **Bảng** (`pages/admin/MyWorkBoard.tsx`) đọc `GET /api/my-work?from&to`, mặc định tháng hiện tại. Với công việc trong nhóm,
 mỗi dòng trả thêm `containerId`, `rowVersion` và `requiresVerification`
-(`DepartmentWorkPackageService.RequiresIndependentVerification`). Cột: `Planned`/`NotStarted` là Mới; `Completed` cần xác nhận
+(`DepartmentWorkPackageService.RequiresConfirmation`: mọi việc giao cho người khác đều cần người giao xác nhận, theo Góp ý v2
+mục 4; chỉ việc nội bộ mà `ApproverUserId ?? LeadUserId` trùng người thực hiện mới xong khi hoàn thành. Việc dự án, việc có
+KPI, lập hồ sơ thầu và pháp lý vẫn cần người xác nhận độc lập ngay từ lúc tạo, `RequiresIndependentVerification`). Migration
+`ConfirmEarlierInternalTaskCompletions` chuyển việc nội bộ đã `Completed` theo luật cũ sang `Verified` với
+`VerifiedAt = CompletedAt` để chúng không quay lại hàng chờ xác nhận. Cột: `Planned`/`NotStarted` là Mới; `Completed` cần xác nhận
 là Chờ xác nhận; `Completed` không cần xác nhận và `Verified` là Xong; trạng thái còn lại là Đang làm. Chuyển thẻ gọi
 `PUT /api/work-packages/{id}/tasks/{taskId}/progress` (`InProgress` hoặc `Completed`) hoặc `POST .../verify`. Luật quyền nằm
 ở máy chủ và lỗi trả về được hiện nguyên văn. Đầu việc thiết kế chỉ đọc. Test: `MyWorkBoardTests`,

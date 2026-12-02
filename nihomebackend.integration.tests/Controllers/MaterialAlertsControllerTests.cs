@@ -32,6 +32,8 @@ public sealed class MaterialAlertsControllerTests : IntegrationTestBase
             new { }, revisionDraft.GetProperty("rowVersion").GetString());
         revisionSubmitted.StatusCode.Should().Be(HttpStatusCode.OK, await revisionSubmitted.Content.ReadAsStringAsync());
         var submitted = await ReadJsonAsync(revisionSubmitted);
+        // BGĐ decides the BOQ the Super Admin prepared here.
+        await LoginAsRoleAsync("BGD");
         var revisionApproved = await SendAsync(HttpMethod.Post,
             $"/api/operational-projects/{fixture.ProjectId}/procurement/boq-revisions/{revisionDraft.GetProperty("id").GetInt32()}/decision",
             new { approved = true }, submitted.GetProperty("rowVersion").GetString());

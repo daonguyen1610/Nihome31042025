@@ -28,6 +28,8 @@ public class ProcurementControllerTests : IntegrationTestBase
         var createdJson = await ReadJsonAsync(created);
         var id = createdJson.GetProperty("id").GetInt32();
 
+        // BGĐ decides; the Super Admin who prepared the BOQ here never does.
+        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "BGD"));
         var invalidDecision = await SendAsync(HttpMethod.Post, $"/api/operational-projects/{projectId}/procurement/boq-revisions/{id}/decision", new
         {
             approved = true,
@@ -37,6 +39,7 @@ public class ProcurementControllerTests : IntegrationTestBase
         (await WithDbAsync(db => db.ProjectBoqRevisions.AsNoTracking().SingleAsync(item => item.Id == id)))
             .Status.Should().Be(ProjectBoqRevisionStatus.Draft);
 
+        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "SUPER_ADMIN"));
         var submitted = await SendAsync(HttpMethod.Post, $"/api/operational-projects/{projectId}/procurement/boq-revisions/{id}/submit", new
         {
             rowVersion = createdJson.GetProperty("rowVersion").GetString(),
@@ -53,6 +56,7 @@ public class ProcurementControllerTests : IntegrationTestBase
             item.RefEntityType == "ProjectBoqRevision" &&
             item.RefEntityId == id))).Should().BeTrue();
 
+        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "BGD"));
         var shortRejection = await SendAsync(HttpMethod.Post,
             $"/api/operational-projects/{projectId}/procurement/boq-revisions/{id}/decision",
             new
@@ -75,6 +79,7 @@ public class ProcurementControllerTests : IntegrationTestBase
         approvedJson.GetProperty("status").GetString().Should().Be("Approved");
         approvedJson.GetProperty("costTotal").GetDecimal().Should().Be(10_000m);
 
+        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "SUPER_ADMIN"));
         var updateApproved = await SendAsync(HttpMethod.Put, $"/api/operational-projects/{projectId}/procurement/boq-revisions/{id}", new
         {
             upstreamContractId,
@@ -525,8 +530,9 @@ public class ProcurementControllerTests : IntegrationTestBase
             item.TemplateCode == "procurement.material-request.submitted" &&
             item.RefEntityId == requestId))).Should().BeTrue();
 
+        // The PM made this request, so BGĐ decides it; Cung ứng carries it out but does not approve it.
         Client.DefaultRequestHeaders.Authorization = null;
-        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "PROCUREMENT"));
+        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "BGD"));
         var approved = await SendAsync(HttpMethod.Post,
             $"/api/operational-projects/{fixture.ProjectId}/procurement/material-requests/{requestId}/decision",
             new { approved = true, rowVersion = submittedJson.GetProperty("rowVersion").GetString() });
@@ -538,6 +544,7 @@ public class ProcurementControllerTests : IntegrationTestBase
             item.TemplateCode == "procurement.material-request.approved" &&
             item.RefEntityId == requestId))).Should().BeTrue();
 
+        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "PROCUREMENT"));
         var updateApproved = await SendAsync(HttpMethod.Put,
             $"/api/operational-projects/{fixture.ProjectId}/procurement/material-requests/{requestId}",
             new

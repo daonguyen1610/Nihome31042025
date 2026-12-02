@@ -2,8 +2,9 @@ import { randomUUID } from "node:crypto";
 import { expect, test, TEST_USERS } from "../fixtures/auth";
 import { hardDeleteBusinessRoot } from "../fixtures/hardDelete";
 
-// Seeded actors: the Trưởng bộ phận Thiết kế assigns, the KTS does the work. A project task waits
-// for the assigner in Chờ xác nhận; an internal one without KPI is done when the KTS completes it.
+// Seeded actors: the Trưởng bộ phận Thiết kế assigns, the KTS does the work. Every task given to
+// someone else waits for the assigner in Chờ xác nhận, project or internal (Góp ý v2 item 4). A task
+// the Trưởng bộ phận gives to themselves has nobody else to confirm it, so completing it is Xong.
 test("assignee moves a card to Chờ xác nhận, only the assigner moves it to Xong", async ({
   page,
   api,
@@ -37,10 +38,16 @@ test("assignee moves a card to Chờ xác nhận, only the assigner moves it to 
   const stamp = Date.now();
   const taskTitle = `Soát bản vẽ mặt bằng tầng 2 ${stamp}`;
   const trainingTitle = `Tự học quy trình BIM ${stamp}`;
+  const ownTitle = `Lập kế hoạch đào tạo BIM quý tới ${stamp}`;
   const packageIds: number[] = [];
 
-  /** A package with one task for the KTS, set Đang thực hiện so the task can move. */
-  const addWork = async (kind: "Project" | "Internal", name: string, title: string) => {
+  /** A package with one task, for the KTS unless `own`, set Đang thực hiện so the task can move. */
+  const addWork = async (
+    kind: "Project" | "Internal",
+    name: string,
+    title: string,
+    own = false,
+  ) => {
     // Only the project PM or sales hands project work to a department; that step is setup here.
     const created = await api.post("/api/work-packages", {
       headers: kind === "Project" ? { ...adminHeaders, "Idempotency-Key": randomUUID() } : write(),
@@ -62,8 +69,8 @@ test("assignee moves a card to Chờ xác nhận, only the assigner moves it to 
         wbsCode: "BIM-01",
         title,
         departmentRoleGroupId: department,
-        assigneeUserId: assignee.id,
-        approverUserId: assigner.id,
+        assigneeUserId: own ? assigner.id : assignee.id,
+        approverUserId: own ? undefined : assigner.id,
         plannedStart: `${today}T00:00:00Z`,
         plannedEnd: `${today}T00:00:00Z`,
       },
@@ -85,6 +92,7 @@ test("assignee moves a card to Chờ xác nhận, only the assigner moves it to 
   try {
     await addWork("Project", "Hồ sơ thiết kế kỹ thuật", taskTitle);
     await addWork("Internal", "Đào tạo nội bộ BIM", trainingTitle);
+    await addWork("Internal", "Kế hoạch phòng Thiết kế", ownTitle, true);
 
     const column = (name: string) => page.getByRole("region", { name: new RegExp(`^${name} \\(`) });
     const card = (name: string, title = taskTitle) =>
@@ -123,17 +131,13 @@ test("assignee moves a card to Chờ xác nhận, only the assigner moves it to 
     await expect(card("Chờ xác nhận")).toHaveCount(1);
     await expect(card("Xong")).toHaveCount(0);
 
-    // Internal and no KPI, so there is nothing to confirm: completing it puts it in Xong.
-    // By drag and drop.
+    // Internal work given to the KTS also waits for the assigner. By drag and drop.
     await card("Mới", trainingTitle).dragTo(column("Đang làm"));
     await expect(card("Đang làm", trainingTitle)).toHaveCount(1);
-    await openMenu("Đang làm", trainingTitle);
-    await expect(page.getByRole("menuitem", { name: "Chuyển sang Chờ xác nhận" })).toHaveCount(0);
-    await page.keyboard.press("Escape");
-    await move("Đang làm", "Xong", trainingTitle);
-    await expect(card("Xong", trainingTitle)).toHaveCount(1);
+    await card("Đang làm", trainingTitle).dragTo(column("Chờ xác nhận"));
+    await expect(card("Chờ xác nhận", trainingTitle)).toHaveCount(1);
 
-    // The Trưởng bộ phận who gave the task confirms it.
+    // The Trưởng bộ phận who gave the tasks confirms them.
     await page.context().clearCookies();
     await loginInBrowserAs(page, TEST_USERS.designLead);
     await openBoard();
@@ -141,6 +145,16 @@ test("assignee moves a card to Chờ xác nhận, only the assigner moves it to 
     await move("Chờ xác nhận", "Xong");
     await expect(card("Xong")).toHaveCount(1);
     await expect(card("Chờ xác nhận")).toHaveCount(0);
+    await move("Chờ xác nhận", "Xong", trainingTitle);
+    await expect(card("Xong", trainingTitle)).toHaveCount(1);
+
+    // Their own task skips Chờ xác nhận: completing it is the end.
+    await move("Mới", "Đang làm", ownTitle);
+    await openMenu("Đang làm", ownTitle);
+    await expect(page.getByRole("menuitem", { name: "Chuyển sang Chờ xác nhận" })).toHaveCount(0);
+    await page.keyboard.press("Escape");
+    await move("Đang làm", "Xong", ownTitle);
+    await expect(card("Xong", ownTitle)).toHaveCount(1);
   } finally {
     for (const id of packageIds)
       await hardDeleteBusinessRoot(api, adminHeaders, `/api/work-packages/${id}`);

@@ -51,6 +51,7 @@ export interface PendingApprovalItem {
   submittedAt?: string | null;
   submittedByName?: string | null;
   stepName?: string | null;
+  stepNameKey?: string | null;
   /** A completed task the assigner confirms: not an approval flow. */
   isConfirmation: boolean;
   linkUrl: string;

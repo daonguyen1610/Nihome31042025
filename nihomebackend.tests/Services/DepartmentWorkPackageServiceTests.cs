@@ -506,8 +506,7 @@ public sealed class DepartmentWorkPackageServiceTests : IDisposable
         Assert.Empty(await _db.DepartmentWorkTasks.ToListAsync());
     }
 
-    [Fact]
-    public async Task InternalTaskWithoutKpi_StillClosesWithoutVerification()
+    private async Task<(DepartmentWorkPackageResponse Package, DepartmentWorkTaskResponse Task)> InternalTaskAsync(int assigneeId)
     {
         var package = await _service.CreateAsync(new CreateDepartmentWorkPackageRequest
         {
@@ -516,7 +515,7 @@ public sealed class DepartmentWorkPackageServiceTests : IDisposable
             DepartmentRoleGroupId = _procurementGroup.Id,
             LeadUserId = _procurementLead.Id,
         }, _procurementLead.Id);
-        var taskRequest = TaskRequest(_warehouseStaff.Id, _procurementLead.Id);
+        var taskRequest = TaskRequest(assigneeId, _procurementLead.Id);
         taskRequest.ApproverUserId = null;
         taskRequest.DepartmentRoleGroupId = _procurementGroup.Id;
         var task = await _service.AddTaskAsync(package.Id, taskRequest, _procurementLead.Id);
@@ -526,6 +525,21 @@ public sealed class DepartmentWorkPackageServiceTests : IDisposable
             Status = "Active",
             RowVersion = package.RowVersion,
         }, _procurementLead.Id);
+        return (active!, task);
+    }
+
+    private async Task<DepartmentWorkPackageResponse?> ClosePackageAsync(int packageId, string name) =>
+        await _service.UpdateAsync(packageId, new UpdateDepartmentWorkPackageRequest
+        {
+            Name = name,
+            Status = "Completed",
+            RowVersion = (await _service.GetAsync(packageId, _procurementLead.Id, false))!.RowVersion,
+        }, _procurementLead.Id);
+
+    [Fact]
+    public async Task InternalTaskGivenToSomeoneElse_WaitsForTheAssignerToConfirmIt()
+    {
+        var (package, task) = await InternalTaskAsync(_warehouseStaff.Id);
         var completed = await _service.UpdateProgressAsync(package.Id, task.Id,
             new UpdateDepartmentWorkTaskProgressRequest
             {
@@ -533,15 +547,50 @@ public sealed class DepartmentWorkPackageServiceTests : IDisposable
                 ProgressPercent = 100,
                 RowVersion = task.RowVersion,
             }, _warehouseStaff.Id);
-        var closed = await _service.UpdateAsync(package.Id, new UpdateDepartmentWorkPackageRequest
-        {
-            Name = active!.Name,
-            Status = "Completed",
-            RowVersion = (await _service.GetAsync(package.Id, _procurementLead.Id, false))!.RowVersion,
-        }, _procurementLead.Id);
+
+        Assert.False(completed!.CanVerify);
+        Assert.True((await _service.GetAsync(package.Id, _procurementLead.Id, false))!.Tasks.Single().CanVerify);
+        await Assert.ThrowsAsync<DepartmentWorkPackageOperationException>(() => ClosePackageAsync(package.Id, package.Name));
+
+        var verified = await _service.VerifyTaskAsync(package.Id, task.Id,
+            new VerifyDepartmentWorkTaskRequest { Confirm = true, RowVersion = completed.RowVersion },
+            _procurementLead.Id);
+        var closed = await ClosePackageAsync(package.Id, package.Name);
+
+        Assert.Equal("Verified", verified!.Status);
+        Assert.Equal("Completed", closed!.Status);
+    }
+
+    [Fact]
+    public async Task InternalTaskTheAssignerGaveThemselves_IsDoneWhenCompleted()
+    {
+        var (package, task) = await InternalTaskAsync(_procurementLead.Id);
+        var completed = await _service.UpdateProgressAsync(package.Id, task.Id,
+            new UpdateDepartmentWorkTaskProgressRequest
+            {
+                Status = "Completed",
+                ProgressPercent = 100,
+                RowVersion = task.RowVersion,
+            }, _procurementLead.Id);
+        var closed = await ClosePackageAsync(package.Id, package.Name);
 
         Assert.False(completed!.CanVerify);
         Assert.Equal("Completed", closed!.Status);
+    }
+
+    [Theory]
+    [InlineData(WorkPackageKind.Internal, WorkPackagePurpose.General, null, null, 7, 7, false)]
+    [InlineData(WorkPackageKind.Internal, WorkPackagePurpose.General, null, null, 7, 8, true)]
+    [InlineData(WorkPackageKind.Internal, WorkPackagePurpose.General, null, 9, null, 8, true)]
+    [InlineData(WorkPackageKind.Internal, WorkPackagePurpose.General, 5, null, 7, 7, true)]
+    [InlineData(WorkPackageKind.Internal, WorkPackagePurpose.LegalPermitting, null, null, 7, 7, true)]
+    [InlineData(WorkPackageKind.Project, WorkPackagePurpose.General, null, null, 7, 7, true)]
+    public void RequiresConfirmation_ExceptForAnInternalTaskItsAssignerGaveThemselves(WorkPackageKind kind,
+        WorkPackagePurpose purpose, int? kpiDefinitionId, int? approverUserId, int? leadUserId, int assigneeUserId, bool expected)
+    {
+        var lead = leadUserId ?? 1;
+        Assert.Equal(expected, DepartmentWorkPackageService.RequiresConfirmation(kind, purpose, sourceTenderId: null,
+            lead, kpiDefinitionId, approverUserId, assigneeUserId));
     }
 
     [Fact]

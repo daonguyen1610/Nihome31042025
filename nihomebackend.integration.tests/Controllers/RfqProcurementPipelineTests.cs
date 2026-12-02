@@ -122,7 +122,8 @@ public sealed class RfqProcurementPipelineTests(NihomeWebApplicationFactory fact
             });
             var requestPath = procurement + $"/material-requests/{Id(materialRequest.Value)}";
             materialRequest = await MoveAsync(requestPath, materialRequest.Value, "submit");
-            await LoginAsync("PROCUREMENT");
+            // The PM raised this request, so BGĐ approves it (the PM never approves their own request).
+            await LoginAsync("BGD");
             materialRequest = await PostAsync(requestPath + "/decision", new { approved = true, rowVersion = Version(materialRequest.Value) });
             materialRequestLineId = Id(materialRequest.Value.GetProperty("lines")[0]);
         }
