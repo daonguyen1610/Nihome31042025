@@ -271,7 +271,9 @@ export function ContractReviewPanel({ contract, currentUserId, canSubmit, onChan
               </div>
               {chain.steps.map((step, index) => {
                 const role = stepRoleLabel(t, step, step.roleName);
-                const title = t("contracts.review.stepTitle", { n: index + 1, role });
+                // Co-approver roles of one step share its number: "Bước 1 · Pháp chế", "Bước 1 · Kế toán".
+                const n = new Set(chain.steps.slice(0, index + 1).map((s) => s.order)).size;
+                const title = t("contracts.review.stepTitle", { n, role });
                 return (
                   <div key={`${step.order}-${index}`} className="space-y-1.5">
                     {step.everyoneApproves ? (

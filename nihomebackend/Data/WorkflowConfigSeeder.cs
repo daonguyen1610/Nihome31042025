@@ -106,11 +106,23 @@ public static class WorkflowConfigSeeder
                         $"Unknown workflow approver role '{approver}': {pairKey}.");
                 }
 
+                var coApprovers = new List<string>();
+                if (stepEl.TryGetProperty("additionalApproverRoleCodes", out var coEl) && coEl.ValueKind == JsonValueKind.Array)
+                {
+                    foreach (var coCode in coEl.EnumerateArray().Select(item => item.GetString() ?? ""))
+                    {
+                        if (!knownRoleCodes.TryGetValue(coCode, out var canonicalCo))
+                            throw new InvalidDataException($"Unknown workflow approver role '{coCode}': {pairKey}.");
+                        coApprovers.Add(canonicalCo);
+                    }
+                }
+
                 steps.Add(new WorkflowStepResponse
                 {
                     Order = order,
                     Name = stepName,
                     ApproverRoleCode = canonicalApprover,
+                    AdditionalApproverRoleCodes = coApprovers.Count > 0 ? coApprovers : null,
                     SlaHours = ReadInt(stepEl, "slaHours", 0),
                     RequireAllApprovers = ReadBool(stepEl, "requireAllApprovers", false),
                     ConditionExpression = ReadOptionalString(stepEl, "conditionExpression"),

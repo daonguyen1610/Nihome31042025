@@ -90,6 +90,14 @@ const OTHER_BUSINESS = "other";
 const MAX_APPROVAL_STEPS = 3;
 const isTenderStageFlow = (module: string, action: string) =>
   module === "tenders" && action === "advance-stage";
+/** Quotes and tender stages pick one approver per step, so their steps take no co-approver role. */
+const takesCoApprovers = (module: string, action: string) =>
+  !isTenderStageFlow(module, action) && !(module === "quotes" && action === "approve");
+/** The step's role, then its co-approver roles. */
+const stepRoles = (step: WorkflowStep) => [
+  step.approverRoleCode,
+  ...(step.additionalApproverRoleCodes ?? []),
+];
 const businessKeyOf = (module: string, action: string) => `${module}|${action}`;
 
 type FormData = {
@@ -106,6 +114,7 @@ const blankStep = (order: number): WorkflowStep => ({
   order,
   name: "",
   approverRoleCode: "",
+  additionalApproverRoleCodes: [],
   slaHours: 24,
   requireAllApprovers: false,
   conditionExpression: null,
@@ -217,7 +226,9 @@ const Workflows = () => {
     return workflows.filter(
       (w) =>
         w.name.toLowerCase().includes(q) ||
-        w.steps.some((step) => roleLabel(step.approverRoleCode).toLowerCase().includes(q)),
+        w.steps.some((step) =>
+          stepRoles(step).some((code) => roleLabel(code).toLowerCase().includes(q)),
+        ),
     );
   }, [workflows, query, roleLabel]);
 
@@ -273,7 +284,7 @@ const Workflows = () => {
                   <span className="font-medium text-foreground">
                     {issue?.issue === "RoleMissing"
                       ? t("workflow.roleDeleted")
-                      : roleLabel(step.approverRoleCode)}
+                      : stepRoles(step).map(roleLabel).join(" + ")}
                   </span>
                 </span>
               </li>
@@ -497,6 +508,9 @@ const Workflows = () => {
         // An unnamed step reads as its approver, e.g. "Trưởng phòng Cung ứng duyệt".
         name: s.name.trim() || defaultStepName(s.approverRoleCode),
         approverRoleCode: s.approverRoleCode,
+        additionalApproverRoleCodes: takesCoApprovers(module, action)
+          ? (s.additionalApproverRoleCodes ?? []).filter(Boolean)
+          : [],
         slaHours: Number.isFinite(s.slaHours) ? Math.max(0, s.slaHours) : 0,
         requireAllApprovers: s.requireAllApprovers,
         conditionExpression: s.conditionExpression?.trim() || null,
@@ -995,6 +1009,79 @@ const Workflows = () => {
                         ) : null;
                       })()}
                     </FieldScope>
+                    {takesCoApprovers(form.module, form.action) && (
+                      <FieldScope className="space-y-1.5">
+                        <Label className="text-xs">{t("workflow.field.coApprovers")}</Label>
+                        {(step.additionalApproverRoleCodes ?? []).map((code, coIdx) => {
+                          const list = step.additionalApproverRoleCodes ?? [];
+                          return (
+                            <div key={coIdx} className="flex items-center gap-1">
+                              <Select
+                                value={code}
+                                onValueChange={(v) =>
+                                  patchStep(idx, {
+                                    additionalApproverRoleCodes: list.map((c, i) =>
+                                      i === coIdx ? v : c,
+                                    ),
+                                  })
+                                }
+                              >
+                                <SelectTrigger
+                                  aria-label={t("workflow.field.coApprover", { n: coIdx + 1 })}
+                                >
+                                  <SelectValue placeholder={t("workflow.approverPlaceholder")} />
+                                </SelectTrigger>
+                                <SelectContent>
+                                  {activeRoles
+                                    .filter((r) => r.code === code || !stepRoles(step).includes(r.code))
+                                    .map((r) => (
+                                      <SelectItem key={r.code} value={r.code}>
+                                        {roleLabel(r.code)}
+                                      </SelectItem>
+                                    ))}
+                                  {code && !activeRoles.some((r) => r.code === code) && (
+                                    <SelectItem value={code}>
+                                      {roleLabel(code)} · {t("workflow.roleInactive")}
+                                    </SelectItem>
+                                  )}
+                                </SelectContent>
+                              </Select>
+                              <Button
+                                type="button"
+                                size="icon"
+                                variant="ghost"
+                                onClick={() =>
+                                  patchStep(idx, {
+                                    additionalApproverRoleCodes: list.filter((_, i) => i !== coIdx),
+                                  })
+                                }
+                                aria-label={t("workflow.removeCoApprover")}
+                                className="h-8 w-8 shrink-0 text-destructive hover:text-destructive"
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                              </Button>
+                            </div>
+                          );
+                        })}
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={() =>
+                            patchStep(idx, {
+                              additionalApproverRoleCodes: [
+                                ...(step.additionalApproverRoleCodes ?? []),
+                                "",
+                              ],
+                            })
+                          }
+                        >
+                          <Plus className="mr-1 h-3.5 w-3.5" />
+                          {t("workflow.addCoApprover")}
+                        </Button>
+                        <p className="text-xs text-muted-foreground">{t("workflow.coApproverHint")}</p>
+                      </FieldScope>
+                    )}
                     <div className="grid gap-3 sm:grid-cols-2">
                       <FieldScope className="space-y-1">
                         <Label className="text-xs">{t("workflow.field.stepNameOptional")}</Label>

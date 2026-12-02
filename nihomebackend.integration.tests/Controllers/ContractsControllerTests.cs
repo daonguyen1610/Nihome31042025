@@ -1949,6 +1949,122 @@ public class ContractsControllerTests : IntegrationTestBase
         (await ReadJsonAsync(signed)).GetProperty("status").GetString().Should().Be("Signed");
     }
 
+    [Fact]
+    public async Task ContractSign_LegalAndAccountantShareStepOne_BothDecideBeforeTheSalesHead()
+    {
+        // NICON decision D1: Kế toán reviews in the same step as Pháp chế. The salesperson picks one
+        // person per role; Pháp chế, then Kế toán, approve before Trưởng phòng Kinh doanh. A return
+        // from Kế toán needs a reason and sends the contract back to the salesperson.
+        await RemoveContractSignWorkflowAsync();
+        try
+        {
+            await ContractSignWithLegalAndAccountantAsync();
+        }
+        finally
+        {
+            await RemoveContractSignWorkflowAsync();
+        }
+    }
+
+    private Task RemoveContractSignWorkflowAsync() => WithDbAsync(async db =>
+    {
+        db.WorkflowConfigs.RemoveRange(db.WorkflowConfigs.Where(w => w.Module == "contracts" && w.Action == "sign"));
+        await db.SaveChangesAsync();
+    });
+
+    private async Task ContractSignWithLegalAndAccountantAsync()
+    {
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SUPER_ADMIN"));
+        var created = await Client.PostAsJsonAsync("/api/workflows", new
+        {
+            module = "contracts",
+            action = "sign",
+            name = "Ký hợp đồng",
+            isActive = true,
+            sortOrder = 20,
+            steps = new object[]
+            {
+                new { order = 1, name = "Pháp chế và Kế toán soát xét", approverRoleCode = "LEGAL_OFFICER",
+                    additionalApproverRoleCodes = new[] { "ACCOUNTANT" }, slaHours = 24, requireAllApprovers = false },
+                new { order = 2, name = "Trưởng phòng Kinh doanh xác nhận", approverRoleCode = "DEPT_HEAD:CRM", slaHours = 24, requireAllApprovers = false },
+                new { order = 3, name = "Ban Giám đốc ký", approverRoleCode = "BGD", slaHours = 48, requireAllApprovers = true },
+            },
+        });
+        created.StatusCode.Should().Be(HttpStatusCode.Created, await created.Content.ReadAsStringAsync());
+
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALE"));
+        var contractId = await CreateContractAsync(await CreateCustomerAsync());
+        var chain = await ReadJsonAsync(await Client.GetAsync($"/api/contracts/{contractId}/review-chain"));
+        chain.GetProperty("steps").EnumerateArray().Select(step => (step.GetProperty("order").GetInt32(),
+                step.GetProperty("roleCode").GetString()))
+            .Should().Equal((1, "LEGAL_OFFICER"), (1, "ACCOUNTANT"), (2, "DEPT_HEAD:CRM"), (3, "BGD"));
+
+        var legalId = await SeededUserIdAsync("LEGAL_OFFICER");
+        var accountantId = await SeededUserIdAsync("ACCOUNTANT");
+        var salesHeadId = await SeededUserIdAsync("DEPT_HEAD:CRM");
+        var submitted = await Client.PostAsJsonAsync($"/api/contracts/{contractId}/review/submit",
+            new { reviewerUserIds = Array.Empty<int>(), approverUserIds = new[] { legalId, accountantId, salesHeadId } });
+        submitted.StatusCode.Should().Be(HttpStatusCode.OK, await submitted.Content.ReadAsStringAsync());
+
+        // Kế toán waits for Pháp chế; after Pháp chế approves, the contract still waits for Kế toán.
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "ACCOUNTANT"));
+        (await Client.PostAsJsonAsync($"/api/contracts/{contractId}/review/approve", new { }))
+            .IsSuccessStatusCode.Should().BeFalse();
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "LEGAL_OFFICER"));
+        (await Client.PostAsJsonAsync($"/api/contracts/{contractId}/review/approve", new { }))
+            .StatusCode.Should().Be(HttpStatusCode.OK);
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
+        (await Client.PostAsJsonAsync($"/api/contracts/{contractId}/review/approve", new { }))
+            .IsSuccessStatusCode.Should().BeFalse("Kế toán has not decided yet");
+
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "ACCOUNTANT"));
+        var noReason = await Client.PostAsJsonAsync($"/api/contracts/{contractId}/review/reject", new { note = " " });
+        noReason.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await ReadJsonAsync(noReason)).GetProperty("code").GetString().Should().Be("CONTRACT_REVIEW_REASON_REQUIRED");
+        var returned = await Client.PostAsJsonAsync($"/api/contracts/{contractId}/review/reject",
+            new { note = "Điều khoản thanh toán chưa khớp báo giá" });
+        returned.StatusCode.Should().Be(HttpStatusCode.OK, await returned.Content.ReadAsStringAsync());
+        (await ReadJsonAsync(returned)).GetProperty("status").GetString().Should().Be("Draft");
+
+        // Sent again, Kế toán's approval moves it on to Trưởng phòng Kinh doanh.
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALE"));
+        (await Client.PostAsJsonAsync($"/api/contracts/{contractId}/review/submit",
+            new { reviewerUserIds = Array.Empty<int>(), approverUserIds = new[] { legalId, accountantId, salesHeadId } }))
+            .StatusCode.Should().Be(HttpStatusCode.OK);
+        foreach (var role in new[] { "LEGAL_OFFICER", "ACCOUNTANT", "DEPT_HEAD:CRM" })
+        {
+            await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, role));
+            var approved = await Client.PostAsJsonAsync($"/api/contracts/{contractId}/review/approve", new { });
+            approved.StatusCode.Should().Be(HttpStatusCode.OK, $"{role}: {await approved.Content.ReadAsStringAsync()}");
+        }
+        var contract = await WithDbAsync(db => db.Contracts.AsNoTracking().SingleAsync(item => item.Id == contractId));
+        contract.Status.Should().Be(ContractStatus.UnderReview);
+        NihomeBackend.Services.QuoteApprovalChain.Read(contract.ReviewStepsJson)[contract.ReviewStepIndex!.Value]
+            .RoleCode.Should().Be("BGD");
+    }
+
+    [Theory]
+    [InlineData("quotes", "approve")]
+    [InlineData("tenders", "advance-stage")]
+    public async Task Workflow_OnePersonPerStepFlows_RefuseCoApproverRoles(string module, string action)
+    {
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SUPER_ADMIN"));
+        var refused = await Client.PostAsJsonAsync("/api/workflows", new
+        {
+            module,
+            action,
+            name = "Co-approver",
+            isActive = false,
+            steps = new object[]
+            {
+                new { order = 1, name = "Pháp chế và Kế toán", approverRoleCode = "LEGAL_OFFICER",
+                    additionalApproverRoleCodes = new[] { "ACCOUNTANT" }, slaHours = 24 },
+            },
+        });
+        refused.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await ReadJsonAsync(refused)).GetProperty("code").GetString().Should().Be("WORKFLOW_CO_APPROVER_NOT_ALLOWED");
+    }
+
     private Task<int> SeededUserIdAsync(string roleCode) => WithDbAsync(db => db.Users.AsNoTracking()
         .Where(user => user.PhoneNumber == TestDataSeeder.BusinessRolePhonesByCode[roleCode])
         .Select(user => user.Id).SingleAsync());

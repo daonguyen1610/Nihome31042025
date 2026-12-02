@@ -470,5 +470,61 @@
     "en": "The limit of {max} steps is reached (the person who prepares is not a step). To add a step, remove or merge an existing one.",
     "zh": "已达到 {max} 步的上限（编制人不算一步）。如需新增步骤，请先删除或合并现有步骤。",
     "ja": "ステップ数が上限の {max} 件に達しました（作成者はステップに数えません）。追加するには、既存のステップを削除またはまとめてください。"
+  },
+  {
+    "key": "workflow.field.coApprovers",
+    "category": "workflow",
+    "vi": "Vai trò cùng duyệt bước này",
+    "en": "Co-approver roles for this step",
+    "zh": "本步骤的共同审批角色",
+    "ja": "このステップの共同承認ロール"
+  },
+  {
+    "key": "workflow.field.coApprover",
+    "category": "workflow",
+    "vi": "Vai trò cùng duyệt {n}",
+    "en": "Co-approver role {n}",
+    "zh": "共同审批角色 {n}",
+    "ja": "共同承認ロール {n}"
+  },
+  {
+    "key": "workflow.addCoApprover",
+    "category": "workflow",
+    "vi": "Thêm vai trò cùng duyệt",
+    "en": "Add a co-approver role",
+    "zh": "添加共同审批角色",
+    "ja": "共同承認ロールを追加"
+  },
+  {
+    "key": "workflow.removeCoApprover",
+    "category": "workflow",
+    "vi": "Bỏ vai trò cùng duyệt",
+    "en": "Remove the co-approver role",
+    "zh": "移除共同审批角色",
+    "ja": "共同承認ロールを外す"
+  },
+  {
+    "key": "workflow.coApproverHint",
+    "category": "workflow",
+    "vi": "Mỗi vai trò có một người duyệt, lần lượt theo thứ tự trên. Bước chỉ xong khi tất cả đã duyệt.",
+    "en": "Each role has one approver, in the order above. The step is done only when all of them approve.",
+    "zh": "每个角色一位审批人，按上面的顺序依次审批。所有人都批准后本步骤才完成。",
+    "ja": "ロールごとに承認者は1人で、上の順に承認します。全員が承認してからステップが完了します。"
+  },
+  {
+    "key": "workflow.error.coApproverNotAllowed",
+    "category": "workflow",
+    "vi": "Luồng này chọn một người duyệt cho mỗi bước nên không thêm vai trò cùng duyệt.",
+    "en": "This workflow picks one approver per step, so it takes no co-approver roles.",
+    "zh": "此流程每步只选一位审批人，不能添加共同审批角色。",
+    "ja": "このフローはステップごとに承認者を1人選ぶため、共同承認ロールは追加できません。"
+  },
+  {
+    "key": "workflow.error.stepRoleTwice",
+    "category": "workflow",
+    "vi": "Mỗi vai trò chỉ có mặt một lần trong một bước. Bỏ vai trò cùng duyệt bị trùng.",
+    "en": "A role appears only once in a step. Remove the repeated co-approver role.",
+    "zh": "同一步骤中每个角色只能出现一次。请移除重复的共同审批角色。",
+    "ja": "1つのステップに同じロールは1回だけです。重複した共同承認ロールを外してください。"
   }
 ]

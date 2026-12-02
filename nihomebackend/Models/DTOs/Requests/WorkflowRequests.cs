@@ -22,6 +22,12 @@ public class WorkflowStepRequest
     [Required, StringLength(60, MinimumLength = 1)]
     public string ApproverRoleCode { get; set; } = string.Empty;
 
+    /// <summary>
+    /// More roles that decide this step too, one person each, one after another (NICON D1: Pháp chế
+    /// and Kế toán in one step of "Ký hợp đồng"). Only for workflows that pick a person per role.
+    /// </summary>
+    public List<string> AdditionalApproverRoleCodes { get; set; } = new();
+
     [Range(0, 24 * 30)]
     public int SlaHours { get; set; }
 

@@ -1106,6 +1106,13 @@ có luồng đang bật thì một bước `DEPT_HEAD:PROCUREMENT`, `QuoteApprov
   với một bước gói thầu. Luồng đã lưu với hơn 3 bước không bị đổi; giới hạn chỉ áp khi lưu.
   Seed `tenders|submit` là Trưởng bộ phận Kinh doanh (`DEPT_HEAD:CRM`) → `BGD`; migration
   `TenderSubmitChainTbpThenBgd` chuyển dòng cũ chỉ khi `StepsJson` còn đúng bằng seed trước đó.
+- Một bước có thể có vai trò cùng duyệt: `additionalApproverRoleCodes` (NICON D1). Bước không có thì
+  JSON bỏ hẳn trường này, nên `StepsJson` cũ giữ nguyên. `QuoteApprovalChain.ConfiguredAsync` tách
+  bước đó thành một mục cho mỗi vai trò, cùng `order` và tên; mỗi vai trò một người, duyệt lần lượt.
+  Mỗi vai trò chỉ một lần trong một bước (`400 WORKFLOW_STEP_ROLE_TWICE`); `quotes|approve` và
+  `tenders|advance-stage` không nhận vai trò cùng duyệt (`400 WORKFLOW_CO_APPROVER_NOT_ALLOWED`).
+  Seed `contracts|sign` bước 1 là `LEGAL_OFFICER` + `ACCOUNTANT`; migration
+  `ContractSignLegalAndAccountant` chuyển dòng cũ chỉ khi `StepsJson` còn đúng bằng seed trước đó.
   Tắt luồng thì không bị kiểm, để admin tắt được luồng đang hỏng. Danh sách và chi tiết luồng
   đang bật trả `stepIssues` (`RoleMissing` khi role đã bị xoá, `RoleInactive`,
   `RoleCannotApprove`, `NoEligibleUser`) cho dòng đã lưu trước khi có các kiểm tra này.

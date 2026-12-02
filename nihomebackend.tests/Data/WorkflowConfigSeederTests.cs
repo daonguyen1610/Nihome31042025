@@ -18,7 +18,7 @@ public class WorkflowConfigSeederTests : IDisposable
     {
         _db = DbContextFactory.Create();
         SeedRoles(
-            "BGD", "LEGAL_OFFICER", "TENDER_QS",
+            "BGD", "LEGAL_OFFICER", "ACCOUNTANT", "TENDER_QS",
             "DESIGN_MANAGER", "PM", "SUPER_ADMIN", "ADMIN");
         // NICON N-05: Trưởng bộ phận is one role whose steps name the department (DEPT_HEAD:CRM).
         _db.Roles.Add(new Role { Code = "DEPT_HEAD", Name = "DEPT_HEAD", GrantsByDepartment = true });

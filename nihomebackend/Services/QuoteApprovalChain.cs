@@ -65,8 +65,13 @@ public static class QuoteApprovalChain
         return (steps ?? [])
             .Where(step => !string.IsNullOrWhiteSpace(step.ApproverRoleCode))
             .OrderBy(step => step.Order)
-            .Select(step => new QuoteWorkflowStep(step.Order, (step.Name ?? "").Trim(), step.ApproverRoleCode.Trim(),
-                step.SlaHours, step.RequireAllApprovers))
+            // A step with co-approver roles becomes one entry per role, in order, under the same
+            // step: each role's person decides in turn before the chain moves on.
+            .SelectMany(step => new[] { step.ApproverRoleCode }.Concat(step.AdditionalApproverRoleCodes ?? [])
+                .Where(code => !string.IsNullOrWhiteSpace(code)).Select(code => code.Trim())
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .Select(code => new QuoteWorkflowStep(step.Order, (step.Name ?? "").Trim(), code,
+                    step.SlaHours, step.RequireAllApprovers)))
             .ToList();
     }
 
