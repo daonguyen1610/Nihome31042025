@@ -50,6 +50,7 @@ public sealed class ProjectBoqRevisionResponse
     public int PreparedByUserId { get; set; }
     public string? PreparedByName { get; set; }
     public DateTime? SubmittedAt { get; set; }
+    public int? SubmittedByUserId { get; set; }
     public DateTime? ApprovedAt { get; set; }
     public DateTime? RejectedAt { get; set; }
     public string? DecisionReason { get; set; }

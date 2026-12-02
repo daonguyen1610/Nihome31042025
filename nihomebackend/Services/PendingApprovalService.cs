@@ -358,7 +358,7 @@ public sealed class PendingApprovalService(AppDbContext db, IPermissionService p
             }, task.AssigneeUserId)).ToList();
     }
 
-    /// <summary>BOQ revision of a project (not of a work package): the project's PM or a member of BGĐ, with the BOQ approve right, never its author.</summary>
+    /// <summary>BOQ revision of a project (not of a work package): the project's PM or a member of BGĐ, with the BOQ approve right, never its author or sender.</summary>
     private async Task<List<Entry>> BoqRevisionsAsync(int userId, CancellationToken ct)
     {
         if (!await permissions.HasAsync(userId, "proc.boq.approve", ct)) return [];
@@ -376,10 +376,11 @@ public sealed class PendingApprovalService(AppDbContext db, IPermissionService p
                 ProjectManagerUserId = revision.OperationalProject.ProjectManagerUserId,
                 revision.SubmittedAt,
                 revision.PreparedByUserId,
+                revision.SubmittedByUserId,
             }).ToListAsync(ct);
         return waiting
             .Where(revision => ApprovalDecisionRules.ProjectRecordDecisionBlockOf(revision.ProjectManagerUserId, board,
-                revision.PreparedByUserId, userId) == ProjectRecordDecisionBlock.None)
+                revision.PreparedByUserId, revision.SubmittedByUserId, userId) == ProjectRecordDecisionBlock.None)
             .Select(revision => new Entry(new PendingApprovalItemResponse
             {
                 Source = PendingApprovalSources.BoqRevision,
@@ -413,7 +414,7 @@ public sealed class PendingApprovalService(AppDbContext db, IPermissionService p
             }).ToListAsync(ct);
         return waiting
             .Where(request => ApprovalDecisionRules.ProjectRecordDecisionBlockOf(request.ProjectManagerUserId, board,
-                request.SiteRequesterUserId, userId) == ProjectRecordDecisionBlock.None)
+                request.SiteRequesterUserId, null, userId) == ProjectRecordDecisionBlock.None)
             .Select(request => new Entry(new PendingApprovalItemResponse
             {
                 Source = PendingApprovalSources.MaterialRequest,

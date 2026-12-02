@@ -232,7 +232,9 @@ public sealed class VariationOrderService(
                 ValueDelta = entity.TotalAmount,
                 Status = ContractAppendixStatus.Submitted,
                 SubmittedAt = now,
-                SubmittedByUserId = userId,
+                // The VO's author sends the appendix, so the person who approved the VO (PM or BGĐ) may still
+                // approve it in the contract flow (QT-05 step 10), and the author may not.
+                SubmittedByUserId = entity.PreparedByUserId,
                 CreatedAt = now,
                 CreatedByUserId = userId,
                 UpdatedAt = now,

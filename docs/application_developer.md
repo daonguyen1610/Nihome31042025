@@ -1719,14 +1719,14 @@ Quy tắc nằm một chỗ trong `ApprovalDecisionRules`; hành động quyết
 | `ContractAppendix` | người có `crm.contracts.view.all`, trừ người gửi | `ContractAppendixMayBeDecidedBy` |
 | `InputPriceOffer`, `FinanceReview`, `WorkPackageBoq` | người duyệt đã chọn, hoặc trưởng gói với hồ sơ cũ, có `work.packages.verify`; không phải người lập | `IsNamedApprover`, `WorkPackageRecordMayBeDecidedBy` |
 | `TaskConfirmation` | `ApproverUserId ?? LeadUserId` của việc `Completed`, gói `Active`, không phải người thực hiện | `IsNamedApprover` (người xác nhận khác người thực hiện nên việc luôn cần xác nhận, xem `RequiresConfirmation`) |
-| `BoqRevision`, `MaterialRequest` | PM của dự án hoặc BGĐ (vai trò `BGD`), có `proc.boq.approve` / `proc.material-requests.approve`, không phải người lập | `ProjectRecordDecisionBlockOf`, `IsBoardMemberAsync` |
+| `BoqRevision`, `MaterialRequest` | PM của dự án hoặc BGĐ (vai trò `BGD`), có `proc.boq.approve` / `proc.material-requests.approve`, không phải người lập hay người gửi duyệt BOQ | `ProjectRecordDecisionBlockOf`, `IsBoardMemberAsync` |
 | `VariationOrderCheck`, `VariationOrder` | quyền `cm-review` (trừ người lập); PM trong hạn mức B hoặc người có `approve-over-limit` | `VariationOrderMayBeChecked`, `VariationOrderDecisionBlockOf` |
 | `DesignTask`, `DesignReview` | `DesignApprovalInboxService.PendingTasks` / `PendingReviews` | cùng truy vấn với trang duyệt thiết kế |
 | `CmSchedule`, `ProjectSchedule` | PM ghi trên mốc CM; người duyệt ghi trên bản tiến độ tổng thể | `CmBaselineApproverMayDecide`, `ProjectScheduleService.IsEligibleApproverAsync` |
 
 Khác với hành động quyết định: quản trị viên (`IsAdministratorAsync`) vẫn quyết định được hồ sơ gói công việc nhưng không
 thấy chúng ở danh sách này. Yêu cầu vật tư, BOQ dự án và phụ lục hợp đồng dùng cùng quy tắc ở cả hai nơi. Hành động quyết
-định trả lỗi có mã: `PROJECT_RECORD_AUTHOR_CANNOT_DECIDE` khi người lập tự quyết, `PROJECT_RECORD_PM_OR_BOARD_ONLY` khi người
+định trả lỗi có mã: `PROJECT_RECORD_AUTHOR_CANNOT_DECIDE` khi người lập hoặc người gửi duyệt tự quyết, `PROJECT_RECORD_PM_OR_BOARD_ONLY` khi người
 quyết không phải PM của dự án hay BGĐ (kể cả Cung ứng và Admin), `CONTRACT_APPENDIX_SUBMITTER_CANNOT_DECIDE` khi người gửi
 phụ lục tự duyệt hoặc từ chối. Trang chi tiết yêu cầu vật tư và BOQ đọc `canDecide` (`IProcurementService.MayDecideProjectRecordAsync`,
 cùng quy tắc) để chỉ hiện Phê duyệt / Từ chối cho người được quyết định.

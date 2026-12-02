@@ -101,12 +101,13 @@ public static class ApprovalDecisionRules
 
     /// <summary>
     /// A project's material request or BOQ revision is decided by the project's PM or a member of BGĐ
-    /// (NICON approval matrix: "PM nếu ≤ A; BGĐ nếu > A"), and never by the person who made it.
+    /// (NICON approval matrix: "PM nếu ≤ A; BGĐ nếu > A"), and never by the person who made it or sent it for
+    /// approval: both stand on the "Lập" side of Lập → Kiểm tra → Phê duyệt.
     /// </summary>
     public static ProjectRecordDecisionBlock ProjectRecordDecisionBlockOf(int? projectManagerUserId, bool isBoardMember,
-        int authorUserId, int userId)
+        int authorUserId, int? submittedByUserId, int userId)
     {
-        if (authorUserId == userId) return ProjectRecordDecisionBlock.Author;
+        if (authorUserId == userId || submittedByUserId == userId) return ProjectRecordDecisionBlock.Author;
         return projectManagerUserId == userId || isBoardMember
             ? ProjectRecordDecisionBlock.None
             : ProjectRecordDecisionBlock.NotProjectManagerOrBoard;
