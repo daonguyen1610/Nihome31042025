@@ -86,6 +86,10 @@ const BUSINESS_ACTIONS = [
   },
 ] as const;
 const OTHER_BUSINESS = "other";
+/** Lập → Kiểm tra → Phê duyệt; the server refuses more. The tender stage flow has one step per stage. */
+const MAX_APPROVAL_STEPS = 3;
+const isTenderStageFlow = (module: string, action: string) =>
+  module === "tenders" && action === "advance-stage";
 const businessKeyOf = (module: string, action: string) => `${module}|${action}`;
 
 type FormData = {
@@ -428,11 +432,14 @@ const Workflows = () => {
       steps: prev.steps.map((s, i) => (i === index ? { ...s, ...patch } : s)),
     }));
   };
+  const stepLimitReached =
+    form.steps.length >= MAX_APPROVAL_STEPS && !isTenderStageFlow(form.module, form.action);
   const addStep = () => {
-    setForm((prev) => ({
-      ...prev,
-      steps: [...prev.steps, blankStep(prev.steps.length + 1)],
-    }));
+    setForm((prev) => {
+      if (prev.steps.length >= MAX_APPROVAL_STEPS && !isTenderStageFlow(prev.module, prev.action))
+        return prev;
+      return { ...prev, steps: [...prev.steps, blankStep(prev.steps.length + 1)] };
+    });
   };
   const removeStep = (index: number) => {
     setForm((prev) => {
@@ -886,10 +893,22 @@ const Workflows = () => {
                 <h4 id="wf-steps-title" className="text-sm font-semibold">
                   {t("workflow.stepsTitle")}
                 </h4>
-                <Button type="button" size="sm" variant="outline" onClick={addStep}>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={addStep}
+                  disabled={stepLimitReached}
+                  aria-describedby={stepLimitReached ? "wf-steps-limit" : undefined}
+                >
                   <Plus className="mr-1 h-3.5 w-3.5" /> {t("workflow.addStep")}
                 </Button>
               </div>
+              {stepLimitReached && (
+                <p id="wf-steps-limit" className="text-xs text-muted-foreground">
+                  {t("workflow.stepsLimit", { max: MAX_APPROVAL_STEPS })}
+                </p>
+              )}
               <ol className="space-y-2">
                 {form.steps.map((step, idx) => (
                   <li
