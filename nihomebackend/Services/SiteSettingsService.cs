@@ -57,6 +57,22 @@ public class SiteSettingsService(AppDbContext db)
         return threshold;
     }
 
+    /// <summary>The "sắp đến hạn" window of Việc của tôi, in days, as ADMIN set it.</summary>
+    public static async Task<int> GetMyWorkDueSoonDaysAsync(AppDbContext db, CancellationToken ct) =>
+        await db.SiteSettings.AsNoTracking().Select(settings => (int?)settings.MyWorkDueSoonDays).FirstOrDefaultAsync(ct)
+        ?? ReminderDefaults.DaysBefore;
+
+    public async Task<int> GetMyWorkDueSoonDaysAsync(CancellationToken ct) => await GetMyWorkDueSoonDaysAsync(db, ct);
+
+    public async Task<int> UpdateMyWorkDueSoonDaysAsync(int days, CancellationToken ct)
+    {
+        var settings = await db.SiteSettings.FirstAsync(ct);
+        settings.MyWorkDueSoonDays = days;
+        settings.UpdatedAt = DateTime.UtcNow;
+        await db.SaveChangesAsync(ct);
+        return days;
+    }
+
     public async Task<int> UpdateUploadLimitAsync(UploadLimitKind kind, int maxFileSizeMb, CancellationToken ct)
     {
         var settings = await db.SiteSettings.FirstOrDefaultAsync(ct)

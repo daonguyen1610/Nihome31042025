@@ -17,9 +17,6 @@ public static class MyWorkSources
 /// </summary>
 public sealed class MyWorkService(AppDbContext db)
 {
-    // shortcut: due-soon window reuses the default reminder lead time; move to ADMIN settings if NICON wants to tune it.
-    public const int DueSoonDays = ReminderDefaults.DaysBefore;
-
     /// <summary>
     /// Without a range: open work only (the attention lists). With a range: every
     /// non-cancelled item whose planned dates overlap it (the day/week/month/year plan).
@@ -29,6 +26,7 @@ public sealed class MyWorkService(AppDbContext db)
         if (from.HasValue != to.HasValue || from > to)
             throw new ArgumentException("Khoảng ngày không hợp lệ: cần cả ngày bắt đầu và ngày kết thúc, theo đúng thứ tự.");
         var today = await DisplaySettings.TodayAsync(db, ct);
+        var dueSoonDays = await SiteSettingsService.GetMyWorkDueSoonDaysAsync(db, ct);
 
         var workTasks = db.DepartmentWorkTasks.AsNoTracking()
             .Where(task => task.AssigneeUserId == userId || task.CreatedByUserId == userId)
@@ -70,7 +68,7 @@ public sealed class MyWorkService(AppDbContext db)
             IsInternal = task.WorkPackage.Kind == WorkPackageKind.Internal,
         }).ToListAsync(ct))
         {
-            items.Add(Item(today, MyWorkSources.WorkTask, task.Id, task.WbsCode, task.Title,
+            items.Add(Item(today, dueSoonDays, MyWorkSources.WorkTask, task.Id, task.WbsCode, task.Title,
                 task.PackageCode, task.PackageName, task.IsInternal, task.AssigneeUserId == userId, task.AssigneeName,
                 task.Status.ToString(), task.Status is WorkTaskStatus.Planned or WorkTaskStatus.InProgress,
                 task.ProgressPercent, DateOnly.FromDateTime(task.PlannedStart), DateOnly.FromDateTime(task.PlannedEnd),
@@ -93,7 +91,7 @@ public sealed class MyWorkService(AppDbContext db)
             ProjectName = task.DesignProject.Name,
         }).ToListAsync(ct))
         {
-            items.Add(Item(today, MyWorkSources.DesignTask, task.Id, task.Code, task.Name,
+            items.Add(Item(today, dueSoonDays, MyWorkSources.DesignTask, task.Id, task.Code, task.Name,
                 task.ProjectCode, task.ProjectName, false, task.AssigneeUserId == userId, task.AssigneeName,
                 task.Status.ToString(), task.Status != DesignScheduleStatus.Completed,
                 task.ProgressPercent, task.PlannedStart, task.PlannedEnd,
@@ -103,13 +101,13 @@ public sealed class MyWorkService(AppDbContext db)
         return new MyWorkResponse
         {
             Today = today,
-            DueSoonDays = DueSoonDays,
+            DueSoonDays = dueSoonDays,
             Items = items.OrderBy(item => item.PlannedEnd).ThenBy(item => item.Code).ToList(),
         };
     }
 
     private static MyWorkItemResponse Item(
-        DateOnly today, string source, int id, string code, string title, string? containerCode, string? containerName,
+        DateOnly today, int dueSoonDays, string source, int id, string code, string title, string? containerCode, string? containerName,
         bool isInternal, bool assignedToMe, string? assigneeName, string status, bool isOpen, int progress,
         DateOnly start, DateOnly end, bool isPriority, string link)
     {
@@ -131,7 +129,7 @@ public sealed class MyWorkService(AppDbContext db)
             PlannedStart = start,
             PlannedEnd = end,
             IsToday = isOpen && start <= today && end >= today,
-            IsDueSoon = isOpen && daysLate < 0 && -daysLate <= DueSoonDays,
+            IsDueSoon = isOpen && daysLate < 0 && -daysLate <= dueSoonDays,
             IsOverdue = isOpen && daysLate > 0,
             OverdueDays = isOpen && daysLate > 0 ? daysLate : null,
             IsPriority = isOpen && isPriority,
