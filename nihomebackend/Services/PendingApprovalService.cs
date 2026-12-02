@@ -1,0 +1,596 @@
+using Microsoft.EntityFrameworkCore;
+using NihomeBackend.Data;
+using NihomeBackend.Models;
+using NihomeBackend.Models.DTOs.Responses;
+
+namespace NihomeBackend.Services;
+
+/// <summary>
+/// Everything waiting for one person's decision, from every flow that has a "who decides now" rule.
+/// Each source asks the same rule its decide action enforces (see <see cref="ApprovalDecisionRules"/>);
+/// a query only narrows the rows first. Flows without a per-record approver are listed for the people
+/// the decide action's permission names, except the author.
+/// </summary>
+public sealed class PendingApprovalService(AppDbContext db, IPermissionService permissions,
+    IQuoteApprovalEmailService quoteApprovals, DesignApprovalInboxService designInbox)
+{
+    private sealed record Entry(PendingApprovalItemResponse Item, int? SubmittedByUserId);
+
+    public async Task<PendingApprovalsResponse> ListAsync(int userId, CancellationToken ct)
+    {
+        var entries = new List<Entry>();
+        entries.AddRange(await QuotesAsync(userId, ct));
+        entries.AddRange(await ContractReviewsAsync(userId, ct));
+        entries.AddRange(await TenderStagesAsync(userId, ct));
+        entries.AddRange(await ContractAppendicesAsync(userId, ct));
+        if (await permissions.HasAsync(userId, "work.packages.verify", ct))
+        {
+            entries.AddRange(await InputPriceOffersAsync(userId, ct));
+            entries.AddRange(await FinanceReviewsAsync(userId, ct));
+            entries.AddRange(await WorkPackageBoqsAsync(userId, ct));
+            entries.AddRange(await TaskConfirmationsAsync(userId, ct));
+        }
+
+        entries.AddRange(await BoqRevisionsAsync(userId, ct));
+        entries.AddRange(await MaterialRequestsAsync(userId, ct));
+        entries.AddRange(await VariationOrderChecksAsync(userId, ct));
+        entries.AddRange(await VariationOrderDecisionsAsync(userId, ct));
+
+        entries.AddRange(await DesignTasksAsync(userId, ct));
+        entries.AddRange(await DesignReviewsAsync(userId, ct));
+        entries.AddRange(await CmSchedulesAsync(userId, ct));
+        entries.AddRange(await ProjectSchedulesAsync(userId, ct));
+
+        var authorIds = entries.Select(entry => entry.SubmittedByUserId).OfType<int>().Distinct().ToList();
+        var names = await db.Users.AsNoTracking().Where(user => authorIds.Contains(user.Id))
+            .Select(user => new { user.Id, Name = user.FullName ?? user.Email }).ToDictionaryAsync(user => user.Id, user => user.Name, ct);
+        foreach (var entry in entries)
+            if (entry.SubmittedByUserId is int author && names.TryGetValue(author, out var name))
+                entry.Item.SubmittedByName = name;
+
+        return new PendingApprovalsResponse
+        {
+            Items = entries.Select(entry => entry.Item)
+                .OrderBy(item => item.SubmittedAt ?? DateTime.MaxValue).ThenBy(item => item.Source).ThenBy(item => item.Id).ToList(),
+        };
+    }
+
+    /// <summary>Quote: the approver of the current step, still holding the role and permissions that step needs.</summary>
+    private async Task<List<Entry>> QuotesAsync(int userId, CancellationToken ct)
+    {
+        var waiting = await db.Quotes.AsNoTracking()
+            .Where(quote => quote.Status == QuoteStatus.PendingApproval && quote.ApprovalApproverUserId == userId)
+            .Select(quote => new
+            {
+                quote.Id,
+                quote.Code,
+                Title = quote.Opportunity.Name,
+                ProjectCode = quote.OperationalProject != null ? quote.OperationalProject.Code : null,
+                quote.SubmittedAt,
+                quote.SubmittedByUserId,
+                quote.ApprovalApproverUserId,
+                quote.ApprovalStepsJson,
+                quote.ApprovalStepIndex,
+            }).ToListAsync(ct);
+        waiting = waiting.Where(quote =>
+            ApprovalDecisionRules.QuoteApproverMayDecide(quote.ApprovalApproverUserId, quote.SubmittedByUserId, userId)).ToList();
+        var canDecide = await quoteApprovals.CanDecideAsync(waiting
+            .Select(quote => (userId, QuoteApprovalChain.CurrentRoleCode(quote.ApprovalStepsJson, quote.ApprovalStepIndex)))
+            .Distinct().ToList(), ct);
+        return waiting
+            .Where(quote => canDecide.Contains((userId, QuoteApprovalChain.CurrentRoleCode(quote.ApprovalStepsJson, quote.ApprovalStepIndex))))
+            .Select(quote => new Entry(new PendingApprovalItemResponse
+            {
+                Source = PendingApprovalSources.Quote,
+                Id = quote.Id,
+                Code = quote.Code,
+                Title = quote.Title,
+                ProjectCode = quote.ProjectCode,
+                SubmittedAt = quote.SubmittedAt,
+                StepName = CurrentStepName(quote.ApprovalStepsJson, quote.ApprovalStepIndex),
+                LinkUrl = $"/admin/quotes/{quote.Id}",
+            }, quote.SubmittedByUserId)).ToList();
+    }
+
+    /// <summary>Contract review: the reviewer whose step is current, never the sender or the owner.</summary>
+    private async Task<List<Entry>> ContractReviewsAsync(int userId, CancellationToken ct)
+    {
+        var waiting = await db.Contracts.AsNoTracking()
+            .Where(contract => contract.Status == ContractStatus.UnderReview && contract.ReviewStepsJson != null
+                && contract.ReviewStepsJson.Contains("\"approverUserId\":" + userId))
+            .Select(contract => new
+            {
+                contract.Id,
+                contract.ContractNumber,
+                Title = contract.Customer.Name,
+                contract.ReviewStepsJson,
+                contract.ReviewStepIndex,
+                contract.ReviewSubmittedByUserId,
+                contract.OwnerUserId,
+            }).ToListAsync(ct);
+        var mine = waiting.Select(contract => (Contract: contract, Steps: QuoteApprovalChain.Read(contract.ReviewStepsJson)))
+            .Where(item => ApprovalDecisionRules.ContractReviewTurnOf(true, item.Contract.ReviewStepIndex, item.Steps,
+                item.Contract.ReviewSubmittedByUserId, item.Contract.OwnerUserId, userId) == ContractReviewTurn.Yours)
+            .ToList();
+        var canDecide = await QuoteApprovalChain.CanDecideAsync(db, permissions,
+            mine.Select(item => (userId, item.Steps[item.Contract.ReviewStepIndex!.Value].RoleCode)).Distinct().ToList(),
+            ContractReviewService.ReviewPermissions, ct);
+        return mine
+            .Where(item => canDecide.Contains((userId, item.Steps[item.Contract.ReviewStepIndex!.Value].RoleCode)))
+            .Select(item => new Entry(new PendingApprovalItemResponse
+            {
+                Source = PendingApprovalSources.ContractReview,
+                Id = item.Contract.Id,
+                Code = item.Contract.ContractNumber,
+                Title = item.Contract.Title,
+                SubmittedAt = item.Steps[item.Contract.ReviewStepIndex!.Value].StartedAt,
+                StepName = item.Steps[item.Contract.ReviewStepIndex!.Value].Name,
+                LinkUrl = $"/admin/contracts/{item.Contract.Id}",
+            }, item.Contract.ReviewSubmittedByUserId)).ToList();
+    }
+
+    /// <summary>
+    /// Tender stage: the person asked to approve it, who is neither the sender nor the preparer and
+    /// still holds the stage's role and the right to view tenders.
+    /// </summary>
+    private async Task<List<Entry>> TenderStagesAsync(int userId, CancellationToken ct)
+    {
+        var waiting = await db.Tenders.AsNoTracking()
+            .Where(tender => tender.StageApproverUserId == userId)
+            .Select(tender => new
+            {
+                tender.Id,
+                tender.Code,
+                tender.Name,
+                ProjectCode = tender.OperationalProject != null ? tender.OperationalProject.Code : null,
+                tender.Stage,
+                tender.StageApproverUserId,
+                tender.StageRequestedByUserId,
+                tender.StageRequestedAt,
+                tender.PreparerUserId,
+            }).ToListAsync(ct);
+        var entries = new List<Entry>();
+        foreach (var tender in waiting)
+        {
+            if (!ApprovalDecisionRules.TenderStageApproverMayApprove(
+                    tender.StageApproverUserId, tender.StageRequestedByUserId, tender.PreparerUserId, userId)) continue;
+            var roleCode = await TenderStageFlow.ApproverRoleAsync(db, tender.Stage, ct);
+            if (roleCode is null || !await TenderService.StageApproverCandidates(db, roleCode, tender.StageRequestedByUserId ?? 0,
+                    tender.PreparerUserId).AnyAsync(user => user.Id == userId, ct)) continue;
+            entries.Add(new Entry(new PendingApprovalItemResponse
+            {
+                Source = PendingApprovalSources.TenderStage,
+                Id = tender.Id,
+                Code = tender.Code,
+                Title = tender.Name,
+                ProjectCode = tender.ProjectCode,
+                SubmittedAt = tender.StageRequestedAt,
+                StepName = TenderStageFlow.Label(tender.Stage),
+                LinkUrl = $"/admin/tenders/{tender.Id}",
+            }, tender.StageRequestedByUserId));
+        }
+        return entries;
+    }
+
+    /// <summary>
+    /// Contract appendix: submitted ones, for the people who hold the contract approve right
+    /// (the approve action's permission), except whoever submitted it.
+    /// </summary>
+    private async Task<List<Entry>> ContractAppendicesAsync(int userId, CancellationToken ct)
+    {
+        if (!await permissions.HasAsync(userId, "crm.contracts.view.all", ct)) return [];
+        var waiting = await db.ContractAppendices.AsNoTracking()
+            .Where(appendix => appendix.Status == ContractAppendixStatus.Submitted && appendix.SubmittedByUserId != userId)
+            .Select(appendix => new
+            {
+                appendix.Id,
+                appendix.ContractId,
+                appendix.Contract.ContractNumber,
+                appendix.VoNumber,
+                appendix.Title,
+                appendix.SubmittedAt,
+                appendix.SubmittedByUserId,
+            }).ToListAsync(ct);
+        return waiting.Select(appendix => new Entry(new PendingApprovalItemResponse
+        {
+            Source = PendingApprovalSources.ContractAppendix,
+            Id = appendix.Id,
+            Code = $"{appendix.ContractNumber} · VO{appendix.VoNumber}",
+            Title = appendix.Title,
+            SubmittedAt = appendix.SubmittedAt,
+            LinkUrl = $"/admin/contracts/{appendix.ContractId}",
+        }, appendix.SubmittedByUserId)).ToList();
+    }
+
+    // Work package records are decided with the work.packages.verify right (checked by the caller of these methods)
+    // by the approver the sender chose, or the package lead for a record sent before that choice existed.
+
+    private async Task<List<Entry>> InputPriceOffersAsync(int userId, CancellationToken ct)
+    {
+        var waiting = await db.ProcurementInputPriceOffers.AsNoTracking()
+            .Where(offer => offer.Status == InputPriceOfferStatus.Submitted
+                && (offer.ApprovalApproverUserId ?? offer.WorkPackage.LeadUserId) == userId
+                && offer.WorkPackage.Purpose == WorkPackagePurpose.ProcurementInputPricing
+                && offer.WorkPackage.Status != WorkPackageStatus.Completed && offer.WorkPackage.Status != WorkPackageStatus.Cancelled)
+            .Select(offer => new
+            {
+                offer.Id,
+                offer.WorkPackageId,
+                offer.WorkPackage.Code,
+                offer.WorkPackage.Name,
+                ProjectCode = offer.WorkPackage.OperationalProject != null ? offer.WorkPackage.OperationalProject.Code : null,
+                offer.SubmittedAt,
+                offer.ApprovalApproverUserId,
+                offer.WorkPackage.LeadUserId,
+                offer.CreatedByUserId,
+            }).ToListAsync(ct);
+        return waiting
+            .Where(offer => ApprovalDecisionRules.WorkPackageRecordMayBeDecidedBy(
+                offer.ApprovalApproverUserId, offer.LeadUserId, offer.CreatedByUserId, userId))
+            .Select(offer => new Entry(new PendingApprovalItemResponse
+            {
+                Source = PendingApprovalSources.InputPriceOffer,
+                Id = offer.Id,
+                Code = offer.Code,
+                Title = offer.Name,
+                ProjectCode = offer.ProjectCode,
+                SubmittedAt = offer.SubmittedAt,
+                LinkUrl = $"/admin/work-packages/{offer.WorkPackageId}",
+            }, offer.CreatedByUserId)).ToList();
+    }
+
+    private async Task<List<Entry>> FinanceReviewsAsync(int userId, CancellationToken ct)
+    {
+        var waiting = await db.DepartmentFinanceReviews.AsNoTracking()
+            .Where(review => review.Status == FinanceReviewStatus.Submitted
+                && (review.ApprovalApproverUserId ?? review.WorkPackage.LeadUserId) == userId
+                && (review.WorkPackage.Purpose == WorkPackagePurpose.FinanceCommercialReview
+                    || review.WorkPackage.Purpose == WorkPackagePurpose.FinanceTenderReview)
+                && review.WorkPackage.Status != WorkPackageStatus.Completed && review.WorkPackage.Status != WorkPackageStatus.Cancelled)
+            .Select(review => new
+            {
+                review.Id,
+                review.WorkPackageId,
+                review.WorkPackage.Code,
+                review.WorkPackage.Name,
+                ProjectCode = review.WorkPackage.OperationalProject != null ? review.WorkPackage.OperationalProject.Code : null,
+                review.SubmittedAt,
+                review.ApprovalApproverUserId,
+                review.WorkPackage.LeadUserId,
+                review.CreatedByUserId,
+            }).ToListAsync(ct);
+        return waiting
+            .Where(review => ApprovalDecisionRules.WorkPackageRecordMayBeDecidedBy(
+                review.ApprovalApproverUserId, review.LeadUserId, review.CreatedByUserId, userId))
+            .Select(review => new Entry(new PendingApprovalItemResponse
+            {
+                Source = PendingApprovalSources.FinanceReview,
+                Id = review.Id,
+                Code = review.Code,
+                Title = review.Name,
+                ProjectCode = review.ProjectCode,
+                SubmittedAt = review.SubmittedAt,
+                LinkUrl = $"/admin/work-packages/{review.WorkPackageId}",
+            }, review.CreatedByUserId)).ToList();
+    }
+
+    private async Task<List<Entry>> WorkPackageBoqsAsync(int userId, CancellationToken ct)
+    {
+        var waiting = await db.ProjectBoqRevisions.AsNoTracking()
+            .Where(revision => revision.Status == ProjectBoqRevisionStatus.Submitted && revision.SourceWorkPackageId != null
+                && (revision.ApprovalApproverUserId ?? revision.SourceWorkPackage!.LeadUserId) == userId
+                && revision.SourceWorkPackage!.Purpose == WorkPackagePurpose.ProcurementInputPricing
+                && revision.SourceWorkPackage.Status != WorkPackageStatus.Completed
+                && revision.SourceWorkPackage.Status != WorkPackageStatus.Cancelled)
+            .Select(revision => new
+            {
+                revision.Id,
+                PackageId = revision.SourceWorkPackageId!.Value,
+                revision.SourceWorkPackage!.Code,
+                revision.SourceWorkPackage.Name,
+                revision.RevisionNumber,
+                ProjectCode = revision.OperationalProject.Code,
+                revision.SubmittedAt,
+                revision.ApprovalApproverUserId,
+                revision.SourceWorkPackage.LeadUserId,
+                revision.PreparedByUserId,
+            }).ToListAsync(ct);
+        return waiting
+            .Where(revision => ApprovalDecisionRules.WorkPackageRecordMayBeDecidedBy(
+                revision.ApprovalApproverUserId, revision.LeadUserId, revision.PreparedByUserId, userId))
+            .Select(revision => new Entry(new PendingApprovalItemResponse
+            {
+                Source = PendingApprovalSources.WorkPackageBoq,
+                Id = revision.Id,
+                Code = revision.Code,
+                Title = $"R{revision.RevisionNumber} · {revision.Name}",
+                ProjectCode = revision.ProjectCode,
+                SubmittedAt = revision.SubmittedAt,
+                LinkUrl = $"/admin/work-packages/{revision.PackageId}",
+            }, revision.PreparedByUserId)).ToList();
+    }
+
+    /// <summary>
+    /// Completed tasks the person confirms as assigner (the task's approver, or the package lead),
+    /// never their own work. Not an approval flow, so the client labels it "Chờ tôi xác nhận".
+    /// </summary>
+    private async Task<List<Entry>> TaskConfirmationsAsync(int userId, CancellationToken ct)
+    {
+        var waiting = await db.DepartmentWorkTasks.AsNoTracking()
+            .Where(task => task.Status == WorkTaskStatus.Completed && task.DisabledAt == null && !task.Subtasks.Any()
+                && task.WorkPackage.Status == WorkPackageStatus.Active
+                && (task.ApproverUserId ?? task.WorkPackage.LeadUserId) == userId && task.AssigneeUserId != userId)
+            .Select(task => new
+            {
+                task.Id,
+                task.WorkPackageId,
+                task.Title,
+                task.WbsCode,
+                task.AssigneeUserId,
+                task.CompletedAt,
+                task.KpiDefinitionId,
+                task.WorkPackage.Kind,
+                task.WorkPackage.Purpose,
+                task.WorkPackage.SourceTenderId,
+                PackageCode = task.WorkPackage.Code,
+                ProjectCode = task.WorkPackage.OperationalProject != null ? task.WorkPackage.OperationalProject.Code : null,
+            }).ToListAsync(ct);
+        return waiting
+            .Where(task => DepartmentWorkPackageService.RequiresIndependentVerification(
+                new DepartmentWorkPackage { Kind = task.Kind, Purpose = task.Purpose, SourceTenderId = task.SourceTenderId }, task.KpiDefinitionId))
+            .Select(task => new Entry(new PendingApprovalItemResponse
+            {
+                Source = PendingApprovalSources.TaskConfirmation,
+                Id = task.Id,
+                Code = $"{task.PackageCode} · {task.WbsCode}",
+                Title = task.Title,
+                ProjectCode = task.ProjectCode,
+                SubmittedAt = task.CompletedAt,
+                IsConfirmation = true,
+                LinkUrl = $"/admin/work-packages/{task.WorkPackageId}?taskId={task.Id}",
+            }, task.AssigneeUserId)).ToList();
+    }
+
+    /// <summary>BOQ revision of a project (not of a work package): the project's PM, with the BOQ approve right.</summary>
+    private async Task<List<Entry>> BoqRevisionsAsync(int userId, CancellationToken ct)
+    {
+        if (!await permissions.HasAsync(userId, "proc.boq.approve", ct)) return [];
+        var waiting = await db.ProjectBoqRevisions.AsNoTracking()
+            .Where(revision => revision.Status == ProjectBoqRevisionStatus.Submitted && revision.SourceWorkPackageId == null
+                && revision.OperationalProject.ProjectManagerUserId == userId)
+            .Select(revision => new
+            {
+                revision.Id,
+                revision.OperationalProjectId,
+                revision.RevisionNumber,
+                ProjectCode = revision.OperationalProject.Code,
+                ProjectName = revision.OperationalProject.Name,
+                ProjectManagerUserId = revision.OperationalProject.ProjectManagerUserId,
+                revision.SubmittedAt,
+                revision.PreparedByUserId,
+            }).ToListAsync(ct);
+        return waiting
+            .Where(revision => ApprovalDecisionRules.ProjectManagerMayDecide(revision.ProjectManagerUserId, revision.PreparedByUserId, userId))
+            .Select(revision => new Entry(new PendingApprovalItemResponse
+            {
+                Source = PendingApprovalSources.BoqRevision,
+                Id = revision.Id,
+                Code = $"BOQ R{revision.RevisionNumber}",
+                Title = revision.ProjectName,
+                ProjectCode = revision.ProjectCode,
+                SubmittedAt = revision.SubmittedAt,
+                LinkUrl = $"/admin/procurement-control/projects/{revision.OperationalProjectId}/boq/{revision.Id}",
+            }, revision.PreparedByUserId)).ToList();
+    }
+
+    /// <summary>Material request: the project's PM, with the material request approve right.</summary>
+    private async Task<List<Entry>> MaterialRequestsAsync(int userId, CancellationToken ct)
+    {
+        if (!await permissions.HasAsync(userId, "proc.material-requests.approve", ct)) return [];
+        var waiting = await db.MaterialRequests.AsNoTracking()
+            .Where(request => request.Status == MaterialRequestStatus.Submitted
+                && request.OperationalProject.ProjectManagerUserId == userId)
+            .Select(request => new
+            {
+                request.Id,
+                request.Code,
+                request.OperationalProjectId,
+                ProjectCode = request.OperationalProject.Code,
+                ProjectName = request.OperationalProject.Name,
+                ProjectManagerUserId = request.OperationalProject.ProjectManagerUserId,
+                request.SubmittedAt,
+                request.SiteRequesterUserId,
+            }).ToListAsync(ct);
+        return waiting
+            .Where(request => ApprovalDecisionRules.ProjectManagerMayDecide(request.ProjectManagerUserId, request.SiteRequesterUserId, userId))
+            .Select(request => new Entry(new PendingApprovalItemResponse
+            {
+                Source = PendingApprovalSources.MaterialRequest,
+                Id = request.Id,
+                Code = request.Code,
+                Title = request.ProjectName,
+                ProjectCode = request.ProjectCode,
+                SubmittedAt = request.SubmittedAt,
+                LinkUrl = $"/admin/procurement-control/projects/{request.OperationalProjectId}/material-requests/{request.Id}",
+            }, request.SiteRequesterUserId)).ToList();
+    }
+
+    /// <summary>Variation order waiting for Phòng CM to check it (the cm-review right), except for its preparer.</summary>
+    private async Task<List<Entry>> VariationOrderChecksAsync(int userId, CancellationToken ct)
+    {
+        if (!await permissions.HasAsync(userId, "construction.variation-orders.cm-review", ct)) return [];
+        var waiting = await db.VariationOrders.AsNoTracking()
+            .Where(order => order.Status == VariationOrderStatus.Submitted)
+            .Select(order => new
+            {
+                order.Id,
+                order.Number,
+                order.Title,
+                order.OperationalProjectId,
+                ProjectCode = order.OperationalProject.Code,
+                order.SubmittedAt,
+                order.PreparedByUserId,
+            }).ToListAsync(ct);
+        return waiting
+            .Where(order => ApprovalDecisionRules.VariationOrderMayBeChecked(order.PreparedByUserId, userId))
+            .Select(order => VariationOrderEntry(PendingApprovalSources.VariationOrderCheck, order.Id, order.Number, order.Title,
+                order.OperationalProjectId, order.ProjectCode, order.SubmittedAt, order.PreparedByUserId)).ToList();
+    }
+
+    /// <summary>Checked variation order: the PM within limit B, holders of the over-limit right above it.</summary>
+    private async Task<List<Entry>> VariationOrderDecisionsAsync(int userId, CancellationToken ct)
+    {
+        if (!await permissions.HasAsync(userId, "construction.variation-orders.approve", ct)) return [];
+        var board = await permissions.HasAsync(userId, VariationOrderService.OverLimitPermission, ct);
+        var waiting = await db.VariationOrders.AsNoTracking()
+            .Where(order => order.Status == VariationOrderStatus.Checked)
+            .Select(order => new
+            {
+                order.Id,
+                order.Number,
+                order.Title,
+                order.OperationalProjectId,
+                ProjectCode = order.OperationalProject.Code,
+                ProjectManagerUserId = order.OperationalProject.ProjectManagerUserId,
+                order.CheckedAt,
+                order.PreparedByUserId,
+                order.CheckedByUserId,
+                order.RequiresBoardApproval,
+            }).ToListAsync(ct);
+        return waiting
+            .Where(order => ApprovalDecisionRules.VariationOrderDecisionBlockOf(order.PreparedByUserId, order.CheckedByUserId,
+                order.RequiresBoardApproval, board, order.ProjectManagerUserId, userId) == VariationOrderDecisionBlock.None)
+            .Select(order => VariationOrderEntry(PendingApprovalSources.VariationOrder, order.Id, order.Number, order.Title,
+                order.OperationalProjectId, order.ProjectCode, order.CheckedAt, order.PreparedByUserId)).ToList();
+    }
+
+    private static Entry VariationOrderEntry(string source, int id, int number, string title, int projectId, string projectCode,
+        DateTime? since, int preparedByUserId) => new(new PendingApprovalItemResponse
+        {
+            Source = source,
+            Id = id,
+            Code = VariationOrderService.Code(number),
+            Title = title,
+            ProjectCode = projectCode,
+            SubmittedAt = since,
+            LinkUrl = $"/admin/construction/variation-orders?projectId={projectId}",
+        }, preparedByUserId);
+
+    /// <summary>Design task: the inbox query the design approvals page already uses.</summary>
+    private async Task<List<Entry>> DesignTasksAsync(int userId, CancellationToken ct) =>
+        (await designInbox.PendingTasks(userId)
+            .Select(task => new
+            {
+                task.Id,
+                task.Code,
+                task.Name,
+                ProjectCode = task.DesignProject.ProjectCode,
+                task.SubmittedAt,
+                task.SubmittedByUserId,
+            }).ToListAsync(ct))
+        .Select(task => new Entry(new PendingApprovalItemResponse
+        {
+            Source = PendingApprovalSources.DesignTask,
+            Id = task.Id,
+            Code = task.Code,
+            Title = task.Name,
+            ProjectCode = task.ProjectCode,
+            SubmittedAt = task.SubmittedAt,
+            LinkUrl = "/admin/design-approvals",
+        }, task.SubmittedByUserId)).ToList();
+
+    /// <summary>Internal design review sent to the person for comments, except to its own design manager.</summary>
+    private async Task<List<Entry>> DesignReviewsAsync(int userId, CancellationToken ct) =>
+        (await designInbox.PendingReviews(userId)
+            .Where(review => review.DesignManagerUserId != userId)
+            .Select(review => new
+            {
+                review.Id,
+                review.Title,
+                ProjectCode = review.DesignProject.ProjectCode,
+                review.InternalSubmittedAt,
+                review.DesignManagerUserId,
+            }).ToListAsync(ct))
+        .Select(review => new Entry(new PendingApprovalItemResponse
+        {
+            Source = PendingApprovalSources.DesignReview,
+            Id = review.Id,
+            Code = review.ProjectCode,
+            Title = review.Title,
+            ProjectCode = review.ProjectCode,
+            SubmittedAt = review.InternalSubmittedAt,
+            LinkUrl = $"/admin/design-reviews/{review.Id}",
+        }, review.DesignManagerUserId)).ToList();
+
+    /// <summary>CM schedule baseline: the PM named on it, while they are still the project's PM.</summary>
+    private async Task<List<Entry>> CmSchedulesAsync(int userId, CancellationToken ct)
+    {
+        var waiting = await db.CmScheduleBaselines.AsNoTracking()
+            .Where(baseline => baseline.Status == "PendingApproval" && baseline.ApproverUserId == userId)
+            .Select(baseline => new
+            {
+                baseline.Id,
+                baseline.Version,
+                baseline.OperationalProjectId,
+                ProjectCode = baseline.OperationalProject.Code,
+                ProjectName = baseline.OperationalProject.Name,
+                ProjectManagerUserId = baseline.OperationalProject.ProjectManagerUserId,
+                baseline.ApproverUserId,
+                baseline.CreatedByUserId,
+                baseline.CreatedAt,
+            }).ToListAsync(ct);
+        return waiting
+            .Where(baseline => ApprovalDecisionRules.CmBaselineApproverMayDecide(
+                baseline.ApproverUserId, baseline.ProjectManagerUserId, baseline.CreatedByUserId, userId))
+            .Select(baseline => new Entry(new PendingApprovalItemResponse
+            {
+                Source = PendingApprovalSources.CmSchedule,
+                Id = baseline.Id,
+                Code = $"CM v{baseline.Version}",
+                Title = baseline.ProjectName,
+                ProjectCode = baseline.ProjectCode,
+                SubmittedAt = baseline.CreatedAt,
+                LinkUrl = $"/admin/construction/cm/schedule?projectId={baseline.OperationalProjectId}",
+            }, baseline.CreatedByUserId)).ToList();
+    }
+
+    /// <summary>Master schedule revision: the approver named on it, while the project's rule still names them eligible.</summary>
+    private async Task<List<Entry>> ProjectSchedulesAsync(int userId, CancellationToken ct)
+    {
+        var waiting = await db.ProjectScheduleRevisions.AsNoTracking()
+            .Where(revision => revision.Status == ProjectScheduleRevisionStatus.PendingApproval
+                && revision.ApproverUserId == userId && revision.SubmittedByUserId != userId)
+            .Select(revision => new
+            {
+                revision.Id,
+                revision.Version,
+                revision.OperationalProjectId,
+                ProjectCode = revision.OperationalProject.Code,
+                ProjectName = revision.OperationalProject.Name,
+                revision.SubmittedAt,
+                revision.SubmittedByUserId,
+            }).ToListAsync(ct);
+        var entries = new List<Entry>();
+        foreach (var revision in waiting)
+        {
+            if (!await ProjectScheduleService.IsEligibleApproverAsync(db, revision.OperationalProjectId, userId, ct)) continue;
+            entries.Add(new Entry(new PendingApprovalItemResponse
+            {
+                Source = PendingApprovalSources.ProjectSchedule,
+                Id = revision.Id,
+                Code = $"TD v{revision.Version}",
+                Title = revision.ProjectName,
+                ProjectCode = revision.ProjectCode,
+                SubmittedAt = revision.SubmittedAt,
+                LinkUrl = $"/admin/operational-projects/{revision.OperationalProjectId}?tab=schedule",
+            }, revision.SubmittedByUserId));
+        }
+        return entries;
+    }
+
+    private static string? CurrentStepName(string? stepsJson, int? stepIndex)
+    {
+        var steps = QuoteApprovalChain.Read(stepsJson);
+        return stepIndex is int index && index >= 0 && index < steps.Count ? steps[index].Name : null;
+    }
+}

@@ -79,3 +79,47 @@ public sealed class DailyReportMemberResponse
     public int UserId { get; set; }
     public string Name { get; set; } = string.Empty;
 }
+
+/// <summary>Where a record waiting for the caller's decision comes from. The client labels each one.</summary>
+public static class PendingApprovalSources
+{
+    public const string Quote = "Quote";
+    public const string ContractReview = "ContractReview";
+    public const string ContractAppendix = "ContractAppendix";
+    public const string TenderStage = "TenderStage";
+    public const string InputPriceOffer = "InputPriceOffer";
+    public const string FinanceReview = "FinanceReview";
+    public const string WorkPackageBoq = "WorkPackageBoq";
+    public const string TaskConfirmation = "TaskConfirmation";
+    public const string BoqRevision = "BoqRevision";
+    public const string MaterialRequest = "MaterialRequest";
+    public const string VariationOrderCheck = "VariationOrderCheck";
+    public const string VariationOrder = "VariationOrder";
+    public const string DesignTask = "DesignTask";
+    public const string DesignReview = "DesignReview";
+    public const string CmSchedule = "CmSchedule";
+    public const string ProjectSchedule = "ProjectSchedule";
+}
+
+/// <summary>One record that waits for the caller to decide it now.</summary>
+public sealed class PendingApprovalItemResponse
+{
+    public string Source { get; set; } = string.Empty;
+    /// <summary>Id of the record in its own table (a work task for a confirmation).</summary>
+    public int Id { get; set; }
+    public string Code { get; set; } = string.Empty;
+    public string Title { get; set; } = string.Empty;
+    public string? ProjectCode { get; set; }
+    public DateTime? SubmittedAt { get; set; }
+    public string? SubmittedByName { get; set; }
+    /// <summary>Name of the step the caller decides, when the flow has named steps.</summary>
+    public string? StepName { get; set; }
+    /// <summary>True for a task the assigner confirms, which is not an approval flow ("Chờ tôi xác nhận").</summary>
+    public bool IsConfirmation { get; set; }
+    public string LinkUrl { get; set; } = string.Empty;
+}
+
+public sealed class PendingApprovalsResponse
+{
+    public List<PendingApprovalItemResponse> Items { get; set; } = new();
+}

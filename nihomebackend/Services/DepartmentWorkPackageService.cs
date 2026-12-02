@@ -128,7 +128,7 @@ public sealed partial class DepartmentWorkPackageService(
         // Decide buttons show only for the approver the sender chose (the
         // assigner for records sent earlier), never for the record's author.
         bool Decides(string status, int? approverId, int authorId) => status == "Submitted" &&
-            authorId != callerUserId && (admin || (approverId ?? item.LeadUserId) == callerUserId);
+            authorId != callerUserId && (admin || ApprovalDecisionRules.IsNamedApprover(approverId, item.LeadUserId, callerUserId));
         foreach (var offer in response.InputPriceOffers)
             offer.CanDecide = Decides(offer.Status, offer.ApprovalApproverUserId, offer.CreatedByUserId);
         foreach (var boq in response.BoqWorkbooks)
@@ -737,8 +737,7 @@ public sealed partial class DepartmentWorkPackageService(
         if (task is null) return null;
         var admin = await IsAdministratorAsync(callerUserId, ct);
         var isLegal = task.WorkPackage.Purpose == WorkPackagePurpose.LegalPermitting;
-        var expectedVerifier = task.ApproverUserId ?? task.WorkPackage.LeadUserId;
-        if (!admin && expectedVerifier != callerUserId)
+        if (!admin && !ApprovalDecisionRules.IsNamedApprover(task.ApproverUserId, task.WorkPackage.LeadUserId, callerUserId))
             throw Error("Chỉ người duyệt được chỉ định hoặc người phân công của phòng mới được xác nhận đầu việc.");
         if (await db.DepartmentWorkTasks.AsNoTracking().AnyAsync(item => item.ParentTaskId == taskId, ct))
             throw Error("Công việc cha được xác nhận tự động khi các công việc con đã được xác nhận.");
@@ -1673,7 +1672,7 @@ public sealed partial class DepartmentWorkPackageService(
         return blockers;
     }
 
-    private static bool RequiresIndependentVerification(DepartmentWorkPackage package, int? kpiDefinitionId) =>
+    public static bool RequiresIndependentVerification(DepartmentWorkPackage package, int? kpiDefinitionId) =>
         package.Kind == WorkPackageKind.Project || kpiDefinitionId.HasValue || IsTenderPlanningPackage(package) ||
         package.Purpose == WorkPackagePurpose.LegalPermitting;
 

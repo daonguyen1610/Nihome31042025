@@ -17,7 +17,12 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useI18n } from "@/lib/i18n";
 import { formatDate } from "@/lib/displaySettings";
 import { extractApiError } from "@/lib/apiError";
-import { myWorkApi, type MyWorkItem, type MyWorkResponse } from "@/services/admin/myWorkApi";
+import {
+  myWorkApi,
+  type MyWorkItem,
+  type MyWorkResponse,
+  type PendingApprovalItem,
+} from "@/services/admin/myWorkApi";
 
 type Period = "day" | "week" | "month" | "year";
 type Relation = "all" | "Assigned" | "Created";
@@ -59,6 +64,110 @@ function useMyWork(range?: { from: string; to: string }) {
   }, [from, to, t]);
   useEffect(load, [load]);
   return { data, error, loading, reload: load };
+}
+
+/** Records waiting for the caller's decision; the server applies each flow's own decide rule. */
+function usePendingApprovals() {
+  const { t } = useI18n();
+  const [items, setItems] = useState<PendingApprovalItem[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+  const load = useCallback(() => {
+    setLoading(true);
+    setError(null);
+    myWorkApi
+      .approvals()
+      .then((response) => setItems(response.data.items))
+      .catch((err) => setError(extractApiError(err, t("myWork.approvals.loadError"), t)))
+      .finally(() => setLoading(false));
+  }, [t]);
+  useEffect(load, [load]);
+  return { data: items, error, loading, reload: load };
+}
+
+// Order of the groups on the tab: the person's own flows first, then construction and design.
+const APPROVAL_SOURCE_ORDER = [
+  "TaskConfirmation",
+  "Quote",
+  "ContractReview",
+  "ContractAppendix",
+  "TenderStage",
+  "InputPriceOffer",
+  "FinanceReview",
+  "WorkPackageBoq",
+  "BoqRevision",
+  "MaterialRequest",
+  "VariationOrderCheck",
+  "VariationOrder",
+  "CmSchedule",
+  "ProjectSchedule",
+  "DesignTask",
+  "DesignReview",
+];
+
+function ApprovalRow({ item }: { item: PendingApprovalItem }) {
+  const { t, lang } = useI18n();
+  return (
+    <li>
+      <Link
+        to={item.linkUrl}
+        className="block rounded-md px-3 py-3 transition hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      >
+        <div className="flex flex-wrap items-center gap-2">
+          <Badge variant="outline">{item.code}</Badge>
+          <span className="font-medium">{item.title}</span>
+          {item.projectCode && <Badge variant="secondary">{item.projectCode}</Badge>}
+        </div>
+        <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground">
+          {item.stepName && <span>{t("myWork.approvals.step", { step: item.stepName })}</span>}
+          {item.submittedByName && (
+            <span>{t("myWork.approvals.submittedBy", { name: item.submittedByName })}</span>
+          )}
+          {item.submittedAt && (
+            <span>{t("myWork.approvals.since", { date: formatDate(item.submittedAt, lang) })}</span>
+          )}
+        </div>
+      </Link>
+    </li>
+  );
+}
+
+function PendingApprovalsPanel({ items }: { items: PendingApprovalItem[] }) {
+  const { t } = useI18n();
+  const groups = APPROVAL_SOURCE_ORDER.map((source) => ({
+    source,
+    items: items.filter((item) => item.source === source),
+  })).filter((group) => group.items.length > 0);
+  return (
+    <div className="space-y-4">
+      <p className="max-w-prose text-sm text-muted-foreground">{t("myWork.approvals.help")}</p>
+      {groups.length === 0 ? (
+        <p className="py-6 text-sm text-muted-foreground">{t("myWork.approvals.empty")}</p>
+      ) : (
+        <div className="grid gap-4 lg:grid-cols-2">
+          {groups.map((group) => (
+            <section
+              key={group.source}
+              className="rounded-lg border bg-card p-4"
+              aria-labelledby={`my-work-approvals-${group.source}`}
+            >
+              <h2 id={`my-work-approvals-${group.source}`} className="text-lg font-semibold">
+                {t(`myWork.approvals.source.${group.source}`)}{" "}
+                <span className="text-sm font-normal text-muted-foreground">
+                  ({group.items.length})
+                </span>
+              </h2>
+              <ul className="mt-2 divide-y">
+                {group.items.map((item) => (
+                  <ApprovalRow key={`${item.source}-${item.id}`} item={item} />
+                ))}
+              </ul>
+            </section>
+          ))}
+        </div>
+      )}
+    </div>
+  );
 }
 
 function WorkRow({ item }: { item: MyWorkItem }) {
@@ -163,6 +272,7 @@ export default function MyWork() {
   const [day, setDay] = useState(() => iso(new Date()));
   const attention = useMyWork();
   const plan = useMyWork(periodRange(period, day));
+  const approvals = usePendingApprovals();
   const pick = (items: MyWorkItem[] = []) =>
     items.filter((item) => relation === "all" || item.relation === relation);
   const open = pick(attention.data?.items);
@@ -199,6 +309,10 @@ export default function MyWork() {
           <TabsList>
             <TabsTrigger value="attention">{t("myWork.tab.attention")}</TabsTrigger>
             <TabsTrigger value="plan">{t("myWork.tab.plan")}</TabsTrigger>
+            <TabsTrigger value="approvals">
+              {t("myWork.tab.approvals")}
+              {approvals.data ? ` (${approvals.data.length})` : ""}
+            </TabsTrigger>
           </TabsList>
 
           <TabsContent value="attention" className="space-y-4">
@@ -272,6 +386,14 @@ export default function MyWork() {
                 help={t("myWork.plan.help")}
                 items={pick(plan.data.items)}
               />
+            )}
+          </TabsContent>
+
+          <TabsContent value="approvals" className="space-y-4">
+            {!approvals.data ? (
+              <LoadState {...approvals} />
+            ) : (
+              <PendingApprovalsPanel items={approvals.data} />
             )}
           </TabsContent>
         </Tabs>
