@@ -4,7 +4,7 @@ import {
   createOwnCustomer,
   getOperationalProjectId,
 } from "../fixtures/designProjects";
-import { addProjectMember, seededUserId } from "../fixtures/seededUsers";
+import { addProjectMember, seededUserId, endAddedProjectMembers } from "../fixtures/seededUsers";
 
 /**
  * NIH-143 M4 Partial Acceptance — real-user path through the running
@@ -23,6 +23,9 @@ const uid = () => Math.random().toString(36).slice(2, 8);
 const escapeRegExp = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 test.describe("NIH-143 — Partial acceptance (real-user flow)", () => {
+  // Team membership grants design view rights; end it so later specs see the seeded roles.
+  test.afterEach(endAddedProjectMembers);
+
   test("QA/QC drafts and submits an acceptance record; the head of Thi công approves it", async ({
     page,
     api,

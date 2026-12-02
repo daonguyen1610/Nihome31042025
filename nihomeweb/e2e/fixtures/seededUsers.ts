@@ -27,10 +27,23 @@ export async function seededUserId(
   return id!;
 }
 
+type AddedMember = {
+  api: APIRequestContext;
+  adminHeaders: Record<string, string>;
+  operationalProjectId: number;
+  memberId: number;
+  rowVersion: string;
+  data: Record<string, unknown>;
+};
+const addedMembers: AddedMember[] = [];
+
 /**
  * Puts a seeded account on a project's team, so the project appears in its lists. A non-admin
  * user sees only the projects they belong to. The main PM is the project's manager, not a team
  * member; use `roleCode` "Architect", "SiteEngineer", "QuantitySurveyor" and so on for others.
+ * Membership also grants the design view rights (PermissionService), so a spec that calls this
+ * must end the membership with `test.afterEach(endAddedProjectMembers)`; otherwise the seeded
+ * account keeps those rights in later specs, such as the RBAC matrix.
  */
 export async function addProjectMember(
   api: APIRequestContext,
@@ -41,19 +54,26 @@ export async function addProjectMember(
   position: string,
 ): Promise<number> {
   const userId = await seededUserId(api, adminHeaders, user);
+  const data = {
+    userId,
+    position,
+    startedAt: new Date(Date.now() - 86_400_000).toISOString(),
+    roles: [{ roleCode, scope: "Project" }],
+  };
   const response = await api.post(
     `/api/operational-projects/${operationalProjectId}/team/members`,
-    {
-      headers: { ...adminHeaders, "Idempotency-Key": randomUUID() },
-      data: {
-        userId,
-        position,
-        startedAt: new Date(Date.now() - 86_400_000).toISOString(),
-        roles: [{ roleCode, scope: "Project" }],
-      },
-    },
+    { headers: { ...adminHeaders, "Idempotency-Key": randomUUID() }, data },
   );
   expect(response.status(), await response.text()).toBe(201);
+  const member = (await response.json()) as { id: number; rowVersion: string };
+  addedMembers.push({
+    api,
+    adminHeaders,
+    operationalProjectId,
+    memberId: member.id,
+    rowVersion: member.rowVersion,
+    data,
+  });
   return userId;
 }
 
@@ -67,4 +87,18 @@ export async function seededUserById(
   expect(response.status(), await response.text()).toBe(200);
   const phoneNumber = ((await response.json()) as { phoneNumber: string }).phoneNumber;
   return Object.values(TEST_USERS).find((user) => user.phoneNumber === phoneNumber);
+}
+
+/** Ends every membership `addProjectMember` added in this test (see its note). */
+export async function endAddedProjectMembers(): Promise<void> {
+  for (const member of addedMembers.splice(0)) {
+    const response = await member.api.put(
+      `/api/operational-projects/${member.operationalProjectId}/team/members/${member.memberId}`,
+      {
+        headers: { ...member.adminHeaders, "Idempotency-Key": randomUUID() },
+        data: { ...member.data, endedAt: new Date().toISOString(), rowVersion: member.rowVersion },
+      },
+    );
+    expect(response.status(), await response.text()).toBe(200);
+  }
 }

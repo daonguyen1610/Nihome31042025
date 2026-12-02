@@ -68,6 +68,8 @@ test.describe.serial("quote document management", () => {
 
     const token = await loginAs(TEST_USERS.sale);
     const headers = { Authorization: `Bearer ${token}` };
+    // Fixture only: the approved rate catalog and the hard-delete cleanup are not sales steps.
+    const fixtureHeaders = { Authorization: `Bearer ${await loginAs(TEST_USERS.superAdmin)}` };
     const unique = Date.now().toString();
     const fileName = `nih-430-${unique}.docx`;
     let customerId = 0;
@@ -108,7 +110,7 @@ test.describe.serial("quote document management", () => {
       expect(opportunityResponse.status(), await opportunityResponse.text()).toBe(201);
       opportunityId = (await opportunityResponse.json()).id as number;
 
-      investmentRate = await createApprovedInvestmentRate(api, headers, unique, 4_300_000);
+      investmentRate = await createApprovedInvestmentRate(api, fixtureHeaders, unique, 4_300_000);
       const quoteResponse = await api.post("/api/quotes", {
         headers,
         data: {
@@ -261,11 +263,12 @@ test.describe.serial("quote document management", () => {
         page.getByText(/Chưa có tài liệu|No documents|尚未上传|まだありません/i),
       ).toBeVisible();
     } finally {
-      if (quoteId) await hardDeleteBusinessRoot(api, headers, `/api/quotes/${quoteId}`);
+      if (quoteId) await hardDeleteBusinessRoot(api, fixtureHeaders, `/api/quotes/${quoteId}`);
       if (opportunityId)
-        await hardDeleteBusinessRoot(api, headers, `/api/opportunities/${opportunityId}`);
-      if (customerId) await hardDeleteBusinessRoot(api, headers, `/api/customers/${customerId}`);
-      if (investmentRate) await retireInvestmentRate(api, headers, investmentRate);
+        await hardDeleteBusinessRoot(api, fixtureHeaders, `/api/opportunities/${opportunityId}`);
+      if (customerId)
+        await hardDeleteBusinessRoot(api, fixtureHeaders, `/api/customers/${customerId}`);
+      if (investmentRate) await retireInvestmentRate(api, fixtureHeaders, investmentRate);
     }
   });
 
@@ -281,6 +284,8 @@ test.describe.serial("quote document management", () => {
 
     const token = await loginAs(TEST_USERS.sale);
     const headers = { Authorization: `Bearer ${token}` };
+    // Fixture only: the approved rate catalog and the hard-delete cleanup are not sales steps.
+    const fixtureHeaders = { Authorization: `Bearer ${await loginAs(TEST_USERS.superAdmin)}` };
     // QS-side setup: the project BOQ is uploaded and approved by an account with BOQ rights.
     const boqHeaders = { Authorization: `Bearer ${await loginAs(TEST_USERS.superAdmin)}` };
     const unique = Date.now().toString();
@@ -409,12 +414,13 @@ test.describe.serial("quote document management", () => {
       await expect(versionTwoDialog.getByText(/Hiện tại|Current|当前|現行/i)).toBeVisible();
       await expect(versionTwoDialog.locator("input, textarea, select")).toHaveCount(0);
     } finally {
-      if (quoteId) await hardDeleteBusinessRoot(api, headers, `/api/quotes/${quoteId}`);
+      if (quoteId) await hardDeleteBusinessRoot(api, fixtureHeaders, `/api/quotes/${quoteId}`);
       if (opportunityId)
-        await hardDeleteBusinessRoot(api, headers, `/api/opportunities/${opportunityId}`);
+        await hardDeleteBusinessRoot(api, fixtureHeaders, `/api/opportunities/${opportunityId}`);
       if (projectId)
-        await hardDeleteBusinessRoot(api, headers, `/api/operational-projects/${projectId}`);
-      if (customerId) await hardDeleteBusinessRoot(api, headers, `/api/customers/${customerId}`);
+        await hardDeleteBusinessRoot(api, fixtureHeaders, `/api/operational-projects/${projectId}`);
+      if (customerId)
+        await hardDeleteBusinessRoot(api, fixtureHeaders, `/api/customers/${customerId}`);
     }
   });
 }); // end describe.serial

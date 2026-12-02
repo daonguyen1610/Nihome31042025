@@ -4,7 +4,7 @@ import {
   createOwnCustomer,
   getOperationalProjectId,
 } from "../fixtures/designProjects";
-import { addProjectMember, seededUserId } from "../fixtures/seededUsers";
+import { addProjectMember, seededUserId, endAddedProjectMembers } from "../fixtures/seededUsers";
 
 /**
  * NIH-145 M4 As-built dossier end-to-end. Real path through the
@@ -22,6 +22,9 @@ import { addProjectMember, seededUserId } from "../fixtures/seededUsers";
 const uid = () => Math.random().toString(36).slice(2, 8);
 
 test.describe("NIH-145 — As-built dossier (real-user flow)", () => {
+  // Team membership grants design view rights; end it so later specs see the seeded roles.
+  test.afterEach(endAddedProjectMembers);
+
   test("the architect drafts and submits; the PM approves and completeness updates", async ({
     page,
     api,

@@ -442,9 +442,9 @@ test("approved opportunity quote sends the edited preview through SMTP before cu
       `/admin/quotes/${quoteId}`,
     );
 
-    // The head of Kinh doanh, who may open every contract and request work from other
-    // departments, asks Tài chính to review again.
-    await loginInBrowserAs(page, TEST_USERS.salesManager);
+    // The salesperson who owns the opportunity asks Tài chính to review again. Only the
+    // project PM, the opportunity owner or the tender author may assign department work.
+    await loginInBrowserAs(page, TEST_USERS.sale);
     await page.addInitScript(() => localStorage.setItem("nicon_lang", "vi"));
     await page.goto(`/admin/contracts/${contractId}`);
     const createLink = page.getByTestId("contract-finance-review-link");

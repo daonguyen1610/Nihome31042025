@@ -4,7 +4,7 @@ import {
   createOwnCustomer,
   getOperationalProjectId,
 } from "../fixtures/designProjects";
-import { addProjectMember, seededUserId } from "../fixtures/seededUsers";
+import { addProjectMember, seededUserId, endAddedProjectMembers } from "../fixtures/seededUsers";
 
 /**
  * NIH-146 M4 Punch list end-to-end. Real-user path through the running
@@ -23,6 +23,9 @@ import { addProjectMember, seededUserId } from "../fixtures/seededUsers";
 const uid = () => Math.random().toString(36).slice(2, 8);
 
 test.describe("NIH-146 — Punch list (real-user flow)", () => {
+  // Team membership grants design view rights; end it so later specs see the seeded roles.
+  test.afterEach(endAddedProjectMembers);
+
   test("QA/QC raises and fixes a punch item; the PM verifies, reopens and deletes it", async ({
     page,
     api,
