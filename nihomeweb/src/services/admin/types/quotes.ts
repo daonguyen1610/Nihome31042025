@@ -277,6 +277,8 @@ export interface QuoteApprovalStep {
   dueAt?: string | null;
   /** False when this approver can no longer approve (deactivated, other role, no permission). */
   available?: boolean;
+  /** For a department role (Trưởng bộ phận), the department the step names. */
+  departmentLabelKey?: string | null;
 }
 
 /** A step of the quote workflow for the next submission, with who may approve it. */
@@ -289,6 +291,8 @@ export interface QuoteApprovalChainStep {
   slaHours: number;
   everyoneApproves: boolean;
   candidates: QuoteApprovalCandidate[];
+  /** For a department role (Trưởng bộ phận), the department the step names. */
+  departmentLabelKey?: string | null;
 }
 
 export interface QuoteApprovalPreview {

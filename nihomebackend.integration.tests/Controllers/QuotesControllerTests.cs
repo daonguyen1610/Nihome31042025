@@ -522,6 +522,9 @@ public class QuotesControllerTests : IntegrationTestBase
             .EnumerateArray().ToList();
         chain.Select(step => step.GetProperty("roleCode").GetString())
             .Should().Equal("DEPT_HEAD:PROCUREMENT", "ADMIN");
+        // A department head step names its department, so two heads never read the same.
+        chain[0].GetProperty("departmentLabelKey").GetString().Should().Be("rbac.group.procurement");
+        chain[1].GetProperty("departmentLabelKey").ValueKind.Should().Be(System.Text.Json.JsonValueKind.Null);
         chain[1].GetProperty("candidates").EnumerateArray().Select(c => c.GetProperty("id").GetInt32())
             .Should().Contain(admin);
 
