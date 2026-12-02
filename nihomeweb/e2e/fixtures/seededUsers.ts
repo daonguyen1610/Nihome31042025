@@ -89,16 +89,24 @@ export async function seededUserById(
   return Object.values(TEST_USERS).find((user) => user.phoneNumber === phoneNumber);
 }
 
-/** Ends every membership `addProjectMember` added in this test (see its note). */
+/**
+ * Ends every membership `addProjectMember` added in this test (see its note). It tries every
+ * membership before failing, so one refused update does not leave the others active.
+ */
 export async function endAddedProjectMembers(): Promise<void> {
+  const failures: string[] = [];
   for (const member of addedMembers.splice(0)) {
-    const response = await member.api.put(
-      `/api/operational-projects/${member.operationalProjectId}/team/members/${member.memberId}`,
-      {
+    const path = `/api/operational-projects/${member.operationalProjectId}/team/members/${member.memberId}`;
+    try {
+      const response = await member.api.put(path, {
         headers: { ...member.adminHeaders, "Idempotency-Key": randomUUID() },
         data: { ...member.data, endedAt: new Date().toISOString(), rowVersion: member.rowVersion },
-      },
-    );
-    expect(response.status(), await response.text()).toBe(200);
+      });
+      if (response.status() !== 200)
+        failures.push(`${path}: ${response.status()} ${await response.text()}`);
+    } catch (error) {
+      failures.push(`${path}: ${String(error)}`);
+    }
   }
+  expect(failures, "every team membership the test added must end").toEqual([]);
 }
