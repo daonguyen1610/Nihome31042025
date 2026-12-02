@@ -85,6 +85,33 @@ public class SiteSettingsController(SiteSettingsService svc, IVariationOrderServ
         return Ok(DueSoonBody(await svc.UpdateMyWorkDueSoonDaysAsync(days, ct)));
     }
 
+    /// <summary>Days between overdue reminders of one work task.</summary>
+    [HttpGet("work-task-overdue-reminder"), Authorize, RequirePermission("system.settings", "view")]
+    public async Task<IActionResult> WorkTaskOverdueReminder(CancellationToken ct) =>
+        Ok(OverdueReminderBody(await svc.GetWorkTaskOverdueReminderIntervalDaysAsync(ct)));
+
+    [HttpPut("work-task-overdue-reminder"), Authorize, RequirePermission("system.settings", "manage")]
+    public async Task<IActionResult> UpdateWorkTaskOverdueReminder([FromBody] MyWorkDueSoonRequest request, CancellationToken ct)
+    {
+        const int min = SiteSettings.MinWorkTaskOverdueReminderIntervalDays, max = SiteSettings.MaxWorkTaskOverdueReminderIntervalDays;
+        if (request.Days is not { } days || days < min || days > max)
+            return BadRequest(new
+            {
+                code = "WORK_TASK_OVERDUE_INTERVAL_INVALID",
+                field = "days",
+                @params = new { min, max },
+                message = $"Số ngày giữa hai lần nhắc việc quá hạn phải từ {min} đến {max}. Ví dụ: 1.",
+            });
+        return Ok(OverdueReminderBody(await svc.UpdateWorkTaskOverdueReminderIntervalDaysAsync(days, ct)));
+    }
+
+    private static object OverdueReminderBody(int days) => new
+    {
+        days,
+        min = SiteSettings.MinWorkTaskOverdueReminderIntervalDays,
+        max = SiteSettings.MaxWorkTaskOverdueReminderIntervalDays,
+    };
+
     private static object DueSoonBody(int days) =>
         new { days, min = SiteSettings.MinMyWorkDueSoonDays, max = SiteSettings.MaxMyWorkDueSoonDays };
 

@@ -97,6 +97,11 @@ export const myWorkApi = {
   dueSoonSetting: () => api.get<MyWorkDueSoonSetting>("/site-settings/my-work-due-soon"),
   setDueSoonSetting: (days: number) =>
     api.put<MyWorkDueSoonSetting>("/site-settings/my-work-due-soon", { days }),
+  /** Days between two overdue reminders of one work task; same shape as the due-soon setting. */
+  overdueReminderSetting: () =>
+    api.get<MyWorkDueSoonSetting>("/site-settings/work-task-overdue-reminder"),
+  setOverdueReminderSetting: (days: number) =>
+    api.put<MyWorkDueSoonSetting>("/site-settings/work-task-overdue-reminder", { days }),
   approvals: () => api.get<{ items: PendingApprovalItem[] }>("/my-work/approvals"),
   todayReport: () => api.get<DailyWorkReport>("/my-work/daily-reports/today"),
   myReports: () => api.get<DailyWorkReport[]>("/my-work/daily-reports/mine"),

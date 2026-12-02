@@ -9,6 +9,7 @@ import {
   FileText,
   Gauge,
   CalendarClock,
+  BellRing,
   Scale,
   Globe2,
   Award,
@@ -42,6 +43,7 @@ import CmSchedulePolicy from "./settings/CmSchedulePolicy";
 import VariationOrderLimit from "./settings/VariationOrderLimit";
 import ProcurementApprovalLimit from "./settings/ProcurementApprovalLimit";
 import MyWorkDueSoon from "./settings/MyWorkDueSoon";
+import WorkTaskOverdueReminder from "./settings/WorkTaskOverdueReminder";
 import DisplaySettingsTab from "./settings/DisplaySettingsTab";
 import SlideshowSettings from "./settings/SlideshowSettings";
 import GoogleDriveConfigurationForm from "./settings/GoogleDriveConfigurationForm";
@@ -66,6 +68,7 @@ type SectionKey =
   | "display"
   | "cm-schedule"
   | "my-work"
+  | "work-task-overdue"
   | "variation-order-limit"
   | "procurement-limit"
   | "security"
@@ -92,6 +95,7 @@ const sections: { key: SectionKey; labelKey: string; icon: LucideIcon }[] = [
   { key: "display", labelKey: "settings.display.tab", icon: Globe2 },
   { key: "cm-schedule", labelKey: "cmSchedule.policyTitle", icon: Gauge },
   { key: "my-work", labelKey: "myWork.settings.title", icon: CalendarClock },
+  { key: "work-task-overdue", labelKey: "myWork.overdue.title", icon: BellRing },
   { key: "variation-order-limit", labelKey: "variationOrders.limitTitle", icon: Scale },
   { key: "procurement-limit", labelKey: "procurement.limit.title", icon: Scale },
   { key: "security", labelKey: "settings.tab.security", icon: ShieldCheck },
@@ -1000,6 +1004,7 @@ const SettingsCenter = () => {
               <DisplaySettingsTab />
               <CmSchedulePolicy />
               <MyWorkDueSoon />
+              <WorkTaskOverdueReminder />
               <VariationOrderLimit />
               <ProcurementApprovalLimit />
               <SecurityTab />

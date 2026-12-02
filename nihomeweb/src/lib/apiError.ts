@@ -60,6 +60,7 @@ const CODED_ERRORS: Record<string, string> = {
   WORKFLOW_STEP_DEPARTMENT_INVALID: "workflow.error.stepDepartment",
   WORKFLOW_TOO_MANY_STEPS: "workflow.error.tooManySteps",
   MY_WORK_DUE_SOON_DAYS_INVALID: "myWork.error.dueSoonInvalid",
+  WORK_TASK_OVERDUE_INTERVAL_INVALID: "myWork.error.overdueIntervalInvalid",
   PROJECT_RECORD_AUTHOR_CANNOT_DECIDE: "procurement.error.authorCannotDecide",
   PROJECT_RECORD_PM_OR_BOARD_ONLY: "procurement.error.pmOrBoardOnly",
   MATERIAL_REQUEST_BOARD_ONLY: "procurement.error.boardOnly",

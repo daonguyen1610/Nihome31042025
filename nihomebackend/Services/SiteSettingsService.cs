@@ -73,6 +73,23 @@ public class SiteSettingsService(AppDbContext db)
         return days;
     }
 
+    /// <summary>Days between overdue reminders of one work task, as ADMIN set it.</summary>
+    public static async Task<int> GetWorkTaskOverdueReminderIntervalDaysAsync(AppDbContext db, CancellationToken ct) =>
+        await db.SiteSettings.AsNoTracking().Select(settings => (int?)settings.WorkTaskOverdueReminderIntervalDays)
+            .FirstOrDefaultAsync(ct) ?? 1;
+
+    public async Task<int> GetWorkTaskOverdueReminderIntervalDaysAsync(CancellationToken ct) =>
+        await GetWorkTaskOverdueReminderIntervalDaysAsync(db, ct);
+
+    public async Task<int> UpdateWorkTaskOverdueReminderIntervalDaysAsync(int days, CancellationToken ct)
+    {
+        var settings = await db.SiteSettings.FirstAsync(ct);
+        settings.WorkTaskOverdueReminderIntervalDays = days;
+        settings.UpdatedAt = DateTime.UtcNow;
+        await db.SaveChangesAsync(ct);
+        return days;
+    }
+
     /// <summary>Limit A of the approval matrix for material requests (VND before VAT), or null when none is set.</summary>
     public static async Task<decimal?> GetProcurementApprovalLimitAsync(AppDbContext db, CancellationToken ct) =>
         await db.SiteSettings.AsNoTracking().Select(settings => settings.ProcurementApprovalLimit).FirstOrDefaultAsync(ct);
