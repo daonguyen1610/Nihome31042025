@@ -1,0 +1,221 @@
+import { useState } from "react";
+import { Link } from "react-router-dom";
+import { MoveHorizontal } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { useI18n } from "@/lib/i18n";
+import { formatDate } from "@/lib/displaySettings";
+import { extractApiError } from "@/lib/apiError";
+import { newIdempotencyKey } from "@/lib/api";
+import { operationalProjectsApi } from "@/services/admin/operationalProjectsApi";
+import type { MyWorkItem } from "@/services/admin/myWorkApi";
+
+const COLUMNS = ["todo", "doing", "review", "done"] as const;
+type Column = (typeof COLUMNS)[number];
+
+/** A completed task is Xong unless its assigner still has to confirm it. */
+function columnOf(item: MyWorkItem): Column {
+  if (item.status === "Planned" || item.status === "NotStarted") return "todo";
+  if (item.status === "Verified") return "done";
+  if (item.status === "Completed") return item.requiresVerification ? "review" : "done";
+  return "doing";
+}
+
+/**
+ * Where a card can be sent. The server still decides who may do it. Nothing goes back to Mới,
+ * design tasks are updated in their dossier, and a confirmed task is closed.
+ */
+function targetsOf(item: MyWorkItem): Column[] {
+  if (item.source !== "WorkTask" || item.status === "Verified") return [];
+  const targets: Column[] = item.requiresVerification
+    ? ["doing", "review", "done"]
+    : ["doing", "done"];
+  return targets.filter((column) => column !== columnOf(item));
+}
+
+function sendMove(item: MyWorkItem, target: Column) {
+  const packageId = item.containerId!;
+  const rowVersion = item.rowVersion!;
+  if (target === "done" && item.requiresVerification)
+    return operationalProjectsApi.verifyWorkTask(
+      packageId,
+      item.id,
+      rowVersion,
+      newIdempotencyKey(),
+    );
+  const reopened = item.status === "Completed";
+  return operationalProjectsApi.updateWorkTaskProgress(
+    packageId,
+    item.id,
+    target === "doing"
+      ? {
+          status: "InProgress",
+          progressPercent: reopened ? 99 : Math.min(99, Math.max(1, item.progressPercent)),
+          rowVersion,
+        }
+      : { status: "Completed", progressPercent: 100, rowVersion },
+    newIdempotencyKey(),
+  );
+}
+
+export default function MyWorkBoard({
+  items,
+  onChanged,
+}: {
+  items: MyWorkItem[];
+  /** Called after a move, and after a refused one so the cards show the current state. */
+  onChanged: () => void;
+}) {
+  const { t, lang } = useI18n();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [moved, setMoved] = useState<string | null>(null);
+  const [dragged, setDragged] = useState<MyWorkItem | null>(null);
+  const columnName = (column: Column) => t(`myWork.board.column.${column}`);
+
+  const move = async (item: MyWorkItem, target: Column) => {
+    if (busy || !targetsOf(item).includes(target)) return;
+    setBusy(true);
+    setError(null);
+    setMoved(null);
+    try {
+      await sendMove(item, target);
+      setMoved(t("myWork.board.moved", { code: item.code, column: columnName(target) }));
+    } catch (err) {
+      setError(`${item.code}: ${extractApiError(err, t("myWork.board.moveError"), t)}`);
+    } finally {
+      setBusy(false);
+      onChanged();
+    }
+  };
+
+  return (
+    <div className="space-y-3">
+      <p className="max-w-prose text-sm text-muted-foreground">{t("myWork.board.help")}</p>
+      {error && (
+        <p role="alert" className="text-sm text-destructive">
+          {error}
+        </p>
+      )}
+      <p role="status" className="text-sm text-muted-foreground">
+        {moved}
+      </p>
+      <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+        {COLUMNS.map((column) => {
+          const cards = items.filter((item) => columnOf(item) === column);
+          return (
+            <section
+              key={column}
+              aria-labelledby={`my-work-board-${column}`}
+              className="rounded-lg border bg-card p-3"
+              onDragOver={(event) => {
+                if (dragged && targetsOf(dragged).includes(column)) event.preventDefault();
+              }}
+              onDrop={(event) => {
+                event.preventDefault();
+                if (dragged) void move(dragged, column);
+                setDragged(null);
+              }}
+            >
+              <h2 id={`my-work-board-${column}`} className="font-semibold">
+                {columnName(column)}{" "}
+                <span className="text-sm font-normal text-muted-foreground">({cards.length})</span>
+              </h2>
+              {cards.length === 0 && (
+                <p className="mt-2 text-sm text-muted-foreground">
+                  {t("myWork.board.emptyColumn")}
+                </p>
+              )}
+              <ul className="mt-2 space-y-2">
+                {cards.map((item) => {
+                  const targets = targetsOf(item);
+                  return (
+                    <li
+                      key={`${item.source}-${item.id}`}
+                      data-testid={`board-card-${item.source}-${item.id}`}
+                      draggable={targets.length > 0 && !busy}
+                      onDragStart={() => setDragged(item)}
+                      onDragEnd={() => setDragged(null)}
+                      className="space-y-1 rounded-md border bg-background p-3 text-sm"
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <Badge variant="outline">{item.code}</Badge>
+                        {targets.length > 0 && (
+                          <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="icon"
+                                className="h-8 w-8 shrink-0"
+                                disabled={busy}
+                                aria-label={t("myWork.board.moveFor", {
+                                  code: item.code,
+                                  title: item.title,
+                                })}
+                              >
+                                <MoveHorizontal className="h-4 w-4" aria-hidden="true" />
+                              </Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end">
+                              {targets.map((target) => (
+                                <DropdownMenuItem
+                                  key={target}
+                                  onSelect={() => void move(item, target)}
+                                >
+                                  {t("myWork.board.moveTo", { column: columnName(target) })}
+                                </DropdownMenuItem>
+                              ))}
+                            </DropdownMenuContent>
+                          </DropdownMenu>
+                        )}
+                      </div>
+                      <Link
+                        to={item.linkUrl}
+                        className="block font-medium underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      >
+                        {item.title}
+                      </Link>
+                      <p className="text-muted-foreground">
+                        {[item.containerCode, item.containerName].filter(Boolean).join(" · ")}
+                      </p>
+                      {item.plannedEnd && (
+                        <p className="text-muted-foreground">
+                          {t("myWork.due", {
+                            date: formatDate(item.plannedEnd, lang, { timeZone: "UTC" }),
+                          })}
+                        </p>
+                      )}
+                      {item.relation === "Created" && (
+                        <p className="text-muted-foreground">
+                          {t("myWork.assignedTo", { name: item.assigneeName ?? "" })}
+                        </p>
+                      )}
+                      {item.isOverdue && (
+                        <Badge className="border-transparent bg-warning-soft text-warning-strong">
+                          {t("myWork.overdueDays", { days: item.overdueDays ?? 0 })}
+                        </Badge>
+                      )}
+                      {item.source === "DesignTask" && (
+                        <p className="text-muted-foreground">
+                          {t(`designProjects.schedule.status.${item.status}`)}.{" "}
+                          {t("myWork.board.readOnly")}
+                        </p>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            </section>
+          );
+        })}
+      </div>
+    </div>
+  );
+}

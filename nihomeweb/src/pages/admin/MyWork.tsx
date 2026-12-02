@@ -23,6 +23,7 @@ import {
   type MyWorkResponse,
   type PendingApprovalItem,
 } from "@/services/admin/myWorkApi";
+import MyWorkBoard from "./MyWorkBoard";
 
 type Period = "day" | "week" | "month" | "year";
 type Relation = "all" | "Assigned" | "Created";
@@ -238,6 +239,50 @@ function WorkSection({ title, help, items }: { title: string; help: string; item
   );
 }
 
+function PeriodControls({
+  idPrefix,
+  period,
+  day,
+  onPeriod,
+  onDay,
+}: {
+  idPrefix: string;
+  period: Period;
+  day: string;
+  onPeriod: (period: Period) => void;
+  onDay: (day: string) => void;
+}) {
+  const { t } = useI18n();
+  return (
+    <div className="flex flex-wrap items-end gap-3">
+      <div className="space-y-1">
+        <Label htmlFor={`${idPrefix}-period`}>{t("myWork.plan.period")}</Label>
+        <Select value={period} onValueChange={(value) => onPeriod(value as Period)}>
+          <SelectTrigger id={`${idPrefix}-period`} className="w-40">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {(["day", "week", "month", "year"] as const).map((value) => (
+              <SelectItem key={value} value={value}>
+                {t(`myWork.plan.${value}`)}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
+      <div className="space-y-1">
+        <Label htmlFor={`${idPrefix}-day`}>{t("myWork.plan.date")}</Label>
+        <Input
+          id={`${idPrefix}-day`}
+          type="date"
+          value={day}
+          onChange={(event) => event.target.value && onDay(event.target.value)}
+        />
+      </div>
+    </div>
+  );
+}
+
 function LoadState({
   loading,
   error,
@@ -272,6 +317,9 @@ export default function MyWork() {
   const [day, setDay] = useState(() => iso(new Date()));
   const attention = useMyWork();
   const plan = useMyWork(periodRange(period, day));
+  const [boardPeriod, setBoardPeriod] = useState<Period>("month");
+  const [boardDay, setBoardDay] = useState(() => iso(new Date()));
+  const board = useMyWork(periodRange(boardPeriod, boardDay));
   const approvals = usePendingApprovals();
   const pick = (items: MyWorkItem[] = []) =>
     items.filter((item) => relation === "all" || item.relation === relation);
@@ -306,9 +354,10 @@ export default function MyWork() {
         </div>
 
         <Tabs defaultValue="attention">
-          <TabsList>
+          <TabsList className="h-auto flex-wrap justify-start">
             <TabsTrigger value="attention">{t("myWork.tab.attention")}</TabsTrigger>
             <TabsTrigger value="plan">{t("myWork.tab.plan")}</TabsTrigger>
+            <TabsTrigger value="board">{t("myWork.tab.board")}</TabsTrigger>
             <TabsTrigger value="approvals">
               {t("myWork.tab.approvals")}
               {approvals.data ? ` (${approvals.data.length})` : ""}
@@ -352,32 +401,13 @@ export default function MyWork() {
           </TabsContent>
 
           <TabsContent value="plan" className="space-y-4">
-            <div className="flex flex-wrap items-end gap-3">
-              <div className="space-y-1">
-                <Label htmlFor="my-work-period">{t("myWork.plan.period")}</Label>
-                <Select value={period} onValueChange={(value) => setPeriod(value as Period)}>
-                  <SelectTrigger id="my-work-period" className="w-40">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {(["day", "week", "month", "year"] as const).map((value) => (
-                      <SelectItem key={value} value={value}>
-                        {t(`myWork.plan.${value}`)}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="space-y-1">
-                <Label htmlFor="my-work-day">{t("myWork.plan.date")}</Label>
-                <Input
-                  id="my-work-day"
-                  type="date"
-                  value={day}
-                  onChange={(event) => event.target.value && setDay(event.target.value)}
-                />
-              </div>
-            </div>
+            <PeriodControls
+              idPrefix="my-work"
+              period={period}
+              day={day}
+              onPeriod={setPeriod}
+              onDay={setDay}
+            />
             {!plan.data || plan.loading ? (
               <LoadState {...plan} />
             ) : (
@@ -385,6 +415,29 @@ export default function MyWork() {
                 title={t("myWork.plan.title")}
                 help={t("myWork.plan.help")}
                 items={pick(plan.data.items)}
+              />
+            )}
+          </TabsContent>
+
+          <TabsContent value="board" className="space-y-4">
+            <PeriodControls
+              idPrefix="my-work-board"
+              period={boardPeriod}
+              day={boardDay}
+              onPeriod={setBoardPeriod}
+              onDay={setBoardDay}
+            />
+            {!board.data || board.error ? (
+              <LoadState {...board} />
+            ) : (
+              <MyWorkBoard
+                items={pick(board.data.items)}
+                onChanged={() => {
+                  board.reload();
+                  attention.reload();
+                  plan.reload();
+                  approvals.reload();
+                }}
               />
             )}
           </TabsContent>

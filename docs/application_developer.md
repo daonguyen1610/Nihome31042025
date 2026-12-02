@@ -1731,6 +1731,16 @@ Chưa nối: biên bản nghiệm thu, nhật ký công trường, giấy phép,
 Test: `PendingApprovalsControllerTests` (mỗi nguồn: người duyệt thấy, người lập và người ngoài không thấy, hồ sơ rời danh sách
 khi đã quyết định qua endpoint thật; người lập đồng thời là người duyệt cũng không thấy).
 
+#### Bảng (Kanban) trong Việc của tôi
+
+Tab **Bảng** (`pages/admin/MyWorkBoard.tsx`) đọc `GET /api/my-work?from&to`, mặc định tháng hiện tại. Với công việc trong nhóm,
+mỗi dòng trả thêm `containerId`, `rowVersion` và `requiresVerification`
+(`DepartmentWorkPackageService.RequiresIndependentVerification`). Cột: `Planned`/`NotStarted` là Mới; `Completed` cần xác nhận
+là Chờ xác nhận; `Completed` không cần xác nhận và `Verified` là Xong; trạng thái còn lại là Đang làm. Chuyển thẻ gọi
+`PUT /api/work-packages/{id}/tasks/{taskId}/progress` (`InProgress` hoặc `Completed`) hoặc `POST .../verify`. Luật quyền nằm
+ở máy chủ và lỗi trả về được hiện nguyên văn. Đầu việc thiết kế chỉ đọc. Test: `MyWorkBoardTests`,
+`e2e/smoke/admin-my-work-board.spec.ts`.
+
 ### 9.3 Kiểm soát liên phòng trước hợp đồng
 
 `DepartmentWorkPackage.Purpose` chọn luồng; mỗi purpose gắn một phòng nhận và một

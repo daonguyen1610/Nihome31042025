@@ -18,6 +18,12 @@ public sealed class MyWorkItemResponse
     /// <summary>The work package, design dossier or project the work belongs to.</summary>
     public string? ContainerCode { get; set; }
     public string? ContainerName { get; set; }
+    /// <summary>Id of the work package for a work task; the status endpoints take it. Null for other sources.</summary>
+    public int? ContainerId { get; set; }
+    /// <summary>Base64 row version of a work task, for the status endpoints. Null for other sources.</summary>
+    public string? RowVersion { get; set; }
+    /// <summary>True for a work task that is not done until its assigner confirms it (Chờ xác nhận).</summary>
+    public bool RequiresVerification { get; set; }
     public bool IsInternal { get; set; }
     /// <summary>Assigned (I do it) or Created (I gave it to someone else).</summary>
     public string Relation { get; set; } = string.Empty;

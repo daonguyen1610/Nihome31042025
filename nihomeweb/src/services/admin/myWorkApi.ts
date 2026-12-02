@@ -21,6 +21,11 @@ export interface MyWorkItem {
   overdueDays?: number | null;
   isPriority: boolean;
   linkUrl: string;
+  /** Work tasks only: what the status endpoints need. */
+  containerId?: number | null;
+  rowVersion?: string | null;
+  /** True when the task waits for its assigner after the work is done. */
+  requiresVerification: boolean;
 }
 
 export interface MyWorkResponse {
