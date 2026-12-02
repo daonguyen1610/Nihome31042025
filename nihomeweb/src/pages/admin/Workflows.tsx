@@ -405,7 +405,8 @@ const Workflows = () => {
           ? [
               roleLabel(previous.code),
               previous.labelKey ? tSource(previous.labelKey) : "",
-              previousGroup ? previousGroup.names?.vi || tSource(previousGroup.labelKey) : "",
+              previousGroup?.names?.vi ?? "",
+              previousGroup ? tSource(previousGroup.labelKey) : "",
             ]
           : [];
         const namesPrevious = previousLabels.some((label) => label && step.name.includes(label));
