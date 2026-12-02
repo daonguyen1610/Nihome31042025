@@ -672,6 +672,15 @@ public class ContractService(
         }
 
         CrmConcurrency.Apply(db, entity, req.RowVersion);
+        // A sale contract is reviewed before signing and a purchase contract is not. A purchase
+        // contract past Draft never had that review, so it cannot turn into a sale contract.
+        if (req.Direction == ContractDirection.Upstream && entity.Direction != ContractDirection.Upstream &&
+            entity.Status != ContractStatus.Draft)
+        {
+            throw new ContractValidationException(
+                "Hợp đồng mua vào đã qua Nháp không đổi được thành hợp đồng bán ra, vì hợp đồng bán phải được xem xét trước khi ký. Hãy tạo hợp đồng bán mới.",
+                "CONTRACT_DIRECTION_LOCKED");
+        }
         if (req.Direction != entity.Direction && await db.ContractReminders.AsNoTracking()
             .AnyAsync(reminder => reminder.ContractId == id && reminder.AttemptedAt != null, ct))
         {
