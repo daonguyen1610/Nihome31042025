@@ -1,5 +1,5 @@
 import { useUiError } from "@/hooks/useUiError";
-import { withDepartment } from "@/lib/approvalStepLabel";
+import { stepRoleLabel } from "@/lib/approvalStepLabel";
 import { useUploadLimit } from "@/hooks/useUploadLimit";
 import { getUiError } from "@/lib/apiError";
 import { FieldScope } from "@/components/ui/field-scope";
@@ -842,11 +842,7 @@ const AdminQuoteDetail = () => {
       : currentStep
         ? {
             name: currentStep.approverName,
-            role: withDepartment(
-              t,
-              currentStep.roleLabelKey ? t(currentStep.roleLabelKey) : currentStep.roleCode,
-              currentStep.departmentLabelKey,
-            ),
+            role: stepRoleLabel(t, currentStep, currentStep.roleCode),
             current: currentStepIndex + 1,
             total: approvalSteps.length,
             available: quote.approvalApproverAvailable !== false,
@@ -1104,12 +1100,7 @@ const AdminQuoteDetail = () => {
                       {step.approverName}
                       <span className="font-normal text-muted-foreground">
                         {" "}
-                        ·{" "}
-                        {withDepartment(
-                          t,
-                          step.roleLabelKey ? t(step.roleLabelKey) : step.roleCode,
-                          step.departmentLabelKey,
-                        )}
+                        · {stepRoleLabel(t, step, step.roleCode)}
                       </span>
                     </span>
                     <span
@@ -1816,11 +1807,7 @@ const AdminQuoteDetail = () => {
             <div className="space-y-3">
               <ol className="space-y-3" data-testid="quote-approval-chain">
                 {approvalChain.map((step, index) => {
-                  const role = withDepartment(
-                    t,
-                    step.roleLabelKey ? t(step.roleLabelKey) : step.roleName,
-                    step.departmentLabelKey,
-                  );
+                  const role = stepRoleLabel(t, step, step.roleName);
                   // One person approves one step: people chosen for another step, or already
                   // in a step everyone in the role approves, are not offered.
                   const takenElsewhere = new Set(

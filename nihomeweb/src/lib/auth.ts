@@ -16,6 +16,17 @@ export type { AuthUser } from "@/store/authSlice";
  */
 const PUBLIC_ROLE_CODE = "USER";
 
+/** System and business role codes the frontend compares against (backend RbacRoleCodes). */
+export const ROLE_CODES = {
+  superAdmin: "SUPER_ADMIN",
+  admin: "ADMIN",
+  departmentHead: "DEPT_HEAD",
+} as const;
+
+/** Admin or Super Admin: the system roles that may act for any owner where the backend allows it. */
+export const isSystemAdminRole = (role: string | null | undefined): boolean =>
+  role === ROLE_CODES.admin || role === ROLE_CODES.superAdmin;
+
 /**
  * Returns true when the user belongs to the admin area (any role except the
  * single public `USER` role). Accepts the canonical RBAC role code returned by

@@ -1,4 +1,5 @@
 import { expect, type APIRequestContext } from "@playwright/test";
+import { TEST_USERS } from "./auth";
 
 export async function uploadSignedContractScan(
   api: APIRequestContext,
@@ -20,11 +21,10 @@ export async function uploadSignedContractScan(
   return (await response.json()).id as number;
 }
 
-const SEEDED_PASSWORD = "Admin@123";
-
+// Every seeded account shares the password in TEST_USERS (Data/DbSeeder.cs).
 async function tokenFor(api: APIRequestContext, phoneNumber: string): Promise<string> {
   const response = await api.post("/api/auth/login", {
-    data: { phoneNumber, password: SEEDED_PASSWORD },
+    data: { phoneNumber, password: TEST_USERS.superAdmin.password },
   });
   expect(response.status(), await response.text()).toBe(200);
   return (await response.json()).accessToken as string;
@@ -40,7 +40,9 @@ export async function approveContractReview(
   headers: Record<string, string>,
   contractId: number,
 ): Promise<string> {
-  const admin = { Authorization: `Bearer ${await tokenFor(api, "0335240370")}` };
+  const admin = {
+    Authorization: `Bearer ${await tokenFor(api, TEST_USERS.superAdmin.phoneNumber)}`,
+  };
   const chainResponse = await api.get(`/api/contracts/${contractId}/review-chain`, { headers });
   expect(chainResponse.status(), await chainResponse.text()).toBe(200);
   const chain = (await chainResponse.json()) as {
