@@ -122,9 +122,15 @@ public class AcceptanceRecordsControllerTests : IntegrationTestBase
         await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SUPER_ADMIN"));
         var (_, id) = await CreateSubmittedAsync();
 
-        // The head of Thi công sends it back; the author cannot reject their own record.
-        (await Client.PostAsJsonAsync($"/api/acceptance-records/{id}/status", new { status = "Rejected" }))
-            .StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        // Rejecting is a review decision: the manage-only /status route refuses it.
+        var viaStatus = await Client.PostAsJsonAsync($"/api/acceptance-records/{id}/status", new { status = "Rejected" });
+        viaStatus.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await ReadJsonAsync(viaStatus)).GetProperty("code").GetString().Should().Be("ACCEPTANCE_REJECT_NEEDS_REVIEWER");
+        // The author holds the approve right here but still cannot reject their own record.
+        var ownReject = await Client.PostAsJsonAsync($"/api/acceptance-records/{id}/reject", new { status = "Rejected" });
+        ownReject.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await ReadJsonAsync(ownReject)).GetProperty("code").GetString().Should().Be("ACCEPTANCE_SELF_REVIEW");
+        // The head of Thi công sends it back.
         await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CONSTRUCTION"));
         (await Client.PostAsJsonAsync($"/api/acceptance-records/{id}/reject", new
         {

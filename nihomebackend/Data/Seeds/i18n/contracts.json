@@ -3037,5 +3037,13 @@
     "en": "A sale contract must be reviewed and approved before it is signed. Send it for review in the Internal review panel, wait until every step approves, then mark it Signed.",
     "zh": "销售合同在签署前必须经过审查和批准。请在内部审查面板中提交审查，待所有步骤批准后再标记为已签署。",
     "ja": "販売契約は署名前に審査と承認が必要です。社内審査パネルから審査に出し、すべての段階が承認されてから署名済みにしてください。"
+  },
+  {
+    "key": "contracts.error.directionLocked",
+    "category": "contracts",
+    "vi": "Hợp đồng mua vào đã qua Nháp không đổi được thành hợp đồng bán ra, vì hợp đồng bán phải được xem xét trước khi ký. Hãy tạo hợp đồng bán mới.",
+    "en": "A purchase contract past Draft cannot become a sale contract, because a sale contract must be reviewed before it is signed. Create a new sale contract instead.",
+    "zh": "已离开草稿状态的采购合同不能改为销售合同，因为销售合同必须在签署前经过审查。请新建销售合同。",
+    "ja": "下書きを過ぎた購買契約は販売契約に変更できません。販売契約は署名前に審査が必要なためです。新しい販売契約を作成してください。"
   }
 ]

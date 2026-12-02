@@ -415,7 +415,8 @@ public class AcceptanceRecordService(
         if (callerUserId == entity.CreatedByUserId || callerUserId == entity.SubmittedByUserId)
         {
             throw new AcceptanceRecordOperationException(
-                "Người lập hoặc người gửi biên bản không tự duyệt hay từ chối được. Nhờ PM khác hoặc Phòng CM xem xét.");
+                "Người lập hoặc người gửi biên bản không tự duyệt hay từ chối được. Nhờ PM khác hoặc Phòng CM xem xét.",
+                "ACCEPTANCE_SELF_REVIEW");
         }
     }
 

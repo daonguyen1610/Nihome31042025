@@ -93,5 +93,7 @@
   { "key": "acceptance.toast.deleted", "category": "construction", "vi": "Đã xoá biên bản.", "en": "Record deleted.", "zh": "已删除记录。", "ja": "記録を削除しました。" },
   { "key": "acceptance.toast.bulkDeleted", "category": "construction", "vi": "Đã xoá {count} biên bản.", "en": "Deleted {count} records.", "zh": "已删除 {count} 条记录。", "ja": "{count}件の記録を削除しました。" },
   { "key": "acceptance.toast.bulkSkipped", "category": "construction", "vi": "Bỏ qua {count} biên bản đã duyệt.", "en": "Skipped {count} approved records.", "zh": "已跳过 {count} 条已批准记录。", "ja": "{count}件の承認済み記録をスキップしました。" },
-  { "key": "acceptance.toast.transition.success", "category": "construction", "vi": "Cập nhật trạng thái thành công.", "en": "Status updated.", "zh": "状态已更新。", "ja": "ステータスを更新しました。" }
+  { "key": "acceptance.toast.transition.success", "category": "construction", "vi": "Cập nhật trạng thái thành công.", "en": "Status updated.", "zh": "状态已更新。", "ja": "ステータスを更新しました。" },
+  { "key": "acceptance.error.selfReview", "category": "construction", "vi": "Người lập hoặc người gửi biên bản không tự duyệt hay từ chối được. Nhờ PM khác hoặc Phòng CM xem xét.", "en": "The person who drafted or submitted the record cannot approve or reject it. Ask another PM or the CM department to review it.", "zh": "记录的编制人或提交人不能自行批准或驳回。请其他项目经理或CM部门审核。", "ja": "記録の作成者または提出者は自分で承認・却下できません。別のPMまたはCM部門に審査を依頼してください。" },
+  { "key": "acceptance.error.rejectNeedsReviewer", "category": "construction", "vi": "Từ chối biên bản là quyết định duyệt, cần quyền duyệt nghiệm thu.", "en": "Rejecting a record is a review decision and needs the acceptance approval right.", "zh": "驳回记录属于审核决定，需要验收审批权限。", "ja": "記録の却下は審査の判断であり、検収承認の権限が必要です。" }
 ]

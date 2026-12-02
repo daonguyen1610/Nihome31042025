@@ -768,7 +768,7 @@ chọn file local ngoài field URL ngoài. File lưu ở
 | `POST` | `/api/permits/{id}/documents/{kind}` | `permit.checklists.view` + scope dự án | Upload `SubmittedPackage` hoặc `IssuedPermit` |
 | `GET` | `/api/vendors/{id}/capability-file/content` | `proc.vendors.view` | Đọc file của vendor đã lưu |
 | `GET` | `/api/acceptance-records/{id}/documents/{fileName}/content` | `construction.acceptance.view` | Đọc trong scope dự án |
-| `POST` | `/api/acceptance-records/{id}/reject` | `construction.acceptance.approve` | Người duyệt trả biên bản Submitted về Rejected; route `/status` cần `manage` mà Trưởng Thi công không có |
+| `POST` | `/api/acceptance-records/{id}/reject` | `construction.acceptance.approve` | Người duyệt trả biên bản Submitted về Rejected. Route `/status` (quyền `manage`) từ chối `Rejected` với `400` `ACCEPTANCE_REJECT_NEEDS_REVIEWER` |
 | `GET` | `/api/as-built-documents/{id}/content` | `construction.asbuilt.view` | Đọc file hồ sơ hoàn công |
 | `GET` | `/api/handover-records/{id}/documents/{fileName}/content` | `construction.handover.view` | Đọc trong scope dự án |
 | `GET` | `/api/permits/{id}/documents/{fileName}/content` | `permit.checklists.view` | Đọc file hồ sơ nộp/giấy phép |

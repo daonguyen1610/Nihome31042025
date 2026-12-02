@@ -229,7 +229,8 @@ public class SiteDiaryServiceTests : IDisposable
         Assert.NotNull(s.SubmittedAt);
 
         // The author does not confirm their own diary.
-        await Assert.ThrowsAsync<SiteDiaryOperationException>(() => _sut.ConfirmAsync(d.Id, _userId));
+        var own = await Assert.ThrowsAsync<SiteDiaryOperationException>(() => _sut.ConfirmAsync(d.Id, _userId));
+        Assert.Equal("SITE_DIARY_SELF_CONFIRM", own.Code);
 
         var c = await _sut.ConfirmAsync(d.Id, _pmId);
         Assert.Equal("Confirmed", c.Status);
