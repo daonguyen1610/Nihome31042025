@@ -416,6 +416,14 @@ Choose the lowest test layer that can prove the behavior. Do not duplicate the s
 - Covers Happy path, Negative path testing. Ensure all test cases to cover business scenarios of the customers.
 - Use high quality data for testing with the real use cases.
 
+### Test actors
+
+Unit, integration, and E2E tests run each business step as its real **actor**: the role the NICON approval matrix (PRD v2 section 4) or the project RACI names for that step, in the right department. The salesperson creates leads, quotes, and sale contracts; the Trưởng bộ phận of the department (`DEPT_HEAD` with that department) checks and approves that department's steps; PM, Chỉ huy trưởng, QS, Kế toán, and Cung ứng act in their own flows. Use the seeded account for that actor: `TEST_USERS` in `nihomeweb/e2e/fixtures/auth.ts`, `TestDataSeeder.BusinessRolePhonesByCode` in integration tests, and the actor's role code in unit tests.
+
+- Super Admin and Admin are supervision and configuration roles. Use them to set up the system (users, roles, workflows, settings, master data) and in tests whose subject is that supervision or configuration. A business step run as Super Admin passes view-all and owner checks, which hides the permission and scope defects the test exists to find.
+- A fixture outside the flow under test (a record already in a given state, a lookup) may be created through the database or an admin call. The steps under test still run as the actor.
+- Where an approval chain leaves out the creator or owner, make the creator a different person from every approver, as in production.
+
 Use this rule: pure logic → unit; HTTP/auth/persistence contract → integration; browser or deployed-stack behavior → E2E. Tests must detect defects, not merely reproduce the implementation. Find the root cause before changing a failing test or product code.
 
 ## Documentation and quality checks
