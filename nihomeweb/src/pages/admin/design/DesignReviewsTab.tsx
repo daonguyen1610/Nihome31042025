@@ -1,3 +1,4 @@
+import { isSystemAdminRole } from "@/lib/auth";
 import { useUiError } from "@/hooks/useUiError";
 import { useToast } from "@/hooks/use-toast";
 import { useConfirm } from "@/components/ui/confirmation";
@@ -141,8 +142,7 @@ export const DesignReviewsTab = ({
     // Same rule as the backend: the dossier's manager, or Admin / Super Admin. Viewing every
     // project (department heads, NICON N-05) does not make someone the dossier's manager.
     (currentUserId === (project?.designManagerUserId ?? project?.projectManagerUserId) ||
-      currentRole === "ADMIN" ||
-      currentRole === "SUPER_ADMIN");
+      isSystemAdminRole(currentRole));
   const [reviews, setReviews] = useState<DesignReviewResponse[]>([]);
   const [recipientCandidates, setRecipientCandidates] = useState<
     Array<
