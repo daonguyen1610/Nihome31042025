@@ -68,9 +68,11 @@ public sealed class MyWorkService(AppDbContext db)
             PackageName = task.WorkPackage.Name,
             IsInternal = task.WorkPackage.Kind == WorkPackageKind.Internal,
             task.KpiDefinitionId,
+            task.ApproverUserId,
             task.WorkPackage.Kind,
             task.WorkPackage.Purpose,
             task.WorkPackage.SourceTenderId,
+            task.WorkPackage.LeadUserId,
         }).ToListAsync(ct))
         {
             items.Add(Item(today, dueSoonDays, MyWorkSources.WorkTask, task.Id, task.WbsCode, task.Title,
@@ -79,9 +81,8 @@ public sealed class MyWorkService(AppDbContext db)
                 task.ProgressPercent, DateOnly.FromDateTime(task.PlannedStart), DateOnly.FromDateTime(task.PlannedEnd),
                 task.IsPriority, $"/admin/work-packages/{task.WorkPackageId}?taskId={task.Id}",
                 task.WorkPackageId, Convert.ToBase64String(task.RowVersion),
-                DepartmentWorkPackageService.RequiresIndependentVerification(
-                    new DepartmentWorkPackage { Kind = task.Kind, Purpose = task.Purpose, SourceTenderId = task.SourceTenderId },
-                    task.KpiDefinitionId)));
+                DepartmentWorkPackageService.RequiresConfirmation(task.Kind, task.Purpose, task.SourceTenderId,
+                    task.LeadUserId, task.KpiDefinitionId, task.ApproverUserId, task.AssigneeUserId)));
         }
         foreach (var task in await designTasks.Select(task => new
         {

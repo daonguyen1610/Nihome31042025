@@ -44,7 +44,11 @@ public interface IProcurementService
     Task<VendorRatingResponse?> DecideVendorRatingAsync(int projectId, int id, ProcurementDecisionRequest request, int userId, CancellationToken ct = default);
 }
 
-public sealed class ProcurementOperationException(string message) : Exception(message);
+public sealed class ProcurementOperationException(string message, string? code = null) : Exception(message)
+{
+    /// <summary>Stable error code the admin UI translates; null for errors that only carry a message.</summary>
+    public string? Code { get; } = code;
+}
 
 public sealed record ProjectBoqWorkbookImport(
     BoqTemplate Template, string FileName, string WorkbookPath, int? UpstreamContractId, BoqWorkbookParseResult Parsed,

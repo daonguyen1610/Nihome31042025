@@ -708,7 +708,7 @@ public sealed partial class DepartmentWorkPackageService(
             ? completionTasks
             : status == WorkTaskStatus.Completed ? new List<DepartmentWorkTask> { task } : new List<DepartmentWorkTask>();
         foreach (var completedTask in completedTasks.Where(item =>
-                     RequiresIndependentVerification(item.WorkPackage, item.KpiDefinitionId)))
+                     RequiresConfirmation(item.WorkPackage, item.KpiDefinitionId, item.ApproverUserId, item.AssigneeUserId)))
         {
             var verifierId = completedTask.ApproverUserId ?? completedTask.WorkPackage.LeadUserId;
             await NotifySafelyAsync(verifierId, completedTask.WorkPackage.Kind == WorkPackageKind.Project
@@ -747,7 +747,7 @@ public sealed partial class DepartmentWorkPackageService(
         if (task.WorkPackage.Status != WorkPackageStatus.Active)
             throw Error("Chỉ được xác nhận đầu việc khi nhóm công việc đang thực hiện.");
         if (task.Status != WorkTaskStatus.Completed ||
-            !RequiresIndependentVerification(task.WorkPackage, task.KpiDefinitionId))
+            !RequiresConfirmation(task.WorkPackage, task.KpiDefinitionId, task.ApproverUserId, task.AssigneeUserId))
             throw Error("Chỉ đầu việc đã hoàn thành và thuộc luồng có duyệt mới được xác nhận.");
         if (!request.Confirm && string.IsNullOrWhiteSpace(request.Reason))
             throw Error("Trả lại đầu việc phải có lý do.");
@@ -1075,6 +1075,11 @@ public sealed partial class DepartmentWorkPackageService(
     {
         var tasks = await db.DepartmentWorkTasks
             .Where(item => item.WorkPackageId == packageId).ToListAsync(ct);
+        var package = await db.DepartmentWorkPackages.SingleAsync(item => item.Id == packageId, ct);
+        // A child is settled when it is confirmed, or completed with nobody else to confirm it.
+        bool Settled(DepartmentWorkTask item) => item.Status == WorkTaskStatus.Verified ||
+            item.Status == WorkTaskStatus.Completed &&
+            !RequiresConfirmation(package, item.KpiDefinitionId, item.ApproverUserId, item.AssigneeUserId);
         var byId = tasks.ToDictionary(item => item.Id);
         var now = DateTime.UtcNow;
         var currentId = (int?)parentTaskId;
@@ -1096,7 +1101,7 @@ public sealed partial class DepartmentWorkPackageService(
                 : (int)Math.Round(active.Average(item => item.ProgressPercent));
             parent.Status = active.Count == 0
                 ? (parent.Status == WorkTaskStatus.Completed ? WorkTaskStatus.Completed : WorkTaskStatus.Cancelled)
-                : active.All(item => item.Status == WorkTaskStatus.Verified) ? WorkTaskStatus.Verified :
+                : active.All(Settled) ? WorkTaskStatus.Verified :
                 active.All(item => item.Status is WorkTaskStatus.Completed or WorkTaskStatus.Verified)
                     ? WorkTaskStatus.Completed :
                 active.Any(item => item.Status != WorkTaskStatus.Planned) ? WorkTaskStatus.InProgress :
@@ -1106,7 +1111,7 @@ public sealed partial class DepartmentWorkPackageService(
             parent.CompletedAt = parent.Status is WorkTaskStatus.Completed or WorkTaskStatus.Verified
                 ? active.Max(item => item.CompletedAt) : null;
             parent.VerifiedAt = parent.Status == WorkTaskStatus.Verified
-                ? active.Max(item => item.VerifiedAt) : null;
+                ? active.Max(item => item.VerifiedAt ?? item.CompletedAt) : null;
             parent.VerifiedByUserId = null;
             parent.UpdatedAt = now;
             parent.UpdatedByUserId = callerUserId;
@@ -1290,7 +1295,8 @@ public sealed partial class DepartmentWorkPackageService(
                 throw Error("Mọi giấy phép phải được người duyệt độc lập xác nhận trước khi đóng gói Pháp lý.",
                     NotCompletableCode);
             if (activeTasks.Any(task => task.Status is WorkTaskStatus.Planned or WorkTaskStatus.InProgress ||
-                RequiresIndependentVerification(package, task.KpiDefinitionId) && task.Status != WorkTaskStatus.Verified))
+                RequiresConfirmation(package, task.KpiDefinitionId, task.ApproverUserId, task.AssigneeUserId) &&
+                task.Status != WorkTaskStatus.Verified))
                 throw Error("Mọi đầu việc phải hoàn tất; đầu việc thuộc luồng có duyệt phải được xác nhận trước khi đóng nhóm.",
                     NotCompletableCode);
         }
@@ -1630,7 +1636,8 @@ public sealed partial class DepartmentWorkPackageService(
                 (admin || task.AssigneeUserId == callerUserId || callerGroupId == task.DepartmentRoleGroupId || isProjectManager),
             CanComplete = task.Status != WorkTaskStatus.Disabled && IsTenderMutable(task.WorkPackage) &&
                 (admin || task.AssigneeUserId == callerUserId || callerGroupId == task.DepartmentRoleGroupId || isProjectManager),
-            CanVerify = !hasSubtasks && IsTenderMutable(task.WorkPackage) && RequiresIndependentVerification(task.WorkPackage, task.KpiDefinitionId) &&
+            CanVerify = !hasSubtasks && IsTenderMutable(task.WorkPackage) &&
+                RequiresConfirmation(task.WorkPackage, task.KpiDefinitionId, task.ApproverUserId, task.AssigneeUserId) &&
                 task.Status == WorkTaskStatus.Completed &&
                 task.AssigneeUserId != callerUserId && (admin || verifier == callerUserId),
             IsOverdue = overdue.IsOverdue,
@@ -1667,14 +1674,39 @@ public sealed partial class DepartmentWorkPackageService(
             blockers.Add("LEGAL_PERMITS_NOT_VERIFIED");
         if (blockers.Count == 0 && activeTasks.Any(task =>
                 task.Status is WorkTaskStatus.Planned or WorkTaskStatus.InProgress ||
-                RequiresIndependentVerification(package, task.KpiDefinitionId) && task.Status != WorkTaskStatus.Verified))
+                RequiresConfirmation(package, task.KpiDefinitionId, task.ApproverUserId, task.AssigneeUserId) &&
+                task.Status != WorkTaskStatus.Verified))
             blockers.Add("TASKS_NOT_COMPLETED");
         return blockers;
     }
 
+    /// <summary>
+    /// Tasks whose confirmer must be someone other than the assignee: project work, tasks with a KPI,
+    /// tender planning and legal permits. A task in these flows cannot be created for its own confirmer.
+    /// </summary>
     public static bool RequiresIndependentVerification(DepartmentWorkPackage package, int? kpiDefinitionId) =>
-        package.Kind == WorkPackageKind.Project || kpiDefinitionId.HasValue || IsTenderPlanningPackage(package) ||
-        package.Purpose == WorkPackagePurpose.LegalPermitting;
+        RequiresIndependentVerification(package.Kind, package.Purpose, package.SourceTenderId, kpiDefinitionId);
+
+    public static bool RequiresIndependentVerification(WorkPackageKind kind, WorkPackagePurpose purpose,
+        int? sourceTenderId, int? kpiDefinitionId) =>
+        kind == WorkPackageKind.Project || kpiDefinitionId.HasValue ||
+        sourceTenderId.HasValue && purpose is WorkPackagePurpose.TenderPlanning or WorkPackagePurpose.General ||
+        purpose == WorkPackagePurpose.LegalPermitting;
+
+    /// <summary>
+    /// Whether a completed task waits for its assigner's confirmation ("Chờ xác nhận" → "Xong", Góp ý v2 item 4).
+    /// Every task does, except an internal task its assigner gave to themselves: nobody else is there to confirm it,
+    /// so completing it is the end.
+    /// </summary>
+    public static bool RequiresConfirmation(DepartmentWorkPackage package, int? kpiDefinitionId, int? approverUserId,
+        int assigneeUserId) =>
+        RequiresConfirmation(package.Kind, package.Purpose, package.SourceTenderId, package.LeadUserId,
+            kpiDefinitionId, approverUserId, assigneeUserId);
+
+    public static bool RequiresConfirmation(WorkPackageKind kind, WorkPackagePurpose purpose, int? sourceTenderId,
+        int leadUserId, int? kpiDefinitionId, int? approverUserId, int assigneeUserId) =>
+        RequiresIndependentVerification(kind, purpose, sourceTenderId, kpiDefinitionId) ||
+        (approverUserId ?? leadUserId) != assigneeUserId;
 
     private async Task AddHistoryAsync(int packageId, string entityType, int entityId, string action, object snapshot, int callerUserId, CancellationToken ct)
     {

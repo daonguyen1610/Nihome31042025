@@ -120,6 +120,8 @@ public sealed class PendingApprovalItemResponse
     public string? SubmittedByName { get; set; }
     /// <summary>Name of the step the caller decides, when the flow has named steps.</summary>
     public string? StepName { get; set; }
+    /// <summary>Translation key of the step, for a flow whose steps are fixed in the product (tender stages).</summary>
+    public string? StepNameKey { get; set; }
     /// <summary>True for a task the assigner confirms, which is not an approval flow ("Chờ tôi xác nhận").</summary>
     public bool IsConfirmation { get; set; }
     public string LinkUrl { get; set; } = string.Empty;

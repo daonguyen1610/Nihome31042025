@@ -360,4 +360,6 @@
   ,{"key":"procurement.field.upstreamContract","category":"procurement","vi":"Hợp đồng đầu ra đã ký","en":"Signed upstream contract","zh":"已签署的上游合同","ja":"締結済み上流契約"}
   ,{"key":"procurement.boq.selectSignedContract","category":"procurement","vi":"Chọn hợp đồng đầu ra đã ký","en":"Choose a signed upstream contract","zh":"选择已签署的上游合同","ja":"締結済み上流契約を選択"}
   ,{"key":"procurement.boq.noSignedContract","category":"procurement","vi":"Dự án chưa có hợp đồng đầu ra đã ký; chưa thể lập BOQ thi công.","en":"The project has no signed upstream contract; an execution BOQ cannot be created yet.","zh":"项目尚无已签署的上游合同，暂不能创建施工 BOQ。","ja":"締結済み上流契約がないため、施工BOQはまだ作成できません。"}
+  ,{"key": "procurement.error.authorCannotDecide", "category": "procurement", "vi": "Người lập không được tự phê duyệt hoặc từ chối hồ sơ của mình.", "en": "The person who made this record cannot approve or reject it.", "zh": "编制人不能批准或驳回自己编制的记录。", "ja": "作成者は自分が作成した記録を承認または却下できません。"}
+  ,{"key": "procurement.error.pmOrBoardOnly", "category": "procurement", "vi": "Chỉ PM của dự án hoặc BGĐ được phê duyệt hoặc từ chối hồ sơ này.", "en": "Only the project's PM or the Board of Directors can approve or reject this record.", "zh": "只有本项目的项目经理或董事会可以批准或驳回此记录。", "ja": "この記録を承認または却下できるのは、プロジェクトのPMまたは取締役会のみです。"}
 ]

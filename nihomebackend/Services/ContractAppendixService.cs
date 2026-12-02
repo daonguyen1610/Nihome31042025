@@ -229,6 +229,13 @@ public class ContractAppendixService(
         return await GetAsync(contractId, voId, callerUserId, canSeeAll: true, ct);
     }
 
+    private static void EnsureNotSubmitter(ContractAppendix vo, int callerUserId)
+    {
+        if (!ApprovalDecisionRules.ContractAppendixMayBeDecidedBy(vo.SubmittedByUserId, callerUserId))
+            throw new ContractValidationException("Người gửi phụ lục không được tự phê duyệt hoặc từ chối phụ lục này.",
+                "CONTRACT_APPENDIX_SUBMITTER_CANNOT_DECIDE");
+    }
+
     public async Task<ContractAppendixResponse?> ApproveAsync(
         int contractId, int voId, string? note, int callerUserId, bool canSeeAll, CancellationToken ct = default)
     {
@@ -239,6 +246,7 @@ public class ContractAppendixService(
         {
             throw new ContractValidationException("Chỉ VO đã gửi duyệt mới có thể được phê duyệt.");
         }
+        EnsureNotSubmitter(vo, callerUserId);
 
         vo.Status = ContractAppendixStatus.Approved;
         vo.DecidedAt = DateTime.UtcNow;
@@ -262,6 +270,7 @@ public class ContractAppendixService(
         {
             throw new ContractValidationException("Chỉ VO đã gửi duyệt mới có thể bị từ chối.");
         }
+        EnsureNotSubmitter(vo, callerUserId);
 
         if (string.IsNullOrWhiteSpace(note))
         {

@@ -12,9 +12,10 @@ namespace NihomeBackend.IntegrationTests.Controllers;
 /// </summary>
 public sealed class MyWorkBoardTests(NihomeWebApplicationFactory factory) : IntegrationTestBase(factory)
 {
-    private Task<(int PackageId, int TaskId)> AddTaskAsync(bool projectWork) => WithDbAsync(async db =>
+    private Task<(int PackageId, int TaskId)> AddTaskAsync(bool projectWork, bool ownTask = false) => WithDbAsync(async db =>
     {
-        var ids = await WorkTaskFixture.AddAsync(db, -2, 5);
+        var ids = await WorkTaskFixture.AddAsync(db, -2, 5,
+            assigneeRole: ownTask ? WorkTaskFixture.AssignerRole : WorkTaskFixture.AssigneeRole);
         var package = await db.DepartmentWorkPackages.FindAsync(ids.PackageId);
         package!.Status = WorkPackageStatus.Active;
         if (projectWork)
@@ -81,18 +82,40 @@ public sealed class MyWorkBoardTests(NihomeWebApplicationFactory factory) : Inte
     }
 
     [Fact]
-    public async Task InternalTaskWithoutKpi_NeedsNoConfirmation_SoCompletingItIsTheEnd()
+    public async Task InternalTaskGivenToSomeoneElse_AlsoWaitsForTheAssigner()
     {
         var (packageId, taskId) = await AddTaskAsync(projectWork: false);
 
         (await CardAsync(WorkTaskFixture.AssigneeRole, taskId))
-            .GetProperty("requiresVerification").GetBoolean().Should().BeFalse();
+            .GetProperty("requiresVerification").GetBoolean().Should().BeTrue();
 
         await ProgressAsync(packageId, taskId, "InProgress", 1);
         await ProgressAsync(packageId, taskId, "Completed", 100);
 
-        (await CardAsync(WorkTaskFixture.AssigneeRole, taskId)).GetProperty("status").GetString().Should().Be("Completed");
         using var byAssigner = await ConfirmAsync(WorkTaskFixture.AssignerRole, packageId, taskId);
-        byAssigner.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        byAssigner.StatusCode.Should().Be(HttpStatusCode.OK, await byAssigner.Content.ReadAsStringAsync());
+        (await CardAsync(WorkTaskFixture.AssignerRole, taskId)).GetProperty("status").GetString().Should().Be("Verified");
+    }
+
+    [Fact]
+    public async Task InternalTaskTheAssignerGaveThemselves_NeedsNoConfirmation_SoCompletingItIsTheEnd()
+    {
+        var (packageId, taskId) = await AddTaskAsync(projectWork: false, ownTask: true);
+
+        (await CardAsync(WorkTaskFixture.AssignerRole, taskId))
+            .GetProperty("requiresVerification").GetBoolean().Should().BeFalse();
+
+        var card = await CardAsync(WorkTaskFixture.AssignerRole, taskId);
+        foreach (var (status, percent) in new[] { ("InProgress", 1), ("Completed", 100) })
+        {
+            card = await CardAsync(WorkTaskFixture.AssignerRole, taskId);
+            using var response = await MoveAsync(HttpMethod.Put, $"/api/work-packages/{packageId}/tasks/{taskId}/progress",
+                card, rowVersion => new { progressPercent = percent, status, rowVersion });
+            response.StatusCode.Should().Be(HttpStatusCode.OK, await response.Content.ReadAsStringAsync());
+        }
+
+        (await CardAsync(WorkTaskFixture.AssignerRole, taskId)).GetProperty("status").GetString().Should().Be("Completed");
+        using var confirm = await ConfirmAsync(WorkTaskFixture.AssignerRole, packageId, taskId);
+        confirm.StatusCode.Should().Be(HttpStatusCode.BadRequest);
     }
 }

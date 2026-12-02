@@ -102,7 +102,7 @@ public sealed class ProcurementController(
                 result.VendorRatings = [];
             return Ok(result);
         }
-        catch (ProcurementOperationException exception) { return BadRequest(new { message = exception.Message }); }
+        catch (ProcurementOperationException exception) { return BadRequest(new { code = exception.Code, message = exception.Message }); }
     }
 
     [HttpGet("material-requests")]
@@ -116,7 +116,7 @@ public sealed class ProcurementController(
         if (userId is null) return Unauthorized();
         if (!await access.CanViewOperationalProjectAsync(userId.Value, projectId, ct)) return NotFound();
         try { return Ok(await service.ListMaterialRequestsAsync(projectId, parameters, ct)); }
-        catch (ProcurementOperationException exception) { return BadRequest(new { message = exception.Message }); }
+        catch (ProcurementOperationException exception) { return BadRequest(new { code = exception.Code, message = exception.Message }); }
     }
 
     [HttpGet("material-requests/{id:int}")]
@@ -265,7 +265,7 @@ public sealed class ProcurementController(
         if (userId is null) return Unauthorized();
         if (!await access.CanViewOperationalProjectAsync(userId.Value, projectId, ct)) return NotFound();
         try { return Ok(await service.ListWarehouseTransactionsAsync(projectId, parameters, ct)); }
-        catch (ProcurementOperationException exception) { return BadRequest(new { message = exception.Message }); }
+        catch (ProcurementOperationException exception) { return BadRequest(new { code = exception.Code, message = exception.Message }); }
     }
 
     [HttpGet("receipts/{id:int}")]
@@ -429,7 +429,7 @@ public sealed class ProcurementController(
             Audit(action, resourceType, projectId, result!);
             return created ? StatusCode(StatusCodes.Status201Created, result) : Ok(result);
         }
-        catch (ProcurementOperationException exception) { return BadRequest(new { message = exception.Message }); }
+        catch (ProcurementOperationException exception) { return BadRequest(new { code = exception.Code, message = exception.Message }); }
         catch (BoqWorkbookException exception) { return BadRequest(new { exception.Code, messageKey = $"boqWorkbook.error.{exception.Code}", exception.Limit }); }
     }
 
@@ -446,7 +446,7 @@ public sealed class ProcurementController(
             Audit(action, resourceType, projectId, result);
             return Ok(result);
         }
-        catch (ProcurementOperationException exception) { return BadRequest(new { message = exception.Message }); }
+        catch (ProcurementOperationException exception) { return BadRequest(new { code = exception.Code, message = exception.Message }); }
         catch (BoqWorkbookException exception) { return BadRequest(new { exception.Code, messageKey = $"boqWorkbook.error.{exception.Code}", exception.Limit }); }
     }
 

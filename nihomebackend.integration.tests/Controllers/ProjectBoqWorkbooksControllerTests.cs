@@ -110,9 +110,13 @@ public class ProjectBoqWorkbooksControllerTests(NihomeWebApplicationFactory fact
         var submitted = await PostJsonAsync($"{Base(projectId)}/boq-revisions/{id}/submit", new { rowVersion = revision.GetProperty("rowVersion").GetString() });
         submitted.StatusCode.Should().Be(HttpStatusCode.OK, await submitted.Content.ReadAsStringAsync());
         var body = await submitted.Content.ReadFromJsonAsync<JsonElement>();
+        // BGĐ decides a project's BOQ; the person who imported it never does.
+        await LoginAsync("BGD");
         var approved = await PostJsonAsync($"{Base(projectId)}/boq-revisions/{id}/decision", new { approved = true, rowVersion = body.GetProperty("rowVersion").GetString() });
         approved.StatusCode.Should().Be(HttpStatusCode.OK, await approved.Content.ReadAsStringAsync());
-        return await approved.Content.ReadFromJsonAsync<JsonElement>();
+        var result = await approved.Content.ReadFromJsonAsync<JsonElement>();
+        await LoginAsync();
+        return result;
     }
 
     [Fact]
