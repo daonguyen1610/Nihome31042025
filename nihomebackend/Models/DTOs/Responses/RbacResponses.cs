@@ -25,6 +25,8 @@ public class RoleResponse
     public string? RoleGroupLabelKey { get; set; }
     /// <summary>The role keeps one permission set per department (DEPT_HEAD).</summary>
     public bool GrantsByDepartment { get; set; }
+    /// <summary>For a role with GrantsByDepartment: users per department (role group id).</summary>
+    public Dictionary<int, int> DepartmentUserCounts { get; set; } = [];
 }
 
 public class RoleGroupOptionResponse

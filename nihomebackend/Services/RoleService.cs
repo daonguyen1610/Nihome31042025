@@ -19,6 +19,7 @@ public sealed class RoleService(
     private const string ResourceType = "rbac.role";
     private const string ActionUpdateRole = "rbac.role.update";
     private const string ActionUpdatePermissions = "rbac.role.permissions.update";
+    public const string ErrorRoleGroupByDepartment = "RBAC_ROLE_GROUP_BY_DEPARTMENT";
 
     public async Task<List<RoleResponse>> ListRolesAsync(CancellationToken ct = default)
     {
@@ -51,6 +52,14 @@ public sealed class RoleService(
             .Select(g => new { RoleId = g.Key, Count = g.Count() })
             .ToDictionaryAsync(x => x.RoleId, x => x.Count, ct);
 
+        var departmentRoleIds = roles.Where(r => r.GrantsByDepartment).Select(r => r.Id).ToList();
+        var departmentCounts = await db.Users.AsNoTracking()
+            .Where(u => u.RoleEntityId != null && departmentRoleIds.Contains(u.RoleEntityId.Value) &&
+                u.DepartmentRoleGroupId != null)
+            .GroupBy(u => new { RoleId = u.RoleEntityId!.Value, GroupId = u.DepartmentRoleGroupId!.Value })
+            .Select(g => new { g.Key.RoleId, g.Key.GroupId, Count = g.Count() })
+            .ToListAsync(ct);
+
         var permCounts = await db.RolePermissions.AsNoTracking()
             .Where(rp => ids.Contains(rp.RoleId))
             .GroupBy(rp => rp.RoleId)
@@ -72,6 +81,8 @@ public sealed class RoleService(
             RoleGroupCode = r.RoleGroupCode,
             RoleGroupLabelKey = r.RoleGroupLabelKey,
             GrantsByDepartment = r.GrantsByDepartment,
+            DepartmentUserCounts = departmentCounts.Where(c => c.RoleId == r.Id)
+                .ToDictionary(c => c.GroupId, c => c.Count),
         }).ToList();
     }
 
@@ -239,7 +250,10 @@ public sealed class RoleService(
             return RoleWriteResult<RolePermissionsResponse>.Invalid(role.GrantsByDepartment
                 ? "Choose the department whose permissions you are changing."
                 : "This role does not keep permissions by department.");
-        if (roleGroupId.HasValue && !await db.RoleGroups.AnyAsync(g => g.Id == roleGroupId && g.IsActive, ct))
+        var departmentCode = roleGroupId.HasValue
+            ? await db.RoleGroups.Where(g => g.Id == roleGroupId && g.IsActive).Select(g => g.Code).FirstOrDefaultAsync(ct)
+            : null;
+        if (roleGroupId.HasValue && departmentCode == null)
             return RoleWriteResult<RolePermissionsResponse>.Invalid("Role group does not exist.");
         // All 3 system roles (SUPER_ADMIN, ADMIN, USER) have an immutable
         // matrix: SUPER_ADMIN is re-synced to the full catalog every boot,
@@ -328,18 +342,22 @@ public sealed class RoleService(
             Action = ActionUpdatePermissions,
             ResourceType = ResourceType,
             ResourceId = role.Code,
-            Message = $"Updated permissions for role '{role.Code}' (+{added.Count} / -{removed.Count}).",
+            Message = departmentCode == null
+                ? $"Updated permissions for role '{role.Code}' (+{added.Count} / -{removed.Count})."
+                : $"Updated permissions for role '{role.Code}' in department '{departmentCode}' (+{added.Count} / -{removed.Count}).",
             Status = "success",
             OldValue = new { permissions = existingByCode.Keys.OrderBy(c => c).ToList() },
             NewValue = new { permissions = response.Permissions },
-            Metadata = new { added, removed, roleGroupId },
+            Metadata = new { added, removed, roleGroupId, departmentCode },
         });
 
         await notifications.CreateForAdminsAsync(
             module: "rbac",
             title: "rbac.notification.role-permissions-updated.title",
             body: role.Code,
-            linkUrl: $"/admin/roles/{role.Id}");
+            linkUrl: departmentCode == null
+                ? $"/admin/roles/{role.Id}"
+                : $"/admin/roles/{role.Id}?department={Uri.EscapeDataString(departmentCode)}");
 
         return RoleWriteResult<RolePermissionsResponse>.Ok(response);
     }
@@ -422,6 +440,12 @@ public sealed class RoleService(
         var role = await db.Roles.FirstOrDefaultAsync(item => item.Id == id, ct);
         if (role == null) return RoleWriteResult<RoleResponse>.NotFound();
         if (role.IsSystem) return RoleWriteResult<RoleResponse>.SystemRole();
+        // A department head's department comes from the user, not the role. Moving the role
+        // into one group would re-file every department head under that group.
+        if (role.GrantsByDepartment)
+            return RoleWriteResult<RoleResponse>.Invalid(
+                "This role keeps one permission set per department and cannot join a role group.",
+                ErrorRoleGroupByDepartment);
         if (req.RoleGroupId.HasValue)
         {
             var exists = await db.RoleGroups.AsNoTracking()

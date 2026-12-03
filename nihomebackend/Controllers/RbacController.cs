@@ -203,6 +203,7 @@ public class RbacController(
         RoleWriteStatus.InvalidRequest => BadRequest(new
         {
             error = "invalid_request",
+            code = result.ErrorCode,
             message = result.Error,
         }),
         RoleWriteStatus.Conflict => Conflict(new
