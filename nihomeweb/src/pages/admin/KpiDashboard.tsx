@@ -143,7 +143,11 @@ const KpiDashboard = () => {
   const [month, setMonth] = useState(
     Number.isInteger(queryMonth) && queryMonth >= 1 && queryMonth <= 12 ? queryMonth : firstMonth,
   );
-  const [userId, setUserId] = useState(currentUser?.userId ?? 0);
+  // A notification link opens the person it is about; the server still checks the right to see them.
+  const queryUserId = Number(searchParams.get("userId"));
+  const [userId, setUserId] = useState(
+    Number.isInteger(queryUserId) && queryUserId > 0 ? queryUserId : (currentUser?.userId ?? 0),
+  );
   const [users, setUsers] = useState<KpiUserOptionResponse[]>([]);
   const [dashboard, setDashboard] = useState<KpiDashboardResponse | null>(null);
   const [loading, setLoading] = useState(true);
@@ -455,7 +459,7 @@ const KpiDashboard = () => {
                     return (
                       <tr key={item.id} className="border-b last:border-b-0">
                         <td className="px-3 py-3 font-medium">
-                          {t(item.nameKey)}
+                          {item.names?.[lang] ?? t(item.nameKey)}
                           <div className="mt-0.5 text-xs font-normal text-muted-foreground">
                             {item.sourceModule} · {t("kpi.weight")}{" "}
                             {number.format(item.weight * 100)}%

@@ -14,7 +14,7 @@ import { Label } from "@/components/ui/label";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { useToast } from "@/hooks/use-toast";
 import { useUiError } from "@/hooks/useUiError";
-import { TRANSLATIONS_CHANGED_EVENT, useI18n, type Lang } from "@/lib/i18n";
+import { TRANSLATIONS_CHANGED_EVENT, useI18n } from "@/lib/i18n";
 import {
   adminApi,
   type KpiConfigurationResponse,
@@ -22,9 +22,10 @@ import {
   type SaveKpiCatalogueItemRequest,
 } from "@/services/adminApi";
 
-const LANGUAGES: Lang[] = ["vi", "en", "zh", "ja"];
-
-/** Names, order and, for a new indicator, the calculation of one KPI catalogue item. */
+/**
+ * Vietnamese name, order and, for a new indicator, the calculation of one KPI catalogue item.
+ * Other languages are translated in Content translations, which keeps them when the name changes.
+ */
 export const KpiCatalogueDialog = ({
   item,
   metrics,
@@ -39,20 +40,19 @@ export const KpiCatalogueDialog = ({
   const { t } = useI18n();
   const uiError = useUiError();
   const { toast } = useToast();
-  const [names, setNames] = useState(item.names);
+  const [name, setName] = useState(item.names.vi ?? "");
   const [sortOrder, setSortOrder] = useState(String(item.sortOrder));
   const [metricCode, setMetricCode] = useState(item.metricCode ?? "");
   const [busy, setBusy] = useState(false);
   const needsMetric = item.kind === "Indicator" && !item.id;
-  const valid =
-    (names.vi ?? "").trim().length >= 2 && sortOrder.trim() !== "" && (!needsMetric || metricCode);
+  const valid = name.trim().length >= 2 && sortOrder.trim() !== "" && (!needsMetric || metricCode);
 
   const save = async () => {
     setBusy(true);
     try {
       const response = await adminApi.saveKpiCatalogueItem({
         ...item,
-        names,
+        names: { vi: name },
         sortOrder: Number(sortOrder),
         metricCode: needsMetric ? metricCode : null,
       });
@@ -100,20 +100,15 @@ export const KpiCatalogueDialog = ({
               />
             </FieldScope>
           )}
-          {LANGUAGES.map((language) => (
-            <FieldScope key={language}>
-              <Label>{t(`adminRbac.groups.language.${language}`)}</Label>
-              <Input
-                maxLength={100}
-                required={language === "vi"}
-                placeholder={language === "vi" ? undefined : names.vi}
-                value={names[language] ?? ""}
-                onChange={(event) =>
-                  setNames((current) => ({ ...current, [language]: event.target.value }))
-                }
-              />
-            </FieldScope>
-          ))}
+          <FieldScope>
+            <Label>{t("adminRbac.groups.language.vi")}</Label>
+            <Input
+              maxLength={100}
+              required
+              value={name}
+              onChange={(event) => setName(event.target.value)}
+            />
+          </FieldScope>
           <FieldScope>
             <Label>{t("adminRbac.groups.sortOrder")}</Label>
             <Input

@@ -29,6 +29,14 @@ test("KPI configuration lists the positions and refuses weights that do not add 
   await expect(
     page.getByRole("tab", { name: /Cài đặt chung|General settings|通用设置|共通設定/i }),
   ).toBeVisible();
+  // On a phone the third tab wraps onto the screen instead of running past its edge.
+  await page.setViewportSize({ width: 390, height: 844 });
+  const criteriaTab = page.getByRole("tab", {
+    name: /Tiêu chí quản lý đánh giá|Manager review criteria|主管评价标准|上長評価の基準/i,
+  });
+  const box = await criteriaTab.boundingBox();
+  expect(box && box.x >= 0 && box.x + box.width <= 390).toBeTruthy();
+  await page.setViewportSize({ width: 1280, height: 800 });
   await page
     .getByRole("main")
     .getByRole("button", { name: /^(Kinh doanh|Sales|销售|営業)/ })
@@ -128,12 +136,11 @@ test("HCNS sees which employees are ready to lock and why the others are not", a
   await expect(panel).toBeVisible();
   await expect(panel.getByText(/Hạn khóa|Lock by/i)).toBeVisible();
   await expect(panel.getByRole("table")).toBeVisible();
-  // The Development samples leave most departments without a manager review in this month.
+  // Each month still blocked lists why; which reasons depends on what the stack has done this month.
   await expect(
-    panel
-      .getByText(/Chưa có đánh giá của quản lý trực tiếp|The line manager review is missing/i)
-      .first(),
+    panel.getByText(/Sẵn sàng \d+, còn vướng [1-9]|Ready \d+, blocked [1-9]/i),
   ).toBeVisible();
+  await expect(panel.getByRole("table").getByRole("listitem").first()).toBeVisible();
   await expect(
     panel.getByRole("button", { name: /Khóa \d+ kỳ sẵn sàng|Lock \d+ ready months/i }),
   ).toBeVisible();
@@ -193,9 +200,20 @@ test("a salesperson's complaint blocks the lock until HCNS answers it", async ({
     page.getByText(/Nhân viên còn khiếu nại chưa xử lý|The employee has an open complaint/i),
   ).toBeVisible();
 
+  // The notification link opens the salesperson's month for HCNS.
+  const adminHeaders = { Authorization: `Bearer ${await loginAs(TEST_USERS.superAdmin)}` };
+  const saleId = await seededUserId(api, adminHeaders, TEST_USERS.sale);
+  const hrHeaders = { Authorization: `Bearer ${await loginAs(TEST_USERS.hr)}` };
+  await loginInBrowserAs(page, TEST_USERS.hr);
+  await page.goto(`${baseURL}/admin/kpi?year=${year}&month=${month}&userId=${saleId}`, {
+    waitUntil: "networkidle",
+  });
+  await expect(
+    page.getByText("Hợp đồng nhà xưởng Tân Phát ký ngày 28 chưa được tính.").first(),
+  ).toBeVisible();
+
   // HCNS answers it, so the month can still be locked later on this stack.
   const complaint = body.complaints.find((item: { status: string }) => item.status === "Open");
-  const hrHeaders = { Authorization: `Bearer ${await loginAs(TEST_USERS.hr)}` };
   const resolved = await api.post(`/api/kpi/complaints/${complaint.id}/resolve`, {
     headers: hrHeaders,
     data: { resolution: "Đã kiểm tra, hợp đồng được tính sau khi tính lại." },
