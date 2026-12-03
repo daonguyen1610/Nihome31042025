@@ -536,7 +536,7 @@
     },
     "SITE_COMMANDER": {
       "patterns": [
-        "dashboard.view", "construction.rfis.view", "construction.rfis.create", "operations.projects.view", "reports.projects.view",
+        "dashboard.view", "construction.rfis.view", "construction.rfis.create", "operations.projects.view", "reports.projects.view", "analytics.kpi.view",
         "construction.tasks.view",
         "construction.diary.view", "construction.diary.manage",
         "construction.punch.view", "construction.punch.manage",
@@ -550,7 +550,7 @@
     },
     "SITE_QAQC": {
       "patterns": [
-        "dashboard.view", "construction.rfis.view", "construction.rfis.create", "operations.projects.view",
+        "dashboard.view", "construction.rfis.view", "construction.rfis.create", "operations.projects.view", "analytics.kpi.view",
         "design.ifc.view", "construction.tasks.view", "construction.diary.view", "construction.diary.manage",
         "construction.punch.view", "construction.punch.manage",
         "construction.hse.view", "construction.acceptance.view", "construction.acceptance.manage",

@@ -960,6 +960,9 @@ export interface KpiSettingsResponse {
   lockDayOfMonth: number;
   autoCalculationEnabled: boolean;
   requireQuantitativeData: boolean;
+  internalRevisionReasonCodes: string[];
+  paymentRunCutoffDay: number;
+  paymentRunPayDay: number;
   rowVersion: string;
 }
 
@@ -986,7 +989,7 @@ export interface KpiManagerCriterionResponse {
   rowVersion: string;
 }
 
-export interface KpiRoleOptionResponse {
+export interface KpiOptionResponse {
   code: string;
   name: string;
   labelKey?: string | null;
@@ -996,7 +999,8 @@ export interface KpiConfigurationResponse {
   settings: KpiSettingsResponse;
   positions: KpiPositionResponse[];
   criteria: KpiManagerCriterionResponse[];
-  roles: KpiRoleOptionResponse[];
+  roles: KpiOptionResponse[];
+  revisionReasons: KpiOptionResponse[];
 }
 
 export interface UpdateKpiPositionRequest {
@@ -1036,6 +1040,7 @@ export interface KpiScoreResponse {
   nameKey: string;
   sourceModule: string;
   unit: KpiMetricUnit;
+  aggregation: "Rate" | "Average" | "Sum";
   weight: number;
   effectiveWeight?: number | null;
   targetValue?: number | null;

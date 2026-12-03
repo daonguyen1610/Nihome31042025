@@ -6139,7 +6139,18 @@ namespace nihomebackend.Migrations
                     b.Property<bool>("AutoCalculationEnabled")
                         .HasColumnType("bit");
 
+                    b.Property<string>("InternalRevisionReasonCodes")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
                     b.Property<int>("LockDayOfMonth")
+                        .HasColumnType("int");
+
+                    b.Property<int>("PaymentRunCutoffDay")
+                        .HasColumnType("int");
+
+                    b.Property<int>("PaymentRunPayDay")
                         .HasColumnType("int");
 
                     b.Property<int>("QuantitativeSharePercent")

@@ -23,6 +23,9 @@ public class KpiSettingsResponse
     public int LockDayOfMonth { get; set; }
     public bool AutoCalculationEnabled { get; set; }
     public bool RequireQuantitativeData { get; set; }
+    public List<string> InternalRevisionReasonCodes { get; set; } = new();
+    public int PaymentRunCutoffDay { get; set; }
+    public int PaymentRunPayDay { get; set; }
     public string RowVersion { get; set; } = string.Empty;
 }
 
@@ -72,7 +75,7 @@ public class KpiManagerCriterionResponse
     public string RowVersion { get; set; } = string.Empty;
 }
 
-public class KpiRoleOptionResponse
+public class KpiOptionResponse
 {
     public string Code { get; set; } = string.Empty;
     public string Name { get; set; } = string.Empty;
@@ -85,7 +88,9 @@ public class KpiConfigurationResponse
     public List<KpiPositionResponse> Positions { get; set; } = new();
     public List<KpiManagerCriterionResponse> Criteria { get; set; } = new();
     /// <summary>Business roles that can be mapped to a position or chosen as evaluator.</summary>
-    public List<KpiRoleOptionResponse> Roles { get; set; } = new();
+    public List<KpiOptionResponse> Roles { get; set; } = new();
+    /// <summary>Drawing revision reasons of the master data.</summary>
+    public List<KpiOptionResponse> RevisionReasons { get; set; } = new();
 }
 
 public class KpiScoreResponse
@@ -96,6 +101,8 @@ public class KpiScoreResponse
     public string NameKey { get; set; } = string.Empty;
     public string SourceModule { get; set; } = string.Empty;
     public string Unit { get; set; } = string.Empty;
+    /// <summary>How the evidence records become the value: Rate, Average or Sum.</summary>
+    public string Aggregation { get; set; } = string.Empty;
     public decimal Weight { get; set; }
     /// <summary>Share of the quantitative score after indicators without data gave their weight away.</summary>
     public decimal? EffectiveWeight { get; set; }

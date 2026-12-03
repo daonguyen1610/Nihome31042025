@@ -46,7 +46,7 @@ public class KpiControllerTests : IntegrationTestBase
         conversion.GetProperty("denominator").GetDecimal().Should().Be(2m);
         // Seeded targets are empty: the value is measured but not scored until the administrator sets one.
         conversion.GetProperty("status").GetString().Should().Be("MissingConfiguration");
-        conversion.GetProperty("evidenceJson").GetString().Should().Contain("RecordIds").And.Contain("TARGET_REQUIRED");
+        conversion.GetProperty("evidenceJson").GetString().Should().Contain("Records").And.Contain("TARGET_REQUIRED");
         Score(firstDashboard, "SALES_REVENUE").GetProperty("status").GetString().Should().Be("MissingConfiguration");
         firstDashboard.GetProperty("lockBlockers").EnumerateArray().Select(item => item.GetString())
             .Should().Contain("KPI_LOCK_MISSING_CONFIGURATION");
@@ -119,7 +119,7 @@ public class KpiControllerTests : IntegrationTestBase
                     InvitationReceivedByUserId = tenderUserId,
                     PreparerUserId = tenderUserId,
                     Status = TenderStatus.Won,
-                    ClosedAt = new DateTime(2026, 7, 2, 0, 0, 0, DateTimeKind.Utc),
+                    ClosedAt = new DateTime(2026, 8, 25, 0, 0, 0, DateTimeKind.Utc),
                 };
                 db.Tenders.Add(tender);
                 await db.SaveChangesAsync();
@@ -284,6 +284,18 @@ public class KpiControllerTests : IntegrationTestBase
                 db.WarehouseIssues.Add(new WarehouseIssue
                 {
                     OperationalProjectId = project.Id,
+                    Code = "WI-KPI-0",
+                    ResponsibleSiteUserId = pmUserId,
+                    IssuedByUserId = procurementUserId,
+                    IssuedAt = new DateTime(2026, 7, 28, 0, 0, 0, DateTimeKind.Utc),
+                    PostedAt = new DateTime(2026, 7, 28, 1, 0, 0, DateTimeKind.Utc),
+                    PostedByUserId = procurementUserId,
+                    Status = WarehouseLedgerStatus.Posted,
+                    Lines = [new WarehouseIssueLine { ProjectBoqLineId = boq.Lines[0].Id, IssuedQuantity = 60m }],
+                });
+                db.WarehouseIssues.Add(new WarehouseIssue
+                {
+                    OperationalProjectId = project.Id,
                     Code = "WI-KPI-1",
                     ResponsibleSiteUserId = siteCommanderUserId,
                     IssuedByUserId = procurementUserId,
@@ -291,7 +303,7 @@ public class KpiControllerTests : IntegrationTestBase
                     PostedAt = new DateTime(2026, 8, 8, 1, 0, 0, DateTimeKind.Utc),
                     PostedByUserId = procurementUserId,
                     Status = WarehouseLedgerStatus.Posted,
-                    Lines = [new WarehouseIssueLine { ProjectBoqLineId = boq.Lines[0].Id, IssuedQuantity = 110m }],
+                    Lines = [new WarehouseIssueLine { ProjectBoqLineId = boq.Lines[0].Id, IssuedQuantity = 60m }],
                 });
                 db.VendorRatings.Add(new VendorRating
                 {
@@ -315,7 +327,7 @@ public class KpiControllerTests : IntegrationTestBase
                     ["PROCUREMENT_COST"] = 10m,
                     ["PROCUREMENT_ON_TIME"] = 48m,
                     ["PROCUREMENT_VENDOR_RATING"] = 80m,
-                    ["SITE_MATERIAL_WASTE"] = 10m,
+                    ["SITE_MATERIAL_WASTE"] = 20m,
                     ["TENDER_ESTIMATE_ACCURACY"] = 100m,
                 };
                 foreach (var definition in await db.KpiDefinitions.Where(item => targets.Keys.Contains(item.Code)).ToListAsync())
@@ -336,7 +348,8 @@ public class KpiControllerTests : IntegrationTestBase
             siteResponse.EnsureSuccessStatusCode();
             var site = await ReadJsonAsync(siteResponse);
             var wasteScore = site.GetProperty("scores").EnumerateArray().Single(item => item.GetProperty("code").GetString() == "SITE_MATERIAL_WASTE");
-            wasteScore.GetProperty("rawValue").GetDecimal().Should().Be(10m);
+            // 60 in July and 60 in August against an allowance of 100 for the whole project.
+            wasteScore.GetProperty("rawValue").GetDecimal().Should().Be(20m);
             wasteScore.GetProperty("score").GetDecimal().Should().Be(100m);
 
             using var tenderResponse = await SendWithIdempotencyAsync(HttpMethod.Post, "/api/kpi/calculate", new { year = 2026, month = 8, userId = users.tenderUserId });
@@ -346,7 +359,8 @@ public class KpiControllerTests : IntegrationTestBase
             accuracy.GetProperty("score").GetDecimal().Should().Be(100m);
             var winRate = tenderDashboard.GetProperty("scores").EnumerateArray()
                 .Single(item => item.GetProperty("code").GetString() == "TENDER_WIN_RATE");
-            winRate.GetProperty("rawValue").GetDecimal().Should().Be(50m);
+            // One won, one still waiting for a result: the undecided one is not a loss.
+            winRate.GetProperty("rawValue").GetDecimal().Should().Be(100m);
         }
         await ValidateProcurementAndMaterialMetricsAsync();
         (await WithDbAsync(db => db.Notifications.CountAsync(item =>
@@ -476,9 +490,14 @@ public class KpiControllerTests : IntegrationTestBase
             db.DesignSchedulePhases.Add(phase);
             await db.SaveChangesAsync();
             db.DesignScheduleTasks.Add(new DesignScheduleTask { OperationalProjectId = project.Id, DesignProjectId = designProject.Id, PhaseId = phase.Id, Code = "KPI-DES-1", Name = "Issue drawing", DepartmentCode = "design", AssigneeMemberId = designMember.Id, PlannedStart = new DateOnly(2026, 8, 1), PlannedEnd = new DateOnly(2026, 8, 15), ActualStart = new DateOnly(2026, 8, 1), ActualEnd = new DateOnly(2026, 8, 14), Status = DesignScheduleStatus.Completed, Weight = 100, CreatedByUserId = pmUserId, UpdatedByUserId = pmUserId });
-            db.BasicDesignDocs.Add(new BasicDesignDoc { DesignProjectId = designProject.Id, DisciplineCode = "architecture", DocumentCode = "KPI-BD-1", Title = "First pass", OwnerUserId = designUserId, Status = BasicDesignDocStatus.InternallyApproved, CreatedAt = new DateTime(2026, 8, 1, 0, 0, 0, DateTimeKind.Utc), UpdatedAt = new DateTime(2026, 8, 18, 0, 0, 0, DateTimeKind.Utc) });
+            var basicDoc = new BasicDesignDoc { DesignProjectId = designProject.Id, DisciplineCode = "architecture", DocumentCode = "KPI-BD-1", Title = "First pass", OwnerUserId = designUserId, Status = BasicDesignDocStatus.InternallyApproved, CreatedAt = new DateTime(2026, 8, 1, 0, 0, 0, DateTimeKind.Utc), UpdatedAt = new DateTime(2026, 8, 18, 0, 0, 0, DateTimeKind.Utc) };
+            db.BasicDesignDocs.Add(basicDoc);
+            await db.SaveChangesAsync();
             db.ConstructionTasks.Add(new ConstructionTask { DesignProjectId = designProject.Id, TaskCode = "KPI-SITE-1", Name = "Site work", PlannedStart = new DateOnly(2026, 8, 1), PlannedEnd = new DateOnly(2026, 8, 10), ActualStart = new DateOnly(2026, 8, 1), ActualEnd = new DateOnly(2026, 8, 11), OwnerUserId = pmUserId, Status = ConstructionTaskStatus.Completed, ProgressPercent = 100 });
-            db.PunchItems.Add(new PunchItem { DesignProjectId = designProject.Id, PunchCode = "KPI-P-1", Title = "Design error", RootCause = PunchRootCause.Design, ResponsibleDesignUserId = designUserId, RootCauseConfirmedAt = new DateTime(2026, 8, 21, 0, 0, 0, DateTimeKind.Utc), RootCauseConfirmedByUserId = pmUserId, Status = PunchStatus.Verified, VerifiedAt = new DateTime(2026, 8, 21, 0, 0, 0, DateTimeKind.Utc), VerifiedByUserId = pmUserId });
+            db.CmProgressSnapshots.Add(new CmProgressSnapshot { OperationalProjectId = project.Id, Baseline = new CmScheduleBaseline { OperationalProjectId = project.Id }, AsOfDate = new DateOnly(2026, 8, 28), PlanPercent = 60m, ActualPercent = 50m });
+            // The customer changed the brief: not the designer's error.
+            db.DrawingRevisions.Add(new DrawingRevision { TargetType = DrawingRevisionTargetType.BasicDesignDoc, TargetId = basicDoc.Id, RevisionNumber = 1, ReasonCode = "client-request", Note = "Khách đổi mặt bằng tầng 2", CreatedByUserId = pmUserId });
+            db.PunchItems.Add(new PunchItem { CreatedAt = new DateTime(2026, 8, 16, 0, 0, 0, DateTimeKind.Utc), DesignProjectId = designProject.Id, PunchCode = "KPI-P-1", Title = "Design error", RootCause = PunchRootCause.Design, ResponsibleDesignUserId = designUserId, RootCauseConfirmedAt = new DateTime(2026, 8, 21, 0, 0, 0, DateTimeKind.Utc), RootCauseConfirmedByUserId = pmUserId, Status = PunchStatus.Verified, VerifiedAt = new DateTime(2026, 8, 21, 0, 0, 0, DateTimeKind.Utc), VerifiedByUserId = pmUserId });
             db.AcceptanceRecords.Add(new AcceptanceRecord { DesignProjectId = designProject.Id, AcceptanceCode = "KPI-ACC-1", Title = "First acceptance", AcceptanceDate = new DateOnly(2026, 8, 20), Status = AcceptanceStatus.Approved, ApprovedAt = new DateTime(2026, 8, 20, 0, 0, 0, DateTimeKind.Utc), CreatedByUserId = qaqcUserId, RevisionCount = 0 });
             var targets = new Dictionary<string, decimal>
             {
@@ -486,6 +505,7 @@ public class KpiControllerTests : IntegrationTestBase
                 ["DESIGN_FIRST_PASS"] = 100m,
                 ["DESIGN_SITE_ERRORS"] = 1m,
                 ["SITE_PROGRESS"] = 10m,
+                ["PM_PUNCH_CLOSE_DAYS"] = 5m,
                 ["SITE_FIRST_ACCEPTANCE"] = 100m,
             };
             foreach (var definition in await db.KpiDefinitions.Where(item => targets.Keys.Contains(item.Code)).ToListAsync())
@@ -506,11 +526,14 @@ public class KpiControllerTests : IntegrationTestBase
         using var siteResponse = await SendWithIdempotencyAsync(HttpMethod.Post, "/api/kpi/calculate", new { year = 2026, month = 8, userId = users.pmUserId });
         siteResponse.EnsureSuccessStatusCode();
         var site = await ReadJsonAsync(siteResponse);
+        // S-curve: planned 60%, actual 50%.
+        Score(site, "SITE_PROGRESS").GetProperty("rawValue").GetDecimal().Should().Be(10m);
         Score(site, "SITE_PROGRESS").GetProperty("score").GetDecimal().Should().Be(100m);
-        // Sources not built yet stay visible and their weight goes to the indicators that have data.
+        Score(site, "PM_PUNCH_CLOSE_DAYS").GetProperty("rawValue").GetDecimal().Should().Be(5m);
+        // Indicators without a source stay visible and their weight goes to the indicators that have data.
         Score(site, "PM_COST_VS_BUDGET").GetProperty("status").GetString().Should().Be("SourceUnavailable");
-        Score(site, "PM_PUNCH_CLOSE_DAYS").GetProperty("status").GetString().Should().Be("SourceUnavailable");
-        Score(site, "SITE_PROGRESS").GetProperty("effectiveWeight").GetDecimal().Should().Be(1m);
+        site.GetProperty("scores").EnumerateArray().Where(item => item.GetProperty("status").GetString() == "Available")
+            .Sum(item => item.GetProperty("effectiveWeight").GetDecimal()).Should().Be(1m);
         site.GetProperty("quantitativeScore").GetDecimal().Should().Be(100m);
         site.GetProperty("totalScore").ValueKind.Should().Be(JsonValueKind.Null);
 
@@ -602,12 +625,12 @@ public class KpiControllerTests : IntegrationTestBase
     }
 
     [Fact]
-    public async Task Calculate_AccountingPaymentSpeed_UsesPaidBoundaryAndAssignedAccountant()
+    public async Task Calculate_AccountingPayments_CountsRequestsPaidInTheirRun()
     {
         await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "SUPER_ADMIN"));
         var accountantUserId = await WithDbAsync(async db =>
         {
-            (await db.KpiDefinitions.SingleAsync(item => item.Code == "ACCOUNTING_PAYMENT_SPEED")).TargetValue = 36m;
+            (await db.KpiDefinitions.SingleAsync(item => item.Code == "ACCOUNTING_PAYMENT_SPEED")).TargetValue = 100m;
             var accountantId = await db.Users.Where(user => user.PhoneNumber == TestDataSeeder.BusinessRolePhonesByCode["ACCOUNTANT"])
                 .Select(user => user.Id).SingleAsync();
             var otherUserId = await db.Users.Where(user => user.PhoneNumber == TestDataSeeder.BusinessRolePhonesByCode["SALE"])
@@ -628,14 +651,17 @@ public class KpiControllerTests : IntegrationTestBase
             db.Contracts.Add(contract);
             await db.SaveChangesAsync();
             db.PaymentRequests.AddRange(
+                // Checked Thursday 30 July: in the run paid Tuesday 4 August. Paid that day.
                 PaidRequest("PAY-KPI-1", "KPI-INV-1", contract.Id, vendor.Id, accountantId,
-                    new DateTime(2026, 7, 30, 17, 0, 0, DateTimeKind.Utc), new DateTime(2026, 7, 31, 17, 0, 0, DateTimeKind.Utc)),
+                    new DateTime(2026, 7, 30, 3, 0, 0, DateTimeKind.Utc), new DateTime(2026, 8, 4, 3, 0, 0, DateTimeKind.Utc)),
+                // Checked Saturday 8 August: joins the run paid Tuesday 18 August. Paid a day late.
                 PaidRequest("PAY-KPI-2", "KPI-INV-2", contract.Id, vendor.Id, accountantId,
-                    new DateTime(2026, 8, 8, 17, 0, 0, DateTimeKind.Utc), new DateTime(2026, 8, 10, 17, 0, 0, DateTimeKind.Utc)),
+                    new DateTime(2026, 8, 8, 3, 0, 0, DateTimeKind.Utc), new DateTime(2026, 8, 19, 3, 0, 0, DateTimeKind.Utc)),
+                // Checked Saturday 29 August: due in September.
                 PaidRequest("PAY-KPI-3", "KPI-INV-3", contract.Id, vendor.Id, accountantId,
-                    new DateTime(2026, 8, 30, 17, 0, 0, DateTimeKind.Utc), new DateTime(2026, 8, 31, 17, 0, 0, DateTimeKind.Utc)),
+                    new DateTime(2026, 8, 29, 3, 0, 0, DateTimeKind.Utc), new DateTime(2026, 8, 31, 3, 0, 0, DateTimeKind.Utc)),
                 PaidRequest("PAY-KPI-4", "KPI-INV-4", contract.Id, vendor.Id, otherUserId,
-                    new DateTime(2026, 8, 1, 17, 0, 0, DateTimeKind.Utc), new DateTime(2026, 8, 11, 17, 0, 0, DateTimeKind.Utc)));
+                    new DateTime(2026, 8, 3, 3, 0, 0, DateTimeKind.Utc), new DateTime(2026, 8, 11, 3, 0, 0, DateTimeKind.Utc)));
             await db.SaveChangesAsync();
             return accountantId;
         });
@@ -646,8 +672,8 @@ public class KpiControllerTests : IntegrationTestBase
         var score = (await ReadJsonAsync(response)).GetProperty("scores").EnumerateArray()
             .Single(item => item.GetProperty("code").GetString() == "ACCOUNTING_PAYMENT_SPEED");
         score.GetProperty("status").GetString().Should().Be("Available");
-        score.GetProperty("rawValue").GetDecimal().Should().Be(36m);
-        score.GetProperty("score").GetDecimal().Should().Be(100m);
+        score.GetProperty("rawValue").GetDecimal().Should().Be(50m);
+        score.GetProperty("score").GetDecimal().Should().Be(50m);
     }
 
     [Fact]
@@ -839,11 +865,21 @@ public class KpiControllerTests : IntegrationTestBase
             };
             db.Vendors.Add(vendor);
             await db.SaveChangesAsync();
+            var closedAt = new DateTime(2026, 8, 20, 1, 0, 0, DateTimeKind.Utc);
+            var won = new Opportunity { Name = "Nhà xưởng Tân Phát giai đoạn 2", CustomerId = customer.Id, OwnerUserId = saleUserId, Stage = OpportunityStage.Won, ClosedAt = closedAt };
+            db.Opportunities.AddRange(won,
+                new Opportunity { Name = "Showroom Minh Long", CustomerId = customer.Id, OwnerUserId = saleUserId, Stage = OpportunityStage.Lost, ClosedAt = closedAt },
+                new Opportunity { Name = "Văn phòng Hòa Bình", CustomerId = customer.Id, OwnerUserId = saleUserId, Stage = OpportunityStage.Negotiation });
+            await db.SaveChangesAsync();
+            var contractOwnerId = await db.Users.Where(user => user.PhoneNumber == TestDataSeeder.BusinessRolePhonesByCode["PM"])
+                .Select(user => user.Id).SingleAsync();
+            // Revenue belongs to the salesperson of the opportunity, not to whoever manages the contract.
             db.Contracts.AddRange(new Contract
             {
                 ContractNumber = $"HD-KPI-{Guid.NewGuid():N}"[..30],
                 CustomerId = customer.Id,
-                OwnerUserId = saleUserId,
+                OwnerUserId = contractOwnerId,
+                OpportunityId = won.Id,
                 Direction = ContractDirection.Upstream,
                 Type = ContractType.Design,
                 Status = ContractStatus.Signed,

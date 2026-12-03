@@ -2,7 +2,7 @@
   "_comment": "CHỈ DÙNG CHO MÔI TRƯỜNG DEVELOPMENT. Mục tiêu mẫu để màn hình KPI có số liệu khi chạy thử; BGĐ chưa chốt các giá trị này và môi trường thật không nạp file này. Chỉ điền vào chỉ số chưa có mục tiêu và chưa ai sửa (phiên bản 1).",
   "targets": {
     "PM_COST_VS_BUDGET": { "target": 100, "zeroScoreValue": 120 },
-    "SITE_PROGRESS": { "target": 10, "zeroScoreValue": 30 },
+    "SITE_PROGRESS": { "target": 5, "zeroScoreValue": 20 },
     "PM_PUNCH_CLOSE_DAYS": { "target": 7 },
     "CHT_WBS_ON_TIME": { "target": 90 },
     "SITE_MATERIAL_WASTE": { "target": 3, "zeroScoreValue": 10 },
@@ -29,7 +29,7 @@
     "LEGAL_FIRST_SUBMISSION": { "target": 80 },
     "LEGAL_ORIGINALS_SCANNED": { "target": 100 },
     "ACCOUNTING_COLLECTION": { "target": 90 },
-    "ACCOUNTING_PAYMENT_SPEED": { "target": 72 },
+    "ACCOUNTING_PAYMENT_SPEED": { "target": 95 },
     "ACCOUNTING_ACCURACY": { "target": 1, "zeroScoreValue": 5 },
     "HR_RECRUITMENT": { "target": 90 },
     "HR_KPI_LOCK_ON_TIME": { "target": 100 },

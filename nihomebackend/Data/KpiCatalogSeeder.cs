@@ -21,7 +21,8 @@ public static class KpiCatalogSeeder
         Dictionary<string, string> LegacyIndicators);
 
     internal sealed record SettingsSeed(
-        int QuantitativeSharePercent, decimal ScoreFloor, decimal ScoreCap, int LockDayOfMonth, bool AutoCalculationEnabled);
+        int QuantitativeSharePercent, decimal ScoreFloor, decimal ScoreCap, int LockDayOfMonth, bool AutoCalculationEnabled,
+        List<string> InternalRevisionReasonCodes, int PaymentRunCutoffDay, int PaymentRunPayDay);
 
     internal sealed record PositionSeed(
         string Code, int SortOrder, string EvaluatorRoleCode, List<string> Roles, List<IndicatorSeed> Indicators);
@@ -59,6 +60,9 @@ public static class KpiCatalogSeeder
                 ScoreCap = catalog.Settings.ScoreCap,
                 LockDayOfMonth = catalog.Settings.LockDayOfMonth,
                 AutoCalculationEnabled = catalog.Settings.AutoCalculationEnabled,
+                InternalRevisionReasonCodes = string.Join(',', catalog.Settings.InternalRevisionReasonCodes),
+                PaymentRunCutoffDay = catalog.Settings.PaymentRunCutoffDay,
+                PaymentRunPayDay = catalog.Settings.PaymentRunPayDay,
                 UpdatedAt = now,
             });
         }

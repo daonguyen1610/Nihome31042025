@@ -31,6 +31,7 @@ import {
   type KpiConfigurationResponse,
   type KpiDefinitionResponse,
   type KpiManagerCriterionResponse,
+  type KpiOptionResponse,
   type KpiPositionResponse,
   type KpiSettingsResponse,
   type KpiTargetDirection,
@@ -117,6 +118,7 @@ const KpiConfiguration = () => {
           <TabsContent value="settings" className="mt-4">
             <SettingsTab
               settings={configuration.settings}
+              revisionReasons={configuration.revisionReasons}
               onSaved={(settings) =>
                 setConfiguration((current) => (current ? { ...current, settings } : current))
               }
@@ -155,14 +157,21 @@ const useSave = () => {
   return { busy, run };
 };
 
+/** Day numbers of the week, 0 = Sunday; 1 March 2026 is a Sunday. */
+const WEEKDAYS = [1, 2, 3, 4, 5, 6, 0];
+const weekdayName = (day: number, lang: string) =>
+  new Date(2026, 2, 1 + day).toLocaleDateString(lang, { weekday: "long" });
+
 const SettingsTab = ({
   settings,
+  revisionReasons,
   onSaved,
 }: {
   settings: KpiSettingsResponse;
+  revisionReasons: KpiOptionResponse[];
   onSaved: (settings: KpiSettingsResponse) => void;
 }) => {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const { busy, run } = useSave();
   const [draft, setDraft] = useState({
     quantitativeSharePercent: String(settings.quantitativeSharePercent),
@@ -171,9 +180,12 @@ const SettingsTab = ({
     lockDayOfMonth: String(settings.lockDayOfMonth),
     autoCalculationEnabled: settings.autoCalculationEnabled,
     requireQuantitativeData: settings.requireQuantitativeData,
+    internalRevisionReasonCodes: settings.internalRevisionReasonCodes,
+    paymentRunCutoffDay: settings.paymentRunCutoffDay,
+    paymentRunPayDay: settings.paymentRunPayDay,
   });
   const field = (
-    name: keyof Omit<typeof draft, "autoCalculationEnabled" | "requireQuantitativeData">,
+    name: "quantitativeSharePercent" | "scoreFloor" | "scoreCap" | "lockDayOfMonth",
     help: string,
   ) => (
     <FieldScope>
@@ -208,6 +220,60 @@ const SettingsTab = ({
           </div>
         </FieldScope>
       ))}
+      <div className="grid gap-4 border-t pt-4 sm:grid-cols-2">
+        {(["paymentRunCutoffDay", "paymentRunPayDay"] as const).map((name) => (
+          <FieldScope key={name}>
+            <Label>{t(`kpi.config.settings.${name}`)}</Label>
+            <Select
+              value={String(draft[name])}
+              onValueChange={(value) =>
+                setDraft((current) => ({ ...current, [name]: Number(value) }))
+              }
+            >
+              <SelectTrigger>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {WEEKDAYS.map((day) => (
+                  <SelectItem key={day} value={String(day)}>
+                    {weekdayName(day, lang)}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <p className="text-xs text-muted-foreground">{t(`kpi.config.settings.${name}Help`)}</p>
+          </FieldScope>
+        ))}
+      </div>
+      <fieldset className="space-y-2">
+        <legend className="text-sm font-medium">
+          {t("kpi.config.settings.internalRevisionReasons")}
+        </legend>
+        <p className="text-xs text-muted-foreground">
+          {t("kpi.config.settings.internalRevisionReasonsHelp")}
+        </p>
+        <div className="grid gap-2 sm:grid-cols-2">
+          {revisionReasons.map((reason) => (
+            <label key={reason.code} className="flex items-center gap-2 text-sm">
+              <Checkbox
+                checked={draft.internalRevisionReasonCodes.includes(reason.code)}
+                onCheckedChange={(checked) =>
+                  setDraft((current) => ({
+                    ...current,
+                    internalRevisionReasonCodes:
+                      checked === true
+                        ? [...current.internalRevisionReasonCodes, reason.code]
+                        : current.internalRevisionReasonCodes.filter(
+                            (code) => code !== reason.code,
+                          ),
+                  }))
+                }
+              />
+              {reason.labelKey ? t(reason.labelKey) : reason.name}
+            </label>
+          ))}
+        </div>
+      </fieldset>
       <Button
         disabled={busy}
         onClick={() =>
@@ -219,6 +285,9 @@ const SettingsTab = ({
               lockDayOfMonth: Number(draft.lockDayOfMonth),
               autoCalculationEnabled: draft.autoCalculationEnabled,
               requireQuantitativeData: draft.requireQuantitativeData,
+              internalRevisionReasonCodes: draft.internalRevisionReasonCodes,
+              paymentRunCutoffDay: draft.paymentRunCutoffDay,
+              paymentRunPayDay: draft.paymentRunPayDay,
               rowVersion: settings.rowVersion,
             });
             onSaved(response.data);
