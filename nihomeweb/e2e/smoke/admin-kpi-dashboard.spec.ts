@@ -34,12 +34,14 @@ test("KPI configuration lists the positions and refuses weights that do not add 
     .getByRole("button", { name: /^(Kinh doanh|Sales|销售|営業)/ })
     .click();
   const revenueWeight = page.getByRole("spinbutton", {
-    name: /Doanh thu hợp đồng ký mới — Trọng số \(%\)|New contract revenue — Weight \(%\)/i,
+    name: /Doanh thu hợp đồng ký mới: Trọng số \(%\)|New contract revenue: Weight \(%\)/i,
   });
   await expect(revenueWeight).toBeVisible();
   const original = await revenueWeight.inputValue();
   await revenueWeight.fill(String(Number(original) + 10));
-  await expect(page.getByText(/Tổng trọng số đang áp dụng: 110%|Active weight total: 110%/i)).toBeVisible();
+  await expect(
+    page.getByText(/Tổng trọng số đang áp dụng: 110%|Active weight total: 110%/i),
+  ).toBeVisible();
 
   const refused = page.waitForResponse(
     (response) =>
@@ -84,9 +86,13 @@ test("the head of Kinh doanh scores a salesperson and the total combines both pa
 
   await loginInBrowserAs(page, TEST_USERS.salesManager);
   await page.goto(`${baseURL}/admin/kpi?year=${year}&month=${month}`, { waitUntil: "networkidle" });
-  await page.getByRole("combobox", { name: /Chọn người|Select person|选择人员|担当者を選択/i }).click();
+  await page
+    .getByRole("combobox", { name: /Chọn người|Select person|选择人员|担当者を選択/i })
+    .click();
   await page.getByRole("option", { name: /Nguyễn Minh Anh/ }).click();
-  await expect(page.getByRole("heading", { name: /Quản lý trực tiếp đánh giá|Line manager review/i })).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: /Quản lý trực tiếp đánh giá|Line manager review/i }),
+  ).toBeVisible();
 
   const criteria = page.getByRole("spinbutton", { name: /\(\d+%\)$/ });
   await expect(criteria).toHaveCount(5);
@@ -100,7 +106,9 @@ test("the head of Kinh doanh scores a salesperson and the total combines both pa
   await page.getByRole("button", { name: /Lưu đánh giá|Save review|保存评价|評価を保存/i }).click();
   const body = await (await saved).json();
   expect(body.managerScore).toBe(80);
-  await expect(page.getByText(/Đã lưu đánh giá của quản lý|Manager review saved/i).first()).toBeVisible();
+  await expect(
+    page.getByText(/Đã lưu đánh giá của quản lý|Manager review saved/i).first(),
+  ).toBeVisible();
   await expect(page.getByText(/Quản lý đánh giá \(30%\)|Manager review \(30%\)/i)).toBeVisible();
   if (body.quantitativeScore != null) {
     expect(body.totalScore).toBeCloseTo(body.quantitativeScore * 0.7 + 80 * 0.3, 1);
@@ -122,7 +130,9 @@ test("HCNS sees which employees are ready to lock and why the others are not", a
   await expect(panel.getByRole("table")).toBeVisible();
   // The Development samples leave most departments without a manager review in this month.
   await expect(
-    panel.getByText(/Chưa có đánh giá của quản lý trực tiếp|The line manager review is missing/i).first(),
+    panel
+      .getByText(/Chưa có đánh giá của quản lý trực tiếp|The line manager review is missing/i)
+      .first(),
   ).toBeVisible();
   await expect(
     panel.getByRole("button", { name: /Khóa \d+ kỳ sẵn sàng|Lock \d+ ready months/i }),
@@ -140,7 +150,9 @@ test("a salesperson sees only their own KPI, without configuration or the lock p
   await expect(
     page.getByRole("heading", { name: /Đánh giá KPI|KPI performance|KPI 绩效|KPI評価/i }),
   ).toBeVisible();
-  await expect(page.getByRole("combobox", { name: /Chọn người|Select person|选择人员|担当者を選択/i })).toBeHidden();
+  await expect(
+    page.getByRole("combobox", { name: /Chọn người|Select person|选择人员|担当者を選択/i }),
+  ).toBeHidden();
   await expect(page.getByRole("region", { name: /Khóa kỳ KPI tháng|Lock KPI for/i })).toBeHidden();
 
   await page.goto(`${baseURL}/admin/kpi/configuration`, { waitUntil: "networkidle" });

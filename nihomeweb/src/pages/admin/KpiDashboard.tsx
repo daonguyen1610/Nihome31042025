@@ -761,7 +761,7 @@ const KpiUsageGuide = () => {
               </div>
             ))}
           </div>
-          <div className="mt-4 grid gap-3 border-t border-border pt-4 md:grid-cols-2 xl:grid-cols-5">
+          <div className="mt-4 grid gap-3 border-t border-border pt-4 md:grid-cols-2 xl:grid-cols-3">
             {SCORE_STATUSES.map((status) => {
               const StatusIcon = statusIcons[status];
               return (
