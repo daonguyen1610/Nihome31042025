@@ -163,6 +163,16 @@ public class KpiController(
             return Ok(result);
         });
 
+    [HttpGet("exclusions/{id:int}")]
+    [RequirePermission("analytics.kpi", "exclusions.approve")]
+    public async Task<ActionResult<KpiExclusionDecisionResponse>> GetExclusion(int id, CancellationToken ct) =>
+        await Run(async () =>
+        {
+            var userId = GetUserId();
+            if (userId is null) return Unauthorized();
+            return Ok(await service.GetExclusionAsync(id, userId.Value, ct));
+        });
+
     [HttpPost("exclusions/{id:int}/decide")]
     [RequirePermission("analytics.kpi", "exclusions.approve")]
     public async Task<ActionResult<KpiDashboardResponse?>> DecideExclusion(

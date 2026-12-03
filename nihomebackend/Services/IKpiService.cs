@@ -28,6 +28,7 @@ public interface IKpiService
     Task RunDailyAsync(CancellationToken ct = default);
     Task<KpiDashboardResponse?> GetDashboardAsync(int year, int month, int userId, int callerUserId, CancellationToken ct = default);
     Task<KpiDashboardResponse> RequestExclusionAsync(int year, int month, RequestKpiExclusionRequest request, int callerUserId, CancellationToken ct = default);
+    Task<KpiExclusionDecisionResponse> GetExclusionAsync(int id, int callerUserId, CancellationToken ct = default);
     Task<KpiDashboardResponse?> DecideExclusionAsync(int id, DecideKpiExclusionRequest request, int callerUserId, CancellationToken ct = default);
     Task<KpiDashboardResponse> FileComplaintAsync(int year, int month, FileKpiComplaintRequest request, int callerUserId, CancellationToken ct = default);
     Task<KpiDashboardResponse> ResolveComplaintAsync(int id, ResolveKpiComplaintRequest request, int callerUserId, CancellationToken ct = default);

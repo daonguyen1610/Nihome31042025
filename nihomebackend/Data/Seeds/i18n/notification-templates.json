@@ -240,6 +240,22 @@
     "ja": "異議が処理されるまでこのKPI月はロックできません。KPIを開いて確認・回答してください。"
   },
   {
+    "key": "notification.kpi.exclusion.requested.title",
+    "category": "notification",
+    "vi": "Đề nghị loại trừ {{record}} khỏi KPI tháng {{period}} của {{name}}",
+    "en": "Request to leave {{record}} out of {{name}}'s KPI for {{period}}",
+    "zh": "申请将 {{record}} 排除出 {{name}} 的 {{period}} KPI",
+    "ja": "{{name}} の {{period}} のKPIから {{record}} を除外する申請"
+  },
+  {
+    "key": "notification.kpi.exclusion.requested.body",
+    "category": "notification",
+    "vi": "Kỳ KPI này không khóa được cho đến khi đề nghị được duyệt hoặc từ chối. Mở để xem và quyết định.",
+    "en": "This KPI month cannot be locked until the request is approved or rejected. Open it to review and decide.",
+    "zh": "申请被批准或拒绝前无法锁定该KPI月份。请打开查看并决定。",
+    "ja": "申請が承認または却下されるまでこのKPI月はロックできません。開いて確認し、判断してください。"
+  },
+  {
     "key": "notification.procurement.boq.submitted.title",
     "category": "notification",
     "vi": "BOQ {{revision}} chờ phê duyệt",

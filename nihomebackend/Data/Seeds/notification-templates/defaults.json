@@ -117,6 +117,12 @@
       "adminDescription": "Người chấm KPI và người khóa kỳ được báo khi nhân viên gửi khiếu nại về KPI tháng."
     },
     {
+      "code": "kpi.exclusion.requested",
+      "module": "analytics.kpi",
+      "channel": "InApp",
+      "adminDescription": "BGĐ và PM của dự án có bản ghi được báo khi có đề nghị loại trừ bản ghi khỏi KPI."
+    },
+    {
       "code": "procurement.boq.submitted",
       "module": "procurement.boq",
       "channel": "InApp",
