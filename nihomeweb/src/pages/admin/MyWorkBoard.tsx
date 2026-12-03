@@ -32,7 +32,8 @@ function columnOf(item: MyWorkItem): Column {
  * design tasks are updated in their dossier, and a confirmed task is closed.
  */
 function targetsOf(item: MyWorkItem): Column[] {
-  if (item.source !== "WorkTask" || item.status === "Verified") return [];
+  if (item.source !== "WorkTask" || item.status === "Verified" || item.relation === "Related")
+    return [];
   const targets: Column[] = item.requiresVerification
     ? ["doing", "review", "done"]
     : ["doing", "done"];

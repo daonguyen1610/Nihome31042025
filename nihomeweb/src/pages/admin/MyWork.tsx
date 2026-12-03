@@ -26,7 +26,7 @@ import {
 import MyWorkBoard from "./MyWorkBoard";
 
 type Period = "day" | "week" | "month" | "year";
-type Relation = "all" | "Assigned" | "Created";
+type Relation = "all" | "Assigned" | "Created" | "Related";
 
 const iso = (date: Date) => date.toISOString().slice(0, 10);
 
@@ -130,6 +130,11 @@ function ApprovalRow({ item }: { item: PendingApprovalItem }) {
           {item.submittedByName && (
             <span>{t("myWork.approvals.submittedBy", { name: item.submittedByName })}</span>
           )}
+          {item.onBehalfOfUserName && (
+            <span className="font-medium text-foreground">
+              {t("delegation.onBehalfOf", { name: item.onBehalfOfUserName })}
+            </span>
+          )}
           {item.submittedAt && (
             <span>{t("myWork.approvals.since", { date: formatDate(item.submittedAt, lang) })}</span>
           )}
@@ -193,6 +198,9 @@ function WorkRow({ item }: { item: MyWorkItem }) {
           <Badge variant="outline">{item.code}</Badge>
           <span className="font-medium">{item.title}</span>
           {item.isPriority && <Badge variant="destructive">{t("myWork.priorityBadge")}</Badge>}
+          {item.relation === "Related" && (
+            <Badge variant="secondary">{t("myWork.relatedBadge")}</Badge>
+          )}
           {item.isOverdue && (
             <Badge className="border-transparent bg-warning-soft text-warning-strong">
               {t("myWork.overdueDays", { days: item.overdueDays ?? 0 })}
@@ -215,7 +223,7 @@ function WorkRow({ item }: { item: MyWorkItem }) {
               {t("myWork.due", { date: formatDate(item.plannedEnd, lang, { timeZone: "UTC" }) })}
             </span>
           )}
-          {item.relation === "Created" && (
+          {item.relation !== "Assigned" && (
             <span>{t("myWork.assignedTo", { name: item.assigneeName ?? "" })}</span>
           )}
         </div>
@@ -350,11 +358,15 @@ export default function MyWork() {
                   <SelectItem value="all">{t("myWork.relation.all")}</SelectItem>
                   <SelectItem value="Assigned">{t("myWork.relation.Assigned")}</SelectItem>
                   <SelectItem value="Created">{t("myWork.relation.Created")}</SelectItem>
+                  <SelectItem value="Related">{t("myWork.relation.Related")}</SelectItem>
                 </SelectContent>
               </Select>
             </div>
             <Button asChild variant="outline">
               <Link to="/admin/daily-reports">{t("myWork.openDailyReport")}</Link>
+            </Button>
+            <Button asChild variant="outline">
+              <Link to="/admin/approval-delegations">{t("delegation.open")}</Link>
             </Button>
           </div>
         </div>

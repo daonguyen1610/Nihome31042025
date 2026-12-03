@@ -191,6 +191,24 @@
       "adminDescription": "Người theo dõi được thông báo khi được CC vào đầu việc."
     },
     {
+      "code": "work-task.related-status-changed",
+      "module": "work.packages",
+      "channel": "InApp",
+      "adminDescription": "Người được CC và người làm việc nối trước, nối sau nhận thông báo khi đầu việc đổi trạng thái."
+    },
+    {
+      "code": "approval-delegation.created",
+      "module": "work.packages",
+      "channel": "InApp",
+      "adminDescription": "Người nhận ủy quyền duyệt được báo khi có ủy quyền mới cho mình."
+    },
+    {
+      "code": "approval-delegation.revoked",
+      "module": "work.packages",
+      "channel": "InApp",
+      "adminDescription": "Người nhận ủy quyền duyệt được báo khi ủy quyền bị thu hồi."
+    },
+    {
       "code": "work-task.awaiting-verification",
       "module": "work.packages",
       "channel": "InApp",

@@ -23,6 +23,8 @@ export const TEST_USERS = {
   mepEngineer: { phoneNumber: "0911000013", password: "Admin@123", role: "MEP_ENGINEER" },
   structuralEngineer: { phoneNumber: "0911000014", password: "Admin@123", role: "STRUCT_ENGINEER" },
   pm: { phoneNumber: "0911000005", password: "Admin@123", role: "PM" },
+  // A second PM who approves for the first one while that PM is away (Ủy quyền duyệt).
+  pm2: { phoneNumber: "0911000027", password: "Admin@123", role: "PM" },
   siteCommander: { phoneNumber: "0911000019", password: "Admin@123", role: "SITE_COMMANDER" },
   siteQaQc: { phoneNumber: "0911000020", password: "Admin@123", role: "SITE_QAQC" },
   legalOfficer: { phoneNumber: "0911000015", password: "Admin@123", role: "LEGAL_OFFICER" },

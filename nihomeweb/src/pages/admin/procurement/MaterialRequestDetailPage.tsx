@@ -305,13 +305,27 @@ const MaterialRequestDetailPage = () => {
     }
     void runAction(
       () =>
-        adminApi.decideMaterialRequest(
-          projectId,
-          request.id,
-          decision.approved,
-          request.rowVersion,
-          reason.trim() || undefined,
-        ),
+        adminApi
+          .decideMaterialRequest(
+            projectId,
+            request.id,
+            decision.approved,
+            request.rowVersion,
+            reason.trim() || undefined,
+          )
+          .then((response) =>
+            // The decision response has no history names; a delegate's own decision is known here.
+            request.decideOnBehalfOfName
+              ? {
+                  ...response,
+                  data: {
+                    ...response.data,
+                    decidedByDelegateName: currentUser?.fullName ?? null,
+                    decidedOnBehalfOfName: request.decideOnBehalfOfName,
+                  },
+                }
+              : response,
+          ),
       decision.approved ? "procurement.success.approved" : "procurement.success.rejected",
     );
   };
@@ -351,6 +365,14 @@ const MaterialRequestDetailPage = () => {
     canManage && request.status === "Draft" && currentUser?.userId === request.siteRequesterUserId;
   const submittable = editable;
   const cancellable = canManage && !["Fulfilled", "Rejected", "Cancelled"].includes(request.status);
+  // A delegate's decision reads "<delegate> duyệt thay <delegator>".
+  const decider = (name?: string | null) =>
+    request.decidedByDelegateName
+      ? t("delegation.decidedOnBehalf", {
+          delegate: request.decidedByDelegateName,
+          delegator: request.decidedOnBehalfOfName ?? name ?? "",
+        })
+      : name;
   const lifecycle = [
     {
       label: t("procurement.request.history.created"),
@@ -365,12 +387,12 @@ const MaterialRequestDetailPage = () => {
     {
       label: t("procurement.request.history.approved"),
       value: request.approvedAt,
-      actor: request.approvedByName,
+      actor: decider(request.approvedByName),
     },
     {
       label: t("procurement.request.history.rejected"),
       value: request.rejectedAt,
-      actor: request.rejectedByName,
+      actor: decider(request.rejectedByName),
     },
     { label: t("procurement.request.history.fulfilled"), value: request.fulfilledAt, actor: null },
     { label: t("procurement.status.Cancelled"), value: request.cancelledAt, actor: null },
@@ -429,6 +451,11 @@ const MaterialRequestDetailPage = () => {
             )}
             {canApprove && request.canDecide && request.status === "Submitted" && (
               <>
+                {request.decideOnBehalfOfName && (
+                  <Badge variant="outline" className="self-center">
+                    {t("delegation.onBehalfOf", { name: request.decideOnBehalfOfName })}
+                  </Badge>
+                )}
                 <Button
                   onClick={() => {
                     setReason("");
