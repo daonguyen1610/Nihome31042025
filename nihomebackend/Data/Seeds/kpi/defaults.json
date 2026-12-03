@@ -1,0 +1,150 @@
+{
+  "_comment": "KPI 11 vị trí theo PRD v2 mục 6 và QT-11. Nạp ở mọi môi trường, chỉ thêm dòng còn thiếu theo mã; không ghi đè chỗ Admin đã sửa. Mục tiêu để trống vì BGĐ chưa chốt (PRD v2 mục 11).",
+  "settings": {
+    "quantitativeSharePercent": 70,
+    "scoreFloor": 0,
+    "scoreCap": 120,
+    "lockDayOfMonth": 5,
+    "autoCalculationEnabled": false
+  },
+  "positions": [
+    {
+      "code": "PM",
+      "sortOrder": 10,
+      "evaluatorRoleCode": "DEPT_HEAD",
+      "roles": ["PM"],
+      "indicators": [
+        { "code": "PM_COST_VS_BUDGET", "metric": "PmActualCostToBudgetRate", "sourceModule": "M6", "weight": 0.40, "direction": "LowerIsBetter" },
+        { "code": "SITE_PROGRESS", "metric": "SiteProgressVariance", "sourceModule": "M4", "weight": 0.30, "direction": "LowerIsBetter" },
+        { "code": "PM_PUNCH_CLOSE_DAYS", "metric": "PunchAverageCloseDays", "sourceModule": "M4", "weight": 0.30, "direction": "LowerIsBetter" }
+      ]
+    },
+    {
+      "code": "SITE_COMMANDER",
+      "sortOrder": 20,
+      "evaluatorRoleCode": "DEPT_HEAD",
+      "roles": ["SITE_COMMANDER"],
+      "indicators": [
+        { "code": "CHT_WBS_ON_TIME", "metric": "WbsMilestoneOnTimeRate", "sourceModule": "M4", "weight": 0.40, "direction": "HigherIsBetter" },
+        { "code": "SITE_MATERIAL_WASTE", "metric": "MaterialWasteRate", "sourceModule": "M5", "weight": 0.30, "direction": "LowerIsBetter" },
+        { "code": "CHT_HSE_COMPLIANCE", "metric": "HseComplianceRate", "sourceModule": "M4", "weight": 0.30, "direction": "HigherIsBetter" }
+      ]
+    },
+    {
+      "code": "SITE_QAQC",
+      "sortOrder": 30,
+      "evaluatorRoleCode": "DEPT_HEAD",
+      "roles": ["SITE_QAQC"],
+      "indicators": [
+        { "code": "SITE_FIRST_ACCEPTANCE", "metric": "FirstAcceptanceRate", "sourceModule": "M4", "weight": 0.40, "direction": "HigherIsBetter" },
+        { "code": "QAQC_PUNCH_DAYS", "metric": "PunchAverageResolutionDays", "sourceModule": "M4", "weight": 0.30, "direction": "LowerIsBetter" },
+        { "code": "QAQC_QUALITY_DOSSIER", "metric": "QualityDossierOnTimeRate", "sourceModule": "M4", "weight": 0.30, "direction": "HigherIsBetter" }
+      ]
+    },
+    {
+      "code": "SITE_QS",
+      "sortOrder": 40,
+      "evaluatorRoleCode": "DEPT_HEAD",
+      "roles": ["SITE_QS"],
+      "indicators": [
+        { "code": "SITEQS_OWNER_QS_ON_TIME", "metric": "OwnerQsOnTimeRate", "sourceModule": "M4", "weight": 0.40, "direction": "HigherIsBetter" },
+        { "code": "SITEQS_SUBCONTRACTOR_REVIEW", "metric": "SubcontractorQsReviewDays", "sourceModule": "M4", "weight": 0.30, "direction": "LowerIsBetter" },
+        { "code": "SITEQS_VO_APPROVAL", "metric": "VariationApprovedValueRate", "sourceModule": "M4", "weight": 0.30, "direction": "HigherIsBetter" }
+      ]
+    },
+    {
+      "code": "PROCUREMENT",
+      "sortOrder": 50,
+      "evaluatorRoleCode": "DEPT_HEAD",
+      "roles": ["PROCUREMENT"],
+      "indicators": [
+        { "code": "PROCUREMENT_COST", "metric": "ProcurementCostOptimization", "sourceModule": "M5", "weight": 0.40, "direction": "HigherIsBetter" },
+        { "code": "PROCUREMENT_ON_TIME", "metric": "ProcurementDeliveryHours", "sourceModule": "M5", "weight": 0.30, "direction": "LowerIsBetter" },
+        { "code": "PROCUREMENT_VENDOR_RATING", "metric": "VendorRating", "sourceModule": "M5", "weight": 0.30, "direction": "HigherIsBetter" }
+      ]
+    },
+    {
+      "code": "SALES",
+      "sortOrder": 60,
+      "evaluatorRoleCode": "DEPT_HEAD",
+      "roles": ["SALE"],
+      "indicators": [
+        { "code": "SALES_CONVERSION", "metric": "SalesLeadConversionRate", "sourceModule": "M1", "weight": 0.40, "direction": "HigherIsBetter" },
+        { "code": "SALES_REVENUE", "metric": "SalesNewContractRevenue", "sourceModule": "M6", "weight": 0.40, "direction": "HigherIsBetter" },
+        { "code": "SALES_FIRST_RESPONSE", "metric": "SalesFirstInteractionHours", "sourceModule": "M1", "weight": 0.20, "direction": "LowerIsBetter" }
+      ]
+    },
+    {
+      "code": "TENDERING",
+      "sortOrder": 70,
+      "evaluatorRoleCode": "DEPT_HEAD",
+      "roles": ["TENDER_QS"],
+      "indicators": [
+        { "code": "TENDER_WIN_RATE", "metric": "TenderWinRate", "sourceModule": "M1", "weight": 0.40, "direction": "HigherIsBetter" },
+        { "code": "TENDER_ON_TIME", "metric": "TenderOnTimePreparationRate", "sourceModule": "M1", "weight": 0.30, "direction": "HigherIsBetter" },
+        { "code": "TENDER_ESTIMATE_ACCURACY", "metric": "TenderEstimateAccuracy", "sourceModule": "M5", "weight": 0.30, "direction": "HigherIsBetter" }
+      ]
+    },
+    {
+      "code": "DESIGN",
+      "sortOrder": 80,
+      "evaluatorRoleCode": "DEPT_HEAD",
+      "roles": ["ARCHITECT", "STRUCT_ENGINEER", "MEP_ENGINEER"],
+      "indicators": [
+        { "code": "DESIGN_ON_TIME", "metric": "DesignReleaseOnTimeRate", "sourceModule": "M2", "weight": 0.40, "direction": "HigherIsBetter" },
+        { "code": "DESIGN_FIRST_PASS", "metric": "DesignFirstPassRate", "sourceModule": "M2", "weight": 0.30, "direction": "HigherIsBetter" },
+        { "code": "DESIGN_SITE_ERRORS", "metric": "DesignSiteErrorCount", "sourceModule": "M4", "weight": 0.30, "direction": "LowerIsBetter" }
+      ]
+    },
+    {
+      "code": "LEGAL",
+      "sortOrder": 90,
+      "evaluatorRoleCode": "DEPT_HEAD",
+      "roles": ["LEGAL_OFFICER"],
+      "indicators": [
+        { "code": "LEGAL_PERMIT_ON_TIME", "metric": "PermitOnTimeRate", "sourceModule": "M3", "weight": 0.40, "direction": "HigherIsBetter" },
+        { "code": "LEGAL_FIRST_SUBMISSION", "metric": "PermitFirstSubmissionRate", "sourceModule": "M3", "weight": 0.30, "direction": "HigherIsBetter" },
+        { "code": "LEGAL_ORIGINALS_SCANNED", "metric": "OriginalDossierScannedRate", "sourceModule": "M7", "weight": 0.30, "direction": "HigherIsBetter" }
+      ]
+    },
+    {
+      "code": "PROJECT_ACCOUNTING",
+      "sortOrder": 100,
+      "evaluatorRoleCode": "DEPT_HEAD",
+      "roles": ["ACCOUNTANT"],
+      "indicators": [
+        { "code": "ACCOUNTING_COLLECTION", "metric": "ReceivableOnTimeRate", "sourceModule": "M6", "weight": 0.40, "direction": "HigherIsBetter" },
+        { "code": "ACCOUNTING_PAYMENT_SPEED", "metric": "PartnerPaymentHours", "sourceModule": "M6", "weight": 0.30, "direction": "LowerIsBetter" },
+        { "code": "ACCOUNTING_ACCURACY", "metric": "AccountingCorrectionCount", "sourceModule": "M6", "weight": 0.30, "direction": "LowerIsBetter" }
+      ]
+    },
+    {
+      "code": "HR",
+      "sortOrder": 110,
+      "evaluatorRoleCode": "DEPT_HEAD",
+      "roles": ["HR"],
+      "indicators": [
+        { "code": "HR_RECRUITMENT", "metric": "RecruitmentOnTimeRate", "sourceModule": "M0", "weight": 0.40, "direction": "HigherIsBetter" },
+        { "code": "HR_KPI_LOCK_ON_TIME", "metric": "KpiLockOnTimeRate", "sourceModule": "M8", "weight": 0.30, "direction": "HigherIsBetter" },
+        { "code": "HR_ADMIN_REQUEST_DAYS", "metric": "AdminRequestHandlingDays", "sourceModule": "M0", "weight": 0.30, "direction": "LowerIsBetter" }
+      ]
+    }
+  ],
+  "managerCriteria": [
+    { "code": "COMPLETION", "weight": 0.20, "sortOrder": 10 },
+    { "code": "PROCESS_COMPLIANCE", "weight": 0.20, "sortOrder": 20 },
+    { "code": "ACCURACY", "weight": 0.20, "sortOrder": 30 },
+    { "code": "COORDINATION", "weight": 0.20, "sortOrder": 40 },
+    { "code": "ATTITUDE", "weight": 0.20, "sortOrder": 50 }
+  ],
+  "legacyIndicators": {
+    "_comment": "Chỉ số do seed Development cũ tạo, không còn trong khung 11 vị trí. Gắn vào vị trí và để tắt; không xóa vì kỳ cũ còn tham chiếu.",
+    "SITE_HSE": "SITE_COMMANDER",
+    "SALES_VERIFIED_WORK": "SALES",
+    "TENDER_VERIFIED_WORK": "TENDERING",
+    "DESIGN_VERIFIED_WORK": "DESIGN",
+    "SITE_VERIFIED_WORK": "PM",
+    "PROCUREMENT_VERIFIED_WORK": "PROCUREMENT",
+    "ACCOUNTING_VERIFIED_WORK": "PROJECT_ACCOUNTING"
+  }
+}

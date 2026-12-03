@@ -17,48 +17,64 @@ namespace NihomeBackend.Controllers;
 [Authorize]
 public class KpiController(
     IKpiService service,
-    IPermissionService permissions,
-    IAuditLogger audit) : ControllerBase
+    IAuditLogger audit,
+    ILogger<KpiController> logger) : ControllerBase
 {
-    [HttpGet("definitions")]
-    [RequirePermission("analytics.kpi", "view")]
-    public async Task<ActionResult<IReadOnlyList<KpiDefinitionResponse>>> Definitions(CancellationToken ct) =>
-        Ok(await service.ListDefinitionsAsync(ct));
+    [HttpGet("configuration")]
+    [RequirePermission("analytics.kpi", "manage")]
+    public async Task<ActionResult<KpiConfigurationResponse>> Configuration(CancellationToken ct) =>
+        await Run(async () => Ok(await service.GetConfigurationAsync(ct)));
+
+    [HttpPut("settings")]
+    [RequirePermission("analytics.kpi", "manage")]
+    public async Task<ActionResult<KpiSettingsResponse>> UpdateSettings(
+        [FromBody] UpdateKpiSettingsRequest request, CancellationToken ct) =>
+        await Run(async () =>
+        {
+            var userId = GetUserId();
+            if (userId is null) return Unauthorized();
+            request.RowVersion = CrmConcurrency.ResolveRequestToken(Request, request.RowVersion);
+            var result = await service.UpdateSettingsAsync(request, userId.Value, ct);
+            Audit("kpi.settings.update", "KpiSettings", "1", "KPI settings updated.", result);
+            return Ok(result);
+        });
+
+    [HttpPut("positions/{id:int}")]
+    [RequirePermission("analytics.kpi", "manage")]
+    public async Task<ActionResult<KpiPositionResponse>> UpdatePosition(
+        int id, [FromBody] UpdateKpiPositionRequest request, CancellationToken ct) =>
+        await Run(async () =>
+        {
+            var userId = GetUserId();
+            if (userId is null) return Unauthorized();
+            request.RowVersion = CrmConcurrency.ResolveRequestToken(Request, request.RowVersion);
+            var result = await service.UpdatePositionAsync(id, request, userId.Value, ct);
+            if (result is null) return NotFound();
+            Audit("kpi.position.update", "KpiPosition", id.ToString(),
+                $"KPI position {result.Code} updated.", result);
+            return Ok(result);
+        });
+
+    [HttpPut("manager-criteria")]
+    [RequirePermission("analytics.kpi", "manage")]
+    public async Task<ActionResult<IReadOnlyList<KpiManagerCriterionResponse>>> UpdateManagerCriteria(
+        [FromBody] UpdateKpiManagerCriteriaRequest request, CancellationToken ct) =>
+        await Run(async () =>
+        {
+            var userId = GetUserId();
+            if (userId is null) return Unauthorized();
+            var result = await service.UpdateManagerCriteriaAsync(request, userId.Value, ct);
+            Audit("kpi.criteria.update", "KpiManagerCriterion", "all", "KPI manager criteria updated.", result);
+            return Ok(result);
+        });
 
     [HttpGet("eligible-users")]
-    [RequirePermission("analytics.kpi", "view.all")]
-    public async Task<ActionResult<IReadOnlyList<KpiUserOptionResponse>>> EligibleUsers(CancellationToken ct) =>
-        Ok(await service.ListEligibleUsersAsync(ct));
-
-    [HttpPut("definitions/{id:int}")]
-    [RequirePermission("analytics.kpi", "manage")]
-    public async Task<ActionResult<KpiDefinitionResponse>> UpdateDefinition(
-        int id,
-        [FromBody] UpdateKpiDefinitionRequest request,
-        CancellationToken ct)
+    [RequirePermission("analytics.kpi", "view")]
+    public async Task<ActionResult<IReadOnlyList<KpiUserOptionResponse>>> EligibleUsers(CancellationToken ct)
     {
         var userId = GetUserId();
         if (userId is null) return Unauthorized();
-        request.RowVersion = CrmConcurrency.ResolveRequestToken(Request, request.RowVersion);
-        try
-        {
-            var result = await service.UpdateDefinitionAsync(id, request, userId.Value, ct);
-            if (result is null) return NotFound();
-            CrmConcurrency.SetResponseEntityTag(Response, result.RowVersion);
-            audit.Log(new AuditEvent
-            {
-                Action = "kpi.definition.update",
-                ResourceType = "KpiDefinition",
-                ResourceId = id.ToString(),
-                Message = $"KPI definition {result.Code} updated to version {result.Version}.",
-                NewValue = result,
-            });
-            return Ok(result);
-        }
-        catch (KpiOperationException exception)
-        {
-            return BadRequest(new { message = exception.Message });
-        }
+        return Ok(await service.ListEligibleUsersAsync(userId.Value, ct));
     }
 
     [HttpPost("calculate")]
@@ -66,35 +82,20 @@ public class KpiController(
     [Idempotency("analytics.kpi.calculate")]
     public async Task<ActionResult<KpiDashboardResponse>> Calculate(
         [FromBody] CalculateKpiPeriodRequest request,
-        CancellationToken ct)
-    {
-        var callerUserId = GetUserId();
-        if (callerUserId is null) return Unauthorized();
-        var targetUserId = request.UserId ?? callerUserId.Value;
-        if (targetUserId != callerUserId.Value &&
-            !await permissions.HasAsync(callerUserId.Value, "analytics.kpi.view.all", ct))
+        CancellationToken ct) =>
+        await Run(async () =>
         {
-            return Forbid();
-        }
-        try
-        {
+            var callerUserId = GetUserId();
+            if (callerUserId is null) return Unauthorized();
+            var targetUserId = request.UserId ?? callerUserId.Value;
+            if (!await service.CanViewAsync(callerUserId.Value, targetUserId, ct)) return Forbid();
             var result = await service.CalculateAsync(
                 request.Year, request.Month, targetUserId, callerUserId.Value, ct);
-            audit.Log(new AuditEvent
-            {
-                Action = "kpi.calculate",
-                ResourceType = "KpiPeriod",
-                ResourceId = result.PeriodId.ToString(),
-                Message = $"Calculated KPI {request.Year:D4}-{request.Month:D2} for user #{targetUserId}.",
-                NewValue = new { result.UserId, result.TotalScore, result.IsComplete },
-            });
+            Audit("kpi.calculate", "KpiPeriod", result.PeriodId.ToString(),
+                $"Calculated KPI {request.Year:D4}-{request.Month:D2} for user #{targetUserId}.",
+                new { result.UserId, result.QuantitativeScore, result.TotalScore });
             return Ok(result);
-        }
-        catch (KpiOperationException exception)
-        {
-            return BadRequest(new { message = exception.Message });
-        }
-    }
+        });
 
     [HttpGet("dashboard")]
     [RequirePermission("analytics.kpi", "view")]
@@ -102,61 +103,78 @@ public class KpiController(
         [FromQuery] int year,
         [FromQuery] int month,
         [FromQuery] int? userId,
-        CancellationToken ct)
-    {
-        var callerUserId = GetUserId();
-        if (callerUserId is null) return Unauthorized();
-        var targetUserId = userId ?? callerUserId.Value;
-        if (targetUserId != callerUserId.Value &&
-            !await permissions.HasAsync(callerUserId.Value, "analytics.kpi.view.all", ct))
+        CancellationToken ct) =>
+        await Run(async () =>
         {
-            return Forbid();
-        }
-        try
-        {
-            var result = await service.GetDashboardAsync(year, month, targetUserId, ct);
+            var callerUserId = GetUserId();
+            if (callerUserId is null) return Unauthorized();
+            var targetUserId = userId ?? callerUserId.Value;
+            if (!await service.CanViewAsync(callerUserId.Value, targetUserId, ct)) return Forbid();
+            var result = await service.GetDashboardAsync(year, month, targetUserId, callerUserId.Value, ct);
             return result is null ? NotFound() : Ok(result);
-        }
-        catch (KpiOperationException exception)
+        });
+
+    [HttpPut("periods/{year:int}/{month:int}/review")]
+    [RequirePermission("analytics.kpi", "review")]
+    public async Task<ActionResult<KpiDashboardResponse>> Review(
+        int year,
+        int month,
+        [FromBody] SaveKpiManagerReviewRequest request,
+        CancellationToken ct) =>
+        await Run(async () =>
         {
-            return BadRequest(new { message = exception.Message });
-        }
-    }
+            var userId = GetUserId();
+            if (userId is null) return Unauthorized();
+            request.RowVersion = CrmConcurrency.ResolveRequestToken(Request, request.RowVersion);
+            var result = await service.ReviewAsync(year, month, request, userId.Value, ct);
+            Audit("kpi.review.save", "KpiPeriod", result.PeriodId.ToString(),
+                $"Manager review of KPI {year:D4}-{month:D2} for user #{request.UserId} saved.",
+                result.ManagerReview);
+            return Ok(result);
+        });
 
     [HttpPost("periods/{year:int}/{month:int}/lock")]
-    [RequirePermission("analytics.kpi", "manage")]
+    [RequirePermission("analytics.kpi", "lock")]
     public async Task<ActionResult<KpiDashboardResponse>> Lock(
         int year,
         int month,
         [FromBody] LockKpiPeriodRequest request,
-        CancellationToken ct)
-    {
-        var userId = GetUserId();
-        if (userId is null) return Unauthorized();
-        if (request.UserId.HasValue && request.UserId.Value != userId.Value &&
-            !await permissions.HasAsync(userId.Value, "analytics.kpi.view.all", ct))
+        CancellationToken ct) =>
+        await Run(async () =>
         {
-            return Forbid();
-        }
-        request.RowVersion = CrmConcurrency.ResolveRequestToken(Request, request.RowVersion);
-        try
-        {
+            var userId = GetUserId();
+            if (userId is null) return Unauthorized();
+            if (!await service.CanViewAsync(userId.Value, request.UserId ?? userId.Value, ct)) return Forbid();
+            request.RowVersion = CrmConcurrency.ResolveRequestToken(Request, request.RowVersion);
             var result = await service.LockAsync(year, month, request, userId.Value, ct);
             if (result is null) return NotFound();
-            audit.Log(new AuditEvent
-            {
-                Action = "kpi.period.lock",
-                ResourceType = "KpiPeriod",
-                ResourceId = result.PeriodId.ToString(),
-                Message = $"Locked KPI period {year:D4}-{month:D2}: {request.Note.Trim()}",
-            });
+            Audit("kpi.period.lock", "KpiPeriod", result.PeriodId.ToString(),
+                $"Locked KPI period {year:D4}-{month:D2}: {request.Note.Trim()}", null);
             return Ok(result);
-        }
-        catch (KpiOperationException exception)
+        });
+
+    [HttpGet("periods/{year:int}/{month:int}/lock-readiness")]
+    [RequirePermission("analytics.kpi", "lock")]
+    public async Task<ActionResult<KpiLockReadinessResponse>> LockReadiness(int year, int month, CancellationToken ct) =>
+        await Run(async () => Ok(await service.GetLockReadinessAsync(year, month, ct)));
+
+    [HttpPost("periods/{year:int}/{month:int}/lock-all")]
+    [RequirePermission("analytics.kpi", "lock")]
+    public async Task<ActionResult<KpiLockAllResponse>> LockAll(
+        int year,
+        int month,
+        [FromBody] LockAllKpiPeriodsRequest request,
+        CancellationToken ct) =>
+        await Run(async () =>
         {
-            return BadRequest(new { message = exception.Message });
-        }
-    }
+            var userId = GetUserId();
+            if (userId is null) return Unauthorized();
+            var result = await service.LockAllAsync(year, month, request, userId.Value, ct);
+            Audit("kpi.period.lock-all", "KpiPeriod", $"{year:D4}-{month:D2}",
+                $"Locked {result.LockedCount} KPI periods of {year:D4}-{month:D2}; {result.Blocked.Count} blocked: {request.Note.Trim()}",
+                new { result.LockedCount, result.AlreadyLockedCount, Blocked = result.Blocked.Select(item => new { item.UserId, item.Blockers }) });
+            return Ok(result);
+        });
 
     [HttpGet("export")]
     [RequirePermission("analytics.kpi", "export")]
@@ -169,22 +187,18 @@ public class KpiController(
         var callerUserId = GetUserId();
         if (callerUserId is null) return Unauthorized();
         var targetUserId = userId ?? callerUserId.Value;
-        if (targetUserId != callerUserId.Value &&
-            !await permissions.HasAsync(callerUserId.Value, "analytics.kpi.view.all", ct))
-        {
-            return Forbid();
-        }
+        if (!await service.CanViewAsync(callerUserId.Value, targetUserId, ct)) return Forbid();
         KpiDashboardResponse? dashboard;
         try
         {
-            dashboard = await service.GetDashboardAsync(year, month, targetUserId, ct);
+            dashboard = await service.GetDashboardAsync(year, month, targetUserId, callerUserId.Value, ct);
         }
         catch (KpiOperationException exception)
         {
-            return BadRequest(new { message = exception.Message });
+            return Refused(exception);
         }
         if (dashboard is null) return NotFound();
-        var csv = new StringBuilder("Year,Month,TimeZone,PeriodStatus,UserId,UserName,RoleCode,LockedAt,LockedBy,LockNote,Code,NameKey,Weight,TargetValue,RawValue,Score,WeightedScore,Status,DefinitionVersion,EvidenceJson\r\n");
+        var csv = new StringBuilder("Year,Month,TimeZone,PeriodStatus,UserId,UserName,RoleCode,PositionCode,QuantitativeScore,ManagerScore,QuantitativeSharePercent,TotalScore,LockedAt,LockedBy,LockNote,Code,NameKey,Weight,TargetValue,ZeroScoreValue,RawValue,Score,WeightedScore,Status,DefinitionVersion,EvidenceJson\r\n");
         foreach (var score in dashboard.Scores)
         {
             csv.Append(dashboard.Year).Append(',')
@@ -194,6 +208,11 @@ public class KpiController(
                 .Append(dashboard.UserId).Append(',')
                 .Append(Csv(dashboard.UserName)).Append(',')
                 .Append(Csv(dashboard.RoleCode)).Append(',')
+                .Append(Csv(dashboard.PositionCode ?? string.Empty)).Append(',')
+                .Append(dashboard.QuantitativeScore).Append(',')
+                .Append(dashboard.ManagerScore).Append(',')
+                .Append(dashboard.QuantitativeSharePercent).Append(',')
+                .Append(dashboard.TotalScore).Append(',')
                 .Append(dashboard.LockedAt?.ToString("O")).Append(',')
                 .Append(Csv(dashboard.LockedByName ?? string.Empty)).Append(',')
                 .Append(Csv(dashboard.LockNote ?? string.Empty)).Append(',')
@@ -201,6 +220,7 @@ public class KpiController(
                 .Append(Csv(score.NameKey)).Append(',')
                 .Append(score.Weight).Append(',')
                 .Append(score.TargetValue).Append(',')
+                .Append(score.ZeroScoreValue).Append(',')
                 .Append(score.RawValue).Append(',')
                 .Append(score.Score).Append(',')
                 .Append(score.WeightedScore).Append(',')
@@ -208,16 +228,40 @@ public class KpiController(
                 .Append(score.DefinitionVersion).Append(',')
                 .Append(Csv(score.EvidenceJson)).Append("\r\n");
         }
-        audit.Log(new AuditEvent
-        {
-            Action = "kpi.export",
-            ResourceType = "KpiPeriod",
-            ResourceId = dashboard.PeriodId.ToString(),
-            Message = $"Exported KPI {year:D4}-{month:D2} for user #{targetUserId}.",
-        });
+        Audit("kpi.export", "KpiPeriod", dashboard.PeriodId.ToString(),
+            $"Exported KPI {year:D4}-{month:D2} for user #{targetUserId}.", null);
         return File(Encoding.UTF8.GetPreamble().Concat(Encoding.UTF8.GetBytes(csv.ToString())).ToArray(),
             "text/csv; charset=utf-8", $"kpi-{year:D4}-{month:D2}-user-{targetUserId}.csv");
     }
+
+    private async Task<ActionResult> Run(Func<Task<ActionResult>> action)
+    {
+        try
+        {
+            return await action();
+        }
+        catch (KpiOperationException exception)
+        {
+            return Refused(exception);
+        }
+    }
+
+    private ObjectResult Refused(KpiOperationException exception)
+    {
+        logger.LogInformation("KPI operation refused: {Code} on {Path}", exception.Code, Request.Path);
+        return StatusCode(exception.Forbidden ? StatusCodes.Status403Forbidden : StatusCodes.Status400BadRequest,
+            new { code = exception.Code, field = exception.Field, message = exception.Message });
+    }
+
+    private void Audit(string action, string resourceType, string resourceId, string message, object? newValue) =>
+        audit.Log(new AuditEvent
+        {
+            Action = action,
+            ResourceType = resourceType,
+            ResourceId = resourceId,
+            Message = message,
+            NewValue = newValue,
+        });
 
     private static string Csv(string value) => $"\"{value.Replace("\"", "\"\"")}\"";
 

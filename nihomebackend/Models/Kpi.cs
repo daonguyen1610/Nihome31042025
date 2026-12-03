@@ -1,15 +1,68 @@
 namespace NihomeBackend.Models;
 
+/// <summary>
+/// Company-wide KPI rules NICON may change (PRD v2 section 6, QT-11). One row, seeded once,
+/// then owned by the administrator.
+/// </summary>
+public class KpiSettings : IConcurrencyTracked
+{
+    public int Id { get; set; }
+    /// <summary>Share of the monthly total taken by the quantitative indicators, in percent.</summary>
+    public int QuantitativeSharePercent { get; set; }
+    public decimal ScoreFloor { get; set; }
+    public decimal ScoreCap { get; set; }
+    /// <summary>Day of the next month by which HCNS locks the previous month.</summary>
+    public int LockDayOfMonth { get; set; }
+    /// <summary>Whether the daily job recalculates the current month for every employee.</summary>
+    public bool AutoCalculationEnabled { get; set; }
+    public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
+    public int? UpdatedByUserId { get; set; }
+    public byte[] RowVersion { get; set; } = [];
+}
+
+/// <summary>One of the KPI positions of PRD v2 section 6.</summary>
+public class KpiPosition : IConcurrencyTracked
+{
+    public int Id { get; set; }
+    public string Code { get; set; } = string.Empty;
+    public string NameKey { get; set; } = string.Empty;
+    public int SortOrder { get; set; }
+    public bool IsActive { get; set; } = true;
+    /// <summary>Overrides <see cref="KpiSettings.QuantitativeSharePercent"/> for this position.</summary>
+    public int? QuantitativeSharePercent { get; set; }
+    /// <summary>Role whose holder in the employee's department scores the manager part.</summary>
+    public string EvaluatorRoleCode { get; set; } = string.Empty;
+    public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
+    public int? UpdatedByUserId { get; set; }
+    public byte[] RowVersion { get; set; } = [];
+    public List<KpiPositionRole> Roles { get; set; } = new();
+    public List<KpiDefinition> Definitions { get; set; } = new();
+}
+
+/// <summary>A role whose holders are scored with the position's indicators. A role maps to one position.</summary>
+public class KpiPositionRole
+{
+    public int Id { get; set; }
+    public int KpiPositionId { get; set; }
+    public KpiPosition KpiPosition { get; set; } = null!;
+    public string RoleCode { get; set; } = string.Empty;
+}
+
 public class KpiDefinition : IConcurrencyTracked
 {
     public int Id { get; set; }
     public string Code { get; set; } = string.Empty;
-    public string RoleCode { get; set; } = string.Empty;
+    /// <summary>Set for every catalogue row once the seeder has run.</summary>
+    public int? KpiPositionId { get; set; }
+    public KpiPosition? KpiPosition { get; set; }
+    public int SortOrder { get; set; }
     public string NameKey { get; set; } = string.Empty;
     public string SourceModule { get; set; } = string.Empty;
     public string MetricCode { get; set; } = string.Empty;
     public decimal Weight { get; set; }
     public decimal? TargetValue { get; set; }
+    /// <summary>Lower-is-better only: the value that scores 0. Empty means twice the target.</summary>
+    public decimal? ZeroScoreValue { get; set; }
     public decimal? MinimumAcceptableScore { get; set; }
     public KpiTargetDirection TargetDirection { get; set; } = KpiTargetDirection.HigherIsBetter;
     public int Version { get; set; } = 1;
@@ -24,6 +77,36 @@ public class KpiDefinition : IConcurrencyTracked
     public List<KpiScoreSnapshot> ScoreSnapshots { get; set; } = new();
 }
 
+/// <summary>One of the criteria the direct manager scores (QT-11 step 4).</summary>
+public class KpiManagerCriterion : IConcurrencyTracked
+{
+    public int Id { get; set; }
+    public string Code { get; set; } = string.Empty;
+    public string NameKey { get; set; } = string.Empty;
+    public decimal Weight { get; set; }
+    public int SortOrder { get; set; }
+    public bool IsActive { get; set; } = true;
+    public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
+    public int? UpdatedByUserId { get; set; }
+    public byte[] RowVersion { get; set; } = [];
+}
+
+/// <summary>The direct manager's score of one employee for one month.</summary>
+public class KpiManagerReview : IConcurrencyTracked
+{
+    public int Id { get; set; }
+    public int KpiPeriodId { get; set; }
+    public KpiPeriod KpiPeriod { get; set; } = null!;
+    public int ReviewerUserId { get; set; }
+    public ApplicationUser ReviewerUser { get; set; } = null!;
+    public decimal Score { get; set; }
+    /// <summary>Each criterion's code, name key, weight and score as scored, so a locked period is reproducible.</summary>
+    public string CriteriaJson { get; set; } = "[]";
+    public string? Comment { get; set; }
+    public DateTime ReviewedAt { get; set; } = DateTime.UtcNow;
+    public byte[] RowVersion { get; set; } = [];
+}
+
 public class KpiPeriod : IConcurrencyTracked
 {
     public int Id { get; set; }
@@ -31,10 +114,12 @@ public class KpiPeriod : IConcurrencyTracked
     public ApplicationUser User { get; set; } = null!;
     public int Year { get; set; }
     public int Month { get; set; }
-    public string TimeZoneId { get; set; } = "Asia/Ho_Chi_Minh";
+    public string TimeZoneId { get; set; } = string.Empty;
     public KpiPeriodStatus Status { get; set; } = KpiPeriodStatus.Open;
     public DateTime PeriodStartUtc { get; set; }
     public DateTime PeriodEndUtc { get; set; }
+    /// <summary>Frozen when the period is locked; an open period uses the current setting.</summary>
+    public int? QuantitativeSharePercent { get; set; }
     public DateTime? LockedAt { get; set; }
     public int? LockedByUserId { get; set; }
     public ApplicationUser? LockedByUser { get; set; }
@@ -43,6 +128,7 @@ public class KpiPeriod : IConcurrencyTracked
     public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
     public byte[] RowVersion { get; set; } = [];
     public List<KpiScoreSnapshot> ScoreSnapshots { get; set; } = new();
+    public KpiManagerReview? ManagerReview { get; set; }
 }
 
 public class KpiScoreSnapshot
@@ -61,6 +147,7 @@ public class KpiScoreSnapshot
     public string MetricCode { get; set; } = string.Empty;
     public decimal DefinitionWeight { get; set; }
     public decimal? TargetValue { get; set; }
+    public decimal? ZeroScoreValue { get; set; }
     public decimal? MinimumAcceptableScore { get; set; }
     public KpiTargetDirection TargetDirection { get; set; }
     public decimal? RawValue { get; set; }
@@ -87,7 +174,14 @@ public enum KpiPeriodStatus
 
 public enum KpiScoreStatus
 {
+    /// <summary>Scored from source records.</summary>
     Available = 0,
+    /// <summary>The source has no qualifying record in the period: skipped, weight shared out.</summary>
     MissingData = 1,
+    /// <summary>The indicator has no target: blocks locking until the administrator sets one.</summary>
     MissingConfiguration = 2,
+    /// <summary>Source records contradict each other: blocks locking until the data is corrected.</summary>
+    DataError = 3,
+    /// <summary>No calculation exists for this indicator yet: skipped, weight shared out.</summary>
+    SourceUnavailable = 4,
 }

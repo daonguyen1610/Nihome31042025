@@ -134,6 +134,11 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<ProcurementInputPriceOffer> ProcurementInputPriceOffers => Set<ProcurementInputPriceOffer>();
     public DbSet<ProcurementInputPriceLine> ProcurementInputPriceLines => Set<ProcurementInputPriceLine>();
     public DbSet<DepartmentFinanceReview> DepartmentFinanceReviews => Set<DepartmentFinanceReview>();
+    public DbSet<KpiSettings> KpiSettings => Set<KpiSettings>();
+    public DbSet<KpiPosition> KpiPositions => Set<KpiPosition>();
+    public DbSet<KpiPositionRole> KpiPositionRoles => Set<KpiPositionRole>();
+    public DbSet<KpiManagerCriterion> KpiManagerCriteria => Set<KpiManagerCriterion>();
+    public DbSet<KpiManagerReview> KpiManagerReviews => Set<KpiManagerReview>();
     public DbSet<KpiDefinition> KpiDefinitions => Set<KpiDefinition>();
     public DbSet<KpiPeriod> KpiPeriods => Set<KpiPeriod>();
     public DbSet<KpiScoreSnapshot> KpiScoreSnapshots => Set<KpiScoreSnapshot>();
@@ -2998,22 +3003,80 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             b.HasIndex(item => new { item.ResourceType, item.ResourceKey }).IsUnique();
         });
 
+        modelBuilder.Entity<KpiSettings>(b =>
+        {
+            b.ToTable("kpi_settings");
+            b.HasKey(item => item.Id);
+            b.Property(item => item.ScoreFloor).HasColumnType("decimal(8,4)");
+            b.Property(item => item.ScoreCap).HasColumnType("decimal(8,4)");
+            b.Property(item => item.RowVersion).IsRowVersion();
+        });
+
+        modelBuilder.Entity<KpiPosition>(b =>
+        {
+            b.ToTable("kpi_positions");
+            b.HasKey(item => item.Id);
+            b.Property(item => item.Code).HasMaxLength(50).IsRequired();
+            b.Property(item => item.NameKey).HasMaxLength(160).IsRequired();
+            b.Property(item => item.EvaluatorRoleCode).HasMaxLength(50).IsRequired();
+            b.Property(item => item.RowVersion).IsRowVersion();
+            b.HasIndex(item => item.Code).IsUnique();
+        });
+
+        modelBuilder.Entity<KpiPositionRole>(b =>
+        {
+            b.ToTable("kpi_position_roles");
+            b.HasKey(item => item.Id);
+            b.Property(item => item.RoleCode).HasMaxLength(50).IsRequired();
+            b.HasOne(item => item.KpiPosition).WithMany(position => position.Roles)
+                .HasForeignKey(item => item.KpiPositionId).OnDelete(DeleteBehavior.Cascade);
+            b.HasIndex(item => item.RoleCode).IsUnique();
+        });
+
+        modelBuilder.Entity<KpiManagerCriterion>(b =>
+        {
+            b.ToTable("kpi_manager_criteria");
+            b.HasKey(item => item.Id);
+            b.Property(item => item.Code).HasMaxLength(50).IsRequired();
+            b.Property(item => item.NameKey).HasMaxLength(160).IsRequired();
+            b.Property(item => item.Weight).HasColumnType("decimal(5,4)");
+            b.Property(item => item.RowVersion).IsRowVersion();
+            b.HasIndex(item => item.Code).IsUnique();
+        });
+
+        modelBuilder.Entity<KpiManagerReview>(b =>
+        {
+            b.ToTable("kpi_manager_reviews");
+            b.HasKey(item => item.Id);
+            b.Property(item => item.Score).HasColumnType("decimal(8,4)");
+            b.Property(item => item.CriteriaJson).HasColumnType("nvarchar(max)");
+            b.Property(item => item.Comment).HasMaxLength(2000);
+            b.Property(item => item.RowVersion).IsRowVersion();
+            b.HasOne(item => item.KpiPeriod).WithOne(period => period.ManagerReview)
+                .HasForeignKey<KpiManagerReview>(item => item.KpiPeriodId).OnDelete(DeleteBehavior.Cascade);
+            b.HasOne(item => item.ReviewerUser).WithMany()
+                .HasForeignKey(item => item.ReviewerUserId).OnDelete(DeleteBehavior.Restrict);
+            b.HasIndex(item => item.KpiPeriodId).IsUnique();
+        });
+
         modelBuilder.Entity<KpiDefinition>(b =>
         {
             b.ToTable("kpi_definitions");
             b.HasKey(item => item.Id);
             b.Property(item => item.Code).HasMaxLength(80).IsRequired();
-            b.Property(item => item.RoleCode).HasMaxLength(50).IsRequired();
             b.Property(item => item.NameKey).HasMaxLength(160).IsRequired();
             b.Property(item => item.SourceModule).HasMaxLength(30).IsRequired();
             b.Property(item => item.MetricCode).HasMaxLength(100).IsRequired();
             b.Property(item => item.Weight).HasColumnType("decimal(5,4)");
             b.Property(item => item.TargetValue).HasColumnType("decimal(18,4)");
+            b.Property(item => item.ZeroScoreValue).HasColumnType("decimal(18,4)");
             b.Property(item => item.MinimumAcceptableScore).HasColumnType("decimal(8,4)");
             b.Property(item => item.TargetDirection).HasConversion<string>().HasMaxLength(30);
             b.Property(item => item.RowVersion).IsRowVersion();
+            b.HasOne(item => item.KpiPosition).WithMany(position => position.Definitions)
+                .HasForeignKey(item => item.KpiPositionId).OnDelete(DeleteBehavior.Restrict);
             b.HasIndex(item => item.Code).IsUnique();
-            b.HasIndex(item => new { item.RoleCode, item.IsActive });
+            b.HasIndex(item => new { item.KpiPositionId, item.IsActive });
         });
 
         modelBuilder.Entity<KpiPeriod>(b =>
@@ -3042,6 +3105,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             b.Property(item => item.MetricCode).HasMaxLength(100).IsRequired();
             b.Property(item => item.DefinitionWeight).HasColumnType("decimal(5,4)");
             b.Property(item => item.TargetValue).HasColumnType("decimal(18,4)");
+            b.Property(item => item.ZeroScoreValue).HasColumnType("decimal(18,4)");
             b.Property(item => item.MinimumAcceptableScore).HasColumnType("decimal(8,4)");
             b.Property(item => item.TargetDirection).HasConversion<string>().HasMaxLength(30);
             b.Property(item => item.Numerator).HasColumnType("decimal(18,4)");

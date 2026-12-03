@@ -5722,6 +5722,9 @@ namespace nihomebackend.Migrations
                     b.Property<bool>("IsActive")
                         .HasColumnType("bit");
 
+                    b.Property<int?>("KpiPositionId")
+                        .HasColumnType("int");
+
                     b.Property<string>("MetricCode")
                         .IsRequired()
                         .HasMaxLength(100)
@@ -5735,16 +5738,14 @@ namespace nihomebackend.Migrations
                         .HasMaxLength(160)
                         .HasColumnType("nvarchar(160)");
 
-                    b.Property<string>("RoleCode")
-                        .IsRequired()
-                        .HasMaxLength(50)
-                        .HasColumnType("nvarchar(50)");
-
                     b.Property<byte[]>("RowVersion")
                         .IsConcurrencyToken()
                         .IsRequired()
                         .ValueGeneratedOnAddOrUpdate()
                         .HasColumnType("rowversion");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("int");
 
                     b.Property<string>("SourceModule")
                         .IsRequired()
@@ -5771,14 +5772,108 @@ namespace nihomebackend.Migrations
                     b.Property<decimal>("Weight")
                         .HasColumnType("decimal(5,4)");
 
+                    b.Property<decimal?>("ZeroScoreValue")
+                        .HasColumnType("decimal(18,4)");
+
                     b.HasKey("Id");
 
                     b.HasIndex("Code")
                         .IsUnique();
 
-                    b.HasIndex("RoleCode", "IsActive");
+                    b.HasIndex("KpiPositionId", "IsActive");
 
                     b.ToTable("kpi_definitions", (string)null);
+                });
+
+            modelBuilder.Entity("NihomeBackend.Models.KpiManagerCriterion", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("NameKey")
+                        .IsRequired()
+                        .HasMaxLength(160)
+                        .HasColumnType("nvarchar(160)");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("UpdatedByUserId")
+                        .HasColumnType("int");
+
+                    b.Property<decimal>("Weight")
+                        .HasColumnType("decimal(5,4)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Code")
+                        .IsUnique();
+
+                    b.ToTable("kpi_manager_criteria", (string)null);
+                });
+
+            modelBuilder.Entity("NihomeBackend.Models.KpiManagerReview", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Comment")
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
+                    b.Property<string>("CriteriaJson")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int>("KpiPeriodId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("ReviewedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("ReviewerUserId")
+                        .HasColumnType("int");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<decimal>("Score")
+                        .HasColumnType("decimal(8,4)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("KpiPeriodId")
+                        .IsUnique();
+
+                    b.HasIndex("ReviewerUserId");
+
+                    b.ToTable("kpi_manager_reviews", (string)null);
                 });
 
             modelBuilder.Entity("NihomeBackend.Models.KpiPeriod", b =>
@@ -5810,6 +5905,9 @@ namespace nihomebackend.Migrations
 
                     b.Property<DateTime>("PeriodStartUtc")
                         .HasColumnType("datetime2");
+
+                    b.Property<int?>("QuantitativeSharePercent")
+                        .HasColumnType("int");
 
                     b.Property<byte[]>("RowVersion")
                         .IsConcurrencyToken()
@@ -5846,6 +5944,84 @@ namespace nihomebackend.Migrations
                         .IsUnique();
 
                     b.ToTable("kpi_periods", (string)null);
+                });
+
+            modelBuilder.Entity("NihomeBackend.Models.KpiPosition", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<string>("EvaluatorRoleCode")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("NameKey")
+                        .IsRequired()
+                        .HasMaxLength(160)
+                        .HasColumnType("nvarchar(160)");
+
+                    b.Property<int?>("QuantitativeSharePercent")
+                        .HasColumnType("int");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("UpdatedByUserId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Code")
+                        .IsUnique();
+
+                    b.ToTable("kpi_positions", (string)null);
+                });
+
+            modelBuilder.Entity("NihomeBackend.Models.KpiPositionRole", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("KpiPositionId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("RoleCode")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("KpiPositionId");
+
+                    b.HasIndex("RoleCode")
+                        .IsUnique();
+
+                    b.ToTable("kpi_position_roles", (string)null);
                 });
 
             modelBuilder.Entity("NihomeBackend.Models.KpiScoreSnapshot", b =>
@@ -5929,6 +6105,9 @@ namespace nihomebackend.Migrations
                     b.Property<decimal?>("WeightedScore")
                         .HasColumnType("decimal(8,4)");
 
+                    b.Property<decimal?>("ZeroScoreValue")
+                        .HasColumnType("decimal(18,4)");
+
                     b.HasKey("Id");
 
                     b.HasIndex("KpiDefinitionId");
@@ -5939,6 +6118,46 @@ namespace nihomebackend.Migrations
                         .IsUnique();
 
                     b.ToTable("kpi_score_snapshots", (string)null);
+                });
+
+            modelBuilder.Entity("NihomeBackend.Models.KpiSettings", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<bool>("AutoCalculationEnabled")
+                        .HasColumnType("bit");
+
+                    b.Property<int>("LockDayOfMonth")
+                        .HasColumnType("int");
+
+                    b.Property<int>("QuantitativeSharePercent")
+                        .HasColumnType("int");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<decimal>("ScoreCap")
+                        .HasColumnType("decimal(8,4)");
+
+                    b.Property<decimal>("ScoreFloor")
+                        .HasColumnType("decimal(8,4)");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("UpdatedByUserId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("kpi_settings", (string)null);
                 });
 
             modelBuilder.Entity("NihomeBackend.Models.Lead", b =>
@@ -15109,6 +15328,35 @@ namespace nihomebackend.Migrations
                     b.Navigation("JobPosition");
                 });
 
+            modelBuilder.Entity("NihomeBackend.Models.KpiDefinition", b =>
+                {
+                    b.HasOne("NihomeBackend.Models.KpiPosition", "KpiPosition")
+                        .WithMany("Definitions")
+                        .HasForeignKey("KpiPositionId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("KpiPosition");
+                });
+
+            modelBuilder.Entity("NihomeBackend.Models.KpiManagerReview", b =>
+                {
+                    b.HasOne("NihomeBackend.Models.KpiPeriod", "KpiPeriod")
+                        .WithOne("ManagerReview")
+                        .HasForeignKey("NihomeBackend.Models.KpiManagerReview", "KpiPeriodId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("NihomeBackend.Models.ApplicationUser", "ReviewerUser")
+                        .WithMany()
+                        .HasForeignKey("ReviewerUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("KpiPeriod");
+
+                    b.Navigation("ReviewerUser");
+                });
+
             modelBuilder.Entity("NihomeBackend.Models.KpiPeriod", b =>
                 {
                     b.HasOne("NihomeBackend.Models.ApplicationUser", "LockedByUser")
@@ -15125,6 +15373,17 @@ namespace nihomebackend.Migrations
                     b.Navigation("LockedByUser");
 
                     b.Navigation("User");
+                });
+
+            modelBuilder.Entity("NihomeBackend.Models.KpiPositionRole", b =>
+                {
+                    b.HasOne("NihomeBackend.Models.KpiPosition", "KpiPosition")
+                        .WithMany("Roles")
+                        .HasForeignKey("KpiPositionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("KpiPosition");
                 });
 
             modelBuilder.Entity("NihomeBackend.Models.KpiScoreSnapshot", b =>
@@ -17490,7 +17749,16 @@ namespace nihomebackend.Migrations
 
             modelBuilder.Entity("NihomeBackend.Models.KpiPeriod", b =>
                 {
+                    b.Navigation("ManagerReview");
+
                     b.Navigation("ScoreSnapshots");
+                });
+
+            modelBuilder.Entity("NihomeBackend.Models.KpiPosition", b =>
+                {
+                    b.Navigation("Definitions");
+
+                    b.Navigation("Roles");
                 });
 
             modelBuilder.Entity("NihomeBackend.Models.Lead", b =>

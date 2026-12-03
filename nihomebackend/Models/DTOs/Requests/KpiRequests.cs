@@ -3,16 +3,67 @@ using NihomeBackend.Models;
 
 namespace NihomeBackend.Models.DTOs.Requests;
 
-public class UpdateKpiDefinitionRequest : IConcurrencyRequest
+public class UpdateKpiSettingsRequest : IConcurrencyRequest
 {
-    [Range(typeof(decimal), "0.01", "1")]
+    public int QuantitativeSharePercent { get; set; }
+    public decimal ScoreFloor { get; set; }
+    public decimal ScoreCap { get; set; }
+    public int LockDayOfMonth { get; set; }
+    public bool AutoCalculationEnabled { get; set; }
+    public string? RowVersion { get; set; }
+}
+
+/// <summary>Saves one position: its rules, the roles scored with it and its indicators, together.</summary>
+public class UpdateKpiPositionRequest : IConcurrencyRequest
+{
+    public bool IsActive { get; set; }
+    public int? QuantitativeSharePercent { get; set; }
+    [Required, StringLength(50)]
+    public string EvaluatorRoleCode { get; set; } = string.Empty;
+    public List<string> RoleCodes { get; set; } = new();
+    public List<UpdateKpiIndicatorRequest> Indicators { get; set; } = new();
+    public string? RowVersion { get; set; }
+}
+
+public class UpdateKpiIndicatorRequest : IConcurrencyRequest
+{
+    public int Id { get; set; }
     public decimal Weight { get; set; }
     public decimal? TargetValue { get; set; }
-    [Range(typeof(decimal), "0", "100")]
+    public decimal? ZeroScoreValue { get; set; }
     public decimal? MinimumAcceptableScore { get; set; }
     public KpiTargetDirection TargetDirection { get; set; }
     public bool IsActive { get; set; }
     public string? RowVersion { get; set; }
+}
+
+public class UpdateKpiManagerCriteriaRequest
+{
+    public List<UpdateKpiManagerCriterionRequest> Criteria { get; set; } = new();
+}
+
+public class UpdateKpiManagerCriterionRequest : IConcurrencyRequest
+{
+    public int Id { get; set; }
+    public decimal Weight { get; set; }
+    public bool IsActive { get; set; }
+    public string? RowVersion { get; set; }
+}
+
+public class SaveKpiManagerReviewRequest : IConcurrencyRequest
+{
+    public int UserId { get; set; }
+    public List<KpiCriterionScoreRequest> Scores { get; set; } = new();
+    [StringLength(2000)]
+    public string? Comment { get; set; }
+    /// <summary>The review being replaced; empty for the first review of the period.</summary>
+    public string? RowVersion { get; set; }
+}
+
+public class KpiCriterionScoreRequest
+{
+    public string Code { get; set; } = string.Empty;
+    public decimal Score { get; set; }
 }
 
 public class CalculateKpiPeriodRequest
@@ -31,4 +82,10 @@ public class LockKpiPeriodRequest : IConcurrencyRequest
     [Required, StringLength(1000, MinimumLength = 3)]
     public string Note { get; set; } = string.Empty;
     public string? RowVersion { get; set; }
+}
+
+public class LockAllKpiPeriodsRequest
+{
+    [Required, StringLength(1000, MinimumLength = 3)]
+    public string Note { get; set; } = string.Empty;
 }

@@ -1,9 +1,12 @@
 using Microsoft.EntityFrameworkCore;
 using NihomeBackend.Data;
-using NihomeBackend.Models.Rbac;
 
 namespace NihomeBackend.Services;
 
+/// <summary>
+/// Recalculates the current month every night at 01:00 display time for every employee whose
+/// role is mapped to an active KPI position, while the administrator keeps automatic calculation on.
+/// </summary>
 public sealed class KpiCalculationBackgroundService(
     IServiceScopeFactory scopeFactory,
     IWebHostEnvironment environment,
@@ -12,47 +15,49 @@ public sealed class KpiCalculationBackgroundService(
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         if (environment.IsEnvironment("IntegrationTests")) return;
-        await CalculateCurrentPeriodAsync(stoppingToken);
         while (!stoppingToken.IsCancellationRequested)
         {
-            var delay = DelayUntilNextRun(DateTimeOffset.UtcNow);
-            logger.LogInformation("Next KPI calculation scheduled in {Delay}", delay);
+            var timeZone = await CalculateCurrentPeriodAsync(stoppingToken);
+            var delay = DelayUntilNextRun(DateTimeOffset.UtcNow, timeZone);
+            logger.LogInformation("Next KPI calculation check scheduled in {Delay}", delay);
             await Task.Delay(delay, stoppingToken);
-            await CalculateCurrentPeriodAsync(stoppingToken);
         }
     }
 
-    private async Task CalculateCurrentPeriodAsync(CancellationToken ct)
+    private async Task<TimeZoneInfo> CalculateCurrentPeriodAsync(CancellationToken ct)
     {
+        var timeZone = DisplaySettings.VietnamTimeZone;
         try
         {
             await using var scope = scopeFactory.CreateAsyncScope();
             var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            timeZone = await DisplaySettings.ZoneAsync(db, ct);
+            var settings = await db.KpiSettings.AsNoTracking().OrderBy(item => item.Id).FirstOrDefaultAsync(ct);
+            if (settings is not { AutoCalculationEnabled: true })
+            {
+                logger.LogInformation("Automatic KPI calculation is off in KPI settings; skipped");
+                return timeZone;
+            }
             var service = scope.ServiceProvider.GetRequiredService<IKpiService>();
-            var now = TimeZoneInfo.ConvertTimeBySystemTimeZoneId(
-                DateTimeOffset.UtcNow,
-                OperatingSystem.IsWindows() ? "SE Asia Standard Time" : "Asia/Ho_Chi_Minh");
-            var users = await db.Users.AsNoTracking()
-                .Where(user => user.IsActive)
-                .Select(user => new
-                {
-                    user.Id,
-                    RoleCode = user.RoleEntity != null ? user.RoleEntity.Code : user.Role.ToString(),
-                })
-                .ToListAsync(ct);
-            foreach (var user in users.Where(user => HasKpiPosition(user.RoleCode)))
+            var now = TimeZoneInfo.ConvertTime(DateTimeOffset.UtcNow, timeZone);
+            var userIds = await (from user in db.Users.AsNoTracking()
+                                 where user.IsActive && user.RoleEntity != null
+                                 join mapping in db.KpiPositionRoles.AsNoTracking() on user.RoleEntity!.Code equals mapping.RoleCode
+                                 where mapping.KpiPosition.IsActive
+                                 select user.Id).ToListAsync(ct);
+            foreach (var userId in userIds)
             {
                 try
                 {
-                    await service.CalculateAsync(now.Year, now.Month, user.Id, user.Id, ct);
+                    await service.CalculateAsync(now.Year, now.Month, userId, userId, ct);
                 }
                 catch (KpiOperationException exception)
                 {
-                    logger.LogDebug(exception, "KPI calculation skipped for user {UserId}", user.Id);
+                    logger.LogDebug(exception, "KPI calculation skipped for user {UserId}: {Code}", userId, exception.Code);
                 }
                 catch (Exception exception)
                 {
-                    logger.LogError(exception, "KPI calculation failed for user {UserId}", user.Id);
+                    logger.LogError(exception, "KPI calculation failed for user {UserId}", userId);
                 }
             }
         }
@@ -63,21 +68,15 @@ public sealed class KpiCalculationBackgroundService(
         {
             logger.LogError(exception, "Daily KPI calculation failed");
         }
+        return timeZone;
     }
 
-    internal static TimeSpan DelayUntilNextRun(DateTimeOffset utcNow)
+    internal static TimeSpan DelayUntilNextRun(DateTimeOffset utcNow, TimeZoneInfo timeZone)
     {
-        var timeZone = TimeZoneInfo.FindSystemTimeZoneById(
-            OperatingSystem.IsWindows() ? "SE Asia Standard Time" : "Asia/Ho_Chi_Minh");
         var localNow = TimeZoneInfo.ConvertTime(utcNow, timeZone);
         var todayRun = localNow.Date.AddHours(1);
         var nextLocal = localNow.DateTime < todayRun ? todayRun : todayRun.AddDays(1);
         var nextUtc = TimeZoneInfo.ConvertTimeToUtc(nextLocal, timeZone);
         return nextUtc - utcNow.UtcDateTime;
     }
-
-    internal static bool HasKpiPosition(string roleCode) => roleCode is
-        RbacRoleCodes.Sale or
-        RbacRoleCodes.DesignManager or RbacRoleCodes.Architect or RbacRoleCodes.MepEngineer or RbacRoleCodes.StructuralEngineer or
-        RbacRoleCodes.ProjectManager or RbacRoleCodes.TenderQs or RbacRoleCodes.Procurement or RbacRoleCodes.Accountant;
 }

@@ -7,6 +7,7 @@ public class KpiUserOptionResponse
     public int UserId { get; set; }
     public string UserName { get; set; } = string.Empty;
     public string PositionCode { get; set; } = string.Empty;
+    public string PositionNameKey { get; set; } = string.Empty;
     public string RoleCode { get; set; } = string.Empty;
     public string RoleName { get; set; } = string.Empty;
     public string? RoleLabelKey { get; set; }
@@ -14,22 +15,76 @@ public class KpiUserOptionResponse
     public string? DepartmentLabelKey { get; set; }
 }
 
+public class KpiSettingsResponse
+{
+    public int QuantitativeSharePercent { get; set; }
+    public decimal ScoreFloor { get; set; }
+    public decimal ScoreCap { get; set; }
+    public int LockDayOfMonth { get; set; }
+    public bool AutoCalculationEnabled { get; set; }
+    public string RowVersion { get; set; } = string.Empty;
+}
+
 public class KpiDefinitionResponse
 {
     public int Id { get; set; }
     public string Code { get; set; } = string.Empty;
-    public string RoleCode { get; set; } = string.Empty;
     public string NameKey { get; set; } = string.Empty;
     public string SourceModule { get; set; } = string.Empty;
     public string MetricCode { get; set; } = string.Empty;
+    /// <summary>Unit of the raw value and the target: Percent, Hours, Days, Money, Count or Points.</summary>
+    public string Unit { get; set; } = string.Empty;
+    /// <summary>False while no calculation exists for the indicator's source.</summary>
+    public bool HasSource { get; set; }
     public decimal Weight { get; set; }
-    public bool RequiresTarget { get; set; }
     public decimal? TargetValue { get; set; }
+    public decimal? ZeroScoreValue { get; set; }
     public decimal? MinimumAcceptableScore { get; set; }
     public KpiTargetDirection TargetDirection { get; set; }
     public int Version { get; set; }
     public bool IsActive { get; set; }
     public string RowVersion { get; set; } = string.Empty;
+}
+
+public class KpiPositionResponse
+{
+    public int Id { get; set; }
+    public string Code { get; set; } = string.Empty;
+    public string NameKey { get; set; } = string.Empty;
+    public int SortOrder { get; set; }
+    public bool IsActive { get; set; }
+    public int? QuantitativeSharePercent { get; set; }
+    public string EvaluatorRoleCode { get; set; } = string.Empty;
+    public List<string> RoleCodes { get; set; } = new();
+    public List<KpiDefinitionResponse> Indicators { get; set; } = new();
+    public string RowVersion { get; set; } = string.Empty;
+}
+
+public class KpiManagerCriterionResponse
+{
+    public int Id { get; set; }
+    public string Code { get; set; } = string.Empty;
+    public string NameKey { get; set; } = string.Empty;
+    public decimal Weight { get; set; }
+    public int SortOrder { get; set; }
+    public bool IsActive { get; set; }
+    public string RowVersion { get; set; } = string.Empty;
+}
+
+public class KpiRoleOptionResponse
+{
+    public string Code { get; set; } = string.Empty;
+    public string Name { get; set; } = string.Empty;
+    public string? LabelKey { get; set; }
+}
+
+public class KpiConfigurationResponse
+{
+    public KpiSettingsResponse Settings { get; set; } = new();
+    public List<KpiPositionResponse> Positions { get; set; } = new();
+    public List<KpiManagerCriterionResponse> Criteria { get; set; } = new();
+    /// <summary>Business roles that can be mapped to a position or chosen as evaluator.</summary>
+    public List<KpiRoleOptionResponse> Roles { get; set; } = new();
 }
 
 public class KpiScoreResponse
@@ -39,8 +94,13 @@ public class KpiScoreResponse
     public string Code { get; set; } = string.Empty;
     public string NameKey { get; set; } = string.Empty;
     public string SourceModule { get; set; } = string.Empty;
+    public string Unit { get; set; } = string.Empty;
     public decimal Weight { get; set; }
+    /// <summary>Share of the quantitative score after indicators without data gave their weight away.</summary>
+    public decimal? EffectiveWeight { get; set; }
     public decimal? TargetValue { get; set; }
+    public decimal? ZeroScoreValue { get; set; }
+    public KpiTargetDirection TargetDirection { get; set; }
     public decimal? MinimumAcceptableScore { get; set; }
     public decimal? RawValue { get; set; }
     public decimal? Numerator { get; set; }
@@ -51,6 +111,25 @@ public class KpiScoreResponse
     public string EvidenceJson { get; set; } = "{}";
     public int DefinitionVersion { get; set; }
     public DateTime CalculatedAt { get; set; }
+}
+
+public class KpiCriterionScoreResponse
+{
+    public string Code { get; set; } = string.Empty;
+    public string NameKey { get; set; } = string.Empty;
+    public decimal Weight { get; set; }
+    public decimal Score { get; set; }
+}
+
+public class KpiManagerReviewResponse
+{
+    public int ReviewerUserId { get; set; }
+    public string ReviewerName { get; set; } = string.Empty;
+    public decimal Score { get; set; }
+    public string? Comment { get; set; }
+    public DateTime ReviewedAt { get; set; }
+    public List<KpiCriterionScoreResponse> Criteria { get; set; } = new();
+    public string RowVersion { get; set; } = string.Empty;
 }
 
 public class KpiDashboardResponse
@@ -67,9 +146,49 @@ public class KpiDashboardResponse
     public int UserId { get; set; }
     public string UserName { get; set; } = string.Empty;
     public string RoleCode { get; set; } = string.Empty;
+    public string? PositionCode { get; set; }
+    public string? PositionNameKey { get; set; }
+    /// <summary>Weighted mean of the scored indicators; null when none has data.</summary>
+    public decimal? QuantitativeScore { get; set; }
+    public decimal? ManagerScore { get; set; }
+    /// <summary>The share in force: frozen for a locked period, the current setting for an open one.</summary>
+    public int QuantitativeSharePercent { get; set; }
     public decimal? TotalScore { get; set; }
     public decimal AvailableWeight { get; set; }
-    public bool IsComplete { get; set; }
     public DateTime? LastCalculatedAt { get; set; }
     public List<KpiScoreResponse> Scores { get; set; } = new();
+    public KpiManagerReviewResponse? ManagerReview { get; set; }
+    /// <summary>Active criteria a reviewer scores now, for a period without review.</summary>
+    public List<KpiManagerCriterionResponse> Criteria { get; set; } = new();
+    public bool CanReview { get; set; }
+    /// <summary>Codes of what prevents locking this period; empty when it can be locked.</summary>
+    public List<string> LockBlockers { get; set; } = new();
+}
+
+public class KpiLockReadinessRow
+{
+    public int UserId { get; set; }
+    public string UserName { get; set; } = string.Empty;
+    public string PositionCode { get; set; } = string.Empty;
+    public string PositionNameKey { get; set; } = string.Empty;
+    /// <summary>Locked, Ready or Blocked.</summary>
+    public string Status { get; set; } = string.Empty;
+    public List<string> Blockers { get; set; } = new();
+    public decimal? TotalScore { get; set; }
+}
+
+public class KpiLockReadinessResponse
+{
+    public int Year { get; set; }
+    public int Month { get; set; }
+    /// <summary>The configured lock day of the following month.</summary>
+    public DateOnly LockDeadline { get; set; }
+    public List<KpiLockReadinessRow> Rows { get; set; } = new();
+}
+
+public class KpiLockAllResponse
+{
+    public int LockedCount { get; set; }
+    public int AlreadyLockedCount { get; set; }
+    public List<KpiLockReadinessRow> Blocked { get; set; } = new();
 }
