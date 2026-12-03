@@ -23,6 +23,9 @@ public class KpiConfigurationTests : IntegrationTestBase
         var settings = configuration.GetProperty("settings");
 
         await ExpectCodeAsync(await Client.PutAsJsonAsync("/api/kpi/settings", SettingsBody(settings, share: 101)), "KPI_SHARE_INVALID");
+        // A blank box is refused on its own field, not saved as 0.
+        await ExpectCodeAsync(await Client.PutAsJsonAsync("/api/kpi/settings", SettingsBody(settings, clearShare: true)),
+            "KPI_SHARE_INVALID", "quantitativeSharePercent");
         await ExpectCodeAsync(await Client.PutAsJsonAsync("/api/kpi/settings", new
         {
             quantitativeSharePercent = 70,
@@ -45,13 +48,19 @@ public class KpiConfigurationTests : IntegrationTestBase
         var design = Position(configuration, "DESIGN");
         var designUrl = $"/api/kpi/positions/{design.GetProperty("id").GetInt32()}";
         await ExpectCodeAsync(await Client.PutAsJsonAsync(designUrl, PositionBody(design,
-            new Dictionary<string, IndicatorChange> { ["DESIGN_SITE_ERRORS"] = new(Target: 0m) })), "KPI_ZERO_SCORE_VALUE_REQUIRED");
+            new Dictionary<string, IndicatorChange> { ["DESIGN_SITE_ERRORS"] = new(Target: 0m) })), "KPI_ZERO_SCORE_VALUE_REQUIRED",
+            "indicators[DESIGN_SITE_ERRORS].zeroScoreValue");
         await ExpectCodeAsync(await Client.PutAsJsonAsync(designUrl, PositionBody(design,
             new Dictionary<string, IndicatorChange> { ["DESIGN_SITE_ERRORS"] = new(Target: 2m, ZeroScoreValue: 1m) })), "KPI_ZERO_SCORE_VALUE_INVALID");
         await ExpectCodeAsync(await Client.PutAsJsonAsync(designUrl, PositionBody(design,
-            new Dictionary<string, IndicatorChange> { ["DESIGN_ON_TIME"] = new(Target: 0m) })), "KPI_TARGET_INVALID");
+            new Dictionary<string, IndicatorChange> { ["DESIGN_ON_TIME"] = new(Target: 0m) })), "KPI_TARGET_INVALID",
+            "indicators[DESIGN_ON_TIME].targetValue");
         await ExpectCodeAsync(await Client.PutAsJsonAsync(designUrl, PositionBody(design,
-            new Dictionary<string, IndicatorChange> { ["DESIGN_ON_TIME"] = new(Threshold: 120m) })), "KPI_THRESHOLD_INVALID");
+            new Dictionary<string, IndicatorChange> { ["DESIGN_ON_TIME"] = new(ClearWeight: true) })), "KPI_WEIGHT_INVALID",
+            "indicators[DESIGN_ON_TIME].weight");
+        await ExpectCodeAsync(await Client.PutAsJsonAsync(designUrl, PositionBody(design,
+            new Dictionary<string, IndicatorChange> { ["DESIGN_ON_TIME"] = new(Threshold: 120m) })), "KPI_THRESHOLD_INVALID",
+            "indicators[DESIGN_ON_TIME].minimumAcceptableScore");
         await ExpectCodeAsync(await Client.PutAsJsonAsync(designUrl, PositionBody(design,
             new Dictionary<string, IndicatorChange> { ["DESIGN_ON_TIME"] = new(IsActive: false) })), "KPI_WEIGHT_TOTAL_INVALID");
         await ExpectCodeAsync(await Client.PutAsJsonAsync(designUrl, PositionBody(design, share: 150)), "KPI_SHARE_INVALID");
@@ -290,10 +299,13 @@ public class KpiConfigurationTests : IntegrationTestBase
         return await ReadJsonAsync(response);
     }
 
-    private static async Task ExpectCodeAsync(HttpResponseMessage response, string code)
+    private static async Task ExpectCodeAsync(HttpResponseMessage response, string code, string? field = null)
     {
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest, await response.Content.ReadAsStringAsync());
-        (await ReadJsonAsync(response)).GetProperty("code").GetString().Should().Be(code);
+        var body = await ReadJsonAsync(response);
+        body.TryGetProperty("code", out var actual).Should().BeTrue(body.ToString());
+        actual.GetString().Should().Be(code);
+        if (field is not null) body.GetProperty("field").GetString().Should().Be(field);
     }
 
     private static Task<int> UserIdAsync(NihomeBackend.Data.AppDbContext db, string role) => db.Users

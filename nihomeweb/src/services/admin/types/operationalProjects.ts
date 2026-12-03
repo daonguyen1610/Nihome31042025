@@ -972,6 +972,7 @@ export interface KpiSettingsResponse {
   internalRevisionReasonCodes: string[];
   paymentRunCutoffDay: number;
   paymentRunPayDay: number;
+  complaintDays: number;
   rowVersion: string;
 }
 
@@ -1039,7 +1040,7 @@ export interface UpdateKpiPositionRequest {
   roleCodes: string[];
   indicators: {
     id: number;
-    weight: number;
+    weight: number | null;
     targetValue?: number | null;
     zeroScoreValue?: number | null;
     minimumAcceptableScore?: number | null;
@@ -1130,6 +1131,45 @@ export interface KpiDashboardResponse {
   criteria: KpiManagerCriterionResponse[];
   canReview: boolean;
   lockBlockers: string[];
+  exclusions: KpiExclusionResponse[];
+  complaints: KpiComplaintResponse[];
+  exclusionReasons: KpiOptionResponse[];
+  canRequestExclusion: boolean;
+  canComplain: boolean;
+  complaintDeadline: string;
+  canResolveComplaints: boolean;
+  workTasks: { onTime: number; overdue: number; open: number };
+}
+
+export type KpiAppealStatus = "Open" | "Approved" | "Rejected" | "Resolved";
+
+export interface KpiExclusionResponse {
+  id: number;
+  indicatorCode: string;
+  indicatorNameKey: string;
+  recordType: string;
+  recordId: number;
+  recordCode: string;
+  recordName: string;
+  reasonCode: string;
+  note: string;
+  status: KpiAppealStatus;
+  requestedByName: string;
+  requestedAt: string;
+  decidedByName?: string | null;
+  decidedAt?: string | null;
+  decisionNote?: string | null;
+  canDecide: boolean;
+}
+
+export interface KpiComplaintResponse {
+  id: number;
+  content: string;
+  status: KpiAppealStatus;
+  createdAt: string;
+  resolvedByName?: string | null;
+  resolvedAt?: string | null;
+  resolution?: string | null;
 }
 
 export type KpiLockReadinessStatus = "Locked" | "Ready" | "Blocked";

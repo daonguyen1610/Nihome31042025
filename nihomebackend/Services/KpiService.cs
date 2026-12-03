@@ -20,6 +20,9 @@ public sealed class KpiService(
 {
     public const string ReviewPermission = "analytics.kpi.review";
     public const string ViewAllPermission = "analytics.kpi.view.all";
+    public const string LockPermission = "analytics.kpi.lock";
+    public const string ApproveExclusionPermission = "analytics.kpi.exclusions.approve";
+    private const string ExclusionReasonCategory = "kpi_exclusion_reason";
     private const string RevisionReasonCategory = "drawing_revision_reason";
     private const decimal WeightTolerance = 0.0001m;
 
@@ -180,8 +183,10 @@ public sealed class KpiService(
     private async Task<string> DefaultEvaluatorAsync(CancellationToken ct) =>
         await db.KpiPositions.OrderBy(item => item.SortOrder).Select(item => item.EvaluatorRoleCode).FirstOrDefaultAsync(ct) ?? string.Empty;
 
-    private Task<List<KpiOptionResponse>> RevisionReasonsAsync(CancellationToken ct) => db.MasterDataOptions.AsNoTracking()
-        .Where(item => item.Category == RevisionReasonCategory)
+    private Task<List<KpiOptionResponse>> RevisionReasonsAsync(CancellationToken ct) => OptionsAsync(RevisionReasonCategory, ct);
+
+    private Task<List<KpiOptionResponse>> OptionsAsync(string category, CancellationToken ct) => db.MasterDataOptions.AsNoTracking()
+        .Where(item => item.Category == category && item.IsActive)
         .OrderBy(item => item.SortOrder)
         .Select(item => new KpiOptionResponse { Code = item.Code, Name = item.Name, LabelKey = item.LabelKey })
         .ToListAsync(ct);
@@ -189,19 +194,22 @@ public sealed class KpiService(
     public async Task<KpiSettingsResponse> UpdateSettingsAsync(
         UpdateKpiSettingsRequest request, int callerUserId, CancellationToken ct = default)
     {
-        if (request.QuantitativeSharePercent is < 0 or > 100)
+        if (request.QuantitativeSharePercent is null or < 0 or > 100)
             throw new KpiOperationException(KpiErrorCodes.ShareInvalid,
                 "Tỷ lệ định lượng phải là số nguyên từ 0 đến 100, ví dụ 70.", "quantitativeSharePercent");
-        if (request.ScoreFloor is < 0 or >= 100)
+        if (request.ScoreFloor is null or < 0 or >= 100)
             throw new KpiOperationException(KpiErrorCodes.FloorInvalid,
                 "Điểm sàn phải từ 0 đến dưới 100, ví dụ 0.", "scoreFloor");
-        if (request.ScoreCap is < 100 or > 1000)
+        if (request.ScoreCap is null or < 100 or > 1000)
             throw new KpiOperationException(KpiErrorCodes.CapInvalid,
                 "Điểm trần phải từ 100 đến 1000, ví dụ 120.", "scoreCap");
-        if (request.LockDayOfMonth is < 1 or > 28)
+        if (request.LockDayOfMonth is null or < 1 or > 28)
             throw new KpiOperationException(KpiErrorCodes.LockDayInvalid,
                 "Ngày khóa kỳ phải từ 1 đến 28, ví dụ 5.", "lockDayOfMonth");
-        if (request.PaymentRunCutoffDay is < 0 or > 6 || request.PaymentRunPayDay is < 0 or > 6)
+        if (request.ComplaintDays is null or < 0 or > 27)
+            throw new KpiOperationException(KpiErrorCodes.ComplaintDaysInvalid,
+                "Số ngày khiếu nại phải từ 0 đến 27, ví dụ 2.", "complaintDays");
+        if (request.PaymentRunCutoffDay is null or < 0 or > 6 || request.PaymentRunPayDay is null or < 0 or > 6)
             throw new KpiOperationException(KpiErrorCodes.PaymentRunDayInvalid,
                 "Chọn một ngày trong tuần cho đợt chi.", "paymentRunPayDay");
         var reasons = await RevisionReasonsAsync(ct);
@@ -211,15 +219,16 @@ public sealed class KpiService(
         var settings = await db.KpiSettings.OrderBy(item => item.Id).FirstOrDefaultAsync(ct)
             ?? throw new KpiOperationException(KpiErrorCodes.SettingsMissing, "Chưa có cài đặt KPI.");
         CrmConcurrency.Apply(db, settings, request.RowVersion);
-        settings.QuantitativeSharePercent = request.QuantitativeSharePercent;
-        settings.ScoreFloor = request.ScoreFloor;
-        settings.ScoreCap = request.ScoreCap;
-        settings.LockDayOfMonth = request.LockDayOfMonth;
+        settings.QuantitativeSharePercent = request.QuantitativeSharePercent.GetValueOrDefault();
+        settings.ScoreFloor = request.ScoreFloor.GetValueOrDefault();
+        settings.ScoreCap = request.ScoreCap.GetValueOrDefault();
+        settings.LockDayOfMonth = request.LockDayOfMonth.GetValueOrDefault();
         settings.AutoCalculationEnabled = request.AutoCalculationEnabled;
         settings.RequireQuantitativeData = request.RequireQuantitativeData;
         settings.InternalRevisionReasonCodes = string.Join(',', request.InternalRevisionReasonCodes);
-        settings.PaymentRunCutoffDay = request.PaymentRunCutoffDay;
-        settings.PaymentRunPayDay = request.PaymentRunPayDay;
+        settings.PaymentRunCutoffDay = request.PaymentRunCutoffDay.GetValueOrDefault();
+        settings.PaymentRunPayDay = request.PaymentRunPayDay.GetValueOrDefault();
+        settings.ComplaintDays = request.ComplaintDays.GetValueOrDefault();
         settings.UpdatedAt = DateTime.UtcNow;
         settings.UpdatedByUserId = callerUserId;
         await CrmConcurrency.SaveChangesAsync(db, ct);
@@ -292,7 +301,7 @@ public sealed class KpiService(
                 definition.TargetDirection == indicator.TargetDirection && definition.IsActive == indicator.IsActive)
                 continue;
             CrmConcurrency.Apply(db, definition, indicator.RowVersion);
-            definition.Weight = indicator.Weight;
+            definition.Weight = indicator.Weight.GetValueOrDefault();
             definition.TargetValue = indicator.TargetValue;
             definition.ZeroScoreValue = zero;
             definition.MinimumAcceptableScore = indicator.MinimumAcceptableScore;
@@ -325,33 +334,33 @@ public sealed class KpiService(
     private static void ValidateIndicator(KpiDefinition definition, UpdateKpiIndicatorRequest request)
     {
         var field = $"indicators[{definition.Code}]";
-        if (request.Weight < 0 || request.Weight > 1 || request.IsActive && request.Weight == 0)
+        if (request.Weight is null or < 0 or > 1 || request.IsActive && request.Weight == 0)
             throw new KpiOperationException(KpiErrorCodes.WeightInvalid,
-                $"Trọng số của chỉ số {definition.Code} phải lớn hơn 0% và không quá 100%, ví dụ 40%.", field);
+                $"Trọng số của chỉ số {definition.Code} phải lớn hơn 0% và không quá 100%, ví dụ 40%.", $"{field}.weight");
         if (request.TargetValue is { } target)
         {
             var invalid = request.TargetDirection == KpiTargetDirection.HigherIsBetter ? target <= 0 : target < 0;
             if (invalid)
                 throw new KpiOperationException(KpiErrorCodes.TargetInvalid,
-                    $"Mục tiêu của chỉ số {definition.Code} phải lớn hơn 0 (chiều cao hơn là tốt) hoặc từ 0 trở lên (chiều thấp hơn là tốt).", field);
+                    $"Mục tiêu của chỉ số {definition.Code} phải lớn hơn 0 (chiều cao hơn là tốt) hoặc từ 0 trở lên (chiều thấp hơn là tốt).", $"{field}.targetValue");
             if (request.TargetDirection == KpiTargetDirection.LowerIsBetter)
             {
                 if (target == 0 && request.ZeroScoreValue is null)
                     throw new KpiOperationException(KpiErrorCodes.ZeroScoreValueRequired,
-                        $"Mục tiêu của chỉ số {definition.Code} là 0 nên phải nhập mức 0 điểm, ví dụ 3.", field);
+                        $"Mục tiêu của chỉ số {definition.Code} là 0 nên phải nhập mức 0 điểm, ví dụ 3.", $"{field}.zeroScoreValue");
                 if (request.ZeroScoreValue is { } zero && zero <= target)
                     throw new KpiOperationException(KpiErrorCodes.ZeroScoreValueInvalid,
-                        $"Mức 0 điểm của chỉ số {definition.Code} phải lớn hơn mục tiêu.", field);
+                        $"Mức 0 điểm của chỉ số {definition.Code} phải lớn hơn mục tiêu.", $"{field}.zeroScoreValue");
             }
         }
         else if (request.TargetDirection == KpiTargetDirection.LowerIsBetter && request.ZeroScoreValue is <= 0)
         {
             throw new KpiOperationException(KpiErrorCodes.ZeroScoreValueInvalid,
-                $"Mức 0 điểm của chỉ số {definition.Code} phải lớn hơn 0.", field);
+                $"Mức 0 điểm của chỉ số {definition.Code} phải lớn hơn 0.", $"{field}.zeroScoreValue");
         }
         if (request.MinimumAcceptableScore is < 0 or > 100)
             throw new KpiOperationException(KpiErrorCodes.ThresholdInvalid,
-                $"Ngưỡng cảnh báo của chỉ số {definition.Code} phải từ 0 đến 100.", field);
+                $"Ngưỡng cảnh báo của chỉ số {definition.Code} phải từ 0 đến 100.", $"{field}.minimumAcceptableScore");
     }
 
     public async Task<IReadOnlyList<KpiManagerCriterionResponse>> UpdateManagerCriteriaAsync(
@@ -484,6 +493,11 @@ public sealed class KpiService(
             .Include(item => item.LockedByUser)
             .Include(item => item.ScoreSnapshots)
             .Include(item => item.ManagerReview).ThenInclude(review => review!.ReviewerUser)
+            .Include(item => item.Exclusions).ThenInclude(exclusion => exclusion.KpiDefinition)
+            .Include(item => item.Exclusions).ThenInclude(exclusion => exclusion.RequestedByUser)
+            .Include(item => item.Exclusions).ThenInclude(exclusion => exclusion.DecidedByUser)
+            .Include(item => item.Complaints).ThenInclude(complaint => complaint.ResolvedByUser)
+            .AsSplitQuery()
             .SingleOrDefaultAsync(item => item.Year == year && item.Month == month && item.UserId == userId, ct);
         if (period is null) return null;
         var member = await KpiPeriodRules.MemberAsync(db, year, month, userId, ct);
@@ -497,6 +511,9 @@ public sealed class KpiService(
             ? await db.KpiManagerCriteria.AsNoTracking().Where(item => item.IsActive)
                 .OrderBy(item => item.SortOrder).ThenBy(item => item.Code).ToListAsync(ct)
             : new List<KpiManagerCriterion>();
+        var isOpen = period.Status == KpiPeriodStatus.Open;
+        var canDecide = isOpen && await permissions.HasAsync(callerUserId, ApproveExclusionPermission, ct);
+        var complaintDeadline = ComplaintDeadline(period, settings);
         var definitionIds = snapshots.Select(item => item.KpiDefinitionId).ToList();
         var sortOrder = await db.KpiDefinitions.AsNoTracking()
             .Where(item => definitionIds.Contains(item.Id))
@@ -531,6 +548,42 @@ public sealed class KpiService(
             Criteria = criteria.Select(MapCriterion).ToList(),
             CanReview = canReview,
             LockBlockers = period.Status == KpiPeriodStatus.Locked ? [] : result.Blockers,
+            Exclusions = period.Exclusions.OrderByDescending(item => item.RequestedAt).Select(item => new KpiExclusionResponse
+            {
+                Id = item.Id,
+                IndicatorCode = item.KpiDefinition.Code,
+                IndicatorNameKey = item.KpiDefinition.NameKey,
+                RecordType = item.RecordType,
+                RecordId = item.RecordId,
+                RecordCode = item.RecordCode,
+                RecordName = item.RecordName,
+                ReasonCode = item.ReasonCode,
+                Note = item.Note,
+                Status = item.Status,
+                RequestedByName = item.RequestedByUser.FullName ?? item.RequestedByUser.Email,
+                RequestedAt = item.RequestedAt,
+                DecidedByName = item.DecidedByUser?.FullName ?? item.DecidedByUser?.Email,
+                DecidedAt = item.DecidedAt,
+                DecisionNote = item.DecisionNote,
+                CanDecide = canDecide && item.Status == KpiAppealStatus.Open && item.RequestedByUserId != callerUserId,
+            }).ToList(),
+            Complaints = period.Complaints.OrderByDescending(item => item.CreatedAt).Select(item => new KpiComplaintResponse
+            {
+                Id = item.Id,
+                Content = item.Content,
+                Status = item.Status,
+                CreatedAt = item.CreatedAt,
+                ResolvedByName = item.ResolvedByUser?.FullName ?? item.ResolvedByUser?.Email,
+                ResolvedAt = item.ResolvedAt,
+                Resolution = item.Resolution,
+            }).ToList(),
+            ExclusionReasons = isOpen ? await OptionsAsync(ExclusionReasonCategory, ct) : [],
+            CanRequestExclusion = isOpen,
+            CanComplain = isOpen && callerUserId == userId && await DisplaySettings.TodayAsync(db, ct) <= complaintDeadline,
+            ComplaintDeadline = complaintDeadline,
+            CanResolveComplaints = isOpen && callerUserId != userId && member is not null &&
+                await CanResolveComplaintAsync(callerUserId, member, ct),
+            WorkTasks = await WorkTasksAsync(period, ct),
         };
     }
 
@@ -697,6 +750,7 @@ public sealed class KpiService(
     private IQueryable<KpiPeriod> PeriodsForEvaluation(int year, int month) => db.KpiPeriods
         .Include(item => item.ScoreSnapshots)
         .Include(item => item.ManagerReview)
+        .Include(item => item.Complaints)
         .Where(item => item.Year == year && item.Month == month);
 
     private static string RequireLockNote(string? note)
@@ -715,8 +769,156 @@ public sealed class KpiService(
         KpiErrorCodes.LockMissingConfiguration => "Còn chỉ số chưa có mục tiêu. Quản trị viên nhập mục tiêu rồi tính lại.",
         KpiErrorCodes.LockDataError => "Còn chỉ số có dữ liệu nguồn lỗi. Sửa dữ liệu nguồn rồi tính lại.",
         KpiErrorCodes.LockNoQuantitativeData => "Chưa có chỉ số định lượng nào có dữ liệu trong kỳ.",
+        KpiErrorCodes.LockComplaintOpen => "Nhân viên còn khiếu nại chưa xử lý.",
         _ => "Chưa có đánh giá của quản lý trực tiếp cho kỳ này.",
     });
+
+    public async Task<KpiDashboardResponse> RequestExclusionAsync(
+        int year, int month, RequestKpiExclusionRequest request, int callerUserId, CancellationToken ct = default)
+    {
+        ValidatePeriod(year, month);
+        if (!await CanViewAsync(year, month, callerUserId, request.UserId, ct))
+            throw new KpiOperationException(KpiErrorCodes.ReviewNotAllowed, "Bạn không xem được KPI của người này.", "userId", forbidden: true);
+        var period = await OpenPeriodAsync(year, month, request.UserId, ct);
+        if ((await OptionsAsync(ExclusionReasonCategory, ct)).All(item => item.Code != request.ReasonCode))
+            throw new KpiOperationException(KpiErrorCodes.ExclusionReasonUnknown,
+                "Chọn một lý do loại trừ có trong danh mục.", "reasonCode");
+        var snapshot = await db.KpiScoreSnapshots.AsNoTracking()
+            .SingleOrDefaultAsync(item => item.KpiPeriodId == period.Id && item.DefinitionCode == request.IndicatorCode, ct);
+        var record = snapshot is null ? null : JsonSerializer.Deserialize<EvidenceRecords>(snapshot.EvidenceJson)?.Records?
+            .FirstOrDefault(item => item.Type == request.RecordType && item.Id == request.RecordId);
+        if (snapshot is null || record is null)
+            throw new KpiOperationException(KpiErrorCodes.ExclusionRecordUnknown,
+                "Bản ghi không còn được tính trong chỉ số này. Tính lại KPI rồi thử lại.", "recordId");
+        if (await db.KpiExclusions.AnyAsync(item => item.KpiPeriodId == period.Id && item.KpiDefinitionId == snapshot.KpiDefinitionId &&
+                item.RecordType == record.Type && item.RecordId == record.Id && item.Status == KpiAppealStatus.Open, ct))
+            throw new KpiOperationException(KpiErrorCodes.ExclusionDuplicate,
+                "Bản ghi này đã có đề nghị loại trừ đang chờ duyệt.", "recordId");
+        db.KpiExclusions.Add(new KpiExclusion
+        {
+            KpiPeriodId = period.Id,
+            KpiDefinitionId = snapshot.KpiDefinitionId,
+            RecordType = record.Type,
+            RecordId = record.Id,
+            RecordCode = record.Code,
+            RecordName = record.Name,
+            ReasonCode = request.ReasonCode,
+            Note = request.Note.Trim(),
+            RequestedByUserId = callerUserId,
+        });
+        await db.SaveChangesAsync(ct);
+        return (await GetDashboardAsync(year, month, request.UserId, callerUserId, ct))!;
+    }
+
+    private sealed record EvidenceRecords(List<KpiRecord>? Records);
+
+    public async Task<KpiDashboardResponse> DecideExclusionAsync(
+        int id, DecideKpiExclusionRequest request, int callerUserId, CancellationToken ct = default)
+    {
+        var exclusion = await db.KpiExclusions.Include(item => item.KpiPeriod).SingleOrDefaultAsync(item => item.Id == id, ct)
+            ?? throw new KpiOperationException(KpiErrorCodes.CatalogueItemUnknown, "Đề nghị loại trừ không còn.", "id");
+        var period = exclusion.KpiPeriod;
+        if (exclusion.RequestedByUserId == callerUserId)
+            throw new KpiOperationException(KpiErrorCodes.ExclusionSelfDecision,
+                "Người đề nghị loại trừ không tự duyệt được.", forbidden: true);
+        if (exclusion.Status != KpiAppealStatus.Open || period.Status != KpiPeriodStatus.Open)
+            throw new KpiOperationException(KpiErrorCodes.ExclusionDecided, "Đề nghị này đã được xử lý hoặc kỳ đã khóa.");
+        exclusion.Status = request.Approve ? KpiAppealStatus.Approved : KpiAppealStatus.Rejected;
+        exclusion.DecidedByUserId = callerUserId;
+        exclusion.DecidedAt = DateTime.UtcNow;
+        exclusion.DecisionNote = request.Note.Trim();
+        await CrmConcurrency.SaveChangesAsync(db, ct);
+        if (request.Approve) await CalculatePeriodAsync(period.Year, period.Month, period.UserId, ct);
+        return (await GetDashboardAsync(period.Year, period.Month, period.UserId, callerUserId, ct))!;
+    }
+
+    public async Task<KpiDashboardResponse> FileComplaintAsync(
+        int year, int month, FileKpiComplaintRequest request, int callerUserId, CancellationToken ct = default)
+    {
+        ValidatePeriod(year, month);
+        var period = await OpenPeriodAsync(year, month, callerUserId, ct);
+        var settings = await KpiCalculator.SettingsAsync(db, ct);
+        if (await DisplaySettings.TodayAsync(db, ct) > ComplaintDeadline(period, settings))
+            throw new KpiOperationException(KpiErrorCodes.ComplaintWindowClosed,
+                $"Đã quá hạn khiếu nại ({settings.ComplaintDays} ngày sau khi tháng kết thúc).");
+        db.KpiComplaints.Add(new KpiComplaint { KpiPeriodId = period.Id, Content = request.Content.Trim(), CreatedByUserId = callerUserId });
+        await db.SaveChangesAsync(ct);
+        if (await KpiPeriodRules.MemberAsync(db, year, month, callerUserId, ct) is { } member)
+        {
+            var candidates = await db.Users.AsNoTracking().Where(item => item.IsActive && item.Id != callerUserId)
+                .Select(item => item.Id).ToListAsync(ct);
+            var recipients = new List<int>();
+            foreach (var userId in candidates)
+                if (await CanResolveComplaintAsync(userId, member, ct)) recipients.Add(userId);
+            await notifications.NotifyManyFromTemplateAsync(recipients, "kpi.complaint.filed",
+                new Dictionary<string, string> { ["name"] = member.Name, ["period"] = $"{year:D4}-{month:D2}" },
+                "KpiPeriod", period.Id, $"/admin/kpi?year={year}&month={month}&userId={callerUserId}");
+        }
+        return (await GetDashboardAsync(year, month, callerUserId, callerUserId, ct))!;
+    }
+
+    public async Task<KpiDashboardResponse> ResolveComplaintAsync(
+        int id, ResolveKpiComplaintRequest request, int callerUserId, CancellationToken ct = default)
+    {
+        var complaint = await db.KpiComplaints.Include(item => item.KpiPeriod).SingleOrDefaultAsync(item => item.Id == id, ct)
+            ?? throw new KpiOperationException(KpiErrorCodes.CatalogueItemUnknown, "Khiếu nại không còn.", "id");
+        var period = complaint.KpiPeriod;
+        var member = await KpiPeriodRules.MemberAsync(db, period.Year, period.Month, period.UserId, ct);
+        if (callerUserId == period.UserId || member is null || !await CanResolveComplaintAsync(callerUserId, member, ct))
+            throw new KpiOperationException(KpiErrorCodes.ComplaintNotAllowed,
+                "Chỉ người chấm hoặc người khóa kỳ KPI mới đóng được khiếu nại.", forbidden: true);
+        if (complaint.Status != KpiAppealStatus.Open)
+            throw new KpiOperationException(KpiErrorCodes.ComplaintResolved, "Khiếu nại này đã được xử lý.");
+        complaint.Status = KpiAppealStatus.Resolved;
+        complaint.ResolvedByUserId = callerUserId;
+        complaint.ResolvedAt = DateTime.UtcNow;
+        complaint.Resolution = request.Resolution.Trim();
+        await CrmConcurrency.SaveChangesAsync(db, ct);
+        return (await GetDashboardAsync(period.Year, period.Month, period.UserId, callerUserId, ct))!;
+    }
+
+    private async Task<KpiPeriod> OpenPeriodAsync(int year, int month, int userId, CancellationToken ct)
+    {
+        var period = await db.KpiPeriods.SingleOrDefaultAsync(item => item.Year == year && item.Month == month && item.UserId == userId, ct)
+            ?? throw new KpiOperationException(KpiErrorCodes.NotCalculated, "Kỳ KPI chưa có kết quả tính. Bấm Tính KPI trước.");
+        if (period.Status != KpiPeriodStatus.Open)
+            throw new KpiOperationException(KpiErrorCodes.PeriodLocked, "Kỳ KPI đã khóa.");
+        return period;
+    }
+
+    /// <summary>The employee can complain until this many days after the month ends.</summary>
+    private static DateOnly ComplaintDeadline(KpiPeriod period, KpiSettings settings) =>
+        new DateOnly(period.Year, period.Month, 1).AddMonths(1).AddDays(settings.ComplaintDays - 1);
+
+    /// <summary>The person's manager for KPI, or whoever locks KPI months.</summary>
+    private async Task<bool> CanResolveComplaintAsync(int userId, KpiMember member, CancellationToken ct) =>
+        await permissions.HasAsync(userId, LockPermission, ct) ||
+        await ReviewerAsync(userId, ct) is { } reviewer && CanReview(reviewer, member);
+
+    /// <summary>Department work due in the month: done by the deadline, late or not done after it, still open.</summary>
+    private async Task<KpiWorkTaskSummary> WorkTasksAsync(KpiPeriod period, CancellationToken ct)
+    {
+        var zone = await DisplaySettings.ZoneAsync(db, ct);
+        var today = await DisplaySettings.TodayAsync(db, ct);
+        var first = new DateTime(period.Year, period.Month, 1);
+        var tasks = await db.DepartmentWorkTasks.AsNoTracking()
+            .Where(item => item.AssigneeUserId == period.UserId && item.PlannedEnd >= first && item.PlannedEnd < first.AddMonths(1) &&
+                item.Status != WorkTaskStatus.Cancelled && item.Status != WorkTaskStatus.Disabled)
+            .Select(item => new { item.PlannedEnd, item.CompletedAt })
+            .ToListAsync(ct);
+        var summary = new KpiWorkTaskSummary();
+        foreach (var task in tasks)
+        {
+            var due = DateOnly.FromDateTime(task.PlannedEnd);
+            DateOnly? done = task.CompletedAt is { } completed
+                ? DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(completed, DateTimeKind.Utc), zone))
+                : null;
+            if (done <= due) summary.OnTime++;
+            else if (done is not null || due < today) summary.Overdue++;
+            else summary.Open++;
+        }
+        return summary;
+    }
 
     private sealed record Reviewer(int UserId, string RoleCode, int? DepartmentId);
 
@@ -757,6 +959,7 @@ public sealed class KpiService(
         InternalRevisionReasonCodes = item.InternalRevisionReasonCodes.Split(',', StringSplitOptions.RemoveEmptyEntries).ToList(),
         PaymentRunCutoffDay = item.PaymentRunCutoffDay,
         PaymentRunPayDay = item.PaymentRunPayDay,
+        ComplaintDays = item.ComplaintDays,
         RowVersion = CrmConcurrency.Encode(item.RowVersion),
     };
 

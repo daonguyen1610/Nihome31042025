@@ -82,6 +82,7 @@
     { "module": "analytics.kpi", "action": "manage" },
     { "module": "analytics.kpi", "action": "review" },
     { "module": "analytics.kpi", "action": "lock" },
+    { "module": "analytics.kpi", "action": "exclusions.approve" },
     { "module": "analytics.kpi", "action": "export" },
 
     { "module": "reports.projects", "action": "view" },
@@ -489,6 +490,7 @@
     "PM": {
       "patterns": [
         "work.daily-reports.review",
+        "analytics.kpi.exclusions.approve",
         "design.reviews.receive",
         "permit.templates.view", "permit.templates.publish",
         "dashboard.view", "construction.rfis.view", "construction.rfis.create",
@@ -670,7 +672,7 @@
       "patterns": ["dashboard.view", "content.projects.view", "processes.view", "master-data.view", "workflow.view", "operations.projects.view", "work.packages.view", "work.packages.progress", "work.packages.verify", "analytics.kpi.view", "crm.quotes.view", "crm.tenders.view", "crm.contracts.view", "proc.vendors.*", "proc.boq.view", "proc.boq.manage", "design.basic.view", "design.shop.view", "profile.me.*"]
     },
     "BGD": {
-      "patterns": ["dashboard.view", "**.view", "**.view.all", "analytics.kpi.manage", "analytics.kpi.export", "analytics.kpi.review", "reports.projects.export", "proc.rfqs.award", "proc.rfqs.export", "crm.tenders.approve-estimate", "proc.boq.approve", "proc.material-requests.approve", "construction.variation-orders.approve", "construction.variation-orders.approve-over-limit", "proc.vendor-ratings.approve", "finance.payments.approve", "finance.periods.close", "finance.corrections.approve", "finance.corrections.reverse", "design.records.hard-delete", "design.reviews.receive", "system.audit.view", "profile.me.*"]
+      "patterns": ["dashboard.view", "**.view", "**.view.all", "analytics.kpi.manage", "analytics.kpi.export", "analytics.kpi.review", "analytics.kpi.exclusions.approve", "reports.projects.export", "proc.rfqs.award", "proc.rfqs.export", "crm.tenders.approve-estimate", "proc.boq.approve", "proc.material-requests.approve", "construction.variation-orders.approve", "construction.variation-orders.approve-over-limit", "proc.vendor-ratings.approve", "finance.payments.approve", "finance.periods.close", "finance.corrections.approve", "finance.corrections.reverse", "design.records.hard-delete", "design.reviews.receive", "system.audit.view", "profile.me.*"]
     }
   }
 }

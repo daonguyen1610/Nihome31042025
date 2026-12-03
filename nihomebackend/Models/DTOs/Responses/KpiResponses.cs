@@ -33,6 +33,7 @@ public class KpiSettingsResponse
     public List<string> InternalRevisionReasonCodes { get; set; } = new();
     public int PaymentRunCutoffDay { get; set; }
     public int PaymentRunPayDay { get; set; }
+    public int ComplaintDays { get; set; }
     public string RowVersion { get; set; } = string.Empty;
 }
 
@@ -193,6 +194,16 @@ public class KpiDashboardResponse
     public bool CanReview { get; set; }
     /// <summary>Codes of what prevents locking this period; empty when it can be locked.</summary>
     public List<string> LockBlockers { get; set; } = new();
+    public List<KpiExclusionResponse> Exclusions { get; set; } = new();
+    public List<KpiComplaintResponse> Complaints { get; set; } = new();
+    /// <summary>Reasons an exclusion may give (master data <c>kpi_exclusion_reason</c>).</summary>
+    public List<KpiOptionResponse> ExclusionReasons { get; set; } = new();
+    public bool CanRequestExclusion { get; set; }
+    public bool CanComplain { get; set; }
+    /// <summary>Last local day a complaint can be filed.</summary>
+    public DateOnly ComplaintDeadline { get; set; }
+    public bool CanResolveComplaints { get; set; }
+    public KpiWorkTaskSummary WorkTasks { get; set; } = new();
 }
 
 public class KpiLockReadinessRow
@@ -235,4 +246,45 @@ public class KpiCalculateFailure
     public int UserId { get; set; }
     public string UserName { get; set; } = string.Empty;
     public string Code { get; set; } = string.Empty;
+}
+
+public class KpiExclusionResponse
+{
+    public int Id { get; set; }
+    public string IndicatorCode { get; set; } = string.Empty;
+    public string IndicatorNameKey { get; set; } = string.Empty;
+    public string RecordType { get; set; } = string.Empty;
+    public int RecordId { get; set; }
+    public string RecordCode { get; set; } = string.Empty;
+    public string RecordName { get; set; } = string.Empty;
+    public string ReasonCode { get; set; } = string.Empty;
+    public string Note { get; set; } = string.Empty;
+    public KpiAppealStatus Status { get; set; }
+    public string RequestedByName { get; set; } = string.Empty;
+    public DateTime RequestedAt { get; set; }
+    public string? DecidedByName { get; set; }
+    public DateTime? DecidedAt { get; set; }
+    public string? DecisionNote { get; set; }
+    /// <summary>Whether the caller may approve or reject it.</summary>
+    public bool CanDecide { get; set; }
+}
+
+public class KpiComplaintResponse
+{
+    public int Id { get; set; }
+    public string Content { get; set; } = string.Empty;
+    public KpiAppealStatus Status { get; set; }
+    public DateTime CreatedAt { get; set; }
+    public string? ResolvedByName { get; set; }
+    public DateTime? ResolvedAt { get; set; }
+    public string? Resolution { get; set; }
+}
+
+/// <summary>The person's department work due in the month, for the manager scoring them.</summary>
+public class KpiWorkTaskSummary
+{
+    public int OnTime { get; set; }
+    public int Overdue { get; set; }
+    /// <summary>Not done yet and not yet due.</summary>
+    public int Open { get; set; }
 }

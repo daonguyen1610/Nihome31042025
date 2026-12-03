@@ -47,6 +47,10 @@ public sealed class KpiCalculator(AppDbContext db)
                 "Vị trí KPI chưa có chỉ số đang áp dụng.", "userId");
 
         var zone = await DisplaySettings.ZoneAsync(db, ct);
+        var excluded = (await db.KpiExclusions.AsNoTracking()
+                .Where(item => item.KpiPeriodId == period.Id && item.Status == KpiAppealStatus.Approved)
+                .Select(item => new { item.KpiDefinitionId, item.RecordType, item.RecordId }).ToListAsync(ct))
+            .Select(item => (item.KpiDefinitionId, item.RecordType, item.RecordId)).ToHashSet();
         var snapshots = await db.KpiScoreSnapshots
             .Where(item => item.KpiPeriodId == period.Id && item.UserId == userId)
             .ToListAsync(ct);
@@ -60,6 +64,10 @@ public sealed class KpiCalculator(AppDbContext db)
             var source = metric?.Load is null
                 ? null
                 : await metric.Load(new KpiMetricContext(db, userId, definition.Id, period, settings, zone, ct));
+            // Records an approved exclusion takes out of this indicator do not count.
+            var left = source?.Records.Where(item => excluded.Contains((definition.Id, item.Type, item.Id))).ToList() ?? [];
+            if (source is not null && left.Count > 0)
+                source = source with { Records = source.Records.Except(left).ToList(), HadWork = true };
             var measured = Measure(metric?.Aggregation ?? KpiAggregation.Sum, source);
             var (status, score, reason) = ScoreResult(definition, measured, settings);
             var snapshot = snapshots.SingleOrDefault(item => item.KpiDefinitionId == definition.Id);
@@ -84,7 +92,7 @@ public sealed class KpiCalculator(AppDbContext db)
             snapshot.Score = score;
             snapshot.WeightedScore = score.HasValue ? Math.Round(score.Value * definition.Weight, 4) : null;
             snapshot.Status = status;
-            snapshot.EvidenceJson = JsonSerializer.Serialize(new { ReasonCode = reason, Records = source?.Records ?? [] });
+            snapshot.EvidenceJson = JsonSerializer.Serialize(new { ReasonCode = reason, Records = source?.Records ?? [], Excluded = left });
             snapshot.CalculatedAt = DateTime.UtcNow;
         }
         period.UpdatedAt = DateTime.UtcNow;
@@ -99,7 +107,7 @@ public sealed class KpiCalculator(AppDbContext db)
     {
         if (source is null) return new(KpiScoreStatus.SourceUnavailable, Reasons.SourceNotBuilt);
         if (source.ErrorCode is not null) return new(KpiScoreStatus.DataError, source.ErrorCode);
-        if (source.Records.Count == 0 && !source.HadWork) return new(KpiScoreStatus.MissingData, Reasons.NoRecords);
+        if (source.Records.Count == 0 && (!source.HadWork || aggregation != KpiAggregation.Sum)) return new(KpiScoreStatus.MissingData, Reasons.NoRecords);
         var value = source.Records.Sum(item => item.Value);
         var basis = source.Records.Sum(item => item.Basis);
         return aggregation == KpiAggregation.Sum

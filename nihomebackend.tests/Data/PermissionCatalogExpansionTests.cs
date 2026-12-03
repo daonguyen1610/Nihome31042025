@@ -140,6 +140,10 @@ public class PermissionCatalogExpansionTests
         Assert.DoesNotContain("analytics.kpi.manage", accountant);
         Assert.DoesNotContain("analytics.kpi.lock", accountant);
         Assert.DoesNotContain("analytics.kpi.review", Expand("SALE"));
+        // Exclusions are approved by the project manager or the board, not by the employee.
+        Assert.Contains("analytics.kpi.exclusions.approve", Expand("PM"));
+        Assert.Contains("analytics.kpi.exclusions.approve", board);
+        Assert.DoesNotContain("analytics.kpi.exclusions.approve", Expand("SITE_COMMANDER"));
     }
 
     [Fact]

@@ -252,6 +252,16 @@
     },
 
     {
+      "category": "kpi_exclusion_reason",
+      "options": [
+        { "code": "owner-delay",   "name": "Chủ đầu tư chậm (mặt bằng, vật tư, phê duyệt)", "sortOrder": 1 },
+        { "code": "force-majeure", "name": "Bất khả kháng (thời tiết, thiên tai)",          "sortOrder": 2 },
+        { "code": "scope-change",  "name": "Thay đổi phạm vi đã được chấp thuận",           "sortOrder": 3 },
+        { "code": "data-error",    "name": "Dữ liệu nguồn nhập sai",                        "sortOrder": 4 }
+      ]
+    },
+
+    {
       "category": "ifc_recipient_type",
       "options": [
         { "code": "main-contractor", "name": "Nhà thầu chính", "sortOrder": 1 },

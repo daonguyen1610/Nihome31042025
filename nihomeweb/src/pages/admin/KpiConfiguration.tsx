@@ -205,6 +205,7 @@ const SettingsTab = ({
     scoreFloor: String(settings.scoreFloor),
     scoreCap: String(settings.scoreCap),
     lockDayOfMonth: String(settings.lockDayOfMonth),
+    complaintDays: String(settings.complaintDays),
     autoCalculationEnabled: settings.autoCalculationEnabled,
     requireQuantitativeData: settings.requireQuantitativeData,
     internalRevisionReasonCodes: settings.internalRevisionReasonCodes,
@@ -212,7 +213,8 @@ const SettingsTab = ({
     paymentRunPayDay: settings.paymentRunPayDay,
   });
   const field = (
-    name: "quantitativeSharePercent" | "scoreFloor" | "scoreCap" | "lockDayOfMonth",
+    name:
+      "quantitativeSharePercent" | "scoreFloor" | "scoreCap" | "lockDayOfMonth" | "complaintDays",
     help: string,
   ) => (
     <FieldScope>
@@ -235,6 +237,7 @@ const SettingsTab = ({
         {field("lockDayOfMonth", t("kpi.config.settings.lockDayHelp"))}
         {field("scoreFloor", t("kpi.config.settings.scoreFloorHelp"))}
         {field("scoreCap", t("kpi.config.settings.scoreCapHelp"))}
+        {field("complaintDays", t("kpi.config.settings.complaintDaysHelp"))}
       </div>
       {(["autoCalculationEnabled", "requireQuantitativeData"] as const).map((name) => (
         <FieldScope key={name} className="flex items-start gap-3">
@@ -311,6 +314,7 @@ const SettingsTab = ({
               scoreFloor: toNumber(draft.scoreFloor),
               scoreCap: toNumber(draft.scoreCap),
               lockDayOfMonth: toNumber(draft.lockDayOfMonth),
+              complaintDays: toNumber(draft.complaintDays),
               autoCalculationEnabled: draft.autoCalculationEnabled,
               requireQuantitativeData: draft.requireQuantitativeData,
               internalRevisionReasonCodes: draft.internalRevisionReasonCodes,
@@ -511,7 +515,7 @@ const PositionEditor = ({
         roleCodes: roles,
         indicators: indicators.map((item) => ({
           id: item.id,
-          weight: (Number(item.weight) || 0) / 100,
+          weight: item.weight.trim() === "" ? null : Number(item.weight) / 100,
           targetValue: toNumber(item.targetValue),
           zeroScoreValue:
             item.targetDirection === "LowerIsBetter" ? toNumber(item.zeroScoreValue) : null,

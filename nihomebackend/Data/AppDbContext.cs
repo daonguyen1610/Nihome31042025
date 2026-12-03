@@ -141,6 +141,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<KpiManagerReview> KpiManagerReviews => Set<KpiManagerReview>();
     public DbSet<KpiDefinition> KpiDefinitions => Set<KpiDefinition>();
     public DbSet<KpiPeriod> KpiPeriods => Set<KpiPeriod>();
+    public DbSet<KpiExclusion> KpiExclusions => Set<KpiExclusion>();
+    public DbSet<KpiComplaint> KpiComplaints => Set<KpiComplaint>();
     public DbSet<KpiScoreSnapshot> KpiScoreSnapshots => Set<KpiScoreSnapshot>();
     public DbSet<DesignSchedulePhase> DesignSchedulePhases => Set<DesignSchedulePhase>();
     public DbSet<DesignScheduleTask> DesignScheduleTasks => Set<DesignScheduleTask>();
@@ -3095,6 +3097,43 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             b.HasOne(item => item.LockedByUser).WithMany()
                 .HasForeignKey(item => item.LockedByUserId).OnDelete(DeleteBehavior.SetNull);
             b.HasIndex(item => new { item.Year, item.Month, item.UserId }).IsUnique();
+        });
+
+        modelBuilder.Entity<KpiExclusion>(b =>
+        {
+            b.ToTable("kpi_exclusions");
+            b.HasKey(item => item.Id);
+            b.Property(item => item.RecordType).HasMaxLength(60).IsRequired();
+            b.Property(item => item.RecordCode).HasMaxLength(100).IsRequired();
+            b.Property(item => item.RecordName).HasMaxLength(300).IsRequired();
+            b.Property(item => item.ReasonCode).HasMaxLength(50).IsRequired();
+            b.Property(item => item.Note).HasMaxLength(1000).IsRequired();
+            b.Property(item => item.DecisionNote).HasMaxLength(1000);
+            b.Property(item => item.Status).HasConversion<string>().HasMaxLength(20);
+            b.Property(item => item.RowVersion).IsRowVersion();
+            b.HasOne(item => item.KpiPeriod).WithMany(period => period.Exclusions)
+                .HasForeignKey(item => item.KpiPeriodId).OnDelete(DeleteBehavior.Cascade);
+            b.HasOne(item => item.KpiDefinition).WithMany()
+                .HasForeignKey(item => item.KpiDefinitionId).OnDelete(DeleteBehavior.Restrict);
+            b.HasOne(item => item.RequestedByUser).WithMany()
+                .HasForeignKey(item => item.RequestedByUserId).OnDelete(DeleteBehavior.Restrict);
+            b.HasOne(item => item.DecidedByUser).WithMany()
+                .HasForeignKey(item => item.DecidedByUserId).OnDelete(DeleteBehavior.Restrict);
+            b.HasIndex(item => new { item.KpiPeriodId, item.KpiDefinitionId, item.Status });
+        });
+
+        modelBuilder.Entity<KpiComplaint>(b =>
+        {
+            b.ToTable("kpi_complaints");
+            b.HasKey(item => item.Id);
+            b.Property(item => item.Content).HasMaxLength(2000).IsRequired();
+            b.Property(item => item.Resolution).HasMaxLength(2000);
+            b.Property(item => item.Status).HasConversion<string>().HasMaxLength(20);
+            b.Property(item => item.RowVersion).IsRowVersion();
+            b.HasOne(item => item.KpiPeriod).WithMany(period => period.Complaints)
+                .HasForeignKey(item => item.KpiPeriodId).OnDelete(DeleteBehavior.Cascade);
+            b.HasOne(item => item.ResolvedByUser).WithMany()
+                .HasForeignKey(item => item.ResolvedByUserId).OnDelete(DeleteBehavior.Restrict);
         });
 
         modelBuilder.Entity<KpiScoreSnapshot>(b =>

@@ -3,18 +3,20 @@ using NihomeBackend.Models;
 
 namespace NihomeBackend.Models.DTOs.Requests;
 
+/// <summary>Numbers are nullable so a blank box is refused on its own field instead of read as 0.</summary>
 public class UpdateKpiSettingsRequest : IConcurrencyRequest
 {
-    public int QuantitativeSharePercent { get; set; }
-    public decimal ScoreFloor { get; set; }
-    public decimal ScoreCap { get; set; }
-    public int LockDayOfMonth { get; set; }
+    public int? QuantitativeSharePercent { get; set; }
+    public decimal? ScoreFloor { get; set; }
+    public decimal? ScoreCap { get; set; }
+    public int? LockDayOfMonth { get; set; }
     public bool AutoCalculationEnabled { get; set; }
     public bool RequireQuantitativeData { get; set; } = true;
     public List<string> InternalRevisionReasonCodes { get; set; } = new();
     /// <summary>Day of the week, 0 = Sunday.</summary>
-    public int PaymentRunCutoffDay { get; set; }
-    public int PaymentRunPayDay { get; set; }
+    public int? PaymentRunCutoffDay { get; set; }
+    public int? PaymentRunPayDay { get; set; }
+    public int? ComplaintDays { get; set; }
     public string? RowVersion { get; set; }
 }
 
@@ -54,7 +56,7 @@ public class UpdateKpiPositionRequest : IConcurrencyRequest
 public class UpdateKpiIndicatorRequest : IConcurrencyRequest
 {
     public int Id { get; set; }
-    public decimal Weight { get; set; }
+    public decimal? Weight { get; set; }
     public decimal? TargetValue { get; set; }
     public decimal? ZeroScoreValue { get; set; }
     public decimal? MinimumAcceptableScore { get; set; }
@@ -114,4 +116,37 @@ public class LockAllKpiPeriodsRequest
 {
     [Required, StringLength(1000, MinimumLength = 3)]
     public string Note { get; set; } = string.Empty;
+}
+
+public class RequestKpiExclusionRequest
+{
+    public int UserId { get; set; }
+    [Required, StringLength(80)]
+    public string IndicatorCode { get; set; } = string.Empty;
+    [Required, StringLength(60)]
+    public string RecordType { get; set; } = string.Empty;
+    public int RecordId { get; set; }
+    [Required, StringLength(50)]
+    public string ReasonCode { get; set; } = string.Empty;
+    [Required, StringLength(1000, MinimumLength = 3)]
+    public string Note { get; set; } = string.Empty;
+}
+
+public class DecideKpiExclusionRequest
+{
+    public bool Approve { get; set; }
+    [Required, StringLength(1000, MinimumLength = 3)]
+    public string Note { get; set; } = string.Empty;
+}
+
+public class FileKpiComplaintRequest
+{
+    [Required, StringLength(2000, MinimumLength = 3)]
+    public string Content { get; set; } = string.Empty;
+}
+
+public class ResolveKpiComplaintRequest
+{
+    [Required, StringLength(2000, MinimumLength = 3)]
+    public string Resolution { get; set; } = string.Empty;
 }

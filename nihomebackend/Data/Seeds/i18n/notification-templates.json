@@ -224,6 +224,22 @@
     "ja": "{{count}} 件のKPI指標が設定しきい値を下回っています。ダッシュボードで根拠データを確認してください。"
   },
   {
+    "key": "notification.kpi.complaint.filed.title",
+    "category": "notification",
+    "vi": "{{name}} khiếu nại KPI tháng {{period}}",
+    "en": "{{name}} complained about KPI for {{period}}",
+    "zh": "{{name}} 对 {{period}} 的KPI提出申诉",
+    "ja": "{{name}} が {{period}} のKPIに異議を申し立てました"
+  },
+  {
+    "key": "notification.kpi.complaint.filed.body",
+    "category": "notification",
+    "vi": "Kỳ KPI này không khóa được cho đến khi khiếu nại được xử lý. Mở KPI để xem và trả lời.",
+    "en": "This KPI month cannot be locked until the complaint is resolved. Open KPI to read and answer it.",
+    "zh": "申诉处理前无法锁定该KPI月份。请打开KPI查看并答复。",
+    "ja": "異議が処理されるまでこのKPI月はロックできません。KPIを開いて確認・回答してください。"
+  },
+  {
     "key": "notification.procurement.boq.submitted.title",
     "category": "notification",
     "vi": "BOQ {{revision}} chờ phê duyệt",
