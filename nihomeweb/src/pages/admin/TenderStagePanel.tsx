@@ -20,6 +20,8 @@ import { cn } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
 import { useUiError } from "@/hooks/useUiError";
 import { useAppSelector } from "@/store";
+import { useOnBehalfDecisions } from "@/hooks/useOnBehalfDecisions";
+import { DelegatedDecisionHistory, OnBehalfBadge } from "@/components/admin/DelegatedDecisions";
 import {
   adminApi,
   TENDER_STAGES,
@@ -54,7 +56,12 @@ const TenderStagePanel = ({ tender, canManage, onChanged }: Props) => {
   const needsApproval = !isClosed && APPROVAL_STAGES.includes(tender.stage);
   const pending = tender.stageApproverUserId != null;
   const canRequest = needsApproval && !pending && canManage;
-  const isApprover = needsApproval && pending && tender.stageApproverUserId === currentUserId;
+  const onBehalfOf = useOnBehalfDecisions();
+  const decideOnBehalfOf = onBehalfOf("TenderStage", tender.id);
+  const isApprover =
+    needsApproval &&
+    pending &&
+    (tender.stageApproverUserId === currentUserId || decideOnBehalfOf !== null);
 
   useEffect(() => {
     if (!canRequest) return;
@@ -134,6 +141,12 @@ const TenderStagePanel = ({ tender, canManage, onChanged }: Props) => {
         })}
       </ol>
 
+      <DelegatedDecisionHistory
+        source="TenderStage"
+        recordId={tender.id}
+        version={tender.rowVersion}
+        className="mt-3"
+      />
       <div className="mt-4 space-y-3 text-sm">
         {tender.status === "Cancelled" ? (
           <p className="text-muted-foreground">{t("tenders.stage.hint.cancelled")}</p>
@@ -153,6 +166,7 @@ const TenderStagePanel = ({ tender, canManage, onChanged }: Props) => {
             ) : null}
             {isApprover ? (
               <div className="mt-3 flex flex-col gap-2 sm:flex-row">
+                <OnBehalfBadge name={decideOnBehalfOf} />
                 <Button
                   disabled={busy}
                   data-testid="tender-stage-approve"

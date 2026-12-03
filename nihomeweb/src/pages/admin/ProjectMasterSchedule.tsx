@@ -2,6 +2,8 @@ import { Link } from "react-router-dom";
 import { useUiError } from "@/hooks/useUiError";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useAppSelector } from "@/store";
+import { useOnBehalfDecisions } from "@/hooks/useOnBehalfDecisions";
+import { DelegatedDecisionHistory, OnBehalfBadge } from "@/components/admin/DelegatedDecisions";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -270,6 +272,7 @@ export const ProjectMasterSchedule = ({
   const { t, lang } = useI18n();
   const { has } = usePermissions();
   const { toast } = useToast();
+  const onBehalfOf = useOnBehalfDecisions();
   const monthLabel = useMemo(() => {
     return (date: Date) =>
       lang === "vi"
@@ -1055,8 +1058,10 @@ export const ProjectMasterSchedule = ({
     setDeleteTarget(null);
   };
 
+  const decideOnBehalfOf = selected ? onBehalfOf("ProjectSchedule", selected.id) : null;
   const isApprover =
-    selected?.status === "PendingApproval" && selected.approverUserId === currentUserId;
+    selected?.status === "PendingApproval" &&
+    (selected.approverUserId === currentUserId || decideOnBehalfOf !== null);
   const stateText = t(
     isSuperseded
       ? "scheduleUx.masterState.Superseded"
@@ -1833,11 +1838,19 @@ export const ProjectMasterSchedule = ({
               </div>
             )}
 
+            {selected && (
+              <DelegatedDecisionHistory
+                source="ProjectSchedule"
+                recordId={selected.id}
+                version={selected.status}
+              />
+            )}
             {selected?.status === "PendingApproval" && isApprover && (
               <div className="rounded-lg bg-info-soft/60 p-3 sm:p-4">
                 <p className="text-sm font-medium">
                   {t("scheduleUx.reviewAssigned", { version: selected.version })}
                 </p>
+                <OnBehalfBadge name={decideOnBehalfOf} />
                 <div className="mt-3 max-w-lg space-y-1.5">
                   <Label htmlFor="schedule-review-comment">
                     {t("operationalProjects.schedule.reviewComment")}

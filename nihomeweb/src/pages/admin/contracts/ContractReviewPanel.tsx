@@ -26,6 +26,8 @@ import {
   type ContractStatus,
 } from "@/services/adminApi";
 import { formatDate } from "./contractDetailShared";
+import { DelegatedDecisionHistory, OnBehalfBadge } from "@/components/admin/DelegatedDecisions";
+import { useOnBehalfDecisions } from "@/hooks/useOnBehalfDecisions";
 
 /** The usual contract flow (NICON M-04); On hold sits on In progress; Settled → Liquidated close it (PRD v2). */
 const FLOW: ContractStatus[] = [
@@ -63,7 +65,11 @@ export function ContractReviewPanel({ contract, currentUserId, canSubmit, onChan
   const flowIndex = FLOW.indexOf(contract.status === "OnHold" ? "InProgress" : contract.status);
   const steps = contract.reviewSteps ?? [];
   const current = steps.find((step) => step.state === "Current");
-  const myTurn = contract.status === "UnderReview" && current?.approverUserId === currentUserId;
+  const onBehalfOf = useOnBehalfDecisions();
+  const decideOnBehalfOf = onBehalfOf("ContractReview", contract.id);
+  const myTurn =
+    contract.status === "UnderReview" &&
+    (current?.approverUserId === currentUserId || decideOnBehalfOf !== null);
   const stepLabel = (step: {
     roleCode: string;
     roleLabelKey?: string | null;
@@ -181,6 +187,12 @@ export function ContractReviewPanel({ contract, currentUserId, canSubmit, onChan
       )}
 
       {nextText && <p className="mt-3 text-sm text-foreground">{nextText}</p>}
+      <DelegatedDecisionHistory
+        source="ContractReview"
+        recordId={contract.id}
+        version={contract.rowVersion}
+        className="mt-3"
+      />
 
       <div className="mt-3 flex flex-wrap gap-2">
         {contract.status === "Draft" && canSubmit && contract.type !== "Unclassified" && (
@@ -190,6 +202,7 @@ export function ContractReviewPanel({ contract, currentUserId, canSubmit, onChan
         )}
         {myTurn && (
           <>
+            <OnBehalfBadge name={decideOnBehalfOf} />
             <Button
               size="sm"
               disabled={busy}

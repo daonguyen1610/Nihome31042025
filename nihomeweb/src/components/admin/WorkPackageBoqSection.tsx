@@ -10,6 +10,8 @@ import { saveBlob } from "@/lib/boqWorkbook";
 import { useI18n } from "@/lib/i18n";
 import { formatVnd } from "@/lib/numberFormat";
 import { adminApi, type WorkPackageBoqWorkbook } from "@/services/adminApi";
+import { useOnBehalfDecisions } from "@/hooks/useOnBehalfDecisions";
+import { DelegatedDecisionHistory, OnBehalfBadge } from "@/components/admin/DelegatedDecisions";
 
 // The BOQ half of the work package's input-pricing panel: Procurement uploads the filled BOQ form
 // here; the package lead approves it and it becomes the project's tender BOQ that quotes apply.
@@ -34,6 +36,7 @@ export function WorkPackageBoqSection({
   onDecide: (boq: WorkPackageBoqWorkbook, approved: boolean) => void;
 }) {
   const { t } = useI18n();
+  const onBehalfOf = useOnBehalfDecisions();
   const uiError = useUiError();
   const { toast } = useToast();
   const [uploadOpen, setUploadOpen] = useState(false);
@@ -121,28 +124,40 @@ export function WorkPackageBoqSection({
                     {t("workPackages.action.submit")}
                   </Button>
                 )}
-                {open && boq.status === "Submitted" && !boq.canDecide && (
-                  <span className="text-xs text-muted-foreground">
-                    {t("approvalEmail.awaiting", {
-                      name: boq.approvalApproverName ?? leadUserName,
-                    })}
-                  </span>
-                )}
-                {open && boq.canDecide && (
-                  <>
-                    <Button size="sm" variant="outline" onClick={() => onDecide(boq, false)}>
-                      {t("common.reject")}
-                    </Button>
-                    <Button
-                      size="sm"
-                      onClick={() => onDecide(boq, true)}
-                      data-testid="work-package-boq-approve"
-                    >
-                      {t("common.approve")}
-                    </Button>
-                  </>
-                )}
+                {open &&
+                  boq.status === "Submitted" &&
+                  !boq.canDecide &&
+                  !onBehalfOf("WorkPackageBoq", boq.id) && (
+                    <span className="text-xs text-muted-foreground">
+                      {t("approvalEmail.awaiting", {
+                        name: boq.approvalApproverName ?? leadUserName,
+                      })}
+                    </span>
+                  )}
+                {open &&
+                  boq.status === "Submitted" &&
+                  (boq.canDecide || onBehalfOf("WorkPackageBoq", boq.id)) && (
+                    <>
+                      <OnBehalfBadge name={onBehalfOf("WorkPackageBoq", boq.id)} />
+                      <Button size="sm" variant="outline" onClick={() => onDecide(boq, false)}>
+                        {t("common.reject")}
+                      </Button>
+                      <Button
+                        size="sm"
+                        onClick={() => onDecide(boq, true)}
+                        data-testid="work-package-boq-approve"
+                      >
+                        {t("common.approve")}
+                      </Button>
+                    </>
+                  )}
               </div>
+              <DelegatedDecisionHistory
+                source="WorkPackageBoq"
+                recordId={boq.id}
+                version={boq.status}
+                className="mt-1"
+              />
             </li>
           ))}
         </ul>

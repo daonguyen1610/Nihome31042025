@@ -38,6 +38,8 @@ import { extractApiError } from "@/lib/apiError";
 import { useI18n } from "@/lib/i18n";
 import { PHASE_TASK_WEIGHT_TOTAL, taskWeightTotals } from "@/lib/designScheduleWeights";
 import { useAppSelector } from "@/store";
+import { useOnBehalfDecisions } from "@/hooks/useOnBehalfDecisions";
+import { OnBehalfBadge } from "@/components/admin/DelegatedDecisions";
 import { useToast } from "@/hooks/use-toast";
 import { useConfirm } from "@/components/ui/confirmation";
 import {
@@ -103,6 +105,7 @@ export const DesignScheduleTab = ({ project }: Props) => {
   const { toast } = useToast();
   const confirm = useConfirm();
   const currentUserId = useAppSelector((state) => state.auth.user?.userId ?? null);
+  const onBehalfOf = useOnBehalfDecisions();
   const operationalProjectId = project.operationalProjectId;
   const [schedule, setSchedule] = useState<DesignScheduleResponse | null>(null);
   const [dependencyTasks, setDependencyTasks] = useState<DesignScheduleTaskResponse[]>([]);
@@ -764,7 +767,9 @@ export const DesignScheduleTab = ({ project }: Props) => {
           <div className="divide-y">
             {schedule.tasks.items.map((task) => {
               const isAssignee = memberUserId(task.assigneeMemberId) === currentUserId;
-              const isApprover = memberUserId(task.approverMemberId) === currentUserId;
+              const decideOnBehalfOf = onBehalfOf("DesignTask", task.id);
+              const isApprover =
+                memberUserId(task.approverMemberId) === currentUserId || decideOnBehalfOf !== null;
               return (
                 <article key={task.id} className="overflow-hidden p-4">
                   <div className="flex flex-wrap items-start justify-between gap-3">
@@ -963,6 +968,7 @@ export const DesignScheduleTab = ({ project }: Props) => {
                       <p className="font-medium text-foreground">
                         {t("designProjects.schedule.review.title")}
                       </p>
+                      <OnBehalfBadge name={decideOnBehalfOf} />
                       <p className="text-sm text-muted-foreground">
                         {t("designProjects.schedule.review.help")}
                       </p>

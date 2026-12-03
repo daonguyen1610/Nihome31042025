@@ -294,7 +294,15 @@ function DelegationRow({
                 delegator: item.delegatorName,
               })}
               {": "}
-              {t(`myWork.approvals.source.${use.source}`)} #{use.recordId} ·{" "}
+              {t(`delegation.action.${use.action}`)} {t(`myWork.approvals.source.${use.source}`)}{" "}
+              {use.linkUrl ? (
+                <Link to={use.linkUrl} className="text-primary underline-offset-2 hover:underline">
+                  {use.recordCode ?? use.recordTitle ?? t("delegation.history.title")}
+                </Link>
+              ) : (
+                (use.recordCode ?? use.recordTitle ?? "")
+              )}
+              {use.recordCode && use.recordTitle ? ` · ${use.recordTitle}` : ""} ·{" "}
               {formatDate(use.decidedAt, lang)}
             </li>
           ))}
@@ -372,6 +380,11 @@ export default function ApprovalDelegations() {
                     <DelegationRow key={item.id} item={item} onRevoke={revoke} />
                   ))}
                 </ul>
+              )}
+              {list.hasMore && (
+                <p className="mt-2 text-sm text-muted-foreground">
+                  {t("delegation.list.hasMore", { count: list.items.length })}
+                </p>
               )}
             </section>
           </>

@@ -21,6 +21,8 @@ import { ADMIN_PERMS } from "@/lib/adminPermissions";
 import { formatDate, formatMoney } from "@/lib/displaySettings";
 import { useI18n } from "@/lib/i18n";
 import { useAppSelector } from "@/store";
+import { useOnBehalfDecisions } from "@/hooks/useOnBehalfDecisions";
+import { DelegatedDecisionHistory, OnBehalfBadge } from "@/components/admin/DelegatedDecisions";
 import { rowAction } from "@/lib/utils";
 import {
   variationOrdersApi,
@@ -100,6 +102,8 @@ function VariationOrdersPanel({ projectId }: { projectId: number }) {
   const canCheck = has(ADMIN_PERMS.variationOrdersReview);
   const canApprove = has(ADMIN_PERMS.variationOrdersApprove);
   const canApproveOverLimit = has(ADMIN_PERMS.variationOrdersApproveOverLimit);
+  const onBehalfOf = useOnBehalfDecisions();
+  const decideOnBehalfOf = selected ? onBehalfOf("VariationOrder", selected.id) : null;
 
   async function run(action: () => Promise<{ data: VariationOrder }>, message: string) {
     setBusy(true);
@@ -348,10 +352,12 @@ function VariationOrdersPanel({ projectId }: { projectId: number }) {
             {selected.status === "Checked" &&
             canApprove &&
             (canApproveOverLimit ||
+              decideOnBehalfOf !== null ||
               (!selected.requiresBoardApproval && references?.projectManagerUserId === userId)) &&
             selected.preparedByUserId !== userId &&
             selected.checkedByUserId !== userId ? (
               <>
+                <OnBehalfBadge name={decideOnBehalfOf} />
                 <Button
                   disabled={busy}
                   onClick={() => setDeciding({ kind: "decide", approved: true })}
@@ -375,10 +381,17 @@ function VariationOrdersPanel({ projectId }: { projectId: number }) {
             {selected.status === "Checked" &&
             !selected.requiresBoardApproval &&
             !canApproveOverLimit &&
+            decideOnBehalfOf === null &&
             references?.projectManagerUserId !== userId ? (
               <p className="text-sm text-muted-foreground">{t("variationOrders.waitPm")}</p>
             ) : null}
           </div>
+          <DelegatedDecisionHistory
+            source="VariationOrder"
+            recordId={selected.id}
+            version={selected.rowVersion}
+            className="mt-3"
+          />
         </section>
       ) : null}
 

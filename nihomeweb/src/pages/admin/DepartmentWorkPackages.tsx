@@ -53,6 +53,8 @@ import {
 import { DeletionImpactDialog } from "@/components/admin/DeletionImpactDialog";
 import AdminFilePreview from "@/components/admin/AdminFilePreview";
 import { WorkPackageBoqSection } from "@/components/admin/WorkPackageBoqSection";
+import { DelegatedDecisionHistory, OnBehalfBadge } from "@/components/admin/DelegatedDecisions";
+import { useOnBehalfDecisions } from "@/hooks/useOnBehalfDecisions";
 import type { WorkPackageApprovalPreview, DeletionImpactResponse } from "@/services/adminApi";
 import AdminLayout from "@/components/layout/AdminLayout";
 import { PageError, PageLoading } from "@/components/PageState";
@@ -478,6 +480,7 @@ const DepartmentWorkPackages = () => {
     TASK_FILE_EXTENSIONS,
     statusTone,
   } = useDepartmentWorkPackages();
+  const onBehalfOf = useOnBehalfDecisions();
   const { lang } = useI18n();
   const taskWbsDuplicate = Boolean(
     taskForm.wbsCode.trim() &&
@@ -921,15 +924,20 @@ const DepartmentWorkPackages = () => {
                             {t("workPackages.action.submit")}
                           </Button>
                         )}
-                        {offer.status === "Submitted" && !offer.canDecide && (
-                          <span className="text-xs text-muted-foreground">
-                            {t("approvalEmail.awaiting", {
-                              name: offer.approvalApproverName ?? detail.leadUserName,
-                            })}
-                          </span>
-                        )}
-                        {offer.canDecide && (
+                        {offer.status === "Submitted" &&
+                          !offer.canDecide &&
+                          !onBehalfOf("InputPriceOffer", offer.id) && (
+                            <span className="text-xs text-muted-foreground">
+                              {t("approvalEmail.awaiting", {
+                                name: offer.approvalApproverName ?? detail.leadUserName,
+                              })}
+                            </span>
+                          )}
+                        {(offer.canDecide ||
+                          (offer.status === "Submitted" &&
+                            onBehalfOf("InputPriceOffer", offer.id))) && (
                           <>
+                            <OnBehalfBadge name={onBehalfOf("InputPriceOffer", offer.id)} />
                             <Button
                               size="sm"
                               variant="outline"
@@ -950,6 +958,12 @@ const DepartmentWorkPackages = () => {
                           </>
                         )}
                       </div>
+                      <DelegatedDecisionHistory
+                        source="InputPriceOffer"
+                        recordId={offer.id}
+                        version={offer.rowVersion}
+                        className="mt-2"
+                      />
                     </article>
                   ))}
                   {detail.inputPriceOffers.length === 0 && (
@@ -1059,15 +1073,19 @@ const DepartmentWorkPackages = () => {
                     </Button>
                   )}
                   {detail.financeReview?.status === "Submitted" &&
-                    !detail.financeReview.canDecide && (
+                    !detail.financeReview.canDecide &&
+                    !onBehalfOf("FinanceReview", detail.id) && (
                       <span className="text-xs text-muted-foreground">
                         {t("approvalEmail.awaiting", {
                           name: detail.financeReview.approvalApproverName ?? detail.leadUserName,
                         })}
                       </span>
                     )}
-                  {detail.financeReview?.canDecide && (
+                  {(detail.financeReview?.canDecide ||
+                    (detail.financeReview?.status === "Submitted" &&
+                      onBehalfOf("FinanceReview", detail.id))) && (
                     <>
+                      <OnBehalfBadge name={onBehalfOf("FinanceReview", detail.id)} />
                       <Button variant="outline" onClick={() => void decideFinanceReview(false)}>
                         {t("common.reject")}
                       </Button>
@@ -1077,6 +1095,12 @@ const DepartmentWorkPackages = () => {
                     </>
                   )}
                 </div>
+                <DelegatedDecisionHistory
+                  source="FinanceReview"
+                  recordId={detail.id}
+                  version={detail.financeReview?.status}
+                  className="px-4 pb-4"
+                />
               </section>
             )}
 
@@ -1282,24 +1306,26 @@ const DepartmentWorkPackages = () => {
                             <Paperclip className="mr-1.5 h-4 w-4" />
                             {t("workPackages.attachments.title")}
                           </Button>
-                          {detail.status === "Active" && task.canVerify && (
-                            <>
-                              <Button
-                                size="sm"
-                                variant="outline"
-                                onClick={() => {
-                                  setRejectTaskEditing(task);
-                                  setRejectReason("");
-                                }}
-                              >
-                                {t("common.reject")}
-                              </Button>
-                              <Button size="sm" onClick={() => void verifyTask(task)}>
-                                <CheckCircle2 className="mr-2 h-4 w-4" />
-                                {t("workPackages.action.verify")}
-                              </Button>
-                            </>
-                          )}
+                          {detail.status === "Active" &&
+                            (task.canVerify || onBehalfOf("TaskConfirmation", task.id)) && (
+                              <>
+                                <OnBehalfBadge name={onBehalfOf("TaskConfirmation", task.id)} />
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  onClick={() => {
+                                    setRejectTaskEditing(task);
+                                    setRejectReason("");
+                                  }}
+                                >
+                                  {t("common.reject")}
+                                </Button>
+                                <Button size="sm" onClick={() => void verifyTask(task)}>
+                                  <CheckCircle2 className="mr-2 h-4 w-4" />
+                                  {t("workPackages.action.verify")}
+                                </Button>
+                              </>
+                            )}
                           {hasMoreActions && (
                             <DropdownMenu>
                               <DropdownMenuTrigger asChild>
