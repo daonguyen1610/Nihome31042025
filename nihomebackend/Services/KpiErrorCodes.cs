@@ -31,6 +31,7 @@ public static class KpiErrorCodes
     public const string ZeroScoreValueInvalid = "KPI_ZERO_SCORE_VALUE_INVALID";
     public const string ThresholdInvalid = "KPI_THRESHOLD_INVALID";
     public const string CriteriaWeightTotalInvalid = "KPI_CRITERIA_WEIGHT_TOTAL_INVALID";
+    public const string RowVersionRequired = "KPI_ROW_VERSION_REQUIRED";
 
     public const string ReviewNotAllowed = "KPI_REVIEW_NOT_ALLOWED";
     public const string ReviewSelf = "KPI_REVIEW_SELF";

@@ -70,6 +70,7 @@ public class KpiCatalogueTests : IntegrationTestBase
             rowVersion = revenue.GetProperty("rowVersion").GetString(),
         };
         await ExpectCodeAsync(edit with { names = new Dictionary<string, string> { ["vi"] = "Doanh số", ["fr"] = "Ventes" } }, "KPI_NAME_INVALID");
+        await ExpectCodeAsync(edit with { rowVersion = (string?)null }, "KPI_ROW_VERSION_REQUIRED");
         var sales = Position(await SaveAsync(edit), "SALES");
         // Someone else saved the item after this form was opened.
         (await Client.PutAsJsonAsync("/api/kpi/catalogue", edit with { names = new Dictionary<string, string> { ["vi"] = "Doanh số ký" } }))

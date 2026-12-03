@@ -167,6 +167,9 @@ public sealed class KpiService(
         else
         {
             // Someone else saved the item after this form was opened; the save also gives it a new version.
+            if (string.IsNullOrWhiteSpace(request.RowVersion))
+                throw new KpiOperationException(KpiErrorCodes.RowVersionRequired,
+                    "Thiếu phiên bản dữ liệu. Vui lòng tải lại trang trước khi lưu.", "rowVersion");
             CrmConcurrency.EnsureMatches(item.RowVersion, request.RowVersion);
             CrmConcurrency.Apply(db, item, request.RowVersion);
             db.Entry(item).Property("SortOrder").IsModified = true;
@@ -579,25 +582,8 @@ public sealed class KpiService(
             Criteria = criteria.Select(MapCriterion).ToList(),
             CanReview = canReview,
             LockBlockers = period.Status == KpiPeriodStatus.Locked ? [] : result.Blockers,
-            Exclusions = period.Exclusions.OrderByDescending(item => item.RequestedAt).Select(item => new KpiExclusionResponse
-            {
-                Id = item.Id,
-                IndicatorCode = item.KpiDefinition.Code,
-                IndicatorNameKey = item.KpiDefinition.NameKey,
-                RecordType = item.RecordType,
-                RecordId = item.RecordId,
-                RecordCode = item.RecordCode,
-                RecordName = item.RecordName,
-                ReasonCode = item.ReasonCode,
-                Note = item.Note,
-                Status = item.Status,
-                RequestedByName = item.RequestedByUser.FullName ?? item.RequestedByUser.Email,
-                RequestedAt = item.RequestedAt,
-                DecidedByName = item.DecidedByUser?.FullName ?? item.DecidedByUser?.Email,
-                DecidedAt = item.DecidedAt,
-                DecisionNote = item.DecisionNote,
-                CanDecide = decidable.Contains(item.Id),
-            }).ToList(),
+            Exclusions = period.Exclusions.OrderByDescending(item => item.RequestedAt)
+                .Select(item => ExclusionResponse(item, decidable.Contains(item.Id))).ToList(),
             Complaints = period.Complaints.OrderByDescending(item => item.CreatedAt).Select(item => new KpiComplaintResponse
             {
                 Id = item.Id,
@@ -842,7 +828,7 @@ public sealed class KpiService(
                 item.RecordType == record.Type && item.RecordId == record.Id && item.Status == KpiAppealStatus.Open, ct))
             throw new KpiOperationException(KpiErrorCodes.ExclusionDuplicate,
                 "Bản ghi này đã có đề nghị loại trừ đang chờ duyệt.", "recordId");
-        db.KpiExclusions.Add(new KpiExclusion
+        var exclusion = new KpiExclusion
         {
             KpiPeriodId = period.Id,
             KpiDefinitionId = snapshot.KpiDefinitionId,
@@ -853,12 +839,93 @@ public sealed class KpiService(
             ReasonCode = request.ReasonCode,
             Note = request.Note.Trim(),
             RequestedByUserId = callerUserId,
-        });
-        await db.SaveChangesAsync(ct);
+        };
+        db.KpiExclusions.Add(exclusion);
+        // A new version of the period makes a lock prepared before this request fail, as for a complaint.
+        period.UpdatedAt = DateTime.UtcNow;
+        await CrmConcurrency.SaveChangesAsync(db, ct);
+        await NotifyExclusionDecidersAsync(exclusion, period, ct);
         return (await GetDashboardAsync(year, month, request.UserId, callerUserId, ct))!;
     }
 
     private sealed record EvidenceRecords(List<KpiRecord>? Records);
+
+    private static KpiExclusionResponse ExclusionResponse(KpiExclusion item, bool canDecide) => new()
+    {
+        Id = item.Id,
+        IndicatorCode = item.KpiDefinition.Code,
+        IndicatorNameKey = item.KpiDefinition.NameKey,
+        RecordType = item.RecordType,
+        RecordId = item.RecordId,
+        RecordCode = item.RecordCode,
+        RecordName = item.RecordName,
+        ReasonCode = item.ReasonCode,
+        Note = item.Note,
+        Status = item.Status,
+        RequestedByName = item.RequestedByUser.FullName ?? item.RequestedByUser.Email,
+        RequestedAt = item.RequestedAt,
+        DecidedByName = item.DecidedByUser?.FullName ?? item.DecidedByUser?.Email,
+        DecidedAt = item.DecidedAt,
+        DecisionNote = item.DecisionNote,
+        CanDecide = canDecide,
+    };
+
+    /// <summary>
+    /// One request, for whoever may decide it or see the month. A project manager opens it from the
+    /// notification without the right to see the person's whole KPI, so it carries only the request.
+    /// </summary>
+    public async Task<KpiExclusionDecisionResponse> GetExclusionAsync(int id, int callerUserId, CancellationToken ct = default)
+    {
+        var exclusion = await db.KpiExclusions.AsNoTracking()
+            .Include(item => item.KpiPeriod).ThenInclude(period => period.User)
+            .Include(item => item.KpiDefinition)
+            .Include(item => item.RequestedByUser)
+            .Include(item => item.DecidedByUser)
+            .SingleOrDefaultAsync(item => item.Id == id, ct)
+            ?? throw new KpiOperationException(KpiErrorCodes.CatalogueItemUnknown, "Đề nghị loại trừ không còn.", "id");
+        var period = exclusion.KpiPeriod;
+        var mayDecide = await MayDecideAsync(exclusion, callerUserId, ct);
+        if (!mayDecide && !await CanViewAsync(period.Year, period.Month, callerUserId, period.UserId, ct))
+            throw new KpiOperationException(KpiErrorCodes.ExclusionNotAllowed,
+                "Chỉ BGĐ hoặc quản lý dự án của bản ghi này mới duyệt được.", forbidden: true);
+        var canDecide = mayDecide && exclusion.Status == KpiAppealStatus.Open && period.Status == KpiPeriodStatus.Open &&
+            exclusion.RequestedByUserId != callerUserId && period.UserId != callerUserId;
+        return new KpiExclusionDecisionResponse
+        {
+            Exclusion = ExclusionResponse(exclusion, canDecide),
+            UserId = period.UserId,
+            UserName = period.User.FullName ?? period.User.Email,
+            Year = period.Year,
+            Month = period.Month,
+        };
+    }
+
+    /// <summary>
+    /// Tells everyone who may decide a new request (BGĐ, and the manager of the record's project),
+    /// since the month cannot be locked until it is decided. Never the requester or the scored person.
+    /// </summary>
+    private async Task NotifyExclusionDecidersAsync(KpiExclusion exclusion, KpiPeriod period, CancellationToken ct)
+    {
+        var board = await db.Users.AsNoTracking()
+            .Where(item => item.IsActive && item.RoleEntity != null && item.RoleEntity.Code == RbacRoleCodes.BoardOfDirectors)
+            .Select(item => item.Id).ToListAsync(ct);
+        var candidates = board.Concat(await ProjectManagersAsync(exclusion.RecordType, exclusion.RecordId, ct))
+            .Where(item => item != exclusion.RequestedByUserId && item != period.UserId).Distinct().ToList();
+        var active = await db.Users.AsNoTracking().Where(item => item.IsActive && candidates.Contains(item.Id))
+            .Select(item => item.Id).ToListAsync(ct);
+        var recipients = await permissions.FilterByRolePermissionAsync(active, ApproveExclusionPermission, ct);
+        if (recipients.Count == 0) return;
+        var name = await db.Users.Where(item => item.Id == period.UserId)
+            .Select(item => item.FullName ?? item.Email).FirstAsync(ct);
+        await notifications.NotifyManyFromTemplateAsync(recipients.ToList(), "kpi.exclusion.requested",
+            new Dictionary<string, string>
+            {
+                ["name"] = name,
+                ["period"] = $"{period.Year:D4}-{period.Month:D2}",
+                ["record"] = string.IsNullOrWhiteSpace(exclusion.RecordCode) ? exclusion.RecordName : exclusion.RecordCode,
+            },
+            "KpiExclusion", exclusion.Id, $"/admin/kpi?year={period.Year}&month={period.Month}&exclusionId={exclusion.Id}");
+    }
 
     /// <summary>Decides and recalculates together. Returns the month only to a caller who may see it.</summary>
     public async Task<KpiDashboardResponse?> DecideExclusionAsync(

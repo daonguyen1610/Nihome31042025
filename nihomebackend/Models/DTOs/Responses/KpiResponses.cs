@@ -250,6 +250,16 @@ public class KpiCalculateFailure
     public string Code { get; set; } = string.Empty;
 }
 
+/// <summary>One exclusion request with only what its decider needs, opened from its notification.</summary>
+public class KpiExclusionDecisionResponse
+{
+    public KpiExclusionResponse Exclusion { get; set; } = new();
+    public int UserId { get; set; }
+    public string UserName { get; set; } = string.Empty;
+    public int Year { get; set; }
+    public int Month { get; set; }
+}
+
 public class KpiExclusionResponse
 {
     public int Id { get; set; }

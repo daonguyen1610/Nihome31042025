@@ -65,6 +65,16 @@ public class KpiAppealsTests : IntegrationTestBase
             .Single(item => item.GetProperty("recordId").GetInt32() == lateTaskId);
         exclusion.GetProperty("recordName").GetString().Should().Be("Lắp kèo thép");
         var exclusionId = exclusion.GetProperty("id").GetInt32();
+        // A new request gives the month a new version, so a lock prepared before it fails.
+        (await ReadJsonAsync(requested)).GetProperty("periodRowVersion").GetString()
+            .Should().NotBe(before.GetProperty("periodRowVersion").GetString());
+        // The project's manager and the board are told; the requester is not.
+        var boardId = await WithDbAsync(db => UserIdAsync(db, "BGD"));
+        var told = await WithDbAsync(db => db.Notifications
+            .Where(item => item.RefEntityType == "KpiExclusion" && item.RefEntityId == exclusionId)
+            .Select(item => new { item.UserId, item.LinkUrl }).ToListAsync());
+        told.Select(item => item.UserId).Should().Contain(new[] { pmId, boardId }).And.NotContain(commanderId);
+        told.Should().OnlyContain(item => item.LinkUrl!.Contains($"exclusionId={exclusionId}"));
 
         // The requester cannot decide, even with the right to approve.
         (await Client.PostAsJsonAsync($"/api/kpi/exclusions/{exclusionId}/decide", new { approve = true, note = "Đồng ý" }))
@@ -78,8 +88,15 @@ public class KpiAppealsTests : IntegrationTestBase
         var self = await Client.PostAsJsonAsync($"/api/kpi/exclusions/{ownId}/decide", new { approve = true, note = "Đồng ý" });
         (await ReadJsonAsync(self)).GetProperty("code").GetString().Should().Be("KPI_EXCLUSION_SELF_DECISION");
 
-        // The project's manager decides, and gets back nothing of a KPI they may not see.
+        // The project's manager opens the request from the notification without seeing the whole KPI.
         await LoginAsync("PM");
+        (await Client.GetAsync($"/api/kpi/dashboard?year=2025&month=9&userId={commanderId}"))
+            .StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        var opened = await ReadJsonAsync(await Client.GetAsync($"/api/kpi/exclusions/{exclusionId}"));
+        opened.GetProperty("userId").GetInt32().Should().Be(commanderId);
+        opened.GetProperty("exclusion").GetProperty("canDecide").GetBoolean().Should().BeTrue();
+        opened.TryGetProperty("scores", out _).Should().BeFalse();
+        // The project's manager decides, and gets back nothing of a KPI they may not see.
         var decided = await Client.PostAsJsonAsync($"/api/kpi/exclusions/{exclusionId}/decide",
             new { approve = true, note = "Chủ đầu tư giao kèo thép trễ 10 ngày" });
         decided.StatusCode.Should().Be(HttpStatusCode.NoContent, await decided.Content.ReadAsStringAsync());
@@ -128,6 +145,7 @@ public class KpiAppealsTests : IntegrationTestBase
         });
 
         await LoginAsync("PM");
+        (await Client.GetAsync($"/api/kpi/exclusions/{exclusionId}")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
         var outside = await DecideAsync(exclusionId, approve: false);
         outside.StatusCode.Should().Be(HttpStatusCode.Forbidden);
         (await ReadJsonAsync(outside)).GetProperty("code").GetString().Should().Be("KPI_EXCLUSION_NOT_ALLOWED");
