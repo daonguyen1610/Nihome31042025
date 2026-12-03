@@ -984,6 +984,24 @@ export const operationalProjectsApi = {
     api.post<KpiDashboardResponse>(`/kpi/periods/${year}/${month}/lock`, body, {
       headers: withIfMatch(body.rowVersion).headers,
     }),
+  requestKpiExclusion: (
+    year: number,
+    month: number,
+    body: {
+      userId: number;
+      indicatorCode: string;
+      recordType: string;
+      recordId: number;
+      reasonCode: string;
+      note: string;
+    },
+  ) => api.post<KpiDashboardResponse>(`/kpi/periods/${year}/${month}/exclusions`, body),
+  decideKpiExclusion: (id: number, body: { approve: boolean; note: string }) =>
+    api.post<KpiDashboardResponse>(`/kpi/exclusions/${id}/decide`, body),
+  fileKpiComplaint: (year: number, month: number, body: { content: string }) =>
+    api.post<KpiDashboardResponse>(`/kpi/periods/${year}/${month}/complaints`, body),
+  resolveKpiComplaint: (id: number, body: { resolution: string }) =>
+    api.post<KpiDashboardResponse>(`/kpi/complaints/${id}/resolve`, body),
   exportKpi: (params: { year: number; month: number; userId?: number }) =>
     api.get<Blob>("/kpi/export", { params, responseType: "blob" }),
   listProjectDocumentCategories: () =>

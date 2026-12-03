@@ -149,6 +149,60 @@ public class KpiController(
             return Ok(result);
         });
 
+    [HttpPost("periods/{year:int}/{month:int}/exclusions")]
+    [RequirePermission("analytics.kpi", "view")]
+    public async Task<ActionResult<KpiDashboardResponse>> RequestExclusion(
+        int year, int month, [FromBody] RequestKpiExclusionRequest request, CancellationToken ct) =>
+        await Run(async () =>
+        {
+            var userId = GetUserId();
+            if (userId is null) return Unauthorized();
+            var result = await service.RequestExclusionAsync(year, month, request, userId.Value, ct);
+            Audit("kpi.exclusion.request", "KpiPeriod", result.PeriodId.ToString(),
+                $"Exclusion of {request.RecordType} #{request.RecordId} from {request.IndicatorCode} requested.", request);
+            return Ok(result);
+        });
+
+    [HttpPost("exclusions/{id:int}/decide")]
+    [RequirePermission("analytics.kpi", "exclusions.approve")]
+    public async Task<ActionResult<KpiDashboardResponse>> DecideExclusion(
+        int id, [FromBody] DecideKpiExclusionRequest request, CancellationToken ct) =>
+        await Run(async () =>
+        {
+            var userId = GetUserId();
+            if (userId is null) return Unauthorized();
+            var result = await service.DecideExclusionAsync(id, request, userId.Value, ct);
+            Audit(request.Approve ? "kpi.exclusion.approve" : "kpi.exclusion.reject", "KpiExclusion", id.ToString(),
+                $"KPI exclusion #{id} {(request.Approve ? "approved" : "rejected")}.", request);
+            return Ok(result);
+        });
+
+    [HttpPost("periods/{year:int}/{month:int}/complaints")]
+    [RequirePermission("analytics.kpi", "view")]
+    public async Task<ActionResult<KpiDashboardResponse>> FileComplaint(
+        int year, int month, [FromBody] FileKpiComplaintRequest request, CancellationToken ct) =>
+        await Run(async () =>
+        {
+            var userId = GetUserId();
+            if (userId is null) return Unauthorized();
+            var result = await service.FileComplaintAsync(year, month, request, userId.Value, ct);
+            Audit("kpi.complaint.file", "KpiPeriod", result.PeriodId.ToString(), "KPI complaint filed.", request);
+            return Ok(result);
+        });
+
+    [HttpPost("complaints/{id:int}/resolve")]
+    [RequirePermission("analytics.kpi", "view")]
+    public async Task<ActionResult<KpiDashboardResponse>> ResolveComplaint(
+        int id, [FromBody] ResolveKpiComplaintRequest request, CancellationToken ct) =>
+        await Run(async () =>
+        {
+            var userId = GetUserId();
+            if (userId is null) return Unauthorized();
+            var result = await service.ResolveComplaintAsync(id, request, userId.Value, ct);
+            Audit("kpi.complaint.resolve", "KpiComplaint", id.ToString(), $"KPI complaint #{id} resolved.", request);
+            return Ok(result);
+        });
+
     [HttpPost("periods/{year:int}/{month:int}/lock")]
     [RequirePermission("analytics.kpi", "lock")]
     public async Task<ActionResult<KpiDashboardResponse>> Lock(

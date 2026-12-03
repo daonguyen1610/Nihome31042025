@@ -111,6 +111,12 @@
       "adminDescription": "Nhân sự được cảnh báo khi KPI có dữ liệu thấp hơn ngưỡng cấu hình."
     },
     {
+      "code": "kpi.complaint.filed",
+      "module": "analytics.kpi",
+      "channel": "InApp",
+      "adminDescription": "Người chấm KPI và người khóa kỳ được báo khi nhân viên gửi khiếu nại về KPI tháng."
+    },
+    {
       "code": "procurement.boq.submitted",
       "module": "procurement.boq",
       "channel": "InApp",

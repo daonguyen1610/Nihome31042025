@@ -22,6 +22,8 @@ public class KpiSettings : IConcurrencyTracked
     /// <summary>Weekly payment run: last day a checked request joins the run, and the day it is paid (0 = Sunday).</summary>
     public int PaymentRunCutoffDay { get; set; }
     public int PaymentRunPayDay { get; set; }
+    /// <summary>Days after the month ends during which the employee can still complain.</summary>
+    public int ComplaintDays { get; set; } = 2;
     public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
     public int? UpdatedByUserId { get; set; }
     public byte[] RowVersion { get; set; } = [];
@@ -140,6 +142,63 @@ public class KpiPeriod : IConcurrencyTracked
     public byte[] RowVersion { get; set; } = [];
     public List<KpiScoreSnapshot> ScoreSnapshots { get; set; } = new();
     public KpiManagerReview? ManagerReview { get; set; }
+    public List<KpiExclusion> Exclusions { get; set; } = new();
+    public List<KpiComplaint> Complaints { get; set; } = new();
+}
+
+public enum KpiAppealStatus
+{
+    Open,
+    Approved,
+    Rejected,
+    Resolved,
+}
+
+/// <summary>
+/// A source record left out of one indicator of one month for a listed reason, once someone
+/// other than the requester approves it (PRD v2 "loại trừ có duyệt").
+/// </summary>
+public class KpiExclusion : IConcurrencyTracked
+{
+    public int Id { get; set; }
+    public int KpiPeriodId { get; set; }
+    public KpiPeriod KpiPeriod { get; set; } = null!;
+    public int KpiDefinitionId { get; set; }
+    public KpiDefinition KpiDefinition { get; set; } = null!;
+    public string RecordType { get; set; } = string.Empty;
+    public int RecordId { get; set; }
+    /// <summary>Code and name of the record when it was requested, so the list reads without the source.</summary>
+    public string RecordCode { get; set; } = string.Empty;
+    public string RecordName { get; set; } = string.Empty;
+    /// <summary>Master data code of category <c>kpi_exclusion_reason</c>.</summary>
+    public string ReasonCode { get; set; } = string.Empty;
+    public string Note { get; set; } = string.Empty;
+    public KpiAppealStatus Status { get; set; } = KpiAppealStatus.Open;
+    public int RequestedByUserId { get; set; }
+    public ApplicationUser RequestedByUser { get; set; } = null!;
+    public DateTime RequestedAt { get; set; } = DateTime.UtcNow;
+    public int? DecidedByUserId { get; set; }
+    public ApplicationUser? DecidedByUser { get; set; }
+    public DateTime? DecidedAt { get; set; }
+    public string? DecisionNote { get; set; }
+    public byte[] RowVersion { get; set; } = [];
+}
+
+/// <summary>The employee's objection to a month's result (QT-11). While open, the month cannot be locked.</summary>
+public class KpiComplaint : IConcurrencyTracked
+{
+    public int Id { get; set; }
+    public int KpiPeriodId { get; set; }
+    public KpiPeriod KpiPeriod { get; set; } = null!;
+    public string Content { get; set; } = string.Empty;
+    public KpiAppealStatus Status { get; set; } = KpiAppealStatus.Open;
+    public int CreatedByUserId { get; set; }
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    public int? ResolvedByUserId { get; set; }
+    public ApplicationUser? ResolvedByUser { get; set; }
+    public DateTime? ResolvedAt { get; set; }
+    public string? Resolution { get; set; }
+    public byte[] RowVersion { get; set; } = [];
 }
 
 public class KpiScoreSnapshot

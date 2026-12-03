@@ -11,7 +11,8 @@ internal static class KpiTestRequests
         bool ClearTarget = false,
         decimal? ZeroScoreValue = null,
         decimal? Threshold = null,
-        bool? IsActive = null);
+        bool? IsActive = null,
+        bool ClearWeight = false);
 
     public static JsonElement Position(JsonElement configuration, string code) =>
         configuration.GetProperty("positions").EnumerateArray()
@@ -42,7 +43,7 @@ internal static class KpiTestRequests
                 return new
                 {
                     id = indicator.GetProperty("id").GetInt32(),
-                    weight = change.Weight ?? indicator.GetProperty("weight").GetDecimal(),
+                    weight = change.ClearWeight ? (decimal?)null : change.Weight ?? indicator.GetProperty("weight").GetDecimal(),
                     targetValue = change.ClearTarget ? null : change.Target ?? NullableDecimal(indicator.GetProperty("targetValue")),
                     zeroScoreValue = change.ZeroScoreValue ?? NullableDecimal(indicator.GetProperty("zeroScoreValue")),
                     minimumAcceptableScore = change.Threshold ?? NullableDecimal(indicator.GetProperty("minimumAcceptableScore")),
@@ -54,9 +55,9 @@ internal static class KpiTestRequests
             rowVersion = position.GetProperty("rowVersion").GetString(),
         };
 
-    public static object SettingsBody(JsonElement settings, int? share = null, bool? requireData = null) => new
+    public static object SettingsBody(JsonElement settings, int? share = null, bool? requireData = null, bool clearShare = false) => new
     {
-        quantitativeSharePercent = share ?? settings.GetProperty("quantitativeSharePercent").GetInt32(),
+        quantitativeSharePercent = clearShare ? (int?)null : share ?? settings.GetProperty("quantitativeSharePercent").GetInt32(),
         scoreFloor = settings.GetProperty("scoreFloor").GetDecimal(),
         scoreCap = settings.GetProperty("scoreCap").GetDecimal(),
         lockDayOfMonth = settings.GetProperty("lockDayOfMonth").GetInt32(),
@@ -65,6 +66,7 @@ internal static class KpiTestRequests
         internalRevisionReasonCodes = settings.GetProperty("internalRevisionReasonCodes"),
         paymentRunCutoffDay = settings.GetProperty("paymentRunCutoffDay").GetInt32(),
         paymentRunPayDay = settings.GetProperty("paymentRunPayDay").GetInt32(),
+        complaintDays = settings.GetProperty("complaintDays").GetInt32(),
         rowVersion = settings.GetProperty("rowVersion").GetString(),
     };
 

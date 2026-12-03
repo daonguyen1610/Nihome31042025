@@ -37,6 +37,17 @@ public static class KpiErrorCodes
     public const string ReviewScoreInvalid = "KPI_REVIEW_SCORE_INVALID";
     public const string ReviewCriteriaMismatch = "KPI_REVIEW_CRITERIA_MISMATCH";
 
+    public const string ExclusionReasonUnknown = "KPI_EXCLUSION_REASON_UNKNOWN";
+    public const string ExclusionRecordUnknown = "KPI_EXCLUSION_RECORD_UNKNOWN";
+    public const string ExclusionDuplicate = "KPI_EXCLUSION_DUPLICATE";
+    public const string ExclusionSelfDecision = "KPI_EXCLUSION_SELF_DECISION";
+    public const string ExclusionDecided = "KPI_EXCLUSION_DECIDED";
+    public const string ComplaintWindowClosed = "KPI_COMPLAINT_WINDOW_CLOSED";
+    public const string ComplaintNotAllowed = "KPI_COMPLAINT_NOT_ALLOWED";
+    public const string ComplaintResolved = "KPI_COMPLAINT_RESOLVED";
+    public const string ComplaintDaysInvalid = "KPI_COMPLAINT_DAYS_INVALID";
+    public const string LockComplaintOpen = "KPI_LOCK_COMPLAINT_OPEN";
+
     public const string LockNoteRequired = "KPI_LOCK_NOTE_REQUIRED";
     public const string NotCalculated = "KPI_NOT_CALCULATED";
     public const string LockMonthNotEnded = "KPI_LOCK_MONTH_NOT_ENDED";

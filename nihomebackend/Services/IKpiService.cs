@@ -27,6 +27,10 @@ public interface IKpiService
     /// <summary>Daily job: records this month's positions and, when enabled, scores this and the previous open month.</summary>
     Task RunDailyAsync(CancellationToken ct = default);
     Task<KpiDashboardResponse?> GetDashboardAsync(int year, int month, int userId, int callerUserId, CancellationToken ct = default);
+    Task<KpiDashboardResponse> RequestExclusionAsync(int year, int month, RequestKpiExclusionRequest request, int callerUserId, CancellationToken ct = default);
+    Task<KpiDashboardResponse> DecideExclusionAsync(int id, DecideKpiExclusionRequest request, int callerUserId, CancellationToken ct = default);
+    Task<KpiDashboardResponse> FileComplaintAsync(int year, int month, FileKpiComplaintRequest request, int callerUserId, CancellationToken ct = default);
+    Task<KpiDashboardResponse> ResolveComplaintAsync(int id, ResolveKpiComplaintRequest request, int callerUserId, CancellationToken ct = default);
     Task<bool> CanViewAsync(int year, int month, int callerUserId, int userId, CancellationToken ct = default);
     Task<KpiDashboardResponse> ReviewAsync(int year, int month, SaveKpiManagerReviewRequest request, int callerUserId, CancellationToken ct = default);
     Task<KpiDashboardResponse?> LockAsync(int year, int month, LockKpiPeriodRequest request, int callerUserId, CancellationToken ct = default);

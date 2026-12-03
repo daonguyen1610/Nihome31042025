@@ -1598,5 +1598,45 @@
     "en": "Internal error",
     "zh": "内部错误",
     "ja": "社内の誤り"
+  },
+  {
+    "key": "masterData.category.kpi_exclusion_reason.title",
+    "category": "masterData",
+    "vi": "Lý do loại trừ khỏi KPI",
+    "en": "KPI exclusion reason",
+    "zh": "KPI排除原因",
+    "ja": "KPI除外理由"
+  },
+  {
+    "key": "masterData.kpi_exclusion_reason.owner-delay.label",
+    "category": "masterData",
+    "vi": "Chủ đầu tư chậm (mặt bằng, vật tư, phê duyệt)",
+    "en": "Owner delay (site, materials, approval)",
+    "zh": "业主延误（场地、材料、审批）",
+    "ja": "施主の遅れ（用地・資材・承認）"
+  },
+  {
+    "key": "masterData.kpi_exclusion_reason.force-majeure.label",
+    "category": "masterData",
+    "vi": "Bất khả kháng (thời tiết, thiên tai)",
+    "en": "Force majeure (weather, disaster)",
+    "zh": "不可抗力（天气、灾害）",
+    "ja": "不可抗力（天候・災害）"
+  },
+  {
+    "key": "masterData.kpi_exclusion_reason.scope-change.label",
+    "category": "masterData",
+    "vi": "Thay đổi phạm vi đã được chấp thuận",
+    "en": "Approved scope change",
+    "zh": "已批准的范围变更",
+    "ja": "承認済みの範囲変更"
+  },
+  {
+    "key": "masterData.kpi_exclusion_reason.data-error.label",
+    "category": "masterData",
+    "vi": "Dữ liệu nguồn nhập sai",
+    "en": "Source data entered wrongly",
+    "zh": "源数据录入错误",
+    "ja": "元データの入力誤り"
   }
 ]

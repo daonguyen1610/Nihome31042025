@@ -132,6 +132,7 @@ public static class KpiPeriodRules
         if (settings.RequireQuantitativeData && snapshots.Count > 0 && share > 0 && quantitative is null)
             blockers.Add(KpiErrorCodes.LockNoQuantitativeData);
         if (share < 100 && manager is null) blockers.Add(KpiErrorCodes.LockReviewMissing);
+        if (period.Complaints.Any(item => item.Status == KpiAppealStatus.Open)) blockers.Add(KpiErrorCodes.LockComplaintOpen);
         return new Evaluation(share, quantitative, KpiScoring.Total(share, quantitative, manager), blockers);
     }
 

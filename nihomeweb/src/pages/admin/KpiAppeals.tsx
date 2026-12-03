@@ -1,0 +1,336 @@
+import { useState } from "react";
+import { FieldScope } from "@/components/ui/field-scope";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { useI18n } from "@/lib/i18n";
+import { formatDate, formatDateTime } from "@/lib/displaySettings";
+import { adminApi, type KpiAppealStatus, type KpiDashboardResponse } from "@/services/adminApi";
+
+const appealStyle: Record<KpiAppealStatus, string> = {
+  Open: "border-warning/40 bg-warning-soft text-warning-strong",
+  Approved: "border-success/30 bg-success-soft text-success-strong",
+  Resolved: "border-success/30 bg-success-soft text-success-strong",
+  Rejected: "border-input bg-muted text-muted-foreground",
+};
+
+interface EvidenceRecord {
+  Type: string;
+  Id: number;
+  Code: string;
+  Name: string;
+}
+
+const recordsOf = (json: string): EvidenceRecord[] => {
+  try {
+    return (JSON.parse(json) as { Records?: EvidenceRecord[] })?.Records ?? [];
+  } catch {
+    return [];
+  }
+};
+
+interface Props {
+  dashboard: KpiDashboardResponse;
+  busy: boolean;
+  run: (action: () => Promise<{ data: KpiDashboardResponse }>, done: string) => Promise<void>;
+}
+
+/** Department work the person had due in the month, shown to whoever scores them. */
+export const KpiWorkTasks = ({ dashboard }: { dashboard: KpiDashboardResponse }) => {
+  const { t } = useI18n();
+  const { onTime, overdue, open } = dashboard.workTasks;
+  return (
+    <p className="text-sm text-muted-foreground">{t("kpi.workTasks", { onTime, overdue, open })}</p>
+  );
+};
+
+/** Records left out of a score with approval, and the employee's complaints (QT-11). */
+export const KpiAppeals = ({ dashboard, busy, run }: Props) => {
+  const { t, lang } = useI18n();
+  const [indicator, setIndicator] = useState("");
+  const [record, setRecord] = useState("");
+  const [reason, setReason] = useState("");
+  const [note, setNote] = useState("");
+  const [decisionNotes, setDecisionNotes] = useState<Record<number, string>>({});
+  const [complaint, setComplaint] = useState("");
+  const [resolutions, setResolutions] = useState<Record<number, string>>({});
+
+  const indicators = dashboard.scores.filter((item) => recordsOf(item.evidenceJson).length > 0);
+  const records = recordsOf(indicators.find((item) => item.code === indicator)?.evidenceJson ?? "");
+  const chosen = records.find((item) => `${item.Type}-${item.Id}` === record);
+
+  const request = async () => {
+    if (!chosen) return;
+    await run(
+      () =>
+        adminApi.requestKpiExclusion(dashboard.year, dashboard.month, {
+          userId: dashboard.userId,
+          indicatorCode: indicator,
+          recordType: chosen.Type,
+          recordId: chosen.Id,
+          reasonCode: reason,
+          note: note.trim(),
+        }),
+      t("kpi.exclusion.requested"),
+    );
+    setRecord("");
+    setNote("");
+  };
+
+  const decide = (id: number, approve: boolean) =>
+    run(
+      () => adminApi.decideKpiExclusion(id, { approve, note: decisionNotes[id]?.trim() ?? "" }),
+      t(approve ? "kpi.exclusion.approved" : "kpi.exclusion.rejected"),
+    );
+
+  const file = async () => {
+    await run(
+      () =>
+        adminApi.fileKpiComplaint(dashboard.year, dashboard.month, { content: complaint.trim() }),
+      t("kpi.complaint.filed"),
+    );
+    setComplaint("");
+  };
+
+  const resolve = (id: number) =>
+    run(
+      () => adminApi.resolveKpiComplaint(id, { resolution: resolutions[id]?.trim() ?? "" }),
+      t("kpi.complaint.resolved"),
+    );
+
+  return (
+    <>
+      <section className="space-y-3 rounded-2xl border p-4">
+        <div>
+          <h2 className="text-base font-semibold">{t("kpi.exclusion.title")}</h2>
+          <p className="text-sm text-muted-foreground">{t("kpi.exclusion.help")}</p>
+        </div>
+        {dashboard.exclusions.length > 0 && (
+          <ul className="space-y-3 text-sm">
+            {dashboard.exclusions.map((item) => (
+              <li key={item.id} className="space-y-1 border-b pb-3 last:border-b-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <Badge variant="outline" className={appealStyle[item.status]}>
+                    {t(`kpi.appealStatus.${item.status}`)}
+                  </Badge>
+                  <span className="font-medium">
+                    {[item.recordCode, item.recordName].filter(Boolean).join(" · ")}
+                  </span>
+                  <span className="text-muted-foreground">· {t(item.indicatorNameKey)}</span>
+                </div>
+                <p className="text-muted-foreground">
+                  {t(`masterData.kpi_exclusion_reason.${item.reasonCode}.label`)} · {item.note}
+                </p>
+                <p className="text-xs text-muted-foreground">
+                  {t("kpi.exclusion.requestedBy", {
+                    name: item.requestedByName,
+                    at: formatDateTime(item.requestedAt, lang),
+                  })}
+                  {item.decidedByName &&
+                    ` · ${t("kpi.exclusion.decidedBy", {
+                      name: item.decidedByName,
+                      at: formatDateTime(item.decidedAt ?? "", lang),
+                    })}: ${item.decisionNote ?? ""}`}
+                </p>
+                {item.canDecide && (
+                  <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
+                    <FieldScope className="flex-1">
+                      <Label>{t("kpi.exclusion.decisionNote")}</Label>
+                      <Textarea
+                        rows={1}
+                        maxLength={1000}
+                        value={decisionNotes[item.id] ?? ""}
+                        onChange={(event) =>
+                          setDecisionNotes((current) => ({
+                            ...current,
+                            [item.id]: event.target.value,
+                          }))
+                        }
+                      />
+                    </FieldScope>
+                    <Button
+                      variant="outline"
+                      disabled={busy || (decisionNotes[item.id]?.trim().length ?? 0) < 3}
+                      onClick={() => void decide(item.id, true)}
+                    >
+                      {t("kpi.exclusion.approve")}
+                    </Button>
+                    <Button
+                      variant="destructiveOutline"
+                      disabled={busy || (decisionNotes[item.id]?.trim().length ?? 0) < 3}
+                      onClick={() => void decide(item.id, false)}
+                    >
+                      {t("kpi.exclusion.reject")}
+                    </Button>
+                  </div>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+        {dashboard.canRequestExclusion && indicators.length > 0 && (
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <FieldScope>
+              <Label>{t("kpi.metric")}</Label>
+              <Select
+                value={indicator}
+                onValueChange={(value) => {
+                  setIndicator(value);
+                  setRecord("");
+                }}
+              >
+                <SelectTrigger>
+                  <SelectValue placeholder={t("kpi.exclusion.pickIndicator")} />
+                </SelectTrigger>
+                <SelectContent>
+                  {indicators.map((item) => (
+                    <SelectItem key={item.code} value={item.code}>
+                      {t(item.nameKey)}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </FieldScope>
+            <FieldScope>
+              <Label>{t("kpi.exclusion.record")}</Label>
+              <Select value={record} onValueChange={setRecord} disabled={!indicator}>
+                <SelectTrigger>
+                  <SelectValue placeholder={t("kpi.exclusion.pickRecord")} />
+                </SelectTrigger>
+                <SelectContent>
+                  {records.map((item) => (
+                    <SelectItem key={`${item.Type}-${item.Id}`} value={`${item.Type}-${item.Id}`}>
+                      {[item.Code, item.Name].filter(Boolean).join(" · ")}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </FieldScope>
+            <FieldScope>
+              <Label>{t("kpi.exclusion.reason")}</Label>
+              <Select value={reason} onValueChange={setReason}>
+                <SelectTrigger>
+                  <SelectValue placeholder={t("kpi.exclusion.pickReason")} />
+                </SelectTrigger>
+                <SelectContent>
+                  {dashboard.exclusionReasons.map((item) => (
+                    <SelectItem key={item.code} value={item.code}>
+                      {item.labelKey ? t(item.labelKey) : item.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </FieldScope>
+            <FieldScope>
+              <Label>{t("kpi.exclusion.note")}</Label>
+              <Textarea
+                rows={1}
+                maxLength={1000}
+                placeholder={t("kpi.exclusion.notePlaceholder")}
+                value={note}
+                onChange={(event) => setNote(event.target.value)}
+              />
+            </FieldScope>
+            <div className="sm:col-span-2 lg:col-span-4">
+              <Button
+                variant="outline"
+                disabled={busy || !chosen || !reason || note.trim().length < 3}
+                onClick={() => void request()}
+              >
+                {t("kpi.exclusion.request")}
+              </Button>
+            </div>
+          </div>
+        )}
+      </section>
+
+      <section className="space-y-3 rounded-2xl border p-4">
+        <div>
+          <h2 className="text-base font-semibold">{t("kpi.complaint.title")}</h2>
+          <p className="text-sm text-muted-foreground">
+            {t("kpi.complaint.help", { date: formatDate(dashboard.complaintDeadline, lang) })}
+          </p>
+        </div>
+        {dashboard.complaints.length > 0 && (
+          <ul className="space-y-3 text-sm">
+            {dashboard.complaints.map((item) => (
+              <li key={item.id} className="space-y-1 border-b pb-3 last:border-b-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <Badge variant="outline" className={appealStyle[item.status]}>
+                    {t(`kpi.appealStatus.${item.status}`)}
+                  </Badge>
+                  <span className="text-xs text-muted-foreground">
+                    {formatDateTime(item.createdAt, lang)}
+                  </span>
+                </div>
+                <p className="whitespace-pre-wrap break-words">{item.content}</p>
+                {item.resolution && (
+                  <p className="text-muted-foreground">
+                    {t("kpi.complaint.resolvedBy", {
+                      name: item.resolvedByName ?? "—",
+                      at: formatDateTime(item.resolvedAt ?? "", lang),
+                    })}
+                    : {item.resolution}
+                  </p>
+                )}
+                {dashboard.canResolveComplaints && item.status === "Open" && (
+                  <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
+                    <FieldScope className="flex-1">
+                      <Label>{t("kpi.complaint.resolution")}</Label>
+                      <Textarea
+                        rows={1}
+                        maxLength={2000}
+                        value={resolutions[item.id] ?? ""}
+                        onChange={(event) =>
+                          setResolutions((current) => ({
+                            ...current,
+                            [item.id]: event.target.value,
+                          }))
+                        }
+                      />
+                    </FieldScope>
+                    <Button
+                      variant="outline"
+                      disabled={busy || (resolutions[item.id]?.trim().length ?? 0) < 3}
+                      onClick={() => void resolve(item.id)}
+                    >
+                      {t("kpi.complaint.resolve")}
+                    </Button>
+                  </div>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+        {dashboard.canComplain && (
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
+            <FieldScope className="flex-1">
+              <Label>{t("kpi.complaint.content")}</Label>
+              <Textarea
+                maxLength={2000}
+                placeholder={t("kpi.complaint.placeholder")}
+                value={complaint}
+                onChange={(event) => setComplaint(event.target.value)}
+              />
+            </FieldScope>
+            <Button
+              variant="outline"
+              disabled={busy || complaint.trim().length < 3}
+              onClick={() => void file()}
+            >
+              {t("kpi.complaint.file")}
+            </Button>
+          </div>
+        )}
+      </section>
+    </>
+  );
+};

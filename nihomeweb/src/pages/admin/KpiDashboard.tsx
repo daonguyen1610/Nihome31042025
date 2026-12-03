@@ -52,12 +52,13 @@ import {
 import { todayIsoDate } from "@/lib/displaySettings";
 import { kpiCodeKey } from "@/lib/apiError";
 import { useKpiValueFormat } from "@/lib/kpi";
+import { KpiAppeals, KpiWorkTasks } from "./KpiAppeals";
 
 const statusStyle: Record<KpiScoreStatus, string> = {
   Available: "border-success/30 bg-success-soft text-success-strong",
   MissingData: "border-warning/40 bg-warning-soft text-warning-strong",
-  MissingConfiguration: "border-destructive/20 bg-destructive/10 text-destructive",
-  DataError: "border-destructive/20 bg-destructive/10 text-destructive",
+  MissingConfiguration: "border-warning/40 bg-warning-soft text-warning-strong",
+  DataError: "border-warning/40 bg-warning-soft text-warning-strong",
   SourceUnavailable: "border-input bg-muted text-muted-foreground",
 };
 
@@ -267,6 +268,19 @@ const KpiDashboard = () => {
     }
   };
 
+  /** Runs an action that answers with the refreshed dashboard. */
+  const run = async (action: () => Promise<{ data: KpiDashboardResponse }>, done: string) => {
+    setBusy(true);
+    try {
+      showDashboard((await action()).data);
+      toast({ title: done });
+    } catch (reason) {
+      fail(reason);
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const exportCsv = async () => {
     const response = await adminApi.exportKpi({ year, month, userId });
     const url = URL.createObjectURL(response.data);
@@ -364,7 +378,12 @@ const KpiDashboard = () => {
           <section className="border border-dashed p-8 text-center">
             <ShieldAlert className="mx-auto h-7 w-7 text-muted-foreground" />
             <p className="mt-3 text-sm text-muted-foreground">{t("kpi.empty")}</p>
-            <Button className="mt-4" onClick={() => void calculate()} disabled={busy}>
+            <Button
+              variant="outline"
+              className="mt-4"
+              onClick={() => void calculate()}
+              disabled={busy}
+            >
               {t("kpi.calculate.action")}
             </Button>
           </section>
@@ -494,6 +513,9 @@ const KpiDashboard = () => {
                         })
                       : t("kpi.review.none")}
                   </p>
+                  {(dashboard.canReview || dashboard.canResolveComplaints) && (
+                    <KpiWorkTasks dashboard={dashboard} />
+                  )}
                 </div>
               </div>
               {dashboard.managerReview && !dashboard.canReview && (
@@ -545,12 +567,14 @@ const KpiDashboard = () => {
                     />
                   </FieldScope>
                   <p className="text-xs text-muted-foreground">{t("kpi.review.help")}</p>
-                  <Button onClick={() => void saveReview()} disabled={busy}>
+                  <Button variant="outline" onClick={() => void saveReview()} disabled={busy}>
                     {t("kpi.review.save")}
                   </Button>
                 </div>
               )}
             </section>
+
+            <KpiAppeals dashboard={dashboard} busy={busy} run={run} />
 
             {canLock && isOpen && (
               <section className="flex flex-col gap-3 border-t pt-4 sm:flex-row sm:items-end">
@@ -755,7 +779,7 @@ const KpiLockAllPanel = ({
             onChange={(event) => setNote(event.target.value)}
           />
         </FieldScope>
-        <Button onClick={() => void lockAll()} disabled={busy || ready === 0}>
+        <Button variant="outline" onClick={() => void lockAll()} disabled={busy || ready === 0}>
           <LockKeyhole className="mr-2 h-4 w-4" />
           {t("kpi.lockAll.action", { count: ready })}
         </Button>
