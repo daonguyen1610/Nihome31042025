@@ -46,47 +46,28 @@ public class RbacSeederTests : IDisposable
     }
 
     /// <summary>
-    /// F-11: KPI configuration belongs to Admin and BGĐ. Older databases also gave it to the
-    /// accountant and the heads of Kinh doanh and Tài chính; it is taken back once.
+    /// F-11 is a one-time data migration (KpiManageRevoke). A restart re-runs the seeder, which must
+    /// keep a KPI configuration grant that an administrator gave later, even when the audit log that
+    /// recorded the revoke has been deleted by retention.
     /// </summary>
     [Fact]
-    public void KpiManage_IsRevokedOnceFromAccountantAndTheCrmAndFinanceHeads()
+    public void Restart_KeepsAKpiConfigurationGrantGivenByAnAdministrator()
     {
         RbacSeeder.Seed(_db);
-        // A database from before the change: no record of the revoke, and the old grants.
-        _db.AuditLogs.RemoveRange(_db.AuditLogs.Where(item => item.Action == RbacSeeder.KpiManageRevokeAction));
         var manage = _db.Permissions.Single(item => item.Module == "analytics.kpi" && item.Action == "manage");
         var accountant = _db.Roles.Single(item => item.Code == "ACCOUNTANT").Id;
         var head = _db.Roles.Single(item => item.Code == "DEPT_HEAD").Id;
-        int Group(string code) => _db.RoleGroups.Single(item => item.Code == code).Id;
-        var crm = Group("CRM");
-        var finance = Group("FINANCE");
-        var hr = Group("HR");
+        var crm = _db.RoleGroups.Single(item => item.Code == "CRM").Id;
         _db.RolePermissions.AddRange(
             new RolePermission { RoleId = accountant, PermissionId = manage.Id },
-            new RolePermission { RoleId = head, PermissionId = manage.Id, RoleGroupId = crm },
-            new RolePermission { RoleId = head, PermissionId = manage.Id, RoleGroupId = finance },
-            new RolePermission { RoleId = head, PermissionId = manage.Id, RoleGroupId = hr });
+            new RolePermission { RoleId = head, PermissionId = manage.Id, RoleGroupId = crm });
+        _db.AuditLogs.RemoveRange(_db.AuditLogs);
         _db.SaveChanges();
 
         RbacSeeder.Seed(_db);
 
-        bool Has(int roleId, int? groupId, string action) => _db.RolePermissions.Any(item => item.RoleId == roleId &&
-            item.RoleGroupId == groupId && item.Permission.Module == "analytics.kpi" && item.Permission.Action == action);
-        Assert.False(Has(accountant, null, "manage"));
-        Assert.False(Has(head, crm, "manage"));
-        Assert.False(Has(head, finance, "manage"));
-        Assert.True(Has(head, hr, "manage"));
-        Assert.True(Has(accountant, null, "view.all"));
-        Assert.True(Has(head, crm, "export"));
-        Assert.Contains(_db.RolePermissions, item => item.Role.Code == "BGD" && item.PermissionId == manage.Id);
-        Assert.Single(_db.AuditLogs, item => item.Action == RbacSeeder.KpiManageRevokeAction);
-
-        // An administrator who grants it again later keeps that choice.
-        _db.RolePermissions.Add(new RolePermission { RoleId = accountant, PermissionId = manage.Id });
-        _db.SaveChanges();
-        RbacSeeder.Seed(_db);
-        Assert.True(Has(accountant, null, "manage"));
+        Assert.Contains(_db.RolePermissions, item => item.RoleId == accountant && item.PermissionId == manage.Id);
+        Assert.Contains(_db.RolePermissions, item => item.RoleId == head && item.RoleGroupId == crm && item.PermissionId == manage.Id);
     }
 
     [Fact]
