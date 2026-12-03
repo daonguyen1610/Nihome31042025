@@ -130,9 +130,13 @@ test("HCNS sees which employees are ready to lock and why the others are not", a
 }) => {
   const { year, month } = previousMonth();
   await loginInBrowserAs(page, TEST_USERS.hr);
-  await page.goto(`${baseURL}/admin/kpi?year=${year}&month=${month}`, { waitUntil: "networkidle" });
+  // With no month in the link, HCNS opens the month that has just ended.
+  await page.goto(`${baseURL}/admin/kpi`, { waitUntil: "networkidle" });
 
-  const panel = page.getByRole("region", { name: /Khóa kỳ KPI tháng|Lock KPI for/i });
+  const period = `${String(month).padStart(2, "0")}/${year}`;
+  const panel = page.getByRole("region", {
+    name: new RegExp(`(Khóa kỳ KPI tháng|Lock KPI for) ${period}`, "i"),
+  });
   await expect(panel).toBeVisible();
   await expect(panel.getByText(/Hạn khóa|Lock by/i)).toBeVisible();
   await expect(panel.getByRole("table")).toBeVisible();
