@@ -8,23 +8,22 @@ public class KpiCalculationBackgroundServiceTests
     [InlineData("2026-08-31T16:59:59Z", 3601)]
     [InlineData("2026-08-31T17:00:00Z", 3600)]
     [InlineData("2028-02-28T18:00:00Z", 86400)]
-    public void DelayUntilNextRun_TargetsOneAmVietnamTime(string utcValue, int expectedSeconds)
+    public void DelayUntilNextRun_TargetsOneAmDisplayTime(string utcValue, int expectedSeconds)
     {
         var utcNow = DateTimeOffset.Parse(utcValue, System.Globalization.CultureInfo.InvariantCulture);
 
-        var delay = KpiCalculationBackgroundService.DelayUntilNextRun(utcNow);
+        var delay = KpiCalculationBackgroundService.DelayUntilNextRun(utcNow, DisplaySettings.VietnamTimeZone);
 
         Assert.Equal(TimeSpan.FromSeconds(expectedSeconds), delay);
     }
 
-    [Theory]
-    [InlineData("DESIGN_MANAGER", "DESIGN")]
-    [InlineData("PROCUREMENT", "PROCUREMENT")]
-    [InlineData("TENDER_QS", "TENDERING")]
-    [InlineData("ARCHITECT", "DESIGN")]
-    public void KpiPosition_MapsApprovedBusinessRoles(string roleCode, string expectedPosition)
+    [Fact]
+    public void DelayUntilNextRun_FollowsTheConfiguredTimeZone()
     {
-        Assert.True(KpiCalculationBackgroundService.HasKpiPosition(roleCode));
-        Assert.Equal(expectedPosition, KpiService.KpiPosition(roleCode));
+        var utcNow = DateTimeOffset.Parse("2026-08-31T00:00:00Z", System.Globalization.CultureInfo.InvariantCulture);
+
+        var delay = KpiCalculationBackgroundService.DelayUntilNextRun(utcNow, TimeZoneInfo.Utc);
+
+        Assert.Equal(TimeSpan.FromHours(1), delay);
     }
 }

@@ -142,7 +142,7 @@ public sealed class ProcurementBusinessPipelineTests : IntegrationTestBase
             $"/api/operational-projects/{context.ProjectId}/procurement/material-requests",
             new
             {
-                responsibleSiteUserId = context.ProjectManagerUserId,
+                responsibleSiteUserId = context.SiteCommanderUserId,
                 assignedProcurementUserId = context.ProcurementUserId,
                 requiredAt = DateTime.UtcNow.AddDays(3),
                 note = "Full procurement pipeline",
@@ -243,7 +243,7 @@ public sealed class ProcurementBusinessPipelineTests : IntegrationTestBase
             new
             {
                 issuedAt = DateTime.UtcNow,
-                responsibleSiteUserId = context.ProjectManagerUserId,
+                responsibleSiteUserId = context.SiteCommanderUserId,
                 issuedByUserId = context.WarehouseUserId,
                 workItemCode = "PIPELINE-CREW-A",
                 lines = new[] { new { projectBoqLineId = boqLineId, issuedQuantity = 80m } },
@@ -283,7 +283,8 @@ public sealed class ProcurementBusinessPipelineTests : IntegrationTestBase
         deliveryScore.GetProperty("rawValue").GetDecimal().Should().BeGreaterThanOrEqualTo(0m).And.BeLessThan(1m);
         EvidenceIds(deliveryScore).Should().ContainSingle().Which.Should().Be(requestId);
 
-        var siteKpi = await CalculateKpiAsync(issuePeriod.Year, issuePeriod.Month, context.ProjectManagerUserId);
+        // Material waste is the site commander's indicator (PRD v2 section 6).
+        var siteKpi = await CalculateKpiAsync(issuePeriod.Year, issuePeriod.Month, context.SiteCommanderUserId);
         var wasteScore = Score(siteKpi, "SITE_MATERIAL_WASTE");
         wasteScore.GetProperty("status").GetString().Should().Be("Available");
         wasteScore.GetProperty("rawValue").GetDecimal().Should().Be(0m);
@@ -321,7 +322,7 @@ public sealed class ProcurementBusinessPipelineTests : IntegrationTestBase
         Score(correctedCostKpi, "PROCUREMENT_COST").GetProperty("rawValue").GetDecimal().Should().Be(10m);
         var correctedDeliveryKpi = await CalculateKpiAsync(deliveryPeriod.Year, deliveryPeriod.Month, context.ProcurementUserId);
         Score(correctedDeliveryKpi, "PROCUREMENT_ON_TIME").GetProperty("status").GetString().Should().Be("MissingData");
-        var correctedSiteKpi = await CalculateKpiAsync(issuePeriod.Year, issuePeriod.Month, context.ProjectManagerUserId);
+        var correctedSiteKpi = await CalculateKpiAsync(issuePeriod.Year, issuePeriod.Month, context.SiteCommanderUserId);
         var correctedWaste = Score(correctedSiteKpi, "SITE_MATERIAL_WASTE");
         correctedWaste.GetProperty("rawValue").GetDecimal().Should().Be(0m);
         EvidenceIds(correctedWaste).Should().BeEquivalentTo([issueId, issueReversalId]);
@@ -342,7 +343,6 @@ public sealed class ProcurementBusinessPipelineTests : IntegrationTestBase
 
     private async Task<PipelineContext> CreatePipelineContextAsync() => await WithDbAsync(async db =>
     {
-        KpiSeeder.Seed(db);
         var superAdminUserId = await db.Users.Where(user => user.PhoneNumber == "0335240370")
             .Select(user => user.Id).SingleAsync();
         var projectManagerUserId = await db.Users
@@ -353,6 +353,9 @@ public sealed class ProcurementBusinessPipelineTests : IntegrationTestBase
             .Select(user => user.Id).SingleAsync();
         var warehouseUserId = await db.Users
             .Where(user => user.PhoneNumber == TestDataSeeder.BusinessRolePhonesByCode["WAREHOUSE"])
+            .Select(user => user.Id).SingleAsync();
+        var siteCommanderUserId = await db.Users
+            .Where(user => user.PhoneNumber == TestDataSeeder.BusinessRolePhonesByCode["SITE_COMMANDER"])
             .Select(user => user.Id).SingleAsync();
         var customer = new Customer
         {
@@ -392,7 +395,11 @@ public sealed class ProcurementBusinessPipelineTests : IntegrationTestBase
         await db.SaveChangesAsync();
         db.OperationalProjectMembers.AddRange(
             NewProjectMember(project.Id, procurementUserId, "PROCUREMENT", projectManagerUserId),
-            NewProjectMember(project.Id, warehouseUserId, "WAREHOUSE", projectManagerUserId));
+            NewProjectMember(project.Id, warehouseUserId, "WAREHOUSE", projectManagerUserId),
+            NewProjectMember(project.Id, siteCommanderUserId, "SITE_COMMANDER", projectManagerUserId));
+        // Targets are empty by default; the administrator sets them before scores can be computed.
+        var cost = await db.KpiDefinitions.SingleAsync(item => item.Code == "PROCUREMENT_COST");
+        cost.TargetValue = 5m;
         var delivery = await db.KpiDefinitions.SingleAsync(item => item.Code == "PROCUREMENT_ON_TIME");
         delivery.TargetValue = 48m;
         var waste = await db.KpiDefinitions.SingleAsync(item => item.Code == "SITE_MATERIAL_WASTE");
@@ -406,7 +413,8 @@ public sealed class ProcurementBusinessPipelineTests : IntegrationTestBase
             superAdminUserId,
             projectManagerUserId,
             procurementUserId,
-            warehouseUserId);
+            warehouseUserId,
+            siteCommanderUserId);
     });
 
     private static OperationalProjectMember NewProjectMember(
@@ -505,5 +513,6 @@ public sealed class ProcurementBusinessPipelineTests : IntegrationTestBase
         int SuperAdminUserId,
         int ProjectManagerUserId,
         int ProcurementUserId,
-        int WarehouseUserId);
+        int WarehouseUserId,
+        int SiteCommanderUserId);
 }

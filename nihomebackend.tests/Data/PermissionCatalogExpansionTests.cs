@@ -126,6 +126,23 @@ public class PermissionCatalogExpansionTests
     }
 
     [Fact]
+    public void KpiReviewBelongsToHeadsAndBoard_AndLockToHumanResources()
+    {
+        var hr = Expand("HR");
+        Assert.Contains("analytics.kpi.lock", hr);
+        Assert.Contains("analytics.kpi.view.all", hr);
+        Assert.DoesNotContain("analytics.kpi.manage", hr);
+        var board = Expand("BGD");
+        Assert.Contains("analytics.kpi.review", board);
+        Assert.Contains("analytics.kpi.manage", board);
+        Assert.DoesNotContain("analytics.kpi.lock", board);
+        var accountant = Expand("ACCOUNTANT");
+        Assert.DoesNotContain("analytics.kpi.manage", accountant);
+        Assert.DoesNotContain("analytics.kpi.lock", accountant);
+        Assert.DoesNotContain("analytics.kpi.review", Expand("SALE"));
+    }
+
+    [Fact]
     public void AdminGetsEverythingExceptDeniedCodes()
     {
         var codes = Expand("ADMIN");

@@ -1507,10 +1507,19 @@ public sealed class DepartmentWorkPackagesControllerTests(NihomeWebApplicationFa
                 Customer = customer,
                 ProjectManagerUserId = adminId,
             };
+            // Kho has no KPI by default; the administrator maps the role to a position first.
+            var position = await db.KpiPositions.SingleOrDefaultAsync(item => item.Code == "WAREHOUSE")
+                ?? new KpiPosition
+                {
+                    Code = "WAREHOUSE",
+                    NameKey = "kpi.position.WAREHOUSE",
+                    EvaluatorRoleCode = "DEPT_HEAD",
+                    Roles = [new KpiPositionRole { RoleCode = "WAREHOUSE" }],
+                };
             var definition = new KpiDefinition
             {
                 Code = $"WAREHOUSE-WORK-{Guid.NewGuid():N}"[..30],
-                RoleCode = "WAREHOUSE",
+                KpiPosition = position,
                 NameKey = "kpi.definition.WAREHOUSE_VERIFIED_WORK",
                 SourceModule = "WORK",
                 MetricCode = "VerifiedWorkTaskCount",
