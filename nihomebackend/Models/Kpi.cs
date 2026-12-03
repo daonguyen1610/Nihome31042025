@@ -25,6 +25,8 @@ public class KpiSettings : IConcurrencyTracked
     /// <summary>Days after the month ends during which the employee can still complain.</summary>
     public int ComplaintDays { get; set; } = 2;
     public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
+    /// <summary>Last change to a setting that changes scores; others do not ask for a recalculation.</summary>
+    public DateTime ScoringUpdatedAt { get; set; } = DateTime.UtcNow;
     public int? UpdatedByUserId { get; set; }
     public byte[] RowVersion { get; set; } = [];
 }
@@ -213,6 +215,8 @@ public class KpiScoreSnapshot
     public int DefinitionVersion { get; set; }
     public string DefinitionCode { get; set; } = string.Empty;
     public string DefinitionNameKey { get; set; } = string.Empty;
+    /// <summary>The indicator's name in each language when the month was locked; empty while open.</summary>
+    public string? DefinitionNamesJson { get; set; }
     public string SourceModule { get; set; } = string.Empty;
     public string MetricCode { get; set; } = string.Empty;
     public decimal DefinitionWeight { get; set; }

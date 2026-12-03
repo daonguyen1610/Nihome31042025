@@ -51,8 +51,8 @@ public class KpiCatalogueTests : IntegrationTestBase
 
         var japanese = (await ReadJsonAsync(await Client.GetAsync("/api/translations/ja"))).GetProperty("translations");
         japanese.GetProperty(position.GetProperty("nameKey").GetString()!).GetString().Should().Be("倉庫担当");
-        // A language left empty shows the Vietnamese name until someone translates it.
-        japanese.GetProperty(indicator.GetProperty("nameKey").GetString()!).GetString().Should().Be("Hao hụt tại kho");
+        // Other languages stay untranslated, so Content translations lists them as missing.
+        japanese.TryGetProperty(indicator.GetProperty("nameKey").GetString()!, out _).Should().BeFalse();
     }
 
     [Fact]
@@ -61,13 +61,19 @@ public class KpiCatalogueTests : IntegrationTestBase
         await LoginAsync("SUPER_ADMIN");
         var revenue = Indicator(Position(await ReadJsonAsync(await Client.GetAsync("/api/kpi/configuration")), "SALES"), "SALES_REVENUE");
 
-        var sales = Position(await SaveAsync(new
+        var edit = new
         {
             kind = "Indicator",
             id = revenue.GetProperty("id").GetInt32(),
             sortOrder = 1,
-            names = new { vi = "Giá trị hợp đồng ký mới" },
-        }), "SALES");
+            names = new Dictionary<string, string> { ["vi"] = "Giá trị hợp đồng ký mới" },
+            rowVersion = revenue.GetProperty("rowVersion").GetString(),
+        };
+        await ExpectCodeAsync(edit with { names = new Dictionary<string, string> { ["vi"] = "Doanh số", ["fr"] = "Ventes" } }, "KPI_NAME_INVALID");
+        var sales = Position(await SaveAsync(edit), "SALES");
+        // Someone else saved the item after this form was opened.
+        (await Client.PutAsJsonAsync("/api/kpi/catalogue", edit with { names = new Dictionary<string, string> { ["vi"] = "Doanh số ký" } }))
+            .StatusCode.Should().Be(HttpStatusCode.Conflict);
 
         var renamed = sales.GetProperty("indicators").EnumerateArray().First();
         renamed.GetProperty("code").GetString().Should().Be("SALES_REVENUE");

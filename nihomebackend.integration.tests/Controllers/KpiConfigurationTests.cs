@@ -263,7 +263,8 @@ public class KpiConfigurationTests : IntegrationTestBase
         architectRow.GetProperty("status").GetString().Should().Be("Blocked");
         architectRow.GetProperty("blockers").EnumerateArray().Select(item => item.GetString())
             .Should().Contain("KPI_LOCK_REVIEW_MISSING");
-        rows.Should().Contain(item => item.GetProperty("blockers").EnumerateArray()
+        // People without a period that month were not at work then and are not listed.
+        rows.Should().NotContain(item => item.GetProperty("blockers").EnumerateArray()
             .Any(code => code.GetString() == "KPI_NOT_CALCULATED"));
 
         var lockAll = await Client.PostAsJsonAsync("/api/kpi/periods/2026/4/lock-all", new { note = "Chốt KPI tháng 4/2026" });

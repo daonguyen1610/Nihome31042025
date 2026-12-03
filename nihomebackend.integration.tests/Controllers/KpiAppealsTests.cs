@@ -17,12 +17,19 @@ public class KpiAppealsTests : IntegrationTestBase
     public async Task Exclusion_ApprovedByAnotherPersonRemovesTheRecordFromTheScore()
     {
         var commanderId = await WithDbAsync(db => UserIdAsync(db, "SITE_COMMANDER"));
+        var pmId = await WithDbAsync(db => UserIdAsync(db, "PM"));
         var (onTimeId, lateTaskId) = await WithDbAsync(async db =>
         {
             var customer = new Customer { Type = CustomerType.Company, Name = "Công ty Hòa Bình", SourceCode = "referral" };
             var design = new DesignProject
             {
-                OperationalProject = new OperationalProject { Code = $"PJ-{Guid.NewGuid():N}"[..20], Name = "Nhà xưởng Hòa Bình", Customer = customer },
+                OperationalProject = new OperationalProject
+                {
+                    Code = $"PJ-{Guid.NewGuid():N}"[..20],
+                    Name = "Nhà xưởng Hòa Bình",
+                    Customer = customer,
+                    ProjectManagerUserId = pmId,
+                },
                 ProjectCode = $"DA-{Guid.NewGuid():N}"[..20],
                 Name = "Nhà xưởng Hòa Bình",
                 Customer = customer,
@@ -54,7 +61,8 @@ public class KpiAppealsTests : IntegrationTestBase
         (await ReadJsonAsync(refused)).GetProperty("code").GetString().Should().Be("KPI_EXCLUSION_REASON_UNKNOWN");
         var requested = await RequestAsync(commanderId, lateTaskId, "owner-delay");
         requested.IsSuccessStatusCode.Should().BeTrue(await requested.Content.ReadAsStringAsync());
-        var exclusion = (await ReadJsonAsync(requested)).GetProperty("exclusions").EnumerateArray().Single();
+        var exclusion = (await ReadJsonAsync(requested)).GetProperty("exclusions").EnumerateArray()
+            .Single(item => item.GetProperty("recordId").GetInt32() == lateTaskId);
         exclusion.GetProperty("recordName").GetString().Should().Be("Lắp kèo thép");
         var exclusionId = exclusion.GetProperty("id").GetInt32();
 
@@ -70,16 +78,110 @@ public class KpiAppealsTests : IntegrationTestBase
         var self = await Client.PostAsJsonAsync($"/api/kpi/exclusions/{ownId}/decide", new { approve = true, note = "Đồng ý" });
         (await ReadJsonAsync(self)).GetProperty("code").GetString().Should().Be("KPI_EXCLUSION_SELF_DECISION");
 
+        // The project's manager decides, and gets back nothing of a KPI they may not see.
         await LoginAsync("PM");
         var decided = await Client.PostAsJsonAsync($"/api/kpi/exclusions/{exclusionId}/decide",
             new { approve = true, note = "Chủ đầu tư giao kèo thép trễ 10 ngày" });
-        decided.IsSuccessStatusCode.Should().BeTrue(await decided.Content.ReadAsStringAsync());
-        var after = await ReadJsonAsync(decided);
+        decided.StatusCode.Should().Be(HttpStatusCode.NoContent, await decided.Content.ReadAsStringAsync());
+        await LoginAsync("SITE_COMMANDER");
+        var after = await ReadJsonAsync(await Client.GetAsync($"/api/kpi/dashboard?year=2025&month=9&userId={commanderId}"));
         Score(after, "CHT_WBS_ON_TIME").GetProperty("rawValue").GetDecimal().Should().Be(100m);
         after.GetProperty("exclusions").EnumerateArray().Single(item => item.GetProperty("id").GetInt32() == exclusionId)
             .GetProperty("status").GetString().Should().Be("Approved");
         (await WithDbAsync(db => db.KpiExclusions.Where(item => item.Id == exclusionId).Select(item => item.DecidedByUserId).SingleAsync()))
-            .Should().Be(await WithDbAsync(db => UserIdAsync(db, "PM")));
+            .Should().Be(pmId);
+    }
+
+    [Fact]
+    public async Task Exclusion_IsNotDecidedByAProjectManagerOfAnotherProject_NorByTheOwnerOfTheMonth()
+    {
+        var commanderId = await WithDbAsync(db => UserIdAsync(db, "SITE_COMMANDER"));
+        var pmId = await WithDbAsync(db => UserIdAsync(db, "PM"));
+        var (projectId, taskId) = await CommanderTaskAsync();
+        await LoginAsync("SITE_COMMANDER");
+        (await CalculateAsync(Client, 2025, 9, commanderId)).EnsureSuccessStatusCode();
+        await LoginAsync("HR");
+        var exclusionId = (await ReadJsonAsync(await RequestAsync(commanderId, taskId, "owner-delay")))
+            .GetProperty("exclusions").EnumerateArray().Single(item => item.GetProperty("recordId").GetInt32() == taskId)
+            .GetProperty("id").GetInt32();
+        // HR asks to take the same task out of the project manager's own month.
+        var hrId = await WithDbAsync(db => UserIdAsync(db, "HR"));
+        var ownId = await WithDbAsync(async db =>
+        {
+            var definitionId = await db.KpiExclusions.Where(item => item.Id == exclusionId).Select(item => item.KpiDefinitionId).SingleAsync();
+            var start = new DateTime(2025, 8, 31, 17, 0, 0, DateTimeKind.Utc);
+            var exclusion = new KpiExclusion
+            {
+                KpiPeriod = new KpiPeriod { UserId = pmId, Year = 2025, Month = 9, TimeZoneId = "Asia/Ho_Chi_Minh", PeriodStartUtc = start, PeriodEndUtc = start.AddDays(30) },
+                KpiDefinitionId = definitionId,
+                RecordType = nameof(ConstructionTask),
+                RecordId = taskId,
+                RecordCode = "Lắp kèo thép",
+                RecordName = "Lắp kèo thép",
+                ReasonCode = "owner-delay",
+                Note = "Chủ đầu tư giao kèo thép trễ",
+                RequestedByUserId = hrId,
+            };
+            db.KpiExclusions.Add(exclusion);
+            await db.SaveChangesAsync();
+            return exclusion.Id;
+        });
+
+        await LoginAsync("PM");
+        var outside = await DecideAsync(exclusionId, approve: false);
+        outside.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        (await ReadJsonAsync(outside)).GetProperty("code").GetString().Should().Be("KPI_EXCLUSION_NOT_ALLOWED");
+        await WithDbAsync(async db =>
+        {
+            (await db.OperationalProjects.SingleAsync(item => item.Id == projectId)).ProjectManagerUserId = pmId;
+            return await db.SaveChangesAsync();
+        });
+        var own = await DecideAsync(ownId, approve: true);
+        own.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        (await ReadJsonAsync(own)).GetProperty("code").GetString().Should().Be("KPI_EXCLUSION_SELF_DECISION");
+        (await DecideAsync(exclusionId, approve: false)).StatusCode.Should().Be(HttpStatusCode.NoContent);
+    }
+
+    [Fact]
+    public async Task Exclusion_WhoseRecalculationFails_LeavesTheMonthNotLockable()
+    {
+        var commanderId = await WithDbAsync(db => UserIdAsync(db, "SITE_COMMANDER"));
+        var (_, taskId) = await CommanderTaskAsync();
+        await LoginAsync("SITE_COMMANDER");
+        (await CalculateAsync(Client, 2025, 9, commanderId)).EnsureSuccessStatusCode();
+        await LoginAsync("HR");
+        var exclusionId = (await ReadJsonAsync(await RequestAsync(commanderId, taskId, "owner-delay")))
+            .GetProperty("exclusions").EnumerateArray().Single(item => item.GetProperty("recordId").GetInt32() == taskId)
+            .GetProperty("id").GetInt32();
+        // The position loses its indicators, so the recalculation after the approval fails.
+        var turnedOff = await WithDbAsync(async db =>
+        {
+            var positionId = await db.KpiPeriods.Where(item => item.UserId == commanderId && item.Year == 2025 && item.Month == 9)
+                .Select(item => item.KpiPositionId).SingleAsync();
+            var active = await db.KpiDefinitions.Where(item => item.KpiPositionId == positionId && item.IsActive).ToListAsync();
+            active.ForEach(definition => definition.IsActive = false);
+            await db.SaveChangesAsync();
+            return active.Select(definition => definition.Id).ToList();
+        });
+        try
+        {
+            await LoginAsync("BGD");
+            (await DecideAsync(exclusionId, approve: true)).IsSuccessStatusCode.Should().BeFalse();
+
+            var blockers = (await ReadJsonAsync(await Client.GetAsync($"/api/kpi/dashboard?year=2025&month=9&userId={commanderId}")))
+                .GetProperty("lockBlockers").EnumerateArray().Select(item => item.GetString()).ToList();
+            blockers.Should().Contain(code => code == "KPI_LOCK_RECALCULATE" || code == "KPI_LOCK_EXCLUSION_PENDING");
+        }
+        finally
+        {
+            // The other tests of this class share the database.
+            await WithDbAsync(async db =>
+            {
+                foreach (var definition in await db.KpiDefinitions.Where(item => turnedOff.Contains(item.Id)).ToListAsync())
+                    definition.IsActive = true;
+                return await db.SaveChangesAsync();
+            });
+        }
     }
 
     [Fact]
@@ -90,6 +192,8 @@ public class KpiAppealsTests : IntegrationTestBase
         await LoginAsync("SALE");
         (await CalculateAsync(Client, running.Year, running.Month, saleId)).EnsureSuccessStatusCode();
         await CalculateAsync(Client, 2025, 1, saleId);
+        var versionBefore = (await ReadJsonAsync(await Client.GetAsync($"/api/kpi/dashboard?year={running.Year}&month={running.Month}")))
+            .GetProperty("periodRowVersion").GetString();
 
         var late = await Client.PostAsJsonAsync("/api/kpi/periods/2025/1/complaints", new { content = "Thiếu hợp đồng ký ngày 30" });
         (await ReadJsonAsync(late)).GetProperty("code").GetString().Should().Be("KPI_COMPLAINT_WINDOW_CLOSED");
@@ -97,6 +201,8 @@ public class KpiAppealsTests : IntegrationTestBase
             new { content = "Hợp đồng nhà xưởng Tân Phát ký ngày 28 chưa được tính" });
         filed.IsSuccessStatusCode.Should().BeTrue(await filed.Content.ReadAsStringAsync());
         var dashboard = await ReadJsonAsync(filed);
+        // A lock prepared before the complaint arrived must fail on the period's new version.
+        dashboard.GetProperty("periodRowVersion").GetString().Should().NotBe(versionBefore);
         dashboard.GetProperty("lockBlockers").EnumerateArray().Select(item => item.GetString()).Should().Contain("KPI_LOCK_COMPLAINT_OPEN");
         var complaintId = dashboard.GetProperty("complaints").EnumerateArray().Single().GetProperty("id").GetInt32();
         var reviewerId = await WithDbAsync(db => UserIdAsync(db, "DEPT_HEAD:CRM"));
@@ -163,6 +269,32 @@ public class KpiAppealsTests : IntegrationTestBase
 
         (tasks.GetProperty("onTime").GetInt32(), tasks.GetProperty("overdue").GetInt32()).Should().Be((1, 2));
     }
+
+    /// <summary>A late site task of the commander in September 2025, on a project without a manager.</summary>
+    private Task<(int ProjectId, int TaskId)> CommanderTaskAsync() => WithDbAsync(async db =>
+    {
+        var commanderId = await UserIdAsync(db, "SITE_COMMANDER");
+        var customer = new Customer { Type = CustomerType.Company, Name = "Công ty Minh Long", SourceCode = "referral" };
+        var project = new OperationalProject { Code = $"PJ-{Guid.NewGuid():N}"[..20], Name = "Kho lạnh Minh Long", Customer = customer };
+        var task = new ConstructionTask
+        {
+            DesignProject = new DesignProject { OperationalProject = project, ProjectCode = $"DA-{Guid.NewGuid():N}"[..20], Name = "Kho lạnh Minh Long", Customer = customer },
+            TaskCode = "Lắp kèo thép",
+            Name = "Lắp kèo thép",
+            PlannedStart = new DateOnly(2025, 9, 1),
+            PlannedEnd = new DateOnly(2025, 9, 15),
+            ActualEnd = new DateOnly(2025, 9, 25),
+            OwnerUserId = commanderId,
+            Status = ConstructionTaskStatus.Completed,
+        };
+        db.ConstructionTasks.Add(task);
+        (await db.KpiDefinitions.SingleAsync(item => item.Code == "CHT_WBS_ON_TIME")).TargetValue = 100m;
+        await db.SaveChangesAsync();
+        return (project.Id, task.Id);
+    });
+
+    private Task<HttpResponseMessage> DecideAsync(int id, bool approve) =>
+        Client.PostAsJsonAsync($"/api/kpi/exclusions/{id}/decide", new { approve, note = "Đã xem hồ sơ chủ đầu tư" });
 
     private Task<HttpResponseMessage> RequestAsync(int userId, int taskId, string reason) =>
         Client.PostAsJsonAsync("/api/kpi/periods/2025/9/exclusions", new

@@ -122,6 +122,8 @@ public class KpiScoreResponse
     public int DefinitionId { get; set; }
     public string Code { get; set; } = string.Empty;
     public string NameKey { get; set; } = string.Empty;
+    /// <summary>Name by language as it read when the month was locked; null while the month is open.</summary>
+    public Dictionary<string, string>? Names { get; set; }
     public string SourceModule { get; set; } = string.Empty;
     public string Unit { get; set; } = string.Empty;
     /// <summary>How the evidence records become the value: Rate, Average or Sum.</summary>

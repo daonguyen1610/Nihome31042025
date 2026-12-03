@@ -30,8 +30,10 @@ public class SaveKpiCatalogueItemRequest
     public int? PositionId { get; set; }
     public string? MetricCode { get; set; }
     public int SortOrder { get; set; }
-    /// <summary>Name by language. Vietnamese is required; a new item shows it where another language is empty.</summary>
+    /// <summary>Name by language. Vietnamese is required; the others are translated in Content translations.</summary>
     public Dictionary<string, string?> Names { get; set; } = new();
+    /// <summary>Required for an existing item: the version the form was opened with.</summary>
+    public string? RowVersion { get; set; }
 }
 
 public enum KpiCatalogueKind

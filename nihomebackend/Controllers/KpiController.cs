@@ -165,7 +165,7 @@ public class KpiController(
 
     [HttpPost("exclusions/{id:int}/decide")]
     [RequirePermission("analytics.kpi", "exclusions.approve")]
-    public async Task<ActionResult<KpiDashboardResponse>> DecideExclusion(
+    public async Task<ActionResult<KpiDashboardResponse?>> DecideExclusion(
         int id, [FromBody] DecideKpiExclusionRequest request, CancellationToken ct) =>
         await Run(async () =>
         {
@@ -174,7 +174,8 @@ public class KpiController(
             var result = await service.DecideExclusionAsync(id, request, userId.Value, ct);
             Audit(request.Approve ? "kpi.exclusion.approve" : "kpi.exclusion.reject", "KpiExclusion", id.ToString(),
                 $"KPI exclusion #{id} {(request.Approve ? "approved" : "rejected")}.", request);
-            return Ok(result);
+            // A project manager who may not see this person's KPI gets no part of it back.
+            return result is null ? NoContent() : Ok(result);
         });
 
     [HttpPost("periods/{year:int}/{month:int}/complaints")]

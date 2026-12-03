@@ -27,7 +27,11 @@ public enum KpiAggregation
 }
 
 /// <summary>One source record behind an indicator, as the employee can recognise it.</summary>
-public sealed record KpiRecord(string Type, int Id, string Code, string Name, decimal Value, decimal Basis = 1m);
+public sealed record KpiRecord(string Type, int Id, string Code, string Name, decimal Value, decimal Basis = 1m)
+{
+    /// <summary>Set when this record cannot be scored; excluding it clears the error.</summary>
+    public string? ErrorCode { get; init; }
+}
 
 /// <param name="Records">Records that count in the month.</param>
 /// <param name="HadWork">For a sum: the person did the work, so no record means zero instead of no data.</param>
@@ -156,8 +160,9 @@ public static class KpiMetrics
                 First = item.Activities.Where(activity => activity.Type != LeadActivityType.Note)
                     .Min(activity => (DateTime?)activity.CreatedAt),
             }).ToListAsync(x.Ct);
+        // A lead still unanswered, or answered later, counts only until the month ends.
         return new(leads.Select(item => new KpiRecord(nameof(Lead), item.Id, "", item.CompanyName ?? item.Name,
-            Hours(item.CreatedAt, item.First ?? DateTime.UtcNow))).ToList());
+            Hours(item.CreatedAt, new[] { item.First ?? DateTime.UtcNow, x.To }.Min()))).ToList());
     }
 
     /// <summary>Tenders and quotes decided in the month: the share won.</summary>
@@ -206,9 +211,11 @@ public static class KpiMetrics
                 Final = project.FinalProjectBoqRevision!.CostTotal,
                 Estimated = project.FinalProjectBoqRevision.SourceTenderEstimateRevision!.CostSubtotal,
             }).ToListAsync(x.Ct);
-        var records = rows.Select(item => new KpiRecord(nameof(OperationalProject), item.Id, item.Code, item.Name,
-            item.Estimated <= 0 ? 0m : Math.Max(0m, 100m - Math.Abs(item.Final - item.Estimated) / item.Estimated * 100m))).ToList();
-        return new(records, ErrorCode: rows.Any(item => item.Estimated <= 0) ? KpiCalculator.Reasons.TenderCostZero : null);
+        return new(rows.Select(item => new KpiRecord(nameof(OperationalProject), item.Id, item.Code, item.Name,
+            item.Estimated <= 0 ? 0m : Math.Max(0m, 100m - Math.Abs(item.Final - item.Estimated) / item.Estimated * 100m))
+        {
+            ErrorCode = item.Estimated <= 0 ? KpiCalculator.Reasons.TenderCostZero : null,
+        }).ToList());
     }
 
     private static async Task<KpiSource> DesignOnTimeAsync(KpiMetricContext x)
@@ -447,8 +454,10 @@ public static class KpiMetrics
             .Select(item => new { item.Id, item.Code, item.OperationalProject.Name, item.ApprovedAt, item.FulfilledAt })
             .ToListAsync(x.Ct);
         return new(rows.Select(item => new KpiRecord(nameof(MaterialRequest), item.Id, item.Code, item.Name,
-                Hours(item.ApprovedAt ?? item.FulfilledAt!.Value, item.FulfilledAt!.Value))).ToList(),
-            ErrorCode: rows.Any(item => item.ApprovedAt is null || item.FulfilledAt < item.ApprovedAt) ? KpiCalculator.Reasons.InvalidTimestamps : null);
+            Hours(item.ApprovedAt ?? item.FulfilledAt!.Value, item.FulfilledAt!.Value))
+        {
+            ErrorCode = item.ApprovedAt is null || item.FulfilledAt < item.ApprovedAt ? KpiCalculator.Reasons.InvalidTimestamps : null,
+        }).ToList());
     }
 
     private static async Task<KpiSource> VendorRatingAsync(KpiMetricContext x) => new(await x.Db.VendorRatings.AsNoTracking()
@@ -530,8 +539,10 @@ public static class KpiMetrics
             .Select(item => new { item.Id, item.Code, item.Vendor.CompanyName, item.ValidatedAt, item.PaidAt })
             .ToListAsync(x.Ct);
         return new(rows.Select(item => new KpiRecord(nameof(PaymentRequest), item.Id, item.Code, item.CompanyName,
-                Hours(item.ValidatedAt ?? item.PaidAt!.Value, item.PaidAt!.Value))).ToList(),
-            ErrorCode: rows.Any(item => item.ValidatedAt is null || item.PaidAt < item.ValidatedAt) ? KpiCalculator.Reasons.InvalidTimestamps : null);
+            Hours(item.ValidatedAt ?? item.PaidAt!.Value, item.PaidAt!.Value))
+        {
+            ErrorCode = item.ValidatedAt is null || item.PaidAt < item.ValidatedAt ? KpiCalculator.Reasons.InvalidTimestamps : null,
+        }).ToList());
     }
 
     private static async Task<KpiSource> AccountingCorrectionsAsync(KpiMetricContext x) => new(

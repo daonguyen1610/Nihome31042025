@@ -123,9 +123,10 @@ public static class KpiPeriodRules
         var blockers = new List<string>();
         if (period.PeriodEndUtc > DateTime.UtcNow) blockers.Add(KpiErrorCodes.LockMonthNotEnded);
         if (snapshots.Count == 0) blockers.Add(KpiErrorCodes.NotCalculated);
-        // Scores must cover the whole month and the configuration in force now.
+        // Scores must cover the whole month, the configuration in force now and every approved exclusion.
         else if (period.PeriodEndUtc <= DateTime.UtcNow && snapshots.Min(item => item.CalculatedAt) is var calculated &&
-                 (calculated < period.PeriodEndUtc || calculated < settings.UpdatedAt || calculated < position?.UpdatedAt))
+                 (calculated < period.PeriodEndUtc || calculated < settings.ScoringUpdatedAt || calculated < position?.UpdatedAt ||
+                  period.Exclusions.Any(item => item.Status == KpiAppealStatus.Approved && calculated < item.DecidedAt)))
             blockers.Add(KpiErrorCodes.LockRecalculate);
         if (snapshots.Any(item => item.Status == KpiScoreStatus.MissingConfiguration)) blockers.Add(KpiErrorCodes.LockMissingConfiguration);
         if (snapshots.Any(item => item.Status == KpiScoreStatus.DataError)) blockers.Add(KpiErrorCodes.LockDataError);
@@ -133,6 +134,7 @@ public static class KpiPeriodRules
             blockers.Add(KpiErrorCodes.LockNoQuantitativeData);
         if (share < 100 && manager is null) blockers.Add(KpiErrorCodes.LockReviewMissing);
         if (period.Complaints.Any(item => item.Status == KpiAppealStatus.Open)) blockers.Add(KpiErrorCodes.LockComplaintOpen);
+        if (period.Exclusions.Any(item => item.Status == KpiAppealStatus.Open)) blockers.Add(KpiErrorCodes.LockExclusionPending);
         return new Evaluation(share, quantitative, KpiScoring.Total(share, quantitative, manager), blockers);
     }
 

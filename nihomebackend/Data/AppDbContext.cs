@@ -3104,8 +3104,9 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             b.ToTable("kpi_exclusions");
             b.HasKey(item => item.Id);
             b.Property(item => item.RecordType).HasMaxLength(60).IsRequired();
-            b.Property(item => item.RecordCode).HasMaxLength(100).IsRequired();
-            b.Property(item => item.RecordName).HasMaxLength(300).IsRequired();
+            // Copied from many source tables; kept whole, without a length of their own.
+            b.Property(item => item.RecordCode).IsRequired();
+            b.Property(item => item.RecordName).IsRequired();
             b.Property(item => item.ReasonCode).HasMaxLength(50).IsRequired();
             b.Property(item => item.Note).HasMaxLength(1000).IsRequired();
             b.Property(item => item.DecisionNote).HasMaxLength(1000);
