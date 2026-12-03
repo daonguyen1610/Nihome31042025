@@ -510,7 +510,7 @@ const PositionEditor = ({
                   </td>
                   <td className="px-2 py-2">
                     <Input
-                      aria-label={`${label} — ${t("kpi.config.weightPercent")}`}
+                      aria-label={`${label}: ${t("kpi.config.weightPercent")}`}
                       className="w-20"
                       type="number"
                       inputMode="decimal"
@@ -528,7 +528,7 @@ const PositionEditor = ({
                       }
                     >
                       <SelectTrigger
-                        aria-label={`${label} — ${t("kpi.direction")}`}
+                        aria-label={`${label}: ${t("kpi.direction")}`}
                         className="w-40"
                       >
                         <SelectValue />
@@ -545,8 +545,8 @@ const PositionEditor = ({
                   </td>
                   <td className="px-2 py-2">
                     <Input
-                      aria-label={`${label} — ${t("kpi.target")}`}
-                      className="w-32"
+                      aria-label={`${label}: ${t("kpi.target")}`}
+                      className="w-40"
                       type="number"
                       inputMode="decimal"
                       min={0}
@@ -558,7 +558,7 @@ const PositionEditor = ({
                   <td className="px-2 py-2">
                     {item.targetDirection === "LowerIsBetter" ? (
                       <Input
-                        aria-label={`${label} — ${t("kpi.config.zeroScoreValue")}`}
+                        aria-label={`${label}: ${t("kpi.config.zeroScoreValue")}`}
                         className="w-28"
                         type="number"
                         inputMode="decimal"
@@ -579,7 +579,7 @@ const PositionEditor = ({
                   </td>
                   <td className="px-2 py-2">
                     <Input
-                      aria-label={`${label} — ${t("kpi.threshold")}`}
+                      aria-label={`${label}: ${t("kpi.threshold")}`}
                       className="w-20"
                       type="number"
                       inputMode="decimal"
@@ -593,7 +593,7 @@ const PositionEditor = ({
                   </td>
                   <td className="px-2 py-2">
                     <Checkbox
-                      aria-label={`${label} — ${t("kpi.active")}`}
+                      aria-label={`${label}: ${t("kpi.active")}`}
                       checked={item.isActive}
                       onCheckedChange={(value) => update(item.id, { isActive: value === true })}
                     />
