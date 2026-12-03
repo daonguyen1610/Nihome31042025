@@ -11,6 +11,10 @@ public class UpdateKpiSettingsRequest : IConcurrencyRequest
     public int LockDayOfMonth { get; set; }
     public bool AutoCalculationEnabled { get; set; }
     public bool RequireQuantitativeData { get; set; } = true;
+    public List<string> InternalRevisionReasonCodes { get; set; } = new();
+    /// <summary>Day of the week, 0 = Sunday.</summary>
+    public int PaymentRunCutoffDay { get; set; }
+    public int PaymentRunPayDay { get; set; }
     public string? RowVersion { get; set; }
 }
 

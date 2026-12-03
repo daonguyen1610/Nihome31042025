@@ -19,6 +19,7 @@ public sealed class KpiService(
 {
     public const string ReviewPermission = "analytics.kpi.review";
     public const string ViewAllPermission = "analytics.kpi.view.all";
+    private const string RevisionReasonCategory = "drawing_revision_reason";
     private const decimal WeightTolerance = 0.0001m;
 
     public async Task<IReadOnlyList<KpiUserOptionResponse>> ListEligibleUsersAsync(
@@ -64,16 +65,24 @@ public sealed class KpiService(
         var roles = await db.Roles.AsNoTracking()
             .Where(item => !item.IsSystem && item.IsActive)
             .OrderBy(item => item.Name)
-            .Select(item => new KpiRoleOptionResponse { Code = item.Code, Name = item.Name, LabelKey = item.LabelKey })
+            .Select(item => new KpiOptionResponse { Code = item.Code, Name = item.Name, LabelKey = item.LabelKey })
             .ToListAsync(ct);
+        var revisionReasons = await RevisionReasonsAsync(ct);
         return new KpiConfigurationResponse
         {
             Settings = MapSettings(settings),
             Positions = positions.Select(MapPosition).ToList(),
             Criteria = criteria.Select(MapCriterion).ToList(),
             Roles = roles,
+            RevisionReasons = revisionReasons,
         };
     }
+
+    private Task<List<KpiOptionResponse>> RevisionReasonsAsync(CancellationToken ct) => db.MasterDataOptions.AsNoTracking()
+        .Where(item => item.Category == RevisionReasonCategory)
+        .OrderBy(item => item.SortOrder)
+        .Select(item => new KpiOptionResponse { Code = item.Code, Name = item.Name, LabelKey = item.LabelKey })
+        .ToListAsync(ct);
 
     public async Task<KpiSettingsResponse> UpdateSettingsAsync(
         UpdateKpiSettingsRequest request, int callerUserId, CancellationToken ct = default)
@@ -90,6 +99,13 @@ public sealed class KpiService(
         if (request.LockDayOfMonth is < 1 or > 28)
             throw new KpiOperationException(KpiErrorCodes.LockDayInvalid,
                 "Ngày khóa kỳ phải từ 1 đến 28, ví dụ 5.", "lockDayOfMonth");
+        if (request.PaymentRunCutoffDay is < 0 or > 6 || request.PaymentRunPayDay is < 0 or > 6)
+            throw new KpiOperationException(KpiErrorCodes.PaymentRunDayInvalid,
+                "Chọn một ngày trong tuần cho đợt chi.", "paymentRunPayDay");
+        var reasons = await RevisionReasonsAsync(ct);
+        if (request.InternalRevisionReasonCodes.Any(code => reasons.All(item => item.Code != code)))
+            throw new KpiOperationException(KpiErrorCodes.RevisionReasonUnknown,
+                "Lý do sửa bản vẽ không còn trong danh mục. Tải lại trang rồi chọn lại.", "internalRevisionReasonCodes");
         var settings = await db.KpiSettings.OrderBy(item => item.Id).FirstOrDefaultAsync(ct)
             ?? throw new KpiOperationException(KpiErrorCodes.SettingsMissing, "Chưa có cài đặt KPI.");
         CrmConcurrency.Apply(db, settings, request.RowVersion);
@@ -99,6 +115,9 @@ public sealed class KpiService(
         settings.LockDayOfMonth = request.LockDayOfMonth;
         settings.AutoCalculationEnabled = request.AutoCalculationEnabled;
         settings.RequireQuantitativeData = request.RequireQuantitativeData;
+        settings.InternalRevisionReasonCodes = string.Join(',', request.InternalRevisionReasonCodes);
+        settings.PaymentRunCutoffDay = request.PaymentRunCutoffDay;
+        settings.PaymentRunPayDay = request.PaymentRunPayDay;
         settings.UpdatedAt = DateTime.UtcNow;
         settings.UpdatedByUserId = callerUserId;
         await CrmConcurrency.SaveChangesAsync(db, ct);
@@ -628,6 +647,9 @@ public sealed class KpiService(
         LockDayOfMonth = item.LockDayOfMonth,
         AutoCalculationEnabled = item.AutoCalculationEnabled,
         RequireQuantitativeData = item.RequireQuantitativeData,
+        InternalRevisionReasonCodes = item.InternalRevisionReasonCodes.Split(',', StringSplitOptions.RemoveEmptyEntries).ToList(),
+        PaymentRunCutoffDay = item.PaymentRunCutoffDay,
+        PaymentRunPayDay = item.PaymentRunPayDay,
         RowVersion = CrmConcurrency.Encode(item.RowVersion),
     };
 
@@ -648,7 +670,7 @@ public sealed class KpiService(
 
     private static KpiDefinitionResponse MapDefinition(KpiDefinition item)
     {
-        var metric = KpiCalculator.Metrics.GetValueOrDefault(item.MetricCode);
+        var metric = KpiMetrics.All.GetValueOrDefault(item.MetricCode);
         return new KpiDefinitionResponse
         {
             Id = item.Id,
@@ -657,7 +679,7 @@ public sealed class KpiService(
             SourceModule = item.SourceModule,
             MetricCode = item.MetricCode,
             Unit = (metric?.Unit ?? KpiMetricUnit.Points).ToString(),
-            HasSource = metric?.Calculate is not null,
+            HasSource = metric?.Load is not null,
             Weight = item.Weight,
             TargetValue = item.TargetValue,
             ZeroScoreValue = item.ZeroScoreValue,
@@ -698,7 +720,8 @@ public sealed class KpiService(
         Code = item.DefinitionCode,
         NameKey = item.DefinitionNameKey,
         SourceModule = item.SourceModule,
-        Unit = (KpiCalculator.Metrics.GetValueOrDefault(item.MetricCode)?.Unit ?? KpiMetricUnit.Points).ToString(),
+        Unit = (KpiMetrics.All.GetValueOrDefault(item.MetricCode)?.Unit ?? KpiMetricUnit.Points).ToString(),
+        Aggregation = (KpiMetrics.All.GetValueOrDefault(item.MetricCode)?.Aggregation ?? KpiAggregation.Sum).ToString(),
         Weight = item.DefinitionWeight,
         EffectiveWeight = item.Status == KpiScoreStatus.Available && availableWeight > 0
             ? Math.Round(item.DefinitionWeight / availableWeight, 4)

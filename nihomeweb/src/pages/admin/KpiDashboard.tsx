@@ -45,6 +45,7 @@ import {
   adminApi,
   type KpiDashboardResponse,
   type KpiLockReadinessResponse,
+  type KpiScoreResponse,
   type KpiScoreStatus,
   type KpiUserOptionResponse,
 } from "@/services/adminApi";
@@ -68,20 +69,46 @@ const SCORE_STATUSES: KpiScoreStatus[] = [
   "SourceUnavailable",
 ];
 
-/** The stored snapshot as facts a manager can read: how many records, and why none. */
-const KpiEvidence = ({ json }: { json: string }) => {
+interface KpiEvidenceRecord {
+  Type: string;
+  Id: number;
+  Code: string;
+  Name: string;
+  Value: number;
+  Basis: number;
+}
+
+/** The records behind a value, by code and name, with what each one contributed. */
+const KpiEvidence = ({ item }: { item: KpiScoreResponse }) => {
   const { t } = useI18n();
-  let evidence: { RecordIds?: unknown[]; ReasonCode?: string | null } = {};
+  const formatValue = useKpiValueFormat();
+  let evidence: { Records?: KpiEvidenceRecord[]; RecordIds?: unknown[] } = {};
   try {
-    evidence = JSON.parse(json) ?? {};
+    evidence = JSON.parse(item.evidenceJson) ?? {};
   } catch {
     return <p className="mt-1">—</p>;
   }
+  const records = evidence.Records ?? [];
   return (
-    <p className="mt-1 max-w-sm">
-      {t("kpi.evidenceRecords", { count: evidence.RecordIds?.length ?? 0 })}
-      {evidence.ReasonCode ? ` · ${t(`kpi.reason.${evidence.ReasonCode}`)}` : ""}
-    </p>
+    <>
+      <p className="mt-1">
+        {t("kpi.evidenceRecords", { count: evidence.RecordIds?.length ?? records.length })}
+      </p>
+      <ul className="mt-1 max-h-48 max-w-md space-y-1 overflow-y-auto">
+        {records.map((record) => (
+          <li key={`${record.Type}-${record.Id}`} className="flex justify-between gap-3">
+            <span className="min-w-0 break-words">
+              {[record.Code, record.Name].filter(Boolean).join(" · ")}
+            </span>
+            <span className="shrink-0">
+              {item.aggregation === "Rate"
+                ? formatValue((record.Value / record.Basis) * 100, item.unit)
+                : formatValue(record.Value, item.unit)}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </>
   );
 };
 
@@ -421,7 +448,7 @@ const KpiDashboard = () => {
                           </div>
                           <details className="mt-1 text-xs font-normal text-muted-foreground">
                             <summary className="cursor-pointer">{t("kpi.evidence")}</summary>
-                            <KpiEvidence json={item.evidenceJson} />
+                            <KpiEvidence item={item} />
                           </details>
                         </td>
                         <td className="px-3 py-3">

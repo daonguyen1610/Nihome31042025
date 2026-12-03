@@ -62,6 +62,9 @@ internal static class KpiTestRequests
         lockDayOfMonth = settings.GetProperty("lockDayOfMonth").GetInt32(),
         autoCalculationEnabled = settings.GetProperty("autoCalculationEnabled").GetBoolean(),
         requireQuantitativeData = requireData ?? settings.GetProperty("requireQuantitativeData").GetBoolean(),
+        internalRevisionReasonCodes = settings.GetProperty("internalRevisionReasonCodes"),
+        paymentRunCutoffDay = settings.GetProperty("paymentRunCutoffDay").GetInt32(),
+        paymentRunPayDay = settings.GetProperty("paymentRunPayDay").GetInt32(),
         rowVersion = settings.GetProperty("rowVersion").GetString(),
     };
 

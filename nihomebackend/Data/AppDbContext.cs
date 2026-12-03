@@ -3009,6 +3009,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             b.HasKey(item => item.Id);
             b.Property(item => item.ScoreFloor).HasColumnType("decimal(8,4)");
             b.Property(item => item.ScoreCap).HasColumnType("decimal(8,4)");
+            b.Property(item => item.InternalRevisionReasonCodes).HasMaxLength(500).IsRequired();
             b.Property(item => item.RowVersion).IsRowVersion();
         });
 

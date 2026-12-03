@@ -5,7 +5,10 @@
     "scoreFloor": 0,
     "scoreCap": 120,
     "lockDayOfMonth": 5,
-    "autoCalculationEnabled": false
+    "autoCalculationEnabled": false,
+    "internalRevisionReasonCodes": ["internal-error", "technical-fix"],
+    "paymentRunCutoffDay": 5,
+    "paymentRunPayDay": 2
   },
   "positions": [
     {
@@ -114,7 +117,7 @@
       "roles": ["ACCOUNTANT"],
       "indicators": [
         { "code": "ACCOUNTING_COLLECTION", "metric": "ReceivableOnTimeRate", "sourceModule": "M6", "weight": 0.40, "direction": "HigherIsBetter" },
-        { "code": "ACCOUNTING_PAYMENT_SPEED", "metric": "PartnerPaymentHours", "sourceModule": "M6", "weight": 0.30, "direction": "LowerIsBetter" },
+        { "code": "ACCOUNTING_PAYMENT_SPEED", "metric": "PaymentInRunRate", "sourceModule": "M6", "weight": 0.30, "direction": "HigherIsBetter" },
         { "code": "ACCOUNTING_ACCURACY", "metric": "AccountingCorrectionCount", "sourceModule": "M6", "weight": 0.30, "direction": "LowerIsBetter" }
       ]
     },

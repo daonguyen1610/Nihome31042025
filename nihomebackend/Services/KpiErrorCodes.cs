@@ -14,6 +14,8 @@ public static class KpiErrorCodes
     public const string FloorInvalid = "KPI_FLOOR_INVALID";
     public const string CapInvalid = "KPI_CAP_INVALID";
     public const string LockDayInvalid = "KPI_LOCK_DAY_INVALID";
+    public const string PaymentRunDayInvalid = "KPI_PAYMENT_RUN_DAY_INVALID";
+    public const string RevisionReasonUnknown = "KPI_REVISION_REASON_UNKNOWN";
     public const string EvaluatorRoleInvalid = "KPI_EVALUATOR_ROLE_INVALID";
     public const string RoleUnknown = "KPI_ROLE_UNKNOWN";
     public const string RoleMappedElsewhere = "KPI_ROLE_MAPPED_ELSEWHERE";

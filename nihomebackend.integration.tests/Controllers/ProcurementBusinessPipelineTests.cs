@@ -288,7 +288,7 @@ public sealed class ProcurementBusinessPipelineTests : IntegrationTestBase
         var wasteScore = Score(siteKpi, "SITE_MATERIAL_WASTE");
         wasteScore.GetProperty("status").GetString().Should().Be("Available");
         wasteScore.GetProperty("rawValue").GetDecimal().Should().Be(0m);
-        EvidenceIds(wasteScore).Should().ContainSingle().Which.Should().Be(issueId);
+        EvidenceIds(wasteScore).Should().Equal(boqLineId);
 
         await LoginAsRoleAsync("WAREHOUSE");
         var blockedReceiptReverse = await SendAsync(HttpMethod.Post,
@@ -325,7 +325,7 @@ public sealed class ProcurementBusinessPipelineTests : IntegrationTestBase
         var correctedSiteKpi = await CalculateKpiAsync(issuePeriod.Year, issuePeriod.Month, context.SiteCommanderUserId);
         var correctedWaste = Score(correctedSiteKpi, "SITE_MATERIAL_WASTE");
         correctedWaste.GetProperty("rawValue").GetDecimal().Should().Be(0m);
-        EvidenceIds(correctedWaste).Should().BeEquivalentTo([issueId, issueReversalId]);
+        EvidenceIds(correctedWaste).Should().Equal(boqLineId);
 
         await WaitForAuditAsync([
             ("proc.boq.create", "ProjectBoqRevision", boqId, context.SuperAdminUserId),
@@ -465,8 +465,8 @@ public sealed class ProcurementBusinessPipelineTests : IntegrationTestBase
     private static List<int> EvidenceIds(JsonElement score)
     {
         using var evidence = JsonDocument.Parse(score.GetProperty("evidenceJson").GetString()!);
-        return evidence.RootElement.GetProperty("RecordIds").EnumerateArray()
-            .Select(item => item.GetInt32()).ToList();
+        return evidence.RootElement.GetProperty("Records").EnumerateArray()
+            .Select(item => item.GetProperty("Id").GetInt32()).ToList();
     }
 
     private async Task WaitForAuditAsync(

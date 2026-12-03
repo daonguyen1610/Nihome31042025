@@ -17,6 +17,11 @@ public class KpiSettings : IConcurrencyTracked
     public bool AutoCalculationEnabled { get; set; }
     /// <summary>Whether a month without any quantitative data cannot be locked.</summary>
     public bool RequireQuantitativeData { get; set; } = true;
+    /// <summary>Drawing revision reasons (master data codes, comma separated) that count as the designer's own error.</summary>
+    public string InternalRevisionReasonCodes { get; set; } = string.Empty;
+    /// <summary>Weekly payment run: last day a checked request joins the run, and the day it is paid (0 = Sunday).</summary>
+    public int PaymentRunCutoffDay { get; set; }
+    public int PaymentRunPayDay { get; set; }
     public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
     public int? UpdatedByUserId { get; set; }
     public byte[] RowVersion { get; set; } = [];
