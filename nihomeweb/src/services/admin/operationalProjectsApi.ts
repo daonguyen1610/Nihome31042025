@@ -62,6 +62,7 @@ import type {
   KpiCalculateAllResponse,
   KpiConfigurationResponse,
   KpiDashboardResponse,
+  KpiExclusionDecisionResponse,
   KpiLockAllResponse,
   KpiLockReadinessResponse,
   KpiManagerCriterionResponse,
@@ -996,6 +997,7 @@ export const operationalProjectsApi = {
       note: string;
     },
   ) => api.post<KpiDashboardResponse>(`/kpi/periods/${year}/${month}/exclusions`, body),
+  getKpiExclusion: (id: number) => api.get<KpiExclusionDecisionResponse>(`/kpi/exclusions/${id}`),
   decideKpiExclusion: (id: number, body: { approve: boolean; note: string }) =>
     api.post<KpiDashboardResponse>(`/kpi/exclusions/${id}/decide`, body),
   fileKpiComplaint: (year: number, month: number, body: { content: string }) =>

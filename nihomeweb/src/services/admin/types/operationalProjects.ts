@@ -1167,6 +1167,15 @@ export interface KpiExclusionResponse {
   canDecide: boolean;
 }
 
+/** One exclusion request with only what its decider needs, opened from its notification. */
+export interface KpiExclusionDecisionResponse {
+  exclusion: KpiExclusionResponse;
+  userId: number;
+  userName: string;
+  year: number;
+  month: number;
+}
+
 export interface KpiComplaintResponse {
   id: number;
   content: string;

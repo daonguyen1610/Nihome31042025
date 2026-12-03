@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { FieldScope } from "@/components/ui/field-scope";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -11,9 +11,17 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { useToast } from "@/hooks/use-toast";
+import { useUiError } from "@/hooks/useUiError";
 import { useI18n } from "@/lib/i18n";
 import { formatDate, formatDateTime } from "@/lib/displaySettings";
-import { adminApi, type KpiAppealStatus, type KpiDashboardResponse } from "@/services/adminApi";
+import {
+  adminApi,
+  type KpiAppealStatus,
+  type KpiDashboardResponse,
+  type KpiExclusionDecisionResponse,
+  type KpiExclusionResponse,
+} from "@/services/adminApi";
 
 const appealStyle: Record<KpiAppealStatus, string> = {
   Open: "border-warning/40 bg-warning-soft text-warning-strong",
@@ -42,6 +50,135 @@ interface Props {
   busy: boolean;
   run: (action: () => Promise<{ data: KpiDashboardResponse }>, done: string) => Promise<void>;
 }
+
+/** What was asked, why, and who asked or decided. */
+const ExclusionDetails = ({ item }: { item: KpiExclusionResponse }) => {
+  const { t, lang } = useI18n();
+  return (
+    <>
+      <div className="flex flex-wrap items-center gap-2">
+        <Badge variant="outline" className={appealStyle[item.status]}>
+          {t(`kpi.appealStatus.${item.status}`)}
+        </Badge>
+        <span className="font-medium">
+          {[item.recordCode, item.recordName].filter(Boolean).join(" · ")}
+        </span>
+        <span className="text-muted-foreground">· {t(item.indicatorNameKey)}</span>
+      </div>
+      <p className="text-muted-foreground">
+        {t(`masterData.kpi_exclusion_reason.${item.reasonCode}.label`)} · {item.note}
+      </p>
+      <p className="text-xs text-muted-foreground">
+        {t("kpi.exclusion.requestedBy", {
+          name: item.requestedByName,
+          at: formatDateTime(item.requestedAt, lang),
+        })}
+        {item.decidedByName &&
+          ` · ${t("kpi.exclusion.decidedBy", {
+            name: item.decidedByName,
+            at: formatDateTime(item.decidedAt ?? "", lang),
+          })}: ${item.decisionNote ?? ""}`}
+      </p>
+    </>
+  );
+};
+
+/** Note, approve and reject for someone allowed to decide the request. */
+const DecisionControls = ({
+  note,
+  busy,
+  onNote,
+  onDecide,
+}: {
+  note: string;
+  busy: boolean;
+  onNote: (value: string) => void;
+  onDecide: (approve: boolean) => void;
+}) => {
+  const { t } = useI18n();
+  const short = note.trim().length < 3;
+  return (
+    <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
+      <FieldScope className="flex-1">
+        <Label>{t("kpi.exclusion.decisionNote")}</Label>
+        <Textarea
+          rows={1}
+          maxLength={1000}
+          value={note}
+          onChange={(event) => onNote(event.target.value)}
+        />
+      </FieldScope>
+      <Button variant="outline" disabled={busy || short} onClick={() => onDecide(true)}>
+        {t("kpi.exclusion.approve")}
+      </Button>
+      <Button variant="destructiveOutline" disabled={busy || short} onClick={() => onDecide(false)}>
+        {t("kpi.exclusion.reject")}
+      </Button>
+    </div>
+  );
+};
+
+/**
+ * One exclusion request opened from its notification. A project manager may decide it without
+ * the right to see the person's whole KPI, so this shows only the request.
+ */
+export const KpiExclusionDecision = ({ id, onDecided }: { id: number; onDecided: () => void }) => {
+  const { t } = useI18n();
+  const { toast } = useToast();
+  const uiError = useUiError();
+  const [request, setRequest] = useState<KpiExclusionDecisionResponse | null>(null);
+  const [note, setNote] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  const fetchRequest = useCallback(
+    () =>
+      adminApi
+        .getKpiExclusion(id)
+        .then((response) => setRequest(response.data))
+        .catch(() => setRequest(null)),
+    [id],
+  );
+
+  useEffect(() => {
+    void fetchRequest();
+  }, [fetchRequest]);
+
+  if (!request) return null;
+
+  const decide = async (approve: boolean) => {
+    setBusy(true);
+    try {
+      await adminApi.decideKpiExclusion(id, { approve, note: note.trim() });
+      toast({ title: t(approve ? "kpi.exclusion.approved" : "kpi.exclusion.rejected") });
+      await fetchRequest();
+      onDecided();
+    } catch (reason) {
+      toast({ title: t("common.error"), description: uiError(reason), variant: "destructive" });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <section className="space-y-2 rounded-2xl border p-4 text-sm">
+      <h2 className="text-base font-semibold">
+        {t("kpi.exclusion.requestTitle", {
+          name: request.userName,
+          period: `${request.month}/${request.year}`,
+        })}
+      </h2>
+      <ExclusionDetails item={request.exclusion} />
+      {request.exclusion.canDecide && (
+        <DecisionControls
+          note={note}
+          busy={busy}
+          onNote={setNote}
+          onDecide={(a) => void decide(a)}
+        />
+      )}
+    </section>
+  );
+};
 
 /** Department work the person had due in the month, shown to whoever scores them. */
 export const KpiWorkTasks = ({ dashboard }: { dashboard: KpiDashboardResponse }) => {
@@ -117,60 +254,16 @@ export const KpiAppeals = ({ dashboard, busy, run }: Props) => {
           <ul className="space-y-3 text-sm">
             {dashboard.exclusions.map((item) => (
               <li key={item.id} className="space-y-1 border-b pb-3 last:border-b-0">
-                <div className="flex flex-wrap items-center gap-2">
-                  <Badge variant="outline" className={appealStyle[item.status]}>
-                    {t(`kpi.appealStatus.${item.status}`)}
-                  </Badge>
-                  <span className="font-medium">
-                    {[item.recordCode, item.recordName].filter(Boolean).join(" · ")}
-                  </span>
-                  <span className="text-muted-foreground">· {t(item.indicatorNameKey)}</span>
-                </div>
-                <p className="text-muted-foreground">
-                  {t(`masterData.kpi_exclusion_reason.${item.reasonCode}.label`)} · {item.note}
-                </p>
-                <p className="text-xs text-muted-foreground">
-                  {t("kpi.exclusion.requestedBy", {
-                    name: item.requestedByName,
-                    at: formatDateTime(item.requestedAt, lang),
-                  })}
-                  {item.decidedByName &&
-                    ` · ${t("kpi.exclusion.decidedBy", {
-                      name: item.decidedByName,
-                      at: formatDateTime(item.decidedAt ?? "", lang),
-                    })}: ${item.decisionNote ?? ""}`}
-                </p>
+                <ExclusionDetails item={item} />
                 {item.canDecide && (
-                  <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
-                    <FieldScope className="flex-1">
-                      <Label>{t("kpi.exclusion.decisionNote")}</Label>
-                      <Textarea
-                        rows={1}
-                        maxLength={1000}
-                        value={decisionNotes[item.id] ?? ""}
-                        onChange={(event) =>
-                          setDecisionNotes((current) => ({
-                            ...current,
-                            [item.id]: event.target.value,
-                          }))
-                        }
-                      />
-                    </FieldScope>
-                    <Button
-                      variant="outline"
-                      disabled={busy || (decisionNotes[item.id]?.trim().length ?? 0) < 3}
-                      onClick={() => void decide(item.id, true)}
-                    >
-                      {t("kpi.exclusion.approve")}
-                    </Button>
-                    <Button
-                      variant="destructiveOutline"
-                      disabled={busy || (decisionNotes[item.id]?.trim().length ?? 0) < 3}
-                      onClick={() => void decide(item.id, false)}
-                    >
-                      {t("kpi.exclusion.reject")}
-                    </Button>
-                  </div>
+                  <DecisionControls
+                    note={decisionNotes[item.id] ?? ""}
+                    busy={busy}
+                    onNote={(value) =>
+                      setDecisionNotes((current) => ({ ...current, [item.id]: value }))
+                    }
+                    onDecide={(approve) => void decide(item.id, approve)}
+                  />
                 )}
               </li>
             ))}
