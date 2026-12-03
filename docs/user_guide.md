@@ -127,7 +127,7 @@ Menu CRM theo thứ tự NICON làm việc: Quản lý Khách hàng, Dự án, Q
 | Tài chính | Một phần. Chưa có: hồ sơ thanh toán hai chiều, báo cáo dòng tiền và lãi lỗ đầy đủ |
 | Google Drive | Đã triển khai; cần quản trị viên kết nối tài khoản |
 | Báo cáo | Một phần. Chưa có báo cáo tổng hợp toàn phân hệ cho Ban giám đốc |
-| KPI | Một phần: đủ 11 vị trí, 33 chỉ số; 18 chỉ số có số liệu, 15 chỉ số chưa có nguồn. Chưa có khiếu nại và loại trừ có duyệt |
+| KPI | Một phần: 11 vị trí, 33 chỉ số mặc định; 29 chỉ số có nguồn số liệu, 4 chỉ số chưa có nguồn. Có loại trừ có duyệt và khiếu nại |
 | Luồng duyệt chung, nhật ký thao tác, tìm kiếm toàn hệ thống, dữ liệu chuẩn | Một phần. Chưa có: ma trận duyệt thống nhất, ghi nhật ký mọi lượt tải tệp, tìm kiếm liên phân hệ, bộ lọc lưu sẵn, mẫu theo dự án |
 
 **Về file `Nicon_BreakTask_v1.xlsx`.** File này là bằng chứng kế hoạch của khách hàng, không phải ước lượng giao hàng hiện tại. Lần rà soát ngày 20/10/2026 (revision `d884b3c6`) phân loại các dòng thành `Implemented`, `Partial`, `Target`, `Open decision`, kèm ghi chú phần đã có và phần còn thiếu. Các con số tổng task và công frontend công bố trước đây đã rút lại vì không khớp với file. Không dùng số task hay tổng công cho kế hoạch thương mại nếu chưa ghi rõ phiên bản file, dòng tính, công thức, phạm vi backend/QA/triển khai, giả định và ngày duyệt. Gantt kéo thả, trình dựng luồng duyệt, mobile offline, nhập BOQ nhiều sheet tổng quát và ghim lỗi trên mặt bằng cần ước lượng riêng sau khi chốt nghiệp vụ.
@@ -244,7 +244,7 @@ NICON (hoặc người được ủy quyền) cần chốt:
 14. Đối chiếu bộ ISO trong `docs/Nicon/ISO/` vào checklist QA/QC và điều kiện khởi công theo loại công trình; NICON xác minh các mẫu được dẫn chiếu nhưng chưa thấy file (`TC-M02`, `TC-M23`, `TQT-M00`, `TC-M00`) và các mã trùng.
 15. Công thức ngưỡng BOQ 85/95/trên 100%.
 16. Chuyển hồ sơ Thiết kế, Pháp lý, Thi công cũ sang Dự án.
-17. Nguồn số liệu cho 15 chỉ số KPI còn thiếu; sơ đồ phòng ban và vai trò chính thức.
+17. Nguồn số liệu cho 4 chỉ số KPI còn thiếu (chi phí thực tế so với ngân sách, giá trị VO được chủ đầu tư duyệt, tuyển dụng đúng hạn, thời gian xử lý yêu cầu hành chính); sơ đồ phòng ban và vai trò chính thức.
 18. Ủy quyền phát hành điện tử, thu hồi phiên bản cũ, thời hạn lưu và thẩm quyền hủy hồ sơ theo quy trình kiểm soát tài liệu ISO.
 
 Lưu ý: 11 tiêu chí đánh giá cá nhân trong mẫu ISO `NS2-M01` khác với khung 11 vị trí KPI trong PRD. Con số 5% trong mẫu thanh toán ISO là khoản giữ lại bảo hành, không phải ngưỡng chậm tiến độ.
@@ -1289,7 +1289,13 @@ Số tiền đợt thanh toán là giá trị theo lịch hợp đồng, không 
 | 3. Chấm 5 tiêu chí, mỗi tiêu chí 0-100 | Trưởng bộ phận cùng phòng, hoặc Ban Giám đốc | `/admin/kpi`, mục **Quản lý trực tiếp đánh giá** |
 | 4. Khóa kỳ, hạn mặc định là ngày 5 tháng sau | HCNS | `/admin/kpi`, mục **Khóa kỳ KPI tháng** |
 
-**Xem KPI.** Nhân viên thấy KPI của mình. Trưởng bộ phận thấy thêm người mình được chấm. Người có quyền xem toàn bộ thấy mọi người. Không ai tự chấm KPI của mình.
+Người khóa kỳ mở `/admin/kpi` sẽ thấy ngay tháng vừa kết thúc; người khác thấy tháng hiện tại.
+
+**Xem KPI.** Nhân viên thấy KPI của mình. Trưởng bộ phận thấy thêm người mình được chấm. Người có quyền xem toàn bộ thấy mọi người. Không ai tự chấm KPI của mình. Khi chấm, người đánh giá thấy số công việc phòng ban của nhân viên đến hạn trong tháng: đúng hạn, trễ hạn và chưa đến hạn.
+
+**Đổi vị trí giữa tháng.** Trong tháng đang chạy, kỳ KPI theo vai trò hiện tại của nhân viên. Khi tháng đã kết thúc, hoặc nhân viên đã nghỉ, kỳ giữ vị trí đã lưu lúc tính.
+
+**Bằng chứng.** Mỗi chỉ số liệt kê các bản ghi nguồn theo mã và tên, kèm giá trị từng bản ghi đóng góp.
 
 **Cách tính điểm từng chỉ số.** Đạt mục tiêu được 100 điểm. Điểm thấp nhất là 0 và cao nhất là 120.
 
@@ -1304,25 +1310,31 @@ Số tiền đợt thanh toán là giá trị theo lịch hợp đồng, không 
 | Thiếu cấu hình mục tiêu | Quản trị viên nhập mục tiêu rồi tính lại | Có |
 | Dữ liệu nguồn lỗi | Sửa bản ghi nguồn rồi tính lại | Có |
 
-Kỳ cũng chưa khóa được khi thiếu đánh giá của quản lý, hoặc khi không có chỉ số định lượng nào có số liệu. Kỳ đã khóa giữ nguyên kết quả, mục tiêu và tỷ lệ, kể cả khi cấu hình đổi sau đó. Không mở khóa lại được.
+Kỳ cũng chưa khóa được khi thiếu đánh giá của quản lý, khi không có chỉ số định lượng nào có số liệu, hoặc khi nhân viên còn khiếu nại chưa xử lý. Kỳ đã khóa giữ nguyên kết quả, mục tiêu và tỷ lệ, kể cả khi cấu hình đổi sau đó. Không mở khóa lại được.
 
-**Cấu hình.** Hệ thống có sẵn 11 vị trí, 33 chỉ số và 5 tiêu chí; mục tiêu để trống cho NICON nhập. Quản trị viên sửa được vai trò thuộc vị trí, người đánh giá, tỷ lệ định lượng riêng, trọng số, mục tiêu, điểm sàn, điểm trần, ngày khóa và tự tính hằng đêm (mặc định tắt). Tổng trọng số của một vị trí phải bằng 100%. Thay đổi áp dụng cho kỳ chưa khóa ở lần tính tiếp theo.
+**Loại trừ có duyệt.** Khi một bản ghi trễ không do lỗi của nhân viên (ví dụ chủ đầu tư giao mặt bằng trễ), người xem được KPI của nhân viên đó chọn chỉ số, bản ghi, lý do và ghi giải thích trong mục **Loại trừ bản ghi**. Lý do lấy từ danh mục `kpi_exclusion_reason` trong Danh mục dùng chung, quản trị viên thêm hoặc tắt được. PM hoặc Ban Giám đốc (quyền `analytics.kpi.exclusions.approve`) duyệt hoặc từ chối, kèm ghi chú. Người đề nghị không tự duyệt được. Khi duyệt, hệ thống tính lại kỳ và bản ghi chuyển sang phần đã loại trừ của bằng chứng. Mọi bước đều có trong nhật ký thao tác.
+
+**Khiếu nại.** Nhân viên gửi khiếu nại về KPI tháng của mình trong mục **Khiếu nại kết quả KPI**, đến hết số ngày sau khi tháng kết thúc do quản trị viên đặt (mặc định 2 ngày). Người chấm và người khóa kỳ nhận thông báo. Chỉ họ đóng được khiếu nại, kèm câu trả lời. Khiếu nại còn mở thì kỳ của nhân viên đó không khóa được.
+
+**Cấu hình.** Hệ thống có sẵn 11 vị trí, 33 chỉ số và 5 tiêu chí; mục tiêu để trống cho NICON nhập. Quản trị viên sửa được vai trò thuộc vị trí, người đánh giá, tỷ lệ định lượng riêng, trọng số, mục tiêu, điểm sàn, điểm trần, ngày khóa, số ngày khiếu nại và tự tính hằng đêm (mặc định tắt). Ô số để trống bị từ chối ngay tại ô đó, không lưu thành 0. Tổng trọng số của một vị trí phải bằng 100%. Thay đổi áp dụng cho kỳ chưa khóa ở lần tính tiếp theo.
+
+Quản trị viên thêm, đổi tên và đổi thứ tự vị trí, chỉ số và tiêu chí bằng nút **Thêm** và **Sửa**. Tên nhập đủ 4 ngôn ngữ (bắt buộc tiếng Việt; ngôn ngữ để trống lấy tên tiếng Việt). Chỉ số mới chọn một cách tính có sẵn trong danh mục cách tính. Mục mới bắt đầu ở trạng thái tắt với trọng số 0, để quản trị viên chỉnh trọng số rồi bật. Mục đã có lịch sử thì tắt, không xóa.
 
 | Vị trí | Vai trò mặc định | Chỉ số có số liệu |
 |---|---|---|
-| Quản lý dự án | `PM` | 1/3 |
-| Chỉ huy trưởng | `SITE_COMMANDER` | 1/3 |
-| QA/QC công trường | `SITE_QAQC` | 1/3 |
-| QS công trường | `SITE_QS` | 0/3 |
+| Quản lý dự án | `PM` | 2/3 |
+| Chỉ huy trưởng | `SITE_COMMANDER` | 3/3 |
+| QA/QC công trường | `SITE_QAQC` | 3/3 |
+| QS công trường | `SITE_QS` | 2/3 |
 | Cung ứng | `PROCUREMENT` | 3/3 |
 | Kinh doanh | `SALE` | 3/3 |
 | Đấu thầu | `TENDER_QS` | 3/3 |
 | Thiết kế | `ARCHITECT`, `STRUCT_ENGINEER`, `MEP_ENGINEER` | 3/3 |
-| Pháp lý | `LEGAL_OFFICER` | 0/3 |
+| Pháp lý | `LEGAL_OFFICER` | 3/3 |
 | Kế toán dự án | `ACCOUNTANT` | 3/3 |
-| Hành chính nhân sự | `HR` | 0/3 |
+| Hành chính nhân sự | `HR` | 1/3 |
 
-Ba vị trí 0/3 chưa khóa kỳ được với tỷ lệ mặc định. `DEPT_HEAD`, `DESIGN_MANAGER` và `WAREHOUSE` chưa thuộc vị trí KPI nào; quản trị viên gắn thêm được. Nguồn và cách tính từng chỉ số: [KPI Framework and Source Evidence](application_developer.md#719-kpi-framework-and-source-evidence).
+Chỉ số chưa có nguồn hiện "Chưa có nguồn dữ liệu" và không tính vào điểm. Phần kiểm tra ATLĐ định kỳ của chỉ số an toàn và tỷ lệ khiếu nại của chỉ số QS thầu phụ cũng chưa có nguồn. `DEPT_HEAD`, `DESIGN_MANAGER` và `WAREHOUSE` chưa thuộc vị trí KPI nào; quản trị viên gắn thêm được. Nguồn và cách tính từng chỉ số: [KPI Framework and Source Evidence](application_developer.md#719-kpi-framework-and-source-evidence).
 
 ### 3.9 Thông báo và tính năng dùng chung
 
