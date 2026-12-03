@@ -32,6 +32,7 @@ const CODED_ERRORS: Record<string, string> = {
   WORK_TASK_HIERARCHY_DEPENDENCY_INVALID: "workPackages.error.hierarchyDependency",
   OPERATIONAL_PROJECT_CUSTOMER_IN_USE: "operationalProjects.error.customerInUse",
   OPERATIONAL_PROJECT_CODE_LOCKED: "operationalProjects.error.codeLocked",
+  RBAC_ROLE_GROUP_BY_DEPARTMENT: "adminRbac.error.roleGroupByDepartment",
   QUOTE_APPROVAL_NOT_PENDING: "quotes.error.notPending",
   QUOTE_APPROVAL_NOT_YOUR_TURN: "quotes.error.notYourTurn",
   QUOTE_APPROVAL_NOT_CHOSEN: "quotes.error.notChosen",

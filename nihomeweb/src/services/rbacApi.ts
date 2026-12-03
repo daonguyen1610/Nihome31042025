@@ -27,6 +27,8 @@ export interface RoleResponse {
   roleGroupLabelKey?: string | null;
   /** One permission set per department (DEPT_HEAD, PRD v2 section 4). */
   grantsByDepartment?: boolean;
+  /** For a role with grantsByDepartment: users per department (role group id). */
+  departmentUserCounts?: Record<number, number>;
 }
 
 export interface RoleGroupResponse {

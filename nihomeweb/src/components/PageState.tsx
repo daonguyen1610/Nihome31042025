@@ -51,7 +51,15 @@ export function ListSkeleton() {
 }
 
 /** Non-blocking warning for data the page can live without, e.g. dropdown options. */
-export function InlineWarning({ message, onRetry }: { message: string; onRetry?: () => void }) {
+export function InlineWarning({
+  message,
+  onRetry,
+  action,
+}: {
+  message: string;
+  onRetry?: () => void;
+  action?: ReactNode;
+}) {
   const { t } = useI18n();
   return (
     <div
@@ -65,6 +73,7 @@ export function InlineWarning({ message, onRetry }: { message: string; onRetry?:
           {t("common.retry")}
         </Button>
       )}
+      {action}
     </div>
   );
 }
