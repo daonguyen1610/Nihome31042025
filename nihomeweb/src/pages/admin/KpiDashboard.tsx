@@ -133,7 +133,7 @@ const KpiDashboard = () => {
   const canExport = has(ADMIN_PERMS.kpiExport);
   const [todayYear, todayMonth] = todayIsoDate().split("-").map(Number);
   // Whoever closes the month works on the one that has just ended.
-  const firstMonth = canLock ? (todayMonth + 10) % 12 || 12 : todayMonth;
+  const firstMonth = canLock ? (todayMonth === 1 ? 12 : todayMonth - 1) : todayMonth;
   const firstYear = canLock && todayMonth === 1 ? todayYear - 1 : todayYear;
   const queryYear = Number(searchParams.get("year"));
   const queryMonth = Number(searchParams.get("month"));
