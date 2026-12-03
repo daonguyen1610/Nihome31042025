@@ -65,9 +65,10 @@ public sealed class KpiCalculator(AppDbContext db)
                 ? null
                 : await metric.Load(new KpiMetricContext(db, userId, definition.Id, period, settings, zone, ct));
             // Records an approved exclusion takes out of this indicator do not count.
-            var left = source?.Records.Where(item => excluded.Contains((definition.Id, item.Type, item.Id))).ToList() ?? [];
-            if (source is not null && left.Count > 0)
-                source = source with { Records = source.Records.Except(left).ToList(), HadWork = true };
+            List<KpiRecord> left = [];
+            if (source is not null)
+                (source, left) = Exclude(source, excluded.Where(item => item.KpiDefinitionId == definition.Id)
+                    .Select(item => (item.RecordType, item.RecordId)).ToHashSet());
             var measured = Measure(metric?.Aggregation ?? KpiAggregation.Sum, source);
             var (status, score, reason) = ScoreResult(definition, measured, settings);
             var snapshot = snapshots.SingleOrDefault(item => item.KpiDefinitionId == definition.Id);
@@ -100,13 +101,23 @@ public sealed class KpiCalculator(AppDbContext db)
         return period;
     }
 
-    private sealed record Measurement(
+    internal sealed record Measurement(
         KpiScoreStatus Status, string? ReasonCode, decimal? RawValue = null, decimal? Numerator = null, decimal? Denominator = null);
 
-    private static Measurement Measure(KpiAggregation aggregation, KpiSource? source)
+    /// <summary>The source without the excluded records, and the records taken out.</summary>
+    internal static (KpiSource Remaining, List<KpiRecord> Excluded) Exclude(KpiSource source, IReadOnlySet<(string Type, int Id)> keys)
+    {
+        var excluded = source.Records.Where(item => keys.Contains((item.Type, item.Id))).ToList();
+        return excluded.Count == 0
+            ? (source, excluded)
+            : (source with { Records = source.Records.Except(excluded).ToList(), HadWork = true }, excluded);
+    }
+
+    internal static Measurement Measure(KpiAggregation aggregation, KpiSource? source)
     {
         if (source is null) return new(KpiScoreStatus.SourceUnavailable, Reasons.SourceNotBuilt);
-        if (source.ErrorCode is not null) return new(KpiScoreStatus.DataError, source.ErrorCode);
+        if ((source.ErrorCode ?? source.Records.FirstOrDefault(item => item.ErrorCode is not null)?.ErrorCode) is { } error)
+            return new(KpiScoreStatus.DataError, error);
         if (source.Records.Count == 0 && (!source.HadWork || aggregation != KpiAggregation.Sum)) return new(KpiScoreStatus.MissingData, Reasons.NoRecords);
         var value = source.Records.Sum(item => item.Value);
         var basis = source.Records.Sum(item => item.Basis);

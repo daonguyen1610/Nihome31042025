@@ -29,6 +29,31 @@ public class KpiIndicatorTests : IntegrationTestBase, IDisposable
     public void Dispose() => scope.Dispose();
 
     [Fact]
+    public async Task FirstResponse_ForALeadNobodyAnswered_CountsOnlyUntilTheMonthEnds()
+    {
+        // 17:00 on 31 August in Vietnam; the month ends 7 hours later.
+        db.Leads.Add(new Lead
+        {
+            Name = "Chị Lan",
+            CompanyName = "Công ty May Phú Khang",
+            SourceCode = "referral",
+            OwnerUserId = UserId("SALE"),
+            CreatedAt = new DateTime(2026, 8, 31, 10, 0, 0, DateTimeKind.Utc),
+        });
+        await db.SaveChangesAsync();
+        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "SALE"));
+
+        var response = await CalculateAsync(Client, 2026, 8, UserId("SALE"));
+
+        response.IsSuccessStatusCode.Should().BeTrue(await response.Content.ReadAsStringAsync());
+        using var evidence = JsonDocument.Parse(
+            Score(await ReadJsonAsync(response), "SALES_FIRST_RESPONSE").GetProperty("evidenceJson").GetString()!);
+        evidence.RootElement.GetProperty("Records").EnumerateArray()
+            .Single(item => item.GetProperty("Name").GetString() == "Công ty May Phú Khang")
+            .GetProperty("Value").GetDecimal().Should().Be(7m);
+    }
+
+    [Fact]
     public async Task SiteTasks_DueInTheMonth_CountAsOnTimeWhenFinishedByTheirDeadline()
     {
         db.ConstructionTasks.AddRange(

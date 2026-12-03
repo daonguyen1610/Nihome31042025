@@ -25,6 +25,7 @@ public sealed class KpiService(
     private const string ExclusionReasonCategory = "kpi_exclusion_reason";
     private const string RevisionReasonCategory = "drawing_revision_reason";
     private const decimal WeightTolerance = 0.0001m;
+    private static readonly string[] Languages = ["vi", "en", "zh", "ja"];
 
     public async Task<IReadOnlyList<KpiUserOptionResponse>> ListEligibleUsersAsync(
         int? year, int? month, int callerUserId, CancellationToken ct = default)
@@ -53,6 +54,18 @@ public sealed class KpiService(
         if (await permissions.HasAsync(callerUserId, ViewAllPermission, ct)) return members;
         var reviewer = await ReviewerAsync(callerUserId, ct);
         return members.Where(item => item.UserId == callerUserId || reviewer is not null && CanReview(reviewer, item)).ToList();
+    }
+
+    /// <summary>
+    /// For a month that has ended, only the people who were at work then. The daily job gives everyone
+    /// at work a period in the running month, so someone without one had not joined or had left.
+    /// </summary>
+    private async Task<List<KpiMember>> EmployedMembersAsync(int year, int month, int callerUserId, CancellationToken ct)
+    {
+        var members = await VisibleMembersAsync(year, month, callerUserId, ct);
+        return new DateOnly(year, month, 1).AddMonths(1) <= await DisplaySettings.TodayAsync(db, ct)
+            ? members.Where(item => item.HasPeriod).ToList()
+            : members;
     }
 
     public async Task<KpiConfigurationResponse> GetConfigurationAsync(CancellationToken ct = default)
@@ -115,11 +128,11 @@ public sealed class KpiService(
     {
         var names = request.Names.Where(item => !string.IsNullOrWhiteSpace(item.Value))
             .ToDictionary(item => item.Key, item => item.Value!.Trim());
-        if (!names.TryGetValue("vi", out var vietnamese) || names.Values.Any(name => name.Length is < 2 or > 100))
+        if (!names.TryGetValue("vi", out var vietnamese) || names.Keys.Any(language => !Languages.Contains(language)) ||
+            names.Values.Any(name => name.Length is < 2 or > 100))
             throw new KpiOperationException(KpiErrorCodes.NameInvalid,
                 "Nhập tên tiếng Việt, mỗi tên từ 2 đến 100 ký tự.", "names");
-        if (request.Id is null)
-            foreach (var language in new[] { "en", "zh", "ja" }) names.TryAdd(language, vietnamese);
+        // Other languages are translated later in Content translations; a new item has none yet.
         names.Remove("vi");
 
         var now = DateTime.UtcNow;
@@ -151,6 +164,14 @@ public sealed class KpiService(
                 break;
         }
         if (request.Id is null) db.Add(item);
+        else
+        {
+            // Someone else saved the item after this form was opened; the save also gives it a new version.
+            CrmConcurrency.EnsureMatches(item.RowVersion, request.RowVersion);
+            CrmConcurrency.Apply(db, item, request.RowVersion);
+            db.Entry(item).Property("SortOrder").IsModified = true;
+        }
+        await CrmConcurrency.SaveChangesAsync(db, ct);
         await translations.UpsertPairAsync(nameKey, vietnamese, names, "kpi");
         return (int)db.Entry(item).Property("Id").CurrentValue!;
 
@@ -219,6 +240,9 @@ public sealed class KpiService(
         var settings = await db.KpiSettings.OrderBy(item => item.Id).FirstOrDefaultAsync(ct)
             ?? throw new KpiOperationException(KpiErrorCodes.SettingsMissing, "Chưa có cài đặt KPI.");
         CrmConcurrency.Apply(db, settings, request.RowVersion);
+        // Settings the stored scores depend on. The share and the data rule apply when the month is evaluated.
+        var scoring = (settings.ScoreFloor, settings.ScoreCap, settings.LockDayOfMonth, settings.InternalRevisionReasonCodes,
+            settings.PaymentRunCutoffDay, settings.PaymentRunPayDay);
         settings.QuantitativeSharePercent = request.QuantitativeSharePercent.GetValueOrDefault();
         settings.ScoreFloor = request.ScoreFloor.GetValueOrDefault();
         settings.ScoreCap = request.ScoreCap.GetValueOrDefault();
@@ -230,6 +254,9 @@ public sealed class KpiService(
         settings.PaymentRunPayDay = request.PaymentRunPayDay.GetValueOrDefault();
         settings.ComplaintDays = request.ComplaintDays.GetValueOrDefault();
         settings.UpdatedAt = DateTime.UtcNow;
+        if (scoring != (settings.ScoreFloor, settings.ScoreCap, settings.LockDayOfMonth, settings.InternalRevisionReasonCodes,
+                settings.PaymentRunCutoffDay, settings.PaymentRunPayDay))
+            settings.ScoringUpdatedAt = settings.UpdatedAt;
         settings.UpdatedByUserId = callerUserId;
         await CrmConcurrency.SaveChangesAsync(db, ct);
         return MapSettings(settings);
@@ -403,7 +430,8 @@ public sealed class KpiService(
 
     private async Task CalculatePeriodAsync(int year, int month, int userId, CancellationToken ct)
     {
-        await using var transaction = db.Database.IsRelational()
+        // Joins the transaction of an exclusion decision, so both are saved or neither.
+        await using var transaction = db.Database.IsRelational() && db.Database.CurrentTransaction is null
             ? await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct)
             : null;
         var period = await calculator.CalculateAsync(year, month, userId, ct);
@@ -435,7 +463,7 @@ public sealed class KpiService(
         int year, int month, int callerUserId, CancellationToken ct = default)
     {
         ValidatePeriod(year, month);
-        var members = await VisibleMembersAsync(year, month, callerUserId, ct);
+        var members = await EmployedMembersAsync(year, month, callerUserId, ct);
         return await CalculateMembersAsync(year, month, members, ct);
     }
 
@@ -512,7 +540,10 @@ public sealed class KpiService(
                 .OrderBy(item => item.SortOrder).ThenBy(item => item.Code).ToListAsync(ct)
             : new List<KpiManagerCriterion>();
         var isOpen = period.Status == KpiPeriodStatus.Open;
-        var canDecide = isOpen && await permissions.HasAsync(callerUserId, ApproveExclusionPermission, ct);
+        var decidable = new HashSet<int>();
+        if (isOpen && period.UserId != callerUserId && await permissions.HasAsync(callerUserId, ApproveExclusionPermission, ct))
+            foreach (var item in period.Exclusions.Where(item => item.Status == KpiAppealStatus.Open && item.RequestedByUserId != callerUserId))
+                if (await MayDecideAsync(item, callerUserId, ct)) decidable.Add(item.Id);
         var complaintDeadline = ComplaintDeadline(period, settings);
         var definitionIds = snapshots.Select(item => item.KpiDefinitionId).ToList();
         var sortOrder = await db.KpiDefinitions.AsNoTracking()
@@ -565,7 +596,7 @@ public sealed class KpiService(
                 DecidedByName = item.DecidedByUser?.FullName ?? item.DecidedByUser?.Email,
                 DecidedAt = item.DecidedAt,
                 DecisionNote = item.DecisionNote,
-                CanDecide = canDecide && item.Status == KpiAppealStatus.Open && item.RequestedByUserId != callerUserId,
+                CanDecide = decidable.Contains(item.Id),
             }).ToList(),
             Complaints = period.Complaints.OrderByDescending(item => item.CreatedAt).Select(item => new KpiComplaintResponse
             {
@@ -668,6 +699,7 @@ public sealed class KpiService(
         var result = KpiPeriodRules.Evaluate(period, member?.Position, settings);
         if (result.Blockers.Count > 0) throw LockBlocked(result.Blockers[0]);
         CrmConcurrency.Apply(db, period, request.RowVersion);
+        await FreezeNamesAsync([period], ct);
         KpiPeriodRules.Lock(period, result.Share, note, callerUserId);
         await CrmConcurrency.SaveChangesAsync(db, ct);
         return await GetDashboardAsync(year, month, targetUserId, callerUserId, ct);
@@ -694,6 +726,8 @@ public sealed class KpiService(
         ValidatePeriod(year, month);
         var note = RequireLockNote(request.Note);
         var (rows, ready) = await ReadinessAsync(year, month, callerUserId, tracked: true, ct);
+        await FreezeNamesAsync(ready.Select(item => item.Period).ToList(), ct);
+        // A complaint filed meanwhile gave its period a new version, so this save fails instead of locking past it.
         foreach (var (period, share) in ready) KpiPeriodRules.Lock(period, share, note, callerUserId);
         await CrmConcurrency.SaveChangesAsync(db, ct);
         return new KpiLockAllResponse
@@ -713,7 +747,7 @@ public sealed class KpiService(
         var periods = await (tracked ? query : query.AsNoTracking()).ToDictionaryAsync(item => item.UserId, ct);
         var rows = new List<KpiLockReadinessRow>();
         var ready = new List<(KpiPeriod, int)>();
-        foreach (var member in await VisibleMembersAsync(year, month, callerUserId, ct))
+        foreach (var member in await EmployedMembersAsync(year, month, callerUserId, ct))
         {
             var row = new KpiLockReadinessRow
             {
@@ -747,10 +781,23 @@ public sealed class KpiService(
             .ThenBy(item => item.UserName).ToList(), ready);
     }
 
+    /// <summary>Keeps each indicator's name as it reads now, so a later rename leaves the locked month as it was.</summary>
+    private async Task FreezeNamesAsync(IReadOnlyCollection<KpiPeriod> periods, CancellationToken ct)
+    {
+        var snapshots = periods.SelectMany(item => item.ScoreSnapshots).ToList();
+        var keys = snapshots.Select(item => item.DefinitionNameKey).Distinct().ToList();
+        var names = (await db.Translations.AsNoTracking().Where(row => keys.Contains(row.Key)).ToListAsync(ct)).ToLookup(row => row.Key);
+        foreach (var snapshot in snapshots)
+            snapshot.DefinitionNamesJson = JsonSerializer.Serialize(
+                names[snapshot.DefinitionNameKey].ToDictionary(row => row.LanguageCode, row => row.Value));
+    }
+
     private IQueryable<KpiPeriod> PeriodsForEvaluation(int year, int month) => db.KpiPeriods
         .Include(item => item.ScoreSnapshots)
         .Include(item => item.ManagerReview)
         .Include(item => item.Complaints)
+        .Include(item => item.Exclusions)
+        .AsSplitQuery()
         .Where(item => item.Year == year && item.Month == month);
 
     private static string RequireLockNote(string? note)
@@ -770,6 +817,7 @@ public sealed class KpiService(
         KpiErrorCodes.LockDataError => "Còn chỉ số có dữ liệu nguồn lỗi. Sửa dữ liệu nguồn rồi tính lại.",
         KpiErrorCodes.LockNoQuantitativeData => "Chưa có chỉ số định lượng nào có dữ liệu trong kỳ.",
         KpiErrorCodes.LockComplaintOpen => "Nhân viên còn khiếu nại chưa xử lý.",
+        KpiErrorCodes.LockExclusionPending => "Còn đề nghị loại trừ chưa được duyệt.",
         _ => "Chưa có đánh giá của quản lý trực tiếp cho kỳ này.",
     });
 
@@ -812,24 +860,91 @@ public sealed class KpiService(
 
     private sealed record EvidenceRecords(List<KpiRecord>? Records);
 
-    public async Task<KpiDashboardResponse> DecideExclusionAsync(
+    /// <summary>Decides and recalculates together. Returns the month only to a caller who may see it.</summary>
+    public async Task<KpiDashboardResponse?> DecideExclusionAsync(
         int id, DecideKpiExclusionRequest request, int callerUserId, CancellationToken ct = default)
     {
         var exclusion = await db.KpiExclusions.Include(item => item.KpiPeriod).SingleOrDefaultAsync(item => item.Id == id, ct)
             ?? throw new KpiOperationException(KpiErrorCodes.CatalogueItemUnknown, "Đề nghị loại trừ không còn.", "id");
         var period = exclusion.KpiPeriod;
-        if (exclusion.RequestedByUserId == callerUserId)
+        if (exclusion.RequestedByUserId == callerUserId || period.UserId == callerUserId)
             throw new KpiOperationException(KpiErrorCodes.ExclusionSelfDecision,
-                "Người đề nghị loại trừ không tự duyệt được.", forbidden: true);
+                "Người đề nghị và người được chấm KPI không tự duyệt được.", forbidden: true);
         if (exclusion.Status != KpiAppealStatus.Open || period.Status != KpiPeriodStatus.Open)
             throw new KpiOperationException(KpiErrorCodes.ExclusionDecided, "Đề nghị này đã được xử lý hoặc kỳ đã khóa.");
-        exclusion.Status = request.Approve ? KpiAppealStatus.Approved : KpiAppealStatus.Rejected;
-        exclusion.DecidedByUserId = callerUserId;
-        exclusion.DecidedAt = DateTime.UtcNow;
-        exclusion.DecisionNote = request.Note.Trim();
-        await CrmConcurrency.SaveChangesAsync(db, ct);
-        if (request.Approve) await CalculatePeriodAsync(period.Year, period.Month, period.UserId, ct);
-        return (await GetDashboardAsync(period.Year, period.Month, period.UserId, callerUserId, ct))!;
+        if (!await MayDecideAsync(exclusion, callerUserId, ct))
+            throw new KpiOperationException(KpiErrorCodes.ExclusionNotAllowed,
+                "Chỉ BGĐ hoặc quản lý dự án của bản ghi này mới duyệt được.", forbidden: true);
+        await using (var transaction = db.Database.IsRelational()
+            ? await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct)
+            : null)
+        {
+            exclusion.Status = request.Approve ? KpiAppealStatus.Approved : KpiAppealStatus.Rejected;
+            exclusion.DecidedByUserId = callerUserId;
+            exclusion.DecidedAt = DateTime.UtcNow;
+            exclusion.DecisionNote = request.Note.Trim();
+            await CrmConcurrency.SaveChangesAsync(db, ct);
+            if (request.Approve) await CalculatePeriodAsync(period.Year, period.Month, period.UserId, ct);
+            if (transaction is not null) await transaction.CommitAsync(ct);
+        }
+        return await CanViewAsync(period.Year, period.Month, callerUserId, period.UserId, ct)
+            ? await GetDashboardAsync(period.Year, period.Month, period.UserId, callerUserId, ct)
+            : null;
+    }
+
+    /// <summary>
+    /// The board (BGĐ) decides any record; a project manager only records of the projects they manage
+    /// (PRD: "PM hoặc BGĐ duyệt").
+    /// </summary>
+    private async Task<bool> MayDecideAsync(KpiExclusion exclusion, int callerUserId, CancellationToken ct) =>
+        string.Equals(await db.Users.Where(item => item.Id == callerUserId)
+            .Select(item => item.RoleEntity != null ? item.RoleEntity.Code : item.Role.ToString()).FirstOrDefaultAsync(ct),
+            RbacRoleCodes.BoardOfDirectors, StringComparison.OrdinalIgnoreCase) ||
+        (await ProjectManagersAsync(exclusion.RecordType, exclusion.RecordId, ct)).Contains(callerUserId);
+
+    /// <summary>Managers of the project a KPI source record belongs to; none for a record outside projects.</summary>
+    private async Task<List<int>> ProjectManagersAsync(string type, int id, CancellationToken ct)
+    {
+        IQueryable<int?>? operational = type switch
+        {
+            nameof(OperationalProject) => db.OperationalProjects.Where(item => item.Id == id).Select(item => (int?)item.Id),
+            nameof(CmProgressSnapshot) => db.CmProgressSnapshots.Where(item => item.Id == id).Select(item => (int?)item.OperationalProjectId),
+            nameof(HseViolation) => db.HseViolations.Where(item => item.Id == id).Select(item => (int?)item.OperationalProjectId),
+            nameof(QaQcDossier) => db.QaQcDossiers.Where(item => item.Id == id).Select(item => (int?)item.OperationalProjectId),
+            nameof(ConstructionQsBatch) => db.ConstructionQsBatches.Where(item => item.Id == id).Select(item => (int?)item.OperationalProjectId),
+            nameof(MaterialRequest) => db.MaterialRequests.Where(item => item.Id == id).Select(item => (int?)item.OperationalProjectId),
+            nameof(VendorRating) => db.VendorRatings.Where(item => item.Id == id).Select(item => (int?)item.OperationalProjectId),
+            nameof(AccountingCorrection) => db.AccountingCorrections.Where(item => item.Id == id).Select(item => (int?)item.OperationalProjectId),
+            nameof(PermitChecklistItem) => db.PermitChecklistItems.Where(item => item.Id == id).Select(item => (int?)item.OperationalProjectId),
+            nameof(DesignScheduleTask) => db.DesignScheduleTasks.Where(item => item.Id == id).Select(item => (int?)item.OperationalProjectId),
+            nameof(Opportunity) => db.Opportunities.Where(item => item.Id == id).Select(item => item.OperationalProjectId),
+            nameof(Quote) => db.Quotes.Where(item => item.Id == id).Select(item => item.OperationalProjectId),
+            nameof(Tender) => db.Tenders.Where(item => item.Id == id).Select(item => item.OperationalProjectId),
+            nameof(TenderChecklistItem) => db.TenderChecklistItems.Where(item => item.Id == id).Select(item => item.Tender.OperationalProjectId),
+            nameof(Contract) => db.Contracts.Where(item => item.Id == id).Select(item => item.OperationalProjectId),
+            nameof(ContractLine) => db.ContractLines.Where(item => item.Id == id).Select(item => item.Contract.OperationalProjectId),
+            nameof(ContractPaymentMilestone) => db.ContractPaymentMilestones.Where(item => item.Id == id).Select(item => item.Contract.OperationalProjectId),
+            nameof(PaymentRequest) => db.PaymentRequests.Where(item => item.Id == id).Select(item => item.Contract.OperationalProjectId),
+            nameof(ProjectBoqLine) => db.ProjectBoqLines.Where(item => item.Id == id).Select(item => (int?)item.ProjectBoqRevision.OperationalProjectId),
+            _ => null,
+        };
+        IQueryable<int>? design = type switch
+        {
+            nameof(ConstructionTask) => db.ConstructionTasks.Where(item => item.Id == id).Select(item => item.DesignProjectId),
+            nameof(PunchItem) => db.PunchItems.Where(item => item.Id == id).Select(item => item.DesignProjectId),
+            nameof(ShopDrawing) => db.ShopDrawings.Where(item => item.Id == id).Select(item => item.DesignProjectId),
+            nameof(BasicDesignDoc) => db.BasicDesignDocs.Where(item => item.Id == id).Select(item => item.DesignProjectId),
+            nameof(AcceptanceRecord) => db.AcceptanceRecords.Where(item => item.Id == id).Select(item => item.DesignProjectId),
+            _ => null,
+        };
+        var operationalId = operational is null ? null : await operational.FirstOrDefaultAsync(ct);
+        var designId = design is null ? (int?)null : await design.FirstOrDefaultAsync(ct);
+        var managers = await db.DesignProjects.Where(item => item.Id == designId)
+            .Select(item => new[] { item.ProjectManagerUserId, item.OperationalProject!.ProjectManagerUserId })
+            .FirstOrDefaultAsync(ct) ?? [];
+        var operationalManager = await db.OperationalProjects.Where(item => item.Id == operationalId)
+            .Select(item => item.ProjectManagerUserId).FirstOrDefaultAsync(ct);
+        return managers.Append(operationalManager).OfType<int>().ToList();
     }
 
     public async Task<KpiDashboardResponse> FileComplaintAsync(
@@ -842,14 +957,23 @@ public sealed class KpiService(
             throw new KpiOperationException(KpiErrorCodes.ComplaintWindowClosed,
                 $"Đã quá hạn khiếu nại ({settings.ComplaintDays} ngày sau khi tháng kết thúc).");
         db.KpiComplaints.Add(new KpiComplaint { KpiPeriodId = period.Id, Content = request.Content.Trim(), CreatedByUserId = callerUserId });
-        await db.SaveChangesAsync(ct);
+        // A new version of the period makes a lock prepared before this complaint fail.
+        period.UpdatedAt = DateTime.UtcNow;
+        await CrmConcurrency.SaveChangesAsync(db, ct);
         if (await KpiPeriodRules.MemberAsync(db, year, month, callerUserId, ct) is { } member)
         {
+            // Same rule as CanResolveComplaintAsync, read for everyone at once.
             var candidates = await db.Users.AsNoTracking().Where(item => item.IsActive && item.Id != callerUserId)
-                .Select(item => item.Id).ToListAsync(ct);
-            var recipients = new List<int>();
-            foreach (var userId in candidates)
-                if (await CanResolveComplaintAsync(userId, member, ct)) recipients.Add(userId);
+                .Select(item => new Reviewer(item.Id,
+                    item.RoleEntity != null ? item.RoleEntity.Code : item.Role.ToString(),
+                    item.DepartmentRoleGroupId))
+                .ToListAsync(ct);
+            var ids = candidates.Select(item => item.UserId).ToList();
+            var lockers = await permissions.FilterByRolePermissionAsync(ids, LockPermission, ct);
+            var reviewers = await permissions.FilterByRolePermissionAsync(ids, ReviewPermission, ct);
+            var recipients = candidates
+                .Where(item => lockers.Contains(item.UserId) || reviewers.Contains(item.UserId) && CanReview(item, member))
+                .Select(item => item.UserId).ToList();
             await notifications.NotifyManyFromTemplateAsync(recipients, "kpi.complaint.filed",
                 new Dictionary<string, string> { ["name"] = member.Name, ["period"] = $"{year:D4}-{month:D2}" },
                 "KpiPeriod", period.Id, $"/admin/kpi?year={year}&month={month}&userId={callerUserId}");
@@ -1030,6 +1154,7 @@ public sealed class KpiService(
         DefinitionId = item.KpiDefinitionId,
         Code = item.DefinitionCode,
         NameKey = item.DefinitionNameKey,
+        Names = item.DefinitionNamesJson is null ? null : JsonSerializer.Deserialize<Dictionary<string, string>>(item.DefinitionNamesJson),
         SourceModule = item.SourceModule,
         Unit = (KpiMetrics.All.GetValueOrDefault(item.MetricCode)?.Unit ?? KpiMetricUnit.Points).ToString(),
         Aggregation = (KpiMetrics.All.GetValueOrDefault(item.MetricCode)?.Aggregation ?? KpiAggregation.Sum).ToString(),

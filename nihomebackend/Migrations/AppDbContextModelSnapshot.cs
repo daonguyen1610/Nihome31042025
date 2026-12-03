@@ -5873,16 +5873,14 @@ namespace nihomebackend.Migrations
 
                     b.Property<string>("RecordCode")
                         .IsRequired()
-                        .HasMaxLength(100)
-                        .HasColumnType("nvarchar(100)");
+                        .HasColumnType("nvarchar(max)");
 
                     b.Property<int>("RecordId")
                         .HasColumnType("int");
 
                     b.Property<string>("RecordName")
                         .IsRequired()
-                        .HasMaxLength(300)
-                        .HasColumnType("nvarchar(300)");
+                        .HasColumnType("nvarchar(max)");
 
                     b.Property<string>("RecordType")
                         .IsRequired()
@@ -6187,6 +6185,9 @@ namespace nihomebackend.Migrations
                         .HasMaxLength(160)
                         .HasColumnType("nvarchar(160)");
 
+                    b.Property<string>("DefinitionNamesJson")
+                        .HasColumnType("nvarchar(max)");
+
                     b.Property<int>("DefinitionVersion")
                         .HasColumnType("int");
 
@@ -6307,6 +6308,9 @@ namespace nihomebackend.Migrations
 
                     b.Property<decimal>("ScoreFloor")
                         .HasColumnType("decimal(8,4)");
+
+                    b.Property<DateTime>("ScoringUpdatedAt")
+                        .HasColumnType("datetime2");
 
                     b.Property<DateTime>("UpdatedAt")
                         .HasColumnType("datetime2");

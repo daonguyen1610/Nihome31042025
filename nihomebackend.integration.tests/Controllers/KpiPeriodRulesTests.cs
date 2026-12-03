@@ -65,8 +65,27 @@ public class KpiPeriodRulesTests : IntegrationTestBase
             .EnsureSuccessStatusCode();
         await ExpectLockRefusedAsync(2025, 4, saleId, "KPI_LOCK_RECALCULATE");
 
+        await RenameRevenueAsync("Doanh thu hợp đồng ký mới");
         (await CalculateAsync(Client, 2025, 4, saleId)).EnsureSuccessStatusCode();
         (await LockAsync(2025, 4, saleId)).EnsureSuccessStatusCode();
+
+        // A rename later does not change the name the locked month was scored under.
+        await RenameRevenueAsync("Giá trị hợp đồng ký mới");
+        var locked = await ReadJsonAsync(await Client.GetAsync($"/api/kpi/dashboard?year=2025&month=4&userId={saleId}"));
+        Score(locked, "SALES_REVENUE").GetProperty("names").GetProperty("vi").GetString().Should().Be("Doanh thu hợp đồng ký mới");
+    }
+
+    private async Task RenameRevenueAsync(string name)
+    {
+        var revenue = Indicator(Position(await ConfigurationAsync(), "SALES"), "SALES_REVENUE");
+        (await Client.PutAsJsonAsync("/api/kpi/catalogue", new
+        {
+            kind = "Indicator",
+            id = revenue.GetProperty("id").GetInt32(),
+            sortOrder = revenue.GetProperty("sortOrder").GetInt32(),
+            names = new { vi = name },
+            rowVersion = revenue.GetProperty("rowVersion").GetString(),
+        })).EnsureSuccessStatusCode();
     }
 
     [Fact]
@@ -140,13 +159,15 @@ public class KpiPeriodRulesTests : IntegrationTestBase
     [Fact]
     public async Task CalculateAll_ScoresEveryoneAndTheDailyJobRecordsThisMonthsPositions()
     {
+        var running = DateTime.UtcNow.AddDays(40);
         await LoginAsync("SALE");
-        (await Client.PostAsync("/api/kpi/periods/2025/7/calculate-all", null)).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        (await Client.PostAsync($"/api/kpi/periods/{running.Year}/{running.Month}/calculate-all", null))
+            .StatusCode.Should().Be(HttpStatusCode.Forbidden);
         await LoginAsync("HR");
-        var result = await ReadJsonAsync(await Client.PostAsync("/api/kpi/periods/2025/7/calculate-all", null));
+        var result = await ReadJsonAsync(await Client.PostAsync($"/api/kpi/periods/{running.Year}/{running.Month}/calculate-all", null));
         result.GetProperty("failed").GetArrayLength().Should().Be(0);
         var scored = await WithDbAsync(db => db.KpiPeriods.CountAsync(item =>
-            item.Year == 2025 && item.Month == 7 && item.ScoreSnapshots.Any()));
+            item.Year == running.Year && item.Month == running.Month && item.ScoreSnapshots.Any()));
         scored.Should().Be(result.GetProperty("calculatedCount").GetInt32()).And.BeGreaterThan(5);
 
         using var scope = Factory.Services.CreateScope();
@@ -155,6 +176,22 @@ public class KpiPeriodRulesTests : IntegrationTestBase
         var stored = await WithDbAsync(db => db.KpiPeriods.Where(item => item.Year == today.Year && item.Month == today.Month)
             .Select(item => item.KpiPositionId).ToListAsync());
         stored.Should().NotBeEmpty().And.NotContainNulls();
+    }
+
+    [Fact]
+    public async Task EndedMonth_CalculatesAndListsOnlyPeopleWhoWorkedThatMonth()
+    {
+        var saleId = await WithDbAsync(db => UserIdAsync(db, "SALE"));
+        await LoginAsync("SALE");
+        (await CalculateAsync(Client, 2024, 2, saleId)).EnsureSuccessStatusCode();
+        await LoginAsync("HR");
+
+        // Only the salesperson has a period in February 2024: the daily job gives one to everyone at work.
+        var result = await ReadJsonAsync(await Client.PostAsync("/api/kpi/periods/2024/2/calculate-all", null));
+        result.GetProperty("calculatedCount").GetInt32().Should().Be(1);
+        var readiness = await ReadJsonAsync(await Client.GetAsync("/api/kpi/periods/2024/2/lock-readiness"));
+        readiness.GetProperty("rows").EnumerateArray().Select(item => item.GetProperty("userId").GetInt32())
+            .Should().Equal(saleId);
     }
 
     /// <summary>A month of the salesperson with data, targets and a manager review.</summary>
