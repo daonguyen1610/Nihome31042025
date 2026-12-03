@@ -18,6 +18,7 @@ public interface IKpiService
     Task<IReadOnlyList<KpiUserOptionResponse>> ListEligibleUsersAsync(int? year, int? month, int callerUserId, CancellationToken ct = default);
     Task<KpiConfigurationResponse> GetConfigurationAsync(CancellationToken ct = default);
     Task<KpiSettingsResponse> UpdateSettingsAsync(UpdateKpiSettingsRequest request, int callerUserId, CancellationToken ct = default);
+    Task<int> SaveCatalogueItemAsync(SaveKpiCatalogueItemRequest request, int callerUserId, CancellationToken ct = default);
     Task<KpiPositionResponse?> UpdatePositionAsync(int id, UpdateKpiPositionRequest request, int callerUserId, CancellationToken ct = default);
     Task<IReadOnlyList<KpiManagerCriterionResponse>> UpdateManagerCriteriaAsync(UpdateKpiManagerCriteriaRequest request, int callerUserId, CancellationToken ct = default);
     Task<KpiDashboardResponse> CalculateAsync(int year, int month, int userId, int callerUserId, CancellationToken ct = default);

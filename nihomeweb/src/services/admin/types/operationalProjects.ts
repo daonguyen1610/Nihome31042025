@@ -935,10 +935,19 @@ export type KpiScoreStatus =
 
 export type KpiMetricUnit = "Percent" | "Hours" | "Days" | "Money" | "Count" | "Points";
 
+/** Number fields are null while blank, so the server can refuse them by name. */
+export type UpdateKpiSettingsRequest = {
+  [Key in keyof KpiSettingsResponse]: KpiSettingsResponse[Key] extends number
+    ? number | null
+    : KpiSettingsResponse[Key];
+};
+
 export interface KpiDefinitionResponse {
   id: number;
   code: string;
   nameKey: string;
+  names: Record<string, string>;
+  sortOrder: number;
   sourceModule: string;
   metricCode: string;
   unit: KpiMetricUnit;
@@ -970,6 +979,7 @@ export interface KpiPositionResponse {
   id: number;
   code: string;
   nameKey: string;
+  names: Record<string, string>;
   sortOrder: number;
   isActive: boolean;
   quantitativeSharePercent?: number | null;
@@ -983,6 +993,7 @@ export interface KpiManagerCriterionResponse {
   id: number;
   code: string;
   nameKey: string;
+  names: Record<string, string>;
   weight: number;
   sortOrder: number;
   isActive: boolean;
@@ -995,11 +1006,29 @@ export interface KpiOptionResponse {
   labelKey?: string | null;
 }
 
+export interface KpiMetricResponse {
+  code: string;
+  unit: KpiMetricUnit;
+  sourceModule: string;
+}
+
+export interface SaveKpiCatalogueItemRequest {
+  kind: "Position" | "Indicator" | "Criterion";
+  /** Missing for a new item. */
+  id?: number;
+  positionId?: number;
+  metricCode?: string | null;
+  sortOrder: number;
+  names: Record<string, string>;
+}
+
 export interface KpiConfigurationResponse {
   settings: KpiSettingsResponse;
   positions: KpiPositionResponse[];
   criteria: KpiManagerCriterionResponse[];
   roles: KpiOptionResponse[];
+  evaluatorRoleCodes: string[];
+  metrics: KpiMetricResponse[];
   revisionReasons: KpiOptionResponse[];
 }
 

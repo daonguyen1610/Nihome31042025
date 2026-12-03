@@ -39,6 +39,20 @@ public class KpiController(
             return Ok(result);
         });
 
+    [HttpPut("catalogue")]
+    [RequirePermission("analytics.kpi", "manage")]
+    public async Task<ActionResult<KpiConfigurationResponse>> SaveCatalogueItem(
+        [FromBody] SaveKpiCatalogueItemRequest request, CancellationToken ct) =>
+        await Run(async () =>
+        {
+            var userId = GetUserId();
+            if (userId is null) return Unauthorized();
+            var id = await service.SaveCatalogueItemAsync(request, userId.Value, ct);
+            Audit("kpi.catalogue.save", $"Kpi{request.Kind}", id.ToString(),
+                $"KPI {request.Kind} '{request.Names["vi"]}' saved.", request);
+            return Ok(await service.GetConfigurationAsync(ct));
+        });
+
     [HttpPut("positions/{id:int}")]
     [RequirePermission("analytics.kpi", "manage")]
     public async Task<ActionResult<KpiPositionResponse>> UpdatePosition(

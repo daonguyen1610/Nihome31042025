@@ -13,6 +13,7 @@ namespace NihomeBackend.Services;
 public sealed class KpiService(
     AppDbContext db,
     KpiCalculator calculator,
+    TranslationService translations,
     INotificationService notifications,
     IPermissionService permissions,
     ILogger<KpiService> logger) : IKpiService
@@ -68,15 +69,116 @@ public sealed class KpiService(
             .Select(item => new KpiOptionResponse { Code = item.Code, Name = item.Name, LabelKey = item.LabelKey })
             .ToListAsync(ct);
         var revisionReasons = await RevisionReasonsAsync(ct);
-        return new KpiConfigurationResponse
+        var response = new KpiConfigurationResponse
         {
             Settings = MapSettings(settings),
             Positions = positions.Select(MapPosition).ToList(),
             Criteria = criteria.Select(MapCriterion).ToList(),
             Roles = roles,
             RevisionReasons = revisionReasons,
+            EvaluatorRoleCodes = await EvaluatorRoles().ToListAsync(ct),
+            Metrics = KpiMetrics.All.Where(item => item.Value.Load is not null)
+                .Select(item => new KpiMetricResponse
+                {
+                    Code = item.Key,
+                    Unit = item.Value.Unit.ToString(),
+                    SourceModule = item.Value.SourceModule,
+                }).ToList(),
+        };
+        await FillNamesAsync([.. response.Positions, .. response.Positions.SelectMany(item => item.Indicators), .. response.Criteria], ct);
+        return response;
+    }
+
+    private async Task FillNamesAsync(List<IKpiNamed> items, CancellationToken ct)
+    {
+        var keys = items.Select(item => item.NameKey).ToList();
+        var names = (await db.Translations.AsNoTracking().Where(row => keys.Contains(row.Key)).ToListAsync(ct)).ToLookup(row => row.Key);
+        foreach (var item in items)
+            item.Names = names[item.NameKey].ToDictionary(row => row.LanguageCode, row => row.Value);
+    }
+
+    /// <summary>Active business roles holding the permission to score, in any department.</summary>
+    private IQueryable<string> EvaluatorRoles() => db.Roles.AsNoTracking()
+        .Where(role => !role.IsSystem && role.IsActive && db.RolePermissions.Any(grant => grant.RoleId == role.Id &&
+            grant.Permission.Module + RbacConventions.CodeSeparator + grant.Permission.Action == ReviewPermission))
+        .Select(role => role.Code);
+
+    /// <summary>
+    /// Adds an item, turned off and without weight until the administrator sets it up, or changes the
+    /// name and order of an existing one. Items are never deleted: earlier months refer to them.
+    /// </summary>
+    public async Task<int> SaveCatalogueItemAsync(
+        SaveKpiCatalogueItemRequest request, int callerUserId, CancellationToken ct = default)
+    {
+        var names = request.Names.Where(item => !string.IsNullOrWhiteSpace(item.Value))
+            .ToDictionary(item => item.Key, item => item.Value!.Trim());
+        if (!names.TryGetValue("vi", out var vietnamese) || names.Values.Any(name => name.Length is < 2 or > 100))
+            throw new KpiOperationException(KpiErrorCodes.NameInvalid,
+                "Nhập tên tiếng Việt, mỗi tên từ 2 đến 100 ký tự.", "names");
+        if (request.Id is null)
+            foreach (var language in new[] { "en", "zh", "ja" }) names.TryAdd(language, vietnamese);
+        names.Remove("vi");
+
+        var now = DateTime.UtcNow;
+        var code = $"CUSTOM_{Guid.NewGuid():N}"[..19].ToUpperInvariant();
+        IConcurrencyTracked item;
+        string nameKey;
+        switch (request.Kind)
+        {
+            case KpiCatalogueKind.Position:
+                var position = request.Id is null
+                    ? new KpiPosition { Code = code, NameKey = $"kpi.position.{code}", IsActive = false, EvaluatorRoleCode = await DefaultEvaluatorAsync(ct) }
+                    : await db.KpiPositions.SingleOrDefaultAsync(row => row.Id == request.Id, ct) ?? throw Unknown();
+                position.SortOrder = request.SortOrder;
+                (item, nameKey) = (position, position.NameKey);
+                break;
+            case KpiCatalogueKind.Criterion:
+                var criterion = request.Id is null
+                    ? new KpiManagerCriterion { Code = code, NameKey = $"kpi.criterion.{code}", IsActive = false }
+                    : await db.KpiManagerCriteria.SingleOrDefaultAsync(row => row.Id == request.Id, ct) ?? throw Unknown();
+                criterion.SortOrder = request.SortOrder;
+                (item, nameKey) = (criterion, criterion.NameKey);
+                break;
+            default:
+                var definition = request.Id is null
+                    ? await NewIndicatorAsync(request, code, callerUserId, ct)
+                    : await db.KpiDefinitions.SingleOrDefaultAsync(row => row.Id == request.Id, ct) ?? throw Unknown();
+                definition.SortOrder = request.SortOrder;
+                (item, nameKey) = (definition, definition.NameKey);
+                break;
+        }
+        if (request.Id is null) db.Add(item);
+        await translations.UpsertPairAsync(nameKey, vietnamese, names, "kpi");
+        return (int)db.Entry(item).Property("Id").CurrentValue!;
+
+        static KpiOperationException Unknown() => new(KpiErrorCodes.CatalogueItemUnknown,
+            "Mục này không còn trong cấu hình KPI. Tải lại trang rồi thử lại.");
+    }
+
+    private async Task<KpiDefinition> NewIndicatorAsync(
+        SaveKpiCatalogueItemRequest request, string code, int callerUserId, CancellationToken ct)
+    {
+        if (KpiMetrics.All.GetValueOrDefault(request.MetricCode ?? string.Empty) is not { Load: not null } metric)
+            throw new KpiOperationException(KpiErrorCodes.MetricUnknown, "Chọn cách tính có trong danh mục.", "metricCode");
+        if (!await db.KpiPositions.AnyAsync(row => row.Id == request.PositionId, ct))
+            throw new KpiOperationException(KpiErrorCodes.CatalogueItemUnknown,
+                "Vị trí KPI không còn. Tải lại trang rồi thử lại.", "positionId");
+        return new KpiDefinition
+        {
+            Code = code,
+            NameKey = $"kpi.definition.{code}",
+            KpiPositionId = request.PositionId,
+            MetricCode = request.MetricCode!,
+            SourceModule = metric.SourceModule,
+            IsActive = false,
+            CreatedByUserId = callerUserId,
+            UpdatedByUserId = callerUserId,
         };
     }
+
+    /// <summary>The evaluator of the first position; the administrator changes it on the new one.</summary>
+    private async Task<string> DefaultEvaluatorAsync(CancellationToken ct) =>
+        await db.KpiPositions.OrderBy(item => item.SortOrder).Select(item => item.EvaluatorRoleCode).FirstOrDefaultAsync(ct) ?? string.Empty;
 
     private Task<List<KpiOptionResponse>> RevisionReasonsAsync(CancellationToken ct) => db.MasterDataOptions.AsNoTracking()
         .Where(item => item.Category == RevisionReasonCategory)
@@ -140,9 +242,10 @@ public sealed class KpiService(
         var businessRoles = await db.Roles.AsNoTracking().Where(item => !item.IsSystem && item.IsActive)
             .Select(item => item.Code).ToListAsync(ct);
         var evaluator = request.EvaluatorRoleCode.Trim();
-        if (!businessRoles.Contains(evaluator, StringComparer.OrdinalIgnoreCase))
+        var evaluatorRoles = await EvaluatorRoles().ToListAsync(ct);
+        if (!evaluatorRoles.Contains(evaluator, StringComparer.OrdinalIgnoreCase))
             throw new KpiOperationException(KpiErrorCodes.EvaluatorRoleInvalid,
-                "Vai trò người đánh giá phải là một vai trò đang hoạt động, ví dụ Trưởng bộ phận.", "evaluatorRoleCode");
+                "Vai trò người đánh giá phải đang hoạt động và có quyền chấm KPI, ví dụ Trưởng bộ phận.", "evaluatorRoleCode");
         var roleCodes = request.RoleCodes.Select(item => item.Trim()).Where(item => item.Length > 0)
             .Distinct(StringComparer.OrdinalIgnoreCase).ToList();
         var unknownRole = roleCodes.FirstOrDefault(code => !businessRoles.Contains(code, StringComparer.OrdinalIgnoreCase));
@@ -207,20 +310,22 @@ public sealed class KpiService(
             db.KpiPositionRoles.Add(new KpiPositionRole { KpiPositionId = position.Id, RoleCode = code });
         position.IsActive = request.IsActive;
         position.QuantitativeSharePercent = request.QuantitativeSharePercent;
-        position.EvaluatorRoleCode = businessRoles.First(role => string.Equals(role, evaluator, StringComparison.OrdinalIgnoreCase));
+        position.EvaluatorRoleCode = evaluatorRoles.First(role => string.Equals(role, evaluator, StringComparison.OrdinalIgnoreCase));
         position.UpdatedAt = now;
         position.UpdatedByUserId = callerUserId;
         await CrmConcurrency.SaveChangesAsync(db, ct);
 
         var saved = await db.KpiPositions.AsNoTracking().Include(item => item.Roles).Include(item => item.Definitions)
             .SingleAsync(item => item.Id == id, ct);
-        return MapPosition(saved);
+        var response = MapPosition(saved);
+        await FillNamesAsync([response, .. response.Indicators], ct);
+        return response;
     }
 
     private static void ValidateIndicator(KpiDefinition definition, UpdateKpiIndicatorRequest request)
     {
         var field = $"indicators[{definition.Code}]";
-        if (request.Weight <= 0 || request.Weight > 1)
+        if (request.Weight < 0 || request.Weight > 1 || request.IsActive && request.Weight == 0)
             throw new KpiOperationException(KpiErrorCodes.WeightInvalid,
                 $"Trọng số của chỉ số {definition.Code} phải lớn hơn 0% và không quá 100%, ví dụ 40%.", field);
         if (request.TargetValue is { } target)
@@ -257,9 +362,9 @@ public sealed class KpiService(
         foreach (var item in request.Criteria)
         {
             var criterion = criteria.SingleOrDefault(row => row.Id == item.Id)
-                ?? throw new KpiOperationException(KpiErrorCodes.IndicatorUnknown,
+                ?? throw new KpiOperationException(KpiErrorCodes.CriterionUnknown,
                     "Tiêu chí không tồn tại. Tải lại trang rồi thử lại.", "criteria");
-            if (item.Weight <= 0 || item.Weight > 1)
+            if (item.Weight < 0 || item.Weight > 1 || item.IsActive && item.Weight == 0)
                 throw new KpiOperationException(KpiErrorCodes.WeightInvalid,
                     $"Trọng số tiêu chí {criterion.Code} phải lớn hơn 0% và không quá 100%, ví dụ 20%.", $"criteria[{criterion.Code}]");
             if (criterion.Weight == item.Weight && criterion.IsActive == item.IsActive) continue;
@@ -274,7 +379,9 @@ public sealed class KpiService(
             throw new KpiOperationException(KpiErrorCodes.CriteriaWeightTotalInvalid,
                 $"Tổng trọng số các tiêu chí đang áp dụng phải bằng 100%, hiện là {total * 100m:0.##}%.", "criteria");
         await CrmConcurrency.SaveChangesAsync(db, ct);
-        return criteria.OrderBy(item => item.SortOrder).ThenBy(item => item.Code).Select(MapCriterion).ToList();
+        var response = criteria.OrderBy(item => item.SortOrder).ThenBy(item => item.Code).Select(MapCriterion).ToList();
+        await FillNamesAsync([.. response], ct);
+        return response;
     }
 
     public async Task<KpiDashboardResponse> CalculateAsync(
@@ -676,6 +783,7 @@ public sealed class KpiService(
             Id = item.Id,
             Code = item.Code,
             NameKey = item.NameKey,
+            SortOrder = item.SortOrder,
             SourceModule = item.SourceModule,
             MetricCode = item.MetricCode,
             Unit = (metric?.Unit ?? KpiMetricUnit.Points).ToString(),
