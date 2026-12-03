@@ -663,6 +663,26 @@ Các module bên dưới chỉ ghi phần khác biệt; mặc định áp dụng
   trò theo phòng, bị từ chối với vai trò khác). Seed khai báo
   `"grantsByDepartment": true` ở `businessRoles` và
   `rolePermissions.<ROLE>.departments.<GROUP_CODE>` gồm `patterns`/`deny`.
+  `RoleResponse.DepartmentUserCounts` (id phòng → số người) đếm người mang vai trò
+  theo `DepartmentRoleGroupId` bằng một truy vấn group-by trong `ListRolesAsync`.
+  `PUT /roles/{id}/group` trả `400` mã `RBAC_ROLE_GROUP_BY_DEPARTMENT` cho vai trò theo
+  phòng, vì gán nhóm sẽ đổi phòng của mọi trưởng bộ phận. Audit
+  `rbac.role.permissions.update` ghi `departmentCode` trong message và metadata;
+  thông báo dẫn tới `/admin/roles/{id}?department={CODE}`.
+- **Bộ quyền trên `/admin/roles`.** `src/lib/rbacPermissionSets.ts` dựng danh sách bộ
+  quyền: vai trò thường có khóa `"{roleId}"`, vai trò theo phòng có một bộ mỗi phòng,
+  khóa `"{roleId}:{groupId}"`, xếp theo `sortOrder`. Cả 3 khung (chỉnh sửa, nhóm, ma
+  trận) dùng chung `draft` theo khóa này; query
+  `["rbac","rolePermissions",roleId,groupId|null]`; lưu bằng
+  `updateRolePermissions(roleId, …, groupId|null)`. `reconcileDrafts` chỉ thay bản nháp
+  chưa sửa, giữ bản nháp của bộ đang tải và bỏ bản nháp của phòng đã xóa. Nhãn checkbox
+  là `"{mã bộ} {mã quyền}"`, ví dụ `DEPT_HEAD:FINANCE crm.leads.view`. Lưu vẫn theo kiểu
+  ghi sau thắng: hai quản trị viên sửa cùng một bộ thì lần lưu sau ghi đè.
+  `PermissionSetSourcePicker` cho chọn "Bắt đầu trống" hoặc "Sao chép từ…" khi tạo vai
+  trò, tạo phòng hoặc mở bộ trống. `copyIntoDraft` chép phía trình duyệt vào bản nháp,
+  không gọi backend và không lưu liên kết với bộ mẫu. Migration
+  `RemoveDeptHeadDepartmentSelectorText` xóa 2 nhãn của ô chọn phòng cũ, vì
+  `TranslationSeeder` chỉ thêm khóa.
 - **Tham chiếu vai trò kèm phòng (`RoleReference`).** Nơi lưu mã vai trò của một bước
   duyệt (`WorkflowConfigs.StepsJson`, `Quotes.ApprovalStepsJson`,
   `Contracts.ReviewStepsJson`) ghi Trưởng bộ phận dạng `CODE:GROUP`, ví dụ

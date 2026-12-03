@@ -200,5 +200,22 @@ test("role editor stays focused and overflow-free on mobile and tablet", async (
       scrollWidth: element.scrollWidth,
     }));
     expect(groupDimensions.scrollWidth).toBeLessThanOrEqual(groupDimensions.clientWidth);
+
+    // Each department set opens from its department and fits without page scroll.
+    await page.getByTestId("rbac-group-FINANCE").click();
+    await page.getByTestId("rbac-group-depthead").click();
+    await expect(page.getByTestId("rbac-role-DEPT_HEAD:FINANCE")).toHaveAttribute(
+      "aria-current",
+      "true",
+    );
+    await page.getByTestId("rbac-view-matrix").click();
+    await expect(page.getByTestId("rbac-card-DEPT_HEAD:FINANCE")).toBeVisible();
+    await expect(page.getByTestId("rbac-card-DEPT_HEAD:HR")).toBeVisible();
+    const matrixDimensions = await page.locator("html").evaluate((element) => ({
+      clientWidth: element.clientWidth,
+      scrollWidth: element.scrollWidth,
+    }));
+    expect(matrixDimensions.scrollWidth).toBeLessThanOrEqual(matrixDimensions.clientWidth);
+    await page.getByTestId("rbac-view-editor").click();
   }
 });

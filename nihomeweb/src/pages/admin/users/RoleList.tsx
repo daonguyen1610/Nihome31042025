@@ -4,7 +4,7 @@ import { getUiError } from "@/lib/apiError";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { isAxiosError } from "axios";
-import { useParams } from "react-router-dom";
+import { useParams, useSearchParams } from "react-router-dom";
 import {
   ChevronDown,
   FolderTree,
@@ -20,10 +20,11 @@ import {
 } from "lucide-react";
 import RoleGroupPermissionsDialog from "./RoleGroupPermissionsDialog";
 import RoleGroupEditorDialog from "./RoleGroupEditorDialog";
+import { COPY_PENDING, PermissionSetSourcePicker } from "./PermissionSetSourcePicker";
 import { DeletionImpactDialog } from "@/components/admin/DeletionImpactDialog";
 import AdminLayout from "@/components/layout/AdminLayout";
 import { Can } from "@/components/auth/Can";
-import { PageError, PageLoading } from "@/components/PageState";
+import { InlineWarning, PageError, PageLoading } from "@/components/PageState";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -47,11 +48,19 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { saveBlob } from "@/lib/boqWorkbook";
-import { extractDownloadError } from "@/lib/apiError";
+import { codedErrorMessage, extractDownloadError } from "@/lib/apiError";
 import { useToast } from "@/hooks/use-toast";
 import { usePermissions } from "@/hooks/usePermissions";
 import { TRANSLATIONS_CHANGED_EVENT, useI18n } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
+import {
+  buildPermissionSets,
+  copyIntoDraft,
+  permissionSetKey,
+  reconcileDrafts,
+  type PermissionSet,
+  type SetMap,
+} from "@/lib/rbacPermissionSets";
 import type { DeletionImpactResponse } from "@/services/adminApi";
 import {
   rbacApi,
@@ -65,7 +74,7 @@ const PERM_MANAGE = "rbac.roles.manage";
 // Mirror of backend CreateRoleRequest regex.
 const ROLE_CODE_RE = /^[A-Z][A-Z0-9_]{1,49}$/;
 
-type DirtyMap = Record<number, Set<string>>;
+type RoleSet = PermissionSet<RoleResponse, RoleGroupResponse>;
 
 // useQueries returns a new result array on each render. Only combine its
 // data, so structural sharing keeps the draft-sync dependency stable.
@@ -73,12 +82,6 @@ function combineRolePermissionData(
   results: readonly { data: RolePermissionsResponse | undefined }[],
 ) {
   return results.map((result) => result.data);
-}
-
-function setsEqual(a: Set<string>, b: Set<string>) {
-  if (a.size !== b.size) return false;
-  for (const v of a) if (!b.has(v)) return false;
-  return true;
 }
 
 export default function RoleList() {
@@ -102,92 +105,81 @@ export default function RoleList() {
     queryFn: async () => (await rbacApi.listRoleGroups()).data,
   });
 
-  // DEPT_HEAD keeps one permission set per department; the matrix shows the chosen department's set.
-  const [deptHeadGroupId, setDeptHeadGroupId] = useState<number | null>(null);
-  const hasDepartmentRole = rolesQuery.data?.some((r) => r.grantsByDepartment) ?? false;
-  const deptGroupId = deptHeadGroupId ?? groupsQuery.data?.[0]?.id ?? null;
-  const scopeOf = (roleId: number) =>
-    rolesQuery.data?.find((r) => r.id === roleId)?.grantsByDepartment ? deptGroupId : null;
-  const allRoles = rolesQuery.data ?? [];
+  // Memoised so the fallback does not hand out a fresh array on every render —
+  // anything depending on it would then recompute forever.
+  const roles: RoleResponse[] = useMemo(() => rolesQuery.data ?? [], [rolesQuery.data]);
+  const roleGroups: RoleGroupResponse[] = useMemo(() => groupsQuery.data ?? [], [groupsQuery.data]);
+  const groupName = (group: RoleGroupResponse) => group.names?.[lang] || t(group.labelKey);
+  const roleName = (role: RoleResponse) => (role.labelKey ? t(role.labelKey) : role.name);
+
+  // Each permission set is edited and saved on its own. DEPT_HEAD has one set
+  // per department ("Trưởng bộ phận · {phòng}"); every other role has one.
+  const permissionSets: RoleSet[] = useMemo(
+    () => buildPermissionSets(roles, roleGroups),
+    [roles, roleGroups],
+  );
+  const setName = (set: RoleSet) =>
+    set.group ? `${roleName(set.role)} · ${groupName(set.group)}` : roleName(set.role);
+  const setCode = (set: RoleSet) =>
+    set.group ? `${set.role.code}:${set.group.code}` : set.role.code;
+  const setUserCount = (set: RoleSet) =>
+    set.group ? (set.role.departmentUserCounts?.[set.group.id] ?? 0) : set.role.userCount;
+
   const rolePermissionData = useQueries({
-    queries: allRoles.map((role) => {
-      const scope = role.grantsByDepartment ? deptGroupId : null;
+    queries: permissionSets.map((set) => {
+      const groupId = set.group?.id ?? null;
       return {
-        queryKey: ["rbac", "rolePermissions", role.id, scope],
-        queryFn: async () => (await rbacApi.getRolePermissions(role.id, scope)).data,
-        enabled: !role.grantsByDepartment || scope !== null,
+        queryKey: ["rbac", "rolePermissions", set.role.id, groupId],
+        queryFn: async () => (await rbacApi.getRolePermissions(set.role.id, groupId)).data,
       };
     }),
     combine: combineRolePermissionData,
   });
 
-  const serverMap = useMemo<DirtyMap>(() => {
-    const out: DirtyMap = {};
+  const serverMap = useMemo<SetMap>(() => {
+    const out: SetMap = {};
     rolePermissionData.forEach((data) => {
-      if (data) out[data.role.id] = new Set(data.permissions);
+      if (data) {
+        out[permissionSetKey(data.role.id, data.roleGroupId ?? null)] = new Set(data.permissions);
+      }
     });
     return out;
   }, [rolePermissionData]);
 
-  const [draft, setDraft] = useState<DirtyMap>({});
-  // Tracks the server snapshot we last reconciled against, so we can tell
-  // whether a draft is "untouched" (still equal to that snapshot) and is
-  // safe to overwrite when a fresh server payload arrives without clobbering
-  // pending edits.
-  const lastSyncedRef = useRef<DirtyMap>({});
+  const [draft, setDraft] = useState<SetMap>({});
+  // The server snapshot we last reconciled against, so a draft still equal to
+  // it counts as untouched and may take fresh server data.
+  const lastSyncedRef = useRef<SetMap>({});
   useEffect(() => {
-    // Capture the previous snapshot BEFORE setDraft, because setDraft's
-    // updater runs asynchronously while the ref update below is immediate.
-    // Without this, the updater would see the just-written value and think
-    // the draft is "still in sync" with the new server data, clobbering
-    // pending edits.
+    // Read the ref before setDraft: the updater runs later, after the ref
+    // below already holds the new snapshot.
     const prevSynced = lastSyncedRef.current;
-    setDraft((prev) => {
-      const next: DirtyMap = { ...prev };
-      for (const idStr of Object.keys(serverMap)) {
-        const id = Number(idStr);
-        const serverSet: Set<string> = serverMap[id]!;
-        const currentDraft = next[id];
-        const prevServer = prevSynced[id];
-        if (!currentDraft) {
-          next[id] = new Set<string>(serverSet);
-        } else if (prevServer && setsEqual(currentDraft, prevServer)) {
-          next[id] = new Set<string>(serverSet);
-        }
-      }
-      for (const idStr of Object.keys(next)) {
-        if (!(idStr in serverMap)) delete next[Number(idStr)];
-      }
-      return next;
-    });
-    const snapshot: DirtyMap = {};
-    for (const idStr of Object.keys(serverMap)) {
-      const id = Number(idStr);
-      snapshot[id] = new Set<string>(serverMap[id]!);
-    }
-    lastSyncedRef.current = snapshot;
-  }, [serverMap]);
+    const liveKeys = permissionSets.map((set) => set.key);
+    setDraft((prev) => reconcileDrafts(prevSynced, serverMap, prev, liveKeys));
+    lastSyncedRef.current = serverMap;
+  }, [serverMap, permissionSets]);
 
-  const isDirty = (roleId: number) => {
-    const a = draft[roleId];
-    const b = serverMap[roleId];
-    if (!a || !b) return false;
-    return !setsEqual(a, b);
+  const setOf = (key: string) => draft[key] ?? serverMap[key];
+  const isDirty = (key: string) => {
+    const a = draft[key];
+    const b = serverMap[key];
+    if (!a || !b) return Boolean(a && !b && a.size > 0);
+    if (a.size !== b.size) return true;
+    for (const v of a) if (!b.has(v)) return true;
+    return false;
   };
 
-  const togglePerm = (roleId: number, code: string) => {
+  const togglePerm = (key: string, code: string) => {
     setDraft((prev) => {
-      const next: DirtyMap = { ...prev };
-      const set = new Set<string>(next[roleId] ?? []);
+      const set = new Set<string>(prev[key] ?? serverMap[key] ?? []);
       if (set.has(code)) set.delete(code);
       else set.add(code);
-      next[roleId] = set;
-      return next;
+      return { ...prev, [key]: set };
     });
   };
 
-  const resetRole = (roleId: number) => {
-    setDraft((prev) => ({ ...prev, [roleId]: new Set(serverMap[roleId] ?? []) }));
+  const resetSet = (key: string) => {
+    setDraft((prev) => ({ ...prev, [key]: new Set(serverMap[key] ?? []) }));
   };
 
   const invalidateAll = async () => {
@@ -204,7 +196,8 @@ export default function RoleList() {
     if (isAxiosError(err)) {
       const data = err.response?.data as
         { detail?: string; message?: string; error?: string } | undefined;
-      message = data?.detail ?? data?.message ?? data?.error ?? err.message;
+      message =
+        codedErrorMessage(data, t) ?? data?.detail ?? data?.message ?? data?.error ?? err.message;
     } else if (err instanceof Error) {
       message = err.message;
     }
@@ -212,8 +205,8 @@ export default function RoleList() {
   };
 
   const savePermsMutation = useMutation({
-    mutationFn: async ({ roleId, permissions }: { roleId: number; permissions: string[] }) => {
-      await rbacApi.updateRolePermissions(roleId, { permissions }, scopeOf(roleId));
+    mutationFn: async ({ set, permissions }: { set: RoleSet; permissions: string[] }) => {
+      await rbacApi.updateRolePermissions(set.role.id, { permissions }, set.group?.id ?? null);
     },
     onSuccess: async () => {
       await invalidateAll();
@@ -257,6 +250,9 @@ export default function RoleList() {
   const [createName, setCreateName] = useState("");
   const [createGroupId, setCreateGroupId] = useState<string>("");
   const [importGroupBaseline, setImportGroupBaseline] = useState(true);
+  // "" starts empty; otherwise the key of the set to copy into the new role's draft.
+  const [createSource, setCreateSource] = useState("");
+  const createCopies = createSource !== "" && createSource !== COPY_PENDING;
   const codeValid = ROLE_CODE_RE.test(createCode.trim());
   const nameValid = createName.trim().length >= 2;
   const createMutation = useMutation({
@@ -266,18 +262,26 @@ export default function RoleList() {
           code: createCode.trim(),
           name: createName.trim(),
           roleGroupId: createGroupId ? Number(createGroupId) : null,
-          importGroupBaseline: Boolean(createGroupId) && importGroupBaseline,
+          importGroupBaseline: Boolean(createGroupId) && importGroupBaseline && !createCopies,
         })
       ).data,
     onSuccess: async (created) => {
+      const template = createCopies ? setOf(createSource) : undefined;
       setCreateOpen(false);
       setCreateCode("");
       setCreateName("");
       setCreateGroupId("");
       setImportGroupBaseline(true);
+      setCreateSource("");
       await invalidateAll();
-      setSelectedRoleId(created.id);
-      toast({ title: t("adminRbac.toast.created") });
+      const key = permissionSetKey(created.id, null);
+      if (template) setDraft((prev) => copyIntoDraft(prev, key, template));
+      setSelectedSetKey(key);
+      setViewMode("editor");
+      toast({
+        title: t("adminRbac.toast.created"),
+        description: template ? t("adminRbac.copy.copied") : undefined,
+      });
     },
     onError: (err) => reportError(err, "adminRbac.toast.createFailed"),
   });
@@ -331,29 +335,36 @@ export default function RoleList() {
   const [moduleFilter, setModuleFilter] = useState<string>("");
   const [roleSearch, setRoleSearch] = useState("");
   const [viewMode, setViewMode] = useState<"editor" | "groups" | "matrix">("editor");
-  const [selectedRoleId, setSelectedRoleId] = useState<number | null>(null);
-  const [hiddenRoleIds, setHiddenRoleIds] = useState<Set<number>>(new Set());
+  const [selectedSetKey, setSelectedSetKey] = useState<string | null>(null);
+  const [hiddenSetKeys, setHiddenSetKeys] = useState<Set<string>>(new Set());
 
-  // Memoised so the fallback does not hand out a fresh array on every render —
-  // anything depending on it would then recompute forever.
-  const roles: RoleResponse[] = useMemo(() => rolesQuery.data ?? [], [rolesQuery.data]);
-  const roleGroups: RoleGroupResponse[] = useMemo(() => groupsQuery.data ?? [], [groupsQuery.data]);
-
-  // RoleService links notifications to /admin/roles/{id}. Open that role in the
-  // focused editor; otherwise start with the first editable business role.
+  // RoleService links notifications to /admin/roles/{id}, and to
+  // ?department=CODE for a department set. Open that set in the editor;
+  // otherwise start with the first editable business role.
   const { id: routeRoleId } = useParams();
+  const [searchParams] = useSearchParams();
+  const routeDepartment = searchParams.get("department");
+  // The link wins once per route change; afterwards Admin may pick other sets.
+  const appliedRouteRef = useRef<string | null>(null);
   useEffect(() => {
     const parsed = Number(routeRoleId);
-    const linkedRole =
-      Number.isInteger(parsed) && parsed > 0 ? roles.find((role) => role.id === parsed) : undefined;
-    if (linkedRole) {
-      setSelectedRoleId(linkedRole.id);
+    const routeKey = `${routeRoleId ?? ""}|${routeDepartment ?? ""}`;
+    const linked =
+      Number.isInteger(parsed) && parsed > 0
+        ? permissionSets.filter((set) => set.role.id === parsed)
+        : [];
+    if (linked.length > 0 && appliedRouteRef.current !== routeKey) {
+      appliedRouteRef.current = routeKey;
+      const target = linked.find((set) => set.group?.code === routeDepartment) ?? linked[0];
+      setSelectedSetKey(target.key);
       return;
     }
-    if (roles.length > 0 && !roles.some((role) => role.id === selectedRoleId)) {
-      setSelectedRoleId((roles.find((role) => !role.isSystem) ?? roles[0]).id);
+    if (permissionSets.length > 0 && !permissionSets.some((set) => set.key === selectedSetKey)) {
+      setSelectedSetKey(
+        (permissionSets.find((set) => !set.role.isSystem) ?? permissionSets[0]).key,
+      );
     }
-  }, [routeRoleId, roles, selectedRoleId]);
+  }, [routeRoleId, routeDepartment, permissionSets, selectedSetKey]);
   const allPerms: PermissionResponse[] = useMemo(
     () => (permsQuery.data ?? []).slice().sort((a, b) => a.code.localeCompare(b.code)),
     [permsQuery.data],
@@ -380,38 +391,38 @@ export default function RoleList() {
     });
   }, [allPerms, permSearch, moduleFilter, t]);
 
-  const visibleRoles = useMemo(
-    () => roles.filter((r) => !hiddenRoleIds.has(r.id)),
-    [roles, hiddenRoleIds],
-  );
+  const visibleSets = permissionSets.filter((set) => !hiddenSetKeys.has(set.key));
 
-  const filteredRoles = useMemo(() => {
-    const term = roleSearch.trim().toLowerCase();
-    if (!term) return roles;
-    return roles.filter(
-      (role) =>
-        role.code.toLowerCase().includes(term) ||
-        role.name.toLowerCase().includes(term) ||
-        (role.labelKey ? t(role.labelKey).toLowerCase().includes(term) : false),
-    );
-  }, [roleSearch, roles, t]);
+  const term = roleSearch.trim().toLowerCase();
+  const filteredSets = term
+    ? permissionSets.filter(
+        (set) =>
+          setCode(set).toLowerCase().includes(term) ||
+          set.role.name.toLowerCase().includes(term) ||
+          setName(set).toLowerCase().includes(term),
+      )
+    : permissionSets;
 
-  const rolesByGroup = useMemo(() => {
+  // A department set sits under its own department; other roles under their role group.
+  const setsByGroup = (() => {
     const sections = roleGroups.map((group) => ({
       key: String(group.id),
-      label: t(group.labelKey),
-      roles: filteredRoles.filter((role) => role.roleGroupId === group.id),
+      label: groupName(group),
+      sets: filteredSets.filter((set) =>
+        set.group ? set.group.id === group.id : set.role.roleGroupId === group.id,
+      ),
     }));
-    const ungrouped = filteredRoles.filter((role) => !role.roleGroupId);
+    const ungrouped = filteredSets.filter((set) => !set.group && !set.role.roleGroupId);
     if (ungrouped.length > 0) {
-      sections.push({ key: "ungrouped", label: t("adminRbac.groups.ungrouped"), roles: ungrouped });
+      sections.push({ key: "ungrouped", label: t("adminRbac.groups.ungrouped"), sets: ungrouped });
     }
-    return sections.filter((section) => section.roles.length > 0);
-  }, [filteredRoles, roleGroups, t]);
+    return sections.filter((section) => section.sets.length > 0);
+  })();
 
-  const selectedRole = roles.find((role) => role.id === selectedRoleId) ?? null;
-  const selectedSet = selectedRole
-    ? (draft[selectedRole.id] ?? serverMap[selectedRole.id] ?? new Set<string>())
+  const selectedSetInfo = permissionSets.find((set) => set.key === selectedSetKey) ?? null;
+  const selectedRole = selectedSetInfo?.role ?? null;
+  const selectedSet = selectedSetInfo
+    ? (setOf(selectedSetInfo.key) ?? new Set<string>())
     : new Set<string>();
   const groupedPerms = useMemo(() => {
     const groups = new Map<string, PermissionResponse[]>();
@@ -433,7 +444,9 @@ export default function RoleList() {
   useEffect(() => {
     if (selectedGroup && selectedGroup.id !== selectedGroupId) setSelectedGroupId(selectedGroup.id);
   }, [selectedGroup, selectedGroupId]);
-  const groupName = (group: RoleGroupResponse) => group.names?.[lang] || t(group.labelKey);
+  const selectedGroupDeptSet = selectedGroup
+    ? permissionSets.find((set) => set.group?.id === selectedGroup.id)
+    : undefined;
   const [groupEditorOpen, setGroupEditorOpen] = useState(false);
   const [editingGroup, setEditingGroup] = useState<RoleGroupResponse | null>(null);
   const [groupDeleteTarget, setGroupDeleteTarget] = useState<RoleGroupResponse | null>(null);
@@ -454,13 +467,37 @@ export default function RoleList() {
       setGroupDeleteLoading(false);
     }
   };
-  const toggleRoleVisible = (id: number) =>
-    setHiddenRoleIds((prev) => {
+  const toggleSetVisible = (key: string) =>
+    setHiddenSetKeys((prev) => {
       const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
       return next;
     });
+
+  // Copy dialog for an existing set: a new department's set or an empty one.
+  const [copyTargetKey, setCopyTargetKey] = useState<string | null>(null);
+  const [copySource, setCopySource] = useState("");
+  const copyTarget = permissionSets.find((set) => set.key === copyTargetKey) ?? null;
+  const templatesFor = (excludeKey: string | null) =>
+    permissionSets
+      .filter((set) => set.key !== excludeKey)
+      .map((set) => ({ key: set.key, label: `${setName(set)} (${setCode(set)})` }));
+  const applyCopy = () => {
+    const template = copySource && copySource !== COPY_PENDING ? setOf(copySource) : undefined;
+    // "Start empty" only closes the dialog: the new set is already empty.
+    if (copyTarget && template) {
+      setDraft((prev) => copyIntoDraft(prev, copyTarget.key, template));
+      toast({ title: t("adminRbac.copy.copied") });
+      setSelectedSetKey(copyTarget.key);
+      setViewMode("editor");
+    }
+    setCopyTargetKey(null);
+  };
+  const openCopy = (key: string) => {
+    setCopySource("");
+    setCopyTargetKey(key);
+  };
 
   return (
     <AdminLayout>
@@ -502,27 +539,6 @@ export default function RoleList() {
           />
         ) : (
           <>
-            {hasDepartmentRole ? (
-              <div className="flex flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-3">
-                <Label htmlFor="rbac-dept-head-group">{t("adminRbac.deptHeadDepartment")}</Label>
-                <select
-                  id="rbac-dept-head-group"
-                  className="h-10 rounded-md border border-input bg-background px-3 text-sm sm:w-64"
-                  value={deptGroupId ?? ""}
-                  onChange={(e) => setDeptHeadGroupId(Number(e.target.value))}
-                  data-testid="rbac-dept-head-group"
-                >
-                  {(groupsQuery.data ?? []).map((group) => (
-                    <option key={group.id} value={group.id}>
-                      {t(group.labelKey)}
-                    </option>
-                  ))}
-                </select>
-                <p className="text-xs text-muted-foreground">
-                  {t("adminRbac.deptHeadDepartmentHelp")}
-                </p>
-              </div>
-            ) : null}
             <div className="flex w-full flex-col gap-2 rounded-xl border bg-card p-1 sm:w-fit sm:flex-row">
               <button
                 type="button"
@@ -580,7 +596,7 @@ export default function RoleList() {
                   <div className="border-b p-3">
                     <div className="mb-2 flex items-center justify-between gap-2">
                       <h2 className="text-sm font-semibold">{t("adminRbac.rolesTitle")}</h2>
-                      <Badge variant="secondary">{roles.length}</Badge>
+                      <Badge variant="secondary">{permissionSets.length}</Badge>
                     </div>
                     <Label className="sr-only" htmlFor="rbac-role-search">
                       {t("adminRbac.roleSearch")}
@@ -597,23 +613,23 @@ export default function RoleList() {
                     </div>
                   </div>
                   <div className="max-h-[360px] space-y-1 overflow-y-auto p-2 lg:max-h-[calc(100vh-13rem)]">
-                    {filteredRoles.length === 0 ? (
+                    {filteredSets.length === 0 ? (
                       <p className="p-4 text-center text-sm text-muted-foreground">
                         {t("adminRbac.noRoles")}
                       </p>
                     ) : (
-                      rolesByGroup.map((section) => (
+                      setsByGroup.map((section) => (
                         <section key={section.key} className="space-y-1">
                           <div className="flex items-center justify-between px-2 pb-1 pt-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                             <span>{section.label}</span>
-                            <span>{section.roles.length}</span>
+                            <span>{section.sets.length}</span>
                           </div>
-                          {section.roles.map((role) => {
-                            const roleSet = draft[role.id] ?? serverMap[role.id];
-                            const selected = role.id === selectedRoleId;
+                          {section.sets.map((set) => {
+                            const roleSet = setOf(set.key);
+                            const selected = set.key === selectedSetKey;
                             return (
                               <button
-                                key={role.id}
+                                key={set.key}
                                 type="button"
                                 className={cn(
                                   "w-full rounded-lg border px-3 py-3 text-left transition-colors",
@@ -621,34 +637,38 @@ export default function RoleList() {
                                     ? "border-primary/40 bg-primary/10 shadow-sm"
                                     : "border-transparent hover:border-border hover:bg-muted/60",
                                 )}
-                                onClick={() => setSelectedRoleId(role.id)}
+                                onClick={() => setSelectedSetKey(set.key)}
                                 aria-current={selected ? "true" : undefined}
-                                data-testid={`rbac-role-${role.code}`}
-                                data-role-id={role.id}
+                                data-testid={`rbac-role-${setCode(set)}`}
+                                data-role-id={set.role.id}
                               >
                                 <span className="flex items-start justify-between gap-2">
                                   <span className="min-w-0">
-                                    <span className="block truncate text-sm font-semibold">
-                                      {role.labelKey ? t(role.labelKey) : role.name}
+                                    <span className="block text-sm font-semibold [overflow-wrap:anywhere]">
+                                      {setName(set)}
                                     </span>
-                                    <span className="mt-0.5 block text-xs text-muted-foreground">
-                                      {role.code}
+                                    <span className="mt-0.5 block text-xs text-muted-foreground [overflow-wrap:anywhere]">
+                                      {setCode(set)}
                                     </span>
                                   </span>
-                                  {isDirty(role.id) && (
-                                    <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-warning" />
+                                  {isDirty(set.key) && (
+                                    <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-warning">
+                                      <span className="sr-only">{t("adminRbac.unsaved")}</span>
+                                    </span>
                                   )}
                                 </span>
                                 <span className="mt-2 flex items-center gap-3 text-xs text-muted-foreground">
                                   <span className="flex items-center gap-1">
                                     <Users className="h-3.5 w-3.5" />
-                                    {role.userCount}
+                                    {setUserCount(set)}
                                   </span>
                                   <span>
                                     {roleSet?.size ?? 0}/{allPerms.length}{" "}
                                     {t("adminRbac.permissionsShort")}
                                   </span>
-                                  {role.isSystem && <span>{t("adminRbac.systemRoleBadge")}</span>}
+                                  {set.role.isSystem && (
+                                    <span>{t("adminRbac.systemRoleBadge")}</span>
+                                  )}
                                 </span>
                               </button>
                             );
@@ -659,7 +679,7 @@ export default function RoleList() {
                   </div>
                 </aside>
 
-                {selectedRole && (
+                {selectedRole && selectedSetInfo && (
                   <section className="min-w-0 space-y-4">
                     <div className="rounded-xl border bg-card p-4 shadow-sm sm:p-5">
                       <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
@@ -669,17 +689,17 @@ export default function RoleList() {
                               <ShieldCheck className="h-5 w-5" />
                             </span>
                             <div>
-                              <h2 className="text-lg font-semibold">
-                                {selectedRole.labelKey
-                                  ? t(selectedRole.labelKey)
-                                  : selectedRole.name}
+                              <h2 className="text-lg font-semibold [overflow-wrap:anywhere]">
+                                {setName(selectedSetInfo)}
                               </h2>
-                              <p className="text-xs text-muted-foreground">{selectedRole.code}</p>
+                              <p className="text-xs text-muted-foreground">
+                                {setCode(selectedSetInfo)}
+                              </p>
                             </div>
                             {selectedRole.isSystem && (
                               <Badge variant="secondary">{t("adminRbac.systemRoleBadge")}</Badge>
                             )}
-                            {isDirty(selectedRole.id) && (
+                            {isDirty(selectedSetInfo.key) && (
                               <Badge className="bg-warning-soft text-warning-strong hover:bg-warning-soft">
                                 {t("adminRbac.unsaved")}
                               </Badge>
@@ -688,17 +708,28 @@ export default function RoleList() {
                           <p className="mt-3 max-w-2xl text-sm text-muted-foreground">
                             {selectedRole.isSystem
                               ? t("adminRbac.readOnlyHelp")
-                              : t("adminRbac.editorHelp")}
+                              : selectedSetInfo.group
+                                ? t("adminRbac.deptHeadSetHelp").replace(
+                                    "{department}",
+                                    groupName(selectedSetInfo.group),
+                                  )
+                                : t("adminRbac.editorHelp")}
                           </p>
                           <div className="mt-3 flex flex-wrap gap-2 text-xs text-muted-foreground">
+                            {selectedSetInfo.group && (
+                              <span className="rounded-full bg-muted px-2.5 py-1">
+                                {t("adminRbac.export.department")}:{" "}
+                                {groupName(selectedSetInfo.group)}
+                              </span>
+                            )}
                             <span className="rounded-full bg-muted px-2.5 py-1">
-                              {selectedRole.userCount} {t("adminRbac.usersAbbrev")}
+                              {setUserCount(selectedSetInfo)} {t("adminRbac.usersAbbrev")}
                             </span>
                             <span className="rounded-full bg-muted px-2.5 py-1">
                               {selectedSet.size}/{allPerms.length} {t("adminRbac.permissionsShort")}
                             </span>
                           </div>
-                          {!selectedRole.isSystem && (
+                          {!selectedRole.isSystem && !selectedRole.grantsByDepartment && (
                             <div className="mt-4 max-w-sm space-y-1.5">
                               <Label className="text-xs" htmlFor="rbac-role-group">
                                 {t("adminRbac.groups.roleGroup")}
@@ -741,39 +772,62 @@ export default function RoleList() {
                               </Button>
                               <Button
                                 variant="outline"
-                                disabled={!isDirty(selectedRole.id)}
-                                onClick={() => resetRole(selectedRole.id)}
+                                disabled={!isDirty(selectedSetInfo.key)}
+                                onClick={() => resetSet(selectedSetInfo.key)}
                               >
                                 {t("adminRbac.reset")}
                               </Button>
                               <Button
-                                disabled={!isDirty(selectedRole.id) || savePermsMutation.isPending}
+                                disabled={
+                                  !isDirty(selectedSetInfo.key) || savePermsMutation.isPending
+                                }
                                 onClick={() =>
                                   savePermsMutation.mutate({
-                                    roleId: selectedRole.id,
+                                    set: selectedSetInfo,
                                     permissions: Array.from(selectedSet),
                                   })
                                 }
-                                data-testid={`rbac-save-${selectedRole.code}`}
+                                data-testid={`rbac-save-${setCode(selectedSetInfo)}`}
                               >
                                 {t("adminRbac.save")}
                               </Button>
-                              <Button
-                                size="icon"
-                                variant="ghost"
-                                className="text-destructive hover:text-destructive"
-                                onClick={() => setDeleteTarget(selectedRole)}
-                                data-testid={`rbac-delete-${selectedRole.code}`}
-                                title={t("adminRbac.deleteRole")}
-                                aria-label={t("adminRbac.deleteRole")}
-                              >
-                                <Trash2 className="h-4 w-4" />
-                              </Button>
+                              {!selectedSetInfo.group && (
+                                <Button
+                                  size="icon"
+                                  variant="ghost"
+                                  className="text-destructive hover:text-destructive"
+                                  onClick={() => setDeleteTarget(selectedRole)}
+                                  data-testid={`rbac-delete-${selectedRole.code}`}
+                                  title={t("adminRbac.deleteRole")}
+                                  aria-label={t("adminRbac.deleteRole")}
+                                >
+                                  <Trash2 className="h-4 w-4" />
+                                </Button>
+                              )}
                             </div>
                           </Can>
                         )}
                       </div>
                     </div>
+
+                    {selectedSetInfo.group && selectedSet.size === 0 && (
+                      <InlineWarning
+                        message={t("adminRbac.deptHeadSetEmpty")}
+                        action={
+                          canManage ? (
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              onClick={() => openCopy(selectedSetInfo.key)}
+                              data-testid="rbac-copy-open"
+                            >
+                              {t("adminRbac.copy.from")}
+                            </Button>
+                          ) : undefined
+                        }
+                      />
+                    )}
 
                     <div className="grid gap-3 rounded-xl border bg-card p-3 sm:grid-cols-[minmax(0,2fr)_minmax(180px,1fr)]">
                       <div className="space-y-1.5">
@@ -847,7 +901,7 @@ export default function RoleList() {
                               </summary>
                               <div className="grid gap-px border-t bg-border sm:grid-cols-2">
                                 {modulePermissions.map((permission, index) => {
-                                  const inputId = `rbac-${selectedRole.id}-${permission.id}`;
+                                  const inputId = `rbac-${selectedSetInfo.key}-${permission.id}`;
                                   const disabled = selectedRole.isSystem || !canManage;
                                   // Same description key as the role-group dialog; descriptionKey names the label.
                                   const descriptionKey = `rbac.perm.${permission.code}.description`;
@@ -875,9 +929,9 @@ export default function RoleList() {
                                         checked={selectedSet.has(permission.code)}
                                         disabled={disabled}
                                         onCheckedChange={() =>
-                                          togglePerm(selectedRole.id, permission.code)
+                                          togglePerm(selectedSetInfo.key, permission.code)
                                         }
-                                        aria-label={`${selectedRole.code} ${permission.code}`}
+                                        aria-label={`${setCode(selectedSetInfo)} ${permission.code}`}
                                       />
                                       <span className="min-w-0">
                                         <span className="block text-sm font-medium leading-tight">
@@ -1016,6 +1070,38 @@ export default function RoleList() {
                       </div>
                     </div>
 
+                    {selectedGroupDeptSet && (
+                      <div className="rounded-xl border bg-card p-4">
+                        <h3 className="text-sm font-semibold">{t("adminRbac.groups.deptHead")}</h3>
+                        <p className="mt-0.5 text-xs text-muted-foreground">
+                          {t("adminRbac.groups.deptHeadHelp")}
+                        </p>
+                        <button
+                          type="button"
+                          className="mt-3 w-full rounded-lg border p-3 text-left transition-colors hover:border-primary/40 hover:bg-primary/5 sm:w-auto sm:min-w-64"
+                          onClick={() => {
+                            setSelectedSetKey(selectedGroupDeptSet.key);
+                            setViewMode("editor");
+                          }}
+                          data-testid="rbac-group-depthead"
+                        >
+                          <span className="flex items-center gap-2 text-sm font-semibold [overflow-wrap:anywhere]">
+                            {setName(selectedGroupDeptSet)}
+                            {isDirty(selectedGroupDeptSet.key) && (
+                              <span className="h-2 w-2 shrink-0 rounded-full bg-warning">
+                                <span className="sr-only">{t("adminRbac.unsaved")}</span>
+                              </span>
+                            )}
+                          </span>
+                          <span className="mt-1 block text-xs text-muted-foreground">
+                            {setOf(selectedGroupDeptSet.key)?.size ?? 0}{" "}
+                            {t("adminRbac.permissionsShort")} · {setUserCount(selectedGroupDeptSet)}{" "}
+                            {t("adminRbac.usersAbbrev")}
+                          </span>
+                        </button>
+                      </div>
+                    )}
+
                     <div className="rounded-xl border bg-card p-4" data-testid="rbac-group-members">
                       <div className="mb-3 flex items-center justify-between gap-3">
                         <div>
@@ -1040,7 +1126,7 @@ export default function RoleList() {
                               type="button"
                               className="rounded-lg border p-3 text-left transition-colors hover:border-primary/40 hover:bg-primary/5"
                               onClick={() => {
-                                setSelectedRoleId(role.id);
+                                setSelectedSetKey(permissionSetKey(role.id, null));
                                 setViewMode("editor");
                               }}
                               data-testid={`rbac-group-member-${role.code}`}
@@ -1102,17 +1188,17 @@ export default function RoleList() {
                   <FieldScope className="space-y-1 sm:col-span-2 lg:col-span-2">
                     <Label className="text-xs">{t("adminRbac.filter.roles")}</Label>
                     <div className="flex flex-wrap gap-x-4 gap-y-1.5">
-                      {roles.map((role) => (
-                        <label key={role.id} className="flex items-center gap-1.5 text-xs">
+                      {permissionSets.map((set) => (
+                        <label key={set.key} className="flex items-center gap-1.5 text-xs">
                           <FieldControl>
                             <input
                               type="checkbox"
                               className="h-3.5 w-3.5"
-                              checked={!hiddenRoleIds.has(role.id)}
-                              onChange={() => toggleRoleVisible(role.id)}
+                              checked={!hiddenSetKeys.has(set.key)}
+                              onChange={() => toggleSetVisible(set.key)}
                             />
                           </FieldControl>
-                          <span>{role.labelKey ? t(role.labelKey) : role.name}</span>
+                          <span>{setName(set)}</span>
                         </label>
                       ))}
                     </div>
@@ -1133,21 +1219,26 @@ export default function RoleList() {
                         <th className="sticky left-0 top-0 z-30 min-w-[260px] bg-muted px-4 py-3 text-left font-medium">
                           {t("adminRbac.permissionColumn")}
                         </th>
-                        {visibleRoles.map((role) => (
+                        {visibleSets.map((set) => (
                           <th
-                            key={role.id}
+                            key={set.key}
                             className="sticky top-0 z-20 min-w-[160px] bg-muted px-3 py-3 text-center font-medium"
-                            data-testid={`rbac-col-${role.code}`}
-                            data-role-id={role.id}
+                            data-testid={`rbac-col-${setCode(set)}`}
+                            data-role-id={set.role.id}
                           >
                             <div className="flex items-center justify-center gap-1.5 normal-case">
-                              <ShieldCheck className="h-4 w-4 text-muted-foreground" />
-                              <span>{role.labelKey ? t(role.labelKey) : role.name}</span>
+                              <ShieldCheck className="h-4 w-4 shrink-0 text-muted-foreground" />
+                              <span>{roleName(set.role)}</span>
                             </div>
-                            <div className="mt-0.5 text-xs font-normal normal-case text-muted-foreground">
-                              {role.code} · {role.userCount} {t("adminRbac.usersAbbrev")}
+                            {set.group && (
+                              <div className="text-xs font-semibold normal-case">
+                                {groupName(set.group)}
+                              </div>
+                            )}
+                            <div className="mt-0.5 text-xs font-normal normal-case text-muted-foreground [overflow-wrap:anywhere]">
+                              {setCode(set)} · {setUserCount(set)} {t("adminRbac.usersAbbrev")}
                             </div>
-                            {role.isSystem ? (
+                            {set.role.isSystem ? (
                               <Badge
                                 variant="outline"
                                 className="mt-1 border-border bg-muted text-muted-foreground normal-case"
@@ -1160,35 +1251,38 @@ export default function RoleList() {
                                   <Button
                                     size="sm"
                                     variant="outline"
-                                    disabled={!isDirty(role.id) || savePermsMutation.isPending}
+                                    disabled={!isDirty(set.key) || savePermsMutation.isPending}
                                     onClick={() =>
                                       savePermsMutation.mutate({
-                                        roleId: role.id,
-                                        permissions: Array.from(draft[role.id] ?? []),
+                                        set,
+                                        permissions: Array.from(setOf(set.key) ?? []),
                                       })
                                     }
-                                    data-testid={`rbac-save-${role.code}`}
+                                    data-testid={`rbac-save-${setCode(set)}`}
                                   >
                                     {t("adminRbac.save")}
                                   </Button>
                                   <Button
                                     size="sm"
                                     variant="ghost"
-                                    disabled={!isDirty(role.id)}
-                                    onClick={() => resetRole(role.id)}
+                                    disabled={!isDirty(set.key)}
+                                    onClick={() => resetSet(set.key)}
+                                    data-testid={`rbac-reset-${setCode(set)}`}
                                   >
                                     {t("adminRbac.reset")}
                                   </Button>
-                                  <Button
-                                    size="sm"
-                                    variant="ghost"
-                                    className="text-destructive hover:text-destructive"
-                                    onClick={() => setDeleteTarget(role)}
-                                    data-testid={`rbac-delete-${role.code}`}
-                                    title={t("adminRbac.deleteRole")}
-                                  >
-                                    <Trash2 className="h-4 w-4" />
-                                  </Button>
+                                  {!set.group && (
+                                    <Button
+                                      size="sm"
+                                      variant="ghost"
+                                      className="text-destructive hover:text-destructive"
+                                      onClick={() => setDeleteTarget(set.role)}
+                                      data-testid={`rbac-delete-${set.role.code}`}
+                                      title={t("adminRbac.deleteRole")}
+                                    >
+                                      <Trash2 className="h-4 w-4" />
+                                    </Button>
+                                  )}
                                 </Can>
                               </div>
                             )}
@@ -1205,19 +1299,18 @@ export default function RoleList() {
                               {perm.code}
                             </div>
                           </td>
-                          {visibleRoles.map((role) => {
-                            const set = draft[role.id] ?? serverMap[role.id];
-                            const checked = set?.has(perm.code) ?? false;
-                            const disabled = role.isSystem || !canManage;
+                          {visibleSets.map((set) => {
+                            const checked = setOf(set.key)?.has(perm.code) ?? false;
+                            const disabled = set.role.isSystem || !canManage;
                             return (
-                              <td key={role.id} className="px-3 py-3 text-center">
+                              <td key={set.key} className="px-3 py-3 text-center">
                                 <input
                                   type="checkbox"
                                   className="h-4 w-4 cursor-pointer disabled:cursor-not-allowed"
                                   checked={checked}
                                   disabled={disabled}
-                                  onChange={() => togglePerm(role.id, perm.code)}
-                                  aria-label={`${role.code} ${perm.code}`}
+                                  onChange={() => togglePerm(set.key, perm.code)}
+                                  aria-label={`${setCode(set)} ${perm.code}`}
                                 />
                               </td>
                             );
@@ -1234,27 +1327,29 @@ export default function RoleList() {
                 draft state as the desktop matrix so edits made in either
                 view sync. */}
                 <div className="space-y-3 lg:hidden">
-                  {roles.map((role) => {
-                    const set = draft[role.id] ?? serverMap[role.id];
-                    const dirty = isDirty(role.id);
+                  {visibleSets.map((permSet) => {
+                    const role = permSet.role;
+                    const set = setOf(permSet.key);
+                    const dirty = isDirty(permSet.key);
                     const grantedCount = set?.size ?? 0;
                     return (
                       <article
-                        key={role.id}
+                        key={permSet.key}
                         className="rounded-lg border bg-card shadow-sm"
-                        data-testid={`rbac-card-${role.code}`}
+                        data-testid={`rbac-card-${setCode(permSet)}`}
                         data-role-id={role.id}
                       >
                         <header className="flex flex-wrap items-start justify-between gap-2 border-b p-3">
                           <div className="min-w-0">
                             <div className="flex items-center gap-2">
                               <ShieldCheck className="h-4 w-4 shrink-0 text-muted-foreground" />
-                              <h3 className="truncate text-sm font-semibold">
-                                {role.labelKey ? t(role.labelKey) : role.name}
+                              <h3 className="text-sm font-semibold [overflow-wrap:anywhere]">
+                                {setName(permSet)}
                               </h3>
                             </div>
-                            <p className="mt-0.5 text-xs text-muted-foreground">
-                              {role.code} · {role.userCount} {t("adminRbac.usersAbbrev")}
+                            <p className="mt-0.5 text-xs text-muted-foreground [overflow-wrap:anywhere]">
+                              {setCode(permSet)} · {setUserCount(permSet)}{" "}
+                              {t("adminRbac.usersAbbrev")}
                             </p>
                           </div>
                           {role.isSystem ? (
@@ -1273,8 +1368,8 @@ export default function RoleList() {
                                   disabled={!dirty || savePermsMutation.isPending}
                                   onClick={() =>
                                     savePermsMutation.mutate({
-                                      roleId: role.id,
-                                      permissions: Array.from(draft[role.id] ?? []),
+                                      set: permSet,
+                                      permissions: Array.from(set ?? []),
                                     })
                                   }
                                 >
@@ -1284,20 +1379,22 @@ export default function RoleList() {
                                   size="sm"
                                   variant="ghost"
                                   disabled={!dirty}
-                                  onClick={() => resetRole(role.id)}
+                                  onClick={() => resetSet(permSet.key)}
                                 >
                                   {t("adminRbac.reset")}
                                 </Button>
-                                <Button
-                                  size="sm"
-                                  variant="ghost"
-                                  className="text-destructive hover:text-destructive"
-                                  onClick={() => setDeleteTarget(role)}
-                                  title={t("adminRbac.deleteRole")}
-                                  aria-label={t("adminRbac.deleteRole")}
-                                >
-                                  <Trash2 className="h-4 w-4" />
-                                </Button>
+                                {!permSet.group && (
+                                  <Button
+                                    size="sm"
+                                    variant="ghost"
+                                    className="text-destructive hover:text-destructive"
+                                    onClick={() => setDeleteTarget(role)}
+                                    title={t("adminRbac.deleteRole")}
+                                    aria-label={t("adminRbac.deleteRole")}
+                                  >
+                                    <Trash2 className="h-4 w-4" />
+                                  </Button>
+                                )}
                               </div>
                             </Can>
                           )}
@@ -1321,7 +1418,7 @@ export default function RoleList() {
                             {perms.map((perm) => {
                               const checked = set?.has(perm.code) ?? false;
                               const disabled = role.isSystem || !canManage;
-                              const inputId = `rbac-m-${role.id}-${perm.id}`;
+                              const inputId = `rbac-m-${permSet.key}-${perm.id}`;
                               return (
                                 <li key={perm.id} className="flex items-start gap-3 px-3 py-2">
                                   <input
@@ -1330,7 +1427,8 @@ export default function RoleList() {
                                     className="mt-0.5 h-4 w-4 cursor-pointer disabled:cursor-not-allowed"
                                     checked={checked}
                                     disabled={disabled}
-                                    onChange={() => togglePerm(role.id, perm.code)}
+                                    onChange={() => togglePerm(permSet.key, perm.code)}
+                                    aria-label={`${setCode(permSet)} ${perm.code}`}
                                   />
                                   <label
                                     htmlFor={inputId}
@@ -1363,8 +1461,11 @@ export default function RoleList() {
         group={editingGroup}
         onOpenChange={setGroupEditorOpen}
         onSaved={async (saved) => {
+          const created = editingGroup === null;
           await invalidateAll();
           setSelectedGroupId(saved.id);
+          const deptRole = roles.find((role) => role.grantsByDepartment);
+          if (created && deptRole && canManage) openCopy(permissionSetKey(deptRole.id, saved.id));
         }}
       />
       <DeletionImpactDialog
@@ -1405,6 +1506,41 @@ export default function RoleList() {
           toast({ title: t("adminRbac.groups.deleted") });
         }}
       />
+
+      <Dialog
+        open={copyTarget !== null}
+        onOpenChange={(open) => {
+          if (!open) setCopyTargetKey(null);
+        }}
+      >
+        <DialogContent className="w-[95vw] max-w-md max-h-[90vh] overflow-y-auto sm:w-full">
+          <DialogHeader>
+            <DialogTitle className="[overflow-wrap:anywhere]">
+              {copyTarget
+                ? t("adminRbac.copy.dialogTitle").replace("{name}", setName(copyTarget))
+                : ""}
+            </DialogTitle>
+          </DialogHeader>
+          <PermissionSetSourcePicker
+            idPrefix="rbac-copy"
+            value={copySource}
+            onChange={setCopySource}
+            templates={templatesFor(copyTargetKey)}
+          />
+          <DialogFooter className="flex-col-reverse gap-2 sm:flex-row">
+            <Button variant="ghost" onClick={() => setCopyTargetKey(null)}>
+              {t("adminRbac.cancel")}
+            </Button>
+            <Button
+              onClick={applyCopy}
+              disabled={copySource === COPY_PENDING}
+              data-testid="rbac-copy-apply"
+            >
+              {t("adminRbac.copy.apply")}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       <Dialog open={createOpen} onOpenChange={setCreateOpen}>
         <DialogContent className="w-[95vw] max-w-md max-h-[90vh] overflow-y-auto sm:w-full">
@@ -1459,7 +1595,13 @@ export default function RoleList() {
                 ))}
               </select>
             </div>
-            {createGroupId && (
+            <PermissionSetSourcePicker
+              idPrefix="rbac-create"
+              value={createSource}
+              onChange={setCreateSource}
+              templates={templatesFor(null)}
+            />
+            {createGroupId && !createCopies && createSource === "" && (
               <label className="flex items-start gap-3 rounded-lg border bg-muted/30 p-3">
                 <Checkbox
                   className="mt-0.5"
@@ -1494,7 +1636,12 @@ export default function RoleList() {
             </Button>
             <Button
               onClick={() => createMutation.mutate()}
-              disabled={createMutation.isPending || !codeValid || !nameValid}
+              disabled={
+                createMutation.isPending ||
+                !codeValid ||
+                !nameValid ||
+                createSource === COPY_PENDING
+              }
               data-testid="rbac-create-submit"
             >
               {createMutation.isPending ? t("adminRbac.creating") : t("adminRbac.create")}

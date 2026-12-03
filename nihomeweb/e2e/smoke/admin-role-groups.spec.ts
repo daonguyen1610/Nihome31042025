@@ -30,6 +30,9 @@ test("administrator manages a role group across mobile and tablet views", async 
     await expect(page.getByTestId("role-group-order")).toHaveValue("10.000");
     await page.getByTestId("role-group-save").click();
     await expect(page.getByTestId(`rbac-group-${code}`)).toBeVisible();
+    // A new department offers how its department-head set starts; empty is the default.
+    await expect(page.getByTestId("rbac-copy-source-fresh")).toBeChecked();
+    await page.getByTestId("rbac-copy-apply").click();
     await expect(page.getByRole("dialog")).toHaveCount(0);
     await page.screenshot({ path: testInfo.outputPath("role-group-mobile.png"), fullPage: true });
 
