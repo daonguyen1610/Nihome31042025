@@ -1020,7 +1020,10 @@ export interface SaveKpiCatalogueItemRequest {
   positionId?: number;
   metricCode?: string | null;
   sortOrder: number;
+  /** Vietnamese only; the other languages are translated in Content translations. */
   names: Record<string, string>;
+  /** Existing items: the version the form was opened with. */
+  rowVersion?: string;
 }
 
 export interface KpiConfigurationResponse {
@@ -1068,6 +1071,8 @@ export interface KpiScoreResponse {
   definitionId: number;
   code: string;
   nameKey: string;
+  /** Name by language as it read when the month was locked; null while the month is open. */
+  names?: Record<string, string> | null;
   sourceModule: string;
   unit: KpiMetricUnit;
   aggregation: "Rate" | "Average" | "Sum";

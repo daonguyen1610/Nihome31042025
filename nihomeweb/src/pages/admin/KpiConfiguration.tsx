@@ -98,7 +98,7 @@ const KpiConfiguration = () => {
           <p className="mt-1 max-w-3xl text-sm text-muted-foreground">{t("kpi.config.subtitle")}</p>
         </header>
         <Tabs defaultValue="positions">
-          <TabsList>
+          <TabsList className="h-auto flex-wrap justify-start">
             <TabsTrigger value="positions">{t("kpi.config.tab.positions")}</TabsTrigger>
             <TabsTrigger value="settings">{t("kpi.config.tab.settings")}</TabsTrigger>
             <TabsTrigger value="criteria">{t("kpi.config.tab.criteria")}</TabsTrigger>
@@ -621,6 +621,7 @@ const PositionEditor = ({
               id: position.id,
               sortOrder: position.sortOrder,
               names: position.names,
+              rowVersion: position.rowVersion,
             })
           }
         >
@@ -674,6 +675,7 @@ const PositionEditor = ({
                           id: item.id,
                           sortOrder: item.sortOrder,
                           names: item.names,
+                          rowVersion: item.rowVersion,
                         })
                       }
                     >
@@ -879,6 +881,7 @@ const CriteriaTab = ({
                     id: item.id,
                     sortOrder: item.sortOrder,
                     names: item.names,
+                    rowVersion: item.rowVersion,
                   })
                 }
               >
