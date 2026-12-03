@@ -68,6 +68,17 @@ const CODED_ERRORS: Record<string, string> = {
   MATERIAL_REQUEST_BOARD_ONLY: "procurement.error.boardOnly",
   PROCUREMENT_LIMIT_INVALID: "procurement.limit.invalid",
   CONTRACT_APPENDIX_SUBMITTER_CANNOT_DECIDE: "contracts.error.appendixSubmitterCannotDecide",
+  DELEGATION_DELEGATOR_INVALID: "delegation.error.delegatorInvalid",
+  DELEGATION_DELEGATE_INVALID: "delegation.error.delegateInvalid",
+  DELEGATION_ROLE_MISMATCH: "delegation.error.roleMismatch",
+  DELEGATION_START_IN_PAST: "delegation.error.startInPast",
+  DELEGATION_END_BEFORE_START: "delegation.error.endBeforeStart",
+  DELEGATION_SCOPE_INVALID: "delegation.error.scopeInvalid",
+  DELEGATION_REASON_REQUIRED: "delegation.error.reasonRequired",
+  DELEGATION_OVERLAP: "delegation.error.overlap",
+  DELEGATION_REDELEGATION: "delegation.error.redelegation",
+  DELEGATION_NOT_ALLOWED: "delegation.error.notAllowed",
+  DELEGATION_NOT_REVOCABLE: "delegation.error.notRevocable",
 };
 
 /** The localized message for a coded business error, or null when the code is not one of them. */

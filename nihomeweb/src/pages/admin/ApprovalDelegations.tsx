@@ -1,0 +1,382 @@
+import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { Link } from "react-router-dom";
+import { ArrowLeft } from "lucide-react";
+import AdminLayout from "@/components/layout/AdminLayout";
+import { PageHeader } from "@/components/admin/ListLayout";
+import { PageEmpty, PageError, PageLoading } from "@/components/PageState";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { SearchableSelect } from "@/components/ui/searchable-select";
+import { Textarea } from "@/components/ui/textarea";
+import { useConfirm } from "@/components/ui/confirmation";
+import { useToast } from "@/hooks/use-toast";
+import { useI18n } from "@/lib/i18n";
+import { formatDate } from "@/lib/displaySettings";
+import { extractApiError } from "@/lib/apiError";
+import {
+  approvalDelegationsApi,
+  type ApprovalDelegation,
+  type ApprovalDelegationList,
+  type ApprovalDelegationStatus,
+  type DelegationPerson,
+} from "@/services/admin/approvalDelegationsApi";
+
+const STATUS_TONE: Record<ApprovalDelegationStatus, string> = {
+  Active: "border-transparent bg-success-soft text-success-strong",
+  Upcoming: "border-transparent bg-info-soft text-info-strong",
+  Ended: "",
+  Revoked: "border-transparent bg-muted text-muted-foreground",
+};
+
+const dateText = (value: string, lang: string) => formatDate(value, lang, { timeZone: "UTC" });
+
+function CreateForm({ list, onCreated }: { list: ApprovalDelegationList; onCreated: () => void }) {
+  const { t } = useI18n();
+  const { toast } = useToast();
+  const [delegators, setDelegators] = useState<DelegationPerson[]>([]);
+  const [delegatorId, setDelegatorId] = useState<number | null>(null);
+  const [candidates, setCandidates] = useState<DelegationPerson[] | null>(null);
+  const [delegateId, setDelegateId] = useState<number | null>(null);
+  const [startDate, setStartDate] = useState(list.today);
+  const [endDate, setEndDate] = useState(list.today);
+  const [allSources, setAllSources] = useState(true);
+  const [sources, setSources] = useState<string[]>([]);
+  const [reason, setReason] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (!list.canManageAll) return;
+    approvalDelegationsApi
+      .delegators()
+      .then((response) => setDelegators(response.data))
+      .catch(() => setDelegators([]));
+  }, [list.canManageAll]);
+
+  useEffect(() => {
+    setCandidates(null);
+    setDelegateId(null);
+    approvalDelegationsApi
+      .candidates(delegatorId)
+      .then((response) => setCandidates(response.data))
+      .catch((err) => {
+        setCandidates([]);
+        setError(extractApiError(err, t("delegation.loadError"), t));
+      });
+  }, [delegatorId, t]);
+
+  const submit = async (event: FormEvent) => {
+    event.preventDefault();
+    if (!delegateId) {
+      setError(t("delegation.validation.delegate"));
+      return;
+    }
+    if (endDate < startDate) {
+      setError(t("delegation.error.endBeforeStart"));
+      return;
+    }
+    if (!reason.trim()) {
+      setError(t("delegation.error.reasonRequired"));
+      return;
+    }
+    if (!allSources && sources.length === 0) {
+      setError(t("delegation.validation.scope"));
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      await approvalDelegationsApi.create({
+        delegatorUserId: delegatorId,
+        delegateUserId: delegateId,
+        startDate,
+        endDate,
+        sources: allSources ? [] : sources,
+        reason: reason.trim(),
+      });
+      toast({ title: t("delegation.created") });
+      setReason("");
+      setDelegateId(null);
+      onCreated();
+    } catch (err) {
+      setError(extractApiError(err, t("delegation.saveError"), t));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <form
+      onSubmit={submit}
+      className="space-y-4 rounded-lg border bg-card p-4"
+      aria-labelledby="delegation-create-title"
+    >
+      <div>
+        <h2 id="delegation-create-title" className="text-lg font-semibold">
+          {t("delegation.create.title")}
+        </h2>
+        <p className="max-w-[75ch] text-sm text-muted-foreground">{t("delegation.create.help")}</p>
+      </div>
+      <div className="grid gap-4 md:grid-cols-2">
+        {list.canManageAll && (
+          <div className="space-y-2">
+            <Label htmlFor="delegation-delegator">{t("delegation.field.delegator")}</Label>
+            <SearchableSelect
+              id="delegation-delegator"
+              value={delegatorId ? String(delegatorId) : ""}
+              onChange={(value) => setDelegatorId(value ? Number(value) : null)}
+              options={delegators.map((person) => ({
+                value: String(person.id),
+                label: person.name,
+              }))}
+              placeholder={t("delegation.field.delegatorSelf")}
+            />
+            <p className="text-sm text-muted-foreground">{t("delegation.field.delegatorHelp")}</p>
+          </div>
+        )}
+        <div className="space-y-2">
+          <Label htmlFor="delegation-delegate">
+            {t("delegation.field.delegate")} <span aria-hidden="true">*</span>
+          </Label>
+          <SearchableSelect
+            id="delegation-delegate"
+            data-testid="delegation-delegate"
+            value={delegateId ? String(delegateId) : ""}
+            onChange={(value) => setDelegateId(value ? Number(value) : null)}
+            options={(candidates ?? []).map((person) => ({
+              value: String(person.id),
+              label: person.name,
+            }))}
+            loading={candidates === null}
+            emptyText={t("delegation.field.noCandidates")}
+            placeholder={t("delegation.field.delegatePlaceholder")}
+            required
+          />
+          <p className="text-sm text-muted-foreground">{t("delegation.field.delegateHelp")}</p>
+        </div>
+        <div className="space-y-2">
+          <Label htmlFor="delegation-start">
+            {t("delegation.field.startDate")} <span aria-hidden="true">*</span>
+          </Label>
+          <Input
+            id="delegation-start"
+            type="date"
+            min={list.today}
+            value={startDate}
+            required
+            onChange={(event) => setStartDate(event.target.value)}
+          />
+        </div>
+        <div className="space-y-2">
+          <Label htmlFor="delegation-end">
+            {t("delegation.field.endDate")} <span aria-hidden="true">*</span>
+          </Label>
+          <Input
+            id="delegation-end"
+            type="date"
+            min={startDate}
+            value={endDate}
+            required
+            onChange={(event) => setEndDate(event.target.value)}
+          />
+          <p className="text-sm text-muted-foreground">{t("delegation.field.datesHelp")}</p>
+        </div>
+      </div>
+      <fieldset className="space-y-2">
+        <legend className="text-sm font-medium">{t("delegation.field.scope")}</legend>
+        <label className="flex items-center gap-2 text-sm">
+          <Checkbox
+            checked={allSources}
+            onCheckedChange={(checked) => setAllSources(checked === true)}
+          />
+          {t("delegation.field.scopeAll")}
+        </label>
+        {!allSources && (
+          <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+            {list.sources.map((source) => (
+              <label key={source} className="flex items-center gap-2 text-sm">
+                <Checkbox
+                  checked={sources.includes(source)}
+                  onCheckedChange={(checked) =>
+                    setSources((current) =>
+                      checked === true
+                        ? [...current, source]
+                        : current.filter((item) => item !== source),
+                    )
+                  }
+                />
+                {t(`myWork.approvals.source.${source}`)}
+              </label>
+            ))}
+          </div>
+        )}
+      </fieldset>
+      <div className="space-y-2">
+        <Label htmlFor="delegation-reason">
+          {t("delegation.field.reason")} <span aria-hidden="true">*</span>
+        </Label>
+        <Textarea
+          id="delegation-reason"
+          value={reason}
+          maxLength={500}
+          required
+          placeholder={t("delegation.field.reasonPlaceholder")}
+          onChange={(event) => setReason(event.target.value)}
+        />
+      </div>
+      {error && (
+        <p role="alert" className="text-sm text-destructive">
+          {error}
+        </p>
+      )}
+      <Button type="submit" disabled={busy}>
+        {t("delegation.create.submit")}
+      </Button>
+    </form>
+  );
+}
+
+function DelegationRow({
+  item,
+  onRevoke,
+}: {
+  item: ApprovalDelegation;
+  onRevoke: (item: ApprovalDelegation) => void;
+}) {
+  const { t, lang } = useI18n();
+  return (
+    <li className="space-y-1 py-3" data-testid={`delegation-${item.id}`}>
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="font-medium">
+          {t("delegation.row.title", {
+            delegator: item.delegatorName,
+            delegate: item.delegateName,
+          })}
+        </span>
+        <Badge variant="outline" className={STATUS_TONE[item.status]}>
+          {t(`delegation.status.${item.status}`)}
+        </Badge>
+        {item.canRevoke && (
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="ml-auto text-destructive"
+            onClick={() => onRevoke(item)}
+          >
+            {t("delegation.revoke")}
+          </Button>
+        )}
+      </div>
+      <p className="text-sm text-muted-foreground">
+        {t("delegation.row.dates", {
+          start: dateText(item.startDate, lang),
+          end: dateText(item.endDate, lang),
+        })}
+        {" · "}
+        {item.sources.length === 0
+          ? t("delegation.field.scopeAll")
+          : item.sources.map((source) => t(`myWork.approvals.source.${source}`)).join(", ")}
+      </p>
+      <p className="text-sm text-muted-foreground">
+        {t("delegation.row.reason", { reason: item.reason })}
+        {item.revokedByName && ` · ${t("delegation.row.revokedBy", { name: item.revokedByName })}`}
+      </p>
+      {item.uses.length > 0 && (
+        <ul className="text-sm text-muted-foreground">
+          {item.uses.map((use) => (
+            <li key={`${use.source}-${use.recordId}-${use.decidedAt}`}>
+              {t("delegation.decidedOnBehalf", {
+                delegate: item.delegateName,
+                delegator: item.delegatorName,
+              })}
+              {": "}
+              {t(`myWork.approvals.source.${use.source}`)} #{use.recordId} ·{" "}
+              {formatDate(use.decidedAt, lang)}
+            </li>
+          ))}
+        </ul>
+      )}
+    </li>
+  );
+}
+
+/** Ủy quyền duyệt: create, list and revoke time-limited approval delegations. */
+export default function ApprovalDelegations() {
+  const { t } = useI18n();
+  const { toast } = useToast();
+  const confirm = useConfirm();
+  const [list, setList] = useState<ApprovalDelegationList | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const load = useCallback(() => {
+    setError(null);
+    approvalDelegationsApi
+      .list()
+      .then((response) => setList(response.data))
+      .catch((err) => setError(extractApiError(err, t("delegation.loadError"), t)));
+  }, [t]);
+  useEffect(load, [load]);
+
+  const revoke = async (item: ApprovalDelegation) => {
+    const ok = await confirm(
+      t("delegation.revokeConfirm", { delegate: item.delegateName, delegator: item.delegatorName }),
+      { destructive: true, confirmLabel: t("delegation.revoke") },
+    );
+    if (!ok) return;
+    try {
+      await approvalDelegationsApi.revoke(item.id);
+      toast({ title: t("delegation.revoked") });
+      load();
+    } catch (err) {
+      toast({
+        title: extractApiError(err, t("delegation.saveError"), t),
+        variant: "destructive",
+      });
+    }
+  };
+
+  return (
+    <AdminLayout>
+      <div className="space-y-5">
+        <Button asChild variant="ghost" size="sm" className="-ml-3 w-fit">
+          <Link to="/admin/my-work">
+            <ArrowLeft className="mr-2 h-4 w-4" aria-hidden="true" />
+            {t("myWork.title")}
+          </Link>
+        </Button>
+        <PageHeader
+          title={t("delegation.title")}
+          count={list?.items.length}
+          description={t("delegation.subtitle")}
+        />
+        {error && !list ? (
+          <PageError message={error} onRetry={load} />
+        ) : !list ? (
+          <PageLoading />
+        ) : (
+          <>
+            <CreateForm list={list} onCreated={load} />
+            <section className="rounded-lg border bg-card p-4" aria-labelledby="delegation-list">
+              <h2 id="delegation-list" className="text-lg font-semibold">
+                {list.canManageAll ? t("delegation.list.all") : t("delegation.list.mine")}
+              </h2>
+              {list.items.length === 0 ? (
+                <PageEmpty message={t("delegation.list.empty")} />
+              ) : (
+                <ul className="divide-y">
+                  {list.items.map((item) => (
+                    <DelegationRow key={item.id} item={item} onRevoke={revoke} />
+                  ))}
+                </ul>
+              )}
+            </section>
+          </>
+        )}
+      </div>
+    </AdminLayout>
+  );
+}

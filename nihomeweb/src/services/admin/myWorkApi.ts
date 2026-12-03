@@ -8,7 +8,8 @@ export interface MyWorkItem {
   containerCode?: string | null;
   containerName?: string | null;
   isInternal: boolean;
-  relation: "Assigned" | "Created";
+  /** Related: copied (CC) on the task, or assignee of a task linked to it before or after. */
+  relation: "Assigned" | "Created" | "Related";
   assigneeName?: string | null;
   status: string;
   isOpen: boolean;
@@ -54,6 +55,8 @@ export interface PendingApprovalItem {
   stepNameKey?: string | null;
   /** A completed task the assigner confirms: not an approval flow. */
   isConfirmation: boolean;
+  /** Set when the caller decides it as a delegate ("Duyệt thay ..."). */
+  onBehalfOfUserName?: string | null;
   linkUrl: string;
 }
 
