@@ -155,6 +155,7 @@ public sealed class ProjectScheduleController(IProjectScheduleService service,
 
     [HttpPost("revisions/{revisionId:int}/review")]
     [Idempotency("operations.projects.master-schedule.review", requireKey: true)]
+    [DelegableDecision(PendingApprovalSources.ProjectSchedule)]
     public async Task<ActionResult<ProjectScheduleResponse>> Review(
         int projectId, int revisionId, [FromBody] ReviewProjectScheduleRevisionRequest request, CancellationToken ct)
     {
@@ -162,7 +163,7 @@ public sealed class ProjectScheduleController(IProjectScheduleService service,
         if (userId is null) return Unauthorized();
         try
         {
-            var result = await delegations.DecideAsync(userId.Value, PendingApprovalSources.ProjectSchedule, revisionId, "review",
+            var result = await delegations.DecideAsync(userId.Value, PendingApprovalSources.ProjectSchedule, revisionId, ApprovalDelegationActions.Of(request.Decision),
                 actor => service.ReviewAsync(projectId, revisionId, request, actor, ct), ct);
             return result is null ? NotFound() : Ok(result);
         }

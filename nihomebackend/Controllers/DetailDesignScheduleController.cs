@@ -16,7 +16,8 @@ namespace NihomeBackend.Controllers;
 public sealed class DetailDesignScheduleController(
     IDetailDesignScheduleService service,
     IProjectAccessService access,
-    IAuditLogger audit) : ControllerBase
+    IAuditLogger audit,
+    IApprovalDelegationService delegations) : ControllerBase
 {
     [HttpGet]
     [RequirePermission("operations.projects", "view")]
@@ -216,6 +217,7 @@ public sealed class DetailDesignScheduleController(
     [HttpPost("tasks/{taskId:int}/review")]
     [RequirePermission("operations.projects", "view")]
     [Idempotency("operations.projects.design-schedule.tasks.review", requireKey: true)]
+    [DelegableDecision(PendingApprovalSources.DesignTask)]
     public async Task<ActionResult<DesignScheduleTaskResponse>> ReviewTask(
         int projectId,
         int taskId,
@@ -227,7 +229,8 @@ public sealed class DetailDesignScheduleController(
         request.RowVersion = CrmConcurrency.ResolveRequiredRequestToken(Request, request.RowVersion);
         try
         {
-            var result = await service.ReviewTaskAsync(projectId, taskId, request, userId.Value, ct);
+            var result = await delegations.DecideAsync(userId.Value, PendingApprovalSources.DesignTask, taskId,
+                ApprovalDelegationActions.Of(request.Decision), actor => service.ReviewTaskAsync(projectId, taskId, request, actor, ct), ct);
             if (result is null) return NotFound();
             Audit("design-schedule.task.review", projectId, taskId, result);
             CrmConcurrency.SetResponseEntityTag(Response, result.RowVersion);

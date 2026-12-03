@@ -13,26 +13,40 @@ public class ApprovalDelegationRulesTests
     [InlineData(null, PendingApprovalSources.MaterialRequest, true)]
     [InlineData("MaterialRequest,VariationOrder", PendingApprovalSources.VariationOrder, true)]
     [InlineData("MaterialRequest", PendingApprovalSources.Quote, false)]
-    [InlineData(null, PendingApprovalSources.DesignTask, false)]
+    [InlineData(null, PendingApprovalSources.DesignTask, true)]
+    [InlineData(null, PendingApprovalSources.DesignReview, false)]
     [InlineData("DesignReview", PendingApprovalSources.DesignReview, false)]
     public void Covers_OnlyDelegableSourcesInTheScope(string? sources, string source, bool expected) =>
-        Assert.Equal(expected, ApprovalDelegationService.Covers(sources, source));
+        Assert.Equal(expected, ApprovalDelegationRules.Covers(sources, source));
 
     [Theory]
     [InlineData(null, "Quote", true)]
     [InlineData("Quote,MaterialRequest", "MaterialRequest", true)]
     [InlineData("Quote", "VariationOrder", false)]
     [InlineData(null, null, true)]
+    [InlineData("Quote,CmSchedule", "VariationOrder,CmSchedule", true)]
     public void ScopesOverlap_WhenTheyShareASource(string? left, string? right, bool expected) =>
-        Assert.Equal(expected, ApprovalDelegationService.ScopesOverlap(left, right));
+        Assert.Equal(expected, ApprovalDelegationRules.ScopesOverlap(left, right));
 
     [Fact]
     public void StatusOf_CountsBothDaysAndRevokingWins()
     {
-        Assert.Equal("Upcoming", ApprovalDelegationService.StatusOf(Monday, Monday.AddDays(2), null, Monday.AddDays(-1)));
-        Assert.Equal("Active", ApprovalDelegationService.StatusOf(Monday, Monday.AddDays(2), null, Monday));
-        Assert.Equal("Active", ApprovalDelegationService.StatusOf(Monday, Monday.AddDays(2), null, Monday.AddDays(2)));
-        Assert.Equal("Ended", ApprovalDelegationService.StatusOf(Monday, Monday.AddDays(2), null, Monday.AddDays(3)));
-        Assert.Equal("Revoked", ApprovalDelegationService.StatusOf(Monday, Monday.AddDays(2), DateTime.UtcNow, Monday));
+        Assert.Equal("Upcoming", ApprovalDelegationRules.StatusOf(Monday, Monday.AddDays(2), null, Monday.AddDays(-1)));
+        Assert.Equal("Active", ApprovalDelegationRules.StatusOf(Monday, Monday.AddDays(2), null, Monday));
+        Assert.Equal("Active", ApprovalDelegationRules.StatusOf(Monday, Monday.AddDays(2), null, Monday.AddDays(2)));
+        Assert.Equal("Ended", ApprovalDelegationRules.StatusOf(Monday, Monday.AddDays(2), null, Monday.AddDays(3)));
+        Assert.Equal("Revoked", ApprovalDelegationRules.StatusOf(Monday, Monday.AddDays(2), DateTime.UtcNow, Monday));
     }
+
+    [Fact]
+    public void EveryDelegableSourceHasAViewPermission() =>
+        Assert.All(ApprovalDelegationRules.DelegableSources, source => Assert.NotNull(ApprovalDelegationRules.ViewPermissionOf(source)));
+
+    [Theory]
+    [InlineData("Approve", "approve")]
+    [InlineData("approve", "approve")]
+    [InlineData("Reject", "reject")]
+    [InlineData(null, "reject")]
+    public void Actions_NameTheDecision(string? decision, string expected) =>
+        Assert.Equal(expected, ApprovalDelegationActions.Of(decision));
 }

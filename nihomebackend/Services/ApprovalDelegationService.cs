@@ -1,8 +1,13 @@
+using System.Data;
+using System.Globalization;
+using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 using NihomeBackend.Data;
 using NihomeBackend.Models;
 using NihomeBackend.Models.DTOs.Requests;
 using NihomeBackend.Models.DTOs.Responses;
+using NihomeBackend.Models.Rbac;
 using NihomeBackend.Services.Audit;
 
 namespace NihomeBackend.Services;
@@ -14,17 +19,8 @@ public sealed class ApprovalDelegationException(string code, string message, boo
     public bool Forbidden { get; } = forbidden;
 }
 
-/// <summary>A delegation in force today, as the decide and list paths need it.</summary>
-public sealed record ActiveApprovalDelegation(int Id, int DelegatorUserId, string DelegatorName, string? Sources)
-{
-    public bool Covers(string source) => ApprovalDelegationService.Covers(Sources, source);
-}
-
 public interface IApprovalDelegationService
 {
-    /// <summary>The people <paramref name="userId"/> decides for on <paramref name="date"/> for <paramref name="source"/>.</summary>
-    Task<IReadOnlyList<int>> ActingForAsync(int userId, DateOnly date, string source, CancellationToken ct = default);
-
     /// <summary>
     /// Runs a decision. When the caller does not decide the record themselves but a delegation lets them
     /// decide it for its approver, the decision runs as that approver, under the approver's own limits, and
@@ -33,11 +29,12 @@ public interface IApprovalDelegationService
     Task<T> DecideAsync<T>(int callerUserId, string source, int recordKey, string action,
         Func<int, Task<T>> decide, CancellationToken ct = default);
 
-    /// <summary>Name of the approver the caller would decide this record for, or null.</summary>
-    Task<string?> OnBehalfOfNameAsync(int callerUserId, string source, int recordKey, CancellationToken ct = default);
+    /// <summary>The records the caller decides today for someone else, with that person's name.</summary>
+    Task<IReadOnlyList<ApprovalDelegationOnBehalfResponse>> OnBehalfAsync(int callerUserId, CancellationToken ct = default);
 
-    /// <summary>"Delegate" and "delegator" names of the latest on-behalf decision of a record, or null.</summary>
-    Task<(string DelegateName, string DelegatorName)?> LatestUseAsync(string source, int recordKey, CancellationToken ct = default);
+    /// <summary>Every on-behalf decision of one record, for the people who may see its history.</summary>
+    Task<IReadOnlyList<ApprovalDelegationRecordUseResponse>> UsesAsync(int callerUserId, string source, int recordKey,
+        CancellationToken ct = default);
 
     Task<ApprovalDelegationListResponse> ListAsync(int callerUserId, CancellationToken ct = default);
     Task<IReadOnlyList<ApprovalDelegationPersonResponse>> CandidatesAsync(int callerUserId, int? delegatorUserId, CancellationToken ct = default);
@@ -54,156 +51,152 @@ public sealed class ApprovalDelegationService(
     IAuditLogger audit,
     ILogger<ApprovalDelegationService> logger) : IApprovalDelegationService
 {
-    public const string ManagePermission = "work.approval-delegations.manage";
     public const string CreatedTemplate = "approval-delegation.created";
     public const string RevokedTemplate = "approval-delegation.revoked";
 
-    /// <summary>
-    /// Sources a delegate can decide. Design tasks and design reviews are decided on the design pages,
-    /// which do not go through <see cref="DecideAsync{T}"/> yet, so they are left out.
-    /// </summary>
-    public static readonly IReadOnlyList<string> DelegableSources =
-    [
-        PendingApprovalSources.Quote,
-        PendingApprovalSources.ContractReview,
-        PendingApprovalSources.ContractAppendix,
-        PendingApprovalSources.TenderStage,
-        PendingApprovalSources.InputPriceOffer,
-        PendingApprovalSources.FinanceReview,
-        PendingApprovalSources.WorkPackageBoq,
-        PendingApprovalSources.TaskConfirmation,
-        PendingApprovalSources.BoqRevision,
-        PendingApprovalSources.MaterialRequest,
-        PendingApprovalSources.VariationOrderCheck,
-        PendingApprovalSources.VariationOrder,
-        PendingApprovalSources.CmSchedule,
-        PendingApprovalSources.ProjectSchedule,
-    ];
+    /// <summary>The newest delegations the list returns; <see cref="ApprovalDelegationListResponse.HasMore"/> says when more exist.</summary>
+    public const int ListLimit = 500;
 
-    public static bool Covers(string? sources, string source) =>
-        DelegableSources.Contains(source) && (sources is null || SplitSources(sources).Contains(source));
-
-    private static IReadOnlyList<string> SplitSources(string? sources) =>
-        sources is null ? DelegableSources : sources.Split(',', StringSplitOptions.RemoveEmptyEntries);
-
-    /// <summary>Two scopes share a source (null is every source).</summary>
-    public static bool ScopesOverlap(string? left, string? right) =>
-        SplitSources(left).Intersect(SplitSources(right)).Any();
-
-    /// <summary>Status of a delegation on <paramref name="today"/>.</summary>
-    public static string StatusOf(DateOnly start, DateOnly end, DateTime? revokedAt, DateOnly today) =>
-        revokedAt is not null ? "Revoked" : today < start ? "Upcoming" : today > end ? "Ended" : "Active";
-
-    /// <summary>
-    /// The delegations <paramref name="delegateUserId"/> holds on <paramref name="today"/>: not revoked, in
-    /// range, and both people still active. Static so the access and pending-list paths share one query.
-    /// </summary>
-    public static async Task<List<ActiveApprovalDelegation>> ActiveForDelegateAsync(
-        AppDbContext db, int delegateUserId, DateOnly today, CancellationToken ct) =>
-        await db.ApprovalDelegations.AsNoTracking()
-            .Where(item => item.DelegateUserId == delegateUserId && item.RevokedAt == null
-                && item.StartDate <= today && item.EndDate >= today
-                && item.DelegatorUser.IsActive && item.DelegateUser.IsActive)
-            .OrderBy(item => item.Id)
-            .Select(item => new ActiveApprovalDelegation(item.Id, item.DelegatorUserId,
-                item.DelegatorUser.FullName ?? item.DelegatorUser.Email, item.Sources))
-            .ToListAsync(ct);
-
-    public async Task<IReadOnlyList<int>> ActingForAsync(int userId, DateOnly date, string source, CancellationToken ct = default) =>
-        (await ActiveForDelegateAsync(db, userId, date, ct))
-            .Where(item => item.Covers(source)).Select(item => item.DelegatorUserId).Distinct().ToList();
+    private const string LockResource = "approval-delegations";
 
     public async Task<T> DecideAsync<T>(int callerUserId, string source, int recordKey, string action,
         Func<int, Task<T>> decide, CancellationToken ct = default)
     {
-        var delegation = await FindDelegationAsync(callerUserId, source, recordKey, ct);
-        if (delegation is null) return await decide(callerUserId);
+        var onBehalf = await FindAsync(callerUserId, source, recordKey, ct);
+        if (onBehalf is null) return await decide(callerUserId);
 
+        var item = onBehalf.Entry.Item;
         var use = new ApprovalDelegationUse
         {
-            ApprovalDelegationId = delegation.Id,
+            ApprovalDelegationId = onBehalf.Delegation.Id,
             Source = source,
             RecordId = recordKey,
             Action = action,
             DecidedAt = DateTime.UtcNow,
+            RecordCode = Clip(item.Code, 100),
+            RecordTitle = Clip(item.Title, 300),
+            LinkUrl = Clip(onBehalf.Entry.OnBehalfLinkUrl ?? item.LinkUrl, 300),
         };
+        // Added before the decision so the decision's own save stores it, in the same transaction.
         db.ApprovalDelegationUses.Add(use);
         T result;
-        bool saved;
         try
         {
-            result = await decide(delegation.DelegatorUserId);
+            result = await decide(onBehalf.Delegation.DelegatorUserId);
         }
-        finally
+        catch
         {
-            // Saved only by the decision's own save; a refused or no-op decision leaves no use behind.
-            saved = db.Entry(use).State == EntityState.Unchanged;
-            if (!saved) db.Entry(use).State = EntityState.Detached;
+            Forget(use);
+            throw;
         }
 
-        if (!saved) return result;
+        if (result is null)
+        {
+            Forget(use);
+            return result;
+        }
+        if (db.Entry(use).State == EntityState.Added)
+        {
+            // Every decide path saves through the change tracker today; one that does not must still leave the record.
+            logger.LogWarning("Decision {Source} {RecordId} did not save its on-behalf record; saving it now", source, recordKey);
+            await db.SaveChangesAsync(ct);
+        }
         audit.Log(new AuditEvent
         {
             Action = "approval-delegation.decide",
             ResourceType = source,
-            ResourceId = recordKey.ToString(System.Globalization.CultureInfo.InvariantCulture),
-            Message = $"User #{callerUserId} decided {source} #{recordKey} ({action}) on behalf of user #{delegation.DelegatorUserId}.",
-            Metadata = new { delegationId = delegation.Id, delegateUserId = callerUserId, delegatorUserId = delegation.DelegatorUserId, action },
+            ResourceId = recordKey.ToString(CultureInfo.InvariantCulture),
+            Message = $"User #{callerUserId} decided {source} #{recordKey} ({action}) on behalf of user #{onBehalf.Delegation.DelegatorUserId}.",
+            Metadata = new { delegationId = onBehalf.Delegation.Id, delegateUserId = callerUserId, delegatorUserId = onBehalf.Delegation.DelegatorUserId, action },
         });
         return result;
     }
 
-    public async Task<string?> OnBehalfOfNameAsync(int callerUserId, string source, int recordKey, CancellationToken ct = default) =>
-        (await FindDelegationAsync(callerUserId, source, recordKey, ct))?.DelegatorName;
+    /// <summary>A decision that failed or found nothing leaves no on-behalf record.</summary>
+    private void Forget(ApprovalDelegationUse use)
+    {
+        var entry = db.Entry(use);
+        if (entry.State == EntityState.Added)
+        {
+            entry.State = EntityState.Detached;
+            return;
+        }
+        // Saved by a save inside the failed decision. Each decide path saves the decision last, in one
+        // transaction with this record, so a rollback removed both; only a path that saves and then fails
+        // without a transaction would leave it.
+        logger.LogWarning("On-behalf record {UseId} was saved by a decision that then failed ({Source} {RecordId}); check it",
+            use.Id, use.Source, use.RecordId);
+        entry.State = EntityState.Detached;
+    }
 
     /// <summary>
     /// The delegation through which the caller decides the record, or null when they decide it themselves
     /// or cannot decide it. A delegate who is one of the record's authors cannot decide it either.
     /// </summary>
-    private async Task<ActiveApprovalDelegation?> FindDelegationAsync(int callerUserId, string source, int recordKey, CancellationToken ct)
+    private async Task<PendingApprovalService.OnBehalfEntry?> FindAsync(int callerUserId, string source, int recordKey, CancellationToken ct)
     {
-        if (!DelegableSources.Contains(source)) return null;
-        var today = await DisplaySettings.TodayAsync(db, ct);
-        var delegations = (await ActiveForDelegateAsync(db, callerUserId, today, ct)).Where(item => item.Covers(source)).ToList();
-        if (delegations.Count == 0) return null;
-        if ((await pending.WaitingForAsync(callerUserId, source, ct)).Any(entry => entry.Key == recordKey)) return null;
-        foreach (var delegation in delegations)
-            if ((await pending.WaitingForAsync(delegation.DelegatorUserId, source, ct))
-                .Any(entry => entry.Key == recordKey && !entry.IsAuthor(callerUserId)))
-                return delegation;
-        return null;
+        if (!ApprovalDelegationRules.DelegableSources.Contains(source)) return null;
+        return (await pending.OnBehalfAsync(callerUserId, [source], null, ct))
+            .FirstOrDefault(item => item.Entry.Key == recordKey);
     }
 
-    public async Task<(string DelegateName, string DelegatorName)?> LatestUseAsync(string source, int recordKey, CancellationToken ct = default)
-    {
-        var use = await db.ApprovalDelegationUses.AsNoTracking()
-            .Where(item => item.Source == source && item.RecordId == recordKey)
-            .OrderByDescending(item => item.Id)
-            .Select(item => new
+    public async Task<IReadOnlyList<ApprovalDelegationOnBehalfResponse>> OnBehalfAsync(int callerUserId, CancellationToken ct = default) =>
+        (await pending.OnBehalfAsync(callerUserId, null, null, ct))
+            .Select(item => new ApprovalDelegationOnBehalfResponse
             {
-                DelegateName = item.ApprovalDelegation.DelegateUser.FullName ?? item.ApprovalDelegation.DelegateUser.Email,
-                DelegatorName = item.ApprovalDelegation.DelegatorUser.FullName ?? item.ApprovalDelegation.DelegatorUser.Email,
+                Source = item.Entry.Item.Source,
+                RecordId = item.Entry.Key,
+                DelegatorUserId = item.Delegation.DelegatorUserId,
+                DelegatorName = item.Delegation.DelegatorName,
             })
-            .FirstOrDefaultAsync(ct);
-        return use is null ? null : (use.DelegateName, use.DelegatorName);
+            .ToList();
+
+    public async Task<IReadOnlyList<ApprovalDelegationRecordUseResponse>> UsesAsync(int callerUserId, string source, int recordKey,
+        CancellationToken ct = default)
+    {
+        if (ApprovalDelegationRules.ViewPermissionOf(source) is not { } viewPermission) return [];
+        var uses = await db.ApprovalDelegationUses.AsNoTracking()
+            .Where(use => use.Source == source && use.RecordId == recordKey)
+            .OrderBy(use => use.Id)
+            .Select(use => new
+            {
+                use.ApprovalDelegation.DelegateUserId,
+                use.ApprovalDelegation.DelegatorUserId,
+                Response = new ApprovalDelegationRecordUseResponse
+                {
+                    Action = use.Action,
+                    DecidedAt = use.DecidedAt,
+                    DelegateName = use.ApprovalDelegation.DelegateUser.FullName ?? use.ApprovalDelegation.DelegateUser.Email,
+                    DelegatorName = use.ApprovalDelegation.DelegatorUser.FullName ?? use.ApprovalDelegation.DelegatorUser.Email,
+                },
+            })
+            .ToListAsync(ct);
+        if (uses.Count == 0) return [];
+        // The record's own view right shows its history; the two people of a delegation always see their own uses.
+        var seesRecord = await permissions.HasAsync(callerUserId, viewPermission, ct);
+        return uses.Where(use => seesRecord || use.DelegateUserId == callerUserId || use.DelegatorUserId == callerUserId)
+            .Select(use => use.Response).ToList();
     }
 
     public async Task<ApprovalDelegationListResponse> ListAsync(int callerUserId, CancellationToken ct = default)
     {
         var today = await DisplaySettings.TodayAsync(db, ct);
-        var manageAll = await permissions.HasAsync(callerUserId, ManagePermission, ct);
+        var manageAll = await IsAdministratorAsync(callerUserId, ct);
         var query = db.ApprovalDelegations.AsNoTracking();
         if (!manageAll)
             query = query.Where(item => item.DelegatorUserId == callerUserId || item.DelegateUserId == callerUserId);
         var rows = await Project(query.OrderByDescending(item => item.StartDate).ThenByDescending(item => item.Id))
-            .Take(500).ToListAsync(ct);
+            .Take(ListLimit + 1).ToListAsync(ct);
+        var hasMore = rows.Count > ListLimit;
+        if (hasMore) rows.RemoveAt(ListLimit);
         foreach (var row in rows) Finish(row, callerUserId, manageAll, today);
         return new ApprovalDelegationListResponse
         {
             Today = today,
             CanManageAll = manageAll,
-            Sources = DelegableSources.ToList(),
+            Sources = ApprovalDelegationRules.DelegableSources.ToList(),
             Items = rows,
+            HasMore = hasMore,
         };
     }
 
@@ -215,6 +208,7 @@ public sealed class ApprovalDelegationService(
             .Select(user => new { user.RoleEntityId, user.DepartmentRoleGroupId, ByDepartment = user.RoleEntity != null && user.RoleEntity.GrantsByDepartment })
             .SingleOrDefaultAsync(ct);
         if (delegator?.RoleEntityId is null) return [];
+        if (delegator.ByDepartment && delegator.DepartmentRoleGroupId is null) throw DepartmentMissing();
         return await db.Users.AsNoTracking()
             .Where(user => user.IsActive && user.Id != delegatorId && user.RoleEntityId == delegator.RoleEntityId
                 && (!delegator.ByDepartment || user.DepartmentRoleGroupId == delegator.DepartmentRoleGroupId))
@@ -225,9 +219,7 @@ public sealed class ApprovalDelegationService(
 
     public async Task<IReadOnlyList<ApprovalDelegationPersonResponse>> DelegatorsAsync(int callerUserId, CancellationToken ct = default)
     {
-        if (!await permissions.HasAsync(callerUserId, ManagePermission, ct))
-            throw new ApprovalDelegationException("DELEGATION_NOT_ALLOWED",
-                "Chỉ quản trị viên được tạo ủy quyền cho người khác.", forbidden: true);
+        if (!await IsAdministratorAsync(callerUserId, ct)) throw NotAdministrator();
         return await db.Users.AsNoTracking()
             .Where(user => user.IsActive && user.RoleEntityId != null && !user.RoleEntity!.IsSystem)
             .OrderBy(user => user.FullName ?? user.Email)
@@ -257,6 +249,7 @@ public sealed class ApprovalDelegationService(
         if (delegate_ is null || !delegate_.IsActive || delegate_.Id == delegator.Id)
             throw new ApprovalDelegationException("DELEGATION_DELEGATE_INVALID",
                 "Người nhận ủy quyền phải là một người khác đang hoạt động.");
+        if (delegator.ByDepartment && delegator.DepartmentRoleGroupId is null) throw DepartmentMissing();
         if (delegator.RoleEntityId is null || delegate_.RoleEntityId != delegator.RoleEntityId
             || delegator.ByDepartment && delegate_.DepartmentRoleGroupId != delegator.DepartmentRoleGroupId)
             throw new ApprovalDelegationException("DELEGATION_ROLE_MISMATCH",
@@ -269,29 +262,32 @@ public sealed class ApprovalDelegationService(
             throw new ApprovalDelegationException("DELEGATION_END_BEFORE_START", "Ngày kết thúc không được trước ngày bắt đầu.");
 
         var requested = request.Sources.Select(source => source.Trim()).Where(source => source.Length > 0).Distinct().ToList();
-        if (requested.Any(source => !DelegableSources.Contains(source)))
+        if (requested.Any(source => !ApprovalDelegationRules.DelegableSources.Contains(source)))
             throw new ApprovalDelegationException("DELEGATION_SCOPE_INVALID", "Phạm vi ủy quyền có loại phiếu không hỗ trợ.");
-        var sources = requested.Count == 0 || requested.Count == DelegableSources.Count
+        var sources = requested.Count == 0 || requested.Count == ApprovalDelegationRules.DelegableSources.Count
             ? null
-            : string.Join(',', DelegableSources.Where(requested.Contains));
+            : string.Join(',', ApprovalDelegationRules.DelegableSources.Where(requested.Contains));
 
         var reason = request.Reason?.Trim();
         if (string.IsNullOrEmpty(reason))
             throw new ApprovalDelegationException("DELEGATION_REASON_REQUIRED", "Hãy ghi lý do ủy quyền, ví dụ: Nghỉ phép.");
 
-        // Overlapping delegations of one person with a shared source would leave two deciders for one record.
+        // The overlap and chain checks read other delegations; one lock keeps two creates from both passing them.
+        await using var transaction = await LockAsync(ct);
         var overlapping = await db.ApprovalDelegations.AsNoTracking()
             .Where(item => item.RevokedAt == null && item.StartDate <= request.EndDate && item.EndDate >= request.StartDate
                 && (item.DelegatorUserId == delegatorId || item.DelegatorUserId == delegate_.Id || item.DelegateUserId == delegatorId))
             .Select(item => new { item.DelegatorUserId, item.DelegateUserId, item.Sources })
             .ToListAsync(ct);
-        if (overlapping.Any(item => item.DelegatorUserId == delegatorId && ScopesOverlap(item.Sources, sources)))
+        // Two delegations of one person for one kind of approval on one day would leave two deciders for a record.
+        if (overlapping.Any(item => item.DelegatorUserId == delegatorId && ApprovalDelegationRules.ScopesOverlap(item.Sources, sources)))
             throw new ApprovalDelegationException("DELEGATION_OVERLAP",
                 "Người này đã có ủy quyền khác trùng thời gian và loại phiếu. Hãy thu hồi ủy quyền cũ hoặc chọn ngày khác.");
-        // No chains: the delegate is not away themselves, and a delegate does not pass the rights on.
-        if (overlapping.Any(item => item.DelegatorUserId == delegate_.Id || item.DelegateUserId == delegatorId))
+        // No chains for the same kind of approval: the delegate is not handing it on, and the delegator is not deciding it for someone else.
+        if (overlapping.Any(item => (item.DelegatorUserId == delegate_.Id || item.DelegateUserId == delegatorId)
+                && ApprovalDelegationRules.ScopesOverlap(item.Sources, sources)))
             throw new ApprovalDelegationException("DELEGATION_REDELEGATION",
-                "Không ủy quyền tiếp: người nhận đang ủy quyền cho người khác, hoặc người ủy quyền đang duyệt thay người khác trong khoảng ngày này.");
+                "Không ủy quyền tiếp: người nhận đang ủy quyền cho người khác, hoặc người ủy quyền đang duyệt thay người khác, cùng loại phiếu trong khoảng ngày này.");
 
         var entity = new ApprovalDelegation
         {
@@ -306,11 +302,12 @@ public sealed class ApprovalDelegationService(
         };
         db.ApprovalDelegations.Add(entity);
         await db.SaveChangesAsync(ct);
+        if (transaction is not null) await transaction.CommitAsync(ct);
         audit.Log(new AuditEvent
         {
             Action = "approval-delegation.create",
             ResourceType = "ApprovalDelegation",
-            ResourceId = entity.Id.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            ResourceId = entity.Id.ToString(CultureInfo.InvariantCulture),
             Message = $"User #{delegatorId} delegated approvals to user #{delegate_.Id} from {entity.StartDate:yyyy-MM-dd} to {entity.EndDate:yyyy-MM-dd}.",
             Metadata = new { createdByUserId = callerUserId, sources },
         });
@@ -320,47 +317,92 @@ public sealed class ApprovalDelegationService(
 
     public async Task<ApprovalDelegationResponse?> RevokeAsync(int callerUserId, int id, CancellationToken ct = default)
     {
+        var manageAll = await IsAdministratorAsync(callerUserId, ct);
+        var today = await DisplaySettings.TodayAsync(db, ct);
+        // The same lock as create, so two people revoking at once revoke it once.
+        await using var transaction = await LockAsync(ct);
         var entity = await db.ApprovalDelegations.Include(item => item.DelegatorUser)
             .SingleOrDefaultAsync(item => item.Id == id, ct);
         if (entity is null) return null;
-        var manageAll = await permissions.HasAsync(callerUserId, ManagePermission, ct);
         if (entity.DelegatorUserId != callerUserId && !manageAll)
         {
             if (entity.DelegateUserId != callerUserId) return null;
             throw new ApprovalDelegationException("DELEGATION_NOT_ALLOWED",
                 "Chỉ người ủy quyền hoặc quản trị viên được thu hồi ủy quyền.", forbidden: true);
         }
-        var today = await DisplaySettings.TodayAsync(db, ct);
         if (entity.RevokedAt is not null || entity.EndDate < today)
             throw new ApprovalDelegationException("DELEGATION_NOT_REVOCABLE", "Ủy quyền này đã thu hồi hoặc đã hết hạn.");
         entity.RevokedAt = DateTime.UtcNow;
         entity.RevokedByUserId = callerUserId;
         await db.SaveChangesAsync(ct);
+        if (transaction is not null) await transaction.CommitAsync(ct);
         audit.Log(new AuditEvent
         {
             Action = "approval-delegation.revoke",
             ResourceType = "ApprovalDelegation",
-            ResourceId = entity.Id.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            ResourceId = entity.Id.ToString(CultureInfo.InvariantCulture),
             Message = $"User #{callerUserId} revoked approval delegation #{entity.Id}.",
         });
         await NotifyDelegateAsync(entity, entity.DelegatorUser.FullName ?? entity.DelegatorUser.Email, RevokedTemplate, ct);
         return await GetAsync(entity.Id, callerUserId, today, ct);
     }
 
+    /// <summary>
+    /// One application lock for every change of delegations, held until the transaction ends. Changes are
+    /// rare, and the overlap and chain rules span several people, so a finer lock would not help.
+    /// </summary>
+    private async Task<IDbContextTransaction?> LockAsync(CancellationToken ct)
+    {
+        if (!db.Database.IsRelational()) return null;
+        var transaction = await db.Database.BeginTransactionAsync(ct);
+        try
+        {
+            if (db.Database.IsSqlServer())
+            {
+                var result = new SqlParameter("@lockResult", SqlDbType.Int) { Direction = ParameterDirection.Output };
+                await db.Database.ExecuteSqlInterpolatedAsync($"""
+                    EXEC {result} = sys.sp_getapplock
+                        @Resource = {LockResource}, @LockMode = 'Exclusive',
+                        @LockOwner = 'Transaction', @LockTimeout = 15000;
+                    """, ct);
+                if ((int)result.Value < 0)
+                    throw new ApprovalDelegationException("DELEGATION_BUSY",
+                        "Đang có người khác thay đổi ủy quyền. Hãy thử lại sau ít giây.");
+            }
+            return transaction;
+        }
+        catch
+        {
+            await transaction.DisposeAsync();
+            throw;
+        }
+    }
+
     /// <summary>The caller themselves, or the named person when the caller is an administrator.</summary>
     private async Task<int> DelegatorIdAsync(int callerUserId, int? delegatorUserId, CancellationToken ct)
     {
         if (delegatorUserId is null || delegatorUserId == callerUserId) return callerUserId;
-        if (!await permissions.HasAsync(callerUserId, ManagePermission, ct))
-            throw new ApprovalDelegationException("DELEGATION_NOT_ALLOWED",
-                "Chỉ quản trị viên được tạo ủy quyền cho người khác.", forbidden: true);
+        if (!await IsAdministratorAsync(callerUserId, ct)) throw NotAdministrator();
         return delegatorUserId.Value;
     }
+
+    /// <summary>ADMIN or SUPER_ADMIN, the people who manage everyone's delegations (Bộ quy trình NICON: thu hồi bởi người ủy quyền hoặc ADMIN).</summary>
+    private Task<bool> IsAdministratorAsync(int userId, CancellationToken ct) =>
+        db.Users.AsNoTracking().AnyAsync(user => user.Id == userId && user.IsActive && (
+            user.RoleEntity != null && user.RoleEntity.IsSystem && user.RoleEntity.IsActive
+                && (user.RoleEntity.Code == RbacRoleCodes.Admin || user.RoleEntity.Code == RbacRoleCodes.SuperAdmin)
+            || user.Role == UserRole.ADMIN || user.Role == UserRole.SUPER_ADMIN), ct);
+
+    private static ApprovalDelegationException NotAdministrator() => new("DELEGATION_NOT_ALLOWED",
+        "Chỉ quản trị viên được tạo ủy quyền cho người khác.", forbidden: true);
+
+    private static ApprovalDelegationException DepartmentMissing() => new("DELEGATION_DEPARTMENT_MISSING",
+        "Người ủy quyền là Trưởng bộ phận nhưng chưa được gán phòng. Nhờ quản trị viên gán phòng trong trang Người dùng trước.");
 
     private async Task<ApprovalDelegationResponse> GetAsync(int id, int callerUserId, DateOnly today, CancellationToken ct)
     {
         var row = await Project(db.ApprovalDelegations.AsNoTracking().Where(item => item.Id == id)).SingleAsync(ct);
-        Finish(row, callerUserId, await permissions.HasAsync(callerUserId, ManagePermission, ct), today);
+        Finish(row, callerUserId, await IsAdministratorAsync(callerUserId, ct), today);
         return row;
     }
 
@@ -384,6 +426,9 @@ public sealed class ApprovalDelegationService(
             {
                 Source = use.Source,
                 RecordId = use.RecordId,
+                RecordCode = use.RecordCode,
+                RecordTitle = use.RecordTitle,
+                LinkUrl = use.LinkUrl,
                 Action = use.Action,
                 DecidedAt = use.DecidedAt,
             }).ToList(),
@@ -393,9 +438,13 @@ public sealed class ApprovalDelegationService(
     {
         // The projection carries the stored comma list as one item; split it here, outside SQL.
         row.Sources = row.Sources.SelectMany(value => value.Split(',', StringSplitOptions.RemoveEmptyEntries)).ToList();
-        row.Status = StatusOf(row.StartDate, row.EndDate, row.RevokedAt, today);
-        row.CanRevoke = row.Status is "Upcoming" or "Active" && (row.DelegatorUserId == callerUserId || manageAll);
+        row.Status = ApprovalDelegationRules.StatusOf(row.StartDate, row.EndDate, row.RevokedAt, today);
+        row.CanRevoke = row.Status is ApprovalDelegationStatuses.Upcoming or ApprovalDelegationStatuses.Active
+            && (row.DelegatorUserId == callerUserId || manageAll);
     }
+
+    private static string? Clip(string? value, int length) =>
+        string.IsNullOrEmpty(value) ? null : value.Length <= length ? value : value[..length];
 
     private async Task NotifyDelegateAsync(ApprovalDelegation entity, string delegatorName, string template, CancellationToken ct)
     {
@@ -404,8 +453,8 @@ public sealed class ApprovalDelegationService(
             await notifications.NotifyFromTemplateAsync(entity.DelegateUserId, template, new Dictionary<string, string>
             {
                 ["delegatorName"] = delegatorName,
-                ["startDate"] = entity.StartDate.ToString("dd/MM/yyyy", System.Globalization.CultureInfo.InvariantCulture),
-                ["endDate"] = entity.EndDate.ToString("dd/MM/yyyy", System.Globalization.CultureInfo.InvariantCulture),
+                ["startDate"] = entity.StartDate.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture),
+                ["endDate"] = entity.EndDate.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture),
             }, "ApprovalDelegation", entity.Id, "/admin/approval-delegations");
         }
         catch (Exception exception)

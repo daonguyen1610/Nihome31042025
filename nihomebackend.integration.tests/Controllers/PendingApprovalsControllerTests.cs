@@ -18,8 +18,9 @@ public sealed class PendingApprovalsControllerTests(NihomeWebApplicationFactory 
 
     private static readonly System.Text.Json.JsonSerializerOptions JsonOptions = new(System.Text.Json.JsonSerializerDefaults.Web);
 
-    /// <summary>A waiting record and the people around it.</summary>
-    private sealed record Waiting(string Source, int RecordId, string ApproverRole, string AuthorRole, Func<Task> Decide);
+    /// <summary>A waiting record, the people around it, and the request that decides it.</summary>
+    private sealed record Waiting(string Source, int RecordId, string ApproverRole, string AuthorRole, string DecideUrl, object DecideBody,
+        string? DecideRole = null);
 
     private async Task<HttpResponseMessage> SendAsync(string role, HttpMethod method, string url, object? body = null)
     {
@@ -77,7 +78,7 @@ public sealed class PendingApprovalsControllerTests(NihomeWebApplicationFactory 
         (await SeesAsync(waiting.AuthorRole, waiting)).Should().BeFalse("the author never decides their own record");
         (await SeesAsync(Unrelated, waiting)).Should().BeFalse("a person outside the flow has nothing to decide");
 
-        await waiting.Decide();
+        await DecideAsync(waiting.DecideRole ?? waiting.ApproverRole, waiting.DecideUrl, waiting.DecideBody);
 
         (await SeesAsync(waiting.ApproverRole, waiting)).Should().BeFalse("a decided record is no longer waiting");
     }
@@ -145,6 +146,179 @@ public sealed class PendingApprovalsControllerTests(NihomeWebApplicationFactory 
         await db.SaveChangesAsync();
     });
 
+    public static TheoryData<string> DelegableSources()
+    {
+        var data = new TheoryData<string>();
+        foreach (var source in ApprovalDelegationRules.DelegableSources) data.Add(source);
+        return data;
+    }
+
+    /// <summary>
+    /// Ủy quyền duyệt for every delegable source: a colleague of the approver's role (and department) sees the
+    /// record in Chờ tôi duyệt as the away approver's, opens it, decides it through the real endpoint, and the
+    /// decision leaves a "duyệt thay" record. Contract appendices and the CM check of a variation order go to every
+    /// holder of the right, so a colleague of the same role decides them as themselves.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(DelegableSources))]
+    public async Task ADelegateOfTheSameRole_DecidesItForTheAwayApprover_AndLeavesADuyetThayRecord(string source)
+    {
+        var waiting = await SeedAsync(source);
+        var (delegatorId, standIn) = await StandInAsync(waiting.ApproverRole);
+        var delegationId = await DelegateAsync(delegatorId, standIn.Id, sources: null);
+        try
+        {
+            await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsync(c, standIn.Phone, TestDataSeeder.DefaultPassword));
+            var item = (await CurrentListAsync()).SingleOrDefault(entry => entry.Source == source && entry.Id == waiting.RecordId);
+            item.Should().NotBeNull("the delegate sees what waits for the away approver");
+            var decidesAsThemselves = source is PendingApprovalSources.ContractAppendix or PendingApprovalSources.VariationOrderCheck;
+            if (decidesAsThemselves)
+                item!.OnBehalfOfUserName.Should().BeNull();
+            else
+            {
+                item!.OnBehalfOfUserName.Should().NotBeNullOrEmpty();
+                using var onBehalf = await SendCurrentAsync(HttpMethod.Get, "/api/approval-delegations/on-behalf");
+                onBehalf.StatusCode.Should().Be(HttpStatusCode.OK);
+                (await onBehalf.Content.ReadAsStringAsync()).Should().Contain($"\"source\":\"{source}\"");
+            }
+
+            using (var page = await SendCurrentAsync(HttpMethod.Get, ViewUrlOf(waiting.DecideUrl)))
+                page.StatusCode.Should().Be(HttpStatusCode.OK, "the delegate opens the record before deciding it");
+
+            using (var decided = await SendCurrentAsync(HttpMethod.Post, waiting.DecideUrl, waiting.DecideBody))
+                decided.StatusCode.Should().BeOneOf([HttpStatusCode.OK, HttpStatusCode.NoContent], await decided.Content.ReadAsStringAsync());
+
+            var uses = await WithDbAsync(db => db.ApprovalDelegationUses.AsNoTracking()
+                .Where(use => use.ApprovalDelegationId == delegationId).ToListAsync());
+            if (decidesAsThemselves)
+                uses.Should().BeEmpty("a person who may decide it themselves does not use the delegation");
+            else
+            {
+                var use = uses.Should().ContainSingle().Subject;
+                use.Source.Should().Be(source);
+                use.Action.Should().Be(source is PendingApprovalSources.TenderStage or PendingApprovalSources.TaskConfirmation
+                    ? ApprovalDelegationActions.Return : ApprovalDelegationActions.Reject);
+                use.RecordCode.Should().NotBeNullOrEmpty();
+                use.LinkUrl.Should().StartWith("/admin/");
+            }
+            (await CurrentListAsync()).Should().NotContain(entry => entry.Source == source && entry.Id == waiting.RecordId);
+        }
+        finally
+        {
+            await RevokeAsync(delegationId);
+        }
+    }
+
+    /// <summary>A delegation for other kinds of approval does not reach this one, in the list or at the endpoint.</summary>
+    [Theory]
+    [InlineData(PendingApprovalSources.MaterialRequest)]
+    [InlineData(PendingApprovalSources.DesignTask)]
+    [InlineData(PendingApprovalSources.Quote)]
+    public async Task ADelegateOutsideTheScope_NeitherSeesNorDecidesIt(string source)
+    {
+        var waiting = await SeedAsync(source);
+        var (delegatorId, standIn) = await StandInAsync(waiting.ApproverRole);
+        var delegationId = await DelegateAsync(delegatorId, standIn.Id, sources: PendingApprovalSources.ContractReview);
+        try
+        {
+            await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsync(c, standIn.Phone, TestDataSeeder.DefaultPassword));
+            (await CurrentListAsync()).Should().NotContain(entry => entry.Source == source && entry.Id == waiting.RecordId);
+            using (var refused = await SendCurrentAsync(HttpMethod.Post, waiting.DecideUrl, waiting.DecideBody))
+                refused.IsSuccessStatusCode.Should().BeFalse(await refused.Content.ReadAsStringAsync());
+            (await SeesAsync(waiting.ApproverRole, waiting)).Should().BeTrue("the record still waits for its approver");
+            (await WithDbAsync(db => db.ApprovalDelegationUses.CountAsync(use => use.ApprovalDelegationId == delegationId))).Should().Be(0);
+        }
+        finally
+        {
+            await RevokeAsync(delegationId);
+        }
+    }
+
+    private sealed record StandIn(int Id, string Phone);
+
+    /// <summary>The read endpoint of the page a decide endpoint belongs to.</summary>
+    private static string ViewUrlOf(string decideUrl)
+    {
+        foreach (var pattern in new[]
+        {
+            @"^/api/work-packages/\d+",
+            @"^/api/operational-projects/\d+/(construction/schedule|master-schedule|design-schedule)",
+            @"^/api/operational-projects/\d+/(procurement/boq-revisions|procurement/material-requests|construction/variation-orders)/\d+",
+            @"^/api/(quotes|contracts|tenders)/\d+",
+        })
+        {
+            var match = System.Text.RegularExpressions.Regex.Match(decideUrl, pattern);
+            if (match.Success) return match.Value;
+        }
+        throw new ArgumentOutOfRangeException(nameof(decideUrl), decideUrl, null);
+    }
+
+    /// <summary>The seeded holder of the role, and a new colleague with the same role and department.</summary>
+    private Task<(int DelegatorId, StandIn StandIn)> StandInAsync(string roleReference) => WithDbAsync(async db =>
+    {
+        var delegatorId = await PendingApprovalFixture.UserIdAsync(db, roleReference);
+        var delegator = await db.Users.AsNoTracking().SingleAsync(user => user.Id == delegatorId);
+        var phone = "08" + Random.Shared.Next(10_000_000, 99_999_999).ToString(System.Globalization.CultureInfo.InvariantCulture);
+        var user = new ApplicationUser
+        {
+            PhoneNumber = phone,
+            FullName = "Người duyệt thay " + roleReference,
+            Email = $"standin.{Guid.NewGuid():N}@nihome.test",
+            Role = delegator.Role,
+            RoleEntityId = delegator.RoleEntityId,
+            DepartmentRoleGroupId = delegator.DepartmentRoleGroupId,
+            IsActive = true,
+        };
+        user.PasswordHash = new PasswordService().Hash(user, TestDataSeeder.DefaultPassword);
+        db.Users.Add(user);
+        await db.SaveChangesAsync();
+        return (delegatorId, new StandIn(user.Id, phone));
+    });
+
+    /// <summary>A delegation running today, written directly so the test is about deciding, not creating.</summary>
+    private Task<int> DelegateAsync(int delegatorId, int delegateId, string? sources) => WithDbAsync(async db =>
+    {
+        var today = await DisplaySettings.TodayAsync(db, CancellationToken.None);
+        var delegation = new ApprovalDelegation
+        {
+            DelegatorUserId = delegatorId,
+            DelegateUserId = delegateId,
+            StartDate = today,
+            EndDate = today,
+            Sources = sources,
+            Reason = "Nghỉ phép",
+            CreatedByUserId = delegatorId,
+            CreatedAt = DateTime.UtcNow,
+        };
+        db.ApprovalDelegations.Add(delegation);
+        await db.SaveChangesAsync();
+        return delegation.Id;
+    });
+
+    /// <summary>Ends the delegation so the other tests of this class see the seeded approver alone.</summary>
+    private Task RevokeAsync(int delegationId) => WithDbAsync(async db =>
+    {
+        var delegation = await db.ApprovalDelegations.SingleAsync(item => item.Id == delegationId);
+        delegation.RevokedAt = DateTime.UtcNow;
+        delegation.RevokedByUserId = delegation.DelegatorUserId;
+        await db.SaveChangesAsync();
+    });
+
+    private async Task<HttpResponseMessage> SendCurrentAsync(HttpMethod method, string url, object? body = null)
+    {
+        using var request = new HttpRequestMessage(method, url);
+        request.Headers.Add("Idempotency-Key", Guid.NewGuid().ToString("N"));
+        if (body is not null) request.Content = JsonContent.Create(body);
+        return await Client.SendAsync(request);
+    }
+
+    private async Task<List<PendingApprovalItemResponse>> CurrentListAsync()
+    {
+        using var response = await SendCurrentAsync(HttpMethod.Get, "/api/my-work/approvals");
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        return (await response.Content.ReadFromJsonAsync<PendingApprovalsResponse>(JsonOptions))!.Items;
+    }
+
     [Fact]
     public async Task TheListNeedsASignedInUser()
     {
@@ -185,9 +359,8 @@ public sealed class PendingApprovalsControllerTests(NihomeWebApplicationFactory 
             await db.SaveChangesAsync();
             return (quote.Id, Convert.ToBase64String(quote.RowVersion));
         });
-        return new(PendingApprovalSources.Quote, quoteId, "DEPT_HEAD:PROCUREMENT", "SALE", () =>
-            DecideAsync("DEPT_HEAD:PROCUREMENT", $"/api/quotes/{quoteId}/reject-internal",
-                new { rowVersion = version, note = "Đơn giá thép chưa khớp bảng giá cung ứng." }));
+        return new(PendingApprovalSources.Quote, quoteId, "DEPT_HEAD:PROCUREMENT", "SALE", $"/api/quotes/{quoteId}/reject-internal",
+            new { rowVersion = version, note = "Đơn giá thép chưa khớp bảng giá cung ứng." });
     }
 
     // ---- Contract review: the reviewer whose turn it is, never the sender or the owner ----
@@ -218,9 +391,8 @@ public sealed class PendingApprovalsControllerTests(NihomeWebApplicationFactory 
             await db.SaveChangesAsync();
             return (contract.Id, Convert.ToBase64String(contract.RowVersion));
         });
-        return new(PendingApprovalSources.ContractReview, contractId, "LEGAL_OFFICER", "SALE", () =>
-            DecideAsync("LEGAL_OFFICER", $"/api/contracts/{contractId}/review/reject",
-                new { rowVersion = version, note = "Điều khoản bảo hành chưa đúng mẫu." }));
+        return new(PendingApprovalSources.ContractReview, contractId, "LEGAL_OFFICER", "SALE", $"/api/contracts/{contractId}/review/reject",
+            new { rowVersion = version, note = "Điều khoản bảo hành chưa đúng mẫu." });
     }
 
     // ---- Tender stage: the person asked to approve finishing the stage, never the sender or the preparer ----
@@ -258,9 +430,8 @@ public sealed class PendingApprovalsControllerTests(NihomeWebApplicationFactory 
             await db.SaveChangesAsync();
             return (tender.Id, Convert.ToBase64String(tender.RowVersion));
         });
-        return new(PendingApprovalSources.TenderStage, tenderId, "DEPT_HEAD:CRM", "TENDER_QS", () =>
-            DecideAsync("DEPT_HEAD:CRM", $"/api/tenders/{tenderId}/stage-approval/return",
-                new { rowVersion = version, note = "Kế hoạch chưa phân công phòng Thiết kế." }));
+        return new(PendingApprovalSources.TenderStage, tenderId, "DEPT_HEAD:CRM", "TENDER_QS", $"/api/tenders/{tenderId}/stage-approval/return",
+            new { rowVersion = version, note = "Kế hoạch chưa phân công phòng Thiết kế." });
     }
 
     // ---- Contract appendix: holders of the contract approve right, never the sender ----
@@ -298,9 +469,8 @@ public sealed class PendingApprovalsControllerTests(NihomeWebApplicationFactory 
             await db.SaveChangesAsync();
             return (contract.Id, appendix.Id);
         });
-        return new(PendingApprovalSources.ContractAppendix, appendixId, "DEPT_HEAD:CRM", "SALE", () =>
-            DecideAsync("DEPT_HEAD:CRM", $"/api/contracts/{contractId}/appendices/{appendixId}/reject",
-                new { note = "Giá trị phụ lục chưa có biên bản xác nhận khối lượng." }));
+        return new(PendingApprovalSources.ContractAppendix, appendixId, "DEPT_HEAD:CRM", "SALE", $"/api/contracts/{contractId}/appendices/{appendixId}/reject",
+            new { note = "Giá trị phụ lục chưa có biên bản xác nhận khối lượng." });
     }
 
     [Fact]
@@ -324,6 +494,28 @@ public sealed class PendingApprovalsControllerTests(NihomeWebApplicationFactory 
 
         (await SeesAsync("BGD", waiting with { ApproverRole = "BGD" })).Should().BeTrue("BGĐ decides above limit B");
         (await SeesAsync("PM", waiting)).Should().BeFalse("the PM decides only within limit B");
+    }
+
+    [Fact]
+    public async Task AVariationOrderAboveLimitB_IsNotForThePmsDelegateEither()
+    {
+        var waiting = await VariationOrderAsync(VariationOrderStatus.Checked, requiresBoard: true);
+        var (delegatorId, standIn) = await StandInAsync("PM");
+        var delegationId = await DelegateAsync(delegatorId, standIn.Id, sources: null);
+        try
+        {
+            await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsync(c, standIn.Phone, TestDataSeeder.DefaultPassword));
+            (await CurrentListAsync()).Should().NotContain(entry => entry.Source == waiting.Source && entry.Id == waiting.RecordId,
+                "the delegate decides only what the PM decides: within limit B");
+            using (var refused = await SendCurrentAsync(HttpMethod.Post, waiting.DecideUrl, waiting.DecideBody))
+                refused.StatusCode.Should().Be(HttpStatusCode.NotFound);
+            (await WithDbAsync(db => db.VariationOrders.AsNoTracking().SingleAsync(order => order.Id == waiting.RecordId)))
+                .Status.Should().Be(VariationOrderStatus.Checked);
+        }
+        finally
+        {
+            await RevokeAsync(delegationId);
+        }
     }
 
     // ---- Material request and BOQ revision: the project's PM or BGĐ, never the person who made it ----
@@ -482,9 +674,8 @@ public sealed class PendingApprovalsControllerTests(NihomeWebApplicationFactory 
             await db.SaveChangesAsync();
             return (project.Id, revision.Id, Convert.ToBase64String(revision.RowVersion));
         });
-        return new(PendingApprovalSources.BoqRevision, revisionId, "PM", "PROCUREMENT", () =>
-            DecideAsync("PM", $"/api/operational-projects/{projectId}/procurement/boq-revisions/{revisionId}/decision",
-                new { approved = false, reason = "Thiếu đơn giá hạng mục móng.", rowVersion = version }));
+        return new(PendingApprovalSources.BoqRevision, revisionId, "PM", "PROCUREMENT", $"/api/operational-projects/{projectId}/procurement/boq-revisions/{revisionId}/decision",
+            new { approved = false, reason = "Thiếu đơn giá hạng mục móng.", rowVersion = version });
     }
 
     private async Task<Waiting> MaterialRequestAsync()
@@ -508,9 +699,8 @@ public sealed class PendingApprovalsControllerTests(NihomeWebApplicationFactory 
             await db.SaveChangesAsync();
             return (project.Id, request.Id, Convert.ToBase64String(request.RowVersion));
         });
-        return new(PendingApprovalSources.MaterialRequest, requestId, "PM", "SITE_COMMANDER", () =>
-            DecideAsync("PM", $"/api/operational-projects/{projectId}/procurement/material-requests/{requestId}/decision",
-                new { approved = false, reason = "Khối lượng vượt kế hoạch tuần.", rowVersion = version }));
+        return new(PendingApprovalSources.MaterialRequest, requestId, "PM", "SITE_COMMANDER", $"/api/operational-projects/{projectId}/procurement/material-requests/{requestId}/decision",
+            new { approved = false, reason = "Khối lượng vượt kế hoạch tuần.", rowVersion = version });
     }
 
     // ---- Variation order: Phòng CM checks it, then the PM (within limit B) or BGĐ (above it) approves ----
@@ -564,9 +754,8 @@ public sealed class PendingApprovalsControllerTests(NihomeWebApplicationFactory 
         var approver = checkStep ? "DEPT_HEAD:CONSTRUCTION" : requiresBoard ? "BGD" : "PM";
         var step = checkStep ? "cm-check" : "decision";
         return new(checkStep ? PendingApprovalSources.VariationOrderCheck : PendingApprovalSources.VariationOrder, orderId,
-            approver, "SITE_COMMANDER", () =>
-            DecideAsync(approver, $"/api/operational-projects/{projectId}/construction/variation-orders/{orderId}/{step}",
-                new { approved = false, reason = "Thiếu biên bản khảo sát địa chất.", rowVersion = version }));
+            approver, "SITE_COMMANDER", $"/api/operational-projects/{projectId}/construction/variation-orders/{orderId}/{step}",
+            new { approved = false, reason = "Thiếu biên bản khảo sát địa chất.", rowVersion = version });
     }
 
     // ---- Schedules: the PM named on the CM baseline, the approver named on the master schedule revision ----
@@ -591,9 +780,8 @@ public sealed class PendingApprovalsControllerTests(NihomeWebApplicationFactory 
             await db.SaveChangesAsync();
             return (project.Id, baseline.Id, Convert.ToBase64String(baseline.RowVersion));
         });
-        return new(PendingApprovalSources.CmSchedule, baselineId, "PM", "DEPT_HEAD:CONSTRUCTION", () =>
-            DecideAsync("PM", $"/api/operational-projects/{projectId}/construction/schedule/baselines/{baselineId}/decision",
-                new { rowVersion = version, approve = false, note = "Thiếu hạng mục hoàn thiện khu B." }));
+        return new(PendingApprovalSources.CmSchedule, baselineId, "PM", "DEPT_HEAD:CONSTRUCTION", $"/api/operational-projects/{projectId}/construction/schedule/baselines/{baselineId}/decision",
+            new { rowVersion = version, approve = false, note = "Thiếu hạng mục hoàn thiện khu B." });
     }
 
     private async Task<Waiting> ProjectScheduleAsync()
@@ -616,9 +804,8 @@ public sealed class PendingApprovalsControllerTests(NihomeWebApplicationFactory 
             await db.SaveChangesAsync();
             return (project.Id, revision.Id, Convert.ToBase64String(revision.RowVersion));
         });
-        return new(PendingApprovalSources.ProjectSchedule, revisionId, "DEPT_HEAD:CRM", "SALE", () =>
-            DecideAsync("DEPT_HEAD:CRM", $"/api/operational-projects/{projectId}/master-schedule/revisions/{revisionId}/review",
-                new { decision = "Reject", comment = "Mốc bàn giao mặt bằng chưa khớp hợp đồng.", rowVersion = version }));
+        return new(PendingApprovalSources.ProjectSchedule, revisionId, "DEPT_HEAD:CRM", "SALE", $"/api/operational-projects/{projectId}/master-schedule/revisions/{revisionId}/review",
+            new { decision = "Reject", comment = "Mốc bàn giao mặt bằng chưa khớp hợp đồng.", rowVersion = version });
     }
 
     // ---- Design: the approver of a submitted design task, and the people an internal review was sent to ----
@@ -713,9 +900,8 @@ public sealed class PendingApprovalsControllerTests(NihomeWebApplicationFactory 
             await db.SaveChangesAsync();
             return (project.Id, task.Id, Convert.ToBase64String(task.RowVersion));
         });
-        return new(PendingApprovalSources.DesignTask, taskId, "DEPT_HEAD:DESIGN", "ARCHITECT", () =>
-            DecideAsync("DEPT_HEAD:DESIGN", $"/api/operational-projects/{projectId}/design-schedule/tasks/{taskId}/review",
-                new { decision = "Reject", comment = "Cập nhật lại kích thước trục A-3.", rowVersion = version }));
+        return new(PendingApprovalSources.DesignTask, taskId, "DEPT_HEAD:DESIGN", "ARCHITECT", $"/api/operational-projects/{projectId}/design-schedule/tasks/{taskId}/review",
+            new { decision = "Reject", comment = "Cập nhật lại kích thước trục A-3.", rowVersion = version });
     }
 
     private async Task<Waiting> DesignReviewAsync()
@@ -754,9 +940,8 @@ public sealed class PendingApprovalsControllerTests(NihomeWebApplicationFactory 
             await db.SaveChangesAsync();
             return (design.Id, review.Id, Convert.ToBase64String(review.RowVersion));
         });
-        return new(PendingApprovalSources.DesignReview, reviewId, "DEPT_HEAD:DESIGN", "DESIGN_MANAGER", () =>
-            DecideAsync("DESIGN_MANAGER", $"/api/design-projects/{designId}/reviews/{reviewId}/return-internal",
-                new { reason = "Cần bổ sung mặt cắt A-A.", rowVersion = version }));
+        return new(PendingApprovalSources.DesignReview, reviewId, "DEPT_HEAD:DESIGN", "DESIGN_MANAGER", $"/api/design-projects/{designId}/reviews/{reviewId}/return-internal",
+            new { reason = "Cần bổ sung mặt cắt A-A.", rowVersion = version }, DecideRole: "DESIGN_MANAGER");
     }
 
     // ---- Work package records: the approver the sender chose, never the person who made the record ----
@@ -810,9 +995,8 @@ public sealed class PendingApprovalsControllerTests(NihomeWebApplicationFactory 
             await db.SaveChangesAsync();
             return (package.Id, offer.Id, Convert.ToBase64String(offer.RowVersion));
         });
-        return new(PendingApprovalSources.InputPriceOffer, offerId, "DEPT_HEAD:PROCUREMENT", "PROCUREMENT", () =>
-            DecideAsync("DEPT_HEAD:PROCUREMENT", $"/api/work-packages/{packageId}/input-price-offers/{offerId}/decision",
-                new { approved = false, reason = "Đơn giá thép cao hơn bảng giá quý này.", rowVersion = version }));
+        return new(PendingApprovalSources.InputPriceOffer, offerId, "DEPT_HEAD:PROCUREMENT", "PROCUREMENT", $"/api/work-packages/{packageId}/input-price-offers/{offerId}/decision",
+            new { approved = false, reason = "Đơn giá thép cao hơn bảng giá quý này.", rowVersion = version });
     }
 
     private async Task<Waiting> FinanceReviewAsync()
@@ -835,9 +1019,8 @@ public sealed class PendingApprovalsControllerTests(NihomeWebApplicationFactory 
             await db.SaveChangesAsync();
             return (package.Id, review.Id, Convert.ToBase64String(review.RowVersion));
         });
-        return new(PendingApprovalSources.FinanceReview, reviewId, "PM", "ACCOUNTANT", () =>
-            DecideAsync("PM", $"/api/work-packages/{packageId}/finance-review/decision",
-                new { approved = false, reason = "Điều khoản thanh toán chưa khớp hợp đồng.", rowVersion = version }));
+        return new(PendingApprovalSources.FinanceReview, reviewId, "PM", "ACCOUNTANT", $"/api/work-packages/{packageId}/finance-review/decision",
+            new { approved = false, reason = "Điều khoản thanh toán chưa khớp hợp đồng.", rowVersion = version });
     }
 
     private async Task<Waiting> WorkPackageBoqAsync()
@@ -861,9 +1044,8 @@ public sealed class PendingApprovalsControllerTests(NihomeWebApplicationFactory 
             await db.SaveChangesAsync();
             return (package.Id, revision.Id, Convert.ToBase64String(revision.RowVersion));
         });
-        return new(PendingApprovalSources.WorkPackageBoq, revisionId, "DEPT_HEAD:PROCUREMENT", "PROCUREMENT", () =>
-            DecideAsync("DEPT_HEAD:PROCUREMENT", $"/api/work-packages/{packageId}/boq-workbooks/{revisionId}/decision",
-                new { approved = false, reason = "Thiếu khối lượng hạng mục móng.", rowVersion = version }));
+        return new(PendingApprovalSources.WorkPackageBoq, revisionId, "DEPT_HEAD:PROCUREMENT", "PROCUREMENT", $"/api/work-packages/{packageId}/boq-workbooks/{revisionId}/decision",
+            new { approved = false, reason = "Thiếu khối lượng hạng mục móng.", rowVersion = version });
     }
 
     // ---- Task confirmation: the assigner confirms a completed task, never the assignee ----
@@ -893,8 +1075,7 @@ public sealed class PendingApprovalsControllerTests(NihomeWebApplicationFactory 
             await db.SaveChangesAsync();
             return (package.Id, task.Id, Convert.ToBase64String(task.RowVersion));
         });
-        return new(PendingApprovalSources.TaskConfirmation, taskId, "DEPT_HEAD:DESIGN", "ARCHITECT", () =>
-            DecideAsync("DEPT_HEAD:DESIGN", $"/api/work-packages/{packageId}/tasks/{taskId}/verify",
-                new { confirm = false, reason = "Thiếu bản vẽ mặt đứng.", rowVersion = version }));
+        return new(PendingApprovalSources.TaskConfirmation, taskId, "DEPT_HEAD:DESIGN", "ARCHITECT", $"/api/work-packages/{packageId}/tasks/{taskId}/verify",
+            new { confirm = false, reason = "Thiếu bản vẽ mặt đứng.", rowVersion = version });
     }
 }

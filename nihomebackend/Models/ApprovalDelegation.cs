@@ -43,8 +43,17 @@ public class ApprovalDelegationUse
     /// <summary>The id the decide endpoint names (the record, or the work package for a finance review).</summary>
     public int RecordId { get; set; }
 
-    /// <summary>The decide action, for example <c>approve</c> or <c>reject</c>.</summary>
+    /// <summary>The decide action: <c>approve</c>, <c>reject</c>, <c>return</c> or <c>confirm</c>.</summary>
     public string Action { get; set; } = string.Empty;
+
+    /// <summary>The record's business code when it was decided, so the delegation page names it without an id.</summary>
+    public string? RecordCode { get; set; }
+
+    /// <summary>The record's title when it was decided.</summary>
+    public string? RecordTitle { get; set; }
+
+    /// <summary>Host-relative link to the record's page.</summary>
+    public string? LinkUrl { get; set; }
 
     public DateTime DecidedAt { get; set; } = DateTime.UtcNow;
 }

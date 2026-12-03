@@ -1,0 +1,114 @@
+using Microsoft.EntityFrameworkCore;
+using NihomeBackend.Data;
+using NihomeBackend.Models.DTOs.Responses;
+
+namespace NihomeBackend.Services;
+
+/// <summary>A delegation in force today, as the decide, list and access paths need it.</summary>
+public sealed record ActiveApprovalDelegation(int Id, int DelegatorUserId, string DelegatorName, string? Sources)
+{
+    public bool Covers(string source) => ApprovalDelegationRules.Covers(Sources, source);
+}
+
+/// <summary>Status of a delegation against today in the company time zone.</summary>
+public static class ApprovalDelegationStatuses
+{
+    public const string Upcoming = "Upcoming";
+    public const string Active = "Active";
+    public const string Ended = "Ended";
+    public const string Revoked = "Revoked";
+}
+
+/// <summary>
+/// The rules of approval delegation (Ủy quyền duyệt) that the delegation, pending-approval and
+/// project-access services share. Depends on the database only, so those services do not depend
+/// on each other through it.
+/// </summary>
+public static class ApprovalDelegationRules
+{
+    /// <summary>
+    /// Sources a delegate can decide, each with the permission that lets a person see the record's
+    /// history. Design reviews are left out: their recipients write comments, they do not decide.
+    /// </summary>
+    private static readonly (string Source, string ViewPermission)[] Delegable =
+    [
+        (PendingApprovalSources.Quote, "crm.quotes.view"),
+        (PendingApprovalSources.ContractReview, "crm.contracts.view"),
+        (PendingApprovalSources.ContractAppendix, "crm.contracts.view"),
+        (PendingApprovalSources.TenderStage, "crm.tenders.view"),
+        (PendingApprovalSources.InputPriceOffer, "work.packages.view"),
+        (PendingApprovalSources.FinanceReview, "work.packages.view"),
+        (PendingApprovalSources.WorkPackageBoq, "work.packages.view"),
+        (PendingApprovalSources.TaskConfirmation, "work.packages.view"),
+        (PendingApprovalSources.BoqRevision, "proc.boq.view"),
+        (PendingApprovalSources.MaterialRequest, "proc.material-requests.view"),
+        (PendingApprovalSources.VariationOrderCheck, "construction.variation-orders.view"),
+        (PendingApprovalSources.VariationOrder, "construction.variation-orders.view"),
+        (PendingApprovalSources.DesignTask, "operations.projects.view"),
+        (PendingApprovalSources.CmSchedule, "construction.tasks.view"),
+        (PendingApprovalSources.ProjectSchedule, "operations.projects.view"),
+    ];
+
+    public static readonly IReadOnlyList<string> DelegableSources = Delegable.Select(item => item.Source).ToList();
+
+    /// <summary>The permission that lets a person see <paramref name="source"/> records, or null when it is not delegable.</summary>
+    public static string? ViewPermissionOf(string source) =>
+        Delegable.Where(item => item.Source == source).Select(item => item.ViewPermission).FirstOrDefault();
+
+    /// <summary>A delegation with stored scope <paramref name="sources"/> (null is every source) lets its delegate decide <paramref name="source"/>.</summary>
+    public static bool Covers(string? sources, string source) =>
+        DelegableSources.Contains(source) && (sources is null || Split(sources).Contains(source));
+
+    /// <summary>The sources a stored scope names (null is every delegable source).</summary>
+    public static IReadOnlyList<string> Split(string? sources) =>
+        sources is null ? DelegableSources : sources.Split(',', StringSplitOptions.RemoveEmptyEntries);
+
+    /// <summary>Two scopes share a source (null is every source).</summary>
+    public static bool ScopesOverlap(string? left, string? right) => Split(left).Intersect(Split(right)).Any();
+
+    public static string StatusOf(DateOnly start, DateOnly end, DateTime? revokedAt, DateOnly today) =>
+        revokedAt is not null ? ApprovalDelegationStatuses.Revoked
+        : today < start ? ApprovalDelegationStatuses.Upcoming
+        : today > end ? ApprovalDelegationStatuses.Ended
+        : ApprovalDelegationStatuses.Active;
+
+    /// <summary>
+    /// The delegations <paramref name="delegateUserId"/> holds on <paramref name="today"/>: not revoked,
+    /// in range, and both people still active.
+    /// </summary>
+    public static async Task<List<ActiveApprovalDelegation>> ActiveForDelegateAsync(
+        AppDbContext db, int delegateUserId, DateOnly today, CancellationToken ct) =>
+        await db.ApprovalDelegations.AsNoTracking()
+            .Where(item => item.DelegateUserId == delegateUserId && item.RevokedAt == null
+                && item.StartDate <= today && item.EndDate >= today
+                && item.DelegatorUser.IsActive && item.DelegateUser.IsActive)
+            .OrderBy(item => item.Id)
+            .Select(item => new ActiveApprovalDelegation(item.Id, item.DelegatorUserId,
+                item.DelegatorUser.FullName ?? item.DelegatorUser.Email, item.Sources))
+            .ToListAsync(ct);
+}
+
+/// <summary>
+/// Marks an endpoint that decides a record of <see cref="Source"/>. A delegate may reach such an
+/// endpoint in a project of the person they decide for; see <c>ProjectAccessService</c>.
+/// </summary>
+[AttributeUsage(AttributeTargets.Method)]
+public sealed class DelegableDecisionAttribute(string source) : Attribute
+{
+    public string Source { get; } = source;
+}
+
+/// <summary>The decide actions an on-behalf record names, which the history shows ("duyệt", "từ chối", ...).</summary>
+public static class ApprovalDelegationActions
+{
+    public const string Approve = "approve";
+    public const string Reject = "reject";
+    public const string Return = "return";
+    public const string Confirm = "confirm";
+
+    public static string Of(bool approved) => approved ? Approve : Reject;
+
+    /// <summary>For requests that name the decision as text ("Approve" or "Reject").</summary>
+    public static string Of(string? decision) =>
+        Of(string.Equals(decision?.Trim(), "Approve", StringComparison.OrdinalIgnoreCase));
+}

@@ -86,11 +86,12 @@ public sealed class WorkPackageBoqWorkbooksController(
     [HttpPost("{revisionId:int}/decision")]
     [RequirePermission("work.packages", "verify")]
     [Idempotency("work.packages.boq-workbooks.decision", requireKey: true)]
+    [DelegableDecision(PendingApprovalSources.WorkPackageBoq)]
     public Task<IActionResult> Decide(int id, int revisionId, [FromBody] DecideBusinessRecordRequest request, CancellationToken ct) =>
         Run("decision", id, async userId =>
         {
             request.RowVersion = CrmConcurrency.ResolveRequiredRequestToken(Request, request.RowVersion);
-            var result = await delegations.DecideAsync(userId, PendingApprovalSources.WorkPackageBoq, revisionId, "decision",
+            var result = await delegations.DecideAsync(userId, PendingApprovalSources.WorkPackageBoq, revisionId, ApprovalDelegationActions.Of(request.Approved),
                 actor => packages.DecideBoqWorkbookAsync(id, revisionId, request, actor, ct), ct);
             return result is null ? NotFound() : Ok(result);
         });

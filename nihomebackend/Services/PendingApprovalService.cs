@@ -17,29 +17,38 @@ public sealed class PendingApprovalService(AppDbContext db, IPermissionService p
     /// <summary>
     /// One record waiting for a person. <see cref="Key"/> is the id the decide endpoint names (the
     /// record, or the work package for a finance review). The submitter and <see cref="OtherAuthors"/>
-    /// may not decide it, and neither may a delegate who is one of them.
+    /// may not decide it, and neither may a delegate who is one of them. <see cref="ProjectId"/> is the
+    /// operating project the record belongs to, when its pages are under that project, and
+    /// <see cref="WorkPackageId"/> the work package whose page shows it.
     /// </summary>
     public sealed record Entry(PendingApprovalItemResponse Item, int? SubmittedByUserId)
     {
         public int Key { get; init; } = Item.Id;
         public IReadOnlyList<int?> OtherAuthors { get; init; } = [];
+        public int? ProjectId { get; init; }
+        public int? WorkPackageId { get; init; }
+
+        /// <summary>Where a delegate opens the record, when the usual link is a list of the approver's own work.</summary>
+        public string? OnBehalfLinkUrl { get; init; }
+
         public bool IsAuthor(int userId) => SubmittedByUserId == userId || OtherAuthors.Contains(userId);
     }
+
+    /// <summary>A record a delegate decides for the approver named by <see cref="Delegation"/>.</summary>
+    public sealed record OnBehalfEntry(Entry Entry, ActiveApprovalDelegation Delegation);
 
     public async Task<PendingApprovalsResponse> ListAsync(int userId, CancellationToken ct)
     {
         var entries = await WaitingForAsync(userId, null, ct);
 
         // While a delegation runs, the delegate also sees what waits for the delegator, inside its scope.
-        var listed = entries.Select(entry => (entry.Item.Source, entry.Item.Id)).ToHashSet();
-        var today = await DisplaySettings.TodayAsync(db, ct);
-        foreach (var delegation in await ApprovalDelegationService.ActiveForDelegateAsync(db, userId, today, ct))
-            foreach (var entry in await WaitingForAsync(delegation.DelegatorUserId, null, ct))
-                if (delegation.Covers(entry.Item.Source) && !entry.IsAuthor(userId) && listed.Add((entry.Item.Source, entry.Item.Id)))
-                {
-                    entry.Item.OnBehalfOfUserName = delegation.DelegatorName;
-                    entries.Add(entry);
-                }
+        var own = entries.Select(entry => (entry.Item.Source, entry.Key)).ToHashSet();
+        foreach (var onBehalf in await OnBehalfAsync(userId, null, own, ct))
+        {
+            onBehalf.Entry.Item.OnBehalfOfUserName = onBehalf.Delegation.DelegatorName;
+            if (onBehalf.Entry.OnBehalfLinkUrl is { } link) onBehalf.Entry.Item.LinkUrl = link;
+            entries.Add(onBehalf.Entry);
+        }
 
         var authorIds = entries.Select(entry => entry.SubmittedByUserId).OfType<int>().Distinct().ToList();
         var names = await db.Users.AsNoTracking().Where(user => authorIds.Contains(user.Id))
@@ -55,16 +64,48 @@ public sealed class PendingApprovalService(AppDbContext db, IPermissionService p
         };
     }
 
-    /// <summary>What waits for <paramref name="userId"/>'s own decision, from one source or (null) all of them.</summary>
-    public async Task<List<Entry>> WaitingForAsync(int userId, string? source, CancellationToken ct)
+    /// <summary>
+    /// What <paramref name="userId"/> decides today as a delegate: records of a source in a delegation's
+    /// scope (and in <paramref name="sources"/>, null for all) that wait for its delegator, never one the
+    /// delegate authored. Records in <paramref name="own"/> (source, key) are left out because the caller
+    /// decides them themselves; null computes that set, an empty set skips it.
+    /// </summary>
+    public async Task<List<OnBehalfEntry>> OnBehalfAsync(int userId, IReadOnlyCollection<string>? sources,
+        ISet<(string Source, int Key)>? own, CancellationToken ct)
     {
-        bool Wants(string name) => source is null || source == name;
+        var today = await DisplaySettings.TodayAsync(db, ct);
+        var delegations = await ApprovalDelegationRules.ActiveForDelegateAsync(db, userId, today, ct);
+        var result = new List<OnBehalfEntry>();
+        if (delegations.Count == 0) return result;
+
+        List<string> Scope(ActiveApprovalDelegation delegation) => ApprovalDelegationRules.Split(delegation.Sources)
+            .Where(source => sources is null || sources.Contains(source)).ToList();
+        own ??= (await WaitingForAsync(userId, delegations.SelectMany(Scope).Distinct().ToList(), ct))
+            .Select(entry => (entry.Item.Source, entry.Key)).ToHashSet();
+        var listed = new HashSet<(string Source, int Key)>(own);
+        foreach (var delegation in delegations)
+        {
+            var scope = Scope(delegation);
+            if (scope.Count == 0) continue;
+            foreach (var entry in await WaitingForAsync(delegation.DelegatorUserId, scope, ct))
+                if (!entry.IsAuthor(userId) && listed.Add((entry.Item.Source, entry.Key)))
+                    result.Add(new OnBehalfEntry(entry, delegation));
+        }
+        return result;
+    }
+
+    /// <summary>What waits for <paramref name="userId"/>'s own decision, from the named sources or (null) all of them.</summary>
+    public async Task<List<Entry>> WaitingForAsync(int userId, IReadOnlyCollection<string>? sources, CancellationToken ct)
+    {
+        bool Wants(string name) => sources is null || sources.Contains(name);
         var entries = new List<Entry>();
         if (Wants(PendingApprovalSources.Quote)) entries.AddRange(await QuotesAsync(userId, ct));
         if (Wants(PendingApprovalSources.ContractReview)) entries.AddRange(await ContractReviewsAsync(userId, ct));
         if (Wants(PendingApprovalSources.TenderStage)) entries.AddRange(await TenderStagesAsync(userId, ct));
         if (Wants(PendingApprovalSources.ContractAppendix)) entries.AddRange(await ContractAppendicesAsync(userId, ct));
-        if (await permissions.HasAsync(userId, "work.packages.verify", ct))
+        if ((Wants(PendingApprovalSources.InputPriceOffer) || Wants(PendingApprovalSources.FinanceReview)
+                || Wants(PendingApprovalSources.WorkPackageBoq) || Wants(PendingApprovalSources.TaskConfirmation))
+            && await permissions.HasAsync(userId, "work.packages.verify", ct))
         {
             if (Wants(PendingApprovalSources.InputPriceOffer)) entries.AddRange(await InputPriceOffersAsync(userId, ct));
             if (Wants(PendingApprovalSources.FinanceReview)) entries.AddRange(await FinanceReviewsAsync(userId, ct));
@@ -156,7 +197,10 @@ public sealed class PendingApprovalService(AppDbContext db, IPermissionService p
                 SubmittedAt = item.Step.StartedAt,
                 StepName = item.Step.Name,
                 LinkUrl = $"/admin/contracts/{item.Contract.Id}",
-            }, item.Contract.ReviewSubmittedByUserId) { OtherAuthors = [item.Contract.OwnerUserId] }).ToList();
+            }, item.Contract.ReviewSubmittedByUserId)
+            {
+                OtherAuthors = [item.Contract.OwnerUserId],
+            }).ToList();
     }
 
     /// <summary>
@@ -206,7 +250,10 @@ public sealed class PendingApprovalService(AppDbContext db, IPermissionService p
                 SubmittedAt = tender.StageRequestedAt,
                 StepNameKey = $"tenders.stage.{tender.Stage}",
                 LinkUrl = $"/admin/tenders/{tender.Id}",
-            }, tender.StageRequestedByUserId) { OtherAuthors = [tender.PreparerUserId] });
+            }, tender.StageRequestedByUserId)
+            {
+                OtherAuthors = [tender.PreparerUserId],
+            });
         }
         return entries;
     }
@@ -276,7 +323,10 @@ public sealed class PendingApprovalService(AppDbContext db, IPermissionService p
                 ProjectCode = offer.ProjectCode,
                 SubmittedAt = offer.SubmittedAt,
                 LinkUrl = $"/admin/work-packages/{offer.WorkPackageId}",
-            }, offer.CreatedByUserId)).ToList();
+            }, offer.CreatedByUserId)
+            {
+                WorkPackageId = offer.WorkPackageId,
+            }).ToList();
     }
 
     private async Task<List<Entry>> FinanceReviewsAsync(int userId, CancellationToken ct)
@@ -311,7 +361,11 @@ public sealed class PendingApprovalService(AppDbContext db, IPermissionService p
                 ProjectCode = review.ProjectCode,
                 SubmittedAt = review.SubmittedAt,
                 LinkUrl = $"/admin/work-packages/{review.WorkPackageId}",
-            }, review.CreatedByUserId) { Key = review.WorkPackageId }).ToList();
+            }, review.CreatedByUserId)
+            {
+                Key = review.WorkPackageId,
+                WorkPackageId = review.WorkPackageId,
+            }).ToList();
     }
 
     private async Task<List<Entry>> WorkPackageBoqsAsync(int userId, CancellationToken ct)
@@ -347,7 +401,10 @@ public sealed class PendingApprovalService(AppDbContext db, IPermissionService p
                 ProjectCode = revision.ProjectCode,
                 SubmittedAt = revision.SubmittedAt,
                 LinkUrl = $"/admin/work-packages/{revision.PackageId}",
-            }, revision.PreparedByUserId)).ToList();
+            }, revision.PreparedByUserId)
+            {
+                WorkPackageId = revision.PackageId,
+            }).ToList();
     }
 
     /// <summary>
@@ -384,7 +441,10 @@ public sealed class PendingApprovalService(AppDbContext db, IPermissionService p
                 SubmittedAt = task.CompletedAt,
                 IsConfirmation = true,
                 LinkUrl = $"/admin/work-packages/{task.WorkPackageId}?taskId={task.Id}",
-            }, task.AssigneeUserId)).ToList();
+            }, task.AssigneeUserId)
+            {
+                WorkPackageId = task.WorkPackageId,
+            }).ToList();
     }
 
     /// <summary>BOQ revision of a project (not of a work package): the project's PM or a member of BGĐ, with the BOQ approve right, never its author or sender.</summary>
@@ -419,7 +479,11 @@ public sealed class PendingApprovalService(AppDbContext db, IPermissionService p
                 ProjectCode = revision.ProjectCode,
                 SubmittedAt = revision.SubmittedAt,
                 LinkUrl = $"/admin/procurement-control/projects/{revision.OperationalProjectId}/boq/{revision.Id}",
-            }, revision.PreparedByUserId) { OtherAuthors = [revision.SubmittedByUserId] }).ToList();
+            }, revision.PreparedByUserId)
+            {
+                OtherAuthors = [revision.SubmittedByUserId],
+                ProjectId = revision.OperationalProjectId,
+            }).ToList();
     }
 
     /// <summary>Material request: the project's PM (within limit A) or a member of BGĐ, with the approve right, never its author.</summary>
@@ -454,7 +518,10 @@ public sealed class PendingApprovalService(AppDbContext db, IPermissionService p
                 ProjectCode = request.ProjectCode,
                 SubmittedAt = request.SubmittedAt,
                 LinkUrl = $"/admin/procurement-control/projects/{request.OperationalProjectId}/material-requests/{request.Id}",
-            }, request.SiteRequesterUserId)).ToList();
+            }, request.SiteRequesterUserId)
+            {
+                ProjectId = request.OperationalProjectId,
+            }).ToList();
     }
 
     /// <summary>Variation order waiting for Phòng CM to check it (the cm-review right), except for its preparer.</summary>
@@ -503,8 +570,10 @@ public sealed class PendingApprovalService(AppDbContext db, IPermissionService p
             .Where(order => ApprovalDecisionRules.VariationOrderDecisionBlockOf(order.PreparedByUserId, order.CheckedByUserId,
                 order.RequiresBoardApproval, board, order.ProjectManagerUserId, userId) == VariationOrderDecisionBlock.None)
             .Select(order => VariationOrderEntry(PendingApprovalSources.VariationOrder, order.Id, order.Number, order.Title,
-                order.OperationalProjectId, order.ProjectCode, order.CheckedAt, order.PreparedByUserId)
-                with { OtherAuthors = [order.CheckedByUserId] }).ToList();
+                order.OperationalProjectId, order.ProjectCode, order.CheckedAt, order.PreparedByUserId) with
+            {
+                OtherAuthors = [order.CheckedByUserId],
+            }).ToList();
     }
 
     private static Entry VariationOrderEntry(string source, int id, int number, string title, int projectId, string projectCode,
@@ -517,7 +586,10 @@ public sealed class PendingApprovalService(AppDbContext db, IPermissionService p
             ProjectCode = projectCode,
             SubmittedAt = since,
             LinkUrl = $"/admin/construction/variation-orders?projectId={projectId}",
-        }, preparedByUserId);
+        }, preparedByUserId)
+        {
+            ProjectId = projectId,
+        };
 
     /// <summary>Design task: the inbox query the design approvals page already uses.</summary>
     private async Task<List<Entry>> DesignTasksAsync(int userId, CancellationToken ct) =>
@@ -527,6 +599,8 @@ public sealed class PendingApprovalService(AppDbContext db, IPermissionService p
                 task.Id,
                 task.Code,
                 task.Name,
+                task.OperationalProjectId,
+                task.DesignProjectId,
                 ProjectCode = task.DesignProject.ProjectCode,
                 task.SubmittedAt,
                 task.SubmittedByUserId,
@@ -540,7 +614,12 @@ public sealed class PendingApprovalService(AppDbContext db, IPermissionService p
             ProjectCode = task.ProjectCode,
             SubmittedAt = task.SubmittedAt,
             LinkUrl = "/admin/design-approvals",
-        }, task.SubmittedByUserId)).ToList();
+        }, task.SubmittedByUserId)
+        {
+            ProjectId = task.OperationalProjectId,
+            // The design approvals inbox lists the approver's own tasks only.
+            OnBehalfLinkUrl = $"/admin/design-projects/{task.DesignProjectId}?tab=schedule",
+        }).ToList();
 
     /// <summary>Internal design review sent to the person for comments, except to its own design manager.</summary>
     private async Task<List<Entry>> DesignReviewsAsync(int userId, CancellationToken ct) =>
@@ -594,7 +673,10 @@ public sealed class PendingApprovalService(AppDbContext db, IPermissionService p
                 ProjectCode = baseline.ProjectCode,
                 SubmittedAt = baseline.CreatedAt,
                 LinkUrl = $"/admin/construction/cm/schedule?projectId={baseline.OperationalProjectId}",
-            }, baseline.CreatedByUserId)).ToList();
+            }, baseline.CreatedByUserId)
+            {
+                ProjectId = baseline.OperationalProjectId,
+            }).ToList();
     }
 
     /// <summary>Master schedule revision: the approver named on it, while the project's rule still names them eligible.</summary>
@@ -631,7 +713,10 @@ public sealed class PendingApprovalService(AppDbContext db, IPermissionService p
                 ProjectCode = revision.ProjectCode,
                 SubmittedAt = revision.SubmittedAt,
                 LinkUrl = $"/admin/operational-projects/{revision.OperationalProjectId}?tab=schedule",
-            }, revision.SubmittedByUserId));
+            }, revision.SubmittedByUserId)
+            {
+                ProjectId = revision.OperationalProjectId,
+            });
         }
         return entries;
     }

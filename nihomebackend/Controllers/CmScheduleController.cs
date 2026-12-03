@@ -27,8 +27,9 @@ public sealed class CmScheduleController(CmScheduleService service, IProjectAcce
     public Task<IActionResult> Submit(int projectId, int id, CmScheduleSubmitRequest request, CancellationToken ct) =>
         Run(projectId, actor => service.SubmitAsync(projectId, id, CrmConcurrency.ResolveRequiredRequestToken(Request, request.RowVersion), request.PreviewToken, actor, ct), ct);
     [HttpPost("baselines/{id:int}/decision"), RequirePermission("construction.cm-preparation", "view"), Idempotency("cm.schedule.decide", requireKey: true)]
+    [DelegableDecision(PendingApprovalSources.CmSchedule)]
     public Task<IActionResult> Decide(int projectId, int id, CmScheduleDecisionRequest request, CancellationToken ct) =>
-        Run(projectId, caller => delegations.DecideAsync(caller, PendingApprovalSources.CmSchedule, id, "decision",
+        Run(projectId, caller => delegations.DecideAsync(caller, PendingApprovalSources.CmSchedule, id, ApprovalDelegationActions.Of(request.Approve),
             actor => service.DecideAsync(projectId, id, request, actor, ct), ct), ct);
     [HttpPost("snapshots"), RequirePermission("construction.tasks", "view"), Idempotency("cm.schedule.capture", requireKey: true)]
     public Task<IActionResult> Capture(int projectId, CancellationToken ct) => Run(projectId, actor => service.CaptureAsync(projectId, actor, ct), ct);

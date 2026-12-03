@@ -227,10 +227,11 @@ public static class DbSeeder
         MasterDataSeeder.Seed(db);
         WorkflowConfigSeeder.Seed(db);
         NotificationTemplateSeeder.Seed(db);
-        SeedBusinessRoleUsers(db);
+        SeedBusinessRoleUsers(db, _businessRoleUsers);
 
         if (includeDevelopmentSamples)
         {
+            SeedBusinessRoleUsers(db, _sampleRoleUsers);
             KpiSeeder.Seed(db);
             SampleCrmDataSeeder.Seed(db, webRootPath);
             DepartmentWorkPackageSampleSeeder.Seed(db);
@@ -315,12 +316,17 @@ public static class DbSeeder
         (RoleReference.Format(RbacRoleCodes.DepartmentHead, RoleGroupCodes.Finance), "0911000024", "Hà Thị Kim Oanh", "kim.oanh.ketoantruong@nihome.vn", null, null),
         (RoleReference.Format(RbacRoleCodes.DepartmentHead, RoleGroupCodes.HumanResources), "0911000025", "Đoàn Minh Châu", "minh.chau.hcns@nihome.vn", null, null),
         (RbacRoleCodes.TenderQs, "0911000026", "Mai Xuân Trường", "xuan.truong.dauthau@nihome.vn", null, null),
-        // A second PM, so one PM can hand approvals to a colleague of the same role while away
-        // (Ủy quyền duyệt). Appended last so existing seeded accounts keep their identifiers.
+    ];
+
+    // Development and test samples only: a second PM, so one PM can hand approvals to a
+    // colleague of the same role while away (Ủy quyền duyệt). Production gets no extra account.
+    private static readonly (string RoleCode, string Phone, string FullName, string Email, string? LegacyName, string? LegacyEmail)[] _sampleRoleUsers =
+    [
         (RbacRoleCodes.ProjectManager, "0911000027", "Trương Đức Minh", "duc.minh.pm@nihome.vn", null, null),
     ];
 
-    private static void SeedBusinessRoleUsers(AppDbContext db)
+    private static void SeedBusinessRoleUsers(AppDbContext db,
+        IEnumerable<(string RoleCode, string Phone, string FullName, string Email, string? LegacyName, string? LegacyEmail)> users)
     {
         var passwordService = new PasswordService();
         var rolesByCode = db.Roles
@@ -329,7 +335,7 @@ public static class DbSeeder
         var groupsByCode = db.RoleGroups.ToDictionary(g => g.Code, g => g.Id, StringComparer.OrdinalIgnoreCase);
         var existingEmails = db.Users.Select(user => user.Email).ToHashSet(StringComparer.OrdinalIgnoreCase);
 
-        foreach (var (roleRef, phone, fullName, preferredEmail, legacyName, legacyEmail) in _businessRoleUsers)
+        foreach (var (roleRef, phone, fullName, preferredEmail, legacyName, legacyEmail) in users)
         {
             var reference = RoleReference.Parse(roleRef);
             if (!rolesByCode.TryGetValue(reference.RoleCode, out var roleId)) continue;
