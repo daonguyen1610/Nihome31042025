@@ -2930,12 +2930,22 @@ Mục mới bắt đầu ở trạng thái tắt với trọng số 0; mục có
 - Tổng trọng số chỉ số đang hoạt động của một vị trí phải bằng 100%.
 - `MissingData` và `SourceUnavailable` bị bỏ qua, trọng số chia cho chỉ số còn lại.
   `MissingConfiguration`, `DataError`, thiếu đánh giá của quản lý, không có chỉ số định
-  lượng nào có số liệu, hoặc còn khiếu nại mở thì chặn khoá kỳ.
+  lượng nào có số liệu, còn khiếu nại mở hoặc còn đề nghị loại trừ chờ duyệt thì chặn khoá
+  kỳ. Phải tính lại khi snapshot cũ hơn cuối tháng, `ScoringUpdatedAt` (chỉ đổi khi sửa cài
+  đặt ảnh hưởng điểm), vị trí, hoặc lần duyệt loại trừ gần nhất.
+- Tính cả tháng và danh sách khoá của tháng đã qua chỉ lấy người có `kpi_periods` tháng đó
+  (job hằng ngày tạo kỳ cho người đang làm).
+- Gửi khiếu nại cập nhật kỳ nên `RowVersion` đổi; `lock-all` đã đọc kỳ trước đó sẽ lỗi 409
+  thay vì khoá qua khiếu nại.
 - Bằng chứng (`EvidenceJson`) là `{ReasonCode, Records, Excluded}`; mỗi bản ghi có `Type`,
-  `Id`, `Code`, `Name`, `Value`, `Basis`.
+  `Id`, `Code`, `Name`, `Value`, `Basis`, `ErrorCode`. Lỗi dữ liệu gắn theo bản ghi, nên loại
+  trừ bản ghi lỗi thì chỉ số hết `DataError`.
 - Loại trừ (`kpi_exclusions`): đề nghị bỏ một bản ghi khỏi một chỉ số của một kỳ, lý do từ
-  master data `kpi_exclusion_reason`. Người giữ `exclusions.approve` duyệt hoặc từ chối;
-  người đề nghị không tự quyết (`KPI_EXCLUSION_SELF_DECISION`). Duyệt thì tính lại kỳ.
+  master data `kpi_exclusion_reason`. Người giữ `exclusions.approve` duyệt hoặc từ chối:
+  `BGD` mọi bản ghi, người khác chỉ khi là quản lý dự án của bản ghi
+  (`KPI_EXCLUSION_NOT_ALLOWED`). Người đề nghị và chủ kỳ không tự quyết
+  (`KPI_EXCLUSION_SELF_DECISION`). Quyết định và tính lại chạy trong một transaction.
+  Người quyết định không xem được KPI đó thì nhận `204`, không có dashboard.
 - Khiếu nại (`kpi_complaints`): nhân viên gửi đến hết `ComplaintDays` ngày sau khi tháng kết
   thúc (mặc định 2). Người chấm và người giữ `lock` nhận notification `kpi.complaint.filed`
   và đóng khiếu nại kèm câu trả lời.
@@ -2944,7 +2954,10 @@ Mục mới bắt đầu ở trạng thái tắt với trọng số 0; mục có
 - Tổng = tỷ lệ định lượng × điểm định lượng + phần còn lại × điểm quản lý. Tỷ lệ lấy từ vị
   trí, trống thì lấy `kpi_settings`; kỳ đã khoá giữ tỷ lệ lúc khoá.
 - Snapshot đóng băng mã, phiên bản, trọng số, mục tiêu, mức 0 điểm, chiều tính điểm,
-  ngưỡng, kết quả và bằng chứng nguồn. Kỳ đã khoá bất biến.
+  ngưỡng, kết quả và bằng chứng nguồn. Khi khoá, tên chỉ số theo từng ngôn ngữ lưu vào
+  `DefinitionNamesJson`. Kỳ đã khoá bất biến.
+- `PUT /catalogue` nhận tên tiếng Việt, từ chối mã ngôn ngữ ngoài `vi`, `en`, `zh`, `ja`, và
+  bắt buộc `rowVersion` khi sửa mục có sẵn. Mục mới không chép tên Việt sang ngôn ngữ khác.
 - Tự tính lúc 01:00 theo múi giờ trên khi `AutoCalculationEnabled` bật (mặc định tắt).
   Ngưỡng điểm thấp phát tối đa một notification mỗi nhân viên/kỳ.
 - Người chấm phải giữ `EvaluatorRoleCode` của vị trí và cùng phòng với nhân viên, hoặc là
@@ -2966,8 +2979,10 @@ Mục mới bắt đầu ở trạng thái tắt với trọng số 0; mục có
 | `GET` | `/export` | `export` |
 
 Quyền mặc định: `review` cho `DEPT_HEAD` mọi phòng và `BGD`; `lock` cho `HR` và `DEPT_HEAD`
-phòng HCNS; `exclusions.approve` cho `PM` và `BGD`. Seed quyền chỉ thêm, nên database đang chạy vẫn giữ `manage` đã cấp cho
-`ACCOUNTANT` và `DEPT_HEAD` phòng Kinh doanh, Tài chính; admin thu hồi tay nếu cần.
+phòng HCNS; `exclusions.approve` cho `PM` và `BGD`; `manage` cho `ADMIN` và `BGD`. Database đang
+chạy được `RbacSeeder` thu hồi `manage` của `ACCOUNTANT` và `DEPT_HEAD` phòng Kinh doanh, Tài
+chính một lần khi khởi động (F-11). Dòng audit `rbac.kpi-manage.revoke-once` là dấu đã chạy, nên
+quyền admin cấp lại sau đó được giữ.
 
 | Vị trí | Chỉ số có nguồn (trọng số) | Nguồn |
 |---|---|---|
