@@ -257,6 +257,80 @@ public class RbacControllerTests : IntegrationTestBase
     }
 
     [Fact]
+    public async Task SetRoleGroup_DepartmentHead_Returns400WithCode()
+    {
+        await AuthTestHelper.AuthenticateAsync(Client, AuthTestHelper.LoginAsSuperAdminAsync);
+        var (roleId, groupId) = await WithDbAsync(async db => (
+            await db.Roles.Where(r => r.GrantsByDepartment).Select(r => r.Id).FirstAsync(),
+            await db.RoleGroups.Where(g => g.IsActive).Select(g => g.Id).FirstAsync()));
+
+        var res = await Client.PutAsJsonAsync($"/api/admin/rbac/roles/{roleId}/group", new { roleGroupId = groupId });
+
+        res.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await ReadJsonAsync(res)).GetProperty("code").GetString().Should().Be("RBAC_ROLE_GROUP_BY_DEPARTMENT");
+    }
+
+    [Fact]
+    public async Task NewDepartment_GetsItsOwnDeptHeadSet_ThatItsHeadReceives()
+    {
+        await AuthTestHelper.AuthenticateAsync(Client, AuthTestHelper.LoginAsSuperAdminAsync);
+        var code = "TEAM_" + Guid.NewGuid().ToString("N")[..8].ToUpperInvariant();
+        var created = await Client.PostAsJsonAsync("/api/admin/rbac/role-groups", new
+        {
+            code,
+            names = new { vi = "Phòng Kiểm định", en = "Inspection", zh = "检验部", ja = "検査部" },
+            sortOrder = 90,
+        });
+        created.StatusCode.Should().Be(HttpStatusCode.Created, await created.Content.ReadAsStringAsync());
+        var groupId = (await ReadJsonAsync(created)).GetProperty("id").GetInt32();
+        var deptHeadId = await WithDbAsync(db => db.Roles.Where(r => r.GrantsByDepartment).Select(r => r.Id).FirstAsync());
+
+        var empty = await ReadJsonAsync(await Client.GetAsync(
+            $"/api/admin/rbac/roles/{deptHeadId}/permissions?roleGroupId={groupId}"));
+        empty.GetProperty("permissions").GetArrayLength().Should().Be(0);
+
+        var put = await Client.PutAsJsonAsync(
+            $"/api/admin/rbac/roles/{deptHeadId}/permissions?roleGroupId={groupId}",
+            new { permissions = new[] { "dashboard.view", "crm.leads.view" } });
+        put.StatusCode.Should().Be(HttpStatusCode.OK, await put.Content.ReadAsStringAsync());
+
+        var phone = "0919" + Random.Shared.Next(100000, 999999);
+        await WithDbAsync(async db =>
+        {
+            var hash = await db.Users.Where(u => u.PhoneNumber == TestDataSeeder.BusinessRolePhonesByCode["DEPT_HEAD:CRM"])
+                .Select(u => u.PasswordHash).FirstAsync();
+            db.Users.Add(new NihomeBackend.Models.ApplicationUser
+            {
+                PhoneNumber = phone,
+                FullName = "Trưởng phòng Kiểm định",
+                Role = NihomeBackend.Models.UserRole.USER,
+                RoleEntityId = deptHeadId,
+                DepartmentRoleGroupId = groupId,
+                PasswordHash = hash,
+                IsActive = true,
+            });
+            await db.SaveChangesAsync();
+            return 0;
+        });
+
+        await AuthTestHelper.AuthenticateAsync(Client,
+            client => AuthTestHelper.LoginAsync(client, phone, TestDataSeeder.DefaultPassword));
+        var me = await ReadJsonAsync(await Client.GetAsync("/api/users/me/permissions"));
+
+        // The database is shared across tests that list departments: retire this one.
+        await WithDbAsync(async db =>
+        {
+            var head = await db.Users.FirstAsync(u => u.PhoneNumber == phone);
+            head.IsActive = false;
+            head.DepartmentRoleGroupId = null;
+            (await db.RoleGroups.FirstAsync(g => g.Id == groupId)).IsActive = false;
+            await db.SaveChangesAsync();
+        });
+        me.GetProperty("permissions").EnumerateArray().Select(e => e.GetString())
+            .Should().Contain("crm.leads.view");
+    }
+
+    [Fact]
     public async Task AsAdmin_GetRolePermissions_ReturnsExpectedShape()
     {
         await AuthTestHelper.AuthenticateAsync(Client, AuthTestHelper.LoginAsAdminAsync);

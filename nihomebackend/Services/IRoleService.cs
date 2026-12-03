@@ -62,7 +62,8 @@ public sealed record RoleWriteResult<T>(
     T? Value = null,
     IReadOnlyList<string>? OffendingCodes = null,
     string? Error = null,
-    int? UserCount = null) where T : class
+    int? UserCount = null,
+    string? ErrorCode = null) where T : class
 {
     public static RoleWriteResult<T> Ok(T value) => new(RoleWriteStatus.Success, value);
     public static RoleWriteResult<T> NotFound() => new(RoleWriteStatus.NotFound);
@@ -71,8 +72,8 @@ public sealed record RoleWriteResult<T>(
         new(RoleWriteStatus.ForbiddenEscalation, OffendingCodes: codes);
     public static RoleWriteResult<T> UnknownCodes(IReadOnlyList<string> codes) =>
         new(RoleWriteStatus.InvalidPermissionCodes, OffendingCodes: codes);
-    public static RoleWriteResult<T> Invalid(string error) =>
-        new(RoleWriteStatus.InvalidRequest, Error: error);
+    public static RoleWriteResult<T> Invalid(string error, string? code = null) =>
+        new(RoleWriteStatus.InvalidRequest, Error: error, ErrorCode: code);
     public static RoleWriteResult<T> Conflict(string error) =>
         new(RoleWriteStatus.Conflict, Error: error);
     public static RoleWriteResult<T> InUseBy(int userCount) =>

@@ -426,6 +426,75 @@ public class RoleServiceTests : IDisposable
         Assert.Null(_db.Roles.AsNoTracking().Single(item => item.Id == businessRole.Id).RoleGroupId);
     }
 
+    [Fact]
+    public async Task SetRoleGroup_RefusesRoleThatGrantsByDepartment()
+    {
+        var deptHead = _db.Roles.Single(item => item.GrantsByDepartment);
+        var group = _db.RoleGroups.First(item => item.IsActive);
+        var before = deptHead.RoleGroupId;
+
+        var result = await _svc.SetRoleGroupAsync(deptHead.Id,
+            new SetRoleGroupRequest { RoleGroupId = group.Id }, SuperAdminUserId());
+
+        Assert.Equal(RoleWriteStatus.InvalidRequest, result.Status);
+        Assert.Equal(RoleService.ErrorRoleGroupByDepartment, result.ErrorCode);
+        Assert.Equal(before, _db.Roles.AsNoTracking().Single(item => item.Id == deptHead.Id).RoleGroupId);
+    }
+
+    [Fact]
+    public async Task ListRoles_CountsDepartmentHeadsPerDepartment()
+    {
+        var deptHead = _db.Roles.Single(item => item.GrantsByDepartment);
+        var groups = _db.RoleGroups.Where(item => item.IsActive).OrderBy(item => item.Id).Take(2).ToList();
+        AddUser("0900000001", UserRole.USER, deptHead.Id).DepartmentRoleGroupId = groups[0].Id;
+        AddUser("0900000002", UserRole.USER, deptHead.Id).DepartmentRoleGroupId = groups[0].Id;
+        AddUser("0900000003", UserRole.USER, deptHead.Id).DepartmentRoleGroupId = groups[1].Id;
+        await _db.SaveChangesAsync();
+
+        var row = (await _svc.ListRolesAsync()).Single(item => item.Id == deptHead.Id);
+
+        Assert.Equal(2, row.DepartmentUserCounts[groups[0].Id]);
+        Assert.Equal(1, row.DepartmentUserCounts[groups[1].Id]);
+        Assert.Empty((await _svc.ListRolesAsync()).Single(item => item.Code == "BGD").DepartmentUserCounts);
+    }
+
+    [Fact]
+    public async Task UpdatePermissions_AuditsAndLinksTheDepartment()
+    {
+        var deptHead = _db.Roles.Single(item => item.GrantsByDepartment);
+        var group = _db.RoleGroups.First(item => item.IsActive);
+        var current = (await _svc.GetRolePermissionsAsync(deptHead.Id, default, group.Id))!.Permissions;
+        var next = current.Contains("dashboard.view")
+            ? current.Where(code => code != "dashboard.view").ToList()
+            : current.Append("dashboard.view").ToList();
+
+        var result = await _svc.UpdateRolePermissionsAsync(deptHead.Id,
+            new UpdateRolePermissionsRequest { Permissions = next }, SuperAdminUserId(), default, group.Id);
+
+        Assert.Equal(RoleWriteStatus.Success, result.Status);
+        _audit.Verify(a => a.Log(It.Is<AuditEvent>(e =>
+            e.Action == "rbac.role.permissions.update" &&
+            e.Message!.Contains(group.Code) &&
+            System.Text.Json.JsonSerializer.Serialize(e.Metadata, (System.Text.Json.JsonSerializerOptions?)null)
+                .Contains($"\"departmentCode\":\"{group.Code}\""))), Times.Once);
+        _notif.Verify(n => n.CreateForAdminsAsync("rbac", It.IsAny<string>(), It.IsAny<string?>(),
+            $"/admin/roles/{deptHead.Id}?department={group.Code}"), Times.Once);
+    }
+
+    [Fact]
+    public async Task GetPermissions_NewDepartmentStartsWithAnEmptySet()
+    {
+        var deptHead = _db.Roles.Single(item => item.GrantsByDepartment);
+        var group = new RoleGroup { Code = "QA_NEW", LabelKey = "x", SortOrder = 999, IsActive = true };
+        _db.RoleGroups.Add(group);
+        await _db.SaveChangesAsync();
+
+        var result = await _svc.GetRolePermissionsAsync(deptHead.Id, default, group.Id);
+
+        Assert.NotNull(result);
+        Assert.Empty(result!.Permissions);
+    }
+
     // ---------- CreateRole ----------
 
     [Fact]
