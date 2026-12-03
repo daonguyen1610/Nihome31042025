@@ -376,6 +376,7 @@ public sealed class DepartmentWorkPackagesController(
     [HttpPost("{id:int}/tasks/{taskId:int}/verify")]
     [RequirePermission("work.packages", "verify")]
     [Idempotency("work.packages.tasks.verify", requireKey: true)]
+    [DelegableDecision(PendingApprovalSources.TaskConfirmation)]
     public async Task<ActionResult<DepartmentWorkTaskResponse>> Verify(
         int id,
         int taskId,
@@ -388,7 +389,7 @@ public sealed class DepartmentWorkPackagesController(
         return await ExecuteAsync<DepartmentWorkTaskResponse>("work-task.verify", id, async () =>
         {
             var result = await delegations.DecideAsync(userId.Value, PendingApprovalSources.TaskConfirmation, taskId,
-                request.Confirm ? "confirm" : "return", actor => service.VerifyTaskAsync(id, taskId, request, actor, ct), ct);
+                request.Confirm ? ApprovalDelegationActions.Confirm : ApprovalDelegationActions.Return, actor => service.VerifyTaskAsync(id, taskId, request, actor, ct), ct);
             return result is null ? NotFound() : Ok(result);
         });
     }
@@ -492,6 +493,7 @@ public sealed class DepartmentWorkPackagesController(
     [HttpPost("{id:int}/input-price-offers/{offerId:int}/decision")]
     [RequirePermission("work.packages", "verify")]
     [Idempotency("work.packages.input-prices.decision", requireKey: true)]
+    [DelegableDecision(PendingApprovalSources.InputPriceOffer)]
     public async Task<ActionResult<InputPriceOfferResponse>> DecideInputPriceOffer(
         int id, int offerId, [FromBody] DecideBusinessRecordRequest request, CancellationToken ct)
     {
@@ -500,7 +502,7 @@ public sealed class DepartmentWorkPackagesController(
         request.RowVersion = CrmConcurrency.ResolveRequiredRequestToken(Request, request.RowVersion);
         return await ExecuteBusinessAsync<InputPriceOfferResponse>(async () =>
         {
-            var result = await delegations.DecideAsync(userId.Value, PendingApprovalSources.InputPriceOffer, offerId, "decision",
+            var result = await delegations.DecideAsync(userId.Value, PendingApprovalSources.InputPriceOffer, offerId, ApprovalDelegationActions.Of(request.Approved),
                 actor => service.DecideInputPriceOfferAsync(id, offerId, request, actor, ct), ct);
             if (result is null) return NotFound();
             SetEtag(result.RowVersion);
@@ -547,6 +549,7 @@ public sealed class DepartmentWorkPackagesController(
     [HttpPost("{id:int}/finance-review/decision")]
     [RequirePermission("work.packages", "verify")]
     [Idempotency("work.packages.finance-review.decision", requireKey: true)]
+    [DelegableDecision(PendingApprovalSources.FinanceReview)]
     public async Task<ActionResult<FinanceReviewResponse>> DecideFinanceReview(
         int id, [FromBody] DecideBusinessRecordRequest request, CancellationToken ct)
     {
@@ -555,7 +558,7 @@ public sealed class DepartmentWorkPackagesController(
         request.RowVersion = CrmConcurrency.ResolveRequiredRequestToken(Request, request.RowVersion);
         return await ExecuteBusinessAsync<FinanceReviewResponse>(async () =>
         {
-            var result = await delegations.DecideAsync(userId.Value, PendingApprovalSources.FinanceReview, id, "decision",
+            var result = await delegations.DecideAsync(userId.Value, PendingApprovalSources.FinanceReview, id, ApprovalDelegationActions.Of(request.Approved),
                 actor => service.DecideFinanceReviewAsync(id, request, actor, ct), ct);
             if (result is null) return NotFound();
             SetEtag(result.RowVersion);

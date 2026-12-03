@@ -5,7 +5,10 @@ using NihomeBackend.Models.Rbac;
 
 namespace NihomeBackend.Services;
 
-public sealed class ProjectAccessService(AppDbContext db, IPermissionService permissions) : IProjectAccessService
+/// <param name="pending">With <paramref name="http"/>, lets a delegate reach the records and projects of the person they
+/// decide for (see <see cref="ReachesDelegatedRecordAsync"/>). Without them the service knows only direct access.</param>
+public sealed class ProjectAccessService(AppDbContext db, IPermissionService permissions,
+    PendingApprovalService? pending = null, IHttpContextAccessor? http = null) : IProjectAccessService
 {
     public async Task<bool> CanOpenProjectPageAsync(int userId, int projectId, CancellationToken ct = default)
     {
@@ -41,12 +44,36 @@ public sealed class ProjectAccessService(AppDbContext db, IPermissionService per
         CancellationToken ct = default)
     {
         if (await CanViewOperationalProjectDirectlyAsync(userId, projectId, ct)) return true;
-        // A delegate opens the projects of the approver they decide for, while the delegation runs.
-        var today = await DisplaySettings.TodayAsync(db, ct);
-        foreach (var delegation in await ApprovalDelegationService.ActiveForDelegateAsync(db, userId, today, ct))
-            if (await CanViewOperationalProjectDirectlyAsync(delegation.DelegatorUserId, projectId, ct)) return true;
-        return false;
+        return await ReachesDelegatedRecordAsync(userId, entry => entry.ProjectId == projectId, ct);
     }
+
+    /// <summary>
+    /// A delegate reaches a record of the person they decide for only while it waits for that person,
+    /// inside the delegation's scope; the grant ends when it is decided, like the master-schedule
+    /// approver's below. It covers reading (GET, HEAD) and the decide endpoint of that record's source
+    /// (<see cref="DelegableDecisionAttribute"/>), never other writes. A project opens while one of its
+    /// records waits.
+    /// </summary>
+    public async Task<bool> ReachesDelegatedRecordAsync(int userId, Func<PendingApprovalService.Entry, bool> record,
+        CancellationToken ct = default)
+    {
+        if (pending is null || http?.HttpContext is not { } context) return false;
+        IReadOnlyCollection<string>? sources;
+        if (context.GetEndpoint()?.Metadata.GetMetadata<DelegableDecisionAttribute>() is { } decision)
+            sources = [decision.Source];
+        else if (HttpMethods.IsGet(context.Request.Method) || HttpMethods.IsHead(context.Request.Method))
+            sources = null;
+        else
+            return false;
+        var key = (userId, sources is null ? null : string.Join(',', sources));
+        if (!delegatedRecords.TryGetValue(key, out var records))
+            delegatedRecords[key] = records = (await pending.OnBehalfAsync(userId, sources, new HashSet<(string, int)>(), ct))
+                .Select(item => item.Entry).ToList();
+        return records.Any(record);
+    }
+
+    // One request asks for access several times; the delegated records are read once per request.
+    private readonly Dictionary<(int UserId, string? Sources), List<PendingApprovalService.Entry>> delegatedRecords = new();
 
     private async Task<bool> CanViewOperationalProjectDirectlyAsync(int userId, int projectId, CancellationToken ct)
     {

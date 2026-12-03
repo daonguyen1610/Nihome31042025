@@ -506,18 +506,20 @@ public class ContractsController(
     [HttpPost("{id:int}/review/approve")]
     [RequirePermission("crm.contracts", "view")]
     [Idempotency("crm.contracts.review-approve")]
+    [DelegableDecision(PendingApprovalSources.ContractReview)]
     public Task<ActionResult<ContractResponse>> ApproveReview(int id, [FromBody] ContractReviewDecisionRequest req,
         CancellationToken ct) =>
         ReviewActionAsync(id, req, "approve", userId => delegations.DecideAsync(userId, PendingApprovalSources.ContractReview, id,
-            "approve", actor => review.ApproveAsync(id, req, actor, ct), ct));
+            ApprovalDelegationActions.Approve, actor => review.ApproveAsync(id, req, actor, ct), ct));
 
     [HttpPost("{id:int}/review/reject")]
     [RequirePermission("crm.contracts", "view")]
     [Idempotency("crm.contracts.review-reject")]
+    [DelegableDecision(PendingApprovalSources.ContractReview)]
     public Task<ActionResult<ContractResponse>> RejectReview(int id, [FromBody] ContractReviewDecisionRequest req,
         CancellationToken ct) =>
         ReviewActionAsync(id, req, "reject", userId => delegations.DecideAsync(userId, PendingApprovalSources.ContractReview, id,
-            "reject", actor => review.RejectAsync(id, req, actor, ct), ct));
+            ApprovalDelegationActions.Reject, actor => review.RejectAsync(id, req, actor, ct), ct));
 
     private async Task<ActionResult<ContractResponse>> ReviewActionAsync(int id, IConcurrencyRequest req,
         string action, Func<int, Task<ContractResponse?>> run)
@@ -852,6 +854,7 @@ public class ContractsController(
     [HttpPost("{id:int}/appendices/{voId:int}/approve")]
     [RequirePermission("crm.contracts", "view.all")]
     [Idempotency("crm.contracts.appendices.approve")]
+    [DelegableDecision(PendingApprovalSources.ContractAppendix)]
     public async Task<ActionResult<ContractAppendixResponse>> ApproveAppendix(
         int id, int voId, [FromBody] ContractAppendixDecisionRequest? req, CancellationToken ct)
     {
@@ -861,7 +864,7 @@ public class ContractsController(
         try
         {
             // Approvers implicitly see all rows via the manager permission.
-            var updated = await delegations.DecideAsync(userId.Value, PendingApprovalSources.ContractAppendix, voId, "approve",
+            var updated = await delegations.DecideAsync(userId.Value, PendingApprovalSources.ContractAppendix, voId, ApprovalDelegationActions.Approve,
                 actor => voSvc.ApproveAsync(id, voId, req?.Note, actor, canSeeAll: true, ct), ct);
             if (updated == null) return NotFound();
             audit.Log(new AuditEvent
@@ -882,6 +885,7 @@ public class ContractsController(
     [HttpPost("{id:int}/appendices/{voId:int}/reject")]
     [RequirePermission("crm.contracts", "view.all")]
     [Idempotency("crm.contracts.appendices.reject")]
+    [DelegableDecision(PendingApprovalSources.ContractAppendix)]
     public async Task<ActionResult<ContractAppendixResponse>> RejectAppendix(
         int id, int voId, [FromBody] ContractAppendixDecisionRequest req, CancellationToken ct)
     {
@@ -890,7 +894,7 @@ public class ContractsController(
 
         try
         {
-            var updated = await delegations.DecideAsync(userId.Value, PendingApprovalSources.ContractAppendix, voId, "reject",
+            var updated = await delegations.DecideAsync(userId.Value, PendingApprovalSources.ContractAppendix, voId, ApprovalDelegationActions.Reject,
                 actor => voSvc.RejectAsync(id, voId, req?.Note, actor, canSeeAll: true, ct), ct);
             if (updated == null) return NotFound();
             audit.Log(new AuditEvent
@@ -1358,6 +1362,9 @@ public class ContractsController(
         if (scope is null) return false;
         // Reviewers read the contract they are asked to review, before and after their turn.
         if (ContractReviewService.InChain(scope.ReviewStepsJson, userId)) return true;
+        // A delegate reads the contract a reviewer they decide for is asked to review, while it waits.
+        if (await projectAccess.ReachesDelegatedRecordAsync(userId, entry =>
+                entry.Item.Source == PendingApprovalSources.ContractReview && entry.Key == contractId, ct)) return true;
 
         // Project members read the contracts of their own project (see
         // WidenToRequestedProjectAsync); portfolio roles need the permission

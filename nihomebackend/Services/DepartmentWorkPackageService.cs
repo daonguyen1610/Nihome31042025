@@ -1346,6 +1346,8 @@ public sealed partial class DepartmentWorkPackageService(
                 boq.SourceWorkPackageId == item.Id && boq.ApprovalApproverUserId == callerUserId, ct) ||
             await db.DepartmentFinanceReviews.AnyAsync(review =>
                 review.WorkPackageId == item.Id && review.ApprovalApproverUserId == callerUserId, ct)) return true;
+        // A delegate reads the package while one of its records waits for the person they decide for.
+        if (await projectAccess.ReachesDelegatedRecordAsync(callerUserId, entry => entry.WorkPackageId == item.Id, ct)) return true;
         return item.OperationalProjectId.HasValue &&
             await projectAccess.CanViewOperationalProjectAsync(callerUserId, item.OperationalProjectId.Value, ct);
     }

@@ -13,6 +13,12 @@ public interface IProjectAccessService
     Task<bool> IsClosedDesignDocumentAsync(long documentId, CancellationToken ct = default);
     Task<bool> CanViewOperationalProjectAsync(int userId, int projectId, CancellationToken ct = default);
     /// <summary>
+    /// Whether a running approval delegation lets the user reach a record that waits for the person they
+    /// decide for: reading it, and its decide endpoint. See <c>ProjectAccessService</c>.
+    /// </summary>
+    Task<bool> ReachesDelegatedRecordAsync(int userId, Func<PendingApprovalService.Entry, bool> record,
+        CancellationToken ct = default);
+    /// <summary>
     /// Whether the user may open the project's own page: project view, and all projects or being
     /// its manager, creator or an active team member (the project page's rule, in one query).
     /// </summary>

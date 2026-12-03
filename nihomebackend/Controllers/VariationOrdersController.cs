@@ -46,19 +46,21 @@ public sealed class VariationOrdersController(IVariationOrderService service, IP
 
     /// <summary>Phòng CM checks the VO, or returns it with a reason.</summary>
     [HttpPost("{id:int}/cm-check"), RequirePermission(Module, "cm-review"), Idempotency("construction.variation-orders.cm-check", requireKey: true)]
+    [DelegableDecision(PendingApprovalSources.VariationOrderCheck)]
     public Task<IActionResult> Check(int projectId, int id, VariationOrderDecisionRequest request, CancellationToken ct)
     {
         request.RowVersion = CrmConcurrency.ResolveRequiredRequestToken(Request, request.RowVersion);
-        return Run(projectId, uid => delegations.DecideAsync(uid, PendingApprovalSources.VariationOrderCheck, id, "check",
+        return Run(projectId, uid => delegations.DecideAsync(uid, PendingApprovalSources.VariationOrderCheck, id, ApprovalDelegationActions.Of(request.Approved),
             actor => service.CheckAsync(projectId, id, request, actor, ct), ct));
     }
 
     /// <summary>The PM (up to limit B) or BGĐ (above it) approves, or returns it with a reason.</summary>
     [HttpPost("{id:int}/decision"), RequirePermission(Module, "approve"), Idempotency("construction.variation-orders.decision", requireKey: true)]
+    [DelegableDecision(PendingApprovalSources.VariationOrder)]
     public Task<IActionResult> Decide(int projectId, int id, VariationOrderDecisionRequest request, CancellationToken ct)
     {
         request.RowVersion = CrmConcurrency.ResolveRequiredRequestToken(Request, request.RowVersion);
-        return Run(projectId, uid => delegations.DecideAsync(uid, PendingApprovalSources.VariationOrder, id, "decision",
+        return Run(projectId, uid => delegations.DecideAsync(uid, PendingApprovalSources.VariationOrder, id, ApprovalDelegationActions.Of(request.Approved),
             actor => service.DecideAsync(projectId, id, request, actor, ct), ct));
     }
 

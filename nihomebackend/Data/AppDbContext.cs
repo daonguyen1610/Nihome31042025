@@ -2653,6 +2653,9 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             b.HasKey(item => item.Id);
             b.Property(item => item.Source).HasMaxLength(40).IsRequired();
             b.Property(item => item.Action).HasMaxLength(40).IsRequired();
+            b.Property(item => item.RecordCode).HasMaxLength(100);
+            b.Property(item => item.RecordTitle).HasMaxLength(300);
+            b.Property(item => item.LinkUrl).HasMaxLength(300);
             b.HasOne(item => item.ApprovalDelegation).WithMany(delegation => delegation.Uses)
                 .HasForeignKey(item => item.ApprovalDelegationId).OnDelete(DeleteBehavior.Cascade);
             b.HasIndex(item => new { item.Source, item.RecordId });

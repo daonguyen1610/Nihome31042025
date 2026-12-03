@@ -128,14 +128,12 @@ public sealed class CmScheduleConcurrencyTests
     /// <summary>No delegation is in force here: every decision runs as its caller.</summary>
     private sealed class NoDelegations : IApprovalDelegationService
     {
-        public Task<IReadOnlyList<int>> ActingForAsync(int userId, DateOnly date, string source, CancellationToken ct = default) =>
-            Task.FromResult<IReadOnlyList<int>>([]);
         public Task<T> DecideAsync<T>(int callerUserId, string source, int recordKey, string action,
             Func<int, Task<T>> decide, CancellationToken ct = default) => decide(callerUserId);
-        public Task<string?> OnBehalfOfNameAsync(int callerUserId, string source, int recordKey, CancellationToken ct = default) =>
-            Task.FromResult<string?>(null);
-        public Task<(string DelegateName, string DelegatorName)?> LatestUseAsync(string source, int recordKey, CancellationToken ct = default) =>
-            Task.FromResult<(string, string)?>(null);
+        public Task<IReadOnlyList<ApprovalDelegationOnBehalfResponse>> OnBehalfAsync(int callerUserId, CancellationToken ct = default) =>
+            throw new NotSupportedException();
+        public Task<IReadOnlyList<ApprovalDelegationRecordUseResponse>> UsesAsync(int callerUserId, string source, int recordKey,
+            CancellationToken ct = default) => throw new NotSupportedException();
         public Task<ApprovalDelegationListResponse> ListAsync(int callerUserId, CancellationToken ct = default) => throw new NotSupportedException();
         public Task<IReadOnlyList<ApprovalDelegationPersonResponse>> CandidatesAsync(int callerUserId, int? delegatorUserId, CancellationToken ct = default) =>
             throw new NotSupportedException();

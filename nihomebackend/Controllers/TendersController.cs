@@ -511,18 +511,20 @@ public class TendersController(
     // The assigned approver needs only view; the service checks they are the one assigned.
     [HttpPost("{id:int}/stage-approval/approve")]
     [RequirePermission("crm.tenders", "view")]
+    [DelegableDecision(PendingApprovalSources.TenderStage)]
     public Task<ActionResult<TenderResponse>> ApproveStage(
         int id, [FromBody] TenderStageDecisionRequest request, CancellationToken ct) =>
         StageActionAsync(id, "tender.stage.approve",
-            userId => delegations.DecideAsync(userId, PendingApprovalSources.TenderStage, id, "approve",
+            userId => delegations.DecideAsync(userId, PendingApprovalSources.TenderStage, id, ApprovalDelegationActions.Approve,
                 actor => svc.ApproveStageAsync(id, request, actor, ct), ct));
 
     [HttpPost("{id:int}/stage-approval/return")]
     [RequirePermission("crm.tenders", "view")]
+    [DelegableDecision(PendingApprovalSources.TenderStage)]
     public Task<ActionResult<TenderResponse>> ReturnStage(
         int id, [FromBody] TenderStageDecisionRequest request, CancellationToken ct) =>
         StageActionAsync(id, "tender.stage.return",
-            userId => delegations.DecideAsync(userId, PendingApprovalSources.TenderStage, id, "return",
+            userId => delegations.DecideAsync(userId, PendingApprovalSources.TenderStage, id, ApprovalDelegationActions.Return,
                 actor => svc.ReturnStageAsync(id, request, actor, ct), ct), request.Note);
 
     private async Task<ActionResult<TenderResponse>> StageActionAsync(

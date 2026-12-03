@@ -60,9 +60,19 @@ public sealed class ApprovalDelegationTests(NihomeWebApplicationFactory factory)
             pending.Should().NotContain(item => item.GetProperty("id").GetInt32() == Id(above),
                 "a PM's delegate decides only within the PM's limit A");
 
-            var detail = await DetailAsync(fixture, Id(within));
-            detail.GetProperty("canDecide").GetBoolean().Should().BeTrue();
-            detail.GetProperty("decideOnBehalfOfName").GetString().Should().Be(away.Name);
+            await DetailAsync(fixture, Id(within));
+            var onBehalf = await ReadJsonAsync(await Client.GetAsync($"{Url}/on-behalf"));
+            onBehalf.EnumerateArray().Should().ContainSingle(item => item.GetProperty("recordId").GetInt32() == Id(within))
+                .Which.GetProperty("delegatorName").GetString().Should().Be(away.Name);
+            using (var otherWrite = await PostAsync($"/api/operational-projects/{fixture.ProjectId}/procurement/material-requests", new
+            {
+                responsibleSiteUserId = fixture.ProcurementUserId,
+                assignedProcurementUserId = fixture.ProcurementUserId,
+                requiredAt = DateTime.UtcNow.AddDays(5),
+                lines = new[] { new { projectBoqLineId = fixture.BoqLineId, requestedQuantity = 1m } },
+            }))
+                otherWrite.StatusCode.Should().Be(HttpStatusCode.NotFound,
+                    "the delegation opens the project for reading and deciding, not for other changes");
 
             using (var approved = await DecideAsync(fixture, within))
             {
@@ -71,18 +81,29 @@ public sealed class ApprovalDelegationTests(NihomeWebApplicationFactory factory)
                 body.GetProperty("status").GetString().Should().Be("Approved");
                 body.GetProperty("approvedByUserId").GetInt32().Should().Be(away.Id, "the decision is the away PM's, made by the delegate");
             }
-            var history = await DetailAsync(fixture, Id(within));
-            history.GetProperty("decidedByDelegateName").GetString().Should().Be(standIn.Name);
-            history.GetProperty("decidedOnBehalfOfName").GetString().Should().Be(away.Name);
+            var history = await ReadJsonAsync(await Client.GetAsync(
+                $"{Url}/uses?source={PendingApprovalSources.MaterialRequest}&recordId={Id(within)}"));
+            var use = history.EnumerateArray().Should().ContainSingle().Subject;
+            use.GetProperty("delegateName").GetString().Should().Be(standIn.Name);
+            use.GetProperty("delegatorName").GetString().Should().Be(away.Name);
+            use.GetProperty("action").GetString().Should().Be(ApprovalDelegationActions.Approve);
             (await UsesAsync(Id(within))).Should().Be(1);
 
             using (var refused = await DecideAsync(fixture, above))
-                refused.StatusCode.Should().Be(HttpStatusCode.BadRequest, "limit A still applies to the delegate");
+                refused.StatusCode.Should().Be(HttpStatusCode.NotFound,
+                    "above limit A the request is not the away PM's to decide, so the delegate does not reach it");
             (await StatusAsync(Id(above))).Should().Be(MaterialRequestStatus.Submitted);
             (await UsesAsync(Id(above))).Should().Be(0, "a refused decision leaves no on-behalf record");
 
             var list = await ReadJsonAsync(await Client.GetAsync(Url));
-            list.GetProperty("items").EnumerateArray().Single().GetProperty("uses").GetArrayLength().Should().Be(1);
+            list.GetProperty("hasMore").GetBoolean().Should().BeFalse();
+            var listed = list.GetProperty("items").EnumerateArray().Single().GetProperty("uses").EnumerateArray().Single();
+            listed.GetProperty("recordCode").GetString().Should().NotBeNullOrEmpty("the page names the request by its code");
+            listed.GetProperty("linkUrl").GetString().Should().EndWith($"/material-requests/{Id(within)}");
+
+            // Once nothing of the project waits for the away PM, the delegate no longer opens it.
+            (await Client.GetAsync($"/api/operational-projects/{fixture.ProjectId}/procurement/material-requests/{Id(within)}"))
+                .StatusCode.Should().Be(HttpStatusCode.NotFound);
         }
         finally
         {
@@ -107,7 +128,7 @@ public sealed class ApprovalDelegationTests(NihomeWebApplicationFactory factory)
         await LoginAsync(standIn);
         (await PendingIdsAsync()).Should().NotContain(Id(request), "the delegation has not started yet");
         using (var early = await DecideAsync(fixture, request))
-            early.StatusCode.Should().NotBe(HttpStatusCode.OK);
+            early.StatusCode.Should().Be(HttpStatusCode.NotFound, "without a running delegation the project is not the delegate's");
 
         await LoginAsync(away);
         (await Client.PostAsync($"{Url}/{Id(upcoming)}/revoke", null)).StatusCode.Should().Be(HttpStatusCode.OK);
@@ -118,7 +139,7 @@ public sealed class ApprovalDelegationTests(NihomeWebApplicationFactory factory)
         await LoginAsync(standIn);
         (await PendingIdsAsync()).Should().NotContain(Id(request), "a revoked delegation ends at once");
         using (var late = await DecideAsync(fixture, request))
-            late.StatusCode.Should().NotBe(HttpStatusCode.OK);
+            late.StatusCode.Should().Be(HttpStatusCode.NotFound, "a revoked delegation ends at once");
         (await StatusAsync(Id(request))).Should().Be(MaterialRequestStatus.Submitted);
         (await UsesAsync(Id(request))).Should().Be(0);
     }
@@ -137,7 +158,7 @@ public sealed class ApprovalDelegationTests(NihomeWebApplicationFactory factory)
         await RefusedAsync(new { delegateUserId = bgd, startDate = today, endDate = today, reason = "Nghỉ phép" }, "DELEGATION_ROLE_MISMATCH");
         await RefusedAsync(new { delegateUserId = standIn.Id, startDate = today.AddDays(-1), endDate = today, reason = "Nghỉ phép" }, "DELEGATION_START_IN_PAST");
         await RefusedAsync(new { delegateUserId = standIn.Id, startDate = today.AddDays(2), endDate = today.AddDays(1), reason = "Nghỉ phép" }, "DELEGATION_END_BEFORE_START");
-        await RefusedAsync(new { delegateUserId = standIn.Id, startDate = today, endDate = today, sources = new[] { "DesignTask" }, reason = "Nghỉ phép" }, "DELEGATION_SCOPE_INVALID");
+        await RefusedAsync(new { delegateUserId = standIn.Id, startDate = today, endDate = today, sources = new[] { PendingApprovalSources.DesignReview }, reason = "Nghỉ phép" }, "DELEGATION_SCOPE_INVALID");
         await RefusedAsync(new { delegateUserId = standIn.Id, startDate = today, endDate = today, reason = "  " }, "DELEGATION_REASON_REQUIRED");
         await RefusedAsync(new { delegatorUserId = third.Id, delegateUserId = standIn.Id, startDate = today, endDate = today, reason = "Nghỉ phép" },
             "DELEGATION_NOT_ALLOWED", HttpStatusCode.Forbidden);
@@ -149,6 +170,8 @@ public sealed class ApprovalDelegationTests(NihomeWebApplicationFactory factory)
 
         await LoginAsync(standIn);
         await RefusedAsync(new { delegateUserId = third.Id, startDate = today, endDate = today, reason = "Ốm" }, "DELEGATION_REDELEGATION");
+        // The delegate hands on only what they do not decide for someone else: another kind of approval is theirs to delegate.
+        await CreateAsync(third.Id, today, today, [PendingApprovalSources.VariationOrder]);
         (await Client.PostAsync($"{Url}/{Id(first)}/revoke", null)).StatusCode.Should().Be(HttpStatusCode.Forbidden,
             "only the delegator or an administrator revokes");
 
@@ -180,12 +203,86 @@ public sealed class ApprovalDelegationTests(NihomeWebApplicationFactory factory)
             "DELEGATION_DELEGATOR_INVALID");
     }
 
+    [Fact]
+    public async Task ADepartmentHeadWithoutADepartment_IsToldToHaveOneAssignedFirst()
+    {
+        var head = await NewUserAsync("DEPT_HEAD", "Phan Thị Ngọc", departmentRoleGroupId: null);
+        var colleague = await NewUserAsync("DEPT_HEAD", "Bùi Văn Long", departmentRoleGroupId: null);
+        var today = await TodayAsync();
+
+        // Without a department the head holds no rights and cannot open the page; an administrator enters it for them.
+        await LoginAsRoleAsync("ADMIN");
+        using (var candidates = await Client.GetAsync($"{Url}/candidates?delegatorUserId={head.Id}"))
+        {
+            candidates.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+            (await ReadJsonAsync(candidates)).GetProperty("code").GetString().Should().Be("DELEGATION_DEPARTMENT_MISSING");
+        }
+        await RefusedAsync(new { delegatorUserId = head.Id, delegateUserId = colleague.Id, startDate = today, endDate = today, reason = "Nghỉ phép" },
+            "DELEGATION_DEPARTMENT_MISSING");
+    }
+
+    [Fact]
+    public async Task OnlyAnAdministrator_ListsOrCreatesForOthers_AndAPmSeesOnlyTheirOwn()
+    {
+        var away = await NewPmAsync("Đinh Quốc Bảo");
+        var standIn = await NewPmAsync("Lại Thu Hà");
+        var outsider = await NewPmAsync("Kiều Văn Sơn");
+        var today = await TodayAsync();
+
+        await LoginAsync(away);
+        var created = await CreateAsync(standIn.Id, today.AddDays(1), today.AddDays(1));
+        (await Client.GetAsync($"{Url}/delegators")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+
+        await LoginAsync(outsider);
+        var list = await ReadJsonAsync(await Client.GetAsync(Url));
+        list.GetProperty("canManageAll").GetBoolean().Should().BeFalse();
+        list.GetProperty("items").EnumerateArray().Should().NotContain(item => item.GetProperty("id").GetInt32() == Id(created));
+        (await Client.PostAsync($"{Url}/{Id(created)}/revoke", null)).StatusCode.Should().Be(HttpStatusCode.NotFound,
+            "a person outside the delegation does not learn it exists");
+
+        await LoginAsRoleAsync("ADMIN");
+        var all = await ReadJsonAsync(await Client.GetAsync(Url));
+        all.GetProperty("canManageAll").GetBoolean().Should().BeTrue();
+        all.GetProperty("items").EnumerateArray().Should().Contain(item => item.GetProperty("id").GetInt32() == Id(created));
+        (await Client.GetAsync($"{Url}/delegators")).StatusCode.Should().Be(HttpStatusCode.OK);
+    }
+
+    [Fact]
+    public async Task TheDelegateWhoSentTheRequest_CannotDecideIt_ForTheAwayPm()
+    {
+        var away = await NewPmAsync("Tạ Minh Khoa");
+        var standIn = await NewPmAsync("Ông Thị Mai");
+        var fixture = await SeedProjectAsync(away.Id);
+        var today = await TodayAsync();
+        var request = await SendRequestAsync(fixture, 10m);
+        await WithDbAsync(async db =>
+        {
+            (await db.MaterialRequests.SingleAsync(item => item.Id == Id(request))).SiteRequesterUserId = standIn.Id;
+            await db.SaveChangesAsync();
+        });
+
+        await LoginAsync(away);
+        await CreateAsync(standIn.Id, today, today);
+
+        await LoginAsync(standIn);
+        (await PendingIdsAsync()).Should().NotContain(Id(request), "nobody decides a request they made, also not for someone else");
+        using (var refused = await DecideAsync(fixture, request))
+            refused.StatusCode.Should().Be(HttpStatusCode.NotFound);
+        (await StatusAsync(Id(request))).Should().Be(MaterialRequestStatus.Submitted);
+    }
+
     private sealed record Person(int Id, string Name, string Phone);
 
     /// <summary>Another PM of the construction department, signing in with the seeded password.</summary>
-    private Task<Person> NewPmAsync(string name) => WithDbAsync(async db =>
+    private async Task<Person> NewPmAsync(string name)
     {
-        var role = await db.Roles.SingleAsync(item => item.Code == "PM");
+        var departmentId = await WithDbAsync(async db => (await db.Roles.SingleAsync(item => item.Code == "PM")).RoleGroupId);
+        return await NewUserAsync("PM", name, departmentId);
+    }
+
+    private Task<Person> NewUserAsync(string roleCode, string name, int? departmentRoleGroupId) => WithDbAsync(async db =>
+    {
+        var role = await db.Roles.SingleAsync(item => item.Code == roleCode);
         var phone = "09" + Random.Shared.Next(10_000_000, 99_999_999).ToString(System.Globalization.CultureInfo.InvariantCulture);
         var user = new ApplicationUser
         {
@@ -193,7 +290,7 @@ public sealed class ApprovalDelegationTests(NihomeWebApplicationFactory factory)
             FullName = name,
             Email = $"pm.{Guid.NewGuid():N}@nihome.test",
             RoleEntityId = role.Id,
-            DepartmentRoleGroupId = role.RoleGroupId,
+            DepartmentRoleGroupId = departmentRoleGroupId,
             IsActive = true,
         };
         user.PasswordHash = new PasswordService().Hash(user, TestDataSeeder.DefaultPassword);
