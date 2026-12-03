@@ -4,8 +4,8 @@ import { seededUserId } from "../fixtures/seededUsers";
 /**
  * KPI against the live stack: the administrator's configuration refuses a bad weight total,
  * the head of Kinh doanh scores a salesperson, HCNS sees which months are ready to lock, and a
- * salesperson only sees their own KPI. Nothing here locks a month, so the Development samples
- * stay usable.
+ * salesperson only sees their own KPI and can complain about it. Nothing here locks a month,
+ * and the complaint is answered at the end, so the Development samples stay usable.
  */
 
 /** The month before the current one, which the Development KPI samples leave open. */
@@ -157,4 +157,49 @@ test("a salesperson sees only their own KPI, without configuration or the lock p
 
   await page.goto(`${baseURL}/admin/kpi/configuration`, { waitUntil: "networkidle" });
   await expect(page.getByRole("heading", { name: "403" })).toBeVisible();
+});
+
+test("a salesperson's complaint blocks the lock until HCNS answers it", async ({
+  page,
+  api,
+  loginAs,
+  loginInBrowserAs,
+  baseURL,
+}) => {
+  const now = new Date();
+  const year = now.getFullYear();
+  const month = now.getMonth() + 1;
+  const saleHeaders = { Authorization: `Bearer ${await loginAs(TEST_USERS.sale)}` };
+  const calculated = await api.post("/api/kpi/calculate", {
+    headers: { ...saleHeaders, "Idempotency-Key": crypto.randomUUID() },
+    data: { year, month },
+  });
+  expect(calculated.status(), await calculated.text()).toBe(200);
+
+  await loginInBrowserAs(page, TEST_USERS.sale);
+  await page.goto(`${baseURL}/admin/kpi?year=${year}&month=${month}`, { waitUntil: "networkidle" });
+  await page
+    .getByLabel(/Nội dung khiếu nại|^Complaint$/i)
+    .fill("Hợp đồng nhà xưởng Tân Phát ký ngày 28 chưa được tính.");
+  const filed = page.waitForResponse(
+    (response) =>
+      response.request().method() === "POST" &&
+      /\/api\/(?:v1\/)?kpi\/periods\/\d+\/\d+\/complaints$/.test(response.url()),
+  );
+  await page.getByRole("button", { name: /Gửi khiếu nại|Send complaint/i }).click();
+  const body = await (await filed).json();
+  expect(body.lockBlockers).toContain("KPI_LOCK_COMPLAINT_OPEN");
+  await expect(
+    page.getByText(/Nhân viên còn khiếu nại chưa xử lý|The employee has an open complaint/i),
+  ).toBeVisible();
+
+  // HCNS answers it, so the month can still be locked later on this stack.
+  const complaint = body.complaints.find((item: { status: string }) => item.status === "Open");
+  const hrHeaders = { Authorization: `Bearer ${await loginAs(TEST_USERS.hr)}` };
+  const resolved = await api.post(`/api/kpi/complaints/${complaint.id}/resolve`, {
+    headers: hrHeaders,
+    data: { resolution: "Đã kiểm tra, hợp đồng được tính sau khi tính lại." },
+  });
+  expect(resolved.status(), await resolved.text()).toBe(200);
+  expect((await resolved.json()).lockBlockers).not.toContain("KPI_LOCK_COMPLAINT_OPEN");
 });
