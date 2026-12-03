@@ -35,7 +35,8 @@ public class TendersControllerTests
             environment.Object,
             Mock.Of<IAuditLogger>(),
             Mock.Of<IPermissionService>(),
-            new SiteSettingsService(DbContextFactory.Create()))
+            new SiteSettingsService(DbContextFactory.Create()),
+            Mock.Of<IApprovalDelegationService>())
         {
             ControllerContext = new ControllerContext
             {

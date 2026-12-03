@@ -77,6 +77,7 @@
     { "module": "work.packages", "action": "progress" },
     { "module": "work.packages", "action": "verify" },
     { "module": "work.daily-reports", "action": "review" },
+    { "module": "work.approval-delegations", "action": "manage" },
     { "module": "analytics.kpi", "action": "view" },
     { "module": "analytics.kpi", "action": "view.all" },
     { "module": "analytics.kpi", "action": "manage" },

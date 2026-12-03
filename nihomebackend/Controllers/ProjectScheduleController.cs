@@ -13,7 +13,8 @@ namespace NihomeBackend.Controllers;
 [Route("api/operational-projects/{projectId:int}/master-schedule")]
 [Route("api/v1/operational-projects/{projectId:int}/master-schedule")]
 public sealed class ProjectScheduleController(IProjectScheduleService service,
-    ProjectScheduleEmailService emails, TranslationService translations, IRequestLanguage requestLanguage) : ControllerBase
+    ProjectScheduleEmailService emails, TranslationService translations, IRequestLanguage requestLanguage,
+    IApprovalDelegationService delegations) : ControllerBase
 {
     private static readonly string[] SupportedLanguages = ["vi", "en", "zh", "ja"];
 
@@ -161,7 +162,8 @@ public sealed class ProjectScheduleController(IProjectScheduleService service,
         if (userId is null) return Unauthorized();
         try
         {
-            var result = await service.ReviewAsync(projectId, revisionId, request, userId.Value, ct);
+            var result = await delegations.DecideAsync(userId.Value, PendingApprovalSources.ProjectSchedule, revisionId, "review",
+                actor => service.ReviewAsync(projectId, revisionId, request, actor, ct), ct);
             return result is null ? NotFound() : Ok(result);
         }
         catch (ProjectScheduleOperationException exception) { return StatusCode(exception.StatusCode, new { message = exception.Message }); }

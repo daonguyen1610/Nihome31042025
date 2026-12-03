@@ -25,7 +25,7 @@ public sealed class MyWorkItemResponse
     /// <summary>True for a work task that is not done until its assigner confirms it (Chờ xác nhận).</summary>
     public bool RequiresVerification { get; set; }
     public bool IsInternal { get; set; }
-    /// <summary>Assigned (I do it) or Created (I gave it to someone else).</summary>
+    /// <summary>Assigned (I do it), Created (I gave it to someone else) or Related (see <c>MyWorkRelations</c>).</summary>
     public string Relation { get; set; } = string.Empty;
     public string? AssigneeName { get; set; }
     public string Status { get; set; } = string.Empty;
@@ -124,6 +124,8 @@ public sealed class PendingApprovalItemResponse
     public string? StepNameKey { get; set; }
     /// <summary>True for a task the assigner confirms, which is not an approval flow ("Chờ tôi xác nhận").</summary>
     public bool IsConfirmation { get; set; }
+    /// <summary>Set when the caller decides it as a delegate: the approver they act for ("Duyệt thay ...").</summary>
+    public string? OnBehalfOfUserName { get; set; }
     public string LinkUrl { get; set; } = string.Empty;
 }
 

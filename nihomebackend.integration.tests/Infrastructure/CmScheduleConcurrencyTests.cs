@@ -13,6 +13,7 @@ using NihomeBackend.Controllers;
 using NihomeBackend.Data;
 using NihomeBackend.Models;
 using NihomeBackend.Models.DTOs.Requests;
+using NihomeBackend.Models.DTOs.Responses;
 using NihomeBackend.Services;
 
 namespace NihomeBackend.IntegrationTests.Infrastructure;
@@ -124,6 +125,28 @@ public sealed class CmScheduleConcurrencyTests
         }
     }
 
+    /// <summary>No delegation is in force here: every decision runs as its caller.</summary>
+    private sealed class NoDelegations : IApprovalDelegationService
+    {
+        public Task<IReadOnlyList<int>> ActingForAsync(int userId, DateOnly date, string source, CancellationToken ct = default) =>
+            Task.FromResult<IReadOnlyList<int>>([]);
+        public Task<T> DecideAsync<T>(int callerUserId, string source, int recordKey, string action,
+            Func<int, Task<T>> decide, CancellationToken ct = default) => decide(callerUserId);
+        public Task<string?> OnBehalfOfNameAsync(int callerUserId, string source, int recordKey, CancellationToken ct = default) =>
+            Task.FromResult<string?>(null);
+        public Task<(string DelegateName, string DelegatorName)?> LatestUseAsync(string source, int recordKey, CancellationToken ct = default) =>
+            Task.FromResult<(string, string)?>(null);
+        public Task<ApprovalDelegationListResponse> ListAsync(int callerUserId, CancellationToken ct = default) => throw new NotSupportedException();
+        public Task<IReadOnlyList<ApprovalDelegationPersonResponse>> CandidatesAsync(int callerUserId, int? delegatorUserId, CancellationToken ct = default) =>
+            throw new NotSupportedException();
+        public Task<IReadOnlyList<ApprovalDelegationPersonResponse>> DelegatorsAsync(int callerUserId, CancellationToken ct = default) =>
+            throw new NotSupportedException();
+        public Task<ApprovalDelegationResponse> CreateAsync(int callerUserId, CreateApprovalDelegationRequest request, CancellationToken ct = default) =>
+            throw new NotSupportedException();
+        public Task<ApprovalDelegationResponse?> RevokeAsync(int callerUserId, int id, CancellationToken ct = default) =>
+            throw new NotSupportedException();
+    }
+
     private sealed class ScheduleDatabase(string connection) : IAsyncDisposable
     {
         private const string Prefix = "NiconCmConcurrency_";
@@ -141,7 +164,8 @@ public sealed class CmScheduleConcurrencyTests
         {
             var service = new CmScheduleService(db, new ConstructionTaskService(db, NullLogger<ConstructionTaskService>.Instance),
                 new PermissionService(db), new CmScheduleMailService(db, new EphemeralDataProtectionProvider()));
-            return new CmScheduleController(service, new ProjectAccessService(db, new PermissionService(db)), new TranslationService(db, new MemoryCache(new MemoryCacheOptions())), NullLogger<CmScheduleController>.Instance)
+            return new CmScheduleController(service, new ProjectAccessService(db, new PermissionService(db)), new TranslationService(db, new MemoryCache(new MemoryCacheOptions())), NullLogger<CmScheduleController>.Instance,
+                new NoDelegations())
             {
                 ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext { User = new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.NameIdentifier, UserId.ToString())], "test")) } },
             };
