@@ -551,6 +551,7 @@ public sealed partial class DepartmentWorkPackageService(
         if (task is null) return null;
         if (task.Status == WorkTaskStatus.Disabled)
             throw Error("Đầu việc đã vô hiệu hóa. Hãy khôi phục trước khi cập nhật tiến độ.");
+        var statusBefore = task.Status;
         var admin = await IsAdministratorAsync(callerUserId, ct);
         if (!await CanOperateTaskAsync(task, callerUserId, admin, ct))
             throw Error("Chỉ thành viên phòng ban phụ trách hoặc PM dự án mới được thao tác đầu việc này.");
@@ -722,6 +723,7 @@ public sealed partial class DepartmentWorkPackageService(
                 "DepartmentWorkTask", completedTask.Id,
                 $"/admin/work-packages/{packageId}?taskId={completedTask.Id}", ct);
         }
+        if (task.Status != statusBefore) await NotifyRelatedAsync(task, callerUserId, ct);
         return response;
     }
 
@@ -778,8 +780,33 @@ public sealed partial class DepartmentWorkPackageService(
                 isLegal ? "work-task.returned" : "work-task.review-returned",
             new Dictionary<string, string> { ["taskTitle"] = task.Title, ["packageName"] = task.WorkPackage.Name },
             "DepartmentWorkTask", task.Id, $"/admin/work-packages/{packageId}?taskId={task.Id}", ct);
+        await NotifyRelatedAsync(task, callerUserId, ct);
         return response;
     }
+
+    /// <summary>
+    /// Tells the people the task shows to under "Liên quan" (CC, and assignees of its predecessor and
+    /// successor tasks) that its status changed. Never its own assignee or the person who changed it;
+    /// inactive people are skipped by the notification service.
+    /// </summary>
+    private async Task NotifyRelatedAsync(DepartmentWorkTask task, int callerUserId, CancellationToken ct)
+    {
+        var recipients = await db.DepartmentWorkTaskCcUsers.AsNoTracking()
+            .Where(cc => cc.WorkTaskId == task.Id).Select(cc => cc.UserId)
+            .Concat(db.DepartmentWorkTaskDependencies.AsNoTracking()
+                .Where(link => link.WorkTaskId == task.Id && link.PredecessorTask.Status != WorkTaskStatus.Disabled)
+                .Select(link => link.PredecessorTask.AssigneeUserId))
+            .Concat(db.DepartmentWorkTaskDependencies.AsNoTracking()
+                .Where(link => link.PredecessorTaskId == task.Id && link.WorkTask.Status != WorkTaskStatus.Disabled)
+                .Select(link => link.WorkTask.AssigneeUserId))
+            .Distinct().ToListAsync(ct);
+        var data = new Dictionary<string, string> { ["taskTitle"] = task.Title, ["packageName"] = task.WorkPackage.Name };
+        foreach (var userId in recipients.Where(id => id != task.AssigneeUserId && id != callerUserId))
+            await NotifySafelyAsync(userId, RelatedStatusChangedTemplate, data, "DepartmentWorkTask", task.Id,
+                $"/admin/work-packages/{task.WorkPackageId}?taskId={task.Id}", ct);
+    }
+
+    public const string RelatedStatusChangedTemplate = "work-task.related-status-changed";
 
     private IQueryable<DepartmentWorkPackage> BaseQuery() => db.DepartmentWorkPackages.AsNoTracking()
         .Include(item => item.OperationalProject)

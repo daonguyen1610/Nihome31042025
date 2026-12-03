@@ -11,9 +11,20 @@ public static class MyWorkSources
     public const string DesignTask = "DesignTask";
 }
 
+/// <summary>How the caller is linked to an item of "Việc của tôi".</summary>
+public static class MyWorkRelations
+{
+    public const string Assigned = "Assigned";
+    public const string Created = "Created";
+
+    /// <summary>Copied (CC) on a work task, or assignee of a task linked to it before or after.</summary>
+    public const string Related = "Related";
+}
+
 /// <summary>
 /// "Việc của tôi": the work-package and design-schedule tasks a person is assigned
-/// or created, read from the existing task records. Only the caller's own work is returned.
+/// or created, read from the existing task records, plus the work tasks related to them
+/// (CC, or a predecessor or successor of a task they do).
 /// </summary>
 public sealed class MyWorkService(AppDbContext db)
 {
@@ -29,7 +40,12 @@ public sealed class MyWorkService(AppDbContext db)
         var dueSoonDays = await SiteSettingsService.GetMyWorkDueSoonDaysAsync(db, ct);
 
         var workTasks = db.DepartmentWorkTasks.AsNoTracking()
-            .Where(task => task.AssigneeUserId == userId || task.CreatedByUserId == userId)
+            .Where(task => task.AssigneeUserId == userId || task.CreatedByUserId == userId
+                || task.CcUsers.Any(cc => cc.UserId == userId)
+                || task.Predecessors.Any(link => link.PredecessorTask.AssigneeUserId == userId
+                    && link.PredecessorTask.Status != WorkTaskStatus.Disabled)
+                || task.Successors.Any(link => link.WorkTask.AssigneeUserId == userId
+                    && link.WorkTask.Status != WorkTaskStatus.Disabled))
             .Where(task => task.Status != WorkTaskStatus.Cancelled && task.Status != WorkTaskStatus.Disabled);
         var designTasks = db.DesignScheduleTasks.AsNoTracking()
             .Where(task => task.AssigneeMember.UserId == userId || task.CreatedByUserId == userId);
@@ -63,6 +79,7 @@ public sealed class MyWorkService(AppDbContext db)
             task.PlannedEnd,
             task.IsPriority,
             task.AssigneeUserId,
+            task.CreatedByUserId,
             AssigneeName = task.AssigneeUser.FullName ?? task.AssigneeUser.Email,
             PackageCode = task.WorkPackage.Code,
             PackageName = task.WorkPackage.Name,
@@ -76,7 +93,10 @@ public sealed class MyWorkService(AppDbContext db)
         }).ToListAsync(ct))
         {
             items.Add(Item(today, dueSoonDays, MyWorkSources.WorkTask, task.Id, task.WbsCode, task.Title,
-                task.PackageCode, task.PackageName, task.IsInternal, task.AssigneeUserId == userId, task.AssigneeName,
+                task.PackageCode, task.PackageName, task.IsInternal,
+                task.AssigneeUserId == userId ? MyWorkRelations.Assigned
+                    : task.CreatedByUserId == userId ? MyWorkRelations.Created : MyWorkRelations.Related,
+                task.AssigneeName,
                 task.Status.ToString(), task.Status is WorkTaskStatus.Planned or WorkTaskStatus.InProgress,
                 task.ProgressPercent, DateOnly.FromDateTime(task.PlannedStart), DateOnly.FromDateTime(task.PlannedEnd),
                 task.IsPriority, $"/admin/work-packages/{task.WorkPackageId}?taskId={task.Id}",
@@ -102,7 +122,8 @@ public sealed class MyWorkService(AppDbContext db)
         }).ToListAsync(ct))
         {
             items.Add(Item(today, dueSoonDays, MyWorkSources.DesignTask, task.Id, task.Code, task.Name,
-                task.ProjectCode, task.ProjectName, false, task.AssigneeUserId == userId, task.AssigneeName,
+                task.ProjectCode, task.ProjectName, false,
+                task.AssigneeUserId == userId ? MyWorkRelations.Assigned : MyWorkRelations.Created, task.AssigneeName,
                 task.Status.ToString(), task.Status != DesignScheduleStatus.Completed,
                 task.ProgressPercent, task.PlannedStart, task.PlannedEnd,
                 task.IsCritical, $"/admin/design-projects/{task.DesignProjectId}?tab=schedule"));
@@ -118,7 +139,7 @@ public sealed class MyWorkService(AppDbContext db)
 
     private static MyWorkItemResponse Item(
         DateOnly today, int dueSoonDays, string source, int id, string code, string title, string? containerCode, string? containerName,
-        bool isInternal, bool assignedToMe, string? assigneeName, string status, bool isOpen, int progress,
+        bool isInternal, string relation, string? assigneeName, string status, bool isOpen, int progress,
         DateOnly start, DateOnly end, bool isPriority, string link, int? containerId = null, string? rowVersion = null,
         bool requiresVerification = false)
     {
@@ -135,7 +156,7 @@ public sealed class MyWorkService(AppDbContext db)
             RowVersion = rowVersion,
             RequiresVerification = requiresVerification,
             IsInternal = isInternal,
-            Relation = assignedToMe ? "Assigned" : "Created",
+            Relation = relation,
             AssigneeName = assigneeName,
             Status = status,
             IsOpen = isOpen,
