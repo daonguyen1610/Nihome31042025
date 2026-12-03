@@ -32,7 +32,7 @@ public sealed class KpiService(
          select new Employee(
              user.Id,
              user.FullName ?? user.Email,
-             user.RoleEntity.Code,
+             user.RoleEntity!.Code,
              user.RoleEntity.Name,
              user.RoleEntity.LabelKey,
              user.Department != null && user.Department.IsActive ? user.DepartmentRoleGroupId : null,
