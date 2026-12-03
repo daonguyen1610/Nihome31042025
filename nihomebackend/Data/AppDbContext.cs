@@ -3087,6 +3087,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             b.Property(item => item.Status).HasConversion<string>().HasMaxLength(20);
             b.Property(item => item.LockNote).HasMaxLength(1000);
             b.Property(item => item.RowVersion).IsRowVersion();
+            b.HasOne(item => item.KpiPosition).WithMany()
+                .HasForeignKey(item => item.KpiPositionId).OnDelete(DeleteBehavior.Restrict);
             b.HasOne(item => item.User).WithMany()
                 .HasForeignKey(item => item.UserId).OnDelete(DeleteBehavior.Restrict);
             b.HasOne(item => item.LockedByUser).WithMany()

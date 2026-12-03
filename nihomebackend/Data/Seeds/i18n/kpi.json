@@ -127,7 +127,6 @@
   {"key":"kpi.unitName.Points","category":"kpi","vi":"Điểm","en":"Points","zh":"分数","ja":"点数"},
   {"key":"kpi.error.periodInvalid","category":"kpi","vi":"Kỳ KPI không hợp lệ.","en":"The KPI month is invalid.","zh":"KPI周期无效。","ja":"KPIの月が不正です。"},
   {"key":"kpi.error.settingsMissing","category":"kpi","vi":"Chưa có cài đặt KPI. Khởi động lại máy chủ để nạp cấu hình mặc định.","en":"KPI settings are missing. Restart the server to load the defaults.","zh":"缺少KPI设置。请重启服务器以加载默认配置。","ja":"KPI設定がありません。サーバーを再起動して既定値を読み込んでください。"},
-  {"key":"kpi.error.userNotFound","category":"kpi","vi":"Người dùng không tồn tại hoặc đã ngừng hoạt động.","en":"The user does not exist or is inactive.","zh":"用户不存在或已停用。","ja":"ユーザーが存在しないか無効です。"},
   {"key":"kpi.error.noPosition","category":"kpi","vi":"Vai trò của người này chưa gắn với vị trí KPI nào. Quản trị viên gắn ở Cấu hình KPI.","en":"This person's role is not mapped to a KPI position. The administrator maps it in KPI configuration.","zh":"此人的角色未关联KPI岗位。请管理员在KPI配置中关联。","ja":"この人の役割はKPI職位に紐づいていません。管理者がKPI設定で紐づけます。"},
   {"key":"kpi.error.noIndicators","category":"kpi","vi":"Vị trí KPI chưa có chỉ số đang áp dụng.","en":"The KPI position has no active indicators.","zh":"该KPI岗位没有启用的指标。","ja":"このKPI職位には有効な指標がありません。"},
   {"key":"kpi.error.periodLocked","category":"kpi","vi":"Kỳ KPI đã khóa nên không đổi được nữa.","en":"The KPI month is locked and cannot change.","zh":"KPI周期已锁定，无法更改。","ja":"KPIの月はロック済みで変更できません。"},
@@ -170,7 +169,7 @@
   {"key":"kpi.config.settings.scoreCap","category":"kpi","vi":"Điểm trần","en":"Score cap","zh":"最高分","ja":"上限点"},
   {"key":"kpi.config.settings.scoreCapHelp","category":"kpi","vi":"Điểm cao nhất khi vượt mục tiêu, ví dụ 120.","en":"The highest score when beating the target, for example 120.","zh":"超额完成时的最高分，例如 120。","ja":"目標超過時の上限点（例: 120）。"},
   {"key":"kpi.config.settings.autoCalculationEnabled","category":"kpi","vi":"Tự tính KPI hằng đêm","en":"Calculate KPI every night","zh":"每晚自动计算KPI","ja":"毎晩KPIを自動計算"},
-  {"key":"kpi.config.settings.autoCalculationHelp","category":"kpi","vi":"Bật thì hệ thống tính lại tháng hiện tại lúc 1 giờ sáng cho mọi người có vị trí KPI.","en":"When on, the current month is recalculated at 1 a.m. for everyone with a KPI position.","zh":"开启后，每天凌晨 1 点为所有有KPI岗位的人重新计算当月。","ja":"オンにすると、毎日午前1時にKPI職位のある全員の当月を再計算します。"},
+  {"key":"kpi.config.settings.autoCalculationEnabledHelp","category":"kpi","vi":"Bật thì 1 giờ sáng mỗi ngày hệ thống tính lại tháng này và tháng trước cho đến khi khóa.","en":"When on, this month and the previous one are recalculated at 1 a.m. every day until they are locked.","zh":"开启后，每天凌晨 1 点重新计算本月和上月，直到锁定为止。","ja":"オンにすると、毎日午前1時に当月と前月をロックされるまで再計算します。"},
   {"key":"kpi.config.settings.save","category":"kpi","vi":"Lưu cài đặt","en":"Save settings","zh":"保存设置","ja":"設定を保存"},
   {"key":"kpi.config.positions.help","category":"kpi","vi":"Mỗi vai trò thuộc một vị trí KPI. Mở một vị trí để gắn vai trò, nhập mục tiêu và trọng số; tổng trọng số chỉ số đang áp dụng phải bằng 100%.","en":"Each role belongs to one KPI position. Open a position to map roles and enter targets and weights; active weights must add up to 100%.","zh":"每个角色属于一个KPI岗位。展开岗位以关联角色、填写目标和权重；启用指标权重合计须为 100%。","ja":"各役割は1つのKPI職位に属します。職位を開いて役割の紐づけ、目標と重みを入力します。有効な重みの合計は100%です。"},
   {"key":"kpi.config.positions.inactive","category":"kpi","vi":"Ngừng áp dụng","en":"Not in use","zh":"已停用","ja":"使用停止"},
@@ -223,5 +222,12 @@
   {"key":"kpi.criterion.PROCESS_COMPLIANCE","category":"kpi","vi":"Tuân thủ quy trình","en":"Process compliance","zh":"流程遵守","ja":"手順の遵守"},
   {"key":"kpi.criterion.ACCURACY","category":"kpi","vi":"Chất lượng và độ chính xác","en":"Quality and accuracy","zh":"质量与准确性","ja":"品質と正確さ"},
   {"key":"kpi.criterion.COORDINATION","category":"kpi","vi":"Phối hợp và hỗ trợ","en":"Coordination and support","zh":"协作与支持","ja":"連携と支援"},
-  {"key":"kpi.criterion.ATTITUDE","category":"kpi","vi":"Thái độ và kỷ luật","en":"Attitude and discipline","zh":"态度与纪律","ja":"態度と規律"}
+  {"key":"kpi.criterion.ATTITUDE","category":"kpi","vi":"Thái độ và kỷ luật","en":"Attitude and discipline","zh":"态度与纪律","ja":"態度と規律"},
+  {"key":"kpi.config.settings.requireQuantitativeData","category":"kpi","vi":"Phải có số liệu định lượng mới khóa được","en":"Quantitative data is required to lock","zh":"必须有定量数据才能锁定","ja":"ロックには定量データが必要"},
+  {"key":"kpi.config.settings.requireQuantitativeDataHelp","category":"kpi","vi":"Tắt thì kỳ không có chỉ số nào có số liệu vẫn khóa được, kết quả không có tổng điểm.","en":"When off, a month without any measured indicator can be locked; it then has no total score.","zh":"关闭后，没有任何指标数据的月份也可锁定，但没有总分。","ja":"オフにすると、データのある指標がない月もロックできますが、総合点は付きません。"},
+  {"key":"kpi.calculateAll.action","category":"kpi","vi":"Tính KPI cho mọi người","en":"Calculate everyone","zh":"为所有人计算KPI","ja":"全員のKPIを計算"},
+  {"key":"kpi.calculateAll.done","category":"kpi","vi":"Đã tính {calculated} người, {failed} người lỗi","en":"Calculated {calculated} people, {failed} failed","zh":"已计算 {calculated} 人，{failed} 人失败","ja":"{calculated}名を計算、{failed}名が失敗"},
+  {"key":"kpi.error.calculationFailed","category":"kpi","vi":"Không tính được. Thử lại, nếu vẫn lỗi hãy báo quản trị viên.","en":"Could not be calculated. Try again, then tell the administrator if it still fails.","zh":"无法计算。请重试，仍失败请告知管理员。","ja":"計算できませんでした。再試行し、それでも失敗する場合は管理者へ連絡してください。"},
+  {"key":"kpi.error.lockMonthNotEnded","category":"kpi","vi":"Tháng này chưa kết thúc nên chưa khóa được.","en":"This month has not ended, so it cannot be locked yet.","zh":"本月尚未结束，暂不能锁定。","ja":"この月はまだ終わっていないため、ロックできません。"},
+  {"key":"kpi.error.lockRecalculate","category":"kpi","vi":"Điểm được tính trước khi tháng kết thúc hoặc trước khi đổi cấu hình. Tính lại KPI rồi khóa.","en":"The scores are older than the end of the month or the latest configuration. Recalculate, then lock.","zh":"评分早于月末或最新配置。请重新计算后再锁定。","ja":"点数が月末または最新の設定より前のものです。再計算してからロックします。"}
 ]

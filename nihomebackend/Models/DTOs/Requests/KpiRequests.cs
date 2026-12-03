@@ -10,6 +10,7 @@ public class UpdateKpiSettingsRequest : IConcurrencyRequest
     public decimal ScoreCap { get; set; }
     public int LockDayOfMonth { get; set; }
     public bool AutoCalculationEnabled { get; set; }
+    public bool RequireQuantitativeData { get; set; } = true;
     public string? RowVersion { get; set; }
 }
 

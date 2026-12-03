@@ -13,8 +13,10 @@ public class KpiSettings : IConcurrencyTracked
     public decimal ScoreCap { get; set; }
     /// <summary>Day of the next month by which HCNS locks the previous month.</summary>
     public int LockDayOfMonth { get; set; }
-    /// <summary>Whether the daily job recalculates the current month for every employee.</summary>
+    /// <summary>Whether the daily job recalculates the current and the previous open month for every employee.</summary>
     public bool AutoCalculationEnabled { get; set; }
+    /// <summary>Whether a month without any quantitative data cannot be locked.</summary>
+    public bool RequireQuantitativeData { get; set; } = true;
     public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
     public int? UpdatedByUserId { get; set; }
     public byte[] RowVersion { get; set; } = [];
@@ -118,6 +120,10 @@ public class KpiPeriod : IConcurrencyTracked
     public KpiPeriodStatus Status { get; set; } = KpiPeriodStatus.Open;
     public DateTime PeriodStartUtc { get; set; }
     public DateTime PeriodEndUtc { get; set; }
+    /// <summary>Position and department scored for this month; kept when the employee changes role later.</summary>
+    public int? KpiPositionId { get; set; }
+    public KpiPosition? KpiPosition { get; set; }
+    public int? DepartmentRoleGroupId { get; set; }
     /// <summary>Frozen when the period is locked; an open period uses the current setting.</summary>
     public int? QuantitativeSharePercent { get; set; }
     public DateTime? LockedAt { get; set; }

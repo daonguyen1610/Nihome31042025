@@ -213,6 +213,24 @@ namespace nihomebackend.Migrations
         /// <inheritdoc />
         protected override void Down(MigrationBuilder migrationBuilder)
         {
+            migrationBuilder.AddColumn<string>(
+                name: "RoleCode",
+                table: "kpi_definitions",
+                type: "nvarchar(50)",
+                maxLength: 50,
+                nullable: false,
+                defaultValue: "");
+
+            // The old version reads one role per indicator and knows no DataError or SourceUnavailable.
+            migrationBuilder.Sql("""
+                UPDATE d SET RoleCode = r.RoleCode
+                FROM kpi_definitions d
+                CROSS APPLY (SELECT TOP 1 RoleCode FROM kpi_position_roles
+                             WHERE KpiPositionId = d.KpiPositionId ORDER BY Id) r;
+                UPDATE kpi_score_snapshots SET Status = 'MissingData'
+                WHERE Status IN ('DataError', 'SourceUnavailable');
+                """);
+
             migrationBuilder.DropForeignKey(
                 name: "FK_kpi_definitions_kpi_positions_KpiPositionId",
                 table: "kpi_definitions");
@@ -255,14 +273,6 @@ namespace nihomebackend.Migrations
             migrationBuilder.DropColumn(
                 name: "ZeroScoreValue",
                 table: "kpi_definitions");
-
-            migrationBuilder.AddColumn<string>(
-                name: "RoleCode",
-                table: "kpi_definitions",
-                type: "nvarchar(50)",
-                maxLength: 50,
-                nullable: false,
-                defaultValue: "");
 
             migrationBuilder.CreateIndex(
                 name: "IX_kpi_definitions_RoleCode_IsActive",

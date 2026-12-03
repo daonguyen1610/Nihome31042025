@@ -87,28 +87,6 @@ public sealed class KpiCalculator(AppDbContext db)
         ["AdminRequestHandlingDays"] = new(KpiMetricUnit.Days, null),
     };
 
-    public sealed record UserPosition(int UserId, string Name, string RoleCode, int? DepartmentId, KpiPosition? Position);
-
-    /// <summary>The active employee and the active KPI position their role is mapped to, if any.</summary>
-    public static async Task<UserPosition?> UserPositionAsync(AppDbContext db, int userId, CancellationToken ct)
-    {
-        var user = await db.Users.AsNoTracking().Where(item => item.Id == userId && item.IsActive)
-            .Select(item => new
-            {
-                item.Id,
-                Name = item.FullName ?? item.Email,
-                RoleCode = item.RoleEntity != null ? item.RoleEntity.Code : item.Role.ToString(),
-                item.DepartmentRoleGroupId,
-            })
-            .SingleOrDefaultAsync(ct);
-        if (user is null) return null;
-        var position = await db.KpiPositionRoles.AsNoTracking()
-            .Where(item => item.RoleCode == user.RoleCode && item.KpiPosition.IsActive)
-            .Select(item => item.KpiPosition)
-            .SingleOrDefaultAsync(ct);
-        return new UserPosition(user.Id, user.Name, user.RoleCode, user.DepartmentRoleGroupId, position);
-    }
-
     public static async Task<KpiSettings> SettingsAsync(AppDbContext db, CancellationToken ct) =>
         await db.KpiSettings.AsNoTracking().OrderBy(item => item.Id).FirstOrDefaultAsync(ct)
             ?? throw new KpiOperationException(KpiErrorCodes.SettingsMissing,
@@ -117,18 +95,15 @@ public sealed class KpiCalculator(AppDbContext db)
     /// <summary>Recalculates every active indicator of the employee's position for an open month.</summary>
     public async Task<KpiPeriod> CalculateAsync(int year, int month, int userId, CancellationToken ct)
     {
-        var user = await UserPositionAsync(db, userId, ct)
-            ?? throw new KpiOperationException(KpiErrorCodes.UserNotFound,
-                "Người dùng KPI không tồn tại hoặc đã ngừng hoạt động.", "userId");
-        if (user.Position is null)
-            throw new KpiOperationException(KpiErrorCodes.NoPosition,
-                $"Vai trò {user.RoleCode} chưa gắn với vị trí KPI đang áp dụng.", "userId");
+        var member = await KpiPeriodRules.MemberAsync(db, year, month, userId, ct)
+            ?? throw new KpiOperationException(KpiErrorCodes.NoPosition,
+                "Người này không có vị trí KPI trong tháng đã chọn.", "userId");
         var settings = await SettingsAsync(db, ct);
-        var period = await GetOrCreatePeriodAsync(db, year, month, userId, ct);
+        var period = await KpiPeriodRules.GetOrCreatePeriodAsync(db, year, month, member, ct);
         if (period.Status == KpiPeriodStatus.Locked)
             throw new KpiOperationException(KpiErrorCodes.PeriodLocked, "Kỳ KPI đã khóa và không thể tính lại.");
         var definitions = await db.KpiDefinitions
-            .Where(item => item.IsActive && item.KpiPositionId == user.Position.Id)
+            .Where(item => item.IsActive && item.KpiPositionId == member.Position.Id)
             .OrderBy(item => item.SortOrder).ThenBy(item => item.Code)
             .ToListAsync(ct);
         if (definitions.Count == 0)
@@ -138,7 +113,7 @@ public sealed class KpiCalculator(AppDbContext db)
         var snapshots = await db.KpiScoreSnapshots
             .Where(item => item.KpiPeriodId == period.Id && item.UserId == userId)
             .ToListAsync(ct);
-        // An indicator turned off, or a position changed since the last run, must not keep counting.
+        // An indicator turned off, or a position changed while the month runs, must not keep counting.
         var activeIds = definitions.Select(item => item.Id).ToHashSet();
         db.KpiScoreSnapshots.RemoveRange(snapshots.Where(item => !activeIds.Contains(item.KpiDefinitionId)));
 
@@ -202,27 +177,6 @@ public sealed class KpiCalculator(AppDbContext db)
             ? metric.Calculate(this, context)
             : Task.FromResult(new MetricResult(null, null, null, KpiScoreStatus.SourceUnavailable,
                 Evidence(context.Definition.SourceModule, [], Reasons.SourceNotBuilt)));
-
-    public static async Task<KpiPeriod> GetOrCreatePeriodAsync(AppDbContext db, int year, int month, int userId, CancellationToken ct)
-    {
-        var existing = await db.KpiPeriods.SingleOrDefaultAsync(item =>
-            item.Year == year && item.Month == month && item.UserId == userId, ct);
-        if (existing is not null) return existing;
-        var timeZone = await DisplaySettings.ZoneAsync(db, ct);
-        var localStart = new DateTime(year, month, 1, 0, 0, 0, DateTimeKind.Unspecified);
-        var period = new KpiPeriod
-        {
-            Year = year,
-            Month = month,
-            UserId = userId,
-            TimeZoneId = DisplaySettings.CanonicalTimeZoneId(timeZone.Id),
-            PeriodStartUtc = TimeZoneInfo.ConvertTimeToUtc(localStart, timeZone),
-            PeriodEndUtc = TimeZoneInfo.ConvertTimeToUtc(localStart.AddMonths(1), timeZone),
-        };
-        db.KpiPeriods.Add(period);
-        await db.SaveChangesAsync(ct);
-        return period;
-    }
 
     private async Task<MetricResult> SalesConversionAsync(Context x)
     {
@@ -393,6 +347,7 @@ public sealed class KpiCalculator(AppDbContext db)
                 item.VerifiedAt < x.Period.PeriodEndUtc)
             .Select(item => item.Id)
             .ToListAsync(x.Ct);
+        if (rows.Count == 0 && !await HasDesignWorkAsync(x)) return Missing("PunchItem", [], Reasons.NoRecords);
         return Value(rows.Count, rows, "PunchItem");
     }
 
@@ -417,6 +372,7 @@ public sealed class KpiCalculator(AppDbContext db)
                  item.Status == HseViolationStatus.Closed))
             .Select(item => item.Id)
             .ToListAsync(x.Ct);
+        if (ids.Count == 0 && !await HasSiteWorkAsync(x)) return Missing("HseViolation", [], Reasons.NoRecords);
         return Value(ids.Count, ids, "HseViolation");
     }
 
@@ -567,6 +523,7 @@ public sealed class KpiCalculator(AppDbContext db)
                 item.ApprovedAt >= x.Period.PeriodStartUtc && item.ApprovedAt < x.Period.PeriodEndUtc)
             .Select(item => item.Id)
             .ToListAsync(x.Ct);
+        if (ids.Count == 0 && !await HasAccountingWorkAsync(x)) return Missing("AccountingCorrection", [], Reasons.NoRecords);
         return Value(ids.Count, ids, "AccountingCorrection");
     }
 
@@ -581,6 +538,30 @@ public sealed class KpiCalculator(AppDbContext db)
             .ToListAsync(x.Ct);
         return Value(ids.Count, ids, EntityTypes.DepartmentWorkTask);
     }
+
+    // Zero errors is a result only for someone who did the work the errors could be in.
+    private async Task<bool> HasDesignWorkAsync(Context x)
+    {
+        var (localStart, localEnd) = LocalDateRange(x.Period);
+        return await db.DesignScheduleTasks.AnyAsync(item => item.AssigneeMember.UserId == x.UserId &&
+                item.ActualEnd >= localStart && item.ActualEnd < localEnd, x.Ct) ||
+            await db.BasicDesignDocs.AnyAsync(item => item.OwnerUserId == x.UserId &&
+                item.UpdatedAt >= x.Period.PeriodStartUtc && item.UpdatedAt < x.Period.PeriodEndUtc, x.Ct) ||
+            await db.ShopDrawings.AnyAsync(item => item.OwnerUserId == x.UserId &&
+                item.UpdatedAt >= x.Period.PeriodStartUtc && item.UpdatedAt < x.Period.PeriodEndUtc, x.Ct);
+    }
+
+    private async Task<bool> HasSiteWorkAsync(Context x)
+    {
+        var (localStart, localEnd) = LocalDateRange(x.Period);
+        return await db.ConstructionTasks.AnyAsync(item => item.OwnerUserId == x.UserId &&
+            item.ActualStart < localEnd && (item.ActualEnd == null || item.ActualEnd >= localStart), x.Ct);
+    }
+
+    private Task<bool> HasAccountingWorkAsync(Context x) =>
+        db.PaymentRequests.AnyAsync(item => item.AssignedAccountantUserId == x.UserId &&
+            (item.ValidatedAt >= x.Period.PeriodStartUtc && item.ValidatedAt < x.Period.PeriodEndUtc ||
+             item.PaidAt >= x.Period.PeriodStartUtc && item.PaidAt < x.Period.PeriodEndUtc), x.Ct);
 
     private static (DateOnly Start, DateOnly End) LocalDateRange(KpiPeriod period) =>
         (new DateOnly(period.Year, period.Month, 1), new DateOnly(period.Year, period.Month, 1).AddMonths(1));

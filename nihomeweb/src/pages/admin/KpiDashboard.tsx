@@ -49,7 +49,8 @@ import {
   type KpiUserOptionResponse,
 } from "@/services/adminApi";
 import { todayIsoDate } from "@/lib/displaySettings";
-import { kpiCodeKey, useKpiValueFormat } from "@/lib/kpi";
+import { kpiCodeKey } from "@/lib/apiError";
+import { useKpiValueFormat } from "@/lib/kpi";
 
 const statusStyle: Record<KpiScoreStatus, string> = {
   Available: "border-success/30 bg-success-soft text-success-strong",
@@ -103,13 +104,16 @@ const KpiDashboard = () => {
   const canLock = has(ADMIN_PERMS.kpiLock);
   const canExport = has(ADMIN_PERMS.kpiExport);
   const [todayYear, todayMonth] = todayIsoDate().split("-").map(Number);
+  // Whoever closes the month works on the one that has just ended.
+  const firstMonth = canLock ? (todayMonth + 10) % 12 || 12 : todayMonth;
+  const firstYear = canLock && todayMonth === 1 ? todayYear - 1 : todayYear;
   const queryYear = Number(searchParams.get("year"));
   const queryMonth = Number(searchParams.get("month"));
   const [year, setYear] = useState(
-    Number.isInteger(queryYear) && queryYear >= 2020 && queryYear <= 2100 ? queryYear : todayYear,
+    Number.isInteger(queryYear) && queryYear >= 2020 && queryYear <= 2100 ? queryYear : firstYear,
   );
   const [month, setMonth] = useState(
-    Number.isInteger(queryMonth) && queryMonth >= 1 && queryMonth <= 12 ? queryMonth : todayMonth,
+    Number.isInteger(queryMonth) && queryMonth >= 1 && queryMonth <= 12 ? queryMonth : firstMonth,
   );
   const [userId, setUserId] = useState(currentUser?.userId ?? 0);
   const [users, setUsers] = useState<KpiUserOptionResponse[]>([]);
@@ -145,7 +149,7 @@ const KpiDashboard = () => {
           if (reason?.response?.status === 404) return { data: null };
           throw reason;
         }),
-        adminApi.listKpiEligibleUsers(),
+        adminApi.listKpiEligibleUsers({ year, month }),
       ]);
       showDashboard(dashboardResponse.data);
       setUsers(usersResponse.data ?? []);
@@ -545,7 +549,14 @@ const KpiDashboard = () => {
           </>
         )}
 
-        {canLock && <KpiLockAllPanel year={year} month={month} onLocked={() => void load()} />}
+        {canLock && (
+          <KpiLockAllPanel
+            year={year}
+            month={month}
+            shown={dashboard}
+            onChanged={() => void load()}
+          />
+        )}
       </div>
     </AdminLayout>
   );
@@ -555,11 +566,14 @@ const KpiDashboard = () => {
 const KpiLockAllPanel = ({
   year,
   month,
-  onLocked,
+  shown,
+  onChanged,
 }: {
   year: number;
   month: number;
-  onLocked: () => void;
+  /** The result on screen: a new one means the list of who can be locked may have changed. */
+  shown: KpiDashboardResponse | null;
+  onChanged: () => void;
 }) => {
   const { t, lang } = useI18n();
   const uiError = useUiError();
@@ -581,7 +595,29 @@ const KpiLockAllPanel = ({
 
   useEffect(() => {
     void load();
-  }, [load]);
+  }, [load, shown]);
+
+  const calculateAll = async () => {
+    setBusy(true);
+    try {
+      const result = (await adminApi.calculateAllKpi(year, month)).data;
+      toast({
+        title: t("kpi.calculateAll.done", {
+          calculated: result.calculatedCount,
+          failed: result.failed.length,
+        }),
+        description: result.failed
+          .map((item) => `${item.userName}: ${t(kpiCodeKey(item.code))}`)
+          .join(" · "),
+        variant: result.failed.length > 0 ? "destructive" : undefined,
+      });
+      onChanged();
+    } catch (reason) {
+      toast({ title: t("common.error"), description: uiError(reason), variant: "destructive" });
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const lockAll = async () => {
     if (note.trim().length < 3) {
@@ -598,8 +634,7 @@ const KpiLockAllPanel = ({
         }),
       });
       setNote("");
-      await load();
-      onLocked();
+      onChanged();
     } catch (reason) {
       toast({ title: t("common.error"), description: uiError(reason), variant: "destructive" });
     } finally {
@@ -613,20 +648,26 @@ const KpiLockAllPanel = ({
 
   return (
     <section className="space-y-3 rounded-2xl border p-4" aria-labelledby="kpi-lock-all-title">
-      <div>
-        <h2 id="kpi-lock-all-title" className="text-base font-semibold">
-          {t("kpi.lockAll.title", { month: `${String(month).padStart(2, "0")}/${year}` })}
-        </h2>
-        {readiness && (
-          <p className="text-sm text-muted-foreground">
-            {t("kpi.lockAll.summary", {
-              deadline: new Date(`${readiness.lockDeadline}T00:00:00`).toLocaleDateString(lang),
-              ready,
-              blocked,
-              locked,
-            })}
-          </p>
-        )}
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h2 id="kpi-lock-all-title" className="text-base font-semibold">
+            {t("kpi.lockAll.title", { month: `${String(month).padStart(2, "0")}/${year}` })}
+          </h2>
+          {readiness && (
+            <p className="text-sm text-muted-foreground">
+              {t("kpi.lockAll.summary", {
+                deadline: new Date(`${readiness.lockDeadline}T00:00:00`).toLocaleDateString(lang),
+                ready,
+                blocked,
+                locked,
+              })}
+            </p>
+          )}
+        </div>
+        <Button variant="outline" onClick={() => void calculateAll()} disabled={busy}>
+          <Calculator className="mr-2 h-4 w-4" />
+          {t("kpi.calculateAll.action")}
+        </Button>
       </div>
       {error && <p className="text-sm text-destructive">{error}</p>}
       {readiness && readiness.rows.length > 0 && (

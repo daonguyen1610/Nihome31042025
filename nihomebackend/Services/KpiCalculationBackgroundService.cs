@@ -1,11 +1,10 @@
-using Microsoft.EntityFrameworkCore;
 using NihomeBackend.Data;
 
 namespace NihomeBackend.Services;
 
 /// <summary>
-/// Recalculates the current month every night at 01:00 display time for every employee whose
-/// role is mapped to an active KPI position, while the administrator keeps automatic calculation on.
+/// Runs the daily KPI job at startup and every night at 01:00 display time
+/// (<see cref="IKpiService.RunDailyAsync"/>).
 /// </summary>
 public sealed class KpiCalculationBackgroundService(
     IServiceScopeFactory scopeFactory,
@@ -17,14 +16,14 @@ public sealed class KpiCalculationBackgroundService(
         if (environment.IsEnvironment("IntegrationTests")) return;
         while (!stoppingToken.IsCancellationRequested)
         {
-            var timeZone = await CalculateCurrentPeriodAsync(stoppingToken);
+            var timeZone = await RunAsync(stoppingToken);
             var delay = DelayUntilNextRun(DateTimeOffset.UtcNow, timeZone);
             logger.LogInformation("Next KPI calculation check scheduled in {Delay}", delay);
             await Task.Delay(delay, stoppingToken);
         }
     }
 
-    private async Task<TimeZoneInfo> CalculateCurrentPeriodAsync(CancellationToken ct)
+    private async Task<TimeZoneInfo> RunAsync(CancellationToken ct)
     {
         var timeZone = DisplaySettings.VietnamTimeZone;
         try
@@ -32,41 +31,14 @@ public sealed class KpiCalculationBackgroundService(
             await using var scope = scopeFactory.CreateAsyncScope();
             var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
             timeZone = await DisplaySettings.ZoneAsync(db, ct);
-            var settings = await db.KpiSettings.AsNoTracking().OrderBy(item => item.Id).FirstOrDefaultAsync(ct);
-            if (settings is not { AutoCalculationEnabled: true })
-            {
-                logger.LogInformation("Automatic KPI calculation is off in KPI settings; skipped");
-                return timeZone;
-            }
-            var service = scope.ServiceProvider.GetRequiredService<IKpiService>();
-            var now = TimeZoneInfo.ConvertTime(DateTimeOffset.UtcNow, timeZone);
-            var userIds = await (from user in db.Users.AsNoTracking()
-                                 where user.IsActive && user.RoleEntity != null
-                                 join mapping in db.KpiPositionRoles.AsNoTracking() on user.RoleEntity!.Code equals mapping.RoleCode
-                                 where mapping.KpiPosition.IsActive
-                                 select user.Id).ToListAsync(ct);
-            foreach (var userId in userIds)
-            {
-                try
-                {
-                    await service.CalculateAsync(now.Year, now.Month, userId, userId, ct);
-                }
-                catch (KpiOperationException exception)
-                {
-                    logger.LogDebug(exception, "KPI calculation skipped for user {UserId}: {Code}", userId, exception.Code);
-                }
-                catch (Exception exception)
-                {
-                    logger.LogError(exception, "KPI calculation failed for user {UserId}", userId);
-                }
-            }
+            await scope.ServiceProvider.GetRequiredService<IKpiService>().RunDailyAsync(ct);
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
         }
         catch (Exception exception)
         {
-            logger.LogError(exception, "Daily KPI calculation failed");
+            logger.LogError(exception, "Daily KPI job failed");
         }
         return timeZone;
     }

@@ -101,23 +101,10 @@ public static class KpiSampleSeeder
 
     private static void SeedMonth(AppDbContext db, DateTime month, bool reviewEveryone, bool lockReady)
     {
-        var existing = db.KpiPeriods.Where(item => item.Year == month.Year && item.Month == month.Month)
-            .Select(item => item.UserId).ToHashSet();
-        var employees = (from user in db.Users.AsNoTracking()
-                         where user.IsActive && user.RoleEntity != null
-                         join mapping in db.KpiPositionRoles.AsNoTracking() on user.RoleEntity!.Code equals mapping.RoleCode
-                         where mapping.KpiPosition.IsActive
-                         select new
-                         {
-                             user.Id,
-                             user.DepartmentRoleGroupId,
-                             Department = user.Department != null ? user.Department.Code : null,
-                             mapping.KpiPosition.QuantitativeSharePercent,
-                         })
-            .ToList()
-            .Where(item => !existing.Contains(item.Id))
-            .ToList();
+        var employees = KpiPeriodRules.MembersAsync(db, month.Year, month.Month, CancellationToken.None)
+            .GetAwaiter().GetResult().Where(item => !item.HasPeriod).ToList();
         if (employees.Count == 0) return;
+        var departments = db.RoleGroups.AsNoTracking().ToDictionary(item => item.Id, item => item.Code);
 
         var calculator = new KpiCalculator(db);
         var criteria = db.KpiManagerCriteria.AsNoTracking().Where(item => item.IsActive).OrderBy(item => item.SortOrder).ToList();
@@ -137,18 +124,19 @@ public static class KpiSampleSeeder
             KpiPeriod period;
             try
             {
-                period = calculator.CalculateAsync(month.Year, month.Month, employee.Id, CancellationToken.None)
+                period = calculator.CalculateAsync(month.Year, month.Month, employee.UserId, CancellationToken.None)
                     .GetAwaiter().GetResult();
             }
             catch (KpiOperationException)
             {
                 continue;
             }
-            if (!reviewEveryone && (employee.Department is null || !reviewedDepartments.Contains(employee.Department))) continue;
-            var reviewer = heads.FirstOrDefault(head => head.DepartmentRoleGroupId == employee.DepartmentRoleGroupId)?.Id ?? board;
-            if (reviewer is null || reviewer == employee.Id || criteria.Count == 0) continue;
+            var department = employee.DepartmentId is { } id ? departments.GetValueOrDefault(id) : null;
+            if (!reviewEveryone && !reviewedDepartments.Contains(department)) continue;
+            var reviewer = heads.FirstOrDefault(head => head.DepartmentRoleGroupId == employee.DepartmentId)?.Id ?? board;
+            if (reviewer is null || reviewer == employee.UserId || criteria.Count == 0) continue;
             var scored = criteria.Select((criterion, index) => new KpiCriterionSample(
-                criterion.Code, criterion.NameKey, criterion.Weight, SampleScore(employee.Id, index))).ToList();
+                criterion.Code, criterion.NameKey, criterion.Weight, SampleScore(employee.UserId, index))).ToList();
             db.KpiManagerReviews.Add(new KpiManagerReview
             {
                 KpiPeriodId = period.Id,
@@ -166,21 +154,13 @@ public static class KpiSampleSeeder
         var periods = db.KpiPeriods.Include(item => item.ScoreSnapshots).Include(item => item.ManagerReview)
             .Where(item => item.Year == month.Year && item.Month == month.Month && item.Status == KpiPeriodStatus.Open)
             .ToList();
-        foreach (var period in periods.Where(item => employees.Any(employee => employee.Id == item.UserId)))
+        foreach (var period in periods)
         {
-            var quantitative = KpiScoring.WeightedMean(period.ScoreSnapshots
-                .Where(item => item.Status == KpiScoreStatus.Available && item.Score.HasValue)
-                .Select(item => (item.DefinitionWeight, item.Score!.Value)));
-            var blocked = period.ScoreSnapshots.Any(item =>
-                item.Status is KpiScoreStatus.MissingConfiguration or KpiScoreStatus.DataError) ||
-                quantitative is null || period.ManagerReview is null;
-            if (blocked) continue;
-            period.Status = KpiPeriodStatus.Locked;
-            period.QuantitativeSharePercent = employees.Single(employee => employee.Id == period.UserId)
-                .QuantitativeSharePercent ?? settings.QuantitativeSharePercent;
-            period.LockedAt = DateTime.UtcNow;
-            period.LockedByUserId = hr;
-            period.LockNote = $"Chốt KPI tháng {month:MM/yyyy} (dữ liệu mẫu Development).";
+            var employee = employees.FirstOrDefault(item => item.UserId == period.UserId);
+            if (employee is null) continue;
+            var result = KpiPeriodRules.Evaluate(period, employee.Position, settings);
+            if (result.Blockers.Count == 0)
+                KpiPeriodRules.Lock(period, result.Share, $"Chốt KPI tháng {month:MM/yyyy} (dữ liệu mẫu Development).", hr);
         }
         db.SaveChanges();
     }

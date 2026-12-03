@@ -12,58 +12,42 @@ namespace NihomeBackend.Services;
 
 public sealed class KpiService(
     AppDbContext db,
+    KpiCalculator calculator,
     INotificationService notifications,
-    IPermissionService permissions) : IKpiService
+    IPermissionService permissions,
+    ILogger<KpiService> logger) : IKpiService
 {
     public const string ReviewPermission = "analytics.kpi.review";
     public const string ViewAllPermission = "analytics.kpi.view.all";
     private const decimal WeightTolerance = 0.0001m;
 
-    private sealed record Employee(int UserId, string Name, string RoleCode, string? RoleName, string? RoleLabelKey,
-        int? DepartmentId, string? DepartmentLabelKey, int PositionId, string PositionCode, string PositionNameKey);
-
-    /// <summary>Active employees whose role is mapped to an active position.</summary>
-    private Task<List<Employee>> EmployeesAsync(CancellationToken ct) =>
-        (from user in db.Users.AsNoTracking()
-         where user.IsActive && user.RoleEntity != null
-         join mapping in db.KpiPositionRoles.AsNoTracking() on user.RoleEntity!.Code equals mapping.RoleCode
-         where mapping.KpiPosition.IsActive
-         orderby user.FullName ?? user.Email
-         select new Employee(
-             user.Id,
-             user.FullName ?? user.Email,
-             user.RoleEntity!.Code,
-             user.RoleEntity.Name,
-             user.RoleEntity.LabelKey,
-             user.Department != null && user.Department.IsActive ? user.DepartmentRoleGroupId : null,
-             user.Department != null && user.Department.IsActive ? user.Department.LabelKey : null,
-             mapping.KpiPositionId,
-             mapping.KpiPosition.Code,
-             mapping.KpiPosition.NameKey))
-        .ToListAsync(ct);
-
-    public async Task<IReadOnlyList<KpiUserOptionResponse>> ListEligibleUsersAsync(int callerUserId, CancellationToken ct = default)
+    public async Task<IReadOnlyList<KpiUserOptionResponse>> ListEligibleUsersAsync(
+        int? year, int? month, int callerUserId, CancellationToken ct = default)
     {
-        var employees = await EmployeesAsync(ct);
-        if (!await permissions.HasAsync(callerUserId, ViewAllPermission, ct))
-        {
-            var reviewer = await ReviewerAsync(callerUserId, ct);
-            var positions = await db.KpiPositions.AsNoTracking().ToDictionaryAsync(item => item.Id, ct);
-            employees = employees.Where(item => item.UserId == callerUserId ||
-                reviewer is not null && CanReview(reviewer, item.UserId, item.DepartmentId, positions[item.PositionId])).ToList();
-        }
-        return employees.Select(item => new KpiUserOptionResponse
+        var today = await DisplaySettings.TodayAsync(db, ct);
+        ValidatePeriod(year ?? today.Year, month ?? today.Month);
+        var members = await VisibleMembersAsync(year ?? today.Year, month ?? today.Month, callerUserId, ct);
+        return members.Where(item => item.IsActive || year is not null).Select(item => new KpiUserOptionResponse
         {
             UserId = item.UserId,
             UserName = item.Name,
-            PositionCode = item.PositionCode,
-            PositionNameKey = item.PositionNameKey,
+            PositionCode = item.Position.Code,
+            PositionNameKey = item.Position.NameKey,
             RoleCode = item.RoleCode,
             RoleName = item.RoleName ?? item.RoleCode,
             RoleLabelKey = item.RoleLabelKey,
-            DepartmentId = item.DepartmentId,
+            DepartmentId = item.DepartmentLabelKey is null ? null : item.DepartmentId,
             DepartmentLabelKey = item.DepartmentLabelKey,
         }).ToList();
+    }
+
+    /// <summary>The month's employees the caller may see: everyone, or themselves and the people they review.</summary>
+    private async Task<List<KpiMember>> VisibleMembersAsync(int year, int month, int callerUserId, CancellationToken ct)
+    {
+        var members = await KpiPeriodRules.MembersAsync(db, year, month, ct);
+        if (await permissions.HasAsync(callerUserId, ViewAllPermission, ct)) return members;
+        var reviewer = await ReviewerAsync(callerUserId, ct);
+        return members.Where(item => item.UserId == callerUserId || reviewer is not null && CanReview(reviewer, item)).ToList();
     }
 
     public async Task<KpiConfigurationResponse> GetConfigurationAsync(CancellationToken ct = default)
@@ -114,6 +98,7 @@ public sealed class KpiService(
         settings.ScoreCap = request.ScoreCap;
         settings.LockDayOfMonth = request.LockDayOfMonth;
         settings.AutoCalculationEnabled = request.AutoCalculationEnabled;
+        settings.RequireQuantitativeData = request.RequireQuantitativeData;
         settings.UpdatedAt = DateTime.UtcNow;
         settings.UpdatedByUserId = callerUserId;
         await CrmConcurrency.SaveChangesAsync(db, ct);
@@ -277,10 +262,16 @@ public sealed class KpiService(
         int year, int month, int userId, int callerUserId, CancellationToken ct = default)
     {
         ValidatePeriod(year, month);
+        await CalculatePeriodAsync(year, month, userId, ct);
+        return (await GetDashboardAsync(year, month, userId, callerUserId, ct))!;
+    }
+
+    private async Task CalculatePeriodAsync(int year, int month, int userId, CancellationToken ct)
+    {
         await using var transaction = db.Database.IsRelational()
             ? await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct)
             : null;
-        var period = await new KpiCalculator(db).CalculateAsync(year, month, userId, ct);
+        var period = await calculator.CalculateAsync(year, month, userId, ct);
         var lowScoreCount = await db.KpiScoreSnapshots.CountAsync(item =>
             item.KpiPeriodId == period.Id && item.UserId == userId &&
             item.Status == KpiScoreStatus.Available &&
@@ -303,28 +294,79 @@ public sealed class KpiService(
                 $"/admin/kpi?year={year}&month={month}");
         }
         if (transaction is not null) await transaction.CommitAsync(ct);
-        return (await GetDashboardAsync(year, month, userId, callerUserId, ct))!;
+    }
+
+    public async Task<KpiCalculateAllResponse> CalculateAllAsync(
+        int year, int month, int callerUserId, CancellationToken ct = default)
+    {
+        ValidatePeriod(year, month);
+        var members = await VisibleMembersAsync(year, month, callerUserId, ct);
+        return await CalculateMembersAsync(year, month, members, ct);
+    }
+
+    public async Task RunDailyAsync(CancellationToken ct = default)
+    {
+        var settings = await KpiCalculator.SettingsAsync(db, ct);
+        var today = await DisplaySettings.TodayAsync(db, ct);
+        var members = await KpiPeriodRules.MembersAsync(db, today.Year, today.Month, ct);
+        // Even without automatic scoring, the period records who held which position this month.
+        foreach (var member in members)
+            await KpiPeriodRules.GetOrCreatePeriodAsync(db, today.Year, today.Month, member, ct);
+        if (!settings.AutoCalculationEnabled) return;
+        await CalculateMembersAsync(today.Year, today.Month, members, ct);
+        var previous = today.AddMonths(-1);
+        var worked = (await KpiPeriodRules.MembersAsync(db, previous.Year, previous.Month, ct)).Where(item => item.HasPeriod);
+        await CalculateMembersAsync(previous.Year, previous.Month, worked.ToList(), ct);
+    }
+
+    /// <summary>Calculates each person in their own transaction, so one failure does not stop the rest.</summary>
+    private async Task<KpiCalculateAllResponse> CalculateMembersAsync(
+        int year, int month, List<KpiMember> members, CancellationToken ct)
+    {
+        var locked = await db.KpiPeriods.AsNoTracking()
+            .Where(item => item.Year == year && item.Month == month && item.Status == KpiPeriodStatus.Locked)
+            .Select(item => item.UserId).ToListAsync(ct);
+        var result = new KpiCalculateAllResponse { LockedCount = members.Count(item => locked.Contains(item.UserId)) };
+        foreach (var member in members.Where(item => !locked.Contains(item.UserId)))
+        {
+            try
+            {
+                await CalculatePeriodAsync(year, month, member.UserId, ct);
+                result.CalculatedCount++;
+            }
+            catch (Exception exception) when (exception is not OperationCanceledException)
+            {
+                logger.LogWarning(exception, "KPI {Year}-{Month} not calculated for user {UserId}", year, month, member.UserId);
+                result.Failed.Add(new KpiCalculateFailure
+                {
+                    UserId = member.UserId,
+                    UserName = member.Name,
+                    Code = (exception as KpiOperationException)?.Code ?? KpiErrorCodes.CalculationFailed,
+                });
+            }
+            db.ChangeTracker.Clear();
+        }
+        return result;
     }
 
     public async Task<KpiDashboardResponse?> GetDashboardAsync(
         int year, int month, int userId, int callerUserId, CancellationToken ct = default)
     {
         ValidatePeriod(year, month);
-        var user = await KpiCalculator.UserPositionAsync(db, userId, ct);
-        if (user is null) return null;
         var period = await db.KpiPeriods.AsNoTracking()
+            .Include(item => item.User).ThenInclude(user => user.RoleEntity)
             .Include(item => item.LockedByUser)
             .Include(item => item.ScoreSnapshots)
             .Include(item => item.ManagerReview).ThenInclude(review => review!.ReviewerUser)
             .SingleOrDefaultAsync(item => item.Year == year && item.Month == month && item.UserId == userId, ct);
         if (period is null) return null;
+        var member = await KpiPeriodRules.MemberAsync(db, year, month, userId, ct);
         var settings = await KpiCalculator.SettingsAsync(db, ct);
-        var result = Evaluate(period, user.Position, settings);
+        var result = KpiPeriodRules.Evaluate(period, member?.Position, settings);
         var snapshots = period.ScoreSnapshots.OrderBy(item => item.DefinitionCode).ToList();
         var availableWeight = snapshots.Where(item => item.Status == KpiScoreStatus.Available).Sum(item => item.DefinitionWeight);
-        var canReview = period.Status == KpiPeriodStatus.Open && callerUserId != userId &&
-            await ReviewerAsync(callerUserId, ct) is { } reviewer && user.Position is not null &&
-            CanReview(reviewer, userId, user.DepartmentId, user.Position);
+        var canReview = period.Status == KpiPeriodStatus.Open && member is not null &&
+            await ReviewerAsync(callerUserId, ct) is { } reviewer && CanReview(reviewer, member);
         var criteria = canReview
             ? await db.KpiManagerCriteria.AsNoTracking().Where(item => item.IsActive)
                 .OrderBy(item => item.SortOrder).ThenBy(item => item.Code).ToListAsync(ct)
@@ -345,10 +387,10 @@ public sealed class KpiService(
             LockedByName = period.LockedByUser?.FullName ?? period.LockedByUser?.Email,
             LockNote = period.LockNote,
             UserId = userId,
-            UserName = user.Name,
-            RoleCode = user.RoleCode,
-            PositionCode = user.Position?.Code,
-            PositionNameKey = user.Position?.NameKey,
+            UserName = period.User.FullName ?? period.User.Email,
+            RoleCode = period.User.RoleEntity?.Code ?? period.User.Role.ToString(),
+            PositionCode = member?.Position.Code,
+            PositionNameKey = member?.Position.NameKey,
             QuantitativeScore = result.Quantitative,
             ManagerScore = period.ManagerReview?.Score,
             QuantitativeSharePercent = result.Share,
@@ -366,13 +408,12 @@ public sealed class KpiService(
         };
     }
 
-    public async Task<bool> CanViewAsync(int callerUserId, int userId, CancellationToken ct = default)
+    public async Task<bool> CanViewAsync(int year, int month, int callerUserId, int userId, CancellationToken ct = default)
     {
         if (callerUserId == userId || await permissions.HasAsync(callerUserId, ViewAllPermission, ct)) return true;
         var reviewer = await ReviewerAsync(callerUserId, ct);
-        if (reviewer is null) return false;
-        var user = await KpiCalculator.UserPositionAsync(db, userId, ct);
-        return user?.Position is not null && CanReview(reviewer, userId, user.DepartmentId, user.Position);
+        return reviewer is not null && await KpiPeriodRules.MemberAsync(db, year, month, userId, ct) is { } member &&
+            CanReview(reviewer, member);
     }
 
     public async Task<KpiDashboardResponse> ReviewAsync(
@@ -381,11 +422,11 @@ public sealed class KpiService(
         ValidatePeriod(year, month);
         if (request.UserId == callerUserId)
             throw new KpiOperationException(KpiErrorCodes.ReviewSelf, "Không tự đánh giá KPI của chính mình.", "userId", forbidden: true);
-        var user = await KpiCalculator.UserPositionAsync(db, request.UserId, ct)
-            ?? throw new KpiOperationException(KpiErrorCodes.UserNotFound,
-                "Người dùng KPI không tồn tại hoặc đã ngừng hoạt động.", "userId");
+        var member = await KpiPeriodRules.MemberAsync(db, year, month, request.UserId, ct)
+            ?? throw new KpiOperationException(KpiErrorCodes.NoPosition,
+                "Người này không có vị trí KPI trong tháng đã chọn.", "userId");
         var reviewer = await ReviewerAsync(callerUserId, ct);
-        if (reviewer is null || user.Position is null || !CanReview(reviewer, user.UserId, user.DepartmentId, user.Position))
+        if (reviewer is null || !CanReview(reviewer, member))
             throw new KpiOperationException(KpiErrorCodes.ReviewNotAllowed,
                 "Chỉ người đánh giá được cấu hình cho vị trí này (cùng phòng ban) hoặc Ban Giám đốc mới chấm được.",
                 "userId", forbidden: true);
@@ -400,7 +441,7 @@ public sealed class KpiService(
             throw new KpiOperationException(KpiErrorCodes.ReviewScoreInvalid,
                 "Điểm mỗi tiêu chí phải từ 0 đến 100, ví dụ 85.", "scores");
 
-        var period = await KpiCalculator.GetOrCreatePeriodAsync(db, year, month, user.UserId, ct);
+        var period = await KpiPeriodRules.GetOrCreatePeriodAsync(db, year, month, member, ct);
         if (period.Status == KpiPeriodStatus.Locked)
             throw new KpiOperationException(KpiErrorCodes.PeriodLocked, "Kỳ KPI đã khóa nên không chấm lại được.");
         var scored = criteria.Select(item => new KpiCriterionScoreResponse
@@ -418,6 +459,9 @@ public sealed class KpiService(
         }
         else
         {
+            // Someone saved a review after this form was opened: an empty version must not overwrite it.
+            if (CrmConcurrency.Encode(review.RowVersion) != (request.RowVersion ?? string.Empty).Trim('"'))
+                throw new CrmConcurrencyException("Người khác vừa chấm kỳ này. Tải lại trang để xem điểm mới trước khi chấm lại.");
             CrmConcurrency.Apply(db, review, request.RowVersion);
         }
         review.ReviewerUserId = callerUserId;
@@ -427,7 +471,7 @@ public sealed class KpiService(
         review.ReviewedAt = DateTime.UtcNow;
         period.UpdatedAt = DateTime.UtcNow;
         await CrmConcurrency.SaveChangesAsync(db, ct);
-        return (await GetDashboardAsync(year, month, user.UserId, callerUserId, ct))!;
+        return (await GetDashboardAsync(year, month, member.UserId, callerUserId, ct))!;
     }
 
     public async Task<KpiDashboardResponse?> LockAsync(
@@ -441,19 +485,20 @@ public sealed class KpiService(
         if (period.Status == KpiPeriodStatus.Locked)
             throw new KpiOperationException(KpiErrorCodes.PeriodLocked, "Kỳ KPI đã được khóa.");
         var settings = await KpiCalculator.SettingsAsync(db, ct);
-        var user = await KpiCalculator.UserPositionAsync(db, targetUserId, ct);
-        var result = Evaluate(period, user?.Position, settings);
+        var member = await KpiPeriodRules.MemberAsync(db, year, month, targetUserId, ct);
+        var result = KpiPeriodRules.Evaluate(period, member?.Position, settings);
         if (result.Blockers.Count > 0) throw LockBlocked(result.Blockers[0]);
         CrmConcurrency.Apply(db, period, request.RowVersion);
-        Lock(period, result.Share, note, callerUserId);
+        KpiPeriodRules.Lock(period, result.Share, note, callerUserId);
         await CrmConcurrency.SaveChangesAsync(db, ct);
         return await GetDashboardAsync(year, month, targetUserId, callerUserId, ct);
     }
 
-    public async Task<KpiLockReadinessResponse> GetLockReadinessAsync(int year, int month, CancellationToken ct = default)
+    public async Task<KpiLockReadinessResponse> GetLockReadinessAsync(
+        int year, int month, int callerUserId, CancellationToken ct = default)
     {
         ValidatePeriod(year, month);
-        var (rows, _) = await ReadinessAsync(year, month, tracked: false, ct);
+        var (rows, _) = await ReadinessAsync(year, month, callerUserId, tracked: false, ct);
         var settings = await KpiCalculator.SettingsAsync(db, ct);
         return new KpiLockReadinessResponse
         {
@@ -469,8 +514,8 @@ public sealed class KpiService(
     {
         ValidatePeriod(year, month);
         var note = RequireLockNote(request.Note);
-        var (rows, ready) = await ReadinessAsync(year, month, tracked: true, ct);
-        foreach (var (period, share) in ready) Lock(period, share, note, callerUserId);
+        var (rows, ready) = await ReadinessAsync(year, month, callerUserId, tracked: true, ct);
+        foreach (var (period, share) in ready) KpiPeriodRules.Lock(period, share, note, callerUserId);
         await CrmConcurrency.SaveChangesAsync(db, ct);
         return new KpiLockAllResponse
         {
@@ -480,52 +525,44 @@ public sealed class KpiService(
         };
     }
 
-    /// <summary>Every employee with a position or a period in the month, and whether their period can be locked.</summary>
+    /// <summary>Every employee of the month the caller may see, and whether their period can be locked.</summary>
     private async Task<(List<KpiLockReadinessRow> Rows, List<(KpiPeriod Period, int Share)> Ready)> ReadinessAsync(
-        int year, int month, bool tracked, CancellationToken ct)
+        int year, int month, int callerUserId, bool tracked, CancellationToken ct)
     {
         var settings = await KpiCalculator.SettingsAsync(db, ct);
-        var employees = await EmployeesAsync(ct);
-        var positions = await db.KpiPositions.AsNoTracking().ToDictionaryAsync(item => item.Id, ct);
-        var query = PeriodsForEvaluation(year, month).Include(item => item.User);
-        var periods = await (tracked ? query : query.AsNoTracking()).ToListAsync(ct);
+        var query = PeriodsForEvaluation(year, month);
+        var periods = await (tracked ? query : query.AsNoTracking()).ToDictionaryAsync(item => item.UserId, ct);
         var rows = new List<KpiLockReadinessRow>();
         var ready = new List<(KpiPeriod, int)>();
-        var userIds = employees.Select(item => item.UserId).Union(periods.Select(item => item.UserId)).Distinct();
-        foreach (var userId in userIds)
+        foreach (var member in await VisibleMembersAsync(year, month, callerUserId, ct))
         {
-            var employee = employees.FirstOrDefault(item => item.UserId == userId);
-            var period = periods.FirstOrDefault(item => item.UserId == userId);
-            var position = employee is null ? null : positions[employee.PositionId];
             var row = new KpiLockReadinessRow
             {
-                UserId = userId,
-                UserName = employee?.Name ?? period?.User.FullName ?? period?.User.Email ?? string.Empty,
-                PositionCode = employee?.PositionCode ?? string.Empty,
-                PositionNameKey = employee?.PositionNameKey ?? string.Empty,
+                UserId = member.UserId,
+                UserName = member.Name,
+                PositionCode = member.Position.Code,
+                PositionNameKey = member.Position.NameKey,
             };
-            if (period is null)
+            rows.Add(row);
+            if (!periods.TryGetValue(member.UserId, out var period))
             {
                 row.Status = "Blocked";
                 row.Blockers.Add(KpiErrorCodes.NotCalculated);
+                continue;
+            }
+            var result = KpiPeriodRules.Evaluate(period, member.Position, settings);
+            row.TotalScore = result.Total;
+            if (period.Status == KpiPeriodStatus.Locked) row.Status = "Locked";
+            else if (result.Blockers.Count > 0)
+            {
+                row.Status = "Blocked";
+                row.Blockers.AddRange(result.Blockers);
             }
             else
             {
-                var result = Evaluate(period, position, settings);
-                row.TotalScore = result.Total;
-                if (period.Status == KpiPeriodStatus.Locked) row.Status = "Locked";
-                else if (result.Blockers.Count > 0)
-                {
-                    row.Status = "Blocked";
-                    row.Blockers.AddRange(result.Blockers);
-                }
-                else
-                {
-                    row.Status = "Ready";
-                    ready.Add((period, result.Share));
-                }
+                row.Status = "Ready";
+                ready.Add((period, result.Share));
             }
-            rows.Add(row);
         }
         return (rows.OrderBy(item => item.Status == "Blocked" ? 0 : item.Status == "Ready" ? 1 : 2)
             .ThenBy(item => item.UserName).ToList(), ready);
@@ -535,38 +572,6 @@ public sealed class KpiService(
         .Include(item => item.ScoreSnapshots)
         .Include(item => item.ManagerReview)
         .Where(item => item.Year == year && item.Month == month);
-
-    private sealed record Evaluation(int Share, decimal? Quantitative, decimal? Total, List<string> Blockers);
-
-    /// <summary>Totals and lock blockers of a period, with the frozen share once locked.</summary>
-    private static Evaluation Evaluate(KpiPeriod period, KpiPosition? position, KpiSettings settings)
-    {
-        var share = period.Status == KpiPeriodStatus.Locked && period.QuantitativeSharePercent is { } frozen
-            ? frozen
-            : position?.QuantitativeSharePercent ?? settings.QuantitativeSharePercent;
-        var snapshots = period.ScoreSnapshots;
-        var quantitative = KpiScoring.WeightedMean(snapshots
-            .Where(item => item.Status == KpiScoreStatus.Available && item.Score.HasValue)
-            .Select(item => (item.DefinitionWeight, item.Score!.Value)));
-        var manager = period.ManagerReview?.Score;
-        var blockers = new List<string>();
-        if (snapshots.Count == 0) blockers.Add(KpiErrorCodes.NotCalculated);
-        if (snapshots.Any(item => item.Status == KpiScoreStatus.MissingConfiguration)) blockers.Add(KpiErrorCodes.LockMissingConfiguration);
-        if (snapshots.Any(item => item.Status == KpiScoreStatus.DataError)) blockers.Add(KpiErrorCodes.LockDataError);
-        if (snapshots.Count > 0 && share > 0 && quantitative is null) blockers.Add(KpiErrorCodes.LockNoQuantitativeData);
-        if (share < 100 && manager is null) blockers.Add(KpiErrorCodes.LockReviewMissing);
-        return new Evaluation(share, quantitative, KpiScoring.Total(share, quantitative, manager), blockers);
-    }
-
-    private static void Lock(KpiPeriod period, int share, string note, int callerUserId)
-    {
-        period.Status = KpiPeriodStatus.Locked;
-        period.QuantitativeSharePercent = share;
-        period.LockedAt = DateTime.UtcNow;
-        period.LockedByUserId = callerUserId;
-        period.LockNote = note;
-        period.UpdatedAt = DateTime.UtcNow;
-    }
 
     private static string RequireLockNote(string? note)
     {
@@ -578,6 +583,8 @@ public sealed class KpiService(
 
     private static KpiOperationException LockBlocked(string code) => new(code, code switch
     {
+        KpiErrorCodes.LockMonthNotEnded => "Tháng này chưa kết thúc nên chưa khóa được.",
+        KpiErrorCodes.LockRecalculate => "Điểm được tính trước khi tháng kết thúc hoặc trước khi đổi cấu hình. Tính lại KPI rồi khóa.",
         KpiErrorCodes.NotCalculated => "Kỳ KPI chưa có kết quả tính. Bấm Tính KPI trước khi khóa.",
         KpiErrorCodes.LockMissingConfiguration => "Còn chỉ số chưa có mục tiêu. Quản trị viên nhập mục tiêu rồi tính lại.",
         KpiErrorCodes.LockDataError => "Còn chỉ số có dữ liệu nguồn lỗi. Sửa dữ liệu nguồn rồi tính lại.",
@@ -601,11 +608,11 @@ public sealed class KpiService(
     /// The position's evaluator role in the employee's own department, or the board (BGĐ), scores
     /// the manager part; nobody scores themselves.
     /// </summary>
-    private static bool CanReview(Reviewer reviewer, int userId, int? userDepartmentId, KpiPosition position) =>
-        reviewer.UserId != userId &&
+    private static bool CanReview(Reviewer reviewer, KpiMember member) =>
+        reviewer.UserId != member.UserId &&
         (string.Equals(reviewer.RoleCode, RbacRoleCodes.BoardOfDirectors, StringComparison.OrdinalIgnoreCase) ||
-         string.Equals(reviewer.RoleCode, position.EvaluatorRoleCode, StringComparison.OrdinalIgnoreCase) &&
-         reviewer.DepartmentId is not null && reviewer.DepartmentId == userDepartmentId);
+         string.Equals(reviewer.RoleCode, member.Position.EvaluatorRoleCode, StringComparison.OrdinalIgnoreCase) &&
+         reviewer.DepartmentId is not null && reviewer.DepartmentId == member.DepartmentId);
 
     private static void ValidatePeriod(int year, int month)
     {
@@ -620,6 +627,7 @@ public sealed class KpiService(
         ScoreCap = item.ScoreCap,
         LockDayOfMonth = item.LockDayOfMonth,
         AutoCalculationEnabled = item.AutoCalculationEnabled,
+        RequireQuantitativeData = item.RequireQuantitativeData,
         RowVersion = CrmConcurrency.Encode(item.RowVersion),
     };
 
