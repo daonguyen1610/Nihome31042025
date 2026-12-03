@@ -43,6 +43,8 @@ import { extractApiError } from "@/lib/apiError";
 import { boqWorkbookProblem, saveBlob } from "@/lib/boqWorkbook";
 import { ADMIN_PERMS } from "@/lib/adminPermissions";
 import { useI18n } from "@/lib/i18n";
+import { useOnBehalfDecisions } from "@/hooks/useOnBehalfDecisions";
+import { DelegatedDecisionHistory, OnBehalfBadge } from "@/components/admin/DelegatedDecisions";
 import {
   adminApi,
   type ContractResponse,
@@ -83,6 +85,7 @@ const BoqRevisionDetailPage = () => {
   const { toast } = useToast();
   const canManage = has(ADMIN_PERMS.procurementManage);
   const canApprove = has(ADMIN_PERMS.procurementApprove);
+  const onBehalfOf = useOnBehalfDecisions();
   const [project, setProject] = useState<OperationalProjectResponse | null>(null);
   const [boq, setBoq] = useState<ProjectBoqRevisionResponse | null>(null);
   const [loading, setLoading] = useState(true);
@@ -409,33 +412,37 @@ const BoqRevisionDetailPage = () => {
                 {t("boqWorkbook.contractConvert.action")}
               </Button>
             )}
-            {canApprove && boq.canDecide && reviewedHere && boq.status === "Submitted" && (
-              <>
-                <Button
-                  onClick={() => {
-                    setFormError(null);
-                    setDecisionReason("");
-                    setDecision(true);
-                  }}
-                  disabled={busy}
-                >
-                  <Check className="mr-2 h-4 w-4" />
-                  {t("procurement.action.approve")}
-                </Button>
-                <Button
-                  variant="destructiveOutline"
-                  onClick={() => {
-                    setFormError(null);
-                    setDecisionReason("");
-                    setDecision(false);
-                  }}
-                  disabled={busy}
-                >
-                  <X className="mr-2 h-4 w-4" />
-                  {t("procurement.action.reject")}
-                </Button>
-              </>
-            )}
+            {canApprove &&
+              (boq.canDecide || onBehalfOf("BoqRevision", boq.id)) &&
+              reviewedHere &&
+              boq.status === "Submitted" && (
+                <>
+                  <OnBehalfBadge name={onBehalfOf("BoqRevision", boq.id)} />
+                  <Button
+                    onClick={() => {
+                      setFormError(null);
+                      setDecisionReason("");
+                      setDecision(true);
+                    }}
+                    disabled={busy}
+                  >
+                    <Check className="mr-2 h-4 w-4" />
+                    {t("procurement.action.approve")}
+                  </Button>
+                  <Button
+                    variant="destructiveOutline"
+                    onClick={() => {
+                      setFormError(null);
+                      setDecisionReason("");
+                      setDecision(false);
+                    }}
+                    disabled={busy}
+                  >
+                    <X className="mr-2 h-4 w-4" />
+                    {t("procurement.action.reject")}
+                  </Button>
+                </>
+              )}
           </div>
         </header>
 
@@ -655,6 +662,11 @@ const BoqRevisionDetailPage = () => {
                 </li>
               ))}
             </ol>
+            <DelegatedDecisionHistory
+              source="BoqRevision"
+              recordId={boq.id}
+              version={boq.rowVersion}
+            />
             {boq.decisionReason && (
               <div className="border-l-2 border-danger/40 pl-3">
                 <p className="text-xs font-medium text-muted-foreground">

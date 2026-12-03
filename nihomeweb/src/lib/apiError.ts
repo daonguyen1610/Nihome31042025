@@ -78,6 +78,8 @@ const CODED_ERRORS: Record<string, string> = {
   DELEGATION_OVERLAP: "delegation.error.overlap",
   DELEGATION_REDELEGATION: "delegation.error.redelegation",
   DELEGATION_NOT_ALLOWED: "delegation.error.notAllowed",
+  DELEGATION_DEPARTMENT_MISSING: "delegation.error.departmentMissing",
+  DELEGATION_BUSY: "delegation.error.busy",
   DELEGATION_NOT_REVOCABLE: "delegation.error.notRevocable",
 };
 

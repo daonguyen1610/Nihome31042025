@@ -206,11 +206,6 @@ export interface MaterialRequestResponse {
 export interface MaterialRequestDetailResponse extends MaterialRequestResponse {
   /** The caller may decide: the project's PM (within limit A) or BGĐ, and not the requester. */
   canDecide?: boolean;
-  /** Set when the caller decides as a delegate: the approver they act for. */
-  decideOnBehalfOfName?: string | null;
-  /** Set when a delegate made the decision: "<delegate> duyệt thay <delegator>". */
-  decidedByDelegateName?: string | null;
-  decidedOnBehalfOfName?: string | null;
   operationalProjectCode: string;
   operationalProjectName: string;
   customerId: number;

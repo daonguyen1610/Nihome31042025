@@ -40,6 +40,8 @@ import { selectQuoteFinanceReview } from "@/lib/financeReview";
 import { DeletionImpactDialog } from "@/components/admin/DeletionImpactDialog";
 import { QuoteProjectBoqSource } from "@/components/admin/QuoteProjectBoqSource";
 import { QuoteProgressPanel } from "@/components/admin/QuoteProgressPanel";
+import { DelegatedDecisionHistory, OnBehalfBadge } from "@/components/admin/DelegatedDecisions";
+import { useOnBehalfDecisions } from "@/hooks/useOnBehalfDecisions";
 import { DEFAULT_REMINDER_DAYS, ReminderDaysField } from "@/components/admin/ReminderDaysField";
 import QuoteRateFields from "@/components/admin/QuoteRateFields";
 import QuoteContractLinkDialog from "@/components/admin/QuoteContractLinkDialog";
@@ -200,6 +202,7 @@ const AdminQuoteDetail = () => {
   const canViewWorkPackages = has(ADMIN_PERMS.workPackages);
   const canManageWorkPackages = has(ADMIN_PERMS.workPackagesManage);
   const canApprove = has(ADMIN_PERMS.quotesApprove);
+  const onBehalfOf = useOnBehalfDecisions();
   const canSend = has(ADMIN_PERMS.quotesSend);
   const canOverrideRate = has(ADMIN_PERMS.quotesRateOverride);
   const canManageContracts = has(ADMIN_PERMS.contractsManage);
@@ -829,6 +832,7 @@ const AdminQuoteDetail = () => {
   // Who decides now, from the chain fixed when the quote was sent. A quote sent before
   // chains has one approver, the chosen Procurement Manager.
   const approvalSteps = quote.approvalSteps ?? [];
+  const decideOnBehalfOf = onBehalfOf("Quote", quote.id);
   const currentStepIndex = approvalSteps.findIndex((step) => step.state === "Current");
   const currentStep = approvalSteps[currentStepIndex];
   const nextApprover = currentStep ? approvalSteps[currentStepIndex + 1] : undefined;
@@ -1007,6 +1011,10 @@ const AdminQuoteDetail = () => {
             </>
           )}
           {!editing &&
+            (workflowKinds.includes("approve") || workflowKinds.includes("rejectInternal")) && (
+              <OnBehalfBadge name={decideOnBehalfOf} />
+            )}
+          {!editing &&
             workflowKinds
               .filter((kind) => kind !== "submit" || !awaitingInputPrice)
               .map((k) => (
@@ -1021,7 +1029,8 @@ const AdminQuoteDetail = () => {
                   disabled={
                     workflowBusy ||
                     (k === "approve" || k === "rejectInternal"
-                      ? !canApprove || quote.approvalApproverUserId !== currentUserId
+                      ? !canApprove ||
+                        (quote.approvalApproverUserId !== currentUserId && !decideOnBehalfOf)
                       : k === "send"
                         ? !canSend || quote.isExpired
                         : !canManage)
@@ -1060,6 +1069,12 @@ const AdminQuoteDetail = () => {
         </div>
       </div>
 
+      <DelegatedDecisionHistory
+        source="Quote"
+        recordId={quote.id}
+        version={quote.rowVersion}
+        className="mb-4"
+      />
       <QuoteProgressPanel
         currentApproval={currentApproval}
         status={quote.status}

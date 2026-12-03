@@ -42,6 +42,8 @@ import {
   type MaterialRequestUpsertRequest,
 } from "@/services/adminApi";
 import { useAppSelector } from "@/store";
+import { useOnBehalfDecisions } from "@/hooks/useOnBehalfDecisions";
+import { DelegatedDecisionHistory, OnBehalfBadge } from "@/components/admin/DelegatedDecisions";
 import { formatDateTime, formatMoney } from "@/lib/displaySettings";
 import { randomId } from "@/lib/randomId";
 
@@ -76,6 +78,7 @@ const MaterialRequestDetailPage = () => {
   const currentUser = useAppSelector((state) => state.auth.user);
   const canManage = has(ADMIN_PERMS.procurementMaterialRequestsManage);
   const canApprove = has(ADMIN_PERMS.procurementMaterialRequestsApprove);
+  const onBehalfOf = useOnBehalfDecisions();
   const canViewContracts = has(ADMIN_PERMS.contracts);
 
   const [request, setRequest] = useState<MaterialRequestDetailResponse | null>(null);
@@ -305,27 +308,13 @@ const MaterialRequestDetailPage = () => {
     }
     void runAction(
       () =>
-        adminApi
-          .decideMaterialRequest(
-            projectId,
-            request.id,
-            decision.approved,
-            request.rowVersion,
-            reason.trim() || undefined,
-          )
-          .then((response) =>
-            // The decision response has no history names; a delegate's own decision is known here.
-            request.decideOnBehalfOfName
-              ? {
-                  ...response,
-                  data: {
-                    ...response.data,
-                    decidedByDelegateName: currentUser?.fullName ?? null,
-                    decidedOnBehalfOfName: request.decideOnBehalfOfName,
-                  },
-                }
-              : response,
-          ),
+        adminApi.decideMaterialRequest(
+          projectId,
+          request.id,
+          decision.approved,
+          request.rowVersion,
+          reason.trim() || undefined,
+        ),
       decision.approved ? "procurement.success.approved" : "procurement.success.rejected",
     );
   };
@@ -365,14 +354,7 @@ const MaterialRequestDetailPage = () => {
     canManage && request.status === "Draft" && currentUser?.userId === request.siteRequesterUserId;
   const submittable = editable;
   const cancellable = canManage && !["Fulfilled", "Rejected", "Cancelled"].includes(request.status);
-  // A delegate's decision reads "<delegate> duyệt thay <delegator>".
-  const decider = (name?: string | null) =>
-    request.decidedByDelegateName
-      ? t("delegation.decidedOnBehalf", {
-          delegate: request.decidedByDelegateName,
-          delegator: request.decidedOnBehalfOfName ?? name ?? "",
-        })
-      : name;
+  const decideOnBehalfOf = onBehalfOf("MaterialRequest", request.id);
   const lifecycle = [
     {
       label: t("procurement.request.history.created"),
@@ -387,12 +369,12 @@ const MaterialRequestDetailPage = () => {
     {
       label: t("procurement.request.history.approved"),
       value: request.approvedAt,
-      actor: decider(request.approvedByName),
+      actor: request.approvedByName,
     },
     {
       label: t("procurement.request.history.rejected"),
       value: request.rejectedAt,
-      actor: decider(request.rejectedByName),
+      actor: request.rejectedByName,
     },
     { label: t("procurement.request.history.fulfilled"), value: request.fulfilledAt, actor: null },
     { label: t("procurement.status.Cancelled"), value: request.cancelledAt, actor: null },
@@ -449,38 +431,36 @@ const MaterialRequestDetailPage = () => {
                 {t("procurement.action.submit")}
               </Button>
             )}
-            {canApprove && request.canDecide && request.status === "Submitted" && (
-              <>
-                {request.decideOnBehalfOfName && (
-                  <Badge variant="outline" className="self-center">
-                    {t("delegation.onBehalfOf", { name: request.decideOnBehalfOfName })}
-                  </Badge>
-                )}
-                <Button
-                  onClick={() => {
-                    setReason("");
-                    setFormError(null);
-                    setDecision({ approved: true });
-                  }}
-                  disabled={busy}
-                >
-                  <Check className="mr-2 h-4 w-4" />
-                  {t("procurement.action.approve")}
-                </Button>
-                <Button
-                  variant="destructiveOutline"
-                  onClick={() => {
-                    setReason("");
-                    setFormError(null);
-                    setDecision({ approved: false });
-                  }}
-                  disabled={busy}
-                >
-                  <X className="mr-2 h-4 w-4" />
-                  {t("procurement.action.reject")}
-                </Button>
-              </>
-            )}
+            {canApprove &&
+              (request.canDecide || decideOnBehalfOf) &&
+              request.status === "Submitted" && (
+                <>
+                  <OnBehalfBadge name={decideOnBehalfOf} />
+                  <Button
+                    onClick={() => {
+                      setReason("");
+                      setFormError(null);
+                      setDecision({ approved: true });
+                    }}
+                    disabled={busy}
+                  >
+                    <Check className="mr-2 h-4 w-4" />
+                    {t("procurement.action.approve")}
+                  </Button>
+                  <Button
+                    variant="destructiveOutline"
+                    onClick={() => {
+                      setReason("");
+                      setFormError(null);
+                      setDecision({ approved: false });
+                    }}
+                    disabled={busy}
+                  >
+                    <X className="mr-2 h-4 w-4" />
+                    {t("procurement.action.reject")}
+                  </Button>
+                </>
+              )}
             {cancellable && (
               <Button
                 variant="outline"
@@ -683,6 +663,11 @@ const MaterialRequestDetailPage = () => {
                 </li>
               ))}
             </ol>
+            <DelegatedDecisionHistory
+              source="MaterialRequest"
+              recordId={request.id}
+              version={request.rowVersion}
+            />
             {request.decisionReason && (
               <div className="border-l-2 border-danger/40 pl-3">
                 <p className="text-xs font-medium text-muted-foreground">

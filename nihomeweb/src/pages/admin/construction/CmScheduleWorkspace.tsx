@@ -13,6 +13,8 @@ import {
   type CmScheduleReport,
 } from "@/services/admin/cmScheduleApi";
 import { useAppSelector } from "@/store";
+import { useOnBehalfDecisions } from "@/hooks/useOnBehalfDecisions";
+import { DelegatedDecisionHistory, OnBehalfBadge } from "@/components/admin/DelegatedDecisions";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useUiError } from "@/hooks/useUiError";
 import { useI18n } from "@/lib/i18n";
@@ -61,6 +63,7 @@ export function CmScheduleWorkspace({
   const { has } = usePermissions();
   const userId = useAppSelector((state) => state.auth.user?.userId);
   const manage = has(ADMIN_PERMS.constructionCmPreparationManage);
+  const onBehalfOf = useOnBehalfDecisions();
   const [data, setData] = useState<Workspace | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -378,17 +381,20 @@ export function CmScheduleWorkspace({
                 </Button>
               )}
             {selected?.status === "PendingApproval" &&
-              selected.approverUserId === userId &&
+              (selected.approverUserId === userId || onBehalfOf("CmSchedule", selected.id)) &&
               selected.createdByUserId !== userId && (
-                <Button
-                  disabled={busy}
-                  onClick={() => {
-                    setDecision(selected);
-                    setNote("");
-                  }}
-                >
-                  {t("cmSchedule.review")}
-                </Button>
+                <>
+                  <OnBehalfBadge name={onBehalfOf("CmSchedule", selected.id)} />
+                  <Button
+                    disabled={busy}
+                    onClick={() => {
+                      setDecision(selected);
+                      setNote("");
+                    }}
+                  >
+                    {t("cmSchedule.review")}
+                  </Button>
+                </>
               )}
             {selected?.status === "Published" &&
               selected.id === data.baselines.find((x) => x.status === "Published")?.id && (
@@ -403,6 +409,11 @@ export function CmScheduleWorkspace({
           </div>
           {selected && (
             <>
+              <DelegatedDecisionHistory
+                source="CmSchedule"
+                recordId={selected.id}
+                version={selected.status}
+              />
               <div className="flex flex-wrap items-center gap-2">
                 <ConstructionStatusBadge tone={CM_STATUS_TONE[selected.status]}>
                   {t(`cmSchedule.status.${selected.status}`)}
