@@ -124,6 +124,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<DepartmentWorkPackageParticipantGroup> DepartmentWorkPackageParticipantGroups => Set<DepartmentWorkPackageParticipantGroup>();
     public DbSet<DepartmentWorkTask> DepartmentWorkTasks => Set<DepartmentWorkTask>();
     public DbSet<DailyWorkReport> DailyWorkReports => Set<DailyWorkReport>();
+    public DbSet<ApprovalDelegation> ApprovalDelegations => Set<ApprovalDelegation>();
+    public DbSet<ApprovalDelegationUse> ApprovalDelegationUses => Set<ApprovalDelegationUse>();
     public DbSet<DailyWorkReportItem> DailyWorkReportItems => Set<DailyWorkReportItem>();
     public DbSet<DepartmentWorkTaskCc> DepartmentWorkTaskCcUsers => Set<DepartmentWorkTaskCc>();
     public DbSet<WorkTaskOverdueReminder> WorkTaskOverdueReminders => Set<WorkTaskOverdueReminder>();
@@ -2623,6 +2625,37 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             b.HasOne(item => item.ReviewedByUser).WithMany().HasForeignKey(item => item.ReviewedByUserId).OnDelete(DeleteBehavior.NoAction);
             b.HasOne(item => item.ApprovalApprover).WithMany().HasForeignKey(item => item.ApprovalApproverUserId).OnDelete(DeleteBehavior.NoAction);
             b.HasIndex(item => item.WorkPackageId).IsUnique();
+        });
+
+        modelBuilder.Entity<ApprovalDelegation>(b =>
+        {
+            b.ToTable("approval_delegations");
+            b.HasKey(item => item.Id);
+            b.Property(item => item.Sources).HasMaxLength(1000);
+            b.Property(item => item.Reason).HasMaxLength(500).IsRequired();
+            b.HasOne(item => item.DelegatorUser).WithMany()
+                .HasForeignKey(item => item.DelegatorUserId).OnDelete(DeleteBehavior.Restrict);
+            b.HasOne(item => item.DelegateUser).WithMany()
+                .HasForeignKey(item => item.DelegateUserId).OnDelete(DeleteBehavior.Restrict);
+            b.HasOne(item => item.CreatedByUser).WithMany()
+                .HasForeignKey(item => item.CreatedByUserId).OnDelete(DeleteBehavior.NoAction);
+            b.HasOne(item => item.RevokedByUser).WithMany()
+                .HasForeignKey(item => item.RevokedByUserId).OnDelete(DeleteBehavior.NoAction);
+            b.HasIndex(item => new { item.DelegateUserId, item.StartDate, item.EndDate });
+            b.HasIndex(item => new { item.DelegatorUserId, item.StartDate, item.EndDate });
+            b.ToTable(table => table.HasCheckConstraint(
+                "CK_approval_delegations_dates", "[EndDate] >= [StartDate]"));
+        });
+
+        modelBuilder.Entity<ApprovalDelegationUse>(b =>
+        {
+            b.ToTable("approval_delegation_uses");
+            b.HasKey(item => item.Id);
+            b.Property(item => item.Source).HasMaxLength(40).IsRequired();
+            b.Property(item => item.Action).HasMaxLength(40).IsRequired();
+            b.HasOne(item => item.ApprovalDelegation).WithMany(delegation => delegation.Uses)
+                .HasForeignKey(item => item.ApprovalDelegationId).OnDelete(DeleteBehavior.Cascade);
+            b.HasIndex(item => new { item.Source, item.RecordId });
         });
 
         modelBuilder.Entity<DailyWorkReport>(b =>

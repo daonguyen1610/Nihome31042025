@@ -40,6 +40,16 @@ public sealed class ProjectAccessService(AppDbContext db, IPermissionService per
         int projectId,
         CancellationToken ct = default)
     {
+        if (await CanViewOperationalProjectDirectlyAsync(userId, projectId, ct)) return true;
+        // A delegate opens the projects of the approver they decide for, while the delegation runs.
+        var today = await DisplaySettings.TodayAsync(db, ct);
+        foreach (var delegation in await ApprovalDelegationService.ActiveForDelegateAsync(db, userId, today, ct))
+            if (await CanViewOperationalProjectDirectlyAsync(delegation.DelegatorUserId, projectId, ct)) return true;
+        return false;
+    }
+
+    private async Task<bool> CanViewOperationalProjectDirectlyAsync(int userId, int projectId, CancellationToken ct)
+    {
         if (await HasAdministrativeBypassAsync(userId, ct))
         {
             return await db.OperationalProjects.AsNoTracking().AnyAsync(project => project.Id == projectId, ct);

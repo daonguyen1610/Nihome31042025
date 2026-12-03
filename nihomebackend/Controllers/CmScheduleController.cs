@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using NihomeBackend.Authorization;
 using NihomeBackend.Models.DTOs.Requests;
+using NihomeBackend.Models.DTOs.Responses;
 using NihomeBackend.Services;
 
 namespace NihomeBackend.Controllers;
@@ -10,7 +11,8 @@ namespace NihomeBackend.Controllers;
 [ApiController, Authorize]
 [Route("api/operational-projects/{projectId:int}/construction/schedule")]
 [Route("api/v1/operational-projects/{projectId:int}/construction/schedule")]
-public sealed class CmScheduleController(CmScheduleService service, IProjectAccessService access, TranslationService translations, ILogger<CmScheduleController> logger) : ControllerBase
+public sealed class CmScheduleController(CmScheduleService service, IProjectAccessService access, TranslationService translations, ILogger<CmScheduleController> logger,
+    IApprovalDelegationService delegations) : ControllerBase
 {
     [HttpGet, RequirePermission("construction.tasks", "view")]
     public Task<IActionResult> Workspace(int projectId, CancellationToken ct) => Run(projectId, actor => service.WorkspaceAsync(projectId, actor, ct), ct);
@@ -26,7 +28,8 @@ public sealed class CmScheduleController(CmScheduleService service, IProjectAcce
         Run(projectId, actor => service.SubmitAsync(projectId, id, CrmConcurrency.ResolveRequiredRequestToken(Request, request.RowVersion), request.PreviewToken, actor, ct), ct);
     [HttpPost("baselines/{id:int}/decision"), RequirePermission("construction.cm-preparation", "view"), Idempotency("cm.schedule.decide", requireKey: true)]
     public Task<IActionResult> Decide(int projectId, int id, CmScheduleDecisionRequest request, CancellationToken ct) =>
-        Run(projectId, actor => service.DecideAsync(projectId, id, request, actor, ct), ct);
+        Run(projectId, caller => delegations.DecideAsync(caller, PendingApprovalSources.CmSchedule, id, "decision",
+            actor => service.DecideAsync(projectId, id, request, actor, ct), ct), ct);
     [HttpPost("snapshots"), RequirePermission("construction.tasks", "view"), Idempotency("cm.schedule.capture", requireKey: true)]
     public Task<IActionResult> Capture(int projectId, CancellationToken ct) => Run(projectId, actor => service.CaptureAsync(projectId, actor, ct), ct);
     [HttpGet("baselines/{baselineId:int}/report"), RequirePermission("construction.tasks", "view")]

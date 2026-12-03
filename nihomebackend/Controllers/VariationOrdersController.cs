@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using NihomeBackend.Authorization;
 using NihomeBackend.Models.DTOs.Requests;
+using NihomeBackend.Models.DTOs.Responses;
 using NihomeBackend.Services;
 
 namespace NihomeBackend.Controllers;
@@ -11,7 +12,8 @@ namespace NihomeBackend.Controllers;
 [ApiController, Authorize]
 [Route("api/operational-projects/{projectId:int}/construction/variation-orders")]
 [Route("api/v1/operational-projects/{projectId:int}/construction/variation-orders")]
-public sealed class VariationOrdersController(IVariationOrderService service, IProjectAccessService access) : ControllerBase
+public sealed class VariationOrdersController(IVariationOrderService service, IProjectAccessService access,
+    IApprovalDelegationService delegations) : ControllerBase
 {
     private const string Module = "construction.variation-orders";
 
@@ -47,7 +49,8 @@ public sealed class VariationOrdersController(IVariationOrderService service, IP
     public Task<IActionResult> Check(int projectId, int id, VariationOrderDecisionRequest request, CancellationToken ct)
     {
         request.RowVersion = CrmConcurrency.ResolveRequiredRequestToken(Request, request.RowVersion);
-        return Run(projectId, uid => service.CheckAsync(projectId, id, request, uid, ct));
+        return Run(projectId, uid => delegations.DecideAsync(uid, PendingApprovalSources.VariationOrderCheck, id, "check",
+            actor => service.CheckAsync(projectId, id, request, actor, ct), ct));
     }
 
     /// <summary>The PM (up to limit B) or BGĐ (above it) approves, or returns it with a reason.</summary>
@@ -55,7 +58,8 @@ public sealed class VariationOrdersController(IVariationOrderService service, IP
     public Task<IActionResult> Decide(int projectId, int id, VariationOrderDecisionRequest request, CancellationToken ct)
     {
         request.RowVersion = CrmConcurrency.ResolveRequiredRequestToken(Request, request.RowVersion);
-        return Run(projectId, uid => service.DecideAsync(projectId, id, request, uid, ct));
+        return Run(projectId, uid => delegations.DecideAsync(uid, PendingApprovalSources.VariationOrder, id, "decision",
+            actor => service.DecideAsync(projectId, id, request, actor, ct), ct));
     }
 
     private async Task<IActionResult> Run<T>(int projectId, Func<int, Task<T>> action, bool created = false)

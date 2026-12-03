@@ -29,7 +29,8 @@ public class TendersController(
     IWebHostEnvironment env,
     IAuditLogger audit,
     IPermissionService permissions,
-    SiteSettingsService settings) : ControllerBase
+    SiteSettingsService settings,
+    IApprovalDelegationService delegations) : ControllerBase
 {
     // File types and the per-file limit follow BusinessFileRules and the
     // administrator's setting (Cài đặt → Giới hạn tệp gói thầu). Physical files
@@ -513,14 +514,16 @@ public class TendersController(
     public Task<ActionResult<TenderResponse>> ApproveStage(
         int id, [FromBody] TenderStageDecisionRequest request, CancellationToken ct) =>
         StageActionAsync(id, "tender.stage.approve",
-            userId => svc.ApproveStageAsync(id, request, userId, ct));
+            userId => delegations.DecideAsync(userId, PendingApprovalSources.TenderStage, id, "approve",
+                actor => svc.ApproveStageAsync(id, request, actor, ct), ct));
 
     [HttpPost("{id:int}/stage-approval/return")]
     [RequirePermission("crm.tenders", "view")]
     public Task<ActionResult<TenderResponse>> ReturnStage(
         int id, [FromBody] TenderStageDecisionRequest request, CancellationToken ct) =>
         StageActionAsync(id, "tender.stage.return",
-            userId => svc.ReturnStageAsync(id, request, userId, ct), request.Note);
+            userId => delegations.DecideAsync(userId, PendingApprovalSources.TenderStage, id, "return",
+                actor => svc.ReturnStageAsync(id, request, actor, ct), ct), request.Note);
 
     private async Task<ActionResult<TenderResponse>> StageActionAsync(
         int id, string action, Func<int, Task<TenderResponse?>> run, string? reason = null)

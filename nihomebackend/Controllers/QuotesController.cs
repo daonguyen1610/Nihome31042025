@@ -28,7 +28,8 @@ public class QuotesController(
     QuoteApprovalEmailService approvalEmails,
     IPermissionService permissions,
     IAuditLogger audit,
-    SiteSettingsService settings) : ControllerBase
+    SiteSettingsService settings,
+    IApprovalDelegationService delegations) : ControllerBase
 {
     [HttpGet]
     [RequirePermission("crm.quotes", "view")]
@@ -316,8 +317,8 @@ public class QuotesController(
     [Idempotency("crm.quotes.approve")]
     public Task<ActionResult<QuoteResponse>> Approve(int id, [FromBody] QuoteWorkflowRequest body, CancellationToken ct) =>
         Workflow(id, body, ct, "approve",
-            async (uid, _) => await svc.ApproveAsync(id, body, uid,
-                await permissions.HasAsync(uid, "crm.quotes.approve", ct), ct));
+            (uid, _) => delegations.DecideAsync(uid, PendingApprovalSources.Quote, id, "approve", async actor =>
+                await svc.ApproveAsync(id, body, actor, await permissions.HasAsync(actor, "crm.quotes.approve", ct), ct), ct));
 
     /// <summary>Sales takes back a waiting quote whose approver can no longer decide it.</summary>
     [HttpPost("{id:int}/withdraw-approval")]
@@ -333,8 +334,8 @@ public class QuotesController(
     [Idempotency("crm.quotes.reject-internal")]
     public Task<ActionResult<QuoteResponse>> RejectInternal(int id, [FromBody] QuoteWorkflowRequest body, CancellationToken ct) =>
         Workflow(id, body, ct, "reject-internal",
-            async (uid, _) => await svc.RejectInternalAsync(id, body, uid,
-                await permissions.HasAsync(uid, "crm.quotes.approve", ct), ct));
+            (uid, _) => delegations.DecideAsync(uid, PendingApprovalSources.Quote, id, "reject", async actor =>
+                await svc.RejectInternalAsync(id, body, actor, await permissions.HasAsync(actor, "crm.quotes.approve", ct), ct), ct));
 
     [HttpPost("{id:int}/send")]
     [RequirePermission("crm.quotes", "send")]

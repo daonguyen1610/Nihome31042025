@@ -579,6 +579,99 @@ namespace nihomebackend.Migrations
                     b.ToTable("users", (string)null);
                 });
 
+            modelBuilder.Entity("NihomeBackend.Models.ApprovalDelegation", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("CreatedByUserId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("DelegateUserId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("DelegatorUserId")
+                        .HasColumnType("int");
+
+                    b.Property<DateOnly>("EndDate")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<DateTime?>("RevokedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("RevokedByUserId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Sources")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<DateOnly>("StartDate")
+                        .HasColumnType("date");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreatedByUserId");
+
+                    b.HasIndex("RevokedByUserId");
+
+                    b.HasIndex("DelegateUserId", "StartDate", "EndDate");
+
+                    b.HasIndex("DelegatorUserId", "StartDate", "EndDate");
+
+                    b.ToTable("approval_delegations", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_approval_delegations_dates", "[EndDate] >= [StartDate]");
+                        });
+                });
+
+            modelBuilder.Entity("NihomeBackend.Models.ApprovalDelegationUse", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<string>("Action")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)");
+
+                    b.Property<int>("ApprovalDelegationId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("DecidedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("RecordId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ApprovalDelegationId");
+
+                    b.HasIndex("Source", "RecordId");
+
+                    b.ToTable("approval_delegation_uses", (string)null);
+                });
+
             modelBuilder.Entity("NihomeBackend.Models.AsBuiltDocument", b =>
                 {
                     b.Property<int>("Id")
@@ -13434,6 +13527,51 @@ namespace nihomebackend.Migrations
                     b.Navigation("RoleEntity");
                 });
 
+            modelBuilder.Entity("NihomeBackend.Models.ApprovalDelegation", b =>
+                {
+                    b.HasOne("NihomeBackend.Models.ApplicationUser", "CreatedByUser")
+                        .WithMany()
+                        .HasForeignKey("CreatedByUserId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("NihomeBackend.Models.ApplicationUser", "DelegateUser")
+                        .WithMany()
+                        .HasForeignKey("DelegateUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("NihomeBackend.Models.ApplicationUser", "DelegatorUser")
+                        .WithMany()
+                        .HasForeignKey("DelegatorUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("NihomeBackend.Models.ApplicationUser", "RevokedByUser")
+                        .WithMany()
+                        .HasForeignKey("RevokedByUserId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.Navigation("CreatedByUser");
+
+                    b.Navigation("DelegateUser");
+
+                    b.Navigation("DelegatorUser");
+
+                    b.Navigation("RevokedByUser");
+                });
+
+            modelBuilder.Entity("NihomeBackend.Models.ApprovalDelegationUse", b =>
+                {
+                    b.HasOne("NihomeBackend.Models.ApprovalDelegation", "ApprovalDelegation")
+                        .WithMany("Uses")
+                        .HasForeignKey("ApprovalDelegationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("ApprovalDelegation");
+                });
+
             modelBuilder.Entity("NihomeBackend.Models.AsBuiltDocument", b =>
                 {
                     b.HasOne("NihomeBackend.Models.ApplicationUser", "ApprovedBy")
@@ -17189,6 +17327,11 @@ namespace nihomebackend.Migrations
                     b.Navigation("Notifications");
 
                     b.Navigation("RefreshTokens");
+                });
+
+            modelBuilder.Entity("NihomeBackend.Models.ApprovalDelegation", b =>
+                {
+                    b.Navigation("Uses");
                 });
 
             modelBuilder.Entity("NihomeBackend.Models.AsBuiltDocumentCategory", b =>

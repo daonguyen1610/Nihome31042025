@@ -44,7 +44,8 @@ public class ContractsController(
     ContractReviewService review,
     IWebHostEnvironment env,
     AppDbContext db,
-    IAuditLogger audit) : ControllerBase
+    IAuditLogger audit,
+    IApprovalDelegationService delegations) : ControllerBase
 {
     private const string StorageSubfolder = "contracts";
 
@@ -507,14 +508,16 @@ public class ContractsController(
     [Idempotency("crm.contracts.review-approve")]
     public Task<ActionResult<ContractResponse>> ApproveReview(int id, [FromBody] ContractReviewDecisionRequest req,
         CancellationToken ct) =>
-        ReviewActionAsync(id, req, "approve", userId => review.ApproveAsync(id, req, userId, ct));
+        ReviewActionAsync(id, req, "approve", userId => delegations.DecideAsync(userId, PendingApprovalSources.ContractReview, id,
+            "approve", actor => review.ApproveAsync(id, req, actor, ct), ct));
 
     [HttpPost("{id:int}/review/reject")]
     [RequirePermission("crm.contracts", "view")]
     [Idempotency("crm.contracts.review-reject")]
     public Task<ActionResult<ContractResponse>> RejectReview(int id, [FromBody] ContractReviewDecisionRequest req,
         CancellationToken ct) =>
-        ReviewActionAsync(id, req, "reject", userId => review.RejectAsync(id, req, userId, ct));
+        ReviewActionAsync(id, req, "reject", userId => delegations.DecideAsync(userId, PendingApprovalSources.ContractReview, id,
+            "reject", actor => review.RejectAsync(id, req, actor, ct), ct));
 
     private async Task<ActionResult<ContractResponse>> ReviewActionAsync(int id, IConcurrencyRequest req,
         string action, Func<int, Task<ContractResponse?>> run)
@@ -858,7 +861,8 @@ public class ContractsController(
         try
         {
             // Approvers implicitly see all rows via the manager permission.
-            var updated = await voSvc.ApproveAsync(id, voId, req?.Note, userId.Value, canSeeAll: true, ct);
+            var updated = await delegations.DecideAsync(userId.Value, PendingApprovalSources.ContractAppendix, voId, "approve",
+                actor => voSvc.ApproveAsync(id, voId, req?.Note, actor, canSeeAll: true, ct), ct);
             if (updated == null) return NotFound();
             audit.Log(new AuditEvent
             {
@@ -886,7 +890,8 @@ public class ContractsController(
 
         try
         {
-            var updated = await voSvc.RejectAsync(id, voId, req?.Note, userId.Value, canSeeAll: true, ct);
+            var updated = await delegations.DecideAsync(userId.Value, PendingApprovalSources.ContractAppendix, voId, "reject",
+                actor => voSvc.RejectAsync(id, voId, req?.Note, actor, canSeeAll: true, ct), ct);
             if (updated == null) return NotFound();
             audit.Log(new AuditEvent
             {

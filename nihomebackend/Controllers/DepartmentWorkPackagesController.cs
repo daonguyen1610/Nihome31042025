@@ -21,7 +21,8 @@ public sealed class DepartmentWorkPackagesController(
     WorkTaskAttachmentService attachments,
     IPermissionService permissions,
     IAuditLogger audit,
-    SiteSettingsService settings) : ControllerBase
+    SiteSettingsService settings,
+    IApprovalDelegationService delegations) : ControllerBase
 {
     [HttpGet]
     [RequirePermission("work.packages", "view")]
@@ -386,7 +387,8 @@ public sealed class DepartmentWorkPackagesController(
         request.RowVersion = CrmConcurrency.ResolveRequiredRequestToken(Request, request.RowVersion);
         return await ExecuteAsync<DepartmentWorkTaskResponse>("work-task.verify", id, async () =>
         {
-            var result = await service.VerifyTaskAsync(id, taskId, request, userId.Value, ct);
+            var result = await delegations.DecideAsync(userId.Value, PendingApprovalSources.TaskConfirmation, taskId,
+                request.Confirm ? "confirm" : "return", actor => service.VerifyTaskAsync(id, taskId, request, actor, ct), ct);
             return result is null ? NotFound() : Ok(result);
         });
     }
@@ -498,7 +500,8 @@ public sealed class DepartmentWorkPackagesController(
         request.RowVersion = CrmConcurrency.ResolveRequiredRequestToken(Request, request.RowVersion);
         return await ExecuteBusinessAsync<InputPriceOfferResponse>(async () =>
         {
-            var result = await service.DecideInputPriceOfferAsync(id, offerId, request, userId.Value, ct);
+            var result = await delegations.DecideAsync(userId.Value, PendingApprovalSources.InputPriceOffer, offerId, "decision",
+                actor => service.DecideInputPriceOfferAsync(id, offerId, request, actor, ct), ct);
             if (result is null) return NotFound();
             SetEtag(result.RowVersion);
             return Ok(result);
@@ -552,7 +555,8 @@ public sealed class DepartmentWorkPackagesController(
         request.RowVersion = CrmConcurrency.ResolveRequiredRequestToken(Request, request.RowVersion);
         return await ExecuteBusinessAsync<FinanceReviewResponse>(async () =>
         {
-            var result = await service.DecideFinanceReviewAsync(id, request, userId.Value, ct);
+            var result = await delegations.DecideAsync(userId.Value, PendingApprovalSources.FinanceReview, id, "decision",
+                actor => service.DecideFinanceReviewAsync(id, request, actor, ct), ct);
             if (result is null) return NotFound();
             SetEtag(result.RowVersion);
             return Ok(result);

@@ -19,7 +19,8 @@ public sealed class ProcurementController(
     IProcurementService service,
     IProjectAccessService access,
     IPermissionService permissions,
-    IAuditLogger audit) : ControllerBase
+    IAuditLogger audit,
+    IApprovalDelegationService delegations) : ControllerBase
 {
     [HttpGet("boq-revisions")]
     [RequirePermission("proc.boq", "view")]
@@ -134,6 +135,14 @@ public sealed class ProcurementController(
         if (result is null) return NotFound();
         result.CanDecide = await service.MayDecideProjectRecordAsync(projectId, result.SiteRequesterUserId, null,
             result.RequiresBoardApproval, userId.Value, ct);
+        if (!result.CanDecide)
+        {
+            result.DecideOnBehalfOfName = await delegations.OnBehalfOfNameAsync(
+                userId.Value, PendingApprovalSources.MaterialRequest, id, ct);
+            result.CanDecide = result.DecideOnBehalfOfName is not null;
+        }
+        if (await delegations.LatestUseAsync(PendingApprovalSources.MaterialRequest, id, ct) is { } use)
+            (result.DecidedByDelegateName, result.DecidedOnBehalfOfName) = use;
         return Ok(result);
     }
 
@@ -175,7 +184,8 @@ public sealed class ProcurementController(
     {
         request.RowVersion = CrmConcurrency.ResolveRequiredRequestToken(Request, request.RowVersion);
         return ExecuteNullable(projectId, id, EntityTypes.ProjectBoqRevision, "proc.boq.decision", userId =>
-            service.DecideBoqRevisionAsync(projectId, id, request, userId, ct), ct);
+            delegations.DecideAsync(userId, PendingApprovalSources.BoqRevision, id, Decision(request.Approved), actor =>
+                service.DecideBoqRevisionAsync(projectId, id, request, actor, ct), ct), ct);
     }
 
     [HttpPost("boq-revisions/{id:int}/contract")]
@@ -223,7 +233,8 @@ public sealed class ProcurementController(
     {
         request.RowVersion = CrmConcurrency.ResolveRequiredRequestToken(Request, request.RowVersion);
         return ExecuteNullable(projectId, id, EntityTypes.MaterialRequest, "proc.material-request.decision", userId =>
-            service.DecideMaterialRequestAsync(projectId, id, request, userId, ct), ct);
+            delegations.DecideAsync(userId, PendingApprovalSources.MaterialRequest, id, Decision(request.Approved), actor =>
+                service.DecideMaterialRequestAsync(projectId, id, request, actor, ct), ct), ct);
     }
 
     [HttpPost("material-requests/{id:int}/cancel")]
@@ -476,6 +487,8 @@ public sealed class ProcurementController(
         VendorRatingResponse item => item.Id.ToString(System.Globalization.CultureInfo.InvariantCulture),
         _ => null,
     };
+
+    private static string Decision(bool approved) => approved ? "approve" : "reject";
 
     private int? GetUserId()
     {

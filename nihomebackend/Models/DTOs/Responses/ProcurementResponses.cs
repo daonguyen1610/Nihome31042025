@@ -130,6 +130,11 @@ public sealed class MaterialRequestDetailResponse : MaterialRequestResponse
 {
     /// <summary>Whether the caller may decide: the project's PM (within limit A) or BGĐ, and not the requester.</summary>
     public bool CanDecide { get; set; }
+    /// <summary>Set when the caller decides as a delegate: the approver they act for.</summary>
+    public string? DecideOnBehalfOfName { get; set; }
+    /// <summary>Set when the decision was made by a delegate: who decided and for whom ("A duyệt thay B").</summary>
+    public string? DecidedByDelegateName { get; set; }
+    public string? DecidedOnBehalfOfName { get; set; }
     public string OperationalProjectCode { get; set; } = string.Empty;
     public string OperationalProjectName { get; set; } = string.Empty;
     public int CustomerId { get; set; }

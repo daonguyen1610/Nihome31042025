@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Mvc.ModelBinding;
 using NihomeBackend.Authorization;
 using NihomeBackend.Constants;
 using NihomeBackend.Models.DTOs.Requests;
+using NihomeBackend.Models.DTOs.Responses;
 using NihomeBackend.Services;
 using NihomeBackend.Services.Audit;
 
@@ -21,7 +22,8 @@ public sealed class WorkPackageBoqWorkbooksController(
     ProjectBoqWorkbookService workbooks,
     IPermissionService permissions,
     IAuditLogger audit,
-    ILogger<WorkPackageBoqWorkbooksController> logger) : ControllerBase
+    ILogger<WorkPackageBoqWorkbooksController> logger,
+    IApprovalDelegationService delegations) : ControllerBase
 {
     [HttpPost("preview"), Consumes("multipart/form-data")]
     [RequestSizeLimit(ProjectBoqWorkbookParser.MaxFileBytes + 1024 * 1024)]
@@ -88,7 +90,8 @@ public sealed class WorkPackageBoqWorkbooksController(
         Run("decision", id, async userId =>
         {
             request.RowVersion = CrmConcurrency.ResolveRequiredRequestToken(Request, request.RowVersion);
-            var result = await packages.DecideBoqWorkbookAsync(id, revisionId, request, userId, ct);
+            var result = await delegations.DecideAsync(userId, PendingApprovalSources.WorkPackageBoq, revisionId, "decision",
+                actor => packages.DecideBoqWorkbookAsync(id, revisionId, request, actor, ct), ct);
             return result is null ? NotFound() : Ok(result);
         });
 
