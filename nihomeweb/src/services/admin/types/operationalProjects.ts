@@ -930,22 +930,89 @@ export type KpiTargetDirection = "HigherIsBetter" | "LowerIsBetter";
 
 export type KpiPeriodStatus = "Open" | "Locked";
 
-export type KpiScoreStatus = "Available" | "MissingData" | "MissingConfiguration";
+export type KpiScoreStatus =
+  "Available" | "MissingData" | "MissingConfiguration" | "DataError" | "SourceUnavailable";
+
+export type KpiMetricUnit = "Percent" | "Hours" | "Days" | "Money" | "Count" | "Points";
 
 export interface KpiDefinitionResponse {
   id: number;
   code: string;
-  roleCode: string;
   nameKey: string;
   sourceModule: string;
   metricCode: string;
+  unit: KpiMetricUnit;
+  hasSource: boolean;
   weight: number;
-  requiresTarget: boolean;
   targetValue?: number | null;
+  zeroScoreValue?: number | null;
   minimumAcceptableScore?: number | null;
   targetDirection: KpiTargetDirection;
   version: number;
   isActive: boolean;
+  rowVersion: string;
+}
+
+export interface KpiSettingsResponse {
+  quantitativeSharePercent: number;
+  scoreFloor: number;
+  scoreCap: number;
+  lockDayOfMonth: number;
+  autoCalculationEnabled: boolean;
+  rowVersion: string;
+}
+
+export interface KpiPositionResponse {
+  id: number;
+  code: string;
+  nameKey: string;
+  sortOrder: number;
+  isActive: boolean;
+  quantitativeSharePercent?: number | null;
+  evaluatorRoleCode: string;
+  roleCodes: string[];
+  indicators: KpiDefinitionResponse[];
+  rowVersion: string;
+}
+
+export interface KpiManagerCriterionResponse {
+  id: number;
+  code: string;
+  nameKey: string;
+  weight: number;
+  sortOrder: number;
+  isActive: boolean;
+  rowVersion: string;
+}
+
+export interface KpiRoleOptionResponse {
+  code: string;
+  name: string;
+  labelKey?: string | null;
+}
+
+export interface KpiConfigurationResponse {
+  settings: KpiSettingsResponse;
+  positions: KpiPositionResponse[];
+  criteria: KpiManagerCriterionResponse[];
+  roles: KpiRoleOptionResponse[];
+}
+
+export interface UpdateKpiPositionRequest {
+  isActive: boolean;
+  quantitativeSharePercent?: number | null;
+  evaluatorRoleCode: string;
+  roleCodes: string[];
+  indicators: {
+    id: number;
+    weight: number;
+    targetValue?: number | null;
+    zeroScoreValue?: number | null;
+    minimumAcceptableScore?: number | null;
+    targetDirection: KpiTargetDirection;
+    isActive: boolean;
+    rowVersion: string;
+  }[];
   rowVersion: string;
 }
 
@@ -958,6 +1025,7 @@ export interface KpiUserOptionResponse {
   userId: number;
   userName: string;
   positionCode: string;
+  positionNameKey: string;
 }
 
 export interface KpiScoreResponse {
@@ -966,8 +1034,12 @@ export interface KpiScoreResponse {
   code: string;
   nameKey: string;
   sourceModule: string;
+  unit: KpiMetricUnit;
   weight: number;
+  effectiveWeight?: number | null;
   targetValue?: number | null;
+  zeroScoreValue?: number | null;
+  targetDirection: KpiTargetDirection;
   minimumAcceptableScore?: number | null;
   rawValue?: number | null;
   numerator?: number | null;
@@ -978,6 +1050,23 @@ export interface KpiScoreResponse {
   evidenceJson: string;
   definitionVersion: number;
   calculatedAt: string;
+}
+
+export interface KpiCriterionScoreResponse {
+  code: string;
+  nameKey: string;
+  weight: number;
+  score: number;
+}
+
+export interface KpiManagerReviewResponse {
+  reviewerUserId: number;
+  reviewerName: string;
+  score: number;
+  comment?: string | null;
+  reviewedAt: string;
+  criteria: KpiCriterionScoreResponse[];
+  rowVersion: string;
 }
 
 export interface KpiDashboardResponse {
@@ -993,11 +1082,44 @@ export interface KpiDashboardResponse {
   userId: number;
   userName: string;
   roleCode: string;
+  positionCode?: string | null;
+  positionNameKey?: string | null;
+  quantitativeScore?: number | null;
+  managerScore?: number | null;
+  quantitativeSharePercent: number;
   totalScore?: number | null;
   availableWeight: number;
-  isComplete: boolean;
   lastCalculatedAt?: string | null;
   scores: KpiScoreResponse[];
+  managerReview?: KpiManagerReviewResponse | null;
+  criteria: KpiManagerCriterionResponse[];
+  canReview: boolean;
+  lockBlockers: string[];
+}
+
+export type KpiLockReadinessStatus = "Locked" | "Ready" | "Blocked";
+
+export interface KpiLockReadinessRow {
+  userId: number;
+  userName: string;
+  positionCode: string;
+  positionNameKey: string;
+  status: KpiLockReadinessStatus;
+  blockers: string[];
+  totalScore?: number | null;
+}
+
+export interface KpiLockReadinessResponse {
+  year: number;
+  month: number;
+  lockDeadline: string;
+  rows: KpiLockReadinessRow[];
+}
+
+export interface KpiLockAllResponse {
+  lockedCount: number;
+  alreadyLockedCount: number;
+  blocked: KpiLockReadinessRow[];
 }
 
 export interface OperationalProjectListResponse {

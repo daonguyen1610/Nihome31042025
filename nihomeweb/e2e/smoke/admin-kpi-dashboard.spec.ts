@@ -1,234 +1,148 @@
 import { expect, test, TEST_USERS } from "../fixtures/auth";
+import { seededUserId } from "../fixtures/seededUsers";
 
-test("KPI dashboard calculates, distinguishes missing data, and locks a period", async ({
+/**
+ * KPI against the live stack: the administrator's configuration refuses a bad weight total,
+ * the head of Kinh doanh scores a salesperson, HCNS sees which months are ready to lock, and a
+ * salesperson only sees their own KPI. Nothing here locks a month, so the Development samples
+ * stay usable.
+ */
+
+/** The month before the current one, which the Development KPI samples leave open. */
+const previousMonth = () => {
+  const now = new Date();
+  const date = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+  return { year: date.getFullYear(), month: date.getMonth() + 1 };
+};
+
+test("KPI configuration lists the positions and refuses weights that do not add up to 100%", async ({
   page,
   loginInBrowserAs,
   baseURL,
 }) => {
-  const year = new Date().getFullYear();
-  const month = new Date().getMonth() + 1;
-  let locked = false;
-  const dashboard = () => ({
-    periodId: 91,
-    year,
-    month,
-    timeZoneId: "Asia/Ho_Chi_Minh",
-    periodStatus: locked ? "Locked" : "Open",
-    periodRowVersion: locked ? "AAAAAAAAB9Q=" : "AAAAAAAAB9M=",
-    userId: 3,
-    userName: "Sales KPI User",
-    roleCode: "SALES",
-    totalScore: 20,
-    availableWeight: 0.4,
-    isComplete: false,
-    lastCalculatedAt: "2026-09-06T00:00:00Z",
-    scores: [
-      {
-        id: 1,
-        definitionId: 1,
-        code: "SALES_CONVERSION",
-        nameKey: "kpi.definition.SALES_CONVERSION",
-        sourceModule: "M1",
-        weight: 0.4,
-        targetValue: null,
-        rawValue: 50,
-        numerator: 1,
-        denominator: 2,
-        score: 50,
-        weightedScore: 20,
-        status: "Available",
-        evidenceJson: '{"EntityType":"Lead","RecordIds":[1,2]}',
-        definitionVersion: 1,
-        calculatedAt: "2026-09-06T00:00:00Z",
-      },
-      {
-        id: 2,
-        definitionId: 2,
-        code: "SALES_REVENUE",
-        nameKey: "kpi.definition.SALES_REVENUE",
-        sourceModule: "M6",
-        weight: 0.4,
-        targetValue: null,
-        rawValue: 100000000,
-        score: null,
-        weightedScore: null,
-        status: "MissingConfiguration",
-        evidenceJson: '{"EntityType":"Contract","RecordIds":[1]}',
-        definitionVersion: 1,
-        calculatedAt: "2026-09-06T00:00:00Z",
-      },
-      {
-        id: 3,
-        definitionId: 3,
-        code: "SALES_FIRST_RESPONSE",
-        nameKey: "kpi.definition.SALES_FIRST_RESPONSE",
-        sourceModule: "M1",
-        weight: 0.2,
-        targetValue: null,
-        rawValue: null,
-        score: null,
-        weightedScore: null,
-        status: "MissingData",
-        evidenceJson: '{"EntityType":"Lead","RecordIds":[]}',
-        definitionVersion: 1,
-        calculatedAt: "2026-09-06T00:00:00Z",
-      },
-    ],
-  });
-
   await loginInBrowserAs(page, TEST_USERS.superAdmin);
-  await page.route(/\/api\/(?:v1\/)?kpi\/dashboard/, (route) =>
-    route.fulfill({ status: 404, contentType: "application/json", body: "{}" }),
-  );
-  await page.route(/\/api\/(?:v1\/)?kpi\/definitions/, (route) =>
-    route.fulfill({ status: 200, contentType: "application/json", body: "[]" }),
-  );
-  await page.route(/\/api\/(?:v1\/)?kpi\/calculate$/, (route) =>
-    route.fulfill({
-      status: 200,
-      contentType: "application/json",
-      body: JSON.stringify(dashboard()),
-    }),
-  );
-  await page.route(/\/api\/(?:v1\/)?kpi\/periods\/\d+\/\d+\/lock$/, (route) => {
-    locked = true;
-    return route.fulfill({
-      status: 200,
-      contentType: "application/json",
-      body: JSON.stringify(dashboard()),
-    });
-  });
+  await page.goto(`${baseURL}/admin/kpi/configuration`, { waitUntil: "networkidle" });
 
-  await page.goto(`${baseURL}/admin/kpi`, { waitUntil: "networkidle" });
-  await expect(
-    page.getByRole("heading", { name: /Đánh giá KPI|KPI performance|KPI 绩效|KPI評価/i }),
-  ).toBeVisible();
   await expect(
     page.getByRole("heading", { name: /Cấu hình KPI|KPI configuration|KPI 配置|KPI設定/i }),
-  ).toBeHidden();
-  await expect(
-    page.getByText(/Cách sử dụng|How to use this page|使用方法|このページの使い方/i),
   ).toBeVisible();
   await expect(
-    page.getByText(
-      /Khóa kỳ là chốt chính thức|Locking makes the period final|锁定表示期间正式确定|ロックすると期間が確定します/i,
-    ),
+    page.getByRole("tab", { name: /Cài đặt chung|General settings|通用设置|共通設定/i }),
   ).toBeVisible();
   await page
-    .getByRole("button", { name: /Tính KPI|Calculate KPI|计算 KPI|KPIを計算/i })
-    .first()
+    .getByRole("main")
+    .getByRole("button", { name: /^(Kinh doanh|Sales|销售|営業)/ })
     .click();
-  await expect(
-    page.getByText(
-      /Tỷ lệ chuyển đổi Lead thành Hợp đồng|Lead-to-contract conversion rate|线索转合同率|リードから契約への転換率/i,
-    ),
-  ).toBeVisible();
-  const results = page.getByRole("table");
-  await expect(
-    results.getByText(
-      /Thiếu cấu hình mục tiêu|Missing target configuration|缺少目标配置|目標設定不足/i,
-    ),
-  ).toBeVisible();
-  await expect(
-    results.getByText(/Thiếu dữ liệu nguồn|Missing source data|缺少源数据|ソースデータ不足/i),
-  ).toBeVisible();
-  await expect(
-    page.getByText(/Chưa đủ dữ liệu|Incomplete data|数据不完整|データ不足/i),
-  ).toBeVisible();
+  const revenueWeight = page.getByRole("spinbutton", {
+    name: /Doanh thu hợp đồng ký mới — Trọng số \(%\)|New contract revenue — Weight \(%\)/i,
+  });
+  await expect(revenueWeight).toBeVisible();
+  const original = await revenueWeight.inputValue();
+  await revenueWeight.fill(String(Number(original) + 10));
+  await expect(page.getByText(/Tổng trọng số đang áp dụng: 110%|Active weight total: 110%/i)).toBeVisible();
 
-  await page.locator("#kpi-lock-note").fill("Monthly HR close");
-  await page.getByRole("button", { name: /Khóa kỳ|Lock period|锁定期间|期間をロック/i }).click();
-  await expect(page.getByText(/^(Đã khóa|Locked|已锁定|ロック済み)$/i)).toBeVisible();
+  const refused = page.waitForResponse(
+    (response) =>
+      response.request().method() === "PUT" &&
+      /\/api\/(?:v1\/)?kpi\/positions\/\d+$/.test(response.url()),
+  );
+  await page.getByRole("button", { name: /Lưu vị trí|Save position|保存岗位|職位を保存/i }).click();
+  const response = await refused;
+  expect(response.status()).toBe(400);
+  expect((await response.json()).code).toBe("KPI_WEIGHT_TOTAL_INVALID");
   await expect(
-    page.getByRole("button", { name: /Tính KPI|Calculate KPI|计算 KPI|KPIを計算/i }),
-  ).toBeHidden();
+    page
+      .getByText(
+        /Tổng trọng số các chỉ số đang áp dụng phải bằng 100%|Active indicator weights must add up to 100%/i,
+      )
+      .first(),
+  ).toBeVisible();
+  // The typed value stays so the administrator can correct it.
+  await expect(revenueWeight).toHaveValue(String(Number(original) + 10));
 });
 
-test("KPI configuration is a separate management page", async ({
+test("the head of Kinh doanh scores a salesperson and the total combines both parts", async ({
+  page,
+  api,
+  loginAs,
+  loginInBrowserAs,
+  baseURL,
+}) => {
+  const { year, month } = previousMonth();
+  const adminHeaders = { Authorization: `Bearer ${await loginAs(TEST_USERS.superAdmin)}` };
+  const saleId = await seededUserId(api, adminHeaders, TEST_USERS.sale);
+  const headHeaders = { Authorization: `Bearer ${await loginAs(TEST_USERS.salesManager)}` };
+  const calculated = await api.post("/api/kpi/calculate", {
+    headers: { ...headHeaders, "Idempotency-Key": crypto.randomUUID() },
+    data: { year, month, userId: saleId },
+  });
+  if (calculated.status() === 400) {
+    const code = (await calculated.json()).code;
+    test.skip(code === "KPI_PERIOD_LOCKED", "The previous month is already locked on this stack.");
+  }
+  expect(calculated.status(), await calculated.text()).toBe(200);
+
+  await loginInBrowserAs(page, TEST_USERS.salesManager);
+  await page.goto(`${baseURL}/admin/kpi?year=${year}&month=${month}`, { waitUntil: "networkidle" });
+  await page.getByRole("combobox", { name: /Chọn người|Select person|选择人员|担当者を選択/i }).click();
+  await page.getByRole("option", { name: /Nguyễn Minh Anh/ }).click();
+  await expect(page.getByRole("heading", { name: /Quản lý trực tiếp đánh giá|Line manager review/i })).toBeVisible();
+
+  const criteria = page.getByRole("spinbutton", { name: /\(\d+%\)$/ });
+  await expect(criteria).toHaveCount(5);
+  for (let index = 0; index < 5; index += 1) await criteria.nth(index).fill("80");
+  await page.getByLabel(/Nhận xét|Comment/i).fill("Chủ động bám khách, cần cập nhật CRM sớm hơn.");
+  const saved = page.waitForResponse(
+    (response) =>
+      response.request().method() === "PUT" &&
+      /\/api\/(?:v1\/)?kpi\/periods\/\d+\/\d+\/review$/.test(response.url()),
+  );
+  await page.getByRole("button", { name: /Lưu đánh giá|Save review|保存评价|評価を保存/i }).click();
+  const body = await (await saved).json();
+  expect(body.managerScore).toBe(80);
+  await expect(page.getByText(/Đã lưu đánh giá của quản lý|Manager review saved/i).first()).toBeVisible();
+  await expect(page.getByText(/Quản lý đánh giá \(30%\)|Manager review \(30%\)/i)).toBeVisible();
+  if (body.quantitativeScore != null) {
+    expect(body.totalScore).toBeCloseTo(body.quantitativeScore * 0.7 + 80 * 0.3, 1);
+  }
+});
+
+test("HCNS sees which employees are ready to lock and why the others are not", async ({
   page,
   loginInBrowserAs,
   baseURL,
 }) => {
-  const definition = {
-    id: 1,
-    code: "SALES_CONVERSION",
-    roleCode: "SALES",
-    nameKey: "kpi.definition.SALES_CONVERSION",
-    sourceModule: "M1",
-    metricCode: "SalesLeadConversionRate",
-    weight: 0.4,
-    requiresTarget: false,
-    targetValue: null,
-    minimumAcceptableScore: 60,
-    targetDirection: "HigherIsBetter",
-    version: 1,
-    isActive: true,
-    rowVersion: "AAAAAAAAB9M=",
-  };
+  const { year, month } = previousMonth();
+  await loginInBrowserAs(page, TEST_USERS.hr);
+  await page.goto(`${baseURL}/admin/kpi?year=${year}&month=${month}`, { waitUntil: "networkidle" });
 
-  await loginInBrowserAs(page, TEST_USERS.superAdmin);
-  await page.route(/\/api\/(?:v1\/)?kpi\/definitions(?:\/\d+)?$/, async (route) => {
-    if (route.request().method() === "PUT") {
-      const body = route.request().postDataJSON();
-      await route.fulfill({
-        status: 200,
-        contentType: "application/json",
-        body: JSON.stringify({ ...definition, ...body, version: 2, rowVersion: "AAAAAAAAB9Q=" }),
-      });
-      return;
-    }
-    await route.fulfill({
-      status: 200,
-      contentType: "application/json",
-      body: JSON.stringify([definition]),
-    });
-  });
-
-  await page.goto(`${baseURL}/admin/kpi/configuration`, { waitUntil: "networkidle" });
+  const panel = page.getByRole("region", { name: /Khóa kỳ KPI tháng|Lock KPI for/i });
+  await expect(panel).toBeVisible();
+  await expect(panel.getByText(/Hạn khóa|Lock by/i)).toBeVisible();
+  await expect(panel.getByRole("table")).toBeVisible();
+  // The Development samples leave most departments without a manager review in this month.
   await expect(
-    page.getByRole("heading", { name: /Cấu hình KPI|KPI configuration|KPI 配置|KPI設定/i }),
+    panel.getByText(/Chưa có đánh giá của quản lý trực tiếp|The line manager review is missing/i).first(),
   ).toBeVisible();
   await expect(
-    page.getByRole("button", { name: /Tính KPI|Calculate KPI|计算 KPI|KPIを計算/i }),
-  ).toBeHidden();
-  await expect(
-    page.getByText(/Cách sử dụng|How to use this page|使用方法|このページの使い方/i),
-  ).toBeVisible();
-  await expect(
-    page.getByText(
-      /Trọng số 40% · Thiếu 0 mục tiêu|Weight 40% · 0 targets missing|权重 40% · 缺少 0 个目标|重み 40%・目標不足 0 件/i,
-    ),
-  ).toBeVisible();
-  await expect(
-    page.getByText(
-      /Tỷ lệ chuyển đổi Lead thành Hợp đồng|Lead-to-contract conversion rate|线索转合同率|リードから契約への転換率/i,
-    ),
-  ).toBeVisible();
-  const updateResponse = page.waitForResponse(
-    (response) =>
-      response.request().method() === "PUT" &&
-      /\/api\/(?:v1\/)?kpi\/definitions\/1$/.test(response.url()),
-  );
-  await page.getByRole("button", { name: /Lưu|Save|保存/i }).click();
-  expect((await updateResponse).ok()).toBe(true);
-  await expect(
-    page
-      .getByRole("row")
-      .filter({ hasText: /SALES_CONVERSION|Tỷ lệ chuyển đổi Lead|Lead-to-contract conversion/i })
-      .getByText("v2"),
+    panel.getByRole("button", { name: /Khóa \d+ kỳ sẵn sàng|Lock \d+ ready months/i }),
   ).toBeVisible();
 });
 
-test("KPI configuration rejects an evaluation-only user", async ({
+test("a salesperson sees only their own KPI, without configuration or the lock panel", async ({
   page,
   loginInBrowserAs,
   baseURL,
 }) => {
   await loginInBrowserAs(page, TEST_USERS.sale);
-  await page.goto(`${baseURL}/admin/kpi/configuration`, { waitUntil: "networkidle" });
+  await page.goto(`${baseURL}/admin/kpi`, { waitUntil: "networkidle" });
 
-  await expect(page.getByRole("heading", { name: "403" })).toBeVisible();
   await expect(
-    page.getByRole("heading", { name: /Cấu hình KPI|KPI configuration|KPI 配置|KPI設定/i }),
-  ).toBeHidden();
+    page.getByRole("heading", { name: /Đánh giá KPI|KPI performance|KPI 绩效|KPI評価/i }),
+  ).toBeVisible();
+  await expect(page.getByRole("combobox", { name: /Chọn người|Select person|选择人员|担当者を選択/i })).toBeHidden();
+  await expect(page.getByRole("region", { name: /Khóa kỳ KPI tháng|Lock KPI for/i })).toBeHidden();
+
+  await page.goto(`${baseURL}/admin/kpi/configuration`, { waitUntil: "networkidle" });
+  await expect(page.getByRole("heading", { name: "403" })).toBeVisible();
 });
