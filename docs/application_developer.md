@@ -2971,6 +2971,7 @@ Mục mới bắt đầu ở trạng thái tắt với trọng số 0; mục có
 | `POST` | `/calculate` | `view`, như trên; cần `Idempotency-Key` |
 | `PUT` | `/periods/{year}/{month}/review` | `review` |
 | `POST` | `/periods/{year}/{month}/exclusions` | `view`, xem được người đó |
+| `GET` | `/exclusions/{id}` | `exclusions.approve` |
 | `POST` | `/exclusions/{id}/decide` | `exclusions.approve` |
 | `POST` | `/periods/{year}/{month}/complaints` | `view`, kỳ của chính mình |
 | `POST` | `/complaints/{id}/resolve` | `view`, và là người chấm hoặc giữ `lock` |
@@ -2979,10 +2980,17 @@ Mục mới bắt đầu ở trạng thái tắt với trọng số 0; mục có
 | `GET` | `/export` | `export` |
 
 Quyền mặc định: `review` cho `DEPT_HEAD` mọi phòng và `BGD`; `lock` cho `HR` và `DEPT_HEAD`
-phòng HCNS; `exclusions.approve` cho `PM` và `BGD`; `manage` cho `ADMIN` và `BGD`. Database đang
-chạy được `RbacSeeder` thu hồi `manage` của `ACCOUNTANT` và `DEPT_HEAD` phòng Kinh doanh, Tài
-chính một lần khi khởi động (F-11). Dòng audit `rbac.kpi-manage.revoke-once` là dấu đã chạy, nên
-quyền admin cấp lại sau đó được giữ.
+phòng HCNS; `exclusions.approve` cho `PM` và `BGD`; `manage` cho `ADMIN` và `BGD`. Migration
+`KpiManageRevoke` thu hồi `manage` của `ACCOUNTANT` và `DEPT_HEAD` phòng Kinh doanh, Tài chính
+trên database đang chạy (F-11) và ghi audit `rbac.kpi-manage.revoke`. Lịch sử migration giữ cho
+việc này chạy đúng một lần, kể cả khi nhật ký bị xóa theo hạn lưu, nên quyền admin cấp lại sau đó
+được giữ.
+
+Gửi đề nghị loại trừ làm kỳ đổi phiên bản, như khiếu nại, rồi báo người có quyền duyệt: BGĐ và PM
+của dự án có bản ghi, trừ người đề nghị và người được chấm (mẫu `kpi.exclusion.requested`). Link
+`/admin/kpi?...&exclusionId=` mở thẻ đề nghị qua `GET /exclusions/{id}`. Endpoint này trả riêng
+đề nghị, tên người và kỳ, không trả điểm, nên PM duyệt được mà không cần quyền xem KPI của người
+đó. Đề nghị loại trừ chưa có trong "Chờ tôi duyệt".
 
 | Vị trí | Chỉ số có nguồn (trọng số) | Nguồn |
 |---|---|---|
