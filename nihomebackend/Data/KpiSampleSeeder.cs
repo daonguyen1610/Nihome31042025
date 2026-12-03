@@ -19,6 +19,11 @@ public static class KpiSampleSeeder
     private const string SampleMarker = "[KPI_SAMPLE]";
     private const string SalesPhone = "0911000003";
     private const string HrPhone = "0911000018";
+    private const string SiteCommanderPhone = "0911000019";
+    private const string SiteQaQcPhone = "0911000020";
+    private const string LegalPhone = "0911000015";
+    private const string TenderQsPhone = "0911000026";
+    private const string SourceCodePrefix = "KPI-MAU-";
 
     private sealed record Samples(Dictionary<string, TargetSample> Targets, List<LeadSample> SalesLeads);
 
@@ -35,6 +40,7 @@ public static class KpiSampleSeeder
         var today = DisplaySettings.TodayIn(zone);
         var thisMonth = new DateTime(today.Year, today.Month, 1);
         SeedSalesLeads(db, samples, thisMonth, zone);
+        SeedSourceRecords(db, thisMonth.AddMonths(-1), zone);
         // Reviews exist only once someone (or this seeder) scored a month: then the samples ran already.
         if (db.KpiManagerReviews.Any()) return;
         var older = thisMonth.AddMonths(-2);
@@ -95,6 +101,113 @@ public static class KpiSampleSeeder
                 CreatedAt = responded,
             });
             db.Leads.Add(lead);
+        }
+        db.SaveChanges();
+    }
+
+    /// <summary>
+    /// Work of the site commander, the site QA/QC, the legal officer and the tender QS due in the
+    /// last month, so their KPI shows numbers from real records: mostly on time, one late each.
+    /// Added once; the codes start with <c>KPI-MAU-</c>.
+    /// </summary>
+    private static void SeedSourceRecords(AppDbContext db, DateTime month, TimeZoneInfo zone)
+    {
+        if (db.ConstructionTasks.Any(item => item.TaskCode.StartsWith(SourceCodePrefix))) return;
+        var design = db.DesignProjects.Where(item => item.OperationalProjectId != null).OrderBy(item => item.Id).FirstOrDefault();
+        if (design is null) return;
+        int? UserId(string phone) => db.Users.Where(user => user.PhoneNumber == phone).Select(user => (int?)user.Id).FirstOrDefault();
+        var first = DateOnly.FromDateTime(month);
+        DateTime Utc(int day, int hour = 16) => TimeZoneInfo.ConvertTimeToUtc(
+            DateTime.SpecifyKind(month.AddDays(day - 1).AddHours(hour), DateTimeKind.Unspecified), zone);
+
+        if (UserId(SiteCommanderPhone) is { } commander)
+        {
+            foreach (var (code, name, due, done) in new[]
+                     {
+                         ("01", "Đổ bê tông móng trục A-C", 8, 7),
+                         ("02", "Dựng cột thép tầng 1", 15, 15),
+                         ("03", "Lắp kèo thép mái nhà xưởng", 22, 25),
+                     })
+                db.ConstructionTasks.Add(new ConstructionTask
+                {
+                    DesignProjectId = design.Id,
+                    TaskCode = $"{SourceCodePrefix}{code}",
+                    Name = name,
+                    PlannedStart = first,
+                    PlannedEnd = first.AddDays(due - 1),
+                    ActualStart = first,
+                    ActualEnd = first.AddDays(done - 1),
+                    ProgressPercent = 100,
+                    Status = ConstructionTaskStatus.Completed,
+                    OwnerUserId = commander,
+                });
+        }
+        if (UserId(SiteQaQcPhone) is { } qaqc)
+        {
+            foreach (var (code, title, opened, verified) in new[]
+                     {
+                         ("01", "Bu lông neo chân cột thiếu đai ốc", 3, 6),
+                         ("02", "Mối hàn kèo mái chưa đạt chiều cao", 10, 18),
+                     })
+                db.PunchItems.Add(new PunchItem
+                {
+                    DesignProjectId = design.Id,
+                    PunchCode = $"{SourceCodePrefix}{code}",
+                    Title = title,
+                    Location = "Nhà xưởng chính",
+                    AssigneeUserId = qaqc,
+                    Status = PunchStatus.Verified,
+                    VerifiedAt = Utc(verified),
+                    VerifiedByUserId = qaqc,
+                    CreatedByUserId = qaqc,
+                    UpdatedByUserId = qaqc,
+                    CreatedAt = Utc(opened, 9),
+                    UpdatedAt = Utc(verified),
+                });
+        }
+        if (UserId(LegalPhone) is { } legal && design.OperationalProjectId is { } projectId)
+        {
+            // A project holds one permit of each type: use types it does not have yet.
+            var used = db.PermitChecklistItems.Where(item => item.OperationalProjectId == projectId).Select(item => item.PermitTypeCode).ToList();
+            var types = db.MasterDataOptions.Where(item => item.Category == "permit_type" && item.IsActive)
+                .OrderBy(item => item.SortOrder).Select(item => item.Code).ToList().Except(used).Take(2).ToList();
+            foreach (var (type, (due, issued)) in types.Zip(new[] { (12, 10), (26, 28) }))
+                db.PermitChecklistItems.Add(new PermitChecklistItem
+                {
+                    OperationalProjectId = projectId,
+                    DesignProjectId = design.Id,
+                    PermitTypeCode = type,
+                    Status = PermitStatus.Issued,
+                    IssuingAgency = "Sở Xây dựng tỉnh Bình Dương",
+                    OwnerUserId = legal,
+                    TargetDeadline = Utc(due),
+                    SubmittedAt = Utc(1, 9),
+                    IssuedAt = Utc(issued),
+                    Note = "Dữ liệu mẫu KPI Pháp lý (Development).",
+                    CreatedByUserId = legal,
+                    UpdatedByUserId = legal,
+                });
+        }
+        var tender = db.Tenders.Where(item => item.Status != TenderStatus.Cancelled).OrderBy(item => item.Id).FirstOrDefault();
+        if (UserId(TenderQsPhone) is { } tenderQs && tender is not null)
+        {
+            foreach (var (title, kind, due, done) in new[]
+                     {
+                         ("Bóc khối lượng BOQ dự thầu", TenderDocumentKind.Boq, 9, 8),
+                         ("Biện pháp thi công", TenderDocumentKind.MethodStatement, 16, 16),
+                         ("Tiến độ dự thầu", TenderDocumentKind.Schedule, 20, 23),
+                     })
+                db.TenderChecklistItems.Add(new TenderChecklistItem
+                {
+                    TenderId = tender.Id,
+                    Title = title,
+                    DocumentKind = kind,
+                    Status = TenderChecklistItemStatus.Done,
+                    OwnerUserId = tenderQs,
+                    InternalDeadline = Utc(due),
+                    CompletedAt = Utc(done, 11),
+                    SortOrder = 90 + due,
+                });
         }
         db.SaveChanges();
     }
