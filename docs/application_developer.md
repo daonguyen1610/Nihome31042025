@@ -1743,6 +1743,30 @@ Chưa nối: biên bản nghiệm thu, nhật ký công trường, giấy phép,
 Test: `PendingApprovalsControllerTests` (mỗi nguồn: người duyệt thấy, người lập và người ngoài không thấy, hồ sơ rời danh sách
 khi đã quyết định qua endpoint thật; người lập đồng thời là người duyệt cũng không thấy).
 
+#### Liên quan trong Việc của tôi
+
+`MyWorkService` trả thêm công việc có `relation = "Related"` khi người dùng được CC trên việc đó, hoặc là người thực hiện việc đứng trước hay đứng sau nó. Việc `Disabled` bị bỏ qua; người thực hiện chính của việc vẫn thấy nó là `Assigned`. Người liên quan không kéo được thẻ trên bảng. Khi trạng thái việc đổi (cập nhật tiến độ hoặc xác nhận), `DepartmentWorkPackageService.NotifyRelatedAsync` gửi mẫu `work-task.related-status-changed` cho người được CC và người thực hiện việc trước, việc sau, trừ người thực hiện việc đó, người vừa thao tác và người đã ngừng hoạt động.
+
+#### Ủy quyền duyệt
+
+Bảng `approval_delegations` (người ủy quyền, người nhận, `StartDate`, `EndDate` kiểu `date` tính cả hai ngày, `Sources` là danh sách nguồn cách nhau bằng dấu phẩy hoặc `null` cho mọi nguồn, lý do, người tạo, người thu hồi). Mỗi lần duyệt thay ghi một dòng `approval_delegation_uses` (nguồn, mã hồ sơ, hành động, thời điểm).
+
+API `api/approval-delegations` (quyền xem nhóm công việc): `GET` danh sách, `GET candidates`, `GET delegators`, `POST` tạo, `POST {id}/revoke`. Lỗi trả `{ code, message }`:
+
+| Mã | Khi nào |
+|---|---|
+| `DELEGATION_DELEGATOR_INVALID`, `DELEGATION_DELEGATE_INVALID` | người không tồn tại, đã ngừng hoạt động, hoặc tự ủy quyền cho mình |
+| `DELEGATION_ROLE_MISMATCH` | khác vai trò, hoặc vai trò theo phòng mà khác phòng |
+| `DELEGATION_START_IN_PAST`, `DELEGATION_END_BEFORE_START` | ngày không hợp lệ (theo múi giờ hiển thị) |
+| `DELEGATION_SCOPE_INVALID` | nguồn không ủy quyền được (đầu việc và hồ sơ thiết kế không ủy quyền) |
+| `DELEGATION_REASON_REQUIRED` | thiếu lý do |
+| `DELEGATION_OVERLAP` | người ủy quyền đã có ủy quyền trùng ngày và trùng nguồn |
+| `DELEGATION_REDELEGATION` | người nhận đang ủy quyền cho người khác, hoặc người ủy quyền đang là người nhận, trong cùng thời gian |
+| `DELEGATION_NOT_ALLOWED` (403) | tạo hộ hoặc thu hồi khi không phải người ủy quyền hay người có `work.approval-delegations.manage` |
+| `DELEGATION_NOT_REVOCABLE` | ủy quyền đã hết hạn hoặc đã thu hồi |
+
+Mọi hành động quyết định đi qua `IApprovalDelegationService.DecideAsync`. Nếu người gọi không tự quyết được hồ sơ (`PendingApprovalService.WaitingForAsync`), dịch vụ tìm ủy quyền đang chạy mà hồ sơ nằm trong danh sách chờ của người ủy quyền và người gọi không phải người lập. Quyết định chạy dưới mã người ủy quyền, nên hạn mức A và B của người đó vẫn áp dụng. Dòng `approval_delegation_uses` lưu trong cùng giao dịch với quyết định; nhật ký kiểm toán ghi sau khi thành công. `PendingApprovalItemResponse.OnBehalfOfUserName` đánh dấu hồ sơ chờ người khác trong Chờ tôi duyệt. Trong lúc ủy quyền chạy, người nhận xem được dự án của người ủy quyền (`ProjectAccessService`). Người nhận nhận thông báo `approval-delegation.created` và `approval-delegation.revoked`.
+
 #### Bảng (Kanban) trong Việc của tôi
 
 Tab **Bảng** (`pages/admin/MyWorkBoard.tsx`) đọc `GET /api/my-work?from&to`, mặc định tháng hiện tại. Với công việc trong nhóm,
