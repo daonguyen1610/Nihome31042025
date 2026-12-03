@@ -1749,23 +1749,33 @@ khi đã quyết định qua endpoint thật; người lập đồng thời là 
 
 #### Ủy quyền duyệt
 
-Bảng `approval_delegations` (người ủy quyền, người nhận, `StartDate`, `EndDate` kiểu `date` tính cả hai ngày, `Sources` là danh sách nguồn cách nhau bằng dấu phẩy hoặc `null` cho mọi nguồn, lý do, người tạo, người thu hồi). Mỗi lần duyệt thay ghi một dòng `approval_delegation_uses` (nguồn, mã hồ sơ, hành động, thời điểm).
+Bảng `approval_delegations` (người ủy quyền, người nhận, `StartDate`, `EndDate` kiểu `date` tính cả hai ngày, `Sources` là danh sách nguồn cách nhau bằng dấu phẩy hoặc `null` cho mọi nguồn, lý do, người tạo, người thu hồi). Mỗi lần duyệt thay ghi một dòng `approval_delegation_uses`: nguồn, id hồ sơ, hành động (`approve`, `reject`, `return`, `confirm`), thời điểm, và ảnh chụp mã, tiêu đề, đường dẫn của hồ sơ lúc quyết định (`RecordCode`, `RecordTitle`, `LinkUrl`, có từ migration `AddApprovalDelegationUseRecord`; dòng cũ để trống).
 
-API `api/approval-delegations` (quyền xem nhóm công việc): `GET` danh sách, `GET candidates`, `GET delegators`, `POST` tạo, `POST {id}/revoke`. Lỗi trả `{ code, message }`:
+Nguồn ủy quyền được nằm ở `ApprovalDelegationRules.DelegableSources`, 15 nguồn: `Quote`, `ContractReview`, `ContractAppendix`, `TenderStage`, `InputPriceOffer`, `FinanceReview`, `WorkPackageBoq`, `TaskConfirmation`, `BoqRevision`, `MaterialRequest`, `VariationOrderCheck`, `VariationOrder`, `DesignTask`, `CmSchedule`, `ProjectSchedule`. `DesignReview` không ủy quyền được vì người nhận hồ sơ thiết kế chỉ góp ý, không quyết định. `ContractAppendix` và `VariationOrderCheck` đi tới mọi người có quyền tương ứng, nên người cùng vai trò tự quyết như chính mình và không ghi dòng duyệt thay. Mỗi nguồn có một quyền xem (`ApprovalDelegationRules.ViewPermissionOf`) dùng cho lịch sử duyệt thay.
+
+API `api/approval-delegations`. Các endpoint quản lý cần quyền `work.packages.view`, giống trang Việc của tôi: `GET` danh sách (500 ủy quyền mới nhất, `hasMore` báo còn bản cũ hơn), `GET candidates`, `GET delegators`, `POST` tạo, `POST {id}/revoke`. Hai endpoint phục vụ các trang quyết định chỉ cần đăng nhập: `GET on-behalf` trả các hồ sơ người gọi duyệt thay hôm nay (nguồn, id mà endpoint quyết định dùng, tên người ủy quyền); `GET uses?source=&recordId=` trả lịch sử duyệt thay của một hồ sơ cho người có quyền xem của nguồn đó, hoặc cho chính hai người của ủy quyền. Chỉ ADMIN và SUPER_ADMIN (vai trò hệ thống) xem mọi ủy quyền, tạo ủy quyền cho người khác và thu hồi bất kỳ ủy quyền nào. Lỗi trả `{ code, message }`:
 
 | Mã | Khi nào |
 |---|---|
 | `DELEGATION_DELEGATOR_INVALID`, `DELEGATION_DELEGATE_INVALID` | người không tồn tại, đã ngừng hoạt động, hoặc tự ủy quyền cho mình |
+| `DELEGATION_DEPARTMENT_MISSING` | người ủy quyền là Trưởng bộ phận nhưng chưa được gán phòng |
 | `DELEGATION_ROLE_MISMATCH` | khác vai trò, hoặc vai trò theo phòng mà khác phòng |
 | `DELEGATION_START_IN_PAST`, `DELEGATION_END_BEFORE_START` | ngày không hợp lệ (theo múi giờ hiển thị) |
-| `DELEGATION_SCOPE_INVALID` | nguồn không ủy quyền được (đầu việc và hồ sơ thiết kế không ủy quyền) |
+| `DELEGATION_SCOPE_INVALID` | nguồn không ủy quyền được, ví dụ `DesignReview` |
 | `DELEGATION_REASON_REQUIRED` | thiếu lý do |
-| `DELEGATION_OVERLAP` | người ủy quyền đã có ủy quyền trùng ngày và trùng nguồn |
-| `DELEGATION_REDELEGATION` | người nhận đang ủy quyền cho người khác, hoặc người ủy quyền đang là người nhận, trong cùng thời gian |
-| `DELEGATION_NOT_ALLOWED` (403) | tạo hộ hoặc thu hồi khi không phải người ủy quyền hay người có `work.approval-delegations.manage` |
+| `DELEGATION_OVERLAP` | người ủy quyền đã có ủy quyền trùng ngày và trùng ít nhất một nguồn |
+| `DELEGATION_REDELEGATION` | trong cùng khoảng ngày và cùng nguồn, người nhận đang ủy quyền cho người khác, hoặc người ủy quyền đang duyệt thay người khác |
+| `DELEGATION_NOT_ALLOWED` (403) | tạo hộ, xem danh sách người ủy quyền, hoặc thu hồi khi không phải người ủy quyền hay ADMIN |
 | `DELEGATION_NOT_REVOCABLE` | ủy quyền đã hết hạn hoặc đã thu hồi |
+| `DELEGATION_BUSY` | khóa ứng dụng đang bị giữ quá 15 giây |
 
-Mọi hành động quyết định đi qua `IApprovalDelegationService.DecideAsync`. Nếu người gọi không tự quyết được hồ sơ (`PendingApprovalService.WaitingForAsync`), dịch vụ tìm ủy quyền đang chạy mà hồ sơ nằm trong danh sách chờ của người ủy quyền và người gọi không phải người lập. Quyết định chạy dưới mã người ủy quyền, nên hạn mức A và B của người đó vẫn áp dụng. Dòng `approval_delegation_uses` lưu trong cùng giao dịch với quyết định; nhật ký kiểm toán ghi sau khi thành công. `PendingApprovalItemResponse.OnBehalfOfUserName` đánh dấu hồ sơ chờ người khác trong Chờ tôi duyệt. Trong lúc ủy quyền chạy, người nhận xem được dự án của người ủy quyền (`ProjectAccessService`). Người nhận nhận thông báo `approval-delegation.created` và `approval-delegation.revoked`.
+Trùng lặp tính theo từng nguồn: một người có thể ủy quyền phiếu yêu cầu vật tư cho A và phát sinh cho B trong cùng ngày. Tạo và thu hồi chạy trong một giao dịch giữ `sp_getapplock` trên khóa `approval-delegations`, nên hai lần tạo cùng lúc không cùng vượt qua kiểm tra trùng (`ApprovalDelegationConcurrencyTests`, cần `NICON_SQL_TEST_CONNECTION`).
+
+Mọi endpoint quyết định đi qua `IApprovalDelegationService.DecideAsync` và có `[DelegableDecision(nguồn)]`. Nếu người gọi không tự quyết được hồ sơ, `PendingApprovalService.OnBehalfAsync` tìm hồ sơ đó trong danh sách chờ của người ủy quyền, trong phạm vi ủy quyền, và người gọi không phải người lập. Quyết định chạy dưới mã người ủy quyền, nên hạn mức A và B của người đó vẫn áp dụng. Dòng `approval_delegation_uses` lưu bằng lần lưu của chính quyết định, trong cùng giao dịch; quyết định lỗi hoặc không tìm thấy hồ sơ thì bỏ dòng đó. Nhật ký kiểm toán ghi sau khi thành công. `PendingApprovalItemResponse.OnBehalfOfUserName` đánh dấu hồ sơ chờ người khác trong Chờ tôi duyệt.
+
+Quyền xem của người nhận nằm ở `IProjectAccessService.ReachesDelegatedRecordAsync`. Người nhận chỉ chạm tới hồ sơ đang chờ người ủy quyền: đọc (`GET`, `HEAD`) và gọi endpoint quyết định có `[DelegableDecision]` của đúng nguồn, không gọi được thao tác ghi khác. Dự án mở cho người nhận khi có hồ sơ của dự án đó đang chờ (`Entry.ProjectId`); hợp đồng mở khi hợp đồng chờ người ủy quyền kiểm tra; nhóm công việc mở khi có hồ sơ của nhóm đang chờ (`Entry.WorkPackageId`). Quyết định xong thì quyền này hết. Người nhận nhận thông báo `approval-delegation.created` và `approval-delegation.revoked`.
+
+Giao diện dùng `useOnBehalfDecisions` để hiện nút quyết định và nhãn "Duyệt thay" trên trang của từng nguồn, và `DelegatedDecisionHistory` để hiện "A duyệt thay B". Xác nhận đầu việc chỉ hiện lịch sử trên trang Ủy quyền duyệt, để danh sách đầu việc không gọi API cho từng dòng. Tài khoản PM thứ hai (`0911000027`) chỉ được tạo khi seed dữ liệu mẫu (môi trường Development), dùng cho E2E.
 
 #### Bảng (Kanban) trong Việc của tôi
 
