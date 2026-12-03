@@ -2926,23 +2926,41 @@ thi công/nghiệm thu/permit liên kết thiết kế trả phần đó `Unavai
 Catalog có 11 vị trí, 33 chỉ số và 5 tiêu chí quản lý chấm. `KpiCatalogSeeder` nạp
 `Data/Seeds/kpi/defaults.json` ở mọi môi trường: chỉ thêm dòng thiếu theo mã, không ghi đè
 giá trị admin đã sửa, và để trống mục tiêu. `KpiSampleSeeder` chỉ chạy ở Development: mục
-tiêu mẫu, lead mẫu, một kỳ đã khoá và một kỳ đang mở.
+tiêu mẫu, lead mẫu, bản ghi nguồn tháng trước cho chỉ huy trưởng, QA/QC, pháp lý và QS đấu
+thầu (mã bắt đầu `KPI-MAU-`), một kỳ đã khoá và một kỳ đang mở.
+
+Admin thêm, đổi tên, đổi thứ tự vị trí, chỉ số và tiêu chí qua `PUT /api/kpi/catalogue`.
+Tên lưu bằng `TranslationService` theo `NameKey` cho vi/en/zh/ja; mã mới có dạng
+`CUSTOM_xxxxxxxxxxxx`. Chỉ số mới chọn một `MetricCode` có hàm tính trong `KpiMetrics.All`.
+Mục mới bắt đầu ở trạng thái tắt với trọng số 0; mục có lịch sử chỉ tắt, không xoá.
 
 | Thành phần | Trách nhiệm |
 |---|---|
 | `KpiScoring` | Hàm thuần: quy đổi điểm, chia lại trọng số, tổng hai phần |
-| `KpiCalculator` | Đọc nguồn, ghi snapshot; `Metrics` khai báo đơn vị và cách tính theo `MetricCode` |
-| `KpiService` | Cấu hình, quyền xem, đánh giá, khoá kỳ |
+| `KpiMetrics` | `All` khai báo đơn vị, cách gộp (`Rate`, `Average`, `Sum`), phân hệ nguồn và hàm đọc bản ghi theo `MetricCode` |
+| `KpiCalculator` | Gọi hàm đọc, bỏ bản ghi đã được duyệt loại trừ, ghi snapshot |
+| `KpiService` | Cấu hình, danh mục, quyền xem, đánh giá, loại trừ, khiếu nại, khoá kỳ |
 | `KpiErrorCodes` | Mã lỗi `KPI_*`; API trả `{code, field, message}` |
 
 - Một kỳ cho mỗi nhân viên/năm/tháng, ranh giới theo múi giờ hiển thị trong cài đặt
-  website, lưu UTC.
+  website, lưu UTC. Tháng đang chạy theo vị trí của vai trò hiện tại; tháng đã kết thúc,
+  hoặc nhân viên đã nghỉ, giữ vị trí lưu trong kỳ.
 - `kpi_position_roles` gắn vai trò với vị trí; mỗi vai trò thuộc tối đa một vị trí. Không
   có ánh xạ vai trò trong mã.
 - Tổng trọng số chỉ số đang hoạt động của một vị trí phải bằng 100%.
 - `MissingData` và `SourceUnavailable` bị bỏ qua, trọng số chia cho chỉ số còn lại.
-  `MissingConfiguration`, `DataError`, thiếu đánh giá của quản lý hoặc không có chỉ số định
-  lượng nào có số liệu thì chặn khoá kỳ.
+  `MissingConfiguration`, `DataError`, thiếu đánh giá của quản lý, không có chỉ số định
+  lượng nào có số liệu, hoặc còn khiếu nại mở thì chặn khoá kỳ.
+- Bằng chứng (`EvidenceJson`) là `{ReasonCode, Records, Excluded}`; mỗi bản ghi có `Type`,
+  `Id`, `Code`, `Name`, `Value`, `Basis`.
+- Loại trừ (`kpi_exclusions`): đề nghị bỏ một bản ghi khỏi một chỉ số của một kỳ, lý do từ
+  master data `kpi_exclusion_reason`. Người giữ `exclusions.approve` duyệt hoặc từ chối;
+  người đề nghị không tự quyết (`KPI_EXCLUSION_SELF_DECISION`). Duyệt thì tính lại kỳ.
+- Khiếu nại (`kpi_complaints`): nhân viên gửi đến hết `ComplaintDays` ngày sau khi tháng kết
+  thúc (mặc định 2). Người chấm và người giữ `lock` nhận notification `kpi.complaint.filed`
+  và đóng khiếu nại kèm câu trả lời.
+- Ô số bỏ trống gửi `null` và bị từ chối với `field` đúng ô, ví dụ
+  `indicators[DESIGN_ON_TIME].weight`; không lưu thành 0.
 - Tổng = tỷ lệ định lượng × điểm định lượng + phần còn lại × điểm quản lý. Tỷ lệ lấy từ vị
   trí, trống thì lấy `kpi_settings`; kỳ đã khoá giữ tỷ lệ lúc khoá.
 - Snapshot đóng băng mã, phiên bản, trọng số, mục tiêu, mức 0 điểm, chiều tính điểm,
@@ -2955,16 +2973,20 @@ tiêu mẫu, lead mẫu, một kỳ đã khoá và một kỳ đang mở.
 | Method | Route (`/api/kpi`) | Quyền `analytics.kpi.*` |
 |---|---|---|
 | `GET` | `/configuration` | `manage` |
-| `PUT` | `/settings`, `/positions/{id}`, `/manager-criteria` | `manage` |
+| `PUT` | `/settings`, `/positions/{id}`, `/manager-criteria`, `/catalogue` | `manage` |
 | `GET` | `/eligible-users`, `/dashboard` | `view`; người khác cần `view.all` hoặc được chấm người đó |
 | `POST` | `/calculate` | `view`, như trên; cần `Idempotency-Key` |
 | `PUT` | `/periods/{year}/{month}/review` | `review` |
+| `POST` | `/periods/{year}/{month}/exclusions` | `view`, xem được người đó |
+| `POST` | `/exclusions/{id}/decide` | `exclusions.approve` |
+| `POST` | `/periods/{year}/{month}/complaints` | `view`, kỳ của chính mình |
+| `POST` | `/complaints/{id}/resolve` | `view`, và là người chấm hoặc giữ `lock` |
 | `GET` | `/periods/{year}/{month}/lock-readiness` | `lock` |
 | `POST` | `/periods/{year}/{month}/lock`, `/lock-all` | `lock` |
 | `GET` | `/export` | `export` |
 
 Quyền mặc định: `review` cho `DEPT_HEAD` mọi phòng và `BGD`; `lock` cho `HR` và `DEPT_HEAD`
-phòng HCNS. Seed quyền chỉ thêm, nên database đang chạy vẫn giữ `manage` đã cấp cho
+phòng HCNS; `exclusions.approve` cho `PM` và `BGD`. Seed quyền chỉ thêm, nên database đang chạy vẫn giữ `manage` đã cấp cho
 `ACCOUNTANT` và `DEPT_HEAD` phòng Kinh doanh, Tài chính; admin thu hồi tay nếu cần.
 
 | Vị trí | Chỉ số có nguồn (trọng số) | Nguồn |
@@ -2972,14 +2994,19 @@ phòng HCNS. Seed quyền chỉ thêm, nên database đang chạy vẫn giữ `m
 | Kinh doanh | Tỷ lệ Lead → hợp đồng (40%); doanh thu hợp đồng mới ký (40%); thời gian tương tác đầu tiên (20%) | Lead, hợp đồng Upstream, activity đầu tiên không phải ghi chú |
 | Đấu thầu | Tỷ lệ trúng (40%); chuẩn bị đúng hạn (30%); độ chính xác dự toán (30%) | Lần nộp đầu, checklist, dự toán duyệt so BOQ thi công cuối |
 | Thiết kế | Giao bản vẽ đúng hạn (40%); duyệt lần đầu (30%); lỗi thiết kế công trường báo (30%) | Lịch thiết kế, revision bản vẽ, Punch đã xác minh có nguyên nhân Design |
-| PM | Độ lệch tiến độ (30%) | Task thi công |
-| Chỉ huy trưởng | Hao hụt vật tư (30%) | Xuất kho so BOQ cuối |
-| QA/QC công trường | Nghiệm thu đạt lần đầu (40%) | Biên bản nghiệm thu |
+| PM | Độ lệch tiến độ; ngày đóng punch | Snapshot đường cong S cuối tháng, punch đã xác minh của dự án mình quản lý |
+| Chỉ huy trưởng | Mốc WBS đúng hạn; hao hụt vật tư; an toàn | Task thi công đến hạn trong tháng, xuất kho so BOQ cuối, vi phạm HSE đóng đúng hạn |
+| QA/QC công trường | Nghiệm thu đạt lần đầu; ngày xử lý punch; hồ sơ chất lượng đúng hạn | Biên bản nghiệm thu, punch được giao đã xác minh, hồ sơ theo hạn WBS |
+| QS công trường | Hồ sơ khối lượng chủ đầu tư đúng hạn; ngày kiểm khối lượng thầu phụ | Mốc thanh toán hợp đồng, đợt QS thầu phụ |
+| Pháp lý | Giấy phép đúng hạn; nộp lần đầu đạt; bản gốc đã scan | Checklist giấy phép theo người phụ trách |
+| HCNS | Khoá KPI đúng hạn | Kỳ KPI tháng trước khoá trước ngày khoá |
 | Cung ứng | Tối ưu chi phí mua (40%); thời gian giao (30%); đánh giá chất lượng NCC (30%) | Đơn giá BOQ cuối so dòng hợp đồng Downstream, MR duyệt → phiếu nhập cuối, Vendor Rating PM duyệt |
-| Kế toán dự án | Thu đúng hạn (40%); thời gian xử lý thanh toán đối tác (30%); độ chính xác số liệu (30%) | Mốc Upstream theo kế toán phụ trách, Payment Request đã kiểm → đã chi, điều chỉnh sau khoá sổ |
+| Kế toán dự án | Thu đúng hạn; chi trong đợt chi tuần; độ chính xác số liệu | Mốc Upstream theo kế toán phụ trách, Payment Request kiểm trước ngày chốt và chi vào ngày chi (cài đặt KPI), điều chỉnh sau khoá sổ |
 
-15 chỉ số còn lại, gồm toàn bộ chỉ số của QS công trường, Pháp lý và HCNS, là
-`SourceUnavailable`: có trong `KpiCalculator.Metrics` nhưng chưa có hàm tính.
+Bốn chỉ số là `SourceUnavailable` vì chưa có dữ liệu nguồn: chi phí thực tế so ngân sách
+(PM), giá trị VO được chủ đầu tư duyệt (QS công trường), tuyển dụng đúng hạn và thời gian xử
+lý yêu cầu hành chính (HCNS). Phần kiểm tra ATLĐ định kỳ và tỷ lệ khiếu nại thầu phụ cũng
+chưa có nguồn.
 
 Quy tắc nguồn KPI:
 
