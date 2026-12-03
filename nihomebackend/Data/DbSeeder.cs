@@ -228,11 +228,11 @@ public static class DbSeeder
         WorkflowConfigSeeder.Seed(db);
         NotificationTemplateSeeder.Seed(db);
         SeedBusinessRoleUsers(db, _businessRoleUsers);
+        KpiCatalogSeeder.Seed(db);
 
         if (includeDevelopmentSamples)
         {
             SeedBusinessRoleUsers(db, _sampleRoleUsers);
-            KpiSeeder.Seed(db);
             SampleCrmDataSeeder.Seed(db, webRootPath);
             DepartmentWorkPackageSampleSeeder.Seed(db);
             LegalChecklistTemplateSampleSeeder.Seed(db);
@@ -240,6 +240,7 @@ public static class DbSeeder
             // The RFQ sample project is created after the CRM samples; give it its site details too.
             SampleCrmDataSeeder.FillSampleProjectSites(db);
             ConstructionSampleSeeder.Seed(db, webRootPath);
+            KpiSampleSeeder.Seed(db);
         }
     }
 

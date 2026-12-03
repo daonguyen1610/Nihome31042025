@@ -61,6 +61,7 @@
     <EmbeddedResource Include="Data/Seeds/master-data/*.json" LogicalName="nihomebackend.Data.Seeds.master-data.%(Filename)%(Extension)" />
     <EmbeddedResource Include="Data/Seeds/notification-templates/*.json" LogicalName="nihomebackend.Data.Seeds.notification-templates.%(Filename)%(Extension)" />
     <EmbeddedResource Include="Data/Seeds/workflows/*.json" LogicalName="nihomebackend.Data.Seeds.workflows.%(Filename)%(Extension)" />
+    <EmbeddedResource Include="Data/Seeds/kpi/*.json" LogicalName="nihomebackend.Data.Seeds.kpi.%(Filename)%(Extension)" />
     <EmbeddedResource Include="Data/Rbac/*.json" LogicalName="nihomebackend.Data.Rbac.%(Filename)%(Extension)" />
   </ItemGroup>
 

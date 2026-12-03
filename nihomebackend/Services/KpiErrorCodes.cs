@@ -1,0 +1,40 @@
+namespace NihomeBackend.Services;
+
+/// <summary>Stable codes of refused KPI operations; the frontend maps each to a translated message.</summary>
+public static class KpiErrorCodes
+{
+    public const string PeriodInvalid = "KPI_PERIOD_INVALID";
+    public const string SettingsMissing = "KPI_SETTINGS_MISSING";
+    public const string UserNotFound = "KPI_USER_NOT_FOUND";
+    public const string NoPosition = "KPI_NO_POSITION";
+    public const string NoIndicators = "KPI_NO_INDICATORS";
+    public const string PeriodLocked = "KPI_PERIOD_LOCKED";
+
+    public const string ShareInvalid = "KPI_SHARE_INVALID";
+    public const string FloorInvalid = "KPI_FLOOR_INVALID";
+    public const string CapInvalid = "KPI_CAP_INVALID";
+    public const string LockDayInvalid = "KPI_LOCK_DAY_INVALID";
+    public const string EvaluatorRoleInvalid = "KPI_EVALUATOR_ROLE_INVALID";
+    public const string RoleUnknown = "KPI_ROLE_UNKNOWN";
+    public const string RoleMappedElsewhere = "KPI_ROLE_MAPPED_ELSEWHERE";
+    public const string IndicatorUnknown = "KPI_INDICATOR_UNKNOWN";
+    public const string WeightInvalid = "KPI_WEIGHT_INVALID";
+    public const string WeightTotalInvalid = "KPI_WEIGHT_TOTAL_INVALID";
+    public const string TargetInvalid = "KPI_TARGET_INVALID";
+    public const string ZeroScoreValueRequired = "KPI_ZERO_SCORE_VALUE_REQUIRED";
+    public const string ZeroScoreValueInvalid = "KPI_ZERO_SCORE_VALUE_INVALID";
+    public const string ThresholdInvalid = "KPI_THRESHOLD_INVALID";
+    public const string CriteriaWeightTotalInvalid = "KPI_CRITERIA_WEIGHT_TOTAL_INVALID";
+
+    public const string ReviewNotAllowed = "KPI_REVIEW_NOT_ALLOWED";
+    public const string ReviewSelf = "KPI_REVIEW_SELF";
+    public const string ReviewScoreInvalid = "KPI_REVIEW_SCORE_INVALID";
+    public const string ReviewCriteriaMismatch = "KPI_REVIEW_CRITERIA_MISMATCH";
+
+    public const string LockNoteRequired = "KPI_LOCK_NOTE_REQUIRED";
+    public const string NotCalculated = "KPI_NOT_CALCULATED";
+    public const string LockMissingConfiguration = "KPI_LOCK_MISSING_CONFIGURATION";
+    public const string LockDataError = "KPI_LOCK_DATA_ERROR";
+    public const string LockReviewMissing = "KPI_LOCK_REVIEW_MISSING";
+    public const string LockNoQuantitativeData = "KPI_LOCK_NO_QUANTITATIVE_DATA";
+}

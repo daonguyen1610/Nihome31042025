@@ -194,7 +194,7 @@ public sealed partial class DepartmentWorkPackageService(
             }).ToListAsync(ct);
         var definitions = await db.KpiDefinitions.AsNoTracking()
             .Where(item => item.IsActive && item.MetricCode == "VerifiedWorkTaskCount")
-            .OrderBy(item => item.RoleCode).ThenBy(item => item.Code)
+            .OrderBy(item => item.KpiPositionId).ThenBy(item => item.SortOrder).ThenBy(item => item.Code)
             .Select(item => new KpiDefinitionOptionResponse { Id = item.Id, Code = item.Code, NameKey = item.NameKey })
             .ToListAsync(ct);
         return new DepartmentWorkPackageOptionsResponse
@@ -1024,15 +1024,13 @@ public sealed partial class DepartmentWorkPackageService(
             throw Error("Mã WBS đã tồn tại trong nhóm công việc.");
         if (request.KpiDefinitionId.HasValue)
         {
-            var definitionRole = await db.KpiDefinitions.AsNoTracking()
+            var definitionPositionId = await db.KpiDefinitions.AsNoTracking()
                 .Where(item => item.Id == request.KpiDefinitionId && item.IsActive &&
                     item.MetricCode == "VerifiedWorkTaskCount")
-                .Select(item => item.RoleCode)
+                .Select(item => item.KpiPositionId)
                 .SingleOrDefaultAsync(ct);
-            var assigneeRole = await db.Users.AsNoTracking().Where(item => item.Id == request.AssigneeUserId)
-                .Select(item => item.RoleEntity != null ? item.RoleEntity.Code : item.Role.ToString())
-                .SingleAsync(ct);
-            if (definitionRole is null || definitionRole != KpiService.KpiPosition(assigneeRole))
+            var assigneePositionId = (await KpiCalculator.UserPositionAsync(db, request.AssigneeUserId, ct))?.Position?.Id;
+            if (definitionPositionId is null || definitionPositionId != assigneePositionId)
                 throw Error("KPI phải đang hoạt động, hỗ trợ đầu việc và phù hợp với vị trí của người phụ trách.");
         }
         var predecessorIds = request.PredecessorTaskIds.Distinct().ToList();
