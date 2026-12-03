@@ -1,6 +1,7 @@
 using System.Reflection;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using NihomeBackend.Models;
 using NihomeBackend.Models.Rbac;
 
 namespace NihomeBackend.Data;
@@ -60,6 +61,7 @@ public static class RbacSeeder
         ForceSyncSystemRolePermissions(db, catalog, bundle);
         SeedInitialBusinessRolePermissionsIfMissing(db, catalog, bundle);
         RemoveAccidentalDesignLeadDeletionGrant(db);
+        RevokeKpiManageOnce(db, logger);
         SeedNewLegalTemplatePermissions(db, newLegalTemplateActions);
         if (closingDossiersIsNew) GrantDossierClosingToDesignHead(db);
         if (peopleDirectoryIsNew) GrantPeopleDirectoryToBusinessRoles(db);
@@ -98,6 +100,37 @@ public static class RbacSeeder
         if (grants.Count == 0) return;
         db.RolePermissions.RemoveRange(grants);
         db.SaveChanges();
+    }
+
+    /// <summary>Audit action that also marks the KPI configuration revoke as done.</summary>
+    public const string KpiManageRevokeAction = "rbac.kpi-manage.revoke-once";
+
+    private static void RevokeKpiManageOnce(AppDbContext db, ILogger? logger)
+    {
+        // F-11, approved by NICON: KPI configuration is for Admin (system configuration) and BGĐ
+        // (who decides the targets). Older defaults also gave it to the accountant and the heads of
+        // Kinh doanh and Tài chính, who could then edit their own targets. Taken back once; the audit
+        // row is the marker, so a later grant by an administrator stays.
+        if (db.AuditLogs.Any(item => item.Action == KpiManageRevokeAction)) return;
+        var crm = db.RoleGroups.Where(g => g.Code == RoleGroupCodes.Crm).Select(g => (int?)g.Id).FirstOrDefault();
+        var finance = db.RoleGroups.Where(g => g.Code == RoleGroupCodes.Finance).Select(g => (int?)g.Id).FirstOrDefault();
+        var grants = db.RolePermissions.Where(item => item.Permission.Module == "analytics.kpi" && item.Permission.Action == "manage" &&
+            (item.Role.Code == RbacRoleCodes.Accountant ||
+             item.Role.Code == RbacRoleCodes.DepartmentHead && (item.RoleGroupId == crm || item.RoleGroupId == finance))).ToList();
+        db.RolePermissions.RemoveRange(grants);
+        var message = $"Revoked analytics.kpi.manage from ACCOUNTANT and DEPT_HEAD of CRM and FINANCE ({grants.Count} grants).";
+        db.AuditLogs.Add(new AuditLog
+        {
+            AuditId = Guid.NewGuid().ToString(),
+            CreatedAt = DateTime.UtcNow,
+            ActorType = "system",
+            Action = KpiManageRevokeAction,
+            ResourceType = "RolePermission",
+            Message = message,
+            Channel = "job",
+        });
+        db.SaveChanges();
+        logger?.LogInformation("{Message}", message);
     }
 
     private static void GrantDossierClosingToDesignHead(AppDbContext db)
