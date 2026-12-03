@@ -134,7 +134,8 @@ public static class KpiCatalogSeeder
                 !positions.TryGetValue(positionCode, out var position)) continue;
             legacy.KpiPosition = position;
             legacy.SortOrder = 1000;
-            legacy.IsActive = false;
+            // Replaced by the PRD v2 indicators, unless the administrator has edited it (version above 1).
+            if (legacy.Version == 1) legacy.IsActive = false;
         }
 
         var criteria = db.KpiManagerCriteria.Select(item => item.Code).ToHashSet(StringComparer.OrdinalIgnoreCase);
@@ -152,5 +153,12 @@ public static class KpiCatalogSeeder
         }
 
         db.SaveChanges();
+
+        // Periods scored before positions were stored keep the position of their own scores.
+        var periods = db.KpiPeriods.Where(item => item.KpiPositionId == null && item.ScoreSnapshots.Any()).ToList();
+        foreach (var period in periods)
+            period.KpiPositionId = db.KpiScoreSnapshots.Where(item => item.KpiPeriodId == period.Id)
+                .OrderBy(item => item.Id).Select(item => item.KpiDefinition.KpiPositionId).FirstOrDefault();
+        if (periods.Count > 0) db.SaveChanges();
     }
 }

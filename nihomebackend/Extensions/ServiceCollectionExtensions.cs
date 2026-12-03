@@ -214,6 +214,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<ProjectAssignmentAttachmentService>();
         services.AddScoped<ProjectAssignmentCommentService>();
         services.AddScoped<ProjectAssignmentAttachmentIdempotencyGuard>();
+        services.AddScoped<KpiCalculator>();
         services.AddScoped<IKpiService, KpiService>();
         services.AddHostedService<KpiCalculationBackgroundService>();
         services.AddScoped<IDetailDesignScheduleService, DetailDesignScheduleService>();

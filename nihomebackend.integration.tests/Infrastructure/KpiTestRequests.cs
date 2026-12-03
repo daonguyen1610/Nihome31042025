@@ -54,13 +54,14 @@ internal static class KpiTestRequests
             rowVersion = position.GetProperty("rowVersion").GetString(),
         };
 
-    public static object SettingsBody(JsonElement settings, int? share = null) => new
+    public static object SettingsBody(JsonElement settings, int? share = null, bool? requireData = null) => new
     {
         quantitativeSharePercent = share ?? settings.GetProperty("quantitativeSharePercent").GetInt32(),
         scoreFloor = settings.GetProperty("scoreFloor").GetDecimal(),
         scoreCap = settings.GetProperty("scoreCap").GetDecimal(),
         lockDayOfMonth = settings.GetProperty("lockDayOfMonth").GetInt32(),
         autoCalculationEnabled = settings.GetProperty("autoCalculationEnabled").GetBoolean(),
+        requireQuantitativeData = requireData ?? settings.GetProperty("requireQuantitativeData").GetBoolean(),
         rowVersion = settings.GetProperty("rowVersion").GetString(),
     };
 

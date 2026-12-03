@@ -70,12 +70,14 @@ public class KpiController(
 
     [HttpGet("eligible-users")]
     [RequirePermission("analytics.kpi", "view")]
-    public async Task<ActionResult<IReadOnlyList<KpiUserOptionResponse>>> EligibleUsers(CancellationToken ct)
-    {
-        var userId = GetUserId();
-        if (userId is null) return Unauthorized();
-        return Ok(await service.ListEligibleUsersAsync(userId.Value, ct));
-    }
+    public async Task<ActionResult<IReadOnlyList<KpiUserOptionResponse>>> EligibleUsers(
+        [FromQuery] int? year, [FromQuery] int? month, CancellationToken ct) =>
+        await Run(async () =>
+        {
+            var userId = GetUserId();
+            if (userId is null) return Unauthorized();
+            return Ok(await service.ListEligibleUsersAsync(year, month, userId.Value, ct));
+        });
 
     [HttpPost("calculate")]
     [RequirePermission("analytics.kpi", "view")]
@@ -88,7 +90,7 @@ public class KpiController(
             var callerUserId = GetUserId();
             if (callerUserId is null) return Unauthorized();
             var targetUserId = request.UserId ?? callerUserId.Value;
-            if (!await service.CanViewAsync(callerUserId.Value, targetUserId, ct)) return Forbid();
+            if (!await service.CanViewAsync(request.Year, request.Month, callerUserId.Value, targetUserId, ct)) return Forbid();
             var result = await service.CalculateAsync(
                 request.Year, request.Month, targetUserId, callerUserId.Value, ct);
             Audit("kpi.calculate", "KpiPeriod", result.PeriodId.ToString(),
@@ -109,7 +111,7 @@ public class KpiController(
             var callerUserId = GetUserId();
             if (callerUserId is null) return Unauthorized();
             var targetUserId = userId ?? callerUserId.Value;
-            if (!await service.CanViewAsync(callerUserId.Value, targetUserId, ct)) return Forbid();
+            if (!await service.CanViewAsync(year, month, callerUserId.Value, targetUserId, ct)) return Forbid();
             var result = await service.GetDashboardAsync(year, month, targetUserId, callerUserId.Value, ct);
             return result is null ? NotFound() : Ok(result);
         });
@@ -144,7 +146,7 @@ public class KpiController(
         {
             var userId = GetUserId();
             if (userId is null) return Unauthorized();
-            if (!await service.CanViewAsync(userId.Value, request.UserId ?? userId.Value, ct)) return Forbid();
+            if (!await service.CanViewAsync(year, month, userId.Value, request.UserId ?? userId.Value, ct)) return Forbid();
             request.RowVersion = CrmConcurrency.ResolveRequestToken(Request, request.RowVersion);
             var result = await service.LockAsync(year, month, request, userId.Value, ct);
             if (result is null) return NotFound();
@@ -156,7 +158,25 @@ public class KpiController(
     [HttpGet("periods/{year:int}/{month:int}/lock-readiness")]
     [RequirePermission("analytics.kpi", "lock")]
     public async Task<ActionResult<KpiLockReadinessResponse>> LockReadiness(int year, int month, CancellationToken ct) =>
-        await Run(async () => Ok(await service.GetLockReadinessAsync(year, month, ct)));
+        await Run(async () =>
+        {
+            var userId = GetUserId();
+            if (userId is null) return Unauthorized();
+            return Ok(await service.GetLockReadinessAsync(year, month, userId.Value, ct));
+        });
+
+    [HttpPost("periods/{year:int}/{month:int}/calculate-all")]
+    [RequirePermission("analytics.kpi", "lock")]
+    public async Task<ActionResult<KpiCalculateAllResponse>> CalculateAll(int year, int month, CancellationToken ct) =>
+        await Run(async () =>
+        {
+            var userId = GetUserId();
+            if (userId is null) return Unauthorized();
+            var result = await service.CalculateAllAsync(year, month, userId.Value, ct);
+            Audit("kpi.calculate-all", "KpiPeriod", $"{year:D4}-{month:D2}",
+                $"Calculated {result.CalculatedCount} KPI periods of {year:D4}-{month:D2}.", result);
+            return Ok(result);
+        });
 
     [HttpPost("periods/{year:int}/{month:int}/lock-all")]
     [RequirePermission("analytics.kpi", "lock")]
@@ -187,7 +207,7 @@ public class KpiController(
         var callerUserId = GetUserId();
         if (callerUserId is null) return Unauthorized();
         var targetUserId = userId ?? callerUserId.Value;
-        if (!await service.CanViewAsync(callerUserId.Value, targetUserId, ct)) return Forbid();
+        if (!await service.CanViewAsync(year, month, callerUserId.Value, targetUserId, ct)) return Forbid();
         KpiDashboardResponse? dashboard;
         try
         {

@@ -5887,6 +5887,12 @@ namespace nihomebackend.Migrations
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2");
 
+                    b.Property<int?>("DepartmentRoleGroupId")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("KpiPositionId")
+                        .HasColumnType("int");
+
                     b.Property<string>("LockNote")
                         .HasMaxLength(1000)
                         .HasColumnType("nvarchar(1000)");
@@ -5935,6 +5941,8 @@ namespace nihomebackend.Migrations
                         .HasColumnType("int");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("KpiPositionId");
 
                     b.HasIndex("LockedByUserId");
 
@@ -6136,6 +6144,9 @@ namespace nihomebackend.Migrations
 
                     b.Property<int>("QuantitativeSharePercent")
                         .HasColumnType("int");
+
+                    b.Property<bool>("RequireQuantitativeData")
+                        .HasColumnType("bit");
 
                     b.Property<byte[]>("RowVersion")
                         .IsConcurrencyToken()
@@ -15359,6 +15370,11 @@ namespace nihomebackend.Migrations
 
             modelBuilder.Entity("NihomeBackend.Models.KpiPeriod", b =>
                 {
+                    b.HasOne("NihomeBackend.Models.KpiPosition", "KpiPosition")
+                        .WithMany()
+                        .HasForeignKey("KpiPositionId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("NihomeBackend.Models.ApplicationUser", "LockedByUser")
                         .WithMany()
                         .HasForeignKey("LockedByUserId")
@@ -15369,6 +15385,8 @@ namespace nihomebackend.Migrations
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.Navigation("KpiPosition");
 
                     b.Navigation("LockedByUser");
 

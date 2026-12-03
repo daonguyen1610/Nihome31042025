@@ -959,6 +959,7 @@ export interface KpiSettingsResponse {
   scoreCap: number;
   lockDayOfMonth: number;
   autoCalculationEnabled: boolean;
+  requireQuantitativeData: boolean;
   rowVersion: string;
 }
 
@@ -1114,6 +1115,12 @@ export interface KpiLockReadinessResponse {
   month: number;
   lockDeadline: string;
   rows: KpiLockReadinessRow[];
+}
+
+export interface KpiCalculateAllResponse {
+  calculatedCount: number;
+  lockedCount: number;
+  failed: { userId: number; userName: string; code: string }[];
 }
 
 export interface KpiLockAllResponse {

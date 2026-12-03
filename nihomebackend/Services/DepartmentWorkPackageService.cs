@@ -1029,7 +1029,9 @@ public sealed partial class DepartmentWorkPackageService(
                     item.MetricCode == "VerifiedWorkTaskCount")
                 .Select(item => item.KpiPositionId)
                 .SingleOrDefaultAsync(ct);
-            var assigneePositionId = (await KpiCalculator.UserPositionAsync(db, request.AssigneeUserId, ct))?.Position?.Id;
+            var thisMonth = await DisplaySettings.TodayAsync(db, ct);
+            var assigneePositionId = (await KpiPeriodRules.MemberAsync(
+                db, thisMonth.Year, thisMonth.Month, request.AssigneeUserId, ct))?.Position.Id;
             if (definitionPositionId is null || definitionPositionId != assigneePositionId)
                 throw Error("KPI phải đang hoạt động, hỗ trợ đầu việc và phù hợp với vị trí của người phụ trách.");
         }

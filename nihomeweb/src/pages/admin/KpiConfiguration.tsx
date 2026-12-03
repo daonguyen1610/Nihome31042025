@@ -170,8 +170,12 @@ const SettingsTab = ({
     scoreCap: String(settings.scoreCap),
     lockDayOfMonth: String(settings.lockDayOfMonth),
     autoCalculationEnabled: settings.autoCalculationEnabled,
+    requireQuantitativeData: settings.requireQuantitativeData,
   });
-  const field = (name: keyof Omit<typeof draft, "autoCalculationEnabled">, help: string) => (
+  const field = (
+    name: keyof Omit<typeof draft, "autoCalculationEnabled" | "requireQuantitativeData">,
+    help: string,
+  ) => (
     <FieldScope>
       <Label>{t(`kpi.config.settings.${name}`)}</Label>
       <Input
@@ -192,20 +196,18 @@ const SettingsTab = ({
         {field("scoreFloor", t("kpi.config.settings.scoreFloorHelp"))}
         {field("scoreCap", t("kpi.config.settings.scoreCapHelp"))}
       </div>
-      <FieldScope className="flex items-start gap-3">
-        <Switch
-          checked={draft.autoCalculationEnabled}
-          onCheckedChange={(value) =>
-            setDraft((current) => ({ ...current, autoCalculationEnabled: value }))
-          }
-        />
-        <div>
-          <Label>{t("kpi.config.settings.autoCalculationEnabled")}</Label>
-          <p className="text-xs text-muted-foreground">
-            {t("kpi.config.settings.autoCalculationHelp")}
-          </p>
-        </div>
-      </FieldScope>
+      {(["autoCalculationEnabled", "requireQuantitativeData"] as const).map((name) => (
+        <FieldScope key={name} className="flex items-start gap-3">
+          <Switch
+            checked={draft[name]}
+            onCheckedChange={(value) => setDraft((current) => ({ ...current, [name]: value }))}
+          />
+          <div>
+            <Label>{t(`kpi.config.settings.${name}`)}</Label>
+            <p className="text-xs text-muted-foreground">{t(`kpi.config.settings.${name}Help`)}</p>
+          </div>
+        </FieldScope>
+      ))}
       <Button
         disabled={busy}
         onClick={() =>
@@ -216,6 +218,7 @@ const SettingsTab = ({
               scoreCap: Number(draft.scoreCap),
               lockDayOfMonth: Number(draft.lockDayOfMonth),
               autoCalculationEnabled: draft.autoCalculationEnabled,
+              requireQuantitativeData: draft.requireQuantitativeData,
               rowVersion: settings.rowVersion,
             });
             onSaved(response.data);

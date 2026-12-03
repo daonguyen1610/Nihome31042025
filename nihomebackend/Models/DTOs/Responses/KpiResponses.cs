@@ -22,6 +22,7 @@ public class KpiSettingsResponse
     public decimal ScoreCap { get; set; }
     public int LockDayOfMonth { get; set; }
     public bool AutoCalculationEnabled { get; set; }
+    public bool RequireQuantitativeData { get; set; }
     public string RowVersion { get; set; } = string.Empty;
 }
 
@@ -191,4 +192,18 @@ public class KpiLockAllResponse
     public int LockedCount { get; set; }
     public int AlreadyLockedCount { get; set; }
     public List<KpiLockReadinessRow> Blocked { get; set; } = new();
+}
+
+public class KpiCalculateAllResponse
+{
+    public int CalculatedCount { get; set; }
+    public int LockedCount { get; set; }
+    public List<KpiCalculateFailure> Failed { get; set; } = new();
+}
+
+public class KpiCalculateFailure
+{
+    public int UserId { get; set; }
+    public string UserName { get; set; } = string.Empty;
+    public string Code { get; set; } = string.Empty;
 }

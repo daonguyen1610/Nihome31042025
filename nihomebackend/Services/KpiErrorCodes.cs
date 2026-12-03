@@ -5,7 +5,7 @@ public static class KpiErrorCodes
 {
     public const string PeriodInvalid = "KPI_PERIOD_INVALID";
     public const string SettingsMissing = "KPI_SETTINGS_MISSING";
-    public const string UserNotFound = "KPI_USER_NOT_FOUND";
+    public const string CalculationFailed = "KPI_CALCULATION_FAILED";
     public const string NoPosition = "KPI_NO_POSITION";
     public const string NoIndicators = "KPI_NO_INDICATORS";
     public const string PeriodLocked = "KPI_PERIOD_LOCKED";
@@ -33,6 +33,8 @@ public static class KpiErrorCodes
 
     public const string LockNoteRequired = "KPI_LOCK_NOTE_REQUIRED";
     public const string NotCalculated = "KPI_NOT_CALCULATED";
+    public const string LockMonthNotEnded = "KPI_LOCK_MONTH_NOT_ENDED";
+    public const string LockRecalculate = "KPI_LOCK_RECALCULATE";
     public const string LockMissingConfiguration = "KPI_LOCK_MISSING_CONFIGURATION";
     public const string LockDataError = "KPI_LOCK_DATA_ERROR";
     public const string LockReviewMissing = "KPI_LOCK_REVIEW_MISSING";

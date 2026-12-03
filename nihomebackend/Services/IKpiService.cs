@@ -14,16 +14,21 @@ public sealed class KpiOperationException(string code, string message, string? f
 
 public interface IKpiService
 {
-    Task<IReadOnlyList<KpiUserOptionResponse>> ListEligibleUsersAsync(int callerUserId, CancellationToken ct = default);
+    /// <summary>Employees of the month; without a month, the people with a KPI position today.</summary>
+    Task<IReadOnlyList<KpiUserOptionResponse>> ListEligibleUsersAsync(int? year, int? month, int callerUserId, CancellationToken ct = default);
     Task<KpiConfigurationResponse> GetConfigurationAsync(CancellationToken ct = default);
     Task<KpiSettingsResponse> UpdateSettingsAsync(UpdateKpiSettingsRequest request, int callerUserId, CancellationToken ct = default);
     Task<KpiPositionResponse?> UpdatePositionAsync(int id, UpdateKpiPositionRequest request, int callerUserId, CancellationToken ct = default);
     Task<IReadOnlyList<KpiManagerCriterionResponse>> UpdateManagerCriteriaAsync(UpdateKpiManagerCriteriaRequest request, int callerUserId, CancellationToken ct = default);
     Task<KpiDashboardResponse> CalculateAsync(int year, int month, int userId, int callerUserId, CancellationToken ct = default);
+    /// <summary>Calculates every open period of the month the caller may see.</summary>
+    Task<KpiCalculateAllResponse> CalculateAllAsync(int year, int month, int callerUserId, CancellationToken ct = default);
+    /// <summary>Daily job: records this month's positions and, when enabled, scores this and the previous open month.</summary>
+    Task RunDailyAsync(CancellationToken ct = default);
     Task<KpiDashboardResponse?> GetDashboardAsync(int year, int month, int userId, int callerUserId, CancellationToken ct = default);
-    Task<bool> CanViewAsync(int callerUserId, int userId, CancellationToken ct = default);
+    Task<bool> CanViewAsync(int year, int month, int callerUserId, int userId, CancellationToken ct = default);
     Task<KpiDashboardResponse> ReviewAsync(int year, int month, SaveKpiManagerReviewRequest request, int callerUserId, CancellationToken ct = default);
     Task<KpiDashboardResponse?> LockAsync(int year, int month, LockKpiPeriodRequest request, int callerUserId, CancellationToken ct = default);
-    Task<KpiLockReadinessResponse> GetLockReadinessAsync(int year, int month, CancellationToken ct = default);
+    Task<KpiLockReadinessResponse> GetLockReadinessAsync(int year, int month, int callerUserId, CancellationToken ct = default);
     Task<KpiLockAllResponse> LockAllAsync(int year, int month, LockAllKpiPeriodsRequest request, int callerUserId, CancellationToken ct = default);
 }

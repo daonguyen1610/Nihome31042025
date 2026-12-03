@@ -59,6 +59,7 @@ import type {
   RenameOperationalProjectRequest,
   ReopenOperationalProjectRequest,
   HardDeleteOperationResult,
+  KpiCalculateAllResponse,
   KpiConfigurationResponse,
   KpiDashboardResponse,
   KpiLockAllResponse,
@@ -938,7 +939,10 @@ export const operationalProjectsApi = {
       data: body,
     }),
   getKpiConfiguration: () => api.get<KpiConfigurationResponse>("/kpi/configuration"),
-  listKpiEligibleUsers: () => api.get<KpiUserOptionResponse[]>("/kpi/eligible-users"),
+  listKpiEligibleUsers: (params?: { year: number; month: number }) =>
+    api.get<KpiUserOptionResponse[]>("/kpi/eligible-users", { params }),
+  calculateAllKpi: (year: number, month: number) =>
+    api.post<KpiCalculateAllResponse>(`/kpi/periods/${year}/${month}/calculate-all`),
   updateKpiSettings: (body: Omit<KpiSettingsResponse, "rowVersion"> & { rowVersion: string }) =>
     api.put<KpiSettingsResponse>("/kpi/settings", body, {
       headers: withIfMatch(body.rowVersion).headers,
