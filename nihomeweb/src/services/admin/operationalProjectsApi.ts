@@ -59,10 +59,15 @@ import type {
   RenameOperationalProjectRequest,
   ReopenOperationalProjectRequest,
   HardDeleteOperationResult,
-  KpiDefinitionResponse,
-  KpiUserOptionResponse,
-  KpiTargetDirection,
+  KpiConfigurationResponse,
   KpiDashboardResponse,
+  KpiLockAllResponse,
+  KpiLockReadinessResponse,
+  KpiManagerCriterionResponse,
+  KpiPositionResponse,
+  KpiSettingsResponse,
+  KpiUserOptionResponse,
+  UpdateKpiPositionRequest,
   ProjectDocumentCategoryResponse,
   ProjectDocumentResponse,
 } from "./types/operationalProjects";
@@ -932,22 +937,33 @@ export const operationalProjectsApi = {
       ...withIfMatch(body.rowVersion),
       data: body,
     }),
-  listKpiDefinitions: () => api.get<KpiDefinitionResponse[]>("/kpi/definitions"),
+  getKpiConfiguration: () => api.get<KpiConfigurationResponse>("/kpi/configuration"),
   listKpiEligibleUsers: () => api.get<KpiUserOptionResponse[]>("/kpi/eligible-users"),
-  updateKpiDefinition: (
-    id: number,
-    body: {
-      weight: number;
-      targetValue?: number | null;
-      minimumAcceptableScore?: number | null;
-      targetDirection: KpiTargetDirection;
-      isActive: boolean;
-      rowVersion: string;
-    },
-  ) =>
-    api.put<KpiDefinitionResponse>(`/kpi/definitions/${id}`, body, {
+  updateKpiSettings: (body: Omit<KpiSettingsResponse, "rowVersion"> & { rowVersion: string }) =>
+    api.put<KpiSettingsResponse>("/kpi/settings", body, {
       headers: withIfMatch(body.rowVersion).headers,
     }),
+  updateKpiPosition: (id: number, body: UpdateKpiPositionRequest) =>
+    api.put<KpiPositionResponse>(`/kpi/positions/${id}`, body, {
+      headers: withIfMatch(body.rowVersion).headers,
+    }),
+  updateKpiManagerCriteria: (body: {
+    criteria: { id: number; weight: number; isActive: boolean; rowVersion: string }[];
+  }) => api.put<KpiManagerCriterionResponse[]>("/kpi/manager-criteria", body),
+  saveKpiReview: (
+    year: number,
+    month: number,
+    body: {
+      userId: number;
+      scores: { code: string; score: number }[];
+      comment?: string | null;
+      rowVersion?: string | null;
+    },
+  ) => api.put<KpiDashboardResponse>(`/kpi/periods/${year}/${month}/review`, body),
+  getKpiLockReadiness: (year: number, month: number) =>
+    api.get<KpiLockReadinessResponse>(`/kpi/periods/${year}/${month}/lock-readiness`),
+  lockAllKpiPeriods: (year: number, month: number, body: { note: string }) =>
+    api.post<KpiLockAllResponse>(`/kpi/periods/${year}/${month}/lock-all`, body),
   calculateKpi: (body: { year: number; month: number; userId?: number }, idempotencyKey: string) =>
     api.post<KpiDashboardResponse>("/kpi/calculate", body, withIdempotencyKey(idempotencyKey)),
   getKpiDashboard: (params: { year: number; month: number; userId?: number }) =>

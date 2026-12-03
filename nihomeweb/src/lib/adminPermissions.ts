@@ -69,6 +69,8 @@ export const ADMIN_PERMS = {
   kpi: "analytics.kpi.view",
   kpiViewAll: "analytics.kpi.view.all",
   kpiManage: "analytics.kpi.manage",
+  kpiReview: "analytics.kpi.review",
+  kpiLock: "analytics.kpi.lock",
   kpiExport: "analytics.kpi.export",
   projectReports: "reports.projects.view",
   projectReportsExport: "reports.projects.export",

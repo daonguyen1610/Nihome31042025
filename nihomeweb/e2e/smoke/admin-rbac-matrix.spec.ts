@@ -484,11 +484,13 @@ const matrix: RoleExpectation[] = [
     ],
   },
   {
+    // HR (HCNS) also closes the KPI month: analytics.kpi.view, view.all, export and lock.
     user: TEST_USERS.hr,
     allowed: [
       "/admin",
       "/admin/notifications",
       "/admin/design-approvals",
+      "/admin/kpi",
       "/admin/contacts",
       "/admin/recruitment",
       "/admin/recruitment/employment-types",
