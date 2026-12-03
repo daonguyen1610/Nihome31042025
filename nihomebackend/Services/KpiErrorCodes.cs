@@ -19,6 +19,10 @@ public static class KpiErrorCodes
     public const string EvaluatorRoleInvalid = "KPI_EVALUATOR_ROLE_INVALID";
     public const string RoleUnknown = "KPI_ROLE_UNKNOWN";
     public const string RoleMappedElsewhere = "KPI_ROLE_MAPPED_ELSEWHERE";
+    public const string NameInvalid = "KPI_NAME_INVALID";
+    public const string MetricUnknown = "KPI_METRIC_UNKNOWN";
+    public const string CatalogueItemUnknown = "KPI_CATALOGUE_ITEM_UNKNOWN";
+    public const string CriterionUnknown = "KPI_CRITERION_UNKNOWN";
     public const string IndicatorUnknown = "KPI_INDICATOR_UNKNOWN";
     public const string WeightInvalid = "KPI_WEIGHT_INVALID";
     public const string WeightTotalInvalid = "KPI_WEIGHT_TOTAL_INVALID";

@@ -68,7 +68,9 @@ import type {
   KpiPositionResponse,
   KpiSettingsResponse,
   KpiUserOptionResponse,
+  SaveKpiCatalogueItemRequest,
   UpdateKpiPositionRequest,
+  UpdateKpiSettingsRequest,
   ProjectDocumentCategoryResponse,
   ProjectDocumentResponse,
 } from "./types/operationalProjects";
@@ -943,10 +945,12 @@ export const operationalProjectsApi = {
     api.get<KpiUserOptionResponse[]>("/kpi/eligible-users", { params }),
   calculateAllKpi: (year: number, month: number) =>
     api.post<KpiCalculateAllResponse>(`/kpi/periods/${year}/${month}/calculate-all`),
-  updateKpiSettings: (body: Omit<KpiSettingsResponse, "rowVersion"> & { rowVersion: string }) =>
+  updateKpiSettings: (body: UpdateKpiSettingsRequest) =>
     api.put<KpiSettingsResponse>("/kpi/settings", body, {
       headers: withIfMatch(body.rowVersion).headers,
     }),
+  saveKpiCatalogueItem: (body: SaveKpiCatalogueItemRequest) =>
+    api.put<KpiConfigurationResponse>("/kpi/catalogue", body),
   updateKpiPosition: (id: number, body: UpdateKpiPositionRequest) =>
     api.put<KpiPositionResponse>(`/kpi/positions/${id}`, body, {
       headers: withIfMatch(body.rowVersion).headers,

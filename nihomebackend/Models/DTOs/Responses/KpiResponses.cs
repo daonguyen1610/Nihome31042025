@@ -2,6 +2,13 @@ using NihomeBackend.Models;
 
 namespace NihomeBackend.Models.DTOs.Responses;
 
+/// <summary>A catalogue item with its name in every language.</summary>
+public interface IKpiNamed
+{
+    string NameKey { get; }
+    Dictionary<string, string> Names { get; set; }
+}
+
 public class KpiUserOptionResponse
 {
     public int UserId { get; set; }
@@ -29,11 +36,13 @@ public class KpiSettingsResponse
     public string RowVersion { get; set; } = string.Empty;
 }
 
-public class KpiDefinitionResponse
+public class KpiDefinitionResponse : IKpiNamed
 {
     public int Id { get; set; }
     public string Code { get; set; } = string.Empty;
     public string NameKey { get; set; } = string.Empty;
+    public Dictionary<string, string> Names { get; set; } = new();
+    public int SortOrder { get; set; }
     public string SourceModule { get; set; } = string.Empty;
     public string MetricCode { get; set; } = string.Empty;
     /// <summary>Unit of the raw value and the target: Percent, Hours, Days, Money, Count or Points.</summary>
@@ -50,11 +59,12 @@ public class KpiDefinitionResponse
     public string RowVersion { get; set; } = string.Empty;
 }
 
-public class KpiPositionResponse
+public class KpiPositionResponse : IKpiNamed
 {
     public int Id { get; set; }
     public string Code { get; set; } = string.Empty;
     public string NameKey { get; set; } = string.Empty;
+    public Dictionary<string, string> Names { get; set; } = new();
     public int SortOrder { get; set; }
     public bool IsActive { get; set; }
     public int? QuantitativeSharePercent { get; set; }
@@ -64,11 +74,12 @@ public class KpiPositionResponse
     public string RowVersion { get; set; } = string.Empty;
 }
 
-public class KpiManagerCriterionResponse
+public class KpiManagerCriterionResponse : IKpiNamed
 {
     public int Id { get; set; }
     public string Code { get; set; } = string.Empty;
     public string NameKey { get; set; } = string.Empty;
+    public Dictionary<string, string> Names { get; set; } = new();
     public decimal Weight { get; set; }
     public int SortOrder { get; set; }
     public bool IsActive { get; set; }
@@ -82,6 +93,13 @@ public class KpiOptionResponse
     public string? LabelKey { get; set; }
 }
 
+public class KpiMetricResponse
+{
+    public string Code { get; set; } = string.Empty;
+    public string Unit { get; set; } = string.Empty;
+    public string SourceModule { get; set; } = string.Empty;
+}
+
 public class KpiConfigurationResponse
 {
     public KpiSettingsResponse Settings { get; set; } = new();
@@ -89,6 +107,10 @@ public class KpiConfigurationResponse
     public List<KpiManagerCriterionResponse> Criteria { get; set; } = new();
     /// <summary>Business roles that can be mapped to a position or chosen as evaluator.</summary>
     public List<KpiOptionResponse> Roles { get; set; } = new();
+    /// <summary>Codes of the roles that may score a manager part.</summary>
+    public List<string> EvaluatorRoleCodes { get; set; } = new();
+    /// <summary>The calculations an indicator can use.</summary>
+    public List<KpiMetricResponse> Metrics { get; set; } = new();
     /// <summary>Drawing revision reasons of the master data.</summary>
     public List<KpiOptionResponse> RevisionReasons { get; set; } = new();
 }

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { AlertTriangle, CheckCircle2, Save } from "lucide-react";
+import { isAxiosError } from "axios";
+import { AlertTriangle, CheckCircle2, Pencil, Plus, Save } from "lucide-react";
 import AdminLayout from "@/components/layout/AdminLayout";
 import { PageError, PageLoading } from "@/components/PageState";
 import { Badge } from "@/components/ui/badge";
@@ -8,6 +9,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { FieldScope } from "@/components/ui/field-scope";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { MoneyInput } from "@/components/ui/money-input";
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
@@ -26,6 +28,7 @@ import {
 import { useToast } from "@/hooks/use-toast";
 import { useUiError } from "@/hooks/useUiError";
 import { useI18n } from "@/lib/i18n";
+import { KpiCatalogueDialog } from "@/pages/admin/KpiCatalogueDialog";
 import {
   adminApi,
   type KpiConfigurationResponse,
@@ -35,6 +38,7 @@ import {
   type KpiPositionResponse,
   type KpiSettingsResponse,
   type KpiTargetDirection,
+  type SaveKpiCatalogueItemRequest,
 } from "@/services/adminApi";
 
 const WEIGHT_TOLERANCE = 0.0001;
@@ -58,6 +62,7 @@ const KpiConfiguration = () => {
   const uiError = useUiError();
   const [configuration, setConfiguration] = useState<KpiConfigurationResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [editing, setEditing] = useState<SaveKpiCatalogueItemRequest | null>(null);
 
   const load = useCallback(async () => {
     setError(null);
@@ -101,6 +106,7 @@ const KpiConfiguration = () => {
           <TabsContent value="positions" className="mt-4">
             <PositionsTab
               configuration={configuration}
+              onEdit={setEditing}
               onSaved={(position) =>
                 setConfiguration((current) =>
                   current
@@ -127,6 +133,7 @@ const KpiConfiguration = () => {
           <TabsContent value="criteria" className="mt-4">
             <CriteriaTab
               criteria={configuration.criteria}
+              onEdit={setEditing}
               onSaved={(criteria) =>
                 setConfiguration((current) => (current ? { ...current, criteria } : current))
               }
@@ -134,27 +141,47 @@ const KpiConfiguration = () => {
           </TabsContent>
         </Tabs>
       </div>
+      {editing && (
+        <KpiCatalogueDialog
+          item={editing}
+          metrics={configuration.metrics}
+          onSaved={setConfiguration}
+          onClose={() => setEditing(null)}
+        />
+      )}
     </AdminLayout>
   );
 };
 
+/** Saves with a toast; a refusal that names a field is shown at that field. */
 const useSave = () => {
   const { t } = useI18n();
   const uiError = useUiError();
   const { toast } = useToast();
   const [busy, setBusy] = useState(false);
+  const [refused, setRefused] = useState<{ field: string; message: string } | null>(null);
   const run = async (action: () => Promise<void>) => {
     setBusy(true);
+    setRefused(null);
     try {
       await action();
       toast({ title: t("kpi.config.saved") });
     } catch (reason) {
-      toast({ title: t("common.error"), description: uiError(reason), variant: "destructive" });
+      const message = uiError(reason);
+      const field: unknown = isAxiosError(reason) ? reason.response?.data?.field : null;
+      if (typeof field === "string") setRefused({ field, message });
+      toast({ title: t("common.error"), description: message, variant: "destructive" });
     } finally {
       setBusy(false);
     }
   };
-  return { busy, run };
+  const errorAt = (field: string) =>
+    refused?.field === field ? (
+      <p role="alert" className="mt-1 text-xs text-destructive">
+        {refused.message}
+      </p>
+    ) : null;
+  return { busy, run, errorAt };
 };
 
 /** Day numbers of the week, 0 = Sunday; 1 March 2026 is a Sunday. */
@@ -172,7 +199,7 @@ const SettingsTab = ({
   onSaved: (settings: KpiSettingsResponse) => void;
 }) => {
   const { t, lang } = useI18n();
-  const { busy, run } = useSave();
+  const { busy, run, errorAt } = useSave();
   const [draft, setDraft] = useState({
     quantitativeSharePercent: String(settings.quantitativeSharePercent),
     scoreFloor: String(settings.scoreFloor),
@@ -197,6 +224,7 @@ const SettingsTab = ({
         onChange={(event) => setDraft((current) => ({ ...current, [name]: event.target.value }))}
       />
       <p className="text-xs text-muted-foreground">{help}</p>
+      {errorAt(name)}
     </FieldScope>
   );
 
@@ -279,10 +307,10 @@ const SettingsTab = ({
         onClick={() =>
           void run(async () => {
             const response = await adminApi.updateKpiSettings({
-              quantitativeSharePercent: Number(draft.quantitativeSharePercent),
-              scoreFloor: Number(draft.scoreFloor),
-              scoreCap: Number(draft.scoreCap),
-              lockDayOfMonth: Number(draft.lockDayOfMonth),
+              quantitativeSharePercent: toNumber(draft.quantitativeSharePercent),
+              scoreFloor: toNumber(draft.scoreFloor),
+              scoreCap: toNumber(draft.scoreCap),
+              lockDayOfMonth: toNumber(draft.lockDayOfMonth),
               autoCalculationEnabled: draft.autoCalculationEnabled,
               requireQuantitativeData: draft.requireQuantitativeData,
               internalRevisionReasonCodes: draft.internalRevisionReasonCodes,
@@ -301,11 +329,17 @@ const SettingsTab = ({
   );
 };
 
+/** Leaves room between neighbours, so an item can be moved without renumbering the rest. */
+const nextOrder = (items: { sortOrder: number }[]) =>
+  Math.max(0, ...items.map((item) => item.sortOrder)) + 10;
+
 const PositionsTab = ({
   configuration,
+  onEdit,
   onSaved,
 }: {
   configuration: KpiConfigurationResponse;
+  onEdit: (item: SaveKpiCatalogueItemRequest) => void;
   onSaved: (position: KpiPositionResponse) => void;
 }) => {
   const { t, lang } = useI18n();
@@ -322,8 +356,23 @@ const PositionsTab = ({
 
   return (
     <div className="space-y-3">
-      <p className="text-sm text-muted-foreground">{t("kpi.config.positions.help")}</p>
-      <Accordion type="multiple" className="space-y-3">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <p className="max-w-3xl text-sm text-muted-foreground">{t("kpi.config.positions.help")}</p>
+        <Button
+          variant="outline"
+          onClick={() =>
+            onEdit({
+              kind: "Position",
+              sortOrder: nextOrder(configuration.positions),
+              names: { vi: "" },
+            })
+          }
+        >
+          <Plus className="mr-2 h-4 w-4" />
+          {t("kpi.config.catalogue.addPosition")}
+        </Button>
+      </div>
+      <Accordion type="single" collapsible className="space-y-3">
         {configuration.positions.map((position) => {
           const readiness = readinessOf(position);
           return (
@@ -386,6 +435,7 @@ const PositionsTab = ({
                   position={position}
                   configuration={configuration}
                   mappedTo={mappedTo}
+                  onEdit={onEdit}
                   onSaved={onSaved}
                 />
               </AccordionContent>
@@ -397,50 +447,56 @@ const PositionsTab = ({
   );
 };
 
-type IndicatorDraft = Omit<
-  KpiDefinitionResponse,
-  "weight" | "targetValue" | "zeroScoreValue" | "minimumAcceptableScore"
-> & {
+interface IndicatorDraft {
   weight: string;
   targetValue: string;
   zeroScoreValue: string;
   minimumAcceptableScore: string;
-};
+  targetDirection: KpiTargetDirection;
+  isActive: boolean;
+}
+
+const draftOf = (item: KpiDefinitionResponse): IndicatorDraft => ({
+  weight: String(percent(item.weight)),
+  targetValue: item.targetValue?.toString() ?? "",
+  zeroScoreValue: item.zeroScoreValue?.toString() ?? "",
+  minimumAcceptableScore: item.minimumAcceptableScore?.toString() ?? "",
+  targetDirection: item.targetDirection,
+  isActive: item.isActive,
+});
 
 const PositionEditor = ({
   position,
   configuration,
   mappedTo,
+  onEdit,
   onSaved,
 }: {
   position: KpiPositionResponse;
   configuration: KpiConfigurationResponse;
   mappedTo: Map<string, KpiPositionResponse>;
+  onEdit: (item: SaveKpiCatalogueItemRequest) => void;
   onSaved: (position: KpiPositionResponse) => void;
 }) => {
   const { t, lang } = useI18n();
-  const { busy, run } = useSave();
+  const { busy, run, errorAt } = useSave();
   const number = useMemo(() => new Intl.NumberFormat(lang, { maximumFractionDigits: 2 }), [lang]);
   const [isActive, setIsActive] = useState(position.isActive);
   const [share, setShare] = useState(position.quantitativeSharePercent?.toString() ?? "");
   const [evaluator, setEvaluator] = useState(position.evaluatorRoleCode);
   const [roles, setRoles] = useState(position.roleCodes);
-  const [indicators, setIndicators] = useState<IndicatorDraft[]>(
-    position.indicators.map((item) => ({
-      ...item,
-      weight: String(percent(item.weight)),
-      targetValue: item.targetValue?.toString() ?? "",
-      zeroScoreValue: item.zeroScoreValue?.toString() ?? "",
-      minimumAcceptableScore: item.minimumAcceptableScore?.toString() ?? "",
-    })),
-  );
+  // Only what was typed is kept here, so an indicator added or renamed meanwhile shows up.
+  const [changes, setChanges] = useState<Record<number, Partial<IndicatorDraft>>>({});
+  const indicators = position.indicators.map((item) => ({
+    ...item,
+    ...draftOf(item),
+    ...changes[item.id],
+  }));
   const activeWeight = indicators
     .filter((item) => item.isActive)
     .reduce((sum, item) => sum + (Number(item.weight) || 0), 0);
   const update = (id: number, change: Partial<IndicatorDraft>) =>
-    setIndicators((current) =>
-      current.map((item) => (item.id === id ? { ...item, ...change } : item)),
-    );
+    setChanges((current) => ({ ...current, [id]: { ...current[id], ...change } }));
   const roleName = (code: string) => {
     const role = configuration.roles.find((item) => item.code === code);
     return role?.labelKey ? t(role.labelKey) : (role?.name ?? code);
@@ -493,6 +549,7 @@ const PositionEditor = ({
             onChange={(event) => setShare(event.target.value)}
           />
           <p className="text-xs text-muted-foreground">{t("kpi.config.positions.shareHelp")}</p>
+          {errorAt("quantitativeSharePercent")}
         </FieldScope>
         <FieldScope>
           <Label>{t("kpi.config.positions.evaluator")}</Label>
@@ -501,20 +558,22 @@ const PositionEditor = ({
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              {configuration.roles.map((role) => (
-                <SelectItem key={role.code} value={role.code}>
-                  {roleName(role.code)}
+              {configuration.evaluatorRoleCodes.map((code) => (
+                <SelectItem key={code} value={code}>
+                  {roleName(code)}
                 </SelectItem>
               ))}
             </SelectContent>
           </Select>
           <p className="text-xs text-muted-foreground">{t("kpi.config.positions.evaluatorHelp")}</p>
+          {errorAt("evaluatorRoleCode")}
         </FieldScope>
       </div>
 
       <fieldset className="space-y-2">
         <legend className="text-sm font-medium">{t("kpi.config.positions.roles")}</legend>
         <p className="text-xs text-muted-foreground">{t("kpi.config.positions.rolesHelp")}</p>
+        {errorAt("roleCodes")}
         <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
           {configuration.roles.map((role) => {
             const elsewhere = mappedTo.get(role.code);
@@ -548,6 +607,38 @@ const PositionEditor = ({
         </div>
       </fieldset>
 
+      <div className="flex flex-wrap gap-2">
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() =>
+            onEdit({
+              kind: "Position",
+              id: position.id,
+              sortOrder: position.sortOrder,
+              names: position.names,
+            })
+          }
+        >
+          <Pencil className="mr-2 h-4 w-4" />
+          {t("kpi.config.catalogue.editPosition")}
+        </Button>
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() =>
+            onEdit({
+              kind: "Indicator",
+              positionId: position.id,
+              sortOrder: nextOrder(position.indicators),
+              names: { vi: "" },
+            })
+          }
+        >
+          <Plus className="mr-2 h-4 w-4" />
+          {t("kpi.config.catalogue.addIndicator")}
+        </Button>
+      </div>
       <div className="overflow-x-auto">
         <table className="w-full min-w-[960px] text-sm">
           <thead>
@@ -568,6 +659,22 @@ const PositionEditor = ({
                 <tr key={item.id} className="border-b align-top last:border-b-0">
                   <td className="px-2 py-2">
                     <span className="font-medium">{label}</span>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="ml-1 h-7 w-7"
+                      aria-label={`${label}: ${t("kpi.config.catalogue.editIndicator")}`}
+                      onClick={() =>
+                        onEdit({
+                          kind: "Indicator",
+                          id: item.id,
+                          sortOrder: item.sortOrder,
+                          names: item.names,
+                        })
+                      }
+                    >
+                      <Pencil className="h-3.5 w-3.5" />
+                    </Button>
                     <div className="text-xs text-muted-foreground">
                       {item.sourceModule} · {t(`kpi.unitName.${item.unit}`)} · v{item.version}
                     </div>
@@ -591,6 +698,7 @@ const PositionEditor = ({
                       value={item.weight}
                       onChange={(event) => update(item.id, { weight: event.target.value })}
                     />
+                    {errorAt(`indicators[${item.code}].weight`)}
                   </td>
                   <td className="px-2 py-2">
                     <Select
@@ -616,16 +724,29 @@ const PositionEditor = ({
                     </Select>
                   </td>
                   <td className="px-2 py-2">
-                    <Input
-                      aria-label={`${label}: ${t("kpi.target")}`}
-                      className="w-40"
-                      type="number"
-                      inputMode="decimal"
-                      min={0}
-                      placeholder={t("kpi.config.targetPlaceholder")}
-                      value={item.targetValue}
-                      onChange={(event) => update(item.id, { targetValue: event.target.value })}
-                    />
+                    {item.unit === "Money" ? (
+                      <MoneyInput
+                        aria-label={`${label}: ${t("kpi.target")}`}
+                        className="w-40"
+                        placeholder={t("kpi.config.targetPlaceholder")}
+                        value={toNumber(item.targetValue) ?? 0}
+                        onChange={(value) =>
+                          update(item.id, { targetValue: value ? String(value) : "" })
+                        }
+                      />
+                    ) : (
+                      <Input
+                        aria-label={`${label}: ${t("kpi.target")}`}
+                        className="w-40"
+                        type="number"
+                        inputMode="decimal"
+                        min={0}
+                        placeholder={t("kpi.config.targetPlaceholder")}
+                        value={item.targetValue}
+                        onChange={(event) => update(item.id, { targetValue: event.target.value })}
+                      />
+                    )}
+                    {errorAt(`indicators[${item.code}].targetValue`)}
                   </td>
                   <td className="px-2 py-2">
                     {item.targetDirection === "LowerIsBetter" ? (
@@ -648,6 +769,7 @@ const PositionEditor = ({
                     ) : (
                       <span className="text-muted-foreground">—</span>
                     )}
+                    {errorAt(`indicators[${item.code}].zeroScoreValue`)}
                   </td>
                   <td className="px-2 py-2">
                     <Input
@@ -662,6 +784,7 @@ const PositionEditor = ({
                         update(item.id, { minimumAcceptableScore: event.target.value })
                       }
                     />
+                    {errorAt(`indicators[${item.code}].minimumAcceptableScore`)}
                   </td>
                   <td className="px-2 py-2">
                     <Checkbox
@@ -698,28 +821,66 @@ const PositionEditor = ({
 
 const CriteriaTab = ({
   criteria,
+  onEdit,
   onSaved,
 }: {
   criteria: KpiManagerCriterionResponse[];
+  onEdit: (item: SaveKpiCatalogueItemRequest) => void;
   onSaved: (criteria: KpiManagerCriterionResponse[]) => void;
 }) => {
   const { t, lang } = useI18n();
   const { busy, run } = useSave();
   const number = useMemo(() => new Intl.NumberFormat(lang, { maximumFractionDigits: 2 }), [lang]);
-  const [drafts, setDrafts] = useState(
-    criteria.map((item) => ({ ...item, weightPercent: String(percent(item.weight)) })),
-  );
+  const [changes, setChanges] = useState<
+    Record<number, { weightPercent?: string; isActive?: boolean }>
+  >({});
+  const drafts = criteria.map((item) => ({
+    ...item,
+    weightPercent: String(percent(item.weight)),
+    ...changes[item.id],
+  }));
+  const update = (id: number, change: { weightPercent?: string; isActive?: boolean }) =>
+    setChanges((current) => ({ ...current, [id]: { ...current[id], ...change } }));
   const total = drafts
     .filter((item) => item.isActive)
     .reduce((sum, item) => sum + (Number(item.weightPercent) || 0), 0);
 
   return (
     <section className="max-w-3xl space-y-4 rounded-2xl border p-4">
-      <p className="text-sm text-muted-foreground">{t("kpi.config.criteria.help")}</p>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <p className="max-w-xl text-sm text-muted-foreground">{t("kpi.config.criteria.help")}</p>
+        <Button
+          variant="outline"
+          onClick={() =>
+            onEdit({ kind: "Criterion", sortOrder: nextOrder(criteria), names: { vi: "" } })
+          }
+        >
+          <Plus className="mr-2 h-4 w-4" />
+          {t("kpi.config.catalogue.addCriterion")}
+        </Button>
+      </div>
       <div className="space-y-3">
         {drafts.map((item) => (
           <div key={item.id} className="grid items-end gap-3 sm:grid-cols-[1fr_8rem_auto]">
-            <p className="text-sm font-medium sm:pb-2">{t(item.nameKey)}</p>
+            <p className="flex items-center gap-1 text-sm font-medium sm:pb-2">
+              {t(item.nameKey)}
+              <Button
+                variant="ghost"
+                size="icon"
+                className="h-7 w-7"
+                aria-label={`${t(item.nameKey)}: ${t("kpi.config.catalogue.editCriterion")}`}
+                onClick={() =>
+                  onEdit({
+                    kind: "Criterion",
+                    id: item.id,
+                    sortOrder: item.sortOrder,
+                    names: item.names,
+                  })
+                }
+              >
+                <Pencil className="h-3.5 w-3.5" />
+              </Button>
+            </p>
             <FieldScope>
               <Label>{t("kpi.config.weightPercent")}</Label>
               <Input
@@ -728,25 +889,13 @@ const CriteriaTab = ({
                 min={0}
                 max={100}
                 value={item.weightPercent}
-                onChange={(event) =>
-                  setDrafts((current) =>
-                    current.map((row) =>
-                      row.id === item.id ? { ...row, weightPercent: event.target.value } : row,
-                    ),
-                  )
-                }
+                onChange={(event) => update(item.id, { weightPercent: event.target.value })}
               />
             </FieldScope>
             <label className="flex items-center gap-2 pb-2 text-sm">
               <Checkbox
                 checked={item.isActive}
-                onCheckedChange={(value) =>
-                  setDrafts((current) =>
-                    current.map((row) =>
-                      row.id === item.id ? { ...row, isActive: value === true } : row,
-                    ),
-                  )
-                }
+                onCheckedChange={(value) => update(item.id, { isActive: value === true })}
               />
               {t("kpi.active")}
             </label>
@@ -767,12 +916,7 @@ const CriteriaTab = ({
                 })),
               });
               onSaved(response.data);
-              setDrafts(
-                response.data.map((row) => ({
-                  ...row,
-                  weightPercent: String(percent(row.weight)),
-                })),
-              );
+              setChanges({});
             })
           }
         >

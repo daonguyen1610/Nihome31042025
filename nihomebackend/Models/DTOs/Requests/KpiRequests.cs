@@ -18,6 +18,27 @@ public class UpdateKpiSettingsRequest : IConcurrencyRequest
     public string? RowVersion { get; set; }
 }
 
+/// <summary>Adds a position, indicator or manager criterion, or renames and moves an existing one.</summary>
+public class SaveKpiCatalogueItemRequest
+{
+    public KpiCatalogueKind Kind { get; set; }
+    /// <summary>Empty for a new item.</summary>
+    public int? Id { get; set; }
+    /// <summary>New indicators only: the position they belong to and the calculation they use.</summary>
+    public int? PositionId { get; set; }
+    public string? MetricCode { get; set; }
+    public int SortOrder { get; set; }
+    /// <summary>Name by language. Vietnamese is required; a new item shows it where another language is empty.</summary>
+    public Dictionary<string, string?> Names { get; set; } = new();
+}
+
+public enum KpiCatalogueKind
+{
+    Position,
+    Indicator,
+    Criterion,
+}
+
 /// <summary>Saves one position: its rules, the roles scored with it and its indicators, together.</summary>
 public class UpdateKpiPositionRequest : IConcurrencyRequest
 {
