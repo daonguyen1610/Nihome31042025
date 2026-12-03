@@ -52,7 +52,7 @@ import {
 import { todayIsoDate } from "@/lib/displaySettings";
 import { kpiCodeKey } from "@/lib/apiError";
 import { useKpiValueFormat } from "@/lib/kpi";
-import { KpiAppeals, KpiWorkTasks } from "./KpiAppeals";
+import { KpiAppeals, KpiExclusionDecision, KpiWorkTasks } from "./KpiAppeals";
 
 const statusStyle: Record<KpiScoreStatus, string> = {
   Available: "border-success/30 bg-success-soft text-success-strong",
@@ -148,6 +148,10 @@ const KpiDashboard = () => {
   const [userId, setUserId] = useState(
     Number.isInteger(queryUserId) && queryUserId > 0 ? queryUserId : (currentUser?.userId ?? 0),
   );
+  const ownUserId = currentUser?.userId ?? 0;
+  // Set when a link named someone the reader may not see; their own KPI opens instead.
+  const [forbidden, setForbidden] = useState(false);
+  const exclusionId = Number(searchParams.get("exclusionId")) || 0;
   const [users, setUsers] = useState<KpiUserOptionResponse[]>([]);
   const [dashboard, setDashboard] = useState<KpiDashboardResponse | null>(null);
   const [loading, setLoading] = useState(true);
@@ -175,14 +179,24 @@ const KpiDashboard = () => {
     setLoading(true);
     setError(null);
     try {
+      const refusal = { hit: false };
       const [dashboardResponse, usersResponse] = await Promise.all([
         // 404 means no result for this period yet; anything else is a real failure.
         adminApi.getKpiDashboard({ year, month, userId }).catch((reason) => {
           if (reason?.response?.status === 404) return { data: null };
+          if (reason?.response?.status === 403 && userId !== ownUserId && ownUserId) {
+            refusal.hit = true;
+            return { data: null };
+          }
           throw reason;
         }),
         adminApi.listKpiEligibleUsers({ year, month }),
       ]);
+      if (refusal.hit) {
+        setForbidden(true);
+        setUserId(ownUserId);
+        return;
+      }
       showDashboard(dashboardResponse.data);
       setUsers(usersResponse.data ?? []);
       if (!usersResponse.data.some((user) => user.userId === userId) && usersResponse.data[0]) {
@@ -193,7 +207,7 @@ const KpiDashboard = () => {
     } finally {
       setLoading(false);
     }
-  }, [month, showDashboard, uiError, userId, year]);
+  }, [month, ownUserId, showDashboard, uiError, userId, year]);
 
   useEffect(() => {
     void load();
@@ -370,13 +384,26 @@ const KpiDashboard = () => {
               <Label>{t("kpi.user")}</Label>
               <SearchableSelect
                 value={String(userId)}
-                onChange={(value) => setUserId(Number(value))}
+                onChange={(value) => {
+                  setForbidden(false);
+                  setUserId(Number(value));
+                }}
                 ariaLabel={t("people.select")}
                 options={users.map((user) => personOption(user, t))}
               />
             </FieldScope>
           )}
         </section>
+
+        {forbidden && (
+          <p
+            role="status"
+            className="rounded-2xl border border-warning/40 bg-warning-soft p-4 text-sm"
+          >
+            {t("kpi.viewForbidden")}
+          </p>
+        )}
+        {exclusionId > 0 && <KpiExclusionDecision id={exclusionId} onDecided={() => void load()} />}
 
         {!dashboard ? (
           <section className="border border-dashed p-8 text-center">
