@@ -388,10 +388,18 @@ public sealed class DepartmentWorkPackageServiceTests : IDisposable
     [Fact]
     public async Task KpiTask_RequiresMatchingActiveDefinitionAndIndependentVerifier()
     {
+        // Kho has no KPI by default; the administrator maps the role to a position first.
+        var position = new KpiPosition
+        {
+            Code = "WAREHOUSE",
+            NameKey = "kpi.position.WAREHOUSE",
+            EvaluatorRoleCode = "DEPT_HEAD",
+            Roles = [new KpiPositionRole { RoleCode = "WAREHOUSE" }],
+        };
         var definition = new KpiDefinition
         {
             Code = "WAREHOUSE_VERIFIED_WORK",
-            RoleCode = "WAREHOUSE",
+            KpiPosition = position,
             NameKey = "kpi.definition.WAREHOUSE_VERIFIED_WORK",
             SourceModule = "WORK",
             MetricCode = "VerifiedWorkTaskCount",

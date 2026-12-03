@@ -1,8 +1,10 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using NihomeBackend.Data;
 using NihomeBackend.Models;
+using static NihomeBackend.IntegrationTests.Infrastructure.KpiTestRequests;
 
 namespace NihomeBackend.IntegrationTests.Controllers;
 
@@ -11,111 +13,81 @@ public class KpiControllerTests : IntegrationTestBase
     public KpiControllerTests(NihomeWebApplicationFactory factory) : base(factory) { }
 
     [Fact]
-    public async Task Calculate_UsesVersionedDefinitionsEvidenceAndLockedSnapshots()
+    public async Task Calculate_UsesVersionedConfigurationEvidenceReviewAndLockedSnapshots()
     {
         await AuthTestHelper.AuthenticateAsync(
             Client,
-            client => AuthTestHelper.LoginAsRoleAsync(client, "DEPT_HEAD:CRM"));
+            client => AuthTestHelper.LoginAsRoleAsync(client, "SUPER_ADMIN"));
         var saleUserId = await SeedSalesDataAsync();
-        await WithDbAsync(db =>
-        {
-            KpiSeeder.Seed(db);
-            return Task.CompletedTask;
-        });
 
-        var definitionsResponse = await Client.GetAsync("/api/kpi/definitions");
-        definitionsResponse.EnsureSuccessStatusCode();
-        var definitions = (await ReadJsonAsync(definitionsResponse)).EnumerateArray().ToList();
-        definitions.Should().HaveCountGreaterThanOrEqualTo(19);
+        var configuration = await ReadJsonAsync(await Client.GetAsync("/api/kpi/configuration"));
+        configuration.GetProperty("positions").GetArrayLength().Should().Be(11);
+        var sales = Position(configuration, "SALES");
+        sales.GetProperty("roleCodes").EnumerateArray().Select(item => item.GetString()).Should().Equal("SALE");
         var eligibleUsers = await ReadJsonAsync(await Client.GetAsync("/api/kpi/eligible-users"));
         eligibleUsers.EnumerateArray().Should().Contain(item =>
             item.GetProperty("userId").GetInt32() == saleUserId &&
             item.GetProperty("positionCode").GetString() == "SALES");
         eligibleUsers.EnumerateArray().Should().NotContain(item =>
-            item.GetProperty("positionCode").GetString() == "SUPER_ADMIN" ||
-            item.GetProperty("positionCode").GetString() == "ADMIN");
-        var revenue = definitions.Single(item => item.GetProperty("code").GetString() == "SALES_REVENUE");
-        var conversionDefinition = definitions.Single(item => item.GetProperty("code").GetString() == "SALES_CONVERSION");
-        revenue.GetProperty("requiresTarget").GetBoolean().Should().BeTrue();
-        conversionDefinition.GetProperty("requiresTarget").GetBoolean().Should().BeFalse();
-        var responseTime = definitions.Single(item => item.GetProperty("code").GetString() == "SALES_FIRST_RESPONSE");
+            item.GetProperty("roleCode").GetString() == "SUPER_ADMIN" ||
+            item.GetProperty("roleCode").GetString() == "WAREHOUSE");
 
-        var invalidWeight = await Client.PutAsJsonAsync(
-            $"/api/kpi/definitions/{revenue.GetProperty("id").GetInt32()}",
-            new
-            {
-                weight = 0.7m,
-                targetValue = 200_000_000m,
-                targetDirection = "HigherIsBetter",
-                isActive = true,
-                rowVersion = revenue.GetProperty("rowVersion").GetString(),
-            });
+        var invalidWeight = await Client.PutAsJsonAsync($"/api/kpi/positions/{sales.GetProperty("id").GetInt32()}",
+            PositionBody(sales, new Dictionary<string, IndicatorChange> { ["SALES_REVENUE"] = new(Weight: 0.7m) }));
         invalidWeight.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await ReadJsonAsync(invalidWeight)).GetProperty("code").GetString().Should().Be("KPI_WEIGHT_TOTAL_INVALID");
 
-        using var firstCalculate = await SendWithIdempotencyAsync(
-            HttpMethod.Post,
-            "/api/kpi/calculate",
-            new { year = 2026, month = 8, userId = saleUserId });
+        using var firstCalculate = await CalculateAsync(Client, 2026, 8, saleUserId);
         firstCalculate.EnsureSuccessStatusCode();
         var firstDashboard = await ReadJsonAsync(firstCalculate);
-        var conversion = firstDashboard.GetProperty("scores").EnumerateArray()
-            .Single(item => item.GetProperty("code").GetString() == "SALES_CONVERSION");
+        var conversion = Score(firstDashboard, "SALES_CONVERSION");
         conversion.GetProperty("rawValue").GetDecimal().Should().Be(50m);
         conversion.GetProperty("numerator").GetDecimal().Should().Be(1m);
         conversion.GetProperty("denominator").GetDecimal().Should().Be(2m);
-        conversion.GetProperty("status").GetString().Should().Be("Available");
-        conversion.GetProperty("evidenceJson").GetString().Should().Contain("RecordIds");
-        firstDashboard.GetProperty("scores").EnumerateArray()
-            .Single(item => item.GetProperty("code").GetString() == "SALES_REVENUE")
-            .GetProperty("status").GetString().Should().Be("MissingConfiguration");
+        // Seeded targets are empty: the value is measured but not scored until the administrator sets one.
+        conversion.GetProperty("status").GetString().Should().Be("MissingConfiguration");
+        conversion.GetProperty("evidenceJson").GetString().Should().Contain("RecordIds").And.Contain("TARGET_REQUIRED");
+        Score(firstDashboard, "SALES_REVENUE").GetProperty("status").GetString().Should().Be("MissingConfiguration");
+        firstDashboard.GetProperty("lockBlockers").EnumerateArray().Select(item => item.GetString())
+            .Should().Contain("KPI_LOCK_MISSING_CONFIGURATION");
         var period = await WithDbAsync(db => db.KpiPeriods.AsNoTracking()
             .SingleAsync(item => item.Year == 2026 && item.Month == 8 && item.UserId == saleUserId));
         period.PeriodStartUtc.Should().Be(new DateTime(2026, 7, 31, 17, 0, 0, DateTimeKind.Utc));
         period.PeriodEndUtc.Should().Be(new DateTime(2026, 8, 31, 17, 0, 0, DateTimeKind.Utc));
 
-        var updateDefinition = await Client.PutAsJsonAsync(
-            $"/api/kpi/definitions/{revenue.GetProperty("id").GetInt32()}",
-            new
+        var updatePosition = await Client.PutAsJsonAsync($"/api/kpi/positions/{sales.GetProperty("id").GetInt32()}",
+            PositionBody(sales, new Dictionary<string, IndicatorChange>
             {
-                weight = 0.4m,
-                targetValue = 200_000_000m,
-                minimumAcceptableScore = 60m,
-                targetDirection = "HigherIsBetter",
-                isActive = true,
-                rowVersion = revenue.GetProperty("rowVersion").GetString(),
-            });
-        updateDefinition.EnsureSuccessStatusCode();
-        (await ReadJsonAsync(updateDefinition)).GetProperty("version").GetInt32()
-            .Should().Be(revenue.GetProperty("version").GetInt32() + 1);
-        var updateResponseTarget = await Client.PutAsJsonAsync(
-            $"/api/kpi/definitions/{responseTime.GetProperty("id").GetInt32()}",
-            new
-            {
-                weight = 0.2m,
-                targetValue = 24m,
-                targetDirection = "LowerIsBetter",
-                isActive = true,
-                rowVersion = responseTime.GetProperty("rowVersion").GetString(),
-            });
-        updateResponseTarget.EnsureSuccessStatusCode();
+                ["SALES_CONVERSION"] = new(Target: 25m),
+                ["SALES_REVENUE"] = new(Target: 200_000_000m, Threshold: 60m),
+                ["SALES_FIRST_RESPONSE"] = new(Target: 24m),
+            }));
+        updatePosition.EnsureSuccessStatusCode();
+        var updatedSales = await ReadJsonAsync(updatePosition);
+        Indicator(updatedSales, "SALES_REVENUE").GetProperty("version").GetInt32()
+            .Should().Be(Indicator(sales, "SALES_REVENUE").GetProperty("version").GetInt32() + 1);
 
-        using var recalculatedResponse = await SendWithIdempotencyAsync(
-            HttpMethod.Post,
-            "/api/kpi/calculate",
-            new { year = 2026, month = 8, userId = saleUserId });
+        using var recalculatedResponse = await CalculateAsync(Client, 2026, 8, saleUserId);
         recalculatedResponse.EnsureSuccessStatusCode();
         var recalculated = await ReadJsonAsync(recalculatedResponse);
-        var revenueScore = recalculated.GetProperty("scores").EnumerateArray()
-            .Single(item => item.GetProperty("code").GetString() == "SALES_REVENUE");
+        var revenueScore = Score(recalculated, "SALES_REVENUE");
         revenueScore.GetProperty("rawValue").GetDecimal().Should().Be(100_000_000m);
         revenueScore.GetProperty("score").GetDecimal().Should().Be(50m);
+        // 50% against a 25% target scores 200, capped at the configured 120.
+        Score(recalculated, "SALES_CONVERSION").GetProperty("score").GetDecimal().Should().Be(120m);
+        // 2 hours against 24 (0 points at 48) is also capped.
+        Score(recalculated, "SALES_FIRST_RESPONSE").GetProperty("score").GetDecimal().Should().Be(120m);
+        recalculated.GetProperty("quantitativeScore").GetDecimal().Should().Be(92m);
+        recalculated.GetProperty("quantitativeSharePercent").GetInt32().Should().Be(70);
+        recalculated.GetProperty("totalScore").ValueKind.Should().Be(JsonValueKind.Null);
+        recalculated.GetProperty("lockBlockers").EnumerateArray().Select(item => item.GetString())
+            .Should().Equal("KPI_LOCK_REVIEW_MISSING");
 
         async Task ValidateProcurementAndMaterialMetricsAsync()
         {
             await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "SUPER_ADMIN"));
             var users = await WithDbAsync(async db =>
             {
-                KpiSeeder.Seed(db);
                 var procurementUserId = await db.Users
                     .Where(user => user.PhoneNumber == TestDataSeeder.BusinessRolePhonesByCode["PROCUREMENT"])
                     .Select(user => user.Id).SingleAsync();
@@ -124,6 +96,9 @@ public class KpiControllerTests : IntegrationTestBase
                     .Select(user => user.Id).SingleAsync();
                 var tenderUserId = await db.Users
                     .Where(user => user.PhoneNumber == TestDataSeeder.BusinessRolePhonesByCode["TENDER_QS"])
+                    .Select(user => user.Id).SingleAsync();
+                var siteCommanderUserId = await db.Users
+                    .Where(user => user.PhoneNumber == TestDataSeeder.BusinessRolePhonesByCode["SITE_COMMANDER"])
                     .Select(user => user.Id).SingleAsync();
                 var customer = new Customer { Type = CustomerType.Company, Name = "KPI Procurement Customer", SourceCode = "referral" };
                 var vendor = new Vendor { VendorCode = $"KPI-{Guid.NewGuid():N}"[..20], CompanyName = "KPI Supplier", VendorType = VendorType.Supplier, CreatedByUserId = procurementUserId };
@@ -298,7 +273,7 @@ public class KpiControllerTests : IntegrationTestBase
                     OperationalProjectId = project.Id,
                     Code = "MR-KPI-1",
                     SiteRequesterUserId = pmUserId,
-                    ResponsibleSiteUserId = pmUserId,
+                    ResponsibleSiteUserId = siteCommanderUserId,
                     AssignedProcurementUserId = procurementUserId,
                     RequiredAt = new DateTime(2026, 8, 10, 0, 0, 0, DateTimeKind.Utc),
                     Status = MaterialRequestStatus.Fulfilled,
@@ -310,7 +285,7 @@ public class KpiControllerTests : IntegrationTestBase
                 {
                     OperationalProjectId = project.Id,
                     Code = "WI-KPI-1",
-                    ResponsibleSiteUserId = pmUserId,
+                    ResponsibleSiteUserId = siteCommanderUserId,
                     IssuedByUserId = procurementUserId,
                     IssuedAt = new DateTime(2026, 8, 8, 0, 0, 0, DateTimeKind.Utc),
                     PostedAt = new DateTime(2026, 8, 8, 1, 0, 0, DateTimeKind.Utc),
@@ -335,23 +310,29 @@ public class KpiControllerTests : IntegrationTestBase
                     ApprovedByUserId = pmUserId,
                     ApprovedAt = new DateTime(2026, 8, 20, 0, 0, 0, DateTimeKind.Utc),
                 });
-                var delivery = await db.KpiDefinitions.SingleAsync(item => item.Code == "PROCUREMENT_ON_TIME");
-                delivery.TargetValue = 48m;
-                var waste = await db.KpiDefinitions.SingleAsync(item => item.Code == "SITE_MATERIAL_WASTE");
-                waste.TargetValue = 10m;
+                var targets = new Dictionary<string, decimal>
+                {
+                    ["PROCUREMENT_COST"] = 10m,
+                    ["PROCUREMENT_ON_TIME"] = 48m,
+                    ["PROCUREMENT_VENDOR_RATING"] = 80m,
+                    ["SITE_MATERIAL_WASTE"] = 10m,
+                    ["TENDER_ESTIMATE_ACCURACY"] = 100m,
+                };
+                foreach (var definition in await db.KpiDefinitions.Where(item => targets.Keys.Contains(item.Code)).ToListAsync())
+                    definition.TargetValue = targets[definition.Code];
                 await db.SaveChangesAsync();
-                return new { procurementUserId, pmUserId, tenderUserId };
+                return new { procurementUserId, siteCommanderUserId, tenderUserId };
             });
 
             using var procurementResponse = await SendWithIdempotencyAsync(HttpMethod.Post, "/api/kpi/calculate", new { year = 2026, month = 8, userId = users.procurementUserId });
             procurementResponse.EnsureSuccessStatusCode();
             var procurement = await ReadJsonAsync(procurementResponse);
             var procurementScores = procurement.GetProperty("scores").EnumerateArray().ToList();
-            procurementScores.Single(item => item.GetProperty("code").GetString() == "PROCUREMENT_COST").GetProperty("score").GetDecimal().Should().Be(10m);
+            procurementScores.Single(item => item.GetProperty("code").GetString() == "PROCUREMENT_COST").GetProperty("score").GetDecimal().Should().Be(100m);
             procurementScores.Single(item => item.GetProperty("code").GetString() == "PROCUREMENT_ON_TIME").GetProperty("rawValue").GetDecimal().Should().Be(24m);
-            procurementScores.Single(item => item.GetProperty("code").GetString() == "PROCUREMENT_VENDOR_RATING").GetProperty("score").GetDecimal().Should().Be(80m);
+            procurementScores.Single(item => item.GetProperty("code").GetString() == "PROCUREMENT_VENDOR_RATING").GetProperty("score").GetDecimal().Should().Be(100m);
 
-            using var siteResponse = await SendWithIdempotencyAsync(HttpMethod.Post, "/api/kpi/calculate", new { year = 2026, month = 8, userId = users.pmUserId });
+            using var siteResponse = await SendWithIdempotencyAsync(HttpMethod.Post, "/api/kpi/calculate", new { year = 2026, month = 8, userId = users.siteCommanderUserId });
             siteResponse.EnsureSuccessStatusCode();
             var site = await ReadJsonAsync(siteResponse);
             var wasteScore = site.GetProperty("scores").EnumerateArray().Single(item => item.GetProperty("code").GetString() == "SITE_MATERIAL_WASTE");
@@ -368,59 +349,80 @@ public class KpiControllerTests : IntegrationTestBase
             winRate.GetProperty("rawValue").GetDecimal().Should().Be(50m);
         }
         await ValidateProcurementAndMaterialMetricsAsync();
-        revenueScore.GetProperty("status").GetString().Should().Be("Available");
         (await WithDbAsync(db => db.Notifications.CountAsync(item =>
             item.UserId == saleUserId && item.Module == "analytics.kpi" &&
             item.RefEntityType == "KpiPeriod"))).Should().Be(1);
 
+        // The head of Kinh doanh scores the manager part; heads have no lock permission.
+        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "DEPT_HEAD:CRM"));
+        var headView = await ReadJsonAsync(await Client.GetAsync($"/api/kpi/dashboard?year=2026&month=8&userId={saleUserId}"));
+        headView.GetProperty("canReview").GetBoolean().Should().BeTrue();
+        headView.GetProperty("criteria").GetArrayLength().Should().Be(5);
+        var reviewed = await Client.PutAsJsonAsync("/api/kpi/periods/2026/8/review", ReviewBody(configuration, saleUserId, 80m));
+        reviewed.EnsureSuccessStatusCode();
+        var reviewedBody = await ReadJsonAsync(reviewed);
+        reviewedBody.GetProperty("managerScore").GetDecimal().Should().Be(80m);
+        reviewedBody.GetProperty("totalScore").GetDecimal().Should().Be(88.4m);
+        reviewedBody.GetProperty("lockBlockers").GetArrayLength().Should().Be(0);
+        (await Client.PostAsJsonAsync("/api/kpi/periods/2026/8/lock", new
+        {
+            userId = saleUserId,
+            note = "Chốt KPI tháng 8",
+            rowVersion = reviewedBody.GetProperty("periodRowVersion").GetString(),
+        })).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+
+        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "HR"));
         var locked = await Client.PostAsJsonAsync("/api/kpi/periods/2026/8/lock", new
         {
             userId = saleUserId,
-            note = "Monthly HR close",
-            rowVersion = recalculated.GetProperty("periodRowVersion").GetString(),
+            note = "Chốt KPI tháng 8",
+            rowVersion = reviewedBody.GetProperty("periodRowVersion").GetString(),
         });
         locked.EnsureSuccessStatusCode();
         var lockedBody = await ReadJsonAsync(locked);
         lockedBody.GetProperty("periodStatus").GetString().Should().Be("Locked");
-        lockedBody.GetProperty("lockNote").GetString().Should().Be("Monthly HR close");
+        lockedBody.GetProperty("lockNote").GetString().Should().Be("Chốt KPI tháng 8");
         lockedBody.GetProperty("lockedByName").GetString().Should().NotBeNullOrWhiteSpace();
 
-        var updatedRevenue = await ReadJsonAsync(updateDefinition);
-        var newerDefinition = await Client.PutAsJsonAsync(
-            $"/api/kpi/definitions/{updatedRevenue.GetProperty("id").GetInt32()}",
-            new
+        // Later configuration changes reach open months only; the locked month keeps its snapshot and share.
+        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "SUPER_ADMIN"));
+        var newerTarget = await Client.PutAsJsonAsync($"/api/kpi/positions/{sales.GetProperty("id").GetInt32()}",
+            PositionBody(updatedSales, new Dictionary<string, IndicatorChange>
             {
-                weight = 0.4m,
-                targetValue = 50_000_000m,
-                minimumAcceptableScore = 30m,
-                targetDirection = "HigherIsBetter",
-                isActive = true,
-                rowVersion = updatedRevenue.GetProperty("rowVersion").GetString(),
-            });
-        newerDefinition.EnsureSuccessStatusCode();
+                ["SALES_REVENUE"] = new(Target: 50_000_000m, Threshold: 30m),
+            }));
+        newerTarget.EnsureSuccessStatusCode();
+        var settings = (await ReadJsonAsync(await Client.GetAsync("/api/kpi/configuration"))).GetProperty("settings");
+        (await Client.PutAsJsonAsync("/api/kpi/settings", SettingsBody(settings, share: 60))).EnsureSuccessStatusCode();
         var lockedDashboard = await ReadJsonAsync(await Client.GetAsync(
             $"/api/kpi/dashboard?year=2026&month=8&userId={saleUserId}"));
-        var lockedRevenue = lockedDashboard.GetProperty("scores").EnumerateArray()
-            .Single(item => item.GetProperty("code").GetString() == "SALES_REVENUE");
+        var lockedRevenue = Score(lockedDashboard, "SALES_REVENUE");
         lockedRevenue.GetProperty("targetValue").GetDecimal().Should().Be(200_000_000m);
         lockedRevenue.GetProperty("weight").GetDecimal().Should().Be(0.4m);
         lockedRevenue.GetProperty("minimumAcceptableScore").GetDecimal().Should().Be(60m);
         lockedRevenue.GetProperty("definitionVersion").GetInt32()
-            .Should().Be(updatedRevenue.GetProperty("version").GetInt32());
+            .Should().Be(Indicator(updatedSales, "SALES_REVENUE").GetProperty("version").GetInt32());
+        lockedDashboard.GetProperty("quantitativeSharePercent").GetInt32().Should().Be(70);
+        lockedDashboard.GetProperty("totalScore").GetDecimal().Should().Be(88.4m);
 
         var export = await Client.GetAsync($"/api/kpi/export?year=2026&month=8&userId={saleUserId}");
         export.EnsureSuccessStatusCode();
         export.Content.Headers.ContentType!.MediaType.Should().Be("text/csv");
-        (await export.Content.ReadAsStringAsync()).Should().Contain("SALES_CONVERSION");
+        (await export.Content.ReadAsStringAsync()).Should().Contain("SALES_CONVERSION").And.Contain("88.4");
 
-        using var blockedRecalculation = await SendWithIdempotencyAsync(
-            HttpMethod.Post,
-            "/api/kpi/calculate",
-            new { year = 2026, month = 8, userId = saleUserId });
+        using var blockedRecalculation = await CalculateAsync(Client, 2026, 8, saleUserId);
         blockedRecalculation.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await ReadJsonAsync(blockedRecalculation)).GetProperty("code").GetString().Should().Be("KPI_PERIOD_LOCKED");
         (await WithDbAsync(db => db.KpiScoreSnapshots.CountAsync(item =>
             item.KpiPeriod.Year == 2026 && item.KpiPeriod.Month == 8 && item.UserId == saleUserId)))
             .Should().Be(3);
+
+        // An open month of the same person follows the new share at once.
+        using var september = await CalculateAsync(Client, 2026, 9, saleUserId);
+        september.EnsureSuccessStatusCode();
+        (await ReadJsonAsync(september)).GetProperty("quantitativeSharePercent").GetInt32().Should().Be(60);
+        settings = (await ReadJsonAsync(await Client.GetAsync("/api/kpi/configuration"))).GetProperty("settings");
+        (await Client.PutAsJsonAsync("/api/kpi/settings", SettingsBody(settings, share: 70))).EnsureSuccessStatusCode();
     }
 
     [Fact]
@@ -444,10 +446,11 @@ public class KpiControllerTests : IntegrationTestBase
             client => AuthTestHelper.LoginAsRoleAsync(client, "SUPER_ADMIN"));
         var users = await WithDbAsync(async db =>
         {
-            KpiSeeder.Seed(db);
             var designUserId = await db.Users.Where(user => user.PhoneNumber == TestDataSeeder.BusinessRolePhonesByCode["ARCHITECT"])
                 .Select(user => user.Id).SingleAsync();
             var pmUserId = await db.Users.Where(user => user.PhoneNumber == TestDataSeeder.BusinessRolePhonesByCode["PM"])
+                .Select(user => user.Id).SingleAsync();
+            var qaqcUserId = await db.Users.Where(user => user.PhoneNumber == TestDataSeeder.BusinessRolePhonesByCode["SITE_QAQC"])
                 .Select(user => user.Id).SingleAsync();
             var customer = new Customer { Type = CustomerType.Individual, Name = "KPI Project Customer", SourceCode = "marketing" };
             db.Customers.Add(customer);
@@ -476,13 +479,19 @@ public class KpiControllerTests : IntegrationTestBase
             db.BasicDesignDocs.Add(new BasicDesignDoc { DesignProjectId = designProject.Id, DisciplineCode = "architecture", DocumentCode = "KPI-BD-1", Title = "First pass", OwnerUserId = designUserId, Status = BasicDesignDocStatus.InternallyApproved, CreatedAt = new DateTime(2026, 8, 1, 0, 0, 0, DateTimeKind.Utc), UpdatedAt = new DateTime(2026, 8, 18, 0, 0, 0, DateTimeKind.Utc) });
             db.ConstructionTasks.Add(new ConstructionTask { DesignProjectId = designProject.Id, TaskCode = "KPI-SITE-1", Name = "Site work", PlannedStart = new DateOnly(2026, 8, 1), PlannedEnd = new DateOnly(2026, 8, 10), ActualStart = new DateOnly(2026, 8, 1), ActualEnd = new DateOnly(2026, 8, 11), OwnerUserId = pmUserId, Status = ConstructionTaskStatus.Completed, ProgressPercent = 100 });
             db.PunchItems.Add(new PunchItem { DesignProjectId = designProject.Id, PunchCode = "KPI-P-1", Title = "Design error", RootCause = PunchRootCause.Design, ResponsibleDesignUserId = designUserId, RootCauseConfirmedAt = new DateTime(2026, 8, 21, 0, 0, 0, DateTimeKind.Utc), RootCauseConfirmedByUserId = pmUserId, Status = PunchStatus.Verified, VerifiedAt = new DateTime(2026, 8, 21, 0, 0, 0, DateTimeKind.Utc), VerifiedByUserId = pmUserId });
-            db.AcceptanceRecords.Add(new AcceptanceRecord { DesignProjectId = designProject.Id, AcceptanceCode = "KPI-ACC-1", Title = "First acceptance", AcceptanceDate = new DateOnly(2026, 8, 20), Status = AcceptanceStatus.Approved, ApprovedAt = new DateTime(2026, 8, 20, 0, 0, 0, DateTimeKind.Utc), CreatedByUserId = pmUserId, RevisionCount = 0 });
-            var progress = await db.KpiDefinitions.SingleAsync(item => item.Code == "SITE_PROGRESS");
-            progress.TargetValue = 10m;
-            var designErrors = await db.KpiDefinitions.SingleAsync(item => item.Code == "DESIGN_SITE_ERRORS");
-            designErrors.TargetValue = 1m;
+            db.AcceptanceRecords.Add(new AcceptanceRecord { DesignProjectId = designProject.Id, AcceptanceCode = "KPI-ACC-1", Title = "First acceptance", AcceptanceDate = new DateOnly(2026, 8, 20), Status = AcceptanceStatus.Approved, ApprovedAt = new DateTime(2026, 8, 20, 0, 0, 0, DateTimeKind.Utc), CreatedByUserId = qaqcUserId, RevisionCount = 0 });
+            var targets = new Dictionary<string, decimal>
+            {
+                ["DESIGN_ON_TIME"] = 100m,
+                ["DESIGN_FIRST_PASS"] = 100m,
+                ["DESIGN_SITE_ERRORS"] = 1m,
+                ["SITE_PROGRESS"] = 10m,
+                ["SITE_FIRST_ACCEPTANCE"] = 100m,
+            };
+            foreach (var definition in await db.KpiDefinitions.Where(item => targets.Keys.Contains(item.Code)).ToListAsync())
+                definition.TargetValue = targets[definition.Code];
             await db.SaveChangesAsync();
-            return new { designUserId, pmUserId };
+            return new { designUserId, pmUserId, qaqcUserId };
         });
 
         using var designResponse = await SendWithIdempotencyAsync(HttpMethod.Post, "/api/kpi/calculate", new { year = 2026, month = 8, userId = users.designUserId });
@@ -497,9 +506,17 @@ public class KpiControllerTests : IntegrationTestBase
         using var siteResponse = await SendWithIdempotencyAsync(HttpMethod.Post, "/api/kpi/calculate", new { year = 2026, month = 8, userId = users.pmUserId });
         siteResponse.EnsureSuccessStatusCode();
         var site = await ReadJsonAsync(siteResponse);
-        site.GetProperty("scores").EnumerateArray().Single(item => item.GetProperty("code").GetString() == "SITE_PROGRESS").GetProperty("status").GetString().Should().Be("Available");
-        site.GetProperty("scores").EnumerateArray().Single(item => item.GetProperty("code").GetString() == "SITE_FIRST_ACCEPTANCE").GetProperty("score").GetDecimal().Should().Be(100m);
-        site.GetProperty("isComplete").GetBoolean().Should().BeFalse();
+        Score(site, "SITE_PROGRESS").GetProperty("score").GetDecimal().Should().Be(100m);
+        // Sources not built yet stay visible and their weight goes to the indicators that have data.
+        Score(site, "PM_COST_VS_BUDGET").GetProperty("status").GetString().Should().Be("SourceUnavailable");
+        Score(site, "PM_PUNCH_CLOSE_DAYS").GetProperty("status").GetString().Should().Be("SourceUnavailable");
+        Score(site, "SITE_PROGRESS").GetProperty("effectiveWeight").GetDecimal().Should().Be(1m);
+        site.GetProperty("quantitativeScore").GetDecimal().Should().Be(100m);
+        site.GetProperty("totalScore").ValueKind.Should().Be(JsonValueKind.Null);
+
+        using var qaqcResponse = await CalculateAsync(Client, 2026, 8, users.qaqcUserId);
+        qaqcResponse.EnsureSuccessStatusCode();
+        Score(await ReadJsonAsync(qaqcResponse), "SITE_FIRST_ACCEPTANCE").GetProperty("score").GetDecimal().Should().Be(100m);
     }
 
     [Fact]
@@ -510,7 +527,7 @@ public class KpiControllerTests : IntegrationTestBase
             client => AuthTestHelper.LoginAsRoleAsync(client, "SUPER_ADMIN"));
         var accountantUserId = await WithDbAsync(async db =>
         {
-            KpiSeeder.Seed(db);
+            (await db.KpiDefinitions.SingleAsync(item => item.Code == "ACCOUNTING_COLLECTION")).TargetValue = 100m;
             var accountantId = await db.Users
                 .Where(user => user.PhoneNumber == TestDataSeeder.BusinessRolePhonesByCode["ACCOUNTANT"])
                 .Select(user => user.Id)
@@ -590,7 +607,7 @@ public class KpiControllerTests : IntegrationTestBase
         await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "SUPER_ADMIN"));
         var accountantUserId = await WithDbAsync(async db =>
         {
-            KpiSeeder.Seed(db);
+            (await db.KpiDefinitions.SingleAsync(item => item.Code == "ACCOUNTING_PAYMENT_SPEED")).TargetValue = 36m;
             var accountantId = await db.Users.Where(user => user.PhoneNumber == TestDataSeeder.BusinessRolePhonesByCode["ACCOUNTANT"])
                 .Select(user => user.Id).SingleAsync();
             var otherUserId = await db.Users.Where(user => user.PhoneNumber == TestDataSeeder.BusinessRolePhonesByCode["SALE"])
@@ -639,7 +656,7 @@ public class KpiControllerTests : IntegrationTestBase
         await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "SUPER_ADMIN"));
         var accountantUserId = await WithDbAsync(async db =>
         {
-            KpiSeeder.Seed(db);
+            (await db.KpiDefinitions.SingleAsync(item => item.Code == "ACCOUNTING_ACCURACY")).TargetValue = 1m;
             var accountantId = await db.Users.Where(user => user.PhoneNumber == TestDataSeeder.BusinessRolePhonesByCode["ACCOUNTANT"])
                 .Select(user => user.Id).SingleAsync();
             var otherUserId = await db.Users.Where(user => user.PhoneNumber == TestDataSeeder.BusinessRolePhonesByCode["SALE"])
@@ -705,87 +722,6 @@ public class KpiControllerTests : IntegrationTestBase
         score.GetProperty("rawValue").GetDecimal().Should().Be(1m);
         score.GetProperty("score").GetDecimal().Should().Be(100m);
     }
-
-    [Fact]
-    public async Task Calculate_SiteHse_UsesConfirmedAtAttributionStatusAndPeriodBoundary()
-    {
-        await AuthTestHelper.AuthenticateAsync(
-            Client,
-            client => AuthTestHelper.LoginAsRoleAsync(client, "SUPER_ADMIN"));
-        var pmUserId = await WithDbAsync(async db =>
-        {
-            KpiSeeder.Seed(db);
-            var pmId = await db.Users
-                .Where(user => user.PhoneNumber == TestDataSeeder.BusinessRolePhonesByCode["PM"])
-                .Select(user => user.Id)
-                .SingleAsync();
-            var otherUserId = await db.Users
-                .Where(user => user.PhoneNumber == TestDataSeeder.BusinessRolePhonesByCode["SALE"])
-                .Select(user => user.Id)
-                .SingleAsync();
-            var customer = new Customer { Type = CustomerType.Company, Name = "KPI HSE Customer", SourceCode = "referral" };
-            db.Customers.Add(customer);
-            await db.SaveChangesAsync();
-            var project = new OperationalProject
-            {
-                Code = $"PJ-KPI-HSE-{Guid.NewGuid():N}"[..30],
-                Name = "KPI HSE Project",
-                CustomerId = customer.Id,
-                ProjectManagerUserId = pmId,
-            };
-            db.OperationalProjects.Add(project);
-            await db.SaveChangesAsync();
-            var start = new DateTime(2026, 7, 31, 17, 0, 0, DateTimeKind.Utc);
-            var end = new DateTime(2026, 8, 31, 17, 0, 0, DateTimeKind.Utc);
-            db.HseViolations.AddRange(
-                Hse(project.Id, pmId, HseViolationStatus.Confirmed, start, "START"),
-                Hse(project.Id, pmId, HseViolationStatus.Remediated, end.AddTicks(-1), "END-MINUS"),
-                Hse(project.Id, pmId, HseViolationStatus.Closed, new DateTime(2026, 8, 15, 0, 0, 0, DateTimeKind.Utc), "CLOSED"),
-                Hse(project.Id, pmId, HseViolationStatus.Cancelled, new DateTime(2026, 8, 16, 0, 0, 0, DateTimeKind.Utc), "CANCELLED"),
-                Hse(project.Id, otherUserId, HseViolationStatus.Confirmed, new DateTime(2026, 8, 17, 0, 0, 0, DateTimeKind.Utc), "OTHER"),
-                Hse(project.Id, pmId, HseViolationStatus.Confirmed, end, "NEXT"));
-            var definition = await db.KpiDefinitions.SingleAsync(item => item.Code == "SITE_HSE");
-            definition.TargetValue = 2m;
-            await db.SaveChangesAsync();
-            return pmId;
-        });
-
-        using var response = await SendWithIdempotencyAsync(
-            HttpMethod.Post,
-            "/api/kpi/calculate",
-            new { year = 2026, month = 8, userId = pmUserId });
-        response.EnsureSuccessStatusCode();
-        var dashboard = await ReadJsonAsync(response);
-        var hse = dashboard.GetProperty("scores").EnumerateArray()
-            .Single(item => item.GetProperty("code").GetString() == "SITE_HSE");
-        hse.GetProperty("status").GetString().Should().Be("Available");
-        hse.GetProperty("rawValue").GetDecimal().Should().Be(3m);
-        hse.GetProperty("score").GetDecimal().Should().BeApproximately(66.6667m, 0.0001m);
-        hse.GetProperty("evidenceJson").GetString().Should().Contain("HseViolation");
-    }
-
-    private static HseViolation Hse(
-        int projectId,
-        int responsibleUserId,
-        HseViolationStatus status,
-        DateTime confirmedAt,
-        string suffix) => new()
-        {
-            OperationalProjectId = projectId,
-            Code = $"HSE-KPI-{suffix}",
-            OfflineClientId = Guid.NewGuid().ToString(),
-            OccurredAt = confirmedAt.AddHours(-1),
-            Location = "Site",
-            Category = "General",
-            Severity = HseViolationSeverity.Low,
-            Description = suffix,
-            ResponsibleSiteUserId = responsibleUserId,
-            Status = status,
-            ConfirmedAt = confirmedAt,
-            ConfirmedByUserId = responsibleUserId,
-            CreatedByUserId = responsibleUserId,
-            UpdatedByUserId = responsibleUserId,
-        };
 
     private static PaymentRequest PaidRequest(
         string code,

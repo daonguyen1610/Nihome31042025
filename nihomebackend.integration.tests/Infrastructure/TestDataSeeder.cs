@@ -106,6 +106,9 @@ public static class TestDataSeeder
         // something to resolve.
         NotificationTemplateSeeder.Seed(db);
 
+        // The KPI catalogue (settings, positions, indicators, criteria) exists in every environment.
+        KpiCatalogSeeder.Seed(db);
+
         if (!db.SiteSettings.Any())
         {
             db.SiteSettings.Add(new SiteSettings
