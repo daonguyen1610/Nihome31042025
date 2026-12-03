@@ -127,7 +127,7 @@ Menu CRM theo thứ tự NICON làm việc: Quản lý Khách hàng, Dự án, Q
 | Tài chính | Một phần. Chưa có: hồ sơ thanh toán hai chiều, báo cáo dòng tiền và lãi lỗ đầy đủ |
 | Google Drive | Đã triển khai; cần quản trị viên kết nối tài khoản |
 | Báo cáo | Một phần. Chưa có báo cáo tổng hợp toàn phân hệ cho Ban giám đốc |
-| KPI | Một phần: 19 chỉ số trong 6 nhóm; chưa đủ khung 11 vị trí của NICON |
+| KPI | Một phần: đủ 11 vị trí, 33 chỉ số; 18 chỉ số có số liệu, 15 chỉ số chưa có nguồn. Chưa có khiếu nại và loại trừ có duyệt |
 | Luồng duyệt chung, nhật ký thao tác, tìm kiếm toàn hệ thống, dữ liệu chuẩn | Một phần. Chưa có: ma trận duyệt thống nhất, ghi nhật ký mọi lượt tải tệp, tìm kiếm liên phân hệ, bộ lọc lưu sẵn, mẫu theo dự án |
 
 **Về file `Nicon_BreakTask_v1.xlsx`.** File này là bằng chứng kế hoạch của khách hàng, không phải ước lượng giao hàng hiện tại. Lần rà soát ngày 20/10/2026 (revision `d884b3c6`) phân loại các dòng thành `Implemented`, `Partial`, `Target`, `Open decision`, kèm ghi chú phần đã có và phần còn thiếu. Các con số tổng task và công frontend công bố trước đây đã rút lại vì không khớp với file. Không dùng số task hay tổng công cho kế hoạch thương mại nếu chưa ghi rõ phiên bản file, dòng tính, công thức, phạm vi backend/QA/triển khai, giả định và ngày duyệt. Gantt kéo thả, trình dựng luồng duyệt, mobile offline, nhập BOQ nhiều sheet tổng quát và ghim lỗi trên mặt bằng cần ước lượng riêng sau khi chốt nghiệp vụ.
@@ -229,7 +229,7 @@ Mục tiêu đã ghi nhận ngày 07/11/2026 (chưa có): bản dịch cập nh�
 NICON (hoặc người được ủy quyền) cần chốt:
 
 1. Q-01: nhóm công việc tạo trước hợp đồng giữ ở Dự án hay chuyển sang Hợp đồng; xử lý khi một dự án có nhiều hợp đồng.
-2. Q-02: công việc nội bộ có bắt buộc duyệt không; điều kiện và trọng số KPI.
+2. Q-02: công việc nội bộ có bắt buộc duyệt không; mục tiêu từng chỉ số KPI và tỷ lệ 70/30.
 3. Q-03: ai được giao việc liên phòng (PM dự án, người phụ trách Cơ hội hay cả hai).
 4. Q-04: Cung ứng và Pháp lý là phòng riêng hay thuộc phòng nào.
 5. Q-05: quy ước mã dự án.
@@ -244,7 +244,7 @@ NICON (hoặc người được ủy quyền) cần chốt:
 14. Đối chiếu bộ ISO trong `docs/Nicon/ISO/` vào checklist QA/QC và điều kiện khởi công theo loại công trình; NICON xác minh các mẫu được dẫn chiếu nhưng chưa thấy file (`TC-M02`, `TC-M23`, `TQT-M00`, `TC-M00`) và các mã trùng.
 15. Công thức ngưỡng BOQ 85/95/trên 100%.
 16. Chuyển hồ sơ Thiết kế, Pháp lý, Thi công cũ sang Dự án.
-17. Định nghĩa KPI cho các vị trí còn thiếu; sơ đồ phòng ban – vai trò chính thức.
+17. Nguồn số liệu cho 15 chỉ số KPI còn thiếu; sơ đồ phòng ban và vai trò chính thức.
 18. Ủy quyền phát hành điện tử, thu hồi phiên bản cũ, thời hạn lưu và thẩm quyền hủy hồ sơ theo quy trình kiểm soát tài liệu ISO.
 
 Lưu ý: 11 tiêu chí đánh giá cá nhân trong mẫu ISO `NS2-M01` khác với khung 11 vị trí KPI trong PRD. Con số 5% trong mẫu thanh toán ISO là khoản giữ lại bảo hành, không phải ngưỡng chậm tiến độ.
@@ -1280,23 +1280,49 @@ Số tiền đợt thanh toán là giá trị theo lịch hợp đồng, không 
 
 #### 3.8.3 Đánh giá KPI
 
-- `/admin/kpi`: chọn nhân viên và tháng, tính kết quả, xem bằng chứng nguồn, xuất file. Xem của mình hay của người khác theo quyền KPI được cấp.
-- `/admin/kpi/configuration` (cần quyền quản lý KPI): chỉ tiêu, trọng số, chiều chấm điểm, ngưỡng cảnh báo.
+Điểm tháng gồm phần định lượng (mặc định 70%) và phần quản lý trực tiếp chấm (mặc định 30%).
 
-Tính theo tháng lịch Việt Nam, tự chạy lúc 01:00 giờ Việt Nam; người có quyền tính tay được. Thiếu dữ liệu nguồn thì ghi `MissingData`, không tính 0 điểm; thiếu chỉ tiêu cũng làm chỉ số không đạt `Available`. Chỉ khóa kỳ được khi mọi chỉ số đang áp dụng đều `Available` và tổng trọng số đúng 100%. Khóa kỳ đóng băng định nghĩa và bằng chứng, không tính lại được, và không hoàn tác. Hướng dẫn sử dụng có sẵn 4 ngôn ngữ.
+| Bước | Ai làm | Làm ở đâu |
+|---|---|---|
+| 1. Cấu hình mục tiêu, trọng số, vai trò | Quản trị viên | `/admin/kpi/configuration` |
+| 2. Tính điểm tháng | Nhân viên, quản lý hoặc HCNS | `/admin/kpi`, nút **Tính KPI** |
+| 3. Chấm 5 tiêu chí, mỗi tiêu chí 0-100 | Trưởng bộ phận cùng phòng, hoặc Ban Giám đốc | `/admin/kpi`, mục **Quản lý trực tiếp đánh giá** |
+| 4. Khóa kỳ, hạn mặc định là ngày 5 tháng sau | HCNS | `/admin/kpi`, mục **Khóa kỳ KPI tháng** |
 
-Hiện có 19 chỉ số trong 6 nhóm:
+**Xem KPI.** Nhân viên thấy KPI của mình. Trưởng bộ phận thấy thêm người mình được chấm. Người có quyền xem toàn bộ thấy mọi người. Không ai tự chấm KPI của mình.
 
-| Nhóm | Vai trò |
-|---|---|
-| Kinh doanh | `SALE` |
-| Đấu thầu | `TENDER_QS` |
-| Thiết kế | `DESIGN_MANAGER`, `ARCHITECT`, `MEP_ENGINEER`, `STRUCT_ENGINEER` |
-| Công trường | `PM` |
-| Cung ứng | `PROCUREMENT` |
-| Kế toán dự án | `ACCOUNTANT` |
+**Cách tính điểm từng chỉ số.** Đạt mục tiêu được 100 điểm. Điểm thấp nhất là 0 và cao nhất là 120.
 
-Trưởng bộ phận (`DEPT_HEAD`) không thuộc nhóm KPI nào vì không nằm trong 11 vị trí KPI (PRD v2 mục 6). Trước N-05, Trưởng phòng Kinh doanh và Chủ trì thiết kế được tính KPI theo nhóm Kinh doanh và Thiết kế. Chưa đủ khung 11 vị trí của NICON: PM CM, Chỉ huy trưởng BCH, Kỹ sư hiện trường/QA-QC, QS công trường, Pháp lý, Hành chính nhân sự cần có luồng nguồn và định nghĩa được duyệt trước. Nguồn và cách tính từng chỉ số: [KPI Framework and Source Evidence](application_developer.md#719-kpi-framework-and-source-evidence).
+- Cao hơn là tốt: điểm = giá trị thực / mục tiêu × 100. Ví dụ mục tiêu 25%, đạt 20% thì được 80 điểm.
+- Thấp hơn là tốt: điểm giảm dần từ mục tiêu (100 điểm) đến mức 0 điểm. Ví dụ mục tiêu 72 giờ, mức 0 điểm 144 giờ, thực tế 108 giờ thì được 50 điểm. Để trống mức 0 điểm thì hệ thống lấy gấp đôi mục tiêu. Mục tiêu bằng 0 thì phải nhập mức 0 điểm.
+
+| Trạng thái chỉ số | Cách xử lý | Chặn khóa kỳ |
+|---|---|---|
+| Đã tính | Có số liệu và mục tiêu | Không |
+| Thiếu dữ liệu nguồn | Trong tháng không có bản ghi; bỏ qua và chia trọng số cho chỉ số còn lại | Không |
+| Chưa có nguồn dữ liệu | Phân hệ cung cấp số liệu chưa có; bỏ qua như trên | Không |
+| Thiếu cấu hình mục tiêu | Quản trị viên nhập mục tiêu rồi tính lại | Có |
+| Dữ liệu nguồn lỗi | Sửa bản ghi nguồn rồi tính lại | Có |
+
+Kỳ cũng chưa khóa được khi thiếu đánh giá của quản lý, hoặc khi không có chỉ số định lượng nào có số liệu. Kỳ đã khóa giữ nguyên kết quả, mục tiêu và tỷ lệ, kể cả khi cấu hình đổi sau đó. Không mở khóa lại được.
+
+**Cấu hình.** Hệ thống có sẵn 11 vị trí, 33 chỉ số và 5 tiêu chí; mục tiêu để trống cho NICON nhập. Quản trị viên sửa được vai trò thuộc vị trí, người đánh giá, tỷ lệ định lượng riêng, trọng số, mục tiêu, điểm sàn, điểm trần, ngày khóa và tự tính hằng đêm (mặc định tắt). Tổng trọng số của một vị trí phải bằng 100%. Thay đổi áp dụng cho kỳ chưa khóa ở lần tính tiếp theo.
+
+| Vị trí | Vai trò mặc định | Chỉ số có số liệu |
+|---|---|---|
+| Quản lý dự án | `PM` | 1/3 |
+| Chỉ huy trưởng | `SITE_COMMANDER` | 1/3 |
+| QA/QC công trường | `SITE_QAQC` | 1/3 |
+| QS công trường | `SITE_QS` | 0/3 |
+| Cung ứng | `PROCUREMENT` | 3/3 |
+| Kinh doanh | `SALE` | 3/3 |
+| Đấu thầu | `TENDER_QS` | 3/3 |
+| Thiết kế | `ARCHITECT`, `STRUCT_ENGINEER`, `MEP_ENGINEER` | 3/3 |
+| Pháp lý | `LEGAL_OFFICER` | 0/3 |
+| Kế toán dự án | `ACCOUNTANT` | 3/3 |
+| Hành chính nhân sự | `HR` | 0/3 |
+
+Ba vị trí 0/3 chưa khóa kỳ được với tỷ lệ mặc định. `DEPT_HEAD`, `DESIGN_MANAGER` và `WAREHOUSE` chưa thuộc vị trí KPI nào; quản trị viên gắn thêm được. Nguồn và cách tính từng chỉ số: [KPI Framework and Source Evidence](application_developer.md#719-kpi-framework-and-source-evidence).
 
 ### 3.9 Thông báo và tính năng dùng chung
 
@@ -1430,7 +1456,7 @@ Chủ nhiệm thiết kế là người phụ trách thiết kế cấp phòng; 
 | Kỹ sư / Kiến trúc sư Thiết kế | Công việc thiết kế, revision, bản vẽ bộ môn | Các vai trò thiết kế |
 | Kỹ sư Pháp lý & Xin phép | Checklist pháp lý, nộp hồ sơ cơ quan | `LEGAL_OFFICER` |
 | Kế toán Dự án | Phải thu, phải trả, dòng tiền, lãi lỗ | `ACCOUNTANT` |
-| Hành chính Nhân sự | Tuyển dụng, chốt/xuất KPI, yêu cầu nội bộ | `HR` cho tuyển dụng; KPI và yêu cầu nội bộ chưa có |
+| Hành chính Nhân sự | Tuyển dụng, chốt/xuất KPI, yêu cầu nội bộ | `HR` cho tuyển dụng, khóa và xuất KPI; yêu cầu nội bộ chưa có |
 
 ---
 

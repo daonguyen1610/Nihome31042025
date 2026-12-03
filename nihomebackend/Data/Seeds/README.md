@@ -90,6 +90,7 @@ Workflow resources are fail-fast inputs: malformed definitions, invalid or dupli
 - `master-data/` supplies reference values used by CRM, design, permits, and construction forms.
 - `workflows/` supplies configurable workflow definitions.
 - `notification-templates/` supplies in-app notification templates.
+- `kpi/defaults.json` supplies KPI positions, indicators, criteria and settings everywhere, without targets. `kpi/development-samples.json` adds sample targets and leads in Development only.
 - `Data/Rbac/rbac-defaults.json` supplies the permission catalog, system-role patterns, and business roles.
 
 Outside the `IntegrationTests` environment, startup applies database migrations and invokes the complete seed pipeline. This currently includes deterministic accounts and sample operational data, so production deployments must review and gate demo seeding and rotate seeded credentials.

@@ -2903,33 +2903,63 @@ thi công/nghiệm thu/permit liên kết thiết kế trả phần đó `Unavai
 
 ### 14.2 KPI và bằng chứng nguồn
 
-KPI hiện có 19 chỉ số trong sáu nhóm (Kinh doanh, Đấu thầu, Thiết kế, Công trường, Cung
-ứng, Kế toán dự án). Đây là tập con có nguồn dữ liệu của khung 11 vị trí mục tiêu của
-NICON, không được mô tả là đã phủ đủ 11 vị trí. Chỉ số thiếu luồng nguồn là `MissingData`,
-không bao giờ thành điểm 0.
+Catalog có 11 vị trí, 33 chỉ số và 5 tiêu chí quản lý chấm. `KpiCatalogSeeder` nạp
+`Data/Seeds/kpi/defaults.json` ở mọi môi trường: chỉ thêm dòng thiếu theo mã, không ghi đè
+giá trị admin đã sửa, và để trống mục tiêu. `KpiSampleSeeder` chỉ chạy ở Development: mục
+tiêu mẫu, lead mẫu, một kỳ đã khoá và một kỳ đang mở.
 
-- Một kỳ cho mỗi nhân viên/năm/tháng, ranh giới theo `Asia/Ho_Chi_Minh`, lưu UTC.
-- Tổng trọng số chỉ số đang hoạt động của một vị trí không quá 100%. Chỉ khoá kỳ khi mọi
-  chỉ số đang hoạt động là `Available` và tổng trọng số snapshot bằng 100%. Kỳ đã khoá bất
-  biến, không tính lại (mở lại cần luồng riêng được duyệt).
-- Snapshot đóng băng mã, phiên bản, trọng số, mục tiêu, chiều tính điểm, ngưỡng, kết quả
-  và bằng chứng nguồn.
-- Tự tính lúc 01:00 giờ Việt Nam hằng ngày; người có quyền tính tay được. Ngưỡng điểm thấp
-  phát tối đa một notification mỗi nhân viên/kỳ.
-- `analytics.kpi.view` chỉ xem của mình; `view.all`, `manage`, `export` lần lượt cho xem
-  người khác, quản lý định nghĩa/kỳ và xuất.
-- UI: `/admin/kpi` (chọn nhân viên/kỳ, tính, xem bằng chứng, xuất, khoá);
-  `/admin/kpi/configuration` (trọng số, mục tiêu, chiều, ngưỡng, bật/tắt; cần
-  `analytics.kpi.manage`; cờ `RequiresTarget` do backend cung cấp).
+| Thành phần | Trách nhiệm |
+|---|---|
+| `KpiScoring` | Hàm thuần: quy đổi điểm, chia lại trọng số, tổng hai phần |
+| `KpiCalculator` | Đọc nguồn, ghi snapshot; `Metrics` khai báo đơn vị và cách tính theo `MetricCode` |
+| `KpiService` | Cấu hình, quyền xem, đánh giá, khoá kỳ |
+| `KpiErrorCodes` | Mã lỗi `KPI_*`; API trả `{code, field, message}` |
 
-| Vị trí | Chỉ số (trọng số) | Nguồn |
+- Một kỳ cho mỗi nhân viên/năm/tháng, ranh giới theo múi giờ hiển thị trong cài đặt
+  website, lưu UTC.
+- `kpi_position_roles` gắn vai trò với vị trí; mỗi vai trò thuộc tối đa một vị trí. Không
+  có ánh xạ vai trò trong mã.
+- Tổng trọng số chỉ số đang hoạt động của một vị trí phải bằng 100%.
+- `MissingData` và `SourceUnavailable` bị bỏ qua, trọng số chia cho chỉ số còn lại.
+  `MissingConfiguration`, `DataError`, thiếu đánh giá của quản lý hoặc không có chỉ số định
+  lượng nào có số liệu thì chặn khoá kỳ.
+- Tổng = tỷ lệ định lượng × điểm định lượng + phần còn lại × điểm quản lý. Tỷ lệ lấy từ vị
+  trí, trống thì lấy `kpi_settings`; kỳ đã khoá giữ tỷ lệ lúc khoá.
+- Snapshot đóng băng mã, phiên bản, trọng số, mục tiêu, mức 0 điểm, chiều tính điểm,
+  ngưỡng, kết quả và bằng chứng nguồn. Kỳ đã khoá bất biến.
+- Tự tính lúc 01:00 theo múi giờ trên khi `AutoCalculationEnabled` bật (mặc định tắt).
+  Ngưỡng điểm thấp phát tối đa một notification mỗi nhân viên/kỳ.
+- Người chấm phải giữ `EvaluatorRoleCode` của vị trí và cùng phòng với nhân viên, hoặc là
+  `BGD`. Không ai tự chấm.
+
+| Method | Route (`/api/kpi`) | Quyền `analytics.kpi.*` |
 |---|---|---|
-| Kinh doanh | Tỷ lệ Lead → hợp đồng (40%); doanh thu hợp đồng mới ký (40%, cần mục tiêu); thời gian tương tác đầu tiên (20%, cần mục tiêu) | Lead, hợp đồng Upstream, activity đầu tiên không phải ghi chú |
+| `GET` | `/configuration` | `manage` |
+| `PUT` | `/settings`, `/positions/{id}`, `/manager-criteria` | `manage` |
+| `GET` | `/eligible-users`, `/dashboard` | `view`; người khác cần `view.all` hoặc được chấm người đó |
+| `POST` | `/calculate` | `view`, như trên; cần `Idempotency-Key` |
+| `PUT` | `/periods/{year}/{month}/review` | `review` |
+| `GET` | `/periods/{year}/{month}/lock-readiness` | `lock` |
+| `POST` | `/periods/{year}/{month}/lock`, `/lock-all` | `lock` |
+| `GET` | `/export` | `export` |
+
+Quyền mặc định: `review` cho `DEPT_HEAD` mọi phòng và `BGD`; `lock` cho `HR` và `DEPT_HEAD`
+phòng HCNS. Seed quyền chỉ thêm, nên database đang chạy vẫn giữ `manage` đã cấp cho
+`ACCOUNTANT` và `DEPT_HEAD` phòng Kinh doanh, Tài chính; admin thu hồi tay nếu cần.
+
+| Vị trí | Chỉ số có nguồn (trọng số) | Nguồn |
+|---|---|---|
+| Kinh doanh | Tỷ lệ Lead → hợp đồng (40%); doanh thu hợp đồng mới ký (40%); thời gian tương tác đầu tiên (20%) | Lead, hợp đồng Upstream, activity đầu tiên không phải ghi chú |
 | Đấu thầu | Tỷ lệ trúng (40%); chuẩn bị đúng hạn (30%); độ chính xác dự toán (30%) | Lần nộp đầu, checklist, dự toán duyệt so BOQ thi công cuối |
-| Thiết kế | Giao bản vẽ đúng hạn (40%); duyệt lần đầu (30%); lỗi thiết kế công trường báo (30%, cần mục tiêu) | Lịch thiết kế, revision bản vẽ, Punch đã xác minh có nguyên nhân Design |
-| Công trường | Chênh tiến độ (30%); hao hụt vật tư (30%); nghiệm thu lần đầu (20%); vi phạm HSE (20%) — các chỉ số trừ nghiệm thu cần mục tiêu | Task thi công, xuất kho so BOQ cuối, nghiệm thu, HSE đã xác nhận |
-| Cung ứng | Tối ưu chi phí mua (40%); thời gian giao (30%, cần mục tiêu); đánh giá chất lượng NCC (30%) | Đơn giá BOQ cuối so dòng hợp đồng Downstream, MR duyệt → phiếu nhập cuối, Vendor Rating PM duyệt |
-| Kế toán dự án | Thu đúng hạn (40%); thời gian xử lý thanh toán đối tác (30%, mặc định 72 giờ); độ chính xác số liệu (30%, mặc định 1 điều chỉnh) | Mốc Upstream theo kế toán phụ trách, Payment Request đã kiểm → đã chi, điều chỉnh sau khoá sổ |
+| Thiết kế | Giao bản vẽ đúng hạn (40%); duyệt lần đầu (30%); lỗi thiết kế công trường báo (30%) | Lịch thiết kế, revision bản vẽ, Punch đã xác minh có nguyên nhân Design |
+| PM | Độ lệch tiến độ (30%) | Task thi công |
+| Chỉ huy trưởng | Hao hụt vật tư (30%) | Xuất kho so BOQ cuối |
+| QA/QC công trường | Nghiệm thu đạt lần đầu (40%) | Biên bản nghiệm thu |
+| Cung ứng | Tối ưu chi phí mua (40%); thời gian giao (30%); đánh giá chất lượng NCC (30%) | Đơn giá BOQ cuối so dòng hợp đồng Downstream, MR duyệt → phiếu nhập cuối, Vendor Rating PM duyệt |
+| Kế toán dự án | Thu đúng hạn (40%); thời gian xử lý thanh toán đối tác (30%); độ chính xác số liệu (30%) | Mốc Upstream theo kế toán phụ trách, Payment Request đã kiểm → đã chi, điều chỉnh sau khoá sổ |
+
+15 chỉ số còn lại, gồm toàn bộ chỉ số của QS công trường, Pháp lý và HCNS, là
+`SourceUnavailable`: có trong `KpiCalculator.Metrics` nhưng chưa có hàm tính.
 
 Quy tắc nguồn KPI:
 
@@ -2941,7 +2971,8 @@ Quy tắc nguồn KPI:
 3. Bản ghi tài chính/kho đã duyệt hoặc posted bất biến; sửa bằng hoàn hoặc phiên bản mới.
 4. Áp quy tắc ghi chung ([6.2](#62-quy-tắc-ghi-dùng-chung)) và audit; JSON bằng chứng lưu
    loại thực thể, ID, phiên bản nguồn, người chịu trách nhiệm, thời điểm.
-5. Không có mẫu số hoặc bản ghi duyệt thì `MissingData`.
+5. Không có bản ghi duyệt trong kỳ thì `MissingData`; mẫu số sai (ngân sách bằng 0) thì
+   `DataError`.
 
 Giả định triển khai hiện tại (chưa phải quyết định NICON khi baseline 03/10 không nêu hoặc
 mâu thuẫn):
@@ -2951,14 +2982,14 @@ mâu thuẫn):
 | D-01 | Seed sáu nhóm quyền chức năng CRM, HR, Procurement, Construction, Design, Finance; Pháp lý dùng nhóm Construction. Không phải sơ đồ tổ chức đã duyệt; cơ cấu năm phòng và vị trí Cung ứng/Pháp lý là Q-04 |
 | D-02 | BOQ thi công duyệt mới nhất thành BOQ cuối khi dự án hoàn thành; VO chỉ ảnh hưởng qua revision BOQ được duyệt |
 | D-03 | Punch đã xác minh có nguyên nhân Design tính đều cho người thiết kế chịu trách nhiệm; người sửa không tự động là người chịu trách nhiệm |
-| D-04 | HSE đã xác nhận tính đều cho người phụ trách công trường; nháp, đã báo, từ chối, huỷ và nhật ký không tính |
+| D-04 | Số vi phạm HSE không còn là chỉ số mặc định (PRD v2 mục 6); dòng `SITE_HSE` cũ được giữ ở trạng thái tắt |
 | D-05 | Hao hụt = `100 * max(xuất ròng − hạn mức BOQ cuối, 0) / hạn mức`; hạn mức thiếu hoặc 0 không cho điểm giả |
 | D-06 | Thời gian giao tính giờ lịch từ duyệt MR tới phiếu nhập cuối đáp ứng đủ |
 | D-07 | Mỗi hợp đồng Downstream hoàn thành một phiếu đánh giá; chất lượng, tiến độ, chi phí, HSE bằng trọng số; Cung ứng lập, PM dự án duyệt |
 | D-08 | Thu đúng hạn: mốc Upstream đến hạn trong tháng, chỉ `Paid` đủ vào/trước hạn mới đạt |
 | D-09 | Xử lý thanh toán tính giờ lịch từ `ValidatedAt` tới `PaidAt` theo kế toán được giao |
 | D-10 | Mỗi điều chỉnh sau khoá sổ được duyệt tính một lần cho kế toán của bút toán gốc; hoàn không tính thêm |
-| D-11 | Triển khai đủ luồng nguồn cùng lúc; mục tiêu số do admin cấu hình; kỳ không khoá được khi chỉ số thiếu nguồn hoặc cấu hình |
+| D-11 | Mục tiêu số do admin cấu hình; chỉ số thiếu mục tiêu chặn khoá kỳ, chỉ số thiếu nguồn thì không |
 
 Migration nguồn: `AddPunchRootCauseAttribution`, `AddReceivableAccountability`,
 `AddHseViolations`, `AddProcurementControlChain`, `AddFinanceControlWorkflows`. Punch và
@@ -3341,8 +3372,8 @@ hợp đồng, ba dự án thiết kế, hai khảo sát, hai gói thầu, đi t
 bàn giao. Chuỗi chính là Nhà máy may An Phú (KCN Quế Võ, hư cấu); Nhà máy cơ khí Hòa Bình
 có hai RFQ, BOQ điện đã duyệt, vendor và báo giá cạnh tranh. Tên hiển thị không có tiền tố
 `[SAMPLE]`; dữ liệu demo nhận diện bằng mã ổn định và marker nội bộ (`[SAMPLE_CONTRACT]`,
-`[SAMPLE_DP]`), bản ghi con chỉ gắn vào dự án mẫu có marker. KPI seed chỉ là định nghĩa,
-không phải kết quả. Seed idempotent: chạy lại giữ số dòng và nội dung/trạng thái/quan hệ
+`[SAMPLE_DP]`), bản ghi con chỉ gắn vào dự án mẫu có marker. KPI mẫu có mục tiêu,
+một kỳ đã khoá và một kỳ đang mở. Seed idempotent: chạy lại giữ số dòng và nội dung/trạng thái/quan hệ
 admin đã sửa; thu nhỏ manifest không xoá dòng đã seed; backfill chỉ điền quan hệ còn thiếu
 (Sales thuộc user SALE, dự án và thi công ưu tiên PM, tài liệu thiết kế ưu tiên `DEPT_HEAD` phòng Thiết kế
 rồi ARCHITECT, pháp lý ưu tiên LEGAL_OFFICER). Khi có web root, seed tạo PDF giữ chỗ dưới
@@ -3398,7 +3429,7 @@ thu.
 | Mã | Cần chốt | Gói bị ảnh hưởng |
 |---|---|---|
 | Q-01 | Tiền hợp đồng theo nhóm việc; phân bổ khi một dự án có nhiều hợp đồng | ROOT-01, WORK-01, COMM-01 |
-| Q-02 | Việc nội bộ có cần duyệt; chỉ số, trọng số, kỳ khoá KPI | WORK-01, REPORT-01 |
+| Q-02 | Việc nội bộ có cần duyệt; mục tiêu từng chỉ số và tỷ lệ 70/30 của KPI | WORK-01, REPORT-01 |
 | Q-03 / Q-04 | Ai giao việc liên phòng; cơ cấu năm phòng, vị trí Cung ứng/Pháp lý; bộ quyền mẫu | RBAC-01, ROOT-01, WORK-01 |
 | Q-05 | Quy ước mã dự án, chuẩn hoá, thời điểm được đổi/khoá | CRM-01 |
 | Q-06 / Q-07 / Q-10 | Người nhận chỉ góp ý hay phải đồng thuận; CC mặc định; ranh giới Lead duyệt việc và Manager chốt giai đoạn | DESIGN-01, DESIGN-02 |
