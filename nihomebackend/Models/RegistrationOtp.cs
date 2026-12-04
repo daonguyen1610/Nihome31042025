@@ -1,3 +1,5 @@
+using System.ComponentModel.DataAnnotations;
+
 namespace NihomeBackend.Models;
 
 public class RegistrationOtp
@@ -15,6 +17,10 @@ public class RegistrationOtp
     public DateTime ExpiresAt { get; set; }
 
     public bool IsUsed { get; set; }
+
+    /// <summary>Wrong tries on this code. Checked on write, so parallel guesses cannot skip the limit.</summary>
+    [ConcurrencyCheck]
+    public int AttemptCount { get; set; }
 
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 }

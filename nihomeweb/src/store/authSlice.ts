@@ -144,9 +144,16 @@ export const forgotVerifyOtpThunk = createAsyncThunk(
 
 export const forgotCompleteThunk = createAsyncThunk(
   "auth/forgotComplete",
-  async (payload: { identifier: string; newPassword: string }, { rejectWithValue }) => {
+  async (
+    payload: { identifier: string; newPassword: string; otpCode: string },
+    { rejectWithValue },
+  ) => {
     try {
-      const { data } = await authApi.forgotComplete(payload.identifier, payload.newPassword);
+      const { data } = await authApi.forgotComplete(
+        payload.identifier,
+        payload.newPassword,
+        payload.otpCode,
+      );
       return data;
     } catch (err) {
       return rejectWithValue(extractError(err));

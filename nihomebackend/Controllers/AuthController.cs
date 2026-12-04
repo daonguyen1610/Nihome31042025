@@ -25,6 +25,8 @@ public class AuthController : ControllerBase
     private readonly JwtOptions _jwtOptions;
     private readonly IAuditLogger _audit;
     private readonly ILogger<AuthController> _logger;
+    private readonly IHostEnvironment _env;
+    private readonly LoginThrottle _loginThrottle;
 
     public AuthController(
         AppDbContext db,
@@ -35,7 +37,9 @@ public class AuthController : ControllerBase
         IMapper mapper,
         IOptions<JwtOptions> jwtOptions,
         IAuditLogger audit,
-        ILogger<AuthController> logger)
+        ILogger<AuthController> logger,
+        IHostEnvironment env,
+        LoginThrottle loginThrottle)
     {
         _db = db;
         _passwordService = passwordService;
@@ -46,6 +50,8 @@ public class AuthController : ControllerBase
         _jwtOptions = jwtOptions.Value;
         _audit = audit;
         _logger = logger;
+        _env = env;
+        _loginThrottle = loginThrottle;
     }
 
     [HttpPost("login")]
@@ -58,8 +64,25 @@ public class AuthController : ControllerBase
         }
 
         var user = await AuthIdentifier.FindUserAsync(_db, request.Identifier, ct);
+        var address = HttpContext.Connection.RemoteIpAddress;
+        if (user != null && _loginThrottle.IsBlocked(user.Id, address))
+        {
+            _audit.Log(new AuditEvent
+            {
+                Action = "auth.login",
+                ResourceType = "User",
+                ResourceId = user.Id.ToString(),
+                Message = $"Login blocked after repeated failures for {user.PhoneNumber}",
+                Status = AuditStatus.Denied,
+                FailureReason = "too_many_failures",
+            });
+            return StatusCode(StatusCodes.Status429TooManyRequests,
+                new { message = "Too many failed logins. Please try again later." });
+        }
+
         if (user == null || !_passwordService.Verify(user, request.Password))
         {
+            if (user != null) _loginThrottle.RecordFailure(user.Id, address);
             _audit.Log(new AuditEvent
             {
                 Action = "auth.login",
@@ -153,8 +176,7 @@ public class AuthController : ControllerBase
             return BadRequest(new { message = "Account not found." });
         }
 
-        var settings = await GetSiteSettingsAsync();
-        if (!settings.EnableOtpForForgotPassword)
+        if (!await IsResetOtpRequiredAsync())
         {
             return Ok(new
             {
@@ -164,7 +186,15 @@ public class AuthController : ControllerBase
             });
         }
 
-        await _otpService.GenerateOtp(user.PhoneNumber, user.FullName, user.Email);
+        try
+        {
+            await _otpService.GenerateOtp(user.PhoneNumber, user.FullName, user.Email);
+        }
+        catch (InvalidOperationException)
+        {
+            return BadRequest(new { message = "OTP request limit exceeded." });
+        }
+
         return Ok(new
         {
             message = "OTP code sent to email.",
@@ -177,8 +207,7 @@ public class AuthController : ControllerBase
     [HttpPost("forgot/reset-direct")]
     public async Task<IActionResult> ForgotPasswordResetDirect(ForgotPasswordCompleteRequest request, CancellationToken ct = default)
     {
-        var settings = await GetSiteSettingsAsync();
-        if (settings.EnableOtpForForgotPassword)
+        if (await IsResetOtpRequiredAsync())
         {
             return BadRequest(new { message = "OTP verification is required. Please use the standard forgot password flow." });
         }
@@ -197,6 +226,7 @@ public class AuthController : ControllerBase
 
         user.PasswordHash = _passwordService.Hash(user, request.NewPassword);
         await _db.SaveChangesAsync();
+        await _refreshTokenService.RevokeAllForUserAsync(user.Id);
         return Ok(new { message = "Password reset completed." });
     }
 
@@ -228,13 +258,12 @@ public class AuthController : ControllerBase
             return BadRequest(new { message = "Account not found." });
         }
 
-        var settings = await GetSiteSettingsAsync();
-        if (settings.EnableOtpForForgotPassword)
+        if (await IsResetOtpRequiredAsync())
         {
-            var otpEntry = await _otpService.GetLatestOtp(user.PhoneNumber);
-            if (otpEntry == null || otpEntry.IsUsed || otpEntry.ExpiresAt < DateTime.UtcNow)
+            var otpEntry = await _otpService.VerifyOtp(user.PhoneNumber, request.OtpCode ?? string.Empty);
+            if (otpEntry == null)
             {
-                return BadRequest(new { message = "OTP session not found or expired." });
+                return BadRequest(new { message = "Invalid OTP." });
             }
 
             await _otpService.MarkAsUsed(otpEntry);
@@ -242,14 +271,14 @@ public class AuthController : ControllerBase
 
         user.PasswordHash = _passwordService.Hash(user, request.NewPassword);
         await _db.SaveChangesAsync();
+        await _refreshTokenService.RevokeAllForUserAsync(user.Id);
         return Ok(new { message = "Password reset completed." });
     }
 
     [HttpPost("forgot/resend-otp")]
     public async Task<IActionResult> ResendForgotOtp(ResendOtpRequest request, CancellationToken ct = default)
     {
-        var settings = await GetSiteSettingsAsync();
-        if (!settings.EnableOtpForForgotPassword)
+        if (!await IsResetOtpRequiredAsync())
         {
             return BadRequest(new { message = "OTP verification is disabled for forgot password." });
         }
@@ -278,9 +307,10 @@ public class AuthController : ControllerBase
         return Ok(new { message = "OTP resent to email." });
     }
 
-    private async Task<SiteSettings> GetSiteSettingsAsync() =>
-        await _db.SiteSettings.AsNoTracking().FirstOrDefaultAsync()
-        ?? new SiteSettings();
+    /// <summary>The setting that turns the code off works only in Development, where no mail is sent.</summary>
+    private async Task<bool> IsResetOtpRequiredAsync() =>
+        !_env.IsDevelopment() ||
+        (await _db.SiteSettings.AsNoTracking().FirstOrDefaultAsync() ?? new SiteSettings()).EnableOtpForForgotPassword;
 
     /// <summary>
     /// Password-reset OTP is stored against the account phone. If the client

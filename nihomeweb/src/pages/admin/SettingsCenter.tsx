@@ -98,7 +98,10 @@ const sections: { key: SectionKey; labelKey: string; icon: LucideIcon }[] = [
   { key: "work-task-overdue", labelKey: "myWork.overdue.title", icon: BellRing },
   { key: "variation-order-limit", labelKey: "variationOrders.limitTitle", icon: Scale },
   { key: "procurement-limit", labelKey: "procurement.limit.title", icon: Scale },
-  { key: "security", labelKey: "settings.tab.security", icon: ShieldCheck },
+  // Its only switch turns the emailed reset code off, which the server allows in Development only.
+  ...(import.meta.env.DEV
+    ? [{ key: "security" as const, labelKey: "settings.tab.security", icon: ShieldCheck }]
+    : []),
   { key: "contracts", labelKey: "settings.contractUploads.tab", icon: FileText },
   { key: "design-files", labelKey: "settings.designUploads.tab", icon: PencilRuler },
   { key: "tender-files", labelKey: "settings.tenderUploads.tab", icon: Gavel },
@@ -1001,7 +1004,7 @@ const SettingsCenter = () => {
               <WorkTaskOverdueReminder />
               <VariationOrderLimit />
               <ProcurementApprovalLimit />
-              <SecurityTab />
+              {import.meta.env.DEV && <SecurityTab />}
               <UploadLimitTab
                 sectionKey="contracts"
                 icon={FileText}

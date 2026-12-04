@@ -392,6 +392,16 @@ public class OtpServiceTests : IDisposable
         Assert.Null(result);
     }
 
+    [Fact]
+    public async Task VerifyOtp_AfterFiveWrongTries_RefusesTheRightCode()
+    {
+        var otp = await _sut.GenerateOtp("0123456789", "User", null);
+        for (var i = 0; i < OtpService.MaxAttempts; i++)
+            Assert.Null(await _sut.VerifyOtp("0123456789", "000000"));
+
+        Assert.Null(await _sut.VerifyOtp("0123456789", otp));
+    }
+
     // =============================================
     // MarkAsUsed — Normal Cases
     // =============================================
