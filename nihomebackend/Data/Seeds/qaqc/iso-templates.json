@@ -1,0 +1,1110 @@
+{
+  "templates": [
+    {
+      "code": "BB07-I010-01",
+      "sourceForm": "I010-01 Rev 01.08.06",
+      "nameVi": "Biên bản nghiệm thu đào đất",
+      "name": "Excavation acceptance record",
+      "nameZh": "土方开挖验收记录",
+      "nameJa": "掘削検収記録",
+      "items": [
+        {
+          "code": "1",
+          "title": "Bản vẽ dùng cho thi công, Bản vẽ triển khai thi công"
+        },
+        {
+          "code": "2",
+          "title": "Biện pháp thi công và biện pháp ATLĐ"
+        },
+        {
+          "code": "3",
+          "title": "Biên bản kiểm tra rà mìn, Giấy phép đào đất"
+        },
+        {
+          "code": "4",
+          "title": "Đường di chuyển, bãi tập kết vật tư, thiết bị và máy móc"
+        },
+        {
+          "code": "5",
+          "title": "Hệ thống điện, nước, đèn chiếu sáng phục vụ thi công"
+        },
+        {
+          "code": "6",
+          "title": "Định vị, vị trí, hình dạng, kích thước, cao độ, taluy đào"
+        },
+        {
+          "code": "7",
+          "title": "Dây ngăn, bảng báo hiệu, đường & thang lên xuống hố đào"
+        },
+        {
+          "code": "8",
+          "title": "Vị trí đổ đất, hố thu nước, bơm nước hố đào, chống sạt lở"
+        },
+        {
+          "code": "9",
+          "title": "Hình dạng, kích thước, cao độ đáy hố đào"
+        },
+        {
+          "code": "10",
+          "title": "Dọn dẹp, vệ sinh khu vực sau khi đào xong"
+        }
+      ]
+    },
+    {
+      "code": "BB07-I010-02",
+      "sourceForm": "I010-02 Rev 01.08.06",
+      "nameVi": "Biên bản nghiệm thu đổ bêtông lót",
+      "name": "Blinding concrete pour acceptance record",
+      "nameZh": "垫层混凝土浇筑验收记录",
+      "nameJa": "捨てコンクリート打設検収記録",
+      "items": [
+        {
+          "code": "1",
+          "title": "Biện pháp thi công, biện pháp ATLĐ, bản vẽ dùng cho thi công"
+        },
+        {
+          "code": "2",
+          "title": "Đường di chuyển, bãi tập kết vật tư, thiết bị và máy móc"
+        },
+        {
+          "code": "3",
+          "title": "Dây ngăn, bảng báo hiệu, đường & thang lên xuống"
+        },
+        {
+          "code": "4",
+          "title": "Hệ thống điện, nước, đèn chiếu sáng phục vụ thi công"
+        },
+        {
+          "code": "5",
+          "title": "Đầm đất, làm phẳng bề mặt đất, vệ sinh, kiểm tra độ chặt"
+        },
+        {
+          "code": "6",
+          "title": "Định vị, hình dạng, cao độ, chiều dày, cốp pha bêtông lót"
+        },
+        {
+          "code": "7",
+          "title": "Vật tư, nhân công, dụng cụ thi công, thiết bị"
+        },
+        {
+          "code": "8",
+          "title": "Độ phẳng mặt và cao độ bêtông lót sau khi đổ"
+        },
+        {
+          "code": "9",
+          "title": "Dọn dẹp, vệ sinh mặt bằng sau khi đổ bêtông xong"
+        },
+        {
+          "code": "10",
+          "title": "Tưới nước bảo dưỡng bêtông lót"
+        }
+      ]
+    },
+    {
+      "code": "BB07-I010-03",
+      "sourceForm": "I010-03 Rev 01.08.06",
+      "nameVi": "Biên bản nghiệm thu cốp pha",
+      "name": "Formwork acceptance record",
+      "nameZh": "模板验收记录",
+      "nameJa": "型枠検収記録",
+      "items": [
+        {
+          "code": "1",
+          "title": "Bản vẽ dùng cho thi công, Bản vẽ triễn khai thi công"
+        },
+        {
+          "code": "2",
+          "title": "Biện pháp thi công, Biện pháp ATLĐ"
+        },
+        {
+          "code": "3",
+          "title": "Hệ thống điện, nước, đèn chiếu sáng phục vụ thi công"
+        },
+        {
+          "code": "4",
+          "title": "Định vị, vị trí, kích thước, hình dạng, cao độ cốp pha cấu kiện"
+        },
+        {
+          "code": "5",
+          "title": "Giàn giáo, lan can, cây chống, neo giằng, sàn thao tác, thang, thang treo, lưới bao che, lưới an toàn, BHLĐ cá nhân"
+        },
+        {
+          "code": "6",
+          "title": "Bề mặt, độ phẳng, thẳng cốp pha khi lắp đặt"
+        },
+        {
+          "code": "7",
+          "title": "Cáp, gông, ti, giằng liên kết, cáp neo giằng"
+        },
+        {
+          "code": "8",
+          "title": "Lổ chờ, màng ngăn nước, các chi tiết đặt trước trong bêtông"
+        },
+        {
+          "code": "9",
+          "title": "Các hộp, ống, cấu kiện đặt ngầm, lổ chờ, chi tiết chờ cho M/E"
+        },
+        {
+          "code": "10",
+          "title": "Độ bum bê đáy dầm, đáy sàn"
+        },
+        {
+          "code": "11",
+          "title": "Độ kín, độ thẳng đứng, độ vuông góc, vát cạnh cốp pha"
+        },
+        {
+          "code": "12",
+          "title": "Độ ổn định của giàn giáo, lan can, cây chống, sàn thao tác, cốp pha, hệ giằng & neo giữ cốp pha, giàn giáo, cây chống"
+        },
+        {
+          "code": "13",
+          "title": "Vị trí, hình dạng, kích thước, cao độ đáy & bề mặt sau khi đổ bêtông"
+        },
+        {
+          "code": "14",
+          "title": "Dọn dẹp, vệ sinh mặt bằng và cốp pha, giàn giáo, cây chống"
+        }
+      ]
+    },
+    {
+      "code": "BB07-I010-04",
+      "sourceForm": "I010-04 Rev 01.08.06",
+      "nameVi": "Biên bản nghiệm thu cốt thép",
+      "name": "Reinforcement acceptance record",
+      "nameZh": "钢筋验收记录",
+      "nameJa": "鉄筋検収記録",
+      "items": [
+        {
+          "code": "1",
+          "title": "Bản vẽ dùng cho thi công, bản vẽ triễn khai thi công"
+        },
+        {
+          "code": "2",
+          "title": "Biện pháp thi công, biện pháp ATLĐ"
+        },
+        {
+          "code": "3",
+          "title": "Hệ thống điện, nước, đèn chiếu sáng phục vụ thi công"
+        },
+        {
+          "code": "4",
+          "title": "Chủng loại, cường độ, kết quả kiểm tra cường độ thép"
+        },
+        {
+          "code": "5",
+          "title": "Quy cách cốt thép, chi tiết cốt thép, thép chờ, thép biện pháp"
+        },
+        {
+          "code": "6",
+          "title": "Khoảng cách cốt thép, số lượng cốt thép, cục kê thép"
+        },
+        {
+          "code": "7",
+          "title": "Lớp bảo vệ cốt thép"
+        },
+        {
+          "code": "8",
+          "title": "Đoạn nối & vị trí nối cốt thép, đoạn neo cốt thép"
+        },
+        {
+          "code": "9",
+          "title": "Cốt thép chờ, cốt thép biện pháp, lổ chờ, gia cường thép"
+        },
+        {
+          "code": "10",
+          "title": "Đục nhám bêtông cũ, vệ sinh cốt thép"
+        },
+        {
+          "code": "11",
+          "title": "Dọn dẹp, vệ sinh khu vực thi công"
+        }
+      ]
+    },
+    {
+      "code": "BB07-I010-05",
+      "sourceForm": "I010-05 Rev 01.08.06",
+      "nameVi": "Biên bản nghiệm thu đổ bêtông",
+      "name": "Concrete pour acceptance record",
+      "nameZh": "混凝土浇筑验收记录",
+      "nameJa": "コンクリート打設検収記録",
+      "items": [
+        {
+          "code": "I.1",
+          "title": "Biện pháp thi công & ATLĐ, bản vẽ thi công, bản vẽ triễn khai"
+        },
+        {
+          "code": "I.2",
+          "title": "Đường di chuyển, bãi tập kết bơm bêtông, vật tư và máy móc"
+        },
+        {
+          "code": "I.3",
+          "title": "Hệ thống điện, nước, đèn chiếu sáng phục vụ thi công"
+        },
+        {
+          "code": "I.4",
+          "title": "Các hộp, ống, cấu kiện đặt ngầm, lổ chờ, chi tiềt chờ M/E"
+        },
+        {
+          "code": "I.5",
+          "title": "Sàn thao tác, lan can, thang, thang treo, giàn giáo, cây chống, neo giằng và độ ổn định hệ chống cốp pha, lưới bao che, lưới an toàn, BHLĐ cá nhân"
+        },
+        {
+          "code": "I.6",
+          "title": "Vị trí, kích thước, cao độ cấu kiện đổ bêtông"
+        },
+        {
+          "code": "I.7",
+          "title": "Đầm dùi, máy xoa, công nhân (thi công và dự phòng)"
+        },
+        {
+          "code": "I.8",
+          "title": "Vệ sinh, làm ẩm bề mặt cốp pha trước khi đổ bêtông"
+        },
+        {
+          "code": "I.9",
+          "title": "Phiếu giao hàng, khối lượng, mẩu thử bêtông"
+        },
+        {
+          "code": "I.10",
+          "title": "Chiều dày, cao độ cấu kiện bêtông, xoa mặt, hoàn thiện bề mặt"
+        },
+        {
+          "code": "II.1",
+          "title": "Bề mặt, hình dáng, kích thước, tim trục, cao độ cấu kiện bêtông"
+        },
+        {
+          "code": "II.2",
+          "title": "Dọn dẹp, vệ sinh mặt bằng, cốp pha, giàn giáo, cây chống, lưới,…"
+        },
+        {
+          "code": "II.3",
+          "title": "Bảo dưỡng & bảo vệ bêtông, bề mặt bêtông sau khi đổ"
+        },
+        {
+          "code": "II.4",
+          "title": "Khối lượng bêtông thực đổ"
+        },
+        {
+          "code": "II.5",
+          "title": "Số mẫu thử"
+        }
+      ]
+    },
+    {
+      "code": "BB07-I010-06",
+      "sourceForm": "I010-06 Rev 01.08.06",
+      "nameVi": "Biên bản nghiệm thu lấp hố đào",
+      "name": "Excavation backfill acceptance record",
+      "nameZh": "基坑回填验收记录",
+      "nameJa": "掘削部の埋戻し検収記録",
+      "items": [
+        {
+          "code": "1",
+          "title": "Biện pháp thi công & ATLĐ, bản vẽ thi công"
+        },
+        {
+          "code": "2",
+          "title": "Đường di chuyển, bãi tập kết vật tư, thiết bị và máy móc"
+        },
+        {
+          "code": "3",
+          "title": "Giấy phép lấp hố đào"
+        },
+        {
+          "code": "4",
+          "title": "Hệ thống điện, nước, đèn chiếu sáng phục vụ thi công"
+        },
+        {
+          "code": "5",
+          "title": "Hiện trạng hố đào, vệ sinh hố đào trước khi lấp"
+        },
+        {
+          "code": "6",
+          "title": "Vận hành thử thiết bị san ủi, đầm nén, thiết bị dự phòng"
+        },
+        {
+          "code": "7",
+          "title": "Vật liệu lấp, chiều dày lấp, độ ẩm, độ chặt đầm nén"
+        },
+        {
+          "code": "8",
+          "title": "Thử nghiệm và kết quả kiểm tra độ chặt sau khi lấp từng lớp"
+        },
+        {
+          "code": "9",
+          "title": "Dọn dẹp, vệ sinh khu mặt bằng sau khi san lấp"
+        }
+      ]
+    },
+    {
+      "code": "BB07-I010-07",
+      "sourceForm": "I010-07 Rev 01.08.06",
+      "nameVi": "Biên bản nghiệm thu gia công kết cấu thép",
+      "name": "Steel structure fabrication acceptance record",
+      "nameZh": "钢结构加工验收记录",
+      "nameJa": "鉄骨製作検収記録",
+      "items": [
+        {
+          "code": "1",
+          "title": "Biện pháp thi công, Biện pháp ATLĐ"
+        },
+        {
+          "code": "2",
+          "title": "Bản vẽ dùng cho thi công, bản vẽ triển khai thi công"
+        },
+        {
+          "code": "3",
+          "title": "Xưởng gia công, chứng chỉ tay nghề thợ & kiểm định thiết bị"
+        },
+        {
+          "code": "4",
+          "title": "Kết quả kiểm nghiệm thép và vật tư phụ"
+        },
+        {
+          "code": "5",
+          "title": "Kích thước chi tiết, đường hàn, bulông & bản liên kết, thanh giằng"
+        },
+        {
+          "code": "6",
+          "title": "Kích thước các cấu kiện, chi tiết sau khi gia công"
+        },
+        {
+          "code": "7",
+          "title": "Kết quả kiểm tra chất lượng đường hàn, bulông liên kết"
+        },
+        {
+          "code": "8",
+          "title": "Chủng loại, mã số, màu sắc sơn lót, sơn phủ, tỉ lệ pha trộn, độ dày"
+        },
+        {
+          "code": "9",
+          "title": "Vệ sinh gỉ, dầu mỡ và các chất độc hại, phun cát kết cấu thép"
+        },
+        {
+          "code": "10",
+          "title": "Bảo vệ bề mặt sơn khi vận chuyển và lắp dựng"
+        }
+      ]
+    },
+    {
+      "code": "BB07-I010-08",
+      "sourceForm": "I010-08 Rev 01.08.06",
+      "nameVi": "Biên bản nghiệm thu lắp dựng kết cấu thép",
+      "name": "Steel structure erection acceptance record",
+      "nameZh": "钢结构安装验收记录",
+      "nameJa": "鉄骨建方検収記録",
+      "items": [
+        {
+          "code": "1",
+          "title": "Bản vẽ thi công, Bản vẽ triễn khai"
+        },
+        {
+          "code": "2",
+          "title": "Biện pháp lắp dựng, Biện pháp ATLĐ"
+        },
+        {
+          "code": "3",
+          "title": "Đường di chuyển, bãi tập kết thiết bị, kết cấu thép và máy móc"
+        },
+        {
+          "code": "4",
+          "title": "Hệ thống điện, nước, đèn chiếu sáng phục vụ thi công"
+        },
+        {
+          "code": "5",
+          "title": "Chứng chỉ tay nghề, kiểm định thiết bị lắp dựng, thiết bị dự phòng"
+        },
+        {
+          "code": "6",
+          "title": "Kết quả kiểm tra cường độ bulông neo"
+        },
+        {
+          "code": "7",
+          "title": "Định vị, cao độ bulông neo, bản đế, bản thép chờ, độ chắc chắn"
+        },
+        {
+          "code": "8",
+          "title": "Kích thước, bề mặt các chi tiết, cấu kiện, tổ hợp trước khi lắp đặt"
+        },
+        {
+          "code": "9",
+          "title": "Thiết bị lắp dựng, cẩu, tời, bố trí vị trí lên xuống, lối di chuyển"
+        },
+        {
+          "code": "10",
+          "title": "Sàn thao tác, lan can, thang, giàn giáo, lưới bao che & an toàn, neo giằng tạm, dây ngăn, bảng báo hiệu, BHLĐ cá nhân"
+        },
+        {
+          "code": "11",
+          "title": "Cao độ, độ thẳng, vuông của cột, vì kèo, xà gồ và phụ kiện"
+        },
+        {
+          "code": "12",
+          "title": "Chất lượng đường hàn công trường, độ chặt của bulông liên kết, bulông neo, của các thanh giằng & cáp giằng cột, vách, mái"
+        },
+        {
+          "code": "13",
+          "title": "Kiểm tra sơn, sơn dặm, thấm dột, độ thẳng, đổ chèn chân cột"
+        },
+        {
+          "code": "14",
+          "title": "Dọn dẹp, vệ sinh khu vực sau khi lắp dựng"
+        }
+      ]
+    },
+    {
+      "code": "BB07-I010-09",
+      "sourceForm": "I010-09 Rev 01.08.06",
+      "nameVi": "Biên bản nghiệm thu sơn cấu kiện thép",
+      "name": "Steel member painting acceptance record",
+      "nameZh": "钢构件涂装验收记录",
+      "nameJa": "鉄骨部材の塗装検収記録",
+      "items": [
+        {
+          "code": "1",
+          "title": "Bản vẽ dùng cho thi công, bản vẽ triễn khai thi công"
+        },
+        {
+          "code": "2",
+          "title": "Biện pháp thi công, biện pháp ATLĐ"
+        },
+        {
+          "code": "3",
+          "title": "Hệ thống điện, nước, đèn chiếu sáng phục vụ thi công"
+        },
+        {
+          "code": "4",
+          "title": "Sàn thao tác, lan can, thang, thang treo, giàn giáo, lưới bao che, lưới an toàn, dụng cụ thi công, BHLĐ cá nhân"
+        },
+        {
+          "code": "5",
+          "title": "Bảo vệ sàn hoàn thiện, cửa, lan can, các thiết bị và các phần hoàn thiện khác đã thi công trước"
+        },
+        {
+          "code": "6",
+          "title": "Mối nối, đường hàn, độ phẳng cấu kiện, vệ sinh sạch gỉ sét,dầu mỡ"
+        },
+        {
+          "code": "7",
+          "title": "Nhà SX sơn, mã số và chủng loại sơn, màu sắc, thời hạn sử dụng, so sánh mẫu"
+        },
+        {
+          "code": "8",
+          "title": "Độ phẳng, độ sắc cạnh, mối hàn, cong đều, vuông ke cạnh, góc sau khi trét và xả mastic"
+        },
+        {
+          "code": "9",
+          "title": "Vệ sinh bề mặt, độ phẳng bề mặt, chiều dày lớp sơn, độ bám dính của sơn, độ đồng đều màu sơn"
+        },
+        {
+          "code": "10",
+          "title": "Dọn dẹp, vệ sinh khu vực thi công"
+        },
+        {
+          "code": "11",
+          "title": "Bảo vệ bề mặt sơn sau khi hoàn thiện"
+        }
+      ]
+    },
+    {
+      "code": "BB07-I010-10",
+      "sourceForm": "I010-10 Rev 01.08.06",
+      "nameVi": "Biên bản nghiệm thu lắp vách, mái tôn",
+      "name": "Metal wall and roof sheet installation acceptance record",
+      "nameZh": "彩钢墙板与屋面板安装验收记录",
+      "nameJa": "金属壁・屋根板の取付け検収記録",
+      "items": [
+        {
+          "code": "1",
+          "title": "Bản vẽ thi công, Bản vẽ triễn khai"
+        },
+        {
+          "code": "2",
+          "title": "Biện pháp lắp dựng, Biện pháp ATLĐ"
+        },
+        {
+          "code": "3",
+          "title": "Đường di chuyển, bãi tập kết thiết bị, vật tư vách & mái"
+        },
+        {
+          "code": "4",
+          "title": "Kiểm định thiết bị lắp dựng, dụng cụ thi công, dự phòng"
+        },
+        {
+          "code": "5",
+          "title": "Hệ thống điện, nước, đèn chiếu sáng phục vụ thi công"
+        },
+        {
+          "code": "6",
+          "title": "Tấm lợp, tôn sáng, nóc gió, cách nhiệt, lưới thép, diềm, lưới chống côn trùng,máng & ống xối, phểu thu nước mái, phụ kiện"
+        },
+        {
+          "code": "7",
+          "title": "Kích thước, vị trí tấm lợp, tôn sáng & lưới chống côn trùng"
+        },
+        {
+          "code": "8",
+          "title": "Thiết bị cẩu, tời tấm lợp, vị trí tập kết tấm lợp, cách nhiệt, …."
+        },
+        {
+          "code": "9",
+          "title": "Sàn thao tác, lan can, thang, giàn giáo, lưới bao che & an toàn, neo giằng tạm, dây ngăn, bảng báo hiệu, BHLĐ cá nhân"
+        },
+        {
+          "code": "10",
+          "title": "Cao độ, độ thẳng, phẳng của lưới thép, cách nhiệt, tấm lợp"
+        },
+        {
+          "code": "11",
+          "title": "Vị trí, cao độ, độ phẳng, thẳng nóc gió, mái, vách, diềm, máng xối, ống xối, lưới chống côn trùng, lổ sáng, lổ thông hơi"
+        },
+        {
+          "code": "12",
+          "title": "Dọn dẹp, vệ sinh khu vực sau khi lắp dựng"
+        },
+        {
+          "code": "13",
+          "title": "Vệ sinh, sơn dặm kết cấu thép, xà gồ, kiểm tra thấm dột"
+        }
+      ]
+    },
+    {
+      "code": "BB07-I010-11",
+      "sourceForm": "I010-11 Rev 01.08.06",
+      "nameVi": "Biên bản nghiệm thu tường xây",
+      "name": "Masonry wall acceptance record",
+      "nameZh": "砌筑墙体验收记录",
+      "nameJa": "組積壁検収記録",
+      "items": [
+        {
+          "code": "1",
+          "title": "Biện pháp thi công & ATLĐ, bản vẽ thi công, bản vẽ triễn khai"
+        },
+        {
+          "code": "2",
+          "title": "Đường di chuyển, bãi tập kết thiết bị, vật tư, máy trộn vữa"
+        },
+        {
+          "code": "3",
+          "title": "Gạch đỏ, gạch block, cát, đá, ximăng, cốt thép, vật liệu khác"
+        },
+        {
+          "code": "4",
+          "title": "Hệ thống điện, nước tạm, đèn chiếu sáng phục vụ thi công"
+        },
+        {
+          "code": "5",
+          "title": "Tim trục - định vị, cao độ, vị trí lổ cửa, lổ chờ kỹ thuật"
+        },
+        {
+          "code": "6",
+          "title": "Sàn thao tác, lan can, thang, giàn giáo, lưới bao che, lưới an toàn, neo giằng tạm, dây ngăn, bảng báo hiệu, BHLĐ cá nhân"
+        },
+        {
+          "code": "7",
+          "title": "Các hộp, ống, cấu kiện đặt ngầm, lổ chờ, chi tiết chờ M/E"
+        },
+        {
+          "code": "8",
+          "title": "Kích thước gạch, chiều dày, chiều cao và vị trí tường xây"
+        },
+        {
+          "code": "9",
+          "title": "Thép râu, bát câu tường, lưới liên kết; kích thước, hình dạng, vị trí cấu kiện gắn lắp với tường"
+        },
+        {
+          "code": "10",
+          "title": "Tỉ lệ ximăng, cát, nước trộn vữa; mác vữa; máy trôn vữa"
+        },
+        {
+          "code": "11",
+          "title": "Độ thẳng và phẳng, vuông ke tường xây, lổ chờ, lổ mở"
+        },
+        {
+          "code": "12",
+          "title": "Lổ chờ cửa đi, cửa sổ, lam thông gió,đường ống điện nước, lổ chờ sẵn, lổ chờ lắp đặt thiết bị"
+        },
+        {
+          "code": "13",
+          "title": "Khe co giãn, joint, gạch kính, bổ trụ, đà lanh tô, thanh treo"
+        },
+        {
+          "code": "14",
+          "title": "Dọn dẹp, vệ sinh khu vực sau khi xây tường"
+        },
+        {
+          "code": "15",
+          "title": "Tưới nước bảo dưỡng sau khi xây tường"
+        }
+      ]
+    },
+    {
+      "code": "BB07-I010-12",
+      "sourceForm": "I010-12 Rev 01.08.06",
+      "nameVi": "Biên bản nghiệm thu tô trát",
+      "name": "Plastering acceptance record",
+      "nameZh": "抹灰验收记录",
+      "nameJa": "左官工事検収記録",
+      "items": [
+        {
+          "code": "1",
+          "title": "Biện pháp thi công & ATLĐ, bản vẽ thi công, bản vẽ triễn khai"
+        },
+        {
+          "code": "2",
+          "title": "Đường di chuyển, bãi tập kết vật tư, thiết bị, máy trộn vữa"
+        },
+        {
+          "code": "3",
+          "title": "Hệ thống điện, nước, đèn chiếu sáng phục vụ thi công"
+        },
+        {
+          "code": "4",
+          "title": "Cát, đá, ximăng, nước, phụ gia kết dính & chống thấm, vật liệu khác"
+        },
+        {
+          "code": "5",
+          "title": "Sàn thao tác, lan can, thang, thang treo, giàn giáo, lưới bao che & an toàn, dây ngăn, bảng báo hiệu, BHLĐ cá nhân"
+        },
+        {
+          "code": "6",
+          "title": "Ghém tô tường, cao độ, vị trí lổ cửa, lổ chờ kỹ thuật"
+        },
+        {
+          "code": "7",
+          "title": "Các hộp, ống, cấu kiện đặt ngầm, đặt chờ, lổ chờ M/E"
+        },
+        {
+          "code": "8",
+          "title": "Che chắn và bảo vệ các thiết bị và phần việc hoàn thiện trước đó"
+        },
+        {
+          "code": "9",
+          "title": "Chiều dày vữa tô, tỉ lệ trộn vữa, mác vữa, máy trộn vữa"
+        },
+        {
+          "code": "10",
+          "title": "Lưới liên kết, lưới chống nứt, lưới góc bảo vệ, trám trét khe, tưới ẩm"
+        },
+        {
+          "code": "11",
+          "title": "Khe co giãn, joint, gạch kính, bổ trụ, đà lanh tô, thanh treo"
+        },
+        {
+          "code": "12",
+          "title": "Kích thước, độ thẳng và phẳng, vuông ke, lổ chờ, khe co giãn, joint"
+        },
+        {
+          "code": "13",
+          "title": "Dọn dẹp, vệ sinh khu vực sau khi tô trát"
+        },
+        {
+          "code": "14",
+          "title": "Tưới nước bảo dưỡng sau khi tô trát"
+        }
+      ]
+    },
+    {
+      "code": "BB07-I010-13",
+      "sourceForm": "I010-13 Rev 01.08.06",
+      "nameVi": "Biên bản nghiệm thu sơn nước",
+      "name": "Water-based painting acceptance record",
+      "nameZh": "水性涂料涂装验收记录",
+      "nameJa": "水性塗料の塗装検収記録",
+      "items": [
+        {
+          "code": "1",
+          "title": "Biện pháp thi công & ATLĐ, bản vẽ dùng cho thi công"
+        },
+        {
+          "code": "2",
+          "title": "Hệ thống điện, nước, đèn chiếu sáng phục vụ thi công"
+        },
+        {
+          "code": "3",
+          "title": "Sàn thao tác, lan can, thang, thang treo, giàn giáo, lưới bao che, lưới an toàn, dụng cụ thi công, BHLĐ cá nhân"
+        },
+        {
+          "code": "4",
+          "title": "Cấu kiện điện, nước, đặt ngầm, đặt chờ, lổ chờ"
+        },
+        {
+          "code": "5",
+          "title": "Độ phẳng, sạch sẽ bề mặt tường; bảo vệ sàn hoàn thiện, cửa, lan can, thiết bị và các phần hoàn thiện khác đã thi công trước."
+        },
+        {
+          "code": "6",
+          "title": "Kiểm tra độ ẩm tường trước khi trét bột"
+        },
+        {
+          "code": "7",
+          "title": "Nhà SX bột trét, thời hạn sử dụng, loại bột trét trong nhà hay ngoài nhà, so sánh mẫu, độ đồng đều trong lúc trộn bột trét"
+        },
+        {
+          "code": "8",
+          "title": "Độ phẳng, độ sắc và vuông ke các cạnh, góc sau khi xả bột trét"
+        },
+        {
+          "code": "9",
+          "title": "Nhà SX sơn, thời hạn sử dụng, loại sơn sử dụng trong nhà hay ngoài nhà, mã số, màu sắc, so sánh mẫu"
+        },
+        {
+          "code": "10",
+          "title": "Vệ sinh bề mặt, độ phẳng bề mặt, chiều dày lớp sơn, độ đều màu"
+        },
+        {
+          "code": "11",
+          "title": "Xử lý lổ chờ, khe co giãn, joint, mối tiếp giáp"
+        },
+        {
+          "code": "12",
+          "title": "Dọn dẹp, vệ sinh khu vực thi công"
+        },
+        {
+          "code": "13",
+          "title": "Bảo vệ bề mặt sơn sau khi hoàn thiện"
+        }
+      ]
+    },
+    {
+      "code": "BB07-I010-14",
+      "sourceForm": "I010-14 Rev 01.08.06",
+      "nameVi": "Biên bản nghiệm thu lắp trần, vách",
+      "name": "Ceiling and partition installation acceptance record",
+      "nameZh": "吊顶与隔墙安装验收记录",
+      "nameJa": "天井・間仕切りの取付け検収記録",
+      "items": [
+        {
+          "code": "1",
+          "title": "Bản vẽ dùng cho thi công, bản vẽ triễn khai thi công"
+        },
+        {
+          "code": "2",
+          "title": "Biện pháp thi công, biện pháp ATLĐ"
+        },
+        {
+          "code": "3",
+          "title": "Hệ thống điện, nước, đèn chiếu sáng phục vụ thi công"
+        },
+        {
+          "code": "4",
+          "title": "Sàn thao tác, lan can, thang, thang treo, giàn giáo, lưới bao che & an toàn, dây ngăn, bảng báo hiệu, BHLĐ cá nhân"
+        },
+        {
+          "code": "5",
+          "title": "Các hộp, ống, cấu kiện đặt ngầm, đặt chờ, lổ chờ M/E"
+        },
+        {
+          "code": "6",
+          "title": "Kiểm tra tường, vách ngăn đã hoàn thiện, kiểm tra chống dột, chống thấm của kết cấu bên trên trần"
+        },
+        {
+          "code": "7",
+          "title": "Tim trục - định vị, cao độ, điểm xuất phát, vị trí lổ chờ kỹ thuật, kích thước lọt lòng, độ vuông ke, độ thẳng, độ phẳng"
+        },
+        {
+          "code": "8",
+          "title": "Thông số kỹ thuật và chủng loại vật liệu, kích thước, so sánh mẫu"
+        },
+        {
+          "code": "9",
+          "title": "Che chắn và bảo vệ các thiết bị và phần việc hoàn thiện trước đó"
+        },
+        {
+          "code": "10",
+          "title": "Khung, ty treo, tấm trần, độ phẳng, thẳng, vuông ke các cạnh, góc, độ đốc, mối nối giữa hai khung, giữa khung với tường, vách, giữa hai tấm trần, hoàn thiện bề mặt trần, vách"
+        },
+        {
+          "code": "11",
+          "title": "Dọn dẹp, vệ sinh khu vực thi công"
+        },
+        {
+          "code": "12",
+          "title": "Bảo vệ bề trần, vách sau khi lắp xong"
+        }
+      ]
+    },
+    {
+      "code": "BB07-I010-15",
+      "sourceForm": "I010-15 Rev 01.08.06",
+      "nameVi": "Biên bản nghiệm thu ốp gạch",
+      "name": "Wall tiling acceptance record",
+      "nameZh": "墙砖铺贴验收记录",
+      "nameJa": "壁タイル張り検収記録",
+      "items": [
+        {
+          "code": "1",
+          "title": "Bản vẽ dùng cho thi công, bản vẽ triễn khai thi công"
+        },
+        {
+          "code": "2",
+          "title": "Biện pháp thi công, biện pháp ATLĐ"
+        },
+        {
+          "code": "3",
+          "title": "Hệ thống điện, nước, đèn chiếu sáng phục vụ thi công"
+        },
+        {
+          "code": "4",
+          "title": "Sàn thao tác, lan can, thang, giàn giáo, lưới bao che, lưới an toàn, dụng cụ thi công, mặt bằng thi công, BHLĐ cá nhân"
+        },
+        {
+          "code": "5",
+          "title": "Các hộp, ống, cấu kiện đặt ngầm, đặt chờ, lổ chờ M/E"
+        },
+        {
+          "code": "6",
+          "title": "Tim trục - định vị, cao độ, điểm xuất phát, vị trí lổ cửa, lổ chờ kỹ thuật, kích thước lọt lòng, độ vuông ke tường"
+        },
+        {
+          "code": "7",
+          "title": "Nhà sản xuất, kích thước gạch, bề mặt và độ đồng đều viên gạch, so sánh mẫu gạch, keo và mác vữa lát gạch, mác vữa chèn joint"
+        },
+        {
+          "code": "8",
+          "title": "Che chắn và bảo vệ các thiết bị và phần việc hoàn thiện trước đó"
+        },
+        {
+          "code": "9",
+          "title": "Độ phẳng, thẳng, vuông ke các cạnh, góc, độ dốc, chà joint, vệ sinh"
+        },
+        {
+          "code": "10",
+          "title": "Dọn dẹp, vệ sinh khu vực thi công"
+        },
+        {
+          "code": "11",
+          "title": "Bảo vệ bề mặt gạch sau khi ốp xong"
+        }
+      ]
+    },
+    {
+      "code": "BB07-I010-16",
+      "sourceForm": "I010-16 Rev 01.08.06",
+      "nameVi": "Biên bản nghiệm thu ốp lát đá",
+      "name": "Stone cladding and paving acceptance record",
+      "nameZh": "石材铺贴验收记录",
+      "nameJa": "石材張り検収記録",
+      "items": [
+        {
+          "code": "1",
+          "title": "Bản vẽ dùng cho thi công, bản vẽ triễn khai thi công"
+        },
+        {
+          "code": "2",
+          "title": "Biện pháp thi công, biện pháp ATLĐ"
+        },
+        {
+          "code": "3",
+          "title": "Hệ thống điện, nước, đèn chiếu sáng phục vụ thi công"
+        },
+        {
+          "code": "4",
+          "title": "Sàn thao tác, lan can, thang, giàn giáo, lưới bao che, lưới an toàn, dụng cụ thi công, mặt bằng thi công, BHLĐ cá nhân"
+        },
+        {
+          "code": "5",
+          "title": "Các hộp, ống, cấu kiện đặt ngầm, lổ chờ, chi tiết chờ M/E"
+        },
+        {
+          "code": "6",
+          "title": "Tim trục - định vị, cao độ, điểm xuất phát, vị trí lổ cửa, lổ chờ kỹ thuật, kích thước lọt lòng, kích thước phủ bì, độ vuông ke, cong"
+        },
+        {
+          "code": "7",
+          "title": "Che chắn và bảo vệ thiết bị và phần việc hoàn thiện trước đó"
+        },
+        {
+          "code": "8",
+          "title": "Đơn vị cung cấp đá, đơn vị thi công lắp đặt đá, kích thước đá, bề mặt và độ đồng màu sắc viên đá, so sánh mẫu, chống thấm"
+        },
+        {
+          "code": "9",
+          "title": "Giá treo, bát đỡ, bulông nở, vít và phụ kiện, so sánh mẫu"
+        },
+        {
+          "code": "10",
+          "title": "Mác, độ dày, cao độ, độ dốc vữa lót đá, vữa chèn joint, sealant chèn joint, màu sắc joint, so sánh mẫu"
+        },
+        {
+          "code": "11",
+          "title": "Độ phẳng, thẳng, vuông ke các cạnh, góc, độ dốc, joint, vệ sinh"
+        },
+        {
+          "code": "12",
+          "title": "Dọn dẹp, vệ sinh mặt bằng thi công"
+        },
+        {
+          "code": "13",
+          "title": "Bảo vệ bề mặt đá sau khi ốp lát xong"
+        }
+      ]
+    },
+    {
+      "code": "BB07-I010-17",
+      "sourceForm": "I010-17 Rev 01.08.06",
+      "nameVi": "Biên bản nghiệm thu sơn epoxy",
+      "name": "Epoxy painting acceptance record",
+      "nameZh": "环氧涂装验收记录",
+      "nameJa": "エポキシ塗装検収記録",
+      "items": [
+        {
+          "code": "1",
+          "title": "Bản vẽ dùng cho thi công, bản vẽ triễn khai thi công"
+        },
+        {
+          "code": "2",
+          "title": "Biện pháp thi công, biện pháp ATLĐ"
+        },
+        {
+          "code": "3",
+          "title": "Hệ thống điện, nước, đèn chiếu sáng phục vụ thi công"
+        },
+        {
+          "code": "4",
+          "title": "Dụng cụ thi công, mặt bằng thi công, rào chắn bảo vệ, biển báo"
+        },
+        {
+          "code": "5",
+          "title": "Tài liệu, quy trình sơn, tiến độ sơn, màu sắc, so sánh mẫu"
+        },
+        {
+          "code": "6",
+          "title": "Bề mặt cấu kiện, độ phẳng, cường độ chịu lực, độ ẩm, vệ sinh"
+        },
+        {
+          "code": "7",
+          "title": "Xử lý các khuyết tật bề mặt, chất phụ gia, nhà SX, thông số kỹ thuật, thời hạn sử dụng, quy trình xử lý"
+        },
+        {
+          "code": "8",
+          "title": "Kiểm tra sơn Epoxy, nhà SX, mã số, màu sắc, thời hạn sử dụng"
+        },
+        {
+          "code": "9",
+          "title": "Kiểm tra quy trình sơn, làm sạch bề mặt, độ dày sơn, độ đồng đều"
+        },
+        {
+          "code": "10",
+          "title": "Biển báo, rào che chắn bảo vệ khu vực trong khi và sau khi sơn"
+        },
+        {
+          "code": "11",
+          "title": "Dọn dẹp, vệ sinh mặt bằng sau khi sơn xong"
+        },
+        {
+          "code": "12",
+          "title": "Bảo dưỡng sơn Epoxy, bảo vệ bề mặt sơn"
+        }
+      ]
+    },
+    {
+      "code": "BB07-I010-18",
+      "sourceForm": "I010-18 Rev 01.08.06",
+      "nameVi": "Biên bản nghiệm thu lát gạch",
+      "name": "Floor tiling acceptance record",
+      "nameZh": "地砖铺设验收记录",
+      "nameJa": "床タイル張り検収記録",
+      "items": [
+        {
+          "code": "1",
+          "title": "Bản vẽ dùng cho thi công, bản vẽ triễn khai thi công"
+        },
+        {
+          "code": "2",
+          "title": "Biện pháp thi công, biện pháp ATLĐ"
+        },
+        {
+          "code": "3",
+          "title": "Hệ thống điện, nước, đèn chiếu sáng phục vụ thi công"
+        },
+        {
+          "code": "4",
+          "title": "Sàn thao tác, lan can, thang, giàn giáo, lưới bao che, lưới an toàn, dụng cụ thi công, mặt bằng thi công, BHLĐ cá nhân"
+        },
+        {
+          "code": "5",
+          "title": "Các hộp, ống, cấu kiện đặt ngầm, đặt chờ, lổ chờ M/E"
+        },
+        {
+          "code": "6",
+          "title": "Tim trục - định vị, cao độ, điểm xuất phát, vị trí lổ cửa, lổ chờ kỹ thuật, kích thước lọt lòng, độ vuông ke tường"
+        },
+        {
+          "code": "7",
+          "title": "Nhà sản xuất, kích thước gạch, bề mặt và độ đồng đều viên gạch, so sánh mẫu gạch, keo và mác vữa lát gạch, mác vữa chèn joint"
+        },
+        {
+          "code": "8",
+          "title": "Che chắn và bảo vệ các thiết bị và phần việc hoàn thiện trước đó"
+        },
+        {
+          "code": "9",
+          "title": "Độ phẳng, thẳng, vuông ke các cạnh, góc, độ dốc, chà joint, vệ sinh"
+        },
+        {
+          "code": "10",
+          "title": "Dọn dẹp, vệ sinh khu vực thi công"
+        },
+        {
+          "code": "11",
+          "title": "Bảo vệ bề mặt gạch sau khi lát xong"
+        }
+      ]
+    },
+    {
+      "code": "BB07-I010-19",
+      "sourceForm": "I010-19 Rev 01.08.06",
+      "nameVi": "Biên bản nghiệm thu lát gạch vỉa hè",
+      "name": "Pavement tiling acceptance record",
+      "nameZh": "人行道砖铺设验收记录",
+      "nameJa": "歩道タイル舗装検収記録",
+      "items": [
+        {
+          "code": "1",
+          "title": "Bản vẽ dùng cho thi công, bản vẽ triễn khai thi công"
+        },
+        {
+          "code": "2",
+          "title": "Biện pháp thi công, biện pháp ATLĐ"
+        },
+        {
+          "code": "3",
+          "title": "Hệ thống điện, nước, đèn chiếu sáng phục vụ thi công"
+        },
+        {
+          "code": "4",
+          "title": "Dụng cụ thi công, đầm, lu đất, mặt bằng thi công, biển báo"
+        },
+        {
+          "code": "5",
+          "title": "Các hộp, ống, cấu kiện đặt ngầm, đặt chờ, lổ chờ M/E"
+        },
+        {
+          "code": "6",
+          "title": "Tim trục, định vị, cao độ, điểm xuất phát, kích thước, độ vuông ke"
+        },
+        {
+          "code": "7",
+          "title": "Nhà sản xuất, kích thước gạch, bề mặt và độ đồng đều viên gạch, so sánh mẫu gạch, mác vữa lát gạch, mác vữa chèn joint"
+        },
+        {
+          "code": "8",
+          "title": "Che chắn và bảo vệ các thiết bị và phần việc hoàn thiện trước đó"
+        },
+        {
+          "code": "9",
+          "title": "Độ phẳng, thẳng, vuông ke các cạnh, góc, độ dốc, chà joint, vệ sinh"
+        },
+        {
+          "code": "10",
+          "title": "Dọn dẹp, vệ sinh khu vực thi công"
+        },
+        {
+          "code": "11",
+          "title": "Bảo vệ bề mặt gạch sau khi lát xong"
+        }
+      ]
+    }
+  ]
+}

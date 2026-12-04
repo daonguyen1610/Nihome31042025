@@ -108,6 +108,7 @@ public static class TestDataSeeder
 
         // The KPI catalogue (settings, positions, indicators, criteria) exists in every environment.
         KpiCatalogSeeder.Seed(db);
+        QaQcTemplateSeeder.Seed(db);
 
         if (!db.SiteSettings.Any())
         {

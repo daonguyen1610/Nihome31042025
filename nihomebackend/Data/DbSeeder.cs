@@ -229,6 +229,7 @@ public static class DbSeeder
         NotificationTemplateSeeder.Seed(db);
         SeedBusinessRoleUsers(db, _businessRoleUsers);
         KpiCatalogSeeder.Seed(db);
+        QaQcTemplateSeeder.Seed(db);
 
         if (includeDevelopmentSamples)
         {
