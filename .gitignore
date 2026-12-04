@@ -70,11 +70,16 @@ nihomebackend/.managed-file-quarantine/
 deployment-config/.DS_Store
 test-results
 
-# Local Impeccable tooling install: skills, agents and hooks are machine-local.
-.claude/
+# Claude Code: skills, settings and CLAUDE.md are shared; worktrees and local settings are not.
+.claude/worktrees/
+.claude/settings.local.json
+.claude/*.graphify-bak
+
+# Local Impeccable tooling install: agents and hooks are machine-local.
 .github/agents/
 .github/hooks/impeccable.json
 .github/skills/impeccable/
+.claude/skills/impeccable/
 
 # Agent plans and notes are local working files; keep them out of the project docs.
 docs/superpowers/
