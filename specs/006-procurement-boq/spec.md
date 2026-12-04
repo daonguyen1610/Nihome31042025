@@ -28,7 +28,7 @@ Nhà cung cấp và thầu phụ, BOQ dự án (dự thầu, hợp đồng), gi�
 | Nhận IFC và xác nhận | Implemented | |
 | Trình nhập BOQ nhiều sheet tổng quát (tự nhận sheet, ghép cột, đối chiếu tổng) | Target | |
 | BOQ kế hoạch (CM), BOQ thực tế (BCH), so sánh ba bản | Target | Quyết định họp 31/10/2026 |
-| Ngưỡng BOQ 85/95/trên 100% trên yêu cầu vật tư | Open decision | Công thức chưa chốt |
+| Ngưỡng BOQ 85/95/trên 100% trên yêu cầu vật tư | Target | Công thức đã trả lời 19/11 (câu 9), chưa triển khai |
 | Duyệt hợp đồng mua vào theo hạn mức (N-06) | Target | |
 
 ## User Scenarios & Testing
@@ -179,7 +179,7 @@ Cung ứng quản lý hồ sơ nhà cung cấp. Người nhận Cung ứng xác 
 - **FR-016** (Target): Hệ thống SHOULD hỗ trợ BOQ kế hoạch do CM lập, BOQ thực tế do BCH lập, và so sánh ba bản. Mỗi sheet là một hạng mục, sheet tổng cộng từ các sheet con.
 - **FR-017** (Target): Hệ thống SHOULD hỗ trợ trình nhập BOQ nhiều sheet tổng quát.
 - **FR-018** (Target): Hợp đồng đầu vào SHOULD có bước duyệt theo hạn mức (TBP Cung ứng, rồi PM hoặc BGĐ) (N-06).
-- **FR-019** (Open decision): công thức ngưỡng BOQ vàng 85%, cam 95%, đỏ trên 100% (đỏ chặn đặt hàng và cần VO). Chủ sở hữu quyết định: NICON.
+- **FR-019** (Target, đã có trả lời Góp ý lập trình v2 (19/11/2026)): ngưỡng tính theo từng dòng BOQ bằng (khối lượng MR đã duyệt cộng MR đang chờ duyệt) chia BOQ hiện hành, BOQ hiện hành là BOQ hợp đồng cộng VO đã duyệt (câu 9). Từ 85% (vàng) hiện cảnh báo, không thêm bước duyệt. Từ 95% (cam) thêm yêu cầu QS ghi dự báo khối lượng còn cần. Trên 100% (đỏ) chặn MR vượt cho đến khi VO được duyệt; phần trong BOQ vẫn duyệt bình thường. Hệ thống không chặn việc ghi nhận khối lượng thực tế. Code hiện có cảnh báo Xuất vượt BOQ và Thiếu vật tư (FR-012), chưa có ba mức này. Ngưỡng 85% và 95% là giá trị khách nêu, cần cấu hình được (Principle III).
 
 ### Key Entities
 

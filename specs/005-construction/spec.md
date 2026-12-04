@@ -185,7 +185,7 @@ BCH lập RFI, người thực hiện trả lời, người lập đóng hoặc 
 - **FR-020** (Target): Ngưỡng cảnh báo BOQ trên yêu cầu vật tư (vàng 85%, cam 95%, đỏ trên 100% chặn đặt hàng và cần VO) SHOULD áp dụng sau khi NICON chốt công thức (mục 15 của quyết định còn mở).
 - **FR-021** (Target): Điều kiện thanh toán đầu vào (hợp đồng đầu vào đã ký, phiếu nhập kho hợp lệ khi có vật tư, QS đầu vào đã duyệt) SHOULD chuyển hồ sơ cho Kế toán xem xét, không tự thanh toán. Bằng chứng thiếu, lệch, bị đảo hoặc thay thế MUST chặn.
 - **FR-022** (Target): Màn hình BCH SHOULD ưu tiên mobile cho mạng yếu, có thử lại an toàn và làm việc offline. Màn hình CM ưu tiên desktop.
-- **FR-023** (Open decision): ma trận duyệt và ủy quyền cho yêu cầu vật tư, QA/QC, HSE, QS, VO, chính sách VO, chứng từ thanh toán 4 loại gói, danh mục QA/QC bắt buộc, công thức ngưỡng BOQ 85/95/100%, chuyển hồ sơ cũ sang Dự án (Q-16). Chủ sở hữu quyết định: NICON.
+- **FR-023** (Partial): Góp ý lập trình v2 (19/11/2026) đã trả lời phần lớn các điểm trước đây còn mở. Ma trận duyệt tối đa 3 bước (câu 12): MR do KS hiện trường lập, CHT kiểm tra, PM duyệt nếu không quá hạn mức A, Ban giám đốc nếu quá A; QA/QC do KS QA/QC lập, CHT kiểm tra, Phòng CM duyệt; HSE do CHT hoặc KS hiện trường lập, Phòng CM xác nhận; đợt QS với chủ đầu tư do QS lập, Phòng CM kiểm tra, PM duyệt; VO do CHT hoặc QS lập, Phòng CM kiểm tra, PM nếu không quá B, Ban giám đốc nếu quá B. Ngưỡng 85/95/trên 100% theo câu 9 và 10 (xem `006-procurement-boq` FR-019). Chính sách VO là đề xuất chờ Ban giám đốc ban hành: phân loại theo nguyên nhân, không thi công phần phát sinh khi VO chưa duyệt, ngoại lệ khẩn cấp lập VO trong 48 giờ. Vẫn mở (**Open decision**): giá trị hạn mức A và B, danh mục QA/QC bắt buộc theo loại dự án, chuyển hồ sơ cũ sang Dự án (Q-16). Chủ sở hữu quyết định: Ban giám đốc NICON.
 
 ### Key Entities
 
@@ -214,6 +214,20 @@ BCH lập RFI, người thực hiện trả lời, người lập đóng hoặc 
 - Mẫu ISO NICON (`docs/Nicon/ISO/`) chưa được CM duyệt thành checklist bắt buộc theo loại dự án.
 - Tên thư mục Drive theo cấu hình mặc định mô tả ở `008-documents-drive`: hồ sơ chất lượng ở `05_ThiCong/03_ChatLuong_NghiemThu`, sổ RFI xuất ở `05_ThiCong/01_ChuanBi`. Tên này khớp PRD v2 mục 7; tên `04_Thi_cong_Nghiem_thu` ở hiến pháp là tên cũ.
 - Hồ sơ Thi công, Nhật ký, Punch, Nghiệm thu, Hoàn công, Bàn giao còn dùng `DesignProjectId` (ranh giới tương thích). Không xây aggregate mới trên khóa này.
+
+## Yêu cầu khách hàng chưa giao (Target)
+
+Nguồn: `Bo_quy_trinh_quan_ly_cong_viec_NICON` (QT-05, QT-06), `Gop_y_lap_trinh_v2` (M-07 đến M-10) và biên bản họp 31/10/2026. Đây là yêu cầu của khách, không phải hành vi đã giao.
+
+- **Target**: Checklist cổng 4 gộp BB-03 (kế hoạch chất lượng, quyết định BCH) và BB-04 (giao nhận mặt bằng); thiếu BB-04 thì không mở nhật ký công trường (M-07).
+- **Target**: Sổ shop drawing PH-07, duyệt mẫu vật tư PH-06, RFI PH-08 đủ ba phiếu. Code hiện có shop drawing và RFI; chưa có duyệt mẫu vật tư.
+- **Target**: Nạp sẵn mẫu QA/QC BB-06 và BB-07 từ biểu mẫu ISO; nghiệm thu hai bước nội bộ rồi chủ đầu tư; chạy thử thiết bị đơn lẻ và liên động có tải (M-09). Chữ ký chủ đầu tư ghi nhận bằng bản scan biên bản đã ký.
+- **Target**: Quản lý thiết bị thi công và trắc đạc, điều chuyển giữa công trường, phiếu kho BB-09, PH-13 (M-12, QT-05 bước 7).
+- **Target**: Phạt thầu phụ do PM duyệt tự vào khoản khấu trừ của đề nghị thanh toán kế tiếp; sự cố nghiêm trọng báo Ban giám đốc trong ngày (câu 12). Code có trường phạt trong vi phạm HSE.
+- **Target**: Ba tầng so sánh BOQ và tiến độ: bản gốc, bản kế hoạch (CM lập, phiên bản 1), bản thực tế (BCH lập, phiên bản 2), để đo vượt hoặc đạt về tiến độ, khối lượng, chi phí (họp 31/10/2026). Phòng CM có 5 đầu mục: tiến độ, khối lượng và chi phí, chất lượng, an toàn, hợp đồng.
+- **Target**: Cổng 6: bàn giao BB-12 và quyết toán HD-04 (xem `001-projects`). Chạy thử liên động có tải trước nghiệm thu hoàn thành (QT-06).
+- **Open decision**: Hình thức app hiện trường offline (cài đặt hay web dạng app) do Ban giám đốc chốt (Q-03).
+- Ngưỡng chậm tiến độ: giá trị mặc định 5 điểm phần trăm trong `SiteSettings.CmScheduleDelayThresholdPercent`, cấu hình được; tính toán dừng với lỗi `policyRequired` khi chưa có giá trị. Khớp hiến pháp.
 
 ## Liên kết
 
