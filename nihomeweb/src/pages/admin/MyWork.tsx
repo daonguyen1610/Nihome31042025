@@ -1,10 +1,9 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
-import { Loader2 } from "lucide-react";
+import { ChevronLeft, ChevronRight, Loader2 } from "lucide-react";
 import AdminLayout from "@/components/layout/AdminLayout";
-import { Badge } from "@/components/ui/badge";
+import { ListTabs, PageHeader } from "@/components/admin/ListLayout";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
   Select,
@@ -17,16 +16,19 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useI18n } from "@/lib/i18n";
 import { formatDate } from "@/lib/displaySettings";
 import { extractApiError } from "@/lib/apiError";
+import { cn } from "@/lib/utils";
 import {
   myWorkApi,
   type MyWorkItem,
   type MyWorkResponse,
   type PendingApprovalItem,
 } from "@/services/admin/myWorkApi";
-import MyWorkBoard from "./MyWorkBoard";
+import MyWorkBoard, { WorkPill } from "./MyWorkBoard";
 
 type Period = "day" | "week" | "month" | "year";
 type Relation = "all" | "Assigned" | "Created" | "Related";
+type PageTab = "attention" | "approvals" | "plan" | "board";
+type AttentionView = "all" | "overdue" | "today" | "dueSoon" | "priority";
 
 const iso = (date: Date) => date.toISOString().slice(0, 10);
 
@@ -45,6 +47,16 @@ function periodRange(period: Period, day: string): { from: string; to: string } 
     return { from: iso(monday), to: iso(sunday) };
   }
   return { from: day, to: day };
+}
+
+/** A day in the period `step` periods before or after the one that contains `day`. */
+function shiftPeriod(period: Period, day: string, step: number): string {
+  const date = new Date(`${day}T00:00:00Z`);
+  if (period === "day") date.setUTCDate(date.getUTCDate() + step);
+  else if (period === "week") date.setUTCDate(date.getUTCDate() + 7 * step);
+  else if (period === "month") date.setUTCMonth(date.getUTCMonth() + step, 1);
+  else date.setUTCFullYear(date.getUTCFullYear() + step, 0, 1);
+  return iso(date);
 }
 
 function useMyWork(range?: { from: string; to: string }) {
@@ -106,37 +118,39 @@ const APPROVAL_SOURCE_ORDER = [
   "DesignReview",
 ];
 
+const ROW_LINK =
+  "flex flex-col gap-2 px-4 py-3 transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:flex-row sm:items-start sm:justify-between sm:gap-6";
+
+/** One bordered surface for a list; rows are separated by rules, not cards. */
+function Panel({ children, className }: { children: ReactNode; className?: string }) {
+  return <div className={cn("rounded-lg border bg-card", className)}>{children}</div>;
+}
+
 function ApprovalRow({ item }: { item: PendingApprovalItem }) {
   const { t, lang } = useI18n();
+  const step = item.stepNameKey ? t(item.stepNameKey) : item.stepName;
   return (
     <li>
-      <Link
-        to={item.linkUrl}
-        className="block rounded-md px-3 py-3 transition hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-      >
-        <div className="flex flex-wrap items-center gap-2">
-          <Badge variant="outline">{item.code}</Badge>
-          <span className="font-medium">{item.title}</span>
-          {item.projectCode && <Badge variant="secondary">{item.projectCode}</Badge>}
-        </div>
-        <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground">
-          {(item.stepNameKey || item.stepName) && (
-            <span>
-              {t("myWork.approvals.step", {
-                step: item.stepNameKey ? t(item.stepNameKey) : (item.stepName ?? ""),
-              })}
-            </span>
-          )}
-          {item.submittedByName && (
-            <span>{t("myWork.approvals.submittedBy", { name: item.submittedByName })}</span>
-          )}
+      <Link to={item.linkUrl} className={ROW_LINK}>
+        <div className="min-w-0 space-y-1">
+          <p className="font-medium">{item.title}</p>
+          <p className="text-sm text-muted-foreground">
+            {[item.code, item.projectCode].filter(Boolean).join(" · ")}
+            {item.submittedByName &&
+              ` · ${t("myWork.approvals.submittedBy", { name: item.submittedByName })}`}
+          </p>
           {item.onBehalfOfUserName && (
-            <span className="font-medium text-foreground">
+            <p className="text-sm font-medium">
               {t("delegation.onBehalfOf", { name: item.onBehalfOfUserName })}
-            </span>
+            </p>
           )}
+        </div>
+        <div className="flex shrink-0 flex-wrap gap-x-3 gap-y-1 text-sm sm:block sm:space-y-1 sm:text-right">
+          {step && <p>{t("myWork.approvals.step", { step })}</p>}
           {item.submittedAt && (
-            <span>{t("myWork.approvals.since", { date: formatDate(item.submittedAt, lang) })}</span>
+            <p className="text-muted-foreground">
+              {t("myWork.approvals.since", { date: formatDate(item.submittedAt, lang) })}
+            </p>
           )}
         </div>
       </Link>
@@ -151,38 +165,49 @@ function PendingApprovalsPanel({ items }: { items: PendingApprovalItem[] }) {
     items: items.filter((item) => item.source === source),
   })).filter((group) => group.items.length > 0);
   return (
-    <div className="space-y-4">
-      <p className="max-w-prose text-sm text-muted-foreground">{t("myWork.approvals.help")}</p>
-      {groups.length === 0 ? (
-        <p className="py-6 text-sm text-muted-foreground">{t("myWork.approvals.empty")}</p>
-      ) : (
-        <div className="grid gap-4 lg:grid-cols-2">
-          {groups.map((group) => (
+    <div className="space-y-3">
+      <p className="max-w-[75ch] text-sm text-muted-foreground">{t("myWork.approvals.help")}</p>
+      <Panel className="divide-y">
+        {groups.length === 0 ? (
+          <p className="px-4 py-8 text-sm text-muted-foreground">{t("myWork.approvals.empty")}</p>
+        ) : (
+          groups.map((group) => (
             <section
               key={group.source}
-              className="rounded-lg border bg-card p-4"
               aria-labelledby={`my-work-approvals-${group.source}`}
+              className="pt-4"
             >
-              <h2 id={`my-work-approvals-${group.source}`} className="text-lg font-semibold">
+              <h2 id={`my-work-approvals-${group.source}`} className="px-4 text-base font-semibold">
                 {t(`myWork.approvals.source.${group.source}`)}{" "}
-                <span className="text-sm font-normal text-muted-foreground">
+                <span className="font-normal tabular-nums text-muted-foreground">
                   ({group.items.length})
                 </span>
               </h2>
-              <ul className="mt-2 divide-y">
+              <ul className="mt-1 divide-y">
                 {group.items.map((item) => (
                   <ApprovalRow key={`${item.source}-${item.id}`} item={item} />
                 ))}
               </ul>
             </section>
-          ))}
-        </div>
-      )}
+          ))
+        )}
+      </Panel>
     </div>
   );
 }
 
-function WorkRow({ item }: { item: MyWorkItem }) {
+/** Where the task sits: its work package or design schedule, by code and name. */
+function containerText(item: MyWorkItem, t: (key: string) => string) {
+  const source = t(
+    item.source === "WorkTask" ? "myWork.source.WorkTask" : "myWork.source.DesignTask",
+  );
+  const where = item.isInternal
+    ? [t("workPackages.kind.Internal"), item.containerName].filter(Boolean).join(" · ")
+    : [item.containerCode, item.containerName].filter(Boolean).join(" · ");
+  return `${source}: ${where}`;
+}
+
+function WorkRow({ item, showReason }: { item: MyWorkItem; showReason: boolean }) {
   const { t, lang } = useI18n();
   const statusKey =
     item.source === "WorkTask"
@@ -190,66 +215,176 @@ function WorkRow({ item }: { item: MyWorkItem }) {
       : `designProjects.schedule.status.${item.status}`;
   return (
     <li>
-      <Link
-        to={item.linkUrl}
-        className="block rounded-md px-3 py-3 transition hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-      >
-        <div className="flex flex-wrap items-center gap-2">
-          <Badge variant="outline">{item.code}</Badge>
-          <span className="font-medium">{item.title}</span>
-          {item.isPriority && <Badge variant="destructive">{t("myWork.priorityBadge")}</Badge>}
-          {item.relation === "Related" && (
-            <Badge variant="secondary">{t("myWork.relatedBadge")}</Badge>
-          )}
-          {item.isOverdue && (
-            <Badge className="border-transparent bg-warning-soft text-warning-strong">
-              {t("myWork.overdueDays", { days: item.overdueDays ?? 0 })}
-            </Badge>
+      <Link to={item.linkUrl} className={ROW_LINK}>
+        <div className="min-w-0 space-y-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="font-medium">{item.title}</span>
+            {item.isOverdue && (
+              <WorkPill tone="warning">
+                {t("myWork.overdueDays", { days: item.overdueDays ?? 0 })}
+              </WorkPill>
+            )}
+            {showReason && !item.isOverdue && item.isToday && (
+              <WorkPill tone="info">{t("myWork.group.today")}</WorkPill>
+            )}
+            {showReason && !item.isOverdue && !item.isToday && item.isDueSoon && (
+              <WorkPill tone="info">{t("myWork.group.dueSoon")}</WorkPill>
+            )}
+            {item.isPriority && <WorkPill tone="danger">{t("myWork.priorityBadge")}</WorkPill>}
+            {item.relation === "Related" && (
+              <WorkPill tone="neutral">{t("myWork.relatedBadge")}</WorkPill>
+            )}
+          </div>
+          <p className="text-sm text-muted-foreground">
+            {item.code} · {containerText(item, t)}
+          </p>
+          {item.relation !== "Assigned" && (
+            <p className="text-sm text-muted-foreground">
+              {t("myWork.assignedTo", { name: item.assigneeName ?? "" })}
+            </p>
           )}
         </div>
-        <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground">
-          <span>
-            {t(item.source === "WorkTask" ? "myWork.source.WorkTask" : "myWork.source.DesignTask")}
-            {": "}
-            {item.isInternal
-              ? `${t("workPackages.kind.Internal")} · ${item.containerName ?? ""}`
-              : [item.containerCode, item.containerName].filter(Boolean).join(" · ")}
-          </span>
-          <span>
-            {t(statusKey)} · {item.progressPercent}%
-          </span>
+        <div className="flex shrink-0 flex-wrap gap-x-3 gap-y-1 text-sm sm:block sm:space-y-1 sm:text-right">
           {item.plannedEnd && (
-            <span>
+            <p className="tabular-nums">
               {t("myWork.due", { date: formatDate(item.plannedEnd, lang, { timeZone: "UTC" }) })}
-            </span>
+            </p>
           )}
-          {item.relation !== "Assigned" && (
-            <span>{t("myWork.assignedTo", { name: item.assigneeName ?? "" })}</span>
-          )}
+          <p className="tabular-nums text-muted-foreground">
+            {t(statusKey)} · {item.progressPercent}%
+          </p>
         </div>
       </Link>
     </li>
   );
 }
 
-function WorkSection({ title, help, items }: { title: string; help: string; items: MyWorkItem[] }) {
+/** Most urgent first: late work, then today's, then work due soon, then by due date. */
+function urgency(item: MyWorkItem) {
+  if (item.isOverdue) return 0;
+  if (item.isToday) return 1;
+  if (item.isDueSoon) return 2;
+  if (item.isPriority) return 3;
+  return 4;
+}
+
+function byUrgency(a: MyWorkItem, b: MyWorkItem) {
+  return (
+    urgency(a) - urgency(b) ||
+    (b.overdueDays ?? 0) - (a.overdueDays ?? 0) ||
+    (a.plannedEnd ?? "9999").localeCompare(b.plannedEnd ?? "9999")
+  );
+}
+
+const ATTENTION_VIEWS: Record<AttentionView, (item: MyWorkItem) => boolean> = {
+  all: () => true,
+  overdue: (item) => item.isOverdue,
+  today: (item) => item.isToday,
+  dueSoon: (item) => item.isDueSoon,
+  priority: (item) => item.isPriority,
+};
+
+const ATTENTION_LABELS: Record<AttentionView, string> = {
+  all: "myWork.attention.all",
+  overdue: "myWork.group.overdue",
+  today: "myWork.group.today",
+  dueSoon: "myWork.group.dueSoon",
+  priority: "myWork.group.priority",
+};
+
+/** The filter row at the top of a list panel. */
+function Toolbar({ children }: { children: ReactNode }) {
+  return <div className="flex flex-wrap items-center gap-x-6 gap-y-3 border-b p-3">{children}</div>;
+}
+
+function AttentionList({
+  items,
+  dueSoonDays,
+  toolbar,
+  emptyText,
+}: {
+  items: MyWorkItem[];
+  dueSoonDays: number;
+  toolbar: ReactNode;
+  emptyText: string;
+}) {
+  const { t } = useI18n();
+  const [view, setView] = useState<AttentionView>("all");
+  const views = (Object.keys(ATTENTION_VIEWS) as AttentionView[]).map((value) => ({
+    value,
+    label: t(ATTENTION_LABELS[value]),
+    count: items.filter(ATTENTION_VIEWS[value]).length,
+    urgent: value === "overdue",
+  }));
+  // A view that empties after the filter changes falls back to "All".
+  const active = views.find((option) => option.value === view && option.count > 0) ? view : "all";
+  const shown = items.filter(ATTENTION_VIEWS[active]).sort(byUrgency);
+  const help: Record<AttentionView, string> = {
+    all: t("myWork.group.openHelp"),
+    overdue: t("myWork.group.overdueHelp"),
+    today: t("myWork.group.todayHelp"),
+    dueSoon: t("myWork.group.dueSoonHelp", { days: dueSoonDays }),
+    priority: t("myWork.group.priorityHelp"),
+  };
+
+  return (
+    <div className="space-y-3">
+      {items.length > 0 && (
+        <ListTabs<AttentionView>
+          label={t("myWork.attention.views")}
+          tabs={views.filter((option) => option.value === "all" || option.count > 0)}
+          value={active}
+          onChange={setView}
+        />
+      )}
+      <Panel>
+        <Toolbar>{toolbar}</Toolbar>
+        {items.length === 0 ? (
+          <p className="px-4 py-8 text-sm text-muted-foreground">{emptyText}</p>
+        ) : (
+          <>
+            <p className="px-4 pt-3 text-sm text-muted-foreground">{help[active]}</p>
+            <ul className="mt-1 divide-y">
+              {shown.map((item) => (
+                <WorkRow
+                  key={`${item.source}-${item.id}`}
+                  item={item}
+                  showReason={active === "all"}
+                />
+              ))}
+            </ul>
+          </>
+        )}
+      </Panel>
+    </div>
+  );
+}
+
+function RelationSelect({
+  value,
+  onChange,
+}: {
+  value: Relation;
+  onChange: (value: Relation) => void;
+}) {
   const { t } = useI18n();
   return (
-    <section className="rounded-lg border bg-card p-4">
-      <h2 className="text-lg font-semibold">
-        {title} <span className="text-sm font-normal text-muted-foreground">({items.length})</span>
-      </h2>
-      <p className="text-sm text-muted-foreground">{help}</p>
-      {items.length === 0 ? (
-        <p className="mt-3 text-sm text-muted-foreground">{t("myWork.sectionEmpty")}</p>
-      ) : (
-        <ul className="mt-2 divide-y">
-          {items.map((item) => (
-            <WorkRow key={`${item.source}-${item.id}`} item={item} />
-          ))}
-        </ul>
-      )}
-    </section>
+    <div className="flex items-center gap-2">
+      <Label htmlFor="my-work-relation" className="shrink-0">
+        {t("myWork.relation.label")}
+      </Label>
+      <Select value={value} onValueChange={(next) => onChange(next as Relation)}>
+        <SelectTrigger id="my-work-relation" className="w-full sm:w-auto sm:min-w-72">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value="all">{t("myWork.relation.all")}</SelectItem>
+          <SelectItem value="Assigned">{t("myWork.relation.Assigned")}</SelectItem>
+          <SelectItem value="Created">{t("myWork.relation.Created")}</SelectItem>
+          <SelectItem value="Related">{t("myWork.relation.Related")}</SelectItem>
+        </SelectContent>
+      </Select>
+    </div>
   );
 }
 
@@ -266,13 +401,20 @@ function PeriodControls({
   onPeriod: (period: Period) => void;
   onDay: (day: string) => void;
 }) {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
+  const range = periodRange(period, day);
+  const today = iso(new Date());
+  const show = (value: string) => formatDate(value, lang, { timeZone: "UTC" });
+  const shown =
+    range.from === range.to ? show(range.from) : `${show(range.from)} – ${show(range.to)}`;
   return (
-    <div className="flex flex-wrap items-end gap-3">
-      <div className="space-y-1">
-        <Label htmlFor={`${idPrefix}-period`}>{t("myWork.plan.period")}</Label>
+    <div className="flex flex-wrap items-center gap-3">
+      <div className="flex items-center gap-2">
+        <Label htmlFor={`${idPrefix}-period`} className="shrink-0">
+          {t("myWork.plan.period")}
+        </Label>
         <Select value={period} onValueChange={(value) => onPeriod(value as Period)}>
-          <SelectTrigger id={`${idPrefix}-period`} className="w-40">
+          <SelectTrigger id={`${idPrefix}-period`} className="w-32">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -284,15 +426,40 @@ function PeriodControls({
           </SelectContent>
         </Select>
       </div>
-      <div className="space-y-1">
-        <Label htmlFor={`${idPrefix}-day`}>{t("myWork.plan.date")}</Label>
-        <Input
-          id={`${idPrefix}-day`}
-          type="date"
-          value={day}
-          onChange={(event) => event.target.value && onDay(event.target.value)}
-        />
+      <div role="group" aria-label={t("myWork.plan.range")} className="flex items-center gap-1">
+        <Button
+          type="button"
+          variant="outline"
+          size="icon"
+          aria-label={t("myWork.plan.previous")}
+          onClick={() => onDay(shiftPeriod(period, day, -1))}
+        >
+          <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+        </Button>
+        <p
+          aria-live="polite"
+          className="flex h-10 min-w-48 items-center justify-center rounded-md border bg-card px-3 text-sm font-medium tabular-nums"
+        >
+          {shown}
+        </p>
+        <Button
+          type="button"
+          variant="outline"
+          size="icon"
+          aria-label={t("myWork.plan.next")}
+          onClick={() => onDay(shiftPeriod(period, day, 1))}
+        >
+          <ChevronRight className="h-4 w-4" aria-hidden="true" />
+        </Button>
       </div>
+      <Button
+        type="button"
+        variant="ghost"
+        disabled={today >= range.from && today <= range.to}
+        onClick={() => onDay(today)}
+      >
+        {t("myWork.plan.current")}
+      </Button>
     </div>
   );
 }
@@ -315,8 +482,8 @@ function LoadState({
       </p>
     );
   return (
-    <div role="alert" className="space-y-2 py-10">
-      <p className="text-sm text-destructive">{error}</p>
+    <div role="alert" className="space-y-3 rounded-lg bg-danger-soft px-4 py-4">
+      <p className="text-sm text-danger-strong">{error}</p>
       <Button type="button" variant="outline" onClick={reload}>
         {t("common.retry")}
       </Button>
@@ -324,8 +491,14 @@ function LoadState({
   );
 }
 
+/** One text run, so the tab's accessible name reads "Label (3)". */
+function tabLabel(label: string, count?: number) {
+  return count === undefined ? label : `${label} (${count})`;
+}
+
 export default function MyWork() {
   const { t } = useI18n();
+  const [tab, setTab] = useState<PageTab>("attention");
   const [relation, setRelation] = useState<Relation>("all");
   const [period, setPeriod] = useState<Period>("week");
   const [day, setDay] = useState(() => iso(new Date()));
@@ -338,113 +511,132 @@ export default function MyWork() {
   const pick = (items: MyWorkItem[] = []) =>
     items.filter((item) => relation === "all" || item.relation === relation);
   const open = pick(attention.data?.items);
+  const waiting = approvals.data?.length ?? 0;
+  const planItems = pick(plan.data?.items).sort((a, b) =>
+    (a.plannedEnd ?? "9999").localeCompare(b.plannedEnd ?? "9999"),
+  );
 
   return (
     <AdminLayout>
       <div className="space-y-5">
-        <div className="flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
-          <div>
-            <h1 className="text-2xl font-semibold">{t("myWork.title")}</h1>
-            <p className="mt-1 max-w-prose text-sm text-muted-foreground">{t("myWork.subtitle")}</p>
-          </div>
-          <div className="flex flex-wrap items-end gap-3">
-            <div className="space-y-1">
-              <Label htmlFor="my-work-relation">{t("myWork.relation.label")}</Label>
-              <Select value={relation} onValueChange={(value) => setRelation(value as Relation)}>
-                <SelectTrigger id="my-work-relation" className="w-52">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">{t("myWork.relation.all")}</SelectItem>
-                  <SelectItem value="Assigned">{t("myWork.relation.Assigned")}</SelectItem>
-                  <SelectItem value="Created">{t("myWork.relation.Created")}</SelectItem>
-                  <SelectItem value="Related">{t("myWork.relation.Related")}</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-            <Button asChild variant="outline">
-              <Link to="/admin/daily-reports">{t("myWork.openDailyReport")}</Link>
-            </Button>
-            <Button asChild variant="outline">
-              <Link to="/admin/approval-delegations">{t("delegation.open")}</Link>
-            </Button>
-          </div>
-        </div>
+        <PageHeader
+          title={t("myWork.title")}
+          description={t("myWork.intro")}
+          actions={
+            <>
+              <Button asChild variant="outline">
+                <Link to="/admin/approval-delegations">{t("delegation.open")}</Link>
+              </Button>
+              <Button asChild>
+                <Link to="/admin/daily-reports">{t("myWork.openDailyReport")}</Link>
+              </Button>
+            </>
+          }
+        />
 
-        <Tabs defaultValue="attention">
+        <Tabs value={tab} onValueChange={(value) => setTab(value as PageTab)}>
           <TabsList className="h-auto flex-wrap justify-start">
-            <TabsTrigger value="attention">{t("myWork.tab.attention")}</TabsTrigger>
+            <TabsTrigger value="attention">
+              {tabLabel(t("myWork.tab.attention"), attention.data ? open.length : undefined)}
+            </TabsTrigger>
+            <TabsTrigger value="approvals">
+              {tabLabel(t("myWork.tab.approvals"), approvals.data ? waiting : undefined)}
+            </TabsTrigger>
             <TabsTrigger value="plan">{t("myWork.tab.plan")}</TabsTrigger>
             <TabsTrigger value="board">{t("myWork.tab.board")}</TabsTrigger>
-            <TabsTrigger value="approvals">
-              {t("myWork.tab.approvals")}
-              {approvals.data ? ` (${approvals.data.length})` : ""}
-            </TabsTrigger>
           </TabsList>
 
-          <TabsContent value="attention" className="space-y-4">
+          <TabsContent value="attention" className="mt-4 space-y-4">
+            {waiting > 0 && (
+              <div className="flex flex-col gap-3 rounded-lg bg-warning-soft px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+                <p className="text-sm font-medium text-warning-strong">
+                  {t("myWork.attention.approvalsWaiting", { count: waiting })}
+                </p>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="self-start sm:self-auto"
+                  onClick={() => setTab("approvals")}
+                >
+                  {t("myWork.attention.openApprovals")}
+                </Button>
+              </div>
+            )}
             {!attention.data ? (
               <LoadState {...attention} />
             ) : (
-              <div className="grid gap-4 lg:grid-cols-2">
-                <WorkSection
-                  title={t("myWork.group.overdue")}
-                  help={t("myWork.group.overdueHelp")}
-                  items={open.filter((item) => item.isOverdue)}
-                />
-                <WorkSection
-                  title={t("myWork.group.today")}
-                  help={t("myWork.group.todayHelp")}
-                  items={open.filter((item) => item.isToday)}
-                />
-                <WorkSection
-                  title={t("myWork.group.dueSoon")}
-                  help={t("myWork.group.dueSoonHelp", { days: attention.data.dueSoonDays })}
-                  items={open.filter((item) => item.isDueSoon)}
-                />
-                <WorkSection
-                  title={t("myWork.group.priority")}
-                  help={t("myWork.group.priorityHelp")}
-                  items={open.filter((item) => item.isPriority)}
-                />
-                <div className="lg:col-span-2">
-                  <WorkSection
-                    title={t("myWork.group.open")}
-                    help={t("myWork.group.openHelp")}
-                    items={open}
-                  />
-                </div>
-              </div>
-            )}
-          </TabsContent>
-
-          <TabsContent value="plan" className="space-y-4">
-            <PeriodControls
-              idPrefix="my-work"
-              period={period}
-              day={day}
-              onPeriod={setPeriod}
-              onDay={setDay}
-            />
-            {!plan.data || plan.loading ? (
-              <LoadState {...plan} />
-            ) : (
-              <WorkSection
-                title={t("myWork.plan.title")}
-                help={t("myWork.plan.help")}
-                items={pick(plan.data.items)}
+              <AttentionList
+                items={open}
+                dueSoonDays={attention.data.dueSoonDays}
+                toolbar={<RelationSelect value={relation} onChange={setRelation} />}
+                emptyText={t(relation === "all" ? "myWork.attention.empty" : "myWork.sectionEmpty")}
               />
             )}
           </TabsContent>
 
-          <TabsContent value="board" className="space-y-4">
-            <PeriodControls
-              idPrefix="my-work-board"
-              period={boardPeriod}
-              day={boardDay}
-              onPeriod={setBoardPeriod}
-              onDay={setBoardDay}
-            />
+          <TabsContent value="approvals" className="mt-4">
+            {!approvals.data ? (
+              <LoadState {...approvals} />
+            ) : (
+              <PendingApprovalsPanel items={approvals.data} />
+            )}
+          </TabsContent>
+
+          <TabsContent value="plan" className="mt-4">
+            <Panel>
+              <Toolbar>
+                <RelationSelect value={relation} onChange={setRelation} />
+                <PeriodControls
+                  idPrefix="my-work"
+                  period={period}
+                  day={day}
+                  onPeriod={setPeriod}
+                  onDay={setDay}
+                />
+              </Toolbar>
+              {!plan.data || plan.loading ? (
+                <div className="px-4">
+                  <LoadState {...plan} />
+                </div>
+              ) : (
+                <>
+                  <div className="px-4 pt-3">
+                    <h2 className="text-base font-semibold">
+                      {t("myWork.plan.title")}{" "}
+                      <span className="font-normal tabular-nums text-muted-foreground">
+                        ({planItems.length})
+                      </span>
+                    </h2>
+                    <p className="text-sm text-muted-foreground">{t("myWork.plan.help")}</p>
+                  </div>
+                  {planItems.length === 0 ? (
+                    <p className="px-4 py-6 text-sm text-muted-foreground">
+                      {t("myWork.sectionEmpty")}
+                    </p>
+                  ) : (
+                    <ul className="mt-2 divide-y">
+                      {planItems.map((item) => (
+                        <WorkRow key={`${item.source}-${item.id}`} item={item} showReason={false} />
+                      ))}
+                    </ul>
+                  )}
+                </>
+              )}
+            </Panel>
+          </TabsContent>
+
+          <TabsContent value="board" className="mt-4 space-y-4">
+            <Panel className="flex flex-wrap items-center gap-x-6 gap-y-3 p-3">
+              <RelationSelect value={relation} onChange={setRelation} />
+              <PeriodControls
+                idPrefix="my-work-board"
+                period={boardPeriod}
+                day={boardDay}
+                onPeriod={setBoardPeriod}
+                onDay={setBoardDay}
+              />
+            </Panel>
             {!board.data || board.error ? (
               <LoadState {...board} />
             ) : (
@@ -457,14 +649,6 @@ export default function MyWork() {
                   approvals.reload();
                 }}
               />
-            )}
-          </TabsContent>
-
-          <TabsContent value="approvals" className="space-y-4">
-            {!approvals.data ? (
-              <LoadState {...approvals} />
-            ) : (
-              <PendingApprovalsPanel items={approvals.data} />
             )}
           </TabsContent>
         </Tabs>

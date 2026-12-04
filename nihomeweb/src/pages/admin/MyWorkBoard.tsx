@@ -1,7 +1,6 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { MoveHorizontal } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -12,9 +11,37 @@ import {
 import { useI18n } from "@/lib/i18n";
 import { formatDate } from "@/lib/displaySettings";
 import { extractApiError } from "@/lib/apiError";
+import { cn } from "@/lib/utils";
 import { newIdempotencyKey } from "@/lib/api";
 import { operationalProjectsApi } from "@/services/admin/operationalProjectsApi";
 import type { MyWorkItem } from "@/services/admin/myWorkApi";
+
+const PILL_TONES = {
+  neutral: "bg-muted text-muted-foreground",
+  info: "bg-info-soft text-info-strong",
+  warning: "bg-warning-soft text-warning-strong",
+  danger: "bg-danger-soft text-danger-strong",
+} as const;
+
+/** The shared status pill: a tone from DESIGN.md and always a written label. */
+export function WorkPill({
+  tone,
+  children,
+}: {
+  tone: keyof typeof PILL_TONES;
+  children: ReactNode;
+}) {
+  return (
+    <span
+      className={cn(
+        "inline-flex shrink-0 items-center whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-medium",
+        PILL_TONES[tone],
+      )}
+    >
+      {children}
+    </span>
+  );
+}
 
 const COLUMNS = ["todo", "doing", "review", "done"] as const;
 type Column = (typeof COLUMNS)[number];
@@ -98,13 +125,13 @@ export default function MyWorkBoard({
 
   return (
     <div className="space-y-3">
-      <p className="max-w-prose text-sm text-muted-foreground">{t("myWork.board.help")}</p>
+      <p className="max-w-[75ch] text-sm text-muted-foreground">{t("myWork.board.hint")}</p>
       {error && (
-        <p role="alert" className="text-sm text-destructive">
+        <p role="alert" className="rounded-lg bg-danger-soft px-4 py-3 text-sm text-danger-strong">
           {error}
         </p>
       )}
-      <p role="status" className="text-sm text-muted-foreground">
+      <p role="status" className={cn("text-sm text-success-strong", !moved && "sr-only")}>
         {moved}
       </p>
       <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
@@ -114,7 +141,7 @@ export default function MyWorkBoard({
             <section
               key={column}
               aria-labelledby={`my-work-board-${column}`}
-              className="rounded-lg border bg-card p-3"
+              className="min-h-32 rounded-lg border bg-muted/60 p-3"
               onDragOver={(event) => {
                 if (dragged && targetsOf(dragged).includes(column)) event.preventDefault();
               }}
@@ -124,16 +151,18 @@ export default function MyWorkBoard({
                 setDragged(null);
               }}
             >
-              <h2 id={`my-work-board-${column}`} className="font-semibold">
+              <h2 id={`my-work-board-${column}`} className="px-1 text-sm font-semibold">
                 {columnName(column)}{" "}
-                <span className="text-sm font-normal text-muted-foreground">({cards.length})</span>
+                <span className="font-normal tabular-nums text-muted-foreground">
+                  ({cards.length})
+                </span>
               </h2>
               {cards.length === 0 && (
-                <p className="mt-2 text-sm text-muted-foreground">
+                <p className="mt-3 px-1 text-sm text-muted-foreground">
                   {t("myWork.board.emptyColumn")}
                 </p>
               )}
-              <ul className="mt-2 space-y-2">
+              <ul className="mt-3 space-y-2">
                 {cards.map((item) => {
                   const targets = targetsOf(item);
                   return (
@@ -143,10 +172,18 @@ export default function MyWorkBoard({
                       draggable={targets.length > 0 && !busy}
                       onDragStart={() => setDragged(item)}
                       onDragEnd={() => setDragged(null)}
-                      className="space-y-1 rounded-md border bg-background p-3 text-sm"
+                      className={cn(
+                        "space-y-2 rounded-md border bg-card p-3 text-sm",
+                        targets.length > 0 && !busy && "cursor-grab active:cursor-grabbing",
+                      )}
                     >
                       <div className="flex items-start justify-between gap-2">
-                        <Badge variant="outline">{item.code}</Badge>
+                        <Link
+                          to={item.linkUrl}
+                          className="min-w-0 font-medium underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        >
+                          {item.title}
+                        </Link>
                         {targets.length > 0 && (
                           <DropdownMenu>
                             <DropdownMenuTrigger asChild>
@@ -177,31 +214,31 @@ export default function MyWorkBoard({
                           </DropdownMenu>
                         )}
                       </div>
-                      <Link
-                        to={item.linkUrl}
-                        className="block font-medium underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                      >
-                        {item.title}
-                      </Link>
                       <p className="text-muted-foreground">
-                        {[item.containerCode, item.containerName].filter(Boolean).join(" · ")}
+                        {[item.code, item.containerCode, item.containerName]
+                          .filter(Boolean)
+                          .join(" · ")}
                       </p>
-                      {item.plannedEnd && (
-                        <p className="text-muted-foreground">
-                          {t("myWork.due", {
-                            date: formatDate(item.plannedEnd, lang, { timeZone: "UTC" }),
-                          })}
-                        </p>
-                      )}
                       {item.relation === "Created" && (
                         <p className="text-muted-foreground">
                           {t("myWork.assignedTo", { name: item.assigneeName ?? "" })}
                         </p>
                       )}
-                      {item.isOverdue && (
-                        <Badge className="border-transparent bg-warning-soft text-warning-strong">
-                          {t("myWork.overdueDays", { days: item.overdueDays ?? 0 })}
-                        </Badge>
+                      {(item.plannedEnd || item.isOverdue) && (
+                        <div className="flex flex-wrap items-center gap-2">
+                          {item.plannedEnd && (
+                            <span className="tabular-nums">
+                              {t("myWork.due", {
+                                date: formatDate(item.plannedEnd, lang, { timeZone: "UTC" }),
+                              })}
+                            </span>
+                          )}
+                          {item.isOverdue && (
+                            <WorkPill tone="warning">
+                              {t("myWork.overdueDays", { days: item.overdueDays ?? 0 })}
+                            </WorkPill>
+                          )}
+                        </div>
                       )}
                       {item.source === "DesignTask" && (
                         <p className="text-muted-foreground">
