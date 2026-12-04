@@ -101,6 +101,7 @@ public sealed class PendingApprovalService(AppDbContext db, IPermissionService p
         var entries = new List<Entry>();
         if (Wants(PendingApprovalSources.Quote)) entries.AddRange(await QuotesAsync(userId, ct));
         if (Wants(PendingApprovalSources.ContractReview)) entries.AddRange(await ContractReviewsAsync(userId, ct));
+        if (Wants(PendingApprovalSources.OpportunityAssessment)) entries.AddRange(await OpportunityAssessmentsAsync(userId, ct));
         if (Wants(PendingApprovalSources.TenderStage)) entries.AddRange(await TenderStagesAsync(userId, ct));
         if (Wants(PendingApprovalSources.ContractAppendix)) entries.AddRange(await ContractAppendicesAsync(userId, ct));
         if ((Wants(PendingApprovalSources.InputPriceOffer) || Wants(PendingApprovalSources.FinanceReview)
@@ -200,6 +201,45 @@ public sealed class PendingApprovalService(AppDbContext db, IPermissionService p
             }, item.Contract.ReviewSubmittedByUserId)
             {
                 OtherAuthors = [item.Contract.OwnerUserId],
+            }).ToList();
+    }
+
+    /// <summary>Cổng 1 assessment: the approver whose step is current, never the sender or the opportunity's owner.</summary>
+    private async Task<List<Entry>> OpportunityAssessmentsAsync(int userId, CancellationToken ct)
+    {
+        var waiting = await db.OpportunityAssessments.AsNoTracking()
+            .Where(assessment => assessment.Status == OpportunityAssessmentStatus.PendingApproval && assessment.StepsJson != null
+                && assessment.StepsJson.Contains("\"approverUserId\":" + userId))
+            .Select(assessment => new
+            {
+                assessment.OpportunityId,
+                Title = assessment.Opportunity.Name,
+                OwnerUserId = assessment.Opportunity.OwnerUserId,
+                assessment.StepsJson,
+                assessment.StepIndex,
+                assessment.SubmittedByUserId,
+            }).ToListAsync(ct);
+        var current = waiting.Select(item => (Item: item, Steps: QuoteApprovalChain.Read(item.StepsJson)))
+            .Where(item => ApprovalDecisionRules.ContractReviewTurnOf(true, item.Item.StepIndex, item.Steps,
+                item.Item.SubmittedByUserId, item.Item.OwnerUserId, userId) == ContractReviewTurn.Yours)
+            .Select(item => (item.Item, Step: item.Steps[item.Item.StepIndex!.Value])).ToList();
+        var canDecide = await QuoteApprovalChain.CanDecideAsync(db, permissions,
+            current.Select(item => (userId, item.Step.RoleCode)).Distinct().ToList(),
+            OpportunityAssessmentService.ReviewPermissions, ct);
+        return current
+            .Where(item => canDecide.Contains((userId, item.Step.RoleCode)))
+            .Select(item => new Entry(new PendingApprovalItemResponse
+            {
+                Source = PendingApprovalSources.OpportunityAssessment,
+                Id = item.Item.OpportunityId,
+                Code = $"#{item.Item.OpportunityId}",
+                Title = item.Item.Title,
+                SubmittedAt = item.Step.StartedAt,
+                StepName = item.Step.Name,
+                LinkUrl = $"/admin/opportunities/{item.Item.OpportunityId}",
+            }, item.Item.SubmittedByUserId)
+            {
+                OtherAuthors = [item.Item.OwnerUserId],
             }).ToList();
     }
 

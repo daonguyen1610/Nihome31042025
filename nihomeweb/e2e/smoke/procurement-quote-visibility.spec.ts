@@ -1,5 +1,6 @@
 import { expect, test, TEST_USERS } from "../fixtures/auth";
 import { hardDeleteBusinessRoot } from "../fixtures/hardDelete";
+import { passGate1 } from "../fixtures/opportunityGate";
 import { approveProjectBoq } from "../fixtures/projectBoq";
 
 /**
@@ -44,6 +45,7 @@ test("Procurement sees every quote and the chosen approver is notified with a li
     projectId = (
       await (await api.get(`/api/opportunities/${opportunityId}`, { headers: sales })).json()
     ).operationalProjectId;
+    passGate1(opportunityId);
     for (const targetStage of ["Qualification", "Proposal", "Negotiation"]) {
       const moved = await api.patch(`/api/opportunities/${opportunityId}/stage`, {
         headers: sales,

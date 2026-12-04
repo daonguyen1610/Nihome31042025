@@ -67,6 +67,17 @@ public class WorkflowConfigSeederTests : IDisposable
     }
 
     [Fact]
+    public void Seed_OpportunityGate1_IsDepartmentHeadThenBoard()
+    {
+        WorkflowConfigSeeder.Seed(_db);
+
+        var gate = _db.WorkflowConfigs.Single(w => w.Module == "opportunities" && w.Action == "gate1");
+        using var doc = JsonDocument.Parse(gate.StepsJson);
+        var roles = doc.RootElement.EnumerateArray().Select(step => step.GetProperty("approverRoleCode").GetString());
+        Assert.Equal(["DEPT_HEAD:CRM", "BGD"], roles);
+    }
+
+    [Fact]
     public void Seed_SerialisesStepsAsOrderedJson()
     {
         WorkflowConfigSeeder.Seed(_db);

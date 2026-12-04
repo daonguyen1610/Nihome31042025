@@ -354,6 +354,7 @@ public sealed class DesignPermitIfcPipelineTests(NihomeWebApplicationFactory fac
                 Name = "Factory design and construction opportunity",
                 CustomerId = customer.Id,
                 OperationalProjectId = operational.Id,
+                Stage = OpportunityStage.Proposal,
             };
             var quote = new Quote
             {

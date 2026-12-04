@@ -91,6 +91,7 @@ public static class PendingApprovalSources
 {
     public const string Quote = "Quote";
     public const string ContractReview = "ContractReview";
+    public const string OpportunityAssessment = "OpportunityAssessment";
     public const string ContractAppendix = "ContractAppendix";
     public const string TenderStage = "TenderStage";
     public const string InputPriceOffer = "InputPriceOffer";

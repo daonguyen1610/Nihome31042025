@@ -1,5 +1,6 @@
 import { expect, test, TEST_USERS } from "../fixtures/auth";
 import { hardDeleteBusinessRoot } from "../fixtures/hardDelete";
+import { passGate1 } from "../fixtures/opportunityGate";
 
 test("new quote picker searches all eligible opportunities and shows identifying details", async ({
   api,
@@ -51,6 +52,7 @@ test("new quote picker searches all eligible opportunities and shows identifying
     });
     expect(opportunityResponse.status(), await opportunityResponse.text()).toBe(201);
     opportunityId = (await opportunityResponse.json()).id as number;
+    passGate1(opportunityId);
 
     await loginInBrowserAs(page, TEST_USERS.superAdmin);
     await page.addInitScript(() => localStorage.setItem("nicon_lang", "vi"));

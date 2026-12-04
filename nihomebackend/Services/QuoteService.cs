@@ -231,8 +231,6 @@ public class QuoteService(
         {
             throw new QuoteOperationException("Không tìm thấy Cơ hội trong phạm vi được phân công.");
         }
-        if (request.DraftOnly && !opportunity.OperationalProjectId.HasValue)
-            throw new QuoteOperationException("Cơ hội phải gắn Dự án trước khi yêu cầu giá đầu vào Cung ứng.");
         if (!canSeeAll && request.OwnerUserId.HasValue && request.OwnerUserId.Value != callerUserId)
             throw new QuoteOperationException("Bạn không có quyền gán báo giá cho người khác.");
         if (request.OwnerUserId.HasValue &&
@@ -254,6 +252,13 @@ public class QuoteService(
             throw new QuoteOperationException(
                 $"Cơ hội #{opportunity.Id} đã có báo giá thắng #{opportunity.WonQuoteId.Value}.");
         }
+        if (!await OpportunityAssessmentService.PassedAsync(db, opportunity.Id, ct))
+        {
+            throw new QuoteOperationException(OpportunityAssessmentService.GateRequiredMessage,
+                OpportunityAssessmentService.GateRequiredCode, new Dictionary<string, object>());
+        }
+        if (request.DraftOnly && !opportunity.OperationalProjectId.HasValue)
+            throw new QuoteOperationException("Cơ hội phải gắn Dự án trước khi yêu cầu giá đầu vào Cung ứng.");
 
         var now = DateTime.UtcNow;
         var method = request.Method ?? QuoteMethod.UnitCost;

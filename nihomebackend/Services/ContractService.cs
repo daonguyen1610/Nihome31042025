@@ -508,6 +508,10 @@ public class ContractService(
             ? await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct)
             : null;
         await PopulateOpportunityFromQuoteAsync(req, ct);
+        if (req.OpportunityId is int gateOpportunityId &&
+            !await OpportunityAssessmentService.PassedAsync(db, gateOpportunityId, ct))
+            throw new ContractValidationException(OpportunityAssessmentService.GateRequiredMessage,
+                OpportunityAssessmentService.GateRequiredCode);
         var continuationOpportunityId = req.OpportunityId;
         if (continuationOpportunityId.HasValue)
         {
@@ -725,6 +729,11 @@ public class ContractService(
         }
 
         await PopulateOpportunityFromQuoteAsync(req, ct);
+        // Only a newly attached opportunity needs Cổng 1: a contract already linked keeps working.
+        if (req.OpportunityId is int gateOpportunityId && gateOpportunityId != entity.OpportunityId &&
+            !await OpportunityAssessmentService.PassedAsync(db, gateOpportunityId, ct))
+            throw new ContractValidationException(OpportunityAssessmentService.GateRequiredMessage,
+                OpportunityAssessmentService.GateRequiredCode);
         await closureInvariant.EnsureContractMutationPreservesWonAsync(
             entity, req.OpportunityId, req.CustomerId, req.Status, req.SignedDate, deleting: false, ct: ct);
 

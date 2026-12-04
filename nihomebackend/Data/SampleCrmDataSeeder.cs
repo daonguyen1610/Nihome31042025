@@ -474,7 +474,7 @@ public static class SampleCrmDataSeeder
 
         var samples = new (string Name, string LegacyName, decimal Value, int Probability, OpportunityStage Stage, int CloseDaysFromNow)[]
         {
-            (CoreOpportunityNames[0], $"{SampleTag} Nhà máy Alpha - Giai đoạn 1", 4_500_000_000m, 60, OpportunityStage.Qualification, 45),
+            (CoreOpportunityNames[0], $"{SampleTag} Nhà máy Alpha - Giai đoạn 1", 4_500_000_000m, 60, OpportunityStage.Proposal, 45),
             (CoreOpportunityNames[1], $"{SampleTag} Beta Interior - Showroom Q3", 2_100_000_000m, 100, OpportunityStage.Won, -20),
             (CoreOpportunityNames[2], $"{SampleTag} Gamma Home - Cải tạo văn phòng", 1_250_000_000m, 100, OpportunityStage.Won, -90),
             (CoreOpportunityNames[3], $"{SampleTag} Beta Interior - Nhà xưởng phụ", 3_800_000_000m, 100, OpportunityStage.Won, -30),
@@ -952,7 +952,8 @@ public static class SampleCrmDataSeeder
             SourceContractId = source.Id,
             ContinuationKind = "Expansion",
             ContinuationReason = "Chủ đầu tư An Phú trao đổi thiết kế thêm khu nhà điều hành; cần thương lượng phạm vi và ngân sách riêng.",
-            Stage = OpportunityStage.Prospecting,
+            // Past Cổng 1: it already holds a draft contract.
+            Stage = OpportunityStage.Proposal,
             EstimatedValue = 350000000,
             WinProbability = 20,
             ExpectedCloseDate = now.AddDays(30),

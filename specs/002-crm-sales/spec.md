@@ -19,7 +19,7 @@
 | Khách hàng, người liên hệ, lịch sử chăm sóc, lĩnh vực kinh doanh | Implemented | |
 | Lead có phân khúc, chuyển Lead thành Cơ hội và Dự án | Implemented | |
 | Cơ hội 5 bước, Kanban, lý do Thua | Implemented | |
-| Cổng 1, phiếu đánh giá cơ hội PH-01 | Target | Đang làm ở PR #538, chưa gộp vào main |
+| Cổng 1, phiếu đánh giá cơ hội PH-01 | Implemented | Người duyệt mặc định là Open decision (xem User Story 2) |
 | Báo giá: Suất đầu tư, BOQ, phiên bản, Excel 4 ngôn ngữ, gửi khách | Implemented | |
 | Luồng duyệt báo giá, Tài chính rà soát thương mại | Implemented | |
 | Người duyệt báo giá mặc định | Open decision | Code: một bước, Trưởng phòng Cung ứng (họp 31/10); ma trận 19/11: Trưởng bộ phận Kinh doanh rồi Ban giám đốc |
@@ -51,9 +51,9 @@ Nhân viên Kinh doanh chuyển Lead thành Cơ hội. Hệ thống tạo hoặc
 
 ---
 
-### User Story 2 - Cổng 1 đánh giá cơ hội (Priority: P1, Target)
+### User Story 2 - Cổng 1 đánh giá cơ hội (Priority: P1)
 
-Chưa có trên main: code ở PR #538 chưa gộp. Các kịch bản dưới là hành vi mục tiêu. Câu M-01 (Góp ý lập trình v2 (19/11/2026)) ghi Ban giám đốc duyệt Cổng 1; luồng của PR #538 (Trưởng bộ phận Kinh doanh kiểm tra rồi Ban giám đốc duyệt) là **Open decision**, chủ sở hữu NICON.
+**Open decision**: câu M-01 (Góp ý lập trình v2, 19/11/2026) ghi Ban giám đốc duyệt Cổng 1; code mặc định Trưởng bộ phận Kinh doanh kiểm tra rồi Ban giám đốc duyệt, và ADMIN đổi được ở Cài đặt, Luồng duyệt. Chủ sở hữu quyết định: NICON.
 
 Cơ hội ở Tiếp cận hoặc Khảo sát phải qua Cổng 1 trước khi tạo báo giá, chuyển Báo giá/Đấu thầu hoặc tạo hợp đồng.
 
@@ -183,8 +183,8 @@ Kinh doanh ghi khảo sát gắn Cơ hội và Dự án, kèm ảnh, video, đi�
 - **FR-001** (Implemented): Khách hàng MUST phân biệt cá nhân và doanh nghiệp. Khách doanh nghiệp MUST có Người liên hệ chính tách khỏi người đại diện theo pháp luật. Năm sinh người đại diện MUST NOT sau năm hiện tại. Ngày chăm sóc MUST NOT là ngày tương lai.
 - **FR-002** (Implemented): Lĩnh vực kinh doanh MUST lấy từ dữ liệu chuẩn `business_sector` và phân khúc Lead từ `lead_segment`, do Quản trị viên chỉnh tập trung (hiến pháp, Principle III). Lĩnh vực bị tắt MUST giữ trên khách hàng đã chọn.
 - **FR-003** (Implemented): Cơ hội MUST có giai đoạn Prospecting, Qualification, Proposal, Negotiation, Won, Lost. Giai đoạn đi lần lượt, không nhảy cóc, không lùi. Won MUST cần hợp đồng liên kết có ngày ký, không Nháp hoặc Đã hủy.
-- **FR-004** (Target): Cổng 1 MUST chặn tạo báo giá, chuyển Proposal và tạo hợp đồng với Cơ hội ở Prospecting hoặc Qualification chưa qua cổng. Cơ hội ở Proposal trở đi MUST coi là đã qua cổng.
-- **FR-005** (Target): Người gửi và người phụ trách Cơ hội MUST NOT duyệt phiếu Cổng 1. Luồng duyệt MUST đọc từ Cài đặt, Luồng duyệt.
+- **FR-004** (Implemented): Cổng 1 MUST chặn tạo báo giá, chuyển Proposal và tạo hợp đồng với Cơ hội ở Prospecting hoặc Qualification chưa qua cổng. Cơ hội ở Proposal trở đi MUST coi là đã qua cổng.
+- **FR-005** (Implemented): Người gửi và người phụ trách Cơ hội MUST NOT duyệt phiếu Cổng 1. Luồng duyệt MUST đọc từ Cài đặt, Luồng duyệt.
 - **FR-006** (Implemented): Báo giá MUST có trạng thái Nháp, Chờ duyệt nội bộ, Đã duyệt, Đã gửi khách, Khách đã duyệt, Từ chối, Hết hạn, Đã huỷ. Mọi lần lưu MUST tạo lịch sử phiên bản và hỗ trợ so sánh. Báo giá MUST có loại (Thiết kế, Thi công, Thiết kế và thi công) và chi phí dự kiến trước VAT; gửi duyệt MUST cần cả hai. Biên lợi nhuận dự kiến là (giá sau chiết khấu, trước VAT trừ chi phí) chia giá đó, làm tròn 1 chữ số thập phân. Gửi duyệt MUST bị chặn khi biên thấp hơn ngưỡng tối thiểu ADMIN đặt ở Cài đặt (ngưỡng trống thì không chặn; mã lỗi `QUOTE_MARGIN_BELOW_THRESHOLD`). Chi phí dự kiến là số nội bộ và MUST NOT vào file Excel hay email gửi khách.
 - **FR-007** (Implemented): Báo giá chỉ chọn giá đầu vào Đã duyệt, còn hiệu lực, cùng dự án, cùng nhóm Cung ứng. Người duyệt MUST khác người lập. Sửa giá sau duyệt MUST đưa báo giá về Nháp.
 - **FR-008** (Implemented): Phương thức Suất đầu tư MUST dùng bảng đơn giá loại Suất đầu tư đang áp dụng. Ghi đè giá MUST cần quyền và lý do tiếng Việt. Thành tiền MUST bằng định mức/m2 nhân đơn giá nhân (1 cộng % hao hụt chia 100). Nhập Excel MUST theo kiểu tất cả hoặc không. Phiên bản đã duyệt MUST NOT chồng thời gian hiệu lực.

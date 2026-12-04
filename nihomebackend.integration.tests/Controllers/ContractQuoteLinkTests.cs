@@ -108,6 +108,7 @@ public sealed class ContractQuoteLinkTests(NihomeWebApplicationFactory factory) 
         });
         var converted = await WriteAsync(HttpMethod.Post, $"/api/leads/{Id(lead)}/convert", new { note = company });
         var opportunityId = converted.GetProperty("convertedOpportunityId").GetInt32();
+        await PassGate1Async(opportunityId);
         var projectId = await WithDbAsync(db => db.Opportunities
             .Where(item => item.Id == opportunityId)
             .Select(item => item.OperationalProjectId!.Value)

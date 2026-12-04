@@ -1,6 +1,7 @@
 import { test, expect, TEST_USERS } from "../fixtures/auth";
 import type { APIRequestContext } from "@playwright/test";
 import { hardDeleteBusinessRoot } from "../fixtures/hardDelete";
+import { passGate1 } from "../fixtures/opportunityGate";
 import { fillProjectSite } from "../fixtures/projectSite";
 
 // These browser journeys create and permanently delete related business roots.
@@ -518,6 +519,7 @@ test("Opportunity actions follow the sequential and terminal UI contract", async
   await page.goto(`${baseURL}/admin/opportunities/${opportunityId}`, { waitUntil: "networkidle" });
   await expect(contractSignedAction).toHaveCount(0);
 
+  passGate1(opportunityId);
   for (const targetStage of ["Qualification", "Proposal", "Negotiation"]) {
     const response = await client.patch(`/api/opportunities/${opportunityId}/stage`, {
       targetStage,

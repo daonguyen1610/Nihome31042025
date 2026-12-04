@@ -26,6 +26,18 @@
       ]
     },
     {
+      "module": "opportunities",
+      "action": "gate1",
+      "name": "Cổng 1: duyệt đi tiếp cơ hội",
+      "description": "Phiếu đánh giá cơ hội (PH-01) do Kinh doanh lập, Trưởng bộ phận Kinh doanh kiểm tra, Ban Giám đốc duyệt đi tiếp hoặc dừng. Cơ hội chưa qua cổng không tạo được báo giá.",
+      "sortOrder": 25,
+      "isActive": true,
+      "steps": [
+        { "order": 1, "name": "Trưởng bộ phận Kinh doanh kiểm tra", "approverRoleCode": "DEPT_HEAD:CRM", "slaHours": 24, "requireAllApprovers": false },
+        { "order": 2, "name": "Ban Giám đốc duyệt", "approverRoleCode": "BGD", "slaHours": 48, "requireAllApprovers": false }
+      ]
+    },
+    {
       "module": "tenders",
       "action": "submit",
       "name": "Nộp hồ sơ dự thầu",

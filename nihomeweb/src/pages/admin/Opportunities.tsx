@@ -40,6 +40,8 @@ import { isOpportunityOverdue } from "@/lib/opportunityDates";
 import { isContractReadyQuote } from "@/lib/contractQuotes";
 import { InlineWarning, PageLoading, PageError } from "@/components/PageState";
 import { DeletionImpactDialog } from "@/components/admin/DeletionImpactDialog";
+import { OpportunityAssessmentPanel } from "@/components/admin/OpportunityAssessmentPanel";
+import { useAppSelector } from "@/store";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -483,6 +485,15 @@ const AdminOpportunities = () => {
 
   // ---------- detail + edit ----------
   const [detail, setDetail] = useState<OpportunityResponse | null>(null);
+  const [detailTab, setDetailTab] = useState("general");
+  const currentUserId = useAppSelector((state) => state.auth.user?.userId);
+  // Cổng 1: before the assessment is approved the server blocks quotes, contracts and Proposal.
+  const gateBlocked = detail?.gate1Passed === false;
+  const refreshDetail = async (id: number) => {
+    const { data } = await adminApi.getOpportunity(id);
+    setDetail(data);
+    await fetchList();
+  };
   const [deletingOpportunity, setDeletingOpportunity] = useState<OpportunityResponse | null>(null);
   const [deleteImpact, setDeleteImpact] = useState<DeletionImpactResponse | null>(null);
   const [deleteImpactLoading, setDeleteImpactLoading] = useState(false);
@@ -564,6 +575,8 @@ const AdminOpportunities = () => {
             stage: t(`opportunities.stage.${item.stage}`),
           })
         : t("opportunities.audit.actionStage");
+    if (item.action.startsWith("opportunity.assessment"))
+      return t("opportunities.audit.actionAssessment");
     if (item.action === "opportunity.design-project.create")
       return t("opportunities.audit.actionDesignProject");
     if (item.action.endsWith(".create")) return t("opportunities.audit.actionCreate");
@@ -611,6 +624,7 @@ const AdminOpportunities = () => {
     async (id: number, options: { startEditing?: boolean; projectId?: number } = {}) => {
       setDetailLoading(true);
       setDetail(null);
+      setDetailTab("general");
       setEditing(false);
       setEditForm(null);
       setAuditItems([]);
@@ -1690,7 +1704,7 @@ const AdminOpportunities = () => {
                           size="sm"
                           variant={detail.stage === "Negotiation" ? "outline" : "default"}
                           data-testid="opportunity-create-contract"
-                          disabled={!canCreateContract}
+                          disabled={!canCreateContract || gateBlocked}
                           aria-describedby={
                             canCreateContract ? undefined : "opportunity-create-contract-blocked"
                           }
@@ -1708,7 +1722,7 @@ const AdminOpportunities = () => {
                           size="sm"
                           variant="outline"
                           data-testid="opportunity-create-quote"
-                          disabled={!canCreateQuote}
+                          disabled={!canCreateQuote || gateBlocked}
                           aria-describedby={
                             canCreateQuote ? undefined : "opportunity-create-quote-blocked"
                           }
@@ -1768,14 +1782,42 @@ const AdminOpportunities = () => {
                           {t("opportunities.action.createQuoteBlocked")}
                         </p>
                       )}
+                      {gateBlocked && (
+                        <div className="w-full" data-testid="opportunity-gate1-blocked">
+                          <InlineWarning
+                            message={t("opportunities.assessment.gateBlocked")}
+                            action={
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                data-testid="opportunity-open-assessment"
+                                onClick={() => setDetailTab("assessment")}
+                              >
+                                {t("opportunities.assessment.open")}
+                              </Button>
+                            }
+                          />
+                        </div>
+                      )}
                     </div>
                   )}
                 </DialogHeader>
 
-                <Tabs defaultValue="general" className="flex min-h-0 min-w-0 flex-col">
+                <Tabs
+                  value={detailTab}
+                  onValueChange={setDetailTab}
+                  className="flex min-h-0 min-w-0 flex-col"
+                >
                   <TabsList className="h-auto w-full shrink-0 justify-start overflow-x-auto">
                     <TabsTrigger className="h-12 shrink-0" value="general">
                       {t("opportunities.tab.general")}
+                    </TabsTrigger>
+                    <TabsTrigger
+                      className="h-12 shrink-0"
+                      value="assessment"
+                      data-testid="opportunity-assessment-tab"
+                    >
+                      {t("opportunities.tab.assessment")}
                     </TabsTrigger>
                     {canViewQuotes && (
                       <TabsTrigger
@@ -2183,14 +2225,32 @@ const AdminOpportunities = () => {
                                     })();
                                   }
                                 }}
-                                disabled={changingStage}
+                                disabled={changingStage || (s === "Proposal" && gateBlocked)}
                               >
                                 {t(`opportunities.stage.${s}`)}
                               </Button>
                             ))}
                         </div>
+                        {gateBlocked && NEXT_PIPELINE_STAGE[detail.stage] === "Proposal" && (
+                          <p className="text-xs text-muted-foreground">
+                            {t("opportunities.assessment.proposalBlocked")}
+                          </p>
+                        )}
                       </div>
                     )}
+                  </TabsContent>
+
+                  <TabsContent
+                    value="assessment"
+                    className="min-h-0 flex-1 overflow-y-auto overscroll-contain pr-1 pt-3"
+                  >
+                    <OpportunityAssessmentPanel
+                      opportunity={detail}
+                      currentUserId={currentUserId}
+                      canManage={canManage}
+                      lostReasons={lostReasons}
+                      onChanged={() => refreshDetail(detail.id)}
+                    />
                   </TabsContent>
 
                   {canViewQuotes && (
@@ -2203,7 +2263,7 @@ const AdminOpportunities = () => {
                       ) : opportunityQuotes.length === 0 ? (
                         <div className="rounded-md border border-dashed p-4 text-sm text-muted-foreground">
                           <p>{t("opportunities.quotes.empty")}</p>
-                          {canCreateQuote && canRaiseQuote(detail) && (
+                          {canCreateQuote && canRaiseQuote(detail) && !gateBlocked && (
                             <Button
                               size="sm"
                               className="mt-3"

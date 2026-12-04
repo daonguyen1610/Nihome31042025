@@ -3,6 +3,7 @@ import { test, expect, TEST_USERS } from "../fixtures/auth";
 import { randomUUID } from "node:crypto";
 import type { APIRequestContext } from "@playwright/test";
 import { createApprovedInvestmentRate, retireInvestmentRate } from "../fixtures/materialRate";
+import { passGate1 } from "../fixtures/opportunityGate";
 import { submitAndApproveQuote } from "../fixtures/quoteApproval";
 
 /**
@@ -126,6 +127,7 @@ test.describe("CRM Pipeline: Lead → Opportunity → Quote → Contract", () =>
 
       // ====== STEP 5: Move Opportunity through stages ======
       console.log("Step 5: Advancing opportunity stages...");
+      passGate1(opportunityId);
       // Prospecting → Qualification
       let oppUpdate = await c.patch(`/api/opportunities/${opportunityId}/stage`, {
         targetStage: "Qualification",

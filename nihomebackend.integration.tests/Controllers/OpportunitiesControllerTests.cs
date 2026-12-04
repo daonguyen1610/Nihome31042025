@@ -440,6 +440,43 @@ public class OpportunitiesControllerTests : IntegrationTestBase
     }
 
     [Fact]
+    public async Task Gate1_BlocksQuoteProposalAndContract_UntilTheAssessmentIsApproved()
+    {
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
+        var opId = await CreateOpportunityAsync();
+        var customerId = await WithDbAsync(db => db.Opportunities.Where(item => item.Id == opId)
+            .Select(item => item.CustomerId).SingleAsync());
+        var qualified = await Client.PatchAsJsonAsync($"/api/opportunities/{opId}/stage", new { targetStage = "Qualification" });
+        qualified.StatusCode.Should().Be(HttpStatusCode.OK, await qualified.Content.ReadAsStringAsync());
+
+        async Task ShouldBeBlockedAsync(HttpResponseMessage response)
+        {
+            response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+            (await ReadJsonAsync(response)).GetProperty("code").GetString().Should().Be("OPPORTUNITY_GATE1_REQUIRED");
+        }
+
+        await ShouldBeBlockedAsync(await Client.PostAsJsonAsync("/api/quotes", new { opportunityId = opId, draftOnly = true }));
+        await ShouldBeBlockedAsync(await Client.PostAsJsonAsync("/api/contracts", new
+        {
+            customerId,
+            opportunityId = opId,
+            direction = "Upstream",
+            type = "DesignAndBuild",
+            value = 1_000_000m,
+        }));
+        await ShouldBeBlockedAsync(await Client.PatchAsJsonAsync($"/api/opportunities/{opId}/stage", new { targetStage = "Proposal" }));
+        (await ReadJsonAsync(await Client.GetAsync($"/api/opportunities/{opId}")))
+            .GetProperty("gate1Passed").GetBoolean().Should().BeFalse();
+
+        await PassGate1Async(opId);
+
+        (await ReadJsonAsync(await Client.GetAsync($"/api/opportunities/{opId}")))
+            .GetProperty("gate1Passed").GetBoolean().Should().BeTrue();
+        var proposal = await Client.PatchAsJsonAsync($"/api/opportunities/{opId}/stage", new { targetStage = "Proposal" });
+        proposal.StatusCode.Should().Be(HttpStatusCode.OK, await proposal.Content.ReadAsStringAsync());
+    }
+
+    [Fact]
     public async Task ChangeStage_WithoutPermission_IsForbiddenAndPreservesState()
     {
         await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
@@ -811,6 +848,8 @@ public class OpportunitiesControllerTests : IntegrationTestBase
     {
         await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var eligibleId = await CreateOpportunityAsync();
+        await PassGate1Async(eligibleId);
+        var ungatedId = await CreateOpportunityAsync();
         var lostId = await CreateOpportunityAsync();
         var wonId = await CreateOpportunityAsync();
 
@@ -836,6 +875,7 @@ public class OpportunitiesControllerTests : IntegrationTestBase
         var items = (await ReadJsonAsync(response)).GetProperty("items").EnumerateArray().ToList();
 
         items.Any(item => item.GetProperty("id").GetInt32() == eligibleId).Should().BeTrue();
+        items.Any(item => item.GetProperty("id").GetInt32() == ungatedId).Should().BeFalse();
         items.Any(item => item.GetProperty("id").GetInt32() == lostId).Should().BeFalse();
         items.Any(item => item.GetProperty("id").GetInt32() == wonId).Should().BeFalse();
     }

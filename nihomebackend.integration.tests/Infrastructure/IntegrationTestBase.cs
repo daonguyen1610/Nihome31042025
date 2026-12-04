@@ -346,6 +346,25 @@ public abstract class IntegrationTestBase : IClassFixture<NihomeWebApplicationFa
         });
 
     /// <summary>
+    /// Records an Approved Cổng 1 assessment for the opportunity, so a test whose subject is not the
+    /// gate can quote it, move it to Proposal or draw a contract from it. OpportunitiesControllerTests
+    /// covers the gate itself.
+    /// </summary>
+    protected Task PassGate1Async(int opportunityId) =>
+        WithDbAsync(async db =>
+        {
+            var assessment = await db.OpportunityAssessments.SingleOrDefaultAsync(item => item.OpportunityId == opportunityId);
+            if (assessment is null)
+                db.OpportunityAssessments.Add(new OpportunityAssessment
+                {
+                    OpportunityId = opportunityId,
+                    Status = OpportunityAssessmentStatus.Approved,
+                });
+            else assessment.Status = OpportunityAssessmentStatus.Approved;
+            await db.SaveChangesAsync();
+        });
+
+    /// <summary>
     /// Records an approved Finance – Accounting review for a quote
     /// (<see cref="WorkPackagePurpose.FinanceCommercialReview"/>) or a tender
     /// (<see cref="WorkPackagePurpose.FinanceTenderReview"/>) so the pre-contract

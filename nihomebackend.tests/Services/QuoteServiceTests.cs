@@ -390,6 +390,31 @@ public class QuoteServiceTests : IDisposable
         Assert.Empty(_db.Quotes);
     }
 
+    [Theory]
+    [InlineData(OpportunityStage.Prospecting)]
+    [InlineData(OpportunityStage.Qualification)]
+    public async Task CreateAsync_BeforeGate1_IsRejectedUntilAssessmentApproved(OpportunityStage stage)
+    {
+        var (user, opp) = await SeedOpportunityAsync(stage);
+
+        var ex = await Assert.ThrowsAsync<QuoteOperationException>(() => _sut.CreateAsync(
+            NewUnitCostRequest(opp.Id), user.Id, canManage: true));
+
+        Assert.Equal(OpportunityAssessmentService.GateRequiredCode, ex.Code);
+        Assert.Empty(_db.Quotes);
+
+        _db.OpportunityAssessments.Add(new OpportunityAssessment
+        {
+            OpportunityId = opp.Id,
+            Status = OpportunityAssessmentStatus.Approved,
+        });
+        await _db.SaveChangesAsync();
+
+        await _sut.CreateAsync(NewUnitCostRequest(opp.Id), user.Id, canManage: true);
+
+        Assert.Single(_db.Quotes);
+    }
+
     [Fact]
     public async Task CreateAsync_OnWonOpportunity_CreatesAndLinksWinningQuote()
     {

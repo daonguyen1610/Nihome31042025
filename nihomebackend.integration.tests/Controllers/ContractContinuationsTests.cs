@@ -147,6 +147,7 @@ public sealed class ContractContinuationsTests(NihomeWebApplicationFactory facto
         var created = await PostAsync("/api/opportunities", opportunity);
         created.StatusCode.Should().Be(HttpStatusCode.Created, await created.Content.ReadAsStringAsync());
         var op = await ReadJsonAsync(created); var opId = op.GetProperty("id").GetInt32();
+        await PassGate1Async(opId);
         var body = Body(source); body.Remove("sourceContractId"); body.Remove("continuationKind"); body.Remove("continuationReason");
         body["opportunityId"] = opId;
         var contract = await PostAsync("/api/contracts", body);
@@ -335,6 +336,7 @@ public sealed class ContractContinuationsTests(NihomeWebApplicationFactory facto
     {
         var source = await SourceAsync(); var body = Body(source, "Expansion"); body["name"] = "An Phú báo giá thiết kế bổ sung";
         var pursuit = await ReadJsonAsync(await PostAsync("/api/opportunities", body));
+        await PassGate1Async(pursuit.GetProperty("id").GetInt32());
         var quoteId = await WithDbAsync(async db =>
         {
             var quote = new Quote

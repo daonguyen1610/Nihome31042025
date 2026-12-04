@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import path from "node:path";
 import { expect, test, TEST_USERS } from "../fixtures/auth";
+import { passGate1 } from "../fixtures/opportunityGate";
 import { approveProjectBoq } from "../fixtures/projectBoq";
 
 /**
@@ -68,6 +69,7 @@ test("sales, design-first and tender flows reach a contract without dead ends", 
       address: "KCN Tân Uyên, Bình Dương",
       representativeName: name,
     });
+    passGate1(converted.convertedOpportunityId as number);
     const opportunity = await call(
       "salesManager",
       "get",

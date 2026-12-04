@@ -52,6 +52,12 @@ public class OpportunityResponse
     public string RowVersion { get; set; } = string.Empty;
     public List<OpportunityActivityResponse> Activities { get; set; } = new();
     public List<OpportunityContractLinkResponse> Contracts { get; set; } = new();
+
+    /// <summary>
+    /// Cổng 1: false while the opportunity is at Prospecting or Qualification without an approved
+    /// assessment. Set on the detail response only; other responses leave it true.
+    /// </summary>
+    public bool Gate1Passed { get; set; } = true;
 }
 
 public class OpportunityDesignStartResponse

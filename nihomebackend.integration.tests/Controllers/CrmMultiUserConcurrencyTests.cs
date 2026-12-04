@@ -187,6 +187,7 @@ public class CrmMultiUserConcurrencyTests : IntegrationTestBase
         });
         opportunityResponse.EnsureSuccessStatusCode();
         var opportunityId = (await ReadJsonAsync(opportunityResponse)).GetProperty("id").GetInt32();
+        await PassGate1Async(opportunityId);
         var boqId = await SeedApprovedProjectBoqAsync(opportunityId, ("LOT", "Concurrency item", "lot", 1m, 500_000_000m));
         using var created = await manager.PostAsJsonAsync("/api/quotes", new
         {
@@ -245,6 +246,7 @@ public class CrmMultiUserConcurrencyTests : IntegrationTestBase
                 Name = $"Concurrent contract opportunity {Guid.NewGuid():N}",
                 CustomerId = customerId,
                 OperationalProjectId = operationalProjectId,
+                Stage = OpportunityStage.Proposal,
             };
             var quote = new Quote
             {

@@ -23,6 +23,7 @@ public sealed class CrmBusinessPipelineTests(NihomeWebApplicationFactory factory
         var customerId = lead.GetProperty("convertedCustomerId").GetInt32();
         var opportunity = await ReadAsync($"/api/opportunities/{lead.GetProperty("convertedOpportunityId").GetInt32()}");
         var opportunityPath = $"/api/opportunities/{Id(opportunity)}";
+        await PassGate1Async(Id(opportunity));
         foreach (var stage in new[] { "Qualification", "Proposal", "Negotiation" })
             opportunity = await WriteAsync(HttpMethod.Patch, opportunityPath + "/stage",
                 new { targetStage = stage, rowVersion = Version(opportunity) });
@@ -84,6 +85,7 @@ public sealed class CrmBusinessPipelineTests(NihomeWebApplicationFactory factory
 
         await RejectAsync(HttpMethod.Patch, opportunityPath + "/stage", new { targetStage = "Won", rowVersion = Version(opportunity) }, HttpStatusCode.BadRequest);
         (await ReadAsync(opportunityPath)).GetProperty("stage").GetString().Should().Be("Prospecting");
+        await PassGate1Async(opportunityId);
         foreach (var stage in new[] { "Qualification", "Proposal" })
             opportunity = await WriteAsync(HttpMethod.Patch, opportunityPath + "/stage", new { targetStage = stage, rowVersion = Version(opportunity) });
 

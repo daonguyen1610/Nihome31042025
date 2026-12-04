@@ -1,5 +1,6 @@
 import { expect, test, TEST_USERS } from "../fixtures/auth";
 import { hardDeleteBusinessRoot } from "../fixtures/hardDelete";
+import { passGate1 } from "../fixtures/opportunityGate";
 import { approveProjectBoq } from "../fixtures/projectBoq";
 
 // NC-04: sales builds a BOQ quote in the browser from the project's approved BOQ,
@@ -46,6 +47,7 @@ test("a BOQ quote is created in the browser from the approved project BOQ", asyn
     projectId = (
       await (await api.get(`/api/opportunities/${opportunityId}`, { headers: sales })).json()
     ).operationalProjectId;
+    passGate1(opportunityId);
     for (const targetStage of ["Qualification", "Proposal"]) {
       const moved = await api.patch(`/api/opportunities/${opportunityId}/stage`, {
         headers: sales,

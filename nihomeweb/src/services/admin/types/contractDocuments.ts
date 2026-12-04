@@ -139,6 +139,8 @@ export interface OpportunityResponse {
   rowVersion: string;
   activities: OpportunityActivityResponse[];
   contracts: OpportunityContractLinkResponse[];
+  /** Cổng 1: false at Prospecting or Qualification until the assessment is approved. */
+  gate1Passed?: boolean;
 }
 
 export interface OpportunityDesignStartResponse {

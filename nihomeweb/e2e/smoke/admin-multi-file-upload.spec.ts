@@ -4,6 +4,7 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { hardDeleteBusinessRoot } from "../fixtures/hardDelete";
+import { passGate1 } from "../fixtures/opportunityGate";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const samplePdf = path.resolve(
@@ -70,6 +71,7 @@ test("multi-file upload stores every quote and customer document", async ({
     });
     expect(opportunityResponse.status(), await opportunityResponse.text()).toBe(201);
     opportunityId = (await opportunityResponse.json()).id as number;
+    passGate1(opportunityId);
 
     const quoteResponse = await api.post("/api/quotes", {
       headers,

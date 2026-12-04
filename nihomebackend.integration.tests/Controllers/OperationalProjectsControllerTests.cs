@@ -24,6 +24,8 @@ public class OperationalProjectsControllerTests : IntegrationTestBase
                     CustomerId = customerId,
                     OperationalProjectId = projectId,
                 };
+            // A contract can be drawn from the quote only once the opportunity has passed Cổng 1.
+            opportunity.Stage = OpportunityStage.Proposal;
             var quote = new Quote
             {
                 Code = $"QT-PROJECT-{Guid.NewGuid():N}",
