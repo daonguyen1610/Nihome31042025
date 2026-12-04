@@ -566,6 +566,7 @@ public class OpportunityServiceTests : IDisposable
         var user = await SeedUserAsync();
         var customer = await SeedCustomerAsync(user.Id);
         var op = await SeedOpportunityAsync(customer, user, from);
+        if (to == OpportunityStage.Proposal) await SeedAssessmentAsync(op, OpportunityAssessmentStatus.Approved);
 
         var response = await _sut.ChangeStageAsync(op.Id,
             new ChangeOpportunityStageRequest { TargetStage = to },
@@ -574,6 +575,57 @@ public class OpportunityServiceTests : IDisposable
         Assert.NotNull(response);
         Assert.Equal(to, response!.Stage);
         Assert.Single(_db.OpportunityActivities.Where(a => a.Type == OpportunityActivityType.StageChange));
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData(OpportunityAssessmentStatus.Draft)]
+    [InlineData(OpportunityAssessmentStatus.PendingApproval)]
+    [InlineData(OpportunityAssessmentStatus.Stopped)]
+    public async Task ChangeStageAsync_ToProposal_IsBlockedUntilGate1Passes(OpportunityAssessmentStatus? assessment)
+    {
+        var user = await SeedUserAsync();
+        var customer = await SeedCustomerAsync(user.Id);
+        var op = await SeedOpportunityAsync(customer, user, OpportunityStage.Qualification);
+        if (assessment is { } status) await SeedAssessmentAsync(op, status);
+
+        var ex = await Assert.ThrowsAsync<OpportunityOperationException>(() => _sut.ChangeStageAsync(
+            op.Id,
+            new ChangeOpportunityStageRequest { TargetStage = OpportunityStage.Proposal },
+            user.Id, canManage: true, canSeeAll: true));
+
+        Assert.Equal("OPPORTUNITY_GATE1_REQUIRED", ex.Code);
+        Assert.Equal(OpportunityStage.Qualification, (await _db.Opportunities.FindAsync(op.Id))!.Stage);
+        Assert.False((await _sut.GetAsync(op.Id, user.Id, canSeeAll: true))!.Gate1Passed);
+    }
+
+    [Fact]
+    public async Task GetAsync_Gate1Passed_IsTrueFromProposalOrWithAnApprovedAssessment()
+    {
+        var user = await SeedUserAsync();
+        var customer = await SeedCustomerAsync(user.Id);
+        var legacy = await SeedOpportunityAsync(customer, user, OpportunityStage.Proposal);
+        var approved = await SeedOpportunityAsync(customer, user, OpportunityStage.Qualification);
+        await SeedAssessmentAsync(approved, OpportunityAssessmentStatus.Approved);
+
+        Assert.True((await _sut.GetAsync(legacy.Id, user.Id, canSeeAll: true))!.Gate1Passed);
+        Assert.True((await _sut.GetAsync(approved.Id, user.Id, canSeeAll: true))!.Gate1Passed);
+    }
+
+    [Fact]
+    public async Task ListAsync_QuoteEligibleOnly_LeavesOutOpportunitiesThatHaveNotPassedGate1()
+    {
+        var user = await SeedUserAsync();
+        var customer = await SeedCustomerAsync(user.Id);
+        var blocked = await SeedOpportunityAsync(customer, user, OpportunityStage.Prospecting);
+        var passed = await SeedOpportunityAsync(customer, user, OpportunityStage.Qualification);
+        await SeedAssessmentAsync(passed, OpportunityAssessmentStatus.Approved);
+        var legacy = await SeedOpportunityAsync(customer, user, OpportunityStage.Proposal);
+
+        var list = await _sut.ListAsync(user.Id, canSeeAll: true, quoteEligibleOnly: true);
+
+        Assert.DoesNotContain(list.Items, item => item.Id == blocked.Id);
+        Assert.Equal(new[] { passed.Id, legacy.Id }.Order(), list.Items.Select(item => item.Id).Order());
     }
 
     [Theory]
@@ -1451,6 +1503,12 @@ public class OpportunityServiceTests : IDisposable
         _db.Opportunities.Add(op);
         await _db.SaveChangesAsync();
         return op;
+    }
+
+    private async Task SeedAssessmentAsync(Opportunity opportunity, OpportunityAssessmentStatus status)
+    {
+        _db.OpportunityAssessments.Add(new OpportunityAssessment { OpportunityId = opportunity.Id, Status = status });
+        await _db.SaveChangesAsync();
     }
 
     private void SeedLostReason(string code)

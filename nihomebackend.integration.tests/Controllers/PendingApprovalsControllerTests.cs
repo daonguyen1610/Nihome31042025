@@ -51,6 +51,7 @@ public sealed class PendingApprovalsControllerTests(NihomeWebApplicationFactory 
     {
         PendingApprovalSources.Quote => QuoteAsync(),
         PendingApprovalSources.ContractReview => ContractReviewAsync(),
+        PendingApprovalSources.OpportunityAssessment => OpportunityAssessmentAsync(),
         PendingApprovalSources.TenderStage => TenderStageAsync(),
         PendingApprovalSources.ContractAppendix => ContractAppendixAsync(),
         PendingApprovalSources.InputPriceOffer => InputPriceOfferAsync(),
@@ -87,6 +88,7 @@ public sealed class PendingApprovalsControllerTests(NihomeWebApplicationFactory 
     {
         PendingApprovalSources.Quote,
         PendingApprovalSources.ContractReview,
+        PendingApprovalSources.OpportunityAssessment,
         PendingApprovalSources.TenderStage,
         PendingApprovalSources.ContractAppendix,
         PendingApprovalSources.InputPriceOffer,
@@ -124,6 +126,7 @@ public sealed class PendingApprovalsControllerTests(NihomeWebApplicationFactory 
         {
             case PendingApprovalSources.Quote: (await db.Quotes.SingleAsync(x => x.Id == id)).SubmittedByUserId = approver; break;
             case PendingApprovalSources.ContractReview: (await db.Contracts.SingleAsync(x => x.Id == id)).ReviewSubmittedByUserId = approver; break;
+            case PendingApprovalSources.OpportunityAssessment: (await db.OpportunityAssessments.SingleAsync(x => x.OpportunityId == id)).SubmittedByUserId = approver; break;
             case PendingApprovalSources.TenderStage: (await db.Tenders.SingleAsync(x => x.Id == id)).StageRequestedByUserId = approver; break;
             case PendingApprovalSources.ContractAppendix: (await db.ContractAppendices.SingleAsync(x => x.Id == id)).SubmittedByUserId = approver; break;
             case PendingApprovalSources.InputPriceOffer: (await db.ProcurementInputPriceOffers.SingleAsync(x => x.Id == id)).CreatedByUserId = approver; break;
@@ -197,6 +200,7 @@ public sealed class PendingApprovalsControllerTests(NihomeWebApplicationFactory 
                 var use = uses.Should().ContainSingle().Subject;
                 use.Source.Should().Be(source);
                 use.Action.Should().Be(source is PendingApprovalSources.TenderStage or PendingApprovalSources.TaskConfirmation
+                    or PendingApprovalSources.OpportunityAssessment
                     ? ApprovalDelegationActions.Return : ApprovalDelegationActions.Reject);
                 use.RecordCode.Should().NotBeNullOrEmpty();
                 use.LinkUrl.Should().StartWith("/admin/");
@@ -244,7 +248,7 @@ public sealed class PendingApprovalsControllerTests(NihomeWebApplicationFactory 
             @"^/api/work-packages/\d+",
             @"^/api/operational-projects/\d+/(construction/schedule|master-schedule|design-schedule)",
             @"^/api/operational-projects/\d+/(procurement/boq-revisions|procurement/material-requests|construction/variation-orders)/\d+",
-            @"^/api/(quotes|contracts|tenders)/\d+",
+            @"^/api/(quotes|contracts|tenders|opportunities)/\d+",
         })
         {
             var match = System.Text.RegularExpressions.Regex.Match(decideUrl, pattern);
@@ -393,6 +397,43 @@ public sealed class PendingApprovalsControllerTests(NihomeWebApplicationFactory 
         });
         return new(PendingApprovalSources.ContractReview, contractId, "LEGAL_OFFICER", "SALE", $"/api/contracts/{contractId}/review/reject",
             new { rowVersion = version, note = "Điều khoản bảo hành chưa đúng mẫu." });
+    }
+
+    // ---- Opportunity assessment (Cổng 1): the reviewer whose turn it is, never the sender or the owner ----
+
+    private async Task<Waiting> OpportunityAssessmentAsync()
+    {
+        var (opportunityId, version) = await WithDbAsync(async db =>
+        {
+            var customer = await PendingApprovalFixture.CustomerAsync(db);
+            var author = await PendingApprovalFixture.UserIdAsync(db, "SALE");
+            var reviewer = await PendingApprovalFixture.UserIdAsync(db, "DEPT_HEAD:CRM");
+            var opportunity = new Opportunity
+            {
+                Name = "Nhà xưởng Tân Uyên",
+                CustomerId = customer.Id,
+                OwnerUserId = author,
+                Stage = OpportunityStage.Qualification,
+            };
+            db.Opportunities.Add(opportunity);
+            await db.SaveChangesAsync();
+            var step = new QuoteApprovalStep(1, "Trưởng bộ phận Kinh doanh kiểm tra", "DEPT_HEAD:CRM", null, 24, reviewer,
+                "Trưởng bộ phận Kinh doanh", DateTime.UtcNow, null);
+            var assessment = new OpportunityAssessment
+            {
+                OpportunityId = opportunity.Id,
+                Status = OpportunityAssessmentStatus.PendingApproval,
+                SubmittedByUserId = author,
+                StepsJson = QuoteApprovalChain.Write([step]),
+                StepIndex = 0,
+            };
+            db.OpportunityAssessments.Add(assessment);
+            await db.SaveChangesAsync();
+            return (opportunity.Id, Convert.ToBase64String(assessment.RowVersion));
+        });
+        return new(PendingApprovalSources.OpportunityAssessment, opportunityId, "DEPT_HEAD:CRM", "SALE",
+            $"/api/opportunities/{opportunityId}/assessment/return",
+            new { rowVersion = version, note = "Bổ sung biên bản khảo sát hiện trường." });
     }
 
     // ---- Tender stage: the person asked to approve finishing the stage, never the sender or the preparer ----

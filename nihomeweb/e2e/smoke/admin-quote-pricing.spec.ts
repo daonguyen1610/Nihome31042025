@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { expect, test, TEST_USERS } from "../fixtures/auth";
 import { hardDeleteBusinessRoot } from "../fixtures/hardDelete";
+import { passGate1 } from "../fixtures/opportunityGate";
 
 test("creates a basic draft without choosing an output method", async ({
   api,
@@ -35,6 +36,7 @@ test("creates a basic draft without choosing an output method", async ({
     const converted = await convertedResponse.json();
     customerId = converted.convertedCustomerId as number;
     const opportunityId = converted.convertedOpportunityId as number;
+    passGate1(opportunityId);
 
     await loginInBrowserAs(page, TEST_USERS.sale);
     await page.setViewportSize({ width: 320, height: 568 });

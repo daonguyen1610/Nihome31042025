@@ -6,6 +6,7 @@ import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { createApprovedInvestmentRate, retireInvestmentRate } from "../fixtures/materialRate";
 import { hardDeleteBusinessRoot } from "../fixtures/hardDelete";
+import { passGate1 } from "../fixtures/opportunityGate";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -87,6 +88,7 @@ test("customer related records, documents, and contract owner inheritance work i
     });
     expect(opportunityResponse.status(), await opportunityResponse.text()).toBe(201);
     opportunityId = (await opportunityResponse.json()).id as number;
+    passGate1(opportunityId);
     for (let index = 0; index < 12; index += 1) {
       const activityResponse = await api.post(`/api/opportunities/${opportunityId}/activities`, {
         headers,

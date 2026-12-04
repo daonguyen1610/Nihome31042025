@@ -101,6 +101,7 @@ public class ContractServiceTests : IDisposable
         {
             var opportunity = new Opportunity
             {
+                Stage = OpportunityStage.Proposal,
                 Name = $"Contract quotation opportunity {Guid.NewGuid():N}",
                 CustomerId = selectedCustomerId,
             };
@@ -305,6 +306,32 @@ public class ContractServiceTests : IDisposable
 
         Assert.Contains("chưa được duyệt", error.Message);
         Assert.Empty(_db.Contracts);
+    }
+
+    [Fact]
+    public async Task Create_OpportunityBeforeGate1_IsRejectedUntilAssessmentApproved()
+    {
+        var request = Req();
+        var opportunity = _db.Opportunities.Single(item => item.Id == _db.Quotes.Single(quote => quote.Id == request.QuoteId).OpportunityId);
+        opportunity.Stage = OpportunityStage.Qualification;
+        await _db.SaveChangesAsync();
+
+        var error = await Assert.ThrowsAsync<ContractValidationException>(
+            () => _sut.CreateAsync(request, 1, canReassignOwner: true));
+
+        Assert.Equal(OpportunityAssessmentService.GateRequiredCode, error.Code);
+        Assert.Empty(_db.Contracts);
+
+        _db.OpportunityAssessments.Add(new OpportunityAssessment
+        {
+            OpportunityId = opportunity.Id,
+            Status = OpportunityAssessmentStatus.Approved,
+        });
+        await _db.SaveChangesAsync();
+
+        var created = await _sut.CreateAsync(request, 1, canReassignOwner: true);
+
+        Assert.Equal(opportunity.Id, created.OpportunityId);
     }
 
     [Fact]

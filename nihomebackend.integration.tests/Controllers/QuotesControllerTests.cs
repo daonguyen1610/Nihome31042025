@@ -1799,7 +1799,10 @@ public class QuotesControllerTests : IntegrationTestBase
             winProbability = 40,
         });
         res.EnsureSuccessStatusCode();
-        return (await ReadJsonAsync(res)).GetProperty("id").GetInt32();
+        var id = (await ReadJsonAsync(res)).GetProperty("id").GetInt32();
+        // These tests quote the opportunity; Cổng 1 is covered in OpportunityAssessmentTests.
+        await PassGate1Async(id);
+        return id;
     }
 
     private async Task<HttpResponseMessage> SubmitWithApprovalAsync(int quoteId)

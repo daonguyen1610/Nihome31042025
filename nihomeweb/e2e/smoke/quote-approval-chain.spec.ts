@@ -2,6 +2,7 @@ import type { APIRequestContext } from "@playwright/test";
 import { execSql } from "../fixtures/db";
 import { expect, test, TEST_USERS } from "../fixtures/auth";
 import { hardDeleteBusinessRoot } from "../fixtures/hardDelete";
+import { passGate1 } from "../fixtures/opportunityGate";
 import { approveProjectBoq } from "../fixtures/projectBoq";
 
 // Quotes follow the approval chain in Cấu hình → Luồng duyệt: the sender chooses one
@@ -76,6 +77,7 @@ async function createSalesQuote(
   created.projectId = (
     await (await api.get(`/api/opportunities/${created.opportunityId}`, { headers: sale })).json()
   ).operationalProjectId;
+  passGate1(created.opportunityId);
   for (const targetStage of ["Qualification", "Proposal", "Negotiation"])
     await api.patch(`/api/opportunities/${created.opportunityId}/stage`, {
       headers: sale,

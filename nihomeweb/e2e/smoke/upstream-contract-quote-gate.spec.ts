@@ -1,5 +1,6 @@
 import { expect, test, TEST_USERS } from "../fixtures/auth";
 import { hardDeleteBusinessRoot } from "../fixtures/hardDelete";
+import { passGate1 } from "../fixtures/opportunityGate";
 import { submitAndApproveQuote } from "../fixtures/quoteApproval";
 import { approveProjectBoq } from "../fixtures/projectBoq";
 
@@ -81,6 +82,7 @@ test("Opportunity offers a direct contract and optionally prefills an approved q
     });
     expect(opportunityResponse.status(), await opportunityResponse.text()).toBe(201);
     opportunityId = (await opportunityResponse.json()).id as number;
+    passGate1(opportunityId);
     for (const targetStage of ["Qualification", "Proposal", "Negotiation"]) {
       const response = await api.patch(`/api/opportunities/${opportunityId}/stage`, {
         headers,

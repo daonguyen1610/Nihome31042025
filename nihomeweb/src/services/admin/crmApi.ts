@@ -55,7 +55,12 @@ import type {
   AddOpportunityActivityRequest,
   OpportunityActivityResponse,
 } from "./types/contractDocuments";
-import { uploadBusinessDocument } from "./helpers";
+import { postIdempotent, uploadBusinessDocument } from "./helpers";
+import type {
+  OpportunityAssessment,
+  OpportunityAssessmentChain,
+  SaveOpportunityAssessment,
+} from "./types/opportunities";
 
 export const crmApi = {
   getSalesFunnel: (params: { from?: string; to?: string } = {}) =>
@@ -213,6 +218,21 @@ export const crmApi = {
     api.put<OpportunityResponse>(`/opportunities/${id}`, body),
   changeOpportunityStage: (id: number, body: ChangeOpportunityStageRequest) =>
     api.patch<OpportunityResponse>(`/opportunities/${id}/stage`, body),
+  getOpportunityAssessment: (id: number) =>
+    api.get<OpportunityAssessment>(`/opportunities/${id}/assessment`),
+  getOpportunityAssessmentChain: (id: number) =>
+    api.get<OpportunityAssessmentChain>(`/opportunities/${id}/assessment/chain`),
+  saveOpportunityAssessment: (id: number, body: SaveOpportunityAssessment) =>
+    api.put<OpportunityAssessment>(`/opportunities/${id}/assessment`, body),
+  submitOpportunityAssessment: (
+    id: number,
+    body: { approverUserIds: number[]; rowVersion: string },
+  ) => postIdempotent<OpportunityAssessment>(`/opportunities/${id}/assessment/submit`, body),
+  decideOpportunityAssessment: (
+    id: number,
+    decision: "approve" | "return" | "stop",
+    body: { note?: string; lostReasonCode?: string; rowVersion: string },
+  ) => postIdempotent<OpportunityAssessment>(`/opportunities/${id}/assessment/${decision}`, body),
   startOpportunityDesign: (id: number, body: { name: string; note?: string | null }) =>
     api.post<OpportunityDesignStartResponse>(`/opportunities/${id}/design-project`, body),
   getOpportunityDeletionImpact: (id: number) =>

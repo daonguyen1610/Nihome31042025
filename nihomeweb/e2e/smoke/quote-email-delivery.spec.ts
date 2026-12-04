@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { expect, test, TEST_USERS } from "../fixtures/auth";
 import { execSql } from "../fixtures/db";
 import { hardDeleteBusinessRoot } from "../fixtures/hardDelete";
+import { passGate1 } from "../fixtures/opportunityGate";
 import { approveProjectBoq } from "../fixtures/projectBoq";
 
 const mailSinkUrl = process.env.MAIL_SINK_URL;
@@ -64,6 +65,7 @@ test("approved opportunity quote sends the edited preview through SMTP before cu
     expect(opportunityResponse.status(), await opportunityResponse.text()).toBe(200);
     projectId = (await opportunityResponse.json()).operationalProjectId as number;
     expect(projectId, "converting a lead must create the operational project").toBeGreaterThan(0);
+    passGate1(opportunityId);
     for (const targetStage of ["Qualification", "Proposal", "Negotiation"]) {
       const response = await api.patch(`/api/opportunities/${opportunityId}/stage`, {
         headers,

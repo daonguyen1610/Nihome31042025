@@ -64,6 +64,7 @@ public class ContractsControllerTests : IntegrationTestBase
             {
                 Name = $"Customer quotation for contract {Guid.NewGuid():N}",
                 CustomerId = customerId,
+                Stage = OpportunityStage.Proposal,
             };
             var quote = new Quote
             {

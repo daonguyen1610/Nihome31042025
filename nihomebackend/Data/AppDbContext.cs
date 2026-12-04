@@ -75,6 +75,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<VendorDocumentUpload> VendorDocumentUploads => Set<VendorDocumentUpload>();
     public DbSet<Opportunity> Opportunities => Set<Opportunity>();
     public DbSet<OpportunityActivity> OpportunityActivities => Set<OpportunityActivity>();
+    public DbSet<OpportunityAssessment> OpportunityAssessments => Set<OpportunityAssessment>();
     public DbSet<Quote> Quotes => Set<Quote>();
     public DbSet<QuoteItem> QuoteItems => Set<QuoteItem>();
     public DbSet<QuoteApprovalLog> QuoteApprovalLogs => Set<QuoteApprovalLog>();
@@ -939,6 +940,30 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
                 .OnDelete(DeleteBehavior.Restrict);
             b.HasIndex(a => a.OpportunityId);
             b.HasIndex(a => a.OccurredAt);
+        });
+
+        modelBuilder.Entity<OpportunityAssessment>(b =>
+        {
+            b.ToTable("opportunity_assessments");
+            b.HasKey(a => a.Id);
+            b.Property(a => a.ExpectedContract).HasConversion<string>().HasMaxLength(40);
+            b.Property(a => a.LegalRisk).HasConversion<string>().HasMaxLength(20);
+            b.Property(a => a.CustomerFinanceRisk).HasConversion<string>().HasMaxLength(20);
+            b.Property(a => a.TechnicalRisk).HasConversion<string>().HasMaxLength(20);
+            b.Property(a => a.CompanyCapacityRisk).HasConversion<string>().HasMaxLength(20);
+            b.Property(a => a.Status).HasConversion<string>().HasMaxLength(20);
+            b.Property(a => a.CustomerRequirements).HasMaxLength(4000);
+            b.Property(a => a.LegalRiskNote).HasMaxLength(1000);
+            b.Property(a => a.CustomerFinanceRiskNote).HasMaxLength(1000);
+            b.Property(a => a.TechnicalRiskNote).HasMaxLength(1000);
+            b.Property(a => a.CompanyCapacityRiskNote).HasMaxLength(1000);
+            b.Property(a => a.ReturnReason).HasMaxLength(1000);
+            b.HasOne(a => a.Opportunity)
+                .WithMany()
+                .HasForeignKey(a => a.OpportunityId)
+                .OnDelete(DeleteBehavior.Cascade);
+            b.HasIndex(a => a.OpportunityId).IsUnique();
+            b.Property(a => a.RowVersion).IsRowVersion();
         });
 
         modelBuilder.Entity<Quote>(b =>

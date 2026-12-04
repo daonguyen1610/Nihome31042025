@@ -503,6 +503,10 @@ public class ContractService(
             ? await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct)
             : null;
         await PopulateOpportunityFromQuoteAsync(req, ct);
+        if (req.OpportunityId is int gateOpportunityId &&
+            !await OpportunityAssessmentService.PassedAsync(db, gateOpportunityId, ct))
+            throw new ContractValidationException(OpportunityAssessmentService.GateRequiredMessage,
+                OpportunityAssessmentService.GateRequiredCode);
         var continuationOpportunityId = req.OpportunityId;
         if (continuationOpportunityId.HasValue)
         {

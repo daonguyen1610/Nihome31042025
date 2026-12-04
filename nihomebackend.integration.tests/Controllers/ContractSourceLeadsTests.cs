@@ -74,6 +74,7 @@ public class ContractSourceLeadsTests(NihomeWebApplicationFactory factory) : Int
         var converted = await ReadJsonAsync(conversion);
         var opportunityId = converted.GetProperty("convertedOpportunityId").GetInt32();
         var ownerId = converted.GetProperty("ownerUserId").GetInt32();
+        await PassGate1Async(opportunityId);
         var projectId = await WithDbAsync(db => db.Opportunities.Where(item => item.Id == opportunityId)
             .Select(item => item.OperationalProjectId).SingleAsync());
         var contractResponse = await Client.PostAsJsonAsync("/api/contracts", new

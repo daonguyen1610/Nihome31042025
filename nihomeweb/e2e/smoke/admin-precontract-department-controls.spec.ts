@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import path from "node:path";
 import { expect, test, TEST_USERS } from "../fixtures/auth";
+import { passGate1 } from "../fixtures/opportunityGate";
 import { approveProjectBoq } from "../fixtures/projectBoq";
 
 /**
@@ -374,6 +375,7 @@ test.describe("MoM §5 pre-contract department controls", () => {
     const opportunityId = converted.convertedOpportunityId as number;
     let opportunity = await call("salesManager", "get", `/api/opportunities/${opportunityId}`);
     const projectId = opportunity.operationalProjectId as number;
+    passGate1(opportunityId);
     for (const targetStage of ["Qualification", "Proposal", "Negotiation"]) {
       opportunity = await call(
         "salesManager",

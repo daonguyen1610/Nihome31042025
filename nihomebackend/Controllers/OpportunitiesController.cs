@@ -26,8 +26,21 @@ public class OpportunitiesController(
     IOpportunityService svc,
     IBusinessRootHardDeleteService hardDelete,
     IPermissionService permissions,
-    IAuditLogger audit) : ControllerBase
+    IAuditLogger audit,
+    OpportunityAssessmentService assessments,
+    IApprovalDelegationService delegations,
+    IProjectAccessService projectAccess) : ControllerBase
 {
+    /// <summary>
+    /// Who reads an opportunity that is not theirs: holders of view.all, the reviewers of its Cổng 1
+    /// assessment (before and after their turn) and the delegates who decide for one of them.
+    /// </summary>
+    private async Task<bool> CanReadAcrossOwnersAsync(int userId, int id, CancellationToken ct) =>
+        await permissions.HasAsync(userId, "crm.opportunities.view.all", ct)
+        || await assessments.IsReviewerAsync(id, userId, ct)
+        || await projectAccess.ReachesDelegatedRecordAsync(userId, entry =>
+            entry.Item.Source == PendingApprovalSources.OpportunityAssessment && entry.Key == id, ct);
+
     [HttpGet]
     [RequirePermission("crm.opportunities", "view")]
     public async Task<ActionResult<OpportunityListResponse>> List(
@@ -104,7 +117,7 @@ public class OpportunitiesController(
         var userId = GetUserId();
         if (userId is null) return Unauthorized();
 
-        var canSeeAll = await permissions.HasAsync(userId.Value, "crm.opportunities.view.all", ct);
+        var canSeeAll = await CanReadAcrossOwnersAsync(userId.Value, id, ct);
         var canViewContracts = await permissions.HasAsync(userId.Value, "crm.contracts.view", ct);
         var canViewAllContracts = await permissions.HasAsync(userId.Value, "crm.contracts.view.all", ct);
         var found = await svc.GetAsync(
@@ -363,6 +376,114 @@ public class OpportunitiesController(
             Message = $"Activity added to opportunity #{id}.",
         });
         return Ok(response);
+    }
+
+    // -------- Cổng 1: assessment (PH-01) --------
+
+    /// <summary>The assessment with what is read from the customer, project and surveys, and what is missing.</summary>
+    [HttpGet("{id:int}/assessment")]
+    [RequirePermission("crm.opportunities", "view")]
+    public async Task<ActionResult<OpportunityAssessmentResponse>> GetAssessment(int id, CancellationToken ct)
+    {
+        var userId = GetUserId();
+        if (userId is null) return Unauthorized();
+        var canSeeAll = await CanReadAcrossOwnersAsync(userId.Value, id, ct);
+        var found = await assessments.GetAsync(id, userId.Value, canSeeAll, ct);
+        if (found is null) return NotFound();
+        CrmConcurrency.SetResponseEntityTag(Response, found.RowVersion);
+        return Ok(found);
+    }
+
+    /// <summary>The Cổng 1 steps and who may be chosen for each.</summary>
+    [HttpGet("{id:int}/assessment/chain")]
+    [RequirePermission("crm.opportunities", "manage")]
+    public async Task<ActionResult<OpportunityAssessmentChainResponse>> AssessmentChain(int id, CancellationToken ct)
+    {
+        var userId = GetUserId();
+        if (userId is null) return Unauthorized();
+        var canSeeAll = await permissions.HasAsync(userId.Value, "crm.opportunities.view.all", ct);
+        var chain = await assessments.ChainAsync(id, userId.Value, canSeeAll, ct);
+        return chain is null ? NotFound() : Ok(chain);
+    }
+
+    [HttpPut("{id:int}/assessment")]
+    [RequirePermission("crm.opportunities", "manage")]
+    [Idempotency("crm.opportunities.assessment-save")]
+    public Task<ActionResult<OpportunityAssessmentResponse>> SaveAssessment(int id,
+        [FromBody] SaveOpportunityAssessmentRequest req, CancellationToken ct) =>
+        AssessmentActionAsync(id, req, "save", userId => assessments.SaveAsync(id, req, userId, ct));
+
+    [HttpPost("{id:int}/assessment/submit")]
+    [RequirePermission("crm.opportunities", "manage")]
+    [Idempotency("crm.opportunities.assessment-submit")]
+    public Task<ActionResult<OpportunityAssessmentResponse>> SubmitAssessment(int id,
+        [FromBody] SubmitOpportunityAssessmentRequest req, CancellationToken ct) =>
+        AssessmentActionAsync(id, req, "submit", userId => assessments.SubmitAsync(id, req, userId, ct));
+
+    [HttpPost("{id:int}/assessment/approve")]
+    [RequirePermission("crm.opportunities", "view")]
+    [Idempotency("crm.opportunities.assessment-approve")]
+    [DelegableDecision(PendingApprovalSources.OpportunityAssessment)]
+    public Task<ActionResult<OpportunityAssessmentResponse>> ApproveAssessment(int id,
+        [FromBody] OpportunityAssessmentDecisionRequest req, CancellationToken ct) =>
+        AssessmentActionAsync(id, req, "approve", userId => delegations.DecideAsync(userId,
+            PendingApprovalSources.OpportunityAssessment, id, ApprovalDelegationActions.Approve,
+            actor => assessments.ApproveAsync(id, req, actor, ct), ct));
+
+    [HttpPost("{id:int}/assessment/return")]
+    [RequirePermission("crm.opportunities", "view")]
+    [Idempotency("crm.opportunities.assessment-return")]
+    [DelegableDecision(PendingApprovalSources.OpportunityAssessment)]
+    public Task<ActionResult<OpportunityAssessmentResponse>> ReturnAssessment(int id,
+        [FromBody] OpportunityAssessmentDecisionRequest req, CancellationToken ct) =>
+        AssessmentActionAsync(id, req, "return", userId => delegations.DecideAsync(userId,
+            PendingApprovalSources.OpportunityAssessment, id, ApprovalDelegationActions.Return,
+            actor => assessments.ReturnAsync(id, req, actor, ct), ct));
+
+    [HttpPost("{id:int}/assessment/stop")]
+    [RequirePermission("crm.opportunities", "view")]
+    [Idempotency("crm.opportunities.assessment-stop")]
+    [DelegableDecision(PendingApprovalSources.OpportunityAssessment)]
+    public Task<ActionResult<OpportunityAssessmentResponse>> StopAssessment(int id,
+        [FromBody] OpportunityAssessmentDecisionRequest req, CancellationToken ct) =>
+        AssessmentActionAsync(id, req, "stop", userId => delegations.DecideAsync(userId,
+            PendingApprovalSources.OpportunityAssessment, id, ApprovalDelegationActions.Reject,
+            actor => assessments.StopAsync(id, req, actor, ct), ct));
+
+    private async Task<ActionResult<OpportunityAssessmentResponse>> AssessmentActionAsync(int id,
+        IConcurrencyRequest req, string action, Func<int, Task<OpportunityAssessmentResponse?>> run)
+    {
+        var userId = GetUserId();
+        if (userId is null) return Unauthorized();
+        req.RowVersion = CrmConcurrency.ResolveRequestToken(Request, req.RowVersion);
+        try
+        {
+            var updated = await run(userId.Value);
+            if (updated is null) return NotFound();
+            audit.Log(new AuditEvent
+            {
+                Action = $"opportunity.assessment-{action}",
+                ResourceType = EntityTypes.Opportunity,
+                ResourceId = id.ToString(),
+                // Keep the return or stop reason on record; the chain it belonged to is cleared or closed.
+                Message = $"Opportunity #{id} assessment {action} → {updated.Status}." +
+                    ((req as OpportunityAssessmentDecisionRequest)?.Note?.Trim() is { Length: > 0 } note ? $" Lý do: {note}" : ""),
+            });
+            CrmConcurrency.SetResponseEntityTag(Response, updated.RowVersion);
+            return Ok(updated);
+        }
+        catch (OpportunityOperationException ex)
+        {
+            return BadRequest(new { code = ex.Code, message = ex.Message });
+        }
+        catch (CrmConcurrencyTokenException ex)
+        {
+            return BadRequest(new { code = "INVALID_ROW_VERSION", message = ex.Message });
+        }
+        catch (CrmConcurrencyException ex)
+        {
+            return Conflict(new { code = "CONCURRENCY_CONFLICT", message = ex.Message });
+        }
     }
 
     private int? GetUserId()

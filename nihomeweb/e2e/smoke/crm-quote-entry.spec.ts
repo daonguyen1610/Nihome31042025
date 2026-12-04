@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import type { APIRequestContext } from "@playwright/test";
 import { test, expect, TEST_USERS } from "../fixtures/auth";
 import { hardDeleteBusinessRoot } from "../fixtures/hardDelete";
+import { passGate1 } from "../fixtures/opportunityGate";
 
 /**
  * Demo path Lead → Opportunity → Quote. Conversion opens the operational
@@ -34,7 +35,9 @@ async function convertLead(api: APIRequestContext, token: string): Promise<Conve
     data: { address: "KCN Tân Phú Thạnh, Hậu Giang", representativeName: "Trần Văn Hậu" },
   });
   expect(converted.status(), "convert lead").toBe(200);
-  return (await converted.json()) as ConvertedLead;
+  const lead = (await converted.json()) as ConvertedLead;
+  passGate1(lead.convertedOpportunityId);
+  return lead;
 }
 
 async function cleanup(api: APIRequestContext, token: string, lead: ConvertedLead) {

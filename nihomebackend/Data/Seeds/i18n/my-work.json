@@ -102,6 +102,7 @@
   {"key":"myWork.approvals.step","category":"my-work","vi":"Bước: {step}","en":"Step: {step}","zh":"步骤：{step}","ja":"ステップ: {step}"},
   {"key":"myWork.approvals.since","category":"my-work","vi":"Từ {date}","en":"Since {date}","zh":"自 {date}","ja":"{date} から"},
   {"key":"myWork.approvals.source.Quote","category":"my-work","vi":"Báo giá","en":"Quotes","zh":"报价","ja":"見積"},
+  {"key":"myWork.approvals.source.OpportunityAssessment","category":"my-work","vi":"Đánh giá cơ hội (Cổng 1)","en":"Opportunity assessment (gate 1)","zh":"商机评估（关口 1）","ja":"案件評価（ゲート1）"},
   {"key":"myWork.approvals.source.ContractReview","category":"my-work","vi":"Xem xét hợp đồng","en":"Contract review","zh":"合同审阅","ja":"契約レビュー"},
   {"key":"myWork.approvals.source.ContractAppendix","category":"my-work","vi":"Phụ lục hợp đồng","en":"Contract appendices","zh":"合同附录","ja":"契約付属書"},
   {"key":"myWork.approvals.source.TenderStage","category":"my-work","vi":"Chuyển bước gói thầu","en":"Tender stages","zh":"投标阶段","ja":"入札ステージ"},

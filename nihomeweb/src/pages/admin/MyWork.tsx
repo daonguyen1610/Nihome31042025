@@ -125,6 +125,7 @@ function usePendingApprovals() {
 // Order of the groups on the tab: the person's own flows first, then construction and design.
 const APPROVAL_SOURCE_ORDER = [
   "TaskConfirmation",
+  "OpportunityAssessment",
   "Quote",
   "ContractReview",
   "ContractAppendix",

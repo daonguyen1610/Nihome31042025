@@ -224,6 +224,14 @@
     "ja": "契約 – 締結"
   },
   {
+    "key": "workflow.business.opportunitiesGate1",
+    "category": "workflow",
+    "vi": "Cơ hội: Cổng 1 (duyệt đi tiếp)",
+    "en": "Opportunity: gate 1 (go-ahead approval)",
+    "zh": "商机：关口 1（推进审批）",
+    "ja": "案件：ゲート1（進行承認）"
+  },
+  {
     "key": "workflow.business.tendersSubmit",
     "category": "workflow",
     "vi": "Gói thầu – nộp hồ sơ dự thầu",

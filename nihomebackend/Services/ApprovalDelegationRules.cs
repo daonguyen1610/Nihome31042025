@@ -34,6 +34,7 @@ public static class ApprovalDelegationRules
     [
         (PendingApprovalSources.Quote, "crm.quotes.view"),
         (PendingApprovalSources.ContractReview, "crm.contracts.view"),
+        (PendingApprovalSources.OpportunityAssessment, "crm.opportunities.view"),
         (PendingApprovalSources.ContractAppendix, "crm.contracts.view"),
         (PendingApprovalSources.TenderStage, "crm.tenders.view"),
         (PendingApprovalSources.InputPriceOffer, "work.packages.view"),

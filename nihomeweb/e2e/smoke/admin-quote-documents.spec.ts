@@ -4,6 +4,7 @@ import { test, expect, TEST_USERS } from "../fixtures/auth";
 import JSZip from "jszip";
 import { createApprovedInvestmentRate, retireInvestmentRate } from "../fixtures/materialRate";
 import { hardDeleteBusinessRoot } from "../fixtures/hardDelete";
+import { passGate1 } from "../fixtures/opportunityGate";
 import { submitAndApproveQuote } from "../fixtures/quoteApproval";
 import { approveProjectBoq } from "../fixtures/projectBoq";
 
@@ -109,6 +110,7 @@ test.describe.serial("quote document management", () => {
       });
       expect(opportunityResponse.status(), await opportunityResponse.text()).toBe(201);
       opportunityId = (await opportunityResponse.json()).id as number;
+      passGate1(opportunityId);
 
       investmentRate = await createApprovedInvestmentRate(api, fixtureHeaders, unique, 4_300_000);
       const quoteResponse = await api.post("/api/quotes", {
@@ -331,6 +333,7 @@ test.describe.serial("quote document management", () => {
       });
       expect(opportunityResponse.status(), await opportunityResponse.text()).toBe(201);
       opportunityId = (await opportunityResponse.json()).id as number;
+      passGate1(opportunityId);
 
       const quoteResponse = await api.post("/api/quotes", {
         headers,

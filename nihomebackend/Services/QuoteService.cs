@@ -252,6 +252,11 @@ public class QuoteService(
             throw new QuoteOperationException(
                 $"Cơ hội #{opportunity.Id} đã có báo giá thắng #{opportunity.WonQuoteId.Value}.");
         }
+        if (!await OpportunityAssessmentService.PassedAsync(db, opportunity.Id, ct))
+        {
+            throw new QuoteOperationException(OpportunityAssessmentService.GateRequiredMessage,
+                OpportunityAssessmentService.GateRequiredCode, new Dictionary<string, object>());
+        }
 
         var now = DateTime.UtcNow;
         var method = request.Method ?? QuoteMethod.UnitCost;

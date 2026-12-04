@@ -57,7 +57,11 @@ public class OpportunityService(
         {
             query = query.Where(opportunity =>
                 opportunity.Stage != OpportunityStage.Lost &&
-                (opportunity.Stage != OpportunityStage.Won || opportunity.WonQuoteId == null));
+                (opportunity.Stage != OpportunityStage.Won || opportunity.WonQuoteId == null) &&
+                // Cổng 1: before Proposal, only an opportunity whose assessment is approved can be quoted.
+                (opportunity.Stage != OpportunityStage.Prospecting && opportunity.Stage != OpportunityStage.Qualification ||
+                    db.OpportunityAssessments.Any(a => a.OpportunityId == opportunity.Id &&
+                        a.Status == OpportunityAssessmentStatus.Approved)));
         }
 
         // Quick views show what each would hold, so count before applying the chosen one.
@@ -195,7 +199,9 @@ public class OpportunityService(
                 .ToListAsync(ct)
             : [];
 
-        return Map(op, op.Customer.Name, op.Owner?.FullName, op.Activities, contracts);
+        var response = Map(op, op.Customer.Name, op.Owner?.FullName, op.Activities, contracts);
+        response.Gate1Passed = await OpportunityAssessmentService.PassedAsync(db, op.Id, ct);
+        return response;
     }
 
     public async Task<IReadOnlyList<OpportunityOwnerOptionResponse>> ListOwnerOptionsAsync(
@@ -525,6 +531,12 @@ public class OpportunityService(
         {
             throw new OpportunityOperationException(
                 "Cơ hội chỉ được chuyển tuần tự: Tiếp cận → Khảo sát → Báo giá/Đấu thầu → Thương thảo → Ký hợp đồng.");
+        }
+
+        if (to is OpportunityStage.Proposal && !await OpportunityAssessmentService.PassedAsync(db, op.Id, ct))
+        {
+            throw new OpportunityOperationException(
+                OpportunityAssessmentService.GateRequiredMessage, OpportunityAssessmentService.GateRequiredCode);
         }
 
         if (to is OpportunityStage.Won)

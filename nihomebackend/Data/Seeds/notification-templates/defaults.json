@@ -21,6 +21,24 @@
       "adminDescription": "Owner được thông báo khi Cơ hội chuyển sang Won hoặc Lost."
     },
     {
+      "code": "opportunity.assessment-requested",
+      "module": "crm.opportunities",
+      "channel": "InApp",
+      "adminDescription": "Người duyệt kế tiếp của Cổng 1 được báo đến lượt mình duyệt phiếu đánh giá cơ hội."
+    },
+    {
+      "code": "opportunity.assessment-approved",
+      "module": "crm.opportunities",
+      "channel": "InApp",
+      "adminDescription": "Người phụ trách cơ hội biết phiếu đánh giá đã qua Cổng 1 và có thể tạo báo giá."
+    },
+    {
+      "code": "opportunity.assessment-returned",
+      "module": "crm.opportunities",
+      "channel": "InApp",
+      "adminDescription": "Người phụ trách cơ hội biết phiếu đánh giá bị trả về Nháp, kèm lý do."
+    },
+    {
       "code": "tender.checklist.assigned",
       "module": "crm.tenders",
       "channel": "InApp",
