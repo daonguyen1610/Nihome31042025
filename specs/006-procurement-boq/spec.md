@@ -28,7 +28,7 @@ Nhà cung cấp và thầu phụ, BOQ dự án (dự thầu, hợp đồng), gi�
 | Nhận IFC và xác nhận | Implemented | |
 | Trình nhập BOQ nhiều sheet tổng quát (tự nhận sheet, ghép cột, đối chiếu tổng) | Target | |
 | BOQ kế hoạch (CM), BOQ thực tế (BCH), so sánh ba bản | Target | Quyết định họp 31/10/2026 |
-| Ngưỡng BOQ 85/95/trên 100% trên yêu cầu vật tư | Target | Công thức đã trả lời 19/11 (câu 9), chưa triển khai |
+| Ngưỡng BOQ 85/95/trên 100% trên yêu cầu vật tư | Partial | Chặn vượt hạn mức đã giao; mức Vàng, Cam hiện ở yêu cầu BCH, chưa ở MR của Cung ứng |
 | Duyệt hợp đồng mua vào theo hạn mức (N-06) | Target | |
 
 ## User Scenarios & Testing
@@ -179,7 +179,7 @@ Cung ứng quản lý hồ sơ nhà cung cấp. Người nhận Cung ứng xác 
 - **FR-016** (Target): Hệ thống SHOULD hỗ trợ BOQ kế hoạch do CM lập, BOQ thực tế do BCH lập, và so sánh ba bản. Mỗi sheet là một hạng mục, sheet tổng cộng từ các sheet con.
 - **FR-017** (Target): Hệ thống SHOULD hỗ trợ trình nhập BOQ nhiều sheet tổng quát.
 - **FR-018** (Target): Hợp đồng đầu vào SHOULD có bước duyệt theo hạn mức (TBP Cung ứng, rồi PM hoặc BGĐ) (N-06).
-- **FR-019** (Target, đã có trả lời Góp ý lập trình v2 (19/11/2026)): ngưỡng tính theo từng dòng BOQ bằng (khối lượng MR đã duyệt cộng MR đang chờ duyệt) chia BOQ hiện hành, BOQ hiện hành là BOQ hợp đồng cộng VO đã duyệt (câu 9). Từ 85% (vàng) hiện cảnh báo, không thêm bước duyệt. Từ 95% (cam) thêm yêu cầu QS ghi dự báo khối lượng còn cần. Trên 100% (đỏ) chặn MR vượt cho đến khi VO được duyệt; phần trong BOQ vẫn duyệt bình thường. Hệ thống không chặn việc ghi nhận khối lượng thực tế. Code hiện có cảnh báo Xuất vượt BOQ và Thiếu vật tư (FR-012), chưa có ba mức này. Ngưỡng 85% và 95% là giá trị khách nêu, cần cấu hình được (Principle III).
+- **FR-019** (Partial): Ngưỡng tính theo từng dòng BOQ bằng (khối lượng MR đã duyệt cộng MR đang chờ duyệt) chia BOQ hiện hành, BOQ hiện hành là BOQ hợp đồng cộng VO đã duyệt (câu 9). Từ 85% (Vàng) cảnh báo, không thêm bước duyệt. Từ 95% (Cam) thêm yêu cầu QS ghi dự báo. Trên 100% (Đỏ) chặn MR vượt cho đến khi VO được duyệt; phần trong BOQ vẫn duyệt. Hệ thống không chặn việc ghi nhận khối lượng thực tế (câu 10). Code (`BoqLimitRules`, `ConstructionOperationsService`, `ProcurementService`): mức dùng của một dòng BOQ là khối lượng MR đã gửi hoặc đã duyệt cộng yêu cầu BCH đang chờ CM, tính cả các phiên bản BOQ trước của cùng mục (`BoqLineage`, VO tạo phiên bản mới). Màn yêu cầu nguồn lực BCH hiện mức Vàng từ 85%, Cam từ 95%, Đỏ từ 100%. Phần vượt hạn mức còn lại bị chặn cho đến khi có VO được duyệt, cả ở yêu cầu BCH lẫn MR của Cung ứng. Chưa kiểm chứng: thông báo theo từng mức tới CHT, QS, PM, Phòng CM và bước QS ghi dự báo ở mức Cam; mức Vàng và Cam chưa hiện ở MR của Cung ứng. Ngưỡng 85% và 95% là hằng số trong `BoqLimitRules`, chưa cấu hình được qua ADMIN (Principle III): cần quyết định giữ hằng số hay đưa vào cài đặt.
 
 ### Key Entities
 
@@ -214,12 +214,20 @@ Nguồn: PRD v2 và `Gop_y_lap_trinh_v2` trong `docs/Nicon/MoMs/2026-11-19/`, h�
 
 - **Target**: Hỏi giá ít nhất 3 nhà cung cấp trong danh sách được duyệt; nhà cung cấp độc quyền ghi lý do. Không chốt được khi dưới 3 báo giá mà thiếu lý do (M-11, QT-09).
 - **Target**: MR nộp trước ít nhất 1 tuần (QT-05 bước 6).
-- **Target**: Cảnh báo theo từng dòng BOQ: từ 85% vàng, từ 95% cam và yêu cầu QS ghi dự báo, trên 100% chặn MR vượt cho đến khi VO được duyệt. Tỷ lệ tính bằng (MR đã duyệt + MR chờ duyệt) / BOQ hiện hành, BOQ hiện hành là BOQ hợp đồng cộng VO đã duyệt. Hệ thống không chặn việc ghi nhận khối lượng thực tế (câu 9 và 10).
 - **Target**: Đánh giá nhà cung cấp mỗi quý và sau mỗi dự án theo 5 nhóm tiêu chí, thang 1 đến 10 (BB-10). Mỗi nhóm hàng chính có ít nhất 3 nhà cung cấp.
 - **Target**: Quản lý máy móc, công cụ, điều chuyển giữa công trường, lý lịch máy, lịch bảo trì và hiệu chuẩn trắc đạc (M-12).
 - **Target**: Tab Hợp đồng ở Cung ứng cho hợp đồng với nhà cung cấp, từ báo giá đến quản lý hợp đồng (họp 31/10/2026).
 - Quy tắc BOQ từ họp 31/10/2026: mỗi dự án một BOQ gốc; dự thầu thì là BOQ dự thầu, trúng thì thành BOQ hợp đồng, không tạo file mới. Phải hiện đủ mọi sheet. Khối lượng và đơn giá phải liên kết được với module khác. Cách nhập (web hay upload) chưa chốt (**Open decision**).
 - Hạn mức A do Ban giám đốc chưa chốt (việc N-06); hiện là tham số cấu hình.
+
+## Bằng chứng từ workbook BOQ của khách
+
+Nguồn: sáu workbook trong `docs/Nicon/BOQ/`. Đây là bằng chứng khám phá, không phải một schema được duyệt (hiến pháp, Customer evidence).
+
+- Số sheet và cách đặt tên khác nhau theo công trình: GNF có 23 sheet (bìa, tổng hợp, từng nhà, từng hạng mục hạ tầng, từng hệ cơ điện); trọn gói có 33 sheet (bìa, tổng, tóm tắt, thiết kế và xin phép, chuẩn bị, từng nhà, điện, HVAC, danh mục vật tư); CSA có 17 sheet (3 Bill, bảng đơn giá, vật tư); các file còn lại gồm 1 đến 18 sheet.
+- Sheet tổng hợp có chi phí trực tiếp (xây dựng, hạ tầng, cơ điện) và chi phí gián tiếp theo tỷ lệ (bảo hiểm và bảo lãnh 1%, chi phí công trường 3%, quản lý phí 2%, tổng 6%), tiền VND và USD với tỷ giá nhập tay, nhãn song ngữ Anh và Việt, đơn vị "Lot" cho từng hạng mục.
+- Ghi chú trên dòng có thể mang điều kiện kỹ thuật (ví dụ cấp xưởng và hạng sản xuất phục vụ PCCC). Công thức, ô gộp và sheet bìa phổ biến.
+- Hệ quả: import cố định theo mẫu (user guide 3.0.2) chưa phủ các layout này; trình nhập nhiều sheet tổng quát vẫn là **Target** (xem user guide 3.5). Họp 31/10/2026: phải hiện đủ mọi sheet; khối lượng và đơn giá phải liên kết được với module khác.
 
 ## Liên kết
 

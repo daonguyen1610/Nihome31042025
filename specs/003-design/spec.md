@@ -28,7 +28,7 @@ Hồ sơ thiết kế qua ba giai đoạn (Ý tưởng, Cơ sở, Chi tiết), �
 | Gửi IFC cho Cung ứng, xác nhận đã nhận | Implemented | Không phải duyệt thiết kế |
 | Đóng hồ sơ, xóa bản ghi con có xem trước ảnh hưởng | Implemented | |
 | Xem 3D trực tiếp, video walkthrough, ghi chú trên bản vẽ, xuất gói IFC, xem DWG trực tiếp | Target | |
-| Người nhận trình chỉ góp ý hay phải đồng ý | Open decision | Q-06 |
+| Phê duyệt phát hành IFC ba bước (KTS, Chủ nhiệm, PM) so với luồng đã giao | Open decision | Xem FR-018 |
 | Vai trò Chủ trì, Chủ nhiệm, PM và quy tắc hủy hồ sơ | Target | Đã trả lời 19/11, chưa triển khai (FR-018) |
 
 ## User Scenarios & Testing
@@ -175,7 +175,7 @@ Trưởng bộ phận Thiết kế đóng hồ sơ không tiếp tục, ghi lý 
 - **FR-015** (Implemented): Gửi IFC cho Cung ứng MUST chỉ gồm nhận, xem, xác nhận. Server MUST ghi người và thời điểm xác nhận đầu tiên.
 - **FR-016** (Implemented): Hồ sơ đã đóng MUST chỉ xem, không mở lại. Quyền đóng mặc định cấp cho Trưởng bộ phận Thiết kế (`DEPT_HEAD`) và quản trị viên. Xóa vĩnh viễn bản ghi con MUST theo quy trình xóa vĩnh viễn aggregate (hiến pháp, Hard delete).
 - **FR-017** (Target): Hệ thống SHOULD hỗ trợ xem 3D trực tiếp, video walkthrough, ghi chú trên bản vẽ, xuất gói IFC, xem DWG trực tiếp.
-- **FR-018** (Partial, đã có trả lời Góp ý lập trình v2 (19/11/2026)): Chủ trì giao và xác nhận Xong từng đầu việc trong bộ môn, Chủ nhiệm thiết kế chốt phương án và ký BB-02, PM phê duyệt phát hành IFC (câu 6, Q-10). Trưởng và phó phòng Thiết kế không nhận thông báo mặc định của mọi dự án; muốn theo dõi thì tự thêm mình vào đội với vai trò I (Q-07). Hồ sơ không bị xóa, chỉ Hủy hoặc Thay bằng Rev mới (câu 7, Q-08). Vẫn mở (**Open decision**): người nhận trình nội bộ chỉ bình luận hay phải đồng ý trước khi trình khách (Q-06); ranh giới giữa bước phê duyệt IFC của PM và luồng đã giao. Chủ sở hữu quyết định: NICON.
+- **FR-018** (Partial): Họp 03/10/2026 (QĐ-17) đã chốt người nhận trình nội bộ chỉ xem và bình luận, chỉ Chủ nhiệm ghi nhận quyết định khách (đã giao ở FR-010). Góp ý lập trình v2 (19/11/2026): Chủ trì giao và xác nhận Xong từng đầu việc trong bộ môn, Chủ nhiệm chốt phương án và ký BB-02, PM phê duyệt phát hành IFC (câu 6); trưởng và phó phòng Thiết kế không nhận thông báo mặc định của mọi dự án, muốn theo dõi thì tự thêm mình vào đội với vai trò I (Q-07); hồ sơ không bị xóa, chỉ Hủy hoặc Thay bằng Rev mới (câu 7, Q-08). Vẫn mở (**Open decision**): bước PM phê duyệt IFC, vì code phát hành IFC khi revision Chi tiết được khách duyệt và không có bước PM riêng; PRD 8 module (docx cũ) ghi KTS rồi Trưởng phòng Thiết kế rồi PM, Bộ quy trình v2 ghi KTS rồi Chủ nhiệm rồi PM. Chủ sở hữu quyết định: NICON.
 
 ### Key Entities
 
@@ -208,6 +208,15 @@ Nguồn: `Gop_y_lap_trinh_v2` câu 6 và 7, QT-04 trong `docs/Nicon/MoMs/2026-11
 - **Target**: Không xóa hồ sơ thiết kế. Bản nháp chưa trình thì Hủy kèm lý do; đã trình khách hoặc phát hành IFC thì chỉ thay bằng Rev mới và bản cũ chuyển "Hết hiệu lực". Đóng cả bộ hồ sơ do Trưởng phòng Thiết kế (việc N-03).
 - **Target**: Mỗi Rev ghi lý do (chủ đầu tư, cơ quan nhà nước, lỗi nội bộ); chỉ lỗi nội bộ tính vào KPI. Ký BB-02 mở mốc thu tiền thiết kế.
 - Họp 03/10/2026: "Dự án thiết kế" đổi tên "Hồ sơ thiết kế"; Phòng Thiết kế không tạo dự án; Chủ nhiệm thiết kế là Design Manager, cao hơn Design Lead.
+
+## Khoảng trống so với bảng BreakTask
+
+Nguồn: `docs/Nicon_BreakTask_v1.xlsx` (đối chiếu source `7813bc5d`, 21/10/2026) và PRD 8 module; code đã đối chiếu ngày 04/12/2026.
+
+- **Target**: Đóng dấu điện tử "Issued For Construction" lên từng tệp bản vẽ IFC. Code chỉ phát hành phiếu IFC và khóa bản đã phát hành, không đóng dấu lên tệp (BreakTask dòng 38).
+- **Partial**: So sánh revision chỉ so siêu dữ liệu hai revision cùng bản vẽ, không so nội dung tệp. Chưa sửa hay xóa revision đã ghi nhận (dòng 34, 96).
+- **Partial**: Review chéo gắn tệp; chưa có ghi chú đồ họa trực tiếp trên bản vẽ (dòng 32).
+- Chỉ bản vẽ IFC đã phát hành hiện ở phía công trường (PRD 8 module, mục 2; `005-construction` FR-018).
 
 ## Liên kết
 
