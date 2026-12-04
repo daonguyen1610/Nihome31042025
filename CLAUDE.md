@@ -47,6 +47,8 @@ Project skills live in `.claude/skills/` and ship with the repo. `.claude/settin
 - **Plugins.** It enables the project plugins (ponytail, impeccable, superpowers, mattpocock-skills and others) and names their marketplaces, so Claude Code offers to install any missing plugin when the folder is trusted. Accept the defaults.
 - **CLI tools.** At session start, `.claude/hooks/ensure-tools.mjs` installs uv when it is missing, then `graphify` (package `graphifyy`) and `specify` (package `specify-cli`) with `uv tool install`. When it cannot, it prints the command to run.
 
+Default loading: for every task, invoke each skill from `.claude/skills/` and each enabled plugin in `.claude/settings.json` that fits the task (even a 1% chance) before you act. Examples: coding loads ponytail, UI loads senior-designer, design-taste-frontend and impeccable, a feature loads the speckit skills, a bug loads the debugging skills, validation loads the business skills. Skip a skill only when it clearly does not apply.
+
 Skills to use:
 
 - **Plain writing (mandatory).** All prose for people (chat replies, docs, specs, README, commits, PRs, code comments, emails; Vietnamese or English) follows `.claude/skills/plain-writing/SKILL.md`. Load it before writing, and run `python3 .claude/skills/plain-writing/check.py <file>` on every prose file you write (without Python, use `uv run --no-project python` in place of `python3`). The only exceptions are the ones the skill lists.
@@ -57,7 +59,6 @@ Skills to use:
   - When `graphify-out/graph.json` exists, run `graphify query "<question>"` before your first grep, search or source read for a codebase question, and put this rule in every subagent prompt that explores code. Read raw files only for lines the graph or an earlier read located. Use `graphify path "<A>" "<B>"` for relationships, `graphify explain "<concept>"` for one concept, and `graphify section "<heading>"` for the text under a Markdown heading.
   - When `graphify-out/wiki/index.md` exists, browse with it. Read `graphify-out/GRAPH_REPORT.md` only for broad architecture review or when query, path and explain fall short.
   - After changing code, run `graphify update .` (AST only, no API cost).
-  - Dirty `graphify-out/` files after hooks or updates are expected and are no reason to skip graphify. Skip it only when the task is about a wrong graph or the user says so. A rebuilt `graph.json` is rewritten whole, so a large diff to it is expected; do not flag it as churn.
 
 ## Task lifecycle
 
