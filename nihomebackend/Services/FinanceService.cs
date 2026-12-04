@@ -392,8 +392,9 @@ public sealed class FinanceService(AppDbContext db, IProjectAccessService projec
         if (entity.Status == target) return await GetCorrectionAsync(id, ct);
         if (entity.Status != AccountingCorrectionStatus.Submitted)
             throw new FinanceOperationException("Chỉ bút toán đã gửi mới được phê duyệt hoặc từ chối.");
-        if (entity.ResponsibleAccountantUserId == userId)
-            throw new FinanceOperationException("Kế toán chịu trách nhiệm không được tự phê duyệt điều chỉnh.");
+        if (entity.ResponsibleAccountantUserId == userId || entity.RecordedByUserId == userId ||
+            entity.SubmittedByUserId == userId)
+            throw new FinanceOperationException("Người lập, gửi hoặc chịu trách nhiệm bút toán không được tự phê duyệt điều chỉnh.");
         if (!request.Approved && string.IsNullOrWhiteSpace(request.Reason))
             throw new FinanceOperationException("Lý do từ chối là bắt buộc.");
         CrmConcurrency.Apply(db, entity, request.RowVersion);

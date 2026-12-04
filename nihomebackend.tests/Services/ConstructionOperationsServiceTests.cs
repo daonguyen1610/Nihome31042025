@@ -833,6 +833,19 @@ public sealed class ConstructionOperationsServiceTests : IDisposable
         return template.Id;
     }
 
+    [Fact]
+    public async Task CreateResource_AfterAnEarlierOneIsDeleted_GetsANewCode()
+    {
+        var first = await _sut.CreateResourceAsync(ProjectId, EquipmentRequest(), BchUserId, default);
+        var second = await _sut.CreateResourceAsync(ProjectId, EquipmentRequest(), BchUserId, default);
+        _db.ConstructionResourceRequests.Remove(_db.ConstructionResourceRequests.Single(x => x.Id == first.Id));
+        await _db.SaveChangesAsync();
+
+        var third = await _sut.CreateResourceAsync(ProjectId, EquipmentRequest(), BchUserId, default);
+
+        Assert.NotEqual(second.Code, third.Code);
+    }
+
     private static CreateQaQcDossierRequest QaQcRequest(int templateId) => new()
     {
         TemplateId = templateId,
