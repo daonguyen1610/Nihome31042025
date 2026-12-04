@@ -673,12 +673,6 @@ const AdminLayout = ({ children }: { children: ReactNode }) => {
             permission: ADMIN_PERMS.settings,
           },
           {
-            to: "/admin/languages",
-            label: t("set.languages"),
-            icon: Languages,
-            permission: ADMIN_PERMS.translations,
-          },
-          {
             to: "/admin/translations",
             label: t("nav.translations"),
             icon: Languages,
@@ -1195,7 +1189,7 @@ const AdminLayout = ({ children }: { children: ReactNode }) => {
         <main
           id="admin-content"
           tabIndex={-1}
-          className="flex-1 overflow-x-hidden bg-muted/15 p-4 sm:p-5 lg:p-8"
+          className="flex-1 overflow-x-clip bg-muted/15 p-4 sm:p-5 lg:p-8"
         >
           {children}
         </main>

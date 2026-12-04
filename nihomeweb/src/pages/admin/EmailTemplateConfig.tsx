@@ -2,6 +2,8 @@ import { useUiError } from "@/hooks/useUiError";
 import { getUiError } from "@/lib/apiError";
 import { useCallback, useEffect, useState } from "react";
 import { Save, RotateCcw, ChevronDown } from "lucide-react";
+import { PageHeader } from "@/components/admin/ListLayout";
+import { PageLoading } from "@/components/PageState";
 import AdminLayout from "@/components/layout/AdminLayout";
 import CmScheduleTemplateConfig from "@/components/admin/CmScheduleTemplateConfig";
 import WorkPackageApprovalTemplateConfig from "@/components/admin/WorkPackageApprovalTemplateConfig";
@@ -334,9 +336,9 @@ const EmailTemplateConfig = () => {
   if (loading) {
     return (
       <AdminLayout>
-        <div className="p-4 sm:p-6">
-          <h1 className="text-2xl font-semibold">{t("a11yUi.emailTitle")}</h1>
-          <div className="p-8 text-center text-sm text-muted-foreground">{t("common.loading")}</div>
+        <div className="space-y-5">
+          <PageHeader title={t("a11yUi.emailTitle")} description={t("emailTemplate.intro")} />
+          <PageLoading />
         </div>
       </AdminLayout>
     );
@@ -344,22 +346,30 @@ const EmailTemplateConfig = () => {
 
   return (
     <AdminLayout>
-      <div className="space-y-4">
-        <header className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <h1 className="text-2xl font-semibold">{t("a11yUi.emailTitle")}</h1>
-          <div className={cn("flex items-center gap-2", usesCustomEditor(activeTab) && "hidden")}>
-            <Button type="button" variant="outline" onClick={handleReset} disabled={saving}>
-              <RotateCcw className="mr-1.5 h-4 w-4" /> {t("emailTemplate.editor.reset")}
-            </Button>
-            <Button type="button" onClick={handleSave} disabled={saving}>
-              <Save className="mr-1.5 h-4 w-4" /> {saving ? t("common.saving") : t("common.save")}
-            </Button>
-          </div>
-          <div
-            ref={setActionsContainer}
-            className={cn("flex items-center gap-2", !usesCustomEditor(activeTab) && "hidden")}
-          />
-        </header>
+      <div className="space-y-5">
+        <PageHeader
+          title={t("a11yUi.emailTitle")}
+          description={t("emailTemplate.intro")}
+          actions={
+            <>
+              <div
+                className={cn("flex items-center gap-2", usesCustomEditor(activeTab) && "hidden")}
+              >
+                <Button type="button" variant="outline" onClick={handleReset} disabled={saving}>
+                  <RotateCcw className="mr-1.5 h-4 w-4" /> {t("emailTemplate.editor.reset")}
+                </Button>
+                <Button type="button" onClick={handleSave} disabled={saving}>
+                  <Save className="mr-1.5 h-4 w-4" />{" "}
+                  {saving ? t("common.saving") : t("common.save")}
+                </Button>
+              </div>
+              <div
+                ref={setActionsContainer}
+                className={cn("flex items-center gap-2", !usesCustomEditor(activeTab) && "hidden")}
+              />
+            </>
+          }
+        />
 
         <div className="lg:grid lg:grid-cols-[17rem_minmax(0,1fr)] lg:items-start lg:gap-8">
           {/* Phones: one picker naming the template being edited. */}

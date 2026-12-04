@@ -211,7 +211,7 @@ const AdminContacts = () => {
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
           {/* ---------- Inbox list ---------- */}
           <aside className="flex flex-col rounded-lg border bg-card lg:col-span-5 lg:max-h-[calc(100vh-200px)] xl:col-span-4">
-            <div className="sticky top-0 z-10 space-y-3 rounded-t-lg border-b bg-card p-3">
+            <div className="sticky top-16 z-10 space-y-3 rounded-t-lg border-b bg-card p-3">
               <div className="relative">
                 <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                 <Input

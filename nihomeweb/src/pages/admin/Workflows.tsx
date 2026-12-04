@@ -5,8 +5,6 @@ import {
   Plus,
   Pencil,
   Trash2,
-  Check,
-  X,
   Search as SearchIcon,
   ArrowUp,
   ArrowDown,
@@ -30,14 +28,15 @@ import { usePermissions } from "@/hooks/usePermissions";
 import { ADMIN_PERMS } from "@/lib/adminPermissions";
 import { BulkActionBar } from "@/components/admin/BulkActionBar";
 import { useBulkSelection } from "@/hooks/useBulkSelection";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
-import { PageLoading, PageError } from "@/components/PageState";
+import { PageEmpty, PageError, PageLoading, PageNoMatches } from "@/components/PageState";
+import { PageHeader } from "@/components/admin/ListLayout";
+import { statusToneClass } from "@/pages/admin/construction/constructionStatus";
 import {
   Select,
   SelectContent,
@@ -568,235 +567,172 @@ const Workflows = () => {
     );
   }
 
+  const statusPill = (w: WorkflowConfig) => (
+    <span className={statusToneClass(w.isActive ? "success" : "muted")}>
+      {w.isActive ? t("common.on") : t("common.off")}
+    </span>
+  );
+
+  const rowActions = (w: WorkflowConfig) =>
+    canManage && (
+      <div className="flex flex-wrap justify-end gap-1 xl:flex-nowrap">
+        <Button variant="ghost" size="sm" onClick={() => openEdit(w)}>
+          <Pencil className="mr-1 h-3.5 w-3.5" /> {t("common.edit")}
+        </Button>
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={() => remove(w)}
+          className="text-destructive hover:text-destructive"
+        >
+          <Trash2 className="mr-1 h-3.5 w-3.5" /> {t("common.delete")}
+        </Button>
+      </div>
+    );
+
+  const selectBox = (w: WorkflowConfig) =>
+    canManage && (
+      <Checkbox
+        checked={selectedIds.has(w.id)}
+        onCheckedChange={(v) => toggleOne(w.id, v === true)}
+        aria-label={`${t("common.selectItem")} · ${w.name}`}
+      />
+    );
+
   return (
     <AdminLayout>
-      <div className="space-y-4">
-        <header className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-          <div className="min-w-0">
-            <h1 className="text-2xl font-semibold">{t("workflow.title")}</h1>
-            <p className="mt-1 text-sm text-muted-foreground">{t("workflow.subtitle")}</p>
-          </div>
-          {canManage && (
-            <Button onClick={openCreate}>
-              <Plus className="mr-1.5 h-4 w-4" /> {t("workflow.newWorkflow")}
-            </Button>
-          )}
-        </header>
+      <div className="space-y-5">
+        <PageHeader
+          title={t("workflow.title")}
+          count={workflows.length}
+          description={t("workflow.subtitle")}
+          actions={
+            canManage && (
+              <Button onClick={openCreate}>
+                <Plus className="mr-1.5 h-4 w-4" /> {t("workflow.newWorkflow")}
+              </Button>
+            )
+          }
+        />
 
-        {/* Search */}
-        <section className="flex flex-wrap items-end gap-3 rounded-lg border bg-card p-3">
-          <div className="min-w-[220px] flex-1 sm:max-w-sm">
-            <Label className="text-xs" htmlFor="wf-search">
-              {t("common.search")}
-            </Label>
-            <div className="relative">
+        {canManage && (
+          <BulkActionBar
+            selectedCount={selectedIds.size}
+            bulkDeleting={bulkDeleting}
+            onClear={clearSelection}
+            onBulkDelete={() => void handleBulkDelete()}
+          />
+        )}
+
+        <section className="overflow-hidden rounded-lg border bg-card">
+          <div className="flex flex-wrap items-center gap-2 border-b p-3">
+            <div className="relative min-w-0 flex-1 basis-56 sm:max-w-md">
               <SearchIcon className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
               <Input
                 id="wf-search"
+                aria-label={t("common.search")}
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder={t("workflow.searchByNameOrRole")}
-                className="h-9 pl-9"
+                className="pl-9"
               />
             </div>
           </div>
-          <p className="text-xs italic text-muted-foreground">
-            {filtered.length} / {workflows.length}
-          </p>
-        </section>
 
-        {filtered.length === 0 ? (
-          <div className="flex flex-col items-center gap-3 rounded-lg border border-dashed p-10 text-center text-sm text-muted-foreground">
-            <div className="rounded-full bg-muted p-3">
-              <SearchIcon className="h-5 w-5" aria-hidden />
+          {filtered.length === 0 ? (
+            <div className="p-3">
+              {workflows.length === 0 ? (
+                <PageEmpty
+                  message={t("workflow.empty")}
+                  action={
+                    canManage && (
+                      <Button size="sm" onClick={openCreate}>
+                        <Plus className="mr-1.5 h-4 w-4" /> {t("workflow.newWorkflow")}
+                      </Button>
+                    )
+                  }
+                />
+              ) : (
+                <PageNoMatches onClear={() => setQuery("")} />
+              )}
             </div>
-            {workflows.length === 0 ? (
-              <>
-                <p>{t("workflow.empty")}</p>
-                {canManage && (
-                  <Button size="sm" onClick={openCreate}>
-                    <Plus className="mr-1.5 h-4 w-4" /> {t("workflow.newWorkflow")}
-                  </Button>
-                )}
-              </>
-            ) : (
-              <>
-                <p>{t("workflow.noMatch")}</p>
-                <Button variant="outline" size="sm" onClick={() => setQuery("")}>
-                  {t("common.reset")}
-                </Button>
-              </>
-            )}
-          </div>
-        ) : (
-          <div className="space-y-2">
-            {canManage && (
-              <BulkActionBar
-                selectedCount={selectedIds.size}
-                bulkDeleting={bulkDeleting}
-                onClear={clearSelection}
-                onBulkDelete={() => void handleBulkDelete()}
-              />
-            )}
-
-            {/* Mobile card view (<lg) */}
-            <ul className="grid gap-3 xl:hidden">
-              {filtered.map((w) => (
-                <li key={w.id} className="rounded-lg border bg-card p-3 shadow-sm">
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="flex min-w-0 items-start gap-2">
-                      {canManage && (
-                        <span onClick={(e) => e.stopPropagation()} className="pt-0.5">
-                          <Checkbox
-                            checked={selectedIds.has(w.id)}
-                            onCheckedChange={(v) => toggleOne(w.id, v === true)}
-                            aria-label={`${t("common.selectItem")} · ${w.name}`}
-                          />
-                        </span>
-                      )}
-                      <div className="min-w-0">
-                        <h3 className="break-words text-sm font-semibold leading-tight">
-                          {w.name}
-                        </h3>
+          ) : (
+            <>
+              <ul className="divide-y xl:hidden">
+                {filtered.map((w) => (
+                  <li key={w.id} className="flex items-start gap-3 p-4">
+                    {canManage && <div className="pt-0.5">{selectBox(w)}</div>}
+                    <div className="min-w-0 flex-1 space-y-2">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <p className="break-words font-medium">{w.name}</p>
+                        {statusPill(w)}
                       </div>
-                    </div>
-                    {w.isActive ? (
-                      <Check
-                        className="h-4 w-4 shrink-0 text-success-strong"
-                        aria-label={t("workflow.field.isActive")}
-                      />
-                    ) : (
-                      <X
-                        className="h-4 w-4 shrink-0 text-muted-foreground"
-                        aria-label={t("workflow.field.isActive")}
-                      />
-                    )}
-                  </div>
-                  {w.description && (
-                    <p className="mt-1.5 break-words text-xs text-muted-foreground">
-                      {w.description}
-                    </p>
-                  )}
-                  <div className="mt-2.5">{renderChain(w)}</div>
-                  {canManage && (
-                    <div className="mt-3 flex flex-wrap items-center justify-end gap-1 border-t pt-2">
-                      <Button variant="ghost" size="sm" onClick={() => openEdit(w)}>
-                        <Pencil className="mr-1 h-3.5 w-3.5" /> {t("common.edit")}
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => remove(w)}
-                        className="text-destructive hover:text-destructive"
-                      >
-                        <Trash2 className="mr-1 h-3.5 w-3.5" /> {t("common.delete")}
-                      </Button>
-                    </div>
-                  )}
-                </li>
-              ))}
-            </ul>
-
-            {/* Desktop table (lg+) */}
-            <div className="hidden overflow-x-auto rounded-lg border xl:block">
-              <table className="w-full min-w-[900px] divide-y text-sm">
-                <thead className="bg-muted/50 text-xs uppercase tracking-wide text-muted-foreground">
-                  <tr>
-                    {canManage && (
-                      <th className="w-10 px-3 py-3 text-left">
-                        <Checkbox
-                          checked={
-                            allVisibleSelected
-                              ? true
-                              : someVisibleSelected
-                                ? "indeterminate"
-                                : false
-                          }
-                          onCheckedChange={(v) => toggleAllVisible(v === true)}
-                          aria-label={t("common.selectAll")}
-                        />
-                      </th>
-                    )}
-                    <th className="w-[32%] min-w-[220px] px-3 py-3 text-left font-medium">
-                      {t("workflow.field.name")}
-                    </th>
-                    <th className="min-w-[260px] px-3 py-3 text-left font-medium">
-                      {t("workflow.field.chain")}
-                    </th>
-                    <th className="whitespace-nowrap px-3 py-3 text-left font-medium">
-                      {t("workflow.field.isActive")}
-                    </th>
-                    {canManage && (
-                      <th className="whitespace-nowrap px-3 py-3 text-right font-medium">
-                        {t("common.actions")}
-                      </th>
-                    )}
-                  </tr>
-                </thead>
-                <tbody className="divide-y">
-                  {filtered.map((w) => (
-                    <tr key={w.id} className="hover:bg-muted/40 transition">
-                      {canManage && (
-                        <td className="px-3 py-3" onClick={(e) => e.stopPropagation()}>
-                          <Checkbox
-                            checked={selectedIds.has(w.id)}
-                            onCheckedChange={(v) => toggleOne(w.id, v === true)}
-                            aria-label={`${t("common.selectItem")} · ${w.name}`}
-                          />
-                        </td>
+                      {w.description && (
+                        <p className="break-words text-sm text-muted-foreground">{w.description}</p>
                       )}
-                      <td className="min-w-[220px] px-3 py-3 font-medium">
-                        {w.name}
-                        {w.description && (
-                          <p className="mt-0.5 max-w-prose text-xs font-normal text-muted-foreground">
-                            {w.description}
-                          </p>
-                        )}
-                      </td>
-                      <td className="px-3 py-3">{renderChain(w)}</td>
-                      <td className="whitespace-nowrap px-3 py-3">
-                        {w.isActive ? (
-                          <Badge
-                            variant="outline"
-                            className="border-success/30 bg-success-soft text-success-strong"
-                          >
-                            <Check className="mr-1 h-3 w-3" />
-                            {t("common.on")}
-                          </Badge>
-                        ) : (
-                          <Badge
-                            variant="outline"
-                            className="border-border bg-muted/30 text-muted-foreground"
-                          >
-                            <X className="mr-1 h-3 w-3" />
-                            {t("common.off")}
-                          </Badge>
-                        )}
-                      </td>
+                      {renderChain(w)}
+                      {rowActions(w)}
+                    </div>
+                  </li>
+                ))}
+              </ul>
+
+              <div className="hidden overflow-x-auto xl:block">
+                <table className="w-full text-sm">
+                  <thead className="border-b bg-muted/40 text-left text-muted-foreground">
+                    <tr>
                       {canManage && (
-                        <td className="whitespace-nowrap px-3 py-3 text-right">
-                          <div className="inline-flex items-center gap-1">
-                            <Button variant="ghost" size="sm" onClick={() => openEdit(w)}>
-                              <Pencil className="mr-1 h-3.5 w-3.5" /> {t("common.edit")}
-                            </Button>
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              onClick={() => remove(w)}
-                              className="text-destructive hover:text-destructive"
-                            >
-                              <Trash2 className="mr-1 h-3.5 w-3.5" /> {t("common.delete")}
-                            </Button>
-                          </div>
-                        </td>
+                        <th className="w-10 px-4 py-2.5">
+                          <Checkbox
+                            checked={
+                              allVisibleSelected
+                                ? true
+                                : someVisibleSelected
+                                  ? "indeterminate"
+                                  : false
+                            }
+                            onCheckedChange={(v) => toggleAllVisible(v === true)}
+                            aria-label={t("common.selectAll")}
+                          />
+                        </th>
+                      )}
+                      <th className="w-[34%] px-4 py-2.5 font-medium">
+                        {t("workflow.field.name")}
+                      </th>
+                      <th className="px-4 py-2.5 font-medium">{t("workflow.field.chain")}</th>
+                      <th className="whitespace-nowrap px-4 py-2.5 font-medium">
+                        {t("workflow.field.isActive")}
+                      </th>
+                      {canManage && (
+                        <th className="w-52 px-4 py-2.5">
+                          <span className="sr-only">{t("common.actions")}</span>
+                        </th>
                       )}
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        )}
+                  </thead>
+                  <tbody className="divide-y">
+                    {filtered.map((w) => (
+                      <tr key={w.id} className="align-top hover:bg-muted/40">
+                        {canManage && <td className="px-4 py-3">{selectBox(w)}</td>}
+                        <td className="px-4 py-3">
+                          <p className="font-medium">{w.name}</p>
+                          {w.description && (
+                            <p className="mt-0.5 max-w-prose text-xs text-muted-foreground">
+                              {w.description}
+                            </p>
+                          )}
+                        </td>
+                        <td className="px-4 py-3">{renderChain(w)}</td>
+                        <td className="px-4 py-3">{statusPill(w)}</td>
+                        {canManage && <td className="px-4 py-2">{rowActions(w)}</td>}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </>
+          )}
+        </section>
       </div>
 
       <Dialog

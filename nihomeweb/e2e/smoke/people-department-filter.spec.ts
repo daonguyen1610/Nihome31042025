@@ -21,6 +21,7 @@ test("inactive departments retain their roles under the unassigned filter", asyn
     await page.addInitScript(() => localStorage.setItem("nicon_lang", "en"));
     await loginInBrowserAs(page, TEST_USERS.superAdmin);
     await page.goto("/admin/users");
+    await page.getByRole("button", { name: /^Filters/ }).click();
     await page.getByLabel("Department / Group", { exact: true }).click();
     await expect(page.getByRole("option", { name: "Procurement", exact: true })).toHaveCount(0);
     await page.getByRole("option", { name: "No department assigned", exact: true }).click();
@@ -45,6 +46,7 @@ test("department filtering clears hidden user selections and preserves form role
   const checkbox = page.locator('button[role="checkbox"]:visible').first();
   await checkbox.check();
   await expect(page.getByRole("button", { name: "Clear selection", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: /^Filters/ }).click();
   await page.getByLabel("Department / Group", { exact: true }).click();
   await page.getByRole("option", { name: "Procurement", exact: true }).click();
   await expect(page.getByRole("button", { name: "Clear selection", exact: true })).toHaveCount(0);

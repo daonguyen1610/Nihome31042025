@@ -56,7 +56,7 @@ import { parseVnd } from "@/lib/numberFormat";
 import { formatNumber } from "@/lib/displaySettings";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { PageHeader, PageTabs } from "@/components/admin/ListLayout";
 import { cn } from "@/lib/utils";
 
 // Every setting here persists through a real backend endpoint. Company info,
@@ -954,25 +954,19 @@ const SettingsCenter = () => {
 
   return (
     <AdminLayout>
-      <div className="mx-auto w-full max-w-6xl space-y-5">
-        <header>
-          <h1 className="text-2xl font-semibold">{t("settings.title")}</h1>
-          <p className="mt-1 text-sm text-muted-foreground">{t("settings.centerDesc")}</p>
-        </header>
+      <div className="space-y-5">
+        <PageHeader title={t("settings.title")} description={t("settings.centerDesc")} />
 
-        <Tabs value={activeTab} onValueChange={onChangeTab} className="w-full">
-          <TabsList className="w-full justify-start overflow-x-auto sm:w-auto">
-            {tabs.map((tab) => (
-              <TabsTrigger key={tab.key} value={tab.key} className="whitespace-nowrap">
-                {t(tab.labelKey)}
-              </TabsTrigger>
-            ))}
-          </TabsList>
-        </Tabs>
+        <PageTabs
+          label={t("settings.title")}
+          value={activeTab}
+          onChange={onChangeTab}
+          tabs={tabs.map((tab) => ({ value: tab.key, label: t(tab.labelKey) }))}
+        />
 
         {activeTab === "general" ? (
           <div className="grid gap-5 lg:grid-cols-[13rem_minmax(0,1fr)] lg:items-start lg:gap-8">
-            <aside className="min-w-0 lg:self-start">
+            <aside className="min-w-0 lg:sticky lg:top-20 lg:max-h-[calc(100vh-6rem)] lg:self-start lg:overflow-y-auto">
               <nav aria-label={t("settings.sections")}>
                 <ul className="flex gap-1 overflow-x-auto pb-1 lg:flex-col lg:gap-0.5 lg:overflow-visible lg:pb-0">
                   {sections.map(({ key, labelKey, icon: Icon }) => {
@@ -984,7 +978,7 @@ const SettingsCenter = () => {
                           onClick={() => goToSection(key)}
                           aria-current={active ? "location" : undefined}
                           className={cn(
-                            "flex w-full items-center gap-2.5 whitespace-nowrap rounded-md px-3 py-2 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                            "flex w-full items-center gap-2.5 whitespace-nowrap rounded-md px-3 py-2 text-left text-sm transition-colors lg:whitespace-normal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                             active
                               ? "bg-primary/10 font-medium text-primary"
                               : "text-muted-foreground hover:bg-muted hover:text-foreground",
@@ -1000,7 +994,7 @@ const SettingsCenter = () => {
               </nav>
             </aside>
 
-            <div className="min-w-0 rounded-xl border bg-card">
+            <div className="min-w-0 rounded-lg border bg-card">
               <DisplaySettingsTab />
               <CmSchedulePolicy />
               <MyWorkDueSoon />

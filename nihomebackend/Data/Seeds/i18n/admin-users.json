@@ -590,5 +590,13 @@
     "en": "Department is required for a department head: choose the department this person leads, for example Procurement.",
     "zh": "部门负责人必须选择部门：请选择此人负责的部门，例如采购部。",
     "ja": "部門長には部門の選択が必要です。この人が担当する部門を選んでください（例：調達）。"
+  },
+  {
+    "key": "adminUsers.intro",
+    "category": "adminUsers",
+    "vi": "Tạo tài khoản cho nhân viên, gán vai trò, và tắt tài khoản khi người đó nghỉ việc.",
+    "en": "Create staff accounts, give each person a role, and switch an account off when someone leaves.",
+    "zh": "为员工创建账号、分配角色，员工离职时停用其账号。",
+    "ja": "社員のアカウントを作成してロールを割り当て、退職時にはアカウントを無効にします。"
   }
 ]

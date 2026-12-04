@@ -1530,7 +1530,7 @@ Trang quản trị ở `/admin`, dành cho người đã đăng nhập và có q
 | Nội dung | `/admin/activities`, `/admin/news`, `/admin/projects`, `/admin/services`, `/admin/about`, `/admin/categories` | Nội dung website |
 | Tuyển dụng và liên hệ | `/admin/recruitment`, `/admin/recruitment/employment-types`, `/admin/contacts` | Vị trí, hồ sơ ứng tuyển, liên hệ |
 | Thương hiệu và quy trình | `/admin/clients`, `/admin/partners`, `/admin/suppliers`, `/admin/awards`, `/admin/processes/*` | Logo, quy trình nội bộ |
-| Cấu hình | `/admin/settings`, `/admin/email-templates`, `/admin/languages`, `/admin/translations`, `/admin/master-data`, `/admin/workflows` | Cài đặt, email, bản dịch, dữ liệu chuẩn, luồng duyệt |
+| Cấu hình | `/admin/settings`, `/admin/email-templates`, `/admin/translations`, `/admin/master-data`, `/admin/workflows` | Cài đặt, email, bản dịch, dữ liệu chuẩn, luồng duyệt |
 | Bảo mật | `/admin/users`, `/admin/roles`, `/admin/activity-log` | Người dùng, vai trò, nhật ký hoạt động |
 
 Đường dẫn cũ `/admin/posts/*`, `/admin/project-categories`, `/admin/slideshow` tự chuyển sang vị trí mới.
