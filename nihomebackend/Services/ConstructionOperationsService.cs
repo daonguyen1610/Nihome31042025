@@ -256,19 +256,13 @@ public sealed class ConstructionOperationsService(AppDbContext db, IProcurementS
             item.Status, item.RowVersion, blocked, ownedCount, "construction.resourceHandoffEvents");
     }
 
-    /// <summary>One above the highest number in use, because a count repeats a number after a deletion.</summary>
-    private static async Task<int> NextNumberAsync(IQueryable<string> codes, CancellationToken ct) =>
-        (await codes.ToListAsync(ct))
-            .Select(code => int.TryParse(code[(code.LastIndexOf('-') + 1)..], out var number) ? number : 0)
-            .DefaultIfEmpty(0).Max() + 1;
-
     public async Task<ConstructionResourceRequestResponse> CreateResourceAsync(int projectId, UpsertConstructionResourceRequest request, int userId, CancellationToken ct)
     {
         await using var tx = db.Database.IsRelational() ? await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct) : null;
         request.WbsCode = await ResolveWbsCodeAsync(projectId, request.ProjectScheduleNodeId, null, null, false, ct);
         await ValidateResource(projectId, request, ct);
-        var next = await NextNumberAsync(db.ConstructionResourceRequests.Where(x => x.OperationalProjectId == projectId).Select(x => x.Code), ct);
-        var item = new ConstructionResourceRequest { OperationalProjectId = projectId, Code = $"RR-{projectId:D4}-{next:D4}", CreatedByUserId = userId, LastEditedByUserId = userId };
+        var code = await SequentialCodes.NextAsync(db.ConstructionResourceRequests.Select(x => x.Code), $"RR-{projectId:D4}-", 4, ct);
+        var item = new ConstructionResourceRequest { OperationalProjectId = projectId, Code = code, CreatedByUserId = userId, LastEditedByUserId = userId };
         Apply(item, request); db.ConstructionResourceRequests.Add(item);
         await CrmConcurrency.SaveChangesAsync(db, ct);
         if (tx is not null) await tx.CommitAsync(ct);
@@ -370,8 +364,8 @@ public sealed class ConstructionOperationsService(AppDbContext db, IProcurementS
         var template = await ValidateDossier(projectId, request, ct);
         await PinEvidenceAsync(projectId, request.Evidence.Count > 0
             ? request.Evidence.Select(x => x.ProjectDocumentId).ToList() : request.EvidenceDocumentIds, userId, ct);
-        var next = await NextNumberAsync(db.QaQcDossiers.Where(x => x.OperationalProjectId == projectId).Select(x => x.Code), ct);
-        var item = new QaQcDossier { OperationalProjectId = projectId, Code = $"QA-{projectId:D4}-{next:D4}", CreatedByUserId = userId, LastEditedByUserId = userId };
+        var code = await SequentialCodes.NextAsync(db.QaQcDossiers.Select(x => x.Code), $"QA-{projectId:D4}-", 4, ct);
+        var item = new QaQcDossier { OperationalProjectId = projectId, Code = code, CreatedByUserId = userId, LastEditedByUserId = userId };
         Apply(item, request, template); db.QaQcDossiers.Add(item); await CrmConcurrency.SaveChangesAsync(db, ct);
         if (tx is not null) await tx.CommitAsync(ct);
         return Map(item)!;
@@ -448,8 +442,8 @@ public sealed class ConstructionOperationsService(AppDbContext db, IProcurementS
         request.WbsCode = await ResolveWbsCodeAsync(projectId, request.ProjectScheduleNodeId, null, null, false, ct);
         await ValidateQs(projectId, request, ct);
         await PinEvidenceAsync(projectId, request.EvidenceDocumentIds, userId, ct);
-        var next = await NextNumberAsync(db.ConstructionQsBatches.Where(x => x.OperationalProjectId == projectId).Select(x => x.Code), ct);
-        var item = new ConstructionQsBatch { OperationalProjectId = projectId, Code = $"QS-{projectId:D4}-{next:D4}", CreatedByUserId = userId, LastEditedByUserId = userId }; Apply(item, request);
+        var code = await SequentialCodes.NextAsync(db.ConstructionQsBatches.Select(x => x.Code), $"QS-{projectId:D4}-", 4, ct);
+        var item = new ConstructionQsBatch { OperationalProjectId = projectId, Code = code, CreatedByUserId = userId, LastEditedByUserId = userId }; Apply(item, request);
         db.ConstructionQsBatches.Add(item); await CrmConcurrency.SaveChangesAsync(db, ct);
         if (tx is not null) await tx.CommitAsync(ct);
         return Map(item)!;

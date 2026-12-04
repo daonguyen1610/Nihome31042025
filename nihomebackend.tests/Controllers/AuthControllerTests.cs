@@ -249,6 +249,19 @@ public class AuthControllerTests : IDisposable
         Assert.IsType<OkObjectResult>(await _sut.Login(right));
     }
 
+    [Fact]
+    public async Task LoginThrottle_ChecksOnePasswordAtATimePerAccountAndAddress()
+    {
+        using var throttle = new LoginThrottle();
+        var first = await throttle.WaitForTurnAsync(1, null, CancellationToken.None);
+        var second = throttle.WaitForTurnAsync(1, null, CancellationToken.None).AsTask();
+        Assert.False(second.IsCompleted);
+
+        first.Dispose();
+        using var lease = await second.WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.True(lease.IsAcquired);
+    }
+
     // --- Forgot Password ---
 
     [Fact]

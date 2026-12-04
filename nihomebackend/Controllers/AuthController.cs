@@ -65,6 +65,7 @@ public class AuthController : ControllerBase
 
         var user = await AuthIdentifier.FindUserAsync(_db, request.Identifier, ct);
         var address = HttpContext.Connection.RemoteIpAddress;
+        using var turn = user == null ? null : await _loginThrottle.WaitForTurnAsync(user.Id, address, ct);
         if (user != null && _loginThrottle.IsBlocked(user.Id, address))
         {
             _audit.Log(new AuditEvent

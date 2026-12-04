@@ -1360,7 +1360,8 @@ const CorrectionsPanel = ({
               {canApprove &&
                 row.status === "Submitted" &&
                 row.responsibleAccountantUserId !== currentUserId &&
-                row.recordedByUserId !== currentUserId && (
+                row.recordedByUserId !== currentUserId &&
+                row.submittedByUserId !== currentUserId && (
                   <>
                     <ActionButton
                       disabled={busy}

@@ -22,11 +22,27 @@ public sealed class LoginThrottle : IDisposable
                 Window = Window,
             }));
 
+    private readonly PartitionedRateLimiter<(int UserId, IPAddress? Address)> _turns =
+        PartitionedRateLimiter.Create<(int UserId, IPAddress? Address), (int, IPAddress?)>(key =>
+            RateLimitPartition.GetConcurrencyLimiter(key, _ => new ConcurrencyLimiterOptions
+            {
+                PermitLimit = 1,
+                QueueLimit = int.MaxValue,
+            }));
+
+    /// <summary>Hold the result while checking a password, so parallel guesses cannot pass the limit together.</summary>
+    public ValueTask<RateLimitLease> WaitForTurnAsync(int userId, IPAddress? address, CancellationToken ct) =>
+        _turns.AcquireAsync((userId, address), 1, ct);
+
     public bool IsBlocked(int userId, IPAddress? address) =>
         _failures.GetStatistics((userId, address))?.CurrentAvailablePermits == 0;
 
     public void RecordFailure(int userId, IPAddress? address) =>
         _failures.AttemptAcquire((userId, address)).Dispose();
 
-    public void Dispose() => _failures.Dispose();
+    public void Dispose()
+    {
+        _failures.Dispose();
+        _turns.Dispose();
+    }
 }

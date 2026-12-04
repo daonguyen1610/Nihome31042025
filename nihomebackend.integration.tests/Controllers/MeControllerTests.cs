@@ -45,4 +45,25 @@ public class MeControllerTests : IntegrationTestBase
         await AuthTestHelper.AuthenticateAsync(Client, AuthTestHelper.LoginAsAdminAsync);
         (await Client.GetAsync("/api/users/me/documents")).StatusCode.Should().Be(HttpStatusCode.OK);
     }
+
+    [Fact]
+    public async Task GetDocumentContent_OpensOnlyForItsOwner()
+    {
+        await AuthTestHelper.AuthenticateAsync(Client, AuthTestHelper.LoginAsCustomerAsync);
+        using var form = new MultipartFormDataContent
+        {
+            { new ByteArrayContent("image"u8.ToArray()), "file", "id-card.png" },
+        };
+        var upload = await Client.PostAsync("/api/users/me/documents", form);
+        upload.StatusCode.Should().Be(HttpStatusCode.OK);
+        var document = $"/api/users/me/documents/{(await ReadJsonAsync(upload)).GetProperty("id").GetInt32()}";
+
+        (await Client.GetAsync($"{document}/content")).StatusCode.Should().Be(HttpStatusCode.OK);
+
+        await AuthTestHelper.AuthenticateAsync(Client, AuthTestHelper.LoginAsAdminAsync);
+        (await Client.GetAsync($"{document}/content")).StatusCode.Should().Be(HttpStatusCode.NotFound);
+
+        await AuthTestHelper.AuthenticateAsync(Client, AuthTestHelper.LoginAsCustomerAsync);
+        (await Client.DeleteAsync(document)).StatusCode.Should().Be(HttpStatusCode.NoContent);
+    }
 }

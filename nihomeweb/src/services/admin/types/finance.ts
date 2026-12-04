@@ -131,6 +131,7 @@ export interface AccountingCorrectionResponse {
   responsibleAccountantName?: string | null;
   status: string;
   recordedByUserId: number;
+  submittedByUserId?: number | null;
   submittedAt?: string | null;
   approvedAt?: string | null;
   rejectedAt?: string | null;

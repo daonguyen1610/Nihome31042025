@@ -746,6 +746,7 @@ public sealed class FinanceService(AppDbContext db, IProjectAccessService projec
         ResponsibleAccountantName = item.ResponsibleAccountant.FullName ?? item.ResponsibleAccountant.Email,
         Status = item.Status.ToString(),
         RecordedByUserId = item.RecordedByUserId,
+        SubmittedByUserId = item.SubmittedByUserId,
         SubmittedAt = item.SubmittedAt,
         ApprovedAt = item.ApprovedAt,
         RejectedAt = item.RejectedAt,
