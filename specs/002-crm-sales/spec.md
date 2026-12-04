@@ -205,6 +205,7 @@ Kinh doanh ghi khảo sát gắn Cơ hội và Dự án, kèm ảnh, video, đi�
 - **FR-023** (Implemented): Xuất Excel Sổ hợp đồng MUST gồm mọi dòng khớp bộ lọc trên mọi trang, ngày dd/mm/yyyy, bốn cột thông tin công trình theo quyền xem Dự án.
 - **FR-024** (Target): Hợp đồng mua vào MUST có bước duyệt theo hạn mức (TBP Cung ứng, rồi PM hoặc BGĐ). Hiện hợp đồng mua vào ký được từ Bản nháp.
 - **FR-025** (Partial): Chuyển Lead thành Cơ hội MUST tạo một Dự án ở trạng thái Lập kế hoạch, có mã dự án. Quy tắc mã và khoảng trống so với câu trả lời 19/11 (mã cấp khi qua cổng 1) ghi ở `001-projects` FR-021.
+- **FR-026** (Implemented): Đánh dấu hợp đồng bán ra Đã ký MUST cập nhật CRM trong cùng lần lưu (QT-03 bước 4, M-04): Cơ hội của hợp đồng sang Won với ngày đóng là ngày ký và báo giá thắng gắn vào Cơ hội; báo giá Đã duyệt, Đã gửi hoặc Hết hạn sang CustomerApproved kèm dòng nhật ký; Khách hàng Prospect hoặc InProgress sang Signed. Cơ hội đã Thua giữ nguyên Thua. Người phụ trách hợp đồng tạo từ Cơ hội là người phụ trách Cơ hội. Người phụ trách Cơ hội nhận thông báo chuyển giai đoạn.
 
 ### Key Entities
 
