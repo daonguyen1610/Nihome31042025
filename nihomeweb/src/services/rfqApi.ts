@@ -153,6 +153,8 @@ export interface RfqDetail {
   };
   awards: RfqAward[];
   materialRequests: RfqMaterialRequestOption[];
+  /** The source BOQ is approved for tender only, so the RFQ cannot be awarded yet. */
+  tenderBoq?: boolean;
 }
 export interface RfqReferences {
   /** Tenders of the project still in preparation an RFQ may price (M-03). */
@@ -162,6 +164,8 @@ export interface RfqReferences {
     revision: number;
     currency: string;
     lines: { id: number; itemCode: string; description: string; unit: string; quantity: number }[];
+    /** Latest tender-approved BOQ; only for an RFQ linked to a tender. */
+    tender?: boolean;
   }[];
   vendors: RfqVendor[];
   owners: (PersonIdentity & { id: number; name: string })[];

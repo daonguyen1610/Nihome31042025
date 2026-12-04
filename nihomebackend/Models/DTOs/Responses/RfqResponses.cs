@@ -13,7 +13,8 @@ public sealed record RfqDetailResponse(RfqListItemResponse Header, string Curren
     IReadOnlyList<RfqFileResponse> Documents, int? SelectedBidId, int? ContractId, string? ContractNumber,
     DateTime? AwardedAt, string? AwardedBy, string? AwardReason, string? AwardSnapshotJson,
     RfqScoringResponse? Scoring = null, IReadOnlyList<RfqAwardResponse>? Awards = null,
-    IReadOnlyList<RfqMaterialRequestOptionResponse>? MaterialRequests = null);
+    IReadOnlyList<RfqMaterialRequestOptionResponse>? MaterialRequests = null,
+    bool TenderBoq = false);
 
 public sealed record RfqLineResponse(int Id, int ProjectBoqLineId, string ItemCode, string Description,
     string Unit, decimal Quantity, decimal BudgetUnitPrice, decimal? LowestUnitPrice);
@@ -34,7 +35,7 @@ public sealed record RfqBidLineResponse(int RfqLineId, decimal UnitPrice, decima
 public sealed record RfqEventResponse(string Action, string Actor, DateTime At, string? Reason);
 public sealed record RfqFileResponse(long Id, int? BidId, string Name);
 public sealed record RfqUserOption(int Id, string Name, string RoleCode = "", string RoleName = "", string? RoleLabelKey = null, int? DepartmentId = null, string? DepartmentLabelKey = null);
-public sealed record RfqBoqOption(int Id, int Revision, string Currency, IReadOnlyList<RfqBoqLineOption> Lines);
+public sealed record RfqBoqOption(int Id, int Revision, string Currency, IReadOnlyList<RfqBoqLineOption> Lines, bool Tender = false);
 public sealed record RfqBoqLineOption(int Id, string ItemCode, string Description, string Unit, decimal Quantity);
 public sealed record RfqReferenceResponse(IReadOnlyList<RfqBoqOption> Revisions,
     IReadOnlyList<RfqVendorResponse> Vendors, IReadOnlyList<RfqUserOption> Owners,

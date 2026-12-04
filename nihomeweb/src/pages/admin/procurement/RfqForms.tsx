@@ -166,18 +166,28 @@ export function RfqDraftForm({
               }}
             >
               <option value="">{t("rfq.choose")}</option>
-              {references.revisions.map((x) => (
-                <option key={x.id} value={x.id}>
-                  BOQ #{x.revision} · {x.currency}
-                </option>
-              ))}
+              {references.revisions
+                .filter((x) => !x.tender || tenderId)
+                .map((x) => (
+                  <option key={x.id} value={x.id}>
+                    BOQ #{x.revision} · {x.currency}
+                    {x.tender ? ` ${t("rfq.boq.tenderSuffix")}` : ""}
+                  </option>
+                ))}
             </select>
           </RfqField>
           <RfqField label={t("rfq.tender.source")}>
             <select
               className={rfqSelectClass}
               value={tenderId || ""}
-              onChange={(e) => setTenderId(Number(e.target.value))}
+              onChange={(e) => {
+                const next = Number(e.target.value);
+                setTenderId(next);
+                if (!next && revision?.tender) {
+                  setRevisionId(0);
+                  setQuantities({});
+                }
+              }}
             >
               <option value="">{t("rfq.tender.none")}</option>
               {tenderOptions.map((x) => (
@@ -1049,7 +1059,12 @@ export function RfqBatchAwardForm({
           </RfqField>
         </section>
       )}
-      <Button type="submit" disabled={busy}>
+      {detail.tenderBoq && (
+        <p role="alert" className="text-sm text-destructive">
+          {t("rfq.award.tenderBoqBlocked")}
+        </p>
+      )}
+      <Button type="submit" disabled={busy || detail.tenderBoq}>
         {t("rfq.award")}
       </Button>
     </form>

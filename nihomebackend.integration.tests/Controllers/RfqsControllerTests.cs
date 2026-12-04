@@ -319,6 +319,41 @@ public sealed class RfqsControllerTests(NihomeWebApplicationFactory factory) : I
         list.Items.Single().SourceTenderCode.Should().Be(linked.Header.SourceTenderCode);
     }
 
+    [Fact]
+    public async Task TenderRfq_CanPriceTenderApprovedBoq_ButCannotBeAwardedUntilBoqIsApproved()
+    {
+        var fixture = await SeedAsync();
+        var tenderId = await AddTenderAsync(fixture, TenderStatus.Preparing);
+        await WithDbAsync(async db => { (await db.ProjectBoqRevisions.FindAsync(fixture.RevisionId))!.Status = ProjectBoqRevisionStatus.TenderApproved; await db.SaveChangesAsync(); });
+        await LoginAsync("PROCUREMENT");
+
+        // Only an RFQ linked to a tender may use the tender-approved BOQ.
+        (await SendAsync(fixture.ProjectId, "", Draft(fixture))).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        var references = await Client.GetFromJsonAsync<RfqReferenceResponse>(Base(fixture.ProjectId) + "/references", JsonOptions);
+        references!.Revisions.Should().ContainSingle(x => x.Id == fixture.RevisionId && x.Tender);
+
+        var draft = Draft(fixture);
+        draft.SourceTenderId = tenderId;
+        var detail = await DetailAsync(await SendAsync(fixture.ProjectId, "", draft));
+        detail.TenderBoq.Should().BeTrue();
+        detail = await TransitionAsync(detail, "issue");
+        detail = await SubmitAsync(detail, fixture.VendorId, 10m, 20m);
+        detail = await TransitionAsync(detail, "evaluate");
+        var bidId = detail.Bids.Single().Id;
+        detail = await DetailAsync(await SendAsync(fixture.ProjectId, $"/{detail.Header.Id}/bids/evaluate",
+            new RfqBidEvaluationRequest { BidId = bidId, CommercialScore = 90m, Note = "Commercial terms reviewed.", RowVersion = detail.Header.RowVersion }));
+
+        var materialRequestLineIds = await CreateApprovedMaterialRequestLinesAsync(fixture);
+        var award = BatchAward(detail, bidId, materialRequestLineIds, "Complete scope confirmed");
+        await LoginAsync("BGD");
+        (await SendAsync(fixture.ProjectId, $"/{detail.Header.Id}/award-batch", award)).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await ReadAsync(detail)).Header.Status.Should().Be(RfqStatus.UnderEvaluation);
+
+        // The block lifts once Procurement promotes the tender BOQ to the contract BOQ.
+        await WithDbAsync(async db => { (await db.ProjectBoqRevisions.FindAsync(fixture.RevisionId))!.Status = ProjectBoqRevisionStatus.Approved; await db.SaveChangesAsync(); });
+        (await DetailAsync(await SendAsync(fixture.ProjectId, $"/{detail.Header.Id}/award-batch", award))).Header.Status.Should().Be(RfqStatus.Awarded);
+    }
+
     private Task<int> AddTenderAsync(Fixture fixture, TenderStatus status) => WithDbAsync(async db =>
     {
         var tender = new Tender
