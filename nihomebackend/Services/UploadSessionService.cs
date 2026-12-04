@@ -394,6 +394,10 @@ public sealed class UploadSessionCleanupWorker(
                 var sessions = scope.ServiceProvider.GetRequiredService<UploadSessionService>();
                 var count = await sessions.DeleteExpiredAsync(DateTime.UtcNow, stoppingToken);
                 if (count > 0) logger.LogInformation("Removed {Count} expired upload sessions", count);
+
+                var now = DateTime.UtcNow;
+                await scope.ServiceProvider.GetRequiredService<AppDbContext>().IdempotencyRecords
+                    .Where(record => record.ExpiresAt <= now).ExecuteDeleteAsync(stoppingToken);
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {

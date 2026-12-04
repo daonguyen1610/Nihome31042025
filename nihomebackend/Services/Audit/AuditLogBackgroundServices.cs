@@ -1,3 +1,4 @@
+using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using NihomeBackend.Data;
 using NihomeBackend.Models;
@@ -99,8 +100,10 @@ public sealed class AuditLogWriterService(
             await db.SaveChangesAsync(ct);
             logger.LogDebug("Persisted {Count} audit entries", rows.Count);
         }
-        catch (Exception ex)
+        catch (DbUpdateException ex) when (ex.InnerException is SqlException { Class: < 17, Number: not (-2 or 1205) })
         {
+            // The database refused these rows, so a retry would fail forever. Other errors (connection
+            // lost, timeout, deadlock) reach the caller, which keeps the batch and tries again.
             logger.LogError(ex, "Failed to persist {Count} audit entries", entries.Count);
         }
     }
