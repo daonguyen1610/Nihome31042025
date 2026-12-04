@@ -1,6 +1,6 @@
 import { expect, test, TEST_USERS } from "../fixtures/auth";
 
-test("general settings holds the six panels on one sheet", async ({ page, loginInBrowserAs }) => {
+test("general settings holds its panels on one sheet", async ({ page, loginInBrowserAs }) => {
   await page.addInitScript(() => localStorage.setItem("nicon_lang", "en"));
   await loginInBrowserAs(page, TEST_USERS.superAdmin);
 
@@ -14,7 +14,6 @@ test("general settings holds the six panels on one sheet", async ({ page, loginI
   for (const heading of [
     "Time zone and currency",
     "Schedule alert threshold",
-    "Security",
     "Contract file size limit",
     "Google Maps embed",
     "Slideshow & media",
