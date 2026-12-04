@@ -50,7 +50,7 @@ The product name is Nicon (Nicon — Partner of Development). The admin workspac
 ## Evidence on Hand
 
 - Seeded demonstration records cover the full flow: operating projects (PJ-SAMPLE-*), quotes (QT-SAMPLE-*), work packages (WP-DEMO-*), RFQs (RFQ-SAMPLE-*), and design projects (DP-SAMPLE-*) with real Vietnamese construction terminology.
-- Repository documentation: `AGENTS.md`, `CLAUDE.md`, `README.md`, and `NICON_BUSINESS_REQUIREMENTS_CODE_REVIEW_2026-10-16.md`.
+- Repository documentation: `CLAUDE.md`, `README.md`, and `NICON_BUSINESS_REQUIREMENTS_CODE_REVIEW_2026-10-16.md`.
 - No real customer testimonials, press, benchmarks, or public case studies are present; future work must not fabricate them.
 
 ## Product Principles

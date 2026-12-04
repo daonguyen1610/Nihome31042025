@@ -3,7 +3,7 @@ import { test, expect, TEST_USERS } from "../fixtures/auth";
 /**
  * Browser-side smoke for /admin/activity-log (NIH-229).
  *
- * Scope (per AGENTS.md test-layering rules): only what integration tests
+ * Scope (per CLAUDE.md test-layering rules): only what integration tests
  * structurally cannot prove — the SPA actually mounts, fetches
  * /api/audit-logs + /config, and renders the filter, retention and table
  * shells without client-side errors. CRUD and authorization are covered by

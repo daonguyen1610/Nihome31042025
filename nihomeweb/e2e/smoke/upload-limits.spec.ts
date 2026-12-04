@@ -27,7 +27,7 @@ async function setLimitInSettings(page: Page, section: string, inputId: string, 
 
 /**
  * Tender and capability document limits are administrator settings
- * (AGENTS.md: no hard-coded limits). A change in Settings reaches the upload
+ * (CLAUDE.md: no hard-coded limits). A change in Settings reaches the upload
  * controls, which refuse a wrong file before sending it.
  */
 test("tender and capability upload limits set in Settings stop wrong files before upload", async ({

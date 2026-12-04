@@ -3,7 +3,7 @@ import { test, expect, TEST_USERS } from "../fixtures/auth";
 const SETTINGS_PATH = "/api/site-settings/upload-limits/design";
 
 /**
- * The design file limit is an administrator setting (AGENTS.md: no hard-coded
+ * The design file limit is an administrator setting (CLAUDE.md: no hard-coded
  * limits). A change in Settings must reach the upload buttons of the design
  * tabs, which refuse a wrong file before it is sent.
  */

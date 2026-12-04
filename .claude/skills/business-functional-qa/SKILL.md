@@ -22,7 +22,7 @@ Inspect before planning tests:
 - frontend pages, service clients, form rules, loading, error, and empty states
 - migrations, seed data, master data, translations, file storage, and notifications
 - existing tests and nearby patterns
-- repository instructions in `AGENTS.md` and frontend instructions when applicable
+- repository instructions in `CLAUDE.md` and frontend instructions when applicable
 
 Do not test only what the developer says changed. Test the business capability and its affected regression surface.
 
@@ -134,7 +134,7 @@ Run validation in increasing scope:
 5. run the narrowest meaningful browser flow when browser behavior matters
 6. broaden to regression suites only when risk and environment justify it
 
-Use repository-provided tasks and test tools. Backend commands must follow the Docker constraints in `AGENTS.md`; if repository instructions conflict, report the conflict instead of choosing an undocumented execution path. Never claim a check passed unless it ran against the same commit and working-tree state. Reused evidence must include the command, scope, exit status, and execution time.
+Use repository-provided tasks and test tools. Backend commands must follow the Docker constraints in `CLAUDE.md`; if repository instructions conflict, report the conflict instead of choosing an undocumented execution path. Never claim a check passed unless it ran against the same commit and working-tree state. Reused evidence must include the command, scope, exit status, and execution time.
 
 If execution is blocked, report the exact environmental blocker and preserve the planned scenarios as **Not Run**, not **Pass**.
 
