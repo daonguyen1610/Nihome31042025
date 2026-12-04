@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { Columns3, SlidersHorizontal } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
@@ -103,6 +104,42 @@ export function ListTabs<T extends string>({
         );
       })}
     </div>
+  );
+}
+
+/**
+ * Tabs that swap a page between whole panels. They look like `ListTabs`, but keep tab
+ * semantics, because each one shows a different screen rather than filtering one list.
+ */
+export function PageTabs<T extends string>({
+  label,
+  tabs,
+  value,
+  onChange,
+}: {
+  label: string;
+  tabs: { value: T; label: string; testId?: string }[];
+  value: T;
+  onChange: (next: T) => void;
+}) {
+  return (
+    <Tabs value={value} onValueChange={(next) => onChange(next as T)}>
+      <TabsList
+        aria-label={label}
+        className="flex h-auto w-full justify-start gap-1 overflow-x-auto rounded-none bg-transparent p-0 shadow-[inset_0_-1px_0_hsl(var(--border))] pointer-coarse:min-h-0"
+      >
+        {tabs.map((tab) => (
+          <TabsTrigger
+            key={tab.value}
+            value={tab.value}
+            data-testid={tab.testId}
+            className="shrink-0 rounded-none border-b-2 border-transparent px-3 py-2.5 text-muted-foreground ring-offset-0 hover:text-foreground focus-visible:ring-inset focus-visible:ring-offset-0 data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:text-primary data-[state=active]:shadow-none"
+          >
+            {tab.label}
+          </TabsTrigger>
+        ))}
+      </TabsList>
+    </Tabs>
   );
 }
 

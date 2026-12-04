@@ -64,11 +64,12 @@ export default function CmSchedulePolicy() {
         <PageLoading />
       ) : (
         <div className="max-w-2xl space-y-4">
-          <div className="max-w-40 space-y-1.5">
+          <div className="space-y-1.5">
             <Label htmlFor="cm-delay-threshold">{t("cmSchedule.threshold")}</Label>
             <MoneyInput
               showZero
               id="cm-delay-threshold"
+              className="max-w-40"
               value={value}
               decimalScale={4}
               formatValue={(number) => number.toLocaleString(lang, { maximumFractionDigits: 4 })}

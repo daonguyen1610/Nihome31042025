@@ -1,7 +1,7 @@
 import { useConfirm } from "@/components/ui/confirmation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { Plus, Search as SearchIcon, Pencil, Trash2, Check, X } from "lucide-react";
+import { Plus, Search as SearchIcon, Pencil, Trash2 } from "lucide-react";
 import AdminLayout from "@/components/layout/AdminLayout";
 import { useI18n } from "@/lib/i18n";
 import { useToast } from "@/hooks/use-toast";
@@ -15,14 +15,21 @@ import { usePermissions } from "@/hooks/usePermissions";
 import { ADMIN_PERMS } from "@/lib/adminPermissions";
 import { BulkActionBar } from "@/components/admin/BulkActionBar";
 import { useBulkSelection } from "@/hooks/useBulkSelection";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
-import { PageLoading, PageError } from "@/components/PageState";
+import {
+  ListSkeleton,
+  PageEmpty,
+  PageError,
+  PageLoading,
+  PageNoMatches,
+} from "@/components/PageState";
+import { PageHeader } from "@/components/admin/ListLayout";
+import { statusToneClass } from "@/pages/admin/construction/constructionStatus";
 import {
   Select,
   SelectContent,
@@ -295,38 +302,88 @@ const MasterData = () => {
 
   const activeMeta = categories.find((c) => c.category === activeCategory);
 
+  const statusPill = (o: MasterDataOption) => (
+    <span className={statusToneClass(o.isActive ? "success" : "muted")}>
+      {o.isActive ? t("common.on") : t("common.off")}
+    </span>
+  );
+
+  const rowActions = (o: MasterDataOption) =>
+    canManage && (
+      <div className="flex justify-end gap-1">
+        <Button
+          variant="ghost"
+          size="icon"
+          onClick={() => openEdit(o)}
+          aria-label={`${t("common.edit")} · ${o.name}`}
+          title={t("common.edit")}
+        >
+          <Pencil className="h-4 w-4" />
+        </Button>
+        <Button
+          variant="ghost"
+          size="icon"
+          onClick={() => remove(o)}
+          className="text-destructive hover:text-destructive"
+          aria-label={`${t("common.delete")} · ${o.name}`}
+          title={t("common.delete")}
+        >
+          <Trash2 className="h-4 w-4" />
+        </Button>
+      </div>
+    );
+
+  const selectBox = (o: MasterDataOption) =>
+    canManage && (
+      <Checkbox
+        checked={selectedIds.has(o.id)}
+        onCheckedChange={(v) => toggleOne(o.id, v === true)}
+        aria-label={`${t("common.selectItem")} · ${o.name}`}
+      />
+    );
+
   return (
     <AdminLayout>
-      <div className="space-y-4">
-        <header className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-          <div className="min-w-0">
-            <h1 className="text-2xl font-semibold">{t("masterData.title")}</h1>
-            <p className="mt-1 text-sm text-muted-foreground">{t("masterData.subtitle")}</p>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            {has("content.translations.view") && (
-              <Button asChild type="button" variant="outline" size="sm">
-                <Link to="/admin/translations?tab=entity&type=MasterDataOption">
-                  {t("translations.action.openContent")}
-                </Link>
-              </Button>
-            )}
-            {canManage && activeCategory && (
-              <Button onClick={openCreate}>
-                <Plus className="mr-1.5 h-4 w-4" /> {t("masterData.newOption")}
-              </Button>
-            )}
-          </div>
-        </header>
+      <div className="space-y-5">
+        <PageHeader
+          title={t("masterData.title")}
+          count={activeMeta?.totalCount}
+          description={t("masterData.intro")}
+          actions={
+            <>
+              {has("content.translations.view") && (
+                <Button asChild type="button" variant="outline">
+                  <Link to="/admin/translations?tab=entity&type=MasterDataOption">
+                    {t("translations.action.openContent")}
+                  </Link>
+                </Button>
+              )}
+              {canManage && activeCategory && (
+                <Button onClick={openCreate}>
+                  <Plus className="mr-1.5 h-4 w-4" /> {t("masterData.newOption")}
+                </Button>
+              )}
+            </>
+          }
+        />
 
-        {/* Category picker + search + count */}
-        <section className="flex flex-wrap items-end gap-3 rounded-lg border bg-card p-3">
-          <div className="min-w-[220px] flex-1 sm:max-w-sm">
-            <Label className="text-xs" htmlFor="md-category">
+        {canManage && (
+          <BulkActionBar
+            selectedCount={selectedIds.size}
+            bulkDeleting={bulkDeleting}
+            onClear={clearSelection}
+            onBulkDelete={() => void handleBulkDelete()}
+          />
+        )}
+
+        <section className="overflow-hidden rounded-lg border bg-card">
+          {/* The category decides which list is shown, so it leads the toolbar. */}
+          <div className="flex flex-wrap items-center gap-2 border-b p-3">
+            <Label htmlFor="md-category" className="text-sm">
               {t("masterData.category")}
             </Label>
             <Select value={activeCategory} onValueChange={onChangeCategory}>
-              <SelectTrigger id="md-category" className="h-9">
+              <SelectTrigger id="md-category" className="w-full sm:w-72">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent className="max-h-72">
@@ -340,238 +397,130 @@ const MasterData = () => {
                 ))}
               </SelectContent>
             </Select>
-          </div>
-          <div className="min-w-[200px] flex-1 sm:max-w-sm">
-            <Label className="text-xs" htmlFor="md-search">
-              {t("common.search")}
-            </Label>
-            <div className="relative">
+            <div className="relative min-w-0 flex-1 basis-56 sm:max-w-sm">
               <SearchIcon className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
               <Input
-                id="md-search"
+                aria-label={t("common.search")}
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder={t("masterData.searchPlaceholder")}
-                className="h-9 pl-9"
+                className="pl-9"
               />
             </div>
+            {activeMeta && (
+              <p className="text-sm text-muted-foreground sm:ml-auto">
+                {t("masterData.activeCount", {
+                  active: activeMeta.activeCount,
+                  total: activeMeta.totalCount,
+                })}
+              </p>
+            )}
           </div>
-          {activeMeta && (
-            <p className="text-xs italic text-muted-foreground">
-              {activeMeta.activeCount} / {activeMeta.totalCount}
-            </p>
-          )}
-        </section>
 
-        {/* List */}
-        {loadingOptions ? (
-          <PageLoading />
-        ) : optionsError ? (
-          <PageError message={optionsError} onRetry={() => void loadOptions(activeCategory)} />
-        ) : filtered.length === 0 ? (
-          <div className="flex flex-col items-center gap-3 rounded-lg border border-dashed p-10 text-center text-sm text-muted-foreground">
-            <div className="rounded-full bg-muted p-3">
-              <SearchIcon className="h-5 w-5" aria-hidden />
+          {loadingOptions ? (
+            <div className="p-3">
+              <ListSkeleton />
             </div>
-            {options.length === 0 ? (
-              <>
-                <p>{t("masterData.empty")}</p>
-                {canManage && (
-                  <Button size="sm" onClick={openCreate}>
-                    <Plus className="mr-1.5 h-4 w-4" /> {t("masterData.newOption")}
-                  </Button>
-                )}
-              </>
-            ) : (
-              <>
-                <p>{t("masterData.noMatch")}</p>
-                <Button variant="outline" size="sm" onClick={() => setQuery("")}>
-                  {t("common.reset")}
-                </Button>
-              </>
-            )}
-          </div>
-        ) : (
-          <div className="space-y-2">
-            {canManage && (
-              <BulkActionBar
-                selectedCount={selectedIds.size}
-                bulkDeleting={bulkDeleting}
-                onClear={clearSelection}
-                onBulkDelete={() => void handleBulkDelete()}
-              />
-            )}
-
-            {/* Mobile / tablet card view (<lg) */}
-            <ul className="grid gap-3 xl:hidden">
-              {filtered.map((o) => (
-                <li key={o.id} className="rounded-lg border bg-card p-3 shadow-sm">
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="flex min-w-0 items-start gap-2">
-                      {canManage && (
-                        <span onClick={(e) => e.stopPropagation()} className="pt-0.5">
-                          <Checkbox
-                            checked={selectedIds.has(o.id)}
-                            onCheckedChange={(v) => toggleOne(o.id, v === true)}
-                            aria-label={`${t("common.selectItem")} · ${o.name}`}
-                          />
-                        </span>
-                      )}
-                      <div className="min-w-0">
-                        <h3 className="break-words text-sm font-semibold leading-tight">
-                          {o.name}
-                        </h3>
-                        <p className="mt-0.5 break-all font-mono text-xs text-muted-foreground">
-                          {o.code}
-                        </p>
-                      </div>
-                    </div>
-                    {o.isActive ? (
-                      <Check
-                        className="h-4 w-4 shrink-0 text-success-strong"
-                        aria-label={t("masterData.field.isActive")}
-                      />
-                    ) : (
-                      <X
-                        className="h-4 w-4 shrink-0 text-muted-foreground"
-                        aria-label={t("masterData.field.isActive")}
-                      />
-                    )}
-                  </div>
-                  <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs">
-                    <dt className="text-muted-foreground">{t("masterData.field.sortOrder")}</dt>
-                    <dd className="font-medium">{o.sortOrder}</dd>
-                    {o.description && (
-                      <>
-                        <dt className="text-muted-foreground">
-                          {t("masterData.field.description")}
-                        </dt>
-                        <dd className="break-words">{o.description}</dd>
-                      </>
-                    )}
-                  </dl>
-                  {canManage && (
-                    <div className="mt-3 flex flex-wrap items-center justify-end gap-1 border-t pt-2">
-                      <Button variant="ghost" size="sm" onClick={() => openEdit(o)}>
-                        <Pencil className="mr-1 h-3.5 w-3.5" /> {t("common.edit")}
+          ) : optionsError ? (
+            <div className="p-3">
+              <PageError message={optionsError} onRetry={() => void loadOptions(activeCategory)} />
+            </div>
+          ) : filtered.length === 0 ? (
+            <div className="p-3">
+              {options.length === 0 ? (
+                <PageEmpty
+                  message={t("masterData.empty")}
+                  action={
+                    canManage && (
+                      <Button size="sm" onClick={openCreate}>
+                        <Plus className="mr-1.5 h-4 w-4" /> {t("masterData.newOption")}
                       </Button>
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => remove(o)}
-                        className="text-destructive hover:text-destructive"
-                      >
-                        <Trash2 className="mr-1 h-3.5 w-3.5" /> {t("common.delete")}
-                      </Button>
-                    </div>
-                  )}
-                </li>
-              ))}
-            </ul>
-
-            {/* Desktop table (lg+) */}
-            <div className="hidden overflow-x-auto rounded-lg border xl:block">
-              <table className="w-full min-w-[900px] divide-y text-sm">
-                <thead className="bg-muted/50 text-xs uppercase tracking-wide text-muted-foreground">
-                  <tr>
-                    {canManage && (
-                      <th className="w-10 px-3 py-3 text-left">
-                        <Checkbox
-                          checked={
-                            allVisibleSelected
-                              ? true
-                              : someVisibleSelected
-                                ? "indeterminate"
-                                : false
-                          }
-                          onCheckedChange={(v) => toggleAllVisible(v === true)}
-                          aria-label={t("common.selectAll")}
-                        />
-                      </th>
-                    )}
-                    <th className="whitespace-nowrap px-3 py-3 text-left font-medium">
-                      {t("masterData.field.code")}
-                    </th>
-                    <th className="min-w-[220px] px-3 py-3 text-left font-medium">
-                      {t("masterData.field.name")}
-                    </th>
-                    <th className="min-w-[240px] px-3 py-3 text-left font-medium">
-                      {t("masterData.field.description")}
-                    </th>
-                    <th className="whitespace-nowrap px-3 py-3 text-left font-medium">
-                      {t("masterData.field.sortOrder")}
-                    </th>
-                    <th className="whitespace-nowrap px-3 py-3 text-left font-medium">
-                      {t("masterData.field.isActive")}
-                    </th>
-                    {canManage && (
-                      <th className="whitespace-nowrap px-3 py-3 text-right font-medium">
-                        {t("common.actions")}
-                      </th>
-                    )}
-                  </tr>
-                </thead>
-                <tbody className="divide-y">
-                  {filtered.map((o) => (
-                    <tr key={o.id} className="hover:bg-muted/40 transition">
-                      {canManage && (
-                        <td className="px-3 py-3" onClick={(e) => e.stopPropagation()}>
-                          <Checkbox
-                            checked={selectedIds.has(o.id)}
-                            onCheckedChange={(v) => toggleOne(o.id, v === true)}
-                            aria-label={`${t("common.selectItem")} · ${o.name}`}
-                          />
-                        </td>
+                    )
+                  }
+                />
+              ) : (
+                <PageNoMatches onClear={() => setQuery("")} />
+              )}
+            </div>
+          ) : (
+            <>
+              <ul className="divide-y xl:hidden">
+                {filtered.map((o) => (
+                  <li key={o.id} className="flex items-start gap-3 p-4">
+                    {canManage && <div className="pt-0.5">{selectBox(o)}</div>}
+                    <div className="min-w-0 flex-1 space-y-1">
+                      <p className="break-words font-medium">{o.name}</p>
+                      <p className="break-all text-xs text-muted-foreground">
+                        {o.code} · {t("masterData.field.sortOrder")} {o.sortOrder}
+                      </p>
+                      {o.description && (
+                        <p className="break-words text-sm text-muted-foreground">{o.description}</p>
                       )}
-                      <td className="whitespace-nowrap px-3 py-3 font-mono text-xs">{o.code}</td>
-                      <td className="min-w-[220px] px-3 py-3 font-medium">{o.name}</td>
-                      <td className="min-w-[240px] break-words px-3 py-3 text-xs text-muted-foreground">
-                        {o.description ?? "—"}
-                      </td>
-                      <td className="whitespace-nowrap px-3 py-3">{o.sortOrder}</td>
-                      <td className="whitespace-nowrap px-3 py-3">
-                        {o.isActive ? (
-                          <Badge
-                            variant="outline"
-                            className="border-success/30 bg-success-soft text-success-strong"
-                          >
-                            <Check className="mr-1 h-3 w-3" />
-                            {t("common.on")}
-                          </Badge>
-                        ) : (
-                          <Badge
-                            variant="outline"
-                            className="border-border bg-muted/30 text-muted-foreground"
-                          >
-                            <X className="mr-1 h-3 w-3" />
-                            {t("common.off")}
-                          </Badge>
-                        )}
-                      </td>
+                      <div className="pt-1">{statusPill(o)}</div>
+                    </div>
+                    {rowActions(o)}
+                  </li>
+                ))}
+              </ul>
+
+              <div className="hidden overflow-x-auto xl:block">
+                <table className="w-full text-sm">
+                  <thead className="border-b bg-muted/40 text-left text-muted-foreground">
+                    <tr>
                       {canManage && (
-                        <td className="whitespace-nowrap px-3 py-3 text-right">
-                          <div className="inline-flex items-center gap-1">
-                            <Button variant="ghost" size="sm" onClick={() => openEdit(o)}>
-                              <Pencil className="mr-1 h-3.5 w-3.5" /> {t("common.edit")}
-                            </Button>
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              onClick={() => remove(o)}
-                              className="text-destructive hover:text-destructive"
-                            >
-                              <Trash2 className="mr-1 h-3.5 w-3.5" /> {t("common.delete")}
-                            </Button>
-                          </div>
-                        </td>
+                        <th className="w-10 px-4 py-2.5">
+                          <Checkbox
+                            checked={
+                              allVisibleSelected
+                                ? true
+                                : someVisibleSelected
+                                  ? "indeterminate"
+                                  : false
+                            }
+                            onCheckedChange={(v) => toggleAllVisible(v === true)}
+                            aria-label={t("common.selectAll")}
+                          />
+                        </th>
+                      )}
+                      <th className="px-4 py-2.5 font-medium">{t("masterData.field.name")}</th>
+                      <th className="px-4 py-2.5 font-medium">
+                        {t("masterData.field.description")}
+                      </th>
+                      <th className="whitespace-nowrap px-4 py-2.5 text-right font-medium">
+                        {t("masterData.field.sortOrder")}
+                      </th>
+                      <th className="whitespace-nowrap px-4 py-2.5 font-medium">
+                        {t("masterData.field.isActive")}
+                      </th>
+                      {canManage && (
+                        <th className="w-24 px-4 py-2.5">
+                          <span className="sr-only">{t("common.actions")}</span>
+                        </th>
                       )}
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        )}
+                  </thead>
+                  <tbody className="divide-y">
+                    {filtered.map((o) => (
+                      <tr key={o.id} className="hover:bg-muted/40">
+                        {canManage && <td className="px-4 py-3">{selectBox(o)}</td>}
+                        <td className="max-w-md px-4 py-3">
+                          <p className="font-medium">{o.name}</p>
+                          <p className="break-all text-xs text-muted-foreground">{o.code}</p>
+                        </td>
+                        <td className="max-w-md px-4 py-3 text-muted-foreground">
+                          {o.description ?? "—"}
+                        </td>
+                        <td className="px-4 py-3 text-right tabular-nums">{o.sortOrder}</td>
+                        <td className="px-4 py-3">{statusPill(o)}</td>
+                        {canManage && <td className="px-4 py-2">{rowActions(o)}</td>}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </>
+          )}
+        </section>
       </div>
 
       {/* Create / edit dialog */}

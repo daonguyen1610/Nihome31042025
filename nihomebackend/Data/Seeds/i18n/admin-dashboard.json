@@ -758,5 +758,45 @@
     "en": "Counts leads and opportunities created in the period; contracts by signing date. Win rate = won / (won + lost).",
     "zh": "按期间内创建的线索和商机统计；合同按签订日期统计。赢单率 = 赢单 /（赢单 + 输单）。",
     "ja": "期間内に作成されたリードと商談を集計し、契約は締結日で集計します。成約率 = 成約 /（成約 + 失注）。"
+  },
+  {
+    "key": "log.intro",
+    "category": "log",
+    "vi": "Ghi lại ai đã làm gì trong hệ thống, lúc nào và từ đâu. Dùng nhật ký để kiểm tra lại khi có sự cố.",
+    "en": "A record of who did what in the system, when, and from where. Use it to check what happened when something goes wrong.",
+    "zh": "记录谁在系统中做了什么、何时以及从何处操作。出现问题时可用于核查。",
+    "ja": "誰が、いつ、どこからシステムで何をしたかの記録です。問題が起きたときの確認に使います。"
+  },
+  {
+    "key": "log.status.success",
+    "category": "log",
+    "vi": "Thành công",
+    "en": "Succeeded",
+    "zh": "成功",
+    "ja": "成功"
+  },
+  {
+    "key": "log.status.failure",
+    "category": "log",
+    "vi": "Lỗi",
+    "en": "Failed",
+    "zh": "失败",
+    "ja": "失敗"
+  },
+  {
+    "key": "log.status.denied",
+    "category": "log",
+    "vi": "Bị từ chối",
+    "en": "Denied",
+    "zh": "被拒绝",
+    "ja": "拒否"
+  },
+  {
+    "key": "log.beforeDate",
+    "category": "log",
+    "vi": "Xóa nhật ký trước ngày",
+    "en": "Delete logs before",
+    "zh": "删除此日期之前的日志",
+    "ja": "この日付より前のログを削除"
   }
 ]

@@ -1,19 +1,10 @@
 import { useUiError } from "@/hooks/useUiError";
 import { getUiError } from "@/lib/apiError";
 import { FieldScope } from "@/components/ui/field-scope";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
+import { useRequestGuard } from "@/hooks/useRequestGuard";
 import { useSearchParams } from "react-router-dom";
-import {
-  Search,
-  Plus,
-  Pencil,
-  Trash2,
-  Languages as LanguagesIcon,
-  FileText,
-  Check,
-  X,
-  Loader2,
-} from "lucide-react";
+import { Search, Plus, Pencil, Trash2, Loader2 } from "lucide-react";
 import AdminLayout from "@/components/layout/AdminLayout";
 import { TRANSLATIONS_CHANGED_EVENT, useI18n } from "@/lib/i18n";
 import { useConfirm } from "@/components/ui/confirmation";
@@ -24,8 +15,11 @@ import api from "@/lib/api";
 import { extractApiError } from "@/lib/apiError";
 import { toHostRelativeUrl } from "@/lib/url";
 import AdminExportButton from "@/components/admin/AdminExportButton";
+import { ListPanel, PageHeader, PageTabs } from "@/components/admin/ListLayout";
+import { ListPagination } from "@/components/admin/ListPagination";
+import { ListSkeleton, PageEmpty, PageError, PageNoMatches } from "@/components/PageState";
+import { statusToneClass } from "@/pages/admin/construction/constructionStatus";
 import { createCsvFilename, downloadCsv } from "@/lib/exportCsv";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -36,7 +30,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import {
   Dialog,
@@ -265,18 +258,30 @@ const TranslationsPage = () => {
   const { toast } = useToast();
   const { has } = usePermissions();
   const canManageTranslations = has(ADMIN_PERMS.translationsManage);
-  const [searchParams] = useSearchParams();
-
-  const [tab, setTab] = useState<"static" | "entity">(
-    searchParams.get("tab") === "entity" ? "entity" : "static",
-  );
+  const [searchParams, setSearchParams] = useSearchParams();
+  // The tab lives in the address, so Back and refresh return to the same list.
+  const tab: "static" | "entity" = searchParams.get("tab") === "entity" ? "entity" : "static";
+  const setTab = (next: "static" | "entity") =>
+    setSearchParams(
+      (prev) => {
+        const params = new URLSearchParams(prev);
+        if (next === "entity") params.set("tab", "entity");
+        else params.delete("tab");
+        return params;
+      },
+      { replace: true },
+    );
 
   /* ── Static translations state ── */
   const [pairs, setPairs] = useState<TranslationPair[]>([]);
   const [categories, setCategories] = useState<string[]>([]);
   const [filterCat, setFilterCat] = useState("");
+  const [searchInput, setSearchInput] = useState("");
   const [searchQ, setSearchQ] = useState("");
   const [loading, setLoading] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const startPairsRequest = useRequestGuard();
   const [page, setPage] = useState(1);
 
   /* ── Static modal ── */
@@ -296,6 +301,8 @@ const TranslationsPage = () => {
   const [selectedType, setSelectedType] = useState(searchParams.get("type") ?? "");
   const [entityItems, setEntityItems] = useState<EntityItem[]>([]);
   const [entityLoading, setEntityLoading] = useState(false);
+  const [entityError, setEntityError] = useState<string | null>(null);
+  const [typesRevision, setTypesRevision] = useState(0);
   const [entitySearch, setEntitySearch] = useState("");
   const filteredEntityItems = useMemo(() => {
     const query = entitySearch.trim().toLowerCase();
@@ -317,24 +324,32 @@ const TranslationsPage = () => {
   const [entitySaving, setEntitySaving] = useState(false);
 
   /* ─── Fetch static translations ─── */
+  // Search waits for a pause in typing instead of asking the server on every key.
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setSearchQ(searchInput.trim());
+      setPage(1);
+    }, 300);
+    return () => window.clearTimeout(timer);
+  }, [searchInput]);
+
   const fetchPairs = useCallback(async () => {
+    // Only the newest request may change the list, so a slow older reply cannot overwrite it.
+    const isCurrent = startPairsRequest();
     setLoading(true);
+    setLoadError(null);
     try {
       const params: Record<string, string> = {};
       if (filterCat) params.category = filterCat;
       if (searchQ) params.search = searchQ;
       const { data } = await api.get<TranslationPair[]>("/translations/admin", { params });
-      setPairs(data);
+      if (isCurrent()) setPairs(data);
     } catch (error) {
-      toast({
-        title: t("common.error"),
-        description: uiError(error),
-        variant: "destructive",
-      });
+      if (isCurrent()) setLoadError(uiError(error));
     } finally {
-      setLoading(false);
+      if (isCurrent()) setLoading(false);
     }
-  }, [filterCat, searchQ, t, toast, uiError]);
+  }, [filterCat, searchQ, startPairsRequest, uiError]);
 
   const fetchCategories = useCallback(async () => {
     try {
@@ -353,27 +368,33 @@ const TranslationsPage = () => {
   /* ─── Fetch entity types ─── */
   useEffect(() => {
     if (tab !== "entity") return;
-    api.get<EntityTypeInfo[]>("/translations/entity/types").then(({ data }) => {
-      setEntityTypes(data);
-      if (data.length > 0 && !selectedType) setSelectedType(data[0].type);
-    });
-  }, [selectedType, tab]);
+    setEntityError(null);
+    api
+      .get<EntityTypeInfo[]>("/translations/entity/types")
+      .then(({ data }) => {
+        setEntityTypes(data);
+        if (data.length > 0 && !selectedType) setSelectedType(data[0].type);
+      })
+      .catch((error) => setEntityError(uiError(error)));
+  }, [selectedType, tab, typesRevision, uiError]);
 
   /* ─── Fetch entities for selected type ─── */
   const fetchEntities = useCallback(async () => {
     if (!selectedType) return;
     setEntityLoading(true);
+    setEntityError(null);
     try {
       const { data } = await api.get<{ items: EntityItem[] }>(
         `/translations/entity/${selectedType}`,
       );
       setEntityItems(data?.items ?? []);
-    } catch {
+    } catch (error) {
       setEntityItems([]);
+      setEntityError(uiError(error));
     } finally {
       setEntityLoading(false);
     }
-  }, [selectedType]);
+  }, [selectedType, uiError]);
 
   useEffect(() => {
     if (tab === "entity" && selectedType) fetchEntities();
@@ -606,292 +627,266 @@ const TranslationsPage = () => {
   };
 
   /* ─── Pagination ─── */
-  const totalPages = Math.ceil(pairs.length / PAGE_SIZE);
   const paged = pairs.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+  const narrowed = searchInput.trim() !== "" || filterCat !== "";
+  const clearStaticFilters = () => {
+    setSearchInput("");
+    setSearchQ("");
+    setFilterCat("");
+    setPage(1);
+  };
+
+  const rowActions = (p: TranslationPair) =>
+    canManageTranslations && (
+      <div className="flex justify-end gap-1">
+        <Button
+          size="icon"
+          variant="ghost"
+          onClick={() => openEdit(p)}
+          aria-label={`${t("common.edit")} ${p.key}`}
+        >
+          <Pencil className="h-4 w-4" />
+        </Button>
+        <Button
+          size="icon"
+          variant="ghost"
+          className="text-destructive hover:text-destructive"
+          onClick={() => deletePair(p.key)}
+          aria-label={`${t("common.delete")} ${p.key}`}
+        >
+          <Trash2 className="h-4 w-4" />
+        </Button>
+      </div>
+    );
+
+  const entityStatus = (item: EntityItem) =>
+    item.translationCount === item.expectedFields ? (
+      <span className={statusToneClass("success")}>
+        {t("translations.translated")} ({item.translationCount}/{item.expectedFields})
+      </span>
+    ) : item.translationCount > 0 ? (
+      <span className={statusToneClass("info")}>
+        {t("translations.partiallyTranslated")} ({item.translationCount}/{item.expectedFields})
+      </span>
+    ) : (
+      <span className={statusToneClass("warning")}>{t("translations.notTranslated")}</span>
+    );
 
   /* ─── Render ─── */
   return (
     <AdminLayout>
-      <div className="space-y-4">
-        <header>
-          <h1 className="text-2xl font-semibold">{t("nav.translations")}</h1>
-          <p className="mt-1 text-sm text-muted-foreground">{t("translations.subtitle")}</p>
-        </header>
+      <div className="space-y-5">
+        <PageHeader
+          title={t("nav.translations")}
+          count={tab === "static" && !loading && !loadError ? pairs.length : undefined}
+          description={t("translations.subtitle")}
+          actions={
+            tab === "static" && (
+              <>
+                <AdminExportButton
+                  onClick={handleExportStaticTranslations}
+                  disabled={loading || pairs.length === 0}
+                />
+                {canManageTranslations && (
+                  <Button onClick={openAdd}>
+                    <Plus className="mr-1.5 h-4 w-4" /> {t("translations.addKey")}
+                  </Button>
+                )}
+              </>
+            )
+          }
+        />
 
-        <Tabs value={tab} onValueChange={(v) => setTab(v as "static" | "entity")} className="w-fit">
-          <TabsList>
-            <TabsTrigger value="static" className="gap-1.5">
-              <LanguagesIcon className="h-4 w-4" /> {t("translations.tab.ui")}
-            </TabsTrigger>
-            <TabsTrigger value="entity" className="gap-1.5">
-              <FileText className="h-4 w-4" /> {t("translations.tab.entity")}
-            </TabsTrigger>
-          </TabsList>
-        </Tabs>
+        <PageTabs<"static" | "entity">
+          label={t("nav.translations")}
+          value={tab}
+          onChange={setTab}
+          tabs={[
+            { value: "static", label: t("translations.tab.ui") },
+            { value: "entity", label: t("translations.tab.entity") },
+          ]}
+        />
 
         {/* ════════ TAB 1: Static UI Translations ════════ */}
         {tab === "static" && (
-          <div className="space-y-4">
-            {/* Toolbar */}
-            <div className="flex flex-wrap items-center gap-3">
-              <div className="relative min-w-[200px] max-w-md flex-1">
+          <ListPanel
+            search={
+              <div className="relative">
                 <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                 <Input
                   aria-label={t("common.search")}
-                  value={searchQ}
-                  onChange={(e) => {
-                    setSearchQ(e.target.value);
-                    setPage(1);
-                  }}
+                  value={searchInput}
+                  onChange={(e) => setSearchInput(e.target.value)}
                   placeholder={t("translations.searchPlaceholder")}
-                  className="h-9 pl-9"
+                  className="pl-9"
                 />
               </div>
-              <Select
-                value={filterCat || "__all__"}
-                onValueChange={(v) => {
-                  setFilterCat(v === "__all__" ? "" : v);
-                  setPage(1);
-                }}
-              >
-                <SelectTrigger
-                  aria-label={t("translations.field.category")}
-                  className="h-9 w-[200px]"
+            }
+            filterCount={filterCat ? 1 : 0}
+            filtersOpen={filtersOpen}
+            onFiltersOpenChange={setFiltersOpen}
+            onClear={narrowed ? clearStaticFilters : undefined}
+            filters={
+              <div className="space-y-2">
+                <Label htmlFor="translation-category" className="text-xs">
+                  {t("translations.field.category")}
+                </Label>
+                <Select
+                  value={filterCat || "__all__"}
+                  onValueChange={(v) => {
+                    setFilterCat(v === "__all__" ? "" : v);
+                    setPage(1);
+                  }}
                 >
-                  <SelectValue placeholder={t("translations.allCategories")} />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="__all__">{t("translations.allCategories")}</SelectItem>
-                  {categories.map((c) => (
-                    <SelectItem key={c} value={c}>
-                      {c}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              <AdminExportButton
-                onClick={handleExportStaticTranslations}
-                disabled={loading || pairs.length === 0}
-              />
-              {canManageTranslations && (
-                <Button onClick={openAdd}>
-                  <Plus className="mr-1.5 h-4 w-4" /> {t("translations.addKey")}
-                </Button>
-              )}
-            </div>
-
-            {/* Table */}
-            <section className="overflow-hidden rounded-lg border bg-card">
-              {loading ? (
-                <div className="flex items-center justify-center py-16">
-                  <Loader2 className="h-6 w-6 animate-spin text-primary" />
-                </div>
-              ) : paged.length === 0 ? (
-                <div className="px-4 py-12 text-center text-muted-foreground">
-                  {t("translations.empty")}
-                </div>
-              ) : (
-                <>
-                  {/* Mobile / tablet card view (<lg). Table has 7 columns and 4
-                      of them are language values, which do not fit on a phone. */}
-                  <ul className="grid gap-3 p-3 xl:hidden">
-                    {paged.map((p) => (
-                      <li key={p.key} className="rounded-lg border bg-card p-3 shadow-sm">
-                        <div className="flex items-start justify-between gap-2">
-                          <code className="break-all rounded bg-muted px-2 py-0.5 text-xs">
-                            {p.key}
-                          </code>
+                  <SelectTrigger id="translation-category">
+                    <SelectValue placeholder={t("translations.allCategories")} />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="__all__">{t("translations.allCategories")}</SelectItem>
+                    {categories.map((c) => (
+                      <SelectItem key={c} value={c}>
+                        {c}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            }
+            footer={
+              !loading &&
+              !loadError &&
+              pairs.length > PAGE_SIZE && (
+                <ListPagination
+                  page={page}
+                  pageSize={PAGE_SIZE}
+                  total={pairs.length}
+                  onPageChange={setPage}
+                />
+              )
+            }
+          >
+            {loadError ? (
+              <div className="p-3">
+                <PageError message={loadError} onRetry={() => void fetchPairs()} />
+              </div>
+            ) : loading && pairs.length === 0 ? (
+              <div className="p-3">
+                <ListSkeleton />
+              </div>
+            ) : paged.length === 0 ? (
+              <div className="p-3">
+                {narrowed ? (
+                  <PageNoMatches onClear={clearStaticFilters} />
+                ) : (
+                  <PageEmpty message={t("translations.empty")} />
+                )}
+              </div>
+            ) : (
+              <div aria-busy={loading} className={cn(loading && "opacity-60")}>
+                {/* Below xl the four language columns do not fit, so each key is a row of
+                    its own with the languages listed under it. */}
+                <ul className="divide-y xl:hidden">
+                  {paged.map((p) => (
+                    <li key={p.key} className="space-y-2 p-4">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <code className="break-all text-sm font-medium">{p.key}</code>
                           {p.category && (
-                            <Badge
-                              variant="outline"
-                              className="shrink-0 whitespace-normal border-border bg-muted font-medium text-foreground"
-                            >
-                              {p.category}
-                            </Badge>
+                            <p className="text-xs text-muted-foreground">{p.category}</p>
                           )}
                         </div>
-                        <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs">
-                          <dt className="text-muted-foreground">🇻🇳 VI</dt>
-                          <dd className="min-w-0 break-words">{p.vietnameseValue || "—"}</dd>
-                          <dt className="text-muted-foreground">🇺🇸 EN</dt>
-                          <dd className="min-w-0 break-words">{p.translations["en"] ?? "—"}</dd>
-                          <dt className="text-muted-foreground">🇨🇳 ZH</dt>
-                          <dd className="min-w-0 break-words">{p.translations["zh"] ?? "—"}</dd>
-                          <dt className="text-muted-foreground">🇯🇵 JA</dt>
-                          <dd className="min-w-0 break-words">{p.translations["ja"] ?? "—"}</dd>
-                        </dl>
-                        {canManageTranslations && (
-                          <div className="mt-3 flex items-center justify-end gap-1 border-t pt-2">
-                            <Button
-                              size="icon"
-                              variant="ghost"
-                              className="h-8 w-8"
-                              onClick={() => openEdit(p)}
-                              aria-label={t("common.edit")}
-                            >
-                              <Pencil className="h-3.5 w-3.5" />
-                            </Button>
-                            <Button
-                              size="icon"
-                              variant="ghost"
-                              className="h-8 w-8 text-destructive hover:text-destructive"
-                              onClick={() => deletePair(p.key)}
-                              aria-label={t("common.delete")}
-                            >
-                              <Trash2 className="h-3.5 w-3.5" />
-                            </Button>
-                          </div>
-                        )}
-                      </li>
-                    ))}
-                  </ul>
-
-                  {/* Desktop table (lg+) */}
-                  <div className="hidden overflow-x-auto xl:block">
-                    <table className="w-full min-w-[900px] divide-y text-sm">
-                      <thead className="bg-muted/50 text-xs uppercase tracking-wide text-muted-foreground">
-                        <tr>
-                          <th className="px-4 py-3 text-left font-medium">
-                            {t("translations.field.key")}
-                          </th>
-                          {ALL_LANGS.map((lang) => (
-                            <th key={lang} className="px-4 py-3 text-left font-medium">
-                              {LANG_LABELS[lang]}
-                            </th>
-                          ))}
-                          <th className="px-4 py-3 text-left font-medium">
-                            {t("translations.field.category")}
-                          </th>
-                          {canManageTranslations && (
-                            <th className="w-32 px-4 py-3 text-left font-medium">
-                              {t("common.actions")}
-                            </th>
-                          )}
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y">
-                        {paged.map((p) => (
-                          <tr key={p.key} className="hover:bg-muted/40 transition">
-                            <td className="px-4 py-3">
-                              <code className="rounded bg-muted px-2 py-0.5 text-xs">{p.key}</code>
-                            </td>
-                            <td className="max-w-[160px] truncate px-4 py-3 text-xs">
-                              {p.vietnameseValue}
-                            </td>
-                            <td className="max-w-[160px] truncate px-4 py-3 text-xs">
-                              {p.translations["en"] ?? "—"}
-                            </td>
-                            <td className="max-w-[160px] truncate px-4 py-3 text-xs">
-                              {p.translations["zh"] ?? "—"}
-                            </td>
-                            <td className="max-w-[160px] truncate px-4 py-3 text-xs">
-                              {p.translations["ja"] ?? "—"}
-                            </td>
-                            <td className="px-4 py-3">
-                              {p.category && (
-                                <Badge
-                                  variant="outline"
-                                  className="border-border bg-muted font-medium text-foreground"
-                                >
-                                  {p.category}
-                                </Badge>
-                              )}
-                            </td>
-                            {canManageTranslations && (
-                              <td className="px-4 py-3">
-                                <div className="flex gap-1">
-                                  <Button
-                                    size="icon"
-                                    variant="ghost"
-                                    className="h-8 w-8"
-                                    onClick={() => openEdit(p)}
-                                    aria-label={t("common.edit")}
-                                  >
-                                    <Pencil className="h-3.5 w-3.5" />
-                                  </Button>
-                                  <Button
-                                    size="icon"
-                                    variant="ghost"
-                                    className="h-8 w-8 text-destructive hover:text-destructive"
-                                    onClick={() => deletePair(p.key)}
-                                    aria-label={t("common.delete")}
-                                  >
-                                    <Trash2 className="h-3.5 w-3.5" />
-                                  </Button>
-                                </div>
-                              </td>
-                            )}
-                          </tr>
+                        {rowActions(p)}
+                      </div>
+                      <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
+                        {ALL_LANGS.map((lang) => (
+                          <Fragment key={lang}>
+                            <dt className="text-muted-foreground">{LANG_LABELS[lang]}</dt>
+                            <dd className="min-w-0 break-words">
+                              {(lang === "vi" ? p.vietnameseValue : p.translations[lang]) || "—"}
+                            </dd>
+                          </Fragment>
                         ))}
-                      </tbody>
-                    </table>
-                  </div>
-                </>
-              )}
+                      </dl>
+                    </li>
+                  ))}
+                </ul>
 
-              {/* Pagination */}
-              {totalPages > 1 && (
-                <div className="flex flex-wrap items-center justify-between gap-3 border-t px-4 py-3">
-                  <span className="text-xs text-muted-foreground">
-                    {t("translations.pageInfo")
-                      .replace("{count}", String(pairs.length))
-                      .replace("{page}", String(page))
-                      .replace("{total}", String(totalPages))}
-                  </span>
-                  <div className="flex flex-wrap items-center gap-1">
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      disabled={page <= 1}
-                      onClick={() => setPage(page - 1)}
-                    >
-                      {t("common.pagination.prev")}
-                    </Button>
-                    {Array.from(
-                      { length: Math.min(totalPages, 3) },
-                      (_, i) => Math.max(1, Math.min(page - 1, totalPages - 2)) + i,
-                    ).map((p) => (
-                      <Button
-                        key={p}
-                        size="sm"
-                        aria-current={p === page ? "page" : undefined}
-                        variant={p === page ? "default" : "ghost"}
-                        className="h-8 w-8 p-0"
-                        onClick={() => setPage(p)}
-                      >
-                        {p}
-                      </Button>
-                    ))}
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      disabled={page >= totalPages}
-                      onClick={() => setPage(page + 1)}
-                    >
-                      {t("common.pagination.next")}
-                    </Button>
-                  </div>
+                <div className="hidden overflow-x-auto xl:block">
+                  <table className="w-full text-sm">
+                    <thead className="border-b bg-muted/40 text-left text-muted-foreground">
+                      <tr>
+                        <th className="px-4 py-2.5 font-medium">{t("translations.field.key")}</th>
+                        {ALL_LANGS.map((lang) => (
+                          <th key={lang} className="px-4 py-2.5 font-medium">
+                            {LANG_LABELS[lang]}
+                          </th>
+                        ))}
+                        {canManageTranslations && (
+                          <th className="w-24 px-4 py-2.5">
+                            <span className="sr-only">{t("common.actions")}</span>
+                          </th>
+                        )}
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y">
+                      {paged.map((p) => (
+                        <tr key={p.key} className="align-top hover:bg-muted/40">
+                          <td className="px-4 py-3">
+                            <code className="break-all font-medium">{p.key}</code>
+                            {p.category && (
+                              <p className="text-xs text-muted-foreground">{p.category}</p>
+                            )}
+                          </td>
+                          {ALL_LANGS.map((lang) => {
+                            const value = lang === "vi" ? p.vietnameseValue : p.translations[lang];
+                            return (
+                              <td
+                                key={lang}
+                                className={cn(
+                                  "max-w-56 px-4 py-3",
+                                  !value && "text-muted-foreground",
+                                )}
+                              >
+                                <span className="line-clamp-2 break-words" title={value}>
+                                  {value || "—"}
+                                </span>
+                              </td>
+                            );
+                          })}
+                          {canManageTranslations && <td className="px-4 py-2">{rowActions(p)}</td>}
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
                 </div>
-              )}
-            </section>
-          </div>
+              </div>
+            )}
+          </ListPanel>
         )}
 
         {/* ════════ TAB 2: Entity (Content) Translations ════════ */}
         {tab === "entity" && (
-          <div className="space-y-4">
-            <div className="flex flex-wrap items-center gap-3">
+          <section className="overflow-hidden rounded-lg border bg-card">
+            <div className="flex flex-wrap items-center gap-2 border-b p-3">
               <Label htmlFor="content-translation-type" className="text-sm">
-                {t("translations.contentType")}:
+                {t("translations.contentType")}
               </Label>
               <Select
                 value={selectedType}
                 onValueChange={(value) => {
                   setSelectedType(value);
                   setEntitySearch("");
+                  setSearchParams(
+                    (prev) => {
+                      const params = new URLSearchParams(prev);
+                      params.set("type", value);
+                      return params;
+                    },
+                    { replace: true },
+                  );
                 }}
               >
-                <SelectTrigger id="content-translation-type" className="h-9 w-[220px]">
+                <SelectTrigger id="content-translation-type" className="w-full sm:w-60">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -902,78 +897,78 @@ const TranslationsPage = () => {
                   ))}
                 </SelectContent>
               </Select>
-              <div className="relative min-w-[200px] flex-1 sm:max-w-xs">
+              <div className="relative min-w-0 flex-1 basis-56 sm:max-w-xs">
                 <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                 <Input
                   value={entitySearch}
                   onChange={(event) => setEntitySearch(event.target.value)}
                   placeholder={t("common.search")}
-                  className="h-9 pl-9"
+                  className="pl-9"
                   aria-label={t("common.search")}
                 />
               </div>
             </div>
 
-            {entityLoading ? (
-              <div className="flex items-center justify-center py-16">
-                <Loader2 className="h-6 w-6 animate-spin text-primary" />
+            {entityError ? (
+              <div className="p-3">
+                <PageError
+                  message={entityError}
+                  onRetry={() =>
+                    // Without a content type the list of types itself failed to load.
+                    selectedType ? void fetchEntities() : setTypesRevision((n) => n + 1)
+                  }
+                />
+              </div>
+            ) : entityLoading ? (
+              <div className="p-3">
+                <ListSkeleton />
               </div>
             ) : filteredEntityItems.length === 0 ? (
-              <div className="rounded-lg border border-dashed p-10 text-center text-sm text-muted-foreground">
-                {entityItems.length === 0 ? t("translations.entityEmpty") : t("common.noResults")}
+              <div className="p-3">
+                {entityItems.length === 0 ? (
+                  <PageEmpty message={t("translations.entityEmpty")} />
+                ) : (
+                  <PageNoMatches onClear={() => setEntitySearch("")} />
+                )}
               </div>
             ) : (
-              <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+              <ul className="divide-y">
                 {filteredEntityItems.map((item) => (
-                  <div key={item.id} className="flex flex-col gap-3 rounded-lg border bg-card p-5">
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="min-w-0">
-                        <h3 className="truncate text-sm font-semibold">{item.title}</h3>
-                        {item.description && (
-                          <p className="mt-0.5 truncate text-xs text-muted-foreground">
-                            {item.description}
-                          </p>
-                        )}
+                  <li
+                    key={item.id}
+                    className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between"
+                  >
+                    <div className="min-w-0 space-y-1">
+                      <div className="flex flex-wrap items-baseline gap-x-2">
+                        <h3 className="font-medium">{item.title}</h3>
+                        <span className="text-xs tabular-nums text-muted-foreground">
+                          #{item.id}
+                        </span>
                       </div>
-                      <span className="shrink-0 font-mono text-xs text-muted-foreground">
-                        #{item.id}
-                      </span>
-                    </div>
-                    <div className="flex items-center justify-between">
-                      {item.translationCount === item.expectedFields ? (
-                        <Badge
-                          variant="outline"
-                          className="gap-1 border-success/30 bg-success-soft font-medium text-success-strong"
-                        >
-                          <Check className="h-3 w-3" /> {t("translations.translated")} (
-                          {item.translationCount}/{item.expectedFields})
-                        </Badge>
-                      ) : item.translationCount > 0 ? (
-                        <Badge
-                          variant="outline"
-                          className="gap-1 border-info/30 bg-info-soft font-medium text-info-strong"
-                        >
-                          <Check className="h-3 w-3" /> {t("translations.partiallyTranslated")} (
-                          {item.translationCount}/{item.expectedFields})
-                        </Badge>
-                      ) : (
-                        <Badge
-                          variant="outline"
-                          className="gap-1 border-warning/40 bg-warning-soft font-medium text-warning-strong"
-                        >
-                          <X className="h-3 w-3" /> {t("translations.notTranslated")}
-                        </Badge>
+                      {item.description && (
+                        <p className="line-clamp-1 text-sm text-muted-foreground">
+                          {item.description}
+                        </p>
                       )}
-                      <Button size="sm" onClick={() => openEntityTranslate(item)}>
-                        <Pencil className="mr-1.5 h-3 w-3" />
-                        {canManageTranslations ? t("translations.translate") : t("common.view")}
+                    </div>
+                    <div className="flex shrink-0 flex-wrap items-center gap-3">
+                      {entityStatus(item)}
+                      <Button size="sm" variant="outline" onClick={() => openEntityTranslate(item)}>
+                        {canManageTranslations ? (
+                          <>
+                            <Pencil className="mr-1.5 h-3.5 w-3.5" />
+                            {t("translations.translate")}
+                          </>
+                        ) : (
+                          t("common.view")
+                        )}
                       </Button>
                     </div>
-                  </div>
+                  </li>
                 ))}
-              </div>
+              </ul>
             )}
-          </div>
+          </section>
         )}
       </div>
 

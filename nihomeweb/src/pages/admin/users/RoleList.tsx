@@ -8,8 +8,6 @@ import { useParams, useSearchParams } from "react-router-dom";
 import {
   ChevronDown,
   FolderTree,
-  GitCompareArrows,
-  ListChecks,
   Pencil,
   Plus,
   Search,
@@ -22,6 +20,7 @@ import RoleGroupPermissionsDialog from "./RoleGroupPermissionsDialog";
 import RoleGroupEditorDialog from "./RoleGroupEditorDialog";
 import { COPY_PENDING, PermissionSetSourcePicker } from "./PermissionSetSourcePicker";
 import { DeletionImpactDialog } from "@/components/admin/DeletionImpactDialog";
+import { PageHeader, PageTabs } from "@/components/admin/ListLayout";
 import AdminLayout from "@/components/layout/AdminLayout";
 import { Can } from "@/components/auth/Can";
 import { InlineWarning, PageError, PageLoading } from "@/components/PageState";
@@ -75,6 +74,7 @@ const PERM_MANAGE = "rbac.roles.manage";
 const ROLE_CODE_RE = /^[A-Z][A-Z0-9_]{1,49}$/;
 
 type RoleSet = PermissionSet<RoleResponse, RoleGroupResponse>;
+type ViewMode = "editor" | "groups" | "matrix";
 
 // useQueries returns a new result array on each render. Only combine its
 // data, so structural sharing keeps the draft-sync dependency stable.
@@ -334,7 +334,21 @@ export default function RoleList() {
   const [permSearch, setPermSearch] = useState("");
   const [moduleFilter, setModuleFilter] = useState<string>("");
   const [roleSearch, setRoleSearch] = useState("");
-  const [viewMode, setViewMode] = useState<"editor" | "groups" | "matrix">("editor");
+  const [searchParams, setSearchParams] = useSearchParams();
+  // The view lives in the address, so Back and refresh return to it.
+  const viewParam = searchParams.get("view");
+  const viewMode: ViewMode =
+    viewParam === "groups" || viewParam === "matrix" ? viewParam : "editor";
+  const setViewMode = (next: ViewMode) =>
+    setSearchParams(
+      (prev) => {
+        const params = new URLSearchParams(prev);
+        if (next === "editor") params.delete("view");
+        else params.set("view", next);
+        return params;
+      },
+      { replace: true },
+    );
   const [selectedSetKey, setSelectedSetKey] = useState<string | null>(null);
   const [hiddenSetKeys, setHiddenSetKeys] = useState<Set<string>>(new Set());
 
@@ -342,7 +356,6 @@ export default function RoleList() {
   // ?department=CODE for a department set. Open that set in the editor;
   // otherwise start with the first editable business role.
   const { id: routeRoleId } = useParams();
-  const [searchParams] = useSearchParams();
   const routeDepartment = searchParams.get("department");
   // The link wins once per route change; afterwards Admin may pick other sets.
   const appliedRouteRef = useRef<string | null>(null);
@@ -502,29 +515,29 @@ export default function RoleList() {
   return (
     <AdminLayout>
       <div className="space-y-4">
-        <header className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <h1 className="text-2xl font-semibold">{t("adminRbac.title")}</h1>
-            <p className="text-xs italic text-muted-foreground">{t("adminRbac.description")}</p>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            <Button
-              variant="outline"
-              onClick={() => void exportMatrix()}
-              disabled={exporting}
-              data-testid="rbac-export-matrix"
-            >
-              <Download className="mr-1.5 h-4 w-4" />
-              {t("adminRbac.exportMatrix")}
-            </Button>
-            <Can permission={PERM_MANAGE}>
-              <Button onClick={() => setCreateOpen(true)} data-testid="rbac-create-role">
-                <Plus className="mr-1.5 h-4 w-4" />
-                {t("adminRbac.createRole")}
+        <PageHeader
+          title={t("adminRbac.title")}
+          description={t("adminRbac.description")}
+          actions={
+            <>
+              <Button
+                variant="outline"
+                onClick={() => void exportMatrix()}
+                disabled={exporting}
+                data-testid="rbac-export-matrix"
+              >
+                <Download className="mr-1.5 h-4 w-4" />
+                {t("adminRbac.exportMatrix")}
               </Button>
-            </Can>
-          </div>
-        </header>
+              <Can permission={PERM_MANAGE}>
+                <Button onClick={() => setCreateOpen(true)} data-testid="rbac-create-role">
+                  <Plus className="mr-1.5 h-4 w-4" />
+                  {t("adminRbac.createRole")}
+                </Button>
+              </Can>
+            </>
+          }
+        />
 
         {loading ? (
           <PageLoading />
@@ -539,60 +552,35 @@ export default function RoleList() {
           />
         ) : (
           <>
-            <div className="flex w-full flex-col gap-2 rounded-xl border bg-card p-1 sm:w-fit sm:flex-row">
-              <button
-                type="button"
-                className={cn(
-                  "flex min-h-10 items-center justify-center gap-2 rounded-lg px-4 text-sm font-medium transition-colors",
-                  viewMode === "groups"
-                    ? "bg-primary text-primary-foreground shadow-sm"
-                    : "text-muted-foreground hover:bg-muted",
-                )}
-                aria-pressed={viewMode === "groups"}
-                onClick={() => setViewMode("groups")}
-                data-testid="rbac-view-groups"
-              >
-                <FolderTree className="h-4 w-4" />
-                {t("adminRbac.view.groups")}
-              </button>
-              <button
-                type="button"
-                className={cn(
-                  "flex min-h-10 items-center justify-center gap-2 rounded-lg px-4 text-sm font-medium transition-colors",
-                  viewMode === "editor"
-                    ? "bg-primary text-primary-foreground shadow-sm"
-                    : "text-muted-foreground hover:bg-muted",
-                )}
-                aria-pressed={viewMode === "editor"}
-                onClick={() => setViewMode("editor")}
-                data-testid="rbac-view-editor"
-              >
-                <ListChecks className="h-4 w-4" />
-                {t("adminRbac.view.editor")}
-              </button>
-              <button
-                type="button"
-                className={cn(
-                  "flex min-h-10 items-center justify-center gap-2 rounded-lg px-4 text-sm font-medium transition-colors",
-                  viewMode === "matrix"
-                    ? "bg-primary text-primary-foreground shadow-sm"
-                    : "text-muted-foreground hover:bg-muted",
-                )}
-                aria-pressed={viewMode === "matrix"}
-                onClick={() => setViewMode("matrix")}
-                data-testid="rbac-view-matrix"
-              >
-                <GitCompareArrows className="h-4 w-4" />
-                {t("adminRbac.view.matrix")}
-              </button>
-            </div>
+            <PageTabs<ViewMode>
+              label={t("adminRbac.title")}
+              value={viewMode}
+              onChange={setViewMode}
+              tabs={[
+                {
+                  value: "groups",
+                  label: t("adminRbac.view.groups"),
+                  testId: "rbac-view-groups",
+                },
+                {
+                  value: "editor",
+                  label: t("adminRbac.view.editor"),
+                  testId: "rbac-view-editor",
+                },
+                {
+                  value: "matrix",
+                  label: t("adminRbac.view.matrix"),
+                  testId: "rbac-view-matrix",
+                },
+              ]}
+            />
 
             {viewMode === "editor" && (
               <div
                 className="grid min-w-0 gap-4 lg:grid-cols-[300px_minmax(0,1fr)]"
                 data-testid="rbac-role-editor"
               >
-                <aside className="overflow-hidden rounded-xl border bg-card lg:sticky lg:top-4 lg:max-h-[calc(100vh-8rem)]">
+                <aside className="overflow-hidden rounded-xl border bg-card lg:sticky lg:top-20 lg:max-h-[calc(100vh-8rem)]">
                   <div className="border-b p-3">
                     <div className="mb-2 flex items-center justify-between gap-2">
                       <h2 className="text-sm font-semibold">{t("adminRbac.rolesTitle")}</h2>
@@ -620,7 +608,7 @@ export default function RoleList() {
                     ) : (
                       setsByGroup.map((section) => (
                         <section key={section.key} className="space-y-1">
-                          <div className="flex items-center justify-between px-2 pb-1 pt-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                          <div className="flex items-center justify-between px-2 pb-1 pt-3 text-xs font-semibold text-muted-foreground">
                             <span>{section.label}</span>
                             <span>{section.sets.length}</span>
                           </div>
@@ -634,7 +622,7 @@ export default function RoleList() {
                                 className={cn(
                                   "w-full rounded-lg border px-3 py-3 text-left transition-colors",
                                   selected
-                                    ? "border-primary/40 bg-primary/10 shadow-sm"
+                                    ? "border-primary/40 bg-primary/10"
                                     : "border-transparent hover:border-border hover:bg-muted/60",
                                 )}
                                 onClick={() => setSelectedSetKey(set.key)}
@@ -681,7 +669,7 @@ export default function RoleList() {
 
                 {selectedRole && selectedSetInfo && (
                   <section className="min-w-0 space-y-4">
-                    <div className="rounded-xl border bg-card p-4 shadow-sm sm:p-5">
+                    <div className="rounded-lg border bg-card p-4 sm:p-5">
                       <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
                         <div className="min-w-0">
                           <div className="flex flex-wrap items-center gap-2">
@@ -965,7 +953,7 @@ export default function RoleList() {
                 className="grid min-w-0 gap-4 lg:grid-cols-[300px_minmax(0,1fr)]"
                 data-testid="rbac-groups-editor"
               >
-                <aside className="overflow-hidden rounded-xl border bg-card lg:sticky lg:top-4 lg:self-start">
+                <aside className="overflow-hidden rounded-xl border bg-card lg:sticky lg:top-20 lg:self-start">
                   <div className="border-b p-4">
                     <div className="flex items-center justify-between gap-2">
                       <h2 className="font-semibold">{t("adminRbac.groups.title")}</h2>
@@ -997,7 +985,7 @@ export default function RoleList() {
                         className={cn(
                           "w-full rounded-lg border px-3 py-3 text-left transition-colors",
                           selectedGroup?.id === group.id
-                            ? "border-primary/40 bg-primary/10 shadow-sm"
+                            ? "border-primary/40 bg-primary/10"
                             : "border-transparent hover:border-border hover:bg-muted/60",
                         )}
                         onClick={() => setSelectedGroupId(group.id)}
@@ -1015,7 +1003,7 @@ export default function RoleList() {
 
                 {selectedGroup && (
                   <section className="min-w-0 space-y-4">
-                    <div className="rounded-xl border bg-card p-4 shadow-sm sm:p-5">
+                    <div className="rounded-lg border bg-card p-4 sm:p-5">
                       <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
                         <div>
                           <div className="flex items-center gap-3">
@@ -1214,7 +1202,7 @@ export default function RoleList() {
                 stick: a page-level scroll would carry it away. */}
                 <div className="hidden max-h-[calc(100vh-22rem)] overflow-auto rounded-lg border lg:block">
                   <table className="w-full text-sm">
-                    <thead className="bg-muted/50 text-xs uppercase tracking-wide text-muted-foreground">
+                    <thead className="bg-muted/50 text-xs text-muted-foreground">
                       <tr>
                         <th className="sticky left-0 top-0 z-30 min-w-[260px] bg-muted px-4 py-3 text-left font-medium">
                           {t("adminRbac.permissionColumn")}
@@ -1335,7 +1323,7 @@ export default function RoleList() {
                     return (
                       <article
                         key={permSet.key}
-                        className="rounded-lg border bg-card shadow-sm"
+                        className="rounded-lg border bg-card"
                         data-testid={`rbac-card-${setCode(permSet)}`}
                         data-role-id={role.id}
                       >

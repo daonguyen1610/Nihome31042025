@@ -31,7 +31,7 @@ test("activity log page renders shell + retention card for SUPER_ADMIN", async (
   expect(res?.status(), "page responds 2xx").toBeLessThan(400);
 
   // Heading + table shell are part of every render path (loading / empty / data).
-  await expect(page.getByTestId("audit-log-title")).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible({ timeout: 15_000 });
   await expect(page.getByTestId("audit-log-filter-card")).toBeVisible();
   await expect(page.getByTestId("audit-log-table")).toBeVisible();
 
@@ -49,7 +49,7 @@ test("activity log page hides retention card for ADMIN (non super)", async ({
   const res = await page.goto("/admin/activity-log");
   expect(res?.status(), "page responds 2xx").toBeLessThan(400);
 
-  await expect(page.getByTestId("audit-log-title")).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible({ timeout: 15_000 });
   await expect(page.getByTestId("audit-log-table")).toBeVisible();
   // Retention config is SUPER_ADMIN-only — must not render for ADMIN.
   await expect(page.getByTestId("audit-log-retention-card")).toHaveCount(0);

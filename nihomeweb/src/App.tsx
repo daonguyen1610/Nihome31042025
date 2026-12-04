@@ -105,7 +105,6 @@ const AdminServices = lazyWithReload(() => import("./pages/admin/Services.tsx"))
 const AdminLogosManager = lazyWithReload(() => import("./pages/admin/LogosManager.tsx"));
 const AboutContent = lazyWithReload(() => import("./pages/admin/AboutContent.tsx"));
 const ProcessList = lazyWithReload(() => import("./pages/admin/ProcessList.tsx"));
-const LanguagesPage = lazyWithReload(() => import("./pages/admin/settings/Languages.tsx"));
 const TranslationsPage = lazyWithReload(() => import("./pages/admin/settings/Translations.tsx"));
 const MasterDataPage = lazyWithReload(() => import("./pages/admin/MasterData.tsx"));
 const WorkflowsPage = lazyWithReload(() => import("./pages/admin/Workflows.tsx"));
@@ -781,7 +780,10 @@ const App = () => (
                         <Route path="/admin/settings" element={<SettingsCenter />} />
                       </Route>
                       <Route element={<RequirePermission code={ADMIN_PERMS.translations} />}>
-                        <Route path="/admin/languages" element={<LanguagesPage />} />
+                        <Route
+                          path="/admin/languages"
+                          element={<Navigate to="/admin/translations" replace />}
+                        />
                         <Route path="/admin/translations" element={<TranslationsPage />} />
                       </Route>
                       <Route element={<RequirePermission code={ADMIN_PERMS.masterData} />}>

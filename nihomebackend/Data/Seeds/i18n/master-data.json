@@ -1638,5 +1638,21 @@
     "en": "Source data entered wrongly",
     "zh": "源数据录入错误",
     "ja": "元データの入力誤り"
+  },
+  {
+    "key": "masterData.intro",
+    "category": "masterData",
+    "vi": "Các danh sách lựa chọn dùng chung trong hệ thống, như ngành nghề hay nguồn khách hàng. Chọn một danh mục để xem và sửa các lựa chọn của nó.",
+    "en": "Shared lists of choices used across the system, such as business sectors or lead sources. Pick a category to see and edit its choices.",
+    "zh": "系统中共用的选项列表，例如行业或客户来源。选择一个类别即可查看和编辑其选项。",
+    "ja": "業種や顧客の流入元など、システム全体で共通の選択肢リストです。カテゴリを選ぶと、その選択肢を表示・編集できます。"
+  },
+  {
+    "key": "masterData.activeCount",
+    "category": "masterData",
+    "vi": "{active}/{total} đang dùng",
+    "en": "{active} of {total} in use",
+    "zh": "{total} 项中 {active} 项在用",
+    "ja": "{total} 件中 {active} 件を使用中"
   }
 ]

@@ -83,10 +83,11 @@ export default function DaysSetting({ sectionKey, icon, textKey, inputId, load, 
         <PageLoading />
       ) : (
         <div className="max-w-2xl space-y-4">
-          <div className="max-w-40 space-y-1.5">
+          <div className="space-y-1.5">
             <Label htmlFor={inputId}>{t(`${textKey}.label`)}</Label>
             <MoneyInput
               id={inputId}
+              className="max-w-40"
               value={days}
               aria-describedby={settingsSectionDescriptionId(sectionKey)}
               disabled={busy || !canManage}

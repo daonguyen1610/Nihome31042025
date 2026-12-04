@@ -11,6 +11,7 @@ import {
   Loader2,
   RefreshCw,
   Save,
+  Search,
   Trash2,
 } from "lucide-react";
 import AdminLayout from "@/components/layout/AdminLayout";
@@ -19,7 +20,6 @@ import { toast } from "sonner";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useBulkSelection } from "@/hooks/useBulkSelection";
 import { BulkActionBar } from "@/components/admin/BulkActionBar";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
@@ -27,6 +27,10 @@ import { Label } from "@/components/ui/label";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { adminApi, type AuditLogItem, type AuditLogPage } from "@/services/adminApi";
 import { cn } from "@/lib/utils";
+import { useUiError } from "@/hooks/useUiError";
+import { ListPanel, ListTabs, PageHeader } from "@/components/admin/ListLayout";
+import { ListSkeleton, PageEmpty, PageError, PageNoMatches } from "@/components/PageState";
+import { statusToneClass, type StatusTone } from "@/pages/admin/construction/constructionStatus";
 import { formatDateTime as formatDateTimeInZone } from "@/lib/displaySettings";
 
 type RetentionUnit = "minutes" | "hours" | "days";
@@ -55,23 +59,25 @@ const formatDate = (iso: string) => {
   }
 };
 
-const statusStyles: Record<string, string> = {
-  success: "border-success/30 bg-success-soft text-success-strong",
-  failure: "border-destructive/20 bg-destructive/10 text-destructive",
-  denied: "border-warning/40 bg-warning-soft text-warning-strong",
+/** Problems first after "All": failures and refusals are what someone opens this page for. */
+const STATUS_VIEWS = ["", "failure", "denied", "success"] as const;
+type StatusView = (typeof STATUS_VIEWS)[number];
+
+const STATUS_TONE: Record<string, StatusTone> = {
+  success: "success",
+  failure: "danger",
+  denied: "warning",
 };
 
-const StatusBadge = ({ status }: { status: string }) => (
-  <Badge
-    variant="outline"
-    className={cn(
-      "text-xs font-medium uppercase tracking-wide",
-      statusStyles[status] ?? "border-border bg-muted/30 text-foreground",
-    )}
-  >
-    {status}
-  </Badge>
-);
+const StatusPill = ({ status }: { status: string }) => {
+  const { t } = useI18n();
+  const known = status in STATUS_TONE;
+  return (
+    <span className={statusToneClass(STATUS_TONE[status] ?? "muted")}>
+      {known ? t(`log.status.${status}`) : status}
+    </span>
+  );
+};
 
 const prettyJson = (raw: string | null) => {
   if (!raw) return null;
@@ -84,9 +90,7 @@ const prettyJson = (raw: string | null) => {
 
 const Field = ({ label, value, mono }: { label: string; value: string; mono?: boolean }) => (
   <div>
-    <div className="mb-0.5 text-xs font-medium uppercase tracking-wide text-muted-foreground">
-      {label}
-    </div>
+    <div className="mb-0.5 text-xs font-medium text-muted-foreground">{label}</div>
     <div className={mono ? "break-all font-mono text-xs" : "text-xs"}>{value}</div>
   </div>
 );
@@ -99,7 +103,7 @@ const FilterField = ({ label, children }: { label: string; children: React.React
 );
 
 const selectClasses =
-  "flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring";
+  "flex h-10 w-full rounded-md border border-input bg-background px-3 py-1 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
 const DetailDrawer = ({ item, onClose }: { item: AuditLogItem | null; onClose: () => void }) => {
   const { t } = useI18n();
@@ -120,7 +124,12 @@ const DetailDrawer = ({ item, onClose }: { item: AuditLogItem | null; onClose: (
         <div className="mt-5 grid grid-cols-2 gap-3 text-xs">
           <Field label={t("log.createdOn")} value={formatDate(item.createdAt)} />
           <Field label={t("log.action")} value={item.action} mono />
-          <Field label={t("log.detail.status")} value={item.status} />
+          <div>
+            <div className="mb-0.5 text-xs font-medium text-muted-foreground">
+              {t("log.detail.status")}
+            </div>
+            <StatusPill status={item.status} />
+          </div>
           <Field label={t("log.detail.failureReason")} value={item.failureReason ?? "—"} />
           <Field label={t("log.detail.resourceType")} value={item.resourceType} />
           <Field label={t("log.detail.resourceId")} value={item.resourceId ?? "—"} mono />
@@ -159,6 +168,7 @@ const DetailDrawer = ({ item, onClose }: { item: AuditLogItem | null; onClose: (
 const ActivityLog = () => {
   const confirmAction = useConfirm();
   const { t } = useI18n();
+  const uiError = useUiError();
   const { has: hasPermission } = usePermissions();
   const canManageAudit = hasPermission("system.audit.manage");
 
@@ -177,6 +187,9 @@ const ActivityLog = () => {
 
   const [data, setData] = useState<AuditLogPage | null>(null);
   const [loading, setLoading] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [clearBefore, setClearBefore] = useState("");
   const [selected, setSelected] = useState<AuditLogItem | null>(null);
 
   const [retentionMinutes, setRetentionMinutes] = useState<number>(43200);
@@ -188,6 +201,7 @@ const ActivityLog = () => {
   const fetchLogs = useCallback(async () => {
     const isCurrent = startListRequest();
     setLoading(true);
+    setLoadError(null);
     try {
       const res = await adminApi.listAuditLogs({
         page,
@@ -204,9 +218,9 @@ const ActivityLog = () => {
       });
       if (!isCurrent()) return;
       setData(res.data);
-    } catch {
+    } catch (error) {
       if (!isCurrent()) return;
-      toast.error(t("form.error"));
+      setLoadError(uiError(error));
     } finally {
       if (isCurrent()) setLoading(false);
     }
@@ -222,7 +236,7 @@ const ActivityLog = () => {
     resourceType,
     correlationId,
     settledSearch,
-    t,
+    uiError,
     startListRequest,
   ]);
 
@@ -313,14 +327,10 @@ const ActivityLog = () => {
   ]);
 
   const onClearBefore = async () => {
-    if (!canManageAudit) return;
-    if (!from) {
-      toast.error(t("log.selectBefore"));
-      return;
-    }
+    if (!canManageAudit || !clearBefore) return;
     if (!(await confirmAction(t("log.confirmClearBefore")))) return;
     try {
-      const res = await adminApi.deleteAuditLogRange({ before: from });
+      const res = await adminApi.deleteAuditLogRange({ before: clearBefore });
       toast.success(`${t("form.deleted")} (${res.data.deleted})`);
       fetchLogs();
     } catch {
@@ -349,24 +359,43 @@ const ActivityLog = () => {
     return `${value} ${t(`log.unit.${unit}`)}`;
   }, [retentionMinutes, t]);
 
+  const filterCount = [from, to, actionFilter, actorPhone, ip, resourceType, correlationId].filter(
+    Boolean,
+  ).length;
+  const narrowed = filterCount > 0 || search.trim() !== "" || statusFilter !== "";
+  const colSpan = canManageAudit ? 7 : 6;
+
+  const actorCell = (l: AuditLogItem) =>
+    l.actorPhone ? (
+      <>
+        <span className="font-medium">{l.actorPhone}</span>
+        {l.actorRole && <span className="text-muted-foreground"> · {l.actorRole}</span>}
+      </>
+    ) : (
+      <span className="text-muted-foreground">{l.actorType}</span>
+    );
+
+  const textFilter = (label: string, value: string, set: (v: string) => void, hint?: string) => (
+    <FilterField label={label}>
+      <Input
+        value={value}
+        onChange={(e) => {
+          set(e.target.value);
+          setPage(1);
+        }}
+        placeholder={hint}
+      />
+    </FilterField>
+  );
+
   return (
     <AdminLayout>
-      <div className="space-y-4">
-        <header className="flex flex-wrap items-center justify-between gap-4">
-          <div>
-            <h1 data-testid="audit-log-title" className="text-2xl font-semibold">
-              {t("log.title")}
-            </h1>
-            <p className="mt-1 text-sm text-muted-foreground">
-              {total === 0
-                ? `0 ${t("log.entries")}`
-                : `${showingFrom}–${showingTo} / ${total} ${t("log.entries")}`}
-              {" · "}
-              {t("log.currentRetention")}:{" "}
-              <span className="font-medium text-foreground">{retentionLabel}</span>
-            </p>
-          </div>
-          <div className="flex items-center gap-2">
+      <div className="space-y-5">
+        <PageHeader
+          title={t("log.title")}
+          count={data ? total : undefined}
+          description={`${t("log.intro")} ${t("log.currentRetention")}: ${retentionLabel}.`}
+          actions={
             <Button variant="outline" onClick={onRefresh} disabled={loading}>
               {loading ? (
                 <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />
@@ -375,28 +404,366 @@ const ActivityLog = () => {
               )}
               {t("common.refresh")}
             </Button>
-            {canManageAudit && (
-              <Button variant="destructiveOutline" onClick={onClearBefore}>
-                <Eraser className="mr-1.5 h-4 w-4" /> {t("log.clearBefore")}
-              </Button>
-            )}
-          </div>
-        </header>
+          }
+        />
+
+        <ListTabs<StatusView>
+          label={t("log.detail.status")}
+          value={statusFilter as StatusView}
+          onChange={(next) => {
+            setStatusFilter(next);
+            setPage(1);
+          }}
+          tabs={STATUS_VIEWS.map((status) => ({
+            value: status,
+            label: status ? t(`log.status.${status}`) : t("common.all"),
+          }))}
+        />
 
         {canManageAudit && (
-          <section data-testid="audit-log-retention-card" className="rounded-lg border bg-card p-5">
-            <div className="mb-4 flex items-center justify-between">
-              <h2 className="text-lg font-semibold">{t("log.retentionConfig")}</h2>
-              <p className="text-xs text-muted-foreground">{t("log.retentionHint")}</p>
+          <BulkActionBar
+            selectedCount={selectedIds.size}
+            bulkDeleting={bulkDeleting}
+            onClear={clearSelection}
+            onBulkDelete={() => void handleBulkDelete()}
+          />
+        )}
+
+        <div data-testid="audit-log-filter-card">
+          <ListPanel
+            search={
+              <div className="relative">
+                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                <Input
+                  aria-label={t("log.search")}
+                  value={search}
+                  onChange={(e) => {
+                    setSearch(e.target.value);
+                    setPage(1);
+                  }}
+                  className="pl-9"
+                  placeholder={t("log.searchPlaceholder")}
+                />
+              </div>
+            }
+            filterCount={filterCount}
+            filtersOpen={filtersOpen}
+            onFiltersOpenChange={setFiltersOpen}
+            onClear={narrowed ? onResetFilters : undefined}
+            filters={
+              <>
+                <FilterField label={t("log.from")}>
+                  <Input
+                    type="date"
+                    value={from}
+                    onChange={(e) => {
+                      setFrom(e.target.value);
+                      setPage(1);
+                    }}
+                  />
+                </FilterField>
+                <FilterField label={t("log.to")}>
+                  <Input
+                    type="date"
+                    value={to}
+                    onChange={(e) => {
+                      setTo(e.target.value);
+                      setPage(1);
+                    }}
+                  />
+                </FilterField>
+                <FilterField label={t("log.action")}>
+                  <FieldControl>
+                    <select
+                      value={actionFilter}
+                      onChange={(e) => {
+                        setActionFilter(e.target.value);
+                        setPage(1);
+                      }}
+                      className={selectClasses}
+                    >
+                      <option value="">{t("common.all")}</option>
+                      {actions.map((a) => (
+                        <option key={a} value={a}>
+                          {a}
+                        </option>
+                      ))}
+                    </select>
+                  </FieldControl>
+                </FilterField>
+                {textFilter(t("log.actor"), actorPhone, setActorPhone, t("log.actorPlaceholder"))}
+                {textFilter(t("log.ip"), ip, setIp)}
+                {textFilter(t("log.detail.resourceType"), resourceType, setResourceType)}
+                {textFilter(t("log.detail.correlationId"), correlationId, setCorrelationId)}
+              </>
+            }
+            footer={
+              !loadError && (
+                <div className="flex flex-wrap items-center justify-between gap-3 text-sm text-muted-foreground">
+                  <label className="flex items-center gap-2">
+                    <span>{t("common.rowsPerPage")}</span>
+                    <select
+                      aria-label={t("a11yUi.pageSize")}
+                      value={pageSize}
+                      onChange={(e) => {
+                        setPageSize(Number(e.target.value));
+                        setPage(1);
+                      }}
+                      className={cn(selectClasses, "w-auto")}
+                    >
+                      {[10, 25, 50, 100, 200].map((s) => (
+                        <option key={s} value={s}>
+                          {s}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <div className="flex items-center gap-3">
+                    <span className="tabular-nums">
+                      {total === 0 ? 0 : `${showingFrom}–${showingTo}`} / {total}
+                    </span>
+                    <Button
+                      size="icon"
+                      variant="outline"
+                      onClick={() => setPage((p) => Math.max(1, p - 1))}
+                      disabled={page <= 1 || loading}
+                      aria-label={t("common.pagination.prev")}
+                    >
+                      <ChevronLeft className="h-4 w-4" />
+                    </Button>
+                    <span className="tabular-nums">
+                      {page} / {totalPages}
+                    </span>
+                    <Button
+                      size="icon"
+                      variant="outline"
+                      onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                      disabled={page >= totalPages || loading}
+                      aria-label={t("common.pagination.next")}
+                    >
+                      <ChevronRight className="h-4 w-4" />
+                    </Button>
+                  </div>
+                </div>
+              )
+            }
+          >
+            {loadError ? (
+              <div className="p-3">
+                <PageError message={loadError} onRetry={() => void fetchLogs()} />
+              </div>
+            ) : (
+              <div aria-busy={loading} className={cn(loading && items.length > 0 && "opacity-60")}>
+                {/* Below xl the log columns do not fit, so each entry is a row of its own. */}
+                <div className="xl:hidden">
+                  {items.length === 0 ? (
+                    <div className="p-3">
+                      {loading ? (
+                        <ListSkeleton />
+                      ) : narrowed ? (
+                        <PageNoMatches onClear={onResetFilters} />
+                      ) : (
+                        <PageEmpty message={t("common.empty")} />
+                      )}
+                    </div>
+                  ) : (
+                    <ul className="divide-y">
+                      {items.map((l) => (
+                        <li key={l.id} className="flex items-start gap-3 p-4">
+                          {canManageAudit && (
+                            <Checkbox
+                              className="mt-0.5"
+                              checked={selectedIds.has(l.id)}
+                              onCheckedChange={(v) => toggleOne(l.id, v === true)}
+                              aria-label={`${t("common.selectItem")} · ${l.action}`}
+                            />
+                          )}
+                          <div className="min-w-0 flex-1 space-y-1 text-sm">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="break-all font-medium">{l.action}</span>
+                              <StatusPill status={l.status} />
+                            </div>
+                            <p className="text-muted-foreground">
+                              {formatDate(l.createdAt)} · {l.resourceType}
+                              {l.resourceId ? ` #${l.resourceId}` : ""}
+                            </p>
+                            <p>
+                              {actorCell(l)}
+                              {l.ipAddress && (
+                                <span className="text-muted-foreground"> · {l.ipAddress}</span>
+                              )}
+                            </p>
+                            {l.message && (
+                              <p className="line-clamp-2 break-words text-muted-foreground">
+                                {l.message}
+                              </p>
+                            )}
+                          </div>
+                          <div className="flex shrink-0 gap-1">
+                            <Button
+                              size="icon"
+                              variant="ghost"
+                              onClick={() => setSelected(l)}
+                              aria-label={`${t("common.view")} · ${l.action}`}
+                            >
+                              <Eye className="h-4 w-4" />
+                            </Button>
+                            {canManageAudit && (
+                              <Button
+                                size="icon"
+                                variant="ghost"
+                                className="text-destructive hover:text-destructive"
+                                onClick={() => onDeleteOne(l.id)}
+                                aria-label={`${t("common.delete")} · ${l.action}`}
+                              >
+                                <Trash2 className="h-4 w-4" />
+                              </Button>
+                            )}
+                          </div>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+
+                <div className="hidden overflow-x-auto xl:block">
+                  <table data-testid="audit-log-table" className="w-full text-sm">
+                    <thead className="border-b bg-muted/40 text-left text-muted-foreground">
+                      <tr>
+                        {canManageAudit && (
+                          <th className="w-10 px-4 py-2.5">
+                            <Checkbox
+                              checked={
+                                allVisibleSelected
+                                  ? true
+                                  : someVisibleSelected
+                                    ? "indeterminate"
+                                    : false
+                              }
+                              onCheckedChange={(v) => toggleAllVisible(v === true)}
+                              aria-label={t("common.selectAll")}
+                            />
+                          </th>
+                        )}
+                        <th className="px-4 py-2.5 font-medium">{t("log.createdOn")}</th>
+                        <th className="px-4 py-2.5 font-medium">{t("log.detail.status")}</th>
+                        <th className="min-w-48 px-4 py-2.5 font-medium">
+                          {t("log.action")} / {t("log.detail.resource")}
+                        </th>
+                        <th className="px-4 py-2.5 font-medium">
+                          {t("log.actor")} / {t("log.ip")}
+                        </th>
+                        <th className="px-4 py-2.5 font-medium">{t("log.message")}</th>
+                        <th className="w-24 px-4 py-2.5">
+                          <span className="sr-only">{t("common.actions")}</span>
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y">
+                      {items.length === 0 && (
+                        <tr>
+                          <td colSpan={colSpan} className="p-3">
+                            {loading ? (
+                              <ListSkeleton />
+                            ) : narrowed ? (
+                              <PageNoMatches onClear={onResetFilters} />
+                            ) : (
+                              <PageEmpty message={t("common.empty")} />
+                            )}
+                          </td>
+                        </tr>
+                      )}
+                      {items.map((l) => (
+                        <tr key={l.id} className="align-top hover:bg-muted/40">
+                          {canManageAudit && (
+                            <td className="px-4 py-3">
+                              <Checkbox
+                                checked={selectedIds.has(l.id)}
+                                onCheckedChange={(v) => toggleOne(l.id, v === true)}
+                                aria-label={`${t("common.selectItem")} · ${l.action}`}
+                              />
+                            </td>
+                          )}
+                          <td className="whitespace-nowrap px-4 py-3 tabular-nums text-muted-foreground">
+                            {formatDate(l.createdAt)}
+                          </td>
+                          <td className="px-4 py-3">
+                            <StatusPill status={l.status} />
+                          </td>
+                          <td className="px-4 py-3">
+                            <div className="break-words font-medium">{l.action}</div>
+                            <div className="text-xs text-muted-foreground">
+                              {l.resourceType}
+                              {l.resourceId ? ` #${l.resourceId}` : ""}
+                            </div>
+                          </td>
+                          <td className="px-4 py-3">
+                            <div>{actorCell(l)}</div>
+                            <div className="text-xs text-muted-foreground">
+                              {l.ipAddress ?? "—"}
+                            </div>
+                          </td>
+                          <td className="max-w-xs px-4 py-3 text-muted-foreground">
+                            <span className="line-clamp-2 break-words" title={l.message}>
+                              {l.message}
+                            </span>
+                          </td>
+                          <td className="whitespace-nowrap px-4 py-2 text-right">
+                            <Button
+                              size="icon"
+                              variant="ghost"
+                              onClick={() => setSelected(l)}
+                              aria-label={`${t("common.view")} · ${l.action}`}
+                              title={t("common.view")}
+                            >
+                              <Eye className="h-4 w-4" />
+                            </Button>
+                            {canManageAudit && (
+                              <Button
+                                size="icon"
+                                variant="ghost"
+                                className="text-destructive hover:text-destructive"
+                                onClick={() => onDeleteOne(l.id)}
+                                aria-label={`${t("common.delete")} · ${l.action}`}
+                                title={t("common.delete")}
+                              >
+                                <Trash2 className="h-4 w-4" />
+                              </Button>
+                            )}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
+          </ListPanel>
+        </div>
+
+        {/* How long logs are kept is reference, so it sits after the records. */}
+        {canManageAudit && (
+          <section
+            data-testid="audit-log-retention-card"
+            aria-labelledby="audit-log-retention-title"
+            className="space-y-5 rounded-lg border bg-card p-5"
+          >
+            <div>
+              <h2 id="audit-log-retention-title" className="text-lg font-semibold">
+                {t("log.retentionConfig")}
+              </h2>
+              <p className="mt-1 max-w-[75ch] text-sm text-muted-foreground">
+                {t("log.retentionHint")}
+              </p>
             </div>
-            <div className="grid grid-cols-1 items-end gap-3 md:grid-cols-4">
+            <div className="flex flex-wrap items-end gap-3">
               <FilterField label={t("log.retentionAmount")}>
                 <Input
                   type="number"
                   min={0}
                   value={retentionValue}
                   onChange={(e) => setRetentionValue(Number(e.target.value))}
-                  className="h-9"
+                  className="w-32"
                 />
               </FilterField>
               <FilterField label={t("log.retentionUnit")}>
@@ -404,7 +771,7 @@ const ActivityLog = () => {
                   <select
                     value={retentionUnit}
                     onChange={(e) => setRetentionUnit(e.target.value as RetentionUnit)}
-                    className={selectClasses}
+                    className={cn(selectClasses, "w-40")}
                   >
                     <option value="minutes">{t("log.unit.minutes")}</option>
                     <option value="hours">{t("log.unit.hours")}</option>
@@ -412,413 +779,38 @@ const ActivityLog = () => {
                   </select>
                 </FieldControl>
               </FilterField>
-              <div className="flex items-center justify-end gap-3 md:col-span-2">
-                <p className="text-xs text-muted-foreground">
-                  {retentionValue <= 0
-                    ? t("log.retentionForever")
-                    : `≈ ${toMinutes(retentionValue, retentionUnit)} ${t("log.unit.minutes")}`}
-                </p>
-                <Button onClick={onSaveConfig} disabled={savingConfig}>
-                  {savingConfig ? (
-                    <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />
-                  ) : (
-                    <Save className="mr-1.5 h-4 w-4" />
-                  )}
-                  {t("log.saveConfig")}
-                </Button>
-              </div>
+              <Button onClick={onSaveConfig} disabled={savingConfig}>
+                {savingConfig ? (
+                  <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />
+                ) : (
+                  <Save className="mr-1.5 h-4 w-4" />
+                )}
+                {t("log.saveConfig")}
+              </Button>
+              {retentionValue <= 0 && (
+                <p className="pb-2.5 text-sm text-muted-foreground">{t("log.retentionForever")}</p>
+              )}
+            </div>
+            <div className="flex flex-wrap items-end gap-3 border-t pt-5">
+              <FilterField label={t("log.beforeDate")}>
+                <Input
+                  type="date"
+                  value={clearBefore}
+                  onChange={(e) => setClearBefore(e.target.value)}
+                  className="w-48"
+                />
+              </FilterField>
+              <Button
+                variant="ghost"
+                className="text-destructive hover:text-destructive"
+                onClick={onClearBefore}
+                disabled={!clearBefore}
+              >
+                <Eraser className="mr-1.5 h-4 w-4" /> {t("log.clearBefore")}
+              </Button>
             </div>
           </section>
         )}
-
-        <section data-testid="audit-log-filter-card" className="rounded-lg border bg-card p-5">
-          <FilterField label={t("log.search")}>
-            <Input
-              value={search}
-              onChange={(e) => {
-                setSearch(e.target.value);
-                setPage(1);
-              }}
-              className="h-9"
-              placeholder={t("log.searchPlaceholder")}
-            />
-          </FilterField>
-
-          <div className="mt-3 grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-4">
-            <FilterField label={t("log.from")}>
-              <Input
-                type="date"
-                value={from}
-                onChange={(e) => {
-                  setFrom(e.target.value);
-                  setPage(1);
-                }}
-                className="h-9"
-              />
-            </FilterField>
-            <FilterField label={t("log.to")}>
-              <Input
-                type="date"
-                value={to}
-                onChange={(e) => {
-                  setTo(e.target.value);
-                  setPage(1);
-                }}
-                className="h-9"
-              />
-            </FilterField>
-            <FilterField label={t("log.action")}>
-              <FieldControl>
-                <select
-                  value={actionFilter}
-                  onChange={(e) => {
-                    setActionFilter(e.target.value);
-                    setPage(1);
-                  }}
-                  className={selectClasses}
-                >
-                  <option value="">{t("common.all")}</option>
-                  {actions.map((a) => (
-                    <option key={a} value={a}>
-                      {a}
-                    </option>
-                  ))}
-                </select>
-              </FieldControl>
-            </FilterField>
-            <FilterField label={t("log.detail.status")}>
-              <FieldControl>
-                <select
-                  value={statusFilter}
-                  onChange={(e) => {
-                    setStatusFilter(e.target.value);
-                    setPage(1);
-                  }}
-                  className={selectClasses}
-                >
-                  <option value="">{t("common.all")}</option>
-                  <option value="success">success</option>
-                  <option value="failure">failure</option>
-                  <option value="denied">denied</option>
-                </select>
-              </FieldControl>
-            </FilterField>
-            <FilterField label={t("log.actor")}>
-              <Input
-                value={actorPhone}
-                onChange={(e) => {
-                  setActorPhone(e.target.value);
-                  setPage(1);
-                }}
-                className="h-9"
-                placeholder={t("log.actorPlaceholder")}
-              />
-            </FilterField>
-            <FilterField label={t("log.ip")}>
-              <Input
-                value={ip}
-                onChange={(e) => {
-                  setIp(e.target.value);
-                  setPage(1);
-                }}
-                className="h-9"
-              />
-            </FilterField>
-            <FilterField label={t("log.detail.resourceType")}>
-              <Input
-                value={resourceType}
-                onChange={(e) => {
-                  setResourceType(e.target.value);
-                  setPage(1);
-                }}
-                className="h-9"
-              />
-            </FilterField>
-            <FilterField label={t("log.detail.correlationId")}>
-              <Input
-                value={correlationId}
-                onChange={(e) => {
-                  setCorrelationId(e.target.value);
-                  setPage(1);
-                }}
-                className="h-9"
-              />
-            </FilterField>
-          </div>
-
-          <div className="mt-3 flex justify-end">
-            <Button size="sm" variant="ghost" onClick={onResetFilters}>
-              {t("common.reset")}
-            </Button>
-          </div>
-        </section>
-
-        <section className="overflow-hidden rounded-lg border bg-card">
-          {canManageAudit && (
-            <BulkActionBar
-              selectedCount={selectedIds.size}
-              bulkDeleting={bulkDeleting}
-              onClear={clearSelection}
-              onBulkDelete={() => void handleBulkDelete()}
-            />
-          )}
-
-          {/* Mobile / tablet card view (<lg). Audit rows are wide (8-9
-              columns) so a horizontally-scrolling table on a phone is
-              painful — stack into cards. */}
-          <ul className="grid gap-3 p-3 xl:hidden">
-            {loading && items.length === 0 && (
-              <li className="rounded-lg border border-dashed p-10 text-center">
-                <Loader2 className="inline-block h-5 w-5 animate-spin text-primary" />
-              </li>
-            )}
-            {!loading && items.length === 0 && (
-              <li className="rounded-lg border border-dashed p-10 text-center text-sm text-muted-foreground">
-                {t("common.empty")}
-              </li>
-            )}
-            {items.map((l) => (
-              <li key={l.id} className="rounded-lg border bg-card p-3 shadow-sm">
-                <div className="flex items-start justify-between gap-2">
-                  <div className="flex min-w-0 items-start gap-2">
-                    {canManageAudit && (
-                      <span onClick={(e) => e.stopPropagation()} className="pt-0.5">
-                        <Checkbox
-                          checked={selectedIds.has(l.id)}
-                          onCheckedChange={(v) => toggleOne(l.id, v === true)}
-                          aria-label={`${t("common.selectItem")} · ${l.action}`}
-                        />
-                      </span>
-                    )}
-                    <div className="min-w-0">
-                      <p className="break-all font-mono text-xs font-semibold">{l.action}</p>
-                      <p className="mt-0.5 text-xs text-muted-foreground">
-                        {formatDate(l.createdAt)}
-                      </p>
-                    </div>
-                  </div>
-                  <StatusBadge status={l.status} />
-                </div>
-
-                <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs">
-                  <dt className="text-muted-foreground">{t("log.detail.resource")}</dt>
-                  <dd className="min-w-0">
-                    <span className="font-medium">{l.resourceType}</span>
-                    {l.resourceId && (
-                      <span className="ml-1 font-mono text-xs text-muted-foreground">
-                        #{l.resourceId}
-                      </span>
-                    )}
-                  </dd>
-
-                  <dt className="text-muted-foreground">{t("log.actor")}</dt>
-                  <dd className="min-w-0">
-                    {l.actorPhone ? (
-                      <>
-                        <span className="font-medium">{l.actorPhone}</span>
-                        {l.actorRole && (
-                          <span className="ml-1 text-xs text-muted-foreground">{l.actorRole}</span>
-                        )}
-                      </>
-                    ) : (
-                      <span className="text-muted-foreground">{l.actorType}</span>
-                    )}
-                  </dd>
-
-                  <dt className="text-muted-foreground">{t("log.ip")}</dt>
-                  <dd className="font-mono">{l.ipAddress ?? "—"}</dd>
-                </dl>
-
-                {l.message && (
-                  <p
-                    className="mt-2 line-clamp-2 break-words text-xs text-muted-foreground"
-                    title={l.message}
-                  >
-                    {l.message}
-                  </p>
-                )}
-
-                <div className="mt-3 flex items-center justify-end gap-1 border-t pt-2">
-                  <Button size="sm" variant="ghost" onClick={() => setSelected(l)}>
-                    <Eye className="mr-1 h-3.5 w-3.5" /> {t("common.view")}
-                  </Button>
-                  {canManageAudit && (
-                    <Button
-                      size="icon"
-                      variant="ghost"
-                      className="h-8 w-8 text-destructive hover:text-destructive"
-                      onClick={() => onDeleteOne(l.id)}
-                      aria-label={t("common.delete")}
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </Button>
-                  )}
-                </div>
-              </li>
-            ))}
-          </ul>
-
-          {/* Desktop table (lg+) */}
-          <div className="hidden overflow-x-auto xl:block">
-            <table data-testid="audit-log-table" className="w-full divide-y text-sm">
-              <thead className="bg-muted/50 text-xs uppercase tracking-wide text-muted-foreground">
-                <tr>
-                  {canManageAudit && (
-                    <th className="w-10 px-3 py-3 text-left">
-                      <Checkbox
-                        checked={
-                          allVisibleSelected ? true : someVisibleSelected ? "indeterminate" : false
-                        }
-                        onCheckedChange={(v) => toggleAllVisible(v === true)}
-                        aria-label={t("common.selectAll")}
-                      />
-                    </th>
-                  )}
-                  <th className="px-4 py-3 text-left font-medium">{t("log.createdOn")}</th>
-                  <th className="px-4 py-3 text-left font-medium">{t("log.detail.status")}</th>
-                  <th className="px-4 py-3 text-left font-medium">
-                    {t("log.action")} / {t("log.detail.resource")}
-                  </th>
-                  <th className="px-4 py-3 text-left font-medium">
-                    {t("log.actor")} / {t("log.ip")}
-                  </th>
-                  <th className="px-4 py-3 text-left font-medium">{t("log.message")}</th>
-                  <th className="px-4 py-3 text-right font-medium">{t("common.actions")}</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y">
-                {loading && items.length === 0 && (
-                  <tr>
-                    <td colSpan={canManageAudit ? 7 : 6} className="px-5 py-10 text-center">
-                      <Loader2 className="inline-block h-5 w-5 animate-spin text-primary" />
-                    </td>
-                  </tr>
-                )}
-                {!loading && items.length === 0 && (
-                  <tr>
-                    <td
-                      colSpan={canManageAudit ? 7 : 6}
-                      className="px-5 py-10 text-center text-sm text-muted-foreground"
-                    >
-                      {t("common.empty")}
-                    </td>
-                  </tr>
-                )}
-                {items.map((l) => (
-                  <tr key={l.id} className="hover:bg-muted/40 transition">
-                    {canManageAudit && (
-                      <td className="px-3 py-3" onClick={(e) => e.stopPropagation()}>
-                        <Checkbox
-                          checked={selectedIds.has(l.id)}
-                          onCheckedChange={(v) => toggleOne(l.id, v === true)}
-                          aria-label={`${t("common.selectItem")} · ${l.action}`}
-                        />
-                      </td>
-                    )}
-                    <td className="whitespace-nowrap px-4 py-3 text-xs text-muted-foreground">
-                      {formatDate(l.createdAt)}
-                    </td>
-                    <td className="px-4 py-3">
-                      <StatusBadge status={l.status} />
-                    </td>
-                    <td className="px-4 py-3 text-xs">
-                      <div className="font-mono [overflow-wrap:anywhere]">{l.action}</div>
-                      <div className="mt-0.5 text-muted-foreground">
-                        {l.resourceType}
-                        {l.resourceId ? ` #${l.resourceId}` : ""}
-                      </div>
-                    </td>
-                    <td className="px-4 py-3 text-xs">
-                      {l.actorPhone ? (
-                        <>
-                          <div className="font-medium">{l.actorPhone}</div>
-                          {l.actorRole && (
-                            <div className="text-xs text-muted-foreground">{l.actorRole}</div>
-                          )}
-                        </>
-                      ) : (
-                        <span className="text-muted-foreground">{l.actorType}</span>
-                      )}
-                      <div className="font-mono text-muted-foreground">{l.ipAddress ?? "—"}</div>
-                    </td>
-                    <td className="max-w-[10rem] truncate px-4 py-3 text-xs" title={l.message}>
-                      {l.message}
-                    </td>
-                    <td className="whitespace-nowrap px-4 py-3 text-right">
-                      <Button
-                        size="icon"
-                        variant="ghost"
-                        className="h-8 w-8"
-                        onClick={() => setSelected(l)}
-                        aria-label={t("common.view")}
-                        title={t("common.view")}
-                      >
-                        <Eye className="h-3.5 w-3.5" />
-                      </Button>
-                      {canManageAudit && (
-                        <Button
-                          size="icon"
-                          variant="ghost"
-                          className="h-8 w-8 text-destructive hover:text-destructive"
-                          onClick={() => onDeleteOne(l.id)}
-                          aria-label={t("common.delete")}
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </Button>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-
-          <div className="flex items-center justify-between border-t px-5 py-3">
-            <div className="flex items-center gap-2 text-xs text-muted-foreground">
-              <span>{t("common.rowsPerPage")}</span>
-              <select
-                aria-label={t("a11yUi.pageSize")}
-                value={pageSize}
-                onChange={(e) => {
-                  setPageSize(Number(e.target.value));
-                  setPage(1);
-                }}
-                className={cn(selectClasses, "h-8 w-auto")}
-              >
-                {[10, 25, 50, 100, 200].map((s) => (
-                  <option key={s} value={s}>
-                    {s}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div className="flex items-center gap-3 text-xs">
-              <Button
-                size="icon"
-                variant="ghost"
-                className="h-8 w-8"
-                onClick={() => setPage((p) => Math.max(1, p - 1))}
-                disabled={page <= 1 || loading}
-                aria-label="Previous page"
-              >
-                <ChevronLeft className="h-4 w-4" />
-              </Button>
-              <span>
-                {page} / {totalPages}
-              </span>
-              <Button
-                size="icon"
-                variant="ghost"
-                className="h-8 w-8"
-                onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                disabled={page >= totalPages || loading}
-                aria-label="Next page"
-              >
-                <ChevronRight className="h-4 w-4" />
-              </Button>
-            </div>
-          </div>
-        </section>
       </div>
 
       <DetailDrawer item={selected} onClose={() => setSelected(null)} />

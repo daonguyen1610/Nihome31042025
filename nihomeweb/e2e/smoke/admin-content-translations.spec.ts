@@ -100,9 +100,9 @@ async function openEntityType(page: Page, entityType: string) {
 }
 
 async function openEntityEditor(page: Page, entityType: string, entityId: number) {
-  const card = page.locator("div.rounded-lg.border.bg-card", {
-    has: page.getByText(`#${entityId}`, { exact: true }),
-  });
+  const card = page
+    .getByRole("listitem")
+    .filter({ has: page.getByText(`#${entityId}`, { exact: true }) });
   await expect(card).toBeVisible();
   await card.getByRole("button").click();
   const editor = page.getByRole("dialog");
@@ -208,9 +208,9 @@ test.describe("Content translations — browser coverage", () => {
       await editor.getByRole("button", { name: "Save changes", exact: true }).click();
       await expect(editor).toBeHidden();
 
-      const card = page.locator("div.rounded-lg.border.bg-card", {
-        has: page.getByText(`#${created.id}`, { exact: true }),
-      });
+      const card = page
+        .getByRole("listitem")
+        .filter({ has: page.getByText(`#${created.id}`, { exact: true }) });
       await expect(card).toContainText("1/9");
 
       editor = await openEntityEditor(page, "Slideshow", created.id);

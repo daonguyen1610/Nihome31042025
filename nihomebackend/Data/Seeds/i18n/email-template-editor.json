@@ -414,5 +414,13 @@
     "en": "Could not load the email configuration. Please try again.",
     "zh": "无法加载邮件配置，请重试。",
     "ja": "メール設定を読み込めませんでした。もう一度お試しください。"
+  },
+  {
+    "key": "emailTemplate.intro",
+    "category": "emailTemplate",
+    "vi": "Chọn một mẫu để sửa tiêu đề và nội dung email mà hệ thống tự gửi. Các mã trong ngoặc nhọn được thay bằng dữ liệu thật khi gửi.",
+    "en": "Pick a template to edit the subject and text of an email the system sends on its own. Codes in curly brackets are replaced with real data when the email goes out.",
+    "zh": "选择一个模板，编辑系统自动发送的邮件主题和正文。花括号中的代码会在发送时替换为实际数据。",
+    "ja": "テンプレートを選んで、システムが自動送信するメールの件名と本文を編集します。波かっこ内のコードは送信時に実際のデータに置き換わります。"
   }
 ]

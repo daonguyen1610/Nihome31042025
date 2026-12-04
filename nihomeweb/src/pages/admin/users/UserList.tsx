@@ -3,7 +3,9 @@ import { useConfirm } from "@/components/ui/confirmation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Edit, Plus, RefreshCw, Search, Trash2, UserRound } from "lucide-react";
 import AdminLayout from "@/components/layout/AdminLayout";
-import { PageError, ListSkeleton } from "@/components/PageState";
+import { PageEmpty, PageError, PageNoMatches, ListSkeleton } from "@/components/PageState";
+import { ListPanel, PageHeader } from "@/components/admin/ListLayout";
+import { ListPagination } from "@/components/admin/ListPagination";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -21,6 +23,7 @@ import { cn } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
 import { useBulkSelection } from "@/hooks/useBulkSelection";
 import { useI18n, translateError } from "@/lib/i18n";
+import { useRequestGuard } from "@/hooks/useRequestGuard";
 import { codedErrorMessage, extractApiError } from "@/lib/apiError";
 import {
   adminApi,
@@ -94,6 +97,7 @@ export default function UserList() {
   const [editingUser, setEditingUser] = useState<UserDetailResponse | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [busyUserId, setBusyUserId] = useState<number | null>(null);
+  const [filtersOpen, setFiltersOpen] = useState(false);
 
   const roles = useMemo(() => allRoles.filter((item) => item.isActive), [allRoles]);
   const filterRoles = useMemo(
@@ -108,7 +112,6 @@ export default function UserList() {
       ),
     [allRoles, department, departments],
   );
-  const pageCount = Math.max(1, Math.ceil(total / PAGE_SIZE));
 
   // Build a code -> display label map for the user-list role chip. Prefer the
   // backend-supplied translation key (if it resolves) over the raw name, so
@@ -122,7 +125,10 @@ export default function UserList() {
     return map;
   }, [allRoles, t]);
 
+  const startRequest = useRequestGuard();
   const loadData = useCallback(async () => {
+    // Search runs as the person types, so only the newest reply may change the list.
+    const isCurrent = startRequest();
     setLoading(true);
     setError(null);
     try {
@@ -137,16 +143,17 @@ export default function UserList() {
         rbacApi.listRoles(),
         rbacApi.listRoleGroups(),
       ]);
+      if (!isCurrent()) return;
       setItems(usersRes.data.items);
       setTotal(usersRes.data.total);
       setAllRoles(rolesRes.data);
       setDepartments(groupsRes.data);
     } catch (err) {
-      setError(getErrorMessage(err, t) ?? t("common.error"));
+      if (isCurrent()) setError(getErrorMessage(err, t) ?? t("common.error"));
     } finally {
-      setLoading(false);
+      if (isCurrent()) setLoading(false);
     }
-  }, [page, role, search, department, t]);
+  }, [page, role, search, department, t, startRequest]);
 
   useEffect(() => {
     void loadData();
@@ -256,403 +263,305 @@ export default function UserList() {
     clearSelection();
   }, [page, role, search, department, clearSelection]);
 
-  const applySearch = (event: React.FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
+  // Search waits for a pause in typing, so there is no separate search button.
+  useEffect(() => {
+    const next = searchText.trim();
+    if (next === search) return;
+    const timer = window.setTimeout(() => {
+      setSearch(next);
+      setPage(1);
+    }, 300);
+    return () => window.clearTimeout(timer);
+  }, [searchText, search]);
+
+  const filterCount = (department !== "all" ? 1 : 0) + (role ? 1 : 0);
+  const narrowed = searchText.trim() !== "" || filterCount > 0;
+  const clearFilters = () => {
+    setSearchText("");
+    setSearch("");
+    setDepartment("all");
+    setRole("");
     setPage(1);
-    setSearch(searchText.trim());
   };
+
+  const avatar = (user: UserListItemResponse) => (
+    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary/10 text-sm font-semibold text-primary">
+      {user.avatarUrl ? (
+        <img src={user.avatarUrl} alt="" className="h-full w-full rounded-full object-cover" />
+      ) : (
+        (user.fullName?.[0]?.toUpperCase() ?? <UserRound className="h-4 w-4" />)
+      )}
+    </div>
+  );
+
+  const roleCell = (user: UserListItemResponse) => (
+    <>
+      <Badge
+        variant="outline"
+        className={cn("font-medium", ROLE_STYLES[user.role] ?? ROLE_STYLES.USER)}
+      >
+        {roleLabelMap.get(user.role) ?? user.role}
+      </Badge>
+      <p className="mt-1 text-xs text-muted-foreground">
+        {user.departmentLabelKey ? t(user.departmentLabelKey) : t("people.departmentUnassigned")}
+      </p>
+    </>
+  );
+
+  const activeSwitch = (user: UserListItemResponse) => (
+    <label className="flex items-center gap-2">
+      <Switch
+        checked={user.isActive}
+        onCheckedChange={() => toggleActive(user)}
+        disabled={busyUserId === user.id}
+        aria-label={`${t("adminUsers.active")} · ${user.fullName ?? user.phoneNumber}`}
+      />
+      <span className="text-sm text-muted-foreground">
+        {user.isActive ? t("adminUsers.active") : t("adminUsers.inactive")}
+      </span>
+    </label>
+  );
+
+  const rowActions = (user: UserListItemResponse) => {
+    const disabled = busyUserId === user.id;
+    const name = user.fullName ?? user.phoneNumber;
+    return (
+      <div className="flex items-center justify-end gap-1">
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          onClick={() => {
+            if (!disabled) void openEdit(user);
+          }}
+          aria-disabled={disabled}
+          title={t("common.edit")}
+          aria-label={`${t("common.edit")} · ${name}`}
+        >
+          {disabled ? <RefreshCw className="h-4 w-4 animate-spin" /> : <Edit className="h-4 w-4" />}
+        </Button>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          onClick={() => deleteUser(user)}
+          disabled={disabled}
+          title={t("common.delete")}
+          aria-label={`${t("common.delete")} · ${name}`}
+          className="text-destructive hover:text-destructive"
+        >
+          <Trash2 className="h-4 w-4" />
+        </Button>
+      </div>
+    );
+  };
+
+  const selectBox = (user: UserListItemResponse) => (
+    <Checkbox
+      checked={selectedIds.has(user.id)}
+      onCheckedChange={(v) => toggleOne(user.id, v === true)}
+      aria-label={`${t("common.selectItem")} · ${user.fullName ?? user.phoneNumber}`}
+    />
+  );
 
   return (
     <AdminLayout>
-      <div className="space-y-4">
-        <header className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <h1 className="text-2xl font-semibold">{t("adminUsers.title")}</h1>
-            <p className="text-xs italic text-muted-foreground">
-              {loading ? t("common.loading") : `${total} ${t("adminUsers.totalUsers")}`}
-            </p>
-          </div>
-          <Button onClick={openCreate}>
-            <Plus className="mr-1.5 h-4 w-4" /> {t("adminUsers.addUser")}
-          </Button>
-        </header>
+      <div className="space-y-5">
+        <PageHeader
+          title={t("adminUsers.title")}
+          count={loading && items.length === 0 ? undefined : total}
+          description={t("adminUsers.intro")}
+          actions={
+            <Button onClick={openCreate}>
+              <Plus className="mr-1.5 h-4 w-4" /> {t("adminUsers.addUser")}
+            </Button>
+          }
+        />
 
-        <form
-          onSubmit={applySearch}
-          className="flex flex-wrap items-end gap-3 rounded-lg border bg-card p-3"
-        >
-          <div className="min-w-[220px] flex-1">
-            <Label className="text-xs" htmlFor="user-search">
-              {t("common.search")}
-            </Label>
+        <BulkActionBar
+          selectedCount={selectedIds.size}
+          bulkDeleting={bulkDeleting}
+          onClear={clearSelection}
+          onBulkDelete={() => void handleBulkDelete()}
+        />
+
+        <ListPanel
+          search={
             <div className="relative">
               <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
               <Input
-                id="user-search"
+                aria-label={t("common.search")}
                 value={searchText}
                 onChange={(event) => setSearchText(event.target.value)}
                 placeholder={t("adminUsers.searchPlaceholder")}
-                className="h-9 pl-9"
+                className="pl-9"
               />
             </div>
-          </div>
-          <div className="w-full sm:w-[220px]">
-            <Label className="text-xs" htmlFor="user-department">
-              {t("people.departmentFilter")}
-            </Label>
-            <Select
-              value={department}
-              onValueChange={(value) => {
-                setDepartment(value);
-                setRole("");
-                setPage(1);
-              }}
-            >
-              <SelectTrigger id="user-department" className="h-11">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">{t("people.allDepartments")}</SelectItem>
-                <SelectItem value="0">{t("people.departmentUnassigned")}</SelectItem>
-                {departments.map((item) => (
-                  <SelectItem key={item.id} value={String(item.id)}>
-                    {t(item.labelKey)}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-          <div className="w-full sm:w-[220px]">
-            <Label className="text-xs" htmlFor="user-role">
-              {t("adminUsers.role")}
-            </Label>
-            <Select
-              value={role || "__all"}
-              onValueChange={(v) => {
-                setPage(1);
-                setRole(v === "__all" ? "" : v);
-              }}
-            >
-              <SelectTrigger id="user-role" className="h-11">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="__all">{t("adminUsers.allRoles")}</SelectItem>
-                {filterRoles.map((item) => (
-                  <SelectItem key={item.code} value={item.code}>
-                    {roleLabelMap.get(item.code) ?? item.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-          <Button type="submit" variant="outline" className="h-9">
-            <Search className="mr-1.5 h-4 w-4" /> {t("common.search")}
-          </Button>
-        </form>
-
-        {loading ? (
-          <ListSkeleton />
-        ) : error ? (
-          <PageError message={error} onRetry={loadData} />
-        ) : (
-          <div className="space-y-2">
-            <BulkActionBar
-              selectedCount={selectedIds.size}
-              bulkDeleting={bulkDeleting}
-              onClear={clearSelection}
-              onBulkDelete={() => void handleBulkDelete()}
-            />
-
-            {items.length === 0 ? (
-              <div className="rounded-lg border border-dashed p-10 text-center text-sm text-muted-foreground">
-                {t("adminUsers.empty")}
+          }
+          filterCount={filterCount}
+          filtersOpen={filtersOpen}
+          onFiltersOpenChange={setFiltersOpen}
+          onClear={narrowed ? clearFilters : undefined}
+          filters={
+            <>
+              <div className="space-y-2">
+                <Label className="text-xs" htmlFor="user-department">
+                  {t("people.departmentFilter")}
+                </Label>
+                <Select
+                  value={department}
+                  onValueChange={(value) => {
+                    setDepartment(value);
+                    setRole("");
+                    setPage(1);
+                  }}
+                >
+                  <SelectTrigger id="user-department">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">{t("people.allDepartments")}</SelectItem>
+                    <SelectItem value="0">{t("people.departmentUnassigned")}</SelectItem>
+                    {departments.map((item) => (
+                      <SelectItem key={item.id} value={String(item.id)}>
+                        {t(item.labelKey)}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
               </div>
-            ) : (
-              <>
-                {/* Mobile / tablet card view (<lg). Preserves avatar, role
-                    badge, active toggle, bulk-select + inline edit/delete. */}
-                <ul className="grid gap-3 xl:hidden">
-                  {items.map((user) => {
-                    const disabled = busyUserId === user.id;
-                    return (
-                      <li key={user.id} className="rounded-lg border bg-card p-3 shadow-sm">
-                        <header className="flex items-start gap-3">
-                          <div onClick={(e) => e.stopPropagation()}>
-                            <Checkbox
-                              className="mt-1"
-                              checked={selectedIds.has(user.id)}
-                              onCheckedChange={(v) => toggleOne(user.id, v === true)}
-                              aria-label={`${t("common.selectItem")} · ${user.fullName ?? user.phoneNumber}`}
-                            />
-                          </div>
-                          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary/10 text-sm font-semibold text-primary">
-                            {user.avatarUrl ? (
-                              <img
-                                src={user.avatarUrl}
-                                alt=""
-                                className="h-full w-full rounded-full object-cover"
-                              />
-                            ) : (
-                              (user.fullName?.[0]?.toUpperCase() ?? (
-                                <UserRound className="h-4 w-4" />
-                              ))
-                            )}
-                          </div>
-                          <div className="min-w-0 flex-1">
-                            <p className="truncate text-sm font-semibold">
-                              {user.fullName ?? t("adminUsers.unnamed")}
-                            </p>
-                          </div>
-                        </header>
+              <div className="space-y-2">
+                <Label className="text-xs" htmlFor="user-role">
+                  {t("adminUsers.role")}
+                </Label>
+                <Select
+                  value={role || "__all"}
+                  onValueChange={(v) => {
+                    setPage(1);
+                    setRole(v === "__all" ? "" : v);
+                  }}
+                >
+                  <SelectTrigger id="user-role">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="__all">{t("adminUsers.allRoles")}</SelectItem>
+                    {filterRoles.map((item) => (
+                      <SelectItem key={item.code} value={item.code}>
+                        {roleLabelMap.get(item.code) ?? item.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            </>
+          }
+          footer={
+            !error &&
+            total > PAGE_SIZE && (
+              <ListPagination
+                page={page}
+                pageSize={PAGE_SIZE}
+                total={total}
+                onPageChange={setPage}
+                disabled={loading}
+              />
+            )
+          }
+        >
+          {error ? (
+            <div className="p-3">
+              <PageError message={error} onRetry={loadData} />
+            </div>
+          ) : loading && items.length === 0 ? (
+            <div className="p-3">
+              <ListSkeleton />
+            </div>
+          ) : items.length === 0 ? (
+            <div className="p-3">
+              {narrowed ? (
+                <PageNoMatches onClear={clearFilters} />
+              ) : (
+                <PageEmpty message={t("adminUsers.empty")} />
+              )}
+            </div>
+          ) : (
+            <div aria-busy={loading} className={cn(loading && "opacity-60")}>
+              {/* Below xl the role and status columns squeeze the name, so each person is a row
+                  of their own. */}
+              <ul className="divide-y xl:hidden">
+                {items.map((user) => (
+                  <li key={user.id} className="flex items-start gap-3 p-4">
+                    <div className="pt-2.5">{selectBox(user)}</div>
+                    {avatar(user)}
+                    <div className="min-w-0 flex-1 space-y-2">
+                      <div>
+                        <p className="font-medium">{user.fullName ?? t("adminUsers.unnamed")}</p>
+                        <p className="text-sm text-muted-foreground [overflow-wrap:anywhere]">
+                          {[user.phoneNumber, user.email].filter(Boolean).join(" · ")}
+                        </p>
+                      </div>
+                      <div>{roleCell(user)}</div>
+                      {activeSwitch(user)}
+                    </div>
+                    {rowActions(user)}
+                  </li>
+                ))}
+              </ul>
 
-                        <div className="mt-2">
-                          <Badge
-                            variant="outline"
-                            className={cn(
-                              "whitespace-normal font-medium",
-                              ROLE_STYLES[user.role] ?? ROLE_STYLES.USER,
-                            )}
-                          >
-                            {roleLabelMap.get(user.role) ?? user.role}
-                          </Badge>
-                          <p className="mt-1 text-xs text-muted-foreground">
-                            {user.departmentLabelKey
-                              ? t(user.departmentLabelKey)
-                              : t("people.departmentUnassigned")}
-                          </p>
-                        </div>
-
-                        <dl className="mt-3 grid grid-cols-1 gap-y-2 text-xs sm:grid-cols-2 sm:gap-x-3">
-                          <div className="min-w-0">
-                            <dt className="text-muted-foreground">{t("adminUsers.phoneNumber")}</dt>
-                            <dd className="truncate font-medium">{user.phoneNumber}</dd>
-                          </div>
-                          <div className="min-w-0">
-                            <dt className="text-muted-foreground">{t("adminUsers.email")}</dt>
-                            <dd className="truncate font-medium">{user.email ?? "—"}</dd>
-                          </div>
-                        </dl>
-
-                        <footer className="mt-3 flex items-center justify-between gap-2 border-t pt-2">
-                          <div className="flex items-center gap-2">
-                            <Switch
-                              checked={user.isActive}
-                              onCheckedChange={() => toggleActive(user)}
-                              disabled={disabled}
-                              aria-label={t("adminUsers.active")}
-                            />
-                            <span className="text-xs text-muted-foreground">
-                              {user.isActive ? t("adminUsers.active") : t("adminUsers.inactive")}
-                            </span>
-                          </div>
-                          <div className="flex gap-1">
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="icon"
-                              onClick={() => {
-                                if (!disabled) void openEdit(user);
-                              }}
-                              aria-disabled={disabled}
-                              title={t("common.edit")}
-                              aria-label={t("common.edit")}
-                            >
-                              {disabled ? (
-                                <RefreshCw className="h-4 w-4 animate-spin" />
-                              ) : (
-                                <Edit className="h-4 w-4" />
-                              )}
-                            </Button>
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="icon"
-                              onClick={() => deleteUser(user)}
-                              disabled={disabled}
-                              title={t("common.delete")}
-                              aria-label={t("common.delete")}
-                              className="text-destructive hover:text-destructive"
-                            >
-                              <Trash2 className="h-4 w-4" />
-                            </Button>
-                          </div>
-                        </footer>
-                      </li>
-                    );
-                  })}
-                </ul>
-
-                {/* Desktop table (lg+) */}
-                <div className="hidden overflow-x-auto rounded-lg border xl:block">
-                  <table className="w-full divide-y text-sm">
-                    <thead className="bg-muted/50 text-xs uppercase tracking-wide text-muted-foreground">
-                      <tr>
-                        <th className="w-10 px-3 py-3 text-left">
-                          <Checkbox
-                            checked={
-                              allVisibleSelected
-                                ? true
-                                : someVisibleSelected
-                                  ? "indeterminate"
-                                  : false
-                            }
-                            onCheckedChange={(v) => toggleAllVisible(v === true)}
-                            aria-label={t("common.selectAll")}
-                          />
-                        </th>
-                        <th className="px-3 py-3 text-left font-medium">{t("adminUsers.user")}</th>
-                        <th className="whitespace-nowrap px-3 py-3 text-left font-medium">
-                          {t("adminUsers.role")}
-                        </th>
-                        <th className="whitespace-nowrap px-3 py-3 text-left font-medium">
-                          {t("common.status")}
-                        </th>
-                        <th className="whitespace-nowrap px-3 py-3 text-right font-medium">
-                          {t("common.actions")}
-                        </th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y">
-                      {items.map((user) => {
-                        const disabled = busyUserId === user.id;
-                        return (
-                          <tr key={user.id} className="align-middle hover:bg-muted/40 transition">
-                            <td className="px-3 py-3" onClick={(e) => e.stopPropagation()}>
-                              <Checkbox
-                                checked={selectedIds.has(user.id)}
-                                onCheckedChange={(v) => toggleOne(user.id, v === true)}
-                                aria-label={`${t("common.selectItem")} · ${user.fullName ?? user.phoneNumber}`}
-                              />
-                            </td>
-                            <td className="px-3 py-3">
-                              <div className="flex items-center gap-3">
-                                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary/10 text-sm font-semibold text-primary">
-                                  {user.avatarUrl ? (
-                                    <img
-                                      src={user.avatarUrl}
-                                      alt=""
-                                      className="h-full w-full rounded-full object-cover"
-                                    />
-                                  ) : (
-                                    (user.fullName?.[0]?.toUpperCase() ?? (
-                                      <UserRound className="h-4 w-4" />
-                                    ))
-                                  )}
-                                </div>
-                                <div className="min-w-0">
-                                  <p className="font-medium">
-                                    {user.fullName ?? t("adminUsers.unnamed")}
-                                  </p>
-                                  <p className="text-xs text-muted-foreground [overflow-wrap:anywhere]">
-                                    {[user.phoneNumber, user.email].filter(Boolean).join(" · ")}
-                                  </p>
-                                </div>
-                              </div>
-                            </td>
-                            <td className="whitespace-nowrap px-3 py-3">
-                              <Badge
-                                variant="outline"
-                                className={cn(
-                                  "whitespace-nowrap font-medium",
-                                  ROLE_STYLES[user.role] ?? ROLE_STYLES.USER,
-                                )}
-                              >
-                                {roleLabelMap.get(user.role) ?? user.role}
-                              </Badge>
-                              <p className="mt-1 text-xs text-muted-foreground">
-                                {user.departmentLabelKey
-                                  ? t(user.departmentLabelKey)
-                                  : t("people.departmentUnassigned")}
+              <div className="hidden overflow-x-auto xl:block">
+                <table className="w-full text-sm">
+                  <thead className="border-b bg-muted/40 text-left text-muted-foreground">
+                    <tr>
+                      <th className="w-10 px-4 py-2.5">
+                        <Checkbox
+                          checked={
+                            allVisibleSelected
+                              ? true
+                              : someVisibleSelected
+                                ? "indeterminate"
+                                : false
+                          }
+                          onCheckedChange={(v) => toggleAllVisible(v === true)}
+                          aria-label={t("common.selectAll")}
+                        />
+                      </th>
+                      <th className="px-4 py-2.5 font-medium">{t("adminUsers.user")}</th>
+                      <th className="px-4 py-2.5 font-medium">{t("adminUsers.role")}</th>
+                      <th className="px-4 py-2.5 font-medium">{t("common.status")}</th>
+                      <th className="w-24 px-4 py-2.5">
+                        <span className="sr-only">{t("common.actions")}</span>
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y">
+                    {items.map((user) => (
+                      <tr key={user.id} className="hover:bg-muted/40">
+                        <td className="px-4 py-3">{selectBox(user)}</td>
+                        <td className="px-4 py-3">
+                          <div className="flex items-center gap-3">
+                            {avatar(user)}
+                            <div className="min-w-0">
+                              <p className="font-medium">
+                                {user.fullName ?? t("adminUsers.unnamed")}
                               </p>
-                            </td>
-                            <td className="whitespace-nowrap px-3 py-3">
-                              <div className="flex items-center gap-2">
-                                <Switch
-                                  checked={user.isActive}
-                                  onCheckedChange={() => toggleActive(user)}
-                                  disabled={disabled}
-                                  aria-label={t("adminUsers.active")}
-                                />
-                                <span className="text-xs text-muted-foreground">
-                                  {user.isActive
-                                    ? t("adminUsers.active")
-                                    : t("adminUsers.inactive")}
-                                </span>
-                              </div>
-                            </td>
-                            <td className="whitespace-nowrap px-3 py-3 text-right">
-                              <div className="flex items-center justify-end gap-1">
-                                <Button
-                                  type="button"
-                                  variant="ghost"
-                                  size="icon"
-                                  onClick={() => {
-                                    if (!disabled) void openEdit(user);
-                                  }}
-                                  aria-disabled={disabled}
-                                  title={t("common.edit")}
-                                  aria-label={t("common.edit")}
-                                >
-                                  {disabled ? (
-                                    <RefreshCw className="h-4 w-4 animate-spin" />
-                                  ) : (
-                                    <Edit className="h-4 w-4" />
-                                  )}
-                                </Button>
-                                <Button
-                                  type="button"
-                                  variant="ghost"
-                                  size="icon"
-                                  onClick={() => deleteUser(user)}
-                                  disabled={disabled}
-                                  title={t("common.delete")}
-                                  aria-label={t("common.delete")}
-                                  className="text-destructive hover:text-destructive"
-                                >
-                                  <Trash2 className="h-4 w-4" />
-                                </Button>
-                              </div>
-                            </td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                </div>
-              </>
-            )}
-
-            <div className="flex flex-col gap-3 rounded-lg border bg-card px-4 py-3 text-sm sm:flex-row sm:items-center sm:justify-between">
-              <p className="text-xs text-muted-foreground">
-                {t("common.showing")} {items.length} / {total}
-              </p>
-              <div className="flex items-center gap-2">
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  disabled={page <= 1}
-                  onClick={() => setPage((prev) => Math.max(1, prev - 1))}
-                >
-                  {t("adminUsers.previous")}
-                </Button>
-                <span className="text-xs font-medium">
-                  {page} / {pageCount}
-                </span>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  disabled={page >= pageCount}
-                  onClick={() => setPage((prev) => Math.min(pageCount, prev + 1))}
-                >
-                  {t("adminUsers.next")}
-                </Button>
+                              <p className="text-xs text-muted-foreground [overflow-wrap:anywhere]">
+                                {[user.phoneNumber, user.email].filter(Boolean).join(" · ")}
+                              </p>
+                            </div>
+                          </div>
+                        </td>
+                        <td className="px-4 py-3">{roleCell(user)}</td>
+                        <td className="whitespace-nowrap px-4 py-3">{activeSwitch(user)}</td>
+                        <td className="px-4 py-3">{rowActions(user)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
               </div>
             </div>
-          </div>
-        )}
+          )}
+        </ListPanel>
       </div>
 
       <UserFormModal
