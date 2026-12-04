@@ -50,6 +50,7 @@ import { saveBlob } from "@/lib/boqWorkbook";
 import { codedErrorMessage, extractDownloadError } from "@/lib/apiError";
 import { useToast } from "@/hooks/use-toast";
 import { usePermissions } from "@/hooks/usePermissions";
+import { useUrlChoice } from "@/hooks/useUrlChoice";
 import { TRANSLATIONS_CHANGED_EVENT, useI18n } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import {
@@ -74,7 +75,9 @@ const PERM_MANAGE = "rbac.roles.manage";
 const ROLE_CODE_RE = /^[A-Z][A-Z0-9_]{1,49}$/;
 
 type RoleSet = PermissionSet<RoleResponse, RoleGroupResponse>;
-type ViewMode = "editor" | "groups" | "matrix";
+// The editor comes first: it is the default view.
+const VIEW_MODES = ["editor", "groups", "matrix"] as const;
+type ViewMode = (typeof VIEW_MODES)[number];
 
 // useQueries returns a new result array on each render. Only combine its
 // data, so structural sharing keeps the draft-sync dependency stable.
@@ -334,21 +337,8 @@ export default function RoleList() {
   const [permSearch, setPermSearch] = useState("");
   const [moduleFilter, setModuleFilter] = useState<string>("");
   const [roleSearch, setRoleSearch] = useState("");
-  const [searchParams, setSearchParams] = useSearchParams();
-  // The view lives in the address, so Back and refresh return to it.
-  const viewParam = searchParams.get("view");
-  const viewMode: ViewMode =
-    viewParam === "groups" || viewParam === "matrix" ? viewParam : "editor";
-  const setViewMode = (next: ViewMode) =>
-    setSearchParams(
-      (prev) => {
-        const params = new URLSearchParams(prev);
-        if (next === "editor") params.delete("view");
-        else params.set("view", next);
-        return params;
-      },
-      { replace: true },
-    );
+  const [searchParams] = useSearchParams();
+  const [viewMode, setViewMode] = useUrlChoice("view", VIEW_MODES);
   const [selectedSetKey, setSelectedSetKey] = useState<string | null>(null);
   const [hiddenSetKeys, setHiddenSetKeys] = useState<Set<string>>(new Set());
 

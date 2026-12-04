@@ -243,6 +243,13 @@ export function formatDate(
   });
 }
 
+/** The name of a month (1–12) in the given language, e.g. "November" or "Tháng 11". */
+export function formatMonthName(month: number, language?: string | null): string {
+  return new Intl.DateTimeFormat(localeFor(language), { month: "long", timeZone: "UTC" }).format(
+    new Date(Date.UTC(2000, month - 1, 1)),
+  );
+}
+
 /** Format a date and time in the configured time zone. */
 export function formatDateTime(
   value: DateInput,

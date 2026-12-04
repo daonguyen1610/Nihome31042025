@@ -7,16 +7,14 @@ import {
   AlertTriangle,
   BookOpen,
   Calculator,
-  CheckCircle2,
   Download,
   LockKeyhole,
-  ShieldAlert,
   UserRoundCheck,
-  UserRoundSearch,
 } from "lucide-react";
 import { useSearchParams } from "react-router-dom";
 import AdminLayout from "@/components/layout/AdminLayout";
-import { PageError, PageLoading } from "@/components/PageState";
+import { PageEmpty, PageError, PageLoading } from "@/components/PageState";
+import { PageHeader } from "@/components/admin/ListLayout";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -49,7 +47,7 @@ import {
   type KpiScoreStatus,
   type KpiUserOptionResponse,
 } from "@/services/adminApi";
-import { todayIsoDate } from "@/lib/displaySettings";
+import { formatMonthName, todayIsoDate } from "@/lib/displaySettings";
 import { kpiCodeKey } from "@/lib/apiError";
 import { useKpiValueFormat } from "@/lib/kpi";
 import { KpiAppeals, KpiExclusionDecision, KpiWorkTasks } from "./KpiAppeals";
@@ -330,30 +328,28 @@ const KpiDashboard = () => {
   return (
     <AdminLayout>
       <div className="space-y-5">
-        <header className="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <h1 className="text-2xl font-semibold">{t("kpi.title")}</h1>
-            <p className="mt-1 text-sm text-muted-foreground">{t("kpi.subtitle")}</p>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            {canExport && dashboard && (
-              <Button variant="outline" onClick={() => void exportCsv()}>
-                <Download className="mr-2 h-4 w-4" />
-                {t("kpi.export")}
-              </Button>
-            )}
-            {dashboard?.periodStatus !== "Locked" && (
-              <Button onClick={() => void calculate()} disabled={busy}>
-                <Calculator className="mr-2 h-4 w-4" />
-                {t("kpi.calculate.action")}
-              </Button>
-            )}
-          </div>
-        </header>
+        <PageHeader
+          title={t("kpi.title")}
+          description={t("kpi.howto.summary")}
+          actions={
+            <>
+              {canExport && dashboard && (
+                <Button variant="outline" onClick={() => void exportCsv()}>
+                  <Download className="mr-2 h-4 w-4" />
+                  {t("kpi.export")}
+                </Button>
+              )}
+              {dashboard?.periodStatus !== "Locked" && (
+                <Button onClick={() => void calculate()} disabled={busy}>
+                  <Calculator className="mr-2 h-4 w-4" />
+                  {t("kpi.calculate.action")}
+                </Button>
+              )}
+            </>
+          }
+        />
 
-        <KpiUsageGuide />
-
-        <section className="grid gap-3 border-y py-4 sm:grid-cols-2 lg:grid-cols-4">
+        <section className="grid gap-3 border-b pb-4 sm:grid-cols-2 lg:grid-cols-4">
           <FieldScope>
             <Label>{t("kpi.period.year")}</Label>
             <Input
@@ -373,7 +369,7 @@ const KpiDashboard = () => {
               <SelectContent>
                 {Array.from({ length: 12 }, (_, index) => index + 1).map((value) => (
                   <SelectItem key={value} value={String(value)}>
-                    {value}
+                    {formatMonthName(value, lang)}
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -395,10 +391,12 @@ const KpiDashboard = () => {
           )}
         </section>
 
+        <KpiUsageGuide />
+
         {forbidden && (
           <p
             role="status"
-            className="rounded-2xl border border-warning/40 bg-warning-soft p-4 text-sm"
+            className="rounded-md border border-warning/40 bg-warning-soft px-3 py-2 text-sm text-warning-strong"
           >
             {t("kpi.viewForbidden")}
           </p>
@@ -406,25 +404,26 @@ const KpiDashboard = () => {
         {exclusionId > 0 && <KpiExclusionDecision id={exclusionId} onDecided={() => void load()} />}
 
         {!dashboard ? (
-          <section className="border border-dashed p-8 text-center">
-            <ShieldAlert className="mx-auto h-7 w-7 text-muted-foreground" />
-            <p className="mt-3 text-sm text-muted-foreground">{t("kpi.empty")}</p>
-            <Button
-              variant="outline"
-              className="mt-4"
-              onClick={() => void calculate()}
-              disabled={busy}
-            >
-              {t("kpi.calculate.action")}
-            </Button>
-          </section>
+          <PageEmpty
+            message={t("kpi.empty")}
+            action={
+              <Button variant="outline" size="sm" onClick={() => void calculate()} disabled={busy}>
+                {t("kpi.calculate.action")}
+              </Button>
+            }
+          />
         ) : (
           <>
-            <p className="text-sm text-muted-foreground">
+            <h2 className="pt-2 text-lg font-semibold">
               {dashboard.userName}
-              {dashboard.positionNameKey ? ` · ${t(dashboard.positionNameKey)}` : ""}
-            </p>
-            <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              {dashboard.positionNameKey && (
+                <span className="font-normal text-muted-foreground">
+                  {" "}
+                  · {t(dashboard.positionNameKey)}
+                </span>
+              )}
+            </h2>
+            <section className="grid gap-px overflow-hidden rounded-lg border bg-border sm:grid-cols-2 lg:grid-cols-4">
               <Metric label={t("kpi.totalScore")} value={score(dashboard.totalScore)} />
               <Metric
                 label={t("kpi.quantitativeScore", { share: dashboard.quantitativeSharePercent })}
@@ -443,7 +442,7 @@ const KpiDashboard = () => {
             {isOpen && blockers.length > 0 && (
               <section
                 role="status"
-                className="flex items-start gap-3 rounded-2xl border border-warning/40 bg-warning-soft p-4 text-sm"
+                className="flex items-start gap-3 rounded-lg border border-warning/40 bg-warning-soft p-4 text-sm"
               >
                 <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-warning-strong" />
                 <div>
@@ -458,7 +457,7 @@ const KpiDashboard = () => {
             )}
 
             {dashboard.periodStatus === "Locked" && (
-              <section className="flex items-start gap-3 rounded-2xl border bg-muted p-4 text-sm">
+              <section className="flex items-start gap-3 rounded-lg border bg-muted p-4 text-sm">
                 <LockKeyhole className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
                 <div>
                   <p className="font-medium">
@@ -469,7 +468,7 @@ const KpiDashboard = () => {
               </section>
             )}
 
-            <section className="overflow-x-auto rounded-2xl border">
+            <section className="overflow-x-auto rounded-lg border bg-card">
               <table className="w-full min-w-[720px] text-sm">
                 <thead>
                   <tr className="border-b text-left text-xs font-medium text-muted-foreground">
@@ -531,7 +530,7 @@ const KpiDashboard = () => {
               </table>
             </section>
 
-            <section className="space-y-3 rounded-2xl border p-4">
+            <section className="space-y-3 rounded-lg border bg-card p-4">
               <div className="flex items-start gap-3">
                 <UserRoundCheck className="mt-0.5 h-5 w-5 shrink-0 text-muted-foreground" />
                 <div>
@@ -608,24 +607,32 @@ const KpiDashboard = () => {
             <KpiAppeals dashboard={dashboard} busy={busy} run={run} />
 
             {canLock && isOpen && (
-              <section className="flex flex-col gap-3 border-t pt-4 sm:flex-row sm:items-end">
-                <FieldScope className="flex-1">
-                  <Label>{t("kpi.lock.note")}</Label>
-                  <Input
-                    maxLength={1000}
-                    placeholder={t("kpi.lock.notePlaceholder")}
-                    value={lockNote}
-                    onChange={(event) => setLockNote(event.target.value)}
-                  />
-                </FieldScope>
-                <Button
-                  variant="outline"
-                  onClick={() => void lock()}
-                  disabled={busy || blockers.length > 0}
-                >
-                  <LockKeyhole className="mr-2 h-4 w-4" />
-                  {t("kpi.lock.action")}
-                </Button>
+              <section
+                aria-labelledby="kpi-lock-one-title"
+                className="space-y-3 rounded-lg border bg-card p-4"
+              >
+                <h2 id="kpi-lock-one-title" className="text-base font-semibold">
+                  {t("kpi.lock.personTitle", { name: dashboard.userName })}
+                </h2>
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
+                  <FieldScope className="flex-1">
+                    <Label>{t("kpi.lock.note")}</Label>
+                    <Input
+                      maxLength={1000}
+                      placeholder={t("kpi.lock.notePlaceholder")}
+                      value={lockNote}
+                      onChange={(event) => setLockNote(event.target.value)}
+                    />
+                  </FieldScope>
+                  <Button
+                    variant="outline"
+                    onClick={() => void lock()}
+                    disabled={busy || blockers.length > 0}
+                  >
+                    <LockKeyhole className="mr-2 h-4 w-4" />
+                    {t("kpi.lock.action")}
+                  </Button>
+                </div>
               </section>
             )}
           </>
@@ -729,7 +736,10 @@ const KpiLockAllPanel = ({
   const locked = readiness?.rows.filter((row) => row.status === "Locked").length ?? 0;
 
   return (
-    <section className="space-y-3 rounded-2xl border p-4" aria-labelledby="kpi-lock-all-title">
+    <section
+      className="space-y-3 rounded-lg border bg-card p-4"
+      aria-labelledby="kpi-lock-all-title"
+    >
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 id="kpi-lock-all-title" className="text-base font-semibold">
@@ -820,91 +830,55 @@ const KpiLockAllPanel = ({
 };
 
 const Metric = ({ label, value }: { label: string; value: string }) => (
-  <div className="border-l-2 border-primary px-4 py-2">
-    <p className="text-xs text-muted-foreground">{label}</p>
-    <p className="mt-1 text-xl font-semibold">{value}</p>
+  <div className="bg-card px-4 py-3">
+    <p className="text-sm text-muted-foreground">{label}</p>
+    <p className="mt-1 text-xl font-semibold tabular-nums">{value}</p>
   </div>
 );
 
+/** How the page works. Closed by default, so the person's scores lead the page. */
 const KpiUsageGuide = () => {
   const { t } = useI18n();
-  const steps = [
-    { key: "select", icon: UserRoundSearch },
-    { key: "calculate", icon: Calculator },
-    { key: "review", icon: UserRoundCheck },
-    { key: "lock", icon: LockKeyhole },
-  ];
-  const statusIcons = {
-    Available: CheckCircle2,
-    MissingData: AlertTriangle,
-    MissingConfiguration: ShieldAlert,
-    DataError: ShieldAlert,
-    SourceUnavailable: AlertTriangle,
-  } satisfies Record<KpiScoreStatus, typeof CheckCircle2>;
+  const steps = ["select", "calculate", "review", "lock"];
 
   return (
-    <Accordion
-      type="single"
-      collapsible
-      defaultValue="usage"
-      className="border-y border-border bg-muted/70 px-4 sm:px-5"
-    >
+    <Accordion type="single" collapsible className="rounded-lg border bg-card px-4">
       <AccordionItem value="usage" className="border-0">
-        <AccordionTrigger className="py-4 text-left hover:no-underline">
-          <span className="flex items-center gap-3">
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-primary/20 bg-primary/10 text-primary">
-              <BookOpen className="h-4 w-4" />
-            </span>
-            <span>
-              <span className="block text-sm font-semibold">{t("kpi.guide.title")}</span>
-              <span className="mt-0.5 block text-xs font-normal leading-5 text-muted-foreground">
-                {t("kpi.howto.summary")}
-              </span>
-            </span>
+        <AccordionTrigger className="py-3 text-left text-sm hover:no-underline">
+          <span className="flex items-center gap-2">
+            <BookOpen className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
+            {t("kpi.guide.title")}
           </span>
         </AccordionTrigger>
-        <AccordionContent className="pb-5">
-          <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
-            {steps.map(({ key, icon: StepIcon }, index) => (
-              <div key={key} className="min-h-36 rounded-md border border-border bg-background p-4">
-                <div className="flex items-center justify-between gap-3">
-                  <span className="flex h-9 w-9 items-center justify-center rounded-md bg-primary/10 text-primary">
-                    <StepIcon className="h-4 w-4" />
-                  </span>
-                  <span className="text-xs font-semibold text-muted-foreground">
-                    {String(index + 1).padStart(2, "0")}
-                  </span>
+        <AccordionContent className="space-y-5 pb-4">
+          {/* The steps happen in this order every month, so they are numbered. */}
+          <ol className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+            {steps.map((key, index) => (
+              <li key={key} className="flex gap-3">
+                <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-semibold tabular-nums">
+                  {index + 1}
+                </span>
+                <div className="min-w-0">
+                  <p className="text-sm font-medium">{t(`kpi.howto.${key}.title`)}</p>
+                  <p className="mt-1 text-sm text-muted-foreground">{t(`kpi.howto.${key}.body`)}</p>
                 </div>
-                <p className="mt-3 text-sm font-semibold leading-5">
-                  {t(`kpi.howto.${key}.title`)}
-                </p>
-                <p className="mt-1.5 text-xs leading-5 text-muted-foreground">
-                  {t(`kpi.howto.${key}.body`)}
-                </p>
+              </li>
+            ))}
+          </ol>
+          <dl className="grid gap-x-6 gap-y-3 border-t pt-4 md:grid-cols-2 xl:grid-cols-3">
+            {SCORE_STATUSES.map((status) => (
+              <div key={status} className="min-w-0">
+                <dt>
+                  <Badge variant="outline" className={statusStyle[status]}>
+                    {t(`kpi.scoreStatus.${status}`)}
+                  </Badge>
+                </dt>
+                <dd className="mt-1 text-sm text-muted-foreground">
+                  {t(`kpi.howto.status.${status}`)}
+                </dd>
               </div>
             ))}
-          </div>
-          <div className="mt-4 grid gap-3 border-t border-border pt-4 md:grid-cols-2 xl:grid-cols-3">
-            {SCORE_STATUSES.map((status) => {
-              const StatusIcon = statusIcons[status];
-              return (
-                <div
-                  key={status}
-                  className="flex min-w-0 items-start gap-3 rounded-md border border-border bg-background p-3"
-                >
-                  <StatusIcon className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
-                  <div className="min-w-0">
-                    <Badge variant="outline" className={statusStyle[status]}>
-                      {t(`kpi.scoreStatus.${status}`)}
-                    </Badge>
-                    <p className="mt-1.5 text-xs leading-5 text-muted-foreground">
-                      {t(`kpi.howto.status.${status}`)}
-                    </p>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
+          </dl>
         </AccordionContent>
       </AccordionItem>
     </Accordion>

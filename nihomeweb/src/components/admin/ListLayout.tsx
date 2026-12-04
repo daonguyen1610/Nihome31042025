@@ -126,13 +126,15 @@ export function PageTabs<T extends string>({
     <Tabs value={value} onValueChange={(next) => onChange(next as T)}>
       <TabsList
         aria-label={label}
-        className="flex h-auto w-full justify-start gap-1 overflow-x-auto rounded-none bg-transparent p-0 shadow-[inset_0_-1px_0_hsl(var(--border))] pointer-coarse:min-h-0"
+        className="flex h-auto w-full flex-wrap justify-start gap-x-1 rounded-none bg-transparent p-0 shadow-[inset_0_-1px_0_hsl(var(--border))] pointer-coarse:min-h-0"
       >
         {tabs.map((tab) => (
           <TabsTrigger
             key={tab.value}
             value={tab.value}
             data-testid={tab.testId}
+            // The page renders the panel itself, so there is no tab panel to point at.
+            aria-controls={undefined}
             className="shrink-0 rounded-none border-b-2 border-transparent px-3 py-2.5 text-muted-foreground ring-offset-0 hover:text-foreground focus-visible:ring-inset focus-visible:ring-offset-0 data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:text-primary data-[state=active]:shadow-none"
           >
             {tab.label}
