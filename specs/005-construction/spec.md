@@ -1,131 +1,221 @@
-# Feature Specification: [FEATURE NAME]
+# Module Specification: Thi công và Nghiệm thu (Module 4)
 
-**Feature Branch**: `[###-feature-name]`
+**Module**: 005-construction (module spec sống, không phải feature spec)
 
-**Created**: 2026-12-04
+**Cập nhật**: 2026-12-04
 
-**Status**: Draft
+**Nguồn**: `docs/user_guide.md` mục 2.5.4, 3.4; `docs/application_developer.md` mục 13; hợp đồng Module 4 trong hiến pháp
 
-**Input**: User description: "$ARGUMENTS"
+**Mã hóa trạng thái**: `Implemented`, `Partial`, `Target`, `Open decision`
 
-## User Scenarios & Testing *(mandatory)*
+## Phạm vi
 
-<!--
-  IMPORTANT: User stories should be PRIORITIZED as user journeys ordered by importance.
-  Each user story/journey must be INDEPENDENTLY TESTABLE - meaning if you implement just ONE of them,
-  you should still have a viable MVP (Minimum Viable Product) that delivers value.
+Chuẩn bị thi công của Phòng CM, tiến độ và S-Curve, điều kiện khởi công, vận hành công trường của BCH (nhật ký, đề xuất nguồn lực, RFI), chất lượng (QA/QC, nghiệm thu từng phần, punchlist, hoàn công), HSE, QS hai chiều, bàn giao. Hợp đồng kỹ thuật bắt buộc là mục 13 của `docs/application_developer.md` và phần Module 4 của hiến pháp. Nhà cung cấp, hợp đồng đầu vào, thanh toán và VO ở `006` và `007`. Module 4 chỉ tham chiếu bằng mã ổn định, không chép dữ liệu gốc.
 
-  Assign priorities (P1, P2, P3, etc.) to each story, where P1 is the most critical.
-  Think of each story as a standalone slice of functionality that can be:
-  - Developed independently
-  - Tested independently
-  - Deployed independently
-  - Demonstrated to users independently
--->
+## Trạng thái giao hàng
 
-### User Story 1 - [Brief Title] (Priority: P1)
+| Thành phần | Trạng thái | Ghi chú |
+|---|---|---|
+| Phân vai BCH và Phòng CM, tách người lập và người duyệt | Implemented | |
+| Chuẩn bị CM: WBS, Gantt, S-Curve kế hoạch, BCH, nguồn lực, Ngân sách cơ sở | Partial | Chưa có rà soát toàn danh mục dự án |
+| Điều kiện khởi công, lưu kết quả và người kiểm tra | Implemented | Server là nơi quyết định |
+| Tiến độ thi công, cập nhật thực tế, giải trình, S-Curve theo quyết định 09/11/2026 | Implemented | S-Curve tổng hợp toàn công ty chưa có |
+| Gantt kéo thả, đổi độ dài, phóng to thu nhỏ | Target | |
+| Nhật ký công trường | Implemented | Chưa có tải ảnh từ camera mobile |
+| Đề xuất nguồn lực, hạn mức BOQ, duyệt cấp 2 | Implemented | Ngưỡng cảnh báo 85/95/100% chưa áp dụng |
+| Chuyển Cung ứng cho máy và nhân công đã duyệt | Partial | |
+| Hồ sơ QA/QC, bằng chứng tài liệu | Partial | Mẫu ISO theo loại dự án chưa được CM duyệt |
+| Nghiệm thu từng phần | Implemented | |
+| Punchlist | Partial | Chưa có CM giám sát quá hạn, ảnh hoặc video, ghim lỗi trên mặt bằng |
+| Vi phạm HSE | Partial | Ma trận duyệt và ủy quyền BCH, CM chưa chốt |
+| QS hai chiều (đầu ra và đầu vào) | Partial | Chưa có điều kiện thanh toán theo QS hai chiều |
+| Hồ sơ hoàn công | Partial | Chưa tự tổng hợp bản vẽ hoàn công, xuất gói |
+| Bàn giao, sẵn sàng bàn giao | Partial | Chưa có hồ sơ ba phần, cổng bàn giao đầy đủ |
+| RFI theo TC-M16, hàng chờ phân người | Implemented | |
+| Cảnh báo đỏ khi chậm quá 5 điểm có thể tái lập | Partial | Ngưỡng giải trình đọc từ cấu hình |
+| Mobile offline cho BCH, ba cổng mobile | Target | |
+| Hồ sơ cũ gắn `DesignProjectId` | Partial | Chờ chuyển sang Dự án (Q-16) |
 
-[Describe this user journey in plain language]
+## User Scenarios & Testing
 
-**Why this priority**: [Explain the value and why it has this priority level]
+### User Story 1 - Chuẩn bị và gate khởi công (Priority: P1)
 
-**Independent Test**: [Describe how this can be tested independently - e.g., "Can be fully tested by [specific action] and delivers [specific value]"]
+PM Phòng CM chuẩn bị dự án sau khi ký hợp đồng. Hệ thống chỉ cho `ReadyToStart` hoặc `InConstruction` khi server xác nhận đủ điều kiện.
 
-**Acceptance Scenarios**:
+**Why this priority**: bảo đảm không thi công khi thiếu IFC, giấy phép, tiến độ, nguồn lực hoặc ngân sách.
 
-1. **Given** [initial state], **When** [action], **Then** [expected outcome]
-2. **Given** [initial state], **When** [action], **Then** [expected outcome]
-
----
-
-### User Story 2 - [Brief Title] (Priority: P2)
-
-[Describe this user journey in plain language]
-
-**Why this priority**: [Explain the value and why it has this priority level]
-
-**Independent Test**: [Describe how this can be tested independently]
-
-**Acceptance Scenarios**:
-
-1. **Given** [initial state], **When** [action], **Then** [expected outcome]
-
----
-
-### User Story 3 - [Brief Title] (Priority: P3)
-
-[Describe this user journey in plain language]
-
-**Why this priority**: [Explain the value and why it has this priority level]
-
-**Independent Test**: [Describe how this can be tested independently]
+**Independent Test**: kiểm tra từng điều kiện thiếu riêng lẻ, rồi đủ, và kiểm tra bản lưu kết quả cùng người kiểm tra.
 
 **Acceptance Scenarios**:
 
-1. **Given** [initial state], **When** [action], **Then** [expected outcome]
+1. **Given** hợp đồng ký, **Then** dự án mới đủ điều kiện chuẩn bị, chưa cho thi công.
+2. **Given** thiếu một trong IFC đã phát hành cho mốc khởi công, giấy phép đã cấp và còn hạn, tiến độ cơ sở đã công bố, kế hoạch BCH và nguồn lực đã duyệt, Ngân sách cơ sở đã khóa, **When** đánh giá khởi công, **Then** server từ chối và liệt kê điều kiện thiếu.
+3. **Given** CM đánh dấu bắt buộc bàn giao mặt bằng, biện pháp thi công hoặc kế hoạch HSE cho phiên bản chuẩn bị, **When** thiếu tài liệu đó, **Then** server từ chối.
+4. **Given** đánh giá đạt, **Then** hệ thống lưu kết quả, bản chụp bằng chứng và người kiểm tra.
+5. **Given** màn hình chỉ báo đủ nhưng điều kiện đã đổi, **When** khởi công, **Then** server kiểm tra lại, không tin giao diện.
 
 ---
 
-[Add more user stories as needed, each with an assigned priority]
+### User Story 2 - Tiến độ, S-Curve và cảnh báo chậm (Priority: P1)
+
+CM lập baseline, Chỉ huy trưởng cập nhật thực tế, hệ thống tính độ chậm so với S-Curve kế hoạch.
+
+**Why this priority**: là căn cứ giám sát chính của Phòng CM.
+
+**Independent Test**: tạo baseline, nhập thực tế vượt và không vượt ngưỡng, nhập thiếu ngày, thay đổi baseline.
+
+**Acceptance Scenarios**:
+
+1. **Given** tỷ trọng các công việc lá WBS không cộng đúng 100%, **When** gửi duyệt, **Then** server từ chối. Mốc và WBS tổng không có tỷ trọng.
+2. **Given** kế hoạch 50% và thực tế 45%, **Then** độ chậm 5 điểm chưa vượt ngưỡng. Thực tế 44% vượt ngưỡng, cần giải trình, kế hoạch khắc phục và hạn.
+3. **Given** ngày thiếu báo cáo thực tế, **Then** hiển thị chưa có dữ liệu, không tính 0%.
+4. **Given** báo cáo tháng hoặc năm, **Then** dùng số cuối kỳ, không nội suy.
+5. **Given** baseline đã công bố, **When** sửa, **Then** server tạo phiên bản mới cần PM duyệt, không ghi đè và không mở khóa.
+6. **Given** người lập baseline, **When** tự duyệt, **Then** server từ chối.
+7. **Given** lịch làm việc, **Then** mặc định Thứ Hai đến Thứ Bảy, Chủ nhật nghỉ, khóa theo phiên bản.
+
+---
+
+### User Story 3 - Nhật ký, nghiệm thu từng phần và punchlist (Priority: P1)
+
+BCH ghi nhật ký, lập biên bản nghiệm thu từng phần và punchlist. CM xác nhận hoặc duyệt độc lập.
+
+**Why this priority**: là bằng chứng hiện trường cho nghiệm thu, thanh toán và KPI.
+
+**Independent Test**: lập nhật ký, gửi, thử tự xác nhận, xác nhận bằng PM khác. Lập biên bản, từ chối, sửa, duyệt. Đi punchlist qua các trạng thái.
+
+**Acceptance Scenarios**:
+
+1. **Given** người lập hoặc người gửi nhật ký, **When** xác nhận, **Then** server từ chối.
+2. **Given** nhật ký Đã gửi hoặc Đã xác nhận, **When** sửa, **Then** phải mở lại về Nháp trước.
+3. **Given** biên bản nghiệm thu, **When** người lập hoặc người gửi duyệt hoặc từ chối, **Then** server từ chối. Từ chối thì người gửi nhận thông báo và biên bản sửa rồi gửi lại.
+4. **Given** biên bản Đã duyệt hoặc Đã huỷ, **Then** bị khóa.
+5. **Given** punchlist Đã sửa, **When** người xử lý tự xác nhận, **Then** trạng thái Đã xác nhận cần xác nhận hợp lệ. Mở lại tăng số lần mở lại.
+6. **Given** vai trò không có quyền xem tất cả, **Then** chỉ thấy hồ sơ liên quan phân công, công việc mình phụ trách, mình tạo hoặc tham gia duyệt.
+
+---
+
+### User Story 4 - Đề xuất nguồn lực và chuyển Cung ứng (Priority: P1)
+
+BCH đề xuất vật tư, máy, nhân công. Vật tư đi qua MR theo BOQ hợp đồng. Máy và nhân công qua CM duyệt, Cung ứng ký hợp đồng, Tài chính thanh toán.
+
+**Why this priority**: kiểm soát chi phí theo ngân sách và hạn mức.
+
+**Independent Test**: đề xuất trong hạn mức, vượt hạn mức, ngoài kế hoạch; duyệt cấp 2; gắn hợp đồng đầu vào; xác nhận cung ứng.
+
+**Acceptance Scenarios**:
+
+1. **Given** đề xuất vượt hạn mức hoặc ngoài kế hoạch, **Then** cần duyệt cấp 2 của CM trước khi chuyển Cung ứng.
+2. **Given** người lập đề xuất, **When** tự duyệt độc lập, **Then** server từ chối.
+3. **Given** hợp đồng đầu vào chưa ký, tạm dừng, hủy hoặc đóng, **When** xác nhận cung ứng, **Then** server từ chối.
+4. **Given** một đề xuất, **Then** gắn đúng một hợp đồng. Nhiều đề xuất dùng chung một hợp đồng được. Đổi hợp đồng chỉ trước khi xác nhận cung ứng.
+5. **Given** xác nhận cung ứng, **Then** không tạo duyệt QS hay đề nghị thanh toán. Bằng chứng đang tham chiếu không xóa được.
+
+---
+
+### User Story 5 - QS hai chiều và bàn giao (Priority: P2)
+
+QS công trường lập đợt nghiệm thu khối lượng đầu ra (với CĐT) và đầu vào (với thầu phụ). CM duyệt cấp 2. Cuối dự án hoàn tất hoàn công và bàn giao.
+
+**Why this priority**: đầu ra sinh mốc phải thu, đầu vào sinh đề nghị thanh toán.
+
+**Independent Test**: lập QS mỗi chiều, duyệt, thay thế, rồi kiểm tra các điều kiện sẵn sàng bàn giao.
+
+**Acceptance Scenarios**:
+
+1. **Given** QS Upstream, **Then** liên kết hợp đồng CĐT và mốc phải thu. QS Downstream liên kết hợp đồng thầu phụ và hồ sơ phải trả. Hai chiều không gộp và không suy từ dấu của số tiền.
+2. **Given** khối lượng đã duyệt, **When** sửa, **Then** server từ chối. Sửa bằng phiên bản thay thế hoặc đảo.
+3. **Given** QS bị thay thế sau khi trình đề nghị thanh toán, **Then** tạo revision của cùng đề nghị, giữ số hóa đơn, duyệt lại. Nếu bị thay thế sau khi duyệt thì không chi tiền đến khi revision mới được duyệt.
+4. **Given** thiếu nghiệm thu từng phần đã duyệt, danh mục hoàn công bắt buộc chưa cấu hình hoặc chưa duyệt hết, còn punchlist chưa xử lý, chạy thử chưa xong, hoặc checklist chưa xong, **When** chuyển Sẵn sàng bàn giao, **Then** server từ chối.
+5. **Given** Hoàn tất bàn giao, **When** không có người ký hoặc không có quyền hoàn tất, **Then** server từ chối.
+6. **Given** màn hình cũ, **When** lưu bàn giao, **Then** server trả xung đột đồng thời.
+
+---
+
+### User Story 6 - RFI trên công trường (Priority: P3)
+
+BCH lập RFI, người thực hiện trả lời, người lập đóng hoặc hỏi lại.
+
+**Why this priority**: ghi lại làm rõ giữa công trường và thiết kế theo TC-M16.
+
+**Independent Test**: lập RFI có người thực hiện, lập RFI chờ phân người, phân người, trả lời, đóng.
+
+**Acceptance Scenarios**:
+
+1. **Given** RFI chọn Phòng Thiết kế, **Then** RFI ở Chờ phân người và chưa ai trả lời được.
+2. **Given** TBP Thiết kế phân người chưa ở trong đội dự án, **Then** hệ thống thêm người đó vào đội rồi thông báo.
+3. **Given** RFI chờ trả lời quá ngày yêu cầu, **Then** hiện Quá hạn.
+4. **Given** xuất sổ TC-M16, **Then** hệ thống lưu bản xuất vào tài liệu dự án, nhóm Chuẩn bị thi công.
 
 ### Edge Cases
 
-<!--
-  ACTION REQUIRED: The content in this section represents placeholders.
-  Fill them out with the right edge cases.
--->
+- Nhật ký đã gửi hoặc đã xác nhận chỉ sửa sau khi mở lại về Nháp.
+- Chỉ xóa hẳn bản nháp và bản bị từ chối. Hồ sơ đã duyệt hoặc đóng đổi bằng thao tác trạng thái. Người có quyền xóa nhật ký ở mọi trạng thái cần xác nhận, không hoàn tác.
+- Bản nháp hoặc dữ liệu chưa đồng bộ không tính là bằng chứng duyệt hay KPI.
+- CM tạo được hồ sơ thay BCH và sửa, gửi, xóa được bản nháp hoặc bản bị từ chối của BCH nếu có quyền duyệt của phân hệ.
+- Liên kết trong hồ sơ bàn giao chỉ nhận HTTP(S) hoặc đường dẫn nội bộ bắt đầu bằng `/`. Liên kết khác chỉ hiện dạng chữ.
+- Tài liệu bằng chứng QA/QC phải có sẵn trong Tài liệu dự án và chỉ xuất hiện một lần trong một hồ sơ. Hệ thống không đoán loại từ tên tệp.
+- Bản vẽ thi công liên kết tối đa 200 bản vẽ IFC đã phát hành cùng dự án. Chưa có tự thay revision.
+- Xác nhận cung ứng không thay duyệt QS hay thanh toán.
+- Mất kết nối: BCH cần thử lại an toàn, gửi trùng không tạo bản ghi trùng (hiến pháp). Màn hình hiện chưa lưu thao tác offline để đồng bộ sau.
 
-- What happens when [boundary condition]?
-- How does system handle [error scenario]?
-
-## Requirements *(mandatory)*
-
-<!--
-  ACTION REQUIRED: The content in this section represents placeholders.
-  Fill them out with the right functional requirements.
--->
+## Requirements
 
 ### Functional Requirements
 
-- **FR-001**: System MUST [specific capability, e.g., "allow users to create accounts"]
-- **FR-002**: System MUST [specific capability, e.g., "validate email addresses"]
-- **FR-003**: Users MUST be able to [key interaction, e.g., "reset their password"]
-- **FR-004**: System MUST [data requirement, e.g., "persist user preferences"]
-- **FR-005**: System MUST [behavior, e.g., "log all security events"]
+- **FR-001** (Implemented): Hệ thống MUST tách người lập và người duyệt cho đề xuất vật tư, QA/QC, QS, vi phạm HSE, VO. Server MUST từ chối duyệt độc lập hồ sơ do chính người đó lập. Nút duyệt MUST chỉ hiện với người duyệt.
+- **FR-002** (Implemented): Phòng CM MUST làm việc trên chính hồ sơ BCH lập, mỗi khu vực CM hiện mọi trạng thái.
+- **FR-003** (Implemented): Server MUST chỉ cho dự án sang `ReadyToStart` hoặc `InConstruction` khi gate đạt: IFC đã phát hành cho mốc khởi công, giấy phép bắt buộc đã cấp và còn hạn, tiến độ cơ sở đã công bố, kế hoạch BCH và nguồn lực đã duyệt, Ngân sách cơ sở đã khóa. Bàn giao mặt bằng, biện pháp thi công, kế hoạch HSE MUST bắt buộc khi CM đánh dấu cho phiên bản chuẩn bị. Gate MUST lưu bản chụp bằng chứng và người kiểm tra.
+- **FR-004** (Implemented): Baseline đã công bố MUST NOT ghi đè hay mở khóa. Thay đổi MUST tạo phiên bản mới, PM duyệt, có lịch sử. Ngân sách hoặc phạm vi đổi MUST cần VO áp dụng.
+- **FR-005** (Implemented): % thực tế MUST lấy từ báo cáo BCH với người và thời điểm. Tỷ trọng công việc lá MUST cộng đúng 100%, PM duyệt độc lập. Độ chậm MUST bằng % kế hoạch trừ % thực tế bằng điểm phần trăm. Chậm lớn hơn ngưỡng cấu hình MUST bắt buộc giải trình, kế hoạch khắc phục, hạn. Thiếu báo cáo MUST hiện chưa có dữ liệu.
+- **FR-006** (Partial): Hệ thống SHOULD lưu đầu vào và phiên bản baseline để tái lập kết quả độ chậm. Ngưỡng 5 điểm là theo quyết định 24/10/2026, trang giải trình đọc ngưỡng từ cấu hình (hiến pháp, Principle III). Cần đối chiếu giá trị mặc định với quyết định này.
+- **FR-007** (Implemented): Nhật ký công trường MUST có Nháp, Đã gửi, Đã xác nhận. Người lập hoặc người gửi MUST NOT xác nhận.
+- **FR-008** (Implemented): Biên bản nghiệm thu từng phần MUST có Bản nháp, Chờ duyệt, Đã duyệt, Bị từ chối, Đã huỷ. Người duyệt MUST là PM, Design Manager, Trưởng bộ phận Thiết kế hoặc Trưởng bộ phận Thi công và khác người lập, người gửi.
+- **FR-009** (Implemented): Punchlist MUST có trạng thái Mở, Đang xử lý, Đã sửa, Đã xác nhận, Đã huỷ, cờ Trễ hạn, số lần mở lại.
+- **FR-010** (Partial): QA/QC MUST ghi bằng chứng bằng mã tài liệu dự án đang hoạt động, phân loại: biên bản nghiệm thu, mẫu, kết quả thí nghiệm, chứng chỉ vật liệu, nhật ký công trường, khác. Checklist bắt buộc theo loại dự án chưa có.
+- **FR-011** (Implemented): QA/QC, HSE, Punchlist, nhật ký, QS Upstream và QS Downstream MUST là các bản ghi riêng, mỗi bản ghi có liên kết dự án và WBS, vòng đời, người chịu trách nhiệm, bằng chứng, thời điểm và kiểm soát đồng thời.
+- **FR-012** (Implemented): Đề xuất nguồn lực MUST có loại vật tư, máy, nhân công. Vật tư MUST dùng lại luồng MR và BOQ. Đề xuất vượt hạn mức hoặc ngoài kế hoạch MUST cần duyệt cấp 2 của CM trước Cung ứng.
+- **FR-013** (Partial): Xác nhận cung ứng MUST yêu cầu hợp đồng đầu vào đã ký còn hiệu lực và một tài liệu bằng chứng, không tạo duyệt QS hay thanh toán.
+- **FR-014** (Implemented): Mọi lần chuyển trạng thái MUST ghi người, thời điểm, ý kiến và phiên bản được xem. Dự án, khu vực và tab MUST giữ trên URL.
+- **FR-015** (Implemented): Hồ sơ bàn giao MUST có Bản nháp, Sẵn sàng bàn giao, Đã bàn giao, Mở lại, Đã huỷ, và điều kiện sẵn sàng như User Story 5. Quyền bàn giao MUST tách thành mở màn hình, xem và xuất mọi dự án, tạo sửa xóa trong phạm vi, sửa mọi dự án, hoàn tất.
+- **FR-016** (Implemented): Hồ sơ hoàn công MUST có Bản nháp, Chờ duyệt, Đã duyệt, Đã lưu trữ, Đã huỷ. Tên tài liệu MUST NOT trùng trong một dự án.
+- **FR-017** (Implemented): RFI MUST đánh số RFI-01 theo dự án, theo TC-M16, có hàng chờ phân người cho TBP Thiết kế, và lưu bản xuất sổ vào tài liệu dự án.
+- **FR-018** (Implemented): Bản vẽ thi công MUST chỉ chọn từ IFC đã phát hành của cùng dự án, tối đa 200 bản vẽ mỗi công việc.
+- **FR-019** (Implemented): Hồ sơ chất lượng MUST đồng bộ vào thư mục Drive `05_ThiCong/03_ChatLuong_NghiemThu` (tên theo cấu hình mặc định ở `008-documents-drive`) qua luồng tài liệu bền vững. Hệ thống là nơi quyết định trạng thái, quyền, lịch sử. Lỗi Drive MUST hiển thị và thử lại được.
+- **FR-020** (Target): Ngưỡng cảnh báo BOQ trên yêu cầu vật tư (vàng 85%, cam 95%, đỏ trên 100% chặn đặt hàng và cần VO) SHOULD áp dụng sau khi NICON chốt công thức (mục 15 của quyết định còn mở).
+- **FR-021** (Target): Điều kiện thanh toán đầu vào (hợp đồng đầu vào đã ký, phiếu nhập kho hợp lệ khi có vật tư, QS đầu vào đã duyệt) SHOULD chuyển hồ sơ cho Kế toán xem xét, không tự thanh toán. Bằng chứng thiếu, lệch, bị đảo hoặc thay thế MUST chặn.
+- **FR-022** (Target): Màn hình BCH SHOULD ưu tiên mobile cho mạng yếu, có thử lại an toàn và làm việc offline. Màn hình CM ưu tiên desktop.
+- **FR-023** (Open decision): ma trận duyệt và ủy quyền cho yêu cầu vật tư, QA/QC, HSE, QS, VO, chính sách VO, chứng từ thanh toán 4 loại gói, danh mục QA/QC bắt buộc, công thức ngưỡng BOQ 85/95/100%, chuyển hồ sơ cũ sang Dự án (Q-16). Chủ sở hữu quyết định: NICON.
 
-*Example of marking unclear requirements:*
+### Key Entities
 
-- **FR-006**: System MUST authenticate users via [NEEDS CLARIFICATION: auth method not specified - email/password, SSO, OAuth?]
-- **FR-007**: System MUST retain user data for [NEEDS CLARIFICATION: retention period not specified]
+- **Construction preparation**: phiên bản chuẩn bị CM, tổ chức BCH, kế hoạch nguồn lực, Ngân sách cơ sở, gate khởi công và bản chụp bằng chứng.
+- **ConstructionTask, CM schedule version**: công việc WBS, tỷ trọng, baseline theo phiên bản, thực tế và giải trình.
+- **SiteDiary, PunchItem, AcceptanceRecord, AsBuiltDocument, HandoverRecord**: hồ sơ hiện trường và chất lượng.
+- **Resource request**: đề xuất vật tư, máy, nhân công với duyệt cấp 2 và chuyển Cung ứng.
+- **QS batch (Upstream, Downstream)**: đợt nghiệm thu khối lượng theo chiều hợp đồng.
+- **HseViolation**: vi phạm HSE với hành động khắc phục.
+- **Rfi**: yêu cầu thông tin công trường.
 
-### Key Entities *(include if feature involves data)*
-
-- **[Entity 1]**: [What it represents, key attributes without implementation]
-- **[Entity 2]**: [What it represents, relationships to other entities]
-
-## Success Criteria *(mandatory)*
-
-<!--
-  ACTION REQUIRED: Define measurable success criteria.
-  These must be technology-agnostic and measurable.
--->
+## Success Criteria
 
 ### Measurable Outcomes
 
-- **SC-001**: [Measurable metric, e.g., "Users can complete account creation in under 2 minutes"]
-- **SC-002**: [Measurable metric, e.g., "System handles 1000 concurrent users without degradation"]
-- **SC-003**: [User satisfaction metric, e.g., "90% of users successfully complete primary task on first attempt"]
-- **SC-004**: [Business metric, e.g., "Reduce support tickets related to [X] by 50%"]
+- **SC-001**: 0 dự án sang `InConstruction` khi thiếu một điều kiện gate. Mỗi lần chuyển có bản chụp bằng chứng và người.
+- **SC-002**: 0 hồ sơ MR, QA/QC, QS, HSE hoặc VO được duyệt bởi chính người lập (test tích hợp chạy dưới vai trò thật).
+- **SC-003**: Với cùng đầu vào và phiên bản baseline, độ chậm tính lại cho kết quả giống nhau.
+- **SC-004**: 0 bản nháp hoặc dữ liệu chưa đồng bộ được tính vào bằng chứng duyệt hay KPI.
+- **SC-005**: Gửi trùng một bản ghi sau khi mất kết nối không tạo bản ghi trùng.
 
 ## Assumptions
 
-<!--
-  ACTION REQUIRED: The content in this section represents placeholders.
-  Fill them out with the right assumptions based on reasonable defaults
-  chosen when the feature description did not specify certain details.
--->
+- Mỗi dự án có BCH riêng. Một người tham gia nhiều BCH, quyền theo từng dự án (NICON 18/10/2026).
+- Cách tính S-Curve theo quyết định NICON ủy quyền ngày 09/11/2026. Biến thể khác cần NICON xác nhận.
+- Mẫu ISO NICON (`docs/Nicon/ISO/`) chưa được CM duyệt thành checklist bắt buộc theo loại dự án.
+- Tên thư mục Drive theo cấu hình mặc định mô tả ở `008-documents-drive`: hồ sơ chất lượng ở `05_ThiCong/03_ChatLuong_NghiemThu`, sổ RFI xuất ở `05_ThiCong/01_ChuanBi`. Hiến pháp và `docs/user_guide.md` mục 3.4.0 còn ghi tên `04_Thi_cong_Nghiem_thu`, lệch với mục 3.7.2. Ghi nhận ở `008-documents-drive`.
+- Hồ sơ Thi công, Nhật ký, Punch, Nghiệm thu, Hoàn công, Bàn giao còn dùng `DesignProjectId` (ranh giới tương thích). Không xây aggregate mới trên khóa này.
 
-- [Assumption about target users, e.g., "Users have stable internet connectivity"]
-- [Assumption about scope boundaries, e.g., "Mobile support is out of scope for v1"]
-- [Assumption about data/environment, e.g., "Existing authentication system will be reused"]
-- [Dependency on existing system/service, e.g., "Requires access to the existing user profile API"]
+## Liên kết
+
+- Module liên quan: `001-projects`, `003-design` (IFC), `004-permits` (giấy phép), `006-procurement-boq` (MR, BOQ, hợp đồng đầu vào), `007-finance` (phải thu, phải trả, VO), `008-documents-drive`, `009-reports-kpi`.
+- Hợp đồng kỹ thuật: `docs/application_developer.md` mục 13.
