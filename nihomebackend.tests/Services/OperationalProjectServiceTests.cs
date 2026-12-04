@@ -388,7 +388,8 @@ public class OperationalProjectServiceTests : IDisposable
 
         Assert.Equal(new DateTime(2026, 11, 15), updated!.StartDate);
         Assert.Equal(new DateTime(2027, 2, 15), updated.EndDate);
-        Assert.True(updated.DatesFromContracts);
+        Assert.True(updated.StartFromContracts);
+        Assert.True(updated.EndFromContracts);
     }
 
     [Fact]
@@ -403,7 +404,8 @@ public class OperationalProjectServiceTests : IDisposable
 
         Assert.Equal(new DateTime(2026, 1, 1), updated!.StartDate);
         Assert.Equal(new DateTime(2026, 12, 31), updated.EndDate);
-        Assert.False(updated.DatesFromContracts);
+        Assert.False(updated.StartFromContracts);
+        Assert.False(updated.EndFromContracts);
     }
 
     [Fact]

@@ -111,8 +111,9 @@ const milestoneStatusClass: Record<PaymentMilestoneStatus, string> = {
 
 type OperationalProjectForm = UpdateOperationalProjectRequest & {
   code: string;
-  /** The dates come from signed sale contracts, so the form shows them read-only. */
-  datesFromContracts?: boolean;
+  /** A date comes from signed sale contracts, so the form shows it read-only. */
+  startFromContracts?: boolean;
+  endFromContracts?: boolean;
 };
 
 const emptyForm = (): OperationalProjectForm => ({
@@ -412,7 +413,8 @@ const OperationalProjects = () => {
       constructionKind: project.constructionKind ?? null,
       businessSectorCode: project.businessSectorCode ?? null,
       siteAreaM2: project.siteAreaM2 ?? null,
-      datesFromContracts: project.datesFromContracts,
+      startFromContracts: project.startFromContracts,
+      endFromContracts: project.endFromContracts,
     });
     setFormError(null);
     setDialogOpen(true);
@@ -1800,12 +1802,12 @@ const OperationalProjects = () => {
                 id="project-start"
                 type="date"
                 value={dateInput(form.startDate)}
-                disabled={form.datesFromContracts}
+                disabled={form.startFromContracts}
                 onChange={(event) =>
                   setForm((current) => ({ ...current, startDate: event.target.value }))
                 }
               />
-              {form.datesFromContracts && (
+              {form.startFromContracts && (
                 <p className="mt-1 text-xs text-muted-foreground">
                   {t("operationalProjects.field.datesFromContracts")}
                 </p>
@@ -1817,12 +1819,12 @@ const OperationalProjects = () => {
                 id="project-end"
                 type="date"
                 value={dateInput(form.endDate)}
-                disabled={form.datesFromContracts}
+                disabled={form.endFromContracts}
                 onChange={(event) =>
                   setForm((current) => ({ ...current, endDate: event.target.value }))
                 }
               />
-              {form.datesFromContracts && (
+              {form.endFromContracts && (
                 <p className="mt-1 text-xs text-muted-foreground">
                   {t("operationalProjects.field.datesFromContracts")}
                 </p>

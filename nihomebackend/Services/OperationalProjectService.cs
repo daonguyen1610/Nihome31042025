@@ -189,7 +189,8 @@ public class OperationalProjectService(
         var response = Map(project, approvedVoTotals, milestoneSummaries, displayCurrency, usdVndRate);
         response.CodeLocked = project.Contracts.Any(LocksProjectCodeInMemory);
         var contractFrame = ContractFrame(project.Contracts);
-        response.DatesFromContracts = contractFrame.Start is not null || contractFrame.End is not null;
+        response.StartFromContracts = contractFrame.Start is not null;
+        response.EndFromContracts = contractFrame.End is not null;
         if (await db.GoogleDriveCredentials.AnyAsync(settings => settings.Enabled, ct))
         {
             var folders = db.ProjectDriveFolders.Where(folder => folder.OperationalProjectId == id);
