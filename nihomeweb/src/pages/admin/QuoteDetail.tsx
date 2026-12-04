@@ -105,6 +105,7 @@ import {
   formatDate,
   formatDateTime,
   formatMoney,
+  formatNumber,
   normalizeCurrency,
   useDisplaySettings,
 } from "@/lib/displaySettings";
@@ -1611,7 +1612,7 @@ const AdminQuoteDetail = () => {
                 data-testid="quote-expected-margin"
               >
                 <span>{t("quotes.field.expectedMargin")}</span>
-                <span>{marginPercent === null ? t("quotes.margin.none") : `${marginPercent}%`}</span>
+                <span>{marginPercent === null ? t("quotes.margin.none") : formatMargin(marginPercent)}</span>
               </div>
               <div className="my-2 border-t" />
               <div className="flex items-center justify-between">
@@ -2254,6 +2255,10 @@ function workflowIcon(k: WorkflowKind) {
   }
 }
 
+/** One decimal in the user's locale, so 20 shows as "20,0%" in Vietnamese. */
+const formatMargin = (percent: number) =>
+  `${formatNumber(percent, null, { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`;
+
 const FORM_FIELD_LABEL = "text-xs uppercase tracking-wide text-muted-foreground";
 
 const FormField = ({ label, children }: { label: string; children: React.ReactNode }) => (
@@ -2321,7 +2326,7 @@ const QuoteVersionDetails = ({
         <dd className="font-medium">
           {version.expectedMarginPercent == null
             ? t("quotes.margin.none")
-            : `${version.expectedMarginPercent}%`}
+            : formatMargin(version.expectedMarginPercent)}
         </dd>
       </div>
     </dl>
