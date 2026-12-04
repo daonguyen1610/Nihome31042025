@@ -1788,7 +1788,7 @@ export const ProjectMasterSchedule = ({
               >
                 <p className="flex items-center gap-2 font-medium">
                   <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden />
-                  {t("scheduleUx.frameWarning.title", {
+                  {t("operationalProjects.schedule.frameWarning.title", {
                     start: formatScheduleDate(schedule.contractStart),
                     end: formatScheduleDate(schedule.contractEnd),
                   })}
@@ -1799,10 +1799,14 @@ export const ProjectMasterSchedule = ({
                       {[
                         `${warning.wbsCode} ${warning.title}`,
                         warning.daysEarly > 0
-                          ? t("scheduleUx.frameWarning.early", { days: warning.daysEarly })
+                          ? t("operationalProjects.schedule.frameWarning.early", {
+                              days: warning.daysEarly,
+                            })
                           : null,
                         warning.daysLate > 0
-                          ? t("scheduleUx.frameWarning.late", { days: warning.daysLate })
+                          ? t("operationalProjects.schedule.frameWarning.late", {
+                              days: warning.daysLate,
+                            })
                           : null,
                       ]
                         .filter(Boolean)
