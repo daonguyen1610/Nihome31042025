@@ -42,6 +42,9 @@ public class ContractResponse
     public int? OpportunityId { get; set; }
     public string? OpportunityTitle { get; set; }
 
+    /// <summary>Stage of the linked opportunity, so the page can warn when it is Lost. Detail only.</summary>
+    public OpportunityStage? OpportunityStage { get; set; }
+
     /// <summary>
     /// Tender that produced the linked opportunity, when the contract follows a won tender.
     /// Derived from Tender.WonOpportunityId; no duplicate relationship is persisted on Contract.

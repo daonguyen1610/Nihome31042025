@@ -1487,6 +1487,7 @@ export interface ContractResponse {
   vendorName?: string | null;
   opportunityId?: number | null;
   opportunityTitle?: string | null;
+  opportunityStage?: OpportunityStage | null;
   sourceTenderId?: number | null;
   sourceTenderCode?: string | null;
   sourceTenderName?: string | null;
