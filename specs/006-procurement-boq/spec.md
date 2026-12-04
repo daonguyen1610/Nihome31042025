@@ -1,131 +1,238 @@
-# Feature Specification: [FEATURE NAME]
+# Module Specification: Cung ứng và BOQ
 
-**Feature Branch**: `[###-feature-name]`
+**Module**: 006-procurement-boq (module spec sống, không phải feature spec)
 
-**Created**: 2026-12-04
+**Cập nhật**: 2026-12-04
 
-**Status**: Draft
+**Nguồn**: `docs/user_guide.md` mục 2.5.3, 3.0.2, 3.5; `docs/application_developer.md` mục 10, 11
 
-**Input**: User description: "$ARGUMENTS"
+**Mã hóa trạng thái**: `Implemented`, `Partial`, `Target`, `Open decision`
 
-## User Scenarios & Testing *(mandatory)*
+## Phạm vi
 
-<!--
-  IMPORTANT: User stories should be PRIORITIZED as user journeys ordered by importance.
-  Each user story/journey must be INDEPENDENTLY TESTABLE - meaning if you implement just ONE of them,
-  you should still have a viable MVP (Minimum Viable Product) that delivers value.
+Nhà cung cấp và thầu phụ, BOQ dự án (dự thầu, hợp đồng), giá đầu vào của báo giá, RFQ và so sánh giá, trao thầu, yêu cầu vật tư (MR), kho, cảnh báo vật tư, nhận IFC phía Cung ứng. Màn hình theo dự án nằm ở **Cung ứng, Kiểm soát cung ứng**. Báo giá đầu ra ở `002-crm-sales`. Thanh toán ở `007-finance`. Yêu cầu máy và nhân công ở `005-construction`.
 
-  Assign priorities (P1, P2, P3, etc.) to each story, where P1 is the most critical.
-  Think of each story as a standalone slice of functionality that can be:
-  - Developed independently
-  - Tested independently
-  - Deployed independently
-  - Demonstrated to users independently
--->
+## Trạng thái giao hàng
 
-### User Story 1 - [Brief Title] (Priority: P1)
+| Thành phần | Trạng thái | Ghi chú |
+|---|---|---|
+| Nhà cung cấp và thầu phụ, đánh giá, hồ sơ năng lực | Implemented | Cần kết nối mạng |
+| Báo giá đầu vào: BOQ Excel và báo giá nhà cung cấp | Implemented | |
+| BOQ dự án: upload, kiểm tra, phiên bản, duyệt | Implemented | Chỉ các mẫu cố định |
+| BOQ dự thầu chuyển thành BOQ hợp đồng, upload BOQ hợp đồng | Implemented | Một lần mỗi dự án |
+| Thư viện mẫu BOQ chỉ đọc | Implemented | |
+| RFQ, cổng báo giá nhà cung cấp, so sánh, trao thầu | Implemented | |
+| Yêu cầu vật tư, hạn mức A | Implemented | MR do PM, Cung ứng, Trưởng bộ phận Cung ứng lập trực tiếp, hoặc tạo từ đề xuất BCH đã được Phòng CM duyệt |
+| Kho: phiếu nhập, xuất, ghi sổ, đảo | Implemented | |
+| Cảnh báo vật tư: xuất vượt BOQ, thiếu vật tư | Implemented | |
+| Nhận IFC và xác nhận | Implemented | |
+| Trình nhập BOQ nhiều sheet tổng quát (tự nhận sheet, ghép cột, đối chiếu tổng) | Target | |
+| BOQ kế hoạch (CM), BOQ thực tế (BCH), so sánh ba bản | Target | Quyết định họp 31/10/2026 |
+| Ngưỡng BOQ 85/95/trên 100% trên yêu cầu vật tư | Partial | Chặn vượt hạn mức đã giao; mức Vàng, Cam hiện ở yêu cầu BCH, chưa ở MR của Cung ứng |
+| Duyệt hợp đồng mua vào theo hạn mức (N-06) | Target | |
 
-[Describe this user journey in plain language]
+## User Scenarios & Testing
 
-**Why this priority**: [Explain the value and why it has this priority level]
+### User Story 1 - Giá đầu vào cho báo giá (Priority: P1)
 
-**Independent Test**: [Describe how this can be tested independently - e.g., "Can be fully tested by [specific action] and delivers [specific value]"]
+Cung ứng upload BOQ dự thầu hoặc nhập báo giá nhà cung cấp trong nhóm công việc yêu cầu giá đầu vào, gửi duyệt, trưởng nhóm duyệt.
 
-**Acceptance Scenarios**:
+**Why this priority**: không có giá đầu vào đã duyệt thì Kinh doanh không lập được báo giá đầu ra.
 
-1. **Given** [initial state], **When** [action], **Then** [expected outcome]
-2. **Given** [initial state], **When** [action], **Then** [expected outcome]
-
----
-
-### User Story 2 - [Brief Title] (Priority: P2)
-
-[Describe this user journey in plain language]
-
-**Why this priority**: [Explain the value and why it has this priority level]
-
-**Independent Test**: [Describe how this can be tested independently]
+**Independent Test**: kiểm tra file, tạo phiên bản Nháp, gửi duyệt thiếu và đủ đơn giá, duyệt bằng người khác.
 
 **Acceptance Scenarios**:
 
-1. **Given** [initial state], **When** [action], **Then** [expected outcome]
+1. **Given** file Excel, **When** Kiểm tra file, **Then** hệ thống chưa lưu gì. Kết quả hiện từng sheet (hạng mục, dòng bỏ qua, thiếu đơn giá hoặc đơn vị, tổng) hoặc lỗi theo sheet, ô và cách sửa.
+2. **Given** kiểm tra đạt, **When** Xác nhận, **Then** tạo phiên bản Nháp R1, R2 và giữ bản cũ làm lịch sử. Tải file BOQ trả đúng file đã upload.
+3. **Given** bản còn thiếu đơn giá, **When** Gửi duyệt, **Then** server từ chối. Bản đó ở Nháp.
+4. **Given** người upload hoặc người gửi, **When** tự Duyệt, **Then** server từ chối. Duyệt hoặc Từ chối cần lý do với từ chối.
+5. **Given** BOQ được duyệt, **Then** hiển thị Đã duyệt (dự thầu), các phòng xem được, là nguồn dòng cho báo giá BOQ, và không phải hạn mức vật tư.
+6. **Given** báo giá nhà cung cấp, **When** đã được báo giá tham chiếu, **Then** chào giá bị khóa. Giá đầu vào Chờ duyệt khóa sửa. Từ chối sửa và gửi lại được.
+7. **Given** số nhập kiểu Việt Nam `12.500` hoặc `0,001`, **Then** hệ thống đọc đúng.
 
 ---
 
-### User Story 3 - [Brief Title] (Priority: P3)
+### User Story 2 - BOQ hợp đồng làm hạn mức (Priority: P1)
 
-[Describe this user journey in plain language]
+Sau khi trúng thầu và ký hợp đồng đầu ra, BOQ dự thầu đã duyệt chuyển thành BOQ hợp đồng. BOQ này là hạn mức cho MR, RFQ và kho.
 
-**Why this priority**: [Explain the value and why it has this priority level]
+**Why this priority**: là hạn mức duy nhất của vật tư thi công.
 
-**Independent Test**: [Describe how this can be tested independently]
+**Independent Test**: chuyển BOQ, thử chuyển lần hai, upload BOQ hợp đồng khác biệt, duyệt bằng PM khác người gửi.
 
 **Acceptance Scenarios**:
 
-1. **Given** [initial state], **When** [action], **Then** [expected outcome]
+1. **Given** hợp đồng đầu ra đã ký, **When** PM hoặc BGĐ Chuyển thành BOQ hợp đồng, **Then** giữ nguyên file và dòng, không tạo file mới.
+2. **Given** dự án đã chuyển một lần, **When** chuyển lại, **Then** server từ chối.
+3. **Given** BOQ hợp đồng khác BOQ dự thầu, **When** Cung ứng hoặc QS upload BOQ hợp đồng, **Then** tạo phiên bản Nháp gắn hợp đồng đã ký. PM của dự án hoặc BGĐ duyệt.
+4. **Given** người lập hoặc người gửi duyệt BOQ, **Then** server từ chối, kể cả khi là PM.
+5. **Given** BOQ dự thầu, **When** dùng làm hạn mức MR, **Then** không được. Chỉ BOQ gắn hợp đồng đã ký.
+6. **Given** sửa dòng BOQ trực tiếp trên web, **Then** không có thao tác. Sửa file và upload phiên bản mới.
 
 ---
 
-[Add more user stories as needed, each with an assigned priority]
+### User Story 3 - RFQ, so sánh giá và trao thầu (Priority: P1)
+
+Cung ứng phát RFQ từ dòng BOQ đã duyệt, nhà cung cấp báo giá qua cổng, Ban giám đốc trao thầu (quyền `proc.rfqs.award`) và hệ thống tạo hợp đồng đầu vào Nháp.
+
+**Why this priority**: chọn nhà cung cấp có căn cứ và truy vết.
+
+**Independent Test**: tạo RFQ, nhà cung cấp gửi báo giá qua đường dẫn có hạn, so sánh, trao thầu thiếu, vượt, đủ.
+
+**Acceptance Scenarios**:
+
+1. **Given** dự án chưa có BOQ đã duyệt, **When** tạo RFQ, **Then** server từ chối.
+2. **Given** RFQ gắn gói thầu, **When** gói thầu khác dự án hoặc không còn Đang chuẩn bị, **Then** server từ chối. Xóa gói thầu không xóa RFQ, chỉ bỏ liên kết.
+3. **Given** nhà cung cấp ngừng hoạt động, **Then** không được mời và không được đánh dấu giá thấp nhất.
+4. **Given** báo giá thiếu dòng, **Then** chỉ tham gia so sánh ở dòng có giá. Thiếu giá khác giá 0.
+5. **Given** chọn bên điểm thấp hơn, **When** thiếu lý do, **Then** server từ chối.
+6. **Given** phân bổ thiếu hoặc vượt nhu cầu, **When** trao thầu, **Then** server chặn.
+7. **Given** khối lượng cung cấp vật tư, **When** không tham chiếu yêu cầu vật tư đã duyệt, **Then** server từ chối. Thầu phụ không cần.
+8. **Given** trao thầu thành công, **Then** mỗi nhà cung cấp được chọn có một hợp đồng đầu vào Nháp, giá trị và dòng đã trao bị khóa.
+
+---
+
+### User Story 4 - Yêu cầu vật tư và hạn mức A (Priority: P1)
+
+CHT, KS QA/QC hoặc QS công trường lập đề xuất vật tư; sau khi Phòng CM duyệt, hệ thống tạo MR. PM, Cung ứng hoặc Trưởng bộ phận Cung ứng cũng lập MR trực tiếp. PM của dự án hoặc Ban giám đốc duyệt theo hạn mức A.
+
+**Why this priority**: kiểm soát vật tư theo hợp đồng.
+
+**Independent Test**: lập yêu cầu dưới và trên hạn mức A, duyệt bằng đúng vai trò, thử duyệt bằng sai vai trò.
+
+**Acceptance Scenarios**:
+
+1. **Given** ngày cần không ở tương lai, hạng mục trùng trong BOQ hiện hành, hoặc khối lượng vượt hạn mức còn lại, **When** lưu, **Then** server từ chối.
+2. **Given** giá trị yêu cầu không vượt hạn mức A, **When** Trình duyệt, **Then** PM của dự án duyệt và PM nhận thông báo. Vượt thì chỉ BGĐ duyệt, mọi thành viên BGĐ nhận thông báo.
+3. **Given** hạn mức A để trống, **Then** PM duyệt mọi yêu cầu.
+4. **Given** đổi hạn mức A sau khi yêu cầu đã trình, **Then** người duyệt của yêu cầu đó không đổi vì hạn mức đã ghi vào yêu cầu lúc trình.
+5. **Given** người yêu cầu, Cung ứng hoặc Admin, **When** duyệt yêu cầu vật tư, **Then** server từ chối.
+6. **Given** người ngoài dự án, **Then** không thấy bản ghi.
+7. **Given** Hủy, **Then** cần lý do và từ trạng thái chưa kết thúc.
+
+---
+
+### User Story 5 - Kho và cảnh báo vật tư (Priority: P2)
+
+Thủ kho nhập, xuất vật tư. Hệ thống cảnh báo khi xuất vượt BOQ hoặc nhập thiếu so với yêu cầu đã duyệt.
+
+**Why this priority**: bảo vệ hạn mức và phát hiện thiếu hụt sớm.
+
+**Independent Test**: tạo, ghi sổ, đảo phiếu, kiểm tra tồn và cảnh báo tự cập nhật.
+
+**Acceptance Scenarios**:
+
+1. **Given** phiếu nháp, **When** người khác người tạo sửa, **Then** server từ chối.
+2. **Given** Ghi sổ, **Then** cập nhật tồn kho và khóa phiếu. Sai thì Đảo giao dịch kèm lý do.
+3. **Given** đảo phiếu nhập làm tồn kho âm, **Then** server từ chối.
+4. **Given** tổng xuất đã ghi sổ vượt hạn mức BOQ, **Then** tạo cảnh báo Xuất vượt BOQ. Nhập chưa đủ cho yêu cầu đã duyệt tạo Thiếu vật tư.
+5. **Given** dữ liệu nguồn được sửa, **Then** cảnh báo tự đóng và tự mở lại nếu tái diễn. Tiếp nhận xử lý chỉ ghi trách nhiệm, không đóng cảnh báo.
+6. **Given** sau sự cố, **When** dùng Đối chiếu dữ liệu nguồn, **Then** không sửa kho hay BOQ.
+
+---
+
+### User Story 6 - Quản lý nhà cung cấp và nhận IFC (Priority: P3)
+
+Cung ứng quản lý hồ sơ nhà cung cấp. Người nhận Cung ứng xác nhận IFC.
+
+**Why this priority**: là dữ liệu nền cho RFQ và hợp đồng đầu vào.
+
+**Independent Test**: tạo nhà cung cấp thiếu liên hệ, trùng mã, xóa có và không có hợp đồng, xác nhận IFC.
+
+**Acceptance Scenarios**:
+
+1. **Given** thiếu cả số điện thoại và email hợp lệ, hoặc trùng mã hoặc tên công ty, **Then** server từ chối.
+2. **Given** nhà cung cấp còn hợp đồng, đánh giá, đề nghị thanh toán hoặc tệp dùng chung, **When** xóa, **Then** bị chặn trong bảng ảnh hưởng.
+3. **Given** người nhận đã được Thiết kế chọn, **When** xác nhận đã nhận IFC, **Then** ghi người và thời điểm. Không tạo RFQ hay đề nghị mua.
 
 ### Edge Cases
 
-<!--
-  ACTION REQUIRED: The content in this section represents placeholders.
-  Fill them out with the right edge cases.
--->
+- Dòng BOQ không có khối lượng không thành dòng BOQ. Dòng diễn giải không có STT không phải hạng mục, điền giá vào dòng đó báo lỗi.
+- Báo giá cũ lập từ bảng đơn giá hoặc dòng gõ tay vẫn xem được nhưng phải áp dụng BOQ dự án trước khi lưu hoặc gửi duyệt lại.
+- Khối lượng đã yêu cầu trên BOQ cũ vẫn tính cho cùng hạng mục khi có phiên bản BOQ mới từ VO.
+- BOQ upload ở nhóm giá đầu vào không gửi duyệt hay duyệt được từ Kiểm soát cung ứng. Kiểm soát cung ứng không có nút upload.
+- Tệp bỏ dở của nhà cung cấp tự hết hạn sau 24 giờ. Tệp lỗi giữ lại để thử lại.
+- Nhà cung cấp cần giữ cho báo cáo lịch sử chuyển ngừng hoạt động, không xóa.
+- Hợp đồng đầu vào chọn nhà cung cấp đúng loại: Nhà cung cấp hoặc Cả hai cho cung cấp, Thầu phụ hoặc Cả hai cho thầu phụ.
+- BOQ preliminary Quote BOQ, Tender Estimate, design quantity takeoff, Execution BOQ và Final BOQ là các loại khác nhau. Không đẩy workbook từ loại này sang loại khác theo tên module, tên file hay nhãn sheet.
 
-- What happens when [boundary condition]?
-- How does system handle [error scenario]?
-
-## Requirements *(mandatory)*
-
-<!--
-  ACTION REQUIRED: The content in this section represents placeholders.
-  Fill them out with the right functional requirements.
--->
+## Requirements
 
 ### Functional Requirements
 
-- **FR-001**: System MUST [specific capability, e.g., "allow users to create accounts"]
-- **FR-002**: System MUST [specific capability, e.g., "validate email addresses"]
-- **FR-003**: Users MUST be able to [key interaction, e.g., "reset their password"]
-- **FR-004**: System MUST [data requirement, e.g., "persist user preferences"]
-- **FR-005**: System MUST [behavior, e.g., "log all security events"]
+- **FR-001** (Implemented): Hệ thống MUST phân biệt năm loại BOQ: BOQ sơ bộ, BOQ dự thầu, khối lượng từ hồ sơ thiết kế, BOQ hợp đồng, BOQ cuối. Chỉ BOQ hợp đồng đã duyệt hiện hành MUST ràng buộc MR, RFQ và kho.
+- **FR-002** (Implemented): Mỗi dự án MUST có một BOQ gốc. Khi trúng thầu, BOQ dự thầu MUST chuyển thành BOQ hợp đồng không tạo file mới, một lần mỗi dự án.
+- **FR-003** (Implemented): Upload BOQ MUST kiểm tra trước khi lưu và MUST NOT ghi gì khi chỉ kiểm tra. Mỗi lần upload MUST tạo phiên bản mới và giữ bản cũ.
+- **FR-004** (Implemented): Hệ thống MUST chỉ đọc các mẫu BOQ cố định: nhà xưởng GNF, xây dựng và ME và PCCC, trọn gói thiết kế xin phép thi công, CSA 3 Bill, PCCC căn hộ dịch vụ, thiết kế và xin phép. Đơn giá lưu MUST là tổng các cột đơn giá thành phần.
+- **FR-005** (Implemented): Người duyệt BOQ và giá đầu vào MUST khác người lập và người gửi. BOQ dự thầu đã duyệt MUST hiển thị Đã duyệt (dự thầu) và MUST NOT là hạn mức.
+- **FR-006** (Implemented): Báo giá nhà cung cấp MUST giữ tiền tệ, tỷ giá nhập tay sang VND, cước, chiết khấu, VAT, lịch sử sửa và có trạng thái Nháp, Chờ duyệt, Đã duyệt, Từ chối.
+- **FR-007** (Implemented): RFQ MUST chỉ lấy dòng từ BOQ dự án đã duyệt, chỉ mời nhà cung cấp đang hoạt động, và cổng báo giá nhà cung cấp MUST dùng đường dẫn có hạn.
+- **FR-008** (Implemented): Điểm đánh giá nhà cung cấp MUST chỉ để tham khảo. Chọn bên điểm thấp hơn MUST có lý do. Trao thầu MUST chặn phân bổ thiếu hoặc vượt nhu cầu và MUST tạo hợp đồng đầu vào Nháp cho mỗi nhà cung cấp.
+- **FR-009** (Implemented): Yêu cầu vật tư MUST có trạng thái Nháp, Đã trình, Đã duyệt, Từ chối, Đáp ứng một phần, Đã đáp ứng, Đã huỷ. Hạn mức A MUST đọc từ **Cài đặt, Hạn mức duyệt yêu cầu vật tư (A)** và MUST ghi vào yêu cầu lúc trình (hiến pháp, Principle III).
+- **FR-010** (Implemented): Giá trị yêu cầu MUST bằng khối lượng nhân đơn giá BOQ, cộng các dòng trước VAT. Người duyệt MUST là PM của dự án hoặc BGĐ. Yêu cầu vượt hạn mức A MUST chỉ BGĐ duyệt.
+- **FR-011** (Implemented): Phiếu kho MUST có Nháp, Đã ghi sổ, Đã đảo. Ghi sổ MUST khóa phiếu. Đảo MUST có lý do và MUST NOT làm tồn kho âm. Phiếu xuất MUST giữ người nhận và mã hạng mục.
+- **FR-012** (Implemented): Cảnh báo vật tư MUST gồm Xuất vượt BOQ và Thiếu vật tư, tự cập nhật sau duyệt BOQ, duyệt hoặc hủy yêu cầu, ghi sổ hoặc đảo phiếu kho, và tự đóng hoặc mở lại theo dữ liệu nguồn.
+- **FR-013** (Implemented): Nhận IFC phía Cung ứng MUST chỉ gồm nhận, xem, xác nhận. Xác nhận MUST NOT tạo mua sắm. Người nhận mất quyền hoặc rời dự án MUST mất quyền xem.
+- **FR-014** (Implemented): Xóa nhà cung cấp MUST theo quy trình xóa vĩnh viễn aggregate (hiến pháp, Hard delete) và bị chặn khi còn hợp đồng, đánh giá, đề nghị thanh toán, tệp dùng chung.
+- **FR-015** (Implemented): Nhà cung cấp MUST có ít nhất một số điện thoại hoặc email hợp lệ, theo `ContactValidation` dùng chung (hiến pháp, Validation).
+- **FR-016** (Target): Hệ thống SHOULD hỗ trợ BOQ kế hoạch do CM lập, BOQ thực tế do BCH lập, và so sánh ba bản. Mỗi sheet là một hạng mục, sheet tổng cộng từ các sheet con.
+- **FR-017** (Target): Hệ thống SHOULD hỗ trợ trình nhập BOQ nhiều sheet tổng quát.
+- **FR-018** (Target): Chọn nhà cung cấp và hợp đồng mua vào MUST qua Trưởng bộ phận Cung ứng kiểm tra, PM duyệt nếu không quá hạn mức A, Ban giám đốc nếu quá A (PRD v2 mục 4, QT-09 bước 3). Hiện chỉ Ban giám đốc trao thầu.
+- **FR-019** (Partial): Mức dùng của mỗi dòng BOQ MUST bằng (khối lượng MR đã duyệt cộng MR đang chờ duyệt) chia BOQ hiện hành; BOQ hiện hành là BOQ hợp đồng cộng VO đã duyệt (câu 9). Từ 85% (Vàng): cảnh báo trên MR và dòng BOQ cho CHT, QS. Từ 95% (Cam): thêm yêu cầu QS ghi dự báo khối lượng còn cần, báo thêm PM, Mua hàng. Trên 100% (Đỏ): chặn phần MR vượt cho đến khi VO được duyệt, phần trong BOQ vẫn duyệt, báo thêm Phòng CM. Hệ thống MUST NOT chặn việc ghi nhận khối lượng thực tế (câu 10). Không mức nào thêm bước duyệt.
+  - Đã giao: `BoqLimitRules` xếp mức Vàng từ 85%, Cam từ 95%, Đỏ từ 100%; mức dùng gộp qua các phiên bản BOQ của cùng mục (`BoqLineage`). Màn yêu cầu nguồn lực của BCH hiện mức (`ConstructionOperationsService`, tính MR đã gửi hoặc đã duyệt cộng yêu cầu BCH chờ CM). Phần vượt hạn mức còn lại bị chặn ở yêu cầu BCH và ở MR của Cung ứng.
+  - Khoảng trống: Đỏ đặt từ 100% thay vì trên 100%, và chỉ khối lượng vượt phần còn lại mới bị chặn. Kiểm tra chặn ở MR của Cung ứng (`ProcurementService`) chỉ cộng MR đã duyệt, đã nhận một phần, đã nhận đủ, không cộng MR đang chờ duyệt. Chưa hiện mức trên MR của Cung ứng và trên dòng BOQ. Chưa có thông báo theo mức và bước QS ghi dự báo ở mức Cam.
+- **FR-020** (Open decision): Ngưỡng 85% và 95% đang là hằng số trong `BoqLimitRules`. Hiến pháp Principle III yêu cầu giá trị ADMIN cấu hình được không viết cứng; câu 9 không nói ngưỡng có cấu hình được hay không. Cần quyết định giữ hằng số hay đưa vào cài đặt. Chủ sở hữu quyết định: chủ sản phẩm.
 
-*Example of marking unclear requirements:*
+### Key Entities
 
-- **FR-006**: System MUST authenticate users via [NEEDS CLARIFICATION: auth method not specified - email/password, SSO, OAuth?]
-- **FR-007**: System MUST retain user data for [NEEDS CLARIFICATION: retention period not specified]
+- **Vendor**: nhà cung cấp hoặc thầu phụ, loại, liên hệ, hồ sơ năng lực, đánh giá.
+- **ProjectBoqWorkbook, BoqTemplate, BOQ version**: workbook theo phiên bản, mẫu, sheet, dòng, trạng thái duyệt.
+- **Input price quote**: báo giá nhà cung cấp làm giá đầu vào, gắn nhóm công việc Cung ứng.
+- **Rfq, RfqQuote, Award**: RFQ, báo giá của nhà cung cấp, bảng so sánh, phân bổ trao thầu.
+- **MaterialRequest**: yêu cầu vật tư với hạn mức A đã ghi.
+- **Warehouse transaction, stock**: phiếu nhập, xuất, tồn kho.
+- **MaterialAlert**: cảnh báo vật tư với người được giao, hành động, thời hạn.
+- **IFC receipt**: nhận và xác nhận IFC phía Cung ứng.
 
-### Key Entities *(include if feature involves data)*
-
-- **[Entity 1]**: [What it represents, key attributes without implementation]
-- **[Entity 2]**: [What it represents, relationships to other entities]
-
-## Success Criteria *(mandatory)*
-
-<!--
-  ACTION REQUIRED: Define measurable success criteria.
-  These must be technology-agnostic and measurable.
--->
+## Success Criteria
 
 ### Measurable Outcomes
 
-- **SC-001**: [Measurable metric, e.g., "Users can complete account creation in under 2 minutes"]
-- **SC-002**: [Measurable metric, e.g., "System handles 1000 concurrent users without degradation"]
-- **SC-003**: [User satisfaction metric, e.g., "90% of users successfully complete primary task on first attempt"]
-- **SC-004**: [Business metric, e.g., "Reduce support tickets related to [X] by 50%"]
+- **SC-001**: 0 yêu cầu vật tư được duyệt bởi người yêu cầu, Cung ứng hoặc Admin.
+- **SC-002**: 0 MR, RFQ hoặc phiếu kho dùng BOQ dự thầu làm hạn mức.
+- **SC-003**: 0 phiếu kho khiến tồn kho âm.
+- **SC-004**: Mỗi cảnh báo vật tư truy được về chứng từ nguồn, người được giao và lịch sử.
+- **SC-005**: Mỗi phiên bản BOQ tải lại được đúng file đã upload.
 
 ## Assumptions
 
-<!--
-  ACTION REQUIRED: The content in this section represents placeholders.
-  Fill them out with the right assumptions based on reasonable defaults
-  chosen when the feature description did not specify certain details.
--->
+- Hạn mức A do Admin đặt ở Cài đặt. Hạn mức vật tư và hạn mức B của VO (`007-finance`) là hai cấu hình riêng.
+- BOQ trên web chỉ đọc. Mọi sửa đổi đi qua file Excel và phiên bản mới.
+- **Open decision**: Câu 12 (19/11) xếp vật tư, thiết bị và nhân công vào cùng luồng MR (CHT kiểm tra, PM hoặc Ban giám đốc theo hạn mức A). Code cho máy và nhân công qua Phòng CM duyệt rồi chuyển Cung ứng, không qua hạn mức A (`005-construction` FR-012). Chủ sở hữu quyết định: Ban giám đốc NICON.
 
-- [Assumption about target users, e.g., "Users have stable internet connectivity"]
-- [Assumption about scope boundaries, e.g., "Mobile support is out of scope for v1"]
-- [Assumption about data/environment, e.g., "Existing authentication system will be reused"]
-- [Dependency on existing system/service, e.g., "Requires access to the existing user profile API"]
+## Yêu cầu khách hàng chưa giao (Target)
+
+Nguồn: PRD v2 và `Gop_y_lap_trinh_v2` trong `docs/Nicon/MoMs/2026-11-19/`, họp 31/10/2026. Đây là yêu cầu của khách, không phải hành vi đã giao.
+
+- **Target**: Hỏi giá ít nhất 3 nhà cung cấp trong danh sách được duyệt; nhà cung cấp độc quyền ghi lý do. Không chốt được khi dưới 3 báo giá mà thiếu lý do (M-11, QT-09).
+- **Target**: MR nộp trước ít nhất 1 tuần (QT-05 bước 6).
+- **Target**: Đánh giá nhà cung cấp mỗi quý và sau mỗi dự án theo 5 nhóm tiêu chí, thang 1 đến 10 (BB-10). Mỗi nhóm hàng chính có ít nhất 3 nhà cung cấp.
+- **Target**: Quản lý máy móc, công cụ, điều chuyển giữa công trường, lý lịch máy, lịch bảo trì và hiệu chuẩn trắc đạc (M-12).
+- **Target**: Tab Hợp đồng ở Cung ứng cho hợp đồng với nhà cung cấp, từ báo giá đến quản lý hợp đồng (họp 31/10/2026).
+- Quy tắc BOQ từ họp 31/10/2026: mỗi dự án một BOQ gốc; dự thầu thì là BOQ dự thầu, trúng thì thành BOQ hợp đồng, không tạo file mới. Phải hiện đủ mọi sheet. Khối lượng và đơn giá phải liên kết được với module khác. Cách nhập (web hay upload) chưa chốt (**Open decision**).
+- Hạn mức A do Ban giám đốc chưa chốt (việc N-06); hiện là tham số cấu hình.
+
+## Bằng chứng từ workbook BOQ của khách
+
+Nguồn: sáu workbook trong `docs/Nicon/BOQ/`. Đây là bằng chứng khám phá, không phải một schema được duyệt (hiến pháp, Customer evidence).
+
+- Số sheet và cách đặt tên khác nhau theo công trình: GNF có 23 sheet (bìa, tổng hợp, từng nhà, từng hạng mục hạ tầng, từng hệ cơ điện); trọn gói có 33 sheet (bìa, tổng, tóm tắt, thiết kế và xin phép, chuẩn bị, từng nhà, điện, HVAC, danh mục vật tư); CSA có 17 sheet (3 Bill, bảng đơn giá, vật tư); các file còn lại gồm 1 đến 18 sheet.
+- Sheet tổng hợp có chi phí trực tiếp (xây dựng, hạ tầng, cơ điện) và chi phí gián tiếp theo tỷ lệ (bảo hiểm và bảo lãnh 1%, chi phí công trường 3%, quản lý phí 2%, tổng 6%), tiền VND và USD với tỷ giá nhập tay, nhãn song ngữ Anh và Việt, đơn vị "Lot" cho từng hạng mục.
+- Ghi chú trên dòng có thể mang điều kiện kỹ thuật (ví dụ cấp xưởng và hạng sản xuất phục vụ PCCC). Công thức, ô gộp và sheet bìa phổ biến.
+- Hệ quả: import cố định theo mẫu (user guide 3.0.2) chưa phủ các layout này; trình nhập nhiều sheet tổng quát vẫn là **Target** (xem user guide 3.5). Họp 31/10/2026: phải hiện đủ mọi sheet; khối lượng và đơn giá phải liên kết được với module khác.
+
+## Liên kết
+
+- Module liên quan: `001-projects` (nhóm công việc yêu cầu giá đầu vào), `002-crm-sales` (báo giá), `003-design` (IFC), `005-construction`, `007-finance`, `009-reports-kpi`.
+- Hợp đồng kỹ thuật: `docs/application_developer.md` mục 10 và 11.

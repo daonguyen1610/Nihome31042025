@@ -1,131 +1,175 @@
-# Feature Specification: [FEATURE NAME]
+# Module Specification: Tài chính
 
-**Feature Branch**: `[###-feature-name]`
+**Module**: 007-finance (module spec sống, không phải feature spec)
 
-**Created**: 2026-12-04
+**Cập nhật**: 2026-12-04
 
-**Status**: Draft
+**Nguồn**: `docs/user_guide.md` mục 2.5.2 bước 4 và 11, mục 3.6; `docs/application_developer.md` mục 8.5, 8.6
 
-**Input**: User description: "$ARGUMENTS"
+**Mã hóa trạng thái**: `Implemented`, `Partial`, `Target`, `Open decision`
 
-## User Scenarios & Testing *(mandatory)*
+## Phạm vi
 
-<!--
-  IMPORTANT: User stories should be PRIORITIZED as user journeys ordered by importance.
-  Each user story/journey must be INDEPENDENTLY TESTABLE - meaning if you implement just ONE of them,
-  you should still have a viable MVP (Minimum Viable Product) that delivers value.
+Theo dõi phải thu (hợp đồng đầu ra), phải trả (hợp đồng đầu vào), đề nghị thanh toán đầu vào, phát sinh (VO) và phụ lục, rà soát thương mại của Tài chính, kỳ kế toán. Hợp đồng chỉ có một bản ghi trong Sổ hợp đồng (`002-crm-sales`). Màn hình Tài chính lọc và theo dõi, không tạo bản hợp đồng thứ hai.
 
-  Assign priorities (P1, P2, P3, etc.) to each story, where P1 is the most critical.
-  Think of each story as a standalone slice of functionality that can be:
-  - Developed independently
-  - Tested independently
-  - Deployed independently
-  - Demonstrated to users independently
--->
+## Trạng thái giao hàng
 
-### User Story 1 - [Brief Title] (Priority: P1)
+| Thành phần | Trạng thái | Ghi chú |
+|---|---|---|
+| Theo dõi phải thu (lọc hợp đồng đầu ra) | Implemented | |
+| Theo dõi phải trả (lọc hợp đồng đầu vào) | Implemented | |
+| Đề nghị thanh toán đầu vào, revision khi QS bị thay thế | Implemented | |
+| VO ở hợp đồng (phụ lục thương mại) | Implemented | |
+| VO từ công trường PH-05, hạn mức B, phiên bản BOQ mới | Implemented | Chính sách VO chính thức còn mở |
+| Rà soát thương mại của báo giá và hồ sơ thầu | Implemented | Mô tả ở `002-crm-sales` |
+| Kỳ kế toán, bút toán điều chỉnh và đảo | Implemented | |
+| Hồ sơ thanh toán hai chiều, điều kiện thanh toán theo QS hai chiều | Partial | Chưa có chứng từ cho 4 loại gói |
+| Dòng tiền, lãi lỗ theo dự án, so chi phí thực tế với dự toán | Target | |
+| Tạm ứng và trả trước | Open decision | Kế toán (chị K) và Ban giám đốc chốt (FR-016) |
 
-[Describe this user journey in plain language]
+## User Scenarios & Testing
 
-**Why this priority**: [Explain the value and why it has this priority level]
+### User Story 1 - Theo dõi phải thu và phải trả (Priority: P1)
 
-**Independent Test**: [Describe how this can be tested independently - e.g., "Can be fully tested by [specific action] and delivers [specific value]"]
+Kế toán và Tài chính lọc hợp đồng đầu ra và đầu vào, thấy giá trị hiện tại, khoản kế tiếp, rủi ro, đợt quá hạn.
 
-**Acceptance Scenarios**:
+**Why this priority**: là màn hình làm việc hằng ngày của Kế toán.
 
-1. **Given** [initial state], **When** [action], **Then** [expected outcome]
-2. **Given** [initial state], **When** [action], **Then** [expected outcome]
-
----
-
-### User Story 2 - [Brief Title] (Priority: P2)
-
-[Describe this user journey in plain language]
-
-**Why this priority**: [Explain the value and why it has this priority level]
-
-**Independent Test**: [Describe how this can be tested independently]
+**Independent Test**: lọc theo từng tiêu chí, xuất CSV, mở một dòng và quay lại danh sách đã lọc.
 
 **Acceptance Scenarios**:
 
-1. **Given** [initial state], **When** [action], **Then** [expected outcome]
+1. **Given** Theo dõi phải thu, **Then** chỉ hợp đồng đầu ra (Upstream, với khách hàng). Theo dõi phải trả chỉ hợp đồng đầu vào (Downstream, với nhà cung cấp, thầu phụ). Hai chiều không gộp.
+2. **Given** VO đã duyệt, **Then** giá trị hiện tại cộng VO đã duyệt. VO Nháp, Từ chối không cộng.
+3. **Given** xuất CSV, **Then** gồm toàn bộ kết quả lọc, không chỉ trang hiện tại.
+4. **Given** Kế toán, **When** sửa hợp đồng đầu vào, **Then** chỉ sửa được lịch, kế toán phụ trách, trạng thái thanh toán. Thông tin chính, trạng thái pháp lý, tệp, phụ lục và xóa cần quyền CRM tương ứng.
+5. **Given** Tài chính toàn danh mục, **When** thiếu quyền xem mọi dự án, **Then** chỉ chọn được hợp đồng trong phạm vi dự án của mình.
 
 ---
 
-### User Story 3 - [Brief Title] (Priority: P3)
+### User Story 2 - Đề nghị thanh toán đầu vào (Priority: P1)
 
-[Describe this user journey in plain language]
+Kế toán lập đề nghị thanh toán cho hợp đồng đầu vào, kiểm tra, rồi người khác duyệt độc lập.
 
-**Why this priority**: [Explain the value and why it has this priority level]
+**Why this priority**: là điểm chi tiền, cần tách nhiệm vụ.
 
-**Independent Test**: [Describe how this can be tested independently]
+**Independent Test**: đi hết trạng thái bằng các vai trò khác nhau, thử tự duyệt, thay QS giữa chừng.
 
 **Acceptance Scenarios**:
 
-1. **Given** [initial state], **When** [action], **Then** [expected outcome]
+1. **Given** đề nghị Nháp, **When** chọn đợt QS đầu vào đã duyệt của đúng hợp đồng, **Then** lưu. Bỏ trống cho tạm ứng hoặc chưa có khối lượng.
+2. **Given** người lập, sửa, gửi hoặc kiểm tra, **When** duyệt chính đề nghị đó, **Then** server từ chối.
+3. **Given** QS đã gắn bị thay thế, **Then** kiểm tra, duyệt và chi dừng lại. Tạo revision kèm lý do giữ bản trước, tài liệu và số hóa đơn.
+4. **Given** đề nghị Đã gửi hoặc Đã duyệt, **When** QS không còn hợp lệ, **Then** revision được. Đề nghị bị từ chối cũng revision được.
+5. **Given** liên kết QS, **Then** chỉ ghi nguồn gốc, không thay kiểm tra hóa đơn, chứng từ, hợp đồng.
+6. **Given** đợt thanh toán đã có đề nghị, **Then** không xóa được đợt đó.
 
 ---
 
-[Add more user stories as needed, each with an assigned priority]
+### User Story 3 - Phát sinh (VO) từ công trường (Priority: P1)
+
+CHT hoặc QS lập VO, Phòng CM kiểm tra, PM hoặc BGĐ phê duyệt theo hạn mức B, BOQ có phiên bản mới.
+
+**Why this priority**: VO không được sửa ngầm baseline hay BOQ gốc.
+
+**Independent Test**: lập VO dưới và trên hạn mức B, thay đổi giá với CĐT, duyệt, kiểm tra BOQ mới và phụ lục.
+
+**Acceptance Scenarios**:
+
+1. **Given** giảm khối lượng dưới mức đã yêu cầu vật tư, **When** lưu, **Then** server từ chối.
+2. **Given** Phòng CM chuyển, **Then** hệ thống so giá trị VO trước VAT với hạn mức B. Không vượt thì PM của dự án duyệt, vượt thì BGĐ. Hạn mức B chưa nhập thì mọi VO do BGĐ duyệt.
+3. **Given** PM của dự án khác, người lập hoặc người kiểm tra, **When** duyệt, **Then** server từ chối.
+4. **Given** VO bị trả lại, **Then** người lập sửa và gửi lại. Trả lại cần lý do.
+5. **Given** VO được duyệt, **Then** tạo phiên bản BOQ mới đã duyệt bằng BOQ cũ cộng phát sinh. Khối lượng đã yêu cầu trên BOQ cũ vẫn tính cho cùng hạng mục.
+6. **Given** VO đổi giá với CĐT, **Then** tạo phụ lục hợp đồng ở trạng thái Đã gửi duyệt. Phụ lục chỉ cộng vào giá trị hiện tại sau khi được duyệt. Phụ lục do người có quyền xem mọi hợp đồng (`crm.contracts.view.all`: Ban giám đốc, Trưởng bộ phận Kinh doanh) duyệt; người lập VO không duyệt phụ lục này.
+7. **Given** BOQ có phiên bản mới sau khi lập VO, **Then** người duyệt trả lại để người lập cập nhật.
+8. **Given** VO nội bộ, **Then** không có phụ lục.
+
+---
+
+### User Story 4 - Kỳ kế toán (Priority: P3)
+
+Kỳ kế toán đi Đang mở, Đang đóng, Đã đóng. Sửa số sau khi đóng bằng bút toán điều chỉnh hoặc đảo.
+
+**Why this priority**: bảo toàn số đã khóa.
+
+**Independent Test**: đóng kỳ, thử sửa trực tiếp, tạo bút toán điều chỉnh, thử tự duyệt.
+
+**Acceptance Scenarios**:
+
+1. **Given** kỳ Đã đóng, **When** sửa trực tiếp số đã khóa, **Then** server từ chối.
+2. **Given** bút toán điều chỉnh, **When** người lập, người gửi hoặc kế toán chịu trách nhiệm duyệt hoặc từ chối, **Then** server từ chối.
 
 ### Edge Cases
 
-<!--
-  ACTION REQUIRED: The content in this section represents placeholders.
-  Fill them out with the right edge cases.
--->
+- VO chỉ làm đổi giá trị hiện tại khi ở Đã duyệt. Xóa VO Đã duyệt trừ khoản điều chỉnh khỏi giá trị hợp đồng.
+- Một dự án có nhiều hợp đồng đầu vào. Nhà cung cấp chọn đúng loại (Nhà cung cấp hoặc Cả hai cho cung cấp, Thầu phụ hoặc Cả hai cho thầu phụ).
+- QS bị thay thế sau khi trình đề nghị thanh toán: revision của cùng đề nghị, giữ số hóa đơn, duyệt lại. Bị thay thế sau khi duyệt: không chi tiền đến khi revision mới được duyệt (NICON 20/10/2026).
+- Con số 5% trong mẫu thanh toán ISO là khoản giữ lại bảo hành, không phải ngưỡng chậm tiến độ.
+- Đợt thu quyết toán vẫn theo dõi tiếp sau khi hợp đồng Đã quyết toán.
+- Tệp hợp đồng và phụ lục giới hạn dung lượng theo **Cài đặt, Tệp hợp đồng** (mặc định 100 MB, nâng tới 5 GB).
+- Hợp đồng Hoàn thành cũ đã chuyển thành Đã quyết toán, chưa có ngày và giá trị quyết toán.
 
-- What happens when [boundary condition]?
-- How does system handle [error scenario]?
-
-## Requirements *(mandatory)*
-
-<!--
-  ACTION REQUIRED: The content in this section represents placeholders.
-  Fill them out with the right functional requirements.
--->
+## Requirements
 
 ### Functional Requirements
 
-- **FR-001**: System MUST [specific capability, e.g., "allow users to create accounts"]
-- **FR-002**: System MUST [specific capability, e.g., "validate email addresses"]
-- **FR-003**: Users MUST be able to [key interaction, e.g., "reset their password"]
-- **FR-004**: System MUST [data requirement, e.g., "persist user preferences"]
-- **FR-005**: System MUST [behavior, e.g., "log all security events"]
+- **FR-001** (Implemented): Theo dõi phải thu MUST chỉ hiển thị hợp đồng đầu ra, theo dõi phải trả MUST chỉ hiển thị hợp đồng đầu vào. Hệ thống MUST NOT suy chiều từ dấu của số tiền.
+- **FR-002** (Implemented): Hai màn hình MUST lọc, tổng hợp (giá trị hiện tại sau VO đã duyệt, khoản kế tiếp, rủi ro thu, đợt quá hạn, đợt đến hạn trong 30 ngày) và xuất CSV toàn bộ kết quả lọc. Bấm một dòng MUST mở đúng hợp đồng và cho quay lại danh sách đã lọc.
+- **FR-003** (Implemented): Đề nghị thanh toán đầu vào MUST có trạng thái Nháp, Đang kiểm tra, Sẵn sàng phê duyệt, Đã phê duyệt, Đã từ chối, Đã thanh toán, Đã hủy. Chỉ kế toán phụ trách được kiểm tra, và cần ít nhất một chứng từ. Ban giám đốc chỉ huỷ được đề nghị Đã phê duyệt, kèm lý do.
+- **FR-004** (Implemented): Người lập, người tạo revision, người gửi, người kiểm tra và kế toán phụ trách MUST NOT duyệt đề nghị đó. Server MUST thực thi.
+- **FR-005** (Implemented): Khi QS đã gắn bị thay thế, hệ thống MUST dừng kiểm tra, duyệt và chi. Revision MUST giữ bản trước, tài liệu và số hóa đơn, và MUST cần lý do.
+- **FR-006** (Implemented): VO MUST thuộc đúng một hợp đồng. VO công trường MUST có Nháp, Chờ Phòng CM, Đã kiểm tra, Đã duyệt, Bị trả lại; phụ lục hợp đồng có Nháp, Đã gửi duyệt, Đã duyệt, Từ chối. Chỉ VO và phụ lục Đã duyệt MUST làm đổi giá trị hiện tại.
+- **FR-007** (Implemented): VO từ công trường MUST theo ma trận: CHT hoặc QS lập, Phòng CM kiểm tra, PM của dự án (trong hạn mức B) hoặc BGĐ (mọi VO) phê duyệt. Hạn mức B MUST đọc từ **Cài đặt, Hạn mức duyệt phát sinh (B)** (VND, trước VAT), do ADMIN nhập (hiến pháp, Principle III). Giá trị so với B là trị tuyệt đối của tổng ròng (tăng trừ giảm) theo đơn giá trước VAT; bằng B thì PM duyệt.
+- **FR-008** (Implemented): Duyệt VO MUST tạo phiên bản BOQ mới đã duyệt. VO đổi giá với CĐT MUST tạo phụ lục Đã gửi duyệt. Phụ lục MUST chỉ cộng vào giá trị hiện tại sau khi được duyệt. VO MUST NOT sửa ngầm baseline hay BOQ gốc.
+- **FR-009** (Implemented): Người gửi một phụ lục MUST NOT duyệt hoặc từ chối phụ lục đó.
+- **FR-010** (Implemented): Kế toán MUST chỉnh lịch thu và chi, kế toán phụ trách, trạng thái đề nghị, ngày thu hoặc chi thực tế. Kế toán MUST NOT sửa thông tin chính, trạng thái pháp lý, tài liệu, VO nếu thiếu quyền CRM tương ứng.
+- **FR-011** (Partial): Kỳ kế toán MUST có Đang mở, Đang đóng, Đã đóng. Số đã khóa MUST sửa bằng bút toán điều chỉnh hoặc đảo, không sửa trực tiếp. Đã giao: ba trạng thái kỳ; bút toán điều chỉnh chỉ lập cho kỳ Đã đóng; người lập, người gửi và kế toán phụ trách không tự duyệt; đảo bút toán đã duyệt. Khoảng trống: đóng kỳ chưa khóa số liệu hợp đồng, đợt thanh toán và đề nghị thuộc kỳ đó.
+- **FR-012** (Partial): Điều kiện thanh toán đầu vào SHOULD là hợp đồng đầu vào đã ký, phiếu nhập kho hợp lệ khi có vật tư, QS đầu vào đã duyệt. Đủ điều kiện MUST NOT tự thanh toán. Đã giao: hợp đồng đầu vào khác Bản nháp và Đã huỷ, đúng nhà cung cấp; số hoá đơn không trùng theo nhà cung cấp; QS đầu vào, nếu gắn, phải được Phòng CM duyệt và còn hiệu lực ở mọi bước. Khoảng trống: chưa yêu cầu hợp đồng đã ký, chưa kiểm phiếu nhập kho và đối soát 3 bên, QS không bắt buộc. Bộ chứng từ 4 loại gói ở FR-015.
+- **FR-013** (Target): Hệ thống SHOULD hỗ trợ ghi thu chi thực tế, dòng tiền, lãi lỗ theo dự án và kỳ, so chi phí thực tế với dự toán.
+- **FR-014** (Open decision): Chính sách VO chính thức: phân loại theo nguyên nhân (chủ đầu tư thay đổi, sai sót thiết kế, sai sót BOQ đấu thầu, điều kiện hiện trường), không thi công trước khi VO được duyệt trừ khẩn cấp phải lập VO trong 48 giờ, VO tính tiền chủ đầu tư cần văn bản xác nhận trước khi thi công. Đây là đề xuất ở câu 12. Chủ sở hữu quyết định: Ban giám đốc NICON.
+- **FR-015** (Open decision): Bộ chứng từ thanh toán cho 4 loại gói đầu vào (chỉ vật tư, chỉ nhân công, thuê máy, hỗn hợp) và đợt quyết toán. Câu 13 là bản nháp. Chủ sở hữu quyết định: Kế toán (chị K).
+- **FR-016** (Open decision): Điều kiện và hạn mức tạm ứng, trả trước, tỷ lệ giữ bảo lưu. Chủ sở hữu quyết định: Kế toán, Ban giám đốc NICON.
+- **FR-017** (Open decision): So hạn mức B theo tổng ròng của VO (hiện tại: VO tăng 600 triệu, giảm 500 triệu tính 100 triệu và PM duyệt) hay theo tổng tuyệt đối từng dòng. Chủ sở hữu quyết định: Ban giám đốc NICON.
+- **FR-018** (Target): VO MUST ghi nguyên nhân (chủ đầu tư thay đổi, sai sót thiết kế, sai sót BOQ đấu thầu, điều kiện hiện trường) để tính KPI đúng người (câu 10). Model VO chưa có trường này.
 
-*Example of marking unclear requirements:*
+### Key Entities
 
-- **FR-006**: System MUST authenticate users via [NEEDS CLARIFICATION: auth method not specified - email/password, SSO, OAuth?]
-- **FR-007**: System MUST retain user data for [NEEDS CLARIFICATION: retention period not specified]
+- **Contract (đầu ra, đầu vào), PaymentMilestone**: dùng chung với Sổ hợp đồng, đợt thanh toán theo chiều.
+- **PaymentRequest, revision**: đề nghị thanh toán đầu vào, trạng thái, liên kết QS, tài liệu, số hóa đơn.
+- **VariationOrder, ContractAppendix**: VO và phụ lục thương mại.
+- **Accounting period, adjustment entry**: kỳ kế toán và bút toán điều chỉnh hoặc đảo.
+- **Finance review**: rà soát thương mại của Tài chính gắn báo giá hoặc gói thầu.
 
-### Key Entities *(include if feature involves data)*
-
-- **[Entity 1]**: [What it represents, key attributes without implementation]
-- **[Entity 2]**: [What it represents, relationships to other entities]
-
-## Success Criteria *(mandatory)*
-
-<!--
-  ACTION REQUIRED: Define measurable success criteria.
-  These must be technology-agnostic and measurable.
--->
+## Success Criteria
 
 ### Measurable Outcomes
 
-- **SC-001**: [Measurable metric, e.g., "Users can complete account creation in under 2 minutes"]
-- **SC-002**: [Measurable metric, e.g., "System handles 1000 concurrent users without degradation"]
-- **SC-003**: [User satisfaction metric, e.g., "90% of users successfully complete primary task on first attempt"]
-- **SC-004**: [Business metric, e.g., "Reduce support tickets related to [X] by 50%"]
+- **SC-001**: 0 đề nghị thanh toán được duyệt bởi người đã lập, sửa, gửi hoặc kiểm tra nó.
+- **SC-002**: 0 VO Đã duyệt thiếu phiên bản BOQ mới tương ứng.
+- **SC-003**: 0 khoản chi cho đề nghị có QS đã bị thay thế mà revision chưa được duyệt.
+- **SC-004**: Giá trị hiện tại của hợp đồng luôn bằng giá trị gốc cộng VO và phụ lục Đã duyệt, tính lại cho cùng kết quả.
 
 ## Assumptions
 
-<!--
-  ACTION REQUIRED: The content in this section represents placeholders.
-  Fill them out with the right assumptions based on reasonable defaults
-  chosen when the feature description did not specify certain details.
--->
+- Hạn mức B do BGĐ quyết định, ADMIN nhập. Chưa nhập thì mọi VO do BGĐ duyệt.
+- Rà soát thương mại của Tài chính dùng lại hồ sơ đã duyệt của báo giá nguồn khi ký hợp đồng đầu ra.
+- QT-05 và QT-06 là quy trình NICON cho VO, quyết toán. Hệ thống ghi nhận và kiểm tra điều kiện, không thay quy trình ngoài hệ thống.
 
-- [Assumption about target users, e.g., "Users have stable internet connectivity"]
-- [Assumption about scope boundaries, e.g., "Mobile support is out of scope for v1"]
-- [Assumption about data/environment, e.g., "Existing authentication system will be reused"]
-- [Dependency on existing system/service, e.g., "Requires access to the existing user profile API"]
+## Yêu cầu khách hàng chưa giao (Target)
+
+Nguồn: `Gop_y_lap_trinh_v2`, `Bo_quy_trinh_quan_ly_cong_viec_NICON` và PRD v2 trong `docs/Nicon/MoMs/2026-11-19/`. Đây là yêu cầu của khách, không phải hành vi đã giao.
+
+- **Target**: Đợt chi tuần: bộ phận nộp trước chiều thứ 6, Ban giám đốc duyệt sáng thứ 7, chi sáng thứ 3 (QT-10, M-13).
+- **Target**: Đối soát 3 bên (hợp đồng, phiếu nhập kho hoặc nghiệm thu khối lượng, hóa đơn). Đề nghị không khớp bị trả lại kèm lý do và không vào đợt chi.
+- **Target**: Bộ chứng từ theo loại gói (vật tư, nhân công, thuê máy, hỗn hợp, quyết toán). Bảng trong câu 13 là bản nháp, chờ Kế toán xác nhận (**Open decision**).
+- **Target**: Tạm ứng chỉ khi hợp đồng có điều khoản; Kế toán trưởng duyệt nếu không quá hạn mức C, Ban giám đốc nếu quá C; tạm ứng trên một mức riêng cần bảo lãnh; hệ thống tự tính số còn phải thu hồi qua các đợt; nhân viên hoàn ứng trước khi ứng lần mới. Các con số ở FR-016.
+- **Target**: Giữ bảo lưu mỗi đợt và giải tỏa khi hết bảo hành (HD-05). Phạt thầu phụ do PM duyệt và tự vào khoản khấu trừ của đề nghị thanh toán kế tiếp.
+- **Target**: Chặn thanh toán phần vượt hợp đồng mua vào khi chưa có phụ lục; chặn đưa khối lượng vượt BOQ vào đợt gửi chủ đầu tư khi VO chưa được chủ đầu tư xác nhận.
+- **Target**: Nhắc nợ tự động, P&L và dòng tiền dự án, xuất dữ liệu theo định dạng phần mềm kế toán (Q-04, Q-05).
+- **Target**: Đề nghị thanh toán do Mua hàng hoặc QS lập, Kế toán kiểm tra (đối soát 3 bên), Ban giám đốc duyệt trong đợt chi; quyết toán do QS lập, Kế toán kiểm tra, Ban giám đốc duyệt (Bộ quy trình lần 2, mục 6). Hiện chỉ Kế toán và Trưởng bộ phận Tài chính lập đề nghị (`finance.payments.manage`).
+
+## Liên kết
+
+- Module liên quan: `002-crm-sales` (hợp đồng, báo giá), `005-construction` (QS, VO từ công trường), `006-procurement-boq` (nhà cung cấp, phiếu kho, BOQ), `009-reports-kpi`.
+- Hợp đồng kỹ thuật: `docs/application_developer.md` mục 8.5, 8.6.

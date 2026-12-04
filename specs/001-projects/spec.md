@@ -1,131 +1,249 @@
-# Feature Specification: [FEATURE NAME]
+# Module Specification: Dự án và nhóm công việc
 
-**Feature Branch**: `[###-feature-name]`
+**Module**: 001-projects (module spec sống, không phải feature spec)
 
-**Created**: 2026-12-04
+**Cập nhật**: 2026-12-04
 
-**Status**: Draft
+**Nguồn**: `docs/user_guide.md` mục 2.2, 2.5, 3.0; `docs/application_developer.md` mục 8 đến 9, mục 13.1; `docs/Nicon_BreakTask_v1.xlsx`
 
-**Input**: User description: "$ARGUMENTS"
+**Mã hóa trạng thái**: `Implemented`, `Partial`, `Target`, `Open decision` (hiến pháp, Principle I)
 
-## User Scenarios & Testing *(mandatory)*
+## Phạm vi
 
-<!--
-  IMPORTANT: User stories should be PRIORITIZED as user journeys ordered by importance.
-  Each user story/journey must be INDEPENDENTLY TESTABLE - meaning if you implement just ONE of them,
-  you should still have a viable MVP (Minimum Viable Product) that delivers value.
+Module này mô tả `OperationalProject`, gốc nghiệp vụ dùng chung cho mọi phân hệ, và các công cụ điều phối giữa phòng ban: nhóm công việc, Việc của tôi, ủy quyền duyệt, báo cáo ngày. Báo giá, BOQ, hợp đồng thuộc `002-crm-sales` và `006-procurement-boq`. Thiết kế, pháp lý, thi công thuộc `003`, `004`, `005`.
 
-  Assign priorities (P1, P2, P3, etc.) to each story, where P1 is the most critical.
-  Think of each story as a standalone slice of functionality that can be:
-  - Developed independently
-  - Tested independently
-  - Deployed independently
-  - Demonstrated to users independently
--->
+Cấu trúc chung: một Khách hàng có nhiều Dự án, một Dự án có nhiều Hợp đồng. Mã dự án là khóa truy vết từ bán hàng đến bàn giao. Dự án hiển thị trên website và Hồ sơ thiết kế là hai thứ khác, không thay mã dự án.
 
-### User Story 1 - [Brief Title] (Priority: P1)
+## Trạng thái giao hàng
 
-[Describe this user journey in plain language]
+| Thành phần | Trạng thái | Ghi chú |
+|---|---|---|
+| Dự án dùng chung: tạo, sửa, trạng thái, xóa, đổi khách hàng | Implemented | |
+| Đổi mã dự án có lý do, lịch sử, đổi tên thư mục Drive | Implemented | Chỉ Quản trị hệ thống, chỉ trước khi ký hợp đồng đầu ra |
+| Phân công, đội ngũ dự án, lịch sử bàn giao | Implemented | |
+| Timeline thanh toán theo dự án | Implemented | |
+| Tài liệu dự án (danh mục tệp) | Implemented | Đồng bộ Drive mô tả ở `008-documents-drive` |
+| Nhóm công việc phòng ban, công việc con nhiều cấp, xác nhận độc lập | Implemented | |
+| Việc của tôi, Ưu tiên, Kế hoạch, Bảng, Liên quan | Implemented | |
+| Nhắc việc quá hạn | Implemented | Chu kỳ lấy từ Cài đặt |
+| Ủy quyền duyệt | Implemented | |
+| Báo cáo ngày (QLNS-M05) | Implemented | |
+| Tiến độ tổng dự án: phiên bản, duyệt, nhập MS Project XML và Excel | Implemented | |
+| Hồ sơ Thiết kế, Thi công, Hoàn công cũ còn gắn `DesignProjectId` | Partial | Chờ chuyển sang `OperationalProject` |
+| Tab Chờ tôi duyệt cho biên bản nghiệm thu, nhật ký, giấy phép, đề nghị thanh toán, hoàn công, bản vẽ thi công | Target | |
+| Gantt kéo thả, trình dựng luồng duyệt | Target | Cần ước lượng riêng |
 
-**Why this priority**: [Explain the value and why it has this priority level]
+## User Scenarios & Testing
 
-**Independent Test**: [Describe how this can be tested independently - e.g., "Can be fully tested by [specific action] and delivers [specific value]"]
+### User Story 1 - Tạo và quản lý Dự án dùng chung (Priority: P1)
 
-**Acceptance Scenarios**:
+Nhân viên Kinh doanh hoặc PM tạo Dự án cho một Khách hàng, rồi các phòng ban cùng làm trên Dự án đó.
 
-1. **Given** [initial state], **When** [action], **Then** [expected outcome]
-2. **Given** [initial state], **When** [action], **Then** [expected outcome]
+**Why this priority**: mọi phân hệ khác neo vào Dự án. Thiếu Dự án thì không có khóa truy vết.
 
----
-
-### User Story 2 - [Brief Title] (Priority: P2)
-
-[Describe this user journey in plain language]
-
-**Why this priority**: [Explain the value and why it has this priority level]
-
-**Independent Test**: [Describe how this can be tested independently]
+**Independent Test**: tạo Dự án với bốn trường công trình, sửa, đổi trạng thái, rồi xóa một Dự án trống. Kiểm tra từng bước với tài khoản có và không có quyền quản lý dự án.
 
 **Acceptance Scenarios**:
 
-1. **Given** [initial state], **When** [action], **Then** [expected outcome]
+1. **Given** người dùng có quyền quản lý dự án, **When** tạo Dự án bằng hộp thoại đầy đủ mà thiếu Địa chỉ, Loại hình, Ngành nghề hoặc Diện tích, **Then** form chặn lưu và nêu trường thiếu.
+2. **Given** Dự án tạo nhanh từ Cơ hội chỉ có tên, **When** mở trang chi tiết, **Then** mục Thông tin công trình báo còn thiếu gì và có nút Sửa.
+3. **Given** Dự án ở Lập kế hoạch có Cơ hội hoặc Báo giá, **When** người dùng xóa, **Then** server từ chối và gợi ý chuyển Đã hủy.
+4. **Given** Dự án chưa có Cơ hội, Báo giá, gói thầu, Hợp đồng hay Hồ sơ thiết kế, **When** đổi Khách hàng, **Then** tài liệu chuyển theo Khách hàng mới. Nếu đã có các bản ghi đó, hệ thống báo số lượng từng loại.
+5. **Given** người dùng không có quyền xem mọi dự án, **When** mở danh sách, **Then** chỉ thấy Dự án mình tạo hoặc quản lý.
 
 ---
 
-### User Story 3 - [Brief Title] (Priority: P3)
+### User Story 2 - Đổi mã dự án có kiểm soát (Priority: P1)
 
-[Describe this user journey in plain language]
+Quản trị hệ thống sửa mã dự án sai trước khi hợp đồng đầu ra được ký.
 
-**Why this priority**: [Explain the value and why it has this priority level]
+**Why this priority**: mã in trên hợp đồng và hồ sơ. Đổi sai thời điểm làm hỏng truy vết.
 
-**Independent Test**: [Describe how this can be tested independently]
+**Independent Test**: đổi mã một Dự án chưa có hợp đồng ký, rồi thử lại sau khi hợp đồng đầu ra chuyển Đã ký.
 
 **Acceptance Scenarios**:
 
-1. **Given** [initial state], **When** [action], **Then** [expected outcome]
+1. **Given** Dự án chưa có hợp đồng đầu ra đã ký, **When** Quản trị hệ thống nhập mã mới 2 đến 40 ký tự và lý do, **Then** mã đổi, Lịch sử thay đổi ghi mã cũ, mã mới, lý do, người đổi, thời điểm, và tìm theo mã cũ vẫn ra Dự án.
+2. **Given** Dự án có hợp đồng với khách hàng ở trạng thái Đã ký, Đang thực hiện, Tạm dừng, Đã quyết toán hoặc Đã thanh lý, **When** mở chi tiết, **Then** nút Đổi mã dự án mờ kèm lý do. Server cũng từ chối.
+3. **Given** màn hình cũ (người khác vừa sửa), **When** lưu mã mới, **Then** server trả xung đột đồng thời, không ghi đè.
+4. **Given** Dự án đã có thư mục Drive, **When** đổi mã, **Then** trang chi tiết hiện trạng thái đổi tên thư mục. Lần đổi lỗi xếp hàng chạy lại mà không tạo thư mục mới.
 
 ---
 
-[Add more user stories as needed, each with an assigned priority]
+### User Story 3 - Giao việc liên phòng bằng nhóm công việc (Priority: P1)
+
+Người phụ trách Cơ hội hoặc PM giao nhóm công việc cho một phòng ban. Trưởng nhóm của phòng nhận việc chia việc, người thực hiện báo xong, người xác nhận độc lập chốt.
+
+**Why this priority**: báo giá, đấu thầu, pháp lý và KPI dựa vào nhóm công việc. Xác nhận độc lập là điều kiện để KPI được tính.
+
+**Independent Test**: tạo nhóm, tạo công việc có KPI, hoàn thành bằng người thực hiện, xác nhận bằng người khác, đóng nhóm.
+
+**Acceptance Scenarios**:
+
+1. **Given** công việc theo dự án hoặc có KPI, **When** không chọn người xác nhận, **Then** server mặc định trưởng phòng và từ chối nếu người xác nhận trùng người thực hiện.
+2. **Given** công việc giao cho người khác, **When** người thực hiện hoàn thành, **Then** trạng thái là Chờ xác nhận. Người xác nhận chọn Xác nhận hoặc trả về Đang thực hiện kèm lý do.
+3. **Given** công việc có tiền nhiệm chưa xong, **When** người dùng bắt đầu công việc, **Then** server từ chối.
+4. **Given** chọn tiền nhiệm tạo vòng phụ thuộc, hoặc cha và con chọn nhau làm tiền nhiệm, **Then** ô chọn loại sẵn các công việc đó và server từ chối nếu vẫn gửi.
+5. **Given** công việc cha có việc con, **When** hoàn thành việc cha, **Then** hộp thoại liệt kê việc con đang thực hiện sẽ chuyển Hoàn thành. Việc đã hủy giữ nguyên.
+6. **Given** nhóm Hoàn thành, **When** người quản lý chọn Mở lại: Đang thực hiện, **Then** kết quả đã xác nhận, KPI đã xác nhận và checklist tài chính đã duyệt giữ nguyên. Nhóm Đã hủy không mở lại được.
+7. **Given** gói Pháp lý có giấy phép chưa cấp hoặc thiếu ngày cấp hoặc tệp, **Then** nút Hoàn thành bị khóa.
+
+---
+
+### User Story 4 - Việc của tôi và nhắc việc quá hạn (Priority: P2)
+
+Mỗi nhân viên thấy việc cần làm, việc chờ mình duyệt, và nhận nhắc khi quá hạn.
+
+**Why this priority**: giảm việc bị bỏ sót. Phụ thuộc User Story 3.
+
+**Independent Test**: tạo việc quá hạn và kiểm tra thông báo ngày đầu, ngày lặp theo chu kỳ N, và lần nhắc thứ hai gửi thêm người giao việc và Trưởng bộ phận.
+
+**Acceptance Scenarios**:
+
+1. **Given** việc chưa xong qua ngày kết thúc kế hoạch, **When** đến ngày quá hạn đầu tiên, **Then** người làm nhận thông báo. Lần thứ n gửi vào ngày quá hạn 1 + (n - 1) x N, N lấy từ Cài đặt (1 đến 30, mặc định 1).
+2. **Given** hệ thống tạm ngừng và lỡ lần nhắc, **When** chạy lại, **Then** lần nhắc bị lỡ gửi bù, tối đa một lần mỗi ngày.
+3. **Given** người giao lùi ngày kết thúc, **Then** việc đếm lần nhắc bắt đầu lại.
+4. **Given** việc cha có việc con, **Then** chỉ việc con được nhắc.
+5. **Given** hồ sơ do chính người dùng lập, **When** mở Chờ tôi duyệt, **Then** hồ sơ không xuất hiện.
+
+---
+
+### User Story 5 - Ủy quyền duyệt khi vắng mặt (Priority: P2)
+
+Người duyệt giao quyền duyệt cho người cùng vai trò (cùng phòng nếu vai trò theo phòng) trong một khoảng ngày.
+
+**Why this priority**: tránh tắc luồng duyệt, mà vẫn giữ hạn mức và tách nhiệm vụ.
+
+**Independent Test**: tạo ủy quyền, duyệt thay, kiểm tra giới hạn hạn mức, thu hồi.
+
+**Acceptance Scenarios**:
+
+1. **Given** ngày bắt đầu đã qua, hoặc khoảng ngày trùng ủy quyền khác cùng loại hồ sơ, hoặc người nhận đang ủy quyền cho người khác, **Then** server từ chối.
+2. **Given** ủy quyền còn hiệu lực, **When** người nhận duyệt yêu cầu vật tư vượt hạn mức của người ủy quyền, **Then** vẫn chỉ BGĐ duyệt được.
+3. **Given** ủy quyền bị thu hồi, **Then** hiệu lực dừng ngay và người nhận không mở được hồ sơ của người ủy quyền.
+4. **Given** hồ sơ duyệt thay, **Then** lịch sử ghi "người nhận duyệt thay người ủy quyền", hành động và thời điểm.
+
+---
+
+### User Story 6 - Báo cáo ngày của nhân viên (Priority: P3)
+
+Nhân viên gửi báo cáo ngày theo mẫu QLNS-M05, trưởng bộ phận xem và nhận xét.
+
+**Why this priority**: hỗ trợ giám sát phòng, không đổi tiến độ công việc.
+
+**Independent Test**: gửi báo cáo thiếu kế hoạch ngày mai, gửi đủ, gửi lại, rồi nhận xét bằng trưởng bộ phận.
+
+**Acceptance Scenarios**:
+
+1. **Given** báo cáo thiếu kế hoạch ngày mai, **Then** server từ chối.
+2. **Given** trưởng bộ phận chưa nhận xét, **When** nhân viên gửi lại trong ngày, **Then** báo cáo mới thay báo cáo cũ.
+3. **Given** người dùng tự nhận xét báo cáo của mình, **Then** server từ chối.
+4. **Given** báo cáo được gửi, **Then** tiến độ công việc không đổi.
+
+---
+
+### User Story 7 - Tiến độ tổng dự án theo phiên bản (Priority: P2)
+
+Người quản lý dự án lập tiến độ tổng dạng WBS các mốc có ngày, gửi duyệt và phát hành. Các phòng chọn mốc WBS cho công việc của mình.
+
+**Why this priority**: là khung ngày chung cho công việc phòng ban, thiết kế và thi công.
+
+**Independent Test**: lập nháp, nhập từ MS Project XML và Excel, gửi duyệt, phát hành, rồi thử đổi ngày công việc ra ngoài mốc.
+
+**Acceptance Scenarios**:
+
+1. **Given** trước khi ký hợp đồng đầu ra, **When** chọn người duyệt, **Then** người đó phải là Trưởng bộ phận Kinh doanh (`DEPT_HEAD`) có quyền quản lý Cơ hội. Khi dự án đã có hợp đồng đầu ra ở trạng thái khác Bản nháp và Đã huỷ (từ Đang xem xét trở đi), chỉ PM của dự án duyệt (`ProjectScheduleService`).
+2. **Given** phiên bản phát hành trước, **Then** vẫn hiệu lực đến khi bản mới được duyệt. Trả lại cần lý do.
+3. **Given** tệp MS Project XML quá 10 MB hoặc quá 500 công việc, hoặc dòng Excel sai, **When** nhập, **Then** server từ chối và chưa lưu gì. Lỗi Excel báo theo số dòng.
+4. **Given** mã WBS trùng trong cùng phiên bản (không phân biệt hoa thường) hoặc quá 80 ký tự, **Then** server từ chối.
+5. **Given** công việc liên kết bị lệch ra ngoài ngày WBS mới, hoặc mốc nó tham chiếu bị xóa, **When** phát hành, **Then** server từ chối.
+6. **Given** phát hành bản mới, **Then** người thực hiện bị ảnh hưởng nhận thông báo kèm ngày mới. Lịch phòng ban không tự đổi ngày.
+7. **Given** gửi duyệt hoặc phát hành, **Then** có xem trước email thực tế của từng người nhận. Đổi người nhận, nội dung, hoặc quá 15 phút thì xem trước lại.
+8. **Given** email lỗi, **Then** gửi lại tự động. Sau 5 lần thất bại chuyển `NeedsReview` và PM nhận cảnh báo.
 
 ### Edge Cases
 
-<!--
-  ACTION REQUIRED: The content in this section represents placeholders.
-  Fill them out with the right edge cases.
--->
+- Hai người sửa cùng Dự án hoặc cùng nhóm công việc: server trả xung đột, người dùng tải lại bản mới.
+- Dự án Hoàn thành hoặc Đã hủy: vẫn xem được hợp đồng, giao dịch, tệp, lịch sử. Dự án Hoàn thành phải mở lại trước khi đổi mã; Dự án Đã hủy không mở lại và không đổi mã được.
+- Gắn hợp đồng sau cho nhóm công việc: nhóm tự chuyển sang tab Theo hợp đồng, Dự án giữ nguyên.
+- Tải tệp công việc: tối đa 10 tệp mỗi lần, dung lượng theo Cài đặt (mặc định 20 MB). Công việc lưu trước, tệp tải sau, tệp lỗi giữ để thử lại.
+- Tải tài liệu dự án: tối đa 20 tệp mỗi lần, dung lượng theo Cài đặt (mặc định 100 MB).
+- Xóa nhóm công việc có bằng chứng giá hoặc tài chính đã dùng, kích hoạt pháp lý, hoặc tệp còn lại: bị chặn trong bảng xem trước ảnh hưởng.
+- Xóa Dự án xóa cả nhóm công việc của Dự án. Xóa Hợp đồng hoặc Cơ hội nguồn chỉ gỡ liên kết.
+- Trưởng bộ phận chưa được gán phòng: không ủy quyền được.
 
-- What happens when [boundary condition]?
-- How does system handle [error scenario]?
-
-## Requirements *(mandatory)*
-
-<!--
-  ACTION REQUIRED: The content in this section represents placeholders.
-  Fill them out with the right functional requirements.
--->
+## Requirements
 
 ### Functional Requirements
 
-- **FR-001**: System MUST [specific capability, e.g., "allow users to create accounts"]
-- **FR-002**: System MUST [specific capability, e.g., "validate email addresses"]
-- **FR-003**: Users MUST be able to [key interaction, e.g., "reset their password"]
-- **FR-004**: System MUST [data requirement, e.g., "persist user preferences"]
-- **FR-005**: System MUST [behavior, e.g., "log all security events"]
+- **FR-001** (Partial): Hệ thống MUST yêu cầu Địa chỉ, Loại hình (Xây mới hoặc Cải tạo), Ngành nghề kinh doanh và Diện tích khi tạo hoặc sửa Dự án bằng hộp thoại đầy đủ. Dự án tạo nhanh chỉ cần tên và trang chi tiết báo phần thiếu. Đã giao: form bắt buộc bốn trường. Khoảng trống: server chưa kiểm tra bốn trường này (`OperationalProjectService.ValidateAsync`), trái hiến pháp Principle II.
+- **FR-002** (Implemented): Hệ thống MUST đề xuất mã Dự án kế tiếp dạng `PJ-yyyy-nnnn`. Mã nhập tay MUST gồm 2 đến 40 ký tự A-Z, 0-9, `-`, `_`, bắt đầu bằng chữ hoặc số, và không trùng.
+- **FR-003** (Implemented): Dự án MUST có năm trạng thái: Planning, Active, OnHold, Completed, Cancelled. Dự án đã có lịch sử nghiệp vụ chỉ chuyển Đã hủy, không xóa.
+- **FR-004** (Implemented): Server MUST giới hạn danh sách theo quyền: mặc định Dự án mình tạo, mình là PM, hoặc mình đang là thành viên đội dự án; toàn bộ khi có quyền xem mọi dự án. Tạo và sửa MUST cần quyền quản lý dự án.
+- **FR-005** (Implemented): Đổi mã MUST chỉ dành cho Quản trị hệ thống, trước khi hợp đồng đầu ra ký, có lý do, có kiểm tra xung đột đồng thời, và ghi lịch sử. Hợp đồng nháp, đã hủy và hợp đồng mua vào MUST NOT khóa mã.
+- **FR-006** (Implemented): Phân công MUST chọn người phụ trách từ đội dự án. Đổi người phụ trách đánh dấu phân công cũ đã bàn giao, giữ lịch sử, và tạo phân công mới.
+- **FR-007** (Implemented): Timeline thanh toán MUST gom đợt thanh toán của mọi hợp đồng trong Dự án. Ngày thực tế là ngày xác nhận trên đợt thanh toán. Chuyển đợt về Chờ hoặc Đã yêu cầu MUST xóa ngày thực tế.
+- **FR-008** (Implemented): Nhóm công việc MUST có ba tab: Theo dự án, Theo hợp đồng, Công việc nội bộ. Dự án và phòng nhận việc MUST NOT đổi sau khi tạo.
+- **FR-009** (Implemented): Mọi công việc theo dự án và mọi công việc có KPI MUST có người xác nhận khác người thực hiện. Người thực hiện MUST NOT tự xác nhận. Việc nội bộ tự giao cho chính mình hoàn thành là xong.
+- **FR-010** (Implemented): Công việc MUST có trạng thái Chưa bắt đầu, Đang thực hiện, Chờ xác nhận (`Completed`), Đã xác nhận KPI (`Verified`), Đã hủy. Chỉ công việc Đã xác nhận KPI được tính KPI. Công việc đã xác nhận KPI MUST NOT mở lại.
+- **FR-011** (Implemented): Công việc cha MUST tự tổng hợp tiến độ và trạng thái từ việc con, nhiều cấp. Chỉ việc lá nhận cập nhật tiến độ. Công việc đang gắn KPI MUST bỏ KPI trước khi thêm việc con.
+- **FR-012** (Implemented): Nhóm công việc MUST chỉ Hoàn thành khi mọi công việc đã kết thúc và mọi công việc theo dự án đã xác nhận. Nhóm chỉ đóng khi mọi công việc đã xác nhận, trừ việc người phụ trách tự giao cho mình.
+- **FR-013** (Implemented): Xóa nhóm công việc MUST theo quy trình xóa vĩnh viễn aggregate (hiến pháp, Hard delete): xem trước ảnh hưởng, mã xác nhận, chặn bằng chứng đã dùng, dọn tệp.
+- **FR-014** (Implemented): Mục đích nghiệp vụ của nhóm (Cung ứng báo giá đầu vào, Tài chính rà soát thương mại, Tài chính rà soát hồ sơ thầu, Kế hoạch đấu thầu, Pháp lý và xin phép, Công việc chung) MUST quyết định bản ghi gắn kèm và thao tác hiển thị.
+- **FR-015** (Implemented): Việc của tôi MUST có tab Cần chú ý, Chờ tôi duyệt, Kế hoạch, Bảng, và bộ lọc Liên quan. Ngưỡng sắp đến hạn (1 đến 90 ngày, mặc định 3) và chu kỳ nhắc (1 đến 30 ngày, mặc định 1) MUST đọc từ Cài đặt, không đặt cứng (hiến pháp, Principle III). Lần nhắc quá hạn thứ hai MUST gửi thêm cho người giao việc và Trưởng bộ phận (`WorkTaskOverdueReminderService`).
+- **FR-016** (Implemented): Chờ tôi duyệt MUST liệt kê các loại hồ sơ: báo giá, xác nhận công việc, xem xét hợp đồng, phụ lục, chuyển bước gói thầu, giá đầu vào, rà soát Tài chính và Kế toán, BOQ, yêu cầu vật tư, phát sinh, tiến độ thi công và tổng thể, đầu việc thiết kế, hồ sơ thiết kế cần góp ý. Hồ sơ do chính người dùng lập MUST NOT hiện.
+- **FR-017** (Implemented): Ủy quyền duyệt MUST theo các ràng buộc ở User Story 5. Server MUST giữ hạn mức của người ủy quyền khi người nhận duyệt.
+- **FR-018** (Implemented): Báo cáo ngày MUST bắt buộc kế hoạch ngày mai, chỉ cho ngày hôm nay, và MUST NOT đổi tiến độ công việc. Người gửi MUST thuộc một phòng ban. Quyền nhận xét MUST là quyền riêng (`work.daily-reports.review`), mặc định cấp cho Trưởng bộ phận của mọi phòng, Chủ nhiệm thiết kế, PM và Admin; Trưởng bộ phận chỉ xem báo cáo của phòng mình.
+- **FR-019** (Implemented): Tiến độ tổng dự án MUST theo phiên bản, duyệt rồi phát hành, không ghi đè bản đã phát hành. Công việc phòng ban, tiến độ thiết kế, công việc thi công, đề xuất nguồn lực, QA/QC và đợt QS MUST chọn mốc WBS đã phát hành, ngày kế hoạch nằm trong ngày của mốc. Mã WBS MUST bắt buộc, tối đa 80 ký tự, không trùng trong phiên bản.
+- **FR-020** (Target): Chờ tôi duyệt MUST mở rộng cho biên bản nghiệm thu, nhật ký công trường, giấy phép, đề nghị thanh toán, hồ sơ hoàn công, bản vẽ thi công.
+- **FR-021** (Partial): Mã dự án MUST theo dạng `PJ-yyyy-nnnn`: `nnnn` đặt lại từ 0001 mỗi năm, không chứa loại hợp đồng; chỉ Quản trị hệ thống đổi mã, chỉ trước cổng 3, bắt buộc ghi lý do (câu 2, `docs/Nicon/MoMs/2026-11-19/Gop_y_lap_trinh_v2_NICON_Management_System.md`). Đã giao: mã đề xuất theo dạng này và quy tắc đổi mã (`OperationalProjectCodeAllocator`, `OperationalProjectService`). Khoảng trống: mã nhập tay không bị ép theo dạng `PJ-yyyy-nnnn` (FR-002); NICON muốn mã cấp khi cơ hội qua cổng 1 (câu 1); code cấp mã khi chuyển Lead thành Cơ hội (`LeadService`), tức trước cổng 1, và `yyyy` là năm chuyển đổi.
+- **FR-022** (Implemented): Tiến độ tổng dự án MUST nhập được từ tệp XML của MS Project hoặc mẫu Excel của hệ thống: cấp công việc, mã WBS, tên, ngày, mốc, quan hệ FS/SS/FF/SF kèm lag và baseline. Hệ thống MUST NOT nhập tài nguyên và chi phí và không đọc trực tiếp tệp `.mpp` (câu 11; `MsProjectXmlImporter`, `MasterScheduleExcelImporter`, tối đa 10 MB và 500 công việc mỗi lần nhập).
+- **FR-023** (Partial): Công việc trước hợp đồng MUST nằm ở Dự án, gắn mã dự án và giai đoạn; chỉ mốc thu chi, VO, đợt QS, đề nghị thanh toán và quyết toán mang thêm số hợp đồng (câu 1). Đã giao: nhóm công việc theo dự án khi chưa có hợp đồng; VO luôn thuộc một hợp đồng. Khoảng trống: nhóm công việc vẫn gắn được vào hợp đồng (`DepartmentWorkPackage.ContractId`), trái với câu trả lời "công việc không gắn vào hợp đồng".
+- **FR-024** (Partial): Chủ dự án của giai đoạn MUST là người giao việc cho phòng khác: Kinh doanh phụ trách cơ hội ở giai đoạn 1 và 2, PM từ cổng 3. Trưởng bộ phận giao việc trong phòng mình, CHT giao trong BCH. Người nhận chưa có trong đội thì việc vào hàng chờ của trưởng bộ phận phòng nhận (câu 3). Đã giao: PM dự án, Kinh doanh phụ trách cơ hội và người lập gói thầu giao được việc cho phòng ban (`DepartmentWorkPackageService`); hàng chờ trưởng bộ phận có cho RFI và kế hoạch đấu thầu. Khoảng trống: Kinh doanh vẫn giao được việc sau cổng 3; chưa có hàng chờ chung cho mọi việc giao sang phòng khác.
+- **FR-025** (Open decision): Chuyển hồ sơ Thiết kế, Pháp lý, Thi công cũ sang Dự án (Q-16). Chủ sở hữu quyết định: NICON.
 
-*Example of marking unclear requirements:*
+### Key Entities
 
-- **FR-006**: System MUST authenticate users via [NEEDS CLARIFICATION: auth method not specified - email/password, SSO, OAuth?]
-- **FR-007**: System MUST retain user data for [NEEDS CLARIFICATION: retention period not specified]
+- **OperationalProject**: gốc nghiệp vụ. Có Khách hàng, mã, tên, trạng thái, quản lý dự án, bốn thông tin công trình. Hồ sơ HSE, Cung ứng, Tài chính và tài liệu dự án dùng `OperationalProjectId`. Hồ sơ Thi công, Nhật ký, Punch, Nghiệm thu, Hoàn công, Bàn giao, Giấy phép còn dùng `DesignProjectId` (ranh giới tương thích).
+- **Đội ngũ dự án và phân công**: thành viên theo vai trò trong dự án, phân công có lịch sử bàn giao.
+- **Nhóm công việc phòng ban (Department work package)**: thuộc Dự án, phòng nhận việc, trưởng nhóm, mục đích nghiệp vụ, tùy chọn gắn hợp đồng.
+- **Công việc**: mã WBS, người thực hiện, người xác nhận, tiền nhiệm, người theo dõi CC, KPI, tệp đính kèm, cây cha con.
+- **Ủy quyền duyệt**: người ủy quyền, người nhận, khoảng ngày, loại hồ sơ, lý do, trạng thái thu hồi.
+- **Báo cáo ngày**: người gửi, ngày, dòng công việc, đề xuất, kế hoạch ngày mai, nhận xét.
 
-### Key Entities *(include if feature involves data)*
-
-- **[Entity 1]**: [What it represents, key attributes without implementation]
-- **[Entity 2]**: [What it represents, relationships to other entities]
-
-## Success Criteria *(mandatory)*
-
-<!--
-  ACTION REQUIRED: Define measurable success criteria.
-  These must be technology-agnostic and measurable.
--->
+## Success Criteria
 
 ### Measurable Outcomes
 
-- **SC-001**: [Measurable metric, e.g., "Users can complete account creation in under 2 minutes"]
-- **SC-002**: [Measurable metric, e.g., "System handles 1000 concurrent users without degradation"]
-- **SC-003**: [User satisfaction metric, e.g., "90% of users successfully complete primary task on first attempt"]
-- **SC-004**: [Business metric, e.g., "Reduce support tickets related to [X] by 50%"]
+- **SC-001**: Mọi bản ghi nghiệp vụ mới của các phân hệ 002, 005, 006, 007, 008 truy được về một mã Dự án.
+- **SC-002**: 0 công việc có KPI ở trạng thái Verified mà người xác nhận trùng người thực hiện (kiểm tra bằng test tích hợp).
+- **SC-003**: Mọi lần đổi mã dự án có đủ năm trường lịch sử: mã cũ, mã mới, lý do, người đổi, thời điểm.
+- **SC-004**: Mỗi yêu cầu ghi trùng phiên bản trả xung đột đồng thời, không ghi đè dữ liệu.
+- **SC-005**: Thay đổi chu kỳ nhắc hoặc ngưỡng sắp đến hạn trong Cài đặt có hiệu lực mà không cần deploy.
 
 ## Assumptions
 
-<!--
-  ACTION REQUIRED: The content in this section represents placeholders.
-  Fill them out with the right assumptions based on reasonable defaults
-  chosen when the feature description did not specify certain details.
--->
+- Hồ sơ cũ gắn `DesignProjectId` tiếp tục chạy qua ranh giới tương thích cho đến khi NICON chốt Q-16. Không xây aggregate liên phân hệ mới trên `DesignProjectId`.
+- Danh sách người chọn lấy từ danh bạ nhân sự, không cần quyền quản lý người dùng và không hiện số điện thoại.
+- Tệp công việc lưu trên máy chủ, không vào danh mục Drive.
 
-- [Assumption about target users, e.g., "Users have stable internet connectivity"]
-- [Assumption about scope boundaries, e.g., "Mobile support is out of scope for v1"]
-- [Assumption about data/environment, e.g., "Existing authentication system will be reused"]
-- [Dependency on existing system/service, e.g., "Requires access to the existing user profile API"]
+## Yêu cầu khách hàng chưa giao (Target)
+
+Nguồn: `Bo_quy_trinh_quan_ly_cong_viec_NICON` (QT-00, QT-06, QT-07, QT-08) và `Gop_y_lap_trinh_v2` trong `docs/Nicon/MoMs/2026-11-19/`. Đây là yêu cầu của khách, không phải hành vi đã giao.
+
+- **Target**: Bảy giai đoạn và bảy cổng; chưa qua cổng thì hệ thống khóa chức năng của giai đoạn sau (N-11). Code hiện có trạng thái dự án Planning, Active, OnHold, Completed, Cancelled (FR-003) và Cổng 1 ở `002-crm-sales`; chưa có cơ chế khóa chung cho cổng 2, 3, 5, 6, 7.
+  - Cổng 1: đi tiếp hoặc dừng, Ban giám đốc duyệt. Cổng 2: duyệt giá hoặc nộp thầu, Trưởng bộ phận Kinh doanh rồi Ban giám đốc, kèm biên lợi nhuận tối thiểu.
+  - Cổng 3: ký hợp đồng và mở dự án, Pháp lý, Trưởng bộ phận Kinh doanh rồi Giám đốc; cần PM, đội dự án, tiến độ tổng thể, BOQ hợp đồng và lịch mốc thu.
+  - Cổng 4: đủ điều kiện thi công, Chủ nhiệm thiết kế rồi PM (xem `005-construction`). Cổng 5: nghiệm thu đợt, CHT, Phòng CM, PM.
+  - Cổng 6: bàn giao và quyết toán, PM rồi Ban giám đốc. Cổng 7: đóng dự án, PM rồi Ban giám đốc.
+- **Target**: Giai đoạn 6 và 7 chưa giao: bàn giao BB-12, quyết toán chủ đầu tư và thầu phụ HD-04, phiếu khiếu nại và bảo hành PH-12 (mọi nhân viên nhận ý kiến phải ghi phiếu trong ngày, Ban giám đốc phân công, PM đóng phiếu), đếm hạn bảo hành, giải tỏa bảo lưu HD-05, đánh giá thầu phụ sau thi công, chăm sóc khách hàng định kỳ, bài học kinh nghiệm. Đóng dự án chỉ khi công nợ hai chiều bằng 0, không còn PH-12 mở và đã hết bảo hành (Q-06).
+- **Target**: Biên bản họp BB-13 ghi ngay trên hệ thống và giao việc từ biên bản. Họp tuần sáng thứ 2 tự tổng hợp báo cáo tuần, việc quá hạn, phiếu chờ duyệt (QT-08 bước 5).
+- **Target**: Phiếu gia hạn tiến độ PH-09, tiến độ cuốn chiếu 2 tuần do BCH cập nhật (M-08).
+- **Target**: Mã việc ngắn dạng `PJ-yyyy-nnnn-WPnn` thay mã `WP-yyyy-` kèm chuỗi ngẫu nhiên, và bảng Kanban (N-08).
+- **Open decision**: Khách yêu cầu không xóa cứng, chỉ Hủy hoặc Lưu trữ có lý do, và chặn hủy khi đã có dữ liệu liên kết (N-03, docs/Nicon/MoMs/2026-11-19/). Code hiện chỉ cho xóa dự án đang Lập kế hoạch và chưa có dữ liệu; dự án có lịch sử chuyển Đã hủy (FR-003). Hiến pháp vẫn cho xóa cứng theo quy trình "Permanent Aggregate Deletion" ở các gốc khác (báo giá, cơ hội). Cần chủ sản phẩm quyết định có bỏ xóa cứng cho báo giá và cơ hội không.
+- **Open decision**: Câu 1 và câu 4 (19/11) yêu cầu dự án của cơ hội trượt đóng với trạng thái Trượt kèm lý do, và công việc đi Mới, Đang làm, Chờ xác nhận, Xong với người giao bấm Xong. Code không có trạng thái Trượt (FR-003) và dùng người xác nhận riêng, mặc định trưởng phòng, với trạng thái Đã xác nhận (FR-009, FR-010). Chủ sở hữu quyết định: NICON.
+
+## Liên kết
+
+- Module liên quan: `002-crm-sales` (Cơ hội, Báo giá, Hợp đồng), `006-procurement-boq` (BOQ), `008-documents-drive` (tài liệu dự án), `009-reports-kpi` (KPI từ công việc xác nhận).
+- Hợp đồng kỹ thuật: `docs/application_developer.md` mục 9.

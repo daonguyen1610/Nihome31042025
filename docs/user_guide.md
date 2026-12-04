@@ -224,28 +224,34 @@ Theo quyết định họp 31/10/2026, mỗi Dự án có một BOQ gốc; khi t
 
 Mục tiêu đã ghi nhận ngày 07/11/2026 (chưa có): bản dịch cập nhật của mẫu checklist pháp lý và QA/QC áp dụng cả cho hồ sơ đã tạo; file BOQ tải trước khi đổi nhãn vẫn nhập được.
 
-#### 2.5.6 Quyết định còn mở
+#### 2.5.6 Quyết định của NICON
 
-NICON (hoặc người được ủy quyền) cần chốt:
+Ngày 19/11/2026 NICON trả lời phần lớn câu hỏi của đội lập trình (Góp ý lập trình v2, mục 7, câu 1 đến 13). Mã Q-xx dưới đây là mã câu hỏi ban đầu, không phải số câu trả lời. Đã đối chiếu từng mục với code ngày 04/12/2026.
 
-1. Q-01: nhóm công việc tạo trước hợp đồng giữ ở Dự án hay chuyển sang Hợp đồng; xử lý khi một dự án có nhiều hợp đồng.
-2. Q-02: công việc nội bộ có bắt buộc duyệt không; mục tiêu từng chỉ số KPI và tỷ lệ 70/30.
-3. Q-03: ai được giao việc liên phòng (PM dự án, người phụ trách Cơ hội hay cả hai).
-4. Q-04: Cung ứng và Pháp lý là phòng riêng hay thuộc phòng nào.
-5. Q-05: quy ước mã dự án.
-6. Q-06: người nhận trình nội bộ thiết kế chỉ góp ý hay phải đồng ý trước khi trình khách.
-7. Q-07: trưởng/phó phòng Thiết kế có được CC mặc định mọi dự án không.
-8. Q-08: ai được xóa hồ sơ thiết kế không đạt; hồ sơ đã trình khách có được xóa không.
-9. Q-09: danh mục giấy phép theo loại/quy mô công trình.
-10. Q-10: ranh giới Chủ trì duyệt công việc và Chủ nhiệm chốt phương án/chuyển giai đoạn.
-11. Q-11: phạm vi nhập MS Project (lịch, baseline, phân cấp).
-12. Ma trận duyệt/ủy quyền cho yêu cầu vật tư, QA/QC, HSE, QS, VO; chính sách VO chính thức.
-13. Chứng từ thanh toán cho 4 loại gói đầu vào (chỉ vật tư, chỉ nhân công, thuê máy, hỗn hợp) theo bộ ISO; FA (chị K/Kiara) bổ sung mục thiếu; điều kiện tạm ứng/trả trước.
-14. Đối chiếu bộ ISO trong `docs/Nicon/ISO/` vào checklist QA/QC và điều kiện khởi công theo loại công trình; NICON xác minh các mẫu được dẫn chiếu nhưng chưa thấy file (`TC-M02`, `TC-M23`, `TQT-M00`, `TC-M00`) và các mã trùng.
-15. Công thức ngưỡng BOQ 85/95/trên 100%.
-16. Chuyển hồ sơ Thiết kế, Pháp lý, Thi công cũ sang Dự án.
-17. Nguồn số liệu cho 4 chỉ số KPI còn thiếu (chi phí thực tế so với ngân sách, giá trị VO được chủ đầu tư duyệt, tuyển dụng đúng hạn, thời gian xử lý yêu cầu hành chính); sơ đồ phòng ban và vai trò chính thức.
-18. Ủy quyền phát hành điện tử, thu hồi phiên bản cũ, thời hạn lưu và thẩm quyền hủy hồ sơ theo quy trình kiểm soát tài liệu ISO.
+**Đã trả lời và đã giao:**
+
+1. Q-01: công việc trước hợp đồng nằm ở Dự án, gắn mã dự án và giai đoạn. Chỉ mốc thu chi, VO, đợt QS, đề nghị thanh toán và quyết toán mang thêm số hợp đồng.
+2. Q-05: mã dự án `PJ-yyyy-nnnn`, số thứ tự đặt lại mỗi năm; chỉ Quản trị hệ thống đổi mã, chỉ trước cổng 3, bắt buộc ghi lý do.
+3. Q-06: người nhận trình nội bộ chỉ xem và bình luận; chỉ Chủ nhiệm thiết kế ghi nhận quyết định của khách. Nguồn là họp 03/10/2026 (QĐ-17), không phải câu trả lời 19/11.
+4. Q-11: nhập tiến độ từ XML của MS Project hoặc mẫu Excel, gồm cấp công việc, mốc, quan hệ FS/SS/FF/SF kèm lag và baseline; không nhập tài nguyên và chi phí, không đọc trực tiếp `.mpp`.
+5. Ngưỡng BOQ trên dòng BOQ: câu trả lời ghi Vàng từ 85%, Cam từ 95%, Đỏ trên 100%; code đặt Đỏ từ 100%. Việc chặn chỉ từ chối khối lượng vượt phần hạn mức còn lại, nên dòng đúng 100% hiện Đỏ nhưng chưa bị chặn. Ở MR của Cung ứng, phần đã tính để chặn chỉ gồm MR đã duyệt, chưa gồm MR đang chờ duyệt như câu trả lời. Thông báo theo từng mức và bước QS ghi dự báo ở mức Cam chưa kiểm chứng.
+
+**Đã trả lời, chưa giao hết:**
+
+6. Q-02: công việc nội bộ chỉ theo dõi, không có bước duyệt và không có trọng số KPI riêng; đi vào 30% do quản lý chấm. Tỷ lệ 70/30 (PRD v2 mục 6), mục tiêu từng chỉ số KPI và KPI các vai trò còn lại (trưởng bộ phận, Chủ nhiệm thiết kế, Thủ kho) là đề xuất, Ban giám đốc chốt khi ký ban hành.
+7. Q-03: chủ dự án giao việc liên phòng (Sales ở giai đoạn 1 và 2, PM từ cổng 3). Người nhận chưa có trong đội thì việc vào hàng chờ của trưởng bộ phận phòng nhận. Hàng chờ đã có cho RFI và kế hoạch đấu thầu; quy tắc chung chưa kiểm chứng.
+8. Q-04: sơ đồ phòng ban chính thức là mục 2 của Bộ quy trình ISO lần 2, 6 khối; Pháp lý thuộc khối Quản lý dự án. Cơ cấu vai trò đã theo 16 vai trò của PRD v2.
+9. Q-07, Q-08, Q-10: trưởng và phó phòng Thiết kế tự thêm mình vào đội dự án với vai trò I nếu muốn theo dõi. Hồ sơ thiết kế không bị xóa, chỉ Hủy hoặc thay bằng Rev mới; đã có Đóng hồ sơ, nhưng xóa cứng hồ sơ chưa trình khách vẫn còn. NICON thêm bước PM phê duyệt phát hành IFC; code phát hành IFC khi revision Chi tiết được khách duyệt và chưa có bước PM riêng.
+10. Q-09: cơ chế danh mục, mẫu, checklist dự án đã có. Nội dung danh mục và mẫu do Pháp lý lập; chưa có mẫu NICON đã duyệt.
+11. Ma trận duyệt: hạn mức A và B do Ban giám đốc chốt, hiện là cài đặt do quản trị viên nhập. Chính sách VO chính thức là đề xuất chờ Ban giám đốc ban hành.
+12. Chứng từ thanh toán: bộ chứng từ cho 4 loại gói đầu vào là bản nháp chờ Kế toán (chị K) xác nhận. Điều kiện tạm ứng và trả trước cũng chờ Kế toán.
+
+**Còn mở:**
+
+13. đối chiếu bộ ISO vào checklist QA/QC và điều kiện khởi công theo loại công trình; NICON xác minh các mẫu được dẫn chiếu nhưng chưa thấy file (`TC-M02`, `TC-M23`, `TQT-M00`, `TC-M00`) và các mã trùng.
+14. chuyển hồ sơ Thiết kế, Pháp lý, Thi công cũ sang Dự án.
+15. Nguồn số liệu cho 4 chỉ số KPI còn thiếu (chi phí thực tế so với ngân sách, giá trị VO được chủ đầu tư duyệt, tuyển dụng đúng hạn, thời gian xử lý yêu cầu hành chính).
+16. Ủy quyền phát hành điện tử, thu hồi phiên bản cũ, thời hạn lưu và thẩm quyền hủy hồ sơ theo quy trình kiểm soát tài liệu ISO.
 
 Lưu ý: 11 tiêu chí đánh giá cá nhân trong mẫu ISO `NS2-M01` khác với khung 11 vị trí KPI trong PRD. Con số 5% trong mẫu thanh toán ISO là khoản giữ lại bảo hành, không phải ngưỡng chậm tiến độ.
 
@@ -353,7 +359,7 @@ Nhóm công việc đi theo **Dự kiến → Đang thực hiện → Hoàn thà
 **Việc của tôi** (menu quản trị, cần quyền xem nhóm công việc) gom các công việc trong nhóm công việc và các đầu việc tiến độ thiết kế mà bạn được giao hoặc đã giao cho người khác; bộ lọc **Hiển thị** tách hai loại này. Mỗi dòng mở thẳng hồ sơ của việc.
 
 - Tab **Cần chú ý** (kèm số việc): một danh sách mọi việc chưa xong, mỗi việc một dòng, việc gấp nhất ở trên: quá hạn, rồi hôm nay (đang trong thời gian kế hoạch), sắp đến hạn, việc ưu tiên, sau cùng theo ngày hạn. Nhãn trên dòng cho biết lý do. Các nút lọc nhanh **Quá hạn**, **Hôm nay**, **Sắp đến hạn** và **Việc ưu tiên** chỉ hiện khi có việc. Sắp đến hạn là trong số ngày tới do Quản trị viên đặt ở **Cài đặt** (`/admin/settings`), mục "Báo sắp đến hạn trong Việc của tôi" (từ 1 đến 90 ngày, mặc định 3). Việc ưu tiên là việc người giao đánh dấu, hoặc việc thiết kế trên đường găng. Ngày "hôm nay" theo múi giờ hiển thị trong Cài đặt. Khi có hồ sơ chờ bạn duyệt, đầu tab hiện số hồ sơ và nút **Xem hồ sơ chờ duyệt**.
-- Tab **Chờ tôi duyệt** (kèm số hồ sơ): mọi hồ sơ đang chờ chính bạn quyết định ngay lúc này, gom theo loại: báo giá, đánh giá cơ hội (Cổng 1), xem xét hợp đồng, phụ lục hợp đồng, chuyển bước gói thầu, giá đầu vào, rà soát của Tài chính và Kế toán, BOQ, yêu cầu vật tư, phát sinh (kiểm tra và phê duyệt), tiến độ thi công và tiến độ tổng thể, đầu việc thiết kế và hồ sơ thiết kế cần góp ý. Việc đã hoàn thành chờ bạn xác nhận cũng nằm ở đây, dưới nhóm **Chờ tôi xác nhận**. Mỗi dòng cho biết mã, dự án, bước đang chờ, người gửi và ngày gửi; bấm vào dòng để mở hồ sơ rồi quyết định ở đó. Hồ sơ do chính bạn lập không hiện ở đây, và hồ sơ biến mất khỏi danh sách ngay khi đã có quyết định. Chưa có ở tab này: biên bản nghiệm thu, nhật ký công trường, giấy phép, đề nghị thanh toán, hồ sơ hoàn công, bản vẽ thi công.
+- Tab **Chờ tôi duyệt** (kèm số hồ sơ): mọi hồ sơ đang chờ chính bạn quyết định ngay lúc này, gom theo loại: báo giá, xem xét hợp đồng, phụ lục hợp đồng, chuyển bước gói thầu, giá đầu vào, rà soát của Tài chính và Kế toán, BOQ, yêu cầu vật tư, phát sinh (kiểm tra và phê duyệt), tiến độ thi công và tiến độ tổng thể, đầu việc thiết kế và hồ sơ thiết kế cần góp ý. Việc đã hoàn thành chờ bạn xác nhận cũng nằm ở đây, dưới nhóm **Chờ tôi xác nhận**. Mỗi dòng cho biết mã, dự án, bước đang chờ, người gửi và ngày gửi; bấm vào dòng để mở hồ sơ rồi quyết định ở đó. Hồ sơ do chính bạn lập không hiện ở đây, và hồ sơ biến mất khỏi danh sách ngay khi đã có quyết định. Chưa có ở tab này: biên bản nghiệm thu, nhật ký công trường, giấy phép, đề nghị thanh toán, hồ sơ hoàn công, bản vẽ thi công.
 - **Nhắc việc quá hạn.** Đầu việc chưa xong mà đã qua ngày kết thúc kế hoạch thì người làm nhận thông báo ngay ngày quá hạn đầu tiên, rồi nhận lại theo lịch cố định tính từ ngày đó: lần thứ n vào ngày quá hạn 1 + (n − 1) × N, với N là số ngày Quản trị viên đặt ở **Cài đặt**, mục "Nhắc việc quá hạn" (từ 1 đến 30 ngày, mặc định 1, tức nhắc mỗi ngày). Nếu hệ thống tạm ngừng, lần nhắc bị lỡ được gửi bù, mỗi ngày tối đa một lần. Lần nhắc thứ hai còn gửi người giao việc và Trưởng bộ phận của người làm. Khi người giao việc lùi ngày kết thúc, việc đếm lần nhắc bắt đầu lại từ đầu. Việc cha có việc con thì chỉ nhắc việc con.
 - Tab **Kế hoạch**: chọn Ngày/Tuần (thứ Hai–Chủ nhật)/Tháng/Năm, rồi bấm mũi tên để sang kỳ trước hoặc kỳ sau; **Về kỳ này** quay lại kỳ có hôm nay, còn **Đi tới ngày** mở thẳng kỳ chứa ngày bạn chọn. Danh sách gồm mọi việc có thời gian kế hoạch giao với kỳ đó, kể cả việc đã xong.
 - Tab **Bảng**: cùng cách chọn kỳ, mặc định là tháng hiện tại. Việc chia bốn cột **Mới**, **Đang làm**, **Chờ xác nhận** và **Xong**. Để chuyển thẻ, bấm nút chuyển cột trên thẻ (dùng được bằng bàn phím) hoặc kéo thẻ sang cột khác. Người làm đưa việc sang Đang làm rồi báo xong. Việc giao cho người khác nằm ở Chờ xác nhận đến khi người giao chuyển sang Xong. Việc bạn tự giao cho mình không cần xác nhận nên báo xong là vào cột Xong. Không chuyển được thẻ về Mới. Khi máy chủ từ chối, lý do hiện ngay trên bảng và thẻ giữ nguyên cột. Đầu việc tiến độ thiết kế chỉ để xem, cập nhật tại hồ sơ thiết kế.
@@ -481,15 +487,7 @@ Theo dõi giá trị dự kiến (VND), xác suất và giai đoạn. Có màn h
 
 Trang chi tiết liệt kê các hợp đồng liên kết (với người có quyền xem); bấm số hợp đồng để mở, tải bản scan đã ký hoặc đổi trạng thái.
 
-**Cổng 1: phiếu đánh giá cơ hội (PH-01).** Cơ hội ở Tiếp cận hoặc Khảo sát phải qua Cổng 1 trước khi tạo báo giá, chuyển sang Báo giá / Đấu thầu hoặc tạo hợp đồng. Cơ hội đã ở Báo giá / Đấu thầu trở đi coi là đã qua cổng; hệ thống không chuyển dữ liệu cũ. Báo giá cũ của cơ hội chưa qua cổng vẫn còn, nhưng tạo hợp đồng từ cơ hội đó bị chặn.
-
-- Mở trang chi tiết cơ hội, bấm **Mở phiếu đánh giá**. Phần **Đọc từ hồ sơ** tự lấy người liên hệ, dự án và địa chỉ công trình, diện tích và các phiếu khảo sát (BB-01). Phần **Nội dung đánh giá** do người phụ trách cơ hội nhập: loại hợp đồng dự kiến (Thiết kế, Thiết kế và thi công riêng, D&B chào giá, D&B đấu thầu), yêu cầu chính của khách và bốn mức rủi ro (pháp lý, tài chính khách hàng, kỹ thuật, năng lực công ty). Rủi ro mức Cao phải ghi chú lý do.
-- Bấm **Gửi duyệt** khi phiếu đã lưu và không còn mục thiếu. Nếu còn thiếu, phiếu liệt kê từng mục kèm nút **Bổ sung** dẫn tới nơi sửa (khách hàng, dự án, khảo sát). Phiếu cần ít nhất một phiếu khảo sát đã hoàn thành.
-- Luồng duyệt là luồng **Cổng 1 đánh giá cơ hội** trong Cài đặt → Luồng duyệt. Khi chưa cấu hình, mặc định là Trưởng bộ phận Kinh doanh kiểm tra rồi Ban Giám đốc duyệt. Người gửi chọn người duyệt cho từng bước. Người gửi và người phụ trách cơ hội không tự duyệt, và một người chỉ duyệt một bước.
-- Người duyệt ở bước hiện tại thấy phiếu trong **Việc của tôi → Chờ tôi duyệt**, mở được cơ hội để xem và chọn **Duyệt**, **Trả lại** hoặc, ở bước cuối, **Dừng**. **Trả lại** cần lý do; phiếu về Nháp để người phụ trách sửa và gửi lại. **Dừng** cần lý do thua và ghi chú; cơ hội chuyển sang Thua.
-- Bước cuối được duyệt thì phiếu thành **Đã qua Cổng 1** và nút **Tạo Báo giá**, **Tạo hợp đồng** dùng được. Phiếu đang chờ duyệt hoặc đã duyệt chỉ để xem.
-
-**Báo giá từ Cơ hội.** Sau khi cơ hội qua Cổng 1, **Tạo Báo giá** có ở mọi giai đoạn đang mở (và ở Ký hợp đồng khi chưa có báo giá thắng). Tab **Báo giá** liệt kê báo giá của cơ hội: trạng thái, phiên bản, tổng tiền, báo giá thắng. Ở trang Báo giá, ô chọn Cơ hội tìm trên toàn bộ dữ liệu theo mã, tên, khách hàng, người phụ trách; không hiện Cơ hội Thua, Cơ hội chưa qua Cổng 1 và Cơ hội đã ký có báo giá thắng.
+**Báo giá từ Cơ hội.** **Tạo Báo giá** có ở mọi giai đoạn đang mở (và ở Ký hợp đồng khi chưa có báo giá thắng). Tab **Báo giá** liệt kê báo giá của cơ hội: trạng thái, phiên bản, tổng tiền, báo giá thắng. Ở trang Báo giá, ô chọn Cơ hội tìm trên toàn bộ dữ liệu theo mã, tên, khách hàng, người phụ trách; không hiện Cơ hội Thua và Cơ hội đã ký có báo giá thắng.
 
 **Thiết kế trước hợp đồng.** Kinh doanh có thể gắn Dự án của cùng khách hàng khi tạo/sửa Cơ hội.
 
@@ -889,7 +887,7 @@ NICON tách việc giữa **Phòng CM** ở văn phòng và **Ban chỉ huy côn
 
 | BCH tại công trường | Phòng CM |
 |---|---|
-| Đề xuất vật tư, máy móc, nhân công; so với hạn mức BOQ | Duyệt cấp 2 đề xuất vượt hạn mức hoặc ngoài kế hoạch trước khi chuyển Cung ứng |
+| Đề xuất vật tư, máy móc, nhân công; so với hạn mức BOQ | Duyệt mọi đề xuất trước khi chuyển Cung ứng; đề xuất vật tư được duyệt tự tạo yêu cầu vật tư (MR) |
 | Nhật ký hằng ngày: thời tiết, nhân lực, thiết bị, tiến độ, sự cố, ảnh | Đối chiếu tiến độ với S-Curve kế hoạch; yêu cầu giải trình khi chậm |
 | Hồ sơ QA/QC theo bản vẽ IFC; xử lý punchlist | Kiểm tra bằng chứng QA/QC, kiểm tra đột xuất, giám sát punchlist quá hạn |
 | Ghi nhận HSE và vi phạm | Rà soát tuân thủ HSE, xử lý vi phạm |
@@ -940,7 +938,7 @@ Xác nhận cung ứng không duyệt QS hay thanh toán, không tạo đề ngh
 
 **Chưa triển khai (mục tiêu):**
 
-- Ngưỡng cảnh báo BOQ trên yêu cầu vật tư: vàng 85%, cam 95%, đỏ trên 100% (đỏ chặn đặt hàng, cần VO). Chưa áp dụng đến khi chốt cách tính.
+- Thông báo theo từng mức BOQ (Vàng 85%, Cam 95%, Đỏ 100%) tới CHT, QS, PM, Phòng CM, bước QS ghi dự báo ở mức Cam, và mức Vàng, Cam trên yêu cầu vật tư của Cung ứng. Hiện chỉ màn yêu cầu nguồn lực của BCH hiện các mức; phần vượt hạn mức bị chặn ở cả hai nơi.
 - Cảnh báo đỏ khi chậm quá 5% so với S-Curve, có thể tái lập.
 - Điều kiện thanh toán đầu vào: hợp đồng đầu vào đã ký + phiếu nhập kho hợp lệ (khi có vật tư) + QS đầu vào đã duyệt = đủ điều kiện để Kế toán xem xét. Đủ điều kiện không có nghĩa tự thanh toán; bằng chứng thiếu, lệch, bị đảo hoặc thay thế sẽ chặn. Ma trận chứng từ cho 4 loại gói và các khoản tạm ứng/đề nghị trước nhận hàng chờ FA/CM chốt.
 - Ba cổng mobile cho BCH, làm việc offline, mẫu ISO theo loại dự án, tự chuẩn bị khi ký hợp đồng.
