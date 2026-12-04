@@ -72,7 +72,7 @@ for (const width of [390, 768]) {
 /**
  * Browser-side smoke for the focused role editor and comparison matrix.
  *
- * Scope (per AGENTS.md test-layering rules): only what integration
+ * Scope (per CLAUDE.md test-layering rules): only what integration
  * tests structurally cannot prove — namely that the SPA actually mounts,
  * fetches /api/admin/rbac/roles + /permissions + per-role permissions,
  * and renders the role-focused editor plus the optional matrix without

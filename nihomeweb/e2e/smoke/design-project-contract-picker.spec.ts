@@ -2,7 +2,7 @@ import { expect, test, TEST_USERS } from "../fixtures/auth";
 
 // NICON feedback: the contract picker of a new design project cut long contract names
 // off and listed supplier purchase orders, which never carry a design. The phone-width
-// layout is presentation only and is verified manually (AGENTS.md).
+// layout is presentation only and is verified manually (CLAUDE.md).
 test("the design project contract picker lists only customer contracts and names their customer", async ({
   page,
   loginInBrowserAs,
