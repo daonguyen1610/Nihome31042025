@@ -167,7 +167,7 @@ Cung ứng quản lý hồ sơ nhà cung cấp. Người nhận Cung ứng xác 
 - **FR-004** (Implemented): Hệ thống MUST chỉ đọc các mẫu BOQ cố định: nhà xưởng GNF, xây dựng và ME và PCCC, trọn gói thiết kế xin phép thi công, CSA 3 Bill, PCCC căn hộ dịch vụ, thiết kế và xin phép. Đơn giá lưu MUST là tổng các cột đơn giá thành phần.
 - **FR-005** (Implemented): Người duyệt BOQ và giá đầu vào MUST khác người lập và người gửi. BOQ dự thầu đã duyệt MUST hiển thị Đã duyệt (dự thầu) và MUST NOT là hạn mức.
 - **FR-006** (Implemented): Báo giá nhà cung cấp MUST giữ tiền tệ, tỷ giá nhập tay sang VND, cước, chiết khấu, VAT, lịch sử sửa và có trạng thái Nháp, Chờ duyệt, Đã duyệt, Từ chối.
-- **FR-007** (Implemented): RFQ MUST chỉ lấy dòng từ BOQ dự án đã duyệt, chỉ mời nhà cung cấp đang hoạt động, và cổng báo giá nhà cung cấp MUST dùng đường dẫn có hạn.
+- **FR-007** (Implemented): RFQ MUST chỉ lấy dòng từ BOQ dự án đã duyệt; RFQ gắn gói thầu được lấy thêm bản BOQ dự thầu đã duyệt mới nhất để báo giá, nhưng MUST NOT trao thầu cho tới khi BOQ đó thành BOQ hợp đồng đã duyệt. RFQ MUST chỉ mời nhà cung cấp đang hoạt động, và cổng báo giá nhà cung cấp MUST dùng đường dẫn có hạn.
 - **FR-008** (Implemented): Điểm đánh giá nhà cung cấp MUST chỉ để tham khảo. Chọn bên điểm thấp hơn MUST có lý do. Trao thầu MUST chặn phân bổ thiếu hoặc vượt nhu cầu và MUST tạo hợp đồng đầu vào Nháp cho mỗi nhà cung cấp.
 - **FR-009** (Implemented): Yêu cầu vật tư MUST có trạng thái Nháp, Đã trình, Đã duyệt, Từ chối, Đáp ứng một phần, Đã đáp ứng, Đã huỷ. Hạn mức A MUST đọc từ **Cài đặt, Hạn mức duyệt yêu cầu vật tư (A)** và MUST ghi vào yêu cầu lúc trình (hiến pháp, Principle III).
 - **FR-010** (Implemented): Giá trị yêu cầu MUST bằng khối lượng nhân đơn giá BOQ, cộng các dòng trước VAT. Người duyệt MUST là PM của dự án hoặc BGĐ. Yêu cầu vượt hạn mức A MUST chỉ BGĐ duyệt.
@@ -200,7 +200,7 @@ Cung ứng quản lý hồ sơ nhà cung cấp. Người nhận Cung ứng xác 
 ### Measurable Outcomes
 
 - **SC-001**: 0 yêu cầu vật tư được duyệt bởi người yêu cầu, Cung ứng hoặc Admin.
-- **SC-002**: 0 MR, RFQ hoặc phiếu kho dùng BOQ dự thầu làm hạn mức.
+- **SC-002**: 0 MR hoặc phiếu kho dùng BOQ dự thầu làm hạn mức, và 0 RFQ trao thầu từ BOQ dự thầu chưa thành BOQ hợp đồng.
 - **SC-003**: 0 phiếu kho khiến tồn kho âm.
 - **SC-004**: Mỗi cảnh báo vật tư truy được về chứng từ nguồn, người được giao và lịch sử.
 - **SC-005**: Mỗi phiên bản BOQ tải lại được đúng file đã upload.
