@@ -222,4 +222,30 @@ public class SiteSettingsServiceTests : IDisposable
 
         Assert.Contains("chưa được khởi tạo", ex.Message);
     }
+
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(100.1)]
+    [InlineData(25.55)]
+    public async Task UpdateQuoteMinMarginPercentAsync_RejectsAValueOutside0To100OrWithMoreThanOneDecimal(double percent)
+    {
+        SeedSettings();
+
+        var ex = await Assert.ThrowsAsync<SiteSettingsValidationException>(
+            () => _sut.UpdateQuoteMinMarginPercentAsync((decimal)percent, CancellationToken.None));
+
+        Assert.Contains("Ngưỡng biên lợi nhuận", ex.Message);
+    }
+
+    [Fact]
+    public async Task UpdateQuoteMinMarginPercentAsync_SavesAValueAndClearsItWithNull()
+    {
+        SeedSettings();
+
+        await _sut.UpdateQuoteMinMarginPercentAsync(25m, CancellationToken.None);
+        Assert.Equal(25m, await _sut.GetQuoteMinMarginPercentAsync(CancellationToken.None));
+
+        await _sut.UpdateQuoteMinMarginPercentAsync(null, CancellationToken.None);
+        Assert.Null(await _sut.GetQuoteMinMarginPercentAsync(CancellationToken.None));
+    }
 }

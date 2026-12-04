@@ -59,6 +59,8 @@ test("Procurement sees every quote and the chosen approver is notified with a li
       data: {
         opportunityId,
         method: "Boq",
+        type: "Construction",
+        expectedCost: 0,
         packageDescription: "Kết cấu thép và mái nhà xưởng Tân Uyên",
         projectBoqRevisionId: boq.id,
         vatPercent: 8,

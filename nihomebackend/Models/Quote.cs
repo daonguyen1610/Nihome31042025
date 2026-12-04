@@ -28,6 +28,12 @@ public class Quote : IConcurrencyTracked
 
     public QuoteMethod Method { get; set; } = QuoteMethod.UnitCost;
 
+    /// <summary>Design, Construction or DesignAndBuild. Required to send for approval; pre-fills the contract form.</summary>
+    public ContractType? Type { get; set; }
+
+    /// <summary>Expected cost before VAT, in <see cref="Currency"/>. Required to send for approval. Internal: never shown to the customer.</summary>
+    public decimal? ExpectedCost { get; set; }
+
     /// <summary>Version number; starts at 1, bumps whenever the quote is edited after Approved.</summary>
     public int Version { get; set; } = 1;
 
@@ -169,6 +175,8 @@ public class QuoteVersionSnapshot
 
     public int VersionNumber { get; set; }
     public QuoteMethod Method { get; set; }
+    public ContractType? Type { get; set; }
+    public decimal? ExpectedCost { get; set; }
     public decimal? AreaSqm { get; set; }
     public decimal? UnitPricePerSqm { get; set; }
     public string? PackageDescription { get; set; }

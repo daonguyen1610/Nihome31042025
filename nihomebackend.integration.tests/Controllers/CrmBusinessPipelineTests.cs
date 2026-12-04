@@ -91,6 +91,8 @@ public sealed class CrmBusinessPipelineTests(NihomeWebApplicationFactory factory
         {
             opportunityId,
             method = "Boq",
+            type = "DesignAndBuild",
+            expectedCost = 80_000_000m,
             packageDescription = "Factory shell design and construction",
             projectBoqRevisionId = await SeedApprovedProjectBoqAsync(opportunityId, ("FACTORY", "Factory shell", "m2", 100m, 1_000_000m)),
             discountPercent = 5m,

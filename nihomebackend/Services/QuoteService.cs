@@ -137,6 +137,7 @@ public class QuoteService(
                 ApprovalApproverUserId = r.Quote.ApprovalApproverUserId,
                 Version = r.Quote.Version,
                 Method = r.Quote.Method.ToString(),
+                Type = r.Quote.Type?.ToString(),
                 Currency = r.Quote.Currency,
                 GrandTotal = r.Quote.GrandTotal,
                 Status = r.Quote.Status.ToString(),
@@ -215,6 +216,7 @@ public class QuoteService(
         request.Items ??= new List<QuoteItemInput>();
         if (request.Method.HasValue && !Enum.IsDefined(request.Method.Value))
             throw new QuoteOperationException("Phương thức báo giá không hợp lệ.");
+        EnsureQuoteType(request.Type);
         if (request.DraftOnly && (request.Method.HasValue || request.AreaSqm.HasValue || request.UnitPricePerSqm.HasValue ||
             request.MaterialRateCatalogId.HasValue || request.InputPriceOfferId.HasValue ||
             request.PricingEffectiveDate.HasValue || !string.IsNullOrWhiteSpace(request.RateOverrideReason) ||
@@ -295,6 +297,8 @@ public class QuoteService(
             OperationalProjectId = opportunity.OperationalProjectId,
             OwnerUserId = ownerId,
             Method = method,
+            Type = request.Type,
+            ExpectedCost = request.ExpectedCost,
             Version = 1,
             Currency = rate?.Currency ?? projectBoq?.Currency ?? await SystemCurrency.ResolveAsync(db, ct),
             AreaSqm = method == QuoteMethod.UnitCost ? request.AreaSqm : null,
@@ -397,6 +401,7 @@ public class QuoteService(
             request.Method == QuoteMethod.Boq && request.ProjectBoqRevisionId.HasValue;
         if (request.Method.HasValue && !Enum.IsDefined(request.Method.Value))
             throw new QuoteOperationException("Phương thức báo giá không hợp lệ.");
+        EnsureQuoteType(request.Type);
         if (!isBasicDraft && request.Method.HasValue && request.Method.Value != quote.Method)
             throw new QuoteOperationException("Không thể đổi phương thức của báo giá đã lập giá đầu ra.");
         if (isBasicDraft && request.Method.HasValue && !hasApprovedInput)
@@ -485,6 +490,8 @@ public class QuoteService(
 
         quote.OwnerUserId = request.OwnerUserId ?? quote.OwnerUserId;
         quote.Method = method;
+        quote.Type = request.Type ?? quote.Type;
+        quote.ExpectedCost = request.ExpectedCost ?? quote.ExpectedCost;
         if (pricingCurrency is not null) quote.Currency = pricingCurrency;
         quote.AreaSqm = quote.Method == QuoteMethod.UnitCost ? request.AreaSqm : null;
         quote.UnitPricePerSqm = quote.Method == QuoteMethod.UnitCost ? request.UnitPricePerSqm : null;
@@ -547,6 +554,7 @@ public class QuoteService(
     {
         if (!canManage) throw new QuoteOperationException("Không có quyền gửi duyệt báo giá.");
         await EnsureProjectBoqCurrentAsync(id, ct);
+        await EnsureCommercialReadyAsync(id, ct);
         await approvalEmails.QueueAsync(id, req.ChosenApprovers(), req.RowVersion,
             req.PreviewToken, caller, canSeeAll, ct);
         return await TransitionAsync(id, caller, canSeeAll,
@@ -1083,6 +1091,9 @@ public class QuoteService(
                     Version = s.VersionNumber,
                     Method = s.Method.ToString(),
                     Currency = quote.Currency,
+                    Type = s.Type?.ToString(),
+                    ExpectedCost = s.ExpectedCost,
+                    ExpectedMarginPercent = ExpectedMarginPercent(s.Subtotal, s.DiscountPercent, s.ExpectedCost),
                     AreaSqm = s.AreaSqm,
                     UnitPricePerSqm = s.UnitPricePerSqm,
                     PackageDescription = s.PackageDescription,
@@ -1114,6 +1125,9 @@ public class QuoteService(
             Version = quote.Version,
             Method = quote.Method.ToString(),
             Currency = quote.Currency,
+            Type = quote.Type?.ToString(),
+            ExpectedCost = quote.ExpectedCost,
+            ExpectedMarginPercent = ExpectedMarginPercent(quote.Subtotal, quote.DiscountPercent, quote.ExpectedCost),
             AreaSqm = quote.AreaSqm,
             UnitPricePerSqm = quote.UnitPricePerSqm,
             PackageDescription = quote.PackageDescription,
@@ -1548,6 +1562,9 @@ public class QuoteService(
         static string? S(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 
         var material = quote.Method != method;
+        // Omitted (null) keeps the current value, so only a given value counts as a change.
+        material |= request.Type.HasValue && request.Type != quote.Type;
+        material |= request.ExpectedCost.HasValue && request.ExpectedCost != quote.ExpectedCost;
 
         if (method == QuoteMethod.UnitCost)
         {
@@ -1642,6 +1659,50 @@ public class QuoteService(
             throw new QuoteOperationException($"BOQ dự án đã có bản duyệt mới hơn (R{latest.RevisionNumber}). Hãy áp dụng lại trước khi gửi duyệt.");
     }
 
+    private static readonly ContractType[] QuoteTypes =
+        [ContractType.Design, ContractType.Construction, ContractType.DesignAndBuild];
+
+    private static void EnsureQuoteType(ContractType? type)
+    {
+        if (type.HasValue && !QuoteTypes.Contains(type.Value))
+            throw new QuoteOperationException("Loại báo giá phải là Thiết kế, Thi công hoặc Thiết kế và thi công.");
+    }
+
+    /// <summary>
+    /// Expected margin in percent of the price before VAT after discount, to one decimal.
+    /// Null when the cost is missing or the price is not above 0.
+    /// </summary>
+    public static decimal? ExpectedMarginPercent(decimal subtotal, decimal discountPercent, decimal? expectedCost)
+    {
+        var price = subtotal * (1 - discountPercent / 100m);
+        if (expectedCost is not { } cost || price <= 0m) return null;
+        return Math.Round((price - cost) / price * 100m, 1, MidpointRounding.AwayFromZero);
+    }
+
+    // Sending for approval needs the type and the expected cost, and a margin at or above the minimum set in Settings.
+    private async Task EnsureCommercialReadyAsync(int quoteId, CancellationToken ct)
+    {
+        var quote = await db.Quotes.AsNoTracking().Where(item => item.Id == quoteId)
+            .Select(item => new { item.Type, item.ExpectedCost, item.Subtotal, item.DiscountPercent })
+            .SingleOrDefaultAsync(ct);
+        if (quote is null) return;
+        if (quote.Type is null)
+            throw new QuoteOperationException("Chọn loại báo giá trước khi gửi duyệt.");
+        EnsureQuoteType(quote.Type);
+        if (quote.ExpectedCost is not >= 0m)
+            throw new QuoteOperationException("Nhập chi phí dự kiến (từ 0 trở lên) trước khi gửi duyệt.");
+        var threshold = await SiteSettingsService.GetQuoteMinMarginPercentAsync(db, ct);
+        var margin = ExpectedMarginPercent(quote.Subtotal, quote.DiscountPercent, quote.ExpectedCost);
+        if (threshold is { } minimum && margin is { } actual && actual < minimum)
+        {
+            var vi = System.Globalization.CultureInfo.GetCultureInfo("vi-VN");
+            throw new QuoteOperationException(
+                $"Biên lợi nhuận dự kiến {actual.ToString("0.0", vi)}% thấp hơn ngưỡng tối thiểu {minimum.ToString("0.#", vi)}%. Điều chỉnh giá hoặc chi phí trước khi gửi duyệt.",
+                "QUOTE_MARGIN_BELOW_THRESHOLD",
+                new Dictionary<string, object> { ["margin"] = actual, ["threshold"] = minimum });
+        }
+    }
+
     private static void RecomputeTotals(Quote quote)
     {
         decimal subtotal = quote.Method == QuoteMethod.Boq
@@ -1699,6 +1760,8 @@ public class QuoteService(
         QuoteId = q.Id,
         VersionNumber = q.Version,
         Method = q.Method,
+        Type = q.Type,
+        ExpectedCost = q.ExpectedCost,
         AreaSqm = q.AreaSqm,
         UnitPricePerSqm = q.UnitPricePerSqm,
         PackageDescription = q.PackageDescription,
@@ -1791,6 +1854,9 @@ public class QuoteService(
         Method = q.Method.ToString(),
         Version = q.Version,
         Currency = q.Currency,
+        Type = q.Type?.ToString(),
+        ExpectedCost = q.ExpectedCost,
+        ExpectedMarginPercent = ExpectedMarginPercent(q.Subtotal, q.DiscountPercent, q.ExpectedCost),
         AreaSqm = q.AreaSqm,
         UnitPricePerSqm = q.UnitPricePerSqm,
         PackageDescription = q.PackageDescription,

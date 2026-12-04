@@ -40,6 +40,13 @@ public class CreateQuoteRequest
     // Basic drafts omit the output method; legacy priced creates default to UnitCost.
     public QuoteMethod? Method { get; set; }
 
+    /// <summary>Design, Construction or DesignAndBuild; required to send for approval.</summary>
+    public ContractType? Type { get; set; }
+
+    /// <summary>Expected cost before VAT; required to send for approval.</summary>
+    [Range(0, double.MaxValue)]
+    public decimal? ExpectedCost { get; set; }
+
     // --- Unit-cost mode (required when Method=UnitCost) ---
     [Range(0, double.MaxValue)]
     public decimal? AreaSqm { get; set; }
@@ -89,6 +96,13 @@ public class UpdateQuoteRequest : IConcurrencyRequest
     // A basic, unpriced draft selects its output method on the first pricing update.
     // Once priced, the method remains immutable for compatibility with quote versions.
     public QuoteMethod? Method { get; set; }
+
+    /// <summary>Omit to keep the current type.</summary>
+    public ContractType? Type { get; set; }
+
+    /// <summary>Omit to keep the current cost.</summary>
+    [Range(0, double.MaxValue)]
+    public decimal? ExpectedCost { get; set; }
 
     public decimal? AreaSqm { get; set; }
     public decimal? UnitPricePerSqm { get; set; }
