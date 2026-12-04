@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { Link } from "react-router-dom";
-import { AlertCircle, ChevronLeft, ChevronRight, Inbox, Loader2 } from "lucide-react";
+import { Link, useSearchParams } from "react-router-dom";
+import { ChevronLeft, ChevronRight, Inbox } from "lucide-react";
 import AdminLayout from "@/components/layout/AdminLayout";
+import { InlineWarning, PageError, PageLoading } from "@/components/PageState";
 import { ListTabs, PageHeader } from "@/components/admin/ListLayout";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -31,6 +32,17 @@ type Period = "day" | "week" | "month" | "year";
 type Relation = "all" | "Assigned" | "Created" | "Related";
 type PageTab = "attention" | "approvals" | "plan" | "board";
 type AttentionView = "all" | "overdue" | "today" | "dueSoon" | "priority";
+
+const PAGE_TABS: readonly PageTab[] = ["attention", "approvals", "plan", "board"];
+const RELATIONS: readonly Relation[] = ["all", "Assigned", "Created", "Related"];
+const PERIODS: readonly Period[] = ["day", "week", "month", "year"];
+const ATTENTION_VIEW_KEYS: readonly AttentionView[] = [
+  "all",
+  "overdue",
+  "today",
+  "dueSoon",
+  "priority",
+];
 
 const iso = (date: Date) => date.toISOString().slice(0, 10);
 
@@ -92,14 +104,19 @@ function usePendingApprovals() {
   const [items, setItems] = useState<PendingApprovalItem[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const latest = useRef(0);
   const load = useCallback(() => {
+    const request = ++latest.current;
+    const current = () => request === latest.current;
     setLoading(true);
     setError(null);
     myWorkApi
       .approvals()
-      .then((response) => setItems(response.data.items))
-      .catch((err) => setError(extractApiError(err, t("myWork.approvals.loadError"), t)))
-      .finally(() => setLoading(false));
+      .then((response) => current() && setItems(response.data.items))
+      .catch(
+        (err) => current() && setError(extractApiError(err, t("myWork.approvals.loadError"), t)),
+      )
+      .finally(() => current() && setLoading(false));
   }, [t]);
   useEffect(load, [load]);
   return { data: items, error, loading, reload: load };
@@ -268,7 +285,7 @@ function WorkRow({ item, showReason }: { item: MyWorkItem; showReason: boolean }
   );
 }
 
-/** Most urgent first: late work, then today's, then work due soon, then by due date. */
+/** Most urgent first: late work, then today's, then due soon, then priority, then by due date. */
 function urgency(item: MyWorkItem) {
   if (item.isOverdue) return 0;
   if (item.isToday) return 1;
@@ -311,22 +328,28 @@ function AttentionList({
   dueSoonDays,
   toolbar,
   emptyText,
+  view,
+  onView,
 }: {
   items: MyWorkItem[];
   dueSoonDays: number;
   toolbar: ReactNode;
   emptyText: string;
+  view: AttentionView;
+  onView: (view: AttentionView) => void;
 }) {
   const { t } = useI18n();
-  const [view, setView] = useState<AttentionView>("all");
   const views = (Object.keys(ATTENTION_VIEWS) as AttentionView[]).map((value) => ({
     value,
     label: t(ATTENTION_LABELS[value]),
     count: items.filter(ATTENTION_VIEWS[value]).length,
     urgent: value === "overdue",
   }));
-  // A view that empties after the filter changes falls back to "All".
+  // A view that empties after the filter changes falls back to "All", and stays there.
   const active = views.find((option) => option.value === view && option.count > 0) ? view : "all";
+  useEffect(() => {
+    if (view !== active) onView(active);
+  }, [view, active, onView]);
   const shown = items.filter(ATTENTION_VIEWS[active]).sort(byUrgency);
   const help: Record<AttentionView, string> = {
     all: t("myWork.group.openHelp"),
@@ -343,7 +366,7 @@ function AttentionList({
           label={t("myWork.attention.views")}
           tabs={views.filter((option) => option.value === "all" || option.count > 0)}
           value={active}
-          onChange={setView}
+          onChange={onView}
         />
       )}
       <Panel>
@@ -461,14 +484,11 @@ function PeriodControls({
           <ChevronRight className="h-4 w-4" aria-hidden="true" />
         </Button>
       </div>
-      <Button
-        type="button"
-        variant="ghost"
-        disabled={today >= range.from && today <= range.to}
-        onClick={() => onDay(today)}
-      >
-        {t("myWork.plan.current")}
-      </Button>
+      {(today < range.from || today > range.to) && (
+        <Button type="button" variant="ghost" onClick={() => onDay(today)}>
+          {t("myWork.plan.current")}
+        </Button>
+      )}
       <div className="flex items-center gap-2">
         <Label htmlFor={`${idPrefix}-day`} className="shrink-0">
           {t("myWork.plan.goTo")}
@@ -495,24 +515,8 @@ function LoadState({
   reload: () => void;
 }) {
   const { t } = useI18n();
-  if (loading)
-    return (
-      <p className="flex items-center gap-2 py-10 text-sm text-muted-foreground">
-        <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-        {t("myWork.loading")}
-      </p>
-    );
-  return (
-    <div role="alert" className="space-y-3 rounded-lg bg-danger-soft px-4 py-4">
-      <p className="flex items-start gap-2 text-sm text-danger-strong">
-        <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-        {error}
-      </p>
-      <Button type="button" variant="outline" onClick={reload}>
-        {t("common.retry")}
-      </Button>
-    </div>
-  );
+  if (loading) return <PageLoading label={t("myWork.loading")} />;
+  return <PageError message={error ?? t("myWork.loadError")} onRetry={reload} />;
 }
 
 /** One text run, so the tab's accessible name reads "Label (3)". */
@@ -522,14 +526,44 @@ function tabLabel(label: string, count?: number) {
 
 export default function MyWork() {
   const { t } = useI18n();
-  const [tab, setTab] = useState<PageTab>("attention");
-  const [relation, setRelation] = useState<Relation>("all");
-  const [period, setPeriod] = useState<Period>("week");
-  const [day, setDay] = useState(todayIsoDate);
+  // Tab, filter, quick view and periods live in the address, so Back from a task
+  // returns to the same view.
+  const [searchParams, setSearchParams] = useSearchParams();
+  const today = todayIsoDate();
+  const param = <T extends string>(key: string, allowed: readonly T[], fallback: T): T =>
+    allowed.find((value) => value === searchParams.get(key)) ?? fallback;
+  const dayParam = (key: string) => {
+    const value = searchParams.get(key) ?? "";
+    return /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(value)) ? value : today;
+  };
+  const setParam = useCallback(
+    (key: string, value: string, fallback: string) =>
+      setSearchParams(
+        (params) => {
+          if (value === fallback) params.delete(key);
+          else params.set(key, value);
+          return params;
+        },
+        { replace: true },
+      ),
+    [setSearchParams],
+  );
+  const tab = param<PageTab>("tab", PAGE_TABS, "attention");
+  const setTab = (next: PageTab) => setParam("tab", next, "attention");
+  const relation = param<Relation>("show", RELATIONS, "all");
+  const setRelation = (next: Relation) => setParam("show", next, "all");
+  const view = param<AttentionView>("view", ATTENTION_VIEW_KEYS, "all");
+  const setView = useCallback((next: AttentionView) => setParam("view", next, "all"), [setParam]);
+  const period = param<Period>("period", PERIODS, "week");
+  const setPeriod = (next: Period) => setParam("period", next, "week");
+  const day = dayParam("day");
+  const setDay = (next: string) => setParam("day", next, today);
+  const boardPeriod = param<Period>("boardPeriod", PERIODS, "month");
+  const setBoardPeriod = (next: Period) => setParam("boardPeriod", next, "month");
+  const boardDay = dayParam("boardDay");
+  const setBoardDay = (next: string) => setParam("boardDay", next, today);
   const attention = useMyWork();
   const plan = useMyWork(periodRange(period, day));
-  const [boardPeriod, setBoardPeriod] = useState<Period>("month");
-  const [boardDay, setBoardDay] = useState(todayIsoDate);
   const board = useMyWork(periodRange(boardPeriod, boardDay));
   const approvals = usePendingApprovals();
   const pick = (items: MyWorkItem[] = []) =>
@@ -596,6 +630,8 @@ export default function MyWork() {
                 dueSoonDays={attention.data.dueSoonDays}
                 toolbar={<RelationSelect value={relation} onChange={setRelation} />}
                 emptyText={t(relation === "all" ? "myWork.attention.empty" : "myWork.sectionEmpty")}
+                view={view}
+                onView={setView}
               />
             )}
           </TabsContent>
@@ -651,31 +687,39 @@ export default function MyWork() {
             </Panel>
           </TabsContent>
 
-          <TabsContent value="board" className="mt-4 space-y-4">
-            <Panel className="flex flex-wrap items-center gap-x-6 gap-y-3 p-3">
-              <RelationSelect value={relation} onChange={setRelation} />
-              <PeriodControls
-                idPrefix="my-work-board"
-                period={boardPeriod}
-                day={boardDay}
-                onPeriod={setBoardPeriod}
-                onDay={setBoardDay}
-              />
+          <TabsContent value="board" className="mt-4">
+            <Panel>
+              <Toolbar>
+                <RelationSelect value={relation} onChange={setRelation} />
+                <PeriodControls
+                  idPrefix="my-work-board"
+                  period={boardPeriod}
+                  day={boardDay}
+                  onPeriod={setBoardPeriod}
+                  onDay={setBoardDay}
+                />
+              </Toolbar>
+              <div className="space-y-3 p-3">
+                {!board.data ? (
+                  <LoadState {...board} />
+                ) : (
+                  <>
+                    {board.error && <InlineWarning message={board.error} onRetry={board.reload} />}
+                    <MyWorkBoard
+                      items={pick(board.data.items)}
+                      loading={board.loading}
+                      locked={board.loading || !!board.error}
+                      onChanged={() => {
+                        board.reload();
+                        attention.reload();
+                        plan.reload();
+                        approvals.reload();
+                      }}
+                    />
+                  </>
+                )}
+              </div>
             </Panel>
-            {!board.data || board.error ? (
-              <LoadState {...board} />
-            ) : (
-              <MyWorkBoard
-                items={pick(board.data.items)}
-                loading={board.loading}
-                onChanged={() => {
-                  board.reload();
-                  attention.reload();
-                  plan.reload();
-                  approvals.reload();
-                }}
-              />
-            )}
           </TabsContent>
         </Tabs>
       </div>
