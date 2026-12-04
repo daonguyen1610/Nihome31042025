@@ -25,7 +25,7 @@ Theo dõi phải thu (hợp đồng đầu ra), phải trả (hợp đồng đ�
 | Kỳ kế toán, bút toán điều chỉnh và đảo | Implemented | |
 | Hồ sơ thanh toán hai chiều, điều kiện thanh toán theo QS hai chiều | Partial | Chưa có chứng từ cho 4 loại gói |
 | Dòng tiền, lãi lỗ theo dự án, so chi phí thực tế với dự toán | Target | |
-| Tạm ứng và trả trước | Open decision | Điều kiện chờ FA chốt |
+| Tạm ứng và trả trước | Open decision | Kế toán (chị K) và Ban giám đốc chốt (FR-016) |
 
 ## User Scenarios & Testing
 
@@ -81,7 +81,7 @@ CHT hoặc QS lập VO, Phòng CM kiểm tra, PM hoặc BGĐ phê duyệt theo h
 3. **Given** PM của dự án khác, người lập hoặc người kiểm tra, **When** duyệt, **Then** server từ chối.
 4. **Given** VO bị trả lại, **Then** người lập sửa và gửi lại. Trả lại cần lý do.
 5. **Given** VO được duyệt, **Then** tạo phiên bản BOQ mới đã duyệt bằng BOQ cũ cộng phát sinh. Khối lượng đã yêu cầu trên BOQ cũ vẫn tính cho cùng hạng mục.
-6. **Given** VO đổi giá với CĐT, **Then** tạo phụ lục hợp đồng ở trạng thái Đã gửi duyệt. Phụ lục chỉ cộng vào giá trị hiện tại sau khi được duyệt. Người lập VO không duyệt phụ lục này, PM hoặc BGĐ đã duyệt VO vẫn duyệt được.
+6. **Given** VO đổi giá với CĐT, **Then** tạo phụ lục hợp đồng ở trạng thái Đã gửi duyệt. Phụ lục chỉ cộng vào giá trị hiện tại sau khi được duyệt. Phụ lục do người có quyền xem mọi hợp đồng (`crm.contracts.view.all`: Ban giám đốc, Trưởng bộ phận Kinh doanh) duyệt; người lập VO không duyệt phụ lục này.
 7. **Given** BOQ có phiên bản mới sau khi lập VO, **Then** người duyệt trả lại để người lập cập nhật.
 8. **Given** VO nội bộ, **Then** không có phụ lục.
 
@@ -116,18 +116,22 @@ Kỳ kế toán đi Đang mở, Đang đóng, Đã đóng. Sửa số sau khi đ
 
 - **FR-001** (Implemented): Theo dõi phải thu MUST chỉ hiển thị hợp đồng đầu ra, theo dõi phải trả MUST chỉ hiển thị hợp đồng đầu vào. Hệ thống MUST NOT suy chiều từ dấu của số tiền.
 - **FR-002** (Implemented): Hai màn hình MUST lọc, tổng hợp (giá trị hiện tại sau VO đã duyệt, khoản kế tiếp, rủi ro thu, đợt quá hạn, đợt đến hạn trong 30 ngày) và xuất CSV toàn bộ kết quả lọc. Bấm một dòng MUST mở đúng hợp đồng và cho quay lại danh sách đã lọc.
-- **FR-003** (Implemented): Đề nghị thanh toán đầu vào MUST có trạng thái Nháp, Đang kiểm tra, Sẵn sàng phê duyệt, Đã phê duyệt, Đã từ chối, Đã thanh toán, Đã hủy.
-- **FR-004** (Implemented): Người lập, sửa, gửi hoặc kiểm tra đề nghị MUST NOT duyệt chính đề nghị đó. Server MUST thực thi.
+- **FR-003** (Implemented): Đề nghị thanh toán đầu vào MUST có trạng thái Nháp, Đang kiểm tra, Sẵn sàng phê duyệt, Đã phê duyệt, Đã từ chối, Đã thanh toán, Đã hủy. Chỉ kế toán phụ trách được kiểm tra, và cần ít nhất một chứng từ. Ban giám đốc chỉ huỷ được đề nghị Đã phê duyệt, kèm lý do.
+- **FR-004** (Implemented): Người lập, người tạo revision, người gửi, người kiểm tra và kế toán phụ trách MUST NOT duyệt đề nghị đó. Server MUST thực thi.
 - **FR-005** (Implemented): Khi QS đã gắn bị thay thế, hệ thống MUST dừng kiểm tra, duyệt và chi. Revision MUST giữ bản trước, tài liệu và số hóa đơn, và MUST cần lý do.
-- **FR-006** (Implemented): VO MUST thuộc đúng một hợp đồng. VO MUST có Nháp, gửi duyệt, Đã duyệt, Từ chối. Chỉ VO Đã duyệt MUST làm đổi giá trị hiện tại.
-- **FR-007** (Implemented): VO từ công trường MUST theo ma trận: CHT hoặc QS lập, Phòng CM kiểm tra, PM của dự án (trong hạn mức B) hoặc BGĐ (mọi VO) phê duyệt. Hạn mức B MUST đọc từ **Cấu hình, Hạn mức duyệt phát sinh (B)** (VND, trước VAT), do ADMIN nhập (hiến pháp, Principle III).
+- **FR-006** (Implemented): VO MUST thuộc đúng một hợp đồng. VO công trường MUST có Nháp, Chờ Phòng CM, Đã kiểm tra, Đã duyệt, Bị trả lại; phụ lục hợp đồng có Nháp, Đã gửi duyệt, Đã duyệt, Từ chối. Chỉ VO và phụ lục Đã duyệt MUST làm đổi giá trị hiện tại.
+- **FR-007** (Implemented): VO từ công trường MUST theo ma trận: CHT hoặc QS lập, Phòng CM kiểm tra, PM của dự án (trong hạn mức B) hoặc BGĐ (mọi VO) phê duyệt. Hạn mức B MUST đọc từ **Cài đặt, Hạn mức duyệt phát sinh (B)** (VND, trước VAT), do ADMIN nhập (hiến pháp, Principle III). Giá trị so với B là trị tuyệt đối của tổng ròng (tăng trừ giảm) theo đơn giá trước VAT; bằng B thì PM duyệt.
 - **FR-008** (Implemented): Duyệt VO MUST tạo phiên bản BOQ mới đã duyệt. VO đổi giá với CĐT MUST tạo phụ lục Đã gửi duyệt. Phụ lục MUST chỉ cộng vào giá trị hiện tại sau khi được duyệt. VO MUST NOT sửa ngầm baseline hay BOQ gốc.
 - **FR-009** (Implemented): Người gửi một phụ lục MUST NOT duyệt hoặc từ chối phụ lục đó.
 - **FR-010** (Implemented): Kế toán MUST chỉnh lịch thu và chi, kế toán phụ trách, trạng thái đề nghị, ngày thu hoặc chi thực tế. Kế toán MUST NOT sửa thông tin chính, trạng thái pháp lý, tài liệu, VO nếu thiếu quyền CRM tương ứng.
-- **FR-011** (Implemented): Kỳ kế toán MUST có Đang mở, Đang đóng, Đã đóng. Số đã khóa MUST sửa bằng bút toán điều chỉnh hoặc đảo, không sửa trực tiếp.
-- **FR-012** (Partial): Điều kiện thanh toán đầu vào SHOULD là hợp đồng đầu vào đã ký, phiếu nhập kho hợp lệ khi có vật tư, QS đầu vào đã duyệt. Đủ điều kiện MUST NOT tự thanh toán. Bằng chứng thiếu, lệch, bị đảo hoặc thay thế MUST chặn. Ma trận chứng từ 4 loại gói (chỉ vật tư, chỉ nhân công, thuê máy, hỗn hợp) chưa chốt.
+- **FR-011** (Partial): Kỳ kế toán MUST có Đang mở, Đang đóng, Đã đóng. Số đã khóa MUST sửa bằng bút toán điều chỉnh hoặc đảo, không sửa trực tiếp. Đã giao: ba trạng thái kỳ; bút toán điều chỉnh chỉ lập cho kỳ Đã đóng; người lập, người gửi và kế toán phụ trách không tự duyệt; đảo bút toán đã duyệt. Khoảng trống: đóng kỳ chưa khóa số liệu hợp đồng, đợt thanh toán và đề nghị thuộc kỳ đó.
+- **FR-012** (Partial): Điều kiện thanh toán đầu vào SHOULD là hợp đồng đầu vào đã ký, phiếu nhập kho hợp lệ khi có vật tư, QS đầu vào đã duyệt. Đủ điều kiện MUST NOT tự thanh toán. Đã giao: hợp đồng đầu vào khác Bản nháp và Đã huỷ, đúng nhà cung cấp; số hoá đơn không trùng theo nhà cung cấp; QS đầu vào, nếu gắn, phải được Phòng CM duyệt và còn hiệu lực ở mọi bước. Khoảng trống: chưa yêu cầu hợp đồng đã ký, chưa kiểm phiếu nhập kho và đối soát 3 bên, QS không bắt buộc. Bộ chứng từ 4 loại gói ở FR-015.
 - **FR-013** (Target): Hệ thống SHOULD hỗ trợ ghi thu chi thực tế, dòng tiền, lãi lỗ theo dự án và kỳ, so chi phí thực tế với dự toán.
-- **FR-014** (Partial): chính sách VO là đề xuất chờ Ban giám đốc ban hành (câu 12); bảng chứng từ 4 loại gói đầu vào là bản nháp chờ Kế toán xác nhận (câu 13). Vẫn mở (**Open decision**): điều kiện và hạn mức tạm ứng (C), tỷ lệ giữ bảo lưu, nguồn số liệu KPI chi phí thực tế so với ngân sách. Chủ sở hữu quyết định: NICON, Kế toán bổ sung mục thiếu.
+- **FR-014** (Open decision): Chính sách VO chính thức: phân loại theo nguyên nhân (chủ đầu tư thay đổi, sai sót thiết kế, sai sót BOQ đấu thầu, điều kiện hiện trường), không thi công trước khi VO được duyệt trừ khẩn cấp phải lập VO trong 48 giờ, VO tính tiền chủ đầu tư cần văn bản xác nhận trước khi thi công. Đây là đề xuất ở câu 12. Chủ sở hữu quyết định: Ban giám đốc NICON.
+- **FR-015** (Open decision): Bộ chứng từ thanh toán cho 4 loại gói đầu vào (chỉ vật tư, chỉ nhân công, thuê máy, hỗn hợp) và đợt quyết toán. Câu 13 là bản nháp. Chủ sở hữu quyết định: Kế toán (chị K).
+- **FR-016** (Open decision): Điều kiện và hạn mức tạm ứng, trả trước, tỷ lệ giữ bảo lưu. Chủ sở hữu quyết định: Kế toán, Ban giám đốc NICON.
+- **FR-017** (Open decision): So hạn mức B theo tổng ròng của VO (hiện tại: VO tăng 600 triệu, giảm 500 triệu tính 100 triệu và PM duyệt) hay theo tổng tuyệt đối từng dòng. Chủ sở hữu quyết định: Ban giám đốc NICON.
+- **FR-018** (Target): VO MUST ghi nguyên nhân (chủ đầu tư thay đổi, sai sót thiết kế, sai sót BOQ đấu thầu, điều kiện hiện trường) để tính KPI đúng người (câu 10). Model VO chưa có trường này.
 
 ### Key Entities
 
@@ -159,11 +163,11 @@ Nguồn: `Gop_y_lap_trinh_v2`, `Bo_quy_trinh_quan_ly_cong_viec_NICON` và PRD v2
 - **Target**: Đợt chi tuần: bộ phận nộp trước chiều thứ 6, Ban giám đốc duyệt sáng thứ 7, chi sáng thứ 3 (QT-10, M-13).
 - **Target**: Đối soát 3 bên (hợp đồng, phiếu nhập kho hoặc nghiệm thu khối lượng, hóa đơn). Đề nghị không khớp bị trả lại kèm lý do và không vào đợt chi.
 - **Target**: Bộ chứng từ theo loại gói (vật tư, nhân công, thuê máy, hỗn hợp, quyết toán). Bảng trong câu 13 là bản nháp, chờ Kế toán xác nhận (**Open decision**).
-- **Target**: Tạm ứng chỉ khi hợp đồng có điều khoản; hoàn ứng trước khi tạm ứng mới; tạm ứng trên hạn mức C có bảo lãnh. Giá trị C và tỷ lệ tối đa chưa chốt (**Open decision**).
+- **Target**: Tạm ứng chỉ khi hợp đồng có điều khoản; Kế toán trưởng duyệt nếu không quá hạn mức C, Ban giám đốc nếu quá C; tạm ứng trên một mức riêng cần bảo lãnh; hệ thống tự tính số còn phải thu hồi qua các đợt; nhân viên hoàn ứng trước khi ứng lần mới. Các con số ở FR-016.
 - **Target**: Giữ bảo lưu mỗi đợt và giải tỏa khi hết bảo hành (HD-05). Phạt thầu phụ do PM duyệt và tự vào khoản khấu trừ của đề nghị thanh toán kế tiếp.
 - **Target**: Chặn thanh toán phần vượt hợp đồng mua vào khi chưa có phụ lục; chặn đưa khối lượng vượt BOQ vào đợt gửi chủ đầu tư khi VO chưa được chủ đầu tư xác nhận.
 - **Target**: Nhắc nợ tự động, P&L và dòng tiền dự án, xuất dữ liệu theo định dạng phần mềm kế toán (Q-04, Q-05).
-- Ma trận duyệt: đề nghị thanh toán do Kế toán kiểm tra, Ban giám đốc duyệt trong đợt chi; quyết toán do QS lập, Kế toán kiểm tra, Ban giám đốc duyệt.
+- **Target**: Đề nghị thanh toán do Mua hàng hoặc QS lập, Kế toán kiểm tra (đối soát 3 bên), Ban giám đốc duyệt trong đợt chi; quyết toán do QS lập, Kế toán kiểm tra, Ban giám đốc duyệt (Bộ quy trình lần 2, mục 6). Hiện chỉ Kế toán và Trưởng bộ phận Tài chính lập đề nghị (`finance.payments.manage`).
 
 ## Liên kết
 

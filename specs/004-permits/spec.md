@@ -19,7 +19,7 @@ Kích hoạt pháp lý khi hợp đồng đầu ra chuyển sang Đang thực hi
 | Trình hướng dẫn kích hoạt pháp lý trên hợp đồng | Implemented | Chặn Đang thực hiện đến khi xác nhận |
 | Thiết lập Pháp lý cho dự án cũ và hợp đồng đã chạy | Implemented | |
 | Mẫu checklist: soạn 4 ngôn ngữ, duyệt độc lập, xuất bản, phiên bản | Implemented | |
-| Theo dõi giấy phép, cảnh báo hạn, lịch sử | Implemented | |
+| Theo dõi giấy phép, cảnh báo hạn, lịch sử | Implemented | Cảnh báo là thẻ rủi ro và bộ lọc (7 ngày sắp đến hạn, 30 ngày sắp hết hiệu lực, hằng số trong code); chưa gửi thông báo |
 | Liên kết giấy phép với công việc nội bộ và duyệt độc lập | Implemented | |
 | Mẫu checklist theo loại và quy mô công trình được NICON duyệt, tự chọn mẫu | Open decision | Cơ chế đã trả lời 19/11; nội dung mẫu do Pháp lý lập. Mẫu hiện có trong môi trường phát triển vẫn là Nháp |
 | Mục bắt buộc của checklist là điều kiện cho mọi giai đoạn thi công | Target | Hiện chỉ gate khởi công theo `005-construction` |
@@ -28,7 +28,7 @@ Kích hoạt pháp lý khi hợp đồng đầu ra chuyển sang Đang thực hi
 
 ### User Story 1 - Kích hoạt pháp lý khi hợp đồng bắt đầu thực hiện (Priority: P1)
 
-PM hoặc Admin hoàn tất trình hướng dẫn để hợp đồng thiết kế, thi công hoặc D&B chuyển từ Đã ký sang Đang thực hiện.
+PM hoặc Admin hoàn tất trình hướng dẫn để hợp đồng đầu ra có phạm vi Thiết kế, Pháp lý hoặc Thi công chuyển từ Đã ký sang Đang thực hiện.
 
 **Why this priority**: pháp lý là điều kiện của thi công. Không kích hoạt thì không có giấy phép để theo dõi.
 
@@ -36,7 +36,7 @@ PM hoặc Admin hoàn tất trình hướng dẫn để hợp đồng thiết k�
 
 **Acceptance Scenarios**:
 
-1. **Given** hợp đồng thiết kế, thi công hoặc D&B ở Đã ký, **When** Chuyển Đang thực hiện mà chưa kích hoạt, **Then** server từ chối.
+1. **Given** hợp đồng đầu ra có phạm vi Thiết kế, Pháp lý hoặc Thi công ở Đã ký, **When** Chuyển Đang thực hiện mà chưa kích hoạt, **Then** server từ chối.
 2. **Given** chưa có mẫu checklist đã xuất bản, **When** xác nhận bước 2, **Then** không xác nhận được và trang nhắc nhờ Pháp lý hoặc CM soạn và duyệt độc lập.
 3. **Given** người thực hiện hoặc người duyệt không phải thành viên đang hoạt động của dự án, **Then** server từ chối.
 4. **Given** xác nhận chưa thành công, **Then** không có giấy phép nào được tạo và hợp đồng chưa đổi trạng thái.
@@ -47,7 +47,7 @@ PM hoặc Admin hoàn tất trình hướng dẫn để hợp đồng thiết k�
 
 ### User Story 2 - Soạn và xuất bản mẫu checklist pháp lý (Priority: P1)
 
-Pháp lý hoặc Admin soạn mẫu, người duyệt CM hoặc Admin xuất bản.
+Pháp lý soạn mẫu (quyền `permit.templates.manage`), PM hoặc Admin xuất bản (quyền `permit.templates.publish`, cấp mặc định cho PM).
 
 **Why this priority**: mẫu đã xuất bản là đầu vào của kích hoạt.
 
@@ -93,18 +93,19 @@ Người thực hiện cập nhật trạng thái giấy phép với cơ quan, n
 
 ### Functional Requirements
 
-- **FR-001** (Implemented): Server MUST chặn chuyển hợp đồng đầu ra loại Thiết kế, Thi công, Design & Build từ Đã ký sang Đang thực hiện cho đến khi kích hoạt pháp lý hoàn tất. Hồ sơ thiết kế MUST NOT tự tạo giấy phép.
+- **FR-001** (Implemented): Server MUST chặn chuyển hợp đồng đầu ra có phạm vi Thiết kế, Pháp lý hoặc Thi công (7 loại trong `ContractType.RequiringLegalActivation`, gồm loại kết hợp và D&B) từ Đã ký sang Đang thực hiện cho đến khi kích hoạt pháp lý hoàn tất. Hồ sơ thiết kế MUST NOT tự tạo giấy phép.
 - **FR-002** (Implemented): Kích hoạt MUST có bốn bước: kiểm tra hợp đồng và Dự án, chọn mẫu đã xuất bản (theo phạm vi và phiên bản), phân công từng giấy phép (trưởng nhóm, người thực hiện, người duyệt độc lập, ngày, tiền nhiệm), xem lại và xác nhận.
 - **FR-003** (Implemented): Người thực hiện và người duyệt MUST là thành viên đang hoạt động của dự án và MAY khác phòng.
 - **FR-004** (Implemented): Mẫu checklist MUST có bốn ngôn ngữ, mục bắt buộc, phiên bản, và MUST được người khác người soạn duyệt và xuất bản. Mẫu đã xuất bản MUST NOT sửa.
-- **FR-005** (Implemented): PM MUST chọn mẫu thủ công. Hệ thống MUST NOT tự suy loại hoặc quy mô công trình.
+- **FR-005** (Partial): PM của Dự án hoặc Admin MUST chọn mẫu thủ công khi thiết lập Pháp lý (`LEGAL_ACTIVATION_FORBIDDEN` cho người khác); người phụ trách gói phải có vai trò Pháp lý (`LEGAL_LEAD_INVALID`). Hệ thống MUST NOT tự suy loại hoặc quy mô công trình. Khoảng trống: câu 8 (19/11) giao việc chọn mẫu cho Pháp lý.
 - **FR-006** (Implemented): Giấy phép MUST có trạng thái với cơ quan: Chưa chuẩn bị, Đang chuẩn bị, Đã nộp, Đang thẩm định, Bổ sung hồ sơ, Đã cấp, Bị từ chối, Hết hạn, kèm điều kiện tệp và ngày như User Story 3.
 - **FR-007** (Implemented): Trạng thái với cơ quan và trạng thái công việc nội bộ MUST tách nhau. Hoàn thành công việc liên kết MUST cần giấy phép Đã cấp đủ ngày và tệp.
 - **FR-008** (Implemented): Giấy phép MUST ghi cơ quan cấp, người phụ trách, ngày nộp, ngày cấp, hạn, hạn mục tiêu, ghi chú và lịch sử, lọc theo dự án, loại, trạng thái, người thực hiện, người duyệt, hạn.
 - **FR-009** (Implemented): Bảng giấy phép MUST hiển thị việc cần làm tiếp theo theo trạng thái (gia hạn, bổ sung hồ sơ, nộp, chờ thẩm định, còn hiệu lực đến ngày).
 - **FR-010** (Implemented): Loại giấy phép MUST gồm GPXD, PCCC, cấp điện, cấp nước, vỉa hè, môi trường, an toàn, hoàn công và các loại cấu hình thêm. Danh mục loại MUST đọc từ dữ liệu chuẩn (hiến pháp, Principle III).
 - **FR-011** (Target): Mục bắt buộc của checklist SHOULD là điều kiện của mọi giai đoạn thi công, không chỉ gate khởi công.
-- **FR-012** (Partial): danh mục giấy phép chung và mẫu checklist theo loại, quy mô công trình; khi dự án vào giai đoạn 4 Pháp lý chọn mẫu, hệ thống sinh checklist, Pháp lý thêm hoặc bớt hạng mục có ghi lý do (Q-09, câu 8). Pháp lý thuộc khối Quản lý dự án và Kỹ thuật thi công (Q-04). Vẫn mở (**Open decision**): nội dung danh mục và các mẫu, do Pháp lý lập. Chủ sở hữu quyết định: Pháp lý.
+- **FR-012** (Partial): Pháp lý MUST có một danh mục giấy phép chung và mẫu checklist theo loại, quy mô công trình; khi dự án vào giai đoạn 4, Pháp lý chọn mẫu, hệ thống sinh checklist, Pháp lý thêm hoặc bớt hạng mục có ghi lý do (câu 8). Đã giao: mẫu checklist có phiên bản và phạm vi (văn bản tự do), mục bắt buộc không bỏ chọn được, thêm mục tùy chọn. Khoảng trống: chưa có danh mục chung kèm hồ sơ cần nộp và thời gian xử lý chuẩn (câu 8), Pháp lý chưa là người chọn mẫu (FR-005), chưa có mẫu NICON đã duyệt.
+- **FR-013** (Open decision): Nội dung danh mục giấy phép và các mẫu checklist theo quy định hiện hành. Chủ sở hữu quyết định: bộ phận Pháp lý.
 
 ### Key Entities
 
@@ -125,7 +126,7 @@ Người thực hiện cập nhật trạng thái giấy phép với cơ quan, n
 ## Assumptions
 
 - Mẫu ví dụ trong môi trường phát triển chưa phải ma trận pháp lý NICON đã duyệt. Việc áp dụng thực tế cần NICON chốt Q-09.
-- Pháp lý và Cung ứng đang vận hành như nhóm chức năng riêng chờ Q-04.
+- Pháp lý thuộc nhóm Quản lý dự án và Kỹ thuật thi công (nhóm Construction trong seed), Cung ứng là nhóm riêng (câu 5, 19/11).
 
 ## Bằng chứng từ lịch tiến độ pháp lý của khách
 
@@ -133,7 +134,7 @@ Nguồn: ba lịch PDF trong `docs/Nicon/` (MMV Murata Đồng Nai 15/08/2024 đ
 
 - Các lịch đều là cây công việc nhiều cấp (mã 1, 1.1, 1.1.1), có thời lượng theo ngày, ngày bắt đầu và kết thúc, quan hệ công việc trước (FS, SS, FF kèm lag, ví dụ `2SS`, `2FF`), song ngữ Anh và Việt, trong khu công nghiệp.
 - Chuỗi thủ tục lặp lại: điều chỉnh hoặc cấp giấy chứng nhận đăng ký đầu tư (IRC), đăng ký doanh nghiệp và quyền dùng đất, phê duyệt quy hoạch 1/500 rút gọn (khảo sát địa hình và địa chất, lập bản vẽ, nộp, họp hội đồng thẩm định, điều chỉnh, nộp lại), giấy phép môi trường (ĐTM), thẩm duyệt PCCC, giấy phép xây dựng do Ban quản lý khu công nghiệp cấp. Mỗi bước có mốc "không muộn hơn ngày" cho hồ sơ thiết kế từ phòng Thiết kế.
-- Hệ quả cho spec: checklist pháp lý của khách là lịch có thời lượng và phụ thuộc, không chỉ danh sách giấy tờ. Hiến pháp (Customer evidence) yêu cầu giữ WBS phân cấp, thời lượng, quan hệ và mốc, không làm phẳng thành checklist. Mẫu hiện tại (FR-001 đến FR-012) chưa kiểm chứng việc mang thời lượng và quan hệ công việc trước vào lịch giấy phép.
+- Hệ quả cho spec: checklist pháp lý của khách là lịch có thời lượng và phụ thuộc, không chỉ danh sách giấy tờ. Hiến pháp (Customer evidence) yêu cầu giữ WBS phân cấp, thời lượng, quan hệ và mốc, không làm phẳng thành checklist. Mẫu checklist không mang thời lượng hay quan hệ; bước thiết lập Pháp lý gán ngày và một giấy phép tiền nhiệm cho từng giấy phép và chặn vòng lặp (`LegalActivationService`).
 - **Target**: Thông báo khi hồ sơ được phê duyệt (BreakTask dòng 126); cơ quan nhà nước yêu cầu sửa thì tạo việc cho Thiết kế, Rev ghi lý do "cơ quan nhà nước" (Bộ quy trình QT-04 bước 4).
 
 ## Liên kết

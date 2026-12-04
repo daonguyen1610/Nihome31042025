@@ -19,16 +19,17 @@
 | Khách hàng, người liên hệ, lịch sử chăm sóc, lĩnh vực kinh doanh | Implemented | |
 | Lead có phân khúc, chuyển Lead thành Cơ hội và Dự án | Implemented | |
 | Cơ hội 5 bước, Kanban, lý do Thua | Implemented | |
-| Cổng 1, phiếu đánh giá cơ hội PH-01 | Implemented | |
+| Cổng 1, phiếu đánh giá cơ hội PH-01 | Target | Đang làm ở PR #538, chưa gộp vào main |
 | Báo giá: Suất đầu tư, BOQ, phiên bản, Excel 4 ngôn ngữ, gửi khách | Implemented | |
 | Luồng duyệt báo giá, Tài chính rà soát thương mại | Implemented | |
+| Người duyệt báo giá mặc định | Open decision | Code: một bước, Trưởng phòng Cung ứng (họp 31/10); ma trận 19/11: Trưởng bộ phận Kinh doanh rồi Ban giám đốc |
 | Đấu thầu: 6 bước, checklist, kế hoạch, dự toán, nộp, kết quả, tỷ lệ trúng | Implemented | |
 | Khảo sát: ảnh, video, điều kiện, PDF, thông báo lịch | Implemented | |
 | Hợp đồng: vòng đời đầy đủ, phụ lục, đợt thanh toán, nhắc gia hạn, tái ký | Implemented | |
 | Xem xét hợp đồng bán ra trước khi ký (Pháp chế và Kế toán, TBP Kinh doanh, BGĐ) | Implemented | Quyết định 02/12/2026 |
 | Bước duyệt hợp đồng mua vào theo hạn mức (TBP Cung ứng, PM hoặc BGĐ) | Target | Việc N-06 |
 | Tiến độ tổng dự án: phiên bản, duyệt, nhập MS Project XML và Excel | Implemented | Mô tả ở `001-projects` |
-| Mẫu checklist theo loại hợp đồng | Open decision | Cơ chế đã trả lời 19/11; nội dung mẫu do Pháp lý lập |
+| Mẫu checklist theo loại hợp đồng | Open decision | Xem `004-permits` FR-012, FR-013 |
 
 ## User Scenarios & Testing
 
@@ -50,7 +51,9 @@ Nhân viên Kinh doanh chuyển Lead thành Cơ hội. Hệ thống tạo hoặc
 
 ---
 
-### User Story 2 - Cổng 1 đánh giá cơ hội (Priority: P1)
+### User Story 2 - Cổng 1 đánh giá cơ hội (Priority: P1, Target)
+
+Chưa có trên main: code ở PR #538 chưa gộp. Các kịch bản dưới là hành vi mục tiêu. Câu M-01 (Góp ý lập trình v2 (19/11/2026)) ghi Ban giám đốc duyệt Cổng 1; luồng của PR #538 (Trưởng bộ phận Kinh doanh kiểm tra rồi Ban giám đốc duyệt) là **Open decision**, chủ sở hữu NICON.
 
 Cơ hội ở Tiếp cận hoặc Khảo sát phải qua Cổng 1 trước khi tạo báo giá, chuyển Báo giá/Đấu thầu hoặc tạo hợp đồng.
 
@@ -78,7 +81,7 @@ Kinh doanh lập báo giá từ giá đầu vào đã duyệt, duyệt nội b�
 
 **Acceptance Scenarios**:
 
-1. **Given** Cơ hội thuộc Dự án và đã qua Cổng 1, **When** tạo báo giá, **Then** có bản nháp chưa có giá.
+1. **Given** Cơ hội thuộc Dự án, **When** tạo báo giá, **Then** có bản nháp chưa có giá.
 2. **Given** giá đầu vào Đã duyệt, còn hiệu lực, cùng dự án và cùng nhóm công việc Cung ứng, **When** chọn làm nguồn, **Then** tổng tiền được chụp lại. Sửa giá đầu vào sau đó không đổi giá đã báo.
 3. **Given** phương thức Suất đầu tư, **When** chưa có bảng đơn giá áp dụng, **Then** form hiện ba bước thiết lập và liên kết tới Mẫu báo giá, Suất đầu tư.
 4. **Given** phương thức BOQ và dự án có BOQ đã duyệt mới hơn bản đang dùng, **When** Gửi duyệt, **Then** server chặn.
@@ -180,8 +183,8 @@ Kinh doanh ghi khảo sát gắn Cơ hội và Dự án, kèm ảnh, video, đi�
 - **FR-001** (Implemented): Khách hàng MUST phân biệt cá nhân và doanh nghiệp. Khách doanh nghiệp MUST có Người liên hệ chính tách khỏi người đại diện theo pháp luật. Năm sinh người đại diện MUST NOT sau năm hiện tại. Ngày chăm sóc MUST NOT là ngày tương lai.
 - **FR-002** (Implemented): Lĩnh vực kinh doanh MUST lấy từ dữ liệu chuẩn `business_sector` và phân khúc Lead từ `lead_segment`, do Quản trị viên chỉnh tập trung (hiến pháp, Principle III). Lĩnh vực bị tắt MUST giữ trên khách hàng đã chọn.
 - **FR-003** (Implemented): Cơ hội MUST có giai đoạn Prospecting, Qualification, Proposal, Negotiation, Won, Lost. Giai đoạn đi lần lượt, không nhảy cóc, không lùi. Won MUST cần hợp đồng liên kết có ngày ký, không Nháp hoặc Đã hủy.
-- **FR-004** (Implemented): Cổng 1 MUST chặn tạo báo giá, chuyển Proposal và tạo hợp đồng với Cơ hội ở Prospecting hoặc Qualification chưa qua cổng. Cơ hội ở Proposal trở đi MUST coi là đã qua cổng.
-- **FR-005** (Implemented): Người gửi và người phụ trách Cơ hội MUST NOT duyệt phiếu Cổng 1. Luồng duyệt MUST đọc từ Cài đặt, Luồng duyệt.
+- **FR-004** (Target): Cổng 1 MUST chặn tạo báo giá, chuyển Proposal và tạo hợp đồng với Cơ hội ở Prospecting hoặc Qualification chưa qua cổng. Cơ hội ở Proposal trở đi MUST coi là đã qua cổng.
+- **FR-005** (Target): Người gửi và người phụ trách Cơ hội MUST NOT duyệt phiếu Cổng 1. Luồng duyệt MUST đọc từ Cài đặt, Luồng duyệt.
 - **FR-006** (Implemented): Báo giá MUST có trạng thái Nháp, Chờ duyệt nội bộ, Đã duyệt, Đã gửi khách, Khách đã duyệt, Từ chối, Hết hạn, Đã huỷ. Mọi lần lưu MUST tạo lịch sử phiên bản và hỗ trợ so sánh.
 - **FR-007** (Implemented): Báo giá chỉ chọn giá đầu vào Đã duyệt, còn hiệu lực, cùng dự án, cùng nhóm Cung ứng. Người duyệt MUST khác người lập. Sửa giá sau duyệt MUST đưa báo giá về Nháp.
 - **FR-008** (Implemented): Phương thức Suất đầu tư MUST dùng bảng đơn giá loại Suất đầu tư đang áp dụng. Ghi đè giá MUST cần quyền và lý do tiếng Việt. Thành tiền MUST bằng định mức/m2 nhân đơn giá nhân (1 cộng % hao hụt chia 100). Nhập Excel MUST theo kiểu tất cả hoặc không. Phiên bản đã duyệt MUST NOT chồng thời gian hiệu lực.
@@ -191,17 +194,17 @@ Kinh doanh ghi khảo sát gắn Cơ hội và Dự án, kèm ảnh, video, đi�
 - **FR-012** (Implemented): Nộp thầu MUST thỏa sáu điều kiện ở User Story 4. Quyền nộp thầu MUST tách khỏi quyền ghi Trúng hoặc Trượt. Bản chụp nộp MUST không sửa được. Sau Trúng, Trượt hoặc Đã huỷ checklist MUST bị khóa.
 - **FR-013** (Implemented): Tỷ lệ trúng thầu MUST bằng số gói trúng chia số gói nộp lần đầu trong kỳ. Lần nộp bổ sung MUST chỉ tính một lần. Gói thiếu bằng chứng nộp lần đầu MUST bị loại đến khi được xác minh.
 - **FR-014** (Implemented): Khảo sát MUST thuộc một Dự án, lưu tệp ở `01_CoHoi_BaoGia/01_KhaoSat`, kiểm nội dung theo đuôi tệp, kích thước tối đa 100 MiB.
-- **FR-015** (Implemented): Hợp đồng MUST có loại (Thiết kế, Thi công, Thiết kế và Thi công, Tư vấn, Xin phép và tổ hợp, Cung ứng, Thầu phụ), phạm vi khách hàng gồm 7 giá trị, và vòng đời Bản nháp, Đang xem xét, Đã duyệt, Đã ký, Đang thực hiện, Tạm dừng, Đã quyết toán, Đã thanh lý, Đã huỷ.
-- **FR-016** (Implemented): Hợp đồng bán ra MUST qua xem xét: Pháp chế và Kế toán (cùng bước 1), Trưởng bộ phận Kinh doanh, Ban Giám đốc. Người gửi và người phụ trách MUST NOT duyệt. Người bấm sai lượt MUST bị từ chối.
-- **FR-017** (Implemented): Đánh dấu Đã ký MUST cần bản scan loại hợp đồng đã ký, thuộc đúng hợp đồng, và ngày ký. Đang thực hiện MUST cần kích hoạt pháp lý với hợp đồng thiết kế, thi công, D&B (xem `004-permits`).
-- **FR-018** (Implemented): Quyết toán MUST cần HD-04, ngày hợp lệ và giá trị đã được BGĐ duyệt. Thanh lý MUST cần HD-05, mọi đợt thanh toán Đã thanh toán, ngày không trước ngày quyết toán.
+- **FR-015** (Implemented): Hợp đồng bán ra MUST có 8 loại (7 tổ hợp của Thiết kế, Xin phép, Thi công, và Tư vấn); hợp đồng mua vào có Cung ứng, Thầu phụ; và vòng đời Bản nháp, Đang xem xét, Đã duyệt, Đã ký, Đang thực hiện, Tạm dừng, Đã quyết toán, Đã thanh lý, Đã huỷ.
+- **FR-016** (Implemented): Hợp đồng bán ra MUST qua xem xét: bước 1 Pháp chế rồi Kế toán (cả hai phải duyệt, Pháp chế trước), Trưởng bộ phận Kinh doanh, Ban Giám đốc. Người gửi và người phụ trách MUST NOT duyệt. Người bấm sai lượt MUST bị từ chối.
+- **FR-017** (Implemented): Đánh dấu Đã ký MUST cần bản scan loại hợp đồng đã ký, thuộc đúng hợp đồng, và ngày ký. Đang thực hiện MUST cần kích hoạt pháp lý với hợp đồng có phạm vi thiết kế, xin phép hoặc thi công (xem `004-permits` FR-001).
+- **FR-018** (Implemented): Quyết toán MUST chỉ từ Đang thực hiện, cần HD-04 đã tải lên, giá trị lớn hơn 0 và ngày không trước ngày ký; việc Ban giám đốc duyệt quyết toán diễn ra ngoài hệ thống. Thanh lý MUST cần HD-05, mọi đợt thanh toán Đã thanh toán, ngày không trước ngày quyết toán.
 - **FR-019** (Implemented): Đợt thanh toán MUST chọn được mở khi khách nghiệm thu BB-02 theo một giai đoạn thiết kế, tối đa một đợt mỗi giai đoạn. Đợt đã xử lý hoặc đã có đề nghị thanh toán MUST NOT xóa.
 - **FR-020** (Implemented): Tiến độ thực hiện hợp đồng MUST hiển thị ba phần riêng (Công việc, Nghiệm thu/QS, Thanh toán), không gộp thành một phần trăm. Phần bị giới hạn quyền MUST hiện thông báo thay vì số 0.
 - **FR-021** (Implemented): Email nhắc gia hạn và kết thúc MUST chỉ cho hợp đồng đầu ra có ngày kết thúc ở Đã ký, Đang thực hiện hoặc Tạm dừng, mỗi loại một lịch chờ, yêu cầu xem trước, kiểm tra mỗi 5 phút. Email MUST NOT tự gia hạn hay chấm dứt hợp đồng.
 - **FR-022** (Implemented): Hợp đồng tiếp nối MUST chỉ từ hợp đồng đầu ra có ngày ký ở Đã ký tới Đã thanh lý, lý do 1 đến 2.000 ký tự, không chép dữ liệu giao dịch của hợp đồng cũ.
 - **FR-023** (Implemented): Xuất Excel Sổ hợp đồng MUST gồm mọi dòng khớp bộ lọc trên mọi trang, ngày dd/mm/yyyy, bốn cột thông tin công trình theo quyền xem Dự án.
 - **FR-024** (Target): Hợp đồng mua vào MUST có bước duyệt theo hạn mức (TBP Cung ứng, rồi PM hoặc BGĐ). Hiện hợp đồng mua vào ký được từ Bản nháp.
-- **FR-025** (Partial): mã dự án `PJ-yyyy-nnnn` (Q-05); danh mục giấy phép chung cộng mẫu checklist theo loại công trình và quy mô, do bộ phận Pháp lý lập (Q-09, câu 8). Vẫn mở (**Open decision**): nội dung các mẫu checklist. Chủ sở hữu quyết định: Pháp lý và NICON.
+- **FR-025** (Partial): Chuyển Lead thành Cơ hội MUST tạo một Dự án ở trạng thái Lập kế hoạch, có mã dự án. Quy tắc mã và khoảng trống so với câu trả lời 19/11 (mã cấp khi qua cổng 1) ghi ở `001-projects` FR-021.
 
 ### Key Entities
 
@@ -225,7 +228,7 @@ Kinh doanh ghi khảo sát gắn Cơ hội và Dự án, kèm ảnh, video, đi�
 
 ## Assumptions
 
-- Luồng duyệt báo giá, Cổng 1, chuyển bước gói thầu, Ký hợp đồng cấu hình ở Cài đặt, Luồng duyệt, với mặc định ghi ở user guide.
+- Luồng duyệt báo giá, chuyển bước gói thầu, Ký hợp đồng cấu hình ở Cài đặt, Luồng duyệt, với mặc định ghi ở user guide.
 - Ma trận phê duyệt PRD v2 mục 4 là căn cứ cho vai trò Lập, Kiểm tra, Phê duyệt. Quyết định 02/12/2026 chốt bước xem xét hợp đồng bán ra.
 - Quyết toán và thanh lý ghi nhận kết quả đã duyệt ngoài hệ thống (QT-06). Hệ thống kiểm tra tài liệu và điều kiện, không thay quy trình đó.
 

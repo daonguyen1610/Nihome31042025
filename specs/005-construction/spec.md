@@ -22,7 +22,7 @@ Chuẩn bị thi công của Phòng CM, tiến độ và S-Curve, điều kiện
 | Tiến độ thi công, cập nhật thực tế, giải trình, S-Curve theo quyết định 09/11/2026 | Implemented | S-Curve tổng hợp toàn công ty chưa có |
 | Gantt kéo thả, đổi độ dài, phóng to thu nhỏ | Target | |
 | Nhật ký công trường | Implemented | Chưa có tải ảnh từ camera mobile |
-| Đề xuất nguồn lực, hạn mức BOQ, duyệt cấp 2 | Implemented | Có mức Vàng 85%, Cam 95%, Đỏ 100% trên yêu cầu BCH; thông báo theo mức chưa kiểm chứng |
+| Đề xuất nguồn lực, hạn mức BOQ, Phòng CM duyệt | Implemented | Mức Vàng, Cam, Đỏ hiện trên yêu cầu BCH; chưa có thông báo theo mức (xem `006-procurement-boq` FR-019) |
 | Chuyển Cung ứng cho máy và nhân công đã duyệt | Partial | |
 | Hồ sơ QA/QC, bằng chứng tài liệu | Partial | Mẫu ISO theo loại dự án chưa được CM duyệt |
 | Nghiệm thu từng phần | Implemented | |
@@ -32,7 +32,7 @@ Chuẩn bị thi công của Phòng CM, tiến độ và S-Curve, điều kiện
 | Hồ sơ hoàn công | Partial | Chưa tự tổng hợp bản vẽ hoàn công, xuất gói |
 | Bàn giao, sẵn sàng bàn giao | Partial | Chưa có hồ sơ ba phần, cổng bàn giao đầy đủ |
 | RFI theo TC-M16, hàng chờ phân người | Implemented | |
-| Cảnh báo đỏ khi chậm quá 5 điểm có thể tái lập | Partial | Ngưỡng giải trình đọc từ cấu hình |
+| Cảnh báo đỏ khi chậm quá 5 điểm có thể tái lập | Implemented | Ngưỡng đọc từ cài đặt, mặc định 5 |
 | Mobile offline cho BCH, ba cổng mobile | Target | |
 | Hồ sơ cũ gắn `DesignProjectId` | Partial | Chờ chuyển sang Dự án (Q-16) |
 
@@ -90,7 +90,7 @@ BCH ghi nhật ký, lập biên bản nghiệm thu từng phần và punchlist. 
 2. **Given** nhật ký Đã gửi hoặc Đã xác nhận, **When** sửa, **Then** phải mở lại về Nháp trước.
 3. **Given** biên bản nghiệm thu, **When** người lập hoặc người gửi duyệt hoặc từ chối, **Then** server từ chối. Từ chối thì người gửi nhận thông báo và biên bản sửa rồi gửi lại.
 4. **Given** biên bản Đã duyệt hoặc Đã huỷ, **Then** bị khóa.
-5. **Given** punchlist Đã sửa, **When** người xử lý tự xác nhận, **Then** trạng thái Đã xác nhận cần xác nhận hợp lệ. Mở lại tăng số lần mở lại.
+5. **Given** punchlist Đã sửa, **When** người có quyền `construction.punch.verify` xác nhận, **Then** phải phân loại nguyên nhân gốc. Mở lại tăng số lần mở lại.
 6. **Given** vai trò không có quyền xem tất cả, **Then** chỉ thấy hồ sơ liên quan phân công, công việc mình phụ trách, mình tạo hoặc tham gia duyệt.
 
 ---
@@ -163,29 +163,35 @@ BCH lập RFI, người thực hiện trả lời, người lập đóng hoặc 
 
 ### Functional Requirements
 
-- **FR-001** (Implemented): Hệ thống MUST tách người lập và người duyệt cho đề xuất vật tư, QA/QC, QS, vi phạm HSE, VO. Server MUST từ chối duyệt độc lập hồ sơ do chính người đó lập. Nút duyệt MUST chỉ hiện với người duyệt.
+- **FR-001** (Implemented): Hệ thống MUST tách người lập và người duyệt cho đề xuất vật tư, QA/QC, QS, vi phạm HSE, VO. Server MUST từ chối duyệt độc lập hồ sơ do chính người đó lập. Nút duyệt MUST chỉ hiện với người duyệt. Quy tắc VO ghi ở `007-finance` FR-006, FR-007.
 - **FR-002** (Implemented): Phòng CM MUST làm việc trên chính hồ sơ BCH lập, mỗi khu vực CM hiện mọi trạng thái.
 - **FR-003** (Implemented): Server MUST chỉ cho dự án sang `ReadyToStart` hoặc `InConstruction` khi gate đạt: IFC đã phát hành cho mốc khởi công, giấy phép bắt buộc đã cấp và còn hạn, tiến độ cơ sở đã công bố, kế hoạch BCH và nguồn lực đã duyệt, Ngân sách cơ sở đã khóa. Bàn giao mặt bằng, biện pháp thi công, kế hoạch HSE MUST bắt buộc khi CM đánh dấu cho phiên bản chuẩn bị. Gate MUST lưu bản chụp bằng chứng và người kiểm tra.
-- **FR-004** (Implemented): Baseline đã công bố MUST NOT ghi đè hay mở khóa. Thay đổi MUST tạo phiên bản mới, PM duyệt, có lịch sử. Ngân sách hoặc phạm vi đổi MUST cần VO áp dụng.
+- **FR-004** (Partial): Baseline đã công bố MUST NOT ghi đè hay mở khóa. Thay đổi MUST tạo phiên bản mới, PM duyệt, có lịch sử. Ngân sách hoặc phạm vi đổi MUST cần VO áp dụng. Đã giao: phiên bản, PM duyệt, lịch sử; chặn phiên bản chuẩn bị mới khi dự án đã Đang thi công. Khoảng trống: chưa có đường đổi ngân sách hoặc phạm vi gắn với VO.
 - **FR-005** (Implemented): % thực tế MUST lấy từ báo cáo BCH với người và thời điểm. Tỷ trọng công việc lá MUST cộng đúng 100%, PM duyệt độc lập. Độ chậm MUST bằng % kế hoạch trừ % thực tế bằng điểm phần trăm. Chậm lớn hơn ngưỡng cấu hình MUST bắt buộc giải trình, kế hoạch khắc phục, hạn. Thiếu báo cáo MUST hiện chưa có dữ liệu.
-- **FR-006** (Partial): Hệ thống SHOULD lưu đầu vào và phiên bản baseline để tái lập kết quả độ chậm. Ngưỡng 5 điểm là theo quyết định 24/10/2026, trang giải trình đọc ngưỡng từ cấu hình (hiến pháp, Principle III). Cần đối chiếu giá trị mặc định với quyết định này.
+- **FR-006** (Implemented): Mỗi snapshot tiến độ MUST lưu đầu vào, phiên bản baseline và ngưỡng để tính lại. Ngưỡng mặc định 5 điểm (quyết định 24/10/2026), ADMIN đổi được ở `SiteSettings.CmScheduleDelayThresholdPercent`; chậm lớn hơn ngưỡng mới cảnh báo đỏ (hiến pháp, Principle III).
 - **FR-007** (Implemented): Nhật ký công trường MUST có Nháp, Đã gửi, Đã xác nhận. Người lập hoặc người gửi MUST NOT xác nhận.
 - **FR-008** (Implemented): Biên bản nghiệm thu từng phần MUST có Bản nháp, Chờ duyệt, Đã duyệt, Bị từ chối, Đã huỷ. Người duyệt MUST là PM, Design Manager, Trưởng bộ phận Thiết kế hoặc Trưởng bộ phận Thi công và khác người lập, người gửi.
 - **FR-009** (Implemented): Punchlist MUST có trạng thái Mở, Đang xử lý, Đã sửa, Đã xác nhận, Đã huỷ, cờ Trễ hạn, số lần mở lại.
 - **FR-010** (Partial): QA/QC MUST ghi bằng chứng bằng mã tài liệu dự án đang hoạt động, phân loại: biên bản nghiệm thu, mẫu, kết quả thí nghiệm, chứng chỉ vật liệu, nhật ký công trường, khác. Checklist bắt buộc theo loại dự án chưa có.
 - **FR-011** (Implemented): QA/QC, HSE, Punchlist, nhật ký, QS Upstream và QS Downstream MUST là các bản ghi riêng, mỗi bản ghi có liên kết dự án và WBS, vòng đời, người chịu trách nhiệm, bằng chứng, thời điểm và kiểm soát đồng thời.
-- **FR-012** (Implemented): Đề xuất nguồn lực MUST có loại vật tư, máy, nhân công. Vật tư MUST dùng lại luồng MR và BOQ. Đề xuất vượt hạn mức hoặc ngoài kế hoạch MUST cần duyệt cấp 2 của CM trước Cung ứng.
-- **FR-013** (Partial): Xác nhận cung ứng MUST yêu cầu hợp đồng đầu vào đã ký còn hiệu lực và một tài liệu bằng chứng, không tạo duyệt QS hay thanh toán.
+- **FR-012** (Implemented): Đề xuất nguồn lực MUST có loại vật tư, máy, nhân công. Mọi đề xuất đã gửi MUST qua Phòng CM duyệt (quyền `construction.resource-request.cm-review`), người lập không tự duyệt. Đề xuất vật tư vượt khối lượng BOQ còn lại MUST bị chặn khi gửi cho đến khi có VO được duyệt. Phòng CM duyệt đề xuất vật tư thì hệ thống tạo và gửi MR; MR đi luồng PM hoặc Ban giám đốc theo hạn mức A (`006-procurement-boq`). Máy và nhân công sau Phòng CM chuyển thẳng Cung ứng.
+- **FR-013** (Implemented): Xác nhận cung ứng máy hoặc nhân công MUST yêu cầu hợp đồng đầu vào đã ký hoặc đang thực hiện và một tài liệu bằng chứng, không tạo duyệt QS hay thanh toán.
 - **FR-014** (Implemented): Mọi lần chuyển trạng thái MUST ghi người, thời điểm, ý kiến và phiên bản được xem. Dự án, khu vực và tab MUST giữ trên URL.
 - **FR-015** (Implemented): Hồ sơ bàn giao MUST có Bản nháp, Sẵn sàng bàn giao, Đã bàn giao, Mở lại, Đã huỷ, và điều kiện sẵn sàng như User Story 5. Quyền bàn giao MUST tách thành mở màn hình, xem và xuất mọi dự án, tạo sửa xóa trong phạm vi, sửa mọi dự án, hoàn tất.
 - **FR-016** (Implemented): Hồ sơ hoàn công MUST có Bản nháp, Chờ duyệt, Đã duyệt, Đã lưu trữ, Đã huỷ. Tên tài liệu MUST NOT trùng trong một dự án.
 - **FR-017** (Implemented): RFI MUST đánh số RFI-01 theo dự án, theo TC-M16, có hàng chờ phân người cho TBP Thiết kế, và lưu bản xuất sổ vào tài liệu dự án.
-- **FR-018** (Implemented): Bản vẽ thi công MUST chỉ chọn từ IFC đã phát hành của cùng dự án, tối đa 200 bản vẽ mỗi công việc.
+- **FR-018** (Implemented): Bản vẽ thi công MUST chỉ chọn từ bản vẽ thuộc phiếu IFC đã phát hành của cùng dự án, tối đa 200 bản vẽ mỗi công việc.
 - **FR-019** (Implemented): Hồ sơ chất lượng MUST đồng bộ vào thư mục Drive `05_ThiCong/03_ChatLuong_NghiemThu` (tên theo cấu hình mặc định ở `008-documents-drive`) qua luồng tài liệu bền vững. Hệ thống là nơi quyết định trạng thái, quyền, lịch sử. Lỗi Drive MUST hiển thị và thử lại được.
-- **FR-020** (Partial): Yêu cầu vật tư MUST tính mức dùng BOQ theo từng dòng và hiện mức Vàng từ 85%, Cam từ 95%; câu trả lời ghi Đỏ trên 100%, code đặt Đỏ từ 100% (câu 9 và 10, docs/Nicon/MoMs/2026-11-19/). Code (`BoqLimitRules`, `ConstructionOperationsService`, `ProcurementService`): mức dùng của một dòng BOQ là khối lượng MR đã gửi hoặc đã duyệt cộng yêu cầu BCH đang chờ CM, tính cả các phiên bản BOQ trước của cùng mục (`BoqLineage`, VO tạo phiên bản mới). Màn yêu cầu nguồn lực BCH hiện mức Vàng từ 85%, Cam từ 95%, Đỏ từ 100%. Phần vượt hạn mức còn lại bị chặn cho đến khi có VO được duyệt, cả ở yêu cầu BCH lẫn MR của Cung ứng. Chưa kiểm chứng: thông báo theo từng mức tới CHT, QS, PM, Phòng CM và bước QS ghi dự báo ở mức Cam; mức Vàng và Cam chưa hiện ở MR của Cung ứng.
-- **FR-021** (Target): Điều kiện thanh toán đầu vào (hợp đồng đầu vào đã ký, phiếu nhập kho hợp lệ khi có vật tư, QS đầu vào đã duyệt) SHOULD chuyển hồ sơ cho Kế toán xem xét, không tự thanh toán. Bằng chứng thiếu, lệch, bị đảo hoặc thay thế MUST chặn.
+- **FR-020** (Partial): Yêu cầu nguồn lực vật tư của BCH MUST hiện mức dùng BOQ của dòng (Vàng, Cam, Đỏ) và MUST chặn phần vượt hạn mức còn lại cho đến khi có VO được duyệt. Quy tắc ngưỡng, cách tính, phần đã giao và khoảng trống ghi ở `006-procurement-boq` FR-019.
+- **FR-021** (Partial): Điều kiện thanh toán đầu vào (hợp đồng đầu vào đã ký, phiếu nhập kho hợp lệ khi có vật tư, QS đầu vào đã duyệt) SHOULD chuyển hồ sơ cho Kế toán xem xét, không tự thanh toán. Đã giao: đề nghị thanh toán chỉ gắn QS đầu vào đã được Phòng CM duyệt và còn hiệu lực; QS bị thay thế thì đề nghị phải tạo revision. Khoảng trống: chưa bắt buộc phiếu nhập kho và hợp đồng đã ký (xem `007-finance` FR-012).
 - **FR-022** (Target): Màn hình BCH SHOULD ưu tiên mobile cho mạng yếu, có thử lại an toàn và làm việc offline. Màn hình CM ưu tiên desktop.
-- **FR-023** (Partial): Góp ý lập trình v2 (19/11/2026) đã trả lời phần lớn các điểm trước đây còn mở. Ma trận duyệt tối đa 3 bước (câu 12): MR do KS hiện trường lập, CHT kiểm tra, PM duyệt nếu không quá hạn mức A, Ban giám đốc nếu quá A; QA/QC do KS QA/QC lập, CHT kiểm tra, Phòng CM duyệt; HSE do CHT hoặc KS hiện trường lập, Phòng CM xác nhận; đợt QS với chủ đầu tư do QS lập, Phòng CM kiểm tra, PM duyệt; VO do CHT hoặc QS lập, Phòng CM kiểm tra, PM nếu không quá B, Ban giám đốc nếu quá B. Ngưỡng 85/95/trên 100% theo câu 9 và 10 (xem `006-procurement-boq` FR-019). Chính sách VO là đề xuất chờ Ban giám đốc ban hành: phân loại theo nguyên nhân, không thi công phần phát sinh khi VO chưa duyệt, ngoại lệ khẩn cấp lập VO trong 48 giờ. Vẫn mở (**Open decision**): giá trị hạn mức A và B, danh mục QA/QC bắt buộc theo loại dự án, chuyển hồ sơ cũ sang Dự án (Q-16). Chủ sở hữu quyết định: Ban giám đốc NICON.
+- **FR-023** (Partial): Ma trận duyệt câu 12 (Góp ý lập trình v2 (19/11/2026)), tối đa 3 bước: MR do KS hiện trường lập, CHT kiểm tra, PM duyệt nếu không quá hạn mức A, Ban giám đốc nếu quá A; QA/QC do KS QA/QC lập, CHT kiểm tra, Phòng CM duyệt; HSE do CHT hoặc KS hiện trường lập, Phòng CM xác nhận và đóng; đợt QS với chủ đầu tư do QS lập, Phòng CM kiểm tra, PM duyệt rồi gửi chủ đầu tư; QS thầu phụ do QS lập, Phòng CM kiểm tra, PM duyệt; VO do CHT hoặc QS lập, Phòng CM kiểm tra, PM nếu không quá B, Ban giám đốc nếu quá B.
+  - Đã giao: VO đúng ba bước (`VariationOrderService`). MR: BCH lập đề xuất, Phòng CM duyệt, rồi PM hoặc Ban giám đốc theo hạn mức A.
+  - Khoảng trống: MR chưa có bước CHT kiểm tra. QA/QC và QS chỉ có một bước Phòng CM duyệt; chưa có CHT kiểm tra (QA/QC) và PM duyệt (QS). HSE do PM xác nhận (`construction.hse.confirm`), Trưởng bộ phận Thi công chỉ đóng.
+- **FR-024** (Open decision): Giá trị hạn mức A và B, danh mục QA/QC bắt buộc theo loại dự án. Chủ sở hữu quyết định: Ban giám đốc NICON.
+- **FR-025** (Target): Đợt QS gửi chủ đầu tư MUST NOT đưa khối lượng vượt BOQ khi chưa có VO được chủ đầu tư xác nhận; phần đó vào mục Khối lượng chờ VO (câu 10). Code chưa so dòng QS với BOQ.
+- **FR-026** (Open decision): Câu 11 (19/11) đặt trọng số mặc định của công việc theo giá trị BOQ đã liên kết (chưa liên kết thì theo thời lượng), Phòng CM chỉnh tay. Quyết định 09/11/2026 và code (`CmScheduleService`) dùng trọng số Phòng CM nhập tay. Chủ sở hữu quyết định: NICON.
+- **FR-027** (Target): Tiến độ cuốn chiếu 2 tuần và phiếu gia hạn tiến độ (PRD v2 mục 3).
 
 ### Key Entities
 

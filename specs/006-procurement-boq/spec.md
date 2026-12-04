@@ -22,7 +22,7 @@ Nhà cung cấp và thầu phụ, BOQ dự án (dự thầu, hợp đồng), gi�
 | BOQ dự thầu chuyển thành BOQ hợp đồng, upload BOQ hợp đồng | Implemented | Một lần mỗi dự án |
 | Thư viện mẫu BOQ chỉ đọc | Implemented | |
 | RFQ, cổng báo giá nhà cung cấp, so sánh, trao thầu | Implemented | |
-| Yêu cầu vật tư, hạn mức A | Implemented | |
+| Yêu cầu vật tư, hạn mức A | Implemented | MR do PM, Cung ứng, Trưởng bộ phận Cung ứng lập trực tiếp, hoặc tạo từ đề xuất BCH đã được Phòng CM duyệt |
 | Kho: phiếu nhập, xuất, ghi sổ, đảo | Implemented | |
 | Cảnh báo vật tư: xuất vượt BOQ, thiếu vật tư | Implemented | |
 | Nhận IFC và xác nhận | Implemented | |
@@ -74,7 +74,7 @@ Sau khi trúng thầu và ký hợp đồng đầu ra, BOQ dự thầu đã duy�
 
 ### User Story 3 - RFQ, so sánh giá và trao thầu (Priority: P1)
 
-Cung ứng phát RFQ từ dòng BOQ đã duyệt, nhà cung cấp báo giá qua cổng, BGĐ trao thầu và hệ thống tạo hợp đồng đầu vào Nháp.
+Cung ứng phát RFQ từ dòng BOQ đã duyệt, nhà cung cấp báo giá qua cổng, Ban giám đốc trao thầu (quyền `proc.rfqs.award`) và hệ thống tạo hợp đồng đầu vào Nháp.
 
 **Why this priority**: chọn nhà cung cấp có căn cứ và truy vết.
 
@@ -95,7 +95,7 @@ Cung ứng phát RFQ từ dòng BOQ đã duyệt, nhà cung cấp báo giá qua 
 
 ### User Story 4 - Yêu cầu vật tư và hạn mức A (Priority: P1)
 
-Kỹ sư công trường lập yêu cầu vật tư theo BOQ, PM của dự án hoặc BGĐ duyệt theo hạn mức A.
+CHT, KS QA/QC hoặc QS công trường lập đề xuất vật tư; sau khi Phòng CM duyệt, hệ thống tạo MR. PM, Cung ứng hoặc Trưởng bộ phận Cung ứng cũng lập MR trực tiếp. PM của dự án hoặc Ban giám đốc duyệt theo hạn mức A.
 
 **Why this priority**: kiểm soát vật tư theo hợp đồng.
 
@@ -178,8 +178,11 @@ Cung ứng quản lý hồ sơ nhà cung cấp. Người nhận Cung ứng xác 
 - **FR-015** (Implemented): Nhà cung cấp MUST có ít nhất một số điện thoại hoặc email hợp lệ, theo `ContactValidation` dùng chung (hiến pháp, Validation).
 - **FR-016** (Target): Hệ thống SHOULD hỗ trợ BOQ kế hoạch do CM lập, BOQ thực tế do BCH lập, và so sánh ba bản. Mỗi sheet là một hạng mục, sheet tổng cộng từ các sheet con.
 - **FR-017** (Target): Hệ thống SHOULD hỗ trợ trình nhập BOQ nhiều sheet tổng quát.
-- **FR-018** (Target): Hợp đồng đầu vào SHOULD có bước duyệt theo hạn mức (TBP Cung ứng, rồi PM hoặc BGĐ) (N-06).
-- **FR-019** (Partial): Ngưỡng tính theo từng dòng BOQ bằng (khối lượng MR đã duyệt cộng MR đang chờ duyệt) chia BOQ hiện hành, BOQ hiện hành là BOQ hợp đồng cộng VO đã duyệt (câu 9). Từ 85% (Vàng) cảnh báo, không thêm bước duyệt. Từ 95% (Cam) thêm yêu cầu QS ghi dự báo. Trên 100% (Đỏ) chặn MR vượt cho đến khi VO được duyệt; phần trong BOQ vẫn duyệt. Hệ thống không chặn việc ghi nhận khối lượng thực tế (câu 10). Code (`BoqLimitRules`, `ConstructionOperationsService`, `ProcurementService`): mức dùng của một dòng BOQ là khối lượng MR đã gửi hoặc đã duyệt cộng yêu cầu BCH đang chờ CM, tính cả các phiên bản BOQ trước của cùng mục (`BoqLineage`, VO tạo phiên bản mới). Màn yêu cầu nguồn lực BCH hiện mức Vàng từ 85%, Cam từ 95%, Đỏ từ 100%. Phần vượt hạn mức còn lại bị chặn cho đến khi có VO được duyệt, cả ở yêu cầu BCH lẫn MR của Cung ứng. Chưa kiểm chứng: thông báo theo từng mức tới CHT, QS, PM, Phòng CM và bước QS ghi dự báo ở mức Cam; mức Vàng và Cam chưa hiện ở MR của Cung ứng. Ngưỡng 85% và 95% là hằng số trong `BoqLimitRules`, chưa cấu hình được qua ADMIN (Principle III): cần quyết định giữ hằng số hay đưa vào cài đặt.
+- **FR-018** (Target): Chọn nhà cung cấp và hợp đồng mua vào MUST qua Trưởng bộ phận Cung ứng kiểm tra, PM duyệt nếu không quá hạn mức A, Ban giám đốc nếu quá A (PRD v2 mục 4, QT-09 bước 3). Hiện chỉ Ban giám đốc trao thầu.
+- **FR-019** (Partial): Mức dùng của mỗi dòng BOQ MUST bằng (khối lượng MR đã duyệt cộng MR đang chờ duyệt) chia BOQ hiện hành; BOQ hiện hành là BOQ hợp đồng cộng VO đã duyệt (câu 9). Từ 85% (Vàng): cảnh báo trên MR và dòng BOQ cho CHT, QS. Từ 95% (Cam): thêm yêu cầu QS ghi dự báo khối lượng còn cần, báo thêm PM, Mua hàng. Trên 100% (Đỏ): chặn phần MR vượt cho đến khi VO được duyệt, phần trong BOQ vẫn duyệt, báo thêm Phòng CM. Hệ thống MUST NOT chặn việc ghi nhận khối lượng thực tế (câu 10). Không mức nào thêm bước duyệt.
+  - Đã giao: `BoqLimitRules` xếp mức Vàng từ 85%, Cam từ 95%, Đỏ từ 100%; mức dùng gộp qua các phiên bản BOQ của cùng mục (`BoqLineage`). Màn yêu cầu nguồn lực của BCH hiện mức (`ConstructionOperationsService`, tính MR đã gửi hoặc đã duyệt cộng yêu cầu BCH chờ CM). Phần vượt hạn mức còn lại bị chặn ở yêu cầu BCH và ở MR của Cung ứng.
+  - Khoảng trống: Đỏ đặt từ 100% thay vì trên 100%, và chỉ khối lượng vượt phần còn lại mới bị chặn. Kiểm tra chặn ở MR của Cung ứng (`ProcurementService`) chỉ cộng MR đã duyệt, đã nhận một phần, đã nhận đủ, không cộng MR đang chờ duyệt. Chưa hiện mức trên MR của Cung ứng và trên dòng BOQ. Chưa có thông báo theo mức và bước QS ghi dự báo ở mức Cam.
+- **FR-020** (Open decision): Ngưỡng 85% và 95% đang là hằng số trong `BoqLimitRules`. Hiến pháp Principle III yêu cầu giá trị ADMIN cấu hình được không viết cứng; câu 9 không nói ngưỡng có cấu hình được hay không. Cần quyết định giữ hằng số hay đưa vào cài đặt. Chủ sở hữu quyết định: chủ sản phẩm.
 
 ### Key Entities
 
@@ -206,7 +209,7 @@ Cung ứng quản lý hồ sơ nhà cung cấp. Người nhận Cung ứng xác 
 
 - Hạn mức A do Admin đặt ở Cài đặt. Hạn mức vật tư và hạn mức B của VO (`007-finance`) là hai cấu hình riêng.
 - BOQ trên web chỉ đọc. Mọi sửa đổi đi qua file Excel và phiên bản mới.
-- Máy và nhân công không qua MR. Chúng qua đề xuất nguồn lực ở `005-construction`.
+- **Open decision**: Câu 12 (19/11) xếp vật tư, thiết bị và nhân công vào cùng luồng MR (CHT kiểm tra, PM hoặc Ban giám đốc theo hạn mức A). Code cho máy và nhân công qua Phòng CM duyệt rồi chuyển Cung ứng, không qua hạn mức A (`005-construction` FR-012). Chủ sở hữu quyết định: Ban giám đốc NICON.
 
 ## Yêu cầu khách hàng chưa giao (Target)
 
