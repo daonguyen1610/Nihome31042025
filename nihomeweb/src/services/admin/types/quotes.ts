@@ -1,5 +1,9 @@
 export type QuoteMethod = "UnitCost" | "Boq";
 
+/** The contract types a quote can have; the contract form is pre-filled with it. */
+export type QuoteType = "Design" | "Construction" | "DesignAndBuild";
+export const QUOTE_TYPES: QuoteType[] = ["Design", "Construction", "DesignAndBuild"];
+
 export const QUOTE_METHODS: QuoteMethod[] = ["UnitCost", "Boq"];
 
 export type QuoteStatus =
@@ -58,6 +62,9 @@ export interface QuoteVersionResponse {
   version: number;
   method: QuoteMethod;
   currency: string;
+  type?: QuoteType | null;
+  expectedCost?: number | null;
+  expectedMarginPercent?: number | null;
   areaSqm?: number;
   unitPricePerSqm?: number;
   packageDescription?: string;
@@ -98,6 +105,10 @@ export interface QuoteResponse {
   method: QuoteMethod;
   version: number;
   currency: string;
+  type?: QuoteType | null;
+  expectedCost?: number | null;
+  /** Percent of the price before VAT after discount; null while the price or cost is missing. */
+  expectedMarginPercent?: number | null;
   areaSqm?: number;
   unitPricePerSqm?: number;
   packageDescription?: string;
@@ -171,6 +182,7 @@ export interface QuoteListItemResponse {
   approvalApproverUserId?: number | null;
   version: number;
   method: QuoteMethod;
+  type?: QuoteType | null;
   currency: string;
   grandTotal: number;
   status: QuoteStatus;
@@ -200,6 +212,8 @@ export interface CreateQuoteRequest {
   ownerUserId?: number | null;
   inputPriceOfferId?: number | null;
   method?: QuoteMethod;
+  type?: QuoteType | null;
+  expectedCost?: number | null;
   areaSqm?: number | null;
   unitPricePerSqm?: number | null;
   materialRateCatalogId?: number | null;
@@ -218,6 +232,8 @@ export interface CreateQuoteRequest {
 export interface UpdateQuoteRequest {
   rowVersion?: string;
   method?: QuoteMethod | null;
+  type?: QuoteType | null;
+  expectedCost?: number | null;
   ownerUserId?: number | null;
   inputPriceOfferId?: number | null;
   areaSqm?: number | null;

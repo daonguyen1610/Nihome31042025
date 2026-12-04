@@ -51,6 +51,11 @@ export const quotesApi = {
     api.get<{ latest: QuoteProjectBoq | null }>(`/quotes/${id}/project-boq`),
   exportQuoteSpreadsheet: (id: number, lang: string) =>
     api.get<Blob>(`/quotes/${id}/export.xlsx`, { params: { lang }, responseType: "blob" }),
+  /** Lowest expected margin (percent) a quote may have to be sent for approval; null means none. */
+  quoteMarginThreshold: () =>
+    api.get<{ percent: number | null }>("/site-settings/quote-margin-threshold"),
+  setQuoteMarginThreshold: (percent: number | null) =>
+    api.put<{ percent: number | null }>("/site-settings/quote-margin-threshold", { percent }),
   createQuote: (body: CreateQuoteRequest) => api.post<QuoteResponse>("/quotes", body),
   updateQuote: (id: number, body: UpdateQuoteRequest) =>
     api.put<QuoteResponse>(`/quotes/${id}`, body),

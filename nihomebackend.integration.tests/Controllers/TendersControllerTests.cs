@@ -1396,6 +1396,8 @@ public class TendersControllerTests : IntegrationTestBase
         {
             opportunityId,
             method = "Boq",
+            type = "Construction",
+            expectedCost = 0m,
             packageDescription = "Giá chào thi công nhà xưởng sau trúng thầu",
             projectBoqRevisionId = await SeedApprovedProjectBoqAsync(opportunityId, ("XM-01", "Thi công kết cấu nhà xưởng", "m2", 1000m, 1_075_000m)),
             vatPercent = 8m,

@@ -101,6 +101,8 @@ test("Opportunity offers a direct contract and optionally prefills an approved q
       data: {
         opportunityId,
         method: "Boq",
+        type: "Construction",
+        expectedCost: 0,
         packageDescription: "Cải tạo văn phòng và hệ thống MEP Minh Châu",
         projectBoqRevisionId: (
           await approveProjectBoq(

@@ -151,6 +151,8 @@ test.describe("CRM Pipeline: Lead → Opportunity → Quote → Contract", () =>
       const quoteRes = await c.post("/api/quotes", {
         opportunityId,
         method: "UnitCost",
+        type: "Construction",
+        expectedCost: 0,
         areaSqm: 150,
         unitPricePerSqm: 3_500_000, // 3.5M per sqm
         materialRateCatalogId: investmentRate.catalogId,

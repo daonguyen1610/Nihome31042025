@@ -514,6 +514,18 @@ Trang chi tiết liệt kê các hợp đồng liên kết (với người có q
 
 Luồng tạo và duyệt xem [3.0.2](#302-công-việc-phòng-ban-trước-hợp-đồng). Trang chi tiết có lịch sử phiên bản, so sánh phiên bản, duyệt nội bộ và **Tải Excel báo giá**. File Excel báo giá có bản Việt, Anh, Trung, Nhật; giữ thông tin khách hàng, Cơ hội, dòng giá (BOQ hoặc suất đầu tư), chiết khấu, VAT và tổng cuối dưới dạng số. Bấm lưu lại khi mạng lỗi không tạo báo giá trùng.
 
+**Loại báo giá, chi phí dự kiến và biên lợi nhuận.** Báo giá có thêm ba thông tin cho người duyệt:
+
+- **Loại báo giá:** Thiết kế, Thi công hoặc Thiết kế và Thi công. Khi tạo hợp đồng từ báo giá, form hợp đồng điền sẵn loại này; người lập vẫn đổi được.
+- **Chi phí dự kiến** (trước VAT, cùng loại tiền với báo giá). Khi chọn báo giá đầu vào đã duyệt, hệ thống điền sẵn tổng khối lượng nhân đơn giá của báo giá đó. Người lập sửa được, vì báo giá đầu vào có thể chỉ gồm một phần công việc.
+- **Biên lợi nhuận dự kiến** = (giá trước VAT sau chiết khấu − chi phí dự kiến) / giá trước VAT sau chiết khấu × 100, làm tròn một chữ số thập phân. Ví dụ: giá 1.000.000.000, chiết khấu 10%, chi phí 720.000.000 cho biên 20,0%. Giá bằng 0 thì hiện "Chưa có". Số này hiện ở cột tóm tắt bên phải và ở tab **Phiên bản**.
+
+Loại và chi phí là bắt buộc khi **Gửi duyệt**; thiếu một trong hai thì hệ thống không cho gửi. Báo giá cũ giữ nguyên trạng thái, chỉ cần bổ sung hai ô này ở lần gửi duyệt sau.
+
+Admin đặt biên tối thiểu ở **Cài đặt → Ngưỡng biên lợi nhuận báo giá** (0 đến 100, tối đa một chữ số thập phân). Để trống thì không chặn. Có ngưỡng mà biên thấp hơn thì báo giá không gửi duyệt được; thông báo ghi biên hiện tại và ngưỡng.
+
+Đổi loại hoặc chi phí của báo giá đã duyệt tạo phiên bản mới ở trạng thái Nháp và phải duyệt lại, như khi đổi giá; tab **Phiên bản** giữ số cũ. Chi phí và biên lợi nhuận chỉ dành cho nội bộ: email gửi khách và file Excel báo giá không có hai số này.
+
 **Phương thức Suất đầu tư**
 
 1. Tạo báo giá theo phương thức **Suất đầu tư**, nhập diện tích, chọn bảng đơn giá đang áp dụng và một ngày nằm trong phiên bản đã duyệt.

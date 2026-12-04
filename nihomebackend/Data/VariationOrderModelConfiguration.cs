@@ -9,6 +9,7 @@ internal static class VariationOrderModelConfiguration
     {
         model.Entity<SiteSettings>().Property(x => x.VariationOrderApprovalLimit).HasPrecision(18, 2);
         model.Entity<SiteSettings>().Property(x => x.ProcurementApprovalLimit).HasPrecision(18, 2);
+        model.Entity<SiteSettings>().Property(x => x.QuoteMinMarginPercent).HasPrecision(5, 1);
         model.Entity<VariationOrder>(b =>
         {
             b.ToTable("variation_orders");

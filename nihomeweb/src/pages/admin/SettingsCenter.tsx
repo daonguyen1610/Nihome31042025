@@ -27,6 +27,7 @@ import {
   Users,
   ClipboardList,
   FolderOpen,
+  Percent,
 } from "lucide-react";
 import AdminLayout from "@/components/layout/AdminLayout";
 import { useI18n } from "@/lib/i18n";
@@ -42,6 +43,7 @@ import { ADMIN_PERMS } from "@/lib/adminPermissions";
 import CmSchedulePolicy from "./settings/CmSchedulePolicy";
 import VariationOrderLimit from "./settings/VariationOrderLimit";
 import ProcurementApprovalLimit from "./settings/ProcurementApprovalLimit";
+import QuoteMarginThreshold from "./settings/QuoteMarginThreshold";
 import MyWorkDueSoon from "./settings/MyWorkDueSoon";
 import WorkTaskOverdueReminder from "./settings/WorkTaskOverdueReminder";
 import DisplaySettingsTab from "./settings/DisplaySettingsTab";
@@ -71,6 +73,7 @@ type SectionKey =
   | "work-task-overdue"
   | "variation-order-limit"
   | "procurement-limit"
+  | "quote-margin-threshold"
   | "security"
   | "contracts"
   | "design-files"
@@ -98,6 +101,7 @@ const sections: { key: SectionKey; labelKey: string; icon: LucideIcon }[] = [
   { key: "work-task-overdue", labelKey: "myWork.overdue.title", icon: BellRing },
   { key: "variation-order-limit", labelKey: "variationOrders.limitTitle", icon: Scale },
   { key: "procurement-limit", labelKey: "procurement.limit.title", icon: Scale },
+  { key: "quote-margin-threshold", labelKey: "quotes.marginThreshold.title", icon: Percent },
   // Its only switch turns the emailed reset code off, which the server allows in Development only.
   ...(import.meta.env.DEV
     ? [{ key: "security" as const, labelKey: "settings.tab.security", icon: ShieldCheck }]
@@ -1004,6 +1008,7 @@ const SettingsCenter = () => {
               <WorkTaskOverdueReminder />
               <VariationOrderLimit />
               <ProcurementApprovalLimit />
+              <QuoteMarginThreshold />
               {import.meta.env.DEV && <SecurityTab />}
               <UploadLimitTab
                 sectionKey="contracts"

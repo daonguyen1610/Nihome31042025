@@ -40,6 +40,12 @@ public class SiteSettings
     /// </summary>
     public decimal? ProcurementApprovalLimit { get; set; }
 
+    /// <summary>
+    /// Lowest expected margin (percent) a quote may have to be sent for approval. Set by ADMIN;
+    /// null means no minimum.
+    /// </summary>
+    public decimal? QuoteMinMarginPercent { get; set; }
+
     public const int MinMyWorkDueSoonDays = 1;
     public const int MaxMyWorkDueSoonDays = 90;
 

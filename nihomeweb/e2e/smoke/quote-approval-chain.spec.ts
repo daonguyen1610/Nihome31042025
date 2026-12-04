@@ -89,6 +89,8 @@ async function createSalesQuote(
     data: {
       opportunityId: created.opportunityId,
       method: "Boq",
+      type: "Construction",
+      expectedCost: 0,
       packageDescription: "Nhà xưởng thép Tân Uyên",
       projectBoqRevisionId: boq.id,
       vatPercent: 8,

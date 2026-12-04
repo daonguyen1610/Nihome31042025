@@ -160,6 +160,7 @@ const contractFormPath = (opportunity: OpportunityResponse, quote?: QuoteListIte
   if (opportunity.sourceContractId)
     params.set("sourceContractId", String(opportunity.sourceContractId));
   if (quote && quote.grandTotal > 0) params.set("value", String(quote.grandTotal));
+  if (quote?.type) params.set("quoteType", quote.type);
   return `/admin/contracts?${params.toString()}`;
 };
 

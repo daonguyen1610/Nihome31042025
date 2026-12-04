@@ -740,6 +740,130 @@ public class QuoteServiceTests : IDisposable
             _sut.SubmitAsync(quote.Id, new(), user.Id, true, true));
     }
 
+    // ---------------- Quote type, expected cost and margin (M-02) ----------------
+
+    [Theory]
+    [InlineData(1_000_000_000, 10, 720_000_000, 20.0)]
+    [InlineData(1_000_000_000, 0, 1_100_000_000, -10.0)]
+    public void ExpectedMarginPercent_IsPriceAfterDiscountMinusCostOverPrice(
+        decimal subtotal, decimal discount, decimal cost, decimal expected)
+    {
+        Assert.Equal(expected, QuoteService.ExpectedMarginPercent(subtotal, discount, cost));
+    }
+
+    [Fact]
+    public void ExpectedMarginPercent_IsNullWithoutCostOrWithZeroPrice()
+    {
+        Assert.Null(QuoteService.ExpectedMarginPercent(1_000_000_000m, 0m, null));
+        Assert.Null(QuoteService.ExpectedMarginPercent(0m, 0m, 100m));
+    }
+
+    private async Task<(ApplicationUser User, QuoteResponse Quote)> CreateMarginQuoteAsync()
+    {
+        var (user, opp) = await SeedOpportunityAsync();
+        var request = NewUnitCostRequest(opp.Id);
+        request.DiscountPercent = 10m;
+        request.ExpectedCost = 720_000_000m;
+        return (user, await _sut.CreateAsync(request, user.Id, canManage: true));
+    }
+
+    [Fact]
+    public async Task Create_ReportsTypeCostAndMargin()
+    {
+        var (_, quote) = await CreateMarginQuoteAsync();
+
+        Assert.Equal("Construction", quote.Type);
+        Assert.Equal(720_000_000m, quote.ExpectedCost);
+        Assert.Equal(20.0m, quote.ExpectedMarginPercent);
+    }
+
+    [Fact]
+    public async Task Submit_MarginBelowThreshold_IsBlockedWithBothNumbers_AndPassesOnceCleared()
+    {
+        var (user, quote) = await CreateMarginQuoteAsync();
+        _db.SiteSettings.Add(new SiteSettings { QuoteMinMarginPercent = 25m });
+        await _db.SaveChangesAsync();
+
+        var error = await Assert.ThrowsAsync<QuoteOperationException>(() =>
+            _sut.SubmitAsync(quote.Id, new(), user.Id, true, true));
+
+        Assert.Equal("QUOTE_MARGIN_BELOW_THRESHOLD", error.Code);
+        Assert.Contains("20,0", error.Message);
+        Assert.Contains("25", error.Message);
+        Assert.Equal(QuoteStatus.Draft, (await _db.Quotes.SingleAsync(q => q.Id == quote.Id)).Status);
+
+        (await _db.SiteSettings.SingleAsync()).QuoteMinMarginPercent = null;
+        await _db.SaveChangesAsync();
+
+        var submitted = await _sut.SubmitAsync(quote.Id, new(), user.Id, true, true);
+        Assert.Equal("PendingApproval", submitted!.Status);
+    }
+
+    [Fact]
+    public async Task Submit_WithoutTypeOrExpectedCost_IsBlocked()
+    {
+        var (user, opp) = await SeedOpportunityAsync();
+        var request = NewUnitCostRequest(opp.Id);
+        request.Type = null;
+        var withoutType = await _sut.CreateAsync(request, user.Id, canManage: true);
+        request.Type = ContractType.Design;
+        request.ExpectedCost = null;
+        var withoutCost = await _sut.CreateAsync(request, user.Id, canManage: true);
+
+        await Assert.ThrowsAsync<QuoteOperationException>(() => _sut.SubmitAsync(withoutType.Id, new(), user.Id, true, true));
+        await Assert.ThrowsAsync<QuoteOperationException>(() => _sut.SubmitAsync(withoutCost.Id, new(), user.Id, true, true));
+    }
+
+    [Fact]
+    public async Task Create_RejectsATypeOutsideDesignConstructionAndDesignAndBuild()
+    {
+        var (user, opp) = await SeedOpportunityAsync();
+        var request = NewUnitCostRequest(opp.Id);
+        request.Type = ContractType.Supply;
+
+        await Assert.ThrowsAsync<QuoteOperationException>(() => _sut.CreateAsync(request, user.Id, canManage: true));
+    }
+
+    [Fact]
+    public async Task Update_ChangingTheCostOfAnApprovedQuote_SpawnsADraftVersionThatKeepsTheOldCost()
+    {
+        var (user, quote) = await SeedApprovedReadyQuoteAsync();
+        quote.Type = ContractType.Construction;
+        quote.ExpectedCost = 500_000_000m;
+        quote.Status = QuoteStatus.Approved;
+        await _db.SaveChangesAsync();
+
+        var updated = await _sut.UpdateAsync(quote.Id, new UpdateQuoteRequest
+        {
+            AreaSqm = quote.AreaSqm,
+            UnitPricePerSqm = quote.UnitPricePerSqm,
+            DiscountPercent = quote.DiscountPercent,
+            VatPercent = quote.VatPercent,
+            ExpectedCost = 600_000_000m,
+        }, user.Id, canManage: true, canSeeAll: true);
+
+        Assert.Equal(2, updated!.Version);
+        Assert.Equal("Draft", updated.Status);
+        Assert.Equal(600_000_000m, updated.ExpectedCost);
+        var versions = await _sut.GetVersionsAsync(quote.Id, user.Id, canSeeAll: true);
+        Assert.Equal(500_000_000m, versions!.Versions.Single(v => v.Version == 1).ExpectedCost);
+        Assert.Equal("Construction", versions.Versions.Single(v => v.Version == 1).Type);
+    }
+
+    [Fact]
+    public async Task EmailPreview_DoesNotShowTheExpectedCostOrMargin()
+    {
+        var (user, quote) = await CreateMarginQuoteAsync();
+        await _sut.SubmitAsync(quote.Id, new(), user.Id, true, true);
+        await _sut.ApproveAsync(quote.Id, new(), user.Id + 1, canApprove: true);
+
+        var preview = (await _sut.GetEmailPreviewAsync(quote.Id, user.Id, true, true))!;
+
+        Assert.DoesNotContain("720.000.000", preview.Body);
+        Assert.DoesNotContain("720000000", preview.Body);
+        Assert.DoesNotContain("20,0", preview.Body);
+    }
+
     // Regression: Submit for a BOQ quote must load Items in the transition
     // guard, otherwise the "BOQ needs ≥ 1 item" check triggers false-positive.
     [Fact]
@@ -751,6 +875,8 @@ public class QuoteServiceTests : IDisposable
         {
             OpportunityId = opp.Id,
             Method = QuoteMethod.Boq,
+            Type = ContractType.Construction,
+            ExpectedCost = 0m,
             ProjectBoqRevisionId = boq.Id,
             DiscountPercent = 0m,
             VatPercent = 10m,
@@ -1696,6 +1822,8 @@ public class QuoteServiceTests : IDisposable
     {
         OpportunityId = oppId,
         Method = QuoteMethod.UnitCost,
+        Type = ContractType.Construction,
+        ExpectedCost = 0m,
         AreaSqm = 100m,
         UnitPricePerSqm = 10_000_000m,
         MaterialRateCatalogId = _rateCatalogId,
@@ -2005,6 +2133,8 @@ public class QuoteServiceTests : IDisposable
         {
             OpportunityId = opp.Id,
             Method = QuoteMethod.Boq,
+            Type = ContractType.Construction,
+            ExpectedCost = 0m,
             ProjectBoqRevisionId = boq.Id,
             DiscountPercent = 0m,
             VatPercent = 8m,
@@ -2052,6 +2182,8 @@ public class QuoteServiceTests : IDisposable
         {
             OpportunityId = opp.Id,
             Method = QuoteMethod.UnitCost,
+            Type = ContractType.Construction,
+            ExpectedCost = 0m,
             AreaSqm = 100m,
             UnitPricePerSqm = 10_000_000m,
             MaterialRateCatalogId = _rateCatalogId,

@@ -627,6 +627,9 @@ test.describe("MoM §5 pre-contract department controls", () => {
     await expect(page.getByRole("button", { name: /Thêm dòng|Nhập nhiều dòng/i })).toHaveCount(0);
     await boqSource.getByTestId("quote-project-boq-apply").click();
     await expect(page.getByTestId("quote-boq-lines")).toContainText("chép từ BOQ dự án");
+    // Sending for approval needs a type; choosing the offer already filled the expected cost.
+    await page.getByTestId("quote-type").click();
+    await page.getByRole("option", { name: "Thi công", exact: true }).click();
     await shot("s5-05-bao-gia-chon-gia-dau-vao.png");
     await page.getByRole("button", { name: "Lưu thay đổi" }).first().click();
     await expect
