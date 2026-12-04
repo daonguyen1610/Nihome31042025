@@ -82,7 +82,7 @@ The Module 4 contract in `docs/application_developer.md` is mandatory for constr
 - Only released IFC revisions show as construction instructions. Suppliers, Downstream contracts, payment milestones, VOs and KPI ownership stay in Modules 5, 6 and 8; Module 4 refers to them by stable ID and copies no master data.
 - Quality records sync to `04_Thi_cong_Nghiem_thu` through the existing durable document workflow. The database metadata, state, permissions, versions and audit history are authoritative. A Drive failure is visible and retryable.
 - BCH screens are mobile-first for weak connections, with safe retry and offline behavior. CM screens are desktop-first for comparison, exception review and portfolio monitoring. Test duplicate submits and reconnect conflicts.
-- Get a product decision before building the open details: variance period and formula, baseline unlock authority, approval matrix, mandatory QA/QC checklist and payment dossier contents.
+- Get a product decision before building the open details: variance period and formula, who may reopen a locked baseline, approval matrix, mandatory QA/QC checklist and payment dossier contents.
 
 ## Engineering standards
 
