@@ -62,7 +62,13 @@ export function ListTabs<T extends string>({
   onChange: (next: T) => void;
 }) {
   return (
-    <div className="flex gap-1 overflow-x-auto border-b" role="group" aria-label={label}>
+    // The bottom rule is an inset shadow so the active underline can sit on it without
+    // spilling out of the row, which would add a vertical scrollbar.
+    <div
+      className="flex gap-1 overflow-x-auto shadow-[inset_0_-1px_0_hsl(var(--border))]"
+      role="group"
+      aria-label={label}
+    >
       {tabs.map((tab) => {
         const active = tab.value === value;
         return (
@@ -72,7 +78,7 @@ export function ListTabs<T extends string>({
             aria-pressed={active}
             onClick={() => onChange(tab.value)}
             className={cn(
-              "-mb-px flex shrink-0 items-center gap-2 whitespace-nowrap border-b-2 px-3 py-2.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring pointer-coarse:min-h-11",
+              "flex shrink-0 items-center gap-2 whitespace-nowrap border-b-2 px-3 py-2.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring pointer-coarse:min-h-11",
               active
                 ? "border-primary text-primary"
                 : "border-transparent text-muted-foreground hover:text-foreground",

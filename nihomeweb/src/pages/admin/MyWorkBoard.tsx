@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { AlertCircle, Loader2, MoveHorizontal } from "lucide-react";
+import { Loader2, MoveHorizontal } from "lucide-react";
+import { InlineWarning } from "@/components/PageState";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -69,11 +70,14 @@ function sendMove(item: MyWorkItem, target: Column) {
 export default function MyWorkBoard({
   items,
   loading,
+  locked: frozen,
   onChanged,
 }: {
   items: MyWorkItem[];
-  /** The period is reloading: the cards may belong to the previous one, so nothing moves. */
+  /** The period is reloading. */
   loading: boolean;
+  /** The cards may be out of date (reloading, or the reload failed), so nothing moves. */
+  locked: boolean;
   /** Called after a move, and after a refused one so the cards show the current state. */
   onChanged: () => void;
 }) {
@@ -83,7 +87,7 @@ export default function MyWorkBoard({
   const [moved, setMoved] = useState<string | null>(null);
   const [dragged, setDragged] = useState<MyWorkItem | null>(null);
   const columnName = (column: Column) => t(`myWork.board.column.${column}`);
-  const locked = busy || loading;
+  const locked = busy || frozen;
 
   const move = async (item: MyWorkItem, target: Column) => {
     if (locked || !targetsOf(item).includes(target)) return;
@@ -104,15 +108,7 @@ export default function MyWorkBoard({
   return (
     <div className="space-y-3">
       <p className="max-w-[75ch] text-sm text-muted-foreground">{t("myWork.board.hint")}</p>
-      {error && (
-        <p
-          role="alert"
-          className="flex items-start gap-2 rounded-lg bg-danger-soft px-4 py-3 text-sm text-danger-strong"
-        >
-          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-          {error}
-        </p>
-      )}
+      {error && <InlineWarning message={error} />}
       {loading && (
         <p className="flex items-center gap-2 text-sm text-muted-foreground">
           <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
@@ -124,7 +120,7 @@ export default function MyWorkBoard({
       </p>
       <div
         aria-busy={loading}
-        className={cn("grid gap-3 md:grid-cols-2 xl:grid-cols-4", loading && "opacity-60")}
+        className={cn("grid gap-3 md:grid-cols-2 xl:grid-cols-4", frozen && "opacity-60")}
       >
         {COLUMNS.map((column) => {
           const cards = items.filter((item) => columnOf(item) === column);
@@ -132,7 +128,7 @@ export default function MyWorkBoard({
             <section
               key={column}
               aria-labelledby={`my-work-board-${column}`}
-              className="min-h-32 rounded-lg border bg-muted/60 p-3"
+              className="min-h-32 rounded-lg bg-muted/70 p-3"
               onDragOver={(event) => {
                 if (dragged && targetsOf(dragged).includes(column)) event.preventDefault();
               }}
