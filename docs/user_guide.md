@@ -1057,6 +1057,8 @@ Mở **Cung ứng → RFQ & so sánh giá**. Từ **Cung ứng → Hợp đồng
 3. Khi đánh giá, Cung ứng ghi điểm thương mại và bằng chứng. Bảng so sánh kết hợp giá, thời gian giao và trọng số đánh giá nhà cung cấp. Điểm chỉ để tham khảo; chọn bên điểm thấp hơn phải ghi lý do.
 4. BGĐ hoặc vai trò được giao quyền trao thầu phân bổ từng dòng và khối lượng cho một hay nhiều nhà cung cấp. Khối lượng cung cấp vật tư phải tham chiếu yêu cầu vật tư đã duyệt; thầu phụ thì không. Hệ thống chặn phân bổ thiếu hoặc vượt nhu cầu, rồi tạo một hợp đồng đầu vào Nháp cho mỗi nhà cung cấp được chọn. Giá trị và dòng đã trao được khóa; ký, kho, phải trả đi theo luồng riêng.
 
+**RFQ cho gói thầu.** Khi chọn **Gói thầu nguồn**, danh sách BOQ có thêm BOQ dự thầu mới nhất đã duyệt, ghi "(dự thầu)". Bỏ chọn gói thầu thì BOQ dự thầu đang chọn bị xóa. RFQ gắn gói thầu lưu, phát hành, nhận báo giá và so sánh được trên BOQ này. Trao thầu bị chặn, nút tắt kèm lý do, cho đến khi BOQ thành BOQ hợp đồng (**Đã duyệt**). RFQ không gắn gói thầu vẫn chỉ dùng BOQ hợp đồng.
+
 Ô tải tệp hiện giới hạn số tệp và dung lượng; tệp lỗi giữ lại để **Thử lại** hoặc bỏ, tệp đã tải không tải lại. Quy tắc chi tiết: [RFQ and Supplier Comparison](application_developer.md#718-rfq-and-supplier-comparison).
 
 #### 3.5.3 BOQ dự án
