@@ -481,7 +481,8 @@ Theo dõi giá trị dự kiến (VND), xác suất và giai đoạn. Có màn h
 - Cơ hội mới luôn bắt đầu ở **Tiếp cận** và đi lần lượt; không nhảy cóc, không lùi.
 - **Thua** chọn được từ bất kỳ giai đoạn đang mở, bắt buộc lý do và ghi chú.
 - **Ký hợp đồng** cần một hợp đồng liên kết có ngày ký và không ở trạng thái Nháp hoặc Đã hủy. Nếu bị chặn, kiểm tra hợp đồng, nhờ người phụ trách hợp đồng xem lại rồi thử lại.
-- Hợp đồng đủ điều kiện cuối cùng của một Cơ hội đã ký không được hủy, gỡ liên kết hay xóa, trừ khi còn hợp đồng đủ điều kiện khác.
+- Hợp đồng đủ điều kiện cuối cùng của một Cơ hội đã ký không được hủy, gỡ liên kết hay xóa, trừ khi còn hợp đồng đủ điều kiện khác. Quy tắc này có hiệu lực ngay khi hợp đồng bán ra được đánh dấu Đã ký, vì lúc đó Cơ hội tự sang Ký hợp đồng (xem [3.1.7](#317-hợp-đồng)).
+- Cơ hội đang Thua không đổi khi hợp đồng liên kết được ký. Trang hợp đồng hiện cảnh báo để người phụ trách kiểm tra.
 - Dữ liệu cũ đã được chuyển một lần khi triển khai: Won có hợp đồng giữ Ký hợp đồng, Won không có hợp đồng thành Thương thảo, Lost được bổ sung lý do.
 
 Trang chi tiết liệt kê các hợp đồng liên kết (với người có quyền xem); bấm số hợp đồng để mở, tải bản scan đã ký hoặc đổi trạng thái.
@@ -636,6 +637,14 @@ Ghi khảo sát gắn với Cơ hội hoặc Dự án: chụp ảnh, quay video 
 | Đã quyết toán | **Ghi nhận quyết toán** | Từ Đang thực hiện. Đã tải **Biên bản quyết toán (HD-04)** ở tab **Tài liệu**; nhập ngày (từ ngày ký tới hôm nay) và giá trị quyết toán đã được BGĐ duyệt. Đợt thu quyết toán vẫn theo dõi tiếp |
 | Đã thanh lý | **Ghi nhận thanh lý** | Từ Đã quyết toán. Đã tải **Biên bản thanh lý (HD-05)**; mọi đợt thanh toán đã Đã thanh toán; ngày không trước ngày quyết toán. Trạng thái cuối: không sửa, không huỷ được |
 | Đã huỷ | **Huỷ hợp đồng** | — |
+
+**Khi hợp đồng bán ra được ký.** **Đánh dấu Đã ký** mở hộp xác nhận liệt kê các bản ghi sẽ đổi. Sau khi xác nhận, các thay đổi sau lưu cùng lúc với hợp đồng; một bước lỗi thì hợp đồng cũng chưa chuyển trạng thái:
+
+- **Cơ hội liên kết, đang mở** (cùng khách hàng): chuyển sang **Ký hợp đồng** từ bất kỳ giai đoạn nào, xác suất 100%, **Chốt lúc** là ngày ký của hợp đồng, có dòng trong lịch sử cơ hội và người phụ trách được báo. Cơ hội đã ở Ký hợp đồng giữ nguyên; nếu chưa có báo giá thắng thì gắn báo giá của hợp đồng. Cơ hội Thua giữ nguyên.
+- **Báo giá của hợp đồng**: thành báo giá thắng của cơ hội và chuyển sang **Khách đã duyệt**, không sửa được nữa.
+- **Khách hàng** Tiềm năng hoặc Đang giao dịch: chuyển sang **Đã ký**. Khách đang Ngưng giữ nguyên.
+
+Hợp đồng không có Cơ hội hoặc báo giá vẫn ký được, chỉ khách hàng đổi trạng thái. Ký hợp đồng thứ hai của cùng Cơ hội không đổi ngày chốt và báo giá thắng. Hợp đồng mua vào không đổi dữ liệu CRM. Vì Cơ hội đã ở Ký hợp đồng ngay khi ký, hệ thống không cho hủy hợp đồng hợp lệ cuối cùng của Cơ hội đó ([3.1.3](#313-cơ-hội)); hộp xác nhận nói rõ điều này. Hợp đồng tạo từ Cơ hội lấy người phụ trách của Cơ hội; người có quyền đổi người phụ trách vẫn chọn người khác được.
 
 **Xem xét nội bộ.** Hợp đồng bán ra phải qua xem xét và được duyệt trước khi ký, theo ma trận phê duyệt của NICON (Lập: Kinh doanh; Kiểm tra: Pháp lý + Kế toán; Phê duyệt: Trưởng bộ phận Kinh doanh → Giám đốc). Hợp đồng bán ra ở Bản nháp không có nút **Đánh dấu Đã ký**. Luồng **Ký hợp đồng** tạo sẵn gồm Pháp chế và Kế toán (cùng bước 1) → Trưởng bộ phận Kinh doanh → Ban Giám đốc. Ở bước 1, người gửi chọn một người Pháp chế và một người Kế toán; Pháp chế duyệt trước, rồi Kế toán, và hợp đồng chỉ sang Trưởng bộ phận Kinh doanh khi cả hai đã duyệt. Một trong hai trả lại (kèm lý do) thì hợp đồng về Nháp như các bước khác. Quản trị viên thêm hay bỏ vai trò cùng duyệt của một bước bằng nút **Thêm vai trò cùng duyệt** trong **Cấu hình → Luồng duyệt**. Luồng duyệt báo giá và luồng chuyển bước gói thầu chọn một người cho mỗi bước nên không có nút này. Hợp đồng mua vào vẫn ký được từ Bản nháp; bước duyệt của chúng theo hạn mức (TBP Cung ứng, rồi PM hoặc BGĐ) thuộc việc N-06, chưa làm. Khung **Quy trình hợp đồng** trên trang chi tiết hiện các bước Nháp → Đang xem xét → Đã duyệt → Đã ký → Đang thực hiện → Đã quyết toán → Đã thanh lý và việc cần làm tiếp. Bấm **Gửi xem xét**, tag người review nội bộ (không bắt buộc, xem xét trước và lần lượt) và chọn người duyệt cho từng bước của luồng **Ký hợp đồng** trong **Cấu hình → Luồng duyệt** (bước chỉ có một người đủ điều kiện được chọn sẵn). Mỗi người chỉ ở một bước; người gửi và người phụ trách hợp đồng không duyệt. Người đến lượt nhận thông báo, mở hợp đồng và bấm **Duyệt bước này** (hợp đồng tự chuyển sang người kế tiếp, bước cuối thì sang **Đã duyệt** và báo người gửi) hoặc **Trả lại** kèm lý do bắt buộc (hợp đồng về Nháp, người gửi nhận lý do). Người khác bấm trước lượt bị từ chối. Người gửi có thể **Chuyển về Nháp để sửa** bất cứ lúc nào; khi đó chuỗi xem xét bị hủy.
 

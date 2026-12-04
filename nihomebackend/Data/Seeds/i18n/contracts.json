@@ -1104,6 +1104,22 @@
     "ja": "契約をキャンセル"
   },
   {
+    "key": "contracts.detail.transition.signConfirm",
+    "category": "contracts",
+    "vi": "Khi đánh dấu Đã ký, các bản ghi CRM đổi theo trong cùng một lần lưu:\n- Cơ hội liên kết đang mở: chuyển sang Ký hợp đồng, xác suất 100%, ngày chốt là ngày ký.\n- Báo giá của hợp đồng: thành báo giá thắng, chuyển sang Khách đã duyệt và không sửa được nữa.\n- Khách hàng Tiềm năng hoặc Đang giao dịch: chuyển sang Đã ký.\nSau bước này, hệ thống không cho hủy hợp đồng hợp lệ cuối cùng của cơ hội đã ký.",
+    "en": "Marking the contract Signed changes these CRM records in the same save:\n- The linked opportunity, if open: moves to Contract signed, 100% probability, close date set to the signed date.\n- The contract quote: becomes the winning quote, moves to Customer approved and can no longer be edited.\n- The customer, if Prospect or In progress: moves to Signed.\nAfter this step, the system does not let you cancel the last valid contract of a signed opportunity.",
+    "zh": "将合同标记为已签署时，以下 CRM 记录会在同一次保存中一并更新：\n- 已关联且进行中的商机：转为合同已签署，赢单概率 100%，成交日期设为签署日期。\n- 合同的报价：成为中标报价，转为客户已批准，且不能再编辑。\n- 客户（潜在或洽谈中）：转为已签约。\n此后，系统不允许取消已签署商机的最后一份有效合同。",
+    "ja": "契約を署名済にすると、次のCRMレコードが同じ保存で更新されます。\n- 紐づく商談（進行中の場合）：契約締結に移り、受注確度は100%、成約日は署名日になります。\n- 契約の見積：受注見積となり、顧客承認済に移り、編集できなくなります。\n- 顧客（見込みまたは取引中の場合）：署名済に移ります。\nこの後は、署名済の商談で最後の有効な契約をキャンセルできません。"
+  },
+  {
+    "key": "contracts.detail.lostOpportunityWarning",
+    "category": "contracts",
+    "vi": "Cơ hội liên kết đang ở trạng thái Thua và không đổi khi ký hợp đồng. Người phụ trách cần kiểm tra lại cơ hội này.",
+    "en": "The linked opportunity is Lost and does not change when the contract is signed. The owner should review this opportunity.",
+    "zh": "已关联的商机为失败状态，签署合同后不会改变。负责人需要复核该商机。",
+    "ja": "紐づく商談は失注のままで、契約を署名済にしても変わりません。担当者はこの商談を確認してください。"
+  },
+  {
     "key": "contracts.detail.transition.needScan",
     "category": "contracts",
     "vi": "Cần đính kèm bản scan hợp đồng đã ký ở tab Tài liệu trước khi chuyển.",

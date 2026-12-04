@@ -41,8 +41,8 @@ public sealed class CrmBusinessPipelineTests(NihomeWebApplicationFactory factory
         contract = await WriteAsync(HttpMethod.Post, $"/api/contracts/{Id(contract)}/transition",
             new { newStatus = "Signed", rowVersion = await ApproveContractReviewAsync(Id(contract)) });
         contract.GetProperty("status").GetString().Should().Be("Signed");
-        opportunity = await WriteAsync(HttpMethod.Patch, opportunityPath + "/stage",
-            new { targetStage = "Won", rowVersion = Version(opportunity) });
+        // Signing the contract already moved the opportunity to Won (M-04).
+        opportunity = await ReadAsync(opportunityPath);
         opportunity.GetProperty("wonQuoteId").ValueKind.Should().Be(JsonValueKind.Null);
         opportunity.GetProperty("stage").GetString().Should().Be("Won");
     }

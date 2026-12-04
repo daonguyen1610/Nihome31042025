@@ -343,6 +343,15 @@ const ContractDetail = ({ mode = "all" }: ContractDetailProps) => {
       ) {
         return;
       }
+      if (
+        next === "Signed" &&
+        contract.direction === "Upstream" &&
+        !(await confirmAction(t("contracts.detail.transition.signConfirm"), {
+          destructive: false,
+        }))
+      ) {
+        return;
+      }
       setTransitionBusy(next);
       try {
         await adminApi.transitionContract(contract.id, next, contract.rowVersion);

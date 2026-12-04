@@ -1,10 +1,12 @@
 using System.Data;
 using Microsoft.EntityFrameworkCore;
+using NihomeBackend.Constants;
 using NihomeBackend.Data;
 using NihomeBackend.Models;
 using NihomeBackend.Models.DTOs.Requests;
 using NihomeBackend.Models.DTOs.Responses;
 using NihomeBackend.Models.Rbac;
+using NihomeBackend.Services.Audit;
 
 namespace NihomeBackend.Services;
 
@@ -23,7 +25,8 @@ public class ContractService(
     IOpportunityClosureInvariantService closureInvariant,
     IWebHostEnvironment? env = null, IPermissionService? permissions = null,
     IProjectAccessService? projectAccess = null,
-    IRequestLanguage? requestLanguage = null) : IContractService
+    IRequestLanguage? requestLanguage = null,
+    INotificationService? notifications = null, IAuditLogger? audit = null) : IContractService
 {
     private const int MaxPageSize = 100;
     private const string SignedScanRequiredCode = "CONTRACT_SIGNED_SCAN_REQUIRED";
@@ -354,6 +357,7 @@ public class ContractService(
                 VendorCode = c.Vendor != null ? c.Vendor.VendorCode : null,
                 VendorName = c.Vendor != null ? c.Vendor.CompanyName : null,
                 OpportunityTitle = c.Opportunity != null ? c.Opportunity.Name : null,
+                OpportunityStage = c.Opportunity != null ? (OpportunityStage?)c.Opportunity.Stage : null,
                 SourceTender = db.Tenders
                     .Where(tender => c.Opportunity != null &&
                         tender.Status == TenderStatus.Won &&
@@ -427,6 +431,7 @@ public class ContractService(
             sourceTenderId: row.SourceTender?.Id,
             sourceTenderCode: row.SourceTender?.Code,
             sourceTenderName: row.SourceTender?.Name);
+        response.OpportunityStage = row.OpportunityStage;
         // The contract reads the project's site details rather than keeping copies (feedback row 25),
         // for callers who may open that project. Every contract response is built here, so the
         // rule holds for reads and for the result of each change alike.
@@ -568,9 +573,14 @@ public class ContractService(
         {
             throw new ContractValidationException("Khách hàng này thuộc phạm vi phụ trách của nhân viên khác; bạn không thể lập hoặc chuyển hợp đồng sang khách hàng đó.");
         }
+        // Sales of a contract made from an opportunity is the opportunity's owner (M-04).
+        var opportunityOwnerUserId = req.OpportunityId.HasValue
+            ? await db.Opportunities.AsNoTracking().Where(o => o.Id == req.OpportunityId.Value)
+                .Select(o => o.OwnerUserId).FirstOrDefaultAsync(ct)
+            : null;
         var ownerUserId = canReassignOwner && req.OwnerUserId.HasValue
             ? req.OwnerUserId.Value
-            : customerOwnerUserId ?? callerUserId;
+            : opportunityOwnerUserId ?? customerOwnerUserId ?? callerUserId;
 
         var entity = new Contract
         {
@@ -1171,6 +1181,11 @@ public class ContractService(
         await closureInvariant.EnsureContractMutationPreservesWonAsync(
             entity, entity.OpportunityId, entity.CustomerId, newStatus, entity.SignedDate, deleting: false, ct: ct);
 
+        // Signing a sale contract moves the opportunity, quote and customer in the same save.
+        var wonOpportunity = newStatus == ContractStatus.Signed && entity.Direction == ContractDirection.Upstream
+            ? await ApplySignedSaleAsync(entity, callerUserId, ct)
+            : null;
+
         if (newStatus == ContractStatus.Draft) ContractReviewService.ClearReview(entity);
         entity.Status = newStatus;
         entity.UpdatedAt = DateTime.UtcNow;
@@ -1178,8 +1193,122 @@ public class ContractService(
         await CrmConcurrency.SaveChangesAsync(db, ct);
         if (transaction is not null) await transaction.CommitAsync(ct);
         logger.LogInformation("Transitioned contract {Id} to {Status}", entity.Id, newStatus);
+        if (wonOpportunity is not null) await AnnounceWonOpportunityAsync(wonOpportunity, ct);
 
         return await GetAsync(entity.Id, callerUserId, canSeeAll: true, ct);
+    }
+
+    /// <summary>
+    /// QT-03 step 4 (M-04): signing a sale contract wins its opportunity, locks the winning quote and
+    /// makes the customer a signed customer. Edits tracked entities only; the caller's single save
+    /// commits them with the contract. Returns the opportunity when this call moved it to Won.
+    /// </summary>
+    private async Task<Opportunity?> ApplySignedSaleAsync(Contract entity, int callerUserId, CancellationToken ct)
+    {
+        var now = DateTime.UtcNow;
+        Opportunity? won = null;
+        if (entity.OpportunityId.HasValue)
+        {
+            var opportunity = await db.Opportunities.FirstOrDefaultAsync(o => o.Id == entity.OpportunityId.Value, ct);
+            // Same customer match as HasQualifyingContractAsync; a Lost opportunity stays Lost.
+            if (opportunity is not null && opportunity.CustomerId == entity.CustomerId)
+            {
+                if (opportunity.Stage == OpportunityStage.Won)
+                {
+                    opportunity.WonQuoteId ??= entity.QuoteId;
+                }
+                else if (opportunity.Stage != OpportunityStage.Lost)
+                {
+                    var from = opportunity.Stage;
+                    opportunity.Stage = OpportunityStage.Won;
+                    opportunity.WinProbability = 100;
+                    opportunity.ClosedAt = entity.SignedDate;
+                    opportunity.WonQuoteId ??= entity.QuoteId;
+                    opportunity.LostReasonCode = null;
+                    opportunity.LostNote = null;
+                    opportunity.UpdatedAt = now;
+                    opportunity.UpdatedByUserId = callerUserId;
+                    db.OpportunityActivities.Add(new OpportunityActivity
+                    {
+                        OpportunityId = opportunity.Id,
+                        Type = OpportunityActivityType.StageChange,
+                        OccurredAt = now,
+                        Content = $"Stage {from} → Won · contract={entity.ContractNumber}",
+                        CreatedByUserId = callerUserId,
+                        CreatedAt = now,
+                    });
+                    won = opportunity;
+                }
+            }
+        }
+
+        if (entity.QuoteId.HasValue)
+        {
+            var quote = await db.Quotes.FirstOrDefaultAsync(q => q.Id == entity.QuoteId.Value, ct);
+            if (quote is not null && quote.Status is QuoteStatus.Approved or QuoteStatus.SentToCustomer or QuoteStatus.Expired)
+            {
+                var previous = quote.Status;
+                quote.Status = QuoteStatus.CustomerApproved;
+                quote.ClosedAt = now;
+                quote.UpdatedAt = now;
+                quote.UpdatedByUserId = callerUserId;
+                db.QuoteApprovalLogs.Add(new QuoteApprovalLog
+                {
+                    QuoteId = quote.Id,
+                    Action = QuoteWorkflowAction.CustomerApprove,
+                    FromStatus = previous,
+                    ToStatus = QuoteStatus.CustomerApproved,
+                    ByUserId = callerUserId,
+                    Note = $"Hợp đồng {entity.ContractNumber} đã ký",
+                    CreatedAt = now,
+                });
+            }
+        }
+
+        var customer = await db.Customers.FirstOrDefaultAsync(c => c.Id == entity.CustomerId, ct);
+        if (customer?.RelationshipStatus is CustomerRelationshipStatus.Prospect or CustomerRelationshipStatus.InProgress)
+        {
+            customer.RelationshipStatus = CustomerRelationshipStatus.Signed;
+            customer.UpdatedAt = now;
+        }
+        return won;
+    }
+
+    /// <summary>History entry and owner notice for the stage change, like OpportunityService.ChangeStageAsync.</summary>
+    private async Task AnnounceWonOpportunityAsync(Opportunity opportunity, CancellationToken ct)
+    {
+        audit?.Log(new AuditEvent
+        {
+            Action = "opportunity.stage-change",
+            ResourceType = EntityTypes.Opportunity,
+            ResourceId = opportunity.Id.ToString(),
+            Message = $"Opportunity #{opportunity.Id} stage → Won (contract signed).",
+            NewValue = new { Stage = OpportunityStage.Won },
+        });
+        if (notifications is null || !opportunity.OwnerUserId.HasValue) return;
+        try
+        {
+            var customerName = await db.Customers.AsNoTracking()
+                .Where(c => c.Id == opportunity.CustomerId)
+                .Select(c => c.Name)
+                .FirstOrDefaultAsync(ct) ?? string.Empty;
+            await notifications.NotifyFromTemplateAsync(
+                opportunity.OwnerUserId.Value,
+                "opportunity.stage-changed",
+                new Dictionary<string, string>
+                {
+                    ["opportunityName"] = opportunity.Name,
+                    ["customerName"] = customerName,
+                    ["stage"] = NotificationService.Label($"opportunities.stage.{OpportunityStage.Won}"),
+                },
+                refEntityType: EntityTypes.Opportunity,
+                refEntityId: opportunity.Id,
+                linkUrl: $"/admin/opportunities/{opportunity.Id}");
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "Opportunity {OpportunityId} stage change notification failed.", opportunity.Id);
+        }
     }
 
     public async Task<ContractResponse?> UpdateMilestoneStatusAsync(
