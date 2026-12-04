@@ -20,4 +20,4 @@ docs
 TestResults
 **/TestResults
 .codex
-.agents
+.claude

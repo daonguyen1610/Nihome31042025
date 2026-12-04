@@ -1,0 +1,263 @@
+# Module Specification: Nền tảng dùng chung
+
+**Module**: 010-platform (module spec sống, không phải feature spec)
+
+**Cập nhật**: 2026-12-04
+
+**Nguồn**: `docs/user_guide.md` mục 3.9, 4 đến 13; `docs/application_developer.md` mục 2 đến 7, 15, 16
+
+**Mã hóa trạng thái**: `Implemented`, `Partial`, `Target`, `Open decision`
+
+## Phạm vi
+
+Xác thực và phiên, vai trò và phân quyền, nhóm phòng ban, luồng duyệt cấu hình được, thông báo, đa ngôn ngữ (Việt, Anh, Trung, Nhật), mẫu email, cài đặt hệ thống, tải tệp, nhật ký thao tác, xóa vĩnh viễn aggregate, website công khai và quản lý nội dung, tuyển dụng, liên hệ, dữ liệu chuẩn. Các module nghiệp vụ `001` đến `009` dùng các dịch vụ này.
+
+## Trạng thái giao hàng
+
+| Thành phần | Trạng thái | Ghi chú |
+|---|---|---|
+| Đăng nhập, OTP, quên mật khẩu (tài khoản do Quản trị viên tạo) | Implemented | Không có đăng ký tự do |
+| Vai trò hệ thống, 17 mã vai trò nghiệp vụ, `DEPT_HEAD` theo phòng | Partial | Khớp 16 vai trò PRD v2 mục 4; vai trò `USER` chưa bỏ |
+| Quản lý vai trò, ma trận quyền, xuất Excel | Implemented | |
+| Nhóm phòng ban (6 nhóm có sẵn) | Implemented | Cung ứng là nhóm riêng, Pháp lý thuộc nhóm Thi công (câu 5) |
+| Luồng duyệt cấu hình được, tối đa 3 bước | Implemented | Trình dựng kéo thả là Target |
+| Thông báo trong ứng dụng | Implemented | |
+| Đa ngôn ngữ và Dịch nội dung | Implemented | |
+| Mẫu email, xem trước, gửi duyệt có xem trước | Implemented | |
+| Cài đặt hệ thống (`site_settings`) | Implemented | |
+| Tải tệp, tải theo từng phần | Implemented | |
+| Xóa vĩnh viễn aggregate | Implemented | |
+| Nhật ký thao tác | Partial | Chưa ghi mọi lượt tải tệp |
+| Dữ liệu chuẩn | Partial | Chưa phủ mọi danh mục |
+| Website công khai và quản lý nội dung | Implemented | |
+| Tuyển dụng, liên hệ | Implemented | |
+| Ma trận duyệt thống nhất, trình dựng luồng duyệt | Target | |
+| Tìm kiếm toàn hệ thống, bộ lọc lưu sẵn, mẫu theo dự án | Target | |
+| Phạm vi quy ước mã dự án, ủy quyền phát hành điện tử, thời hạn lưu | Open decision | Q-05, mục 18 của quyết định mở |
+
+## User Scenarios & Testing
+
+### User Story 1 - Đăng nhập an toàn và phiên (Priority: P1)
+
+Nhân viên đăng nhập bằng số điện thoại hoặc email. Quản trị viên tạo tài khoản. Quên mật khẩu dùng mã OTP gửi email.
+
+**Why this priority**: mọi tính năng cần danh tính đã xác thực.
+
+**Independent Test**: đăng nhập đúng, sai 10 lần, quên mật khẩu với mã sai 5 lần, xin mã 6 lần trong một giờ, đổi mật khẩu rồi kiểm tra phiên cũ.
+
+**Acceptance Scenarios**:
+
+1. **Given** trang đăng nhập, **Then** không có đăng ký tự do. Tài khoản do SUPER_ADMIN tạo ở Người dùng.
+2. **Given** 10 lần sai mật khẩu cho một tài khoản từ cùng một mạng, **Then** khóa đăng nhập tài khoản đó từ mạng này tối đa 15 phút.
+3. **Given** mã OTP, **Then** mỗi mã nhập sai tối đa 5 lần, mỗi giờ xin tối đa 5 mã.
+4. **Given** đổi hoặc đặt lại mật khẩu, **Then** phiên trên các thiết bị không gia hạn được và hết hạn trong tối đa 7 ngày.
+5. **Given** mã truy cập 7 ngày và mã làm mới 30 ngày, **Then** phiên tự gia hạn trong thời gian đó.
+6. **Given** tắt OTP, **Then** chỉ có trên môi trường phát triển.
+
+---
+
+### User Story 2 - Vai trò và phân quyền kiểm tra ở máy chủ (Priority: P1)
+
+Quyền gắn với vai trò. Máy chủ luôn kiểm tra lại, kể cả khi giao diện ẩn nút.
+
+**Why this priority**: bảo vệ dữ liệu và quy trình theo hiến pháp Principle II.
+
+**Independent Test**: gọi API trực tiếp bằng tài khoản thiếu quyền, thiếu thành viên dự án, sai trạng thái, là người lập.
+
+**Acceptance Scenarios**:
+
+1. **Given** người dùng thiếu quyền, thiếu tư cách thành viên dự án, sai trạng thái bản ghi hoặc là người lập khi quy trình cần kiểm soát chéo, **When** gọi API, **Then** server từ chối, không dựa vào giao diện.
+2. **Given** quyền xem toàn bộ, **Then** không có nghĩa được sửa toàn bộ.
+3. **Given** quyền trên một phân hệ, **Then** không mở rộng sang phân hệ khác (xem hợp đồng không có nghĩa xem Lead nguồn).
+4. **Given** bốn quyền xem cả phân hệ (Tài chính, Pháp lý, Mua hàng, Thi công), **Then** cho xem mọi trang phân hệ nhưng không cho tạo, sửa, duyệt, phạm vi dự án giữ như quyền xem từng mục.
+5. **Given** SUPER_ADMIN, **Then** tối đa 2 người đang hoạt động, không tự đổi vai trò, tự khóa mình hay gỡ SUPER_ADMIN đang hoạt động cuối cùng. ADMIN không tạo, sửa, khóa người dùng.
+6. **Given** vai trò `DEPT_HEAD`, **When** tạo hoặc sửa tài khoản thiếu Phòng, **Then** server từ chối. Đổi phòng thì người đó phải đăng nhập lại.
+7. **Given** không ai cấp được quyền mình không có, **Then** server từ chối cấp vượt.
+8. **Given** mỗi người dùng, **Then** đúng một vai trò.
+
+---
+
+### User Story 3 - Luồng duyệt cấu hình được (Priority: P1)
+
+Quản trị viên cấu hình chuỗi duyệt tối đa 3 bước cho từng nghiệp vụ. Người gửi chọn người duyệt cho từng bước.
+
+**Why this priority**: hiến pháp Principle III, giá trị ADMIN cấu hình không đặt cứng.
+
+**Independent Test**: tạo luồng 4 bước, luồng thiếu quyền, tắt luồng, sửa luồng khi báo giá đang chờ.
+
+**Acceptance Scenarios**:
+
+1. **Given** luồng đã có 3 bước duyệt (người lập không tính là bước), **When** thêm bước, **Then** nút bị khóa và nêu lý do. Luồng cũ có hơn 3 bước chạy tiếp, nhưng khi sửa phải đưa về tối đa 3 bước.
+2. **Given** mỗi nghiệp vụ, **Then** chỉ có một luồng.
+3. **Given** luồng Duyệt báo giá, **When** vai trò ở bước không dùng hoặc thiếu quyền Xem báo giá hay Duyệt báo giá, **Then** không lưu được và hệ thống liệt kê một lần mọi bước cần sửa. Luồng đang tắt vẫn lưu được.
+4. **Given** sửa luồng, **Then** chỉ áp dụng cho lần gửi duyệt sau. Hồ sơ đang chờ giữ chuỗi lúc gửi.
+5. **Given** luồng Gói thầu, duyệt chuyển bước, **Then** mỗi bước chỉ một người duyệt.
+6. **Given** bước của `DEPT_HEAD`, **Then** chọn kèm phòng và chỉ trưởng của phòng đó duyệt.
+7. **Given** thời hạn xử lý tính bằng giờ, **Then** lưu theo giờ.
+
+---
+
+### User Story 4 - Thông báo và email có xem trước (Priority: P1)
+
+Hệ thống gửi thông báo trong ứng dụng và email. Mọi email có tiêu đề và nội dung sửa được, có xem trước nội dung thật trước khi gửi.
+
+**Why this priority**: hiến pháp (Emails) và người dùng cần biết việc đang chờ mình.
+
+**Independent Test**: sửa mẫu email, xem trước, gửi, kiểm tra nội dung đã xếp hàng không đổi, thử HTML nguy hiểm.
+
+**Acceptance Scenarios**:
+
+1. **Given** mẫu email, **Then** chỉ chấp nhận HTML cơ bản và style nội dòng an toàn. Script và thuộc tính sự kiện bị từ chối. Giá trị biến mã hóa HTML trước khi chèn.
+2. **Given** mẫu Báo giá thiếu `{{quoteLines}}` hoặc `{{grandTotal}}`, hoặc mẫu Email duyệt Báo giá thiếu mã báo giá hoặc liên kết `{{quoteUrl}}`, **Then** server từ chối.
+3. **Given** gửi duyệt, **Then** hộp xem trước hiện To, CC, tiêu đề và nội dung thật. Đổi hồ sơ, mẫu hoặc người nhận phải xem trước lại.
+4. **Given** email đã xếp hàng, **Then** giữ nguyên nội dung đã xác nhận khi mẫu đổi sau.
+5. **Given** CC, **Then** tối đa 20 địa chỉ, mỗi địa chỉ tối đa 150 ký tự, trùng thì loại.
+6. **Given** SMTP đã nhận hoặc cần kiểm tra, **Then** trạng thái hiện trên màn hình theo dõi. Hệ thống không tự gửi lại để tránh trùng.
+7. **Given** thông báo trong ứng dụng, **Then** có trung tâm thông báo, phân theo phân hệ, đánh dấu đã đọc, xóa, mở thẳng bản ghi.
+
+---
+
+### User Story 5 - Đa ngôn ngữ và nội dung dịch (Priority: P1)
+
+Mọi chuỗi giao diện có Việt, Anh, Trung, Nhật. Nội dung người dùng quản lý dịch được mà không cần sửa mã.
+
+**Why this priority**: hiến pháp Principle VI.
+
+**Independent Test**: thêm khóa dịch, nhập hàng loạt, tạo mục có `NameVi` rồi kiểm tra các ngôn ngữ còn lại, đặt lại bản dịch.
+
+**Acceptance Scenarios**:
+
+1. **Given** màn hình quản lý của một loại nội dung, **Then** chỉ nhập tên tiếng Việt. Tên Anh, Trung, Nhật sửa ở Dịch nội dung.
+2. **Given** sửa tên tiếng Việt, **Then** giữ bản dịch đã nhập và cập nhật các giá trị tạm chưa dịch.
+3. **Given** trường có cấu trúc JSON, **Then** bản dịch giữ đúng khóa, kiểu, số phần tử và thứ tự như bản tiếng Việt.
+4. **Given** quyền xem và quản lý dịch nội dung, **Then** xem để mở, quản lý để lưu hoặc đặt lại.
+5. **Given** thực thể có `NameVi`, `Name`, `NameZh`, `NameJa`, **Then** mọi đường ghi (tạo, seed, migration, tự tạo kiểu cũ) điền đủ bốn ngôn ngữ, không dựa vào dự phòng khi đọc.
+
+---
+
+### User Story 6 - Xóa vĩnh viễn có xem trước ảnh hưởng (Priority: P1)
+
+Xóa vĩnh viễn gốc nghiệp vụ là thao tác có kế hoạch: xem ảnh hưởng, gõ mã, server tính lại kế hoạch trong giao dịch.
+
+**Why this priority**: hiến pháp Principle IV, không mất hay mồ côi dữ liệu.
+
+**Independent Test**: xem ảnh hưởng, xóa với mã sai, kế hoạch cũ, bị chặn, đang có dọn tệp chờ, xóa thành công.
+
+**Acceptance Scenarios**:
+
+1. **Given** endpoint `GET .../{id}/deletion-impact`, **Then** phân loại mọi nhóm phụ thuộc, kể cả tệp và liên kết ngoài, là Xóa, Gỡ liên kết hoặc Chặn.
+2. **Given** `DELETE` với mã gõ sai hoặc token kế hoạch cũ, **Then** trả `409 Conflict` hoặc từ chối, trạng thái không đổi.
+3. **Given** còn mục Chặn hoặc còn dọn tệp chờ, **Then** server từ chối.
+4. **Given** xóa thành công, **Then** một giao dịch xóa bản ghi sở hữu, gỡ liên kết bản ghi độc lập, giữ gốc không liên quan. Nhật ký thao tác vẫn giữ.
+5. **Given** Khách hàng còn Cơ hội, Gói thầu, Hợp đồng, Dự án, hoặc Cơ hội còn Báo giá, **Then** bị chặn, hệ thống không xóa dây chuyền.
+
+---
+
+### User Story 7 - Website công khai, tuyển dụng, liên hệ (Priority: P3)
+
+Khách truy cập xem website, nộp hồ sơ tuyển dụng, gửi liên hệ. Quản trị viên quản lý nội dung.
+
+**Why this priority**: bộ mặt công khai của NICON, độc lập với nghiệp vụ.
+
+**Independent Test**: xem trang theo ngôn ngữ, nộp CV, gửi liên hệ, trả lời liên hệ, đổi trạng thái hồ sơ.
+
+**Acceptance Scenarios**:
+
+1. **Given** vị trí tuyển dụng tắt, **Then** không hiện trên website. Quản trị viên thấy tất cả.
+2. **Given** nộp hồ sơ không cần đăng nhập, **Then** cần họ tên, email, điện thoại, số năm kinh nghiệm và CV (PDF, Word, tối đa 20 MB). Chỉ người có quyền xem hồ sơ ứng tuyển mở được CV.
+3. **Given** hồ sơ ứng tuyển, **Then** trạng thái `new`, `interview`, `hired`, `rejected`.
+4. **Given** trả lời liên hệ, **Then** gửi email tới người liên hệ. Đánh dấu đã trả lời không gửi email.
+5. **Given** mục nội dung, **Then** có slug duy nhất, sắp thứ tự, dịch được. Ảnh tối đa 5 MB, ảnh không còn dùng tự dọn định kỳ.
+6. **Given** bộ lọc dự án ở trang chủ, **Then** giữ khi tải lại và chia sẻ đường dẫn.
+
+### Edge Cases
+
+- Mã truy cập hết hạn khi đổi mật khẩu: phiên không gia hạn, hết hạn tối đa 7 ngày.
+- Danh sách người chọn dùng quyền Chọn người từ danh bạ nhân sự, không cần quyền quản lý người dùng, không hiện số điện thoại.
+- Xóa nhóm phòng ban bị chặn khi còn vai trò, người dùng, nhóm công việc, công việc hay bộ quyền liên kết. 6 nhóm có sẵn không xóa được.
+- Phòng mới có bộ quyền `DEPT_HEAD` trống và trang cảnh báo cho đến khi lưu quyền.
+- Sao chép bộ quyền chỉ điền bản nháp. Sau khi lưu, bản chép không còn liên hệ với bộ mẫu.
+- Chuyển 16 vai trò (N-05): `SALES_MANAGER`, `DESIGN_LEAD`, `PROCUREMENT_MANAGER` thành `DEPT_HEAD` của phòng tương ứng, ghi từng thay đổi vào nhật ký khởi động.
+- Email lỗi tại hàng đợi: hệ thống không tự gửi lại với email duyệt để tránh trùng. Email tiến độ tổng gửi lại tự động, sau 5 lần thất bại chuyển `NeedsReview`.
+- Tệp lớn hơn 8 MB gửi từng phần, tiếp tục trong 24 giờ.
+- Đường dẫn cũ `/admin/posts/*`, `/admin/project-categories`, `/admin/slideshow` tự chuyển sang vị trí mới.
+
+## Requirements
+
+### Functional Requirements
+
+- **FR-001** (Implemented): Hệ thống MUST xác thực bằng số điện thoại hoặc email và mật khẩu. MUST NOT có đăng ký tự do. MUST giới hạn nhập sai (10 lần mỗi tài khoản và mạng, khóa tối đa 15 phút), OTP (5 lần sai mỗi mã, 5 mã mỗi giờ).
+- **FR-002** (Implemented): Server MUST kiểm tra quyền, tư cách thành viên dự án, trạng thái bản ghi và người lập ở mọi thao tác (hiến pháp, Principle II). Giao diện MUST NOT là cách chặn duy nhất.
+- **FR-003** (Partial): Hệ thống MUST có vai trò hệ thống `ADMIN`, `SUPER_ADMIN` và 16 vai trò nghiệp vụ theo PRD v2 mục 4. Đã giao: 17 mã vai trò nghiệp vụ (gồm `BGD`, `DEPT_HEAD`, ba mã thiết kế cho một vị trí). Khoảng trống: vẫn seed vai trò `USER`, PRD v2 mục 4 yêu cầu bỏ. `DEPT_HEAD` MUST giữ bộ quyền riêng cho 6 phòng. Mỗi người dùng MUST có đúng một vai trò.
+- **FR-004** (Implemented): Quản lý vai trò MUST cho xem theo nhóm, so sánh ma trận, tạo, sửa, xóa vai trò không phải hệ thống, đổi tên hiển thị, xuất ma trận quyền Excel. MUST NOT cấp quyền mà người cấp không có.
+- **FR-005** (Implemented): Luồng duyệt MUST tối đa 3 bước (`WorkflowConfigService.MaxApprovalSteps`), trừ luồng chuyển giai đoạn gói thầu `tenders/advance-stage` có số bước theo số giai đoạn thầu; mỗi nghiệp vụ một luồng, kiểm tra vai trò và quyền khi lưu, áp dụng cho lần gửi sau. Giá trị mặc định MUST chỉ là hạt giống, thay đổi của ADMIN MUST có hiệu lực không cần deploy (hiến pháp, Principle III).
+- **FR-006** (Implemented): Mọi giá trị nghiệp vụ ADMIN cấu hình (hạn mức A và B, ngưỡng nhắc việc, chu kỳ nhắc, giới hạn tệp, chu kỳ kiểm tra Drive, hạn khiếu nại KPI, tiêu đề và nội dung email) MUST đọc từ `site_settings`, `KpiSettings` hoặc dữ liệu chuẩn qua backend. Ngưỡng an toàn kỹ thuật MUST tách khỏi cài đặt nghiệp vụ, được tài liệu hóa, hiển thị giới hạn hiệu lực trong giao diện ADMIN và MUST NOT cắt giá trị đã cấu hình một cách im lặng.
+- **FR-007** (Implemented): Mọi email ứng dụng MUST có tiêu đề và nội dung sửa được ở `/admin/email-templates`, xem trước nội dung thật, danh sách biến có tài liệu, kết xuất biến ở server có mã hóa HTML, và xác thực mẫu ở server.
+- **FR-008** (Implemented): Thông báo trong ứng dụng MUST có trung tâm, phân theo phân hệ, đánh dấu đã đọc, xóa, mở bản ghi.
+- **FR-009** (Implemented): Mọi chuỗi giao diện MUST dùng khóa i18n, có bản Việt, Anh, Trung, Nhật. Nội dung người dùng quản lý MUST dịch được ở Dịch nội dung. Tạo hoặc đổi nội dung dịch được MUST đăng ký ở Dịch nội dung trong cùng thay đổi.
+- **FR-010** (Implemented): Xóa vĩnh viễn gốc nghiệp vụ MUST theo "Permanent Aggregate Deletion" của `docs/application_developer.md` (hiến pháp, Hard delete): xem ảnh hưởng, mã xác nhận, token kế hoạch tính lại trong giao dịch, một giao dịch, dọn tệp qua dịch vụ tài liệu.
+- **FR-011** (Implemented): Tải tệp MUST theo giới hạn cấu hình cho từng loại (mặc định: hợp đồng, thiết kế, tài liệu dự án 100 MB; thầu, hồ sơ năng lực, báo giá, RFQ, khách hàng, công việc 20 MB; ảnh website 5 MB, CV 20 MB), chỉ nhận định dạng cho phép, và gửi theo từng phần khi lớn hơn 8 MB. BOQ 20 MB và thư viện quy trình (tệp 25 MB, ảnh 10 MB) là ngưỡng cố định.
+- **FR-012** (Implemented): Hệ thống MUST ghi nhật ký thao tác có cấu trúc: thao tác, kết quả, mã bản ghi an toàn, lý do hoặc mã lỗi, mã tương quan. MUST NOT ghi thông tin xác thực, mã thông báo, thân yêu cầu đầy đủ hay dữ liệu khách nhạy cảm, và MUST NOT ghi thành công trước khi ghi bền vững xong (hiến pháp, Errors and logs).
+- **FR-013** (Implemented): API MUST trả mã lỗi ổn định kèm ngữ cảnh trường hoặc quy trình. Giao diện MUST hiển thị thông điệp bản địa hóa với bước tiếp theo, MUST NOT thay lỗi cụ thể của server bằng thông báo chung chung, và MUST NOT hiện stack trace, SQL, đường dẫn nội bộ, bí mật.
+- **FR-014** (Implemented): Xác thực email, số điện thoại MUST dùng `ContactValidation` ở backend và `validation.ts` ở frontend, không thêm regex song song (hiến pháp, Validation).
+- **FR-015** (Implemented): Website công khai MUST có các trang ở mục 6 của user guide, chọn ngôn ngữ ở thanh điều hướng, nội dung mỗi loại có slug duy nhất và thứ tự hiển thị. Media MUST lưu theo đường dẫn tương đối với máy chủ, không đặt cứng `localhost` hay máy chủ triển khai.
+- **FR-016** (Implemented): Tuyển dụng MUST có vị trí (bật tắt, cấp `junior`, `mid`, `senior`), hồ sơ ứng tuyển và trạng thái `new`, `interview`, `hired`, `rejected`. Liên hệ MUST có trả lời gửi email và đánh dấu đã trả lời không gửi.
+- **FR-017** (Partial): Nhật ký thao tác MUST xem được và lọc được. Việc ghi mọi lượt tải tệp chưa có.
+- **FR-018** (Partial): Dữ liệu chuẩn MUST gồm các danh mục đang dùng (trạng thái, nguồn lead, `lead_segment`, `business_sector`, loại hợp đồng, loại vật tư, mẫu checklist, `kpi_exclusion_reason`). Chưa phủ mọi danh mục.
+- **FR-019** (Target): Hệ thống SHOULD có trình dựng luồng duyệt kéo thả, ma trận duyệt thống nhất, tìm kiếm toàn hệ thống, bộ lọc lưu sẵn, mẫu theo dự án.
+- **FR-020** (Implemented): Nhóm phòng ban MUST khớp sơ đồ ở mục 2 của Bộ quy trình ISO lần 2 (câu 5): Cung ứng là nhóm riêng, Pháp lý thuộc nhóm Quản lý dự án và Kỹ thuật thi công (nhóm Construction trong seed).
+- **FR-021** (Open decision): Ủy quyền phát hành điện tử, thu hồi phiên bản cũ, thời hạn lưu và thẩm quyền hủy hồ sơ theo quy trình kiểm soát tài liệu ISO. Chủ sở hữu quyết định: Ban giám đốc NICON.
+- **FR-022** (Open decision): Khách yêu cầu bỏ xoá cứng, chỉ Huỷ hoặc Lưu trữ có lý do (N-03); hiến pháp và FR-010 cho xoá vĩnh viễn có kế hoạch. Xem `001-projects`. Chủ sở hữu quyết định: Ban giám đốc NICON.
+- **FR-023** (Open decision): Bộ quy trình lần 2 mục 6 tính cả bước Lập trong tối đa 3 bước; code cho người lập cộng tối đa 3 bước duyệt (FR-005). Chủ sở hữu quyết định: Ban giám đốc NICON.
+
+### Key Entities
+
+- **User, Role, Permission, Department group**: tài khoản, vai trò, bộ quyền, nhóm phòng ban, phòng của `DEPT_HEAD`.
+- **Workflow, workflow step**: luồng duyệt theo nghiệp vụ, vai trò từng bước, thời hạn xử lý.
+- **Notification**: thông báo trong ứng dụng, phân hệ, đã đọc.
+- **Translation, content translation**: bản dịch giao diện và nội dung.
+- **Email template, outbound email**: mẫu, hàng đợi gửi, trạng thái SMTP.
+- **SiteSetting, master data**: cài đặt nghiệp vụ và dữ liệu chuẩn.
+- **Upload session, audit log**: phiên tải theo từng phần, nhật ký thao tác.
+- **Website content, Job position, Job application, Contact message**: nội dung công khai, tuyển dụng, liên hệ.
+
+## Success Criteria
+
+### Measurable Outcomes
+
+- **SC-001**: Mọi endpoint ghi có kiểm tra quyền phía server, được bảo vệ bởi test kiểm kê endpoint (`ProtectedEndpointInventory`).
+- **SC-002**: Đổi một giá trị ADMIN cấu hình có hiệu lực ở thao tác kế tiếp mà không cần deploy.
+- **SC-003**: Mọi chuỗi giao diện và mọi bản ghi đa ngôn ngữ có đủ Việt, Anh, Trung, Nhật.
+- **SC-004**: 0 lần xóa vĩnh viễn để lại tệp mồ côi hoặc bản ghi phụ thuộc không được phân loại.
+- **SC-005**: 0 thông báo lỗi hiển thị stack trace, SQL hay đường dẫn nội bộ.
+
+## Assumptions
+
+- Tài khoản do Quản trị viên tạo theo quy trình QT-11. Số SUPER_ADMIN tối đa 2 theo NICON N-05.
+- Khung 11 vị trí KPI là trách nhiệm công việc, không phải vai trò hệ thống (`009-reports-kpi`).
+
+## Yêu cầu khách hàng chưa giao (Target)
+
+Nguồn: `Gop_y_lap_trinh_v2` giai đoạn 1 trong `docs/Nicon/MoMs/2026-11-19/`.
+
+- **Target**: Đăng nhập bằng tài khoản Google Workspace công ty và xác thực 2 lớp cho Admin và Ban giám đốc (N-04). Tắt tự đăng ký đã giao (commit `1b50f277`); code chưa có đăng nhập Google và 2 lớp.
+- **Target**: Nhật ký hoạt động lưu không thời hạn, không vai trò nào xóa được, ghi đúng người thực hiện (N-02). Code còn xoá một dòng, xoá theo ngày hoặc thao tác (`DELETE /api/audit-logs`, quyền `system.audit:manage`) và tự xoá theo `AuditLogRetentionMinutes` (mặc định 30 ngày).
+- **Target**: Danh mục 35 biểu mẫu có mã, phiên bản, ngày hiệu lực, xuất PDF hoặc Word có mã biểu mẫu và mã PJ ở chân trang (M-14, M-15).
+- **Target**: Người dùng nghiệp vụ không thấy menu website; dashboard điều hành tách khỏi số liệu website (N-13).
+- Chờ Ban giám đốc chốt: hạn mức A, B, C; tỷ lệ KPI; ngưỡng biên lợi nhuận cổng 2; giờ nhắc báo cáo; ngày khóa KPI.
+
+## Yêu cầu khách hàng chưa giao: nhân sự và kiểm soát tài liệu (Target)
+
+Nguồn: `Bo_quy_trinh_quan_ly_cong_viec_NICON` (QT-11, QT-12, mục 8) trong `docs/Nicon/MoMs/2026-11-19/`.
+
+- Làm rõ phạm vi FR-016: "Tuyển dụng" đã giao là website công khai (vị trí, hồ sơ ứng tuyển). Quy trình nhân sự nội bộ chưa giao.
+- **Target**: Phiếu nhân sự PH-14 cho đề nghị tuyển dụng (Ban giám đốc duyệt), nghỉ phép (Trưởng bộ phận duyệt, người duyệt tạo ủy quyền khi nghỉ), nghỉ việc (bàn giao việc đang mở sang người khác, khóa tài khoản và quyền Drive). Hành chính nhân sự kiểm tra.
+- **Target**: Kỷ luật theo biên bản BB-13 (QT-11 bước 6); tạo tài khoản và vai trò sau hợp đồng lao động (QT-11 bước 2).
+- **Target**: Kiểm soát tài liệu ISO (QT-12): bản hiệu lực chỉ nằm ở thư viện quy trình trên hệ thống; mỗi tài liệu có mã, lần ban hành, ngày hiệu lực; yêu cầu sửa gửi trên hệ thống, Thư ký ISO soạn, Đại diện lãnh đạo xem xét, Giám đốc phê duyệt; phiên bản cũ tự chuyển Hết hiệu lực. Code hiện có thư viện quy trình tĩnh (ảnh và tệp theo nhóm), chưa có vòng đời này.
+- **Target**: Ủy quyền khi vắng từ 1 ngày làm việc: người nhận cùng cấp hoặc cấp phó trực tiếp, duyệt thay ghi rõ trong lịch sử. Code đã có ủy quyền duyệt (`ApprovalDelegation`); đối chiếu quy tắc "cùng cấp hoặc cấp phó" là việc còn lại.
+- Ban giám đốc cử Đại diện lãnh đạo về chất lượng và Thư ký ISO bằng quyết định; hai vai trò này phụ trách QT-12.
+
+## Liên kết
+
+- Module liên quan: toàn bộ `001` đến `009`.
+- Hợp đồng kỹ thuật: `docs/application_developer.md` mục 2 đến 7, 15, 16.

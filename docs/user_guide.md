@@ -224,28 +224,34 @@ Theo quyết định họp 31/10/2026, mỗi Dự án có một BOQ gốc; khi t
 
 Mục tiêu đã ghi nhận ngày 07/11/2026 (chưa có): bản dịch cập nhật của mẫu checklist pháp lý và QA/QC áp dụng cả cho hồ sơ đã tạo; file BOQ tải trước khi đổi nhãn vẫn nhập được.
 
-#### 2.5.6 Quyết định còn mở
+#### 2.5.6 Quyết định của NICON
 
-NICON (hoặc người được ủy quyền) cần chốt:
+Ngày 19/11/2026 NICON trả lời phần lớn câu hỏi của đội lập trình (Góp ý lập trình v2, mục 7, câu 1 đến 13). Mã Q-xx dưới đây là mã câu hỏi ban đầu, không phải số câu trả lời. Đã đối chiếu từng mục với code ngày 04/12/2026.
 
-1. Q-01: nhóm công việc tạo trước hợp đồng giữ ở Dự án hay chuyển sang Hợp đồng; xử lý khi một dự án có nhiều hợp đồng.
-2. Q-02: công việc nội bộ có bắt buộc duyệt không; mục tiêu từng chỉ số KPI và tỷ lệ 70/30.
-3. Q-03: ai được giao việc liên phòng (PM dự án, người phụ trách Cơ hội hay cả hai).
-4. Q-04: Cung ứng và Pháp lý là phòng riêng hay thuộc phòng nào.
-5. Q-05: quy ước mã dự án.
-6. Q-06: người nhận trình nội bộ thiết kế chỉ góp ý hay phải đồng ý trước khi trình khách.
-7. Q-07: trưởng/phó phòng Thiết kế có được CC mặc định mọi dự án không.
-8. Q-08: ai được xóa hồ sơ thiết kế không đạt; hồ sơ đã trình khách có được xóa không.
-9. Q-09: danh mục giấy phép theo loại/quy mô công trình.
-10. Q-10: ranh giới Chủ trì duyệt công việc và Chủ nhiệm chốt phương án/chuyển giai đoạn.
-11. Q-11: phạm vi nhập MS Project (lịch, baseline, phân cấp).
-12. Ma trận duyệt/ủy quyền cho yêu cầu vật tư, QA/QC, HSE, QS, VO; chính sách VO chính thức.
-13. Chứng từ thanh toán cho 4 loại gói đầu vào (chỉ vật tư, chỉ nhân công, thuê máy, hỗn hợp) theo bộ ISO; FA (chị K/Kiara) bổ sung mục thiếu; điều kiện tạm ứng/trả trước.
-14. Đối chiếu bộ ISO trong `docs/Nicon/ISO/` vào checklist QA/QC và điều kiện khởi công theo loại công trình; NICON xác minh các mẫu được dẫn chiếu nhưng chưa thấy file (`TC-M02`, `TC-M23`, `TQT-M00`, `TC-M00`) và các mã trùng.
-15. Công thức ngưỡng BOQ 85/95/trên 100%.
-16. Chuyển hồ sơ Thiết kế, Pháp lý, Thi công cũ sang Dự án.
-17. Nguồn số liệu cho 4 chỉ số KPI còn thiếu (chi phí thực tế so với ngân sách, giá trị VO được chủ đầu tư duyệt, tuyển dụng đúng hạn, thời gian xử lý yêu cầu hành chính); sơ đồ phòng ban và vai trò chính thức.
-18. Ủy quyền phát hành điện tử, thu hồi phiên bản cũ, thời hạn lưu và thẩm quyền hủy hồ sơ theo quy trình kiểm soát tài liệu ISO.
+**Đã trả lời và đã giao:**
+
+1. Q-01: công việc trước hợp đồng nằm ở Dự án, gắn mã dự án và giai đoạn. Chỉ mốc thu chi, VO, đợt QS, đề nghị thanh toán và quyết toán mang thêm số hợp đồng.
+2. Q-05: mã dự án `PJ-yyyy-nnnn`, số thứ tự đặt lại mỗi năm; chỉ Quản trị hệ thống đổi mã, chỉ trước cổng 3, bắt buộc ghi lý do.
+3. Q-06: người nhận trình nội bộ chỉ xem và bình luận; chỉ Chủ nhiệm thiết kế ghi nhận quyết định của khách. Nguồn là họp 03/10/2026 (QĐ-17), không phải câu trả lời 19/11.
+4. Q-11: nhập tiến độ từ XML của MS Project hoặc mẫu Excel, gồm cấp công việc, mốc, quan hệ FS/SS/FF/SF kèm lag và baseline; không nhập tài nguyên và chi phí, không đọc trực tiếp `.mpp`.
+5. Ngưỡng BOQ trên dòng BOQ: câu trả lời ghi Vàng từ 85%, Cam từ 95%, Đỏ trên 100%; code đặt Đỏ từ 100%. Việc chặn chỉ từ chối khối lượng vượt phần hạn mức còn lại, nên dòng đúng 100% hiện Đỏ nhưng chưa bị chặn. Ở MR của Cung ứng, phần đã tính để chặn chỉ gồm MR đã duyệt, chưa gồm MR đang chờ duyệt như câu trả lời. Thông báo theo từng mức và bước QS ghi dự báo ở mức Cam chưa kiểm chứng.
+
+**Đã trả lời, chưa giao hết:**
+
+6. Q-02: công việc nội bộ chỉ theo dõi, không có bước duyệt và không có trọng số KPI riêng; đi vào 30% do quản lý chấm. Tỷ lệ 70/30 (PRD v2 mục 6), mục tiêu từng chỉ số KPI và KPI các vai trò còn lại (trưởng bộ phận, Chủ nhiệm thiết kế, Thủ kho) là đề xuất, Ban giám đốc chốt khi ký ban hành.
+7. Q-03: chủ dự án giao việc liên phòng (Sales ở giai đoạn 1 và 2, PM từ cổng 3). Người nhận chưa có trong đội thì việc vào hàng chờ của trưởng bộ phận phòng nhận. Hàng chờ đã có cho RFI và kế hoạch đấu thầu; quy tắc chung chưa kiểm chứng.
+8. Q-04: sơ đồ phòng ban chính thức là mục 2 của Bộ quy trình ISO lần 2, 6 khối; Pháp lý thuộc khối Quản lý dự án. Cơ cấu vai trò đã theo 16 vai trò của PRD v2.
+9. Q-07, Q-08, Q-10: trưởng và phó phòng Thiết kế tự thêm mình vào đội dự án với vai trò I nếu muốn theo dõi. Hồ sơ thiết kế không bị xóa, chỉ Hủy hoặc thay bằng Rev mới; đã có Đóng hồ sơ, nhưng xóa cứng hồ sơ chưa trình khách vẫn còn. NICON thêm bước PM phê duyệt phát hành IFC; code phát hành IFC khi revision Chi tiết được khách duyệt và chưa có bước PM riêng.
+10. Q-09: cơ chế danh mục, mẫu, checklist dự án đã có. Nội dung danh mục và mẫu do Pháp lý lập; chưa có mẫu NICON đã duyệt.
+11. Ma trận duyệt: hạn mức A và B do Ban giám đốc chốt, hiện là cài đặt do quản trị viên nhập. Chính sách VO chính thức là đề xuất chờ Ban giám đốc ban hành.
+12. Chứng từ thanh toán: bộ chứng từ cho 4 loại gói đầu vào là bản nháp chờ Kế toán (chị K) xác nhận. Điều kiện tạm ứng và trả trước cũng chờ Kế toán.
+
+**Còn mở:**
+
+13. đối chiếu bộ ISO vào checklist QA/QC và điều kiện khởi công theo loại công trình; NICON xác minh các mẫu được dẫn chiếu nhưng chưa thấy file (`TC-M02`, `TC-M23`, `TQT-M00`, `TC-M00`) và các mã trùng.
+14. chuyển hồ sơ Thiết kế, Pháp lý, Thi công cũ sang Dự án.
+15. Nguồn số liệu cho 4 chỉ số KPI còn thiếu (chi phí thực tế so với ngân sách, giá trị VO được chủ đầu tư duyệt, tuyển dụng đúng hạn, thời gian xử lý yêu cầu hành chính).
+16. Ủy quyền phát hành điện tử, thu hồi phiên bản cũ, thời hạn lưu và thẩm quyền hủy hồ sơ theo quy trình kiểm soát tài liệu ISO.
 
 Lưu ý: 11 tiêu chí đánh giá cá nhân trong mẫu ISO `NS2-M01` khác với khung 11 vị trí KPI trong PRD. Con số 5% trong mẫu thanh toán ISO là khoản giữ lại bảo hành, không phải ngưỡng chậm tiến độ.
 
@@ -884,7 +890,7 @@ NICON tách việc giữa **Phòng CM** ở văn phòng và **Ban chỉ huy côn
 
 | BCH tại công trường | Phòng CM |
 |---|---|
-| Đề xuất vật tư, máy móc, nhân công; so với hạn mức BOQ | Duyệt cấp 2 đề xuất vượt hạn mức hoặc ngoài kế hoạch trước khi chuyển Cung ứng |
+| Đề xuất vật tư, máy móc, nhân công; so với hạn mức BOQ | Duyệt mọi đề xuất trước khi chuyển Cung ứng; đề xuất vật tư được duyệt tự tạo yêu cầu vật tư (MR) |
 | Nhật ký hằng ngày: thời tiết, nhân lực, thiết bị, tiến độ, sự cố, ảnh | Đối chiếu tiến độ với S-Curve kế hoạch; yêu cầu giải trình khi chậm |
 | Hồ sơ QA/QC theo bản vẽ IFC; xử lý punchlist | Kiểm tra bằng chứng QA/QC, kiểm tra đột xuất, giám sát punchlist quá hạn |
 | Ghi nhận HSE và vi phạm | Rà soát tuân thủ HSE, xử lý vi phạm |
@@ -935,7 +941,7 @@ Xác nhận cung ứng không duyệt QS hay thanh toán, không tạo đề ngh
 
 **Chưa triển khai (mục tiêu):**
 
-- Ngưỡng cảnh báo BOQ trên yêu cầu vật tư: vàng 85%, cam 95%, đỏ trên 100% (đỏ chặn đặt hàng, cần VO). Chưa áp dụng đến khi chốt cách tính.
+- Thông báo theo từng mức BOQ (Vàng 85%, Cam 95%, Đỏ 100%) tới CHT, QS, PM, Phòng CM, bước QS ghi dự báo ở mức Cam, và mức Vàng, Cam trên yêu cầu vật tư của Cung ứng. Hiện chỉ màn yêu cầu nguồn lực của BCH hiện các mức; phần vượt hạn mức bị chặn ở cả hai nơi.
 - Cảnh báo đỏ khi chậm quá 5% so với S-Curve, có thể tái lập.
 - Điều kiện thanh toán đầu vào: hợp đồng đầu vào đã ký + phiếu nhập kho hợp lệ (khi có vật tư) + QS đầu vào đã duyệt = đủ điều kiện để Kế toán xem xét. Đủ điều kiện không có nghĩa tự thanh toán; bằng chứng thiếu, lệch, bị đảo hoặc thay thế sẽ chặn. Ma trận chứng từ cho 4 loại gói và các khoản tạm ứng/đề nghị trước nhận hàng chờ FA/CM chốt.
 - Ba cổng mobile cho BCH, làm việc offline, mẫu ISO theo loại dự án, tự chuẩn bị khi ký hợp đồng.
