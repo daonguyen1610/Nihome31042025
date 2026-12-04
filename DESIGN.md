@@ -127,7 +127,7 @@ business words, and say what happened and what to do next. No technical jargon,
 error codes or internal names appear in ordinary screens.
 
 This standard covers authenticated admin screens. The public website has its own
-visual language and does not lend it to the workspace. `AGENTS.md` and the
+visual language and does not lend it to the workspace. `CLAUDE.md` and the
 business contracts take precedence over visual choices. This file is the standard
 to apply; it does not claim that every screen already meets it.
 
@@ -452,7 +452,7 @@ decoration.
   keyboard, and with reduced motion on.
 - **Do** follow the server's authorization, independent-review and
   deletion-impact contracts: permanent deletion shows impact, blockers and file
-  consequences and asks for the record code (`AGENTS.md`, Hard-delete policy).
+  consequences and asks for the record code (`CLAUDE.md`, Hard-delete policy).
 
 ### Don't:
 

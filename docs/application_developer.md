@@ -3616,8 +3616,8 @@ role mẫu SALE/PM/DESIGN. Test âm phải chứng minh role tuỳ chỉnh khôn
 | Drive upload/thay/import/sửa/xoá/retry | Fake-provider và Drive thật tách riêng | Checksum, sở hữu, dọn host; mock không tính là OAuth/Drive thật |
 | BCH mobile, CM desktop/tablet, bốn ngôn ngữ | E2E Compose | 390/768/1440px không tràn, không lỗi JS; nộp trùng/mất response/kết nối lại không mất nháp |
 
-Mỗi gói qua `.github/skills/senior-business-analyst/SKILL.md` rồi
-`.github/skills/business-functional-qa/SKILL.md`, ưu tiên reviewer độc lập. BA duyệt là cơ sở
+Mỗi gói qua `.claude/skills/senior-business-analyst/SKILL.md` rồi
+`.claude/skills/business-functional-qa/SKILL.md`, ưu tiên reviewer độc lập. BA duyệt là cơ sở
 test, chưa phải tính năng sẵn sàng; rủi ro yêu cầu chỉ chủ nghiệp vụ được chấp nhận.
 
 ### 20.7 Migration, rollout và tài liệu
