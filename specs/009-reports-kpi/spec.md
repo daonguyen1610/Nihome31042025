@@ -180,6 +180,17 @@ Chỉ quản trị viên và BGĐ cấu hình vị trí, chỉ số, tiêu chí,
 - Mặc định 70% định lượng, 30% quản lý chấm, hạn khiếu nại 2 ngày, hạn khóa ngày 5 tháng sau. Đây là mặc định hệ thống, NICON chưa chốt (Q-02).
 - Điểm trần 120 và công thức thấp hơn là tốt là cách tính hiện có của hệ thống.
 
+## Yêu cầu khách hàng chưa giao (Target)
+
+Nguồn: PRD v2 mục 6, `Gop_y_lap_trinh_v2` và Bộ quy trình QT-11 trong `docs/Nicon/MoMs/2026-11-19/`. Đây là yêu cầu của khách, không phải hành vi đã giao.
+
+- Quản lý trực tiếp chấm 30% theo 5 tiêu chí: hoàn thành, tuân thủ quy trình, chính xác, phối hợp, thái độ. Phần 70% định lượng gồm 3 chỉ số theo vị trí.
+- Công việc nội bộ không có trọng số KPI riêng; đi vào phần 30%. Hệ thống hiển thị cho trưởng bộ phận số việc đúng hạn và quá hạn của từng người trong kỳ.
+- Vai trò chưa có chỉ số trong PRD (đề xuất, Ban giám đốc chốt): Trưởng bộ phận 70% là điểm trung bình của phòng, 30% do Ban giám đốc chấm; Chủ nhiệm thiết kế dùng KPI thiết kế trên các dự án phụ trách; Thủ kho theo chênh lệch kiểm kê và phiếu nhập đúng ngày. Ban giám đốc và Quản trị hệ thống không tính KPI tự động (**Open decision**).
+- Chỉ Rev do lỗi nội bộ tính vào KPI thiết kế. Nguyên nhân VO (chủ đầu tư đổi, sai sót thiết kế, sai sót BOQ dự thầu, hiện trường) quyết định KPI của người gây ra. Vật tư xuất kho vượt khối lượng nghiệm thu tính hao hụt vào KPI Chỉ huy trưởng.
+- Dashboard theo vai trò: Ban giám đốc xem dòng tiền, phải thu quá hạn, tiến độ các dự án và cảnh báo đỏ; PM, BCH và cá nhân xem việc, phiếu, mốc của mình (Q-02, **Target**).
+- Khóa kỳ ngày 5 hằng tháng, khiếu nại trong 2 ngày: là mức đề xuất, Ban giám đốc chốt khi ký ban hành (QT-08, QT-11).
+
 ## Liên kết
 
 - Module liên quan: `001-projects` (công việc xác nhận), `002-crm-sales` (tỷ lệ trúng thầu), `005-construction`, `006-procurement-boq`, `007-finance`, `010-platform` (quyền, dịch).

@@ -208,6 +208,19 @@ Cung ứng quản lý hồ sơ nhà cung cấp. Người nhận Cung ứng xác 
 - BOQ trên web chỉ đọc. Mọi sửa đổi đi qua file Excel và phiên bản mới.
 - Máy và nhân công không qua MR. Chúng qua đề xuất nguồn lực ở `005-construction`.
 
+## Yêu cầu khách hàng chưa giao (Target)
+
+Nguồn: PRD v2 và `Gop_y_lap_trinh_v2` trong `docs/Nicon/MoMs/2026-11-19/`, họp 31/10/2026. Đây là yêu cầu của khách, không phải hành vi đã giao.
+
+- **Target**: Hỏi giá ít nhất 3 nhà cung cấp trong danh sách được duyệt; nhà cung cấp độc quyền ghi lý do. Không chốt được khi dưới 3 báo giá mà thiếu lý do (M-11, QT-09).
+- **Target**: MR nộp trước ít nhất 1 tuần (QT-05 bước 6).
+- **Target**: Cảnh báo theo từng dòng BOQ: từ 85% vàng, từ 95% cam và yêu cầu QS ghi dự báo, trên 100% chặn MR vượt cho đến khi VO được duyệt. Tỷ lệ tính bằng (MR đã duyệt + MR chờ duyệt) / BOQ hiện hành, BOQ hiện hành là BOQ hợp đồng cộng VO đã duyệt. Hệ thống không chặn việc ghi nhận khối lượng thực tế (câu 9 và 10).
+- **Target**: Đánh giá nhà cung cấp mỗi quý và sau mỗi dự án theo 5 nhóm tiêu chí, thang 1 đến 10 (BB-10). Mỗi nhóm hàng chính có ít nhất 3 nhà cung cấp.
+- **Target**: Quản lý máy móc, công cụ, điều chuyển giữa công trường, lý lịch máy, lịch bảo trì và hiệu chuẩn trắc đạc (M-12).
+- **Target**: Tab Hợp đồng ở Cung ứng cho hợp đồng với nhà cung cấp, từ báo giá đến quản lý hợp đồng (họp 31/10/2026).
+- Quy tắc BOQ từ họp 31/10/2026: mỗi dự án một BOQ gốc; dự thầu thì là BOQ dự thầu, trúng thì thành BOQ hợp đồng, không tạo file mới. Phải hiện đủ mọi sheet. Khối lượng và đơn giá phải liên kết được với module khác. Cách nhập (web hay upload) chưa chốt (**Open decision**).
+- Hạn mức A do Ban giám đốc chưa chốt (việc N-06); hiện là tham số cấu hình.
+
 ## Liên kết
 
 - Module liên quan: `001-projects` (nhóm công việc yêu cầu giá đầu vào), `002-crm-sales` (báo giá), `003-design` (IFC), `005-construction`, `007-finance`, `009-reports-kpi`.

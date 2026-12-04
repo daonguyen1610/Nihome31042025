@@ -212,7 +212,7 @@ BCH lập RFI, người thực hiện trả lời, người lập đóng hoặc 
 - Mỗi dự án có BCH riêng. Một người tham gia nhiều BCH, quyền theo từng dự án (NICON 18/10/2026).
 - Cách tính S-Curve theo quyết định NICON ủy quyền ngày 09/11/2026. Biến thể khác cần NICON xác nhận.
 - Mẫu ISO NICON (`docs/Nicon/ISO/`) chưa được CM duyệt thành checklist bắt buộc theo loại dự án.
-- Tên thư mục Drive theo cấu hình mặc định mô tả ở `008-documents-drive`: hồ sơ chất lượng ở `05_ThiCong/03_ChatLuong_NghiemThu`, sổ RFI xuất ở `05_ThiCong/01_ChuanBi`. Hiến pháp và `docs/user_guide.md` mục 3.4.0 còn ghi tên `04_Thi_cong_Nghiem_thu`, lệch với mục 3.7.2. Ghi nhận ở `008-documents-drive`.
+- Tên thư mục Drive theo cấu hình mặc định mô tả ở `008-documents-drive`: hồ sơ chất lượng ở `05_ThiCong/03_ChatLuong_NghiemThu`, sổ RFI xuất ở `05_ThiCong/01_ChuanBi`. Tên này khớp PRD v2 mục 7; tên `04_Thi_cong_Nghiem_thu` ở hiến pháp là tên cũ.
 - Hồ sơ Thi công, Nhật ký, Punch, Nghiệm thu, Hoàn công, Bàn giao còn dùng `DesignProjectId` (ranh giới tương thích). Không xây aggregate mới trên khóa này.
 
 ## Liên kết

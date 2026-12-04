@@ -27,7 +27,7 @@ Danh mục Tài liệu dự án, cây 8 thư mục theo PRD v2 mục 7 trên Goo
 | Tải lên theo từng phần, tiếp tục, không tạo bản trùng | Implemented | |
 | Chia sẻ nhóm trên Drive đồng bộ theo quyền hệ thống | Target | Chưa đồng bộ |
 | Di chuyển tệp khi đổi cấu trúc thư mục khi đã có dữ liệu sản xuất | Open decision | Cần di chuyển có duyệt và hoàn tác được |
-| Tên thư mục chất lượng thi công | Open decision | Xem Assumptions |
+| Tên thư mục chất lượng thi công | Implemented | `05_ThiCong/03_ChatLuong_NghiemThu`, khớp PRD v2 mục 7 |
 
 ## User Scenarios & Testing
 
@@ -153,7 +153,7 @@ Thành viên dự án chỉ thấy tài liệu thuộc loại hồ sơ mình có
 - **FR-012** (Implemented): Mọi lần đổi trạng thái đồng bộ MUST ghi nhật ký. Admin MUST nhận cảnh báo ngừng đồng bộ và cảnh báo tệp mất hoặc hỏng, mỗi loại tối đa một lần trong 24 giờ.
 - **FR-013** (Implemented): Đổi mã dự án MUST đổi tên thư mục Drive qua hàng đợi chạy lại được, không tạo thư mục mới (xem `001-projects`).
 - **FR-014** (Target): Hệ thống SHOULD đồng bộ chia sẻ nhóm trên Drive theo quyền của hệ thống.
-- **FR-015** (Open decision): Khi khách hàng dùng Drive ở sản xuất, đổi cấu trúc cây MUST theo di chuyển có duyệt, hoàn tác được, kiểm chứng tệp cũ (hiến pháp). Tên thư mục chất lượng thi công cần chốt (Assumptions). Chủ sở hữu quyết định: chủ sản phẩm.
+- **FR-015** (Open decision): Khi khách hàng dùng Drive ở sản xuất, đổi cấu trúc cây MUST theo di chuyển có duyệt, hoàn tác được, kiểm chứng tệp cũ (hiến pháp). Chủ sở hữu quyết định: chủ sản phẩm.
 
 ### Key Entities
 
@@ -177,7 +177,8 @@ Thành viên dự án chỉ thấy tài liệu thuộc loại hồ sơ mình có
 
 - Quản trị viên được ủy quyền chịu trách nhiệm chuyển ứng dụng OAuth sang In production hoặc dùng loại Internal để tránh hết hạn mã sau 7 ngày.
 - Cây thư mục mặc định theo `docs/user_guide.md` mục 3.7.2: `01_CoHoi_BaoGia`, `01_CoHoi_BaoGia/01_KhaoSat`, `02_HopDong`, `03_ThietKe/01_Concept`, `03_ThietKe/02_CoSo`, `03_ThietKe/03_ChiTiet_IFC`, `03_ThietKe/04_ShopDrawing`, `04_PhapLy`, `05_ThiCong/01_ChuanBi`, `05_ThiCong/02_NhatKy_BaoCao`, `05_ThiCong/03_ChatLuong_NghiemThu`, `05_ThiCong/04_ATLD_HSE`, `05_ThiCong/05_QS_KhoiLuong`, `06_CungUng`, `07_TaiChinh`, `08_BanGiao_BaoHanh`.
-- Lệch ghi nhận: hiến pháp và `docs/user_guide.md` mục 3.4.0 gọi thư mục chất lượng thi công là `04_Thi_cong_Nghiem_thu`, còn mục 3.7.2 dùng `05_ThiCong/03_ChatLuong_NghiemThu`. Spec này theo mục 3.7.2 vì đó là cấu hình mặc định mô tả chi tiết. Chủ sản phẩm cần xác nhận và sửa văn bản còn lại.
+- Cây 8 thư mục trên khớp PRD v2 mục 7 (`docs/Nicon/MoMs/2026-11-19/`). Tên `04_Thi_cong_Nghiem_thu` trong hiến pháp và `docs/user_guide.md` mục 3.4.0 là tên cũ, đã lỗi thời; cần sửa hai văn bản đó trong PR riêng.
+- Quyết định 31/10/2026 của anh Nguyên: xóa trên web không xóa trên Drive; cấu hình chọn đồng bộ xóa một chiều hoặc hai chiều. Xem hành vi đã giao ở FR phù hợp trong spec này.
 - Chuyển đổi cây thư mục ngày 2026-11-26 bỏ binding cũ mà không di chuyển tệp vì chưa có dữ liệu sản xuất (hiến pháp).
 - Tệp công việc (`001-projects`) lưu trên máy chủ, không vào danh mục Drive.
 
