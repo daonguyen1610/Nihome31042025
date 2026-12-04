@@ -39,21 +39,17 @@ public class AuditLogWriterServiceTests
         var services = new ServiceCollection()
             .AddScoped<AppDbContext>(_ => DbContextFactory.Create(dbName))
             .BuildServiceProvider();
-        var failed = new TaskCompletionSource();
-        var calls = 0;
         var scopes = new Mock<IServiceScopeFactory>();
-        scopes.Setup(factory => factory.CreateScope()).Returns(() =>
-        {
-            if (calls++ > 0) return services.CreateScope();
-            failed.SetResult();
-            throw new InvalidOperationException("Database unreachable");
-        });
+        scopes.SetupSequence(factory => factory.CreateScope())
+            .Throws(new InvalidOperationException("Database unreachable"))
+            .Returns(services.CreateScope());
         var queue = new AuditLogQueue();
         var writer = new AuditLogWriterService(queue, scopes.Object, NullLogger<AuditLogWriterService>.Instance);
         queue.Channel.Writer.TryWrite(new AuditLogEntry { Action = "auth.login", ResourceType = "User", Message = "x" });
+        // With the queue closed the first write happens at once, so StartAsync returns during the retry wait.
+        queue.Channel.Writer.Complete();
 
         await writer.StartAsync(CancellationToken.None);
-        await failed.Task.WaitAsync(TimeSpan.FromSeconds(15));
         await writer.StopAsync(CancellationToken.None);
 
         await using var db = DbContextFactory.Create(dbName);
