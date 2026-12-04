@@ -335,6 +335,25 @@ public class ContractServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task Update_AttachingOpportunityBeforeGate1_IsRejected()
+    {
+        var request = Req();
+        var created = await _sut.CreateAsync(request, 1, canReassignOwner: true);
+        var other = new Opportunity { Name = "Not yet assessed", CustomerId = _customerA, Stage = OpportunityStage.Qualification };
+        _db.Opportunities.Add(other);
+        await _db.SaveChangesAsync();
+        request.QuoteId = null;
+        request.OpportunityId = other.Id;
+        request.RowVersion = created.RowVersion;
+
+        var error = await Assert.ThrowsAsync<ContractValidationException>(
+            () => _sut.UpdateAsync(created.Id, request, 1, canSeeAll: true, canReassignOwner: true));
+
+        Assert.Equal(OpportunityAssessmentService.GateRequiredCode, error.Code);
+        Assert.NotEqual(other.Id, _db.Contracts.Single(item => item.Id == created.Id).OpportunityId);
+    }
+
+    [Fact]
     public async Task Create_ApprovedButExpiredQuote_RejectsWithoutPersistingContract()
     {
         var request = Req();

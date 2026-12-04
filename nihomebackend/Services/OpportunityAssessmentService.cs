@@ -229,13 +229,15 @@ public sealed class OpportunityAssessmentService(AppDbContext db, IPermissionSer
         entity.StepIndex = null;
         entity.Status = OpportunityAssessmentStatus.Stopped;
         Touch(entity, callerId);
-        // ChangeStageAsync saves the tracked assessment together with the stage change.
+        // ChangeStageAsync saves the tracked assessment together with the stage change. An opportunity
+        // that is already Lost returns early without saving, so save again (a no-op otherwise).
         await opportunities.ChangeStageAsync(opportunityId, new ChangeOpportunityStageRequest
         {
             TargetStage = OpportunityStage.Lost,
             LostReasonCode = req.LostReasonCode,
             LostNote = note,
         }, callerId, canManage: true, canSeeAll: true, ct);
+        await CrmConcurrency.SaveChangesAsync(db, ct);
         return await ReadAsync(opportunityId, ct);
     }
 
