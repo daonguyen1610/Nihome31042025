@@ -1,525 +1,176 @@
 # CLAUDE.md
 
-Behavioral guidelines to reduce common LLM coding mistakes. Merge with project-specific instructions as needed.
+Nihome is NICON's management system: a React frontend (`nihomeweb`) and an ASP.NET Core 8 backend (`nihomebackend`), built and tested with Docker Compose.
 
-**Tradeoff:** These guidelines bias toward caution over speed. For trivial tasks, use judgment.
-
-## 1. Think Before Coding
-
-**Don't assume. Don't hide confusion. Surface tradeoffs.**
-
-Before implementing:
-- State your assumptions explicitly. If uncertain, ask.
-- If multiple interpretations exist, present them - don't pick silently.
-- If a simpler approach exists, say so. Push back when warranted.
-- If something is unclear, stop. Name what's confusing. Ask.
-
-## 2. Simplicity First
-
-**Minimum code that solves the problem. Nothing speculative.**
-
-- No features beyond what was asked.
-- No abstractions for single-use code.
-- No "flexibility" or "configurability" that wasn't requested.
-- No error handling for impossible scenarios.
-- If you write 200 lines and it could be 50, rewrite it.
-
-Ask yourself: "Would a senior engineer say this is overcomplicated?" If yes, simplify.
-
-## 3. Surgical Changes
-
-**Touch only what you must. Clean up only your own mess.**
-
-When editing existing code:
-- Don't "improve" adjacent code, comments, or formatting.
-- Don't refactor things that aren't broken.
-- Match existing style, even if you'd do it differently.
-- If you notice unrelated dead code, mention it - don't delete it.
-
-When your changes create orphans:
-- Remove imports/variables/functions that YOUR changes made unused.
-- Don't remove pre-existing dead code unless asked.
-
-The test: Every changed line should trace directly to the user's request.
-
-## 4. Goal-Driven Execution
-
-**Define success criteria. Loop until verified.**
-
-Transform tasks into verifiable goals:
-- "Add validation" → "Write tests for invalid inputs, then make them pass"
-- "Fix the bug" → "Write a test that reproduces it, then make it pass"
-- "Refactor X" → "Ensure tests pass before and after"
-
-For multi-step tasks, state a brief plan:
-```
-1. [Step] → verify: [check]
-2. [Step] → verify: [check]
-3. [Step] → verify: [check]
-```
-
-Strong success criteria let you loop independently. Weak criteria ("make it work") require constant clarification.
-
-## 5. Cost-Aware Execution
-
-**Use resources proportionally to task complexity.**
-
-- Prefer focused investigation over exploring the entire codebase.
-- Read only relevant files and dependencies.
-- Avoid repeating tool calls or checks without a reason.
-- Prefer targeted tests before running the full test suite.
-- Do not sacrifice correctness or security just to save tokens.
-- Do not repeat explanations or summarize unchanged information.
-
-## 6. Adaptive Reasoning
-
-**Match reasoning effort to risk and complexity.**
-
-- Low: Simple changes, documentation, formatting,
-  straightforward fixes, and routine implementation.
-- Medium: Multi-file implementation, feature development,
-  and changes involving business logic.
-- High: Complex debugging, architectural decisions,
-  security-sensitive changes, and important PR reviews.
-- Extra High: Critical system changes or particularly
-  difficult problems requiring extensive investigation.
-
-Increase reasoning effort when new complexity or risks emerge.
-Do not use high reasoning for every routine task.
-
-## 7. Independent Code Review
-
-**Review code as if it were written by someone else.**
-
-- Do not assume implementation is correct because you wrote it.
-- Inspect the complete relevant diff.
-- Look for logic errors, security vulnerabilities,
-  race conditions, data integrity issues, and regressions.
-- Verify findings against actual code.
-- Distinguish confirmed bugs from potential risks.
-- Report findings by severity.
-- Never claim tests passed unless they were executed.
-- Do not approve changes with unresolved critical issues.
-
-## 8. Repository Instructions
-
-- Follow the project rules below.
-- Inspect repository instructions before making changes.
-- Follow DESIGN.md for all applicable authenticated admin UI work.
-- If instructions conflict, identify the conflict and
-  resolve it according to repository guidance.
-- Do not override project-specific conventions with
-  generic preferences from this document.
-
----
-
-**These guidelines are working if:** fewer unnecessary changes in diffs, fewer rewrites due to overcomplication, and clarifying questions come before implementation rather than after mistakes.
-
-## Agent skills
-
-### Issue tracker
-
-Issues and specs live in GitHub Issues on `daonguyen1610/Nihome31042025` (`gh` CLI). External PRs are not a request surface. See `docs/agents/issue-tracker.md`.
-
-### Triage labels
-
-The five default triage labels, each named after its role. See `docs/agents/triage-labels.md`.
-
-### Domain docs
-
-Single-context: one root `GLOSSARY.md` plus `docs/adr/`. See `docs/agents/domain.md`.
-
-### Plain writing (mandatory)
-
-All prose written for people (chat replies, docs, README, commits, PRs, code comments, emails; Vietnamese or English) follows `.claude/skills/plain-writing/SKILL.md`. Load it before writing such text, and run `python3 .claude/skills/plain-writing/check.py <file>` on every file of prose you write. Exceptions are only those the skill lists.
-
-## Project context
-
-This repository contains a React frontend and an ASP.NET Core 8 backend developed and tested with Docker Compose. Work as a careful senior software engineer: understand existing behavior, make the smallest safe change, and leave the repository verifiable.
-
-## Instruction precedence
-
-Follow instructions in this order:
+## Precedence
 
 1. System and platform instructions.
-2. User instructions for the current task.
-3. This file and repository documentation.
+2. The user's instructions for the current task.
+3. This file and the repository docs. `DESIGN.md` governs all authenticated admin UI.
 4. Existing code conventions and local defaults.
-5. Divine and conquer technique. Break into smaller things, test carefully, evaluate risks.
 
-When repository instructions conflict, use the more specific and recent instruction, document the conflict, and ask the user when the choice could affect business behavior or data.
+When two repository rules conflict, the more specific and more recent one wins. Note the conflict, and ask the user when the choice could change business behavior or data.
 
-## Working principles
+## How to work
 
-- Read relevant nearby code, tests, migrations, and documentation before editing.
-- Prefer small, focused, reversible changes.
-- Preserve existing behavior and public contracts unless the task requires a change.
-- Reuse existing services, validators, components, and patterns. Search first, especially in 'src/lib/', 'Services/', and shared frontend utilities.
-- Avoid duplicating stable technical identifiers and shared logic. Define named
-  constants close to their owner, and reuse shared modules when multiple callers
-  need the same value or behavior. Keep configurable business values in ADMIN,
-  not constants. For API codes used across languages, prefer an existing shared
-  contract or generated types; otherwise define each value once per language and
-  verify the wire contract with tests. Do not create abstractions solely to hide
-  an independent test expectation.
-- Do not refactor unrelated code, add dependencies without justification, or invent requirements, APIs, translations, or business rules.
-- Keep frontend files formatted with the repository Prettier configuration.
-  Do not compress JSX, TypeScript, CSS, JSON, or configuration into long
-  single lines. Run `npm run format` after frontend edits and
-  `npm run format:check` before committing.
-- Record meaningful trade-offs, assumptions, blocked checks, and residual risks.
+- **Think first.** State your assumptions. When a request has several readings, show them instead of picking one silently. When something is unclear, name it and ask. When a simpler approach exists, say so.
+- **Ponytail.** Use the ponytail skill (`.claude/skills/ponytail/SKILL.md`) at level full for all coding and review: the smallest change that fully solves the task. Load it before you write, fix, refactor or review code. Switch level with `/ponytail lite|full|ultra`. Add no feature, abstraction, option or error handling nobody asked for.
+- **Surgical.** Every changed line traces to the request. Match the existing style. Leave unrelated code, comments and formatting alone; mention unrelated dead code instead of deleting it. Remove only the imports, variables and functions your own change left unused.
+- **Reuse.** Search before you write, especially `src/lib/`, `Services/` and the shared frontend utilities. Write no duplicate function. Define a named constant next to its owner and share it when several callers need it. Business values that ADMIN can configure are settings, never constants. For an API code used in both languages, use the shared contract or generated types; otherwise define it once per language and test the wire contract. Do not add an abstraction only to hide an independent test expectation. Follow SOLID.
+- **Invent nothing.** Add no dependency without a reason, and no requirement, API, translation or business rule that the sources do not give.
+- **Checkable goals.** Turn each task into a goal you can verify: a bug becomes a failing test that then passes, a refactor keeps the tests green. For multi-step work, write a short plan with a check per step.
+- **Cost.** Read only the relevant files. Prefer targeted tests to the full suite, which is slow. Repeat no check without a reason. Never trade correctness or security for tokens.
+- **Effort.** Low for docs, formatting and routine fixes; medium for multi-file features and business logic; high for hard debugging, architecture, security and important reviews; extra high for critical changes. Raise it when new risk appears.
+- **Review your own diff as a stranger's.** Read the whole relevant diff for logic errors, security holes, races, data integrity and regressions. Verify each finding in the code, separate confirmed bugs from possible risks, and report by severity. Never claim a test passed unless it ran. Approve nothing with an open critical issue.
+- Record trade-offs, assumptions, blocked checks and residual risks.
 
-## Issue-report workflow
+## Skills and tools
 
-For every reported defect, establish evidence before changing product code:
+Project skills live in `.claude/skills/` and ship with the repo. `.claude/settings.json` sets up the rest:
 
-1. Record the reported symptom, expected behavior, affected actor/data, and
-   environment. Check the current business contract and clarify ambiguity that
-   could change the expected outcome.
-2. Reproduce the issue on the unchanged implementation. Write and run the
-   smallest regression test at the appropriate layer first. For browser issues,
-   also exercise the real UI manually in the live Docker Compose application.
-   Add a live Playwright test only when browser behavior or deployed-stack wiring
-   is the defect contract. Do not add or update E2E tests for presentation-only
-   UI/UX changes such as spacing, colour, typography, visual hierarchy, wrapping,
-   or responsive layout; verify those changes manually at the affected widths.
-   Capture the
-   exact failing assertion or manual steps and observed result. A test that
-   fails for setup, permissions, or missing fixtures does not prove the defect.
-3. Use that failure to define the issue precisely. Investigate the relevant
-   UI, API, validation, persistence, data, permissions, and history until the
-   root cause is understood. Then choose the smallest complete fix.
-4. Run the same reproduction after the fix and relevant nearby regression
-   checks, including negative paths. Report before/after evidence and any
-   reproduction or validation blocked by the environment. Do not call an issue
-   fixed when its original symptom has not been verified.
+- **Plugins.** It enables the project plugins (ponytail, impeccable, superpowers, mattpocock-skills and others) and names their marketplaces, so Claude Code offers to install any missing plugin when the folder is trusted. Accept the defaults.
+- **graphify CLI.** At session start, `.claude/hooks/ensure-graphify.mjs` installs the `graphifyy` package with uv, pipx or pip when `graphify` is missing. Without Python it prints the install command instead.
 
-If automation is impractical, perform and record a manual reproduction before
-editing, then add an executable regression test for changed behavior where
-feasible. Do not change a failing test merely to make it pass without proving
-whether the failure is in the test or the product.
+- **Plain writing (mandatory).** All prose for people (chat replies, docs, README, commits, PRs, code comments, emails; Vietnamese or English) follows `.claude/skills/plain-writing/SKILL.md`. Load it before writing, and run `python3 .claude/skills/plain-writing/check.py <file>` on every prose file you write. The only exceptions are the ones the skill lists.
+- **Business validation.** After a non-trivial feature or business-rule change, run `senior-business-analyst` (actors, intent, rules, lifecycle, contracts, requirement-to-test traceability), then `business-functional-qa` (risk-based functional validation of the approved contract). Both must pass before a feature is business-ready. Use a separate agent or a clean context when you can; if you validate your own work, reread the source evidence and record that limit. Report ambiguity, missing evidence, defects, blocked checks and residual risk. Only the product or business owner accepts requirement risk. Fix findings only when asked, then rerun the affected validation.
+- **Issues.** Issues and specs live in GitHub Issues on `daonguyen1610/Nihome31042025` (`gh` CLI). External PRs are not a request surface. Details: `docs/agents/issue-tracker.md`; the five triage labels: `docs/agents/triage-labels.md`.
+- **Domain docs.** One root `GLOSSARY.md` plus `docs/adr/`. See `docs/agents/domain.md`.
+- **graphify.** The knowledge graph lives in `graphify-out/`. When the user types `/graphify`, use the graphify skill before anything else.
+  - When `graphify-out/graph.json` exists, run `graphify query "<question>"` before your first grep, search or source read for a codebase question, and put this rule in every subagent prompt that explores code. Read raw files only for lines the graph or an earlier read located. Use `graphify path "<A>" "<B>"` for relationships, `graphify explain "<concept>"` for one concept, and `graphify section "<heading>"` for the text under a Markdown heading.
+  - When `graphify-out/wiki/index.md` exists, browse with it. Read `graphify-out/GRAPH_REPORT.md` only for broad architecture review or when query, path and explain fall short.
+  - After changing code, run `graphify update .` (AST only, no API cost).
+  - Dirty `graphify-out/` files after hooks or updates are expected and are no reason to skip graphify. Skip it only when the task is about a wrong graph or the user says so. A rebuilt `graph.json` is rewritten whole, so a large diff to it is expected; do not flag it as churn.
 
 ## Task lifecycle
 
 For every non-trivial task:
 
-1. Inspect repository state and identify affected code, data, documentation, and test layers.
-2. Clarify acceptance criteria and affected API or data contracts.
-3. Implement the smallest complete change.
-4. Add or update tests at the lowest appropriate test layer when executable
-   behavior changes.
-5. Run relevant checks and investigate failures to distinguish a bad test from
-   a product defect. For every .NET source or test change, run `dotnet format`
-   in the backend container for the affected projects, then run
-   `dotnet format --no-restore --verify-no-changes` for the solution, matching
-   CI. Include unit and integration test projects; a passing build or test run
-   does not replace format verification. Fix format failures and rerun the
-   affected tests after their final edit. For documentation-only or other
-   non-code changes that cannot affect build/runtime behavior, use
-   document-focused checks only; do not run code builds or automated test
-   suites.
-   Every new or changed integration or E2E test must be executed after its final
-   edit and pass before declaring the task complete. If its required environment
-   is unavailable, report the test as not run and the work as unverified; do not
-   claim a passing result from compilation, test listing, or an earlier version.
-6. Review the final diff for scope, security, compatibility, and accidental changes.
-7. Update documentation and seed data when required. The Seed data must quality, the data is crucial to reflect the business flow, as well as get the real context when look at the system. The name must be meaningful, and reflect to the business of Nicon.
-8. Commit the completed change using the Git rules below.
-9. Avoid run the full test suite, which takes a lot of time to complete. Only focus on the relevant test to confirm.
+1. Inspect the repository state and find the affected code, data, docs and test layers.
+2. Settle the acceptance criteria and the affected API and data contracts.
+3. Make the smallest complete change.
+4. Add or update tests at the lowest layer that proves changed behavior.
+5. Run the relevant checks (see Checks). Tell a bad test from a product defect.
+6. Review the final diff for scope, security, compatibility and stray changes.
+7. Update docs and seed data where needed. Seed data reflects the real NICON business flow with meaningful NICON names, and shows normal, empty, error and edge states.
+8. Commit (see Git).
 
-Do not declare work complete when required validation is skipped. If a check cannot run, state why and identify the risk.
+Work is not done while required validation is skipped. When a check cannot run, say why and name the risk.
 
-## Business validation
+### Bug reports
 
-For non-trivial features and business-rule changes, use these skills after implementation, in order:
+1. Record the symptom, expected behavior, affected actor and data, and environment. Check the current business contract and clarify any ambiguity that could change the expected result.
+2. Reproduce on the unchanged code with the smallest regression test at the right layer. For browser issues, also reproduce in the live Docker Compose app. Add a live Playwright test only when browser behavior or stack wiring is the defect. Capture the exact failing assertion or the manual steps and result. A test that fails on setup, permissions or missing fixtures proves nothing.
+3. Investigate UI, API, validation, persistence, data, permissions and history until the root cause is clear, then pick the smallest complete fix.
+4. Rerun the reproduction and nearby regression checks, including negative paths. Report before and after evidence. An issue is fixed only when its original symptom is verified gone.
 
-1. '.claude/skills/senior-business-analyst/SKILL.md' — validate actors, intent, rules, lifecycle, contracts, and requirement-to-test traceability.
-2. '.claude/skills/business-functional-qa/SKILL.md' — design and execute risk-based functional validation from the approved business contract.
+When automation is impractical, reproduce and record by hand before editing, then add an executable regression test where feasible. Change a failing test only after proving whether the test or the product is wrong.
 
-Use both before declaring a feature business-ready. Use a separate agent or clean review context when available. If the same agent validates its implementation, reread source evidence and record the independence limitation.
+## Business sources
 
-Report ambiguity, missing evidence, defects, blocked checks, and residual risk. Only the product or business owner may accept requirement risk. Fix findings only when requested, then rerun affected validation.
+Business behavior must match `docs/Nicon_BreakTask_v1.xlsx`, `docs/user_guide.md` and the customer evidence in `docs/Nicon/`. The canonical docs are the working contract; `docs/Nicon/` is the source material behind them.
 
-## Branching and repository safety
+- Before coding, research the docs, current behavior, code paths, data contracts and tests. Think through actors, intent, states, rules, permissions, dependencies and edge cases. Ask when ambiguity could change behavior or data.
+- After coding, check the result against the documented workflow and the customer's expectation.
+- `docs/Nicon/MoMs/`: dated decisions, open questions and priorities. Read them before trusting older PRD wording.
+- PRD and workflow DOCX files: the eight-module scope, cross-role interactions, the eleven-position KPI framework, the Google Drive tree and the mobile and desktop needs.
+- Schedule PDFs: read them for design, permit or construction planning. Keep hierarchical WBS, durations, planned start and finish, predecessors, milestones, calendars and baselines; never flatten a schedule into a checklist.
+- `docs/Nicon/BOQ/` workbooks: read representative ones before designing an import. They mix single and multi-sheet layouts, cover sheets, discipline sheets, bilingual labels, formulas, merged cells and project-specific names. They are discovery evidence, not one approved schema.
+- Source conflicts: the current user request wins, then a later confirmed meeting decision, then the canonical requirements and workflow, then older PRD attachments. Record the conflict, and keep an open decision when the later evidence is unconfirmed.
+- A meeting proposal, estimate, sample value, PDF date, colour, sheet name or customer project name becomes a product rule only when the canonical contract confirms it.
+- A requirement in `docs/Nicon/` is not proof of delivery. In canonical docs use only these labels: `Implemented` (persistence, API authorization, UI and tests all match), `Partial` (name the delivered subset and the gap), `Target` (no delivery claim), `Open decision` (name the owner and the decision). Never infer host or deployment status from a local branch.
 
-- Start on a task branch unless the user requests the current branch or the change is a small documentation-only update.
-- Branch from the designated default branch, normally 'main', unless instructed otherwise.
-- Check for uncommitted changes before switching branches. Never overwrite, reset, stash, or discard user changes without explicit approval.
-- Do not rewrite history, force-push, squash, or amend another commit unless explicitly requested.
-- Never commit secrets, credentials, private keys, tokens, local environment files, or sensitive production data. Stop and report the issue if discovered.
+### Domain boundaries
 
-## UI/UX for nontechnical users
+- `OperationalProject` is the business root. Construction Task, Diary, Punch, Acceptance, As-Built, Handover and Permit still use `DesignProjectId`; HSE, Procurement, Finance and project documents use `OperationalProjectId`. This is a compatibility boundary: build no new cross-module aggregate on `DesignProjectId`. Any migration needs backfill, uniqueness and conflict rules, compatibility behavior, a rehearsal and a rollback.
+- Keep the BOQ kinds apart: preliminary Quote BOQ, Tender Estimate, design quantity takeoff, approved Execution BOQ revision and Final BOQ. Only the applicable approved Execution BOQ constrains MR and warehouse. Never promote a workbook from its module, file name or sheet label.
+- Drive folders follow the PRD v2 section 7 tree, one `ProjectDocumentCategory` per folder (`Survey` sits under `01_CoHoi_BaoGia`). The 2026-11-26 switch dropped old bindings without moving files because no production data existed. Once customers use Drive in production, keep the current bindings until an approved, reversible migration moves, rebinds and verifies the old files.
 
-The website serves nontechnical staff. Every page must be easy to understand
-and use without knowledge of the implementation or help from a developer.
+### Module 4: construction and acceptance
 
-- Make the page purpose, current project or record, current status, and next
-  available action clear at a glance. Use meaningful business names and codes
-  instead of internal IDs.
-- Use plain, familiar language. Explain necessary business abbreviations on
-  first use. Keep API names, database terms, JSON, and other implementation
-  details out of normal user workflows.
-- Give each task one clear primary action. Label buttons with a specific verb
-  and object, such as "Save plan" or "Send for approval". Keep secondary actions
-  visually quieter and destructive actions clearly distinguishable.
-- Organize information in the order users do the work. Group related fields,
-  place instructions beside the relevant control, and reveal advanced details
-  only when needed. Avoid duplicate headings, repeated instructions, and walls
-  of text.
-- Make features discoverable through clearly named navigation. Keep sidebar
-  labels, page titles, breadcrumbs, tabs, and action labels consistent. Preserve
-  relevant project and record context when navigating between related pages.
-- Explain prerequisites before users attempt an action. If an action is
-  blocked, state why and provide the next step their role can perform. Never
-  leave an unexplained disabled button or an empty selector as the only clue.
-- Use persistent field labels, readable numbers and dates, and useful examples.
-  Clearly identify required fields. Prefer searchable choices with meaningful
-  names over asking users to enter technical identifiers.
-- Distinguish loading, first use, no search results, missing prerequisites,
-  permission restrictions, and failures. Empty states should explain how to
-  proceed; errors should explain what needs correction or how to recover.
-- Confirm what was saved, submitted, approved, or rejected. Preserve entered
-  work after a failed operation and make retry behavior clear. Follow the
-  existing confirmation and deletion policies for consequential actions.
-- Keep text readable, controls easy to reach, and layouts usable on desktop,
-  tablet, and mobile. Support keyboard navigation, visible focus, accessible
-  labels, and sufficient contrast. Never communicate status through color or
-  icons alone.
-- Keep all user-facing guidance in the supported translation system. Check
-  that translated text and long project names remain readable without hiding
-  the information needed to act.
-- Before calling a UI change complete, inspect the rendered page and walk
-  through the intended user's task. Verify that a nontechnical person can tell
-  where they are, what to do next, why something is blocked, and whether their
-  action succeeded. Follow the task's agreed validation scope.
+The Module 4 contract in `docs/application_developer.md` is mandatory for construction work.
 
-## Frontend and backend integration
+- Two stages: Phòng CM prepares the project after the Upstream D&B or construction contract is signed; then BCH and Phòng CM work in parallel during construction.
+- A signed Upstream contract only makes CM preparation eligible. Set `ReadyToStart` or `InConstruction` only after a server-side gate checks released IFC, valid required permits, a published schedule baseline, an approved BCH and resource plan, and a locked Budget Baseline. Also require site handover, method statement and HSE plan when the approved project or ISO template marks them required. Keep an evidence snapshot and the actor for the gate.
+- BCH creates field evidence and runs its site; Phòng CM supervises many projects and does the independent level-2 review. Keep them as separate roles, menu permissions and status transitions.
+- The preparation baseline is explicit: WBS and Gantt, critical path, Baseline S-Curve, BCH organization, resource plan and locked Budget Baseline. A published baseline is never overwritten: version the change and keep the audit history. Budget or scope changes need the applicable VO approval.
+- A resource request is typed as material, equipment or labour. Material requests reuse the MR and BOQ workflow. Over-limit or unplanned requests need CM level-2 approval before Procurement.
+- QA/QC, HSE, Punchlist, daily diary, Upstream QS and Downstream QS are distinct records, each with project and WBS links, lifecycle, responsible actor, evidence, timestamps and concurrency control.
+- Upstream QS links to the owner (CĐT) contract and a receivable milestone; Downstream QS links to the subcontractor contract and a payable dossier. Never merge the directions or infer direction from the sign of an amount.
+- Schedule variance is measured against the published Baseline S-Curve. A delay strictly above 5% raises a red alert to the Site Manager and requires an explanation and recovery plan. Persist the inputs and baseline version so the result can be recomputed.
+- Separation of duties is enforced on the server: the author of an MR, QA/QC dossier, QS batch, HSE violation or VO cannot do its independent CM review.
+- Only released IFC revisions show as construction instructions. Suppliers, Downstream contracts, payment milestones, VOs and KPI ownership stay in Modules 5, 6 and 8; Module 4 refers to them by stable ID and copies no master data.
+- Quality records sync to `04_Thi_cong_Nghiem_thu` through the existing durable document workflow. The database metadata, state, permissions, versions and audit history are authoritative. A Drive failure is visible and retryable.
+- BCH screens are mobile-first for weak connections, with safe retry and offline behavior. CM screens are desktop-first for comparison, exception review and portfolio monitoring. Test duplicate submits and reconnect conflicts.
+- Get a product decision before building the open details: variance period and formula, baseline unlock authority, approval matrix, mandatory QA/QC checklist and payment dossier contents.
 
-- Keep frontend behavior, backend behavior, DTOs, validation, and API contracts aligned. Update both sides when a contract changes.
-- Handle loading, error, empty, success, and responsive states where applicable.
-- Never hardcode a value that can be configured in ADMIN. Runtime behavior must
-  read the persisted administrator setting or managed master data through the
-  backend, including limits, thresholds, options, recipients, and templates.
-  Do not keep a second fixed value in React, services, controllers,
-  `appsettings`, or environment variables that overrides an ADMIN change.
-  An ADMIN change must take effect without a code change or redeployment.
-- Put initial values in the appropriate seed or migration only to initialize
-  persisted settings. Keep technical safety ceilings distinct from business
-  settings, document them, and expose any effective limit to the ADMIN UI;
-  never silently clamp a configured value. Validate administrator changes on
-  the server, enforce management permissions, and test that a saved change
-  affects the actual business operation.
-- Fetch business data such as categories from the backend API or ADMIN-managed
-  master data; do not duplicate option lists in React.
-- Do not hardcode 'localhost' or deployment-specific media/API hosts. Store backend media as host-relative paths such as '/images/example.png', resolved through a shared helper.
-- Every number entering to the form, for example: 100000. The frontend must resolve to readable version. like 100.000. Apply for every scenarios in the system.
-- Centralize content translations in '/admin/translations'. Add i18n keys rather than embedding display text.
-- Manage translations of user-managed content, including role-group names, in
-  the Dịch nội dung section of '/admin/translations'. Create/edit dialogs collect
-  only the source-language content; they must not require or edit translations
-  for other languages. Preserve existing translations when source content changes.
-- Throughout development, updates, refactors and bug fixes, identify every new
-  or changed translatable content type and field. In the same change, register
-  and maintain it in Dịch nội dung, including existing records, permissions,
-  validation, translation progress, reset/deletion and runtime language reads.
-  Keep source and translated values intact across edits and migrations; clearly
-  distinguish an untranslated placeholder from a completed translation. Cover
-  the management and displayed result with appropriate tests in every supported
-  language. Do not treat a translation key or persisted placeholder alone as
-  evidence that a content translation is complete.
-- Keep translation keys and seeded content aligned in all supported languages.
-- Every application email must have an editable template in `/admin/email-templates` (subject and body), a preview of the actual rendered message before sending, and a documented set of supported variables. Do not hardcode a send-only email body in a service or controller. Render variables server-side with appropriate HTML encoding, validate edited templates/content on the server, enforce template-management and send/edit permissions, and cover the rendered email in tests. Keep existing templates working when adding a new email type.
-- For entities with fields such as 'NameVi', 'Name', 'NameZh', and 'NameJa', populate every required language field on every write path: create, seed, migration, and legacy-data auto-create. Do not rely on read-time fallback.
-- Think before code, do not make any duplicate functions, follow the SOLID principles. And make the code clean, direct changes.
+## UI for nontechnical staff
 
-## Clear responses and diagnostic logs
+Every page must be usable by nontechnical staff without a developer's help.
 
-- For every backend result shown to a customer or staff member, make the UI
-  state what happened, which record or step is affected, why an action is blocked
-  when the reason is known, and what the user can do next. Make success, pending,
-  empty, validation, permission, conflict, and failure states truthful and
-  distinct. Do not show a generic failure when the server knows a useful reason.
-- Return a stable error code and field or workflow context from the API where
-  applicable. The client must present an understandable, localized message and
-  an actionable next step based on the actual response; do not silently replace
-  a specific server error with a vague toast or invent a cause on the client.
-  Give examples for input rules and tell the user when to retry, refresh, correct
-  data, request access, or contact support. Suggest only actions their role can
-  perform, and do not disclose restricted record details in permission errors.
-- Keep customer-facing text free of stack traces, SQL, internal paths, secrets,
-  raw exception names, and sensitive personal data. When an unexpected error
-  has no safe explanation, state that the operation did not complete, preserve
-  the user's work where possible, and provide a support reference or request ID.
-- Write structured diagnostic logs with the operation, outcome, safe record
-  identifier, reason or error code, and correlation ID needed to investigate.
-  Use an appropriate severity and include the next operational step for failures
-  that need intervention. Do not log credentials, tokens, full request bodies,
-  sensitive customer data, or misleading success before a durable operation
-  completes. Logs provide detail for operators; API and UI messages guide users.
-- Cover the returned error code and message context in integration tests, and
-  verify the rendered guidance in a browser test when user action depends on it.
-  Keep all user-visible wording in the supported translation system.
+- At a glance, the page shows its purpose, the current project or record, its status and the next action. Use business names and codes, never internal IDs.
+- Use plain, familiar words. Explain a business abbreviation on first use. Keep API names, database terms and JSON out of normal workflows.
+- One clear primary action per task, labelled with a verb and an object ("Save plan", "Send for approval"). Secondary actions are quieter; destructive ones look different.
+- Order information the way people do the work. Group related fields, put instructions beside their control, reveal advanced details on demand. No duplicate headings, repeated instructions or walls of text.
+- Name navigation clearly and keep sidebar labels, page titles, breadcrumbs, tabs and action labels consistent. Keep the project and record context when moving between related pages.
+- Explain prerequisites before the action. When an action is blocked, say why and give the next step the person's role can take. A disabled button or an empty selector never stands alone.
+- Use persistent field labels, readable numbers and dates, and helpful examples. Mark required fields. Prefer searchable choices with real names over typed identifiers.
+- Tell apart loading, first use, no results, missing prerequisite, no permission and failure. Empty states say how to proceed; errors say what to fix or how to recover.
+- Confirm what was saved, sent, approved or rejected. Keep entered work after a failure and make retry clear. Follow the confirmation and deletion policies for consequential actions.
+- Readable text, reachable controls, layouts that work on desktop, tablet and mobile. Keyboard navigation, visible focus, accessible labels, enough contrast. Status is never shown by colour or icon alone.
+- All user-facing text goes through the translation system. Check that translations and long project names stay readable without hiding what people need.
+- Before calling a UI change done, open the rendered page and walk the user's task: can a nontechnical person tell where they are, what to do next, why something is blocked and whether it worked?
 
-## Validation rules
+## Frontend and backend contract
 
-Every user-writable field needs explicit rules for presence, format, length, range, normalization, and cross-field relationships as applicable.
+- Keep frontend, backend, DTOs, validation and API contracts aligned; change both sides together. Handle loading, error, empty, success and responsive states.
+- **ADMIN settings.** Never hardcode a value ADMIN can configure. Runtime behavior reads the persisted setting or managed master data through the backend: limits, thresholds, options, recipients, templates. No second fixed value in React, services, controllers, `appsettings` or environment variables may override it, and an ADMIN change takes effect without a code change or redeploy. Seeds and migrations only set initial values. Keep technical safety ceilings separate from business settings, document them, show the effective limit in the ADMIN UI, and never clamp a configured value silently. Validate ADMIN changes on the server, enforce the manage permission, and test that a saved change affects the real operation.
+- Business lists such as categories come from the API or ADMIN master data, never a copy in React.
+- Never hardcode `localhost` or a deployment host. Store media as host-relative paths (`/images/example.png`) resolved by the shared helper.
+- Every number shown or entered in a form displays with separators (100000 shows as 100.000), everywhere.
+- **Translations.** Use i18n keys, never inline display text; keys are managed in `/admin/translations` and seeded in every supported language. User-managed content (role-group names, for example) is translated in the Dịch nội dung section of `/admin/translations`. Create and edit dialogs collect only the source language and leave other translations intact when the source changes. Whenever a change adds or alters translatable content, register it in Dịch nội dung in the same change: existing records, permissions, validation, progress, reset and deletion, and runtime reads. Keep source and translated values intact across edits and migrations, and tell an untranslated placeholder from a finished translation. Test management and display in every supported language; a key or a placeholder alone does not prove a translation is done.
+- **Emails.** Every application email has an editable subject and body in `/admin/email-templates`, a preview of the real rendered message before sending, and a documented variable list. Render variables on the server with HTML encoding, validate edited templates on the server, enforce template and send permissions, and test the rendered email. Existing templates keep working when a new type is added.
+- Entities with `NameVi`, `Name`, `NameZh` and `NameJa` fill every required language on every write path: create, seed, migration and legacy auto-create. Never rely on a read-time fallback.
 
-- Validate in the frontend for feedback and on the server for protection. Frontend-only validation is insufficient.
-- Validate format, not only presence. A non-empty phone number or email address is not necessarily usable.
-- Do not assume '[EmailAddress]' or '[Phone]' enforces the required project format.
-- Reuse the shared validators in 'nihomebackend/Services/ContactValidation.cs' and 'nihomeweb/src/lib/validation.ts'; do not add a parallel regex.
-- User-facing validation messages must identify the field, explain the rule, and include an accepted example when useful. Add frontend messages as i18n keys.
-- Keep fixtures and seed data valid. Do not weaken validation merely to make invalid fixtures pass.
+## Errors and logs
 
-Before finishing a form or write endpoint, identify each field's invalid-value rule and the server location that enforces it.
+- For every backend result a person sees, the UI says what happened, which record or step it affects, why an action is blocked when the reason is known, and what to do next. Success, pending, empty, validation, permission, conflict and failure states are truthful and distinct.
+- The API returns a stable error code with field or workflow context. The client shows a clear, localized message and a next step from the real response; it never replaces a specific server error with a vague toast or invents a cause. Give input examples, and say when to retry, refresh, fix data, request access or contact support. Suggest only actions the role can take, and reveal no restricted details in permission errors.
+- User-facing text carries no stack traces, SQL, internal paths, secrets, raw exception names or sensitive personal data. For an unexpected error with no safe explanation, say the operation did not complete, keep the user's work, and give a support or request ID.
+- Logs are structured: operation, outcome, safe record ID, reason or error code, correlation ID, and the next operator step for failures that need action, at the right severity. Never log credentials, tokens, full request bodies or sensitive customer data, and never log success before the durable write completes.
+- Cover error codes and message context in integration tests, and the rendered guidance in a browser test when the user's next action depends on it.
 
-## Core business alignment
+## Validation
 
-All implementation decisions that affect business behavior must comply with
-`docs/Nicon_BreakTask_v1.xlsx`, `docs/user_guide.md`,
-and the customer evidence retained under `docs/Nicon/`. The canonical Markdown
-documents define the current working contract; `docs/Nicon/` provides the
-auditable source material used to interpret and validate it.
+Every writable field has explicit rules for presence, format, length, range, normalization and cross-field relations. Before finishing a form or write endpoint, name each field's invalid-value rule and the server code that enforces it.
 
-- Before implementing, research the relevant documentation, existing behavior, code paths, data contracts, and tests. Do not start coding from assumptions.
-- Think through the actors, business intent, workflow states, rules, permissions, dependencies, edge cases, and expected outcomes before choosing a solution.
-- State unresolved ambiguity and request clarification when it could change business behavior or data; do not invent missing requirements.
-- Prefer the smallest solution that satisfies the confirmed business flow, avoids unnecessary work, and improves delivery efficiency without weakening correctness or validation.
-- After implementation, verify the result against the documented workflow and customer expectation before declaring the task complete.
+- Validate in the frontend for feedback and on the server for protection; frontend-only validation is not enough.
+- Check format as well as presence. `[EmailAddress]` and `[Phone]` do not enforce the project format.
+- Reuse `nihomebackend/Services/ContactValidation.cs` and `nihomeweb/src/lib/validation.ts`; add no parallel regex.
+- Messages name the field, explain the rule and give an accepted example where it helps. Frontend messages are i18n keys.
+- Keep fixtures and seed data valid. Never weaken validation to let a bad fixture pass.
 
-### Customer evidence under docs/Nicon
+## Hard delete
 
-- Read `docs/Nicon/MoMs/` for dated decisions, open questions, delivery
-  priorities, and evidence timestamps before relying on older PRD wording.
-- Read the PRD and workflow DOCX files for the eight-module scope, cross-role
-  interactions, eleven-position KPI framework, Google Drive structure, and
-  mobile/desktop requirements.
-- Inspect the relevant schedule PDFs when implementing design, permitting, or
-  construction planning. Preserve hierarchical WBS, task duration, planned
-  start/finish, predecessors, milestones, calendars, and baseline data; do not
-  reduce the schedule to a flat checklist.
-- Inspect representative workbooks under `docs/Nicon/BOQ/` before designing an
-  import contract. They contain both single-sheet and multi-sheet structures,
-  summary/cover sheets, discipline sheets, bilingual labels, formulas, merged
-  cells, and project-specific naming. Treat them as discovery evidence, not as
-  one automatically approved schema.
-- When sources conflict, the explicit current user request wins, followed by a
-  later confirmed meeting decision, then the canonical requirements/workflow,
-  then older PRD/workflow attachments. Record the conflict and preserve an open
-  decision when later evidence is not confirmed.
-- Do not treat a meeting proposal, effort estimate, sample workbook value, PDF
-  date, color, sheet name, or customer-project name as a product rule unless it
-  is confirmed in the canonical contract.
-- Keep implementation status separate from target scope. A requirement in
-  `docs/Nicon/` is not evidence that the API, UI, migration, seed, or test is
-  delivered.
-- Use only these delivery labels in canonical documentation: `Implemented`
-  requires matching persistence, API authorization, UI and appropriate tests;
-  `Partial` identifies the exact delivered subset and gap; `Target` has no
-  delivery claim; `Open decision` names the owner/decision needed. Do not infer
-  host/deployment status from the local branch.
-- Treat `OperationalProject` as the business root. Existing Construction Task,
-  Diary, Punch, Acceptance, As-Built, Handover and Permit records still use
-  `DesignProjectId`; HSE, Procurement, Finance and project documents use
-  `OperationalProjectId`. This is a compatibility boundary, not permission to
-  create new cross-module aggregates on `DesignProjectId`. Any migration needs
-  backfill, uniqueness/conflict rules, compatibility behavior, rehearsal and
-  rollback.
-- Distinguish preliminary Quote BOQ, Tender Estimate, Design quantity takeoff,
-  approved Execution BOQ revision and Final BOQ. Only the applicable approved
-  Execution BOQ constrains MR/warehouse; never promote a workbook based only on
-  its module, filename or sheet label.
-- Drive folders follow the PRD v2 section 7 tree, one `ProjectDocumentCategory`
-  per folder (`Survey` nests under `01_CoHoi_BaoGia`). The 2026-11-26 switch
-  dropped old folder bindings without moving files because no production data
-  existed. Once customers use Drive in production, preserve current bindings
-  until an approved, reversible topology migration moves/rebinds and verifies
-  historical files.
+A hard delete is a business operation, not a `DbSet.Remove` call. Every user-facing root delete follows "Permanent Aggregate Deletion" in `docs/application_developer.md`.
 
-## Module 4 construction and acceptance rules
+- An authorized `GET .../{id}/deletion-impact` endpoint classifies every dependent group, files and external bindings included, as `Delete`, `Unlink` or `Block`.
+- The `DELETE` body carries the typed resource code and a deterministic plan token. The plan is recomputed inside the delete transaction; a changed plan returns `409 Conflict`.
+- The server enforces authorization, confirmation, concurrency and blockers.
+- One transaction deletes owned records, unlinks independent ones and keeps unrelated roots.
+- Files are never orphaned or destroyed silently. Clean them up through the document services, block while cleanup is pending, and disclose external folders that are unlinked but kept. Delete images and files that no background job still uses.
+- The frontend uses the shared deletion-impact dialog, never `window.confirm` or a client-side delete loop.
+- Seed dependency labels and messages in Vietnamese, English, Chinese and Japanese.
+- Integration tests cover authorization, counts and actions, confirmation, blockers, stale plans, concurrency, cleanup and unlinking, and unchanged state after a rejection.
+- Seeded and demo roots follow the same rules as user data.
 
-Treat the Module 4 contract in `docs/application_developer.md` as mandatory for construction work.
+## Backend and data
 
-- Preserve the two-stage lifecycle: Phòng CM prepares the project after the
-  Upstream D&B/construction contract is signed; BCH and Phòng CM then operate
-  in parallel during construction.
-- A signed Upstream D&B/construction contract only makes CM preparation
-  eligible. Do not set `ReadyToStart`/`InConstruction` until a server-side gate
-  verifies applicable released IFC, valid required permits, published schedule
-  baseline, approved BCH/resource plan and locked Budget Baseline. Apply site
-  handover, method statement and HSE plan when the approved project/ISO template
-  marks them required; retain an evidence snapshot and actor for the gate.
-- Preserve the organizational boundary. BCH creates field evidence and runs the
-  assigned site; Phòng CM supervises multiple projects and performs independent
-  level-2 review. Do not collapse both into one role, menu permission, or status
-  transition.
-- Model the preparation baseline explicitly: WBS/Gantt, critical path,
-  Baseline S-Curve, BCH organization, resource plan, and locked Budget Baseline.
-  Never overwrite a published baseline; version changes and keep their audit
-  history. Budget/scope changes require the applicable VO authorization.
-- Resource requests must be typed as material, equipment/machinery, or labour.
-  Reuse the existing MR/BOQ workflow for material requests. Over-limit or
-  unplanned requests require CM level-2 approval before Procurement.
-- Keep QA/QC, HSE, Punchlist, daily diary, Upstream QS, and Downstream QS as
-  distinct business records with project/WBS links, lifecycle, responsible
-  actor, evidence, timestamps, and concurrency control.
-- Upstream QS links to the Owner/CĐT contract and receivable milestone;
-  Downstream QS links to the subcontractor/team contract and payable dossier.
-  Do not merge directions or infer direction from amount signs.
-- Compute schedule variance against the published Baseline S-Curve. A delay
-  strictly greater than 5% raises a red alert to the Site Manager and requires
-  an explanation/recovery plan. Persist calculation inputs and baseline version
-  so the result is reproducible.
-- Enforce separation of duties server-side: an author cannot perform the
-  independent CM review of the same MR, QA/QC dossier, QS batch, HSE violation,
-  or VO. UI hiding alone is insufficient.
-- Only released IFC revisions are visible as construction instructions. Keep
-  suppliers, Downstream contracts, payment milestones, VOs, and KPI ownership
-  in Modules 5, 6, and 8; Module 4 references them by stable IDs rather than
-  copying master data.
-- Synchronize quality records to `04_Thi_cong_Nghiem_thu` through the existing
-  durable document workflow. Database metadata, workflow state, permissions,
-  versions, and audit history remain authoritative; a Drive failure must be
-  visible and retryable.
-- Design BCH screens mobile-first for weak connectivity and safe retry/offline
-  behavior. Design CM controls for desktop comparison, exception review, and
-  portfolio monitoring. Test duplicate submission and reconnect conflicts.
-- Before implementing unresolved details such as variance period/formula,
-  baseline unlock authority, approval matrix, mandatory QA/QC checklist, and
-  payment dossier composition, obtain a product/business decision; do not
-  invent them.
-
-## Hard-delete policy
-
-Hard delete is a business operation, not a direct 'DbSet.Remove' call. Every user-facing root delete must follow the Permanent Aggregate Deletion section in 'docs/application_developer.md'.
-
-- Add an authorized 'GET .../{id}/deletion-impact' endpoint. Classify every dependent group as 'Delete', 'Unlink', or 'Block', including files and external bindings.
-- Require a typed resource code and deterministic plan token in the 'DELETE' body. Recompute the plan inside the delete transaction and return '409 Conflict' if it changed.
-- Enforce authorization, confirmation, concurrency, and blockers on the server.
-- Execute aggregate database changes in one transaction: delete owned records, unlink independent records, and preserve unrelated roots.
-- Never silently orphan or destroy files. Use existing document services for cleanup, block while cleanup is pending, and disclose external folders that are unlinked but preserved.
-- Use the shared frontend deletion-impact dialog. Do not use 'window.confirm' or client-side loops to delete an aggregate graph.
-- Seed dependency labels and messages in Vietnamese, English, Chinese, and Japanese.
-- Integration tests must cover authorization, counts/actions, confirmation, blockers, stale plans, concurrency, cleanup/unlinking, and unchanged state after rejection.
-- Seeded and demo roots follow the same contract as user-created data.
-- Support delete images, files whenever those resources did not link or use in the background job.
-
-## ASP.NET Core and data access
-
-- Keep controllers thin; put business logic in services and use dependency injection.
-- Use DTOs at API boundaries rather than exposing persistence entities.
-- Use 'async'/'await' for I/O and cancellation tokens where supported.
-- Do not change schema without an EF Core migration.
-- Avoid N+1 queries. Use 'AsNoTracking()' for read-only queries when tracking is unnecessary.
-- Review migration files for correctness, data safety, rollback implications, and environment compatibility before applying them.
-- Do not run 'dotnet', EF, or database commands directly on the host when the backend container is available.
-
-## Docker and EF commands
-
-Confirm the actual container with 'docker compose ps'; the name may differ from this example.
+- Thin controllers; business logic in services, wired by dependency injection. DTOs at API boundaries, never persistence entities.
+- `async`/`await` for I/O, with cancellation tokens where supported. Avoid N+1 queries; use `AsNoTracking()` for read-only queries.
+- Every schema change has an EF Core migration. Review each generated migration for correctness, data safety, rollback and environment compatibility before applying it.
+- Run `dotnet`, EF and database commands inside the backend container, not on the host. Find its name with `docker compose ps`.
 
 ```bash
-docker compose ps
 docker exec <backend-container> dotnet build
 docker exec <backend-container> dotnet ef migrations add <Name>
 docker exec <backend-container> dotnet ef database update
@@ -527,103 +178,38 @@ docker exec <backend-container> dotnet ef migrations remove
 docker exec <backend-container> dotnet ef migrations script
 ```
 
-Always inspect generated migrations before applying them.
+## Tests
 
-## Test strategy
+Use the lowest layer that proves the behavior, and do not repeat one assertion at every layer. Rule of thumb: pure logic is a unit test, an HTTP, auth or persistence contract is an integration test, browser or deployed-stack behavior is E2E. Tests must catch defects, not mirror the implementation. Find the root cause before changing a failing test or the product.
 
-Choose the lowest test layer that can prove the behavior. Do not duplicate the same assertion at every layer.
-
-- Unit tests ('nihomebackend.tests'): isolated services, validation, branching, JSON handling, cache invalidation, and file-resolution helpers. Use InMemory EF and Moq where appropriate; no HTTP or Docker.
-- Integration tests ('nihomebackend.integration.tests'): the real ASP.NET pipeline through 'WebApplicationFactory', including middleware, auth, model binding, EF persistence, API contracts, CRUD, validation, and authorization.
-- E2E tests ('nihomeweb/e2e/smoke'): live browser tests against the running Docker Compose environment, using its served frontend, backend API, SQL Server, configuration, and seeded accounts. Cover browser rendering, SPA mounting, JavaScript errors, route rendering, and deployed-stack wiring such as CORS and health checks. API-only behavior belongs in integration tests.
-- Do not add E2E tests for presentation-only UI/UX changes. This includes CSS,
-  spacing, colour, typography, visual hierarchy, wrapping, and responsive layout
-  when the user interaction and business behavior are unchanged. Validate these
-  changes with a focused live browser review at the affected viewport sizes.
-- Add or change E2E coverage only when the acceptance contract depends on browser
-  behavior, such as navigation, focus/keyboard interaction, preserving form input,
-  browser-only APIs, or deployed frontend/backend wiring. Do not copy a visual
-  assertion across unrelated E2E suites or add broad screenshot tests by default.
-- Start Docker Compose and confirm its services and application endpoint are ready before running E2E. Set `BASE_URL` to the Compose-served application. A Vite dev server, mocked/intercepted API responses, or an in-memory backend may support a separate UI test, but its result does not count as a live E2E pass. Report mock-based and live-stack results separately.
-- E2E and Integration tests validate fully business pipeline test. Not only feature level.
-- Covers Happy path, Negative path testing. Ensure all test cases to cover business scenarios of the customers.
-- Use high quality data for testing with the real use cases.
+- **Unit** (`nihomebackend.tests`): isolated services, validation, branching, JSON handling, cache invalidation, file-resolution helpers. InMemory EF and Moq; no HTTP or Docker.
+- **Integration** (`nihomebackend.integration.tests`): the real ASP.NET pipeline through `WebApplicationFactory`: middleware, auth, model binding, EF persistence, API contracts, CRUD, validation and authorization.
+- **E2E** (`nihomeweb/e2e/smoke`): live browser tests against the running Docker Compose stack, with its served frontend, API, SQL Server, configuration and seeded accounts. They cover rendering, SPA mounting, JavaScript errors, routes and stack wiring such as CORS and health checks. API-only behavior belongs in integration tests.
+- Add or change E2E only when the acceptance contract depends on the browser: navigation, focus and keyboard, keeping form input, browser-only APIs, or frontend-backend wiring. Presentation-only changes (CSS, spacing, colour, typography, hierarchy, wrapping, responsive layout) with unchanged behavior get a live browser review at the affected widths instead. No copied visual assertions across suites and no screenshot tests by default.
+- Before E2E, start Docker Compose, confirm the services and the app endpoint are ready, and set `BASE_URL` to the Compose-served app. A Vite dev server, mocked API or in-memory backend can back a separate UI test, but it never counts as a live E2E pass; report the two separately.
+- Integration and E2E tests cover whole business pipelines, not single features, with happy and negative paths, realistic data and the customer's real scenarios.
+- Every new or changed integration or E2E test must run and pass after its final edit before the task is done. If its environment is unavailable, report it as not run and the work as unverified; compiling, listing tests or an earlier run is no pass.
 
 ### Test actors
 
-Unit, integration, and E2E tests run each business step as its real **actor**: the role the NICON approval matrix (PRD v2 section 4) or the project RACI names for that step, in the right department. The salesperson creates leads, quotes, and sale contracts; the Trưởng bộ phận of the department (`DEPT_HEAD` with that department) checks and approves that department's steps; PM, Chỉ huy trưởng, QS, Kế toán, and Cung ứng act in their own flows. Use the seeded account for that actor: `TEST_USERS` in `nihomeweb/e2e/fixtures/auth.ts`, `TestDataSeeder.BusinessRolePhonesByCode` in integration tests, and the actor's role code in unit tests.
+Each business step runs as its real actor: the role the NICON approval matrix (PRD v2 section 4) or the project RACI names for it, in the right department. The salesperson creates leads, quotes and sale contracts; the department's Trưởng bộ phận (`DEPT_HEAD` with that department) checks and approves its steps; PM, Chỉ huy trưởng, QS, Kế toán and Cung ứng act in their own flows. Use the seeded account: `TEST_USERS` in `nihomeweb/e2e/fixtures/auth.ts`, `TestDataSeeder.BusinessRolePhonesByCode` in integration tests, and the role code in unit tests.
 
-- Super Admin and Admin are supervision and configuration roles. Use them to set up the system (users, roles, workflows, settings, master data) and in tests whose subject is that supervision or configuration. A business step run as Super Admin passes view-all and owner checks, which hides the permission and scope defects the test exists to find.
-- A fixture outside the flow under test (a record already in a given state, a lookup) may be created through the database or an admin call. The steps under test still run as the actor.
-- Where an approval chain leaves out the creator or owner, make the creator a different person from every approver, as in production.
+- Super Admin and Admin are for supervision and configuration (users, roles, workflows, settings, master data) and for tests about those. A business step run as Super Admin passes view-all and owner checks and hides the very defects the test should find.
+- Fixtures outside the flow under test may be created through the database or an admin call; the steps under test still run as the actor.
+- Where an approval chain excludes the creator or owner, make the creator someone other than every approver, as in production.
 
-Use this rule: pure logic → unit; HTTP/auth/persistence contract → integration; browser or deployed-stack behavior → E2E. Tests must detect defects, not merely reproduce the implementation. Find the root cause before changing a failing test or product code.
+## Checks
 
-## Documentation and quality checks
-
-Keep the root of `docs/` limited to these canonical files plus the curated
-`docs/Nicon/` customer-evidence directory, the `docs/agents/` directory,
-which holds only agent-skill settings (issue tracker, triage labels, domain
-docs), and the `docs/adr/` directory, which holds only architecture decision
-records:
-
-- `application_developer.md` — setup, architecture, API contracts, migrations, operations, and testing guidance.
-- `Nicon_BreakTask_v1.xlsx` — authoritative customer task breakdown.
-- `user_guide.md` — delivered user workflows and operating instructions.
-
-`docs/Nicon/` may contain only customer-provided or customer-derived source
-evidence organized as follows:
-
-- `MoMs/<YYYY-MM-DD>/` — dated meeting minutes, BA synthesis, decisions, open
-  questions, and delivery priorities.
-- `BOQ/` — representative BOQ/quotation workbooks retained byte-for-byte.
-- Root-level PRD/workflow DOCX and schedule PDF files supplied by NICON.
-
-Do not place implementation notes, generated previews, extracted text, test
-artifacts, temporary conversions, or duplicate canonical guides in
-`docs/Nicon/`.
-
-During every change:
-
-- Update the relevant canonical file in place when behavior, configuration, API contracts, workflows, or operations change.
-- Do not add other root files or subdirectories under `docs/` unless the user
-  explicitly changes this allowlist.
-- Do not create separate ticket notes, feature documents, review reports, scenario matrices, or dated validation reports in `docs/`. Put reusable guidance in the appropriate canonical guide; report run-specific evidence, defects, and residual risks in the task response, PR description, or test artifacts.
-- Consolidate overlapping guidance and replace obsolete sections instead of appending duplicate histories. Preserve current business and safety contracts when cleaning up documentation.
-- Do not rewrite the three customer source documents merely for housekeeping; update them only for confirmed requirement changes.
-- Before committing, verify that `docs/` contains only the six canonical files,
-  `docs/Nicon/`, `docs/agents/` and `docs/adr/` (when present), that the
-  evidence directory follows the structure above, and that documentation links
-  and references still resolve.
-- When a guide states counts, estimates, statuses or supported languages, cite
-  the source version/range or derive them from current code. Do not retain a
-  numeric estimate that cannot be reconciled to `Nicon_BreakTask_v1.xlsx`.
-- Update seed/demo data when needed to demonstrate normal, empty, error, and edge states.
-- Keep manual API examples accurate and environment-appropriate.
-- For documentation-only or other non-code changes that cannot affect compiled
-  or runtime behavior (for example Markdown guides, customer evidence, or
-  repository agent instructions), do not start/rebuild Docker and do not run
-  backend builds, frontend builds, lint, unit, integration, or E2E tests.
-  Validate only the affected artifacts: review the final diff, run
-  `git diff --check`, verify the canonical `docs/` allowlist/evidence layout,
-  check local links/anchors, and validate the format or integrity of any changed
-  document, spreadsheet, PDF, or other artifact as applicable.
-- Run code checks only when the change can affect source behavior, generated
-  executable assets, dependencies, schema, deployment configuration, or the
-  build/test toolchain. If a task mixes code and documentation, validate the
-  code-affected area normally.
-
-Backend:
+For every .NET source or test change, run `dotnet format` in the backend container for the affected projects (unit and integration test projects included), then verify the solution the way CI does. A green build or test run does not replace the format check. Rerun the affected tests after their final edit.
 
 ```bash
 docker exec <backend-container> dotnet build
-docker exec <backend-container> dotnet format --verify-no-changes
 docker exec <backend-container> dotnet test nihomebackend.tests/nihomebackend.tests.csproj
 docker exec <backend-container> dotnet test nihomebackend.integration.tests/nihomebackend.integration.tests.csproj
 docker exec <backend-container> dotnet format --no-restore --verify-no-changes
 ```
 
-Frontend:
+Frontend files follow the repository Prettier config; never squeeze JSX, TypeScript, CSS, JSON or config into long single lines. Run `npm run format` after edits.
 
 ```bash
 cd nihomeweb
@@ -632,7 +218,7 @@ npm run lint
 npm run build
 ```
 
-E2E, when required:
+E2E, when required (run the affected spec after its final edit):
 
 ```bash
 docker compose up -d --build
@@ -642,62 +228,46 @@ cd nihomeweb
 BASE_URL=http://localhost:5043 npx playwright test
 ```
 
-Run the affected E2E spec after its final edit. If Compose or the application
-cannot start, report the E2E check as blocked with the startup error; do not
-substitute a mock-based browser result for live-stack validation.
+If Compose or the app cannot start, report E2E as blocked with the startup error; a mock-based run is no substitute. Check affected screens at mobile and tablet widths: spacing, readable states and navigation.
 
-Verify affected screens at mobile and tablet widths, including spacing, readable states, and regression-free navigation.
+Changes that cannot affect build or runtime (Markdown guides, customer evidence, agent instructions) need no Docker, build, lint or test run. Review the diff, run `git diff --check`, check the `docs/` layout below, local links and anchors, and the integrity of any changed document, spreadsheet or PDF. A change that mixes code and docs gets normal checks for the code.
 
-## Git commit policy
+## Docs
 
-Commit every completed feature or bug fix. Keep commits focused and include only files related to the current task.
+`docs/` holds only:
 
-Before committing:
+- `application_developer.md`: setup, architecture, API contracts, migrations, operations and testing.
+- `Nicon_BreakTask_v1.xlsx`: the authoritative customer task breakdown.
+- `user_guide.md`: delivered user workflows and operating instructions.
+- `Nicon/`: customer evidence only. `MoMs/<YYYY-MM-DD>/` for dated minutes, BA synthesis, decisions, open questions and priorities; `BOQ/` for sample workbooks kept byte for byte; root-level PRD, workflow DOCX and schedule PDFs from NICON. No implementation notes, previews, extracted text, test artifacts, conversions or copies of the canonical guides.
+- `agents/`: agent-skill settings only (issue tracker, triage labels, domain docs).
+- `adr/`: architecture decision records only.
 
-```bash
-git status --short
-git diff
-git diff --cached
-```
+Add nothing else under `docs/` unless the user changes this list. No ticket notes, feature docs, review reports, scenario matrices or dated validation reports: reusable guidance goes into the right canonical guide, run-specific evidence into the task reply, PR or test artifacts.
 
-Run relevant checks first. Stage explicit paths:
+- Update the canonical guide in place whenever behavior, configuration, API contracts, workflows or operations change.
+- Replace obsolete sections and merge overlaps instead of appending history, keeping the current business and safety contracts.
+- Change the three customer source documents only for confirmed requirement changes, never for housekeeping.
+- Counts, estimates, statuses and supported languages cite their source version or come from current code. Drop any estimate that does not reconcile with `Nicon_BreakTask_v1.xlsx`.
+- Keep manual API examples accurate for their environment.
+- Before committing, check that `docs/` matches this list and that links and references resolve.
 
-```bash
-git add path/to/file1 path/to/file2
-```
+## Git
 
-Never use 'git add -A', 'git add .', or 'git commit -a' blindly. Do not stage unrelated edits, generated files, secrets, credentials, local configuration, or temporary files. Preserve unrelated user changes and stage only the required files or hunks.
+- Work on a task branch from `main` unless the user says otherwise or the change is a small docs-only update.
+- Check for uncommitted changes before switching branches. Never overwrite, reset, stash or discard the user's changes without approval.
+- Never rewrite history, force-push, squash or amend another commit unless asked.
+- Never commit secrets, credentials, private keys, tokens, local env files or sensitive production data. If you find any, stop and report it.
 
-Review exactly what will be committed:
+Commit every finished feature or fix as a focused commit of the task's files only.
 
-```bash
-git diff --cached --check
-git diff --cached
-```
+1. Run the relevant checks, then `git status --short` and `git diff`.
+2. Stage explicit paths (`git add path/to/file`). Never `git add -A`, `git add .` or `git commit -a` blindly. Leave unrelated edits, generated files, local config and temp files unstaged.
+3. Review with `git diff --cached --check` and `git diff --cached`.
+4. Commit with `git commit -m "<subject>" -m "<body>"`.
+5. Check with `git show --stat --oneline HEAD` and `git status --short`. Report the hash, summary, validation and any remaining working-tree changes.
 
-### Commit-message requirements
-
-Follow the 50/72 rule:
-
-- Subject: imperative, specific, and preferably 50 characters or fewer.
-- Body: wrap lines at 72 characters or fewer.
-- Separate subject and body with one blank line.
-- Do not end the subject with a period.
-- Do not use vague messages such as 'Update code', 'Fix issue', or 'Changes'.
-- Do not create a title-only commit. Explain why the change was needed and what behavior it provides.
-- Describe the feature or problem solved, not a list of edited files.
-
-For a feature, list all meaningful delivered functionalities:
-
-```text
-Add invoice payment workflow
-
-Add invoice creation, payment processing, and status tracking.
-Validate payment requests and return clear errors for invalid invoices.
-Cover the workflow with unit and integration tests.
-```
-
-For a bug fix, state the root cause and solution:
+Commit messages follow 50/72: an imperative, specific subject of about 50 characters with no final period, a blank line, then a body wrapped at 72. Every commit has a body that explains why the change was needed and what it does, not which files changed. Vague subjects ("Update code", "Fix issue") are not allowed. A feature lists every meaningful delivered function; a fix states the root cause and the solution:
 
 ```text
 Fix duplicate payment notifications
@@ -707,55 +277,6 @@ event before retrying. Persist the event key and make notification handling
 idempotent so retries produce one notification. Add regression coverage.
 ```
 
-Create the commit explicitly:
+## Final reply
 
-```bash
-git commit -m "<subject>" -m "<body>"
-```
-
-After committing:
-
-```bash
-git show --stat --oneline HEAD
-git status --short
-```
-
-Report the commit hash, summary, validation performed, and any remaining working-tree changes. Do not amend, reset, squash, or discard existing work unless explicitly requested.
-
-## Final response
-
-Keep the response concise and include:
-
-### Summary
-
-What was implemented or diagnosed.
-
-### Files changed
-
-Relevant files and the purpose of each change.
-
-### Quality checks
-
-Checks run, plus failures or skipped checks and their reasons.
-
-### Assumptions and risks
-
-Unresolved ambiguity, compatibility concerns, migration risk, or required follow-up.
-
-## graphify
-
-This project has a knowledge graph at graphify-out/ with god nodes, community structure, and cross-file relationships.
-
-When the user types `/graphify`, use the installed graphify skill or instructions before doing anything else.
-
-Rules:
-- When graphify-out/graph.json exists, run `graphify query "<question>"` before your first grep, search or source-file read for a codebase question, and put this rule in every subagent prompt that explores code. Read raw files only for lines the graph or an earlier read already located. Use `graphify path "<A>" "<B>"` for relationships and `graphify explain "<concept>"` for focused concepts. When the answer is under a Markdown heading, `graphify section "<heading>"` prints that section's text, so the .md need not be opened. These return a scoped subgraph, usually much smaller than GRAPH_REPORT.md or raw grep output.
-- Dirty graphify-out/ files are expected after hooks or incremental updates; dirty graph files are not a reason to skip graphify. Only skip graphify if the task is about stale or incorrect graph output, or the user explicitly says not to use it.
-- If graphify-out/wiki/index.md exists, use it for broad navigation instead of raw source browsing.
-- Read graphify-out/GRAPH_REPORT.md only for broad architecture review or when query/path/explain do not surface enough context.
-- After modifying code, run `graphify update .` to keep the graph current (AST-only, no API cost).
-- A committed graphify-out/graph.json is rewritten whole on every build, so a large diff to it in a pull request is expected. Do not flag it as churn or suggest skipping the graph rebuild or its hooks.
-
-## ponytail
-
-Coding work uses the ponytail skill (`.claude/skills/ponytail/SKILL.md`) at level full: the smallest change that fully solves the task. Load it before writing, fixing, refactoring or reviewing code. Switch level with `/ponytail lite|full|ultra`.
+Keep it short and cover: what was built or diagnosed; the files changed and why; the checks run, failed or skipped, with reasons; and open assumptions, compatibility or migration risks and follow-ups.

@@ -6,7 +6,29 @@
     "superpowers@anthropic-plugin-directory": true,
     "context7@anthropic-plugin-directory": true,
     "mattpocock-skills@claude-plugins-official": true,
-    "chrome-devtools-mcp@claude-plugins-official": true
+    "chrome-devtools-mcp@claude-plugins-official": true,
+    "ponytail@ponytail": true,
+    "impeccable@impeccable": true
+  },
+  "extraKnownMarketplaces": {
+    "claude-plugins-official": {
+      "source": {
+        "source": "github",
+        "repo": "anthropics/claude-plugins-official"
+      }
+    },
+    "ponytail": {
+      "source": {
+        "source": "github",
+        "repo": "DietrichGebert/ponytail"
+      }
+    },
+    "impeccable": {
+      "source": {
+        "source": "github",
+        "repo": "pbakaus/impeccable"
+      }
+    }
   },
   "hooks": {
     "PreToolUse": [
@@ -32,6 +54,16 @@
       }
     ],
     "SessionStart": [
+      {
+        "matcher": "startup",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/ensure-graphify.mjs\"",
+            "timeout": 180
+          }
+        ]
+      },
       {
         "matcher": "compact",
         "hooks": [
