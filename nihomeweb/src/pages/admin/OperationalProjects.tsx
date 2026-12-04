@@ -1380,10 +1380,7 @@ const OperationalProjects = () => {
                             <p className="text-muted-foreground text-xs mb-1">
                               {t("contracts.field.scopeOfWork")}
                             </p>
-                            <div
-                              className="whitespace-pre-wrap text-sm"
-                              dangerouslySetInnerHTML={{ __html: item.scopeOfWork }}
-                            />
+                            <div className="whitespace-pre-wrap text-sm">{item.scopeOfWork}</div>
                           </div>
                         )}
 

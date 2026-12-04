@@ -134,6 +134,7 @@ jobs:
       - run: npm ci
       - run: npm run format:check
       - run: npm run lint
+      - run: npx tsc --noEmit -p tsconfig.app.json
       - run: npm run test:unit
       - run: npm run check:a11y
 
