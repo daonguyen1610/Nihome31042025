@@ -238,9 +238,8 @@ Khách truy cập xem website, nộp hồ sơ tuyển dụng, gửi liên hệ. 
 
 Nguồn: `Gop_y_lap_trinh_v2` giai đoạn 1 trong `docs/Nicon/MoMs/2026-11-19/`.
 
-- **Target**: Đăng nhập bằng tài khoản Google Workspace công ty, tắt tự đăng ký, xác thực 2 lớp cho Admin và Ban giám đốc (N-04).
-- **Target**: Nhật ký hoạt động lưu không thời hạn, không vai trò nào xóa được, ghi đúng người thực hiện (N-02).
-- **Target**: 16 vai trò theo PRD v2 mục 4, mỗi người đúng một vai trò nghiệp vụ, tối đa 2 Super Admin (N-05).
+- **Target**: Đăng nhập bằng tài khoản Google Workspace công ty và xác thực 2 lớp cho Admin và Ban giám đốc (N-04). Tắt tự đăng ký đã giao (commit `1b50f277`); code chưa có đăng nhập Google và 2 lớp.
+- **Target**: Nhật ký hoạt động lưu không thời hạn, không vai trò nào xóa được, ghi đúng người thực hiện (N-02). Code vẫn có điểm cuối xóa một dòng nhật ký (`AuditLogsController`, `audit.delete`) và xóa theo thời gian lưu; cần quyết định bỏ hai thao tác này.
 - **Target**: Danh mục 35 biểu mẫu có mã, phiên bản, ngày hiệu lực, xuất PDF hoặc Word có mã biểu mẫu và mã PJ ở chân trang (M-14, M-15).
 - **Target**: Người dùng nghiệp vụ không thấy menu website; dashboard điều hành tách khỏi số liệu website (N-13).
 - Chờ Ban giám đốc chốt: hạn mức A, B, C; tỷ lệ KPI; ngưỡng biên lợi nhuận cổng 2; giờ nhắc báo cáo; ngày khóa KPI.

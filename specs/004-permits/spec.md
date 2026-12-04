@@ -127,6 +127,15 @@ Người thực hiện cập nhật trạng thái giấy phép với cơ quan, n
 - Mẫu ví dụ trong môi trường phát triển chưa phải ma trận pháp lý NICON đã duyệt. Việc áp dụng thực tế cần NICON chốt Q-09.
 - Pháp lý và Cung ứng đang vận hành như nhóm chức năng riêng chờ Q-04.
 
+## Bằng chứng từ lịch tiến độ pháp lý của khách
+
+Nguồn: ba lịch PDF trong `docs/Nicon/` (MMV Murata Đồng Nai 15/08/2024 đến 28/03/2025, 192 ngày; Tokuyama Phú Mỹ 3 từ 01/11/2023, 731 ngày; BMA Hựu Thạnh từ 15/09/2025, 103 ngày). Đây là bằng chứng để Pháp lý lập mẫu, không phải mẫu đã duyệt.
+
+- Các lịch đều là cây công việc nhiều cấp (mã 1, 1.1, 1.1.1), có thời lượng theo ngày, ngày bắt đầu và kết thúc, quan hệ công việc trước (FS, SS, FF kèm lag, ví dụ `2SS`, `2FF`), song ngữ Anh và Việt, trong khu công nghiệp.
+- Chuỗi thủ tục lặp lại: điều chỉnh hoặc cấp giấy chứng nhận đăng ký đầu tư (IRC), đăng ký doanh nghiệp và quyền dùng đất, phê duyệt quy hoạch 1/500 rút gọn (khảo sát địa hình và địa chất, lập bản vẽ, nộp, họp hội đồng thẩm định, điều chỉnh, nộp lại), giấy phép môi trường (ĐTM), thẩm duyệt PCCC, giấy phép xây dựng do Ban quản lý khu công nghiệp cấp. Mỗi bước có mốc "không muộn hơn ngày" cho hồ sơ thiết kế từ phòng Thiết kế.
+- Hệ quả cho spec: checklist pháp lý của khách là lịch có thời lượng và phụ thuộc, không chỉ danh sách giấy tờ. Hiến pháp (Customer evidence) yêu cầu giữ WBS phân cấp, thời lượng, quan hệ và mốc, không làm phẳng thành checklist. Mẫu hiện tại (FR-001 đến FR-012) chưa kiểm chứng việc mang thời lượng và quan hệ công việc trước vào lịch giấy phép.
+- **Target**: Thông báo khi hồ sơ được phê duyệt (BreakTask dòng 126); cơ quan nhà nước yêu cầu sửa thì tạo việc cho Thiết kế, Rev ghi lý do "cơ quan nhà nước" (Bộ quy trình QT-04 bước 4).
+
 ## Liên kết
 
 - Module liên quan: `001-projects` (nhóm công việc), `002-crm-sales` (hợp đồng), `003-design`, `005-construction` (gate khởi công).

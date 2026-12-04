@@ -191,6 +191,16 @@ Nguồn: PRD v2 mục 6, `Gop_y_lap_trinh_v2` và Bộ quy trình QT-11 trong `d
 - Dashboard theo vai trò: Ban giám đốc xem dòng tiền, phải thu quá hạn, tiến độ các dự án và cảnh báo đỏ; PM, BCH và cá nhân xem việc, phiếu, mốc của mình (Q-02, **Target**).
 - Khóa kỳ ngày 5 hằng tháng, khiếu nại trong 2 ngày: là mức đề xuất, Ban giám đốc chốt khi ký ban hành (QT-08, QT-11).
 
+## Khoảng trống so với tài liệu khách hàng
+
+Nguồn: `docs/Nicon_BreakTask_v1.xlsx` (sheet "Yêu cầu mới 2005", dòng 91 đến 97), PRD 8 module và `Kế hoạch Kinh Doanh Nicon Group.jpg`; code đã đối chiếu ngày 04/12/2026.
+
+- **Partial**: Xuất KPI hiện là tệp CSV cho một nhân viên và một kỳ (`KpiController.Export`, quyền `analytics.kpi:export`, có ghi nhật ký `kpi.export`). Khách yêu cầu xuất tức thì ra Google Sheets hoặc PDF, cho cá nhân và toàn công ty, theo thời điểm bất kỳ, tự lưu vào thư mục quản trị trên Drive (**Target**).
+- **Partial**: Màn KPI có drill-down lý do tăng giảm điểm và lọc theo phòng ban, vị trí, tháng (dòng 94); mức đầy đủ chưa kiểm chứng.
+- Bảng chỉ số 11 vị trí trong PRD 8 module (docx cũ, trọng số 40/30/30, riêng Kinh doanh 40/40/20) là bản trước PRD v2 mục 6; trọng số 70/30 và 5 tiêu chí quản lý theo PRD v2. Khi hai bản lệch, PRD v2 thắng (Principle I).
+- Mục tiêu kinh doanh ghi ở `Kế hoạch Kinh Doanh Nicon Group.jpg` (không ghi ngày): doanh thu 300 tỷ, lợi nhuận gộp 18%, lợi nhuận ròng 12%; kiểm soát an toàn, dòng tiền, công nợ, pháp lý. Đây là bối cảnh, không phải quy tắc hệ thống; ngưỡng biên lợi nhuận cổng 2 do Ban giám đốc chốt.
+- Vai trò `HR` có quyền KPI mặc định chưa đủ theo BreakTask dòng 96; user guide mục 4.2 ghi `HR` dùng tuyển dụng, khóa và xuất KPI.
+
 ## Liên kết
 
 - Module liên quan: `001-projects` (công việc xác nhận), `002-crm-sales` (tỷ lệ trúng thầu), `005-construction`, `006-procurement-boq`, `007-finance`, `010-platform` (quyền, dịch).
