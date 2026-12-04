@@ -226,19 +226,19 @@ Mục tiêu đã ghi nhận ngày 07/11/2026 (chưa có): bản dịch cập nh�
 
 #### 2.5.6 Quyết định của NICON
 
-Ngày 19/11/2026 NICON trả lời phần lớn câu hỏi của đội lập trình (Góp ý lập trình v2, mục 7). Đã đối chiếu từng mục với code ngày 04/12/2026.
+Ngày 19/11/2026 NICON trả lời phần lớn câu hỏi của đội lập trình (Góp ý lập trình v2, mục 7, câu 1 đến 13). Mã Q-xx dưới đây là mã câu hỏi ban đầu, không phải số câu trả lời. Đã đối chiếu từng mục với code ngày 04/12/2026.
 
 **Đã trả lời và đã giao:**
 
 1. Q-01: công việc trước hợp đồng nằm ở Dự án, gắn mã dự án và giai đoạn. Chỉ mốc thu chi, VO, đợt QS, đề nghị thanh toán và quyết toán mang thêm số hợp đồng.
 2. Q-05: mã dự án `PJ-yyyy-nnnn`, số thứ tự đặt lại mỗi năm; chỉ Quản trị hệ thống đổi mã, chỉ trước cổng 3, bắt buộc ghi lý do.
-3. Q-06: người nhận trình nội bộ chỉ xem và bình luận; chỉ Chủ nhiệm thiết kế ghi nhận quyết định của khách.
+3. Q-06: người nhận trình nội bộ chỉ xem và bình luận; chỉ Chủ nhiệm thiết kế ghi nhận quyết định của khách. Nguồn là họp 03/10/2026 (QĐ-17), không phải câu trả lời 19/11.
 4. Q-11: nhập tiến độ từ XML của MS Project hoặc mẫu Excel, gồm cấp công việc, mốc, quan hệ FS/SS/FF/SF kèm lag và baseline; không nhập tài nguyên và chi phí, không đọc trực tiếp `.mpp`.
-5. Ngưỡng BOQ trên dòng BOQ: Vàng từ 85%, Cam từ 95%, Đỏ từ 100%. Phần vượt hạn mức còn lại bị chặn cho đến khi có VO được duyệt. Thông báo theo từng mức và bước QS ghi dự báo ở mức Cam chưa kiểm chứng.
+5. Ngưỡng BOQ trên dòng BOQ: câu trả lời ghi Vàng từ 85%, Cam từ 95%, Đỏ trên 100%; code đặt Đỏ từ 100%. Việc chặn chỉ từ chối khối lượng vượt phần hạn mức còn lại, nên dòng đúng 100% hiện Đỏ nhưng chưa bị chặn. Ở MR của Cung ứng, phần đã tính để chặn chỉ gồm MR đã duyệt, chưa gồm MR đang chờ duyệt như câu trả lời. Thông báo theo từng mức và bước QS ghi dự báo ở mức Cam chưa kiểm chứng.
 
 **Đã trả lời, chưa giao hết:**
 
-6. Q-02: công việc nội bộ chỉ theo dõi, không có bước duyệt và không có trọng số KPI riêng; đi vào 30% do quản lý chấm. Mục tiêu từng chỉ số KPI và tỷ lệ 70/30 do Ban giám đốc chốt khi ký ban hành.
+6. Q-02: công việc nội bộ chỉ theo dõi, không có bước duyệt và không có trọng số KPI riêng; đi vào 30% do quản lý chấm. Tỷ lệ 70/30 đã chốt. Mục tiêu từng chỉ số KPI và KPI các vai trò còn lại (trưởng bộ phận, Chủ nhiệm thiết kế, Thủ kho) là đề xuất, Ban giám đốc chốt khi ký ban hành.
 7. Q-03: chủ dự án giao việc liên phòng (Sales ở giai đoạn 1 và 2, PM từ cổng 3). Người nhận chưa có trong đội thì việc vào hàng chờ của trưởng bộ phận phòng nhận. Hàng chờ đã có cho RFI và kế hoạch đấu thầu; quy tắc chung chưa kiểm chứng.
 8. Q-04: sơ đồ phòng ban chính thức là mục 2 của Bộ quy trình ISO lần 2, 6 khối; Pháp lý thuộc khối Quản lý dự án. Cơ cấu vai trò đã theo 16 vai trò của PRD v2.
 9. Q-07, Q-08, Q-10: trưởng và phó phòng Thiết kế tự thêm mình vào đội dự án với vai trò I nếu muốn theo dõi. Hồ sơ thiết kế không bị xóa, chỉ Hủy hoặc thay bằng Rev mới; đã có Đóng hồ sơ, nhưng xóa cứng hồ sơ chưa trình khách vẫn còn. NICON thêm bước PM phê duyệt phát hành IFC; code phát hành IFC khi revision Chi tiết được khách duyệt và chưa có bước PM riêng.

@@ -205,7 +205,7 @@ Khách truy cập xem website, nộp hồ sơ tuyển dụng, gửi liên hệ. 
 - **FR-017** (Partial): Nhật ký thao tác MUST xem được và lọc được. Việc ghi mọi lượt tải tệp chưa có.
 - **FR-018** (Partial): Dữ liệu chuẩn MUST gồm các danh mục đang dùng (trạng thái, nguồn lead, `lead_segment`, `business_sector`, loại hợp đồng, loại vật tư, mẫu checklist, `kpi_exclusion_reason`). Chưa phủ mọi danh mục.
 - **FR-019** (Target): Hệ thống SHOULD có trình dựng luồng duyệt kéo thả, ma trận duyệt thống nhất, tìm kiếm toàn hệ thống, bộ lọc lưu sẵn, mẫu theo dự án.
-- **FR-020** (Partial, đã có trả lời Góp ý lập trình v2 (19/11/2026)): quy ước mã dự án `PJ-yyyy-nnnn` (Q-05, khớp mã hiện có trong code); Cung ứng là phòng riêng, Pháp lý thuộc khối Quản lý dự án và Kỹ thuật thi công (Q-04, câu 5). Vẫn mở (**Open decision**): ủy quyền phát hành điện tử, thu hồi phiên bản cũ, thời hạn lưu, thẩm quyền hủy hồ sơ (mục 18). Chủ sở hữu quyết định: Ban giám đốc NICON.
+- **FR-020** (Partial): quy ước mã dự án `PJ-yyyy-nnnn` (Q-05, khớp mã hiện có trong code); Cung ứng là phòng riêng, Pháp lý thuộc khối Quản lý dự án và Kỹ thuật thi công (Q-04, câu 5). Vẫn mở (**Open decision**): ủy quyền phát hành điện tử, thu hồi phiên bản cũ, thời hạn lưu, thẩm quyền hủy hồ sơ (mục 18). Chủ sở hữu quyết định: Ban giám đốc NICON.
 
 ### Key Entities
 

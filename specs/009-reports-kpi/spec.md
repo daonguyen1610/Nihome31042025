@@ -153,7 +153,7 @@ Chỉ quản trị viên và BGĐ cấu hình vị trí, chỉ số, tiêu chí,
 - **FR-014** (Implemented): Mọi bước tính, chấm, loại trừ, khiếu nại, khóa MUST ghi nhật ký thao tác.
 - **FR-015** (Partial): KPI MUST có 11 vị trí và 33 chỉ số mặc định. Chỉ số chưa có nguồn MUST hiện Chưa có nguồn dữ liệu và MUST NOT tính vào điểm. 4 chỉ số chưa có nguồn: chi phí thực tế so với ngân sách, giá trị VO được chủ đầu tư duyệt, tuyển dụng đúng hạn, thời gian xử lý yêu cầu hành chính.
 - **FR-016** (Target): Hệ thống SHOULD có bảng tổng hợp cho Ban giám đốc (lead, cơ hội, hợp đồng, dự án, tiến độ thi công, tài chính, cung ứng, phễu lead, cảnh báo tiến độ), S-Curve toàn công ty, bộ lọc lưu sẵn.
-- **FR-017** (Partial, đã có trả lời Góp ý lập trình v2 (19/11/2026)): công việc nội bộ không có trọng số KPI riêng và đi vào phần 30% quản lý chấm (câu 4); sơ đồ phòng ban chính thức là mục 2 của Bộ quy trình ISO lần 2, 6 khối, Pháp lý thuộc khối Quản lý dự án (câu 5). Vẫn mở (**Open decision**): mục tiêu từng chỉ số, tỷ lệ 70/30 chính thức và nguồn số liệu 4 chỉ số còn thiếu (Q-17). Chủ sở hữu quyết định: Ban giám đốc NICON.
+- **FR-017** (Partial): công việc nội bộ không có trọng số KPI riêng và đi vào phần 30% quản lý chấm (câu 4); sơ đồ phòng ban chính thức là mục 2 của Bộ quy trình ISO lần 2, 6 khối, Pháp lý thuộc khối Quản lý dự án (câu 5). Vẫn mở (**Open decision**): mục tiêu từng chỉ số, tỷ lệ 70/30 chính thức và nguồn số liệu 4 chỉ số còn thiếu (Q-17). Chủ sở hữu quyết định: Ban giám đốc NICON.
 
 ### Key Entities
 

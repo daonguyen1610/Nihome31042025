@@ -201,7 +201,7 @@ Kinh doanh ghi khảo sát gắn Cơ hội và Dự án, kèm ảnh, video, đi�
 - **FR-022** (Implemented): Hợp đồng tiếp nối MUST chỉ từ hợp đồng đầu ra có ngày ký ở Đã ký tới Đã thanh lý, lý do 1 đến 2.000 ký tự, không chép dữ liệu giao dịch của hợp đồng cũ.
 - **FR-023** (Implemented): Xuất Excel Sổ hợp đồng MUST gồm mọi dòng khớp bộ lọc trên mọi trang, ngày dd/mm/yyyy, bốn cột thông tin công trình theo quyền xem Dự án.
 - **FR-024** (Target): Hợp đồng mua vào MUST có bước duyệt theo hạn mức (TBP Cung ứng, rồi PM hoặc BGĐ). Hiện hợp đồng mua vào ký được từ Bản nháp.
-- **FR-025** (Partial, đã có trả lời Góp ý lập trình v2 (19/11/2026)): mã dự án `PJ-yyyy-nnnn` (Q-05); danh mục giấy phép chung cộng mẫu checklist theo loại công trình và quy mô, do bộ phận Pháp lý lập (Q-09, câu 8). Vẫn mở (**Open decision**): nội dung các mẫu checklist. Chủ sở hữu quyết định: Pháp lý và NICON.
+- **FR-025** (Partial): mã dự án `PJ-yyyy-nnnn` (Q-05); danh mục giấy phép chung cộng mẫu checklist theo loại công trình và quy mô, do bộ phận Pháp lý lập (Q-09, câu 8). Vẫn mở (**Open decision**): nội dung các mẫu checklist. Chủ sở hữu quyết định: Pháp lý và NICON.
 
 ### Key Entities
 
