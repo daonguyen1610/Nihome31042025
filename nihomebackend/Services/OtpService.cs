@@ -7,6 +7,10 @@ namespace NihomeBackend.Services;
 
 public class OtpService
 {
+    // Technical safety ceilings, see docs/application_developer.md.
+    public const int MaxAttempts = 5;
+    public const int MaxCodesPerHour = 5;
+
     private readonly AppDbContext _db;
     private readonly ILogger<OtpService> _logger;
     private readonly IEmailService _emailService;
@@ -20,6 +24,11 @@ public class OtpService
 
     public async Task<string> GenerateOtp(string phoneNumber, string? fullName, string? email)
     {
+        if (await CountOtpLastHour(phoneNumber) >= MaxCodesPerHour)
+        {
+            throw new InvalidOperationException("OTP request limit exceeded.");
+        }
+
         var otp = GenerateSecureOtp();
         var normalizedEmail = EmailUniqueness.Normalize(email);
         var entry = new RegistrationOtp
@@ -65,13 +74,30 @@ public class OtpService
 
     public async Task<RegistrationOtp?> VerifyOtp(string phoneNumber, string otp)
     {
-        return await _db.RegistrationOtps
-            .Where(x => x.PhoneNumber == phoneNumber &&
-                x.OtpCode == otp &&
-                !x.IsUsed &&
-                x.ExpiresAt >= DateTime.UtcNow)
-            .OrderByDescending(x => x.Id)
-            .FirstOrDefaultAsync();
+        var entry = await GetLatestOtp(phoneNumber);
+        if (entry == null || entry.IsUsed || entry.ExpiresAt < DateTime.UtcNow || entry.AttemptCount >= MaxAttempts)
+        {
+            return null;
+        }
+
+        try
+        {
+            // Count the try before comparing, so parallel guesses cannot share one count.
+            entry.AttemptCount++;
+            await _db.SaveChangesAsync();
+            if (entry.OtpCode != otp)
+            {
+                return null;
+            }
+
+            entry.AttemptCount = 0;
+            await _db.SaveChangesAsync();
+            return entry;
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return null;
+        }
     }
 
     public async Task MarkAsUsed(RegistrationOtp entry)
@@ -91,12 +117,6 @@ public class OtpService
         if (!await CanRequestOtp(phoneNumber))
         {
             return null;
-        }
-
-        var requestCount = await CountOtpLastHour(phoneNumber);
-        if (requestCount >= 5)
-        {
-            throw new InvalidOperationException("OTP request limit exceeded.");
         }
 
         var latest = await GetLatestOtp(phoneNumber);

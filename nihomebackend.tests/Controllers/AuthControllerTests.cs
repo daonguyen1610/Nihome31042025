@@ -1,6 +1,7 @@
 using AutoMapper;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Moq;
@@ -27,8 +28,11 @@ public class AuthControllerTests : IDisposable
     private readonly JwtOptions _jwtOptions;
     private readonly AuthController _sut;
 
+    private readonly Mock<IHostEnvironment> _env = new();
+
     public AuthControllerTests()
     {
+        _env.SetupGet(e => e.EnvironmentName).Returns("Development");
         _db = DbContextFactory.Create();
         _passwordService = new PasswordService();
 
@@ -70,7 +74,9 @@ public class AuthControllerTests : IDisposable
             _mapper,
             Options.Create(_jwtOptions),
             new NoOpAuditLogger(),
-            Mock.Of<ILogger<AuthController>>());
+            Mock.Of<ILogger<AuthController>>(),
+            _env.Object,
+            new LoginThrottle());
 
         _sut.ControllerContext = new ControllerContext
         {
@@ -227,6 +233,22 @@ public class AuthControllerTests : IDisposable
         Assert.IsType<OkObjectResult>(result);
     }
 
+    [Fact]
+    public async Task Login_AfterTenFailures_IsBlockedForThatAddressOnly()
+    {
+        await SeedUser("0123456789", password: "SecurePass1!");
+        var connection = _sut.HttpContext.Connection;
+        connection.RemoteIpAddress = System.Net.IPAddress.Parse("10.0.0.1");
+        for (var i = 0; i < LoginThrottle.MaxFailures; i++)
+            Assert.IsType<UnauthorizedObjectResult>(await _sut.Login(new LoginRequest { Identifier = "0123456789", Password = "wrong-pass" }));
+
+        var right = new LoginRequest { Identifier = "0123456789", Password = "SecurePass1!" };
+        Assert.Equal(429, Assert.IsType<ObjectResult>(await _sut.Login(right)).StatusCode);
+
+        connection.RemoteIpAddress = System.Net.IPAddress.Parse("10.0.0.2");
+        Assert.IsType<OkObjectResult>(await _sut.Login(right));
+    }
+
     // --- Forgot Password ---
 
     [Fact]
@@ -348,6 +370,64 @@ public class AuthControllerTests : IDisposable
         {
             Identifier = "0987654999",
             NewPassword = "NewPass1!"
+        });
+
+        Assert.IsType<BadRequestObjectResult>(result);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("000000")]
+    public async Task ForgotPasswordComplete_WithoutTheEmailedCode_KeepsPassword(string? otpCode)
+    {
+        var user = await SeedUser("0123456789", password: "OldPass1!");
+        await SeedSettings(enableOtpForForgotPassword: true);
+        await _otpService.GenerateOtp("0123456789", "User", null);
+
+        var result = await _sut.ForgotPasswordComplete(new ForgotPasswordCompleteRequest
+        {
+            Identifier = "0123456789",
+            NewPassword = "NewPass1!",
+            OtpCode = otpCode,
+        });
+
+        Assert.IsType<BadRequestObjectResult>(result);
+        await _db.Entry(user).ReloadAsync();
+        Assert.True(_passwordService.Verify(user, "OldPass1!"));
+    }
+
+    [Fact]
+    public async Task ForgotPasswordComplete_WithTheCode_ResetsPasswordAndEndsSessions()
+    {
+        var user = await SeedUser("0123456789", password: "OldPass1!");
+        await SeedSettings(enableOtpForForgotPassword: true);
+        var session = await _refreshTokenService.IssueAsync(user);
+        var otp = await _otpService.GenerateOtp("0123456789", "User", null);
+
+        var result = await _sut.ForgotPasswordComplete(new ForgotPasswordCompleteRequest
+        {
+            Identifier = "0123456789",
+            NewPassword = "NewPass1!",
+            OtpCode = otp,
+        });
+
+        Assert.IsType<OkObjectResult>(result);
+        await _db.Entry(user).ReloadAsync();
+        Assert.True(_passwordService.Verify(user, "NewPass1!"));
+        Assert.Null(await _refreshTokenService.ValidateAsync(session.Token));
+    }
+
+    [Fact]
+    public async Task ForgotPasswordResetDirect_OutsideDevelopment_IsRefusedEvenWhenOtpIsOff()
+    {
+        _env.SetupGet(e => e.EnvironmentName).Returns("Production");
+        await SeedUser("0123456789");
+        await SeedSettings(enableOtpForForgotPassword: false);
+
+        var result = await _sut.ForgotPasswordResetDirect(new ForgotPasswordCompleteRequest
+        {
+            Identifier = "0123456789",
+            NewPassword = "NewPass1!",
         });
 
         Assert.IsType<BadRequestObjectResult>(result);

@@ -17,4 +17,7 @@ public class ForgotPasswordCompleteRequest
     [Required(ErrorMessage = "New password is required")]
     [StringLength(100, MinimumLength = 6, ErrorMessage = "Password must be between 6 and 100 characters")]
     public string NewPassword { get; set; } = string.Empty;
+
+    /// <summary>The emailed code. Required whenever OTP is on.</summary>
+    public string? OtpCode { get; set; }
 }

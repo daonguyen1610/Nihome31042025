@@ -115,6 +115,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<JwtService>();
         services.AddScoped<RefreshTokenService>();
         services.AddScoped<OtpService>();
+        services.AddSingleton<LoginThrottle>();
         services.AddScoped<UserService>();
         services.AddScoped<IdempotencyService>();
         services.AddScoped<OperationalProjectIdempotencyGuard>();

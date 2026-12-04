@@ -12,6 +12,7 @@ const backendErrorMap: Record<string, string> = {
   "Invalid credentials.": "auth.err.invalidCredentials",
   "Enter a valid phone number (example: 0987654321) or email (example: user@example.com).":
     "auth.err.invalidLoginIdentifier",
+  "Too many failed logins. Please try again later.": "auth.err.tooManyFailures",
   "Account is inactive.": "auth.err.accountInactive",
   "Phone number already registered.": "auth.err.phoneRegistered",
   "Email already registered.": "auth.err.emailRegistered",

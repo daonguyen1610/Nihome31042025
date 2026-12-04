@@ -82,7 +82,7 @@ const ForgotPassword = () => {
     e.preventDefault();
     const accountIdentifier = otpPhone ?? identifier;
     const thunk = otpRequired
-      ? forgotCompleteThunk({ identifier: accountIdentifier, newPassword })
+      ? forgotCompleteThunk({ identifier: accountIdentifier, newPassword, otpCode })
       : forgotResetDirectThunk({ identifier: accountIdentifier, newPassword });
     dispatch(thunk).then((res) => {
       if (res.meta.requestStatus === "fulfilled") {

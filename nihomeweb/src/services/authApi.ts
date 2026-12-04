@@ -42,8 +42,12 @@ export const authApi = {
   forgotVerifyOtp: (accountPhone: string, otpCode: string) =>
     api.post<OtpMessageResponse>("/auth/forgot/verify-otp", { phoneNumber: accountPhone, otpCode }),
 
-  forgotComplete: (identifier: string, newPassword: string) =>
-    api.post<OtpMessageResponse>("/auth/forgot/complete", { phoneNumber: identifier, newPassword }),
+  forgotComplete: (identifier: string, newPassword: string, otpCode: string) =>
+    api.post<OtpMessageResponse>("/auth/forgot/complete", {
+      phoneNumber: identifier,
+      newPassword,
+      otpCode,
+    }),
 
   forgotResetDirect: (identifier: string, newPassword: string) =>
     api.post<OtpMessageResponse>("/auth/forgot/reset-direct", {
