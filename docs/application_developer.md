@@ -268,6 +268,14 @@ Key cấu hình: `ConnectionStrings:DefaultConnection`.
   `scheme://host` của request. Nên đặt `AllowedHosts` đúng tên miền để host lạ không
   lọt vào link.
 
+Trần an toàn kỹ thuật, cố định trong code và không phải cấu hình nghiệp vụ:
+
+- Quên mật khẩu (`OtpService`): 5 lần nhập sai cho một mã, 5 mã mỗi giờ cho một tài khoản. `EnableOtpForForgotPassword` chỉ có tác dụng khi môi trường là Development.
+- Đăng nhập (`LoginThrottle`): 10 lần sai trong 15 phút cho một tài khoản từ một địa chỉ IP, sau đó trả 429. Số đếm nằm trong bộ nhớ của tiến trình.
+- CV ứng tuyển (`POST /api/system/upload-cv`): 20 MB, lưu ở `/files/business-documents/job-applications`. Tài liệu công khai của website dùng `POST /api/system/upload-document` (quyền `system.uploads.manage`).
+
+`PrivateFiles` liệt kê các thư mục trong `wwwroot` không mở được bằng URL. Thư mục riêng tư mới phải thêm vào đó.
+
 ### 4.3 Logging JSON
 
 Section `Logging` trong hai file appsettings là nguồn duy nhất cho log level và

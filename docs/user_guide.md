@@ -1160,7 +1160,7 @@ VO lập ở hợp đồng là phụ lục thương mại; VO phát sinh từ c�
 
 Hạn mức B do BGĐ quyết định và ADMIN nhập ở **Cấu hình → Hạn mức duyệt phát sinh (B)** (VND, trước VAT). Chưa nhập thì mọi VO do BGĐ duyệt. Nếu BOQ đã có phiên bản mới sau khi lập VO, người duyệt trả lại để người lập cập nhật.
 
-**Kỳ kế toán** đi theo Đang mở → Đang đóng → Đã đóng. Sửa số liệu sau khi đóng kỳ dùng bút toán điều chỉnh hoặc đảo, không sửa trực tiếp số đã khóa.
+**Kỳ kế toán** đi theo Đang mở → Đang đóng → Đã đóng. Sửa số liệu sau khi đóng kỳ dùng bút toán điều chỉnh hoặc đảo, không sửa trực tiếp số đã khóa. Người lập, người gửi và kế toán chịu trách nhiệm không được tự duyệt hoặc từ chối bút toán điều chỉnh.
 
 #### 3.6.4 Dòng tiền và lãi lỗ (mục tiêu)
 
@@ -1485,10 +1485,12 @@ Chủ nhiệm thiết kế là người phụ trách thiết kế cấp phòng; 
 **Quên mật khẩu** (`/forgot-password`)
 
 1. Nhập số điện thoại đã đăng ký.
-2. Nếu bật OTP, nhập mã gửi về email (cùng cơ chế đếm ngược gửi lại).
-3. Đặt mật khẩu mới. Nếu tắt OTP, đặt lại trực tiếp.
+2. Nhập mã gửi về email. Mỗi mã cho nhập sai tối đa 5 lần, mỗi giờ xin được tối đa 5 mã.
+3. Đặt mật khẩu mới.
 
-Quản trị viên bật/tắt OTP cho quên mật khẩu ở **Cài đặt** (`/admin/settings`), tab Bảo mật.
+Mục Bảo mật để tắt OTP chỉ có trên môi trường phát triển. Sau khi đổi hoặc đặt lại mật khẩu, phiên trên các thiết bị không gia hạn được nữa và hết hạn trong tối đa 7 ngày.
+
+**Nhập sai mật khẩu.** Sau 10 lần sai cho một tài khoản từ cùng một mạng, hệ thống khóa đăng nhập tài khoản đó từ mạng này trong tối đa 15 phút.
 
 ---
 
@@ -1674,7 +1676,7 @@ Sau khi gửi, màn hình theo dõi tối đa 2 phút và báo SMTP đã nhận 
 
 ### 12.3 Cài đặt email
 
-Trong **Cài đặt** (`/admin/settings`): bật/tắt OTP quên mật khẩu (tab Bảo mật), tiêu đề và nội dung email OTP, tiêu đề và nội dung email hồ sơ ứng tuyển, địa chỉ nhận thông báo ứng tuyển, tiêu đề và nội dung điền sẵn khi gửi báo giá.
+Trong **Cài đặt** (`/admin/settings`): tiêu đề và nội dung email OTP, tiêu đề và nội dung email hồ sơ ứng tuyển, địa chỉ nhận thông báo ứng tuyển, tiêu đề và nội dung điền sẵn khi gửi báo giá.
 
 ---
 
@@ -1683,7 +1685,7 @@ Trong **Cài đặt** (`/admin/settings`): bật/tắt OTP quên mật khẩu (t
 | Loại | Giới hạn |
 |---|---|
 | Ảnh nội dung website | Tối đa 5 MB; JPG, JPEG, PNG, GIF, WebP, SVG. Ảnh không còn được dùng sẽ tự dọn định kỳ |
-| CV ứng tuyển | Tải kèm hồ sơ ứng tuyển |
+| CV ứng tuyển | Tối đa 20 MB; PDF, Word. Chỉ người có quyền xem hồ sơ ứng tuyển mở được |
 | Tài liệu dự án, hồ sơ chuẩn bị thi công (CM) | 20 tệp/lần; mỗi tệp theo **Cài đặt → Tài liệu dự án** (mặc định 100 MB, tối đa 100 MB); chỉ chặn tệp chạy được ([3.0](#30-dự-án)) |
 | Tệp công việc | 10 tệp/lần; mỗi tệp theo **Cài đặt → Tệp công việc** (mặc định 20 MB, tối đa 100 MB); PDF, Word, Excel, JPG, PNG ([3.0.1](#301-nhóm-công-việc)) |
 | Tệp hợp đồng, phụ lục | Theo **Cài đặt → Tệp hợp đồng** (mặc định 100 MB, tối đa 5 GB) |
