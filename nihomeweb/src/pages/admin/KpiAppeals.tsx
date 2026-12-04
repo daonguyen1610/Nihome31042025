@@ -160,7 +160,7 @@ export const KpiExclusionDecision = ({ id, onDecided }: { id: number; onDecided:
   };
 
   return (
-    <section className="space-y-2 rounded-2xl border p-4 text-sm">
+    <section className="space-y-2 rounded-lg border bg-card p-4 text-sm">
       <h2 className="text-base font-semibold">
         {t("kpi.exclusion.requestTitle", {
           name: request.userName,
@@ -245,7 +245,7 @@ export const KpiAppeals = ({ dashboard, busy, run }: Props) => {
 
   return (
     <>
-      <section className="space-y-3 rounded-2xl border p-4">
+      <section className="space-y-3 rounded-lg border bg-card p-4">
         <div>
           <h2 className="text-base font-semibold">{t("kpi.exclusion.title")}</h2>
           <p className="text-sm text-muted-foreground">{t("kpi.exclusion.help")}</p>
@@ -345,7 +345,7 @@ export const KpiAppeals = ({ dashboard, busy, run }: Props) => {
         )}
       </section>
 
-      <section className="space-y-3 rounded-2xl border p-4">
+      <section className="space-y-3 rounded-lg border bg-card p-4">
         <div>
           <h2 className="text-base font-semibold">{t("kpi.complaint.title")}</h2>
           <p className="text-sm text-muted-foreground">

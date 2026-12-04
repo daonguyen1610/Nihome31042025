@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { isAxiosError } from "axios";
-import { AlertTriangle, CheckCircle2, Pencil, Plus, Save } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Pencil, Plus, Save, Search } from "lucide-react";
 import AdminLayout from "@/components/layout/AdminLayout";
-import { PageError, PageLoading } from "@/components/PageState";
+import { PageError, PageLoading, PageNoMatches } from "@/components/PageState";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -11,7 +11,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { MoneyInput } from "@/components/ui/money-input";
 import { Switch } from "@/components/ui/switch";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { PageHeader, PageTabs } from "@/components/admin/ListLayout";
+import { useUrlChoice } from "@/hooks/useUrlChoice";
 import {
   Accordion,
   AccordionContent,
@@ -57,12 +58,16 @@ const readinessOf = (position: KpiPositionResponse) => {
   };
 };
 
+const CONFIG_TABS = ["positions", "settings", "criteria"] as const;
+type ConfigTab = (typeof CONFIG_TABS)[number];
+
 const KpiConfiguration = () => {
   const { t } = useI18n();
   const uiError = useUiError();
   const [configuration, setConfiguration] = useState<KpiConfigurationResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [editing, setEditing] = useState<SaveKpiCatalogueItemRequest | null>(null);
+  const [tab, setTab] = useUrlChoice("tab", CONFIG_TABS);
 
   const load = useCallback(async () => {
     setError(null);
@@ -93,53 +98,49 @@ const KpiConfiguration = () => {
   return (
     <AdminLayout>
       <div className="space-y-5">
-        <header>
-          <h1 className="text-2xl font-semibold">{t("kpi.definition.title")}</h1>
-          <p className="mt-1 max-w-3xl text-sm text-muted-foreground">{t("kpi.config.subtitle")}</p>
-        </header>
-        <Tabs defaultValue="positions">
-          <TabsList className="h-auto flex-wrap justify-start">
-            <TabsTrigger value="positions">{t("kpi.config.tab.positions")}</TabsTrigger>
-            <TabsTrigger value="settings">{t("kpi.config.tab.settings")}</TabsTrigger>
-            <TabsTrigger value="criteria">{t("kpi.config.tab.criteria")}</TabsTrigger>
-          </TabsList>
-          <TabsContent value="positions" className="mt-4">
-            <PositionsTab
-              configuration={configuration}
-              onEdit={setEditing}
-              onSaved={(position) =>
-                setConfiguration((current) =>
-                  current
-                    ? {
-                        ...current,
-                        positions: current.positions.map((item) =>
-                          item.id === position.id ? position : item,
-                        ),
-                      }
-                    : current,
-                )
-              }
-            />
-          </TabsContent>
-          <TabsContent value="settings" className="mt-4">
-            <SettingsTab
-              settings={configuration.settings}
-              revisionReasons={configuration.revisionReasons}
-              onSaved={(settings) =>
-                setConfiguration((current) => (current ? { ...current, settings } : current))
-              }
-            />
-          </TabsContent>
-          <TabsContent value="criteria" className="mt-4">
-            <CriteriaTab
-              criteria={configuration.criteria}
-              onEdit={setEditing}
-              onSaved={(criteria) =>
-                setConfiguration((current) => (current ? { ...current, criteria } : current))
-              }
-            />
-          </TabsContent>
-        </Tabs>
+        <PageHeader title={t("kpi.definition.title")} description={t("kpi.config.intro")} />
+        <PageTabs<ConfigTab>
+          label={t("kpi.definition.title")}
+          value={tab}
+          onChange={setTab}
+          tabs={CONFIG_TABS.map((value) => ({ value, label: t(`kpi.config.tab.${value}`) }))}
+        />
+        {tab === "positions" && (
+          <PositionsTab
+            configuration={configuration}
+            onEdit={setEditing}
+            onSaved={(position) =>
+              setConfiguration((current) =>
+                current
+                  ? {
+                      ...current,
+                      positions: current.positions.map((item) =>
+                        item.id === position.id ? position : item,
+                      ),
+                    }
+                  : current,
+              )
+            }
+          />
+        )}
+        {tab === "settings" && (
+          <SettingsTab
+            settings={configuration.settings}
+            revisionReasons={configuration.revisionReasons}
+            onSaved={(settings) =>
+              setConfiguration((current) => (current ? { ...current, settings } : current))
+            }
+          />
+        )}
+        {tab === "criteria" && (
+          <CriteriaTab
+            criteria={configuration.criteria}
+            onEdit={setEditing}
+            onSaved={(criteria) =>
+              setConfiguration((current) => (current ? { ...current, criteria } : current))
+            }
+          />
+        )}
       </div>
       {editing && (
         <KpiCatalogueDialog
@@ -231,7 +232,7 @@ const SettingsTab = ({
   );
 
   return (
-    <section className="max-w-3xl space-y-4 rounded-2xl border p-4">
+    <section className="max-w-3xl space-y-4 rounded-lg border bg-card p-4">
       <div className="grid gap-4 sm:grid-cols-2">
         {field("quantitativeSharePercent", t("kpi.config.settings.quantitativeShareHelp"))}
         {field("lockDayOfMonth", t("kpi.config.settings.lockDayHelp"))}
@@ -348,6 +349,20 @@ const PositionsTab = ({
 }) => {
   const { t, lang } = useI18n();
   const number = useMemo(() => new Intl.NumberFormat(lang, { maximumFractionDigits: 2 }), [lang]);
+  const [search, setSearch] = useState("");
+  const rolesOf = (position: KpiPositionResponse) =>
+    position.roleCodes
+      .map((code) => {
+        const role = configuration.roles.find((item) => item.code === code);
+        return role?.labelKey ? t(role.labelKey) : (role?.name ?? code);
+      })
+      .join(", ");
+  const query = search.trim().toLocaleLowerCase(lang);
+  const shown = configuration.positions.filter(
+    (position) =>
+      !query ||
+      `${t(position.nameKey)} ${rolesOf(position)}`.toLocaleLowerCase(lang).includes(query),
+  );
   const mappedTo = useMemo(
     () =>
       new Map(
@@ -360,8 +375,19 @@ const PositionsTab = ({
 
   return (
     <div className="space-y-3">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <p className="max-w-3xl text-sm text-muted-foreground">{t("kpi.config.positions.help")}</p>
+      <p className="max-w-3xl text-sm text-muted-foreground">{t("kpi.config.positions.help")}</p>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="relative min-w-0 flex-1 basis-56 sm:max-w-md">
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+          <Input
+            type="search"
+            aria-label={t("kpi.config.positions.search")}
+            placeholder={t("kpi.config.positions.search")}
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            className="pl-9"
+          />
+        </div>
         <Button
           variant="outline"
           onClick={() =>
@@ -376,14 +402,15 @@ const PositionsTab = ({
           {t("kpi.config.catalogue.addPosition")}
         </Button>
       </div>
+      {shown.length === 0 && <PageNoMatches onClear={() => setSearch("")} />}
       <Accordion type="single" collapsible className="space-y-3">
-        {configuration.positions.map((position) => {
+        {shown.map((position) => {
           const readiness = readinessOf(position);
           return (
             <AccordionItem
               key={position.id}
               value={String(position.id)}
-              className="rounded-2xl border px-4"
+              className="rounded-lg border bg-card px-4"
             >
               <AccordionTrigger className="py-4 text-left hover:no-underline">
                 <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1">
@@ -424,12 +451,7 @@ const PositionsTab = ({
                     {" · "}
                     {position.roleCodes.length === 0
                       ? t("kpi.config.positions.noRoles")
-                      : position.roleCodes
-                          .map((code) => {
-                            const role = configuration.roles.find((item) => item.code === code);
-                            return role?.labelKey ? t(role.labelKey) : (role?.name ?? code);
-                          })
-                          .join(", ")}
+                      : rolesOf(position)}
                   </span>
                 </span>
               </AccordionTrigger>
@@ -852,9 +874,9 @@ const CriteriaTab = ({
     .reduce((sum, item) => sum + (Number(item.weightPercent) || 0), 0);
 
   return (
-    <section className="max-w-3xl space-y-4 rounded-2xl border p-4">
+    <section className="max-w-3xl space-y-4 rounded-lg border bg-card p-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <p className="max-w-xl text-sm text-muted-foreground">{t("kpi.config.criteria.help")}</p>
+        <p className="max-w-xl text-sm text-muted-foreground">{t("kpi.config.criteria.intro")}</p>
         <Button
           variant="outline"
           onClick={() =>
@@ -865,10 +887,19 @@ const CriteriaTab = ({
           {t("kpi.config.catalogue.addCriterion")}
         </Button>
       </div>
-      <div className="space-y-3">
+      <div className="divide-y rounded-md border">
+        {/* Column names show once; each field keeps its own label for screen readers. */}
+        <div className="hidden grid-cols-[1fr_8rem_6rem] gap-3 bg-muted/40 px-3 py-2 text-sm text-muted-foreground sm:grid">
+          <span>{t("kpi.config.criteria.column")}</span>
+          <span>{t("kpi.config.weightPercent")}</span>
+          <span>{t("kpi.active")}</span>
+        </div>
         {drafts.map((item) => (
-          <div key={item.id} className="grid items-end gap-3 sm:grid-cols-[1fr_8rem_auto]">
-            <p className="flex items-center gap-1 text-sm font-medium sm:pb-2">
+          <div
+            key={item.id}
+            className="grid items-center gap-3 px-3 py-2 sm:grid-cols-[1fr_8rem_6rem]"
+          >
+            <p className="flex items-center gap-1 text-sm font-medium">
               {t(item.nameKey)}
               <Button
                 variant="ghost"
@@ -888,8 +919,10 @@ const CriteriaTab = ({
                 <Pencil className="h-3.5 w-3.5" />
               </Button>
             </p>
-            <FieldScope>
-              <Label>{t("kpi.config.weightPercent")}</Label>
+            <FieldScope className="space-y-1">
+              <Label className="sm:sr-only">
+                {t(item.nameKey)}: {t("kpi.config.weightPercent")}
+              </Label>
               <Input
                 type="number"
                 inputMode="decimal"
@@ -899,12 +932,13 @@ const CriteriaTab = ({
                 onChange={(event) => update(item.id, { weightPercent: event.target.value })}
               />
             </FieldScope>
-            <label className="flex items-center gap-2 pb-2 text-sm">
+            <label className="flex items-center gap-2 text-sm">
               <Checkbox
                 checked={item.isActive}
                 onCheckedChange={(value) => update(item.id, { isActive: value === true })}
+                aria-label={`${t(item.nameKey)}: ${t("kpi.active")}`}
               />
-              {t("kpi.active")}
+              <span className="sm:sr-only">{t("kpi.active")}</span>
             </label>
           </div>
         ))}

@@ -3,6 +3,7 @@ import { getUiError } from "@/lib/apiError";
 import { FieldScope } from "@/components/ui/field-scope";
 import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 import { useRequestGuard } from "@/hooks/useRequestGuard";
+import { useUrlChoice } from "@/hooks/useUrlChoice";
 import { useSearchParams } from "react-router-dom";
 import { Search, Plus, Pencil, Trash2, Loader2 } from "lucide-react";
 import AdminLayout from "@/components/layout/AdminLayout";
@@ -234,6 +235,7 @@ const LANG_LABELS: Record<string, string> = {
 };
 const ALL_LANGS = ["vi", "en", "zh", "ja"] as const;
 const PAGE_SIZE = 20;
+const TRANSLATION_TABS = ["static", "entity"] as const;
 
 const usesPlainTextEditor = (typeInfo: EntityTypeInfo, field: string) =>
   typeInfo.fieldFormats[field] !== "json" && JSON_FIELDS.includes(field);
@@ -260,17 +262,7 @@ const TranslationsPage = () => {
   const canManageTranslations = has(ADMIN_PERMS.translationsManage);
   const [searchParams, setSearchParams] = useSearchParams();
   // The tab lives in the address, so Back and refresh return to the same list.
-  const tab: "static" | "entity" = searchParams.get("tab") === "entity" ? "entity" : "static";
-  const setTab = (next: "static" | "entity") =>
-    setSearchParams(
-      (prev) => {
-        const params = new URLSearchParams(prev);
-        if (next === "entity") params.set("tab", "entity");
-        else params.delete("tab");
-        return params;
-      },
-      { replace: true },
-    );
+  const [tab, setTab] = useUrlChoice("tab", TRANSLATION_TABS);
 
   /* ── Static translations state ── */
   const [pairs, setPairs] = useState<TranslationPair[]>([]);
