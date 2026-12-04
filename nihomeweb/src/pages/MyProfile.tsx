@@ -3,7 +3,6 @@ import { useEffect, useRef, useState } from "react";
 import {
   Eye,
   EyeOff,
-  FileText,
   FolderOpen,
   Key,
   Lock,
@@ -14,6 +13,7 @@ import {
   User as UserIcon,
 } from "lucide-react";
 import { isAxiosError } from "axios";
+import AdminFilePreview from "@/components/admin/AdminFilePreview";
 import Layout from "@/components/layout/Layout";
 import { useI18n } from "@/lib/i18n";
 import { useToast } from "@/hooks/use-toast";
@@ -48,10 +48,6 @@ const extractError = (err: unknown, fallback: string): string => {
   }
   return fallback;
 };
-
-const apiBase = (import.meta.env.VITE_API_URL as string | undefined) ?? "";
-const fileBase = apiBase.replace(/\/api\/?$/, "");
-const resolveFileUrl = (path: string) => (path.startsWith("http") ? path : `${fileBase}${path}`);
 
 const MyProfile = () => {
   const { t } = useI18n();
@@ -449,22 +445,12 @@ const DocumentsCard = () => {
                   className="flex items-center gap-3 p-3 rounded-lg border bg-card"
                   style={{ borderColor: "hsl(var(--admin-border))" }}
                 >
-                  <a
-                    href={resolveFileUrl(doc.fileUrl)}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="w-12 h-12 rounded-md bg-secondary overflow-hidden flex items-center justify-center shrink-0"
-                  >
-                    {doc.contentType.startsWith("image/") ? (
-                      <img
-                        src={resolveFileUrl(doc.fileUrl)}
-                        alt={doc.originalName}
-                        className="w-full h-full object-cover"
-                      />
-                    ) : (
-                      <FileText className="w-5 h-5" />
-                    )}
-                  </a>
+                  <AdminFilePreview
+                    url={doc.fileUrl}
+                    fileName={doc.originalName}
+                    contentType={doc.contentType}
+                    fetchFile={async () => (await meApi.getDocumentContent(doc.id)).data}
+                  />
                   <div className="flex-1 min-w-0">
                     <p className="text-sm font-semibold truncate" title={doc.originalName}>
                       {doc.originalName}

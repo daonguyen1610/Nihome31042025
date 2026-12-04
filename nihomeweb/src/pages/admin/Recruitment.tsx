@@ -643,7 +643,13 @@ const AdminRecruitment = () => {
                             </Button>
                           )}
                           {a.cvUrl && (
-                            <AdminFilePreview url={a.cvUrl} fileName={`${a.candidateName}-CV`} />
+                            <AdminFilePreview
+                              url={a.cvUrl}
+                              fileName={`${a.candidateName}-CV`}
+                              fetchFile={async () =>
+                                (await adminApi.getJobApplicationCv(a.id)).data
+                              }
+                            />
                           )}
                           <Button
                             variant="ghost"
@@ -777,6 +783,9 @@ const AdminRecruitment = () => {
                                 <AdminFilePreview
                                   url={a.cvUrl}
                                   fileName={`${a.candidateName}-CV`}
+                                  fetchFile={async () =>
+                                    (await adminApi.getJobApplicationCv(a.id)).data
+                                  }
                                 />
                               )}
                               <Button

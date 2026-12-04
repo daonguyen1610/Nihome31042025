@@ -125,6 +125,15 @@ const Recruitment = () => {
       return;
     }
 
+    if (cvFile && cvFile.size > 20 * 1024 * 1024) {
+      toast({
+        title: t("common.error"),
+        description: t("rec.toast.cvTooLarge"),
+        variant: "destructive",
+      });
+      return;
+    }
+
     setSubmitting(true);
     try {
       let cvUrl: string | undefined;

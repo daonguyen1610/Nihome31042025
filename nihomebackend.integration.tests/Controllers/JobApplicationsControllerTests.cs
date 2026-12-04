@@ -48,7 +48,7 @@ public class JobApplicationsControllerTests : IntegrationTestBase
             phone = "0123456789",
             experienceYears = 3,
             coverLetter = "I love testing.",
-            cvUrl = "/files/cv/test-cv.pdf",
+            cvUrl = "/files/business-documents/job-applications/test-cv.pdf",
         });
         submitResponse.StatusCode.Should().Be(HttpStatusCode.Created);
 

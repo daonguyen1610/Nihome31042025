@@ -12,6 +12,7 @@ public enum BusinessDocumentArea
     WorkTasks,
     ProjectTeam,
     Boq,
+    JobApplications,
 }
 
 public class BusinessDocumentStorageException(string message) : Exception(message)
@@ -57,6 +58,7 @@ public class BusinessDocumentStorageService(IWebHostEnvironment env) : IBusiness
             [BusinessDocumentArea.WorkTasks] = "work-tasks",
             [BusinessDocumentArea.ProjectTeam] = "project-team",
             [BusinessDocumentArea.Boq] = "boq",
+            [BusinessDocumentArea.JobApplications] = "job-applications",
         };
 
     public async Task<BusinessDocumentUploadResponse> StoreAsync(

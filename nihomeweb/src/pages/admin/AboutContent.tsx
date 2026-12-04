@@ -948,7 +948,7 @@ const AboutContent = () => {
       const ext = file.name.split(".").pop()?.toUpperCase() ?? "";
       const next = downloadItems.map((item) =>
         item.id === downloadId
-          ? { ...item, url: response.data.cvUrl, size: formatFileSize(file.size), type: ext }
+          ? { ...item, url: response.data.documentUrl, size: formatFileSize(file.size), type: ext }
           : item,
       );
       updateItemsJson(sortItemsBySortOrder(next));
