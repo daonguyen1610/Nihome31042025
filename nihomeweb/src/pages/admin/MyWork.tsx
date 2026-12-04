@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
-import { ChevronLeft, ChevronRight, Loader2 } from "lucide-react";
+import { AlertCircle, ChevronLeft, ChevronRight, Inbox, Loader2 } from "lucide-react";
 import AdminLayout from "@/components/layout/AdminLayout";
 import { ListTabs, PageHeader } from "@/components/admin/ListLayout";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
   Select,
@@ -14,16 +15,17 @@ import {
 } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useI18n } from "@/lib/i18n";
-import { formatDate } from "@/lib/displaySettings";
+import { formatDate, todayIsoDate } from "@/lib/displaySettings";
 import { extractApiError } from "@/lib/apiError";
 import { cn } from "@/lib/utils";
+import { statusToneClass } from "./construction/constructionStatus";
 import {
   myWorkApi,
   type MyWorkItem,
   type MyWorkResponse,
   type PendingApprovalItem,
 } from "@/services/admin/myWorkApi";
-import MyWorkBoard, { WorkPill } from "./MyWorkBoard";
+import MyWorkBoard from "./MyWorkBoard";
 
 type Period = "day" | "week" | "month" | "year";
 type Relation = "all" | "Assigned" | "Created" | "Related";
@@ -66,14 +68,19 @@ function useMyWork(range?: { from: string; to: string }) {
   const [loading, setLoading] = useState(true);
   const from = range?.from;
   const to = range?.to;
+  // Only the latest request may update the list; quick clicks on the period arrows
+  // can bring an older reply back after a newer one.
+  const latest = useRef(0);
   const load = useCallback(() => {
+    const request = ++latest.current;
+    const current = () => request === latest.current;
     setLoading(true);
     setError(null);
     myWorkApi
       .get(from && to ? { from, to } : {})
-      .then((response) => setData(response.data))
-      .catch((err) => setError(extractApiError(err, t("myWork.loadError"), t)))
-      .finally(() => setLoading(false));
+      .then((response) => current() && setData(response.data))
+      .catch((err) => current() && setError(extractApiError(err, t("myWork.loadError"), t)))
+      .finally(() => current() && setLoading(false));
   }, [from, to, t]);
   useEffect(load, [load]);
   return { data, error, loading, reload: load };
@@ -220,19 +227,21 @@ function WorkRow({ item, showReason }: { item: MyWorkItem; showReason: boolean }
           <div className="flex flex-wrap items-center gap-2">
             <span className="font-medium">{item.title}</span>
             {item.isOverdue && (
-              <WorkPill tone="warning">
+              <span className={statusToneClass("warning")}>
                 {t("myWork.overdueDays", { days: item.overdueDays ?? 0 })}
-              </WorkPill>
+              </span>
             )}
             {showReason && !item.isOverdue && item.isToday && (
-              <WorkPill tone="info">{t("myWork.group.today")}</WorkPill>
+              <span className={statusToneClass("info")}>{t("myWork.group.today")}</span>
             )}
             {showReason && !item.isOverdue && !item.isToday && item.isDueSoon && (
-              <WorkPill tone="info">{t("myWork.group.dueSoon")}</WorkPill>
+              <span className={statusToneClass("info")}>{t("myWork.group.dueSoon")}</span>
             )}
-            {item.isPriority && <WorkPill tone="danger">{t("myWork.priorityBadge")}</WorkPill>}
+            {item.isPriority && (
+              <span className={statusToneClass("info")}>{t("myWork.priorityBadge")}</span>
+            )}
             {item.relation === "Related" && (
-              <WorkPill tone="neutral">{t("myWork.relatedBadge")}</WorkPill>
+              <span className={statusToneClass("muted")}>{t("myWork.relatedBadge")}</span>
             )}
           </div>
           <p className="text-sm text-muted-foreground">
@@ -403,7 +412,7 @@ function PeriodControls({
 }) {
   const { t, lang } = useI18n();
   const range = periodRange(period, day);
-  const today = iso(new Date());
+  const today = todayIsoDate();
   const show = (value: string) => formatDate(value, lang, { timeZone: "UTC" });
   const shown =
     range.from === range.to ? show(range.from) : `${show(range.from)} – ${show(range.to)}`;
@@ -460,6 +469,18 @@ function PeriodControls({
       >
         {t("myWork.plan.current")}
       </Button>
+      <div className="flex items-center gap-2">
+        <Label htmlFor={`${idPrefix}-day`} className="shrink-0">
+          {t("myWork.plan.goTo")}
+        </Label>
+        <Input
+          id={`${idPrefix}-day`}
+          type="date"
+          className="w-40"
+          value={day}
+          onChange={(event) => event.target.value && onDay(event.target.value)}
+        />
+      </div>
     </div>
   );
 }
@@ -483,7 +504,10 @@ function LoadState({
     );
   return (
     <div role="alert" className="space-y-3 rounded-lg bg-danger-soft px-4 py-4">
-      <p className="text-sm text-danger-strong">{error}</p>
+      <p className="flex items-start gap-2 text-sm text-danger-strong">
+        <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+        {error}
+      </p>
       <Button type="button" variant="outline" onClick={reload}>
         {t("common.retry")}
       </Button>
@@ -501,11 +525,11 @@ export default function MyWork() {
   const [tab, setTab] = useState<PageTab>("attention");
   const [relation, setRelation] = useState<Relation>("all");
   const [period, setPeriod] = useState<Period>("week");
-  const [day, setDay] = useState(() => iso(new Date()));
+  const [day, setDay] = useState(todayIsoDate);
   const attention = useMyWork();
   const plan = useMyWork(periodRange(period, day));
   const [boardPeriod, setBoardPeriod] = useState<Period>("month");
-  const [boardDay, setBoardDay] = useState(() => iso(new Date()));
+  const [boardDay, setBoardDay] = useState(todayIsoDate);
   const board = useMyWork(periodRange(boardPeriod, boardDay));
   const approvals = usePendingApprovals();
   const pick = (items: MyWorkItem[] = []) =>
@@ -549,7 +573,8 @@ export default function MyWork() {
           <TabsContent value="attention" className="mt-4 space-y-4">
             {waiting > 0 && (
               <div className="flex flex-col gap-3 rounded-lg bg-warning-soft px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
-                <p className="text-sm font-medium text-warning-strong">
+                <p className="flex items-start gap-2 text-sm font-medium text-warning-strong">
+                  <Inbox className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
                   {t("myWork.attention.approvalsWaiting", { count: waiting })}
                 </p>
                 <Button
@@ -563,7 +588,7 @@ export default function MyWork() {
                 </Button>
               </div>
             )}
-            {!attention.data ? (
+            {!attention.data || attention.error ? (
               <LoadState {...attention} />
             ) : (
               <AttentionList
@@ -595,7 +620,7 @@ export default function MyWork() {
                   onDay={setDay}
                 />
               </Toolbar>
-              {!plan.data || plan.loading ? (
+              {!plan.data || plan.loading || plan.error ? (
                 <div className="px-4">
                   <LoadState {...plan} />
                 </div>
@@ -642,6 +667,7 @@ export default function MyWork() {
             ) : (
               <MyWorkBoard
                 items={pick(board.data.items)}
+                loading={board.loading}
                 onChanged={() => {
                   board.reload();
                   attention.reload();
