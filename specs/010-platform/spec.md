@@ -234,6 +234,17 @@ Khách truy cập xem website, nộp hồ sơ tuyển dụng, gửi liên hệ. 
 - Nhóm phòng ban là đề xuất triển khai. NICON mới nêu 5 phòng và chưa chốt vị trí của Cung ứng và Pháp lý.
 - Khung 11 vị trí KPI là trách nhiệm công việc, không phải vai trò hệ thống (`009-reports-kpi`).
 
+## Yêu cầu khách hàng chưa giao (Target)
+
+Nguồn: `Gop_y_lap_trinh_v2` giai đoạn 1 trong `docs/Nicon/MoMs/2026-11-19/`.
+
+- **Target**: Đăng nhập bằng tài khoản Google Workspace công ty, tắt tự đăng ký, xác thực 2 lớp cho Admin và Ban giám đốc (N-04).
+- **Target**: Nhật ký hoạt động lưu không thời hạn, không vai trò nào xóa được, ghi đúng người thực hiện (N-02).
+- **Target**: 16 vai trò theo PRD v2 mục 4, mỗi người đúng một vai trò nghiệp vụ, tối đa 2 Super Admin (N-05).
+- **Target**: Danh mục 35 biểu mẫu có mã, phiên bản, ngày hiệu lực, xuất PDF hoặc Word có mã biểu mẫu và mã PJ ở chân trang (M-14, M-15).
+- **Target**: Người dùng nghiệp vụ không thấy menu website; dashboard điều hành tách khỏi số liệu website (N-13).
+- Chờ Ban giám đốc chốt: hạn mức A, B, C; tỷ lệ KPI; ngưỡng biên lợi nhuận cổng 2; giờ nhắc báo cáo; ngày khóa KPI.
+
 ## Liên kết
 
 - Module liên quan: toàn bộ `001` đến `009`.

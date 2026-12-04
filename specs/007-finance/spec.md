@@ -152,6 +152,19 @@ Kỳ kế toán đi Đang mở, Đang đóng, Đã đóng. Sửa số sau khi đ
 - Rà soát thương mại của Tài chính dùng lại hồ sơ đã duyệt của báo giá nguồn khi ký hợp đồng đầu ra.
 - QT-05 và QT-06 là quy trình NICON cho VO, quyết toán. Hệ thống ghi nhận và kiểm tra điều kiện, không thay quy trình ngoài hệ thống.
 
+## Yêu cầu khách hàng chưa giao (Target)
+
+Nguồn: `Gop_y_lap_trinh_v2`, `Bo_quy_trinh_quan_ly_cong_viec_NICON` và PRD v2 trong `docs/Nicon/MoMs/2026-11-19/`. Đây là yêu cầu của khách, không phải hành vi đã giao.
+
+- **Target**: Đợt chi tuần: bộ phận nộp trước chiều thứ 6, Ban giám đốc duyệt sáng thứ 7, chi sáng thứ 3 (QT-10, M-13).
+- **Target**: Đối soát 3 bên (hợp đồng, phiếu nhập kho hoặc nghiệm thu khối lượng, hóa đơn). Đề nghị không khớp bị trả lại kèm lý do và không vào đợt chi.
+- **Target**: Bộ chứng từ theo loại gói (vật tư, nhân công, thuê máy, hỗn hợp, quyết toán). Bảng trong câu 13 là bản nháp, chờ Kế toán xác nhận (**Open decision**).
+- **Target**: Tạm ứng chỉ khi hợp đồng có điều khoản; hoàn ứng trước khi tạm ứng mới; tạm ứng trên hạn mức C có bảo lãnh. Giá trị C và tỷ lệ tối đa chưa chốt (**Open decision**).
+- **Target**: Giữ bảo lưu mỗi đợt và giải tỏa khi hết bảo hành (HD-05). Phạt thầu phụ do PM duyệt và tự vào khoản khấu trừ của đề nghị thanh toán kế tiếp.
+- **Target**: Chặn thanh toán phần vượt hợp đồng mua vào khi chưa có phụ lục; chặn đưa khối lượng vượt BOQ vào đợt gửi chủ đầu tư khi VO chưa được chủ đầu tư xác nhận.
+- **Target**: Nhắc nợ tự động, P&L và dòng tiền dự án, xuất dữ liệu theo định dạng phần mềm kế toán (Q-04, Q-05).
+- Ma trận duyệt: đề nghị thanh toán do Kế toán kiểm tra, Ban giám đốc duyệt trong đợt chi; quyết toán do QS lập, Kế toán kiểm tra, Ban giám đốc duyệt.
+
 ## Liên kết
 
 - Module liên quan: `002-crm-sales` (hợp đồng, báo giá), `005-construction` (QS, VO từ công trường), `006-procurement-boq` (nhà cung cấp, phiếu kho, BOQ), `009-reports-kpi`.

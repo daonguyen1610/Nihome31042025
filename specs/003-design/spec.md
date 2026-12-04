@@ -199,6 +199,15 @@ Trưởng bộ phận Thiết kế đóng hồ sơ không tiếp tục, ghi lý 
 - Tiến độ tổng thể nhập từ MS Project hoặc Excel ở Dự án (CRM lập khung, Thiết kế chi tiết hóa trong khung theo quyết định 31/10/2026), không nhập ở tab Tiến độ của hồ sơ thiết kế.
 - Menu gọi là **Hồ Sơ Thiết Kế** theo quyết định 31/10/2026.
 
+## Khác biệt với tài liệu khách hàng
+
+Nguồn: `Gop_y_lap_trinh_v2` câu 6 và 7, QT-04 trong `docs/Nicon/MoMs/2026-11-19/`.
+
+- **Open decision**: Khách yêu cầu phát hành IFC qua ba bước: KTS lập, Chủ nhiệm thiết kế kiểm tra, PM phê duyệt. Đối chiếu với luồng đã giao ở spec này; nếu khác, ghi chênh lệch và hỏi chủ sản phẩm trước khi đổi.
+- **Target**: Không xóa hồ sơ thiết kế. Bản nháp chưa trình thì Hủy kèm lý do; đã trình khách hoặc phát hành IFC thì chỉ thay bằng Rev mới và bản cũ chuyển "Hết hiệu lực". Đóng cả bộ hồ sơ do Trưởng phòng Thiết kế (việc N-03).
+- **Target**: Mỗi Rev ghi lý do (chủ đầu tư, cơ quan nhà nước, lỗi nội bộ); chỉ lỗi nội bộ tính vào KPI. Ký BB-02 mở mốc thu tiền thiết kế.
+- Họp 03/10/2026: "Dự án thiết kế" đổi tên "Hồ sơ thiết kế"; Phòng Thiết kế không tạo dự án; Chủ nhiệm thiết kế là Design Manager, cao hơn Design Lead.
+
 ## Liên kết
 
 - Module liên quan: `001-projects`, `002-crm-sales`, `004-permits`, `005-construction`, `006-procurement-boq` (nhận IFC), `008-documents-drive`.
