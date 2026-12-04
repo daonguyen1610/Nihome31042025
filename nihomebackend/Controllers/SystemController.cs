@@ -21,8 +21,8 @@ public class SystemController(
         [".jpg", ".jpeg", ".png", ".gif", ".webp", ".svg"];
     private static readonly HashSet<string> AllowedVideoExtensions =
         [".mp4", ".webm", ".mov", ".m4v"];
-    private static readonly HashSet<string> AllowedCvExtensions =
-        [".pdf", ".doc", ".docx", ".xls", ".xlsx", ".jpg", ".jpeg", ".png", ".gif", ".webp", ".svg"];
+    private static readonly HashSet<string> AllowedDocumentExtensions =
+        [".pdf", ".doc", ".docx", ".xls", ".xlsx", ".jpg", ".jpeg", ".png", ".gif", ".webp"];
 
     [HttpGet("health")]
     [AllowAnonymous]
@@ -144,12 +144,32 @@ public class SystemController(
         }
     }
 
+    /// <summary>Applicants send their CV without an account, so it goes to a private folder with a size limit.</summary>
     [HttpPost("upload-cv")]
     [AllowAnonymous]
     [Consumes("multipart/form-data")]
+    public async Task<IActionResult> UploadCv(
+        [FromForm] IFormFile? file,
+        [FromServices] IBusinessDocumentStorageService storage,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            var stored = await storage.StoreAsync(file, BusinessDocumentArea.JobApplications, cancellationToken);
+            return Ok(new { cvUrl = stored.Path });
+        }
+        catch (BusinessDocumentStorageException ex)
+        {
+            return BadRequest(new { message = ex.Message });
+        }
+    }
+
+    /// <summary>Public downloads on the website, such as brochures.</summary>
+    [HttpPost("upload-document")]
+    [Consumes("multipart/form-data")]
     [DisableRequestSizeLimit]
     [RequestFormLimits(MultipartBodyLengthLimit = long.MaxValue)]
-    public async Task<IActionResult> UploadCv(
+    public async Task<IActionResult> UploadDocument(
         [FromForm] IFormFile? file,
         CancellationToken cancellationToken)
     {
@@ -157,7 +177,7 @@ public class SystemController(
             return BadRequest(new { message = "No file uploaded" });
 
         var extension = Path.GetExtension(file.FileName).ToLowerInvariant();
-        if (string.IsNullOrWhiteSpace(extension) || !AllowedCvExtensions.Contains(extension))
+        if (string.IsNullOrWhiteSpace(extension) || !AllowedDocumentExtensions.Contains(extension))
             return BadRequest(new { message = "Chỉ chấp nhận file PDF, DOC, DOCX, XLS, XLSX và ảnh" });
 
         try
@@ -171,12 +191,12 @@ public class SystemController(
             await using var stream = new FileStream(filePath, FileMode.Create);
             await file.CopyToAsync(stream, cancellationToken);
 
-            return Ok(new { cvUrl = $"/files/cv/{fileName}" });
+            return Ok(new { documentUrl = $"/files/cv/{fileName}" });
         }
         catch (Exception ex)
         {
-            logger.LogError(ex, "Error uploading CV file");
-            return StatusCode(500, new { message = "Error uploading CV" });
+            logger.LogError(ex, "Error uploading document file");
+            return StatusCode(500, new { message = "Error uploading document" });
         }
     }
 
@@ -198,8 +218,10 @@ public class SystemController(
 
         // Use the full URL path to support subfolder structure (e.g. /images/upload/projects/slug/uuid.jpg)
         var relativePath = imageUrl.TrimStart('/').Replace('/', Path.DirectorySeparatorChar);
-        var fullPath = Path.Combine(env.ContentRootPath, "wwwroot", relativePath);
-        if (System.IO.File.Exists(fullPath))
+        var webRoot = Path.Combine(env.ContentRootPath, "wwwroot");
+        var uploadRoot = Path.GetFullPath(Path.Combine(webRoot, "images", "upload")) + Path.DirectorySeparatorChar;
+        var fullPath = Path.GetFullPath(Path.Combine(webRoot, relativePath));
+        if (fullPath.StartsWith(uploadRoot, StringComparison.OrdinalIgnoreCase) && System.IO.File.Exists(fullPath))
         {
             System.IO.File.Delete(fullPath);
         }

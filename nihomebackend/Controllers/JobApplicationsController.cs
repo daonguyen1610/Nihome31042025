@@ -18,6 +18,26 @@ public class JobApplicationsController(JobApplicationService svc) : ControllerBa
     public async Task<IActionResult> GetAll([FromQuery] int? positionId, [FromQuery] string? status)
         => Ok(await svc.GetAllAsync(positionId, status));
 
+    /// <summary>Admin: open the applicant's CV.</summary>
+    [HttpGet("{id:int}/cv")]
+    [Authorize]
+    [RequirePermission("recruitment.applications", "view")]
+    public async Task<IActionResult> GetCv(
+        int id,
+        [FromServices] IBusinessDocumentStorageService storage,
+        [FromServices] IWebHostEnvironment env,
+        CancellationToken ct)
+    {
+        var fileName = Path.GetFileName(await svc.GetCvUrlAsync(id, ct));
+        if (string.IsNullOrEmpty(fileName)) return NotFound();
+        var content = storage.GetContent(BusinessDocumentArea.JobApplications, fileName);
+        if (content != null) return PhysicalFile(content.FullPath, content.ContentType);
+
+        // CVs sent before they moved to the private folder. Octet-stream keeps an old SVG from running.
+        var oldPath = Path.Combine(env.ContentRootPath, "wwwroot", "files", "cv", fileName);
+        return System.IO.File.Exists(oldPath) ? PhysicalFile(oldPath, "application/octet-stream") : NotFound();
+    }
+
     /// <summary>Public: submit a job application.</summary>
     [HttpPost]
     public async Task<IActionResult> Submit([FromBody] SubmitJobApplicationRequest req)

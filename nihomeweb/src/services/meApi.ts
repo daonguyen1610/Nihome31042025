@@ -35,6 +35,9 @@ export const meApi = {
 
   listDocuments: () => api.get<UserDocumentResponse[]>("/users/me/documents"),
 
+  getDocumentContent: (id: number) =>
+    api.get<Blob>(`/users/me/documents/${id}/content`, { responseType: "blob" }),
+
   uploadDocument: (file: File, documentType: string) => {
     const formData = new FormData();
     formData.append("file", file);

@@ -195,7 +195,7 @@ public class JobApplicationServiceTests : IDisposable
             Phone = " 0901234567 ",
             ExperienceYears = 3,
             CoverLetter = " Great dev ",
-            CvUrl = "/files/cv/abc.pdf"
+            CvUrl = "/files/business-documents/job-applications/abc.pdf"
         };
 
         var result = await _sut.SubmitAsync(req);
@@ -205,7 +205,7 @@ public class JobApplicationServiceTests : IDisposable
         Assert.Equal("0901234567", result.Phone);
         Assert.Equal(3, result.ExperienceYears);
         Assert.Equal("Great dev", result.CoverLetter);
-        Assert.Equal("/files/cv/abc.pdf", result.CvUrl);
+        Assert.Equal("/files/business-documents/job-applications/abc.pdf", result.CvUrl);
         Assert.Equal("new", result.Status);
         Assert.Equal(pos.Title, result.PositionTitle);
     }

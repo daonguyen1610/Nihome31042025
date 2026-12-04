@@ -94,7 +94,7 @@ public class JobApplicationsControllerTests : IDisposable
             JobPositionId = pos.Id,
             CandidateName = "A",
             Email = "a@a.com",
-            CvUrl = "/files/cv/test.pdf"
+            CvUrl = "/files/business-documents/job-applications/test.pdf"
         });
 
         var obj = Assert.IsType<ObjectResult>(result);

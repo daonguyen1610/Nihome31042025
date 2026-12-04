@@ -1,8 +1,10 @@
+using NihomeBackend.Data;
 using NihomeBackend.Extensions;
 using NihomeBackend.Infrastructure;
 using NihomeBackend.Infrastructure.Logging;
 using NihomeBackend.Services;
 using Microsoft.AspNetCore.Builder;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.FileProviders;
 using Microsoft.Extensions.Logging;
 
@@ -87,20 +89,12 @@ if (app.Environment.IsDevelopment())
 app.UseDefaultFiles();
 app.Use(async (context, next) =>
 {
-    string[] privateDocumentPrefixes =
-    [
-        "/files/quotes",
-        "/files/customers",
-        "/files/contracts",
-        "/files/capability",
-        "/files/tenders",
-        "/files/business-documents",
-        "/files/design",
-        "/files/survey-media",
-        "/files/project-documents",
-    ];
-    if (privateDocumentPrefixes.Any(prefix =>
-        context.Request.Path.StartsWithSegments(prefix, StringComparison.OrdinalIgnoreCase)))
+    var path = PrivateFiles.Normalize(context.Request.Path.Value ?? "/");
+    // Applicants' CVs from before they moved to a private folder share /files/cv with public brochures.
+    if (PrivateFiles.IsPrivate(context.Request.Path.Value ?? "/") ||
+        (path.StartsWith("/files/cv/", StringComparison.OrdinalIgnoreCase) &&
+         await context.RequestServices.GetRequiredService<AppDbContext>().JobApplications
+             .AnyAsync(application => application.CvUrl == path, context.RequestAborted)))
     {
         context.Response.StatusCode = StatusCodes.Status404NotFound;
         return;

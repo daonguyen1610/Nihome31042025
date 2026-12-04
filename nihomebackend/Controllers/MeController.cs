@@ -19,6 +19,7 @@ public class MeController(
     AppDbContext db,
     PasswordService passwordService,
     IPermissionService permissionService,
+    RefreshTokenService refreshTokenService,
     IWebHostEnvironment env,
     ILogger<MeController> logger) : ControllerBase
 {
@@ -129,6 +130,8 @@ public class MeController(
 
         user.PasswordHash = passwordService.Hash(user, req.NewPassword);
         await db.SaveChangesAsync();
+        // shortcut: access tokens already issued stay valid until they expire (7 days); check a password timestamp per request if that is too long.
+        await refreshTokenService.RevokeAllForUserAsync(userId);
         return Ok(new { message = "Đổi mật khẩu thành công." });
     }
 
@@ -151,6 +154,17 @@ public class MeController(
             })
             .ToListAsync();
         return Ok(docs);
+    }
+
+    [HttpGet("documents/{id:int}/content")]
+    public async Task<IActionResult> GetDocumentContent(int id, CancellationToken ct)
+    {
+        var userId = GetCurrentUserId();
+        var url = await db.UserDocuments.Where(d => d.Id == id && d.UserId == userId)
+            .Select(d => d.FileUrl).FirstOrDefaultAsync(ct);
+        if (url == null) return NotFound();
+        var path = Path.Combine(env.ContentRootPath, "wwwroot", "images", "upload", "documents", Path.GetFileName(url));
+        return System.IO.File.Exists(path) ? PhysicalFile(path, "application/octet-stream") : NotFound();
     }
 
     [HttpPost("documents")]

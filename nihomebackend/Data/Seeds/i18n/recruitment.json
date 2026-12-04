@@ -680,6 +680,14 @@
     "ja": "未来を創る"
   },
   {
+    "key": "rec.toast.cvTooLarge",
+    "category": "rec",
+    "vi": "CV không được vượt quá 20 MB.",
+    "en": "The CV must not exceed 20 MB.",
+    "zh": "简历文件不得超过20 MB。",
+    "ja": "履歴書は20 MB以下にしてください。"
+  },
+  {
     "key": "rec.toast.errorDesc",
     "category": "rec",
     "vi": "Không thể gửi hồ sơ lúc này.",

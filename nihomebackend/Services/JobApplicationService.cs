@@ -37,6 +37,10 @@ public class JobApplicationService(
         if (!positionExists)
             throw new InvalidOperationException("Vị trí tuyển dụng không tồn tại hoặc đã đóng.");
 
+        var cvUrl = string.IsNullOrWhiteSpace(req.CvUrl) ? null : req.CvUrl.Trim();
+        if (cvUrl != null && !cvUrl.StartsWith("/files/business-documents/job-applications/", StringComparison.Ordinal))
+            throw new InvalidOperationException("Tệp CV không hợp lệ. Vui lòng tải CV lên lại.");
+
         var entity = new JobApplication
         {
             JobPositionId = req.JobPositionId,
@@ -45,7 +49,7 @@ public class JobApplicationService(
             Phone = req.Phone?.Trim(),
             ExperienceYears = req.ExperienceYears,
             CoverLetter = req.CoverLetter?.Trim(),
-            CvUrl = req.CvUrl?.Trim(),
+            CvUrl = cvUrl,
             Status = "new",
         };
 
@@ -97,6 +101,9 @@ public class JobApplicationService(
 
         return MapToResponse(entity);
     }
+
+    public Task<string?> GetCvUrlAsync(int id, CancellationToken ct) =>
+        db.JobApplications.Where(a => a.Id == id).Select(a => a.CvUrl).FirstOrDefaultAsync(ct);
 
     public async Task<JobApplicationResponse?> UpdateStatusAsync(int id, string status)
     {

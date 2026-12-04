@@ -133,6 +133,31 @@ public class SystemControllerTests
         }
     }
 
+    [Fact]
+    public async Task UploadVideo_PreviousUrlOutsideUploadFolder_DeletesNothing()
+    {
+        var tempRoot = Path.Combine(Path.GetTempPath(), $"nihome-system-test-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(tempRoot);
+        var secret = Path.Combine(tempRoot, "appsettings.json");
+        File.WriteAllText(secret, "{}");
+
+        try
+        {
+            await using var stream = new MemoryStream([0, 0, 0, 0]);
+            var file = new FormFile(stream, 0, stream.Length, "file", "clip.mp4");
+
+            var result = await CreateController(tempRoot).UploadVideo(
+                file, "/images/upload/../../../appsettings.json", null, CancellationToken.None);
+
+            Assert.IsType<OkObjectResult>(result);
+            Assert.True(File.Exists(secret));
+        }
+        finally
+        {
+            Directory.Delete(tempRoot, true);
+        }
+    }
+
     private static SystemController CreateController(string contentRootPath)
     {
         var timeService = new TimeService();

@@ -76,7 +76,7 @@ export const contentApi = {
   uploadDocument: (file: File) => {
     const formData = new FormData();
     formData.append("file", file);
-    return api.post<{ cvUrl: string }>("/system/upload-cv", formData);
+    return api.post<{ documentUrl: string }>("/system/upload-document", formData);
   },
   createActivity: (data: UpsertActivityRequest) => api.post("/activities", data),
   updateActivity: (id: number, data: UpsertActivityRequest) => api.put(`/activities/${id}`, data),
@@ -189,6 +189,8 @@ export const contentApi = {
     if (status) params.append("status", status);
     return api.get<JobApplicationResponse[]>(`/job-applications?${params}`);
   },
+  getJobApplicationCv: (id: number) =>
+    api.get<Blob>(`/job-applications/${id}/cv`, { responseType: "blob" }),
   updateApplicationStatus: (id: number, status: string) =>
     api.patch<JobApplicationResponse>(`/job-applications/${id}/status`, { status }),
   deleteApplication: (id: number) => api.delete(`/job-applications/${id}`),
