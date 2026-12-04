@@ -1,131 +1,186 @@
-# Feature Specification: [FEATURE NAME]
+# Module Specification: Báo cáo và KPI
 
-**Feature Branch**: `[###-feature-name]`
+**Module**: 009-reports-kpi (module spec sống, không phải feature spec)
 
-**Created**: 2026-12-04
+**Cập nhật**: 2026-12-04
 
-**Status**: Draft
+**Nguồn**: `docs/user_guide.md` mục 2.5.4, 3.1.5 (tỷ lệ trúng thầu), 3.8; `docs/application_developer.md` mục 14
 
-**Input**: User description: "$ARGUMENTS"
+**Mã hóa trạng thái**: `Implemented`, `Partial`, `Target`, `Open decision`
 
-## User Scenarios & Testing *(mandatory)*
+## Phạm vi
 
-<!--
-  IMPORTANT: User stories should be PRIORITIZED as user journeys ordered by importance.
-  Each user story/journey must be INDEPENDENTLY TESTABLE - meaning if you implement just ONE of them,
-  you should still have a viable MVP (Minimum Viable Product) that delivers value.
+Báo cáo dự án (xem và xuất XLSX hoặc PDF), tỷ lệ trúng thầu (mô tả ở `002-crm-sales`), đánh giá KPI tháng cho 11 vị trí với bằng chứng nguồn, loại trừ có duyệt, khiếu nại, khóa kỳ. KPI chỉ tính từ bản ghi nguồn đã xác nhận độc lập (`001-projects`). Bảng điều khiển quản trị hiện chỉ tổng hợp nội dung website và tuyển dụng.
 
-  Assign priorities (P1, P2, P3, etc.) to each story, where P1 is the most critical.
-  Think of each story as a standalone slice of functionality that can be:
-  - Developed independently
-  - Tested independently
-  - Deployed independently
-  - Demonstrated to users independently
--->
+## Trạng thái giao hàng
 
-### User Story 1 - [Brief Title] (Priority: P1)
+| Thành phần | Trạng thái | Ghi chú |
+|---|---|---|
+| Báo cáo dự án: tiến độ thiết kế có trọng số, thi công, nghiệm thu, việc quá hạn, giấy phép, giá trị theo hợp đồng | Implemented | |
+| Xuất báo cáo dự án XLSX và PDF | Implemented | Theo ngôn ngữ giao diện |
+| S-Curve lịch sử, tỷ lệ nghiệm thu, tài chính theo sổ thực tế, tồn kho, mức dùng BOQ, hiệu quả nhà cung cấp | Target | Hiện hiển thị chưa có dữ liệu theo từng nguồn |
+| Bảng tổng hợp cho Ban giám đốc, phễu lead, cảnh báo tiến độ toàn công ty | Target | |
+| Bộ lọc nâng cao lưu sẵn | Target | |
+| KPI: 11 vị trí, 33 chỉ số mặc định, 5 tiêu chí | Partial | 29 chỉ số có nguồn số liệu, 4 chưa có nguồn |
+| Loại trừ có duyệt, khiếu nại, khóa kỳ | Implemented | |
+| Cấu hình KPI trong giao diện, dịch nội dung | Implemented | |
+| Nguồn cho 4 chỉ số KPI còn thiếu | Open decision | Q-17 |
+| Mục tiêu từng chỉ số, tỷ lệ 70/30 | Open decision | Q-02. Mặc định hiện là 70/30, mục tiêu để trống cho NICON nhập |
 
-[Describe this user journey in plain language]
+## User Scenarios & Testing
 
-**Why this priority**: [Explain the value and why it has this priority level]
+### User Story 1 - Báo cáo dự án cho người có quyền xem (Priority: P1)
 
-**Independent Test**: [Describe how this can be tested independently - e.g., "Can be fully tested by [specific action] and delivers [specific value]"]
+Người có quyền xem báo cáo dự án mở báo cáo theo danh mục hoặc từng dự án, lọc theo dự án và khoảng ngày, và xuất file.
 
-**Acceptance Scenarios**:
+**Why this priority**: là báo cáo vận hành chính hiện có.
 
-1. **Given** [initial state], **When** [action], **Then** [expected outcome]
-2. **Given** [initial state], **When** [action], **Then** [expected outcome]
-
----
-
-### User Story 2 - [Brief Title] (Priority: P2)
-
-[Describe this user journey in plain language]
-
-**Why this priority**: [Explain the value and why it has this priority level]
-
-**Independent Test**: [Describe how this can be tested independently]
+**Independent Test**: mở báo cáo với tài khoản có và thiếu quyền phân hệ nguồn, xuất XLSX và PDF, chia sẻ URL.
 
 **Acceptance Scenarios**:
 
-1. **Given** [initial state], **When** [action], **Then** [expected outcome]
+1. **Given** bộ lọc dự án và ngày, **Then** lưu trên URL để tải lại hoặc chia sẻ.
+2. **Given** người dùng thiếu quyền xem phân hệ nguồn, **Then** số của nguồn đó không hiện.
+3. **Given** nguồn chưa có dữ liệu (S-Curve lịch sử, nghiệm thu, tài chính thực tế, tồn kho, BOQ, nhà cung cấp), **Then** hiển thị chưa có dữ liệu theo từng nguồn, không tính số thay thế.
+4. **Given** số tiền đợt thanh toán, **Then** hiển thị là giá trị theo lịch hợp đồng, không phải tiền mặt, doanh thu hay công nợ.
+5. **Given** người có quyền xuất, **Then** tải XLSX hoặc PDF theo bộ lọc bằng ngôn ngữ giao diện.
 
 ---
 
-### User Story 3 - [Brief Title] (Priority: P3)
+### User Story 2 - Tính điểm KPI tháng (Priority: P1)
 
-[Describe this user journey in plain language]
+Hệ thống tính điểm tháng gồm phần định lượng (mặc định 70%) và phần quản lý chấm (mặc định 30%), kèm bằng chứng từng chỉ số.
 
-**Why this priority**: [Explain the value and why it has this priority level]
+**Why this priority**: là kết quả đánh giá nhân sự của NICON.
 
-**Independent Test**: [Describe how this can be tested independently]
+**Independent Test**: tính KPI với đủ, thiếu số liệu, thiếu mục tiêu và dữ liệu lỗi. Kiểm tra điểm 0 đến 120.
 
 **Acceptance Scenarios**:
 
-1. **Given** [initial state], **When** [action], **Then** [expected outcome]
+1. **Given** chỉ số cao hơn là tốt, mục tiêu 25%, thực tế 20%, **Then** điểm 80.
+2. **Given** chỉ số thấp hơn là tốt, mục tiêu 72 giờ, mức 0 điểm 144 giờ, thực tế 108 giờ, **Then** điểm 50. Mức 0 điểm để trống thì lấy gấp đôi mục tiêu. Mục tiêu bằng 0 thì phải nhập mức 0 điểm.
+3. **Given** điểm vượt mục tiêu, **Then** điểm tối đa 120 và tối thiểu 0.
+4. **Given** chỉ số thiếu dữ liệu nguồn hoặc chưa có nguồn, **Then** bỏ qua và chia trọng số cho chỉ số còn lại. Thiếu cấu hình mục tiêu hoặc dữ liệu nguồn lỗi chặn khóa kỳ.
+5. **Given** chỉ công việc ở trạng thái Đã xác nhận KPI, **Then** mới được tính KPI. Bản nháp hoặc dữ liệu chưa đồng bộ không tính.
+6. **Given** nhân viên đổi vị trí giữa tháng đang chạy, **Then** kỳ theo vai trò hiện tại. Tháng đã kết thúc hoặc nhân viên đã nghỉ thì kỳ giữ vị trí đã lưu lúc tính.
+7. **Given** mỗi chỉ số, **Then** liệt kê các bản ghi nguồn theo mã và tên kèm giá trị đóng góp.
 
 ---
 
-[Add more user stories as needed, each with an assigned priority]
+### User Story 3 - Quản lý chấm và khóa kỳ (Priority: P1)
+
+Trưởng bộ phận cùng phòng hoặc BGĐ chấm 5 tiêu chí (0 đến 100). HCNS khóa kỳ.
+
+**Why this priority**: kết quả cuối cùng cần chốt và bất biến.
+
+**Independent Test**: chấm, thử tự chấm, thử khóa thiếu đánh giá, khiếu nại còn mở, đề nghị loại trừ chưa duyệt, khóa thành công, thử mở khóa.
+
+**Acceptance Scenarios**:
+
+1. **Given** người được chấm, **When** tự chấm KPI của mình, **Then** server từ chối.
+2. **Given** thiếu đánh giá của quản lý, không có chỉ số định lượng nào có số liệu, khiếu nại còn mở, hoặc đề nghị loại trừ chưa duyệt, **When** khóa kỳ, **Then** server từ chối.
+3. **Given** kỳ đã khóa, **Then** giữ nguyên kết quả, mục tiêu, tỷ lệ và tên chỉ số, kể cả khi cấu hình đổi sau. Không mở khóa lại được.
+4. **Given** khi tính hoặc khóa tháng đã qua, **Then** hệ thống chỉ lấy người có kỳ KPI trong tháng đó.
+5. **Given** người đánh giá đang chấm, **Then** thấy số công việc phòng ban của nhân viên đến hạn trong tháng: đúng hạn, trễ hạn, chưa đến hạn.
+6. **Given** nhân viên, **Then** thấy KPI của mình. Trưởng bộ phận thấy thêm người mình được chấm. Người có quyền xem toàn bộ thấy mọi người.
+
+---
+
+### User Story 4 - Loại trừ bản ghi và khiếu nại (Priority: P2)
+
+Bản ghi trễ không do lỗi của nhân viên được đề nghị loại trừ và được duyệt. Nhân viên khiếu nại KPI tháng của mình.
+
+**Why this priority**: bảo đảm công bằng khi nguyên nhân nằm ngoài nhân viên.
+
+**Independent Test**: đề nghị loại trừ, duyệt bằng BGĐ, duyệt bằng PM của dự án, thử tự duyệt, khiếu nại trong và sau hạn.
+
+**Acceptance Scenarios**:
+
+1. **Given** đề nghị loại trừ, **Then** có chỉ số, bản ghi, lý do từ danh mục `kpi_exclusion_reason` và ghi giải thích.
+2. **Given** BGĐ, **Then** duyệt hoặc từ chối mọi bản ghi. PM chỉ duyệt bản ghi thuộc dự án mình quản lý. Cả hai cần quyền `analytics.kpi.exclusions.approve` và ghi chú.
+3. **Given** người đề nghị hoặc chính người được chấm, **When** tự duyệt, **Then** server từ chối.
+4. **Given** duyệt, **Then** duyệt và tính lại kỳ cùng thành công hoặc cùng không lưu. Bản ghi chuyển sang phần đã loại trừ của bằng chứng. Bản ghi dữ liệu lỗi được loại trừ thì chỉ số hết lỗi.
+5. **Given** khiếu nại sau hạn (mặc định 2 ngày sau khi tháng kết thúc, cấu hình được), **Then** server từ chối.
+6. **Given** khiếu nại hợp lệ, **Then** người chấm và người khóa kỳ nhận thông báo. Chỉ họ đóng được khiếu nại kèm câu trả lời.
+
+---
+
+### User Story 5 - Cấu hình khung KPI (Priority: P2)
+
+Chỉ quản trị viên và BGĐ cấu hình vị trí, chỉ số, tiêu chí, mục tiêu, trọng số.
+
+**Why this priority**: không ai tự sửa mục tiêu của chính mình.
+
+**Independent Test**: sửa trọng số tổng khác 100%, để trống ô số, thêm chỉ số mới, đổi tên, dịch.
+
+**Acceptance Scenarios**:
+
+1. **Given** Kế toán, Trưởng phòng Kinh doanh hoặc Tài chính, **When** sửa cấu hình KPI, **Then** server từ chối. Họ vẫn xem và xuất được.
+2. **Given** tổng trọng số của một vị trí khác 100%, **Then** server từ chối.
+3. **Given** ô số để trống, **Then** từ chối ngay tại ô, không lưu thành 0.
+4. **Given** thêm chỉ số mới, **Then** bắt đầu ở trạng thái tắt, trọng số 0, chọn một cách tính từ danh mục cách tính. Mục đã có lịch sử thì tắt, không xóa.
+5. **Given** hộp thoại thêm hoặc sửa, **Then** chỉ nhập tên tiếng Việt. Tên Anh, Trung, Nhật dịch ở Dịch nội dung, mục mới hiện là chưa dịch. Đổi tên tiếng Việt giữ bản dịch đã có.
+6. **Given** người khác vừa lưu mục đó, **Then** hệ thống báo tải lại trước khi lưu.
+7. **Given** thay đổi cấu hình, **Then** áp dụng cho kỳ chưa khóa ở lần tính tiếp theo.
 
 ### Edge Cases
 
-<!--
-  ACTION REQUIRED: The content in this section represents placeholders.
-  Fill them out with the right edge cases.
--->
+- Kỳ KPI vị trí HCNS chỉ có 1 trên 3 chỉ số có nguồn.
+- `DEPT_HEAD`, `DESIGN_MANAGER`, `WAREHOUSE` chưa thuộc vị trí KPI nào. Quản trị viên gắn thêm được.
+- Mẫu ISO `NS2-M01` có 11 tiêu chí đánh giá cá nhân khác với khung 11 vị trí KPI trong PRD.
+- Tỷ lệ trúng thầu: kỳ không có gói nộp hiện trạng thái trống, khác 0% (`002-crm-sales`).
+- Phần kiểm tra ATLĐ định kỳ của chỉ số an toàn và tỷ lệ khiếu nại của chỉ số QS thầu phụ chưa có nguồn.
+- Ban Giám đốc và PM nhận thông báo khi có đề nghị loại trừ mới. PM không xem được KPI của người đó thì không nhận lại nội dung KPI sau khi duyệt.
+- Tính tự động hằng đêm mặc định tắt. Đổi số ngày khiếu nại hay bật tắt tự tính không bắt phải tính lại.
 
-- What happens when [boundary condition]?
-- How does system handle [error scenario]?
-
-## Requirements *(mandatory)*
-
-<!--
-  ACTION REQUIRED: The content in this section represents placeholders.
-  Fill them out with the right functional requirements.
--->
+## Requirements
 
 ### Functional Requirements
 
-- **FR-001**: System MUST [specific capability, e.g., "allow users to create accounts"]
-- **FR-002**: System MUST [specific capability, e.g., "validate email addresses"]
-- **FR-003**: Users MUST be able to [key interaction, e.g., "reset their password"]
-- **FR-004**: System MUST [data requirement, e.g., "persist user preferences"]
-- **FR-005**: System MUST [behavior, e.g., "log all security events"]
+- **FR-001** (Implemented): Báo cáo dự án MUST lấy số liệu theo quyền xem phân hệ nguồn. Nguồn thiếu quyền MUST NOT hiện số. Nguồn chưa có dữ liệu MUST hiện chưa có dữ liệu.
+- **FR-002** (Implemented): Xuất báo cáo dự án MUST cần quyền xuất riêng, theo định dạng XLSX hoặc PDF, theo bộ lọc và ngôn ngữ giao diện.
+- **FR-003** (Implemented): Điểm KPI tháng MUST gồm phần định lượng và phần quản lý chấm 5 tiêu chí (0 đến 100). Tỷ lệ mặc định 70 và 30 MUST cấu hình được, kể cả riêng từng vị trí (hiến pháp, Principle III).
+- **FR-004** (Implemented): Điểm từng chỉ số MUST là 100 khi đạt mục tiêu, tối thiểu 0, tối đa 120, theo hai công thức cao hơn là tốt và thấp hơn là tốt.
+- **FR-005** (Implemented): Trạng thái chỉ số MUST gồm Đã tính, Thiếu dữ liệu nguồn, Chưa có nguồn dữ liệu, Thiếu cấu hình mục tiêu, Dữ liệu nguồn lỗi. Hai trạng thái sau MUST chặn khóa kỳ.
+- **FR-006** (Implemented): Chỉ công việc Đã xác nhận KPI MUST được tính KPI. Hệ thống MUST NOT tính bản nháp hoặc dữ liệu chưa đồng bộ.
+- **FR-007** (Implemented): Mỗi chỉ số MUST liệt kê bản ghi nguồn theo mã, tên và giá trị đóng góp, và MUST tính lại cho cùng kết quả với cùng đầu vào.
+- **FR-008** (Implemented): Không ai MUST tự chấm KPI của mình. Người chấm MUST là Trưởng bộ phận cùng phòng hoặc BGĐ.
+- **FR-009** (Implemented): Khóa kỳ MUST chỉ thành công khi đủ đánh giá quản lý, có ít nhất một chỉ số định lượng có số liệu, không còn khiếu nại mở, không còn đề nghị loại trừ chưa duyệt, không còn chỉ số thiếu mục tiêu hoặc dữ liệu lỗi. Kỳ đã khóa MUST bất biến và MUST NOT mở khóa lại. Ngày khóa mặc định là ngày 5 tháng sau.
+- **FR-010** (Implemented): Loại trừ MUST dùng lý do từ danh mục `kpi_exclusion_reason` trong Danh mục dùng chung. Người đề nghị và người được chấm MUST NOT duyệt. Duyệt và tính lại MUST cùng thành công hoặc cùng không lưu.
+- **FR-011** (Implemented): Khiếu nại MUST nhận đến hết số ngày cấu hình sau khi tháng kết thúc. Khiếu nại mở MUST chặn khóa kỳ của nhân viên đó.
+- **FR-012** (Implemented): Chỉ quản trị viên và BGĐ MUST cấu hình KPI. Tổng trọng số của một vị trí MUST bằng 100%. Ô số trống MUST bị từ chối.
+- **FR-013** (Implemented): Tên vị trí, chỉ số, tiêu chí MUST dịch qua Dịch nội dung và giữ bản dịch khi đổi tên tiếng Việt (hiến pháp, Frontend và backend contract).
+- **FR-014** (Implemented): Mọi bước tính, chấm, loại trừ, khiếu nại, khóa MUST ghi nhật ký thao tác.
+- **FR-015** (Partial): KPI MUST có 11 vị trí và 33 chỉ số mặc định. Chỉ số chưa có nguồn MUST hiện Chưa có nguồn dữ liệu và MUST NOT tính vào điểm. 4 chỉ số chưa có nguồn: chi phí thực tế so với ngân sách, giá trị VO được chủ đầu tư duyệt, tuyển dụng đúng hạn, thời gian xử lý yêu cầu hành chính.
+- **FR-016** (Target): Hệ thống SHOULD có bảng tổng hợp cho Ban giám đốc (lead, cơ hội, hợp đồng, dự án, tiến độ thi công, tài chính, cung ứng, phễu lead, cảnh báo tiến độ), S-Curve toàn công ty, bộ lọc lưu sẵn.
+- **FR-017** (Open decision): Q-02 (mục tiêu từng chỉ số, tỷ lệ 70/30), Q-17 (nguồn số liệu 4 chỉ số còn thiếu, sơ đồ phòng ban và vai trò chính thức), Q-02 (công việc nội bộ có bắt buộc duyệt). Chủ sở hữu quyết định: NICON.
 
-*Example of marking unclear requirements:*
+### Key Entities
 
-- **FR-006**: System MUST authenticate users via [NEEDS CLARIFICATION: auth method not specified - email/password, SSO, OAuth?]
-- **FR-007**: System MUST retain user data for [NEEDS CLARIFICATION: retention period not specified]
+- **KPI position, indicator, criterion**: vị trí, chỉ số (cách tính, trọng số, mục tiêu, điểm sàn, trần), tiêu chí quản lý chấm.
+- **KPI period (kỳ tháng)**: kỳ của một nhân viên, vị trí đã lưu, kết quả từng chỉ số, trạng thái khóa.
+- **KPI evidence**: bản ghi nguồn đóng góp cho chỉ số, kèm giá trị.
+- **KPI exclusion**: đề nghị loại trừ, lý do, người duyệt, ghi chú.
+- **KPI complaint**: khiếu nại, người đóng, câu trả lời.
+- **Project report**: báo cáo dự án tổng hợp từ nhiều phân hệ nguồn.
 
-### Key Entities *(include if feature involves data)*
-
-- **[Entity 1]**: [What it represents, key attributes without implementation]
-- **[Entity 2]**: [What it represents, relationships to other entities]
-
-## Success Criteria *(mandatory)*
-
-<!--
-  ACTION REQUIRED: Define measurable success criteria.
-  These must be technology-agnostic and measurable.
--->
+## Success Criteria
 
 ### Measurable Outcomes
 
-- **SC-001**: [Measurable metric, e.g., "Users can complete account creation in under 2 minutes"]
-- **SC-002**: [Measurable metric, e.g., "System handles 1000 concurrent users without degradation"]
-- **SC-003**: [User satisfaction metric, e.g., "90% of users successfully complete primary task on first attempt"]
-- **SC-004**: [Business metric, e.g., "Reduce support tickets related to [X] by 50%"]
+- **SC-001**: 0 kỳ KPI đã khóa bị thay đổi kết quả sau khi khóa.
+- **SC-002**: 0 chỉ số có số liệu mà không liệt kê được bản ghi nguồn đóng góp.
+- **SC-003**: Tính lại một kỳ chưa khóa với cùng dữ liệu cho cùng điểm.
+- **SC-004**: 0 điểm KPI do chính người được chấm nhập hoặc duyệt.
+- **SC-005**: Báo cáo dự án không hiện số tiền hay tỷ lệ cho nguồn mà người xem thiếu quyền.
 
 ## Assumptions
 
-<!--
-  ACTION REQUIRED: The content in this section represents placeholders.
-  Fill them out with the right assumptions based on reasonable defaults
-  chosen when the feature description did not specify certain details.
--->
+- 11 vị trí KPI là trách nhiệm công việc theo PRD, không phải tên khác của vai trò hệ thống.
+- Mặc định 70% định lượng, 30% quản lý chấm, hạn khiếu nại 2 ngày, hạn khóa ngày 5 tháng sau. Đây là mặc định hệ thống, NICON chưa chốt (Q-02).
+- Điểm trần 120 và công thức thấp hơn là tốt là cách tính hiện có của hệ thống.
 
-- [Assumption about target users, e.g., "Users have stable internet connectivity"]
-- [Assumption about scope boundaries, e.g., "Mobile support is out of scope for v1"]
-- [Assumption about data/environment, e.g., "Existing authentication system will be reused"]
-- [Dependency on existing system/service, e.g., "Requires access to the existing user profile API"]
+## Liên kết
+
+- Module liên quan: `001-projects` (công việc xác nhận), `002-crm-sales` (tỷ lệ trúng thầu), `005-construction`, `006-procurement-boq`, `007-finance`, `010-platform` (quyền, dịch).
+- Hợp đồng kỹ thuật: `docs/application_developer.md` mục 14.
