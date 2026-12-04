@@ -2038,10 +2038,15 @@ VAT; tổng làm tròn 2 chữ số away from zero. Server từ chối dòng thi
 trống, khối lượng ≤ 0, giá âm, phần trăm ngoài 0–100, giá trị vượt `decimal(18,*)`.
 Snapshot phiên bản giữ bộ dòng nguồn sau khi sửa.
 
-Dải tiêu thụ BOQ mục tiêu của PRD (85% vàng, 95% cam, >100% đỏ/chặn) phải cấu hình
-được và tính ở server; cho tới khi hợp đồng tính (hạn mức, khối lượng ròng, hoàn, quy
-đổi đơn vị, độ chính xác, hạn mức 0) được duyệt, giữ kiểm tra cứng từ chối MR vượt hạn
-mức còn lại.
+Mức dùng BOQ tính ở server bằng `BoqLimitRules.Classify`: Vàng từ 85%, Cam từ 95%, Đỏ
+từ 100% (hoặc hạn mức 0) của khối lượng đã duyệt. Mức dùng là khối lượng MR đã gửi hoặc
+đã duyệt cộng yêu cầu BCH đang chờ CM, gộp qua các phiên bản BOQ của cùng mục
+(`BoqLineage`); bản nháp chỉ cộng vào dòng của chính nó. `ConstructionOperationsService`
+trả `BoqUsageLevel` cho yêu cầu nguồn lực của BCH. Kiểm tra cứng từ chối phần vượt hạn
+mức còn lại ở yêu cầu BCH và ở MR của Cung ứng. Hai ngưỡng 85% và 95% là hằng số, chưa
+cấu hình được qua ADMIN (Principle III): cần quyết định giữ hằng số hay đưa vào cài đặt.
+Chưa có: `BoqUsageLevel` trên MR của Cung ứng, thông báo theo mức, bước QS ghi dự báo ở
+mức Cam.
 
 ---
 
@@ -3075,6 +3080,27 @@ mốc cũ chưa phân loại/gán bị loại tới khi được xử lý; khôn
 giá trị hợp đồng cũ thành dòng. Import số dư đầu kỳ cần hash nguồn, người import, thời
 điểm, preview, validate và xác nhận. KPI không có hard delete; tắt định nghĩa vẫn giữ bằng
 chứng đã khoá.
+
+### 14.3 Phễu bán hàng
+
+`GET /api/reports/sales-funnel?from=&to=` (cần `crm.opportunities:view`; `SalesFunnelService`).
+Đếm theo ngày nghiệp vụ của múi giờ cấu hình, mặc định 90 ngày gần nhất, tối đa 3 năm
+(vượt thì `400` kèm thông báo). Lead và cơ hội tính theo ngày tạo; hợp đồng đầu ra (Upstream)
+tính theo ngày ký, bỏ hợp đồng đã hủy. Phản hồi gồm số lead tạo và đã chuyển, cơ hội tạo, mở,
+thắng, thua, hợp đồng đã ký, tỷ lệ chuyển đổi lead và tỷ lệ thắng (làm tròn 1 chữ số, `null`
+khi mẫu số 0). Người không có `crm.opportunities.view.all` chỉ thấy bản ghi mình sở hữu;
+`includesAllOwners` cho client biết phạm vi.
+
+### 14.4 Nhật ký hoạt động
+
+`AuditLogsController` (`/api/audit-logs`, cần `system.audit:view`): `GET` lọc theo thời
+gian, hành động, số điện thoại người làm, IP, trạng thái, loại và mã bản ghi, mã tương quan
+và từ khóa; trang tối đa 200 dòng. `GET/PUT /config` đọc và đặt thời gian lưu
+(`SiteSettings.AuditLogRetentionMinutes`, mặc định 43200 phút là 30 ngày, 0 là không tự xóa; một tiến trình nền quét và xóa dòng quá hạn). `DELETE /{id}` và
+`DELETE ?before=&action=` (cần `system.audit:manage`, bắt buộc có ít nhất một bộ lọc) xóa
+dòng nhật ký và ghi `audit.delete` hoặc `audit.delete_range`. Khách hàng yêu cầu nhật ký
+lưu không thời hạn và không vai trò nào xóa được (N-02, chưa giao: xem
+`specs/010-platform`).
 
 ---
 
