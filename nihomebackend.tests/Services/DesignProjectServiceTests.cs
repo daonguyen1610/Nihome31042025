@@ -90,6 +90,48 @@ public class DesignProjectServiceTests : IDisposable
 
     // ---------------- Create ----------------
 
+    [Theory]
+    [InlineData(2027, 5, 10, 10)]
+    [InlineData(2027, 4, 30, null)]
+    [InlineData(2027, 1, 1, null)]
+    public async Task GetAsync_ADeadlineAfterTheContractEnd_ShowsTheDaysPast(int year, int month, int day, int? expected)
+    {
+        var operational = new OperationalProject { Code = "OP-FRAME", Name = "Frame", CustomerId = _customerId };
+        _db.OperationalProjects.Add(operational);
+        await _db.SaveChangesAsync();
+        _db.Contracts.Add(new Contract
+        {
+            ContractNumber = "HD-2026-FRAME",
+            CustomerId = _customerId,
+            OperationalProjectId = operational.Id,
+            Direction = ContractDirection.Upstream,
+            Status = ContractStatus.Signed,
+            StartDate = new DateTime(2026, 11, 15),
+            EndDate = new DateTime(2027, 4, 30),
+        });
+        await _db.SaveChangesAsync();
+        var request = ValidCreate(deadline: new DateTime(year, month, day));
+        request.OperationalProjectId = operational.Id;
+
+        var created = await _sut.CreateAsync(request, _userId);
+
+        Assert.Equal(expected, created.DeadlineDaysPastContract);
+    }
+
+    [Fact]
+    public async Task GetAsync_WithoutASignedContract_HasNoDeadlineWarning()
+    {
+        var operational = new OperationalProject { Code = "OP-NOFRAME", Name = "No frame", CustomerId = _customerId };
+        _db.OperationalProjects.Add(operational);
+        await _db.SaveChangesAsync();
+        var request = ValidCreate(deadline: new DateTime(2030, 1, 1));
+        request.OperationalProjectId = operational.Id;
+
+        var created = await _sut.CreateAsync(request, _userId);
+
+        Assert.Null(created.DeadlineDaysPastContract);
+    }
+
     [Fact]
     public async Task CreateAsync_AllowsSeparateDesignFlowsOnSameOperationalProject()
     {

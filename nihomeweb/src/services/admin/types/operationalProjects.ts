@@ -403,6 +403,8 @@ export interface OperationalProjectResponse extends OperationalProjectListItemRe
   createdAt: string;
   /** A contract is signed (gate 3), so the project code can no longer change. */
   codeLocked: boolean;
+  /** The dates come from the signed sale contracts, so the form shows them read-only. */
+  datesFromContracts: boolean;
   /** Every category folder of the project's Drive tree exists; null while Drive is off. */
   driveFoldersReady?: boolean | null;
   driveFoldersDeleted?: boolean | null;
@@ -544,11 +546,15 @@ export interface ProjectScheduleRevisionResponse {
   publishedAt?: string | null;
   rowVersion: string;
   items: ProjectScheduleItemResponse[];
+  /** Items outside the contract frame; a warning only. */
+  frameWarnings?: Array<{ wbsCode: string; title: string; daysEarly: number; daysLate: number }>;
 }
 
 export interface ProjectScheduleResponse {
   operationalProjectId: number;
   hasSignedUpstreamContract: boolean;
+  contractStart?: string | null;
+  contractEnd?: string | null;
   publishedRevisionId?: number | null;
   approverOptions: Array<{ userId: number; name: string; email?: string | null }>;
   revisions: ProjectScheduleRevisionResponse[];

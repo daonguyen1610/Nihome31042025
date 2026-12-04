@@ -2110,5 +2110,37 @@
     "en": "The code was not changed: contract {contract} is signed. A project code can only change before the contract is signed.",
     "zh": "未能更改编号：项目已签署合同 {contract}。项目编号只能在签署合同前更改。",
     "ja": "番号を変更できません：契約 {contract} は締結済みです。プロジェクト番号は契約締結前のみ変更できます。"
+  },
+  {
+    "key": "operationalProjects.field.datesFromContracts",
+    "category": "operationalProjects",
+    "vi": "Theo hợp đồng",
+    "en": "From the contract",
+    "zh": "按合同",
+    "ja": "契約どおり"
+  },
+  {
+    "key": "operationalProjects.schedule.frameWarning.title",
+    "category": "operationalProjects",
+    "vi": "Có hạng mục nằm ngoài khung hợp đồng ({start} – {end}). Đây chỉ là cảnh báo, vẫn gửi duyệt được.",
+    "en": "Some items fall outside the contract frame ({start} – {end}). This is a warning only: the schedule can still be submitted.",
+    "zh": "部分项目超出合同期限（{start} – {end}）。这只是提醒，仍可提交审批。",
+    "ja": "契約期間（{start} – {end}）の外にある項目があります。注意喚起のみで、承認依頼は送信できます。"
+  },
+  {
+    "key": "operationalProjects.schedule.frameWarning.early",
+    "category": "operationalProjects",
+    "vi": "bắt đầu sớm {days} ngày",
+    "en": "starts {days} days early",
+    "zh": "提前 {days} 天开始",
+    "ja": "{days} 日早く開始"
+  },
+  {
+    "key": "operationalProjects.schedule.frameWarning.late",
+    "category": "operationalProjects",
+    "vi": "kết thúc muộn {days} ngày",
+    "en": "ends {days} days late",
+    "zh": "推迟 {days} 天结束",
+    "ja": "{days} 日遅く終了"
   }
 ]

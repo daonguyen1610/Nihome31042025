@@ -1489,6 +1489,46 @@ public class ContractServiceTests : IDisposable
         Assert.NotNull(updated.SignedDate);
     }
 
+    private async Task<ContractResponse> SignSaleContractAsync(DateTime start, DateTime end)
+    {
+        var contract = await _sut.CreateAsync(
+            Req(signed: start, start: start, end: end), 1, canReassignOwner: true);
+        await AddSignedScanAsync(contract.Id);
+        await ApproveReviewAsync(contract.Id);
+        return (await _sut.TransitionStatusAsync(contract.Id, ContractStatus.Signed, 1, canSeeAll: true))!;
+    }
+
+    [Fact]
+    public async Task Transition_SigningASaleContract_SetsTheProjectDatesFromTheContracts()
+    {
+        await SignSaleContractAsync(new DateTime(2026, 11, 15), new DateTime(2027, 2, 15));
+        _db.ChangeTracker.Clear();
+        var project = await _db.OperationalProjects.FindAsync(_projectA);
+        Assert.Equal(new DateTime(2026, 11, 15), project!.StartDate);
+        Assert.Equal(new DateTime(2027, 2, 15), project.EndDate);
+
+        await SignSaleContractAsync(new DateTime(2026, 12, 1), new DateTime(2027, 4, 30));
+        _db.ChangeTracker.Clear();
+        project = await _db.OperationalProjects.FindAsync(_projectA);
+        Assert.Equal(new DateTime(2026, 11, 15), project!.StartDate);
+        Assert.Equal(new DateTime(2027, 4, 30), project.EndDate);
+    }
+
+    [Fact]
+    public async Task Update_ChangingTheEndOfASignedSaleContract_MovesTheProjectEnd()
+    {
+        var contract = await SignSaleContractAsync(new DateTime(2026, 11, 15), new DateTime(2027, 2, 15));
+        var request = Req(status: ContractStatus.Signed, signed: contract.SignedDate,
+            start: contract.StartDate, end: new DateTime(2027, 3, 20));
+        request.QuoteId = contract.QuoteId;
+        request.RowVersion = contract.RowVersion;
+
+        await _sut.UpdateAsync(contract.Id, request, 1, canSeeAll: true, canReassignOwner: true);
+
+        _db.ChangeTracker.Clear();
+        Assert.Equal(new DateTime(2027, 3, 20), (await _db.OperationalProjects.FindAsync(_projectA))!.EndDate);
+    }
+
     [Fact]
     public async Task Transition_ApprovedToSigned_RejectsFinanceReviewForOldQuoteVersion()
     {

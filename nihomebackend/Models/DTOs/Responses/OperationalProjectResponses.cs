@@ -54,6 +54,8 @@ public class OperationalProjectResponse : OperationalProjectListItemResponse
     public bool? DriveFoldersDeleted { get; set; }
     /// <summary>A contract is signed (gate 3), so the project code can no longer change.</summary>
     public bool CodeLocked { get; set; }
+    /// <summary>The dates come from the signed sale contracts (M-04), so the form shows them read-only.</summary>
+    public bool DatesFromContracts { get; set; }
     public OperationalProjectContractSummaryResponse ContractSummary { get; set; } = new();
     public List<OperationalProjectOpportunityResponse> Opportunities { get; set; } = new();
     public List<OperationalProjectQuoteResponse> Quotes { get; set; } = new();

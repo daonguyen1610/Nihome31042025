@@ -615,6 +615,10 @@ public class ContractService(
             await ReplaceMilestonesAsync(entity.Id, req.PaymentMilestones, ct);
         }
 
+        // M-04: a sale contract created already signed sets the project dates.
+        if (entity.Direction == ContractDirection.Upstream)
+            await OperationalProjectService.ApplyContractFrameAsync(db, entity.OperationalProjectId, ct);
+
         if (transaction is not null)
         {
             await transaction.CommitAsync(ct);
@@ -778,6 +782,7 @@ public class ContractService(
                 "Không được đổi chiều hợp đồng, đối tác hoặc Dự án khi đã có Đề nghị thanh toán liên kết.");
         }
         var previousProjectId = entity.OperationalProjectId;
+        var previousDirection = entity.Direction;
         if (previousProjectId != operationalProjectId)
         {
             var linkedDesignProject = await db.DesignProjects
@@ -877,6 +882,14 @@ public class ContractService(
         if (req.PaymentMilestones != null)
         {
             await SynchronizeMilestonesAsync(entity.Id, req.PaymentMilestones, ct);
+        }
+
+        // M-04: the project dates follow the signed sale contracts; the old project loses this one.
+        if (entity.Direction == ContractDirection.Upstream || previousDirection == ContractDirection.Upstream)
+        {
+            await OperationalProjectService.ApplyContractFrameAsync(db, entity.OperationalProjectId, ct);
+            if (previousProjectId != entity.OperationalProjectId)
+                await OperationalProjectService.ApplyContractFrameAsync(db, previousProjectId, ct);
         }
 
         if (transaction is not null)
@@ -1191,6 +1204,10 @@ public class ContractService(
         entity.UpdatedAt = DateTime.UtcNow;
         entity.UpdatedByUserId = callerUserId;
         await CrmConcurrency.SaveChangesAsync(db, ct);
+
+        // M-04: the project dates follow the signed sale contracts, also after a cancel.
+        if (entity.Direction == ContractDirection.Upstream)
+            await OperationalProjectService.ApplyContractFrameAsync(db, entity.OperationalProjectId, ct);
         if (transaction is not null) await transaction.CommitAsync(ct);
         logger.LogInformation("Transitioned contract {Id} to {Status}", entity.Id, newStatus);
         if (wonOpportunity is not null) await AnnounceWonOpportunityAsync(wonOpportunity, ct);

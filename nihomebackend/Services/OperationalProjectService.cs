@@ -188,6 +188,8 @@ public class OperationalProjectService(
         var (displayCurrency, usdVndRate) = await SystemCurrency.ResolveDisplayAsync(db, ct);
         var response = Map(project, approvedVoTotals, milestoneSummaries, displayCurrency, usdVndRate);
         response.CodeLocked = project.Contracts.Any(LocksProjectCodeInMemory);
+        var contractFrame = ContractFrame(project.Contracts);
+        response.DatesFromContracts = contractFrame.Start is not null || contractFrame.End is not null;
         if (await db.GoogleDriveCredentials.AnyAsync(settings => settings.Enabled, ct))
         {
             var folders = db.ProjectDriveFolders.Where(folder => folder.OperationalProjectId == id);
@@ -377,8 +379,9 @@ public class OperationalProjectService(
         project.CustomerId = request.CustomerId;
         project.ProjectManagerUserId = request.ProjectManagerUserId ?? callerUserId;
         project.Status = request.Status;
-        project.StartDate = request.StartDate;
-        project.EndDate = request.EndDate;
+        var frame = await ContractFrameAsync(db, project.Id, ct);
+        project.StartDate = frame.Start ?? request.StartDate;
+        project.EndDate = frame.End ?? request.EndDate;
         project.Note = TrimOrNull(request.Note);
         project.SiteAddress = TrimOrNull(request.SiteAddress);
         project.ConstructionKind = request.ConstructionKind;
@@ -403,6 +406,39 @@ public class OperationalProjectService(
         contract.Direction == ContractDirection.Upstream && ContractStatuses.Signed.Contains(contract.Status);
 
     private static readonly Func<Contract, bool> LocksProjectCodeInMemory = LocksProjectCode.Compile();
+
+    /// <summary>
+    /// The project's date frame (M-04): the earliest start and the latest end of its signed sale
+    /// contracts. A contract without a date adds nothing for that date. The one rule: contracts,
+    /// the master schedule and the design file all read it from here.
+    /// </summary>
+    public static (DateTime? Start, DateTime? End) ContractFrame(IEnumerable<Contract> contracts)
+    {
+        var signed = contracts.Where(LocksProjectCodeInMemory).ToList();
+        return (signed.Min(contract => contract.StartDate), signed.Max(contract => contract.EndDate));
+    }
+
+    public static async Task<(DateTime? Start, DateTime? End)> ContractFrameAsync(
+        AppDbContext db, int projectId, CancellationToken ct = default) =>
+        ContractFrame(await db.Contracts.AsNoTracking()
+            .Where(contract => contract.OperationalProjectId == projectId)
+            .ToListAsync(ct));
+
+    /// <summary>
+    /// Writes the contract frame into the project's dates (rule 2). A project with no frame keeps
+    /// its own dates. The caller owns the transaction.
+    /// </summary>
+    public static async Task ApplyContractFrameAsync(AppDbContext db, int? projectId, CancellationToken ct = default)
+    {
+        if (projectId is null) return;
+        var project = await db.OperationalProjects.FirstOrDefaultAsync(item => item.Id == projectId, ct);
+        if (project is null) return;
+        var (start, end) = await ContractFrameAsync(db, project.Id, ct);
+        if (start is null && end is null) return;
+        project.StartDate = start ?? project.StartDate;
+        project.EndDate = end ?? project.EndDate;
+        await db.SaveChangesAsync(ct);
+    }
 
     public async Task<OperationalProjectResponse?> RenameCodeAsync(
         int id,

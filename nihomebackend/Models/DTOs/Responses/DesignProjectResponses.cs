@@ -24,6 +24,8 @@ public class DesignProjectResponse
 
     public DateTime? StartDate { get; set; }
     public DateTime? Deadline { get; set; }
+    /// <summary>Days the deadline lies after the project's contract end (M-04); null when it does not. A warning only.</summary>
+    public int? DeadlineDaysPastContract { get; set; }
 
     /// <summary>Enum name — Concept / BasicDesign / ShopDrawing / Completed.</summary>
     public string CurrentStage { get; set; } = string.Empty;
