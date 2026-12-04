@@ -53,7 +53,9 @@ public sealed class AuditLogWriterService(
             catch (Exception ex)
             {
                 logger.LogError(ex, "AuditLogWriter loop error");
-                await Task.Delay(TimeSpan.FromSeconds(5), stoppingToken);
+                // Stopping during the wait must still reach the final flush below.
+                try { await Task.Delay(TimeSpan.FromSeconds(5), stoppingToken); }
+                catch (OperationCanceledException) { break; }
             }
         }
 

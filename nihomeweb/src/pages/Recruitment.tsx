@@ -33,6 +33,8 @@ type ApplicationForm = {
   coverLetter: string;
 };
 
+const MAX_CV_BYTES = 20 * 1024 * 1024;
+
 const emptyForm: ApplicationForm = {
   candidateName: "",
   email: "",
@@ -125,7 +127,7 @@ const Recruitment = () => {
       return;
     }
 
-    if (cvFile && cvFile.size > 20 * 1024 * 1024) {
+    if (cvFile && cvFile.size > MAX_CV_BYTES) {
       toast({
         title: t("common.error"),
         description: t("rec.toast.cvTooLarge"),

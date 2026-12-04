@@ -31,4 +31,32 @@ public class AuditLogWriterServiceTests
 
         Assert.Single(db.AuditLogs);
     }
+
+    [Fact]
+    public async Task Entry_IsSavedWhenTheAppStopsDuringTheRetryWait()
+    {
+        var dbName = Guid.NewGuid().ToString();
+        var services = new ServiceCollection()
+            .AddScoped<AppDbContext>(_ => DbContextFactory.Create(dbName))
+            .BuildServiceProvider();
+        var failed = new TaskCompletionSource();
+        var calls = 0;
+        var scopes = new Mock<IServiceScopeFactory>();
+        scopes.Setup(factory => factory.CreateScope()).Returns(() =>
+        {
+            if (calls++ > 0) return services.CreateScope();
+            failed.SetResult();
+            throw new InvalidOperationException("Database unreachable");
+        });
+        var queue = new AuditLogQueue();
+        var writer = new AuditLogWriterService(queue, scopes.Object, NullLogger<AuditLogWriterService>.Instance);
+        queue.Channel.Writer.TryWrite(new AuditLogEntry { Action = "auth.login", ResourceType = "User", Message = "x" });
+
+        await writer.StartAsync(CancellationToken.None);
+        await failed.Task.WaitAsync(TimeSpan.FromSeconds(15));
+        await writer.StopAsync(CancellationToken.None);
+
+        await using var db = DbContextFactory.Create(dbName);
+        Assert.Single(db.AuditLogs);
+    }
 }

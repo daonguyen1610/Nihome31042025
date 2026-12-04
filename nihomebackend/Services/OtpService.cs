@@ -137,7 +137,7 @@ public class OtpService
             return false;
         }
 
-        if (!lastOtp.IsUsed && lastOtp.ExpiresAt > DateTime.UtcNow)
+        if (!lastOtp.IsUsed && lastOtp.ExpiresAt > DateTime.UtcNow && lastOtp.AttemptCount < MaxAttempts)
         {
             return false;
         }

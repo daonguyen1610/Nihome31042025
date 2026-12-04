@@ -39,7 +39,15 @@ public class JobApplicationsControllerTests : IntegrationTestBase
             positionId = position.Id;
         }
 
-        // Public submit
+        // Public CV upload and submit
+        using var form = new MultipartFormDataContent
+        {
+            { new ByteArrayContent("document"u8.ToArray()), "file", "cv.pdf" },
+        };
+        var uploadResponse = await Client.PostAsync("/api/system/upload-cv", form);
+        uploadResponse.StatusCode.Should().Be(HttpStatusCode.OK);
+        var cvUrl = (await ReadJsonAsync(uploadResponse)).GetProperty("cvUrl").GetString();
+
         var submitResponse = await Client.PostAsJsonAsync("/api/job-applications", new
         {
             jobPositionId = positionId,
@@ -48,7 +56,7 @@ public class JobApplicationsControllerTests : IntegrationTestBase
             phone = "0123456789",
             experienceYears = 3,
             coverLetter = "I love testing.",
-            cvUrl = "/files/business-documents/job-applications/test-cv.pdf",
+            cvUrl,
         });
         submitResponse.StatusCode.Should().Be(HttpStatusCode.Created);
 
@@ -56,8 +64,16 @@ public class JobApplicationsControllerTests : IntegrationTestBase
         using var submitDoc = JsonDocument.Parse(submitBody);
         var applicationId = submitDoc.RootElement.GetProperty("id").GetInt32();
 
-        // Admin list
+        // The CV opens only for people with access to applications
+        var cvEndpoint = $"/api/job-applications/{applicationId}/cv";
+        (await Client.GetAsync(cvUrl)).StatusCode.Should().Be(HttpStatusCode.NotFound);
+        (await Client.GetAsync(cvEndpoint)).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+        await AuthTestHelper.AuthenticateAsync(Client, AuthTestHelper.LoginAsCustomerAsync);
+        (await Client.GetAsync(cvEndpoint)).StatusCode.Should().Be(HttpStatusCode.Forbidden);
         await AuthTestHelper.AuthenticateAsync(Client, AuthTestHelper.LoginAsAdminAsync);
+        (await Client.GetAsync(cvEndpoint)).StatusCode.Should().Be(HttpStatusCode.OK);
+
+        // Admin list
         var listResponse = await Client.GetAsync($"/api/job-applications?positionId={positionId}");
         listResponse.StatusCode.Should().Be(HttpStatusCode.OK);
 

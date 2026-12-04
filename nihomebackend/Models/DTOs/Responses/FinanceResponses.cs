@@ -115,6 +115,7 @@ public sealed class AccountingCorrectionResponse
     public string? ResponsibleAccountantName { get; set; }
     public string Status { get; set; } = string.Empty;
     public int RecordedByUserId { get; set; }
+    public int? SubmittedByUserId { get; set; }
     public DateTime? SubmittedAt { get; set; }
     public DateTime? ApprovedAt { get; set; }
     public DateTime? RejectedAt { get; set; }

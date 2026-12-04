@@ -513,6 +513,22 @@ public class OtpServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task CanRequestOtp_CodeCancelledByWrongTries_ReturnsTrue()
+    {
+        _db.RegistrationOtps.Add(new RegistrationOtp
+        {
+            PhoneNumber = "0123456789",
+            OtpCode = "123456",
+            CreatedAt = DateTime.UtcNow.AddMinutes(-2),
+            ExpiresAt = DateTime.UtcNow.AddMinutes(3),
+            AttemptCount = OtpService.MaxAttempts
+        });
+        await _db.SaveChangesAsync();
+
+        Assert.True(await _sut.CanRequestOtp("0123456789"));
+    }
+
+    [Fact]
     public async Task CanRequestOtp_DifferentPhone_ReturnsTrue()
     {
         _db.RegistrationOtps.Add(new RegistrationOtp
