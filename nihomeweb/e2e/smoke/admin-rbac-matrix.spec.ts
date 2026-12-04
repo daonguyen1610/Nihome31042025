@@ -599,6 +599,7 @@ const MATRIX_PATH_EXCLUSIONS = new Set<string>([
   // Pure redirects — RequirePermission wraps a <Navigate />, no real page.
   "/admin/project-categories",
   "/admin/slideshow",
+  "/admin/languages",
   // Canonical CM/BCH workspaces share the permission gates of their covered
   // legacy routes (/admin/construction/tasks, /progress, /punchlist,
   // /acceptance, /asbuilt, /handover, /bch/resource-requests, /cm).

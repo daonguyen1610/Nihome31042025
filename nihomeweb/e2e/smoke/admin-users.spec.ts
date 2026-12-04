@@ -25,8 +25,9 @@ test.describe("Admin Users page", () => {
       page.locator("input[placeholder*='tìm' i], input[placeholder*='search' i]").first(),
     ).toBeVisible();
 
-    // Role filter should be present
-    await expect(page.locator("[role='combobox'], select").first()).toBeVisible();
+    // Role filter should be present, behind the filter button
+    await page.getByRole("button", { name: /^(Bộ lọc|Filters|筛选|絞り込み)$/ }).click();
+    await expect(page.locator("#user-role")).toBeVisible();
 
     // Users table should have at least one row (seeded data)
     await expect(page.locator("table tbody tr").first()).toBeVisible();

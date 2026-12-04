@@ -49,7 +49,7 @@ test("administrator manages a role group across mobile and tablet views", async 
     await page.screenshot({ path: testInfo.outputPath("role-group-tablet.png"), fullPage: true });
 
     await page.goto("/admin/translations?tab=entity&type=RoleGroup");
-    const card = page.locator("div.flex.flex-col.gap-3").filter({
+    const card = page.getByRole("listitem").filter({
       has: page.getByRole("heading", { name: "Ban Điều phối dự án đã sửa", exact: true }),
     });
     await card.getByRole("button").click();
