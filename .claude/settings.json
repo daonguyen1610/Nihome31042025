@@ -59,7 +59,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/ensure-graphify.mjs\"",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/ensure-tools.mjs\"",
             "timeout": 180
           }
         ]
