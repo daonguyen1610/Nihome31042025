@@ -1,135 +1,157 @@
 # CLAUDE.md
 
-Behavioral guidelines to reduce common LLM coding mistakes. Merge with project-specific instructions as needed.
+Nihome is NICON's management system: a React frontend (`nihomeweb`) and an ASP.NET Core 8 backend (`nihomebackend`), built and tested with Docker Compose. Work is spec-driven with [spec-kit](https://github.com/github/spec-kit). The project principles live in the constitution, imported here:
 
-**Tradeoff:** These guidelines bias toward caution over speed. For trivial tasks, use judgment.
+@.specify/memory/constitution.md
 
-## 1. Think Before Coding
+## Precedence
 
-**Don't assume. Don't hide confusion. Surface tradeoffs.**
+1. System and platform instructions.
+2. The user's instructions for the current task.
+3. The constitution, this file and the repository docs. `DESIGN.md` governs all authenticated admin UI.
+4. Existing code conventions and local defaults.
 
-Before implementing:
-- State your assumptions explicitly. If uncertain, ask.
-- If multiple interpretations exist, present them - don't pick silently.
-- If a simpler approach exists, say so. Push back when warranted.
-- If something is unclear, stop. Name what's confusing. Ask.
+When two repository rules conflict, the more specific and more recent one wins. Note the conflict, and ask the user when the choice could change business behavior or data.
 
-## 2. Simplicity First
+## How to work
 
-**Minimum code that solves the problem. Nothing speculative.**
+- **Think first.** State your assumptions. When a request has several readings, show them instead of picking one silently. When something is unclear, name it and ask. When a simpler approach exists, say so.
+- **Ponytail.** Use the ponytail skill at level full for all coding and review: the smallest change that fully solves the task (constitution Principle VIII). Load it before you write, fix, refactor or review code. Switch level with `/ponytail lite|full|ultra`.
+- **Surgical.** Every changed line traces to the request. Match the existing style. Leave unrelated code, comments and formatting alone; mention unrelated dead code instead of deleting it. Remove only the imports, variables and functions your own change left unused.
+- **Reuse.** Search before you write, especially `src/lib/`, `Services/` and the shared frontend utilities. Add no dependency without a reason.
+- **Checkable goals.** Turn each task into a goal you can verify: a bug becomes a failing test that then passes, a refactor keeps the tests green. For multi-step work, write a short plan with a check per step.
+- **Cost.** Read only the relevant files. Prefer targeted tests to the full suite, which is slow. Repeat no check without a reason. Never trade correctness or security for tokens.
+- **Effort.** Low for docs, formatting and routine fixes; medium for multi-file features and business logic; high for hard debugging, architecture, security, specs and important reviews; extra high for critical changes. Raise it when new risk appears.
+- **Review your own diff as a stranger's.** Read the whole relevant diff for logic errors, security holes, races, data integrity and regressions. Verify each finding in the code, separate confirmed bugs from possible risks, and report by severity. Never claim a test passed unless it ran. Approve nothing with an open critical issue.
+- Record trade-offs, assumptions, blocked checks and residual risks.
 
-- No features beyond what was asked.
-- No abstractions for single-use code.
-- No "flexibility" or "configurability" that wasn't requested.
-- No error handling for impossible scenarios.
-- If you write 200 lines and it could be 50, rewrite it.
+## Spec-driven workflow
 
-Ask yourself: "Would a senior engineer say this is overcomplicated?" If yes, simplify.
+Read the module spec (`specs/001-*` to `specs/010-*`) before changing a module. It describes what is delivered today.
 
-## 3. Surgical Changes
+**Feature or business-rule change:** run the spec-kit skills in order, one at a time, and review each result before the next.
 
-**Touch only what you must. Clean up only your own mess.**
+1. `/speckit-specify <what and why>`: creates `specs/<NNN>-<name>/spec.md`. Name the module spec and the GitHub issue in it.
+2. `/speckit-clarify`: resolves every `[NEEDS CLARIFICATION]`. Ask the user; never guess a business rule.
+3. `/speckit-plan <technical approach>`: writes `plan.md` with the Constitution Check, `research.md`, `data-model.md` and `contracts/`.
+4. `/speckit-tasks`, then `/speckit-analyze`: fix every critical finding before implementing.
+5. `/speckit-implement`, then `/speckit-converge` until no gap is left.
+6. In the same PR, update the module spec so it matches the delivered behavior, and update `docs/user_guide.md` and `docs/application_developer.md` where behavior or contracts changed.
 
-When editing existing code:
-- Don't "improve" adjacent code, comments, or formatting.
-- Don't refactor things that aren't broken.
-- Match existing style, even if you'd do it differently.
-- If you notice unrelated dead code, mention it - don't delete it.
+**Bug fix, docs-only or no behavior change:** skip the spec flow and follow "Bug reports" below. If the fix changes what the module spec says, update the module spec too.
 
-When your changes create orphans:
-- Remove imports/variables/functions that YOUR changes made unused.
-- Don't remove pre-existing dead code unless asked.
+## Skills and tools
 
-The test: Every changed line should trace directly to the user's request.
+Project skills live in `.claude/skills/` and ship with the repo. `.claude/settings.json` sets up the rest:
 
-## 4. Goal-Driven Execution
+- **Plugins.** It enables the project plugins (ponytail, impeccable, superpowers, mattpocock-skills and others) and names their marketplaces, so Claude Code offers to install any missing plugin when the folder is trusted. Accept the defaults.
+- **CLI tools.** At session start, `.claude/hooks/ensure-tools.mjs` installs uv when it is missing, then `graphify` (package `graphifyy`) and `specify` (package `specify-cli`) with `uv tool install`. When it cannot, it prints the command to run.
 
-**Define success criteria. Loop until verified.**
+Default loading: for every task, invoke each skill from `.claude/skills/` and each enabled plugin in `.claude/settings.json` that fits the task (even a 1% chance) before you act. Examples: coding loads ponytail, UI loads senior-designer, design-taste-frontend and impeccable, a feature loads the speckit skills, a bug loads the debugging skills, validation loads the business skills. Skip a skill only when it clearly does not apply.
 
-Transform tasks into verifiable goals:
-- "Add validation" → "Write tests for invalid inputs, then make them pass"
-- "Fix the bug" → "Write a test that reproduces it, then make it pass"
-- "Refactor X" → "Ensure tests pass before and after"
+Skills to use:
 
-For multi-step tasks, state a brief plan:
+- **Plain writing (mandatory).** All prose for people (chat replies, docs, specs, README, commits, PRs, code comments, emails; Vietnamese or English) follows `.claude/skills/plain-writing/SKILL.md`. Load it before writing, and run `python3 .claude/skills/plain-writing/check.py <file>` on every prose file you write (without Python, use `uv run --no-project python` in place of `python3`). The only exceptions are the ones the skill lists.
+- **Business validation.** After a non-trivial feature or business-rule change, run `senior-business-analyst` (actors, intent, rules, lifecycle, contracts, requirement-to-test traceability), then `business-functional-qa` (risk-based functional validation of the approved contract). Both must pass before a feature is business-ready. Use a separate agent or a clean context when you can; if you validate your own work, reread the source evidence and record that limit. Report ambiguity, missing evidence, defects, blocked checks and residual risk. Only the product or business owner accepts requirement risk. Fix findings only when asked, then rerun the affected validation.
+- **Issues.** Issues live in GitHub Issues on `daonguyen1610/Nihome31042025` (`gh` CLI) and link to their feature spec. External PRs are not a request surface. Details: `docs/agents/issue-tracker.md`; the five triage labels: `docs/agents/triage-labels.md`.
+- **Domain docs.** One root `GLOSSARY.md` plus `docs/adr/`. See `docs/agents/domain.md`.
+- **graphify.** The knowledge graph lives in `graphify-out/`. When the user types `/graphify`, use the graphify skill before anything else.
+  - When `graphify-out/graph.json` exists, run `graphify query "<question>"` before your first grep, search or source read for a codebase question, and put this rule in every subagent prompt that explores code. Read raw files only for lines the graph or an earlier read located. Use `graphify path "<A>" "<B>"` for relationships, `graphify explain "<concept>"` for one concept, and `graphify section "<heading>"` for the text under a Markdown heading.
+  - When `graphify-out/wiki/index.md` exists, browse with it. Read `graphify-out/GRAPH_REPORT.md` only for broad architecture review or when query, path and explain fall short.
+  - After changing code, run `graphify update .` (AST only, no API cost).
+
+## Task lifecycle
+
+For every non-trivial task:
+
+1. Inspect the repository state and find the affected module spec, code, data, docs and test layers.
+2. Settle the acceptance criteria and the affected API and data contracts (in the feature spec when the spec flow applies).
+3. Make the smallest complete change.
+4. Add or update tests at the lowest layer that proves changed behavior.
+5. Run the relevant checks (see Checks). Tell a bad test from a product defect.
+6. Review the final diff for scope, security, compatibility and stray changes.
+7. Update the module spec, docs and seed data where needed.
+8. Commit (see Git).
+
+Work is not done while required validation is skipped. When a check cannot run, say why and name the risk.
+
+### Bug reports
+
+1. Record the symptom, expected behavior, affected actor and data, and environment. Check the module spec and the business contract, and clarify any ambiguity that could change the expected result.
+2. Reproduce on the unchanged code with the smallest regression test at the right layer. For browser issues, also reproduce in the live Docker Compose app. Add a live Playwright test only when browser behavior or stack wiring is the defect. Capture the exact failing assertion or the manual steps and result. A test that fails on setup, permissions or missing fixtures proves nothing.
+3. Investigate UI, API, validation, persistence, data, permissions and history until the root cause is clear, then pick the smallest complete fix.
+4. Rerun the reproduction and nearby regression checks, including negative paths. Report before and after evidence. An issue is fixed only when its original symptom is verified gone.
+
+When automation is impractical, reproduce and record by hand before editing, then add an executable regression test where feasible. Change a failing test only after proving whether the test or the product is wrong.
+
+## Checks
+
+Run `dotnet`, EF and database commands inside the backend container, not on the host. Find its name with `docker compose ps`. Inspect every generated migration before applying it.
+
+```bash
+docker exec <backend-container> dotnet build
+docker exec <backend-container> dotnet ef migrations add <Name>
+docker exec <backend-container> dotnet ef database update
+docker exec <backend-container> dotnet ef migrations remove
+docker exec <backend-container> dotnet ef migrations script
 ```
-1. [Step] → verify: [check]
-2. [Step] → verify: [check]
-3. [Step] → verify: [check]
+
+For every .NET source or test change, run `dotnet format` in the backend container for the affected projects (unit and integration test projects included), then verify the solution the way CI does. A green build or test run does not replace the format check. Rerun the affected tests after their final edit. Every new or changed integration or E2E test must run and pass after its final edit; if its environment is unavailable, report it as not run and the work as unverified.
+
+```bash
+docker exec <backend-container> dotnet test nihomebackend.tests/nihomebackend.tests.csproj
+docker exec <backend-container> dotnet test nihomebackend.integration.tests/nihomebackend.integration.tests.csproj
+docker exec <backend-container> dotnet format --no-restore --verify-no-changes
 ```
 
-Strong success criteria let you loop independently. Weak criteria ("make it work") require constant clarification.
+Frontend files follow the repository Prettier config; never squeeze JSX, TypeScript, CSS, JSON or config into long single lines. Run `npm run format` after edits.
 
-## 5. Cost-Aware Execution
+```bash
+cd nihomeweb
+npm run format:check
+npm run lint
+npm run build
+```
 
-**Use resources proportionally to task complexity.**
+E2E, when required (start Compose and confirm the app is ready first; run the affected spec after its final edit):
 
-- Prefer focused investigation over exploring the entire codebase.
-- Read only relevant files and dependencies.
-- Avoid repeating tool calls or checks without a reason.
-- Prefer targeted tests before running the full test suite.
-- Do not sacrifice correctness or security just to save tokens.
-- Do not repeat explanations or summarize unchanged information.
+```bash
+docker compose up -d --build
+docker compose ps
+curl -f http://localhost:5043/
+cd nihomeweb
+BASE_URL=http://localhost:5043 npx playwright test
+```
 
-## 6. Adaptive Reasoning
+If Compose or the app cannot start, report E2E as blocked with the startup error; a mock-based run is no substitute. Check affected screens at mobile and tablet widths: spacing, readable states and navigation.
 
-**Match reasoning effort to risk and complexity.**
+Changes that cannot affect build or runtime (Markdown guides, specs, customer evidence, agent instructions) need no Docker, build, lint or test run. Review the diff, run `git diff --check`, check the `docs/` layout from the constitution, local links and anchors, and the integrity of any changed document, spreadsheet or PDF. A change that mixes code and docs gets normal checks for the code.
 
-- Low: Simple changes, documentation, formatting,
-  straightforward fixes, and routine implementation.
-- Medium: Multi-file implementation, feature development,
-  and changes involving business logic.
-- High: Complex debugging, architectural decisions,
-  security-sensitive changes, and important PR reviews.
-- Extra High: Critical system changes or particularly
-  difficult problems requiring extensive investigation.
+## Git
 
-Increase reasoning effort when new complexity or risks emerge.
-Do not use high reasoning for every routine task.
+- Work on a task branch from `main` unless the user says otherwise or the change is a small docs-only update.
+- Check for uncommitted changes before switching branches. Never overwrite, reset, stash or discard the user's changes without approval.
+- Never rewrite history, force-push, squash or amend another commit unless asked.
+- Never commit secrets, credentials, private keys, tokens, local env files or sensitive production data. If you find any, stop and report it.
 
-## 7. Independent Code Review
+Commit every finished feature or fix as a focused commit of the task's files only.
 
-**Review code as if it were written by someone else.**
+1. Run the relevant checks, then `git status --short` and `git diff`.
+2. Stage explicit paths (`git add path/to/file`). Never `git add -A`, `git add .` or `git commit -a` blindly. Leave unrelated edits, generated files, local config and temp files unstaged.
+3. Review with `git diff --cached --check` and `git diff --cached`.
+4. Commit with `git commit -m "<subject>" -m "<body>"`.
+5. Check with `git show --stat --oneline HEAD` and `git status --short`. Report the hash, summary, validation and any remaining working-tree changes.
 
-- Do not assume implementation is correct because you wrote it.
-- Inspect the complete relevant diff.
-- Look for logic errors, security vulnerabilities,
-  race conditions, data integrity issues, and regressions.
-- Verify findings against actual code.
-- Distinguish confirmed bugs from potential risks.
-- Report findings by severity.
-- Never claim tests passed unless they were executed.
-- Do not approve changes with unresolved critical issues.
+Commit messages follow 50/72: an imperative, specific subject of about 50 characters with no final period, a blank line, then a body wrapped at 72. Every commit has a body that explains why the change was needed and what it does, not which files changed. Vague subjects ("Update code", "Fix issue") are not allowed. A feature lists every meaningful delivered function; a fix states the root cause and the solution:
 
-## 8. Repository Instructions
+```text
+Fix duplicate payment notifications
 
-- Follow all applicable AGENTS.md instructions.
-- Inspect repository instructions before making changes.
-- Respect nested AGENTS.md files within their applicable directories.
-- Follow DESIGN.md for all applicable authenticated admin UI work.
-- If instructions conflict, identify the conflict and
-  resolve it according to repository guidance.
-- Do not override project-specific conventions with
-  generic preferences from this document.
+The retry handler republished notifications because it did not record the
+event before retrying. Persist the event key and make notification handling
+idempotent so retries produce one notification. Add regression coverage.
+```
 
----
+## Final reply
 
-**These guidelines are working if:** fewer unnecessary changes in diffs, fewer rewrites due to overcomplication, and clarifying questions come before implementation rather than after mistakes.
-
-## Agent skills
-
-### Issue tracker
-
-Issues and specs live in GitHub Issues on `daonguyen1610/Nihome31042025` (`gh` CLI). External PRs are not a request surface. See `docs/agents/issue-tracker.md`.
-
-### Triage labels
-
-The five default triage labels, each named after its role. See `docs/agents/triage-labels.md`.
-
-### Domain docs
-
-Single-context: one root `GLOSSARY.md` plus `docs/adr/`. See `docs/agents/domain.md`.
-
-### Plain writing (mandatory)
-
-All prose written for people (chat replies, docs, README, commits, PRs, code comments, emails; Vietnamese or English) follows `.github/skills/plain-writing/SKILL.md`. Load it before writing such text, and run `python3 .github/skills/plain-writing/check.py <file>` on every file of prose you write. Exceptions are only those the skill lists.
+Keep it short and cover: what was built or diagnosed; the files changed and why; the checks run, failed or skipped, with reasons; and open assumptions, compatibility or migration risks and follow-ups.

@@ -6,7 +6,7 @@ namespace nihomebackend.Migrations
 {
     /// <summary>
     /// Moves untouched default Drive folder settings to the PRD v2 eight-folder tree. Only runs while no
-    /// project folder is bound yet, so live bindings and files are never re-routed (AGENTS.md topology rule).
+    /// project folder is bound yet, so live bindings and files are never re-routed (CLAUDE.md topology rule).
     /// </summary>
     public partial class AdoptPrdV2DriveFolderTree : Migration
     {

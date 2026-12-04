@@ -29,7 +29,7 @@ Ngoại lệ chỉ có ba: trích nguyên văn lời người khác, mã nguồn
 Lưu bản nháp ra file (nếu nó chưa nằm trong file), rồi chạy:
 
 ```bash
-python3 .github/skills/plain-writing/check.py <file>...
+python3 .claude/skills/plain-writing/check.py <file>...
 ```
 
 Bộ quét bỏ qua khối mã và `mã nội dòng`. Nó báo từng dòng có cụm cấm (danh sách trong `banned.txt`), dấu gạch ngang dài, dấu chấm than và emoji. Với mỗi dòng bị báo, viết lại câu đó theo Bước 1. Chỉ giữ nguyên nếu dòng đó thuộc một trong ba ngoại lệ.
@@ -58,4 +58,4 @@ Danh sách duy nhất nằm trong `banned.txt`, mỗi dòng một cụm, không 
 - `start: cụm`: chỉ báo khi đứng đầu câu.
 - `re: biểu thức`: biểu thức chính quy Python.
 
-Sau khi sửa, chạy `python3 .github/skills/plain-writing/check.py --self-test`.
+Sau khi sửa, chạy `python3 .claude/skills/plain-writing/check.py --self-test`.
