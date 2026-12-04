@@ -5,6 +5,7 @@ using Moq;
 using NihomeBackend.Data;
 using NihomeBackend.Models;
 using NihomeBackend.Models.DTOs.Requests;
+using NihomeBackend.Models.DTOs.Responses;
 using NihomeBackend.Models.Rbac;
 using NihomeBackend.Services;
 using nihomebackend.tests.Helpers;
@@ -55,6 +56,63 @@ public sealed class ProjectScheduleServiceTests
             .Where(item => item.RevisionId == revision.Id).ToListAsync();
         Assert.Equal(2, updated.Count);
         Assert.Contains(updated, item => item.NodeId == parentNode && item.Title == "Móng (điều chỉnh)");
+    }
+
+    private static async Task<ProjectScheduleResponse> SaveFrameRevisionAsync(AppDbContext db, bool signedContract)
+    {
+        var (parentNode, _) = SeedProject(db);
+        if (signedContract)
+            db.Contracts.Add(new Contract
+            {
+                ContractNumber = "HD-2026-FRAME",
+                CustomerId = 1,
+                OperationalProjectId = ProjectId,
+                Direction = ContractDirection.Upstream,
+                Status = ContractStatus.Signed,
+                StartDate = new DateTime(2026, 11, 15),
+                EndDate = new DateTime(2027, 4, 30),
+            });
+        var revision = new ProjectScheduleRevision
+        {
+            OperationalProjectId = ProjectId,
+            Version = 1,
+            Status = ProjectScheduleRevisionStatus.Draft,
+            CreatedByUserId = CallerId,
+            RowVersion = [1, 2, 3],
+            Items = [Item(parentNode, null, "1", "Móng", new DateOnly(2026, 11, 1), new DateOnly(2027, 5, 10))],
+        };
+        db.ProjectScheduleRevisions.Add(revision);
+        await db.SaveChangesAsync();
+        return (await CreateService(db).UpdateRevisionAsync(ProjectId, revision.Id, new SaveProjectScheduleRevisionRequest
+        {
+            Items = [SaveItem(parentNode, null, "1", "Móng", new DateOnly(2026, 11, 1), new DateOnly(2027, 5, 10))],
+        }, CallerId, default))!;
+    }
+
+    [Fact]
+    public async Task Response_ItemsOutsideTheContractFrame_GetAWarningWithTheDaysOver()
+    {
+        await using var db = CreateDb();
+
+        var response = await SaveFrameRevisionAsync(db, signedContract: true);
+
+        Assert.Equal(new DateOnly(2026, 11, 15), response.ContractStart);
+        Assert.Equal(new DateOnly(2027, 4, 30), response.ContractEnd);
+        var warning = Assert.Single(response.Revisions.Single().FrameWarnings);
+        Assert.Equal("1", warning.WbsCode);
+        Assert.Equal(14, warning.DaysEarly);
+        Assert.Equal(10, warning.DaysLate);
+    }
+
+    [Fact]
+    public async Task Response_WithoutASignedContract_HasNoFrameWarning()
+    {
+        await using var db = CreateDb();
+
+        var response = await SaveFrameRevisionAsync(db, signedContract: false);
+
+        Assert.Null(response.ContractEnd);
+        Assert.Empty(response.Revisions.Single().FrameWarnings);
     }
 
     [Fact]

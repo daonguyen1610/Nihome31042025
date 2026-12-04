@@ -652,6 +652,9 @@ public sealed class ProjectScheduleService(
                 callerUserId.HasValue && item.ApproverUserId == callerUserId).ToList();
         var projectManagerUserId = await db.OperationalProjects.AsNoTracking().Where(item => item.Id == projectId)
             .Select(item => item.ProjectManagerUserId).SingleOrDefaultAsync(ct);
+        var (frameStart, frameEnd) = await OperationalProjectService.ContractFrameAsync(db, projectId, ct);
+        var contractStart = frameStart.HasValue ? DateOnly.FromDateTime(frameStart.Value) : (DateOnly?)null;
+        var contractEnd = frameEnd.HasValue ? DateOnly.FromDateTime(frameEnd.Value) : (DateOnly?)null;
         var approverOptions = hasContract
             ? await db.Users.AsNoTracking().Where(user => user.Id == projectManagerUserId && user.IsActive && user.Email != null)
                 .Select(user => new ProjectScheduleApproverResponse { UserId = user.Id, Name = user.FullName ?? user.PhoneNumber, Email = user.Email })
@@ -668,6 +671,8 @@ public sealed class ProjectScheduleService(
         {
             OperationalProjectId = projectId,
             HasSignedUpstreamContract = hasContract,
+            ContractStart = contractStart,
+            ContractEnd = contractEnd,
             PublishedRevisionId = revisions.FirstOrDefault(item => item.Status == ProjectScheduleRevisionStatus.Published)?.Id,
             ApproverOptions = includeUnpublished ? approverOptions : [],
             Revisions = revisions.Select(item => new ProjectScheduleRevisionResponse
@@ -700,6 +705,14 @@ public sealed class ProjectScheduleService(
                         ? new List<ProjectScheduleLinkResponse>()
                         : JsonSerializer.Deserialize<List<ProjectScheduleLinkResponse>>(value.PredecessorsJson) ?? [],
                 }).ToList(),
+                // M-04: outside the contract frame is a warning only; submit and approval stay open.
+                FrameWarnings = item.Items.OrderBy(value => value.SortOrder).ThenBy(value => value.WbsCode)
+                    .Select(value => new ProjectScheduleFrameWarningResponse(
+                        value.WbsCode,
+                        value.Title,
+                        contractStart.HasValue ? Math.Max(0, contractStart.Value.DayNumber - value.PlannedStart.DayNumber) : 0,
+                        contractEnd.HasValue ? Math.Max(0, value.PlannedEnd.DayNumber - contractEnd.Value.DayNumber) : 0))
+                    .Where(warning => warning.DaysEarly > 0 || warning.DaysLate > 0).ToList(),
             }).ToList(),
         };
     }

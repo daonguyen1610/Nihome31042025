@@ -97,7 +97,15 @@ public class DesignProjectService(
             .Include(dp => dp.ProjectManager)
             .Include(dp => dp.DesignLead)
             .FirstOrDefaultAsync(dp => dp.Id == id, ct);
-        return entity is null ? null : MapDetail(entity);
+        if (entity is null) return null;
+        var response = MapDetail(entity);
+        if (entity.OperationalProjectId.HasValue && entity.Deadline.HasValue)
+        {
+            var (_, frameEnd) = await OperationalProjectService.ContractFrameAsync(db, entity.OperationalProjectId.Value, ct);
+            var days = frameEnd.HasValue ? (entity.Deadline.Value.Date - frameEnd.Value.Date).Days : 0;
+            if (days > 0) response.DeadlineDaysPastContract = days;
+        }
+        return response;
     }
 
     public async Task<DesignProjectResponse> CreateAsync(CreateDesignProjectRequest request, int callerUserId, CancellationToken ct = default)

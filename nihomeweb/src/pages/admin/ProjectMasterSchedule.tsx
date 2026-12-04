@@ -1781,6 +1781,38 @@ export const ProjectMasterSchedule = ({
               </div>
             )}
 
+            {selected?.frameWarnings?.length ? (
+              <div
+                role="alert"
+                className="rounded-md border border-warning/40 bg-warning-soft px-3 py-2 text-sm text-warning-strong"
+              >
+                <p className="flex items-center gap-2 font-medium">
+                  <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden />
+                  {t("scheduleUx.frameWarning.title", {
+                    start: formatScheduleDate(schedule.contractStart),
+                    end: formatScheduleDate(schedule.contractEnd),
+                  })}
+                </p>
+                <ul className="mt-1 list-disc space-y-0.5 pl-10">
+                  {selected.frameWarnings?.map((warning) => (
+                    <li key={warning.wbsCode}>
+                      {[
+                        `${warning.wbsCode} ${warning.title}`,
+                        warning.daysEarly > 0
+                          ? t("scheduleUx.frameWarning.early", { days: warning.daysEarly })
+                          : null,
+                        warning.daysLate > 0
+                          ? t("scheduleUx.frameWarning.late", { days: warning.daysLate })
+                          : null,
+                      ]
+                        .filter(Boolean)
+                        .join(" · ")}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ) : null}
+
             {editableDraft && (schedule.revisions.length > 0 || revisionId != null) && (
               <div className="rounded-lg bg-muted/50 p-3 sm:p-4">
                 {schedule.revisions.length > 0 && (
