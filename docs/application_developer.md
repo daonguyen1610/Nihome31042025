@@ -2045,6 +2045,9 @@ từ 100% (hoặc hạn mức 0) của khối lượng đã duyệt. Mức dùng
 trả `BoqUsageLevel` cho yêu cầu nguồn lực của BCH. Kiểm tra cứng từ chối phần vượt hạn
 mức còn lại ở yêu cầu BCH và ở MR của Cung ứng. Hai ngưỡng 85% và 95% là hằng số, chưa
 cấu hình được qua ADMIN (Principle III): cần quyết định giữ hằng số hay đưa vào cài đặt.
+Lệch với câu trả lời 19/11 (câu 9): câu trả lời ghi Đỏ trên 100%, code đặt Đỏ từ 100%; kiểm tra
+cứng chỉ từ chối khối lượng vượt phần còn lại; `ProcurementService.ApprovedCommitmentsAsync`
+chỉ cộng MR đã duyệt, đã nhận một phần và đã nhận đủ, không cộng MR đang chờ duyệt.
 Chưa có: `BoqUsageLevel` trên MR của Cung ứng, thông báo theo mức, bước QS ghi dự báo ở
 mức Cam.
 

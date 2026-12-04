@@ -127,7 +127,7 @@ Kỳ kế toán đi Đang mở, Đang đóng, Đã đóng. Sửa số sau khi đ
 - **FR-011** (Implemented): Kỳ kế toán MUST có Đang mở, Đang đóng, Đã đóng. Số đã khóa MUST sửa bằng bút toán điều chỉnh hoặc đảo, không sửa trực tiếp.
 - **FR-012** (Partial): Điều kiện thanh toán đầu vào SHOULD là hợp đồng đầu vào đã ký, phiếu nhập kho hợp lệ khi có vật tư, QS đầu vào đã duyệt. Đủ điều kiện MUST NOT tự thanh toán. Bằng chứng thiếu, lệch, bị đảo hoặc thay thế MUST chặn. Ma trận chứng từ 4 loại gói (chỉ vật tư, chỉ nhân công, thuê máy, hỗn hợp) chưa chốt.
 - **FR-013** (Target): Hệ thống SHOULD hỗ trợ ghi thu chi thực tế, dòng tiền, lãi lỗ theo dự án và kỳ, so chi phí thực tế với dự toán.
-- **FR-014** (Partial, đã có trả lời Góp ý lập trình v2 (19/11/2026)): chính sách VO là đề xuất chờ Ban giám đốc ban hành (câu 12); bảng chứng từ 4 loại gói đầu vào là bản nháp chờ Kế toán xác nhận (câu 13). Vẫn mở (**Open decision**): điều kiện và hạn mức tạm ứng (C), tỷ lệ giữ bảo lưu, nguồn số liệu KPI chi phí thực tế so với ngân sách. Chủ sở hữu quyết định: NICON, Kế toán bổ sung mục thiếu.
+- **FR-014** (Partial): chính sách VO là đề xuất chờ Ban giám đốc ban hành (câu 12); bảng chứng từ 4 loại gói đầu vào là bản nháp chờ Kế toán xác nhận (câu 13). Vẫn mở (**Open decision**): điều kiện và hạn mức tạm ứng (C), tỷ lệ giữ bảo lưu, nguồn số liệu KPI chi phí thực tế so với ngân sách. Chủ sở hữu quyết định: NICON, Kế toán bổ sung mục thiếu.
 
 ### Key Entities
 
