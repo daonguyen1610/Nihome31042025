@@ -64,7 +64,7 @@ Người có quyền quản lý tải tệp lên một danh mục. Hệ thống 
 2. **Given** Drive ngắt kết nối, **When** tải tệp, **Then** tệp lưu tạm trên máy chủ ở Pending. Khi nối lại, tệp được đẩy lên, kiểm tra nội dung rồi xóa bản tạm.
 3. **Given** lỗi tạm thời (hết thời gian chờ, mất mạng, giới hạn tần suất), **Then** giữ Pending, thử lại sau 1 phút, không tính lượt thử.
 4. **Given** lỗi cấu hình, đăng nhập hoặc hết dung lượng, **Then** giữ Pending, thử lại sau 5 phút, không tính lượt thử.
-5. **Given** lỗi riêng của tệp (mất tệp nguồn, không có quyền, không thấy thư mục, nội dung không khớp), **Then** thử tối đa 3 lần rồi Failed và thông báo Admin một lần. Gửi lại lên Drive vẫn dùng được khi đã hết lượt tự động.
+5. **Given** lỗi riêng của tệp (mất tệp nguồn, không có quyền, nội dung không khớp), **Then** thử tối đa 3 lần rồi Failed và thông báo Admin một lần. Gửi lại lên Drive vẫn dùng được khi đã hết lượt tự động.
 6. **Given** tệp đang đồng bộ, **When** thử lại hoặc xóa, **Then** server từ chối.
 7. **Given** tệp lớn hơn 8 MB, **When** mất mạng giữa chừng, **Then** hệ thống tự gửi lại phần đang dở. Chọn lại đúng tệp trong 24 giờ thì gửi tiếp phần còn thiếu. Tệp đã lưu xong thì trả đúng tài liệu đã lưu, không tạo bản trùng.
 8. **Given** tệp thuộc Báo giá, Hợp đồng, Khảo sát, Thiết kế, Giấy phép, Nghiệm thu, Hoàn công, Bàn giao, **When** xóa ở Tài liệu dự án, **Then** server từ chối. Phải xóa hoặc thay ở màn hình gốc.
@@ -122,7 +122,7 @@ Thành viên dự án chỉ thấy tài liệu thuộc loại hồ sơ mình có
 1. **Given** thành viên dự án đang hoạt động, **Then** đọc được tài liệu của phân hệ hoặc danh mục mình có quyền xem. Là thành viên không tự thấy tài liệu Tài chính và không có quyền tải lên, xóa hay gửi lại.
 2. **Given** kết thúc thành viên, **Then** mất quyền đọc. Chủ hoặc quản lý dự án và người có quyền xem tất cả giữ phạm vi của mình.
 3. **Given** tải tệp, **Then** luôn qua hệ thống để kiểm quyền. Google Docs, Sheets, Slides gốc chỉ mở qua liên kết Drive.
-4. **Given** tải lên, **Then** tối đa 20 tệp mỗi lần, dung lượng theo Cài đặt (mặc định 100 MB), chỉ chặn tệp chạy được.
+4. **Given** tải lên, **Then** giao diện cho chọn tối đa 20 tệp mỗi lần, dung lượng theo Cài đặt (mặc định 100 MB); server nhận từng tệp và chặn .exe, .dll, .com, .bat, .cmd, .sh, .ps1, .js, .html, .htm, .svg.
 
 ### Edge Cases
 
@@ -140,15 +140,15 @@ Thành viên dự án chỉ thấy tài liệu thuộc loại hồ sơ mình có
 ### Functional Requirements
 
 - **FR-001** (Implemented): Đồng bộ Drive MUST tắt cho đến khi quản trị viên kết nối bằng OAuth 2.0. Hệ thống MUST NOT lưu mật khẩu tài khoản Google. Client secret MUST chỉ ghi.
-- **FR-002** (Implemented): Trạng thái kết nối MUST gồm Connected, Read only, Invalid folder, Reconnect required, Configuration error, Unavailable. Unavailable MUST tự kiểm tra lại mỗi 30 giây.
+- **FR-002** (Implemented): Trạng thái kết nối MUST gồm Disabled, Connected, ReadOnly, InvalidRoot (thư mục gốc không hợp lệ), ReconnectRequired, ConfigurationError, Unavailable. Thiếu thư mục dự án là lỗi kết nối: tệp giữ Pending, thử lại mỗi 5 phút, không tính lượt. Unavailable MUST tự kiểm tra lại mỗi 30 giây.
 - **FR-003** (Implemented): Mỗi dự án MUST có cây thư mục theo PRD v2 mục 7, tạo tự động khi Drive kết nối, với một `ProjectDocumentCategory` cho mỗi thư mục. Cả 16 đường dẫn MUST sửa được trong Cài đặt Drive, không hai loại hồ sơ dùng chung một đường dẫn.
 - **FR-004** (Implemented): Đổi cấu trúc thư mục MUST bị từ chối khi đang xử lý hoặc đồng bộ đang bật, và MUST chỉ áp dụng cho thư mục tạo sau.
 - **FR-005** (Implemented): Tệp MUST được lưu tạm trên máy chủ khi Drive ngắt, đẩy lên khi nối lại, kiểm tra nội dung rồi xóa bản tạm. Tải lên MUST NOT thất bại chỉ vì Drive ngắt.
 - **FR-006** (Implemented): Hệ thống MUST phân ba loại lỗi đồng bộ (tạm thời thử lại sau 1 phút, cấu hình hoặc đăng nhập hoặc dung lượng thử lại sau 5 phút, lỗi riêng của tệp thử tối đa 3 lần rồi Failed). Chỉ lỗi riêng của tệp MUST tính vào giới hạn 3 lần.
 - **FR-007** (Implemented): Hai công tắc hướng xóa MUST đọc từ Cài đặt Drive, mặc định Xóa trên web xóa trên Drive tắt, Xóa trên Drive xóa trên web bật (hiến pháp, Principle III).
 - **FR-008** (Implemented): Kiểm tra tệp MUST chạy theo chu kỳ cấu hình, chỉ đổi trạng thái, và MUST NOT gỡ hồ sơ hoặc đụng tới Drive. Lỗi mạng, thời gian chờ, thiếu quyền hoặc mất kết nối MUST NOT đổi trạng thái tệp.
-- **FR-009** (Implemented): Tệp phát sinh từ phân hệ khác MUST xóa hoặc thay ở phân hệ đó. Tệp đang được QA/QC hoặc QS tham chiếu MUST NOT xóa.
-- **FR-010** (Implemented): Tải xuống MUST luôn qua hệ thống để kiểm quyền. Quyền đọc MUST theo phân hệ hoặc danh mục. Tài liệu Tài chính MUST cần quyền xem thanh toán.
+- **FR-009** (Implemented): Tệp phát sinh từ phân hệ khác MUST xóa hoặc thay ở phân hệ đó. Tệp đang được QA/QC, QS, hồ sơ Ý tưởng, bằng chứng RFQ hoặc bằng chứng cung ứng của đề xuất nguồn lực tham chiếu MUST NOT xóa. Thông báo chặn xoá hiện là tiếng Anh, trái hiến pháp Principle VI.
+- **FR-010** (Implemented): Tải xuống MUST luôn qua hệ thống để kiểm quyền. Quyền đọc MUST theo phân hệ hoặc danh mục. Tài liệu `02_HopDong` và `07_TaiChinh` MUST cần quyền xem thanh toán, trừ PM, người tạo dự án và người có quyền xem tất cả (PRD v2 mục 7).
 - **FR-011** (Implemented): Tải tệp lớn hơn 8 MB MUST gửi từng phần, tiếp tục được trong 24 giờ, và MUST NOT tạo bản trùng khi tệp đã lưu xong.
 - **FR-012** (Implemented): Mọi lần đổi trạng thái đồng bộ MUST ghi nhật ký. Admin MUST nhận cảnh báo ngừng đồng bộ và cảnh báo tệp mất hoặc hỏng, mỗi loại tối đa một lần trong 24 giờ.
 - **FR-013** (Implemented): Đổi mã dự án MUST đổi tên thư mục Drive qua hàng đợi chạy lại được, không tạo thư mục mới (xem `001-projects`).
@@ -181,6 +181,14 @@ Thành viên dự án chỉ thấy tài liệu thuộc loại hồ sơ mình có
 - Quyết định 31/10/2026 của anh Nguyên: xóa trên web không xóa trên Drive; cấu hình chọn đồng bộ xóa một chiều hoặc hai chiều. Hành vi này đã giao ở FR-007 (hai công tắc hướng xóa, mặc định xóa trên web không xóa trên Drive).
 - Chuyển đổi cây thư mục ngày 2026-11-26 bỏ binding cũ mà không di chuyển tệp vì chưa có dữ liệu sản xuất (hiến pháp).
 - Tệp công việc (`001-projects`) lưu trên máy chủ, không vào danh mục Drive.
+
+## Yêu cầu khách hàng chưa giao (Target)
+
+Nguồn: PRD v2 mục 7 (`docs/Nicon/MoMs/2026-11-19/PRD_v2_NICON_Management_System.md`).
+
+- **Target**: Biên bản và phiếu đã khóa tự xuất PDF vào đúng thư mục.
+- **Target**: Xem trước trong ứng dụng tệp PDF, ảnh và Office.
+- **Target**: Thư mục dùng chung ngoài dự án.
 
 ## Liên kết
 

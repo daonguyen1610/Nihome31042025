@@ -17,9 +17,9 @@ Xác thực và phiên, vai trò và phân quyền, nhóm phòng ban, luồng du
 | Thành phần | Trạng thái | Ghi chú |
 |---|---|---|
 | Đăng nhập, OTP, quên mật khẩu (tài khoản do Quản trị viên tạo) | Implemented | Không có đăng ký tự do |
-| Vai trò hệ thống, 15 vai trò nghiệp vụ, `DEPT_HEAD` theo phòng | Implemented | 16 vai trò theo PRD v2 mục 4 |
+| Vai trò hệ thống, 17 mã vai trò nghiệp vụ, `DEPT_HEAD` theo phòng | Partial | Khớp 16 vai trò PRD v2 mục 4; vai trò `USER` chưa bỏ |
 | Quản lý vai trò, ma trận quyền, xuất Excel | Implemented | |
-| Nhóm phòng ban (6 nhóm có sẵn) | Implemented | Vị trí của Cung ứng và Pháp lý chưa chốt (Q-04) |
+| Nhóm phòng ban (6 nhóm có sẵn) | Implemented | Cung ứng là nhóm riêng, Pháp lý thuộc nhóm Thi công (câu 5) |
 | Luồng duyệt cấu hình được, tối đa 3 bước | Implemented | Trình dựng kéo thả là Target |
 | Thông báo trong ứng dụng | Implemented | |
 | Đa ngôn ngữ và Dịch nội dung | Implemented | |
@@ -87,7 +87,7 @@ Quản trị viên cấu hình chuỗi duyệt tối đa 3 bước cho từng ng
 
 **Acceptance Scenarios**:
 
-1. **Given** luồng đã có 3 bước (Lập, Kiểm tra, Phê duyệt), **When** thêm bước, **Then** nút bị khóa và nêu lý do. Luồng cũ có hơn 3 bước chạy tiếp, nhưng khi sửa phải đưa về tối đa 3 bước.
+1. **Given** luồng đã có 3 bước duyệt (người lập không tính là bước), **When** thêm bước, **Then** nút bị khóa và nêu lý do. Luồng cũ có hơn 3 bước chạy tiếp, nhưng khi sửa phải đưa về tối đa 3 bước.
 2. **Given** mỗi nghiệp vụ, **Then** chỉ có một luồng.
 3. **Given** luồng Duyệt báo giá, **When** vai trò ở bước không dùng hoặc thiếu quyền Xem báo giá hay Duyệt báo giá, **Then** không lưu được và hệ thống liệt kê một lần mọi bước cần sửa. Luồng đang tắt vẫn lưu được.
 4. **Given** sửa luồng, **Then** chỉ áp dụng cho lần gửi duyệt sau. Hồ sơ đang chờ giữ chuỗi lúc gửi.
@@ -188,15 +188,15 @@ Khách truy cập xem website, nộp hồ sơ tuyển dụng, gửi liên hệ. 
 
 - **FR-001** (Implemented): Hệ thống MUST xác thực bằng số điện thoại hoặc email và mật khẩu. MUST NOT có đăng ký tự do. MUST giới hạn nhập sai (10 lần mỗi tài khoản và mạng, khóa tối đa 15 phút), OTP (5 lần sai mỗi mã, 5 mã mỗi giờ).
 - **FR-002** (Implemented): Server MUST kiểm tra quyền, tư cách thành viên dự án, trạng thái bản ghi và người lập ở mọi thao tác (hiến pháp, Principle II). Giao diện MUST NOT là cách chặn duy nhất.
-- **FR-003** (Implemented): Hệ thống MUST có vai trò hệ thống `USER`, `ADMIN`, `SUPER_ADMIN` và 15 vai trò nghiệp vụ theo PRD v2 mục 4. `DEPT_HEAD` MUST giữ bộ quyền riêng cho 6 phòng. Mỗi người dùng MUST có đúng một vai trò.
+- **FR-003** (Partial): Hệ thống MUST có vai trò hệ thống `ADMIN`, `SUPER_ADMIN` và 16 vai trò nghiệp vụ theo PRD v2 mục 4. Đã giao: 17 mã vai trò nghiệp vụ (gồm `BGD`, `DEPT_HEAD`, ba mã thiết kế cho một vị trí). Khoảng trống: vẫn seed vai trò `USER`, PRD v2 mục 4 yêu cầu bỏ. `DEPT_HEAD` MUST giữ bộ quyền riêng cho 6 phòng. Mỗi người dùng MUST có đúng một vai trò.
 - **FR-004** (Implemented): Quản lý vai trò MUST cho xem theo nhóm, so sánh ma trận, tạo, sửa, xóa vai trò không phải hệ thống, đổi tên hiển thị, xuất ma trận quyền Excel. MUST NOT cấp quyền mà người cấp không có.
 - **FR-005** (Implemented): Luồng duyệt MUST tối đa 3 bước (`WorkflowConfigService.MaxApprovalSteps`), trừ luồng chuyển giai đoạn gói thầu `tenders/advance-stage` có số bước theo số giai đoạn thầu; mỗi nghiệp vụ một luồng, kiểm tra vai trò và quyền khi lưu, áp dụng cho lần gửi sau. Giá trị mặc định MUST chỉ là hạt giống, thay đổi của ADMIN MUST có hiệu lực không cần deploy (hiến pháp, Principle III).
-- **FR-006** (Implemented): Mọi giá trị nghiệp vụ ADMIN cấu hình (hạn mức A và B, ngưỡng nhắc việc, chu kỳ nhắc, giới hạn tệp, chu kỳ kiểm tra Drive, hạn khiếu nại KPI, tiêu đề và nội dung email) MUST đọc từ `site_settings` hoặc dữ liệu chuẩn qua backend. Ngưỡng an toàn kỹ thuật MUST tách khỏi cài đặt nghiệp vụ, được tài liệu hóa, hiển thị giới hạn hiệu lực trong giao diện ADMIN và MUST NOT cắt giá trị đã cấu hình một cách im lặng.
+- **FR-006** (Implemented): Mọi giá trị nghiệp vụ ADMIN cấu hình (hạn mức A và B, ngưỡng nhắc việc, chu kỳ nhắc, giới hạn tệp, chu kỳ kiểm tra Drive, hạn khiếu nại KPI, tiêu đề và nội dung email) MUST đọc từ `site_settings`, `KpiSettings` hoặc dữ liệu chuẩn qua backend. Ngưỡng an toàn kỹ thuật MUST tách khỏi cài đặt nghiệp vụ, được tài liệu hóa, hiển thị giới hạn hiệu lực trong giao diện ADMIN và MUST NOT cắt giá trị đã cấu hình một cách im lặng.
 - **FR-007** (Implemented): Mọi email ứng dụng MUST có tiêu đề và nội dung sửa được ở `/admin/email-templates`, xem trước nội dung thật, danh sách biến có tài liệu, kết xuất biến ở server có mã hóa HTML, và xác thực mẫu ở server.
 - **FR-008** (Implemented): Thông báo trong ứng dụng MUST có trung tâm, phân theo phân hệ, đánh dấu đã đọc, xóa, mở bản ghi.
 - **FR-009** (Implemented): Mọi chuỗi giao diện MUST dùng khóa i18n, có bản Việt, Anh, Trung, Nhật. Nội dung người dùng quản lý MUST dịch được ở Dịch nội dung. Tạo hoặc đổi nội dung dịch được MUST đăng ký ở Dịch nội dung trong cùng thay đổi.
 - **FR-010** (Implemented): Xóa vĩnh viễn gốc nghiệp vụ MUST theo "Permanent Aggregate Deletion" của `docs/application_developer.md` (hiến pháp, Hard delete): xem ảnh hưởng, mã xác nhận, token kế hoạch tính lại trong giao dịch, một giao dịch, dọn tệp qua dịch vụ tài liệu.
-- **FR-011** (Implemented): Tải tệp MUST theo giới hạn cấu hình cho từng loại (ảnh website 5 MB, CV 20 MB, tài liệu dự án, tệp công việc, hợp đồng, báo giá, RFQ, khách hàng, BOQ 20 MB), chỉ nhận định dạng cho phép, và gửi theo từng phần khi lớn hơn 8 MB.
+- **FR-011** (Implemented): Tải tệp MUST theo giới hạn cấu hình cho từng loại (mặc định: hợp đồng, thiết kế, tài liệu dự án 100 MB; thầu, hồ sơ năng lực, báo giá, RFQ, khách hàng, công việc 20 MB; ảnh website 5 MB, CV 20 MB), chỉ nhận định dạng cho phép, và gửi theo từng phần khi lớn hơn 8 MB. BOQ 20 MB và thư viện quy trình (tệp 25 MB, ảnh 10 MB) là ngưỡng cố định.
 - **FR-012** (Implemented): Hệ thống MUST ghi nhật ký thao tác có cấu trúc: thao tác, kết quả, mã bản ghi an toàn, lý do hoặc mã lỗi, mã tương quan. MUST NOT ghi thông tin xác thực, mã thông báo, thân yêu cầu đầy đủ hay dữ liệu khách nhạy cảm, và MUST NOT ghi thành công trước khi ghi bền vững xong (hiến pháp, Errors and logs).
 - **FR-013** (Implemented): API MUST trả mã lỗi ổn định kèm ngữ cảnh trường hoặc quy trình. Giao diện MUST hiển thị thông điệp bản địa hóa với bước tiếp theo, MUST NOT thay lỗi cụ thể của server bằng thông báo chung chung, và MUST NOT hiện stack trace, SQL, đường dẫn nội bộ, bí mật.
 - **FR-014** (Implemented): Xác thực email, số điện thoại MUST dùng `ContactValidation` ở backend và `validation.ts` ở frontend, không thêm regex song song (hiến pháp, Validation).
@@ -205,7 +205,10 @@ Khách truy cập xem website, nộp hồ sơ tuyển dụng, gửi liên hệ. 
 - **FR-017** (Partial): Nhật ký thao tác MUST xem được và lọc được. Việc ghi mọi lượt tải tệp chưa có.
 - **FR-018** (Partial): Dữ liệu chuẩn MUST gồm các danh mục đang dùng (trạng thái, nguồn lead, `lead_segment`, `business_sector`, loại hợp đồng, loại vật tư, mẫu checklist, `kpi_exclusion_reason`). Chưa phủ mọi danh mục.
 - **FR-019** (Target): Hệ thống SHOULD có trình dựng luồng duyệt kéo thả, ma trận duyệt thống nhất, tìm kiếm toàn hệ thống, bộ lọc lưu sẵn, mẫu theo dự án.
-- **FR-020** (Partial): quy ước mã dự án `PJ-yyyy-nnnn` (Q-05, khớp mã hiện có trong code); Cung ứng là phòng riêng, Pháp lý thuộc khối Quản lý dự án và Kỹ thuật thi công (Q-04, câu 5). Vẫn mở (**Open decision**): ủy quyền phát hành điện tử, thu hồi phiên bản cũ, thời hạn lưu, thẩm quyền hủy hồ sơ (mục 18). Chủ sở hữu quyết định: Ban giám đốc NICON.
+- **FR-020** (Implemented): Nhóm phòng ban MUST khớp sơ đồ ở mục 2 của Bộ quy trình ISO lần 2 (câu 5): Cung ứng là nhóm riêng, Pháp lý thuộc nhóm Quản lý dự án và Kỹ thuật thi công (nhóm Construction trong seed).
+- **FR-021** (Open decision): Ủy quyền phát hành điện tử, thu hồi phiên bản cũ, thời hạn lưu và thẩm quyền hủy hồ sơ theo quy trình kiểm soát tài liệu ISO. Chủ sở hữu quyết định: Ban giám đốc NICON.
+- **FR-022** (Open decision): Khách yêu cầu bỏ xoá cứng, chỉ Huỷ hoặc Lưu trữ có lý do (N-03); hiến pháp và FR-010 cho xoá vĩnh viễn có kế hoạch. Xem `001-projects`. Chủ sở hữu quyết định: Ban giám đốc NICON.
+- **FR-023** (Open decision): Bộ quy trình lần 2 mục 6 tính cả bước Lập trong tối đa 3 bước; code cho người lập cộng tối đa 3 bước duyệt (FR-005). Chủ sở hữu quyết định: Ban giám đốc NICON.
 
 ### Key Entities
 
@@ -231,7 +234,6 @@ Khách truy cập xem website, nộp hồ sơ tuyển dụng, gửi liên hệ. 
 ## Assumptions
 
 - Tài khoản do Quản trị viên tạo theo quy trình QT-11. Số SUPER_ADMIN tối đa 2 theo NICON N-05.
-- Nhóm phòng ban là đề xuất triển khai. NICON mới nêu 5 phòng và chưa chốt vị trí của Cung ứng và Pháp lý.
 - Khung 11 vị trí KPI là trách nhiệm công việc, không phải vai trò hệ thống (`009-reports-kpi`).
 
 ## Yêu cầu khách hàng chưa giao (Target)
@@ -239,7 +241,7 @@ Khách truy cập xem website, nộp hồ sơ tuyển dụng, gửi liên hệ. 
 Nguồn: `Gop_y_lap_trinh_v2` giai đoạn 1 trong `docs/Nicon/MoMs/2026-11-19/`.
 
 - **Target**: Đăng nhập bằng tài khoản Google Workspace công ty và xác thực 2 lớp cho Admin và Ban giám đốc (N-04). Tắt tự đăng ký đã giao (commit `1b50f277`); code chưa có đăng nhập Google và 2 lớp.
-- **Target**: Nhật ký hoạt động lưu không thời hạn, không vai trò nào xóa được, ghi đúng người thực hiện (N-02). Code vẫn có điểm cuối xóa một dòng nhật ký (`AuditLogsController`, `audit.delete`) và xóa theo thời gian lưu; cần quyết định bỏ hai thao tác này.
+- **Target**: Nhật ký hoạt động lưu không thời hạn, không vai trò nào xóa được, ghi đúng người thực hiện (N-02). Code còn xoá một dòng, xoá theo ngày hoặc thao tác (`DELETE /api/audit-logs`, quyền `system.audit:manage`) và tự xoá theo `AuditLogRetentionMinutes` (mặc định 30 ngày).
 - **Target**: Danh mục 35 biểu mẫu có mã, phiên bản, ngày hiệu lực, xuất PDF hoặc Word có mã biểu mẫu và mã PJ ở chân trang (M-14, M-15).
 - **Target**: Người dùng nghiệp vụ không thấy menu website; dashboard điều hành tách khỏi số liệu website (N-13).
 - Chờ Ban giám đốc chốt: hạn mức A, B, C; tỷ lệ KPI; ngưỡng biên lợi nhuận cổng 2; giờ nhắc báo cáo; ngày khóa KPI.

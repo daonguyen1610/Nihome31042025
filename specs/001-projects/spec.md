@@ -45,7 +45,7 @@ Nhân viên Kinh doanh hoặc PM tạo Dự án cho một Khách hàng, rồi c�
 
 **Acceptance Scenarios**:
 
-1. **Given** người dùng có quyền quản lý dự án, **When** tạo Dự án thiếu Địa chỉ, Loại hình, Ngành nghề hoặc Diện tích, **Then** server từ chối và nêu trường thiếu.
+1. **Given** người dùng có quyền quản lý dự án, **When** tạo Dự án bằng hộp thoại đầy đủ mà thiếu Địa chỉ, Loại hình, Ngành nghề hoặc Diện tích, **Then** form chặn lưu và nêu trường thiếu.
 2. **Given** Dự án tạo nhanh từ Cơ hội chỉ có tên, **When** mở trang chi tiết, **Then** mục Thông tin công trình báo còn thiếu gì và có nút Sửa.
 3. **Given** Dự án ở Lập kế hoạch có Cơ hội hoặc Báo giá, **When** người dùng xóa, **Then** server từ chối và gợi ý chuyển Đã hủy.
 4. **Given** Dự án chưa có Cơ hội, Báo giá, gói thầu, Hợp đồng hay Hồ sơ thiết kế, **When** đổi Khách hàng, **Then** tài liệu chuyển theo Khách hàng mới. Nếu đã có các bản ghi đó, hệ thống báo số lượng từng loại.
@@ -152,7 +152,7 @@ Người quản lý dự án lập tiến độ tổng dạng WBS các mốc có
 
 **Acceptance Scenarios**:
 
-1. **Given** trước khi ký hợp đồng đầu ra, **When** chọn người duyệt, **Then** người đó phải là Trưởng bộ phận Kinh doanh (`DEPT_HEAD`) có quyền quản lý Cơ hội. Sau khi ký chỉ PM của dự án duyệt.
+1. **Given** trước khi ký hợp đồng đầu ra, **When** chọn người duyệt, **Then** người đó phải là Trưởng bộ phận Kinh doanh (`DEPT_HEAD`) có quyền quản lý Cơ hội. Khi dự án đã có hợp đồng đầu ra ở trạng thái khác Bản nháp và Đã huỷ (từ Đang xem xét trở đi), chỉ PM của dự án duyệt (`ProjectScheduleService`).
 2. **Given** phiên bản phát hành trước, **Then** vẫn hiệu lực đến khi bản mới được duyệt. Trả lại cần lý do.
 3. **Given** tệp MS Project XML quá 10 MB hoặc quá 500 công việc, hoặc dòng Excel sai, **When** nhập, **Then** server từ chối và chưa lưu gì. Lỗi Excel báo theo số dòng.
 4. **Given** mã WBS trùng trong cùng phiên bản (không phân biệt hoa thường) hoặc quá 80 ký tự, **Then** server từ chối.
@@ -164,7 +164,7 @@ Người quản lý dự án lập tiến độ tổng dạng WBS các mốc có
 ### Edge Cases
 
 - Hai người sửa cùng Dự án hoặc cùng nhóm công việc: server trả xung đột, người dùng tải lại bản mới.
-- Dự án Hoàn thành hoặc Đã hủy: vẫn xem được hợp đồng, giao dịch, tệp, lịch sử. Muốn đổi mã phải mở lại.
+- Dự án Hoàn thành hoặc Đã hủy: vẫn xem được hợp đồng, giao dịch, tệp, lịch sử. Dự án Hoàn thành phải mở lại trước khi đổi mã; Dự án Đã hủy không mở lại và không đổi mã được.
 - Gắn hợp đồng sau cho nhóm công việc: nhóm tự chuyển sang tab Theo hợp đồng, Dự án giữ nguyên.
 - Tải tệp công việc: tối đa 10 tệp mỗi lần, dung lượng theo Cài đặt (mặc định 20 MB). Công việc lưu trước, tệp tải sau, tệp lỗi giữ để thử lại.
 - Tải tài liệu dự án: tối đa 20 tệp mỗi lần, dung lượng theo Cài đặt (mặc định 100 MB).
@@ -176,10 +176,10 @@ Người quản lý dự án lập tiến độ tổng dạng WBS các mốc có
 
 ### Functional Requirements
 
-- **FR-001** (Implemented): Server MUST yêu cầu Địa chỉ, Loại hình (Xây mới hoặc Cải tạo), Ngành nghề kinh doanh và Diện tích khi tạo hoặc sửa Dự án bằng hộp thoại đầy đủ. Dự án tạo nhanh chỉ cần tên và trang chi tiết báo phần thiếu.
-- **FR-002** (Implemented): Hệ thống MUST đề xuất mã Dự án kế tiếp. Mã phải đúng định dạng và không trùng.
+- **FR-001** (Partial): Hệ thống MUST yêu cầu Địa chỉ, Loại hình (Xây mới hoặc Cải tạo), Ngành nghề kinh doanh và Diện tích khi tạo hoặc sửa Dự án bằng hộp thoại đầy đủ. Dự án tạo nhanh chỉ cần tên và trang chi tiết báo phần thiếu. Đã giao: form bắt buộc bốn trường. Khoảng trống: server chưa kiểm tra bốn trường này (`OperationalProjectService.ValidateAsync`), trái hiến pháp Principle II.
+- **FR-002** (Implemented): Hệ thống MUST đề xuất mã Dự án kế tiếp dạng `PJ-yyyy-nnnn`. Mã nhập tay MUST gồm 2 đến 40 ký tự A-Z, 0-9, `-`, `_`, bắt đầu bằng chữ hoặc số, và không trùng.
 - **FR-003** (Implemented): Dự án MUST có năm trạng thái: Planning, Active, OnHold, Completed, Cancelled. Dự án đã có lịch sử nghiệp vụ chỉ chuyển Đã hủy, không xóa.
-- **FR-004** (Implemented): Server MUST giới hạn danh sách theo quyền: mặc định Dự án mình tạo hoặc quản lý, hoặc toàn bộ khi có quyền xem mọi dự án. Tạo và sửa MUST cần quyền quản lý dự án.
+- **FR-004** (Implemented): Server MUST giới hạn danh sách theo quyền: mặc định Dự án mình tạo, mình là PM, hoặc mình đang là thành viên đội dự án; toàn bộ khi có quyền xem mọi dự án. Tạo và sửa MUST cần quyền quản lý dự án.
 - **FR-005** (Implemented): Đổi mã MUST chỉ dành cho Quản trị hệ thống, trước khi hợp đồng đầu ra ký, có lý do, có kiểm tra xung đột đồng thời, và ghi lịch sử. Hợp đồng nháp, đã hủy và hợp đồng mua vào MUST NOT khóa mã.
 - **FR-006** (Implemented): Phân công MUST chọn người phụ trách từ đội dự án. Đổi người phụ trách đánh dấu phân công cũ đã bàn giao, giữ lịch sử, và tạo phân công mới.
 - **FR-007** (Implemented): Timeline thanh toán MUST gom đợt thanh toán của mọi hợp đồng trong Dự án. Ngày thực tế là ngày xác nhận trên đợt thanh toán. Chuyển đợt về Chờ hoặc Đã yêu cầu MUST xóa ngày thực tế.
@@ -190,13 +190,17 @@ Người quản lý dự án lập tiến độ tổng dạng WBS các mốc có
 - **FR-012** (Implemented): Nhóm công việc MUST chỉ Hoàn thành khi mọi công việc đã kết thúc và mọi công việc theo dự án đã xác nhận. Nhóm chỉ đóng khi mọi công việc đã xác nhận, trừ việc người phụ trách tự giao cho mình.
 - **FR-013** (Implemented): Xóa nhóm công việc MUST theo quy trình xóa vĩnh viễn aggregate (hiến pháp, Hard delete): xem trước ảnh hưởng, mã xác nhận, chặn bằng chứng đã dùng, dọn tệp.
 - **FR-014** (Implemented): Mục đích nghiệp vụ của nhóm (Cung ứng báo giá đầu vào, Tài chính rà soát thương mại, Tài chính rà soát hồ sơ thầu, Kế hoạch đấu thầu, Pháp lý và xin phép, Công việc chung) MUST quyết định bản ghi gắn kèm và thao tác hiển thị.
-- **FR-015** (Implemented): Việc của tôi MUST có tab Cần chú ý, Chờ tôi duyệt, Kế hoạch, Bảng, và bộ lọc Liên quan. Ngưỡng sắp đến hạn (1 đến 90 ngày, mặc định 3) và chu kỳ nhắc (1 đến 30 ngày, mặc định 1) MUST đọc từ Cài đặt, không đặt cứng (hiến pháp, Principle III).
-- **FR-016** (Implemented): Chờ tôi duyệt MUST liệt kê các loại hồ sơ: báo giá, Cổng 1, xem xét hợp đồng, phụ lục, chuyển bước gói thầu, giá đầu vào, rà soát Tài chính và Kế toán, BOQ, yêu cầu vật tư, phát sinh, tiến độ thi công và tổng thể, đầu việc thiết kế, hồ sơ thiết kế cần góp ý. Hồ sơ do chính người dùng lập MUST NOT hiện.
+- **FR-015** (Implemented): Việc của tôi MUST có tab Cần chú ý, Chờ tôi duyệt, Kế hoạch, Bảng, và bộ lọc Liên quan. Ngưỡng sắp đến hạn (1 đến 90 ngày, mặc định 3) và chu kỳ nhắc (1 đến 30 ngày, mặc định 1) MUST đọc từ Cài đặt, không đặt cứng (hiến pháp, Principle III). Lần nhắc quá hạn thứ hai MUST gửi thêm cho người giao việc và Trưởng bộ phận (`WorkTaskOverdueReminderService`).
+- **FR-016** (Implemented): Chờ tôi duyệt MUST liệt kê các loại hồ sơ: báo giá, xác nhận công việc, xem xét hợp đồng, phụ lục, chuyển bước gói thầu, giá đầu vào, rà soát Tài chính và Kế toán, BOQ, yêu cầu vật tư, phát sinh, tiến độ thi công và tổng thể, đầu việc thiết kế, hồ sơ thiết kế cần góp ý. Hồ sơ do chính người dùng lập MUST NOT hiện.
 - **FR-017** (Implemented): Ủy quyền duyệt MUST theo các ràng buộc ở User Story 5. Server MUST giữ hạn mức của người ủy quyền khi người nhận duyệt.
-- **FR-018** (Implemented): Báo cáo ngày MUST bắt buộc kế hoạch ngày mai, chỉ cho ngày hôm nay, và MUST NOT đổi tiến độ công việc. Quyền nhận xét MUST là quyền riêng, mặc định cấp cho Sales Manager, Design Manager, Design Lead, PM, Head of Procurement.
+- **FR-018** (Implemented): Báo cáo ngày MUST bắt buộc kế hoạch ngày mai, chỉ cho ngày hôm nay, và MUST NOT đổi tiến độ công việc. Người gửi MUST thuộc một phòng ban. Quyền nhận xét MUST là quyền riêng (`work.daily-reports.review`), mặc định cấp cho Trưởng bộ phận của mọi phòng, Chủ nhiệm thiết kế, PM và Admin; Trưởng bộ phận chỉ xem báo cáo của phòng mình.
 - **FR-019** (Implemented): Tiến độ tổng dự án MUST theo phiên bản, duyệt rồi phát hành, không ghi đè bản đã phát hành. Công việc phòng ban, tiến độ thiết kế, công việc thi công, đề xuất nguồn lực, QA/QC và đợt QS MUST chọn mốc WBS đã phát hành, ngày kế hoạch nằm trong ngày của mốc. Mã WBS MUST bắt buộc, tối đa 80 ký tự, không trùng trong phiên bản.
 - **FR-020** (Target): Chờ tôi duyệt MUST mở rộng cho biên bản nghiệm thu, nhật ký công trường, giấy phép, đề nghị thanh toán, hồ sơ hoàn công, bản vẽ thi công.
-- **FR-021** (Partial): Q-05 mã `PJ-yyyy-nnnn`, `nnnn` đặt lại mỗi năm, không đưa loại hợp đồng vào mã, đổi mã chỉ trước cổng 3 (câu 2; code `OperationalProjectCodeAllocator`, `OperationalProjectService`: **Implemented**). Q-11 nhập tiến độ từ XML MS Project hoặc mẫu Excel: cấp công việc, mã WBS, mốc, quan hệ FS/SS/FF/SF cộng lag, baseline; không nhập tài nguyên và chi phí (câu 11; code `MsProjectXmlImporter`, `MasterScheduleExcelImporter`: **Implemented**). Q-01 công việc trước hợp đồng giữ ở Dự án, gắn mã PJ và giai đoạn; chỉ mốc thu chi, VO, đợt QS, đề nghị thanh toán và quyết toán mang thêm số hợp đồng (câu 1). Q-03 chủ dự án của giai đoạn giao việc liên phòng: Sales phụ trách cơ hội ở giai đoạn 1 và 2, PM từ cổng 3; trưởng bộ phận giao trong phòng mình, CHT giao trong BCH; người nhận chưa có trong đội thì việc vào hàng chờ của trưởng bộ phận phòng nhận (câu 3; hàng chờ đã có cho RFI và kế hoạch đấu thầu, quy tắc chung chưa kiểm chứng). Còn mở (**Open decision**): Q-16 chuyển hồ sơ cũ sang Dự án.
+- **FR-021** (Partial): Mã dự án MUST theo dạng `PJ-yyyy-nnnn`: `nnnn` đặt lại từ 0001 mỗi năm, không chứa loại hợp đồng; chỉ Quản trị hệ thống đổi mã, chỉ trước cổng 3, bắt buộc ghi lý do (câu 2, `docs/Nicon/MoMs/2026-11-19/Gop_y_lap_trinh_v2_NICON_Management_System.md`). Đã giao: mã đề xuất theo dạng này và quy tắc đổi mã (`OperationalProjectCodeAllocator`, `OperationalProjectService`). Khoảng trống: mã nhập tay không bị ép theo dạng `PJ-yyyy-nnnn` (FR-002); NICON muốn mã cấp khi cơ hội qua cổng 1 (câu 1); code cấp mã khi chuyển Lead thành Cơ hội (`LeadService`), tức trước cổng 1, và `yyyy` là năm chuyển đổi.
+- **FR-022** (Implemented): Tiến độ tổng dự án MUST nhập được từ tệp XML của MS Project hoặc mẫu Excel của hệ thống: cấp công việc, mã WBS, tên, ngày, mốc, quan hệ FS/SS/FF/SF kèm lag và baseline. Hệ thống MUST NOT nhập tài nguyên và chi phí và không đọc trực tiếp tệp `.mpp` (câu 11; `MsProjectXmlImporter`, `MasterScheduleExcelImporter`, tối đa 10 MB và 500 công việc mỗi lần nhập).
+- **FR-023** (Partial): Công việc trước hợp đồng MUST nằm ở Dự án, gắn mã dự án và giai đoạn; chỉ mốc thu chi, VO, đợt QS, đề nghị thanh toán và quyết toán mang thêm số hợp đồng (câu 1). Đã giao: nhóm công việc theo dự án khi chưa có hợp đồng; VO luôn thuộc một hợp đồng. Khoảng trống: nhóm công việc vẫn gắn được vào hợp đồng (`DepartmentWorkPackage.ContractId`), trái với câu trả lời "công việc không gắn vào hợp đồng".
+- **FR-024** (Partial): Chủ dự án của giai đoạn MUST là người giao việc cho phòng khác: Kinh doanh phụ trách cơ hội ở giai đoạn 1 và 2, PM từ cổng 3. Trưởng bộ phận giao việc trong phòng mình, CHT giao trong BCH. Người nhận chưa có trong đội thì việc vào hàng chờ của trưởng bộ phận phòng nhận (câu 3). Đã giao: PM dự án, Kinh doanh phụ trách cơ hội và người lập gói thầu giao được việc cho phòng ban (`DepartmentWorkPackageService`); hàng chờ trưởng bộ phận có cho RFI và kế hoạch đấu thầu. Khoảng trống: Kinh doanh vẫn giao được việc sau cổng 3; chưa có hàng chờ chung cho mọi việc giao sang phòng khác.
+- **FR-025** (Open decision): Chuyển hồ sơ Thiết kế, Pháp lý, Thi công cũ sang Dự án (Q-16). Chủ sở hữu quyết định: NICON.
 
 ### Key Entities
 
@@ -237,7 +241,7 @@ Nguồn: `Bo_quy_trinh_quan_ly_cong_viec_NICON` (QT-00, QT-06, QT-07, QT-08) và
 - **Target**: Phiếu gia hạn tiến độ PH-09, tiến độ cuốn chiếu 2 tuần do BCH cập nhật (M-08).
 - **Target**: Mã việc ngắn dạng `PJ-yyyy-nnnn-WPnn` thay mã `WP-yyyy-` kèm chuỗi ngẫu nhiên, và bảng Kanban (N-08).
 - **Open decision**: Khách yêu cầu không xóa cứng, chỉ Hủy hoặc Lưu trữ có lý do, và chặn hủy khi đã có dữ liệu liên kết (N-03, docs/Nicon/MoMs/2026-11-19/). Code hiện chỉ cho xóa dự án đang Lập kế hoạch và chưa có dữ liệu; dự án có lịch sử chuyển Đã hủy (FR-003). Hiến pháp vẫn cho xóa cứng theo quy trình "Permanent Aggregate Deletion" ở các gốc khác (báo giá, cơ hội). Cần chủ sản phẩm quyết định có bỏ xóa cứng cho báo giá và cơ hội không.
-- Cơ hội trượt thì dự án đóng với trạng thái Trượt kèm lý do, không xóa (câu 1). Công việc theo trạng thái Mới, Đang làm, Chờ xác nhận, Xong; người giao bấm xác nhận Xong và đó không phải luồng duyệt (câu 4).
+- **Open decision**: Câu 1 và câu 4 (19/11) yêu cầu dự án của cơ hội trượt đóng với trạng thái Trượt kèm lý do, và công việc đi Mới, Đang làm, Chờ xác nhận, Xong với người giao bấm Xong. Code không có trạng thái Trượt (FR-003) và dùng người xác nhận riêng, mặc định trưởng phòng, với trạng thái Đã xác nhận (FR-009, FR-010). Chủ sở hữu quyết định: NICON.
 
 ## Liên kết
 

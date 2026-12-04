@@ -29,7 +29,7 @@ Hồ sơ thiết kế qua ba giai đoạn (Ý tưởng, Cơ sở, Chi tiết), �
 | Đóng hồ sơ, xóa bản ghi con có xem trước ảnh hưởng | Implemented | |
 | Xem 3D trực tiếp, video walkthrough, ghi chú trên bản vẽ, xuất gói IFC, xem DWG trực tiếp | Target | |
 | Phê duyệt phát hành IFC ba bước (KTS, Chủ nhiệm, PM) so với luồng đã giao | Open decision | Xem FR-018 |
-| Hủy thay cho xóa hồ sơ, bước PM phê duyệt phát hành IFC | Target | Đã trả lời 19/11, chưa triển khai (FR-018); vai trò Chủ trì, Chủ nhiệm, PM và đóng cả bộ hồ sơ đã có (FR-002, FR-016) |
+| Hủy thay cho xóa hồ sơ (bản nháp Hủy có lý do, bản đã trình khách chỉ thay bằng Rev mới) | Target | Đã trả lời 19/11 (câu 7), chưa làm (N-03); xem FR-019 |
 
 ## User Scenarios & Testing
 
@@ -87,7 +87,7 @@ Kinh doanh trình phương án cho khách, Chủ nhiệm ghi ý kiến và quy�
 5. **Given** chưa có TK-M03 đã ký (tệp đã đồng bộ, người ký phía khách, ngày ký), **When** Chốt phương án, **Then** server từ chối.
 6. **Given** chốt một phương án, **Then** các phương án còn lại bị loại. Tài liệu đã trình và lịch sử vẫn giữ.
 7. **Given** phiên bản đã trình, **Then** bị khóa.
-8. **Given** tạo phiên bản mới, **Then** phải chọn lý do trong danh mục (khách, cơ quan nhà nước, lỗi nội bộ, khác) và chỉ khi hồ sơ bị trả lại nội bộ hoặc khách yêu cầu sửa hoặc từ chối.
+8. **Given** tạo phiên bản mới, **Then** phải chọn lý do trong danh mục `drawing_revision_reason` do quản trị viên quản lý (seed 7 lý do: yêu cầu khách hàng, sai kỹ thuật, đồng bộ MEP, điều chỉnh vật liệu, khác, cơ quan nhà nước yêu cầu, lỗi nội bộ) và chỉ khi hồ sơ bị trả lại nội bộ hoặc khách yêu cầu sửa hoặc từ chối.
 
 ---
 
@@ -161,7 +161,7 @@ Trưởng bộ phận Thiết kế đóng hồ sơ không tiếp tục, ghi lý 
 - **FR-001** (Implemented): Hồ sơ thiết kế MUST chỉ tạo bằng thao tác chủ động. Một Dự án MUST có nhiều hồ sơ, đội ngũ và tiến độ riêng cho từng hồ sơ.
 - **FR-002** (Implemented): Mỗi hồ sơ MUST có tối đa một Chủ nhiệm (`DESIGN_MANAGER`). Hồ sơ MAY có nhiều Chủ trì với một Chủ trì chính.
 - **FR-003** (Implemented): Người phụ trách hồ sơ MUST cấp quyền Xem, Tạo, Sửa, Xóa riêng cho từng thành viên. Quyền ghi MUST giữ quyền Xem. Chủ nhiệm và Chủ trì chính MUST luôn đủ quyền. Lịch sử MUST ghi quyền đã lưu tại thời điểm đó.
-- **FR-004** (Implemented): Công việc thiết kế MUST có một người thực hiện nội bộ, một người duyệt độc lập, CC. Công việc thuê ngoài MUST có cả nhà cung cấp và hợp đồng đầu vào cùng dự án.
+- **FR-004** (Implemented): Công việc thiết kế MUST có một người thực hiện nội bộ, một người duyệt độc lập (người thực hiện không tự duyệt, `DetailDesignScheduleService`), CC. Công việc thuê ngoài MUST có cả nhà cung cấp và hợp đồng đầu vào cùng dự án.
 - **FR-005** (Implemented): Công việc thiết kế MUST chọn được mốc WBS của tiến độ tổng đã phát hành, ngày kế hoạch nằm trong ngày của mốc.
 - **FR-006** (Implemented): Giai đoạn Ý tưởng MUST yêu cầu mô hình 3D hoặc phối cảnh thật, tệp thuộc đúng phương án và revision và đã đồng bộ. Phiên bản đã trình MUST bị khóa. Số lần trình nội bộ MUST ghi riêng với số revision.
 - **FR-007** (Implemented): Phiên bản mới R01 trở đi MUST chỉ tạo sau khi bị trả lại nội bộ hoặc khách yêu cầu sửa hay từ chối, và MUST có lý do từ danh mục.
@@ -169,13 +169,16 @@ Trưởng bộ phận Thiết kế đóng hồ sơ không tiếp tục, ghi lý 
 - **FR-009** (Implemented): Thiết kế chi tiết MUST khóa đến khi lần trình Cơ sở gần nhất phủ Kiến trúc, Kết cấu, MEP.
 - **FR-010** (Implemented): Chỉ Chủ nhiệm MUST tạo đợt trình nội bộ và ghi quyết định khách. Người nhận MUST chỉ góp ý. Quyền nhận hồ sơ trình MUST cấu hình được bằng quyền **Nhận hồ sơ trình nội bộ Thiết kế**.
 - **FR-011** (Implemented): Khách đã duyệt MUST cần biên bản đã ký: TK-M03 cho Ý tưởng, BB-02 cho Cơ sở và Chi tiết. Khách yêu cầu sửa và Từ chối MUST có lý do.
-- **FR-012** (Implemented): Ký BB-02 MUST mở đợt thu M-05 tương ứng và gửi thông báo, không tự lập đề nghị thanh toán.
-- **FR-013** (Implemented): Revision MUST có lý do thay đổi, so sánh, đánh dấu bản hiệu lực, thu hồi hoặc khóa bản cũ, và thông báo bộ phận liên quan.
+- **FR-012** (Implemented): Biên bản khách duyệt đã ký (TK-M03 cho Ý tưởng, BB-02 cho Cơ sở và Chi tiết) MUST mở đợt thu gắn giai đoạn đó (M-05), báo người phụ trách hợp đồng và Kế toán phụ trách, và MUST NOT tự lập đề nghị thanh toán (`DesignReviewService`, `DesignAcceptanceMilestoneService`).
+- **FR-013** (Partial): Revision MUST có lý do thay đổi, so sánh, đánh dấu bản hiệu lực, thu hồi hoặc khóa bản cũ, và thông báo bộ phận liên quan. Đã giao: lý do bắt buộc, đánh dấu bản hiệu lực, so sánh siêu dữ liệu hai revision. Khoảng trống: chưa gửi thông báo (mẫu `design.revision.created` đã seed nhưng không service nào gửi), chưa so sánh nội dung tệp.
 - **FR-014** (Implemented): IFC MUST chỉ phát hành khi revision Thiết kế chi tiết mới nhất đã được khách duyệt. Tệp chính MUST khớp bằng chứng. Bản đã phát hành MUST bị khóa. Thi công MUST chỉ dùng IFC đã phát hành.
 - **FR-015** (Implemented): Gửi IFC cho Cung ứng MUST chỉ gồm nhận, xem, xác nhận. Server MUST ghi người và thời điểm xác nhận đầu tiên.
 - **FR-016** (Implemented): Hồ sơ đã đóng MUST chỉ xem, không mở lại. Quyền đóng mặc định cấp cho Trưởng bộ phận Thiết kế (`DEPT_HEAD`) và quản trị viên. Xóa vĩnh viễn bản ghi con MUST theo quy trình xóa vĩnh viễn aggregate (hiến pháp, Hard delete).
 - **FR-017** (Target): Hệ thống SHOULD hỗ trợ xem 3D trực tiếp, video walkthrough, ghi chú trên bản vẽ, xuất gói IFC, xem DWG trực tiếp.
-- **FR-018** (Partial): Họp 03/10/2026 (QĐ-17) đã chốt người nhận trình nội bộ chỉ xem và bình luận, chỉ Chủ nhiệm ghi nhận quyết định khách (đã giao ở FR-010). Góp ý lập trình v2 (19/11/2026): Chủ trì giao và xác nhận Xong từng đầu việc trong bộ môn, Chủ nhiệm chốt phương án và ký BB-02, PM phê duyệt phát hành IFC (câu 6); trưởng và phó phòng Thiết kế không nhận thông báo mặc định của mọi dự án, muốn theo dõi thì tự thêm mình vào đội với vai trò I (Q-07); hồ sơ không bị xóa, chỉ Hủy hoặc Thay bằng Rev mới (câu 7, Q-08). Vẫn mở (**Open decision**): bước PM phê duyệt IFC, vì code phát hành IFC khi revision Chi tiết được khách duyệt và không có bước PM riêng; PRD 8 module (docx cũ) ghi KTS rồi Trưởng phòng Thiết kế rồi PM, Bộ quy trình v2 ghi KTS rồi Chủ nhiệm rồi PM. Chủ sở hữu quyết định: NICON.
+- **FR-018** (Open decision): Bước PM phê duyệt phát hành IFC (câu 6, docs/Nicon/MoMs/2026-11-19/). Code phát hành IFC trong một bước cho người có quyền `design.ifc.release` (mặc định Chủ nhiệm thiết kế, Trưởng bộ phận Thiết kế, PM), không có bước PM riêng sau bước Kiểm tra của Chủ nhiệm. PRD 8 module (bản cũ) ghi KTS, Trưởng phòng Thiết kế, PM; Bộ quy trình lần 2 ghi KTS, Chủ nhiệm, PM. Chủ sở hữu quyết định: NICON.
+- **FR-019** (Target): Hồ sơ thiết kế MUST NOT bị xóa. Bản nháp chưa trình nội bộ thì Hủy kèm lý do (người lập hoặc Chủ nhiệm); bản đã trình khách hoặc đã phát hành IFC chỉ thay bằng Rev mới, bản cũ chuyển Hết hiệu lực và bị thu hồi phía công trường (câu 7, N-03). Đóng cả bộ hồ sơ đã giao ở FR-016.
+- **FR-020** (Open decision): Câu 4 và 6 (19/11) coi đầu việc thiết kế là công việc, người giao xác nhận Xong, không phải bước duyệt. Code giữ người duyệt độc lập cho từng đầu việc (FR-004). Chủ sở hữu quyết định: NICON.
+- Đã chốt và đã giao: người nhận trình nội bộ chỉ xem và bình luận, chỉ Chủ nhiệm ghi nhận quyết định khách (họp 03/10/2026, QĐ-17; FR-010). Trưởng và phó phòng Thiết kế không nhận thông báo mặc định của mọi dự án, muốn theo dõi thì tự thêm mình vào đội với vai trò I (câu 6, Q-07).
 
 ### Key Entities
 

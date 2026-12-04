@@ -25,7 +25,7 @@ Báo cáo dự án (xem và xuất XLSX hoặc PDF), tỷ lệ trúng thầu (m�
 | Loại trừ có duyệt, khiếu nại, khóa kỳ | Implemented | |
 | Cấu hình KPI trong giao diện, dịch nội dung | Implemented | |
 | Nguồn cho 4 chỉ số KPI còn thiếu | Open decision | Q-17 |
-| Mục tiêu từng chỉ số | Open decision | Q-02. Tỷ lệ 70/30 đã chốt (PRD v2 mục 6, câu 4 ngày 19/11); mục tiêu để trống cho NICON nhập |
+| Tỷ lệ 70/30, mục tiêu từng chỉ số | Open decision | PRD v2 mục 6: 70/30 là đề xuất, Ban giám đốc chốt. Mặc định 70, cấu hình được; mục tiêu để trống cho NICON nhập |
 
 ## User Scenarios & Testing
 
@@ -137,15 +137,15 @@ Chỉ quản trị viên và BGĐ cấu hình vị trí, chỉ số, tiêu chí,
 
 ### Functional Requirements
 
-- **FR-001** (Implemented): Báo cáo dự án MUST lấy số liệu theo quyền xem phân hệ nguồn. Nguồn thiếu quyền MUST NOT hiện số. Nguồn chưa có dữ liệu MUST hiện chưa có dữ liệu.
+- **FR-001** (Partial): Báo cáo dự án MUST lấy số liệu theo quyền xem phân hệ nguồn. Nguồn thiếu quyền MUST NOT hiện số. Nguồn chưa có dữ liệu MUST hiện chưa có dữ liệu. Đã giao: lọc theo dự án người xem truy cập được; phần CM chỉ hiện số QS khi có quyền nguồn. Khoảng trống: phần thiết kế, thi công, nghiệm thu, giấy phép và giá trị hợp đồng hiện với mọi người có `reports.projects.view`, chưa ẩn theo quyền phân hệ nguồn.
 - **FR-002** (Implemented): Xuất báo cáo dự án MUST cần quyền xuất riêng, theo định dạng XLSX hoặc PDF, theo bộ lọc và ngôn ngữ giao diện.
 - **FR-003** (Implemented): Điểm KPI tháng MUST gồm phần định lượng và phần quản lý chấm 5 tiêu chí (0 đến 100). Tỷ lệ mặc định 70 và 30 MUST cấu hình được, kể cả riêng từng vị trí (hiến pháp, Principle III).
-- **FR-004** (Implemented): Điểm từng chỉ số MUST là 100 khi đạt mục tiêu, tối thiểu 0, tối đa 120, theo hai công thức cao hơn là tốt và thấp hơn là tốt.
+- **FR-004** (Implemented): Điểm từng chỉ số MUST là 100 khi đạt mục tiêu, sàn và trần theo cài đặt KPI (mặc định 0 và 120), theo hai công thức cao hơn là tốt và thấp hơn là tốt.
 - **FR-005** (Implemented): Trạng thái chỉ số MUST gồm Đã tính, Thiếu dữ liệu nguồn, Chưa có nguồn dữ liệu, Thiếu cấu hình mục tiêu, Dữ liệu nguồn lỗi. Hai trạng thái sau MUST chặn khóa kỳ.
 - **FR-006** (Implemented): Chỉ công việc Đã xác nhận KPI MUST được tính KPI. Hệ thống MUST NOT tính bản nháp hoặc dữ liệu chưa đồng bộ.
 - **FR-007** (Implemented): Mỗi chỉ số MUST liệt kê bản ghi nguồn theo mã, tên và giá trị đóng góp, và MUST tính lại cho cùng kết quả với cùng đầu vào.
-- **FR-008** (Implemented): Không ai MUST tự chấm KPI của mình. Người chấm MUST là Trưởng bộ phận cùng phòng hoặc BGĐ.
-- **FR-009** (Implemented): Khóa kỳ MUST chỉ thành công khi đủ đánh giá quản lý, có ít nhất một chỉ số định lượng có số liệu, không còn khiếu nại mở, không còn đề nghị loại trừ chưa duyệt, không còn chỉ số thiếu mục tiêu hoặc dữ liệu lỗi. Kỳ đã khóa MUST bất biến và MUST NOT mở khóa lại. Ngày khóa mặc định là ngày 5 tháng sau.
+- **FR-008** (Implemented): Không ai MUST tự chấm KPI của mình. Người chấm MUST có quyền `analytics.kpi.review` và là vai trò chấm của vị trí (mặc định Trưởng bộ phận cùng phòng) hoặc Ban giám đốc.
+- **FR-009** (Implemented): Khóa kỳ MUST chỉ thành công khi đủ đánh giá quản lý, có ít nhất một chỉ số định lượng có số liệu (khi bật cài đặt này, mặc định bật), tháng đã kết thúc, điểm đã tính lại sau ngày cuối tháng, sau lần đổi cấu hình và sau loại trừ đã duyệt, lý do khóa từ 3 ký tự, không còn khiếu nại mở, không còn đề nghị loại trừ chưa duyệt, không còn chỉ số thiếu mục tiêu hoặc dữ liệu lỗi. Kỳ đã khóa MUST bất biến và MUST NOT mở khóa lại. Ngày khóa (mặc định ngày 5 tháng sau) là hạn hiển thị, không chặn khóa trễ.
 - **FR-010** (Implemented): Loại trừ MUST dùng lý do từ danh mục `kpi_exclusion_reason` trong Danh mục dùng chung. Người đề nghị và người được chấm MUST NOT duyệt. Duyệt và tính lại MUST cùng thành công hoặc cùng không lưu.
 - **FR-011** (Implemented): Khiếu nại MUST nhận đến hết số ngày cấu hình sau khi tháng kết thúc. Khiếu nại mở MUST chặn khóa kỳ của nhân viên đó.
 - **FR-012** (Implemented): Chỉ quản trị viên và BGĐ MUST cấu hình KPI. Tổng trọng số của một vị trí MUST bằng 100%. Ô số trống MUST bị từ chối.
@@ -153,7 +153,8 @@ Chỉ quản trị viên và BGĐ cấu hình vị trí, chỉ số, tiêu chí,
 - **FR-014** (Implemented): Mọi bước tính, chấm, loại trừ, khiếu nại, khóa MUST ghi nhật ký thao tác.
 - **FR-015** (Partial): KPI MUST có 11 vị trí và 33 chỉ số mặc định. Chỉ số chưa có nguồn MUST hiện Chưa có nguồn dữ liệu và MUST NOT tính vào điểm. 4 chỉ số chưa có nguồn: chi phí thực tế so với ngân sách, giá trị VO được chủ đầu tư duyệt, tuyển dụng đúng hạn, thời gian xử lý yêu cầu hành chính.
 - **FR-016** (Target): Hệ thống SHOULD có bảng tổng hợp cho Ban giám đốc (lead, cơ hội, hợp đồng, dự án, tiến độ thi công, tài chính, cung ứng, phễu lead, cảnh báo tiến độ), S-Curve toàn công ty, bộ lọc lưu sẵn.
-- **FR-017** (Partial): công việc nội bộ không có trọng số KPI riêng và đi vào phần 30% quản lý chấm (câu 4); sơ đồ phòng ban chính thức là mục 2 của Bộ quy trình ISO lần 2, 6 khối, Pháp lý thuộc khối Quản lý dự án (câu 5). Vẫn mở (**Open decision**): mục tiêu từng chỉ số và nguồn số liệu 4 chỉ số còn thiếu (Q-17). Chủ sở hữu quyết định: Ban giám đốc NICON.
+- **FR-017** (Implemented): Phần định lượng của KPI MUST NOT đếm công việc nội bộ; việc nội bộ chỉ vào phần 30% do quản lý chấm (câu 4). Không chỉ số mặc định nào dùng số công việc (`Data/Seeds/kpi/defaults.json`); số liệu `VerifiedWorkTaskCount` chỉ dùng khi quản trị viên tự thêm chỉ số.
+- **FR-018** (Open decision): Tỷ lệ 70/30 (PRD v2 mục 6, đề xuất), mục tiêu từng chỉ số và nguồn số liệu cho 4 chỉ số còn thiếu (Q-17); KPI cho trưởng bộ phận, Chủ nhiệm thiết kế, Thủ kho là đề xuất ở câu 5. Chủ sở hữu quyết định: Ban giám đốc NICON.
 
 ### Key Entities
 
@@ -172,12 +173,12 @@ Chỉ quản trị viên và BGĐ cấu hình vị trí, chỉ số, tiêu chí,
 - **SC-002**: 0 chỉ số có số liệu mà không liệt kê được bản ghi nguồn đóng góp.
 - **SC-003**: Tính lại một kỳ chưa khóa với cùng dữ liệu cho cùng điểm.
 - **SC-004**: 0 điểm KPI do chính người được chấm nhập hoặc duyệt.
-- **SC-005**: Báo cáo dự án không hiện số tiền hay tỷ lệ cho nguồn mà người xem thiếu quyền.
+- **SC-005**: Báo cáo dự án không hiện số tiền hay tỷ lệ cho nguồn mà người xem thiếu quyền (hiện chỉ đạt ở phần CM, xem FR-001).
 
 ## Assumptions
 
 - 11 vị trí KPI là trách nhiệm công việc theo PRD, không phải tên khác của vai trò hệ thống.
-- 70% định lượng, 30% quản lý chấm theo PRD v2 mục 6 và câu 4 ngày 19/11. Hạn khiếu nại 2 ngày và hạn khóa ngày 5 tháng sau là mặc định hệ thống, Ban giám đốc chốt khi ký ban hành (QT-08, QT-11).
+- Mặc định 70% định lượng, 30% quản lý chấm; PRD v2 mục 6 ghi đây là đề xuất, Ban giám đốc chốt. Hạn khiếu nại 2 ngày và hạn khóa ngày 5 tháng sau là mặc định hệ thống, Ban giám đốc chốt khi ký ban hành (QT-08, QT-11).
 - Điểm trần 120 và công thức thấp hơn là tốt là cách tính hiện có của hệ thống.
 
 ## Yêu cầu khách hàng chưa giao (Target)
@@ -186,7 +187,7 @@ Nguồn: PRD v2 mục 6, `Gop_y_lap_trinh_v2` và Bộ quy trình QT-11 trong `d
 
 - Quản lý trực tiếp chấm 30% theo 5 tiêu chí: hoàn thành, tuân thủ quy trình, chính xác, phối hợp, thái độ. Phần 70% định lượng gồm 3 chỉ số theo vị trí.
 - Công việc nội bộ không có trọng số KPI riêng; đi vào phần 30%. Hệ thống hiển thị cho trưởng bộ phận số việc đúng hạn và quá hạn của từng người trong kỳ.
-- Vai trò chưa có chỉ số trong PRD (đề xuất, Ban giám đốc chốt): Trưởng bộ phận 70% là điểm trung bình của phòng, 30% do Ban giám đốc chấm; Chủ nhiệm thiết kế dùng KPI thiết kế trên các dự án phụ trách; Thủ kho theo chênh lệch kiểm kê và phiếu nhập đúng ngày. Ban giám đốc và Quản trị hệ thống không tính KPI tự động (**Open decision**).
+- Vai trò chưa có chỉ số trong PRD (đề xuất, Ban giám đốc chốt): Trưởng bộ phận 70% là điểm trung bình của phòng, 30% do Ban giám đốc chấm; Chủ nhiệm thiết kế dùng KPI thiết kế trên các dự án phụ trách; Thủ kho theo chênh lệch kiểm kê và phiếu nhập đúng ngày. Ban giám đốc và Quản trị hệ thống không tính KPI tự động. Xem FR-018.
 - Chỉ Rev do lỗi nội bộ tính vào KPI thiết kế. Nguyên nhân VO (chủ đầu tư đổi, sai sót thiết kế, sai sót BOQ dự thầu, hiện trường) quyết định KPI của người gây ra. Vật tư xuất kho vượt khối lượng nghiệm thu tính hao hụt vào KPI Chỉ huy trưởng.
 - Dashboard theo vai trò: Ban giám đốc xem dòng tiền, phải thu quá hạn, tiến độ các dự án và cảnh báo đỏ; PM, BCH và cá nhân xem việc, phiếu, mốc của mình (Q-02, **Target**).
 - Khóa kỳ ngày 5 hằng tháng, khiếu nại trong 2 ngày: là mức đề xuất, Ban giám đốc chốt khi ký ban hành (QT-08, QT-11).
@@ -196,10 +197,10 @@ Nguồn: PRD v2 mục 6, `Gop_y_lap_trinh_v2` và Bộ quy trình QT-11 trong `d
 Nguồn: `docs/Nicon_BreakTask_v1.xlsx` (sheet "Yêu cầu mới 2005", dòng 91 đến 97), PRD 8 module và `Kế hoạch Kinh Doanh Nicon Group.jpg`; code đã đối chiếu ngày 04/12/2026.
 
 - **Partial**: Xuất KPI hiện là tệp CSV cho một nhân viên và một kỳ (`KpiController.Export`, quyền `analytics.kpi:export`, có ghi nhật ký `kpi.export`). Khách yêu cầu xuất tức thì ra Google Sheets hoặc PDF, cho cá nhân và toàn công ty, theo thời điểm bất kỳ, tự lưu vào thư mục quản trị trên Drive (**Target**).
-- **Partial**: Màn KPI có drill-down lý do tăng giảm điểm và lọc theo phòng ban, vị trí, tháng (dòng 94); mức đầy đủ chưa kiểm chứng.
-- Bảng chỉ số 11 vị trí trong PRD 8 module (docx cũ, trọng số 40/30/30, riêng Kinh doanh 40/40/20) là bản trước PRD v2 mục 6; trọng số 70/30 và 5 tiêu chí quản lý theo PRD v2. Khi hai bản lệch, PRD v2 thắng (Principle I).
+- **Partial**: Màn KPI có bằng chứng từng chỉ số và lọc theo năm, tháng, nhân viên (dòng 94). Chưa lọc theo phòng ban và vị trí.
+- Trọng số chỉ số 40/30/30 (riêng Kinh doanh 40/40/20) của PRD 8 module giữ nguyên trong PRD v2 mục 6 và nằm trong phần định lượng. PRD v2 thêm tỷ lệ 70/30 (đề xuất) và 5 tiêu chí quản lý.
 - Mục tiêu kinh doanh ghi ở `Kế hoạch Kinh Doanh Nicon Group.jpg` (không ghi ngày): doanh thu 300 tỷ, lợi nhuận gộp 18%, lợi nhuận ròng 12%; kiểm soát an toàn, dòng tiền, công nợ, pháp lý. Đây là bối cảnh, không phải quy tắc hệ thống; ngưỡng biên lợi nhuận cổng 2 do Ban giám đốc chốt.
-- Vai trò `HR` có quyền KPI mặc định chưa đủ theo BreakTask dòng 96; user guide mục 4.2 ghi `HR` dùng tuyển dụng, khóa và xuất KPI.
+- HR và Trưởng bộ phận Hành chính nhân sự có quyền xem toàn bộ, xuất và khóa kỳ KPI theo seed (BreakTask dòng 96).
 
 ## Liên kết
 

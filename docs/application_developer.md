@@ -2812,7 +2812,7 @@ trong API.
    thi công, kế hoạch HSE theo checklist ISO khi NICON duyệt.
 3. BCH nộp bằng chứng hiện trường từ mobile. Dữ liệu nháp/offline không phải bằng chứng
    đã duyệt, không kích hoạt Cung ứng, thanh toán hay KPI.
-4. Yêu cầu nguồn lực vượt mức hoặc ngoài kế hoạch cần CM cấp 2 duyệt độc lập trước khi
+4. Mọi yêu cầu nguồn lực cần CM duyệt độc lập trước khi
    sang Cung ứng; từ chối không đổi cam kết BOQ.
 5. QS Upstream và Downstream tách hướng và liên kết hợp đồng. Khối lượng đã duyệt bất
    biến; sửa bằng phiên bản thay thế hoặc bút toán hoàn có lịch sử.
