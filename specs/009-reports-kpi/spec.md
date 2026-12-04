@@ -25,7 +25,7 @@ Báo cáo dự án (xem và xuất XLSX hoặc PDF), tỷ lệ trúng thầu (m�
 | Loại trừ có duyệt, khiếu nại, khóa kỳ | Implemented | |
 | Cấu hình KPI trong giao diện, dịch nội dung | Implemented | |
 | Nguồn cho 4 chỉ số KPI còn thiếu | Open decision | Q-17 |
-| Mục tiêu từng chỉ số, tỷ lệ 70/30 | Open decision | Q-02. Mặc định hiện là 70/30, mục tiêu để trống cho NICON nhập |
+| Mục tiêu từng chỉ số | Open decision | Q-02. Tỷ lệ 70/30 đã chốt (PRD v2 mục 6, câu 4 ngày 19/11); mục tiêu để trống cho NICON nhập |
 
 ## User Scenarios & Testing
 
@@ -153,7 +153,7 @@ Chỉ quản trị viên và BGĐ cấu hình vị trí, chỉ số, tiêu chí,
 - **FR-014** (Implemented): Mọi bước tính, chấm, loại trừ, khiếu nại, khóa MUST ghi nhật ký thao tác.
 - **FR-015** (Partial): KPI MUST có 11 vị trí và 33 chỉ số mặc định. Chỉ số chưa có nguồn MUST hiện Chưa có nguồn dữ liệu và MUST NOT tính vào điểm. 4 chỉ số chưa có nguồn: chi phí thực tế so với ngân sách, giá trị VO được chủ đầu tư duyệt, tuyển dụng đúng hạn, thời gian xử lý yêu cầu hành chính.
 - **FR-016** (Target): Hệ thống SHOULD có bảng tổng hợp cho Ban giám đốc (lead, cơ hội, hợp đồng, dự án, tiến độ thi công, tài chính, cung ứng, phễu lead, cảnh báo tiến độ), S-Curve toàn công ty, bộ lọc lưu sẵn.
-- **FR-017** (Partial): công việc nội bộ không có trọng số KPI riêng và đi vào phần 30% quản lý chấm (câu 4); sơ đồ phòng ban chính thức là mục 2 của Bộ quy trình ISO lần 2, 6 khối, Pháp lý thuộc khối Quản lý dự án (câu 5). Vẫn mở (**Open decision**): mục tiêu từng chỉ số, tỷ lệ 70/30 chính thức và nguồn số liệu 4 chỉ số còn thiếu (Q-17). Chủ sở hữu quyết định: Ban giám đốc NICON.
+- **FR-017** (Partial): công việc nội bộ không có trọng số KPI riêng và đi vào phần 30% quản lý chấm (câu 4); sơ đồ phòng ban chính thức là mục 2 của Bộ quy trình ISO lần 2, 6 khối, Pháp lý thuộc khối Quản lý dự án (câu 5). Vẫn mở (**Open decision**): mục tiêu từng chỉ số và nguồn số liệu 4 chỉ số còn thiếu (Q-17). Chủ sở hữu quyết định: Ban giám đốc NICON.
 
 ### Key Entities
 
@@ -177,7 +177,7 @@ Chỉ quản trị viên và BGĐ cấu hình vị trí, chỉ số, tiêu chí,
 ## Assumptions
 
 - 11 vị trí KPI là trách nhiệm công việc theo PRD, không phải tên khác của vai trò hệ thống.
-- Mặc định 70% định lượng, 30% quản lý chấm, hạn khiếu nại 2 ngày, hạn khóa ngày 5 tháng sau. Đây là mặc định hệ thống, NICON chưa chốt (Q-02).
+- 70% định lượng, 30% quản lý chấm theo PRD v2 mục 6 và câu 4 ngày 19/11. Hạn khiếu nại 2 ngày và hạn khóa ngày 5 tháng sau là mặc định hệ thống, Ban giám đốc chốt khi ký ban hành (QT-08, QT-11).
 - Điểm trần 120 và công thức thấp hơn là tốt là cách tính hiện có của hệ thống.
 
 ## Yêu cầu khách hàng chưa giao (Target)

@@ -29,7 +29,7 @@ Hồ sơ thiết kế qua ba giai đoạn (Ý tưởng, Cơ sở, Chi tiết), �
 | Đóng hồ sơ, xóa bản ghi con có xem trước ảnh hưởng | Implemented | |
 | Xem 3D trực tiếp, video walkthrough, ghi chú trên bản vẽ, xuất gói IFC, xem DWG trực tiếp | Target | |
 | Phê duyệt phát hành IFC ba bước (KTS, Chủ nhiệm, PM) so với luồng đã giao | Open decision | Xem FR-018 |
-| Vai trò Chủ trì, Chủ nhiệm, PM và quy tắc hủy hồ sơ | Target | Đã trả lời 19/11, chưa triển khai (FR-018) |
+| Hủy thay cho xóa hồ sơ, bước PM phê duyệt phát hành IFC | Target | Đã trả lời 19/11, chưa triển khai (FR-018); vai trò Chủ trì, Chủ nhiệm, PM và đóng cả bộ hồ sơ đã có (FR-002, FR-016) |
 
 ## User Scenarios & Testing
 
@@ -205,8 +205,7 @@ Trưởng bộ phận Thiết kế đóng hồ sơ không tiếp tục, ghi lý 
 Nguồn: `Gop_y_lap_trinh_v2` câu 6 và 7, QT-04 trong `docs/Nicon/MoMs/2026-11-19/`.
 
 - **Open decision**: Khách yêu cầu phát hành IFC qua ba bước: KTS lập, Chủ nhiệm thiết kế kiểm tra, PM phê duyệt. Đối chiếu với luồng đã giao ở spec này; nếu khác, ghi chênh lệch và hỏi chủ sản phẩm trước khi đổi.
-- **Target**: Không xóa hồ sơ thiết kế. Bản nháp chưa trình thì Hủy kèm lý do; đã trình khách hoặc phát hành IFC thì chỉ thay bằng Rev mới và bản cũ chuyển "Hết hiệu lực". Đóng cả bộ hồ sơ do Trưởng phòng Thiết kế (việc N-03).
-- **Target**: Mỗi Rev ghi lý do (chủ đầu tư, cơ quan nhà nước, lỗi nội bộ); chỉ lỗi nội bộ tính vào KPI. Ký BB-02 mở mốc thu tiền thiết kế.
+- **Target**: Không xóa hồ sơ thiết kế. Bản nháp chưa trình thì Hủy kèm lý do; đã trình khách hoặc phát hành IFC thì chỉ thay bằng Rev mới và bản cũ chuyển "Hết hiệu lực". Đóng cả bộ hồ sơ đã có (FR-016); phần còn thiếu là bỏ xóa cứng (việc N-03).
 - Họp 03/10/2026: "Dự án thiết kế" đổi tên "Hồ sơ thiết kế"; Phòng Thiết kế không tạo dự án; Chủ nhiệm thiết kế là Design Manager, cao hơn Design Lead.
 
 ## Khoảng trống so với bảng BreakTask
