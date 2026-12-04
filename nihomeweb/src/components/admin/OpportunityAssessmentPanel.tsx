@@ -136,8 +136,10 @@ export function OpportunityAssessmentPanel({
     setForm(next);
     setDirty(true);
   };
-  const setRisk = (group: AssessmentRiskGroup, patch: Partial<Form["risks"][AssessmentRiskGroup]>) =>
-    edit({ ...form, risks: { ...form.risks, [group]: { ...form.risks[group], ...patch } } });
+  const setRisk = (
+    group: AssessmentRiskGroup,
+    patch: Partial<Form["risks"][AssessmentRiskGroup]>,
+  ) => edit({ ...form, risks: { ...form.risks, [group]: { ...form.risks[group], ...patch } } });
 
   const run = async (
     action: () => Promise<{ data: OpportunityAssessment }>,
@@ -238,17 +240,16 @@ export function OpportunityAssessmentPanel({
               {t("opportunities.assessment.field.contact")}
             </dt>
             <dd>
-              {[data.contactName, data.contactPhone, data.contactEmail].filter(Boolean).join(" · ") ||
-                "-"}
+              {[data.contactName, data.contactPhone, data.contactEmail]
+                .filter(Boolean)
+                .join(" · ") || "-"}
             </dd>
           </div>
           <div>
             <dt className="text-xs text-muted-foreground">
               {t("opportunities.assessment.field.site")}
             </dt>
-            <dd>
-              {[data.projectCode, data.siteAddress].filter(Boolean).join(" · ") || "-"}
-            </dd>
+            <dd>{[data.projectCode, data.siteAddress].filter(Boolean).join(" · ") || "-"}</dd>
           </div>
           <div>
             <dt className="text-xs text-muted-foreground">
@@ -465,7 +466,11 @@ export function OpportunityAssessmentPanel({
                 );
               }}
             >
-              {t(onLastStep ? "opportunities.assessment.goAhead" : "opportunities.assessment.approve")}
+              {t(
+                onLastStep
+                  ? "opportunities.assessment.goAhead"
+                  : "opportunities.assessment.approve",
+              )}
             </Button>
             <Button
               size="sm"
@@ -587,7 +592,11 @@ export function OpportunityAssessmentPanel({
         <DialogContent>
           <DialogHeader>
             <DialogTitle>
-              {t(dialog === "stop" ? "opportunities.assessment.stop" : "opportunities.assessment.return")}
+              {t(
+                dialog === "stop"
+                  ? "opportunities.assessment.stop"
+                  : "opportunities.assessment.return",
+              )}
             </DialogTitle>
             <DialogDescription>
               {t(
@@ -616,7 +625,11 @@ export function OpportunityAssessmentPanel({
           )}
           <FieldScope>
             <Label>
-              {t(dialog === "stop" ? "opportunities.field.lostNote" : "opportunities.assessment.reason")}
+              {t(
+                dialog === "stop"
+                  ? "opportunities.field.lostNote"
+                  : "opportunities.assessment.reason",
+              )}
             </Label>
             <Textarea
               rows={3}
@@ -656,7 +669,11 @@ export function OpportunityAssessmentPanel({
                 )
               }
             >
-              {t(dialog === "stop" ? "opportunities.assessment.stop" : "opportunities.assessment.return")}
+              {t(
+                dialog === "stop"
+                  ? "opportunities.assessment.stop"
+                  : "opportunities.assessment.return",
+              )}
             </Button>
           </DialogFooter>
         </DialogContent>

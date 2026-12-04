@@ -848,6 +848,8 @@ public class OpportunitiesControllerTests : IntegrationTestBase
     {
         await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var eligibleId = await CreateOpportunityAsync();
+        await PassGate1Async(eligibleId);
+        var ungatedId = await CreateOpportunityAsync();
         var lostId = await CreateOpportunityAsync();
         var wonId = await CreateOpportunityAsync();
 
@@ -873,6 +875,7 @@ public class OpportunitiesControllerTests : IntegrationTestBase
         var items = (await ReadJsonAsync(response)).GetProperty("items").EnumerateArray().ToList();
 
         items.Any(item => item.GetProperty("id").GetInt32() == eligibleId).Should().BeTrue();
+        items.Any(item => item.GetProperty("id").GetInt32() == ungatedId).Should().BeFalse();
         items.Any(item => item.GetProperty("id").GetInt32() == lostId).Should().BeFalse();
         items.Any(item => item.GetProperty("id").GetInt32() == wonId).Should().BeFalse();
     }

@@ -13,10 +13,7 @@ export const OPPORTUNITY_STAGES: OpportunityStage[] = [
 ];
 
 export type OpportunityExpectedContract =
-  | "Design"
-  | "DesignAndBuildSeparate"
-  | "DesignBuildQuoted"
-  | "DesignBuildTender";
+  "Design" | "DesignAndBuildSeparate" | "DesignBuildQuoted" | "DesignBuildTender";
 
 export const OPPORTUNITY_EXPECTED_CONTRACTS: OpportunityExpectedContract[] = [
   "Design",

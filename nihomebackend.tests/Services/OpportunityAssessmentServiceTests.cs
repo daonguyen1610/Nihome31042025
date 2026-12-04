@@ -62,7 +62,11 @@ public class OpportunityAssessmentServiceTests : IDisposable
         });
         _db.MasterDataOptions.Add(new MasterDataOption
         {
-            Category = "opportunity_lost_reason", Code = "price", Name = "price", SortOrder = 1, IsActive = true,
+            Category = "opportunity_lost_reason",
+            Code = "price",
+            Name = "price",
+            SortOrder = 1,
+            IsActive = true,
         });
         _db.SaveChanges();
         var project = new OperationalProject
@@ -211,7 +215,9 @@ public class OpportunityAssessmentServiceTests : IDisposable
         var sent = await SaveAndSubmitAsync();
         var stop = new OpportunityAssessmentDecisionRequest
         {
-            RowVersion = sent!.RowVersion, LostReasonCode = "price", Note = "Khach chon don vi re hon",
+            RowVersion = sent!.RowVersion,
+            LostReasonCode = "price",
+            Note = "Khach chon don vi re hon",
         };
 
         Assert.Equal("OPPORTUNITY_ASSESSMENT_STOP_NOT_LAST", await CodeOf(() =>
