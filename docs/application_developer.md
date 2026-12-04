@@ -2747,6 +2747,13 @@ CM, yêu cầu nguồn lực có loại, template và hồ sơ QA/QC, QS batch c
   checklist hợp lệ và Project Document đang hoạt động cùng dự án; mỗi tài liệu giữ phân
   loại rõ ràng. QS kiểm hướng hợp đồng, ngày, tổng dòng, tham chiếu mốc/phụ lục/BOQ duyệt
   và chuỗi thay thế/hoàn. Bản đã trình bất biến, chỉ sửa qua vòng review/điều chỉnh.
+- `QaQcTemplateSeeder` nạp `Data/Seeds/qaqc/iso-templates.json` ở mọi môi trường (gọi từ
+  `DbSeeder` sau `KpiCatalogSeeder`): 19 mẫu BB-07 mã `BB07-I010-01` đến `19`, phiên bản 1, đã
+  phát hành. Chỉ thêm mẫu khi chưa có dòng nào cùng mã ở bất kỳ phiên bản nào, nên khởi động lại
+  không nhân đôi và không đổi mẫu hay phiên bản Phòng CM đã tạo (phiên bản mới là `MAX(Version)+1`
+  theo mã). Hạng mục chép từ biểu mẫu TC-M28, không có `acceptanceCriteria`; `SchemaJson` ghi
+  `sourceForm`. JSON do script một lần đổi font VNI sang Unicode; sửa nội dung seed thì không
+  cập nhật mẫu đã nạp.
 - Tài liệu là bằng chứng QA/QC hoặc QS (kể cả nháp) không xoá được; tạo/sửa hồ sơ ghim
   row version của tài liệu nên lệnh xoá chạy đua sẽ lỗi concurrency.
 - Người tạo MR, hồ sơ QA/QC, QS batch, HSE hoặc VO không được tự duyệt. Với HSE, cả người
