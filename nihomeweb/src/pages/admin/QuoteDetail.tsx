@@ -1612,7 +1612,9 @@ const AdminQuoteDetail = () => {
                 data-testid="quote-expected-margin"
               >
                 <span>{t("quotes.field.expectedMargin")}</span>
-                <span>{marginPercent === null ? t("quotes.margin.none") : formatMargin(marginPercent)}</span>
+                <span>
+                  {marginPercent === null ? t("quotes.margin.none") : formatMargin(marginPercent)}
+                </span>
               </div>
               <div className="my-2 border-t" />
               <div className="flex items-center justify-between">
@@ -2314,9 +2316,7 @@ const QuoteVersionDetails = ({
           {t("quotes.field.expectedCost")}
         </dt>
         <dd className="font-medium">
-          {version.expectedCost == null
-            ? "—"
-            : formatMoney(version.expectedCost, version.currency)}
+          {version.expectedCost == null ? "—" : formatMoney(version.expectedCost, version.currency)}
         </dd>
       </div>
       <div>
