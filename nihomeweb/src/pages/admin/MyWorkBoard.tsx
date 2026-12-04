@@ -1,6 +1,6 @@
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 import { Link } from "react-router-dom";
-import { MoveHorizontal } from "lucide-react";
+import { AlertCircle, Loader2, MoveHorizontal } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -12,36 +12,10 @@ import { useI18n } from "@/lib/i18n";
 import { formatDate } from "@/lib/displaySettings";
 import { extractApiError } from "@/lib/apiError";
 import { cn } from "@/lib/utils";
+import { statusToneClass } from "./construction/constructionStatus";
 import { newIdempotencyKey } from "@/lib/api";
 import { operationalProjectsApi } from "@/services/admin/operationalProjectsApi";
 import type { MyWorkItem } from "@/services/admin/myWorkApi";
-
-const PILL_TONES = {
-  neutral: "bg-muted text-muted-foreground",
-  info: "bg-info-soft text-info-strong",
-  warning: "bg-warning-soft text-warning-strong",
-  danger: "bg-danger-soft text-danger-strong",
-} as const;
-
-/** The shared status pill: a tone from DESIGN.md and always a written label. */
-export function WorkPill({
-  tone,
-  children,
-}: {
-  tone: keyof typeof PILL_TONES;
-  children: ReactNode;
-}) {
-  return (
-    <span
-      className={cn(
-        "inline-flex shrink-0 items-center whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-medium",
-        PILL_TONES[tone],
-      )}
-    >
-      {children}
-    </span>
-  );
-}
 
 const COLUMNS = ["todo", "doing", "review", "done"] as const;
 type Column = (typeof COLUMNS)[number];
@@ -94,9 +68,12 @@ function sendMove(item: MyWorkItem, target: Column) {
 
 export default function MyWorkBoard({
   items,
+  loading,
   onChanged,
 }: {
   items: MyWorkItem[];
+  /** The period is reloading: the cards may belong to the previous one, so nothing moves. */
+  loading: boolean;
   /** Called after a move, and after a refused one so the cards show the current state. */
   onChanged: () => void;
 }) {
@@ -106,9 +83,10 @@ export default function MyWorkBoard({
   const [moved, setMoved] = useState<string | null>(null);
   const [dragged, setDragged] = useState<MyWorkItem | null>(null);
   const columnName = (column: Column) => t(`myWork.board.column.${column}`);
+  const locked = busy || loading;
 
   const move = async (item: MyWorkItem, target: Column) => {
-    if (busy || !targetsOf(item).includes(target)) return;
+    if (locked || !targetsOf(item).includes(target)) return;
     setBusy(true);
     setError(null);
     setMoved(null);
@@ -127,14 +105,27 @@ export default function MyWorkBoard({
     <div className="space-y-3">
       <p className="max-w-[75ch] text-sm text-muted-foreground">{t("myWork.board.hint")}</p>
       {error && (
-        <p role="alert" className="rounded-lg bg-danger-soft px-4 py-3 text-sm text-danger-strong">
+        <p
+          role="alert"
+          className="flex items-start gap-2 rounded-lg bg-danger-soft px-4 py-3 text-sm text-danger-strong"
+        >
+          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
           {error}
+        </p>
+      )}
+      {loading && (
+        <p className="flex items-center gap-2 text-sm text-muted-foreground">
+          <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+          {t("myWork.loading")}
         </p>
       )}
       <p role="status" className={cn("text-sm text-success-strong", !moved && "sr-only")}>
         {moved}
       </p>
-      <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+      <div
+        aria-busy={loading}
+        className={cn("grid gap-3 md:grid-cols-2 xl:grid-cols-4", loading && "opacity-60")}
+      >
         {COLUMNS.map((column) => {
           const cards = items.filter((item) => columnOf(item) === column);
           return (
@@ -169,12 +160,12 @@ export default function MyWorkBoard({
                     <li
                       key={`${item.source}-${item.id}`}
                       data-testid={`board-card-${item.source}-${item.id}`}
-                      draggable={targets.length > 0 && !busy}
+                      draggable={targets.length > 0 && !locked}
                       onDragStart={() => setDragged(item)}
                       onDragEnd={() => setDragged(null)}
                       className={cn(
                         "space-y-2 rounded-md border bg-card p-3 text-sm",
-                        targets.length > 0 && !busy && "cursor-grab active:cursor-grabbing",
+                        targets.length > 0 && !locked && "cursor-grab active:cursor-grabbing",
                       )}
                     >
                       <div className="flex items-start justify-between gap-2">
@@ -192,7 +183,7 @@ export default function MyWorkBoard({
                                 variant="ghost"
                                 size="icon"
                                 className="h-8 w-8 shrink-0"
-                                disabled={busy}
+                                disabled={locked}
                                 aria-label={t("myWork.board.moveFor", {
                                   code: item.code,
                                   title: item.title,
@@ -234,9 +225,9 @@ export default function MyWorkBoard({
                             </span>
                           )}
                           {item.isOverdue && (
-                            <WorkPill tone="warning">
+                            <span className={statusToneClass("warning")}>
                               {t("myWork.overdueDays", { days: item.overdueDays ?? 0 })}
-                            </WorkPill>
+                            </span>
                           )}
                         </div>
                       )}
