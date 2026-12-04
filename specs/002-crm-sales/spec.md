@@ -28,7 +28,7 @@
 | Xem xét hợp đồng bán ra trước khi ký (Pháp chế và Kế toán, TBP Kinh doanh, BGĐ) | Implemented | Quyết định 02/12/2026 |
 | Bước duyệt hợp đồng mua vào theo hạn mức (TBP Cung ứng, PM hoặc BGĐ) | Target | Việc N-06 |
 | Tiến độ tổng dự án: phiên bản, duyệt, nhập MS Project XML và Excel | Implemented | Mô tả ở `001-projects` |
-| Mẫu checklist theo loại hợp đồng | Open decision | Q-09 |
+| Mẫu checklist theo loại hợp đồng | Open decision | Cơ chế đã trả lời 19/11; nội dung mẫu do Pháp lý lập |
 
 ## User Scenarios & Testing
 
@@ -201,7 +201,7 @@ Kinh doanh ghi khảo sát gắn Cơ hội và Dự án, kèm ảnh, video, đi�
 - **FR-022** (Implemented): Hợp đồng tiếp nối MUST chỉ từ hợp đồng đầu ra có ngày ký ở Đã ký tới Đã thanh lý, lý do 1 đến 2.000 ký tự, không chép dữ liệu giao dịch của hợp đồng cũ.
 - **FR-023** (Implemented): Xuất Excel Sổ hợp đồng MUST gồm mọi dòng khớp bộ lọc trên mọi trang, ngày dd/mm/yyyy, bốn cột thông tin công trình theo quyền xem Dự án.
 - **FR-024** (Target): Hợp đồng mua vào MUST có bước duyệt theo hạn mức (TBP Cung ứng, rồi PM hoặc BGĐ). Hiện hợp đồng mua vào ký được từ Bản nháp.
-- **FR-025** (Open decision): Mẫu checklist theo loại hợp đồng và công trình (Q-09), quy ước mã dự án (Q-05). Chủ sở hữu quyết định: NICON.
+- **FR-025** (Partial, đã có trả lời Góp ý lập trình v2 (19/11/2026)): mã dự án `PJ-yyyy-nnnn` (Q-05); danh mục giấy phép chung cộng mẫu checklist theo loại công trình và quy mô, do bộ phận Pháp lý lập (Q-09, câu 8). Vẫn mở (**Open decision**): nội dung các mẫu checklist. Chủ sở hữu quyết định: Pháp lý và NICON.
 
 ### Key Entities
 

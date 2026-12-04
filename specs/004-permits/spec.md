@@ -21,7 +21,7 @@ Kích hoạt pháp lý khi hợp đồng đầu ra chuyển sang Đang thực hi
 | Mẫu checklist: soạn 4 ngôn ngữ, duyệt độc lập, xuất bản, phiên bản | Implemented | |
 | Theo dõi giấy phép, cảnh báo hạn, lịch sử | Implemented | |
 | Liên kết giấy phép với công việc nội bộ và duyệt độc lập | Implemented | |
-| Mẫu checklist theo loại và quy mô công trình được NICON duyệt, tự chọn mẫu | Open decision | Q-09. Mẫu hiện có trong môi trường phát triển vẫn là Nháp |
+| Mẫu checklist theo loại và quy mô công trình được NICON duyệt, tự chọn mẫu | Open decision | Cơ chế đã trả lời 19/11; nội dung mẫu do Pháp lý lập. Mẫu hiện có trong môi trường phát triển vẫn là Nháp |
 | Mục bắt buộc của checklist là điều kiện cho mọi giai đoạn thi công | Target | Hiện chỉ gate khởi công theo `005-construction` |
 
 ## User Scenarios & Testing
@@ -104,7 +104,7 @@ Người thực hiện cập nhật trạng thái giấy phép với cơ quan, n
 - **FR-009** (Implemented): Bảng giấy phép MUST hiển thị việc cần làm tiếp theo theo trạng thái (gia hạn, bổ sung hồ sơ, nộp, chờ thẩm định, còn hiệu lực đến ngày).
 - **FR-010** (Implemented): Loại giấy phép MUST gồm GPXD, PCCC, cấp điện, cấp nước, vỉa hè, môi trường, an toàn, hoàn công và các loại cấu hình thêm. Danh mục loại MUST đọc từ dữ liệu chuẩn (hiến pháp, Principle III).
 - **FR-011** (Target): Mục bắt buộc của checklist SHOULD là điều kiện của mọi giai đoạn thi công, không chỉ gate khởi công.
-- **FR-012** (Open decision): Danh mục giấy phép theo loại và quy mô công trình (Q-09), ranh giới Pháp lý và Cung ứng là phòng riêng (Q-04). Chủ sở hữu quyết định: NICON.
+- **FR-012** (Partial, đã có trả lời Góp ý lập trình v2 (19/11/2026)): danh mục giấy phép chung và mẫu checklist theo loại, quy mô công trình; khi dự án vào giai đoạn 4 Pháp lý chọn mẫu, hệ thống sinh checklist, Pháp lý thêm hoặc bớt hạng mục có ghi lý do (Q-09, câu 8). Pháp lý thuộc khối Quản lý dự án và Kỹ thuật thi công (Q-04). Vẫn mở (**Open decision**): nội dung danh mục và các mẫu, do Pháp lý lập. Chủ sở hữu quyết định: Pháp lý.
 
 ### Key Entities
 

@@ -205,7 +205,7 @@ Khách truy cập xem website, nộp hồ sơ tuyển dụng, gửi liên hệ. 
 - **FR-017** (Partial): Nhật ký thao tác MUST xem được và lọc được. Việc ghi mọi lượt tải tệp chưa có.
 - **FR-018** (Partial): Dữ liệu chuẩn MUST gồm các danh mục đang dùng (trạng thái, nguồn lead, `lead_segment`, `business_sector`, loại hợp đồng, loại vật tư, mẫu checklist, `kpi_exclusion_reason`). Chưa phủ mọi danh mục.
 - **FR-019** (Target): Hệ thống SHOULD có trình dựng luồng duyệt kéo thả, ma trận duyệt thống nhất, tìm kiếm toàn hệ thống, bộ lọc lưu sẵn, mẫu theo dự án.
-- **FR-020** (Open decision): quy ước mã dự án (Q-05), phòng riêng của Cung ứng và Pháp lý (Q-04), ủy quyền phát hành điện tử, thu hồi phiên bản cũ, thời hạn lưu, thẩm quyền hủy hồ sơ (mục 18). Chủ sở hữu quyết định: NICON.
+- **FR-020** (Partial, đã có trả lời Góp ý lập trình v2 (19/11/2026)): quy ước mã dự án `PJ-yyyy-nnnn` (Q-05, khớp mã hiện có trong code); Cung ứng là phòng riêng, Pháp lý thuộc khối Quản lý dự án và Kỹ thuật thi công (Q-04, câu 5). Vẫn mở (**Open decision**): ủy quyền phát hành điện tử, thu hồi phiên bản cũ, thời hạn lưu, thẩm quyền hủy hồ sơ (mục 18). Chủ sở hữu quyết định: Ban giám đốc NICON.
 
 ### Key Entities
 
@@ -244,6 +244,17 @@ Nguồn: `Gop_y_lap_trinh_v2` giai đoạn 1 trong `docs/Nicon/MoMs/2026-11-19/`
 - **Target**: Danh mục 35 biểu mẫu có mã, phiên bản, ngày hiệu lực, xuất PDF hoặc Word có mã biểu mẫu và mã PJ ở chân trang (M-14, M-15).
 - **Target**: Người dùng nghiệp vụ không thấy menu website; dashboard điều hành tách khỏi số liệu website (N-13).
 - Chờ Ban giám đốc chốt: hạn mức A, B, C; tỷ lệ KPI; ngưỡng biên lợi nhuận cổng 2; giờ nhắc báo cáo; ngày khóa KPI.
+
+## Yêu cầu khách hàng chưa giao: nhân sự và kiểm soát tài liệu (Target)
+
+Nguồn: `Bo_quy_trinh_quan_ly_cong_viec_NICON` (QT-11, QT-12, mục 8) trong `docs/Nicon/MoMs/2026-11-19/`.
+
+- Làm rõ phạm vi FR-016: "Tuyển dụng" đã giao là website công khai (vị trí, hồ sơ ứng tuyển). Quy trình nhân sự nội bộ chưa giao.
+- **Target**: Phiếu nhân sự PH-14 cho đề nghị tuyển dụng (Ban giám đốc duyệt), nghỉ phép (Trưởng bộ phận duyệt, người duyệt tạo ủy quyền khi nghỉ), nghỉ việc (bàn giao việc đang mở sang người khác, khóa tài khoản và quyền Drive). Hành chính nhân sự kiểm tra.
+- **Target**: Kỷ luật theo biên bản BB-13 (QT-11 bước 6); tạo tài khoản và vai trò sau hợp đồng lao động (QT-11 bước 2).
+- **Target**: Kiểm soát tài liệu ISO (QT-12): bản hiệu lực chỉ nằm ở thư viện quy trình trên hệ thống; mỗi tài liệu có mã, lần ban hành, ngày hiệu lực; yêu cầu sửa gửi trên hệ thống, Thư ký ISO soạn, Đại diện lãnh đạo xem xét, Giám đốc phê duyệt; phiên bản cũ tự chuyển Hết hiệu lực. Code hiện có thư viện quy trình tĩnh (ảnh và tệp theo nhóm), chưa có vòng đời này.
+- **Target**: Ủy quyền khi vắng từ 1 ngày làm việc: người nhận cùng cấp hoặc cấp phó trực tiếp, duyệt thay ghi rõ trong lịch sử. Code đã có ủy quyền duyệt (`ApprovalDelegation`); đối chiếu quy tắc "cùng cấp hoặc cấp phó" là việc còn lại.
+- Ban giám đốc cử Đại diện lãnh đạo về chất lượng và Thư ký ISO bằng quyết định; hai vai trò này phụ trách QT-12.
 
 ## Liên kết
 

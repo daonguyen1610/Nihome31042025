@@ -196,7 +196,7 @@ Người quản lý dự án lập tiến độ tổng dạng WBS các mốc có
 - **FR-018** (Implemented): Báo cáo ngày MUST bắt buộc kế hoạch ngày mai, chỉ cho ngày hôm nay, và MUST NOT đổi tiến độ công việc. Quyền nhận xét MUST là quyền riêng, mặc định cấp cho Sales Manager, Design Manager, Design Lead, PM, Head of Procurement.
 - **FR-019** (Implemented): Tiến độ tổng dự án MUST theo phiên bản, duyệt rồi phát hành, không ghi đè bản đã phát hành. Công việc phòng ban, tiến độ thiết kế, công việc thi công, đề xuất nguồn lực, QA/QC và đợt QS MUST chọn mốc WBS đã phát hành, ngày kế hoạch nằm trong ngày của mốc. Mã WBS MUST bắt buộc, tối đa 80 ký tự, không trùng trong phiên bản.
 - **FR-020** (Target): Chờ tôi duyệt MUST mở rộng cho biên bản nghiệm thu, nhật ký công trường, giấy phép, đề nghị thanh toán, hồ sơ hoàn công, bản vẽ thi công.
-- **FR-021** (Open decision): Q-11 (phạm vi nhập MS Project: lịch, baseline, phân cấp), Q-01 (nhóm công việc trước hợp đồng giữ ở Dự án hay chuyển sang Hợp đồng), Q-03 (ai được giao việc liên phòng), Q-05 (quy ước mã dự án), Q-16 (chuyển hồ sơ cũ sang Dự án). Chủ sở hữu quyết định: NICON hoặc người được ủy quyền.
+- **FR-021** (Target, đã có trả lời Góp ý lập trình v2 (19/11/2026)): Q-01 công việc trước hợp đồng giữ ở Dự án, gắn mã PJ và giai đoạn, không chuyển đi; chỉ mốc thu chi, VO, đợt QS, đề nghị thanh toán và quyết toán mang thêm số hợp đồng (câu 1). Q-03 chủ dự án của giai đoạn giao việc liên phòng: Sales phụ trách cơ hội ở giai đoạn 1 và 2, PM từ cổng 3; trưởng bộ phận giao trong phòng mình, CHT giao trong BCH; người nhận chưa có trong đội thì việc vào hàng chờ của trưởng bộ phận phòng nhận (câu 3). Q-05 mã `PJ-yyyy-nnnn`, `nnnn` đặt lại mỗi năm, không đưa loại hợp đồng vào mã (câu 2). Q-11 nhập tiến độ từ XML MS Project hoặc mẫu Excel: cấp công việc, mã WBS, thời lượng, mốc, quan hệ FS/SS/FF cộng lag và baseline; không nhập tài nguyên và chi phí; mỗi lần nhập là một phiên bản; baseline khóa khi PM duyệt kế hoạch (câu 11). Còn mở: Q-16 chuyển hồ sơ cũ sang Dự án (**Open decision**).
 
 ### Key Entities
 
@@ -222,6 +222,22 @@ Người quản lý dự án lập tiến độ tổng dạng WBS các mốc có
 - Hồ sơ cũ gắn `DesignProjectId` tiếp tục chạy qua ranh giới tương thích cho đến khi NICON chốt Q-16. Không xây aggregate liên phân hệ mới trên `DesignProjectId`.
 - Danh sách người chọn lấy từ danh bạ nhân sự, không cần quyền quản lý người dùng và không hiện số điện thoại.
 - Tệp công việc lưu trên máy chủ, không vào danh mục Drive.
+
+## Yêu cầu khách hàng chưa giao (Target)
+
+Nguồn: `Bo_quy_trinh_quan_ly_cong_viec_NICON` (QT-00, QT-06, QT-07, QT-08) và `Gop_y_lap_trinh_v2` trong `docs/Nicon/MoMs/2026-11-19/`. Đây là yêu cầu của khách, không phải hành vi đã giao.
+
+- **Target**: Bảy giai đoạn và bảy cổng; chưa qua cổng thì hệ thống khóa chức năng của giai đoạn sau (N-11). Code hiện có trạng thái dự án Planning, Active, OnHold, Completed, Cancelled (FR-003) và Cổng 1 ở `002-crm-sales`; chưa có cơ chế khóa chung cho cổng 2, 3, 5, 6, 7.
+  - Cổng 1: đi tiếp hoặc dừng, Ban giám đốc duyệt. Cổng 2: duyệt giá hoặc nộp thầu, Trưởng bộ phận Kinh doanh rồi Ban giám đốc, kèm biên lợi nhuận tối thiểu.
+  - Cổng 3: ký hợp đồng và mở dự án, Pháp lý, Trưởng bộ phận Kinh doanh rồi Giám đốc; cần PM, đội dự án, tiến độ tổng thể, BOQ hợp đồng và lịch mốc thu.
+  - Cổng 4: đủ điều kiện thi công, Chủ nhiệm thiết kế rồi PM (xem `005-construction`). Cổng 5: nghiệm thu đợt, CHT, Phòng CM, PM.
+  - Cổng 6: bàn giao và quyết toán, PM rồi Ban giám đốc. Cổng 7: đóng dự án, PM rồi Ban giám đốc.
+- **Target**: Giai đoạn 6 và 7 chưa giao: bàn giao BB-12, quyết toán chủ đầu tư và thầu phụ HD-04, phiếu khiếu nại và bảo hành PH-12 (mọi nhân viên nhận ý kiến phải ghi phiếu trong ngày, Ban giám đốc phân công, PM đóng phiếu), đếm hạn bảo hành, giải tỏa bảo lưu HD-05, đánh giá thầu phụ sau thi công, chăm sóc khách hàng định kỳ, bài học kinh nghiệm. Đóng dự án chỉ khi công nợ hai chiều bằng 0, không còn PH-12 mở và đã hết bảo hành (Q-06).
+- **Target**: Biên bản họp BB-13 ghi ngay trên hệ thống và giao việc từ biên bản. Họp tuần sáng thứ 2 tự tổng hợp báo cáo tuần, việc quá hạn, phiếu chờ duyệt (QT-08 bước 5).
+- **Target**: Phiếu gia hạn tiến độ PH-09, tiến độ cuốn chiếu 2 tuần do BCH cập nhật (M-08).
+- **Target**: Mã việc ngắn dạng `PJ-yyyy-nnnn-WPnn` thay mã `WP-yyyy-` kèm chuỗi ngẫu nhiên, và bảng Kanban (N-08).
+- **Open decision**: Khách yêu cầu không xóa cứng, chỉ Hủy hoặc Lưu trữ có lý do, và chặn hủy khi đã có dữ liệu liên kết (N-03). Hiến pháp cho phép xóa cứng theo quy trình "Permanent Aggregate Deletion" và code có luồng này. Cần chủ sản phẩm quyết định: giữ cả hai, hay bỏ xóa cứng cho dự án đã qua cổng 1.
+- Cơ hội trượt thì dự án đóng với trạng thái Trượt kèm lý do, không xóa (câu 1). Công việc theo trạng thái Mới, Đang làm, Chờ xác nhận, Xong; người giao bấm xác nhận Xong và đó không phải luồng duyệt (câu 4).
 
 ## Liên kết
 

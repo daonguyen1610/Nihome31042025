@@ -178,7 +178,7 @@ Thành viên dự án chỉ thấy tài liệu thuộc loại hồ sơ mình có
 - Quản trị viên được ủy quyền chịu trách nhiệm chuyển ứng dụng OAuth sang In production hoặc dùng loại Internal để tránh hết hạn mã sau 7 ngày.
 - Cây thư mục mặc định theo `docs/user_guide.md` mục 3.7.2: `01_CoHoi_BaoGia`, `01_CoHoi_BaoGia/01_KhaoSat`, `02_HopDong`, `03_ThietKe/01_Concept`, `03_ThietKe/02_CoSo`, `03_ThietKe/03_ChiTiet_IFC`, `03_ThietKe/04_ShopDrawing`, `04_PhapLy`, `05_ThiCong/01_ChuanBi`, `05_ThiCong/02_NhatKy_BaoCao`, `05_ThiCong/03_ChatLuong_NghiemThu`, `05_ThiCong/04_ATLD_HSE`, `05_ThiCong/05_QS_KhoiLuong`, `06_CungUng`, `07_TaiChinh`, `08_BanGiao_BaoHanh`.
 - Cây 8 thư mục trên khớp PRD v2 mục 7 (`docs/Nicon/MoMs/2026-11-19/`). Tên `04_Thi_cong_Nghiem_thu` trong hiến pháp và `docs/user_guide.md` mục 3.4.0 là tên cũ, đã lỗi thời; cần sửa hai văn bản đó trong PR riêng.
-- Quyết định 31/10/2026 của anh Nguyên: xóa trên web không xóa trên Drive; cấu hình chọn đồng bộ xóa một chiều hoặc hai chiều. Xem hành vi đã giao ở FR phù hợp trong spec này.
+- Quyết định 31/10/2026 của anh Nguyên: xóa trên web không xóa trên Drive; cấu hình chọn đồng bộ xóa một chiều hoặc hai chiều. Hành vi này đã giao ở FR-007 (hai công tắc hướng xóa, mặc định xóa trên web không xóa trên Drive).
 - Chuyển đổi cây thư mục ngày 2026-11-26 bỏ binding cũ mà không di chuyển tệp vì chưa có dữ liệu sản xuất (hiến pháp).
 - Tệp công việc (`001-projects`) lưu trên máy chủ, không vào danh mục Drive.
 
