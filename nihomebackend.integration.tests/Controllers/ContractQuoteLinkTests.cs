@@ -121,6 +121,8 @@ public sealed class ContractQuoteLinkTests(NihomeWebApplicationFactory factory) 
         {
             opportunityId,
             method = "Boq",
+            type = "Construction",
+            expectedCost = 0m,
             projectBoqRevisionId = await SeedApprovedProjectBoqAsync(opportunityId, ("KHO", "Kho lạnh panel", "m2", 1000m, unitPrice)),
             vatPercent = 8m,
         });

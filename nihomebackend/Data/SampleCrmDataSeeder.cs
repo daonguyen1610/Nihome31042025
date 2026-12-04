@@ -705,6 +705,12 @@ public static class SampleCrmDataSeeder
             }
 
             RecomputeTotals(quote);
+            if (status != QuoteStatus.Draft)
+            {
+                // A quote past Draft was sent for approval, so it has a type and a cost (80% of the discounted price).
+                quote.Type = ContractType.Construction;
+                quote.ExpectedCost = Math.Round(quote.Subtotal * (1 - quote.DiscountPercent / 100m) * 0.8m, 2);
+            }
             StampWorkflowTimestamps(quote, owner.Id, approver.Id, eventAt);
 
             db.Quotes.Add(quote);

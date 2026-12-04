@@ -25,6 +25,7 @@ import { useToast } from "@/hooks/use-toast";
 import {
   adminApi,
   CONTRACT_STATUSES,
+  QUOTE_TYPES,
   type ContractClassificationOptions,
   type ContractDirection,
   type ContractFilterOptionsResponse,
@@ -281,6 +282,8 @@ const Contracts = ({ mode = "all" }: ContractsProps) => {
   const prefillCustomerId = readPositiveParam("customerId");
   const prefillOperationalProjectId = readPositiveParam("operationalProjectId");
   const prefillValue = readPositiveParam("value");
+  // `type` already filters the list, so the quote's type travels as `quoteType`.
+  const prefillType = QUOTE_TYPES.find((item) => item === searchParams.get("quoteType")) ?? null;
 
   const customerIdParam = Number(searchParams.get("customerId"));
 
@@ -853,7 +856,7 @@ const Contracts = ({ mode = "all" }: ContractsProps) => {
     setForm({
       ...emptyForm,
       direction: fixedDirection ?? emptyForm.direction,
-      type: fixedDirection === "Downstream" ? "Supply" : emptyForm.type,
+      type: fixedDirection === "Downstream" ? "Supply" : (prefillType ?? emptyForm.type),
       customerId: prefillCustomerId,
       operationalProjectId: prefillOperationalProjectId,
       opportunityId: prefillOpportunityId,
@@ -873,6 +876,7 @@ const Contracts = ({ mode = "all" }: ContractsProps) => {
     prefillCustomerId,
     prefillOperationalProjectId,
     prefillOpportunityId,
+    prefillType,
     prefillValue,
   ]);
   const patchMilestone = (index: number, patch: Partial<MilestoneDraft>) => {

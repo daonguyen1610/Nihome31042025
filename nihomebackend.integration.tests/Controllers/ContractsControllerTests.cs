@@ -1278,6 +1278,20 @@ public class ContractsControllerTests : IntegrationTestBase
         transition.StatusCode.Should().Be(HttpStatusCode.OK);
         (await ReadJsonAsync(transition)).GetProperty("status").GetString().Should().Be("Signed");
 
+        // Signing won the quote's opportunity, which blocks deleting its last valid contract (M-04).
+        var blocked = await GetDeletionImpactAsync(id);
+        blocked.GetProperty("canDelete").GetBoolean().Should().BeFalse();
+        blocked.GetProperty("items").EnumerateArray().Should().Contain(item =>
+            item.GetProperty("key").GetString() == "contract.wonOpportunity");
+        // Reopen the opportunity so the rest of the round trip still covers the delete itself.
+        await WithDbAsync(async db =>
+        {
+            var opportunityId = (await db.Contracts.SingleAsync(item => item.Id == id)).OpportunityId;
+            (await db.Opportunities.SingleAsync(item => item.Id == opportunityId))
+                .Stage = OpportunityStage.Negotiation;
+            await db.SaveChangesAsync();
+        });
+
         var impact = await GetDeletionImpactAsync(id);
         impact.GetProperty("resourceType").GetString().Should().Be("Contract");
         impact.GetProperty("requiredConfirmation").GetString()

@@ -224,6 +224,8 @@ public class QuotesControllerTests : IntegrationTestBase
         {
             opportunityId = oppId,
             method = "Boq",
+            type = "Construction",
+            expectedCost = 0m,
             projectBoqRevisionId = firstBoqId,
             discountPercent = 10m,
             vatPercent = 8m,
@@ -422,6 +424,8 @@ public class QuotesControllerTests : IntegrationTestBase
         {
             opportunityId = oppId,
             method = "UnitCost",
+            type = "Construction",
+            expectedCost = 0m,
             areaSqm = 50m,
             unitPricePerSqm = 8_000_000m,
             materialRateCatalogId = rateCatalogId,
@@ -1843,6 +1847,8 @@ public class QuotesControllerTests : IntegrationTestBase
         {
             opportunityId = oppId,
             method = "UnitCost",
+            type = "Construction",
+            expectedCost = 0m,
             areaSqm = 100m,
             unitPricePerSqm = 5_000_000m,
             materialRateCatalogId = rateCatalogId,

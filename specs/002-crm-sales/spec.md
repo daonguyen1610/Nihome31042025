@@ -185,7 +185,7 @@ Kinh doanh ghi khảo sát gắn Cơ hội và Dự án, kèm ảnh, video, đi�
 - **FR-003** (Implemented): Cơ hội MUST có giai đoạn Prospecting, Qualification, Proposal, Negotiation, Won, Lost. Giai đoạn đi lần lượt, không nhảy cóc, không lùi. Won MUST cần hợp đồng liên kết có ngày ký, không Nháp hoặc Đã hủy.
 - **FR-004** (Implemented): Cổng 1 MUST chặn tạo báo giá, chuyển Proposal và tạo hợp đồng với Cơ hội ở Prospecting hoặc Qualification chưa qua cổng. Cơ hội ở Proposal trở đi MUST coi là đã qua cổng.
 - **FR-005** (Implemented): Người gửi và người phụ trách Cơ hội MUST NOT duyệt phiếu Cổng 1. Luồng duyệt MUST đọc từ Cài đặt, Luồng duyệt.
-- **FR-006** (Implemented): Báo giá MUST có trạng thái Nháp, Chờ duyệt nội bộ, Đã duyệt, Đã gửi khách, Khách đã duyệt, Từ chối, Hết hạn, Đã huỷ. Mọi lần lưu MUST tạo lịch sử phiên bản và hỗ trợ so sánh.
+- **FR-006** (Implemented): Báo giá MUST có trạng thái Nháp, Chờ duyệt nội bộ, Đã duyệt, Đã gửi khách, Khách đã duyệt, Từ chối, Hết hạn, Đã huỷ. Mọi lần lưu MUST tạo lịch sử phiên bản và hỗ trợ so sánh. Báo giá MUST có loại (Thiết kế, Thi công, Thiết kế và thi công) và chi phí dự kiến trước VAT; gửi duyệt MUST cần cả hai. Biên lợi nhuận dự kiến là (giá sau chiết khấu, trước VAT trừ chi phí) chia giá đó, làm tròn 1 chữ số thập phân. Gửi duyệt MUST bị chặn khi biên thấp hơn ngưỡng tối thiểu ADMIN đặt ở Cài đặt (ngưỡng trống thì không chặn; mã lỗi `QUOTE_MARGIN_BELOW_THRESHOLD`). Chi phí dự kiến là số nội bộ và MUST NOT vào file Excel hay email gửi khách.
 - **FR-007** (Implemented): Báo giá chỉ chọn giá đầu vào Đã duyệt, còn hiệu lực, cùng dự án, cùng nhóm Cung ứng. Người duyệt MUST khác người lập. Sửa giá sau duyệt MUST đưa báo giá về Nháp.
 - **FR-008** (Implemented): Phương thức Suất đầu tư MUST dùng bảng đơn giá loại Suất đầu tư đang áp dụng. Ghi đè giá MUST cần quyền và lý do tiếng Việt. Thành tiền MUST bằng định mức/m2 nhân đơn giá nhân (1 cộng % hao hụt chia 100). Nhập Excel MUST theo kiểu tất cả hoặc không. Phiên bản đã duyệt MUST NOT chồng thời gian hiệu lực.
 - **FR-009** (Implemented): Phương thức BOQ MUST chép dòng từ BOQ dự án đã duyệt mới nhất. Báo giá MUST NOT cho gõ hay sửa dòng.
@@ -205,6 +205,7 @@ Kinh doanh ghi khảo sát gắn Cơ hội và Dự án, kèm ảnh, video, đi�
 - **FR-023** (Implemented): Xuất Excel Sổ hợp đồng MUST gồm mọi dòng khớp bộ lọc trên mọi trang, ngày dd/mm/yyyy, bốn cột thông tin công trình theo quyền xem Dự án.
 - **FR-024** (Target): Hợp đồng mua vào MUST có bước duyệt theo hạn mức (TBP Cung ứng, rồi PM hoặc BGĐ). Hiện hợp đồng mua vào ký được từ Bản nháp.
 - **FR-025** (Partial): Chuyển Lead thành Cơ hội MUST tạo một Dự án ở trạng thái Lập kế hoạch, có mã dự án. Quy tắc mã và khoảng trống so với câu trả lời 19/11 (mã cấp khi qua cổng 1) ghi ở `001-projects` FR-021.
+- **FR-026** (Implemented): Đánh dấu hợp đồng bán ra Đã ký MUST cập nhật CRM trong cùng lần lưu (QT-03 bước 4, M-04): Cơ hội của hợp đồng sang Won với ngày đóng là ngày ký và báo giá thắng gắn vào Cơ hội; báo giá Đã duyệt, Đã gửi hoặc Hết hạn sang CustomerApproved kèm dòng nhật ký; Khách hàng Prospect hoặc InProgress sang Signed. Cơ hội đã Thua giữ nguyên Thua. Người phụ trách hợp đồng tạo từ Cơ hội là người phụ trách Cơ hội. Người phụ trách Cơ hội nhận thông báo chuyển giai đoạn.
 
 ### Key Entities
 

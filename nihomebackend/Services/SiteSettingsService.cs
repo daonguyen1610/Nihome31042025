@@ -115,6 +115,25 @@ public class SiteSettingsService(AppDbContext db)
         return limit;
     }
 
+    /// <summary>Lowest expected margin (percent) a quote may have to be sent for approval, or null when none is set.</summary>
+    public static async Task<decimal?> GetQuoteMinMarginPercentAsync(AppDbContext db, CancellationToken ct) =>
+        await db.SiteSettings.AsNoTracking().Select(settings => settings.QuoteMinMarginPercent).FirstOrDefaultAsync(ct);
+
+    public async Task<decimal?> GetQuoteMinMarginPercentAsync(CancellationToken ct) =>
+        await GetQuoteMinMarginPercentAsync(db, ct);
+
+    public async Task<decimal?> UpdateQuoteMinMarginPercentAsync(decimal? percent, CancellationToken ct)
+    {
+        if (percent is < 0m or > 100m || (percent is { } value && decimal.Round(value, 1) != value))
+            throw new SiteSettingsValidationException("QUOTE_MARGIN_THRESHOLD_INVALID", "percent",
+                "Ngưỡng biên lợi nhuận phải từ 0 đến 100, tối đa 1 chữ số thập phân. Ví dụ: 25.");
+        var settings = await db.SiteSettings.FirstAsync(ct);
+        settings.QuoteMinMarginPercent = percent;
+        settings.UpdatedAt = DateTime.UtcNow;
+        await db.SaveChangesAsync(ct);
+        return percent;
+    }
+
     // The largest whole amount a decimal(18,2) column holds.
     private const decimal MaxMoney = 9_999_999_999_999_999m;
 

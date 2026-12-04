@@ -973,6 +973,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             b.Property(q => q.Code).HasMaxLength(40).IsRequired();
             b.HasIndex(q => q.Code).IsUnique();
             b.Property(q => q.Method).HasConversion<string>().HasMaxLength(20);
+            b.Property(q => q.Type).HasConversion<string>().HasMaxLength(30);
+            b.Property(q => q.ExpectedCost).HasColumnType("decimal(18,2)");
             b.Property(q => q.Status).HasConversion<string>().HasMaxLength(30);
             b.Property(q => q.PackageDescription).HasMaxLength(2000);
             b.Property(q => q.Note).HasMaxLength(4000);
@@ -1122,6 +1124,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             b.ToTable("quote_version_snapshots");
             b.HasKey(s => s.Id);
             b.Property(s => s.Method).HasConversion<string>().HasMaxLength(20);
+            b.Property(s => s.Type).HasConversion<string>().HasMaxLength(30);
+            b.Property(s => s.ExpectedCost).HasColumnType("decimal(18,2)");
             b.Property(s => s.PackageDescription).HasMaxLength(2000);
             b.Property(s => s.ItemsJson).HasColumnType("nvarchar(max)");
             b.Property(s => s.InputPriceSnapshotJson).HasColumnType("nvarchar(max)");

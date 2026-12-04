@@ -1535,6 +1535,46 @@ public class ContractServiceTests : IDisposable
         Assert.NotNull(updated.SignedDate);
     }
 
+    private async Task<ContractResponse> SignSaleContractAsync(DateTime start, DateTime end)
+    {
+        var contract = await _sut.CreateAsync(
+            Req(signed: start, start: start, end: end), 1, canReassignOwner: true);
+        await AddSignedScanAsync(contract.Id);
+        await ApproveReviewAsync(contract.Id);
+        return (await _sut.TransitionStatusAsync(contract.Id, ContractStatus.Signed, 1, canSeeAll: true))!;
+    }
+
+    [Fact]
+    public async Task Transition_SigningASaleContract_SetsTheProjectDatesFromTheContracts()
+    {
+        await SignSaleContractAsync(new DateTime(2026, 11, 15), new DateTime(2027, 2, 15));
+        _db.ChangeTracker.Clear();
+        var project = await _db.OperationalProjects.FindAsync(_projectA);
+        Assert.Equal(new DateTime(2026, 11, 15), project!.StartDate);
+        Assert.Equal(new DateTime(2027, 2, 15), project.EndDate);
+
+        await SignSaleContractAsync(new DateTime(2026, 12, 1), new DateTime(2027, 4, 30));
+        _db.ChangeTracker.Clear();
+        project = await _db.OperationalProjects.FindAsync(_projectA);
+        Assert.Equal(new DateTime(2026, 11, 15), project!.StartDate);
+        Assert.Equal(new DateTime(2027, 4, 30), project.EndDate);
+    }
+
+    [Fact]
+    public async Task Update_ChangingTheEndOfASignedSaleContract_MovesTheProjectEnd()
+    {
+        var contract = await SignSaleContractAsync(new DateTime(2026, 11, 15), new DateTime(2027, 2, 15));
+        var request = Req(status: ContractStatus.Signed, signed: contract.SignedDate,
+            start: contract.StartDate, end: new DateTime(2027, 3, 20));
+        request.QuoteId = contract.QuoteId;
+        request.RowVersion = contract.RowVersion;
+
+        await _sut.UpdateAsync(contract.Id, request, 1, canSeeAll: true, canReassignOwner: true);
+
+        _db.ChangeTracker.Clear();
+        Assert.Equal(new DateTime(2027, 3, 20), (await _db.OperationalProjects.FindAsync(_projectA))!.EndDate);
+    }
+
     [Fact]
     public async Task Transition_ApprovedToSigned_RejectsFinanceReviewForOldQuoteVersion()
     {
@@ -2128,6 +2168,167 @@ public class ContractServiceTests : IDisposable
 
         Assert.Equal(opportunity.Id, updated!.OpportunityId);
         Assert.Equal(request.QuoteId, updated.QuoteId);
+    }
+
+    // ---------------- Signing a sale contract updates the CRM (M-04) ----------------
+
+    private async Task<ContractResponse> SignSaleAsync(ContractResponse contract)
+    {
+        await AddSignedScanAsync(contract.Id);
+        await ApproveReviewAsync(contract.Id);
+        return (await _sut.TransitionStatusAsync(contract.Id, ContractStatus.Signed, 1, canSeeAll: true))!;
+    }
+
+    [Fact]
+    public async Task Transition_SigningASaleContract_WinsOpportunityLocksQuoteAndSignsCustomer()
+    {
+        var signedDate = DateTime.UtcNow.Date.AddDays(-3);
+        var contract = await _sut.CreateAsync(Req(signed: signedDate), 1, canReassignOwner: true);
+        var opportunity = _db.Opportunities.Single(item => item.Id == contract.OpportunityId);
+        opportunity.Stage = OpportunityStage.Negotiation;
+        _db.Customers.Single(item => item.Id == _customerA).RelationshipStatus = CustomerRelationshipStatus.Prospect;
+        await _db.SaveChangesAsync();
+
+        await SignSaleAsync(contract);
+
+        _db.ChangeTracker.Clear();
+        var savedOpportunity = _db.Opportunities.Single(item => item.Id == opportunity.Id);
+        Assert.Equal(OpportunityStage.Won, savedOpportunity.Stage);
+        Assert.Equal(100, savedOpportunity.WinProbability);
+        Assert.Equal(signedDate, savedOpportunity.ClosedAt);
+        Assert.Equal(contract.QuoteId, savedOpportunity.WonQuoteId);
+        Assert.Contains(_db.OpportunityActivities.Where(item => item.OpportunityId == opportunity.Id),
+            item => item.Type == OpportunityActivityType.StageChange && item.Content.Contains("Negotiation → Won"));
+        var quote = _db.Quotes.Single(item => item.Id == contract.QuoteId);
+        Assert.Equal(QuoteStatus.CustomerApproved, quote.Status);
+        Assert.Contains(_db.QuoteApprovalLogs.Where(item => item.QuoteId == quote.Id),
+            item => item.Action == QuoteWorkflowAction.CustomerApprove);
+        Assert.Equal(CustomerRelationshipStatus.Signed, _db.Customers.Single(item => item.Id == _customerA).RelationshipStatus);
+    }
+
+    [Fact]
+    public async Task Transition_SigningWithoutOpportunityOrQuote_OnlyChangesTheCustomer()
+    {
+        var contract = await _sut.CreateAsync(Req(), 1, canReassignOwner: true);
+        var saved = _db.Contracts.Single(item => item.Id == contract.Id);
+        saved.OpportunityId = null;
+        saved.QuoteId = null;
+        _db.Customers.Single(item => item.Id == _customerA).RelationshipStatus = CustomerRelationshipStatus.InProgress;
+        await _db.SaveChangesAsync();
+
+        var signed = await SignSaleAsync(contract);
+
+        Assert.Equal(ContractStatus.Signed, signed.Status);
+        _db.ChangeTracker.Clear();
+        Assert.Equal(CustomerRelationshipStatus.Signed, _db.Customers.Single(item => item.Id == _customerA).RelationshipStatus);
+    }
+
+    [Fact]
+    public async Task Transition_SigningForASuspendedCustomer_KeepsTheCustomerSuspended()
+    {
+        var contract = await _sut.CreateAsync(Req(), 1, canReassignOwner: true);
+        _db.Customers.Single(item => item.Id == _customerA).RelationshipStatus = CustomerRelationshipStatus.Suspended;
+        await _db.SaveChangesAsync();
+
+        await SignSaleAsync(contract);
+
+        _db.ChangeTracker.Clear();
+        Assert.Equal(CustomerRelationshipStatus.Suspended, _db.Customers.Single(item => item.Id == _customerA).RelationshipStatus);
+    }
+
+    [Fact]
+    public async Task Transition_SecondContractOfTheSameOpportunity_KeepsClosedAtAndWonQuote()
+    {
+        var firstDate = DateTime.UtcNow.Date.AddDays(-10);
+        var first = await _sut.CreateAsync(Req(number: "HD-M04-1", signed: firstDate), 1, canReassignOwner: true);
+        var secondRequest = Req(number: "HD-M04-2", signed: DateTime.UtcNow.Date);
+        secondRequest.OpportunityId = first.OpportunityId;
+        AlignQuoteWithOpportunity(secondRequest, _db.Opportunities.Single(item => item.Id == first.OpportunityId));
+        var second = await _sut.CreateAsync(secondRequest, 1, canReassignOwner: true);
+
+        await SignSaleAsync(first);
+        await SignSaleAsync(second);
+
+        _db.ChangeTracker.Clear();
+        var opportunity = _db.Opportunities.Single(item => item.Id == first.OpportunityId);
+        Assert.Equal(firstDate, opportunity.ClosedAt);
+        Assert.Equal(first.QuoteId, opportunity.WonQuoteId);
+        Assert.Equal(QuoteStatus.CustomerApproved, _db.Quotes.Single(item => item.Id == second.QuoteId).Status);
+    }
+
+    [Fact]
+    public async Task Transition_SigningWithALostOpportunity_KeepsItLostAndStillLocksQuoteAndSignsCustomer()
+    {
+        var contract = await _sut.CreateAsync(Req(signed: DateTime.UtcNow.Date), 1, canReassignOwner: true);
+        _db.Opportunities.Single(item => item.Id == contract.OpportunityId).Stage = OpportunityStage.Lost;
+        _db.Customers.Single(item => item.Id == _customerA).RelationshipStatus = CustomerRelationshipStatus.Prospect;
+        await _db.SaveChangesAsync();
+
+        await SignSaleAsync(contract);
+
+        _db.ChangeTracker.Clear();
+        var opportunity = _db.Opportunities.Single(item => item.Id == contract.OpportunityId);
+        Assert.Equal(OpportunityStage.Lost, opportunity.Stage);
+        Assert.Null(opportunity.ClosedAt);
+        Assert.Equal(QuoteStatus.CustomerApproved, _db.Quotes.Single(item => item.Id == contract.QuoteId).Status);
+        Assert.Equal(CustomerRelationshipStatus.Signed, _db.Customers.Single(item => item.Id == _customerA).RelationshipStatus);
+        var detail = await _sut.GetAsync(contract.Id, 1, canSeeAll: true);
+        Assert.Equal(OpportunityStage.Lost, detail!.OpportunityStage);
+    }
+
+    [Fact]
+    public async Task Transition_SigningAPurchaseContract_LeavesTheCrmUntouched()
+    {
+        var supplier = new Vendor
+        {
+            VendorCode = "SUP-M04",
+            CompanyName = "M-04 supplier",
+            VendorType = VendorType.Supplier,
+            IsActive = true,
+        };
+        _db.Vendors.Add(supplier);
+        await _db.SaveChangesAsync();
+        var request = Req();
+        request.Direction = ContractDirection.Downstream;
+        request.Type = ContractType.Supply;
+        request.VendorId = supplier.Id;
+        var opportunityId = _db.Quotes.Single(item => item.Id == request.QuoteId).OpportunityId;
+        request.QuoteId = null;
+        var contract = await _sut.CreateAsync(request, 1, canReassignOwner: true);
+        var opportunity = _db.Opportunities.Single(item => item.Id == opportunityId);
+        opportunity.Stage = OpportunityStage.Negotiation;
+        _db.Contracts.Single(item => item.Id == contract.Id).OpportunityId = opportunity.Id;
+        _db.Customers.Single(item => item.Id == _customerA).RelationshipStatus = CustomerRelationshipStatus.Prospect;
+        await _db.SaveChangesAsync();
+        await AddSignedScanAsync(contract.Id);
+
+        await _sut.TransitionStatusAsync(contract.Id, ContractStatus.Signed, 1, canSeeAll: true);
+
+        _db.ChangeTracker.Clear();
+        Assert.Equal(OpportunityStage.Negotiation, _db.Opportunities.Single(item => item.Id == opportunityId).Stage);
+        Assert.Equal(CustomerRelationshipStatus.Prospect, _db.Customers.Single(item => item.Id == _customerA).RelationshipStatus);
+    }
+
+    [Fact]
+    public async Task Create_FromAnOpportunity_TakesTheOpportunityOwnerUnlessAnotherIsChosen()
+    {
+        var request = Req();
+        var opportunityId = _db.Quotes.Single(q => q.Id == request.QuoteId).OpportunityId;
+        _db.Opportunities.Single(item => item.Id == opportunityId).OwnerUserId = _accountantId;
+        await _db.SaveChangesAsync();
+
+        var fromOpportunity = await _sut.CreateAsync(request, 1, canReassignOwner: true);
+
+        Assert.Equal(_accountantId, fromOpportunity.OwnerUserId);
+
+        var chosen = Req(number: "HD-M04-OWNER", owner: 77);
+        var chosenOpportunityId = _db.Quotes.Single(q => q.Id == chosen.QuoteId).OpportunityId;
+        _db.Opportunities.Single(item => item.Id == chosenOpportunityId).OwnerUserId = _accountantId;
+        await _db.SaveChangesAsync();
+
+        var reassigned = await _sut.CreateAsync(chosen, 1, canReassignOwner: true);
+
+        Assert.Equal(77, reassigned.OwnerUserId);
     }
 
     private Opportunity SeedWonOpportunity()

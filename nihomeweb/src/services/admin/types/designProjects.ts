@@ -33,6 +33,8 @@ export interface DesignProjectResponse {
   designLeadName?: string | null;
   startDate?: string | null;
   deadline?: string | null;
+  /** Days the deadline lies after the project's contract end; absent when it does not. */
+  deadlineDaysPastContract?: number | null;
   currentStage: DesignProjectStage;
   status: DesignProjectStatus;
   closedReason?: string | null;

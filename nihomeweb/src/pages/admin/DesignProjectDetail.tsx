@@ -9,7 +9,7 @@ import { cn } from "@/lib/utils";
 import { extractApiError } from "@/lib/apiError";
 import { usePermissions } from "@/hooks/usePermissions";
 import { ADMIN_PERMS } from "@/lib/adminPermissions";
-import { PageLoading, PageError } from "@/components/PageState";
+import { InlineWarning, PageLoading, PageError } from "@/components/PageState";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsTrigger } from "@/components/ui/tabs";
 import { ScrollableTabsList } from "@/components/ui/scrollable-tabs-list";
@@ -292,6 +292,14 @@ const AdminDesignProjectDetail = () => {
             </ol>
           </div>
         </header>
+
+        {project.deadlineDaysPastContract ? (
+          <InlineWarning
+            message={t("designProjects.deadlinePastContract", {
+              days: project.deadlineDaysPastContract,
+            })}
+          />
+        ) : null}
 
         {project.status === "Cancelled" ? (
           <div

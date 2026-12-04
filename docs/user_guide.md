@@ -265,6 +265,8 @@ Mở **CRM → Dự án** để tạo hoặc tìm dự án trước khi làm vi�
 
 **Thông tin công trình.** Hộp **Tạo dự án** và **Chỉnh sửa dự án** bắt buộc nhập **Địa chỉ dự án**, **Loại hình** (Xây mới hoặc Cải tạo), **Ngành nghề kinh doanh** (danh mục lĩnh vực của NICON, tự điền theo khách hàng, sửa được) và **Diện tích (m²)**. Dự án tạo nhanh từ Cơ hội, Hợp đồng hoặc khi chuyển Lead chỉ cần tên; trang chi tiết dự án hiện mục **Thông tin công trình** và báo còn thiếu gì, bấm **Sửa** để bổ sung. **Xuất Excel** danh sách dự án có cả bốn cột này.
 
+**Ngày của dự án.** Ngày bắt đầu và ngày kết thúc của dự án lấy từ các hợp đồng bán ra đã ký (đã ký, đang thực hiện, tạm dừng, đã quyết toán hoặc đã thanh lý): ngày bắt đầu sớm nhất và ngày kết thúc muộn nhất. Hợp đồng thiếu ngày nào thì bỏ qua ngày đó. Hệ thống ghi lại hai ngày này mỗi khi một hợp đồng bán ra được ký, đổi ngày, đổi dự án hoặc đổi trạng thái (kể cả Hủy). Khi đã có ngày từ hợp đồng, hai ô ngày trong **Chỉnh sửa dự án** chỉ xem và ghi "Theo hợp đồng"; muốn đổi thì sửa ngày ở hợp đồng. Dự án chưa có hợp đồng đã ký vẫn nhập tay. Dự án cũ nhận ngày từ hợp đồng ở lần ký hoặc lần sửa hợp đồng kế tiếp. Hai ngày này là khung để cảnh báo ở [3.1.8](#318-tiến-độ-tổng-dự-án) và [3.2.1](#321-hồ-sơ-thiết-kế-đội-ngũ-và-tiến-độ).
+
 **Trạng thái dự án**
 
 | Trạng thái | Ý nghĩa |
@@ -481,7 +483,8 @@ Theo dõi giá trị dự kiến (VND), xác suất và giai đoạn. Có màn h
 - Cơ hội mới luôn bắt đầu ở **Tiếp cận** và đi lần lượt; không nhảy cóc, không lùi.
 - **Thua** chọn được từ bất kỳ giai đoạn đang mở, bắt buộc lý do và ghi chú.
 - **Ký hợp đồng** cần một hợp đồng liên kết có ngày ký và không ở trạng thái Nháp hoặc Đã hủy. Nếu bị chặn, kiểm tra hợp đồng, nhờ người phụ trách hợp đồng xem lại rồi thử lại.
-- Hợp đồng đủ điều kiện cuối cùng của một Cơ hội đã ký không được hủy, gỡ liên kết hay xóa, trừ khi còn hợp đồng đủ điều kiện khác.
+- Hợp đồng đủ điều kiện cuối cùng của một Cơ hội đã ký không được hủy, gỡ liên kết hay xóa, trừ khi còn hợp đồng đủ điều kiện khác. Quy tắc này có hiệu lực ngay khi hợp đồng bán ra được đánh dấu Đã ký, vì lúc đó Cơ hội tự sang Ký hợp đồng (xem [3.1.7](#317-hợp-đồng)).
+- Cơ hội đang Thua không đổi khi hợp đồng liên kết được ký. Trang hợp đồng hiện cảnh báo để người phụ trách kiểm tra.
 - Dữ liệu cũ đã được chuyển một lần khi triển khai: Won có hợp đồng giữ Ký hợp đồng, Won không có hợp đồng thành Thương thảo, Lost được bổ sung lý do.
 
 Trang chi tiết liệt kê các hợp đồng liên kết (với người có quyền xem); bấm số hợp đồng để mở, tải bản scan đã ký hoặc đổi trạng thái.
@@ -518,6 +521,18 @@ Trang chi tiết liệt kê các hợp đồng liên kết (với người có q
 | Đã huỷ | Ngừng |
 
 Luồng tạo và duyệt xem [3.0.2](#302-công-việc-phòng-ban-trước-hợp-đồng). Trang chi tiết có lịch sử phiên bản, so sánh phiên bản, duyệt nội bộ và **Tải Excel báo giá**. File Excel báo giá có bản Việt, Anh, Trung, Nhật; giữ thông tin khách hàng, Cơ hội, dòng giá (BOQ hoặc suất đầu tư), chiết khấu, VAT và tổng cuối dưới dạng số. Bấm lưu lại khi mạng lỗi không tạo báo giá trùng.
+
+**Loại báo giá, chi phí dự kiến và biên lợi nhuận.** Báo giá có thêm ba thông tin cho người duyệt:
+
+- **Loại báo giá:** Thiết kế, Thi công hoặc Thiết kế và Thi công. Khi tạo hợp đồng từ báo giá, form hợp đồng điền sẵn loại này; người lập vẫn đổi được.
+- **Chi phí dự kiến** (trước VAT, cùng loại tiền với báo giá). Khi chọn báo giá đầu vào đã duyệt, hệ thống điền sẵn tổng khối lượng nhân đơn giá của báo giá đó. Người lập sửa được, vì báo giá đầu vào có thể chỉ gồm một phần công việc.
+- **Biên lợi nhuận dự kiến** = (giá trước VAT sau chiết khấu − chi phí dự kiến) / giá trước VAT sau chiết khấu × 100, làm tròn một chữ số thập phân. Ví dụ: giá 1.000.000.000, chiết khấu 10%, chi phí 720.000.000 cho biên 20,0%. Giá bằng 0 thì hiện "Chưa có". Số này hiện ở cột tóm tắt bên phải và ở tab **Phiên bản**.
+
+Loại và chi phí là bắt buộc khi **Gửi duyệt**; thiếu một trong hai thì hệ thống không cho gửi. Báo giá cũ giữ nguyên trạng thái, chỉ cần bổ sung hai ô này ở lần gửi duyệt sau.
+
+Admin đặt biên tối thiểu ở **Cài đặt → Ngưỡng biên lợi nhuận báo giá** (0 đến 100, tối đa một chữ số thập phân). Để trống thì không chặn. Có ngưỡng mà biên thấp hơn thì báo giá không gửi duyệt được; thông báo ghi biên hiện tại và ngưỡng.
+
+Đổi loại hoặc chi phí của báo giá đã duyệt tạo phiên bản mới ở trạng thái Nháp và phải duyệt lại, như khi đổi giá; tab **Phiên bản** giữ số cũ. Chi phí và biên lợi nhuận chỉ dành cho nội bộ: email gửi khách và file Excel báo giá không có hai số này.
 
 **Phương thức Suất đầu tư**
 
@@ -645,6 +660,14 @@ Ghi khảo sát gắn với Cơ hội hoặc Dự án: chụp ảnh, quay video 
 | Đã thanh lý | **Ghi nhận thanh lý** | Từ Đã quyết toán. Đã tải **Biên bản thanh lý (HD-05)**; mọi đợt thanh toán đã Đã thanh toán; ngày không trước ngày quyết toán. Trạng thái cuối: không sửa, không huỷ được |
 | Đã huỷ | **Huỷ hợp đồng** | — |
 
+**Khi hợp đồng bán ra được ký.** **Đánh dấu Đã ký** mở hộp xác nhận liệt kê các bản ghi sẽ đổi. Sau khi xác nhận, các thay đổi sau lưu cùng lúc với hợp đồng; một bước lỗi thì hợp đồng cũng chưa chuyển trạng thái:
+
+- **Cơ hội liên kết, đang mở** (cùng khách hàng): chuyển sang **Ký hợp đồng** từ bất kỳ giai đoạn nào, xác suất 100%, **Chốt lúc** là ngày ký của hợp đồng, có dòng trong lịch sử cơ hội và người phụ trách được báo. Cơ hội đã ở Ký hợp đồng giữ nguyên; nếu chưa có báo giá thắng thì gắn báo giá của hợp đồng. Cơ hội Thua giữ nguyên.
+- **Báo giá của hợp đồng**: thành báo giá thắng của cơ hội và chuyển sang **Khách đã duyệt**, không sửa được nữa.
+- **Khách hàng** Tiềm năng hoặc Đang giao dịch: chuyển sang **Đã ký**. Khách đang Ngưng giữ nguyên.
+
+Hợp đồng không có Cơ hội hoặc báo giá vẫn ký được, chỉ khách hàng đổi trạng thái. Ký hợp đồng thứ hai của cùng Cơ hội không đổi ngày chốt và báo giá thắng. Hợp đồng mua vào không đổi dữ liệu CRM. Vì Cơ hội đã ở Ký hợp đồng ngay khi ký, hệ thống không cho hủy hợp đồng hợp lệ cuối cùng của Cơ hội đó ([3.1.3](#313-cơ-hội)); hộp xác nhận nói rõ điều này. Hợp đồng tạo từ Cơ hội lấy người phụ trách của Cơ hội; người có quyền đổi người phụ trách vẫn chọn người khác được.
+
 **Xem xét nội bộ.** Hợp đồng bán ra phải qua xem xét và được duyệt trước khi ký, theo ma trận phê duyệt của NICON (Lập: Kinh doanh; Kiểm tra: Pháp lý + Kế toán; Phê duyệt: Trưởng bộ phận Kinh doanh → Giám đốc). Hợp đồng bán ra ở Bản nháp không có nút **Đánh dấu Đã ký**. Luồng **Ký hợp đồng** tạo sẵn gồm Pháp chế và Kế toán (cùng bước 1) → Trưởng bộ phận Kinh doanh → Ban Giám đốc. Ở bước 1, người gửi chọn một người Pháp chế và một người Kế toán; Pháp chế duyệt trước, rồi Kế toán, và hợp đồng chỉ sang Trưởng bộ phận Kinh doanh khi cả hai đã duyệt. Một trong hai trả lại (kèm lý do) thì hợp đồng về Nháp như các bước khác. Quản trị viên thêm hay bỏ vai trò cùng duyệt của một bước bằng nút **Thêm vai trò cùng duyệt** trong **Cấu hình → Luồng duyệt**. Luồng duyệt báo giá và luồng chuyển bước gói thầu chọn một người cho mỗi bước nên không có nút này. Hợp đồng mua vào vẫn ký được từ Bản nháp; bước duyệt của chúng theo hạn mức (TBP Cung ứng, rồi PM hoặc BGĐ) thuộc việc N-06, chưa làm. Khung **Quy trình hợp đồng** trên trang chi tiết hiện các bước Nháp → Đang xem xét → Đã duyệt → Đã ký → Đang thực hiện → Đã quyết toán → Đã thanh lý và việc cần làm tiếp. Bấm **Gửi xem xét**, tag người review nội bộ (không bắt buộc, xem xét trước và lần lượt) và chọn người duyệt cho từng bước của luồng **Ký hợp đồng** trong **Cấu hình → Luồng duyệt** (bước chỉ có một người đủ điều kiện được chọn sẵn). Mỗi người chỉ ở một bước; người gửi và người phụ trách hợp đồng không duyệt. Người đến lượt nhận thông báo, mở hợp đồng và bấm **Duyệt bước này** (hợp đồng tự chuyển sang người kế tiếp, bước cuối thì sang **Đã duyệt** và báo người gửi) hoặc **Trả lại** kèm lý do bắt buộc (hợp đồng về Nháp, người gửi nhận lý do). Người khác bấm trước lượt bị từ chối. Người gửi có thể **Chuyển về Nháp để sửa** bất cứ lúc nào; khi đó chuỗi xem xét bị hủy.
 
 - Bản scan phải có loại tài liệu là bản scan hợp đồng đã ký và thuộc đúng hợp đồng này; tài liệu hỗ trợ không thay được. Thiếu bản scan thì ứng dụng mở tab Tài liệu và hợp đồng giữ Bản nháp. Hợp đồng đã ký trước đây mà chưa có bản scan vẫn giữ trạng thái; hãy bổ sung trước khi triển khai.
@@ -700,6 +723,7 @@ Trong chi tiết Dự án, người có quyền quản lý dự án lập tiến
 
 - **Nhập từ MS Project.** Trong MS Project chọn **File → Save As → XML**, rồi trong phần chỉnh sửa tiến độ bấm **Nhập từ MS Project (.xml)** và chọn tệp đó (tối đa 10 MB, 500 công việc). Hệ thống lấy cấp công việc, mã WBS, tên, ngày bắt đầu/kết thúc, mốc, liên kết (FS, SS, FF, SF và số ngày lệch) và baseline; không lấy tài nguyên, chi phí. Các hạng mục đang soạn được thay bằng nội dung tệp và chưa có gì được lưu: kiểm tra lại, sửa nếu cần, rồi **Lưu thay đổi** và gửi duyệt như thường lệ. Mỗi lần nhập rồi lưu là một phiên bản; người duyệt phát hành thì phiên bản đó thành kế hoạch gốc. Tệp `.mpp` không đọc trực tiếp được, phải lưu thành XML trước.
 - **Nhập từ Excel.** Không dùng MS Project thì bấm **Tải mẫu Excel tiến độ** (tiêu đề cột theo ngôn ngữ đang dùng), điền sheet đầu tiên từ dòng 3, mỗi dòng một hạng mục: Mã WBS, Hạng mục/công việc, WBS cha (để trống thì theo mã WBS, 1.2 thuộc 1), Bắt đầu và Kết thúc (ô ngày hoặc chữ dd/mm/yyyy; số trơn như 2026 bị báo sai, không bị hiểu thành ngày), Mốc (ghi x), Công việc trước (ví dụ `1.1 FS+2; 1.2 SS`), Baseline bắt đầu/kết thúc (cả hai hoặc không). Bấm **Nhập từ Excel (.xlsx)**. Dòng nào sai hệ thống báo theo số dòng, bằng ngôn ngữ đang dùng, và chưa có gì thay đổi; đúng hết thì các hạng mục đang soạn được thay như khi nhập XML, kiểm tra rồi lưu và gửi duyệt. Sheet Hướng dẫn trong tệp có giải thích và ví dụ.
+- **Cảnh báo ngoài khung hợp đồng.** Nếu hạng mục bắt đầu trước ngày bắt đầu sớm nhất hoặc kết thúc sau ngày kết thúc muộn nhất của các hợp đồng đã ký (xem [3.0](#30-dự-án)), trang tiến độ hiện khung màu vàng liệt kê hạng mục và số ngày vượt. Người lập và người duyệt cùng thấy. Đây chỉ là cảnh báo: vẫn lưu, gửi duyệt và phát hành được. Dự án chưa có hợp đồng đã ký không có cảnh báo. Cảnh báo cập nhật sau khi bấm **Lưu thay đổi**.
 - Khi thêm hạng mục, hệ thống gợi ý mã WBS theo thứ tự trong cây; người lập sửa được trước khi gửi duyệt. Mã bắt buộc, tối đa 80 ký tự, không trùng trong cùng phiên bản (không phân biệt hoa thường). Đổi mã không tạo hạng mục mới; lịch sử giữ mã cũ. Quy tắc mã WBS chuẩn và mẫu WBS theo loại dự án còn chờ NICON chốt.
 - Sau khi phát hành, công việc phòng ban, tiến độ thiết kế và công việc Gantt thi công chọn được mốc WBS. Ngày kế hoạch phải nằm trong ngày của mốc. Đề xuất nguồn lực, hồ sơ QA/QC và đợt QS cũng chọn một hạng mục của tiến độ đã phát hành. Lịch phòng ban không tự đổi ngày khi tiến độ tổng đổi.
 - Không phát hành được nếu một công việc liên kết bị lệch ra ngoài ngày WBS mới, hoặc mốc nó tham chiếu bị xóa.
@@ -714,6 +738,8 @@ Mục tiêu: kiểm soát hồ sơ kỹ thuật, tránh sai lệch trước khi 
 #### 3.2.1 Hồ sơ thiết kế, đội ngũ và tiến độ
 
 **Tạo hồ sơ.** Hồ sơ thiết kế chỉ được tạo bằng thao tác chủ động, kể cả trước khi có hợp đồng (thiết kế trước, ký sau). Chuyển hợp đồng sang Đang thực hiện không tự tạo hồ sơ. Trong **Tạo hồ sơ thiết kế**, chọn Dự án hoặc một hợp đồng đã thuộc dự án. Ô Hợp đồng chỉ liệt kê hợp đồng ký với khách hàng đã chọn (không có đơn mua hàng với nhà cung cấp), mỗi dòng ghi đủ khách hàng và dự án; chọn hợp đồng thì ô Khách hàng tự điền theo hợp đồng, và Ngày bắt đầu, Hạn hoàn thành còn trống được lấy từ ngày bắt đầu, ngày kết thúc dự kiến của hợp đồng (vẫn sửa được). Đổi sang hợp đồng khác, kể cả khi sửa hồ sơ đã lưu, thì ngày đang lấy từ hợp đồng trước đổi theo hợp đồng mới; ngày bạn đã tự nhập được giữ nguyên. Hồ sơ tạo từ Cơ hội vẫn là hồ sơ đó khi dự án có thêm hợp đồng; tạo từ hợp đồng không sinh hồ sơ trùng. Kinh doanh cần quyền quản lý Cơ hội, quản lý Dự án và quản lý đội ngũ dự án để khởi tạo (xem [3.1.3](#313-cơ-hội)).
+
+**Cảnh báo hạn hoàn thành.** Nếu Hạn hoàn thành của hồ sơ nằm sau ngày kết thúc muộn nhất của các hợp đồng đã ký trong dự án (xem [3.0](#30-dự-án)), trang hồ sơ hiện cảnh báo kèm số ngày vượt. Ngày bắt đầu không bị cảnh báo vì thiết kế được làm trước khi ký hợp đồng. Cảnh báo không chặn việc lưu.
 
 **Nhiều luồng thiết kế trong một dự án.** Một Dự án có thể có nhiều Hồ sơ thiết kế. Mở đúng hồ sơ trước khi sửa Đội ngũ hoặc Tiến độ: thành viên, quan hệ báo cáo, người thực hiện, người duyệt, CC thuộc riêng hồ sơ đó. Là thành viên một hồ sơ không có quyền vào hồ sơ khác.
 
@@ -1064,6 +1090,8 @@ Mở **Cung ứng → RFQ & so sánh giá**. Từ **Cung ứng → Hợp đồng
 2. Nhà cung cấp có email nhận đường dẫn cổng báo giá có hạn, gửi báo giá (và bản sửa) đến hạn chót; tải được tài liệu đính kèm RFQ. Cung ứng có thể nhập báo giá thay nhà cung cấp. Báo giá giữ tiền tệ, tỷ giá nhập tay sang VND, cước, chiết khấu, VAT và lịch sử sửa. Thiếu giá khác với giá 0; báo giá thiếu dòng chỉ tham gia ở dòng có giá; nhà cung cấp ngừng hoạt động không được đánh dấu giá thấp nhất.
 3. Khi đánh giá, Cung ứng ghi điểm thương mại và bằng chứng. Bảng so sánh kết hợp giá, thời gian giao và trọng số đánh giá nhà cung cấp. Điểm chỉ để tham khảo; chọn bên điểm thấp hơn phải ghi lý do.
 4. BGĐ hoặc vai trò được giao quyền trao thầu phân bổ từng dòng và khối lượng cho một hay nhiều nhà cung cấp. Khối lượng cung cấp vật tư phải tham chiếu yêu cầu vật tư đã duyệt; thầu phụ thì không. Hệ thống chặn phân bổ thiếu hoặc vượt nhu cầu, rồi tạo một hợp đồng đầu vào Nháp cho mỗi nhà cung cấp được chọn. Giá trị và dòng đã trao được khóa; ký, kho, phải trả đi theo luồng riêng.
+
+**RFQ cho gói thầu.** Khi chọn **Gói thầu nguồn**, danh sách BOQ có thêm BOQ dự thầu mới nhất đã duyệt, ghi "(dự thầu)". Bỏ chọn gói thầu thì BOQ dự thầu đang chọn bị xóa. RFQ gắn gói thầu lưu, phát hành, nhận báo giá và so sánh được trên BOQ này. Trao thầu bị chặn, nút tắt kèm lý do, cho đến khi BOQ thành BOQ hợp đồng (**Đã duyệt**). RFQ không gắn gói thầu vẫn chỉ dùng BOQ hợp đồng.
 
 Ô tải tệp hiện giới hạn số tệp và dung lượng; tệp lỗi giữ lại để **Thử lại** hoặc bỏ, tệp đã tải không tải lại. Quy tắc chi tiết: [RFQ and Supplier Comparison](application_developer.md#718-rfq-and-supplier-comparison).
 

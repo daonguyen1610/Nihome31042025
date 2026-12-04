@@ -61,6 +61,7 @@ import { PageLoading, PageError } from "@/components/PageState";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { MoneyInput } from "@/components/ui/money-input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -86,8 +87,10 @@ import {
   type QuoteApprovalChainStep,
   type QuoteApprovalPreview,
   type QuoteItemResponse,
+  QUOTE_TYPES,
   type QuoteMethod,
   type QuoteProjectBoq,
+  type QuoteType,
   type QuoteResponse,
   type QuoteStatus,
   type QuoteVersionResponse,
@@ -102,6 +105,7 @@ import {
   formatDate,
   formatDateTime,
   formatMoney,
+  formatNumber,
   normalizeCurrency,
   useDisplaySettings,
 } from "@/lib/displaySettings";
@@ -154,6 +158,8 @@ function toFormState(q: QuoteResponse): UpdateQuoteRequest {
   return {
     rowVersion: q.rowVersion,
     method: q.status === "Draft" && q.grandTotal === 0 ? null : q.method,
+    type: q.type ?? null,
+    expectedCost: q.expectedCost ?? null,
     ownerUserId: q.ownerUserId ?? null,
     inputPriceOfferId: q.inputPriceOfferId ?? null,
     areaSqm: q.areaSqm ?? null,
@@ -821,6 +827,14 @@ const AdminQuoteDetail = () => {
         : effectiveRevision?.currency
       : null) ?? quote.currency;
 
+  // While editing the form's price and cost give a live margin; otherwise the server's number stands.
+  const livePrice = (preview?.subtotal ?? quote.subtotal) * (1 - form.discountPercent / 100);
+  const marginPercent = editing
+    ? form.expectedCost == null || livePrice <= 0
+      ? null
+      : Math.round(((livePrice - form.expectedCost) / livePrice) * 1000) / 10
+    : (quote.expectedMarginPercent ?? null);
+
   const workflowKinds = WORKFLOW_BY_STATUS[quote.status];
   const awaitingInputPrice = quote.status === "Draft" && quote.grandTotal === 0;
   const isTerminal =
@@ -884,6 +898,7 @@ const AdminQuoteDetail = () => {
     if (quote.operationalProjectId)
       params.set("operationalProjectId", String(quote.operationalProjectId));
     if (quote.grandTotal > 0) params.set("value", String(quote.grandTotal));
+    if (quote.type) params.set("quoteType", quote.type);
     navigate(`/admin/contracts?${params.toString()}`);
   };
   const canDelete = canManage;
@@ -1363,6 +1378,12 @@ const AdminQuoteDetail = () => {
                         setForm({
                           ...form,
                           inputPriceOfferId: value === "none" ? null : Number(value),
+                          // The offer may cover only part of the work, so the cost stays editable.
+                          expectedCost:
+                            value === "none"
+                              ? form.expectedCost
+                              : (approvedInputOffers.find((offer) => offer.id === Number(value))
+                                  ?.subtotal ?? form.expectedCost),
                         })
                       }
                     >
@@ -1493,6 +1514,33 @@ const AdminQuoteDetail = () => {
               )}
 
               <div className="grid grid-cols-2 gap-3 rounded-lg border bg-card p-4 sm:grid-cols-4">
+                <FormField label={t("quotes.field.type")}>
+                  <Select
+                    value={form.type ?? undefined}
+                    disabled={!editing}
+                    onValueChange={(value) => setForm({ ...form, type: value as QuoteType })}
+                  >
+                    <SelectTrigger data-testid="quote-type">
+                      <SelectValue placeholder={t("quotes.type.notSet")} />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {QUOTE_TYPES.map((type) => (
+                        <SelectItem key={type} value={type}>
+                          {t(`contracts.type.${type}`)}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </FormField>
+                <FormField label={t("quotes.field.expectedCost")}>
+                  <MoneyInput
+                    showZero={form.expectedCost != null}
+                    data-testid="quote-expected-cost"
+                    value={form.expectedCost ?? 0}
+                    disabled={!editing}
+                    onChange={(value) => setForm({ ...form, expectedCost: value })}
+                  />
+                </FormField>
                 <FormField label={t("quotes.field.discountPercent")}>
                   <Input
                     type="number"
@@ -1558,6 +1606,15 @@ const AdminQuoteDetail = () => {
               <div className="flex items-center justify-between text-muted-foreground">
                 <span>{t("quotes.field.vatPercent")}</span>
                 <span>{form.vatPercent}%</span>
+              </div>
+              <div
+                className="flex items-center justify-between text-muted-foreground"
+                data-testid="quote-expected-margin"
+              >
+                <span>{t("quotes.field.expectedMargin")}</span>
+                <span>
+                  {marginPercent === null ? t("quotes.margin.none") : formatMargin(marginPercent)}
+                </span>
               </div>
               <div className="my-2 border-t" />
               <div className="flex items-center justify-between">
@@ -2200,6 +2257,10 @@ function workflowIcon(k: WorkflowKind) {
   }
 }
 
+/** One decimal in the user's locale, so 20 shows as "20,0%" in Vietnamese. */
+const formatMargin = (percent: number) =>
+  `${formatNumber(percent, null, { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`;
+
 const FORM_FIELD_LABEL = "text-xs uppercase tracking-wide text-muted-foreground";
 
 const FormField = ({ label, children }: { label: string; children: React.ReactNode }) => (
@@ -2241,6 +2302,32 @@ const QuoteVersionDetails = ({
           {t("quotes.field.vatPercent")}
         </dt>
         <dd className="font-medium">{version.vatPercent}%</dd>
+      </div>
+      <div>
+        <dt className="text-xs uppercase tracking-wide text-muted-foreground">
+          {t("quotes.field.type")}
+        </dt>
+        <dd className="font-medium">
+          {version.type ? t(`contracts.type.${version.type}`) : t("quotes.type.notSet")}
+        </dd>
+      </div>
+      <div>
+        <dt className="text-xs uppercase tracking-wide text-muted-foreground">
+          {t("quotes.field.expectedCost")}
+        </dt>
+        <dd className="font-medium">
+          {version.expectedCost == null ? "—" : formatMoney(version.expectedCost, version.currency)}
+        </dd>
+      </div>
+      <div>
+        <dt className="text-xs uppercase tracking-wide text-muted-foreground">
+          {t("quotes.field.expectedMargin")}
+        </dt>
+        <dd className="font-medium">
+          {version.expectedMarginPercent == null
+            ? t("quotes.margin.none")
+            : formatMargin(version.expectedMarginPercent)}
+        </dd>
       </div>
     </dl>
 

@@ -366,6 +366,49 @@ public class OperationalProjectServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task UpdateAsync_WithAContractFrame_KeepsTheDatesFromTheContracts()
+    {
+        var created = await _service.CreateAsync(ValidCreate(), _managerId, false);
+        _db.Contracts.Add(new Contract
+        {
+            ContractNumber = "HD-2026-OP-FRAME",
+            CustomerId = _customerId,
+            OperationalProjectId = created.Id,
+            Direction = ContractDirection.Upstream,
+            Status = ContractStatus.Signed,
+            StartDate = new DateTime(2026, 11, 15),
+            EndDate = new DateTime(2027, 2, 15),
+        });
+        await _db.SaveChangesAsync();
+        var request = ValidUpdate(created, OperationalProjectStatus.Planning);
+        request.StartDate = new DateTime(2026, 1, 1);
+        request.EndDate = new DateTime(2026, 12, 31);
+
+        var updated = await _service.UpdateAsync(created.Id, request, _managerId, false);
+
+        Assert.Equal(new DateTime(2026, 11, 15), updated!.StartDate);
+        Assert.Equal(new DateTime(2027, 2, 15), updated.EndDate);
+        Assert.True(updated.StartFromContracts);
+        Assert.True(updated.EndFromContracts);
+    }
+
+    [Fact]
+    public async Task UpdateAsync_WithoutAContractFrame_TakesTheTypedDates()
+    {
+        var created = await _service.CreateAsync(ValidCreate(), _managerId, false);
+        var request = ValidUpdate(created, OperationalProjectStatus.Planning);
+        request.StartDate = new DateTime(2026, 1, 1);
+        request.EndDate = new DateTime(2026, 12, 31);
+
+        var updated = await _service.UpdateAsync(created.Id, request, _managerId, false);
+
+        Assert.Equal(new DateTime(2026, 1, 1), updated!.StartDate);
+        Assert.Equal(new DateTime(2026, 12, 31), updated.EndDate);
+        Assert.False(updated.StartFromContracts);
+        Assert.False(updated.EndFromContracts);
+    }
+
+    [Fact]
     public async Task UpdateAsync_CustomerWithDependencies_CannotChange()
     {
         var created = await _service.CreateAsync(ValidCreate(), _managerId, false);

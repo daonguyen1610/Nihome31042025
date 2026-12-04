@@ -1074,5 +1074,11 @@
   },
   {
     "key": "rfq.tender.none", "category": "rfq", "en": "Not for a tender", "vi": "Không thuộc gói thầu", "zh": "不属于投标", "ja": "入札に紐付けない"
+  },
+  {
+    "key": "rfq.boq.tenderSuffix", "category": "rfq", "en": "(for tender)", "vi": "(dự thầu)", "zh": "(投标用)", "ja": "(入札用)"
+  },
+  {
+    "key": "rfq.award.tenderBoqBlocked", "category": "rfq", "en": "This RFQ prices a BOQ approved for tender only. It can be awarded after the BOQ becomes the contract BOQ.", "vi": "RFQ này báo giá theo BOQ mới duyệt để dự thầu. Chỉ trao thầu được khi BOQ trở thành BOQ hợp đồng.", "zh": "此询价基于仅获投标批准的BOQ。该BOQ成为合同BOQ后方可授标。", "ja": "このRFQは入札用に承認されたBOQで見積もっています。BOQが契約BOQになってから発注できます。"
   }
 ]

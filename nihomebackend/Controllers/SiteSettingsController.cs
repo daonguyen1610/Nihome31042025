@@ -40,6 +40,21 @@ public class SiteSettingsController(SiteSettingsService svc, IVariationOrderServ
         public decimal? Limit { get; set; }
     }
 
+    [HttpGet("quote-margin-threshold"), Authorize, RequirePermission("system.settings", "view")]
+    public async Task<IActionResult> QuoteMarginThreshold(CancellationToken ct) =>
+        Ok(new { percent = await svc.GetQuoteMinMarginPercentAsync(ct) });
+
+    [HttpPut("quote-margin-threshold"), Authorize, RequirePermission("system.settings", "manage")]
+    public async Task<IActionResult> UpdateQuoteMarginThreshold([FromBody] QuoteMarginThresholdRequest request, CancellationToken ct)
+    {
+        try { return Ok(new { percent = await svc.UpdateQuoteMinMarginPercentAsync(request.Percent, ct) }); }
+        catch (SiteSettingsValidationException ex) { return BadRequest(ex.ToResponse()); }
+    }
+    public sealed class QuoteMarginThresholdRequest
+    {
+        public decimal? Percent { get; set; }
+    }
+
     [HttpGet("cm-schedule"), Authorize, RequirePermission("system.settings", "view")]
     public async Task<IActionResult> CmSchedulePolicy() => Ok(new { thresholdPercent = (await svc.GetAsync())?.CmScheduleDelayThresholdPercent });
     [HttpPut("cm-schedule"), Authorize, RequirePermission("system.settings", "manage")]

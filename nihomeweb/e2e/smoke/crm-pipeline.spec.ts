@@ -153,6 +153,8 @@ test.describe("CRM Pipeline: Lead → Opportunity → Quote → Contract", () =>
       const quoteRes = await c.post("/api/quotes", {
         opportunityId,
         method: "UnitCost",
+        type: "Construction",
+        expectedCost: 0,
         areaSqm: 150,
         unitPricePerSqm: 3_500_000, // 3.5M per sqm
         materialRateCatalogId: investmentRate.catalogId,
@@ -336,7 +338,8 @@ test.describe("CRM Pipeline: Lead → Opportunity → Quote → Contract", () =>
       expect(finalQuote.status()).toBe(200);
       const finalQuoteData = await finalQuote.json();
       expect(finalQuoteData.opportunityId).toBe(opportunityId);
-      expect(finalQuoteData.status).toBe("Approved");
+      // Signing the sale contract records that the customer accepted the quote (#509).
+      expect(finalQuoteData.status).toBe("CustomerApproved");
 
       // Contract should link to customer and quote
       const finalContract = await c.get(`/api/contracts/${contractId}`);

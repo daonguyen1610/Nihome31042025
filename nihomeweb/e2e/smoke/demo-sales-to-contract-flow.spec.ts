@@ -141,6 +141,8 @@ test("sales, design-first and tender flows reach a contract without dead ends", 
   let quote = await call("salesManager", "post", "/api/quotes", {
     opportunityId,
     method: "Boq",
+    type: "Construction",
+    expectedCost: 0,
     packageDescription: "Thiết kế và thi công nhà máy chế biến Sao Mai — giai đoạn 1",
     // QS uploads and the PM approves the project BOQ; the quote takes its lines from it.
     projectBoqRevisionId: (
@@ -332,6 +334,8 @@ test("sales, design-first and tender flows reach a contract without dead ends", 
   let tenderQuote = await call("salesManager", "post", "/api/quotes", {
     opportunityId: tenderOpportunityId,
     method: "Boq",
+    type: "Construction",
+    expectedCost: 0,
     packageDescription: "Thi công kho lạnh Long Hậu theo kết quả trúng thầu",
     projectBoqRevisionId: (
       await approveProjectBoq(

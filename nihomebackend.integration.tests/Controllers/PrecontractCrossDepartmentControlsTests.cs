@@ -136,6 +136,8 @@ public sealed class PrecontractCrossDepartmentControlsTests(NihomeWebApplication
         {
             rowVersion = draft.GetProperty("rowVersion").GetString(),
             method = "Boq",
+            type = "Construction",
+            expectedCost = 0m,
             packageDescription = "Gói cơ điện nhà máy theo giá đầu vào Cung ứng",
             inputPriceOfferId = offerId,
             projectBoqRevisionId = await SeedApprovedProjectBoqAsync(scope.OpportunityId,
@@ -780,6 +782,8 @@ public sealed class PrecontractCrossDepartmentControlsTests(NihomeWebApplication
         {
             opportunityId = scope.OpportunityId,
             method = "Boq",
+            type = "Construction",
+            expectedCost = 0m,
             packageDescription = "Thi công hệ thống cơ điện nhà máy",
             projectBoqRevisionId = await SeedApprovedProjectBoqAsync(scope.OpportunityId,
                 ("MEP-CABLE-01", "Cáp điện Cu/XLPE 4x25mm2", "m", 320m, 480_000m)),

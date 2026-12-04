@@ -59,6 +59,8 @@ const CODED_ERRORS: Record<string, string> = {
   QUOTE_APPROVAL_NOT_CHOSEN: "quotes.error.notChosen",
   QUOTE_APPROVAL_ROLE_LOST: "quotes.error.roleLost",
   QUOTE_NEXT_APPROVER_UNAVAILABLE: "quotes.error.nextApproverUnavailable",
+  QUOTE_MARGIN_BELOW_THRESHOLD: "quotes.error.marginBelowThreshold",
+  QUOTE_MARGIN_THRESHOLD_INVALID: "quotes.marginThreshold.invalid",
   QUOTE_WITHDRAW_APPROVER_AVAILABLE: "quotes.error.withdrawApproverAvailable",
   QUOTE_APPROVAL_STEP_NO_APPROVER: "quotes.error.stepNoApprover",
   QUOTE_APPROVAL_STEP_UNCHOSEN: "quotes.error.stepUnchosen",

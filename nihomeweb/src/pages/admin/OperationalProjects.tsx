@@ -109,7 +109,12 @@ const milestoneStatusClass: Record<PaymentMilestoneStatus, string> = {
   Paid: "border-success/30 bg-success-soft text-success-strong",
 };
 
-type OperationalProjectForm = UpdateOperationalProjectRequest & { code: string };
+type OperationalProjectForm = UpdateOperationalProjectRequest & {
+  code: string;
+  /** A date comes from signed sale contracts, so the form shows it read-only. */
+  startFromContracts?: boolean;
+  endFromContracts?: boolean;
+};
 
 const emptyForm = (): OperationalProjectForm => ({
   code: "",
@@ -408,6 +413,8 @@ const OperationalProjects = () => {
       constructionKind: project.constructionKind ?? null,
       businessSectorCode: project.businessSectorCode ?? null,
       siteAreaM2: project.siteAreaM2 ?? null,
+      startFromContracts: project.startFromContracts,
+      endFromContracts: project.endFromContracts,
     });
     setFormError(null);
     setDialogOpen(true);
@@ -1795,10 +1802,16 @@ const OperationalProjects = () => {
                 id="project-start"
                 type="date"
                 value={dateInput(form.startDate)}
+                disabled={form.startFromContracts}
                 onChange={(event) =>
                   setForm((current) => ({ ...current, startDate: event.target.value }))
                 }
               />
+              {form.startFromContracts && (
+                <p className="mt-1 text-xs text-muted-foreground">
+                  {t("operationalProjects.field.datesFromContracts")}
+                </p>
+              )}
             </div>
             <div>
               <Label htmlFor="project-end">{t("operationalProjects.field.endDate")}</Label>
@@ -1806,10 +1819,16 @@ const OperationalProjects = () => {
                 id="project-end"
                 type="date"
                 value={dateInput(form.endDate)}
+                disabled={form.endFromContracts}
                 onChange={(event) =>
                   setForm((current) => ({ ...current, endDate: event.target.value }))
                 }
               />
+              {form.endFromContracts && (
+                <p className="mt-1 text-xs text-muted-foreground">
+                  {t("operationalProjects.field.datesFromContracts")}
+                </p>
+              )}
             </div>
             <div className="sm:col-span-2">
               <Label htmlFor="project-note">{t("operationalProjects.field.note")}</Label>

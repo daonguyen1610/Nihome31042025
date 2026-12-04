@@ -108,12 +108,16 @@ public sealed class RfqService(AppDbContext db, INotificationService notificatio
         u.RoleEntity != null && u.RoleEntity.IsActive && u.RoleEntity.Code == RbacRoleCodes.Procurement &&
         db.OperationalProjectMembers.Any(m => m.OperationalProjectId == projectId && m.UserId == u.Id && m.EndedAt == null));
 
-    private IQueryable<ProjectBoqRevision> ApprovedBoqs(int projectId) => db.ProjectBoqRevisions.AsNoTracking()
-        .Where(x => x.OperationalProjectId == projectId && x.Status == ProjectBoqRevisionStatus.Approved);
+    // A tender RFQ may also price the latest tender-approved BOQ; it cannot be awarded until that BOQ becomes Approved.
+    private IQueryable<ProjectBoqRevision> SourceBoqs(int projectId, bool forTender) => db.ProjectBoqRevisions.AsNoTracking()
+        .Where(x => x.OperationalProjectId == projectId && (x.Status == ProjectBoqRevisionStatus.Approved ||
+            forTender && x.Status == ProjectBoqRevisionStatus.TenderApproved &&
+            !db.ProjectBoqRevisions.Any(newer => newer.OperationalProjectId == projectId &&
+                newer.Status == ProjectBoqRevisionStatus.TenderApproved && newer.RevisionNumber > x.RevisionNumber)));
 
     public async Task<RfqReferenceResponse> ReferencesAsync(int projectId, CancellationToken ct)
     {
-        var revisions = await ApprovedBoqs(projectId).Include(x => x.Lines).OrderByDescending(x => x.RevisionNumber).ToListAsync(ct);
+        var revisions = await SourceBoqs(projectId, true).Include(x => x.Lines).OrderByDescending(x => x.RevisionNumber).ToListAsync(ct);
         var vendors = await db.Vendors.AsNoTracking().Where(x => x.IsActive &&
             (x.VendorType == VendorType.Supplier || x.VendorType == VendorType.SubContractor || x.VendorType == VendorType.Both))
             .OrderBy(x => x.CompanyName).Select(x => new RfqVendorResponse(x.Id, x.CompanyName,
@@ -133,7 +137,8 @@ x.Department != null && x.Department.IsActive ? x.Department.LabelKey : null)).T
             .Where(x => x.OperationalProjectId == projectId && x.Status == TenderStatus.Preparing)
             .OrderBy(x => x.SubmissionDeadline).Select(x => new RfqTenderOption(x.Id, x.Code, x.Name)).ToListAsync(ct);
         return new(revisions.Select(x => new RfqBoqOption(x.Id, x.RevisionNumber, x.Currency,
-            x.Lines.OrderBy(l => l.SortOrder).Select(l => new RfqBoqLineOption(l.Id, l.ItemCode, l.Description, l.Unit, l.ApprovedQuantity)).ToList())).ToList(),
+            x.Lines.OrderBy(l => l.SortOrder).Select(l => new RfqBoqLineOption(l.Id, l.ItemCode, l.Description, l.Unit, l.ApprovedQuantity)).ToList(),
+            x.Status == ProjectBoqRevisionStatus.TenderApproved)).ToList(),
             vendors, owners, documents, tenders);
     }
 
@@ -156,7 +161,7 @@ x.Department != null && x.Department.IsActive ? x.Department.LabelKey : null)).T
             Require(await db.Tenders.AnyAsync(x => x.Id == request.SourceTenderId && x.OperationalProjectId == projectId &&
                 x.Status == TenderStatus.Preparing, ct),
                 "The tender must belong to this project and still be in preparation.");
-        var revision = await ApprovedBoqs(projectId).Include(x => x.Lines).SingleOrDefaultAsync(x => x.Id == request.SourceBoqRevisionId, ct);
+        var revision = await SourceBoqs(projectId, request.SourceTenderId.HasValue).Include(x => x.Lines).SingleOrDefaultAsync(x => x.Id == request.SourceBoqRevisionId, ct);
         Require(revision is not null, "Source BOQ must be approved and belong to this project.");
         Require(request.VendorIds.Count is > 0 and <= 100 && request.VendorIds.Distinct().Count() == request.VendorIds.Count,
             "Invite 1 to 100 different active vendors.");
@@ -229,7 +234,7 @@ x.Department != null && x.Department.IsActive ? x.Department.LabelKey : null)).T
         {
             case "issue":
                 Require(entity.Status == RfqStatus.Draft && entity.DueAt > DateTime.UtcNow, "Only a draft RFQ with a future due date can be issued.");
-                Require(await ApprovedBoqs(projectId).AnyAsync(x => x.Id == entity.SourceBoqRevisionId, ct), "The source BOQ is no longer approved.");
+                Require(await SourceBoqs(projectId, entity.SourceTenderId.HasValue).AnyAsync(x => x.Id == entity.SourceBoqRevisionId, ct), "The source BOQ is no longer approved.");
                 Require(await Owners(projectId).AnyAsync(x => x.Id == entity.OwnerUserId, ct), "The RFQ owner is no longer an active Procurement member.");
                 Require(entity.Invitations.All(x => x.Vendor.IsActive), "All invited vendors must still be active.");
                 entity.Status = RfqStatus.Issued;
@@ -514,6 +519,8 @@ x.Department != null && x.Department.IsActive ? x.Department.LabelKey : null)).T
             "Award quantities support at most 6 decimal places.");
         Require(await Owners(projectId).AnyAsync(x => x.Id == entity.OwnerUserId, ct),
             "The RFQ owner is no longer an active Procurement member of this project.");
+        Require(entity.SourceBoqRevision.Status != ProjectBoqRevisionStatus.TenderApproved,
+            "The source BOQ is only approved for tender. Award after it becomes the contract BOQ.");
         var currentBoqId = await db.ProjectBoqRevisions.AsNoTracking()
             .Where(x => x.OperationalProjectId == projectId && x.Status == ProjectBoqRevisionStatus.Approved)
             .OrderByDescending(x => x.ApprovedAt).ThenByDescending(x => x.RevisionNumber)
@@ -1041,6 +1048,6 @@ x.Department != null && x.Department.IsActive ? x.Department.LabelKey : null)).T
                     line.MaterialRequestAllocations.Select(allocation =>
                         new RfqMaterialRequestAllocationResponse(allocation.MaterialRequestLineId,
                             allocation.MaterialRequestLine.MaterialRequest.Code, allocation.Quantity)).ToList())).ToList())).ToList(),
-            materialRequests ?? []);
+            materialRequests ?? [], entity.SourceBoqRevision.Status == ProjectBoqRevisionStatus.TenderApproved);
     }
 }

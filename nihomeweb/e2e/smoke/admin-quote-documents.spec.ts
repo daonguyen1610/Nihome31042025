@@ -118,6 +118,8 @@ test.describe.serial("quote document management", () => {
         data: {
           opportunityId,
           method: "UnitCost",
+          type: "Construction",
+          expectedCost: 0,
           areaSqm: 100,
           unitPricePerSqm: 4_300_000,
           materialRateCatalogId: investmentRate.catalogId,
@@ -340,6 +342,8 @@ test.describe.serial("quote document management", () => {
         data: {
           opportunityId,
           method: "Boq",
+          type: "Construction",
+          expectedCost: 0,
           projectBoqRevisionId: (
             await approveProjectBoq(api, boqHeaders, projectId, [
               { name: "Foundation V1", unit: "m3", quantity: 2, unitPrice: 1_000_000 },

@@ -76,6 +76,14 @@ export const InfoTab = ({
 
   return (
     <div className="space-y-4">
+      {contract.opportunityStage === "Lost" && (
+        <div
+          role="alert"
+          className="rounded-md border border-warning/40 bg-warning-soft px-3 py-2 text-sm text-warning-strong"
+        >
+          {t("contracts.detail.lostOpportunityWarning")}
+        </div>
+      )}
       <div className="rounded-lg border border-border bg-card p-4 shadow-sm">
         <dl className="grid gap-3 sm:grid-cols-2">
           {rows.map(([label, value]) => (

@@ -79,6 +79,8 @@ test("approved opportunity quote sends the edited preview through SMTP before cu
       data: {
         opportunityId,
         method: "Boq",
+        type: "Construction",
+        expectedCost: 0,
         packageDescription: "Cải tạo văn phòng và hệ thống MEP Minh Châu",
         projectBoqRevisionId: (
           await approveProjectBoq(

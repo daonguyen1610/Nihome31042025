@@ -49,6 +49,9 @@ public class QuoteVersionResponse
     public int Version { get; set; }
     public string Method { get; set; } = string.Empty;
     public string Currency { get; set; } = string.Empty;
+    public string? Type { get; set; }
+    public decimal? ExpectedCost { get; set; }
+    public decimal? ExpectedMarginPercent { get; set; }
     public decimal? AreaSqm { get; set; }
     public decimal? UnitPricePerSqm { get; set; }
     public string? PackageDescription { get; set; }
@@ -91,6 +94,11 @@ public class QuoteResponse
     public string Method { get; set; } = string.Empty;
     public int Version { get; set; }
     public string Currency { get; set; } = string.Empty;
+
+    public string? Type { get; set; }
+    public decimal? ExpectedCost { get; set; }
+    /// <summary>Null while the price or the cost is missing, or the price is 0.</summary>
+    public decimal? ExpectedMarginPercent { get; set; }
 
     public decimal? AreaSqm { get; set; }
     public decimal? UnitPricePerSqm { get; set; }
@@ -193,6 +201,7 @@ public class QuoteListItemResponse
     public int? ApprovalApproverUserId { get; set; }
     public int Version { get; set; }
     public string Method { get; set; } = string.Empty;
+    public string? Type { get; set; }
     public string Currency { get; set; } = string.Empty;
     public decimal GrandTotal { get; set; }
     public string Status { get; set; } = string.Empty;
