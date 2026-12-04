@@ -928,6 +928,12 @@ public sealed class ContractHardDeleteHandler(
         await AddSeedTombstoneAsync(EntityTypes.Contract, root.ContractNumber,
             root.ContractNumber.StartsWith("HD-SAMPLE-", StringComparison.Ordinal), requestedBy, ct);
         Db.Contracts.Remove(root);
+        // M-04: the project dates follow the signed sale contracts, so the frame is read after the delete.
+        if (root.Direction == ContractDirection.Upstream)
+        {
+            await Db.SaveChangesAsync(ct);
+            await OperationalProjectService.ApplyContractFrameAsync(Db, root.OperationalProjectId, ct);
+        }
     }
 }
 

@@ -927,6 +927,9 @@ public class ContractService(
             await db.ContractLegalActivations.Where(item => item.ContractId == id).ToListAsync(ct));
         db.Contracts.Remove(entity);
         await CrmConcurrency.SaveChangesAsync(db, ct);
+        // M-04: the project dates follow the signed sale contracts, so the frame is read after the delete.
+        if (entity.Direction == ContractDirection.Upstream)
+            await OperationalProjectService.ApplyContractFrameAsync(db, entity.OperationalProjectId, ct);
         if (transaction is not null) await transaction.CommitAsync(ct);
         foreach (var filePath in attachments.Select(item => item.FilePath)
                      .Concat(appendices.Select(item => item.FilePath!))) DeleteManagedFile(filePath);

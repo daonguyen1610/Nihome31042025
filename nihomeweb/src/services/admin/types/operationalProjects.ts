@@ -403,8 +403,9 @@ export interface OperationalProjectResponse extends OperationalProjectListItemRe
   createdAt: string;
   /** A contract is signed (gate 3), so the project code can no longer change. */
   codeLocked: boolean;
-  /** The dates come from the signed sale contracts, so the form shows them read-only. */
-  datesFromContracts: boolean;
+  /** The start or end date comes from the signed sale contracts, so the form shows it read-only. */
+  startFromContracts: boolean;
+  endFromContracts: boolean;
   /** Every category folder of the project's Drive tree exists; null while Drive is off. */
   driveFoldersReady?: boolean | null;
   driveFoldersDeleted?: boolean | null;
