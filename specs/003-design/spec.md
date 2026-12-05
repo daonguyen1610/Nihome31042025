@@ -31,6 +31,58 @@ Hồ sơ thiết kế qua ba giai đoạn (Ý tưởng, Cơ sở, Chi tiết), �
 | Phê duyệt phát hành IFC ba bước (KTS, Chủ nhiệm, PM) so với luồng đã giao | Open decision | Xem FR-018 |
 | Hủy thay cho xóa hồ sơ (bản nháp Hủy có lý do, bản đã trình khách chỉ thay bằng Rev mới) | Target | Đã trả lời 19/11 (câu 7), chưa làm (N-03); xem FR-019 |
 
+## Sơ đồ luồng
+
+Các sơ đồ dưới đây vẽ luồng đã giao, lấy từ User Story 2 đến 6 và FR-010 đến FR-016. Khi hành vi đổi, sửa sơ đồ cùng PR.
+
+### Ba giai đoạn thiết kế đến IFC
+
+```mermaid
+flowchart LR
+  A["Tạo hồ sơ: mở ở Ý tưởng"] --> B["Ý tưởng: trình phương án, ghi ý kiến khách"]
+  B -->|"Khách duyệt, có TK-M03 đã ký: chốt một phương án"| C["Cơ sở"]
+  C -->|"Đã trình đủ Kiến trúc, Kết cấu, MEP"| D["Chi tiết, rà soát chéo"]
+  D -->|"Khách duyệt revision Chi tiết mới nhất, có BB-02"| E["Phát hành IFC"]
+  E --> F["Gửi IFC cho Cung ứng"]
+  F --> G["Cung ứng xác nhận đã nhận"]
+  E --> H["Thi công chỉ dùng IFC đã phát hành"]
+```
+
+### Trình duyệt nội bộ và quyết định của khách
+
+```mermaid
+flowchart TD
+  A["Chủ nhiệm tạo đợt trình nội bộ"] --> B["Người nhận chỉ góp ý, không duyệt"]
+  B --> C["Chủ nhiệm trình khách, phiên bản bị khóa"]
+  C --> D{"Quyết định của khách"}
+  D -->|"Duyệt, cần biên bản đã ký"| E["Ký TK-M03 hoặc BB-02"]
+  D -->|"Yêu cầu sửa hoặc Từ chối, cần lý do"| F["Tạo revision mới kèm lý do chuẩn"]
+  F --> A
+  E --> G["Mở đợt thu M-05, báo người phụ trách hợp đồng và Kế toán"]
+```
+
+Hồ sơ đã trình khách không Trả lại nội bộ được. Biên bản đã ký không tự lập đề nghị thanh toán.
+
+### Công việc thiết kế có người duyệt độc lập
+
+```mermaid
+flowchart LR
+  A["Giao việc: một người thực hiện, một người duyệt"] --> B["Người thực hiện bấm Hoàn thành"]
+  B --> C["Chờ duyệt"]
+  C -->|"Duyệt"| D["Đã duyệt"]
+  C -->|"Trả lại"| E["Sửa rồi gửi lại"]
+  E --> B
+```
+
+Công việc đang chờ duyệt hoặc đã duyệt không sửa được.
+
+### Đóng hồ sơ
+
+```mermaid
+flowchart LR
+  A["Hồ sơ đang làm"] -->|"Trưởng bộ phận Thiết kế hoặc quản trị viên, kèm lý do"| B["Đã đóng: chỉ xem, không mở lại"]
+```
+
 ## User Scenarios & Testing
 
 ### User Story 1 - Lập hồ sơ và đội ngũ thiết kế (Priority: P1)

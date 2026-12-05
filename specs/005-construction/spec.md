@@ -36,6 +36,124 @@ Chuẩn bị thi công của Phòng CM, tiến độ và S-Curve, điều kiện
 | Mobile offline cho BCH, ba cổng mobile | Target | |
 | Hồ sơ cũ gắn `DesignProjectId` | Partial | Chờ chuyển sang Dự án (Q-16) |
 
+## Sơ đồ luồng
+
+Các sơ đồ dưới đây vẽ luồng đã giao, lấy từ User Story 1 đến 6 và FR-003 đến FR-017. Khi hành vi đổi, sửa sơ đồ cùng PR.
+
+### Hai giai đoạn: chuẩn bị rồi thi công
+
+```mermaid
+flowchart LR
+  A["Hợp đồng đầu ra Đã ký"] --> B["Phòng CM chuẩn bị: WBS, Gantt, S-Curve, BCH, nguồn lực, Ngân sách cơ sở"]
+  B --> C{"Server kiểm tra gate khởi công"}
+  C -->|"Thiếu điều kiện"| D["Từ chối, liệt kê điều kiện thiếu"]
+  D --> B
+  C -->|"Đạt"| E["ReadyToStart hoặc InConstruction, lưu bản chụp bằng chứng và người kiểm tra"]
+  E --> F["BCH vận hành công trường và Phòng CM giám sát song song"]
+  F --> G["QS, nghiệm thu, hoàn công, bàn giao"]
+```
+
+Gate khởi công cần: IFC đã phát hành cho mốc khởi công, giấy phép bắt buộc đã cấp và còn hạn, tiến độ cơ sở đã công bố, kế hoạch BCH và nguồn lực đã duyệt, Ngân sách cơ sở đã khóa. Bàn giao mặt bằng, biện pháp thi công và kế hoạch HSE bắt buộc khi CM đánh dấu cho phiên bản chuẩn bị.
+
+### Baseline, tiến độ thực tế và cảnh báo chậm
+
+```mermaid
+flowchart TD
+  A["CM lập baseline: tỷ trọng công việc lá cộng đúng 100%"] --> B["Gửi PM duyệt, người lập không tự duyệt"]
+  B --> C["Baseline đã công bố"]
+  C -->|"Sửa: tạo phiên bản mới, PM duyệt lại"| B
+  C --> D["Chỉ huy trưởng nhập % thực tế"]
+  D --> E{"Độ chậm = % kế hoạch trừ % thực tế, so với ngưỡng"}
+  E -->|"Bằng hoặc dưới ngưỡng, mặc định 5 điểm"| F["Bình thường"]
+  E -->|"Vượt ngưỡng"| G["Cảnh báo đỏ: bắt buộc giải trình, kế hoạch khắc phục, hạn"]
+```
+
+Ngày thiếu báo cáo thực tế hiện là chưa có dữ liệu, không tính 0%. Mỗi snapshot lưu đầu vào, phiên bản baseline và ngưỡng để tính lại.
+
+### Đề xuất nguồn lực
+
+```mermaid
+flowchart TD
+  A["BCH lập đề xuất: vật tư, máy hoặc nhân công"] --> B["Gửi"]
+  B --> C{"Vật tư vượt khối lượng BOQ còn lại?"}
+  C -->|"Có"| D["Chặn đến khi có VO được duyệt"]
+  D --> B
+  C -->|"Không"| E["Phòng CM duyệt, người lập không tự duyệt"]
+  E --> F{"Loại đề xuất"}
+  F -->|"Vật tư"| G["Tạo và gửi MR: luồng PM hoặc Ban giám đốc theo hạn mức"]
+  F -->|"Máy, nhân công"| H["Chuyển Cung ứng ký hợp đồng đầu vào, Tài chính thanh toán"]
+  H --> I["Xác nhận cung ứng: không tạo duyệt QS hay đề nghị thanh toán"]
+```
+
+Đề xuất vượt hạn mức hoặc ngoài kế hoạch cần CM duyệt cấp 2 trước khi chuyển Cung ứng. Một đề xuất gắn đúng một hợp đồng đầu vào.
+
+### Nhật ký công trường
+
+```mermaid
+stateDiagram-v2
+  [*] --> Nhap
+  Nhap --> DaGui: BCH gửi
+  DaGui --> DaXacNhan: Người xác nhận khác người lập và người gửi
+  DaGui --> Nhap: Mở lại
+  DaXacNhan --> Nhap: Mở lại
+
+  state "Nháp" as Nhap
+  state "Đã gửi" as DaGui
+  state "Đã xác nhận" as DaXacNhan
+```
+
+### Biên bản nghiệm thu từng phần
+
+```mermaid
+stateDiagram-v2
+  [*] --> BanNhap
+  BanNhap --> ChoDuyet: Gửi
+  ChoDuyet --> DaDuyet: Duyệt, người duyệt khác người lập và người gửi
+  ChoDuyet --> BiTuChoi: Từ chối, người gửi nhận thông báo
+  BiTuChoi --> ChoDuyet: Sửa rồi gửi lại
+  DaDuyet --> [*]: Khóa
+
+  state "Bản nháp" as BanNhap
+  state "Chờ duyệt" as ChoDuyet
+  state "Đã duyệt" as DaDuyet
+  state "Bị từ chối" as BiTuChoi
+```
+
+Biên bản Đã duyệt hoặc Đã huỷ bị khóa.
+
+### Punchlist
+
+```mermaid
+stateDiagram-v2
+  [*] --> Mo
+  Mo --> DangXuLy
+  DangXuLy --> DaSua
+  DaSua --> DaXacNhan: Người có quyền xác nhận, phải phân loại nguyên nhân gốc
+  DaSua --> Mo: Mở lại, tăng số lần mở lại
+
+  state "Mở" as Mo
+  state "Đang xử lý" as DangXuLy
+  state "Đã sửa" as DaSua
+  state "Đã xác nhận" as DaXacNhan
+```
+
+Punchlist còn có trạng thái Đã huỷ và cờ Trễ hạn. Thứ tự Mở, Đang xử lý, Đã sửa theo danh sách trạng thái ở FR-009; spec không liệt kê bảng chuyển trạng thái.
+
+### Hồ sơ bàn giao
+
+```mermaid
+flowchart TD
+  A["Bản nháp"] --> B{"Đủ điều kiện sẵn sàng?"}
+  B -->|"Thiếu nghiệm thu từng phần đã duyệt, hoàn công chưa duyệt hết, còn punchlist, chạy thử hoặc checklist chưa xong"| C["Server từ chối"]
+  C --> A
+  B -->|"Đủ"| D["Sẵn sàng bàn giao"]
+  D --> E["Hoàn tất bàn giao: cần người ký và quyền hoàn tất"]
+  E --> F["Đã bàn giao"]
+  F --> G["Mở lại"]
+```
+
+Hồ sơ bàn giao còn có trạng thái Đã huỷ. Điều kiện sẵn sàng và điều kiện hoàn tất lấy từ User Story 5; Mở lại lấy từ danh sách trạng thái ở FR-015. Lưu bàn giao trên màn hình cũ trả về xung đột đồng thời.
+
 ## User Scenarios & Testing
 
 ### User Story 1 - Chuẩn bị và gate khởi công (Priority: P1)

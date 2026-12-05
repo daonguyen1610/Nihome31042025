@@ -36,7 +36,16 @@ Read the module spec (`specs/001-*` to `specs/010-*`) before changing a module. 
 3. `/speckit-plan <technical approach>`: writes `plan.md` with the Constitution Check, `research.md`, `data-model.md` and `contracts/`.
 4. `/speckit-tasks`, then `/speckit-analyze`: fix every critical finding before implementing.
 5. `/speckit-implement`, then `/speckit-converge` until no gap is left.
-6. In the same PR, update the module spec so it matches the delivered behavior, and update `docs/user_guide.md` and `docs/application_developer.md` where behavior or contracts changed.
+6. In the same PR, update the module spec so it matches the delivered behavior (including its flowcharts, see "Flowcharts in specs"), and update `docs/user_guide.md` and `docs/application_developer.md` where behavior or contracts changed.
+
+### Flowcharts in specs
+
+Every `specs/<NNN>-*/spec.md` shows its flows as Mermaid diagrams in a `## Sơ đồ luồng` section, placed after the delivery-status table (module specs) or before `User Scenarios & Testing` (feature specs). GitHub renders them; add no tool or dependency.
+
+- Draw each status lifecycle as `stateDiagram-v2`, and each multi-step or cross-role process (approval chain, gate, handoff) as `flowchart`. Keep a diagram to about 15 nodes; split it when it grows.
+- Draw only delivered behavior, taken from the spec's FRs and scenarios or from the code. Never draw a transition, actor or rule that nobody confirmed. A `Target` or `Open decision` item goes in the text under the diagram, not in the diagram.
+- Quote node labels that contain punctuation (`["..."]`). Use ASCII state ids with `state "Tên" as id` for Vietnamese names.
+- A change that alters a status, transition, gate or approver updates the diagram in the same PR. A merged feature directory stays a historical record and keeps no new diagrams.
 
 **Bug fix, docs-only or no behavior change:** skip the spec flow and follow "Bug reports" below. If the fix changes what the module spec says, update the module spec too.
 

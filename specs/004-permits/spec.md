@@ -24,6 +24,72 @@ Kích hoạt pháp lý khi hợp đồng đầu ra chuyển sang Đang thực hi
 | Mẫu checklist theo loại và quy mô công trình được NICON duyệt, tự chọn mẫu | Open decision | Cơ chế đã trả lời 19/11; nội dung mẫu do Pháp lý lập. Mẫu hiện có trong môi trường phát triển vẫn là Nháp |
 | Mục bắt buộc của checklist là điều kiện cho mọi giai đoạn thi công | Target | Hiện chỉ gate khởi công theo `005-construction` |
 
+## Sơ đồ luồng
+
+Các sơ đồ dưới đây vẽ luồng đã giao, lấy từ User Story 1 đến 3 và FR-001 đến FR-006. Bảng chuyển trạng thái giấy phép lấy từ `PermitChecklistService.ValidateStatusTransition`. Khi hành vi đổi, sửa sơ đồ cùng PR.
+
+### Kích hoạt pháp lý khi hợp đồng bắt đầu thực hiện
+
+```mermaid
+flowchart TD
+  A["Hợp đồng đầu ra Đã ký, phạm vi Thiết kế, Pháp lý hoặc Thi công"] --> B["Chuyển Đang thực hiện"]
+  B --> C{"Đã kích hoạt pháp lý?"}
+  C -->|"Chưa"| D["Server từ chối, mở trình hướng dẫn"]
+  D --> E["Bước 1: kiểm tra hợp đồng và Dự án"]
+  E --> F["Bước 2: chọn mẫu checklist đã xuất bản"]
+  F --> G["Bước 3: phân công từng giấy phép"]
+  G --> H["Bước 4: xem lại và xác nhận"]
+  H --> I["Tạo nhóm công việc Pháp lý, hợp đồng sau dùng lại nhóm"]
+  I --> B
+  C -->|"Rồi"| J["Hợp đồng Đang thực hiện"]
+```
+
+Xác nhận chưa thành công thì không có giấy phép nào được tạo và hợp đồng giữ nguyên trạng thái.
+
+### Mẫu checklist pháp lý
+
+```mermaid
+flowchart LR
+  A["Pháp lý soạn mẫu, bốn ngôn ngữ"] --> B["Người khác người soạn duyệt, có số tham chiếu của CM hoặc NICON"]
+  B --> C["PM hoặc Admin xuất bản"]
+  C --> D["Mẫu đã xuất bản, không sửa trực tiếp"]
+  D -->|"Soạn phiên bản mới"| A
+  D --> E["Ngừng áp dụng: dự án đã dùng giữ nguyên"]
+```
+
+### Trạng thái giấy phép với cơ quan cấp
+
+```mermaid
+stateDiagram-v2
+  [*] --> ChuaChuanBi
+  ChuaChuanBi --> DangChuanBi
+  DangChuanBi --> DaNop: Cần bộ hồ sơ nộp và ngày nộp
+  DangChuanBi --> BiTuChoi
+  DaNop --> DangThamDinh
+  DaNop --> BoSung
+  DaNop --> DaCap
+  DaNop --> BiTuChoi
+  DangThamDinh --> BoSung
+  DangThamDinh --> DaCap: Cần giấy phép đã cấp và ngày cấp
+  DangThamDinh --> BiTuChoi
+  BoSung --> DangChuanBi
+  BoSung --> DaNop
+  DaCap --> HetHan
+  BiTuChoi --> DangChuanBi
+  HetHan --> DangChuanBi
+
+  state "Chưa chuẩn bị" as ChuaChuanBi
+  state "Đang chuẩn bị" as DangChuanBi
+  state "Đã nộp" as DaNop
+  state "Đang thẩm định" as DangThamDinh
+  state "Bổ sung hồ sơ" as BoSung
+  state "Đã cấp" as DaCap
+  state "Bị từ chối" as BiTuChoi
+  state "Hết hạn" as HetHan
+```
+
+Công việc Pháp lý liên kết chỉ gửi Hoàn thành được khi giấy phép đã ở Đã cấp. Người duyệt độc lập xác nhận công việc, hoặc trả lại kèm lý do.
+
 ## User Scenarios & Testing
 
 ### User Story 1 - Kích hoạt pháp lý khi hợp đồng bắt đầu thực hiện (Priority: P1)
