@@ -108,6 +108,31 @@ const CODED_ERRORS: Record<string, string> = {
   DELEGATION_DEPARTMENT_MISSING: "delegation.error.departmentMissing",
   DELEGATION_BUSY: "delegation.error.busy",
   DELEGATION_NOT_REVOCABLE: "delegation.error.notRevocable",
+  IFC_APPROVAL_FLOW_MISSING: "ifcRelease.error.IFC_APPROVAL_FLOW_MISSING",
+  IFC_APPROVAL_FLOW_INVALID: "ifcRelease.error.IFC_APPROVAL_FLOW_INVALID",
+  IFC_APPROVAL_CHAIN_EMPTY: "ifcRelease.error.IFC_APPROVAL_CHAIN_EMPTY",
+  IFC_NOT_DRAFT: "ifcRelease.error.IFC_NOT_DRAFT",
+  IFC_PENDING_LOCKED: "ifcRelease.error.IFC_PENDING_LOCKED",
+  IFC_NOT_PENDING: "ifcRelease.error.IFC_NOT_PENDING",
+  IFC_PM_MISSING: "ifcRelease.error.IFC_PM_MISSING",
+  IFC_DESIGN_MANAGER_MISSING: "ifcRelease.error.IFC_DESIGN_MANAGER_MISSING",
+  IFC_APPROVERS_SAME_PERSON: "ifcRelease.error.IFC_APPROVERS_SAME_PERSON",
+  IFC_AUTHOR_IS_APPROVER: "ifcRelease.error.IFC_AUTHOR_IS_APPROVER",
+  IFC_APPROVER_NOT_CHOSEN: "ifcRelease.error.IFC_APPROVER_NOT_CHOSEN",
+  IFC_APPROVER_TWICE: "ifcRelease.error.IFC_APPROVER_TWICE",
+  IFC_APPROVER_NOT_ELIGIBLE: "ifcRelease.error.IFC_APPROVER_NOT_ELIGIBLE",
+  IFC_NOT_YOUR_TURN: "ifcRelease.error.IFC_NOT_YOUR_TURN",
+  IFC_NOT_ALLOWED: "ifcRelease.error.IFC_NOT_ALLOWED",
+  IFC_APPROVER_ALREADY_DECIDED: "ifcRelease.error.IFC_APPROVER_ALREADY_DECIDED",
+  IFC_RETURN_REASON_REQUIRED: "ifcRelease.error.IFC_RETURN_REASON_REQUIRED",
+  IFC_WITHDRAW_NOT_AUTHOR: "ifcRelease.error.IFC_WITHDRAW_NOT_AUTHOR",
+  IFC_NO_ITEMS: "ifcRelease.error.IFC_NO_ITEMS",
+  IFC_NO_RECIPIENTS: "ifcRelease.error.IFC_NO_RECIPIENTS",
+  IFC_CLIENT_APPROVAL_MISSING: "ifcRelease.error.IFC_CLIENT_APPROVAL_MISSING",
+  IFC_DRAWING_NOT_READY: "ifcRelease.error.IFC_DRAWING_NOT_READY",
+  IFC_RECIPIENT_NOT_ELIGIBLE: "ifcRelease.error.IFC_RECIPIENT_NOT_ELIGIBLE",
+  WORKFLOW_IFC_PM_LAST_STEP_REQUIRED: "workflow.error.ifcPmLastStep",
+  WORKFLOW_IFC_EVERYONE_NOT_ALLOWED: "workflow.error.ifcEveryoneNotAllowed",
 };
 
 /** The localized message for a coded business error, or null when the code is not one of them. */
@@ -116,13 +141,20 @@ export function codedErrorMessage(data: unknown, t: Translate): string | null {
     return null;
   const key = CODED_ERRORS[data.code];
   if (!key) return null;
-  const raw =
+  const nested =
     "params" in data && data.params && typeof data.params === "object"
       ? (data.params as Record<string, unknown>)
       : {};
+  // The IFC endpoints send their context beside the code, not under params.
+  const raw: Record<string, unknown> = data.code.startsWith("IFC_")
+    ? { ...(data as Record<string, unknown>), ...nested }
+    : nested;
   const params: Record<string, string | number> = {};
   for (const [name, value] of Object.entries(raw))
     if (typeof value === "string" || typeof value === "number") params[name] = value;
+  if (Array.isArray(raw.drawingCodes)) params.drawingCodes = raw.drawingCodes.join(", ");
+  if (data.code === "IFC_APPROVER_NOT_ELIGIBLE" && typeof raw.reason === "string")
+    params.reason = t(`ifcRelease.error.reason.${raw.reason}`);
   // A role is named by its translation key, so it reads in the user's language.
   const roleOf = (item: Record<string, unknown>) =>
     item.roleLabelKey ? t(String(item.roleLabelKey)) : String(item.roleName ?? "");

@@ -347,6 +347,9 @@ internal static class DeletionImpactPlanner
         await AddAsync(items, "design.ifcRecipients", DeletionImpactActions.Delete,
             db.IfcReleaseRecipients.Where(item => ifcReleaseIds.Contains(item.IfcReleaseId)),
             item => item.Id, item => item.Name, ct);
+        await AddAsync(items, "design.ifcReleaseDecisions", DeletionImpactActions.Delete,
+            db.IfcReleaseDecisions.Where(item => ifcReleaseIds.Contains(item.IfcReleaseId)),
+            item => item.Id, item => item.Action, ct);
         await AddAsync(items, "design.taskDependencies", DeletionImpactActions.Delete,
             db.ConstructionTaskDependencies.Where(item => constructionTaskIds.Contains(item.TaskId) ||
                 constructionTaskIds.Contains(item.PredecessorTaskId)),

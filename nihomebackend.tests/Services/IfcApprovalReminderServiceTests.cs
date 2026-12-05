@@ -1,0 +1,208 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging.Abstractions;
+using Moq;
+using NihomeBackend.Data;
+using NihomeBackend.Models;
+using NihomeBackend.Services;
+using nihomebackend.tests.Helpers;
+
+namespace nihomebackend.tests.Services;
+
+/// <summary>
+/// Overdue reminders for IFC packets: the person whose turn it is is reminded once per opening of a step,
+/// and only when they can still decide it.
+/// </summary>
+public sealed class IfcApprovalReminderServiceTests : IDisposable
+{
+    private static readonly DateTime Now = new(2026, 12, 5, 9, 0, 0, DateTimeKind.Utc);
+    private readonly AppDbContext db = DbContextFactory.Create();
+    private readonly Mock<INotificationService> notifications = new();
+    private readonly Mock<IPermissionService> permissions = new();
+    private readonly IfcApprovalReminderService service;
+    private readonly ApplicationUser chuNhiem;
+    private readonly ApplicationUser projectManager;
+    private readonly ApplicationUser preparer;
+    private readonly DesignProject project;
+
+    public IfcApprovalReminderServiceTests()
+    {
+        permissions.Setup(item => item.HasAsync(It.IsAny<int>(), "design.ifc.release", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(true);
+        service = new IfcApprovalReminderService(db, notifications.Object, permissions.Object,
+            NullLogger<IfcApprovalReminderService>.Instance);
+        chuNhiem = Staff("0911777001", "Lê Thị Chủ Nhiệm");
+        projectManager = Staff("0911777002", "Trần Văn PM");
+        preparer = Staff("0911777003", "Phạm Văn Chủ Trì");
+        var customer = new Customer { Name = "Công ty Hưng Phát", Type = CustomerType.Company };
+        db.Customers.Add(customer);
+        db.SaveChanges();
+        var operational = new OperationalProject
+        {
+            Code = "PJ-IFC-RM",
+            Name = "Nhà xưởng Hưng Phát",
+            CustomerId = customer.Id,
+            ProjectManagerUserId = projectManager.Id,
+        };
+        db.OperationalProjects.Add(operational);
+        db.SaveChanges();
+        project = new DesignProject
+        {
+            OperationalProjectId = operational.Id,
+            ProjectCode = "DP-IFC-RM",
+            Name = "Thiết kế nhà xưởng",
+            CustomerId = customer.Id,
+            ProjectManagerUserId = chuNhiem.Id,
+            CurrentStage = DesignProjectStage.ShopDrawing,
+        };
+        db.DesignProjects.Add(project);
+        db.SaveChanges();
+    }
+
+    [Fact]
+    public async Task OverdueStep_RemindsItsHolderOnce_EvenWhenRunTwice()
+    {
+        var release = Waiting(startedHoursAgo: 30, slaHours: 24);
+
+        await service.SendOverdueAsync(Now, CancellationToken.None);
+        await service.SendOverdueAsync(Now.AddMinutes(15), CancellationToken.None);
+
+        notifications.Verify(item => item.NotifyFromTemplateAsync(chuNhiem.Id,
+            IfcApprovalReminderService.TemplateCode,
+            It.Is<IDictionary<string, string>>(data => data["releaseNumber"] == release.ReleaseNumber
+                && data["stepName"] == "Chủ nhiệm kiểm tra"),
+            "IfcRelease", release.Id, $"/admin/ifc-releases/{release.Id}", It.IsAny<string>()), Times.Once);
+        Assert.Equal(1, await db.CrmDueReminders.CountAsync(r => r.Kind == CrmDueReminderKinds.IfcApprovalOverdue));
+    }
+
+    [Fact]
+    public async Task StepWithinItsHours_IsNotReminded()
+    {
+        Waiting(startedHoursAgo: 10, slaHours: 24);
+
+        await service.SendOverdueAsync(Now, CancellationToken.None);
+
+        notifications.VerifyNoOtherCalls();
+    }
+
+    [Fact]
+    public async Task ASendAgainAfterAReturn_RemindsAgainForTheNewOpening()
+    {
+        var release = Waiting(startedHoursAgo: 30, slaHours: 24);
+        await service.SendOverdueAsync(Now, CancellationToken.None);
+
+        // Returned, sent again two days later and overdue again: a new Submit row opens the step.
+        release.Decisions.Add(new IfcReleaseDecision
+        {
+            Action = IfcReleaseDecisionActions.Return,
+            ActorUserId = chuNhiem.Id,
+            Reason = "Thiếu bản vẽ",
+            CreatedAt = Now,
+        });
+        release.Decisions.Add(new IfcReleaseDecision
+        {
+            Action = IfcReleaseDecisionActions.Submit,
+            ActorUserId = preparer.Id,
+            CreatedAt = Now,
+        });
+        db.SaveChanges();
+        var steps = NewSteps(startedAt: Now.AddHours(-26));
+        release.ApprovalStepsJson = QuoteApprovalChain.Write(steps);
+        db.SaveChanges();
+        await service.SendOverdueAsync(Now.AddDays(2), CancellationToken.None);
+
+        notifications.Verify(item => item.NotifyFromTemplateAsync(chuNhiem.Id,
+            IfcApprovalReminderService.TemplateCode, It.IsAny<IDictionary<string, string>>(), "IfcRelease", release.Id,
+            It.IsAny<string>(), It.IsAny<string>()), Times.Exactly(2));
+    }
+
+    [Fact]
+    public async Task HolderWhoCannotDecide_IsNotReminded()
+    {
+        // The preparer is also the Chủ nhiệm of the dossier's step, so the packet stalls rather than nagging them.
+        Waiting(startedHoursAgo: 30, slaHours: 24, createdBy: chuNhiem.Id, submittedBy: chuNhiem.Id);
+
+        await service.SendOverdueAsync(Now, CancellationToken.None);
+
+        notifications.VerifyNoOtherCalls();
+    }
+
+    [Fact]
+    public async Task InactiveHolder_IsNotReminded()
+    {
+        Waiting(startedHoursAgo: 30, slaHours: 24);
+        chuNhiem.IsActive = false;
+        db.SaveChanges();
+
+        await service.SendOverdueAsync(Now, CancellationToken.None);
+
+        notifications.VerifyNoOtherCalls();
+    }
+
+    [Fact]
+    public async Task HolderWithoutTheReleaseRight_IsNotReminded()
+    {
+        Waiting(startedHoursAgo: 30, slaHours: 24);
+        permissions.Setup(item => item.HasAsync(chuNhiem.Id, "design.ifc.release", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(false);
+
+        await service.SendOverdueAsync(Now, CancellationToken.None);
+
+        notifications.VerifyNoOtherCalls();
+    }
+
+    private List<QuoteApprovalStep> NewSteps(DateTime startedAt) =>
+    [
+        new(1, "Chủ nhiệm kiểm tra", "DESIGN_MANAGER", null, 24, chuNhiem.Id, chuNhiem.FullName!, startedAt, null),
+        new(2, "PM phê duyệt", "PM", null, 24, projectManager.Id, projectManager.FullName!, null, null),
+    ];
+
+    /// <summary>A packet waiting at the Chủ nhiệm's step that started <paramref name="startedHoursAgo"/> hours ago.</summary>
+    private IfcRelease Waiting(int startedHoursAgo, int slaHours, int? createdBy = null, int? submittedBy = null)
+    {
+        var started = Now.AddHours(-startedHoursAgo);
+        var steps = NewSteps(started);
+        steps[0] = steps[0] with { SlaHours = slaHours };
+        var release = new IfcRelease
+        {
+            DesignProjectId = project.Id,
+            ReleaseNumber = $"IFC-RM-{Guid.NewGuid():N}"[..14],
+            Title = "Phát hành bản vẽ IFC nhà xưởng",
+            Status = IfcReleaseStatus.PendingCheck,
+            ApprovalStepsJson = QuoteApprovalChain.Write(steps),
+            ApprovalStepIndex = 0,
+            CreatedByUserId = createdBy ?? preparer.Id,
+            SubmittedByUserId = submittedBy ?? preparer.Id,
+            SubmittedAt = started,
+            Decisions =
+            [
+                new IfcReleaseDecision
+                {
+                    Action = IfcReleaseDecisionActions.Submit,
+                    ActorUserId = submittedBy ?? preparer.Id,
+                    CreatedAt = started,
+                },
+            ],
+        };
+        db.IfcReleases.Add(release);
+        db.SaveChanges();
+        return release;
+    }
+
+    private ApplicationUser Staff(string phone, string name)
+    {
+        var user = new ApplicationUser
+        {
+            PhoneNumber = phone,
+            FullName = name,
+            Email = $"{phone}@example.com",
+            Role = UserRole.USER,
+            IsActive = true,
+            PasswordHash = "x",
+        };
+        db.Users.Add(user);
+        db.SaveChanges();
+        return user;
+    }
+
+    public void Dispose() => db.Dispose();
+}

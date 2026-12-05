@@ -48,6 +48,8 @@ public sealed class DesignPermitIfcPipelineTests(NihomeWebApplicationFactory fac
             name = "Factory design workspace",
         });
         var projectId = Id(design);
+        // Chủ nhiệm and PM chính of the dossier, two people other than the design head who sends the packet.
+        await WithDbAsync(db => IfcApprovalTestHelper.AssignApproversAsync(db, projectId));
         var legalUsers = await WithDbAsync(async db => new
         {
             LegalLeadId = await db.Users.Where(user => user.PhoneNumber ==
@@ -190,7 +192,8 @@ public sealed class DesignPermitIfcPipelineTests(NihomeWebApplicationFactory fac
         await AssertStageAsync(projectId, DesignProjectStage.ShopDrawing);
         var release = await PostAsync("/api/ifc-releases", new { designProjectId = projectId, title = "Factory construction issue 01" });
         var releasePath = $"/api/ifc-releases/{Id(release)}";
-        await RejectAsync(releasePath + "/release", null, HttpStatusCode.BadRequest);
+        var releaseId = Id(release);
+        await RefuseSubmitAsync(releaseId);
         (await GetAsync(releasePath)).GetProperty("status").GetString().Should().Be("Draft");
 
         await LoginAsync("DESIGN_MANAGER");
@@ -220,20 +223,21 @@ public sealed class DesignPermitIfcPipelineTests(NihomeWebApplicationFactory fac
         await RejectAsync(shopPath + "/status", new { status = "Released" }, HttpStatusCode.BadRequest);
         (await GetAsync(shopPath)).GetProperty("status").GetString().Should().Be("Approved");
         await PostAsync(releasePath + "/items", new { shopDrawingIds = new[] { shopId } });
-        await RejectAsync(releasePath + "/release", null, HttpStatusCode.BadRequest);
+        await RefuseSubmitAsync(releaseId);
         release = await PostAsync(releasePath + "/recipients", new { name = "Factory site construction team", recipientTypeCode = "main-contractor" });
         var recipientId = Id(release.GetProperty("recipients")[0]);
         await RejectAsync(releasePath + $"/recipients/{recipientId}/acknowledge", new { acknowledgementNote = "Too early" }, HttpStatusCode.BadRequest);
         (await GetAsync(releasePath)).GetProperty("recipients")[0].GetProperty("isAcknowledged").GetBoolean().Should().BeFalse();
-        await LoginAsync("DESIGN_MANAGER");
-        await RejectAsync(releasePath + "/release", null, HttpStatusCode.NotFound);
+        (await Client.PostAsync(releasePath + "/release", null)).StatusCode.Should().Be(HttpStatusCode.NotFound);
         (await GetAsync(releasePath)).GetProperty("status").GetString().Should().Be("Draft");
-        await LoginAsync("DEPT_HEAD:DESIGN");
-        release = await PostAsync(releasePath + "/release");
+        // The design head sends, the Chủ nhiệm checks, the PM approves last and issues the packet.
+        await IfcApprovalTestHelper.ReleaseThroughApprovalAsync(Client, Factory.Services, releaseId);
+        release = await GetAsync(releasePath);
         release.GetProperty("status").GetString().Should().Be("Released");
-        release.GetProperty("issuedByUserId").GetInt32().Should().Be(fixture.LeadId);
+        release.GetProperty("issuedByUserId").GetInt32()
+            .Should().Be(await WithDbAsync(db => PendingApprovalFixture.UserIdAsync(db, IfcApprovalTestHelper.ProjectManager)));
         var releaseDate = release.GetProperty("releaseDate").GetString();
-        await RejectAsync(releasePath + "/release", null, HttpStatusCode.BadRequest);
+        await RefuseSubmitAsync(releaseId);
         (await GetAsync(releasePath)).GetProperty("releaseDate").GetString().Should().Be(releaseDate);
         await LoginAsync("PM");
         release = await PostAsync(releasePath + $"/recipients/{recipientId}/acknowledge", new { acknowledgementNote = "Site team confirms construction issue 01 received." });
@@ -247,6 +251,14 @@ public sealed class DesignPermitIfcPipelineTests(NihomeWebApplicationFactory fac
             revisions.Should().ContainSingle(r => r.IsCurrent);
             (await db.DesignProjects.SingleAsync(p => p.Id == projectId)).OperationalProjectId.Should().Be(fixture.OperationalProjectId);
         });
+    }
+
+    /// <summary>The design head tries to send the packet and is refused; the packet stays as it was.</summary>
+    private async Task RefuseSubmitAsync(int releaseId)
+    {
+        using var response = await IfcApprovalTestHelper.StepAsync(Client, Factory.Services,
+            IfcApprovalTestHelper.Preparer, releaseId, "submit");
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest, await response.Content.ReadAsStringAsync());
     }
 
     private Task LoginAsync(string role) => AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, role));

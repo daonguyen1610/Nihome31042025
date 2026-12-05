@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using NihomeBackend.Constants;
 using NihomeBackend.Models;
 using NihomeBackend.Models.Rbac;
+using NihomeBackend.Services;
 
 namespace NihomeBackend.Data;
 
@@ -89,6 +90,7 @@ public static class SampleCrmDataSeeder
         SeedDesignSampleFiles(db, webRootPath);
         SeedDrawingRevisions(db, designOwner, now);
         SeedIfcReleases(db, designOwner, now);
+        SeedPendingIfcRelease(db, now);
         SeedConstructionTasks(db, projectManager, now);
         SeedSiteDiaries(db, projectManager, now);
         SeedPunchItems(db, projectManager, now);
@@ -3082,6 +3084,96 @@ public static class SampleCrmDataSeeder
         };
         db.IfcReleases.Add(release);
         foreach (var drawing in approvedDrawings) drawing.Status = ShopDrawingStatus.Released;
+        db.SaveChanges();
+    }
+
+    /// <summary>
+    /// Issue #511 showcase: a second IFC packet whose Chủ nhiệm check is done and which waits for the
+    /// project's PM, so "Chờ tôi duyệt" has a sample. Skipped when the architect, Chủ nhiệm and PM
+    /// are not three different people. Idempotent on the release number.
+    /// </summary>
+    private static void SeedPendingIfcRelease(AppDbContext db, DateTime now)
+    {
+        const string releaseNumber = "IFC-SAMPLE-002";
+        var project = db.DesignProjects
+            .Include(dp => dp.OperationalProject)
+            .Where(dp => dp.Note != null && dp.Note.StartsWith(SampleDesignProjectMarker)
+                      && dp.CurrentStage == DesignProjectStage.ShopDrawing)
+            .OrderBy(dp => dp.Id)
+            .FirstOrDefault();
+        if (project is null || db.IfcReleases.Any(r => r.DesignProjectId == project.Id
+                && r.ReleaseNumber == releaseNumber)) return;
+        if (project.ProjectManagerUserId is not int designManagerId
+            || project.OperationalProject?.ProjectManagerUserId is not int pmId) return;
+        var architect = ResolveRoleUser(db, RbacRoleCodes.Architect, db.Users.OrderBy(u => u.Id).First());
+        if (new[] { architect.Id, designManagerId, pmId }.Distinct().Count() != 3) return;
+
+        const string drawingCode = "KC-SD-002";
+        var drawing = db.ShopDrawings.FirstOrDefault(d => d.DesignProjectId == project.Id && d.DrawingCode == drawingCode);
+        if (drawing is null)
+        {
+            drawing = new ShopDrawing
+            {
+                DesignProjectId = project.Id,
+                DisciplineCode = "structure",
+                ConstructionItem = "Dầm sàn tầng 1",
+                DrawingCode = drawingCode,
+                Title = "Bố trí cốt thép dầm sàn tầng 1",
+                OwnerUserId = architect.Id,
+                Status = ShopDrawingStatus.Approved,
+                Note = "[SAMPLE_SD] Bản vẽ thiết kế chi tiết mẫu chờ phát hành IFC.",
+                CreatedByUserId = architect.Id,
+                UpdatedByUserId = architect.Id,
+                CreatedAt = now.AddDays(-9),
+                UpdatedAt = now.AddDays(-4),
+            };
+            db.ShopDrawings.Add(drawing);
+        }
+
+        var submittedAt = now.AddDays(-2);
+        var checkedAt = now.AddDays(-1);
+        string NameOf(int id) => db.Users.Where(u => u.Id == id).Select(u => u.FullName ?? u.Email).First();
+        var steps = new List<QuoteApprovalStep>
+        {
+            new(1, "Chủ nhiệm thiết kế kiểm tra", RbacRoleCodes.DesignManager, null, 24, designManagerId,
+                NameOf(designManagerId), submittedAt, checkedAt),
+            new(2, "PM xác nhận phát hành", RbacRoleCodes.ProjectManager, null, 24, pmId,
+                NameOf(pmId), checkedAt, null),
+        };
+        db.IfcReleases.Add(new IfcRelease
+        {
+            DesignProject = project,
+            ReleaseNumber = releaseNumber,
+            Title = "Phát hành bản vẽ IFC kết cấu xưởng may tầng 1",
+            Status = IfcReleaseStatus.PendingApproval,
+            ApprovalStepsJson = QuoteApprovalChain.Write(steps),
+            ApprovalStepIndex = 1,
+            SubmittedByUserId = architect.Id,
+            SubmittedAt = submittedAt,
+            Note = "[SAMPLE_IFC_PENDING] Gói chờ PM xác nhận phát hành.",
+            CreatedByUserId = architect.Id,
+            UpdatedByUserId = designManagerId,
+            CreatedAt = now.AddDays(-3),
+            UpdatedAt = checkedAt,
+            Items = [new IfcReleaseItem { ShopDrawing = drawing }],
+            Recipients =
+            [
+                new IfcReleaseRecipient { Name = "Công ty Xây dựng Bắc Việt", RecipientTypeCode = "main-contractor" },
+                new IfcReleaseRecipient { Name = "Tư vấn Giám sát Hưng Phát", RecipientTypeCode = "supervisor" },
+            ],
+            Decisions =
+            [
+                new IfcReleaseDecision { Action = IfcReleaseDecisionActions.Submit, ActorUserId = architect.Id, CreatedAt = submittedAt },
+                new IfcReleaseDecision
+                {
+                    Action = IfcReleaseDecisionActions.Approve,
+                    StepOrder = 1,
+                    StepName = steps[0].Name,
+                    ActorUserId = designManagerId,
+                    CreatedAt = checkedAt,
+                },
+            ],
+        });
         db.SaveChanges();
     }
 

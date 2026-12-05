@@ -7,7 +7,7 @@ import { ListPagination } from "@/components/admin/ListPagination";
 import { useConfirm } from "@/components/ui/confirmation";
 import { FieldScope } from "@/components/ui/field-scope";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { CheckCircle2, Loader2, Plus, Rocket, ShieldCheck, Trash2, XCircle } from "lucide-react";
+import { CheckCircle2, Clock, Loader2, Plus, ShieldCheck, Trash2, XCircle } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { DeletionImpactDialog } from "@/components/admin/DeletionImpactDialog";
 import { Button } from "@/components/ui/button";
@@ -56,9 +56,12 @@ import {
   type ShopDrawingResponse,
 } from "@/services/adminApi";
 import { formatDate as formatDateInZone } from "@/lib/displaySettings";
+import { IfcApprovalPanel } from "./IfcApprovalPanel";
 
 const STATUS_BADGE: Record<IfcReleaseStatus, string> = {
   Draft: "border-border bg-muted/30 text-foreground",
+  PendingCheck: "border-warning/40 bg-warning-soft text-warning-strong",
+  PendingApproval: "border-warning/40 bg-warning-soft text-warning-strong",
   Released: "border-success/30 bg-success-soft text-success-strong",
   Cancelled: "border-destructive/20 bg-destructive/10 text-destructive",
 };
@@ -92,7 +95,6 @@ export const IfcReleasesTab = ({ project }: Props) => {
   const effective = project.effectivePermissions;
   const canCreate = effective?.canCreate ?? has(ADMIN_PERMS.designIfcManage);
   const canManage = effective?.canUpdate ?? has(ADMIN_PERMS.designIfcManage);
-  const canRelease = canManage && has(ADMIN_PERMS.designIfcRelease);
   const canHardDelete = (effective?.canDelete ?? true) && has(ADMIN_PERMS.designRecordsHardDelete);
 
   const isShopStage =
@@ -331,28 +333,9 @@ export const IfcReleasesTab = ({ project }: Props) => {
     }
   };
 
-  // -------- release / cancel --------
-  const [releaseConfirmOpen, setReleaseConfirmOpen] = useState(false);
-  const [releaseError, setReleaseError] = useState<string | null>(null);
+  // -------- cancel --------
   const [cancelConfirmOpen, setCancelConfirmOpen] = useState(false);
   const [busy, setBusy] = useState(false);
-
-  const doRelease = async () => {
-    if (!selected) return;
-    setBusy(true);
-    setReleaseError(null);
-    try {
-      const { data } = await adminApi.releaseIfcRelease(selected.id);
-      setSelected(data);
-      toast({ title: t("ifcRelease.released") });
-      setReleaseConfirmOpen(false);
-      await fetchRows();
-    } catch (err) {
-      setReleaseError(uiError(err));
-    } finally {
-      setBusy(false);
-    }
-  };
 
   const doCancel = async () => {
     if (!selected) return;
@@ -450,12 +433,18 @@ export const IfcReleasesTab = ({ project }: Props) => {
       ) : null}
 
       {/* Status pills */}
-      <section className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+      <section className="grid grid-cols-2 gap-2 sm:grid-cols-5">
         <StatPill
           label={t("ifcRelease.status.Draft")}
           value={statusCounts.Draft ?? 0}
           tone="slate"
           icon={<ShieldCheck className="h-3.5 w-3.5" />}
+        />
+        <StatPill
+          label={t("ifcRelease.stats.pending")}
+          value={(statusCounts.PendingCheck ?? 0) + (statusCounts.PendingApproval ?? 0)}
+          tone="amber"
+          icon={<Clock className="h-3.5 w-3.5" />}
         />
         <StatPill
           label={t("ifcRelease.status.Released")}
@@ -519,6 +508,12 @@ export const IfcReleasesTab = ({ project }: Props) => {
                       {row.items.length} × {t("ifcRelease.field.items")} · {row.recipients.length} ×{" "}
                       {t("ifcRelease.field.recipients")}
                     </p>
+                    {row.approval.currentApproverName ? (
+                      <p className="mt-0.5 text-xs text-warning-strong">
+                        {row.approval.currentStepName}: {row.approval.currentApproverName}
+                        {row.approval.isOverdue ? ` · ${t("ifcRelease.approval.overdue")}` : null}
+                      </p>
+                    ) : null}
                   </div>
                   <div className="flex flex-col items-end gap-1">
                     <Badge
@@ -595,7 +590,7 @@ export const IfcReleasesTab = ({ project }: Props) => {
                               {t(`shopDrawing.status.${item.status}`)}
                             </p>
                           </div>
-                          {canManage ? (
+                          {canManage && isDraft ? (
                             <Button
                               aria-label={t("common.delete")}
                               variant="ghost"
@@ -701,7 +696,7 @@ export const IfcReleasesTab = ({ project }: Props) => {
                                 {t("ifcRelease.action.acknowledge")}
                               </Button>
                             ) : null}
-                            {canManage ? (
+                            {canManage && isDraft ? (
                               <Button
                                 aria-label={t("common.delete")}
                                 variant="ghost"
@@ -780,6 +775,14 @@ export const IfcReleasesTab = ({ project }: Props) => {
                     </div>
                   ) : null}
                 </section>
+
+                <IfcApprovalPanel
+                  release={selected}
+                  onChanged={async (data) => {
+                    setSelected(data);
+                    await fetchRows();
+                  }}
+                />
               </div>
 
               <DialogFooter className="flex-wrap gap-2">
@@ -802,19 +805,6 @@ export const IfcReleasesTab = ({ project }: Props) => {
                   >
                     <XCircle className="mr-1 h-4 w-4" />
                     {t("ifcRelease.action.cancel")}
-                  </Button>
-                ) : null}
-                {isDraft && canRelease ? (
-                  <Button
-                    className="bg-success-strong hover:bg-success-strong/90"
-                    onClick={() => setReleaseConfirmOpen(true)}
-                    disabled={
-                      busy || selected.items.length === 0 || selected.recipients.length === 0
-                    }
-                    data-testid="ifc-release"
-                  >
-                    <Rocket className="mr-1 h-4 w-4" />
-                    {t("ifcRelease.action.release")}
                   </Button>
                 ) : null}
                 <Button variant="outline" onClick={() => setSelected(null)}>
@@ -865,42 +855,6 @@ export const IfcReleasesTab = ({ project }: Props) => {
       </Dialog>
 
       {/* release confirmation */}
-      <AlertDialog
-        open={releaseConfirmOpen}
-        onOpenChange={(open) => {
-          setReleaseConfirmOpen(open);
-          if (!open) setReleaseError(null);
-        }}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>{t("ifcRelease.action.release")}</AlertDialogTitle>
-            <AlertDialogDescription>
-              {t("ifcRelease.confirmRelease").replace("{code}", selected?.releaseNumber ?? "")}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          {releaseError && (
-            <p role="alert" className="break-words text-base leading-relaxed text-destructive">
-              {releaseError}
-            </p>
-          )}
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={busy}>{t("common.cancel")}</AlertDialogCancel>
-            <AlertDialogAction
-              className="bg-success-strong hover:bg-success-strong/90"
-              onClick={(e) => {
-                e.preventDefault();
-                void doRelease();
-              }}
-              disabled={busy}
-              data-testid="ifc-release-confirm"
-            >
-              {t("ifcRelease.action.release")}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-
       {/* cancel confirmation */}
       <AlertDialog open={cancelConfirmOpen} onOpenChange={setCancelConfirmOpen}>
         <AlertDialogContent>
@@ -949,6 +903,7 @@ export const IfcReleasesTab = ({ project }: Props) => {
 
 const TONE_BG: Record<string, string> = {
   slate: "border-border bg-muted/30 text-foreground",
+  amber: "border-warning/40 bg-warning-soft text-warning-strong",
   emerald: "border-success/30 bg-success-soft text-success-strong",
   rose: "border-destructive/20 bg-destructive/10 text-destructive",
 };

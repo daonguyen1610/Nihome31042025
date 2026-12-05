@@ -241,7 +241,7 @@ Ngày 19/11/2026 NICON trả lời phần lớn câu hỏi của đội lập tr
 6. Q-02: công việc nội bộ chỉ theo dõi, không có bước duyệt và không có trọng số KPI riêng; đi vào 30% do quản lý chấm. Tỷ lệ 70/30 (PRD v2 mục 6), mục tiêu từng chỉ số KPI và KPI các vai trò còn lại (trưởng bộ phận, Chủ nhiệm thiết kế, Thủ kho) là đề xuất, Ban giám đốc chốt khi ký ban hành.
 7. Q-03: chủ dự án giao việc liên phòng (Sales ở giai đoạn 1 và 2, PM từ cổng 3). Người nhận chưa có trong đội thì việc vào hàng chờ của trưởng bộ phận phòng nhận. Hàng chờ đã có cho RFI và kế hoạch đấu thầu; quy tắc chung chưa kiểm chứng.
 8. Q-04: sơ đồ phòng ban chính thức là mục 2 của Bộ quy trình ISO lần 2, 6 khối; Pháp lý thuộc khối Quản lý dự án. Cơ cấu vai trò đã theo 16 vai trò của PRD v2.
-9. Q-07, Q-08, Q-10: trưởng và phó phòng Thiết kế tự thêm mình vào đội dự án với vai trò I nếu muốn theo dõi. Hồ sơ thiết kế không bị xóa, chỉ Hủy hoặc thay bằng Rev mới; đã có Đóng hồ sơ, nhưng xóa cứng hồ sơ chưa trình khách vẫn còn. NICON thêm bước PM phê duyệt phát hành IFC; code phát hành IFC khi revision Chi tiết được khách duyệt và chưa có bước PM riêng.
+9. Q-07, Q-08, Q-10: trưởng và phó phòng Thiết kế tự thêm mình vào đội dự án với vai trò I nếu muốn theo dõi. Hồ sơ thiết kế không bị xóa, chỉ Hủy hoặc thay bằng Rev mới; đã có Đóng hồ sơ, nhưng xóa cứng hồ sơ chưa trình khách vẫn còn. Phát hành IFC đi qua Chủ nhiệm kiểm tra và PM duyệt (mục 3.2.7).
 10. Q-09: cơ chế danh mục, mẫu, checklist dự án đã có. Nội dung danh mục và mẫu do Pháp lý lập; chưa có mẫu NICON đã duyệt.
 11. Ma trận duyệt: hạn mức A và B do Ban giám đốc chốt, hiện là cài đặt do quản trị viên nhập. Chính sách VO chính thức là đề xuất chờ Ban giám đốc ban hành.
 12. Chứng từ thanh toán: bộ chứng từ cho 4 loại gói đầu vào là bản nháp chờ Kế toán (chị K) xác nhận. Điều kiện tạm ứng và trả trước cũng chờ Kế toán.
@@ -361,7 +361,7 @@ Nhóm công việc đi theo **Dự kiến → Đang thực hiện → Hoàn thà
 **Việc của tôi** (menu quản trị, cần quyền xem nhóm công việc) gom các công việc trong nhóm công việc và các đầu việc tiến độ thiết kế mà bạn được giao hoặc đã giao cho người khác; bộ lọc **Hiển thị** tách hai loại này. Mỗi dòng mở thẳng hồ sơ của việc.
 
 - Tab **Cần chú ý** (kèm số việc): một danh sách mọi việc chưa xong, mỗi việc một dòng, việc gấp nhất ở trên: quá hạn, rồi hôm nay (đang trong thời gian kế hoạch), sắp đến hạn, việc ưu tiên, sau cùng theo ngày hạn. Nhãn trên dòng cho biết lý do. Các nút lọc nhanh **Quá hạn**, **Hôm nay**, **Sắp đến hạn** và **Việc ưu tiên** chỉ hiện khi có việc. Sắp đến hạn là trong số ngày tới do Quản trị viên đặt ở **Cài đặt** (`/admin/settings`), mục "Báo sắp đến hạn trong Việc của tôi" (từ 1 đến 90 ngày, mặc định 3). Việc ưu tiên là việc người giao đánh dấu, hoặc việc thiết kế trên đường găng. Ngày "hôm nay" theo múi giờ hiển thị trong Cài đặt. Khi có hồ sơ chờ bạn duyệt, đầu tab hiện số hồ sơ và nút **Xem hồ sơ chờ duyệt**.
-- Tab **Chờ tôi duyệt** (kèm số hồ sơ): mọi hồ sơ đang chờ chính bạn quyết định ngay lúc này, gom theo loại: báo giá, đánh giá cơ hội (Cổng 1), xem xét hợp đồng, phụ lục hợp đồng, chuyển bước gói thầu, giá đầu vào, rà soát của Tài chính và Kế toán, BOQ, yêu cầu vật tư, phát sinh (kiểm tra và phê duyệt), tiến độ thi công và tiến độ tổng thể, đầu việc thiết kế và hồ sơ thiết kế cần góp ý. Việc đã hoàn thành chờ bạn xác nhận cũng nằm ở đây, dưới nhóm **Chờ tôi xác nhận**. Mỗi dòng cho biết mã, dự án, bước đang chờ, người gửi và ngày gửi; bấm vào dòng để mở hồ sơ rồi quyết định ở đó. Hồ sơ do chính bạn lập không hiện ở đây, và hồ sơ biến mất khỏi danh sách ngay khi đã có quyết định. Chưa có ở tab này: biên bản nghiệm thu, nhật ký công trường, giấy phép, đề nghị thanh toán, hồ sơ hoàn công, bản vẽ thi công.
+- Tab **Chờ tôi duyệt** (kèm số hồ sơ): mọi hồ sơ đang chờ chính bạn quyết định ngay lúc này, gom theo loại: báo giá, đánh giá cơ hội (Cổng 1), xem xét hợp đồng, phụ lục hợp đồng, chuyển bước gói thầu, giá đầu vào, rà soát của Tài chính và Kế toán, BOQ, yêu cầu vật tư, phát sinh (kiểm tra và phê duyệt), tiến độ thi công và tiến độ tổng thể, đầu việc thiết kế, hồ sơ thiết kế cần góp ý và gói phát hành IFC. Việc đã hoàn thành chờ bạn xác nhận cũng nằm ở đây, dưới nhóm **Chờ tôi xác nhận**. Mỗi dòng cho biết mã, dự án, bước đang chờ, người gửi và ngày gửi; bấm vào dòng để mở hồ sơ rồi quyết định ở đó. Hồ sơ do chính bạn lập không hiện ở đây, và hồ sơ biến mất khỏi danh sách ngay khi đã có quyết định. Chưa có ở tab này: biên bản nghiệm thu, nhật ký công trường, giấy phép, đề nghị thanh toán, hồ sơ hoàn công, bản vẽ thi công.
 - **Nhắc việc quá hạn.** Đầu việc chưa xong mà đã qua ngày kết thúc kế hoạch thì người làm nhận thông báo ngay ngày quá hạn đầu tiên, rồi nhận lại theo lịch cố định tính từ ngày đó: lần thứ n vào ngày quá hạn 1 + (n − 1) × N, với N là số ngày Quản trị viên đặt ở **Cài đặt**, mục "Nhắc việc quá hạn" (từ 1 đến 30 ngày, mặc định 1, tức nhắc mỗi ngày). Nếu hệ thống tạm ngừng, lần nhắc bị lỡ được gửi bù, mỗi ngày tối đa một lần. Lần nhắc thứ hai còn gửi người giao việc và Trưởng bộ phận của người làm. Khi người giao việc lùi ngày kết thúc, việc đếm lần nhắc bắt đầu lại từ đầu. Việc cha có việc con thì chỉ nhắc việc con.
 - Tab **Kế hoạch**: chọn Ngày/Tuần (thứ Hai–Chủ nhật)/Tháng/Năm, rồi bấm mũi tên để sang kỳ trước hoặc kỳ sau; **Về kỳ này** quay lại kỳ có hôm nay, còn **Đi tới ngày** mở thẳng kỳ chứa ngày bạn chọn. Danh sách gồm mọi việc có thời gian kế hoạch giao với kỳ đó, kể cả việc đã xong.
 - Tab **Bảng**: cùng cách chọn kỳ, mặc định là tháng hiện tại. Việc chia bốn cột **Mới**, **Đang làm**, **Chờ xác nhận** và **Xong**. Để chuyển thẻ, bấm nút chuyển cột trên thẻ (dùng được bằng bàn phím) hoặc kéo thẻ sang cột khác. Người làm đưa việc sang Đang làm rồi báo xong. Việc giao cho người khác nằm ở Chờ xác nhận đến khi người giao chuyển sang Xong. Việc bạn tự giao cho mình không cần xác nhận nên báo xong là vào cột Xong. Không chuyển được thẻ về Mới. Khi máy chủ từ chối, lý do hiện ngay trên bảng và thẻ giữ nguyên cột. Đầu việc tiến độ thiết kế chỉ để xem, cập nhật tại hồ sơ thiết kế.
@@ -830,10 +830,30 @@ Theo dõi lịch sử revision bản vẽ, tạo revision mới kèm lý do thay
 
 #### 3.2.7 Phát hành IFC
 
-Trình duyệt bản vẽ trước khi phát hành, đóng dấu điện tử "Issued For Construction", khóa bản vẽ đã phát hành, phân phối cho đội thi công và giám sát, lưu lịch sử phát hành.
+Trình duyệt bản vẽ trước khi phát hành, khóa bản vẽ đã phát hành, phân phối cho đội thi công và giám sát, lưu lịch sử phát hành. Không ai phát hành IFC chỉ bằng một cú bấm: Chủ nhiệm thiết kế kiểm tra, rồi PM của dự án duyệt.
 
 - Chỉ phát hành IFC khi revision Thiết kế chi tiết mới nhất đã được khách duyệt. Thi công chỉ dùng IFC đã phát hành. Hủy đợt phát hành không làm mất lịch sử.
 - Bản vẽ có tệp chính thì đúng tệp đó phải khớp bằng chứng khách đã duyệt. Tệp phụ được duyệt không thay cho tệp chính. Nếu bị chặn, thông báo chỉ rõ bản vẽ; khôi phục hoặc tải lại tệp chính, hoàn tất duyệt của khách rồi thử lại. Đợt phát hành vẫn ở Nháp.
+- Hệ thống kiểm các điều kiện này hai lần: lúc gửi duyệt và lúc PM duyệt. Nếu điều kiện đổi giữa hai lần, lần duyệt cuối bị chặn và gói giữ nguyên.
+
+**Gửi duyệt và phát hành:**
+
+1. Người lập chọn **Gửi duyệt phát hành** trên gói Nháp. Hộp thoại hiện các bước và người duyệt từng bước. Nếu còn thiếu điều kiện hoặc thiếu người, hộp thoại nêu thiếu gì và ai bổ sung được.
+2. Bước 1, gói **Chờ kiểm tra**: Chủ nhiệm thiết kế của hồ sơ kiểm tra. Nếu Chủ nhiệm là người lập thì bỏ bước này.
+3. Bước cuối, gói **Chờ duyệt**: PM chính của dự án duyệt. Bước này luôn bắt buộc. Duyệt xong, gói tự thành **Đã phát hành** và các bản vẽ chuyển sang Đã phát hành.
+4. Người đến lượt nhận thông báo và thấy phiếu ở **Việc của tôi → Chờ tôi duyệt**. Bấm vào phiếu để xem gói, tải bản vẽ rồi chọn **Duyệt** hoặc **Trả lại**.
+5. **Trả lại** cần lý do. Gói về Nháp và người lập nhận thông báo kèm lý do. Khi gửi lại, chuỗi duyệt bắt đầu từ bước đầu.
+
+Quy tắc cần nhớ:
+
+- Người lập (người tạo gói hoặc người gửi gần nhất) không duyệt gói của mình. Một người chỉ duyệt một bước trong mỗi lần gửi, kể cả khi duyệt thay.
+- Khi gói đang chờ, danh sách bản vẽ, nơi nhận, tên và ghi chú bị khóa. Người lập chọn **Rút về Nháp** để sửa. Chỉ gói Nháp mới hủy được.
+- Chủ nhiệm hoặc PM vắng thì dùng Ủy quyền duyệt. Người được ủy quyền mở và duyệt gói đang chờ người ủy quyền, lịch sử ghi "duyệt thay". Người lập không duyệt thay.
+- Mỗi bước có hạn bằng thời điểm bước bắt đầu cộng số giờ SLA của bước trong luồng. Quá hạn thì phiếu hiện nhãn quá hạn và người đến lượt nhận một thông báo nhắc cho mỗi lần bước mở.
+- Nếu không ai quyết định được bước đang chờ (ví dụ người đến lượt mất quyền), gói nêu lý do. Người lập chọn **Rút về Nháp**, nhờ người phụ trách bổ sung rồi gửi lại.
+- Gói phát hành trước khi có luồng này giữ nguyên, lịch sử duyệt để trống.
+
+Admin đặt các bước ở **Cài đặt → Luồng duyệt**, luồng "Phát hành bản vẽ thi công (IFC)". Bước cuối phải là PM. Không dùng vai trò cùng duyệt và không dùng "mọi người đều duyệt". Hệ thống từ chối lưu luồng sai, kể cả luồng đang tắt.
 
 **Gửi IFC cho Cung ứng** (đã triển khai):
 

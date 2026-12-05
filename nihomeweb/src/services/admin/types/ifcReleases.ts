@@ -1,4 +1,5 @@
-export type IfcReleaseStatus = "Draft" | "Released" | "Cancelled";
+export type IfcReleaseStatus =
+  "Draft" | "PendingCheck" | "PendingApproval" | "Released" | "Cancelled";
 
 export interface IfcReleaseItemResponse {
   id: number;
@@ -23,6 +24,87 @@ export interface IfcReleaseRecipientResponse {
   acknowledgementNote?: string | null;
 }
 
+export interface IfcReleaseApprovalStep {
+  order: number;
+  name: string;
+  state: "Approved" | "Current" | "Waiting";
+  approverUserId?: number | null;
+  approverName?: string | null;
+  decidedAt?: string | null;
+}
+
+export interface IfcReleaseWaitingBlock {
+  reason: "Missing" | "IsAuthor" | "AlreadyDecided" | "Inactive" | "NoPermission";
+  stepName: string;
+  personName?: string | null;
+}
+
+export interface IfcReleaseApproval {
+  submittedByUserId?: number | null;
+  submittedByName?: string | null;
+  submittedAt?: string | null;
+  currentStepOrder?: number | null;
+  currentStepName?: string | null;
+  currentApproverUserId?: number | null;
+  currentApproverName?: string | null;
+  dueAt?: string | null;
+  isOverdue: boolean;
+  steps: IfcReleaseApprovalStep[];
+  canSubmit: boolean;
+  canDecide: boolean;
+  canWithdraw: boolean;
+  waitingBlock?: IfcReleaseWaitingBlock | null;
+}
+
+export interface IfcReleaseDecision {
+  action: "Submit" | "Approve" | "Return" | "Withdraw";
+  stepOrder?: number | null;
+  stepName?: string | null;
+  actorUserId: number;
+  actorName?: string | null;
+  onBehalfOfUserId?: number | null;
+  onBehalfOfName?: string | null;
+  reason?: string | null;
+  at: string;
+}
+
+export interface IfcReleaseChainStep {
+  order: number;
+  name: string;
+  roleCode: string;
+  slaHours: number;
+  kind: "DesignManager" | "ProjectManager" | "Chosen";
+  approverUserId?: number | null;
+  approverName?: string | null;
+  skipped: boolean;
+  candidates: { userId: number; name: string }[];
+}
+
+export interface IfcReleaseApprovalChain {
+  steps: IfcReleaseChainStep[];
+  blockers: {
+    code: string;
+    message: string;
+    stepName?: string | null;
+    personName?: string | null;
+    reason?: "Inactive" | "NoPermission" | null;
+  }[];
+}
+
+export interface SubmitIfcReleaseRequest {
+  rowVersion: string;
+  approverUserIds: number[];
+}
+
+export interface IfcReleaseDecisionRequest {
+  rowVersion: string;
+  reason?: string | null;
+}
+
+export interface WithdrawIfcReleaseRequest {
+  rowVersion: string;
+}
+
 export interface IfcReleaseResponse {
   id: number;
   designProjectId: number;
@@ -36,6 +118,9 @@ export interface IfcReleaseResponse {
   note?: string | null;
   items: IfcReleaseItemResponse[];
   recipients: IfcReleaseRecipientResponse[];
+  rowVersion: string;
+  approval: IfcReleaseApproval;
+  decisions: IfcReleaseDecision[];
   createdAt: string;
   updatedAt: string;
 }

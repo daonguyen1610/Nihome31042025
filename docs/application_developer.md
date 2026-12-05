@@ -1757,6 +1757,7 @@ Quy tắc nằm một chỗ trong `ApprovalDecisionRules`; hành động quyết
 | `TaskConfirmation` | `ApproverUserId ?? LeadUserId` của việc `Completed`, gói `Active`, không phải người thực hiện | `IsNamedApprover` (người xác nhận khác người thực hiện nên việc luôn cần xác nhận, xem `RequiresConfirmation`) |
 | `BoqRevision`, `MaterialRequest` | PM của dự án hoặc BGĐ (vai trò `BGD`), có `proc.boq.approve` / `proc.material-requests.approve`, không phải người lập hay người gửi duyệt BOQ | `ProjectRecordDecisionBlockOf`, `IsBoardMemberAsync` |
 | `VariationOrderCheck`, `VariationOrder` | quyền `cm-review` (trừ người lập); PM trong hạn mức B hoặc người có `approve-over-limit` | `VariationOrderMayBeChecked`, `VariationOrderDecisionBlockOf` |
+| `IfcRelease` | người giữ bước hiện tại của gói `PendingCheck` / `PendingApproval` (Chủ nhiệm hoặc PM chính, tra live), còn `design.ifc.release`, không phải người lập, chưa quyết định bước nào của lần gửi này | `ApprovalDecisionRules.IfcMayDecide`, `IfcPersonAlreadyDecided` |
 | `DesignTask`, `DesignReview` | `DesignApprovalInboxService.PendingTasks` / `PendingReviews` | cùng truy vấn với trang duyệt thiết kế |
 | `CmSchedule`, `ProjectSchedule` | PM ghi trên mốc CM; người duyệt ghi trên bản tiến độ tổng thể | `CmBaselineApproverMayDecide`, `ProjectScheduleService.IsEligibleApproverAsync` |
 
@@ -2310,8 +2311,8 @@ cũ thành VND tỷ giá 1). Demo RFQ chỉ có ở `Development`; production kh
 - `GET .../ifc/{recipientId}/items/{itemId}/content` chỉ phục vụ bản vẽ đã phát hành
   sau khi đối chiếu SHA-256 với bằng chứng khách đã duyệt; thiếu/lệch trả `409`
   `IFC_RELEASED_FILE_CHANGED`. Cung ứng không nhận đường dẫn file hay quyền Design rộng.
-- Phát hành đọc đúng file chính của bản vẽ và yêu cầu SHA-256 khớp snapshot khách đã
-  duyệt; file phụ không thay được. Thiếu/không đọc được: `400`
+- Gửi duyệt và bước PM duyệt cuối (mục 12.6) đọc đúng file chính của bản vẽ và yêu cầu
+  SHA-256 khớp snapshot khách đã duyệt; file phụ không thay được. Thiếu/không đọc được: `400`
   `IFC_PRIMARY_FILE_UNAVAILABLE`; chưa duyệt: `400` `IFC_PRIMARY_FILE_NOT_APPROVED`
   (kèm `drawingCode`). Hash chỉ áp khi mọi file hợp lệ. Bản vẽ không có file giữ hành
   vi phát hành chỉ metadata.
@@ -2587,6 +2588,88 @@ ngày cấp, file giấy phép và `permit.checklists.mark-issued`. File nằm t
 Assignee chỉ trình `Completed` khi permit đã `Issued` đủ bằng chứng; xác minh chuyển
 `Completed → Verified`; trả về cần lý do và chuyển `Completed → InProgress` mà không
 đổi trạng thái cơ quan.
+
+### 12.6 Phát hành IFC qua duyệt
+
+Không còn đường phát hành một bước: `POST /api/ifc-releases/{id}/release` đã bị xoá. Gói chỉ
+thành `Released` khi người đúng bước duyệt xong bước cuối. Trạng thái gói
+(`IfcReleaseStatus`): `Draft`, `PendingCheck`, `PendingApproval`, `Released`, `Cancelled`.
+
+Luồng duyệt là luồng `design.shop / issue-for-construction` (Cài đặt → Luồng duyệt). Bước
+vai trò `DESIGN_MANAGER` là Chủ nhiệm của hồ sơ (`design_projects.ProjectManagerUserId`);
+bước vai trò `PM` là PM chính của Dự án (`operational_projects.ProjectManagerUserId`). Cả
+hai tra live theo hồ sơ hoặc dự án của gói, nên đổi người khi gói đang chờ có hiệu lực ngay.
+Chuỗi chốt lúc gửi nằm ở `IfcRelease.ApprovalStepsJson`. Người lập (`CreatedByUserId` và
+`SubmittedByUserId`) không duyệt gói của mình; một người chỉ duyệt một bước của mỗi lần gửi,
+trực tiếp hay duyệt thay. Nếu người lập là Chủ nhiệm thì bỏ bước Chủ nhiệm.
+
+Mọi lệnh dưới đây cần `design.ifc.view`. `submit`, `approve`, `return`, `withdraw` bắt buộc
+mang `rowVersion` trong body hoặc header `If-Match`: thiếu hay sai định dạng trả
+`400 INVALID_ROW_VERSION`, token cũ trả `409 CONCURRENCY_CONFLICT`.
+
+| Method | Route | Ai | Việc |
+|---|---|---|---|
+| `GET` | `/api/ifc-releases/{id}/approval-chain` | người lập có quyền Sửa hồ sơ | Các bước, người duyệt từng bước, `blockers`; dùng cho hộp thoại Gửi duyệt |
+| `POST` | `/api/ifc-releases/{id}/submit` | như trên | `Draft` sang `PendingCheck` hoặc `PendingApproval`; body `rowVersion`, `approverUserIds` (một id cho mỗi bước thêm) |
+| `POST` | `/api/ifc-releases/{id}/approve` | người đến lượt hoặc người duyệt thay | Bước không cuối: sang bước sau. Bước cuối: kiểm lại điều kiện rồi phát hành trong cùng giao dịch |
+| `POST` | `/api/ifc-releases/{id}/return` | như `approve` | Về `Draft`; `reason` bắt buộc, tối đa 1.000 ký tự |
+| `POST` | `/api/ifc-releases/{id}/withdraw` | người tạo hoặc người gửi gần nhất | Về `Draft` |
+| `GET` | `/api/ifc-releases/{id}/items/{itemId}/content` | người xem được gói, gồm người đang đến lượt duyệt và người duyệt thay | Tệp chính của bản vẽ trong gói; trang duyệt dùng route này |
+
+Phản hồi `IfcReleaseResponse` có thêm `rowVersion`, khối `approval` (người gửi, bước hiện
+tại, `dueAt`, `isOverdue`, `canSubmit`, `canDecide`, `canWithdraw`, `waitingBlock`) và
+`decisions` (người, người được duyệt thay, bước, lý do, thời điểm). Gói phát hành trước thay
+đổi có `steps` và `decisions` rỗng. Người không có quyền xem gói nhận `404`.
+
+Lỗi nghiệp vụ trả `400` với `{ code, message, params }`. Mã mới, ghép với khóa i18n
+`ifcRelease.error.<mã>`:
+
+| Nhóm | Mã |
+|---|---|
+| Luồng | `IFC_APPROVAL_FLOW_MISSING`, `IFC_APPROVAL_FLOW_INVALID` |
+| Người trong chuỗi | `IFC_PM_MISSING`, `IFC_DESIGN_MANAGER_MISSING`, `IFC_APPROVERS_SAME_PERSON`, `IFC_AUTHOR_IS_APPROVER`, `IFC_APPROVAL_CHAIN_EMPTY`, `IFC_APPROVER_NOT_CHOSEN`, `IFC_APPROVER_TWICE`, `IFC_APPROVER_NOT_ELIGIBLE` |
+| Quyết định | `IFC_NOT_YOUR_TURN`, `IFC_NOT_ALLOWED`, `IFC_APPROVER_ALREADY_DECIDED`, `IFC_RETURN_REASON_REQUIRED`, `IFC_WITHDRAW_NOT_AUTHOR` |
+| Trạng thái | `IFC_NOT_DRAFT`, `IFC_NOT_PENDING`, `IFC_PENDING_LOCKED` |
+| Điều kiện phát hành (kiểm lúc gửi và kiểm lại lúc duyệt cuối) | `IFC_NO_ITEMS`, `IFC_NO_RECIPIENTS`, `IFC_CLIENT_APPROVAL_MISSING`, `IFC_DRAWING_NOT_READY`, `IFC_RECIPIENT_NOT_ELIGIBLE`, `IFC_PRIMARY_FILE_UNAVAILABLE`, `IFC_PRIMARY_FILE_NOT_APPROVED` |
+
+`apiError.ts` nội suy `stepName`, `personName`, `drawingCode` vào thông báo. Gói chờ khoá tên,
+ghi chú, bản vẽ, nơi nhận và việc hủy (`IFC_PENDING_LOCKED`); người lập rút về `Draft` để sửa.
+
+Lưu luồng `design.shop / issue-for-construction` (tạo hoặc sửa, kể cả luồng đang tắt) trả
+`400` khi: bước cuối không phải vai trò `PM` (`WORKFLOW_IFC_PM_LAST_STEP_REQUIRED`), một
+bước có vai trò cùng duyệt (`WORKFLOW_CO_APPROVER_NOT_ALLOWED`), hoặc một bước bật "mọi
+người đều duyệt" (`WORKFLOW_IFC_EVERYONE_NOT_ALLOWED`). Luồng đã lưu sai từ trước làm
+`submit` trả `IFC_APPROVAL_FLOW_INVALID`.
+
+Hộp duyệt và duyệt thay: `GET /api/my-work/approvals` có nguồn `IfcRelease`
+(`linkUrl=/admin/ifc-releases/{id}`); danh sách ủy quyền thêm nguồn này, xem lịch sử cần
+`design.ifc.view`. Quyết định ghi `ifc_release_decisions` (người bấm, người được duyệt thay).
+
+Nhắc hạn: `IfcApprovalReminderWorker` chạy lúc khởi động rồi mỗi 15 phút
+(`IfcApprovalReminderService.SendOverdueAsync`). Bước quá hạn khi `StartedAt` cộng
+`slaHours` đã qua; chỉ nhắc người còn quyết định được, gửi mẫu `design-ifc.approval-overdue`
+một lần cho mỗi lần bước mở. Dấu đã nhắc nằm ở `crm_due_reminders` (loại
+`ifc.approval-overdue`, `EntityId` là `Id` của dòng quyết định đã mở bước); khoá duy nhất
+`(Kind, EntityId, DueDate)` có sẵn, không cần migration. Hai mẫu khác:
+`design-ifc.approval-requested`, `design-ifc.returned`; sửa ở `/admin/email-templates` như
+mọi mẫu thông báo. Audit: `ifc-release.submit|approve|return|withdraw|release`.
+
+Xoá cứng gói `Cancelled` có thêm nhóm `design.ifcReleaseDecisions` (xoá cùng gói) trong
+bảng ảnh hưởng.
+
+Cột cho migration gộp (chưa có migration trong nhánh này, theo quy tắc dồn migration về sau;
+tên đề nghị `AddIfcReleaseApproval`; mọi cột mới nullable nên dữ liệu cũ đọc đúng, không backfill):
+
+- `ifc_releases`: `ApprovalStepsJson` nvarchar(max), `ApprovalStepIndex` int,
+  `SubmittedByUserId` int (FK `users`, không cascade), `SubmittedAt` datetime2.
+- Bảng mới `ifc_release_decisions`: `Id`, `IfcReleaseId` (FK cascade, chỉ mục), `Action`
+  nvarchar(20), `StepOrder`, `StepName` nvarchar(200), `ActorUserId`, `OnBehalfOfUserId`
+  (FK `users`, không cascade), `Reason` nvarchar(1000), `CreatedAt`.
+- `Status` đã là chuỗi: thêm `PendingCheck`, `PendingApproval` không đổi cột.
+
+Đến khi migration này chạy, các endpoint trên và test cần SQL thật chưa chạy được trên DB đã
+có; test đơn vị chạy trên InMemory. Test: `IfcApprovalRulesTests`, `IfcReleaseServiceTests`,
+`WorkflowConfigServiceTests`, `admin-ifc-release.spec.ts`, `procurement-ifc-receipt-live.spec.ts`.
 
 ---
 

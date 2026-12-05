@@ -604,6 +604,19 @@ export const designApi = {
     body: AcknowledgeIfcReleaseRecipientRequest,
   ) =>
     api.post<IfcReleaseResponse>(`/ifc-releases/${id}/recipients/${recipientId}/acknowledge`, body),
-  releaseIfcRelease: (id: number) => api.post<IfcReleaseResponse>(`/ifc-releases/${id}/release`),
+  getIfcReleaseApprovalChain: (id: number) =>
+    api.get<import("./types/ifcReleases").IfcReleaseApprovalChain>(
+      `/ifc-releases/${id}/approval-chain`,
+    ),
+  submitIfcRelease: (id: number, body: import("./types/ifcReleases").SubmitIfcReleaseRequest) =>
+    api.post<IfcReleaseResponse>(`/ifc-releases/${id}/submit`, body),
+  approveIfcRelease: (id: number, body: import("./types/ifcReleases").IfcReleaseDecisionRequest) =>
+    api.post<IfcReleaseResponse>(`/ifc-releases/${id}/approve`, body),
+  returnIfcRelease: (id: number, body: import("./types/ifcReleases").IfcReleaseDecisionRequest) =>
+    api.post<IfcReleaseResponse>(`/ifc-releases/${id}/return`, body),
+  withdrawIfcRelease: (id: number, body: import("./types/ifcReleases").WithdrawIfcReleaseRequest) =>
+    api.post<IfcReleaseResponse>(`/ifc-releases/${id}/withdraw`, body),
+  getIfcReleaseItemContent: (id: number, itemId: number) =>
+    api.get<Blob>(`/ifc-releases/${id}/items/${itemId}/content`, { responseType: "blob" }),
   cancelIfcRelease: (id: number) => api.post<IfcReleaseResponse>(`/ifc-releases/${id}/cancel`),
 };
