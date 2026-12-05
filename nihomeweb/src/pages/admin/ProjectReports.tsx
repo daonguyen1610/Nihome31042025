@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import { Link, useSearchParams } from "react-router-dom";
 import AdminLayout from "@/components/layout/AdminLayout";
+import { PageHeader } from "@/components/admin/ListLayout";
 import { PageEmpty, PageError, PageLoading } from "@/components/PageState";
 import {
   Accordion,
@@ -120,7 +121,7 @@ function AvailabilityNotice({
   if (availability === "Available") return null;
   return (
     <div
-      className="border-l-2 border-warning/40 bg-warning-soft/60 px-3 py-2.5 text-sm text-warning-strong dark:bg-warning/20"
+      className="rounded-md bg-warning-soft px-3 py-2.5 text-sm text-warning-strong dark:bg-warning/20"
       role="status"
     >
       <p className="font-medium text-foreground">{t("projectReports.unavailable")}</p>
@@ -247,16 +248,16 @@ function ProjectReportCard({ report }: { report: ProjectOperationalReportRespons
   return (
     <AccordionItem
       value={projectValue}
-      className="rounded-lg border bg-card px-3 sm:px-5"
+      className="px-3 last:border-b-0 sm:px-5"
       data-testid={`project-report-${projectValue}`}
     >
       <AccordionTrigger
-        className="items-start gap-3 py-4 text-left hover:no-underline sm:py-5"
+        className="items-start gap-3 py-3 text-left hover:no-underline"
         data-testid={`project-report-trigger-${projectValue}`}
       >
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
-            <Badge variant="outline">{report.project.code}</Badge>
+            <h2 className="break-words text-base font-semibold">{report.project.name}</h2>
             <Badge variant="secondary">{t(statusKey("project", report.project.status))}</Badge>
             {partial && (
               <Badge
@@ -268,19 +269,20 @@ function ProjectReportCard({ report }: { report: ProjectOperationalReportRespons
               </Badge>
             )}
           </div>
-          <h2 className="mt-2 break-words text-lg font-semibold sm:text-xl">
-            {report.project.name}
-          </h2>
-          <p className="mt-1 text-sm text-muted-foreground">
+          <p className="mt-1 break-words text-sm font-normal text-muted-foreground">
+            <span className="font-mono text-xs">{report.project.code}</span> ·{" "}
             {t("projectReports.customer")}: {report.project.customerName} ·{" "}
             {t("projectReports.manager")}:{" "}
             {report.project.projectManagerName || t("projectReports.notAssigned")}
-          </p>
-          <p className="mt-1 text-xs text-muted-foreground">
-            {t("projectReports.projectDates", {
-              start: formatReportDate(report.project.startDate, lang),
-              end: formatReportDate(report.project.endDate, lang),
-            })}
+            {(report.project.startDate || report.project.endDate) && (
+              <>
+                {" · "}
+                {t("projectReports.projectDates", {
+                  start: formatReportDate(report.project.startDate, lang),
+                  end: formatReportDate(report.project.endDate, lang),
+                })}
+              </>
+            )}
           </p>
         </div>
       </AccordionTrigger>
@@ -300,7 +302,10 @@ function ProjectReportCard({ report }: { report: ProjectOperationalReportRespons
         )}
 
         {report.cmControl && (
-          <section className="space-y-3 rounded-lg border p-4" data-testid="cm-portfolio">
+          <section
+            className="min-w-0 space-y-3 border-t border-border/70 pt-4"
+            data-testid="cm-portfolio"
+          >
             <h3 className="font-semibold">{t("construction.portfolio.title")}</h3>
             <p className="text-sm text-muted-foreground">
               {t("construction.portfolio.currentState")} ·{" "}
@@ -309,11 +314,11 @@ function ProjectReportCard({ report }: { report: ProjectOperationalReportRespons
                 timeStyle: "short",
               })}
             </p>
-            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            <div className="grid gap-x-6 gap-y-4 sm:grid-cols-2 xl:grid-cols-4">
               {(["upstream", "downstream", "qaQc", "safety", "budget"] as const).map((key) => {
                 const section = report.cmControl![key];
                 return (
-                  <div key={key} className="min-w-0 space-y-2 rounded-md border p-3">
+                  <div key={key} className="min-w-0 space-y-2">
                     <h4 className="font-medium">{t(`construction.portfolio.${key}`)}</h4>
                     {section.availability === "Available" ? (
                       <>
@@ -421,11 +426,11 @@ function ProjectReportCard({ report }: { report: ProjectOperationalReportRespons
                     <p className="mb-2 text-sm font-medium">
                       {t("projectReports.construction.overdueItems")}
                     </p>
-                    <ul className="space-y-2">
+                    <ul className="divide-y divide-border/70">
                       {report.construction.overdueItems.map((item) => (
                         <li
                           key={item.id}
-                          className="flex flex-col gap-1 rounded-md border p-2.5 text-sm sm:flex-row sm:items-center sm:justify-between"
+                          className="flex flex-col gap-1 py-2 text-sm sm:flex-row sm:items-center sm:justify-between"
                         >
                           <DrillDownLink drillDown={item.drillDown}>
                             {item.taskCode} · {item.name}
@@ -507,11 +512,11 @@ function ProjectReportCard({ report }: { report: ProjectOperationalReportRespons
                   {t("projectReports.permits.window", { days: report.permits.dueSoonWindowDays })}
                 </p>
                 {report.permits.items.length > 0 ? (
-                  <ul className="space-y-2">
+                  <ul className="divide-y divide-border/70">
                     {report.permits.items.map((item) => (
                       <li
                         key={item.id}
-                        className="flex flex-col gap-1 rounded-md border p-2.5 text-sm sm:flex-row sm:items-center sm:justify-between"
+                        className="flex flex-col gap-1 py-2 text-sm sm:flex-row sm:items-center sm:justify-between"
                       >
                         <DrillDownLink drillDown={item.drillDown}>
                           {item.permitTypeCode}
@@ -720,60 +725,52 @@ export default function ProjectReports() {
   return (
     <AdminLayout>
       <div className="space-y-5" data-testid="project-reports-page">
-        <header className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
-          <div>
-            <p className="text-xs font-semibold text-primary">{t("projectReports.eyebrow")}</p>
-            <h1 className="mt-1 tracking-tight text-2xl font-semibold">
-              {t("projectReports.title")}
-            </h1>
-            <p className="mt-2 max-w-3xl text-sm text-muted-foreground">
-              {t("projectReports.description")}
-            </p>
-            {generatedAt && (
-              <p className="mt-2 text-xs text-muted-foreground">
-                {t("projectReports.generatedAt", { value: generatedAt })}
-              </p>
-            )}
-          </div>
-          {canExport && (
-            <div className="flex flex-wrap gap-2">
-              <Button
-                type="button"
-                variant="outline"
-                data-testid="project-reports-export-xlsx"
-                onClick={() => void handleExport("xlsx")}
-                disabled={!rangeValid || exporting != null}
-              >
-                {exporting === "xlsx" ? (
-                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                ) : (
-                  <FileSpreadsheet className="mr-2 h-4 w-4" />
-                )}
-                {t("projectReports.export.xlsx")}
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                data-testid="project-reports-export-pdf"
-                onClick={() => void handleExport("pdf")}
-                disabled={!rangeValid || exporting != null}
-              >
-                {exporting === "pdf" ? (
-                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                ) : (
-                  <Download className="mr-2 h-4 w-4" />
-                )}
-                {t("projectReports.export.pdf")}
-              </Button>
-            </div>
-          )}
-        </header>
+        <PageHeader
+          title={t("projectReports.title")}
+          count={activeQuery.data ? projects.length : undefined}
+          description={t("projectReports.description")}
+          actions={
+            canExport && (
+              <>
+                <Button
+                  type="button"
+                  variant="outline"
+                  data-testid="project-reports-export-xlsx"
+                  onClick={() => void handleExport("xlsx")}
+                  disabled={!rangeValid || exporting != null}
+                >
+                  {exporting === "xlsx" ? (
+                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  ) : (
+                    <FileSpreadsheet className="mr-2 h-4 w-4" />
+                  )}
+                  {t("projectReports.export.xlsx")}
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  data-testid="project-reports-export-pdf"
+                  onClick={() => void handleExport("pdf")}
+                  disabled={!rangeValid || exporting != null}
+                >
+                  {exporting === "pdf" ? (
+                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  ) : (
+                    <Download className="mr-2 h-4 w-4" />
+                  )}
+                  {t("projectReports.export.pdf")}
+                </Button>
+              </>
+            )
+          }
+        />
 
-        <section className="rounded-xl border bg-card p-4" aria-labelledby="project-report-filters">
-          <h2 id="project-report-filters" className="mb-3 font-semibold">
-            {t("projectReports.filters.title")}
-          </h2>
-          <div className="grid gap-4 md:grid-cols-3">
+        <section className="overflow-hidden rounded-lg border bg-card">
+          <div
+            className="grid gap-4 border-b bg-muted/30 p-3 md:grid-cols-3"
+            role="group"
+            aria-label={t("projectReports.filters.title")}
+          >
             <div className="space-y-2">
               <Label htmlFor="report-project">{t("projectReports.filters.project")}</Label>
               <Select
@@ -818,39 +815,44 @@ export default function ProjectReports() {
                 aria-invalid={Boolean(validationMessage)}
               />
             </div>
+            {validationMessage && (
+              <p className="text-sm font-medium text-destructive md:col-span-3" role="alert">
+                {validationMessage}
+              </p>
+            )}
           </div>
-          {validationMessage && (
-            <p className="mt-3 text-sm font-medium text-destructive" role="alert">
-              {validationMessage}
+
+          {!rangeValid ? null : activeQuery.isLoading ? (
+            <PageLoading label={t("projectReports.loading")} />
+          ) : activeQuery.isError ? (
+            <PageError
+              message={uiError(activeQuery.error)}
+              onRetry={() => void activeQuery.refetch()}
+            />
+          ) : projects.length === 0 ? (
+            <PageEmpty
+              message={
+                projectId ? t("projectReports.emptyProject") : t("projectReports.emptyPortfolio")
+              }
+            />
+          ) : (
+            <Accordion
+              key={`${projectId ?? ALL_PROJECTS}-${from}-${to}`}
+              type="multiple"
+              defaultValue={projectId ? [String(projectId)] : []}
+            >
+              {projects.map((project) => (
+                <ProjectReportCard key={project.project.operationalProjectId} report={project} />
+              ))}
+            </Accordion>
+          )}
+
+          {generatedAt && (
+            <p className="border-t p-3 text-xs text-muted-foreground">
+              {t("projectReports.generatedAt", { value: generatedAt })}
             </p>
           )}
         </section>
-
-        {!rangeValid ? null : activeQuery.isLoading ? (
-          <PageLoading label={t("projectReports.loading")} />
-        ) : activeQuery.isError ? (
-          <PageError
-            message={uiError(activeQuery.error)}
-            onRetry={() => void activeQuery.refetch()}
-          />
-        ) : projects.length === 0 ? (
-          <PageEmpty
-            message={
-              projectId ? t("projectReports.emptyProject") : t("projectReports.emptyPortfolio")
-            }
-          />
-        ) : (
-          <Accordion
-            key={`${projectId ?? ALL_PROJECTS}-${from}-${to}`}
-            type="multiple"
-            defaultValue={projectId ? [String(projectId)] : []}
-            className="space-y-3"
-          >
-            {projects.map((project) => (
-              <ProjectReportCard key={project.project.operationalProjectId} report={project} />
-            ))}
-          </Accordion>
-        )}
       </div>
     </AdminLayout>
   );
