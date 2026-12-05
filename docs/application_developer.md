@@ -1067,7 +1067,7 @@ như Customer. Truy cập theo owner, `crm.quotes.view.all` cho xem chéo owner.
 | `GET` | `/api/quotes/{id}/approval-candidates` | — | Người duyệt hợp lệ của bước 1 (client một bước) |
 | `POST` | `/api/quotes/{id}/approval-email-preview` | — | Preview email duyệt |
 | `POST` | `/api/quotes/{id}/submit` | — | Draft → PendingApproval |
-| `POST` | `/api/quotes/{id}/approve`, `/reject-internal` | `crm.quotes.approve` | Chỉ người duyệt được chọn; người gửi và người phụ trách bị `QUOTE_APPROVAL_AUTHOR`. `reject-internal` bắt buộc `note` (lý do) |
+| `POST` | `/api/quotes/{id}/approve`, `/reject-internal` | `crm.quotes.approve` | Chỉ người duyệt được chọn; người lập, người gửi và người phụ trách bị `QUOTE_APPROVAL_AUTHOR`. `reject-internal` bắt buộc `note` (lý do) |
 | `GET` | `/api/quotes/{id}/project-boq` | `crm.quotes.view` + scope | BOQ dự án đã duyệt mới nhất cho Sales |
 
 Picker: server áp search và owner scope trước khi phân trang; loại Opportunity
@@ -1096,11 +1096,11 @@ luồng seed; báo giá cũ không có `ApprovalStepsJson` vẫn dùng `QuoteApp
   vai trò của họ (quyền không gắn từng người); `BGD` có `crm.quotes.approve` mặc định
   (`rbac-defaults.json`), `DEPT_HEAD:CRM` đã có `crm.**`. Quyền `crm.quotes.approve` cũng cho
   `extend-validity` mọi báo giá (không giới hạn theo phạm vi bản ghi).
-- Người gửi duyệt và người phụ trách báo giá (`Quote.OwnerUserId`) bị loại khỏi ứng viên mọi
+- Người lập (`CreatedByUserId`), người gửi duyệt và người phụ trách báo giá (`Quote.OwnerUserId`) bị loại khỏi ứng viên mọi
   bước (`ChainAsync`, `CandidatesAsync`) và không quyết định được: `approve`, `reject-internal`
   và `QuoteApproverMayDecide` từ chối với `400 QUOTE_APPROVAL_AUTHOR`, kể cả khi họ được chọn từ
-  trước hoặc thành người phụ trách lúc chờ. Mục Chờ tôi duyệt (`PendingApprovalService.QuotesAsync`)
-  đặt `OtherAuthors = [OwnerUserId]` nên không liệt kê, và duyệt thay không áp cho họ.
+  trước (báo giá chờ từ trước đợt này). Báo giá chờ không đổi được người phụ trách. Mục Chờ tôi duyệt
+  (`PendingApprovalService.QuotesAsync`) đặt `OtherAuthors = [OwnerUserId, CreatedByUserId]` nên không liệt kê, và duyệt thay không áp cho họ.
 
 - `approval-chain` trả từng bước với user đang hoạt động có role của bước, có
   `crm.quotes.approve`, `crm.quotes.view`, email hợp lệ, khác người gọi và khác người phụ trách báo giá. Bước
