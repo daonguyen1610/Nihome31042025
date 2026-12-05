@@ -52,7 +52,7 @@ specs/013-rfq-three-quotes/
 
 ```text
 nihomebackend/Models/Rfq.cs                                  # enum lý do và hai cột mới
-nihomebackend/Data/AppDbContext.cs                           # cấu hình cột mới
+nihomebackend/Data/RfqModelConfiguration.cs                  # cấu hình cột mới
 nihomebackend/Models/DTOs/Requests/RfqRequests.cs            # trường lý do trong RfqBatchAwardRequest
 nihomebackend/Models/DTOs/Responses/RfqResponses.cs          # lý do và tài liệu giải trình trong chi tiết RFQ
 nihomebackend/Services/RfqService.cs                         # đếm, kiểm, lưu, lịch sử, tách tài liệu giải trình

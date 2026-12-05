@@ -542,7 +542,6 @@ function RfqDocumentPicker({
 }) {
   const uiError = useUiError();
   const { t } = useI18n();
-  const upload = onUpload;
   const uploadLimitMb = useUploadLimit("rfqs");
   const [uploadFiles, setUploadFiles] = useState<File[]>([]);
   const [uploadError, setUploadError] = useState("");
@@ -565,7 +564,7 @@ function RfqDocumentPicker({
           {file.name}
         </label>
       ))}
-      {upload && (
+      {onUpload && (
         <>
           <div className="grid min-w-0 gap-1.5">
             <Label htmlFor={id}>{t("rfq.upload")}</Label>
@@ -579,7 +578,7 @@ function RfqDocumentPicker({
                 setUploadFiles(files);
                 setUploadError("");
                 if (added.length === 0) return;
-                void upload(added).then(
+                void onUpload(added).then(
                   (failed) =>
                     setUploadFiles((current) =>
                       current.filter((file) => !added.includes(file) || failed.includes(file)),
@@ -600,7 +599,7 @@ function RfqDocumentPicker({
                 variant="outline"
                 onClick={() => {
                   setUploadError("");
-                  void upload(uploadFiles).then(setUploadFiles, (error) =>
+                  void onUpload(uploadFiles).then(setUploadFiles, (error) =>
                     setUploadError(uiError(error)),
                   );
                 }}
@@ -859,8 +858,7 @@ export function RfqBatchAwardForm({
     ]);
     setNextKey((value) => value + 1);
   };
-  const quotedVendors = detail.quotedVendorCount;
-  const needsFewQuotes = quotedVendors < detail.minimumQuotedVendors;
+  const needsFewQuotes = detail.quotedVendorCount < detail.minimumQuotedVendors;
   const needsOverride = rows.some((row) => {
     const selected = detail.bids
       .find((bid) => bid.id === row.bidId)
@@ -1124,7 +1122,7 @@ export function RfqBatchAwardForm({
         >
           <p className="text-sm font-medium text-warning-strong">
             {t("rfq.fewQuotes.guide", {
-              count: quotedVendors,
+              count: detail.quotedVendorCount,
               required: detail.minimumQuotedVendors,
             })}
           </p>

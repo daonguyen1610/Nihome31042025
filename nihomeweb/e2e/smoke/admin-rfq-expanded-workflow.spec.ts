@@ -302,7 +302,8 @@ test("authorized users score bids and submit a split award plan", async ({
     .getByLabel("Reason for not selecting the highest score")
     .fill("Delivery capacity requires two suppliers.");
   // Two quoting suppliers is below the minimum of three, so the award asks for a reason and a document.
-  await award.getByLabel("Reason type", { exact: true }).selectOption("ExclusiveSupplier");
+  // The select sits inside its <label>, so the label text also holds the chosen option; match the role name.
+  await award.getByRole("combobox", { name: "Reason type" }).selectOption("ExclusiveSupplier");
   await award
     .getByLabel("Explanation", { exact: true })
     .fill("The second supplier holds the certified product line.");

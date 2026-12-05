@@ -24,7 +24,7 @@
 
 ## Lịch sử RFQ
 
-**Quyết định**: thêm sự kiện riêng `few-quotes-justified` với nội dung "loại lý do: giải trình", ghi cùng transaction với sự kiện `batch-awarded`. Bản chụp trao thầu (`AwardSnapshotJson`) thêm số nhà cung cấp, loại lý do, giải trình và mã tài liệu.
+**Quyết định**: thêm sự kiện riêng `few-quotes-exclusive-supplier` hoặc `few-quotes-other` (theo loại lý do) với nội dung "loại lý do: giải trình", ghi cùng transaction với sự kiện `batch-awarded`. Bản chụp trao thầu (`AwardSnapshotJson`) thêm số nhà cung cấp, loại lý do, giải trình và mã tài liệu.
 
 **Lý do**: sự kiện `batch-awarded` đã gộp lý do trao thầu và lý do điểm thấp hơn vào một chuỗi. Một sự kiện riêng giữ hai lý do tách bạch trong lịch sử.
 
@@ -34,7 +34,7 @@
 
 ## Giao diện
 
-**Quyết định**: form trao thầu tính số nhà cung cấp từ `detail.bids` theo cùng công thức và hiện khối "Lý do trao thầu dưới 3 báo giá" khi dưới 3. Chọn tài liệu dùng lại danh sách và đường tải lên của form báo giá. Màn hình chi tiết RFQ nháp hiện cảnh báo khi `invitedCount < 3`; nút phát hành không đổi.
+**Quyết định**: form trao thầu dùng `quotedVendorCount` và `minimumQuotedVendors` do server trả về (cùng một phép đếm với lúc trao thầu) và hiện khối "Lý do trao thầu dưới 3 báo giá" khi dưới 3. Chọn tài liệu dùng lại danh sách và đường tải lên của form báo giá. Màn hình chi tiết RFQ nháp hiện cảnh báo khi `invitedCount < 3`; nút phát hành không đổi.
 
 Máy chủ vẫn quyết định. Nếu giao diện đếm sai, máy chủ từ chối và thông báo nêu số thật.
 
