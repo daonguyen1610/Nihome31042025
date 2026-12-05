@@ -15,7 +15,10 @@ import { useNavigate } from "react-router-dom";
 import AdminLayout from "@/components/layout/AdminLayout";
 import AdminExportButton from "@/components/admin/AdminExportButton";
 import { DeletionImpactDialog } from "@/components/admin/DeletionImpactDialog";
-import { PageEmpty, PageError, PageLoading } from "@/components/PageState";
+import { ListPanel, PageHeader } from "@/components/admin/ListLayout";
+import { ListPagination } from "@/components/admin/ListPagination";
+import { PageEmpty, PageError, PageLoading, PageNoMatches } from "@/components/PageState";
+import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -72,6 +75,7 @@ export default function VendorPage() {
   const [status, setStatus] = useState<"all" | "active" | "inactive">("all");
   const [sortDirection, setSortDirection] = useState<"asc" | "desc">("asc");
   const [page, setPage] = useState(1);
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [creating, setCreating] = useState(false);
   const [editing, setEditing] = useState<VendorResponse | null>(null);
   const [pendingDelete, setPendingDelete] = useState<VendorResponse | null>(null);
@@ -218,164 +222,292 @@ export default function VendorPage() {
     }
   };
 
-  const pages = Math.max(1, Math.ceil(total / pageSize));
+  const filterCount = (type !== "all" ? 1 : 0) + (status !== "all" ? 1 : 0);
+  const hasFilter = Boolean(searchInput.trim() || filterCount);
+  const clearFilters = () => {
+    setSearchInput("");
+    setSearch("");
+    setType("all");
+    setStatus("all");
+    setPage(1);
+  };
 
   return (
     <AdminLayout>
       <div className="space-y-5">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <h1 className="text-2xl font-semibold">{t("proc.vendors.title")}</h1>
-            <p className="text-sm text-muted-foreground">{t("proc.vendors.subtitle")}</p>
-          </div>
-          <div className="flex w-full flex-wrap gap-2 sm:w-auto sm:flex-nowrap">
-            {canExport && (
-              <AdminExportButton
-                className="min-h-11 flex-1 sm:min-h-10 sm:flex-none"
-                onClick={() => void exportRows()}
-                disabled={total === 0 || loading || exporting}
+        <PageHeader
+          title={t("proc.vendors.title")}
+          count={total}
+          description={t("proc.vendors.subtitle")}
+          actions={
+            <>
+              {canExport && (
+                <AdminExportButton
+                  className="min-h-11 sm:min-h-10"
+                  onClick={() => void exportRows()}
+                  disabled={total === 0 || loading || exporting}
+                />
+              )}
+              {canManage && (
+                <Button onClick={() => setCreating(true)} className="min-h-11 gap-2 sm:min-h-10">
+                  <Plus className="h-4 w-4" />
+                  {t("proc.vendors.action.create")}
+                </Button>
+              )}
+            </>
+          }
+        />
+
+        <ListPanel
+          search={
+            <div className="relative">
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+              <Input
+                aria-label={t("common.search")}
+                value={searchInput}
+                onChange={(event) => setSearchInput(event.target.value)}
+                placeholder={t("proc.vendors.searchPlaceholder")}
+                className="min-h-11 pl-9 sm:min-h-10"
               />
-            )}
-            {canManage && (
-              <Button
-                onClick={() => setCreating(true)}
-                className="min-h-11 flex-1 gap-2 sm:min-h-10 sm:flex-none"
-              >
-                <Plus className="h-4 w-4" />
-                {t("proc.vendors.action.create")}
-              </Button>
-            )}
-          </div>
-        </div>
-
-        <div className="grid gap-3 rounded-xl border bg-card p-3 sm:grid-cols-2 xl:grid-cols-[minmax(260px,1fr)_180px_160px_max-content]">
-          <div className="relative sm:col-span-2 xl:col-span-1">
-            <Search className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
-            <Input
-              aria-label={t("common.search")}
-              value={searchInput}
-              onChange={(event) => setSearchInput(event.target.value)}
-              placeholder={t("proc.vendors.searchPlaceholder")}
-              className="min-h-11 pl-9 sm:min-h-10"
+            </div>
+          }
+          filterCount={filterCount}
+          filtersOpen={filtersOpen}
+          onFiltersOpenChange={setFiltersOpen}
+          onClear={hasFilter ? clearFilters : undefined}
+          tools={
+            <Button
+              className="min-h-11 gap-2 sm:min-h-10"
+              variant="outline"
+              title={t("proc.vendors.sort.companyName")}
+              onClick={() => setSortDirection((current) => (current === "asc" ? "desc" : "asc"))}
+            >
+              {sortDirection === "asc" ? (
+                <ArrowDownAZ className="h-4 w-4" />
+              ) : (
+                <ArrowUpAZ className="h-4 w-4" />
+              )}
+              <span>{t("proc.vendors.sort.companyName")}</span>
+            </Button>
+          }
+          filters={
+            <>
+              <div>
+                <Label htmlFor="vendor-filter-type">{t("proc.vendors.field.type")}</Label>
+                <Select
+                  value={type}
+                  onValueChange={(value) => {
+                    setType(value as VendorType | "all");
+                    setPage(1);
+                  }}
+                >
+                  <SelectTrigger
+                    id="vendor-filter-type"
+                    aria-label={t("proc.vendors.field.type")}
+                    className="mt-1 min-h-11 sm:min-h-10"
+                  >
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">{t("proc.vendors.filter.allTypes")}</SelectItem>
+                    {TYPES.map((item) => (
+                      <SelectItem key={item} value={item}>
+                        {t(`proc.vendors.type.${item}`)}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div>
+                <Label htmlFor="vendor-filter-status">{t("proc.vendors.field.status")}</Label>
+                <Select
+                  value={status}
+                  onValueChange={(value) => {
+                    setStatus(value as typeof status);
+                    setPage(1);
+                  }}
+                >
+                  <SelectTrigger
+                    id="vendor-filter-status"
+                    aria-label={t("proc.vendors.field.status")}
+                    className="mt-1 min-h-11 sm:min-h-10"
+                  >
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">{t("proc.vendors.filter.allStatuses")}</SelectItem>
+                    <SelectItem value="active">{t("proc.vendors.status.active")}</SelectItem>
+                    <SelectItem value="inactive">{t("proc.vendors.status.inactive")}</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            </>
+          }
+          footer={
+            <ListPagination
+              page={page}
+              pageSize={pageSize}
+              total={total}
+              onPageChange={setPage}
+              disabled={loading}
             />
-          </div>
-          <Select
-            value={type}
-            onValueChange={(value) => {
-              setType(value as VendorType | "all");
-              setPage(1);
-            }}
-          >
-            <SelectTrigger
-              aria-label={t("proc.vendors.field.type")}
-              className="min-h-11 sm:min-h-10"
-            >
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">{t("proc.vendors.filter.allTypes")}</SelectItem>
-              {TYPES.map((item) => (
-                <SelectItem key={item} value={item}>
-                  {t(`proc.vendors.type.${item}`)}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          <Select
-            value={status}
-            onValueChange={(value) => {
-              setStatus(value as typeof status);
-              setPage(1);
-            }}
-          >
-            <SelectTrigger
-              aria-label={t("proc.vendors.field.status")}
-              className="min-h-11 sm:min-h-10"
-            >
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">{t("proc.vendors.filter.allStatuses")}</SelectItem>
-              <SelectItem value="active">{t("proc.vendors.status.active")}</SelectItem>
-              <SelectItem value="inactive">{t("proc.vendors.status.inactive")}</SelectItem>
-            </SelectContent>
-          </Select>
-          <Button
-            className="min-h-11 gap-2 sm:min-h-10"
-            variant="outline"
-            title={t("proc.vendors.sort.companyName")}
-            onClick={() => setSortDirection((current) => (current === "asc" ? "desc" : "asc"))}
-          >
-            {sortDirection === "asc" ? (
-              <ArrowDownAZ className="h-4 w-4" />
+          }
+        >
+          {loading ? (
+            <PageLoading />
+          ) : error ? (
+            <PageError message={error} onRetry={() => void load()} />
+          ) : rows.length === 0 ? (
+            hasFilter ? (
+              <PageNoMatches onClear={clearFilters} />
             ) : (
-              <ArrowUpAZ className="h-4 w-4" />
-            )}
-            <span>{t("proc.vendors.sort.companyName")}</span>
-          </Button>
-        </div>
-
-        {loading ? (
-          <PageLoading />
-        ) : error ? (
-          <PageError message={error} onRetry={() => void load()} />
-        ) : rows.length === 0 ? (
-          <PageEmpty message={t("proc.vendors.empty")} />
-        ) : (
-          <>
-            <div className="hidden overflow-x-auto rounded-xl border bg-card xl:block">
-              <table className="w-full min-w-[820px] text-sm">
-                <thead className="bg-muted/60 text-left">
-                  <tr>
-                    <th className="px-4 py-3">{t("proc.vendors.field.code")}</th>
-                    <th className="px-4 py-3">{t("proc.vendors.field.companyName")}</th>
-                    <th className="px-4 py-3">{t("proc.vendors.field.type")}</th>
-                    <th className="px-4 py-3">{t("proc.vendors.field.contact")}</th>
-                    <th className="px-4 py-3">{t("proc.vendors.field.status")}</th>
-                    <th className="px-4 py-3 text-right">{t("common.actions")}</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y">
-                  {rows.map((vendor) => (
-                    <tr
-                      key={vendor.id}
-                      data-testid="vendor-row"
-                      role="link"
-                      tabIndex={0}
-                      aria-label={`${t("common.view")}: ${vendor.companyName}`}
-                      className="group cursor-pointer transition-colors hover:bg-muted/60 focus-visible:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+              <PageEmpty message={t("proc.vendors.empty")} />
+            )
+          ) : (
+            <>
+              <div className="hidden overflow-x-auto xl:block">
+                <table className="w-full min-w-[820px] text-sm [&_td:not(:first-child)]:border-l [&_th:not(:first-child)]:border-l">
+                  <thead className="bg-muted/30 text-left text-xs text-muted-foreground">
+                    <tr>
+                      <th className="px-4 py-2 font-medium">{t("proc.vendors.field.code")}</th>
+                      <th className="px-4 py-2 font-medium">
+                        {t("proc.vendors.field.companyName")}
+                      </th>
+                      <th className="px-4 py-2 font-medium">{t("proc.vendors.field.type")}</th>
+                      <th className="px-4 py-2 font-medium">{t("proc.vendors.field.contact")}</th>
+                      <th className="px-4 py-2 font-medium">{t("proc.vendors.field.status")}</th>
+                      <th className="px-4 py-3 text-right">{t("common.actions")}</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y">
+                    {rows.map((vendor) => (
+                      <tr
+                        key={vendor.id}
+                        data-testid="vendor-row"
+                        role="link"
+                        tabIndex={0}
+                        aria-label={`${t("common.view")}: ${vendor.companyName}`}
+                        className="group cursor-pointer transition-colors hover:bg-muted/60 focus-visible:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                        onClick={() => navigate(`/admin/vendors/${vendor.id}`)}
+                        onKeyDown={(event) => {
+                          if (event.currentTarget === event.target && event.key === "Enter")
+                            navigate(`/admin/vendors/${vendor.id}`);
+                        }}
+                      >
+                        <td className="px-4 py-3 font-semibold group-hover:text-primary group-focus-visible:text-primary">
+                          {vendor.vendorCode}
+                        </td>
+                        <td className="px-4 py-3">
+                          <p className="font-semibold group-hover:text-primary group-focus-visible:text-primary">
+                            {vendor.companyName}
+                          </p>
+                          <p className="mt-0.5 text-xs text-muted-foreground">
+                            {vendor.tradeCategory || t("common.noData")}
+                          </p>
+                        </td>
+                        <td className="px-4 py-3">{t(`proc.vendors.type.${vendor.vendorType}`)}</td>
+                        <td className="px-4 py-3">
+                          <p>{vendor.contactPerson || t("common.noData")}</p>
+                          <p className="mt-0.5 text-xs text-muted-foreground">
+                            {vendor.phone || vendor.email || t("common.noData")}
+                          </p>
+                        </td>
+                        <td className="px-4 py-3">
+                          <Badge
+                            variant="outline"
+                            className={
+                              vendor.isActive
+                                ? `whitespace-nowrap ${ACTIVE_VENDOR}`
+                                : "whitespace-nowrap"
+                            }
+                          >
+                            {t(
+                              vendor.isActive
+                                ? "proc.vendors.status.active"
+                                : "proc.vendors.status.inactive",
+                            )}
+                          </Badge>
+                        </td>
+                        <td className="px-4 py-3">
+                          <div className="flex justify-end gap-1">
+                            <Button
+                              className="h-11 w-11 hover:bg-background"
+                              variant="ghost"
+                              size="icon"
+                              title={t("common.view")}
+                              aria-label={`${t("common.view")}: ${vendor.companyName}`}
+                              onClick={(event) => {
+                                event.stopPropagation();
+                                navigate(`/admin/vendors/${vendor.id}`);
+                              }}
+                            >
+                              <Eye className="h-4 w-4" />
+                            </Button>
+                            {canManage && (
+                              <>
+                                <Button
+                                  className="h-11 w-11 hover:bg-background"
+                                  variant="ghost"
+                                  size="icon"
+                                  title={t("common.edit")}
+                                  aria-label={`${t("common.edit")}: ${vendor.companyName}`}
+                                  onClick={(event) => {
+                                    event.stopPropagation();
+                                    setEditing(vendor);
+                                  }}
+                                >
+                                  <Pencil className="h-4 w-4" />
+                                </Button>
+                                <Button
+                                  variant="ghost"
+                                  size="icon"
+                                  title={t("common.delete")}
+                                  aria-label={`${t("common.delete")}: ${vendor.companyName}`}
+                                  className="h-11 w-11 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                                  onClick={(event) => {
+                                    event.stopPropagation();
+                                    void openDelete(vendor);
+                                  }}
+                                >
+                                  <Trash2 className="h-4 w-4" />
+                                </Button>
+                              </>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <div className="divide-y xl:hidden">
+                {rows.map((vendor) => (
+                  <article
+                    key={vendor.id}
+                    data-testid="vendor-card"
+                    className="transition-colors hover:bg-muted/40"
+                  >
+                    <button
+                      type="button"
                       onClick={() => navigate(`/admin/vendors/${vendor.id}`)}
-                      onKeyDown={(event) => {
-                        if (event.currentTarget === event.target && event.key === "Enter")
-                          navigate(`/admin/vendors/${vendor.id}`);
-                      }}
+                      className="group w-full p-4 text-left outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
                     >
-                      <td className="px-4 py-4 font-semibold group-hover:text-primary group-focus-visible:text-primary">
-                        {vendor.vendorCode}
-                      </td>
-                      <td className="px-4 py-4">
-                        <p className="font-semibold group-hover:text-primary group-focus-visible:text-primary">
-                          {vendor.companyName}
-                        </p>
-                        <p className="mt-0.5 text-xs text-muted-foreground">
-                          {vendor.tradeCategory || t("common.noData")}
-                        </p>
-                      </td>
-                      <td className="px-4 py-4">{t(`proc.vendors.type.${vendor.vendorType}`)}</td>
-                      <td className="px-4 py-4">
-                        <p>{vendor.contactPerson || t("common.noData")}</p>
-                        <p className="mt-0.5 text-xs text-muted-foreground">
-                          {vendor.phone || vendor.email || t("common.noData")}
-                        </p>
-                      </td>
-                      <td className="px-4 py-4">
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="min-w-0">
+                          <p className="font-semibold transition-colors group-hover:text-primary group-focus-visible:text-primary">
+                            {vendor.companyName}
+                          </p>
+                          <p className="mt-1 break-words text-xs text-muted-foreground">
+                            {vendor.vendorCode} · {t(`proc.vendors.type.${vendor.vendorType}`)}
+                          </p>
+                        </div>
                         <Badge
-                          variant="outline"
                           className={
                             vendor.isActive
-                              ? `whitespace-nowrap ${ACTIVE_VENDOR}`
-                              : "whitespace-nowrap"
+                              ? `shrink-0 whitespace-nowrap ${ACTIVE_VENDOR}`
+                              : "shrink-0 whitespace-nowrap"
                           }
+                          variant="outline"
                         >
                           {t(
                             vendor.isActive
@@ -383,171 +515,56 @@ export default function VendorPage() {
                               : "proc.vendors.status.inactive",
                           )}
                         </Badge>
-                      </td>
-                      <td className="px-4 py-3">
-                        <div className="flex justify-end gap-1">
-                          <Button
-                            className="h-11 w-11 hover:bg-background"
-                            variant="ghost"
-                            size="icon"
-                            title={t("common.view")}
-                            aria-label={`${t("common.view")}: ${vendor.companyName}`}
-                            onClick={(event) => {
-                              event.stopPropagation();
-                              navigate(`/admin/vendors/${vendor.id}`);
-                            }}
-                          >
-                            <Eye className="h-4 w-4" />
-                          </Button>
-                          {canManage && (
-                            <>
-                              <Button
-                                className="h-11 w-11 hover:bg-background"
-                                variant="ghost"
-                                size="icon"
-                                title={t("common.edit")}
-                                aria-label={`${t("common.edit")}: ${vendor.companyName}`}
-                                onClick={(event) => {
-                                  event.stopPropagation();
-                                  setEditing(vendor);
-                                }}
-                              >
-                                <Pencil className="h-4 w-4" />
-                              </Button>
-                              <Button
-                                variant="ghost"
-                                size="icon"
-                                title={t("common.delete")}
-                                aria-label={`${t("common.delete")}: ${vendor.companyName}`}
-                                className="h-11 w-11 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
-                                onClick={(event) => {
-                                  event.stopPropagation();
-                                  void openDelete(vendor);
-                                }}
-                              >
-                                <Trash2 className="h-4 w-4" />
-                              </Button>
-                            </>
-                          )}
+                      </div>
+                      <div className="mt-4 flex items-end justify-between gap-3">
+                        <div className="min-w-0">
+                          <p className="text-sm">{vendor.contactPerson || t("common.noData")}</p>
+                          <p className="mt-0.5 break-all text-xs text-muted-foreground">
+                            {vendor.phone || vendor.email || t("common.noData")}
+                          </p>
                         </div>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-            <div className="grid gap-3 xl:hidden">
-              {rows.map((vendor) => (
-                <article
-                  key={vendor.id}
-                  data-testid="vendor-card"
-                  className="overflow-hidden rounded-xl border bg-card transition hover:border-primary/40 focus-within:border-primary/40 focus-within:"
-                >
-                  <button
-                    type="button"
-                    onClick={() => navigate(`/admin/vendors/${vendor.id}`)}
-                    className="group w-full p-4 text-left outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
-                  >
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="min-w-0">
-                        <p className="font-semibold transition-colors group-hover:text-primary group-focus-visible:text-primary">
-                          {vendor.companyName}
-                        </p>
-                        <p className="mt-1 break-words text-xs text-muted-foreground">
-                          {vendor.vendorCode} · {t(`proc.vendors.type.${vendor.vendorType}`)}
-                        </p>
+                        <ArrowRight className="h-5 w-5 shrink-0 text-muted-foreground" />
                       </div>
-                      <Badge
-                        className={
-                          vendor.isActive
-                            ? `shrink-0 whitespace-nowrap ${ACTIVE_VENDOR}`
-                            : "shrink-0 whitespace-nowrap"
-                        }
-                        variant="outline"
+                    </button>
+                    <div className="flex flex-wrap gap-1 px-2 pb-2">
+                      <Button
+                        className="min-h-11 min-w-24 flex-1"
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => navigate(`/admin/vendors/${vendor.id}`)}
                       >
-                        {t(
-                          vendor.isActive
-                            ? "proc.vendors.status.active"
-                            : "proc.vendors.status.inactive",
-                        )}
-                      </Badge>
+                        <Eye className="mr-1.5 h-4 w-4" />
+                        {t("common.view")}
+                      </Button>
+                      {canManage && (
+                        <>
+                          <Button
+                            className="min-h-11 min-w-24 flex-1"
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => setEditing(vendor)}
+                          >
+                            <Pencil className="mr-1.5 h-4 w-4" />
+                            {t("common.edit")}
+                          </Button>
+                          <Button
+                            className="min-h-11 min-w-24 flex-1 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => void openDelete(vendor)}
+                          >
+                            <Trash2 className="mr-1.5 h-4 w-4" />
+                            {t("common.delete")}
+                          </Button>
+                        </>
+                      )}
                     </div>
-                    <div className="mt-4 flex items-end justify-between gap-3">
-                      <div className="min-w-0">
-                        <p className="text-sm">{vendor.contactPerson || t("common.noData")}</p>
-                        <p className="mt-0.5 break-all text-xs text-muted-foreground">
-                          {vendor.phone || vendor.email || t("common.noData")}
-                        </p>
-                      </div>
-                      <ArrowRight className="h-5 w-5 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-1 group-hover:text-primary group-focus-visible:translate-x-1 group-focus-visible:text-primary" />
-                    </div>
-                  </button>
-                  <div className="flex flex-wrap gap-1 border-t bg-muted/20 p-2">
-                    <Button
-                      className="min-h-11 min-w-24 flex-1"
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => navigate(`/admin/vendors/${vendor.id}`)}
-                    >
-                      <Eye className="mr-1.5 h-4 w-4" />
-                      {t("common.view")}
-                    </Button>
-                    {canManage && (
-                      <>
-                        <Button
-                          className="min-h-11 min-w-24 flex-1"
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => setEditing(vendor)}
-                        >
-                          <Pencil className="mr-1.5 h-4 w-4" />
-                          {t("common.edit")}
-                        </Button>
-                        <Button
-                          className="min-h-11 min-w-24 flex-1 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => void openDelete(vendor)}
-                        >
-                          <Trash2 className="mr-1.5 h-4 w-4" />
-                          {t("common.delete")}
-                        </Button>
-                      </>
-                    )}
-                  </div>
-                </article>
-              ))}
-            </div>
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <p className="text-sm text-muted-foreground">
-                {t("proc.vendors.total")} {total}
-              </p>
-              <div className="flex items-center gap-2">
-                <Button
-                  className="min-h-11 sm:min-h-9"
-                  variant="outline"
-                  size="sm"
-                  disabled={page <= 1}
-                  onClick={() => setPage((value) => value - 1)}
-                >
-                  {t("common.prev")}
-                </Button>
-                <span className="min-w-10 text-center text-sm">
-                  {page} / {pages}
-                </span>
-                <Button
-                  className="min-h-11 sm:min-h-9"
-                  variant="outline"
-                  size="sm"
-                  disabled={page >= pages}
-                  onClick={() => setPage((value) => value + 1)}
-                >
-                  {t("common.next")}
-                </Button>
+                  </article>
+                ))}
               </div>
-            </div>
-          </>
-        )}
+            </>
+          )}
+        </ListPanel>
       </div>
       <Dialog open={creating} onOpenChange={setCreating}>
         <DialogContent className="max-h-[90vh] max-w-3xl overflow-y-auto">
