@@ -2203,6 +2203,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             b.HasOne<ProjectDocument>().WithMany().HasForeignKey(x => x.SiteHandoverDocumentId).OnDelete(DeleteBehavior.Restrict);
             b.HasOne<ProjectDocument>().WithMany().HasForeignKey(x => x.MethodStatementDocumentId).OnDelete(DeleteBehavior.Restrict);
             b.HasOne<ProjectDocument>().WithMany().HasForeignKey(x => x.HsePlanDocumentId).OnDelete(DeleteBehavior.Restrict);
+            b.HasOne<ProjectDocument>().WithMany().HasForeignKey(x => x.QualityPlanDocumentId).OnDelete(DeleteBehavior.Restrict);
             b.HasIndex(x => new { x.OperationalProjectId, x.Version }).IsUnique();
         });
 

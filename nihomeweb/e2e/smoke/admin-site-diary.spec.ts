@@ -5,6 +5,7 @@ import {
   getOperationalProjectId,
 } from "../fixtures/designProjects";
 import { addProjectMember, seededUserId, endAddedProjectMembers } from "../fixtures/seededUsers";
+import { attachSiteHandover } from "../fixtures/siteHandover";
 
 /**
  * NIH-142 M4 Site Diary end-to-end. Real-user path through the
@@ -50,6 +51,8 @@ test.describe("NIH-142 — Site Diary (real-user flow)", () => {
     });
 
     const operationalProjectId = await getOperationalProjectId(api, authHeader, projectId);
+    // The diary opens once BB-04 is attached to the start conditions.
+    await attachSiteHandover(api, authHeader, operationalProjectId);
     await addProjectMember(
       api,
       authHeader,

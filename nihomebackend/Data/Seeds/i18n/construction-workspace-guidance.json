@@ -560,14 +560,6 @@
     "ja": "着工前に完了が必要な要件をオンにします。オンにした要件は証拠書類を添付した場合のみ満たされたとみなされます。"
   },
   {
-    "key": "construction.cm.siteHandoverRequiredHelp",
-    "category": "construction",
-    "vi": "Bật khi chỉ được khởi công sau khi chủ đầu tư bàn giao mặt bằng. Sau đó cần đính kèm biên bản bàn giao.",
-    "en": "Turn on when work may only start after the site is handed over. You then need to attach the handover minutes.",
-    "zh": "仅在场地移交后方可开工时开启。开启后需附上场地移交记录。",
-    "ja": "現場引渡し後にのみ着工できる場合にオンにします。オンにしたら引渡し記録を添付してください。"
-  },
-  {
     "key": "construction.cm.methodStatementRequiredHelp",
     "category": "construction",
     "vi": "Bật khi biện pháp thi công phải được duyệt trước khi thi công. Sau đó cần đính kèm biện pháp đã duyệt.",
@@ -583,14 +575,7 @@
     "zh": "开工前必须批准HSE计划时开启。开启后需附上已批准的计划。",
     "ja": "着工前にHSE計画の承認が必要な場合にオンにします。オンにしたら承認済みの計画を添付してください。"
   },
-  {
-    "key": "construction.cm.siteHandoverDocumentLabel",
-    "category": "construction",
-    "vi": "Biên bản bàn giao mặt bằng",
-    "en": "Site handover minutes",
-    "zh": "场地移交记录",
-    "ja": "現場引渡し記録"
-  },
+  {"key": "construction.cm.siteHandoverDocumentLabel", "category": "construction", "vi": "Biên bản giao nhận mặt bằng và định vị (BB-04)", "en": "Site handover and positioning minutes (BB-04)", "zh": "场地移交与定位记录（BB-04）", "ja": "現場引渡し・位置出し記録（BB-04）"},
   {
     "key": "construction.cm.methodStatementDocumentLabel",
     "category": "construction",
@@ -1195,5 +1180,7 @@
   { "key":"scheduleUx.excel.error.predecessorMissing", "category":"construction", "vi":"công việc trước {wbs} không có trong tệp.", "en":"predecessor {wbs} is not in the file.", "zh":"前置任务 {wbs} 不在文件中。", "ja":"先行作業 {wbs} がファイルにありません。" },
   { "key":"scheduleUx.excel.error.predecessorSelf", "category":"construction", "vi":"công việc không thể đứng trước chính nó.", "en":"a task cannot precede itself.", "zh":"任务不能是自身的前置任务。", "ja":"作業を自分自身の先行作業にはできません。" },
   { "key":"scheduleUx.excel.error.lagMax", "category":"construction", "vi":"số ngày lệch tối đa {max}.", "en":"lag can be at most {max} days.", "zh":"延迟天数最多 {max} 天。", "ja":"ずれ日数は最大 {max} 日です。" },
-  { "key":"scheduleUx.excel.error.linksMax", "category":"construction", "vi":"tối đa {max} công việc trước.", "en":"at most {max} predecessors.", "zh":"前置任务最多 {max} 个。", "ja":"先行作業は最大 {max} 件です。" }
+  { "key":"scheduleUx.excel.error.linksMax", "category":"construction", "vi":"tối đa {max} công việc trước.", "en":"at most {max} predecessors.", "zh":"前置任务最多 {max} 个。", "ja":"先行作業は最大 {max} 件です。" },
+  {"key": "construction.cm.alwaysRequiredGuide", "category": "construction", "vi": "Hai chứng từ này luôn bắt buộc: BB-03 (kế hoạch chất lượng kèm quyết định thành lập BCH) và BB-04 (biên bản giao nhận mặt bằng và định vị). Thiếu BB-03 hoặc BB-04 thì chưa khởi công được. Chưa có BB-04 thì Chỉ huy trưởng chưa mở được nhật ký công trường.", "en": "These two documents are always required: BB-03 (quality plan with the BCH establishment decision) and BB-04 (site handover and positioning minutes). Work cannot start without BB-03 and BB-04. Without BB-04 the site manager cannot open the site diary.", "zh": "这两份文件始终必填：BB-03（含BCH成立决定的质量计划）和BB-04（场地移交与定位记录）。缺少BB-03或BB-04不能开工。没有BB-04，现场负责人无法开启施工日志。", "ja": "次の2つの書類は常に必須です。BB-03（BCH設置決定を含む品質計画）とBB-04（現場引渡し・位置出し記録）。BB-03またはBB-04がなければ着工できません。BB-04がなければ現場所長は施工日誌を開始できません。"},
+  {"key": "construction.cm.qualityPlanDocumentLabel", "category": "construction", "vi": "Kế hoạch chất lượng và quyết định thành lập BCH (BB-03)", "en": "Quality plan and BCH establishment decision (BB-03)", "zh": "质量计划及BCH成立决定（BB-03）", "ja": "品質計画とBCH設置決定（BB-03）"}
 ]

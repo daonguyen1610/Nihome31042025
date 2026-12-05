@@ -868,6 +868,7 @@ export interface ConstructionPreparationResponse {
   siteHandoverDocumentId?: number | null;
   methodStatementDocumentId?: number | null;
   hsePlanDocumentId?: number | null;
+  qualityPlanDocumentId?: number | null;
   missingConditions: string[];
   readinessSnapshotJson?: string | null;
   rowVersion: string;
@@ -904,6 +905,7 @@ export interface UpdateConstructionPreparationRequest {
   siteHandoverDocumentId?: number | null;
   methodStatementDocumentId?: number | null;
   hsePlanDocumentId?: number | null;
+  qualityPlanDocumentId?: number | null;
   rowVersion?: string;
 }
 

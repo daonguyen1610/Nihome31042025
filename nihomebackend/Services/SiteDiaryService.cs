@@ -114,6 +114,12 @@ public class SiteDiaryService(
         return Map(entity, lookup);
     }
 
+    public const string HandoverRequiredCode = "SITE_DIARY_HANDOVER_REQUIRED";
+
+    private const string HandoverRequiredMessage =
+        "Dự án chưa có biên bản giao nhận mặt bằng (BB-04) nên chưa mở được nhật ký công trường. "
+        + "Gắn BB-04 trong mục Điều kiện khởi công của dự án.";
+
     public async Task<SiteDiaryResponse> CreateAsync(CreateSiteDiaryRequest request, int callerUserId, CancellationToken ct = default)
     {
         ValidateWritable(request.WeatherCode, request.WorkPerformed,
@@ -124,6 +130,13 @@ public class SiteDiaryService(
         if (project is null)
         {
             throw new SiteDiaryOperationException($"Dự án #{request.DesignProjectId} không tồn tại.");
+        }
+
+        // Site diaries open once the owner handed the site over (BB-04); a project that already writes diaries keeps going.
+        if (!await db.SiteDiaries.AnyAsync(d => d.DesignProjectId == request.DesignProjectId, ct)
+            && !await ConstructionOperationsService.HasActiveSiteHandoverAsync(db, project.OperationalProjectId, ct))
+        {
+            throw new SiteDiaryOperationException(HandoverRequiredMessage, HandoverRequiredCode);
         }
 
         await EnsureWeatherCodeValidAsync(request.WeatherCode, ct);

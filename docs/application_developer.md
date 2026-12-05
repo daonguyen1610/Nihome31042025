@@ -2739,8 +2739,13 @@ dotnet test nihomebackend.integration.tests/nihomebackend.integration.tests.cspr
 CM, yêu cầu nguồn lực có loại, template và hồ sơ QA/QC, QS batch có hướng rõ ràng.
 
 - Readiness kiểm hợp đồng Upstream thi công đã ký, IFC đã phát hành, permit bắt buộc còn
-  hiệu lực, tham chiếu chuẩn bị, Budget Baseline đã khoá và các cờ bàn giao mặt bằng,
-  biện pháp thi công, kế hoạch HSE; lưu snapshot bằng chứng và người đánh giá.
+  hiệu lực, tham chiếu chuẩn bị, Budget Baseline đã khoá, BB-03 (`QualityPlanDocumentId`) và
+  BB-04 (`SiteHandoverDocumentId`) luôn bắt buộc, cùng các cờ biện pháp thi công, kế hoạch
+  HSE; lưu snapshot bằng chứng và người đánh giá. `SiteHandoverRequired` giữ để tương thích,
+  server luôn ghi `true`.
+- `POST /api/site-diaries` từ chối nhật ký đầu tiên của dự án thiết kế khi bản chuẩn bị mới nhất
+  của dự án vận hành chưa có BB-04 còn hiệu lực (`400`, mã `SITE_DIARY_HANDOVER_REQUIRED`).
+  Dự án đã có nhật ký thì không bị chặn.
 - Duyệt vật tư dùng lại `IProcurementService` trong cùng transaction để tạo và trình MR;
   thiết bị/nhân công dừng ở trạng thái sẵn sàng chuyển Cung ứng.
 - Hồ sơ QA/QC cần template đa ngôn ngữ đã publish, packet IFC đã phát hành cùng dự án,
@@ -2815,8 +2820,8 @@ trong API.
    Baseline qua validate ở server.
 2. Hợp đồng đã ký chỉ cho phép chuẩn bị, chưa cho khởi công. Gate khởi công còn cần IFC
    áp dụng đã phát hành, permit bắt buộc còn hiệu lực, baseline tiến độ đã ban hành, kế
-   hoạch BCH/nguồn lực đã duyệt và Budget Baseline đã khoá. Bàn giao mặt bằng, biện pháp
-   thi công, kế hoạch HSE theo checklist ISO khi NICON duyệt.
+   hoạch BCH/nguồn lực đã duyệt và Budget Baseline đã khoá, kèm BB-03 và BB-04 luôn bắt buộc.
+   Biện pháp thi công, kế hoạch HSE theo lựa chọn của CM (checklist ISO khi NICON duyệt).
 3. BCH nộp bằng chứng hiện trường từ mobile. Dữ liệu nháp/offline không phải bằng chứng
    đã duyệt, không kích hoạt Cung ứng, thanh toán hay KPI.
 4. Mọi yêu cầu nguồn lực cần CM duyệt độc lập trước khi

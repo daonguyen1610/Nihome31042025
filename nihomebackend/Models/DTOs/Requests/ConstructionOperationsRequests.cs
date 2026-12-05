@@ -27,6 +27,7 @@ public sealed class UpsertConstructionPreparationRequest : IConcurrencyRequest
     public bool HsePlanRequired { get; set; }
     public bool HsePlanApproved { get; set; }
     [Range(1, long.MaxValue)] public long? HsePlanDocumentId { get; set; }
+    [Range(1, long.MaxValue)] public long? QualityPlanDocumentId { get; set; }
     public string? RowVersion { get; set; }
 }
 

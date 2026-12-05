@@ -1288,14 +1288,6 @@
     "ja": "予算ベースラインをロック済み"
   },
   {
-    "key": "construction.cm.siteHandoverRequired",
-    "category": "construction",
-    "vi": "Yêu cầu bàn giao mặt bằng",
-    "en": "Site handover required",
-    "zh": "要求场地移交",
-    "ja": "現場引渡し必須"
-  },
-  {
     "key": "construction.cm.siteHandoverComplete",
     "category": "construction",
     "vi": "Đã bàn giao mặt bằng",
