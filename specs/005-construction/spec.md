@@ -168,7 +168,7 @@ PM Phòng CM chuẩn bị dự án sau khi ký hợp đồng. Hệ thống chỉ
 
 1. **Given** hợp đồng ký, **Then** dự án mới đủ điều kiện chuẩn bị, chưa cho thi công.
 2. **Given** thiếu một trong IFC đã phát hành cho mốc khởi công, giấy phép đã cấp và còn hạn, tiến độ cơ sở đã công bố, kế hoạch BCH và nguồn lực đã duyệt, Ngân sách cơ sở đã khóa, **When** đánh giá khởi công, **Then** server từ chối và liệt kê điều kiện thiếu.
-3. **Given** CM đánh dấu bắt buộc bàn giao mặt bằng, biện pháp thi công hoặc kế hoạch HSE cho phiên bản chuẩn bị, **When** thiếu tài liệu đó, **Then** server từ chối.
+3. **Given** phiên bản chuẩn bị thiếu BB-03 hoặc BB-04, hoặc CM đánh dấu bắt buộc biện pháp thi công hoặc kế hoạch HSE, **When** thiếu tài liệu đó, **Then** server từ chối. BB-03 và BB-04 luôn bắt buộc, CM không bỏ chọn được.
 4. **Given** đánh giá đạt, **Then** hệ thống lưu kết quả, bản chụp bằng chứng và người kiểm tra.
 5. **Given** màn hình chỉ báo đủ nhưng điều kiện đã đổi, **When** khởi công, **Then** server kiểm tra lại, không tin giao diện.
 
@@ -283,11 +283,11 @@ BCH lập RFI, người thực hiện trả lời, người lập đóng hoặc 
 
 - **FR-001** (Implemented): Hệ thống MUST tách người lập và người duyệt cho đề xuất vật tư, QA/QC, QS, vi phạm HSE, VO. Server MUST từ chối duyệt độc lập hồ sơ do chính người đó lập. Nút duyệt MUST chỉ hiện với người duyệt. Quy tắc VO ghi ở `007-finance` FR-006, FR-007.
 - **FR-002** (Implemented): Phòng CM MUST làm việc trên chính hồ sơ BCH lập, mỗi khu vực CM hiện mọi trạng thái.
-- **FR-003** (Implemented): Server MUST chỉ cho dự án sang `ReadyToStart` hoặc `InConstruction` khi gate đạt: IFC đã phát hành cho mốc khởi công, giấy phép bắt buộc đã cấp và còn hạn, tiến độ cơ sở đã công bố, kế hoạch BCH và nguồn lực đã duyệt, Ngân sách cơ sở đã khóa. Bàn giao mặt bằng, biện pháp thi công, kế hoạch HSE MUST bắt buộc khi CM đánh dấu cho phiên bản chuẩn bị. Gate MUST lưu bản chụp bằng chứng và người kiểm tra.
+- **FR-003** (Implemented): Server MUST chỉ cho dự án sang `ReadyToStart` hoặc `InConstruction` khi gate đạt: IFC đã phát hành cho mốc khởi công, giấy phép bắt buộc đã cấp và còn hạn, tiến độ cơ sở đã công bố, kế hoạch BCH và nguồn lực đã duyệt, Ngân sách cơ sở đã khóa. BB-03 (kế hoạch chất lượng kèm quyết định thành lập BCH) và BB-04 (giao nhận và định vị mặt bằng) MUST luôn bắt buộc. Biện pháp thi công, kế hoạch HSE MUST bắt buộc khi CM đánh dấu cho phiên bản chuẩn bị. Gate MUST lưu bản chụp bằng chứng và người kiểm tra.
 - **FR-004** (Partial): Baseline đã công bố MUST NOT ghi đè hay mở khóa. Thay đổi MUST tạo phiên bản mới, PM duyệt, có lịch sử. Ngân sách hoặc phạm vi đổi MUST cần VO áp dụng. Đã giao: phiên bản, PM duyệt, lịch sử; chặn phiên bản chuẩn bị mới khi dự án đã Đang thi công. Khoảng trống: chưa có đường đổi ngân sách hoặc phạm vi gắn với VO.
 - **FR-005** (Implemented): % thực tế MUST lấy từ báo cáo BCH với người và thời điểm. Tỷ trọng công việc lá MUST cộng đúng 100%, PM duyệt độc lập. Độ chậm MUST bằng % kế hoạch trừ % thực tế bằng điểm phần trăm. Chậm lớn hơn ngưỡng cấu hình MUST bắt buộc giải trình, kế hoạch khắc phục, hạn. Thiếu báo cáo MUST hiện chưa có dữ liệu.
 - **FR-006** (Implemented): Mỗi snapshot tiến độ MUST lưu đầu vào, phiên bản baseline và ngưỡng để tính lại. Ngưỡng mặc định 5 điểm (quyết định 24/10/2026), ADMIN đổi được ở `SiteSettings.CmScheduleDelayThresholdPercent`; chậm lớn hơn ngưỡng mới cảnh báo đỏ (hiến pháp, Principle III).
-- **FR-007** (Implemented): Nhật ký công trường MUST có Nháp, Đã gửi, Đã xác nhận. Người lập hoặc người gửi MUST NOT xác nhận.
+- **FR-007** (Implemented): Nhật ký công trường MUST có Nháp, Đã gửi, Đã xác nhận. Người lập hoặc người gửi MUST NOT xác nhận. Server MUST từ chối nhật ký đầu tiên của dự án chưa có BB-04 còn hiệu lực trong Điều kiện khởi công, mã lỗi `SITE_DIARY_HANDOVER_REQUIRED`, kể cả qua API; chỉ cần BB-04, không cần đủ các điều kiện khác. Dự án đã có nhật ký vẫn ghi tiếp. Dự án thiết kế chưa gắn dự án vận hành coi như chưa có BB-04. Chi tiết: `specs/012-site-diary-handover-gate`.
 - **FR-008** (Implemented): Biên bản nghiệm thu từng phần MUST có Bản nháp, Chờ duyệt, Đã duyệt, Bị từ chối, Đã huỷ. Người duyệt MUST là PM, Design Manager, Trưởng bộ phận Thiết kế hoặc Trưởng bộ phận Thi công và khác người lập, người gửi.
 - **FR-009** (Implemented): Punchlist MUST có trạng thái Mở, Đang xử lý, Đã sửa, Đã xác nhận, Đã huỷ, cờ Trễ hạn, số lần mở lại.
 - **FR-010** (Partial): QA/QC MUST ghi bằng chứng bằng mã tài liệu dự án đang hoạt động, phân loại: biên bản nghiệm thu, mẫu, kết quả thí nghiệm, chứng chỉ vật liệu, nhật ký công trường, khác. Checklist bắt buộc theo loại dự án chưa có. Hệ thống nạp sẵn 19 mẫu nghiệm thu nội bộ BB-07 (mã `BB07-I010-01` đến `19`, từ biểu mẫu TC-M28 `I010-01` đến `I010-19`) đã phát hành ở mọi môi trường, chọn tự do; Phòng CM sửa bằng phiên bản mới, khởi động lại không ghi đè hay nhân đôi (spec `011-qaqc-iso-templates`, issue #520).
@@ -343,7 +343,6 @@ BCH lập RFI, người thực hiện trả lời, người lập đóng hoặc 
 
 Nguồn: `Bo_quy_trinh_quan_ly_cong_viec_NICON` (QT-05, QT-06), `Gop_y_lap_trinh_v2` (M-07 đến M-10) và biên bản họp 31/10/2026. Đây là yêu cầu của khách, không phải hành vi đã giao.
 
-- **Target**: Checklist cổng 4 gộp BB-03 (kế hoạch chất lượng, quyết định BCH) và BB-04 (giao nhận mặt bằng); thiếu BB-04 thì không mở nhật ký công trường (M-07).
 - **Target**: Sổ shop drawing PH-07, duyệt mẫu vật tư PH-06, RFI PH-08 đủ ba phiếu. Code hiện có shop drawing và RFI; chưa có duyệt mẫu vật tư.
 - **Target**: Mẫu QA/QC BB-06 (lấy mẫu, thí nghiệm, nghiệm thu vật liệu) và các mẫu BB-07 nghiệm thu với chủ đầu tư, theo giai đoạn, chạy thử, hoàn thành: `docs/Nicon/ISO/` không có file nguồn (`TC-TCNTBG-M01` đến `M07`, `TC-NTCV`, `TC-NTGD`, `TC-NTBG`, `M11`); cần NICON gửi file. Nghiệm thu hai bước nội bộ rồi chủ đầu tư; chạy thử thiết bị đơn lẻ và liên động có tải (M-09). Chữ ký chủ đầu tư ghi nhận bằng bản scan biên bản đã ký.
 - **Target**: Quản lý thiết bị thi công và trắc đạc, điều chuyển giữa công trường, phiếu kho BB-09, PH-13 (M-12, QT-05 bước 7).

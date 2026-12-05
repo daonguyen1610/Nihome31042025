@@ -52,6 +52,7 @@ function preparationSnapshot(preparation: ConstructionPreparationResponse) {
     siteHandoverRequired: preparation.siteHandoverRequired,
     siteHandoverComplete: preparation.siteHandoverComplete,
     siteHandoverDocumentId: preparation.siteHandoverDocumentId,
+    qualityPlanDocumentId: preparation.qualityPlanDocumentId,
     methodStatementRequired: preparation.methodStatementRequired,
     methodStatementApproved: preparation.methodStatementApproved,
     methodStatementDocumentId: preparation.methodStatementDocumentId,
@@ -121,13 +122,14 @@ export function CmPreparationSection({ projectId }: { projectId: number }) {
                 resourcePlanDocumentId: null,
                 budgetBaselineDocumentId: null,
                 budgetBaselineLocked: false,
-                siteHandoverRequired: false,
+                siteHandoverRequired: true,
                 siteHandoverComplete: false,
                 methodStatementRequired: false,
                 methodStatementApproved: false,
                 hsePlanRequired: false,
                 hsePlanApproved: false,
                 siteHandoverDocumentId: null,
+                qualityPlanDocumentId: null,
                 methodStatementDocumentId: null,
                 hsePlanDocumentId: null,
                 missingConditions: [],
@@ -241,6 +243,7 @@ export function CmPreparationSection({ projectId }: { projectId: number }) {
         hsePlanRequired: preparation.hsePlanRequired,
         hsePlanApproved: preparation.hsePlanApproved,
         siteHandoverDocumentId: preparation.siteHandoverDocumentId,
+        qualityPlanDocumentId: preparation.qualityPlanDocumentId,
         methodStatementDocumentId: preparation.methodStatementDocumentId,
         hsePlanDocumentId: preparation.hsePlanDocumentId,
         rowVersion: preparation.rowVersion,
@@ -534,13 +537,37 @@ export function CmPreparationSection({ projectId }: { projectId: number }) {
               <p className="text-sm text-muted-foreground md:col-span-2 xl:col-span-3">
                 {t("construction.cm.projectRequirementsGuide")}
               </p>
+              <div className="space-y-3 rounded-lg border p-3 md:col-span-2 xl:col-span-3">
+                <p className="text-xs text-muted-foreground">
+                  {t("construction.cm.alwaysRequiredGuide")}
+                </p>
+                <div className="grid gap-3 md:grid-cols-2">
+                  {(
+                    [
+                      {
+                        evidenceField: "qualityPlanDocumentId",
+                        labelKey: "qualityPlanDocumentLabel",
+                      },
+                      {
+                        evidenceField: "siteHandoverDocumentId",
+                        labelKey: "siteHandoverDocumentLabel",
+                      },
+                    ] as const
+                  ).map(({ evidenceField, labelKey }) => (
+                    <DocumentSelect
+                      key={evidenceField}
+                      id={evidenceField}
+                      label={t(`construction.cm.${labelKey}`)}
+                      value={preparation[evidenceField]}
+                      documents={projectDocuments}
+                      disabled={!canManage}
+                      onChange={(value) => patchPreparation({ [evidenceField]: value })}
+                    />
+                  ))}
+                </div>
+              </div>
               {(
                 [
-                  {
-                    requiredField: "siteHandoverRequired",
-                    evidenceField: "siteHandoverDocumentId",
-                    labelKey: "siteHandoverDocumentLabel",
-                  },
                   {
                     requiredField: "methodStatementRequired",
                     evidenceField: "methodStatementDocumentId",
@@ -572,11 +599,9 @@ export function CmPreparationSection({ projectId }: { projectId: number }) {
                           ...(!checked
                             ? {
                                 [evidenceField]: null,
-                                ...(requiredField === "siteHandoverRequired"
-                                  ? { siteHandoverComplete: false }
-                                  : requiredField === "methodStatementRequired"
-                                    ? { methodStatementApproved: false }
-                                    : { hsePlanApproved: false }),
+                                ...(requiredField === "methodStatementRequired"
+                                  ? { methodStatementApproved: false }
+                                  : { hsePlanApproved: false }),
                               }
                             : {}),
                         })

@@ -11,7 +11,7 @@ public sealed record ConstructionPreparationResponse(
     bool BudgetBaselineLocked,
     bool SiteHandoverRequired, bool SiteHandoverComplete, bool MethodStatementRequired,
     bool MethodStatementApproved, bool HsePlanRequired, bool HsePlanApproved,
-    long? SiteHandoverDocumentId, long? MethodStatementDocumentId, long? HsePlanDocumentId,
+    long? SiteHandoverDocumentId, long? MethodStatementDocumentId, long? HsePlanDocumentId, long? QualityPlanDocumentId,
     IReadOnlyList<string> MissingConditions, string? ReadinessSnapshotJson, string RowVersion);
 
 public sealed record ConstructionResourceRequestResponse(

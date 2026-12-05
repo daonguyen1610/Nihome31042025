@@ -1706,6 +1706,9 @@ namespace nihomebackend.Migrations
                     b.Property<int?>("PublishedByUserId")
                         .HasColumnType("int");
 
+                    b.Property<long?>("QualityPlanDocumentId")
+                        .HasColumnType("bigint");
+
                     b.Property<string>("ReadinessSnapshotJson")
                         .HasColumnType("nvarchar(max)");
 
@@ -1788,6 +1791,8 @@ namespace nihomebackend.Migrations
                     b.HasIndex("HsePlanDocumentId");
 
                     b.HasIndex("MethodStatementDocumentId");
+
+                    b.HasIndex("QualityPlanDocumentId");
 
                     b.HasIndex("ResourcePlanDocumentId");
 
@@ -14293,6 +14298,11 @@ namespace nihomebackend.Migrations
                         .HasForeignKey("OperationalProjectId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.HasOne("NihomeBackend.Models.ProjectDocument", null)
+                        .WithMany()
+                        .HasForeignKey("QualityPlanDocumentId")
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("NihomeBackend.Models.ProjectDocument", null)
                         .WithMany()

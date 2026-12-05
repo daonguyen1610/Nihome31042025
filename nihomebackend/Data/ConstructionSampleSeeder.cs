@@ -25,6 +25,7 @@ public static class ConstructionSampleSeeder
         ("bch-organization", "So-do-to-chuc-BCH-An-Phu-2026.pdf", "Site command organization An Phu 2026"),
         ("resource-plan", "Ke-hoach-nguon-luc-An-Phu-R1.pdf", "Resource plan An Phu factory R1"),
         ("budget-baseline", "Ngan-sach-baseline-An-Phu-R1.pdf", "Budget baseline An Phu factory R1"),
+        ("quality-plan", "Ke-hoach-chat-luong.pdf", "Quality plan An Phu factory"),
         ("site-handover", "Bien-ban-ban-giao-mat-bang.pdf", "Site handover minute An Phu factory"),
         ("method-statement", "Bien-phap-thi-cong-ket-cau.pdf", "Structural method statement approval"),
         ("hse-plan", "Ke-hoach-an-toan-lao-dong.pdf", "HSE plan approval An Phu factory"),
@@ -250,7 +251,7 @@ public static class ConstructionSampleSeeder
             item.SCurveBaselineDocumentId is null || item.BchOrganizationDocumentId is null ||
             item.ResourcePlanDocumentId is null || item.BudgetBaselineDocumentId is null ||
             item.SiteHandoverDocumentId is null || item.MethodStatementDocumentId is null ||
-            item.HsePlanDocumentId is null;
+            item.HsePlanDocumentId is null || item.QualityPlanDocumentId is null;
         if (needsEvidence)
         {
             item.WbsBaselineDocumentId ??= documents["wbs-baseline"];
@@ -259,6 +260,7 @@ public static class ConstructionSampleSeeder
             item.BchOrganizationDocumentId ??= documents["bch-organization"];
             item.ResourcePlanDocumentId ??= documents["resource-plan"];
             item.BudgetBaselineDocumentId ??= documents["budget-baseline"];
+            item.QualityPlanDocumentId ??= documents["quality-plan"];
             item.SiteHandoverDocumentId ??= documents["site-handover"];
             item.MethodStatementDocumentId ??= documents["method-statement"];
             item.HsePlanDocumentId ??= documents["hse-plan"];

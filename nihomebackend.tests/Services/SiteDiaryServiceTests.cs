@@ -63,6 +63,7 @@ public class SiteDiaryServiceTests : IDisposable
             ProjectCode = "DP-2026-DIARY-A",
             Name = "Diary fixture A",
             CustomerId = customer.Id,
+            OperationalProjectId = OperationalA,
             CurrentStage = DesignProjectStage.ShopDrawing,
         };
         var other = new DesignProject
@@ -70,15 +71,57 @@ public class SiteDiaryServiceTests : IDisposable
             ProjectCode = "DP-2026-DIARY-B",
             Name = "Diary fixture B",
             CustomerId = customer.Id,
+            OperationalProjectId = OperationalB,
             CurrentStage = DesignProjectStage.ShopDrawing,
         };
         _db.DesignProjects.AddRange(project, other);
+        // The diary opens once BB-04 is attached, so both fixture projects carry it.
+        AttachHandover(OperationalA, documentId: 1);
+        AttachHandover(OperationalB, documentId: 2);
         _db.SaveChanges();
 
         _userId = user.Id;
         _pmId = pm.Id;
         _projectId = project.Id;
         _otherProjectId = other.Id;
+    }
+
+    private const int OperationalA = 7001;
+    private const int OperationalB = 7002;
+    private const int OperationalNoHandover = 7003;
+
+    private void AttachHandover(int operationalProjectId, long documentId)
+    {
+        _db.ProjectDocuments.Add(new ProjectDocument
+        {
+            Id = documentId,
+            OperationalProjectId = operationalProjectId,
+            Category = ProjectDocumentCategory.Handover,
+            LocalPath = $"/files/project-documents/bb04-{documentId}.pdf",
+            OriginalFileName = $"bb04-{documentId}.pdf",
+            Sha256 = new string('a', 64),
+        });
+        _db.ConstructionPreparations.Add(new ConstructionPreparation
+        {
+            OperationalProjectId = operationalProjectId,
+            Version = 1,
+            SiteHandoverDocumentId = documentId,
+        });
+    }
+
+    private async Task<int> NewProjectAsync(string code, int? operationalProjectId)
+    {
+        var project = new DesignProject
+        {
+            ProjectCode = code,
+            Name = code,
+            CustomerId = _db.Customers.Select(c => c.Id).First(),
+            CurrentStage = DesignProjectStage.ShopDrawing,
+            OperationalProjectId = operationalProjectId,
+        };
+        _db.DesignProjects.Add(project);
+        await _db.SaveChangesAsync();
+        return project.Id;
     }
 
     private CreateSiteDiaryRequest Req(DateOnly? date = null, int? projectId = null, string weather = "sunny", string work = "Đổ bê tông móng trục A")
@@ -102,6 +145,64 @@ public class SiteDiaryServiceTests : IDisposable
         Assert.Equal("sunny", r.WeatherCode);
         Assert.Equal("Nắng", r.WeatherLabel);
         Assert.Equal(12, r.HeadcountTotal);
+    }
+
+    [Fact]
+    public async Task CreateAsync_blocks_first_diary_when_project_has_no_bb04()
+    {
+        var projectId = await NewProjectAsync("DP-2026-DIARY-NOBB04", OperationalNoHandover);
+        _db.ConstructionPreparations.Add(new ConstructionPreparation { OperationalProjectId = OperationalNoHandover, Version = 1 });
+        await _db.SaveChangesAsync();
+
+        var error = await Assert.ThrowsAsync<SiteDiaryOperationException>(() =>
+            _sut.CreateAsync(Req(projectId: projectId), _userId));
+
+        Assert.Equal(SiteDiaryService.HandoverRequiredCode, error.Code);
+        Assert.Empty(_db.SiteDiaries.Where(d => d.DesignProjectId == projectId));
+    }
+
+    [Fact]
+    public async Task CreateAsync_blocks_first_diary_when_design_project_has_no_operational_project()
+    {
+        var projectId = await NewProjectAsync("DP-2026-DIARY-NOOP", null);
+
+        var error = await Assert.ThrowsAsync<SiteDiaryOperationException>(() =>
+            _sut.CreateAsync(Req(projectId: projectId), _userId));
+
+        Assert.Equal(SiteDiaryService.HandoverRequiredCode, error.Code);
+    }
+
+    [Fact]
+    public async Task CreateAsync_blocks_first_diary_when_bb04_document_was_deleted()
+    {
+        AttachHandover(OperationalNoHandover, documentId: 3);
+        var projectId = await NewProjectAsync("DP-2026-DIARY-DELBB04", OperationalNoHandover);
+        _db.ProjectDocuments.Single(d => d.Id == 3).DeletedAt = DateTime.UtcNow;
+        await _db.SaveChangesAsync();
+
+        var error = await Assert.ThrowsAsync<SiteDiaryOperationException>(() =>
+            _sut.CreateAsync(Req(projectId: projectId), _userId));
+
+        Assert.Equal(SiteDiaryService.HandoverRequiredCode, error.Code);
+    }
+
+    [Fact]
+    public async Task CreateAsync_keeps_writing_for_a_project_that_already_has_a_diary()
+    {
+        var projectId = await NewProjectAsync("DP-2026-DIARY-LEGACY", null);
+        _db.SiteDiaries.Add(new SiteDiary
+        {
+            DesignProjectId = projectId,
+            DiaryDate = new DateOnly(2026, 6, 30),
+            WeatherCode = "sunny",
+            WorkPerformed = "Nhật ký có từ trước khi có cổng BB-04",
+            CreatedByUserId = _userId,
+        });
+        await _db.SaveChangesAsync();
+
+        var created = await _sut.CreateAsync(Req(projectId: projectId), _userId);
+
+        Assert.Equal("Draft", created.Status);
     }
 
     [Fact]

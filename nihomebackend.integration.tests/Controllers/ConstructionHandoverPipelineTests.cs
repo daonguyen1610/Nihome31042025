@@ -321,6 +321,24 @@ public class ConstructionHandoverPipelineTests(NihomeWebApplicationFactory facto
         };
         db.DesignProjects.Add(project);
         await db.SaveChangesAsync();
+        // The site diary opens once BB-04 (site handover) is attached; the foundation carries it.
+        var handover = new ProjectDocument
+        {
+            OperationalProjectId = operational.Id,
+            Category = ProjectDocumentCategory.Handover,
+            LocalPath = $"/files/project-documents/bb04-{suffix}.pdf",
+            OriginalFileName = $"bb04-{suffix}.pdf",
+            Sha256 = new string('c', 64),
+        };
+        db.ProjectDocuments.Add(handover);
+        await db.SaveChangesAsync();
+        db.ConstructionPreparations.Add(new ConstructionPreparation
+        {
+            OperationalProjectId = operational.Id,
+            Version = 1,
+            SiteHandoverDocumentId = handover.Id,
+        });
+        await db.SaveChangesAsync();
         return (project.Id, pm.Id);
     });
 }

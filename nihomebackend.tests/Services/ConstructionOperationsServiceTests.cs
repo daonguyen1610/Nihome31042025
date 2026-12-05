@@ -74,7 +74,7 @@ public sealed class ConstructionOperationsServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task Optional_project_requirements_do_not_block_construction_readiness()
+    public async Task Method_statement_and_hse_plan_stay_optional_but_bb03_and_bb04_are_always_required()
     {
         _db.ConstructionPreparations.Add(new ConstructionPreparation
         {
@@ -90,19 +90,30 @@ public sealed class ConstructionOperationsServiceTests : IDisposable
 
         Assert.NotNull(response);
         Assert.DoesNotContain("approved project ISO conditional-requirements profile", response.MissingConditions);
-        Assert.DoesNotContain("site handover evidence", response.MissingConditions);
+        Assert.Contains("quality plan evidence", response.MissingConditions);
+        Assert.Contains("site handover evidence", response.MissingConditions);
         Assert.DoesNotContain("approved method statement evidence", response.MissingConditions);
         Assert.DoesNotContain("approved HSE plan evidence", response.MissingConditions);
     }
 
     [Fact]
-    public async Task Required_project_requirement_still_needs_its_evidence()
+    public async Task Bb03_and_bb04_evidence_clears_their_blockers_but_not_the_optional_ones()
     {
+        _db.ProjectDocuments.AddRange(Enumerable.Range(1, 2).Select(index => new ProjectDocument
+        {
+            Id = index,
+            OperationalProjectId = ProjectId,
+            Category = ProjectDocumentCategory.ConstructionAcceptance,
+            LocalPath = $"/files/project-documents/start-{index}.pdf",
+            OriginalFileName = $"start-{index}.pdf",
+            Sha256 = new string('a', 64),
+        }));
         _db.ConstructionPreparations.Add(new ConstructionPreparation
         {
             OperationalProjectId = ProjectId,
             Version = 1,
-            SiteHandoverRequired = true,
+            QualityPlanDocumentId = 1,
+            SiteHandoverDocumentId = 2,
             MethodStatementRequired = false,
             HsePlanRequired = false,
         });
@@ -111,7 +122,8 @@ public sealed class ConstructionOperationsServiceTests : IDisposable
         var response = await _sut.GetPreparationAsync(ProjectId, default);
 
         Assert.NotNull(response);
-        Assert.Contains("site handover evidence", response.MissingConditions);
+        Assert.DoesNotContain("quality plan evidence", response.MissingConditions);
+        Assert.DoesNotContain("site handover evidence", response.MissingConditions);
         Assert.DoesNotContain("approved project ISO conditional-requirements profile", response.MissingConditions);
         Assert.DoesNotContain("approved method statement evidence", response.MissingConditions);
         Assert.DoesNotContain("approved HSE plan evidence", response.MissingConditions);
@@ -363,7 +375,7 @@ public sealed class ConstructionOperationsServiceTests : IDisposable
     [Fact]
     public async Task Preparation_get_recomputes_zero_permit_blocker_from_persisted_evidence()
     {
-        var documents = Enumerable.Range(1, 9).Select(index => new ProjectDocument
+        var documents = Enumerable.Range(1, 10).Select(index => new ProjectDocument
         {
             Id = index,
             OperationalProjectId = ProjectId,
@@ -414,6 +426,7 @@ public sealed class ConstructionOperationsServiceTests : IDisposable
             MethodStatementDocumentId = 8,
             HsePlanRequired = true,
             HsePlanDocumentId = 9,
+            QualityPlanDocumentId = 10,
             CreatedByUserId = CmUserId,
             UpdatedByUserId = CmUserId,
         });

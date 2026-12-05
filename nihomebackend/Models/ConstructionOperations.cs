@@ -30,6 +30,7 @@ public sealed class ConstructionPreparation : IConcurrencyTracked
     public bool HsePlanRequired { get; set; }
     public bool HsePlanApproved { get; set; }
     public long? HsePlanDocumentId { get; set; }
+    public long? QualityPlanDocumentId { get; set; }
     public string? ReadinessSnapshotJson { get; set; }
     public DateTime? PublishedAt { get; set; }
     public int? PublishedByUserId { get; set; }

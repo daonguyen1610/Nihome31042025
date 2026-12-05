@@ -78,6 +78,40 @@ public class SiteDiariesControllerTests : IntegrationTestBase
     }
 
     [Fact]
+    public async Task Create_WithoutSiteHandover_IsRejectedWithCodeUntilBb04IsAttached()
+    {
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SITE_COMMANDER"));
+        var projectId = await CreateProjectAsync(withHandover: false);
+        var body = new
+        {
+            designProjectId = projectId,
+            diaryDate = "2026-07-01",
+            weatherCode = "sunny",
+            workPerformed = "Đổ móng trục A",
+            headcountLabor = 20,
+            headcountEngineers = 2,
+            headcountSupervisors = 1,
+            headcountSubcontractors = 3,
+        };
+
+        var blocked = await Client.PostAsJsonAsync("/api/site-diaries", body);
+
+        blocked.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await ReadJsonAsync(blocked)).GetProperty("code").GetString().Should().Be("SITE_DIARY_HANDOVER_REQUIRED");
+        (await WithDbAsync(db => db.SiteDiaries.CountAsync(d => d.DesignProjectId == projectId))).Should().Be(0);
+
+        await WithDbAsync(async db =>
+        {
+            var operationalProjectId = await db.DesignProjects.Where(p => p.Id == projectId)
+                .Select(p => p.OperationalProjectId!.Value).SingleAsync();
+            await AttachHandoverAsync(db, operationalProjectId);
+            return 0;
+        });
+
+        (await Client.PostAsJsonAsync("/api/site-diaries", body)).StatusCode.Should().Be(HttpStatusCode.Created);
+    }
+
+    [Fact]
     public async Task Create_DuplicateDate_IsBadRequest()
     {
         await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SITE_COMMANDER"));
@@ -236,7 +270,7 @@ public class SiteDiariesControllerTests : IntegrationTestBase
 
     // The project is a fixture, not the flow under test: it is written straight to the database,
     // with the PM as its project manager.
-    private async Task<int> CreateProjectAsync()
+    private async Task<int> CreateProjectAsync(bool withHandover = true)
     {
         var customerId = await FirstCustomerIdAsync();
         return await WithDbAsync<int>(async db =>
@@ -261,8 +295,31 @@ public class SiteDiariesControllerTests : IntegrationTestBase
             };
             db.DesignProjects.Add(design);
             await db.SaveChangesAsync();
+            if (withHandover) await AttachHandoverAsync(db, project.Id);
             return design.Id;
         });
+    }
+
+    // BB-04 (site handover minutes) is what opens the diary.
+    private static async Task AttachHandoverAsync(NihomeBackend.Data.AppDbContext db, int operationalProjectId)
+    {
+        var handover = new ProjectDocument
+        {
+            OperationalProjectId = operationalProjectId,
+            Category = ProjectDocumentCategory.Handover,
+            LocalPath = $"/files/project-documents/bb04-{Guid.NewGuid():N}.pdf",
+            OriginalFileName = "bb04.pdf",
+            Sha256 = new string('c', 64),
+        };
+        db.ProjectDocuments.Add(handover);
+        await db.SaveChangesAsync();
+        db.ConstructionPreparations.Add(new ConstructionPreparation
+        {
+            OperationalProjectId = operationalProjectId,
+            Version = 1,
+            SiteHandoverDocumentId = handover.Id,
+        });
+        await db.SaveChangesAsync();
     }
 
     private async Task<int> CreateDiaryAsync(int projectId, string diaryDate)
