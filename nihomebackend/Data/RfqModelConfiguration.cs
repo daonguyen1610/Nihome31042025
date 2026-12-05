@@ -16,6 +16,8 @@ internal static class RfqModelConfiguration
             b.Property(x => x.Currency).HasMaxLength(3);
             b.Property(x => x.Note).HasMaxLength(2000);
             b.Property(x => x.AwardReason).HasMaxLength(2000);
+            b.Property(x => x.FewQuotesReasonType).HasConversion<string>().HasMaxLength(30);
+            b.Property(x => x.FewQuotesExplanation).HasMaxLength(2000);
             b.Property(x => x.PriceWeight).HasPrecision(5, 2);
             b.Property(x => x.LeadTimeWeight).HasPrecision(5, 2);
             b.Property(x => x.VendorRatingWeight).HasPrecision(5, 2);

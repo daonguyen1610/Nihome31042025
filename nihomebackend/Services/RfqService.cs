@@ -19,6 +19,14 @@ public sealed class RfqService(AppDbContext db, INotificationService notificatio
     IEmailService email, ILogger<RfqService> logger,
     IProjectDocumentService documents, IHttpContextAccessor httpContextAccessor)
 {
+    /// <summary>M-11: an award with fewer quoting suppliers than this needs a stated reason and evidence.</summary>
+    public const int MinimumQuotedVendors = 3;
+
+    /// <summary>Slot of award evidence documents, which are internal and kept apart from the package files.</summary>
+    public const string AwardEvidenceSlot = "award-evidence";
+
+    private const string DocumentsInvalidCode = "RFQ_DOCUMENTS_INVALID";
+
     // Take an update lock before reading mutable state to avoid shared-lock
     // conversion deadlocks between concurrent awards or bid transitions.
     private IQueryable<Rfq> MutableRoots() => db.Database.IsSqlServer()
@@ -290,7 +298,7 @@ x.Department != null && x.Department.IsActive ? x.Department.LabelKey : null)).T
         invitation.LastPortalAccessAt = DateTime.UtcNow;
         await db.SaveChangesAsync(ct);
         var packageDocuments = await db.RfqDocuments.AsNoTracking()
-            .Where(x => x.RfqId == invitation.RfqId && x.RfqBidId == null)
+            .Where(x => x.RfqId == invitation.RfqId && x.RfqBidId == null && x.ProjectDocument.SourceSlot != AwardEvidenceSlot)
             .OrderBy(x => x.Id)
             .Select(x => new VendorPortalRfqDocumentResponse(x.ProjectDocumentId, x.ProjectDocument.OriginalFileName))
             .ToListAsync(ct);
@@ -310,7 +318,7 @@ x.Department != null && x.Department.IsActive ? x.Department.LabelKey : null)).T
         if (invitation is null || invitation.PortalTokenExpiresAt < DateTime.UtcNow ||
             invitation.Rfq.Status != RfqStatus.Issued ||
             !await db.RfqDocuments.AsNoTracking().AnyAsync(x => x.RfqId == invitation.RfqId &&
-                x.RfqBidId == null && x.ProjectDocumentId == documentId, ct)) return null;
+                x.RfqBidId == null && x.ProjectDocument.SourceSlot != AwardEvidenceSlot && x.ProjectDocumentId == documentId, ct)) return null;
         return await documents.DownloadAsync(invitation.Rfq.OperationalProjectId, documentId,
             invitation.Rfq.OwnerUserId, canSeeAll: true, ct);
     }
@@ -596,7 +604,36 @@ x.Department != null && x.Department.IsActive ? x.Department.LabelKey : null)).T
             Require(Trim(request.OverrideReason)?.Length >= 3,
                 "Selecting a quotation below the highest weighted score requires an override reason.");
 
-        entity.AwardSnapshotJson = JsonSerializer.Serialize(new { comparison = Map(entity, ratings), request.Lines, request.OverrideReason });
+        // M-11: fewer than three quoting suppliers needs a stated reason and evidence (QT-09 step 2).
+        var quotedVendors = QuotedVendorCount(entity);
+        List<ProjectDocument> fewQuotesEvidence = [];
+        var fewQuotesExplanation = Trim(request.FewQuotesExplanation);
+        if (quotedVendors < MinimumQuotedVendors)
+        {
+            var documentIds = request.FewQuotesDocumentIds ?? [];
+            if (request.FewQuotesReasonType is null || fewQuotesExplanation is not { Length: >= 3 } || documentIds.Count == 0)
+                throw new ProcurementOperationException(
+                    $"Only {quotedVendors} supplier(s) have a current quotation; at least {MinimumQuotedVendors} are required. " +
+                    "Choose a reason type, write an explanation and attach at least one document.",
+                    "RFQ_FEW_QUOTES_JUSTIFICATION_REQUIRED", new { count = quotedVendors, required = MinimumQuotedVendors });
+            fewQuotesEvidence = await ValidateDocumentsAsync(projectId, documentIds, ct);
+            entity.FewQuotesReasonType = request.FewQuotesReasonType;
+            entity.FewQuotesExplanation = fewQuotesExplanation;
+        }
+        entity.AwardSnapshotJson = JsonSerializer.Serialize(new
+        {
+            comparison = Map(entity, ratings),
+            request.Lines,
+            request.OverrideReason,
+            fewQuotes = fewQuotesEvidence.Count == 0 ? null : new
+            {
+                count = quotedVendors,
+                required = MinimumQuotedVendors,
+                reasonType = request.FewQuotesReasonType,
+                explanation = fewQuotesExplanation,
+                documentIds = fewQuotesEvidence.Select(x => x.Id),
+            },
+        });
         var now = DateTime.UtcNow;
         foreach (var group in request.Lines.GroupBy(x => x.BidId))
         {
@@ -675,6 +712,16 @@ x.Department != null && x.Department.IsActive ? x.Department.LabelKey : null)).T
         entity.AwardReason = request.Reason.Trim();
         entity.Status = RfqStatus.Awarded;
         Event(entity, "batch-awarded", actor, string.Join(" ", new[] { entity.AwardReason, Trim(request.OverrideReason) }.Where(x => x is not null)));
+        if (fewQuotesEvidence.Count > 0)
+        {
+            foreach (var document in fewQuotesEvidence) Attach(entity, document, null, AwardEvidenceSlot);
+            Event(entity, entity.FewQuotesReasonType switch
+            {
+                RfqFewQuotesReason.ExclusiveSupplier => "few-quotes-exclusive-supplier",
+                RfqFewQuotesReason.Other => "few-quotes-other",
+                _ => throw new InvalidOperationException("Unknown few-quotes reason type."),
+            }, actor, entity.FewQuotesExplanation);
+        }
         await CrmConcurrency.SaveChangesAsync(db, ct);
         if (transaction is not null) await transaction.CommitAsync(ct);
         await NotifyBestEffortAsync(entity, "awarded", ct);
@@ -713,21 +760,25 @@ x.Department != null && x.Department.IsActive ? x.Department.LabelKey : null)).T
 
     private async Task<List<ProjectDocument>> ValidateDocumentsAsync(int projectId, List<long> ids, CancellationToken ct)
     {
-        Require(ids.Count <= 20 && ids.Distinct().Count() == ids.Count, "Select at most 20 different quotation files.");
+        Require(ids.Count <= 20 && ids.Distinct().Count() == ids.Count, "Select at most 20 different documents.", DocumentsInvalidCode);
         var documents = await db.ProjectDocuments.Where(x => ids.Contains(x.Id) && x.OperationalProjectId == projectId &&
             x.Category == ProjectDocumentCategory.Procurement && x.DeletedAt == null && x.SourceEntityType == null &&
             x.DesiredOperation != ProjectDocumentDesiredOperation.Delete && x.SyncStatus != ProjectDocumentSyncStatus.Deleted &&
             !db.RfqDocuments.Any(link => link.ProjectDocumentId == x.Id)).ToListAsync(ct);
-        Require(documents.Count == ids.Count, "Files must be unassigned Procurement documents of this project and available for use.");
+        Require(documents.Count == ids.Count, "Documents must be unassigned Procurement documents of this project and available for use.", DocumentsInvalidCode);
         return documents;
     }
 
-    private static void Attach(Rfq entity, ProjectDocument document, RfqBid? bid)
+    /// <summary>Suppliers that are invited, active and hold a current quotation that is neither withdrawn nor expired.</summary>
+    private static int QuotedVendorCount(Rfq entity) => CurrentBids(entity).Where(x => x.WithdrawnAt is null && x.ValidUntil >= DateTime.UtcNow &&
+        entity.Invitations.Any(v => v.VendorId == x.VendorId && v.Vendor.IsActive)).Select(x => x.VendorId).Distinct().Count();
+
+    private static void Attach(Rfq entity, ProjectDocument document, RfqBid? bid, string? slot = null)
     {
         entity.Documents.Add(new RfqDocument { ProjectDocument = document, RfqBid = bid });
         document.SourceEntityType = "Rfq";
         document.SourceRecordId = entity.Id;
-        document.SourceSlot = bid is null ? "package" : $"vendor-{bid.VendorId}-revision-{bid.Revision}";
+        document.SourceSlot = slot ?? (bid is null ? "package" : $"vendor-{bid.VendorId}-revision-{bid.Revision}");
     }
 
     public async Task NotifyOverdueAsync(CancellationToken ct)
@@ -965,9 +1016,9 @@ x.Department != null && x.Department.IsActive ? x.Department.LabelKey : null)).T
         return result;
     }
 
-    private static void Require(bool condition, string message)
+    private static void Require(bool condition, string message, string? code = null)
     {
-        if (!condition) throw new ProcurementOperationException(message);
+        if (!condition) throw new ProcurementOperationException(message, code);
     }
     private static DateTime Utc(DateTime value) => DateTime.SpecifyKind(value, DateTimeKind.Utc);
     private static DateTime? Utc(DateTime? value) => value.HasValue ? Utc(value.Value) : null;
@@ -1035,7 +1086,8 @@ x.Department != null && x.Department.IsActive ? x.Department.LabelKey : null)).T
                 x.EvaluationNote, x.SubmittedViaPortal)).ToList(),
             entity.Events.OrderByDescending(x => x.At).ThenByDescending(x => x.Id).Select(x => new RfqEventResponse(x.Action,
                 x.ActorLabel ?? x.Actor.FullName ?? x.Actor.PhoneNumber, Utc(x.At), x.Reason)).ToList(),
-            entity.Documents.Select(x => new RfqFileResponse(x.ProjectDocumentId, x.RfqBidId, x.ProjectDocument.OriginalFileName)).ToList(),
+            entity.Documents.Where(x => x.ProjectDocument.SourceSlot != AwardEvidenceSlot)
+                .Select(x => new RfqFileResponse(x.ProjectDocumentId, x.RfqBidId, x.ProjectDocument.OriginalFileName)).ToList(),
             entity.SelectedBidId, entity.ContractId, entity.Contract?.ContractNumber, Utc(entity.AwardedAt), entity.AwardedBy?.FullName,
             entity.AwardReason, entity.AwardSnapshotJson,
             new RfqScoringResponse(entity.PriceWeight, entity.LeadTimeWeight,
@@ -1048,6 +1100,10 @@ x.Department != null && x.Department.IsActive ? x.Department.LabelKey : null)).T
                     line.MaterialRequestAllocations.Select(allocation =>
                         new RfqMaterialRequestAllocationResponse(allocation.MaterialRequestLineId,
                             allocation.MaterialRequestLine.MaterialRequest.Code, allocation.Quantity)).ToList())).ToList())).ToList(),
-            materialRequests ?? [], entity.SourceBoqRevision.Status == ProjectBoqRevisionStatus.TenderApproved);
+            materialRequests ?? [], entity.SourceBoqRevision.Status == ProjectBoqRevisionStatus.TenderApproved,
+            entity.FewQuotesReasonType, entity.FewQuotesExplanation,
+            entity.Documents.Where(x => x.ProjectDocument.SourceSlot == AwardEvidenceSlot)
+                .Select(x => new RfqFileResponse(x.ProjectDocumentId, null, x.ProjectDocument.OriginalFileName)).ToList(),
+            MinimumQuotedVendors, QuotedVendorCount(entity));
     }
 }

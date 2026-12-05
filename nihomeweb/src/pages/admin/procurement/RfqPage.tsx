@@ -682,6 +682,19 @@ function RfqWorkspace({
                 </span>
               </div>
               {detail.note && <p className="whitespace-pre-wrap text-sm">{detail.note}</p>}
+              {detail.header.status === "Draft" &&
+                detail.header.invitedCount < detail.minimumQuotedVendors && (
+                  <p
+                    role="status"
+                    className="border-l-4 border-warning/40 bg-warning-soft p-3 text-sm text-warning-strong"
+                    data-testid="rfq-few-invited-warning"
+                  >
+                    {t("rfq.issue.fewInvited", {
+                      count: detail.header.invitedCount,
+                      required: detail.minimumQuotedVendors,
+                    })}
+                  </p>
+                )}
               {canManage && (
                 <div className="flex flex-wrap gap-2">
                   {detail.header.status === "Draft" && (
@@ -886,6 +899,27 @@ function RfqWorkspace({
                   {detail.awardedBy} · {date(detail.awardedAt)}
                 </p>
                 <p className="whitespace-pre-wrap">{detail.awardReason}</p>
+                {detail.fewQuotesReasonType && (
+                  <div className="space-y-1 border-t pt-2" data-testid="rfq-few-quotes-summary">
+                    <p className="font-medium">
+                      {t(`rfq.fewQuotes.type.${detail.fewQuotesReasonType}`)}
+                    </p>
+                    <p className="whitespace-pre-wrap">{detail.fewQuotesExplanation}</p>
+                    {detail.awardEvidence.map((file) => (
+                      <Button
+                        key={file.id}
+                        disabled={busy}
+                        variant="link"
+                        className="h-auto max-w-full whitespace-normal break-all text-left"
+                        onClick={() =>
+                          void download(() => rfqApi.download(projectId, rfqId, file.id), file.name)
+                        }
+                      >
+                        {file.name}
+                      </Button>
+                    ))}
+                  </div>
+                )}
               </section>
             )}
             {canManage && ["Draft", "Issued", "UnderEvaluation"].includes(detail.header.status) && (
@@ -1150,8 +1184,10 @@ function RfqWorkspace({
           ) : dialog === "award" && detail ? (
             <RfqBatchAwardForm
               detail={detail}
+              references={references}
               busy={busy}
               onSave={(draft) => void mutate(() => rfqApi.batchAward(projectId, rfqId, draft))}
+              onUpload={canManage ? upload : undefined}
             />
           ) : (
             dialog && (

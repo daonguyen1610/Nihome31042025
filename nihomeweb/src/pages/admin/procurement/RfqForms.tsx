@@ -17,6 +17,8 @@ import type {
   RfqBidDraft,
   RfqDetail,
   RfqDraft,
+  RfqFewQuotesReason,
+  RfqFile,
   RfqReferences,
 } from "@/services/rfqApi";
 
@@ -302,7 +304,6 @@ export function RfqBidForm({
 }) {
   const uiError = useUiError();
   const { t, lang } = useI18n();
-  const rfqUploadLimitMb = useUploadLimit("rfqs");
   const [vendorId, setVendorId] = useState(0);
   const [leadTimeDays, setLeadTimeDays] = useState("0");
   const [paymentTerms, setPaymentTerms] = useState("");
@@ -310,8 +311,6 @@ export function RfqBidForm({
   const [note, setNote] = useState("");
   const [prices, setPrices] = useState<Record<number, string>>({});
   const [documentIds, setDocumentIds] = useState<number[]>([]);
-  const [uploadFiles, setUploadFiles] = useState<File[]>([]);
-  const [uploadError, setUploadError] = useState("");
   // Bids are priced in the RFQ's own currency, which the API stores on the
   // bid; the system currency may have changed since the RFQ was issued.
   const currency = detail.currency;
@@ -506,29 +505,72 @@ export function RfqBidForm({
         <RfqField label={t("rfq.field.note")}>
           <Textarea maxLength={2000} value={note} onChange={(e) => setNote(e.target.value)} />
         </RfqField>
-        <fieldset>
-          <legend className="mb-2 text-sm font-medium">{t("rfq.documents")}</legend>
-          {references.documents.map((file) => (
-            <label key={file.id} className="flex items-center gap-2 py-1 text-sm">
-              <input
-                type="checkbox"
-                checked={documentIds.includes(file.id)}
-                onChange={(e) =>
-                  setDocumentIds(
-                    e.target.checked
-                      ? [...documentIds, file.id]
-                      : documentIds.filter((id) => id !== file.id),
-                  )
-                }
-              />
-              {file.name}
-            </label>
-          ))}
+        <RfqDocumentPicker
+          id="rfq-form-files"
+          legend={t("rfq.documents")}
+          documents={references.documents}
+          selected={documentIds}
+          onSelect={setDocumentIds}
+          busy={busy}
+          onUpload={onUpload}
+        />
+        <Button type="submit" disabled={busy}>
+          {t("rfq.submitBid")}
+        </Button>
+      </fieldset>
+    </form>
+  );
+}
+
+function RfqDocumentPicker({
+  id,
+  legend,
+  documents,
+  selected,
+  onSelect,
+  busy,
+  onUpload,
+}: {
+  id: string;
+  legend: string;
+  documents: RfqFile[];
+  selected: number[];
+  onSelect: (ids: number[]) => void;
+  busy: boolean;
+  /** Left out for users who may pick documents but not upload them. */
+  onUpload?: (files: File[]) => Promise<File[]>;
+}) {
+  const uiError = useUiError();
+  const { t } = useI18n();
+  const uploadLimitMb = useUploadLimit("rfqs");
+  const [uploadFiles, setUploadFiles] = useState<File[]>([]);
+  const [uploadError, setUploadError] = useState("");
+  return (
+    <fieldset>
+      <legend className="mb-2 text-sm font-medium">{legend}</legend>
+      {documents.map((file) => (
+        <label key={file.id} className="flex items-center gap-2 py-1 text-sm">
+          <input
+            type="checkbox"
+            checked={selected.includes(file.id)}
+            onChange={(e) =>
+              onSelect(
+                e.target.checked
+                  ? [...selected, file.id]
+                  : selected.filter((item) => item !== file.id),
+              )
+            }
+          />
+          {file.name}
+        </label>
+      ))}
+      {onUpload && (
+        <>
           <div className="grid min-w-0 gap-1.5">
-            <Label htmlFor="rfq-form-files">{t("rfq.upload")}</Label>
+            <Label htmlFor={id}>{t("rfq.upload")}</Label>
             <MultiFilePicker
-              id="rfq-form-files"
-              maxSizeMb={rfqUploadLimitMb}
+              id={id}
+              maxSizeMb={uploadLimitMb}
               files={uploadFiles}
               disabled={busy}
               onChange={(files) => {
@@ -544,7 +586,7 @@ export function RfqBidForm({
                   (error) => setUploadError(uiError(error)),
                 );
               }}
-              testId="rfq-form-files"
+              testId={id}
             />
             {uploadError && (
               <p role="alert" className="text-sm text-destructive">
@@ -567,12 +609,9 @@ export function RfqBidForm({
             )}
           </div>
           <p className="mt-2 text-xs text-muted-foreground">{t("rfq.uploadHelp")}</p>
-        </fieldset>
-        <Button type="submit" disabled={busy}>
-          {t("rfq.submitBid")}
-        </Button>
-      </fieldset>
-    </form>
+        </>
+      )}
+    </fieldset>
   );
 }
 
@@ -761,12 +800,16 @@ type AwardRow = {
 
 export function RfqBatchAwardForm({
   detail,
+  references,
   busy,
   onSave,
+  onUpload,
 }: {
   detail: RfqDetail;
+  references: RfqReferences;
   busy: boolean;
   onSave: (draft: RfqBatchAwardDraft) => void;
+  onUpload?: (files: File[]) => Promise<File[]>;
 }) {
   const { t } = useI18n();
   const [nextKey, setNextKey] = useState(detail.lines.length + 1);
@@ -795,6 +838,9 @@ export function RfqBatchAwardForm({
   const [rows, setRows] = useState<AwardRow[]>(initialRows);
   const [reason, setReason] = useState("");
   const [overrideReason, setOverrideReason] = useState("");
+  const [fewReasonType, setFewReasonType] = useState<RfqFewQuotesReason | "">("");
+  const [fewExplanation, setFewExplanation] = useState("");
+  const [fewDocumentIds, setFewDocumentIds] = useState<number[]>([]);
   const [error, setError] = useState("");
   const update = (key: number, value: Partial<AwardRow>) =>
     setRows((current) => current.map((row) => (row.key === key ? { ...row, ...value } : row)));
@@ -812,6 +858,7 @@ export function RfqBatchAwardForm({
     ]);
     setNextKey((value) => value + 1);
   };
+  const needsFewQuotes = detail.quotedVendorCount < detail.minimumQuotedVendors;
   const needsOverride = rows.some((row) => {
     const selected = detail.bids
       .find((bid) => bid.id === row.bidId)
@@ -857,9 +904,23 @@ export function RfqBatchAwardForm({
           setError(t("rfq.validation.overrideReason"));
           return;
         }
+        if (
+          needsFewQuotes &&
+          (!fewReasonType || fewExplanation.trim().length < 3 || fewDocumentIds.length === 0)
+        ) {
+          setError(t("rfq.validation.fewQuotes"));
+          return;
+        }
         onSave({
           reason: reason.trim(),
           overrideReason: overrideReason.trim() || undefined,
+          ...(needsFewQuotes && fewReasonType
+            ? {
+                fewQuotesReasonType: fewReasonType,
+                fewQuotesExplanation: fewExplanation.trim(),
+                fewQuotesDocumentIds: fewDocumentIds,
+              }
+            : {}),
           rowVersion: detail.header.rowVersion,
           lines: rows.map((row) => ({
             bidId: row.bidId,
@@ -879,11 +940,6 @@ export function RfqBatchAwardForm({
         });
       }}
     >
-      {error && (
-        <p role="alert" className="text-sm text-destructive">
-          {error}
-        </p>
-      )}
       {detail.lines.map((line) => (
         <section key={line.id} className="space-y-3 border-y py-4">
           <div className="flex items-center justify-between gap-3">
@@ -1059,9 +1115,60 @@ export function RfqBatchAwardForm({
           </RfqField>
         </section>
       )}
+      {needsFewQuotes && (
+        <section
+          className="space-y-3 border-l-4 border-warning/40 bg-warning-soft p-3"
+          data-testid="rfq-few-quotes"
+        >
+          <p className="text-sm font-medium text-warning-strong">
+            {t("rfq.fewQuotes.guide", {
+              count: detail.quotedVendorCount,
+              required: detail.minimumQuotedVendors,
+            })}
+          </p>
+          <RfqField label={t("rfq.fewQuotes.type")}>
+            <select
+              className={rfqSelectClass}
+              value={fewReasonType}
+              onChange={(event) => setFewReasonType(event.target.value as RfqFewQuotesReason | "")}
+            >
+              <option value="">{t("rfq.choose")}</option>
+              <option value="ExclusiveSupplier">{t("rfq.fewQuotes.type.ExclusiveSupplier")}</option>
+              <option value="Other">{t("rfq.fewQuotes.type.Other")}</option>
+            </select>
+          </RfqField>
+          <RfqField label={t("rfq.fewQuotes.explanation")}>
+            <Textarea
+              minLength={3}
+              maxLength={2000}
+              value={fewExplanation}
+              onChange={(event) => setFewExplanation(event.target.value)}
+            />
+          </RfqField>
+          <p className="text-xs text-muted-foreground">
+            {references.documents.length > 0
+              ? t("rfq.fewQuotes.documentsGuide")
+              : t(onUpload ? "rfq.fewQuotes.noDocuments" : "rfq.fewQuotes.noDocumentsNoUpload")}
+          </p>
+          <RfqDocumentPicker
+            id="rfq-award-files"
+            legend={t("rfq.fewQuotes.documents")}
+            documents={references.documents}
+            selected={fewDocumentIds}
+            onSelect={setFewDocumentIds}
+            busy={busy}
+            onUpload={onUpload}
+          />
+        </section>
+      )}
       {detail.tenderBoq && (
         <p role="alert" className="text-sm text-destructive">
           {t("rfq.award.tenderBoqBlocked")}
+        </p>
+      )}
+      {error && (
+        <p role="alert" className="text-sm text-destructive">
+          {error}
         </p>
       )}
       <Button type="submit" disabled={busy || detail.tenderBoq}>

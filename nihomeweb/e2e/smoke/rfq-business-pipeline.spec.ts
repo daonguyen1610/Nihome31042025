@@ -219,6 +219,20 @@ for (const outcome of ["Paid", "Rejected", "Cancelled"] as const) {
     });
 
     await test.step("BGD awards the package and Sales Manager signs the generated contract", async () => {
+      // One supplier quoted, below the minimum of three: Procurement uploads the capability profile first.
+      const evidenceName = `capability-profile-${suffix}.pdf`;
+      const evidence = await api.post(`/api/operational-projects/${project.id}/documents`, {
+        headers: { ...headers, "Idempotency-Key": randomUUID() },
+        multipart: {
+          file: {
+            name: evidenceName,
+            mimeType: "application/pdf",
+            buffer: Buffer.from(`%PDF-1.4 NICON capability profile ${suffix}`),
+          },
+          category: "Procurement",
+        },
+      });
+      expect(evidence.status(), await evidence.text()).toBe(201);
       await loginInBrowserAs(page, TEST_USERS.bgd);
       await page.goto(rfqUrl);
       await page
@@ -230,6 +244,14 @@ for (const outcome of ["Paid", "Rejected", "Cancelled"] as const) {
         .getByRole("textbox")
         .first()
         .fill("Revised price meets budget, full scope and delivery confirmed");
+      await dialog
+        .getByTestId("rfq-few-quotes")
+        .getByRole("combobox")
+        .selectOption("ExclusiveSupplier");
+      await dialog
+        .getByLabel("Explanation", { exact: true })
+        .fill("Only this supplier holds the certified cable line.");
+      await dialog.getByRole("checkbox", { name: evidenceName, exact: true }).check();
       await dialog
         .getByRole("button", { name: "Award and create draft contract", exact: true })
         .click();

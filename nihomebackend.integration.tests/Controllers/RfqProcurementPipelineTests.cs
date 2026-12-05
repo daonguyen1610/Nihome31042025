@@ -145,10 +145,28 @@ public sealed class RfqProcurementPipelineTests(NihomeWebApplicationFactory fact
         var mrAllocations = materialRequestLineId.HasValue
             ? new object[] { new { materialRequestLineId = materialRequestLineId.Value, quantity = 10m } }
             : Array.Empty<object>();
+        // M-11: the RFQ invites two suppliers, so the award carries a reason type, an explanation and a document.
+        var evidenceId = await WithDbAsync(async db =>
+        {
+            var document = new ProjectDocument
+            {
+                OperationalProjectId = fixture.ProjectId,
+                Category = ProjectDocumentCategory.Procurement,
+                OriginalFileName = "capability-profile.pdf",
+                ContentType = "application/pdf",
+                LocalPath = $"/files/projects/{fixture.ProjectId}/capability-profile.pdf"
+            };
+            db.ProjectDocuments.Add(document);
+            await db.SaveChangesAsync();
+            return document.Id;
+        });
         object AwardRequest(ContractType selectedType) => new
         {
             reason = "Complete scope, inspected delivery and best price",
             overrideReason = "Selected vendor provides the required combined commercial and delivery outcome.",
+            fewQuotesReasonType = "ExclusiveSupplier",
+            fewQuotesExplanation = "Only this supplier holds the certified product line.",
+            fewQuotesDocumentIds = new[] { evidenceId },
             rowVersion = RfqVersion(rfq),
             lines = new[]
             {

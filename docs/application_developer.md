@@ -2206,6 +2206,21 @@ BOQ duyệt mới hơn thì huỷ RFQ cũ và lập RFQ mới.
   chỉ được chọn cho dòng đã báo; chọn trọn gói cần báo giá đầy đủ. Báo giá hết hạn,
   đã rút, vendor inactive hoặc bị thay thế không award được. Hiệu lực báo giá phải phủ
   hạn RFQ.
+- Award dưới 3 nhà cung cấp (M-11): server đếm nhà cung cấp được mời, đang hoạt động, có
+  báo giá hiện tại chưa rút và chưa hết hạn (`RfqService.MinimumQuotedVendors` = 3, gửi
+  cho client qua `minimumQuotedVendors`, số đã đếm qua `quotedVendorCount`). Dưới ngưỡng, `POST /{id}/award-batch` cần
+  `fewQuotesReasonType` (`ExclusiveSupplier`/`Other`), `fewQuotesExplanation` (từ 3 đến
+  2000 ký tự) và `fewQuotesDocumentIds` (1 đến 20 tài liệu `Procurement` chưa gắn). Thiếu
+  thì `400` với `{ message, code: RFQ_FEW_QUOTES_JUSTIFICATION_REQUIRED, params: { count,
+  required } }`, RFQ không đổi. Tài liệu không dùng được thì `400` với mã
+  `RFQ_DOCUMENTS_INVALID`. Đủ thì lưu hai cột `Rfq.FewQuotesReasonType`,
+  `Rfq.FewQuotesExplanation`, gắn tài liệu với `SourceSlot = award-evidence`, ghi sự kiện
+  `few-quotes-exclusive-supplier` hoặc `few-quotes-other` và đưa vào `AwardSnapshotJson`
+  (`fewQuotes`). Chi tiết RFQ trả `fewQuotesReasonType`, `fewQuotesExplanation`,
+  `awardEvidence`; danh sách `documents` và cổng nhà cung cấp không chứa tài liệu giải trình. Từ 3 nhà cung
+  cấp thì bỏ qua ba trường. Đây là giới hạn cố định theo QT-09, không phải giá trị ADMIN
+  cấu hình (ngoại lệ ghi trong `specs/013-rfq-three-quotes/plan.md`). Hai cột mới có
+  migration `AddRfqFewQuotesJustification`.
 - Mọi thao tác ghi cần `Idempotency-Key`; sửa, chuyển trạng thái, bid, award và gắn
   file cần `rowVersion`/`If-Match`. Root, lịch sử báo giá, snapshot award và hợp đồng
   sinh ra commit trong một transaction.

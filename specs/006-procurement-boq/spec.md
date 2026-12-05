@@ -21,7 +21,7 @@ Nhà cung cấp và thầu phụ, BOQ dự án (dự thầu, hợp đồng), gi�
 | BOQ dự án: upload, kiểm tra, phiên bản, duyệt | Implemented | Chỉ các mẫu cố định |
 | BOQ dự thầu chuyển thành BOQ hợp đồng, upload BOQ hợp đồng | Implemented | Một lần mỗi dự án |
 | Thư viện mẫu BOQ chỉ đọc | Implemented | |
-| RFQ, cổng báo giá nhà cung cấp, so sánh, trao thầu | Implemented | |
+| RFQ, cổng báo giá nhà cung cấp, so sánh, trao thầu | Implemented | Trao thầu dưới 3 báo giá cần lý do, giải trình và tài liệu |
 | Yêu cầu vật tư, hạn mức A | Implemented | MR do PM, Cung ứng, Trưởng bộ phận Cung ứng lập trực tiếp, hoặc tạo từ đề xuất BCH đã được Phòng CM duyệt |
 | Kho: phiếu nhập, xuất, ghi sổ, đảo | Implemented | |
 | Cảnh báo vật tư: xuất vượt BOQ, thiếu vật tư | Implemented | |
@@ -78,11 +78,14 @@ Không sửa dòng BOQ trực tiếp trên web. Sửa file rồi upload phiên b
 
 ```mermaid
 flowchart TD
-  A["Cung ứng tạo RFQ từ dòng BOQ đã duyệt"] --> B["Mời nhà cung cấp đang hoạt động"]
+  A["Cung ứng tạo RFQ từ dòng BOQ đã duyệt"] --> B["Mời nhà cung cấp đang hoạt động: mời dưới 3 thì cảnh báo, vẫn phát hành"]
   B --> C["Nhà cung cấp báo giá qua cổng, đường dẫn có hạn"]
   C --> D["So sánh giá: dòng thiếu giá khác giá 0"]
   D --> E["Ban giám đốc trao thầu: chọn bên điểm thấp hơn cần lý do"]
-  E --> F{"Phân bổ khớp nhu cầu?"}
+  E --> Q{"Dưới 3 nhà cung cấp có báo giá còn hiệu lực?"}
+  Q -->|"Có, thiếu loại lý do, giải trình hoặc tài liệu"| Qx["Server chặn"]
+  Qx --> E
+  Q -->|"Không, hoặc đủ lý do và tài liệu"| F{"Phân bổ khớp nhu cầu?"}
   F -->|"Thiếu hoặc vượt"| G["Server chặn"]
   G --> E
   F -->|"Khớp"| H["Mỗi nhà cung cấp được chọn có một hợp đồng đầu vào Nháp, dòng và giá trị bị khóa"]
@@ -182,6 +185,8 @@ Cung ứng phát RFQ từ dòng BOQ đã duyệt, nhà cung cấp báo giá qua 
 6. **Given** phân bổ thiếu hoặc vượt nhu cầu, **When** trao thầu, **Then** server chặn.
 7. **Given** khối lượng cung cấp vật tư, **When** không tham chiếu yêu cầu vật tư đã duyệt, **Then** server từ chối. Thầu phụ không cần.
 8. **Given** trao thầu thành công, **Then** mỗi nhà cung cấp được chọn có một hợp đồng đầu vào Nháp, giá trị và dòng đã trao bị khóa.
+9. **Given** dưới 3 nhà cung cấp có báo giá còn hiệu lực (bản sửa của một nhà cung cấp tính là 1), **When** trao thầu thiếu loại lý do (nhà cung cấp độc quyền hoặc lý do khác), giải trình hoặc tài liệu, **Then** server từ chối với mã `RFQ_FEW_QUOTES_JUSTIFICATION_REQUIRED`, kể cả gọi thẳng API. Đủ ba thứ thì trao thầu, tài liệu giải trình không hiện trong gói tệp và cổng nhà cung cấp, lịch sử ghi sự kiện riêng.
+10. **Given** RFQ nháp mời dưới 3 nhà cung cấp, **Then** màn hình cảnh báo sớm và vẫn cho phát hành.
 
 ---
 
@@ -260,7 +265,7 @@ Cung ứng quản lý hồ sơ nhà cung cấp. Người nhận Cung ứng xác 
 - **FR-005** (Implemented): Người duyệt BOQ và giá đầu vào MUST khác người lập và người gửi. BOQ dự thầu đã duyệt MUST hiển thị Đã duyệt (dự thầu) và MUST NOT là hạn mức.
 - **FR-006** (Implemented): Báo giá nhà cung cấp MUST giữ tiền tệ, tỷ giá nhập tay sang VND, cước, chiết khấu, VAT, lịch sử sửa và có trạng thái Nháp, Chờ duyệt, Đã duyệt, Từ chối.
 - **FR-007** (Implemented): RFQ MUST chỉ lấy dòng từ BOQ dự án đã duyệt; RFQ gắn gói thầu được lấy thêm bản BOQ dự thầu đã duyệt mới nhất để báo giá, nhưng MUST NOT trao thầu cho tới khi BOQ đó thành BOQ hợp đồng đã duyệt. RFQ MUST chỉ mời nhà cung cấp đang hoạt động, và cổng báo giá nhà cung cấp MUST dùng đường dẫn có hạn.
-- **FR-008** (Implemented): Điểm đánh giá nhà cung cấp MUST chỉ để tham khảo. Chọn bên điểm thấp hơn MUST có lý do. Trao thầu MUST chặn phân bổ thiếu hoặc vượt nhu cầu và MUST tạo hợp đồng đầu vào Nháp cho mỗi nhà cung cấp.
+- **FR-008** (Implemented): Điểm đánh giá nhà cung cấp MUST chỉ để tham khảo. Chọn bên điểm thấp hơn MUST có lý do. Trao thầu MUST chặn phân bổ thiếu hoặc vượt nhu cầu và MUST tạo hợp đồng đầu vào Nháp cho mỗi nhà cung cấp. Khi dưới 3 nhà cung cấp mời, đang hoạt động, có báo giá chưa rút và chưa hết hạn, trao thầu MUST có loại lý do, giải trình tối thiểu 3 ký tự và 1 đến 20 tài liệu Cung ứng chưa gắn; server tự đếm, lý do này tách khỏi lý do chọn bên điểm thấp hơn. Cột mới `FewQuotesReasonType` và `FewQuotesExplanation` có migration `AddRfqFewQuotesJustification`; trao thầu cũ giữ nguyên lịch sử.
 - **FR-009** (Implemented): Yêu cầu vật tư MUST có trạng thái Nháp, Đã trình, Đã duyệt, Từ chối, Đáp ứng một phần, Đã đáp ứng, Đã huỷ. Hạn mức A MUST đọc từ **Cài đặt, Hạn mức duyệt yêu cầu vật tư (A)** và MUST ghi vào yêu cầu lúc trình (hiến pháp, Principle III).
 - **FR-010** (Implemented): Giá trị yêu cầu MUST bằng khối lượng nhân đơn giá BOQ, cộng các dòng trước VAT. Người duyệt MUST là PM của dự án hoặc BGĐ. Yêu cầu vượt hạn mức A MUST chỉ BGĐ duyệt.
 - **FR-011** (Implemented): Phiếu kho MUST có Nháp, Đã ghi sổ, Đã đảo. Ghi sổ MUST khóa phiếu. Đảo MUST có lý do và MUST NOT làm tồn kho âm. Phiếu xuất MUST giữ người nhận và mã hạng mục.
@@ -307,7 +312,7 @@ Cung ứng quản lý hồ sơ nhà cung cấp. Người nhận Cung ứng xác 
 
 Nguồn: PRD v2 và `Gop_y_lap_trinh_v2` trong `docs/Nicon/MoMs/2026-11-19/`, họp 31/10/2026. Đây là yêu cầu của khách, không phải hành vi đã giao.
 
-- **Target**: Hỏi giá ít nhất 3 nhà cung cấp trong danh sách được duyệt; nhà cung cấp độc quyền ghi lý do. Không chốt được khi dưới 3 báo giá mà thiếu lý do (M-11, QT-09).
+- **Target**: Hỏi giá ít nhất 3 nhà cung cấp trong danh sách được duyệt (M-11, QT-09). Phần đếm báo giá, loại lý do và tài liệu khi dưới 3 đã giao (FR-008). Danh sách nhà cung cấp được duyệt chưa có.
 - **Target**: MR nộp trước ít nhất 1 tuần (QT-05 bước 6).
 - **Target**: Đánh giá nhà cung cấp mỗi quý và sau mỗi dự án theo 5 nhóm tiêu chí, thang 1 đến 10 (BB-10). Mỗi nhóm hàng chính có ít nhất 3 nhà cung cấp.
 - **Target**: Quản lý máy móc, công cụ, điều chuyển giữa công trường, lý lịch máy, lịch bảo trì và hiệu chuẩn trắc đạc (M-12).

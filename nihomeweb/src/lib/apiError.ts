@@ -54,6 +54,8 @@ const CODED_ERRORS: Record<string, string> = {
   OPERATIONAL_PROJECT_CUSTOMER_IN_USE: "operationalProjects.error.customerInUse",
   OPERATIONAL_PROJECT_CODE_LOCKED: "operationalProjects.error.codeLocked",
   SITE_DIARY_HANDOVER_REQUIRED: "siteDiary.error.handoverRequired",
+  RFQ_FEW_QUOTES_JUSTIFICATION_REQUIRED: "rfq.error.fewQuotes",
+  RFQ_DOCUMENTS_INVALID: "rfq.error.documentsInvalid",
   RBAC_ROLE_GROUP_BY_DEPARTMENT: "adminRbac.error.roleGroupByDepartment",
   QUOTE_APPROVAL_NOT_PENDING: "quotes.error.notPending",
   QUOTE_APPROVAL_NOT_YOUR_TURN: "quotes.error.notYourTurn",

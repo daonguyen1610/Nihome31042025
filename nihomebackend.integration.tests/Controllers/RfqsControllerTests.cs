@@ -107,6 +107,7 @@ public sealed class RfqsControllerTests(NihomeWebApplicationFactory factory) : I
         var materialRequestLineIds = await CreateApprovedMaterialRequestLinesAsync(fixture);
         var award = BatchAward(detail, winningBid.Id, materialRequestLineIds,
             "Complete scope and delivery confirmed");
+        await AddFewQuotesEvidenceAsync(fixture, award);
         (await SendAsync(fixture.ProjectId, $"/{detail.Header.Id}/award-batch", award)).StatusCode.Should().Be(HttpStatusCode.Forbidden);
         await LoginAsync("BGD");
         (await SendAsync(fixture.ProjectId, $"/{detail.Header.Id}/award",
@@ -345,6 +346,7 @@ public sealed class RfqsControllerTests(NihomeWebApplicationFactory factory) : I
 
         var materialRequestLineIds = await CreateApprovedMaterialRequestLinesAsync(fixture);
         var award = BatchAward(detail, bidId, materialRequestLineIds, "Complete scope confirmed");
+        await AddFewQuotesEvidenceAsync(fixture, award);
         await LoginAsync("BGD");
         (await SendAsync(fixture.ProjectId, $"/{detail.Header.Id}/award-batch", award)).StatusCode.Should().Be(HttpStatusCode.BadRequest);
         (await ReadAsync(detail)).Header.Status.Should().Be(RfqStatus.UnderEvaluation);
@@ -456,7 +458,8 @@ public sealed class RfqsControllerTests(NihomeWebApplicationFactory factory) : I
         await WithDbAsync(async db => { (await db.RfqBids.FindAsync(currentId))!.ValidUntil = DateTime.UtcNow.AddSeconds(-1); await db.SaveChangesAsync(); });
         await LoginAsync("BGD");
         foreach (var rejectedId in new[] { bidId, currentId })
-            (await SendAsync(fixture.ProjectId, $"/{detail.Header.Id}/award-batch", new RfqBatchAwardRequest
+        {
+            var attempt = new RfqBatchAwardRequest
             {
                 RowVersion = detail.Header.RowVersion,
                 Reason = "Attempt invalid award",
@@ -468,7 +471,10 @@ public sealed class RfqsControllerTests(NihomeWebApplicationFactory factory) : I
                     ContractType = ContractType.Supply,
                     MaterialRequestAllocations = [new() { MaterialRequestLineId = int.MaxValue, Quantity = line.Quantity }],
                 }).ToList(),
-            })).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+            };
+            await AddFewQuotesEvidenceAsync(fixture, attempt);
+            (await SendAsync(fixture.ProjectId, $"/{detail.Header.Id}/award-batch", attempt)).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        }
         (await WithDbAsync(db => db.Contracts.CountAsync(x => x.OperationalProjectId == fixture.ProjectId))).Should().Be(0);
         (await ReadAsync(detail)).Header.RowVersion.Should().Be(detail.Header.RowVersion);
     }
@@ -545,6 +551,7 @@ public sealed class RfqsControllerTests(NihomeWebApplicationFactory factory) : I
         var materialRequestLineIds = await CreateApprovedMaterialRequestLinesAsync(fixture);
         var award = BatchAward(detail, detail.Bids.Single().Id, materialRequestLineIds,
             "Selected after evaluation");
+        await AddFewQuotesEvidenceAsync(fixture, award);
         await WithDbAsync(async db =>
         {
             if (change == "owner-left")
@@ -747,6 +754,7 @@ public sealed class RfqsControllerTests(NihomeWebApplicationFactory factory) : I
                 },
             ],
         };
+        await AddFewQuotesEvidenceAsync(fixture, unevaluatedAward);
         await LoginAsync("BGD");
         (await SendAsync(fixture.ProjectId, $"/{detail.Header.Id}/award-batch", unevaluatedAward)).StatusCode.Should().Be(HttpStatusCode.BadRequest);
         (await WithDbAsync(db => db.Contracts.CountAsync(x => x.OperationalProjectId == fixture.ProjectId))).Should().Be(0);
@@ -799,6 +807,7 @@ public sealed class RfqsControllerTests(NihomeWebApplicationFactory factory) : I
             ],
         };
 
+        await AddFewQuotesEvidenceAsync(fixture, request);
         await LoginAsync("BGD");
         var awarded = await DetailAsync(await SendAsync(fixture.ProjectId,
             $"/{detail.Header.Id}/award-batch", request));
@@ -826,9 +835,255 @@ public sealed class RfqsControllerTests(NihomeWebApplicationFactory factory) : I
                 MaterialRequestAllocations = [new() { MaterialRequestLineId = materialRequestLineIds[Math.Min(index, 1)], Quantity = line.Quantity }],
             }).ToList(),
         };
+        await AddFewQuotesEvidenceAsync(secondFixture, invalid);
         await LoginAsync("BGD");
         (await SendAsync(secondFixture.ProjectId, $"/{secondDetail.Header.Id}/award-batch", invalid)).StatusCode.Should().Be(HttpStatusCode.BadRequest);
         (await WithDbAsync(db => db.Contracts.CountAsync(x => x.OperationalProjectId == secondFixture.ProjectId))).Should().Be(0);
+    }
+
+    /// <summary>M-11: these fixtures invite two suppliers, so an award needs a reason type, an explanation and a document.</summary>
+    private async Task AddFewQuotesEvidenceAsync(Fixture fixture, RfqBatchAwardRequest request)
+    {
+        request.FewQuotesReasonType = RfqFewQuotesReason.ExclusiveSupplier;
+        request.FewQuotesExplanation = "Only this supplier holds the certified product line.";
+        request.FewQuotesDocumentIds = [await AddDocumentAsync(fixture.ProjectId)];
+    }
+
+    private async Task<(RfqDetailResponse Detail, int ThirdVendorId, int WinningBidId)> IssueWithThreeVendorsAsync(Fixture fixture)
+    {
+        var thirdVendorId = await WithDbAsync(async db =>
+        {
+            var vendor = new Vendor
+            {
+                VendorCode = UniqueSlug("NCC"),
+                CompanyName = UniqueSlug("Third supplier"),
+                VendorType = VendorType.Supplier,
+                IsActive = true,
+                Phone = "0912345678",
+                CreatedByUserId = fixture.OwnerId
+            };
+            db.Vendors.Add(vendor);
+            await db.SaveChangesAsync();
+            return vendor.Id;
+        });
+        await LoginAsync("PROCUREMENT");
+        var draft = Draft(fixture);
+        draft.VendorIds = [fixture.VendorId, fixture.OtherVendorId, thirdVendorId];
+        var detail = await TransitionAsync(await DetailAsync(await SendAsync(fixture.ProjectId, "", draft)), "issue");
+        detail = await SubmitAsync(detail, fixture.VendorId, 10m, 20m);
+        detail = await SubmitAsync(detail, fixture.OtherVendorId, 11m, 21m);
+        detail = await SubmitAsync(detail, thirdVendorId, 12m, 22m);
+        detail = await TransitionAsync(detail, "evaluate");
+        var winningBidId = detail.Bids.Single(x => x.VendorId == fixture.VendorId).Id;
+        detail = await DetailAsync(await SendAsync(fixture.ProjectId, $"/{detail.Header.Id}/bids/evaluate",
+            new RfqBidEvaluationRequest { BidId = winningBidId, CommercialScore = 90m, Note = "Commercial terms reviewed.", RowVersion = detail.Header.RowVersion }));
+        return (detail, thirdVendorId, winningBidId);
+    }
+
+    [Fact]
+    public async Task FewQuotes_NeedReasonExplanationAndDocument_AndEvidenceStaysApartFromPackageFiles()
+    {
+        var fixture = await SeedAsync();
+        var otherProject = await SeedAsync();
+        var materialRequestLineIds = await CreateApprovedMaterialRequestLinesAsync(fixture);
+        await LoginAsync("PROCUREMENT");
+        var detail = await TransitionAsync(await CreateAsync(fixture), "issue");
+        // One supplier sends three revisions and the other sends none: that is one quoting supplier.
+        detail = await SubmitAsync(detail, fixture.VendorId, 10m, 20m);
+        detail = await SubmitAsync(detail, fixture.VendorId, 9m, 19m);
+        detail = await SubmitAsync(detail, fixture.VendorId, 8m, 18m);
+        detail = await TransitionAsync(detail, "evaluate");
+        var bidId = detail.Bids.Single(x => x.IsCurrent).Id;
+        detail = await DetailAsync(await SendAsync(fixture.ProjectId, $"/{detail.Header.Id}/bids/evaluate",
+            new RfqBidEvaluationRequest { BidId = bidId, CommercialScore = 90m, Note = "Commercial terms reviewed.", RowVersion = detail.Header.RowVersion }));
+        var path = $"/{detail.Header.Id}/award-batch";
+        var documentId = await AddDocumentAsync(fixture.ProjectId);
+        var foreignDocumentId = await AddDocumentAsync(otherProject.ProjectId);
+
+        RfqBatchAwardRequest Award(Action<RfqBatchAwardRequest>? change = null)
+        {
+            var request = BatchAward(detail, bidId, materialRequestLineIds, "Only certified supplier");
+            request.FewQuotesReasonType = RfqFewQuotesReason.ExclusiveSupplier;
+            request.FewQuotesExplanation = "Capability profile and certificate attached.";
+            request.FewQuotesDocumentIds = [documentId];
+            change?.Invoke(request);
+            return request;
+        }
+
+        await LoginAsync("PROCUREMENT");
+        (await SendAsync(fixture.ProjectId, path, Award())).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        await LoginAsync("BGD");
+        var missingEverything = await SendAsync(fixture.ProjectId, path, Award(r =>
+        {
+            r.FewQuotesReasonType = null;
+            r.FewQuotesExplanation = null;
+            r.FewQuotesDocumentIds = null;
+        }));
+        missingEverything.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        var error = JsonDocument.Parse(await missingEverything.Content.ReadAsStringAsync()).RootElement;
+        error.GetProperty("code").GetString().Should().Be("RFQ_FEW_QUOTES_JUSTIFICATION_REQUIRED");
+        error.GetProperty("params").GetProperty("count").GetInt32().Should().Be(1);
+        error.GetProperty("params").GetProperty("required").GetInt32().Should().Be(3);
+        foreach (var incomplete in new Action<RfqBatchAwardRequest>[]
+        {
+            r => r.FewQuotesReasonType = null,
+            r => r.FewQuotesExplanation = "  ab  ",
+            r => r.FewQuotesDocumentIds = [],
+        })
+        {
+            var rejected = await SendAsync(fixture.ProjectId, path, Award(incomplete));
+            rejected.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+            JsonDocument.Parse(await rejected.Content.ReadAsStringAsync()).RootElement.GetProperty("code").GetString()
+                .Should().Be("RFQ_FEW_QUOTES_JUSTIFICATION_REQUIRED");
+        }
+        var deletedDocumentId = await AddDocumentAsync(fixture.ProjectId);
+        await WithDbAsync(async db =>
+        {
+            (await db.ProjectDocuments.FindAsync(deletedDocumentId))!.DeletedAt = DateTime.UtcNow;
+            await db.SaveChangesAsync();
+        });
+        foreach (var unusable in new[] { foreignDocumentId, deletedDocumentId })
+        {
+            var invalid = await SendAsync(fixture.ProjectId, path, Award(r => r.FewQuotesDocumentIds = [unusable]));
+            invalid.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+            JsonDocument.Parse(await invalid.Content.ReadAsStringAsync()).RootElement.GetProperty("code").GetString()
+                .Should().Be("RFQ_DOCUMENTS_INVALID");
+        }
+        var unchanged = await ReadAsync(detail);
+        unchanged.Header.RowVersion.Should().Be(detail.Header.RowVersion);
+        unchanged.FewQuotesReasonType.Should().BeNull();
+        (await WithDbAsync(db => db.Contracts.CountAsync(x => x.OperationalProjectId == fixture.ProjectId))).Should().Be(0);
+
+        var awarded = await DetailAsync(await SendAsync(fixture.ProjectId, path, Award()));
+        awarded.Header.Status.Should().Be(RfqStatus.Awarded);
+        awarded.FewQuotesReasonType.Should().Be(RfqFewQuotesReason.ExclusiveSupplier);
+        awarded.FewQuotesExplanation.Should().Be("Capability profile and certificate attached.");
+        awarded.AwardEvidence.Should().ContainSingle(x => x.Id == documentId);
+        awarded.Documents.Should().NotContain(x => x.Id == documentId);
+        awarded.AwardReason.Should().Be("Only certified supplier");
+        awarded.Events.Select(x => x.Action).Should().Contain(["batch-awarded", "few-quotes-exclusive-supplier"]);
+        var fewQuotes = JsonDocument.Parse(awarded.AwardSnapshotJson!).RootElement.GetProperty("fewQuotes");
+        fewQuotes.GetProperty("count").GetInt32().Should().Be(1);
+        fewQuotes.GetProperty("required").GetInt32().Should().Be(3);
+    }
+
+    [Fact]
+    public async Task ThreeQuotingSuppliers_AwardAsBefore_AndIgnoreAnyReasonSent()
+    {
+        var fixture = await SeedAsync();
+        var materialRequestLineIds = await CreateApprovedMaterialRequestLinesAsync(fixture);
+        var (detail, _, winningBidId) = await IssueWithThreeVendorsAsync(fixture);
+        var award = BatchAward(detail, winningBidId, materialRequestLineIds, "Lowest evaluated price");
+        var documentId = await AddDocumentAsync(fixture.ProjectId);
+        award.FewQuotesReasonType = RfqFewQuotesReason.Other;
+        award.FewQuotesExplanation = "Sent although three suppliers quoted.";
+        award.FewQuotesDocumentIds = [documentId];
+        await LoginAsync("BGD");
+        var awarded = await DetailAsync(await SendAsync(fixture.ProjectId, $"/{detail.Header.Id}/award-batch", award));
+        awarded.Header.Status.Should().Be(RfqStatus.Awarded);
+        awarded.FewQuotesReasonType.Should().BeNull();
+        awarded.AwardEvidence.Should().BeEmpty();
+        awarded.Events.Should().NotContain(x => x.Action.StartsWith("few-quotes"));
+        (await WithDbAsync(db => db.ProjectDocuments.AsNoTracking().SingleAsync(x => x.Id == documentId))).SourceEntityType.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task ExpiredQuotation_DoesNotCountTowardTheThreeSuppliers()
+    {
+        var fixture = await SeedAsync();
+        var materialRequestLineIds = await CreateApprovedMaterialRequestLinesAsync(fixture);
+        var (detail, thirdVendorId, winningBidId) = await IssueWithThreeVendorsAsync(fixture);
+        var expiredBidId = detail.Bids.Single(x => x.VendorId == thirdVendorId).Id;
+        await WithDbAsync(async db => { (await db.RfqBids.FindAsync(expiredBidId))!.ValidUntil = DateTime.UtcNow.AddSeconds(-1); await db.SaveChangesAsync(); });
+        await LoginAsync("BGD");
+        var rejected = await SendAsync(fixture.ProjectId, $"/{detail.Header.Id}/award-batch", BatchAward(detail, winningBidId, materialRequestLineIds, "Lowest evaluated price"));
+        rejected.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        var error = JsonDocument.Parse(await rejected.Content.ReadAsStringAsync()).RootElement;
+        error.GetProperty("code").GetString().Should().Be("RFQ_FEW_QUOTES_JUSTIFICATION_REQUIRED");
+        error.GetProperty("params").GetProperty("count").GetInt32().Should().Be(2);
+    }
+
+    [Theory]
+    [InlineData("withdrawn")]
+    [InlineData("inactive-supplier")]
+    public async Task WithdrawnQuotationOrInactiveSupplier_DoesNotCountTowardTheThreeSuppliers(string change)
+    {
+        var fixture = await SeedAsync();
+        var materialRequestLineIds = await CreateApprovedMaterialRequestLinesAsync(fixture);
+        var (detail, thirdVendorId, winningBidId) = await IssueWithThreeVendorsAsync(fixture);
+        var thirdBidId = detail.Bids.Single(x => x.VendorId == thirdVendorId).Id;
+        await WithDbAsync(async db =>
+        {
+            if (change == "withdrawn") (await db.RfqBids.FindAsync(thirdBidId))!.WithdrawnAt = DateTime.UtcNow;
+            else (await db.Vendors.FindAsync(thirdVendorId))!.IsActive = false;
+            await db.SaveChangesAsync();
+        });
+        await LoginAsync("BGD");
+        var rejected = await SendAsync(fixture.ProjectId, $"/{detail.Header.Id}/award-batch",
+            BatchAward(detail, winningBidId, materialRequestLineIds, "Lowest evaluated price"));
+        rejected.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        var error = JsonDocument.Parse(await rejected.Content.ReadAsStringAsync()).RootElement;
+        error.GetProperty("code").GetString().Should().Be("RFQ_FEW_QUOTES_JUSTIFICATION_REQUIRED");
+        error.GetProperty("params").GetProperty("count").GetInt32().Should().Be(2);
+    }
+
+    [Fact]
+    public async Task FewQuotesReason_AndOverrideReason_AreRecordedSeparately()
+    {
+        var fixture = await SeedAsync();
+        var materialRequestLineIds = await CreateApprovedMaterialRequestLinesAsync(fixture);
+        var (detail, thirdVendorId, _) = await IssueWithThreeVendorsAsync(fixture);
+        var thirdBidId = detail.Bids.Single(x => x.VendorId == thirdVendorId).Id;
+        await WithDbAsync(async db => { (await db.RfqBids.FindAsync(thirdBidId))!.WithdrawnAt = DateTime.UtcNow; await db.SaveChangesAsync(); });
+        var lowerScoreBidId = detail.Bids.Single(x => x.VendorId == fixture.OtherVendorId).Id;
+        detail = await DetailAsync(await SendAsync(fixture.ProjectId, $"/{detail.Header.Id}/bids/evaluate",
+            new RfqBidEvaluationRequest { BidId = lowerScoreBidId, CommercialScore = 40m, Note = "Lower commercial score.", RowVersion = (await ReadAsync(detail)).Header.RowVersion }));
+        var award = BatchAward(detail, lowerScoreBidId, materialRequestLineIds, "Delivery date");
+        award.OverrideReason = "Faster delivery outweighs the score.";
+        award.FewQuotesReasonType = RfqFewQuotesReason.Other;
+        award.FewQuotesExplanation = "Two suppliers could deliver in time.";
+        award.FewQuotesDocumentIds = [await AddDocumentAsync(fixture.ProjectId)];
+        await LoginAsync("BGD");
+        var awarded = await DetailAsync(await SendAsync(fixture.ProjectId, $"/{detail.Header.Id}/award-batch", award));
+        awarded.Header.Status.Should().Be(RfqStatus.Awarded);
+        awarded.FewQuotesReasonType.Should().Be(RfqFewQuotesReason.Other);
+        awarded.Events.Should().Contain(x => x.Action == "batch-awarded" && x.Reason!.Contains("Faster delivery outweighs the score."));
+        awarded.Events.Should().Contain(x => x.Action == "few-quotes-other" && x.Reason == "Two suppliers could deliver in time.");
+    }
+
+    [Fact]
+    public async Task AwardEvidence_IsNeverListedOrDownloadableOnTheSupplierPortal()
+    {
+        var fixture = await SeedAsync();
+        var packageFileId = await AddDocumentAsync(fixture.ProjectId);
+        var evidenceId = await AddDocumentAsync(fixture.ProjectId);
+        await LoginAsync("PROCUREMENT");
+        var draft = await CreateAsync(fixture);
+        var detail = await DetailAsync(await SendAsync(fixture.ProjectId, $"/{draft.Header.Id}/documents",
+            new RfqAttachDocumentRequest { DocumentId = packageFileId, RowVersion = draft.Header.RowVersion }));
+        detail = await TransitionAsync(detail, "issue");
+        const string token = "rfq-portal-evidence-token";
+        await WithDbAsync(async db =>
+        {
+            var invitation = await db.RfqInvitations.SingleAsync(x => x.RfqId == detail.Header.Id && x.VendorId == fixture.OtherVendorId);
+            invitation.PortalTokenHash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(token)));
+            invitation.PortalTokenExpiresAt = DateTime.UtcNow.AddDays(2);
+            var evidence = await db.ProjectDocuments.FindAsync(evidenceId);
+            evidence!.OriginalFileName = "capability-certificate.pdf";
+            evidence.SourceEntityType = "Rfq";
+            evidence.SourceRecordId = detail.Header.Id;
+            evidence.SourceSlot = RfqService.AwardEvidenceSlot;
+            db.RfqDocuments.Add(new RfqDocument { RfqId = detail.Header.Id, ProjectDocumentId = evidenceId });
+            await db.SaveChangesAsync();
+        });
+        Client.DefaultRequestHeaders.Authorization = null;
+        using var list = new HttpRequestMessage(HttpMethod.Get, "/api/vendor-rfqs");
+        list.Headers.Add("X-RFQ-Portal-Token", token);
+        var listed = await (await Client.SendAsync(list)).Content.ReadAsStringAsync();
+        listed.Should().Contain("supplier-quotation.pdf").And.NotContain("capability-certificate.pdf");
+        using var download = new HttpRequestMessage(HttpMethod.Get, $"/api/vendor-rfqs/documents/{evidenceId}/download");
+        download.Headers.Add("X-RFQ-Portal-Token", token);
+        (await Client.SendAsync(download)).StatusCode.Should().Be(HttpStatusCode.NotFound);
     }
 
     private async Task<RfqDetailResponse> LoginCreateIssueBidEvaluateAsync(Fixture fixture)
