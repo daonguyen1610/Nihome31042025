@@ -3,8 +3,8 @@ import { getUiError } from "@/lib/apiError";
 import { FieldScope } from "@/components/ui/field-scope";
 import { personOption, type PersonIdentity } from "@/lib/people";
 import { useEffect, useState } from "react";
-import { Cell, Pie, PieChart, ResponsiveContainer } from "recharts";
-import { AlertCircle, ArrowDown, RefreshCcw } from "lucide-react";
+import { Cell, Pie, PieChart } from "recharts";
+import { AlertCircle, ArrowRight, RefreshCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -243,28 +243,22 @@ export default function TenderStatistics({ onInspect, refreshToken }: Props) {
                 <div className="grid items-center gap-6 md:grid-cols-[220px_1fr]">
                   <div className="relative mx-auto h-48 w-48">
                     <div aria-hidden="true" className="h-full w-full">
-                      <ResponsiveContainer
-                        width="100%"
-                        height="100%"
-                        initialDimension={{ width: 192, height: 192 }}
-                      >
-                        <PieChart>
-                          <Pie
-                            data={segments.filter((s) => s.value > 0)}
-                            dataKey="value"
-                            innerRadius={68}
-                            outerRadius={88}
-                            strokeWidth={2}
-                            isAnimationActive={false}
-                          >
-                            {segments
-                              .filter((s) => s.value > 0)
-                              .map((s) => (
-                                <Cell key={s.key} fill={s.color} />
-                              ))}
-                          </Pie>
-                        </PieChart>
-                      </ResponsiveContainer>
+                      <PieChart width={192} height={192}>
+                        <Pie
+                          data={segments.filter((s) => s.value > 0)}
+                          dataKey="value"
+                          innerRadius={68}
+                          outerRadius={88}
+                          strokeWidth={2}
+                          isAnimationActive={false}
+                        >
+                          {segments
+                            .filter((s) => s.value > 0)
+                            .map((s) => (
+                              <Cell key={s.key} fill={s.color} />
+                            ))}
+                        </Pie>
+                      </PieChart>
                     </div>
                     <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">
                       <strong className="text-3xl tracking-tight" data-testid="tender-win-rate">
@@ -314,7 +308,7 @@ export default function TenderStatistics({ onInspect, refreshToken }: Props) {
                         )
                       }
                     >
-                      <ArrowDown className="mr-2 h-4 w-4" />
+                      <ArrowRight className="mr-2 h-4 w-4" />
                       {t("tenders.stats.inspect")}
                     </Button>
                   </div>

@@ -112,6 +112,8 @@ for (const width of [390, 768, 1440]) {
     const errors: string[] = [];
     page.on("pageerror", (err) => errors.push(err.message));
     await page.goto("/admin/tenders");
+    const statisticsTab = page.getByRole("tab", { name: "Tender win rate" });
+    await statisticsTab.click();
     const panel = page.getByTestId("tender-statistics");
     await expect(panel.getByTestId("tender-win-rate")).toHaveText("30%");
     await expect(panel.getByTestId("tender-submitted-count")).toHaveText("10");
@@ -153,6 +155,7 @@ for (const width of [390, 768, 1440]) {
     await expect.poll(() => reportQueries.length).toBeGreaterThan(requestsBeforeRefresh);
     await expect(panel.getByTestId("tender-win-rate")).toHaveText("30%");
 
+    await statisticsTab.click();
     mode = "error";
     await panel.getByRole("button", { name: "Refresh statistics" }).click();
     await expect(panel.getByRole("alert")).toContainText(
