@@ -155,6 +155,11 @@ export interface RfqDetail {
   materialRequests: RfqMaterialRequestOption[];
   /** The source BOQ is approved for tender only, so the RFQ cannot be awarded yet. */
   tenderBoq?: boolean;
+  /** Fewer quoting suppliers than this needs a reason and evidence at award (M-11). */
+  minimumQuotedVendors: number;
+  fewQuotesReasonType: RfqFewQuotesReason | null;
+  fewQuotesExplanation: string | null;
+  awardEvidence: RfqFile[];
 }
 export interface RfqReferences {
   /** Tenders of the project still in preparation an RFQ may price (M-03). */
@@ -202,9 +207,13 @@ export interface RfqBidDraft {
   vatPercent: number;
   rowVersion: string;
 }
+export type RfqFewQuotesReason = "ExclusiveSupplier" | "Other";
 export interface RfqBatchAwardDraft {
   reason: string;
   overrideReason?: string;
+  fewQuotesReasonType?: RfqFewQuotesReason;
+  fewQuotesExplanation?: string;
+  fewQuotesDocumentIds?: number[];
   rowVersion: string;
   lines: {
     bidId: number;

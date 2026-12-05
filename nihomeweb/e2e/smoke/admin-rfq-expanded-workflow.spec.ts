@@ -163,6 +163,10 @@ test("authorized users score bids and submit a split award plan", async ({
     awardSnapshotJson: null,
     scoring: { priceWeight: 50, leadTimeWeight: 20, vendorRatingWeight: 20, commercialWeight: 10 },
     awards: [],
+    minimumQuotedVendors: 3,
+    fewQuotesReasonType: null,
+    fewQuotesExplanation: null,
+    awardEvidence: [],
     materialRequests: [
       {
         lineId: 51,
@@ -214,7 +218,12 @@ test("authorized users score bids and submit a split award plan", async ({
       route.fulfill({
         status: 200,
         contentType: "application/json",
-        body: JSON.stringify({ revisions: [], vendors: detail.vendors, owners: [], documents: [] }),
+        body: JSON.stringify({
+          revisions: [],
+          vendors: detail.vendors,
+          owners: [],
+          documents: [{ id: 61, bidId: null, name: "capability-profile.pdf" }],
+        }),
       }),
   );
   await page.route(
@@ -291,7 +300,17 @@ test("authorized users score bids and submit a split award plan", async ({
   await award
     .getByLabel("Reason for not selecting the highest score")
     .fill("Delivery capacity requires two suppliers.");
+  // Two quoting suppliers is below the minimum of three, so the award asks for a reason and a document.
+  await award.getByLabel("Reason type", { exact: true }).selectOption("ExclusiveSupplier");
+  await award
+    .getByLabel("Explanation", { exact: true })
+    .fill("The second supplier holds the certified product line.");
+  await award.getByRole("checkbox", { name: "capability-profile.pdf" }).check();
   await award.getByRole("button", { name: "Award and create draft contract" }).click();
   await expect.poll(() => captured.award).toBeDefined();
   expect(payloadLines(captured.award)).toHaveLength(2);
+  expect(captured.award).toMatchObject({
+    fewQuotesReasonType: "ExclusiveSupplier",
+    fewQuotesDocumentIds: [61],
+  });
 });

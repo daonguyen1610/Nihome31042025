@@ -90,6 +90,9 @@ public sealed class RfqBatchAwardRequest : IConcurrencyRequest
 {
     [Required, MinLength(3), MaxLength(2000)] public string Reason { get; set; } = string.Empty;
     [MaxLength(2000)] public string? OverrideReason { get; set; }
+    [EnumDataType(typeof(RfqFewQuotesReason))] public RfqFewQuotesReason? FewQuotesReasonType { get; set; }
+    [MaxLength(2000)] public string? FewQuotesExplanation { get; set; }
+    [MaxLength(20)] public List<long>? FewQuotesDocumentIds { get; set; }
     [Required, MinLength(1), MaxLength(500)] public List<RfqBatchAwardLineRequest> Lines { get; set; } = [];
     public string? RowVersion { get; set; }
 }

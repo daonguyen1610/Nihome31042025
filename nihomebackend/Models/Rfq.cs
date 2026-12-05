@@ -2,6 +2,9 @@ namespace NihomeBackend.Models;
 
 public enum RfqStatus { Draft, Issued, UnderEvaluation, Awarded, Closed, Cancelled }
 
+/// <summary>M-11: why an award went ahead with fewer than three quoting suppliers.</summary>
+public enum RfqFewQuotesReason { ExclusiveSupplier, Other }
+
 public sealed class Rfq : IConcurrencyTracked
 {
     public int Id { get; set; }
@@ -33,6 +36,8 @@ public sealed class Rfq : IConcurrencyTracked
     public int? AwardedByUserId { get; set; }
     public ApplicationUser? AwardedBy { get; set; }
     public string? AwardReason { get; set; }
+    public RfqFewQuotesReason? FewQuotesReasonType { get; set; }
+    public string? FewQuotesExplanation { get; set; }
     public string? AwardSnapshotJson { get; set; }
     public DateTime? OverdueNotifiedAt { get; set; }
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;

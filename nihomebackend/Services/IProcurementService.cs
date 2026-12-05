@@ -50,8 +50,11 @@ public interface IProcurementService
     Task<VendorRatingResponse?> DecideVendorRatingAsync(int projectId, int id, ProcurementDecisionRequest request, int userId, CancellationToken ct = default);
 }
 
-public sealed class ProcurementOperationException(string message, string? code = null) : Exception(message)
+public sealed class ProcurementOperationException(string message, string? code = null, object? values = null) : Exception(message)
 {
+    /// <summary>Values the translated message for <see cref="Code"/> needs, sent as <c>params</c>.</summary>
+    public object? Values { get; } = values;
+
     /// <summary>Stable error code the admin UI translates; null for errors that only carry a message.</summary>
     public string? Code { get; } = code;
 }

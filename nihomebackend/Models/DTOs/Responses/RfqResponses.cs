@@ -14,7 +14,9 @@ public sealed record RfqDetailResponse(RfqListItemResponse Header, string Curren
     DateTime? AwardedAt, string? AwardedBy, string? AwardReason, string? AwardSnapshotJson,
     RfqScoringResponse? Scoring = null, IReadOnlyList<RfqAwardResponse>? Awards = null,
     IReadOnlyList<RfqMaterialRequestOptionResponse>? MaterialRequests = null,
-    bool TenderBoq = false);
+    bool TenderBoq = false, RfqFewQuotesReason? FewQuotesReasonType = null,
+    string? FewQuotesExplanation = null, IReadOnlyList<RfqFileResponse>? AwardEvidence = null,
+    int MinimumQuotedVendors = 3);
 
 public sealed record RfqLineResponse(int Id, int ProjectBoqLineId, string ItemCode, string Description,
     string Unit, decimal Quantity, decimal BudgetUnitPrice, decimal? LowestUnitPrice);

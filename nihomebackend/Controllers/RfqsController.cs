@@ -213,7 +213,7 @@ public sealed class RfqsController(RfqService service, IProjectAccessService acc
             CrmConcurrency.SetResponseEntityTag(Response, result.Header.RowVersion);
             return created ? StatusCode(201, result) : Ok(result);
         }
-        catch (ProcurementOperationException error) { return BadRequest(new { message = error.Message }); }
+        catch (ProcurementOperationException error) { return BadRequest(new { message = error.Message, code = error.Code, @params = error.Values }); }
         catch (ProjectDocumentValidationException error) { return BadRequest(new { message = error.Message }); }
     }
 
