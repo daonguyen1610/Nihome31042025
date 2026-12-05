@@ -12,7 +12,7 @@ namespace NihomeBackend.IntegrationTests.Controllers;
 /// item + recipient management, atomic release action that flips
 /// bundled shop drawings to Released, and post-release ack tracking.
 /// </summary>
-public class IfcReleasesControllerTests : IntegrationTestBase
+public partial class IfcReleasesControllerTests : IntegrationTestBase
 {
     public IfcReleasesControllerTests(NihomeWebApplicationFactory factory) : base(factory) { }
 
@@ -95,7 +95,8 @@ public class IfcReleasesControllerTests : IntegrationTestBase
             await db.SaveChangesAsync();
             return evidence;
         });
-        var mismatchedRelease = await Client.PostAsync($"/api/ifc-releases/{releaseId}/release", null);
+        var mismatchedRelease = await IfcApprovalTestHelper.StepAsync(
+            Client, Factory.Services, IfcApprovalTestHelper.Preparer, releaseId, "submit");
         mismatchedRelease.StatusCode.Should().Be(HttpStatusCode.BadRequest);
         var mismatchError = await ReadJsonAsync(mismatchedRelease);
         mismatchError.GetProperty("code").GetString().Should().Be("IFC_PRIMARY_FILE_NOT_APPROVED");
@@ -131,7 +132,8 @@ public class IfcReleasesControllerTests : IntegrationTestBase
             member.EndedAt = DateTime.UtcNow;
             await db.SaveChangesAsync();
         });
-        (await Client.PostAsync($"/api/ifc-releases/{releaseId}/release", null)).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await IfcApprovalTestHelper.StepAsync(Client, Factory.Services, IfcApprovalTestHelper.Preparer, releaseId, "submit"))
+            .StatusCode.Should().Be(HttpStatusCode.BadRequest);
         await WithDbAsync(async db =>
         {
             (await db.IfcReleases.SingleAsync(x => x.Id == releaseId)).Status.Should().Be(IfcReleaseStatus.Draft);
@@ -147,7 +149,7 @@ public class IfcReleasesControllerTests : IntegrationTestBase
             });
             await db.SaveChangesAsync();
         });
-        (await Client.PostAsync($"/api/ifc-releases/{releaseId}/release", null)).EnsureSuccessStatusCode();
+        await ReleaseThroughApprovalAsync(releaseId);
         await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:PROCUREMENT"));
         (await ReadJsonAsync(await Client.GetAsync(path))).GetProperty("items").GetArrayLength().Should().Be(0);
         (await Client.PostAsJsonAsync($"{path}/{internalRecipientId}/acknowledge", new { rowVersion = Convert.ToBase64String(new byte[8]) }))
@@ -277,6 +279,8 @@ public class IfcReleasesControllerTests : IntegrationTestBase
                 .Select(project => project.OperationalProject!)
                 .SingleAsync();
             operationalProject.ProjectManagerUserId = superAdminId;
+            // The fixture made this user the dossier's Chủ nhiệm, who reads every discipline.
+            (await db.DesignProjects.SingleAsync(project => project.Id == projectId)).ProjectManagerUserId = superAdminId;
             db.OperationalProjectMembers.Add(new OperationalProjectMember
             {
                 OperationalProjectId = operationalProject.Id,
@@ -374,16 +378,21 @@ public class IfcReleasesControllerTests : IntegrationTestBase
     }
 
     [Fact]
-    public async Task ReleaseAsync_RequiresReleasePermission()
+    public async Task Approve_OutOfTurn_IsRefusedAndTheWaitingStepStaysOpen()
     {
         await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SUPER_ADMIN"));
         var (projectId, approvedId, _) = await CreateShopStageProjectWithApprovedDrawingAsync();
         var releaseId = await CreateFullDraftAsync(projectId, approvedId);
+        (await IfcApprovalTestHelper.StepAsync(Client, Factory.Services, IfcApprovalTestHelper.Preparer, releaseId, "submit"))
+            .EnsureSuccessStatusCode();
 
-        // DESIGN role has design.ifc.view + manage but NOT release (only Design Lead + BGD do).
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DESIGN_MANAGER"));
-        var res = await Client.PostAsync($"/api/ifc-releases/{releaseId}/release", null);
-        res.StatusCode.Should().Be(HttpStatusCode.NotFound);
+        // The packet waits for the Chủ nhiệm; the person who sent it is not the holder of that step.
+        var refused = await IfcApprovalTestHelper.StepAsync(
+            Client, Factory.Services, IfcApprovalTestHelper.Preparer, releaseId, "approve");
+        refused.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await ReadJsonAsync(refused)).GetProperty("code").GetString().Should().Be("IFC_NOT_YOUR_TURN");
+        await WithDbAsync(async db =>
+            (await db.IfcReleases.SingleAsync(x => x.Id == releaseId)).Status.Should().Be(IfcReleaseStatus.PendingCheck));
     }
 
     [Fact]
@@ -393,10 +402,10 @@ public class IfcReleasesControllerTests : IntegrationTestBase
         var (projectId, approvedId, _) = await CreateShopStageProjectWithApprovedDrawingAsync();
         var releaseId = await CreateFullDraftAsync(projectId, approvedId);
 
-        var res = await Client.PostAsync($"/api/ifc-releases/{releaseId}/release", null);
-        res.StatusCode.Should().Be(HttpStatusCode.OK);
-        var body = await ReadJsonAsync(res);
-        body.GetProperty("status").GetString().Should().Be("Released");
+        await ReleaseThroughApprovalAsync(releaseId);
+        var released = await Client.GetAsync($"/api/ifc-releases/{releaseId}");
+        released.StatusCode.Should().Be(HttpStatusCode.OK);
+        (await ReadJsonAsync(released)).GetProperty("status").GetString().Should().Be("Released");
 
         var drawingRes = await Client.GetAsync($"/api/shop-drawings/{approvedId}");
         drawingRes.EnsureSuccessStatusCode();
@@ -420,7 +429,7 @@ public class IfcReleasesControllerTests : IntegrationTestBase
             recipientTypeCode = "main-contractor",
         })).EnsureSuccessStatusCode();
 
-        (await Client.PostAsync($"/api/ifc-releases/{releaseId}/release", null))
+        (await IfcApprovalTestHelper.StepAsync(Client, Factory.Services, IfcApprovalTestHelper.Preparer, releaseId, "submit"))
             .StatusCode.Should().Be(HttpStatusCode.BadRequest);
     }
 
@@ -430,7 +439,7 @@ public class IfcReleasesControllerTests : IntegrationTestBase
         await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SUPER_ADMIN"));
         var (projectId, approvedId, _) = await CreateShopStageProjectWithApprovedDrawingAsync();
         var releaseId = await CreateFullDraftAsync(projectId, approvedId);
-        (await Client.PostAsync($"/api/ifc-releases/{releaseId}/release", null)).EnsureSuccessStatusCode();
+        await ReleaseThroughApprovalAsync(releaseId);
 
         var res = await Client.PutAsJsonAsync($"/api/ifc-releases/{releaseId}", new
         {
@@ -448,7 +457,7 @@ public class IfcReleasesControllerTests : IntegrationTestBase
         var full = await Client.GetAsync($"/api/ifc-releases/{releaseId}");
         var body = await ReadJsonAsync(full);
         var recipientId = body.GetProperty("recipients")[0].GetProperty("id").GetInt32();
-        (await Client.PostAsync($"/api/ifc-releases/{releaseId}/release", null)).EnsureSuccessStatusCode();
+        await ReleaseThroughApprovalAsync(releaseId);
 
         var ackRes = await Client.PostAsJsonAsync(
             $"/api/ifc-releases/{releaseId}/recipients/{recipientId}/acknowledge",
@@ -480,7 +489,7 @@ public class IfcReleasesControllerTests : IntegrationTestBase
         var full = await ReadJsonAsync(await Client.GetAsync($"/api/ifc-releases/{releaseId}"));
         var itemId = full.GetProperty("items")[0].GetProperty("id").GetInt32();
         var recipientId = full.GetProperty("recipients")[0].GetProperty("id").GetInt32();
-        (await Client.PostAsync($"/api/ifc-releases/{releaseId}/release", null)).EnsureSuccessStatusCode();
+        await ReleaseThroughApprovalAsync(releaseId);
 
         (await Client.DeleteAsync($"/api/ifc-releases/{releaseId}/items/{itemId}"))
             .StatusCode.Should().Be(HttpStatusCode.BadRequest);
@@ -494,7 +503,27 @@ public class IfcReleasesControllerTests : IntegrationTestBase
         preserved.GetProperty("recipients").GetArrayLength().Should().Be(1);
     }
 
+    [Fact]
+    public async Task OldOneClickReleaseEndpoint_IsGone()
+    {
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SUPER_ADMIN"));
+        var (projectId, approvedId, _) = await CreateShopStageProjectWithApprovedDrawingAsync();
+        var releaseId = await CreateFullDraftAsync(projectId, approvedId);
+
+        (await Client.PostAsync($"/api/ifc-releases/{releaseId}/release", null))
+            .StatusCode.Should().BeOneOf(HttpStatusCode.NotFound, HttpStatusCode.MethodNotAllowed);
+        await WithDbAsync(async db =>
+            (await db.IfcReleases.SingleAsync(x => x.Id == releaseId)).Status.Should().Be(IfcReleaseStatus.Draft));
+    }
+
     // -------- helpers --------
+
+    /// <summary>The preparer sends, the Chủ nhiệm checks and the PM approves; the client ends as the supervising admin.</summary>
+    private async Task ReleaseThroughApprovalAsync(int releaseId)
+    {
+        await IfcApprovalTestHelper.ReleaseThroughApprovalAsync(Client, Factory.Services, releaseId);
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SUPER_ADMIN"));
+    }
 
     private async Task<(int ProjectId, int ApprovedShopId, int DraftingShopId)> CreateShopStageProjectWithApprovedDrawingAsync()
     {
@@ -514,6 +543,7 @@ public class IfcReleasesControllerTests : IntegrationTestBase
             var project = await db.DesignProjects.FindAsync(projectId);
             project!.CurrentStage = DesignProjectStage.ShopDrawing;
             await db.SaveChangesAsync();
+            await IfcApprovalTestHelper.AssignApproversAsync(db, projectId);
         });
 
         // Approved shop drawing.

@@ -263,6 +263,8 @@ public static class ServiceCollectionExtensions
         services.AddScoped<DesignApprovalInboxService>();
         services.AddScoped<ContactLeadService>();
         services.AddHostedService<CrmReminderWorker>();
+        services.AddScoped<IfcApprovalReminderService>();
+        services.AddHostedService<IfcApprovalReminderWorker>();
         services.AddScoped<IMaterialAlertService, MaterialAlertService>();
         services.AddScoped<IFinanceService, FinanceService>();
         services.AddScoped<IAcceptanceRecordService, AcceptanceRecordService>();

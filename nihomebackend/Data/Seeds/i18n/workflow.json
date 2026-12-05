@@ -550,5 +550,21 @@
     "en": "Only the quote approval workflow can use \"Member\" of a department. Choose a specific role for this step.",
     "zh": "只有报价审批流程可以选择部门的“成员”。请为此步骤选择具体角色。",
     "ja": "「メンバー」を部門単位で選べるのは見積承認フローだけです。このステップには特定のロールを選んでください。"
+  },
+  {
+    "key": "workflow.error.ifcPmLastStep",
+    "category": "workflow",
+    "vi": "Luồng phát hành IFC bắt buộc có bước cuối thuộc vai trò PM.",
+    "en": "The IFC release flow must end with a step for the PM role.",
+    "zh": "IFC 发布流程的最后一步必须是 PM 角色。",
+    "ja": "IFC発行フローの最終ステップはPMロールにする必要があります。"
+  },
+  {
+    "key": "workflow.error.ifcEveryoneNotAllowed",
+    "category": "workflow",
+    "vi": "Luồng phát hành IFC chỉ có một người duyệt mỗi bước. Tắt tùy chọn mọi người đều duyệt.",
+    "en": "The IFC release flow has one approver per step. Turn off the everyone-approves option.",
+    "zh": "IFC 发布流程每步仅一名审批人。请关闭“全员审批”。",
+    "ja": "IFC発行フローは各ステップの承認者が1名です。全員承認をオフにしてください。"
   }
 ]

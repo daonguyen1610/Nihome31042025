@@ -295,6 +295,50 @@ public class WorkflowConfigServiceTests : IDisposable
         Assert.Equal("QUOTE_WORKFLOW_EVERYONE_ROLE_REPEATED", error.Code);
     }
 
+    private async Task<UpsertWorkflowConfigRequest> IfcReqAsync(params string[] roles)
+    {
+        foreach (var code in new[] { "DESIGN_MANAGER", "PM" })
+            if (!_db.Roles.Any(role => role.Code == code))
+                _db.Roles.Add(new Role { Code = code, Name = code, IsActive = true });
+        await _db.SaveChangesAsync();
+        return Req("design.shop", "issue-for-construction", "Phát hành IFC",
+            roles.Select((role, index) => (index + 1, $"Bước {index + 1}", role)).ToArray());
+    }
+
+    [Theory]
+    [InlineData("DESIGN_MANAGER", "PM")]
+    // ADMIN may drop Chủ nhiệm's check; only the PM's approval is locked.
+    [InlineData("PM")]
+    public async Task IfcFlow_EndingWithThePm_IsSaved(params string[] roles) =>
+        Assert.NotNull(await _sut.CreateAsync(await IfcReqAsync(roles)));
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task IfcFlow_WithoutThePmLast_IsRefusedEvenWhenOff(bool isActive)
+    {
+        var request = await IfcReqAsync("PM", "DESIGN_MANAGER");
+        request.IsActive = isActive;
+
+        var error = await Assert.ThrowsAsync<WorkflowConfigValidationException>(() => _sut.CreateAsync(request));
+
+        Assert.Equal("WORKFLOW_IFC_PM_LAST_STEP_REQUIRED", error.Code);
+    }
+
+    [Fact]
+    public async Task IfcFlow_TakesNoEveryoneStepOrCoApprover()
+    {
+        var everyone = await IfcReqAsync("DESIGN_MANAGER", "PM");
+        everyone.Steps[0].RequireAllApprovers = true;
+        var shared = await IfcReqAsync("DESIGN_MANAGER", "PM");
+        shared.Steps[0].AdditionalApproverRoleCodes = ["PM"];
+
+        Assert.Equal("WORKFLOW_IFC_EVERYONE_NOT_ALLOWED",
+            (await Assert.ThrowsAsync<WorkflowConfigValidationException>(() => _sut.CreateAsync(everyone))).Code);
+        Assert.Equal("WORKFLOW_CO_APPROVER_NOT_ALLOWED",
+            (await Assert.ThrowsAsync<WorkflowConfigValidationException>(() => _sut.CreateAsync(shared))).Code);
+    }
+
     private static UpsertWorkflowConfigRequest Req(
         string module = "quotes",
         string action = "approve",

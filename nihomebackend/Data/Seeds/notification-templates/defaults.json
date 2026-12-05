@@ -347,6 +347,24 @@
       "adminDescription": "Notify procurement recipients when an IFC packet is released to them."
     },
     {
+      "code": "design-ifc.approval-requested",
+      "module": "design.ifc",
+      "channel": "InApp",
+      "adminDescription": "Sent to the person whose step is waiting when an IFC release is submitted or moves to the next step. Variables: releaseNumber, title, projectCode, stepName, submittedBy."
+    },
+    {
+      "code": "design-ifc.returned",
+      "module": "design.ifc",
+      "channel": "InApp",
+      "adminDescription": "Sent to the creator and the sender when an IFC release is returned to draft. Variables: releaseNumber, title, projectCode, reason, returnedBy."
+    },
+    {
+      "code": "design-ifc.approval-overdue",
+      "module": "design.ifc",
+      "channel": "InApp",
+      "adminDescription": "Sent once to the person whose step is past its due time on a pending IFC release. Variables: releaseNumber, title, projectCode, stepName, dueAt."
+    },
+    {
       "code": "project.schedule.submitted",
       "module": "operations.projects",
       "channel": "InApp",

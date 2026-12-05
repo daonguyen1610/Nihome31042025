@@ -5447,6 +5447,12 @@ namespace nihomebackend.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
+                    b.Property<int?>("ApprovalStepIndex")
+                        .HasColumnType("int");
+
+                    b.Property<string>("ApprovalStepsJson")
+                        .HasColumnType("nvarchar(max)");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2");
 
@@ -5482,6 +5488,12 @@ namespace nihomebackend.Migrations
                         .HasMaxLength(30)
                         .HasColumnType("nvarchar(30)");
 
+                    b.Property<DateTime?>("SubmittedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("SubmittedByUserId")
+                        .HasColumnType("int");
+
                     b.Property<string>("Title")
                         .IsRequired()
                         .HasMaxLength(300)
@@ -5501,10 +5513,59 @@ namespace nihomebackend.Migrations
 
                     b.HasIndex("Status");
 
+                    b.HasIndex("SubmittedByUserId");
+
                     b.HasIndex("DesignProjectId", "ReleaseNumber")
                         .IsUnique();
 
                     b.ToTable("ifc_releases", (string)null);
+                });
+
+            modelBuilder.Entity("NihomeBackend.Models.IfcReleaseDecision", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Action")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<int>("ActorUserId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("IfcReleaseId")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("OnBehalfOfUserId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Reason")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<string>("StepName")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<int?>("StepOrder")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ActorUserId");
+
+                    b.HasIndex("IfcReleaseId");
+
+                    b.HasIndex("OnBehalfOfUserId");
+
+                    b.ToTable("ifc_release_decisions", (string)null);
                 });
 
             modelBuilder.Entity("NihomeBackend.Models.IfcReleaseItem", b =>
@@ -15563,9 +15624,42 @@ namespace nihomebackend.Migrations
                         .HasForeignKey("IssuedByUserId")
                         .OnDelete(DeleteBehavior.NoAction);
 
+                    b.HasOne("NihomeBackend.Models.ApplicationUser", "SubmittedBy")
+                        .WithMany()
+                        .HasForeignKey("SubmittedByUserId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
                     b.Navigation("DesignProject");
 
                     b.Navigation("IssuedBy");
+
+                    b.Navigation("SubmittedBy");
+                });
+
+            modelBuilder.Entity("NihomeBackend.Models.IfcReleaseDecision", b =>
+                {
+                    b.HasOne("NihomeBackend.Models.ApplicationUser", "ActorUser")
+                        .WithMany()
+                        .HasForeignKey("ActorUserId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("NihomeBackend.Models.IfcRelease", "IfcRelease")
+                        .WithMany("Decisions")
+                        .HasForeignKey("IfcReleaseId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("NihomeBackend.Models.ApplicationUser", "OnBehalfOfUser")
+                        .WithMany()
+                        .HasForeignKey("OnBehalfOfUserId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.Navigation("ActorUser");
+
+                    b.Navigation("IfcRelease");
+
+                    b.Navigation("OnBehalfOfUser");
                 });
 
             modelBuilder.Entity("NihomeBackend.Models.IfcReleaseItem", b =>
@@ -18097,6 +18191,8 @@ namespace nihomebackend.Migrations
 
             modelBuilder.Entity("NihomeBackend.Models.IfcRelease", b =>
                 {
+                    b.Navigation("Decisions");
+
                     b.Navigation("Items");
 
                     b.Navigation("Recipients");

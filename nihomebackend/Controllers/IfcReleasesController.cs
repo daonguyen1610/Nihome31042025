@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using NihomeBackend.Authorization;
 using NihomeBackend.Constants;
+using NihomeBackend.Models;
 using NihomeBackend.Models.DTOs.Requests;
 using NihomeBackend.Models.DTOs.Responses;
 using NihomeBackend.Services;
@@ -11,9 +12,9 @@ using NihomeBackend.Services.Audit;
 namespace NihomeBackend.Controllers;
 
 /// <summary>
-/// M2 IFC Release endpoints (NIH-118). Slice 1: header CRUD, item /
-/// recipient management, per-recipient acknowledgement, atomic release
-/// action. PDF watermark + zip export + email fanout land in slice 2.
+/// M2 IFC Release endpoints (NIH-118): header CRUD, item / recipient
+/// management, per-recipient acknowledgement and the approval chain whose
+/// last step releases the packet.
 /// </summary>
 [ApiController]
 [Route("api/ifc-releases")]
@@ -23,7 +24,9 @@ public class IfcReleasesController(
     IIfcReleaseService svc,
     IDesignRecordDeletionService deletion,
     IProjectAccessService projectAccess,
-    IAuditLogger audit, ProcurementIfcService procurementInbox) : ControllerBase
+    IAuditLogger audit, ProcurementIfcService procurementInbox,
+    IApprovalDelegationService delegations,
+    ILogger<IfcReleasesController> logger) : ControllerBase
 {
     [HttpGet("procurement-recipients"), RequirePermission("design.ifc", "view")]
     public async Task<IActionResult> ProcurementRecipients([FromQuery] int designProjectId, CancellationToken ct)
@@ -48,7 +51,7 @@ public class IfcReleasesController(
             userId.Value, parameters.DesignProjectId.Value, ct) is not null)
             return NotFound();
 
-        var result = await svc.ListAsync(parameters, ct);
+        var result = await svc.ListAsync(parameters, ct, userId);
         return Ok(result);
     }
 
@@ -58,9 +61,9 @@ public class IfcReleasesController(
     {
         var userId = GetUserId();
         if (userId is null) return Unauthorized();
-        if (!await CanAccessAsync(userId.Value, id, DesignProjectAction.View, ct)) return NotFound();
+        if (!await projectAccess.CanViewIfcReleaseAsync(userId.Value, id, ct)) return NotFound();
 
-        var found = await svc.GetAsync(id, ct);
+        var found = await svc.GetAsync(id, ct, userId);
         return found is null ? NotFound() : Ok(found);
     }
 
@@ -89,7 +92,7 @@ public class IfcReleasesController(
         }
         catch (IfcReleaseOperationException ex)
         {
-            return BadRequest(new { message = ex.Message });
+            return Refused(ex);
         }
     }
 
@@ -117,7 +120,7 @@ public class IfcReleasesController(
         }
         catch (IfcReleaseOperationException ex)
         {
-            return BadRequest(new { message = ex.Message });
+            return Refused(ex);
         }
     }
 
@@ -157,7 +160,7 @@ public class IfcReleasesController(
         }
         catch (IfcReleaseOperationException ex)
         {
-            return BadRequest(new { message = ex.Message });
+            return Refused(ex);
         }
         catch (DesignRecordDeletionException ex)
         {
@@ -199,7 +202,7 @@ public class IfcReleasesController(
         }
         catch (IfcReleaseOperationException ex)
         {
-            return BadRequest(new { message = ex.Message });
+            return Refused(ex);
         }
     }
 
@@ -221,7 +224,7 @@ public class IfcReleasesController(
         }
         catch (IfcReleaseOperationException ex)
         {
-            return BadRequest(new { message = ex.Message });
+            return Refused(ex);
         }
     }
 
@@ -240,7 +243,7 @@ public class IfcReleasesController(
         }
         catch (IfcReleaseOperationException ex)
         {
-            return BadRequest(new { message = ex.Message });
+            return Refused(ex);
         }
     }
 
@@ -262,7 +265,7 @@ public class IfcReleasesController(
         }
         catch (IfcReleaseOperationException ex)
         {
-            return BadRequest(new { message = ex.Message });
+            return Refused(ex);
         }
     }
 
@@ -292,43 +295,106 @@ public class IfcReleasesController(
         }
         catch (IfcReleaseOperationException ex)
         {
-            return BadRequest(new { message = ex.Message });
+            return Refused(ex);
         }
     }
 
-    /// <summary>
-    /// Atomic release: flips every bundled ShopDrawing to Released and
-    /// locks the release header. Requires the stricter
-    /// <c>design.ifc.release</c> permission — this is the only writer for
-    /// the ShopDrawing "Released" state.
-    /// </summary>
-    [HttpPost("{id:int}/release")]
-    [RequirePermission("design.ifc", "release")]
-    public async Task<ActionResult<IfcReleaseResponse>> Release(int id, CancellationToken ct)
+    [HttpGet("{id:int}/approval-chain")]
+    [RequirePermission("design.ifc", "view")]
+    public async Task<ActionResult<IfcReleaseApprovalChainResponse>> ApprovalChain(int id, CancellationToken ct)
     {
         var userId = GetUserId();
         if (userId is null) return Unauthorized();
-        var projectId = await GetManagedProjectIdAsync(userId.Value, id, ct);
-        if (!projectId.HasValue ||
-            !await projectAccess.CanApproveDesignProjectAsync(userId.Value, projectId.Value, ct))
-            return NotFound();
+        if (!(await GetManagedProjectIdAsync(userId.Value, id, ct)).HasValue) return NotFound();
+        var chain = await svc.ApprovalChainAsync(id, userId.Value, ct);
+        return chain is null ? NotFound() : Ok(chain);
+    }
+
+    [HttpGet("{id:int}/items/{itemId:int}/content")]
+    [RequirePermission("design.ifc", "view")]
+    public async Task<IActionResult> ItemContent(int id, int itemId, CancellationToken ct)
+    {
+        var userId = GetUserId();
+        if (userId is null) return Unauthorized();
+        if (!await projectAccess.CanViewIfcReleaseAsync(userId.Value, id, ct)) return NotFound();
         try
         {
-            var response = await svc.ReleaseAsync(id, userId.Value, ct);
-            audit.Log(new AuditEvent
-            {
-                Action = "ifc-release.release",
-                ResourceType = EntityTypes.IfcRelease,
-                ResourceId = id.ToString(),
-                Message = $"IFC release #{id} shipped with {response.Items.Count} drawing(s).",
-                NewValue = response,
-            });
-            return Ok(response);
+            var content = await svc.GetItemContentAsync(id, itemId, ct);
+            return content is null
+                ? NotFound()
+                : PhysicalFile(content.FullPath, content.ContentType, content.OriginalFileName);
         }
         catch (IfcReleaseOperationException ex)
         {
-            return BadRequest(new { code = ex.Code, drawingCode = ex.DrawingCode, message = ex.Message });
+            return Refused(ex);
         }
+    }
+
+    [HttpPost("{id:int}/submit")]
+    [RequirePermission("design.ifc", "view")]
+    public async Task<ActionResult<IfcReleaseResponse>> Submit(
+        int id, [FromBody] SubmitIfcReleaseRequest request, CancellationToken ct)
+    {
+        var userId = GetUserId();
+        if (userId is null) return Unauthorized();
+        if (!(await GetManagedProjectIdAsync(userId.Value, id, ct)).HasValue) return NotFound();
+        return await ChainActionAsync(id, userId.Value, "submit", null, () =>
+        {
+            request.RowVersion = CrmConcurrency.ResolveRequiredRequestToken(Request, request.RowVersion);
+            return svc.SubmitAsync(id, request, userId.Value, ct);
+        });
+    }
+
+    [HttpPost("{id:int}/approve")]
+    [RequirePermission("design.ifc", "view")]
+    [DelegableDecision(PendingApprovalSources.IfcRelease)]
+    public async Task<ActionResult<IfcReleaseResponse>> Approve(
+        int id, [FromBody] IfcReleaseDecisionRequest request, CancellationToken ct)
+    {
+        var userId = GetUserId();
+        if (userId is null) return Unauthorized();
+        if (!await CanReachDecisionAsync(userId.Value, id, ct)) return NotFound();
+        return await ChainActionAsync(id, userId.Value, "approve", null, () =>
+        {
+            request.RowVersion = CrmConcurrency.ResolveRequiredRequestToken(Request, request.RowVersion);
+            return delegations.DecideAsync(userId.Value, PendingApprovalSources.IfcRelease, id,
+                ApprovalDelegationActions.Approve,
+                holder => svc.ApproveAsync(id, request, holder, userId.Value, ct), ct);
+        });
+    }
+
+    [HttpPost("{id:int}/return")]
+    [RequirePermission("design.ifc", "view")]
+    [DelegableDecision(PendingApprovalSources.IfcRelease)]
+    public async Task<ActionResult<IfcReleaseResponse>> Return(
+        int id, [FromBody] IfcReleaseDecisionRequest request, CancellationToken ct)
+    {
+        var userId = GetUserId();
+        if (userId is null) return Unauthorized();
+        if (!await CanReachDecisionAsync(userId.Value, id, ct)) return NotFound();
+        return await ChainActionAsync(id, userId.Value, "return", request.Reason?.Trim(), () =>
+        {
+            request.RowVersion = CrmConcurrency.ResolveRequiredRequestToken(Request, request.RowVersion);
+            return delegations.DecideAsync(userId.Value, PendingApprovalSources.IfcRelease, id,
+                ApprovalDelegationActions.Return,
+                holder => svc.ReturnAsync(id, request, holder, userId.Value, ct), ct);
+        });
+    }
+
+    [HttpPost("{id:int}/withdraw")]
+    [RequirePermission("design.ifc", "view")]
+    public async Task<ActionResult<IfcReleaseResponse>> Withdraw(
+        int id, [FromBody] WithdrawIfcReleaseRequest request, CancellationToken ct)
+    {
+        var userId = GetUserId();
+        if (userId is null) return Unauthorized();
+        // The service lets only the creator or last sender withdraw, so reading the packet is enough here.
+        if (!await CanReachDecisionAsync(userId.Value, id, ct)) return NotFound();
+        return await ChainActionAsync(id, userId.Value, "withdraw", null, () =>
+        {
+            request.RowVersion = CrmConcurrency.ResolveRequiredRequestToken(Request, request.RowVersion);
+            return svc.WithdrawAsync(id, request, userId.Value, ct);
+        });
     }
 
     [HttpPost("{id:int}/cancel")]
@@ -355,9 +421,67 @@ public class IfcReleasesController(
         }
         catch (IfcReleaseOperationException ex)
         {
-            return BadRequest(new { message = ex.Message });
+            return Refused(ex);
         }
     }
+
+    /// <summary>Whoever may read the packet may try to decide it; the service says whether the step is theirs.</summary>
+    private async Task<bool> CanReachDecisionAsync(int userId, int id, CancellationToken ct)
+    {
+        var projectId = await projectAccess.ResolveDesignProjectIdAsync(DesignProjectResourceType.IfcRelease, id, ct);
+        return projectId.HasValue &&
+            !await projectAccess.IsDesignDossierClosedAsync(projectId.Value, ct) &&
+            await projectAccess.CanViewIfcReleaseAsync(userId, id, ct);
+    }
+
+    private async Task<ActionResult<IfcReleaseResponse>> ChainActionAsync(int id, int userId, string operation,
+        string? reason, Func<Task<IfcReleaseResponse>> run)
+    {
+        try
+        {
+            var response = await run();
+            var onBehalf = operation is "approve" or "return" ? response.Decisions.LastOrDefault()?.OnBehalfOfName : null;
+            audit.Log(new AuditEvent
+            {
+                Action = $"ifc-release.{operation}",
+                ResourceType = EntityTypes.IfcRelease,
+                ResourceId = id.ToString(),
+                Message = $"IFC release #{id} {operation} → {response.Status}." +
+                    (onBehalf is null ? "" : $" Duyệt thay {onBehalf}.") +
+                    (string.IsNullOrEmpty(reason) ? "" : $" Lý do: {reason}"),
+            });
+            if (operation == "approve" && response.Status == nameof(IfcReleaseStatus.Released))
+                audit.Log(new AuditEvent
+                {
+                    Action = "ifc-release.release",
+                    ResourceType = EntityTypes.IfcRelease,
+                    ResourceId = id.ToString(),
+                    Message = $"IFC release #{id} shipped with {response.Items.Count} drawing(s).",
+                    NewValue = response,
+                });
+            CrmConcurrency.SetResponseEntityTag(Response, response.RowVersion);
+            return Ok(response);
+        }
+        catch (IfcReleaseOperationException ex)
+        {
+            logger.LogWarning("IFC release {Id} {Operation} refused for user {UserId}: {Code} (trace {TraceId})",
+                id, operation, userId, ex.Code, HttpContext.TraceIdentifier);
+            return Refused(ex);
+        }
+        catch (CrmConcurrencyTokenException ex)
+        {
+            return BadRequest(new { code = "INVALID_ROW_VERSION", message = ex.Message });
+        }
+        catch (CrmConcurrencyException ex)
+        {
+            logger.LogWarning("IFC release {Id} {Operation} conflicted for user {UserId} (trace {TraceId})",
+                id, operation, userId, HttpContext.TraceIdentifier);
+            return Conflict(new { code = "CONCURRENCY_CONFLICT", message = ex.Message });
+        }
+    }
+
+    private BadRequestObjectResult Refused(IfcReleaseOperationException ex) =>
+        BadRequest(new { code = ex.Code, drawingCode = ex.DrawingCode, message = ex.Message, @params = ex.Context });
 
     private int? GetUserId()
     {

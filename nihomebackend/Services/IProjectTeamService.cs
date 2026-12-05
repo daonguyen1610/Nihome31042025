@@ -37,6 +37,8 @@ public interface IProjectAccessService
     Task<bool> CanManageDesignProjectAsync(int userId, int designProjectId, CancellationToken ct = default, string? disciplineCode = null);
     Task<bool> CanApproveDesignProjectAsync(int userId, int designProjectId, CancellationToken ct = default, string? disciplineCode = null);
     Task<bool> CanViewDesignResourceAsync(int userId, DesignProjectResourceType resourceType, int resourceId, CancellationToken ct = default);
+    /// <summary>Whoever may read the dossier's packet, plus the person it waits for now and their delegate.</summary>
+    Task<bool> CanViewIfcReleaseAsync(int userId, int releaseId, CancellationToken ct = default);
     Task<bool> CanManageDesignResourceAsync(int userId, DesignProjectResourceType resourceType, int resourceId, CancellationToken ct = default);
     Task<bool> CanWriteDesignResourceAsync(int userId, DesignProjectResourceType resourceType, int resourceId, DesignProjectAction action, CancellationToken ct = default);
     Task<bool> CanApproveDesignResourceAsync(int userId, DesignProjectResourceType resourceType, int resourceId, CancellationToken ct = default);

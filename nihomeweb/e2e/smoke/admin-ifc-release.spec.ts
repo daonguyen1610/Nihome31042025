@@ -1,31 +1,25 @@
 import { test, expect, TEST_USERS } from "../fixtures/auth";
-import {
-  approveDesignStage,
-  createDesignProject,
-  isGoogleDriveConnected,
-} from "../fixtures/designProjects";
+import { approveDesignStage, isGoogleDriveConnected } from "../fixtures/designProjects";
+import { createIfcDesignProject, releaseIfcThroughApproval } from "../fixtures/ifcApproval";
 
 /**
- * NIH-118 M2 IFC Release end-to-end flow. Real-user path through the
- * `docker compose` stack — the API is not mocked. Verifies:
+ * NIH-118 / #511 IFC release end-to-end flow. Real-user path through the
+ * `docker compose` stack: the API is not mocked. Verifies:
  *
- *   1. SUPER_ADMIN sets up a project with an approved shop drawing.
- *   2. The IFC tab renders + accepts the "New release" dialog.
- *   3. Adding a drawing + a recipient via the detail panel populates
- *      the release with the correct counts.
- *   4. Firing the atomic Release action flips the bundled Shop Drawing
- *      status to Released (only writer for that state).
- *   5. After Released, the header shows the timestamp + issuer, the
- *      recipient row exposes the Acknowledge button, and the header
- *      badge is Released.
- *   6. Members are scoped to their dossiers. DESIGN can view but cannot
- *      fire the release action (needs stricter design.ifc.release).
+ *   1. SUPER_ADMIN only sets up the fixture: a project with an approved shop
+ *      drawing, the design manager (Chủ nhiệm) and the project's PM chính.
+ *   2. The architect (the preparer) builds the packet and sends it for approval.
+ *   3. The preparer cannot approve his own packet; the Chủ nhiệm checks (step 1)
+ *      and the PM chính approves last (step 2).
+ *   4. Only the last approval flips the bundled Shop Drawing to Released
+ *      (the only writer for that state), and the IFC tab shows the packet as
+ *      released.
  */
 
 const uid = () => Math.random().toString(36).slice(2, 8);
 
 test.describe("NIH-118 — IFC Release (real-user flow)", () => {
-  test("Design Lead can build + release an IFC packet from the browser", async ({
+  test("An IFC packet is released after Chủ nhiệm check and PM approval", async ({
     page,
     api,
     loginAs,
@@ -68,7 +62,7 @@ test.describe("NIH-118 — IFC Release (real-user flow)", () => {
     expect(created.ok(), await created.text()).toBeTruthy();
     const customerId: number = (await created.json()).id;
 
-    const projectId = await createDesignProject(api, {
+    const projectId = await createIfcDesignProject(api, {
       headers: authHeader,
       name: `E2E-IFC ${uid()}`,
       customerId,
@@ -154,103 +148,41 @@ test.describe("NIH-118 — IFC Release (real-user flow)", () => {
       sourceRecordIds: [shopId],
     });
 
-    // ---------- 2. Open the IFC tab in the browser ----------
-    await loginInBrowserAs(page, TEST_USERS.superAdmin);
-    await page.goto(`${baseURL}/admin/design-projects/${projectId}`, {
+    // ---------- 2. The architect builds the packet ----------
+    const architectHeader = { Authorization: `Bearer ${await loginAs(TEST_USERS.architect)}` };
+    const releaseTitle = `E2E release ${uid()}`;
+    const createRelease = await api.post("/api/ifc-releases", {
+      headers: architectHeader,
+      data: { designProjectId: projectId, title: releaseTitle },
+    });
+    expect(createRelease.status(), await createRelease.text()).toBe(201);
+    const releaseId = ((await createRelease.json()) as { id: number }).id;
+    const addItems = await api.post(`/api/ifc-releases/${releaseId}/items`, {
+      headers: architectHeader,
+      data: { shopDrawingIds: [shopId] },
+    });
+    expect(addItems.ok(), await addItems.text()).toBeTruthy();
+    const addRecipient = await api.post(`/api/ifc-releases/${releaseId}/recipients`, {
+      headers: architectHeader,
+      data: { name: "E2E ABC Corp", recipientTypeCode: "main-contractor" },
+    });
+    expect(addRecipient.ok(), await addRecipient.text()).toBeTruthy();
+
+    // ---------- 3. Send, check, approve: no one-click release ----------
+    const released = await releaseIfcThroughApproval(api, releaseId);
+    expect(released.status).toBe("Released");
+
+    // ---------- 4. The browser shows the released packet ----------
+    await loginInBrowserAs(page, TEST_USERS.architect);
+    await page.goto(`${baseURL}/admin/design-projects/${projectId}?tab=ifc`, {
       waitUntil: "networkidle",
     });
-    await page.evaluate(() => {
-      const region = document.querySelector('[aria-label*="Notifications ("]');
-      region?.remove();
-    });
-    const ifcTab = page.locator('button[role="tab"]').filter({
-      hasText: /^Ph\u00e1t h\u00e0nh IFC$|^IFC releases$/i,
-    });
-    await ifcTab.click({ force: true });
-    await expect(page.getByTestId("ifc-releases-tab")).toBeVisible();
-
-    // ---------- 3. Create a new release ----------
-    const releaseTitle = `E2E release ${uid()}`;
-    await page.getByTestId("ifc-new").click();
-    await page.getByTestId("ifc-form-title").fill(releaseTitle);
-    const createReleaseResponsePromise = page.waitForResponse(
-      (response) =>
-        new URL(response.url()).pathname === "/api/ifc-releases" &&
-        response.request().method() === "POST",
-    );
-    await page.getByTestId("ifc-form-save").click();
-    const createReleaseResponse = await createReleaseResponsePromise;
-    expect(createReleaseResponse.status(), await createReleaseResponse.text()).toBe(201);
-    const releaseId = ((await createReleaseResponse.json()) as { id: number }).id;
-
-    // Detail dialog opens for the new draft.
-    await expect(page.getByTestId("ifc-detail")).toBeVisible();
-
-    // ---------- 4. Add the approved drawing + a recipient ----------
-    // Expand the picker + tick the drawing we created.
-    await page
-      .getByText(/Th\u00eam b\u1ea3n v\u1ebd|Add drawing/i)
-      .first()
-      .click();
-    await page.getByTestId(`ifc-picker-${shopId}`).click();
-    const addItemsResponsePromise = page.waitForResponse(
-      (response) =>
-        new URL(response.url()).pathname === `/api/ifc-releases/${releaseId}/items` &&
-        response.request().method() === "POST",
-    );
-    await page.getByTestId("ifc-picker-add").click();
-    const addItemsResponse = await addItemsResponsePromise;
-    expect(addItemsResponse.status(), await addItemsResponse.text()).toBe(200);
-
-    // Confirm the item landed via the exact release ID, avoiding stale drafts from retries.
-    await expect
-      .poll(
-        async () => {
-          const release = await api.get(`/api/ifc-releases/${releaseId}`, { headers: authHeader });
-          if (!release.ok()) return 0;
-          const body = (await release.json()) as {
-            title: string;
-            items: Array<{ shopDrawingId: number }>;
-          };
-          return body.title === releaseTitle &&
-            body.items.some((item) => item.shopDrawingId === shopId)
-            ? 1
-            : 0;
-        },
-        { timeout: 10_000 },
-      )
-      .toBe(1);
-
-    await page.getByTestId("ifc-recipient-name").fill("E2E ABC Corp");
-    await page.getByTestId("ifc-recipient-type").click();
-    await page
-      .getByRole("option", { name: /Nh\u00e0 th\u1ea7u ch\u00ednh|Main contractor/i })
-      .click();
-
-    // Wait for the recipient to actually land, the way the drawing step above
-    // already does. Releasing needs at least one item and one recipient, so
-    // asserting straight after the click raced the request under load and found
-    // the button still disabled.
-    const addRecipientResponsePromise = page.waitForResponse(
-      (response) =>
-        new URL(response.url()).pathname === `/api/ifc-releases/${releaseId}/recipients` &&
-        response.request().method() === "POST",
-    );
-    await page.getByTestId("ifc-recipient-add").click();
-    const addRecipientResponse = await addRecipientResponsePromise;
-    expect(addRecipientResponse.status(), await addRecipientResponse.text()).toBeLessThan(300);
-
-    // ---------- 5. Fire the atomic Release action ----------
-    await expect(page.getByTestId("ifc-release")).toBeEnabled({ timeout: 15_000 });
-    await page.getByTestId("ifc-release").click();
-    await page.getByTestId("ifc-release-confirm").click();
-
-    // Header badge flips to Released.
+    await page.getByTestId(`ifc-row-${releaseId}`).click();
     await expect(page.getByTestId("ifc-detail")).toContainText(
       /\u0110\u00e3 ph\u00e1t h\u00e0nh|Released/i,
     );
 
-    // Sanity — shop drawing is now Released via the API (deterministic).
+    // The shop drawing is Released via the API (deterministic).
     await expect
       .poll(
         async () => {

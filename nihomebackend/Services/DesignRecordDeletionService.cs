@@ -125,6 +125,15 @@ public sealed class DesignRecordDeletionService(
             Add(items, "design.ifcRecipients", DeletionImpactActions.Delete,
                 recipients.Select(recipient => recipient.Id.ToString()),
                 recipients.Select(recipient => recipient.Name));
+
+            var decisions = await db.IfcReleaseDecisions.AsNoTracking()
+                .Where(decision => decision.IfcReleaseId == resourceId)
+                .Select(decision => new { decision.Id, decision.Action })
+                .OrderBy(decision => decision.Id)
+                .ToListAsync(ct);
+            Add(items, "design.ifcReleaseDecisions", DeletionImpactActions.Delete,
+                decisions.Select(decision => decision.Id.ToString()),
+                decisions.Select(decision => decision.Action));
         }
 
         var entityType = EntityType(resourceType);

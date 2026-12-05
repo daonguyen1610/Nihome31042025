@@ -150,6 +150,9 @@ internal static class AggregateDeletionService
         var releaseRecipients = await db.IfcReleaseRecipients
             .Where(item => ifcReleaseIds.Contains(item.IfcReleaseId))
             .ToListAsync(ct);
+        var releaseDecisions = await db.IfcReleaseDecisions
+            .Where(item => ifcReleaseIds.Contains(item.IfcReleaseId))
+            .ToListAsync(ct);
         var taskDrawings = await db.ConstructionTaskDrawings
             .Where(item => taskIds.Contains(item.ConstructionTaskId)).ToListAsync(ct);
         db.ConstructionTaskDrawings.RemoveRange(taskDrawings);
@@ -177,6 +180,7 @@ internal static class AggregateDeletionService
         db.DrawingRevisions.RemoveRange(revisions);
         db.IfcReleaseItems.RemoveRange(releaseItems);
         db.IfcReleaseRecipients.RemoveRange(releaseRecipients);
+        await IfcReleaseService.RemoveDecisionsAsync(db, releaseDecisions, ct);
         db.ConstructionTaskDependencies.RemoveRange(taskDependencies);
         db.DesignScheduleTaskDependencies.RemoveRange(scheduleTaskDependencies);
         db.DesignScheduleHistory.RemoveRange(scheduleHistory);

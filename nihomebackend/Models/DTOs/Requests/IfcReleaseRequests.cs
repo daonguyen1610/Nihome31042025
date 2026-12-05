@@ -55,6 +55,26 @@ public class AcknowledgeIfcReleaseRecipientRequest
     public string? AcknowledgementNote { get; set; }
 }
 
+public class SubmitIfcReleaseRequest
+{
+    public string? RowVersion { get; set; }
+    /// <summary>One person per chosen-approver step, in step order.</summary>
+    public List<int> ApproverUserIds { get; set; } = new();
+}
+
+/// <summary>Body of approve and return; only return needs the reason (checked by the service).</summary>
+public class IfcReleaseDecisionRequest
+{
+    public string? RowVersion { get; set; }
+    [StringLength(1000)]
+    public string? Reason { get; set; }
+}
+
+public class WithdrawIfcReleaseRequest
+{
+    public string? RowVersion { get; set; }
+}
+
 public class IfcReleaseListParams
 {
     public int? DesignProjectId { get; set; }
