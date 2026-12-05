@@ -353,6 +353,7 @@ test("CM portfolio separates source directions and identifies unavailable budget
   );
   await page.goto(`${baseURL}/admin/reports/projects`);
   await page.getByTestId("project-report-trigger-501").click();
+  await page.getByTestId("project-report-tab-cm").click();
   const panel = page.getByTestId("cm-portfolio");
   await expect(panel).toContainText("Current state, not a reporting-period snapshot");
   await expect(panel.getByRole("link", { name: "QS-OWNER-A" })).toHaveAttribute(
