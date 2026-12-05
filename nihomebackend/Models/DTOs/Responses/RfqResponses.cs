@@ -16,7 +16,7 @@ public sealed record RfqDetailResponse(RfqListItemResponse Header, string Curren
     IReadOnlyList<RfqMaterialRequestOptionResponse>? MaterialRequests = null,
     bool TenderBoq = false, RfqFewQuotesReason? FewQuotesReasonType = null,
     string? FewQuotesExplanation = null, IReadOnlyList<RfqFileResponse>? AwardEvidence = null,
-    int MinimumQuotedVendors = 3);
+    int MinimumQuotedVendors = NihomeBackend.Services.RfqService.MinimumQuotedVendors, int QuotedVendorCount = 0);
 
 public sealed record RfqLineResponse(int Id, int ProjectBoqLineId, string ItemCode, string Description,
     string Unit, decimal Quantity, decimal BudgetUnitPrice, decimal? LowestUnitPrice);

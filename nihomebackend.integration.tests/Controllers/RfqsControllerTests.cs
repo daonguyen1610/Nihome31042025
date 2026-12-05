@@ -936,8 +936,19 @@ public sealed class RfqsControllerTests(NihomeWebApplicationFactory factory) : I
             JsonDocument.Parse(await rejected.Content.ReadAsStringAsync()).RootElement.GetProperty("code").GetString()
                 .Should().Be("RFQ_FEW_QUOTES_JUSTIFICATION_REQUIRED");
         }
-        (await SendAsync(fixture.ProjectId, path, Award(r => r.FewQuotesDocumentIds = [foreignDocumentId])))
-            .StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        var deletedDocumentId = await AddDocumentAsync(fixture.ProjectId);
+        await WithDbAsync(async db =>
+        {
+            (await db.ProjectDocuments.FindAsync(deletedDocumentId))!.DeletedAt = DateTime.UtcNow;
+            await db.SaveChangesAsync();
+        });
+        foreach (var unusable in new[] { foreignDocumentId, deletedDocumentId })
+        {
+            var invalid = await SendAsync(fixture.ProjectId, path, Award(r => r.FewQuotesDocumentIds = [unusable]));
+            invalid.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+            JsonDocument.Parse(await invalid.Content.ReadAsStringAsync()).RootElement.GetProperty("code").GetString()
+                .Should().Be("RFQ_DOCUMENTS_INVALID");
+        }
         var unchanged = await ReadAsync(detail);
         unchanged.Header.RowVersion.Should().Be(detail.Header.RowVersion);
         unchanged.FewQuotesReasonType.Should().BeNull();
@@ -990,6 +1001,65 @@ public sealed class RfqsControllerTests(NihomeWebApplicationFactory factory) : I
         var error = JsonDocument.Parse(await rejected.Content.ReadAsStringAsync()).RootElement;
         error.GetProperty("code").GetString().Should().Be("RFQ_FEW_QUOTES_JUSTIFICATION_REQUIRED");
         error.GetProperty("params").GetProperty("count").GetInt32().Should().Be(2);
+    }
+
+    [Theory]
+    [InlineData("withdrawn")]
+    [InlineData("inactive-supplier")]
+    public async Task WithdrawnQuotationOrInactiveSupplier_DoesNotCountTowardTheThreeSuppliers(string change)
+    {
+        var fixture = await SeedAsync();
+        var materialRequestLineIds = await CreateApprovedMaterialRequestLinesAsync(fixture);
+        var (detail, thirdVendorId, winningBidId) = await IssueWithThreeVendorsAsync(fixture);
+        var thirdBidId = detail.Bids.Single(x => x.VendorId == thirdVendorId).Id;
+        await WithDbAsync(async db =>
+        {
+            if (change == "withdrawn") (await db.RfqBids.FindAsync(thirdBidId))!.WithdrawnAt = DateTime.UtcNow;
+            else (await db.Vendors.FindAsync(thirdVendorId))!.IsActive = false;
+            await db.SaveChangesAsync();
+        });
+        await LoginAsync("BGD");
+        var rejected = await SendAsync(fixture.ProjectId, $"/{detail.Header.Id}/award-batch",
+            BatchAward(detail, winningBidId, materialRequestLineIds, "Lowest evaluated price"));
+        rejected.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        var error = JsonDocument.Parse(await rejected.Content.ReadAsStringAsync()).RootElement;
+        error.GetProperty("code").GetString().Should().Be("RFQ_FEW_QUOTES_JUSTIFICATION_REQUIRED");
+        error.GetProperty("params").GetProperty("count").GetInt32().Should().Be(2);
+    }
+
+    [Fact]
+    public async Task AwardEvidence_IsNeverListedOrDownloadableOnTheSupplierPortal()
+    {
+        var fixture = await SeedAsync();
+        var packageFileId = await AddDocumentAsync(fixture.ProjectId);
+        var evidenceId = await AddDocumentAsync(fixture.ProjectId);
+        await LoginAsync("PROCUREMENT");
+        var draft = await CreateAsync(fixture);
+        var detail = await DetailAsync(await SendAsync(fixture.ProjectId, $"/{draft.Header.Id}/documents",
+            new RfqAttachDocumentRequest { DocumentId = packageFileId, RowVersion = draft.Header.RowVersion }));
+        detail = await TransitionAsync(detail, "issue");
+        const string token = "rfq-portal-evidence-token";
+        await WithDbAsync(async db =>
+        {
+            var invitation = await db.RfqInvitations.SingleAsync(x => x.RfqId == detail.Header.Id && x.VendorId == fixture.OtherVendorId);
+            invitation.PortalTokenHash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(token)));
+            invitation.PortalTokenExpiresAt = DateTime.UtcNow.AddDays(2);
+            var evidence = await db.ProjectDocuments.FindAsync(evidenceId);
+            evidence!.OriginalFileName = "capability-certificate.pdf";
+            evidence.SourceEntityType = "Rfq";
+            evidence.SourceRecordId = detail.Header.Id;
+            evidence.SourceSlot = RfqService.AwardEvidenceSlot;
+            db.RfqDocuments.Add(new RfqDocument { RfqId = detail.Header.Id, ProjectDocumentId = evidenceId });
+            await db.SaveChangesAsync();
+        });
+        Client.DefaultRequestHeaders.Authorization = null;
+        using var list = new HttpRequestMessage(HttpMethod.Get, "/api/vendor-rfqs");
+        list.Headers.Add("X-RFQ-Portal-Token", token);
+        var listed = await (await Client.SendAsync(list)).Content.ReadAsStringAsync();
+        listed.Should().Contain("supplier-quotation.pdf").And.NotContain("capability-certificate.pdf");
+        using var download = new HttpRequestMessage(HttpMethod.Get, $"/api/vendor-rfqs/documents/{evidenceId}/download");
+        download.Headers.Add("X-RFQ-Portal-Token", token);
+        (await Client.SendAsync(download)).StatusCode.Should().Be(HttpStatusCode.NotFound);
     }
 
     private async Task<RfqDetailResponse> LoginCreateIssueBidEvaluateAsync(Fixture fixture)

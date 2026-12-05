@@ -157,6 +157,8 @@ export interface RfqDetail {
   tenderBoq?: boolean;
   /** Fewer quoting suppliers than this needs a reason and evidence at award (M-11). */
   minimumQuotedVendors: number;
+  /** Suppliers counted by the server toward that minimum, so the form never recounts. */
+  quotedVendorCount: number;
   fewQuotesReasonType: RfqFewQuotesReason | null;
   fewQuotesExplanation: string | null;
   awardEvidence: RfqFile[];

@@ -18,7 +18,7 @@ Khi số nhà cung cấp tính được dưới 3 mà thiếu loại lý do, gi�
 }
 ```
 
-RFQ không đổi và không có sự kiện nào được ghi. Tài liệu không hợp lệ (dự án khác, đã xóa, đã gắn RFQ khác) trả `400` với thông báo hiện có của `ValidateDocumentsAsync`.
+RFQ không đổi và không có sự kiện nào được ghi. Tài liệu không hợp lệ (dự án khác, đã xóa, đã gắn RFQ khác, trùng nhau hoặc quá 20) trả `400` với mã `RFQ_DOCUMENTS_INVALID`.
 
 Từ 3 nhà cung cấp trở lên, ba trường mới bị bỏ qua.
 
@@ -29,9 +29,11 @@ Từ 3 nhà cung cấp trở lên, ba trường mới bị bỏ qua.
 - `fewQuotesReasonType`: chuỗi hoặc null.
 - `fewQuotesExplanation`: chuỗi hoặc null.
 - `awardEvidence`: danh sách `{ id, name }` tài liệu giải trình.
+- `minimumQuotedVendors`: số nhà cung cấp tối thiểu (3).
+- `quotedVendorCount`: số nhà cung cấp server đã đếm cho ngưỡng đó, để màn hình không tự đếm lại.
 
-Danh sách `documents` hiện có không chứa tài liệu giải trình. `events` có thêm hành động `few-quotes-justified`.
+Danh sách `documents` hiện có không chứa tài liệu giải trình. `events` có thêm hành động `few-quotes-exclusive-supplier` hoặc `few-quotes-other`.
 
 ## Cổng nhà cung cấp
 
-Không đổi hợp đồng. Cổng chỉ phục vụ RFQ `Issued`, nên không bao giờ trả tài liệu giải trình (gắn lúc trao thầu).
+Không đổi hợp đồng. Cổng không liệt kê và không cho tải tài liệu có `SourceSlot = award-evidence`, kể cả khi cổng còn mở.

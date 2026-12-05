@@ -537,10 +537,12 @@ function RfqDocumentPicker({
   selected: number[];
   onSelect: (ids: number[]) => void;
   busy: boolean;
-  onUpload: (files: File[]) => Promise<File[]>;
+  /** Left out for users who may pick documents but not upload them. */
+  onUpload?: (files: File[]) => Promise<File[]>;
 }) {
   const uiError = useUiError();
   const { t } = useI18n();
+  const upload = onUpload;
   const uploadLimitMb = useUploadLimit("rfqs");
   const [uploadFiles, setUploadFiles] = useState<File[]>([]);
   const [uploadError, setUploadError] = useState("");
@@ -563,49 +565,53 @@ function RfqDocumentPicker({
           {file.name}
         </label>
       ))}
-      <div className="grid min-w-0 gap-1.5">
-        <Label htmlFor={id}>{t("rfq.upload")}</Label>
-        <MultiFilePicker
-          id={id}
-          maxSizeMb={uploadLimitMb}
-          files={uploadFiles}
-          disabled={busy}
-          onChange={(files) => {
-            const added = files.filter((file) => !uploadFiles.includes(file));
-            setUploadFiles(files);
-            setUploadError("");
-            if (added.length === 0) return;
-            void onUpload(added).then(
-              (failed) =>
-                setUploadFiles((current) =>
-                  current.filter((file) => !added.includes(file) || failed.includes(file)),
-                ),
-              (error) => setUploadError(uiError(error)),
-            );
-          }}
-          testId={id}
-        />
-        {uploadError && (
-          <p role="alert" className="text-sm text-destructive">
-            {uploadError}
-          </p>
-        )}
-        {uploadFiles.length > 0 && !busy && (
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => {
-              setUploadError("");
-              void onUpload(uploadFiles).then(setUploadFiles, (error) =>
-                setUploadError(uiError(error)),
-              );
-            }}
-          >
-            {t("common.retry")}
-          </Button>
-        )}
-      </div>
-      <p className="mt-2 text-xs text-muted-foreground">{t("rfq.uploadHelp")}</p>
+      {upload && (
+        <>
+          <div className="grid min-w-0 gap-1.5">
+            <Label htmlFor={id}>{t("rfq.upload")}</Label>
+            <MultiFilePicker
+              id={id}
+              maxSizeMb={uploadLimitMb}
+              files={uploadFiles}
+              disabled={busy}
+              onChange={(files) => {
+                const added = files.filter((file) => !uploadFiles.includes(file));
+                setUploadFiles(files);
+                setUploadError("");
+                if (added.length === 0) return;
+                void upload(added).then(
+                  (failed) =>
+                    setUploadFiles((current) =>
+                      current.filter((file) => !added.includes(file) || failed.includes(file)),
+                    ),
+                  (error) => setUploadError(uiError(error)),
+                );
+              }}
+              testId={id}
+            />
+            {uploadError && (
+              <p role="alert" className="text-sm text-destructive">
+                {uploadError}
+              </p>
+            )}
+            {uploadFiles.length > 0 && !busy && (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => {
+                  setUploadError("");
+                  void upload(uploadFiles).then(setUploadFiles, (error) =>
+                    setUploadError(uiError(error)),
+                  );
+                }}
+              >
+                {t("common.retry")}
+              </Button>
+            )}
+          </div>
+          <p className="mt-2 text-xs text-muted-foreground">{t("rfq.uploadHelp")}</p>
+        </>
+      )}
     </fieldset>
   );
 }
@@ -804,7 +810,7 @@ export function RfqBatchAwardForm({
   references: RfqReferences;
   busy: boolean;
   onSave: (draft: RfqBatchAwardDraft) => void;
-  onUpload: (files: File[]) => Promise<File[]>;
+  onUpload?: (files: File[]) => Promise<File[]>;
 }) {
   const { t } = useI18n();
   const [nextKey, setNextKey] = useState(detail.lines.length + 1);
@@ -853,18 +859,7 @@ export function RfqBatchAwardForm({
     ]);
     setNextKey((value) => value + 1);
   };
-  // Same count as the server: one supplier per current, unwithdrawn, unexpired quotation.
-  const quotedVendors = new Set(
-    detail.bids
-      .filter(
-        (bid) =>
-          bid.isCurrent &&
-          !bid.withdrawnAt &&
-          Date.parse(bid.validUntil) >= Date.now() &&
-          detail.vendors.some((vendor) => vendor.id === bid.vendorId && vendor.isActive),
-      )
-      .map((bid) => bid.vendorId),
-  ).size;
+  const quotedVendors = detail.quotedVendorCount;
   const needsFewQuotes = quotedVendors < detail.minimumQuotedVendors;
   const needsOverride = rows.some((row) => {
     const selected = detail.bids
@@ -1160,7 +1155,7 @@ export function RfqBatchAwardForm({
           <p className="text-xs text-muted-foreground">
             {references.documents.length > 0
               ? t("rfq.fewQuotes.documentsGuide")
-              : t("rfq.fewQuotes.noDocuments")}
+              : t(onUpload ? "rfq.fewQuotes.noDocuments" : "rfq.fewQuotes.noDocumentsNoUpload")}
           </p>
           <RfqDocumentPicker
             id="rfq-award-files"

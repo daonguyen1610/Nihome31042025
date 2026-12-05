@@ -1187,7 +1187,7 @@ function RfqWorkspace({
               references={references}
               busy={busy}
               onSave={(draft) => void mutate(() => rfqApi.batchAward(projectId, rfqId, draft))}
-              onUpload={upload}
+              onUpload={canManage ? upload : undefined}
             />
           ) : (
             dialog && (

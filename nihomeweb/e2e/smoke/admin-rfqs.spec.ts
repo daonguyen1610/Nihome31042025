@@ -46,6 +46,8 @@ test("Procurement can create an RFQ through the browser", async ({
   await expect(dialog).not.toBeVisible();
   await expect(page.getByRole("heading", { name: title, exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Issue RFQ", exact: true })).toBeVisible();
+  // One supplier is invited, below the minimum of three: warn before issuing.
+  await expect(page.getByTestId("rfq-few-invited-warning")).toBeVisible();
   await expect(
     page.getByRole("button", { name: "Award and create draft contract", exact: true }),
   ).toHaveCount(0);

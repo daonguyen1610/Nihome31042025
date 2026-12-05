@@ -164,6 +164,7 @@ test("authorized users score bids and submit a split award plan", async ({
     scoring: { priceWeight: 50, leadTimeWeight: 20, vendorRatingWeight: 20, commercialWeight: 10 },
     awards: [],
     minimumQuotedVendors: 3,
+    quotedVendorCount: 2,
     fewQuotesReasonType: null,
     fewQuotesExplanation: null,
     awardEvidence: [],
