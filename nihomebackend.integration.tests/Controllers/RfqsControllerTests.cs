@@ -1028,6 +1028,30 @@ public sealed class RfqsControllerTests(NihomeWebApplicationFactory factory) : I
     }
 
     [Fact]
+    public async Task FewQuotesReason_AndOverrideReason_AreRecordedSeparately()
+    {
+        var fixture = await SeedAsync();
+        var materialRequestLineIds = await CreateApprovedMaterialRequestLinesAsync(fixture);
+        var (detail, thirdVendorId, _) = await IssueWithThreeVendorsAsync(fixture);
+        var thirdBidId = detail.Bids.Single(x => x.VendorId == thirdVendorId).Id;
+        await WithDbAsync(async db => { (await db.RfqBids.FindAsync(thirdBidId))!.WithdrawnAt = DateTime.UtcNow; await db.SaveChangesAsync(); });
+        var lowerScoreBidId = detail.Bids.Single(x => x.VendorId == fixture.OtherVendorId).Id;
+        detail = await DetailAsync(await SendAsync(fixture.ProjectId, $"/{detail.Header.Id}/bids/evaluate",
+            new RfqBidEvaluationRequest { BidId = lowerScoreBidId, CommercialScore = 40m, Note = "Lower commercial score.", RowVersion = (await ReadAsync(detail)).Header.RowVersion }));
+        var award = BatchAward(detail, lowerScoreBidId, materialRequestLineIds, "Delivery date");
+        award.OverrideReason = "Faster delivery outweighs the score.";
+        award.FewQuotesReasonType = RfqFewQuotesReason.Other;
+        award.FewQuotesExplanation = "Two suppliers could deliver in time.";
+        award.FewQuotesDocumentIds = [await AddDocumentAsync(fixture.ProjectId)];
+        await LoginAsync("BGD");
+        var awarded = await DetailAsync(await SendAsync(fixture.ProjectId, $"/{detail.Header.Id}/award-batch", award));
+        awarded.Header.Status.Should().Be(RfqStatus.Awarded);
+        awarded.FewQuotesReasonType.Should().Be(RfqFewQuotesReason.Other);
+        awarded.Events.Should().Contain(x => x.Action == "batch-awarded" && x.Reason!.Contains("Faster delivery outweighs the score."));
+        awarded.Events.Should().Contain(x => x.Action == "few-quotes-other" && x.Reason == "Two suppliers could deliver in time.");
+    }
+
+    [Fact]
     public async Task AwardEvidence_IsNeverListedOrDownloadableOnTheSupplierPortal()
     {
         var fixture = await SeedAsync();
