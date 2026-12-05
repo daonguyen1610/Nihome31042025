@@ -31,7 +31,7 @@ public static class PendingApprovalFixture
     {
         var holderPhone = TestDataSeeder.BusinessRolePhonesByCode[roleReference];
         var holder = await db.Users.AsNoTracking().SingleAsync(user => user.PhoneNumber == holderPhone);
-        var phone ="08" + Random.Shared.Next(10_000_000, 99_999_999).ToString(System.Globalization.CultureInfo.InvariantCulture);
+        var phone = "08" + Random.Shared.Next(10_000_000, 99_999_999).ToString(System.Globalization.CultureInfo.InvariantCulture);
         var user = new ApplicationUser
         {
             PhoneNumber = phone,

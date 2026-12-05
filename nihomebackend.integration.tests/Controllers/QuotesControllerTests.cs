@@ -878,14 +878,14 @@ public class QuotesControllerTests : IntegrationTestBase
         log.Note.Should().Be(reason);
         log.ByUserId.Should().Be(returner);
 
-        // The person who sent it is told in the app, once, with the reason and a link to the quote.
+        // The person who sent it is told in the app, once, with a link to the quote. This test database
+        // seeds no translations, so the rendered reason is proven in QuoteServiceTests.
         var notices = await WithDbAsync(db => db.Notifications.AsNoTracking()
             .Where(n => n.TemplateCode == "quote.returned" && n.RefEntityId == quoteId).ToListAsync());
         var notice = notices.Should().ContainSingle().Subject;
         notice.UserId.Should().Be(sale);
         notice.RefEntityType.Should().Be("Quote");
         notice.LinkUrl.Should().Be($"/admin/quotes/{quoteId}");
-        notice.Body.Should().Contain(reason);
         (await WithDbAsync(db => db.QuoteApprovalEmails.AnyAsync(e => e.QuoteId == quoteId && e.Kind == "Decision")))
             .Should().BeTrue("the decision email still goes out");
     }
