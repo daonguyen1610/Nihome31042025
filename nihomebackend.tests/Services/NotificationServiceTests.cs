@@ -279,6 +279,24 @@ public class NotificationServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task NotifyFromTemplateAsync_TextLongerThanTheColumns_IsShortened()
+    {
+        var user = await SeedUserAsync(UserRole.USER);
+        await SeedTemplateAsync("lead.assigned");
+        SeedTranslation("notification.lead.assigned.title", "vi", "{{reason}}");
+        SeedTranslation("notification.lead.assigned.body", "vi", "Lý do: {{reason}}");
+        await _db.SaveChangesAsync();
+
+        await _sut.NotifyFromTemplateAsync(user.Id, "lead.assigned",
+            new Dictionary<string, string> { ["reason"] = new string('a', 2000) });
+
+        var row = _db.Notifications.Single();
+        Assert.Equal(200, row.Title.Length);
+        Assert.Equal(1000, row.Body!.Length);
+        Assert.EndsWith("…", row.Body);
+    }
+
+    [Fact]
     public async Task NotifyFromTemplateAsync_EmailChannel_DoesNotCreateInAppRow_ButSendsEmail()
     {
         var email = new CapturingEmailService();

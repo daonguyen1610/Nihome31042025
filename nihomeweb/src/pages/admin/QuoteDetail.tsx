@@ -2106,7 +2106,7 @@ const AdminQuoteDetail = () => {
             />
           )}
           {workflow === "rejectInternal" && !workflowNote.trim() && (
-            <p role="alert" className="text-xs text-destructive">
+            <p className="text-xs text-muted-foreground">
               {t("quotes.error.returnReasonRequired")}
             </p>
           )}

@@ -15,6 +15,8 @@ public class NotificationService(
 {
     private const int MaxPageSize = 100;
     private const int MaxModuleLength = 80;
+    private const int MaxTitleLength = 200;
+    private const int MaxBodyLength = 1000;
     private const string LabelPrefix = "i18n:";
 
     /// <summary>
@@ -124,8 +126,9 @@ public class NotificationService(
                 TemplateCode = template.Code,
                 RefEntityType = refEntityType,
                 RefEntityId = refEntityId,
-                Title = rendered.Title,
-                Body = rendered.Body,
+                // Variables such as a return reason are longer than the columns; the record keeps the full text.
+                Title = Fit(rendered.Title, MaxTitleLength),
+                Body = rendered.Body is null ? null : Fit(rendered.Body, MaxBodyLength),
                 LinkUrl = string.IsNullOrWhiteSpace(linkUrl) ? null : linkUrl.Trim(),
             };
             db.Notifications.Add(row);
@@ -285,6 +288,13 @@ public class NotificationService(
     }
 
     // ---------------- helpers ----------------
+
+    private static string Fit(string text, int max)
+    {
+        if (text.Length <= max) return text;
+        var cut = char.IsHighSurrogate(text[max - 2]) ? max - 2 : max - 1;
+        return text[..cut] + "…";
+    }
 
     private async Task<RenderedTemplate> RenderAsync(
         NotificationTemplate template,

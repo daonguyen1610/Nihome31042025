@@ -255,12 +255,21 @@ public class WorkflowConfigService(AppDbContext db, ILogger<WorkflowConfigServic
                     : await db.Roles.AsNoTracking().Where(item => item.Code == repeatedRole.RoleCode)
                         .Select(item => new { item.Name, item.LabelKey }).FirstAsync(ct);
                 var name = await SourceLabels.VietnameseAsync(db, role.LabelKey, role.Name, ct);
+                var department = repeatedRole.IsAnyRole
+                    ? await db.RoleGroups.AsNoTracking().Where(group => group.Code == repeatedRole.DepartmentCode)
+                        .Select(group => group.LabelKey).FirstOrDefaultAsync(ct)
+                    : null;
                 if (repeatedRole.IsAnyRole)
-                    name += " · " + repeatedRole.DepartmentCode;
+                    name += " · " + await SourceLabels.VietnameseAsync(db, department, repeatedRole.DepartmentCode!, ct);
                 throw new WorkflowConfigValidationException(
                     $"Vai trò {name} có bước \"mọi người đều phải duyệt\" nên không lặp lại ở bước khác: mỗi người chỉ duyệt một bước. Gộp các bước của vai trò này làm một.",
                     "QUOTE_WORKFLOW_EVERYONE_ROLE_REPEATED",
-                    new Dictionary<string, object> { ["roleLabelKey"] = role.LabelKey ?? "", ["roleName"] = role.Name });
+                    new Dictionary<string, object>
+                    {
+                        ["roleLabelKey"] = role.LabelKey ?? "",
+                        ["roleName"] = role.Name,
+                        ["departmentLabelKey"] = department ?? "",
+                    });
             }
         }
 

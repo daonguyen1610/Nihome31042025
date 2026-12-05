@@ -688,6 +688,35 @@ public class QuotesControllerTests : IntegrationTestBase
         (await WithDbAsync(db => db.QuoteApprovalLogs.AnyAsync(log => log.QuoteId == quoteId &&
             (log.Action == QuoteWorkflowAction.ApproveStep || log.Action == QuoteWorkflowAction.RejectInternal))))
             .Should().BeFalse();
+
+        // The quote is not stuck: it says its approver cannot decide, and can be taken back.
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
+        (await ReadJsonAsync(await Client.GetAsync($"/api/quotes/{quoteId}")))
+            .GetProperty("approvalApproverAvailable").GetBoolean().Should().BeFalse();
+        var withdrawn = await Client.PostAsJsonAsync($"/api/quotes/{quoteId}/withdraw-approval",
+            new { rowVersion = await QuoteRowVersionAsync(quoteId) });
+        withdrawn.StatusCode.Should().Be(HttpStatusCode.OK, await withdrawn.Content.ReadAsStringAsync());
+    }
+
+    [Fact]
+    public async Task QuoteApproval_NextApproverWhoBecomesTheOwner_IsNotHandedTheQuote()
+    {
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALE"));
+        var quoteId = await CreateQuoteAsync();
+        (await SubmitWithApprovalAsync(quoteId)).StatusCode.Should().Be(HttpStatusCode.OK);
+        var board = await UserIdAsync("BGD");
+        await WithDbAsync(async db =>
+        {
+            (await db.Quotes.SingleAsync(q => q.Id == quoteId)).OwnerUserId = board;
+            return await db.SaveChangesAsync();
+        });
+
+        var response = await DecideAsAsync("DEPT_HEAD:CRM", quoteId, "approve");
+
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await ReadJsonAsync(response)).GetProperty("code").GetString().Should().Be("QUOTE_NEXT_APPROVER_UNAVAILABLE");
+        (await WithDbAsync(db => db.Quotes.AsNoTracking().SingleAsync(q => q.Id == quoteId)))
+            .ApprovalStepIndex.Should().Be(0);
     }
 
     // ---- The quote approval chain follows Cấu hình → Luồng duyệt (quotes / approve) ----

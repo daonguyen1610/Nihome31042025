@@ -594,11 +594,13 @@ public class QuoteService(
         if (index + 1 < steps.Count)
         {
             var next = steps[index + 1];
+            var authors = await QuoteAuthorsAsync(id, ct);
             // The next person was fixed when the quote was sent; hand over only if they can
             // still approve, or the quote would wait on someone who cannot decide it.
-            if ((await approvalEmails.CanDecideAsync([(next.ApproverUserId, next.RoleCode)], ct)).Count == 0)
+            if (!MayStillDecide(next.ApproverUserId, authors) ||
+                (await approvalEmails.CanDecideAsync([(next.ApproverUserId, next.RoleCode)], ct)).Count == 0)
                 throw new QuoteOperationException(
-                    $"Không chuyển được báo giá sang bước {index + 2}/{steps.Count}: {next.ApproverName} không còn đủ điều kiện duyệt (tài khoản ngừng hoạt động, đổi vai trò hoặc mất quyền xem, duyệt báo giá). Hãy Từ chối duyệt để Kinh doanh gửi lại với người duyệt khác, hoặc nhờ quản trị khôi phục tài khoản, quyền của người này.",
+                    $"Không chuyển được báo giá sang bước {index + 2}/{steps.Count}: {next.ApproverName} không còn đủ điều kiện duyệt (tài khoản ngừng hoạt động, đổi vai trò, mất quyền xem, duyệt báo giá hoặc nay phụ trách báo giá này). Hãy Từ chối duyệt để Kinh doanh gửi lại với người duyệt khác, hoặc nhờ quản trị khôi phục tài khoản, quyền của người này.",
                     "QUOTE_NEXT_APPROVER_UNAVAILABLE",
                     new Dictionary<string, object>
                     {
@@ -717,7 +719,16 @@ public class QuoteService(
         bool canManage, bool canSeeAll, CancellationToken ct = default)
     {
         var waiting = await db.Quotes.AsNoTracking().Where(q => q.Id == id)
-            .Select(q => new { q.Status, q.ApprovalApproverUserId, q.ApprovalStepsJson, q.ApprovalStepIndex, q.RowVersion })
+            .Select(q => new
+            {
+                q.Status,
+                q.ApprovalApproverUserId,
+                q.ApprovalStepsJson,
+                q.ApprovalStepIndex,
+                q.RowVersion,
+                q.SubmittedByUserId,
+                q.OwnerUserId,
+            })
             .SingleOrDefaultAsync(ct);
         if (waiting is null) return null;
         // The version the user saw comes first: a page that is out of date is told to reload
@@ -725,6 +736,7 @@ public class QuoteService(
         CrmConcurrency.EnsureMatches(waiting.RowVersion, req.RowVersion);
         var stillAvailable = waiting.Status == QuoteStatus.PendingApproval &&
             waiting.ApprovalApproverUserId is int approverId &&
+            MayStillDecide(approverId, (waiting.SubmittedByUserId, waiting.OwnerUserId)) &&
             (await approvalEmails.CanDecideAsync([(approverId,
                 QuoteApprovalChain.CurrentRoleCode(waiting.ApprovalStepsJson, waiting.ApprovalStepIndex))], ct)).Count == 1;
         if (!stillAvailable) await QuoteApprovalChain.ClearApproversAsync(db, id, ct);
@@ -807,6 +819,18 @@ public class QuoteService(
                 "Người gửi duyệt và người phụ trách báo giá không tự duyệt, từ chối hay trả lại báo giá của mình. Nhờ người duyệt khác được chọn, hoặc Kinh doanh rút lại để chọn người khác.",
                 "QUOTE_APPROVAL_AUTHOR", new Dictionary<string, object>());
     }
+
+    /// <summary>The sender and the current owner of a quote; the owner can change while it waits.</summary>
+    private async Task<(int? SubmittedBy, int? Owner)> QuoteAuthorsAsync(int id, CancellationToken ct)
+    {
+        var authors = await db.Quotes.AsNoTracking().Where(q => q.Id == id)
+            .Select(q => new { q.SubmittedByUserId, q.OwnerUserId }).SingleOrDefaultAsync(ct);
+        return (authors?.SubmittedByUserId, authors?.OwnerUserId);
+    }
+
+    // A chosen approver who now sent or owns the quote can no longer decide it.
+    private static bool MayStillDecide(int approverId, (int? SubmittedBy, int? Owner) authors) =>
+        ApprovalDecisionRules.QuoteApproverMayDecide(approverId, authors.SubmittedBy, authors.Owner, approverId);
 
     private static void ClearApprovalChain(Quote quote)
     {
@@ -1862,15 +1886,17 @@ public class QuoteService(
             .Select(step => (step.ApproverUserId, step.RoleCode)).ToList();
         if (response.ApprovalApproverUserId is int approverId) open.Add((approverId, currentRole));
         var canDecide = await approvalEmails.CanDecideAsync(open, ct);
+        var authors = await QuoteAuthorsAsync(response.Id, ct);
         response.ApprovalApproverAvailable = response.ApprovalApproverUserId is int current &&
-            canDecide.Contains((current, currentRole));
+            MayStillDecide(current, authors) && canDecide.Contains((current, currentRole));
         for (var index = 0; index < response.ApprovalSteps.Count; index++)
         {
             var step = response.ApprovalSteps[index];
             if (step.State == "Approved") continue;
             response.ApprovalSteps[index] = step with
             {
-                Available = canDecide.Contains((step.ApproverUserId, step.RoleCode)),
+                Available = MayStillDecide(step.ApproverUserId, authors) &&
+                    canDecide.Contains((step.ApproverUserId, step.RoleCode)),
             };
         }
         return response;

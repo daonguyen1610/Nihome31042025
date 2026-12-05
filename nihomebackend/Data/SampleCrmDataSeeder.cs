@@ -720,7 +720,9 @@ public static class SampleCrmDataSeeder
                 snapshotQuoteId = quote.Id;
             }
 
-            WriteApprovalLogs(db, quote, owner.Id, approver.Id, eventAt);
+            var checker = ResolveOtherRoleUser(db,
+                RoleReference.Format(RbacRoleCodes.DepartmentHead, RoleGroupCodes.Crm), owner);
+            WriteApprovalLogs(db, quote, owner.Id, checker.Id, approver.Id, eventAt);
             db.SaveChanges();
         }
 
@@ -793,7 +795,8 @@ public static class SampleCrmDataSeeder
     }
 
     /// <summary>Emits a Create log plus every intermediate transition matching the final status.</summary>
-    private static void WriteApprovalLogs(AppDbContext db, Quote quote, int userId, int approverId, DateTime now)
+    private static void WriteApprovalLogs(AppDbContext db, Quote quote, int userId, int checkerId, int approverId,
+        DateTime now)
     {
         db.QuoteApprovalLogs.Add(new QuoteApprovalLog
         {
@@ -832,6 +835,9 @@ public static class SampleCrmDataSeeder
                 QuoteWorkflowAction.Cancel => (QuoteStatus.Cancelled, quote.ClosedAt ?? stamp.AddMinutes(20)),
                 _ => (progress, stamp),
             };
+            if (action == QuoteWorkflowAction.Approve)
+                AppendLog(db, quote.Id, QuoteWorkflowAction.ApproveStep, progress, progress, checkerId,
+                    at.AddHours(-1), null);
             AppendLog(db, quote.Id, action, progress, to, action == QuoteWorkflowAction.Approve ? approverId : userId, at,
                 action == QuoteWorkflowAction.CustomerReject ? "Khách yêu cầu giảm giá." : null);
             progress = to;
