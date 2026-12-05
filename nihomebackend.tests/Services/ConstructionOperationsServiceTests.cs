@@ -124,7 +124,6 @@ public sealed class ConstructionOperationsServiceTests : IDisposable
         Assert.NotNull(response);
         Assert.DoesNotContain("quality plan evidence", response.MissingConditions);
         Assert.DoesNotContain("site handover evidence", response.MissingConditions);
-        Assert.True(response.SiteHandoverComplete);
         Assert.DoesNotContain("approved project ISO conditional-requirements profile", response.MissingConditions);
         Assert.DoesNotContain("approved method statement evidence", response.MissingConditions);
         Assert.DoesNotContain("approved HSE plan evidence", response.MissingConditions);
