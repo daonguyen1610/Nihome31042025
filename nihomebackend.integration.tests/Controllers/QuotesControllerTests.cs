@@ -1101,7 +1101,8 @@ public class QuotesControllerTests : IntegrationTestBase
         var late = await DecideAsAsync("DEPT_HEAD:CRM", quoteId, "approve");
         late.StatusCode.Should().Be(HttpStatusCode.BadRequest);
         (await ReadJsonAsync(late)).GetProperty("code").GetString().Should().Be("QUOTE_APPROVAL_NOT_PENDING");
-        // The quote is a draft again, so the same edit now goes through.
+        // The quote is a draft again, so the same edit now goes through for its owner.
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALE"));
         (await Client.PutAsJsonAsync($"/api/quotes/{quoteId}", new
         {
             edit.areaSqm,
