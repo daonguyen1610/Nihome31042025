@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { test, expect, TEST_USERS } from "../fixtures/auth";
+import { passGate1 } from "../fixtures/opportunityGate";
 
 // Authentication is the only API setup. Lead creation, conversion, sales-stage
 // handoffs and the terminal lost decision are all made through real screens.
@@ -34,6 +35,10 @@ test("sales follows a new lead through conversion, negotiation and a reasoned lo
   const opportunityUrl = await opportunityLink.getAttribute("href");
   await opportunityLink.click();
   const detail = page.getByRole("dialog");
+  // Cổng 1 is covered by admin-opportunities; this journey starts after it is approved.
+  passGate1(Number(opportunityUrl!.split("/").pop()));
+  await page.reload();
+  await expect(detail).toBeVisible();
   const stages = ["Survey", "Quotation / Tender", "Negotiation"] as const;
   for (const [index, stage] of stages.entries()) {
     const stageButton = detail.getByRole("button", { name: stage, exact: true });

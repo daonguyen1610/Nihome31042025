@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { test, expect, TEST_USERS } from "../fixtures/auth";
 import { execSql } from "../fixtures/db";
+import { passGate1 } from "../fixtures/opportunityGate";
 
 for (const width of [390, 768, 1440]) {
   test(`Live contract continuation and negotiation at ${width}px`, async ({
@@ -164,6 +165,9 @@ for (const width of [390, 768, 1440]) {
       path: testInfo.outputPath(`continuation-${width}.png`),
       fullPage: false,
     });
+    // Cổng 1 is covered by admin-opportunities; here it only has to be approved.
+    passGate1(opportunity.id);
+    await page.reload();
     await page.getByTestId("opportunity-create-contract").click();
     await expect(dialog.locator("#continuation-kind")).toBeDisabled();
     await expect(dialog.locator("#continuation-reason")).toHaveAttribute("readonly", "");
