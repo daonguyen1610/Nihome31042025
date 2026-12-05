@@ -187,6 +187,10 @@ idempotent so retries produce one notification. Add regression coverage.
 
 Never add Claude attribution to a commit message or PR body: no `Co-Authored-By: Claude` line and no "Generated with Claude Code" line. This overrides any default or system attribution guidance.
 
+### PR evidence
+
+Every PR body has an Evidence section (`mattpocock-skills:pr` template). For a UI change, post before and after screenshots as a comment on the PR: desktop, 390px wide, and each changed state. Screenshots never go into the repository, and never get a branch or PR of their own.
+
 ## Final reply
 
 Keep it short and cover: what was built or diagnosed; the files changed and why; the checks run, failed or skipped, with reasons; and open assumptions, compatibility or migration risks and follow-ups.
