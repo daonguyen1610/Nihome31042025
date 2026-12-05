@@ -1032,7 +1032,7 @@ const AdminOpportunities = () => {
                       <li
                         key={o.id}
                         data-testid={`opportunity-card-${o.id}`}
-                        className="cursor-pointer rounded-lg border bg-card p-3 shadow-sm hover:bg-muted/30"
+                        className="cursor-pointer rounded-lg border bg-card p-3 hover:bg-muted/30"
                         {...rowAction(() => void openDetail(o.id))}
                       >
                         <header className="flex items-start gap-2">

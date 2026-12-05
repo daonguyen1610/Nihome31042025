@@ -355,7 +355,7 @@ const MaterialAlertsWorkspace = ({
           <div className="hidden overflow-x-auto border-y xl:block">
             <table className="w-full min-w-[980px] text-sm">
               <thead>
-                <tr className="border-b text-left text-xs uppercase text-muted-foreground">
+                <tr className="border-b text-left text-xs text-muted-foreground">
                   <th className="px-3 py-3 font-medium">{t("procurement.field.code")}</th>
                   <th className="px-3 py-3 font-medium">{t("procurement.alerts.risk")}</th>
                   <th className="px-3 py-3 font-medium">{t("procurement.field.itemCode")}</th>
@@ -418,9 +418,7 @@ const MaterialAlertsWorkspace = ({
               <article className="rounded-md border p-4" key={row.id}>
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
-                    <p className="text-xs font-medium uppercase text-muted-foreground">
-                      {row.code}
-                    </p>
+                    <p className="text-xs font-medium text-muted-foreground">{row.code}</p>
                     <h3 className="mt-1 break-words font-semibold">
                       {row.itemCode} · {row.description}
                     </h3>

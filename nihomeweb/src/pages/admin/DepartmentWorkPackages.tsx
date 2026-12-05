@@ -1486,7 +1486,7 @@ const DepartmentWorkPackages = () => {
                     className={cn(
                       "flex items-center justify-center whitespace-nowrap rounded-md px-1.5 py-2 text-center text-xs font-medium transition-colors sm:px-3 sm:py-1.5 sm:text-sm",
                       active
-                        ? "bg-background text-foreground shadow-sm"
+                        ? "bg-background text-foreground"
                         : "text-muted-foreground hover:text-foreground",
                     )}
                   >

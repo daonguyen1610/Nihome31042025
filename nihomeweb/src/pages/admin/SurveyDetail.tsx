@@ -312,7 +312,7 @@ const AdminSurveyDetail = () => {
         ) : (
           <>
             {/* Header */}
-            <div className="rounded-lg border border-border bg-card p-4 shadow-sm">
+            <div className="rounded-lg border border-border bg-card p-4">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
@@ -393,20 +393,18 @@ const AdminSurveyDetail = () => {
               </TabsList>
 
               <TabsContent value="info" className="mt-3">
-                <div className="rounded-lg border border-border bg-card p-4 shadow-sm">
+                <div className="rounded-lg border border-border bg-card p-4">
                   <dl className="grid gap-3 sm:grid-cols-2">
                     {infoRows.map(([label, value]) => (
                       <div key={label}>
-                        <dt className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                          {label}
-                        </dt>
+                        <dt className="text-xs font-medium text-muted-foreground">{label}</dt>
                         <dd className="mt-0.5 break-words text-sm text-foreground">{value}</dd>
                       </div>
                     ))}
                   </dl>
                   {survey.note ? (
                     <div className="mt-4 border-t border-border pt-3">
-                      <div className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                      <div className="text-xs font-medium text-muted-foreground">
                         {t("surveys.field.note")}
                       </div>
                       <p className="mt-1 whitespace-pre-wrap break-words text-sm text-foreground">
@@ -436,7 +434,7 @@ const AdminSurveyDetail = () => {
               </TabsContent>
 
               <TabsContent value="timeline" className="mt-3">
-                <div className="rounded-lg border border-border bg-card p-4 shadow-sm">
+                <div className="rounded-lg border border-border bg-card p-4">
                   {timelineLoading ? (
                     <div className="flex items-center gap-2 text-sm text-muted-foreground">
                       <Loader2 className="h-4 w-4 animate-spin" />

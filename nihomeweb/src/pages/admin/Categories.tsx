@@ -456,7 +456,7 @@ const Categories = () => {
               </li>
             ) : (
               filtered.map((item) => (
-                <li key={item.id} className="rounded-lg border bg-card p-3 shadow-sm">
+                <li key={item.id} className="rounded-lg border bg-card p-3">
                   <div className="flex items-start justify-between gap-2">
                     <div className="flex min-w-0 items-start gap-2">
                       <Checkbox
@@ -506,7 +506,7 @@ const Categories = () => {
           {/* Desktop table (lg+) */}
           <div className="hidden overflow-x-auto rounded-lg border lg:block">
             <table className="min-w-[700px] w-full divide-y text-sm">
-              <thead className="bg-muted/50 text-xs uppercase tracking-wide text-muted-foreground">
+              <thead className="bg-muted/50 text-xs text-muted-foreground">
                 <tr>
                   <th className="w-10 px-3 py-3 text-left">
                     <Checkbox

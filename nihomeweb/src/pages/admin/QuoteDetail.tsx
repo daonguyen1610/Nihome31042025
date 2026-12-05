@@ -1295,17 +1295,13 @@ const AdminQuoteDetail = () => {
           to the side panel on narrow screens. */}
       <dl className="mb-4 grid grid-cols-2 gap-2 rounded-lg border bg-card p-3 text-sm sm:grid-cols-4">
         <div className="min-w-0">
-          <dt className="text-xs uppercase tracking-wide text-muted-foreground">
-            {t("quotes.field.grandTotal")}
-          </dt>
+          <dt className="text-xs text-muted-foreground">{t("quotes.field.grandTotal")}</dt>
           <dd className="truncate text-base font-semibold">
             {formatMoney(quote.grandTotal, quote.currency)}
           </dd>
         </div>
         <div className="min-w-0">
-          <dt className="text-xs uppercase tracking-wide text-muted-foreground">
-            {t("quotes.field.validUntil")}
-          </dt>
+          <dt className="text-xs text-muted-foreground">{t("quotes.field.validUntil")}</dt>
           <dd className="flex items-center gap-1 truncate">
             <Calendar className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
             <span className="truncate">{formatDate(quote.validUntil)}</span>
@@ -1320,18 +1316,14 @@ const AdminQuoteDetail = () => {
           </dd>
         </div>
         <div className="min-w-0">
-          <dt className="text-xs uppercase tracking-wide text-muted-foreground">
-            {t("quotes.field.owner")}
-          </dt>
+          <dt className="text-xs text-muted-foreground">{t("quotes.field.owner")}</dt>
           <dd className="flex items-center gap-1 truncate">
             <User className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
             <span className="truncate">{quote.ownerName ?? "—"}</span>
           </dd>
         </div>
         <div className="min-w-0">
-          <dt className="text-xs uppercase tracking-wide text-muted-foreground">
-            {t("quotes.field.method")}
-          </dt>
+          <dt className="text-xs text-muted-foreground">{t("quotes.field.method")}</dt>
           <dd className="truncate">
             {awaitingInputPrice
               ? t("quotes.method.notSelected")
@@ -2261,7 +2253,7 @@ function workflowIcon(k: WorkflowKind) {
 const formatMargin = (percent: number) =>
   `${formatNumber(percent, null, { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`;
 
-const FORM_FIELD_LABEL = "text-xs uppercase tracking-wide text-muted-foreground";
+const FORM_FIELD_LABEL = "text-xs text-muted-foreground";
 
 const FormField = ({ label, children }: { label: string; children: React.ReactNode }) => (
   <FieldScope>
@@ -2280,49 +2272,35 @@ const QuoteVersionDetails = ({
   <div className="space-y-4">
     <dl className="grid grid-cols-2 gap-3 rounded-lg border bg-muted/20 p-4 text-sm sm:grid-cols-4">
       <div>
-        <dt className="text-xs uppercase tracking-wide text-muted-foreground">
-          {t("quotes.field.method")}
-        </dt>
+        <dt className="text-xs text-muted-foreground">{t("quotes.field.method")}</dt>
         <dd className="font-medium">{t(`quotes.method.${version.method}`)}</dd>
       </div>
       <div>
-        <dt className="text-xs uppercase tracking-wide text-muted-foreground">
-          {t("quotes.field.subtotal")}
-        </dt>
+        <dt className="text-xs text-muted-foreground">{t("quotes.field.subtotal")}</dt>
         <dd className="font-medium">{formatMoney(version.subtotal, version.currency)}</dd>
       </div>
       <div>
-        <dt className="text-xs uppercase tracking-wide text-muted-foreground">
-          {t("quotes.field.discountPercent")}
-        </dt>
+        <dt className="text-xs text-muted-foreground">{t("quotes.field.discountPercent")}</dt>
         <dd className="font-medium">{version.discountPercent}%</dd>
       </div>
       <div>
-        <dt className="text-xs uppercase tracking-wide text-muted-foreground">
-          {t("quotes.field.vatPercent")}
-        </dt>
+        <dt className="text-xs text-muted-foreground">{t("quotes.field.vatPercent")}</dt>
         <dd className="font-medium">{version.vatPercent}%</dd>
       </div>
       <div>
-        <dt className="text-xs uppercase tracking-wide text-muted-foreground">
-          {t("quotes.field.type")}
-        </dt>
+        <dt className="text-xs text-muted-foreground">{t("quotes.field.type")}</dt>
         <dd className="font-medium">
           {version.type ? t(`contracts.type.${version.type}`) : t("quotes.type.notSet")}
         </dd>
       </div>
       <div>
-        <dt className="text-xs uppercase tracking-wide text-muted-foreground">
-          {t("quotes.field.expectedCost")}
-        </dt>
+        <dt className="text-xs text-muted-foreground">{t("quotes.field.expectedCost")}</dt>
         <dd className="font-medium">
           {version.expectedCost == null ? "—" : formatMoney(version.expectedCost, version.currency)}
         </dd>
       </div>
       <div>
-        <dt className="text-xs uppercase tracking-wide text-muted-foreground">
-          {t("quotes.field.expectedMargin")}
-        </dt>
+        <dt className="text-xs text-muted-foreground">{t("quotes.field.expectedMargin")}</dt>
         <dd className="font-medium">
           {version.expectedMarginPercent == null
             ? t("quotes.margin.none")
@@ -2334,15 +2312,11 @@ const QuoteVersionDetails = ({
     {version.method === "UnitCost" ? (
       <div className="grid gap-3 rounded-lg border bg-card p-4 sm:grid-cols-2">
         <div>
-          <div className="text-xs uppercase tracking-wide text-muted-foreground">
-            {t("quotes.field.areaSqm")}
-          </div>
+          <div className="text-xs text-muted-foreground">{t("quotes.field.areaSqm")}</div>
           <div className="font-medium">{version.areaSqm ?? "—"}</div>
         </div>
         <div>
-          <div className="text-xs uppercase tracking-wide text-muted-foreground">
-            {t("quotes.field.unitPricePerSqm")}
-          </div>
+          <div className="text-xs text-muted-foreground">{t("quotes.field.unitPricePerSqm")}</div>
           <div className="font-medium">
             {version.unitPricePerSqm != null
               ? formatMoney(version.unitPricePerSqm, version.currency)
@@ -2350,7 +2324,7 @@ const QuoteVersionDetails = ({
           </div>
         </div>
         <div className="sm:col-span-2">
-          <div className="text-xs uppercase tracking-wide text-muted-foreground">
+          <div className="text-xs text-muted-foreground">
             {t("quotes.field.packageDescription")}
           </div>
           <div className="mt-1 whitespace-pre-wrap">{version.packageDescription || "—"}</div>

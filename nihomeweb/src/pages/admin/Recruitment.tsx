@@ -394,7 +394,7 @@ const AdminRecruitment = () => {
                 {filteredPositions.map((p) => (
                   <div
                     key={p.id}
-                    className="relative flex flex-col rounded-lg border bg-card p-5 transition hover:shadow-md"
+                    className="relative flex flex-col rounded-lg border bg-card p-5 transition"
                   >
                     <div
                       className="absolute top-3 right-3 z-10 rounded bg-card/90 p-1 shadow"
@@ -568,7 +568,7 @@ const AdminRecruitment = () => {
                 {/* Mobile / tablet card view (<lg) */}
                 <ul className="grid gap-3 xl:hidden">
                   {filteredApplications.map((a) => (
-                    <li key={a.id} className="rounded-lg border bg-card p-3 shadow-sm">
+                    <li key={a.id} className="rounded-lg border bg-card p-3">
                       <div className="flex items-start gap-2">
                         <span onClick={(e) => e.stopPropagation()} className="pt-0.5">
                           <Checkbox
@@ -670,7 +670,7 @@ const AdminRecruitment = () => {
                 {/* Desktop table (lg+) */}
                 <div className="hidden overflow-x-auto rounded-lg border xl:block">
                   <table className="min-w-[900px] w-full divide-y text-sm">
-                    <thead className="bg-muted/50 text-xs uppercase tracking-wide text-muted-foreground">
+                    <thead className="bg-muted/50 text-xs text-muted-foreground">
                       <tr>
                         <th className="w-10 px-3 py-3 text-left">
                           <Checkbox

@@ -574,7 +574,7 @@ const AdminSurveys = () => {
           ) : null}
         </header>
 
-        <section className="rounded-lg border border-border bg-card p-3 shadow-sm">
+        <section className="rounded-lg border border-border bg-card p-3">
           <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-4">
             <FieldScope className="lg:col-span-2">
               <Label className="text-xs">{t("surveys.filter.search")}</Label>
@@ -765,7 +765,7 @@ const AdminSurveys = () => {
                 return (
                   <article
                     key={r.id}
-                    className="cursor-pointer rounded-lg border bg-card p-3 shadow-sm hover:bg-muted/70"
+                    className="cursor-pointer rounded-lg border bg-card p-3 hover:bg-muted/70"
                     onClick={() => openDetail(r.id)}
                   >
                     <header className="flex items-start justify-between gap-2">
@@ -833,9 +833,9 @@ const AdminSurveys = () => {
             </div>
 
             {/* Desktop table */}
-            <div className="hidden overflow-x-auto rounded-lg border border-border bg-card shadow-sm xl:block">
+            <div className="hidden overflow-x-auto rounded-lg border border-border bg-card xl:block">
               <table className="min-w-full text-sm">
-                <thead className="bg-muted/30 text-left text-xs uppercase tracking-wide text-muted-foreground">
+                <thead className="bg-muted/30 text-left text-xs text-muted-foreground">
                   <tr>
                     <th className="px-3 py-2">{t("surveys.field.code")}</th>
                     <th className="px-3 py-2">{t("surveys.field.location")}</th>

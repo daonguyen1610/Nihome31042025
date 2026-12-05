@@ -232,7 +232,7 @@ export const ProjectTeamHistory = ({
 }) => {
   const { t, lang } = useI18n();
   return (
-    <section className="rounded-lg border border-border bg-card p-4 shadow-sm">
+    <section className="rounded-lg border border-border bg-card p-4">
       <h2 className="flex items-center gap-2 font-semibold text-foreground">
         <History className="h-4 w-4 text-muted-foreground" />
         {t("designProjects.team.history.title")}
@@ -1303,7 +1303,7 @@ export const OperationalProjectTeamPanel = ({
 
   return (
     <div className="space-y-4" data-testid="design-project-team-tab">
-      <section className="rounded-lg border border-border bg-card p-4 shadow-sm">
+      <section className="rounded-lg border border-border bg-card p-4">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <h2 className="flex items-center gap-2 text-base font-semibold text-foreground">
@@ -1475,7 +1475,7 @@ export const OperationalProjectTeamPanel = ({
             </ul>
             <div className="mt-4 hidden overflow-x-auto rounded-lg border border-border xl:block">
               <table className="min-w-full text-sm">
-                <thead className="bg-muted/30 text-left text-xs uppercase tracking-wide text-muted-foreground">
+                <thead className="bg-muted/30 text-left text-xs text-muted-foreground">
                   <tr>
                     <th className="px-3 py-2">{t("designProjects.team.field.user")}</th>
                     <th className="px-3 py-2">{t("designProjects.team.field.position")}</th>
@@ -1618,7 +1618,7 @@ export const OperationalProjectTeamPanel = ({
         ) : null}
       </section>
 
-      <section className="rounded-lg border border-border bg-card p-4 shadow-sm">
+      <section className="rounded-lg border border-border bg-card p-4">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <h2 className="flex items-center gap-2 font-semibold text-foreground">

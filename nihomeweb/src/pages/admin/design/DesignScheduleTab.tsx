@@ -406,7 +406,7 @@ export const DesignScheduleTab = ({ project }: Props) => {
 
   return (
     <div className="space-y-4" data-testid="design-schedule-tab">
-      <section className="rounded-lg border border-border bg-card p-4 shadow-sm">
+      <section className="rounded-lg border border-border bg-card p-4">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <h2 className="flex items-center gap-2 text-base font-semibold text-foreground">
@@ -428,7 +428,7 @@ export const DesignScheduleTab = ({ project }: Props) => {
         </div>
         <div className="mt-4 grid gap-3 sm:grid-cols-2">
           <div className="rounded-lg bg-muted/30 p-4">
-            <p className="text-xs uppercase tracking-wide text-muted-foreground">
+            <p className="text-xs text-muted-foreground">
               {t("designProjects.schedule.rollup.project")}
             </p>
             <div className="mt-2 flex items-end justify-between gap-3">
@@ -453,7 +453,7 @@ export const DesignScheduleTab = ({ project }: Props) => {
             <Progress className="mt-3 h-2" value={schedule.progressPercent ?? 0} />
           </div>
           <div className="rounded-lg bg-muted/30 p-4">
-            <p className="text-xs uppercase tracking-wide text-muted-foreground">
+            <p className="text-xs text-muted-foreground">
               {t("designProjects.schedule.rollup.policy")}
             </p>
             <p className="mt-2 text-sm text-foreground">
@@ -470,7 +470,7 @@ export const DesignScheduleTab = ({ project }: Props) => {
 
       <section className="grid gap-3 lg:grid-cols-3">
         {schedule.phases.map((phase) => (
-          <article key={phase.id} className="rounded-lg border border-border bg-card p-4 shadow-sm">
+          <article key={phase.id} className="rounded-lg border border-border bg-card p-4">
             <div className="flex items-start justify-between gap-2">
               <div>
                 <h3 className="font-semibold text-foreground">
@@ -562,7 +562,7 @@ export const DesignScheduleTab = ({ project }: Props) => {
 
       <DesignScheduleTimeline tasks={dependencyTasks} members={team?.members ?? []} />
 
-      <section className="rounded-lg border border-border bg-card p-4 shadow-sm">
+      <section className="rounded-lg border border-border bg-card p-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 className="flex items-center gap-2 font-semibold text-foreground">
             <Filter className="h-4 w-4 text-muted-foreground" />
@@ -723,7 +723,7 @@ export const DesignScheduleTab = ({ project }: Props) => {
         </div>
       </section>
 
-      <section className="rounded-lg border border-border bg-card shadow-sm">
+      <section className="rounded-lg border border-border bg-card">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b p-4">
           <div>
             <h3 className="font-semibold text-foreground">
@@ -776,7 +776,7 @@ export const DesignScheduleTab = ({ project }: Props) => {
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-2">
                         {task.isMilestone ? (
-                          <Diamond className="h-4 w-4 fill-amber-400 text-warning-strong" />
+                          <Diamond className="h-4 w-4 fill-warning text-warning-strong" />
                         ) : null}
                         <strong className="break-words text-foreground">{task.name}</strong>
                         <Badge variant="outline" className={statusClass[task.status]}>

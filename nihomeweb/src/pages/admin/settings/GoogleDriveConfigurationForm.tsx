@@ -622,7 +622,7 @@ export default function GoogleDriveConfigurationForm({
           </div>
         </div>
 
-        <p className="rounded-md border border-warning/40 bg-warning-soft px-3 py-2 text-xs text-warning-strong dark:border-warning/60 dark:bg-warning/30 dark:text-amber-100">
+        <p className="rounded-md border border-warning/40 bg-warning-soft px-3 py-2 text-xs text-warning-strong dark:border-warning/60 dark:bg-warning/30">
           {t("settings.drive.deletionPolicy.scopeNote")}
         </p>
       </div>

@@ -72,9 +72,7 @@ const ProjectView = () => {
               </Link>
             </Button>
             <div>
-              <p className="text-xs font-medium uppercase tracking-wide text-primary">
-                {t("proj.detail")}
-              </p>
+              <p className="text-xs font-medium text-primary">{t("proj.detail")}</p>
               <h1 className="tracking-tight text-2xl font-semibold">{project.name}</h1>
             </div>
           </div>
@@ -232,7 +230,7 @@ const Info = ({
   <div className="flex items-start gap-3">
     <Icon className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
     <div className="min-w-0">
-      <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{label}</p>
+      <p className="text-xs font-medium text-muted-foreground">{label}</p>
       <p className="font-medium break-words">{value}</p>
     </div>
   </div>

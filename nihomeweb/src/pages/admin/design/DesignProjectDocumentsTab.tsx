@@ -214,7 +214,7 @@ export const DesignProjectDocumentsTab = ({ project }: Props) => {
           sourceOptions={sourceOptions}
         />
       ) : null}
-      <div className="rounded-lg border border-border bg-card p-4 shadow-sm">
+      <div className="rounded-lg border border-border bg-card p-4">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <h2 className="flex items-center gap-2 text-base font-semibold text-foreground">
@@ -254,7 +254,7 @@ export const DesignProjectDocumentsTab = ({ project }: Props) => {
       {!loading && !error && total > 0 ? (
         <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
           {groups.map(({ key, title, icon: Icon, rows }) => (
-            <section key={key} className="rounded-lg border border-border bg-card p-4 shadow-sm">
+            <section key={key} className="rounded-lg border border-border bg-card p-4">
               <div className="flex items-center justify-between gap-2">
                 <h3 className="flex items-center gap-2 text-sm font-semibold text-foreground">
                   <Icon className="h-4 w-4 text-muted-foreground" />

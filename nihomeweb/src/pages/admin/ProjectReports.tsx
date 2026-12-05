@@ -120,7 +120,7 @@ function AvailabilityNotice({
   if (availability === "Available") return null;
   return (
     <div
-      className="border-l-2 border-warning/40 bg-warning-soft/60 px-3 py-2.5 text-sm text-warning-strong dark:bg-warning/20 dark:text-amber-100"
+      className="border-l-2 border-warning/40 bg-warning-soft/60 px-3 py-2.5 text-sm text-warning-strong dark:bg-warning/20"
       role="status"
     >
       <p className="font-medium text-foreground">{t("projectReports.unavailable")}</p>
@@ -247,7 +247,7 @@ function ProjectReportCard({ report }: { report: ProjectOperationalReportRespons
   return (
     <AccordionItem
       value={projectValue}
-      className="rounded-lg border bg-card px-3 shadow-sm sm:px-5"
+      className="rounded-lg border bg-card px-3 sm:px-5"
       data-testid={`project-report-${projectValue}`}
     >
       <AccordionTrigger
@@ -537,7 +537,7 @@ function ProjectReportCard({ report }: { report: ProjectOperationalReportRespons
           <AvailabilityNotice availability={report.contractualFinance.availability} />
           {report.contractualFinance.availability === "Available" && (
             <div className="space-y-4">
-              <div className="rounded-md border border-info/40 bg-info-soft p-3 text-sm text-info-strong dark:border-info/40 dark:bg-info/30 dark:text-blue-100">
+              <div className="rounded-md border border-info/40 bg-info-soft p-3 text-sm text-info-strong dark:border-info/40 dark:bg-info/30">
                 <p className="font-medium">{t("projectReports.finance.contractualOnly")}</p>
                 <p className="mt-1">{t("projectReports.finance.notCashRevenue")}</p>
               </div>
@@ -722,9 +722,7 @@ export default function ProjectReports() {
       <div className="space-y-5" data-testid="project-reports-page">
         <header className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
           <div>
-            <p className="text-xs font-semibold uppercase tracking-wider text-primary">
-              {t("projectReports.eyebrow")}
-            </p>
+            <p className="text-xs font-semibold text-primary">{t("projectReports.eyebrow")}</p>
             <h1 className="mt-1 tracking-tight text-2xl font-semibold">
               {t("projectReports.title")}
             </h1>
@@ -771,10 +769,7 @@ export default function ProjectReports() {
           )}
         </header>
 
-        <section
-          className="rounded-xl border bg-card p-4 shadow-sm"
-          aria-labelledby="project-report-filters"
-        >
+        <section className="rounded-xl border bg-card p-4" aria-labelledby="project-report-filters">
           <h2 id="project-report-filters" className="mb-3 font-semibold">
             {t("projectReports.filters.title")}
           </h2>

@@ -174,7 +174,7 @@ function RfisPanel({ projectId }: { projectId: number }) {
       ) : (
         <div className="overflow-x-auto rounded-lg border">
           <table className="w-full text-sm">
-            <thead className="bg-muted/40 text-left text-xs uppercase text-muted-foreground">
+            <thead className="bg-muted/40 text-left text-xs text-muted-foreground">
               <tr>
                 <th className="p-3">{t("rfis.code")}</th>
                 <th className="p-3">{t("rfis.field.issuingUnit")}</th>

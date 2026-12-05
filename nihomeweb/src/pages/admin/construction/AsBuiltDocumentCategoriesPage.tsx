@@ -295,7 +295,7 @@ export default function AsBuiltDocumentCategoriesPage() {
           ].map((stat) => {
             const Icon = stat.icon;
             return (
-              <div key={stat.key} className="rounded-xl border bg-card p-4 shadow-sm">
+              <div key={stat.key} className="rounded-xl border bg-card p-4">
                 <div className="flex items-center justify-between gap-3">
                   <div>
                     <p className="text-2xl font-semibold tabular-nums">{stat.value}</p>
@@ -310,7 +310,7 @@ export default function AsBuiltDocumentCategoriesPage() {
           })}
         </section>
 
-        <section className="rounded-xl border bg-card p-3 shadow-sm">
+        <section className="rounded-xl border bg-card p-3">
           <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
             <div className="w-full lg:max-w-md">
               <Label className="text-xs" htmlFor="asbuilt-category-search">
@@ -392,7 +392,7 @@ export default function AsBuiltDocumentCategoriesPage() {
           <>
             <ul className="grid gap-3 lg:hidden">
               {filtered.map((item) => (
-                <li key={item.id} className="rounded-xl border bg-card p-4 shadow-sm">
+                <li key={item.id} className="rounded-xl border bg-card p-4">
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-2">
@@ -458,7 +458,7 @@ export default function AsBuiltDocumentCategoriesPage() {
               ))}
             </ul>
 
-            <div className="hidden overflow-x-auto rounded-xl border bg-card shadow-sm lg:block">
+            <div className="hidden overflow-x-auto rounded-xl border bg-card lg:block">
               <Table>
                 <TableHeader>
                   <TableRow>

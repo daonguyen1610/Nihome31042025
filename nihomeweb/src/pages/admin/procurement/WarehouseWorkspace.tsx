@@ -178,7 +178,7 @@ const WarehouseWorkspace = ({
             <div className="hidden overflow-x-auto border-y xl:block">
               <table className="w-full min-w-[760px] text-sm">
                 <thead>
-                  <tr className="border-b text-left text-xs uppercase text-muted-foreground">
+                  <tr className="border-b text-left text-xs text-muted-foreground">
                     <th className="px-3 py-3 font-medium">{t("procurement.field.itemCode")}</th>
                     <th className="px-3 py-3 font-medium">{t("procurement.field.description")}</th>
                     <th className="px-3 py-3 text-right font-medium">
@@ -352,7 +352,7 @@ const WarehouseWorkspace = ({
           <div className="hidden overflow-x-auto border-y xl:block">
             <table className="w-full min-w-[980px] text-sm">
               <thead>
-                <tr className="border-b text-left text-xs uppercase text-muted-foreground">
+                <tr className="border-b text-left text-xs text-muted-foreground">
                   <th className="px-3 py-3 font-medium">{t("procurement.warehouse.type")}</th>
                   <th className="px-3 py-3 font-medium">{t("procurement.field.code")}</th>
                   <th className="px-3 py-3 font-medium">{t("procurement.field.status")}</th>
@@ -405,7 +405,7 @@ const WarehouseWorkspace = ({
               <article className="rounded-md border p-4" key={`${row.type}-${row.id}`}>
                 <div className="flex items-start justify-between gap-3">
                   <div>
-                    <p className="text-xs font-medium uppercase text-muted-foreground">
+                    <p className="text-xs font-medium text-muted-foreground">
                       {t(`procurement.warehouse.${row.type.toLowerCase()}`)}
                     </p>
                     <h3 className="mt-1 font-semibold">{row.code}</h3>

@@ -456,9 +456,7 @@ const ListEditor = ({
 
   return (
     <div>
-      <span className="mb-2 block text-xs font-medium uppercase tracking-wide text-muted-foreground">
-        {label}
-      </span>
+      <span className="mb-2 block text-xs font-medium text-muted-foreground">{label}</span>
       <div className="space-y-2">
         {items.map((item, i) => (
           <div key={i} className="flex gap-2">

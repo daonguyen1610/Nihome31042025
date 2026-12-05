@@ -476,7 +476,7 @@ const WarehouseTransactionDetailPage = () => {
           <div className="hidden overflow-x-auto border-y xl:block">
             <table className="w-full min-w-[820px] text-sm">
               <thead>
-                <tr className="border-b text-left text-xs uppercase text-muted-foreground">
+                <tr className="border-b text-left text-xs text-muted-foreground">
                   <th className="px-3 py-3 font-medium">{t("procurement.field.itemCode")}</th>
                   <th className="px-3 py-3 font-medium">{t("procurement.field.description")}</th>
                   <th className="px-3 py-3 font-medium">{t("procurement.field.unit")}</th>

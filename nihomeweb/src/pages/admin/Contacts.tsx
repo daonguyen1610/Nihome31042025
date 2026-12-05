@@ -235,7 +235,7 @@ const AdminContacts = () => {
                     className={cn(
                       "flex-1 rounded px-2 py-1 text-xs font-medium transition",
                       statusFilter === opt.id
-                        ? "bg-background text-foreground shadow-sm"
+                        ? "bg-background text-foreground"
                         : "text-muted-foreground hover:text-foreground",
                     )}
                   >

@@ -104,7 +104,7 @@ const TenderStagePanel = ({ tender, canManage, onChanged }: Props) => {
     <section
       aria-labelledby="tender-stage-title"
       data-testid="tender-stage-panel"
-      className="rounded-xl border border-border bg-card p-4 shadow-sm md:p-5"
+      className="rounded-xl border border-border bg-card p-4 md:p-5"
     >
       <h2 id="tender-stage-title" className="text-base font-semibold text-foreground">
         {t("tenders.stage.title")}

@@ -502,7 +502,7 @@ export default function SurveyMediaPanel({
 
   return (
     <div className="space-y-4" data-testid="survey-media-panel">
-      <section className="rounded-lg border border-border bg-card p-4 shadow-sm">
+      <section className="rounded-lg border border-border bg-card p-4">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <h2 className="font-semibold text-foreground">{t("surveys.media.title")}</h2>
@@ -767,7 +767,7 @@ export default function SurveyMediaPanel({
                 id={`survey-media-${media.id}`}
                 className={cn(
                   "overflow-hidden rounded-lg border border-border bg-card transition-shadow duration-300",
-                  highlightedMediaId === media.id && "ring-2 ring-sky-500 ring-offset-2",
+                  highlightedMediaId === media.id && "ring-2 ring-info ring-offset-2",
                 )}
                 data-testid="survey-media-card"
                 data-highlighted={highlightedMediaId === media.id ? "true" : undefined}
@@ -868,7 +868,7 @@ export default function SurveyMediaPanel({
       </section>
 
       <section
-        className="rounded-lg border border-border bg-card p-4 shadow-sm"
+        className="rounded-lg border border-border bg-card p-4"
         data-testid="survey-checklist"
       >
         <div className="flex items-center justify-between gap-2">
@@ -940,7 +940,7 @@ export default function SurveyMediaPanel({
       </section>
 
       <section
-        className="rounded-lg border border-border bg-card p-4 shadow-sm"
+        className="rounded-lg border border-border bg-card p-4"
         data-testid="survey-sync-log"
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -967,7 +967,7 @@ export default function SurveyMediaPanel({
         ) : (
           <div className="mt-3 overflow-x-auto">
             <table className="w-full min-w-[640px] text-left text-sm">
-              <thead className="border-b text-xs uppercase text-muted-foreground">
+              <thead className="border-b text-xs text-muted-foreground">
                 <tr>
                   <th className="py-2 pr-3">{t("surveys.syncLog.file")}</th>
                   <th className="py-2 pr-3">{t("surveys.syncLog.status")}</th>

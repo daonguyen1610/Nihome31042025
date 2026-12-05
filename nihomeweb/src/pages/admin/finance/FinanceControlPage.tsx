@@ -933,7 +933,7 @@ const PaymentsPanel = ({
                     </dl>
                     {row.attachments.length > 0 && (
                       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
-                        <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                        <span className="text-xs font-medium text-muted-foreground">
                           {t("finance.field.attachments")}
                         </span>
                         {row.attachments.map((item) => (

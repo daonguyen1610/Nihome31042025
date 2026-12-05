@@ -248,7 +248,7 @@ export default function VendorPage() {
           </div>
         </div>
 
-        <div className="grid gap-3 rounded-xl border bg-card p-3 shadow-sm sm:grid-cols-2 xl:grid-cols-[minmax(260px,1fr)_180px_160px_max-content]">
+        <div className="grid gap-3 rounded-xl border bg-card p-3 sm:grid-cols-2 xl:grid-cols-[minmax(260px,1fr)_180px_160px_max-content]">
           <div className="relative sm:col-span-2 xl:col-span-1">
             <Search className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
             <Input
@@ -323,7 +323,7 @@ export default function VendorPage() {
           <PageEmpty message={t("proc.vendors.empty")} />
         ) : (
           <>
-            <div className="hidden overflow-x-auto rounded-xl border bg-card shadow-sm xl:block">
+            <div className="hidden overflow-x-auto rounded-xl border bg-card xl:block">
               <table className="w-full min-w-[820px] text-sm">
                 <thead className="bg-muted/60 text-left">
                   <tr>
@@ -387,7 +387,7 @@ export default function VendorPage() {
                       <td className="px-4 py-3">
                         <div className="flex justify-end gap-1">
                           <Button
-                            className="h-11 w-11 hover:bg-background hover:shadow-sm"
+                            className="h-11 w-11 hover:bg-background"
                             variant="ghost"
                             size="icon"
                             title={t("common.view")}
@@ -402,7 +402,7 @@ export default function VendorPage() {
                           {canManage && (
                             <>
                               <Button
-                                className="h-11 w-11 hover:bg-background hover:shadow-sm"
+                                className="h-11 w-11 hover:bg-background"
                                 variant="ghost"
                                 size="icon"
                                 title={t("common.edit")}
@@ -441,7 +441,7 @@ export default function VendorPage() {
                 <article
                   key={vendor.id}
                   data-testid="vendor-card"
-                  className="overflow-hidden rounded-xl border bg-card shadow-sm transition hover:border-primary/40 hover:shadow-md focus-within:border-primary/40 focus-within:shadow-md"
+                  className="overflow-hidden rounded-xl border bg-card transition hover:border-primary/40 focus-within:border-primary/40 focus-within:"
                 >
                   <button
                     type="button"

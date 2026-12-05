@@ -32,10 +32,7 @@ export const TimelineTab = ({ events }: { events: ContractTimelineEvent[] }) => 
   return (
     <ol className="space-y-3">
       {events.map((ev) => (
-        <li
-          key={ev.id}
-          className="flex gap-3 rounded-lg border border-border bg-card p-3 shadow-sm"
-        >
+        <li key={ev.id} className="flex gap-3 rounded-lg border border-border bg-card p-3">
           <div className="mt-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground">
             <History className="h-4 w-4" />
           </div>

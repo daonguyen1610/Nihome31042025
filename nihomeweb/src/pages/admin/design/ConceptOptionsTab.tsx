@@ -430,8 +430,8 @@ export const ConceptOptionsTab = ({ project, onProjectMayHaveChanged, onOpenRevi
             <article
               key={row.id}
               className={cn(
-                "min-w-0 rounded-lg border bg-card p-4 shadow-sm",
-                row.status === "Finalized" && "border-success/40 ring-1 ring-emerald-200",
+                "min-w-0 rounded-lg border bg-card p-4 ",
+                row.status === "Finalized" && "border-success/40 ring-1 ring-success/30",
                 row.status === "Discarded" && "border-border bg-muted/40",
                 expandedId === row.id && "border-primary ring-1 ring-primary",
               )}

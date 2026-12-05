@@ -206,7 +206,7 @@ export default function SurveyConditionsPanel({ survey, canManage, onRefresh }: 
 
   return (
     <div className="space-y-4" data-testid="survey-conditions">
-      <section className="rounded-lg border bg-card p-4 shadow-sm">
+      <section className="rounded-lg border bg-card p-4">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <h2 className="font-semibold">{t("surveys.conditions.title")}</h2>

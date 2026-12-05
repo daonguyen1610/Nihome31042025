@@ -425,10 +425,7 @@ const RowCard = ({ children }: { children: ReactNode }) => (
 
 const Field = ({ label, children }: { label: string; children: ReactNode }) => (
   <label className="block space-y-1.5">
-    <span
-      className="text-xs font-bold uppercase tracking-wider"
-      style={{ color: "hsl(var(--muted-foreground))" }}
-    >
+    <span className="text-xs font-bold" style={{ color: "hsl(var(--muted-foreground))" }}>
       {label}
     </span>
     {children}
@@ -1276,7 +1273,7 @@ const AboutContent = () => {
                   <Field label={t("aboutAdmin.fieldRole")}>
                     <FieldControl>
                       <input
-                        className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm transition-colors placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
+                        className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm transition-colors placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
                         value={item.role}
                         onChange={(e) => {
                           const next = [...organizationItems[group]];
@@ -1289,7 +1286,7 @@ const AboutContent = () => {
                   <Field label={t("aboutAdmin.fieldName")}>
                     <FieldControl>
                       <input
-                        className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm transition-colors placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
+                        className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm transition-colors placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
                         value={item.name}
                         onChange={(e) => {
                           const next = [...organizationItems[group]];
@@ -1341,7 +1338,7 @@ const AboutContent = () => {
           <Field label={label}>
             <div className="flex items-center gap-2">
               <input
-                className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm transition-colors placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
+                className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm transition-colors placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
                 value={organizationItems[field] ?? ""}
                 onChange={(e) => updateItemsJson({ ...organizationItems, [field]: e.target.value })}
                 placeholder="https://..."
@@ -1422,7 +1419,7 @@ const AboutContent = () => {
                   <Field label={t("aboutAdmin.fieldSortOrder")}>
                     <FieldControl>
                       <input
-                        className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm transition-colors placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
+                        className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm transition-colors placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
                         type="number"
                         value={normalizeSortOrder(item.sortOrder, index)}
                         onChange={(e) => {
@@ -1436,7 +1433,7 @@ const AboutContent = () => {
                   <Field label={t("aboutAdmin.fieldYear")}>
                     <FieldControl>
                       <input
-                        className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm transition-colors placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
+                        className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm transition-colors placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
                         value={item.year}
                         onChange={(e) => {
                           const next = [...timelineItems];
@@ -1449,7 +1446,7 @@ const AboutContent = () => {
                   <Field label={t("aboutAdmin.fieldTitle")}>
                     <FieldControl>
                       <input
-                        className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm transition-colors placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
+                        className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm transition-colors placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
                         value={item.title}
                         onChange={(e) => {
                           const next = [...timelineItems];
@@ -1463,7 +1460,7 @@ const AboutContent = () => {
                 <Field label={t("aboutAdmin.fieldDesc")}>
                   <FieldControl>
                     <textarea
-                      className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm transition-colors placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 min-h-24"
+                      className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm transition-colors placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 min-h-24"
                       value={item.desc}
                       onChange={(e) => {
                         const next = [...timelineItems];
@@ -1516,7 +1513,7 @@ const AboutContent = () => {
                     <Field label={t("aboutAdmin.fieldSortOrder")}>
                       <FieldControl>
                         <input
-                          className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm transition-colors placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
+                          className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm transition-colors placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
                           type="number"
                           value={normalizeSortOrder(item.sortOrder, index)}
                           onChange={(e) => {
@@ -1530,7 +1527,7 @@ const AboutContent = () => {
                     <Field label={t("aboutAdmin.fieldCertName")}>
                       <FieldControl>
                         <input
-                          className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm transition-colors placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
+                          className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm transition-colors placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
                           value={item.name}
                           onChange={(e) => {
                             const next = [...certItems];
@@ -1544,7 +1541,7 @@ const AboutContent = () => {
                   <Field label={t("aboutAdmin.fieldDesc")}>
                     <FieldControl>
                       <textarea
-                        className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm transition-colors placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 min-h-24"
+                        className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm transition-colors placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 min-h-24"
                         value={item.desc}
                         onChange={(e) => {
                           const next = [...certItems];
@@ -1557,7 +1554,7 @@ const AboutContent = () => {
                   <Field label={t("aboutAdmin.fieldCertImage")}>
                     <div className="flex items-center gap-2">
                       <input
-                        className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm transition-colors placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
+                        className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm transition-colors placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
                         value={item.imageUrl ?? ""}
                         onChange={(e) => {
                           const next = [...certItems];
@@ -1641,7 +1638,7 @@ const AboutContent = () => {
                     <Field label={t("aboutAdmin.fieldSortOrder")}>
                       <FieldControl>
                         <input
-                          className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm transition-colors placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
+                          className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm transition-colors placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
                           type="number"
                           value={normalizeSortOrder(item.sortOrder, index)}
                           onChange={(e) => {
@@ -1655,7 +1652,7 @@ const AboutContent = () => {
                     <Field label={t("aboutAdmin.fieldDocName")}>
                       <FieldControl>
                         <input
-                          className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm transition-colors placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
+                          className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm transition-colors placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
                           value={item.name}
                           onChange={(e) => {
                             const next = [...downloadItems];
@@ -1670,7 +1667,7 @@ const AboutContent = () => {
                     <Field label={t("aboutAdmin.fieldFileSize")}>
                       <FieldControl>
                         <input
-                          className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm transition-colors placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
+                          className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm transition-colors placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
                           value={item.size}
                           onChange={(e) => {
                             const next = [...downloadItems];
@@ -1683,7 +1680,7 @@ const AboutContent = () => {
                     <Field label={t("aboutAdmin.fieldFileType")}>
                       <FieldControl>
                         <input
-                          className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm transition-colors placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
+                          className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm transition-colors placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
                           value={item.type}
                           onChange={(e) => {
                             const next = [...downloadItems];
@@ -1696,7 +1693,7 @@ const AboutContent = () => {
                     <Field label={t("aboutAdmin.fieldUrl")}>
                       <div className="flex items-center gap-2">
                         <input
-                          className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm transition-colors placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
+                          className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm transition-colors placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
                           value={item.url}
                           onChange={(e) => {
                             const next = [...downloadItems];
@@ -1758,10 +1755,7 @@ const AboutContent = () => {
     <AdminLayout>
       <div className="admin-about-page space-y-6">
         <div className="rounded-lg border bg-card about-hero p-6 lg:p-8">
-          <p
-            className="text-xs font-semibold uppercase tracking-[0.18em] mb-2"
-            style={{ color: "hsl(var(--primary))" }}
-          >
+          <p className="text-xs font-semibold mb-2" style={{ color: "hsl(var(--primary))" }}>
             {t("nav.about")}
           </p>
           <h1 className="text-2xl lg:text-3xl font-extrabold tracking-tight">
@@ -1800,7 +1794,7 @@ const AboutContent = () => {
             <button
               onClick={() => void saveSection()}
               disabled={saving || loading}
-              className="inline-flex items-center justify-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground shadow hover:bg-primary/90 disabled:pointer-events-none disabled:opacity-50 px-4 py-2 text-sm inline-flex items-center gap-2 disabled:opacity-50"
+              className="inline-flex items-center justify-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:pointer-events-none disabled:opacity-50 px-4 py-2 text-sm inline-flex items-center gap-2 disabled:opacity-50"
             >
               {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
               {t("common.save")}
@@ -1819,7 +1813,7 @@ const AboutContent = () => {
                 <Field label={t("aboutAdmin.fieldSlug")}>
                   <FieldControl>
                     <input
-                      className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm transition-colors placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
+                      className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm transition-colors placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
                       value={form.slug}
                       onChange={(e) => updateForm("slug", e.target.value)}
                       placeholder={t("aboutAdmin.placeholderSlug")}
@@ -1845,7 +1839,7 @@ const AboutContent = () => {
                 <Field label={t("aboutAdmin.fieldEyebrow")}>
                   <FieldControl>
                     <input
-                      className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm transition-colors placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
+                      className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm transition-colors placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
                       value={form.eyebrow}
                       onChange={(e) => updateForm("eyebrow", e.target.value)}
                       placeholder={t("aboutAdmin.placeholderEyebrow")}
@@ -1860,7 +1854,7 @@ const AboutContent = () => {
                     <Field label={t("aboutAdmin.fieldTitleA")}>
                       <FieldControl>
                         <input
-                          className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm transition-colors placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
+                          className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm transition-colors placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
                           value={form.titleA}
                           onChange={(e) => updateForm("titleA", e.target.value)}
                           placeholder={t("aboutAdmin.placeholderTitleA")}
@@ -1872,7 +1866,7 @@ const AboutContent = () => {
                     <Field label={t("aboutAdmin.fieldTitleB")}>
                       <FieldControl>
                         <input
-                          className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm transition-colors placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
+                          className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm transition-colors placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
                           value={form.titleB}
                           onChange={(e) => updateForm("titleB", e.target.value)}
                           placeholder={t("aboutAdmin.placeholderTitleB")}
@@ -1887,7 +1881,7 @@ const AboutContent = () => {
                 <Field label={t("aboutAdmin.fieldParagraph1")}>
                   <FieldControl>
                     <textarea
-                      className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm transition-colors placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 min-h-24"
+                      className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm transition-colors placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 min-h-24"
                       value={form.paragraph1}
                       onChange={(e) => updateForm("paragraph1", e.target.value)}
                       placeholder={t("aboutAdmin.placeholderParagraph1")}
@@ -1900,7 +1894,7 @@ const AboutContent = () => {
                 <Field label={t("aboutAdmin.fieldParagraph2")}>
                   <FieldControl>
                     <textarea
-                      className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm transition-colors placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 min-h-24"
+                      className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm transition-colors placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 min-h-24"
                       value={form.paragraph2}
                       onChange={(e) => updateForm("paragraph2", e.target.value)}
                       placeholder={t("aboutAdmin.placeholderParagraph2")}
@@ -1914,7 +1908,7 @@ const AboutContent = () => {
                   <Field label={t("aboutAdmin.fieldImage")}>
                     <div className="flex items-center gap-2">
                       <input
-                        className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm transition-colors placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
+                        className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm transition-colors placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
                         value={form.imageUrl}
                         onChange={(e) => updateForm("imageUrl", e.target.value)}
                         placeholder={t("aboutAdmin.placeholderImagePath")}
@@ -1985,10 +1979,7 @@ const AboutContent = () => {
                 "radial-gradient(at 90% 10%, hsl(var(--primary) / 0.18) 0px, transparent 42%), linear-gradient(135deg, hsl(var(--muted)), hsl(var(--primary) / 0.44))",
             }}
           >
-            <p
-              className="text-xs font-bold uppercase tracking-[0.18em] mb-3"
-              style={{ color: "hsl(var(--primary))" }}
-            >
+            <p className="text-xs font-bold mb-3" style={{ color: "hsl(var(--primary))" }}>
               NICON • {t("nav.about")}
             </p>
             <DialogTitle className="text-[2rem] leading-none tracking-tight">
@@ -2020,7 +2011,7 @@ const AboutContent = () => {
                       <Field label={t("aboutAdmin.statValue")}>
                         <FieldControl>
                           <input
-                            className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm transition-colors placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 text-xl font-extrabold"
+                            className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm transition-colors placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 text-xl font-extrabold"
                             value={statDraft.num}
                             onChange={(e) =>
                               setStatDraft((prev) =>
@@ -2036,7 +2027,7 @@ const AboutContent = () => {
                       <Field label={t("aboutAdmin.fieldStatus")}>
                         <FieldControl>
                           <select
-                            className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm transition-colors placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
+                            className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm transition-colors placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
                             value={statDraft.isActive ? "true" : "false"}
                             onChange={(e) =>
                               setStatDraft((prev) =>
@@ -2056,7 +2047,7 @@ const AboutContent = () => {
                     <Field label={t("aboutAdmin.statLabel")}>
                       <FieldControl>
                         <input
-                          className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm transition-colors placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
+                          className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm transition-colors placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
                           value={statDraft.label}
                           onChange={(e) =>
                             setStatDraft((prev) =>
@@ -2091,10 +2082,7 @@ const AboutContent = () => {
                   }}
                 >
                   <div>
-                    <p
-                      className="text-xs font-bold uppercase tracking-[0.18em] mb-2"
-                      style={{ color: "hsl(var(--primary))" }}
-                    >
+                    <p className="text-xs font-bold mb-2" style={{ color: "hsl(var(--primary))" }}>
                       {t("aboutAdmin.previewTitle")}
                     </p>
                     <h3 className="text-xl font-extrabold leading-tight">
@@ -2145,7 +2133,7 @@ const AboutContent = () => {
                         {t("aboutAdmin.fieldStatus")}
                       </span>
                       <span
-                        className="inline-flex items-center rounded-full px-3 py-1 text-xs font-bold uppercase tracking-[0.14em]"
+                        className="inline-flex items-center rounded-full px-3 py-1 text-xs font-bold"
                         style={
                           statDraft.isActive
                             ? { background: "hsl(142 71% 45% / 0.1)", color: "hsl(142 71% 35%)" }
@@ -2177,7 +2165,7 @@ const AboutContent = () => {
                 </button>
                 <button
                   type="button"
-                  className="inline-flex items-center justify-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground shadow hover:bg-primary/90 disabled:pointer-events-none disabled:opacity-50 px-5 py-2.5 sm:min-w-[152px]"
+                  className="inline-flex items-center justify-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:pointer-events-none disabled:opacity-50 px-5 py-2.5 sm:min-w-[152px]"
                   onClick={saveStatDialog}
                 >
                   {t("aboutAdmin.saveStat")}
@@ -2207,10 +2195,7 @@ const AboutContent = () => {
                 "radial-gradient(at 90% 10%, hsl(var(--primary) / 0.18) 0px, transparent 42%), linear-gradient(135deg, hsl(var(--muted)), hsl(var(--primary) / 0.44))",
             }}
           >
-            <p
-              className="text-xs font-bold uppercase tracking-[0.18em] mb-3"
-              style={{ color: "hsl(var(--primary))" }}
-            >
+            <p className="text-xs font-bold mb-3" style={{ color: "hsl(var(--primary))" }}>
               NICON • {t("nav.about")}
             </p>
             <DialogTitle className="text-[1.75rem] leading-none tracking-tight">
@@ -2244,7 +2229,7 @@ const AboutContent = () => {
                       <Field label={t("aboutAdmin.fieldStatus")}>
                         <FieldControl>
                           <select
-                            className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm transition-colors placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
+                            className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm transition-colors placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
                             value={iconDraft.isActive ? "true" : "false"}
                             onChange={(e) =>
                               setIconDraft((prev) =>
@@ -2262,7 +2247,7 @@ const AboutContent = () => {
                       <Field label={t("aboutAdmin.fieldTitle")}>
                         <FieldControl>
                           <input
-                            className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm transition-colors placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
+                            className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm transition-colors placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
                             value={iconDraft.title}
                             onChange={(e) =>
                               setIconDraft((prev) =>
@@ -2279,7 +2264,7 @@ const AboutContent = () => {
                     <Field label={t("aboutAdmin.fieldDesc")}>
                       <FieldControl>
                         <textarea
-                          className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm transition-colors placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 min-h-28"
+                          className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm transition-colors placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 min-h-28"
                           value={iconDraft.desc}
                           onChange={(e) =>
                             setIconDraft((prev) =>
@@ -2313,10 +2298,7 @@ const AboutContent = () => {
                   }}
                 >
                   <div>
-                    <p
-                      className="text-xs font-bold uppercase tracking-[0.18em] mb-2"
-                      style={{ color: "hsl(var(--primary))" }}
-                    >
+                    <p className="text-xs font-bold mb-2" style={{ color: "hsl(var(--primary))" }}>
                       {t("aboutAdmin.previewTitle")}
                     </p>
                     <h3 className="text-xl font-extrabold leading-tight">
@@ -2365,7 +2347,7 @@ const AboutContent = () => {
                         {t("aboutAdmin.fieldStatus")}
                       </span>
                       <span
-                        className="inline-flex items-center rounded-full px-3 py-1 text-xs font-bold uppercase tracking-[0.14em]"
+                        className="inline-flex items-center rounded-full px-3 py-1 text-xs font-bold"
                         style={
                           iconDraft.isActive
                             ? { background: "hsl(142 71% 45% / 0.1)", color: "hsl(142 71% 35%)" }
@@ -2397,7 +2379,7 @@ const AboutContent = () => {
                 </button>
                 <button
                   type="button"
-                  className="inline-flex items-center justify-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground shadow hover:bg-primary/90 disabled:pointer-events-none disabled:opacity-50 px-4 py-2.5 sm:min-w-[152px]"
+                  className="inline-flex items-center justify-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:pointer-events-none disabled:opacity-50 px-4 py-2.5 sm:min-w-[152px]"
                   onClick={saveIconDialog}
                 >
                   {t("aboutAdmin.saveItem")}

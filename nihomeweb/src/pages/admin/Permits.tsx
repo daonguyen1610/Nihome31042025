@@ -913,7 +913,7 @@ const AdminPermits = () => {
           />
         </section>
 
-        <section className="rounded-lg border border-border bg-card p-3 shadow-sm">
+        <section className="rounded-lg border border-border bg-card p-3">
           <div className="grid gap-3 lg:grid-cols-4">
             <FieldScope className="lg:col-span-2">
               <Label className="text-xs">{t("permits.filter.searchLabel")}</Label>
@@ -1091,7 +1091,7 @@ const AdminPermits = () => {
                   <article
                     key={r.id}
                     className={cn(
-                      "rounded-lg border bg-card p-3 shadow-sm",
+                      "rounded-lg border bg-card p-3 ",
                       risky && "border-destructive/20 bg-danger-soft/30",
                     )}
                   >
@@ -1177,7 +1177,7 @@ const AdminPermits = () => {
             </div>
 
             {/* Desktop table */}
-            <div className="hidden overflow-x-auto rounded-lg border border-border bg-card shadow-sm xl:block">
+            <div className="hidden overflow-x-auto rounded-lg border border-border bg-card xl:block">
               <table className="min-w-[900px] text-sm">
                 <thead className="bg-muted/30 text-left text-xs font-medium text-muted-foreground">
                   <tr>
@@ -1951,15 +1951,15 @@ const RiskCard = ({
     slate: "border-border bg-muted/30 text-foreground",
   };
   const className = cn(
-    "flex items-center justify-between rounded-lg border px-3 py-2.5 text-left shadow-sm transition-colors",
+    "flex items-center justify-between rounded-lg border px-3 py-2.5 text-left transition-colors",
     tones[tone],
     onClick ? "cursor-pointer hover:brightness-95" : "cursor-default",
-    active && "ring-2 ring-offset-1 ring-slate-800/40",
+    active && "ring-2 ring-offset-1 ring-foreground/40",
   );
   const content = (
     <>
       <div className="flex items-center gap-2">
-        <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-card/80 shadow-sm">
+        <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-card/80">
           {icon}
         </span>
         <span className="text-xs font-medium">{title}</span>

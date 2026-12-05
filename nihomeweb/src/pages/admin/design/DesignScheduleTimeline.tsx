@@ -34,7 +34,7 @@ export const DesignScheduleTimeline = ({ tasks, members }: Props) => {
 
   return (
     <section
-      className="rounded-lg border border-border bg-card p-4 shadow-sm"
+      className="rounded-lg border border-border bg-card p-4"
       aria-labelledby="design-schedule-timeline-title"
     >
       <div className="flex flex-wrap items-end justify-between gap-2">
@@ -65,7 +65,7 @@ export const DesignScheduleTimeline = ({ tasks, members }: Props) => {
                 <div className="min-w-0">
                   <div className="flex items-center gap-1.5">
                     {task.isMilestone ? (
-                      <Diamond className="h-3.5 w-3.5 shrink-0 fill-amber-400 text-warning-strong" />
+                      <Diamond className="h-3.5 w-3.5 shrink-0 fill-warning text-warning-strong" />
                     ) : null}
                     <strong className="truncate text-sm text-foreground">{task.name}</strong>
                   </div>

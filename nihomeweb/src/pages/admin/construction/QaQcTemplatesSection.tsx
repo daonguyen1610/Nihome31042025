@@ -177,10 +177,7 @@ export function QaQcTemplatesSection({
       ) : (
         <div className="grid gap-3 lg:grid-cols-2">
           {templates.map((template) => (
-            <article
-              key={template.id}
-              className="space-y-3 rounded-xl border bg-card p-4 shadow-sm"
-            >
+            <article key={template.id} className="space-y-3 rounded-xl border bg-card p-4">
               <div className="flex items-start justify-between gap-3">
                 <div>
                   <p className="font-semibold">{template.code}</p>

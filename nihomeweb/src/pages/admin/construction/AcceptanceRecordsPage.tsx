@@ -938,7 +938,7 @@ export function AcceptanceRecordsPanel({
             {/* Desktop table */}
             <div className="hidden overflow-hidden rounded-lg border bg-card md:block">
               <table className="w-full text-sm">
-                <thead className="bg-muted/40 text-left text-xs uppercase text-muted-foreground">
+                <thead className="bg-muted/40 text-left text-xs text-muted-foreground">
                   <tr>
                     {canManage && (
                       <th className="w-10 px-3 py-2">
@@ -1055,7 +1055,7 @@ export function AcceptanceRecordsPanel({
               {rows.map((r) => (
                 <article
                   key={r.id}
-                  className="rounded-lg border bg-card p-3 shadow-sm"
+                  className="rounded-lg border bg-card p-3"
                   data-testid={`acceptance-card-${r.id}`}
                 >
                   <div className="flex items-start justify-between gap-2">
