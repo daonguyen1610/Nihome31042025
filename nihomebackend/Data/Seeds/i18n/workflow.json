@@ -534,5 +534,21 @@
     "en": "A role appears only once in a step. Remove the repeated co-approver role.",
     "zh": "同一步骤中每个角色只能出现一次。请移除重复的共同审批角色。",
     "ja": "1つのステップに同じロールは1回だけです。重複した共同承認ロールを外してください。"
+  },
+  {
+    "key": "workflow.anyMemberRole",
+    "category": "workflow",
+    "vi": "Thành viên",
+    "en": "Member",
+    "zh": "成员",
+    "ja": "メンバー"
+  },
+  {
+    "key": "workflow.error.anyMemberNotAllowed",
+    "category": "workflow",
+    "vi": "Chỉ luồng duyệt báo giá được chọn \"Thành viên\" của một phòng. Chọn một vai trò cụ thể cho bước này.",
+    "en": "Only the quote approval workflow can use \"Member\" of a department. Choose a specific role for this step.",
+    "zh": "只有报价审批流程可以选择部门的“成员”。请为此步骤选择具体角色。",
+    "ja": "「メンバー」を部門単位で選べるのは見積承認フローだけです。このステップには特定のロールを選んでください。"
   }
 ]

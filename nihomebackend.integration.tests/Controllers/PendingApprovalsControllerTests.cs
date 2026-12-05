@@ -238,8 +238,6 @@ public sealed class PendingApprovalsControllerTests(NihomeWebApplicationFactory 
         }
     }
 
-    private sealed record StandIn(int Id, string Phone);
-
     /// <summary>The read endpoint of the page a decide endpoint belongs to.</summary>
     private static string ViewUrlOf(string decideUrl)
     {
@@ -258,26 +256,8 @@ public sealed class PendingApprovalsControllerTests(NihomeWebApplicationFactory 
     }
 
     /// <summary>The seeded holder of the role, and a new colleague with the same role and department.</summary>
-    private Task<(int DelegatorId, StandIn StandIn)> StandInAsync(string roleReference) => WithDbAsync(async db =>
-    {
-        var delegatorId = await PendingApprovalFixture.UserIdAsync(db, roleReference);
-        var delegator = await db.Users.AsNoTracking().SingleAsync(user => user.Id == delegatorId);
-        var phone = "08" + Random.Shared.Next(10_000_000, 99_999_999).ToString(System.Globalization.CultureInfo.InvariantCulture);
-        var user = new ApplicationUser
-        {
-            PhoneNumber = phone,
-            FullName = "Người duyệt thay " + roleReference,
-            Email = $"standin.{Guid.NewGuid():N}@nihome.test",
-            Role = delegator.Role,
-            RoleEntityId = delegator.RoleEntityId,
-            DepartmentRoleGroupId = delegator.DepartmentRoleGroupId,
-            IsActive = true,
-        };
-        user.PasswordHash = new PasswordService().Hash(user, TestDataSeeder.DefaultPassword);
-        db.Users.Add(user);
-        await db.SaveChangesAsync();
-        return (delegatorId, new StandIn(user.Id, phone));
-    });
+    private Task<(int DelegatorId, StandInUser StandIn)> StandInAsync(string roleReference) => WithDbAsync(async db =>
+        (await PendingApprovalFixture.UserIdAsync(db, roleReference), await PendingApprovalFixture.StandInAsync(db, roleReference)));
 
     /// <summary>A delegation running today, written directly so the test is about deciding, not creating.</summary>
     private Task<int> DelegateAsync(int delegatorId, int delegateId, string? sources) => WithDbAsync(async db =>
@@ -331,9 +311,13 @@ public sealed class PendingApprovalsControllerTests(NihomeWebApplicationFactory 
         (await Client.GetAsync("/api/my-work/approvals")).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
     }
 
-    // ---- Quote: the current step's approver, never the sender ----
+    // ---- Quote: the current step's approver, never the sender or the owner ----
 
-    private async Task<Waiting> QuoteAsync()
+    /// <summary>
+    /// A quote waiting in the default flow: a Kinh doanh head checks (step 1), then the Board approves (step 2).
+    /// <paramref name="atBoard"/> puts it at step 2, after the check.
+    /// </summary>
+    private async Task<Waiting> QuoteAsync(bool atBoard = false)
     {
         var (quoteId, version) = await WithDbAsync(async db =>
         {
@@ -342,9 +326,14 @@ public sealed class PendingApprovalsControllerTests(NihomeWebApplicationFactory 
             db.Opportunities.Add(opportunity);
             await db.SaveChangesAsync();
             var author = await PendingApprovalFixture.UserIdAsync(db, "SALE");
-            var approver = await PendingApprovalFixture.UserIdAsync(db, "DEPT_HEAD:PROCUREMENT");
-            var step = new QuoteApprovalStep(1, "Trưởng phòng Cung ứng duyệt", "DEPT_HEAD:PROCUREMENT", null, 24, approver,
-                "Trưởng phòng Cung ứng", DateTime.UtcNow, null);
+            var checker = await PendingApprovalFixture.UserIdAsync(db, "DEPT_HEAD:CRM");
+            var board = await PendingApprovalFixture.UserIdAsync(db, "BGD");
+            var now = DateTime.UtcNow;
+            QuoteApprovalStep[] steps =
+            [
+                new(1, "Phòng Kinh doanh kiểm tra", "*:CRM", null, 24, checker, "Trưởng bộ phận Kinh doanh", now, atBoard ? now : null),
+                new(2, "Ban Giám đốc phê duyệt", "BGD", null, 48, board, "Ban Giám đốc", atBoard ? now : null, null),
+            ];
             var quote = new Quote
             {
                 Code = PendingApprovalFixture.Unique("QT-PA"),
@@ -355,16 +344,122 @@ public sealed class PendingApprovalsControllerTests(NihomeWebApplicationFactory 
                 OwnerUserId = author,
                 SubmittedByUserId = author,
                 SubmittedAt = DateTime.UtcNow,
-                ApprovalApproverUserId = approver,
-                ApprovalStepsJson = QuoteApprovalChain.Write([step]),
-                ApprovalStepIndex = 0,
+                ApprovalApproverUserId = atBoard ? board : checker,
+                ApprovalStepsJson = QuoteApprovalChain.Write(steps),
+                ApprovalStepIndex = atBoard ? 1 : 0,
             };
             db.Quotes.Add(quote);
             await db.SaveChangesAsync();
             return (quote.Id, Convert.ToBase64String(quote.RowVersion));
         });
-        return new(PendingApprovalSources.Quote, quoteId, "DEPT_HEAD:PROCUREMENT", "SALE", $"/api/quotes/{quoteId}/reject-internal",
-            new { rowVersion = version, note = "Đơn giá thép chưa khớp bảng giá cung ứng." });
+        return new(PendingApprovalSources.Quote, quoteId, atBoard ? "BGD" : "DEPT_HEAD:CRM", "SALE",
+            $"/api/quotes/{quoteId}/reject-internal",
+            new { rowVersion = version, note = "Thiếu điều khoản thanh toán trong báo giá." });
+    }
+
+    private static string ApproveUrl(Waiting waiting) => $"/api/quotes/{waiting.RecordId}/approve";
+
+    private Task<Quote> QuoteRowAsync(Waiting waiting) =>
+        WithDbAsync(db => db.Quotes.AsNoTracking().SingleAsync(item => item.Id == waiting.RecordId));
+
+    [Fact]
+    public async Task QuoteChain_EachStepSeesItAtItsTurn_AndNobodyBefore()
+    {
+        var waiting = await QuoteAsync();
+
+        (await SeesAsync("DEPT_HEAD:CRM", waiting)).Should().BeTrue("step 1 is the Kinh doanh head's");
+        foreach (var other in new[] { "BGD", "DEPT_HEAD:PROCUREMENT", "SALE", Unrelated })
+            (await SeesAsync(other, waiting)).Should().BeFalse($"{other} has nothing to decide at step 1");
+
+        await DecideAsync("DEPT_HEAD:CRM", ApproveUrl(waiting), new { note = "Đủ hồ sơ, chuyển Ban Giám đốc." });
+
+        (await SeesAsync("DEPT_HEAD:CRM", waiting)).Should().BeFalse("they decided step 1");
+        (await SeesAsync("BGD", waiting)).Should().BeTrue("step 2 is the Board's now");
+        foreach (var other in new[] { "DEPT_HEAD:PROCUREMENT", "SALE", Unrelated })
+            (await SeesAsync(other, waiting)).Should().BeFalse($"{other} has nothing to decide at step 2");
+
+        await DecideAsync("BGD", ApproveUrl(waiting), new { note = "Đồng ý." });
+
+        (await SeesAsync("BGD", waiting)).Should().BeFalse("an approved quote is no longer waiting");
+        (await QuoteRowAsync(waiting)).Status.Should().Be(QuoteStatus.Approved);
+    }
+
+    /// <summary>The Board's step too: a colleague of the same role decides for the away member, and the use is recorded.</summary>
+    [Fact]
+    public async Task QuoteStepTwo_ADelegateOfTheBoard_DecidesForTheAwayMember_AndLeavesADuyetThayRecord()
+    {
+        var waiting = await QuoteAsync(atBoard: true);
+        var (delegatorId, standIn) = await StandInAsync("BGD");
+        var delegationId = await DelegateAsync(delegatorId, standIn.Id, sources: null);
+        try
+        {
+            await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsync(c, standIn.Phone, TestDataSeeder.DefaultPassword));
+            var item = (await CurrentListAsync()).SingleOrDefault(entry =>
+                entry.Source == PendingApprovalSources.Quote && entry.Id == waiting.RecordId);
+            item.Should().NotBeNull("the delegate sees what waits for the away Board member");
+            item!.OnBehalfOfUserName.Should().NotBeNullOrEmpty();
+
+            using (var decided = await SendCurrentAsync(HttpMethod.Post, ApproveUrl(waiting), new { note = "Duyệt thay." }))
+                decided.StatusCode.Should().Be(HttpStatusCode.OK, await decided.Content.ReadAsStringAsync());
+
+            var use = (await WithDbAsync(db => db.ApprovalDelegationUses.AsNoTracking()
+                .Where(entry => entry.ApprovalDelegationId == delegationId).ToListAsync())).Should().ContainSingle().Subject;
+            use.Source.Should().Be(PendingApprovalSources.Quote);
+            use.Action.Should().Be(ApprovalDelegationActions.Approve);
+            (await QuoteRowAsync(waiting)).Status.Should().Be(QuoteStatus.Approved);
+            (await CurrentListAsync()).Should().NotContain(entry =>
+                entry.Source == PendingApprovalSources.Quote && entry.Id == waiting.RecordId);
+        }
+        finally
+        {
+            await RevokeAsync(delegationId);
+        }
+    }
+
+    /// <summary>
+    /// A colleague who also owns the quote may not decide it for the away head: the quote is not in their list,
+    /// and calling the endpoint runs as themselves, so they are refused and nothing is recorded as "duyệt thay".
+    /// </summary>
+    [Fact]
+    public async Task QuoteDelegate_WhoOwnsTheQuote_NeitherSeesItNorDecidesItForTheAwayApprover()
+    {
+        var waiting = await QuoteAsync();
+        var (delegatorId, standIn) = await StandInAsync("DEPT_HEAD:CRM");
+        await WithDbAsync(async db =>
+        {
+            (await db.Quotes.SingleAsync(item => item.Id == waiting.RecordId)).OwnerUserId = standIn.Id;
+            await db.SaveChangesAsync();
+        });
+        var delegationId = await DelegateAsync(delegatorId, standIn.Id, sources: null);
+        try
+        {
+            await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsync(c, standIn.Phone, TestDataSeeder.DefaultPassword));
+            (await CurrentListAsync()).Should().NotContain(entry =>
+                entry.Source == PendingApprovalSources.Quote && entry.Id == waiting.RecordId);
+
+            foreach (var (action, body) in new (string, object)[]
+            {
+                ("approve", new { note = "Duyệt thay." }),
+                ("reject-internal", new { note = "Trả lại thay." }),
+            })
+            {
+                using var refused = await SendCurrentAsync(HttpMethod.Post, $"/api/quotes/{waiting.RecordId}/{action}", body);
+                refused.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+                (await ReadJsonAsync(refused)).GetProperty("code").GetString().Should().Be("QUOTE_APPROVAL_NOT_CHOSEN");
+            }
+
+            var quote = await QuoteRowAsync(waiting);
+            quote.Status.Should().Be(QuoteStatus.PendingApproval);
+            quote.ApprovalApproverUserId.Should().Be(delegatorId);
+            quote.ApprovalStepIndex.Should().Be(0);
+            (await WithDbAsync(db => db.ApprovalDelegationUses.CountAsync(entry => entry.ApprovalDelegationId == delegationId)))
+                .Should().Be(0, "nothing was decided on the head's behalf");
+            (await SeesAsync("DEPT_HEAD:CRM", waiting)).Should().BeTrue("the head still has it to decide");
+        }
+        finally
+        {
+            await RevokeAsync(delegationId);
+        }
     }
 
     // ---- Contract review: the reviewer whose turn it is, never the sender or the owner ----

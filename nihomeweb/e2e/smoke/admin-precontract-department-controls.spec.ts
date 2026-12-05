@@ -388,9 +388,13 @@ test.describe("MoM §5 pre-contract department controls", () => {
       );
     }
 
-    const quote = await call("salesManager", "post", "/api/quotes", {
+    // The salesperson owns and sends the quote: the Kinh doanh head checks it, so they cannot own it.
+    // Whoever enters a quote never approves it either, so this fixture is entered by neither approver.
+    const salesperson = await call("sale", "get", "/api/users/me");
+    const quote = await call("superAdmin", "post", "/api/quotes", {
       opportunityId,
       draftOnly: true,
+      ownerUserId: salesperson.id,
       note: `Chờ giá đầu vào kết cấu thép nhà xưởng Vina ${suffix}`,
     });
     const quoteId = quote.id as number;
@@ -647,28 +651,34 @@ test.describe("MoM §5 pre-contract department controls", () => {
 
     // ---- The quote still cannot reach the customer: Finance has not reviewed.
     const quoteBeforeSubmit = await call("salesManager", "get", `/api/quotes/${quoteId}`);
-    const quoteApprovers = (await call(
-      "salesManager",
+    // Default chain: a Kinh doanh member (the head) checks, then Ban Giám đốc approves.
+    const quoteChain = (await call(
+      "sale",
       "get",
-      `/api/quotes/${quoteId}/approval-candidates`,
-    )) as unknown as { id: number; name: string }[];
-    const quoteApprover = quoteApprovers.find(
-      (candidate) => candidate.roleCode === "DEPT_HEAD:PROCUREMENT",
-    )!;
-    expect(quoteApprover).toBeTruthy();
+      `/api/quotes/${quoteId}/approval-chain`,
+    )) as unknown as { candidates: { id: number }[] }[];
+    const kdHead = await call("salesManager", "get", "/api/users/me");
+    const board = await call("bgd", "get", "/api/users/me");
+    const approverUserIds = [kdHead.id, board.id] as number[];
+    approverUserIds.forEach((id, index) =>
+      expect(quoteChain[index].candidates.map((candidate) => candidate.id)).toContain(id),
+    );
     const quotePreview = await call(
-      "salesManager",
+      "sale",
       "post",
       `/api/quotes/${quoteId}/approval-email-preview`,
-      { approverUserId: quoteApprover.id, rowVersion: quoteBeforeSubmit.rowVersion },
+      { approverUserIds, rowVersion: quoteBeforeSubmit.rowVersion },
     );
-    const submittedQuote = await call("salesManager", "post", `/api/quotes/${quoteId}/submit`, {
-      approverUserId: quoteApprover.id,
+    const submittedQuote = await call("sale", "post", `/api/quotes/${quoteId}/submit`, {
+      approverUserIds,
       previewToken: quotePreview.previewToken,
       rowVersion: quoteBeforeSubmit.rowVersion,
     });
-    await call("procurementManager", "post", `/api/quotes/${quoteId}/approve`, {
+    const checkedQuote = await call("salesManager", "post", `/api/quotes/${quoteId}/approve`, {
       rowVersion: submittedQuote.rowVersion,
+    });
+    await call("bgd", "post", `/api/quotes/${quoteId}/approve`, {
+      rowVersion: checkedQuote.rowVersion,
     });
     await page.reload({ waitUntil: "networkidle" });
     await page.getByRole("button", { name: "Gửi khách" }).click();

@@ -64,12 +64,14 @@ const CODED_ERRORS: Record<string, string> = {
   QUOTE_NEXT_APPROVER_UNAVAILABLE: "quotes.error.nextApproverUnavailable",
   QUOTE_MARGIN_BELOW_THRESHOLD: "quotes.error.marginBelowThreshold",
   QUOTE_MARGIN_THRESHOLD_INVALID: "quotes.marginThreshold.invalid",
-  QUOTE_WITHDRAW_APPROVER_AVAILABLE: "quotes.error.withdrawApproverAvailable",
+  QUOTE_PENDING_LOCKED: "quotes.error.pendingLocked",
   QUOTE_APPROVAL_STEP_NO_APPROVER: "quotes.error.stepNoApprover",
   QUOTE_APPROVAL_STEP_UNCHOSEN: "quotes.error.stepUnchosen",
   QUOTE_APPROVAL_STEP_INVALID_APPROVER: "quotes.error.stepInvalidApprover",
   QUOTE_APPROVAL_CHAIN_CHANGED: "quotes.error.chainChanged",
   QUOTE_APPROVAL_PERSON_TWICE: "quotes.error.personTwice",
+  QUOTE_RETURN_REASON_REQUIRED: "quotes.error.returnReasonRequired",
+  QUOTE_APPROVAL_AUTHOR: "quotes.error.author",
   QUOTE_WORKFLOW_STEPS_BLOCKED: "workflow.error.stepsBlocked",
   QUOTE_WORKFLOW_EVERYONE_ROLE_REPEATED: "workflow.error.everyoneRoleRepeated",
   DRIVE_NOT_CONNECTED: "settings.drive.test.notConnected",
@@ -88,6 +90,7 @@ const CODED_ERRORS: Record<string, string> = {
   WORKFLOW_TOO_MANY_STEPS: "workflow.error.tooManySteps",
   WORKFLOW_CO_APPROVER_NOT_ALLOWED: "workflow.error.coApproverNotAllowed",
   WORKFLOW_STEP_ROLE_TWICE: "workflow.error.stepRoleTwice",
+  WORKFLOW_STEP_ANY_MEMBER_NOT_ALLOWED: "workflow.error.anyMemberNotAllowed",
   MY_WORK_DUE_SOON_DAYS_INVALID: "myWork.error.dueSoonInvalid",
   WORK_TASK_OVERDUE_INTERVAL_INVALID: "myWork.error.overdueIntervalInvalid",
   PROJECT_RECORD_AUTHOR_CANNOT_DECIDE: "procurement.error.authorCannotDecide",
@@ -124,8 +127,10 @@ export function codedErrorMessage(data: unknown, t: Translate): string | null {
   for (const [name, value] of Object.entries(raw))
     if (typeof value === "string" || typeof value === "number") params[name] = value;
   // A role is named by its translation key, so it reads in the user's language.
-  const roleOf = (item: Record<string, unknown>) =>
-    item.roleLabelKey ? t(String(item.roleLabelKey)) : String(item.roleName ?? "");
+  const roleOf = (item: Record<string, unknown>) => {
+    const role = item.roleLabelKey ? t(String(item.roleLabelKey)) : String(item.roleName ?? "");
+    return item.departmentLabelKey ? `${role} · ${t(String(item.departmentLabelKey))}` : role;
+  };
   if (typeof raw.roleLabelKey === "string" || typeof raw.roleName === "string")
     params.role = roleOf(raw);
   // Several blocked steps, each said in full: "Step 2 (Board): …".

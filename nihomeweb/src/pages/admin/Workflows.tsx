@@ -60,6 +60,9 @@ const splitRoleRef = (value: string): [string, string | null] => {
   return at < 0 ? [text, null] : [text.slice(0, at).trim(), text.slice(at + 1).trim() || null];
 };
 
+/** "*:CRM" is any member of that department; only the quote approval flow accepts it. */
+const ANY_MEMBER = "*";
+
 // Same regex as the backend normalization: lowercase slug, digits, dash / dot.
 const IDENTIFIER_RE = /^[a-z0-9][a-z0-9._-]{0,58}[a-z0-9]$|^[a-z0-9]$/;
 
@@ -190,7 +193,13 @@ const Workflows = () => {
     (code: string) => {
       const role = findRole(code);
       const group = findGroup(code);
-      const name = role ? (role.labelKey ? t(role.labelKey) : role.name) : code;
+      const name = role
+        ? role.labelKey
+          ? t(role.labelKey)
+          : role.name
+        : splitRoleRef(code)[0] === ANY_MEMBER
+          ? t("workflow.anyMemberRole")
+          : code;
       return group ? `${name} · ${group.names?.[lang] || t(group.labelKey)}` : name;
     },
     [findRole, findGroup, t, lang],
@@ -201,7 +210,13 @@ const Workflows = () => {
     (code: string) => {
       const role = findRole(code);
       const group = findGroup(code);
-      const name = role ? (role.labelKey ? tSource(role.labelKey) : role.name) : code;
+      const name = role
+        ? role.labelKey
+          ? tSource(role.labelKey)
+          : role.name
+        : splitRoleRef(code)[0] === ANY_MEMBER
+          ? tSource("workflow.anyMemberRole")
+          : code;
       const label = group ? `${name} · ${group.names?.vi || tSource(group.labelKey)}` : name;
       return tSource("workflow.stepDefaultName", { role: label });
     },
@@ -236,7 +251,11 @@ const Workflows = () => {
   const issueText = (issue: WorkflowStepIssue, stepNumber: number) =>
     t(`workflow.issue.${issue.issue}`, {
       n: stepNumber,
-      role: issue.roleLabelKey ? t(issue.roleLabelKey) : roleLabel(issue.roleCode),
+      // roleLabel names the department of a "role:department" step; the key alone would drop it.
+      role:
+        findRole(issue.roleCode) || !issue.roleLabelKey
+          ? roleLabel(issue.roleCode)
+          : t(issue.roleLabelKey),
     });
   const issueFor = (w: WorkflowConfig | undefined, step: WorkflowStep) =>
     w?.stepIssues?.find(
@@ -928,8 +947,22 @@ const Workflows = () => {
                               {roleLabel(r.code)}
                             </SelectItem>
                           ))}
+                          {form.module === "quotes" &&
+                            form.action === "approve" &&
+                            groups.map((group) => (
+                              <SelectItem
+                                key={`${ANY_MEMBER}:${group.code}`}
+                                value={`${ANY_MEMBER}:${group.code}`}
+                              >
+                                {roleLabel(`${ANY_MEMBER}:${group.code}`)}
+                              </SelectItem>
+                            ))}
                           {step.approverRoleCode &&
-                            !activeRoles.some((r) => r.code === step.approverRoleCode) && (
+                            !activeRoles.some((r) => r.code === step.approverRoleCode) &&
+                            !(
+                              splitRoleRef(step.approverRoleCode)[0] === ANY_MEMBER &&
+                              form.module === "quotes"
+                            ) && (
                               <SelectItem value={step.approverRoleCode}>
                                 {roleLabel(step.approverRoleCode)} · {t("workflow.roleInactive")}
                               </SelectItem>

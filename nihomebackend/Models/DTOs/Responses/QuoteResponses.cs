@@ -81,6 +81,7 @@ public class QuoteVersionResponse
 
 public class QuoteResponse
 {
+    public int? CreatedByUserId { get; set; }
     public int Id { get; set; }
     public string Code { get; set; } = string.Empty;
     public int OpportunityId { get; set; }

@@ -626,8 +626,8 @@ public static class SampleCrmDataSeeder
             .Where(item => item.ResourceType == EntityTypes.Quote)
             .Select(item => item.ResourceKey)
             .ToHashSet();
-        // Only a chosen Procurement Manager, other than the sender, approves a quote.
-        var approver = ResolveOtherRoleUser(db, RoleReference.Format(RbacRoleCodes.DepartmentHead, RoleGroupCodes.Procurement), owner);
+        // BGĐ, other than the sender, approves a quote.
+        var approver = ResolveOtherRoleUser(db, RbacRoleCodes.BoardOfDirectors, owner);
 
         // Keep one quote per commercial step, including the customer-approved
         // version used by the won opportunity and completed contract.
@@ -720,7 +720,9 @@ public static class SampleCrmDataSeeder
                 snapshotQuoteId = quote.Id;
             }
 
-            WriteApprovalLogs(db, quote, owner.Id, approver.Id, eventAt);
+            var checker = ResolveOtherRoleUser(db,
+                RoleReference.Format(RbacRoleCodes.DepartmentHead, RoleGroupCodes.Crm), owner);
+            WriteApprovalLogs(db, quote, owner.Id, checker.Id, approver.Id, eventAt);
             db.SaveChanges();
         }
 
@@ -793,7 +795,8 @@ public static class SampleCrmDataSeeder
     }
 
     /// <summary>Emits a Create log plus every intermediate transition matching the final status.</summary>
-    private static void WriteApprovalLogs(AppDbContext db, Quote quote, int userId, int approverId, DateTime now)
+    private static void WriteApprovalLogs(AppDbContext db, Quote quote, int userId, int checkerId, int approverId,
+        DateTime now)
     {
         db.QuoteApprovalLogs.Add(new QuoteApprovalLog
         {
@@ -832,6 +835,9 @@ public static class SampleCrmDataSeeder
                 QuoteWorkflowAction.Cancel => (QuoteStatus.Cancelled, quote.ClosedAt ?? stamp.AddMinutes(20)),
                 _ => (progress, stamp),
             };
+            if (action == QuoteWorkflowAction.Approve)
+                AppendLog(db, quote.Id, QuoteWorkflowAction.ApproveStep, progress, progress, checkerId,
+                    at.AddHours(-1), null);
             AppendLog(db, quote.Id, action, progress, to, action == QuoteWorkflowAction.Approve ? approverId : userId, at,
                 action == QuoteWorkflowAction.CustomerReject ? "Khách yêu cầu giảm giá." : null);
             progress = to;
@@ -2245,7 +2251,7 @@ public static class SampleCrmDataSeeder
         foreach (var quote in db.Quotes.Where(item => item.Code.StartsWith("QT-SAMPLE-") &&
                      item.ApprovedByUserId != null && item.ApprovedByUserId == item.SubmittedByUserId).ToList())
         {
-            var approver = ResolveOtherRoleUser(db, RoleReference.Format(RbacRoleCodes.DepartmentHead, RoleGroupCodes.Procurement), UserOf(quote.SubmittedByUserId!.Value));
+            var approver = ResolveOtherRoleUser(db, RbacRoleCodes.BoardOfDirectors, UserOf(quote.SubmittedByUserId!.Value));
             if (approver.Id == quote.SubmittedByUserId) continue;
             foreach (var log in db.QuoteApprovalLogs.Where(item => item.QuoteId == quote.Id &&
                          item.Action == QuoteWorkflowAction.Approve && item.ByUserId == quote.SubmittedByUserId))

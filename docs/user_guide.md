@@ -169,7 +169,7 @@ Không phải dự án nào cũng đi đủ một chuỗi.
 | 1. Lead | Kinh doanh | Lead bị khóa sau khi chuyển đổi | Chuyển Lead tạo hoặc nối Khách hàng, Cơ hội và Dự án (Lập kế hoạch) |
 | 2. Cơ hội | Kinh doanh | Tiếp cận → Khảo sát → Báo giá/Đấu thầu → Thương thảo → Ký hợp đồng; hoặc Thua | Ký hợp đồng cần hợp đồng liên kết có ngày ký, không Nháp/Đã hủy |
 | 3. Dự án | Kinh doanh hoặc PM | Lập kế hoạch → Đang thực hiện / Tạm dừng / Hoàn thành / Đã hủy | Có khách hàng, mã, tên, người phụ trách. Mã đổi được sau khi tạo, có lý do và lịch sử |
-| 4a. Báo giá | Kinh doanh; Cung ứng (giá đầu vào; cả phòng xem mọi báo giá); người duyệt theo Luồng duyệt báo giá, mặc định Trưởng phòng Cung ứng (duyệt lần lượt từng bước, nhận thông báo kèm link khi tới lượt); Tài chính (rà soát) | Nháp → Chờ duyệt nội bộ → Đã duyệt → Đã gửi khách → Khách đã duyệt | Gửi khách cần báo giá gắn Dự án và Tài chính rà soát đã duyệt đúng phiên bản |
+| 4a. Báo giá | Kinh doanh; Cung ứng (giá đầu vào; cả phòng xem mọi báo giá); người duyệt theo Luồng duyệt báo giá, mặc định một thành viên phòng Kinh doanh kiểm tra rồi một thành viên Ban Giám đốc phê duyệt (duyệt lần lượt từng bước, nhận thông báo kèm link khi tới lượt); Tài chính (rà soát) | Nháp → Chờ duyệt nội bộ → Đã duyệt → Đã gửi khách → Khách đã duyệt | Gửi khách cần báo giá gắn Dự án và Tài chính rà soát đã duyệt đúng phiên bản |
 | 4b. Đấu thầu | Kinh doanh/QS văn phòng; các phòng theo kế hoạch thầu; Tài chính | Đang chuẩn bị → Đã nộp → Trúng/Trượt | Nộp cần kế hoạch đã xong, checklist đủ, dự toán đã duyệt, Tài chính rà soát hồ sơ thầu đã duyệt |
 | 5. Hợp đồng | Kinh doanh; Kế toán theo dõi thu/chi | Bản nháp → Đang xem xét → Đã duyệt → Đã ký → Đang thực hiện → Đã quyết toán → Đã thanh lý (Tạm dừng, Đã huỷ) | Từ báo giá đã duyệt hoặc tạo trực tiếp khi khách đã đồng ý giá trị. Đã ký cần bản scan hợp đồng đã ký |
 | 6. Tiến độ tổng dự án | Người quản lý dự án lập; Trưởng phòng Kinh doanh (trước ký) hoặc PM (sau ký) duyệt | Nháp → chờ duyệt → phát hành | Ngày công việc phòng ban, thiết kế, thi công nằm trong mốc WBS |
@@ -220,6 +220,7 @@ Theo quyết định họp 31/10/2026, mỗi Dự án có một BOQ gốc; khi t
 | 13/11/2026 | Cung ứng upload BOQ trong nhóm công việc yêu cầu giá đầu vào; trang Mẫu báo giá → BOQ thành thư viện mẫu chỉ đọc | Triển khai |
 | 14/11/2026 | Chuyển BOQ dự thầu thành BOQ hợp đồng; hai nguồn giá đầu vào chung khung **Báo giá đầu vào**; thêm 4 mẫu BOQ | Triển khai |
 | 19/11/2026 | Cả phòng Cung ứng (trưởng phòng và nhân viên) xem được mọi báo giá của NICON; chỉ người được chọn duyệt mới duyệt được và nhận thông báo kèm link tới báo giá | Người dùng |
+| 05/12/2026 | Báo giá đầu ra đi qua hai bước: một thành viên phòng Kinh doanh kiểm tra (24 giờ), rồi một thành viên Ban Giám đốc phê duyệt (48 giờ); người gửi chọn từng người. Người lập, người gửi và người phụ trách báo giá không tự duyệt. Trả lại báo giá phải có lý do và người gửi nhận thông báo. Quyền Duyệt báo giá cũng cho gia hạn hiệu lực mọi báo giá. Báo giá đang chờ giữ chuỗi cũ. Thay quyết định 29–31/10/2026 về Trưởng phòng Cung ứng | Chủ sản phẩm |
 | 02/12/2026 | Hợp đồng bán ra phải được xem xét và duyệt trước khi ký (sheet dòng 8). Căn cứ: ma trận phê duyệt PRD v2 mục 4 và Bộ quy trình mục 6 có bước Kiểm tra (Pháp lý + Kế toán) cho "Ký hợp đồng bán ra" | Chủ sản phẩm, theo tài liệu NICON |
 
 Mục tiêu đã ghi nhận ngày 07/11/2026 (chưa có): bản dịch cập nhật của mẫu checklist pháp lý và QA/QC áp dụng cả cho hồ sơ đã tạo; file BOQ tải trước khi đổi nhãn vẫn nhập được.
@@ -393,7 +394,7 @@ Trước khi gửi báo giá hoặc nộp thầu, các phòng ban làm phần vi
 2. Trên trang báo giá, chọn **Yêu cầu giá đầu vào** để giao nhóm công việc cho Cung ứng. **Xem yêu cầu giá đầu vào** mở lại nhóm đó.
 3. Cung ứng nhập giá đầu vào trong khung **Báo giá đầu vào** (BOQ Excel và/hoặc báo giá nhà cung cấp, thầu phụ) và gửi duyệt.
 4. Khi đã có giá đầu vào được duyệt và còn hiệu lực, Kinh doanh chọn **Lập báo giá đầu ra**, chọn phương thức **Suất đầu tư** hoặc **BOQ**, gắn nguồn giá đầu vào, nhập diện tích/đơn giá hoặc áp BOQ rồi lưu.
-5. **Gửi duyệt** nội bộ (chỉ bản nháp có giá trị hợp lệ). Chọn người duyệt cho từng bước của Luồng duyệt báo giá (mặc định một Trưởng phòng Cung ứng), xem trước To/CC. Hệ thống chỉ CC thành viên dự án có quyền xem báo giá; chỉ người của bước đang chờ mới duyệt hoặc từ chối được.
+5. **Gửi duyệt** nội bộ (chỉ bản nháp có giá trị hợp lệ). Chọn người duyệt cho từng bước của Luồng duyệt báo giá (mặc định hai bước: một thành viên phòng Kinh doanh, rồi một thành viên Ban Giám đốc), xem trước To/CC. Người gửi và người phụ trách báo giá không có trong danh sách và không tự duyệt báo giá của mình. Hệ thống chỉ CC thành viên dự án có quyền xem báo giá; chỉ người của bước đang chờ mới duyệt hoặc từ chối được.
 6. Sau khi báo giá được duyệt, chọn **Yêu cầu Tài chính rà soát**.
 7. Khi Tài chính rà soát đã duyệt, chọn **Gửi khách**.
 
@@ -1441,9 +1442,9 @@ Có 16 vai trò theo PRD v2 mục 4: 15 vai trò nghiệp vụ trong bảng trê
 
 | Phòng | Bộ quyền mặc định |
 |---|---|
-| Kinh doanh | Như Trưởng phòng Kinh doanh cũ: duyệt báo giá, kích hoạt hợp đồng, kết quả thầu, duyệt tiến độ tổng trước khi ký. Không đổi mã dự án |
+| Kinh doanh | Như Trưởng phòng Kinh doanh cũ: duyệt báo giá (bước 1 của luồng mặc định), kích hoạt hợp đồng, kết quả thầu, duyệt tiến độ tổng trước khi ký. Không đổi mã dự án |
 | Thiết kế | Như Chủ trì thiết kế cũ: chốt phương án, duyệt thiết kế cơ sở và shop, phát hành IFC, đóng cả hồ sơ, trả lời RFI chờ trưởng thiết kế. Không xóa vĩnh viễn hồ sơ không đạt |
-| Cung ứng | Như Trưởng phòng Cung ứng cũ: duyệt báo giá đầu ra theo luồng mặc định, tải mẫu BOQ |
+| Cung ứng | Như Trưởng phòng Cung ứng cũ: xem báo giá, tải mẫu BOQ. Không còn nằm trong luồng duyệt báo giá mặc định; quyền duyệt giữ lại để báo giá gửi từ trước hoàn tất |
 | Thi công (Phòng CM) | Xem toàn bộ thi công, chuẩn bị CM, duyệt cấp CM cho nguồn lực, QA/QC, QS và VO, duyệt nghiệm thu, hoàn công, đóng HSE, xác nhận punchlist. Không duyệt VO cuối (PM vẫn giữ quyền duyệt CM) |
 | Tài chính | Như Kế toán, thêm duyệt điều chỉnh tài chính |
 | Hành chính nhân sự | Như Hành chính nhân sự |
@@ -1584,7 +1585,7 @@ Trang quản trị ở `/admin`, dành cho người đã đăng nhập và có q
 
 - Thêm hoặc sửa luồng: chọn **Nghiệp vụ cần duyệt** (nghiệp vụ đã có luồng sẽ mờ, vì mỗi nghiệp vụ chỉ có một luồng), đặt tên, rồi với mỗi bước chỉ cần chọn **Vai trò duyệt**. Tên bước để trống thì hệ thống ghi theo vai trò, ví dụ "Trưởng phòng Cung ứng duyệt". **Thời hạn xử lý** tính bằng giờ (24 giờ = 1 ngày). Tắt **Đang áp dụng** để tạm ngưng luồng mà không xoá.
 - Mã kỹ thuật chỉ cần nhập khi chọn **Nghiệp vụ khác**.
-- Luồng **Duyệt báo giá** được áp dụng thật: khi gửi duyệt, người gửi chọn người cho từng bước theo đúng thứ tự ở đây (xem mục **Gửi duyệt báo giá nội bộ** ở [12.2](#122-mẫu-email-và-email-gửi-duyệt)). Vai trò ở mỗi bước phải đang dùng và có quyền "Xem báo giá", "Duyệt báo giá"; vai trò có bước "mọi người đều phải duyệt" không lặp lại ở bước khác. Sai thì không lưu được, và hệ thống liệt kê một lần tất cả các bước cần sửa. Luồng đang tắt thì vẫn lưu được, nên có thể tắt một luồng đang lỗi trước rồi sửa sau. Nếu một bước đã lưu từ trước mà nay không ai duyệt được (vai trò ngừng dùng, thiếu quyền, hoặc chưa có ai đang hoạt động có email), danh sách đánh dấu bước đó và ghi cách xử lý. Sửa luồng chỉ áp dụng cho lần gửi duyệt sau; báo giá đang chờ giữ chuỗi lúc gửi.
+- Luồng **Duyệt báo giá** được áp dụng thật: khi gửi duyệt, người gửi chọn người cho từng bước theo đúng thứ tự ở đây (xem mục **Gửi duyệt báo giá nội bộ** ở [12.2](#122-mẫu-email-và-email-gửi-duyệt)). Luồng mặc định có hai bước: **Phòng Kinh doanh kiểm tra** (24 giờ) và **Ban Giám đốc phê duyệt** (48 giờ). Ở luồng này, **Vai trò duyệt** có thêm lựa chọn **Thành viên · {phòng}** (ví dụ "Thành viên · Kinh doanh"): bước nhận mọi người đang hoạt động của phòng đó, ở bất kỳ vai trò nào, miễn vai trò của họ có quyền "Xem báo giá" và "Duyệt báo giá". Quyền gắn với vai trò chứ không gắn với từng người: muốn một nhân viên Kinh doanh duyệt được, cấp quyền "Duyệt báo giá" cho vai trò của họ ở **Phân quyền**. Lựa chọn này chỉ có ở luồng Duyệt báo giá. Người gửi và người phụ trách báo giá không có trong danh sách của bất kỳ bước nào. Quyền "Duyệt báo giá" cũng cho gia hạn hiệu lực mọi báo giá. Vai trò ở mỗi bước phải đang dùng và có quyền "Xem báo giá", "Duyệt báo giá"; vai trò có bước "mọi người đều phải duyệt" không lặp lại ở bước khác. Sai thì không lưu được, và hệ thống liệt kê một lần tất cả các bước cần sửa. Luồng đang tắt thì vẫn lưu được, nên có thể tắt một luồng đang lỗi trước rồi sửa sau. Nếu một bước đã lưu từ trước mà nay không ai duyệt được (vai trò ngừng dùng, thiếu quyền, hoặc chưa có ai đang hoạt động có email), danh sách đánh dấu bước đó và ghi cách xử lý. Sửa luồng chỉ áp dụng cho lần gửi duyệt sau; báo giá đang chờ giữ chuỗi lúc gửi.
 - Luồng **Gói thầu – duyệt chuyển bước** được áp dụng thật: bước 1–4 theo thứ tự là vai trò duyệt hoàn tất Nhận thông tin, Lập kế hoạch đấu thầu, Triển khai lập hồ sơ thầu, Đánh giá hồ sơ thầu. Mỗi bước gói thầu chỉ cần một người duyệt (ô "mọi người đều phải duyệt" không áp dụng cho luồng này). Thiếu bước hoặc tắt luồng thì trang gói thầu báo cần cấu hình.
 - Các luồng khác (hợp đồng, gói thầu, thiết kế) hiện là quy trình chung để mọi người làm theo; người duyệt trên từng phiếu do màn hình của nghiệp vụ đó áp dụng.
 
@@ -1666,7 +1667,7 @@ Hệ thống hỗ trợ tiếng Việt (`vi`, ngôn ngữ gốc), tiếng Anh (`
 | OTP quên mật khẩu | Chủ tài khoản | Bắt đầu đặt lại mật khẩu (bật OTP) |
 | Thông báo hồ sơ ứng tuyển | Địa chỉ nhận thông báo | Ứng viên nộp hồ sơ |
 | Trả lời liên hệ | Người gửi liên hệ | Quản trị viên trả lời |
-| Duyệt báo giá | Người duyệt được chọn | Kinh doanh gửi duyệt báo giá nháp |
+| Duyệt báo giá | Người duyệt được chọn ở bước đang chờ (bước 1 phòng Kinh doanh, bước 2 Ban Giám đốc) | Kinh doanh gửi duyệt báo giá nháp, và khi báo giá chuyển sang bước sau |
 | Duyệt nhóm công việc | Trưởng nhóm được giao | Gửi duyệt giá đầu vào, rà soát Tài chính |
 | Báo giá cho khách | Email khách được chọn | Gửi báo giá đã duyệt, còn hiệu lực |
 | Nhắc gia hạn / kết thúc hợp đồng | Người liên hệ của khách | Theo lịch đã đặt ([3.1.7](#317-hợp-đồng)) |
@@ -1691,10 +1692,12 @@ Mở **Mẫu email** (`/admin/email-templates`, cần quyền quản lý cài đ
 
 **Gửi duyệt báo giá nội bộ**
 
-1. Ở báo giá Nháp, chọn **Gửi duyệt**. Hộp thoại hiện các bước của luồng **Duyệt báo giá** (Cấu hình → Luồng duyệt, mặc định một bước Trưởng phòng Cung ứng). Với mỗi bước, chọn một người có vai trò của bước đó, đang hoạt động, có quyền xem và duyệt báo giá, khác người gửi; mỗi người chỉ duyệt một bước. Bước "mọi người có vai trò này đều phải duyệt" không cần chọn: tất cả lần lượt duyệt. CC chỉ gồm thành viên dự án đang hoạt động có quyền xem báo giá đó. Nếu người duyệt bị đổi vai trò hoặc mất quyền sau khi gửi, email duyệt đang chờ sẽ không được gửi.
+1. Ở báo giá Nháp, chọn **Gửi duyệt**. Hộp thoại hiện các bước của luồng **Duyệt báo giá** (Cấu hình → Luồng duyệt, mặc định hai bước: một thành viên phòng Kinh doanh, rồi một thành viên Ban Giám đốc). Với mỗi bước, chọn một người thuộc vai trò hoặc phòng của bước đó, đang hoạt động, có quyền xem và duyệt báo giá, khác người lập, người gửi và người phụ trách báo giá; mỗi người chỉ duyệt một bước. Cài đặt đã chạy trước đợt này vẫn giữ luồng một bước Trưởng phòng Cung ứng cho đến khi nhận bản cập nhật cơ sở dữ liệu; muốn dùng hai bước ngay, quản trị sửa luồng ở Cấu hình → Luồng duyệt. Bước nào chưa có ai đủ điều kiện thì hộp thoại nói rõ bước đó và cách xử lý. Bước "mọi người có vai trò này đều phải duyệt" không cần chọn: tất cả lần lượt duyệt. CC chỉ gồm thành viên dự án đang hoạt động có quyền xem báo giá đó. Nếu người duyệt bị đổi vai trò hoặc mất quyền sau khi gửi, email duyệt đang chờ sẽ không được gửi.
 2. Xem bản xem trước thật (To là người duyệt bước 1, tiêu đề, nội dung) rồi xác nhận.
 3. Trang báo giá hiện từng bước: người duyệt, đã duyệt lúc nào, bước đang chờ và hạn xử lý, cùng trạng thái gửi email.
 4. Người của bước đang chờ bấm **Duyệt** (xác nhận) hoặc **Từ chối duyệt** (bắt buộc ghi lý do). Duyệt một bước thì báo giá chuyển cho người bước sau, kèm email và thông báo; duyệt bước cuối thì báo giá thành Đã duyệt. Từ chối ở bất kỳ bước nào thì báo giá về Nháp để Kinh doanh sửa và gửi lại.
+5. Khi trả lại báo giá, người duyệt phải nhập lý do, ví dụ "Thiếu điều khoản thanh toán." Để trống thì hệ thống không trả lại và báo cần nhập lý do. Lý do vào lịch sử duyệt, và người đã gửi duyệt nhận một thông báo trong ứng dụng kèm lý do và link tới báo giá. Rút báo giá về Nháp thì không có thông báo này.
+6. Báo giá đang chờ duyệt không sửa được. Muốn sửa hoặc đổi người duyệt, người phụ trách bấm **Rút về Nháp** (có xác nhận) ở bất kỳ bước nào, sửa, rồi gửi duyệt lại từ bước 1. Lịch sử ghi việc rút. Tài liệu đính kèm vẫn tải lên và xóa được trong lúc chờ.
 
 Chỉ người của bước đang chờ duyệt hoặc từ chối được; người bước sau phải chờ tới lượt (hệ thống báo đang chờ ai, ở bước mấy). Người trong chuỗi xem được báo giá cả trước và sau lượt của mình.
 
@@ -1703,8 +1706,8 @@ Người trong chuỗi xem được cả các phiên bản và tài liệu của
 Khi một người duyệt nghỉ việc, đổi vai trò hoặc mất quyền xem, duyệt báo giá:
 - Trang báo giá ghi "Không còn đủ điều kiện duyệt" ở bước của họ, trước khi ai bấm gì.
 - Người bước sau không còn đủ điều kiện: người đang duyệt không chuyển tiếp được. Họ **Từ chối duyệt** để Kinh doanh gửi lại với người khác, hoặc nhờ quản trị khôi phục tài khoản, quyền.
-- Người đang giữ báo giá không còn đủ điều kiện: người phụ trách báo giá bấm **Rút lại để chọn người duyệt khác** (có xác nhận). Báo giá về Nháp để chọn lại người duyệt rồi gửi lại. Nút này chỉ có khi người đang giữ thật sự không duyệt được nữa; người khác trong chuỗi thấy ai rút lại được.
-- Nếu trang đang mở đã cũ (báo giá vừa được duyệt, rút lại hoặc trả về), hệ thống báo tải lại trang thay vì làm theo trạng thái cũ. Việc duyệt làm trên hệ thống; email chỉ chứa liên kết. Báo giá đã gửi giữ nguyên chuỗi lúc gửi, kể cả khi quản trị đổi luồng sau đó; báo giá đang chờ từ trước khi có chuỗi vẫn do Trưởng phòng Cung ứng đã chọn quyết định. "Cần kiểm tra" không có nghĩa là chưa gửi được: nhờ quản trị viên kiểm tra SMTP và hỏi người duyệt trước khi gửi lại. Báo giá Chờ duyệt cũ chưa có người duyệt cần xử lý nghiệp vụ trước khi quyết định.
+- Người đang giữ báo giá không còn đủ điều kiện: nút Duyệt bị khóa. Người phụ trách **Rút về Nháp** để chọn người khác; người khác trong chuỗi thấy ai rút được.
+- Nếu trang đang mở đã cũ (báo giá vừa được duyệt, rút lại hoặc trả về), hệ thống báo tải lại trang thay vì làm theo trạng thái cũ. Việc duyệt làm trên hệ thống; email chỉ chứa liên kết. Báo giá đã gửi giữ nguyên chuỗi lúc gửi, kể cả khi quản trị đổi luồng sau đó; báo giá đang chờ từ trước khi có chuỗi, hoặc gửi theo luồng một bước Trưởng phòng Cung ứng cũ, vẫn do người đã chọn quyết định và hoàn tất theo chuỗi cũ. "Cần kiểm tra" không có nghĩa là chưa gửi được: nhờ quản trị viên kiểm tra SMTP và hỏi người duyệt trước khi gửi lại. Báo giá Chờ duyệt cũ chưa có người duyệt cần xử lý nghiệp vụ trước khi quyết định.
 
 **Gửi duyệt giá đầu vào và rà soát Tài chính**
 

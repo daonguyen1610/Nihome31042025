@@ -130,7 +130,10 @@ test("Opportunity offers a direct contract and optionally prefills an approved q
     quote = await submitAndApproveQuote(
       api,
       headers,
-      { Authorization: `Bearer ${await loginAs(TEST_USERS.procurementManager)}` },
+      [
+        { Authorization: `Bearer ${await loginAs(TEST_USERS.salesManager)}` },
+        { Authorization: `Bearer ${await loginAs(TEST_USERS.bgd)}` },
+      ],
       quoteId,
       quote.rowVersion,
     );

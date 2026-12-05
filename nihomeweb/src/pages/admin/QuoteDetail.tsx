@@ -659,7 +659,7 @@ const AdminQuoteDetail = () => {
   const withdrawApproval = async () => {
     if (
       !quote ||
-      !(await confirmAction(t("quotes.approval.withdrawConfirm"), {
+      !(await confirmAction(t("quotes.approval.withdrawToDraftConfirm"), {
         destructive: false,
         confirmLabel: t("quotes.approval.withdrawAction"),
       }))
@@ -879,7 +879,11 @@ const AdminQuoteDetail = () => {
   // Approving now would stop: the next person can no longer approve, so say so up front.
   const nextApproverBlocked = nextApprover?.available === false;
   const showEditToggle =
-    canManage && !editing && !isTerminal && (!awaitingInputPrice || priceSourceReady);
+    canManage &&
+    !editing &&
+    !isTerminal &&
+    quote.status !== "PendingApproval" &&
+    (!awaitingInputPrice || priceSourceReady);
   const primaryInputPackage =
     inputPricePackages.find((item) => item.status !== "Completed") ?? inputPricePackages[0];
   const primaryFinancePackage = selectQuoteFinanceReview(financeReviewPackages, quote.version);
@@ -1045,6 +1049,7 @@ const AdminQuoteDetail = () => {
                     workflowBusy ||
                     (k === "approve" || k === "rejectInternal"
                       ? !canApprove ||
+                        quote.approvalApproverAvailable === false ||
                         (quote.approvalApproverUserId !== currentUserId && !decideOnBehalfOf)
                       : k === "send"
                         ? !canSend || quote.isExpired
@@ -1177,32 +1182,33 @@ const AdminQuoteDetail = () => {
             </p>
           )}
           {quote.status === "PendingApproval" && quote.approvalApproverAvailable === false && (
-            <div
-              role="alert"
-              className="mt-2 space-y-2 rounded-md border border-destructive/40 p-3"
-            >
-              <p className="text-destructive">
-                {t("quotes.approval.currentUnavailable", {
-                  name: quote.approvalApproverName ?? "—",
-                })}
-              </p>
-              {canWithdraw ? (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  disabled={workflowBusy}
-                  onClick={() => void withdrawApproval()}
-                  data-testid="quote-withdraw-approval"
-                >
-                  {t("quotes.approval.withdraw")}
-                </Button>
-              ) : (
-                <p className="text-muted-foreground">
-                  {t("quotes.approval.withdrawByOwner", { owner: quote.ownerName ?? "—" })}
-                </p>
-              )}
+            <p role="alert" className="mt-1 text-destructive">
+              {t("quotes.approval.currentUnavailable", {
+                name: quote.approvalApproverName ?? "—",
+              })}
+            </p>
+          )}
+          {quote.status === "PendingApproval" && canWithdraw && (
+            <div className="mt-2 space-y-2">
+              <p className="text-muted-foreground">{t("quotes.approval.pendingLocked")}</p>
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={workflowBusy}
+                onClick={() => void withdrawApproval()}
+                data-testid="quote-withdraw-approval"
+              >
+                {t("quotes.approval.withdrawToDraft")}
+              </Button>
             </div>
           )}
+          {quote.status === "PendingApproval" &&
+            !canWithdraw &&
+            quote.approvalApproverAvailable === false && (
+              <p className="mt-1 text-muted-foreground">
+                {t("quotes.approval.withdrawByOwner", { owner: quote.ownerName ?? "—" })}
+              </p>
+            )}
           {quote.approvalEmailStatus === "NeedsReview" && (
             <p className="mt-1 text-destructive">{t("quotes.approval.needsReviewAction")}</p>
           )}
@@ -2089,6 +2095,8 @@ const AdminQuoteDetail = () => {
           {workflow !== "send" && (
             <Textarea
               aria-label={t("a11yUi.reason")}
+              required={workflow === "rejectInternal"}
+              maxLength={2000}
               rows={4}
               value={workflowNote}
               onChange={(e) => setWorkflowNote(e.target.value)}
@@ -2096,6 +2104,11 @@ const AdminQuoteDetail = () => {
                 workflow === "rejectInternal" ? "quotes.decide.rejectReason" : "quotes.field.note",
               )}
             />
+          )}
+          {workflow === "rejectInternal" && !workflowNote.trim() && (
+            <p className="text-xs text-muted-foreground">
+              {t("quotes.error.returnReasonRequired")}
+            </p>
           )}
           <DialogFooter className="sticky bottom-0 z-10 border-t bg-background pt-3">
             <Button variant="outline" onClick={() => setWorkflow(null)}>

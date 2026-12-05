@@ -20,26 +20,33 @@ public sealed record QuoteApprovalStep(int Order, string Name, string RoleCode, 
 
 /// <summary>
 /// The quote approval chain comes from the "quotes / approve" workflow. Without an active
-/// workflow with steps, the chosen Procurement Manager approves alone (NICON MoM 31/10).
+/// workflow with steps, a member of Kinh doanh checks and BGĐ approves (NICON approval matrix,
+/// 05/12/2026). A quote sent before chains existed keeps the Procurement Manager.
 /// </summary>
 public static class QuoteApprovalChain
 {
     public const string Module = "quotes";
     public const string Action = "approve";
+    public const string AnyMemberRoleLabelKey = "workflow.anyMemberRole";
+    private const string AnyMemberRoleName = "Thành viên";
 
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
-    /// <summary>The head of Cung ứng (DEPT_HEAD of PROCUREMENT) approves a quote when no workflow is set.</summary>
+    /// <summary>The head of Cung ứng (DEPT_HEAD of PROCUREMENT) approves a quote sent before approval chains existed.</summary>
     // Declared before Default: static fields initialise in textual order.
     public static readonly string DefaultApproverRole = RoleReference.Format(RbacRoleCodes.DepartmentHead, RoleGroupCodes.Procurement);
 
-    private static readonly QuoteWorkflowStep Default =
-        new(1, "Trưởng phòng Cung ứng được chọn duyệt", DefaultApproverRole, 24, false);
+    // shortcut: equals the seeded "quotes|approve" workflow (a test locks them), so an ADMIN edit never reaches here.
+    private static readonly QuoteWorkflowStep[] Default =
+    [
+        new(1, "Phòng Kinh doanh kiểm tra", RoleReference.Format(RoleReference.AnyRole, RoleGroupCodes.Crm), 24, false),
+        new(2, "Ban Giám đốc phê duyệt", RbacRoleCodes.BoardOfDirectors, 48, false),
+    ];
 
     public static async Task<IReadOnlyList<QuoteWorkflowStep>> ConfiguredAsync(AppDbContext db, CancellationToken ct)
     {
         var configured = await ConfiguredAsync(db, Module, Action, ct);
-        return configured.Count > 0 ? configured : [Default];
+        return configured.Count > 0 ? configured : Default;
     }
 
     /// <summary>
@@ -81,16 +88,19 @@ public static class QuoteApprovalChain
 
     /// <summary>
     /// Each step with the people who may decide it: active, in the step's active role, holding
-    /// every permission code, and not one of <paramref name="excludedUserIds"/> (the sender).
+    /// every permission code, and not one of <paramref name="excludedUserIds"/> (the sender and the owner).
+    /// A step <c>*:CRM</c> takes every active member of that department, in any active role.
     /// </summary>
     public static async Task<IReadOnlyList<QuoteApprovalChainStepResponse>> WithCandidatesAsync(AppDbContext db,
         IPermissionService permissions, IReadOnlyList<QuoteWorkflowStep> steps, IReadOnlyCollection<int> excludedUserIds,
         IReadOnlyCollection<string> permissionCodes, CancellationToken ct)
     {
-        // A step names a role, or a department role with its department (DEPT_HEAD:PROCUREMENT).
+        // A step names a role, or a department role with its department (DEPT_HEAD:PROCUREMENT),
+        // or every member of a department (*:CRM).
         var references = steps.Select(step => RoleReference.Parse(step.RoleCode)).ToList();
         var codes = references.Select(reference => reference.RoleCode).Distinct().ToList();
-        var roles = await db.Roles.AsNoTracking().Where(r => r.IsActive && codes.Contains(r.Code))
+        var anyRole = references.Any(reference => reference.IsAnyRole);
+        var roles = await db.Roles.AsNoTracking().Where(r => r.IsActive && (anyRole || codes.Contains(r.Code)))
             .Select(r => new
             {
                 r.Id,
@@ -117,11 +127,14 @@ public static class QuoteApprovalChain
                 DepartmentCode = u.Department != null && u.Department.IsActive ? u.Department.Code : null,
                 DepartmentLabelKey = u.Department != null && u.Department.IsActive ? u.Department.LabelKey : null,
             }).ToListAsync(ct);
-        var roleOf = (RoleReference reference) =>
+        var roleOf = (RoleReference reference) => reference.IsAnyRole ? null :
             roles.FirstOrDefault(item => string.Equals(item.Code, reference.RoleCode, StringComparison.OrdinalIgnoreCase));
         var matches = steps.Distinct().SelectMany(step =>
         {
             var reference = RoleReference.Parse(step.RoleCode);
+            if (reference.IsAnyRole)
+                return users.Where(user => reference.Matches(reference.RoleCode, user.DepartmentCode))
+                    .Select(user => (Step: step.RoleCode, Role: roles.First(item => item.Id == user.RoleId), User: user));
             var role = roleOf(reference);
             return role is null
                 ? []
@@ -140,8 +153,9 @@ public static class QuoteApprovalChain
                     match.Role.DepartmentId ?? match.User.DepartmentId, match.Role.DepartmentLabelKey ?? match.User.DepartmentLabelKey))
                 .DistinctBy(person => person.Id)
                 .OrderBy(person => person.Name).ToList();
-            return new QuoteApprovalChainStepResponse(step.Order, step.Name, step.RoleCode, role?.Name ?? step.RoleCode,
-                role?.LabelKey, step.SlaHours, step.EveryoneApproves, people,
+            return new QuoteApprovalChainStepResponse(step.Order, step.Name, step.RoleCode,
+                reference.IsAnyRole ? AnyMemberRoleName : role?.Name ?? step.RoleCode,
+                reference.IsAnyRole ? AnyMemberRoleLabelKey : role?.LabelKey, step.SlaHours, step.EveryoneApproves, people,
                 reference.DepartmentCode is { } department ? departmentLabels.GetValueOrDefault(department) : null);
         }).ToList();
     }

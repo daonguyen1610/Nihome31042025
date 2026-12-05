@@ -321,7 +321,7 @@ public class RbacSeedDataTests
     }
 
     [Fact]
-    public void Bgd_GetsEveryViewPermissionButNoWrite()
+    public void Bgd_GetsEveryViewPermissionAndApprovesQuotes_ButDoesNotReleaseIfc()
     {
         var bundle = RbacSeedData.Default;
         var allCodes = bundle.BaseCatalog.Select(e => e.Code).ToList();
@@ -333,7 +333,8 @@ public class RbacSeedDataTests
         {
             Assert.Contains(code, expanded);
         }
-        Assert.DoesNotContain("crm.quotes.approve", expanded);
+        // NICON approval matrix 05/12/2026: BGĐ is the last step of the quote chain.
+        Assert.Contains("crm.quotes.approve", expanded);
         Assert.DoesNotContain("design.ifc.release", expanded);
     }
 

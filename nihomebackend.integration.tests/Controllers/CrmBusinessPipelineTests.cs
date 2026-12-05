@@ -92,6 +92,8 @@ public sealed class CrmBusinessPipelineTests(NihomeWebApplicationFactory factory
         var quote = await WriteAsync(HttpMethod.Post, "/api/quotes", new
         {
             opportunityId,
+            // The default approval flow is sent by the salesperson who owns the quote.
+            ownerUserId = await WithDbAsync(db => PendingApprovalFixture.UserIdAsync(db, QuoteApprovalTestHelper.Sender)),
             method = "Boq",
             type = "DesignAndBuild",
             expectedCost = 80_000_000m,
@@ -101,6 +103,12 @@ public sealed class CrmBusinessPipelineTests(NihomeWebApplicationFactory factory
             vatPercent = 8m,
         });
         var originalQuoteId = Id(quote);
+        await WithDbAsync(async db =>
+        {
+            await QuoteApprovalTestHelper.MakeOwnerTheCreatorAsync(db, originalQuoteId);
+            return true;
+        });
+        quote = await ReadAsync($"/api/quotes/{originalQuoteId}");
         quote.GetProperty("grandTotal").GetDecimal().Should().Be(102_600_000m);
         quote.GetProperty("operationalProjectId").GetInt32().Should().Be(projectId);
         quote = await MoveQuoteAsync(quote, "submit");

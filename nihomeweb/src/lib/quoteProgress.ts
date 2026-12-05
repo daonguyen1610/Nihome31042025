@@ -1,7 +1,7 @@
 /**
  * Where an output quotation stands in NICON's quote flow (user guide 3.0.2):
- * input price from Procurement → output price by Sales → internal approval by
- * the Head of Procurement → Finance review → send to customer → customer
+ * input price from Procurement → output price by Sales → internal approval in
+ * two steps (a Sales member, then the Board) → Finance review → send to customer → customer
  * decision. Kept free of imports so it can be unit-tested directly.
  */
 export const QUOTE_PROGRESS_STEPS = [

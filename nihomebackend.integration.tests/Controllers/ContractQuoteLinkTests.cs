@@ -116,37 +116,35 @@ public sealed class ContractQuoteLinkTests(NihomeWebApplicationFactory factory) 
         return new Deal(converted.GetProperty("convertedCustomerId").GetInt32(), opportunityId, projectId);
     }
 
-    private async Task<JsonElement> CreateQuoteAsync(int opportunityId, decimal unitPrice) =>
-        await WriteAsync(HttpMethod.Post, "/api/quotes", new
+    private async Task<JsonElement> CreateQuoteAsync(int opportunityId, decimal unitPrice)
+    {
+        var created = await WriteAsync(HttpMethod.Post, "/api/quotes", new
         {
             opportunityId,
+            // The default approval flow is sent by the salesperson who owns the quote.
+            ownerUserId = await WithDbAsync(db => PendingApprovalFixture.UserIdAsync(db, QuoteApprovalTestHelper.Sender)),
             method = "Boq",
             type = "Construction",
             expectedCost = 0m,
             projectBoqRevisionId = await SeedApprovedProjectBoqAsync(opportunityId, ("KHO", "Kho lạnh panel", "m2", 1000m, unitPrice)),
             vatPercent = 8m,
         });
+        await WithDbAsync(async db =>
+        {
+            await QuoteApprovalTestHelper.MakeOwnerTheCreatorAsync(db, Id(created));
+            return true;
+        });
+        return await ReadJsonAsync(await Client.GetAsync($"/api/quotes/{Id(created)}"));
+    }
 
     private async Task<JsonElement> ApproveAsync(JsonElement quote)
     {
-        var previousAuthorization = Client.DefaultRequestHeaders.Authorization;
-        await LoginAsync("DEPT_HEAD:CRM");
-        var approverId = await WithDbAsync(db => db.Users.Where(user => user.PhoneNumber == TestDataSeeder.BusinessRolePhonesByCode["DEPT_HEAD:PROCUREMENT"])
-            .Select(user => user.Id).SingleAsync());
-        var preview = await WriteAsync(HttpMethod.Post, $"/api/quotes/{Id(quote)}/approval-email-preview",
-            new { approverUserId = approverId, rowVersion = Version(quote) });
-        quote = await WriteAsync(HttpMethod.Post, $"/api/quotes/{Id(quote)}/submit", new
-        {
-            approverUserId = approverId,
-            rowVersion = Version(quote),
-            previewToken = preview.GetProperty("previewToken").GetString(),
-        });
-        await AuthTestHelper.AuthenticateAsync(Client,
-            actor => AuthTestHelper.LoginAsRoleAsync(actor, "DEPT_HEAD:PROCUREMENT"));
-        var approved = await WriteAsync(HttpMethod.Post, $"/api/quotes/{Id(quote)}/approve",
-            new { rowVersion = Version(quote) });
-        Client.DefaultRequestHeaders.Authorization = previousAuthorization;
-        return approved;
+        using var submitted = await QuoteApprovalTestHelper.SubmitAsync(Client, Id(quote), Version(quote));
+        submitted.IsSuccessStatusCode.Should().BeTrue(await submitted.Content.ReadAsStringAsync());
+        quote = await ReadJsonAsync(submitted);
+        using var approved = await QuoteApprovalTestHelper.ApproveAsync(Client, Id(quote), Version(quote));
+        approved.IsSuccessStatusCode.Should().BeTrue(await approved.Content.ReadAsStringAsync());
+        return await ReadJsonAsync(approved);
     }
 
     private Task LoginAsync(string role) =>

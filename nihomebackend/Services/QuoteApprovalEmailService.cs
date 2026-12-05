@@ -50,13 +50,16 @@ public sealed class QuoteApprovalEmailService(AppDbContext db, IDataProtectionPr
 
     /// <summary>
     /// The quote workflow as it applies to the caller's next submission: each step with the
-    /// people who may approve it (active, in the step's role, not the caller, with an email
-    /// and permission to view and approve quotes).
+    /// people who may approve it (active, in the step's role, not the caller, the quote's owner
+    /// or its creator, with an email and permission to view and approve quotes).
     /// </summary>
-    public async Task<IReadOnlyList<QuoteApprovalChainStepResponse>> ChainAsync(int callerId, CancellationToken ct)
+    public async Task<IReadOnlyList<QuoteApprovalChainStepResponse>> ChainAsync(int callerId, int? ownerUserId,
+        int? creatorUserId, CancellationToken ct)
     {
         var chain = await QuoteApprovalChain.WithCandidatesAsync(db, permissions,
-            await QuoteApprovalChain.ConfiguredAsync(db, ct), [callerId], ApprovePermissions, ct);
+            await QuoteApprovalChain.ConfiguredAsync(db, ct),
+            new int?[] { callerId, ownerUserId, creatorUserId }.OfType<int>().Distinct().ToList(),
+            ApprovePermissions, ct);
         // The approval request goes by email, so each approver needs a usable address.
         return chain.Select(step => step with
         {
@@ -65,17 +68,18 @@ public sealed class QuoteApprovalEmailService(AppDbContext db, IDataProtectionPr
     }
 
     /// <summary>The people who may approve the first step (kept for single-step clients).</summary>
-    public async Task<IReadOnlyList<QuoteApprovalCandidateResponse>> CandidatesAsync(int callerId, CancellationToken ct) =>
-        (await ChainAsync(callerId, ct))[0].Candidates;
+    public async Task<IReadOnlyList<QuoteApprovalCandidateResponse>> CandidatesAsync(int callerId, int? ownerUserId,
+        int? creatorUserId, CancellationToken ct) =>
+        (await ChainAsync(callerId, ownerUserId, creatorUserId, ct))[0].Candidates;
 
     /// <summary>
     /// Fixes the chain for a submission: the chosen person for each step that needs a choice,
     /// and every eligible person, one after another, for a step everyone in the role approves.
     /// </summary>
-    private async Task<List<QuoteApprovalStep>> BuildChainAsync(int callerId, IReadOnlyList<int> chosenApprovers,
-        CancellationToken ct)
+    private async Task<List<QuoteApprovalStep>> BuildChainAsync(int callerId, int? ownerUserId, int? creatorUserId,
+        IReadOnlyList<int> chosenApprovers, CancellationToken ct)
     {
-        var chain = await ChainAsync(callerId, ct);
+        var chain = await ChainAsync(callerId, ownerUserId, creatorUserId, ct);
         var picks = new Queue<int>(chosenApprovers);
         var result = new List<QuoteApprovalStep>();
         for (var index = 0; index < chain.Count; index++)
@@ -83,7 +87,7 @@ public sealed class QuoteApprovalEmailService(AppDbContext db, IDataProtectionPr
             var step = chain[index];
             if (step.Candidates.Count == 0)
                 throw await StepErrorAsync(step, index, "QUOTE_APPROVAL_STEP_NO_APPROVER", label =>
-                    $"Bước {index + 1} ({label}) chưa có ai đủ điều kiện duyệt báo giá: cần tài khoản đang hoạt động, khác người gửi, có email hợp lệ và quyền xem, duyệt báo giá. Nhờ quản trị kiểm tra Phân quyền hoặc Cấu hình → Luồng duyệt.", ct);
+                    $"Bước {index + 1} ({label}) chưa có ai đủ điều kiện duyệt báo giá: cần tài khoản đang hoạt động, khác người lập, người gửi và người phụ trách, có email hợp lệ và quyền xem, duyệt báo giá. Nhờ quản trị kiểm tra Phân quyền hoặc Cấu hình → Luồng duyệt.", ct);
             IReadOnlyList<QuoteApprovalCandidateResponse> people;
             if (step.EveryoneApproves)
             {
@@ -97,7 +101,7 @@ public sealed class QuoteApprovalEmailService(AppDbContext db, IDataProtectionPr
                 var person = step.Candidates.FirstOrDefault(candidate => candidate.Id == chosenId);
                 if (person is null)
                     throw await StepErrorAsync(step, index, "QUOTE_APPROVAL_STEP_INVALID_APPROVER", label =>
-                        $"Bước {index + 1}: chọn một {label} khác người gửi, đang hoạt động, có quyền xem và duyệt báo giá cùng email hợp lệ (ví dụ: ten@nicon.vn).", ct);
+                        $"Bước {index + 1}: chọn một {label} khác người lập, người gửi và người phụ trách, đang hoạt động, có quyền xem và duyệt báo giá cùng email hợp lệ (ví dụ: ten@nicon.vn).", ct);
                 people = [person];
             }
             result.AddRange(people.Select(person => new QuoteApprovalStep(step.Order, step.Name, step.RoleCode,
@@ -116,14 +120,23 @@ public sealed class QuoteApprovalEmailService(AppDbContext db, IDataProtectionPr
 
     // The role name is read only for the error, never on the happy path.
     private async Task<QuoteOperationException> StepErrorAsync(QuoteApprovalChainStepResponse step, int index,
-        string code, Func<string, string> message, CancellationToken ct) =>
-        new(message(await SourceLabels.VietnameseAsync(db, step.RoleLabelKey, step.RoleName, ct)), code,
-            new Dictionary<string, object>
-            {
-                ["step"] = index + 1,
-                ["roleLabelKey"] = step.RoleLabelKey ?? "",
-                ["roleName"] = step.RoleName,
-            });
+        string code, Func<string, string> message, CancellationToken ct)
+    {
+        var label = await SourceLabels.VietnameseAsync(db, step.RoleLabelKey, step.RoleName, ct);
+        var values = new Dictionary<string, object>
+        {
+            ["step"] = index + 1,
+            ["roleLabelKey"] = step.RoleLabelKey ?? "",
+            ["roleName"] = step.RoleName,
+        };
+        // A "member of a department" step reads "Thành viên · Kinh doanh", not just "Thành viên".
+        if (RoleReference.Parse(step.RoleCode).IsAnyRole && step.DepartmentLabelKey is { } departmentKey)
+        {
+            values["departmentLabelKey"] = departmentKey;
+            label += " · " + await SourceLabels.VietnameseAsync(db, departmentKey, departmentKey, ct);
+        }
+        return new(message(label), code, values);
+    }
 
     public Task<IReadOnlySet<(int UserId, string RoleCode)>> CanDecideAsync(
         IReadOnlyCollection<(int UserId, string RoleCode)> approvers, CancellationToken ct) =>
@@ -144,7 +157,7 @@ public sealed class QuoteApprovalEmailService(AppDbContext db, IDataProtectionPr
             throw new QuoteOperationException("Chỉ báo giá ở trạng thái Nháp mới được gửi duyệt.");
         if (string.IsNullOrWhiteSpace(rowVersion) || rowVersion != CrmConcurrency.Encode(quote.RowVersion))
             throw new QuoteOperationException("Báo giá đã thay đổi. Vui lòng tải lại và xem trước email lần nữa.");
-        var chain = await BuildChainAsync(callerId, chosenApprovers, ct);
+        var chain = await BuildChainAsync(callerId, quote.OwnerUserId, quote.CreatedByUserId, chosenApprovers, ct);
         var approver = await db.Users.AsNoTracking().SingleAsync(u => u.Id == chain[0].ApproverUserId, ct);
         var ccEmails = await GetCcEmailsAsync(quote, approver.Id, ct);
         if (JsonSerializer.Serialize(ccEmails).Length > 20000)

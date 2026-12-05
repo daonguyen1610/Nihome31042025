@@ -465,11 +465,16 @@ thiết kế/thi công chỉ seed ở môi trường `Development`
   `GET /contracts/{id}/review-chain`, `POST /contracts/{id}/review/{submit|approve|reject}`;
   người duyệt cần `crm.contracts.view` và đúng vai trò của bước; migration
   `AddContractReview`, `Down` đưa UnderReview/Approved về Draft); các luồng khác là cấu hình tham chiếu. Mặc định
-  `quotes|approve` là một bước `DEPT_HEAD:PROCUREMENT` (trước N-05 là `PROCUREMENT_MANAGER`). Migration `AlignQuoteApprovalWorkflow` sửa chuỗi cũ (Sales
-  Manager → BGĐ) và ghi chú mẫu thông báo trên DB đang chạy, chỉ khi admin chưa sửa; `Down`
-  khôi phục. Một dòng chỉ được coi là "chưa sửa" khi mô tả khớp và từng bước (tên, vai trò,
-  thời hạn, "cần tất cả", đọc bằng `OPENJSON`) đúng bản mặc định; `Down` dùng cùng cách so
-  với chuỗi mới. Nhãn cũ chỉ bị xoá khi chữ còn đúng bản seed, chữ admin đã sửa được giữ. Trang Luồng duyệt hiện chuỗi vai
+  `quotes|approve` (seed cho cài đặt mới, theo ma trận phê duyệt ngày 19/11/2026 và xác nhận
+  05/12/2026) có hai bước: `*:CRM` "Phòng Kinh doanh kiểm tra" (24 giờ), rồi `BGD`
+  "Ban Giám đốc phê duyệt" (48 giờ). Migration `AlignQuoteApprovalWorkflow` từng sửa chuỗi cũ
+  (Sales Manager → BGĐ) và ghi chú mẫu thông báo, chỉ khi admin chưa sửa; cách nhận "chưa sửa"
+  của nó (mô tả khớp, từng bước đọc bằng `OPENJSON ... EXCEPT`) là mẫu cho bước chuyển luồng
+  mặc định cũ sang mới. Việc chuyển dòng `quotes|approve` còn đúng bản một bước
+  `DEPT_HEAD:PROCUREMENT` cũ (giữ `Name`, `IsActive`, `SortOrder`) được để dành cho migration
+  EF gộp. PR #515 không có migration, nên DB đang chạy giữ luồng cũ cho đến lúc đó, và admin
+  tự sửa được ở `/admin/workflows`. Điều kiện nhận "bản cũ chưa bị sửa" nằm ở mục "Điều kiện
+  luồng mặc định cũ chưa bị sửa" của `data-model.md` trong gói kế hoạch #515. Trang Luồng duyệt hiện chuỗi vai
   trò duyệt và tìm theo tên luồng hoặc vai trò. Hộp thoại chọn nghiệp vụ theo tên
   (`BUSINESS_ACTIONS` trong `Workflows.tsx`, nghiệp vụ đã có luồng bị khoá); mã
   module/action chỉ nhập khi chọn "Nghiệp vụ khác". Bước không đặt tên được lưu là
@@ -483,8 +488,8 @@ thiết kế/thi công chỉ seed ở môi trường `Development`
   backfill khi tiêu đề chuẩn chưa đổi.
 - Dữ liệu mẫu theo đúng luật nghiệp vụ mà service áp dụng, để mở rồi lưu lại không bị
   từ chối:
-  - Báo giá mẫu do Trưởng phòng Cung ứng (người duyệt được chọn) duyệt, không phải
-    người gửi; VO do Trưởng phòng Kinh doanh quyết định; nghiệm thu và hoàn công do
+  - Báo giá mẫu do Ban Giám đốc (người duyệt được chọn) duyệt, không phải
+    người gửi hay người phụ trách; VO do Trưởng phòng Kinh doanh quyết định; nghiệm thu và hoàn công do
     Chỉ huy trưởng lập, PM duyệt. Không bản ghi mẫu nào để người lập tự duyệt.
   - Hợp đồng mẫu Đang thực hiện/Tạm dừng/Hoàn thành thuộc loại cần Pháp lý có bản ghi
     kích hoạt trên gói Pháp lý của dự án. Đơn mua hàng mẫu (`HD-SAMPLE-NCC-001`) không
@@ -1062,7 +1067,7 @@ như Customer. Truy cập theo owner, `crm.quotes.view.all` cho xem chéo owner.
 | `GET` | `/api/quotes/{id}/approval-candidates` | — | Người duyệt hợp lệ của bước 1 (client một bước) |
 | `POST` | `/api/quotes/{id}/approval-email-preview` | — | Preview email duyệt |
 | `POST` | `/api/quotes/{id}/submit` | — | Draft → PendingApproval |
-| `POST` | `/api/quotes/{id}/approve`, `/reject-internal` | `crm.quotes.approve` | Chỉ người duyệt được chọn |
+| `POST` | `/api/quotes/{id}/approve`, `/reject-internal` | `crm.quotes.approve` | Chỉ người duyệt được chọn; người lập, người gửi và người phụ trách bị `QUOTE_APPROVAL_AUTHOR`. `reject-internal` bắt buộc `note` (lý do) |
 | `GET` | `/api/quotes/{id}/project-boq` | `crm.quotes.view` + scope | BOQ dự án đã duyệt mới nhất cho Sales |
 
 Picker: server áp search và owner scope trước khi phân trang; loại Opportunity
@@ -1078,11 +1083,27 @@ tạo kèm giá cũ vẫn giữ cho tích hợp và test lịch sử. Sales khô
 Opportunity của owner khác. Gửi lại `Idempotency-Key` trả response tạo ban đầu.
 
 Duyệt nội bộ theo luồng `quotes|approve` ở `/admin/workflows` (`QuoteApprovalChain`; không
-có luồng đang bật thì một bước `DEPT_HEAD:PROCUREMENT`, `QuoteApprovalChain.DefaultApproverRole`, theo ghi chú 30/10/2026 và xác nhận
-31/10/2026):
+có luồng đang bật thì chuỗi dự phòng `QuoteApprovalChain.Default` gồm hai bước `*:CRM` (24 giờ) và `BGD` (48 giờ), bằng
+luồng seed; báo giá cũ không có `ApprovalStepsJson` vẫn dùng `QuoteApprovalChain.DefaultApproverRole`
+= `DEPT_HEAD:PROCUREMENT`, theo xác nhận 05/12/2026):
+
+- Đích `*:PHÒNG` (`RoleReference.AnyRole`, ví dụ `*:CRM`) của `approverRoleCode` nghĩa là mọi
+  người đang hoạt động của phòng đó, ở mọi vai trò đang bật; `RoleReference.Matches` khớp theo
+  phòng, còn `*` trần không khớp ai. Dạng này chỉ hợp lệ ở luồng `quotes|approve`; luồng khác
+  bị `400 WORKFLOW_STEP_ANY_MEMBER_NOT_ALLOWED`, phòng không tồn tại hoặc đã tắt bị
+  `400 WORKFLOW_STEP_DEPARTMENT_INVALID` (mã có từ trước cho bước `VAI_TRÒ:PHÒNG`, nay dùng cả
+  cho `*:PHÒNG`). Người của bước vẫn cần grant `crm.quotes.view` + `crm.quotes.approve` theo
+  vai trò của họ (quyền không gắn từng người); `BGD` có `crm.quotes.approve` mặc định
+  (`rbac-defaults.json`), `DEPT_HEAD:CRM` đã có `crm.**`. Quyền `crm.quotes.approve` cũng cho
+  `extend-validity` mọi báo giá (không giới hạn theo phạm vi bản ghi).
+- Người lập (`CreatedByUserId`), người gửi duyệt và người phụ trách báo giá (`Quote.OwnerUserId`) bị loại khỏi ứng viên mọi
+  bước (`ChainAsync`, `CandidatesAsync`) và không quyết định được: `approve`, `reject-internal`
+  và `QuoteApproverMayDecide` từ chối với `400 QUOTE_APPROVAL_AUTHOR`, kể cả khi họ được chọn từ
+  trước (báo giá chờ từ trước đợt này). Báo giá chờ không đổi được người phụ trách. Mục Chờ tôi duyệt
+  (`PendingApprovalService.QuotesAsync`) đặt `OtherAuthors = [OwnerUserId, CreatedByUserId]` nên không liệt kê, và duyệt thay không áp cho họ.
 
 - `approval-chain` trả từng bước với user đang hoạt động có role của bước, có
-  `crm.quotes.approve`, `crm.quotes.view`, email hợp lệ và khác người gọi. Bước
+  `crm.quotes.approve`, `crm.quotes.view`, email hợp lệ, khác người gọi và khác người phụ trách báo giá. Bước
   `requireAllApprovers` không cần chọn: mọi user hợp lệ thành một mục, duyệt lần lượt.
 - `approval-email-preview` và `submit` nhận `approverUserIds` (một người cho mỗi bước cần
   chọn, theo thứ tự; `approverUserId` vẫn nhận cho chuỗi một bước). Server dựng chuỗi, từ
@@ -1100,19 +1121,26 @@ có luồng đang bật thì một bước `DEPT_HEAD:PROCUREMENT`, `QuoteApprov
   động, đúng role đang bật, có grant role `crm.quotes.view` + `crm.quotes.approve`. Cờ của người
   đang giữ dùng role của bước hiện tại, hoặc Trưởng phòng Cung ứng khi không có bước hợp lệ,
   như khi duyệt và rút lại. Quy tắc này dùng cho quyền quyết định, chuyển bước,
-  cờ `available`, rút lại và kiểm tra hàng chờ email; danh sách ứng viên lúc gửi cần thêm email
+  cờ `available` và kiểm tra hàng chờ email; danh sách ứng viên lúc gửi cần thêm email
   hợp lệ. Trước khi chuyển, người bước sau phải còn duyệt được; không thì 400
   `QUOTE_NEXT_APPROVER_UNAVAILABLE` và báo giá ở nguyên bước hiện tại. `reject-internal` ở
-  bước nào cũng về `Draft` và xoá chuỗi. Người gọi phải là người của bước hiện tại, còn giữ
+  bước nào cũng về `Draft` và xoá chuỗi; `note` bắt buộc sau khi cắt khoảng trắng (thiếu thì
+  `400 QUOTE_RETURN_REASON_REQUIRED`, báo giá, chuỗi và lịch sử không đổi; tối đa 2000 ký tự). Lý
+  do vào `QuoteApprovalLog`. Sau khi lưu, server tạo một thông báo InApp `quote.returned` cho
+  người gửi duyệt (đọc `SubmittedByUserId` trước khi bị xoá; biến mã báo giá, người trả lại, lý
+  do, link; ADMIN sửa ở `/admin/notifications`); `withdraw-approval` không gửi thông báo này. Người gọi phải là người của bước hiện tại, còn giữ
   role của bước; người bước sau gọi sớm nhận `QUOTE_APPROVAL_NOT_YOUR_TURN`.
 - `GET /api/quotes/{id}` của báo giá đang chờ trả `approvalSteps[].available` cho các bước chưa
   duyệt và `approvalApproverAvailable` cho người đang giữ báo giá. Khi người đang giữ không
-  còn đủ điều kiện, người có `crm.quotes.manage` (chủ báo giá, hoặc `view.all`) gọi
-  `withdraw-approval` kèm `rowVersion` (bắt buộc) để về `Draft` (nhật ký `WithdrawApproval`,
-  ghi chú tuỳ chọn). Phiên bản được so trước (`CrmConcurrency.EnsureMatches`): trang cũ nhận
-  409 để tải lại. Khi người đang giữ còn duyệt được, hoặc báo giá chuyển bước giữa lúc kiểm và
-  lúc lưu, trả 400 `QUOTE_WITHDRAW_APPROVER_AVAILABLE`. Nút rút lại chỉ hiện cho chủ báo giá
-  hoặc người có `view.all`, đúng như server cho phép; người khác trong chuỗi thấy ai rút được.
+  còn đủ điều kiện, nút duyệt bị khóa.
+- Báo giá `PendingApproval` không sửa được: `PUT /api/quotes/{id}` trả `400
+  QUOTE_PENDING_LOCKED`. Người có `crm.quotes.manage` (chủ báo giá, hoặc `view.all`) gọi
+  `withdraw-approval` kèm `rowVersion` (bắt buộc) bất cứ lúc nào để về `Draft` (xoá chuỗi,
+  nhật ký `WithdrawApproval`, ghi chú tuỳ chọn). Phiên bản được so trước
+  (`CrmConcurrency.EnsureMatches`): trang cũ nhận 409 để tải lại.
+- Người lập (`CreatedByUserId`), người gửi và người phụ trách không có trong danh sách ứng
+  viên và không quyết định được. `approve`, `reject-internal` của người không đọc được báo giá
+  trả 404 như khi mở báo giá.
 - Duyệt hoặc từ chối một báo giá không còn `PendingApproval` (trang cũ) trả
   `QUOTE_APPROVAL_NOT_PENDING`, trước khi xét vai trò.
 - Người có tên trong chuỗi (trước, đúng hoặc sau lượt) đọc được báo giá, `project-boq`,
@@ -1150,7 +1178,12 @@ có luồng đang bật thì một bước `DEPT_HEAD:PROCUREMENT`, `QuoteApprov
   `QUOTE_APPROVAL_NOT_PENDING`, `QUOTE_APPROVAL_STEP_NO_APPROVER`, `_STEP_UNCHOSEN`,
   `_STEP_INVALID_APPROVER`, `_CHAIN_CHANGED`, `_PERSON_TWICE`, `_NOT_YOUR_TURN`,
   `_NOT_CHOSEN`, `_ROLE_LOST`, `QUOTE_NEXT_APPROVER_UNAVAILABLE`,
-  `QUOTE_WITHDRAW_APPROVER_AVAILABLE` và hai mã `QUOTE_WORKFLOW_*` ở trên. Thân lỗi dựng chung
+  `QUOTE_PENDING_LOCKED`, `QUOTE_APPROVAL_AUTHOR` (người lập, người gửi hoặc người phụ trách
+  quyết định, HTTP 400, `quotes.error.author`), `QUOTE_RETURN_REASON_REQUIRED` (trả lại thiếu lý
+  do, HTTP 400, `quotes.error.returnReasonRequired`), `WORKFLOW_STEP_ANY_MEMBER_NOT_ALLOWED`
+  (`*:PHÒNG` ngoài luồng báo giá, `workflow.error.anyMemberNotAllowed`) và hai mã
+  `QUOTE_WORKFLOW_*` ở trên. Lỗi theo bước của đích `*:PHÒNG` kèm `params.departmentLabelKey`
+  để thông báo nêu tên phòng. Thân lỗi dựng chung
   ở `Infrastructure/CodedErrorBody`.
 - `approval-email-preview` trả To (người duyệt bước 1),
   subject/HTML đã render, các CC hợp lệ và `previewToken` 15 phút. CC là thành
@@ -1159,7 +1192,7 @@ có luồng đang bật thì một bước `DEPT_HEAD:PROCUREMENT`, `QuoteApprov
 - `submit` cần cùng approver, row version và token; server render và kiểm lại báo
   giá, người nhận, CC, template, token rồi đổi trạng thái và xếp hàng dòng
   `quote_approval_emails` trong một lần lưu. Chỉ người duyệt đó (không phải người
-  trình) gọi `approve`/`reject-internal`.
+  trình hay người phụ trách) gọi `approve`/`reject-internal`.
 - Email quyết định ghim người trình ở `QuoteApprovalEmail.RecipientUserId`; ngay
   trước khi gửi kiểm lại tài khoản, email hiện tại và quyền xem báo giá, đổi thì
   chuyển `NeedsReview`. Migration `20261107113000_PinQuoteDecisionRecipient`:

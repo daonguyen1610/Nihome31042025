@@ -72,7 +72,13 @@
       "code": "quote.approval-requested",
       "module": "crm.quotes",
       "channel": "InApp",
-      "adminDescription": "Người được chọn duyệt báo giá (thường là Trưởng phòng Cung ứng) được thông báo trong hệ thống, kèm link mở báo giá. Email duyệt gửi riêng."
+      "adminDescription": "Người duyệt báo giá ở bước hiện tại được thông báo trong hệ thống, kèm link mở báo giá. Email duyệt gửi riêng."
+    },
+    {
+      "code": "quote.returned",
+      "module": "crm.quotes",
+      "channel": "InApp",
+      "adminDescription": "Người gửi duyệt biết báo giá bị trả lại về Nháp, kèm người trả lại và lý do."
     },
     {
       "code": "quote.approved",

@@ -5,8 +5,8 @@ import { approveProjectBoq } from "../fixtures/projectBoq";
 
 /**
  * NICON: the whole Procurement department, head and staff, sees every quote.
- * Only the chosen approver (the Procurement head) decides, and is told in-app
- * with a link to the quote, not only by email.
+ * Only the chosen approvers (a Kinh doanh member, then the Board) decide, and the
+ * first is told in-app with a link to the quote, not only by email.
  */
 test("Procurement sees every quote and the chosen approver is notified with a link", async ({
   page,
@@ -18,6 +18,8 @@ test("Procurement sees every quote and the chosen approver is notified with a li
   const sales = { Authorization: `Bearer ${await loginAs(TEST_USERS.sale)}` };
   const admin = { Authorization: `Bearer ${await loginAs(TEST_USERS.admin)}` };
   const head = { Authorization: `Bearer ${await loginAs(TEST_USERS.procurementManager)}` };
+  const salesHead = { Authorization: `Bearer ${await loginAs(TEST_USERS.salesManager)}` };
+  const board = { Authorization: `Bearer ${await loginAs(TEST_USERS.bgd)}` };
   const officer = { Authorization: `Bearer ${await loginAs(TEST_USERS.procurementOfficer)}` };
   const suffix = Math.random().toString(36).slice(2, 10);
   let customerId = 0;
@@ -72,23 +74,28 @@ test("Procurement sees every quote and the chosen approver is notified with a li
     const quote = (await created.json()) as { id: number; code: string; rowVersion: string };
     quoteId = quote.id;
 
-    // Sales sends it for approval to the Procurement head.
-    const candidates = (await (
-      await api.get(`/api/quotes/${quoteId}/approval-candidates`, { headers: sales })
-    ).json()) as { id: number; roleCode: string }[];
-    const approver = candidates.find(
-      (candidate) => candidate.roleCode === "DEPT_HEAD:PROCUREMENT",
-    )!;
-    expect(approver, "the Procurement head can be chosen").toBeTruthy();
+    // Sales sends it for approval: step 1 the Kinh doanh head, step 2 the Board.
+    const chain = (await (
+      await api.get(`/api/quotes/${quoteId}/approval-chain`, { headers: sales })
+    ).json()) as { candidates: { id: number }[] }[];
+    const idOf = async (headers: Record<string, string>) =>
+      ((await (await api.get("/api/users/me", { headers })).json()) as { id: number }).id;
+    const approverUserIds = [await idOf(salesHead), await idOf(board)];
+    approverUserIds.forEach((id, step) =>
+      expect(
+        chain[step].candidates.some((candidate) => candidate.id === id),
+        `step ${step + 1} approver can be chosen`,
+      ).toBe(true),
+    );
     const preview = await api.post(`/api/quotes/${quoteId}/approval-email-preview`, {
       headers: sales,
-      data: { approverUserId: approver.id, rowVersion: quote.rowVersion },
+      data: { approverUserIds, rowVersion: quote.rowVersion },
     });
     expect(preview.status(), await preview.text()).toBe(200);
     const submitted = await api.post(`/api/quotes/${quoteId}/submit`, {
       headers: sales,
       data: {
-        approverUserId: approver.id,
+        approverUserIds,
         previewToken: (await preview.json()).previewToken,
         rowVersion: quote.rowVersion,
       },
@@ -106,6 +113,13 @@ test("Procurement sees every quote and the chosen approver is notified with a li
       data: { rowVersion: (await submitted.json()).rowVersion },
     });
     expect(officerApprove.status()).toBe(403);
+    // The Procurement head is not in the chain, so cannot decide either.
+    const outsiderApprove = await api.post(`/api/quotes/${quoteId}/approve`, {
+      headers: head,
+      data: { rowVersion: (await submitted.json()).rowVersion },
+    });
+    expect(outsiderApprove.status()).toBe(400);
+    expect((await outsiderApprove.json()).code).toBe("QUOTE_APPROVAL_NOT_CHOSEN");
 
     await page.addInitScript(() => localStorage.setItem("nicon_lang", "vi"));
     await loginInBrowserAs(page, TEST_USERS.procurementOfficer);
@@ -118,8 +132,10 @@ test("Procurement sees every quote and the chosen approver is notified with a li
       "(người duyệt được chọn) được Duyệt hoặc Từ chối duyệt báo giá này",
     );
 
-    // The head gets an in-app notice that opens the quote, ready to approve.
-    const notices = await (await api.get("/api/notifications?take=20", { headers: head })).json();
+    // The step 1 approver gets an in-app notice that opens the quote, ready to approve.
+    const notices = await (
+      await api.get("/api/notifications?take=20", { headers: salesHead })
+    ).json();
     const notice = (
       (Array.isArray(notices) ? notices : notices.items) as {
         title: string;
@@ -127,7 +143,7 @@ test("Procurement sees every quote and the chosen approver is notified with a li
       }[]
     ).find((item) => item.linkUrl === `/admin/quotes/${quoteId}`);
     expect(notice?.title).toContain(quote.code);
-    await loginInBrowserAs(page, TEST_USERS.procurementManager);
+    await loginInBrowserAs(page, TEST_USERS.salesManager);
     await page.goto("/admin/notifications", { waitUntil: "networkidle" });
     await page.getByText(notice!.title).first().click();
     await expect(page).toHaveURL(new RegExp(`/admin/quotes/${quoteId}$`));

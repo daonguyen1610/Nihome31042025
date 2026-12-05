@@ -781,6 +781,8 @@ public sealed class PrecontractCrossDepartmentControlsTests(NihomeWebApplication
         var quote = await PostAsync("/api/quotes", new
         {
             opportunityId = scope.OpportunityId,
+            // The default approval flow is sent by the salesperson who owns the quote.
+            ownerUserId = await WithDbAsync(db => PendingApprovalFixture.UserIdAsync(db, QuoteApprovalTestHelper.Sender)),
             method = "Boq",
             type = "Construction",
             expectedCost = 0m,
@@ -789,6 +791,11 @@ public sealed class PrecontractCrossDepartmentControlsTests(NihomeWebApplication
                 ("MEP-CABLE-01", "Cáp điện Cu/XLPE 4x25mm2", "m", 320m, 480_000m)),
             discountPercent = 0m,
             vatPercent = 8m,
+        });
+        await WithDbAsync(async db =>
+        {
+            await QuoteApprovalTestHelper.MakeOwnerTheCreatorAsync(db, Id(quote));
+            return true;
         });
         return Id(quote);
     }

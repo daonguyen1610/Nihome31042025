@@ -2,7 +2,7 @@
 
 **Module**: 002-crm-sales (module spec sống, không phải feature spec)
 
-**Cập nhật**: 2026-12-04
+**Cập nhật**: 2026-12-05
 
 **Nguồn**: `docs/user_guide.md` mục 2.5, 3.1; `docs/application_developer.md` mục 8, 10.6; quyết định ghi ở `docs/user_guide.md` mục 2.5.5
 
@@ -22,7 +22,11 @@
 | Cổng 1, phiếu đánh giá cơ hội PH-01 | Implemented | Người duyệt mặc định là Open decision (xem User Story 2) |
 | Báo giá: Suất đầu tư, BOQ, phiên bản, Excel 4 ngôn ngữ, gửi khách | Implemented | |
 | Luồng duyệt báo giá, Tài chính rà soát thương mại | Implemented | |
-| Người duyệt báo giá mặc định | Open decision | Code: một bước, Trưởng phòng Cung ứng (họp 31/10); ma trận 19/11: Trưởng bộ phận Kinh doanh rồi Ban giám đốc |
+| Duyệt báo giá hai bước theo ma trận 19/11: một người phòng Kinh doanh có quyền duyệt, rồi một người Ban Giám đốc | Implemented | Issue #515 (epic #516), quyết định 05/12/2026. Người gửi chọn từng người; FR-027, FR-028 |
+| Duyệt báo giá: người lập, người gửi và người phụ trách không duyệt, trả lại bắt buộc lý do và báo người gửi, mã lỗi ổn định | Implemented | Issue #515. FR-029, FR-030 |
+| Đích duyệt "thành viên phòng ban" ở Cấu hình, Luồng duyệt (chỉ luồng báo giá) | Implemented | Issue #515. FR-032 |
+| Báo giá chờ giữ chuỗi cũ, chuỗi dự phòng hai bước, Chờ tôi duyệt và duyệt thay cho cả hai bước | Implemented | Issue #515. FR-031 (phần chuỗi), FR-033 |
+| Chuyển luồng duyệt báo giá của cài đặt hiện có sang luồng hai bước | Target | Chờ migration EF gộp sau cả lô PR của epic #516, PR của #515 không có migration; FR-031 |
 | Đấu thầu: 6 bước, checklist, kế hoạch, dự toán, nộp, kết quả, tỷ lệ trúng | Implemented | |
 | Khảo sát: ảnh, video, điều kiện, PDF, thông báo lịch | Implemented | |
 | Hợp đồng: vòng đời đầy đủ, phụ lục, đợt thanh toán, nhắc gia hạn, tái ký | Implemented | |
@@ -33,7 +37,7 @@
 
 ## Sơ đồ luồng
 
-Các sơ đồ dưới đây vẽ luồng đã giao, lấy từ User Story 1 đến 5 và FR-003 đến FR-026. Khi hành vi đổi, sửa sơ đồ cùng PR.
+Các sơ đồ dưới đây vẽ luồng đã giao, lấy từ User Story 1 đến 5 và FR-003 đến FR-034. Khi hành vi đổi, sửa sơ đồ cùng PR.
 
 ### Đường bán hàng tổng thể
 
@@ -78,9 +82,13 @@ Người duyệt mặc định là Open decision. Khi chưa cấu hình luồng,
 ```mermaid
 stateDiagram-v2
   [*] --> Nhap: Tạo báo giá
-  Nhap --> ChoDuyet: Gửi duyệt nội bộ
-  ChoDuyet --> Nhap: Trả lại
-  ChoDuyet --> DaDuyet: Người duyệt khác người lập
+  Nhap --> ChoKD: Gửi duyệt, chọn một người mỗi bước
+  ChoKD --> ChoBGD: Người Kinh doanh được chọn duyệt
+  ChoKD --> Nhap: Trả lại, bắt buộc có lý do
+  ChoKD --> Nhap: Người phụ trách hoặc người xem mọi báo giá rút về Nháp
+  ChoBGD --> DaDuyet: Người Ban Giám đốc được chọn duyệt
+  ChoBGD --> Nhap: Trả lại, bắt buộc có lý do
+  ChoBGD --> Nhap: Người phụ trách hoặc người xem mọi báo giá rút về Nháp
   DaDuyet --> Nhap: Sửa giá sau duyệt
   DaDuyet --> DaGui: Gửi khách, cần rà soát Tài chính đúng phiên bản
   DaGui --> KhachDuyet: Khách duyệt
@@ -89,7 +97,8 @@ stateDiagram-v2
   KhachDuyet --> [*]
 
   state "Nháp" as Nhap
-  state "Chờ duyệt nội bộ" as ChoDuyet
+  state "Chờ Kinh doanh kiểm tra" as ChoKD
+  state "Chờ Ban Giám đốc phê duyệt" as ChoBGD
   state "Đã duyệt" as DaDuyet
   state "Đã gửi khách" as DaGui
   state "Khách đã duyệt" as KhachDuyet
@@ -98,6 +107,8 @@ stateDiagram-v2
 ```
 
 Báo giá còn có trạng thái Đã huỷ. Thứ tự trạng thái theo FR-006; các cạnh sau Đã gửi khách (Khách đã duyệt, Từ chối, Hết hạn) là các trạng thái spec liệt kê, không phải bảng chuyển trạng thái đã kiểm chứng.
+
+Sơ đồ vẽ luồng mặc định hai bước (FR-027 đến FR-030). Mỗi bước do người gửi chọn một người khi Gửi duyệt; người lập, người gửi và người phụ trách báo giá không duyệt hay trả lại báo giá đó. Báo giá đang chờ không sửa được. Người ở bước nào trả lại cũng phải ghi lý do; báo giá về Nháp và người gửi nhận thông báo kèm lý do. ADMIN đổi được các bước ở Cấu hình, Luồng duyệt (tối đa 3 bước). Rút về Nháp không đòi lý do, làm được ở bất kỳ bước nào đang chờ, và lần gửi sau bắt đầu lại từ bước 1. Báo giá gửi trước thay đổi đi hết chuỗi cũ một bước (Trưởng phòng Cung ứng). Cài đặt hiện có giữ luồng cũ một bước cho đến migration gộp (Target, FR-031).
 
 ### Đấu thầu: sáu bước
 
@@ -202,6 +213,21 @@ Kinh doanh lập báo giá từ giá đầu vào đã duyệt, duyệt nội b�
 6. **Given** báo giá chưa gắn Dự án, **Then** hệ thống yêu cầu gắn Dự án trước.
 7. **Given** mạng lỗi và người dùng lưu lại, **Then** không tạo báo giá trùng.
 
+Duyệt nội bộ theo ma trận phê duyệt 19/11/2026 (Implemented, issue #515; kịch bản 15 giữ luồng cũ ở cài đặt chưa chạy migration gộp, phần chuyển luồng là Target):
+
+8. **Given** cài đặt mới, hoặc luồng Duyệt báo giá còn là luồng mặc định mới, **When** Kinh doanh bấm Gửi duyệt, **Then** hộp thoại hiện đúng hai bước: "Phòng Kinh doanh kiểm tra" và "Ban Giám đốc phê duyệt". Người gửi chọn một người cho mỗi bước. Danh sách bước 1 là người đang hoạt động thuộc phòng Kinh doanh, có quyền xem và duyệt báo giá và email hợp lệ, không giới hạn ở Trưởng bộ phận. Danh sách bước 2 là người Ban Giám đốc đủ điều kiện tương tự. Người lập, người gửi và người phụ trách báo giá không có trong cả hai danh sách. Luồng không ghi tên người.
+9. **Given** nhân viên phòng Kinh doanh không phải Trưởng bộ phận và ADMIN đã cấp quyền Duyệt báo giá cho vai trò của họ ở Phân quyền, **When** Kinh doanh mở Gửi duyệt, **Then** người đó có trong danh sách bước 1 mà không sửa luồng. Người chuyển phòng, nghỉ việc hoặc mất quyền rời danh sách mà không sửa luồng.
+10. **Given** người gửi là Trưởng bộ phận Kinh doanh hoặc người duy nhất của phòng có quyền duyệt, **When** không còn ai khác, **Then** hộp thoại nói bước nào thiếu người, vì sao, và nhờ quản trị cấp quyền Duyệt báo giá cho vai trò của người phòng Kinh doanh ở Phân quyền hoặc kiểm tra Luồng duyệt. Không có người thay thế tự động.
+11. **Given** báo giá chờ bước 1, **When** người Ban Giám đốc được chọn bấm Duyệt (kể cả gọi thẳng API), **Then** server từ chối `QUOTE_APPROVAL_NOT_YOUR_TURN`. Khi người bước 1 duyệt, báo giá sang bước 2, người Ban Giám đốc được chọn nhận email và thông báo kèm link. Khi người bước 2 duyệt, báo giá sang Đã duyệt, lịch sử ghi hai quyết định, người gửi nhận thông báo.
+12. **Given** báo giá chờ duyệt, **When** người không được chọn cho bước hiện tại (Trưởng phòng Cung ứng, người Ban Giám đốc khác, nhân viên Kinh doanh khác) duyệt hoặc trả lại, **Then** server từ chối `QUOTE_APPROVAL_NOT_CHOSEN` và không lộ chi tiết ngoài quyền xem của họ. Một người ở hai bước bị từ chối `QUOTE_APPROVAL_PERSON_TWICE` lúc gửi. Người không đủ điều kiện, kể cả người phụ trách, bị chọn qua API lúc gửi thì bị `QUOTE_APPROVAL_STEP_INVALID_APPROVER`. Người lập báo giá cũng không có trong danh sách. Người được chọn mà là người lập, người gửi hoặc người phụ trách (báo giá chờ từ trước đợt này) bị `QUOTE_APPROVAL_AUTHOR` lúc duyệt hoặc trả lại, và báo giá không đổi. Người có quyền Duyệt báo giá nhưng không được xem báo giá đó nhận "không tìm thấy" như khi mở báo giá.
+13. **Given** người của bước hiện tại trả lại báo giá, **When** không có lý do hoặc lý do chỉ có khoảng trắng, **Then** server từ chối `QUOTE_RETURN_REASON_REQUIRED` (kể cả gọi thẳng API), báo giá không đổi, thông báo nêu cần nhập lý do và cho ví dụ. Khi có lý do, báo giá về Nháp, chuỗi duyệt kết thúc, lịch sử ghi người trả lại, bước, thời điểm và lý do, người gửi nhận email và thông báo trong ứng dụng kèm lý do, mã báo giá và link. Rút lại báo giá không đòi lý do và không gửi thông báo.
+14. **Given** báo giá đã bị trả lại, **When** người gửi sửa và gửi duyệt lại, **Then** hộp thoại Gửi duyệt dùng luồng Duyệt báo giá tại thời điểm gửi lại.
+15. **Given** báo giá đã gửi duyệt trước thay đổi, **When** thay đổi được áp dụng, **Then** người duyệt, chuỗi và hạn của báo giá không đổi, và Trưởng phòng Cung ứng được chọn duyệt hoặc trả lại xong như trước. Báo giá chờ không có danh sách bước (gửi từ thời chưa có chuỗi) vẫn do Trưởng phòng Cung ứng duyệt. Trưởng phòng Cung ứng vẫn xem mọi báo giá nhưng không duyệt báo giá không chờ họ. Cài đặt hiện có chưa chạy migration gộp giữ luồng cũ một bước, dù là luồng mặc định cũ hay luồng ADMIN đã sửa.
+16. **Given** luồng Duyệt báo giá bị tắt, bị xóa hoặc không còn bước hợp lệ, **When** Kinh doanh bấm Gửi duyệt, **Then** hộp thoại hiện chuỗi dự phòng hai bước như luồng mới.
+17. **Given** ADMIN mở Cấu hình, Luồng duyệt, **When** xem hoặc sửa luồng Duyệt báo giá, **Then** thấy hai bước mặc định mới, chọn được "Thành viên · Kinh doanh" cho một bước, và lưu được. Thêm bước thứ 4 bị `WORKFLOW_TOO_MANY_STEPS`; gán bước cho vai trò chưa có quyền xem và duyệt báo giá bị từ chối kèm danh sách bước cần sửa; đích "thành viên phòng ban" ở luồng khác bị `WORKFLOW_STEP_ANY_MEMBER_NOT_ALLOWED`. Sửa luồng chỉ áp dụng cho lần gửi duyệt sau; báo giá đang chờ giữ chuỗi lúc gửi.
+18. **Given** người của bước 1 hoặc bước 2 vắng mặt và đã ủy quyền có thời hạn cho đồng nghiệp cùng vai trò (và cùng phòng với vai trò theo phòng), **When** người nhận mở báo giá đến lượt, **Then** thấy nút Duyệt và Trả lại, quyết định ghi là duyệt thay, và khung lịch sử duyệt thay hiện người nhận, người ủy quyền, hành động, ngày cho cả hai bước. Người nhận là người lập, người gửi hoặc người phụ trách báo giá không thấy báo giá trong Chờ tôi duyệt và bị từ chối khi gọi thẳng API (`QUOTE_APPROVAL_NOT_CHOSEN`, không có bản ghi duyệt thay). Ủy quyền hết hạn hoặc bị thu hồi thì không còn nút duyệt.
+19. **Given** báo giá đang chờ duyệt ở bất kỳ bước nào, **When** ai đó sửa nội dung, **Then** server từ chối `QUOTE_PENDING_LOCKED` và trang không có nút Sửa. **When** người phụ trách bấm Rút về Nháp và xác nhận, **Then** báo giá về Nháp, chuỗi duyệt kết thúc, lịch sử ghi việc rút, không ai nhận thông báo trả lại; sửa xong, gửi duyệt lại từ bước 1. Trang đang mở đã cũ nhận 409 để tải lại.
+
 ---
 
 ### User Story 4 - Đấu thầu từ thư mời tới kết quả (Priority: P1)
@@ -288,6 +314,9 @@ Kinh doanh ghi khảo sát gắn Cơ hội và Dự án, kèm ảnh, video, đi�
 - Biên bản quyết toán hoặc thanh lý duy nhất của hợp đồng đã ở trạng thái đó không xóa được.
 - Email nhắc kẹt ở Đang gửi sau sự cố cần kiểm tra vận hành. Hệ thống không tự gửi lại.
 - Mã gói thầu `TD-YYYY-NNNN` tiếp nối mã lớn nhất đang dùng, xóa gói thầu không ảnh hưởng mã mới.
+- Duyệt báo giá hai bước (Implemented, issue #515): người được chọn nghỉ việc, đổi vai trò hoặc mất quyền sau khi gửi giữ cách xử lý hiện có (báo giá không chuyển sang bước sau khi người đó không còn đủ điều kiện, người phụ trách rút về Nháp để chọn người khác).
+- Duyệt báo giá hai bước (Implemented): hai người cùng bấm quyết định một bước thì kiểm soát đồng thời hiện có của báo giá giữ nguyên, một quyết định thắng.
+- Duyệt báo giá hai bước (Implemented): báo giá dưới ngưỡng biên lợi nhuận tối thiểu hoặc thiếu loại, chi phí dự kiến vẫn bị chặn ở Gửi duyệt, trước khi vào luồng. Luồng có một bước dùng vai trò "mọi người đều duyệt" giữ hành vi hiện có.
 
 ## Requirements
 
@@ -299,7 +328,7 @@ Kinh doanh ghi khảo sát gắn Cơ hội và Dự án, kèm ảnh, video, đi�
 - **FR-004** (Implemented): Cổng 1 MUST chặn tạo báo giá, chuyển Proposal và tạo hợp đồng với Cơ hội ở Prospecting hoặc Qualification chưa qua cổng. Cơ hội ở Proposal trở đi MUST coi là đã qua cổng.
 - **FR-005** (Implemented): Người gửi và người phụ trách Cơ hội MUST NOT duyệt phiếu Cổng 1. Luồng duyệt MUST đọc từ Cài đặt, Luồng duyệt.
 - **FR-006** (Implemented): Báo giá MUST có trạng thái Nháp, Chờ duyệt nội bộ, Đã duyệt, Đã gửi khách, Khách đã duyệt, Từ chối, Hết hạn, Đã huỷ. Mọi lần lưu MUST tạo lịch sử phiên bản và hỗ trợ so sánh. Báo giá MUST có loại (Thiết kế, Thi công, Thiết kế và thi công) và chi phí dự kiến trước VAT; gửi duyệt MUST cần cả hai. Biên lợi nhuận dự kiến là (giá sau chiết khấu, trước VAT trừ chi phí) chia giá đó, làm tròn 1 chữ số thập phân. Gửi duyệt MUST bị chặn khi biên thấp hơn ngưỡng tối thiểu ADMIN đặt ở Cài đặt (ngưỡng trống thì không chặn; mã lỗi `QUOTE_MARGIN_BELOW_THRESHOLD`). Chi phí dự kiến là số nội bộ và MUST NOT vào file Excel hay email gửi khách.
-- **FR-007** (Implemented): Báo giá chỉ chọn giá đầu vào Đã duyệt, còn hiệu lực, cùng dự án, cùng nhóm Cung ứng. Người duyệt MUST khác người lập. Sửa giá sau duyệt MUST đưa báo giá về Nháp.
+- **FR-007** (Implemented): Báo giá chỉ chọn giá đầu vào Đã duyệt, còn hiệu lực, cùng dự án, cùng nhóm Cung ứng. Người duyệt MUST khác người lập, người gửi và người phụ trách báo giá (FR-029). Báo giá đang chờ duyệt MUST NOT sửa được (FR-035). Sửa giá sau duyệt MUST đưa báo giá về Nháp. Người duyệt, số bước và lý do trả lại theo FR-027 đến FR-033.
 - **FR-008** (Implemented): Phương thức Suất đầu tư MUST dùng bảng đơn giá loại Suất đầu tư đang áp dụng. Ghi đè giá MUST cần quyền và lý do tiếng Việt. Thành tiền MUST bằng định mức/m2 nhân đơn giá nhân (1 cộng % hao hụt chia 100). Nhập Excel MUST theo kiểu tất cả hoặc không. Phiên bản đã duyệt MUST NOT chồng thời gian hiệu lực.
 - **FR-009** (Implemented): Phương thức BOQ MUST chép dòng từ BOQ dự án đã duyệt mới nhất. Báo giá MUST NOT cho gõ hay sửa dòng.
 - **FR-010** (Implemented): File Excel báo giá MUST có bản Việt, Anh, Trung, Nhật, giữ số dưới dạng số. Email gửi khách MUST đính kèm file và dùng mẫu sửa được ở `/admin/email-templates` (hiến pháp, Emails).
@@ -319,12 +348,23 @@ Kinh doanh ghi khảo sát gắn Cơ hội và Dự án, kèm ảnh, video, đi�
 - **FR-024** (Target): Hợp đồng mua vào MUST có bước duyệt theo hạn mức (TBP Cung ứng, rồi PM hoặc BGĐ). Hiện hợp đồng mua vào ký được từ Bản nháp.
 - **FR-025** (Partial): Chuyển Lead thành Cơ hội MUST tạo một Dự án ở trạng thái Lập kế hoạch, có mã dự án. Quy tắc mã và khoảng trống so với câu trả lời 19/11 (mã cấp khi qua cổng 1) ghi ở `001-projects` FR-021.
 - **FR-026** (Implemented): Đánh dấu hợp đồng bán ra Đã ký MUST cập nhật CRM trong cùng lần lưu (QT-03 bước 4, M-04): Cơ hội của hợp đồng sang Won với ngày đóng là ngày ký và báo giá thắng gắn vào Cơ hội; báo giá Đã duyệt, Đã gửi hoặc Hết hạn sang CustomerApproved kèm dòng nhật ký; Khách hàng Prospect hoặc InProgress sang Signed. Cơ hội đã Thua giữ nguyên Thua. Người phụ trách hợp đồng tạo từ Cơ hội là người phụ trách Cơ hội. Người phụ trách Cơ hội nhận thông báo chuyển giai đoạn.
+- **FR-027** (Implemented): Luồng mặc định Duyệt báo giá MUST gồm hai bước theo ma trận 19/11/2026 (PRD v2 mục 4: Lập: Sales / KS đấu thầu, Kiểm tra: TP Kinh doanh, Phê duyệt: BGĐ). Chủ sản phẩm chỉnh ma trận ngày 05/12/2026: bước Kiểm tra chọn một người trong phòng Kinh doanh có quyền duyệt, không cố định Trưởng bộ phận. Hai bước là bước 1 "Phòng Kinh doanh kiểm tra" (hạn 24 giờ), bước 2 "Ban Giám đốc phê duyệt" (hạn 48 giờ). Hạn lấy theo Cổng 1, nguồn chưa nêu hạn riêng cho báo giá; ADMIN đổi được. Cài đặt mới MUST có luồng này từ lần khởi tạo đầu, và mô tả luồng MUST nói đúng người duyệt mới. Người gửi MUST chọn đúng một người ở mỗi bước; chỉ người đó quyết định, các thành viên Ban Giám đốc khác MUST NOT duyệt nếu không có ủy quyền.
+- **FR-028** (Implemented): Danh sách người chọn MUST được tính lúc gửi duyệt từ nhân sự hiện tại. Bước 1: người đang hoạt động, thuộc phòng Kinh doanh, có quyền xem và duyệt báo giá và email hợp lệ, không giới hạn ở Trưởng bộ phận. Bước 2: người đang hoạt động trong vai trò Ban Giám đốc có cùng quyền và email. Cấu hình luồng MUST NOT ghi tên người, nên đổi nhân sự, phòng hoặc quyền không đòi sửa luồng. Vai trò Ban Giám đốc MUST có quyền xem và duyệt báo giá theo cấu hình mặc định, trên cài đặt mới và hiện có. Quyền chỉ cấp theo vai trò (với vai trò theo phòng thì theo phòng): ADMIN cấp quyền Duyệt báo giá cho vai trò của nhân viên Kinh doanh ở Phân quyền, và mọi người cùng vai trò trong phòng vào danh sách bước 1. Quyền Duyệt báo giá cũng cho gia hạn hiệu lực mọi báo giá (`POST /api/quotes/{id}/extend-validity`, không giới hạn theo phạm vi bản ghi); giữ nguyên và `docs/user_guide.md` MUST nói rõ khi cấp quyền.
+- **FR-029** (Implemented): Server MUST giữ các quy tắc duyệt hiện có và kiểm lại cho luồng mới: chỉ người được chọn cho bước hiện tại mới duyệt hoặc trả lại; chưa tới lượt bị `QUOTE_APPROVAL_NOT_YOUR_TURN`; người ngoài chuỗi bị `QUOTE_APPROVAL_NOT_CHOSEN`; mỗi người chỉ ở một bước (`QUOTE_APPROVAL_PERSON_TWICE`); người được chọn phải còn đúng vai trò và quyền khi quyết định (`QUOTE_APPROVAL_ROLE_LOST`). Người lập, người gửi và người phụ trách báo giá MUST NOT có trong danh sách và MUST NOT duyệt hay trả lại báo giá đó, kể cả khi duyệt thay (quyết định 05/12/2026). Lúc gửi, người chọn không đủ điều kiện bị `QUOTE_APPROVAL_STEP_INVALID_APPROVER`. Lúc quyết định, việc từ chối này có mã `QUOTE_APPROVAL_AUTHOR` (HTTP 400, nội dung bốn ngôn ngữ). Báo giá đang chờ không đổi được người phụ trách (FR-035). Báo giá chờ từ trước đợt này mà người được chọn là người lập, người gửi hoặc người phụ trách thì không chuyển sang bước của người đó, và người phụ trách rút về Nháp để chọn người khác. Người không được xem báo giá đó MUST nhận "không tìm thấy" khi duyệt hoặc trả lại, không lộ tên người duyệt hay bước.
+- **FR-030** (Implemented): Trả lại báo giá MUST có lý do không rỗng sau khi cắt khoảng trắng, kiểm tra ở server cho mọi bước, mã `QUOTE_RETURN_REASON_REQUIRED` (HTTP 400) với nội dung nêu thiếu gì và cần làm gì; giới hạn độ dài giữ 2000 ký tự hiện có của ghi chú. Khi trả lại, báo giá MUST về Nháp, chuỗi duyệt MUST kết thúc, lý do MUST vào lịch sử cùng người trả lại, bước và thời điểm. Người gửi MUST nhận email (đã có) và thông báo trong ứng dụng (mẫu `quote.returned`) kèm lý do, mã báo giá và link, gửi sau khi việc trả lại đã lưu. Rút lại báo giá MUST NOT đòi lý do hay gửi thông báo trả lại. Thông báo trong ứng dụng cắt nội dung quá 1000 ký tự và thêm dấu …; lịch sử giữ nguyên lý do đầy đủ.
+- **FR-031** (Partial): Báo giá đã gửi duyệt trước thay đổi MUST giữ chuỗi lúc gửi và đi hết chuỗi đó; thay đổi MUST NOT thu hồi quyền xem và duyệt báo giá của Trưởng phòng Cung ứng (cần để báo giá đang chờ hoàn tất). Khi luồng bị tắt, xóa hoặc không còn bước hợp lệ, chuỗi dự phòng MUST là luồng hai bước mới; báo giá chờ không có danh sách bước MUST giữ Trưởng phòng Cung ứng làm người duyệt. Báo giá bị trả lại rồi gửi lại dùng chuỗi hiện hành lúc gửi lại. Phần trên đã giao (Implemented). Phần còn lại là Target: cài đặt hiện có MUST chỉ chuyển sang luồng mới khi luồng còn đúng là mặc định cũ chưa bị ADMIN sửa (một bước Trưởng bộ phận Cung ứng, hạn 24 giờ, không bắt mọi người cùng duyệt, mô tả còn là mô tả mặc định cũ; tên luồng, trạng thái bật tắt và thứ tự hiển thị không xét); luồng ADMIN đã sửa MUST giữ nguyên. Việc chuyển chạy trong migration gộp sau cả lô PR của epic #516, không trong PR của #515, nên đến lúc đó cài đặt hiện có giữ luồng cũ.
+- **FR-032** (Implemented): Luồng Duyệt báo giá MUST còn sửa được ở Cấu hình, Luồng duyệt, tối đa 3 bước không kể người lập; mỗi bước cần một đích có quyền xem và duyệt báo giá: một vai trò, hoặc "thành viên phòng ban" (mọi người đang hoạt động của một phòng có quyền đó, dạng `*:PHÒNG`, chỉ nhận ở luồng báo giá, nhãn "Thành viên · Kinh doanh"). Phòng không còn dùng bị `WORKFLOW_STEP_DEPARTMENT_INVALID`; đích này ở luồng khác bị `WORKFLOW_STEP_ANY_MEMBER_NOT_ALLOWED`. Sửa luồng MUST chỉ áp dụng cho lần gửi duyệt sau. Server MUST NOT cố định người duyệt ở nơi khác ngoài luồng này; chuỗi dự phòng của FR-031 là ngoại lệ đã quyết định (hiến pháp, Principle III).
+- **FR-033** (Implemented): Báo giá chờ ở bước nào MUST hiện trong "Chờ tôi duyệt" của đúng người được chọn ở bước đó, kèm tên bước; người chưa tới lượt MUST NOT duyệt được: nút Duyệt bị khóa và trang nói báo giá đang chờ ai. Ủy quyền duyệt (duyệt thay) MUST dùng được cho cả hai bước, theo quy tắc hiện có (người nhận cùng vai trò và, với vai trò theo phòng, cùng phòng; không phải người lập, người gửi hay người phụ trách, cả ở danh sách Chờ tôi duyệt lẫn lúc duyệt thay); quyết định MUST ghi là duyệt thay và khung lịch sử duyệt thay dùng chung MUST hiện cả hai bước.
+- **FR-034** (Implemented): Thay đổi duyệt báo giá MUST NOT đổi bước Cung ứng báo giá đầu vào, quyền xem mọi báo giá của phòng Cung ứng (quyết định 19/11/2026), chặn Gửi duyệt khi biên lợi nhuận dưới ngưỡng, rà soát thương mại của Tài chính trước khi gửi khách, luồng Cổng 1, luồng nộp thầu và xem xét hợp đồng bán ra. Mọi chữ mới hiện cho người dùng (tên bước, lỗi, nhãn và thông báo) MUST có đủ tiếng Việt, Anh, Trung, Nhật; mọi chữ cũ nhắc Trưởng phòng Cung ứng là người duyệt báo giá MUST được sửa theo cả bốn ngôn ngữ. Ngoại lệ đã biết, không sửa ở đây: thông báo trong ứng dụng `quote.returned` hiện bằng tiếng Việt cho mọi người nhận, vì hệ thống dựng mọi thông báo trong ứng dụng theo tiếng Việt lúc gửi. Ngoại lệ thứ hai, có sẵn cho mọi luồng: tên bước là chữ ADMIN nhập, chưa dịch, hiện nguyên tiếng Việt trong Chờ tôi duyệt và Cấu hình, Luồng duyệt. Chủ sản phẩm chấp nhận ngày 05/12/2026 hai ngoại lệ nữa, dịch ở issue #560: mô tả luồng duyệt do ADMIN nhập, và email kết quả duyệt kèm lý do trả lại.
+
+- **FR-035** (Implemented): Báo giá đang chờ duyệt MUST NOT sửa được nội dung (`QUOTE_PENDING_LOCKED`, HTTP 400, nội dung bốn ngôn ngữ). Người có quyền quản lý báo giá, là người phụ trách hoặc được xem mọi báo giá, MUST rút được về Nháp bất cứ lúc nào khi đang chờ, sau khi xác nhận và kèm phiên bản trang đang xem (cũ thì 409). Rút MUST kết thúc chuỗi duyệt, ghi lịch sử, không đòi lý do và không gửi thông báo trả lại; lần gửi sau bắt đầu từ bước 1 (quyết định 05/12/2026). Tải lên và xóa tài liệu đính kèm giữ hành vi cũ và không bị khóa.
 
 ### Key Entities
 
 - **Customer, Contact**: khách hàng cá nhân hoặc doanh nghiệp, nhiều người liên hệ, lịch sử chăm sóc.
 - **Lead, Opportunity**: lead theo nguồn và phân khúc, cơ hội theo giai đoạn, lý do Thua, phiếu Cổng 1.
 - **Quote, QuoteVersion**: báo giá theo phương thức, phiên bản, nguồn giá đầu vào đã chụp, rà soát Tài chính.
+- **Chuỗi duyệt báo giá, QuoteApprovalLog, ủy quyền duyệt**: danh sách người duyệt theo bước, cố định lúc gửi duyệt và kết thúc khi duyệt xong, trả lại hoặc rút lại; lịch sử từng quyết định kèm lý do; người vắng giao quyền duyệt cho đồng nghiệp cùng vai trò trong khoảng ngày. Không đổi lược đồ.
 - **Tender, TenderChecklistItem, TenderEstimate, TenderSubmissionSnapshot**: gói thầu, checklist, dự toán theo phiên bản, bản chụp nộp.
 - **Survey**: khảo sát, điều kiện, tệp, người đi cùng.
 - **Contract, ContractAppendix, PaymentMilestone, ContractReviewStep**: hợp đồng, phụ lục, đợt thanh toán, chuỗi xem xét.
@@ -339,12 +379,22 @@ Kinh doanh ghi khảo sát gắn Cơ hội và Dự án, kèm ảnh, video, đi�
 - **SC-003**: 0 báo giá chuyển Đã gửi khách khi thiếu rà soát Tài chính Đã duyệt đúng phiên bản.
 - **SC-004**: Mỗi bản chụp nộp thầu giữ đủ phiên bản bằng chứng, dự toán, kế hoạch, rà soát, người nộp, thời điểm.
 - **SC-005**: Lưu lại báo giá, hợp đồng sau lỗi mạng không tạo bản ghi trùng.
+- **SC-006** (Implemented): 100% báo giá gửi duyệt trên luồng mặc định mới đi qua một người phòng Kinh doanh có quyền duyệt rồi Ban Giám đốc; 0 báo giá do Trưởng phòng Cung ứng duyệt khi họ không được chọn.
+- **SC-007** (Implemented): 100% báo giá đang chờ lúc thay đổi hoàn tất theo chuỗi cũ; 0 báo giá bị đổi người duyệt hoặc mắc kẹt.
+- **SC-008** (Implemented): 0 lần trả lại báo giá thành công thiếu lý do, kể cả gọi thẳng API; 100% lần trả lại có lý do trong lịch sử và thông báo gửi người gửi.
+- **SC-009** (Implemented): 0 báo giá được duyệt bởi người lập, người gửi, người phụ trách, người chưa tới lượt hoặc người ngoài chuỗi.
+- **SC-010** (Implemented): ADMIN đổi luồng ở Cấu hình, Luồng duyệt và lần gửi sau dùng luồng đã đổi, không cần sửa mã hay triển khai lại. Người duyệt mới tìm và duyệt báo giá đến lượt trong Chờ tôi duyệt bằng cả bốn ngôn ngữ.
 
 ## Assumptions
 
 - Luồng duyệt báo giá, chuyển bước gói thầu, Ký hợp đồng cấu hình ở Cài đặt, Luồng duyệt, với mặc định ghi ở user guide.
 - Ma trận phê duyệt PRD v2 mục 4 là căn cứ cho vai trò Lập, Kiểm tra, Phê duyệt. Quyết định 02/12/2026 chốt bước xem xét hợp đồng bán ra.
 - Quyết toán và thanh lý ghi nhận kết quả đã duyệt ngoài hệ thống (QT-06). Hệ thống kiểm tra tài liệu và điều kiện, không thay quy trình đó.
+- Duyệt báo giá (Implemented, issue #515, epic #516). Chủ sản phẩm chốt "Chốt theo PRD_v2": ma trận 19/11/2026 (`docs/Nicon/MoMs/2026-11-19/PRD_v2_NICON_Management_System.md` mục 4; bộ quy trình mục 6, QT-00 cổng 2, QT-02 bước 5) thắng quyết định 29 đến 31/10/2026 (`docs/user_guide.md` mục 2.5.5, Trưởng phòng Cung ứng duyệt báo giá đầu ra) về người duyệt. Quyết định 19/11/2026 về việc cả phòng Cung ứng xem mọi báo giá vẫn còn hiệu lực. Thu hồi quyền duyệt báo giá của Trưởng phòng Cung ứng cần một quyết định riêng sau khi hết báo giá đang chờ theo luồng cũ, ngoài phạm vi.
+- Quyết định 05/12/2026 (bình luận của NICON trên issue #515, chủ sản phẩm xác nhận): chọn người duyệt trên danh sách phòng Kinh doanh và Ban Giám đốc, để đổi nhân sự không phải cấu hình lại. Bước 1 là thành viên đang hoạt động của phòng Kinh doanh có quyền duyệt báo giá; bước 2 là một người Ban Giám đốc do người gửi chọn. Nhãn đích "Thành viên · Kinh doanh" ở Cấu hình, Luồng duyệt được chấp nhận. Cấp quyền theo vai trò được chấp nhận. Người lập, người gửi và người phụ trách không bao giờ được chọn hay duyệt, kể cả duyệt thay. Chuỗi dự phòng là luồng hai bước mới. Gửi lại sau khi trả lại dùng chuỗi hiện hành. Quyền Duyệt báo giá cũng cho gia hạn hiệu lực báo giá, giữ nguyên.
+- Quyền Duyệt báo giá của Ban Giám đốc đến cài đặt hiện có qua việc đồng bộ quyền mặc định lúc khởi động (chỉ thêm quyền thiếu, đã kiểm trong mã), không cần migration; bộ đồng bộ cấp lại quyền này nếu ADMIN gỡ, như mọi vai trò kinh doanh.
+- Lịch sử báo giá có hai nơi: tab lịch sử quy trình (người quyết định, ghi chú; duyệt thay ghi tên người ủy quyền, chưa có nhãn "duyệt thay") và khung lịch sử duyệt thay dùng chung. Thêm nhãn vào tab lịch sử quy trình cần liên kết bản ghi ủy quyền với dòng lịch sử, ngoài phạm vi.
+- Kiểm thử và dữ liệu mẫu đã đổi từ Trưởng phòng Cung ứng sang luồng mới trong cùng PR của #515, với đúng vai trò (Kinh doanh gửi, người phòng Kinh doanh có quyền duyệt, Ban Giám đốc phê duyệt, người ngoài luồng bị từ chối; không dùng Super Admin hoặc Admin cho bước nghiệp vụ). `docs/user_guide.md` và `docs/application_developer.md` cập nhật cùng PR.
 
 ## Liên kết
 

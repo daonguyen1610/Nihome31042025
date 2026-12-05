@@ -1395,6 +1395,8 @@ public class TendersControllerTests : IntegrationTestBase
         var quoteResponse = await Client.PostAsJsonAsync("/api/quotes", new
         {
             opportunityId,
+            // The default approval flow is sent by the salesperson who owns the quote.
+            ownerUserId = await WithDbAsync(db => PendingApprovalFixture.UserIdAsync(db, QuoteApprovalTestHelper.Sender)),
             method = "Boq",
             type = "Construction",
             expectedCost = 0m,
@@ -1405,30 +1407,17 @@ public class TendersControllerTests : IntegrationTestBase
         quoteResponse.StatusCode.Should().Be(HttpStatusCode.Created, await quoteResponse.Content.ReadAsStringAsync());
         var quote = await ReadJsonAsync(quoteResponse);
         var quoteId = quote.GetProperty("id").GetInt32();
-        var approverId = await WithDbAsync(db => db.Users.Where(user => user.PhoneNumber == TestDataSeeder.BusinessRolePhonesByCode["DEPT_HEAD:PROCUREMENT"])
-            .Select(user => user.Id).SingleAsync());
-        var approvalPreview = await Client.PostAsJsonAsync($"/api/quotes/{quoteId}/approval-email-preview", new
+        await WithDbAsync(async db =>
         {
-            approverUserId = approverId,
-            rowVersion = quote.GetProperty("rowVersion").GetString(),
+            await QuoteApprovalTestHelper.MakeOwnerTheCreatorAsync(db, quoteId);
+            return true;
         });
-        approvalPreview.EnsureSuccessStatusCode();
-        var submitted = await Client.PostAsJsonAsync($"/api/quotes/{quoteId}/submit", new
-        {
-            approverUserId = approverId,
-            previewToken = (await ReadJsonAsync(approvalPreview)).GetProperty("previewToken").GetString(),
-            rowVersion = quote.GetProperty("rowVersion").GetString(),
-        });
+        quote = await ReadJsonAsync(await Client.GetAsync($"/api/quotes/{quoteId}"));
+        var submitted = await QuoteApprovalTestHelper.SubmitAsync(Client, quoteId, quote.GetProperty("rowVersion").GetString()!);
         submitted.StatusCode.Should().Be(HttpStatusCode.OK, await submitted.Content.ReadAsStringAsync());
-        var previousAuthorization = Client.DefaultRequestHeaders.Authorization;
-        await AuthTestHelper.AuthenticateAsync(Client,
-            actor => AuthTestHelper.LoginAsRoleAsync(actor, "DEPT_HEAD:PROCUREMENT"));
-        var approved = await Client.PostAsJsonAsync($"/api/quotes/{quoteId}/approve", new
-        {
-            rowVersion = (await ReadJsonAsync(submitted)).GetProperty("rowVersion").GetString(),
-        });
+        var approved = await QuoteApprovalTestHelper.ApproveAsync(Client, quoteId,
+            (await ReadJsonAsync(submitted)).GetProperty("rowVersion").GetString()!);
         approved.StatusCode.Should().Be(HttpStatusCode.OK, await approved.Content.ReadAsStringAsync());
-        Client.DefaultRequestHeaders.Authorization = previousAuthorization;
 
         var contract = await Client.PostAsJsonAsync("/api/contracts", new
         {

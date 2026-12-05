@@ -223,6 +223,7 @@ public class QuotesControllerTests : IntegrationTestBase
         var create = await Client.PostAsJsonAsync("/api/quotes", new
         {
             opportunityId = oppId,
+            ownerUserId = await UserIdAsync("SALE"),
             method = "Boq",
             type = "Construction",
             expectedCost = 0m,
@@ -239,6 +240,7 @@ public class QuotesControllerTests : IntegrationTestBase
         created.GetProperty("projectBoqRevisionNumber").GetInt32().Should().Be(1);
 
         var quoteId = created.GetProperty("id").GetInt32();
+        await WithDbAsync(db => QuoteApprovalTestHelper.MakeOwnerTheCreatorAsync(db, quoteId));
         var reopenedBody = await ReadJsonAsync(await Client.GetAsync($"/api/quotes/{quoteId}"));
         reopenedBody.GetProperty("items")[0].GetProperty("itemCode").GetString().Should().Be("BOQ-01");
 
@@ -266,11 +268,7 @@ public class QuotesControllerTests : IntegrationTestBase
 
         var submit = await SubmitWithApprovalAsync(quoteId);
         submit.EnsureSuccessStatusCode();
-        var submitted = await ReadJsonAsync(submit);
-        var approve = await ApproveAsSuperAdminAsync(quoteId, new
-        {
-            rowVersion = submitted.GetProperty("rowVersion").GetString(),
-        });
+        var approve = await ApproveInTwoStepsAsync(quoteId);
         approve.EnsureSuccessStatusCode();
         (await ReadJsonAsync(approve)).GetProperty("status").GetString().Should().Be("Approved");
     }
@@ -423,6 +421,7 @@ public class QuotesControllerTests : IntegrationTestBase
         var payload = new
         {
             opportunityId = oppId,
+            ownerUserId = await UserIdAsync("SALE"),
             method = "UnitCost",
             type = "Construction",
             expectedCost = 0m,
@@ -436,6 +435,7 @@ public class QuotesControllerTests : IntegrationTestBase
         var created = await Client.PostAsJsonAsync("/api/quotes", payload);
         created.StatusCode.Should().Be(HttpStatusCode.Created);
         var quoteId = (await ReadJsonAsync(created)).GetProperty("id").GetInt32();
+        await WithDbAsync(db => QuoteApprovalTestHelper.MakeOwnerTheCreatorAsync(db, quoteId));
 
         var opportunity = await ReadJsonAsync(await Client.GetAsync($"/api/opportunities/{oppId}"));
         opportunity.GetProperty("wonQuoteId").GetInt32().Should().Be(quoteId);
@@ -444,18 +444,7 @@ public class QuotesControllerTests : IntegrationTestBase
             .StatusCode.Should().Be(HttpStatusCode.BadRequest);
 
         // NC-03: the winning quote still goes through internal approval so a contract can use it.
-        var quote = await ReadJsonAsync(await Client.GetAsync($"/api/quotes/{quoteId}"));
-        var approverId = (await ReadJsonAsync(await Client.GetAsync($"/api/quotes/{quoteId}/approval-candidates")))
-            .EnumerateArray().First().GetProperty("id").GetInt32();
-        var rowVersion = quote.GetProperty("rowVersion").GetString();
-        var preview = await ReadJsonAsync(await Client.PostAsJsonAsync($"/api/quotes/{quoteId}/approval-email-preview",
-            new { approverUserId = approverId, rowVersion }));
-        var submitted = await Client.PostAsJsonAsync($"/api/quotes/{quoteId}/submit", new
-        {
-            approverUserId = approverId,
-            previewToken = preview.GetProperty("previewToken").GetString(),
-            rowVersion,
-        });
+        var submitted = await SubmitWithApprovalAsync(quoteId);
         submitted.StatusCode.Should().Be(HttpStatusCode.OK, await submitted.Content.ReadAsStringAsync());
         (await ReadJsonAsync(submitted)).GetProperty("status").GetString().Should().Be("PendingApproval");
     }
@@ -463,7 +452,7 @@ public class QuotesControllerTests : IntegrationTestBase
     [Fact]
     public async Task Submit_RequiresApprovalEmailPreviewAndSelectedApprover()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALE"));
         var quoteId = await CreateQuoteAsync();
 
         var response = await Client.PostAsJsonAsync($"/api/quotes/{quoteId}/submit", new { });
@@ -476,18 +465,14 @@ public class QuotesControllerTests : IntegrationTestBase
     [Fact]
     public async Task Submit_QueuesRenderedEmailAndRestrictsDecisionToSelectedApprover()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALE"));
         var quoteId = await CreateQuoteAsync();
         var quote = await ReadJsonAsync(await Client.GetAsync($"/api/quotes/{quoteId}"));
-        var candidates = await ReadJsonAsync(await Client.GetAsync($"/api/quotes/{quoteId}/approval-candidates"));
-        candidates.EnumerateArray().Should().OnlyContain(candidate =>
-            candidate.GetProperty("roleCode").GetString() == "DEPT_HEAD:PROCUREMENT");
-        var approver = candidates.EnumerateArray().First(c => c.GetProperty("roleCode").GetString() == "DEPT_HEAD:PROCUREMENT");
-        var approverId = approver.GetProperty("id").GetInt32();
+        var approvers = await QuoteApprovalTestHelper.ApproverIdsAsync(Client, quoteId, QuoteApprovalTestHelper.DefaultApprovers);
         var rowVersion = quote.GetProperty("rowVersion").GetString();
 
         var previewResponse = await Client.PostAsJsonAsync($"/api/quotes/{quoteId}/approval-email-preview",
-            new { approverUserId = approverId, rowVersion });
+            new { approverUserIds = approvers, rowVersion });
         previewResponse.StatusCode.Should().Be(HttpStatusCode.OK);
         var preview = await ReadJsonAsync(previewResponse);
         preview.GetProperty("subject").GetString().Should().Contain(quote.GetProperty("code").GetString());
@@ -495,19 +480,272 @@ public class QuotesControllerTests : IntegrationTestBase
 
         var submitted = await Client.PostAsJsonAsync($"/api/quotes/{quoteId}/submit", new
         {
-            approverUserId = approverId,
+            approverUserIds = approvers,
             previewToken = preview.GetProperty("previewToken").GetString(),
             rowVersion,
         });
         submitted.StatusCode.Should().Be(HttpStatusCode.OK);
-        (await ReadJsonAsync(submitted)).GetProperty("approvalApproverUserId").GetInt32().Should().Be(approverId);
+        (await ReadJsonAsync(submitted)).GetProperty("approvalApproverUserId").GetInt32().Should().Be(approvers[0]);
         (await WithDbAsync(db => db.QuoteApprovalEmails.CountAsync(e => e.QuoteId == quoteId))).Should().Be(1);
 
+        // The sender holds no approval permission, so they cannot decide their own quote.
         (await Client.PostAsJsonAsync($"/api/quotes/{quoteId}/approve", new { }))
-            .StatusCode.Should().Be(HttpStatusCode.BadRequest);
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:PROCUREMENT"));
-        (await Client.PostAsJsonAsync($"/api/quotes/{quoteId}/approve", new { }))
-            .StatusCode.Should().Be(HttpStatusCode.OK);
+            .StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        (await DecideAsAsync("DEPT_HEAD:CRM", quoteId, "approve")).StatusCode.Should().Be(HttpStatusCode.OK);
+        (await WithDbAsync(db => db.Quotes.AsNoTracking().SingleAsync(q => q.Id == quoteId)))
+            .ApprovalApproverUserId.Should().Be(approvers[1]);
+    }
+
+    [Fact]
+    public async Task QuoteApproval_DefaultFlow_ListsPeopleForBothStepsAndRunsKinhDoanhThenTheBoard()
+    {
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALE"));
+        var quoteId = await CreateQuoteAsync();
+        var sale = await UserIdAsync("SALE");
+        var crmHead = await UserIdAsync("DEPT_HEAD:CRM");
+        var board = await UserIdAsync("BGD");
+        var procurementHead = await UserIdAsync("DEPT_HEAD:PROCUREMENT");
+
+        // Step 1 names any member of Kinh doanh who may approve; step 2 names the Board.
+        var chain = (await ReadJsonAsync(await Client.GetAsync($"/api/quotes/{quoteId}/approval-chain")))
+            .EnumerateArray().ToList();
+        chain.Select(step => step.GetProperty("roleCode").GetString()).Should().Equal("*:CRM", "BGD");
+        chain[0].GetProperty("roleLabelKey").GetString().Should().Be("workflow.anyMemberRole");
+        chain[0].GetProperty("departmentLabelKey").GetString().Should().Be("rbac.group.crm");
+        IEnumerable<int> Candidates(int step) =>
+            chain[step].GetProperty("candidates").EnumerateArray().Select(item => item.GetProperty("id").GetInt32());
+        Candidates(0).Should().Contain(crmHead);
+        Candidates(0).Should().NotContain([sale, procurementHead, board], "the sender, another department and the Board are not step 1");
+        Candidates(1).Should().Contain(board);
+        Candidates(1).Should().NotContain([sale, crmHead, procurementHead]);
+        (await ReadJsonAsync(await Client.GetAsync($"/api/quotes/{quoteId}/approval-candidates")))
+            .EnumerateArray().Select(item => item.GetProperty("id").GetInt32()).Should().Equal(Candidates(0));
+
+        (await SubmitWithApprovalAsync(quoteId)).StatusCode.Should().Be(HttpStatusCode.OK);
+        var waiting = await WithDbAsync(db => db.Quotes.AsNoTracking().SingleAsync(q => q.Id == quoteId));
+        waiting.Status.Should().Be(QuoteStatus.PendingApproval);
+        waiting.ApprovalApproverUserId.Should().Be(crmHead);
+        (await DecideAsAsync("DEPT_HEAD:CRM", quoteId, "approve")).StatusCode.Should().Be(HttpStatusCode.OK);
+        var atBoard = await WithDbAsync(db => db.Quotes.AsNoTracking().SingleAsync(q => q.Id == quoteId));
+        atBoard.Status.Should().Be(QuoteStatus.PendingApproval);
+        atBoard.ApprovalApproverUserId.Should().Be(board);
+        atBoard.ApprovalStepIndex.Should().Be(1);
+        (await DecideAsAsync("BGD", quoteId, "approve")).StatusCode.Should().Be(HttpStatusCode.OK);
+
+        var approved = await WithDbAsync(db => db.Quotes.AsNoTracking().SingleAsync(q => q.Id == quoteId));
+        approved.Status.Should().Be(QuoteStatus.Approved);
+        approved.ApprovedByUserId.Should().Be(board);
+        (await WithDbAsync(db => db.QuoteApprovalLogs.AsNoTracking().Where(log => log.QuoteId == quoteId &&
+                (log.Action == QuoteWorkflowAction.ApproveStep || log.Action == QuoteWorkflowAction.Approve))
+            .OrderBy(log => log.Id).Select(log => new { log.Action, log.ByUserId }).ToListAsync()))
+            .Should().Equal(
+                new { Action = QuoteWorkflowAction.ApproveStep, ByUserId = (int?)crmHead },
+                new { Action = QuoteWorkflowAction.Approve, ByUserId = (int?)board });
+    }
+
+    [Fact]
+    public async Task QuoteApproval_OutOfTurnAndOutsiders_AreRefusedWithTheirCodes_AndTheQuoteDoesNotChange()
+    {
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALE"));
+        var quoteId = await CreateQuoteAsync();
+        (await SubmitWithApprovalAsync(quoteId)).StatusCode.Should().Be(HttpStatusCode.OK);
+        var before = await WithDbAsync(db => db.Quotes.AsNoTracking().SingleAsync(q => q.Id == quoteId));
+        var logsBefore = await WithDbAsync(db => db.QuoteApprovalLogs.CountAsync(log => log.QuoteId == quoteId));
+
+        // The Board is chosen for step 2, so it is told to wait; it does not decide step 1.
+        foreach (var action in new[] { "approve", "reject-internal" })
+        {
+            var early = await DecideAsAsync("BGD", quoteId, action, "Chờ bước 1");
+            early.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+            var earlyBody = await ReadJsonAsync(early);
+            earlyBody.GetProperty("code").GetString().Should().Be("QUOTE_APPROVAL_NOT_YOUR_TURN");
+            earlyBody.GetProperty("params").GetProperty("current").GetInt32().Should().Be(1);
+            earlyBody.GetProperty("params").GetProperty("total").GetInt32().Should().Be(2);
+
+            // The Procurement head holds the permission but is not in this flow.
+            var outsider = await DecideAsAsync("DEPT_HEAD:PROCUREMENT", quoteId, action, "Không thuộc luồng");
+            outsider.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+            (await ReadJsonAsync(outsider)).GetProperty("code").GetString().Should().Be("QUOTE_APPROVAL_NOT_CHOSEN");
+        }
+
+        var after = await WithDbAsync(db => db.Quotes.AsNoTracking().SingleAsync(q => q.Id == quoteId));
+        (after.Status, after.ApprovalApproverUserId, after.ApprovalStepIndex, after.ApprovalStepsJson)
+            .Should().Be((QuoteStatus.PendingApproval, before.ApprovalApproverUserId, before.ApprovalStepIndex, before.ApprovalStepsJson));
+        (await WithDbAsync(db => db.QuoteApprovalLogs.CountAsync(log => log.QuoteId == quoteId))).Should().Be(logsBefore);
+    }
+
+    [Fact]
+    public async Task Submit_RejectsAnApproverWhoIsNotEligibleForTheStep_AndKeepsTheQuoteADraft()
+    {
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALE"));
+        var quoteId = await CreateQuoteAsync();
+        var approvers = await QuoteApprovalTestHelper.ApproverIdsAsync(Client, quoteId, QuoteApprovalTestHelper.DefaultApprovers);
+        var rowVersion = (await QuoteRowVersionAsync(quoteId))!;
+        var sale = await UserIdAsync("SALE");
+
+        // Step 1: the sender, the Procurement head (another department) and the Board are refused.
+        // Step 2: the Kinh doanh head is refused, and so is a step left unchosen.
+        foreach (var (people, code, step) in new (int[] People, string Code, int Step)[]
+        {
+            ([sale, approvers[1]], "QUOTE_APPROVAL_STEP_INVALID_APPROVER", 1),
+            ([await UserIdAsync("DEPT_HEAD:PROCUREMENT"), approvers[1]], "QUOTE_APPROVAL_STEP_INVALID_APPROVER", 1),
+            ([approvers[1], approvers[1]], "QUOTE_APPROVAL_STEP_INVALID_APPROVER", 1),
+            ([approvers[0], approvers[0]], "QUOTE_APPROVAL_STEP_INVALID_APPROVER", 2),
+            ([approvers[0]], "QUOTE_APPROVAL_STEP_UNCHOSEN", 2),
+        })
+        {
+            using var response = await QuoteApprovalTestHelper.SubmitToAsync(Client, quoteId, rowVersion, people);
+            response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+            var body = await ReadJsonAsync(response);
+            body.GetProperty("code").GetString().Should().Be(code);
+            body.GetProperty("params").GetProperty("step").GetInt32().Should().Be(step);
+        }
+
+        var quote = await WithDbAsync(db => db.Quotes.AsNoTracking().SingleAsync(q => q.Id == quoteId));
+        quote.Status.Should().Be(QuoteStatus.Draft);
+        quote.ApprovalStepsJson.Should().BeNull();
+        (await WithDbAsync(db => db.QuoteApprovalEmails.CountAsync(e => e.QuoteId == quoteId))).Should().Be(0);
+    }
+
+    [Fact]
+    public async Task QuoteApproval_StaffGrantedApproval_JoinStepOne_ButTheSenderIsNeverInTheChain()
+    {
+        await WithDbAsync(db => QuoteApprovalTestHelper.SetSaleMayApproveAsync(db, true));
+        var secondSale = await WithDbAsync(db => PendingApprovalFixture.StandInAsync(db, "SALE"));
+        try
+        {
+            var sale = await UserIdAsync("SALE");
+            var crmHead = await UserIdAsync("DEPT_HEAD:CRM");
+            var board = await UserIdAsync("BGD");
+            await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsync(c, secondSale.Phone, TestDataSeeder.DefaultPassword));
+            var quoteId = await CreateQuoteAsync();
+
+            // A salesperson whose role may approve is offered at step 1; the sender (who owns the quote) is not.
+            var chain = (await ReadJsonAsync(await Client.GetAsync($"/api/quotes/{quoteId}/approval-chain")))
+                .EnumerateArray().ToList();
+            var stepOne = chain[0].GetProperty("candidates").EnumerateArray()
+                .Select(item => item.GetProperty("id").GetInt32()).ToList();
+            stepOne.Should().Contain([sale, crmHead]);
+            stepOne.Should().NotContain(secondSale.Id);
+            (await QuoteApprovalTestHelper.SubmitToAsync(Client, quoteId, (await QuoteRowVersionAsync(quoteId))!, sale, board))
+                .StatusCode.Should().Be(HttpStatusCode.OK);
+
+            // As if the sender were named for the step: they still cannot decide their own quote.
+            await WithDbAsync(async db =>
+            {
+                (await db.Quotes.SingleAsync(q => q.Id == quoteId)).ApprovalApproverUserId = secondSale.Id;
+                return await db.SaveChangesAsync();
+            });
+            var own = await Client.PostAsJsonAsync($"/api/quotes/{quoteId}/approve", new { note = "Duyệt báo giá của mình" });
+            own.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+            (await ReadJsonAsync(own)).GetProperty("code").GetString().Should().Be("QUOTE_APPROVAL_AUTHOR");
+            (await WithDbAsync(db => db.Quotes.AsNoTracking().SingleAsync(q => q.Id == quoteId))).Status
+                .Should().Be(QuoteStatus.PendingApproval);
+
+            // The colleague chosen at step 1 decides it like the head would.
+            await WithDbAsync(async db =>
+            {
+                (await db.Quotes.SingleAsync(q => q.Id == quoteId)).ApprovalApproverUserId = sale;
+                return await db.SaveChangesAsync();
+            });
+            (await DecideAsAsync("SALE", quoteId, "approve")).StatusCode.Should().Be(HttpStatusCode.OK);
+            (await DecideAsAsync("BGD", quoteId, "approve")).StatusCode.Should().Be(HttpStatusCode.OK);
+            (await WithDbAsync(db => db.Quotes.AsNoTracking().SingleAsync(q => q.Id == quoteId))).Status
+                .Should().Be(QuoteStatus.Approved);
+        }
+        finally
+        {
+            await WithDbAsync(db => QuoteApprovalTestHelper.SetSaleMayApproveAsync(db, false));
+            await SetUserActiveAsync(secondSale.Id, false);
+        }
+    }
+
+    [Fact]
+    public async Task QuoteApproval_SomeoneWhoMayApproveButNotSeeTheQuote_LearnsNothingFromARefusal()
+    {
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALE"));
+        var quoteId = await CreateQuoteAsync();
+        (await SubmitWithApprovalAsync(quoteId)).StatusCode.Should().Be(HttpStatusCode.OK);
+        await WithDbAsync(db => QuoteApprovalTestHelper.SetSaleMayApproveAsync(db, true));
+        var stranger = await WithDbAsync(db => PendingApprovalFixture.StandInAsync(db, "SALE"));
+        try
+        {
+            await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsync(c, stranger.Phone, TestDataSeeder.DefaultPassword));
+            foreach (var action in new[] { "approve", "reject-internal" })
+            {
+                var refused = await Client.PostAsJsonAsync($"/api/quotes/{quoteId}/{action}", new { note = "Không thuộc luồng" });
+                // The same answer as opening the quote: no approver name, no step.
+                refused.StatusCode.Should().Be(HttpStatusCode.NotFound);
+            }
+            (await WithDbAsync(db => db.Quotes.AsNoTracking().SingleAsync(q => q.Id == quoteId))).Status
+                .Should().Be(QuoteStatus.PendingApproval);
+        }
+        finally
+        {
+            await WithDbAsync(db => QuoteApprovalTestHelper.SetSaleMayApproveAsync(db, false));
+            await SetUserActiveAsync(stranger.Id, false);
+        }
+    }
+
+    [Fact]
+    public async Task QuoteApproval_OwnerWhoBecomesTheStepApproverWhileWaiting_CannotDecideTheirOwnQuote()
+    {
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALE"));
+        var quoteId = await CreateQuoteAsync();
+        (await SubmitWithApprovalAsync(quoteId)).StatusCode.Should().Be(HttpStatusCode.OK);
+        var crmHead = await UserIdAsync("DEPT_HEAD:CRM");
+        // The quote is handed to the chosen Kinh doanh head while it waits (the owner changes).
+        await WithDbAsync(async db =>
+        {
+            (await db.Quotes.SingleAsync(q => q.Id == quoteId)).OwnerUserId = crmHead;
+            return await db.SaveChangesAsync();
+        });
+        var before = await WithDbAsync(db => db.Quotes.AsNoTracking().SingleAsync(q => q.Id == quoteId));
+
+        foreach (var action in new[] { "approve", "reject-internal" })
+        {
+            var response = await DecideAsAsync("DEPT_HEAD:CRM", quoteId, action, "Báo giá của chính tôi");
+            response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+            var body = await ReadJsonAsync(response);
+            body.GetProperty("code").GetString().Should().Be("QUOTE_APPROVAL_AUTHOR");
+            body.GetProperty("params").EnumerateObject().Should().BeEmpty();
+        }
+
+        var after = await WithDbAsync(db => db.Quotes.AsNoTracking().SingleAsync(q => q.Id == quoteId));
+        (after.Status, after.ApprovalApproverUserId, after.ApprovalStepIndex).Should()
+            .Be((QuoteStatus.PendingApproval, before.ApprovalApproverUserId, before.ApprovalStepIndex));
+        (await WithDbAsync(db => db.QuoteApprovalLogs.AnyAsync(log => log.QuoteId == quoteId &&
+            (log.Action == QuoteWorkflowAction.ApproveStep || log.Action == QuoteWorkflowAction.RejectInternal))))
+            .Should().BeFalse();
+
+        // The quote is not stuck: it says its approver cannot decide, and can be taken back.
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
+        (await ReadJsonAsync(await Client.GetAsync($"/api/quotes/{quoteId}")))
+            .GetProperty("approvalApproverAvailable").GetBoolean().Should().BeFalse();
+        var withdrawn = await Client.PostAsJsonAsync($"/api/quotes/{quoteId}/withdraw-approval",
+            new { rowVersion = await QuoteRowVersionAsync(quoteId) });
+        withdrawn.StatusCode.Should().Be(HttpStatusCode.OK, await withdrawn.Content.ReadAsStringAsync());
+    }
+
+    [Fact]
+    public async Task QuoteApproval_NextApproverWhoBecomesTheOwner_IsNotHandedTheQuote()
+    {
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALE"));
+        var quoteId = await CreateQuoteAsync();
+        (await SubmitWithApprovalAsync(quoteId)).StatusCode.Should().Be(HttpStatusCode.OK);
+        var board = await UserIdAsync("BGD");
+        await WithDbAsync(async db =>
+        {
+            (await db.Quotes.SingleAsync(q => q.Id == quoteId)).OwnerUserId = board;
+            return await db.SaveChangesAsync();
+        });
+
+        var response = await DecideAsAsync("DEPT_HEAD:CRM", quoteId, "approve");
+
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await ReadJsonAsync(response)).GetProperty("code").GetString().Should().Be("QUOTE_NEXT_APPROVER_UNAVAILABLE");
+        (await WithDbAsync(db => db.Quotes.AsNoTracking().SingleAsync(q => q.Id == quoteId)))
+            .ApprovalStepIndex.Should().Be(0);
     }
 
     // ---- The quote approval chain follows Cấu hình → Luồng duyệt (quotes / approve) ----
@@ -623,38 +861,161 @@ public class QuotesControllerTests : IntegrationTestBase
     [Fact]
     public async Task QuoteWorkflow_CannotUseARoleThatCannotApproveQuotes() => await WithQuoteWorkflowAsync(async () =>
     {
-        // The Board has no quote approval permission, so nobody could decide that step.
-        var response = await SaveQuoteWorkflowAsync(("DEPT_HEAD:PROCUREMENT", false), ("BGD", false));
+        // Kế toán has no quote approval permission, so nobody could decide that step.
+        var response = await SaveQuoteWorkflowAsync(("DEPT_HEAD:PROCUREMENT", false), ("ACCOUNTANT", false));
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
         var body = await ReadJsonAsync(response);
         body.GetProperty("code").GetString().Should().Be("QUOTE_WORKFLOW_STEPS_BLOCKED");
         var item = body.GetProperty("params").GetProperty("items").EnumerateArray().Single();
         item.GetProperty("step").GetInt32().Should().Be(2);
         item.GetProperty("issue").GetString().Should().Be("RoleCannotApprove");
-        item.GetProperty("roleLabelKey").GetString().Should().Be("rbac.role.BGD.label");
+        item.GetProperty("roleLabelKey").GetString().Should().Be("rbac.role.ACCOUNTANT.label");
     });
 
     [Fact]
-    public async Task QuoteApproval_SentBeforeChains_IsDecidedByItsOneProcurementManager()
+    public async Task Return_WithoutAReason_IsRefusedAtBothSteps_AndNothingChanges()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALE"));
         var quoteId = await CreateQuoteAsync();
         (await SubmitWithApprovalAsync(quoteId)).StatusCode.Should().Be(HttpStatusCode.OK);
-        // As a quote waiting when this release is deployed: one approver and no chain.
+
+        async Task<(QuoteStatus, int?, int?, string?, int, int, int, int)> Snapshot()
+        {
+            var quote = await WithDbAsync(db => db.Quotes.AsNoTracking().SingleAsync(q => q.Id == quoteId));
+            return (quote.Status, quote.ApprovalApproverUserId, quote.ApprovalStepIndex, quote.ApprovalStepsJson,
+                await WithDbAsync(db => db.QuoteApprovalLogs.CountAsync(log => log.QuoteId == quoteId)),
+                await WithDbAsync(db => db.QuoteChainApprovers.CountAsync(item => item.QuoteId == quoteId)),
+                await WithDbAsync(db => db.QuoteApprovalEmails.CountAsync(e => e.QuoteId == quoteId && e.Kind == "Decision")),
+                await WithDbAsync(db => db.Notifications.CountAsync(n => n.TemplateCode == "quote.returned" && n.RefEntityId == quoteId)));
+        }
+
+        foreach (var role in QuoteApprovalTestHelper.DefaultApprovers)
+        {
+            var before = await Snapshot();
+            foreach (var note in new string?[] { null, "", "   " })
+            {
+                var response = await DecideAsAsync(role, quoteId, "reject-internal", note);
+                response.StatusCode.Should().Be(HttpStatusCode.BadRequest, $"{role} returned without a reason");
+                var body = await ReadJsonAsync(response);
+                body.GetProperty("code").GetString().Should().Be("QUOTE_RETURN_REASON_REQUIRED");
+                body.GetProperty("message").GetString().Should().Contain("lý do");
+                body.GetProperty("params").EnumerateObject().Should().BeEmpty();
+            }
+            (await Snapshot()).Should().Be(before, $"{role} gave no reason, so the quote stays as it was");
+            // Step 1 passes it on, so the same refusal is proven for the Board at step 2.
+            if (role == "DEPT_HEAD:CRM")
+                (await DecideAsAsync(role, quoteId, "approve")).StatusCode.Should().Be(HttpStatusCode.OK);
+        }
+    }
+
+    [Theory]
+    [InlineData("DEPT_HEAD:CRM")]
+    [InlineData("BGD")]
+    public async Task Return_WithAReason_GoesBackToDraft_KeepsTheReason_AndTellsOnlyTheSender(string returnedBy)
+    {
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALE"));
+        var quoteId = await CreateQuoteAsync();
+        (await SubmitWithApprovalAsync(quoteId)).StatusCode.Should().Be(HttpStatusCode.OK);
+        if (returnedBy == "BGD")
+            (await DecideAsAsync("DEPT_HEAD:CRM", quoteId, "approve")).StatusCode.Should().Be(HttpStatusCode.OK);
+        var sale = await UserIdAsync("SALE");
+        var returner = await UserIdAsync(returnedBy);
+        const string reason = "Thiếu điều khoản thanh toán.";
+
+        var response = await DecideAsAsync(returnedBy, quoteId, "reject-internal", reason);
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK, await response.Content.ReadAsStringAsync());
+        (await ReadJsonAsync(response)).GetProperty("status").GetString().Should().Be("Draft");
+        var quote = await WithDbAsync(db => db.Quotes.AsNoTracking().SingleAsync(q => q.Id == quoteId));
+        quote.Status.Should().Be(QuoteStatus.Draft);
+        quote.ApprovalApproverUserId.Should().BeNull();
+        quote.ApprovalStepsJson.Should().BeNull();
+        quote.SubmittedByUserId.Should().BeNull();
+        var log = await WithDbAsync(db => db.QuoteApprovalLogs.AsNoTracking()
+            .SingleAsync(item => item.QuoteId == quoteId && item.Action == QuoteWorkflowAction.RejectInternal));
+        log.Note.Should().Be(reason);
+        log.ByUserId.Should().Be(returner);
+
+        // The person who sent it is told in the app, once, with a link to the quote. This test database
+        // seeds no translations, so the rendered reason is proven in QuoteServiceTests.
+        var notices = await WithDbAsync(db => db.Notifications.AsNoTracking()
+            .Where(n => n.TemplateCode == "quote.returned" && n.RefEntityId == quoteId).ToListAsync());
+        var notice = notices.Should().ContainSingle().Subject;
+        notice.UserId.Should().Be(sale);
+        notice.RefEntityType.Should().Be("Quote");
+        notice.LinkUrl.Should().Be($"/admin/quotes/{quoteId}");
+        (await WithDbAsync(db => db.QuoteApprovalEmails.AnyAsync(e => e.QuoteId == quoteId && e.Kind == "Decision")))
+            .Should().BeTrue("the decision email still goes out");
+    }
+
+    /// <summary>
+    /// A quote waiting when this release is deployed: sent to the Procurement head alone, either with the
+    /// old one-step list or, older still, with no list at all.
+    /// </summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task QuoteApproval_SentBeforeTheTwoStepFlow_IsStillDecidedByItsProcurementManager(bool withOneStepList)
+    {
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALE"));
+        var quoteId = await CreateQuoteAsync();
+        var sale = await UserIdAsync("SALE");
+        var procurement = await UserIdAsync("DEPT_HEAD:PROCUREMENT");
         await WithDbAsync(async db =>
         {
             var quote = await db.Quotes.SingleAsync(q => q.Id == quoteId);
-            quote.ApprovalStepsJson = null;
-            quote.ApprovalStepIndex = null;
+            quote.Status = QuoteStatus.PendingApproval;
+            quote.SubmittedAt = DateTime.UtcNow;
+            quote.SubmittedByUserId = sale;
+            quote.ApprovalApproverUserId = procurement;
+            quote.ApprovalStepsJson = withOneStepList
+                ? QuoteApprovalChain.Write([new QuoteApprovalStep(1, "Trưởng phòng Cung ứng được chọn duyệt",
+                    "DEPT_HEAD:PROCUREMENT", null, 24, procurement, "Trưởng phòng Cung ứng", DateTime.UtcNow, null)])
+                : null;
+            quote.ApprovalStepIndex = withOneStepList ? 0 : null;
             return await db.SaveChangesAsync();
         });
 
-        (await DecideAsAsync("DEPT_HEAD:CRM", quoteId, "approve")).StatusCode
-            .Should().BeOneOf(HttpStatusCode.BadRequest, HttpStatusCode.Forbidden);
-        (await DecideAsAsync("DEPT_HEAD:PROCUREMENT", quoteId, "approve")).StatusCode.Should().Be(HttpStatusCode.OK);
+        // The people of the new flow were not chosen for this quote, so they are refused.
+        foreach (var role in new[] { "DEPT_HEAD:CRM", "BGD" })
+        {
+            var refused = await DecideAsAsync(role, quoteId, "approve");
+            refused.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+            (await ReadJsonAsync(refused)).GetProperty("code").GetString().Should().BeOneOf(
+                "QUOTE_APPROVAL_NOT_CHOSEN", "QUOTE_APPROVAL_NOT_YOUR_TURN");
+        }
         (await WithDbAsync(db => db.Quotes.AsNoTracking().SingleAsync(q => q.Id == quoteId))).Status
-            .Should().Be(QuoteStatus.Approved);
+            .Should().Be(QuoteStatus.PendingApproval);
+
+        (await DecideAsAsync("DEPT_HEAD:PROCUREMENT", quoteId, "approve")).StatusCode.Should().Be(HttpStatusCode.OK);
+        var approved = await WithDbAsync(db => db.Quotes.AsNoTracking().SingleAsync(q => q.Id == quoteId));
+        approved.Status.Should().Be(QuoteStatus.Approved);
+        approved.ApprovedByUserId.Should().Be(procurement);
     }
+
+    [Fact]
+    public async Task QuoteApproval_WhenTheWorkflowIsTurnedOff_SendsThroughTheTwoStepFallback() => await WithQuoteWorkflowAsync(async () =>
+    {
+        (await SaveQuoteWorkflowAsync(("ADMIN", false))).EnsureSuccessStatusCode();
+        await WithDbAsync(async db =>
+        {
+            (await db.WorkflowConfigs.SingleAsync(item => item.Module == "quotes" && item.Action == "approve")).IsActive = false;
+            return await db.SaveChangesAsync();
+        });
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALE"));
+        var quoteId = await CreateQuoteAsync();
+
+        var chain = (await ReadJsonAsync(await Client.GetAsync($"/api/quotes/{quoteId}/approval-chain")))
+            .EnumerateArray().ToList();
+        chain.Select(step => step.GetProperty("roleCode").GetString()).Should().Equal("*:CRM", "BGD");
+        (await SubmitWithApprovalAsync(quoteId)).StatusCode.Should().Be(HttpStatusCode.OK);
+
+        var steps = QuoteApprovalChain.Read((await WithDbAsync(db =>
+            db.Quotes.AsNoTracking().SingleAsync(q => q.Id == quoteId))).ApprovalStepsJson);
+        steps.Select(step => (step.RoleCode, step.SlaHours)).Should().Equal(("*:CRM", 24), ("BGD", 48));
+        steps.Select(step => step.ApproverUserId).Should()
+            .Equal(await UserIdAsync("DEPT_HEAD:CRM"), await UserIdAsync("BGD"));
+    });
 
     [Fact]
     public async Task QuoteApproval_NextApproverNoLongerEligible_StopsTheHandOverAndSaysWhatToDo() => await WithQuoteWorkflowAsync(async () =>
@@ -694,9 +1055,9 @@ public class QuotesControllerTests : IntegrationTestBase
     });
 
     [Fact]
-    public async Task QuoteApproval_WithdrawnBySales_OnlyWhenTheApproverCanNoLongerDecide()
+    public async Task QuoteApproval_WaitingQuote_IsLockedAndSalesWithdrawsItAtAnyTime()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALE"));
         var quoteId = await CreateQuoteAsync();
         var draftVersion = await QuoteRowVersionAsync(quoteId);
         (await SubmitWithApprovalAsync(quoteId)).StatusCode.Should().Be(HttpStatusCode.OK);
@@ -707,46 +1068,48 @@ public class QuotesControllerTests : IntegrationTestBase
         // Negative: without the version the user saw, nothing is withdrawn.
         (await Client.PostAsJsonAsync($"/api/quotes/{quoteId}/withdraw-approval", new { }))
             .StatusCode.Should().Be(HttpStatusCode.BadRequest);
-        // Negative: while the Procurement Manager can still decide, Sales cannot take it back,
-        // even when their email no longer works (it only affects the request email).
-        var procurementId = await UserIdAsync("DEPT_HEAD:PROCUREMENT");
-        var email = await WithDbAsync(db => db.Users.Where(user => user.Id == procurementId)
-            .Select(user => user.Email).SingleAsync());
-        await SetUserEmailAsync(procurementId, "khong-con-email");
-        try
+        // Negative: what the approvers decide cannot change under them.
+        var edit = new
         {
-            var early = await Client.PostAsJsonAsync($"/api/quotes/{quoteId}/withdraw-approval",
-                new { rowVersion = await QuoteRowVersionAsync(quoteId) });
-            early.StatusCode.Should().Be(HttpStatusCode.BadRequest);
-            (await ReadJsonAsync(early)).GetProperty("code").GetString().Should().Be("QUOTE_WITHDRAW_APPROVER_AVAILABLE");
-            (await ReadJsonAsync(await Client.GetAsync($"/api/quotes/{quoteId}")))
-                .GetProperty("approvalApproverAvailable").GetBoolean().Should().BeTrue();
-        }
-        finally { await SetUserEmailAsync(procurementId, email); }
+            areaSqm = 200m,
+            unitPricePerSqm = 5_000_000m,
+            discountPercent = 0m,
+            vatPercent = 8m,
+        };
+        var locked = await Client.PutAsJsonAsync($"/api/quotes/{quoteId}", edit);
+        locked.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await ReadJsonAsync(locked)).GetProperty("code").GetString().Should().Be("QUOTE_PENDING_LOCKED");
 
-        var procurement = await UserIdAsync("DEPT_HEAD:PROCUREMENT");
-        await WithUserInactiveAsync(procurement, async () =>
-        {
-            var shown = await ReadJsonAsync(await Client.GetAsync($"/api/quotes/{quoteId}"));
-            shown.GetProperty("approvalApproverAvailable").GetBoolean().Should().BeFalse();
-
-            var withdrawn = await Client.PostAsJsonAsync($"/api/quotes/{quoteId}/withdraw-approval",
-                new { note = "Trưởng phòng Cung ứng nghỉ phép dài ngày", rowVersion = await QuoteRowVersionAsync(quoteId) });
-            withdrawn.StatusCode.Should().Be(HttpStatusCode.OK, await withdrawn.Content.ReadAsStringAsync());
-            var quote = await WithDbAsync(db => db.Quotes.AsNoTracking().SingleAsync(q => q.Id == quoteId));
-            quote.Status.Should().Be(QuoteStatus.Draft);
-            quote.ApprovalApproverUserId.Should().BeNull();
-            quote.ApprovalStepsJson.Should().BeNull();
-            (await WithDbAsync(db => db.QuoteApprovalLogs.AnyAsync(log => log.QuoteId == quoteId &&
-                log.Action == QuoteWorkflowAction.WithdrawApproval &&
-                log.Note == "Trưởng phòng Cung ứng nghỉ phép dài ngày"))).Should().BeTrue();
-        });
+        // Sales takes it back while the chosen approver can still decide.
+        var withdrawn = await Client.PostAsJsonAsync($"/api/quotes/{quoteId}/withdraw-approval",
+            new { note = "Khách đổi phạm vi công việc", rowVersion = await QuoteRowVersionAsync(quoteId) });
+        withdrawn.StatusCode.Should().Be(HttpStatusCode.OK, await withdrawn.Content.ReadAsStringAsync());
+        var quote = await WithDbAsync(db => db.Quotes.AsNoTracking().SingleAsync(q => q.Id == quoteId));
+        quote.Status.Should().Be(QuoteStatus.Draft);
+        quote.ApprovalApproverUserId.Should().BeNull();
+        quote.ApprovalStepsJson.Should().BeNull();
+        (await WithDbAsync(db => db.QuoteApprovalLogs.AnyAsync(log => log.QuoteId == quoteId &&
+            log.Action == QuoteWorkflowAction.WithdrawApproval &&
+            log.Note == "Khách đổi phạm vi công việc"))).Should().BeTrue();
+        // Taking a quote back is not a return: no "returned" notice for anyone.
+        (await WithDbAsync(db => db.Notifications.CountAsync(n =>
+            n.TemplateCode == "quote.returned" && n.RefEntityId == quoteId))).Should().Be(0);
 
         // Back at work with the old page open: they are told the quote is no longer waiting,
         // not that they lost their role.
-        var late = await DecideAsAsync("DEPT_HEAD:PROCUREMENT", quoteId, "approve");
+        var late = await DecideAsAsync("DEPT_HEAD:CRM", quoteId, "approve");
         late.StatusCode.Should().Be(HttpStatusCode.BadRequest);
         (await ReadJsonAsync(late)).GetProperty("code").GetString().Should().Be("QUOTE_APPROVAL_NOT_PENDING");
+        // The quote is a draft again, so the same edit now goes through for its owner.
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALE"));
+        (await Client.PutAsJsonAsync($"/api/quotes/{quoteId}", new
+        {
+            edit.areaSqm,
+            edit.unitPricePerSqm,
+            edit.discountPercent,
+            edit.vatPercent,
+            rowVersion = await QuoteRowVersionAsync(quoteId),
+        })).EnsureSuccessStatusCode();
     }
 
     [Fact]
@@ -796,12 +1159,12 @@ public class QuotesControllerTests : IntegrationTestBase
     public async Task QuoteWorkflow_SavedBeforeTheChecks_ShowsTheStepNobodyCanApprove() => await WithQuoteWorkflowAsync(async () =>
     {
         // As a database where an administrator edited the old chain before this release, so the
-        // migration left "Sales Manager, then Board" in place: the Board cannot approve quotes.
+        // migration left "Sales Manager, then Accountant" in place: Kế toán cannot approve quotes.
         (await SaveQuoteWorkflowAsync(("DEPT_HEAD:CRM", false))).EnsureSuccessStatusCode();
         await WithDbAsync(async db =>
         {
             var row = await db.WorkflowConfigs.SingleAsync(item => item.Module == "quotes" && item.Action == "approve");
-            row.StepsJson = """[{"order":1,"name":"Trưởng phòng Kinh doanh duyệt","approverRoleCode":"DEPT_HEAD:CRM","slaHours":24,"requireAllApprovers":false},{"order":2,"name":"Ban Giám đốc phê duyệt","approverRoleCode":"BGD","slaHours":48,"requireAllApprovers":true}]""";
+            row.StepsJson = """[{"order":1,"name":"Trưởng phòng Kinh doanh duyệt","approverRoleCode":"DEPT_HEAD:CRM","slaHours":24,"requireAllApprovers":false},{"order":2,"name":"Kế toán duyệt","approverRoleCode":"ACCOUNTANT","slaHours":48,"requireAllApprovers":true}]""";
             return await db.SaveChangesAsync();
         });
 
@@ -819,7 +1182,7 @@ public class QuotesControllerTests : IntegrationTestBase
         var body = await ReadJsonAsync(await SubmitWithChainAsync(quoteId, await UserIdAsync("DEPT_HEAD:CRM")));
         body.GetProperty("code").GetString().Should().Be("QUOTE_APPROVAL_STEP_NO_APPROVER");
         body.GetProperty("params").GetProperty("step").GetInt32().Should().Be(2);
-        body.GetProperty("params").GetProperty("roleLabelKey").GetString().Should().Be("rbac.role.BGD.label");
+        body.GetProperty("params").GetProperty("roleLabelKey").GetString().Should().Be("rbac.role.ACCOUNTANT.label");
     });
 
     private async Task<string?> QuoteRowVersionAsync(int quoteId) =>
@@ -972,12 +1335,13 @@ public class QuotesControllerTests : IntegrationTestBase
     [Fact]
     public async Task ApprovalPreview_CopiesOnlyActiveTeamMembersWithQuoteAccess()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALE"));
         var quoteId = await CreateQuoteAsync();
         var projectId = await AttachSharedProjectAsync(quoteId);
+        // The Procurement head is on the project team but not in the approval chain, so they are copied.
         var managerEmail = await WithDbAsync(async db =>
         {
-            var manager = await db.Users.Include(user => user.RoleEntity).SingleAsync(user => user.PhoneNumber == TestDataSeeder.BusinessRolePhonesByCode["DEPT_HEAD:CRM"]);
+            var manager = await db.Users.Include(user => user.RoleEntity).SingleAsync(user => user.PhoneNumber == TestDataSeeder.BusinessRolePhonesByCode["DEPT_HEAD:PROCUREMENT"]);
             var warehouse = await db.Users.Include(user => user.RoleEntity).SingleAsync(user => user.RoleEntity != null &&
                 user.RoleEntity.Code == "WAREHOUSE");
             foreach (var user in new[] { manager, warehouse })
@@ -994,18 +1358,16 @@ public class QuotesControllerTests : IntegrationTestBase
             return manager.Email;
         });
         var quote = await ReadJsonAsync(await Client.GetAsync($"/api/quotes/{quoteId}"));
-        var approverId = await WithDbAsync(db => db.Users.Where(user =>
-            user.PhoneNumber == TestDataSeeder.BusinessRolePhonesByCode["DEPT_HEAD:PROCUREMENT"])
-            .Select(user => user.Id).SingleAsync());
+        var approvers = await QuoteApprovalTestHelper.ApproverIdsAsync(Client, quoteId, QuoteApprovalTestHelper.DefaultApprovers);
         var rowVersion = quote.GetProperty("rowVersion").GetString();
         var preview = await ReadJsonAsync(await Client.PostAsJsonAsync(
             $"/api/quotes/{quoteId}/approval-email-preview",
-            new { approverUserId = approverId, rowVersion }));
+            new { approverUserIds = approvers, rowVersion }));
         preview.GetProperty("ccEmails").EnumerateArray().Select(item => item.GetString())
             .Should().Equal(managerEmail);
         (await Client.PostAsJsonAsync($"/api/quotes/{quoteId}/submit", new
         {
-            approverUserId = approverId,
+            approverUserIds = approvers,
             previewToken = preview.GetProperty("previewToken").GetString(),
             rowVersion,
         })).StatusCode.Should().Be(HttpStatusCode.OK);
@@ -1018,25 +1380,22 @@ public class QuotesControllerTests : IntegrationTestBase
     [Fact]
     public async Task Submit_RejectsSelfApprovalAndMismatchedPreviewWithoutChangingQuote()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALE"));
         var quoteId = await CreateQuoteAsync();
         var quote = await ReadJsonAsync(await Client.GetAsync($"/api/quotes/{quoteId}"));
         var rowVersion = quote.GetProperty("rowVersion").GetString();
         var senderId = quote.GetProperty("ownerUserId").GetInt32();
+        var approvers = await QuoteApprovalTestHelper.ApproverIdsAsync(Client, quoteId, QuoteApprovalTestHelper.DefaultApprovers);
         (await Client.PostAsJsonAsync($"/api/quotes/{quoteId}/approval-email-preview",
-            new { approverUserId = senderId, rowVersion }))
+            new { approverUserIds = new[] { senderId, approvers[1] }, rowVersion }))
             .StatusCode.Should().Be(HttpStatusCode.BadRequest);
 
-        var candidates = await ReadJsonAsync(await Client.GetAsync($"/api/quotes/{quoteId}/approval-candidates"));
-        var approverId = candidates.EnumerateArray()
-            .First(candidate => candidate.GetProperty("roleCode").GetString() == "DEPT_HEAD:PROCUREMENT")
-            .GetProperty("id").GetInt32();
         var preview = await ReadJsonAsync(await Client.PostAsJsonAsync(
             $"/api/quotes/{quoteId}/approval-email-preview",
-            new { approverUserId = approverId, rowVersion }));
+            new { approverUserIds = approvers, rowVersion }));
         (await Client.PostAsJsonAsync($"/api/quotes/{quoteId}/submit", new
         {
-            approverUserId = approverId,
+            approverUserIds = approvers,
             previewToken = preview.GetProperty("previewToken").GetString() + "tampered",
             rowVersion,
         })).StatusCode.Should().Be(HttpStatusCode.BadRequest);
@@ -1104,11 +1463,11 @@ public class QuotesControllerTests : IntegrationTestBase
     public async Task Submit_Approve_Send_HappyPath()
     {
         await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
-        var quoteId = await CreateQuoteAsync();
+        var quoteId = await CreateQuoteAsync("SALE");
 
         (await SubmitWithApprovalAsync(quoteId))
             .StatusCode.Should().Be(HttpStatusCode.OK);
-        var approved = await ApproveAsSuperAdminAsync(quoteId, new { note = "Đồng ý" });
+        var approved = await ApproveInTwoStepsAsync(quoteId, "Đồng ý");
         approved.StatusCode.Should().Be(HttpStatusCode.OK);
         var decision = await WithDbAsync(db => db.QuoteApprovalEmails
             .SingleAsync(email => email.QuoteId == quoteId && email.Kind == "Decision"));
@@ -1144,10 +1503,10 @@ public class QuotesControllerTests : IntegrationTestBase
     public async Task Send_WithoutRecipient_ReturnsBadRequestAndKeepsApprovedStatus()
     {
         await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
-        var quoteId = await CreateQuoteAsync();
+        var quoteId = await CreateQuoteAsync("SALE");
         (await SubmitWithApprovalAsync(quoteId))
             .StatusCode.Should().Be(HttpStatusCode.OK);
-        (await ApproveAsSuperAdminAsync(quoteId, new { }))
+        (await ApproveInTwoStepsAsync(quoteId))
             .StatusCode.Should().Be(HttpStatusCode.OK);
         var approvedQuote = await ReadJsonAsync(await Client.GetAsync($"/api/quotes/{quoteId}"));
         await CreateApprovedFinanceReviewAsync(
@@ -1179,10 +1538,10 @@ public class QuotesControllerTests : IntegrationTestBase
     public async Task Update_AfterApproval_SpawnsVersionTwo()
     {
         await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
-        var quoteId = await CreateQuoteAsync();
+        var quoteId = await CreateQuoteAsync("SALE");
         (await SubmitWithApprovalAsync(quoteId))
             .EnsureSuccessStatusCode();
-        (await ApproveAsSuperAdminAsync(quoteId, new { }))
+        (await ApproveInTwoStepsAsync(quoteId))
             .EnsureSuccessStatusCode();
 
         var updateRes = await Client.PutAsJsonAsync($"/api/quotes/{quoteId}", new
@@ -1248,11 +1607,11 @@ public class QuotesControllerTests : IntegrationTestBase
     public async Task Delete_QuoteReferencedByContract_BlocksAndPreservesBothRecords()
     {
         await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
-        var quoteId = await CreateQuoteAsync();
+        var quoteId = await CreateQuoteAsync("SALE");
         var quote = await ReadJsonAsync(await Client.GetAsync($"/api/quotes/{quoteId}"));
         var opportunityId = quote.GetProperty("opportunityId").GetInt32();
         (await SubmitWithApprovalAsync(quoteId)).EnsureSuccessStatusCode();
-        (await ApproveAsSuperAdminAsync(quoteId, new { })).EnsureSuccessStatusCode();
+        (await ApproveInTwoStepsAsync(quoteId)).EnsureSuccessStatusCode();
         quote = await ReadJsonAsync(await Client.GetAsync($"/api/quotes/{quoteId}"));
         var customerId = quote.GetProperty("customerId").GetInt32();
         var contractId = await WithDbAsync(async db =>
@@ -1809,43 +2168,26 @@ public class QuotesControllerTests : IntegrationTestBase
         return id;
     }
 
-    private async Task<HttpResponseMessage> SubmitWithApprovalAsync(int quoteId)
-    {
-        var quote = await ReadJsonAsync(await Client.GetAsync($"/api/quotes/{quoteId}"));
-        var approverId = await WithDbAsync(db => db.Users.AsNoTracking()
-            .Where(user => user.PhoneNumber == TestDataSeeder.BusinessRolePhonesByCode["DEPT_HEAD:PROCUREMENT"])
-            .Select(user => user.Id).SingleAsync());
-        var rowVersion = quote.GetProperty("rowVersion").GetString();
-        var previewResponse = await Client.PostAsJsonAsync($"/api/quotes/{quoteId}/approval-email-preview",
-            new { approverUserId = approverId, rowVersion });
-        previewResponse.EnsureSuccessStatusCode();
-        var preview = await ReadJsonAsync(previewResponse);
-        return await Client.PostAsJsonAsync($"/api/quotes/{quoteId}/submit", new
-        {
-            approverUserId = approverId,
-            rowVersion,
-            previewToken = preview.GetProperty("previewToken").GetString(),
-        });
-    }
+    /// <summary>Sends the quote through the default flow as SALE; the quote must belong to SALE.</summary>
+    private async Task<HttpResponseMessage> SubmitWithApprovalAsync(int quoteId) =>
+        await QuoteApprovalTestHelper.SubmitAsync(Client, quoteId, (await QuoteRowVersionAsync(quoteId))!);
 
-    private async Task<HttpResponseMessage> ApproveAsSuperAdminAsync(int quoteId, object body)
-    {
-        var prior = Client.DefaultRequestHeaders.Authorization;
-        try
-        {
-            await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:PROCUREMENT"));
-            return await Client.PostAsJsonAsync($"/api/quotes/{quoteId}/approve", body);
-        }
-        finally { Client.DefaultRequestHeaders.Authorization = prior; }
-    }
+    /// <summary>Both default steps in turn: the Kinh doanh head checks, then the Board approves.</summary>
+    private async Task<HttpResponseMessage> ApproveInTwoStepsAsync(int quoteId, string? note = null) =>
+        await QuoteApprovalTestHelper.ApproveAsync(Client, quoteId, (await QuoteRowVersionAsync(quoteId))!, note);
 
-    private async Task<int> CreateQuoteAsync()
+    /// <summary>
+    /// A quote on a new opportunity of the signed-in user. <paramref name="ownerRole"/> hands the quote to that
+    /// role's seeded user, as a manager does for a salesperson: the default approval flow is sent by SALE.
+    /// </summary>
+    private async Task<int> CreateQuoteAsync(string? ownerRole = null)
     {
         var oppId = await CreateOpportunityAsync();
         var rateCatalogId = await CreateRateCatalogAsync(5_000_000m);
         var res = await Client.PostAsJsonAsync("/api/quotes", new
         {
             opportunityId = oppId,
+            ownerUserId = ownerRole is null ? (int?)null : await UserIdAsync(ownerRole),
             method = "UnitCost",
             type = "Construction",
             expectedCost = 0m,
@@ -1857,7 +2199,14 @@ public class QuotesControllerTests : IntegrationTestBase
             vatPercent = 8m,
         });
         res.EnsureSuccessStatusCode();
-        return (await ReadJsonAsync(res)).GetProperty("id").GetInt32();
+        var id = (await ReadJsonAsync(res)).GetProperty("id").GetInt32();
+        if (ownerRole is not null)
+            await WithDbAsync(async db =>
+            {
+                await QuoteApprovalTestHelper.MakeOwnerTheCreatorAsync(db, id);
+                return id;
+            });
+        return id;
     }
 
     /// <summary>

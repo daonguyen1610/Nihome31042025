@@ -138,7 +138,10 @@ test.describe.serial("quote document management", () => {
       await submitAndApproveQuote(
         api,
         headers,
-        { Authorization: `Bearer ${await loginAs(TEST_USERS.procurementManager)}` },
+        [
+          { Authorization: `Bearer ${await loginAs(TEST_USERS.salesManager)}` },
+          { Authorization: `Bearer ${await loginAs(TEST_USERS.bgd)}` },
+        ],
         quoteId,
         quote.rowVersion,
       );
@@ -362,7 +365,10 @@ test.describe.serial("quote document management", () => {
       await submitAndApproveQuote(
         api,
         headers,
-        { Authorization: `Bearer ${await loginAs(TEST_USERS.procurementManager)}` },
+        [
+          { Authorization: `Bearer ${await loginAs(TEST_USERS.salesManager)}` },
+          { Authorization: `Bearer ${await loginAs(TEST_USERS.bgd)}` },
+        ],
         quoteId,
         quote.rowVersion,
       );

@@ -54,16 +54,76 @@ public class WorkflowConfigSeederTests : IDisposable
     }
 
     [Fact]
-    public void Seed_QuoteApproval_IsTheProcurementManagerTheSenderChooses()
+    public void Seed_QuoteApproval_IsAKinhDoanhMemberThenTheBoard()
     {
         WorkflowConfigSeeder.Seed(_db);
 
-        // QuoteService lets only the chosen Procurement Manager approve, never the sender.
+        // NICON approval matrix 05/12/2026: the sender picks a Kinh doanh member to check, then a BGĐ member to approve.
         var quote = _db.WorkflowConfigs.Single(w => w.Module == "quotes" && w.Action == "approve");
         using var doc = JsonDocument.Parse(quote.StepsJson);
-        var step = Assert.Single(doc.RootElement.EnumerateArray());
-        Assert.Equal("DEPT_HEAD:PROCUREMENT", step.GetProperty("approverRoleCode").GetString());
-        Assert.Contains("Trưởng phòng Cung ứng", quote.Description);
+        var steps = doc.RootElement.EnumerateArray().ToList();
+        Assert.Equal(["*:CRM", "BGD"], steps.Select(step => step.GetProperty("approverRoleCode").GetString()));
+        Assert.Equal([24, 48], steps.Select(step => step.GetProperty("slaHours").GetInt32()));
+        Assert.Contains("Kinh doanh", quote.Description);
+    }
+
+    [Fact]
+    public void Seed_KeepsAStoredQuoteWorkflowWithAnyDepartmentMember()
+    {
+        const string stored = "[{\"order\":1,\"name\":\"Kinh doanh kiểm tra\",\"approverRoleCode\":\"*:CRM\",\"slaHours\":12}]";
+        _db.WorkflowConfigs.Add(new WorkflowConfig
+        {
+            Module = "quotes",
+            Action = "approve",
+            Name = "Duyệt báo giá",
+            StepsJson = stored,
+            CreatedAt = DateTime.UtcNow,
+            UpdatedAt = DateTime.UtcNow,
+        });
+        _db.SaveChanges();
+
+        WorkflowConfigSeeder.Seed(_db);
+
+        // An ADMIN's *:CRM step is not "no steps": the seed must not overwrite it at every startup.
+        Assert.Equal(stored, _db.WorkflowConfigs.Single(item => item.Module == "quotes" && item.Action == "approve").StepsJson);
+    }
+
+    [Fact]
+    public void Seed_RejectsAnyDepartmentMemberOutsideTheQuoteWorkflow()
+    {
+        const string json = """
+            { "workflows": [
+              { "module": "tenders", "action": "submit", "name": "Submit tender", "steps": [
+                { "name": "Check", "approverRoleCode": "*:CRM", "order": 1 }
+              ] }
+            ] }
+            """;
+        using var stream = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(json));
+
+        var error = Assert.Throws<InvalidDataException>(() => WorkflowConfigSeeder.Seed(_db, stream));
+
+        Assert.Contains("*:CRM", error.Message);
+        Assert.Empty(_db.WorkflowConfigs);
+    }
+
+    [Fact]
+    public void Seed_RepairsAStoredStepOfAnyDepartmentMemberOutsideTheQuoteWorkflow()
+    {
+        _db.WorkflowConfigs.Add(new WorkflowConfig
+        {
+            Module = "contracts",
+            Action = "sign",
+            Name = "Ký hợp đồng",
+            StepsJson = "[{\"order\":1,\"name\":\"Kiểm tra\",\"approverRoleCode\":\"*:CRM\"}]",
+            CreatedAt = DateTime.UtcNow,
+            UpdatedAt = DateTime.UtcNow,
+        });
+        _db.SaveChanges();
+
+        WorkflowConfigSeeder.Seed(_db);
+
+        var steps = _db.WorkflowConfigs.Single(item => item.Module == "contracts" && item.Action == "sign").StepsJson;
+        Assert.DoesNotContain("*:CRM", steps);
     }
 
     [Fact]

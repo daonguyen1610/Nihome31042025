@@ -6,7 +6,7 @@ namespace NihomeBackend.Services;
 
 /// <summary>
 /// The outcome email sent to the person who submitted a quote, with the project
-/// team on CC, once Trưởng phòng Cung ứng approves or rejects it.
+/// team on CC, once the quote is approved or one of its approvers returns it.
 /// </summary>
 public static class QuoteApprovalDecisionEmailTemplates
 {

@@ -389,6 +389,11 @@ public class QuoteService(
         {
             throw new QuoteOperationException($"Báo giá đang ở trạng thái {quote.Status} — không thể chỉnh sửa.");
         }
+        // What the approvers decide must not change under them.
+        if (quote.Status == QuoteStatus.PendingApproval)
+            throw new QuoteOperationException(
+                "Báo giá đang chờ duyệt nên không sửa được. Người phụ trách rút báo giá về Nháp, sửa rồi gửi duyệt lại.",
+                "QUOTE_PENDING_LOCKED", new Dictionary<string, object>());
 
         if (!canSeeAll && request.OwnerUserId.HasValue && request.OwnerUserId.Value != callerUserId)
         {
@@ -594,11 +599,13 @@ public class QuoteService(
         if (index + 1 < steps.Count)
         {
             var next = steps[index + 1];
+            var authors = await QuoteAuthorsAsync(id, ct);
             // The next person was fixed when the quote was sent; hand over only if they can
             // still approve, or the quote would wait on someone who cannot decide it.
-            if ((await approvalEmails.CanDecideAsync([(next.ApproverUserId, next.RoleCode)], ct)).Count == 0)
+            if (!MayStillDecide(next.ApproverUserId, authors) ||
+                (await approvalEmails.CanDecideAsync([(next.ApproverUserId, next.RoleCode)], ct)).Count == 0)
                 throw new QuoteOperationException(
-                    $"Không chuyển được báo giá sang bước {index + 2}/{steps.Count}: {next.ApproverName} không còn đủ điều kiện duyệt (tài khoản ngừng hoạt động, đổi vai trò hoặc mất quyền xem, duyệt báo giá). Hãy Từ chối duyệt để Kinh doanh gửi lại với người duyệt khác, hoặc nhờ quản trị khôi phục tài khoản, quyền của người này.",
+                    $"Không chuyển được báo giá sang bước {index + 2}/{steps.Count}: {next.ApproverName} không còn đủ điều kiện duyệt (tài khoản ngừng hoạt động, đổi vai trò, mất quyền xem, duyệt báo giá hoặc nay phụ trách báo giá này). Hãy Từ chối duyệt để Kinh doanh gửi lại với người duyệt khác, hoặc nhờ quản trị khôi phục tài khoản, quyền của người này.",
                     "QUOTE_NEXT_APPROVER_UNAVAILABLE",
                     new Dictionary<string, object>
                     {
@@ -619,7 +626,7 @@ public class QuoteService(
                 rowVersion: req.RowVersion,
                 beforeSave: q =>
                 {
-                    EnsureCurrentApprover(q, caller, "duyệt");
+                    EnsureCurrentApprover(q, caller);
                     var now = DateTime.UtcNow;
                     steps[index] = steps[index] with { DecidedAt = now };
                     steps[index + 1] = next with { StartedAt = now };
@@ -641,7 +648,7 @@ public class QuoteService(
             rowVersion: req.RowVersion,
             beforeSave: q =>
             {
-                EnsureCurrentApprover(q, caller, "duyệt");
+                EnsureCurrentApprover(q, caller);
                 if (steps.Count > 0)
                 {
                     steps[index] = steps[index] with { DecidedAt = DateTime.UtcNow };
@@ -653,50 +660,72 @@ public class QuoteService(
             ct: ct);
     }
 
-    /// <summary>Any step's approver can send the quote back to Sales; the chain ends there.</summary>
+    /// <summary>
+    /// Any step's approver can send the quote back to Sales with a reason; the chain ends there and
+    /// the person who sent it for approval is told in the app.
+    /// </summary>
     public async Task<QuoteResponse?> RejectInternalAsync(int id, QuoteWorkflowRequest req, int caller, bool canApprove, CancellationToken ct = default)
     {
         if (await CurrentApprovalAsync(id, caller, ct) is null) return null;
+        var reason = req.Note?.Trim();
+        if (string.IsNullOrEmpty(reason))
+            throw new QuoteOperationException("Cần nhập lý do khi trả lại báo giá. Ví dụ: Thiếu điều khoản thanh toán.",
+                "QUOTE_RETURN_REASON_REQUIRED", new Dictionary<string, object>());
         await QuoteApprovalChain.ClearApproversAsync(db, id, ct);
         // Rejecting clears SubmittedByUserId/ApprovalApproverUserId in beforeSave,
         // so the outcome email has to be queued while those fields still exist.
-        await approvalEmails.QueueDecisionAsync(id, caller, approved: false, req.Note, ct);
-        return await TransitionAsync(id, caller, canSeeAll: true,
+        await approvalEmails.QueueDecisionAsync(id, caller, approved: false, reason, ct);
+        int? submitterId = null;
+        var returned = await TransitionAsync(id, caller, canSeeAll: true,
             allowedFrom: [QuoteStatus.PendingApproval],
             to: QuoteStatus.Draft,
             action: QuoteWorkflowAction.RejectInternal,
             permitted: canApprove,
-            note: req.Note,
+            note: reason,
             rowVersion: req.RowVersion,
             beforeSave: q =>
             {
-                EnsureCurrentApprover(q, caller, "từ chối");
+                EnsureCurrentApprover(q, caller);
+                submitterId = q.SubmittedByUserId;
                 q.SubmittedAt = null;
                 q.SubmittedByUserId = null;
                 ClearApprovalChain(q);
             }, ct);
+        // After the save, like the other status notices: a failed notice never undoes the return.
+        if (returned is not null && submitterId is int sender)
+        {
+            try
+            {
+                var approverName = await db.Users.AsNoTracking().Where(user => user.Id == caller)
+                    .Select(user => user.FullName ?? user.Email).FirstOrDefaultAsync(ct);
+                await notifications.NotifyFromTemplateAsync(sender, "quote.returned",
+                    new Dictionary<string, string>
+                    {
+                        ["quoteCode"] = returned.Code,
+                        ["approverName"] = approverName ?? "",
+                        ["reason"] = reason,
+                    },
+                    "Quote", id, $"/admin/quotes/{id}");
+            }
+            catch (Exception ex)
+            {
+                logger.LogWarning(ex, "Quote {QuoteId} return notice failed.", id);
+            }
+        }
+        return returned;
     }
 
-    /// <summary>
-    /// When the person a waiting quote is with can no longer approve it (deactivated, moved to
-    /// another role, or without permission), Sales takes it back to Draft to send it again with
-    /// someone else. Not available while that person can still decide.
-    /// </summary>
+    /// <summary>Sales takes a waiting quote back to Draft at any time, to edit it or send it to other people.</summary>
     public async Task<QuoteResponse?> WithdrawApprovalAsync(int id, QuoteWorkflowRequest req, int caller,
         bool canManage, bool canSeeAll, CancellationToken ct = default)
     {
         var waiting = await db.Quotes.AsNoTracking().Where(q => q.Id == id)
-            .Select(q => new { q.Status, q.ApprovalApproverUserId, q.ApprovalStepsJson, q.ApprovalStepIndex, q.RowVersion })
-            .SingleOrDefaultAsync(ct);
+            .Select(q => new { q.RowVersion }).SingleOrDefaultAsync(ct);
         if (waiting is null) return null;
         // The version the user saw comes first: a page that is out of date is told to reload
         // (409), rather than judged on a quote that has since moved on.
         CrmConcurrency.EnsureMatches(waiting.RowVersion, req.RowVersion);
-        var stillAvailable = waiting.Status == QuoteStatus.PendingApproval &&
-            waiting.ApprovalApproverUserId is int approverId &&
-            (await approvalEmails.CanDecideAsync([(approverId,
-                QuoteApprovalChain.CurrentRoleCode(waiting.ApprovalStepsJson, waiting.ApprovalStepIndex))], ct)).Count == 1;
-        if (!stillAvailable) await QuoteApprovalChain.ClearApproversAsync(db, id, ct);
+        await QuoteApprovalChain.ClearApproversAsync(db, id, ct);
         return await TransitionAsync(id, caller, canSeeAll,
             allowedFrom: [QuoteStatus.PendingApproval],
             to: QuoteStatus.Draft,
@@ -706,12 +735,6 @@ public class QuoteService(
             rowVersion: req.RowVersion,
             beforeSave: q =>
             {
-                // Decided on the quote as checked above; if it moved on meanwhile, nothing is withdrawn.
-                if (stillAvailable || q.ApprovalApproverUserId != waiting.ApprovalApproverUserId ||
-                    q.ApprovalStepIndex != waiting.ApprovalStepIndex)
-                    throw new QuoteOperationException(
-                        "Người duyệt hiện tại vẫn duyệt được báo giá này, nên chưa rút lại được. Hãy chờ họ Duyệt hoặc Từ chối duyệt.",
-                        "QUOTE_WITHDRAW_APPROVER_AVAILABLE", new Dictionary<string, object>());
                 q.SubmittedAt = null;
                 q.SubmittedByUserId = null;
                 ClearApprovalChain(q);
@@ -768,11 +791,26 @@ public class QuoteService(
         return (steps, index);
     }
 
-    private static void EnsureCurrentApprover(Quote quote, int caller, string verb)
+    private static void EnsureCurrentApprover(Quote quote, int caller)
     {
-        if (!ApprovalDecisionRules.QuoteApproverMayDecide(quote.ApprovalApproverUserId, quote.SubmittedByUserId, caller))
-            throw new QuoteOperationException($"Chỉ người được chọn cho bước hiện tại, khác người gửi duyệt, mới được {verb} báo giá.");
+        if (!ApprovalDecisionRules.QuoteApproverMayDecide(quote.ApprovalApproverUserId, quote.SubmittedByUserId,
+                quote.OwnerUserId, quote.CreatedByUserId, caller))
+            throw new QuoteOperationException(
+                "Người lập, người gửi duyệt và người phụ trách báo giá không tự duyệt, từ chối hay trả lại báo giá của mình. Nhờ người duyệt khác được chọn, hoặc người phụ trách rút về Nháp để chọn người khác.",
+                "QUOTE_APPROVAL_AUTHOR", new Dictionary<string, object>());
     }
+
+    /// <summary>The people who may not decide a quote: who made it, who sent it and who owns it now.</summary>
+    private sealed record QuoteAuthors(int? SubmittedBy, int? Owner, int? Creator);
+
+    private async Task<QuoteAuthors> QuoteAuthorsAsync(int id, CancellationToken ct) =>
+        await db.Quotes.AsNoTracking().Where(q => q.Id == id)
+            .Select(q => new QuoteAuthors(q.SubmittedByUserId, q.OwnerUserId, q.CreatedByUserId))
+            .SingleOrDefaultAsync(ct) ?? new QuoteAuthors(null, null, null);
+
+    private static bool MayStillDecide(int approverId, QuoteAuthors authors) =>
+        ApprovalDecisionRules.QuoteApproverMayDecide(approverId, authors.SubmittedBy, authors.Owner, authors.Creator,
+            approverId);
 
     private static void ClearApprovalChain(Quote quote)
     {
@@ -1828,15 +1866,17 @@ public class QuoteService(
             .Select(step => (step.ApproverUserId, step.RoleCode)).ToList();
         if (response.ApprovalApproverUserId is int approverId) open.Add((approverId, currentRole));
         var canDecide = await approvalEmails.CanDecideAsync(open, ct);
+        var authors = await QuoteAuthorsAsync(response.Id, ct);
         response.ApprovalApproverAvailable = response.ApprovalApproverUserId is int current &&
-            canDecide.Contains((current, currentRole));
+            MayStillDecide(current, authors) && canDecide.Contains((current, currentRole));
         for (var index = 0; index < response.ApprovalSteps.Count; index++)
         {
             var step = response.ApprovalSteps[index];
             if (step.State == "Approved") continue;
             response.ApprovalSteps[index] = step with
             {
-                Available = canDecide.Contains((step.ApproverUserId, step.RoleCode)),
+                Available = MayStillDecide(step.ApproverUserId, authors) &&
+                    canDecide.Contains((step.ApproverUserId, step.RoleCode)),
             };
         }
         return response;
@@ -1855,6 +1895,7 @@ public class QuoteService(
         CustomerName = q.Opportunity?.Customer?.Name,
         OperationalProjectId = q.OperationalProjectId,
         OwnerUserId = q.OwnerUserId,
+        CreatedByUserId = q.CreatedByUserId,
         OwnerName = q.Owner?.FullName,
         Method = q.Method.ToString(),
         Version = q.Version,
