@@ -1,5 +1,7 @@
 ---
 name: "speckit-tasks"
+model: sonnet
+effort: medium
 description: "Generate an actionable, dependency-ordered tasks.md for the feature based on available design artifacts."
 argument-hint: "Optional task generation constraints"
 compatibility: "Requires spec-kit project structure with .specify/ directory"

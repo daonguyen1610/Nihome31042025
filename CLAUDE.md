@@ -21,7 +21,7 @@ When two repository rules conflict, the more specific and more recent one wins. 
 - **Reuse.** Search before you write, especially `src/lib/`, `Services/` and the shared frontend utilities. Add no dependency without a reason.
 - **Checkable goals.** Turn each task into a goal you can verify: a bug becomes a failing test that then passes, a refactor keeps the tests green. For multi-step work, write a short plan with a check per step.
 - **Cost.** Read only the relevant files. Prefer targeted tests to the full suite, which is slow. Repeat no check without a reason. Never trade correctness or security for tokens.
-- **Effort.** Low for docs, formatting and routine fixes; medium for multi-file features and business logic; high for hard debugging, architecture, security, specs and important reviews; extra high for critical changes. Raise it when new risk appears.
+- **Model and effort.** Use the model and effort that "Model and effort per step" sets for each step. For work outside that table: low effort for docs, formatting and routine fixes; high for hard debugging, architecture and security; extra high for critical changes. Raise it when new risk appears.
 - **Review your own diff as a stranger's.** Read the whole relevant diff for logic errors, security holes, races, data integrity and regressions. Verify each finding in the code, separate confirmed bugs from possible risks, and report by severity. Never claim a test passed unless it ran. Approve nothing with an open critical issue.
 - Record trade-offs, assumptions, blocked checks and residual risks.
 
@@ -48,6 +48,26 @@ Every `specs/<NNN>-*/spec.md` shows its flows as Mermaid diagrams in a `## SÆ¡ Ä
 - A change that alters a status, transition, gate or approver updates the diagram in the same PR. A merged feature directory stays a historical record and keeps no new diagrams.
 
 **Bug fix, docs-only or no behavior change:** skip the spec flow and follow "Bug reports" below. If the fix changes what the module spec says, update the module spec too.
+
+### Model and effort per step
+
+Each step runs on a fixed model and effort. The speckit skills set theirs in their `SKILL.md` frontmatter, and the agents in `.claude/agents/` set theirs in their own frontmatter. A step without a skill or agent runs in the main session: switch with `/model` and `/effort` before it.
+
+| Step | Model | Effort | Set by |
+|---|---|---|---|
+| Constitution | Sonnet | High | `speckit-constitution` skill |
+| Specify | Sonnet | High | `speckit-specify` skill |
+| Clarify | Sonnet | High | `speckit-clarify` skill |
+| Plan | Sonnet | High | `speckit-plan` skill |
+| Tasks | Sonnet | Medium | `speckit-tasks` skill |
+| Review spec and plan | Opus | High | `spec-plan-reviewer` agent |
+| Revise spec and plan after review | Sonnet | High | main session |
+| Analyze | Sonnet | High | `speckit-analyze` skill |
+| Implement CRUD | Sonnet | Medium | `crud-implementer` agent |
+| Implement business logic | Sonnet | High | `speckit-implement` skill |
+| Final architecture review | Opus | High | `architecture-reviewer` agent |
+
+The review steps sit after Plan (review, then revise, then Tasks) and after Converge (final review before the PR). During `/speckit-implement`, hand plain CRUD tasks to `crud-implementer` and keep business logic in the skill. When spec-kit regenerates a skill, put its `model` and `effort` lines back.
 
 ## Skills and tools
 
