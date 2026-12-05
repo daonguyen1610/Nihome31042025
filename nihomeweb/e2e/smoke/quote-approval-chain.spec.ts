@@ -246,8 +246,12 @@ test("a quote whose approver can no longer decide it is taken back by Sales", as
     // Taking back is not a deletion: the confirmation says what it does.
     const confirm = page.getByRole("alertdialog");
     await expect(confirm.getByRole("button", { name: "Xoá" })).toHaveCount(0);
+    // The notice lasts a few seconds and the click can return late on a slow runner: wait for it first.
+    const withdrawn = expect(
+      page.getByText(`Đã rút lại báo giá ${code} về Nháp`).first(),
+    ).toBeVisible();
     await confirm.getByRole("button", { name: "Rút lại báo giá" }).click();
-    await expect(page.getByText(`Đã rút lại báo giá ${code} về Nháp`).first()).toBeVisible();
+    await withdrawn;
     await expect(page.getByRole("button", { name: "Gửi duyệt" })).toBeVisible();
     const back = await (await api.get(`/api/quotes/${quoteId}`, { headers: sale })).json();
     expect(back.status).toBe("Draft");
