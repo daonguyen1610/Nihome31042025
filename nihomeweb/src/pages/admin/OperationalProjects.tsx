@@ -37,7 +37,8 @@ import {
   OperationalProjectTeamPanel,
   ProjectTeamHistory,
 } from "@/pages/admin/design/DesignProjectTeamTab";
-import { PageError, PageLoading } from "@/components/PageState";
+import { ListPanel, PageHeader } from "@/components/admin/ListLayout";
+import { PageEmpty, PageError, PageLoading, PageNoMatches } from "@/components/PageState";
 import {
   Accordion,
   AccordionContent,
@@ -216,6 +217,7 @@ const OperationalProjects = () => {
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const requestSequence = useRef(0);
   const [status, setStatus] = useState<OperationalProjectStatus | "">("");
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -1412,206 +1414,241 @@ const OperationalProjects = () => {
         </div>
       ) : (
         <div className="space-y-5">
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div>
-              <h1 className="text-2xl font-semibold">{t("operationalProjects.title")}</h1>
-              <p className="mt-1 text-sm text-muted-foreground">
-                {t("operationalProjects.subtitle")}
-              </p>
-            </div>
-            {canCreate && (
-              <Button onClick={() => void openCreate()}>
-                <Plus className="mr-2 h-4 w-4" />
-                {t("operationalProjects.new")}
-              </Button>
-            )}
-          </div>
-          <div className="flex flex-col gap-3 rounded-lg border bg-card p-4 sm:flex-row sm:items-end">
-            <div className="flex-1">
-              <Label htmlFor="project-search">{t("operationalProjects.filter.search")}</Label>
-              <div className="relative mt-1">
-                <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
+          <PageHeader
+            title={t("operationalProjects.title")}
+            count={total}
+            description={t("operationalProjects.subtitle")}
+            actions={
+              <>
+                <Button
+                  aria-label={t("common.refresh")}
+                  variant="outline"
+                  onClick={() => void load()}
+                  disabled={loading}
+                >
+                  <RefreshCcw className={cn("h-4 w-4", loading && "animate-spin")} />
+                </Button>
+                <AdminExportButton
+                  onClick={() => void exportProjects()}
+                  disabled={total === 0 || exporting}
+                  label={exporting ? t("common.exporting") : undefined}
+                />
+                {canCreate && (
+                  <Button onClick={() => void openCreate()}>
+                    <Plus className="mr-2 h-4 w-4" />
+                    {t("operationalProjects.new")}
+                  </Button>
+                )}
+              </>
+            }
+          />
+          <ListPanel
+            search={
+              <div className="relative">
+                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                 <Input
-                  id="project-search"
+                  aria-label={t("operationalProjects.filter.search")}
                   className="pl-9"
                   value={search}
                   onChange={(event) => setSearch(event.target.value)}
                   placeholder={t("operationalProjects.filter.searchPlaceholder")}
                 />
               </div>
-            </div>
-            <FieldScope className="sm:w-56">
-              <Label>{t("operationalProjects.field.status")}</Label>
-              <Select
-                value={status || "all"}
-                onValueChange={(value) =>
-                  setStatus(value === "all" ? "" : (value as OperationalProjectStatus))
-                }
-              >
-                <SelectTrigger className="mt-1">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">{t("operationalProjects.filter.allStatuses")}</SelectItem>
-                  {OPERATIONAL_PROJECT_STATUSES.map((item) => (
-                    <SelectItem key={item} value={item}>
-                      {t(`operationalProjects.status.${item}`)}
+            }
+            filterCount={status ? 1 : 0}
+            filtersOpen={filtersOpen}
+            onFiltersOpenChange={setFiltersOpen}
+            onClear={
+              search || status
+                ? () => {
+                    setSearch("");
+                    setStatus("");
+                  }
+                : undefined
+            }
+            filters={
+              <FieldScope>
+                <Label>{t("operationalProjects.field.status")}</Label>
+                <Select
+                  value={status || "all"}
+                  onValueChange={(value) =>
+                    setStatus(value === "all" ? "" : (value as OperationalProjectStatus))
+                  }
+                >
+                  <SelectTrigger className="mt-1">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">
+                      {t("operationalProjects.filter.allStatuses")}
                     </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </FieldScope>
-            <Button variant="outline" onClick={() => void load()}>
-              <RefreshCcw className="mr-2 h-4 w-4" />
-              {t("common.refresh")}
-            </Button>
-            <AdminExportButton
-              onClick={() => void exportProjects()}
-              disabled={total === 0 || exporting}
-              label={exporting ? t("common.exporting") : undefined}
-            />
-          </div>
-
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <p className="text-sm text-muted-foreground">
-              {t("operationalProjects.total", { count: total })}
-            </p>
-            <ListPagination
-              page={page}
-              pageSize={100}
-              total={total}
-              onPageChange={setPage}
-              disabled={loading}
-            />
-          </div>
-          {loading ? (
-            <PageLoading />
-          ) : error ? (
-            <PageError message={error} onRetry={() => void load()} />
-          ) : rows.length === 0 ? (
-            <div className="rounded-lg border border-dashed p-10 text-center text-muted-foreground">
-              {t("operationalProjects.empty")}
-            </div>
-          ) : (
-            // One project per row, read top to bottom (NICON feedback row 34). On phones the
-            // row keeps the name, customer, status and counts; wider screens add the columns.
-            <div className="overflow-x-auto rounded-lg border bg-card">
-              <table className="w-full text-sm">
-                <caption className="sr-only">{t("operationalProjects.title")}</caption>
-                <thead className="border-b bg-muted/40 text-left text-xs text-muted-foreground">
-                  <tr>
-                    <th scope="col" className="px-4 py-2.5 font-medium md:min-w-[14rem]">
-                      {t("operationalProjects.list.projectColumn")}
-                    </th>
-                    <th scope="col" className="px-4 py-2.5 font-medium">
-                      {t("operationalProjects.field.status")}
-                    </th>
-                    <th scope="col" className="hidden px-4 py-2.5 font-medium xl:table-cell">
-                      {t("operationalProjects.field.manager")}
-                    </th>
-                    <th scope="col" className="hidden px-4 py-2.5 font-medium xl:table-cell">
-                      {t("operationalProjects.field.period")}
-                    </th>
-                    <th
-                      scope="col"
-                      className="hidden whitespace-nowrap px-4 py-2.5 text-right font-medium md:table-cell"
-                    >
-                      {t("operationalProjects.count.opportunities")}
-                    </th>
-                    <th
-                      scope="col"
-                      className="hidden whitespace-nowrap px-4 py-2.5 text-right font-medium md:table-cell"
-                    >
-                      {t("operationalProjects.count.quotes")}
-                    </th>
-                    <th
-                      scope="col"
-                      className="hidden whitespace-nowrap px-4 py-2.5 text-right font-medium md:table-cell"
-                    >
-                      {t("operationalProjects.count.contracts")}
-                    </th>
-                    <th scope="col" className="hidden px-4 py-2.5 font-medium xl:table-cell">
-                      {t("operationalProjects.field.updatedAt")}
-                    </th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y">
-                  {rows.map((project) => (
-                    <tr key={project.id} data-testid="project-row" className="align-top">
-                      <td className="px-4 py-3">
-                        <p className="break-all font-mono text-xs text-muted-foreground">
-                          {project.code}
-                        </p>
-                        {/* Name and customer form one full-width link: a tap target fit for phones. */}
-                        <Link
-                          to={`/admin/operational-projects/${project.id}`}
-                          className="group mt-0.5 block min-h-11 [overflow-wrap:anywhere]"
-                        >
-                          <span className="block font-medium text-foreground underline-offset-4 group-hover:underline group-focus-visible:underline">
-                            {project.name}
-                          </span>
-                          <span className="mt-0.5 block text-muted-foreground">
-                            {project.customerName}
-                          </span>
-                        </Link>
-                        <p className="mt-1 text-xs text-muted-foreground tabular-nums md:hidden">
-                          {t("operationalProjects.count.summary", {
-                            opportunities: formatNumber(project.opportunityCount),
-                            quotes: formatNumber(project.quoteCount),
-                            contracts: formatNumber(project.contractCount),
-                          })}
-                        </p>
-                      </td>
-                      <td className="px-4 py-3">
-                        <Badge
-                          variant="outline"
-                          className={cn("whitespace-nowrap", statusClass[project.status])}
-                        >
-                          {t(`operationalProjects.status.${project.status}`)}
-                        </Badge>
-                      </td>
-                      <td className="hidden px-4 py-3 xl:table-cell">
-                        {project.projectManagerName || "—"}
-                      </td>
-                      <td className="hidden px-4 py-3 tabular-nums xl:table-cell">
-                        {project.startDate && project.endDate ? (
-                          // Each date stays whole; the range may break after the dash.
-                          <>
-                            <span className="whitespace-nowrap">
-                              {formatDate(project.startDate)} –
-                            </span>{" "}
-                            <span className="whitespace-nowrap">{formatDate(project.endDate)}</span>
-                          </>
-                        ) : project.startDate ? (
-                          t("operationalProjects.list.periodFrom", {
-                            date: formatDate(project.startDate),
-                          })
-                        ) : project.endDate ? (
-                          t("operationalProjects.list.periodUntil", {
-                            date: formatDate(project.endDate),
-                          })
-                        ) : (
-                          "—"
-                        )}
-                      </td>
-                      <td className="hidden px-4 py-3 text-right tabular-nums md:table-cell">
-                        {formatNumber(project.opportunityCount)}
-                      </td>
-                      <td className="hidden px-4 py-3 text-right tabular-nums md:table-cell">
-                        {formatNumber(project.quoteCount)}
-                      </td>
-                      <td className="hidden px-4 py-3 text-right tabular-nums md:table-cell">
-                        {formatNumber(project.contractCount)}
-                      </td>
-                      <td className="hidden whitespace-nowrap px-4 py-3 tabular-nums xl:table-cell">
-                        {formatDate(project.updatedAt)}
-                      </td>
+                    {OPERATIONAL_PROJECT_STATUSES.map((item) => (
+                      <SelectItem key={item} value={item}>
+                        {t(`operationalProjects.status.${item}`)}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </FieldScope>
+            }
+            footer={
+              <ListPagination
+                page={page}
+                pageSize={100}
+                total={total}
+                onPageChange={setPage}
+                disabled={loading}
+              />
+            }
+          >
+            {loading ? (
+              <PageLoading />
+            ) : error ? (
+              <PageError message={error} onRetry={() => void load()} />
+            ) : rows.length === 0 ? (
+              search || status ? (
+                <PageNoMatches
+                  onClear={() => {
+                    setSearch("");
+                    setStatus("");
+                  }}
+                />
+              ) : (
+                <PageEmpty
+                  message={t("operationalProjects.empty")}
+                  action={
+                    canCreate && (
+                      <Button onClick={() => void openCreate()}>
+                        <Plus className="mr-2 h-4 w-4" />
+                        {t("operationalProjects.new")}
+                      </Button>
+                    )
+                  }
+                />
+              )
+            ) : (
+              // One project per row, read top to bottom (NICON feedback row 34). On phones the
+              // row keeps the name, customer, status and counts; wider screens add the columns.
+              <div className="overflow-x-auto">
+                <table className="w-full text-sm">
+                  <caption className="sr-only">{t("operationalProjects.title")}</caption>
+                  <thead className="border-b bg-muted/40 text-left text-xs text-muted-foreground">
+                    <tr>
+                      <th scope="col" className="px-4 py-2.5 font-medium md:min-w-[14rem]">
+                        {t("operationalProjects.list.projectColumn")}
+                      </th>
+                      <th scope="col" className="px-4 py-2.5 font-medium">
+                        {t("operationalProjects.field.status")}
+                      </th>
+                      <th scope="col" className="hidden px-4 py-2.5 font-medium xl:table-cell">
+                        {t("operationalProjects.field.manager")}
+                      </th>
+                      <th scope="col" className="hidden px-4 py-2.5 font-medium xl:table-cell">
+                        {t("operationalProjects.field.period")}
+                      </th>
+                      <th
+                        scope="col"
+                        className="hidden whitespace-nowrap px-4 py-2.5 text-right font-medium md:table-cell"
+                      >
+                        {t("operationalProjects.count.opportunities")}
+                      </th>
+                      <th
+                        scope="col"
+                        className="hidden whitespace-nowrap px-4 py-2.5 text-right font-medium md:table-cell"
+                      >
+                        {t("operationalProjects.count.quotes")}
+                      </th>
+                      <th
+                        scope="col"
+                        className="hidden whitespace-nowrap px-4 py-2.5 text-right font-medium md:table-cell"
+                      >
+                        {t("operationalProjects.count.contracts")}
+                      </th>
+                      <th scope="col" className="hidden px-4 py-2.5 font-medium xl:table-cell">
+                        {t("operationalProjects.field.updatedAt")}
+                      </th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
+                  </thead>
+                  <tbody className="divide-y">
+                    {rows.map((project) => (
+                      <tr key={project.id} data-testid="project-row" className="align-top">
+                        <td className="px-4 py-3">
+                          <p className="break-all font-mono text-xs text-muted-foreground">
+                            {project.code}
+                          </p>
+                          {/* Name and customer form one full-width link: a tap target fit for phones. */}
+                          <Link
+                            to={`/admin/operational-projects/${project.id}`}
+                            className="group mt-0.5 block min-h-11 [overflow-wrap:anywhere]"
+                          >
+                            <span className="block font-medium text-foreground underline-offset-4 group-hover:underline group-focus-visible:underline">
+                              {project.name}
+                            </span>
+                            <span className="mt-0.5 block text-muted-foreground">
+                              {project.customerName}
+                            </span>
+                          </Link>
+                          <p className="mt-1 text-xs text-muted-foreground tabular-nums md:hidden">
+                            {t("operationalProjects.count.summary", {
+                              opportunities: formatNumber(project.opportunityCount),
+                              quotes: formatNumber(project.quoteCount),
+                              contracts: formatNumber(project.contractCount),
+                            })}
+                          </p>
+                        </td>
+                        <td className="px-4 py-3">
+                          <Badge
+                            variant="outline"
+                            className={cn("whitespace-nowrap", statusClass[project.status])}
+                          >
+                            {t(`operationalProjects.status.${project.status}`)}
+                          </Badge>
+                        </td>
+                        <td className="hidden px-4 py-3 xl:table-cell">
+                          {project.projectManagerName || "—"}
+                        </td>
+                        <td className="hidden px-4 py-3 tabular-nums xl:table-cell">
+                          {project.startDate && project.endDate ? (
+                            // Each date stays whole; the range may break after the dash.
+                            <>
+                              <span className="whitespace-nowrap">
+                                {formatDate(project.startDate)} –
+                              </span>{" "}
+                              <span className="whitespace-nowrap">
+                                {formatDate(project.endDate)}
+                              </span>
+                            </>
+                          ) : project.startDate ? (
+                            t("operationalProjects.list.periodFrom", {
+                              date: formatDate(project.startDate),
+                            })
+                          ) : project.endDate ? (
+                            t("operationalProjects.list.periodUntil", {
+                              date: formatDate(project.endDate),
+                            })
+                          ) : (
+                            "—"
+                          )}
+                        </td>
+                        <td className="hidden px-4 py-3 text-right tabular-nums md:table-cell">
+                          {formatNumber(project.opportunityCount)}
+                        </td>
+                        <td className="hidden px-4 py-3 text-right tabular-nums md:table-cell">
+                          {formatNumber(project.quoteCount)}
+                        </td>
+                        <td className="hidden px-4 py-3 text-right tabular-nums md:table-cell">
+                          {formatNumber(project.contractCount)}
+                        </td>
+                        <td className="hidden whitespace-nowrap px-4 py-3 tabular-nums xl:table-cell">
+                          {formatDate(project.updatedAt)}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </ListPanel>
         </div>
       )}
 
