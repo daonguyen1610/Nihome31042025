@@ -1072,8 +1072,7 @@ public class QuotesControllerTests : IntegrationTestBase
         var edit = new
         {
             areaSqm = 200m,
-            unitPricePerSqm = 10_000_000m,
-            rateOverrideReason = "Điều chỉnh đơn giá khi khách đổi phạm vi.",
+            unitPricePerSqm = 5_000_000m,
             discountPercent = 0m,
             vatPercent = 8m,
         };
@@ -1107,7 +1106,6 @@ public class QuotesControllerTests : IntegrationTestBase
         {
             edit.areaSqm,
             edit.unitPricePerSqm,
-            edit.rateOverrideReason,
             edit.discountPercent,
             edit.vatPercent,
             rowVersion = await QuoteRowVersionAsync(quoteId),
