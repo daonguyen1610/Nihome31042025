@@ -388,7 +388,8 @@ public class IfcReleasesController(
     {
         var userId = GetUserId();
         if (userId is null) return Unauthorized();
-        if (!(await GetManagedProjectIdAsync(userId.Value, id, ct)).HasValue) return NotFound();
+        // The service lets only the creator or last sender withdraw, so reading the packet is enough here.
+        if (!await CanReachDecisionAsync(userId.Value, id, ct)) return NotFound();
         return await ChainActionAsync(id, userId.Value, "withdraw", null, () =>
         {
             request.RowVersion = CrmConcurrency.ResolveRequiredRequestToken(Request, request.RowVersion);

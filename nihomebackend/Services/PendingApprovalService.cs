@@ -183,8 +183,7 @@ public sealed class PendingApprovalService(AppDbContext db, IPermissionService p
             {
                 // A delegate who made the packet, or already decided a step of this send, may not decide it.
                 OtherAuthors = [release.CreatedByUserId,
-                    .. release.Decisions.Where(d => ApprovalDecisionRules.IfcPersonAlreadyDecided(release.Decisions, d.ActorUserId))
-                        .Select(d => (int?)d.ActorUserId)],
+                    .. ApprovalDecisionRules.IfcDecidersSinceLastSend(release.Decisions).Select(id => (int?)id)],
             });
         }
         return entries;

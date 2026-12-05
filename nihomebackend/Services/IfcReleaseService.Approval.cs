@@ -390,22 +390,58 @@ public partial class IfcReleaseService
 
     // ------------------------------ Approval state for responses ------------
 
-    private async Task<IfcReleaseResponse> WithApprovalAsync(IfcRelease entity, IfcReleaseResponse response,
-        int? viewerUserId, CancellationToken ct)
-    {
-        response.RowVersion = CrmConcurrency.Encode(entity.RowVersion);
-        var pending = entity.Status is IfcReleaseStatus.PendingCheck or IfcReleaseStatus.PendingApproval;
-        var steps = QuoteApprovalChain.Read(entity.ApprovalStepsJson);
-        var live = pending ? await ReleasePeopleAsync(entity.DesignProjectId, ct) : null;
-        int? HolderOf(QuoteApprovalStep step) => step.DecidedAt is null && live is not null
+    /// <summary>What the response of one or many releases needs, fetched once so a list does not query per row.</summary>
+    private sealed record ApprovalLookups(IReadOnlyDictionary<int, ReleasePeople> Projects,
+        IReadOnlyDictionary<int, Person> People, IReadOnlyList<ActiveApprovalDelegation> Delegations);
+
+    private static bool IsPending(IfcRelease entity) =>
+        entity.Status is IfcReleaseStatus.PendingCheck or IfcReleaseStatus.PendingApproval;
+
+    private static ReleasePeople? LiveOf(IfcRelease entity, IReadOnlyDictionary<int, ReleasePeople> projects) =>
+        IsPending(entity) && projects.TryGetValue(entity.DesignProjectId, out var live) ? live : null;
+
+    private static int? HolderOf(QuoteApprovalStep step, ReleasePeople? live) =>
+        step.DecidedAt is null && live is not null
             ? ApprovalDecisionRules.IfcHolderOf(step, live.DesignManagerUserId, live.ProjectManagerUserId)
             : step.ApproverUserId;
-        var ids = steps.Select(HolderOf).OfType<int>()
-            .Concat(entity.Decisions.Select(d => d.ActorUserId))
-            .Concat(entity.Decisions.Select(d => d.OnBehalfOfUserId).OfType<int>())
-            .Concat(new[] { entity.SubmittedByUserId }.OfType<int>())
-            .ToList();
-        var people = await PeopleAsync(ids, ct);
+
+    private async Task<ApprovalLookups> ApprovalLookupsAsync(IReadOnlyCollection<IfcRelease> entities,
+        int? viewerUserId, CancellationToken ct)
+    {
+        var projectIds = entities.Where(IsPending).Select(e => e.DesignProjectId).Distinct().ToList();
+        var projects = projectIds.Count == 0
+            ? new Dictionary<int, ReleasePeople>()
+            : (await db.DesignProjects.AsNoTracking().Where(p => projectIds.Contains(p.Id))
+                .Select(p => new
+                {
+                    p.Id,
+                    DesignManager = p.ProjectManagerUserId,
+                    ProjectManager = p.OperationalProject != null ? p.OperationalProject.ProjectManagerUserId : null,
+                    p.ProjectCode,
+                }).ToListAsync(ct))
+            .ToDictionary(p => p.Id, p => new ReleasePeople(p.DesignManager, p.ProjectManager, p.ProjectCode));
+        var ids = entities.SelectMany(entity =>
+        {
+            var live = LiveOf(entity, projects);
+            return QuoteApprovalChain.Read(entity.ApprovalStepsJson).Select(step => HolderOf(step, live)).OfType<int>()
+                .Concat(entity.Decisions.Select(d => d.ActorUserId))
+                .Concat(entity.Decisions.Select(d => d.OnBehalfOfUserId).OfType<int>())
+                .Concat(new[] { entity.SubmittedByUserId }.OfType<int>());
+        }).ToList();
+        var delegations = viewerUserId is int viewer && projectIds.Count > 0
+            ? await ApprovalDelegationRules.ActiveForDelegateAsync(db, viewer, await DisplaySettings.TodayAsync(db, ct), ct)
+            : [];
+        return new ApprovalLookups(projects, await PeopleAsync(ids, ct), delegations);
+    }
+
+    private static IfcReleaseResponse WithApproval(IfcRelease entity, IfcReleaseResponse response, int? viewerUserId,
+        ApprovalLookups lookups)
+    {
+        response.RowVersion = CrmConcurrency.Encode(entity.RowVersion);
+        var pending = IsPending(entity);
+        var steps = QuoteApprovalChain.Read(entity.ApprovalStepsJson);
+        var live = LiveOf(entity, lookups.Projects);
+        var people = lookups.People;
 
         response.Decisions = entity.Decisions.OrderBy(d => d.Id).Select(d => new IfcReleaseDecisionResponse
         {
@@ -424,7 +460,7 @@ public partial class IfcReleaseService
         var current = pending && entity.ApprovalStepIndex is int index && index >= 0 && index < steps.Count
             ? steps[index]
             : null;
-        var holder = current is null ? null : HolderOf(current);
+        var holder = current is null ? null : HolderOf(current, live);
         var block = current is null ? null : WaitingBlockOf(entity, current, holder, people);
         response.Approval = new IfcReleaseApprovalResponse
         {
@@ -443,12 +479,13 @@ public partial class IfcReleaseService
                 Order = step.Order,
                 Name = step.Name,
                 State = step.DecidedAt is not null ? "Approved" : ReferenceEquals(step, current) ? "Current" : "Waiting",
-                ApproverUserId = HolderOf(step),
-                ApproverName = NameOf(people, HolderOf(step)) ?? step.ApproverName,
+                ApproverUserId = HolderOf(step, live),
+                ApproverName = NameOf(people, HolderOf(step, live)) ?? step.ApproverName,
                 DecidedAt = step.DecidedAt is DateTime decided ? Utc(decided) : null,
             }).ToList(),
             CanSubmit = draft,
-            CanDecide = current is not null && block is null && await ViewerMayDecideAsync(entity, holder, viewerUserId, ct),
+            CanDecide = current is not null && block is null &&
+                ViewerMayDecide(entity, holder, viewerUserId, lookups.Delegations),
             CanWithdraw = pending && viewerUserId is int author &&
                 (author == entity.CreatedByUserId || author == entity.SubmittedByUserId),
             WaitingBlock = block,
@@ -457,15 +494,13 @@ public partial class IfcReleaseService
     }
 
     /// <summary>The holder, or someone they delegated to who made no part of this send.</summary>
-    private async Task<bool> ViewerMayDecideAsync(IfcRelease entity, int? holderUserId, int? viewerUserId,
-        CancellationToken ct)
+    private static bool ViewerMayDecide(IfcRelease entity, int? holderUserId, int? viewerUserId,
+        IReadOnlyList<ActiveApprovalDelegation> delegations)
     {
         if (viewerUserId is not int viewer) return false;
         if (viewer == holderUserId) return true;
         if (viewer == entity.CreatedByUserId || viewer == entity.SubmittedByUserId ||
             ApprovalDecisionRules.IfcPersonAlreadyDecided(entity.Decisions, viewer)) return false;
-        var delegations = await ApprovalDelegationRules.ActiveForDelegateAsync(db, viewer,
-            await DisplaySettings.TodayAsync(db, ct), ct);
         return delegations.Any(d => d.DelegatorUserId == holderUserId && d.Covers(PendingApprovalSources.IfcRelease));
     }
 

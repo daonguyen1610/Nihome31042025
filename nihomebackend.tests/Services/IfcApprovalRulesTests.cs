@@ -123,6 +123,8 @@ public class IfcApprovalRulesTests
         Assert.True(ApprovalDecisionRules.IfcPersonAlreadyDecided(rows, Manager));
         Assert.True(ApprovalDecisionRules.IfcPersonAlreadyDecided(rows, Pm, 8));
         Assert.False(ApprovalDecisionRules.IfcPersonAlreadyDecided(rows, Extra));
+        // The delegator counts too, so a delegate's inbox cannot offer a packet the server refuses.
+        Assert.Equal([Manager, 8], ApprovalDecisionRules.IfcDecidersSinceLastSend(rows));
     }
 
     [Fact]
