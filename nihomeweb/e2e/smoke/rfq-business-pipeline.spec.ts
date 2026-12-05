@@ -244,7 +244,10 @@ for (const outcome of ["Paid", "Rejected", "Cancelled"] as const) {
         .getByRole("textbox")
         .first()
         .fill("Revised price meets budget, full scope and delivery confirmed");
-      await dialog.getByLabel("Reason type", { exact: true }).selectOption("ExclusiveSupplier");
+      await dialog
+        .getByTestId("rfq-few-quotes")
+        .getByRole("combobox")
+        .selectOption("ExclusiveSupplier");
       await dialog
         .getByLabel("Explanation", { exact: true })
         .fill("Only this supplier holds the certified cable line.");
