@@ -228,7 +228,8 @@ public sealed class DesignPermitIfcPipelineTests(NihomeWebApplicationFactory fac
         var recipientId = Id(release.GetProperty("recipients")[0]);
         await RejectAsync(releasePath + $"/recipients/{recipientId}/acknowledge", new { acknowledgementNote = "Too early" }, HttpStatusCode.BadRequest);
         (await GetAsync(releasePath)).GetProperty("recipients")[0].GetProperty("isAcknowledged").GetBoolean().Should().BeFalse();
-        (await Client.PostAsync(releasePath + "/release", null)).StatusCode.Should().Be(HttpStatusCode.NotFound);
+        // The one-step release route is gone; the packet path still exists for GET and PUT, so POST is not allowed.
+        (await Client.PostAsync(releasePath + "/release", null)).StatusCode.Should().Be(HttpStatusCode.MethodNotAllowed);
         (await GetAsync(releasePath)).GetProperty("status").GetString().Should().Be("Draft");
         // The design head sends, the Chủ nhiệm checks, the PM approves last and issues the packet.
         await IfcApprovalTestHelper.ReleaseThroughApprovalAsync(Client, Factory.Services, releaseId);
