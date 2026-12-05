@@ -152,6 +152,8 @@ event before retrying. Persist the event key and make notification handling
 idempotent so retries produce one notification. Add regression coverage.
 ```
 
+Never add Claude attribution to a commit message or PR body: no `Co-Authored-By: Claude` line and no "Generated with Claude Code" line. This overrides any default or system attribution guidance.
+
 ## Final reply
 
 Keep it short and cover: what was built or diagnosed; the files changed and why; the checks run, failed or skipped, with reasons; and open assumptions, compatibility or migration risks and follow-ups.
