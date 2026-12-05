@@ -189,15 +189,7 @@ Never add Claude attribution to a commit message or PR body: no `Co-Authored-By:
 
 ### PR evidence
 
-Every PR body carries the evidence that lets the reviewer approve it, in the Evidence section of the `mattpocock-skills:pr` template. A UI change shows before and after screenshots at desktop and 390px wide, and one for each state it changes (filters open, no results, error, a record open).
-
-Screenshots exist only to support the review of that one PR. They never enter `main`, and they never get a branch or PR of their own.
-
-1. Add the images in one commit on the PR's own branch, under `pr-evidence/<PR number>/`.
-2. Link them from the PR body with the raw URL of that commit (`https://raw.githubusercontent.com/<owner>/<repo>/<commit SHA>/pr-evidence/<PR number>/<file>.png`).
-3. Remove the folder in the next commit, so the diff against `main` holds no image. The first commit stays reachable through the PR, so the links keep working.
-
-The repository is public: open each image first and make sure it shows only seed or test data. Do not delete the PR branch after the merge while its description still links to the images.
+Every PR body has an Evidence section (`mattpocock-skills:pr` template). For a UI change, post before and after screenshots as a comment on the PR: desktop, 390px wide, and each changed state. Screenshots never go into the repository, and never get a branch or PR of their own.
 
 ## Final reply
 
