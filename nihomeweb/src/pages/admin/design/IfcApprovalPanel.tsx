@@ -52,6 +52,8 @@ const STEP_STATE_STYLE = {
 
 interface Props {
   release: IfcReleaseResponse;
+  /** Whether the viewer manages the dossier; only they can send a Draft for approval. */
+  canSend: boolean;
   /** Called with the packet as the server now holds it, after every send, decision or withdrawal. */
   onChanged: (release: IfcReleaseResponse) => void | Promise<void>;
 }
@@ -61,7 +63,7 @@ interface Props {
  * the signed-in person's, take it back, and read who did what. Shown in the dossier's packet
  * dialog and on the page the "Chờ tôi duyệt" link opens.
  */
-export const IfcApprovalPanel = ({ release, onChanged }: Props) => {
+export const IfcApprovalPanel = ({ release, canSend: mayManage, onChanged }: Props) => {
   const { t, lang } = useI18n();
   const { toast } = useToast();
   const uiError = useUiError();
@@ -211,7 +213,10 @@ export const IfcApprovalPanel = ({ release, onChanged }: Props) => {
 
   const waitingBlock = approval.waitingBlock;
   const showSection =
-    isPending || approval.canSubmit || lastReturn !== null || release.decisions.length > 0;
+    isPending ||
+    (approval.canSubmit && mayManage) ||
+    lastReturn !== null ||
+    release.decisions.length > 0;
   if (!showSection) return null;
 
   return (
@@ -351,7 +356,7 @@ export const IfcApprovalPanel = ({ release, onChanged }: Props) => {
         </>
       ) : null}
 
-      {release.status === "Draft" && approval.canSubmit ? (
+      {release.status === "Draft" && approval.canSubmit && mayManage ? (
         <Button onClick={() => void openSubmit()} disabled={busy} data-testid="ifc-submit">
           <Send className="mr-1 h-4 w-4" aria-hidden />
           {t("ifcRelease.action.submit")}

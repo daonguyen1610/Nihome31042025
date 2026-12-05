@@ -778,6 +778,7 @@ export const IfcReleasesTab = ({ project }: Props) => {
 
                 <IfcApprovalPanel
                   release={selected}
+                  canSend={canManage}
                   onChanged={async (data) => {
                     setSelected(data);
                     await fetchRows();
