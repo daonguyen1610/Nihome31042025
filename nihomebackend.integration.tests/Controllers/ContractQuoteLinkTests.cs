@@ -116,8 +116,9 @@ public sealed class ContractQuoteLinkTests(NihomeWebApplicationFactory factory) 
         return new Deal(converted.GetProperty("convertedCustomerId").GetInt32(), opportunityId, projectId);
     }
 
-    private async Task<JsonElement> CreateQuoteAsync(int opportunityId, decimal unitPrice) =>
-        await WriteAsync(HttpMethod.Post, "/api/quotes", new
+    private async Task<JsonElement> CreateQuoteAsync(int opportunityId, decimal unitPrice)
+    {
+        var created = await WriteAsync(HttpMethod.Post, "/api/quotes", new
         {
             opportunityId,
             // The default approval flow is sent by the salesperson who owns the quote.
@@ -128,6 +129,13 @@ public sealed class ContractQuoteLinkTests(NihomeWebApplicationFactory factory) 
             projectBoqRevisionId = await SeedApprovedProjectBoqAsync(opportunityId, ("KHO", "Kho lạnh panel", "m2", 1000m, unitPrice)),
             vatPercent = 8m,
         });
+        await WithDbAsync(async db =>
+        {
+            await QuoteApprovalTestHelper.MakeOwnerTheCreatorAsync(db, Id(created));
+            return true;
+        });
+        return await ReadJsonAsync(await Client.GetAsync($"/api/quotes/{Id(created)}"));
+    }
 
     private async Task<JsonElement> ApproveAsync(JsonElement quote)
     {

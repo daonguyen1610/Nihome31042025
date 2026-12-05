@@ -388,9 +388,10 @@ test.describe("MoM §5 pre-contract department controls", () => {
       );
     }
 
-    // The salesperson owns and sends the quote: the Kinh doanh head checks it, so he cannot own it.
+    // The salesperson owns and sends the quote: the Kinh doanh head checks it, so they cannot own it.
+    // Whoever enters a quote never approves it either, so this fixture is entered by neither approver.
     const salesperson = await call("sale", "get", "/api/users/me");
-    const quote = await call("salesManager", "post", "/api/quotes", {
+    const quote = await call("superAdmin", "post", "/api/quotes", {
       opportunityId,
       draftOnly: true,
       ownerUserId: salesperson.id,

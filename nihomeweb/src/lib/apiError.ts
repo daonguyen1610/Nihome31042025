@@ -64,7 +64,7 @@ const CODED_ERRORS: Record<string, string> = {
   QUOTE_NEXT_APPROVER_UNAVAILABLE: "quotes.error.nextApproverUnavailable",
   QUOTE_MARGIN_BELOW_THRESHOLD: "quotes.error.marginBelowThreshold",
   QUOTE_MARGIN_THRESHOLD_INVALID: "quotes.marginThreshold.invalid",
-  QUOTE_WITHDRAW_APPROVER_AVAILABLE: "quotes.error.withdrawApproverAvailable",
+  QUOTE_PENDING_LOCKED: "quotes.error.pendingLocked",
   QUOTE_APPROVAL_STEP_NO_APPROVER: "quotes.error.stepNoApprover",
   QUOTE_APPROVAL_STEP_UNCHOSEN: "quotes.error.stepUnchosen",
   QUOTE_APPROVAL_STEP_INVALID_APPROVER: "quotes.error.stepInvalidApprover",

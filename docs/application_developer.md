@@ -1121,7 +1121,7 @@ luồng seed; báo giá cũ không có `ApprovalStepsJson` vẫn dùng `QuoteApp
   động, đúng role đang bật, có grant role `crm.quotes.view` + `crm.quotes.approve`. Cờ của người
   đang giữ dùng role của bước hiện tại, hoặc Trưởng phòng Cung ứng khi không có bước hợp lệ,
   như khi duyệt và rút lại. Quy tắc này dùng cho quyền quyết định, chuyển bước,
-  cờ `available`, rút lại và kiểm tra hàng chờ email; danh sách ứng viên lúc gửi cần thêm email
+  cờ `available` và kiểm tra hàng chờ email; danh sách ứng viên lúc gửi cần thêm email
   hợp lệ. Trước khi chuyển, người bước sau phải còn duyệt được; không thì 400
   `QUOTE_NEXT_APPROVER_UNAVAILABLE` và báo giá ở nguyên bước hiện tại. `reject-internal` ở
   bước nào cũng về `Draft` và xoá chuỗi; `note` bắt buộc sau khi cắt khoảng trắng (thiếu thì
@@ -1132,12 +1132,15 @@ luồng seed; báo giá cũ không có `ApprovalStepsJson` vẫn dùng `QuoteApp
   role của bước; người bước sau gọi sớm nhận `QUOTE_APPROVAL_NOT_YOUR_TURN`.
 - `GET /api/quotes/{id}` của báo giá đang chờ trả `approvalSteps[].available` cho các bước chưa
   duyệt và `approvalApproverAvailable` cho người đang giữ báo giá. Khi người đang giữ không
-  còn đủ điều kiện, người có `crm.quotes.manage` (chủ báo giá, hoặc `view.all`) gọi
-  `withdraw-approval` kèm `rowVersion` (bắt buộc) để về `Draft` (nhật ký `WithdrawApproval`,
-  ghi chú tuỳ chọn). Phiên bản được so trước (`CrmConcurrency.EnsureMatches`): trang cũ nhận
-  409 để tải lại. Khi người đang giữ còn duyệt được, hoặc báo giá chuyển bước giữa lúc kiểm và
-  lúc lưu, trả 400 `QUOTE_WITHDRAW_APPROVER_AVAILABLE`. Nút rút lại chỉ hiện cho chủ báo giá
-  hoặc người có `view.all`, đúng như server cho phép; người khác trong chuỗi thấy ai rút được.
+  còn đủ điều kiện, nút duyệt bị khóa.
+- Báo giá `PendingApproval` không sửa được: `PUT /api/quotes/{id}` trả `400
+  QUOTE_PENDING_LOCKED`. Người có `crm.quotes.manage` (chủ báo giá, hoặc `view.all`) gọi
+  `withdraw-approval` kèm `rowVersion` (bắt buộc) bất cứ lúc nào để về `Draft` (xoá chuỗi,
+  nhật ký `WithdrawApproval`, ghi chú tuỳ chọn). Phiên bản được so trước
+  (`CrmConcurrency.EnsureMatches`): trang cũ nhận 409 để tải lại.
+- Người lập (`CreatedByUserId`), người gửi và người phụ trách không có trong danh sách ứng
+  viên và không quyết định được. `approve`, `reject-internal` của người không đọc được báo giá
+  trả 404 như khi mở báo giá.
 - Duyệt hoặc từ chối một báo giá không còn `PendingApproval` (trang cũ) trả
   `QUOTE_APPROVAL_NOT_PENDING`, trước khi xét vai trò.
 - Người có tên trong chuỗi (trước, đúng hoặc sau lượt) đọc được báo giá, `project-boq`,
@@ -1175,7 +1178,7 @@ luồng seed; báo giá cũ không có `ApprovalStepsJson` vẫn dùng `QuoteApp
   `QUOTE_APPROVAL_NOT_PENDING`, `QUOTE_APPROVAL_STEP_NO_APPROVER`, `_STEP_UNCHOSEN`,
   `_STEP_INVALID_APPROVER`, `_CHAIN_CHANGED`, `_PERSON_TWICE`, `_NOT_YOUR_TURN`,
   `_NOT_CHOSEN`, `_ROLE_LOST`, `QUOTE_NEXT_APPROVER_UNAVAILABLE`,
-  `QUOTE_WITHDRAW_APPROVER_AVAILABLE`, `QUOTE_APPROVAL_AUTHOR` (người gửi hoặc người phụ trách
+  `QUOTE_PENDING_LOCKED`, `QUOTE_APPROVAL_AUTHOR` (người lập, người gửi hoặc người phụ trách
   quyết định, HTTP 400, `quotes.error.author`), `QUOTE_RETURN_REASON_REQUIRED` (trả lại thiếu lý
   do, HTTP 400, `quotes.error.returnReasonRequired`), `WORKFLOW_STEP_ANY_MEMBER_NOT_ALLOWED`
   (`*:PHÒNG` ngoài luồng báo giá, `workflow.error.anyMemberNotAllowed`) và hai mã

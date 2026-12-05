@@ -792,6 +792,11 @@ public sealed class PrecontractCrossDepartmentControlsTests(NihomeWebApplication
             discountPercent = 0m,
             vatPercent = 8m,
         });
+        await WithDbAsync(async db =>
+        {
+            await QuoteApprovalTestHelper.MakeOwnerTheCreatorAsync(db, Id(quote));
+            return true;
+        });
         return Id(quote);
     }
 

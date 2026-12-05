@@ -280,7 +280,7 @@ public class QuotesController(
         var canSeeAll = await permissions.HasAsync(uid.Value, "crm.quotes.view.all", ct);
         var quote = await svc.GetAsync(id, uid.Value, canSeeAll, ct);
         if (quote is null) return NotFound();
-        return Ok(await approvalEmails.CandidatesAsync(uid.Value, quote.OwnerUserId, ct));
+        return Ok(await approvalEmails.CandidatesAsync(uid.Value, quote.OwnerUserId, quote.CreatedByUserId, ct));
     }
 
     /// <summary>
@@ -296,7 +296,7 @@ public class QuotesController(
         var canSeeAll = await permissions.HasAsync(uid.Value, "crm.quotes.view.all", ct);
         var quote = await svc.GetAsync(id, uid.Value, canSeeAll, ct);
         if (quote is null) return NotFound();
-        return Ok(await approvalEmails.ChainAsync(uid.Value, quote.OwnerUserId, ct));
+        return Ok(await approvalEmails.ChainAsync(uid.Value, quote.OwnerUserId, quote.CreatedByUserId, ct));
     }
 
     [HttpPost("{id:int}/approval-email-preview")]
@@ -321,9 +321,11 @@ public class QuotesController(
     public Task<ActionResult<QuoteResponse>> Approve(int id, [FromBody] QuoteWorkflowRequest body, CancellationToken ct) =>
         Workflow(id, body, ct, "approve",
             (uid, _) => delegations.DecideAsync(uid, PendingApprovalSources.Quote, id, ApprovalDelegationActions.Approve, async actor =>
-                await svc.ApproveAsync(id, body, actor, await permissions.HasAsync(actor, "crm.quotes.approve", ct), ct), ct));
+                await MayReadAsync(id, actor, ct)
+                    ? await svc.ApproveAsync(id, body, actor, await permissions.HasAsync(actor, "crm.quotes.approve", ct), ct)
+                    : null, ct));
 
-    /// <summary>Sales takes back a waiting quote whose approver can no longer decide it.</summary>
+    /// <summary>Sales takes a waiting quote back to Draft.</summary>
     [HttpPost("{id:int}/withdraw-approval")]
     [RequirePermission("crm.quotes", "manage")]
     [Idempotency("crm.quotes.withdraw-approval")]
@@ -339,7 +341,9 @@ public class QuotesController(
     public Task<ActionResult<QuoteResponse>> RejectInternal(int id, [FromBody] QuoteWorkflowRequest body, CancellationToken ct) =>
         Workflow(id, body, ct, "reject-internal",
             (uid, _) => delegations.DecideAsync(uid, PendingApprovalSources.Quote, id, ApprovalDelegationActions.Reject, async actor =>
-                await svc.RejectInternalAsync(id, body, actor, await permissions.HasAsync(actor, "crm.quotes.approve", ct), ct), ct));
+                await MayReadAsync(id, actor, ct)
+                    ? await svc.RejectInternalAsync(id, body, actor, await permissions.HasAsync(actor, "crm.quotes.approve", ct), ct)
+                    : null, ct));
 
     [HttpPost("{id:int}/send")]
     [RequirePermission("crm.quotes", "send")]
@@ -462,6 +466,13 @@ public class QuotesController(
     }
 
     // ---------- helpers ----------
+
+    /// <summary>
+    /// A refusal names the current approver, so someone who may not open the quote gets the same
+    /// "not found" as when opening it.
+    /// </summary>
+    private async Task<bool> MayReadAsync(int id, int userId, CancellationToken ct) =>
+        await svc.GetAsync(id, userId, await permissions.HasAsync(userId, "crm.quotes.view.all", ct), ct) is not null;
 
     private async Task<ActionResult<QuoteResponse>> Workflow(
         int id,

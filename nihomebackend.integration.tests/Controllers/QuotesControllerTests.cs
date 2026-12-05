@@ -659,6 +659,33 @@ public class QuotesControllerTests : IntegrationTestBase
     }
 
     [Fact]
+    public async Task QuoteApproval_SomeoneWhoMayApproveButNotSeeTheQuote_LearnsNothingFromARefusal()
+    {
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALE"));
+        var quoteId = await CreateQuoteAsync();
+        (await SubmitWithApprovalAsync(quoteId)).StatusCode.Should().Be(HttpStatusCode.OK);
+        await WithDbAsync(db => QuoteApprovalTestHelper.SetSaleMayApproveAsync(db, true));
+        var stranger = await WithDbAsync(db => PendingApprovalFixture.StandInAsync(db, "SALE"));
+        try
+        {
+            await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsync(c, stranger.Phone, TestDataSeeder.DefaultPassword));
+            foreach (var action in new[] { "approve", "reject-internal" })
+            {
+                var refused = await Client.PostAsJsonAsync($"/api/quotes/{quoteId}/{action}", new { note = "Không thuộc luồng" });
+                // The same answer as opening the quote: no approver name, no step.
+                refused.StatusCode.Should().Be(HttpStatusCode.NotFound);
+            }
+            (await WithDbAsync(db => db.Quotes.AsNoTracking().SingleAsync(q => q.Id == quoteId))).Status
+                .Should().Be(QuoteStatus.PendingApproval);
+        }
+        finally
+        {
+            await WithDbAsync(db => QuoteApprovalTestHelper.SetSaleMayApproveAsync(db, false));
+            await SetUserActiveAsync(stranger.Id, false);
+        }
+    }
+
+    [Fact]
     public async Task QuoteApproval_OwnerWhoBecomesTheStepApproverWhileWaiting_CannotDecideTheirOwnQuote()
     {
         await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALE"));
@@ -1026,7 +1053,7 @@ public class QuotesControllerTests : IntegrationTestBase
     });
 
     [Fact]
-    public async Task QuoteApproval_WithdrawnBySales_OnlyWhenTheApproverCanNoLongerDecide()
+    public async Task QuoteApproval_WaitingQuote_IsLockedAndSalesWithdrawsItAtAnyTime()
     {
         await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALE"));
         var quoteId = await CreateQuoteAsync();
@@ -1039,48 +1066,40 @@ public class QuotesControllerTests : IntegrationTestBase
         // Negative: without the version the user saw, nothing is withdrawn.
         (await Client.PostAsJsonAsync($"/api/quotes/{quoteId}/withdraw-approval", new { }))
             .StatusCode.Should().Be(HttpStatusCode.BadRequest);
-        // Negative: while the Kinh doanh head chosen for step 1 can still decide, Sales cannot take it back,
-        // even when their email no longer works (it only affects the request email).
-        var approverId = await UserIdAsync("DEPT_HEAD:CRM");
-        var email = await WithDbAsync(db => db.Users.Where(user => user.Id == approverId)
-            .Select(user => user.Email).SingleAsync());
-        await SetUserEmailAsync(approverId, "khong-con-email");
-        try
+        // Negative: what the approvers decide cannot change under them.
+        var edit = new
         {
-            var early = await Client.PostAsJsonAsync($"/api/quotes/{quoteId}/withdraw-approval",
-                new { rowVersion = await QuoteRowVersionAsync(quoteId) });
-            early.StatusCode.Should().Be(HttpStatusCode.BadRequest);
-            (await ReadJsonAsync(early)).GetProperty("code").GetString().Should().Be("QUOTE_WITHDRAW_APPROVER_AVAILABLE");
-            (await ReadJsonAsync(await Client.GetAsync($"/api/quotes/{quoteId}")))
-                .GetProperty("approvalApproverAvailable").GetBoolean().Should().BeTrue();
-        }
-        finally { await SetUserEmailAsync(approverId, email); }
+            areaSqm = 200m,
+            unitPricePerSqm = 10_000_000m,
+            rateOverrideReason = "Điều chỉnh đơn giá khi khách đổi phạm vi.",
+            discountPercent = 0m,
+            vatPercent = 8m,
+        };
+        var locked = await Client.PutAsJsonAsync($"/api/quotes/{quoteId}", edit);
+        locked.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await ReadJsonAsync(locked)).GetProperty("code").GetString().Should().Be("QUOTE_PENDING_LOCKED");
 
-        await WithUserInactiveAsync(approverId, async () =>
-        {
-            var shown = await ReadJsonAsync(await Client.GetAsync($"/api/quotes/{quoteId}"));
-            shown.GetProperty("approvalApproverAvailable").GetBoolean().Should().BeFalse();
-
-            var withdrawn = await Client.PostAsJsonAsync($"/api/quotes/{quoteId}/withdraw-approval",
-                new { note = "Trưởng phòng Kinh doanh nghỉ phép dài ngày", rowVersion = await QuoteRowVersionAsync(quoteId) });
-            withdrawn.StatusCode.Should().Be(HttpStatusCode.OK, await withdrawn.Content.ReadAsStringAsync());
-            var quote = await WithDbAsync(db => db.Quotes.AsNoTracking().SingleAsync(q => q.Id == quoteId));
-            quote.Status.Should().Be(QuoteStatus.Draft);
-            quote.ApprovalApproverUserId.Should().BeNull();
-            quote.ApprovalStepsJson.Should().BeNull();
-            (await WithDbAsync(db => db.QuoteApprovalLogs.AnyAsync(log => log.QuoteId == quoteId &&
-                log.Action == QuoteWorkflowAction.WithdrawApproval &&
-                log.Note == "Trưởng phòng Kinh doanh nghỉ phép dài ngày"))).Should().BeTrue();
-            // Taking a quote back is not a return: no "returned" notice for anyone.
-            (await WithDbAsync(db => db.Notifications.CountAsync(n =>
-                n.TemplateCode == "quote.returned" && n.RefEntityId == quoteId))).Should().Be(0);
-        });
+        // Sales takes it back while the chosen approver can still decide.
+        var withdrawn = await Client.PostAsJsonAsync($"/api/quotes/{quoteId}/withdraw-approval",
+            new { note = "Khách đổi phạm vi công việc", rowVersion = await QuoteRowVersionAsync(quoteId) });
+        withdrawn.StatusCode.Should().Be(HttpStatusCode.OK, await withdrawn.Content.ReadAsStringAsync());
+        var quote = await WithDbAsync(db => db.Quotes.AsNoTracking().SingleAsync(q => q.Id == quoteId));
+        quote.Status.Should().Be(QuoteStatus.Draft);
+        quote.ApprovalApproverUserId.Should().BeNull();
+        quote.ApprovalStepsJson.Should().BeNull();
+        (await WithDbAsync(db => db.QuoteApprovalLogs.AnyAsync(log => log.QuoteId == quoteId &&
+            log.Action == QuoteWorkflowAction.WithdrawApproval &&
+            log.Note == "Khách đổi phạm vi công việc"))).Should().BeTrue();
+        // Taking a quote back is not a return: no "returned" notice for anyone.
+        (await WithDbAsync(db => db.Notifications.CountAsync(n =>
+            n.TemplateCode == "quote.returned" && n.RefEntityId == quoteId))).Should().Be(0);
 
         // Back at work with the old page open: they are told the quote is no longer waiting,
         // not that they lost their role.
         var late = await DecideAsAsync("DEPT_HEAD:CRM", quoteId, "approve");
         late.StatusCode.Should().Be(HttpStatusCode.BadRequest);
         (await ReadJsonAsync(late)).GetProperty("code").GetString().Should().Be("QUOTE_APPROVAL_NOT_PENDING");
+        (await Client.PutAsJsonAsync($"/api/quotes/{quoteId}", edit)).EnsureSuccessStatusCode();
     }
 
     [Fact]
@@ -2170,7 +2189,14 @@ public class QuotesControllerTests : IntegrationTestBase
             vatPercent = 8m,
         });
         res.EnsureSuccessStatusCode();
-        return (await ReadJsonAsync(res)).GetProperty("id").GetInt32();
+        var id = (await ReadJsonAsync(res)).GetProperty("id").GetInt32();
+        if (ownerRole is not null)
+            await WithDbAsync(async db =>
+            {
+                await QuoteApprovalTestHelper.MakeOwnerTheCreatorAsync(db, id);
+                return id;
+            });
+        return id;
     }
 
     /// <summary>

@@ -140,12 +140,13 @@ public sealed class PendingApprovalService(AppDbContext db, IPermissionService p
                 quote.SubmittedAt,
                 quote.SubmittedByUserId,
                 quote.OwnerUserId,
+                quote.CreatedByUserId,
                 quote.ApprovalApproverUserId,
                 quote.ApprovalStepsJson,
                 quote.ApprovalStepIndex,
             }).ToListAsync(ct);
         waiting = waiting.Where(quote => ApprovalDecisionRules.QuoteApproverMayDecide(quote.ApprovalApproverUserId,
-            quote.SubmittedByUserId, quote.OwnerUserId, userId)).ToList();
+            quote.SubmittedByUserId, quote.OwnerUserId, quote.CreatedByUserId, userId)).ToList();
         var canDecide = await quoteApprovals.CanDecideAsync(waiting
             .Select(quote => (userId, QuoteApprovalChain.CurrentRoleCode(quote.ApprovalStepsJson, quote.ApprovalStepIndex)))
             .Distinct().ToList(), ct);
@@ -163,7 +164,7 @@ public sealed class PendingApprovalService(AppDbContext db, IPermissionService p
                 LinkUrl = $"/admin/quotes/{quote.Id}",
             }, quote.SubmittedByUserId)
             {
-                OtherAuthors = [quote.OwnerUserId],
+                OtherAuthors = [quote.OwnerUserId, quote.CreatedByUserId],
             }).ToList();
     }
 

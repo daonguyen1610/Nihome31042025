@@ -18,6 +18,17 @@ internal static class QuoteApprovalTestHelper
     /// <summary>The approver of each default step, in order.</summary>
     public static readonly string[] DefaultApprovers = ["DEPT_HEAD:CRM", "BGD"];
 
+    /// <summary>
+    /// Whoever made a quote never approves it, so a quote the Kinh doanh head entered for the salesperson
+    /// cannot be checked by them. Records the owner as the maker, as when the salesperson enters it.
+    /// </summary>
+    public static async Task MakeOwnerTheCreatorAsync(AppDbContext db, int quoteId)
+    {
+        var quote = await db.Quotes.SingleAsync(item => item.Id == quoteId);
+        quote.CreatedByUserId = quote.OwnerUserId;
+        await db.SaveChangesAsync();
+    }
+
     /// <summary>Sends the quote as <see cref="Sender"/> to the default approvers, picked from the approval chain.</summary>
     public static async Task<HttpResponseMessage> SubmitAsync(HttpClient client, int quoteId, string rowVersion)
     {

@@ -1407,6 +1407,12 @@ public class TendersControllerTests : IntegrationTestBase
         quoteResponse.StatusCode.Should().Be(HttpStatusCode.Created, await quoteResponse.Content.ReadAsStringAsync());
         var quote = await ReadJsonAsync(quoteResponse);
         var quoteId = quote.GetProperty("id").GetInt32();
+        await WithDbAsync(async db =>
+        {
+            await QuoteApprovalTestHelper.MakeOwnerTheCreatorAsync(db, quoteId);
+            return true;
+        });
+        quote = await ReadJsonAsync(await Client.GetAsync($"/api/quotes/{quoteId}"));
         var submitted = await QuoteApprovalTestHelper.SubmitAsync(Client, quoteId, quote.GetProperty("rowVersion").GetString()!);
         submitted.StatusCode.Should().Be(HttpStatusCode.OK, await submitted.Content.ReadAsStringAsync());
         var approved = await QuoteApprovalTestHelper.ApproveAsync(Client, quoteId,

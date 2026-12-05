@@ -389,6 +389,11 @@ public class QuoteService(
         {
             throw new QuoteOperationException($"Báo giá đang ở trạng thái {quote.Status} — không thể chỉnh sửa.");
         }
+        // What the approvers decide must not change under them.
+        if (quote.Status == QuoteStatus.PendingApproval)
+            throw new QuoteOperationException(
+                "Báo giá đang chờ duyệt nên không sửa được. Người phụ trách rút báo giá về Nháp, sửa rồi gửi duyệt lại.",
+                "QUOTE_PENDING_LOCKED", new Dictionary<string, object>());
 
         if (!canSeeAll && request.OwnerUserId.HasValue && request.OwnerUserId.Value != callerUserId)
         {
@@ -710,36 +715,17 @@ public class QuoteService(
         return returned;
     }
 
-    /// <summary>
-    /// When the person a waiting quote is with can no longer approve it (deactivated, moved to
-    /// another role, or without permission), Sales takes it back to Draft to send it again with
-    /// someone else. Not available while that person can still decide.
-    /// </summary>
+    /// <summary>Sales takes a waiting quote back to Draft at any time, to edit it or send it to other people.</summary>
     public async Task<QuoteResponse?> WithdrawApprovalAsync(int id, QuoteWorkflowRequest req, int caller,
         bool canManage, bool canSeeAll, CancellationToken ct = default)
     {
         var waiting = await db.Quotes.AsNoTracking().Where(q => q.Id == id)
-            .Select(q => new
-            {
-                q.Status,
-                q.ApprovalApproverUserId,
-                q.ApprovalStepsJson,
-                q.ApprovalStepIndex,
-                q.RowVersion,
-                q.SubmittedByUserId,
-                q.OwnerUserId,
-            })
-            .SingleOrDefaultAsync(ct);
+            .Select(q => new { q.RowVersion }).SingleOrDefaultAsync(ct);
         if (waiting is null) return null;
         // The version the user saw comes first: a page that is out of date is told to reload
         // (409), rather than judged on a quote that has since moved on.
         CrmConcurrency.EnsureMatches(waiting.RowVersion, req.RowVersion);
-        var stillAvailable = waiting.Status == QuoteStatus.PendingApproval &&
-            waiting.ApprovalApproverUserId is int approverId &&
-            MayStillDecide(approverId, (waiting.SubmittedByUserId, waiting.OwnerUserId)) &&
-            (await approvalEmails.CanDecideAsync([(approverId,
-                QuoteApprovalChain.CurrentRoleCode(waiting.ApprovalStepsJson, waiting.ApprovalStepIndex))], ct)).Count == 1;
-        if (!stillAvailable) await QuoteApprovalChain.ClearApproversAsync(db, id, ct);
+        await QuoteApprovalChain.ClearApproversAsync(db, id, ct);
         return await TransitionAsync(id, caller, canSeeAll,
             allowedFrom: [QuoteStatus.PendingApproval],
             to: QuoteStatus.Draft,
@@ -749,12 +735,6 @@ public class QuoteService(
             rowVersion: req.RowVersion,
             beforeSave: q =>
             {
-                // Decided on the quote as checked above; if it moved on meanwhile, nothing is withdrawn.
-                if (stillAvailable || q.ApprovalApproverUserId != waiting.ApprovalApproverUserId ||
-                    q.ApprovalStepIndex != waiting.ApprovalStepIndex)
-                    throw new QuoteOperationException(
-                        "Người duyệt hiện tại vẫn duyệt được báo giá này, nên chưa rút lại được. Hãy chờ họ Duyệt hoặc Từ chối duyệt.",
-                        "QUOTE_WITHDRAW_APPROVER_AVAILABLE", new Dictionary<string, object>());
                 q.SubmittedAt = null;
                 q.SubmittedByUserId = null;
                 ClearApprovalChain(q);
@@ -814,23 +794,23 @@ public class QuoteService(
     private static void EnsureCurrentApprover(Quote quote, int caller)
     {
         if (!ApprovalDecisionRules.QuoteApproverMayDecide(quote.ApprovalApproverUserId, quote.SubmittedByUserId,
-                quote.OwnerUserId, caller))
+                quote.OwnerUserId, quote.CreatedByUserId, caller))
             throw new QuoteOperationException(
-                "Người gửi duyệt và người phụ trách báo giá không tự duyệt, từ chối hay trả lại báo giá của mình. Nhờ người duyệt khác được chọn, hoặc Kinh doanh rút lại để chọn người khác.",
+                "Người lập, người gửi duyệt và người phụ trách báo giá không tự duyệt, từ chối hay trả lại báo giá của mình. Nhờ người duyệt khác được chọn, hoặc người phụ trách rút về Nháp để chọn người khác.",
                 "QUOTE_APPROVAL_AUTHOR", new Dictionary<string, object>());
     }
 
-    /// <summary>The sender and the current owner of a quote; the owner can change while it waits.</summary>
-    private async Task<(int? SubmittedBy, int? Owner)> QuoteAuthorsAsync(int id, CancellationToken ct)
-    {
-        var authors = await db.Quotes.AsNoTracking().Where(q => q.Id == id)
-            .Select(q => new { q.SubmittedByUserId, q.OwnerUserId }).SingleOrDefaultAsync(ct);
-        return (authors?.SubmittedByUserId, authors?.OwnerUserId);
-    }
+    /// <summary>The people who may not decide a quote: who made it, who sent it and who owns it now.</summary>
+    private sealed record QuoteAuthors(int? SubmittedBy, int? Owner, int? Creator);
 
-    // A chosen approver who now sent or owns the quote can no longer decide it.
-    private static bool MayStillDecide(int approverId, (int? SubmittedBy, int? Owner) authors) =>
-        ApprovalDecisionRules.QuoteApproverMayDecide(approverId, authors.SubmittedBy, authors.Owner, approverId);
+    private async Task<QuoteAuthors> QuoteAuthorsAsync(int id, CancellationToken ct) =>
+        await db.Quotes.AsNoTracking().Where(q => q.Id == id)
+            .Select(q => new QuoteAuthors(q.SubmittedByUserId, q.OwnerUserId, q.CreatedByUserId))
+            .SingleOrDefaultAsync(ct) ?? new QuoteAuthors(null, null, null);
+
+    private static bool MayStillDecide(int approverId, QuoteAuthors authors) =>
+        ApprovalDecisionRules.QuoteApproverMayDecide(approverId, authors.SubmittedBy, authors.Owner, authors.Creator,
+            approverId);
 
     private static void ClearApprovalChain(Quote quote)
     {
@@ -1915,6 +1895,7 @@ public class QuoteService(
         CustomerName = q.Opportunity?.Customer?.Name,
         OperationalProjectId = q.OperationalProjectId,
         OwnerUserId = q.OwnerUserId,
+        CreatedByUserId = q.CreatedByUserId,
         OwnerName = q.Owner?.FullName,
         Method = q.Method.ToString(),
         Version = q.Version,
