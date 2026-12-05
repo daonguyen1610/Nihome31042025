@@ -7,7 +7,6 @@ import { Link, useSearchParams } from "react-router-dom";
 import {
   ArrowLeft,
   ArrowRight,
-  Calculator,
   CheckCircle2,
   Download,
   FileCheck2,
@@ -24,6 +23,7 @@ import {
   XCircle,
 } from "lucide-react";
 import AdminLayout from "@/components/layout/AdminLayout";
+import { PageHeader } from "@/components/admin/ListLayout";
 import AdminExportButton from "@/components/admin/AdminExportButton";
 import { createCsvFilename, downloadCsv } from "@/lib/exportCsv";
 import { readQuoteReturnTo } from "@/lib/quoteCatalogSetup";
@@ -758,28 +758,28 @@ const AdminMaterialRates = () => {
   return (
     <AdminLayout>
       <div className="space-y-4" data-testid="material-rates-page">
-        <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-          <div>
-            <h1 className="text-2xl font-semibold tracking-tight">{t("materialRates.title")}</h1>
-            <p className="text-sm text-muted-foreground">{t("materialRates.subtitle")}</p>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            <Button
-              variant="outline"
-              data-testid="material-rates-download-package"
-              onClick={() => void downloadTemplatePackage()}
-            >
-              <Download className="mr-1.5 h-4 w-4" />
-              {t("materialRates.package.download")}
-            </Button>
-            {canManage && (
-              <Button onClick={openCatalogForm}>
-                <Plus className="mr-1.5 h-4 w-4" />
-                {t("materialRates.catalog.new")}
+        <PageHeader
+          title={t("materialRates.title")}
+          description={t("materialRates.subtitle")}
+          actions={
+            <>
+              <Button
+                variant="outline"
+                data-testid="material-rates-download-package"
+                onClick={() => void downloadTemplatePackage()}
+              >
+                <Download className="mr-1.5 h-4 w-4" />
+                {t("materialRates.package.download")}
               </Button>
-            )}
-          </div>
-        </header>
+              {canManage && (
+                <Button onClick={openCatalogForm}>
+                  <Plus className="mr-1.5 h-4 w-4" />
+                  {t("materialRates.catalog.new")}
+                </Button>
+              )}
+            </>
+          }
+        />
 
         {quoteReturnTo && (
           <div
@@ -808,98 +808,52 @@ const AdminMaterialRates = () => {
 
         <MaterialRatesNav active={"investment"} />
 
-        <section className="overflow-hidden rounded-xl border bg-card">
-          <div className="border-b bg-muted/40 px-4 py-4 sm:px-5">
-            <div className="flex items-start gap-3">
-              <div className="rounded-lg bg-primary p-2 text-primary-foreground">
-                <Calculator className="h-5 w-5" />
-              </div>
-              <div>
-                <h2 className="font-semibold">{t("materialRates.workflow.title")}</h2>
-                <p className="mt-0.5 text-sm text-muted-foreground">
-                  {t("materialRates.workflow.subtitle")}
-                </p>
-              </div>
-            </div>
-          </div>
-          <ol className="grid divide-y sm:grid-cols-2 sm:divide-x sm:divide-y-0 xl:grid-cols-4">
-            {workflowSteps.map((step, index) => {
-              const complete = completedSteps[index];
-              const active =
-                !isTerminalRevision &&
-                (currentStep === index ||
-                  (currentStep === -1 && index === workflowSteps.length - 1));
-              const StepIcon = step.icon;
-              return (
-                <li
-                  key={step.title}
-                  data-testid={`material-rates-workflow-step-${index + 1}`}
-                  data-state={complete ? "complete" : active ? "active" : "pending"}
-                  className={cn("flex gap-3 p-4", active && "bg-primary/[0.04]")}
-                >
-                  <div
+        <section
+          className="rounded-lg border bg-card px-4 py-3"
+          aria-label={t("materialRates.workflow.title")}
+        >
+          <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
+            <h2 className="text-sm font-semibold">{t("materialRates.workflow.title")}</h2>
+            <ol className="grid grid-cols-2 gap-x-5 gap-y-2 sm:flex sm:flex-wrap">
+              {workflowSteps.map((step, index) => {
+                const complete = completedSteps[index];
+                const active =
+                  !isTerminalRevision &&
+                  (currentStep === index ||
+                    (currentStep === -1 && index === workflowSteps.length - 1));
+                return (
+                  <li
+                    key={step.title}
+                    title={step.detail}
+                    data-testid={`material-rates-workflow-step-${index + 1}`}
+                    data-state={complete ? "complete" : active ? "active" : "pending"}
                     className={cn(
-                      "flex h-8 w-8 shrink-0 items-center justify-center rounded-full border text-sm font-semibold",
-                      complete
-                        ? "border-success/40 bg-success-strong text-white"
-                        : active
-                          ? "border-primary bg-primary text-primary-foreground"
-                          : "bg-muted text-muted-foreground",
+                      "flex items-center gap-2 text-sm",
+                      active ? "font-medium text-foreground" : "text-muted-foreground",
                     )}
                   >
-                    {complete ? <CheckCircle2 className="h-4 w-4" /> : index + 1}
-                  </div>
-                  <div className="min-w-0">
-                    <p className="flex items-center gap-1.5 text-sm font-semibold">
-                      <StepIcon className="h-4 w-4 text-muted-foreground" />
-                      {step.title}
-                    </p>
-                    <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-                      {step.detail}
-                    </p>
-                  </div>
-                </li>
-              );
-            })}
-          </ol>
+                    <span
+                      className={cn(
+                        "flex h-6 w-6 shrink-0 items-center justify-center rounded-full border text-xs font-semibold",
+                        complete
+                          ? "border-success/40 bg-success-strong text-white"
+                          : active
+                            ? "border-primary bg-primary text-primary-foreground"
+                            : "bg-muted",
+                      )}
+                    >
+                      {complete ? <CheckCircle2 className="h-3.5 w-3.5" /> : index + 1}
+                    </span>
+                    {step.title}
+                  </li>
+                );
+              })}
+            </ol>
+          </div>
         </section>
 
         <div className="grid gap-4 xl:grid-cols-[minmax(240px,300px)_minmax(0,1fr)]">
           <section className="space-y-3">
-            <div className="rounded-lg border bg-card p-3">
-              <div className="relative">
-                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-                <Input
-                  aria-label={t("common.search")}
-                  data-testid="material-rates-search"
-                  value={search}
-                  onChange={(event) => setSearch(event.target.value)}
-                  className="pl-9"
-                  placeholder={t("materialRates.catalog.search")}
-                />
-              </div>
-              <label className="mt-3 flex items-center gap-2 text-sm text-muted-foreground">
-                <Checkbox
-                  data-testid="material-rates-include-inactive"
-                  checked={includeInactive}
-                  onCheckedChange={(value) => setIncludeInactive(value === true)}
-                />
-                {t("materialRates.catalog.includeInactive")}
-              </label>
-              {canManage && catalogs.length > 0 && (
-                <label className="mt-3 flex items-center gap-2 border-t pt-3 text-sm text-muted-foreground">
-                  <Checkbox
-                    data-testid="material-rates-select-all"
-                    aria-label={t("common.selectAll")}
-                    checked={
-                      allVisibleSelected ? true : someVisibleSelected ? "indeterminate" : false
-                    }
-                    onCheckedChange={(value) => toggleAllVisible(value === true)}
-                  />
-                  {allVisibleSelected ? t("common.deselectAll") : t("common.selectAll")}
-                </label>
-              )}
-            </div>
             {canManage && (
               <BulkActionBar
                 selectedCount={selectedIds.size}
@@ -930,61 +884,99 @@ const AdminMaterialRates = () => {
                 </ul>
               </div>
             )}
-            {loading ? (
-              <PageLoading />
-            ) : error ? (
-              <PageError message={error} onRetry={() => void loadCatalogs()} />
-            ) : catalogs.length === 0 ? (
-              <div className="rounded-lg border border-dashed px-4 py-10 text-center">
-                <FileSpreadsheet className="mx-auto h-9 w-9 text-muted-foreground/60" />
-                <p className="mt-3 text-sm font-medium">{t("materialRates.catalog.empty")}</p>
-                <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-                  {t("materialRates.catalog.emptyHint")}
-                </p>
+            <div className="self-start overflow-hidden rounded-lg border bg-card">
+              <div className="border-b p-3">
+                <div className="relative">
+                  <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                  <Input
+                    aria-label={t("common.search")}
+                    data-testid="material-rates-search"
+                    value={search}
+                    onChange={(event) => setSearch(event.target.value)}
+                    className="pl-9"
+                    placeholder={t("materialRates.catalog.search")}
+                  />
+                </div>
+                <label className="mt-3 flex items-center gap-2 text-sm text-muted-foreground">
+                  <Checkbox
+                    data-testid="material-rates-include-inactive"
+                    checked={includeInactive}
+                    onCheckedChange={(value) => setIncludeInactive(value === true)}
+                  />
+                  {t("materialRates.catalog.includeInactive")}
+                </label>
+                {canManage && catalogs.length > 0 && (
+                  <label className="mt-3 flex items-center gap-2 border-t pt-3 text-sm text-muted-foreground">
+                    <Checkbox
+                      data-testid="material-rates-select-all"
+                      aria-label={t("common.selectAll")}
+                      checked={
+                        allVisibleSelected ? true : someVisibleSelected ? "indeterminate" : false
+                      }
+                      onCheckedChange={(value) => toggleAllVisible(value === true)}
+                    />
+                    {allVisibleSelected ? t("common.deselectAll") : t("common.selectAll")}
+                  </label>
+                )}
               </div>
-            ) : (
-              <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-1">
-                {catalogs.map((catalog) => (
-                  <div
-                    key={catalog.id}
-                    className={cn(
-                      "flex items-start gap-3 rounded-lg border bg-card p-3 transition-colors hover:border-primary/50",
-                      selectedCatalogId === catalog.id && "border-primary bg-primary/5",
-                    )}
-                  >
-                    {canManage && (
-                      <Checkbox
-                        className="mt-0.5 shrink-0"
-                        data-testid={`material-rates-select-${catalog.id}`}
-                        aria-label={`${t("common.selectItem")} · ${catalog.name}`}
-                        checked={selectedIds.has(catalog.id)}
-                        onCheckedChange={(value) => toggleOne(catalog.id, value === true)}
-                      />
-                    )}
-                    <button
-                      type="button"
-                      onClick={() => setSelectedCatalogId(catalog.id)}
-                      className="min-w-0 flex-1 text-left"
+              {loading ? (
+                <PageLoading />
+              ) : error ? (
+                <PageError message={error} onRetry={() => void loadCatalogs()} />
+              ) : catalogs.length === 0 ? (
+                <div className="px-4 py-10 text-center">
+                  <FileSpreadsheet className="mx-auto h-9 w-9 text-muted-foreground/60" />
+                  <p className="mt-3 text-sm font-medium">{t("materialRates.catalog.empty")}</p>
+                  <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+                    {t("materialRates.catalog.emptyHint")}
+                  </p>
+                </div>
+              ) : (
+                <div className="divide-y">
+                  {catalogs.map((catalog) => (
+                    <div
+                      key={catalog.id}
+                      className={cn(
+                        "flex items-start gap-3 px-3 py-3 transition-colors hover:bg-muted/50",
+                        selectedCatalogId === catalog.id && "bg-primary/5",
+                      )}
                     >
-                      <div className="flex items-start justify-between gap-2">
-                        <div className="min-w-0">
-                          <p className="truncate font-semibold">{catalog.name}</p>
-                          <p className="text-xs text-muted-foreground">
-                            {catalog.code} · {catalog.currency}
-                          </p>
+                      {canManage && (
+                        <Checkbox
+                          className="mt-0.5 shrink-0"
+                          data-testid={`material-rates-select-${catalog.id}`}
+                          aria-label={`${t("common.selectItem")} · ${catalog.name}`}
+                          checked={selectedIds.has(catalog.id)}
+                          onCheckedChange={(value) => toggleOne(catalog.id, value === true)}
+                        />
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => setSelectedCatalogId(catalog.id)}
+                        className="min-w-0 flex-1 text-left"
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0">
+                            <p className="truncate font-semibold">{catalog.name}</p>
+                            <p className="text-xs text-muted-foreground">
+                              {catalog.code} · {catalog.currency}
+                            </p>
+                          </div>
+                          {!catalog.isActive && (
+                            <Badge variant="secondary">{t("materialRates.catalog.inactive")}</Badge>
+                          )}
                         </div>
-                        {!catalog.isActive && (
-                          <Badge variant="secondary">{t("materialRates.catalog.inactive")}</Badge>
-                        )}
-                      </div>
-                      <p className="mt-2 text-xs text-muted-foreground">
-                        {t("materialRates.catalog.revisionCount", { count: catalog.revisionCount })}
-                      </p>
-                    </button>
-                  </div>
-                ))}
-              </div>
-            )}
+                        <p className="mt-2 text-xs text-muted-foreground">
+                          {t("materialRates.catalog.revisionCount", {
+                            count: catalog.revisionCount,
+                          })}
+                        </p>
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
           </section>
 
           <section className="min-w-0 space-y-3">
@@ -1025,6 +1017,7 @@ const AdminMaterialRates = () => {
                       </Button>
                       <Button
                         size="sm"
+                        variant="outline"
                         data-testid="material-rates-new-revision"
                         onClick={() => {
                           setEffectiveFrom(today());
@@ -1044,7 +1037,7 @@ const AdminMaterialRates = () => {
                 {revisionLoading ? (
                   <PageLoading />
                 ) : revisions.length === 0 ? (
-                  <div className="rounded-lg border border-dashed px-4 py-10 text-center">
+                  <div className="rounded-lg border bg-card px-4 py-10 text-center">
                     <RefreshCw className="mx-auto h-9 w-9 text-muted-foreground/60" />
                     <p className="mt-3 text-sm font-medium">{t("materialRates.revision.empty")}</p>
                     <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
@@ -1068,8 +1061,8 @@ const AdminMaterialRates = () => {
                     )}
                   </div>
                 ) : (
-                  <div className="grid gap-3 2xl:grid-cols-[260px_minmax(0,1fr)]">
-                    <div className="space-y-2">
+                  <div className="grid items-start gap-3 2xl:grid-cols-[260px_minmax(0,1fr)]">
+                    <div className="self-start divide-y overflow-hidden rounded-lg border bg-card">
                       {revisions.map((revision) => (
                         <button
                           key={revision.id}
@@ -1081,8 +1074,8 @@ const AdminMaterialRates = () => {
                             setImportedCount(null);
                           }}
                           className={cn(
-                            "w-full rounded-lg border bg-card p-3 text-left hover:border-primary/50",
-                            selectedRevision?.id === revision.id && "border-primary bg-primary/5",
+                            "w-full px-3 py-3 text-left transition-colors hover:bg-muted/50",
+                            selectedRevision?.id === revision.id && "bg-primary/5",
                           )}
                         >
                           <div className="flex items-center justify-between gap-2">
@@ -1102,52 +1095,54 @@ const AdminMaterialRates = () => {
                       ))}
                     </div>
                     {selectedRevision && selectedRevision.catalogId === selectedCatalog.id && (
-                      <div className="min-w-0 space-y-3 rounded-lg border bg-card p-4">
-                        <div className="flex flex-wrap items-start justify-between gap-2">
-                          <div>
-                            <h3 className="font-semibold">
-                              {t("materialRates.revision.version")} V{selectedRevision.version}
-                            </h3>
-                            <p className="text-sm text-muted-foreground">
-                              {selectedRevision.effectiveFrom} →{" "}
-                              {selectedRevision.effectiveTo || "∞"}
-                            </p>
+                      <div className="min-w-0 divide-y overflow-hidden rounded-lg border bg-card">
+                        <div className="space-y-2 px-4 py-3">
+                          <div className="flex flex-wrap items-start justify-between gap-2">
+                            <div>
+                              <h3 className="font-semibold">
+                                {t("materialRates.revision.version")} V{selectedRevision.version}
+                              </h3>
+                              <p className="text-sm text-muted-foreground">
+                                {selectedRevision.effectiveFrom} →{" "}
+                                {selectedRevision.effectiveTo || "∞"}
+                              </p>
+                            </div>
+                            <div className="text-right">
+                              <p className="text-xs text-muted-foreground">
+                                {t("materialRates.revision.totalRate")}
+                              </p>
+                              <p className="text-lg font-semibold tabular-nums">
+                                {formatMoney(
+                                  selectedRevision.totalRatePerSqm,
+                                  selectedRevision.currency,
+                                )}
+                                /m²
+                              </p>
+                            </div>
                           </div>
-                          <div className="text-right">
-                            <p className="text-xs text-muted-foreground">
-                              {t("materialRates.revision.totalRate")}
+                          {selectedRevision.note && (
+                            <p className="text-sm">{selectedRevision.note}</p>
+                          )}
+                          {selectedRevision.decisionNote && (
+                            <p className="rounded bg-muted p-2 text-xs">
+                              {selectedRevision.decisionNote}
                             </p>
-                            <p className="text-lg font-bold text-primary">
-                              {formatMoney(
-                                selectedRevision.totalRatePerSqm,
-                                selectedRevision.currency,
-                              )}
-                              /m²
-                            </p>
-                          </div>
+                          )}
+                          {isTerminalRevision && (
+                            <div
+                              className="flex gap-2 text-sm text-muted-foreground"
+                              data-testid="material-rates-terminal-hint"
+                            >
+                              <Info className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
+                              <span>{t("materialRates.revision.terminalHint")}</span>
+                            </div>
+                          )}
                         </div>
-                        {selectedRevision.note && (
-                          <p className="text-sm">{selectedRevision.note}</p>
-                        )}
-                        {selectedRevision.decisionNote && (
-                          <p className="rounded bg-muted p-2 text-xs">
-                            {selectedRevision.decisionNote}
-                          </p>
-                        )}
-                        {isTerminalRevision && (
-                          <div
-                            className="flex gap-2 rounded-md border bg-muted/40 p-3 text-sm"
-                            data-testid="material-rates-terminal-hint"
-                          >
-                            <Info className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
-                            <span>{t("materialRates.revision.terminalHint")}</span>
-                          </div>
-                        )}
 
                         <>
                           {canEditLines && (
                             <section
-                              className="flex flex-col gap-3 rounded-lg border border-primary/20 bg-primary/[0.04] p-4 sm:flex-row sm:items-center sm:justify-between"
+                              className="flex flex-col gap-3 px-4 py-4 sm:flex-row sm:items-center sm:justify-between"
                               data-testid="material-rates-manual-entry"
                             >
                               <div>
@@ -1161,6 +1156,7 @@ const AdminMaterialRates = () => {
                               <Button
                                 size="sm"
                                 className="shrink-0"
+                                variant="outline"
                                 data-testid="material-rates-line-add"
                                 onClick={openNewLine}
                               >
@@ -1171,11 +1167,11 @@ const AdminMaterialRates = () => {
                           )}
 
                           {canManage && selectedRevision.status === "Draft" && (
-                            <section className="rounded-lg border bg-muted/20 p-4">
+                            <section className="px-4 py-4">
                               <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                                 <div>
                                   <h4 className="flex items-center gap-2 text-sm font-semibold">
-                                    <FileSpreadsheet className="h-4 w-4 text-primary" />
+                                    <FileSpreadsheet className="h-4 w-4 text-muted-foreground" />
                                     {t("materialRates.import.title")}
                                   </h4>
                                   <p className="mt-1 max-w-2xl text-xs leading-relaxed text-muted-foreground">
@@ -1192,14 +1188,14 @@ const AdminMaterialRates = () => {
                                 </Button>
                               </div>
                               <Label
-                                className="mt-4 flex min-h-32 cursor-pointer flex-col items-center justify-center rounded-lg border-2 border-dashed bg-background px-4 py-6 text-center transition-colors hover:border-primary/60 hover:bg-primary/[0.02]"
+                                className="relative mt-3 flex min-h-20 cursor-pointer flex-col items-center justify-center rounded-md border border-dashed px-4 py-4 text-center transition-colors hover:border-foreground/40 hover:bg-muted/30"
                                 onDragOver={(event) => event.preventDefault()}
                                 onDrop={(event) => {
                                   event.preventDefault();
                                   selectImportFile(event.dataTransfer.files?.[0] ?? null);
                                 }}
                               >
-                                <UploadCloud className="h-8 w-8 text-primary" />
+                                <UploadCloud className="h-5 w-5 text-muted-foreground" />
                                 <span className="mt-2 text-sm font-medium">
                                   {t("materialRates.import.select")}
                                 </span>
@@ -1245,7 +1241,7 @@ const AdminMaterialRates = () => {
                                   </Button>
                                 </div>
                               )}
-                              <div className="mt-3 flex gap-2 rounded-md border border-warning/70 bg-warning-soft p-3 text-xs leading-relaxed text-warning-strong dark:border-warning/40 dark:bg-warning/30">
+                              <div className="mt-3 flex gap-2 text-xs leading-relaxed text-muted-foreground">
                                 <Info className="mt-0.5 h-4 w-4 shrink-0" />
                                 <span>{t("materialRates.import.replaceWarning")}</span>
                               </div>
@@ -1253,7 +1249,7 @@ const AdminMaterialRates = () => {
                           )}
 
                           {importedCount !== null && (
-                            <div className="flex flex-col gap-3 rounded-md border border-success/40 bg-success-soft p-3 text-success-strong dark:border-success/40 dark:bg-success/30 sm:flex-row sm:items-center sm:justify-between">
+                            <div className="mx-4 my-3 flex flex-col gap-3 rounded-md border border-success/40 bg-success-soft p-3 text-success-strong dark:border-success/40 dark:bg-success/30 sm:flex-row sm:items-center sm:justify-between">
                               <div className="flex gap-2">
                                 <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0" />
                                 <div>
@@ -1273,7 +1269,7 @@ const AdminMaterialRates = () => {
                             </div>
                           )}
 
-                          <div className="flex flex-wrap items-center gap-2 border-y py-3">
+                          <div className="flex flex-wrap items-center gap-2 px-4 py-3">
                             {canApprove && selectedRevision.status === "Draft" && (
                               <>
                                 <Button
@@ -1328,7 +1324,7 @@ const AdminMaterialRates = () => {
                           </div>
 
                           {importErrors.length > 0 && (
-                            <div className="rounded-md border border-destructive/30 bg-destructive/5 p-3">
+                            <div className="mx-4 my-3 rounded-md border border-destructive/30 bg-destructive/5 p-3">
                               <p className="mb-2 text-sm font-medium text-destructive">
                                 {t("materialRates.import.errors")}
                               </p>
@@ -1349,43 +1345,43 @@ const AdminMaterialRates = () => {
                           )}
 
                           {selectedRevision.lines.length === 0 ? (
-                            <p className="rounded border border-dashed p-6 text-center text-sm text-muted-foreground">
+                            <p className="px-4 py-6 text-center text-sm text-muted-foreground">
                               {t("materialRates.lines.empty")}
                             </p>
                           ) : (
                             <>
-                              <div className="flex justify-end">
+                              <div className="flex justify-end px-4 py-2">
                                 <AdminExportButton onClick={exportRevisionLines} />
                               </div>
                               <div className="hidden overflow-x-auto md:block">
-                                <table className="w-full min-w-[540px] divide-y text-sm">
-                                  <thead className="bg-muted/40 text-xs text-muted-foreground">
+                                <table className="w-full min-w-[540px] divide-y text-sm [&_td:not(:first-child)]:border-l [&_th:not(:first-child)]:border-l">
+                                  <thead className="bg-muted/30 text-xs text-muted-foreground">
                                     <tr>
-                                      <th className="px-2 py-2 text-left">
+                                      <th className="px-4 py-2 text-left">
                                         {t("materialRates.field.materialCode")}
                                       </th>
-                                      <th className="px-2 py-2 text-left">
+                                      <th className="px-4 py-2 text-left">
                                         {t("materialRates.field.materialName")}
                                       </th>
-                                      <th className="px-2 py-2 text-left">
+                                      <th className="px-4 py-2 text-left">
                                         {t("materialRates.field.unit")}
                                       </th>
                                       <>
-                                        <th className="px-2 py-2 text-right">
+                                        <th className="px-4 py-2 text-right">
                                           {t("materialRates.field.normPerSqm")}
                                         </th>
-                                        <th className="px-2 py-2 text-right">
+                                        <th className="px-4 py-2 text-right">
                                           {t("materialRates.field.unitRate")}
                                         </th>
-                                        <th className="px-2 py-2 text-right">
+                                        <th className="px-4 py-2 text-right">
                                           {t("materialRates.field.wastePercent")}
                                         </th>
-                                        <th className="px-2 py-2 text-right">
+                                        <th className="px-4 py-2 text-right">
                                           {t("materialRates.field.amountPerSqm")}
                                         </th>
                                       </>
                                       {canEditLines && (
-                                        <th className="px-2 py-2 text-right">
+                                        <th className="px-4 py-2 text-right">
                                           {t("materialRates.line.actions")}
                                         </th>
                                       )}
@@ -1397,22 +1393,24 @@ const AdminMaterialRates = () => {
                                         key={line.id}
                                         data-testid={`material-rates-line-${line.id}`}
                                       >
-                                        <td className="px-2 py-2">{line.materialCode}</td>
-                                        <td className="px-2 py-2 font-medium">
+                                        <td className="whitespace-nowrap px-4 py-2">
+                                          {line.materialCode}
+                                        </td>
+                                        <td className="px-4 py-2 font-medium">
                                           {line.materialName}
                                         </td>
-                                        <td className="px-2 py-2">{line.unit}</td>
+                                        <td className="px-4 py-2">{line.unit}</td>
                                         <>
-                                          <td className="px-2 py-2 text-right">
+                                          <td className="whitespace-nowrap px-4 py-2 text-right tabular-nums">
                                             {line.normPerSqm}
                                           </td>
-                                          <td className="px-2 py-2 text-right">
+                                          <td className="whitespace-nowrap px-4 py-2 text-right tabular-nums">
                                             {formatMoney(line.unitRate, selectedRevision.currency)}
                                           </td>
-                                          <td className="px-2 py-2 text-right">
+                                          <td className="whitespace-nowrap px-4 py-2 text-right tabular-nums">
                                             {line.wastePercent}%
                                           </td>
-                                          <td className="px-2 py-2 text-right font-medium">
+                                          <td className="whitespace-nowrap px-4 py-2 text-right font-medium tabular-nums">
                                             {formatMoney(
                                               line.amountPerSqm,
                                               selectedRevision.currency,
@@ -1420,7 +1418,7 @@ const AdminMaterialRates = () => {
                                           </td>
                                         </>
                                         {canEditLines && (
-                                          <td className="px-2 py-2">
+                                          <td className="px-4 py-2">
                                             <div className="flex justify-end gap-1">
                                               <Button
                                                 size="icon"
@@ -1452,11 +1450,11 @@ const AdminMaterialRates = () => {
                                   </tbody>
                                 </table>
                               </div>
-                              <ul className="grid gap-2 md:hidden">
+                              <ul className="divide-y border-t md:hidden">
                                 {selectedRevision.lines.map((line) => (
                                   <li
                                     key={line.id}
-                                    className="rounded border p-3 text-sm"
+                                    className="px-4 py-3 text-sm"
                                     data-testid={`material-rates-line-card-${line.id}`}
                                   >
                                     <div className="flex justify-between gap-2">
@@ -1507,7 +1505,7 @@ const AdminMaterialRates = () => {
               !loading && (
                 <div
                   data-testid="material-rates-empty-detail"
-                  className="flex min-h-60 items-center justify-center rounded-lg border border-dashed p-8 text-center text-sm text-muted-foreground"
+                  className="flex min-h-60 items-center justify-center rounded-lg border bg-card p-8 text-center text-sm text-muted-foreground"
                 >
                   {t("materialRates.catalog.select")}
                 </div>
