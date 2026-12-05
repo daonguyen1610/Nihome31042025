@@ -1790,7 +1790,7 @@ Quy tắc nằm một chỗ trong `ApprovalDecisionRules`; hành động quyết
 | `TaskConfirmation` | `ApproverUserId ?? LeadUserId` của việc `Completed`, gói `Active`, không phải người thực hiện | `IsNamedApprover` (người xác nhận khác người thực hiện nên việc luôn cần xác nhận, xem `RequiresConfirmation`) |
 | `BoqRevision`, `MaterialRequest` | PM của dự án hoặc BGĐ (vai trò `BGD`), có `proc.boq.approve` / `proc.material-requests.approve`, không phải người lập hay người gửi duyệt BOQ | `ProjectRecordDecisionBlockOf`, `IsBoardMemberAsync` |
 | `VariationOrderCheck`, `VariationOrder` | quyền `cm-review` (trừ người lập); PM trong hạn mức B hoặc người có `approve-over-limit` | `VariationOrderMayBeChecked`, `VariationOrderDecisionBlockOf` |
-| `IfcRelease` | người giữ bước hiện tại của gói `PendingCheck` / `PendingApproval` (Chủ nhiệm hoặc PM chính, tra live), còn `design.ifc.release`, không phải người lập, chưa quyết định bước nào của lần gửi này | `ApprovalDecisionRules.IfcMayDecide`, `IfcPersonAlreadyDecided` |
+| `IfcRelease` | người giữ bước hiện tại của gói `PendingCheck` / `PendingApproval` (Chủ nhiệm hoặc PM chính, tra live), còn `design.ifc.release`, không phải người lập, chưa quyết định bước nào của lần gửi này | `ApprovalDecisionRules.IfcDecisionBlockOf`, `IfcPersonAlreadyDecided` |
 | `DesignTask`, `DesignReview` | `DesignApprovalInboxService.PendingTasks` / `PendingReviews` | cùng truy vấn với trang duyệt thiết kế |
 | `CmSchedule`, `ProjectSchedule` | PM ghi trên mốc CM; người duyệt ghi trên bản tiến độ tổng thể | `CmBaselineApproverMayDecide`, `ProjectScheduleService.IsEligibleApproverAsync` |
 

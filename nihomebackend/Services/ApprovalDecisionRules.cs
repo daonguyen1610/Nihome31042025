@@ -264,10 +264,14 @@ public static class ApprovalDecisionRules
     /// <paramref name="people"/> (who clicks, and whom they decide for) already approved a step since the last send.
     /// </summary>
     public static bool IfcPersonAlreadyDecided(IEnumerable<IfcReleaseDecision> decisions, params int[] people) =>
+        IfcDecidersSinceLastSend(decisions).Any(people.Contains);
+
+    /// <summary>Everyone who approved a step since the last send, whether they clicked or were decided for.</summary>
+    public static IEnumerable<int> IfcDecidersSinceLastSend(IEnumerable<IfcReleaseDecision> decisions) =>
         decisions.OrderByDescending(d => d.Id)
             .TakeWhile(d => d.Action != IfcReleaseDecisionActions.Submit)
-            .Any(d => d.Action == IfcReleaseDecisionActions.Approve &&
-                (people.Contains(d.ActorUserId) || d.OnBehalfOfUserId is int other && people.Contains(other)));
+            .Where(d => d.Action == IfcReleaseDecisionActions.Approve)
+            .SelectMany(d => d.OnBehalfOfUserId is int other ? new[] { d.ActorUserId, other } : new[] { d.ActorUserId });
 
     /// <summary>Whether a waiting step has passed its SLA.</summary>
     public static bool IfcIsOverdue(DateTime? startedAt, int slaHours, DateTime now) =>

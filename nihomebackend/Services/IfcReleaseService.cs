@@ -84,10 +84,9 @@ public partial class IfcReleaseService(
             .Select(g => new { Status = g.Key, Count = g.Count() })
             .ToDictionaryAsync(x => x.Status.ToString(), x => x.Count, ct);
 
-        var items = new List<IfcReleaseResponse>(rows.Count);
-        foreach (var row in rows)
-            items.Add(await WithApprovalAsync(row, Map(row, labels.DisciplineByCode, labels.RecipientByCode),
-                viewerUserId, ct));
+        var lookups = await ApprovalLookupsAsync(rows, viewerUserId, ct);
+        var items = rows.Select(row => WithApproval(row, Map(row, labels.DisciplineByCode, labels.RecipientByCode),
+            viewerUserId, lookups)).ToList();
 
         return new IfcReleaseListResponse
         {
@@ -112,8 +111,8 @@ public partial class IfcReleaseService(
         if (entity is null) return null;
 
         var labels = await LookupLabelsAsync(new[] { entity }, ct);
-        return await WithApprovalAsync(entity, Map(entity, labels.DisciplineByCode, labels.RecipientByCode),
-            viewerUserId, ct);
+        return WithApproval(entity, Map(entity, labels.DisciplineByCode, labels.RecipientByCode), viewerUserId,
+            await ApprovalLookupsAsync([entity], viewerUserId, ct));
     }
 
     public async Task<IfcReleaseResponse> CreateAsync(CreateIfcReleaseRequest request, int callerUserId, CancellationToken ct = default)
