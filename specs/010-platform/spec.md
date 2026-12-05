@@ -43,18 +43,12 @@ Các sơ đồ dưới đây vẽ luồng đã giao, lấy từ User Story 1 đ�
 
 ```mermaid
 flowchart TD
-  A["Yêu cầu API"] --> B{"Đã đăng nhập, phiên còn hạn?"}
-  B -->|"Không"| X["Từ chối"]
-  B -->|"Có"| C{"Vai trò có quyền?"}
-  C -->|"Không"| X
-  C -->|"Có"| D{"Là thành viên dự án hoặc trong phạm vi bản ghi?"}
-  D -->|"Không"| X
-  D -->|"Có"| E{"Đúng trạng thái, và không phải người lập khi cần kiểm soát chéo?"}
-  E -->|"Không"| X
-  E -->|"Có"| F["Thực hiện thao tác"]
+  A["Yêu cầu API"] --> B{"Server kiểm tra đủ: quyền của vai trò, tư cách thành viên dự án, trạng thái bản ghi, người lập khi quy trình cần kiểm soát chéo"}
+  B -->|"Thiếu một điều kiện"| X["Từ chối"]
+  B -->|"Đủ"| F["Thực hiện thao tác"]
 ```
 
-Giao diện ẩn nút không thay các kiểm tra này. Quyền xem toàn bộ không có nghĩa được sửa toàn bộ.
+Spec không quy định thứ tự giữa các kiểm tra. Giao diện ẩn nút không thay các kiểm tra này. Quyền xem toàn bộ không có nghĩa được sửa toàn bộ.
 
 ### Đăng nhập và quên mật khẩu
 
@@ -74,16 +68,13 @@ flowchart TD
   A["ADMIN cấu hình luồng cho một nghiệp vụ: tối đa 3 bước, một luồng mỗi nghiệp vụ"] --> B["Người gửi chọn người duyệt cho từng bước"]
   B --> C["Hồ sơ giữ chuỗi duyệt lúc gửi"]
   C --> D["Bước 1"]
-  D -->|"Trả lại"| E["Về người lập"]
   D --> F["Bước 2"]
-  F -->|"Trả lại"| E
   F --> G["Bước 3"]
-  G -->|"Trả lại"| E
   G --> H["Duyệt xong"]
   A -.->|"Sửa luồng chỉ áp dụng cho lần gửi sau"| B
 ```
 
-Bước của `DEPT_HEAD` chọn kèm phòng và chỉ trưởng phòng đó duyệt. Luồng Gói thầu mỗi bước chỉ một người duyệt.
+Bước của `DEPT_HEAD` chọn kèm phòng và chỉ trưởng phòng đó duyệt. Luồng Gói thầu mỗi bước chỉ một người duyệt. Việc trả lại hồ sơ đi đâu tùy từng nghiệp vụ, xem spec của nghiệp vụ đó.
 
 ### Email có xem trước
 

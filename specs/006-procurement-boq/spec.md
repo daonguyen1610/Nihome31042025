@@ -54,14 +54,15 @@ flowchart TD
   A["Cung ứng upload BOQ dự thầu hoặc nhập báo giá nhà cung cấp"] --> B["Kiểm tra file: chưa lưu gì, báo lỗi theo sheet và ô"]
   B --> C["Xác nhận: phiên bản Nháp R1, R2"]
   C --> D{"Đủ đơn giá?"}
-  D -->|"Thiếu"| C
+  D -->|"Thiếu: server từ chối, bản vẫn Nháp"| C2["Bổ sung đơn giá trong bản Nháp"]
+  C2 --> D
   D -->|"Đủ"| E["Gửi duyệt"]
   E --> F["Trưởng nhóm duyệt, người upload và người gửi không tự duyệt"]
   F -->|"Từ chối kèm lý do"| C
   F -->|"Duyệt"| G["Đã duyệt: nguồn dòng cho báo giá BOQ, chưa là hạn mức vật tư"]
 ```
 
-### BOQ hợp đồng đã sửa: phiên bản và duyệt
+### BOQ hợp đồng khác BOQ dự thầu
 
 ```mermaid
 flowchart LR

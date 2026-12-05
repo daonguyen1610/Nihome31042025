@@ -50,11 +50,11 @@ Chỉ số thiếu dữ liệu nguồn hoặc chưa có nguồn bị bỏ qua, t
 
 ```mermaid
 flowchart TD
-  A["Nhân viên hoặc người liên quan đề nghị loại trừ: chỉ số, bản ghi, lý do trong danh mục, giải thích"] --> B{"Người duyệt"}
+  A["Đề nghị loại trừ: chỉ số, bản ghi, lý do trong danh mục, giải thích"] --> B{"Người duyệt"}
   B -->|"Ban giám đốc: mọi bản ghi"| C["Duyệt hoặc từ chối, cần ghi chú và quyền duyệt loại trừ"]
   B -->|"PM: chỉ bản ghi của dự án mình quản lý"| C
   C -->|"Duyệt"| D["Duyệt và tính lại kỳ cùng thành công hoặc cùng không lưu"]
-  C -->|"Từ chối"| E["Bản ghi vẫn tính"]
+  C -->|"Từ chối, cần ghi chú"| E["Đề nghị bị từ chối"]
   D --> F["Bản ghi chuyển sang phần đã loại trừ của bằng chứng"]
 ```
 

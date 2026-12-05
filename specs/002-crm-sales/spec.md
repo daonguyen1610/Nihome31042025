@@ -64,14 +64,14 @@ flowchart TD
   B -->|"Thiếu"| B1["Liệt kê mục thiếu, nút Bổ sung"]
   B1 --> A
   B -->|"Đủ"| C["Gửi duyệt"]
-  C --> D["Bước 1: Trưởng bộ phận Kinh doanh kiểm tra"]
+  C --> D["Bước 1 theo luồng cấu hình: kiểm tra"]
   D -->|"Trả lại kèm lý do"| A
-  D --> E["Bước 2: Ban Giám đốc quyết định"]
+  D --> E["Bước cuối theo luồng cấu hình: quyết định"]
   E -->|"Duyệt"| F["Qua Cổng 1: mở Tạo báo giá, chuyển Báo giá/Đấu thầu, tạo hợp đồng"]
   E -->|"Dừng, cần lý do thua"| G["Cơ hội Thua"]
 ```
 
-Người duyệt mặc định là Open decision. Người gửi và người phụ trách Cơ hội không được duyệt.
+Người duyệt mặc định là Open decision. Khi chưa cấu hình luồng, code dùng Trưởng bộ phận Kinh doanh kiểm tra rồi Ban Giám đốc duyệt; ADMIN đổi được ở Cài đặt, Luồng duyệt. Người gửi và người phụ trách Cơ hội không được duyệt.
 
 ### Vòng đời Báo giá
 
