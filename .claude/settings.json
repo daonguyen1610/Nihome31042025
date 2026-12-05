@@ -9,7 +9,6 @@
     "chrome-devtools-mcp@claude-plugins-official": true,
     "ponytail@ponytail": true,
     "impeccable@impeccable": true,
-    "hallmark@hallmark": true,
     "unslop@heydamir": true
   },
   "extraKnownMarketplaces": {
@@ -29,12 +28,6 @@
       "source": {
         "source": "github",
         "repo": "pbakaus/impeccable"
-      }
-    },
-    "hallmark": {
-      "source": {
-        "source": "github",
-        "repo": "nutlope/hallmark"
       }
     },
     "heydamir": {
