@@ -10,6 +10,25 @@
 
 **Nguồn**: `Gop_y_lap_trinh_v2` việc M-11 ("Không chốt được NCC khi dưới 3 báo giá mà không có lý do") và `Bo_quy_trinh_quan_ly_cong_viec` QT-09 bước 2 (nhà cung cấp độc quyền thì ghi lý do, kèm hồ sơ năng lực và giấy chứng nhận). Đây là yêu cầu của khách, chưa phải hành vi đã giao.
 
+## Sơ đồ luồng
+
+```mermaid
+flowchart TD
+  A["Cung ứng phát hành RFQ"] --> W{"Mời dưới 3 nhà cung cấp?"}
+  W -->|"Có"| W1["Màn hình cảnh báo sớm, vẫn cho phát hành"]
+  W -->|"Không"| C["Nhà cung cấp báo giá"]
+  W1 --> C
+  C --> E["Ban giám đốc trao thầu"]
+  E --> Q{"Dưới 3 nhà cung cấp có báo giá còn hiệu lực?"}
+  Q -->|"Không"| H["Trao thầu như trước, bỏ qua lý do gửi kèm"]
+  Q -->|"Có"| R{"Có loại lý do, giải trình và tài liệu?"}
+  R -->|"Thiếu"| X["Server chặn, RFQ không đổi"]
+  X --> E
+  R -->|"Đủ"| H2["Trao thầu, lưu lý do và tài liệu giải trình"]
+```
+
+Mỗi nhà cung cấp tính một lần dù gửi nhiều bản sửa. Báo giá đã rút hoặc hết hạn, nhà cung cấp không được mời hoặc ngừng hoạt động không được tính. Tài liệu giải trình không hiện trên cổng nhà cung cấp.
+
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - Trao thầu dưới 3 báo giá phải có lý do và tài liệu (Priority: P1)

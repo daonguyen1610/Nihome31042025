@@ -78,11 +78,14 @@ Không sửa dòng BOQ trực tiếp trên web. Sửa file rồi upload phiên b
 
 ```mermaid
 flowchart TD
-  A["Cung ứng tạo RFQ từ dòng BOQ đã duyệt"] --> B["Mời nhà cung cấp đang hoạt động"]
+  A["Cung ứng tạo RFQ từ dòng BOQ đã duyệt"] --> B["Mời nhà cung cấp đang hoạt động: mời dưới 3 thì cảnh báo, vẫn phát hành"]
   B --> C["Nhà cung cấp báo giá qua cổng, đường dẫn có hạn"]
   C --> D["So sánh giá: dòng thiếu giá khác giá 0"]
   D --> E["Ban giám đốc trao thầu: chọn bên điểm thấp hơn cần lý do"]
-  E --> F{"Phân bổ khớp nhu cầu?"}
+  E --> Q{"Dưới 3 nhà cung cấp có báo giá còn hiệu lực?"}
+  Q -->|"Có, thiếu loại lý do, giải trình hoặc tài liệu"| Qx["Server chặn"]
+  Qx --> E
+  Q -->|"Không, hoặc đủ lý do và tài liệu"| F{"Phân bổ khớp nhu cầu?"}
   F -->|"Thiếu hoặc vượt"| G["Server chặn"]
   G --> E
   F -->|"Khớp"| H["Mỗi nhà cung cấp được chọn có một hợp đồng đầu vào Nháp, dòng và giá trị bị khóa"]
