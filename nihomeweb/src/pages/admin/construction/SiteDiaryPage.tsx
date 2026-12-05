@@ -583,7 +583,7 @@ export const SiteDiaryPanel = ({ designProjectId, scope }: DesignProjectScopePro
         </div>
 
         {/* filters */}
-        <div className="rounded-lg border border-border bg-card p-4 shadow-sm">
+        <div className="rounded-lg border border-border bg-card p-4">
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 [&>div]:min-w-0">
             <FieldScope>
               <Label className="text-xs text-muted-foreground">{t("siteDiary.field.status")}</Label>
@@ -727,7 +727,7 @@ export const SiteDiaryPanel = ({ designProjectId, scope }: DesignProjectScopePro
               {rows.map((row) => (
                 <article
                   key={`m-${row.id}`}
-                  className="rounded-xl border border-border bg-card p-4 shadow-sm"
+                  className="rounded-xl border border-border bg-card p-4"
                 >
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0 flex-1">
@@ -811,10 +811,10 @@ export const SiteDiaryPanel = ({ designProjectId, scope }: DesignProjectScopePro
             </div>
 
             {/* Desktop table (md+) */}
-            <div className="hidden overflow-hidden rounded-lg border border-border bg-card shadow-sm md:block">
+            <div className="hidden overflow-hidden rounded-lg border border-border bg-card md:block">
               <div className="max-h-[70vh] overflow-auto">
                 <table className="min-w-full divide-y divide-border text-sm">
-                  <thead className="sticky top-0 z-10 bg-muted/30 text-left text-xs uppercase tracking-wide text-muted-foreground">
+                  <thead className="sticky top-0 z-10 bg-muted/30 text-left text-xs text-muted-foreground">
                     <tr>
                       {canManage && (
                         <th className="w-8 px-3 py-2">

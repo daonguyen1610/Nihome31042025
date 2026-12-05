@@ -153,8 +153,8 @@ function SectionsEditor({
   };
 
   return (
-    <section className="bg-card rounded-2xl border border-border p-5 shadow-sm">
-      <h3 className="text-xs font-bold uppercase tracking-wider text-muted-foreground mb-4 flex items-center gap-2">
+    <section className="bg-card rounded-2xl border border-border p-5">
+      <h3 className="text-xs font-bold text-muted-foreground mb-4 flex items-center gap-2">
         <span className="w-1 h-4 rounded-full bg-destructive" />
         {t("svc.admin.sections")}
         <span className="ml-auto text-muted-foreground font-normal normal-case tracking-normal text-xs">
@@ -175,7 +175,7 @@ function SectionsEditor({
                 value={sec.heading}
                 onChange={(e) => updateSectionHeading(si, e.target.value)}
                 placeholder={t("svc.admin.sectionHeadingPh")}
-                className="flex-1 px-3 py-2 rounded-lg border border-border bg-card text-sm text-foreground placeholder:text-muted-foreground outline-none focus:border-danger/40 focus:ring-4 focus:ring-rose-500/15 transition"
+                className="flex-1 px-3 py-2 rounded-lg border border-border bg-card text-sm text-foreground placeholder:text-muted-foreground outline-none focus:border-danger/40 focus:ring-4 focus:ring-primary/15 transition"
               />
               <button
                 type="button"
@@ -197,7 +197,7 @@ function SectionsEditor({
                     value={bullet}
                     onChange={(e) => updateBullet(si, bi, e.target.value)}
                     placeholder={t("svc.admin.bulletPh")}
-                    className="flex-1 px-3 py-1.5 rounded-lg border border-border bg-card text-sm text-foreground placeholder:text-muted-foreground outline-none focus:border-danger/40 focus:ring-4 focus:ring-rose-500/15 transition"
+                    className="flex-1 px-3 py-1.5 rounded-lg border border-border bg-card text-sm text-foreground placeholder:text-muted-foreground outline-none focus:border-danger/40 focus:ring-4 focus:ring-primary/15 transition"
                   />
                   <button
                     type="button"
@@ -294,8 +294,8 @@ function IntroBlocksEditor({
   };
 
   return (
-    <section className="bg-card rounded-2xl border border-border p-5 shadow-sm">
-      <h3 className="text-xs font-bold uppercase tracking-wider text-muted-foreground mb-4 flex items-center gap-2">
+    <section className="bg-card rounded-2xl border border-border p-5">
+      <h3 className="text-xs font-bold text-muted-foreground mb-4 flex items-center gap-2">
         <span className="w-1 h-4 rounded-full bg-destructive" />
         {t("svc.admin.introBlocks")}
         <span className="ml-auto text-muted-foreground font-normal normal-case tracking-normal text-xs">
@@ -330,7 +330,7 @@ function IntroBlocksEditor({
               onChange={(e) => updateText(i, e.target.value)}
               placeholder={t("svc.admin.introBlockTextPh")}
               rows={3}
-              className="w-full px-3 py-2.5 rounded-xl border border-border bg-card text-sm text-foreground placeholder:text-muted-foreground outline-none focus:border-danger/40 focus:ring-4 focus:ring-rose-500/15 transition resize-none"
+              className="w-full px-3 py-2.5 rounded-xl border border-border bg-card text-sm text-foreground placeholder:text-muted-foreground outline-none focus:border-danger/40 focus:ring-4 focus:ring-primary/15 transition resize-none"
             />
 
             {/* Image */}
@@ -632,7 +632,7 @@ const AdminServices = () => {
               {filtered.map((s) => (
                 <li
                   key={s.id}
-                  className="cursor-pointer rounded-lg border bg-card p-3 shadow-sm hover:bg-muted/40"
+                  className="cursor-pointer rounded-lg border bg-card p-3 hover:bg-muted/40"
                   {...rowAction(() => setPreviewRow(s))}
                 >
                   <div className="flex items-start justify-between gap-2">
@@ -705,7 +705,7 @@ const AdminServices = () => {
             {/* Desktop table (lg+) */}
             <div className="hidden overflow-x-auto rounded-lg border xl:block">
               <table className="min-w-[800px] w-full divide-y text-sm">
-                <thead className="bg-muted/50 text-xs uppercase tracking-wide text-muted-foreground">
+                <thead className="bg-muted/50 text-xs text-muted-foreground">
                   <tr>
                     <th className="w-10 px-3 py-3 text-left">
                       <Checkbox
@@ -845,8 +845,8 @@ const AdminServices = () => {
             <form onSubmit={save} className="flex flex-col flex-1 overflow-hidden bg-muted/30">
               <div className="flex-1 overflow-y-auto px-6 py-5 space-y-6">
                 {/* Basic info */}
-                <section className="bg-card rounded-2xl border border-border p-5 shadow-sm">
-                  <h3 className="text-xs font-bold uppercase tracking-wider text-muted-foreground mb-4 flex items-center gap-2">
+                <section className="bg-card rounded-2xl border border-border p-5">
+                  <h3 className="text-xs font-bold text-muted-foreground mb-4 flex items-center gap-2">
                     <span className="w-1 h-4 rounded-full bg-destructive" />
                     {t("svc.admin.basicInfo")}
                   </h3>
@@ -867,7 +867,7 @@ const AdminServices = () => {
                             slug: f.id == null ? slugify(title) : f.slug,
                           }));
                         }}
-                        className="w-full px-3.5 py-2.5 rounded-xl border border-border bg-card text-sm text-foreground placeholder:text-muted-foreground outline-none focus:border-danger/40 focus:ring-4 focus:ring-rose-500/15 transition"
+                        className="w-full px-3.5 py-2.5 rounded-xl border border-border bg-card text-sm text-foreground placeholder:text-muted-foreground outline-none focus:border-danger/40 focus:ring-4 focus:ring-primary/15 transition"
                         required
                         autoFocus
                       />
@@ -882,7 +882,7 @@ const AdminServices = () => {
                         aria-label={t("a11yUi.shortTitle")}
                         value={form.shortTitle}
                         onChange={(e) => setForm((f) => ({ ...f, shortTitle: e.target.value }))}
-                        className="w-full px-3.5 py-2.5 rounded-xl border border-border bg-card text-sm text-foreground placeholder:text-muted-foreground outline-none focus:border-danger/40 focus:ring-4 focus:ring-rose-500/15 transition"
+                        className="w-full px-3.5 py-2.5 rounded-xl border border-border bg-card text-sm text-foreground placeholder:text-muted-foreground outline-none focus:border-danger/40 focus:ring-4 focus:ring-primary/15 transition"
                         required
                       />
                     </div>
@@ -896,7 +896,7 @@ const AdminServices = () => {
                         aria-label={t("a11yUi.slug")}
                         value={form.slug}
                         onChange={(e) => setForm((f) => ({ ...f, slug: e.target.value }))}
-                        className="w-full px-3.5 py-2.5 rounded-xl border border-border bg-card text-sm text-foreground font-mono placeholder:text-muted-foreground outline-none focus:border-danger/40 focus:ring-4 focus:ring-rose-500/15 transition"
+                        className="w-full px-3.5 py-2.5 rounded-xl border border-border bg-card text-sm text-foreground font-mono placeholder:text-muted-foreground outline-none focus:border-danger/40 focus:ring-4 focus:ring-primary/15 transition"
                         required
                       />
                     </div>
@@ -911,7 +911,7 @@ const AdminServices = () => {
                           aria-label={t("a11yUi.tagline")}
                           value={form.tagline}
                           onChange={(e) => setForm((f) => ({ ...f, tagline: e.target.value }))}
-                          className="w-full px-3.5 py-2.5 rounded-xl border border-border bg-card text-sm text-foreground placeholder:text-muted-foreground outline-none focus:border-danger/40 focus:ring-4 focus:ring-rose-500/15 transition"
+                          className="w-full px-3.5 py-2.5 rounded-xl border border-border bg-card text-sm text-foreground placeholder:text-muted-foreground outline-none focus:border-danger/40 focus:ring-4 focus:ring-primary/15 transition"
                           required
                         />
                       </div>
@@ -926,7 +926,7 @@ const AdminServices = () => {
                           onChange={(e) =>
                             setForm((f) => ({ ...f, sortOrder: Number(e.target.value) }))
                           }
-                          className="w-full px-3.5 py-2.5 rounded-xl border border-border bg-card text-sm text-foreground outline-none focus:border-danger/40 focus:ring-4 focus:ring-rose-500/15 transition"
+                          className="w-full px-3.5 py-2.5 rounded-xl border border-border bg-card text-sm text-foreground outline-none focus:border-danger/40 focus:ring-4 focus:ring-primary/15 transition"
                         />
                       </div>
                     </div>
@@ -934,8 +934,8 @@ const AdminServices = () => {
                 </section>
 
                 {/* Intro */}
-                <section className="bg-card rounded-2xl border border-border p-5 shadow-sm">
-                  <h3 className="text-xs font-bold uppercase tracking-wider text-muted-foreground mb-4 flex items-center gap-2">
+                <section className="bg-card rounded-2xl border border-border p-5">
+                  <h3 className="text-xs font-bold text-muted-foreground mb-4 flex items-center gap-2">
                     <span className="w-1 h-4 rounded-full bg-destructive" />
                     {t("svc.admin.intro")}
                   </h3>
@@ -944,14 +944,14 @@ const AdminServices = () => {
                     value={form.intro}
                     onChange={(e) => setForm((f) => ({ ...f, intro: e.target.value }))}
                     rows={4}
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-border bg-card text-sm text-foreground placeholder:text-muted-foreground outline-none focus:border-danger/40 focus:ring-4 focus:ring-rose-500/15 transition resize-none"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-border bg-card text-sm text-foreground placeholder:text-muted-foreground outline-none focus:border-danger/40 focus:ring-4 focus:ring-primary/15 transition resize-none"
                     required
                   />
                 </section>
 
                 {/* Highlights */}
-                <section className="bg-card rounded-2xl border border-border p-5 shadow-sm">
-                  <h3 className="text-xs font-bold uppercase tracking-wider text-muted-foreground mb-4 flex items-center gap-2">
+                <section className="bg-card rounded-2xl border border-border p-5">
+                  <h3 className="text-xs font-bold text-muted-foreground mb-4 flex items-center gap-2">
                     <span className="w-1 h-4 rounded-full bg-destructive" />
                     {t("svc.admin.highlights")}
                     <span className="ml-auto text-muted-foreground font-normal normal-case tracking-normal text-xs">
@@ -972,7 +972,7 @@ const AdminServices = () => {
                             }));
                           }}
                           placeholder={t("svc.admin.highlightPh")}
-                          className="flex-1 px-3.5 py-2.5 rounded-xl border border-border bg-card text-sm text-foreground placeholder:text-muted-foreground outline-none focus:border-danger/40 focus:ring-4 focus:ring-rose-500/15 transition"
+                          className="flex-1 px-3.5 py-2.5 rounded-xl border border-border bg-card text-sm text-foreground placeholder:text-muted-foreground outline-none focus:border-danger/40 focus:ring-4 focus:ring-primary/15 transition"
                         />
                         <button
                           type="button"

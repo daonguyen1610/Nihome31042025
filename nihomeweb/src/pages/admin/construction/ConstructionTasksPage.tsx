@@ -817,7 +817,7 @@ export function ConstructionTasksPanel({
         </div>
 
         {/* filters */}
-        <div className="rounded-lg border border-border bg-card p-4 shadow-sm">
+        <div className="rounded-lg border border-border bg-card p-4">
           {/* `min-w-0` on every grid item so long option labels (project
               codes + names) truncate via SearchableSelect's own `truncate`
               instead of blowing past the viewport on narrow screens. */}
@@ -969,7 +969,7 @@ export function ConstructionTasksPanel({
                     }
                   }}
                   className={cn(
-                    "relative rounded-xl border border-border bg-card p-4 text-left shadow-sm transition hover:border-input hover:shadow-md focus:outline-none focus:ring-2 focus:ring-ring",
+                    "relative rounded-xl border border-border bg-card p-4 text-left transition hover:border-input focus:outline-none focus:ring-2 focus:ring-ring",
                     row.isOverdue && "border-warning/50 bg-warning-soft/50",
                   )}
                 >
@@ -1014,19 +1014,19 @@ export function ConstructionTasksPanel({
                   </div>
                   <div className="mt-3 grid grid-cols-2 gap-x-2 gap-y-1 text-xs text-muted-foreground">
                     <div>
-                      <div className="text-xs uppercase tracking-wide text-muted-foreground">
+                      <div className="text-xs text-muted-foreground">
                         {t("constructionTasks.field.plannedStart")}
                       </div>
                       <div>{formatDate(row.plannedStart, lang)}</div>
                     </div>
                     <div>
-                      <div className="text-xs uppercase tracking-wide text-muted-foreground">
+                      <div className="text-xs text-muted-foreground">
                         {t("constructionTasks.field.plannedEnd")}
                       </div>
                       <div>{formatDate(row.plannedEnd, lang)}</div>
                     </div>
                     <div className="col-span-2">
-                      <div className="text-xs uppercase tracking-wide text-muted-foreground">
+                      <div className="text-xs text-muted-foreground">
                         {t("constructionTasks.field.owner")}
                       </div>
                       <div>{row.ownerName ?? "—"}</div>
@@ -1054,10 +1054,10 @@ export function ConstructionTasksPanel({
 
             {/* Desktop table (md+) — table has too many columns to fit
                 on a phone; hidden below `md` in favour of the cards. */}
-            <div className="hidden overflow-hidden rounded-lg border border-border bg-card shadow-sm md:block">
+            <div className="hidden overflow-hidden rounded-lg border border-border bg-card md:block">
               <div className="max-h-[70vh] overflow-auto">
                 <table className="min-w-full divide-y divide-border text-sm">
-                  <thead className="sticky top-0 z-10 bg-muted/30 text-left text-xs uppercase tracking-wide text-muted-foreground">
+                  <thead className="sticky top-0 z-10 bg-muted/30 text-left text-xs text-muted-foreground">
                     <tr>
                       {canManage && (
                         <th className="w-8 px-3 py-2">
@@ -1629,7 +1629,7 @@ const GanttChart = ({ data, lang, t, onOpen }: GanttChartProps) => {
   const totalWidth = Math.max(600, data.totalDays * DAY_WIDTH);
   return (
     <div
-      className="overflow-hidden rounded-lg border border-border bg-card shadow-sm"
+      className="overflow-hidden rounded-lg border border-border bg-card"
       data-testid="construction-gantt"
     >
       <div className="flex items-center justify-between border-b border-border bg-muted/30 px-3 py-2 text-xs text-muted-foreground">
@@ -1640,10 +1640,10 @@ const GanttChart = ({ data, lang, t, onOpen }: GanttChartProps) => {
       <div className="max-h-[70vh] overflow-auto">
         <div className="min-w-[720px]">
           <div className="grid" style={{ gridTemplateColumns: "240px 1fr" }}>
-            <div className="border-b border-r border-border bg-muted/30 px-3 py-2 text-xs font-semibold uppercase text-muted-foreground">
+            <div className="border-b border-r border-border bg-muted/30 px-3 py-2 text-xs font-semibold text-muted-foreground">
               {t("constructionTasks.field.name")}
             </div>
-            <div className="border-b border-border bg-muted/30 px-3 py-2 text-xs font-semibold uppercase text-muted-foreground">
+            <div className="border-b border-border bg-muted/30 px-3 py-2 text-xs font-semibold text-muted-foreground">
               {t("constructionTasks.gantt.timeline")}
             </div>
             {data.rows.map(({ task, offsetDays, spanDays }) => (

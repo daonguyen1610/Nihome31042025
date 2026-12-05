@@ -691,7 +691,7 @@ export function HandoverRecordsPanel({
           ))}
         </section>
 
-        <section className="space-y-4 rounded-xl border bg-card p-4 shadow-sm">
+        <section className="space-y-4 rounded-xl border bg-card p-4">
           <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
             <FieldScope className="space-y-1.5">
               <Label>{t("handover.field.project")}</Label>
@@ -828,7 +828,7 @@ export function HandoverRecordsPanel({
           />
         ) : (
           <>
-            <div className="hidden overflow-x-auto rounded-xl border bg-card shadow-sm md:block">
+            <div className="hidden overflow-x-auto rounded-xl border bg-card md:block">
               <table className="w-full text-sm">
                 <thead className="bg-muted/50 text-left">
                   <tr>
@@ -928,7 +928,7 @@ export function HandoverRecordsPanel({
               {rows.map((record) => (
                 <article
                   key={record.id}
-                  className="rounded-xl border bg-card p-4 text-left shadow-sm"
+                  className="rounded-xl border bg-card p-4 text-left"
                   data-testid={`handover-card-${record.id}`}
                 >
                   <div className="flex items-start justify-between gap-2">

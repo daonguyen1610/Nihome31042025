@@ -69,8 +69,8 @@ export const ScheduleTab = ({
           <div
             key={m.id}
             className={cn(
-              "rounded-lg border bg-card p-4 shadow-sm",
-              overdue ? "border-danger/40 ring-1 ring-rose-100" : "border-border",
+              "rounded-lg border bg-card p-4 ",
+              overdue ? "border-danger/40 ring-1 ring-danger/20" : "border-border",
             )}
           >
             <div className="flex flex-wrap items-start justify-between gap-2">
@@ -264,7 +264,7 @@ export const EditScheduleTab = ({
           return (
             <div
               key={index}
-              className="space-y-3 rounded-lg border border-border bg-card p-4 shadow-sm"
+              className="space-y-3 rounded-lg border border-border bg-card p-4"
               data-testid={`contract-detail-milestone-${index}`}
             >
               <div className="flex items-center justify-between gap-2">

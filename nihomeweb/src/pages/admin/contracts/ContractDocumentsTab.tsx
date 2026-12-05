@@ -112,7 +112,7 @@ export const DocumentsTab = ({ contract, rows, canManage, error, refresh }: Docu
   return (
     <div className="space-y-4">
       {canManage ? (
-        <div className="rounded-lg border border-border bg-card p-4 shadow-sm">
+        <div className="rounded-lg border border-border bg-card p-4">
           <div className="grid gap-3 md:grid-cols-3">
             <FieldScope>
               <Label>{t("contracts.documents.typeLabel")}</Label>
@@ -213,7 +213,7 @@ export const DocumentsTab = ({ contract, rows, canManage, error, refresh }: Docu
             {rows.map((att) => (
               <div
                 key={att.id}
-                className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-card p-3 shadow-sm"
+                className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-card p-3"
               >
                 <div className="flex min-w-0 gap-3">
                   {canManage ? (

@@ -83,7 +83,7 @@ export function DesignNextStepPanel({
 
   return (
     <section
-      className="rounded-lg border border-border bg-card p-4 shadow-sm"
+      className="rounded-lg border border-border bg-card p-4"
       aria-labelledby="design-next-step-title"
     >
       <h2 id="design-next-step-title" className="text-lg font-semibold">

@@ -70,9 +70,7 @@ const ActivityView = () => {
               </Link>
             </Button>
             <div className="min-w-0">
-              <p className="text-xs font-medium uppercase tracking-wide text-primary">
-                {t("activities.detail")}
-              </p>
+              <p className="text-xs font-medium text-primary">{t("activities.detail")}</p>
               <h1 className="text-xl font-semibold tracking-tight lg:text-2xl line-clamp-2">
                 {post.title}
               </h1>
@@ -179,7 +177,7 @@ const Info = ({
   <div className="flex items-start gap-3">
     <Icon className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
     <div className="min-w-0">
-      <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{label}</p>
+      <p className="text-xs font-medium text-muted-foreground">{label}</p>
       <p className="font-medium break-words">{value}</p>
     </div>
   </div>

@@ -443,7 +443,7 @@ export const DesignReviewsTab = ({
     );
   return (
     <section className="space-y-4" data-testid="design-reviews-tab">
-      <div className="rounded-lg border bg-card p-4 shadow-sm">
+      <div className="rounded-lg border bg-card p-4">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <h2 className="font-semibold text-foreground">{t("designProjects.reviews.title")}</h2>
@@ -542,7 +542,7 @@ export const DesignReviewsTab = ({
             key={review.id}
             id={`design-review-${review.id}`}
             tabIndex={-1}
-            className="overflow-hidden rounded-lg border bg-card p-4 shadow-sm"
+            className="overflow-hidden rounded-lg border bg-card p-4"
           >
             <div className="flex flex-wrap items-start justify-between gap-2">
               <div className="min-w-0">

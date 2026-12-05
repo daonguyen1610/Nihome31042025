@@ -265,7 +265,7 @@ export const VoTab = ({ contract, rows, canManage, canDecide, refresh }: VoTabPr
             const canReview = canDecide && vo.status === "Submitted";
             const canDelete = canManage;
             return (
-              <div key={vo.id} className="rounded-lg border border-border bg-card p-4 shadow-sm">
+              <div key={vo.id} className="rounded-lg border border-border bg-card p-4">
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div className="flex min-w-0 gap-3">
                     {canDelete ? (

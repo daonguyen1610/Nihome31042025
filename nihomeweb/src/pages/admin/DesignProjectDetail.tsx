@@ -232,7 +232,7 @@ const AdminDesignProjectDetail = () => {
           </Link>
         </div>
 
-        <header className="rounded-lg border border-border bg-card p-4 shadow-sm">
+        <header className="rounded-lg border border-border bg-card p-4">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="flex min-w-0 items-center gap-3">
               <PenTool className="h-6 w-6 text-muted-foreground" />
@@ -341,13 +341,11 @@ const AdminDesignProjectDetail = () => {
             {project.status !== "Cancelled" ? (
               <DesignNextStepPanel project={project} onOpenTab={selectTab} />
             ) : null}
-            <div className="rounded-lg border border-border bg-card p-4 shadow-sm">
+            <div className="rounded-lg border border-border bg-card p-4">
               <dl className="grid grid-cols-1 gap-4 md:grid-cols-2">
                 {infoRows.map((r) => (
                   <div key={r.label}>
-                    <dt className="text-xs uppercase tracking-wide text-muted-foreground">
-                      {r.label}
-                    </dt>
+                    <dt className="text-xs text-muted-foreground">{r.label}</dt>
                     <dd className="mt-0.5 break-words text-sm text-foreground">
                       {r.href ? (
                         <Link className="text-primary underline underline-offset-4" to={r.href}>
@@ -362,9 +360,7 @@ const AdminDesignProjectDetail = () => {
               </dl>
               {project.note ? (
                 <div className="mt-4">
-                  <p className="text-xs uppercase tracking-wide text-muted-foreground">
-                    {t("designProjects.field.note")}
-                  </p>
+                  <p className="text-xs text-muted-foreground">{t("designProjects.field.note")}</p>
                   <p className="mt-1 whitespace-pre-wrap text-sm text-foreground">{project.note}</p>
                 </div>
               ) : null}

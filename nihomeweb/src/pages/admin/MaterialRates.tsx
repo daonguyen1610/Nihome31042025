@@ -808,7 +808,7 @@ const AdminMaterialRates = () => {
 
         <MaterialRatesNav active={"investment"} />
 
-        <section className="overflow-hidden rounded-xl border bg-card shadow-sm">
+        <section className="overflow-hidden rounded-xl border bg-card">
           <div className="border-b bg-muted/40 px-4 py-4 sm:px-5">
             <div className="flex items-start gap-3">
               <div className="rounded-lg bg-primary p-2 text-primary-foreground">
@@ -1245,7 +1245,7 @@ const AdminMaterialRates = () => {
                                   </Button>
                                 </div>
                               )}
-                              <div className="mt-3 flex gap-2 rounded-md border border-warning/70 bg-warning-soft p-3 text-xs leading-relaxed text-warning-strong dark:border-warning/40 dark:bg-warning/30 dark:text-amber-100">
+                              <div className="mt-3 flex gap-2 rounded-md border border-warning/70 bg-warning-soft p-3 text-xs leading-relaxed text-warning-strong dark:border-warning/40 dark:bg-warning/30">
                                 <Info className="mt-0.5 h-4 w-4 shrink-0" />
                                 <span>{t("materialRates.import.replaceWarning")}</span>
                               </div>
@@ -1253,7 +1253,7 @@ const AdminMaterialRates = () => {
                           )}
 
                           {importedCount !== null && (
-                            <div className="flex flex-col gap-3 rounded-md border border-success/40 bg-success-soft p-3 text-success-strong dark:border-success/40 dark:bg-success/30 dark:text-emerald-100 sm:flex-row sm:items-center sm:justify-between">
+                            <div className="flex flex-col gap-3 rounded-md border border-success/40 bg-success-soft p-3 text-success-strong dark:border-success/40 dark:bg-success/30 sm:flex-row sm:items-center sm:justify-between">
                               <div className="flex gap-2">
                                 <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0" />
                                 <div>
@@ -1653,7 +1653,7 @@ const AdminMaterialRates = () => {
               })}
             </DialogDescription>
           </DialogHeader>
-          <div className="rounded-md border border-warning/70 bg-warning-soft p-3 text-sm leading-relaxed text-warning-strong dark:border-warning/40 dark:bg-warning/30 dark:text-amber-100">
+          <div className="rounded-md border border-warning/70 bg-warning-soft p-3 text-sm leading-relaxed text-warning-strong dark:border-warning/40 dark:bg-warning/30">
             {t("materialRates.import.replaceWarning")}
           </div>
           <DialogFooter>

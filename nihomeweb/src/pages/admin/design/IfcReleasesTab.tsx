@@ -570,7 +570,7 @@ export const IfcReleasesTab = ({ project }: Props) => {
 
                 {/* Items */}
                 <section>
-                  <p className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                  <p className="mb-1.5 text-xs font-semibold text-muted-foreground">
                     {t("ifcRelease.field.items")}
                   </p>
                   {selected.items.length === 0 ? (
@@ -660,7 +660,7 @@ export const IfcReleasesTab = ({ project }: Props) => {
 
                 {/* Recipients */}
                 <section>
-                  <p className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                  <p className="mb-1.5 text-xs font-semibold text-muted-foreground">
                     {t("ifcRelease.field.recipients")}
                   </p>
                   {selected.recipients.length === 0 ? (
@@ -965,7 +965,7 @@ const StatPill = ({
   icon?: React.ReactNode;
 }) => (
   <div className={cn("rounded-md border px-2.5 py-1.5", TONE_BG[tone] ?? TONE_BG.slate)}>
-    <p className="flex items-center gap-1 text-xs font-medium uppercase tracking-wide opacity-80">
+    <p className="flex items-center gap-1 text-xs font-medium opacity-80">
       {icon}
       {label}
     </p>

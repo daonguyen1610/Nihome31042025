@@ -262,7 +262,7 @@ const AdminProjects = () => {
               {filtered.map((p) => (
                 <div
                   key={p.id}
-                  className="group relative overflow-hidden rounded-lg border bg-card transition hover:shadow-md"
+                  className="group relative overflow-hidden rounded-lg border bg-card transition"
                 >
                   <div
                     className="absolute top-3 right-3 z-10 rounded bg-card/90 p-1 shadow"
@@ -305,9 +305,7 @@ const AdminProjects = () => {
                         lang,
                       );
                       return label ? (
-                        <p className="text-xs uppercase tracking-wide font-medium mb-1 text-primary">
-                          {label}
-                        </p>
+                        <p className="text-xs font-medium mb-1 text-primary">{label}</p>
                       ) : null;
                     })()}
                     <h3 className="text-base font-semibold mb-2 line-clamp-1">{p.name}</h3>

@@ -277,7 +277,7 @@ export function ResourceRequestsPanel({ projectId, scope = "execute" }: ScopePro
             {rows.map((row) => (
               <article
                 key={row.id}
-                className="space-y-3 rounded-xl border bg-card p-4 shadow-sm"
+                className="space-y-3 rounded-xl border bg-card p-4"
                 data-testid={`resource-row-${row.id}`}
               >
                 <div className="flex items-start justify-between gap-3">

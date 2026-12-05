@@ -147,8 +147,8 @@ const LogosManager = ({ kind, titleKey }: { kind: Kind; titleKey: string }) => {
     ? "grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4"
     : "grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3 lg:gap-4";
   const cardClassName = isAwards
-    ? "rounded-lg border bg-card p-4 transition hover:shadow-md"
-    : "rounded-lg border bg-card p-3 transition hover:shadow-md";
+    ? "rounded-lg border bg-card p-4 transition"
+    : "rounded-lg border bg-card p-3 transition ";
   const imageFrameClassName = isAwards
     ? "aspect-[4/3] rounded-md border bg-card flex items-center justify-center overflow-hidden mb-3"
     : "aspect-[16/10] rounded-md border bg-card flex items-center justify-center overflow-hidden mb-2.5";

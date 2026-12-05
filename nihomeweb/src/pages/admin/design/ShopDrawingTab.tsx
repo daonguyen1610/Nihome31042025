@@ -508,7 +508,7 @@ export const ShopDrawingTab = ({ project }: Props) => {
       </section>
 
       {/* Toolbar: filters + create + bulk actions */}
-      <section className="flex flex-wrap items-center gap-2 rounded-lg border border-border bg-card p-2 shadow-sm">
+      <section className="flex flex-wrap items-center gap-2 rounded-lg border border-border bg-card p-2">
         <div className="flex-1 min-w-[180px]">
           <Input
             aria-label={t("common.search")}
@@ -782,7 +782,7 @@ const StatPill = ({
   icon?: React.ReactNode;
 }) => (
   <div className={cn("rounded-md border px-2.5 py-1.5", TONE_BG[tone] ?? TONE_BG.slate)}>
-    <p className="flex items-center gap-1 text-xs font-medium uppercase tracking-wide opacity-80">
+    <p className="flex items-center gap-1 text-xs font-medium opacity-80">
       {icon}
       {label}
     </p>
@@ -837,7 +837,7 @@ const DisciplineSection = ({
   const total = Array.from(itemMap.values()).reduce((n, arr) => n + arr.length, 0);
   return (
     <section
-      className="rounded-lg border border-border bg-card shadow-sm"
+      className="rounded-lg border border-border bg-card"
       data-testid={`shop-drawing-discipline-${disciplineCode}`}
     >
       <header className="flex items-center justify-between border-b border-border px-3 py-2">
@@ -859,7 +859,7 @@ const DisciplineSection = ({
         <div className="divide-y divide-border">
           {Array.from(itemMap.entries()).map(([itemName, docs]) => (
             <div key={itemName} className="p-3">
-              <p className="mb-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">
+              <p className="mb-2 text-xs font-medium text-muted-foreground">
                 {itemName}
                 <span className="ml-1 text-xs font-normal text-muted-foreground">
                   · {docs.length}
@@ -873,7 +873,7 @@ const DisciplineSection = ({
                     className={cn(
                       "rounded-md border bg-muted/40 p-2",
                       focusedDocumentId === row.id
-                        ? "border-warning/40 ring-2 ring-amber-200"
+                        ? "border-warning/40 ring-2 ring-warning/30"
                         : "border-border",
                     )}
                   >

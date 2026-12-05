@@ -504,7 +504,7 @@ export const HseViolationsPanel = ({ projectId, scope = "execute" }: ScopeProps)
           )}
         </div>
 
-        <section className="space-y-5 rounded-lg border border-border bg-card p-4 shadow-sm">
+        <section className="space-y-5 rounded-lg border border-border bg-card p-4">
           <div className="space-y-1.5">
             <Label htmlFor="hse-search">{t("hse.search")}</Label>
             <div className="relative">
@@ -575,7 +575,7 @@ export const HseViolationsPanel = ({ projectId, scope = "execute" }: ScopeProps)
                   key={row.id}
                   type="button"
                   onClick={() => setDetail(row)}
-                  className="w-full rounded-xl border border-border bg-card p-4 text-left shadow-sm"
+                  className="w-full rounded-xl border border-border bg-card p-4 text-left"
                 >
                   <div className="flex items-start justify-between gap-3">
                     <div>
@@ -602,9 +602,9 @@ export const HseViolationsPanel = ({ projectId, scope = "execute" }: ScopeProps)
             <p className="hidden text-xs text-muted-foreground md:block lg:hidden">
               {t("construction.cm.scrollTableHint")}
             </p>
-            <div className="hidden overflow-x-auto rounded-xl border border-border bg-card shadow-sm md:block">
+            <div className="hidden overflow-x-auto rounded-xl border border-border bg-card md:block">
               <table className="w-full min-w-[900px] text-left text-sm">
-                <thead className="bg-muted text-xs font-semibold uppercase text-muted-foreground">
+                <thead className="bg-muted text-xs font-semibold text-muted-foreground">
                   <tr>
                     <th className="px-4 py-3">{t("hse.field.description")}</th>
                     <th className="min-w-[140px] px-4 py-3">{t("hse.field.location")}</th>

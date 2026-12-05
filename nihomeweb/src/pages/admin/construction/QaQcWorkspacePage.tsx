@@ -409,7 +409,7 @@ export function QaQcDossiersPanel({
                   if (element && window.location.hash === `#qa-qc-${row.id}`)
                     element.scrollIntoView({ block: "center" });
                 }}
-                className="space-y-3 rounded-xl border bg-card p-4 shadow-sm"
+                className="space-y-3 rounded-xl border bg-card p-4"
                 data-testid={`qa-qc-row-${row.id}`}
               >
                 <div className="flex items-start justify-between gap-3">

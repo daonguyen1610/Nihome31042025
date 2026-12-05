@@ -252,7 +252,7 @@ export default function TenderEstimatePanel({
 
   return (
     <div className="space-y-4">
-      <section className="rounded-lg border bg-card p-4 shadow-sm" data-testid="tender-lifecycle">
+      <section className="rounded-lg border bg-card p-4 " data-testid="tender-lifecycle">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <h2 className="font-semibold">{t("tenders.lifecycle.title")}</h2>
@@ -402,7 +402,7 @@ export default function TenderEstimatePanel({
       </Dialog>
 
       <section
-        className="min-w-0 rounded-lg border bg-card p-3 shadow-sm sm:p-4"
+        className="min-w-0 rounded-lg border bg-card p-3 sm:p-4"
         data-testid="tender-estimates"
       >
         <div className="flex flex-wrap items-center justify-between gap-2">

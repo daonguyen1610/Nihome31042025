@@ -661,7 +661,7 @@ const AdminTenders = () => {
                 return (
                   <article
                     key={r.id}
-                    className="cursor-pointer rounded-lg border bg-card p-3 shadow-sm hover:bg-muted/70"
+                    className="cursor-pointer rounded-lg border bg-card p-3 hover:bg-muted/70"
                     onClick={() => openDetail(r.id)}
                   >
                     <header className="flex items-start justify-between gap-2">
@@ -740,7 +740,7 @@ const AdminTenders = () => {
               data-testid="tender-list-table"
             >
               <table className="w-full min-w-[960px] text-sm">
-                <thead className="bg-muted/30 text-left text-xs uppercase text-muted-foreground">
+                <thead className="bg-muted/30 text-left text-xs text-muted-foreground">
                   <tr>
                     <th className="min-w-[220px] px-3 py-2">{t("tenders.field.name")}</th>
                     <th className="min-w-[160px] px-3 py-2">{t("tenders.field.customer")}</th>

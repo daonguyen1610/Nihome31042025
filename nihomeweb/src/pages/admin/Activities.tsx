@@ -222,7 +222,7 @@ const AdminActivities = () => {
                       lang,
                     );
                     return (
-                      <li key={a.id} className="rounded-lg border bg-card p-3 shadow-sm">
+                      <li key={a.id} className="rounded-lg border bg-card p-3">
                         <div className="flex items-start gap-2">
                           <span onClick={(e) => e.stopPropagation()} className="pt-0.5">
                             <Checkbox
@@ -303,7 +303,7 @@ const AdminActivities = () => {
                 {/* Desktop table (lg+) */}
                 <div className="hidden overflow-x-auto rounded-lg border xl:block">
                   <table className="min-w-[800px] w-full divide-y text-sm">
-                    <thead className="bg-muted/50 text-xs uppercase tracking-wide text-muted-foreground">
+                    <thead className="bg-muted/50 text-xs text-muted-foreground">
                       <tr>
                         <th className="w-10 px-3 py-3 text-left">
                           <Checkbox

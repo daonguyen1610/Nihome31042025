@@ -84,7 +84,7 @@ export const InfoTab = ({
           {t("contracts.detail.lostOpportunityWarning")}
         </div>
       )}
-      <div className="rounded-lg border border-border bg-card p-4 shadow-sm">
+      <div className="rounded-lg border border-border bg-card p-4">
         <dl className="grid gap-3 sm:grid-cols-2">
           {rows.map(([label, value]) => (
             <div key={label}>
@@ -99,7 +99,7 @@ export const InfoTab = ({
         <ProjectSiteDetails
           site={contract.projectSite}
           projectHref={`/admin/operational-projects/${contract.operationalProjectId}`}
-          className="shadow-sm"
+          className=""
           testId="contract-project-site"
         />
       )}
@@ -108,7 +108,7 @@ export const InfoTab = ({
       contract.quoteId != null ||
       contract.opportunityId != null ||
       onLinkQuote ? (
-        <div className="rounded-lg border border-border bg-card p-4 shadow-sm">
+        <div className="rounded-lg border border-border bg-card p-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="text-xs font-medium text-muted-foreground">
               {t("contracts.source.title")}
@@ -184,7 +184,7 @@ export const InfoTab = ({
         </div>
       ) : null}
 
-      <div className="rounded-lg border border-border bg-card p-4 shadow-sm">
+      <div className="rounded-lg border border-border bg-card p-4">
         <div className="text-xs font-medium text-muted-foreground">
           {t("contracts.designProject.title")}
         </div>
@@ -225,7 +225,7 @@ export const InfoTab = ({
       </div>
 
       {contract.scopeOfWork ? (
-        <div className="rounded-lg border border-border bg-card p-4 shadow-sm">
+        <div className="rounded-lg border border-border bg-card p-4">
           <div className="text-xs font-medium text-muted-foreground">
             {t("contracts.field.scope")}
           </div>
@@ -233,7 +233,7 @@ export const InfoTab = ({
         </div>
       ) : null}
       {contract.note ? (
-        <div className="rounded-lg border border-border bg-card p-4 shadow-sm">
+        <div className="rounded-lg border border-border bg-card p-4">
           <div className="text-xs font-medium text-muted-foreground">
             {t("contracts.field.note")}
           </div>

@@ -580,9 +580,7 @@ const CapabilityDocuments = () => {
                 </span>
               </div>
               <FieldScope className="flex flex-col gap-2 sm:flex-row sm:items-center md:shrink-0">
-                <Label className="text-xs uppercase tracking-wide text-muted-foreground">
-                  {t("capDocs.field.tag")}
-                </Label>
+                <Label className="text-xs text-muted-foreground">{t("capDocs.field.tag")}</Label>
                 <Select value={uploadTag} onValueChange={setUploadTag}>
                   <SelectTrigger className="w-full min-w-[160px] md:w-[200px]">
                     <SelectValue placeholder={t("capDocs.field.tag")} />
@@ -683,7 +681,7 @@ const CapabilityDocuments = () => {
             {/* Mobile / tablet card view (<lg) */}
             <div className="grid gap-3 xl:hidden">
               {rows.map((r) => (
-                <article key={r.id} className="rounded-lg border bg-card p-3 shadow-sm">
+                <article key={r.id} className="rounded-lg border bg-card p-3">
                   <header className="flex items-start gap-2">
                     <div className="min-w-0 flex-1">
                       <button
@@ -743,7 +741,7 @@ const CapabilityDocuments = () => {
             {/* Desktop table view (lg+) */}
             <div className="hidden overflow-x-auto rounded-md border xl:block">
               <table className="w-full min-w-[1000px] text-sm">
-                <thead className="bg-muted/30 text-left text-xs uppercase text-muted-foreground">
+                <thead className="bg-muted/30 text-left text-xs text-muted-foreground">
                   <tr>
                     <th className="min-w-[240px] px-3 py-2">{t("capDocs.field.name")}</th>
                     <th className="min-w-[140px] px-3 py-2">{t("capDocs.field.tag")}</th>
@@ -905,7 +903,7 @@ const CapabilityDocuments = () => {
               {/* Replace file */}
               {canManage && (
                 <FieldScope className="rounded-md border bg-muted/30 p-3">
-                  <Label className="text-xs uppercase tracking-wide text-muted-foreground">
+                  <Label className="text-xs text-muted-foreground">
                     {t("capDocs.action.replace")}
                   </Label>
                   <Input
@@ -923,9 +921,7 @@ const CapabilityDocuments = () => {
 
               {/* Version history */}
               <div>
-                <span className="text-xs uppercase tracking-wide text-muted-foreground">
-                  {t("capDocs.versions.title")}
-                </span>
+                <span className="text-xs text-muted-foreground">{t("capDocs.versions.title")}</span>
                 {editing && editing.versions.length === 0 ? (
                   <p className="mt-1 text-xs text-muted-foreground">
                     {t("capDocs.versions.empty")}

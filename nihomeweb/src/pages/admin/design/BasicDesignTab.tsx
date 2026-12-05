@@ -450,7 +450,7 @@ export const BasicDesignTab = ({ project, onProjectMayHaveChanged, onOpenReviews
       {isBasicStage || readiness.requiredDisciplineCodes.length > 0 ? (
         <section
           className={cn(
-            "rounded-lg border p-3 shadow-sm",
+            "rounded-lg border p-3 ",
             readiness.readyForDetailDesign
               ? "border-success/30 bg-success-soft/60"
               : "border-border bg-muted/30",
@@ -564,7 +564,7 @@ export const BasicDesignTab = ({ project, onProjectMayHaveChanged, onOpenReviews
       ) : (
         <div className="space-y-4">
           {Array.from(rowsByDiscipline.entries()).map(([code, docs]) => (
-            <section key={code} className="rounded-lg border border-border bg-card shadow-sm">
+            <section key={code} className="rounded-lg border border-border bg-card">
               <header className="flex items-center justify-between border-b border-border px-3 py-2">
                 <p className="text-sm font-semibold text-foreground">
                   {disciplineLabelByCode.get(code) ?? code}
@@ -579,7 +579,7 @@ export const BasicDesignTab = ({ project, onProjectMayHaveChanged, onOpenReviews
                     className={cn(
                       "p-3",
                       focusedDocumentId === row.id &&
-                        "bg-warning-soft ring-2 ring-inset ring-amber-300",
+                        "bg-warning-soft ring-2 ring-inset ring-warning/40",
                     )}
                   >
                     <div className="flex flex-wrap items-start justify-between gap-2">

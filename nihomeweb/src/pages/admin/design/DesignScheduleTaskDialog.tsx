@@ -837,7 +837,7 @@ export const DesignScheduleTaskDialog = ({
                 return (
                   <p
                     id="task-weight-hint"
-                    className={`mt-1 text-xs ${exact ? "text-muted-foreground" : "text-warning-strong dark:text-amber-400"}`}
+                    className={`mt-1 text-xs ${exact ? "text-muted-foreground" : "text-warning-strong"}`}
                   >
                     {t("designProjects.schedule.hint.weightAfterSave", {
                       others,

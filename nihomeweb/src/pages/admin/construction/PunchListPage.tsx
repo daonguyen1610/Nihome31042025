@@ -660,7 +660,7 @@ export const PunchListPanel = ({
         </div>
 
         {/* filters */}
-        <div className="rounded-lg border border-border bg-card p-4 shadow-sm">
+        <div className="rounded-lg border border-border bg-card p-4">
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 [&>div]:min-w-0">
             <FieldScope>
               <Label className="text-xs text-muted-foreground">{t("punch.field.status")}</Label>
@@ -805,7 +805,7 @@ export const PunchListPanel = ({
                 <article
                   key={`m-${row.id}`}
                   className={cn(
-                    "relative rounded-xl border border-border bg-card p-4 text-left shadow-sm",
+                    "relative rounded-xl border border-border bg-card p-4 text-left ",
                     row.isOverdue && "border-warning/50 bg-warning-soft/50",
                   )}
                 >
@@ -835,13 +835,13 @@ export const PunchListPanel = ({
                   )}
                   <div className="mt-2 grid grid-cols-2 gap-x-2 gap-y-1 text-xs text-muted-foreground">
                     <div>
-                      <div className="text-xs uppercase tracking-wide text-muted-foreground">
+                      <div className="text-xs text-muted-foreground">
                         {t("punch.field.assignee")}
                       </div>
                       <div>{row.assigneeName ?? "—"}</div>
                     </div>
                     <div>
-                      <div className="text-xs uppercase tracking-wide text-muted-foreground">
+                      <div className="text-xs text-muted-foreground">
                         {t("punch.field.deadline")}
                       </div>
                       <div>{formatDate(row.deadline, lang)}</div>
@@ -887,10 +887,10 @@ export const PunchListPanel = ({
             </div>
 
             {/* Desktop table (md+) */}
-            <div className="hidden overflow-hidden rounded-lg border border-border bg-card shadow-sm md:block">
+            <div className="hidden overflow-hidden rounded-lg border border-border bg-card md:block">
               <div className="max-h-[70vh] overflow-auto">
                 <table className="min-w-full divide-y divide-border text-sm">
-                  <thead className="sticky top-0 z-10 bg-muted/30 text-left text-xs uppercase tracking-wide text-muted-foreground">
+                  <thead className="sticky top-0 z-10 bg-muted/30 text-left text-xs text-muted-foreground">
                     <tr>
                       {canManage && (
                         <th className="w-8 px-3 py-2">

@@ -125,7 +125,7 @@ function ImageLightbox({
         <img
           src={resolveAssetUrl(img.url)}
           alt={img.displayName}
-          className="max-h-[80vh] max-w-full object-contain rounded-lg shadow-2xl"
+          className="max-h-[80vh] max-w-full object-contain rounded-lg"
         />
 
         <div className="mt-3 text-white/80 text-sm text-center">
@@ -169,7 +169,7 @@ function AssetPanel({ process }: { process: ProcessResponse }) {
       {hasImages && (
         <div>
           <div className="mb-2 flex items-center gap-2">
-            <div className="flex flex-1 items-center gap-1.5 text-xs font-medium uppercase tracking-wide text-muted-foreground">
+            <div className="flex flex-1 items-center gap-1.5 text-xs font-medium text-muted-foreground">
               <ImageIcon className="h-3.5 w-3.5" />
               <span>
                 {t("proc.images")} ({process.images.length})
@@ -198,7 +198,7 @@ function AssetPanel({ process }: { process: ProcessResponse }) {
                 <button
                   key={i}
                   onClick={() => setLightbox(i)}
-                  className="group relative w-full overflow-hidden rounded-md border transition-all hover:border-primary"
+                  className="group relative w-full overflow-hidden rounded-md border transition-colors hover:border-primary"
                   title={img.displayName}
                 >
                   <img
@@ -227,7 +227,7 @@ function AssetPanel({ process }: { process: ProcessResponse }) {
                 <button
                   key={i}
                   onClick={() => setLightbox(i)}
-                  className="group relative overflow-hidden rounded-md border transition-all hover:border-primary"
+                  className="group relative overflow-hidden rounded-md border transition-colors hover:border-primary"
                   style={{ width: 80, height: 60 }}
                   title={img.displayName}
                 >
@@ -254,7 +254,7 @@ function AssetPanel({ process }: { process: ProcessResponse }) {
 
       {hasFiles && (
         <div>
-          <div className="mb-2 flex items-center gap-1.5 text-xs font-medium uppercase tracking-wide text-muted-foreground">
+          <div className="mb-2 flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
             <FileText className="h-3.5 w-3.5" />
             <span>
               {t("proc.files")} ({process.files.length})
@@ -307,7 +307,7 @@ function ProcessCard({
   const [expanded, setExpanded] = useState(false);
 
   return (
-    <div className="rounded-lg border bg-card px-5 py-4 transition hover:shadow-md">
+    <div className="rounded-lg border bg-card px-5 py-4 transition">
       <div className="flex items-center gap-4">
         <div onClick={(e) => e.stopPropagation()}>
           <Checkbox
@@ -650,8 +650,8 @@ const ProcessList = ({ groupKey, titleKey }: Props) => {
             <form onSubmit={save} className="flex flex-col flex-1 overflow-hidden bg-muted/30">
               <div className="flex-1 overflow-y-auto px-6 py-5 space-y-6">
                 {/* Basic info */}
-                <section className="bg-card rounded-2xl border border-border p-5 shadow-sm">
-                  <h3 className="text-xs font-bold uppercase tracking-wider text-muted-foreground mb-4 flex items-center gap-2">
+                <section className="bg-card rounded-2xl border border-border p-5">
+                  <h3 className="text-xs font-bold text-muted-foreground mb-4 flex items-center gap-2">
                     <span className="w-1 h-4 rounded-full bg-destructive" />
                     {t("proc.basicInfo")}
                   </h3>
@@ -665,7 +665,7 @@ const ProcessList = ({ groupKey, titleKey }: Props) => {
                         value={form.title}
                         onChange={(e) => setForm((f) => ({ ...f, title: e.target.value }))}
                         placeholder={t("proc.titlePh")}
-                        className="w-full px-3.5 py-2.5 rounded-xl border border-border bg-card text-sm text-foreground placeholder:text-muted-foreground outline-none focus:border-danger/40 focus:ring-4 focus:ring-rose-500/15 transition"
+                        className="w-full px-3.5 py-2.5 rounded-xl border border-border bg-card text-sm text-foreground placeholder:text-muted-foreground outline-none focus:border-danger/40 focus:ring-4 focus:ring-primary/15 transition"
                         required
                         autoFocus
                       />
@@ -680,7 +680,7 @@ const ProcessList = ({ groupKey, titleKey }: Props) => {
                           value={form.code}
                           onChange={(e) => setForm((f) => ({ ...f, code: e.target.value }))}
                           placeholder={t("proc.codePh")}
-                          className="w-full px-3.5 py-2.5 rounded-xl border border-border bg-card text-sm text-foreground placeholder:text-muted-foreground outline-none focus:border-danger/40 focus:ring-4 focus:ring-rose-500/15 transition"
+                          className="w-full px-3.5 py-2.5 rounded-xl border border-border bg-card text-sm text-foreground placeholder:text-muted-foreground outline-none focus:border-danger/40 focus:ring-4 focus:ring-primary/15 transition"
                           maxLength={40}
                         />
                       </div>
@@ -695,7 +695,7 @@ const ProcessList = ({ groupKey, titleKey }: Props) => {
                           onChange={(e) =>
                             setForm((f) => ({ ...f, sortOrder: Number(e.target.value) }))
                           }
-                          className="w-full px-3.5 py-2.5 rounded-xl border border-border bg-card text-sm text-foreground outline-none focus:border-danger/40 focus:ring-4 focus:ring-rose-500/15 transition"
+                          className="w-full px-3.5 py-2.5 rounded-xl border border-border bg-card text-sm text-foreground outline-none focus:border-danger/40 focus:ring-4 focus:ring-primary/15 transition"
                         />
                       </div>
                     </div>
@@ -703,8 +703,8 @@ const ProcessList = ({ groupKey, titleKey }: Props) => {
                 </section>
 
                 {/* Assets */}
-                <section className="bg-card rounded-2xl border border-border p-5 shadow-sm">
-                  <h3 className="text-xs font-bold uppercase tracking-wider text-muted-foreground mb-4 flex items-center gap-2">
+                <section className="bg-card rounded-2xl border border-border p-5">
+                  <h3 className="text-xs font-bold text-muted-foreground mb-4 flex items-center gap-2">
                     <span className="w-1 h-4 rounded-full bg-destructive" />
                     {t("proc.assets")}
                   </h3>

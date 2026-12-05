@@ -1717,7 +1717,7 @@ const Contracts = ({ mode = "all" }: ContractsProps) => {
                     <li
                       key={row.id}
                       data-testid={`contract-card-${row.id}`}
-                      className="relative rounded-lg border bg-card p-3 shadow-sm"
+                      className="relative rounded-lg border bg-card p-3"
                     >
                       <Link
                         to={detailUrl(row.id)}
@@ -2511,7 +2511,7 @@ const Contracts = ({ mode = "all" }: ContractsProps) => {
                         data-testid={`c-milestone-${idx}`}
                       >
                         <div className="flex items-center justify-between gap-2">
-                          <span className="text-xs font-semibold uppercase text-muted-foreground">
+                          <span className="text-xs font-semibold text-muted-foreground">
                             #{idx + 1}
                           </span>
                           <div className="inline-flex items-center gap-1">

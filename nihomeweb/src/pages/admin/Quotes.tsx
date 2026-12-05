@@ -609,7 +609,7 @@ const AdminQuotes = () => {
                   return (
                     <li
                       key={r.id}
-                      className="cursor-pointer rounded-lg border bg-card p-3 shadow-sm hover:bg-muted/20"
+                      className="cursor-pointer rounded-lg border bg-card p-3 hover:bg-muted/20"
                       {...rowAction(() => navigate(`/admin/quotes/${r.id}`))}
                     >
                       <div className="mb-1 flex items-start justify-between gap-2">

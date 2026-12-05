@@ -394,7 +394,7 @@ function InboxRow({
   const { t } = useI18n();
   const waited = submittedAt ? daysWaiting(submittedAt) : null;
   return (
-    <li className="rounded-lg border border-border bg-card p-4 shadow-sm">
+    <li className="rounded-lg border border-border bg-card p-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0 flex-1">
           <h2 className="break-words text-base font-semibold">{title}</h2>

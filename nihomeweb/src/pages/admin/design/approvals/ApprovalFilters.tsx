@@ -38,7 +38,7 @@ export function ApprovalFilters({
   const { t } = useI18n();
   return (
     <section
-      className="rounded-lg border border-border bg-card p-4 shadow-sm"
+      className="rounded-lg border border-border bg-card p-4"
       aria-label={t("designApprovals.filter.title")}
     >
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">

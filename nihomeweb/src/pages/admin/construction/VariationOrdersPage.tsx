@@ -163,7 +163,7 @@ function VariationOrdersPanel({ projectId }: { projectId: number }) {
       ) : (
         <div className="overflow-x-auto rounded-lg border">
           <table className="w-full text-sm">
-            <thead className="bg-muted/40 text-left text-xs uppercase text-muted-foreground">
+            <thead className="bg-muted/40 text-left text-xs text-muted-foreground">
               <tr>
                 <th className="p-3">{t("variationOrders.code")}</th>
                 <th className="p-3">{t("variationOrders.field.title")}</th>
@@ -276,7 +276,7 @@ function VariationOrdersPanel({ projectId }: { projectId: number }) {
           ) : null}
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
-              <thead className="text-left text-xs uppercase text-muted-foreground">
+              <thead className="text-left text-xs text-muted-foreground">
                 <tr>
                   <th className="p-2">{t("variationOrders.line.item")}</th>
                   <th className="p-2 text-right">{t("variationOrders.line.current")}</th>

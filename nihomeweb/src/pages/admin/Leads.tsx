@@ -726,7 +726,7 @@ const AdminLeads = () => {
                 {leads.map((lead) => (
                   <article
                     key={lead.id}
-                    className="cursor-pointer rounded-lg border bg-card p-3 shadow-sm transition-colors hover:bg-muted/40"
+                    className="cursor-pointer rounded-lg border bg-card p-3 transition-colors hover:bg-muted/40"
                     onClick={() => void openDetail(lead.id)}
                   >
                     <header className="flex items-start gap-2">

@@ -665,7 +665,7 @@ const AdminDesignProjects = () => {
                   return (
                     <article
                       key={r.id}
-                      className="cursor-pointer rounded-lg border bg-card p-3 shadow-sm hover:bg-muted/70"
+                      className="cursor-pointer rounded-lg border bg-card p-3 hover:bg-muted/70"
                       onClick={() => openDetail(r.id)}
                     >
                       <header className="flex items-start justify-between gap-2">
@@ -746,7 +746,7 @@ const AdminDesignProjects = () => {
               {/* Desktop table */}
               <div className="hidden overflow-x-auto xl:block">
                 <table className="min-w-full text-sm">
-                  <thead className="bg-muted/30 text-left text-xs uppercase tracking-wide text-muted-foreground">
+                  <thead className="bg-muted/30 text-left text-xs text-muted-foreground">
                     <tr>
                       <th className="px-2 py-2 2xl:px-3">{t("designProjects.field.code")}</th>
                       <th className="px-2 py-2 2xl:px-3">{t("designProjects.field.name")}</th>

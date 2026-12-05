@@ -369,7 +369,7 @@ export function QsBatchesPanel({ projectId, scope = "execute" }: ScopeProps) {
                 ref={scrollToSource}
                 id={`qs-${row.id}`}
                 key={row.id}
-                className="space-y-3 rounded-xl border bg-card p-4 shadow-sm"
+                className="space-y-3 rounded-xl border bg-card p-4"
                 data-testid={`qs-row-${row.id}`}
               >
                 <div className="flex items-start justify-between gap-3">

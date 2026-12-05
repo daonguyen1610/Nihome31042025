@@ -305,7 +305,7 @@ export const RevisionsPanel = ({
             {/* Diff picker — only useful when there are ≥2 revisions */}
             {rows.length >= 2 ? (
               <section className="rounded-md border border-border bg-muted/40 p-3">
-                <p className="mb-2 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                <p className="mb-2 flex items-center gap-1.5 text-xs font-semibold text-muted-foreground">
                   <GitCompareArrows className="h-3.5 w-3.5" />
                   {t("drawingRevision.diff.title")}
                 </p>

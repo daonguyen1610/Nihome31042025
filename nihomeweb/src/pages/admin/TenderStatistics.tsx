@@ -112,7 +112,7 @@ export default function TenderStatistics({ onInspect, refreshToken }: Props) {
 
   return (
     <section
-      className="rounded-xl border bg-card p-4 shadow-sm sm:p-6"
+      className="rounded-xl border bg-card p-4 sm:p-6"
       aria-labelledby="tender-statistics-title"
       data-testid="tender-statistics"
     >

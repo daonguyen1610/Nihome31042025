@@ -158,7 +158,7 @@ const HeaderCard = ({ tender, canRequestFinance }: HeaderProps) => {
     tender.status === "Won" || tender.status === "Lost" || tender.status === "Cancelled";
 
   return (
-    <div className="rounded-xl border border-border bg-card p-4 shadow-sm md:p-5">
+    <div className="rounded-xl border border-border bg-card p-4 md:p-5">
       <div className="flex flex-col items-stretch gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div className="min-w-0 flex-1">
           <div className="text-sm text-muted-foreground">
@@ -306,19 +306,17 @@ const InfoTab = ({
 
   return (
     <div className="space-y-4">
-      <div className="rounded-lg border border-border bg-card p-4 shadow-sm">
+      <div className="rounded-lg border border-border bg-card p-4">
         <dl className="grid gap-3 sm:grid-cols-2">
           {rows.map(([label, value]) => (
             <div key={label}>
-              <dt className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                {label}
-              </dt>
+              <dt className="text-xs font-medium text-muted-foreground">{label}</dt>
               <dd className="mt-0.5 break-words text-sm text-foreground">{value}</dd>
             </div>
           ))}
         </dl>
       </div>
-      <div className="rounded-lg border border-border bg-card p-4 shadow-sm">
+      <div className="rounded-lg border border-border bg-card p-4">
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <h3 className="text-sm font-semibold text-foreground">
@@ -371,10 +369,8 @@ const InfoTab = ({
         )}
       </div>
       {tender.note ? (
-        <div className="rounded-lg border border-border bg-card p-4 shadow-sm">
-          <div className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-            {t("tenders.field.note")}
-          </div>
+        <div className="rounded-lg border border-border bg-card p-4">
+          <div className="text-xs font-medium text-muted-foreground">{t("tenders.field.note")}</div>
           <p className="mt-1 whitespace-pre-wrap break-words text-sm text-foreground">
             {tender.note}
           </p>
@@ -604,9 +600,9 @@ const ChecklistTab = ({
       />
 
       {/* Desktop table */}
-      <div className="hidden max-w-full overflow-x-auto rounded-lg border border-border bg-card shadow-sm xl:block">
+      <div className="hidden max-w-full overflow-x-auto rounded-lg border border-border bg-card xl:block">
         <table className="min-w-full text-sm">
-          <thead className="bg-muted/30 text-left text-xs uppercase tracking-wide text-muted-foreground">
+          <thead className="bg-muted/30 text-left text-xs text-muted-foreground">
             <tr>
               <th className="px-3 py-2">{t("tenders.detail.checklist.header.title")}</th>
               <th className="px-3 py-2">{t("tenders.detail.checklist.header.status")}</th>
@@ -803,7 +799,7 @@ const ChecklistTab = ({
         {tender.checklistItems.map((item) => (
           <div
             key={item.id}
-            className="rounded-lg border border-border bg-card p-3 shadow-sm"
+            className="rounded-lg border border-border bg-card p-3"
             data-testid={`tender-checklist-row-${item.templateCode ?? item.id}-mobile`}
           >
             <div className="flex items-start justify-between gap-2">
@@ -1268,7 +1264,7 @@ const TenderPlanTab = ({
           <Link
             key={item.id}
             to={`/admin/work-packages/${item.id}`}
-            className="min-w-0 rounded-lg border bg-card p-4 shadow-sm transition hover:border-primary/40"
+            className="min-w-0 rounded-lg border bg-card p-4 transition hover:border-primary/40"
           >
             <div className="flex min-w-0 items-start justify-between gap-2">
               <div className="min-w-0">
@@ -1849,7 +1845,7 @@ const ResultTab = ({
   return (
     <div className="space-y-4">
       {/* Result card */}
-      <div className="rounded-lg border border-border bg-card p-4 shadow-sm">
+      <div className="rounded-lg border border-border bg-card p-4">
         <h2 className="text-base font-semibold text-foreground">
           {t("tenders.detail.tab.result")}
         </h2>
@@ -1969,7 +1965,7 @@ const ResultTab = ({
       </div>
 
       {/* History (collapsed) */}
-      <div className="rounded-lg border border-border bg-card shadow-sm">
+      <div className="rounded-lg border border-border bg-card">
         <button
           type="button"
           className="flex w-full items-center justify-between px-4 py-3 text-left"

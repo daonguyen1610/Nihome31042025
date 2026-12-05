@@ -44,7 +44,7 @@ export const EditInfoTab = ({
   const { t } = useI18n();
 
   return (
-    <div className="space-y-4 rounded-lg border border-border bg-card p-4 shadow-sm">
+    <div className="space-y-4 rounded-lg border border-border bg-card p-4">
       <div className="grid gap-4 sm:grid-cols-2">
         <div className="space-y-1.5">
           <Label htmlFor="contract-detail-number">{t("contracts.field.number")}</Label>

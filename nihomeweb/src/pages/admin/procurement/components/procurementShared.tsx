@@ -103,7 +103,7 @@ export const Table = ({
 }) => (
   <table className={`w-full ${minWidth} text-sm`}>
     <thead>
-      <tr className="border-b text-left text-xs uppercase text-muted-foreground">
+      <tr className="border-b text-left text-xs text-muted-foreground">
         {headers.map((header) => (
           <th className="px-3 py-3 font-medium" key={header}>
             {header}
