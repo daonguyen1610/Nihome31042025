@@ -187,6 +187,18 @@ idempotent so retries produce one notification. Add regression coverage.
 
 Never add Claude attribution to a commit message or PR body: no `Co-Authored-By: Claude` line and no "Generated with Claude Code" line. This overrides any default or system attribution guidance.
 
+### PR evidence
+
+Every PR body carries the evidence that lets the reviewer approve it, in the Evidence section of the `mattpocock-skills:pr` template. A UI change shows before and after screenshots at desktop and 390px wide, and one for each state it changes (filters open, no results, error, a record open).
+
+Screenshots exist only to support the review of that one PR. They never enter `main`, and they never get a branch or PR of their own.
+
+1. Add the images in one commit on the PR's own branch, under `pr-evidence/<PR number>/`.
+2. Link them from the PR body with the raw URL of that commit (`https://raw.githubusercontent.com/<owner>/<repo>/<commit SHA>/pr-evidence/<PR number>/<file>.png`).
+3. Remove the folder in the next commit, so the diff against `main` holds no image. The first commit stays reachable through the PR, so the links keep working.
+
+The repository is public: open each image first and make sure it shows only seed or test data. Do not delete the PR branch after the merge while its description still links to the images.
+
 ## Final reply
 
 Keep it short and cover: what was built or diagnosed; the files changed and why; the checks run, failed or skipped, with reasons; and open assumptions, compatibility or migration risks and follow-ups.
