@@ -293,7 +293,7 @@ export default function VendorPage() {
           filters={
             <>
               <div>
-                <Label>{t("proc.vendors.field.type")}</Label>
+                <Label htmlFor="vendor-filter-type">{t("proc.vendors.field.type")}</Label>
                 <Select
                   value={type}
                   onValueChange={(value) => {
@@ -302,6 +302,7 @@ export default function VendorPage() {
                   }}
                 >
                   <SelectTrigger
+                    id="vendor-filter-type"
                     aria-label={t("proc.vendors.field.type")}
                     className="mt-1 min-h-11 sm:min-h-10"
                   >
@@ -318,7 +319,7 @@ export default function VendorPage() {
                 </Select>
               </div>
               <div>
-                <Label>{t("proc.vendors.field.status")}</Label>
+                <Label htmlFor="vendor-filter-status">{t("proc.vendors.field.status")}</Label>
                 <Select
                   value={status}
                   onValueChange={(value) => {
@@ -327,6 +328,7 @@ export default function VendorPage() {
                   }}
                 >
                   <SelectTrigger
+                    id="vendor-filter-status"
                     aria-label={t("proc.vendors.field.status")}
                     className="mt-1 min-h-11 sm:min-h-10"
                   >
