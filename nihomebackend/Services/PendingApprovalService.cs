@@ -123,6 +123,69 @@ public sealed class PendingApprovalService(AppDbContext db, IPermissionService p
         if (Wants(PendingApprovalSources.DesignReview)) entries.AddRange(await DesignReviewsAsync(userId, ct));
         if (Wants(PendingApprovalSources.CmSchedule)) entries.AddRange(await CmSchedulesAsync(userId, ct));
         if (Wants(PendingApprovalSources.ProjectSchedule)) entries.AddRange(await ProjectSchedulesAsync(userId, ct));
+        if (Wants(PendingApprovalSources.IfcRelease)) entries.AddRange(await IfcReleasesAsync(userId, ct));
+        return entries;
+    }
+
+    /// <summary>IFC release: the live holder of the current step, still allowed to release, never an author.</summary>
+    private async Task<List<Entry>> IfcReleasesAsync(int userId, CancellationToken ct)
+    {
+        var marker = "\"approverUserId\":" + userId;
+        var waiting = await db.IfcReleases.AsNoTracking()
+            .Where(release => (release.Status == IfcReleaseStatus.PendingCheck
+                    || release.Status == IfcReleaseStatus.PendingApproval)
+                && release.DesignProject.Status != DesignProjectStatus.Cancelled
+                && (release.DesignProject.ProjectManagerUserId == userId
+                    || release.DesignProject.OperationalProject!.ProjectManagerUserId == userId
+                    || release.ApprovalStepsJson!.Contains(marker)))
+            .Select(release => new
+            {
+                release.Id,
+                release.ReleaseNumber,
+                release.Title,
+                release.DesignProject.ProjectCode,
+                DesignManagerUserId = release.DesignProject.ProjectManagerUserId,
+                ProjectManagerUserId = release.DesignProject.OperationalProject != null
+                    ? release.DesignProject.OperationalProject.ProjectManagerUserId
+                    : null,
+                release.ApprovalStepsJson,
+                release.ApprovalStepIndex,
+                release.CreatedByUserId,
+                release.SubmittedByUserId,
+                release.SubmittedAt,
+                Decisions = release.Decisions.ToList(),
+            }).ToListAsync(ct);
+        if (waiting.Count == 0 ||
+            !(await permissions.FilterByRolePermissionsAsync([userId], ["design.ifc.release"], ct)).Contains(userId))
+            return [];
+
+        var entries = new List<Entry>();
+        foreach (var release in waiting)
+        {
+            var steps = QuoteApprovalChain.Read(release.ApprovalStepsJson);
+            if (release.ApprovalStepIndex is not int index || index < 0 || index >= steps.Count) continue;
+            var holder = ApprovalDecisionRules.IfcHolderOf(steps[index], release.DesignManagerUserId,
+                release.ProjectManagerUserId);
+            if (ApprovalDecisionRules.IfcDecisionBlockOf(holder, release.CreatedByUserId, release.SubmittedByUserId,
+                    userId) != IfcDecisionBlock.None ||
+                ApprovalDecisionRules.IfcPersonAlreadyDecided(release.Decisions, userId)) continue;
+            entries.Add(new Entry(new PendingApprovalItemResponse
+            {
+                Source = PendingApprovalSources.IfcRelease,
+                Id = release.Id,
+                Code = release.ReleaseNumber,
+                Title = release.Title,
+                ProjectCode = release.ProjectCode,
+                SubmittedAt = release.SubmittedAt,
+                StepName = steps[index].Name,
+                LinkUrl = $"/admin/ifc-releases/{release.Id}",
+            }, release.SubmittedByUserId)
+            {
+                // A delegate who made the packet, or already decided a step of this send, may not decide it.
+                OtherAuthors = [release.CreatedByUserId,
+                    .. ApprovalDecisionRules.IfcDecidersSinceLastSend(release.Decisions).Select(id => (int?)id)],
+            });
+        }
         return entries;
     }
 

@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using NihomeBackend.Data;
 using NihomeBackend.Models;
+using NihomeBackend.Models.DTOs.Responses;
 using NihomeBackend.Models.Rbac;
 
 namespace NihomeBackend.Services;
@@ -390,6 +391,17 @@ public sealed class ProjectAccessService(AppDbContext db, IPermissionService per
         var disciplineCode = await ResolveDesignDisciplineAsync(resourceType, resourceId, ct);
         var disciplines = await GetAccessibleDesignDisciplinesAsync(userId, projectId.Value, ct);
         return disciplines is null || disciplineCode is not null && disciplines.Contains(disciplineCode);
+    }
+
+    public async Task<bool> CanViewIfcReleaseAsync(int userId, int releaseId, CancellationToken ct = default)
+    {
+        if (await CanViewDesignResourceAsync(userId, DesignProjectResourceType.IfcRelease, releaseId, ct)) return true;
+        bool Matches(PendingApprovalService.Entry entry) =>
+            entry.Item.Source == PendingApprovalSources.IfcRelease && entry.Key == releaseId;
+        // The person a packet waits for, and their delegate, may read it until it stops waiting for them.
+        if (pending is not null &&
+            (await pending.WaitingForAsync(userId, [PendingApprovalSources.IfcRelease], ct)).Any(Matches)) return true;
+        return await ReachesDelegatedRecordAsync(userId, Matches, ct);
     }
 
     public async Task<bool> CanManageDesignResourceAsync(

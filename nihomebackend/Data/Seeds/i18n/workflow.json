@@ -534,5 +534,21 @@
     "en": "A role appears only once in a step. Remove the repeated co-approver role.",
     "zh": "同一步骤中每个角色只能出现一次。请移除重复的共同审批角色。",
     "ja": "1つのステップに同じロールは1回だけです。重複した共同承認ロールを外してください。"
+  },
+  {
+    "key": "workflow.error.ifcPmLastStep",
+    "category": "workflow",
+    "vi": "Luồng phát hành IFC bắt buộc có bước cuối thuộc vai trò PM.",
+    "en": "The IFC release flow must end with a step for the PM role.",
+    "zh": "IFC 发布流程的最后一步必须是 PM 角色。",
+    "ja": "IFC発行フローの最終ステップはPMロールにする必要があります。"
+  },
+  {
+    "key": "workflow.error.ifcEveryoneNotAllowed",
+    "category": "workflow",
+    "vi": "Luồng phát hành IFC chỉ có một người duyệt mỗi bước. Tắt tùy chọn mọi người đều duyệt.",
+    "en": "The IFC release flow has one approver per step. Turn off the everyone-approves option.",
+    "zh": "IFC 发布流程每步仅一名审批人。请关闭“全员审批”。",
+    "ja": "IFC発行フローは各ステップの承認者が1名です。全員承認をオフにしてください。"
   }
 ]

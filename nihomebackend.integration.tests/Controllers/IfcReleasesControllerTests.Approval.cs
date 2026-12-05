@@ -1,0 +1,208 @@
+using System.Net;
+using System.Net.Http.Json;
+using Microsoft.EntityFrameworkCore;
+using NihomeBackend.Models;
+
+namespace NihomeBackend.IntegrationTests.Controllers;
+
+/// <summary>
+/// The approval chain of an IFC packet through the real endpoints, run as the people who do it:
+/// the design head sends, the Chủ nhiệm checks, the project's PM approves last and issues the packet.
+/// Who sees a waiting packet and who decides for an absent approver is covered in
+/// <c>PendingApprovalsControllerTests</c>.
+/// </summary>
+public partial class IfcReleasesControllerTests
+{
+    private const string Preparer = IfcApprovalTestHelper.Preparer;
+    private const string ChuNhiem = IfcApprovalTestHelper.ChuNhiem;
+    private const string ProjectManager = IfcApprovalTestHelper.ProjectManager;
+
+    /// <summary>A complete draft: client-approved drawing, one recipient; the dossier's approvers are assigned.</summary>
+    private async Task<(int ProjectId, int ReleaseId)> CompleteDraftAsync()
+    {
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SUPER_ADMIN"));
+        var (projectId, approvedId, _) = await CreateShopStageProjectWithApprovedDrawingAsync();
+        return (projectId, await CreateFullDraftAsync(projectId, approvedId));
+    }
+
+    private Task<HttpResponseMessage> StepAsync(string role, int releaseId, string action, string? reason = null) =>
+        IfcApprovalTestHelper.StepAsync(Client, Factory.Services, role, releaseId, action, reason);
+
+    private async Task<HttpResponseMessage> OkStepAsync(string role, int releaseId, string action)
+    {
+        var response = await StepAsync(role, releaseId, action);
+        response.StatusCode.Should().Be(HttpStatusCode.OK, $"{role} {action}: {await response.Content.ReadAsStringAsync()}");
+        return response;
+    }
+
+    private async Task<string> StatusOfAsync(int releaseId) =>
+        await WithDbAsync(db => db.IfcReleases.Where(x => x.Id == releaseId).Select(x => x.Status.ToString()).SingleAsync());
+
+    private static async Task<string?> CodeOfAsync(HttpResponseMessage response) =>
+        (await ReadJsonAsync(response)).GetProperty("code").GetString();
+
+    private async Task AssertRefusedAsync(HttpResponseMessage response, string code)
+    {
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await CodeOfAsync(response)).Should().Be(code);
+    }
+
+    [Fact]
+    public async Task Chain_SendCheckApprove_ReleasesOnThePmsApproval()
+    {
+        var (_, releaseId) = await CompleteDraftAsync();
+
+        (await ReadJsonAsync(await OkStepAsync(Preparer, releaseId, "submit"))).GetProperty("status").GetString()
+            .Should().Be("PendingCheck");
+        (await ReadJsonAsync(await OkStepAsync(ChuNhiem, releaseId, "approve"))).GetProperty("status").GetString()
+            .Should().Be("PendingApproval");
+        var released = await ReadJsonAsync(await OkStepAsync(ProjectManager, releaseId, "approve"));
+
+        released.GetProperty("status").GetString().Should().Be("Released");
+        released.GetProperty("decisions").GetArrayLength().Should().Be(3);
+        var pm = await WithDbAsync(db => PendingApprovalFixture.UserIdAsync(db, ProjectManager));
+        released.GetProperty("issuedByUserId").GetInt32().Should().Be(pm);
+    }
+
+    [Fact]
+    public async Task ApprovalChain_ListsChuNhiemThenThePm_WithNoBlocker()
+    {
+        var (_, releaseId) = await CompleteDraftAsync();
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, Preparer));
+
+        var response = await Client.GetAsync($"/api/ifc-releases/{releaseId}/approval-chain");
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        var chain = await ReadJsonAsync(response);
+        chain.GetProperty("steps").GetArrayLength().Should().Be(2);
+        chain.GetProperty("steps")[0].GetProperty("approverName").GetString().Should().NotBeNullOrWhiteSpace();
+        chain.GetProperty("steps")[1].GetProperty("approverName").GetString().Should().NotBeNullOrWhiteSpace();
+        chain.GetProperty("blockers").GetArrayLength().Should().Be(0);
+    }
+
+    [Fact]
+    public async Task ChuNhiemWhoSends_SkipsTheCheckStepAndWaitsForThePm()
+    {
+        var (_, releaseId) = await CompleteDraftAsync();
+
+        (await ReadJsonAsync(await OkStepAsync(ChuNhiem, releaseId, "submit"))).GetProperty("status").GetString()
+            .Should().Be("PendingApproval");
+        (await ReadJsonAsync(await OkStepAsync(ProjectManager, releaseId, "approve"))).GetProperty("status").GetString()
+            .Should().Be("Released");
+    }
+
+    [Fact]
+    public async Task Approve_ByTheOneWhoSentIt_IsRefusedAsNotTheirTurn()
+    {
+        var (_, releaseId) = await CompleteDraftAsync();
+        await OkStepAsync(Preparer, releaseId, "submit");
+
+        await AssertRefusedAsync(await StepAsync(Preparer, releaseId, "approve"), "IFC_NOT_YOUR_TURN");
+        (await StatusOfAsync(releaseId)).Should().Be("PendingCheck");
+    }
+
+    [Fact]
+    public async Task Submit_WithoutAChuNhiemOnTheDossier_NamesTheMissingPerson()
+    {
+        var (projectId, releaseId) = await CompleteDraftAsync();
+        await WithDbAsync(async db =>
+        {
+            (await db.DesignProjects.SingleAsync(p => p.Id == projectId)).ProjectManagerUserId = null;
+            await db.SaveChangesAsync();
+        });
+
+        await AssertRefusedAsync(await StepAsync(Preparer, releaseId, "submit"), "IFC_DESIGN_MANAGER_MISSING");
+        (await StatusOfAsync(releaseId)).Should().Be("Draft");
+    }
+
+    [Fact]
+    public async Task Submit_WithoutAPrimaryPmOnTheProject_NamesTheMissingPerson()
+    {
+        var (projectId, releaseId) = await CompleteDraftAsync();
+        await WithDbAsync(async db =>
+        {
+            var project = await db.DesignProjects.Include(p => p.OperationalProject).SingleAsync(p => p.Id == projectId);
+            project.OperationalProject!.ProjectManagerUserId = null;
+            await db.SaveChangesAsync();
+        });
+
+        await AssertRefusedAsync(await StepAsync(Preparer, releaseId, "submit"), "IFC_PM_MISSING");
+        (await StatusOfAsync(releaseId)).Should().Be("Draft");
+    }
+
+    [Fact]
+    public async Task Submit_WhenTheClientApprovalIsNoLongerThere_IsRefused()
+    {
+        var (projectId, releaseId) = await CompleteDraftAsync();
+        await WithDbAsync(async db =>
+        {
+            var review = await db.DesignReviews.SingleAsync(r => r.DesignProjectId == projectId);
+            review.Status = DesignReviewStatus.Draft;
+            await db.SaveChangesAsync();
+        });
+
+        await AssertRefusedAsync(await StepAsync(Preparer, releaseId, "submit"), "IFC_CLIENT_APPROVAL_MISSING");
+        (await StatusOfAsync(releaseId)).Should().Be("Draft");
+    }
+
+    [Fact]
+    public async Task Return_NeedsAReason_AndSendsThePacketBackToDraft()
+    {
+        var (_, releaseId) = await CompleteDraftAsync();
+        await OkStepAsync(Preparer, releaseId, "submit");
+
+        await AssertRefusedAsync(await StepAsync(ChuNhiem, releaseId, "return", "   "), "IFC_RETURN_REASON_REQUIRED");
+        (await StatusOfAsync(releaseId)).Should().Be("PendingCheck");
+        var returned = await ReadJsonAsync(await StepAsync(ChuNhiem, releaseId, "return", "Thiếu bản vẽ chi tiết móng trục A-3."));
+
+        returned.GetProperty("status").GetString().Should().Be("Draft");
+        await WithDbAsync(async db =>
+        {
+            (await db.IfcReleases.SingleAsync(x => x.Id == releaseId)).ApprovalStepsJson.Should().BeNull();
+            (await db.IfcReleaseDecisions.SingleAsync(d => d.IfcReleaseId == releaseId && d.Action == IfcReleaseDecisionActions.Return))
+                .Reason.Should().Be("Thiếu bản vẽ chi tiết móng trục A-3.");
+        });
+    }
+
+    [Fact]
+    public async Task Withdraw_OnlyTheOneWhoSentItDoesIt_AndTheNextSendStartsAgainAtChuNhiem()
+    {
+        var (_, releaseId) = await CompleteDraftAsync();
+        await OkStepAsync(Preparer, releaseId, "submit");
+        await OkStepAsync(ChuNhiem, releaseId, "approve");
+
+        await AssertRefusedAsync(await StepAsync(ChuNhiem, releaseId, "withdraw"), "IFC_WITHDRAW_NOT_AUTHOR");
+        (await ReadJsonAsync(await OkStepAsync(Preparer, releaseId, "withdraw"))).GetProperty("status").GetString()
+            .Should().Be("Draft");
+        (await ReadJsonAsync(await OkStepAsync(Preparer, releaseId, "submit"))).GetProperty("status").GetString()
+            .Should().Be("PendingCheck");
+    }
+
+    [Fact]
+    public async Task PendingPacket_CannotBeEdited_UntilItIsWithdrawnOrReturned()
+    {
+        var (_, releaseId) = await CompleteDraftAsync();
+        await OkStepAsync(Preparer, releaseId, "submit");
+
+        var edited = await Client.PutAsJsonAsync($"/api/ifc-releases/{releaseId}", new { title = "Đổi tên khi đang chờ" });
+
+        await AssertRefusedAsync(edited, "IFC_PENDING_LOCKED");
+    }
+
+    [Fact]
+    public async Task Decision_WithAStaleOrMissingVersion_IsRefusedAndNothingChanges()
+    {
+        var (_, releaseId) = await CompleteDraftAsync();
+        await OkStepAsync(Preparer, releaseId, "submit");
+        var staleVersion = await IfcApprovalTestHelper.RowVersionAsync(Factory.Services, releaseId);
+        await OkStepAsync(ChuNhiem, releaseId, "approve");
+
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, ProjectManager));
+        var stale = await Client.PostAsJsonAsync($"/api/ifc-releases/{releaseId}/approve", new { rowVersion = staleVersion });
+        var missing = await Client.PostAsJsonAsync($"/api/ifc-releases/{releaseId}/approve", new { });
+
+        stale.StatusCode.Should().Be(HttpStatusCode.Conflict);
+        missing.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await StatusOfAsync(releaseId)).Should().Be("PendingApproval");
+    }
+}

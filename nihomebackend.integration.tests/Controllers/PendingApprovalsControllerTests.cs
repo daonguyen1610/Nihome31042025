@@ -66,6 +66,7 @@ public sealed class PendingApprovalsControllerTests(NihomeWebApplicationFactory 
         PendingApprovalSources.DesignReview => DesignReviewAsync(),
         PendingApprovalSources.CmSchedule => CmScheduleAsync(),
         PendingApprovalSources.ProjectSchedule => ProjectScheduleAsync(),
+        PendingApprovalSources.IfcRelease => IfcReleaseAsync(),
         _ => throw new ArgumentOutOfRangeException(nameof(source), source, null),
     };
 
@@ -102,7 +103,8 @@ public sealed class PendingApprovalsControllerTests(NihomeWebApplicationFactory 
         PendingApprovalSources.DesignTask,
         PendingApprovalSources.DesignReview,
         PendingApprovalSources.CmSchedule,
-        PendingApprovalSources.ProjectSchedule
+        PendingApprovalSources.ProjectSchedule,
+        PendingApprovalSources.IfcRelease
     };
 
     [Theory]
@@ -144,6 +146,11 @@ public sealed class PendingApprovalsControllerTests(NihomeWebApplicationFactory 
             case PendingApprovalSources.DesignReview: (await db.DesignReviews.SingleAsync(x => x.Id == id)).DesignManagerUserId = approver; break;
             case PendingApprovalSources.CmSchedule: (await db.CmScheduleBaselines.SingleAsync(x => x.Id == id)).CreatedByUserId = approver; break;
             case PendingApprovalSources.ProjectSchedule: (await db.ProjectScheduleRevisions.SingleAsync(x => x.Id == id)).SubmittedByUserId = approver; break;
+            case PendingApprovalSources.IfcRelease:
+                var release = await db.IfcReleases.SingleAsync(x => x.Id == id);
+                release.CreatedByUserId = approver;
+                release.SubmittedByUserId = approver;
+                break;
             default: throw new ArgumentOutOfRangeException(nameof(waiting), waiting.Source, null);
         }
         await db.SaveChangesAsync();
@@ -200,7 +207,7 @@ public sealed class PendingApprovalsControllerTests(NihomeWebApplicationFactory 
                 var use = uses.Should().ContainSingle().Subject;
                 use.Source.Should().Be(source);
                 use.Action.Should().Be(source is PendingApprovalSources.TenderStage or PendingApprovalSources.TaskConfirmation
-                    or PendingApprovalSources.OpportunityAssessment
+                    or PendingApprovalSources.OpportunityAssessment or PendingApprovalSources.IfcRelease
                     ? ApprovalDelegationActions.Return : ApprovalDelegationActions.Reject);
                 use.RecordCode.Should().NotBeNullOrEmpty();
                 use.LinkUrl.Should().StartWith("/admin/");
@@ -248,7 +255,7 @@ public sealed class PendingApprovalsControllerTests(NihomeWebApplicationFactory 
             @"^/api/work-packages/\d+",
             @"^/api/operational-projects/\d+/(construction/schedule|master-schedule|design-schedule)",
             @"^/api/operational-projects/\d+/(procurement/boq-revisions|procurement/material-requests|construction/variation-orders)/\d+",
-            @"^/api/(quotes|contracts|tenders|opportunities)/\d+",
+            @"^/api/(quotes|contracts|tenders|opportunities|ifc-releases)/\d+",
         })
         {
             var match = System.Text.RegularExpressions.Regex.Match(decideUrl, pattern);
@@ -943,6 +950,55 @@ public sealed class PendingApprovalsControllerTests(NihomeWebApplicationFactory 
         });
         return new(PendingApprovalSources.DesignTask, taskId, "DEPT_HEAD:DESIGN", "ARCHITECT", $"/api/operational-projects/{projectId}/design-schedule/tasks/{taskId}/review",
             new { decision = "Reject", comment = "Cập nhật lại kích thước trục A-3.", rowVersion = version });
+    }
+
+    // ---- IFC release: the Chủ nhiệm or PM whose turn it is, never the person who made or sent it ----
+
+    private async Task<Waiting> IfcReleaseAsync()
+    {
+        var releaseId = 0;
+        var version = await WithDbAsync(async db =>
+        {
+            var chuNhiem = await PendingApprovalFixture.UserIdAsync(db, "DESIGN_MANAGER");
+            var projectManager = await PendingApprovalFixture.UserIdAsync(db, "PM");
+            var author = await PendingApprovalFixture.UserIdAsync(db, "DEPT_HEAD:DESIGN");
+            var project = await PendingApprovalFixture.ProjectAsync(db);
+            var design = new DesignProject
+            {
+                OperationalProjectId = project.Id,
+                ProjectCode = PendingApprovalFixture.Unique("DP-PA"),
+                Name = "Thiết kế nhà máy Hưng Phát",
+                CustomerId = project.CustomerId,
+                ProjectManagerUserId = chuNhiem,
+                CurrentStage = DesignProjectStage.ShopDrawing,
+            };
+            db.DesignProjects.Add(design);
+            await db.SaveChangesAsync();
+            var now = DateTime.UtcNow;
+            var steps = new[]
+            {
+                new QuoteApprovalStep(1, "Chủ nhiệm kiểm tra", "DESIGN_MANAGER", null, 24, chuNhiem, "Chủ nhiệm", now, null),
+                new QuoteApprovalStep(2, "PM phê duyệt", "PM", null, 24, projectManager, "PM", null, null),
+            };
+            var release = new IfcRelease
+            {
+                DesignProjectId = design.Id,
+                ReleaseNumber = PendingApprovalFixture.Unique("IFC-PA"),
+                Title = "Phát hành bản vẽ IFC nhà xưởng Hưng Phát",
+                Status = IfcReleaseStatus.PendingCheck,
+                ApprovalStepsJson = QuoteApprovalChain.Write(steps),
+                ApprovalStepIndex = 0,
+                CreatedByUserId = author,
+                SubmittedByUserId = author,
+                SubmittedAt = now,
+            };
+            db.IfcReleases.Add(release);
+            await db.SaveChangesAsync();
+            releaseId = release.Id;
+            return Convert.ToBase64String(release.RowVersion);
+        });
+        return new(PendingApprovalSources.IfcRelease, releaseId, "DESIGN_MANAGER", "DEPT_HEAD:DESIGN", $"/api/ifc-releases/{releaseId}/return",
+            new { rowVersion = version, reason = "Thiếu bản vẽ chi tiết móng trục A-3." });
     }
 
     private async Task<Waiting> DesignReviewAsync()
