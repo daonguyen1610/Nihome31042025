@@ -180,14 +180,17 @@ Add nothing else under `docs/` unless the user changes this list. Specs live in 
 
 ## Spec-driven workflow
 
-- **Module specs** (`specs/001-*` to `specs/010-*`) are living specs: one per module, describing delivered behavior with the status labels of Principle I. They are the first place to read before changing a module.
-- **Feature specs** (`specs/011-*` onward) follow the spec-kit flow: `/speckit-specify`, `/speckit-clarify`, `/speckit-plan`, `/speckit-tasks`, `/speckit-analyze`, `/speckit-implement`, `/speckit-converge`. Each feature spec names its module spec and its GitHub issue. A feature directory is a historical record once merged; a later change opens a new feature directory.
-- **On merge**, the feature PR updates the module spec it changed, in the same PR, so the module spec stays true.
+- **Reuse the existing spec.** When a module spec (`specs/001-*` to `specs/010-*`) or another existing spec already covers the area, a feature or business-rule change updates that spec in place. Mark each new or changed rule `Target`, and flip it to `Implemented` in the same PR when the change delivers it. Open a new `specs/<NNN>-*` directory only when no existing spec covers the area.
+- **Module specs** are living specs: one per module, describing delivered behavior with the status labels of Principle I. They are the first place to read before changing a module.
+- **Merged feature directories** (`specs/011-*` to `specs/013-*`) are historical records. Do not edit them; a later change goes into the module spec that covers the area.
+- **Spec-kit steps.** A change follows `/speckit-specify`, `/speckit-clarify`, `/speckit-plan`, `/speckit-tasks`, `/speckit-analyze`, `/speckit-implement`, `/speckit-converge`. Specify and clarify write into the existing spec. A new feature spec names its module spec and its GitHub issue.
+- **Working artifacts stay out of the repo.** For a change to an existing spec, `plan.md`, `research.md`, `data-model.md`, `contracts/`, `quickstart.md`, `tasks.md` and checklists live in the job's temporary directory, not in `specs/`. The PR body summarizes them: the Constitution Check, the key decisions, the contract changes and the task outcome. Only a new feature directory keeps them in the repo.
+- **On merge**, the PR leaves the module spec true to the delivered behavior: statuses, flowcharts and requirements.
 - Any feature or business-rule change uses the full flow. Bug fixes, docs-only changes and changes with no behavior change skip it, but still follow this constitution.
-- GitHub Issues stay the tracker: an issue links to its feature directory, and the feature spec links back.
+- GitHub Issues stay the tracker: an issue links to the spec section it changes (a new feature directory when one exists), and that spec links back.
 
 ## Governance
 
-This constitution overrides other project guidance where they conflict; `CLAUDE.md` holds the day-to-day working method and imports this file. Amend it with `/speckit-constitution` in a reviewed PR that states the reason. Versioning: MAJOR when a principle is removed or redefined, MINOR when one is added or materially expanded, PATCH for wording. `/speckit-plan` checks each plan against these principles, `/speckit-analyze` flags violations as critical, and reviewers check PRs against them. A justified exception is recorded in the plan's Complexity Tracking table.
+This constitution overrides other project guidance where they conflict; `CLAUDE.md` holds the day-to-day working method and imports this file. Amend it with `/speckit-constitution` in a reviewed PR that states the reason. Versioning: MAJOR when a principle is removed or redefined, MINOR when one is added or materially expanded, PATCH for wording. `/speckit-plan` checks each plan against these principles, `/speckit-analyze` flags violations as critical, and reviewers check PRs against them. A justified exception is recorded in the plan's Complexity Tracking table, or in the PR body when the plan stays out of the repo.
 
-**Version**: 1.0.0 | **Ratified**: 2026-12-04 | **Last Amended**: 2026-12-04
+**Version**: 1.1.0 | **Ratified**: 2026-12-04 | **Last Amended**: 2026-12-05

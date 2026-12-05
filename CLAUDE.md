@@ -29,23 +29,25 @@ When two repository rules conflict, the more specific and more recent one wins. 
 
 Read the module spec (`specs/001-*` to `specs/010-*`) before changing a module. It describes what is delivered today.
 
-**Feature or business-rule change:** run the spec-kit skills in order, one at a time, and review each result before the next.
+**Feature or business-rule change:** reuse the spec that already covers the area. Update it in place, mark new and changed rules `Target`, and flip them to `Implemented` in the same PR when delivered. Create a new `specs/<NNN>-*` directory only when no existing spec covers the area. Merged feature directories (`specs/011-*` to `specs/013-*`) stay as historical records.
 
-1. `/speckit-specify <what and why>`: creates `specs/<NNN>-<name>/spec.md`. Name the module spec and the GitHub issue in it.
+Run the spec-kit skills in order, one at a time, and review each result before the next.
+
+1. `/speckit-specify <what and why>`: writes the change into the existing spec. For a change to a module spec, keep the current branch, name the module spec as the target and the GitHub issue in the request, and do not let the skill create a directory or overwrite the spec with its template. If it created a `specs/<NNN>-*` directory, delete it. Only when no spec covers the area does it create `specs/<NNN>-<name>/spec.md`, which names its module spec and the GitHub issue.
 2. `/speckit-clarify`: resolves every `[NEEDS CLARIFICATION]`. Ask the user; never guess a business rule.
-3. `/speckit-plan <technical approach>`: writes `plan.md` with the Constitution Check, `research.md`, `data-model.md` and `contracts/`.
+3. `/speckit-plan <technical approach>`: writes `plan.md` with the Constitution Check, `research.md`, `data-model.md` and `contracts/`. For a change to an existing spec, keep these working artifacts (and `quickstart.md`, `tasks.md` and checklists) in the job's temporary directory, outside the repo, and summarize them in the PR body.
 4. `/speckit-tasks`, then `/speckit-analyze`: fix every critical finding before implementing.
 5. `/speckit-implement`, then `/speckit-converge` until no gap is left.
-6. In the same PR, update the module spec so it matches the delivered behavior (including its flowcharts, see "Flowcharts in specs"), and update `docs/user_guide.md` and `docs/application_developer.md` where behavior or contracts changed.
+6. In the same PR, make the spec match the delivered behavior (rules flipped to `Implemented`, flowcharts updated, see "Flowcharts in specs"), and update `docs/user_guide.md` and `docs/application_developer.md` where behavior or contracts changed.
 
 ### Flowcharts in specs
 
-Every `specs/<NNN>-*/spec.md` shows its flows as Mermaid diagrams in a `## Sơ đồ luồng` section, placed after the delivery-status table (module specs) or before `User Scenarios & Testing` (feature specs). GitHub renders them; add no tool or dependency.
+Every `specs/<NNN>-*/spec.md` shows its flows as Mermaid diagrams in a `## Sơ đồ luồng` section, placed after the delivery-status table (module specs) or before `User Scenarios & Testing` (a new feature spec). GitHub renders them; add no tool or dependency.
 
 - Draw each status lifecycle as `stateDiagram-v2`, and each multi-step or cross-role process (approval chain, gate, handoff) as `flowchart`. Keep a diagram to about 15 nodes; split it when it grows.
 - Draw only delivered behavior, taken from the spec's FRs and scenarios or from the code. Never draw a transition, actor or rule that nobody confirmed. A `Target` or `Open decision` item goes in the text under the diagram, not in the diagram.
 - Quote node labels that contain punctuation (`["..."]`). Use ASCII state ids with `state "Tên" as id` for Vietnamese names.
-- A change that alters a status, transition, gate or approver updates the diagram in the same PR. A merged feature directory stays a historical record and keeps no new diagrams.
+- A change that alters a status, transition, gate or approver updates the diagram in the same PR. A merged feature directory stays a historical record and keeps no new diagrams; draw the new flow in the module spec.
 
 **Bug fix, docs-only or no behavior change:** skip the spec flow and follow "Bug reports" below. If the fix changes what the module spec says, update the module spec too.
 
@@ -82,7 +84,7 @@ Skills to use:
 
 - **Plain writing (mandatory).** All prose for people (chat replies, docs, specs, README, commits, PRs, code comments, emails; Vietnamese or English) follows `.claude/skills/plain-writing/SKILL.md`. Load it before writing, and run `python3 .claude/skills/plain-writing/check.py <file>` on every prose file you write (without Python, use `uv run --no-project python` in place of `python3`). The only exceptions are the ones the skill lists.
 - **Business validation.** After a non-trivial feature or business-rule change, run `senior-business-analyst` (actors, intent, rules, lifecycle, contracts, requirement-to-test traceability), then `business-functional-qa` (risk-based functional validation of the approved contract). Both must pass before a feature is business-ready. Use a separate agent or a clean context when you can; if you validate your own work, reread the source evidence and record that limit. Report ambiguity, missing evidence, defects, blocked checks and residual risk. Only the product or business owner accepts requirement risk. Fix findings only when asked, then rerun the affected validation.
-- **Issues.** Issues live in GitHub Issues on `daonguyen1610/Nihome31042025` (`gh` CLI) and link to their feature spec. External PRs are not a request surface. Details: `docs/agents/issue-tracker.md`; the five triage labels: `docs/agents/triage-labels.md`.
+- **Issues.** Issues live in GitHub Issues on `daonguyen1610/Nihome31042025` (`gh` CLI) and link to the spec they change. External PRs are not a request surface. Details: `docs/agents/issue-tracker.md`; the five triage labels: `docs/agents/triage-labels.md`.
 - **Domain docs.** One root `GLOSSARY.md` plus `docs/adr/`. See `docs/agents/domain.md`.
 - **graphify.** The knowledge graph lives in `graphify-out/`. When the user types `/graphify`, use the graphify skill before anything else.
   - When `graphify-out/graph.json` exists, run `graphify query "<question>"` before your first grep, search or source read for a codebase question, and put this rule in every subagent prompt that explores code. Read raw files only for lines the graph or an earlier read located. Use `graphify path "<A>" "<B>"` for relationships, `graphify explain "<concept>"` for one concept, and `graphify section "<heading>"` for the text under a Markdown heading.
@@ -94,7 +96,7 @@ Skills to use:
 For every non-trivial task:
 
 1. Inspect the repository state and find the affected module spec, code, data, docs and test layers.
-2. Settle the acceptance criteria and the affected API and data contracts (in the feature spec when the spec flow applies).
+2. Settle the acceptance criteria and the affected API and data contracts (in the spec that covers the area when the spec flow applies).
 3. Make the smallest complete change.
 4. Add or update tests at the lowest layer that proves changed behavior.
 5. Run the relevant checks (see Checks). Tell a bad test from a product defect.
