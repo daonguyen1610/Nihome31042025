@@ -1,6 +1,6 @@
 # Data model: Chưa có BB-04 thì chưa mở nhật ký công trường
 
-Có một thay đổi model: thêm một cột vào `construction_preparations` (`ConstructionPreparation`). Migration làm riêng sau cả lô; PR nêu thay đổi này.
+Có một thay đổi model: thêm một cột vào `construction_preparations` (`ConstructionPreparation`). Migration `LinkConstructionQualityPlanDocument` đi cùng PR này.
 
 ## ConstructionPreparation
 

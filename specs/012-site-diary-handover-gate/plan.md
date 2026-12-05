@@ -6,7 +6,7 @@
 
 ## Summary
 
-Hai thay đổi nối với nhau. Một: Điều kiện khởi công luôn kiểm BB-03 (kế hoạch chất lượng, trường mới `QualityPlanDocumentId`) và BB-04 (trường có sẵn `SiteHandoverDocumentId`); ô "bắt buộc" của BB-04 bị bỏ. Hai: máy chủ từ chối tạo nhật ký công trường khi dự án chưa có BB-04 còn hiệu lực và chưa có nhật ký, với mã lỗi `SITE_DIARY_HANDOVER_REQUIRED`. Một cột mới ở `construction_preparations`, nên có thay đổi model; migration làm riêng sau cả lô.
+Hai thay đổi nối với nhau. Một: Điều kiện khởi công luôn kiểm BB-03 (kế hoạch chất lượng, trường mới `QualityPlanDocumentId`) và BB-04 (trường có sẵn `SiteHandoverDocumentId`); ô "bắt buộc" của BB-04 bị bỏ. Hai: máy chủ từ chối tạo nhật ký công trường khi dự án chưa có BB-04 còn hiệu lực và chưa có nhật ký, với mã lỗi `SITE_DIARY_HANDOVER_REQUIRED`. Một cột mới ở `construction_preparations`, nên có thay đổi model; migration `LinkConstructionQualityPlanDocument` đi cùng PR này.
 
 ## Technical Context
 
@@ -24,7 +24,7 @@ Hai thay đổi nối với nhau. Một: Điều kiện khởi công luôn kiể
 
 **Performance Goals**: cổng nhật ký thêm hai truy vấn nhỏ khi tạo nhật ký đầu tiên.
 
-**Constraints**: máy chủ là nơi quyết định (Principle II); không đổi nhật ký đã có; không migration trong PR này.
+**Constraints**: máy chủ là nơi quyết định (Principle II); không đổi nhật ký đã có; migration `LinkConstructionQualityPlanDocument` đi cùng PR này.
 
 **Scale/Scope**: một cột, một cổng, một ô giao diện, một mã lỗi bốn ngôn ngữ.
 

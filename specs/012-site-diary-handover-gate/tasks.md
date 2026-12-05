@@ -43,7 +43,7 @@
 - [x] T016 Cập nhật `specs/005-construction/spec.md` (FR-003 nêu BB-03 và BB-04 luôn bắt buộc, FR-011 nêu cổng nhật ký, bỏ dòng Target nhật ký và BB-03/BB-04, trạng thái Implemented), `docs/user_guide.md` (Điều kiện khởi công và Nhật ký) và `docs/application_developer.md` (hợp đồng, mã lỗi, cột mới).
 - [x] T017 Chạy `python3 .claude/skills/plain-writing/check.py` trên mọi file văn bản đã viết; `npm run format` rồi `npm run format:check`, `npm run lint` trong `nihomeweb`; `dotnet format` và `dotnet build` cho các dự án .NET đã đổi trong container backend; `git diff --check`.
 - [ ] T018 Chạy `senior-business-analyst` rồi `business-functional-qa`; ghi giới hạn nếu tự kiểm tra.
-- [ ] T019 Mở PR: nêu thay đổi model (cột `QualityPlanDocumentId`, không migration), hai giả định chưa được Phòng CM xác nhận, các test chưa chạy cục bộ.
+- [ ] T019 Mở PR: nêu thay đổi model (cột `QualityPlanDocumentId`, kèm migration `LinkConstructionQualityPlanDocument`), hai giả định chưa được Phòng CM xác nhận, các test chưa chạy cục bộ.
 
 ## Dependencies
 

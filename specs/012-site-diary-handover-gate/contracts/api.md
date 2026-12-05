@@ -8,7 +8,7 @@ Thêm một đường lỗi. Khi dự án chưa có nhật ký nào và chưa c�
 
 ```json
 {
-  "message": "Dự án chưa có biên bản giao nhận mặt bằng (BB-04) nên chưa mở được nhật ký công trường. Gắn BB-04 trong mục Điều kiện khởi công của dự án.",
+  "message": "Dự án chưa có biên bản giao nhận mặt bằng (BB-04) nên chưa mở được nhật ký công trường. Gắn BB-04 trong mục Điều kiện khởi công của dự án. Dự án thiết kế chưa gắn dự án vận hành thì gắn dự án vận hành trước.",
   "code": "SITE_DIARY_HANDOVER_REQUIRED"
 }
 ```

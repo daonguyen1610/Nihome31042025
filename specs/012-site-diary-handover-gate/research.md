@@ -8,7 +8,7 @@
 
 **Phương án đã bỏ**: dùng lại `BchOrganizationDocumentId` làm BB-03 (đổi nghĩa dữ liệu đang dùng); tạo bảng chứng từ riêng (quá lớn cho một chứng từ).
 
-**Hệ quả**: có thay đổi model. Migration làm riêng sau cả lô, PR này nêu rõ thay đổi.
+**Hệ quả**: có thay đổi model. Migration `LinkConstructionQualityPlanDocument` đi cùng PR này.
 
 ## Bỏ ô "bắt buộc" của BB-04
 

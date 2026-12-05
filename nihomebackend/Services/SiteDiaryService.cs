@@ -118,7 +118,7 @@ public class SiteDiaryService(
 
     private const string HandoverRequiredMessage =
         "Dự án chưa có biên bản giao nhận mặt bằng (BB-04) nên chưa mở được nhật ký công trường. "
-        + "Gắn BB-04 trong mục Điều kiện khởi công của dự án.";
+        + "Gắn BB-04 trong mục Điều kiện khởi công của dự án. Dự án thiết kế chưa gắn dự án vận hành thì gắn dự án vận hành trước.";
 
     public async Task<SiteDiaryResponse> CreateAsync(CreateSiteDiaryRequest request, int callerUserId, CancellationToken ct = default)
     {

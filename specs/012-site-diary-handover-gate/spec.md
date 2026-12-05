@@ -78,7 +78,7 @@ Hiện nhật ký tạo được bất cứ lúc nào, và biên bản giao nh�
 
 ## Assumptions
 
-- BB-03 cần một trường chứng từ mới cạnh BB-04, vì hiện chưa có chỗ lưu "kế hoạch chất lượng". Đây là thay đổi model, migration làm riêng sau cả lô.
+- BB-03 cần một trường chứng từ mới cạnh BB-04, vì hiện chưa có chỗ lưu "kế hoạch chất lượng". Đây là thay đổi model, migration `LinkConstructionQualityPlanDocument` đi cùng PR.
 - Quyết định thành lập BCH nằm trong chứng từ BB-03 theo quy trình (QT-05 bước 1). Chứng từ "tổ chức BCH" đã có sẵn trong điều kiện khởi công không đổi.
 - "Đã có nhật ký" tính theo dự án thiết kế của nhật ký đang tạo, kể cả nhật ký ở trạng thái nháp.
 - Dự án thiết kế chưa gắn Dự án vận hành bị chặn như chưa có BB-04, trừ khi đã có nhật ký. Cách này chưa được Phòng CM xác nhận; ghi vào PR.
