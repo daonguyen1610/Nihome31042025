@@ -92,6 +92,6 @@ Khi Cung ứng phát hành RFQ chỉ mời dưới 3 nhà cung cấp, màn hình
 - Người trao thầu là người có quyền `proc.rfqs.award` như hiện nay. Quyền này không đổi.
 - Hai loại lý do: nhà cung cấp độc quyền và lý do khác. Danh sách này cố định theo issue, chưa cho ADMIN cấu hình. Phòng Cung ứng chưa xác nhận có cần thêm loại.
 - Tài liệu chọn từ danh sách tài liệu Cung ứng chưa gắn của dự án, giống chỗ chọn tệp báo giá hiện có. Người không có quyền tải lên thì nhờ Cung ứng tải lên trước.
-- Cần thêm hai cột trên RFQ. Migration làm riêng sau cả lô.
+- Cần thêm hai cột trên RFQ. Migration `AddRfqFewQuotesJustification` đi cùng PR.
 - "Báo giá còn hiệu lực" dùng định nghĩa hiện có của trao thầu: chưa rút và chưa quá hạn hiệu lực.
 - Ngoài phạm vi: cách quản lý "danh sách nhà cung cấp được duyệt". Danh sách này hiện là các nhà cung cấp đang hoạt động.

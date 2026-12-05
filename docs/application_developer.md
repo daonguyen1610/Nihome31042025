@@ -2218,8 +2218,8 @@ BOQ duyệt mới hơn thì huỷ RFQ cũ và lập RFQ mới.
   (`fewQuotes`). Chi tiết RFQ trả `fewQuotesReasonType`, `fewQuotesExplanation`,
   `awardEvidence`; danh sách `documents` không chứa tài liệu giải trình. Từ 3 nhà cung
   cấp thì bỏ qua ba trường. Đây là giới hạn cố định theo QT-09, không phải giá trị ADMIN
-  cấu hình (ngoại lệ ghi trong `specs/013-rfq-three-quotes/plan.md`). Hai cột mới chưa
-  có migration.
+  cấu hình (ngoại lệ ghi trong `specs/013-rfq-three-quotes/plan.md`). Hai cột mới có
+  migration `AddRfqFewQuotesJustification`.
 - Mọi thao tác ghi cần `Idempotency-Key`; sửa, chuyển trạng thái, bid, award và gắn
   file cần `rowVersion`/`If-Match`. Root, lịch sử báo giá, snapshot award và hợp đồng
   sinh ra commit trong một transaction.

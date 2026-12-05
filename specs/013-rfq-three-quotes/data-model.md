@@ -1,6 +1,6 @@
 # Data model: Chọn nhà cung cấp cần ít nhất 3 báo giá hoặc lý do
 
-Có thay đổi model: hai cột trên `rfqs`. Migration làm riêng sau cả lô; PR nêu thay đổi này.
+Có thay đổi model: hai cột trên `rfqs`. Migration `AddRfqFewQuotesJustification` đi cùng PR này.
 
 ## Rfq
 

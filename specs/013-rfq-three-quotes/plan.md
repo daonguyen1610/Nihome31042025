@@ -14,9 +14,9 @@
 
 **Storage**: SQL Server. Thêm `rfqs.FewQuotesReasonType` (chuỗi 30, null) và `rfqs.FewQuotesExplanation` (nvarchar 2000, null).
 
-**Testing**: unit `nihomebackend.tests` (`RfqServiceTests` nếu có, hoặc file mới), integration `RfqsControllerTests` và `RfqProcurementPipelineTests`.
+**Testing**: integration `RfqsControllerTests` và `RfqProcurementPipelineTests`. `RfqService` chưa có test đơn vị và cần `AppDbContext`, thông báo, email, tài liệu, nên phần đếm nằm trong test tích hợp.
 
-**Constraints**: máy chủ quyết định (Principle II); không đổi RFQ đã trao thầu; không migration trong PR này.
+**Constraints**: máy chủ quyết định (Principle II); không đổi RFQ đã trao thầu; migration `AddRfqFewQuotesJustification` đi cùng PR này.
 
 **Scale/Scope**: một quy tắc, ba trường dữ liệu, một khối form, một cảnh báo, một mã lỗi bốn ngôn ngữ.
 
@@ -30,7 +30,7 @@
 | IV. Toàn vẹn và lịch sử | Đạt. Cột nullable, RFQ cũ không đổi. Lý do vào lịch sử RFQ và bản chụp trao thầu, trong cùng transaction với trao thầu. |
 | V. Dùng được bởi nhân viên | Đạt. Cảnh báo sớm khi phát hành. Thông báo từ chối nêu số báo giá và việc cần làm. |
 | VI. Bốn ngôn ngữ | Đạt. Chữ mới có đủ vi, en, zh, ja trong seed i18n. |
-| VII. Kiểm thử | Đạt. Unit cho đếm và đòi lý do, integration cho API dưới vai Ban giám đốc và Cung ứng. |
+| VII. Kiểm thử | Đạt. Test tích hợp cho đếm, đòi lý do và API dưới vai Ban giám đốc và Cung ứng. |
 | VIII. Thay đổi nhỏ nhất | Đạt. Dùng lại `RfqDocument`, `ValidateDocumentsAsync`, `Attach`, `Event`. |
 
 ## Project Structure

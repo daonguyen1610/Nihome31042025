@@ -39,7 +39,7 @@
 - [X] T012 Cập nhật `specs/006-procurement-boq/spec.md` (kịch bản 5 của User Story 3 và FR-008 nêu quy tắc dưới 3 báo giá, trạng thái Implemented), `docs/user_guide.md` (trao thầu và phát hành RFQ) và `docs/application_developer.md` (request, response, mã lỗi, cột mới).
 - [ ] T013 Chạy `python3 .claude/skills/plain-writing/check.py` trên mọi file văn bản đã viết; `npm run format` rồi `npm run format:check`, `npm run lint` trong `nihomeweb`; `dotnet format` và `dotnet build` cho các dự án .NET đã đổi; `git diff --check`.
 - [ ] T014 Chạy `senior-business-analyst` rồi `business-functional-qa`; ghi giới hạn nếu tự kiểm tra.
-- [ ] T015 Mở PR (không thêm dòng attribution Claude): nêu thay đổi model (hai cột trên `rfqs`, không migration), hai giả định chưa xác nhận, các test chưa chạy cục bộ.
+- [ ] T015 Mở PR (không thêm dòng attribution Claude): nêu thay đổi model (hai cột trên `rfqs`, kèm migration `AddRfqFewQuotesJustification`), hai giả định chưa xác nhận, các test chưa chạy cục bộ.
 
 ## Dependencies
 
