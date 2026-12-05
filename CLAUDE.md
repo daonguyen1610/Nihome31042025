@@ -80,6 +80,8 @@ Project skills live in `.claude/skills/` and ship with the repo. `.claude/settin
 
 Default loading: for every task, invoke each skill from `.claude/skills/` and each enabled plugin in `.claude/settings.json` that fits the task (even a 1% chance) before you act. Examples: coding loads ponytail, UI loads senior-designer, design-taste-frontend and impeccable, a feature loads the speckit skills, a bug loads the debugging skills, validation loads the business skills. Skip a skill only when it clearly does not apply.
 
+Design quality: Nicon is a designed product, not a generic template. Before you call a UI change done, run `/unslop` on the changed screen and fix the slop it finds (generic gradients, glows, emoji labels, uneven spacing, filler copy). Its audit step changes nothing, so start there. On authenticated admin UI, `DESIGN.md` governs: unslop may report and fix slop, but never changes its palette, font or layout. On the public pages (`/`, `/services`, `/projects`, `/news`, `/activities`, `/clients`, `/recruitment`, `/contact`, `/login`), keep the Nicon brand and take the direction from NICON's real projects and work. It may add no inline display text: every string stays an i18n key in all four languages.
+
 Skills to use:
 
 - **Plain writing (mandatory).** All prose for people (chat replies, docs, specs, README, commits, PRs, code comments, emails; Vietnamese or English) follows `.claude/skills/plain-writing/SKILL.md`. Load it before writing, and run `python3 .claude/skills/plain-writing/check.py <file>` on every prose file you write (without Python, use `uv run --no-project python` in place of `python3`). The only exceptions are the ones the skill lists.

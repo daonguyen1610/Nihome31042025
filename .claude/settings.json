@@ -8,7 +8,8 @@
     "mattpocock-skills@claude-plugins-official": true,
     "chrome-devtools-mcp@claude-plugins-official": true,
     "ponytail@ponytail": true,
-    "impeccable@impeccable": true
+    "impeccable@impeccable": true,
+    "unslop@heydamir": true
   },
   "extraKnownMarketplaces": {
     "claude-plugins-official": {
@@ -27,6 +28,12 @@
       "source": {
         "source": "github",
         "repo": "pbakaus/impeccable"
+      }
+    },
+    "heydamir": {
+      "source": {
+        "source": "github",
+        "repo": "heydamir/unslop"
       }
     }
   },
