@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { useRequestGuard } from "@/hooks/useRequestGuard";
 import { useToast } from "@/hooks/use-toast";
 import { useUiError } from "@/hooks/useUiError";
+import { extractDownloadError } from "@/lib/apiError";
 import { saveBlob } from "@/lib/boqWorkbook";
 import { useI18n } from "@/lib/i18n";
 import {
@@ -79,7 +80,11 @@ export default function IfcReleaseApproval() {
       const fallback = item.drawingCode ?? `ifc-${item.id}`;
       saveBlob(response.data, downloadName(response.headers?.["content-disposition"], fallback));
     } catch (err) {
-      toast({ title: t("common.error"), description: uiError(err), variant: "destructive" });
+      toast({
+        title: t("common.error"),
+        description: await extractDownloadError(err, t("common.error"), t),
+        variant: "destructive",
+      });
     } finally {
       setDownloading(null);
     }
@@ -181,7 +186,7 @@ export default function IfcReleaseApproval() {
               </ul>
             </section>
 
-            <IfcApprovalPanel release={release} onChanged={setRelease} />
+            <IfcApprovalPanel release={release} canSend={false} onChanged={setRelease} />
           </>
         )}
       </div>
