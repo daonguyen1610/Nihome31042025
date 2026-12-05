@@ -279,6 +279,8 @@ public partial class IfcReleasesControllerTests : IntegrationTestBase
                 .Select(project => project.OperationalProject!)
                 .SingleAsync();
             operationalProject.ProjectManagerUserId = superAdminId;
+            // The fixture made this user the dossier's Chủ nhiệm, who reads every discipline.
+            (await db.DesignProjects.SingleAsync(project => project.Id == projectId)).ProjectManagerUserId = superAdminId;
             db.OperationalProjectMembers.Add(new OperationalProjectMember
             {
                 OperationalProjectId = operationalProject.Id,

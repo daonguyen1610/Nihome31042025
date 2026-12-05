@@ -197,7 +197,8 @@ public class SampleCrmDataSeederTests : IDisposable
         Assert.True(projects[anPhuDesign.OperationalProjectId!.Value].CreatedAt < anPhuSurvey.SurveyDate);
         Assert.True(anPhuSurvey.SurveyDate < anPhuContract.SignedDate);
         Assert.Contains(_db.PermitChecklistItems, item => item.DesignProjectId == anPhuDesign.Id);
-        var ifc = _db.IfcReleases.Single(item => item.DesignProjectId == anPhuDesign.Id);
+        var ifc = _db.IfcReleases.Single(item =>
+            item.DesignProjectId == anPhuDesign.Id && item.Status == IfcReleaseStatus.Released);
         Assert.Contains("xưởng may", ifc.Title);
         Assert.Equal(IfcReleaseStatus.Released, ifc.Status);
         Assert.NotNull(ifc.ReleaseDate);

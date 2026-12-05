@@ -2,6 +2,7 @@ using System.Net.Http.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using NihomeBackend.Data;
+using NihomeBackend.Models;
 using NihomeBackend.Services;
 
 namespace NihomeBackend.IntegrationTests.Infrastructure;
@@ -17,9 +18,24 @@ public static class IfcApprovalTestHelper
     public const string ChuNhiem = "DESIGN_MANAGER";
     public const string ProjectManager = "PM";
 
-    /// <summary>Makes the DESIGN_MANAGER the dossier's Chủ nhiệm and the PM role the project's primary PM.</summary>
+    /// <summary>
+    /// Makes the DESIGN_MANAGER the dossier's Chủ nhiệm and the PM role the project's primary PM, and loads the
+    /// shipped IFC flow, because the test seeder does not load workflows.
+    /// </summary>
     public static async Task AssignApproversAsync(AppDbContext db, int designProjectId)
     {
+        if (!await db.WorkflowConfigs.AnyAsync(item =>
+                item.Module == ApprovalDecisionRules.IfcModule && item.Action == ApprovalDecisionRules.IfcAction))
+            db.WorkflowConfigs.Add(new WorkflowConfig
+            {
+                Module = ApprovalDecisionRules.IfcModule,
+                Action = ApprovalDecisionRules.IfcAction,
+                Name = "Phát hành bản vẽ thi công (IFC)",
+                StepsJson = """
+                    [{"order":1,"name":"Chủ nhiệm thiết kế kiểm tra","approverRoleCode":"DESIGN_MANAGER","slaHours":24},
+                     {"order":2,"name":"PM xác nhận phát hành","approverRoleCode":"PM","slaHours":24}]
+                    """,
+            });
         var project = await db.DesignProjects.Include(p => p.OperationalProject).SingleAsync(p => p.Id == designProjectId);
         project.ProjectManagerUserId = await PendingApprovalFixture.UserIdAsync(db, ChuNhiem);
         project.OperationalProject!.ProjectManagerUserId = await PendingApprovalFixture.UserIdAsync(db, ProjectManager);
