@@ -172,6 +172,60 @@ public sealed class DesignRecordDeletionControllerTests(NihomeWebApplicationFact
             .Should().BeFalse();
     }
 
+    [Fact]
+    public async Task IfcReleaseDelete_RemovesItsApprovalHistoryAndListsItInTheImpact()
+    {
+        var fixture = await CreateDiscardedConceptAsync();
+        var releaseId = await WithDbAsync(async db =>
+        {
+            var designProjectId = await db.ConceptOptions.Where(item => item.Id == fixture.ConceptId)
+                .Select(item => item.DesignProjectId).SingleAsync();
+            var actorId = await db.Users.Select(user => user.Id).FirstAsync();
+            var release = new IfcRelease
+            {
+                DesignProjectId = designProjectId,
+                ReleaseNumber = UniqueSlug("IFC"),
+                Title = "Gói phát hành đã hủy sau khi trả lại",
+                Status = IfcReleaseStatus.Cancelled,
+                Decisions =
+                [
+                    new IfcReleaseDecision { Action = IfcReleaseDecisionActions.Submit, ActorUserId = actorId },
+                    new IfcReleaseDecision
+                    {
+                        Action = IfcReleaseDecisionActions.Return,
+                        StepOrder = 1,
+                        StepName = "Chủ nhiệm kiểm tra",
+                        ActorUserId = actorId,
+                        Reason = "Thiếu bản vẽ chi tiết móng trục A-3.",
+                    },
+                ],
+            };
+            db.IfcReleases.Add(release);
+            await db.SaveChangesAsync();
+            return release.Id;
+        });
+        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "SUPER_ADMIN"));
+        var impact = await ReadJsonAsync(await Client.GetAsync($"/api/ifc-releases/{releaseId}/deletion-impact"));
+
+        var history = impact.GetProperty("items").EnumerateArray()
+            .Single(item => item.GetProperty("key").GetString() == "design.ifcReleaseDecisions");
+        history.GetProperty("action").GetString().Should().Be("Delete");
+        history.GetProperty("count").GetInt32().Should().Be(2);
+
+        using var deleted = await Client.SendAsync(new HttpRequestMessage(HttpMethod.Delete, $"/api/ifc-releases/{releaseId}")
+        {
+            Content = JsonContent.Create(new
+            {
+                planToken = impact.GetProperty("planToken").GetString(),
+                confirmation = impact.GetProperty("requiredConfirmation").GetString(),
+            }),
+        });
+
+        deleted.StatusCode.Should().Be(HttpStatusCode.NoContent, await deleted.Content.ReadAsStringAsync());
+        (await WithDbAsync(db => db.IfcReleaseDecisions.AnyAsync(item => item.IfcReleaseId == releaseId)))
+            .Should().BeFalse();
+    }
+
     private async Task<Fixture> CreateDiscardedConceptAsync() => await WithDbAsync(async db =>
     {
         var customer = new Customer

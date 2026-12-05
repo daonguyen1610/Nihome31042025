@@ -217,6 +217,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<IfcRelease> IfcReleases => Set<IfcRelease>();
     public DbSet<IfcReleaseItem> IfcReleaseItems => Set<IfcReleaseItem>();
     public DbSet<IfcReleaseRecipient> IfcReleaseRecipients => Set<IfcReleaseRecipient>();
+    public DbSet<IfcReleaseDecision> IfcReleaseDecisions => Set<IfcReleaseDecision>();
 
     public DbSet<CmScheduleBaseline> CmScheduleBaselines => Set<CmScheduleBaseline>();
     public DbSet<CmProgressSnapshot> CmProgressSnapshots => Set<CmProgressSnapshot>();
@@ -3456,6 +3457,10 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
                 .WithMany()
                 .HasForeignKey(r => r.IssuedByUserId)
                 .OnDelete(DeleteBehavior.NoAction);
+            b.HasOne(r => r.SubmittedBy)
+                .WithMany()
+                .HasForeignKey(r => r.SubmittedByUserId)
+                .OnDelete(DeleteBehavior.NoAction);
 
             b.HasIndex(r => r.DesignProjectId);
             b.HasIndex(r => new { r.DesignProjectId, r.ReleaseNumber }).IsUnique();
@@ -3497,6 +3502,22 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
                 .HasForeignKey(x => x.IfcReleaseId)
                 .OnDelete(DeleteBehavior.Cascade);
 
+            b.HasIndex(x => x.IfcReleaseId);
+        });
+
+        modelBuilder.Entity<IfcReleaseDecision>(b =>
+        {
+            b.ToTable("ifc_release_decisions");
+            b.HasKey(x => x.Id);
+            b.Property(x => x.Action).HasMaxLength(20).IsRequired();
+            b.Property(x => x.StepName).HasMaxLength(200);
+            b.Property(x => x.Reason).HasMaxLength(1000);
+            b.HasOne(x => x.IfcRelease)
+                .WithMany(r => r.Decisions)
+                .HasForeignKey(x => x.IfcReleaseId)
+                .OnDelete(DeleteBehavior.Cascade);
+            b.HasOne(x => x.ActorUser).WithMany().HasForeignKey(x => x.ActorUserId).OnDelete(DeleteBehavior.NoAction);
+            b.HasOne(x => x.OnBehalfOfUser).WithMany().HasForeignKey(x => x.OnBehalfOfUserId).OnDelete(DeleteBehavior.NoAction);
             b.HasIndex(x => x.IfcReleaseId);
         });
 

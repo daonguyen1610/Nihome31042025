@@ -126,6 +126,9 @@ const AdminDesignProjectDetail = lazyWithReload(
 );
 const AdminDesignReviewInbox = lazyWithReload(() => import("./pages/admin/DesignReviewInbox.tsx"));
 const AdminDesignApprovals = lazyWithReload(() => import("./pages/admin/DesignApprovals.tsx"));
+const AdminIfcReleaseApproval = lazyWithReload(
+  () => import("./pages/admin/IfcReleaseApproval.tsx"),
+);
 const AdminPermits = lazyWithReload(() => import("./pages/admin/Permits.tsx"));
 const BchOperationsPortal = lazyWithReload(() =>
   import("./pages/admin/construction/BchOperationsPortal").then((module) => ({
@@ -523,6 +526,7 @@ const App = () => (
                         element={<AdminDesignReviewInbox />}
                       />
                       <Route path="/admin/design-approvals" element={<AdminDesignApprovals />} />
+                      <Route path="/admin/ifc-releases/:id" element={<AdminIfcReleaseApproval />} />
                       <Route element={<RequirePermission code={ADMIN_PERMS.permits} />}>
                         <Route path="/admin/permits" element={<AdminPermits />} />
                       </Route>

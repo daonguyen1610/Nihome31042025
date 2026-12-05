@@ -11,11 +11,12 @@ namespace NihomeBackend.Services;
 /// M2 IFC Release service (NIH-118 slice 1) — see
 /// <see cref="IIfcReleaseService"/>.
 /// </summary>
-public class IfcReleaseService(
+public partial class IfcReleaseService(
     AppDbContext db,
     ILogger<IfcReleaseService> logger, ProcurementIfcService? procurementInbox = null,
     IShopDrawingService? shopDrawings = null,
-    INotificationService? notifications = null) : IIfcReleaseService
+    INotificationService? notifications = null,
+    IPermissionService? permissions = null) : IIfcReleaseService
 {
     /// <summary>Tells procurement recipients that a released IFC packet is waiting for them.</summary>
     public const string ReleasedTemplateCode = "design-ifc.released";
@@ -26,7 +27,8 @@ public class IfcReleaseService(
     private const string DisciplineCategory = "design_discipline";
     private const string RecipientCategory = "ifc_recipient_type";
 
-    public async Task<IfcReleaseListResponse> ListAsync(IfcReleaseListParams p, CancellationToken ct = default)
+    public async Task<IfcReleaseListResponse> ListAsync(IfcReleaseListParams p, CancellationToken ct = default,
+        int? viewerUserId = null)
     {
         var page = p.Page < 1 ? 1 : p.Page;
         var pageSize = Math.Clamp(p.PageSize <= 0 ? 50 : p.PageSize, 1, MaxPageSize);
@@ -37,6 +39,7 @@ public class IfcReleaseService(
             .Include(r => r.IssuedBy)
             .Include(r => r.Items).ThenInclude(i => i.ShopDrawing)
             .Include(r => r.Recipients).ThenInclude(x => x.AcknowledgedByUser)
+            .Include(r => r.Decisions)
             .AsQueryable();
 
         if (p.DesignProjectId.HasValue) q = q.Where(r => r.DesignProjectId == p.DesignProjectId.Value);
@@ -81,17 +84,22 @@ public class IfcReleaseService(
             .Select(g => new { Status = g.Key, Count = g.Count() })
             .ToDictionaryAsync(x => x.Status.ToString(), x => x.Count, ct);
 
+        var items = new List<IfcReleaseResponse>(rows.Count);
+        foreach (var row in rows)
+            items.Add(await WithApprovalAsync(row, Map(row, labels.DisciplineByCode, labels.RecipientByCode),
+                viewerUserId, ct));
+
         return new IfcReleaseListResponse
         {
             Total = total,
             Page = page,
             PageSize = pageSize,
-            Items = rows.Select(r => Map(r, labels.DisciplineByCode, labels.RecipientByCode)).ToList(),
+            Items = items,
             StatusCounts = statusCounts,
         };
     }
 
-    public async Task<IfcReleaseResponse?> GetAsync(int id, CancellationToken ct = default)
+    public async Task<IfcReleaseResponse?> GetAsync(int id, CancellationToken ct = default, int? viewerUserId = null)
     {
         var entity = await db.IfcReleases
             .AsNoTracking()
@@ -99,11 +107,13 @@ public class IfcReleaseService(
             .Include(r => r.IssuedBy)
             .Include(r => r.Items).ThenInclude(i => i.ShopDrawing)
             .Include(r => r.Recipients).ThenInclude(x => x.AcknowledgedByUser)
+            .Include(r => r.Decisions)
             .FirstOrDefaultAsync(r => r.Id == id, ct);
         if (entity is null) return null;
 
         var labels = await LookupLabelsAsync(new[] { entity }, ct);
-        return Map(entity, labels.DisciplineByCode, labels.RecipientByCode);
+        return await WithApprovalAsync(entity, Map(entity, labels.DisciplineByCode, labels.RecipientByCode),
+            viewerUserId, ct);
     }
 
     public async Task<IfcReleaseResponse> CreateAsync(CreateIfcReleaseRequest request, int callerUserId, CancellationToken ct = default)
@@ -172,11 +182,13 @@ public class IfcReleaseService(
         var entity = await db.IfcReleases
             .Include(r => r.Items)
             .Include(r => r.Recipients).ThenInclude(x => x.AcknowledgedByUser)
+            .Include(r => r.Decisions)
             .FirstOrDefaultAsync(r => r.Id == id, ct);
         if (entity is null) return false;
         if (entity.Status != IfcReleaseStatus.Cancelled)
             throw new IfcReleaseOperationException(
-                "Chỉ phiếu IFC đã hủy trước khi phát hành mới được xóa vĩnh viễn.");
+                "Chỉ phiếu IFC đã hủy trước khi phát hành mới được xóa vĩnh viễn.", "IFC_NOT_DRAFT");
+        await RemoveDecisionsAsync(db, entity.Decisions.ToList(), ct);
         db.IfcReleases.Remove(entity);
         await CrmConcurrency.SaveChangesAsync(db, ct);
         return true;
@@ -331,22 +343,19 @@ public class IfcReleaseService(
         return (await GetAsync(id, ct))!;
     }
 
-    public async Task<IfcReleaseResponse> ReleaseAsync(int id, int callerUserId, CancellationToken ct = default)
+    /// <summary>
+    /// Everything a packet needs to be released, checked when it is sent and again before the last approval.
+    /// Returns the hash of each primary file; nothing is changed.
+    /// </summary>
+    private async Task<Dictionary<int, string>> CheckReleasableAsync(IfcRelease entity, CancellationToken ct)
     {
-        var entity = await db.IfcReleases
-            .Include(r => r.Items).ThenInclude(i => i.ShopDrawing)
-            .Include(r => r.Recipients).ThenInclude(x => x.AcknowledgedByUser)
-            .FirstOrDefaultAsync(r => r.Id == id, ct)
-            ?? throw new IfcReleaseOperationException($"Phiếu IFC #{id} không tồn tại.");
-        EnsureDraft(entity, "phát hành");
-
         if (entity.Items.Count == 0)
         {
-            throw new IfcReleaseOperationException("Phiếu chưa có bản vẽ nào — không thể phát hành.");
+            throw new IfcReleaseOperationException("Phiếu chưa có bản vẽ nào. Thêm bản vẽ rồi gửi duyệt.", "IFC_NO_ITEMS");
         }
         if (entity.Recipients.Count == 0)
         {
-            throw new IfcReleaseOperationException("Phiếu chưa có nơi nhận nào — không thể phát hành.");
+            throw new IfcReleaseOperationException("Phiếu chưa có nơi nhận nào. Thêm nơi nhận rồi gửi duyệt.", "IFC_NO_RECIPIENTS");
         }
 
         var drawingIds = entity.Items.Select(item => item.ShopDrawingId).Distinct().ToList();
@@ -362,10 +371,13 @@ public class IfcReleaseService(
                 document.ProjectDocument.SyncStatus == ProjectDocumentSyncStatus.Synced &&
                 document.ProjectDocument.Sha256 == document.Sha256Snapshot)
             .Select(document => (int)document.SourceRecordIdSnapshot).Distinct().ToHashSet() ?? [];
-        if (review?.Status != DesignReviewStatus.ClientApproved ||
-            drawingIds.Any(drawingId => !approvedDrawingIds.Contains(drawingId)))
+        var uncovered = review?.Status != DesignReviewStatus.ClientApproved
+            ? entity.Items.FirstOrDefault()
+            : entity.Items.FirstOrDefault(item => !approvedDrawingIds.Contains(item.ShopDrawingId));
+        if (uncovered is not null)
             throw new IfcReleaseOperationException(
-                "Hồ sơ khách duyệt phải bao phủ đúng mọi bản vẽ Thiết kế chi tiết trong gói IFC.");
+                $"Hồ sơ khách duyệt phải bao phủ đúng mọi bản vẽ Thiết kế chi tiết trong gói IFC (thiếu {uncovered.ShopDrawing.DrawingCode}).",
+                "IFC_CLIENT_APPROVAL_MISSING", uncovered.ShopDrawing.DrawingCode);
 
         var invalid = entity.Items
             .Where(i => i.ShopDrawing.Status != ShopDrawingStatus.Approved
@@ -375,12 +387,16 @@ public class IfcReleaseService(
         if (invalid.Count > 0)
         {
             throw new IfcReleaseOperationException(
-                $"Bản vẽ chưa sẵn sàng để phát hành: {string.Join(", ", invalid)}.");
+                $"Bản vẽ chưa sẵn sàng để phát hành: {string.Join(", ", invalid)}.", "IFC_DRAWING_NOT_READY",
+                context: new Dictionary<string, object> { ["drawingCodes"] = invalid });
         }
 
         foreach (var recipient in entity.Recipients.Where(x => x.RecipientUserId.HasValue))
             if (procurementInbox is null || !await procurementInbox.CanReceiveAsync(entity.DesignProjectId, recipient.RecipientUserId!.Value, ct))
-                throw new IfcReleaseOperationException("Người nhận IFC không còn quyền hoặc phân công dự án. Cập nhật danh sách nơi nhận trước khi phát hành.");
+                throw new IfcReleaseOperationException(
+                    $"Người nhận {recipient.Name} không còn quyền hoặc phân công dự án. Cập nhật danh sách nơi nhận.",
+                    "IFC_RECIPIENT_NOT_ELIGIBLE",
+                    context: new Dictionary<string, object> { ["recipientName"] = recipient.Name });
         // Validate the exact primary bytes served by the download endpoint, not
         // an arbitrary attachment sharing the drawing's source record ID.
         // Collect everything before mutating the tracked release/drawings.
@@ -415,29 +431,23 @@ public class IfcReleaseService(
                     "Tệp chính chưa khớp tài liệu khách đã duyệt. Trình duyệt đúng tệp chính hoặc khôi phục tệp đã duyệt rồi phát hành lại.");
             releasedHashes.Add(item.Id, hash);
         }
-        foreach (var item in entity.Items)
-            item.ReleasedFileSha256 = releasedHashes.GetValueOrDefault(item.Id);
+        return releasedHashes;
+    }
 
-        // Atomic release: flip every bundled drawing to Released — this is
-        // the only writer for that state (the /status endpoint blocks it).
+    /// <summary>The only writer of the Released state, for the packet and its drawings.</summary>
+    private static void Publish(IfcRelease entity, IReadOnlyDictionary<int, string> releasedHashes, int userId,
+        DateTime now)
+    {
         foreach (var item in entity.Items)
         {
+            item.ReleasedFileSha256 = releasedHashes.GetValueOrDefault(item.Id);
             item.ShopDrawing.Status = ShopDrawingStatus.Released;
-            item.ShopDrawing.UpdatedAt = DateTime.UtcNow;
-            item.ShopDrawing.UpdatedByUserId = callerUserId;
+            item.ShopDrawing.UpdatedAt = now;
+            item.ShopDrawing.UpdatedByUserId = userId;
         }
-
         entity.Status = IfcReleaseStatus.Released;
-        entity.ReleaseDate = DateTime.UtcNow;
-        entity.IssuedByUserId = callerUserId;
-        entity.UpdatedByUserId = callerUserId;
-        entity.UpdatedAt = DateTime.UtcNow;
-        await CrmConcurrency.SaveChangesAsync(db, ct);
-        logger.LogInformation(
-            "IfcRelease {Id} released with {Count} drawings by user {UserId}",
-            entity.Id, entity.Items.Count, callerUserId);
-        await NotifyReleasedAsync(entity, ct);
-        return (await GetAsync(id, ct))!;
+        entity.ReleaseDate = now;
+        entity.IssuedByUserId = userId;
     }
 
     private async Task NotifyReleasedAsync(IfcRelease release, CancellationToken ct)
@@ -488,10 +498,12 @@ public class IfcReleaseService(
 
     private static void EnsureDraft(IfcRelease entity, string action)
     {
+        if (entity.Status is IfcReleaseStatus.PendingCheck or IfcReleaseStatus.PendingApproval)
+            throw Refusal("IFC_PENDING_LOCKED");
         if (entity.Status != IfcReleaseStatus.Draft)
         {
             throw new IfcReleaseOperationException(
-                $"Không thể {action} — phiếu đã ở trạng thái {entity.Status}.");
+                $"Không thể {action}: phiếu đã ở trạng thái {entity.Status}.", "IFC_NOT_DRAFT");
         }
     }
 

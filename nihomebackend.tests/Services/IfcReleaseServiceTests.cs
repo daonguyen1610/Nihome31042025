@@ -22,6 +22,9 @@ public class IfcReleaseServiceTests : IDisposable
     private readonly AppDbContext _db;
     private readonly IfcReleaseService _sut;
     private readonly int _userId;
+    private readonly int _designManagerId;
+    private readonly int _projectManagerId;
+    private readonly Mock<IPermissionService> _permissions = new();
     private readonly int _projectId;
     private readonly int _approvedShopId;
     private readonly int _pendingIfcShopId;
@@ -32,7 +35,12 @@ public class IfcReleaseServiceTests : IDisposable
     public IfcReleaseServiceTests()
     {
         _db = DbContextFactory.Create();
-        _sut = new IfcReleaseService(_db, NullLogger<IfcReleaseService>.Instance, shopDrawings: _drawingFiles.Object);
+        _permissions.Setup(item => item.FilterByRolePermissionsAsync(It.IsAny<IReadOnlyCollection<int>>(),
+                It.IsAny<IReadOnlyCollection<string>>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((IReadOnlyCollection<int> ids, IReadOnlyCollection<string> _, CancellationToken _) =>
+                ids.ToHashSet());
+        _sut = new IfcReleaseService(_db, NullLogger<IfcReleaseService>.Instance, shopDrawings: _drawingFiles.Object,
+            permissions: _permissions.Object);
 
         var user = new ApplicationUser
         {
@@ -43,7 +51,19 @@ public class IfcReleaseServiceTests : IDisposable
             IsActive = true,
             PasswordHash = "x",
         };
-        _db.Users.Add(user);
+        var designManager = Staff("0900000082", "Lê Thị Chủ Nhiệm", "ifc.manager@example.com");
+        var projectManager = Staff("0900000083", "Trần Văn PM", "ifc.pm@example.com");
+        _db.Users.AddRange(user, designManager, projectManager);
+        _db.WorkflowConfigs.Add(new WorkflowConfig
+        {
+            Module = ApprovalDecisionRules.IfcModule,
+            Action = ApprovalDecisionRules.IfcAction,
+            Name = "Phát hành IFC",
+            StepsJson = """
+                [{"order":1,"name":"Chủ nhiệm kiểm tra","approverRoleCode":"DESIGN_MANAGER","slaHours":24},
+                 {"order":2,"name":"PM phê duyệt","approverRoleCode":"PM","slaHours":24}]
+                """,
+        });
 
         _db.MasterDataOptions.AddRange(
             new MasterDataOption { Category = "design_discipline", Code = "architecture", Name = "Kiến trúc", IsActive = true, SortOrder = 1 },
@@ -61,6 +81,7 @@ public class IfcReleaseServiceTests : IDisposable
             Code = "OP-IFC-TEST",
             Name = "IFC operational project",
             CustomerId = customer.Id,
+            ProjectManagerUserId = projectManager.Id,
         };
         _db.OperationalProjects.Add(operationalProject);
         _db.SaveChanges();
@@ -71,6 +92,7 @@ public class IfcReleaseServiceTests : IDisposable
             ProjectCode = "DP-2026-IFC-TEST",
             Name = "IFC fixture",
             CustomerId = customer.Id,
+            ProjectManagerUserId = designManager.Id,
             CurrentStage = DesignProjectStage.ShopDrawing,
         };
         _db.DesignProjects.Add(project);
@@ -130,10 +152,43 @@ public class IfcReleaseServiceTests : IDisposable
         _db.SaveChanges();
 
         _userId = user.Id;
+        _designManagerId = designManager.Id;
+        _projectManagerId = projectManager.Id;
         _projectId = project.Id;
         _approvedShopId = approved.Id;
         _pendingIfcShopId = pendingIfc.Id;
         _draftingShopId = drafting.Id;
+    }
+
+    private static ApplicationUser Staff(string phone, string name, string email) => new()
+    {
+        PhoneNumber = phone,
+        FullName = name,
+        Email = email,
+        Role = UserRole.USER,
+        IsActive = true,
+        PasswordHash = "x",
+    };
+
+    private Task<IfcReleaseResponse> SubmitAsync(int id, IfcReleaseService? service = null) =>
+        (service ?? _sut).SubmitAsync(id, new SubmitIfcReleaseRequest(), _userId);
+
+    private Task<IfcReleaseResponse> ApproveAsync(int id, int holder, IfcReleaseService? service = null) =>
+        (service ?? _sut).ApproveAsync(id, new IfcReleaseDecisionRequest(), holder, holder);
+
+    /// <summary>The preparer sends the packet, Chủ nhiệm checks it and the PM approves it.</summary>
+    private async Task<IfcReleaseResponse> ReleaseAsync(int id, IfcReleaseService? service = null)
+    {
+        await SubmitAsync(id, service);
+        await ApproveAsync(id, _designManagerId, service);
+        return await ApproveAsync(id, _projectManagerId, service);
+    }
+
+    private static async Task<IfcReleaseOperationException> RefusedAsync(string code, Func<Task> act)
+    {
+        var error = await Assert.ThrowsAsync<IfcReleaseOperationException>(act);
+        Assert.Equal(code, error.Code);
+        return error;
     }
 
     public void Dispose()
@@ -147,7 +202,7 @@ public class IfcReleaseServiceTests : IDisposable
     {
         await AddPrimaryFileAsync(includeInReview: false);
         var release = await FullDraftAsync();
-        var error = await Assert.ThrowsAsync<IfcReleaseOperationException>(() => _sut.ReleaseAsync(release.Id, _userId));
+        var error = await Assert.ThrowsAsync<IfcReleaseOperationException>(() => ReleaseAsync(release.Id));
         Assert.Equal("IFC_PRIMARY_FILE_NOT_APPROVED", error.Code);
         Assert.Equal("KT-SD-001", error.DrawingCode);
         Assert.Contains("tệp chính", error.Message, StringComparison.OrdinalIgnoreCase);
@@ -161,7 +216,7 @@ public class IfcReleaseServiceTests : IDisposable
     {
         var primaryHash = await AddPrimaryFileAsync(includeInReview: true);
         var release = await FullDraftAsync();
-        await _sut.ReleaseAsync(release.Id, _userId);
+        await ReleaseAsync(release.Id);
         Assert.Equal(primaryHash, (await _db.IfcReleaseItems.SingleAsync(x => x.IfcReleaseId == release.Id)).ReleasedFileSha256);
     }
 
@@ -175,7 +230,7 @@ public class IfcReleaseServiceTests : IDisposable
         else _drawingFiles.Setup(x => x.ResolvePrimaryContent(It.Is<ShopDrawing>(drawing => drawing.Id == _approvedShopId)))
             .Returns((ManagedDocumentContent?)null);
         var release = await FullDraftAsync();
-        var error = await Assert.ThrowsAsync<IfcReleaseOperationException>(() => _sut.ReleaseAsync(release.Id, _userId));
+        var error = await Assert.ThrowsAsync<IfcReleaseOperationException>(() => ReleaseAsync(release.Id));
         Assert.Equal("IFC_PRIMARY_FILE_UNAVAILABLE", error.Code);
         Assert.Equal("KT-SD-001", error.DrawingCode);
         Assert.Equal(IfcReleaseStatus.Draft, (await _db.IfcReleases.FindAsync(release.Id))!.Status);
@@ -193,7 +248,7 @@ public class IfcReleaseServiceTests : IDisposable
         await _db.SaveChangesAsync();
         var release = await FullDraftAsync();
         await _sut.AddItemsAsync(release.Id, new AddIfcReleaseItemsRequest { ShopDrawingIds = [_pendingIfcShopId] }, _userId);
-        var error = await Assert.ThrowsAsync<IfcReleaseOperationException>(() => _sut.ReleaseAsync(release.Id, _userId));
+        var error = await Assert.ThrowsAsync<IfcReleaseOperationException>(() => ReleaseAsync(release.Id));
         Assert.Equal("IFC_PRIMARY_FILE_NOT_APPROVED", error.Code);
         Assert.Equal(pending.DrawingCode, error.DrawingCode);
         var stored = (await _db.IfcReleases.FindAsync(release.Id))!;
@@ -382,10 +437,12 @@ public class IfcReleaseServiceTests : IDisposable
             RecipientTypeCode = "main-contractor",
         }, _userId);
 
-        var released = await _sut.ReleaseAsync(release.Id, _userId);
+        var released = await ReleaseAsync(release.Id);
         Assert.Equal("Released", released.Status);
         Assert.NotNull(released.ReleaseDate);
-        Assert.Equal(_userId, released.IssuedByUserId);
+        // The PM's approval issues the packet, not the person who prepared it.
+        Assert.Equal(_projectManagerId, released.IssuedByUserId);
+        Assert.NotNull((await _db.IfcReleases.FindAsync(release.Id))!.ApprovalStepsJson);
 
         var approvedDrawing = await _db.ShopDrawings.FindAsync(_approvedShopId);
         var pendingDrawing = await _db.ShopDrawings.FindAsync(_pendingIfcShopId);
@@ -421,7 +478,8 @@ public class IfcReleaseServiceTests : IDisposable
             .ReturnsAsync(true);
         var notifications = new Mock<INotificationService>();
         var service = new IfcReleaseService(_db, NullLogger<IfcReleaseService>.Instance,
-            new ProcurementIfcService(_db, permissions.Object), _drawingFiles.Object, notifications.Object);
+            new ProcurementIfcService(_db, permissions.Object), _drawingFiles.Object, notifications.Object,
+            _permissions.Object);
         var release = await service.CreateAsync(ValidCreate(), _userId);
         await service.AddItemsAsync(release.Id, new AddIfcReleaseItemsRequest { ShopDrawingIds = [_approvedShopId] }, _userId);
         await service.AddRecipientAsync(release.Id, new AddIfcReleaseRecipientRequest
@@ -431,7 +489,7 @@ public class IfcReleaseServiceTests : IDisposable
             RecipientTypeCode = "main-contractor",
         }, _userId);
 
-        var released = await service.ReleaseAsync(release.Id, _userId);
+        var released = await ReleaseAsync(release.Id, service);
 
         notifications.Verify(item => item.NotifyManyFromTemplateAsync(
             It.Is<IEnumerable<int>>(ids => ids.SequenceEqual(new[] { buyer.Id })),
@@ -453,7 +511,7 @@ public class IfcReleaseServiceTests : IDisposable
             RecipientTypeCode = "main-contractor",
         }, _userId);
         await Assert.ThrowsAsync<IfcReleaseOperationException>(() =>
-            _sut.ReleaseAsync(release.Id, _userId));
+            ReleaseAsync(release.Id));
     }
 
     [Fact]
@@ -465,7 +523,7 @@ public class IfcReleaseServiceTests : IDisposable
             ShopDrawingIds = new List<int> { _approvedShopId },
         }, _userId);
         await Assert.ThrowsAsync<IfcReleaseOperationException>(() =>
-            _sut.ReleaseAsync(release.Id, _userId));
+            ReleaseAsync(release.Id));
     }
 
     [Fact]
@@ -481,9 +539,9 @@ public class IfcReleaseServiceTests : IDisposable
             Name = "ABC",
             RecipientTypeCode = "main-contractor",
         }, _userId);
-        await _sut.ReleaseAsync(release.Id, _userId);
+        await ReleaseAsync(release.Id);
         await Assert.ThrowsAsync<IfcReleaseOperationException>(() =>
-            _sut.ReleaseAsync(release.Id, _userId));
+            ReleaseAsync(release.Id));
     }
 
     // ---------------- Acknowledge ----------------
@@ -519,7 +577,7 @@ public class IfcReleaseServiceTests : IDisposable
         }, _userId);
         var full = (await _sut.GetAsync(release.Id))!;
         var recipientId = full.Recipients[0].Id;
-        await _sut.ReleaseAsync(release.Id, _userId);
+        await ReleaseAsync(release.Id);
 
         var acked = await _sut.AcknowledgeRecipientAsync(release.Id, recipientId,
             new AcknowledgeIfcReleaseRecipientRequest { AcknowledgementNote = "email confirmed" },
@@ -552,7 +610,7 @@ public class IfcReleaseServiceTests : IDisposable
             Name = "ABC",
             RecipientTypeCode = "main-contractor",
         }, _userId);
-        await _sut.ReleaseAsync(release.Id, _userId);
+        await ReleaseAsync(release.Id);
         await Assert.ThrowsAsync<IfcReleaseOperationException>(() =>
             _sut.CancelAsync(release.Id, _userId));
     }
@@ -577,7 +635,7 @@ public class IfcReleaseServiceTests : IDisposable
             Name = "ABC",
             RecipientTypeCode = "main-contractor",
         }, _userId);
-        var released = await _sut.ReleaseAsync(release.Id, _userId);
+        var released = await ReleaseAsync(release.Id);
 
         await Assert.ThrowsAsync<IfcReleaseOperationException>(() => _sut.RemoveItemAsync(
             release.Id, released.Items.Single().Id, _userId));
@@ -599,9 +657,118 @@ public class IfcReleaseServiceTests : IDisposable
             Name = "ABC",
             RecipientTypeCode = "main-contractor",
         }, _userId);
-        await _sut.ReleaseAsync(release.Id, _userId);
+        await ReleaseAsync(release.Id);
 
         await Assert.ThrowsAsync<IfcReleaseOperationException>(() => _sut.DeleteAsync(release.Id));
         Assert.NotNull(await _db.IfcReleases.FindAsync(release.Id));
+    }
+
+    // ---------------- Approval chain ----------------
+
+    [Fact]
+    public async Task Submit_WaitsForChuNhiem_ThenThePm_AndReleasesNothingBeforeTheLastStep()
+    {
+        var release = await FullDraftAsync();
+
+        var sent = await SubmitAsync(release.Id);
+        Assert.Equal("PendingCheck", sent.Status);
+        await RefusedAsync("IFC_NOT_YOUR_TURN", () => ApproveAsync(release.Id, _projectManagerId));
+        await RefusedAsync("IFC_NOT_YOUR_TURN", () => ApproveAsync(release.Id, _userId));
+
+        var checkedByManager = await ApproveAsync(release.Id, _designManagerId);
+        Assert.Equal("PendingApproval", checkedByManager.Status);
+        Assert.Null(checkedByManager.ReleaseDate);
+        Assert.Equal(ShopDrawingStatus.Approved, (await _db.ShopDrawings.FindAsync(_approvedShopId))!.Status);
+    }
+
+    [Fact]
+    public async Task Submit_ClientApprovalMissing_IsRefused()
+    {
+        var release = await FullDraftAsync();
+        (await _db.DesignReviews.SingleAsync()).Status = DesignReviewStatus.Draft;
+        await _db.SaveChangesAsync();
+
+        await RefusedAsync("IFC_CLIENT_APPROVAL_MISSING", () => SubmitAsync(release.Id));
+    }
+
+    [Fact]
+    public async Task Submit_DrawingNoLongerReady_NamesIt()
+    {
+        var release = await FullDraftAsync();
+        (await _db.ShopDrawings.FindAsync(_approvedShopId))!.Status = ShopDrawingStatus.Drafting;
+        await _db.SaveChangesAsync();
+
+        var error = await RefusedAsync("IFC_DRAWING_NOT_READY", () => SubmitAsync(release.Id));
+        Assert.Contains("KT-SD-001", error.Message);
+    }
+
+    [Fact]
+    public async Task Submit_RecipientWhoCannotReceive_IsRefused()
+    {
+        var release = await FullDraftAsync();
+        (await _db.IfcReleaseRecipients.SingleAsync()).RecipientUserId = _userId;
+        await _db.SaveChangesAsync();
+
+        await RefusedAsync("IFC_RECIPIENT_NOT_ELIGIBLE", () => SubmitAsync(release.Id));
+    }
+
+    [Fact]
+    public async Task Submit_InactiveChuNhiem_IsRefusedAndThePacketStaysADraft()
+    {
+        var release = await FullDraftAsync();
+        (await _db.Users.FindAsync(_designManagerId))!.IsActive = false;
+        await _db.SaveChangesAsync();
+
+        await RefusedAsync("IFC_APPROVER_NOT_ELIGIBLE", () => SubmitAsync(release.Id));
+        Assert.Equal(IfcReleaseStatus.Draft, (await _db.IfcReleases.FindAsync(release.Id))!.Status);
+    }
+
+    [Fact]
+    public async Task Return_NeedsAReason_AndSendsThePacketBackToDraft()
+    {
+        var release = await FullDraftAsync();
+        await SubmitAsync(release.Id);
+
+        await RefusedAsync("IFC_RETURN_REASON_REQUIRED", () => _sut.ReturnAsync(release.Id,
+            new IfcReleaseDecisionRequest { Reason = "   " }, _designManagerId, _designManagerId));
+        var returned = await _sut.ReturnAsync(release.Id,
+            new IfcReleaseDecisionRequest { Reason = "  Thiếu bản vẽ chi tiết móng.  " }, _designManagerId,
+            _designManagerId);
+
+        Assert.Equal("Draft", returned.Status);
+        var stored = (await _db.IfcReleases.FindAsync(release.Id))!;
+        Assert.Null(stored.ApprovalStepsJson);
+        Assert.Equal("Thiếu bản vẽ chi tiết móng.",
+            (await _db.IfcReleaseDecisions.SingleAsync(d => d.Action == IfcReleaseDecisionActions.Return)).Reason);
+    }
+
+    [Fact]
+    public async Task PendingPacket_IsLocked_UntilItsAuthorWithdrawsIt()
+    {
+        var release = await FullDraftAsync();
+        await SubmitAsync(release.Id);
+
+        await RefusedAsync("IFC_PENDING_LOCKED", () => _sut.AddItemsAsync(release.Id,
+            new AddIfcReleaseItemsRequest { ShopDrawingIds = [_pendingIfcShopId] }, _userId));
+        await RefusedAsync("IFC_WITHDRAW_NOT_AUTHOR",
+            () => _sut.WithdrawAsync(release.Id, new WithdrawIfcReleaseRequest(), _designManagerId));
+        var withdrawn = await _sut.WithdrawAsync(release.Id, new WithdrawIfcReleaseRequest(), _userId);
+
+        Assert.Equal("Draft", withdrawn.Status);
+        // The next send starts again at Chủ nhiệm.
+        Assert.Equal("PendingCheck", (await SubmitAsync(release.Id)).Status);
+    }
+
+    [Fact]
+    public async Task ReleasedPacket_CannotBeWithdrawnReturnedOrSentAgain()
+    {
+        var release = await FullDraftAsync();
+        await ReleaseAsync(release.Id);
+
+        await RefusedAsync("IFC_NOT_PENDING",
+            () => _sut.WithdrawAsync(release.Id, new WithdrawIfcReleaseRequest(), _userId));
+        await RefusedAsync("IFC_NOT_PENDING", () => _sut.ReturnAsync(release.Id,
+            new IfcReleaseDecisionRequest { Reason = "Phát hiện sai trục." }, _projectManagerId, _projectManagerId));
+        await RefusedAsync("IFC_NOT_DRAFT", () => SubmitAsync(release.Id));
     }
 }

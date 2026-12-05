@@ -43,11 +43,23 @@ public class IfcRelease : IConcurrencyTracked
 
     public IfcReleaseStatus Status { get; set; } = IfcReleaseStatus.Draft;
 
+    /// <summary>Approval chain fixed at submit (<c>QuoteApprovalStep</c> JSON); kept after release as evidence.</summary>
+    public string? ApprovalStepsJson { get; set; }
+
+    /// <summary>Step waiting for a decision — null while not pending.</summary>
+    public int? ApprovalStepIndex { get; set; }
+
+    /// <summary>Who submitted last; counts as an author, so it stays after release.</summary>
+    public int? SubmittedByUserId { get; set; }
+    public ApplicationUser? SubmittedBy { get; set; }
+    public DateTime? SubmittedAt { get; set; }
+
     /// <summary>Free-text working note.</summary>
     public string? Note { get; set; }
 
     public List<IfcReleaseItem> Items { get; set; } = new();
     public List<IfcReleaseRecipient> Recipients { get; set; } = new();
+    public List<IfcReleaseDecision> Decisions { get; set; } = new();
 
     // --- Audit ---
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
@@ -65,6 +77,43 @@ public enum IfcReleaseStatus
     Released = 1,
     /// <summary>Aborted before release — items untouched, header locked.</summary>
     Cancelled = 2,
+    /// <summary>Submitted; a step before the last one waits — locked.</summary>
+    PendingCheck = 3,
+    /// <summary>Submitted; the last step waits — locked.</summary>
+    PendingApproval = 4,
+}
+
+/// <summary>One entry of the approval history of an <see cref="IfcRelease"/>; never edited.</summary>
+public class IfcReleaseDecision
+{
+    public int Id { get; set; }
+    public int IfcReleaseId { get; set; }
+    public IfcRelease IfcRelease { get; set; } = null!;
+
+    /// <summary>One of <see cref="IfcReleaseDecisionActions"/>.</summary>
+    public string Action { get; set; } = string.Empty;
+
+    /// <summary>Workflow step order — null for Submit and Withdraw.</summary>
+    public int? StepOrder { get; set; }
+    public string? StepName { get; set; }
+
+    public int ActorUserId { get; set; }
+    public ApplicationUser ActorUser { get; set; } = null!;
+
+    /// <summary>The delegator when the actor decided on their behalf.</summary>
+    public int? OnBehalfOfUserId { get; set; }
+    public ApplicationUser? OnBehalfOfUser { get; set; }
+
+    public string? Reason { get; set; }
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+}
+
+public static class IfcReleaseDecisionActions
+{
+    public const string Submit = "Submit";
+    public const string Approve = "Approve";
+    public const string Return = "Return";
+    public const string Withdraw = "Withdraw";
 }
 
 /// <summary>A single Shop Drawing bundled into a release.</summary>

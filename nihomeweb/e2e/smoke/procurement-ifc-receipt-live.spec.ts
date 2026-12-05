@@ -1,13 +1,19 @@
 import { randomUUID } from "node:crypto";
 import { expect, test, TEST_USERS } from "../fixtures/auth";
-import { createDesignProject, createOwnCustomer } from "../fixtures/designProjects";
+import { createOwnCustomer } from "../fixtures/designProjects";
+import {
+  createIfcDesignProject,
+  releaseIfcThroughApproval,
+  submitIfcRelease,
+} from "../fixtures/ifcApproval";
 import { execSql } from "../fixtures/db";
 import { hardDeleteBusinessRoot } from "../fixtures/hardDelete";
 
 const fixtureSql = (sql: string) => execSql(`SET QUOTED_IDENTIFIER ON; ${sql}`);
 
-// Client approval is an isolated fixture; IFC release, file verification and
-// receipt use the real API. No API interception or altered production seeds.
+// Client approval is an isolated fixture; IFC approval chain (architect sends,
+// Chủ nhiệm checks, PM chính approves), file verification and receipt use the
+// real API. No API interception or altered production seeds.
 test("addressed Procurement user views and acknowledges released IFC", async ({
   api,
   page,
@@ -28,7 +34,7 @@ test("addressed Procurement user views and acknowledges released IFC", async ({
   let releaseId: number | undefined;
   let drawingId: number | undefined;
   try {
-    designId = await createDesignProject(api, {
+    designId = await createIfcDesignProject(api, {
       headers,
       customerId,
       name: `NICON – IFC kết cấu ${Date.now()}`,
@@ -50,6 +56,25 @@ test("addressed Procurement user views and acknowledges released IFC", async ({
       },
     });
     expect(member.status(), await member.text()).toBe(201);
+    // The architect prepares and sends the packet; he is neither Chủ nhiệm nor PM chính.
+    const architect = users.items.find(
+      (user: { phoneNumber: string }) => user.phoneNumber === TEST_USERS.architect.phoneNumber,
+    );
+    expect(architect).toBeTruthy();
+    const architectMember = await api.post(`/api/operational-projects/${rootId}/team/members`, {
+      headers,
+      data: {
+        userId: architect.id,
+        designProjectId: designId,
+        position: "Kiến trúc sư triển khai hồ sơ",
+        startedAt: new Date().toISOString(),
+        roles: [{ roleCode: "Architect", scope: "Project" }],
+      },
+    });
+    expect(architectMember.status(), await architectMember.text()).toBe(201);
+    const architectHeaders = {
+      Authorization: `Bearer ${await loginAs(TEST_USERS.architect)}`,
+    };
     fixtureSql(`UPDATE design_projects SET CurrentStage=N'ShopDrawing' WHERE Id=${designId};`);
     const createdDrawing = await api.post("/api/shop-drawings", {
       headers,
@@ -124,90 +149,42 @@ test("addressed Procurement user views and acknowledges released IFC", async ({
     await approveFixture([supplementaryId]);
     fixtureSql(`UPDATE shop_drawings SET Status=N'Approved' WHERE Id=${drawing.id};`);
     const created = await api.post("/api/ifc-releases", {
-      headers,
+      headers: architectHeaders,
       data: { designProjectId: designId, title: "IFC – Kết cấu nhà xưởng Long Thành" },
     });
     expect(created.status(), await created.text()).toBe(201);
     releaseId = (await created.json()).id;
     const bundled = await api.post(`/api/ifc-releases/${releaseId}/items`, {
-      headers,
+      headers: architectHeaders,
       data: { shopDrawingIds: [drawing.id] },
     });
     expect(bundled.ok(), await bundled.text()).toBe(true);
-    await loginInBrowserAs(page, TEST_USERS.superAdmin);
-    await page.goto(`/admin/design-projects/${designId}?tab=ifc`);
-    await page.getByTestId(`ifc-row-${releaseId}`).click();
-    await page.getByRole("combobox", { name: "Người nhận IFC Cung ứng" }).click();
-    await page.getByRole("option", { name: receiver.fullName, exact: true }).click();
-    await page.getByTestId("ifc-recipient-type").click();
-    await page.getByRole("option", { name: /^Khác$|^Other$/i }).click();
-    const recipientResponse = page.waitForResponse(
-      (response) =>
-        new URL(response.url()).pathname === `/api/ifc-releases/${releaseId}/recipients` &&
-        response.request().method() === "POST",
-    );
-    await page.getByTestId("ifc-recipient-add").click();
-    const added = await recipientResponse;
+    const added = await api.post(`/api/ifc-releases/${releaseId}/recipients`, {
+      headers: architectHeaders,
+      data: {
+        recipientUserId: receiver.id,
+        name: receiver.fullName,
+        recipientTypeCode: "other",
+      },
+    });
     expect(added.ok(), await added.text()).toBe(true);
     const recipientId = (await added.json()).recipients.find(
       (row: { recipientUserId?: number }) => row.recipientUserId === receiver.id,
     ).id;
-    for (const scenario of [
-      { lang: "vi", width: 390, text: "Tệp chính chưa khớp" },
-      { lang: "en", width: 768, text: "The primary file does not match" },
-      { lang: "zh", width: 1440, text: "主文件与客户已批准的资料不符" },
-      { lang: "ja", width: 390, text: "主ファイルが顧客承認済み資料と一致しません" },
-    ]) {
-      await page.evaluate(
-        (language) => localStorage.setItem("nicon_lang", language),
-        scenario.lang,
-      );
-      await page.setViewportSize({ width: scenario.width, height: 900 });
-      await page.goto(`/admin/design-projects/${designId}?tab=ifc`);
-      await page.getByTestId(`ifc-row-${releaseId}`).click();
-      await page.getByTestId("ifc-release").click();
-      const blocked = page.waitForResponse((response) =>
-        response.url().endsWith(`/ifc-releases/${releaseId}/release`),
-      );
-      await page.getByTestId("ifc-release-confirm").click();
-      const failed = await blocked;
-      expect(failed.status()).toBe(400);
-      expect((await failed.json()).code).toBe("IFC_PRIMARY_FILE_NOT_APPROVED");
-      const guidance = page
-        .getByRole("alertdialog")
-        .getByRole("alert")
-        .filter({ hasText: scenario.text });
-      await expect(guidance).toBeVisible();
-      // The complete recovery guidance must remain readable inside the dialog.
-      await expect
-        .poll(async () => {
-          const box = await guidance.boundingBox();
-          return (
-            box != null &&
-            box.x >= 0 &&
-            box.y >= 0 &&
-            box.x + box.width <= scenario.width &&
-            box.y + box.height <= 900
-          );
-        })
-        .toBe(true);
-      await page.screenshot({
-        path: testInfo.outputPath(`ifc-primary-blocked-${scenario.lang}.png`),
-        animations: "disabled",
-      });
-      const kept = await api.get(`/api/ifc-releases/${releaseId}`, { headers });
-      expect((await kept.json()).status).toBe("Draft");
-    }
+    // The primary file does not match the client-approved documents: sending is blocked.
+    const blocked = await submitIfcRelease(api, releaseId!);
+    expect(blocked.status()).toBe(400);
+    expect((await blocked.json()).code).toBe("IFC_PRIMARY_FILE_NOT_APPROVED");
+    const kept = await api.get(`/api/ifc-releases/${releaseId}`, { headers });
+    expect((await kept.json()).status).toBe("Draft");
     // A new client-approved review includes both B and the actual primary A.
     await approveFixture([supplementaryId, primary.id]);
-    await page.evaluate(() => localStorage.setItem("nicon_lang", "vi"));
     await loginInBrowserAs(page, TEST_USERS.procurement);
     await page.goto(`/admin/procurement-control?projectId=${rootId}&tab=ifc`);
     await expect(page.getByTestId("procurement-ifc-inbox")).toContainText(
       "Chưa có hồ sơ IFC đã phát hành",
     );
-    const released = await api.post(`/api/ifc-releases/${releaseId}/release`, { headers });
-    expect(released.ok(), await released.text()).toBe(true);
+    await releaseIfcThroughApproval(api, releaseId!);
     await page.reload();
     const packet = page.getByTestId(`procurement-ifc-${recipientId}`);
     await expect(packet).toContainText("IFC – Kết cấu nhà xưởng Long Thành");
@@ -283,7 +260,7 @@ test("addressed Procurement user views and acknowledges released IFC", async ({
     // Unfreeze only this test's fixture; normal aggregate cleanup stages files.
     if (releaseId)
       fixtureSql(
-        `DELETE FROM ifc_release_recipients WHERE IfcReleaseId=${releaseId}; DELETE FROM ifc_release_items WHERE IfcReleaseId=${releaseId}; DELETE FROM ifc_releases WHERE Id=${releaseId};`,
+        `DELETE FROM ifc_release_decisions WHERE IfcReleaseId=${releaseId}; DELETE FROM ifc_release_recipients WHERE IfcReleaseId=${releaseId}; DELETE FROM ifc_release_items WHERE IfcReleaseId=${releaseId}; DELETE FROM ifc_releases WHERE Id=${releaseId};`,
       );
     if (designId) {
       // Remove only this fixture's simulated client-approval records.

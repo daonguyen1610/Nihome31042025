@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using NihomeBackend.Data;
+using NihomeBackend.Models;
 using NihomeBackend.Models.Rbac;
 
 namespace NihomeBackend.Services;
@@ -39,6 +40,35 @@ public enum ProjectRecordDecisionBlock
     /// <summary>The material request is above limit A and they are not a member of BGĐ.</summary>
     BoardOnly,
 }
+
+/// <summary>Why a person may not decide the current step of an IFC release, if they may not.</summary>
+public enum IfcDecisionBlock
+{
+    None,
+    /// <summary>Someone else holds the step.</summary>
+    NotYourTurn,
+    /// <summary>They hold the step, but they made or sent the release.</summary>
+    Author,
+}
+
+/// <summary>Who holds a step of the IFC release chain.</summary>
+public enum IfcStepKind
+{
+    /// <summary>Chủ nhiệm of the design project, read live.</summary>
+    DesignManager,
+    /// <summary>PM chính of the operational project, read live.</summary>
+    ProjectManager,
+    /// <summary>A step of another role: the sender picks the person.</summary>
+    Chosen,
+}
+
+/// <summary>A configured step of the IFC release chain with the person who holds it, if known.</summary>
+public sealed record IfcChainStep(QuoteWorkflowStep Configured, IfcStepKind Kind, int? ApproverUserId, bool Skipped);
+
+/// <summary>Why a chain cannot be sent: a stable code, the step and the person it names.</summary>
+public sealed record IfcChainProblem(string Code, string? StepName = null, int? PersonUserId = null);
+
+public sealed record IfcChain(IReadOnlyList<IfcChainStep> Steps, IReadOnlyList<IfcChainProblem> Problems);
 
 /// <summary>
 /// "Who decides this record now": one definition per flow. The decide action enforces it and the
@@ -126,6 +156,122 @@ public static class ApprovalDecisionRules
 
     /// <summary>The person who submitted a contract appendix never approves or rejects it.</summary>
     public static bool ContractAppendixMayBeDecidedBy(int? submittedByUserId, int userId) => submittedByUserId != userId;
+
+    /// <summary>The workflow in Cấu hình → Luồng duyệt that an IFC release follows.</summary>
+    public const string IfcModule = "design.shop";
+    public const string IfcAction = "issue-for-construction";
+
+    public static IfcStepKind IfcStepKindOf(string roleCode) => RoleReference.Parse(roleCode).RoleCode.ToUpperInvariant() switch
+    {
+        RbacRoleCodes.DesignManager => IfcStepKind.DesignManager,
+        RbacRoleCodes.ProjectManager => IfcStepKind.ProjectManager,
+        _ => IfcStepKind.Chosen,
+    };
+
+    /// <summary>
+    /// The IFC release flow ends with the PM, and each of its steps resolves to one person: no co-approver roles
+    /// (two entries under one step) and no "everyone approves" step.
+    /// </summary>
+    public static bool IfcFlowIsValid(IReadOnlyList<QuoteWorkflowStep> configured) =>
+        configured.Count > 0 &&
+        IfcStepKindOf(configured[^1].RoleCode) == IfcStepKind.ProjectManager &&
+        configured.All(step => !step.EveryoneApproves) &&
+        configured.Select(step => step.Order).Distinct().Count() == configured.Count;
+
+    /// <summary>
+    /// The chain of an IFC release and what stops it from being sent. Chủ nhiệm's step is skipped when they are an
+    /// author; the PM step never is. <paramref name="chosen"/> holds one person per <see cref="IfcStepKind.Chosen"/>
+    /// step, in order; null previews the chain before anyone is picked. <paramref name="holdsRole"/> says whether a
+    /// picked person holds a step's role.
+    /// </summary>
+    public static IfcChain IfcBuildChain(IReadOnlyList<QuoteWorkflowStep> configured, int? designManagerUserId,
+        int? projectManagerUserId, IReadOnlyCollection<int> authors, IReadOnlyList<int>? chosen,
+        Func<string, int, bool> holdsRole)
+    {
+        if (configured.Count == 0) return new([], [new("IFC_APPROVAL_FLOW_MISSING")]);
+        if (!IfcFlowIsValid(configured)) return new([], [new("IFC_APPROVAL_FLOW_INVALID")]);
+
+        var picks = new Queue<int>(chosen ?? []);
+        var steps = configured.Select(step =>
+        {
+            var kind = IfcStepKindOf(step.RoleCode);
+            int? holder = kind switch
+            {
+                IfcStepKind.DesignManager => designManagerUserId,
+                IfcStepKind.ProjectManager => projectManagerUserId,
+                _ => picks.TryDequeue(out var pick) ? pick : null,
+            };
+            var skipped = kind == IfcStepKind.DesignManager && holder is int manager && authors.Contains(manager);
+            return new IfcChainStep(step, kind, holder, skipped);
+        }).ToList();
+
+        var problems = new List<IfcChainProblem>();
+        var projectManagerStep = steps[^1];
+        if (projectManagerStep.ApproverUserId is null)
+            problems.Add(new("IFC_PM_MISSING", projectManagerStep.Configured.Name));
+        if (steps.FirstOrDefault(s => s.Kind == IfcStepKind.DesignManager && s.ApproverUserId is null) is { } unmanaged)
+            problems.Add(new("IFC_DESIGN_MANAGER_MISSING", unmanaged.Configured.Name));
+        if (problems.Count > 0) return new(steps, problems);
+
+        var projectManager = projectManagerStep.ApproverUserId!.Value;
+        // Nobody but an author would be left to decide.
+        if (steps.All(s => s.Kind != IfcStepKind.Chosen && authors.Contains(s.ApproverUserId!.Value)))
+            return new(steps, [new("IFC_APPROVAL_CHAIN_EMPTY", PersonUserId: projectManager)]);
+        if (authors.Contains(projectManager))
+            return new(steps, [new("IFC_AUTHOR_IS_APPROVER", projectManagerStep.Configured.Name, projectManager)]);
+        if (steps.Any(s => s.Kind == IfcStepKind.DesignManager && s.ApproverUserId == projectManager))
+            return new(steps, [new("IFC_APPROVERS_SAME_PERSON", PersonUserId: projectManager)]);
+        if (chosen is null) return new(steps, []);
+
+        foreach (var step in steps.Where(s => s.Kind == IfcStepKind.Chosen))
+        {
+            if (step.ApproverUserId is not int person || !holdsRole(step.Configured.RoleCode, person))
+                return new(steps, [new("IFC_APPROVER_NOT_CHOSEN", step.Configured.Name)]);
+            if (authors.Contains(person))
+                return new(steps, [new("IFC_AUTHOR_IS_APPROVER", step.Configured.Name, person)]);
+        }
+        if (picks.Count > 0) return new(steps, [new("IFC_APPROVER_NOT_CHOSEN")]);
+        var repeated = steps.Where(s => !s.Skipped).GroupBy(s => s.ApproverUserId!.Value)
+            .FirstOrDefault(group => group.Count() > 1);
+        return repeated is null
+            ? new(steps, [])
+            : new(steps, [new("IFC_APPROVER_TWICE", repeated.Last().Configured.Name, repeated.Key)]);
+    }
+
+    /// <summary>A release waits for checking while a later step remains, and for approval at the last one.</summary>
+    public static IfcReleaseStatus IfcStatusAt(int stepIndex, int stepCount) =>
+        stepIndex < stepCount - 1 ? IfcReleaseStatus.PendingCheck : IfcReleaseStatus.PendingApproval;
+
+    /// <summary>Who holds a step now: Chủ nhiệm and PM chính are read live, a chosen person stays as sent.</summary>
+    public static int? IfcHolderOf(QuoteApprovalStep step, int? designManagerUserId, int? projectManagerUserId) =>
+        IfcStepKindOf(step.RoleCode) switch
+        {
+            IfcStepKind.DesignManager => designManagerUserId,
+            IfcStepKind.ProjectManager => projectManagerUserId,
+            _ => step.ApproverUserId,
+        };
+
+    /// <summary>Only the holder of the current step decides it, never the person who made or last sent the release.</summary>
+    public static IfcDecisionBlock IfcDecisionBlockOf(int? holderUserId, int? createdByUserId, int? submittedByUserId,
+        int userId)
+    {
+        if (holderUserId != userId) return IfcDecisionBlock.NotYourTurn;
+        return userId == createdByUserId || userId == submittedByUserId ? IfcDecisionBlock.Author : IfcDecisionBlock.None;
+    }
+
+    /// <summary>
+    /// One person decides one step of a send, directly or through delegation: whether any of
+    /// <paramref name="people"/> (who clicks, and whom they decide for) already approved a step since the last send.
+    /// </summary>
+    public static bool IfcPersonAlreadyDecided(IEnumerable<IfcReleaseDecision> decisions, params int[] people) =>
+        decisions.OrderByDescending(d => d.Id)
+            .TakeWhile(d => d.Action != IfcReleaseDecisionActions.Submit)
+            .Any(d => d.Action == IfcReleaseDecisionActions.Approve &&
+                (people.Contains(d.ActorUserId) || d.OnBehalfOfUserId is int other && people.Contains(other)));
+
+    /// <summary>Whether a waiting step has passed its SLA.</summary>
+    public static bool IfcIsOverdue(DateTime? startedAt, int slaHours, DateTime now) =>
+        startedAt is DateTime start && slaHours > 0 && start.AddHours(slaHours) < now;
 
     /// <summary>The named approver of a submitted work package record, other than the person who made it.</summary>
     public static bool WorkPackageRecordMayBeDecidedBy(int? chosenApproverUserId, int leadUserId, int authorUserId, int userId) =>

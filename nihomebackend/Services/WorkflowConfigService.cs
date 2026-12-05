@@ -145,11 +145,25 @@ public class WorkflowConfigService(AppDbContext db, ILogger<WorkflowConfigServic
         // Co-approver roles: one person per role decides the step. Quotes and the tender stage
         // flow pick one approver per step, so they take none.
         var isQuoteWorkflow = module == QuoteApprovalChain.Module && action == QuoteApprovalChain.Action;
-        if ((isTenderStageFlow || isQuoteWorkflow) && req.Steps.Any(s => RolesOf(s).Count > 1))
+        var isIfcFlow = module == ApprovalDecisionRules.IfcModule && action == ApprovalDecisionRules.IfcAction;
+        if ((isTenderStageFlow || isQuoteWorkflow || isIfcFlow) && req.Steps.Any(s => RolesOf(s).Count > 1))
         {
             throw new WorkflowConfigValidationException(
                 "Luồng này chọn một người duyệt cho mỗi bước nên không thêm vai trò cùng duyệt.",
                 "WORKFLOW_CO_APPROVER_NOT_ALLOWED");
+        }
+        // Checked even while the flow is off: no setting removes the PM's final approval of an IFC release.
+        if (isIfcFlow)
+        {
+            if (ApprovalDecisionRules.IfcStepKindOf((req.Steps.OrderBy(s => s.Order).Last().ApproverRoleCode ?? "").Trim())
+                != IfcStepKind.ProjectManager)
+                throw new WorkflowConfigValidationException(
+                    "Bước cuối của luồng Phát hành bản vẽ thi công (IFC) phải do PM duyệt. Đặt vai trò PM ở bước cuối.",
+                    "WORKFLOW_IFC_PM_LAST_STEP_REQUIRED");
+            if (req.Steps.Any(s => s.RequireAllApprovers))
+                throw new WorkflowConfigValidationException(
+                    "Mỗi bước của luồng Phát hành bản vẽ thi công (IFC) do một người duyệt. Tắt \"mọi người đều phải duyệt\".",
+                    "WORKFLOW_IFC_EVERYONE_NOT_ALLOWED");
         }
         // A code that names no role (too long included) is refused below as an unknown role.
         if (req.Steps.Any(s => RolesOf(s).GroupBy(code => code, StringComparer.OrdinalIgnoreCase).Any(g => g.Count() > 1)))
