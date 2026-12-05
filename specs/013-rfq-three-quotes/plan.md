@@ -24,7 +24,7 @@
 
 | Nguyên tắc | Đánh giá |
 |------------|----------|
-| I. Hợp đồng nghiệp vụ | Đạt. Nguồn M-11 và QT-09 bước 2 qua issue #523. Hai giả định chưa xác nhận nằm trong spec và PR. Sau khi gộp, FR-008 của spec 006 thêm quy tắc, trạng thái Implemented. |
+| I. Hợp đồng nghiệp vụ | Đạt. Nguồn M-11 và QT-09 bước 2 qua issue #523. Hai giả định chưa xác nhận nằm trong spec và PR. Chính PR này cập nhật FR-008, bảng trạng thái giao hàng, sơ đồ luồng và mục Target của spec 006. |
 | II. Máy chủ là nguồn quyền | Đạt. Đếm và đòi lý do nằm trong `BatchAwardAsync`. Giao diện chỉ giải thích và dùng cùng công thức đếm. |
 | III. ADMIN cấu hình giá trị | Đạt với một ghi nhận. Ngưỡng 3 và hai loại lý do cố định theo issue, không phải giá trị ADMIN chỉnh theo spec. Ghi vào Complexity Tracking. |
 | IV. Toàn vẹn và lịch sử | Đạt. Cột nullable, RFQ cũ không đổi. Lý do vào lịch sử RFQ và bản chụp trao thầu, trong cùng transaction với trao thầu. |
