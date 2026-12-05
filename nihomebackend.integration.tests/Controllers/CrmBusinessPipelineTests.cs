@@ -92,6 +92,8 @@ public sealed class CrmBusinessPipelineTests(NihomeWebApplicationFactory factory
         var quote = await WriteAsync(HttpMethod.Post, "/api/quotes", new
         {
             opportunityId,
+            // The default approval flow is sent by the salesperson who owns the quote.
+            ownerUserId = await WithDbAsync(db => PendingApprovalFixture.UserIdAsync(db, QuoteApprovalTestHelper.Sender)),
             method = "Boq",
             type = "DesignAndBuild",
             expectedCost = 80_000_000m,

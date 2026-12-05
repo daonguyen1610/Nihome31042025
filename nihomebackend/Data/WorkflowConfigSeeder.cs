@@ -3,6 +3,7 @@ using System.Text.Json;
 using NihomeBackend.Models;
 using NihomeBackend.Models.DTOs.Responses;
 using NihomeBackend.Models.Rbac;
+using NihomeBackend.Services;
 
 namespace NihomeBackend.Data;
 
@@ -55,6 +56,10 @@ public static class WorkflowConfigSeeder
         foreach (var role in db.Roles.Where(r => r.GrantsByDepartment).ToList())
             foreach (var group in knownGroups)
                 knownRoleCodes[RoleReference.Format(role.Code, group)] = RoleReference.Format(role.Code, group);
+        // Only the quote approval workflow may name "any member of a department" (*:CRM).
+        var quoteApproverCodes = new Dictionary<string, string>(knownRoleCodes, StringComparer.OrdinalIgnoreCase);
+        foreach (var group in knownGroups)
+            quoteApproverCodes[RoleReference.Format(RoleReference.AnyRole, group)] = RoleReference.Format(RoleReference.AnyRole, group);
         var now = DateTime.UtcNow;
         var toInsert = new List<WorkflowConfig>();
         var definedPairs = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -81,6 +86,8 @@ public static class WorkflowConfigSeeder
                 throw new InvalidDataException($"Workflow steps must be an array: {pairKey}.");
             }
 
+            var knownApprovers = pairKey == WorkflowKey(QuoteApprovalChain.Module, QuoteApprovalChain.Action)
+                ? quoteApproverCodes : knownRoleCodes;
             var steps = new List<WorkflowStepResponse>();
             var stepOrders = new HashSet<int>();
             foreach (var stepEl in stepsEl.EnumerateArray())
@@ -100,7 +107,7 @@ public static class WorkflowConfigSeeder
                 {
                     throw new InvalidDataException($"Invalid workflow step definition: {pairKey}.");
                 }
-                if (!knownRoleCodes.TryGetValue(approver, out var canonicalApprover))
+                if (!knownApprovers.TryGetValue(approver, out var canonicalApprover))
                 {
                     throw new InvalidDataException(
                         $"Unknown workflow approver role '{approver}': {pairKey}.");
@@ -111,7 +118,7 @@ public static class WorkflowConfigSeeder
                 {
                     foreach (var coCode in coEl.EnumerateArray().Select(item => item.GetString() ?? ""))
                     {
-                        if (!knownRoleCodes.TryGetValue(coCode, out var canonicalCo))
+                        if (!knownApprovers.TryGetValue(coCode, out var canonicalCo))
                             throw new InvalidDataException($"Unknown workflow approver role '{coCode}': {pairKey}.");
                         coApprovers.Add(canonicalCo);
                     }
@@ -143,7 +150,7 @@ public static class WorkflowConfigSeeder
                     existing.Name = name;
                     repaired = true;
                 }
-                if (HasNoSteps(existing.StepsJson, knownRoleCodes))
+                if (HasNoSteps(existing.StepsJson, knownApprovers))
                 {
                     existing.StepsJson = stepsJson;
                     repaired = true;

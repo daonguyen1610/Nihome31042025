@@ -49,9 +49,9 @@ public enum ProjectRecordDecisionBlock
 /// </summary>
 public static class ApprovalDecisionRules
 {
-    /// <summary>The person chosen for the current step of a quote, and never the person who sent it.</summary>
-    public static bool QuoteApproverMayDecide(int? stepApproverUserId, int? submittedByUserId, int userId) =>
-        stepApproverUserId == userId && submittedByUserId != userId;
+    /// <summary>The person chosen for the current step of a quote, and never the person who sent it or owns it.</summary>
+    public static bool QuoteApproverMayDecide(int? stepApproverUserId, int? submittedByUserId, int? ownerUserId, int userId) =>
+        stepApproverUserId == userId && submittedByUserId != userId && ownerUserId != userId;
 
     /// <summary>Where a contract review stands for <paramref name="userId"/>: only the current step's reviewer, never the sender or owner.</summary>
     public static ContractReviewTurn ContractReviewTurnOf(bool underReview, int? stepIndex, IReadOnlyList<QuoteApprovalStep> steps,

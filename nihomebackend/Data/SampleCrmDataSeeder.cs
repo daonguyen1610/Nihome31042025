@@ -626,8 +626,8 @@ public static class SampleCrmDataSeeder
             .Where(item => item.ResourceType == EntityTypes.Quote)
             .Select(item => item.ResourceKey)
             .ToHashSet();
-        // Only a chosen Procurement Manager, other than the sender, approves a quote.
-        var approver = ResolveOtherRoleUser(db, RoleReference.Format(RbacRoleCodes.DepartmentHead, RoleGroupCodes.Procurement), owner);
+        // BGĐ, other than the sender, approves a quote.
+        var approver = ResolveOtherRoleUser(db, RbacRoleCodes.BoardOfDirectors, owner);
 
         // Keep one quote per commercial step, including the customer-approved
         // version used by the won opportunity and completed contract.
@@ -2245,7 +2245,7 @@ public static class SampleCrmDataSeeder
         foreach (var quote in db.Quotes.Where(item => item.Code.StartsWith("QT-SAMPLE-") &&
                      item.ApprovedByUserId != null && item.ApprovedByUserId == item.SubmittedByUserId).ToList())
         {
-            var approver = ResolveOtherRoleUser(db, RoleReference.Format(RbacRoleCodes.DepartmentHead, RoleGroupCodes.Procurement), UserOf(quote.SubmittedByUserId!.Value));
+            var approver = ResolveOtherRoleUser(db, RbacRoleCodes.BoardOfDirectors, UserOf(quote.SubmittedByUserId!.Value));
             if (approver.Id == quote.SubmittedByUserId) continue;
             foreach (var log in db.QuoteApprovalLogs.Where(item => item.QuoteId == quote.Id &&
                          item.Action == QuoteWorkflowAction.Approve && item.ByUserId == quote.SubmittedByUserId))

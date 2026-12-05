@@ -175,7 +175,10 @@ test.describe("CRM Pipeline: Lead → Opportunity → Quote → Contract", () =>
       const approvedQuote = await submitAndApproveQuote(
         api,
         { Authorization: `Bearer ${token}` },
-        { Authorization: `Bearer ${await loginAs(TEST_USERS.procurementManager)}` },
+        [
+          { Authorization: `Bearer ${await loginAs(TEST_USERS.salesManager)}` },
+          { Authorization: `Bearer ${await loginAs(TEST_USERS.bgd)}` },
+        ],
         quoteId,
         quote.rowVersion,
       );

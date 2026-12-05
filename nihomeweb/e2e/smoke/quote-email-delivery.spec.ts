@@ -108,19 +108,26 @@ test("approved opportunity quote sends the edited preview through SMTP before cu
       status: string;
     };
     quoteId = quote.id;
-    const candidateResponse = await api.get(`/api/quotes/${quoteId}/approval-candidates`, {
-      headers,
-    });
-    expect(candidateResponse.status(), await candidateResponse.text()).toBe(200);
-    const approver = (
-      (await candidateResponse.json()) as {
-        id: number;
-        name: string;
-        roleCode: string;
-        email: string;
-      }[]
-    ).find((candidate) => candidate.roleCode === "DEPT_HEAD:PROCUREMENT")!;
-    expect(approver).toBeTruthy();
+    // Default chain: step 1 a Kinh doanh member (the department head), step 2 the Board.
+    const salesManagerHeaders = {
+      Authorization: `Bearer ${await loginAs(TEST_USERS.salesManager)}`,
+    };
+    const bgdHeaders = { Authorization: `Bearer ${await loginAs(TEST_USERS.bgd)}` };
+    const chainResponse = await api.get(`/api/quotes/${quoteId}/approval-chain`, { headers });
+    expect(chainResponse.status(), await chainResponse.text()).toBe(200);
+    const chain = (await chainResponse.json()) as {
+      candidates: { id: number; name: string; email: string }[];
+    }[];
+    expect(chain).toHaveLength(2);
+    const candidateOf = async (step: number, approverHeaders: Record<string, string>) => {
+      const me = await api.get("/api/users/me", { headers: approverHeaders });
+      const id = ((await me.json()) as { id: number }).id;
+      const candidate = chain[step].candidates.find((item) => item.id === id);
+      expect(candidate, `step ${step + 1} must offer its approver`).toBeTruthy();
+      return candidate!;
+    };
+    const approver = await candidateOf(0, salesManagerHeaders);
+    const secondApprover = await candidateOf(1, bgdHeaders);
     const beforeMailResponse = await api.get(`${mailSinkUrl}/messages`);
     expect(beforeMailResponse.status()).toBe(200);
     const approverMailCountBefore = (
@@ -135,6 +142,8 @@ test("approved opportunity quote sends the edited preview through SMTP before cu
     await expect(approvalDialog.getByRole("button", { name: "Gửi duyệt" })).toBeDisabled();
     await approvalDialog.getByTestId("quote-approval-approver").click();
     await page.getByRole("option", { name: new RegExp(approver.name) }).click();
+    await approvalDialog.getByTestId("quote-approval-approver-1").click();
+    await page.getByRole("option", { name: new RegExp(secondApprover.name) }).click();
     const previewResponsePromise = page.waitForResponse(
       (response) =>
         response.url().endsWith(`/api/quotes/${quoteId}/approval-email-preview`) &&
@@ -181,13 +190,18 @@ test("approved opportunity quote sends the edited preview through SMTP before cu
     const submittedResponse = await api.get(`/api/quotes/${quoteId}`, { headers });
     quote = await submittedResponse.json();
     expect(quote.status).toBe("PendingApproval");
-    await loginInBrowserAs(page, TEST_USERS.procurementManager);
+    await loginInBrowserAs(page, TEST_USERS.salesManager);
     await page.goto(`/admin/quotes/${quoteId}`, { waitUntil: "networkidle" });
     await expect(page.getByRole("heading", { name: new RegExp(quote.code) })).toBeVisible();
     await expect(page.getByRole("button", { name: "Duyệt", exact: true })).toBeEnabled();
-    const approved = await api.post(`/api/quotes/${quoteId}/approve`, {
-      headers: { Authorization: `Bearer ${await loginAs(TEST_USERS.procurementManager)}` },
+    const firstApproval = await api.post(`/api/quotes/${quoteId}/approve`, {
+      headers: salesManagerHeaders,
       data: { rowVersion: quote.rowVersion },
+    });
+    expect(firstApproval.status(), await firstApproval.text()).toBe(200);
+    const approved = await api.post(`/api/quotes/${quoteId}/approve`, {
+      headers: bgdHeaders,
+      data: { rowVersion: (await firstApproval.json()).rowVersion },
     });
     expect(approved.status(), await approved.text()).toBe(200);
 

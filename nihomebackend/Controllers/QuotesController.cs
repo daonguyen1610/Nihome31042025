@@ -278,8 +278,9 @@ public class QuotesController(
         var uid = GetUserId();
         if (uid is null) return Unauthorized();
         var canSeeAll = await permissions.HasAsync(uid.Value, "crm.quotes.view.all", ct);
-        if (await svc.GetAsync(id, uid.Value, canSeeAll, ct) is null) return NotFound();
-        return Ok(await approvalEmails.CandidatesAsync(uid.Value, ct));
+        var quote = await svc.GetAsync(id, uid.Value, canSeeAll, ct);
+        if (quote is null) return NotFound();
+        return Ok(await approvalEmails.CandidatesAsync(uid.Value, quote.OwnerUserId, ct));
     }
 
     /// <summary>
@@ -293,8 +294,9 @@ public class QuotesController(
         var uid = GetUserId();
         if (uid is null) return Unauthorized();
         var canSeeAll = await permissions.HasAsync(uid.Value, "crm.quotes.view.all", ct);
-        if (await svc.GetAsync(id, uid.Value, canSeeAll, ct) is null) return NotFound();
-        return Ok(await approvalEmails.ChainAsync(uid.Value, ct));
+        var quote = await svc.GetAsync(id, uid.Value, canSeeAll, ct);
+        if (quote is null) return NotFound();
+        return Ok(await approvalEmails.ChainAsync(uid.Value, quote.OwnerUserId, ct));
     }
 
     [HttpPost("{id:int}/approval-email-preview")]

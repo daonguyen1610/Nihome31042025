@@ -63,6 +63,7 @@ test("an approval workflow is set up by business action and approver, without co
 
     // The approver is the only thing a step needs.
     await dialog.getByTestId("wf-step-0").getByRole("combobox").click();
+    await expect(page.getByRole("option", { name: /^Thành viên ·/ })).toHaveCount(0);
     await page.getByRole("option", { name: "Trưởng bộ phận · Cung ứng", exact: true }).click();
     const saved = page.waitForResponse(
       (response) =>
@@ -94,22 +95,21 @@ test("an approval workflow is set up by business action and approver, without co
     const quoteDialog = page.getByRole("dialog");
     await expect(quoteDialog).toContainText("người gửi chọn người duyệt cho từng bước");
 
-    // A step name that names the previous approver is cleared when the approver changes,
-    // so the step is not saved telling the wrong role to approve. Not saved here.
+    // The default chain is two steps: any Kinh doanh member, then the Board. Not saved here.
     const quoteStep = quoteDialog.getByTestId("wf-step-0");
-    await expect(quoteStep.getByRole("textbox").first()).toHaveValue(/Trưởng phòng Cung ứng/);
+    await expect(quoteStep.getByRole("textbox").first()).toHaveValue("Phòng Kinh doanh kiểm tra");
+    await expect(quoteStep.getByRole("combobox")).toContainText(
+      "Thành viên · Phát triển kinh doanh / CRM",
+    );
+    await expect(quoteDialog.getByTestId("wf-step-1").getByRole("textbox").first()).toHaveValue(
+      "Ban Giám đốc phê duyệt",
+    );
+    // Only the quote workflow offers "any member of a department" as an approver.
     await quoteStep.getByRole("combobox").click();
-    await page.getByRole("option", { name: "Ban Giám đốc", exact: true }).click();
-    await expect(quoteStep.getByRole("textbox").first()).toHaveValue("");
-    await expect(quoteStep.getByRole("textbox").first()).toHaveAttribute(
-      "placeholder",
-      "Ban Giám đốc duyệt",
-    );
-    // A step nobody can approve is refused, naming the step and what to do. Not saved.
-    await quoteDialog.getByRole("button", { name: "Lưu luồng duyệt" }).click();
-    await expect(quoteDialog.getByRole("alert").last()).toContainText(
-      "Bước 1 (Ban Giám đốc): vai trò chưa có quyền xem và duyệt báo giá",
-    );
+    await expect(
+      page.getByRole("option", { name: "Thành viên · Phát triển kinh doanh / CRM", exact: true }),
+    ).toBeVisible();
+    await page.keyboard.press("Escape");
     await quoteDialog.getByRole("button", { name: "Huỷ" }).click();
   } finally {
     const all = (await (

@@ -238,4 +238,41 @@ public class OpportunityAssessmentServiceTests : IDisposable
         Assert.Equal("price", opportunity.LostReasonCode);
         Assert.False(await OpportunityAssessmentService.PassedAsync(_db, _opportunityId, CancellationToken.None));
     }
+
+    /// <summary>
+    /// The "any member of a department" form (<c>*:CRM</c>) is new for quotes only. Contract review keeps the
+    /// two older forms: a department role names one department, a plain role code names that role anywhere.
+    /// </summary>
+    [Fact]
+    public async Task Chain_KeepsTheMeaningOfDepartmentRoleAndPlainRoleSteps()
+    {
+        var crm = new RoleGroup { Code = "CRM", LabelKey = "rbac.group.crm" };
+        var procurement = new RoleGroup { Code = "PROCUREMENT", LabelKey = "rbac.group.procurement" };
+        var head = new Role { Code = "DEPT_HEAD", Name = "Trưởng bộ phận", GrantsByDepartment = true };
+        ApplicationUser Head(string name, RoleGroup department) => new()
+        {
+            FullName = name,
+            Email = $"{name}@nicon.vn",
+            PhoneNumber = "0900000000",
+            PasswordHash = "x",
+            RoleEntity = head,
+            Department = department,
+        };
+        var crmHead = Head("truong-kd", crm);
+        var procurementHead = Head("truong-cung-ung", procurement);
+        _db.AddRange(crm, procurement, head, crmHead, procurementHead);
+        _db.WorkflowConfigs.Single(config => config.Module == OpportunityAssessmentService.Module && config.Action == OpportunityAssessmentService.Action).StepsJson =
+            """[{"order":1,"name":"Kinh doanh kiểm tra","approverRoleCode":"DEPT_HEAD:CRM","slaHours":24,"requireAllApprovers":false},{"order":2,"name":"Trưởng bộ phận duyệt","approverRoleCode":"DEPT_HEAD","slaHours":24,"requireAllApprovers":false},{"order":3,"name":"Ban Giám đốc duyệt","approverRoleCode":"GATE_APPROVER","slaHours":24,"requireAllApprovers":false}]""";
+        _db.SaveChanges();
+        _canViewOpportunities.UnionWith([crmHead.Id, procurementHead.Id]);
+
+        var chain = (await _sut.ChainAsync(_opportunityId, _owner, canSeeAll: true, CancellationToken.None))!;
+
+        Assert.Equal([crmHead.Id], chain.Steps[0].Candidates.Select(person => person.Id));
+        Assert.Equal("rbac.group.crm", chain.Steps[0].DepartmentLabelKey);
+        Assert.Equal(new[] { crmHead.Id, procurementHead.Id }.Order(), chain.Steps[1].Candidates.Select(person => person.Id).Order());
+        Assert.Null(chain.Steps[1].DepartmentLabelKey);
+        Assert.Equal(new[] { _director }.Order(), chain.Steps[2].Candidates.Select(person => person.Id).Order());
+        Assert.All(chain.Steps, step => Assert.NotEqual("workflow.anyMemberRole", step.RoleLabelKey));
+    }
 }

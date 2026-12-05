@@ -2105,6 +2105,11 @@ const AdminQuoteDetail = () => {
               )}
             />
           )}
+          {workflow === "rejectInternal" && !workflowNote.trim() && (
+            <p role="alert" className="text-xs text-destructive">
+              {t("quotes.error.returnReasonRequired")}
+            </p>
+          )}
           <DialogFooter className="sticky bottom-0 z-10 border-t bg-background pt-3">
             <Button variant="outline" onClick={() => setWorkflow(null)}>
               {t("common.cancel")}

@@ -120,6 +120,8 @@ public sealed class ContractQuoteLinkTests(NihomeWebApplicationFactory factory) 
         await WriteAsync(HttpMethod.Post, "/api/quotes", new
         {
             opportunityId,
+            // The default approval flow is sent by the salesperson who owns the quote.
+            ownerUserId = await WithDbAsync(db => PendingApprovalFixture.UserIdAsync(db, QuoteApprovalTestHelper.Sender)),
             method = "Boq",
             type = "Construction",
             expectedCost = 0m,
@@ -129,24 +131,12 @@ public sealed class ContractQuoteLinkTests(NihomeWebApplicationFactory factory) 
 
     private async Task<JsonElement> ApproveAsync(JsonElement quote)
     {
-        var previousAuthorization = Client.DefaultRequestHeaders.Authorization;
-        await LoginAsync("DEPT_HEAD:CRM");
-        var approverId = await WithDbAsync(db => db.Users.Where(user => user.PhoneNumber == TestDataSeeder.BusinessRolePhonesByCode["DEPT_HEAD:PROCUREMENT"])
-            .Select(user => user.Id).SingleAsync());
-        var preview = await WriteAsync(HttpMethod.Post, $"/api/quotes/{Id(quote)}/approval-email-preview",
-            new { approverUserId = approverId, rowVersion = Version(quote) });
-        quote = await WriteAsync(HttpMethod.Post, $"/api/quotes/{Id(quote)}/submit", new
-        {
-            approverUserId = approverId,
-            rowVersion = Version(quote),
-            previewToken = preview.GetProperty("previewToken").GetString(),
-        });
-        await AuthTestHelper.AuthenticateAsync(Client,
-            actor => AuthTestHelper.LoginAsRoleAsync(actor, "DEPT_HEAD:PROCUREMENT"));
-        var approved = await WriteAsync(HttpMethod.Post, $"/api/quotes/{Id(quote)}/approve",
-            new { rowVersion = Version(quote) });
-        Client.DefaultRequestHeaders.Authorization = previousAuthorization;
-        return approved;
+        using var submitted = await QuoteApprovalTestHelper.SubmitAsync(Client, Id(quote), Version(quote));
+        submitted.IsSuccessStatusCode.Should().BeTrue(await submitted.Content.ReadAsStringAsync());
+        quote = await ReadJsonAsync(submitted);
+        using var approved = await QuoteApprovalTestHelper.ApproveAsync(Client, Id(quote), Version(quote));
+        approved.IsSuccessStatusCode.Should().BeTrue(await approved.Content.ReadAsStringAsync());
+        return await ReadJsonAsync(approved);
     }
 
     private Task LoginAsync(string role) =>

@@ -781,6 +781,8 @@ public sealed class PrecontractCrossDepartmentControlsTests(NihomeWebApplication
         var quote = await PostAsync("/api/quotes", new
         {
             opportunityId = scope.OpportunityId,
+            // The default approval flow is sent by the salesperson who owns the quote.
+            ownerUserId = await WithDbAsync(db => PendingApprovalFixture.UserIdAsync(db, QuoteApprovalTestHelper.Sender)),
             method = "Boq",
             type = "Construction",
             expectedCost = 0m,

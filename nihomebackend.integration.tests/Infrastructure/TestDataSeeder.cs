@@ -50,6 +50,10 @@ public static class TestDataSeeder
             ["BGD"] = "0911000009",
         };
 
+    /// <summary>The email of the seeded user of a business role (the key of <see cref="BusinessRolePhonesByCode"/>).</summary>
+    public static string BusinessRoleEmail(string code) =>
+        $"{code.Replace(':', '.').ToLowerInvariant()}.test@nihome.test";
+
     public static void Seed(AppDbContext db)
     {
         var password = new PasswordService();
@@ -219,7 +223,7 @@ public static class TestDataSeeder
             {
                 PhoneNumber = phone,
                 FullName = $"{code} Tester",
-                Email = $"{code.Replace(':', '.').ToLowerInvariant()}.test@nihome.test",
+                Email = BusinessRoleEmail(code),
                 Role = UserRole.USER,
                 RoleEntityId = roleId,
                 DepartmentRoleGroupId = reference.DepartmentCode is { } department ? groupsByCode[department] : null,

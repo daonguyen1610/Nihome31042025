@@ -5,11 +5,12 @@
       "module": "quotes",
       "action": "approve",
       "name": "Duyệt báo giá",
-      "description": "Người gửi chọn một Trưởng phòng Cung ứng để duyệt báo giá; người gửi không tự duyệt.",
+      "description": "Một thành viên Phòng Kinh doanh kiểm tra, rồi Ban Giám đốc phê duyệt báo giá; người gửi và người phụ trách không tự duyệt.",
       "sortOrder": 10,
       "isActive": true,
       "steps": [
-        { "order": 1, "name": "Trưởng phòng Cung ứng được chọn duyệt", "approverRoleCode": "DEPT_HEAD:PROCUREMENT", "slaHours": 24, "requireAllApprovers": false }
+        { "order": 1, "name": "Phòng Kinh doanh kiểm tra", "approverRoleCode": "*:CRM", "slaHours": 24, "requireAllApprovers": false },
+        { "order": 2, "name": "Ban Giám đốc phê duyệt", "approverRoleCode": "BGD", "slaHours": 48, "requireAllApprovers": false }
       ]
     },
     {

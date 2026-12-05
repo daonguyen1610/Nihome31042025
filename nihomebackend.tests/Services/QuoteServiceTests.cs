@@ -1031,6 +1031,117 @@ public class QuoteServiceTests : IDisposable
         Assert.Equal(QuoteStatus.Draft, (await _db.Quotes.SingleAsync(item => item.Id == quote.Id)).Status);
     }
 
+    [Theory]
+    [InlineData("approve")]
+    [InlineData("return")]
+    public async Task Decide_ByTheQuoteOwner_IsRefusedEvenWhenChosenBefore(string decision)
+    {
+        var (user, quote) = await SeedApprovedReadyQuoteAsync();
+        await _sut.SubmitAsync(quote.Id, new(), user.Id, true, true);
+        // The chosen approver became the owner while the quote waits.
+        (await _db.Quotes.SingleAsync(item => item.Id == quote.Id)).OwnerUserId = user.Id + 1;
+        await _db.SaveChangesAsync();
+
+        var error = await Assert.ThrowsAsync<QuoteOperationException>(() => decision == "approve"
+            ? _sut.ApproveAsync(quote.Id, new(), user.Id + 1, canApprove: true)
+            : _sut.RejectInternalAsync(quote.Id, new() { Note = "Thiếu giá" }, user.Id + 1, canApprove: true));
+
+        Assert.Equal("QUOTE_APPROVAL_AUTHOR", error.Code);
+        var saved = await _db.Quotes.AsNoTracking().SingleAsync(item => item.Id == quote.Id);
+        Assert.Equal(QuoteStatus.PendingApproval, saved.Status);
+        Assert.Equal(user.Id + 1, saved.ApprovalApproverUserId);
+        _notifications.Verify(service => service.NotifyFromTemplateAsync(
+            It.IsAny<int>(), "quote.returned", It.IsAny<IDictionary<string, string>>(),
+            It.IsAny<string?>(), It.IsAny<int?>(), It.IsAny<string?>(), It.IsAny<string>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task Approve_BySenderChosenAsApprover_IsRefusedWithTheAuthorCode()
+    {
+        var (user, quote) = await SeedApprovedReadyQuoteAsync();
+        await _sut.SubmitAsync(quote.Id, new(), user.Id, true, true);
+        (await _db.Quotes.SingleAsync(item => item.Id == quote.Id)).SubmittedByUserId = user.Id + 1;
+        await _db.SaveChangesAsync();
+
+        var error = await Assert.ThrowsAsync<QuoteOperationException>(() =>
+            _sut.ApproveAsync(quote.Id, new(), user.Id + 1, canApprove: true));
+
+        Assert.Equal("QUOTE_APPROVAL_AUTHOR", error.Code);
+        Assert.Equal(QuoteStatus.PendingApproval, (await _db.Quotes.AsNoTracking().SingleAsync(item => item.Id == quote.Id)).Status);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("   ")]
+    public async Task Return_WithoutAReason_IsRefusedAndChangesNothing(string? note)
+    {
+        var (user, quote) = await SeedApprovedReadyQuoteAsync();
+        await _sut.SubmitAsync(quote.Id, new(), user.Id, true, true);
+
+        var error = await Assert.ThrowsAsync<QuoteOperationException>(() =>
+            _sut.RejectInternalAsync(quote.Id, new() { Note = note }, user.Id + 1, canApprove: true));
+
+        Assert.Equal("QUOTE_RETURN_REASON_REQUIRED", error.Code);
+        var saved = await _db.Quotes.AsNoTracking().SingleAsync(item => item.Id == quote.Id);
+        Assert.Equal(QuoteStatus.PendingApproval, saved.Status);
+        Assert.Equal(user.Id, saved.SubmittedByUserId);
+        Assert.False(await _db.QuoteApprovalLogs.AnyAsync(log => log.QuoteId == quote.Id &&
+            log.Action == QuoteWorkflowAction.RejectInternal));
+        _approvalEmails.Verify(service => service.QueueDecisionAsync(
+            It.IsAny<int>(), It.IsAny<int>(), false, It.IsAny<string?>(), It.IsAny<CancellationToken>()), Times.Never);
+        _notifications.Verify(service => service.NotifyFromTemplateAsync(
+            It.IsAny<int>(), "quote.returned", It.IsAny<IDictionary<string, string>>(),
+            It.IsAny<string?>(), It.IsAny<int?>(), It.IsAny<string?>(), It.IsAny<string>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task Return_WithAReason_TellsOnlyTheSenderOnceAndLogsTheReason()
+    {
+        var (user, quote) = await SeedApprovedReadyQuoteAsync();
+        await _sut.SubmitAsync(quote.Id, new(), user.Id, true, true);
+
+        var returned = await _sut.RejectInternalAsync(quote.Id, new() { Note = "  Thiếu điều khoản thanh toán.  " },
+            user.Id + 1, canApprove: true);
+
+        Assert.Equal("Draft", returned!.Status);
+        Assert.Equal("Thiếu điều khoản thanh toán.", (await _db.QuoteApprovalLogs
+            .SingleAsync(log => log.QuoteId == quote.Id && log.Action == QuoteWorkflowAction.RejectInternal)).Note);
+        // The sender is read before the return clears it; the notice carries the code, the returner and the reason.
+        _notifications.Verify(service => service.NotifyFromTemplateAsync(
+            user.Id, "quote.returned",
+            It.Is<IDictionary<string, string>>(data => data["quoteCode"] == quote.Code &&
+                data["approverName"] == "Head of Procurement" && data["reason"] == "Thiếu điều khoản thanh toán."),
+            "Quote", quote.Id, $"/admin/quotes/{quote.Id}", It.IsAny<string>()), Times.Once);
+        _notifications.Verify(service => service.NotifyFromTemplateAsync(
+            It.IsAny<int>(), "quote.returned", It.IsAny<IDictionary<string, string>>(),
+            It.IsAny<string?>(), It.IsAny<int?>(), It.IsAny<string?>(), It.IsAny<string>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task Withdraw_DoesNotTellAnyoneTheQuoteWasReturned()
+    {
+        var (user, quote) = await SeedApprovedReadyQuoteAsync();
+        await _sut.SubmitAsync(quote.Id, new(), user.Id, true, true);
+        // The chosen approver can no longer decide, so Sales may take the quote back.
+        (await _db.Users.SingleAsync(item => item.Id == user.Id + 1)).IsActive = false;
+        await _db.SaveChangesAsync();
+        var rowVersion = (await _sut.GetAsync(quote.Id, user.Id, true))!.RowVersion;
+
+        await _sut.WithdrawApprovalAsync(quote.Id, new() { RowVersion = rowVersion }, user.Id, canManage: true, canSeeAll: true);
+
+        Assert.Equal(QuoteStatus.Draft, (await _db.Quotes.AsNoTracking().SingleAsync(item => item.Id == quote.Id)).Status);
+        _notifications.Verify(service => service.NotifyFromTemplateAsync(
+            It.IsAny<int>(), "quote.returned", It.IsAny<IDictionary<string, string>>(),
+            It.IsAny<string?>(), It.IsAny<int?>(), It.IsAny<string?>(), It.IsAny<string>()), Times.Never);
+    }
+
+    [Fact]
+    public void WorkflowNote_KeepsItsTwoThousandCharacterLimit() =>
+        Assert.Equal(2000, typeof(QuoteWorkflowRequest).GetProperty(nameof(QuoteWorkflowRequest.Note))!
+            .GetCustomAttributes(typeof(System.ComponentModel.DataAnnotations.StringLengthAttribute), false)
+            .Cast<System.ComponentModel.DataAnnotations.StringLengthAttribute>().Single().MaximumLength);
+
     [Fact]
     public async Task FullHappyPath_DraftToCustomerApproved()
     {

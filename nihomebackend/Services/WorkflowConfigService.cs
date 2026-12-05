@@ -161,7 +161,9 @@ public class WorkflowConfigService(AppDbContext db, ILogger<WorkflowConfigServic
 
         var approverRoleCodes = req.Steps.SelectMany(RolesOf).Distinct().ToList();
         // A department role (Trưởng bộ phận) is named with its department: DEPT_HEAD:PROCUREMENT.
-        var references = approverRoleCodes.Select(RoleReference.Parse).ToList();
+        var allReferences = approverRoleCodes.Select(RoleReference.Parse).ToList();
+        // "Any member of a department" (*:CRM) names no role, so it is checked apart from the roles.
+        var references = allReferences.Where(r => !r.IsAnyRole).ToList();
         var referencedCodes = references.Select(r => r.RoleCode).Distinct().ToList();
         var knownRoles = await db.Roles
             .AsNoTracking()
@@ -169,6 +171,18 @@ public class WorkflowConfigService(AppDbContext db, ILogger<WorkflowConfigServic
             .Select(r => new { r.Code, r.GrantsByDepartment })
             .ToListAsync(ct);
         var knownGroups = await db.RoleGroups.AsNoTracking().Where(g => g.IsActive).Select(g => g.Code).ToListAsync(ct);
+        if (allReferences.Any(r => r.IsAnyRole))
+        {
+            if (!isQuoteWorkflow)
+                throw new WorkflowConfigValidationException(
+                    "Đích \"Thành viên phòng ban\" chỉ dùng được ở luồng Duyệt báo giá. Chọn một vai trò cho bước này.",
+                    "WORKFLOW_STEP_ANY_MEMBER_NOT_ALLOWED");
+            if (allReferences.FirstOrDefault(r => r.IsAnyRole &&
+                    !knownGroups.Contains(r.DepartmentCode!, StringComparer.OrdinalIgnoreCase)) is { IsAnyRole: true } gone)
+                throw new WorkflowConfigValidationException(
+                    $"Phòng {gone.DepartmentCode} không còn dùng. Chọn lại người duyệt cho bước này.",
+                    "WORKFLOW_STEP_DEPARTMENT_INVALID");
+        }
         var departmentIssue = references.FirstOrDefault(r =>
             knownRoles.FirstOrDefault(role => string.Equals(role.Code, r.RoleCode, StringComparison.OrdinalIgnoreCase)) is { } role &&
             (role.GrantsByDepartment != (r.DepartmentCode is not null) ||
@@ -204,6 +218,8 @@ public class WorkflowConfigService(AppDbContext db, ILogger<WorkflowConfigServic
                 foreach (var (number, issue) in blocked)
                 {
                     var name = await SourceLabels.VietnameseAsync(db, issue!.RoleLabelKey, issue.RoleName, ct);
+                    if (issue.DepartmentLabelKey is { } departmentKey)
+                        name += " · " + await SourceLabels.VietnameseAsync(db, departmentKey, departmentKey, ct);
                     lines.Add(issue.Issue switch
                     {
                         RoleMissing => $"Bước {number}: vai trò của bước đã bị xoá.",
@@ -222,6 +238,7 @@ public class WorkflowConfigService(AppDbContext db, ILogger<WorkflowConfigServic
                             issue = item.Issue!.Issue,
                             roleLabelKey = item.Issue.RoleLabelKey ?? "",
                             roleName = item.Issue.RoleName,
+                            departmentLabelKey = item.Issue.DepartmentLabelKey,
                         }).ToList(),
                     });
             }
@@ -231,10 +248,15 @@ public class WorkflowConfigService(AppDbContext db, ILogger<WorkflowConfigServic
                 .FirstOrDefault(group => group.Count() > 1 && group.Any(step => step.RequireAllApprovers));
             if (repeated is not null)
             {
-                var repeatedRole = RoleReference.Parse(repeated.Key).RoleCode;
-                var role = await db.Roles.AsNoTracking().Where(item => item.Code == repeatedRole)
-                    .Select(item => new { item.Name, item.LabelKey }).FirstAsync(ct);
+                var repeatedRole = RoleReference.Parse(repeated.Key);
+                // A "member of a department" step names no role (its code is *).
+                var role = repeatedRole.IsAnyRole
+                    ? new { Name = AnyMemberRoleName, LabelKey = (string?)QuoteApprovalChain.AnyMemberRoleLabelKey }
+                    : await db.Roles.AsNoTracking().Where(item => item.Code == repeatedRole.RoleCode)
+                        .Select(item => new { item.Name, item.LabelKey }).FirstAsync(ct);
                 var name = await SourceLabels.VietnameseAsync(db, role.LabelKey, role.Name, ct);
+                if (repeatedRole.IsAnyRole)
+                    name += " · " + repeatedRole.DepartmentCode;
                 throw new WorkflowConfigValidationException(
                     $"Vai trò {name} có bước \"mọi người đều phải duyệt\" nên không lặp lại ở bước khác: mỗi người chỉ duyệt một bước. Gộp các bước của vai trò này làm một.",
                     "QUOTE_WORKFLOW_EVERYONE_ROLE_REPEATED",
@@ -257,12 +279,16 @@ public class WorkflowConfigService(AppDbContext db, ILogger<WorkflowConfigServic
     private const string RoleMissing = "RoleMissing";
     private static readonly string[] QuoteApproverActions = ["view", "approve"];
 
-    private sealed record RoleIssue(string RoleCode, string? RoleLabelKey, string RoleName, string Issue);
+    private const string AnyMemberRoleName = "Thành viên";
+
+    private sealed record RoleIssue(string RoleCode, string? RoleLabelKey, string RoleName, string Issue,
+        string? DepartmentLabelKey = null);
 
     /// <summary>
     /// Why nobody can approve a quote step of each role, if so: the role is inactive, lacks
     /// the active quote view/approve grants (the grants the permission check reads), or has
-    /// no active member with a usable email.
+    /// no active member with a usable email. A step for any member of a department (*:CRM) has no
+    /// single role: it is blocked when no role held in the department has the grants.
     /// </summary>
     private async Task<Dictionary<string, RoleIssue>> QuoteRoleIssuesAsync(IReadOnlyCollection<string> roleCodes,
         CancellationToken ct)
@@ -271,9 +297,10 @@ public class WorkflowConfigService(AppDbContext db, ILogger<WorkflowConfigServic
         var codes = references.Select(r => r.Reference.RoleCode).Distinct().ToList();
         var groupCodes = references.Select(r => r.Reference.DepartmentCode).OfType<string>().Distinct().ToList();
         var groups = await db.RoleGroups.AsNoTracking().Where(g => groupCodes.Contains(g.Code))
-            .ToDictionaryAsync(g => g.Code, g => g.Id, StringComparer.OrdinalIgnoreCase, ct);
+            .ToDictionaryAsync(g => g.Code, g => (g.Id, g.LabelKey, g.IsActive), StringComparer.OrdinalIgnoreCase, ct);
+        var anyRole = references.Any(r => r.Reference.IsAnyRole);
         var roles = await db.Roles.AsNoTracking()
-            .Where(role => codes.Contains(role.Code))
+            .Where(role => anyRole || codes.Contains(role.Code))
             .Select(role => new { role.Id, role.Code, role.Name, role.LabelKey, role.IsActive })
             .ToListAsync(ct);
         var roleIds = roles.Select(role => role.Id).ToList();
@@ -286,21 +313,43 @@ public class WorkflowConfigService(AppDbContext db, ILogger<WorkflowConfigServic
             .Where(user => user.IsActive && user.RoleEntityId != null && roleIds.Contains(user.RoleEntityId.Value))
             .Select(user => new { RoleId = user.RoleEntityId!.Value, user.DepartmentRoleGroupId, user.Email }).ToListAsync(ct);
         var issues = new Dictionary<string, RoleIssue>(StringComparer.OrdinalIgnoreCase);
+        // How many of the view and approve grants a role holds in a department (or everywhere).
+        int Held(int roleId, int? groupId) => grants.Where(grant => grant.RoleId == roleId &&
+                (grant.RoleGroupId == null || grant.RoleGroupId == groupId))
+            .Select(grant => grant.Action).Distinct().Count();
+        // Members of the department in an active role: with no one there, or none whose role
+        // can view and approve quotes, or none with a usable email, nobody decides the step.
+        string? AnyMemberIssue(int groupId)
+        {
+            var members = users.Where(user => user.DepartmentRoleGroupId == groupId &&
+                roles.Any(role => role.Id == user.RoleId && role.IsActive)).ToList();
+            var approvers = members.Where(user => Held(user.RoleId, groupId) == QuoteApproverActions.Length).ToList();
+            return members.Count == 0 ? NoEligibleUser
+                : approvers.Count == 0 ? RoleCannotApprove
+                : !approvers.Any(user => ContactValidation.IsValidEmail(user.Email)) ? NoEligibleUser
+                : null;
+        }
         foreach (var (text, reference) in references)
         {
+            int? groupId = reference.DepartmentCode is { } department && groups.TryGetValue(department, out var found) &&
+                (found.IsActive || !reference.IsAnyRole) ? found.Id : null;
+            if (reference.IsAnyRole)
+            {
+                var anyIssue = groupId is null ? RoleMissing : AnyMemberIssue(groupId.Value);
+                if (anyIssue is not null)
+                    issues[text] = new RoleIssue(text, QuoteApprovalChain.AnyMemberRoleLabelKey, AnyMemberRoleName, anyIssue,
+                        groupId is null ? null : groups[reference.DepartmentCode!].LabelKey);
+                continue;
+            }
             var role = roles.FirstOrDefault(item => string.Equals(item.Code, reference.RoleCode, StringComparison.OrdinalIgnoreCase));
-            int? groupId = reference.DepartmentCode is { } department && groups.TryGetValue(department, out var id) ? id : null;
             if (role is null || reference.DepartmentCode is not null && groupId is null)
             {
                 // A role (or department) deleted since the step was saved: nobody can hold it.
                 issues[text] = new RoleIssue(text, null, text, RoleMissing);
                 continue;
             }
-            var held = grants.Where(grant => grant.RoleId == role.Id &&
-                    (grant.RoleGroupId == null || grant.RoleGroupId == groupId))
-                .Select(grant => grant.Action).Distinct().Count();
             var issue = !role.IsActive ? RoleInactive
-                : held < QuoteApproverActions.Length ? RoleCannotApprove
+                : Held(role.Id, groupId) < QuoteApproverActions.Length ? RoleCannotApprove
                 : !users.Any(user => user.RoleId == role.Id && (groupId == null || user.DepartmentRoleGroupId == groupId) &&
                     ContactValidation.IsValidEmail(user.Email)) ? NoEligibleUser
                 : null;

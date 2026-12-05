@@ -619,7 +619,7 @@ public class QuoteService(
                 rowVersion: req.RowVersion,
                 beforeSave: q =>
                 {
-                    EnsureCurrentApprover(q, caller, "duyệt");
+                    EnsureCurrentApprover(q, caller);
                     var now = DateTime.UtcNow;
                     steps[index] = steps[index] with { DecidedAt = now };
                     steps[index + 1] = next with { StartedAt = now };
@@ -641,7 +641,7 @@ public class QuoteService(
             rowVersion: req.RowVersion,
             beforeSave: q =>
             {
-                EnsureCurrentApprover(q, caller, "duyệt");
+                EnsureCurrentApprover(q, caller);
                 if (steps.Count > 0)
                 {
                     steps[index] = steps[index] with { DecidedAt = DateTime.UtcNow };
@@ -653,28 +653,59 @@ public class QuoteService(
             ct: ct);
     }
 
-    /// <summary>Any step's approver can send the quote back to Sales; the chain ends there.</summary>
+    /// <summary>
+    /// Any step's approver can send the quote back to Sales with a reason; the chain ends there and
+    /// the person who sent it for approval is told in the app.
+    /// </summary>
     public async Task<QuoteResponse?> RejectInternalAsync(int id, QuoteWorkflowRequest req, int caller, bool canApprove, CancellationToken ct = default)
     {
         if (await CurrentApprovalAsync(id, caller, ct) is null) return null;
+        var reason = req.Note?.Trim();
+        if (string.IsNullOrEmpty(reason))
+            throw new QuoteOperationException("Cần nhập lý do khi trả lại báo giá. Ví dụ: Thiếu điều khoản thanh toán.",
+                "QUOTE_RETURN_REASON_REQUIRED", new Dictionary<string, object>());
         await QuoteApprovalChain.ClearApproversAsync(db, id, ct);
         // Rejecting clears SubmittedByUserId/ApprovalApproverUserId in beforeSave,
         // so the outcome email has to be queued while those fields still exist.
-        await approvalEmails.QueueDecisionAsync(id, caller, approved: false, req.Note, ct);
-        return await TransitionAsync(id, caller, canSeeAll: true,
+        await approvalEmails.QueueDecisionAsync(id, caller, approved: false, reason, ct);
+        int? submitterId = null;
+        var returned = await TransitionAsync(id, caller, canSeeAll: true,
             allowedFrom: [QuoteStatus.PendingApproval],
             to: QuoteStatus.Draft,
             action: QuoteWorkflowAction.RejectInternal,
             permitted: canApprove,
-            note: req.Note,
+            note: reason,
             rowVersion: req.RowVersion,
             beforeSave: q =>
             {
-                EnsureCurrentApprover(q, caller, "từ chối");
+                EnsureCurrentApprover(q, caller);
+                submitterId = q.SubmittedByUserId;
                 q.SubmittedAt = null;
                 q.SubmittedByUserId = null;
                 ClearApprovalChain(q);
             }, ct);
+        // After the save, like the other status notices: a failed notice never undoes the return.
+        if (returned is not null && submitterId is int sender)
+        {
+            try
+            {
+                var approverName = await db.Users.AsNoTracking().Where(user => user.Id == caller)
+                    .Select(user => user.FullName ?? user.Email).FirstOrDefaultAsync(ct);
+                await notifications.NotifyFromTemplateAsync(sender, "quote.returned",
+                    new Dictionary<string, string>
+                    {
+                        ["quoteCode"] = returned.Code,
+                        ["approverName"] = approverName ?? "",
+                        ["reason"] = reason,
+                    },
+                    "Quote", id, $"/admin/quotes/{id}");
+            }
+            catch (Exception ex)
+            {
+                logger.LogWarning(ex, "Quote {QuoteId} return notice failed.", id);
+            }
+        }
+        return returned;
     }
 
     /// <summary>
@@ -768,10 +799,13 @@ public class QuoteService(
         return (steps, index);
     }
 
-    private static void EnsureCurrentApprover(Quote quote, int caller, string verb)
+    private static void EnsureCurrentApprover(Quote quote, int caller)
     {
-        if (!ApprovalDecisionRules.QuoteApproverMayDecide(quote.ApprovalApproverUserId, quote.SubmittedByUserId, caller))
-            throw new QuoteOperationException($"Chỉ người được chọn cho bước hiện tại, khác người gửi duyệt, mới được {verb} báo giá.");
+        if (!ApprovalDecisionRules.QuoteApproverMayDecide(quote.ApprovalApproverUserId, quote.SubmittedByUserId,
+                quote.OwnerUserId, caller))
+            throw new QuoteOperationException(
+                "Người gửi duyệt và người phụ trách báo giá không tự duyệt, từ chối hay trả lại báo giá của mình. Nhờ người duyệt khác được chọn, hoặc Kinh doanh rút lại để chọn người khác.",
+                "QUOTE_APPROVAL_AUTHOR", new Dictionary<string, object>());
     }
 
     private static void ClearApprovalChain(Quote quote)
