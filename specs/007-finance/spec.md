@@ -27,6 +27,84 @@ Theo dõi phải thu (hợp đồng đầu ra), phải trả (hợp đồng đ�
 | Dòng tiền, lãi lỗ theo dự án, so chi phí thực tế với dự toán | Target | |
 | Tạm ứng và trả trước | Open decision | Kế toán (chị K) và Ban giám đốc chốt (FR-016) |
 
+## Sơ đồ luồng
+
+Các sơ đồ dưới đây vẽ luồng đã giao, lấy từ User Story 2 đến 4 và FR-003, FR-006, FR-011. Khi hành vi đổi, sửa sơ đồ cùng PR.
+
+### Hai chiều tiền: phải thu và phải trả
+
+```mermaid
+flowchart LR
+  A["Sổ hợp đồng: một bản ghi cho mỗi hợp đồng"] --> B["Hợp đồng đầu ra, Upstream, với khách hàng"]
+  A --> C["Hợp đồng đầu vào, Downstream, với nhà cung cấp hoặc thầu phụ"]
+  B --> D["Theo dõi phải thu"]
+  C --> E["Theo dõi phải trả"]
+  C --> F["Đề nghị thanh toán đầu vào"]
+```
+
+Hai chiều không gộp. Màn hình Tài chính lọc và theo dõi, không tạo bản hợp đồng thứ hai.
+
+### Đề nghị thanh toán đầu vào
+
+```mermaid
+stateDiagram-v2
+  [*] --> Nhap
+  Nhap --> DangKiemTra: Kế toán phụ trách kiểm tra, cần ít nhất một chứng từ
+  DangKiemTra --> SanSang
+  SanSang --> DaPheDuyet: Người duyệt khác người lập, sửa, gửi và kiểm tra
+  SanSang --> DaTuChoi
+  DaPheDuyet --> DaThanhToan
+  DaPheDuyet --> DaHuy: Ban giám đốc huỷ, kèm lý do
+  DaThanhToan --> [*]
+
+  state "Nháp" as Nhap
+  state "Đang kiểm tra" as DangKiemTra
+  state "Sẵn sàng phê duyệt" as SanSang
+  state "Đã phê duyệt" as DaPheDuyet
+  state "Đã từ chối" as DaTuChoi
+  state "Đã thanh toán" as DaThanhToan
+  state "Đã hủy" as DaHuy
+```
+
+Thứ tự các trạng thái theo danh sách ở FR-003; spec chỉ ghi rõ điều kiện Nháp sang Đang kiểm tra, quy tắc duyệt độc lập và quyền huỷ của Ban giám đốc. QS đã gắn bị thay thế thì kiểm tra, duyệt và chi dừng lại. Hệ thống tạo revision của cùng đề nghị kèm lý do, giữ số hóa đơn và tài liệu, rồi duyệt lại. Đề nghị Đã gửi, Đã duyệt hoặc bị từ chối đều revision được.
+
+### Phát sinh (VO) từ công trường
+
+```mermaid
+flowchart TD
+  A["CHT hoặc QS lập VO"] --> B["Chờ Phòng CM kiểm tra"]
+  B --> C["Đã kiểm tra: so giá trị trước VAT với hạn mức B"]
+  C --> D{"Vượt hạn mức B? B chưa nhập thì coi là vượt"}
+  D -->|"Không"| E["PM của dự án duyệt"]
+  D -->|"Có"| F["Ban giám đốc duyệt"]
+  E --> G{"Kết quả"}
+  F --> G
+  G -->|"Trả lại kèm lý do"| A
+  G -->|"Duyệt"| H["Đã duyệt: tạo phiên bản BOQ mới, BOQ cũ cộng phát sinh"]
+  H --> I{"VO đổi giá với CĐT?"}
+  I -->|"Có"| J["Tạo phụ lục hợp đồng Đã gửi duyệt, chỉ cộng vào giá trị hiện tại khi được duyệt"]
+  I -->|"Không, VO nội bộ"| K["Không có phụ lục"]
+```
+
+Người lập, người kiểm tra và PM của dự án khác không duyệt VO. Người lập VO không duyệt phụ lục.
+
+### Kỳ kế toán
+
+```mermaid
+stateDiagram-v2
+  [*] --> DangMo
+  DangMo --> DangDong
+  DangDong --> DaDong
+  DaDong --> BuTru: Sửa số đã khóa chỉ qua bút toán điều chỉnh hoặc đảo
+
+  state "Đang mở" as DangMo
+  state "Đang đóng" as DangDong
+  state "Đã đóng" as DaDong
+  state "Bút toán điều chỉnh: người lập, người gửi, kế toán phụ trách không tự duyệt" as BuTru
+```
+
+Đóng kỳ chưa khóa số liệu hợp đồng, đợt thanh toán và đề nghị thuộc kỳ đó (khoảng trống của FR-011).
+
 ## User Scenarios & Testing
 
 ### User Story 1 - Theo dõi phải thu và phải trả (Priority: P1)

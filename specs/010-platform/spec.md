@@ -35,6 +35,80 @@ Xác thực và phiên, vai trò và phân quyền, nhóm phòng ban, luồng du
 | Tìm kiếm toàn hệ thống, bộ lọc lưu sẵn, mẫu theo dự án | Target | |
 | Phạm vi quy ước mã dự án, ủy quyền phát hành điện tử, thời hạn lưu | Open decision | Q-05, mục 18 của quyết định mở |
 
+## Sơ đồ luồng
+
+Các sơ đồ dưới đây vẽ luồng đã giao, lấy từ User Story 1 đến 6. Khi hành vi đổi, sửa sơ đồ cùng PR.
+
+### Máy chủ kiểm tra mọi yêu cầu
+
+```mermaid
+flowchart TD
+  A["Yêu cầu API"] --> B{"Đã đăng nhập, phiên còn hạn?"}
+  B -->|"Không"| X["Từ chối"]
+  B -->|"Có"| C{"Vai trò có quyền?"}
+  C -->|"Không"| X
+  C -->|"Có"| D{"Là thành viên dự án hoặc trong phạm vi bản ghi?"}
+  D -->|"Không"| X
+  D -->|"Có"| E{"Đúng trạng thái, và không phải người lập khi cần kiểm soát chéo?"}
+  E -->|"Không"| X
+  E -->|"Có"| F["Thực hiện thao tác"]
+```
+
+Giao diện ẩn nút không thay các kiểm tra này. Quyền xem toàn bộ không có nghĩa được sửa toàn bộ.
+
+### Đăng nhập và quên mật khẩu
+
+```mermaid
+flowchart LR
+  A["Quản trị viên tạo tài khoản"] --> B["Đăng nhập bằng số điện thoại hoặc email"]
+  B -->|"10 lần sai từ cùng mạng"| C["Khóa tài khoản từ mạng đó tối đa 15 phút"]
+  B -->|"Đúng"| D["Mã truy cập 7 ngày, mã làm mới 30 ngày"]
+  B -->|"Quên mật khẩu"| E["OTP qua email: sai tối đa 5 lần, xin tối đa 5 mã mỗi giờ"]
+  E --> F["Đặt lại mật khẩu: phiên cũ không gia hạn được"]
+```
+
+### Luồng duyệt cấu hình được
+
+```mermaid
+flowchart TD
+  A["ADMIN cấu hình luồng cho một nghiệp vụ: tối đa 3 bước, một luồng mỗi nghiệp vụ"] --> B["Người gửi chọn người duyệt cho từng bước"]
+  B --> C["Hồ sơ giữ chuỗi duyệt lúc gửi"]
+  C --> D["Bước 1"]
+  D -->|"Trả lại"| E["Về người lập"]
+  D --> F["Bước 2"]
+  F -->|"Trả lại"| E
+  F --> G["Bước 3"]
+  G -->|"Trả lại"| E
+  G --> H["Duyệt xong"]
+  A -.->|"Sửa luồng chỉ áp dụng cho lần gửi sau"| B
+```
+
+Bước của `DEPT_HEAD` chọn kèm phòng và chỉ trưởng phòng đó duyệt. Luồng Gói thầu mỗi bước chỉ một người duyệt.
+
+### Email có xem trước
+
+```mermaid
+flowchart LR
+  A["Gửi duyệt"] --> B["Hộp xem trước: To, CC, tiêu đề, nội dung thật"]
+  B -->|"Đổi hồ sơ, mẫu hoặc người nhận"| B
+  B --> C["Xác nhận: email xếp hàng, giữ nguyên nội dung đã xác nhận"]
+  C --> D["Gửi SMTP"]
+  D --> E["Trạng thái hiện ở màn hình theo dõi, không tự gửi lại"]
+```
+
+### Xóa vĩnh viễn aggregate
+
+```mermaid
+flowchart TD
+  A["GET deletion-impact: phân loại Xóa, Gỡ liên kết hoặc Chặn"] --> B{"Còn mục Chặn hoặc còn dọn tệp chờ?"}
+  B -->|"Còn"| C["Server từ chối"]
+  B -->|"Không"| D["DELETE kèm mã gõ đúng và token kế hoạch"]
+  D --> E{"Kế hoạch tính lại trong giao dịch có đổi?"}
+  E -->|"Đổi, hoặc mã sai"| F["409 Conflict, trạng thái không đổi"]
+  E -->|"Không đổi"| G["Một giao dịch: xóa bản ghi sở hữu, gỡ liên kết bản ghi độc lập"]
+  G --> H["Nhật ký thao tác vẫn giữ"]
+```
+
 ## User Scenarios & Testing
 
 ### User Story 1 - Đăng nhập an toàn và phiên (Priority: P1)

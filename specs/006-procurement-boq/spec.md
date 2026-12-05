@@ -31,6 +31,97 @@ Nhà cung cấp và thầu phụ, BOQ dự án (dự thầu, hợp đồng), gi�
 | Ngưỡng BOQ 85/95/trên 100% trên yêu cầu vật tư | Partial | Chặn vượt hạn mức đã giao; mức Vàng, Cam hiện ở yêu cầu BCH, chưa ở MR của Cung ứng |
 | Duyệt hợp đồng mua vào theo hạn mức (N-06) | Target | |
 
+## Sơ đồ luồng
+
+Các sơ đồ dưới đây vẽ luồng đã giao, lấy từ User Story 1 đến 6 và FR-001 đến FR-012. Khi hành vi đổi, sửa sơ đồ cùng PR.
+
+### Từ giá đầu vào đến hạn mức vật tư
+
+```mermaid
+flowchart LR
+  A["Giá đầu vào Đã duyệt: BOQ dự thầu hoặc báo giá nhà cung cấp"] --> B["Nguồn giá cho báo giá đầu ra"]
+  B --> C["Trúng thầu, ký hợp đồng đầu ra"]
+  C --> D["BOQ dự thầu chuyển thành BOQ hợp đồng, một lần mỗi dự án"]
+  D --> E["BOQ hợp đồng: hạn mức cho MR, RFQ và kho"]
+```
+
+BOQ hợp đồng khác BOQ dự thầu thì Cung ứng hoặc QS upload phiên bản mới. Chỉ BOQ hợp đồng đã duyệt hiện hành ràng buộc MR, RFQ và kho.
+
+### Giá đầu vào của báo giá
+
+```mermaid
+flowchart TD
+  A["Cung ứng upload BOQ dự thầu hoặc nhập báo giá nhà cung cấp"] --> B["Kiểm tra file: chưa lưu gì, báo lỗi theo sheet và ô"]
+  B --> C["Xác nhận: phiên bản Nháp R1, R2"]
+  C --> D{"Đủ đơn giá?"}
+  D -->|"Thiếu"| C
+  D -->|"Đủ"| E["Gửi duyệt"]
+  E --> F["Trưởng nhóm duyệt, người upload và người gửi không tự duyệt"]
+  F -->|"Từ chối kèm lý do"| C
+  F -->|"Duyệt"| G["Đã duyệt: nguồn dòng cho báo giá BOQ, chưa là hạn mức vật tư"]
+```
+
+### BOQ hợp đồng đã sửa: phiên bản và duyệt
+
+```mermaid
+flowchart LR
+  A["Upload file: Nháp, gắn hợp đồng đã ký"] --> B["Gửi duyệt"]
+  B --> C["PM của dự án hoặc Ban giám đốc duyệt, người lập và người gửi không duyệt"]
+  C -->|"Duyệt"| D["BOQ hợp đồng hiện hành"]
+  C -->|"Từ chối"| A
+```
+
+Không sửa dòng BOQ trực tiếp trên web. Sửa file rồi upload phiên bản mới.
+
+### RFQ, so sánh giá và trao thầu
+
+```mermaid
+flowchart TD
+  A["Cung ứng tạo RFQ từ dòng BOQ đã duyệt"] --> B["Mời nhà cung cấp đang hoạt động"]
+  B --> C["Nhà cung cấp báo giá qua cổng, đường dẫn có hạn"]
+  C --> D["So sánh giá: dòng thiếu giá khác giá 0"]
+  D --> E["Ban giám đốc trao thầu: chọn bên điểm thấp hơn cần lý do"]
+  E --> F{"Phân bổ khớp nhu cầu?"}
+  F -->|"Thiếu hoặc vượt"| G["Server chặn"]
+  G --> E
+  F -->|"Khớp"| H["Mỗi nhà cung cấp được chọn có một hợp đồng đầu vào Nháp, dòng và giá trị bị khóa"]
+```
+
+Dự án chưa có BOQ đã duyệt thì không tạo được RFQ. Vật tư cần tham chiếu yêu cầu vật tư đã duyệt, thầu phụ thì không.
+
+### Yêu cầu vật tư và hạn mức A
+
+```mermaid
+flowchart TD
+  A["Lập MR: PM, Cung ứng, Trưởng bộ phận Cung ứng, hoặc tạo từ đề xuất BCH đã được Phòng CM duyệt"] --> B{"Khối lượng vượt hạn mức BOQ còn lại?"}
+  B -->|"Có"| C["Server từ chối khi lưu"]
+  B -->|"Không"| D["Trình duyệt: hạn mức A ghi vào yêu cầu lúc trình"]
+  D --> E{"Giá trị vượt hạn mức A?"}
+  E -->|"Không, hoặc A để trống"| F["PM của dự án duyệt"]
+  E -->|"Vượt"| G["Chỉ Ban giám đốc duyệt"]
+  F --> H["Đã duyệt"]
+  G --> H
+  H --> I["Đáp ứng một phần hoặc Đã đáp ứng"]
+  D --> J["Từ chối hoặc Đã huỷ, cần lý do"]
+```
+
+Người yêu cầu, Cung ứng và Admin không duyệt MR.
+
+### Phiếu kho và cảnh báo vật tư
+
+```mermaid
+stateDiagram-v2
+  [*] --> Nhap
+  Nhap --> DaGhiSo: Ghi sổ, cập nhật tồn kho, khóa phiếu
+  DaGhiSo --> DaDao: Đảo kèm lý do, không làm tồn kho âm
+
+  state "Nháp" as Nhap
+  state "Đã ghi sổ" as DaGhiSo
+  state "Đã đảo" as DaDao
+```
+
+Tổng xuất đã ghi sổ vượt hạn mức BOQ tạo cảnh báo Xuất vượt BOQ. Nhập chưa đủ cho yêu cầu đã duyệt tạo cảnh báo Thiếu vật tư. Cảnh báo tự đóng và tự mở lại theo dữ liệu nguồn.
+
 ## User Scenarios & Testing
 
 ### User Story 1 - Giá đầu vào cho báo giá (Priority: P1)

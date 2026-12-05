@@ -33,6 +33,55 @@ Cấu trúc chung: một Khách hàng có nhiều Dự án, một Dự án có n
 | Tab Chờ tôi duyệt cho biên bản nghiệm thu, nhật ký, giấy phép, đề nghị thanh toán, hoàn công, bản vẽ thi công | Target | |
 | Gantt kéo thả, trình dựng luồng duyệt | Target | Cần ước lượng riêng |
 
+## Sơ đồ luồng
+
+Các sơ đồ dưới đây vẽ luồng đã giao, lấy từ FR-003, FR-009, FR-010 và User Story 7. Khi hành vi đổi, sửa sơ đồ cùng PR.
+
+### Trạng thái Dự án
+
+```mermaid
+stateDiagram-v2
+  [*] --> Planning: Tạo Dự án
+  Planning --> Active
+  Planning --> Cancelled
+  Active --> OnHold: Tạm dừng
+  OnHold --> Active
+  Active --> Completed
+  Active --> Cancelled
+  OnHold --> Cancelled
+  Completed --> Active: Mở lại, cần lý do
+  Cancelled --> [*]: Không mở lại
+```
+
+### Công việc và xác nhận độc lập
+
+```mermaid
+flowchart LR
+  A["Chưa bắt đầu"] -->|"Bắt đầu, tiền nhiệm đã xong"| B["Đang thực hiện"]
+  B -->|"Người thực hiện báo xong"| C["Chờ xác nhận"]
+  C -->|"Người xác nhận chọn Xác nhận"| D["Đã xác nhận KPI"]
+  C -->|"Trả về kèm lý do"| B
+  D --> E["Tính KPI, không mở lại"]
+```
+
+Công việc còn có trạng thái Đã hủy. Người xác nhận mặc định là trưởng phòng và phải khác người thực hiện. Việc nội bộ tự giao cho chính mình thì hoàn thành là xong.
+
+### Tiến độ tổng dự án theo phiên bản
+
+```mermaid
+flowchart TD
+  A["PM lập bản nháp: nhập tay, MS Project XML hoặc Excel"] --> B["Gửi duyệt: xem trước email từng người nhận"]
+  B --> C{"Dự án đã có hợp đồng đầu ra ngoài Bản nháp và Đã huỷ?"}
+  C -->|"Chưa"| D["Trưởng bộ phận Kinh doanh duyệt"]
+  C -->|"Rồi"| E["PM của dự án duyệt"]
+  D --> F{"Kết quả"}
+  E --> F
+  F -->|"Trả lại kèm lý do"| A
+  F -->|"Duyệt"| G["Phát hành phiên bản mới"]
+  G --> H["Thông báo người thực hiện bị ảnh hưởng"]
+  G --> I["Bản phát hành trước hết hiệu lực"]
+```
+
 ## User Scenarios & Testing
 
 ### User Story 1 - Tạo và quản lý Dự án dùng chung (Priority: P1)

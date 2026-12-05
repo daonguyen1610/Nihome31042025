@@ -31,6 +31,119 @@
 | Tiến độ tổng dự án: phiên bản, duyệt, nhập MS Project XML và Excel | Implemented | Mô tả ở `001-projects` |
 | Mẫu checklist theo loại hợp đồng | Open decision | Xem `004-permits` FR-012, FR-013 |
 
+## Sơ đồ luồng
+
+Các sơ đồ dưới đây vẽ luồng đã giao, lấy từ User Story 1 đến 5 và FR-003 đến FR-026. Khi hành vi đổi, sửa sơ đồ cùng PR.
+
+### Đường bán hàng tổng thể
+
+```mermaid
+flowchart LR
+  L["Lead"] -->|"Chuyển thành Cơ hội"| O1["Cơ hội: Tiếp cận"]
+  O1 --> O2["Khảo sát"]
+  O2 --> G{"Cổng 1 đã qua?"}
+  G -->|"Chưa"| P["Phiếu đánh giá PH-01"]
+  P --> G
+  G -->|"Rồi"| O3["Báo giá hoặc Đấu thầu"]
+  O3 --> O4["Thương thảo"]
+  O4 --> C["Hợp đồng đầu ra Đã ký"]
+  C --> W["Cơ hội Won"]
+  O1 -.->|"Thua, cần lý do và ghi chú"| LOST["Cơ hội Thua"]
+  O2 -.-> LOST
+  O3 -.-> LOST
+  O4 -.-> LOST
+```
+
+Cơ hội chỉ đi lần lượt, không nhảy cóc và không lùi. Cơ hội từ Báo giá trở đi coi như đã qua Cổng 1.
+
+### Cổng 1: đánh giá cơ hội
+
+```mermaid
+flowchart TD
+  A["Người phụ trách lập phiếu PH-01"] --> B{"Đủ khảo sát và lý do cho rủi ro Cao?"}
+  B -->|"Thiếu"| B1["Liệt kê mục thiếu, nút Bổ sung"]
+  B1 --> A
+  B -->|"Đủ"| C["Gửi duyệt"]
+  C --> D["Bước 1: Trưởng bộ phận Kinh doanh kiểm tra"]
+  D -->|"Trả lại kèm lý do"| A
+  D --> E["Bước 2: Ban Giám đốc quyết định"]
+  E -->|"Duyệt"| F["Qua Cổng 1: mở Tạo báo giá, chuyển Báo giá/Đấu thầu, tạo hợp đồng"]
+  E -->|"Dừng, cần lý do thua"| G["Cơ hội Thua"]
+```
+
+Người duyệt mặc định là Open decision. Người gửi và người phụ trách Cơ hội không được duyệt.
+
+### Vòng đời Báo giá
+
+```mermaid
+stateDiagram-v2
+  [*] --> Nhap: Tạo báo giá
+  Nhap --> ChoDuyet: Gửi duyệt nội bộ
+  ChoDuyet --> Nhap: Trả lại
+  ChoDuyet --> DaDuyet: Người duyệt khác người lập
+  DaDuyet --> Nhap: Sửa giá sau duyệt
+  DaDuyet --> DaGui: Gửi khách, cần rà soát Tài chính đúng phiên bản
+  DaGui --> KhachDuyet: Khách duyệt
+  DaGui --> TuChoi
+  DaGui --> HetHan
+  KhachDuyet --> [*]
+
+  state "Nháp" as Nhap
+  state "Chờ duyệt nội bộ" as ChoDuyet
+  state "Đã duyệt" as DaDuyet
+  state "Đã gửi khách" as DaGui
+  state "Khách đã duyệt" as KhachDuyet
+  state "Từ chối" as TuChoi
+  state "Hết hạn" as HetHan
+```
+
+Báo giá còn có trạng thái Đã huỷ. Thứ tự trạng thái theo FR-006; các cạnh sau Đã gửi khách (Khách đã duyệt, Từ chối, Hết hạn) là các trạng thái spec liệt kê, không phải bảng chuyển trạng thái đã kiểm chứng.
+
+### Đấu thầu: sáu bước
+
+```mermaid
+flowchart LR
+  S1["1. Nhận thông tin"] --> S2["2. Lập kế hoạch đấu thầu"]
+  S2 --> S3["3. Triển khai lập hồ sơ thầu"]
+  S3 --> S4["4. Đánh giá hồ sơ thầu"]
+  S4 --> S5["5. Nộp thầu"]
+  S5 --> S6["6. Kết quả đấu thầu"]
+  S6 -->|"Trúng"| W["Tạo cơ hội: về Thương thảo"]
+  S6 -->|"Trượt"| X["Trượt"]
+```
+
+Bốn bước đầu cần duyệt chuyển bước, và người duyệt khác người gửi cùng người phụ trách gói thầu. Nộp thầu cần đủ sáu điều kiện: nhóm kế hoạch hoàn thành, checklist bắt buộc, dự toán duyệt, Dự án cùng Tài chính rà soát hồ sơ thầu, quyền nộp, duyệt tới bước Nộp thầu. Sau khi nộp, hệ thống lưu bản chụp không sửa được.
+
+### Vòng đời Hợp đồng bán ra
+
+```mermaid
+stateDiagram-v2
+  [*] --> BanNhap
+  BanNhap --> XemXet: Gửi xem xét
+  XemXet --> BanNhap: Một người trả lại, kèm lý do
+  XemXet --> DaDuyet: Pháp chế, Kế toán, Trưởng bộ phận Kinh doanh, Ban Giám đốc đều duyệt
+  DaDuyet --> DaKy: Có bản scan hợp đồng đã ký
+  DaKy --> ThucHien: Hợp đồng thiết kế, thi công, D&B cần xong kích hoạt pháp lý
+  ThucHien --> TamDung
+  TamDung --> ThucHien
+  ThucHien --> QuyetToan: Có HD-04 và giá trị được Ban Giám đốc duyệt
+  QuyetToan --> ThanhLy: Mọi đợt thanh toán đã thanh toán
+  ThanhLy --> [*]
+
+  state "Bản nháp" as BanNhap
+  state "Đang xem xét" as XemXet
+  state "Đã duyệt" as DaDuyet
+  state "Đã ký" as DaKy
+  state "Đang thực hiện" as ThucHien
+  state "Tạm dừng" as TamDung
+  state "Đã quyết toán" as QuyetToan
+  state "Đã thanh lý" as ThanhLy
+```
+
+Khi đánh dấu Đã ký, Cơ hội sang Won, báo giá sang Khách đã duyệt và Khách hàng sang Signed, trong cùng lần lưu (FR-026). Cơ hội đã Thua giữ nguyên Thua. Hợp đồng còn có trạng thái Đã huỷ. Cạnh Đang thực hiện với Tạm dừng lấy từ danh sách trạng thái ở FR-015.
+
+Bước 1 của xem xét có hai người: Pháp chế duyệt trước, rồi Kế toán, cả hai phải duyệt. Hợp đồng mua vào ký được từ Bản nháp (FR-024 là Target).
+
 ## User Scenarios & Testing
 
 ### User Story 1 - Từ Lead đến Cơ hội và Dự án (Priority: P1)

@@ -27,6 +27,50 @@ Báo cáo dự án (xem và xuất XLSX hoặc PDF), tỷ lệ trúng thầu (m�
 | Nguồn cho 4 chỉ số KPI còn thiếu | Open decision | Q-17 |
 | Tỷ lệ 70/30, mục tiêu từng chỉ số | Open decision | PRD v2 mục 6: 70/30 là đề xuất, Ban giám đốc chốt. Mặc định 70, cấu hình được; mục tiêu để trống cho NICON nhập |
 
+## Sơ đồ luồng
+
+Các sơ đồ dưới đây vẽ luồng đã giao, lấy từ User Story 2 đến 4. Khi hành vi đổi, sửa sơ đồ cùng PR.
+
+### Từ bản ghi nguồn đến khóa kỳ KPI
+
+```mermaid
+flowchart TD
+  A["Bản ghi nguồn: công việc Đã xác nhận KPI, hồ sơ nguồn đã duyệt"] --> B["Tính phần định lượng, mặc định 70%: điểm từ 0 đến 120"]
+  B --> C["Trưởng bộ phận cùng phòng hoặc BGĐ chấm 5 tiêu chí, mặc định 30%"]
+  C --> D{"Điều kiện khóa kỳ"}
+  D -->|"Thiếu đánh giá, không có số liệu định lượng, khiếu nại còn mở, loại trừ chưa duyệt, thiếu mục tiêu hoặc dữ liệu nguồn lỗi"| E["Server từ chối khóa"]
+  E --> B
+  D -->|"Đủ"| F["HCNS khóa kỳ: giữ nguyên kết quả, mục tiêu, tỷ lệ, tên chỉ số"]
+  F --> G["Không mở khóa lại"]
+```
+
+Chỉ số thiếu dữ liệu nguồn hoặc chưa có nguồn bị bỏ qua, trọng số chia cho chỉ số còn lại. Người được chấm không tự chấm KPI của mình.
+
+### Loại trừ bản ghi
+
+```mermaid
+flowchart TD
+  A["Nhân viên hoặc người liên quan đề nghị loại trừ: chỉ số, bản ghi, lý do trong danh mục, giải thích"] --> B{"Người duyệt"}
+  B -->|"Ban giám đốc: mọi bản ghi"| C["Duyệt hoặc từ chối, cần ghi chú và quyền duyệt loại trừ"]
+  B -->|"PM: chỉ bản ghi của dự án mình quản lý"| C
+  C -->|"Duyệt"| D["Duyệt và tính lại kỳ cùng thành công hoặc cùng không lưu"]
+  C -->|"Từ chối"| E["Bản ghi vẫn tính"]
+  D --> F["Bản ghi chuyển sang phần đã loại trừ của bằng chứng"]
+```
+
+Người đề nghị và người được chấm không tự duyệt.
+
+### Khiếu nại KPI tháng
+
+```mermaid
+flowchart LR
+  A["Nhân viên khiếu nại KPI tháng của mình"] --> B{"Trong hạn? Mặc định 2 ngày sau khi tháng kết thúc"}
+  B -->|"Quá hạn"| C["Server từ chối"]
+  B -->|"Trong hạn"| D["Người chấm và người khóa kỳ nhận thông báo"]
+  D --> E["Chỉ họ đóng khiếu nại kèm câu trả lời"]
+  E --> F["Cho phép khóa kỳ"]
+```
+
 ## User Scenarios & Testing
 
 ### User Story 1 - Báo cáo dự án cho người có quyền xem (Priority: P1)
