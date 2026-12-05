@@ -134,7 +134,7 @@ BASE_URL=http://localhost:5043 npx playwright test
 
 If Compose or the app cannot start, report E2E as blocked with the startup error; a mock-based run is no substitute. Check affected screens at mobile and tablet widths: spacing, readable states and navigation.
 
-Changes that cannot affect build or runtime (Markdown guides, specs, customer evidence, agent instructions) need no Docker, build, lint or test run. Review the diff, run `git diff --check`, check the `docs/` layout from the constitution, local links and anchors, and the integrity of any changed document, spreadsheet or PDF. A change that mixes code and docs gets normal checks for the code.
+Changes that cannot affect build or runtime (Markdown guides, specs, customer evidence, agent instructions) need no Docker, build, lint or test run. Review the diff, run `git diff --check`, check the `docs/` layout from the constitution, local links and anchors, and the integrity of any changed document, spreadsheet or PDF. A change that mixes code and docs gets normal checks for the code. CI skips a change whose files all sit under `docs/`, `specs/`, `.specify/`, `.claude/`, `graphify-out/` or are `*.md` (`paths-ignore` in `.github/workflows/ci.yml`); keep that list in step with this paragraph.
 
 ## Git
 
