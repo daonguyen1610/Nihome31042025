@@ -2,7 +2,14 @@ import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { RefreshCcw } from "lucide-react";
 import AdminLayout from "@/components/layout/AdminLayout";
-import { InlineWarning, PageEmpty, PageError, PageLoading } from "@/components/PageState";
+import {
+  InlineWarning,
+  PageEmpty,
+  PageError,
+  PageLoading,
+  PageNoMatches,
+} from "@/components/PageState";
+import { PageHeader, PageTabs } from "@/components/admin/ListLayout";
 import { ListPagination } from "@/components/admin/ListPagination";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -15,7 +22,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useI18n } from "@/lib/i18n";
 import { useUiError } from "@/hooks/useUiError";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
@@ -88,24 +94,28 @@ export default function DesignApprovals() {
   return (
     <AdminLayout>
       <div className="space-y-5">
-        <header className="flex flex-wrap items-start justify-between gap-3">
-          <div className="min-w-0">
-            <h1 className="text-2xl font-semibold">{t("designApprovals.title")}</h1>
-            <p className="text-sm text-muted-foreground">{t("designApprovals.subtitle")}</p>
-          </div>
-          <Button variant="outline" onClick={() => setRefreshKey((key) => key + 1)}>
-            <RefreshCcw className="mr-1 h-4 w-4" aria-hidden />
-            {t("common.refresh")}
-          </Button>
-        </header>
+        <PageHeader
+          title={t("designApprovals.title")}
+          description={t("designApprovals.subtitle")}
+          actions={
+            <Button
+              variant="outline"
+              aria-label={t("common.refresh")}
+              onClick={() => setRefreshKey((key) => key + 1)}
+            >
+              <RefreshCcw className="h-4 w-4" aria-hidden />
+            </Button>
+          }
+        />
 
         {summaryError && (
           <InlineWarning message={summaryError} onRetry={() => void loadSummary()} />
         )}
 
-        <Tabs
+        <PageTabs<Tab>
+          label={t("designApprovals.title")}
           value={tab}
-          onValueChange={(value) =>
+          onChange={(value) =>
             setSearchParams(
               (current) => {
                 const next = new URLSearchParams(current);
@@ -115,22 +125,22 @@ export default function DesignApprovals() {
               { replace: true },
             )
           }
-        >
-          <TabsList>
-            <TabsTrigger value="tasks">
-              {t("designApprovals.tab.tasks", { count: count(summary?.taskCount) })}
-            </TabsTrigger>
-            <TabsTrigger value="reviews">
-              {t("designApprovals.tab.reviews", { count: count(summary?.reviewCount) })}
-            </TabsTrigger>
-          </TabsList>
-          <TabsContent value="tasks" className="mt-4">
-            <TaskInbox dossiers={summary?.dossiers ?? []} refreshKey={refreshKey} />
-          </TabsContent>
-          <TabsContent value="reviews" className="mt-4">
-            <ReviewInbox dossiers={summary?.dossiers ?? []} refreshKey={refreshKey} />
-          </TabsContent>
-        </Tabs>
+          tabs={[
+            {
+              value: "tasks",
+              label: t("designApprovals.tab.tasks", { count: count(summary?.taskCount) }),
+            },
+            {
+              value: "reviews",
+              label: t("designApprovals.tab.reviews", { count: count(summary?.reviewCount) }),
+            },
+          ]}
+        />
+        {tab === "tasks" ? (
+          <TaskInbox dossiers={summary?.dossiers ?? []} refreshKey={refreshKey} />
+        ) : (
+          <ReviewInbox dossiers={summary?.dossiers ?? []} refreshKey={refreshKey} />
+        )}
       </div>
     </AdminLayout>
   );
@@ -163,49 +173,49 @@ function TaskInbox({ dossiers, refreshKey }: InboxProps) {
   const reset = () => update(EMPTY_BASE_FILTERS);
 
   return (
-    <div className="space-y-4">
-      <ApprovalFilters
-        idPrefix="approval-tasks"
-        searchPlaceholder={t("designApprovals.tasks.searchPlaceholder")}
-        filters={filters}
-        onChange={update}
-        dossiers={dossiers}
-        hasActiveFilters={filtered}
-        onReset={reset}
-      />
-      <InboxResults
-        list={list}
-        filtered={filtered}
-        emptyMessage={t("designApprovals.tasks.empty")}
-        page={page}
-        onPageChange={setPage}
-      >
-        {list.data?.items.map((task) => (
-          <InboxRow
-            key={task.taskId}
-            title={`${task.code} · ${task.name}`}
-            dossier={`${task.designProjectCode} · ${task.designProjectName}`}
-            details={[
-              [t("designApprovals.field.phase"), t(`designProjects.stage.${task.phaseCode}`)],
-              [t("designApprovals.field.assignee"), task.assigneeName ?? "—"],
-              [
-                t("designApprovals.field.submittedAt"),
-                task.submittedAt ? formatDateTime(task.submittedAt, lang) : "—",
-              ],
-              [t("designApprovals.field.plannedEnd"), formatDate(task.plannedEnd, lang)],
-            ]}
-            submittedAt={task.submittedAt}
-            action={
-              <Button asChild variant="outline" size="sm">
-                <Link to={`/admin/design-projects/${task.designProjectId}?tab=schedule`}>
-                  {t("designApprovals.action.approve")}
-                </Link>
-              </Button>
-            }
-          />
-        ))}
-      </InboxResults>
-    </div>
+    <ApprovalFilters
+      idPrefix="approval-tasks"
+      searchPlaceholder={t("designApprovals.tasks.searchPlaceholder")}
+      filters={filters}
+      onChange={update}
+      dossiers={dossiers}
+      hasActiveFilters={filtered}
+      onReset={reset}
+      footer={<InboxPagination list={list} page={page} onPageChange={setPage} />}
+      results={
+        <InboxResults
+          list={list}
+          filtered={filtered}
+          emptyMessage={t("designApprovals.tasks.empty")}
+          onReset={reset}
+        >
+          {list.data?.items.map((task) => (
+            <InboxRow
+              key={task.taskId}
+              title={`${task.code} · ${task.name}`}
+              dossier={`${task.designProjectCode} · ${task.designProjectName}`}
+              details={[
+                [t("designApprovals.field.phase"), t(`designProjects.stage.${task.phaseCode}`)],
+                [t("designApprovals.field.assignee"), task.assigneeName ?? "—"],
+                [
+                  t("designApprovals.field.submittedAt"),
+                  task.submittedAt ? formatDateTime(task.submittedAt, lang) : "—",
+                ],
+                [t("designApprovals.field.plannedEnd"), formatDate(task.plannedEnd, lang)],
+              ]}
+              submittedAt={task.submittedAt}
+              action={
+                <Button asChild variant="outline" size="sm">
+                  <Link to={`/admin/design-projects/${task.designProjectId}?tab=schedule`}>
+                    {t("designApprovals.action.approve")}
+                  </Link>
+                </Button>
+              }
+            />
+          ))}
+        </InboxResults>
+      }
+    />
   );
 }
 
@@ -236,143 +246,151 @@ function ReviewInbox({ dossiers, refreshKey }: InboxProps) {
   const reset = () => update(EMPTY_REVIEW_FILTERS);
 
   return (
-    <div className="space-y-4">
-      <ApprovalFilters
-        idPrefix="approval-reviews"
-        searchPlaceholder={t("designApprovals.reviews.searchPlaceholder")}
-        filters={filters}
-        onChange={update}
-        dossiers={dossiers}
-        hasActiveFilters={filtered}
-        onReset={reset}
-      >
-        <FieldScope>
-          <Label htmlFor="approval-reviews-stage">{t("designApprovals.filter.stage")}</Label>
-          <Select
-            value={filters.stage ?? "__all__"}
-            onValueChange={(value) =>
-              update({ stage: value === "__all__" ? null : (value as DesignReviewStage) })
-            }
-          >
-            <SelectTrigger id="approval-reviews-stage" className="mt-1 h-9">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="__all__">{t("designApprovals.filter.allStages")}</SelectItem>
-              {REVIEW_STAGES.map((stage) => (
-                <SelectItem key={stage} value={stage}>
-                  {t(`designProjects.stage.${stage}`)}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </FieldScope>
-        <FieldScope>
-          <Label htmlFor="approval-reviews-comment">{t("designApprovals.filter.comment")}</Label>
-          <Select
-            value={filters.comment}
-            onValueChange={(value) => update({ comment: value as CommentFilter })}
-          >
-            <SelectTrigger id="approval-reviews-comment" className="mt-1 h-9">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">{t("designApprovals.comment.all")}</SelectItem>
-              <SelectItem value="pending">{t("designApprovals.comment.pending")}</SelectItem>
-              <SelectItem value="done">{t("designApprovals.comment.done")}</SelectItem>
-            </SelectContent>
-          </Select>
-        </FieldScope>
-      </ApprovalFilters>
-      <InboxResults
-        list={list}
-        filtered={filtered}
-        emptyMessage={t("designApprovals.reviews.empty")}
-        page={page}
-        onPageChange={setPage}
-      >
-        {list.data?.items.map((review) => (
-          <InboxRow
-            key={review.reviewId}
-            title={review.title}
-            dossier={`${review.designProjectCode} · ${review.designProjectName}`}
-            status={
-              <Badge variant="outline" className="whitespace-nowrap">
-                {t(
-                  review.hasMyComment
-                    ? "designApprovals.comment.done"
-                    : "designApprovals.comment.pending",
-                )}
-              </Badge>
-            }
-            details={[
-              [
-                t("designApprovals.field.stage"),
-                `${t(`designProjects.stage.${review.stage}`)} · ${t("designApprovals.field.revision", { n: review.revisionNumber })}`,
-              ],
-              [t("designApprovals.field.submittedBy"), review.designManagerName ?? "—"],
-              [
-                t("designApprovals.field.submittedAt"),
-                review.submittedAt ? formatDateTime(review.submittedAt, lang) : "—",
-              ],
-            ]}
-            submittedAt={review.submittedAt}
-            action={
-              <Button asChild variant="outline" size="sm">
-                <Link
-                  to={`/admin/design-reviews/${review.designProjectId}?reviewId=${review.reviewId}`}
-                >
+    <ApprovalFilters
+      idPrefix="approval-reviews"
+      searchPlaceholder={t("designApprovals.reviews.searchPlaceholder")}
+      filters={filters}
+      onChange={update}
+      dossiers={dossiers}
+      hasActiveFilters={filtered}
+      onReset={reset}
+      extraFilterCount={(filters.stage != null ? 1 : 0) + (filters.comment !== "all" ? 1 : 0)}
+      footer={<InboxPagination list={list} page={page} onPageChange={setPage} />}
+      results={
+        <InboxResults
+          list={list}
+          filtered={filtered}
+          emptyMessage={t("designApprovals.reviews.empty")}
+          onReset={reset}
+        >
+          {list.data?.items.map((review) => (
+            <InboxRow
+              key={review.reviewId}
+              title={review.title}
+              dossier={`${review.designProjectCode} · ${review.designProjectName}`}
+              status={
+                <Badge variant="outline" className="whitespace-nowrap">
                   {t(
                     review.hasMyComment
-                      ? "designApprovals.action.reviewComments"
-                      : "designApprovals.action.comment",
+                      ? "designApprovals.comment.done"
+                      : "designApprovals.comment.pending",
                   )}
-                </Link>
-              </Button>
-            }
-          />
-        ))}
-      </InboxResults>
-    </div>
+                </Badge>
+              }
+              details={[
+                [
+                  t("designApprovals.field.stage"),
+                  `${t(`designProjects.stage.${review.stage}`)} · ${t("designApprovals.field.revision", { n: review.revisionNumber })}`,
+                ],
+                [t("designApprovals.field.submittedBy"), review.designManagerName ?? "—"],
+                [
+                  t("designApprovals.field.submittedAt"),
+                  review.submittedAt ? formatDateTime(review.submittedAt, lang) : "—",
+                ],
+              ]}
+              submittedAt={review.submittedAt}
+              action={
+                <Button asChild variant="outline" size="sm">
+                  <Link
+                    to={`/admin/design-reviews/${review.designProjectId}?reviewId=${review.reviewId}`}
+                  >
+                    {t(
+                      review.hasMyComment
+                        ? "designApprovals.action.reviewComments"
+                        : "designApprovals.action.comment",
+                    )}
+                  </Link>
+                </Button>
+              }
+            />
+          ))}
+        </InboxResults>
+      }
+    >
+      <FieldScope>
+        <Label htmlFor="approval-reviews-stage">{t("designApprovals.filter.stage")}</Label>
+        <Select
+          value={filters.stage ?? "__all__"}
+          onValueChange={(value) =>
+            update({ stage: value === "__all__" ? null : (value as DesignReviewStage) })
+          }
+        >
+          <SelectTrigger id="approval-reviews-stage" className="mt-1 h-9">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="__all__">{t("designApprovals.filter.allStages")}</SelectItem>
+            {REVIEW_STAGES.map((stage) => (
+              <SelectItem key={stage} value={stage}>
+                {t(`designProjects.stage.${stage}`)}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </FieldScope>
+      <FieldScope>
+        <Label htmlFor="approval-reviews-comment">{t("designApprovals.filter.comment")}</Label>
+        <Select
+          value={filters.comment}
+          onValueChange={(value) => update({ comment: value as CommentFilter })}
+        >
+          <SelectTrigger id="approval-reviews-comment" className="mt-1 h-9">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">{t("designApprovals.comment.all")}</SelectItem>
+            <SelectItem value="pending">{t("designApprovals.comment.pending")}</SelectItem>
+            <SelectItem value="done">{t("designApprovals.comment.done")}</SelectItem>
+          </SelectContent>
+        </Select>
+      </FieldScope>
+    </ApprovalFilters>
   );
 }
 
-/** Loading, failure, first-use and no-match states around one paged list. */
+/** Loading, failure, first-use and no-match states for one paged list. */
 function InboxResults({
   list,
   filtered,
   emptyMessage,
-  page,
-  onPageChange,
+  onReset,
   children,
 }: {
   list: ReturnType<typeof useApprovalList<unknown>>;
   filtered: boolean;
   emptyMessage: string;
-  page: number;
-  onPageChange: (page: number) => void;
+  onReset: () => void;
   children: ReactNode;
 }) {
-  const { t } = useI18n();
   if (list.error) return <PageError message={list.error} onRetry={() => void list.reload()} />;
   if (!list.data) return <PageLoading />;
   if (list.data.total === 0)
-    return filtered ? (
-      <PageEmpty message={t("designApprovals.noMatches")} />
-    ) : (
-      <PageEmpty message={emptyMessage} />
-    );
+    return filtered ? <PageNoMatches onClear={onReset} /> : <PageEmpty message={emptyMessage} />;
   return (
-    <div className={cn("space-y-4", list.loading && "opacity-60")} aria-busy={list.loading}>
-      <ul className="space-y-3">{children}</ul>
-      <ListPagination
-        page={page}
-        pageSize={PAGE_SIZE}
-        total={list.data.total}
-        onPageChange={onPageChange}
-        disabled={list.loading}
-      />
-    </div>
+    <ul className={cn("divide-y", list.loading && "opacity-60")} aria-busy={list.loading}>
+      {children}
+    </ul>
+  );
+}
+
+function InboxPagination({
+  list,
+  page,
+  onPageChange,
+}: {
+  list: ReturnType<typeof useApprovalList<unknown>>;
+  page: number;
+  onPageChange: (page: number) => void;
+}) {
+  if (!list.data || list.data.total === 0) return null;
+  return (
+    <ListPagination
+      page={page}
+      pageSize={PAGE_SIZE}
+      total={list.data.total}
+      onPageChange={onPageChange}
+      disabled={list.loading}
+    />
   );
 }
 
@@ -394,10 +412,10 @@ function InboxRow({
   const { t } = useI18n();
   const waited = submittedAt ? daysWaiting(submittedAt) : null;
   return (
-    <li className="rounded-lg border border-border bg-card p-4">
+    <li className="px-4 py-3">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0 flex-1">
-          <h2 className="break-words text-base font-semibold">{title}</h2>
+          <h2 className="break-words text-sm font-semibold">{title}</h2>
           <p className="break-words text-sm text-muted-foreground">{dossier}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -418,9 +436,12 @@ function InboxRow({
           )}
         </div>
       </div>
-      <dl className="mt-3 grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2 lg:grid-cols-4">
+      <dl className="mt-3 grid gap-y-2 text-sm sm:grid-cols-2 lg:grid-cols-4">
         {details.map(([label, value]) => (
-          <div key={label} className="min-w-0">
+          <div
+            key={label}
+            className="min-w-0 lg:border-l lg:px-4 lg:first:border-l-0 lg:first:pl-0"
+          >
             <dt className="text-xs text-muted-foreground">{label}</dt>
             <dd className="break-words">{value}</dd>
           </div>
