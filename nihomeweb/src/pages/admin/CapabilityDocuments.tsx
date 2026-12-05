@@ -16,7 +16,9 @@ import { useToast } from "@/hooks/use-toast";
 import { usePermissions } from "@/hooks/usePermissions";
 import { ADMIN_PERMS } from "@/lib/adminPermissions";
 import { extractApiError } from "@/lib/apiError";
-import { PageLoading, PageError } from "@/components/PageState";
+import { ListPanel, PageHeader } from "@/components/admin/ListLayout";
+import { ListPagination } from "@/components/admin/ListPagination";
+import { PageEmpty, PageError, PageLoading, PageNoMatches } from "@/components/PageState";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -106,6 +108,7 @@ const CapabilityDocuments = () => {
 
   const [tags, setTags] = useState<MasterDataOption[]>([]);
   const [busy, setBusy] = useState(false);
+  const [filtersOpen, setFiltersOpen] = useState(false);
 
   useEffect(() => {
     const h = window.setTimeout(() => {
@@ -435,7 +438,15 @@ const CapabilityDocuments = () => {
   const [previewRow, setPreviewRow] = useState<CapabilityDocumentResponse | null>(null);
 
   // -------- helpers --------
-  const totalPages = Math.max(1, Math.ceil(total / pageSize));
+  const filterCount = [tagFilter, expiryFilter].filter(Boolean).length;
+  const hasFilter = Boolean(searchInput.trim() || filterCount);
+  const clearFilters = () => {
+    setSearchInput("");
+    setSearch("");
+    setTagFilter("");
+    setExpiryFilter("");
+    setPage(1);
+  };
 
   const expiryLabel = (state: CapabilityDocumentExpiryState) => t(`capDocs.expiry.${state}`);
   const tagsById = useMemo(() => new Map(tags.map((tag) => [tag.code, tag])), [tags]);
@@ -508,62 +519,52 @@ const CapabilityDocuments = () => {
   return (
     <AdminLayout>
       <div className="space-y-4 md:space-y-6">
-        {/* Header */}
-        <header className="flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
-          <div className="min-w-0">
-            <h1 className="text-xl font-semibold tracking-tight md:text-2xl">
-              {t("capDocs.title")}
-            </h1>
-            <p className="mt-1 text-sm text-muted-foreground">{t("capDocs.subtitle")}</p>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <AdminExportButton
-              onClick={() => void exportCapabilityDocuments()}
-              disabled={total === 0 || loading || exporting}
-              label={exporting ? t("common.exporting") : undefined}
-              className="flex-1 md:flex-none"
-            />
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => void fetchList()}
-              disabled={loading}
-              className="flex-1 md:flex-none"
-            >
-              <RefreshCcw className={cn("mr-2 h-4 w-4", loading && "animate-spin")} />
-              {t("common.refresh") ?? "Refresh"}
-            </Button>
-            {canManage && (
+        <PageHeader
+          title={t("capDocs.title")}
+          count={total}
+          description={t("capDocs.subtitle")}
+          actions={
+            <>
               <Button
-                size="sm"
-                onClick={openCreateDialog}
-                disabled={busy}
-                className="flex-1 md:flex-none"
+                aria-label={t("common.refresh")}
+                variant="outline"
+                onClick={() => void fetchList()}
+                disabled={loading}
               >
-                <Plus className="mr-2 h-4 w-4" />
-                {t("capDocs.new")}
+                <RefreshCcw className={cn("h-4 w-4", loading && "animate-spin")} />
               </Button>
-            )}
-            <input
-              ref={fileInputRef}
-              type="file"
-              multiple
-              accept={fileCheck.accept}
-              className="hidden"
-              onChange={(e) => {
-                if (e.target.files) void doUpload(e.target.files);
-                if (fileInputRef.current) fileInputRef.current.value = "";
-              }}
-            />
-          </div>
-        </header>
+              <AdminExportButton
+                onClick={() => void exportCapabilityDocuments()}
+                disabled={total === 0 || loading || exporting}
+                label={exporting ? t("common.exporting") : undefined}
+              />
+              {canManage && (
+                <Button onClick={openCreateDialog} disabled={busy}>
+                  <Plus className="mr-2 h-4 w-4" />
+                  {t("capDocs.new")}
+                </Button>
+              )}
+              <input
+                ref={fileInputRef}
+                type="file"
+                multiple
+                accept={fileCheck.accept}
+                className="hidden"
+                onChange={(e) => {
+                  if (e.target.files) void doUpload(e.target.files);
+                  if (fileInputRef.current) fileInputRef.current.value = "";
+                }}
+              />
+            </>
+          }
+        />
 
         {/* Upload area */}
         {canManage && (
           <div
             className={cn(
-              "rounded-lg border-2 border-dashed p-3 transition-colors md:p-4",
-              dragging ? "border-primary bg-primary/5" : "border-border",
+              "rounded-lg border border-dashed bg-card p-4 transition-colors",
+              dragging ? "border-primary bg-primary/5" : "border-input",
             )}
             onDragOver={(e) => {
               e.preventDefault();
@@ -615,222 +616,220 @@ const CapabilityDocuments = () => {
           </div>
         )}
 
-        {/* Filter bar */}
-        <div className="grid gap-2 md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)]">
-          <div className="relative">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-            <Input
-              aria-label={t("common.search")}
-              className="pl-9"
-              placeholder={t("capDocs.filter.search")}
-              value={searchInput}
-              onChange={(e) => setSearchInput(e.target.value)}
-            />
-          </div>
-          <Select
-            value={tagFilter || ALL_VALUE}
-            onValueChange={(v) => {
-              setTagFilter(v === ALL_VALUE ? "" : v);
-              setPage(1);
-            }}
-          >
-            <SelectTrigger aria-label={t("capDocs.field.tag")}>
-              <SelectValue placeholder={t("capDocs.filter.allTags")} />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value={ALL_VALUE}>{t("capDocs.filter.allTags")}</SelectItem>
-              {tags.map((tag) => (
-                <SelectItem key={tag.code} value={tag.code}>
-                  {tag.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          <Select
-            value={expiryFilter || ALL_VALUE}
-            onValueChange={(v) => {
-              setExpiryFilter(v === ALL_VALUE ? "" : (v as CapabilityDocumentExpiryState));
-              setPage(1);
-            }}
-          >
-            <SelectTrigger aria-label={t("a11yUi.expiryState")}>
-              <SelectValue placeholder={t("capDocs.filter.allExpiry")} />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value={ALL_VALUE}>{t("capDocs.filter.allExpiry")}</SelectItem>
-              {CAPABILITY_DOCUMENT_EXPIRY_STATES.map((state) => (
-                <SelectItem key={state} value={state}>
-                  {expiryLabel(state)}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-
-        {/* List */}
-        {loading ? (
-          <PageLoading />
-        ) : error ? (
-          <PageError message={error} onRetry={() => void fetchList()} />
-        ) : rows.length === 0 ? (
-          <div className="rounded-md border border-dashed p-10 text-center text-sm text-muted-foreground">
-            {t("capDocs.empty")}
-          </div>
-        ) : (
-          <>
-            {/* Mobile / tablet card view (<lg) */}
-            <div className="grid gap-3 xl:hidden">
-              {rows.map((r) => (
-                <article key={r.id} className="rounded-lg border bg-card p-3">
-                  <header className="flex items-start gap-2">
-                    <div className="min-w-0 flex-1">
-                      <button
-                        type="button"
-                        className="min-h-11 break-words text-left text-sm font-semibold leading-tight text-foreground hover:text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                        onClick={() => setPreviewRow(r)}
-                      >
-                        {r.name}
-                      </button>
-                      <p className="mt-0.5 break-all text-xs text-muted-foreground">
-                        {r.originalFileName}
-                      </p>
-                    </div>
-                    <Badge variant="secondary" className="shrink-0 whitespace-nowrap">
-                      V{r.currentVersion}
-                    </Badge>
-                  </header>
-
-                  <div className="mt-2 flex flex-wrap items-center gap-1.5">
-                    <Badge variant="outline">{localTagLabel(r.tagCode, r.tagLabel)}</Badge>
-                    {r.expiryState !== "none" && r.expiryState !== "ok" && (
-                      <Badge variant="outline" className={EXPIRY_BADGE_STYLES[r.expiryState]}>
-                        {expiryLabel(r.expiryState)}
-                      </Badge>
-                    )}
-                  </div>
-
-                  <dl className="mt-3 grid grid-cols-2 gap-x-3 gap-y-2 text-xs">
-                    <div>
-                      <dt className="text-muted-foreground">{t("capDocs.field.issuedDate")}</dt>
-                      <dd className="font-medium">{formatDate(r.issuedDate, lang)}</dd>
-                    </div>
-                    <div>
-                      <dt className="text-muted-foreground">{t("capDocs.field.expiryDate")}</dt>
-                      <dd className="font-medium">{formatDate(r.expiryDate, lang)}</dd>
-                    </div>
-                    <div>
-                      <dt className="text-muted-foreground">{t("capDocs.field.fileSize")}</dt>
-                      <dd className="font-medium">{formatBytes(r.fileSize)}</dd>
-                    </div>
-                    <div>
-                      <dt className="text-muted-foreground">{t("capDocs.field.updatedAt")}</dt>
-                      <dd className="font-medium">{formatDate(r.updatedAt, lang)}</dd>
-                    </div>
-                  </dl>
-
-                  <footer
-                    className="mt-3 flex items-center justify-end gap-1 border-t pt-2"
-                    onClick={(e) => e.stopPropagation()}
-                  >
-                    {renderRowActions(r)}
-                  </footer>
-                </article>
-              ))}
+        <ListPanel
+          search={
+            <div className="relative">
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+              <Input
+                aria-label={t("common.search")}
+                className="pl-9"
+                placeholder={t("capDocs.filter.search")}
+                value={searchInput}
+                onChange={(e) => setSearchInput(e.target.value)}
+              />
             </div>
-
-            {/* Desktop table view (lg+) */}
-            <div className="hidden overflow-x-auto rounded-md border xl:block">
-              <table className="w-full min-w-[1000px] text-sm">
-                <thead className="bg-muted/30 text-left text-xs text-muted-foreground">
-                  <tr>
-                    <th className="min-w-[240px] px-3 py-2">{t("capDocs.field.name")}</th>
-                    <th className="min-w-[140px] px-3 py-2">{t("capDocs.field.tag")}</th>
-                    <th className="whitespace-nowrap px-3 py-2">{t("capDocs.field.issuedDate")}</th>
-                    <th className="whitespace-nowrap px-3 py-2">{t("capDocs.field.expiryDate")}</th>
-                    <th className="whitespace-nowrap px-3 py-2">{t("capDocs.field.version")}</th>
-                    <th className="whitespace-nowrap px-3 py-2">{t("capDocs.field.fileSize")}</th>
-                    <th className="whitespace-nowrap px-3 py-2">{t("capDocs.field.updatedAt")}</th>
-                    <th className="w-32 px-3 py-2 text-right"> </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {rows.map((r) => (
-                    <tr key={r.id} className="border-t align-top hover:bg-muted/50">
-                      <td className="min-w-[240px] px-3 py-2">
+          }
+          filterCount={filterCount}
+          filtersOpen={filtersOpen}
+          onFiltersOpenChange={setFiltersOpen}
+          onClear={hasFilter ? clearFilters : undefined}
+          filters={
+            <>
+              <Select
+                value={tagFilter || ALL_VALUE}
+                onValueChange={(v) => {
+                  setTagFilter(v === ALL_VALUE ? "" : v);
+                  setPage(1);
+                }}
+              >
+                <SelectTrigger aria-label={t("capDocs.field.tag")}>
+                  <SelectValue placeholder={t("capDocs.filter.allTags")} />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={ALL_VALUE}>{t("capDocs.filter.allTags")}</SelectItem>
+                  {tags.map((tag) => (
+                    <SelectItem key={tag.code} value={tag.code}>
+                      {tag.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <Select
+                value={expiryFilter || ALL_VALUE}
+                onValueChange={(v) => {
+                  setExpiryFilter(v === ALL_VALUE ? "" : (v as CapabilityDocumentExpiryState));
+                  setPage(1);
+                }}
+              >
+                <SelectTrigger aria-label={t("a11yUi.expiryState")}>
+                  <SelectValue placeholder={t("capDocs.filter.allExpiry")} />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={ALL_VALUE}>{t("capDocs.filter.allExpiry")}</SelectItem>
+                  {CAPABILITY_DOCUMENT_EXPIRY_STATES.map((state) => (
+                    <SelectItem key={state} value={state}>
+                      {expiryLabel(state)}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </>
+          }
+          footer={
+            <ListPagination
+              page={page}
+              pageSize={pageSize}
+              total={total}
+              onPageChange={setPage}
+              disabled={loading}
+            />
+          }
+        >
+          {loading ? (
+            <PageLoading />
+          ) : error ? (
+            <PageError message={error} onRetry={() => void fetchList()} />
+          ) : rows.length === 0 ? (
+            hasFilter ? (
+              <PageNoMatches onClear={clearFilters} />
+            ) : (
+              <PageEmpty message={t("capDocs.empty")} />
+            )
+          ) : (
+            <>
+              {/* Mobile / tablet card view (<lg) */}
+              <div className="divide-y xl:hidden">
+                {rows.map((r) => (
+                  <article key={r.id} className="p-4">
+                    <header className="flex items-start gap-2">
+                      <div className="min-w-0 flex-1">
                         <button
                           type="button"
-                          className="min-h-11 text-left font-medium text-foreground hover:text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                          className="min-h-11 break-words text-left text-sm font-semibold leading-tight text-foreground hover:text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                           onClick={() => setPreviewRow(r)}
                         >
                           {r.name}
                         </button>
-                        <div className="break-all text-xs text-muted-foreground">
+                        <p className="mt-0.5 break-all text-xs text-muted-foreground">
                           {r.originalFileName}
-                        </div>
-                      </td>
-                      <td className="px-3 py-2">
-                        <Badge variant="outline" className="whitespace-nowrap">
-                          {localTagLabel(r.tagCode, r.tagLabel)}
-                        </Badge>
-                      </td>
-                      <td className="whitespace-nowrap px-3 py-2">
-                        {formatDate(r.issuedDate, lang)}
-                      </td>
-                      <td className="whitespace-nowrap px-3 py-2">
-                        <div>{formatDate(r.expiryDate, lang)}</div>
-                        {r.expiryState !== "none" && r.expiryState !== "ok" && (
-                          <Badge
-                            className={cn("mt-1", EXPIRY_BADGE_STYLES[r.expiryState])}
-                            variant="outline"
-                          >
-                            {expiryLabel(r.expiryState)}
-                          </Badge>
-                        )}
-                      </td>
-                      <td className="whitespace-nowrap px-3 py-2">V{r.currentVersion}</td>
-                      <td className="whitespace-nowrap px-3 py-2 text-muted-foreground">
-                        {formatBytes(r.fileSize)}
-                      </td>
-                      <td className="whitespace-nowrap px-3 py-2 text-xs text-muted-foreground">
-                        {formatDate(r.updatedAt, lang)}
-                      </td>
-                      <td className="px-3 py-2" onClick={(e) => e.stopPropagation()}>
-                        <div className="flex justify-end gap-1">{renderRowActions(r)}</div>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </>
-        )}
+                        </p>
+                      </div>
+                      <Badge variant="secondary" className="shrink-0 whitespace-nowrap">
+                        V{r.currentVersion}
+                      </Badge>
+                    </header>
 
-        {/* Pagination */}
-        {total > pageSize && (
-          <div className="flex flex-col items-center justify-between gap-2 text-sm sm:flex-row">
-            <span className="text-muted-foreground">
-              {page} / {totalPages} · {total}
-            </span>
-            <div className="flex gap-2">
-              <Button
-                size="sm"
-                variant="outline"
-                disabled={page <= 1}
-                onClick={() => setPage(page - 1)}
-              >
-                ←
-              </Button>
-              <Button
-                size="sm"
-                variant="outline"
-                disabled={page >= totalPages}
-                onClick={() => setPage(page + 1)}
-              >
-                →
-              </Button>
-            </div>
-          </div>
-        )}
+                    <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                      <Badge variant="outline">{localTagLabel(r.tagCode, r.tagLabel)}</Badge>
+                      {r.expiryState !== "none" && r.expiryState !== "ok" && (
+                        <Badge variant="outline" className={EXPIRY_BADGE_STYLES[r.expiryState]}>
+                          {expiryLabel(r.expiryState)}
+                        </Badge>
+                      )}
+                    </div>
+
+                    <dl className="mt-3 grid grid-cols-2 gap-x-3 gap-y-2 text-xs">
+                      <div>
+                        <dt className="text-muted-foreground">{t("capDocs.field.issuedDate")}</dt>
+                        <dd className="font-medium">{formatDate(r.issuedDate, lang)}</dd>
+                      </div>
+                      <div>
+                        <dt className="text-muted-foreground">{t("capDocs.field.expiryDate")}</dt>
+                        <dd className="font-medium">{formatDate(r.expiryDate, lang)}</dd>
+                      </div>
+                      <div>
+                        <dt className="text-muted-foreground">{t("capDocs.field.fileSize")}</dt>
+                        <dd className="font-medium">{formatBytes(r.fileSize)}</dd>
+                      </div>
+                      <div>
+                        <dt className="text-muted-foreground">{t("capDocs.field.updatedAt")}</dt>
+                        <dd className="font-medium">{formatDate(r.updatedAt, lang)}</dd>
+                      </div>
+                    </dl>
+
+                    <footer
+                      className="mt-2 flex items-center justify-end gap-1"
+                      onClick={(e) => e.stopPropagation()}
+                    >
+                      {renderRowActions(r)}
+                    </footer>
+                  </article>
+                ))}
+              </div>
+
+              {/* Desktop table view (lg+) */}
+              <div className="hidden overflow-x-auto xl:block">
+                <table className="w-full min-w-[960px] text-sm [&_td:not(:first-child)]:border-l [&_th:not(:first-child)]:border-l">
+                  <thead className="bg-muted/30 text-left text-xs text-muted-foreground">
+                    <tr>
+                      <th className="min-w-[240px] px-3 py-2">{t("capDocs.field.name")}</th>
+                      <th className="min-w-[140px] px-3 py-2">{t("capDocs.field.tag")}</th>
+                      <th className="whitespace-nowrap px-3 py-2">
+                        {t("capDocs.field.issuedDate")}
+                      </th>
+                      <th className="whitespace-nowrap px-3 py-2">
+                        {t("capDocs.field.expiryDate")}
+                      </th>
+                      <th className="whitespace-nowrap px-3 py-2">{t("capDocs.field.version")}</th>
+                      <th className="whitespace-nowrap px-3 py-2">{t("capDocs.field.fileSize")}</th>
+                      <th className="whitespace-nowrap px-3 py-2">
+                        {t("capDocs.field.updatedAt")}
+                      </th>
+                      <th className="w-32 px-3 py-2 text-right"> </th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {rows.map((r) => (
+                      <tr key={r.id} className="border-t align-top hover:bg-muted/50">
+                        <td className="min-w-[240px] px-3 py-2">
+                          <button
+                            type="button"
+                            className="min-h-11 text-left font-medium text-foreground hover:text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                            onClick={() => setPreviewRow(r)}
+                          >
+                            {r.name}
+                          </button>
+                          <div className="break-all text-xs text-muted-foreground">
+                            {r.originalFileName}
+                          </div>
+                        </td>
+                        <td className="px-3 py-2">
+                          <Badge variant="outline" className="whitespace-nowrap">
+                            {localTagLabel(r.tagCode, r.tagLabel)}
+                          </Badge>
+                        </td>
+                        <td className="whitespace-nowrap px-3 py-2">
+                          {formatDate(r.issuedDate, lang)}
+                        </td>
+                        <td className="whitespace-nowrap px-3 py-2">
+                          <div>{formatDate(r.expiryDate, lang)}</div>
+                          {r.expiryState !== "none" && r.expiryState !== "ok" && (
+                            <Badge
+                              className={cn("mt-1", EXPIRY_BADGE_STYLES[r.expiryState])}
+                              variant="outline"
+                            >
+                              {expiryLabel(r.expiryState)}
+                            </Badge>
+                          )}
+                        </td>
+                        <td className="whitespace-nowrap px-3 py-2">V{r.currentVersion}</td>
+                        <td className="whitespace-nowrap px-3 py-2 text-muted-foreground">
+                          {formatBytes(r.fileSize)}
+                        </td>
+                        <td className="whitespace-nowrap px-3 py-2 text-xs text-muted-foreground">
+                          {formatDate(r.updatedAt, lang)}
+                        </td>
+                        <td className="px-3 py-2" onClick={(e) => e.stopPropagation()}>
+                          <div className="flex justify-end gap-1">{renderRowActions(r)}</div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </>
+          )}
+        </ListPanel>
       </div>
 
       {/* Edit dialog */}
