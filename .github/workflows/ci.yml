@@ -1,9 +1,25 @@
 name: CI
 
 on:
+  # A change that touches only these paths cannot affect build or runtime, so CI skips it.
+  # A change that also touches any other path still runs every job.
   push:
     branches: [main]
+    paths-ignore:
+      - 'docs/**'
+      - 'specs/**'
+      - '.specify/**'
+      - '.claude/**'
+      - 'graphify-out/**'
+      - '**/*.md'
   pull_request:
+    paths-ignore:
+      - 'docs/**'
+      - 'specs/**'
+      - '.specify/**'
+      - '.claude/**'
+      - 'graphify-out/**'
+      - '**/*.md'
 
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: 'true'
