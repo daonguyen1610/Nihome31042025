@@ -19,7 +19,15 @@ import { useToast } from "@/hooks/use-toast";
 import { usePermissions } from "@/hooks/usePermissions";
 import { ADMIN_PERMS } from "@/lib/adminPermissions";
 import { extractApiError } from "@/lib/apiError";
-import { InlineWarning, PageLoading, PageError } from "@/components/PageState";
+import { ListPanel, PageHeader, PageTabs } from "@/components/admin/ListLayout";
+import { ListPagination } from "@/components/admin/ListPagination";
+import {
+  InlineWarning,
+  PageEmpty,
+  PageError,
+  PageLoading,
+  PageNoMatches,
+} from "@/components/PageState";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -60,6 +68,7 @@ import {
 import { formatDate as formatDateInZone } from "@/lib/displaySettings";
 
 const ALL_VALUE = "__all__";
+type TenderView = "list" | "statistics";
 
 const STATUS_BADGE_STYLES: Record<TenderStatus, string> = {
   Preparing: "border-border bg-muted/30 text-foreground",
@@ -115,7 +124,23 @@ const AdminTenders = () => {
   const { toast } = useToast();
   const { has } = usePermissions();
   const navigate = useNavigate();
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
+  // The tab lives in the URL, so a reload or a shared link opens the same one.
+  const view: TenderView = searchParams.get("view") === "statistics" ? "statistics" : "list";
+  const showView = useCallback(
+    (next: TenderView) =>
+      setSearchParams(
+        (current) => {
+          const params = new URLSearchParams(current);
+          if (next === "list") params.delete("view");
+          else params.set("view", next);
+          return params;
+        },
+        { replace: true },
+      ),
+    [setSearchParams],
+  );
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const canManage = has(ADMIN_PERMS.tendersManage);
   const canPickPreparer = has(ADMIN_PERMS.peopleDirectory);
 
@@ -152,9 +177,10 @@ const AdminTenders = () => {
         setCustomerFilter(params.customerId ?? null);
         setSearchInput("");
         setSearch("");
+        showView("list");
       }
     },
-    [],
+    [showView],
   );
 
   useEffect(() => {
@@ -464,8 +490,18 @@ const AdminTenders = () => {
     await fetchList();
   };
 
-  const totalPages = Math.max(1, Math.ceil(total / pageSize));
   const statusLabel = (s: TenderStatus) => t(`tenders.status.${s}`);
+
+  const filterCount = [statusFilter, customerFilter].filter(Boolean).length;
+  const hasFilter = Boolean(searchInput.trim() || filterCount || reportScope);
+  const clearFilters = () => {
+    setSearchInput("");
+    setSearch("");
+    setStatusFilter("");
+    setCustomerFilter(null);
+    setReportScope(null);
+    setPage(1);
+  };
 
   const { exporting, exportList } = useListExport();
   const exportTenders = () =>
@@ -524,42 +560,37 @@ const AdminTenders = () => {
   return (
     <AdminLayout>
       <div className="space-y-4 md:space-y-6">
-        {/* Header */}
-        <header className="flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
-          <div className="min-w-0">
-            <h1 className="text-xl font-semibold tracking-tight md:text-2xl">
-              {t("tenders.title")}
-            </h1>
-            <p className="mt-1 text-sm text-muted-foreground">{t("tenders.subtitle")}</p>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => {
-                setStatisticsRevision((value) => value + 1);
-                void fetchList();
-              }}
-              disabled={loading}
-              className="flex-1 md:flex-none"
-            >
-              <RefreshCcw className={cn("mr-2 h-4 w-4", loading && "animate-spin")} />
-              {t("common.refresh")}
-            </Button>
-            <AdminExportButton
-              onClick={() => void exportTenders()}
-              disabled={total === 0 || exporting}
-              label={exporting ? t("common.exporting") : undefined}
-              className="h-9 flex-1 md:flex-none"
-            />
-            {canManage && (
-              <Button size="sm" onClick={openCreate} className="flex-1 md:flex-none">
-                <Plus className="mr-2 h-4 w-4" />
-                {t("tenders.new")}
+        <PageHeader
+          title={t("tenders.title")}
+          count={total}
+          description={t("tenders.subtitle")}
+          actions={
+            <>
+              <Button
+                aria-label={t("common.refresh")}
+                variant="outline"
+                onClick={() => {
+                  setStatisticsRevision((value) => value + 1);
+                  void fetchList();
+                }}
+                disabled={loading}
+              >
+                <RefreshCcw className={cn("h-4 w-4", loading && "animate-spin")} />
               </Button>
-            )}
-          </div>
-        </header>
+              <AdminExportButton
+                onClick={() => void exportTenders()}
+                disabled={total === 0 || exporting}
+                label={exporting ? t("common.exporting") : undefined}
+              />
+              {canManage && (
+                <Button onClick={openCreate}>
+                  <Plus className="mr-2 h-4 w-4" />
+                  {t("tenders.new")}
+                </Button>
+              )}
+            </>
+          }
+        />
 
         {lookupFailed && (
           <InlineWarning
@@ -568,276 +599,327 @@ const AdminTenders = () => {
           />
         )}
 
-        <TenderStatistics onInspect={inspectReport} refreshToken={statisticsRevision} />
+        <PageTabs<TenderView>
+          label={t("tenders.title")}
+          value={view}
+          onChange={showView}
+          tabs={[
+            { value: "list", label: t("tenders.stats.list") },
+            { value: "statistics", label: t("tenders.stats.title") },
+          ]}
+        />
 
-        <h2 className="text-lg font-semibold">{t("tenders.stats.list")}</h2>
-        {reportScope && (
-          <div
-            className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-primary/20 bg-primary/5 p-3 text-sm"
-            role="status"
-          >
-            <span>
-              {t("tenders.stats.scoped")} {reportScope.fromDate} – {reportScope.toDate}
-            </span>
-            <Button variant="outline" size="sm" onClick={() => inspectReport(null)}>
-              {t("tenders.stats.clearScope")}
-            </Button>
-          </div>
-        )}
-
-        {/* Filter bar */}
-        <div className="grid gap-2 md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)]">
-          <div className="relative">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-            <Input
-              aria-label={t("common.search")}
-              className="pl-9"
-              placeholder={t("tenders.filter.search")}
-              value={searchInput}
-              onChange={(e) => setSearchInput(e.target.value)}
-            />
-          </div>
-          <Select
-            value={statusFilter || ALL_VALUE}
-            onValueChange={(v) => {
-              setStatusFilter(v === ALL_VALUE ? "" : (v as TenderStatus));
-              setPage(1);
-            }}
-          >
-            <SelectTrigger aria-label={t("tenders.field.status")}>
-              <SelectValue placeholder={t("tenders.filter.allStatus")} />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value={ALL_VALUE}>{t("tenders.filter.allStatus")}</SelectItem>
-              {TENDER_STATUSES.map((s) => (
-                <SelectItem key={s} value={s}>
-                  {statusLabel(s)}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          <Select
-            value={customerFilter ? String(customerFilter) : ALL_VALUE}
-            onValueChange={(v) => {
-              setReportScope(null);
-              setCustomerFilter(v === ALL_VALUE ? null : Number(v));
-              setPage(1);
-            }}
-          >
-            <SelectTrigger aria-label={t("tenders.field.customer")}>
-              <SelectValue placeholder={t("tenders.filter.allCustomers")} />
-            </SelectTrigger>
-            <SelectContent className="max-h-64">
-              <SelectItem value={ALL_VALUE}>{t("tenders.filter.allCustomers")}</SelectItem>
-              {filterCustomers.map((c) => (
-                <SelectItem key={c.id} value={String(c.id)}>
-                  {c.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+        {/* Stays mounted, so the report period survives a look at the list. */}
+        <div hidden={view !== "statistics"}>
+          <TenderStatistics onInspect={inspectReport} refreshToken={statisticsRevision} />
         </div>
 
-        {/* List */}
-        {loading ? (
-          <PageLoading />
-        ) : error ? (
-          <PageError message={error} onRetry={() => void fetchList()} />
-        ) : rows.length === 0 ? (
-          <div className="rounded-md border border-dashed p-10 text-center text-sm text-muted-foreground">
-            <p>{t("tenders.empty")}</p>
-            {canManage && (
-              <Button size="sm" onClick={openCreate} className="mt-3">
-                <Plus className="mr-2 h-4 w-4" />
-                {t("tenders.emptyCta")}
-              </Button>
-            )}
-          </div>
-        ) : (
+        {view === "list" && (
           <>
-            {/* Mobile / tablet card view */}
-            <div className="grid gap-3 xl:hidden" data-testid="tender-list-cards">
-              {rows.map((r) => {
-                return (
-                  <article
-                    key={r.id}
-                    className="cursor-pointer rounded-lg border bg-card p-3 hover:bg-muted/70"
-                    onClick={() => openDetail(r.id)}
-                  >
-                    <header className="flex items-start justify-between gap-2">
-                      <div className="flex min-w-0 items-start gap-2">
-                        <div className="min-w-0">
-                          <h3 className="break-words text-sm font-semibold leading-tight">
-                            {r.name}
-                          </h3>
-                          <p className="mt-0.5 break-words text-xs text-muted-foreground">
-                            {r.code} · {r.customerName}
-                          </p>
-                        </div>
-                      </div>
-                      <Badge
-                        className={cn("shrink-0 whitespace-nowrap", STATUS_BADGE_STYLES[r.status])}
-                        variant="outline"
-                      >
-                        {statusLabel(r.status)}
-                      </Badge>
-                    </header>
+            {reportScope && (
+              <div
+                className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-primary/20 bg-primary/5 p-3 text-sm"
+                role="status"
+              >
+                <span>
+                  {t("tenders.stats.scoped")} {reportScope.fromDate} – {reportScope.toDate}
+                </span>
+                <Button variant="outline" size="sm" onClick={() => inspectReport(null)}>
+                  {t("tenders.stats.clearScope")}
+                </Button>
+              </div>
+            )}
 
-                    {r.isDeadlineImminent && (
-                      <div className="mt-2 flex items-center gap-1 text-xs text-destructive">
-                        <AlertTriangle className="h-3.5 w-3.5" />
-                        <span>{t("tenders.badge.deadlineImminent")}</span>
-                      </div>
-                    )}
-
-                    <dl className="mt-3 grid grid-cols-2 gap-x-3 gap-y-2 text-xs">
-                      <div>
-                        <dt className="text-muted-foreground">{t("tenders.field.deadline")}</dt>
-                        <dd
-                          className={cn("font-medium", r.isDeadlineImminent && "text-destructive")}
-                        >
-                          {formatDate(r.submissionDeadline, lang)}
-                        </dd>
-                      </div>
-                      <div>
-                        <dt className="text-muted-foreground">{t("tenders.field.openingDate")}</dt>
-                        <dd className="font-medium">{formatDate(r.openingDate, lang)}</dd>
-                      </div>
-                      <div>
-                        <dt className="text-muted-foreground">{t("tenders.field.preparer")}</dt>
-                        <dd className="break-words font-medium">{r.preparerName ?? "—"}</dd>
-                      </div>
-                      <div>
-                        <dt className="text-muted-foreground">{t("tenders.field.checklist")}</dt>
-                        <dd>
-                          <div className="flex items-center gap-2">
-                            <Progress value={r.checklistCompletionPercent} className="h-1.5" />
-                            <span className="text-xs tabular-nums text-muted-foreground">
-                              {r.checklistCompletionPercent}%
-                            </span>
-                          </div>
-                        </dd>
-                      </div>
-                    </dl>
-
-                    <footer
-                      className="mt-3 flex items-center justify-between gap-1 border-t pt-2"
-                      onClick={(e) => e.stopPropagation()}
+            <ListPanel
+              search={
+                <div className="relative">
+                  <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                  <Input
+                    aria-label={t("common.search")}
+                    className="pl-9"
+                    placeholder={t("tenders.filter.search")}
+                    value={searchInput}
+                    onChange={(e) => setSearchInput(e.target.value)}
+                  />
+                </div>
+              }
+              filterCount={filterCount}
+              filtersOpen={filtersOpen}
+              onFiltersOpenChange={setFiltersOpen}
+              onClear={hasFilter ? clearFilters : undefined}
+              filters={
+                <>
+                  <FieldScope>
+                    <Label>{t("tenders.field.status")}</Label>
+                    <Select
+                      value={statusFilter || ALL_VALUE}
+                      onValueChange={(v) => {
+                        setStatusFilter(v === ALL_VALUE ? "" : (v as TenderStatus));
+                        setPage(1);
+                      }}
                     >
-                      <span className="text-xs text-muted-foreground">
-                        {formatDate(r.updatedAt, lang)}
-                      </span>
-                      <div className="flex gap-1">{renderRowActions(r)}</div>
-                    </footer>
-                  </article>
-                );
-              })}
-            </div>
-
-            {/* Desktop table */}
-            <div
-              className="hidden max-w-full overflow-x-auto rounded-md border xl:block"
-              data-testid="tender-list-table"
+                      <SelectTrigger className="mt-1" aria-label={t("tenders.field.status")}>
+                        <SelectValue placeholder={t("tenders.filter.allStatus")} />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value={ALL_VALUE}>{t("tenders.filter.allStatus")}</SelectItem>
+                        {TENDER_STATUSES.map((s) => (
+                          <SelectItem key={s} value={s}>
+                            {statusLabel(s)}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </FieldScope>
+                  <FieldScope>
+                    <Label>{t("tenders.field.customer")}</Label>
+                    <Select
+                      value={customerFilter ? String(customerFilter) : ALL_VALUE}
+                      onValueChange={(v) => {
+                        setReportScope(null);
+                        setCustomerFilter(v === ALL_VALUE ? null : Number(v));
+                        setPage(1);
+                      }}
+                    >
+                      <SelectTrigger className="mt-1" aria-label={t("tenders.field.customer")}>
+                        <SelectValue placeholder={t("tenders.filter.allCustomers")} />
+                      </SelectTrigger>
+                      <SelectContent className="max-h-64">
+                        <SelectItem value={ALL_VALUE}>
+                          {t("tenders.filter.allCustomers")}
+                        </SelectItem>
+                        {filterCustomers.map((c) => (
+                          <SelectItem key={c.id} value={String(c.id)}>
+                            {c.name}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </FieldScope>
+                </>
+              }
+              footer={
+                <ListPagination
+                  page={page}
+                  pageSize={pageSize}
+                  total={total}
+                  onPageChange={setPage}
+                  disabled={loading}
+                />
+              }
             >
-              <table className="w-full min-w-[960px] text-sm">
-                <thead className="bg-muted/30 text-left text-xs text-muted-foreground">
-                  <tr>
-                    <th className="min-w-[220px] px-3 py-2">{t("tenders.field.name")}</th>
-                    <th className="min-w-[160px] px-3 py-2">{t("tenders.field.customer")}</th>
-                    <th className="whitespace-nowrap px-3 py-2">{t("tenders.field.deadline")}</th>
-                    <th className="whitespace-nowrap px-3 py-2">{t("tenders.field.status")}</th>
-                    <th className="whitespace-nowrap px-3 py-2">{t("tenders.field.checklist")}</th>
-                    <th className="whitespace-nowrap px-3 py-2">{t("tenders.field.preparer")}</th>
-                    <th className="whitespace-nowrap px-3 py-2">{t("tenders.field.updatedAt")}</th>
-                    <th className="w-24 px-3 py-2 text-right"> </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {rows.map((r) => {
-                    return (
-                      <tr
-                        key={r.id}
-                        className="cursor-pointer border-t align-top hover:bg-muted/50"
-                        {...rowAction(() => openDetail(r.id))}
-                      >
-                        <td className="min-w-[220px] px-3 py-2">
-                          <div className="font-medium">{r.name}</div>
-                          <div className="whitespace-nowrap text-xs text-muted-foreground">
-                            {r.code}
-                          </div>
-                        </td>
-                        <td className="min-w-[160px] px-3 py-2">{r.customerName}</td>
-                        <td className="whitespace-nowrap px-3 py-2">
-                          <div
-                            className={cn(r.isDeadlineImminent && "font-semibold text-destructive")}
-                          >
-                            {formatDate(r.submissionDeadline, lang)}
-                          </div>
-                          {r.isDeadlineImminent && (
+              {loading ? (
+                <PageLoading />
+              ) : error ? (
+                <PageError message={error} onRetry={() => void fetchList()} />
+              ) : rows.length === 0 ? (
+                hasFilter ? (
+                  <PageNoMatches onClear={clearFilters} />
+                ) : (
+                  <PageEmpty
+                    message={t("tenders.empty")}
+                    action={
+                      canManage && (
+                        <Button variant="outline" size="sm" onClick={openCreate}>
+                          {t("tenders.emptyCta")}
+                        </Button>
+                      )
+                    }
+                  />
+                )
+              ) : (
+                <>
+                  {/* Mobile / tablet card view */}
+                  <div className="divide-y xl:hidden" data-testid="tender-list-cards">
+                    {rows.map((r) => {
+                      return (
+                        <article
+                          key={r.id}
+                          className="cursor-pointer p-3 hover:bg-muted/60"
+                          onClick={() => openDetail(r.id)}
+                        >
+                          <header className="flex items-start justify-between gap-2">
+                            <div className="flex min-w-0 items-start gap-2">
+                              <div className="min-w-0">
+                                <h3 className="break-words text-sm font-semibold leading-tight">
+                                  {r.name}
+                                </h3>
+                                <p className="mt-0.5 break-words text-xs text-muted-foreground">
+                                  {r.code} · {r.customerName}
+                                </p>
+                              </div>
+                            </div>
                             <Badge
+                              className={cn(
+                                "shrink-0 whitespace-nowrap",
+                                STATUS_BADGE_STYLES[r.status],
+                              )}
                               variant="outline"
-                              className="mt-1 border-destructive/20 bg-destructive/10 text-destructive"
                             >
-                              {t("tenders.badge.deadlineImminent")}
+                              {statusLabel(r.status)}
                             </Badge>
-                          )}
-                        </td>
-                        <td className="whitespace-nowrap px-3 py-2">
-                          <Badge className={STATUS_BADGE_STYLES[r.status]} variant="outline">
-                            {statusLabel(r.status)}
-                          </Badge>
-                        </td>
-                        <td className="whitespace-nowrap px-3 py-2">
-                          <div className="flex items-center gap-2">
-                            <Progress value={r.checklistCompletionPercent} className="h-1.5 w-20" />
-                            <span className="text-xs tabular-nums text-muted-foreground">
-                              {r.checklistCompletionPercent}%
-                            </span>
-                          </div>
-                        </td>
-                        <td className="whitespace-nowrap px-3 py-2 text-muted-foreground">
-                          {r.preparerName ?? "—"}
-                        </td>
-                        <td className="whitespace-nowrap px-3 py-2 text-xs text-muted-foreground">
-                          {formatDate(r.updatedAt, lang)}
-                        </td>
-                        <td className="px-3 py-2" onClick={(e) => e.stopPropagation()}>
-                          <div className="flex justify-end gap-1">{renderRowActions(r)}</div>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          </>
-        )}
+                          </header>
 
-        {/* Pagination */}
-        {total > pageSize && (
-          <div className="flex flex-col items-center justify-between gap-2 text-sm sm:flex-row">
-            <span className="text-muted-foreground">
-              {page} / {totalPages} · {total}
-            </span>
-            <div className="flex gap-2">
-              <Button
-                size="sm"
-                variant="outline"
-                disabled={page <= 1}
-                onClick={() => setPage(page - 1)}
-              >
-                ←
-              </Button>
-              <Button
-                size="sm"
-                variant="outline"
-                disabled={page >= totalPages}
-                onClick={() => setPage(page + 1)}
-              >
-                →
-              </Button>
-            </div>
-          </div>
+                          {r.isDeadlineImminent && (
+                            <div className="mt-2 flex items-center gap-1 text-xs text-destructive">
+                              <AlertTriangle className="h-3.5 w-3.5" />
+                              <span>{t("tenders.badge.deadlineImminent")}</span>
+                            </div>
+                          )}
+
+                          <dl className="mt-3 grid grid-cols-2 gap-x-3 gap-y-2 text-xs">
+                            <div>
+                              <dt className="text-muted-foreground">
+                                {t("tenders.field.deadline")}
+                              </dt>
+                              <dd
+                                className={cn(
+                                  "font-medium",
+                                  r.isDeadlineImminent && "text-destructive",
+                                )}
+                              >
+                                {formatDate(r.submissionDeadline, lang)}
+                              </dd>
+                            </div>
+                            <div>
+                              <dt className="text-muted-foreground">
+                                {t("tenders.field.openingDate")}
+                              </dt>
+                              <dd className="font-medium">{formatDate(r.openingDate, lang)}</dd>
+                            </div>
+                            <div>
+                              <dt className="text-muted-foreground">
+                                {t("tenders.field.preparer")}
+                              </dt>
+                              <dd className="break-words font-medium">{r.preparerName ?? "—"}</dd>
+                            </div>
+                            <div>
+                              <dt className="text-muted-foreground">
+                                {t("tenders.field.checklist")}
+                              </dt>
+                              <dd>
+                                <div className="flex items-center gap-2">
+                                  <Progress
+                                    value={r.checklistCompletionPercent}
+                                    className="h-1.5"
+                                  />
+                                  <span className="text-xs tabular-nums text-muted-foreground">
+                                    {r.checklistCompletionPercent}%
+                                  </span>
+                                </div>
+                              </dd>
+                            </div>
+                          </dl>
+
+                          <footer
+                            className="mt-2 flex items-center justify-between gap-1"
+                            onClick={(e) => e.stopPropagation()}
+                          >
+                            <span className="text-xs text-muted-foreground">
+                              {formatDate(r.updatedAt, lang)}
+                            </span>
+                            <div className="flex gap-1">{renderRowActions(r)}</div>
+                          </footer>
+                        </article>
+                      );
+                    })}
+                  </div>
+
+                  {/* Desktop table */}
+                  <div
+                    className="hidden max-w-full overflow-x-auto xl:block"
+                    data-testid="tender-list-table"
+                  >
+                    <table className="w-full min-w-[960px] text-sm">
+                      <thead className="bg-muted/30 text-left text-xs text-muted-foreground">
+                        <tr>
+                          <th className="min-w-[220px] px-3 py-2">{t("tenders.field.name")}</th>
+                          <th className="min-w-[160px] px-3 py-2">{t("tenders.field.customer")}</th>
+                          <th className="whitespace-nowrap px-3 py-2">
+                            {t("tenders.field.deadline")}
+                          </th>
+                          <th className="whitespace-nowrap px-3 py-2">
+                            {t("tenders.field.status")}
+                          </th>
+                          <th className="whitespace-nowrap px-3 py-2">
+                            {t("tenders.field.checklist")}
+                          </th>
+                          <th className="whitespace-nowrap px-3 py-2">
+                            {t("tenders.field.preparer")}
+                          </th>
+                          <th className="whitespace-nowrap px-3 py-2">
+                            {t("tenders.field.updatedAt")}
+                          </th>
+                          <th className="w-24 px-3 py-2 text-right"> </th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {rows.map((r) => {
+                          return (
+                            <tr
+                              key={r.id}
+                              className="cursor-pointer border-t align-top hover:bg-muted/50"
+                              {...rowAction(() => openDetail(r.id))}
+                            >
+                              <td className="min-w-[220px] px-3 py-2">
+                                <div className="font-medium">{r.name}</div>
+                                <div className="whitespace-nowrap text-xs text-muted-foreground">
+                                  {r.code}
+                                </div>
+                              </td>
+                              <td className="min-w-[160px] px-3 py-2">{r.customerName}</td>
+                              <td className="whitespace-nowrap px-3 py-2">
+                                <div
+                                  className={cn(
+                                    r.isDeadlineImminent && "font-semibold text-destructive",
+                                  )}
+                                >
+                                  {formatDate(r.submissionDeadline, lang)}
+                                </div>
+                                {r.isDeadlineImminent && (
+                                  <Badge
+                                    variant="outline"
+                                    className="mt-1 border-destructive/20 bg-destructive/10 text-destructive"
+                                  >
+                                    {t("tenders.badge.deadlineImminent")}
+                                  </Badge>
+                                )}
+                              </td>
+                              <td className="whitespace-nowrap px-3 py-2">
+                                <Badge className={STATUS_BADGE_STYLES[r.status]} variant="outline">
+                                  {statusLabel(r.status)}
+                                </Badge>
+                              </td>
+                              <td className="whitespace-nowrap px-3 py-2">
+                                <div className="flex items-center gap-2">
+                                  <Progress
+                                    value={r.checklistCompletionPercent}
+                                    className="h-1.5 w-20"
+                                  />
+                                  <span className="text-xs tabular-nums text-muted-foreground">
+                                    {r.checklistCompletionPercent}%
+                                  </span>
+                                </div>
+                              </td>
+                              <td className="whitespace-nowrap px-3 py-2 text-muted-foreground">
+                                {r.preparerName ?? "—"}
+                              </td>
+                              <td className="whitespace-nowrap px-3 py-2 text-xs text-muted-foreground">
+                                {formatDate(r.updatedAt, lang)}
+                              </td>
+                              <td className="px-3 py-2" onClick={(e) => e.stopPropagation()}>
+                                <div className="flex justify-end gap-1">{renderRowActions(r)}</div>
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                </>
+              )}
+            </ListPanel>
+          </>
         )}
       </div>
 
