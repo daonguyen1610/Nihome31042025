@@ -251,7 +251,11 @@ const Workflows = () => {
   const issueText = (issue: WorkflowStepIssue, stepNumber: number) =>
     t(`workflow.issue.${issue.issue}`, {
       n: stepNumber,
-      role: issue.roleLabelKey ? t(issue.roleLabelKey) : roleLabel(issue.roleCode),
+      // roleLabel names the department of a "role:department" step; the key alone would drop it.
+      role:
+        findRole(issue.roleCode) || !issue.roleLabelKey
+          ? roleLabel(issue.roleCode)
+          : t(issue.roleLabelKey),
     });
   const issueFor = (w: WorkflowConfig | undefined, step: WorkflowStep) =>
     w?.stepIssues?.find(

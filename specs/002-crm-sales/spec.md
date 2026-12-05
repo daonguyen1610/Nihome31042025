@@ -85,10 +85,10 @@ stateDiagram-v2
   Nhap --> ChoKD: Gửi duyệt, chọn một người mỗi bước
   ChoKD --> ChoBGD: Người Kinh doanh được chọn duyệt
   ChoKD --> Nhap: Trả lại, bắt buộc có lý do
-  ChoKD --> Nhap: Người phụ trách rút về Nháp
+  ChoKD --> Nhap: Người phụ trách hoặc người xem mọi báo giá rút về Nháp
   ChoBGD --> DaDuyet: Người Ban Giám đốc được chọn duyệt
   ChoBGD --> Nhap: Trả lại, bắt buộc có lý do
-  ChoBGD --> Nhap: Người phụ trách rút về Nháp
+  ChoBGD --> Nhap: Người phụ trách hoặc người xem mọi báo giá rút về Nháp
   DaDuyet --> Nhap: Sửa giá sau duyệt
   DaDuyet --> DaGui: Gửi khách, cần rà soát Tài chính đúng phiên bản
   DaGui --> KhachDuyet: Khách duyệt
