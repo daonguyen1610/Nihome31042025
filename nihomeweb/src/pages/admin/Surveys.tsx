@@ -29,7 +29,9 @@ import { useToast } from "@/hooks/use-toast";
 import { usePermissions } from "@/hooks/usePermissions";
 import { ADMIN_PERMS } from "@/lib/adminPermissions";
 import { extractApiError } from "@/lib/apiError";
-import { PageLoading, PageError } from "@/components/PageState";
+import { PageHeader, ListPanel } from "@/components/admin/ListLayout";
+import { ListPagination } from "@/components/admin/ListPagination";
+import { PageEmpty, PageError, PageLoading, PageNoMatches } from "@/components/PageState";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -217,6 +219,7 @@ const AdminSurveys = () => {
   const [dateFrom, setDateFrom] = useState<string>("");
   const [dateTo, setDateTo] = useState<string>("");
   const [page, setPage] = useState(1);
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const pageSize = 20;
 
   // lookup options
@@ -371,8 +374,6 @@ const AdminSurveys = () => {
       ],
     });
 
-  const totalPages = Math.max(1, Math.ceil(total / pageSize));
-
   const hasActiveFilter =
     search.trim().length > 0 ||
     constructionType !== "" ||
@@ -382,6 +383,16 @@ const AdminSurveys = () => {
     statusFilter !== "" ||
     dateFrom !== "" ||
     dateTo !== "";
+
+  const filterCount = [
+    constructionType,
+    statusFilter,
+    driveStatus,
+    surveyorUserId,
+    linkedProjectId,
+    dateFrom,
+    dateTo,
+  ].filter(Boolean).length;
 
   const surveyorOptions = useMemo(() => users.map((u) => personOption(u, t)), [users, t]);
   const projectOptions = useMemo(
@@ -561,387 +572,382 @@ const AdminSurveys = () => {
   return (
     <AdminLayout>
       <div className="space-y-4">
-        <header className="flex flex-wrap items-start justify-between gap-3">
-          <div className="flex flex-col gap-1">
-            <h1 className="text-foreground text-2xl font-semibold">{t("surveys.title")}</h1>
-            <p className="text-sm text-muted-foreground">{t("surveys.subtitle")}</p>
-          </div>
-          {canManage ? (
-            <Button size="sm" onClick={openCreate}>
-              <Plus className="mr-1 h-4 w-4" />
-              {t("surveys.new")}
-            </Button>
-          ) : null}
-        </header>
-
-        <section className="rounded-lg border border-border bg-card p-3">
-          <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-4">
-            <FieldScope className="lg:col-span-2">
-              <Label className="text-xs">{t("surveys.filter.search")}</Label>
-              <div className="relative mt-1">
-                <Search className="pointer-events-none absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-                <Input
-                  className="pl-8"
-                  value={search}
-                  onChange={(e) => {
-                    setSearch(e.target.value);
-                    setPage(1);
-                  }}
-                  placeholder={t("surveys.filter.search")}
-                />
-              </div>
-            </FieldScope>
-            <FieldScope>
-              <Label className="text-xs">{t("surveys.field.constructionType")}</Label>
-              <Select
-                value={constructionType}
-                onValueChange={(v) => {
-                  setConstructionType(v === "__all__" ? "" : v);
-                  setPage(1);
-                }}
+        <PageHeader
+          title={t("surveys.title")}
+          count={total}
+          description={t("surveys.subtitle")}
+          actions={
+            <>
+              <Button
+                aria-label={t("common.refresh")}
+                variant="outline"
+                onClick={() => void fetchList()}
+                disabled={loading}
               >
-                <SelectTrigger className="mt-1 h-9">
-                  <SelectValue placeholder={t("surveys.filter.allConstructionTypes")} />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="__all__">
-                    {t("surveys.filter.allConstructionTypes")}
-                  </SelectItem>
-                  {constructionTypes.map((c) => (
-                    <SelectItem key={c.code} value={c.code}>
-                      {c.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </FieldScope>
-            <FieldScope>
-              <Label className="text-xs">{t("surveys.field.status")}</Label>
-              <Select
-                value={statusFilter || "__all__"}
-                onValueChange={(v) => {
-                  setStatusFilter(v === "__all__" ? "" : (v as SurveyStatus));
-                  setPage(1);
-                }}
-              >
-                <SelectTrigger className="mt-1 h-9">
-                  <SelectValue placeholder={t("surveys.filter.allStatuses")} />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="__all__">{t("surveys.filter.allStatuses")}</SelectItem>
-                  {SURVEY_STATUSES.map((s) => (
-                    <SelectItem key={s} value={s}>
-                      {t(`surveys.status.${s}`)}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </FieldScope>
-            <FieldScope>
-              <div className="flex items-center gap-1">
-                <Label className="text-xs">{t("surveys.field.driveStatus")}</Label>
-                <DriveStatusHelp />
-              </div>
-              <Select
-                value={driveStatus}
-                onValueChange={(v) => {
-                  setDriveStatus(v === "__all__" ? "" : (v as SurveyDriveSyncStatus));
-                  setPage(1);
-                }}
-              >
-                <SelectTrigger className="mt-1 h-9">
-                  <SelectValue placeholder={t("surveys.filter.allDriveStatuses")} />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="__all__">{t("surveys.filter.allDriveStatuses")}</SelectItem>
-                  {SURVEY_DRIVE_STATUSES.map((s) => (
-                    <SelectItem key={s} value={s}>
-                      {t(`surveys.driveStatus.${s}`)}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </FieldScope>
-            {canPickSurveyor && surveyorOptions.length > 0 ? (
-              <FieldScope>
-                <Label className="text-xs">{t("surveys.field.surveyor")}</Label>
-                <SearchableSelect
-                  className="mt-1"
-                  value={surveyorUserId != null ? String(surveyorUserId) : ""}
-                  onChange={(v) => {
-                    setSurveyorUserId(v ? Number(v) : null);
-                    setPage(1);
-                  }}
-                  options={[
-                    { value: "", label: t("surveys.filter.allSurveyors") },
-                    ...surveyorOptions,
-                  ]}
-                  placeholder={t("surveys.filter.allSurveyors")}
-                />
-              </FieldScope>
-            ) : null}
-            {projectOptions.length > 0 ? (
-              <FieldScope>
-                <Label className="text-xs">{t("surveys.field.linkedProject")}</Label>
-                <SearchableSelect
-                  className="mt-1"
-                  value={linkedProjectId != null ? String(linkedProjectId) : ""}
-                  onChange={(v) => {
-                    setLinkedProjectId(v ? Number(v) : null);
-                    setPage(1);
-                  }}
-                  options={[
-                    { value: "", label: t("surveys.filter.allProjects") },
-                    ...projectOptions,
-                  ]}
-                  placeholder={t("surveys.filter.allProjects")}
-                />
-              </FieldScope>
-            ) : null}
-            <FieldScope>
-              <Label className="text-xs">{t("surveys.filter.dateFrom")}</Label>
-              <Input
-                type="date"
-                className="mt-1 h-9"
-                value={toDateInputValue(dateFrom)}
-                onChange={(e) => {
-                  setDateFrom(e.target.value);
-                  setPage(1);
-                }}
-              />
-            </FieldScope>
-            <FieldScope>
-              <Label className="text-xs">{t("surveys.filter.dateTo")}</Label>
-              <Input
-                type="date"
-                className="mt-1 h-9"
-                value={toDateInputValue(dateTo)}
-                onChange={(e) => {
-                  setDateTo(e.target.value);
-                  setPage(1);
-                }}
-              />
-            </FieldScope>
-          </div>
-          <div className="mt-3 flex flex-wrap items-center gap-2">
-            <Button variant="outline" size="sm" onClick={() => void fetchList()} disabled={loading}>
-              <RefreshCcw className={cn("mr-1 h-4 w-4", loading && "animate-spin")} />
-              {t("common.refresh")}
-            </Button>
-            <Button variant="ghost" size="sm" onClick={resetFilters} disabled={loading}>
-              {t("common.reset")}
-            </Button>
-            <AdminExportButton
-              onClick={() => void exportSurveys()}
-              disabled={total === 0 || exporting}
-              label={exporting ? t("common.exporting") : undefined}
-              className="h-9"
-            />
-            <span className="ml-auto text-xs text-muted-foreground">
-              {t("surveys.total").replace("{count}", String(total))}
-            </span>
-          </div>
-        </section>
-
-        {loading ? (
-          <PageLoading />
-        ) : error ? (
-          <PageError message={error} onRetry={() => void fetchList()} />
-        ) : rows.length === 0 ? (
-          <div className="rounded-md border border-dashed p-10 text-center text-sm text-muted-foreground">
-            <p>{hasActiveFilter ? t("surveys.emptyFiltered") : t("surveys.empty")}</p>
-            {hasActiveFilter ? (
-              <Button variant="outline" size="sm" className="mt-3" onClick={resetFilters}>
-                {t("common.reset")}
+                <RefreshCcw className={cn("h-4 w-4", loading && "animate-spin")} />
               </Button>
-            ) : null}
-          </div>
-        ) : (
-          <>
-            {/* Mobile / tablet card view */}
-            <div className="grid gap-3 xl:hidden">
-              {rows.map((r) => {
-                const canDelete = canManage;
-                return (
-                  <article
-                    key={r.id}
-                    className="cursor-pointer rounded-lg border bg-card p-3 hover:bg-muted/70"
-                    onClick={() => openDetail(r.id)}
-                  >
-                    <header className="flex items-start justify-between gap-2">
-                      <div className="flex min-w-0 items-start gap-2">
-                        <div className="min-w-0">
-                          <h3 className="break-words text-sm font-semibold leading-tight">
-                            {r.location}
-                          </h3>
-                          <p className="mt-0.5 text-xs text-muted-foreground">
-                            {r.code}
-                            {r.constructionTypeLabel ? ` · ${r.constructionTypeLabel}` : ""}
-                          </p>
-                        </div>
-                      </div>
-                      <DriveStatusBadge status={r.driveSyncStatus} error={r.driveSyncError} />
-                    </header>
-                    <dl className="mt-2 grid grid-cols-2 gap-2 text-xs">
-                      <div>
-                        <dt className="text-muted-foreground">{t("surveys.field.surveyDate")}</dt>
-                        <dd className="font-medium">
-                          <SurveyWhen survey={r} lang={lang} />
-                          <SurveyStatusBadge survey={r} className="mt-1" />
-                        </dd>
-                      </div>
-                      <div>
-                        <dt className="text-muted-foreground">{t("surveys.field.surveyor")}</dt>
-                        <dd className="font-medium">
-                          <SurveyPeople survey={r} />
-                        </dd>
-                      </div>
-                      <div className="col-span-2">
-                        <dt className="text-muted-foreground">
-                          {t("surveys.field.projectOrOpportunity")}
-                        </dt>
-                        <dd className="break-words font-medium">
-                          {r.linkedProjectName ?? r.linkedOpportunityName ?? "—"}
-                        </dd>
-                      </div>
-                    </dl>
-                    {canManage ? (
-                      <div
-                        className="mt-2 flex justify-end gap-1.5"
-                        onClick={(e) => e.stopPropagation()}
-                      >
-                        <Button variant="ghost" size="sm" onClick={() => void openEdit(r.id)}>
-                          <Pencil className="mr-1 h-3.5 w-3.5" />
-                          {t("common.edit")}
-                        </Button>
-                        {canDelete ? (
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            className="text-destructive hover:bg-destructive/10 hover:text-danger-strong"
-                            onClick={() => void openDelete(r)}
-                          >
-                            <Trash2 className="mr-1 h-3.5 w-3.5" />
-                            {t("common.delete")}
-                          </Button>
-                        ) : null}
-                      </div>
-                    ) : null}
-                  </article>
-                );
-              })}
-            </div>
+              <AdminExportButton
+                onClick={() => void exportSurveys()}
+                disabled={total === 0 || exporting}
+                label={exporting ? t("common.exporting") : undefined}
+              />
+              {canManage && (
+                <Button onClick={openCreate}>
+                  <Plus className="mr-2 h-4 w-4" />
+                  {t("surveys.new")}
+                </Button>
+              )}
+            </>
+          }
+        />
 
-            {/* Desktop table */}
-            <div className="hidden overflow-x-auto rounded-lg border border-border bg-card xl:block">
-              <table className="min-w-full text-sm">
-                <thead className="bg-muted/30 text-left text-xs text-muted-foreground">
-                  <tr>
-                    <th className="px-3 py-2">{t("surveys.field.code")}</th>
-                    <th className="px-3 py-2">{t("surveys.field.location")}</th>
-                    <th className="px-3 py-2">{t("surveys.field.surveyDate")}</th>
-                    <th className="min-w-[140px] px-3 py-2">{t("surveys.field.surveyor")}</th>
-                    <th className="px-3 py-2">{t("surveys.field.projectOrOpportunity")}</th>
-                    <th className="px-3 py-2">
-                      <span className="inline-flex items-center gap-1">
-                        {t("surveys.field.driveStatus")}
-                        <DriveStatusHelp />
-                      </span>
-                    </th>
-                    {canManage ? <th className="px-3 py-2 text-right"></th> : null}
-                  </tr>
-                </thead>
-                <tbody>
-                  {rows.map((r) => {
-                    const canDelete = canManage;
-                    return (
-                      <tr
-                        key={r.id}
-                        className="cursor-pointer border-t align-top hover:bg-muted/60"
-                        {...rowAction(() => openDetail(r.id))}
-                      >
-                        <td className="whitespace-nowrap px-3 py-2 font-mono text-xs">{r.code}</td>
-                        <td className="min-w-[200px] px-3 py-2 break-words">
-                          <span className="font-medium">{r.location}</span>
-                          {r.constructionTypeLabel ? (
-                            <span className="block text-xs text-muted-foreground">
-                              {r.constructionTypeLabel}
-                            </span>
-                          ) : null}
-                        </td>
-                        <td className="whitespace-nowrap px-3 py-2 text-xs">
-                          <SurveyWhen survey={r} lang={lang} />
-                          <SurveyStatusBadge survey={r} className="mt-1 flex w-fit" />
-                        </td>
-                        <td className="px-3 py-2 text-xs">
-                          <SurveyPeople survey={r} />
-                        </td>
-                        <td className="min-w-[140px] px-3 py-2 text-xs">
-                          {r.linkedProjectName ?? r.linkedOpportunityName ?? "—"}
-                        </td>
-                        <td className="whitespace-nowrap px-3 py-2">
-                          <DriveStatusBadge status={r.driveSyncStatus} error={r.driveSyncError} />
-                        </td>
-                        {canManage ? (
-                          <td
-                            className="whitespace-nowrap px-3 py-2 text-right"
-                            onClick={(e) => e.stopPropagation()}
-                          >
+        <ListPanel
+          search={
+            <div className="relative">
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+              <Input
+                aria-label={t("surveys.filter.search")}
+                className="pl-9"
+                value={search}
+                onChange={(e) => {
+                  setSearch(e.target.value);
+                  setPage(1);
+                }}
+                placeholder={t("surveys.filter.search")}
+              />
+            </div>
+          }
+          filterCount={filterCount}
+          filtersOpen={filtersOpen}
+          onFiltersOpenChange={setFiltersOpen}
+          onClear={hasActiveFilter ? resetFilters : undefined}
+          filters={
+            <>
+              <FieldScope>
+                <Label className="text-xs">{t("surveys.field.constructionType")}</Label>
+                <Select
+                  value={constructionType}
+                  onValueChange={(v) => {
+                    setConstructionType(v === "__all__" ? "" : v);
+                    setPage(1);
+                  }}
+                >
+                  <SelectTrigger className="mt-1">
+                    <SelectValue placeholder={t("surveys.filter.allConstructionTypes")} />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="__all__">
+                      {t("surveys.filter.allConstructionTypes")}
+                    </SelectItem>
+                    {constructionTypes.map((c) => (
+                      <SelectItem key={c.code} value={c.code}>
+                        {c.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </FieldScope>
+              <FieldScope>
+                <Label className="text-xs">{t("surveys.field.status")}</Label>
+                <Select
+                  value={statusFilter || "__all__"}
+                  onValueChange={(v) => {
+                    setStatusFilter(v === "__all__" ? "" : (v as SurveyStatus));
+                    setPage(1);
+                  }}
+                >
+                  <SelectTrigger className="mt-1">
+                    <SelectValue placeholder={t("surveys.filter.allStatuses")} />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="__all__">{t("surveys.filter.allStatuses")}</SelectItem>
+                    {SURVEY_STATUSES.map((s) => (
+                      <SelectItem key={s} value={s}>
+                        {t(`surveys.status.${s}`)}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </FieldScope>
+              <FieldScope>
+                <div className="flex items-center gap-1">
+                  <Label className="text-xs">{t("surveys.field.driveStatus")}</Label>
+                  <DriveStatusHelp />
+                </div>
+                <Select
+                  value={driveStatus}
+                  onValueChange={(v) => {
+                    setDriveStatus(v === "__all__" ? "" : (v as SurveyDriveSyncStatus));
+                    setPage(1);
+                  }}
+                >
+                  <SelectTrigger className="mt-1">
+                    <SelectValue placeholder={t("surveys.filter.allDriveStatuses")} />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="__all__">{t("surveys.filter.allDriveStatuses")}</SelectItem>
+                    {SURVEY_DRIVE_STATUSES.map((s) => (
+                      <SelectItem key={s} value={s}>
+                        {t(`surveys.driveStatus.${s}`)}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </FieldScope>
+              {canPickSurveyor && surveyorOptions.length > 0 ? (
+                <FieldScope>
+                  <Label className="text-xs">{t("surveys.field.surveyor")}</Label>
+                  <SearchableSelect
+                    className="mt-1"
+                    value={surveyorUserId != null ? String(surveyorUserId) : ""}
+                    onChange={(v) => {
+                      setSurveyorUserId(v ? Number(v) : null);
+                      setPage(1);
+                    }}
+                    options={[
+                      { value: "", label: t("surveys.filter.allSurveyors") },
+                      ...surveyorOptions,
+                    ]}
+                    placeholder={t("surveys.filter.allSurveyors")}
+                  />
+                </FieldScope>
+              ) : null}
+              {projectOptions.length > 0 ? (
+                <FieldScope>
+                  <Label className="text-xs">{t("surveys.field.linkedProject")}</Label>
+                  <SearchableSelect
+                    className="mt-1"
+                    value={linkedProjectId != null ? String(linkedProjectId) : ""}
+                    onChange={(v) => {
+                      setLinkedProjectId(v ? Number(v) : null);
+                      setPage(1);
+                    }}
+                    options={[
+                      { value: "", label: t("surveys.filter.allProjects") },
+                      ...projectOptions,
+                    ]}
+                    placeholder={t("surveys.filter.allProjects")}
+                  />
+                </FieldScope>
+              ) : null}
+              <FieldScope>
+                <Label className="text-xs">{t("surveys.filter.dateFrom")}</Label>
+                <Input
+                  type="date"
+                  className="mt-1"
+                  value={toDateInputValue(dateFrom)}
+                  onChange={(e) => {
+                    setDateFrom(e.target.value);
+                    setPage(1);
+                  }}
+                />
+              </FieldScope>
+              <FieldScope>
+                <Label className="text-xs">{t("surveys.filter.dateTo")}</Label>
+                <Input
+                  type="date"
+                  className="mt-1"
+                  value={toDateInputValue(dateTo)}
+                  onChange={(e) => {
+                    setDateTo(e.target.value);
+                    setPage(1);
+                  }}
+                />
+              </FieldScope>
+            </>
+          }
+          footer={
+            <ListPagination
+              page={page}
+              pageSize={pageSize}
+              total={total}
+              onPageChange={setPage}
+              disabled={loading}
+            />
+          }
+        >
+          {loading ? (
+            <PageLoading />
+          ) : error ? (
+            <PageError message={error} onRetry={() => void fetchList()} />
+          ) : rows.length === 0 ? (
+            hasActiveFilter ? (
+              <PageNoMatches onClear={resetFilters} />
+            ) : (
+              <PageEmpty
+                message={t("surveys.empty")}
+                action={
+                  canManage && (
+                    <Button variant="outline" size="sm" onClick={openCreate}>
+                      {t("surveys.new")}
+                    </Button>
+                  )
+                }
+              />
+            )
+          ) : (
+            <>
+              {/* Mobile / tablet card view */}
+              <div className="divide-y xl:hidden">
+                {rows.map((r) => {
+                  const canDelete = canManage;
+                  return (
+                    <article
+                      key={r.id}
+                      className="cursor-pointer p-3 hover:bg-muted/60"
+                      onClick={() => openDetail(r.id)}
+                    >
+                      <header className="flex items-start justify-between gap-2">
+                        <div className="flex min-w-0 items-start gap-2">
+                          <div className="min-w-0">
+                            <h3 className="break-words text-sm font-semibold leading-tight">
+                              {r.location}
+                            </h3>
+                            <p className="mt-0.5 text-xs text-muted-foreground">
+                              {r.code}
+                              {r.constructionTypeLabel ? ` · ${r.constructionTypeLabel}` : ""}
+                            </p>
+                          </div>
+                        </div>
+                        <DriveStatusBadge status={r.driveSyncStatus} error={r.driveSyncError} />
+                      </header>
+                      <dl className="mt-2 grid grid-cols-2 gap-2 text-xs">
+                        <div>
+                          <dt className="text-muted-foreground">{t("surveys.field.surveyDate")}</dt>
+                          <dd className="font-medium">
+                            <SurveyWhen survey={r} lang={lang} />
+                            <SurveyStatusBadge survey={r} className="mt-1" />
+                          </dd>
+                        </div>
+                        <div>
+                          <dt className="text-muted-foreground">{t("surveys.field.surveyor")}</dt>
+                          <dd className="font-medium">
+                            <SurveyPeople survey={r} />
+                          </dd>
+                        </div>
+                        <div className="col-span-2">
+                          <dt className="text-muted-foreground">
+                            {t("surveys.field.projectOrOpportunity")}
+                          </dt>
+                          <dd className="break-words font-medium">
+                            {r.linkedProjectName ?? r.linkedOpportunityName ?? "—"}
+                          </dd>
+                        </div>
+                      </dl>
+                      {canManage ? (
+                        <div
+                          className="mt-2 flex justify-end gap-1.5"
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          <Button variant="ghost" size="sm" onClick={() => void openEdit(r.id)}>
+                            <Pencil className="mr-1 h-3.5 w-3.5" />
+                            {t("common.edit")}
+                          </Button>
+                          {canDelete ? (
                             <Button
-                              aria-label={t("common.edit")}
                               variant="ghost"
                               size="sm"
-                              onClick={() => void openEdit(r.id)}
+                              className="text-destructive hover:bg-destructive/10 hover:text-danger-strong"
+                              onClick={() => void openDelete(r)}
                             >
-                              <Pencil className="h-3.5 w-3.5" />
+                              <Trash2 className="mr-1 h-3.5 w-3.5" />
+                              {t("common.delete")}
                             </Button>
-                            {canDelete ? (
-                              <Button
-                                aria-label={t("common.delete")}
-                                variant="ghost"
-                                size="sm"
-                                className="text-destructive hover:bg-destructive/10 hover:text-danger-strong"
-                                onClick={() => void openDelete(r)}
-                              >
-                                <Trash2 className="h-3.5 w-3.5" />
-                              </Button>
+                          ) : null}
+                        </div>
+                      ) : null}
+                    </article>
+                  );
+                })}
+              </div>
+
+              {/* Desktop table */}
+              <div className="hidden overflow-x-auto xl:block">
+                <table className="min-w-full text-sm">
+                  <thead className="bg-muted/30 text-left text-xs text-muted-foreground">
+                    <tr>
+                      <th className="px-3 py-2">{t("surveys.field.code")}</th>
+                      <th className="px-3 py-2">{t("surveys.field.location")}</th>
+                      <th className="px-3 py-2">{t("surveys.field.surveyDate")}</th>
+                      <th className="min-w-[140px] px-3 py-2">{t("surveys.field.surveyor")}</th>
+                      <th className="px-3 py-2">{t("surveys.field.projectOrOpportunity")}</th>
+                      <th className="px-3 py-2">
+                        <span className="inline-flex items-center gap-1">
+                          {t("surveys.field.driveStatus")}
+                          <DriveStatusHelp />
+                        </span>
+                      </th>
+                      {canManage ? <th className="px-3 py-2 text-right"></th> : null}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {rows.map((r) => {
+                      const canDelete = canManage;
+                      return (
+                        <tr
+                          key={r.id}
+                          className="cursor-pointer border-t align-top hover:bg-muted/60"
+                          {...rowAction(() => openDetail(r.id))}
+                        >
+                          <td className="whitespace-nowrap px-3 py-2 font-mono text-xs">
+                            {r.code}
+                          </td>
+                          <td className="min-w-[200px] px-3 py-2 break-words">
+                            <span className="font-medium">{r.location}</span>
+                            {r.constructionTypeLabel ? (
+                              <span className="block text-xs text-muted-foreground">
+                                {r.constructionTypeLabel}
+                              </span>
                             ) : null}
                           </td>
-                        ) : null}
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-
-            {totalPages > 1 ? (
-              <div className="flex flex-wrap items-center justify-end gap-2 text-sm">
-                <span className="text-xs text-muted-foreground">
-                  {t("surveys.paginationLabel")
-                    .replace("{page}", String(page))
-                    .replace("{totalPages}", String(totalPages))}
-                </span>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  disabled={page <= 1}
-                  onClick={() => setPage(page - 1)}
-                >
-                  {t("common.prev")}
-                </Button>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  disabled={page >= totalPages}
-                  onClick={() => setPage(page + 1)}
-                >
-                  {t("common.next")}
-                </Button>
+                          <td className="whitespace-nowrap px-3 py-2 text-xs">
+                            <SurveyWhen survey={r} lang={lang} />
+                            <SurveyStatusBadge survey={r} className="mt-1 flex w-fit" />
+                          </td>
+                          <td className="px-3 py-2 text-xs">
+                            <SurveyPeople survey={r} />
+                          </td>
+                          <td className="min-w-[140px] px-3 py-2 text-xs">
+                            {r.linkedProjectName ?? r.linkedOpportunityName ?? "—"}
+                          </td>
+                          <td className="whitespace-nowrap px-3 py-2">
+                            <DriveStatusBadge status={r.driveSyncStatus} error={r.driveSyncError} />
+                          </td>
+                          {canManage ? (
+                            <td
+                              className="whitespace-nowrap px-3 py-2 text-right"
+                              onClick={(e) => e.stopPropagation()}
+                            >
+                              <Button
+                                aria-label={t("common.edit")}
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => void openEdit(r.id)}
+                              >
+                                <Pencil className="h-3.5 w-3.5" />
+                              </Button>
+                              {canDelete ? (
+                                <Button
+                                  aria-label={t("common.delete")}
+                                  variant="ghost"
+                                  size="sm"
+                                  className="text-destructive hover:bg-destructive/10 hover:text-danger-strong"
+                                  onClick={() => void openDelete(r)}
+                                >
+                                  <Trash2 className="h-3.5 w-3.5" />
+                                </Button>
+                              ) : null}
+                            </td>
+                          ) : null}
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
               </div>
-            ) : null}
-          </>
-        )}
+            </>
+          )}
+        </ListPanel>
       </div>
 
       {/* Create / edit dialog (NIH-100). The AC calls for a 3-step wizard; a
