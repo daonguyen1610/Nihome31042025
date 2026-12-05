@@ -39,13 +39,14 @@ public sealed class OpportunityAssessmentService(AppDbContext db, IPermissionSer
 
     /// <summary>
     /// The one gate check the three blocks (quote, move to Proposal, contract) call: an opportunity from
-    /// Proposal on, or one that does not exist, passes; before that it needs an Approved assessment.
+    /// Proposal on, or one that does not exist, passes; before that, and once Lost, it needs an Approved
+    /// assessment (a stopped opportunity never passed the gate).
     /// </summary>
     public static async Task<bool> PassedAsync(AppDbContext db, int opportunityId, CancellationToken ct)
     {
         var stage = await db.Opportunities.AsNoTracking().Where(o => o.Id == opportunityId)
             .Select(o => (OpportunityStage?)o.Stage).FirstOrDefaultAsync(ct);
-        return stage is not OpportunityStage stageValue || !BeforeGate(stageValue) ||
+        return stage is not OpportunityStage stageValue || !(BeforeGate(stageValue) || stageValue is OpportunityStage.Lost) ||
             await db.OpportunityAssessments.AsNoTracking().AnyAsync(a =>
                 a.OpportunityId == opportunityId && a.Status == OpportunityAssessmentStatus.Approved, ct);
     }

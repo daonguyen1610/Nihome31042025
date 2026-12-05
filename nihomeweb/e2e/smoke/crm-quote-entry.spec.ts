@@ -35,9 +35,9 @@ async function convertLead(api: APIRequestContext, token: string): Promise<Conve
     data: { address: "KCN Tân Phú Thạnh, Hậu Giang", representativeName: "Trần Văn Hậu" },
   });
   expect(converted.status(), "convert lead").toBe(200);
-  const lead = (await converted.json()) as ConvertedLead;
-  passGate1(lead.convertedOpportunityId);
-  return lead;
+  const convertedLead = (await converted.json()) as ConvertedLead;
+  passGate1(convertedLead.convertedOpportunityId);
+  return convertedLead;
 }
 
 async function cleanup(api: APIRequestContext, token: string, lead: ConvertedLead) {
