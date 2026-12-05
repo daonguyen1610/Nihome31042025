@@ -240,6 +240,7 @@ public class QuotesControllerTests : IntegrationTestBase
         created.GetProperty("projectBoqRevisionNumber").GetInt32().Should().Be(1);
 
         var quoteId = created.GetProperty("id").GetInt32();
+        await WithDbAsync(db => QuoteApprovalTestHelper.MakeOwnerTheCreatorAsync(db, quoteId));
         var reopenedBody = await ReadJsonAsync(await Client.GetAsync($"/api/quotes/{quoteId}"));
         reopenedBody.GetProperty("items")[0].GetProperty("itemCode").GetString().Should().Be("BOQ-01");
 
@@ -434,6 +435,7 @@ public class QuotesControllerTests : IntegrationTestBase
         var created = await Client.PostAsJsonAsync("/api/quotes", payload);
         created.StatusCode.Should().Be(HttpStatusCode.Created);
         var quoteId = (await ReadJsonAsync(created)).GetProperty("id").GetInt32();
+        await WithDbAsync(db => QuoteApprovalTestHelper.MakeOwnerTheCreatorAsync(db, quoteId));
 
         var opportunity = await ReadJsonAsync(await Client.GetAsync($"/api/opportunities/{oppId}"));
         opportunity.GetProperty("wonQuoteId").GetInt32().Should().Be(quoteId);
@@ -1099,7 +1101,16 @@ public class QuotesControllerTests : IntegrationTestBase
         var late = await DecideAsAsync("DEPT_HEAD:CRM", quoteId, "approve");
         late.StatusCode.Should().Be(HttpStatusCode.BadRequest);
         (await ReadJsonAsync(late)).GetProperty("code").GetString().Should().Be("QUOTE_APPROVAL_NOT_PENDING");
-        (await Client.PutAsJsonAsync($"/api/quotes/{quoteId}", edit)).EnsureSuccessStatusCode();
+        // The quote is a draft again, so the same edit now goes through.
+        (await Client.PutAsJsonAsync($"/api/quotes/{quoteId}", new
+        {
+            edit.areaSqm,
+            edit.unitPricePerSqm,
+            edit.rateOverrideReason,
+            edit.discountPercent,
+            edit.vatPercent,
+            rowVersion = await QuoteRowVersionAsync(quoteId),
+        })).EnsureSuccessStatusCode();
     }
 
     [Fact]
