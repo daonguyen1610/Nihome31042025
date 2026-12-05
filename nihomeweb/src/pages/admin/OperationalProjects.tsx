@@ -95,14 +95,7 @@ import {
 } from "@/services/adminApi";
 import { formatDate as formatDateInZone, formatMoney, formatNumber } from "@/lib/displaySettings";
 import { formatVnd } from "@/lib/numberFormat";
-
-const statusClass: Record<OperationalProjectStatus, string> = {
-  Planning: "border-info/30 bg-info-soft text-info-strong",
-  Active: "border-success/30 bg-success-soft text-success-strong",
-  OnHold: "border-warning/40 bg-warning-soft text-warning-strong",
-  Completed: "border-border bg-muted/30 text-foreground",
-  Cancelled: "border-destructive/20 bg-destructive/10 text-destructive",
-};
+import { operationalProjectStatusClass } from "@/lib/operationalProjectStatus";
 
 const milestoneStatusClass: Record<PaymentMilestoneStatus, string> = {
   Pending: "border-warning/40 bg-warning-soft text-warning-strong",
@@ -643,7 +636,7 @@ const OperationalProjects = () => {
                 <h1 className="text-2xl font-semibold">
                   {detail.code} · {detail.name}
                 </h1>
-                <Badge variant="outline" className={statusClass[detail.status]}>
+                <Badge variant="outline" className={operationalProjectStatusClass[detail.status]}>
                   {t(`operationalProjects.status.${detail.status}`)}
                 </Badge>
               </div>
@@ -1600,7 +1593,10 @@ const OperationalProjects = () => {
                         <td className="px-4 py-3">
                           <Badge
                             variant="outline"
-                            className={cn("whitespace-nowrap", statusClass[project.status])}
+                            className={cn(
+                              "whitespace-nowrap",
+                              operationalProjectStatusClass[project.status],
+                            )}
                           >
                             {t(`operationalProjects.status.${project.status}`)}
                           </Badge>

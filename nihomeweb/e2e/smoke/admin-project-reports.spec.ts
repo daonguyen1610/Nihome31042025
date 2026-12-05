@@ -76,31 +76,35 @@ test.describe("NIH-461 — Project operational reports", () => {
     await expect(reportsPage).not.toContainText("projectReports.");
     await expect(reportsPage.getByText(projectName, { exact: true })).toBeVisible();
     await expect(reportsPage.getByText(/Dữ liệu một phần|Partial data/i).first()).toBeVisible();
-    const projectTrigger = reportsPage.getByTestId(`project-report-trigger-${project.id}`);
+    const projectRow = reportsPage.getByTestId(`project-report-trigger-${project.id}`);
+    const secondProjectRow = reportsPage.getByTestId(`project-report-trigger-${secondProject.id}`);
     const projectContent = reportsPage.getByTestId(`project-report-content-${project.id}`);
-    const secondProjectContent = reportsPage.getByTestId(
-      `project-report-content-${secondProject.id}`,
-    );
-    await expect(projectTrigger).toHaveAttribute("aria-expanded", "false");
-    await expect(projectContent).toBeHidden();
-    await expect(secondProjectContent).toBeHidden();
+    await expect(projectRow).toBeVisible();
+    await expect(secondProjectRow).toBeVisible();
+    await expect(projectContent).toHaveCount(0);
 
-    await projectTrigger.click();
-    await expect(projectTrigger).toHaveAttribute("aria-expanded", "true");
+    // A row opens that project's own page; the other projects are not on it.
+    await projectRow.click();
+    await expect
+      .poll(() => new URL(page.url()).searchParams.get("project"))
+      .toBe(String(project.id));
     await expect(projectContent).toBeVisible();
-    await expect(secondProjectContent).toBeHidden();
-    await expect(
-      projectContent.getByText(/Tài chính theo hợp đồng|Contractual finance/i),
-    ).toBeVisible();
+    await expect(secondProjectRow).toHaveCount(0);
+    await expect(projectContent.getByText(/Mở hồ sơ dự án|Open project record/i)).toBeVisible();
+    await projectContent
+      .getByRole("tab", { name: /Tài chính theo hợp đồng|Contractual finance/i })
+      .click();
     await expect(projectContent.getByText(/không phải dòng tiền|not cash, revenue/i)).toBeVisible();
     await expect(projectContent).not.toContainText("historicalSCurve");
     await expect(projectContent).not.toContainText("ACTUAL_FINANCE_LEDGER_UNAVAILABLE");
-    await expect(projectContent.getByText(/Mở hồ sơ dự án|Open project record/i)).toBeVisible();
     await expect(
       projectContent
         .getByText(/Không có dữ liệu theo trạng thái|No status data is available/i)
         .first(),
     ).toBeVisible();
+    await projectContent
+      .getByRole("tab", { name: /Chỉ số chưa khả dụng|Unavailable metrics/i })
+      .click();
     const unavailableGroups = projectContent.getByTestId(
       `project-report-unavailable-groups-${project.id}`,
     );
@@ -112,10 +116,12 @@ test.describe("NIH-461 — Project operational reports", () => {
       contentType: "image/png",
     });
 
-    await projectTrigger.focus();
+    await reportsPage.getByTestId("project-report-back").click();
+    await expect.poll(() => new URL(page.url()).searchParams.get("project")).toBeNull();
+    await expect(projectContent).toHaveCount(0);
+    await projectRow.focus();
     await page.keyboard.press("Enter");
-    await expect(projectTrigger).toHaveAttribute("aria-expanded", "false");
-    await expect(projectContent).toBeHidden();
+    await expect(projectContent).toBeVisible();
 
     await reportsPage.locator("#report-project").click();
     await page.getByRole("option", { name: new RegExp(projectName) }).click();
@@ -126,10 +132,6 @@ test.describe("NIH-461 — Project operational reports", () => {
     await expect.poll(() => new URL(page.url()).searchParams.get("from")).toBe("2026-09-01");
     await reportsPage.locator("#report-to").fill("2026-09-30");
     await expect.poll(() => new URL(page.url()).searchParams.get("to")).toBe("2026-09-30");
-    await expect(reportsPage.getByTestId(`project-report-trigger-${project.id}`)).toHaveAttribute(
-      "aria-expanded",
-      "true",
-    );
     await expect(reportsPage.getByTestId(`project-report-content-${project.id}`)).toBeVisible();
     await expect(reportsPage).not.toContainText("2026-09-01 – 2026-12-31");
 
@@ -172,8 +174,8 @@ test.describe("NIH-461 — Project operational reports", () => {
       body: await page.screenshot(),
       contentType: "image/png",
     });
-    await reportsPage.getByTestId(`project-report-trigger-${project.id}`).click();
-    await expect(reportsPage.getByTestId(`project-report-content-${project.id}`)).toBeHidden();
+    await reportsPage.getByTestId("project-report-back").click();
+    await expect(reportsPage.getByTestId(`project-report-content-${project.id}`)).toHaveCount(0);
     await expect(reportsPage.getByText(projectName, { exact: true })).toBeVisible();
     await expect
       .poll(() =>

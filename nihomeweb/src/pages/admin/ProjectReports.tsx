@@ -3,31 +3,21 @@ import { getUiError } from "@/lib/apiError";
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
-  AlertTriangle,
+  ArrowLeft,
   ArrowUpRight,
-  CalendarClock,
-  ChartNoAxesCombined,
+  ChevronRight,
   Download,
   FileSpreadsheet,
-  HardHat,
   Loader2,
-  Scale,
-  WalletCards,
 } from "lucide-react";
 import { Link, useSearchParams } from "react-router-dom";
 import AdminLayout from "@/components/layout/AdminLayout";
+import { PageHeader, PageTabs } from "@/components/admin/ListLayout";
 import { PageEmpty, PageError, PageLoading } from "@/components/PageState";
-import {
-  Accordion,
-  AccordionContent,
-  AccordionItem,
-  AccordionTrigger,
-} from "@/components/ui/accordion";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Progress } from "@/components/ui/progress";
 import {
   Select,
   SelectContent,
@@ -40,7 +30,9 @@ import { useToast } from "@/hooks/use-toast";
 import { ADMIN_PERMS } from "@/lib/adminPermissions";
 import { extractApiError } from "@/lib/apiError";
 import { useI18n, type Lang } from "@/lib/i18n";
+import { cn } from "@/lib/utils";
 import { formatVnd, formatVndWithSymbol } from "@/lib/numberFormat";
+import { operationalProjectStatusClass } from "@/lib/operationalProjectStatus";
 import { adminApi } from "@/services/adminApi";
 import type {
   ProjectOperationalReportResponse,
@@ -53,6 +45,11 @@ import type {
 import { formatDate, formatDateTime, formatNumber } from "@/lib/displaySettings";
 
 const ALL_PROJECTS = "all";
+// The list heading and every project row share these columns, with a rule between them.
+const LIST_COLUMNS = "xl:grid-cols-[minmax(0,1fr)_9rem_10rem_12rem_6rem_2.5rem]";
+const CELL = "py-1 xl:border-l xl:px-4 xl:py-3";
+const RECORD_LINK =
+  "break-words font-medium text-foreground underline decoration-border underline-offset-4 hover:decoration-foreground";
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
 const metricLabelKey = (metricCode: string) => `projectReports.metric.${metricCode}`;
@@ -109,6 +106,29 @@ const saveBlob = (blob: Blob, fileName: string) => {
   URL.revokeObjectURL(url);
 };
 
+type ReportTab = "construction" | "acceptance" | "permits" | "finance" | "cm" | "gaps";
+
+/** Overdue records across construction, acceptance and permits; null when none can be read. */
+const overdueTotal = (report: ProjectOperationalReportResponse) => {
+  const readable = [report.construction, report.acceptance, report.permits].filter(
+    (section) => section.availability === "Available",
+  );
+  return readable.length === 0
+    ? null
+    : readable.reduce((sum, section) => sum + section.overdueCount, 0);
+};
+
+const isPartial = (report: ProjectOperationalReportResponse) =>
+  [report.design, report.construction, report.acceptance, report.permits].some(
+    (section) => section.availability !== "Available",
+  ) || report.unavailableMetrics.length > 0;
+
+const statusPillClass = (status: string) =>
+  cn(
+    "whitespace-nowrap",
+    operationalProjectStatusClass[status as keyof typeof operationalProjectStatusClass],
+  );
+
 function AvailabilityNotice({
   availability,
   reasonCode,
@@ -119,44 +139,77 @@ function AvailabilityNotice({
   const { t } = useI18n();
   if (availability === "Available") return null;
   return (
-    <div
-      className="border-l-2 border-warning/40 bg-warning-soft/60 px-3 py-2.5 text-sm text-warning-strong dark:bg-warning/20"
-      role="status"
-    >
-      <p className="font-medium text-foreground">{t("projectReports.unavailable")}</p>
-      <p className="mt-1 text-muted-foreground">
-        {reasonCode ? t(reasonLabelKey(reasonCode)) : t("projectReports.noSource")}
-      </p>
-    </div>
+    <p className="max-w-[75ch] text-sm text-muted-foreground" role="status">
+      <span className="font-medium text-foreground">{t("projectReports.unavailable")}. </span>
+      {reasonCode ? t(reasonLabelKey(reasonCode)) : t("projectReports.noSource")}
+    </p>
   );
 }
 
-function Metric({
+/** One framed group of figures. Panels sit side by side or stacked, never inside each other. */
+function Panel({
+  title,
+  note,
+  children,
+}: {
+  title: string;
+  note?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <section className="min-w-0 rounded-lg border bg-card">
+      <div className="border-b px-4 py-3">
+        <h3 className="font-semibold">{title}</h3>
+        {note && <p className="mt-1 max-w-[75ch] text-sm text-muted-foreground">{note}</p>}
+      </div>
+      <div className="space-y-5 p-4 text-sm">{children}</div>
+    </section>
+  );
+}
+
+/** Figures in ruled cells: the rules are the grid gaps showing the border colour. */
+function Figures({ children, className }: { children: React.ReactNode; className?: string }) {
+  return (
+    <dl
+      className={cn(
+        "grid grid-cols-2 gap-px overflow-hidden bg-border sm:[grid-template-columns:repeat(auto-fit,minmax(10rem,1fr))] max-sm:[&>*:last-child:nth-child(odd)]:col-span-full",
+        className,
+      )}
+    >
+      {children}
+    </dl>
+  );
+}
+
+function Figure({
   label,
   value,
+  hint,
   tone = "default",
 }: {
   label: string;
   value: string | number;
+  hint?: React.ReactNode;
   tone?: "default" | "danger";
 }) {
   return (
-    <div className="min-w-0 border-l-2 border-border pl-3">
-      <p className="text-xs text-muted-foreground">{label}</p>
-      <p
-        className={
-          tone === "danger"
-            ? "mt-1 text-xl font-semibold text-destructive"
-            : "mt-1 text-xl font-semibold"
-        }
+    <div className="min-w-0 bg-card p-3">
+      <dt className="text-xs text-muted-foreground">{label}</dt>
+      <dd
+        className={cn(
+          "mt-1 break-words text-lg font-semibold tabular-nums sm:text-xl",
+          // Red only when something is actually late.
+          tone === "danger" && value !== 0 && value !== "—" && "text-danger-strong",
+        )}
       >
         {value}
-      </p>
+      </dd>
+      {hint && <dd className="mt-0.5 text-xs text-muted-foreground">{hint}</dd>}
     </div>
   );
 }
 
-function DictionaryMetrics({
+function Ledger({
   values,
   emptyLabel,
   valueFormatter,
@@ -170,19 +223,18 @@ function DictionaryMetrics({
   const entries = Object.entries(values).filter(([, value]) => value !== 0);
   if (entries.length === 0) return <p className="text-sm text-muted-foreground">{emptyLabel}</p>;
   return (
-    <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+    <dl className="border-t">
       {entries.map(([key, value]) => (
-        <div key={key} className="min-w-0 border-b border-border/70 pb-2">
-          <p
-            className="truncate text-xs text-muted-foreground"
-            title={labelFormatter ? labelFormatter(key) : key}
-          >
+        <div key={key} className="flex items-baseline justify-between gap-4 border-b py-2">
+          <dt className="min-w-0 text-muted-foreground">
             {labelFormatter ? labelFormatter(key) : key}
-          </p>
-          <p className="mt-1 font-semibold">{valueFormatter ? valueFormatter(value) : value}</p>
+          </dt>
+          <dd className="shrink-0 font-medium tabular-nums">
+            {valueFormatter ? valueFormatter(value) : value}
+          </dd>
         </div>
       ))}
-    </div>
+    </dl>
   );
 }
 
@@ -194,46 +246,236 @@ function DrillDownLink({
   children: React.ReactNode;
 }) {
   const href = safeDrillDown(drillDown);
-  if (!href) return <span>{children}</span>;
+  if (!href) return <span className="break-words font-medium">{children}</span>;
   return (
-    <Link
-      to={href}
-      className="inline-flex items-center gap-1 font-medium text-primary hover:underline"
-    >
+    <Link to={href} className={RECORD_LINK}>
       {children}
-      <ArrowUpRight className="h-3.5 w-3.5" aria-hidden />
     </Link>
   );
 }
 
-function ReportSection({
-  title,
-  icon: Icon,
-  children,
+function RecordList({ children }: { children: React.ReactNode }) {
+  return <ul className="divide-y border-y">{children}</ul>;
+}
+
+function RecordRow({
+  record,
+  status,
+  detail,
 }: {
-  title: string;
-  icon: typeof ChartNoAxesCombined;
-  children: React.ReactNode;
+  record: React.ReactNode;
+  status: string;
+  detail?: React.ReactNode;
 }) {
   return (
-    <section className="min-w-0 border-t border-border/70 pt-4">
-      <h3 className="mb-4 flex items-center gap-2 font-semibold">
-        <Icon className="h-4 w-4 text-primary" aria-hidden />
-        {title}
-      </h3>
-      {children}
+    <li className="flex items-start justify-between gap-4 py-2">
+      <div className="min-w-0">
+        {record}
+        {detail && (
+          <div className="mt-0.5 text-xs tabular-nums text-muted-foreground">{detail}</div>
+        )}
+      </div>
+      <span className="shrink-0 text-right text-muted-foreground">{status}</span>
+    </li>
+  );
+}
+
+function ProjectRow({ report, href }: { report: ProjectOperationalReportResponse; href: string }) {
+  const { t, lang } = useI18n();
+  const rowDate = (value?: string | null) => (value ? formatDate(value, lang) : "—");
+  const overdue = overdueTotal(report);
+  const id = report.project.operationalProjectId;
+  return (
+    <li className="border-b last:border-b-0">
+      <Link
+        to={href}
+        data-testid={`project-report-trigger-${id}`}
+        className={cn("grid px-4 py-2 hover:bg-muted/40 xl:items-stretch xl:py-0", LIST_COLUMNS)}
+      >
+        <div className="min-w-0 py-1 xl:py-3 xl:pr-4">
+          <p className="font-mono text-xs text-muted-foreground">{report.project.code}</p>
+          <h2 className="break-words text-sm font-medium">{report.project.name}</h2>
+          <p className="break-words text-sm text-muted-foreground">{report.project.customerName}</p>
+        </div>
+        <div
+          className={cn(
+            CELL,
+            "flex flex-wrap items-center gap-2 xl:flex-col xl:items-start xl:gap-1",
+          )}
+        >
+          <Badge variant="outline" className={statusPillClass(report.project.status)}>
+            {t(statusKey("project", report.project.status))}
+          </Badge>
+          {isPartial(report) && (
+            <span className="text-xs text-muted-foreground">{t("projectReports.partialData")}</span>
+          )}
+        </div>
+        <p className={cn(CELL, "break-words text-sm")}>
+          <span className="text-muted-foreground xl:sr-only">{t("projectReports.manager")}: </span>
+          {report.project.projectManagerName || t("projectReports.notAssigned")}
+        </p>
+        <p
+          className={cn(
+            CELL,
+            "text-sm tabular-nums",
+            !(report.project.startDate || report.project.endDate) && "hidden xl:block",
+          )}
+        >
+          <span className="text-muted-foreground xl:sr-only">
+            {t("operationalProjects.field.period")}:{" "}
+          </span>
+          {report.project.startDate || report.project.endDate
+            ? `${rowDate(report.project.startDate)} – ${rowDate(report.project.endDate)}`
+            : "—"}
+        </p>
+        <p
+          className={cn(
+            CELL,
+            "text-sm tabular-nums xl:text-right",
+            overdue ? "font-semibold text-danger-strong" : "hidden text-muted-foreground xl:block",
+          )}
+        >
+          <span className="font-normal text-muted-foreground xl:sr-only">
+            {t("projectReports.overdue")}:{" "}
+          </span>
+          {overdue ?? "—"}
+        </p>
+        <span className="hidden items-center justify-end xl:flex">
+          <ChevronRight className="h-4 w-4 text-muted-foreground" aria-hidden />
+        </span>
+      </Link>
+    </li>
+  );
+}
+
+function ListHeading() {
+  const { t } = useI18n();
+  const cell = "py-2 xl:border-l xl:px-4";
+  return (
+    <div
+      className={cn(
+        "hidden border-y bg-muted/30 px-4 text-xs font-medium text-muted-foreground xl:grid",
+        LIST_COLUMNS,
+      )}
+      aria-hidden
+    >
+      <span className="py-2 pr-4">{t("operationalProjects.list.projectColumn")}</span>
+      <span className={cell}>{t("operationalProjects.field.status")}</span>
+      <span className={cell}>{t("operationalProjects.field.manager")}</span>
+      <span className={cell}>{t("operationalProjects.field.period")}</span>
+      <span className={cn(cell, "text-right")}>{t("projectReports.overdue")}</span>
+      <span />
+    </div>
+  );
+}
+
+function ProjectSummary({ report }: { report: ProjectOperationalReportResponse }) {
+  const { t, lang } = useI18n();
+  const projectLink = safeDrillDown(report.project.drillDown);
+  const { design, construction, acceptance, permits, contractualFinance } = report;
+  return (
+    <section className="overflow-hidden rounded-lg border bg-card">
+      <div className="flex flex-wrap items-start justify-between gap-3 p-4">
+        <div className="min-w-0 flex-1 basis-80">
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 className="break-words text-lg font-semibold">{report.project.name}</h2>
+            <Badge variant="outline" className={statusPillClass(report.project.status)}>
+              {t(statusKey("project", report.project.status))}
+            </Badge>
+            {isPartial(report) && (
+              <span className="text-xs text-muted-foreground">
+                {t("projectReports.partialData")}
+              </span>
+            )}
+          </div>
+          <p className="mt-1 break-words text-sm text-muted-foreground">
+            <span className="font-mono text-xs">{report.project.code}</span> ·{" "}
+            {t("projectReports.customer")}: {report.project.customerName} ·{" "}
+            {t("projectReports.manager")}:{" "}
+            {report.project.projectManagerName || t("projectReports.notAssigned")}
+            {(report.project.startDate || report.project.endDate) && (
+              <>
+                {" · "}
+                {t("projectReports.projectDates", {
+                  start: formatReportDate(report.project.startDate, lang),
+                  end: formatReportDate(report.project.endDate, lang),
+                })}
+              </>
+            )}
+          </p>
+        </div>
+        {projectLink && (
+          <Button asChild variant="outline" size="sm" className="shrink-0">
+            <Link to={projectLink}>
+              {t("projectReports.openProject")}
+              <ArrowUpRight className="ml-2 h-4 w-4" aria-hidden />
+            </Link>
+          </Button>
+        )}
+      </div>
+      <Figures className="border-t">
+        <Figure
+          label={t("projectReports.design.title")}
+          value={
+            design.availability === "Available" && design.weightedProgressPercent != null
+              ? `${design.weightedProgressPercent}%`
+              : "—"
+          }
+          hint={
+            design.availability === "Available" ? (
+              <>
+                {t("projectReports.design.weightedProgress")}
+                <span className="block">
+                  {t("projectReports.design.policy")}: {design.rollupPolicyVersion}
+                </span>
+              </>
+            ) : design.reasonCode ? (
+              t(reasonLabelKey(design.reasonCode))
+            ) : (
+              t("projectReports.noSource")
+            )
+          }
+        />
+        <Figure
+          label={t("projectReports.construction.title")}
+          value={construction.availability === "Available" ? construction.overdueCount : "—"}
+          hint={t("projectReports.overdue")}
+          tone="danger"
+        />
+        <Figure
+          label={t("projectReports.acceptance.title")}
+          value={acceptance.availability === "Available" ? acceptance.overdueCount : "—"}
+          hint={t("projectReports.overdue")}
+          tone="danger"
+        />
+        <Figure
+          label={t("projectReports.permits.title")}
+          value={permits.availability === "Available" ? permits.overdueCount : "—"}
+          hint={t("projectReports.overdue")}
+          tone="danger"
+        />
+        {contractualFinance.availability === "Available" && (
+          <Figure
+            label={t("projectReports.finance.currentContract")}
+            value={formatVndWithSymbol(contractualFinance.contractCurrentValue)}
+          />
+        )}
+      </Figures>
     </section>
   );
 }
 
-function ProjectReportCard({ report }: { report: ProjectOperationalReportResponse }) {
+function ProjectDetail({
+  report,
+  tab,
+  onTab,
+}: {
+  report: ProjectOperationalReportResponse;
+  tab: string;
+  onTab: (next: ReportTab) => void;
+}) {
   const { t, lang } = useI18n();
-  const projectLink = safeDrillDown(report.project.drillDown);
   const projectValue = String(report.project.operationalProjectId);
-  const partial =
-    [report.design, report.construction, report.acceptance, report.permits].some(
-      (section) => section.availability !== "Available",
-    ) || report.unavailableMetrics.length > 0;
   const unavailableGroups = Object.entries(
     report.unavailableMetrics.reduce<Record<string, ProjectReportUnavailableMetricResponse[]>>(
       (groups, metric) => {
@@ -243,391 +485,327 @@ function ProjectReportCard({ report }: { report: ProjectOperationalReportRespons
       {},
     ),
   );
+  const tabs: { value: ReportTab; label: string }[] = [
+    { value: "construction", label: t("projectReports.construction.title") },
+    { value: "acceptance", label: t("projectReports.acceptance.title") },
+    { value: "permits", label: t("projectReports.permits.title") },
+    { value: "finance", label: t("projectReports.finance.title") },
+    ...(report.cmControl
+      ? [{ value: "cm" as const, label: t("construction.portfolio.title") }]
+      : []),
+    ...(unavailableGroups.length > 0
+      ? [
+          {
+            value: "gaps" as const,
+            label: t("projectReports.unavailableMetrics", {
+              count: report.unavailableMetrics.length,
+            }),
+          },
+        ]
+      : []),
+  ];
+  const active = (tabs.some((item) => item.value === tab) ? tab : "construction") as ReportTab;
+  const { construction, acceptance, permits, contractualFinance } = report;
 
   return (
-    <AccordionItem
-      value={projectValue}
-      className="rounded-lg border bg-card px-3 sm:px-5"
-      data-testid={`project-report-${projectValue}`}
-    >
-      <AccordionTrigger
-        className="items-start gap-3 py-4 text-left hover:no-underline sm:py-5"
-        data-testid={`project-report-trigger-${projectValue}`}
-      >
-        <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <Badge variant="outline">{report.project.code}</Badge>
-            <Badge variant="secondary">{t(statusKey("project", report.project.status))}</Badge>
-            {partial && (
-              <Badge
-                variant="outline"
-                className="border-warning/40 text-warning-strong"
-                title={t("projectReports.partialDataHelp")}
-              >
-                {t("projectReports.partialData")}
-              </Badge>
-            )}
-          </div>
-          <h2 className="mt-2 break-words text-lg font-semibold sm:text-xl">
-            {report.project.name}
-          </h2>
-          <p className="mt-1 text-sm text-muted-foreground">
-            {t("projectReports.customer")}: {report.project.customerName} ·{" "}
-            {t("projectReports.manager")}:{" "}
-            {report.project.projectManagerName || t("projectReports.notAssigned")}
-          </p>
-          <p className="mt-1 text-xs text-muted-foreground">
-            {t("projectReports.projectDates", {
-              start: formatReportDate(report.project.startDate, lang),
-              end: formatReportDate(report.project.endDate, lang),
-            })}
-          </p>
-        </div>
-      </AccordionTrigger>
+    <div className="space-y-4" data-testid={`project-report-content-${projectValue}`}>
+      <ProjectSummary report={report} />
+      <PageTabs<ReportTab>
+        label={t("projectReports.title")}
+        value={active}
+        onChange={onTab}
+        tabs={tabs.map((item) => ({ ...item, testId: `project-report-tab-${item.value}` }))}
+      />
 
-      <AccordionContent
-        className="space-y-4 pb-4 sm:pb-5"
-        data-testid={`project-report-content-${projectValue}`}
-      >
-        {projectLink && (
-          <Link
-            to={projectLink}
-            className="inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline"
-          >
-            {t("projectReports.openProject")}
-            <ArrowUpRight className="h-3.5 w-3.5" aria-hidden />
-          </Link>
-        )}
-
-        {report.cmControl && (
-          <section className="space-y-3 rounded-lg border p-4" data-testid="cm-portfolio">
-            <h3 className="font-semibold">{t("construction.portfolio.title")}</h3>
-            <p className="text-sm text-muted-foreground">
-              {t("construction.portfolio.currentState")} ·{" "}
-              {formatDateTime(report.cmControl.generatedAtUtc, lang, {
-                dateStyle: "short",
-                timeStyle: "short",
-              })}
-            </p>
-            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-              {(["upstream", "downstream", "qaQc", "safety", "budget"] as const).map((key) => {
-                const section = report.cmControl![key];
-                return (
-                  <div key={key} className="min-w-0 space-y-2 rounded-md border p-3">
-                    <h4 className="font-medium">{t(`construction.portfolio.${key}`)}</h4>
-                    {section.availability === "Available" ? (
-                      <>
-                        <p>
-                          {formatNumber(section.count ?? 0, lang)}{" "}
-                          {t("construction.portfolio.records")}
-                        </p>
-                        <ul className="space-y-1">
-                          {section.sources.map((source) => (
-                            <li key={source.id}>
-                              <Link
-                                className="break-words text-sm text-primary hover:underline"
-                                to={source.route}
-                              >
-                                {source.code}
-                              </Link>
-                              <span className="ml-2 text-xs text-muted-foreground">
-                                {t(
-                                  `${key === "safety" ? "hse" : "construction"}.status.${source.status}`,
-                                )}
-                              </span>
-                              {source.certifiedAmount != null && (
-                                <p className="text-xs text-muted-foreground">
-                                  {t("construction.portfolio.certifiedAmount")}:{" "}
-                                  {formatVndWithSymbol(source.certifiedAmount)}
-                                  {source.periodFrom && source.periodTo && (
-                                    <>
-                                      {" · "}
-                                      {formatReportDate(source.periodFrom, lang)}–
-                                      {formatReportDate(source.periodTo, lang)}
-                                    </>
-                                  )}
-                                </p>
-                              )}
-                            </li>
-                          ))}
-                        </ul>
-                      </>
-                    ) : (
-                      <p className="text-sm text-muted-foreground">
-                        {t(
-                          section.reasonCode === "SOURCE_PERMISSION_REQUIRED"
-                            ? "construction.portfolio.restricted"
-                            : "construction.portfolio.unavailable",
-                        )}
-                      </p>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-          </section>
-        )}
-        <div className="grid gap-4 xl:grid-cols-2">
-          <ReportSection title={t("projectReports.design.title")} icon={ChartNoAxesCombined}>
+      {active === "construction" && (
+        <>
+          <Panel title={t("projectReports.construction.title")}>
             <AvailabilityNotice
-              availability={report.design.availability}
-              reasonCode={report.design.reasonCode}
+              availability={construction.availability}
+              reasonCode={construction.reasonCode}
             />
-            {report.design.availability === "Available" &&
-              report.design.weightedProgressPercent != null && (
-                <div className="space-y-3">
-                  <div className="flex items-end justify-between gap-3">
-                    <span className="text-sm text-muted-foreground">
-                      {t("projectReports.design.weightedProgress")}
-                    </span>
-                    <strong className="text-2xl">{report.design.weightedProgressPercent}%</strong>
-                  </div>
-                  <Progress
-                    value={report.design.weightedProgressPercent}
-                    aria-label={t("projectReports.design.weightedProgress")}
-                  />
-                  <p className="text-xs text-muted-foreground">
-                    {t("projectReports.design.policy")}: {report.design.rollupPolicyVersion}
-                  </p>
-                </div>
-              )}
-          </ReportSection>
-
-          <ReportSection title={t("projectReports.construction.title")} icon={HardHat}>
-            <AvailabilityNotice
-              availability={report.construction.availability}
-              reasonCode={report.construction.reasonCode}
-            />
-            {report.construction.availability === "Available" && (
-              <div className="space-y-4">
-                <div className="grid grid-cols-2 gap-2">
-                  <Metric
-                    label={t("projectReports.totalCount")}
-                    value={report.construction.totalCount}
-                  />
-                  <Metric
+            {construction.availability === "Available" && (
+              <>
+                <Figures className="rounded-md border">
+                  <Figure label={t("projectReports.totalCount")} value={construction.totalCount} />
+                  <Figure
                     label={t("projectReports.overdue")}
-                    value={report.construction.overdueCount}
+                    value={construction.overdueCount}
                     tone="danger"
                   />
-                </div>
-                <DictionaryMetrics
-                  values={report.construction.countsByStatus}
+                </Figures>
+                <Ledger
+                  values={construction.countsByStatus}
                   emptyLabel={t("projectReports.noStatusData")}
                   labelFormatter={(status) => t(statusKey("construction", status))}
                 />
-                {report.construction.overdueItems.length > 0 && (
-                  <div>
-                    <p className="mb-2 text-sm font-medium">
-                      {t("projectReports.construction.overdueItems")}
-                    </p>
-                    <ul className="space-y-2">
-                      {report.construction.overdueItems.map((item) => (
-                        <li
-                          key={item.id}
-                          className="flex flex-col gap-1 rounded-md border p-2.5 text-sm sm:flex-row sm:items-center sm:justify-between"
-                        >
-                          <DrillDownLink drillDown={item.drillDown}>
-                            {item.taskCode} · {item.name}
-                          </DrillDownLink>
-                          <span className="text-xs text-muted-foreground">
-                            {t(statusKey("construction", item.status))} ·{" "}
-                            {formatReportDate(item.plannedEnd, lang)}
-                          </span>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                )}
-              </div>
+              </>
             )}
-          </ReportSection>
+          </Panel>
+          {construction.availability === "Available" && construction.overdueItems.length > 0 && (
+            <Panel title={t("projectReports.construction.overdueItems")}>
+              <RecordList>
+                {construction.overdueItems.map((item) => (
+                  <RecordRow
+                    key={item.id}
+                    record={
+                      <DrillDownLink drillDown={item.drillDown}>
+                        {item.taskCode} · {item.name}
+                      </DrillDownLink>
+                    }
+                    status={t(statusKey("construction", item.status))}
+                    detail={formatReportDate(item.plannedEnd, lang)}
+                  />
+                ))}
+              </RecordList>
+            </Panel>
+          )}
+        </>
+      )}
 
-          <ReportSection title={t("projectReports.acceptance.title")} icon={CalendarClock}>
+      {active === "acceptance" && (
+        <>
+          <Panel title={t("projectReports.acceptance.title")}>
             <AvailabilityNotice
-              availability={report.acceptance.availability}
-              reasonCode={report.acceptance.reasonCode}
+              availability={acceptance.availability}
+              reasonCode={acceptance.reasonCode}
             />
-            {report.acceptance.availability === "Available" && (
-              <div className="space-y-4">
-                <div className="grid grid-cols-2 gap-2">
-                  <Metric
-                    label={t("projectReports.totalCount")}
-                    value={report.acceptance.totalCount}
-                  />
-                  <Metric
-                    label={t("projectReports.overdue")}
-                    value={report.acceptance.overdueCount}
-                    tone="danger"
-                  />
-                </div>
-                <div>
-                  <p className="mb-2 text-sm font-medium">
-                    {t("projectReports.acceptance.byStatus")}
-                  </p>
-                  <DictionaryMetrics
-                    values={report.acceptance.countsByStatus}
-                    emptyLabel={t("projectReports.noStatusData")}
-                    labelFormatter={(status) => t(statusKey("acceptance", status))}
-                  />
-                </div>
-                <div>
-                  <p className="mb-2 text-sm font-medium">
-                    {t("projectReports.acceptance.byRevision")}
-                  </p>
-                  <DictionaryMetrics
-                    values={report.acceptance.countsByRevision}
-                    emptyLabel={t("projectReports.noRevisionData")}
-                  />
-                </div>
-              </div>
+            {acceptance.availability === "Available" && (
+              <Figures className="rounded-md border">
+                <Figure label={t("projectReports.totalCount")} value={acceptance.totalCount} />
+                <Figure
+                  label={t("projectReports.overdue")}
+                  value={acceptance.overdueCount}
+                  tone="danger"
+                />
+              </Figures>
             )}
-          </ReportSection>
+          </Panel>
+          {acceptance.availability === "Available" && (
+            <div className="grid gap-4 lg:grid-cols-2">
+              <Panel title={t("projectReports.acceptance.byStatus")}>
+                <Ledger
+                  values={acceptance.countsByStatus}
+                  emptyLabel={t("projectReports.noStatusData")}
+                  labelFormatter={(status) => t(statusKey("acceptance", status))}
+                />
+              </Panel>
+              <Panel title={t("projectReports.acceptance.byRevision")}>
+                <Ledger
+                  values={acceptance.countsByRevision}
+                  emptyLabel={t("projectReports.noRevisionData")}
+                />
+              </Panel>
+            </div>
+          )}
+        </>
+      )}
 
-          <ReportSection title={t("projectReports.permits.title")} icon={Scale}>
+      {active === "permits" && (
+        <>
+          <Panel
+            title={t("projectReports.permits.title")}
+            note={
+              permits.availability === "Available"
+                ? t("projectReports.permits.window", { days: permits.dueSoonWindowDays })
+                : undefined
+            }
+          >
             <AvailabilityNotice
-              availability={report.permits.availability}
-              reasonCode={report.permits.reasonCode}
+              availability={permits.availability}
+              reasonCode={permits.reasonCode}
             />
-            {report.permits.availability === "Available" && (
-              <div className="space-y-4">
-                <div className="grid grid-cols-3 gap-2">
-                  <Metric
-                    label={t("projectReports.overdue")}
-                    value={report.permits.overdueCount}
-                    tone="danger"
-                  />
-                  <Metric label={t("projectReports.dueSoon")} value={report.permits.dueSoonCount} />
-                  <Metric
-                    label={t("projectReports.expiring")}
-                    value={report.permits.expiringCount}
-                  />
-                </div>
-                <p className="text-xs text-muted-foreground">
-                  {t("projectReports.permits.window", { days: report.permits.dueSoonWindowDays })}
-                </p>
-                {report.permits.items.length > 0 ? (
-                  <ul className="space-y-2">
-                    {report.permits.items.map((item) => (
-                      <li
-                        key={item.id}
-                        className="flex flex-col gap-1 rounded-md border p-2.5 text-sm sm:flex-row sm:items-center sm:justify-between"
-                      >
+            {permits.availability === "Available" && (
+              <Figures className="rounded-md border">
+                <Figure
+                  label={t("projectReports.overdue")}
+                  value={permits.overdueCount}
+                  tone="danger"
+                />
+                <Figure label={t("projectReports.dueSoon")} value={permits.dueSoonCount} />
+                <Figure label={t("projectReports.expiring")} value={permits.expiringCount} />
+              </Figures>
+            )}
+          </Panel>
+          {permits.availability === "Available" && (
+            <Panel title={t("projectReports.permits.title")}>
+              {permits.items.length > 0 ? (
+                <RecordList>
+                  {permits.items.map((item) => (
+                    <RecordRow
+                      key={item.id}
+                      record={
                         <DrillDownLink drillDown={item.drillDown}>
                           {item.permitTypeCode}
                         </DrillDownLink>
-                        <span className="text-xs text-muted-foreground">
-                          {t(statusKey("permit", item.status))} ·{" "}
-                          {formatReportDate(item.targetDeadline || item.expiresAt, lang)}
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                ) : (
-                  <p className="text-sm text-muted-foreground">
-                    {t("projectReports.permits.noItems")}
-                  </p>
-                )}
-              </div>
-            )}
-          </ReportSection>
-        </div>
+                      }
+                      status={t(statusKey("permit", item.status))}
+                      detail={formatReportDate(item.targetDeadline || item.expiresAt, lang)}
+                    />
+                  ))}
+                </RecordList>
+              ) : (
+                <p className="text-sm text-muted-foreground">
+                  {t("projectReports.permits.noItems")}
+                </p>
+              )}
+            </Panel>
+          )}
+        </>
+      )}
 
-        <ReportSection title={t("projectReports.finance.title")} icon={WalletCards}>
-          <AvailabilityNotice availability={report.contractualFinance.availability} />
-          {report.contractualFinance.availability === "Available" && (
-            <div className="space-y-4">
-              <div className="rounded-md border border-info/40 bg-info-soft p-3 text-sm text-info-strong dark:border-info/40 dark:bg-info/30">
-                <p className="font-medium">{t("projectReports.finance.contractualOnly")}</p>
-                <p className="mt-1">{t("projectReports.finance.notCashRevenue")}</p>
-              </div>
-              <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
-                <Metric
+      {active === "finance" && (
+        <>
+          <Panel
+            title={t("projectReports.finance.title")}
+            note={
+              contractualFinance.availability === "Available"
+                ? `${t("projectReports.finance.contractualOnly")} ${t("projectReports.finance.notCashRevenue")}`
+                : undefined
+            }
+          >
+            <AvailabilityNotice availability={contractualFinance.availability} />
+            {contractualFinance.availability === "Available" && (
+              <Figures className="rounded-md border max-sm:grid-cols-1">
+                <Figure
                   label={t("projectReports.finance.quoteTotal")}
-                  value={formatVndWithSymbol(report.contractualFinance.quoteGrandTotal)}
+                  value={formatVndWithSymbol(contractualFinance.quoteGrandTotal)}
                 />
-                <Metric
+                <Figure
                   label={t("projectReports.finance.baseContract")}
-                  value={formatVndWithSymbol(report.contractualFinance.contractBaseValue)}
+                  value={formatVndWithSymbol(contractualFinance.contractBaseValue)}
                 />
-                <Metric
+                <Figure
                   label={t("projectReports.finance.approvedVo")}
-                  value={formatVndWithSymbol(report.contractualFinance.approvedVariationOrderDelta)}
+                  value={formatVndWithSymbol(contractualFinance.approvedVariationOrderDelta)}
                 />
-                <Metric
+                <Figure
                   label={t("projectReports.finance.currentContract")}
-                  value={formatVndWithSymbol(report.contractualFinance.contractCurrentValue)}
+                  value={formatVndWithSymbol(contractualFinance.contractCurrentValue)}
                 />
-              </div>
-              <div className="grid gap-4 lg:grid-cols-2">
-                <div>
-                  <p className="mb-2 text-sm font-medium">
-                    {t("projectReports.finance.quotesByStatus")}
-                  </p>
-                  <DictionaryMetrics
-                    values={report.contractualFinance.quoteTotalsByStatus}
-                    emptyLabel={t("projectReports.noStatusData")}
-                    valueFormatter={formatVndWithSymbol}
-                    labelFormatter={(status) => t(statusKey("quote", status))}
-                  />
-                </div>
-                <div>
-                  <p className="mb-2 text-sm font-medium">
-                    {t("projectReports.finance.milestoneSchedule")}
-                  </p>
-                  <p className="mb-2 text-xs text-muted-foreground">
-                    {t("projectReports.finance.milestoneExplanation")}
-                  </p>
-                  <DictionaryMetrics
-                    values={report.contractualFinance.milestoneScheduledValuesByStatus}
-                    emptyLabel={t("projectReports.finance.noMilestones")}
-                    valueFormatter={formatVndWithSymbol}
-                    labelFormatter={(status) => t(statusKey("milestone", status))}
-                  />
-                </div>
-              </div>
+              </Figures>
+            )}
+          </Panel>
+          {contractualFinance.availability === "Available" && (
+            <div className="grid gap-4 lg:grid-cols-2">
+              <Panel title={t("projectReports.finance.quotesByStatus")}>
+                <Ledger
+                  values={contractualFinance.quoteTotalsByStatus}
+                  emptyLabel={t("projectReports.noStatusData")}
+                  valueFormatter={formatVndWithSymbol}
+                  labelFormatter={(status) => t(statusKey("quote", status))}
+                />
+              </Panel>
+              <Panel
+                title={t("projectReports.finance.milestoneSchedule")}
+                note={t("projectReports.finance.milestoneExplanation")}
+              >
+                <Ledger
+                  values={contractualFinance.milestoneScheduledValuesByStatus}
+                  emptyLabel={t("projectReports.finance.noMilestones")}
+                  valueFormatter={formatVndWithSymbol}
+                  labelFormatter={(status) => t(statusKey("milestone", status))}
+                />
+              </Panel>
             </div>
           )}
-        </ReportSection>
+        </>
+      )}
 
-        {unavailableGroups.length > 0 && (
-          <section
-            className="border-t border-warning/40 pt-4 dark:border-warning/40"
-            aria-labelledby={`project-report-data-quality-${projectValue}`}
-          >
-            <div className="flex items-start gap-3">
-              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-warning-strong" aria-hidden />
-              <div>
-                <h3 id={`project-report-data-quality-${projectValue}`} className="font-semibold">
-                  {t("projectReports.unavailableMetrics", {
-                    count: report.unavailableMetrics.length,
-                  })}
-                </h3>
-                <p className="mt-1 text-sm text-muted-foreground">
-                  {t("projectReports.dataQuality.summary", { count: unavailableGroups.length })}
-                </p>
-              </div>
-            </div>
-            <ul
-              className="mt-4 divide-y divide-border/70"
-              data-testid={`project-report-unavailable-groups-${projectValue}`}
-            >
-              {unavailableGroups.map(([reasonCode, metrics]) => (
-                <li
-                  key={reasonCode}
-                  className="grid gap-1 py-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)] sm:gap-6"
+      {active === "cm" && report.cmControl && (
+        <div className="space-y-4" data-testid="cm-portfolio">
+          <p className="text-sm text-muted-foreground">
+            {t("construction.portfolio.currentState")} ·{" "}
+            {formatDateTime(report.cmControl.generatedAtUtc, lang, {
+              dateStyle: "short",
+              timeStyle: "short",
+            })}
+          </p>
+          <div className="grid gap-4 lg:grid-cols-2">
+            {(["upstream", "downstream", "qaQc", "safety", "budget"] as const).map((key) => {
+              const section = report.cmControl![key];
+              return (
+                <Panel
+                  key={key}
+                  title={`${t(`construction.portfolio.${key}`)}${
+                    section.availability === "Available"
+                      ? ` · ${formatNumber(section.count ?? 0, lang)} ${t("construction.portfolio.records")}`
+                      : ""
+                  }`}
                 >
-                  <p className="text-sm font-medium">{t(reasonLabelKey(reasonCode))}</p>
-                  <p className="text-sm leading-6 text-muted-foreground">
-                    {metrics.map((metric) => t(metricLabelKey(metric.metricCode))).join(", ")}
-                  </p>
-                </li>
-              ))}
-            </ul>
-          </section>
-        )}
-      </AccordionContent>
-    </AccordionItem>
+                  {section.availability === "Available" ? (
+                    <RecordList>
+                      {section.sources.map((source) => (
+                        <RecordRow
+                          key={source.id}
+                          record={
+                            <Link className={RECORD_LINK} to={source.route}>
+                              {source.code}
+                            </Link>
+                          }
+                          status={t(
+                            `${key === "safety" ? "hse" : "construction"}.status.${source.status}`,
+                          )}
+                          detail={
+                            source.certifiedAmount != null && (
+                              <>
+                                <span className="sr-only">
+                                  {t("construction.portfolio.certifiedAmount")}:{" "}
+                                </span>
+                                <span className="block text-foreground">
+                                  {formatVndWithSymbol(source.certifiedAmount)}
+                                </span>
+                                {source.periodFrom && source.periodTo && (
+                                  <span className="block">
+                                    {formatReportDate(source.periodFrom, lang)} –{" "}
+                                    {formatReportDate(source.periodTo, lang)}
+                                  </span>
+                                )}
+                              </>
+                            )
+                          }
+                        />
+                      ))}
+                    </RecordList>
+                  ) : (
+                    <p className="text-muted-foreground">
+                      {t(
+                        section.reasonCode === "SOURCE_PERMISSION_REQUIRED"
+                          ? "construction.portfolio.restricted"
+                          : "construction.portfolio.unavailable",
+                      )}
+                    </p>
+                  )}
+                </Panel>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {active === "gaps" && (
+        <Panel
+          title={t("projectReports.unavailableMetrics", {
+            count: report.unavailableMetrics.length,
+          })}
+          note={t("projectReports.dataQuality.summary", { count: unavailableGroups.length })}
+        >
+          <ul
+            className="divide-y border-y"
+            data-testid={`project-report-unavailable-groups-${projectValue}`}
+          >
+            {unavailableGroups.map(([reasonCode, metrics]) => (
+              <li key={reasonCode} className="grid gap-x-4 gap-y-1 py-2 sm:grid-cols-2">
+                <p>{t(reasonLabelKey(reasonCode))}</p>
+                <p className="text-muted-foreground">
+                  {metrics.map((metric) => t(metricLabelKey(metric.metricCode))).join(", ")}
+                </p>
+              </li>
+            ))}
+          </ul>
+        </Panel>
+      )}
+    </div>
   );
 }
 
@@ -685,10 +863,35 @@ export default function ProjectReports() {
         const next = new URLSearchParams(current);
         if (value && value !== ALL_PROJECTS) next.set(key, value);
         else next.delete(key);
+        if (key === "project") next.delete("tab");
         return next;
       },
       { replace: true },
     );
+  };
+
+  const showTab = (next: ReportTab) =>
+    setSearchParams(
+      (current) => {
+        const params = new URLSearchParams(current);
+        if (next === "construction") params.delete("tab");
+        else params.set("tab", next);
+        return params;
+      },
+      { replace: true },
+    );
+  const projectHref = (id: number) => {
+    const next = new URLSearchParams(searchParams);
+    next.set("project", String(id));
+    next.delete("tab");
+    return `?${next.toString()}`;
+  };
+  const backHref = () => {
+    const next = new URLSearchParams(searchParams);
+    next.delete("project");
+    next.delete("tab");
+    const query = next.toString();
+    return query ? `?${query}` : "?";
   };
 
   const handleExport = async (format: ProjectReportExportParams["format"]) => {
@@ -717,63 +920,65 @@ export default function ProjectReports() {
     }
   };
 
+  const stateNode = !rangeValid ? null : activeQuery.isLoading ? (
+    <PageLoading label={t("projectReports.loading")} />
+  ) : activeQuery.isError ? (
+    <PageError message={uiError(activeQuery.error)} onRetry={() => void activeQuery.refetch()} />
+  ) : projects.length === 0 ? (
+    <PageEmpty
+      message={projectId ? t("projectReports.emptyProject") : t("projectReports.emptyPortfolio")}
+    />
+  ) : undefined;
+
   return (
     <AdminLayout>
       <div className="space-y-5" data-testid="project-reports-page">
-        <header className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
-          <div>
-            <p className="text-xs font-semibold text-primary">{t("projectReports.eyebrow")}</p>
-            <h1 className="mt-1 tracking-tight text-2xl font-semibold">
-              {t("projectReports.title")}
-            </h1>
-            <p className="mt-2 max-w-3xl text-sm text-muted-foreground">
-              {t("projectReports.description")}
-            </p>
-            {generatedAt && (
-              <p className="mt-2 text-xs text-muted-foreground">
-                {t("projectReports.generatedAt", { value: generatedAt })}
-              </p>
-            )}
-          </div>
-          {canExport && (
-            <div className="flex flex-wrap gap-2">
-              <Button
-                type="button"
-                variant="outline"
-                data-testid="project-reports-export-xlsx"
-                onClick={() => void handleExport("xlsx")}
-                disabled={!rangeValid || exporting != null}
-              >
-                {exporting === "xlsx" ? (
-                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                ) : (
-                  <FileSpreadsheet className="mr-2 h-4 w-4" />
-                )}
-                {t("projectReports.export.xlsx")}
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                data-testid="project-reports-export-pdf"
-                onClick={() => void handleExport("pdf")}
-                disabled={!rangeValid || exporting != null}
-              >
-                {exporting === "pdf" ? (
-                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                ) : (
-                  <Download className="mr-2 h-4 w-4" />
-                )}
-                {t("projectReports.export.pdf")}
-              </Button>
-            </div>
-          )}
-        </header>
+        <PageHeader
+          title={t("projectReports.title")}
+          count={activeQuery.data ? projects.length : undefined}
+          description={t("projectReports.description")}
+          actions={
+            canExport && (
+              <>
+                <Button
+                  type="button"
+                  variant="outline"
+                  data-testid="project-reports-export-xlsx"
+                  onClick={() => void handleExport("xlsx")}
+                  disabled={!rangeValid || exporting != null}
+                >
+                  {exporting === "xlsx" ? (
+                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  ) : (
+                    <FileSpreadsheet className="mr-2 h-4 w-4" />
+                  )}
+                  {t("projectReports.export.xlsx")}
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  data-testid="project-reports-export-pdf"
+                  onClick={() => void handleExport("pdf")}
+                  disabled={!rangeValid || exporting != null}
+                >
+                  {exporting === "pdf" ? (
+                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  ) : (
+                    <Download className="mr-2 h-4 w-4" />
+                  )}
+                  {t("projectReports.export.pdf")}
+                </Button>
+              </>
+            )
+          }
+        />
 
-        <section className="rounded-xl border bg-card p-4" aria-labelledby="project-report-filters">
-          <h2 id="project-report-filters" className="mb-3 font-semibold">
-            {t("projectReports.filters.title")}
-          </h2>
-          <div className="grid gap-4 md:grid-cols-3">
+        <section className="overflow-hidden rounded-lg border bg-card">
+          <div
+            className="grid gap-4 p-4 md:grid-cols-[minmax(0,1fr)_12rem_12rem]"
+            role="group"
+            aria-label={t("projectReports.filters.title")}
+          >
             <div className="space-y-2">
               <Label htmlFor="report-project">{t("projectReports.filters.project")}</Label>
               <Select
@@ -818,38 +1023,56 @@ export default function ProjectReports() {
                 aria-invalid={Boolean(validationMessage)}
               />
             </div>
+            {validationMessage && (
+              <p className="col-span-full text-sm font-medium text-destructive" role="alert">
+                {validationMessage}
+              </p>
+            )}
           </div>
-          {validationMessage && (
-            <p className="mt-3 text-sm font-medium text-destructive" role="alert">
-              {validationMessage}
+
+          {projectId == null && stateNode === undefined && (
+            <>
+              <ListHeading />
+              <ul>
+                {projects.map((project) => (
+                  <ProjectRow
+                    key={project.project.operationalProjectId}
+                    report={project}
+                    href={projectHref(project.project.operationalProjectId)}
+                  />
+                ))}
+              </ul>
+            </>
+          )}
+          {projectId == null && stateNode !== undefined && stateNode}
+
+          {generatedAt && (
+            <p className="border-t px-4 py-3 text-xs text-muted-foreground">
+              {t("projectReports.generatedAt", { value: generatedAt })}
             </p>
           )}
         </section>
 
-        {!rangeValid ? null : activeQuery.isLoading ? (
-          <PageLoading label={t("projectReports.loading")} />
-        ) : activeQuery.isError ? (
-          <PageError
-            message={uiError(activeQuery.error)}
-            onRetry={() => void activeQuery.refetch()}
-          />
-        ) : projects.length === 0 ? (
-          <PageEmpty
-            message={
-              projectId ? t("projectReports.emptyProject") : t("projectReports.emptyPortfolio")
-            }
-          />
-        ) : (
-          <Accordion
-            key={`${projectId ?? ALL_PROJECTS}-${from}-${to}`}
-            type="multiple"
-            defaultValue={projectId ? [String(projectId)] : []}
-            className="space-y-3"
-          >
-            {projects.map((project) => (
-              <ProjectReportCard key={project.project.operationalProjectId} report={project} />
-            ))}
-          </Accordion>
+        {projectId != null && (
+          <>
+            <Link
+              to={backHref()}
+              data-testid="project-report-back"
+              className="inline-flex items-center gap-2 text-sm font-medium hover:underline"
+            >
+              <ArrowLeft className="h-4 w-4" aria-hidden />
+              {t("projectReports.filters.allProjects")}
+            </Link>
+            {stateNode !== undefined ? (
+              stateNode
+            ) : (
+              <ProjectDetail
+                report={projects[0]}
+                tab={searchParams.get("tab") ?? ""}
+                onTab={showTab}
+              />
+            )}
+          </>
         )}
       </div>
     </AdminLayout>
