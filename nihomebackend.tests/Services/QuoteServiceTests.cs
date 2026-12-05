@@ -1124,11 +1124,14 @@ public class QuoteServiceTests : IDisposable
         var (user, quote) = await SeedApprovedReadyQuoteAsync();
         await _sut.SubmitAsync(quote.Id, new(), user.Id, true, true);
         // The chosen approver can no longer decide, so Sales may take the quote back.
-        (await _db.Users.SingleAsync(item => item.Id == user.Id + 1)).IsActive = false;
+        var pending = await _db.Quotes.SingleAsync(item => item.Id == quote.Id);
+        (await _db.Users.SingleAsync(item => item.Id == pending.ApprovalApproverUserId)).IsActive = false;
+        // InMemory issues no rowversion, and a withdrawal needs the one the sender saw.
+        pending.RowVersion = BitConverter.GetBytes(1L);
         await _db.SaveChangesAsync();
-        var rowVersion = (await _sut.GetAsync(quote.Id, user.Id, true))!.RowVersion;
 
-        await _sut.WithdrawApprovalAsync(quote.Id, new() { RowVersion = rowVersion }, user.Id, canManage: true, canSeeAll: true);
+        await _sut.WithdrawApprovalAsync(quote.Id, new() { RowVersion = Convert.ToBase64String(pending.RowVersion) },
+            user.Id, canManage: true, canSeeAll: true);
 
         Assert.Equal(QuoteStatus.Draft, (await _db.Quotes.AsNoTracking().SingleAsync(item => item.Id == quote.Id)).Status);
         _notifications.Verify(service => service.NotifyFromTemplateAsync(
