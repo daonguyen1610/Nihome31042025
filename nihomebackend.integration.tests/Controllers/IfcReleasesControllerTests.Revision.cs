@@ -32,10 +32,17 @@ public partial class IfcReleasesControllerTests
         });
         taskRes.EnsureSuccessStatusCode();
         var taskId = (await ReadJsonAsync(taskRes)).GetProperty("id").GetInt32();
-        await WithDbAsync(async db =>
+        var (packetOnly, outsider) = await WithDbAsync(async db =>
         {
             db.ConstructionTaskDrawings.Add(new ConstructionTaskDrawing { ConstructionTaskId = taskId, IfcReleaseItemId = oldItemId, CreatedByUserId = owner });
+            // The owner is also on the old packet, so the dedupe is tested; a second person is only on the packet.
+            var other = await db.Users.Where(user => user.PhoneNumber == TestDataSeeder.BusinessRolePhonesByCode["ARCHITECT"]).Select(user => user.Id).SingleAsync();
+            var stranger = await db.Users.Where(user => user.PhoneNumber == TestDataSeeder.BusinessRolePhonesByCode["TENDER_QS"]).Select(user => user.Id).SingleAsync();
+            db.IfcReleaseRecipients.AddRange(
+                new IfcReleaseRecipient { IfcReleaseId = releaseId, RecipientUserId = owner, Name = "PM", RecipientTypeCode = "main-contractor" },
+                new IfcReleaseRecipient { IfcReleaseId = releaseId, RecipientUserId = other, Name = "KTS", RecipientTypeCode = "main-contractor" });
             await db.SaveChangesAsync();
+            return (other, stranger);
         });
 
         // The Rev goes through the drawing review, the customer's review round and the IFC chain again.
@@ -57,7 +64,8 @@ public partial class IfcReleasesControllerTests
         var old = await WithDbAsync(db => db.ShopDrawings.AsNoTracking().SingleAsync(x => x.Id == oldId));
         (old.Status, old.SupersededAt.HasValue).Should().Be((ShopDrawingStatus.Released, true));
         var told = await WithDbAsync(db => db.Notifications.Where(x => x.TemplateCode == "design-ifc.revision-released").Select(x => x.UserId).ToListAsync());
-        told.Should().Contain(owner);
         told.Count(x => x == owner).Should().Be(1);
+        told.Count(x => x == packetOnly).Should().Be(1);
+        told.Should().NotContain(outsider);
     }
 }

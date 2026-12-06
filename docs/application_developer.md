@@ -2656,8 +2656,8 @@ số đang hiển thị của bản trước + 1), `SupersedesShopDrawingId`, `R
 `drawing_revisions` giữ lý do và ghi chú, gắn vào **dòng cũ** để KPI tính lỗi cho người vẽ bản
 gốc), `SupersededAt`. Chỉ mục duy nhất `(DesignProjectId, DrawingCode, RevisionNumber)` thay
 cho `(DesignProjectId, DrawingCode)`, và chỉ mục lọc duy nhất trên `SupersedesShopDrawingId`
-(`Status` khác `Rejected`) bảo đảm mỗi bản vẽ chỉ có một Rev sống: đang làm hoặc đã phát hành; Rev bị từ chối nhả chỗ, và Rev kế tiếp đếm tiếp từ số cao nhất cùng mã. **Cần migration gộp**: PR
-không kèm migration theo quy ước lô hiện tại.
+(`Status` khác `Rejected`) bảo đảm mỗi bản vẽ chỉ có một Rev sống: đang làm hoặc đã phát hành; Rev bị từ chối nhả chỗ, và Rev kế tiếp đếm tiếp từ số cao nhất cùng mã. Các cột và chỉ mục
+do hai migration `AddShopDrawingRevisions` và `ReviseShopDrawingRevisionKeys` tạo.
 | Method | Route | Ai | Việc |
 |---|---|---|---|
 | `POST` | `/api/shop-drawings/{id}/revisions` | quyền Sửa trên bản vẽ (như `PUT`) | Body `reasonCode`, `note`; `201` trả dòng Rev mới. Lỗi `SHOP_REV_NOT_RELEASED`, `SHOP_REV_SUPERSEDED`, `SHOP_REV_OPEN_EXISTS` (409), `SHOP_REV_REASON_INVALID`, `SHOP_REV_NOTE_REQUIRED` (400) |
