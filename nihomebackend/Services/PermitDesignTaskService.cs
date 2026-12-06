@@ -142,9 +142,18 @@ public sealed class PermitDesignTaskService(
             .Where(x => x.AssigneeUserId == userId && x.AwaitingAssignment && x.SourcePermitId != null &&
                 x.Status != WorkTaskStatus.Completed && x.Status != WorkTaskStatus.Verified && x.Status != WorkTaskStatus.Cancelled)
             .OrderBy(x => x.PlannedEnd).ThenBy(x => x.Id)
-            .Select(x => new { x.Id, x.WorkPackageId, ProjectId = x.WorkPackage.OperationalProjectId!.Value,
-                x.WorkPackage.OperationalProject!.Code, x.WorkPackage.OperationalProject.Name, x.Title, x.Description,
-                x.PlannedEnd, x.RowVersion })
+            .Select(x => new
+            {
+                x.Id,
+                x.WorkPackageId,
+                ProjectId = x.WorkPackage.OperationalProjectId!.Value,
+                x.WorkPackage.OperationalProject!.Code,
+                x.WorkPackage.OperationalProject.Name,
+                x.Title,
+                x.Description,
+                x.PlannedEnd,
+                x.RowVersion,
+            })
             .ToListAsync(ct))
         .Select(x => new PermitDesignQueueItem(x.Id, x.WorkPackageId, x.ProjectId, x.Code, x.Name, x.Title, x.Description,
             DateTime.SpecifyKind(x.PlannedEnd, DateTimeKind.Utc), CrmConcurrency.Encode(x.RowVersion)))
