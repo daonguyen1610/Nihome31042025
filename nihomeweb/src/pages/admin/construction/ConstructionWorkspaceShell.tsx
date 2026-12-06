@@ -148,7 +148,7 @@ export function ConstructionWorkspaceShell({
           </div>
           {selectedProject && (
             <>
-              <div className="flex min-h-11 items-center">
+              <div className="flex items-center lg:min-h-11">
                 <Badge
                   variant="outline"
                   className={operationalProjectStatusClass[selectedProject.status]}
