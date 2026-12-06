@@ -456,7 +456,7 @@ public partial class IfcReleaseService(
     {
         var oldIds = release.Items.Select(item => item.ShopDrawing.SupersedesShopDrawingId).OfType<int>().ToList();
         if (oldIds.Count == 0) return [];
-        var replaced = await db.ShopDrawings.Where(drawing => oldIds.Contains(drawing.Id)).ToListAsync(ct);
+        var replaced = await db.ShopDrawings.Where(drawing => oldIds.Contains(drawing.Id) && drawing.SupersededAt == null).ToListAsync(ct);
         foreach (var drawing in replaced) drawing.SupersededAt = now;
         return replaced;
     }
@@ -491,10 +491,9 @@ public partial class IfcReleaseService(
             var records = await db.DrawingRevisions.AsNoTracking().Where(record => recordIds.Contains(record.Id)).ToListAsync(ct);
             var lines = release.Items.Where(item => item.ShopDrawing.SupersedesShopDrawingId != null).Select(item =>
             {
-                var old = replaced.First(drawing => drawing.Id == item.ShopDrawing.SupersedesShopDrawingId);
                 var record = records.FirstOrDefault(r => r.Id == item.ShopDrawing.RevisionRecordId);
                 var reason = record is not null && reasons.TryGetValue(record.ReasonCode, out var name) ? name : record?.ReasonCode;
-                return $"{item.ShopDrawing.DrawingCode} R{old.RevisionNumber} → R{item.ShopDrawing.RevisionNumber}" + (reason is null ? "" : $" ({reason})");
+                return $"{item.ShopDrawing.DrawingCode} → R{item.ShopDrawing.RevisionNumber}" + (reason is null ? "" : $" ({reason})");
             });
             await notifications.NotifyManyFromTemplateAsync(userIds, RevisionReleasedTemplateCode,
                 new Dictionary<string, string>

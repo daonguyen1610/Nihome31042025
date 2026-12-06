@@ -273,7 +273,7 @@ BCH lập RFI, người thực hiện trả lời, người lập đóng hoặc 
 - CM tạo được hồ sơ thay BCH và sửa, gửi, xóa được bản nháp hoặc bản bị từ chối của BCH nếu có quyền duyệt của phân hệ.
 - Liên kết trong hồ sơ bàn giao chỉ nhận HTTP(S) hoặc đường dẫn nội bộ bắt đầu bằng `/`. Liên kết khác chỉ hiện dạng chữ.
 - Tài liệu bằng chứng QA/QC phải có sẵn trong Tài liệu dự án và chỉ xuất hiện một lần trong một hồ sơ. Hệ thống không đoán loại từ tên tệp.
-- Bản vẽ thi công liên kết tối đa 200 bản vẽ IFC đã phát hành cùng dự án. Chưa có tự thay revision: bản IFC Hết hiệu lực khi có Rev mới (`003-design` FR-031 đến FR-037, issue #512, Target) không còn chọn được, công việc đang gắn hiện nhãn và nút chuyển sang Rev mới.
+- Bản vẽ thi công liên kết tối đa 200 bản vẽ IFC đã phát hành cùng dự án. Chưa có tự thay revision: bản IFC Hết hiệu lực khi có Rev mới (`003-design` FR-031 đến FR-037, issue #512, Partial) không còn chọn được, công việc đang gắn hiện nhãn và nút chuyển sang Rev mới.
 - Xác nhận cung ứng không thay duyệt QS hay thanh toán.
 - Mất kết nối: BCH cần thử lại an toàn, gửi trùng không tạo bản ghi trùng (hiến pháp). Màn hình hiện chưa lưu thao tác offline để đồng bộ sau.
 

@@ -195,6 +195,47 @@ public class ConstructionTasksControllerTests : IntegrationTestBase
     }
 
     [Fact]
+    public async Task Drawings_ARevOfARev_PointsTheOldestDrawingAtTheNewestRelease()
+    {
+        var (task, oldItem, middleItem) = await ExpiredDrawingOnATaskAsync();
+        var newest = await WithDbAsync(async db =>
+        {
+            var middle = await db.IfcReleaseItems.Include(x => x.ShopDrawing).SingleAsync(x => x.Id == middleItem);
+            var rev = new IfcReleaseItem
+            {
+                IfcRelease = new IfcRelease
+                {
+                    DesignProjectId = middle.ShopDrawing.DesignProjectId,
+                    ReleaseNumber = $"IFC-{Guid.NewGuid():N}",
+                    Title = "Rev 2",
+                    Status = IfcReleaseStatus.Released,
+                    ReleaseDate = DateTime.UtcNow.AddMinutes(2),
+                },
+                ShopDrawing = new ShopDrawing
+                {
+                    DesignProjectId = middle.ShopDrawing.DesignProjectId,
+                    DrawingCode = middle.ShopDrawing.DrawingCode,
+                    Title = middle.ShopDrawing.Title,
+                    ConstructionItem = middle.ShopDrawing.ConstructionItem,
+                    DisciplineCode = middle.ShopDrawing.DisciplineCode,
+                    Status = ShopDrawingStatus.Released,
+                    RevisionNumber = 2,
+                    SupersedesShopDrawingId = middle.ShopDrawingId,
+                },
+            };
+            db.IfcReleaseItems.Add(rev);
+            middle.ShopDrawing.SupersededAt = DateTime.UtcNow;
+            await db.SaveChangesAsync();
+            return rev.Id;
+        });
+
+        var current = (await Client.GetFromJsonAsync<ConstructionTaskDrawingsResponse>($"/api/construction-tasks/{task}/drawings"))!;
+
+        current.Available.Select(x => x.IfcReleaseItemId).Should().BeEquivalentTo([newest]);
+        current.Linked.Should().ContainSingle(x => x.IfcReleaseItemId == oldItem).Which.ReplacementIfcReleaseItemId.Should().Be(newest);
+    }
+
+    [Fact]
     public async Task Drawings_AnExpiredDrawingCannotBeLinkedAgain_ButKeepsItsExistingLink()
     {
         var (task, oldItem, newItem) = await ExpiredDrawingOnATaskAsync();

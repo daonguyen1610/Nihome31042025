@@ -333,6 +333,10 @@ public class ShopDrawingService(
                     && db.IfcReleaseItems.Any(i => i.ShopDrawingId == id && i.IfcRelease.ReleaseDate != null
                         && r.CreatedAt <= i.IfcRelease.ReleaseDate))
                 .Select(r => (int?)r.RevisionNumber).MaxAsync(ct) ?? 0;
+        // A rejected Rev keeps its number, so the next one counts on from the highest row with this code.
+        var highest = await db.ShopDrawings
+            .Where(d => d.DesignProjectId == entity.DesignProjectId && d.DrawingCode == entity.DrawingCode)
+            .MaxAsync(d => d.RevisionNumber, ct);
         var ownerStillOnTeam = entity.OwnerUserId.HasValue
             && await DesignTeamMembership.ContainsActiveUserAsync(db, entity.DesignProjectId, entity.OwnerUserId.Value, ct);
 
@@ -364,7 +368,7 @@ public class ShopDrawingService(
             Description = entity.Description,
             OwnerUserId = ownerStillOnTeam ? entity.OwnerUserId : callerUserId,
             Status = ShopDrawingStatus.Drafting,
-            RevisionNumber = shown + 1,
+            RevisionNumber = Math.Max(shown, highest) + 1,
             SupersedesShopDrawingId = id,
             RevisionRecordId = record.Id,
             CreatedByUserId = callerUserId,
@@ -377,7 +381,7 @@ public class ShopDrawingService(
         {
             await db.SaveChangesAsync(ct);
         }
-        catch (DbUpdateException)
+        catch (DbUpdateException exception) when (SequentialCodes.IsUniqueViolation(exception))
         {
             // The filtered unique index: another person started a Rev of this drawing first.
             throw new ShopDrawingOperationException(

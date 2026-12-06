@@ -464,6 +464,26 @@ public class ShopDrawingsControllerTests : IntegrationTestBase
     }
 
     [Fact]
+    public async Task CreateRevision_AfterARejectedRev_CountsOnAndStartsANewOne()
+    {
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SUPER_ADMIN"));
+        var projectId = await CreateShopStageProjectAsync();
+        var drawingId = await CreateDrawingAsync(projectId, "structure");
+        await ReleaseDrawingAsync(drawingId);
+        var first = (await ReadJsonAsync(await StartRevAsync(drawingId))).GetProperty("id").GetInt32();
+        await WithDbAsync(async db =>
+        {
+            (await db.ShopDrawings.SingleAsync(item => item.Id == first)).Status = ShopDrawingStatus.Rejected;
+            await db.SaveChangesAsync();
+        });
+
+        var again = await StartRevAsync(drawingId);
+
+        again.StatusCode.Should().Be(HttpStatusCode.Created, await again.Content.ReadAsStringAsync());
+        (await ReadJsonAsync(again)).GetProperty("revisionNumber").GetInt32().Should().Be(2);
+    }
+
+    [Fact]
     public async Task CreateRevision_ARevCannotChangeItsDiscipline_AndAnOutsiderCannotStartOne()
     {
         await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SUPER_ADMIN"));

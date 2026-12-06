@@ -2656,7 +2656,7 @@ số đang hiển thị của bản trước + 1), `SupersedesShopDrawingId`, `R
 `drawing_revisions` giữ lý do và ghi chú, gắn vào **dòng cũ** để KPI tính lỗi cho người vẽ bản
 gốc), `SupersededAt`. Chỉ mục duy nhất `(DesignProjectId, DrawingCode, RevisionNumber)` thay
 cho `(DesignProjectId, DrawingCode)`, và chỉ mục lọc duy nhất trên `SupersedesShopDrawingId`
-(`Status` khác `Released` và `Rejected`) bảo đảm một Rev đang làm. **Cần migration gộp**: PR
+(`Status` khác `Rejected`) bảo đảm mỗi bản vẽ chỉ có một Rev sống: đang làm hoặc đã phát hành; Rev bị từ chối nhả chỗ, và Rev kế tiếp đếm tiếp từ số cao nhất cùng mã. **Cần migration gộp**: PR
 không kèm migration theo quy ước lô hiện tại.
 | Method | Route | Ai | Việc |
 |---|---|---|---|
@@ -2670,8 +2670,7 @@ ký) và `ConstructionTask.OwnerUserId` của công việc gắn bản cũ, mỗ
 dựng từ liên kết của công việc nên vẫn có bản Hết hiệu lực kèm `expired`,
 `replacementIfcReleaseItemId`, `canSwitch`. `PUT` cùng route cho giữ liên kết cũ tới bản Hết
 hiệu lực, từ chối thêm mới và từ chối đổi khi công việc đã hoàn thành hoặc đã hủy. Chuyển sang
-Rev mới là một lần `PUT`. Danh sách phiếu IFC của Cung ứng thêm `revisionNumber` và `expired`
-cho từng bản vẽ.
+Rev mới là một lần `PUT`.
 Phản hồi `IfcReleaseResponse` có thêm `rowVersion`, khối `approval` (người gửi, bước hiện
 tại, `dueAt`, `isOverdue`, `canSubmit`, `canDecide`, `canWithdraw`, `waitingBlock`) và
 `decisions` (người, người được duyệt thay, bước, lý do, thời điểm). Gói phát hành trước thay

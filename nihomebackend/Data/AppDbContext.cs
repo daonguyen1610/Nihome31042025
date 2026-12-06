@@ -3418,17 +3418,18 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
 
             b.HasIndex(d => d.DesignProjectId);
             b.HasIndex(d => new { d.DesignProjectId, d.DrawingCode, d.RevisionNumber }).IsUnique();
-            // One Rev in progress per drawing; the filter is spelled out because SQL Server has no NOT IN in a filter.
+            // One live successor per drawing: a Rev in progress or a released one. A rejected Rev frees the slot.
             b.HasIndex(d => d.SupersedesShopDrawingId).IsUnique()
-                .HasFilter("[SupersedesShopDrawingId] IS NOT NULL AND [Status] <> 'Released' AND [Status] <> 'Rejected'");
+                .HasFilter("[SupersedesShopDrawingId] IS NOT NULL AND [Status] <> 'Rejected'");
             b.HasOne(d => d.SupersedesShopDrawing)
                 .WithMany()
                 .HasForeignKey(d => d.SupersedesShopDrawingId)
                 .OnDelete(DeleteBehavior.NoAction);
+            // Deleting a whole project removes drawing_revisions and shop_drawings together; the link must not block it.
             b.HasOne(d => d.RevisionRecord)
                 .WithMany()
                 .HasForeignKey(d => d.RevisionRecordId)
-                .OnDelete(DeleteBehavior.NoAction);
+                .OnDelete(DeleteBehavior.SetNull);
             b.HasIndex(d => d.DisciplineCode);
             b.HasIndex(d => d.Status);
         });

@@ -11617,7 +11617,7 @@ namespace nihomebackend.Migrations
 
                     b.HasIndex("SupersedesShopDrawingId")
                         .IsUnique()
-                        .HasFilter("[SupersedesShopDrawingId] IS NOT NULL AND [Status] <> 'Released' AND [Status] <> 'Rejected'");
+                        .HasFilter("[SupersedesShopDrawingId] IS NOT NULL AND [Status] <> 'Rejected'");
 
                     b.HasIndex("DesignProjectId", "DrawingCode", "RevisionNumber")
                         .IsUnique();
@@ -17377,7 +17377,7 @@ namespace nihomebackend.Migrations
                     b.HasOne("NihomeBackend.Models.DrawingRevision", "RevisionRecord")
                         .WithMany()
                         .HasForeignKey("RevisionRecordId")
-                        .OnDelete(DeleteBehavior.NoAction);
+                        .OnDelete(DeleteBehavior.SetNull);
 
                     b.HasOne("NihomeBackend.Models.ShopDrawing", "SupersedesShopDrawing")
                         .WithMany()

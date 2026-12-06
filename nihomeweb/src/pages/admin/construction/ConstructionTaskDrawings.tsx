@@ -118,8 +118,12 @@ export default function ConstructionTaskDrawings({
                         data-testid={`construction-drawing-switch-${drawing.ifcReleaseItemId}`}
                         onClick={() =>
                           void save([
-                            ...selected.filter((x) => x !== drawing.ifcReleaseItemId),
-                            drawing.replacementIfcReleaseItemId!,
+                            ...new Set([
+                              ...data.linked
+                                .map((x) => x.ifcReleaseItemId)
+                                .filter((x) => x !== drawing.ifcReleaseItemId),
+                              drawing.replacementIfcReleaseItemId!,
+                            ]),
                           ])
                         }
                       >

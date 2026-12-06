@@ -332,11 +332,11 @@ Người có quyền Sửa hồ sơ bấm **Lập Rev mới** trên bản vẽ �
 ---
 
 ### Edge Cases
-- Rev mới đang làm bị hủy hoặc khách không duyệt: bản đang phát hành giữ hiệu lực, lập Rev khác được. Hủy Rev nháp theo FR-019 (Target, N-03). (Target, issue #512)
-- Công việc thi công đã hoàn thành hoặc đã nghiệm thu mà gắn bản cũ: giữ nguyên liên kết, không hiện nút chuyển, vì hồ sơ đã chốt theo bản đó. Nhãn Hết hiệu lực vẫn hiện ở phần xem lịch sử. (Target, giả định ở Assumptions)
+- Rev mới đang làm bị hủy hoặc khách không duyệt: bản đang phát hành giữ hiệu lực, lập Rev khác được. Hủy Rev nháp theo FR-019 (Target, N-03); khi đó Rev bị từ chối nhả chỗ và Rev kế tiếp đếm tiếp từ số cao nhất cùng mã. (Partial, issue #512)
+- Công việc thi công đã hoàn thành hoặc đã nghiệm thu mà gắn bản cũ: giữ nguyên liên kết, không hiện nút chuyển, vì hồ sơ đã chốt theo bản đó. Nhãn Hết hiệu lực vẫn hiện ở phần xem lịch sử. (Partial, giả định ở Assumptions)
 - Trong lúc một Rev đang ở đợt trình khách của hồ sơ, bản vẽ khác của hồ sơ chỉ phát hành được khi đợt trình mới nhất cũng phủ bản vẽ đó (cách `IFC_CLIENT_APPROVAL_MISSING` hoạt động hôm nay). Giữ nguyên hành vi này; người trình phải đưa đủ bản vẽ vào đợt. (Target, đã ghi nhận)
 - Người phụ trách bản cũ không còn là thành viên hoạt động của hồ sơ: Rev mới nhận người lập Rev làm người phụ trách.
-- Hai người cùng lập Rev mới cho một bản vẽ: một thao tác thắng, người kia nhận thông báo xung đột và không tạo Rev thứ hai. (Target)
+- Hai người cùng lập Rev mới cho một bản vẽ: một thao tác thắng, người kia nhận thông báo xung đột và không tạo Rev thứ hai. (Partial)
 - Tệp của bản đang chờ gói IFC bị thay trong lúc có Rev mới: giữ chặn ở phần "Tệp bản vẽ bị thay trong lúc gói chờ" của FR-025; Rev mới chỉ đổi tệp của chính Rev đó.
 
 - Chọn hợp đồng trong form hồ sơ tự điền Khách hàng và các ngày còn trống. Ngày đã tự nhập giữ nguyên khi đổi hợp đồng.
@@ -409,7 +409,7 @@ Người có quyền Sửa hồ sơ bấm **Lập Rev mới** trên bản vẽ �
 - **ConceptOption, BasicDesignDoc, DrawingRevision**: phương án ý tưởng, hồ sơ cơ sở theo bộ môn, bản vẽ chi tiết và revision.
 - **Design task**: công việc tiến độ thiết kế, người thực hiện, người duyệt, CC, thuê ngoài.
 - **Design review (trình duyệt)**: đợt trình nội bộ, người nhận, góp ý, quyết định khách, biên bản.
-- **Rev của bản vẽ đã phát hành (Target, issue #512)**: cùng mã bản vẽ, số Rev, lý do, nội dung thay đổi, tệp riêng, trạng thái; bản cũ chuyển Hết hiệu lực khi Rev mới Đã phát hành và giữ nguyên tệp đã phát hành.
+- **Rev của bản vẽ đã phát hành (Partial, issue #512)**: cùng mã bản vẽ, số Rev, lý do, nội dung thay đổi, tệp riêng, trạng thái; bản cũ chuyển Hết hiệu lực khi Rev mới Đã phát hành và giữ nguyên tệp đã phát hành.
 - **IFC release**: đợt phát hành, bản vẽ, người nhận Cung ứng, xác nhận. Partial (#511, cột chờ migration gộp): thêm trạng thái Chờ kiểm tra và Chờ duyệt, chuỗi bước duyệt đã chốt lúc gửi, người gửi và thời điểm gửi, lịch sử quyết định từng bước (người, thời điểm, lý do trả lại, duyệt thay).
 
 ## Success Criteria
@@ -447,7 +447,7 @@ Người có quyền Sửa hồ sơ bấm **Lập Rev mới** trên bản vẽ �
 - Q: ADMIN có được bỏ bước Chủ nhiệm kiểm tra khỏi luồng duyệt IFC, để chỉ còn PM duyệt, không? → A: Được. Chỉ bước PM duyệt cuối là bắt buộc.
 
 ## Assumptions
-- Lập Rev mới (issue #512, `Target`): quyền thao tác là quyền Sửa trên hồ sơ (FR-003), vì issue chưa nêu quyền riêng. Chủ sản phẩm đổi được.
+- Lập Rev mới (issue #512, `Partial`): quyền thao tác là quyền Sửa trên hồ sơ (FR-003), vì issue chưa nêu quyền riêng. Chủ sản phẩm đổi được.
 - Công việc thi công đã hoàn thành hoặc đã nghiệm thu giữ nguyên liên kết bản cũ và không hiện nút chuyển (giả định, issue chưa nêu). Chủ sản phẩm đổi được.
 - Thông báo Hết hiệu lực chỉ gửi trong ứng dụng qua cơ chế thông báo hiện có. Email theo issue #571.
 
