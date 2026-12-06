@@ -12,6 +12,7 @@ import { ProjectBar } from "@/components/admin/ProjectBar";
 import AdminLayout from "@/components/layout/AdminLayout";
 import { PageEmpty, PageError, PageLoading } from "@/components/PageState";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -488,18 +489,15 @@ function RfqWorkspace({
           filters={
             <>
               <RfqField label={t("rfq.field.status")}>
-                <select
-                  className={rfqSelectClass}
+                <SearchableSelect
+                  ariaLabel={t("rfq.field.status")}
                   value={filter.status ?? ""}
-                  onChange={(e) => changeFilter({ status: e.target.value || undefined })}
-                >
-                  <option value="">{t("rfq.all")}</option>
-                  {statuses.map((s) => (
-                    <option key={s} value={s}>
-                      {t(`rfq.status.${s}`)}
-                    </option>
-                  ))}
-                </select>
+                  onChange={(value) => changeFilter({ status: value || undefined })}
+                  options={[
+                    { value: "", label: t("rfq.all") },
+                    ...statuses.map((s) => ({ value: s, label: t(`rfq.status.${s}`) })),
+                  ]}
+                />
               </RfqField>
               <RfqField label={t("rfq.field.owner")}>
                 <SearchableSelect
@@ -513,18 +511,19 @@ function RfqWorkspace({
                 />
               </RfqField>
               <RfqField label={t("rfq.sort")}>
-                <select
-                  className={rfqSelectClass}
+                <SearchableSelect
+                  ariaLabel={t("rfq.sort")}
                   value={`${filter.sortBy}:${filter.sortDirection}`}
-                  onChange={(e) => {
-                    const [sortBy, sortDirection] = e.target.value.split(":");
-                    changeFilter({ sortBy, sortDirection });
+                  onChange={(value) => {
+                    const [sortBy, sortDirection] = value.split(":");
+                    if (sortBy && sortDirection) changeFilter({ sortBy, sortDirection });
                   }}
-                >
-                  <option value="updatedAt:desc">{t("rfq.sort.updated")}</option>
-                  <option value="dueAt:asc">{t("rfq.sort.due")}</option>
-                  <option value="code:asc">{t("rfq.sort.code")}</option>
-                </select>
+                  options={[
+                    { value: "updatedAt:desc", label: t("rfq.sort.updated") },
+                    { value: "dueAt:asc", label: t("rfq.sort.due") },
+                    { value: "code:asc", label: t("rfq.sort.code") },
+                  ]}
+                />
               </RfqField>
               <RfqField label={t("rfq.dueFrom")}>
                 <Input
@@ -570,14 +569,15 @@ function RfqWorkspace({
                   }
                 />
               </RfqField>
-              <label className="flex items-center gap-2 text-sm">
-                <input
-                  type="checkbox"
-                  checked={filter.overdue ?? false}
-                  onChange={(e) => changeFilter({ overdue: e.target.checked })}
-                />
-                {t("rfq.overdue")}
-              </label>
+              <div className="flex items-end">
+                <label className="flex h-11 items-center gap-2 text-sm font-medium">
+                  <Checkbox
+                    checked={filter.overdue ?? false}
+                    onCheckedChange={(checked) => changeFilter({ overdue: checked === true })}
+                  />
+                  {t("rfq.overdue")}
+                </label>
+              </div>
             </>
           }
           footer={
