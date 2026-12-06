@@ -156,7 +156,7 @@ export function ConstructionWorkspaceShell({
                   {t(`operationalProjects.status.${selectedProject.status}`)}
                 </Badge>
               </div>
-              <dl className="grid min-w-0 grid-cols-1 gap-x-6 gap-y-3 sm:grid-cols-2 lg:flex-1">
+              <dl className="hidden min-w-0 grid-cols-2 gap-x-6 gap-y-3 sm:grid lg:flex-1">
                 <div className="min-w-0">
                   <dt className="text-xs text-muted-foreground">
                     {t("operationalProjects.field.customer")}
