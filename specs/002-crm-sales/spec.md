@@ -33,6 +33,7 @@
 | Xem xét hợp đồng bán ra trước khi ký (Pháp chế và Kế toán, TBP Kinh doanh, BGĐ) | Implemented | Quyết định 02/12/2026 |
 | Bước duyệt hợp đồng mua vào theo hạn mức (TBP Cung ứng, PM hoặc BGĐ) | Target | Việc N-06 |
 | Tiến độ tổng dự án: phiên bản, duyệt, nhập MS Project XML và Excel | Implemented | Mô tả ở `001-projects` |
+| Email cho mọi bước của mọi luồng duyệt: bền vững, có công tắc bật tắt từng mẫu, người ủy quyền, CC, chặn người không có email, nhắc quá hạn | Target | Issue #571. Xem FR-036 đến FR-043 và bảng 18 luồng trước Key Entities. Chia giai đoạn, mỗi giai đoạn một PR |
 | Mẫu checklist theo loại hợp đồng | Open decision | Xem `004-permits` FR-012, FR-013 |
 
 ## Sơ đồ luồng
@@ -359,6 +360,38 @@ Kinh doanh ghi khảo sát gắn Cơ hội và Dự án, kèm ảnh, video, đi�
 
 - **FR-035** (Implemented): Báo giá đang chờ duyệt MUST NOT sửa được nội dung (`QUOTE_PENDING_LOCKED`, HTTP 400, nội dung bốn ngôn ngữ). Người có quyền quản lý báo giá, là người phụ trách hoặc được xem mọi báo giá, MUST rút được về Nháp bất cứ lúc nào khi đang chờ, sau khi xác nhận và kèm phiên bản trang đang xem (cũ thì 409). Rút MUST kết thúc chuỗi duyệt, ghi lịch sử, không đòi lý do và không gửi thông báo trả lại; lần gửi sau bắt đầu từ bước 1 (quyết định 05/12/2026). Tải lên và xóa tài liệu đính kèm giữ hành vi cũ và không bị khóa.
 
+**Email của 18 luồng duyệt (Target, issue #571).** Bảng lập từ code ngày 06/12/2026 (nguồn `PendingApprovalSources`). "Email hôm nay" nghĩa là đã có dịch vụ email riêng, còn lại chỉ có thông báo trong ứng dụng hoặc không có gì.
+
+| Luồng | Người duyệt | Email hôm nay | Cần thêm |
+|---|---|---|---|
+| Quote | Mỗi bước do người gửi chọn (chuỗi duyệt) | Yêu cầu duyệt và kết quả, có hàng đợi, xem trước, gửi lại | Công tắc, người ủy quyền, CC theo FR-037 |
+| ContractReview | Người được gắn và các bước của chuỗi | Không | Yêu cầu, kết quả |
+| OpportunityAssessment | Người duyệt từng bước của chuỗi | Không | Yêu cầu, kết quả, Dừng (BGĐ) |
+| ContractAppendix | Mọi người có quyền xem mọi hợp đồng, trừ người gửi | Không | Yêu cầu, kết quả |
+| TenderStage | `StageApproverUserId` do người gửi chọn | Không | Yêu cầu, tiến bước, trả lại |
+| InputPriceOffer, FinanceReview, WorkPackageBoq | Người duyệt chọn lúc xem trước, mặc định trưởng nhóm | Yêu cầu duyệt, có xem trước | Kết quả, công tắc, người ủy quyền |
+| TaskConfirmation | Người duyệt của đầu việc hoặc trưởng nhóm | Không | Yêu cầu, kết quả. Mã `work-task.project-*` và `work-task.review-returned` chưa có mẫu thông báo |
+| BoqRevision | PM dự án hoặc BGĐ có quyền duyệt BOQ | Không | Yêu cầu (hôm nay chỉ báo PM, chưa báo BGĐ), kết quả |
+| MaterialRequest | PM trong hạn mức hoặc BGĐ khi cần | Không | Yêu cầu, kết quả, hủy |
+| VariationOrderCheck | Người có quyền CM review VO, trừ người lập | Không | Yêu cầu, kết quả |
+| VariationOrder | PM trong hạn mức B, vượt hạn mức cần quyền riêng | Không | Yêu cầu, kết quả |
+| DesignTask | Người duyệt của đầu việc, kèm CC | Không | Yêu cầu, kết quả |
+| DesignReview | Người nhận trình duyệt chỉ góp ý | Không | Gửi trình, trả lại nội bộ |
+| CmSchedule | PM dự án | Yêu cầu duyệt, có xem trước | Kết quả, công tắc |
+| ProjectSchedule | Người duyệt do người gửi chọn | Gửi duyệt, phát hành, thay đổi | Từ chối, công tắc |
+| IfcRelease | Người giữ bước (Chủ nhiệm, PM) | Không | Yêu cầu, kết quả, rút, nhắc quá hạn (đã có thông báo trong ứng dụng) |
+
+Chỉ IfcRelease có nhắc quá hạn duyệt trong ứng dụng (`design-ifc.approval-overdue`, mỗi 15 phút). Nhắc của công việc (`work-task.overdue`) gửi cho người thực hiện, không phải nhắc duyệt.
+
+- **FR-036** (Target): Mỗi bước của mọi luồng duyệt có người duyệt (18 nguồn trong bảng trên, không loại luồng nào, kể cả TaskConfirmation) MUST gửi email khi: (a) việc chuyển tới người xử lý, kể cả bước kế tiếp và khi gói được gửi lại sau khi bị trả lại; (b) có kết quả duyệt, trả lại, từ chối, rút hoặc hủy, gửi người gửi; (c) bước quá hạn, với luồng đã có nhắc quá hạn trong ứng dụng (hiện là IfcRelease). Hệ thống MUST NOT thêm hạn duyệt cho luồng chưa có.
+- **FR-037** (Target): Người nhận MUST theo mô hình thư thông thường. Email yêu cầu duyệt gửi cho người xử lý, CC người gửi và danh sách CC của luồng (nhóm dự án với báo giá, CC của đầu việc thiết kế). Email kết quả gửi người gửi, CC người quyết định và danh sách CC của luồng. Luồng mà người duyệt là mọi người có một quyền (ContractAppendix, VariationOrderCheck, BoqRevision, MaterialRequest, VariationOrder) MUST gửi cho đúng tập người đang thấy phiếu ở Chờ tôi duyệt.
+- **FR-038** (Target): Người được ủy quyền duyệt (`ApprovalDelegation` còn hiệu lực) MUST nhận email yêu cầu duyệt cùng lúc với người duyệt gốc; người duyệt gốc MUST vẫn nhận. Ủy quyền hết hạn hoặc bị thu hồi MUST NOT còn nhận. DesignReview không ủy quyền được nên không có người ủy quyền.
+- **FR-039** (Target): Email MUST mặc định bật. Mỗi loại email (luồng và sự kiện) MUST có công tắc bật tắt do ADMIN đặt ở `/admin/email-templates`; tắt thì hệ thống không xếp email vào hàng đợi, thông báo trong ứng dụng vẫn gửi, và thay đổi có hiệu lực không cần cập nhật mã. Server MUST kiểm quyền sửa công tắc.
+- **FR-040** (Target): Email MUST bền vững: ghi vào hàng đợi chung trong cùng giao dịch với bước duyệt, gửi lại tự động khi lỗi với giãn cách tăng dần, sau số lần tối đa chuyển trạng thái Cần xử lý và báo người có quyền, và có màn xem trạng thái, lỗi, gửi lại như luồng báo giá. Hệ thống MUST dùng một cơ chế chung (không thêm bản sao thứ năm của `QuoteApprovalEmailWorker`); bốn dịch vụ hiện có gộp về cơ chế chung ở giai đoạn sau.
+- **FR-041** (Target): Mỗi email MUST có tiêu đề và nội dung sửa được ở `/admin/email-templates`, danh sách biến, xem trước thật trước khi gửi, biến mã hóa HTML ở server, kiểm tra mẫu ở server, quyền sửa và quyền gửi, có đủ bốn ngôn ngữ và dựng theo ngôn ngữ người nhận (issue #560).
+- **FR-042** (Target): Người không có email hợp lệ MUST bị chặn ở bước chọn người duyệt và ở server khi gửi duyệt: danh sách chọn ghi rõ người thiếu email, server từ chối với mã lỗi ổn định nêu ai thiếu email và ai bổ sung được. Người nhận CC hoặc người gửi thiếu email MUST không chặn bước duyệt nhưng MUST hiện cảnh báo cho người có quyền.
+- **FR-043** (Target): Giao hàng theo giai đoạn, mỗi giai đoạn một PR: (1) hạ tầng chung (hàng đợi, worker, công tắc, ủy quyền, CC, kiểm tra email) cùng một luồng mẫu; (2) nhóm CRM (ContractReview, OpportunityAssessment, ContractAppendix, TenderStage); (3) nhóm Cung ứng và Xây dựng (BoqRevision, MaterialRequest, VariationOrderCheck, VariationOrder, TaskConfirmation); (4) nhóm Thiết kế (DesignTask, DesignReview, IfcRelease và nhắc quá hạn); (5) gộp Quote, gói công việc, CmSchedule, ProjectSchedule về cơ chế chung. Mỗi PR cập nhật spec module của luồng, hướng dẫn người dùng mục 12.1 và hướng dẫn dev.
+
 ### Key Entities
 
 - **Customer, Contact**: khách hàng cá nhân hoặc doanh nghiệp, nhiều người liên hệ, lịch sử chăm sóc.
@@ -386,6 +419,8 @@ Kinh doanh ghi khảo sát gắn Cơ hội và Dự án, kèm ảnh, video, đi�
 - **SC-010** (Implemented): ADMIN đổi luồng ở Cấu hình, Luồng duyệt và lần gửi sau dùng luồng đã đổi, không cần sửa mã hay triển khai lại. Người duyệt mới tìm và duyệt báo giá đến lượt trong Chờ tôi duyệt bằng cả bốn ngôn ngữ.
 
 ## Assumptions
+- Email duyệt (issue #571, `Target`), chủ sản phẩm trả lời 06/12/2026: mặc định bật và có công tắc từng mẫu; người nhận, người gửi và CC đều nhận; người được ủy quyền nhận thay và người duyệt gốc vẫn nhận; người không có email hợp lệ bị chặn ở giao diện lẫn server; nhắc quá hạn thuộc yêu cầu này; không loại luồng nào. Cách hiểu "người nhận, người gửi, CC" thành To và CC của FR-037 là suy luận từ mô hình thư thông thường, chủ sản phẩm đổi được.
+- Phát hiện khi đọc code cho issue #571: `WorkPackageApprovalEmailService` chỉ gửi khi người nhận là trưởng nhóm (người duyệt khác trưởng nhóm rơi vào Cần xử lý); mã thông báo `work-task.project-*` và `work-task.review-returned` được gọi nhưng chưa có mẫu nên `NotificationService` bỏ qua; thông báo BOQ chỉ gửi PM, chưa gửi Ban Giám đốc. Cả ba nằm trong phạm vi giai đoạn tương ứng của FR-043.
 
 - Luồng duyệt báo giá, chuyển bước gói thầu, Ký hợp đồng cấu hình ở Cài đặt, Luồng duyệt, với mặc định ghi ở user guide.
 - Ma trận phê duyệt PRD v2 mục 4 là căn cứ cho vai trò Lập, Kiểm tra, Phê duyệt. Quyết định 02/12/2026 chốt bước xem xét hợp đồng bán ra.
