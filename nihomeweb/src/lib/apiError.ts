@@ -208,6 +208,14 @@ export function extractApiError(err: unknown, fallback?: string, translate?: Tra
       if (typeof data.code === "string" && data.code.startsWith("CM_SCHEDULE_")) {
         return translate(`cmSchedule.error.${data.code.slice("CM_SCHEDULE_".length)}`);
       }
+      if (typeof data.code === "string" && data.code.startsWith("SITE_SUBMITTAL_")) {
+        return translate(
+          `siteSubmittals.error.${data.code
+            .slice("SITE_SUBMITTAL_".length)
+            .toLowerCase()
+            .replace(/_([a-z])/g, (_, letter: string) => letter.toUpperCase())}`,
+        );
+      }
       if (typeof data.code === "string" && data.code.startsWith("KPI_")) {
         return translate(kpiCodeKey(data.code));
       }
