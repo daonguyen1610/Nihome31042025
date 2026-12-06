@@ -37,7 +37,7 @@ export function ProjectBar({
   const selectedProject = projects.find((project) => project.id === selectedProjectId);
 
   return (
-    <div className="flex flex-col gap-4 rounded-lg border bg-card p-4 lg:flex-row lg:items-end lg:gap-6">
+    <div className="flex flex-wrap items-center gap-x-6 gap-y-3 rounded-lg border bg-card p-4 lg:flex-nowrap lg:items-end">
       <div className="w-full min-w-0 space-y-1.5 lg:w-[26rem] lg:shrink-0">
         <Label htmlFor={id}>{label}</Label>
         <SearchableSelect
@@ -66,7 +66,7 @@ export function ProjectBar({
               {t(`operationalProjects.status.${selectedProject.status}`)}
             </Badge>
           </div>
-          <dl className="hidden min-w-0 grid-cols-2 gap-x-6 gap-y-3 sm:grid lg:flex-1">
+          <dl className="order-1 hidden min-w-0 basis-full grid-cols-2 gap-x-6 gap-y-3 sm:grid lg:order-none lg:flex-1">
             <div className="min-w-0">
               <dt className="text-xs text-muted-foreground">
                 {t("operationalProjects.field.customer")}
@@ -84,7 +84,7 @@ export function ProjectBar({
           </dl>
         </>
       )}
-      {actions && <div className="flex gap-2 lg:ml-auto">{actions}</div>}
+      {actions && <div className="ml-auto flex gap-2">{actions}</div>}
     </div>
   );
 }
