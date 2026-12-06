@@ -286,7 +286,7 @@ Ban chỉ huy công trường (BCH) biết shop drawing nào phải trình, đã
 4. **Given** thành viên dự án không thuộc nhóm lập, **Then** họ chỉ xem.
 5. **Given** xuất sổ TC-M04, **Then** file Excel có đúng thứ tự cột của TC-M04 và hệ thống lưu một bản vào tài liệu dự án.
 6. **Given** một dòng Đã phân phối, **When** người có quyền lập sổ thu hồi kèm lý do, **Then** người đã nhận có thông báo, dòng hiện nhãn Đã thu hồi kèm lý do và ngày, không còn là bản hiện hành và không bị tính trễ. Trình lại thì phân phối lần sau không làm mất người nhận và lý do của lần trước.
-7. **Given** một dòng Kế hoạch lập nhầm, **When** người lập hủy kèm lý do, **Then** dòng hiện Đã hủy, không còn trễ và vẫn nằm trong sổ và file xuất. Dòng đã trình không hủy được.
+7. **Given** một dòng Kế hoạch lập nhầm, **When** người có quyền lập sổ hủy kèm lý do, **Then** dòng hiện Đã hủy, không còn trễ và vẫn nằm trong sổ và file xuất. Dòng đã trình không hủy được.
 8. **Given** CĐT phát hành một bản vẽ, **When** BCH ghi bản đó kèm tệp và ngày nhận, **Then** dòng ghi thẳng Đã duyệt mà không cần ngày kế hoạch.
 9. **Given** người nhận không có quyền xem sổ, **When** chọn họ làm người nhận phân phối, **Then** hệ thống từ chối và nói rõ lý do.
 
