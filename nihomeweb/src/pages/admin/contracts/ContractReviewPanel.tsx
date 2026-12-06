@@ -118,10 +118,12 @@ export function ContractReviewPanel({ contract, currentUserId, canSubmit, onChan
   };
 
   const noEmail = chain
-    ? chain.steps.flatMap((step) => step.candidates).filter(
-        (person, index, all) =>
-          !hasEmail(person) && all.findIndex((other) => other.id === person.id) === index,
-      )
+    ? chain.steps
+        .flatMap((step) => step.candidates)
+        .filter(
+          (person, index, all) =>
+            !hasEmail(person) && all.findIndex((other) => other.id === person.id) === index,
+        )
     : [];
   const everyoneMissingEmail =
     chain?.steps.some(
