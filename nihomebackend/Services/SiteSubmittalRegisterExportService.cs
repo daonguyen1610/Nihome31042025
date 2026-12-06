@@ -53,7 +53,10 @@ public sealed class SiteSubmittalRegisterExportService(AppDbContext db, IProject
     public async Task<SiteSubmittalRegisterExport> ExportAsync(int projectId, int userId, CancellationToken ct)
     {
         var project = await db.OperationalProjects.AsNoTracking().Where(x => x.Id == projectId)
-            .Select(x => new { x.Code, x.Name }).SingleAsync(ct);
+            .Select(x => new { x.Code, x.Name, x.Status }).SingleAsync(ct);
+        // The export files a new project document, so a closed project stays read-only.
+        if (project.Status is OperationalProjectStatus.Completed or OperationalProjectStatus.Cancelled)
+            throw new SiteSubmittalException(SiteSubmittalCodes.ProjectClosed, "Dự án đã đóng, sổ shop drawing chỉ để xem.");
         var rows = await db.SiteSubmittals.AsNoTracking().Where(x => x.OperationalProjectId == projectId)
             .OrderBy(x => x.Number)
             .Select(x => new

@@ -212,7 +212,7 @@ public sealed class SiteSubmittalServiceTests : IDisposable
         Assert.Equal([Designer, Pm], row.Submissions.Single().Recipients.Select(x => x.UserId).Order());
         VerifyNotified(Designer, SiteSubmittalService.DistributedTemplate, Times.Once());
         VerifyNotified(Pm, SiteSubmittalService.DistributedTemplate, Times.Once());
-        await AssertCode(SiteSubmittalCodes.FieldRequired, _sut.DistributeAsync(_projectId, row.Id, Distribute(row, Designer, Pm), Site, default), "recipientUserIds");
+        await AssertCode(SiteSubmittalCodes.RecipientAlreadyReceived, _sut.DistributeAsync(_projectId, row.Id, Distribute(row, Designer, Pm), Site, default), "recipientUserIds");
     }
 
     [Fact]
@@ -253,7 +253,7 @@ public sealed class SiteSubmittalServiceTests : IDisposable
 
         row = (await _sut.DistributeAsync(_projectId, row.Id, Distribute(row, Designer), Site, default))!;
         row = (await _sut.RecallAsync(_projectId, row.Id, Reason(row, "CĐT phát hành bản mới"), Site, default))!;
-        await AssertCode(SiteSubmittalCodes.StatusInvalid, _sut.SubmitAsync(_projectId, row.Id, Submit(row), Site, default));
+        await AssertCode(SiteSubmittalCodes.IssuedNotResubmittable, _sut.SubmitAsync(_projectId, row.Id, Submit(row), Site, default));
     }
 
     [Fact]

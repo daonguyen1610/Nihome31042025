@@ -25,6 +25,8 @@ public static class SiteSubmittalCodes
     public const string RecipientNoAccess = "SITE_SUBMITTAL_RECIPIENT_NO_ACCESS";
     public const string ProjectClosed = "SITE_SUBMITTAL_PROJECT_CLOSED";
     public const string NumberConflict = "SITE_SUBMITTAL_NUMBER_CONFLICT";
+    public const string RecipientAlreadyReceived = "SITE_SUBMITTAL_RECIPIENT_ALREADY_RECEIVED";
+    public const string IssuedNotResubmittable = "SITE_SUBMITTAL_ISSUED_NOT_RESUBMITTABLE";
 }
 
 /// <summary>
@@ -122,6 +124,7 @@ public sealed class SiteSubmittalService(
         await EnsureNotAfterTodayAsync(received, "receivedDate", ct);
         await EnsureMemberAsync(projectId, request.ResponsibleUserId, "responsibleUserId", ct);
         var stored = new List<BusinessDocumentUploadResponse>();
+        int created;
         try
         {
             var file = await StoreAsync(request.File, stored, "Đính kèm bản vẽ đã nhận.", ct);
@@ -152,13 +155,14 @@ public sealed class SiteSubmittalService(
                 ],
             };
             await AddWithNextNumberAsync(entity, ct);
-            return (await GetAsync(projectId, entity.Id, ct))!;
+            created = entity.Id;
         }
         catch
         {
             DeleteStored(stored);
             throw;
         }
+        return (await GetAsync(projectId, created, ct))!;
     }
 
     public async Task<SiteSubmittalResponse?> UpdateAsync(int projectId, int id, SiteSubmittalUpdateRequest request, CancellationToken ct)
@@ -198,7 +202,7 @@ public sealed class SiteSubmittalService(
         if (entity.Status is not (SiteSubmittalStatus.Planned or SiteSubmittalStatus.ChangesRequested) && !fromRecall)
             throw Error(SiteSubmittalCodes.StatusInvalid, "Chỉ trình được dòng Kế hoạch, Yêu cầu sửa hoặc Đã thu hồi.");
         if (entity.Source is SiteSubmittalSource.Owner or SiteSubmittalSource.Consultant)
-            throw Error(SiteSubmittalCodes.StatusInvalid, "Bản do CĐT hoặc TVGS phát hành không trình lại. Cần bản mới thì ghi một dòng phát hành mới.");
+            throw Error(SiteSubmittalCodes.IssuedNotResubmittable, "Bản do CĐT hoặc TVGS phát hành không trình lại. Cần bản mới thì ghi một dòng phát hành mới.");
         var submitted = request.SubmittedDate ?? throw Error(SiteSubmittalCodes.FieldRequired, "Nhập ngày trình.", "submittedDate");
         await EnsureNotAfterTodayAsync(submitted, "submittedDate", ct);
         var recipient = Required(request.Recipient, "recipient", "Nhập nơi nhận (CĐT hoặc TVGS).");
@@ -298,14 +302,14 @@ public sealed class SiteSubmittalService(
         var already = round.Recipients.Select(x => x.UserId).ToHashSet();
         var added = wanted.Where(x => !already.Contains(x)).ToList();
         if (added.Count == 0)
-            throw Error(SiteSubmittalCodes.FieldRequired, "Những người này đã nhận bản vẽ. Chọn thêm người chưa nhận.", "recipientUserIds");
+            throw Error(SiteSubmittalCodes.RecipientAlreadyReceived, "Những người này đã nhận bản vẽ. Chọn thêm người chưa nhận.", "recipientUserIds");
         var now = DateTime.UtcNow;
         foreach (var user in added)
             round.Recipients.Add(new() { UserId = user, DistributedAt = now, DistributedByUserId = userId });
         entity.Status = SiteSubmittalStatus.Distributed;
         entity.UpdatedAt = now;
         await CrmConcurrency.SaveChangesAsync(db, ct);
-        foreach (var user in added) await NotifyAsync(entity, DistributedTemplate, user, null, ct);
+        foreach (var user in added) await NotifyAsync(entity, DistributedTemplate, user, null, CancellationToken.None);
         return await GetAsync(projectId, id, ct);
     }
 
@@ -322,7 +326,7 @@ public sealed class SiteSubmittalService(
         entity.Status = SiteSubmittalStatus.Recalled;
         entity.UpdatedAt = now;
         await CrmConcurrency.SaveChangesAsync(db, ct);
-        foreach (var recipient in round.Recipients) await NotifyAsync(entity, RecalledTemplate, recipient.UserId, reason, ct);
+        foreach (var recipient in round.Recipients) await NotifyAsync(entity, RecalledTemplate, recipient.UserId, reason, CancellationToken.None);
         return await GetAsync(projectId, id, ct);
     }
 

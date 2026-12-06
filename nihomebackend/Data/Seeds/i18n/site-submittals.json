@@ -958,5 +958,21 @@
     "en": "Someone added a row at the same moment and the number clashed. Try saving again.",
     "zh": "有人同时新增了行，编号冲突。请重新保存。",
     "ja": "同時に他の人が行を追加したため番号が重複しました。もう一度保存してください。"
+  },
+  {
+    "key": "siteSubmittals.error.recipientAlreadyReceived",
+    "category": "siteSubmittals",
+    "vi": "Những người đã chọn đều đã nhận bản này. Chọn thêm người chưa nhận.",
+    "en": "Everyone you chose already has this copy. Choose someone who has not received it.",
+    "zh": "所选人员均已收到此版本。请选择尚未收到的人员。",
+    "ja": "選択した人はすでにこの版を受領しています。まだ受領していない人を選んでください。"
+  },
+  {
+    "key": "siteSubmittals.error.issuedNotResubmittable",
+    "category": "siteSubmittals",
+    "vi": "Bản do CĐT hoặc TVGS phát hành không trình lại được. Cần bản mới thì dùng \"Ghi bản phát hành\" để thêm một dòng.",
+    "en": "A drawing issued by the owner or consultant cannot be submitted again. For a new version, add a row with \"Record an issued drawing\".",
+    "zh": "业主或监理发布的图纸不能重新报审。需要新版本时，请用“登记已发布图纸”新增一行。",
+    "ja": "発注者またはコンサルタントが発行した図面は再提出できません。新しい版は「発行図面を記録」で行を追加してください。"
   }
 ]

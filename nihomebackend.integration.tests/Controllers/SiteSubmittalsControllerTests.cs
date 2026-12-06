@@ -158,6 +158,7 @@ public sealed class SiteSubmittalsControllerTests(NihomeWebApplicationFactory fa
         });
         await ExpectErrorAsync(await PostJsonAsync(path, Plan(fixture.SiteId), HttpStatusCode.BadRequest), "SITE_SUBMITTAL_PROJECT_CLOSED", null);
         (await Client.GetAsync($"{path}/{id}")).StatusCode.Should().Be(HttpStatusCode.OK);
+        await ExpectErrorAsync(await Client.PostAsync($"{path}/export", null), "SITE_SUBMITTAL_PROJECT_CLOSED", null);
     }
 
     [Fact]

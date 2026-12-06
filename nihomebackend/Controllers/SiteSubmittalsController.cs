@@ -99,6 +99,7 @@ public sealed class SiteSubmittalsController(
             var result = await register.ExportAsync(projectId, userId, ct);
             return File(result.Content, SiteSubmittalRegisterExportService.ContentType, result.FileName);
         }
+        catch (SiteSubmittalException ex) { return BadRequest(new { code = ex.Code, field = ex.Field, message = ex.Message }); }
         catch (ConstructionOperationException ex) { return BadRequest(new { message = ex.Message }); }
         catch (ProjectDocumentValidationException ex) { return BadRequest(new { message = ex.Message }); }
     }

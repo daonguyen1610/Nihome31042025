@@ -2859,12 +2859,13 @@ không thì trả 404; dự án `Completed` hoặc `Cancelled` chỉ đọc (`SI
 | `POST /{id}/request-changes`, `/approve` (multipart) | `…manage` | `Submitted` → `ChangesRequested`, hoặc → `Approved` kèm bản có xác nhận của CĐT hoặc TVGS |
 | `POST /{id}/distribute` | `…manage` | `Approved` hoặc `Distributed` → `Distributed`; chỉ thành viên dự án có `…view` theo vai trò nhận được; thêm người sau thì chỉ người mới được báo |
 | `POST /{id}/recall`, `/cancel` | `…manage` | Thu hồi (từ `Distributed`, cần lý do, lưu trên lượt) hoặc hủy (từ `Planned`, cần lý do) |
-| `POST /export` | `…manage` | `ISiteSubmittalRegisterExportService`: sổ TC-M04 (xlsx, 8 cột của biểu mẫu rồi nguồn, người phụ trách, trạng thái), lưu qua `IProjectDocumentService.UploadAsync` với category `ConstructionPreparation` rồi trả file |
+| `POST /export` | `…manage` | `ISiteSubmittalRegisterExportService`: sổ TC-M04 (xlsx, 8 cột của biểu mẫu rồi nguồn, người phụ trách, trạng thái); dự án đã đóng bị từ chối; lưu qua `IProjectDocumentService.UploadAsync` với category `ConstructionPreparation` rồi trả file |
 
-Không có endpoint xóa: lịch sử giữ nguyên. Mọi lệnh ghi cần `Idempotency-Key` và `RowVersion`
-(`CrmConcurrency`); một bản cũ trả 409. Lỗi nghiệp vụ trả 400 với `{ code, field, message }`, mã
+Không có endpoint xóa: lịch sử giữ nguyên. Mọi lệnh ghi đổi trạng thái (trừ `POST /export`) cần `Idempotency-Key`; lệnh sửa, trình, ghi ý kiến, duyệt,
+phân phối, thu hồi và hủy cần thêm `RowVersion` (`CrmConcurrency`), một bản cũ trả 409. Lỗi nghiệp vụ trả 400 với `{ code, field, message }`, mã
 `SITE_SUBMITTAL_*` (`FIELD_REQUIRED`, `FILE_REQUIRED`, `FILE_INVALID`, `DATE_INVALID`, `SOURCE_INVALID`,
-`STATUS_INVALID`, `MEMBER_INVALID`, `RECIPIENT_NO_ACCESS`, `PROJECT_CLOSED`); trình duyệt dịch theo
+`STATUS_INVALID`, `MEMBER_INVALID`, `RECIPIENT_NO_ACCESS`, `RECIPIENT_ALREADY_RECEIVED`,
+`ISSUED_NOT_RESUBMITTABLE`, `PROJECT_CLOSED`); trình duyệt dịch theo
 `siteSubmittals.error.*`. Tệp lưu ở `/files/business-documents/site-submittals` (thuộc `PrivateFiles`);
 tệp đã lưu mà lưu cơ sở dữ liệu lỗi thì bị xóa.
 
@@ -2876,7 +2877,7 @@ không trước ngày trình. `ContractStartDate` không bắt buộc và không
 Thông báo InApp `construction.siteSubmittal.distributed` (người nhận bản vẽ) và `…recalled` (mọi người đã nhận
 lượt đó); lỗi gửi chỉ ghi log. Quyền `construction.shop-drawings.view` và `.manage` nằm trong
 `rbac-defaults.json`: PM, CHT, QA/QC và QS công trường, KTS, kỹ sư kết cấu, kỹ sư MEP, quản lý thiết kế có `manage`;
-trưởng bộ phận và các vai trò xem RFI có `view`; Cung ứng, Kế toán, Kho và Pháp lý không có. Dự án có dòng
+trưởng bộ phận Thiết kế, trưởng bộ phận Thi công và BGĐ có `view`; Cung ứng, Kế toán, Kho và Pháp lý không có. Dự án có dòng
 trong sổ thì `DeletionImpactPlanner` báo nhóm `operations.siteSubmittals` ở mức `Block`.
 
 **Phát sinh công trường (VO, PH-05 / M-10).** Route
