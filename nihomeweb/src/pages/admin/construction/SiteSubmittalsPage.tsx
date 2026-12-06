@@ -148,6 +148,8 @@ function SiteSubmittalsPanel({ projectId }: { projectId: number }) {
       return true;
     } catch (cause) {
       setActionError(uiError(cause));
+      // Another user changed the row: load it again so the next try carries the current version.
+      if ((cause as { response?: { status?: number } }).response?.status === 409) void load();
       return false;
     } finally {
       setBusy(false);
@@ -187,6 +189,25 @@ function SiteSubmittalsPanel({ projectId }: { projectId: number }) {
   const date = (value: string | null) =>
     value ? formatDate(value, lang, { timeZone: "UTC" }) : "—";
   const sourceLabel = (source: SiteSubmittalSource) => t(`siteSubmittals.source.${source}`);
+  // The register shows why a row is recalled or cancelled, so nobody builds from a withdrawn copy.
+  const statusDetail = (item: SiteSubmittal) => {
+    const recalled =
+      item.status === "Recalled"
+        ? [...item.submissions].reverse().find((x) => x.recalledAt)
+        : undefined;
+    const text = recalled
+      ? t("siteSubmittals.recallInfo", {
+          date: formatDateTime(recalled.recalledAt!, lang),
+          name: recalled.recalledByName ?? "",
+          reason: recalled.recallReason ?? "",
+        })
+      : item.status === "Cancelled"
+        ? t("siteSubmittals.cancelledNotice", { reason: item.cancelReason ?? "" })
+        : null;
+    return text ? (
+      <span className="mt-1 block max-w-[16rem] text-xs text-muted-foreground">{text}</span>
+    ) : null;
+  };
   const statusBadge = (item: SiteSubmittal) => (
     <Badge variant="outline" className={STATUS_TONE[item.status]}>
       {t(`siteSubmittals.status.${item.status}`)}
@@ -258,6 +279,7 @@ function SiteSubmittalsPanel({ projectId }: { projectId: number }) {
                   <td className="p-3">{item.responsibleName}</td>
                   <td className="p-3">
                     {statusBadge(item)}
+                    {statusDetail(item)}
                     {item.lateDays > 0 ? (
                       <span className="mt-1 block text-xs font-semibold text-danger-strong">
                         {t("siteSubmittals.late", { days: item.lateDays })}

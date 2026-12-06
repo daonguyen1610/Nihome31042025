@@ -2851,7 +2851,7 @@ không thì trả 404; dự án `Completed` hoặc `Cancelled` chỉ đọc (`SI
 | Method/path | Permission | Mục đích |
 |---|---|---|
 | `GET /`, `GET /{id}`, `GET /members` | `construction.shop-drawings.view` | Sổ, kèm `LateDays`; `/members` là thành viên dự án đang hoạt động, cờ `CanReceive` cho biết vai trò có `view` hay không |
-| `GET /{id}/submissions/{sid}/content`, `/approved-content` | `…view` | Tải tệp của một lượt. Dòng phải thuộc dự án và lượt phải thuộc dòng, không thì 404 |
+| `GET /{id}/submissions/{sid}/content`, `/approved-content` | `…view` | Tải tệp của một lượt. Dòng phải thuộc dự án và lượt phải thuộc dòng, không thì 404. Quyền mở tệp là quyền xem dự án (đội dự án, người tạo, người có quyền xem mọi dự án như BGĐ và trưởng bộ phận); phân phối chỉ gửi thông báo, không giới hạn tệp |
 | `POST /` | `…manage` | Dòng kế hoạch (nguồn `Nicon` hoặc `Subcontractor`), `Number` kế tiếp theo dự án, thử lại một lần khi trùng rồi `409 SITE_SUBMITTAL_NUMBER_CONFLICT` |
 | `POST /issued` (multipart) | `…manage` | Bản CĐT hoặc TVGS phát hành (`Owner`, `Consultant`): vào thẳng `Approved`, ngày nhận ghi vào `ActualApprovalDate`, bên phát hành ghi vào `Recipient` |
 | `PATCH /{id}` | `…manage` | Khi `Planned` sửa cả kế hoạch; sau đó chỉ sửa ghi chú và người phụ trách |
@@ -2877,7 +2877,7 @@ không trước ngày trình. `ContractStartDate` không bắt buộc và không
 Thông báo InApp `construction.siteSubmittal.distributed` (người nhận bản vẽ) và `…recalled` (mọi người đã nhận
 lượt đó); lỗi gửi chỉ ghi log. Quyền `construction.shop-drawings.view` và `.manage` nằm trong
 `rbac-defaults.json`: PM, CHT, QA/QC và QS công trường, KTS, kỹ sư kết cấu, kỹ sư MEP, quản lý thiết kế có `manage`;
-trưởng bộ phận Thiết kế và trưởng bộ phận Thi công có `view`; Cung ứng, Kế toán, Kho và Pháp lý không có. Dự án có dòng
+trưởng bộ phận Thiết kế, trưởng bộ phận Thi công và BGĐ (qua mẫu `**.view`) có `view`; Cung ứng, Kế toán, Kho và Pháp lý không có. Dự án có dòng
 trong sổ thì `DeletionImpactPlanner` báo nhóm `operations.siteSubmittals` ở mức `Block`.
 
 **Phát sinh công trường (VO, PH-05 / M-10).** Route

@@ -185,6 +185,69 @@ public sealed class SiteSubmittalsControllerTests(NihomeWebApplicationFactory fa
     }
 
     [Fact]
+    public async Task IssuedAndCancelledRows_WorkThroughTheApi()
+    {
+        var fixture = await SeedAsync();
+        var path = Path(fixture.ProjectId);
+        await LoginAsync("SITE_COMMANDER");
+
+        // A drawing the owner issued goes straight to Approved and is never submitted again.
+        var issued = await ReadJsonAsync(await PostFormAsync($"{path}/issued", "", Pdf("ket-cau-cdt.pdf"),
+            [("workItem", "Bản vẽ kết cấu do CĐT phát hành"), ("source", "Owner"), ("receivedDate", Today),
+             ("issuer", "Chủ đầu tư"), ("responsibleUserId", fixture.SiteId.ToString())], HttpStatusCode.Created));
+        var issuedId = issued.GetProperty("id").GetInt32();
+        issued.GetProperty("status").GetString().Should().Be("Approved");
+        issued.GetProperty("plannedSubmitDate").ValueKind.Should().Be(JsonValueKind.Null);
+        var distributed = await ReadJsonAsync(await PostJsonAsync($"{path}/{issuedId}/distribute",
+            new { recipientUserIds = new[] { fixture.QaId }, rowVersion = Version(issued) }));
+        var recalled = await ReadJsonAsync(await PostJsonAsync($"{path}/{issuedId}/recall",
+            new { reason = "CĐT phát hành bản mới", rowVersion = Version(distributed) }));
+        await ExpectErrorAsync(await PostFormAsync($"{path}/{issuedId}/submit", Version(recalled), Pdf("x.pdf"),
+            [("submittedDate", Today), ("recipient", "TVGS"), ("approvalRequiredDate", Day(7))], HttpStatusCode.BadRequest),
+            "SITE_SUBMITTAL_ISSUED_NOT_RESUBMITTABLE", null);
+
+        // A planned row made by mistake is cancelled with a reason, and stays in the register.
+        var planned = await ReadJsonAsync(await PostJsonAsync(path, Plan(fixture.SiteId), HttpStatusCode.Created));
+        var plannedId = planned.GetProperty("id").GetInt32();
+        await ExpectErrorAsync(await PostJsonAsync($"{path}/{plannedId}/cancel", new { reason = " ", rowVersion = Version(planned) },
+            HttpStatusCode.BadRequest), "SITE_SUBMITTAL_FIELD_REQUIRED", "reason");
+        var cancelled = await ReadJsonAsync(await PostJsonAsync($"{path}/{plannedId}/cancel",
+            new { reason = "Lập nhầm", rowVersion = Version(planned) }));
+        cancelled.GetProperty("status").GetString().Should().Be("Cancelled");
+        cancelled.GetProperty("lateDays").GetInt32().Should().Be(0);
+
+        // After the drawing is submitted only the note and the person in charge change.
+        var second = await ReadJsonAsync(await PostJsonAsync(path, Plan(fixture.SiteId), HttpStatusCode.Created));
+        var secondId = second.GetProperty("id").GetInt32();
+        var submitted = await ReadJsonAsync(await PostFormAsync($"{path}/{secondId}/submit", Version(second), Pdf("a.pdf"),
+            [("submittedDate", Today), ("recipient", "TVGS"), ("approvalRequiredDate", Day(7))]));
+        object Edit(string workItem, string note) => new
+        {
+            workItem,
+            source = "Nicon",
+            plannedSubmitDate = Day(5),
+            responsibleUserId = fixture.SiteId,
+            note,
+            rowVersion = Version(submitted),
+        };
+        await ExpectErrorAsync(await PatchJsonAsync($"{path}/{secondId}", Edit("Đổi tên sau khi trình", "x"), HttpStatusCode.BadRequest),
+            "SITE_SUBMITTAL_STATUS_INVALID", null);
+        var noted = await ReadJsonAsync(await PatchJsonAsync($"{path}/{secondId}", Edit("Shop drawing hệ giàn thép mái", "Đã gửi bản giấy"), HttpStatusCode.OK));
+        noted.GetProperty("note").GetString().Should().Be("Đã gửi bản giấy");
+
+        // The export keeps every row, in the order of TC-M04, with a blank for a date that does not apply.
+        using var export = await Client.PostAsync($"{path}/export", null);
+        using var workbook = new XLWorkbook(await export.Content.ReadAsStreamAsync());
+        var sheet = workbook.Worksheet(1);
+        sheet.Range(6, 1, 6, 8).Cells().Select(x => x.GetString()).Should().Equal(
+            "Số", "Công tác", "Ngày khởi công theo tiến độ hợp đồng", "Ngày trình nộp theo kế hoạch",
+            "Ngày trình nộp thực tế", "Ngày yêu cầu xét duyệt", "Ngày xét duyệt thực tế", "Ghi chú");
+        sheet.Range(7, 11, 9, 11).Cells().Select(x => x.GetString()).Should().Equal("Đã thu hồi", "Đã hủy", "Đã trình");
+        sheet.Cell(7, 4).IsEmpty().Should().BeTrue("an issued drawing has no planned date");
+        sheet.Cell(7, 7).GetDateTime().Date.Should().Be(DateTime.UtcNow.Date);
+    }
+
+    [Fact]
     public async Task ProjectWithRegisterRows_CannotBeDeleted()
     {
         var fixture = await SeedAsync();

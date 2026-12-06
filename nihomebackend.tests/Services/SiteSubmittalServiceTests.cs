@@ -70,6 +70,8 @@ public sealed class SiteSubmittalServiceTests : IDisposable
     [InlineData(SiteSubmittalStatus.Planned, 4, 0, 4)]
     [InlineData(SiteSubmittalStatus.Submitted, 4, 2, 2)]
     [InlineData(SiteSubmittalStatus.ChangesRequested, 4, 2, 2)]
+    [InlineData(SiteSubmittalStatus.Submitted, 4, 0, 0)]
+    [InlineData(SiteSubmittalStatus.ChangesRequested, 4, 0, 0)]
     [InlineData(SiteSubmittalStatus.Approved, 4, 2, 0)]
     [InlineData(SiteSubmittalStatus.Distributed, 4, 2, 0)]
     [InlineData(SiteSubmittalStatus.Recalled, 4, 2, 0)]
@@ -254,6 +256,18 @@ public sealed class SiteSubmittalServiceTests : IDisposable
         row = (await _sut.DistributeAsync(_projectId, row.Id, Distribute(row, Designer), Site, default))!;
         row = (await _sut.RecallAsync(_projectId, row.Id, Reason(row, "CĐT phát hành bản mới"), Site, default))!;
         await AssertCode(SiteSubmittalCodes.IssuedNotResubmittable, _sut.SubmitAsync(_projectId, row.Id, Submit(row), Site, default));
+    }
+
+    [Fact]
+    public async Task AnIssuedDrawing_CannotBeDatedInTheFuture_OrCarryAnOverlongFileName()
+    {
+        var future = Issued("Owner");
+        future.ReceivedDate = _today.AddDays(1);
+        await AssertCode(SiteSubmittalCodes.DateInvalid, _sut.CreateIssuedAsync(_projectId, future, Site, default), "receivedDate");
+        var longName = Issued("Owner");
+        longName.File = FileOf(new string('a', 300) + ".pdf");
+        await AssertCode(SiteSubmittalCodes.FileInvalid, _sut.CreateIssuedAsync(_projectId, longName, Site, default), "file");
+        Assert.Empty(await _sut.ListAsync(_projectId, default));
     }
 
     [Fact]

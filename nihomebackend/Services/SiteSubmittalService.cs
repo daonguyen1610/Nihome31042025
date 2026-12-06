@@ -420,6 +420,9 @@ public sealed class SiteSubmittalService(
         IFormFile? file, List<BusinessDocumentUploadResponse> stored, string missingMessage, CancellationToken ct)
     {
         if (file is null || file.Length == 0) throw Error(SiteSubmittalCodes.FileRequired, missingMessage, "file");
+        // The columns hold 260 and 200 characters, and both values come from the client.
+        if (Path.GetFileName(file.FileName).Length > 260 || file.ContentType?.Length > 200)
+            throw Error(SiteSubmittalCodes.FileInvalid, "Tên tệp quá dài. Đổi tên tệp ngắn hơn 260 ký tự rồi tải lên lại.", "file");
         try
         {
             var uploaded = await storage.StoreAsync(file, BusinessDocumentArea.SiteSubmittals, ct);
