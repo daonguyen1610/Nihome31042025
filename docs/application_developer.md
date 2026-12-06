@@ -2877,7 +2877,7 @@ không trước ngày trình. `ContractStartDate` không bắt buộc và không
 Thông báo InApp `construction.siteSubmittal.distributed` (người nhận bản vẽ) và `…recalled` (mọi người đã nhận
 lượt đó); lỗi gửi chỉ ghi log. Quyền `construction.shop-drawings.view` và `.manage` nằm trong
 `rbac-defaults.json`: PM, CHT, QA/QC và QS công trường, KTS, kỹ sư kết cấu, kỹ sư MEP, quản lý thiết kế có `manage`;
-trưởng bộ phận Thiết kế, trưởng bộ phận Thi công và BGĐ có `view`; Cung ứng, Kế toán, Kho và Pháp lý không có. Dự án có dòng
+trưởng bộ phận Thiết kế và trưởng bộ phận Thi công có `view`; Cung ứng, Kế toán, Kho và Pháp lý không có. Dự án có dòng
 trong sổ thì `DeletionImpactPlanner` báo nhóm `operations.siteSubmittals` ở mức `Block`.
 
 **Phát sinh công trường (VO, PH-05 / M-10).** Route
