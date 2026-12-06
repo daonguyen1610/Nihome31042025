@@ -29,6 +29,7 @@ Hồ sơ thiết kế qua ba giai đoạn (Ý tưởng, Cơ sở, Chi tiết), �
 | Đóng hồ sơ, xóa bản ghi con có xem trước ảnh hưởng | Implemented | |
 | Xem 3D trực tiếp, video walkthrough, ghi chú trên bản vẽ, xuất gói IFC, xem DWG trực tiếp | Target | |
 | Phát hành IFC qua Chủ nhiệm kiểm tra và PM duyệt (KTS lập, Chủ nhiệm kiểm tra, PM duyệt) | Partial | Issue #511 (M-05, việc con của #516); xem FR-018, FR-021 đến FR-030 và User Story 7 đến 9. Đã giao ở server: luồng bước, gửi, duyệt, trả lại, rút, khóa gói đang chờ, phiếu trong Chờ tôi duyệt, duyệt thay, tải bản vẽ cho người duyệt, nhắc quá hạn, luật lưu luồng, xóa lịch sử cùng gói. Còn thiếu để thành `Implemented`: migration gộp `AddIfcReleaseApproval` (cột `ifc_releases.ApprovalStepsJson`, `ApprovalStepIndex`, `SubmittedByUserId`, `SubmittedAt` và bảng `ifc_release_decisions`) nên chưa chạy được trên CSDL thật. Không còn đường phát hành một bước. Bảy quyết định đã chốt ngày 05/12/2026 nằm ở mục Clarifications |
+| Lập Rev mới cho bản vẽ đã phát hành IFC, bản cũ tự Hết hiệu lực ở công trường | Target | Issue #512 (M-05); xem FR-031 đến FR-037 và User Story 10 |
 | Hủy thay cho xóa hồ sơ (bản nháp Hủy có lý do, bản đã trình khách chỉ thay bằng Rev mới) | Target | Đã trả lời 19/11 (câu 7), chưa làm (N-03); xem FR-019 |
 
 ## Sơ đồ luồng
@@ -72,6 +73,8 @@ stateDiagram-v2
 ```
 
 Người lập (người tạo gói hoặc người gửi gần nhất) gửi duyệt. Điều kiện phát hành kiểm lúc gửi và kiểm lại lúc PM duyệt. Chủ nhiệm thiết kế của hồ sơ kiểm tra, PM chính của dự án duyệt ở bước cuối luôn bắt buộc. Chủ nhiệm là người lập thì bỏ bước kiểm tra. Gói đang chờ khóa bản vẽ, nơi nhận, tên và ghi chú. Người lập không duyệt, và một người chỉ quyết định một bước của mỗi lần gửi. Gói Đã phát hành và Đã hủy không đổi trạng thái nữa. Sơ đồ vẽ hành vi đã giao trong nhánh; phần còn lại là migration gộp và lần chạy E2E (xem bảng Trạng thái giao hàng).
+
+Target (issue #512, chưa vẽ trong sơ đồ): bản vẽ đã phát hành có thể lập Rev mới. Rev mới đi lại vẽ, duyệt nội bộ, khách duyệt và gói IFC này. Khi Rev mới Đã phát hành, bản cũ tự Hết hiệu lực ở công trường (FR-031 đến FR-037).
 
 ### Trình duyệt nội bộ và quyết định của khách
 
@@ -294,9 +297,35 @@ Phiếu IFC hiện ở tab **Chờ tôi duyệt** của người đến lượt.
 7. **Given** PM chính vắng, chưa ủy quyền, gói Chờ duyệt, **When** người phụ trách dự án gán PM chính mới, **Then** PM mới thấy phiếu ở Chờ tôi duyệt và duyệt được, PM cũ không duyệt được nữa.
 8. **Given** người duyệt hiện tại hoặc người duyệt thay không thuộc đội thiết kế của hồ sơ, **When** mở phiếu từ Chờ tôi duyệt, **Then** họ xem được gói và tải được bản vẽ trong gói qua trang duyệt riêng, chỉ trong lúc gói còn chờ họ. Người ngoài, hoặc người hết lượt, nhận 404.
 
+### User Story 10 - Lập Rev mới cho bản vẽ đã phát hành, bản cũ tự Hết hiệu lực (Priority: P1) (`Target`)
+
+Issue #512 (M-05). Nguồn: `Gop_y_lap_trinh_v2` mục 7 câu 7 ("chỉ thay bằng Rev mới; bản cũ tự chuyển Hết hiệu lực và bị thu hồi phía công trường"), `PRD_v2` M2 ("chỉ bản IFC hiển thị ở công trường; Rev mới tự thu hồi bản cũ").
+
+Người có quyền Sửa hồ sơ bấm **Lập Rev mới** trên bản vẽ Đã phát hành, chọn lý do và ghi nội dung thay đổi. Rev mới đi lại vẽ, duyệt nội bộ, khách duyệt và phát hành IFC. Khi Rev mới phát hành, công trường chỉ còn thấy Rev mới là bản hiện hành.
+
+**Why this priority**: công trường chỉ được thi công theo bản vẽ mới nhất. Hiện bản đã phát hành bị khóa, muốn sửa phải lập bản vẽ khác với mã khác, và bản cũ vẫn chọn được cho công việc thi công.
+
+**Independent Test**: bản vẽ KT-SD-001 Đã phát hành Rev 0. Chủ trì lập Rev 1 với lý do và nội dung, đưa Rev 1 qua đủ các bước, phát hành. Rev 0 Hết hiệu lực, công việc gắn Rev 0 hiện nhãn và nút chuyển.
+
+**Acceptance Scenarios**:
+1. **Given** bản vẽ Đã phát hành, **When** người có quyền Sửa hồ sơ lập Rev mới kèm lý do từ danh mục và nội dung thay đổi, **Then** Rev mới giữ mã bản vẽ, ở trạng thái đang làm, và bản đang phát hành vẫn còn hiệu lực (FR-031, FR-033).
+2. **Given** thiếu lý do hoặc nội dung thay đổi, **When** lập Rev mới, **Then** server từ chối với mã lỗi riêng và không tạo gì.
+3. **Given** bản vẽ đã có Rev đang làm, **When** lập Rev thứ hai, **Then** server từ chối với mã lỗi riêng (FR-032).
+4. **Given** Rev 1 chưa phát hành, **When** công trường hoặc Cung ứng mở bản vẽ, **Then** vẫn chọn, xem và tải được đúng tệp Rev 0 đã phát hành, và không thấy Rev 1 (FR-033).
+5. **Given** Rev 1 đã đi hết các bước và được phát hành, **When** xem công trình, **Then** công trường chỉ chọn được Rev 1, công việc đang gắn Rev 0 hiện nhãn **Hết hiệu lực** và nút chuyển sang Rev 1, liên kết không tự đổi (FR-034).
+6. **Given** Rev 1 vừa phát hành, **Then** người nhận gói IFC của Rev 0, Chỉ huy trưởng và người phụ trách các công việc đang gắn Rev 0 nhận thông báo mỗi người một lần, người khác không nhận (FR-035).
+7. **Given** Rev 0 đã Hết hiệu lực, **When** xem lịch sử, **Then** tệp Rev 0 không đổi và khớp mã băm lúc phát hành, và không ai xóa hay thay được (FR-036).
+8. **Given** công việc gắn Rev 0, **When** người phụ trách bấm chuyển sang Rev 1, **Then** liên kết đổi và hệ thống ghi người và thời điểm.
+9. **Given** hai Rev, một do khách yêu cầu và một do lỗi nội bộ, **When** tính KPI thiết kế, **Then** chỉ Rev do lỗi nội bộ tính lỗi, đúng cài đặt ADMIN (FR-037).
+10. **Given** người không có quyền Sửa hồ sơ, **When** lập Rev mới, **Then** server từ chối.
+
 ---
 
 ### Edge Cases
+- Rev mới đang làm bị hủy hoặc khách không duyệt: bản đang phát hành giữ hiệu lực, lập Rev khác được. Hủy Rev nháp theo FR-019 (Target, N-03). (Target, issue #512)
+- Công việc thi công đã hoàn thành hoặc đã nghiệm thu mà gắn bản cũ: giữ nguyên liên kết, không hiện nút chuyển, vì hồ sơ đã chốt theo bản đó. Nhãn Hết hiệu lực vẫn hiện ở phần xem lịch sử. (Target, giả định ở Assumptions)
+- Hai người cùng lập Rev mới cho một bản vẽ: một thao tác thắng, người kia nhận thông báo xung đột và không tạo Rev thứ hai. (Target)
+- Tệp của bản đang chờ gói IFC bị thay trong lúc có Rev mới: giữ chặn ở phần "Tệp bản vẽ bị thay trong lúc gói chờ" của FR-025; Rev mới chỉ đổi tệp của chính Rev đó.
 
 - Chọn hợp đồng trong form hồ sơ tự điền Khách hàng và các ngày còn trống. Ngày đã tự nhập giữ nguyên khi đổi hợp đồng.
 - Ô Hợp đồng chỉ liệt kê hợp đồng ký với khách hàng đã chọn, không có đơn mua hàng.
@@ -341,7 +370,7 @@ Phiếu IFC hiện ở tab **Chờ tôi duyệt** của người đến lượt.
 - **FR-016** (Implemented): Hồ sơ đã đóng MUST chỉ xem, không mở lại. Quyền đóng mặc định cấp cho Trưởng bộ phận Thiết kế (`DEPT_HEAD`) và quản trị viên. Xóa vĩnh viễn bản ghi con MUST theo quy trình xóa vĩnh viễn aggregate (hiến pháp, Hard delete).
 - **FR-017** (Target): Hệ thống SHOULD hỗ trợ xem 3D trực tiếp, video walkthrough, ghi chú trên bản vẽ, xuất gói IFC, xem DWG trực tiếp.
 - **FR-018** (Partial): Phát hành IFC MUST đi qua luồng "Phát hành bản vẽ thi công (IFC)" trong Cấu hình: người lập gửi duyệt, Chủ nhiệm thiết kế của hồ sơ kiểm tra, PM chính của dự án duyệt ở bước cuối luôn bắt buộc, rồi gói tự phát hành (issue #511; câu 6 của 19/11/2026 và QT-04 bước 6). Server không còn đường phát hành một bước; quyền `design.ifc.release` (mặc định Chủ nhiệm thiết kế, Trưởng bộ phận Thiết kế, PM) chỉ là điều kiện để duyệt. Đã giao trong nhánh, còn thiếu migration gộp và lần chạy E2E. PRD 8 module (bản cũ) ghi KTS, Trưởng phòng Thiết kế, PM; Bộ quy trình lần 2 và issue #511 ghi KTS, Chủ nhiệm, PM, và theo hiến pháp tài liệu mới hơn thắng. Chi tiết ở FR-021 đến FR-030.
-- **FR-019** (Target): Hồ sơ thiết kế MUST NOT bị xóa. Bản nháp chưa trình nội bộ thì Hủy kèm lý do (người lập hoặc Chủ nhiệm); bản đã trình khách hoặc đã phát hành IFC chỉ thay bằng Rev mới, bản cũ chuyển Hết hiệu lực và bị thu hồi phía công trường (câu 7, N-03). Đóng cả bộ hồ sơ đã giao ở FR-016.
+- **FR-019** (Target): Hồ sơ thiết kế MUST NOT bị xóa. Bản nháp chưa trình nội bộ thì Hủy kèm lý do (người lập hoặc Chủ nhiệm); bản đã trình khách hoặc đã phát hành IFC chỉ thay bằng Rev mới, bản cũ chuyển Hết hiệu lực và bị thu hồi phía công trường (câu 7, N-03). Phần Rev mới của bản đã phát hành IFC nằm ở FR-031 đến FR-037 (issue #512). Đóng cả bộ hồ sơ đã giao ở FR-016.
 - **FR-020** (Open decision): Câu 4 và 6 (19/11) coi đầu việc thiết kế là công việc, người giao xác nhận Xong, không phải bước duyệt. Code giữ người duyệt độc lập cho từng đầu việc (FR-004). Chủ sở hữu quyết định: NICON.
 - **FR-021** (Partial): Gói IFC MUST có năm trạng thái: Nháp, Chờ kiểm tra, Chờ duyệt, Đã phát hành, Đã hủy. Gói đã phát hành hoặc đã hủy trước thay đổi giữ nguyên trạng thái, dữ liệu và lịch sử. Gói Nháp có sẵn đi qua luồng mới khi gửi.
 - **FR-022** (Partial): Gói MUST chỉ thành Đã phát hành sau khi đi hết các bước duyệt của luồng. Server MUST NOT có đường phát hành một bước cho một người, kể cả người có quyền `design.ifc.release` và kể cả khi gọi thẳng API.
@@ -354,6 +383,13 @@ Phiếu IFC hiện ở tab **Chờ tôi duyệt** của người đến lượt.
 - **FR-029** (Partial): Phiếu duyệt IFC MUST hiện ở tab Chờ tôi duyệt của người đến lượt. Ủy quyền duyệt hiện có MUST dùng được cho phiếu này, lịch sử MUST ghi "duyệt thay", và người lập MUST NOT duyệt thay. Thông báo MUST gửi cho người đến lượt khi gửi hoặc chuyển bước, cho người lập khi trả lại, và cho nơi nhận khi phát hành. Người duyệt hiện tại và người duyệt thay MUST xem được gói và tải được bản vẽ trong gói dù không thuộc đội thiết kế, chỉ trong lúc gói còn chờ họ; người khác MUST nhận 404. Mọi chữ mới MUST có đủ tiếng Việt, Anh, Trung, Nhật, và trạng thái MUST không chỉ hiện bằng màu. Tên bước do ADMIN gõ chưa có bản dịch (khoảng trống có sẵn của Cấu hình, Luồng duyệt). Đã giao: phiếu, ủy quyền, thông báo, quyền xem và tải, chữ bốn ngôn ngữ ở seed. Màn hình duyệt và nhãn trạng thái đã giao trong nhánh.
 - **FR-030** (Partial): Hạn của mỗi bước MUST bằng thời điểm bước bắt đầu cộng SLA (giờ) của bước trong luồng. Phiếu quá hạn MUST hiện nhãn quá hạn và người đến lượt MUST nhận một thông báo nhắc. Gói chờ khi PM chính hoặc Chủ nhiệm vắng: không có quyền quản trị phát hành thay. Người mới được gán làm PM chính hoặc Chủ nhiệm tiếp nhận phiếu. Nhắc chỉ gửi cho người đang đủ điều kiện duyệt, một lần cho mỗi lần một bước bắt đầu: hai bước đến hạn cùng ngày, hoặc gói bị trả rồi gửi lại trong ngày, đều nhắc riêng.
 - Đã chốt và đã giao: người nhận trình nội bộ chỉ xem và bình luận, chỉ Chủ nhiệm ghi nhận quyết định khách (họp 03/10/2026, QĐ-17; FR-010). Trưởng và phó phòng Thiết kế không nhận thông báo mặc định của mọi dự án, muốn theo dõi thì tự thêm mình vào đội với vai trò I (câu 6, Q-07).
+- **FR-031** (Target): Bản vẽ Đã phát hành IFC MUST có thao tác **Lập Rev mới** cho người có quyền Sửa trên hồ sơ (FR-003). Thao tác MUST bắt buộc một lý do từ danh mục `drawing_revision_reason` hiện có (Yêu cầu khách hàng, Cơ quan nhà nước yêu cầu, Lỗi nội bộ, Khác và các lý do còn lại của danh mục) và nội dung thay đổi. Thiếu một trong hai, server MUST từ chối với mã lỗi riêng và không tạo gì. Danh mục lý do MUST đọc từ dữ liệu quản lý, không cứng trong code (Principle III).
+- **FR-032** (Target): Mỗi bản vẽ MUST có tối đa một Rev đang làm. Server MUST từ chối lập Rev thứ hai khi Rev đang làm chưa phát hành hoặc chưa hủy. Rev mới MUST giữ nguyên mã bản vẽ, nhận số Rev kế tiếp (R1, R2) theo FR-013, có tệp riêng và đi lại các bước: vẽ, duyệt nội bộ, khách duyệt, phát hành IFC qua luồng ở FR-018. Bước khách duyệt MUST dùng cơ chế hiện có của FR-014: Thiết kế mở một đợt trình Thiết kế chi tiết mới của hồ sơ, và Rev chỉ phát hành khi khách duyệt đợt đó kèm biên bản BB-02. Rev do mọi lý do đều qua bước này.
+- **FR-033** (Target): Trong lúc Rev mới đang làm, bản đang phát hành MUST còn hiệu lực: còn trong danh sách chọn bản vẽ của công việc thi công, và mở, tải được đúng tệp đã phát hành ở công trường và Cung ứng. Rev mới chưa phát hành MUST NOT hiện ở công trường. Rev bị hủy hoặc không được duyệt MUST giữ bản cũ còn hiệu lực.
+- **FR-034** (Target): Khi Rev mới Đã phát hành, bản cũ MUST tự chuyển Hết hiệu lực trong cùng giao dịch phát hành. Bản Hết hiệu lực MUST NOT còn trong danh sách chọn bản vẽ của công việc thi công. Công việc đang gắn bản cũ MUST hiện nhãn **Hết hiệu lực** và nút chuyển sang Rev mới, và hệ thống MUST NOT tự đổi liên kết. Khi người dùng chuyển, hệ thống MUST ghi người và thời điểm. Gate khởi công và Thi công theo `005-construction` MUST coi Rev mới đã phát hành là bản hiện hành, bản cũ Hết hiệu lực không làm gate rớt.
+- **FR-035** (Target): Khi Rev mới Đã phát hành, hệ thống MUST thông báo trong ứng dụng cho người nhận gói IFC của bản cũ, Chỉ huy trưởng của dự án và người phụ trách các công việc thi công đang gắn bản cũ, mỗi người một lần. Người khác MUST NOT nhận. Thông báo nêu mã bản vẽ, Rev cũ, Rev mới và lý do. Việc gửi email cho mọi luồng duyệt do issue #571 quyết định, không thuộc yêu cầu này.
+- **FR-036** (Target): Bản Hết hiệu lực MUST xem được trong lịch sử với đúng tệp đã phát hành (khớp mã băm lúc phát hành). Server MUST NOT có thao tác xóa, ghi đè hoặc thay tệp của bản Đã phát hành hay Hết hiệu lực, kể cả với quyền Xóa và quản trị viên. Xóa vĩnh viễn cả hồ sơ giữ quy trình ở FR-016.
+- **FR-037** (Target): Lý do của Rev mới MUST ghi vào revision hiện có. KPI thiết kế MUST tiếp tục tính lỗi theo cài đặt ADMIN "lý do sửa bản vẽ tính là lỗi nội bộ" (`009-reports-kpi`): mặc định Rev do Lỗi nội bộ có tính, Rev do Yêu cầu khách hàng không tính. Server MUST NOT cứng mã lý do trong phép tính KPI.
 
 ### Key Entities
 
@@ -361,6 +397,7 @@ Phiếu IFC hiện ở tab **Chờ tôi duyệt** của người đến lượt.
 - **ConceptOption, BasicDesignDoc, DrawingRevision**: phương án ý tưởng, hồ sơ cơ sở theo bộ môn, bản vẽ chi tiết và revision.
 - **Design task**: công việc tiến độ thiết kế, người thực hiện, người duyệt, CC, thuê ngoài.
 - **Design review (trình duyệt)**: đợt trình nội bộ, người nhận, góp ý, quyết định khách, biên bản.
+- **Rev của bản vẽ đã phát hành (Target, issue #512)**: cùng mã bản vẽ, số Rev, lý do, nội dung thay đổi, tệp riêng, trạng thái; bản cũ chuyển Hết hiệu lực khi Rev mới Đã phát hành và giữ nguyên tệp đã phát hành.
 - **IFC release**: đợt phát hành, bản vẽ, người nhận Cung ứng, xác nhận. Partial (#511, cột chờ migration gộp): thêm trạng thái Chờ kiểm tra và Chờ duyệt, chuỗi bước duyệt đã chốt lúc gửi, người gửi và thời điểm gửi, lịch sử quyết định từng bước (người, thời điểm, lý do trả lại, duyệt thay).
 
 ## Success Criteria
@@ -375,8 +412,15 @@ Phiếu IFC hiện ở tab **Chờ tôi duyệt** của người đến lượt.
 - **SC-006** (Partial): 100% gói bị trả lại có lý do, người lập nhận thông báo kèm lý do, và lịch sử ghi người trả.
 - **SC-007** (Partial): 100% lần gửi bị chặn vì thiếu PM hoặc thiếu Chủ nhiệm nêu đúng người còn thiếu.
 - **SC-008** (Partial): 0 gói IFC có một người quyết định hai bước, trực tiếp hay duyệt thay.
+- **SC-009** (Target): 0 bản vẽ Hết hiệu lực còn chọn được cho công việc thi công, và 100% công việc đang gắn bản Hết hiệu lực hiện nhãn cùng nút chuyển sang Rev mới.
+- **SC-010** (Target): 100% bản Đã phát hành hoặc Hết hiệu lực giữ đúng tệp đã phát hành, mã băm không đổi sau khi Rev mới phát hành.
+- **SC-011** (Target): 100% Rev mới có lý do từ danh mục và nội dung thay đổi.
 
 ## Clarifications
+
+### Session 2026-12-06
+
+- Q: Khách duyệt Rev mới của bản vẽ đã phát hành IFC thế nào (issue #512)? → A: Mở một đợt trình Thiết kế chi tiết mới của hồ sơ, Rev phát hành khi khách duyệt đợt đó kèm BB-02, đúng FR-014. Mọi lý do Rev đều qua bước này, không có lý do miễn khách duyệt. (Chủ sản phẩm, 06/12/2026)
 
 ### Session 2026-12-05
 
@@ -391,6 +435,9 @@ Phiếu IFC hiện ở tab **Chờ tôi duyệt** của người đến lượt.
 - Q: ADMIN có được bỏ bước Chủ nhiệm kiểm tra khỏi luồng duyệt IFC, để chỉ còn PM duyệt, không? → A: Được. Chỉ bước PM duyệt cuối là bắt buộc.
 
 ## Assumptions
+- Lập Rev mới (issue #512, `Target`): quyền thao tác là quyền Sửa trên hồ sơ (FR-003), vì issue chưa nêu quyền riêng. Chủ sản phẩm đổi được.
+- Công việc thi công đã hoàn thành hoặc đã nghiệm thu giữ nguyên liên kết bản cũ và không hiện nút chuyển (giả định, issue chưa nêu). Chủ sản phẩm đổi được.
+- Thông báo Hết hiệu lực chỉ gửi trong ứng dụng qua cơ chế thông báo hiện có. Email theo issue #571.
 
 - Khách không đăng nhập hay ký qua cổng. Biên bản ký được tải lên và đồng bộ lên Drive (`008-documents-drive`).
 - Tiến độ tổng thể nhập từ MS Project hoặc Excel ở Dự án (CRM lập khung, Thiết kế chi tiết hóa trong khung theo quyết định 31/10/2026), không nhập ở tab Tiến độ của hồ sơ thiết kế.
@@ -412,7 +459,7 @@ Phiếu IFC hiện ở tab **Chờ tôi duyệt** của người đến lượt.
 Nguồn: `Gop_y_lap_trinh_v2` câu 6 và 7, QT-04 trong `docs/Nicon/MoMs/2026-11-19/`.
 
 - **Partial**: Khách yêu cầu phát hành IFC qua ba bước: KTS lập, Chủ nhiệm thiết kế kiểm tra, PM phê duyệt. Server đã giao đủ ba bước theo FR-018 và FR-021 đến FR-030 (issue #511), cùng giao diện và test. Còn thiếu migration gộp và lần chạy E2E trên Compose.
-- **Target**: Không xóa hồ sơ thiết kế. Bản nháp chưa trình thì Hủy kèm lý do; đã trình khách hoặc phát hành IFC thì chỉ thay bằng Rev mới và bản cũ chuyển "Hết hiệu lực". Đóng cả bộ hồ sơ đã có (FR-016); phần còn thiếu là bỏ xóa cứng (việc N-03).
+- **Target**: Không xóa hồ sơ thiết kế. Bản nháp chưa trình thì Hủy kèm lý do; đã trình khách hoặc phát hành IFC thì chỉ thay bằng Rev mới và bản cũ chuyển "Hết hiệu lực". Đóng cả bộ hồ sơ đã có (FR-016); phần còn thiếu là bỏ xóa cứng (việc N-03). Phần Rev mới và Hết hiệu lực ở công trường: FR-031 đến FR-037 (issue #512, M-05).
 - Họp 03/10/2026: "Dự án thiết kế" đổi tên "Hồ sơ thiết kế"; Phòng Thiết kế không tạo dự án; Chủ nhiệm thiết kế là Design Manager, cao hơn Design Lead.
 
 ## Khoảng trống so với bảng BreakTask
