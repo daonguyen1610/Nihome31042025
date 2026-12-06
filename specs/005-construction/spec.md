@@ -34,7 +34,7 @@ Chuẩn bị thi công của Phòng CM, tiến độ và S-Curve, điều kiện
 | RFI theo TC-M16, hàng chờ phân người | Implemented | |
 | Cảnh báo đỏ khi chậm quá 5 điểm có thể tái lập | Implemented | Ngưỡng đọc từ cài đặt, mặc định 5 |
 | Sổ trình duyệt shop drawing của công trường (PH-07, TC-M04) | Partial | Issue #513. Xem User Story 7, FR-029 đến FR-035. Đã giao: sổ, các bước trình đến thu hồi, phân phối, xuất TC-M04, chặn xóa dự án. Còn thiếu: bộ lọc bản hiện hành và mã lỗi riêng cho lỗi độ dài và định dạng ngày. Khác bản vẽ thiết kế chi tiết của phòng Thiết kế |
-| Trình duyệt mẫu vật tư với CĐT (PH-06, TC-M06) | Target | Issue #522. Xem User Story 8, FR-036 đến FR-043. Chưa có code. Chưa xuất sổ TC-M05 và chưa có phiếu nhiều vật tư |
+| Trình duyệt mẫu vật tư với CĐT (PH-06, TC-M06) | Implemented | Issue #522. Xem User Story 8, FR-036 đến FR-043. Phiếu một vật tư, nhiều lần trình trên một phiếu, cảnh báo không chặn trên yêu cầu vật tư và đề xuất nguồn lực. Chưa xuất sổ TC-M05, chưa có phiếu nhiều vật tư và chưa đồng bộ Drive |
 | Mobile offline cho BCH, ba cổng mobile | Target | |
 | Hồ sơ cũ gắn `DesignProjectId` | Partial | Chờ chuyển sang Dự án (Q-16) |
 
@@ -183,9 +183,27 @@ stateDiagram-v2
 
 Dòng Kế hoạch trễ khi quá ngày trình theo kế hoạch; Đã trình và Yêu cầu sửa trễ khi quá ngày yêu cầu xét duyệt; các trạng thái còn lại không tính trễ, và Đã thu hồi chỉ tính lại sau khi trình lại. Bản do CĐT hoặc TVGS phát hành thu hồi được nhưng không trình lại. Đã hủy chỉ đi từ Kế hoạch. Không có thao tác xóa dòng.
 
-### Trình duyệt mẫu vật tư (Target)
+### Trình duyệt mẫu vật tư
 
-Quy trình chưa giao nên chưa có sơ đồ. Sáu trạng thái theo issue #522 và quyết định của chủ sở hữu ngày 07/12/2026: Nháp, Đã trình CĐT, Đạt, Đạt có ý kiến, Không đạt, Đã hủy. Phiếu mới ở Nháp. Có tệp, ngày trình, nơi nhận và ngày cần có ý kiến thì sang Đã trình CĐT. CĐT hoặc TVGS trả lời thì ghi kết quả: Đạt, Đạt có ý kiến hoặc Không đạt, kèm ngày và bản xác nhận. Không đạt thì lập lần trình tiếp trên cùng phiếu và phiếu về Đã trình CĐT. Đạt và Đạt có ý kiến là kết quả cuối; mẫu khác thì lập phiếu mới. Hủy chỉ từ Nháp, cần lý do. Vẽ sơ đồ khi giao.
+```mermaid
+stateDiagram-v2
+  [*] --> Nhap: Lập phiếu
+  Nhap --> DaTrinh: Trình kèm 1 đến 10 tệp, ngày trình, nơi nhận, ngày cần có ý kiến
+  Nhap --> DaHuy: Hủy kèm lý do
+  DaTrinh --> Dat: Ghi Đạt kèm ngày và bản xác nhận
+  DaTrinh --> DatYKien: Ghi Đạt có ý kiến kèm ngày, bản xác nhận và ý kiến
+  DaTrinh --> KhongDat: Ghi Không đạt kèm ngày, bản xác nhận và ý kiến
+  KhongDat --> DaTrinh: Trình lại, lần trình mới trên cùng phiếu
+
+  state "Nháp" as Nhap
+  state "Đã trình CĐT" as DaTrinh
+  state "Đạt" as Dat
+  state "Đạt có ý kiến" as DatYKien
+  state "Không đạt" as KhongDat
+  state "Đã hủy" as DaHuy
+```
+
+Phiếu Đã trình CĐT trễ khi quá ngày cần có ý kiến; các trạng thái khác không tính trễ. Nháp và Không đạt sửa được thông tin vật tư và dòng BOQ trước khi trình. Đạt và Đạt có ý kiến là kết quả cuối; mẫu khác thì lập phiếu mới. Đã hủy chỉ đi từ Nháp. Không có thao tác xóa phiếu. Yêu cầu vật tư và đề xuất nguồn lực kiểu vật tư chỉ hiện cảnh báo khi dòng BOQ có phiếu mà chưa phiếu nào Đạt hoặc Đạt có ý kiến, và không chặn việc gửi hay duyệt.
 
 ## User Scenarios & Testing
 
@@ -394,14 +412,14 @@ Công trường biết mẫu vật tư nào đã được chủ đầu tư (CĐT
 - **FR-033** (Implemented): Xuất sổ TC-M04 ra Excel MUST đúng thứ tự 8 cột của biểu mẫu TC-M04 (`docs/Nicon/ISO/D.Quy trình chi tiết/D.4. Quy trình thi công lắp đặt/TC-M04-Danh muc tien do trinh duyet shop drawing.doc`), mang tiêu đề của biểu mẫu, mỗi dòng sổ một dòng Excel, các cột nguồn, người phụ trách và trạng thái đứng sau cột 8. Hệ thống lưu một bản vào tài liệu dự án như sổ RFI (FR-017), cùng nhóm Chuẩn bị thi công. Bộ quy trình ghi PH-07 ở thư mục `03_ThietKe` với biểu mẫu TC-SD-M01 đến M06 (kiểm soát bản vẽ của phòng Thiết kế); chủ sở hữu chọn nhóm Chuẩn bị thi công cho sổ này. Duyệt nội bộ trước khi trình và phát hành IFC của phòng Thiết kế nằm ngoài phạm vi.
 - **FR-034** (Partial): Mọi lỗi nghiệp vụ của sổ MUST trả mã ổn định, trường liên quan và thông điệp có bản dịch tiếng Việt, Anh, Trung, Nhật, nêu việc người dùng cần làm. Tệp tải lên mà lưu dữ liệu thất bại MUST không để lại tệp mồ côi. Chưa giao: lỗi vượt độ dài tối đa hoặc sai định dạng ngày do khung API trả, chưa có mã riêng; trình duyệt đã chặn độ dài trước khi gửi.
 - **FR-035** (Implemented): Dự án đã có dòng sổ shop drawing MUST hiện nhóm phụ thuộc này ở bước xem tác động khi xóa dự án và bị chặn xóa (hành động Block), không để cơ sở dữ liệu báo lỗi khóa ngoại.
-- **FR-036** (Target): Trình duyệt mẫu vật tư MUST lập theo Dự án. Chỉ huy trưởng và KS hiện trường (vai trò hệ thống `SITE_COMMANDER` và `SITE_QAQC`) lập, sửa, trình, ghi kết quả và hủy phiếu. Người xem được: PM, QS công trường, người thiết kế, Cung ứng, trưởng bộ phận Thiết kế, Thi công và Cung ứng, và Ban giám đốc. Các vai trò khác không có quyền xem. Server MUST kiểm quyền và phạm vi dự án. Tệp chỉ mở được qua API đã kiểm quyền, và tệp phải thuộc đúng phiếu và đúng dự án. Quyền mở tệp theo quyền xem dự án như FR-029. Dự án đã Hoàn thành hoặc Hủy chỉ cho xem.
-- **FR-037** (Target): Mỗi phiếu MUST có số theo dự án (MV-01, MV-02…), tên vật tư, quy cách, hãng, xuất xứ, nhà cung cấp (ghi bằng chữ), vị trí dùng, ngày cần có ý kiến, người lập, và tùy chọn tối đa 50 dòng của BOQ thi công đã duyệt của dự án. Mỗi phiếu theo một vật tư; phiếu nhiều vật tư như bảng của TC-M06 là Target sau. Dòng BOQ mới gắn MUST thuộc BOQ thi công hiện hành của dự án; dòng đã gắn từ trước giữ nguyên khi sửa phiếu. Dòng BOQ nhận dạng theo mã hạng mục, nên phiên bản BOQ mới không làm mất liên kết. Ngày cần có ý kiến nhập khi trình và không trước ngày trình.
-- **FR-038** (Target): Trạng thái MUST là Nháp, Đã trình CĐT, Đạt, Đạt có ý kiến, Không đạt, Đã hủy. Đã trình CĐT cần ngày trình (không sau hôm nay), nơi nhận (CĐT hoặc TVGS), ngày cần có ý kiến và ít nhất một tệp. Mỗi lần trình tối đa 10 tệp ảnh và chứng chỉ. Thông tin phiếu sửa được khi Nháp hoặc Không đạt, không sửa khi Đã trình CĐT, Đạt, Đạt có ý kiến hay Đã hủy. Không đạt thì BCH sửa và trình lại thành lần trình mới trên cùng phiếu, phiếu về Đã trình CĐT. Đạt và Đạt có ý kiến là kết quả cuối, không trình lại. Đã hủy cần lý do và chỉ đi từ Nháp, giữ trong danh sách. Không có thao tác xóa phiếu.
-- **FR-039** (Target): Ghi kết quả MUST có ngày (không trước ngày trình, không sau hôm nay) và bản xác nhận của CĐT hoặc TVGS. Đạt có ý kiến và Không đạt MUST có thêm nội dung ý kiến. Mỗi lần trình MUST giữ riêng thông tin vật tư và mã hạng mục BOQ lúc trình, tệp, nơi nhận, ngày trình, kết quả, ngày, ý kiến, bản xác nhận, người ghi và thời điểm ghi trong lịch sử. Lần sau và việc sửa phiếu MUST NOT ghi đè lần trước.
-- **FR-040** (Target): Số ngày trễ MUST tính ở server theo múi giờ cài đặt: phiếu Đã trình CĐT trễ khi quá ngày cần có ý kiến, các trạng thái khác không bao giờ trễ. Người lập MUST nhận đúng một thông báo cho mỗi lần trình vào ngày đầu phiếu bị trễ, theo cách của nhắc quá hạn IFC (`IfcApprovalReminderService`).
-- **FR-041** (Target): Yêu cầu vật tư (MR) và đề xuất nguồn lực kiểu vật tư có dòng BOQ MUST hiện cảnh báo khi dòng BOQ đó có ít nhất một phiếu mà chưa phiếu nào Đạt hoặc Đạt có ý kiến; cảnh báo nêu mã, tên mẫu và trạng thái. Phiếu Nháp tính là phiếu, phiếu Đã hủy không tính. Cảnh báo không chặn việc gửi hay duyệt. Dòng chưa từng có phiếu MUST NOT hiện cảnh báo, vì hệ thống không biết vật tư đó có cần duyệt mẫu. Server MUST tính cảnh báo. Người xem MR hoặc đề xuất thấy cảnh báo dù không có quyền xem phiếu (Kho cũng vậy); liên kết tới phiếu chỉ hiện cho người có quyền xem phiếu. Lý do cả đề xuất nguồn lực: MR của BCH tự sinh khi CM duyệt đề xuất, còn Chỉ huy trưởng và KS hiện trường không có quyền mở MR.
-- **FR-042** (Target): Mọi lỗi nghiệp vụ của phiếu MUST trả mã ổn định, trường liên quan và thông điệp có bản dịch tiếng Việt, Anh, Trung, Nhật, nêu việc người dùng cần làm. Tệp tải lên mà lưu dữ liệu thất bại MUST không để lại tệp mồ côi. Mọi nhãn, trạng thái và thông báo MUST có đủ bốn ngôn ngữ.
-- **FR-043** (Target): Dự án đã có phiếu MUST hiện nhóm phụ thuộc này ở bước xem tác động khi xóa dự án và bị chặn xóa (hành động Block).
+- **FR-036** (Implemented): Trình duyệt mẫu vật tư MUST lập theo Dự án. Chỉ huy trưởng và KS hiện trường (vai trò hệ thống `SITE_COMMANDER` và `SITE_QAQC`) lập, sửa, trình, ghi kết quả và hủy phiếu. Người xem được: PM, QS công trường, người thiết kế, Cung ứng, trưởng bộ phận Thiết kế, Thi công và Cung ứng, và Ban giám đốc. Các vai trò khác không có quyền xem. Server MUST kiểm quyền và phạm vi dự án. Tệp chỉ mở được qua API đã kiểm quyền, và tệp phải thuộc đúng phiếu và đúng dự án. Quyền mở tệp theo quyền xem dự án như FR-029. Dự án đã Hoàn thành hoặc Hủy chỉ cho xem.
+- **FR-037** (Implemented): Mỗi phiếu MUST có số theo dự án (MV-01, MV-02…), tên vật tư, quy cách, hãng, xuất xứ, nhà cung cấp (ghi bằng chữ), vị trí dùng, ngày cần có ý kiến, người lập, và tùy chọn tối đa 50 dòng của BOQ thi công đã duyệt của dự án. Mỗi phiếu theo một vật tư; phiếu nhiều vật tư như bảng của TC-M06 là Target sau. Dòng BOQ mới gắn MUST thuộc BOQ thi công hiện hành của dự án; dòng đã gắn từ trước giữ nguyên khi sửa phiếu. Dòng BOQ nhận dạng theo mã hạng mục, nên phiên bản BOQ mới không làm mất liên kết. Ngày cần có ý kiến nhập khi trình và không trước ngày trình.
+- **FR-038** (Implemented): Trạng thái MUST là Nháp, Đã trình CĐT, Đạt, Đạt có ý kiến, Không đạt, Đã hủy. Đã trình CĐT cần ngày trình (không sau hôm nay), nơi nhận (CĐT hoặc TVGS), ngày cần có ý kiến và ít nhất một tệp. Mỗi lần trình tối đa 10 tệp ảnh và chứng chỉ. Thông tin phiếu sửa được khi Nháp hoặc Không đạt, không sửa khi Đã trình CĐT, Đạt, Đạt có ý kiến hay Đã hủy. Không đạt thì BCH sửa và trình lại thành lần trình mới trên cùng phiếu, phiếu về Đã trình CĐT. Đạt và Đạt có ý kiến là kết quả cuối, không trình lại. Đã hủy cần lý do và chỉ đi từ Nháp, giữ trong danh sách. Không có thao tác xóa phiếu.
+- **FR-039** (Implemented): Ghi kết quả MUST có ngày (không trước ngày trình, không sau hôm nay) và bản xác nhận của CĐT hoặc TVGS. Đạt có ý kiến và Không đạt MUST có thêm nội dung ý kiến. Mỗi lần trình MUST giữ riêng thông tin vật tư và mã hạng mục BOQ lúc trình, tệp, nơi nhận, ngày trình, kết quả, ngày, ý kiến, bản xác nhận, người ghi và thời điểm ghi trong lịch sử. Lần sau và việc sửa phiếu MUST NOT ghi đè lần trước.
+- **FR-040** (Implemented): Số ngày trễ MUST tính ở server theo múi giờ cài đặt: phiếu Đã trình CĐT trễ khi quá ngày cần có ý kiến, các trạng thái khác không bao giờ trễ. Người lập MUST nhận đúng một thông báo cho mỗi lần trình vào ngày đầu phiếu bị trễ, theo cách của nhắc quá hạn IFC (`IfcApprovalReminderService`).
+- **FR-041** (Implemented): Yêu cầu vật tư (MR) và đề xuất nguồn lực kiểu vật tư có dòng BOQ MUST hiện cảnh báo khi dòng BOQ đó có ít nhất một phiếu mà chưa phiếu nào Đạt hoặc Đạt có ý kiến; cảnh báo nêu mã, tên mẫu và trạng thái. Phiếu Nháp tính là phiếu, phiếu Đã hủy không tính. Cảnh báo không chặn việc gửi hay duyệt. Dòng chưa từng có phiếu MUST NOT hiện cảnh báo, vì hệ thống không biết vật tư đó có cần duyệt mẫu. Server MUST tính cảnh báo. Người xem MR hoặc đề xuất thấy cảnh báo dù không có quyền xem phiếu (Kho cũng vậy); liên kết tới phiếu chỉ hiện cho người có quyền xem phiếu. Lý do cả đề xuất nguồn lực: MR của BCH tự sinh khi CM duyệt đề xuất, còn Chỉ huy trưởng và KS hiện trường không có quyền mở MR.
+- **FR-042** (Implemented): Mọi lỗi nghiệp vụ của phiếu MUST trả mã ổn định, trường liên quan và thông điệp có bản dịch tiếng Việt, Anh, Trung, Nhật, nêu việc người dùng cần làm. Tệp tải lên mà lưu dữ liệu thất bại MUST không để lại tệp mồ côi. Mọi nhãn, trạng thái và thông báo MUST có đủ bốn ngôn ngữ.
+- **FR-043** (Implemented): Dự án đã có phiếu MUST hiện nhóm phụ thuộc này ở bước xem tác động khi xóa dự án và bị chặn xóa (hành động Block).
 
 ### Key Entities
 - **Dòng sổ shop drawing và lần trình**: một bản vẽ phải trình tại công trường, có trạng thái, nguồn bản vẽ (NICON, CĐT, TVGS, thầu phụ), người phụ trách và các lần trình. Mỗi lần trình giữ tệp, ý kiến, bản có xác nhận, danh sách người nhận phân phối và dữ liệu thu hồi (người, ngày, lý do) của riêng lần đó. Tên trong code phải khác `ShopDrawing`, là bản vẽ thiết kế chi tiết của phòng Thiết kế.
@@ -441,7 +459,7 @@ Công trường biết mẫu vật tư nào đã được chủ đầu tư (CĐT
 
 Nguồn: `Bo_quy_trinh_quan_ly_cong_viec_NICON` (QT-05, QT-06), `Gop_y_lap_trinh_v2` (M-07 đến M-10) và biên bản họp 31/10/2026. Đây là yêu cầu của khách, không phải hành vi đã giao.
 
-- **Target**: Trình duyệt mẫu vật tư PH-06: phiếu một vật tư theo FR-036 đến FR-043 (issue #522). Còn để sau: xuất sổ TC-M05, phiếu nhiều vật tư như bảng TC-M06, chữ ký điện tử của CĐT, đồng bộ tệp phiếu vào Drive. Code hiện có RFI PH-08 và sổ shop drawing PH-07 (xem FR-029 đến FR-035).
+- **Target**: Trình duyệt mẫu vật tư PH-06, phần còn để sau: xuất sổ TC-M05, phiếu nhiều vật tư như bảng TC-M06, chữ ký điện tử của CĐT, đồng bộ tệp phiếu vào Drive. Phiếu một vật tư đã giao (issue #522, FR-036 đến FR-043).
 - **Target**: Mẫu QA/QC BB-06 (lấy mẫu, thí nghiệm, nghiệm thu vật liệu) và các mẫu BB-07 nghiệm thu với chủ đầu tư, theo giai đoạn, chạy thử, hoàn thành: `docs/Nicon/ISO/` không có file nguồn (`TC-TCNTBG-M01` đến `M07`, `TC-NTCV`, `TC-NTGD`, `TC-NTBG`, `M11`); cần NICON gửi file. Nghiệm thu hai bước nội bộ rồi chủ đầu tư; chạy thử thiết bị đơn lẻ và liên động có tải (M-09). Chữ ký chủ đầu tư ghi nhận bằng bản scan biên bản đã ký.
 - **Target**: Quản lý thiết bị thi công và trắc đạc, điều chuyển giữa công trường, phiếu kho BB-09, PH-13 (M-12, QT-05 bước 7).
 - **Target**: Phạt thầu phụ do PM duyệt tự vào khoản khấu trừ của đề nghị thanh toán kế tiếp; sự cố nghiêm trọng báo Ban giám đốc trong ngày (câu 12). Code có trường phạt trong vi phạm HSE.

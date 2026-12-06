@@ -1121,6 +1121,18 @@ Mở **Ban chỉ huy công trường → Sổ shop drawing**, chọn dự án. T
 
 Bấm **Xuất sổ TC-M04** để tải sổ của dự án theo biểu mẫu TC-M04 (Excel). Mỗi lần xuất, hệ thống lưu một bản vào tài liệu dự án, nhóm Chuẩn bị thi công. Dự án đã đóng chỉ xem được. Dự án còn dòng trong sổ thì không xóa vĩnh viễn được; hộp xác nhận xóa nêu rõ số dòng.
 
+#### 3.4.10 Trình duyệt mẫu vật tư
+
+Mở **Ban chỉ huy công trường → Trình duyệt mẫu vật tư**, chọn dự án. Mỗi vật tư cần CĐT hoặc TVGS duyệt mẫu có một phiếu riêng (PH-06). Phiếu có số MV-01, MV-02… theo dự án, ghi tên vật tư, quy cách, hãng, xuất xứ, nhà cung cấp, vị trí dùng và ngày cần có ý kiến. Chỉ huy trưởng và kỹ sư QA/QC hiện trường lập phiếu và ghi kết quả. PM, QS công trường, bộ phận Thiết kế, Cung ứng, trưởng bộ phận Thiết kế, Thi công, Cung ứng và BGĐ chỉ xem.
+
+1. Bấm **Lập phiếu mẫu**, điền thông tin vật tư. Có thể gắn một hoặc nhiều dòng của BOQ thi công đã duyệt (tối đa 50) để yêu cầu vật tư biết vật tư nào còn chờ duyệt mẫu. Phiếu mới ở trạng thái **Nháp**; còn Nháp thì sửa được.
+2. Bấm **Trình mẫu**: ghi ngày trình, nơi nhận (CĐT hoặc TVGS), ngày cần có ý kiến và đính kèm từ 1 đến 10 tệp ảnh mẫu và chứng chỉ. Phiếu sang **Đã trình CĐT**. Quá ngày cần có ý kiến mà chưa có kết quả thì phiếu hiện **Trễ … ngày**, và người lập nhận đúng một thông báo vào ngày đầu bị trễ.
+3. Khi CĐT hoặc TVGS trả lời, bấm **Ghi kết quả**: chọn **Đạt**, **Đạt có ý kiến** hoặc **Không đạt**, ghi ngày có ý kiến và đính kèm tệp xác nhận của CĐT hoặc TVGS. **Đạt có ý kiến** và **Không đạt** cần ghi thêm nội dung ý kiến.
+4. Phiếu **Không đạt**: sửa vật tư nếu cần rồi bấm **Trình lại**. Hệ thống mở lần trình mới trên cùng phiếu; mỗi lần trình giữ riêng thông tin vật tư, tệp, ngày, kết quả và tệp xác nhận.
+5. Phiếu Nháp lập nhầm: bấm **Hủy phiếu** và ghi lý do. Phiếu đã trình thì không hủy được. Không có nút xóa; phiếu **Đạt**, **Đạt có ý kiến** và **Đã hủy** chỉ xem.
+
+Khi yêu cầu vật tư hoặc yêu cầu nguồn lực loại vật tư dùng dòng BOQ có phiếu mà chưa phiếu nào **Đạt** hoặc **Đạt có ý kiến**, màn hình hiện cảnh báo **Mẫu vật tư chưa được duyệt** kèm số phiếu và trạng thái. Phiếu Nháp cũng tính, phiếu Đã hủy không tính, dòng BOQ chưa có phiếu nào thì không cảnh báo. Cảnh báo chỉ nhắc; yêu cầu vẫn gửi và duyệt như thường. Liên kết **Xem phiếu** chỉ hiện cho người có quyền xem phiếu. Dự án đã đóng chỉ xem được. Dự án còn phiếu thì không xóa vĩnh viễn được; hộp xác nhận xóa nêu rõ số phiếu. Chưa có xuất sổ TC-M05, phiếu nhiều vật tư theo bảng TC-M06 và đồng bộ Google Drive.
+
 ### 3.5 Cung ứng
 
 Các màn hình theo dự án nằm trong **Cung ứng → Kiểm soát cung ứng**: chọn Dự án rồi chọn tab.

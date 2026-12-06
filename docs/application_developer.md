@@ -2880,6 +2880,49 @@ lượt đó); lỗi gửi chỉ ghi log. Quyền `construction.shop-drawings.vi
 trưởng bộ phận Thiết kế, trưởng bộ phận Thi công và BGĐ (qua mẫu `**.view`) có `view`; Cung ứng, Kế toán, Kho và Pháp lý không có. Dự án có dòng
 trong sổ thì `DeletionImpactPlanner` báo nhóm `operations.siteSubmittals` ở mức `Block`.
 
+**Trình duyệt mẫu vật tư (PH-06, biểu mẫu TC-M05 và TC-M06).** Tên trong code là `MaterialSample`. Route
+`/api/operational-projects/{projectId}/construction/material-samples` (và `/api/v1`), dịch vụ `IMaterialSampleService`,
+bảng `material_samples` (một phiếu một vật tư, `Number` theo dự án, hiển thị `MV-nn`), `material_sample_boq_lines` (gắn tùy chọn,
+tối đa 50 dòng), `material_sample_rounds` (mỗi lần trình giữ bản chụp thông tin vật tư và mã dòng BOQ, ngày, kết quả,
+ý kiến và tệp xác nhận) và `material_sample_files` (tối đa 10 tệp mỗi lần trình). Các cột trạng thái và kết quả lưu dạng chuỗi.
+Mọi lệnh cần quyền xem dự án (`IProjectAccessService`), không thì 404; dự án `Completed` hoặc `Cancelled` chỉ đọc
+(`MATERIAL_SAMPLE_PROJECT_CLOSED`).
+
+| Method/path | Permission | Mục đích |
+|---|---|---|
+| `GET /`, `GET /{id}`, `GET /boq-lines` | `construction.material-samples.view` | Danh sách và chi tiết kèm `LateDays`; `/boq-lines` là các dòng của BOQ thi công đã duyệt hiện hành (`BoqLineage.CurrentApprovedRevisionIdAsync`) |
+| `GET /{id}/rounds/{roundId}/files/{fileId}`, `/confirmation` | `…view` | Tải tệp. Dòng phải thuộc dự án, lượt thuộc dòng và tệp thuộc lượt, không thì 404 |
+| `POST /` | `…manage` | Tạo phiếu `Draft`; `Number` kế tiếp theo dự án, thử lại một lần khi trùng rồi `409 MATERIAL_SAMPLE_NUMBER_CONFLICT` |
+| `PATCH /{id}` | `…manage` | Sửa khi `Draft` hoặc `Failed`. Dòng BOQ đã gắn được giữ nguyên; chỉ dòng mới gắn phải thuộc BOQ đã duyệt hiện hành |
+| `POST /{id}/submit` (multipart) | `…manage` | `Draft` hoặc `Failed` → `Submitted`, mở lượt mới với 1 đến 10 tệp, sao chép `NeedByDate` vào phiếu |
+| `POST /{id}/result` (multipart) | `…manage` | `Submitted` → `Passed`, `PassedWithComments` hoặc `Failed`. Bắt buộc ngày (từ ngày trình đến hôm nay) và tệp xác nhận; ý kiến bắt buộc trừ khi `Passed` |
+| `POST /{id}/cancel` | `…manage` | Chỉ từ `Draft`, cần lý do |
+
+Không có endpoint xóa. Mọi lệnh ghi cần `Idempotency-Key`; lệnh sửa, trình, ghi kết quả và hủy cần thêm `RowVersion`
+(`CrmConcurrency`), một bản cũ trả 409. Ngày và enum nhận dạng chuỗi và dịch vụ tự phân tích, nên giá trị sai trả 400 với
+`{ code, field, message }`, mã `MATERIAL_SAMPLE_*` (`FIELD_REQUIRED`, `FIELD_INVALID`, `DATE_INVALID`, `FILE_REQUIRED`,
+`FILE_INVALID`, `FILE_LIMIT`, `RECIPIENT_INVALID`, `RESULT_INVALID`, `STATUS_INVALID`, `BOQ_LINE_INVALID`, `PROJECT_CLOSED`,
+`NUMBER_CONFLICT`); trình duyệt dịch theo `materialSamples.error.*`. Tệp lưu ở `/files/business-documents/material-samples`
+(thuộc `PrivateFiles`); tệp đã lưu mà lưu cơ sở dữ liệu lỗi thì bị xóa.
+
+`LateDays` tính theo múi giờ ADMIN và chỉ cho phiếu `Submitted` quá `NeedByDate`. `MaterialSampleReminderService` chạy qua
+`MaterialSampleReminderWorker` mỗi 15 phút: với mỗi lượt đang chờ ý kiến và quá hạn, gửi một thông báo InApp
+`construction.materialSample.overdue` cho người lập, ghi `CrmDueReminder` (`Kind` `material-sample.overdue`, `EntityId` là
+lượt, `DueDate` là ngày cần có ý kiến) nên mỗi lượt chỉ nhắc một lần. Người lập đã nghỉ hoặc mất quyền xem phiếu hay dự án thì
+không nhắc; lỗi gửi chỉ ghi log.
+
+Cảnh báo trên yêu cầu: `MaterialSampleWarnings.ForItemsAsync` nhận một lô (dự án, mã hàng) và chạy một truy vấn. Mã hàng có phiếu
+mà chưa phiếu nào `Passed` hoặc `PassedWithComments` thì cảnh báo; phiếu `Draft` tính, phiếu `Cancelled` không tính, mã hàng chưa
+có phiếu thì không. Kết quả nằm ở `MaterialRequestLineResponse.MaterialSampleWarnings` (danh sách, chi tiết và workspace của
+yêu cầu vật tư) và `ConstructionResourceRequestResponse.MaterialSampleWarnings` (yêu cầu nguồn lực loại vật tư còn mở, danh
+sách và chi tiết). Cảnh báo không chặn gửi hay duyệt. Người chỉ có quyền xem yêu cầu vẫn thấy cảnh báo; liên kết tới phiếu chỉ hiện khi
+có `construction.material-samples.view`.
+
+Quyền `construction.material-samples.view` và `.manage` nằm trong `rbac-defaults.json`: CHT và QA/QC hiện trường có `manage`;
+PM, QS công trường, quản lý thiết kế, KTS, kỹ sư MEP và kết cấu, Cung ứng và trưởng bộ phận Thiết kế, Thi công, Cung ứng có `view`;
+BGĐ có `view` qua mẫu `**.view`; Kế toán, Kho và Pháp lý không có. Dự án có phiếu thì `DeletionImpactPlanner` báo nhóm
+`operations.materialSamples` ở mức `Block`. Xuất sổ TC-M05, phiếu nhiều vật tư theo TC-M06 và đồng bộ Google Drive là việc để sau.
+
 **Phát sinh công trường (VO, PH-05 / M-10).** Route
 `/api/operational-projects/{projectId}/construction/variation-orders` (và `/api/v1`), dịch vụ
 `IVariationOrderService`:
