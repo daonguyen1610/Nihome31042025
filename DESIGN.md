@@ -322,33 +322,41 @@ ignores Vietnamese accents.
 
 ### Project workspace patterns
 
-Added on 2026-12-06, after comparing Nicon with Procore's two-level tool menu, its
-card-based project overview and its bid leveling table (read from Procore's
-documentation, not from a live demo). These patterns set a standard for the screens
-still to be migrated. No screen is a reference implementation yet, and the file
-claims none of them as delivered. Nicon keeps its own palette, language and business
-rules.
+Added on 2026-12-06 after reading Procore's documentation on its two-level tool
+menu, its card-based project overview and its bid leveling table. No live demo and
+no live Nicon screen was seen. These patterns are the standard for screens still to
+be migrated. No screen is a reference implementation yet, and none is claimed as
+delivered.
 
-**Project workspace.** A page that works inside one project (the construction
-portals, project reports, a project's contracts and documents) opens with the same
-frame: `PageHeader` (title, one line of help, actions) → one bordered project bar →
-page tabs → content.
+**Project workspace.** A page that lists or edits records inside one project (the
+construction portals, project reports, a project's contracts and documents) opens
+with the same frame: `PageHeader` (title, one line of help, actions) → one bordered
+project bar → one underlined tab row if the page has tabs → content.
 
-The project bar is a single row: project code and name, the project's status pill,
-its current stage and a "Change project" control. It replaces the wide project
-dropdown that `ConstructionWorkspaceShell` puts in the page header, which shows only
-code and name. The rules in Layout still hold: one selector per workspace, and the
-project, tab and record stay in the URL and survive refresh and redirects. A project
-change clears every dependent ID.
+The project bar is a single row: project code and name, the project's status pill
+and a "Change project" control. It replaces the wide project dropdown that
+`ConstructionWorkspaceShell` puts in the page header, which shows only code and
+name. The Layout rules still hold: one selector per workspace; the project, tab and
+record stay in the URL; a project change clears every dependent ID.
 
-**Project overview.** A project's home page says what is waiting on this project
-before anything else: the strip of key figures → the open work of this project,
-overdue first, each row naming the record, its owner and the next step → one ruled
-panel for each of the five CM areas (Schedule, Quantity and cost, Quality, Safety,
-Contracts) with its headline figure and a link to the tool. Panels are siblings,
-never nested. An area with no data says what is missing and links to the record that
-provides it; it never shows 0. Approval items join the open work only after the
-"Chờ tôi duyệt" tab of `specs/001-projects` is delivered.
+A record's own page keeps the Record detail anatomy and has no project bar. Its back
+link names the project (code and name), so the project's status and the record's
+status never sit side by side.
+
+A page shows one underlined tab row. When a tab holds a list that has quick views,
+the `ListTabs` move inside that list's `ListPanel` header instead of stacking a
+second identical row above it.
+
+**Project overview.** A project's home page follows the Dashboard order: the open
+work of this project, overdue first, each row naming the record, its owner and the
+next step → one quiet strip of key figures → one ruled panel for each of the five CM
+areas (Schedule, Quantity and cost, Quality, Safety, Contracts) that the account can
+open, each with its headline figure and a link to the tool. Panels are siblings,
+never nested. An area with no data says what is missing and links to the record
+that provides it; it never shows 0. The open work uses the record types that
+"Chờ tôi duyệt" already lists (`specs/001-projects` FR-016). Acceptance records,
+site diaries, permits, payment requests, as-built files and construction drawings
+join when FR-020 is delivered.
 
 **Menu depth.** Navigation has two levels: a sidebar group, then a page. A page may
 have tabs, at most six. A seventh tab means the page is really two pages. Add no
@@ -356,34 +364,36 @@ third menu level and no menu inside a tab.
 
 **Wide lists.** Inside `ListPanel` the heading row stays in view while the records
 scroll, and the first column (record name and code) stays in view when the table
-scrolls sideways. Rows keep one height: a second fact goes on the metadata line
-under the name, not into a taller row. "Columns" and the export button sit in the
-panel toolbar, left of the page's other tools.
+scrolls sideways. A wrapped name makes its row taller, as the Never Broken Word Rule
+says; reference facts go on the metadata line under the name. "Columns" and the
+export button sit in the panel toolbar.
 
 **Selecting rows.** A screen offers row selection only for an action that its spec
 lists as a bulk action and that the server authorizes for each record. Selected rows
-replace the toolbar with a bar showing the count and the action ("Send 4 for
-approval"). The result names every record that failed and why. Until a spec lists a
-bulk action, no screen shows row checkboxes.
+replace the toolbar with a bar showing the count and the action's name. The result
+names every record that failed and why.
 
-**Saved views.** `ListTabs` are the built-in quick views. Personal saved filters are
-a `Target` in `specs/009-reports-kpi` and `specs/010-platform`. When they ship, they
-appear as a "Views" menu at the right end of the `ListTabs` row, and a view keeps its
-filters, columns and sort. Until then no screen shows a "Views" control.
+**Saved views.** `ListTabs` are the built-in quick views. Saved filters are a
+`Target` in `specs/009-reports-kpi` and `specs/010-platform`, and those specs decide
+what a saved view keeps. This file fixes only where the control sits: a "Views" menu
+at the right end of the `ListTabs` row.
 
-**Side-by-side comparison.** Quotes, tenders and plan versions that a person must
-choose between sit in one table: items in rows, one column per candidate, sorted by
-total with the lowest first, and the score beside the total where the spec scores
-quotes. The lowest total and the chosen candidate carry written labels ("Lowest
-total", "Selected"). The reasons that `specs/013-rfq-three-quotes` requires (fewer
-than three quotes, or a lower-scored vendor chosen) sit in a notice under the table
-and stay in the record's history. Below `xl` each candidate becomes a stacked card
-with the same rows.
+**Side-by-side quote comparison.** The vendor quotes of one RFQ sit in one table:
+items in rows, one column per vendor, in invitation order. Totals are compared in
+VND with the vendor's own currency beside them. A quote that is incomplete, expired,
+withdrawn or from an inactive vendor goes last, with the reason written in its
+column. "Lowest total" appears only on the server's own lowest-among-eligible
+result, never from sorting the table. The score sits beside the total and reads as
+reference only (`specs/006-procurement-boq` FR-008). "Selected" marks every vendor
+that received an award, because one award can go to several vendors. The reasons
+FR-008 requires (fewer than three quotes, or a lower-scored vendor chosen) sit in a
+notice under the table and stay in the record's history. Below `xl` each vendor
+becomes a stacked card with the same rows. Comparing BOQ kinds or plan versions is a
+different pattern and is not defined here.
 
 **Phone first screen.** On a phone, the first screen of a site portal (BCH) shows
 the person's open work, with the one primary action within thumb reach. The other
-portals and tabs come below it. A tab row that does not fit scrolls inside its own
-row, never the page.
+portals and tabs come below it. Tabs never make the page scroll sideways.
 
 ## Elevation & Depth
 
