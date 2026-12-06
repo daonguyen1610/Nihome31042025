@@ -2249,7 +2249,6 @@ public class ContractsControllerTests : IntegrationTestBase
 
     [Theory]
     [InlineData(null)]
-    [InlineData("")]
     [InlineData("not base64!")]
     public async Task ApprovalEmailTemplate_Save_NeedsAValidRowVersion(string? rowVersion)
     {

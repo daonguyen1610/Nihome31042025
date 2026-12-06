@@ -151,7 +151,7 @@ public sealed class ApprovalEmailsController(AppDbContext db, ApprovalEmailServi
     private static bool TryRowVersion(string? text, out byte[] value)
     {
         value = [];
-        if (string.IsNullOrEmpty(text)) return false;
+        if (text is null) return false;
         try { value = Convert.FromBase64String(text); return true; }
         catch (FormatException) { return false; }
     }
