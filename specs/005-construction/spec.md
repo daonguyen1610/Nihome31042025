@@ -33,6 +33,7 @@ Chuẩn bị thi công của Phòng CM, tiến độ và S-Curve, điều kiện
 | Bàn giao, sẵn sàng bàn giao | Partial | Chưa có hồ sơ ba phần, cổng bàn giao đầy đủ |
 | RFI theo TC-M16, hàng chờ phân người | Implemented | |
 | Cảnh báo đỏ khi chậm quá 5 điểm có thể tái lập | Implemented | Ngưỡng đọc từ cài đặt, mặc định 5 |
+| Sổ trình duyệt shop drawing của công trường (PH-07, TC-M04) | Target | Issue #513. Xem User Story 7, FR-029 đến FR-033. Khác bản vẽ thiết kế chi tiết của phòng Thiết kế |
 | Mobile offline cho BCH, ba cổng mobile | Target | |
 | Hồ sơ cũ gắn `DesignProjectId` | Partial | Chờ chuyển sang Dự án (Q-16) |
 
@@ -154,6 +155,10 @@ flowchart TD
 
 Hồ sơ bàn giao còn có trạng thái Đã huỷ. Điều kiện sẵn sàng và điều kiện hoàn tất lấy từ User Story 5; Mở lại lấy từ danh sách trạng thái ở FR-015. Lưu bàn giao trên màn hình cũ trả về xung đột đồng thời.
 
+### Sổ shop drawing (Target)
+
+Quy trình của sổ shop drawing chưa giao nên chưa có sơ đồ. Các trạng thái theo issue #513: Kế hoạch, Đã trình, Yêu cầu sửa, Đã duyệt, Đã phân phối, Đã thu hồi. Dòng mới ở Kế hoạch. Có tệp, ngày trình và nơi nhận thì sang Đã trình. CĐT hoặc TVGS cho ý kiến sửa thì sang Yêu cầu sửa, rồi trình lại thành lần trình mới. Có ngày duyệt và bản có xác nhận thì sang Đã duyệt. Chọn người nhận trong đội dự án thì sang Đã phân phối. Thu hồi cần lý do. Bản do CĐT hoặc TVGS phát hành ghi thẳng Đã duyệt. Vẽ sơ đồ khi giao.
+
 ## User Scenarios & Testing
 
 ### User Story 1 - Chuẩn bị và gate khởi công (Priority: P1)
@@ -265,6 +270,22 @@ BCH lập RFI, người thực hiện trả lời, người lập đóng hoặc 
 3. **Given** RFI chờ trả lời quá ngày yêu cầu, **Then** hiện Quá hạn.
 4. **Given** xuất sổ TC-M16, **Then** hệ thống lưu bản xuất vào tài liệu dự án, nhóm Chuẩn bị thi công.
 
+### User Story 7 - Sổ shop drawing của công trường (Priority: P2)
+
+Ban chỉ huy công trường (BCH) biết shop drawing nào phải trình, đã trình chưa, đã duyệt chưa và trễ bao nhiêu ngày. Sổ lập theo Dự án theo biểu mẫu TC-M04.
+
+**Why this priority**: phiếu PH-07 của Góp ý lập trình v2 (M-05). Hệ thống chỉ quản lý bản vẽ thiết kế chi tiết của phòng Thiết kế, chưa có sổ này.
+
+**Independent Test**: chỉ huy trưởng lập 3 dòng kế hoạch, trình một dòng, bị yêu cầu sửa, trình lại, được duyệt, phân phối cho một người trong đội, rồi xuất sổ.
+
+**Acceptance Scenarios**:
+
+1. **Given** chỉ huy trưởng lập 3 dòng kế hoạch, **When** một dòng quá ngày trình theo kế hoạch mà chưa trình, **Then** dòng đó hiện Trễ và đúng số ngày trễ.
+2. **Given** một dòng đã trình rồi bị yêu cầu sửa, **When** BCH trình lại và được duyệt, **Then** lịch sử có đủ hai lần trình, mỗi lần giữ tệp và ý kiến.
+3. **Given** bản đã duyệt được phân phối, **When** người nhận mở trên điện thoại, **Then** họ thấy thông báo và mở được tệp. Người ngoài đội dự án không mở được.
+4. **Given** thành viên dự án không thuộc nhóm lập, **Then** họ chỉ xem.
+5. **Given** xuất sổ TC-M04, **Then** file Excel có đúng thứ tự cột của TC-M04 và hệ thống lưu một bản vào tài liệu dự án.
+
 ### Edge Cases
 
 - Nhật ký đã gửi hoặc đã xác nhận chỉ sửa sau khi mở lại về Nháp.
@@ -311,8 +332,14 @@ BCH lập RFI, người thực hiện trả lời, người lập đóng hoặc 
 - **FR-026** (Open decision): Câu 11 (19/11) đặt trọng số mặc định của công việc theo giá trị BOQ đã liên kết (chưa liên kết thì theo thời lượng), Phòng CM chỉnh tay. Quyết định 09/11/2026 và code (`CmScheduleService`) dùng trọng số Phòng CM nhập tay. Chủ sở hữu quyết định: NICON.
 - **FR-027** (Target): Tiến độ cuốn chiếu 2 tuần và phiếu gia hạn tiến độ (PRD v2 mục 3).
 - **FR-028** (Partial): Danh sách chọn bản vẽ của công việc thi công MUST chỉ gồm bản IFC đã phát hành và còn hiệu lực. Công việc chưa hoàn thành đang gắn bản Hết hiệu lực MUST hiện nhãn **Hết hiệu lực** và nút chuyển sang Rev mới, không tự đổi liên kết, và việc chuyển MUST ghi người và thời điểm. Công việc đã hoàn thành giữ nguyên liên kết. Chi tiết và thông báo ở `003-design` FR-034, FR-035 (issue #512, M-05).
+- **FR-029** (Target): Sổ shop drawing MUST lập theo Dự án. Chỉ huy trưởng, KS hiện trường, QS công trường, PM và người thiết kế trong đội dự án lập và cập nhật; thành viên khác của dự án chỉ xem. Server MUST kiểm quyền và phạm vi dự án.
+- **FR-030** (Target): Mỗi dòng MUST có các cột của TC-M04: số, công tác, ngày khởi công theo tiến độ hợp đồng, ngày trình theo kế hoạch, ngày trình thực tế, ngày yêu cầu xét duyệt, ngày xét duyệt thực tế, ghi chú; thêm nguồn bản vẽ (NICON, CĐT, TVGS, thầu phụ), người phụ trách và tệp.
+- **FR-031** (Target): Trạng thái MUST là Kế hoạch, Đã trình, Yêu cầu sửa, Đã duyệt, Đã phân phối, Đã thu hồi. Đã trình cần tệp, ngày trình và nơi nhận. Yêu cầu sửa cần ý kiến của CĐT hoặc TVGS, rồi trình lại thành lần trình mới. Đã duyệt cần ngày duyệt và bản có xác nhận của CĐT hoặc TVGS. Đã phân phối chọn người nhận trong đội dự án: họ nhận thông báo và mở được tệp, người ngoài đội không mở được. Đã thu hồi cần lý do: người đã nhận được báo và không còn thấy bản này là bản hiện hành. [NEEDS CLARIFICATION: Đã thu hồi áp dụng từ trạng thái nào (chỉ Đã phân phối, hay cả Đã duyệt), và sau thu hồi có trình lại thành lần trình mới được không?]
+- **FR-032** (Target): Bản vẽ do CĐT hoặc TVGS phát hành MUST ghi thẳng Đã duyệt, kèm tệp và ngày nhận. Dòng chưa trình sau ngày kế hoạch, hoặc chưa được duyệt sau ngày yêu cầu, MUST hiện Trễ và số ngày trễ. Mỗi lần trình MUST giữ tệp và ý kiến trong lịch sử; dòng đã trình MUST NOT xóa được.
+- **FR-033** (Target): Xuất sổ TC-M04 ra Excel MUST đúng thứ tự cột của TC-M04 và lưu một bản vào tài liệu dự án như sổ RFI (FR-017). [NEEDS CLARIFICATION: nhóm hoặc thư mục tài liệu của bản xuất: cùng nhóm Chuẩn bị thi công với sổ RFI hay nhóm khác?] Duyệt nội bộ trước khi trình và phát hành IFC của phòng Thiết kế nằm ngoài phạm vi.
 
 ### Key Entities
+- **Dòng sổ shop drawing và lần trình**: một bản vẽ phải trình tại công trường, có trạng thái, nguồn bản vẽ (NICON, CĐT, TVGS, thầu phụ), người phụ trách, các lần trình kèm tệp và ý kiến, người nhận phân phối. Tên trong code phải khác `ShopDrawing`, là bản vẽ thiết kế chi tiết của phòng Thiết kế.
 
 - **Construction preparation**: phiên bản chuẩn bị CM, tổ chức BCH, kế hoạch nguồn lực, Ngân sách cơ sở, gate khởi công và bản chụp bằng chứng.
 - **ConstructionTask, CM schedule version**: công việc WBS, tỷ trọng, baseline theo phiên bản, thực tế và giải trình.
@@ -344,7 +371,7 @@ BCH lập RFI, người thực hiện trả lời, người lập đóng hoặc 
 
 Nguồn: `Bo_quy_trinh_quan_ly_cong_viec_NICON` (QT-05, QT-06), `Gop_y_lap_trinh_v2` (M-07 đến M-10) và biên bản họp 31/10/2026. Đây là yêu cầu của khách, không phải hành vi đã giao.
 
-- **Target**: Sổ shop drawing PH-07, duyệt mẫu vật tư PH-06, RFI PH-08 đủ ba phiếu. Code hiện có shop drawing và RFI; chưa có duyệt mẫu vật tư.
+- **Target**: Sổ shop drawing PH-07 (xem FR-029 đến FR-033), duyệt mẫu vật tư PH-06, RFI PH-08 đủ ba phiếu. Code hiện có RFI; chưa có sổ shop drawing và duyệt mẫu vật tư.
 - **Target**: Mẫu QA/QC BB-06 (lấy mẫu, thí nghiệm, nghiệm thu vật liệu) và các mẫu BB-07 nghiệm thu với chủ đầu tư, theo giai đoạn, chạy thử, hoàn thành: `docs/Nicon/ISO/` không có file nguồn (`TC-TCNTBG-M01` đến `M07`, `TC-NTCV`, `TC-NTGD`, `TC-NTBG`, `M11`); cần NICON gửi file. Nghiệm thu hai bước nội bộ rồi chủ đầu tư; chạy thử thiết bị đơn lẻ và liên động có tải (M-09). Chữ ký chủ đầu tư ghi nhận bằng bản scan biên bản đã ký.
 - **Target**: Quản lý thiết bị thi công và trắc đạc, điều chuyển giữa công trường, phiếu kho BB-09, PH-13 (M-12, QT-05 bước 7).
 - **Target**: Phạt thầu phụ do PM duyệt tự vào khoản khấu trừ của đề nghị thanh toán kế tiếp; sự cố nghiêm trọng báo Ban giám đốc trong ngày (câu 12). Code có trường phạt trong vi phạm HSE.
