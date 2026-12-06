@@ -58,6 +58,8 @@ import {
 } from "lucide-react";
 import { Link, useSearchParams } from "react-router-dom";
 import ProcurementContracts from "./ProcurementContracts";
+import { PageHeader } from "@/components/admin/ListLayout";
+import { ProjectBar } from "@/components/admin/ProjectBar";
 import AdminLayout from "@/components/layout/AdminLayout";
 import { PageEmpty, PageError, PageLoading } from "@/components/PageState";
 import { Badge } from "@/components/ui/badge";
@@ -1020,40 +1022,25 @@ const ProcurementControlPage = () => {
   return (
     <AdminLayout>
       <div className="space-y-5">
-        <header className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
-          <div>
-            <h1 className="text-2xl font-semibold">{t("procurement.title")}</h1>
-            <p className="mt-1 text-sm text-muted-foreground">{t("procurement.subtitle")}</p>
-          </div>
-          <div className="grid w-full grid-cols-[minmax(0,1fr)_44px] items-end gap-2 lg:max-w-xl">
-            <Label htmlFor="procurement-project" className="sr-only">
-              {t("procurement.project.label")}
-            </Label>
-            <Select
-              value={projectId ? String(projectId) : ""}
-              onValueChange={(value) => {
-                setSearchParams(
-                  (current) => {
-                    const next = new URLSearchParams(current);
-                    next.set("projectId", value);
-                    next.set("tab", activeTab);
-                    return next;
-                  },
-                  { replace: true },
-                );
-              }}
-            >
-              <SelectTrigger id="procurement-project" className="h-11 min-w-0">
-                <SelectValue placeholder={t("procurement.project.placeholder")} />
-              </SelectTrigger>
-              <SelectContent className="max-h-80">
-                {projects.map((project) => (
-                  <SelectItem key={project.id} value={String(project.id)}>
-                    {project.code} · {project.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+        <PageHeader title={t("procurement.title")} description={t("procurement.subtitle")} />
+        <ProjectBar
+          id="procurement-project"
+          label={t("procurement.project.label")}
+          placeholder={t("procurement.project.placeholder")}
+          projects={projects}
+          selectedProjectId={projectId || null}
+          onChange={(value) => {
+            setSearchParams(
+              (current) => {
+                const next = new URLSearchParams(current);
+                next.set("projectId", value);
+                next.set("tab", activeTab);
+                return next;
+              },
+              { replace: true },
+            );
+          }}
+          actions={
             <Button
               variant="outline"
               size="icon"
@@ -1065,8 +1052,8 @@ const ProcurementControlPage = () => {
             >
               <RefreshCw className={loading ? "h-4 w-4 animate-spin" : "h-4 w-4"} />
             </Button>
-          </div>
-        </header>
+          }
+        />
 
         {!projectId ? (
           <PageEmpty
