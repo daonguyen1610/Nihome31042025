@@ -383,6 +383,42 @@ public sealed class ProjectBoqFlexibleWorkbookTests
         Assert.Equal(2, result.Lines.Count);
     }
 
+    [Theory]
+    [InlineData("Subtotal (A)")]
+    [InlineData("Grand total (VND)")]
+    [InlineData("Total amount")]
+    public void Parse_OtherTemplate_EnglishTotalRowsWithASummedQuantity_AreNotItems(string label)
+    {
+        var result = ProjectBoqWorkbookParser.Parse(CustomerList(sheet =>
+        {
+            sheet.Cell("A5").Value = label;
+            sheet.Cell("C5").Value = 51;
+        }), ProjectBoqTemplateCatalog.Other);
+
+        Assert.Equal(2, result.Lines.Count);
+    }
+
+    [Fact]
+    public void Parse_AWorkbookWithALoneSurrogateInACell_IsRefusedAsAFile()
+    {
+        // Excel stores a lone surrogate as an escape in the shared strings; ClosedXML turns it back on reading.
+        using var output = new MemoryStream();
+        output.Write(CustomerList());
+        using (var zip = new System.IO.Compression.ZipArchive(output, System.IO.Compression.ZipArchiveMode.Update, leaveOpen: true))
+        {
+            var entry = zip.GetEntry("xl/sharedStrings.xml")!;
+            string xml;
+            using (var reader = new StreamReader(entry.Open())) xml = reader.ReadToEnd();
+            entry.Delete();
+            using var writer = new StreamWriter(zip.CreateEntry("xl/sharedStrings.xml").Open());
+            writer.Write(xml.Replace("Cáp chống cháy", "Cáp _xD800_ chống cháy"));
+        }
+        var bytes = output.ToArray();
+
+        Assert.Equal("file", Assert.Throws<BoqWorkbookException>(() => ProjectBoqWorkbookParser.Parse(bytes, ProjectBoqTemplateCatalog.Other)).Code);
+        Assert.Equal("file", Assert.Throws<BoqWorkbookException>(() => ProjectBoqWorkbookParser.Layouts(bytes)).Code);
+    }
+
     [Fact]
     public void Parse_AFileThatOnlyLooksLikeAWorkbook_IsRefusedAsAFile()
     {

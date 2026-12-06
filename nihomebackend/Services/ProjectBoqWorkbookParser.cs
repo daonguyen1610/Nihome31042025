@@ -67,6 +67,13 @@ public static partial class ProjectBoqWorkbookParser
     // own: every sheet is read from its titles, or from the columns the person chose in `mapping`.
     public static BoqWorkbookParseResult Parse(byte[] content, BoqTemplate template, IReadOnlyList<BoqSheetMapping>? mapping = null)
     {
+        // A cell with a lone surrogate (_xD800_) makes string normalization throw; it is a bad file, not a server fault.
+        try { return ParseCore(content, template, mapping); }
+        catch (ArgumentException) { throw new BoqWorkbookException("file"); }
+    }
+
+    private static BoqWorkbookParseResult ParseCore(byte[] content, BoqTemplate template, IReadOnlyList<BoqSheetMapping>? mapping)
+    {
         EnsureSafe(content);
         var fingerprint = mapping is null ? content : [.. content, .. JsonSerializer.SerializeToUtf8Bytes(mapping)];
         var result = new BoqWorkbookParseResult { Sha256 = Convert.ToHexString(SHA256.HashData(fingerprint)).ToLowerInvariant() };
@@ -102,7 +109,8 @@ public static partial class ProjectBoqWorkbookParser
     {
         EnsureSafe(content);
         using var book = Open(content);
-        return BoqHeaderDetector.Layouts(book);
+        try { return BoqHeaderDetector.Layouts(book); }
+        catch (ArgumentException) { throw new BoqWorkbookException("file"); }
     }
 
     private static XLWorkbook Open(byte[] content)
@@ -183,8 +191,9 @@ public static partial class ProjectBoqWorkbookParser
                 var brokenFormula = quantityCell.HasFormula && !quantityCell.CachedValue.IsText && !HasNumber(quantityCell);
                 if (!IsBareNumber(description) && brokenFormula) Number(sheet, quantityAddress, result);
                 else if (!IsBareNumber(description) && !HasNumber(quantityCell) && LooksLikeNumber(Text(quantityCell))) result.Add(new("number", profile.Name, quantityAddress));
-                else if (description.Length > 0 && !IsBareNumber(description) && !IsTotalLabel(normalized) && !BoqHeaderDetector.IsTitleRow(sheet, row) &&
-                    (!Filled(quantityCell) || BoqHeaderDetector.IsQuantityTitle(Text(quantityCell))) && !IsSubtotal(profile, normalized))
+                else if (description.Length > 0 && !IsBareNumber(description) && !IsTotalLabel(normalized) &&
+                    (!Filled(quantityCell) || BoqHeaderDetector.IsQuantityTitle(Text(quantityCell))) && !IsSubtotal(profile, normalized) &&
+                    !BoqHeaderDetector.IsTitleRow(sheet, row))
                     group = Truncate(description, MaxDescription);
                 continue;
             }
@@ -381,8 +390,12 @@ public static partial class ProjectBoqWorkbookParser
     // "Tổng cộng", "Total", "Subtotal" and "Cộng A" close a section; a row that has a unit or a price is an item named so ("Total flooding").
     private static bool IsTotalLabel(string normalized) =>
         normalized.StartsWith("TỔNGCỘNG", StringComparison.Ordinal) ||
-        normalized.Length <= 10 && new[] { "TOTAL", "SUBTOTAL", "GRANDTOTAL" }.Any(label => normalized.StartsWith(label, StringComparison.Ordinal)) ||
+        EnglishTotal().IsMatch(normalized) ||
         normalized.StartsWith("CỘNG", StringComparison.Ordinal) && normalized.Length <= 8;
+
+    // "Total", "Subtotal (A)", "Grand total:", "Total amount"; not "Total station" or "Total flooding system".
+    [GeneratedRegex("^(SUB|GRAND)?TOTAL(?![A-ZĐ])|^(SUB|GRAND)?TOTAL(AMOUNT|VND|COST|PRICE|SUM)")]
+    private static partial Regex EnglishTotal();
 
     private static bool HasNumber(IXLCell cell) => (cell.HasFormula ? cell.CachedValue : cell.Value).IsNumber;
 
