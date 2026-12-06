@@ -8,10 +8,12 @@ public sealed class ProjectBoqFlexibleWorkbookTests
 {
     private static readonly BoqTemplate Template = ProjectBoqTemplateCatalog.Find("PCCC-CAN-HO")!;
 
-    private static byte[] Save(XLWorkbook book)
+    private static byte[] Save(XLWorkbook book, bool calculate = false)
     {
+        // Excel stores formula results when it saves; ClosedXML does so only when asked.
+        if (calculate) book.RecalculateAllFormulas();
         using var output = new MemoryStream();
-        book.SaveAs(output);
+        book.SaveAs(output, new SaveOptions { EvaluateFormulasBeforeSaving = calculate });
         return output.ToArray();
     }
 
@@ -19,7 +21,7 @@ public sealed class ProjectBoqFlexibleWorkbookTests
         result.Warnings.Select(warning => $"{warning.Code}@{warning.Cell}").ToArray();
 
     // A customer's list: no item numbers, a price per unit, an amount column and a total row.
-    private static byte[] CustomerList(Action<IXLWorksheet>? change = null)
+    private static byte[] CustomerList(Action<IXLWorksheet>? change = null, bool calculate = false)
     {
         using var book = new XLWorkbook();
         book.AddWorksheet("Cover").Cell("A1").Value = "NICON";
@@ -39,7 +41,7 @@ public sealed class ProjectBoqFlexibleWorkbookTests
         sheet.Cell("A5").Value = "Total";
         sheet.Cell("E5").Value = 29_600_000;
         change?.Invoke(sheet);
-        return Save(book);
+        return Save(book, calculate);
     }
 
     [Fact]
@@ -201,6 +203,45 @@ public sealed class ProjectBoqFlexibleWorkbookTests
         Assert.True(result.IsValid, string.Join(", ", result.Issues.Select(issue => $"{issue.Code}@{issue.Cell}")));
         Assert.Equal(["Trung tâm báo cháy", "Cáp chống cháy"], result.Lines.Select(line => line.Description));
         Assert.All(result.Lines, line => Assert.NotEqual("2", line.GroupName));
+    }
+
+    [Fact]
+    public void Parse_OtherTemplate_AQuantityFormulaThatIsBroken_IsReportedNotDropped()
+    {
+        var broken = ProjectBoqWorkbookParser.Parse(CustomerList(sheet => sheet.Cell("C4").FormulaA1 = "1/0", calculate: true), ProjectBoqTemplateCatalog.Other);
+        Assert.Contains("formulaError@C4", broken.Issues.Select(issue => $"{issue.Code}@{issue.Cell}"));
+    }
+
+    [Fact]
+    public void Parse_OtherTemplate_AColumnNumberRowTypedAsText_IsNotAnError()
+    {
+        var result = ProjectBoqWorkbookParser.Parse(CustomerList(sheet =>
+        {
+            sheet.Row(3).InsertRowsAbove(1);
+            for (var column = 1; column <= 5; column++) sheet.Cell(3, column).SetValue(column.ToString());
+        }), ProjectBoqTemplateCatalog.Other);
+
+        Assert.True(result.IsValid, string.Join(", ", result.Issues.Select(issue => $"{issue.Code}@{issue.Cell}")));
+        Assert.Equal(2, result.Lines.Count);
+    }
+
+    [Fact]
+    public void Parse_OtherTemplate_PricedLinesWithoutAnAmountColumn_AreNotCountedAsMissingAPrice()
+    {
+        var result = ProjectBoqWorkbookParser.Parse(CustomerList(sheet => sheet.Column("E").Delete()), ProjectBoqTemplateCatalog.Other);
+
+        Assert.Equal(0, Assert.Single(result.Sheets).MissingPriceCount);
+    }
+
+    [Fact]
+    public void Parse_AFileThatOnlyLooksLikeAWorkbook_IsRefusedAsAFile()
+    {
+        using var output = new MemoryStream();
+        using (var zip = new System.IO.Compression.ZipArchive(output, System.IO.Compression.ZipArchiveMode.Create, leaveOpen: true))
+        using (var writer = new StreamWriter(zip.CreateEntry("word/document.xml").Open())) writer.Write("<w:document/>");
+
+        var error = Assert.Throws<BoqWorkbookException>(() => ProjectBoqWorkbookParser.Parse(output.ToArray(), ProjectBoqTemplateCatalog.Other));
+        Assert.Equal("file", error.Code);
     }
 
     [Fact]

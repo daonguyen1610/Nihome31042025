@@ -108,7 +108,10 @@ public static partial class ProjectBoqWorkbookParser
     private static XLWorkbook Open(byte[] content)
     {
         try { return new XLWorkbook(new MemoryStream(content)); }
-        catch (Exception exception) when (exception is InvalidDataException or ArgumentException or FormatException or IOException or ObjectDisposedException)
+        catch (Exception exception) when (exception is InvalidDataException or ArgumentException or FormatException or IOException or ObjectDisposedException
+            or DocumentFormat.OpenXml.Packaging.OpenXmlPackageException or System.Xml.XmlException
+            // ClosedXML dereferences a missing part of a package that is a zip but not a workbook.
+            or NullReferenceException)
         { throw new BoqWorkbookException("file"); }
     }
 
@@ -173,9 +176,12 @@ public static partial class ProjectBoqWorkbookParser
             if (!isItem && profile.ItemsByQuantity)
             {
                 // Read from titles, a row that is not an item is a heading or a sub-row: its numbers are not read, except
-                // a quantity written as text, which would otherwise make the line vanish without a word.
+                // a quantity written as text or as a broken formula, which would otherwise make the line vanish without a word.
                 var quantityCell = sheet.Cell($"{profile.QuantityColumn}{row}");
-                if (!HasNumber(quantityCell) && LooksLikeNumber(Text(quantityCell))) result.Add(new("number", profile.Name, quantityCell.Address.ToStringRelative()));
+                var quantityAddress = quantityCell.Address.ToStringRelative();
+                var brokenFormula = quantityCell.HasFormula && !quantityCell.CachedValue.IsText && !HasNumber(quantityCell);
+                if (!IsBareNumber(description) && brokenFormula) Number(sheet, quantityAddress, result);
+                else if (!IsBareNumber(description) && !HasNumber(quantityCell) && LooksLikeNumber(Text(quantityCell))) result.Add(new("number", profile.Name, quantityAddress));
                 else if (description.Length > 0 && !IsBareNumber(description) && !Filled(quantityCell) && !IsSubtotal(profile, normalized)) group = description;
                 continue;
             }
@@ -211,7 +217,7 @@ public static partial class ProjectBoqWorkbookParser
                 // Keep the workbook's figure (GNF rounds each amount) so the lines add up to its total.
                 if (sourceAmount.HasValue) amount = decimal.Round(sourceAmount.Value, 4, MidpointRounding.AwayFromZero);
             }
-            else missingPrices++;
+            if (!price.HasValue) missingPrices++;
             if (unit.Length == 0) missingUnits++;
             items++;
             total += amount;

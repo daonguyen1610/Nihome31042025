@@ -28,7 +28,7 @@ public static partial class BoqHeaderDetector
         ("UnitPrice", text => Has(text, "dongia", "dgia", "price") && !IsCode(text)),
         ("Quantity", text => Has(text, "khoiluong", "soluong", "qty", "quantity") || text == "kl" || text == "sl" || text.StartsWith("kl", StringComparison.Ordinal)),
         ("Unit", text => Has(text, "dvt", "donvi", "dvi", "unit")),
-        ("Description", text => Has(text, "diengiai", "noidung", "congviec", "hangmuc", "danhmuc", "mota", "tenvattu", "tenhang", "description", "workscope", "interpretation") && !IsCode(text)),
+        ("Description", text => Has(text, "diengiai", "noidung", "congviec", "hangmuc", "danhmuc", "mota", "tenvattu", "tenhang", "vattu", "thietbi", "description", "workscope", "interpretation") && !IsCode(text)),
         ("Stt", text => text is "no" or "tt" || text.Contains("stt", StringComparison.Ordinal)),
     ];
 

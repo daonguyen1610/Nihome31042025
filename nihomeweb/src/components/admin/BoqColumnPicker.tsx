@@ -45,6 +45,7 @@ export function BoqColumnPicker({
         const id = `boq-sheet-${index}`;
         return (
           <fieldset key={layout.sheet} className="space-y-2 rounded-md border p-2">
+            <legend className="sr-only">{layout.sheet}</legend>
             <label className="flex items-center gap-2 text-sm font-medium">
               <input
                 type="checkbox"
@@ -104,6 +105,7 @@ export function BoqColumnPicker({
                     <select
                       id={`${id}-${role.key}`}
                       className={selectClass}
+                      aria-required={role.required}
                       value={chosen[role.key] ?? ""}
                       disabled={disabled}
                       onChange={(event) =>
