@@ -1013,7 +1013,9 @@ public sealed partial class DepartmentWorkPackageService(
         else
         {
             await ValidateDepartmentUserAsync(request.AssigneeUserId, taskGroupId, "Người phụ trách", ct);
-            if (request.ApproverUserId.HasValue)
+            // A design task raised by Pháp lý for a permit is verified by the permit owner, who is outside Thiết kế.
+            if (request.ApproverUserId.HasValue &&
+                !(taskId.HasValue && await db.DepartmentWorkTasks.AsNoTracking().AnyAsync(item => item.Id == taskId && item.SourcePermitId != null, ct)))
                 await ValidateDepartmentUserAsync(request.ApproverUserId.Value, taskGroupId, "Người duyệt", ct);
         }
         foreach (var ccUserId in request.CcUserIds.Distinct())

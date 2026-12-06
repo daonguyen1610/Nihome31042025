@@ -2601,8 +2601,25 @@ Route `/api/permits` (và `/api/v1/permits`):
 | Method | Route | Permission | Mục đích |
 |---|---|---|---|
 | `GET` | `/api/permits`, `/{id}`, `/{id}/history` | `permit.checklists.view` | Lọc, phân trang, tóm tắt rủi ro; chi tiết; lịch sử trạng thái cơ quan/tài liệu |
-| `PATCH` | `/api/permits/{id}` | `permit.checklists.view` + scope actor dự án | Trạng thái cơ quan, cơ quan, ngày, ghi chú |
+| `PATCH` | `/api/permits/{id}` | `permit.checklists.view` + scope actor dự án | Trạng thái cơ quan, cơ quan, ngày, ghi chú. Chuyển sang `NeedMoreDocs` cần `agencyRequest` (≤ 3.000) và `needsDrawingRevision`; nếu `true` cần thêm `designDeadline` và tuỳ chọn `designerUserId` |
+| `GET` | `/api/permits/{id}/design-team` | `permit.checklists.view` + scope dự án | Người thiết kế đang trong đội dự án, cho ô chọn người |
+| `GET` | `/api/permit-design-queue` | `work.packages.view` | Việc sửa bản vẽ chờ TBP Thiết kế (người đang giữ việc) phân người |
+| `POST` | `/api/permit-design-queue/{taskId}/assign` | như trên; idempotency key, row version | TBP Thiết kế chọn người thiết kế; người ngoài đội được thêm vào đội |
 | `POST` | `/api/permits/{id}/documents/{kind}` | như trên | Upload bằng chứng nộp/cấp, nguồn module `Legal` |
+
+Việc sửa bản vẽ theo yêu cầu cơ quan (QT-04 bước 4): trong cùng `SaveChanges` với đổi
+trạng thái sang `NeedMoreDocs`, `PermitDesignTaskService` tạo một `DepartmentWorkTask`
+(`SourcePermitId` trỏ về permit, `ApproverUserId` là người phụ trách permit) trong gói
+`General` "Sửa hồ sơ theo yêu cầu cơ quan nhà nước" của dự án; gói được tạo khi chưa có,
+người dẫn là TBP Thiết kế duy nhất (`RfiService.DesignHeadAsync`). Có `designerUserId` thì
+người đó phải đang trong đội dự án và thuộc phòng Thiết kế; không có thì việc giao cho TBP
+Thiết kế với `AwaitingAssignment = true` cho tới khi `permit-design-queue/{id}/assign`. Lỗi
+(thiếu người phụ trách permit, người phụ trách trùng người thiết kế, không xác định được
+TBP Thiết kế) trả `400` và không đổi trạng thái. FK `SourcePermitId` là `NoAction`, vì
+`PermitChecklistItem.WorkTaskId` đã là `SetNull` và SQL Server không cho vòng; xoá permit
+gỡ `SourcePermitId` của các việc đó trong cùng giao dịch. `ReturnCount` của permit và
+`KpiRecord.ReturnCount` đếm dòng lịch sử có `FromStatus != ToStatus` và `ToStatus` là
+`NeedMoreDocs` hoặc `Rejected`.
 
 UI workspace Pháp lý dùng bảng bảy cột (dự án, loại, người phụ trách/duyệt,
  tiến độ, trạng thái + việc tiếp theo, hạn nộp/hết hạn, thao tác) và thẻ trên màn hình

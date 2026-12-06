@@ -59,7 +59,7 @@ public sealed class RfiService(
     /// trong đội dự án thì giao thẳng"), plus the design department head for the queue.
     /// </summary>
     public async Task<RfiRespondersResponse> GetRespondersAsync(int projectId, CancellationToken ct) =>
-        new(await MembersAsync(projectId, ct), await DesignHeadAsync(ct));
+        new(await MembersAsync(projectId, ct), await DesignHeadAsync(db, ct));
 
     private async Task<List<RfiResponderOption>> MembersAsync(int projectId, CancellationToken ct)
     {
@@ -84,7 +84,7 @@ public sealed class RfiService(
         var assignee = request.AssignedToUserId;
         if (request.RouteToDesignHead)
         {
-            assignee = (await DesignHeadAsync(ct))?.UserId
+            assignee = (await DesignHeadAsync(db, ct))?.UserId
                 ?? throw Error("Chưa xác định được Trưởng bộ phận Thiết kế. Chọn người thực hiện trong đội dự án.");
         }
         else
@@ -219,7 +219,7 @@ public sealed class RfiService(
     }
 
     /// <summary>The design department head: the only active DEPT_HEAD of Thiết kế (TBP, role table §2, N-05).</summary>
-    private async Task<RfiResponderOption?> DesignHeadAsync(CancellationToken ct)
+    internal static async Task<RfiResponderOption?> DesignHeadAsync(AppDbContext db, CancellationToken ct)
     {
         var heads = await db.Users.AsNoTracking()
             .Where(x => x.IsActive && x.Department != null && x.Department.Code == RoleGroupCodes.Design &&
@@ -229,7 +229,7 @@ public sealed class RfiService(
         return heads.Count == 1 ? heads[0] : null;
     }
 
-    private static string TeamRole(string? roleCode) => roleCode switch
+    internal static string TeamRole(string? roleCode) => roleCode switch
     {
         "ARCHITECT" => nameof(ProjectTeamRoleCode.Architect),
         "STRUCT_ENGINEER" => nameof(ProjectTeamRoleCode.StructuralEngineer),

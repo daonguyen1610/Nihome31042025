@@ -90,6 +90,22 @@ stateDiagram-v2
 
 Công việc Pháp lý liên kết chỉ gửi Hoàn thành được khi giấy phép đã ở Đã cấp. Người duyệt độc lập xác nhận công việc, hoặc trả lại kèm lý do.
 
+### Cơ quan yêu cầu sửa bản vẽ
+```mermaid
+flowchart TD
+  A["Pháp lý chuyển giấy phép sang Bổ sung hồ sơ"] --> B["Ghi nội dung cơ quan yêu cầu"]
+  B --> C{"Cần sửa bản vẽ?"}
+  C -- "Không" --> D["Chỉ đổi trạng thái"]
+  C -- "Có" --> E{"Chọn người thiết kế trong đội dự án?"}
+  E -- "Có" --> F["Việc giao thẳng cho người thiết kế"]
+  E -- "Không" --> G["Việc vào hàng chờ của TBP Thiết kế"]
+  G --> H["TBP Thiết kế phân người"]
+  H --> F
+  F --> I["Người thiết kế sửa, lập Rev với lý do cơ quan nhà nước"]
+  I --> J["Người phụ trách giấy phép xác nhận việc xong"]
+```
+Việc xong không tự đổi trạng thái giấy phép. Pháp lý nộp lại rồi mới cập nhật.
+
 ## User Scenarios & Testing
 
 ### User Story 1 - Kích hoạt pháp lý khi hợp đồng bắt đầu thực hiện (Priority: P1)
@@ -171,6 +187,8 @@ Người thực hiện cập nhật trạng thái giấy phép với cơ quan, n
 - **FR-010** (Implemented): Loại giấy phép MUST gồm GPXD, PCCC, cấp điện, cấp nước, vỉa hè, môi trường, an toàn, hoàn công và các loại cấu hình thêm. Danh mục loại MUST đọc từ dữ liệu chuẩn (hiến pháp, Principle III).
 - **FR-011** (Target): Mục bắt buộc của checklist SHOULD là điều kiện của mọi giai đoạn thi công, không chỉ gate khởi công.
 - **FR-012** (Partial): Pháp lý MUST có một danh mục giấy phép chung và mẫu checklist theo loại, quy mô công trình; khi dự án vào giai đoạn 4, Pháp lý chọn mẫu, hệ thống sinh checklist, Pháp lý thêm hoặc bớt hạng mục có ghi lý do (câu 8). Đã giao: mẫu checklist có phiên bản và phạm vi (văn bản tự do), mục bắt buộc không bỏ chọn được, thêm mục tùy chọn. Khoảng trống: chưa có danh mục chung kèm hồ sơ cần nộp và thời gian xử lý chuẩn (câu 8), Pháp lý chưa là người chọn mẫu (FR-005), chưa có mẫu NICON đã duyệt.
+- **FR-014** (Implemented): Khi chuyển giấy phép sang Bổ sung hồ sơ, Pháp lý MUST ghi nội dung cơ quan yêu cầu và chọn có cần sửa bản vẽ hay không (QT-04 bước 4). Nếu cần sửa, Pháp lý nhập hạn và chọn người thiết kế trong đội dự án; hệ thống tạo một công việc cho phòng Thiết kế gắn dự án và giấy phép, nội dung nhắc chọn lý do Rev "cơ quan nhà nước yêu cầu". Người phụ trách giấy phép là người xác nhận việc xong và nhận thông báo. Đội chưa có người thiết kế thì việc vào hàng chờ của TBP Thiết kế để phân người, như RFI. Nếu không tạo được việc thì trạng thái giấy phép MUST NOT đổi. Việc xong MUST NOT tự đổi trạng thái giấy phép.
+- **FR-015** (Implemented): Trang giấy phép và bằng chứng KPI Pháp lý MUST hiện số lần bị trả: số lần chuyển sang Bổ sung hồ sơ hoặc Bị từ chối. Giấy phép đã bị trả MUST NOT tính là đạt lần nộp đầu. Cách tính điểm KPI không đổi.
 - **FR-013** (Open decision): Nội dung danh mục giấy phép và các mẫu checklist theo quy định hiện hành. Chủ sở hữu quyết định: bộ phận Pháp lý.
 
 ### Key Entities
@@ -179,6 +197,7 @@ Người thực hiện cập nhật trạng thái giấy phép với cơ quan, n
 - **LegalChecklistTemplate, version**: mẫu theo phạm vi, mục bắt buộc, trạng thái Nháp, Đã xuất bản, Ngừng áp dụng, số tham chiếu duyệt.
 - **Legal activation**: bản ghi kích hoạt gắn hợp đồng, mẫu, nhóm công việc Pháp lý và người xác nhận.
 - **Permit task link**: công việc nội bộ gắn một giấy phép.
+- **Permit design task**: công việc của phòng Thiết kế sinh ra từ một yêu cầu sửa của cơ quan; trỏ về giấy phép, có người thiết kế hoặc chờ TBP Thiết kế phân người, người duyệt là người phụ trách giấy phép.
 
 ## Success Criteria
 
@@ -201,7 +220,7 @@ Nguồn: ba lịch PDF trong `docs/Nicon/` (MMV Murata Đồng Nai 15/08/2024 đ
 - Các lịch đều là cây công việc nhiều cấp (mã 1, 1.1, 1.1.1), có thời lượng theo ngày, ngày bắt đầu và kết thúc, quan hệ công việc trước (FS, SS, FF kèm lag, ví dụ `2SS`, `2FF`), song ngữ Anh và Việt, trong khu công nghiệp.
 - Chuỗi thủ tục lặp lại: điều chỉnh hoặc cấp giấy chứng nhận đăng ký đầu tư (IRC), đăng ký doanh nghiệp và quyền dùng đất, phê duyệt quy hoạch 1/500 rút gọn (khảo sát địa hình và địa chất, lập bản vẽ, nộp, họp hội đồng thẩm định, điều chỉnh, nộp lại), giấy phép môi trường (ĐTM), thẩm duyệt PCCC, giấy phép xây dựng do Ban quản lý khu công nghiệp cấp. Mỗi bước có mốc "không muộn hơn ngày" cho hồ sơ thiết kế từ phòng Thiết kế.
 - Hệ quả cho spec: checklist pháp lý của khách là lịch có thời lượng và phụ thuộc, không chỉ danh sách giấy tờ. Hiến pháp (Customer evidence) yêu cầu giữ WBS phân cấp, thời lượng, quan hệ và mốc, không làm phẳng thành checklist. Mẫu checklist không mang thời lượng hay quan hệ; bước thiết lập Pháp lý gán ngày và một giấy phép tiền nhiệm cho từng giấy phép và chặn vòng lặp (`LegalActivationService`).
-- **Target**: Thông báo khi hồ sơ được phê duyệt (BreakTask dòng 126); cơ quan nhà nước yêu cầu sửa thì tạo việc cho Thiết kế, Rev ghi lý do "cơ quan nhà nước" (Bộ quy trình QT-04 bước 4).
+- **Target**: Thông báo khi hồ sơ được phê duyệt (BreakTask dòng 126).
 
 ## Liên kết
 

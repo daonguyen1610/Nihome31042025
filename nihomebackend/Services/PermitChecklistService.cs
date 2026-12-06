@@ -14,7 +14,8 @@ public class PermitChecklistService(
     AppDbContext db,
     IBusinessDocumentStorageService documentStorage,
     ILogger<PermitChecklistService> logger,
-    IProjectDocumentStagingService projectDocuments) : IPermitChecklistService
+    IProjectDocumentStagingService projectDocuments,
+    IPermitDesignTaskService designTasks) : IPermitChecklistService
 {
     private const int MaxPageSize = 200;
     private const string PermitTypeCategory = "permit_type";
@@ -115,12 +116,16 @@ public class PermitChecklistService(
                 .Where(m => m.Category == PermitTypeCategory && typeCodes.Contains(m.Code))
                 .ToDictionaryAsync(m => m.Code, m => m.Name, StringComparer.OrdinalIgnoreCase, ct);
 
+        var rowIds = rows.Select(r => r.Id).ToList();
+        var returns = await ReturnsQuery().Where(h => rowIds.Contains(h.PermitChecklistItemId))
+            .GroupBy(h => h.PermitChecklistItemId).Select(g => new { g.Key, Count = g.Count() })
+            .ToDictionaryAsync(g => g.Key, g => g.Count, ct);
         var response = new PermitChecklistListResponse
         {
             Total = total,
             Page = page,
             PageSize = pageSize,
-            Items = rows.Select(r => Map(r, labelByCode, now, dueSoonCutoff, expiringSoonCutoff)).ToList(),
+            Items = rows.Select(r => Map(r, labelByCode, now, dueSoonCutoff, expiringSoonCutoff, returns.GetValueOrDefault(r.Id))).ToList(),
             Risk = await ComputeRiskAsync(
                 now, dueSoonCutoff, expiringSoonCutoff, ct, accessibleOperationalProjectIds),
         };
@@ -149,8 +154,13 @@ public class PermitChecklistService(
                 : new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) { [entity.PermitTypeCode] = label },
             now,
             now.AddDays(DueSoonDays),
-            now.AddDays(ExpiringSoonDays));
+            now.AddDays(ExpiringSoonDays),
+            await ReturnsQuery().CountAsync(h => h.PermitChecklistItemId == id, ct));
     }
+
+    /// <summary>Status changes to NeedMoreDocs or Rejected: each is one time the authority sent the permit back.</summary>
+    private IQueryable<PermitChecklistHistory> ReturnsQuery() => db.PermitChecklistHistory.AsNoTracking()
+        .Where(h => h.FromStatus != h.ToStatus && (h.ToStatus == PermitStatus.NeedMoreDocs || h.ToStatus == PermitStatus.Rejected));
 
     public async Task<IReadOnlyList<PermitChecklistHistoryResponse>> HistoryAsync(
         int id, CancellationToken ct = default) => await db.PermitChecklistHistory.AsNoTracking()
@@ -271,6 +281,22 @@ public class PermitChecklistService(
 
         ValidateStatusData(entity);
 
+        DepartmentWorkTask? designTask = null;
+        if (entity.Status == PermitStatus.NeedMoreDocs && previousStatus != PermitStatus.NeedMoreDocs)
+        {
+            if (string.IsNullOrWhiteSpace(request.AgencyRequest))
+                throw new PermitChecklistOperationException("Ghi nội dung cơ quan nhà nước yêu cầu bổ sung.");
+            if (request.NeedsDrawingRevision is null)
+                throw new PermitChecklistOperationException("Chọn yêu cầu này có cần sửa bản vẽ hay không.");
+            if (request.NeedsDrawingRevision == true)
+            {
+                if (request.DesignDeadline is null)
+                    throw new PermitChecklistOperationException("Nhập hạn sửa bản vẽ cho phòng Thiết kế.");
+                designTask = await designTasks.AddAsync(
+                    entity, request.AgencyRequest.Trim(), request.DesignDeadline.Value, request.DesignerUserId, callerUserId, ct);
+            }
+        }
+
         entity.UpdatedAt = DateTime.UtcNow;
         entity.UpdatedByUserId = callerUserId;
         db.PermitChecklistHistory.Add(new PermitChecklistHistory
@@ -284,6 +310,7 @@ public class PermitChecklistService(
             ChangedByUserId = callerUserId,
         });
         await db.SaveChangesAsync(ct);
+        if (designTask is not null) await designTasks.NotifyAsync(designTask, ct);
 
         logger.LogInformation("Permit checklist item {Id} updated by user {UserId}", id, callerUserId);
         return await GetAsync(id, ct);
@@ -384,6 +411,8 @@ public class PermitChecklistService(
                     nameof(PermitChecklistItem), "issuedPermit", entity.Id, issuedFilePath,
                     entity.UpdatedByUserId, ct);
         }
+        foreach (var designTask in await db.DepartmentWorkTasks.Where(x => x.SourcePermitId == id).ToListAsync(ct))
+            designTask.SourcePermitId = null;
         db.PermitChecklistItems.Remove(entity);
         await db.SaveChangesAsync(ct);
         documentStorage.Delete(submittedFilePath, BusinessDocumentArea.Permits);
@@ -506,7 +535,7 @@ public class PermitChecklistService(
 
     private static PermitChecklistItemResponse Map(PermitChecklistItem entity,
         IReadOnlyDictionary<string, string> labelByCode,
-        DateTime now, DateTime dueSoonCutoff, DateTime expiringSoonCutoff)
+        DateTime now, DateTime dueSoonCutoff, DateTime expiringSoonCutoff, int returnCount)
     {
         var isOpen = entity.Status != PermitStatus.Issued;
         var deadline = entity.WorkTask?.PlannedEnd ?? entity.TargetDeadline;
@@ -548,6 +577,7 @@ public class PermitChecklistService(
             IsOverdue = isOverdue,
             IsDueSoon = isDueSoon,
             IsExpiringSoon = isExpiringSoon,
+            ReturnCount = returnCount,
             CreatedAt = entity.CreatedAt,
             UpdatedAt = entity.UpdatedAt,
         };

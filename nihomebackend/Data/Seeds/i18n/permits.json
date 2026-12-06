@@ -96,5 +96,20 @@
   {"key":"permits.historyAction.SubmittedPackageUploaded","category":"permits","vi":"Tải hồ sơ nộp","en":"Submitted package uploaded","zh":"已上传申请材料","ja":"提出書類をアップロード"},
   {"key":"permits.historyAction.IssuedPermitUploaded","category":"permits","vi":"Tải giấy phép đã cấp","en":"Issued permit uploaded","zh":"已上传已签发许可证","ja":"発行済み許可証をアップロード"},
   {"key":"permits.historyAction.SeededLegalScenario","category":"permits","vi":"Khởi tạo dữ liệu mẫu","en":"Seeded sample data","zh":"已初始化示例数据","ja":"サンプルデータを初期化"},
-  {"key":"permits.historyAction.Other","category":"permits","vi":"Cập nhật giấy phép","en":"Permit updated","zh":"许可证已更新","ja":"許可証を更新"}
+  {"key":"permits.historyAction.Other","category":"permits","vi":"Cập nhật giấy phép","en":"Permit updated","zh":"许可证已更新","ja":"許可証を更新"},
+  { "key": "permits.return.hint", "category": "permits", "vi": "Cơ quan nhà nước đang yêu cầu bổ sung hồ sơ. Ghi nội dung yêu cầu; nếu cần sửa bản vẽ, hệ thống tạo việc cho phòng Thiết kế.", "en": "The authority asks for more documents. Record the request; if drawings need changing, a task is created for the Design department.", "zh": "主管部门要求补充文件。请记录要求；如需修改图纸，系统将为设计部创建任务。", "ja": "行政機関が書類の追加を求めています。要求内容を記録してください。図面の修正が必要な場合は設計部にタスクが作成されます。"},
+  { "key": "permits.return.request", "category": "permits", "vi": "Nội dung cơ quan yêu cầu", "en": "What the authority asked for", "zh": "主管部门的要求内容", "ja": "行政機関の要求内容"},
+  { "key": "permits.return.needsRevision", "category": "permits", "vi": "Cần sửa bản vẽ không?", "en": "Do drawings need changing?", "zh": "是否需要修改图纸？", "ja": "図面の修正は必要ですか？"},
+  { "key": "permits.return.choose", "category": "permits", "vi": "Chọn", "en": "Choose", "zh": "请选择", "ja": "選択してください"},
+  { "key": "permits.return.revisionYes", "category": "permits", "vi": "Có, cần sửa bản vẽ", "en": "Yes, drawings need changing", "zh": "是，需要修改图纸", "ja": "はい、図面の修正が必要です"},
+  { "key": "permits.return.revisionNo", "category": "permits", "vi": "Không, chỉ bổ sung giấy tờ", "en": "No, only documents are missing", "zh": "否，仅需补充文件", "ja": "いいえ、書類の追加のみです"},
+  { "key": "permits.return.deadline", "category": "permits", "vi": "Hạn sửa bản vẽ", "en": "Deadline for the drawing changes", "zh": "图纸修改期限", "ja": "図面修正の期限"},
+  { "key": "permits.return.designer", "category": "permits", "vi": "Người thiết kế", "en": "Designer", "zh": "设计人员", "ja": "設計担当者"},
+  { "key": "permits.return.designerQueue", "category": "permits", "vi": "Để Trưởng bộ phận Thiết kế phân người", "en": "Let the Design head choose", "zh": "由设计部负责人分配", "ja": "設計部門長に割り当てを任せる"},
+  { "key": "permits.return.noDesigner", "category": "permits", "vi": "Đội dự án chưa có người thiết kế. Việc sẽ vào hàng chờ của Trưởng bộ phận Thiết kế.", "en": "The project team has no designer. The task goes to the Design head's queue.", "zh": "项目团队尚无设计人员。任务将进入设计部负责人的待分配队列。", "ja": "プロジェクトチームに設計担当者がいません。タスクは設計部門長の割当待ちに入ります。"},
+  { "key": "permits.return.requestRequired", "category": "permits", "vi": "Ghi nội dung cơ quan yêu cầu bổ sung.", "en": "Enter what the authority asked for.", "zh": "请填写主管部门的要求内容。", "ja": "行政機関の要求内容を入力してください。"},
+  { "key": "permits.return.revisionRequired", "category": "permits", "vi": "Chọn có cần sửa bản vẽ hay không.", "en": "Choose whether drawings need changing.", "zh": "请选择是否需要修改图纸。", "ja": "図面の修正が必要かどうかを選択してください。"},
+  { "key": "permits.return.deadlineRequired", "category": "permits", "vi": "Nhập hạn sửa bản vẽ cho phòng Thiết kế.", "en": "Enter the deadline for the Design department.", "zh": "请填写设计部的图纸修改期限。", "ja": "設計部の図面修正の期限を入力してください。"},
+  { "key": "permits.field.returnCount", "category": "permits", "vi": "Số lần bị trả", "en": "Times returned", "zh": "被退回次数", "ja": "差し戻し回数"},
+  { "key": "permits.returnCount", "category": "permits", "vi": "Bị trả {count} lần", "en": "Returned {count} time(s)", "zh": "被退回 {count} 次", "ja": "差し戻し {count} 回"}
 ]

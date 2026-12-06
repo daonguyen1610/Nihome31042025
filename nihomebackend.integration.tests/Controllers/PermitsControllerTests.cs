@@ -73,6 +73,32 @@ public class PermitsControllerTests : IntegrationTestBase
     }
 
     [Fact]
+    public async Task Patch_NeedMoreDocs_RequiresTheAgencyRequestAndCountsTheReturn()
+    {
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SUPER_ADMIN"));
+        var id = await CreatePermitRowAsync();
+        (await UploadDocumentAsync(id, "SubmittedPackage", "submission.pdf")).EnsureSuccessStatusCode();
+        (await Client.PatchAsJsonAsync($"/api/permits/{id}", new { status = "Submitted", submittedAt = DateTime.UtcNow }))
+            .EnsureSuccessStatusCode();
+
+        var rejected = await Client.PatchAsJsonAsync($"/api/permits/{id}", new { status = "NeedMoreDocs" });
+        rejected.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await ReadJsonAsync(rejected)).GetProperty("message").GetString().Should().Contain("cơ quan nhà nước yêu cầu");
+        (await ReadJsonAsync(await Client.GetAsync($"/api/permits/{id}"))).GetProperty("status").GetString().Should().Be("Submitted");
+
+        var sent = await Client.PatchAsJsonAsync($"/api/permits/{id}", new
+        {
+            status = "NeedMoreDocs",
+            agencyRequest = "Bổ sung bản vẽ thoát hiểm",
+            needsDrawingRevision = false,
+        });
+        sent.StatusCode.Should().Be(HttpStatusCode.OK);
+        var body = await ReadJsonAsync(sent);
+        body.GetProperty("status").GetString().Should().Be("NeedMoreDocs");
+        body.GetProperty("returnCount").GetInt32().Should().Be(1);
+    }
+
+    [Fact]
     public async Task DirectCreateAndDelete_AreRetiredForLegalPackagePermits()
     {
         await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SUPER_ADMIN"));

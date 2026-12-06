@@ -55,6 +55,8 @@ export interface PermitChecklistItemResponse {
   isOverdue: boolean;
   isDueSoon: boolean;
   isExpiringSoon: boolean;
+  /** Times the authority sent the permit back: Bổ sung hồ sơ or Bị từ chối. */
+  returnCount: number;
   createdAt: string;
   updatedAt: string;
 }
@@ -195,4 +197,10 @@ export interface UpdatePermitChecklistItemRequest {
   clearExpiresAt?: boolean;
   note?: string | null;
   clearNote?: boolean;
+  /** Required with status NeedMoreDocs. */
+  agencyRequest?: string;
+  needsDrawingRevision?: boolean;
+  designDeadline?: string;
+  /** Empty sends the design task to the Thiết kế department head's queue. */
+  designerUserId?: number | null;
 }

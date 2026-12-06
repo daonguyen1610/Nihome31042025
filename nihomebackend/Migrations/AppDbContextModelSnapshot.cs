@@ -3683,6 +3683,9 @@ namespace nihomebackend.Migrations
                     b.Property<int>("AssigneeUserId")
                         .HasColumnType("int");
 
+                    b.Property<bool>("AwaitingAssignment")
+                        .HasColumnType("bit");
+
                     b.Property<DateTime?>("CompletedAt")
                         .HasColumnType("datetime2");
 
@@ -3735,6 +3738,9 @@ namespace nihomebackend.Migrations
                         .ValueGeneratedOnAddOrUpdate()
                         .HasColumnType("rowversion");
 
+                    b.Property<int?>("SourcePermitId")
+                        .HasColumnType("int");
+
                     b.Property<string>("Status")
                         .IsRequired()
                         .HasMaxLength(20)
@@ -3780,6 +3786,8 @@ namespace nihomebackend.Migrations
                     b.HasIndex("ParentTaskId");
 
                     b.HasIndex("ProjectScheduleNodeId");
+
+                    b.HasIndex("SourcePermitId");
 
                     b.HasIndex("VerifiedByUserId");
 
@@ -15108,6 +15116,11 @@ namespace nihomebackend.Migrations
                         .HasForeignKey("ProjectScheduleNodeId")
                         .OnDelete(DeleteBehavior.Restrict);
 
+                    b.HasOne("NihomeBackend.Models.PermitChecklistItem", "SourcePermit")
+                        .WithMany()
+                        .HasForeignKey("SourcePermitId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
                     b.HasOne("NihomeBackend.Models.ApplicationUser", "VerifiedByUser")
                         .WithMany()
                         .HasForeignKey("VerifiedByUserId")
@@ -15130,6 +15143,8 @@ namespace nihomebackend.Migrations
                     b.Navigation("ParentTask");
 
                     b.Navigation("ProjectScheduleNode");
+
+                    b.Navigation("SourcePermit");
 
                     b.Navigation("VerifiedByUser");
 

@@ -28,7 +28,8 @@ public class PermitsController(
     AppDbContext db,
     IPermissionService permissions,
     IBusinessDocumentStorageService documentStorage,
-    IAuditLogger audit) : ControllerBase
+    IAuditLogger audit,
+    IPermitDesignTaskService designTasks) : ControllerBase
 {
     [HttpGet]
     [RequirePermission("permit.checklists", "view")]
@@ -61,6 +62,16 @@ public class PermitsController(
         var userId = GetUserId();
         if (!userId.HasValue || !await CanAccessResourceAsync(userId.Value, id, ct)) return NotFound();
         return Ok(await svc.HistoryAsync(id, ct));
+    }
+
+    /// <summary>Designers in the project team, for the design task of an authority request.</summary>
+    [HttpGet("{id:int}/design-team")]
+    [RequirePermission("permit.checklists", "view")]
+    public async Task<IActionResult> DesignTeam(int id, CancellationToken ct)
+    {
+        var userId = GetUserId();
+        if (!userId.HasValue || !await CanAccessResourceAsync(userId.Value, id, ct)) return NotFound();
+        return Ok(await designTasks.DesignTeamAsync(id, ct));
     }
 
     [HttpGet("{id:int}/documents/{fileName}/content")]

@@ -31,6 +31,8 @@ public sealed record KpiRecord(string Type, int Id, string Code, string Name, de
 {
     /// <summary>Set when this record cannot be scored; excluding it clears the error.</summary>
     public string? ErrorCode { get; init; }
+    /// <summary>Permits: how many times the authority sent the permit back.</summary>
+    public int? ReturnCount { get; init; }
 }
 
 /// <param name="Records">Records that count in the month.</param>
@@ -479,7 +481,10 @@ public static class KpiMetrics
     /// <summary>Permits issued in the month without ever being returned for more documents or rejected.</summary>
     private static async Task<KpiSource> PermitsFirstSubmissionAsync(KpiMetricContext x) => new(await IssuedPermits(x)
         .Select(item => new KpiRecord(nameof(PermitChecklistItem), item.Id, item.PermitTypeCode, item.OperationalProject.Name,
-            item.History.Any(entry => entry.ToStatus == PermitStatus.NeedMoreDocs || entry.ToStatus == PermitStatus.Rejected) ? 0m : 1m, 1m))
+            item.History.Any(entry => entry.FromStatus != entry.ToStatus && (entry.ToStatus == PermitStatus.NeedMoreDocs || entry.ToStatus == PermitStatus.Rejected)) ? 0m : 1m, 1m)
+        {
+            ReturnCount = item.History.Count(entry => entry.FromStatus != entry.ToStatus && (entry.ToStatus == PermitStatus.NeedMoreDocs || entry.ToStatus == PermitStatus.Rejected)),
+        })
         .ToListAsync(x.Ct));
 
     /// <summary>Permits issued in the month whose original is stored on Drive.</summary>

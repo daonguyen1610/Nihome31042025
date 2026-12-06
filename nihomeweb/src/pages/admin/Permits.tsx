@@ -325,6 +325,11 @@ interface PermitForm {
   issuedAt: string;
   expiresAt: string;
   note: string;
+  /** Only when the status moves to Bổ sung hồ sơ (QT-04 bước 4). */
+  agencyRequest: string;
+  needsRevision: "" | "yes" | "no";
+  designDeadline: string;
+  designerUserId: number | null;
 }
 
 const emptyForm = (): PermitForm => ({
@@ -338,6 +343,10 @@ const emptyForm = (): PermitForm => ({
   issuedAt: "",
   expiresAt: "",
   note: "",
+  agencyRequest: "",
+  needsRevision: "",
+  designDeadline: "",
+  designerUserId: null,
 });
 
 const formFrom = (row: PermitChecklistItemResponse): PermitForm => ({
@@ -351,6 +360,10 @@ const formFrom = (row: PermitChecklistItemResponse): PermitForm => ({
   issuedAt: toDateInputValue(row.issuedAt),
   expiresAt: toDateInputValue(row.expiresAt),
   note: row.note ?? "",
+  agencyRequest: "",
+  needsRevision: "",
+  designDeadline: "",
+  designerUserId: null,
 });
 
 // -------------------------------- page ---------------------------------
@@ -546,6 +559,18 @@ const AdminPermits = () => {
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
+  const [designTeam, setDesignTeam] = useState<{ userId: number; name: string }[]>([]);
+  /** The authority sends the permit back: Pháp lý records the request and, for drawings, a design task. */
+  const returning =
+    dialogMode === "edit" && editing?.status !== "NeedMoreDocs" && form?.status === "NeedMoreDocs";
+
+  useEffect(() => {
+    if (!returning || !editing) return;
+    void adminApi
+      .getPermitDesignTeam(editing.id)
+      .then(({ data }) => setDesignTeam(data))
+      .catch(() => setDesignTeam([]));
+  }, [returning, editing]);
 
   useEffect(() => {
     const permitId = Number(searchParams.get("permitId"));
@@ -735,6 +760,26 @@ const AdminPermits = () => {
       // Compute an explicit patch payload — Clear* flags are used only when
       // the field was previously set and the operator wiped it clean.
       const payload: UpdatePermitChecklistItemRequest = { status: form.status };
+      if (returning) {
+        if (!form.agencyRequest.trim()) {
+          setFormError(t("permits.return.requestRequired"));
+          return;
+        }
+        if (!form.needsRevision) {
+          setFormError(t("permits.return.revisionRequired"));
+          return;
+        }
+        if (form.needsRevision === "yes" && !form.designDeadline) {
+          setFormError(t("permits.return.deadlineRequired"));
+          return;
+        }
+        payload.agencyRequest = form.agencyRequest.trim();
+        payload.needsDrawingRevision = form.needsRevision === "yes";
+        if (form.needsRevision === "yes") {
+          payload.designDeadline = toUtcMidnight(form.designDeadline);
+          payload.designerUserId = form.designerUserId;
+        }
+      }
       const nextAgency = form.issuingAgency.trim();
       if (nextAgency !== (editing.issuingAgency ?? "")) {
         if (nextAgency.length === 0) payload.clearIssuingAgency = true;
@@ -1116,6 +1161,11 @@ const AdminPermits = () => {
                       <div className="flex flex-col items-end gap-1">
                         <PermitStatusBadge status={r.status} />
                         <RiskPills row={r} t={t} />
+                        {r.returnCount > 0 ? (
+                          <p className="text-xs text-muted-foreground">
+                            {t("permits.returnCount", { count: r.returnCount })}
+                          </p>
+                        ) : null}
                       </div>
                     </header>
                     {next.text ? (
@@ -1265,6 +1315,11 @@ const AdminPermits = () => {
                           <div className="flex max-w-52 flex-col items-start gap-1">
                             <PermitStatusBadge status={r.status} />
                             <RiskPills row={r} t={t} />
+                            {r.returnCount > 0 ? (
+                              <p className="text-xs text-muted-foreground">
+                                {t("permits.returnCount", { count: r.returnCount })}
+                              </p>
+                            ) : null}
                             {next.text ? (
                               <p
                                 className={cn(
@@ -1442,6 +1497,81 @@ const AdminPermits = () => {
                   </SelectContent>
                 </Select>
               </FieldScope>
+              {returning ? (
+                <div className="space-y-3 rounded-md border p-3 md:col-span-2">
+                  <p className="text-sm text-muted-foreground">{t("permits.return.hint")}</p>
+                  <FieldScope>
+                    <Label>{t("permits.return.request")}</Label>
+                    <Textarea
+                      className="mt-1"
+                      rows={3}
+                      maxLength={3000}
+                      value={form.agencyRequest}
+                      onChange={(e) =>
+                        setForm((f) => (f ? { ...f, agencyRequest: e.target.value } : f))
+                      }
+                    />
+                  </FieldScope>
+                  <FieldScope>
+                    <Label>{t("permits.return.needsRevision")}</Label>
+                    <Select
+                      value={form.needsRevision}
+                      onValueChange={(v) =>
+                        setForm((f) =>
+                          f ? { ...f, needsRevision: v as PermitForm["needsRevision"] } : f,
+                        )
+                      }
+                    >
+                      <SelectTrigger className="mt-1 h-9">
+                        <SelectValue placeholder={t("permits.return.choose")} />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="yes">{t("permits.return.revisionYes")}</SelectItem>
+                        <SelectItem value="no">{t("permits.return.revisionNo")}</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </FieldScope>
+                  {form.needsRevision === "yes" ? (
+                    <>
+                      <FieldScope>
+                        <Label>{t("permits.return.deadline")}</Label>
+                        <Input
+                          type="date"
+                          className="mt-1"
+                          value={form.designDeadline}
+                          onChange={(e) =>
+                            setForm((f) => (f ? { ...f, designDeadline: e.target.value } : f))
+                          }
+                        />
+                      </FieldScope>
+                      <FieldScope>
+                        <Label>{t("permits.return.designer")}</Label>
+                        <SearchableSelect
+                          ariaLabel={t("permits.return.designer")}
+                          className="mt-1"
+                          value={form.designerUserId != null ? String(form.designerUserId) : ""}
+                          onChange={(v) =>
+                            setForm((f) => (f ? { ...f, designerUserId: v ? Number(v) : null } : f))
+                          }
+                          options={[
+                            { value: "", label: t("permits.return.designerQueue") },
+                            ...designTeam.map((person) => ({
+                              value: String(person.userId),
+                              label: person.name,
+                            })),
+                          ]}
+                          placeholder={t("permits.return.designerQueue")}
+                        />
+                        {designTeam.length === 0 ? (
+                          <p className="mt-1 text-xs text-muted-foreground">
+                            {t("permits.return.noDesigner")}
+                          </p>
+                        ) : null}
+                      </FieldScope>
+                    </>
+                  ) : null}
+                </div>
+              ) : null}
               <FieldScope>
                 <Label>{t("permits.field.agency")}</Label>
                 <Input
@@ -1614,6 +1744,10 @@ const AdminPermits = () => {
               <DetailValue label={t("permits.field.agency")} value={viewing.issuingAgency} />
               <DetailValue label={t("permits.field.owner")} value={viewing.ownerName} />
               <DetailValue label={t("permits.field.approver")} value={viewing.approverName} />
+              <DetailValue
+                label={t("permits.field.returnCount")}
+                value={String(viewing.returnCount)}
+              />
               <DetailValue
                 label={t("permits.field.progress")}
                 value={`${viewing.progressPercent}% · ${viewing.workTaskStatus ?? "—"}`}

@@ -157,6 +157,11 @@ public class DepartmentWorkTask : IConcurrencyTracked
     public KpiDefinition? KpiDefinition { get; set; }
     public Guid? ProjectScheduleNodeId { get; set; }
     public ProjectScheduleNode? ProjectScheduleNode { get; set; }
+    /// <summary>The permit whose authority request this design task answers (QT-04 bước 4).</summary>
+    public int? SourcePermitId { get; set; }
+    public PermitChecklistItem? SourcePermit { get; set; }
+    /// <summary>True while the design department head still has to name a designer.</summary>
+    public bool AwaitingAssignment { get; set; }
     public WorkTaskStatus Status { get; set; } = WorkTaskStatus.Planned;
     public int ProgressPercent { get; set; }
     /// <summary>Marked by whoever assigns the task; listed under "Ưu tiên" in My work.</summary>
