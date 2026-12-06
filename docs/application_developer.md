@@ -741,6 +741,27 @@ Các module bên dưới chỉ ghi phần khác biệt; mặc định áp dụng
 
 ### 6.3 Email ứng dụng
 
+**Hàng đợi email duyệt chung (issue #571, `Target` trong `specs/002-crm-sales` FR-036 đến FR-043; hiện chỉ `ContractReview`).**
+Luồng gọi `ApprovalEmailService.EnqueueRequestAsync` hoặc `EnqueueResultAsync` ngay trước
+`SaveChanges` của bước duyệt; hai hàm chỉ `Add` vào context nên bước duyệt và email lưu cùng một lần.
+Mã mẫu bằng mã thông báo (`contract.review-requested|approved|rejected`) và khai báo trong
+`ApprovalEmailCatalog` (biến, dữ liệu mẫu, nguồn, mặc định tiếng Việt). Bảng `approval_email_templates`
+giữ công tắc `Enabled` và `SubjectVi`/`BodyVi` (`RowVersion` chống ghi đè); `approval_emails` là hàng đợi
+(`Pending`, `Sending`, `Sent`, `NeedsAction`), tham chiếu hồ sơ bằng `RefEntityType` và `RefEntityId`, không có khóa ngoại.
+`ApprovalEmailRecipients` chọn người nhận: người duyệt và mọi người được ủy quyền còn hiệu lực (không phải tác giả hồ sơ),
+CC người gửi; email kết quả gửi người gửi, CC người quyết định và người đã bấm duyệt thay.
+`ApprovalEmailWorker` quét mỗi 15 giây (50 dòng): nhận dòng như hàng đợi báo giá (giao dịch Serializable, nạp lại), kiểm lại người nhận
+và ủy quyền trước khi gửi, thử lại sau 1, 5, 15, 60 phút (tối đa 5 lần) rồi `NeedsAction` kèm thông báo cho quản trị viên.
+`Sending` quá 10 phút thành `NeedsAction` với `EMAIL_OUTCOME_UNKNOWN`; lỗi sau khi máy chủ mail đã nhận thư có thể gửi hai lần vì
+`EmailService` không phân biệt. Mã lỗi: `RECIPIENT_EMAIL_MISSING`, `EMAIL_RECIPIENT_CHANGED`, `EMAIL_ADDRESS_INVALID`,
+`EMAIL_OUTCOME_UNKNOWN`, `EMAIL_SEND_FAILED`. Người duyệt thiếu email bị chặn lúc gửi duyệt và lúc chuyển bước
+(`400 APPROVAL_EMAIL_MISSING`, kèm `people`); lỗi email không bao giờ chặn quyết định duyệt nào khác.
+API (`system.settings` view/manage): `GET|PUT /api/approval-emails/templates[/{code}]`, `POST .../templates/{code}/preview`,
+`GET /api/approval-emails`, `GET /api/approval-emails/{id}` (manage), `POST /api/approval-emails/{id}/resend` (manage; `409 APPROVAL_EMAIL_NOT_RESENDABLE`).
+`PUT /api/notifications/templates/{code}` từ chối kênh `Email` hoặc `Both` cho mã thuộc danh mục này (`APPROVAL_EMAIL_CHANNEL_MANAGED`).
+Xóa cứng hợp đồng liệt kê nhóm `contract.approvalEmails` (xóa) và `contract.approvalEmailsPending` (chặn khi còn `Pending` hoặc `Sending`);
+mỗi luồng thêm sau phải thêm nhóm tương ứng cho hồ sơ gốc của nó. Chưa làm: ngôn ngữ theo người nhận (chỉ gửi tiếng Việt), email nhắc quá hạn, bốn dịch vụ email cũ chưa gộp.
+
 Mọi email ứng dụng mới hoặc thay đổi phải có template sửa được tại
 `/admin/email-templates`, hợp đồng biến rõ ràng, preview thật trước khi gửi,
 render và HTML-encode ở server, permission gửi và sửa template tách riêng.

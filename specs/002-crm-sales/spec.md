@@ -33,7 +33,7 @@
 | Xem xét hợp đồng bán ra trước khi ký (Pháp chế và Kế toán, TBP Kinh doanh, BGĐ) | Implemented | Quyết định 02/12/2026 |
 | Bước duyệt hợp đồng mua vào theo hạn mức (TBP Cung ứng, PM hoặc BGĐ) | Target | Việc N-06 |
 | Tiến độ tổng dự án: phiên bản, duyệt, nhập MS Project XML và Excel | Implemented | Mô tả ở `001-projects` |
-| Email cho mọi bước của mọi luồng duyệt: bền vững, có công tắc bật tắt từng mẫu, người ủy quyền, CC, chặn người không có email, nhắc quá hạn | Target | Issue #571. Xem FR-036 đến FR-043 và bảng 18 luồng trước Key Entities. Chia giai đoạn, mỗi giai đoạn một PR |
+| Email cho mọi bước của mọi luồng duyệt: bền vững, có công tắc bật tắt từng mẫu, người ủy quyền, CC, chặn người không có email, nhắc quá hạn | Partial | Issue #571. Giai đoạn 1 đã giao: hàng đợi chung, worker, công tắc, ủy quyền, CC, chặn người thiếu email, cùng luồng ContractReview. 17 luồng còn lại và nhắc quá hạn là Target (FR-043 giai đoạn 2 đến 5). Xem FR-036 đến FR-043 |
 | Mẫu checklist theo loại hợp đồng | Open decision | Xem `004-permits` FR-012, FR-013 |
 
 ## Sơ đồ luồng
@@ -153,6 +153,21 @@ stateDiagram-v2
 ```
 
 Khi đánh dấu Đã ký, Cơ hội sang Won, báo giá sang Khách đã duyệt và Khách hàng sang Signed, trong cùng lần lưu (FR-026). Cơ hội đã Thua giữ nguyên Thua. Hợp đồng còn có trạng thái Đã huỷ. Cạnh Đang thực hiện với Tạm dừng lấy từ danh sách trạng thái ở FR-015.
+
+Hàng đợi email duyệt (giai đoạn 1 của FR-043, dùng cho ContractReview). Email được ghi cùng giao dịch với bước duyệt.
+
+```mermaid
+stateDiagram-v2
+  [*] --> Pending: Bước duyệt lưu, email xếp hàng
+  Pending --> Sending: Worker nhận dòng
+  Sending --> Sent: Gửi thành công
+  Sending --> Pending: Lỗi: thử lại sau 1, 5, 15, 60 phút
+  Sending --> NeedsAction: Lỗi lần thứ 5, người nhận đổi, địa chỉ sai, hoặc kẹt quá 10 phút
+  NeedsAction --> Pending: ADMIN bấm Gửi lại
+  Sent --> [*]
+```
+
+Hàng đợi chỉ gửi tiếng Việt. Người nhận hết hoạt động hoặc đổi email, và ủy quyền bị thu hồi, được kiểm lại ngay trước khi gửi.
 
 Bước 1 của xem xét có hai người: Pháp chế duyệt trước, rồi Kế toán, cả hai phải duyệt. Hợp đồng mua vào ký được từ Bản nháp (FR-024 là Target).
 
@@ -383,13 +398,13 @@ Kinh doanh ghi khảo sát gắn Cơ hội và Dự án, kèm ảnh, video, đi�
 
 Chỉ IfcRelease có nhắc quá hạn duyệt trong ứng dụng (`design-ifc.approval-overdue`, mỗi 15 phút). Nhắc của công việc (`work-task.overdue`) gửi cho người thực hiện, không phải nhắc duyệt.
 
-- **FR-036** (Target): Mỗi bước của mọi luồng duyệt có người duyệt (18 nguồn trong bảng trên, không loại luồng nào, kể cả TaskConfirmation) MUST gửi email khi: (a) việc chuyển tới người xử lý, kể cả bước kế tiếp và khi gói được gửi lại sau khi bị trả lại; (b) có kết quả duyệt, trả lại, từ chối, rút hoặc hủy, gửi người gửi; (c) bước quá hạn, với luồng đã có nhắc quá hạn trong ứng dụng (hiện là IfcRelease). Hệ thống MUST NOT thêm hạn duyệt cho luồng chưa có.
-- **FR-037** (Target): Người nhận MUST theo mô hình thư thông thường. Email yêu cầu duyệt gửi cho người xử lý, CC người gửi và danh sách CC của luồng (nhóm dự án với báo giá, CC của đầu việc thiết kế). Email kết quả gửi người gửi, CC người quyết định và danh sách CC của luồng. Khi người được ủy quyền bấm duyệt thay, CC cả người ủy quyền (người duyệt gốc) và người đã bấm (quyết định 06/12/2026). Luồng mà người duyệt là mọi người có một quyền (ContractAppendix, VariationOrderCheck, BoqRevision, MaterialRequest, VariationOrder) MUST gửi cho đúng tập người đang thấy phiếu ở Chờ tôi duyệt.
-- **FR-038** (Target): Người được ủy quyền duyệt (`ApprovalDelegation` còn hiệu lực) MUST nhận email yêu cầu duyệt cùng lúc với người duyệt gốc; người duyệt gốc MUST vẫn nhận. Ủy quyền hết hạn hoặc bị thu hồi MUST NOT còn nhận. DesignReview không ủy quyền được nên không có người ủy quyền.
-- **FR-039** (Target): Email MUST mặc định bật. Mỗi loại email (luồng và sự kiện) MUST có công tắc bật tắt do ADMIN đặt ở `/admin/email-templates`; tắt thì hệ thống không xếp email vào hàng đợi, thông báo trong ứng dụng vẫn gửi, và thay đổi có hiệu lực không cần cập nhật mã. Server MUST kiểm quyền sửa công tắc.
-- **FR-040** (Target): Email MUST bền vững: ghi vào hàng đợi chung trong cùng giao dịch với bước duyệt, gửi lại tự động khi lỗi với giãn cách tăng dần, sau số lần tối đa chuyển trạng thái Cần xử lý và báo người có quyền, và có màn xem trạng thái, lỗi, gửi lại như luồng báo giá. Hệ thống MUST dùng một cơ chế chung (không thêm bản sao thứ năm của `QuoteApprovalEmailWorker`); bốn dịch vụ hiện có gộp về cơ chế chung ở giai đoạn sau.
-- **FR-041** (Target): Mỗi email MUST có tiêu đề và nội dung sửa được ở `/admin/email-templates`, danh sách biến, xem trước bằng dữ liệu mẫu ở `/admin/email-templates` và màn hàng đợi hiện đúng nội dung đã xếp hàng (chủ sản phẩm chọn cách này ngày 06/12/2026 thay cho bước xem trước khi gửi duyệt của báo giá), biến mã hóa HTML ở server, kiểm tra mẫu ở server, quyền sửa và quyền gửi, có đủ bốn ngôn ngữ và dựng theo ngôn ngữ người nhận (issue #560).
-- **FR-042** (Target): Người không có email hợp lệ MUST bị chặn ở bước chọn người duyệt và ở server khi gửi duyệt: danh sách chọn ghi rõ người thiếu email, server từ chối với mã lỗi ổn định nêu ai thiếu email và ai bổ sung được. Bước "mọi người đều duyệt" tự lấy mọi người có quyền: nếu một người thiếu email thì chặn gửi duyệt và nêu tên, không tự đổi chuỗi duyệt. Khi bước trước duyệt xong mà người duyệt kế tiếp thiếu email, server chặn việc duyệt bước trước với cùng mã lỗi và nêu tên người kế tiếp (quyết định 06/12/2026). Người nhận CC hoặc người gửi thiếu email MUST không chặn bước duyệt nhưng MUST hiện cảnh báo cho người có quyền.
+- **FR-036** (Partial): Mỗi bước của mọi luồng duyệt có người duyệt (18 nguồn trong bảng trên, không loại luồng nào, kể cả TaskConfirmation) MUST gửi email khi: (a) việc chuyển tới người xử lý, kể cả bước kế tiếp và khi gói được gửi lại sau khi bị trả lại; (b) có kết quả duyệt, trả lại, từ chối, rút hoặc hủy, gửi người gửi; (c) bước quá hạn, với luồng đã có nhắc quá hạn trong ứng dụng (hiện là IfcRelease). Hệ thống MUST NOT thêm hạn duyệt cho luồng chưa có. Giai đoạn 1: ContractReview làm được (a) và (b); 17 luồng còn lại và (c) là Target.
+- **FR-037** (Partial): Người nhận MUST theo mô hình thư thông thường. Email yêu cầu duyệt gửi cho người xử lý, CC người gửi và danh sách CC của luồng (nhóm dự án với báo giá, CC của đầu việc thiết kế). Email kết quả gửi người gửi, CC người quyết định và danh sách CC của luồng. Khi người được ủy quyền bấm duyệt thay, CC cả người ủy quyền (người duyệt gốc) và người đã bấm (quyết định 06/12/2026). Luồng mà người duyệt là mọi người có một quyền (ContractAppendix, VariationOrderCheck, BoqRevision, MaterialRequest, VariationOrder) MUST gửi cho đúng tập người đang thấy phiếu ở Chờ tôi duyệt. Giai đoạn 1: ContractReview làm được; CC danh sách riêng của luồng và nhóm 'mọi người đều duyệt' của các luồng khác là Target.
+- **FR-038** (Partial): Người được ủy quyền duyệt (`ApprovalDelegation` còn hiệu lực) MUST nhận email yêu cầu duyệt cùng lúc với người duyệt gốc; người duyệt gốc MUST vẫn nhận. Ủy quyền hết hạn hoặc bị thu hồi MUST NOT còn nhận. DesignReview không ủy quyền được nên không có người ủy quyền. Giai đoạn 1: ContractReview làm được.
+- **FR-039** (Partial): Email MUST mặc định bật. Mỗi loại email (luồng và sự kiện) MUST có công tắc bật tắt do ADMIN đặt ở `/admin/email-templates`; tắt thì hệ thống không xếp email vào hàng đợi, thông báo trong ứng dụng vẫn gửi, và thay đổi có hiệu lực không cần cập nhật mã. Server MUST kiểm quyền sửa công tắc. Giai đoạn 1: làm được cho ba email của ContractReview; công tắc thứ hai ở `NotificationTemplate.Channel` bị từ chối cho mã này.
+- **FR-040** (Partial): Email MUST bền vững: ghi vào hàng đợi chung trong cùng giao dịch với bước duyệt, gửi lại tự động khi lỗi với giãn cách tăng dần, sau số lần tối đa chuyển trạng thái Cần xử lý và báo người có quyền, và có màn xem trạng thái, lỗi, gửi lại như luồng báo giá. Hệ thống MUST dùng một cơ chế chung (không thêm bản sao thứ năm của `QuoteApprovalEmailWorker`); bốn dịch vụ hiện có gộp về cơ chế chung ở giai đoạn sau. Giai đoạn 1: làm được; màn hàng đợi và Gửi lại ở tab Email luồng duyệt. Bốn dịch vụ cũ chưa gộp (Target).
+- **FR-041** (Partial): Mỗi email MUST có tiêu đề và nội dung sửa được ở `/admin/email-templates`, danh sách biến, xem trước bằng dữ liệu mẫu ở `/admin/email-templates` và màn hàng đợi hiện đúng nội dung đã xếp hàng (chủ sản phẩm chọn cách này ngày 06/12/2026 thay cho bước xem trước khi gửi duyệt của báo giá), biến mã hóa HTML ở server, kiểm tra mẫu ở server, quyền sửa và quyền gửi, có đủ bốn ngôn ngữ và dựng theo ngôn ngữ người nhận (issue #560). Giai đoạn 1: sửa mẫu, biến, xem trước dữ liệu mẫu do server dựng, mã hóa và kiểm tra ở server, quyền làm được. Chỉ gửi tiếng Việt: bản en, zh, ja và dựng theo ngôn ngữ người nhận là Target (hệ thống chưa lưu ngôn ngữ người dùng, issue #560).
+- **FR-042** (Partial): Người không có email hợp lệ MUST bị chặn ở bước chọn người duyệt và ở server khi gửi duyệt: danh sách chọn ghi rõ người thiếu email, server từ chối với mã lỗi ổn định nêu ai thiếu email và ai bổ sung được. Bước "mọi người đều duyệt" tự lấy mọi người có quyền: nếu một người thiếu email thì chặn gửi duyệt và nêu tên, không tự đổi chuỗi duyệt. Khi bước trước duyệt xong mà người duyệt kế tiếp thiếu email, server chặn việc duyệt bước trước với cùng mã lỗi và nêu tên người kế tiếp (quyết định 06/12/2026). Người nhận CC hoặc người gửi thiếu email MUST không chặn bước duyệt nhưng MUST hiện cảnh báo cho người có quyền. Giai đoạn 1: ContractReview làm được cả ba chỗ chặn; các luồng khác là Target.
 - **FR-043** (Target): Giao hàng theo giai đoạn, mỗi giai đoạn một PR: (1) hạ tầng chung (hàng đợi, worker, công tắc, ủy quyền, CC, kiểm tra email) cùng một luồng mẫu; (2) nhóm CRM (ContractReview, OpportunityAssessment, ContractAppendix, TenderStage); (3) nhóm Cung ứng và Xây dựng (BoqRevision, MaterialRequest, VariationOrderCheck, VariationOrder, TaskConfirmation); (4) nhóm Thiết kế (DesignTask, DesignReview, IfcRelease và nhắc quá hạn); (5) gộp Quote, gói công việc, CmSchedule, ProjectSchedule về cơ chế chung. Mỗi PR cập nhật spec module của luồng, hướng dẫn người dùng mục 12.1 và hướng dẫn dev.
 
 ### Key Entities
