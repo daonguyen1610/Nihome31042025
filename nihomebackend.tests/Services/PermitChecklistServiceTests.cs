@@ -161,7 +161,7 @@ public class PermitChecklistServiceTests : IDisposable
         Assert.Equal(WorkPackageStatus.Active, task.WorkPackage.Status);
         Assert.Contains("mặt bằng thoát hiểm", task.Description);
         _notifications.Verify(x => x.NotifyFromTemplateAsync(designer, "work-task.assigned",
-            It.IsAny<IDictionary<string, string>>(), nameof(DepartmentWorkTask), task.Id, It.IsAny<string>(), It.IsAny<string?>()), Times.Once);
+            It.IsAny<IDictionary<string, string>>(), nameof(DepartmentWorkTask), task.Id, It.IsAny<string>(), It.IsAny<string>()), Times.Once);
     }
 
     [Fact]
