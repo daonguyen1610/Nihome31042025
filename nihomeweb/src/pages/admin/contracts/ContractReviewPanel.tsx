@@ -4,6 +4,7 @@ import { Check, Loader2, X } from "lucide-react";
 import { useI18n } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { personOption } from "@/lib/people";
+import { isValidEmail } from "@/lib/validation";
 import { useUiError } from "@/hooks/useUiError";
 import { useToast } from "@/hooks/use-toast";
 import { useConfirm } from "@/components/ui/confirmation";
@@ -39,6 +40,10 @@ const FLOW: ContractStatus[] = [
   "Settled",
   "Liquidated",
 ];
+
+/** The server sends an approval email to each person, so someone without a valid email cannot be chosen. */
+const hasEmail = (person: { email?: string | null }) =>
+  !!person.email?.trim() && isValidEmail(person.email);
 
 interface Props {
   contract: ContractResponse;
@@ -112,6 +117,18 @@ export function ContractReviewPanel({ contract, currentUserId, canSubmit, onChan
     }
   };
 
+  const noEmail = chain
+    ? chain.steps
+        .flatMap((step) => step.candidates)
+        .filter(
+          (person, index, all) =>
+            !hasEmail(person) && all.findIndex((other) => other.id === person.id) === index,
+        )
+    : [];
+  const everyoneMissingEmail =
+    chain?.steps.some(
+      (step) => step.everyoneApproves && step.candidates.some((c) => !hasEmail(c)),
+    ) ?? false;
   const nextText =
     contract.status === "Draft"
       ? t("contracts.review.next.draft")
@@ -311,7 +328,9 @@ export function ContractReviewPanel({ contract, currentUserId, canSubmit, onChan
                           )
                         }
                         placeholder={t("contracts.review.selectApprover")}
-                        options={step.candidates.map((person) => personOption(person, t))}
+                        options={step.candidates
+                          .filter(hasEmail)
+                          .map((person) => personOption(person, t))}
                       />
                     )}
                     {step.candidates.length === 0 && (
@@ -322,6 +341,16 @@ export function ContractReviewPanel({ contract, currentUserId, canSubmit, onChan
                   </div>
                 );
               })}
+              {noEmail.length > 0 && (
+                <p role="alert" className="text-sm text-destructive">
+                  {t(
+                    everyoneMissingEmail
+                      ? "contracts.review.noEmailBlocked"
+                      : "contracts.review.noEmailHidden",
+                    { names: noEmail.map((person) => person.name).join(", ") },
+                  )}
+                </p>
+              )}
               {error && (
                 <p role="alert" className="text-sm text-destructive">
                   {error}
@@ -334,7 +363,7 @@ export function ContractReviewPanel({ contract, currentUserId, canSubmit, onChan
               {t("common.cancel")}
             </Button>
             <Button
-              disabled={busy}
+              disabled={busy || everyoneMissingEmail}
               onClick={() =>
                 void run(
                   () =>

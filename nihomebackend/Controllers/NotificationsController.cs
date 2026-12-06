@@ -87,6 +87,13 @@ public class NotificationsController(INotificationService svc) : ControllerBase
         string code,
         [FromBody] UpdateNotificationTemplateRequest req)
     {
+        // The approval email switch is the only authority for these codes; a second email route would send twice.
+        if (ApprovalEmailCatalog.IsManaged(code) && req.Channel != NotificationChannel.InApp)
+            return BadRequest(new
+            {
+                code = "APPROVAL_EMAIL_CHANNEL_MANAGED",
+                message = "Email của thông báo này được bật hoặc tắt ở Mẫu email, mục Email duyệt. Ở đây chỉ chọn Trong ứng dụng.",
+            });
         var updated = await svc.UpdateTemplateAsync(code, req.Channel, req.IsActive);
         return updated == null ? NotFound() : Ok(MapTemplate(updated));
     }

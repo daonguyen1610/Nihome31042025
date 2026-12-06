@@ -109,6 +109,7 @@ public static class TestDataSeeder
         // Seed notification templates so NotifyFromTemplateAsync has
         // something to resolve.
         NotificationTemplateSeeder.Seed(db);
+        DbSeeder.SeedApprovalEmailTemplates(db);
 
         // The KPI catalogue (settings, positions, indicators, criteria) exists in every environment.
         KpiCatalogSeeder.Seed(db);

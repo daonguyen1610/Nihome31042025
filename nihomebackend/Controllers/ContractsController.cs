@@ -510,7 +510,7 @@ public class ContractsController(
     public Task<ActionResult<ContractResponse>> ApproveReview(int id, [FromBody] ContractReviewDecisionRequest req,
         CancellationToken ct) =>
         ReviewActionAsync(id, req, "approve", userId => delegations.DecideAsync(userId, PendingApprovalSources.ContractReview, id,
-            ApprovalDelegationActions.Approve, actor => review.ApproveAsync(id, req, actor, ct), ct));
+            ApprovalDelegationActions.Approve, actor => review.ApproveAsync(id, req, actor, ct, userId), ct));
 
     [HttpPost("{id:int}/review/reject")]
     [RequirePermission("crm.contracts", "view")]
@@ -519,7 +519,7 @@ public class ContractsController(
     public Task<ActionResult<ContractResponse>> RejectReview(int id, [FromBody] ContractReviewDecisionRequest req,
         CancellationToken ct) =>
         ReviewActionAsync(id, req, "reject", userId => delegations.DecideAsync(userId, PendingApprovalSources.ContractReview, id,
-            ApprovalDelegationActions.Reject, actor => review.RejectAsync(id, req, actor, ct), ct));
+            ApprovalDelegationActions.Reject, actor => review.RejectAsync(id, req, actor, ct, userId), ct));
 
     private async Task<ActionResult<ContractResponse>> ReviewActionAsync(int id, IConcurrencyRequest req,
         string action, Func<int, Task<ContractResponse?>> run)
@@ -542,6 +542,15 @@ public class ContractsController(
             });
             CrmConcurrency.SetResponseEntityTag(Response, updated.RowVersion);
             return Ok(updated);
+        }
+        catch (ApprovalEmailMissingException ex)
+        {
+            return BadRequest(new
+            {
+                code = ex.Code,
+                message = ex.Message,
+                people = ex.People.Select(p => new { userId = p.UserId, name = p.Name }),
+            });
         }
         catch (ContractValidationException ex)
         {

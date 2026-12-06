@@ -4,6 +4,8 @@ using NihomeBackend.Models.DTOs.Responses;
 
 namespace NihomeBackend.Services;
 
+/// <summary>A delegation in force today seen from the delegator: who may decide in their place.</summary>
+public sealed record ActiveDelegateOf(int Id, int DelegateUserId, string? Sources);
 /// <summary>A delegation in force today, as the decide, list and access paths need it.</summary>
 public sealed record ActiveApprovalDelegation(int Id, int DelegatorUserId, string DelegatorName, string? Sources)
 {
@@ -87,6 +89,17 @@ public static class ApprovalDelegationRules
             .OrderBy(item => item.Id)
             .Select(item => new ActiveApprovalDelegation(item.Id, item.DelegatorUserId,
                 item.DelegatorUser.FullName ?? item.DelegatorUser.Email, item.Sources))
+            .ToListAsync(ct);
+
+    /// <summary>The delegates who may decide <paramref name="delegatorUserId"/>'s approvals today: not revoked, dates in range, both people active.</summary>
+    public static async Task<List<ActiveDelegateOf>> ActiveForDelegatorAsync(
+        AppDbContext db, int delegatorUserId, DateOnly today, CancellationToken ct) =>
+        await db.ApprovalDelegations.AsNoTracking()
+            .Where(item => item.DelegatorUserId == delegatorUserId && item.RevokedAt == null
+                && item.StartDate <= today && item.EndDate >= today
+                && item.DelegatorUser.IsActive && item.DelegateUser.IsActive)
+            .OrderBy(item => item.Id)
+            .Select(item => new ActiveDelegateOf(item.Id, item.DelegateUserId, item.Sources))
             .ToListAsync(ct);
 }
 
