@@ -5,7 +5,7 @@ import { collectLookupPages } from "@/lib/pagination";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { useEffect, useRef, useState, type MouseEvent } from "react";
 import { personOption } from "@/lib/people";
-import { MoveHorizontal, Search } from "lucide-react";
+import { ChevronRight, MoveHorizontal, Search } from "lucide-react";
 import { Link, useSearchParams } from "react-router-dom";
 import { ListPanel, PageHeader } from "@/components/admin/ListLayout";
 import { ProjectBar } from "@/components/admin/ProjectBar";
@@ -375,15 +375,15 @@ function RfqWorkspace({
           className="flex flex-wrap gap-2 text-sm text-muted-foreground"
         >
           <span>{project.customerName}</span>
-          <span>→</span>
+          <ChevronRight aria-hidden className="h-4 w-4 shrink-0 self-center" />
           <Link to={`/admin/operational-projects/${projectId}`}>
             {project.code} · {project.name}
           </Link>
-          <span>→</span>
+          <ChevronRight aria-hidden className="h-4 w-4 shrink-0 self-center" />
           <span className="break-all">{detail.header.code}</span>
           {detail.contractId && (
             <>
-              <span>→</span>
+              <ChevronRight aria-hidden className="h-4 w-4 shrink-0 self-center" />
               <Link to={`/admin/contracts/${detail.contractId}`}>{detail.contractNumber}</Link>
             </>
           )}
