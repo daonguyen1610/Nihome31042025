@@ -34,6 +34,15 @@ public class ApprovalEmailRecipientsTests
     }
 
     [Fact]
+    public void Request_SkipsADelegateWithoutAValidEmail()
+    {
+        var rows = ApprovalEmailRecipients.ForRequest(P(1), P(9), [(5, P(2, "")), (6, P(3, "not-an-address"))],
+            new HashSet<int> { 9 });
+
+        Assert.Equal([1], rows.Select(r => r.To.Id));
+    }
+
+    [Fact]
     public void Request_ListsASubmitterWithoutEmailAsSkippedCc()
     {
         var row = Assert.Single(ApprovalEmailRecipients.ForRequest(P(1), P(9, ""), [], new HashSet<int>()));
@@ -89,8 +98,11 @@ public class ApprovalEmailTemplatesTests
         var message = ApprovalEmailTemplates.Render(new("Lý do {{reason}}\n", "<p>{{reason}}</p>"), values);
 
         Assert.StartsWith("Lý do <b>", message.Subject);
+        Assert.Equal(200, message.Subject.Length);
         Assert.StartsWith("<p>&lt;b&gt;", message.Body);
-        Assert.Equal(ApprovalEmailTemplates.MaxValueLength, message.Subject.Length - "Lý do ".Length - 1);
+        var cut = "<b>" + new string('a', ApprovalEmailTemplates.MaxValueLength - 3);
+        Assert.Contains(System.Net.WebUtility.HtmlEncode(cut), message.Body);
+        Assert.DoesNotContain(new string('a', ApprovalEmailTemplates.MaxValueLength), message.Body);
     }
 }
 

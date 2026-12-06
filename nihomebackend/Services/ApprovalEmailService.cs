@@ -131,7 +131,19 @@ public sealed class ApprovalEmailService(AppDbContext db, IEmailService email, I
         foreach (var id in ids)
         {
             ct.ThrowIfCancellationRequested();
-            var message = await ClaimAsync(id, ct);
+            ApprovalEmail? message;
+            try
+            {
+                message = await MoveAsync(id, ApprovalEmail.Pending, ApprovalEmail.Sending, _ => true,
+                    m => m.AttemptedAt = DateTime.UtcNow, ct);
+            }
+            catch (Exception failure) when (failure is not OperationCanceledException)
+            {
+                // A lost race (for example a database deadlock) skips this row; the next tick tries it again.
+                logger.LogWarning("Approval email claim failed: operation=claim outcome=skipped emailId={EmailId} cause={Cause}", id, failure.GetType().Name);
+                db.ChangeTracker.Clear();
+                continue;
+            }
             if (message is null) continue;
             var error = await RecheckAsync(message, ct);
             if (error is null)
@@ -165,15 +177,20 @@ public sealed class ApprovalEmailService(AppDbContext db, IEmailService email, I
         }
     }
 
-    private async Task<ApprovalEmail?> ClaimAsync(long id, CancellationToken ct)
+    /// <summary>
+    /// Moves a row from one status to another in a serializable transaction, so with several app instances only one wins.
+    /// Returns null when the row is no longer in <paramref name="from"/> or fails <paramref name="stillApplies"/>.
+    /// </summary>
+    private async Task<ApprovalEmail?> MoveAsync(long id, string from, string to, Func<ApprovalEmail, bool> stillApplies,
+        Action<ApprovalEmail> change, CancellationToken ct)
     {
         await using var tx = db.Database.IsRelational()
             ? await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct) : null;
         var message = await db.ApprovalEmails.SingleAsync(e => e.Id == id, ct);
         await db.Entry(message).ReloadAsync(ct);
-        if (message.Status != ApprovalEmail.Pending) return null;
-        message.Status = ApprovalEmail.Sending;
-        message.AttemptedAt = DateTime.UtcNow;
+        if (message.Status != from || !stillApplies(message)) return null;
+        message.Status = to;
+        change(message);
         await db.SaveChangesAsync(ct);
         if (tx is not null) await tx.CommitAsync(ct);
         return message;
@@ -201,15 +218,15 @@ public sealed class ApprovalEmailService(AppDbContext db, IEmailService email, I
     private async Task SweepStuckAsync(CancellationToken ct)
     {
         var cutoff = DateTime.UtcNow - StuckAfter;
-        var stuck = await db.ApprovalEmails.Where(e => e.Status == ApprovalEmail.Sending && e.AttemptedAt < cutoff).ToListAsync(ct);
-        foreach (var message in stuck)
+        var ids = await db.ApprovalEmails.AsNoTracking()
+            .Where(e => e.Status == ApprovalEmail.Sending && e.AttemptedAt < cutoff).Select(e => e.Id).ToListAsync(ct);
+        foreach (var id in ids)
         {
-            message.Status = ApprovalEmail.NeedsAction;
-            message.LastErrorCode = ErrUnknown;
+            // Only the instance that wins the move tells the admins, so they get one notice per row.
+            var message = await MoveAsync(id, ApprovalEmail.Sending, ApprovalEmail.NeedsAction,
+                m => m.AttemptedAt < cutoff, m => m.LastErrorCode = ErrUnknown, ct);
+            if (message is not null) await NotifyAdminsAsync(message, ct);
         }
-        if (stuck.Count == 0) return;
-        await db.SaveChangesAsync(ct);
-        foreach (var message in stuck) await NotifyAdminsAsync(message, ct);
     }
 
     /// <summary>Puts a NeedsAction row back in the queue once its recipient has a valid email.</summary>

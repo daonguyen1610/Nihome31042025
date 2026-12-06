@@ -13,7 +13,7 @@ public static class ApprovalEmailRecipients
 
     /// <summary>
     /// A request goes to the approver and to each delegate. Only the approver's row copies the submitter, so CC people
-    /// get one copy. A delegate who authored the record never decides it, so they get no mail.
+    /// get one copy. A delegate who authored the record never decides it, and one without a valid email cannot be reached; neither gets a row.
     /// </summary>
     public static List<ApprovalEmailRecipient> ForRequest(ApprovalEmailPerson approver, ApprovalEmailPerson submitter,
         IEnumerable<(int DelegationId, ApprovalEmailPerson Delegate)> delegates, IReadOnlySet<int> authorIds)
@@ -21,7 +21,7 @@ public static class ApprovalEmailRecipients
         var (cc, skipped) = Split([submitter]);
         var rows = new List<ApprovalEmailRecipient> { new(approver, null, cc, skipped) };
         rows.AddRange(delegates
-            .Where(d => d.Delegate.IsActive && d.Delegate.Id != approver.Id && !authorIds.Contains(d.Delegate.Id))
+            .Where(d => d.Delegate.IsActive && HasEmail(d.Delegate.Email) && d.Delegate.Id != approver.Id && !authorIds.Contains(d.Delegate.Id))
             .DistinctBy(d => d.Delegate.Id)
             .Select(d => new ApprovalEmailRecipient(d.Delegate, d.DelegationId, [], [])));
         return rows;

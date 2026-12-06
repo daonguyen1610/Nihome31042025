@@ -254,7 +254,7 @@ public static class DbSeeder
     ];
 
     /// <summary>Inserts the default email of each approval event once; ADMIN edits are never overwritten.</summary>
-    private static void SeedApprovalEmailTemplates(AppDbContext db)
+    public static void SeedApprovalEmailTemplates(AppDbContext db)
     {
         var existing = db.ApprovalEmailTemplates.Select(t => t.Code).ToHashSet();
         foreach (var definition in ApprovalEmailCatalog.All.Where(d => !existing.Contains(d.Code)))

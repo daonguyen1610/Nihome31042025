@@ -56,8 +56,8 @@ public sealed class ApprovalEmailsController(AppDbContext db, ApprovalEmailServi
             body = ApprovalEmailTemplates.Validate(definition, request.Body, body: true);
         }
         catch (ArgumentException error) { return Invalid("body", error.Message); }
-        if (!string.IsNullOrEmpty(request.RowVersion))
-            db.Entry(template).Property(t => t.RowVersion).OriginalValue = Convert.FromBase64String(request.RowVersion);
+        if (!TryRowVersion(request.RowVersion, out var rowVersion)) return Stale();
+        db.Entry(template).Property(t => t.RowVersion).OriginalValue = rowVersion;
         template.Enabled = request.Enabled;
         template.SubjectVi = subject;
         template.BodyVi = body;
@@ -66,7 +66,7 @@ public sealed class ApprovalEmailsController(AppDbContext db, ApprovalEmailServi
         try { await db.SaveChangesAsync(ct); }
         catch (DbUpdateConcurrencyException)
         {
-            return Conflict(new { code = "APPROVAL_EMAIL_TEMPLATE_STALE", message = "Mẫu này vừa được người khác sửa. Tải lại trang rồi sửa tiếp." });
+            return Stale();
         }
         return Ok(Map(template, definition));
     }
@@ -147,6 +147,17 @@ public sealed class ApprovalEmailsController(AppDbContext db, ApprovalEmailServi
             return StatusCode(error.Status, new { code = error.Code, message = error.Message });
         }
     }
+
+    private static bool TryRowVersion(string? text, out byte[] value)
+    {
+        value = [];
+        if (string.IsNullOrEmpty(text)) return false;
+        try { value = Convert.FromBase64String(text); return true; }
+        catch (FormatException) { return false; }
+    }
+
+    private ConflictObjectResult Stale() =>
+        Conflict(new { code = "APPROVAL_EMAIL_TEMPLATE_STALE", message = "Mẫu này vừa được người khác sửa. Tải lại trang rồi sửa tiếp." });
 
     private int? GetUserId() =>
         int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier) ?? User.FindFirstValue("uid"), out var id) ? id : null;

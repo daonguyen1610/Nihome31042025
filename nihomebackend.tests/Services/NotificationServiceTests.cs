@@ -337,6 +337,23 @@ public class NotificationServiceTests : IDisposable
         Assert.Single(email.Sent);
     }
 
+    [Fact]
+    public async Task NotifyFromTemplateAsync_ApprovalEmailCode_NeverSendsEmailHere()
+    {
+        var email = new CapturingEmailService();
+        var sut = NotificationServiceTestFactory.Create(_db, email);
+        var user = await SeedUserAsync(UserRole.USER, email: "legal@nihome.test");
+        await SeedTemplateAsync("contract.review-requested", channel: NotificationChannel.Both);
+        SeedTranslation("notification.contract.review-requested.title", "vi", "Cần xem xét");
+        SeedTranslation("notification.contract.review-requested.body", "vi", "Chi tiết");
+        await _db.SaveChangesAsync();
+
+        await sut.NotifyFromTemplateAsync(user.Id, "contract.review-requested");
+
+        Assert.Single(_db.Notifications);
+        Assert.Empty(email.Sent);
+    }
+
     // -------- security: outbound email must be HTML-safe (Copilot review NIH-381) --------
 
     [Fact]

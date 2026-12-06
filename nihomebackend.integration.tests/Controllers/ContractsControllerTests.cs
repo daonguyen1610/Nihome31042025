@@ -2247,6 +2247,31 @@ public class ContractsControllerTests : IntegrationTestBase
             .GetProperty("action").GetString().Should().Be("Delete");
     }
 
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("not base64!")]
+    public async Task ApprovalEmailTemplate_Save_NeedsAValidRowVersion(string? rowVersion)
+    {
+        const string code = "contract.review-requested";
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SUPER_ADMIN"));
+        var template = (await ReadJsonAsync(await Client.GetAsync("/api/approval-emails/templates")))
+            .EnumerateArray().Single(t => t.GetProperty("code").GetString() == code);
+
+        var refused = await Client.PutAsJsonAsync($"/api/approval-emails/templates/{code}", new
+        {
+            enabled = false,
+            subject = template.GetProperty("subject").GetString(),
+            body = template.GetProperty("body").GetString(),
+            rowVersion,
+        });
+
+        refused.StatusCode.Should().Be(HttpStatusCode.Conflict);
+        (await ReadJsonAsync(refused)).GetProperty("code").GetString().Should().Be("APPROVAL_EMAIL_TEMPLATE_STALE");
+        (await WithDbAsync(db => db.ApprovalEmailTemplates.AsNoTracking().SingleAsync(t => t.Code == code)))
+            .Enabled.Should().BeTrue();
+    }
+
     [Fact]
     public async Task NotificationTemplate_OfAnApprovalEmail_CannotBeRoutedToEmail()
     {

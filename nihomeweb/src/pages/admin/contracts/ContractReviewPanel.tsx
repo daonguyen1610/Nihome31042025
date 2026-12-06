@@ -118,7 +118,7 @@ export function ContractReviewPanel({ contract, currentUserId, canSubmit, onChan
   };
 
   const noEmail = chain
-    ? [...chain.reviewers, ...chain.steps.flatMap((step) => step.candidates)].filter(
+    ? chain.steps.flatMap((step) => step.candidates).filter(
         (person, index, all) =>
           !hasEmail(person) && all.findIndex((other) => other.id === person.id) === index,
       )
@@ -271,7 +271,7 @@ export function ContractReviewPanel({ contract, currentUserId, canSubmit, onChan
                   onChange={(value) => setReviewers((prev) => [...prev, Number(value)])}
                   placeholder={t("contracts.review.tagPlaceholder")}
                   options={chain.reviewers
-                    .filter((person) => hasEmail(person) && !reviewers.includes(person.id))
+                    .filter((person) => !reviewers.includes(person.id))
                     .map((person) => personOption(person, t))}
                 />
                 {reviewers.length > 0 && (
