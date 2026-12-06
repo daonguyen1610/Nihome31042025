@@ -57,6 +57,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { PageHeader } from "@/components/admin/ListLayout";
 import { Badge } from "@/components/ui/badge";
 
 type StatusFilter = "all" | "active" | "inactive";
@@ -244,24 +245,29 @@ export default function AsBuiltDocumentCategoriesPage() {
   return (
     <AdminLayout>
       <div className="space-y-5">
-        <header className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-          <div className="space-y-1">
-            <h1 className="text-2xl font-semibold tracking-tight">{t("asbuiltCat.title")}</h1>
-            <p className="max-w-2xl text-sm text-muted-foreground">{t("asbuiltCat.subtitle")}</p>
-          </div>
-          <div className="flex shrink-0 items-center gap-2">
-            <Button variant="outline" size="sm" onClick={() => void loadData()} disabled={loading}>
-              <RefreshCcw className={`mr-2 h-4 w-4 ${loading ? "animate-spin" : ""}`} />
-              {t("common.refresh")}
-            </Button>
-            {canManage && (
-              <Button size="sm" onClick={openCreate}>
-                <Plus className="mr-2 h-4 w-4" />
-                {t("asbuiltCat.action.new")}
+        <PageHeader
+          title={t("asbuiltCat.title")}
+          description={t("asbuiltCat.subtitle")}
+          actions={
+            <>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => void loadData()}
+                disabled={loading}
+              >
+                <RefreshCcw className={`mr-2 h-4 w-4 ${loading ? "animate-spin" : ""}`} />
+                {t("common.refresh")}
               </Button>
-            )}
-          </div>
-        </header>
+              {canManage && (
+                <Button size="sm" onClick={openCreate}>
+                  <Plus className="mr-2 h-4 w-4" />
+                  {t("asbuiltCat.action.new")}
+                </Button>
+              )}
+            </>
+          }
+        />
 
         <section
           className="grid grid-cols-2 gap-3 lg:grid-cols-4"

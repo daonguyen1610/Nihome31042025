@@ -37,6 +37,7 @@ import {
   type AboutSectionAdminResponse,
   type UpsertAboutSectionRequest,
 } from "@/services/adminApi";
+import { PageHeader } from "@/components/admin/ListLayout";
 
 type AboutForm = {
   id: number;
@@ -1754,17 +1755,7 @@ const AboutContent = () => {
   return (
     <AdminLayout>
       <div className="admin-about-page space-y-6">
-        <div className="rounded-lg border bg-card about-hero p-6 lg:p-8">
-          <p className="text-xs font-semibold mb-2" style={{ color: "hsl(var(--primary))" }}>
-            {t("nav.about")}
-          </p>
-          <h1 className="text-2xl lg:text-3xl font-extrabold tracking-tight">
-            {t("aboutAdmin.title")}
-          </h1>
-          <p className="text-sm mt-2 max-w-3xl" style={{ color: "hsl(var(--muted-foreground))" }}>
-            {t("aboutAdmin.pageDesc")}
-          </p>
-        </div>
+        <PageHeader title={t("aboutAdmin.title")} description={t("aboutAdmin.pageDesc")} />
 
         <div className="about-tabs">
           {localizedTabs.map((tab) => (

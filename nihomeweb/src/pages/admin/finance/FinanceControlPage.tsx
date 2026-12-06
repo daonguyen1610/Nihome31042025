@@ -4,6 +4,7 @@ import { collectLookupPages } from "@/lib/pagination";
 import { FieldScope } from "@/components/ui/field-scope";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { personOption } from "@/lib/people";
+import { PageHeader } from "@/components/admin/ListLayout";
 import { SearchableSelect, type SearchableSelectOption } from "@/components/ui/searchable-select";
 import {
   Banknote,
@@ -493,22 +494,22 @@ const FinanceControlPage = () => {
   return (
     <AdminLayout>
       <div className="space-y-5">
-        <header className="flex items-start justify-between gap-3">
-          <div className="min-w-0">
-            <h1 className="text-2xl font-semibold">{t("finance.title")}</h1>
-            <p className="mt-1 text-sm text-muted-foreground">{t("finance.subtitle")}</p>
-          </div>
-          <Button
-            variant="outline"
-            size="icon"
-            title={t("finance.refresh")}
-            aria-label={t("finance.refresh")}
-            onClick={() => void loadFinance()}
-            disabled={busy}
-          >
-            <RefreshCw className={busy ? "h-4 w-4 animate-spin" : "h-4 w-4"} />
-          </Button>
-        </header>
+        <PageHeader
+          title={t("finance.title")}
+          description={t("finance.subtitle")}
+          actions={
+            <Button
+              variant="outline"
+              size="icon"
+              title={t("finance.refresh")}
+              aria-label={t("finance.refresh")}
+              onClick={() => void loadFinance()}
+              disabled={busy}
+            >
+              <RefreshCw className={busy ? "h-4 w-4 animate-spin" : "h-4 w-4"} />
+            </Button>
+          }
+        />
 
         {error ? (
           <PageError message={error} onRetry={() => void loadFinance()} />
