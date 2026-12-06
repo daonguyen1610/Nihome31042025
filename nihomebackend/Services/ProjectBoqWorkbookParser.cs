@@ -183,7 +183,9 @@ public static partial class ProjectBoqWorkbookParser
                 var brokenFormula = quantityCell.HasFormula && !quantityCell.CachedValue.IsText && !HasNumber(quantityCell);
                 if (!IsBareNumber(description) && brokenFormula) Number(sheet, quantityAddress, result);
                 else if (!IsBareNumber(description) && !HasNumber(quantityCell) && LooksLikeNumber(Text(quantityCell))) result.Add(new("number", profile.Name, quantityAddress));
-                else if (description.Length > 0 && !IsBareNumber(description) && !Filled(quantityCell) && !IsSubtotal(profile, normalized)) group = Truncate(description, MaxDescription);
+                else if (description.Length > 0 && !IsBareNumber(description) && !IsTotalLabel(normalized) &&
+                    (!Filled(quantityCell) || BoqHeaderDetector.IsQuantityTitle(Text(quantityCell))) && !IsSubtotal(profile, normalized))
+                    group = Truncate(description, MaxDescription);
                 continue;
             }
             // Section rows repeat the column labels, so text there is not a data error.
@@ -314,6 +316,7 @@ public static partial class ProjectBoqWorkbookParser
     private static bool IsItem(IXLWorksheet sheet, BoqTemplateSheet profile, int row, string stt, string unit) =>
         profile.ItemsByQuantity ? HasNumber(sheet.Cell($"{profile.QuantityColumn}{row}")) &&
                 !IsBareNumber(Description(sheet, profile, row)) &&
+                !(IsTotalLabel(Normalize(Description(sheet, profile, row))) && unit.Length == 0 && !HasPrice(sheet, profile, row)) &&
                 (profile.UnitColumn == BoqHeaderDetector.Absent && profile.UnitPriceColumn == BoqHeaderDetector.Absent ||
                  unit.Length > 0 || HasPrice(sheet, profile, row) || Filled(sheet.Cell($"{profile.AmountColumn}{row}")))
         : !profile.ItemsWithoutStt ? IsWholeNumber(stt)
@@ -374,6 +377,11 @@ public static partial class ProjectBoqWorkbookParser
     // "2", "1.250" or "0,5" as text: a column number or a figure kept as text, never a name.
     private static bool LooksLikeNumber(string text) => text.Any(char.IsDigit) && text.All(letter => char.IsDigit(letter) || letter is '.' or ',' or ' ' or '-');
     private static bool IsBareNumber(string text) => text.Length > 0 && LooksLikeNumber(text);
+
+    // "Tổng cộng", "Total", "Subtotal" and "Cộng A" close a section; a row that has a unit or a price is an item named so ("Total flooding").
+    private static bool IsTotalLabel(string normalized) =>
+        normalized.StartsWith("TỔNGCỘNG", StringComparison.Ordinal) || normalized.StartsWith("TOTAL", StringComparison.Ordinal) ||
+        normalized.StartsWith("SUBTOTAL", StringComparison.Ordinal) || normalized.StartsWith("CỘNG", StringComparison.Ordinal) && normalized.Length <= 8;
 
     private static bool HasNumber(IXLCell cell) => (cell.HasFormula ? cell.CachedValue : cell.Value).IsNumber;
 

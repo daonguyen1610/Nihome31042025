@@ -305,6 +305,44 @@ public sealed class ProjectBoqFlexibleWorkbookTests
     }
 
     [Fact]
+    public void Parse_OtherTemplate_ASectionTotalThenARepeatedTitleRow_GivesTheNextItemsTheNewHeading()
+    {
+        var result = ProjectBoqWorkbookParser.Parse(CustomerList(sheet =>
+        {
+            sheet.Row(5).InsertRowsAbove(3);
+            sheet.Cell("A5").Value = "CỘNG A";
+            sheet.Cell("E5").Value = 29_600_000;
+            sheet.Cell("A6").Value = "HỆ THỐNG CHỮA CHÁY";
+            sheet.Cell("C6").Value = "KL";
+            sheet.Cell("A7").Value = "Bình chữa cháy";
+            sheet.Cell("B7").Value = "bình";
+            sheet.Cell("C7").Value = 2;
+            sheet.Cell("D7").Value = 500_000;
+            sheet.Cell("E7").Value = 1_000_000;
+        }), ProjectBoqTemplateCatalog.Other);
+
+        Assert.Equal(3, result.Lines.Count);
+        Assert.Equal("HỆ THỐNG CHỮA CHÁY", result.Lines[2].GroupName);
+    }
+
+    [Fact]
+    public void Parse_OtherTemplate_ATotalRowWithASummedQuantity_IsNotAnItem_ButAnItemCalledTotalIs()
+    {
+        var total = ProjectBoqWorkbookParser.Parse(CustomerList(sheet => sheet.Cell("C5").Value = 51), ProjectBoqTemplateCatalog.Other);
+        Assert.Equal(2, total.Lines.Count);
+
+        var item = ProjectBoqWorkbookParser.Parse(CustomerList(sheet =>
+        {
+            sheet.Cell("A5").Value = "Total flooding system";
+            sheet.Cell("B5").Value = "bộ";
+            sheet.Cell("C5").Value = 1;
+            sheet.Cell("D5").Value = 5;
+            sheet.Cell("E5").Value = 5;
+        }), ProjectBoqTemplateCatalog.Other);
+        Assert.Equal(3, item.Lines.Count);
+    }
+
+    [Fact]
     public void Parse_AFileThatOnlyLooksLikeAWorkbook_IsRefusedAsAFile()
     {
         using var output = new MemoryStream();

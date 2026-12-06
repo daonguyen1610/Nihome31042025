@@ -32,6 +32,9 @@ public static partial class BoqHeaderDetector
         ("Stt", text => text is "no" or "tt" || text.Contains("stt", StringComparison.Ordinal)),
     ];
 
+    // A repeated title row inside a sheet ("KL", "Số lượng") is a heading, not a quantity.
+    public static bool IsQuantityTitle(string text) => Key(text) is { Length: > 0 } key && Roles.First(role => role.Role == "Quantity").Matches(key);
+
     // "Mã hiệu đơn giá" or "Mã công việc" is a code column, not the price or the name.
     private static bool IsCode(string text) => new[] { "mahieu", "macongviec", "mahang", "madinhmuc", "mavattu", "masocv" }.Any(prefix => text.StartsWith(prefix, StringComparison.Ordinal));
 
