@@ -1,0 +1,802 @@
+[
+  {
+    "key": "nav.materialSamples",
+    "category": "nav",
+    "vi": "Trình duyệt mẫu vật tư",
+    "en": "Material sample approval",
+    "zh": "材料样品报批",
+    "ja": "材料サンプル承認"
+  },
+  {
+    "key": "rbac.perm.construction.material-samples.view.label",
+    "category": "rbac",
+    "vi": "Xem trình duyệt mẫu vật tư",
+    "en": "View material sample approvals",
+    "zh": "查看材料样品报批",
+    "ja": "材料サンプル承認の閲覧"
+  },
+  {
+    "key": "rbac.perm.construction.material-samples.view.description",
+    "category": "rbac",
+    "vi": "Xem phiếu trình duyệt mẫu vật tư của dự án được phân công, lịch sử các lần trình và tệp đính kèm.",
+    "en": "View the material sample slips of the assigned projects, the history of submissions and the attached files.",
+    "zh": "查看所分配项目的材料样品报批单、历次报批记录和附件。",
+    "ja": "担当プロジェクトの材料サンプル承認票、提出履歴、添付ファイルを閲覧します。"
+  },
+  {
+    "key": "rbac.perm.construction.material-samples.manage.label",
+    "category": "rbac",
+    "vi": "Lập và ghi kết quả trình duyệt mẫu vật tư",
+    "en": "Prepare and record material sample approvals",
+    "zh": "编制并记录材料样品报批结果",
+    "ja": "材料サンプル承認の作成と結果記録"
+  },
+  {
+    "key": "rbac.perm.construction.material-samples.manage.description",
+    "category": "rbac",
+    "vi": "Lập phiếu, trình mẫu cho CĐT hoặc TVGS, ghi kết quả kèm tệp xác nhận và hủy phiếu nháp.",
+    "en": "Create slips, submit samples to the owner or consultant, record the result with the confirmation file, and cancel draft slips.",
+    "zh": "编制报批单，向业主或监理提交样品，记录结果并附确认文件，取消草稿报批单。",
+    "ja": "票の作成、施主または監理者へのサンプル提出、確認ファイル付きの結果記録、下書き票の取消を行います。"
+  },
+  {
+    "key": "notification.construction.materialSample.overdue.title",
+    "category": "notifications",
+    "vi": "Phiếu mẫu vật tư {{code}} đã quá hạn có ý kiến",
+    "en": "Material sample {{code}} is overdue for an answer",
+    "zh": "材料样品 {{code}} 已超过答复期限",
+    "ja": "材料サンプル {{code}} は回答期限を過ぎています"
+  },
+  {
+    "key": "notification.construction.materialSample.overdue.body",
+    "category": "notifications",
+    "vi": "Dự án {{projectCode}}: {{name}}. Cần có ý kiến của CĐT hoặc TVGS trước ngày {{needByDate}}. Hãy nhắc bên nhận hoặc cập nhật kết quả.",
+    "en": "Project {{projectCode}}: {{name}}. The owner or consultant was due to answer by {{needByDate}}. Remind them or record the result.",
+    "zh": "项目 {{projectCode}}：{{name}}。业主或监理应在 {{needByDate}} 前答复。请催办或记录结果。",
+    "ja": "プロジェクト {{projectCode}}：{{name}}。施主または監理者の回答期限は {{needByDate}} でした。催促するか結果を記録してください。"
+  },
+  {
+    "key": "deletionImpact.item.operations.materialSamples",
+    "category": "deletionImpact",
+    "vi": "Phiếu trình duyệt mẫu vật tư",
+    "en": "Material sample slips",
+    "zh": "材料样品报批单",
+    "ja": "材料サンプル承認票"
+  },
+  {
+    "key": "materialSamples.title",
+    "category": "materialSamples",
+    "vi": "Trình duyệt mẫu vật tư",
+    "en": "Material sample approval",
+    "zh": "材料样品报批",
+    "ja": "材料サンプル承認"
+  },
+  {
+    "key": "materialSamples.description",
+    "category": "materialSamples",
+    "vi": "Trình mẫu vật tư cho CĐT hoặc TVGS duyệt trước khi mua và thi công, rồi lưu kết quả có tệp xác nhận.",
+    "en": "Submit material samples to the owner or consultant before buying and building, and keep the result with its confirmation file.",
+    "zh": "在采购和施工前向业主或监理提交材料样品报批，并保存带确认文件的结果。",
+    "ja": "購入と施工の前に、施主または監理者へ材料サンプルを提出し、確認ファイル付きで結果を保管します。"
+  },
+  {
+    "key": "materialSamples.flow",
+    "category": "materialSamples",
+    "vi": "Lập phiếu, trình mẫu cho CĐT hoặc TVGS, ghi kết quả. Mẫu không đạt thì trình lại trên cùng phiếu.",
+    "en": "Create a slip, submit the sample to the owner or consultant, record the result. A failed sample is submitted again on the same slip.",
+    "zh": "编制报批单，向业主或监理提交样品，记录结果。不合格的样品在同一张单上重新提交。",
+    "ja": "票を作成し、施主または監理者にサンプルを提出して結果を記録します。不合格の場合は同じ票で再提出します。"
+  },
+  {
+    "key": "materialSamples.new",
+    "category": "materialSamples",
+    "vi": "Lập phiếu mẫu",
+    "en": "New sample slip",
+    "zh": "新建样品单",
+    "ja": "サンプル票を作成"
+  },
+  {
+    "key": "materialSamples.empty",
+    "category": "materialSamples",
+    "vi": "Dự án này chưa có phiếu mẫu vật tư.",
+    "en": "This project has no material sample slips yet.",
+    "zh": "该项目暂无材料样品报批单。",
+    "ja": "このプロジェクトには材料サンプル票がありません。"
+  },
+  {
+    "key": "materialSamples.emptyManage",
+    "category": "materialSamples",
+    "vi": "Dự án này chưa có phiếu mẫu vật tư. Chọn Lập phiếu mẫu để thêm vật tư cần duyệt.",
+    "en": "This project has no material sample slips yet. Choose New sample slip to add a material that needs approval.",
+    "zh": "该项目暂无材料样品报批单。点击新建样品单添加需报批的材料。",
+    "ja": "このプロジェクトには材料サンプル票がありません。サンプル票を作成して承認が必要な材料を追加してください。"
+  },
+  {
+    "key": "materialSamples.col.number",
+    "category": "materialSamples",
+    "vi": "Số phiếu",
+    "en": "Slip",
+    "zh": "单号",
+    "ja": "票番号"
+  },
+  {
+    "key": "materialSamples.col.material",
+    "category": "materialSamples",
+    "vi": "Vật tư",
+    "en": "Material",
+    "zh": "材料",
+    "ja": "材料"
+  },
+  {
+    "key": "materialSamples.col.brand",
+    "category": "materialSamples",
+    "vi": "Hãng và xuất xứ",
+    "en": "Brand and origin",
+    "zh": "品牌和产地",
+    "ja": "メーカーと産地"
+  },
+  {
+    "key": "materialSamples.col.needBy",
+    "category": "materialSamples",
+    "vi": "Cần có ý kiến",
+    "en": "Answer needed by",
+    "zh": "需答复日期",
+    "ja": "回答期限"
+  },
+  {
+    "key": "materialSamples.col.status",
+    "category": "materialSamples",
+    "vi": "Trạng thái",
+    "en": "Status",
+    "zh": "状态",
+    "ja": "状態"
+  },
+  {
+    "key": "materialSamples.col.boq",
+    "category": "materialSamples",
+    "vi": "Dòng BOQ",
+    "en": "BOQ lines",
+    "zh": "BOQ 行",
+    "ja": "BOQ 行"
+  },
+  {
+    "key": "materialSamples.status.Draft",
+    "category": "materialSamples",
+    "vi": "Nháp",
+    "en": "Draft",
+    "zh": "草稿",
+    "ja": "下書き"
+  },
+  {
+    "key": "materialSamples.status.Submitted",
+    "category": "materialSamples",
+    "vi": "Đã trình CĐT",
+    "en": "Submitted to owner",
+    "zh": "已提交业主",
+    "ja": "施主に提出済み"
+  },
+  {
+    "key": "materialSamples.status.Passed",
+    "category": "materialSamples",
+    "vi": "Đạt",
+    "en": "Passed",
+    "zh": "合格",
+    "ja": "合格"
+  },
+  {
+    "key": "materialSamples.result.Passed",
+    "category": "materialSamples",
+    "vi": "Đạt",
+    "en": "Passed",
+    "zh": "合格",
+    "ja": "合格"
+  },
+  {
+    "key": "materialSamples.status.PassedWithComments",
+    "category": "materialSamples",
+    "vi": "Đạt có ý kiến",
+    "en": "Passed with comments",
+    "zh": "有条件合格",
+    "ja": "条件付き合格"
+  },
+  {
+    "key": "materialSamples.result.PassedWithComments",
+    "category": "materialSamples",
+    "vi": "Đạt có ý kiến",
+    "en": "Passed with comments",
+    "zh": "有条件合格",
+    "ja": "条件付き合格"
+  },
+  {
+    "key": "materialSamples.status.Failed",
+    "category": "materialSamples",
+    "vi": "Không đạt",
+    "en": "Failed",
+    "zh": "不合格",
+    "ja": "不合格"
+  },
+  {
+    "key": "materialSamples.result.Failed",
+    "category": "materialSamples",
+    "vi": "Không đạt",
+    "en": "Failed",
+    "zh": "不合格",
+    "ja": "不合格"
+  },
+  {
+    "key": "materialSamples.status.Cancelled",
+    "category": "materialSamples",
+    "vi": "Đã hủy",
+    "en": "Cancelled",
+    "zh": "已取消",
+    "ja": "取消済み"
+  },
+  {
+    "key": "materialSamples.recipient.Owner",
+    "category": "materialSamples",
+    "vi": "Chủ đầu tư (CĐT)",
+    "en": "Owner (CĐT)",
+    "zh": "业主（CĐT）",
+    "ja": "施主（CĐT）"
+  },
+  {
+    "key": "materialSamples.recipient.Consultant",
+    "category": "materialSamples",
+    "vi": "Tư vấn giám sát (TVGS)",
+    "en": "Supervision consultant (TVGS)",
+    "zh": "监理顾问（TVGS）",
+    "ja": "監理コンサルタント（TVGS）"
+  },
+  {
+    "key": "materialSamples.late",
+    "category": "materialSamples",
+    "vi": "Trễ {days} ngày",
+    "en": "{days} days late",
+    "zh": "延迟 {days} 天",
+    "ja": "{days} 日遅れ"
+  },
+  {
+    "key": "materialSamples.noRounds",
+    "category": "materialSamples",
+    "vi": "Chưa trình lần nào.",
+    "en": "Not submitted yet.",
+    "zh": "尚未提交。",
+    "ja": "まだ提出されていません。"
+  },
+  {
+    "key": "materialSamples.rounds",
+    "category": "materialSamples",
+    "vi": "Các lần trình",
+    "en": "Submissions",
+    "zh": "历次提交",
+    "ja": "提出履歴"
+  },
+  {
+    "key": "materialSamples.round.title",
+    "category": "materialSamples",
+    "vi": "Lần {round}: trình {recipient} ngày {date}, cần có ý kiến trước {needBy}",
+    "en": "Round {round}: submitted to {recipient} on {date}, answer needed by {needBy}",
+    "zh": "第 {round} 次：{date} 提交给{recipient}，需在 {needBy} 前答复",
+    "ja": "第 {round} 回：{date} に{recipient}へ提出、{needBy} までに回答が必要"
+  },
+  {
+    "key": "materialSamples.round.material",
+    "category": "materialSamples",
+    "vi": "Mẫu đã trình: {brand}, {origin}, {supplier}. Vị trí dùng: {place}.",
+    "en": "Sample submitted: {brand}, {origin}, {supplier}. Used at: {place}.",
+    "zh": "所提交样品：{brand}、{origin}、{supplier}。使用位置：{place}。",
+    "ja": "提出サンプル：{brand}、{origin}、{supplier}。使用場所：{place}。"
+  },
+  {
+    "key": "materialSamples.round.boq",
+    "category": "materialSamples",
+    "vi": "Dòng BOQ: {codes}",
+    "en": "BOQ lines: {codes}",
+    "zh": "BOQ 行：{codes}",
+    "ja": "BOQ 行：{codes}"
+  },
+  {
+    "key": "materialSamples.round.result",
+    "category": "materialSamples",
+    "vi": "{result} ngày {date}. {comment}",
+    "en": "{result} on {date}. {comment}",
+    "zh": "{date} {result}。{comment}",
+    "ja": "{date} {result}。{comment}"
+  },
+  {
+    "key": "materialSamples.round.confirmation",
+    "category": "materialSamples",
+    "vi": "Tệp xác nhận: {name}",
+    "en": "Confirmation file: {name}",
+    "zh": "确认文件：{name}",
+    "ja": "確認ファイル：{name}"
+  },
+  {
+    "key": "materialSamples.round.waiting",
+    "category": "materialSamples",
+    "vi": "Đang chờ ý kiến.",
+    "en": "Waiting for an answer.",
+    "zh": "等待答复。",
+    "ja": "回答待ちです。"
+  },
+  {
+    "key": "materialSamples.cancelledNotice",
+    "category": "materialSamples",
+    "vi": "Đã hủy. Lý do: {reason}",
+    "en": "Cancelled. Reason: {reason}",
+    "zh": "已取消。原因：{reason}",
+    "ja": "取消済み。理由：{reason}"
+  },
+  {
+    "key": "materialSamples.boqLinesNone",
+    "category": "materialSamples",
+    "vi": "Chưa gắn dòng BOQ nào.",
+    "en": "No BOQ line linked.",
+    "zh": "未关联 BOQ 行。",
+    "ja": "BOQ 行は紐付けられていません。"
+  },
+  {
+    "key": "materialSamples.boqLinesLabel",
+    "category": "materialSamples",
+    "vi": "Dòng BOQ thi công đã duyệt",
+    "en": "Approved construction BOQ lines",
+    "zh": "已批准的施工 BOQ 行",
+    "ja": "承認済み施工 BOQ 行"
+  },
+  {
+    "key": "materialSamples.boqLinesHint",
+    "category": "materialSamples",
+    "vi": "Không bắt buộc. Chọn các dòng BOQ dùng vật tư này (tối đa 50) để yêu cầu vật tư hiện cảnh báo khi mẫu chưa được duyệt.",
+    "en": "Optional. Pick the BOQ lines that use this material (up to 50) so material requests warn while the sample is not approved.",
+    "zh": "可选。选择使用该材料的 BOQ 行（最多 50 行），样品未获批准时，领料申请会显示警告。",
+    "ja": "任意です。この材料を使う BOQ 行を最大 50 件まで選ぶと、サンプルが未承認の間、資材依頼に警告が表示されます。"
+  },
+  {
+    "key": "materialSamples.boqLinesEmpty",
+    "category": "materialSamples",
+    "vi": "Dự án chưa có BOQ thi công đã duyệt, nên chưa gắn được dòng BOQ.",
+    "en": "The project has no approved construction BOQ yet, so no BOQ line can be linked.",
+    "zh": "项目暂无已批准的施工 BOQ，无法关联 BOQ 行。",
+    "ja": "プロジェクトに承認済み施工 BOQ がないため、BOQ 行を紐付けられません。"
+  },
+  {
+    "key": "materialSamples.field.name",
+    "category": "materialSamples",
+    "vi": "Tên vật tư",
+    "en": "Material name",
+    "zh": "材料名称",
+    "ja": "材料名"
+  },
+  {
+    "key": "materialSamples.field.specification",
+    "category": "materialSamples",
+    "vi": "Quy cách",
+    "en": "Specification",
+    "zh": "规格",
+    "ja": "仕様"
+  },
+  {
+    "key": "materialSamples.field.brand",
+    "category": "materialSamples",
+    "vi": "Hãng",
+    "en": "Brand",
+    "zh": "品牌",
+    "ja": "メーカー"
+  },
+  {
+    "key": "materialSamples.field.origin",
+    "category": "materialSamples",
+    "vi": "Xuất xứ",
+    "en": "Origin",
+    "zh": "产地",
+    "ja": "産地"
+  },
+  {
+    "key": "materialSamples.field.supplier",
+    "category": "materialSamples",
+    "vi": "Nhà cung cấp",
+    "en": "Supplier",
+    "zh": "供应商",
+    "ja": "供給元"
+  },
+  {
+    "key": "materialSamples.field.usageLocation",
+    "category": "materialSamples",
+    "vi": "Vị trí dùng",
+    "en": "Where it is used",
+    "zh": "使用位置",
+    "ja": "使用場所"
+  },
+  {
+    "key": "materialSamples.field.needBy",
+    "category": "materialSamples",
+    "vi": "Ngày cần có ý kiến",
+    "en": "Answer needed by",
+    "zh": "需答复日期",
+    "ja": "回答期限"
+  },
+  {
+    "key": "materialSamples.field.submittedDate",
+    "category": "materialSamples",
+    "vi": "Ngày trình",
+    "en": "Submitted on",
+    "zh": "提交日期",
+    "ja": "提出日"
+  },
+  {
+    "key": "materialSamples.field.recipient",
+    "category": "materialSamples",
+    "vi": "Trình cho",
+    "en": "Submit to",
+    "zh": "提交给",
+    "ja": "提出先"
+  },
+  {
+    "key": "materialSamples.field.files",
+    "category": "materialSamples",
+    "vi": "Ảnh mẫu và chứng chỉ (tối đa 10 tệp)",
+    "en": "Sample photos and certificates (up to 10 files)",
+    "zh": "样品照片和证书（最多 10 个文件）",
+    "ja": "サンプル写真と証明書（最大 10 ファイル）"
+  },
+  {
+    "key": "materialSamples.field.result",
+    "category": "materialSamples",
+    "vi": "Kết quả",
+    "en": "Result",
+    "zh": "结果",
+    "ja": "結果"
+  },
+  {
+    "key": "materialSamples.field.resultDate",
+    "category": "materialSamples",
+    "vi": "Ngày có ý kiến",
+    "en": "Date of the answer",
+    "zh": "答复日期",
+    "ja": "回答日"
+  },
+  {
+    "key": "materialSamples.field.comment",
+    "category": "materialSamples",
+    "vi": "Ý kiến của CĐT hoặc TVGS",
+    "en": "Opinion of the owner or consultant",
+    "zh": "业主或监理的意见",
+    "ja": "施主または監理者の意見"
+  },
+  {
+    "key": "materialSamples.field.confirmation",
+    "category": "materialSamples",
+    "vi": "Tệp xác nhận của CĐT hoặc TVGS",
+    "en": "Confirmation file from the owner or consultant",
+    "zh": "业主或监理的确认文件",
+    "ja": "施主または監理者の確認ファイル"
+  },
+  {
+    "key": "materialSamples.field.cancelReason",
+    "category": "materialSamples",
+    "vi": "Lý do hủy",
+    "en": "Reason for cancelling",
+    "zh": "取消原因",
+    "ja": "取消理由"
+  },
+  {
+    "key": "materialSamples.choose",
+    "category": "materialSamples",
+    "vi": "Chọn",
+    "en": "Choose",
+    "zh": "请选择",
+    "ja": "選択"
+  },
+  {
+    "key": "materialSamples.dialog.create",
+    "category": "materialSamples",
+    "vi": "Lập phiếu mẫu vật tư",
+    "en": "New material sample slip",
+    "zh": "新建材料样品单",
+    "ja": "材料サンプル票の作成"
+  },
+  {
+    "key": "materialSamples.dialog.edit",
+    "category": "materialSamples",
+    "vi": "Sửa phiếu mẫu vật tư",
+    "en": "Edit the material sample slip",
+    "zh": "编辑材料样品单",
+    "ja": "材料サンプル票の編集"
+  },
+  {
+    "key": "materialSamples.dialog.submit",
+    "category": "materialSamples",
+    "vi": "Trình mẫu cho CĐT hoặc TVGS",
+    "en": "Submit the sample to the owner or consultant",
+    "zh": "向业主或监理提交样品",
+    "ja": "施主または監理者へサンプルを提出"
+  },
+  {
+    "key": "materialSamples.dialog.result",
+    "category": "materialSamples",
+    "vi": "Ghi kết quả",
+    "en": "Record the result",
+    "zh": "记录结果",
+    "ja": "結果を記録"
+  },
+  {
+    "key": "materialSamples.dialog.cancel",
+    "category": "materialSamples",
+    "vi": "Hủy phiếu mẫu",
+    "en": "Cancel the slip",
+    "zh": "取消样品单",
+    "ja": "票を取消"
+  },
+  {
+    "key": "materialSamples.confirm.create",
+    "category": "materialSamples",
+    "vi": "Lưu phiếu",
+    "en": "Save slip",
+    "zh": "保存样品单",
+    "ja": "票を保存"
+  },
+  {
+    "key": "materialSamples.confirm.edit",
+    "category": "materialSamples",
+    "vi": "Lưu thay đổi",
+    "en": "Save changes",
+    "zh": "保存修改",
+    "ja": "変更を保存"
+  },
+  {
+    "key": "materialSamples.confirm.submit",
+    "category": "materialSamples",
+    "vi": "Trình mẫu",
+    "en": "Submit sample",
+    "zh": "提交样品",
+    "ja": "サンプルを提出"
+  },
+  {
+    "key": "materialSamples.confirm.result",
+    "category": "materialSamples",
+    "vi": "Lưu kết quả",
+    "en": "Save result",
+    "zh": "保存结果",
+    "ja": "結果を保存"
+  },
+  {
+    "key": "materialSamples.confirm.cancel",
+    "category": "materialSamples",
+    "vi": "Hủy phiếu",
+    "en": "Cancel slip",
+    "zh": "取消样品单",
+    "ja": "票を取消"
+  },
+  {
+    "key": "materialSamples.action.edit",
+    "category": "materialSamples",
+    "vi": "Sửa phiếu",
+    "en": "Edit slip",
+    "zh": "编辑",
+    "ja": "編集"
+  },
+  {
+    "key": "materialSamples.action.submit",
+    "category": "materialSamples",
+    "vi": "Trình mẫu",
+    "en": "Submit sample",
+    "zh": "提交样品",
+    "ja": "サンプルを提出"
+  },
+  {
+    "key": "materialSamples.action.resubmit",
+    "category": "materialSamples",
+    "vi": "Trình lại",
+    "en": "Submit again",
+    "zh": "重新提交",
+    "ja": "再提出"
+  },
+  {
+    "key": "materialSamples.action.result",
+    "category": "materialSamples",
+    "vi": "Ghi kết quả",
+    "en": "Record result",
+    "zh": "记录结果",
+    "ja": "結果を記録"
+  },
+  {
+    "key": "materialSamples.action.cancel",
+    "category": "materialSamples",
+    "vi": "Hủy phiếu",
+    "en": "Cancel slip",
+    "zh": "取消",
+    "ja": "取消"
+  },
+  {
+    "key": "materialSamples.saved",
+    "category": "materialSamples",
+    "vi": "Đã lưu phiếu mẫu vật tư.",
+    "en": "The material sample slip was saved.",
+    "zh": "材料样品单已保存。",
+    "ja": "材料サンプル票を保存しました。"
+  },
+  {
+    "key": "materialSamples.submitted",
+    "category": "materialSamples",
+    "vi": "Đã trình mẫu. Nhớ ghi kết quả khi CĐT hoặc TVGS trả lời.",
+    "en": "The sample was submitted. Record the result when the owner or consultant answers.",
+    "zh": "样品已提交。业主或监理答复后请记录结果。",
+    "ja": "サンプルを提出しました。施主または監理者が回答したら結果を記録してください。"
+  },
+  {
+    "key": "materialSamples.resultRecorded",
+    "category": "materialSamples",
+    "vi": "Đã ghi kết quả.",
+    "en": "The result was recorded.",
+    "zh": "结果已记录。",
+    "ja": "結果を記録しました。"
+  },
+  {
+    "key": "materialSamples.cancelled",
+    "category": "materialSamples",
+    "vi": "Đã hủy phiếu mẫu vật tư.",
+    "en": "The material sample slip was cancelled.",
+    "zh": "材料样品单已取消。",
+    "ja": "材料サンプル票を取消しました。"
+  },
+  {
+    "key": "materialSamples.validation.required",
+    "category": "materialSamples",
+    "vi": "Điền đủ các mục bắt buộc trước khi lưu.",
+    "en": "Fill in the required fields before saving.",
+    "zh": "保存前请填写必填项。",
+    "ja": "保存する前に必須項目を入力してください。"
+  },
+  {
+    "key": "materialSamples.validation.needBy",
+    "category": "materialSamples",
+    "vi": "Ngày cần có ý kiến không được trước ngày trình.",
+    "en": "The answer date cannot be before the submission date.",
+    "zh": "需答复日期不能早于提交日期。",
+    "ja": "回答期限は提出日より前にできません。"
+  },
+  {
+    "key": "materialSamples.validation.files",
+    "category": "materialSamples",
+    "vi": "Mỗi lần trình có từ 1 đến 10 tệp.",
+    "en": "Each submission has 1 to 10 files.",
+    "zh": "每次提交需 1 至 10 个文件。",
+    "ja": "1 回の提出につき 1 から 10 ファイルが必要です。"
+  },
+  {
+    "key": "materialSamples.validation.comment",
+    "category": "materialSamples",
+    "vi": "Đạt có ý kiến và Không đạt cần nội dung ý kiến.",
+    "en": "Passed with comments and Failed need the opinion text.",
+    "zh": "有条件合格和不合格需填写意见内容。",
+    "ja": "条件付き合格と不合格には意見の内容が必要です。"
+  },
+  {
+    "key": "materialSamples.warning.title",
+    "category": "materialSamples",
+    "vi": "Mẫu vật tư chưa được duyệt",
+    "en": "Material sample not approved yet",
+    "zh": "材料样品尚未获批",
+    "ja": "材料サンプルが未承認です"
+  },
+  {
+    "key": "materialSamples.warning.item",
+    "category": "materialSamples",
+    "vi": "{code} {name}: {status}",
+    "en": "{code} {name}: {status}",
+    "zh": "{code} {name}：{status}",
+    "ja": "{code} {name}：{status}"
+  },
+  {
+    "key": "materialSamples.warning.hint",
+    "category": "materialSamples",
+    "vi": "Vẫn gửi được yêu cầu. Nên có kết quả Đạt trước khi mua hoặc thi công.",
+    "en": "You can still send the request. Get a Passed result before buying or building.",
+    "zh": "仍可提交申请。建议在采购或施工前取得“合格”结果。",
+    "ja": "依頼は送信できます。購入や施工の前に「合格」の結果を得てください。"
+  },
+  {
+    "key": "materialSamples.warning.open",
+    "category": "materialSamples",
+    "vi": "Xem phiếu",
+    "en": "Open slip",
+    "zh": "查看样品单",
+    "ja": "票を開く"
+  },
+  {
+    "key": "materialSamples.error.fieldRequired",
+    "category": "materialSamples",
+    "vi": "Thiếu thông tin bắt buộc. Điền đủ rồi lưu lại.",
+    "en": "A required field is missing. Fill it in and save again.",
+    "zh": "缺少必填信息。请补充后重新保存。",
+    "ja": "必須項目が未入力です。入力してから保存し直してください。"
+  },
+  {
+    "key": "materialSamples.error.fieldInvalid",
+    "category": "materialSamples",
+    "vi": "Giá trị nhập vào quá dài hoặc không hợp lệ. Rút gọn rồi lưu lại.",
+    "en": "A value is too long or not valid. Shorten it and save again.",
+    "zh": "输入值过长或无效。请缩短后重新保存。",
+    "ja": "入力値が長すぎるか無効です。短くして保存し直してください。"
+  },
+  {
+    "key": "materialSamples.error.dateInvalid",
+    "category": "materialSamples",
+    "vi": "Ngày không hợp lệ. Ngày trình và ngày có ý kiến không được ở tương lai, ngày cần có ý kiến không được trước ngày trình.",
+    "en": "The date is not valid. Submission and answer dates cannot be in the future, and the answer-needed date cannot be before the submission date.",
+    "zh": "日期无效。提交日期和答复日期不能晚于今天，需答复日期不能早于提交日期。",
+    "ja": "日付が無効です。提出日と回答日は未来にできず、回答期限は提出日より前にできません。"
+  },
+  {
+    "key": "materialSamples.error.fileRequired",
+    "category": "materialSamples",
+    "vi": "Thiếu tệp. Mỗi lần trình cần ít nhất 1 tệp, và khi ghi kết quả cần tệp xác nhận của CĐT hoặc TVGS.",
+    "en": "A file is missing. Each submission needs at least 1 file, and a result needs the confirmation file from the owner or consultant.",
+    "zh": "缺少文件。每次提交至少需 1 个文件，记录结果需业主或监理的确认文件。",
+    "ja": "ファイルがありません。提出には 1 ファイル以上、結果記録には施主または監理者の確認ファイルが必要です。"
+  },
+  {
+    "key": "materialSamples.error.fileInvalid",
+    "category": "materialSamples",
+    "vi": "Tệp không hợp lệ. Dùng PDF, Word, Excel, PNG hoặc JPG, tối đa 20 MB.",
+    "en": "The file is not valid. Use PDF, Word, Excel, PNG or JPG, up to 20 MB.",
+    "zh": "文件无效。请使用 PDF、Word、Excel、PNG 或 JPG，最大 20 MB。",
+    "ja": "ファイルが無効です。PDF、Word、Excel、PNG、JPG のいずれか（最大 20 MB）を使用してください。"
+  },
+  {
+    "key": "materialSamples.error.fileLimit",
+    "category": "materialSamples",
+    "vi": "Mỗi lần trình tối đa 10 tệp. Bỏ bớt tệp rồi trình lại.",
+    "en": "Each submission has at most 10 files. Remove some files and submit again.",
+    "zh": "每次提交最多 10 个文件。请减少文件后重新提交。",
+    "ja": "1 回の提出は最大 10 ファイルです。ファイルを減らして再提出してください。"
+  },
+  {
+    "key": "materialSamples.error.recipientInvalid",
+    "category": "materialSamples",
+    "vi": "Chọn nơi nhận là CĐT hoặc TVGS.",
+    "en": "Choose the owner or the consultant as the recipient.",
+    "zh": "请选择业主或监理作为接收方。",
+    "ja": "提出先として施主または監理者を選択してください。"
+  },
+  {
+    "key": "materialSamples.error.resultInvalid",
+    "category": "materialSamples",
+    "vi": "Chọn kết quả Đạt, Đạt có ý kiến hoặc Không đạt.",
+    "en": "Choose Passed, Passed with comments or Failed.",
+    "zh": "请选择合格、有条件合格或不合格。",
+    "ja": "合格、条件付き合格、不合格のいずれかを選択してください。"
+  },
+  {
+    "key": "materialSamples.error.statusInvalid",
+    "category": "materialSamples",
+    "vi": "Phiếu không ở trạng thái cho phép thao tác này. Tải lại trang để xem trạng thái hiện tại.",
+    "en": "The slip is not in a status that allows this action. Reload the page to see the current status.",
+    "zh": "该样品单当前状态不允许此操作。请刷新页面查看当前状态。",
+    "ja": "この票の状態ではこの操作はできません。ページを再読み込みして現在の状態を確認してください。"
+  },
+  {
+    "key": "materialSamples.error.boqLineInvalid",
+    "category": "materialSamples",
+    "vi": "Dòng BOQ không thuộc BOQ thi công đã duyệt hiện tại của dự án, bị trùng hoặc quá 50 dòng. Chọn lại.",
+    "en": "A BOQ line is not in the project's current approved construction BOQ, is repeated, or exceeds 50 lines. Choose again.",
+    "zh": "BOQ 行不属于项目当前已批准的施工 BOQ、重复或超过 50 行。请重新选择。",
+    "ja": "BOQ 行がプロジェクトの現行の承認済み施工 BOQ に含まれていない、重複している、または 50 行を超えています。選び直してください。"
+  },
+  {
+    "key": "materialSamples.error.projectClosed",
+    "category": "materialSamples",
+    "vi": "Dự án đã hoàn tất hoặc đã hủy nên phiếu chỉ để xem.",
+    "en": "The project is completed or cancelled, so its slips are read-only.",
+    "zh": "项目已完成或已取消，样品单仅供查看。",
+    "ja": "プロジェクトが完了または取消済みのため、票は閲覧のみです。"
+  },
+  {
+    "key": "materialSamples.error.numberConflict",
+    "category": "materialSamples",
+    "vi": "Số phiếu vừa bị trùng do có người lập cùng lúc. Lưu lại để nhận số mới.",
+    "en": "The slip number clashed with one created at the same time. Save again to get a new number.",
+    "zh": "单号与同时创建的样品单冲突。请重新保存以获取新单号。",
+    "ja": "同時に作成された票と番号が重複しました。保存し直して新しい番号を取得してください。"
+  }
+]
