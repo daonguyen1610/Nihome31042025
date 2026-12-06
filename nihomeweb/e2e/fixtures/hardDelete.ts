@@ -7,17 +7,20 @@ interface DeletionImpact {
   items: { key: string; action: string; count: number }[];
 }
 
-const PENDING_APPROVAL_EMAILS = "quote.pendingApprovalEmails";
+const PENDING_APPROVAL_EMAILS = new Set([
+  "quote.pendingApprovalEmails",
+  "contract.approvalEmailsPending",
+]);
 
 /**
- * Approving a quote queues a decision email in the durable outbox. The hard
+ * Approving a quote or a contract review queues an email in the durable outbox. The hard
  * delete plan blocks while that email is still pending, so cleanup must wait
  * for the worker, the same way the approval helper waits for the request
  * email. Only a plan whose blockers are all pending approval emails qualifies.
  */
 function waitsOnlyOnPendingApprovalEmails(impact: DeletionImpact) {
   const blocking = (impact.items ?? []).filter((item) => item.action === "Block" && item.count > 0);
-  return blocking.length > 0 && blocking.every((item) => item.key === PENDING_APPROVAL_EMAILS);
+  return blocking.length > 0 && blocking.every((item) => PENDING_APPROVAL_EMAILS.has(item.key));
 }
 
 interface ResourceDetail {
