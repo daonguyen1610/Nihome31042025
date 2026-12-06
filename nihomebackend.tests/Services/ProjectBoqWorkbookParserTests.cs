@@ -37,6 +37,9 @@ public sealed class ProjectBoqWorkbookParserTests
     private static string[] Issues(BoqWorkbookParseResult result) =>
         result.Issues.Select(issue => $"{issue.Code}@{issue.Cell}").ToArray();
 
+    private static string[] Warnings(BoqWorkbookParseResult result) =>
+        result.Warnings.Select(warning => $"{warning.Code}@{warning.Cell}").ToArray();
+
     [Fact]
     public void Parse_FilledTemplate_ReadsItemsGroupsAndTotalsFromTheCustomerLayout()
     {
@@ -98,11 +101,32 @@ public sealed class ProjectBoqWorkbookParserTests
     }
 
     [Fact]
-    public void Parse_LayoutDifferentFromTheTemplate_IsRejected()
+    public void Parse_LayoutDifferentFromTheTemplate_IsReadFromItsOwnTitlesWithWarnings()
     {
-        Assert.Equal(["headerMismatch@E15"], Issues(ProjectBoqWorkbookParser.Parse(Filled(sheet => sheet.Cell("E15").Value = "SL"), Template)));
-        Assert.Equal(["sheetMissing@", "unknownSheet@"], Issues(ProjectBoqWorkbookParser.Parse(Filled(sheet => sheet.Name = "Khac"), Template)).OrderBy(code => code));
-        Assert.Contains("totalRowMissing@", Issues(ProjectBoqWorkbookParser.Parse(Filled(sheet => sheet.Cell("B101").Value = "Tổng"), Template)));
+        // "SL" for "KL": the columns are found from the titles and the same five items are read.
+        var renamed = ProjectBoqWorkbookParser.Parse(Filled(sheet => sheet.Cell("E15").Value = "SL"), Template);
+        Assert.True(renamed.IsValid, string.Join(", ", Issues(renamed)));
+        Assert.Equal(5, renamed.Lines.Count);
+        Assert.Equal(["headerMismatch@E15"], Warnings(renamed));
+
+        // No sheet of the template is left, so nothing is read; both differences are still reported.
+        var other = ProjectBoqWorkbookParser.Parse(Filled(sheet => sheet.Name = "Khac"), Template);
+        Assert.Equal(["noRows@"], Issues(other));
+        Assert.Equal(["sheetMissing@", "unknownSheet@"], Warnings(other).OrderBy(code => code));
+
+        var noTotal = ProjectBoqWorkbookParser.Parse(Filled(sheet => sheet.Cell("B101").Value = "Tổng"), Template);
+        Assert.Contains("totalRowMissing@", Warnings(noTotal));
+    }
+
+    [Fact]
+    public void Parse_TitlesNobodyCanRead_AreStillRejected()
+    {
+        var result = ProjectBoqWorkbookParser.Parse(Filled(sheet =>
+        {
+            sheet.Cell("B14").Value = "?";
+            sheet.Cell("E15").Value = "?";
+        }), Template);
+        Assert.Equal(["headerMismatch@B14"], Issues(result));
     }
 
     [Fact]

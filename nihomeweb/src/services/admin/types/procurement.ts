@@ -74,8 +74,36 @@ export interface BoqTemplateResponse {
   file: string;
 }
 
+/** The columns of one sheet that hold a BOQ, found from its titles or chosen by the person uploading. */
+export interface BoqSheetMapping {
+  sheet: string;
+  /** The last title row; items start on the next row. */
+  headerRow: number;
+  stt?: string | null;
+  description: string;
+  unit?: string | null;
+  quantity: string;
+  unitPrice?: string | null;
+  amount?: string | null;
+}
+
+export interface BoqSheetLayout {
+  sheet: string;
+  detected: BoqSheetMapping | null;
+  suggestedHeaderRow: number;
+  columns: { letter: string; header: string }[];
+}
+
+export interface BoqWorkbookWarning {
+  code: string;
+  sheet?: string | null;
+  cell?: string | null;
+}
+
 export interface ProjectBoqWorkbookPreviewResponse {
   templateCode: string;
+  warningCount: number;
+  warnings: BoqWorkbookWarning[];
   sourceHash: string;
   sheets: (ProjectBoqSheetResponse & { skippedCount: number; missingUnitCount: number })[];
   itemCount: number;

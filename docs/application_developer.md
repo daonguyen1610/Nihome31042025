@@ -1928,8 +1928,11 @@ Route `/api/operational-projects/{projectId}/procurement/` (quyền `proc.boq.*`
 | `POST`/`PUT` | `boq-revisions`, `boq-revisions/{id}` | `proc.boq.manage` | Tạo Draft kế tiếp; thay nội dung Draft/Rejected (dòng từ workbook: `workbookReadOnly`) |
 | `POST` | `boq-revisions/{id}/submit`, `/decision` | `proc.boq.manage` / quyết định | Trình (thiếu giá: `missingPrices`); duyệt/từ chối |
 | `GET` | `boq-templates`, `boq-templates/{code}/file` | `proc.boq.view` | Danh sách mẫu, file mẫu |
-| `POST` | `boq-workbooks/preview` | `proc.boq.manage` | Multipart `templateCode`, `file`; tóm tắt theo sheet và `sourceHash`; không lưu |
-| `POST` | `boq-workbooks` | `proc.boq.manage` | `templateCode`, `file`, `sourceHash`, `upstreamContractId` tuỳ chọn; tạo Draft |
+| `POST` | `boq-workbooks/layout` | `proc.boq.manage` | Multipart `file`; mỗi sheet với `detected` (cột đoán từ tiêu đề, hoặc null), `suggestedHeaderRow` và `columns`; không lưu |
+| `POST` | `boq-workbooks/preview` | `proc.boq.manage` | Multipart `templateCode`, `file`, `mapping` (JSON, chỉ cho `OTHER`); tóm tắt theo sheet, `sourceHash`, `warnings`, `warningCount`; không lưu |
+| `POST` | `boq-workbooks` | `proc.boq.manage` | `templateCode`, `file`, `sourceHash`, `mapping`, `acceptWarnings`, `upstreamContractId` tuỳ chọn; tạo Draft. Có cảnh báo mà thiếu `acceptWarnings`: `warningsNotAccepted` |
+
+Mẫu `OTHER` (`ProjectBoqTemplateCatalog.Other`) không có sheet, file hay trong danh sách mẫu: client thêm lựa chọn, server nhận mã `OTHER`. `mapping` là mảng `{sheet, headerRow, stt, description, unit, quantity, unitPrice, amount}` (ký hiệu cột `A`..`XFD`; `description` và `quantity` bắt buộc, không trùng cột; sai: `boqWorkbook.error.mapping`). Bỏ `mapping` thì đọc mọi sheet theo tiêu đề (`BoqHeaderDetector`). `sourceHash` của `OTHER` là SHA-256 của file cộng `mapping`, nên đổi cách chọn cột thì phải kiểm tra lại. Mẫu có sẵn đọc theo `templates.json` khi tiêu đề khớp (lệch thành tiền hoặc tổng là lỗi); khi tiêu đề lệch, `BoqHeaderDetector` đọc theo tiêu đề thật và các khác biệt (`headerMismatch`, `sheetMissing`, `unknownSheet`, `totalRowMissing`, `totalMismatch`, `amountMismatch`, `amountRequired`, `sheetSkipped`) là cảnh báo. Request multipart của bước `layout` và `preview` gửi header `X-Untracked-Upload` để không vào khay tải lên.
 | `GET` | `boq-revisions/{id}/workbook` | `proc.boq.view` | File đã upload |
 | `POST` | `boq-revisions/{id}/contract` | `proc.boq.approve` | `upstreamContractId`, `rowVersion`; chuyển BOQ thầu đã duyệt thành BOQ hợp đồng |
 
@@ -2013,7 +2016,7 @@ role Cung ứng và Trưởng phòng Cung ứng còn thiếu.
 
 ### 10.4 BOQ trong gói giá đầu vào
 
-`WorkPackageBoqWorkbooksController` (`/api/work-packages/{id}/boq-workbooks`) preview,
+`WorkPackageBoqWorkbooksController` (`/api/work-packages/{id}/boq-workbooks`) layout, preview,
 import, download, trình và quyết định BOQ trong gói `ProcurementInputPricing`. Upload
 và trình cần `work.packages.progress` + thuộc phòng của gói; download cần
 `work.packages.view` + thấy gói; quyết định cần `work.packages.verify`, do lead của gói

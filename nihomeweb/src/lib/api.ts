@@ -55,7 +55,9 @@ api.interceptors.request.use(async (config) => {
     config.headers["Idempotency-Key"] = newIdempotencyKey();
   }
   if (isMultipart) {
-    trackUpload(config);
+    // A check that stores nothing is not an upload: the tray would list its refusal as a failed upload.
+    if (config.headers["X-Untracked-Upload"]) delete config.headers["X-Untracked-Upload"];
+    else trackUpload(config);
     // Chunk sessions need a signed-in user; anonymous forms (e.g. job CVs) are small.
     if (token) {
       await stageLargeFiles(config);

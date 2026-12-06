@@ -26,6 +26,8 @@ public sealed class BoqTemplateSheet
     // The layout numbers headings and leaves items unnumbered (GNF): a row is an item when its
     // price or amount cell is filled in and it has a unit or a quantity.
     public bool ItemsWithoutStt { get; set; }
+    // A layout worked out from the sheet's titles: any row with a number in the quantity column is an item.
+    public bool ItemsByQuantity { get; set; }
     // Unit-price columns added to the first (ME base: labour and machines; Trọn gói: labour, then machines).
     public List<string> ExtraPriceColumns { get; set; } = [];
     // Text appended to the item name, such as the pipe size in the ME base's PCCC sheet.
@@ -56,6 +58,9 @@ public static class ProjectBoqTemplateCatalog
     private static readonly Lazy<IReadOnlyList<BoqTemplate>> Templates = new(Load);
 
     public static IReadOnlyList<BoqTemplate> All => Templates.Value;
+
+    // The form for a workbook that is not one of the templates: it has no sheets of its own and no file to download.
+    public static readonly BoqTemplate Other = new() { Code = "OTHER", NameKey = "boqWorkbook.template.other", Currency = "VND", AmountTolerance = 1 };
 
     public static BoqTemplate? Find(string? code) =>
         All.FirstOrDefault(template => string.Equals(template.Code, code, StringComparison.OrdinalIgnoreCase));

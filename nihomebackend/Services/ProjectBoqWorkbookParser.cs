@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.IO.Compression;
 using System.Security.Cryptography;
+using System.Text.Json;
 using System.Text.RegularExpressions;
 using ClosedXML.Excel;
 
@@ -20,6 +21,9 @@ public sealed class BoqWorkbookParseResult
     public const int MaxReportedIssues = 200;
     public List<BoqWorkbookIssue> Issues { get; } = [];
     public int IssueCount { get; private set; }
+    // Things the person must read and confirm, but that do not stop the upload.
+    public List<BoqWorkbookIssue> Warnings { get; } = [];
+    public int WarningCount { get; private set; }
     public List<BoqWorkbookLine> Lines { get; } = [];
     public List<BoqWorkbookSheetSummary> Sheets { get; } = [];
     public string Sha256 { get; set; } = string.Empty;
@@ -29,6 +33,12 @@ public sealed class BoqWorkbookParseResult
     {
         IssueCount++;
         if (Issues.Count < MaxReportedIssues) Issues.Add(issue);
+    }
+
+    public void Warn(BoqWorkbookIssue warning)
+    {
+        WarningCount++;
+        if (Warnings.Count < MaxReportedIssues) Warnings.Add(warning);
     }
 }
 
@@ -50,32 +60,78 @@ public static partial class ProjectBoqWorkbookParser
     private const long MaxExpandedBytes = 200L * 1024 * 1024;
     private const decimal MaxNumber = 999999999999m;
 
-    public static BoqWorkbookParseResult Parse(byte[] content, BoqTemplate template)
+    // A template is read as laid out when its titles match. When a sheet is missing, extra or its columns moved,
+    // it is read from its own titles and the difference is a warning. The "other" template has no layout of its
+    // own: every sheet is read from its titles, or from the columns the person chose in `mapping`.
+    public static BoqWorkbookParseResult Parse(byte[] content, BoqTemplate template, IReadOnlyList<BoqSheetMapping>? mapping = null)
     {
         EnsureSafe(content);
-        var result = new BoqWorkbookParseResult { Sha256 = Convert.ToHexString(SHA256.HashData(content)).ToLowerInvariant() };
-        XLWorkbook book;
-        try { book = new XLWorkbook(new MemoryStream(content)); }
-        catch (Exception exception) when (exception is InvalidDataException or ArgumentException or FormatException or IOException or ObjectDisposedException)
-        { throw new BoqWorkbookException("file"); }
-        using (book)
+        var fingerprint = mapping is null ? content : [.. content, .. JsonSerializer.SerializeToUtf8Bytes(mapping)];
+        var result = new BoqWorkbookParseResult { Sha256 = Convert.ToHexString(SHA256.HashData(fingerprint)).ToLowerInvariant() };
+        using var book = Open(content);
+        if (template.Sheets.Count == 0)
+        {
+            if (mapping != null) BoqHeaderDetector.Validate(book, mapping);
+            var number = 0;
+            foreach (var sheet in book.Worksheets)
+            {
+                number++;
+                var map = mapping is null ? BoqHeaderDetector.Detect(sheet) : mapping.FirstOrDefault(item => string.Equals(item.Sheet, sheet.Name, StringComparison.OrdinalIgnoreCase));
+                if (map is null) { if (mapping is null) result.Warn(new("sheetSkipped", sheet.Name)); continue; }
+                ReadSheet(sheet, BoqHeaderDetector.Profile(map), number, template.AmountTolerance, strict: false, result);
+            }
+        }
+        else
         {
             var expected = template.Sheets.Select(sheet => sheet.Name).Concat(template.IgnoredSheets).ToHashSet(StringComparer.OrdinalIgnoreCase);
             foreach (var extra in book.Worksheets.Where(sheet => !expected.Contains(sheet.Name)))
-                result.Add(new("unknownSheet", extra.Name));
+                result.Warn(new("unknownSheet", extra.Name));
             for (var index = 0; index < template.Sheets.Count; index++)
-                ReadSheet(book, template.Sheets[index], index + 1, template.AmountTolerance, result);
+                ReadTemplateSheet(book, template.Sheets[index], index + 1, template.AmountTolerance, result);
         }
         if (result.IsValid && result.Lines.Count == 0) result.Add(new("noRows"));
         return result;
     }
 
-    private static void ReadSheet(XLWorkbook book, BoqTemplateSheet profile, int sheetNumber, decimal tolerance, BoqWorkbookParseResult result)
+    // The sheets of a workbook with the columns found in each, for the screen where the person confirms them.
+    public static IReadOnlyList<BoqSheetLayout> Layouts(byte[] content)
     {
-        if (!book.TryGetWorksheet(profile.Name, out var sheet)) { result.Add(new("sheetMissing", profile.Name)); return; }
-        var badHeader = profile.Headers.FirstOrDefault(header => Normalize(Text(sheet.Cell(header.Key))) != Normalize(header.Value));
-        if (badHeader.Key != null) { result.Add(new("headerMismatch", profile.Name, badHeader.Key)); return; }
+        EnsureSafe(content);
+        using var book = Open(content);
+        return BoqHeaderDetector.Layouts(book);
+    }
 
+    private static XLWorkbook Open(byte[] content)
+    {
+        try { return new XLWorkbook(new MemoryStream(content)); }
+        catch (Exception exception) when (exception is InvalidDataException or ArgumentException or FormatException or IOException or ObjectDisposedException)
+        { throw new BoqWorkbookException("file"); }
+    }
+
+    private static void ReadTemplateSheet(XLWorkbook book, BoqTemplateSheet profile, int sheetNumber, decimal tolerance, BoqWorkbookParseResult result)
+    {
+        if (!book.TryGetWorksheet(profile.Name, out var sheet)) { result.Warn(new("sheetMissing", profile.Name)); return; }
+        var badHeader = profile.Headers.FirstOrDefault(header => Normalize(Text(sheet.Cell(header.Key))) != Normalize(header.Value));
+        var strict = badHeader.Key == null;
+        if (!strict)
+        {
+            var found = BoqHeaderDetector.Detect(sheet);
+            if (found is null) { result.Add(new("headerMismatch", profile.Name, badHeader.Key)); return; }
+            result.Warn(new("headerMismatch", profile.Name, badHeader.Key));
+            profile = BoqHeaderDetector.Profile(found, profile);
+        }
+        ReadSheet(sheet, profile, sheetNumber, tolerance, strict, result);
+    }
+
+    // `strict`: the sheet has the template's own layout, so a wrong amount or total is a data error.
+    // Otherwise the layout was worked out from the titles and the difference is a warning.
+    private static void ReadSheet(IXLWorksheet sheet, BoqTemplateSheet profile, int sheetNumber, decimal tolerance, bool strict, BoqWorkbookParseResult result)
+    {
+        void Mismatch(string code, string cell)
+        {
+            if (strict) result.Add(new(code, profile.Name, cell));
+            else result.Warn(new(code, profile.Name, cell));
+        }
         var last = sheet.LastRowUsed(XLCellsUsedOptions.Contents)?.RowNumber() ?? 0;
         string? group = null;
         int items = 0, skipped = 0, missingPrices = 0, missingUnits = 0;
@@ -117,17 +173,17 @@ public static partial class ProjectBoqWorkbookParser
                 result.Add(new("length", profile.Name, $"{profile.DescriptionColumn}{row}", MaxDescription.ToString(CultureInfo.InvariantCulture)));
             if (unit.Length > MaxUnit) result.Add(new("length", profile.Name, $"{profile.UnitColumn}{row}", MaxUnit.ToString(CultureInfo.InvariantCulture)));
             var amount = decimal.Round(quantity.Value * (price ?? 0), 4, MidpointRounding.AwayFromZero);
-            if (price.HasValue)
+            if (price.HasValue && profile.AmountColumn != BoqHeaderDetector.Absent)
             {
                 var amountCell = $"{profile.AmountColumn}{row}";
                 // Accounting layouts write "-" for a zero amount.
                 var sourceAmount = Text(sheet.Cell(amountCell)) == "-" ? 0 : Number(sheet, amountCell, result);
-                if (sourceAmount is null && result.IssueCount == before) result.Add(new("amountRequired", profile.Name, $"{profile.AmountColumn}{row}"));
+                if (sourceAmount is null && result.IssueCount == before) Mismatch("amountRequired", $"{profile.AmountColumn}{row}");
                 // Compare with the cells' full values: rounding the quantity to the stored 6 decimals can
                 // move quantity × price past the tolerance (126.40802308 t × 20,000,000 per t).
                 else if (sourceAmount.HasValue && Math.Abs(sourceAmount.Value -
                         Stored(sheet, $"{profile.QuantityColumn}{row}") * StoredPrice(sheet, profile, row)) > tolerance)
-                    result.Add(new("amountMismatch", profile.Name, $"{profile.AmountColumn}{row}"));
+                    Mismatch("amountMismatch", $"{profile.AmountColumn}{row}");
                 // Keep the workbook's figure (GNF rounds each amount) so the lines add up to its total.
                 if (sourceAmount.HasValue) amount = decimal.Round(sourceAmount.Value, 4, MidpointRounding.AwayFromZero);
             }
@@ -138,13 +194,14 @@ public static partial class ProjectBoqWorkbookParser
             if (result.IssueCount != before) continue;
             result.Lines.Add(new($"S{sheetNumber:00}-R{row:0000}", profile.Name, row, Truncate(stt, MaxStt), group, description, unit, quantity.Value, price, amount));
         }
-        if (totalCell == null) result.Add(new("totalRowMissing", profile.Name));
+        // A sheet read from its titles may have no total row at all; only a template promises one.
+        if (totalCell == null) { if (profile.TotalLabel.Length > 0) result.Warn(new("totalRowMissing", profile.Name)); }
         else
         {
             var sourceTotal = Number(sheet, totalCell, result);
             var expected = profile.TotalDecimals is { } digits ? ExcelRound(total, digits) : total;
             if (sourceTotal.HasValue && Math.Abs(sourceTotal.Value - expected) > tolerance)
-                result.Add(new("totalMismatch", profile.Name, totalCell));
+                Mismatch("totalMismatch", totalCell);
         }
         result.Sheets.Add(new(profile.Name, items, skipped, missingPrices, missingUnits, total));
     }
@@ -210,8 +267,10 @@ public static partial class ProjectBoqWorkbookParser
         return decimal.Round((decimal)number, 6, MidpointRounding.AwayFromZero);
     }
 
+    // Read from its titles, any row with a number in the quantity column is an item: the sheet's own numbering is not known.
     private static bool IsItem(IXLWorksheet sheet, BoqTemplateSheet profile, int row, string stt, string unit) =>
-        !profile.ItemsWithoutStt ? IsWholeNumber(stt)
+        profile.ItemsByQuantity ? HasNumber(sheet.Cell($"{profile.QuantityColumn}{row}"))
+        : !profile.ItemsWithoutStt ? IsWholeNumber(stt)
             : (HasPrice(sheet, profile, row) || Filled(sheet.Cell($"{profile.AmountColumn}{row}")))
               && (unit.Length > 0 || Filled(sheet.Cell($"{profile.QuantityColumn}{row}")));
 
@@ -265,6 +324,8 @@ public static partial class ProjectBoqWorkbookParser
 
     private static bool HasPrice(IXLWorksheet sheet, BoqTemplateSheet profile, int row) =>
         PriceColumns(profile).Any(column => Filled(sheet.Cell($"{column}{row}")));
+
+    private static bool HasNumber(IXLCell cell) => (cell.HasFormula ? cell.CachedValue : cell.Value).IsNumber;
 
     private static bool Filled(IXLCell cell) => cell.HasFormula || !cell.Value.IsBlank;
     // Some sheets write the total label across the STT column (ME base "TỔNG GIÁ TRỊ TRƯỚC THUẾ").

@@ -35,19 +35,26 @@ public sealed class ProjectBoqWorkbooksController(
             : File(ProjectBoqTemplateCatalog.ReadFile(template), XlsxType, template.File));
     }, ct);
 
+    [HttpPost("boq-workbooks/layout"), Consumes("multipart/form-data")]
+    [RequestSizeLimit(ProjectBoqWorkbookParser.MaxFileBytes + 1024 * 1024)]
+    [RequirePermission("proc.boq", "manage")]
+    public Task<IActionResult> Layout(int projectId, IFormFile? file, CancellationToken ct) =>
+        Run("layout", projectId, async _ => Ok(await workbooks.LayoutAsync(projectId, file, ct)), ct);
+
     [HttpPost("boq-workbooks/preview"), Consumes("multipart/form-data")]
     [RequestSizeLimit(ProjectBoqWorkbookParser.MaxFileBytes + 1024 * 1024)]
     [RequirePermission("proc.boq", "manage")]
-    public Task<IActionResult> Preview(int projectId, [FromForm] string? templateCode, IFormFile? file, CancellationToken ct) =>
-        Run("preview", projectId, async _ => Ok(await workbooks.PreviewAsync(projectId, templateCode, file, ct)), ct);
+    public Task<IActionResult> Preview(int projectId, [FromForm] string? templateCode, IFormFile? file, [FromForm] string? mapping, CancellationToken ct) =>
+        Run("preview", projectId, async _ => Ok(await workbooks.PreviewAsync(projectId, templateCode, file, mapping, ct)), ct);
 
     [HttpPost("boq-workbooks"), Consumes("multipart/form-data")]
     [RequestSizeLimit(ProjectBoqWorkbookParser.MaxFileBytes + 1024 * 1024)]
     [RequirePermission("proc.boq", "manage")]
     public Task<IActionResult> Import(int projectId, [FromForm] string? templateCode, IFormFile? file, [FromForm] string? sourceHash,
-        [FromForm] int? upstreamContractId, CancellationToken ct) => Run("import", projectId, async userId =>
+        [FromForm] int? upstreamContractId, [FromForm] string? mapping, [FromForm] bool acceptWarnings, CancellationToken ct) => Run("import", projectId, async userId =>
     {
-        var result = await workbooks.ImportAsync(projectId, templateCode, file, sourceHash, upstreamContractId, userId, ct);
+        var result = await workbooks.ImportAsync(projectId, templateCode, file, sourceHash, upstreamContractId, userId, ct,
+            mapping: mapping, acceptWarnings: acceptWarnings);
         audit.Log(new AuditEvent
         {
             Action = "proc.boq.workbook.import",

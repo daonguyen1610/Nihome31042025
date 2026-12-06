@@ -1,0 +1,167 @@
+using ClosedXML.Excel;
+using NihomeBackend.Services;
+
+namespace nihomebackend.tests.Services;
+
+// A BOQ that is not laid out like a template: columns moved or removed, or a customer's own workbook.
+public sealed class ProjectBoqFlexibleWorkbookTests
+{
+    private static readonly BoqTemplate Template = ProjectBoqTemplateCatalog.Find("PCCC-CAN-HO")!;
+
+    private static byte[] Save(XLWorkbook book)
+    {
+        using var output = new MemoryStream();
+        book.SaveAs(output);
+        return output.ToArray();
+    }
+
+    private static string[] Warnings(BoqWorkbookParseResult result) =>
+        result.Warnings.Select(warning => $"{warning.Code}@{warning.Cell}").ToArray();
+
+    // A customer's list: no item numbers, a price per unit, an amount column and a total row.
+    private static byte[] CustomerList(Action<IXLWorksheet>? change = null)
+    {
+        using var book = new XLWorkbook();
+        book.AddWorksheet("Cover").Cell("A1").Value = "NICON";
+        var sheet = book.AddWorksheet("Bill 1");
+        string[] titles = ["Description", "Unit", "Qty", "Unit Price", "Amount"];
+        for (var column = 0; column < titles.Length; column++) sheet.Cell(2, column + 1).Value = titles[column];
+        sheet.Cell("A3").Value = "Trung tâm báo cháy";
+        sheet.Cell("B3").Value = "bộ";
+        sheet.Cell("C3").Value = 1;
+        sheet.Cell("D3").Value = 8_600_000;
+        sheet.Cell("E3").Value = 8_600_000;
+        sheet.Cell("A4").Value = "Cáp chống cháy";
+        sheet.Cell("B4").Value = "m";
+        sheet.Cell("C4").Value = 50;
+        sheet.Cell("D4").Value = 420_000;
+        sheet.Cell("E4").Value = 21_000_000;
+        sheet.Cell("A5").Value = "Total";
+        sheet.Cell("E5").Value = 29_600_000;
+        change?.Invoke(sheet);
+        return Save(book);
+    }
+
+    [Fact]
+    public void Parse_TemplateWithAColumnInserted_ReadsEveryItemFromItsTitles()
+    {
+        using var book = new XLWorkbook(new MemoryStream(ProjectBoqTemplateCatalog.ReadFile(Template)));
+        var sheet = book.Worksheet("ptct");
+        sheet.Cell("E16").Value = 1;
+        sheet.Cell("F16").Value = 8_600_000;
+        sheet.Cell("E17").Value = 50;
+        sheet.Cell("F17").Value = 420_000;
+        book.RecalculateAllFormulas();
+        // Excel keeps formulas in step when a column is inserted; the numbers are fixed here so the test needs no formulas.
+        foreach (var cell in sheet.CellsUsed().Where(cell => cell.HasFormula).ToList())
+        {
+            var value = cell.Value;
+            cell.Clear(XLClearOptions.Contents);
+            cell.Value = value;
+        }
+        sheet.Column(1).InsertColumnsBefore(1);
+
+        var result = ProjectBoqWorkbookParser.Parse(Save(book), Template);
+
+        Assert.True(result.IsValid, string.Join(", ", result.Issues.Select(issue => issue.Code)));
+        Assert.Equal([("1", 8_600_000m), ("2", 21_000_000m)], result.Lines.Select(line => (line.Stt!, line.Amount)));
+        Assert.Contains("headerMismatch@A14", Warnings(result));
+    }
+
+    [Fact]
+    public void Parse_OtherTemplate_ReadsAWorkbookThatIsNotATemplate()
+    {
+        var result = ProjectBoqWorkbookParser.Parse(CustomerList(), ProjectBoqTemplateCatalog.Other);
+
+        Assert.True(result.IsValid, string.Join(", ", result.Issues.Select(issue => issue.Code)));
+        Assert.Equal([("Trung tâm báo cháy", "bộ", 1m, 8_600_000m, 8_600_000m), ("Cáp chống cháy", "m", 50m, 420_000m, 21_000_000m)],
+            result.Lines.Select(line => (line.Description, line.Unit, line.Quantity, line.UnitPrice!.Value, line.Amount)));
+        Assert.Equal(["S02-R0003", "S02-R0004"], result.Lines.Select(line => line.ItemCode));
+        // The cover has no BOQ columns: it is left out and the person is told.
+        Assert.Equal(["sheetSkipped@"], Warnings(result));
+    }
+
+    [Fact]
+    public void Parse_OtherTemplate_NeedsOnlyANameAndAQuantity()
+    {
+        var result = ProjectBoqWorkbookParser.Parse(CustomerList(sheet =>
+        {
+            sheet.Column("B").Delete(); // Unit
+            sheet.Column("C").Delete(); // Price (after the first delete)
+            sheet.Column("C").Delete(); // Amount
+        }), ProjectBoqTemplateCatalog.Other);
+
+        Assert.True(result.IsValid, string.Join(", ", result.Issues.Select(issue => issue.Code)));
+        var sheetSummary = Assert.Single(result.Sheets);
+        Assert.Equal(2, sheetSummary.ItemCount);
+        Assert.Equal((2, 2), (sheetSummary.MissingPriceCount, sheetSummary.MissingUnitCount));
+    }
+
+    [Fact]
+    public void Parse_OtherTemplate_AWrongAmountIsAWarningAndTheFilesFigureIsKept()
+    {
+        var result = ProjectBoqWorkbookParser.Parse(CustomerList(sheet => sheet.Cell("E4").Value = 20_000_000), ProjectBoqTemplateCatalog.Other);
+
+        Assert.True(result.IsValid);
+        Assert.Contains("amountMismatch@E4", Warnings(result));
+        Assert.Equal(20_000_000m, result.Lines[1].Amount);
+    }
+
+    [Fact]
+    public void Parse_OtherTemplate_HardDataErrorsStayErrors()
+    {
+        var result = ProjectBoqWorkbookParser.Parse(CustomerList(sheet => sheet.Cell("C4").Value = -5), ProjectBoqTemplateCatalog.Other);
+
+        Assert.Equal(["negative@C4"], result.Issues.Select(issue => $"{issue.Code}@{issue.Cell}"));
+    }
+
+    [Fact]
+    public void Parse_OtherTemplate_ReadsTheColumnsThePersonChose_AndKeepsTheChoiceInTheHash()
+    {
+        var bytes = CustomerList(sheet =>
+        {
+            foreach (var title in sheet.Row(2).CellsUsed()) title.Value = "?";
+        });
+        var chosen = new[] { new BoqSheetMapping("Bill 1", 2, null, "A", "B", "C", "D", "E") };
+
+        Assert.Empty(ProjectBoqWorkbookParser.Parse(bytes, ProjectBoqTemplateCatalog.Other).Lines);
+        var result = ProjectBoqWorkbookParser.Parse(bytes, ProjectBoqTemplateCatalog.Other, chosen);
+
+        Assert.True(result.IsValid, string.Join(", ", result.Issues.Select(issue => issue.Code)));
+        Assert.Equal(2, result.Lines.Count);
+        // The same file with other columns is another upload: the confirmation must name the choice too.
+        Assert.NotEqual(
+            result.Sha256,
+            ProjectBoqWorkbookParser.Parse(bytes, ProjectBoqTemplateCatalog.Other, [chosen[0] with { Amount = null }]).Sha256);
+    }
+
+    [Theory]
+    [InlineData("Bill 1", 2, "A", "A")] // The name and the quantity in one column.
+    [InlineData("Bill 1", 2, "A", "1")] // Not a column letter.
+    [InlineData("Bill 1", 2, "A", "XFE")] // Past the last Excel column.
+    [InlineData("Bill 1", 0, "A", "C")] // No such row.
+    [InlineData("Khong co", 2, "A", "C")] // No such sheet.
+    public void Parse_OtherTemplate_RejectsColumnsThatAreNotReal(string sheet, int headerRow, string description, string quantity)
+    {
+        var error = Assert.Throws<BoqWorkbookException>(() => ProjectBoqWorkbookParser.Parse(
+            CustomerList(), ProjectBoqTemplateCatalog.Other, [new BoqSheetMapping(sheet, headerRow, null, description, null, quantity, null, null)]));
+        Assert.Equal("mapping", error.Code);
+    }
+
+    [Fact]
+    public void Layouts_ListsEverySheetWithItsColumns_AndSuggestsTheRowWhenNoTitleIsKnown()
+    {
+        var layouts = ProjectBoqWorkbookParser.Layouts(CustomerList(sheet => sheet.Row(2).Delete()));
+
+        var cover = layouts[0];
+        Assert.Equal("Cover", cover.Sheet);
+        Assert.Null(cover.Detected);
+        var bill = layouts[1];
+        Assert.Null(bill.Detected);
+        Assert.Equal(["A", "B", "C", "D", "E"], bill.Columns.Select(column => column.Letter));
+        Assert.Equal(2, bill.SuggestedHeaderRow); // The first row of text left, after the titles were deleted.
+
+        var found = ProjectBoqWorkbookParser.Layouts(CustomerList())[1].Detected!;
+        Assert.Equal(("A", "C", "D", "E", 2), (found.Description, found.Quantity, found.UnitPrice, found.Amount, found.HeaderRow));
+    }
+}

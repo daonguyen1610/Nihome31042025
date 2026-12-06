@@ -11,17 +11,24 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { boqWorkbookProblem, saveBlob, type BoqWorkbookProblem } from "@/lib/boqWorkbook";
+import {
+  boqWorkbookProblem,
+  isMappingReady,
+  OTHER_BOQ_TEMPLATE,
+  saveBlob,
+  type BoqWorkbookProblem,
+} from "@/lib/boqWorkbook";
+import { BoqColumnPicker, selectClass } from "@/components/admin/BoqColumnPicker";
 import { useI18n } from "@/lib/i18n";
 import { formatVnd } from "@/lib/numberFormat";
 import {
   adminApi,
+  type BoqSheetLayout,
+  type BoqSheetMapping,
   type BoqTemplateResponse,
   type ProjectBoqWorkbookPreviewResponse,
   type ContractResponse,
 } from "@/services/adminApi";
-
-const selectClass = "h-10 w-full min-w-0 rounded-md border bg-background px-3 text-sm";
 
 function ProblemView({ problem }: { problem: BoqWorkbookProblem }) {
   const { t } = useI18n();
@@ -88,12 +95,20 @@ export function BoqWorkbookUploadDialog({
   const [preview, setPreview] = useState<ProjectBoqWorkbookPreviewResponse | null>(null);
   const [problem, setProblem] = useState<BoqWorkbookProblem | null>(null);
   const [busy, setBusy] = useState(false);
+  // The "other" template: the sheets and columns of the chosen file, and the ones to read.
+  const [layouts, setLayouts] = useState<BoqSheetLayout[] | null>(null);
+  const [mapping, setMapping] = useState<BoqSheetMapping[]>([]);
+  const [warningsSeen, setWarningsSeen] = useState(false);
+  const isOther = templateCode === OTHER_BOQ_TEMPLATE;
 
   useEffect(() => {
     if (!open) return;
     setFile(null);
     setPreview(null);
     setProblem(null);
+    setLayouts(null);
+    setMapping([]);
+    setWarningsSeen(false);
     setContractId(
       target.kind === "project" && target.contracts.length === 1
         ? String(target.contracts[0].id)
@@ -127,6 +142,24 @@ export function BoqWorkbookUploadDialog({
     setFile(next);
     setPreview(null);
     setProblem(null);
+    setLayouts(null);
+    setMapping([]);
+    setWarningsSeen(false);
+    if (!next || !isOther) return;
+    void run(async () => {
+      const { data } =
+        target.kind === "project"
+          ? await adminApi.layoutProjectBoqWorkbook(target.projectId, next)
+          : await adminApi.layoutWorkPackageBoq(target.workPackageId, next);
+      setLayouts(data);
+      setMapping(data.flatMap((layout) => (layout.detected ? [layout.detected] : [])));
+    });
+  };
+  const changeMapping = (next: BoqSheetMapping[]) => {
+    setMapping(next);
+    setPreview(null);
+    setProblem(null);
+    setWarningsSeen(false);
   };
   const template = templates.find((item) => item.code === templateCode);
 
@@ -161,6 +194,7 @@ export function BoqWorkbookUploadDialog({
                     {t(item.nameKey)}
                   </option>
                 ))}
+                <option value={OTHER_BOQ_TEMPLATE}>{t("boqWorkbook.template.other")}</option>
               </select>
               <Button
                 type="button"
@@ -237,21 +271,24 @@ export function BoqWorkbookUploadDialog({
               <Button
                 type="button"
                 variant="outline"
-                disabled={busy || !templateCode}
+                disabled={busy || !templateCode || (isOther && !isMappingReady(mapping))}
                 data-testid="boq-workbook-validate"
                 onClick={() =>
                   void run(async () => {
+                    const chosen = isOther ? mapping : undefined;
                     const { data } =
                       target.kind === "project"
                         ? await adminApi.previewProjectBoqWorkbook(
                             target.projectId,
                             templateCode,
                             file,
+                            chosen,
                           )
                         : await adminApi.previewWorkPackageBoq(
                             target.workPackageId,
                             templateCode,
                             file,
+                            chosen,
                           );
                     setPreview(data);
                   })
@@ -260,6 +297,14 @@ export function BoqWorkbookUploadDialog({
                 {t("boqWorkbook.validate")}
               </Button>
             </div>
+          )}
+          {isOther && layouts && (
+            <BoqColumnPicker
+              layouts={layouts}
+              mapping={mapping}
+              disabled={busy}
+              onChange={changeMapping}
+            />
           )}
           {problem && <ProblemView problem={problem} />}
           {preview && (
@@ -303,6 +348,54 @@ export function BoqWorkbookUploadDialog({
                     {t(key)}
                   </p>
                 ))}
+              {preview.warningCount > 0 && (
+                <div
+                  className="space-y-2 rounded-md border border-warning/70 bg-warning-soft p-3 text-warning-strong dark:border-warning/40"
+                  data-testid="boq-workbook-warnings"
+                >
+                  <p className="flex gap-2 text-sm font-medium">
+                    <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+                    {t("boqWorkbook.warningsTitle", { count: preview.warningCount })}
+                  </p>
+                  {preview.warningCount > preview.warnings.length && (
+                    <p className="text-xs">
+                      {t("boqWorkbook.issuesMore", {
+                        shown: preview.warnings.length,
+                        count: preview.warningCount,
+                      })}
+                    </p>
+                  )}
+                  <ul className="max-h-48 space-y-1 overflow-auto text-xs">
+                    {preview.warnings.map((warning, index) => (
+                      <li key={index}>
+                        {warning.sheet && (
+                          <span className="font-semibold">
+                            {warning.cell
+                              ? t("boqWorkbook.issueCell", {
+                                  sheet: warning.sheet,
+                                  cell: warning.cell,
+                                })
+                              : t("boqWorkbook.issueSheet", { sheet: warning.sheet })}
+                            {": "}
+                          </span>
+                        )}
+                        {t(`boqWorkbook.warning.${warning.code}`)}
+                      </li>
+                    ))}
+                  </ul>
+                  <label className="flex items-start gap-2 text-sm">
+                    <input
+                      type="checkbox"
+                      className="mt-1"
+                      checked={warningsSeen}
+                      disabled={busy}
+                      data-testid="boq-workbook-accept-warnings"
+                      onChange={(event) => setWarningsSeen(event.target.checked)}
+                    />
+                    {t("boqWorkbook.acceptWarnings")}
+                  </label>
+                </div>
+              )}
             </section>
           )}
         </div>
@@ -317,11 +410,23 @@ export function BoqWorkbookUploadDialog({
           </Button>
           <Button
             type="button"
-            disabled={busy || !preview || !file || (target.kind === "project" && !contractId)}
+            disabled={
+              busy ||
+              !preview ||
+              !file ||
+              (target.kind === "project" && !contractId) ||
+              (preview.warningCount > 0 && !warningsSeen)
+            }
             data-testid="boq-workbook-confirm"
             onClick={() =>
               void run(async () => {
-                const body = { templateCode, file: file!, sourceHash: preview!.sourceHash };
+                const body = {
+                  templateCode,
+                  file: file!,
+                  sourceHash: preview!.sourceHash,
+                  mapping: isOther ? mapping : undefined,
+                  acceptWarnings: warningsSeen,
+                };
                 const { data } =
                   target.kind === "project"
                     ? await adminApi.importProjectBoqWorkbook(target.projectId, {

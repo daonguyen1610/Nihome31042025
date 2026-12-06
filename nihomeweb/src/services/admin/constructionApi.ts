@@ -45,6 +45,8 @@ import type {
   BoqLibrarySheetOutline,
   BoqTemplateResponse,
   ProjectBoqWorkbookPreviewResponse,
+  BoqSheetLayout,
+  BoqSheetMapping,
   WorkPackageBoqWorkbook,
   MaterialRequestUpsertRequest,
   MaterialRequestResponse,
@@ -101,6 +103,28 @@ import type {
 } from "./types/handover";
 import { postIdempotent, uploadBusinessDocument } from "./helpers";
 import { randomId } from "@/lib/randomId";
+
+interface BoqImportBody {
+  templateCode: string;
+  file: File;
+  sourceHash: string;
+  /** The columns chosen for the "other" template; the server reads them again at import. */
+  mapping?: BoqSheetMapping[];
+  acceptWarnings?: boolean;
+}
+
+// The checks store nothing, so they stay out of the upload tray (a refused check is not a failed upload).
+const untrackedUpload = { headers: { "X-Untracked-Upload": "1" } };
+
+function boqForm(body: Partial<BoqImportBody> & { file: File }) {
+  const form = new FormData();
+  if (body.templateCode) form.append("templateCode", body.templateCode);
+  form.append("file", body.file);
+  if (body.sourceHash) form.append("sourceHash", body.sourceHash);
+  if (body.mapping) form.append("mapping", JSON.stringify(body.mapping));
+  if (body.acceptWarnings) form.append("acceptWarnings", "true");
+  return form;
+}
 
 export const constructionApi = {
   listConstructionTasks: (params: ConstructionTaskListParams = {}) => {
@@ -223,25 +247,25 @@ export const constructionApi = {
     api.get<Blob>(`/operational-projects/${projectId}/procurement/boq-templates/${code}/file`, {
       responseType: "blob",
     }),
-  previewWorkPackageBoq: (packageId: number, templateCode: string, file: File) => {
-    const form = new FormData();
-    form.append("templateCode", templateCode);
-    form.append("file", file);
-    return api.post<ProjectBoqWorkbookPreviewResponse>(
-      `/work-packages/${packageId}/boq-workbooks/preview`,
-      form,
-    );
-  },
-  importWorkPackageBoq: (
+  layoutWorkPackageBoq: (packageId: number, file: File) =>
+    api.post<BoqSheetLayout[]>(
+      `/work-packages/${packageId}/boq-workbooks/layout`,
+      boqForm({ file }),
+      untrackedUpload,
+    ),
+  previewWorkPackageBoq: (
     packageId: number,
-    body: { templateCode: string; file: File; sourceHash: string },
-  ) => {
-    const form = new FormData();
-    form.append("templateCode", body.templateCode);
-    form.append("file", body.file);
-    form.append("sourceHash", body.sourceHash);
-    return api.post<WorkPackageBoqWorkbook>(`/work-packages/${packageId}/boq-workbooks`, form);
-  },
+    templateCode: string,
+    file: File,
+    mapping?: BoqSheetMapping[],
+  ) =>
+    api.post<ProjectBoqWorkbookPreviewResponse>(
+      `/work-packages/${packageId}/boq-workbooks/preview`,
+      boqForm({ templateCode, file, mapping }),
+      untrackedUpload,
+    ),
+  importWorkPackageBoq: (packageId: number, body: BoqImportBody) =>
+    api.post<WorkPackageBoqWorkbook>(`/work-packages/${packageId}/boq-workbooks`, boqForm(body)),
   downloadWorkPackageBoq: (packageId: number, id: number) =>
     api.get<Blob>(`/work-packages/${packageId}/boq-workbooks/${id}/file`, { responseType: "blob" }),
   previewWorkPackageBoqApproval: (
@@ -288,23 +312,28 @@ export const constructionApi = {
         },
       },
     ),
-  previewProjectBoqWorkbook: (projectId: number, templateCode: string, file: File) => {
-    const form = new FormData();
-    form.append("templateCode", templateCode);
-    form.append("file", file);
-    return api.post<ProjectBoqWorkbookPreviewResponse>(
+  layoutProjectBoqWorkbook: (projectId: number, file: File) =>
+    api.post<BoqSheetLayout[]>(
+      `/operational-projects/${projectId}/procurement/boq-workbooks/layout`,
+      boqForm({ file }),
+      untrackedUpload,
+    ),
+  previewProjectBoqWorkbook: (
+    projectId: number,
+    templateCode: string,
+    file: File,
+    mapping?: BoqSheetMapping[],
+  ) =>
+    api.post<ProjectBoqWorkbookPreviewResponse>(
       `/operational-projects/${projectId}/procurement/boq-workbooks/preview`,
-      form,
-    );
-  },
+      boqForm({ templateCode, file, mapping }),
+      untrackedUpload,
+    ),
   importProjectBoqWorkbook: (
     projectId: number,
-    body: { templateCode: string; file: File; sourceHash: string; upstreamContractId?: number },
+    body: BoqImportBody & { upstreamContractId?: number },
   ) => {
-    const form = new FormData();
-    form.append("templateCode", body.templateCode);
-    form.append("file", body.file);
-    form.append("sourceHash", body.sourceHash);
+    const form = boqForm(body);
     if (body.upstreamContractId) form.append("upstreamContractId", String(body.upstreamContractId));
     return api.post<ProjectBoqRevisionResponse>(
       `/operational-projects/${projectId}/procurement/boq-workbooks`,

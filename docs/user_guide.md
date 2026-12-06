@@ -403,8 +403,8 @@ Trước khi gửi báo giá hoặc nộp thầu, các phòng ban làm phần vi
 *Phần trên: BOQ dự án (file Excel)* cho cả công trình.
 
 1. Tải mẫu từ **Thư viện mẫu BOQ** (**Mẫu báo giá → BOQ**), điền khối lượng và đơn giá trong Excel. Giữ tên sheet, dòng tiêu đề và dòng tổng. Dòng không có khối lượng sẽ không thành dòng BOQ.
-2. Chọn **Upload BOQ từ Excel**, chọn mẫu, chọn hợp đồng hoặc giữ **Chưa có hợp đồng (BOQ dự thầu)**.
-3. Chọn **Kiểm tra file**. Bước này chưa lưu gì. Kết quả hiển thị từng sheet: số hạng mục, dòng bỏ qua, thiếu đơn giá/đơn vị, tổng; hoặc liệt kê lỗi theo sheet, ô và cách sửa.
+2. Chọn **Upload BOQ từ Excel**, chọn mẫu, chọn hợp đồng hoặc giữ **Chưa có hợp đồng (BOQ dự thầu)**. File của khách không theo mẫu nào thì chọn **Mẫu BOQ khác** (xem cuối mục này).
+3. Chọn **Kiểm tra file**. Bước này chưa lưu gì. Kết quả hiển thị từng sheet: số hạng mục, dòng bỏ qua, thiếu đơn giá/đơn vị, tổng; hoặc liệt kê lỗi theo sheet, ô và cách sửa. Nếu file khác mẫu (thiếu hoặc thêm sheet, xóa hoặc chèn cột, xóa dòng tổng, thành tiền hoặc tổng lệch) thì hệ thống đọc theo tiêu đề thật của sheet và hiện **cảnh báo** từng điểm. Đọc cảnh báo, tích **Tôi đã xem các cảnh báo trên** rồi mới tạo được phiên bản. Số âm, ô số chứa chữ, công thức lỗi hoặc file không có dòng hạng mục vẫn là lỗi và phải sửa trong Excel.
 4. Chọn **Xác nhận tạo phiên bản Nháp**. Mỗi lần upload tạo một phiên bản R1, R2…; bản cũ giữ làm lịch sử. **Tải file BOQ** tải lại đúng file đã upload.
 5. Khi đủ đơn giá, chọn **Gửi duyệt**, xem trước email tới trưởng nhóm rồi xác nhận. Bản còn thiếu đơn giá chỉ ở trạng thái Nháp.
 6. Trưởng nhóm (hoặc quản trị viên), khác người upload, chọn **Duyệt** hoặc **Từ chối** kèm lý do.
@@ -421,6 +421,8 @@ BOQ được duyệt hiển thị **Đã duyệt (dự thầu)**: các phòng xe
 | Từ chối (`Rejected`) | Sửa và gửi lại được |
 
 Người duyệt phải khác người lập. Chào giá đã được báo giá tham chiếu thì bị khóa. Báo giá chỉ chọn được giá đầu vào **Đã duyệt**, còn hiệu lực, cùng dự án và cùng nhóm công việc Cung ứng. Khi đã chọn, tổng tiền được chụp lại vào báo giá; sửa giá đầu vào sau đó không đổi giá đã báo.
+
+**Mẫu BOQ khác.** Dùng khi file của khách không theo mẫu nào. Chọn **Mẫu BOQ khác** (không có file mẫu để tải), chọn file. Hệ thống đoán sheet và cột từ tiêu đề, rồi hiện bảng **Chọn sheet và cột cần đọc**: bỏ chọn sheet không phải BOQ (bìa, tổng hợp), sửa cột đoán sai, nhập lại **Dòng tiêu đề cuối cùng** nếu cần. Mỗi sheet cần cột tên hạng mục và cột khối lượng (dấu \*); STT, đơn vị, đơn giá, thành tiền có thể bỏ trống, hạng mục thiếu đơn giá sẽ chặn khi **Gửi duyệt** như thường lệ. Mọi dòng có số ở cột khối lượng là một hạng mục. Cách chọn cột chỉ áp cho lần upload này, không lưu thành mẫu.
 
 **Các mẫu BOQ báo giá.** Chỉ điền vào ô cho phép; không sửa công thức và dòng tổng.
 
