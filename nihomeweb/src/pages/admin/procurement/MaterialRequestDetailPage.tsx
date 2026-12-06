@@ -33,6 +33,7 @@ import { useToast } from "@/hooks/use-toast";
 import { extractApiError } from "@/lib/apiError";
 import { ADMIN_PERMS } from "@/lib/adminPermissions";
 import { useI18n } from "@/lib/i18n";
+import { MaterialSampleWarnings } from "@/components/admin/MaterialSampleWarnings";
 import {
   adminApi,
   type KpiUserOptionResponse,
@@ -519,6 +520,13 @@ const MaterialRequestDetailPage = () => {
               {t("procurement.request.detail.linesDescription")}
             </p>
           </div>
+          <MaterialSampleWarnings
+            projectId={request.operationalProjectId}
+            lines={request.lines.map((line) => ({
+              label: line.itemCode,
+              warnings: line.materialSampleWarnings,
+            }))}
+          />
           <div className="grid gap-3 xl:hidden">
             {request.lines.map((line) => (
               <article

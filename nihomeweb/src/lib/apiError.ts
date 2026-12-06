@@ -216,6 +216,14 @@ export function extractApiError(err: unknown, fallback?: string, translate?: Tra
             .replace(/_([a-z])/g, (_, letter: string) => letter.toUpperCase())}`,
         );
       }
+      if (typeof data.code === "string" && data.code.startsWith("MATERIAL_SAMPLE_")) {
+        return translate(
+          `materialSamples.error.${data.code
+            .slice("MATERIAL_SAMPLE_".length)
+            .toLowerCase()
+            .replace(/_([a-z])/g, (_, letter: string) => letter.toUpperCase())}`,
+        );
+      }
       if (typeof data.code === "string" && data.code.startsWith("KPI_")) {
         return translate(kpiCodeKey(data.code));
       }

@@ -35,6 +35,7 @@ import { useToast } from "@/hooks/use-toast";
 import { ADMIN_PERMS } from "@/lib/adminPermissions";
 import { extractApiError } from "@/lib/apiError";
 import { useI18n } from "@/lib/i18n";
+import { MaterialSampleWarnings } from "@/components/admin/MaterialSampleWarnings";
 import {
   adminApi,
   type ConstructionResourceRequestResponse,
@@ -323,6 +324,10 @@ export function ResourceRequestsPanel({ projectId, scope = "execute" }: ScopePro
                   </div>
                 </dl>
                 <p className="text-sm">{row.reason}</p>
+                <MaterialSampleWarnings
+                  projectId={projectId}
+                  lines={[{ warnings: row.materialSampleWarnings }]}
+                />
                 {row.status === "Draft" && canEditRow(row.createdByUserId) && (
                   <div className="flex flex-wrap items-center gap-2">
                     <Button

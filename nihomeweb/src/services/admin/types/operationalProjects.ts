@@ -2,6 +2,7 @@ import type { WorkPackageBoqWorkbook } from "./procurement";
 import type { OpportunityStage } from "./opportunities";
 import type { QuoteStatus, QuoteMethod, QuoteApprovalStep } from "./quotes";
 import type { ContractStatus } from "./contracts";
+import type { MaterialSampleWarning } from "@/services/materialSamplesApi";
 import type { DesignReviewStage } from "./designProjects";
 import type { PersonIdentity } from "@/lib/people";
 import type { VendorResponse } from "./vendors";
@@ -644,6 +645,7 @@ export interface ConstructionResourceRequestResponse {
   suppliedByUserId?: number | null;
   supplyDocumentId?: number | null;
   boqUsageLevel?: BoqUsageLevel | null;
+  materialSampleWarnings?: MaterialSampleWarning[] | null;
   rowVersion: string;
 }
 
