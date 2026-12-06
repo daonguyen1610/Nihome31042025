@@ -209,6 +209,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IVariationOrderService, VariationOrderService>();
         services.AddScoped<IRfiService, RfiService>();
         services.AddScoped<ISiteSubmittalService, SiteSubmittalService>();
+        services.AddScoped<ISiteSubmittalRegisterExportService, SiteSubmittalRegisterExportService>();
         services.AddScoped<IRfiRegisterExportService, RfiRegisterExportService>();
         services.AddScoped<MyWorkService>();
         services.AddScoped<PendingApprovalService>();

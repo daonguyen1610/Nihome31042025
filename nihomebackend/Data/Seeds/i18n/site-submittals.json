@@ -70,5 +70,13 @@
     "en": "Project {{projectCode}}: {{workItem}}. Do not build from this copy. Reason: {{reason}}.",
     "zh": "项目 {{projectCode}}：{{workItem}}。请勿按此版本施工。原因：{{reason}}。",
     "ja": "プロジェクト {{projectCode}}：{{workItem}}。この版では施工しないでください。理由：{{reason}}。"
+  },
+  {
+    "key": "deletionImpact.item.operations.siteSubmittals",
+    "category": "deletionImpact",
+    "vi": "Dòng trong sổ shop drawing",
+    "en": "Rows in the shop drawing register",
+    "zh": "Shop Drawing 台账记录",
+    "ja": "ショップドローイング台帳の行"
   }
 ]

@@ -558,6 +558,10 @@ internal static class DeletionImpactPlanner
         await AddAsync(items, "operations.constructionResources", DeletionImpactActions.Block,
             db.ConstructionResourceRequests.Where(item => item.OperationalProjectId == projectId),
             item => item.Id, item => item.Code, ct);
+        // The register keeps its history, so a project with shop drawing rows cannot be deleted.
+        await AddAsync(items, "operations.siteSubmittals", DeletionImpactActions.Block,
+            db.SiteSubmittals.Where(item => item.OperationalProjectId == projectId), item => item.Id,
+            item => item.WorkItem, ct);
         await AddAsync(items, "operations.procurementOpenRequests", DeletionImpactActions.Delete,
             db.MaterialRequests.Where(item => item.OperationalProjectId == projectId &&
                 (item.Status == MaterialRequestStatus.Draft || item.Status == MaterialRequestStatus.Rejected ||

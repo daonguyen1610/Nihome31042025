@@ -11,7 +11,8 @@ namespace NihomeBackend.Controllers;
 [ApiController, Authorize]
 [Route("api/operational-projects/{projectId:int}/construction/site-submittals")]
 [Route("api/v1/operational-projects/{projectId:int}/construction/site-submittals")]
-public sealed class SiteSubmittalsController(ISiteSubmittalService service, IProjectAccessService access) : ControllerBase
+public sealed class SiteSubmittalsController(
+    ISiteSubmittalService service, IProjectAccessService access, ISiteSubmittalRegisterExportService register) : ControllerBase
 {
     private const string Module = "construction.shop-drawings";
 
@@ -86,6 +87,21 @@ public sealed class SiteSubmittalsController(ISiteSubmittalService service, IPro
 
     [HttpGet("{id:int}/submissions/{submissionId:int}/approved-content"), RequirePermission(Module, "view")]
     public Task<IActionResult> ApprovedContent(int projectId, int id, int submissionId, CancellationToken ct) => Download(projectId, id, submissionId, true, ct);
+
+    /// <summary>PH-07: exports the register as form TC-M04, files it in the project documents and returns the workbook.</summary>
+    [HttpPost("export"), RequirePermission(Module, "manage")]
+    public async Task<IActionResult> Export(int projectId, CancellationToken ct)
+    {
+        if (!TryUserId(out var userId)) return Unauthorized();
+        if (!await access.CanViewOperationalProjectAsync(userId, projectId, ct)) return NotFound();
+        try
+        {
+            var result = await register.ExportAsync(projectId, userId, ct);
+            return File(result.Content, SiteSubmittalRegisterExportService.ContentType, result.FileName);
+        }
+        catch (ConstructionOperationException ex) { return BadRequest(new { message = ex.Message }); }
+        catch (ProjectDocumentValidationException ex) { return BadRequest(new { message = ex.Message }); }
+    }
 
     private async Task<IActionResult> Download(int projectId, int id, int submissionId, bool approved, CancellationToken ct)
     {
