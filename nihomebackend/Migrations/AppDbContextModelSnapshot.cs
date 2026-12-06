@@ -11574,11 +11574,23 @@ namespace nihomebackend.Migrations
                     b.Property<int?>("OwnerUserId")
                         .HasColumnType("int");
 
+                    b.Property<int>("RevisionNumber")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("RevisionRecordId")
+                        .HasColumnType("int");
+
                     b.Property<string>("Status")
                         .IsConcurrencyToken()
                         .IsRequired()
                         .HasMaxLength(30)
                         .HasColumnType("nvarchar(30)");
+
+                    b.Property<DateTime?>("SupersededAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("SupersedesShopDrawingId")
+                        .HasColumnType("int");
 
                     b.Property<string>("Title")
                         .IsRequired()
@@ -11599,9 +11611,15 @@ namespace nihomebackend.Migrations
 
                     b.HasIndex("OwnerUserId");
 
+                    b.HasIndex("RevisionRecordId");
+
                     b.HasIndex("Status");
 
-                    b.HasIndex("DesignProjectId", "DrawingCode")
+                    b.HasIndex("SupersedesShopDrawingId")
+                        .IsUnique()
+                        .HasFilter("[SupersedesShopDrawingId] IS NOT NULL AND [Status] <> 'Released' AND [Status] <> 'Rejected'");
+
+                    b.HasIndex("DesignProjectId", "DrawingCode", "RevisionNumber")
                         .IsUnique();
 
                     b.ToTable("shop_drawings", (string)null);
@@ -17356,9 +17374,23 @@ namespace nihomebackend.Migrations
                         .HasForeignKey("OwnerUserId")
                         .OnDelete(DeleteBehavior.NoAction);
 
+                    b.HasOne("NihomeBackend.Models.DrawingRevision", "RevisionRecord")
+                        .WithMany()
+                        .HasForeignKey("RevisionRecordId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.HasOne("NihomeBackend.Models.ShopDrawing", "SupersedesShopDrawing")
+                        .WithMany()
+                        .HasForeignKey("SupersedesShopDrawingId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
                     b.Navigation("DesignProject");
 
                     b.Navigation("Owner");
+
+                    b.Navigation("RevisionRecord");
+
+                    b.Navigation("SupersedesShopDrawing");
                 });
 
             modelBuilder.Entity("NihomeBackend.Models.SiteDiary", b =>
