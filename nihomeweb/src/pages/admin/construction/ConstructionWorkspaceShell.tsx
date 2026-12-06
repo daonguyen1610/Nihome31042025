@@ -115,8 +115,8 @@ export function ConstructionWorkspaceShell({
     <AdminLayout>
       <div className={cn("space-y-5", touchFriendly && "construction-touch")} data-testid={testId}>
         <PageHeader title={title} description={description} />
-        <div className="flex flex-col gap-3 rounded-lg border bg-card p-4 sm:flex-row sm:items-end">
-          <div className="w-full min-w-0 space-y-1.5 sm:max-w-md">
+        <div className="flex flex-col gap-4 rounded-lg border bg-card p-4 lg:flex-row lg:items-end lg:gap-6">
+          <div className="w-full min-w-0 space-y-1.5 lg:w-[26rem] lg:shrink-0">
             <Label htmlFor={`${testId}-project`}>
               {t("construction.common.operationalProject")}
             </Label>
@@ -147,14 +147,32 @@ export function ConstructionWorkspaceShell({
             />
           </div>
           {selectedProject && (
-            <div className="flex min-h-11 items-center">
-              <Badge
-                variant="outline"
-                className={operationalProjectStatusClass[selectedProject.status]}
-              >
-                {t(`operationalProjects.status.${selectedProject.status}`)}
-              </Badge>
-            </div>
+            <>
+              <div className="flex min-h-11 items-center">
+                <Badge
+                  variant="outline"
+                  className={operationalProjectStatusClass[selectedProject.status]}
+                >
+                  {t(`operationalProjects.status.${selectedProject.status}`)}
+                </Badge>
+              </div>
+              <dl className="grid min-w-0 grid-cols-1 gap-x-6 gap-y-3 sm:grid-cols-2 lg:flex-1">
+                <div className="min-w-0">
+                  <dt className="text-xs text-muted-foreground">
+                    {t("operationalProjects.field.customer")}
+                  </dt>
+                  <dd className="break-words text-sm">{selectedProject.customerName}</dd>
+                </div>
+                {selectedProject.projectManagerName && (
+                  <div className="min-w-0">
+                    <dt className="text-xs text-muted-foreground">
+                      {t("operationalProjects.field.manager")}
+                    </dt>
+                    <dd className="break-words text-sm">{selectedProject.projectManagerName}</dd>
+                  </div>
+                )}
+              </dl>
+            </>
           )}
         </div>
 
