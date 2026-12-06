@@ -5,9 +5,12 @@ import { useSearchParams } from "react-router-dom";
 import AdminLayout from "@/components/layout/AdminLayout";
 import { cn } from "@/lib/utils";
 import { PageEmpty, PageError, PageLoading } from "@/components/PageState";
+import { PageHeader } from "@/components/admin/ListLayout";
+import { Badge } from "@/components/ui/badge";
 import { Label } from "@/components/ui/label";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { useI18n } from "@/lib/i18n";
+import { operationalProjectStatusClass } from "@/lib/operationalProjectStatus";
 import { adminApi, type OperationalProjectListItemResponse } from "@/services/adminApi";
 import { selectAccessibleProjectId } from "./constructionProjectSelection";
 
@@ -44,6 +47,7 @@ export function ConstructionWorkspaceShell({
   const [scopeError, setScopeError] = useState<string | null>(null);
 
   const selectedProjectId = selectAccessibleProjectId(requestedProjectId, projects);
+  const selectedProject = projects.find((project) => project.id === selectedProjectId);
 
   useEffect(() => {
     let active = true;
@@ -110,12 +114,9 @@ export function ConstructionWorkspaceShell({
   return (
     <AdminLayout>
       <div className={cn("space-y-5", touchFriendly && "construction-touch")} data-testid={testId}>
-        <header className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
-          <div className="min-w-0 space-y-2">
-            <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
-            <p className="max-w-3xl text-sm text-muted-foreground">{description}</p>
-          </div>
-          <div className="w-full min-w-0 space-y-1.5 lg:w-[26rem] lg:shrink-0">
+        <PageHeader title={title} description={description} />
+        <div className="flex flex-col gap-3 rounded-lg border bg-card p-4 sm:flex-row sm:items-end">
+          <div className="w-full min-w-0 space-y-1.5 sm:max-w-md">
             <Label htmlFor={`${testId}-project`}>
               {t("construction.common.operationalProject")}
             </Label>
@@ -145,7 +146,17 @@ export function ConstructionWorkspaceShell({
               className="h-auto min-h-11 whitespace-normal py-2 text-left [&>span>span]:whitespace-normal [&>span>span]:break-words [&>span>span]:overflow-visible"
             />
           </div>
-        </header>
+          {selectedProject && (
+            <div className="flex min-h-11 items-center">
+              <Badge
+                variant="outline"
+                className={operationalProjectStatusClass[selectedProject.status]}
+              >
+                {t(`operationalProjects.status.${selectedProject.status}`)}
+              </Badge>
+            </div>
+          )}
+        </div>
 
         {loading ? (
           <PageLoading />
