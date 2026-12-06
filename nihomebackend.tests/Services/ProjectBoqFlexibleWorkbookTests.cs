@@ -343,6 +343,47 @@ public sealed class ProjectBoqFlexibleWorkbookTests
     }
 
     [Fact]
+    public void Parse_OtherTemplate_ARepeatedTitleRowInTheMiddle_KeepsTheSectionHeading()
+    {
+        var result = ProjectBoqWorkbookParser.Parse(CustomerList(sheet =>
+        {
+            sheet.Row(3).InsertRowsAbove(1);
+            sheet.Cell("A3").Value = "HỆ THỐNG BÁO CHÁY";
+            sheet.Row(5).InsertRowsAbove(1);
+            string[] titles = ["Nội dung công việc", "ĐVT", "Khối lượng", "Đơn giá", "Thành tiền"];
+            for (var column = 0; column < titles.Length; column++) sheet.Cell(5, column + 1).Value = titles[column];
+        }), ProjectBoqTemplateCatalog.Other);
+
+        Assert.Equal(2, result.Lines.Count);
+        Assert.All(result.Lines, line => Assert.Equal("HỆ THỐNG BÁO CHÁY", line.GroupName));
+    }
+
+    [Fact]
+    public void Parse_OtherTemplate_AHeadingThatStartsWithTotal_StillGroupsItsItems()
+    {
+        var result = ProjectBoqWorkbookParser.Parse(CustomerList(sheet =>
+        {
+            sheet.Row(4).InsertRowsAbove(1);
+            sheet.Cell("A4").Value = "TOTAL STATION & SURVEY EQUIPMENT";
+        }), ProjectBoqTemplateCatalog.Other);
+
+        Assert.Equal("TOTAL STATION & SURVEY EQUIPMENT", result.Lines[1].GroupName);
+    }
+
+    [Fact]
+    public void Parse_OtherTemplate_ATotalLabelTypedWithCombiningAccents_IsStillATotal()
+    {
+        var combined = "Tổng cộng".Normalize(System.Text.NormalizationForm.FormD);
+        var result = ProjectBoqWorkbookParser.Parse(CustomerList(sheet =>
+        {
+            sheet.Cell("A5").Value = combined;
+            sheet.Cell("C5").Value = 51;
+        }), ProjectBoqTemplateCatalog.Other);
+
+        Assert.Equal(2, result.Lines.Count);
+    }
+
+    [Fact]
     public void Parse_AFileThatOnlyLooksLikeAWorkbook_IsRefusedAsAFile()
     {
         using var output = new MemoryStream();

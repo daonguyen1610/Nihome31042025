@@ -35,6 +35,9 @@ public static partial class BoqHeaderDetector
     // A repeated title row inside a sheet ("KL", "Số lượng") is a heading, not a quantity.
     public static bool IsQuantityTitle(string text) => Key(text) is { Length: > 0 } key && Roles.First(role => role.Role == "Quantity").Matches(key);
 
+    // A page-break row that repeats the column titles: three or more of its cells are titles.
+    public static bool IsTitleRow(IXLWorksheet sheet, int row) => RolesIn(sheet, row, MaxColumns).Count >= 3;
+
     // "Mã hiệu đơn giá" or "Mã công việc" is a code column, not the price or the name.
     private static bool IsCode(string text) => new[] { "mahieu", "macongviec", "mahang", "madinhmuc", "mavattu", "masocv" }.Any(prefix => text.StartsWith(prefix, StringComparison.Ordinal));
 

@@ -183,7 +183,7 @@ public static partial class ProjectBoqWorkbookParser
                 var brokenFormula = quantityCell.HasFormula && !quantityCell.CachedValue.IsText && !HasNumber(quantityCell);
                 if (!IsBareNumber(description) && brokenFormula) Number(sheet, quantityAddress, result);
                 else if (!IsBareNumber(description) && !HasNumber(quantityCell) && LooksLikeNumber(Text(quantityCell))) result.Add(new("number", profile.Name, quantityAddress));
-                else if (description.Length > 0 && !IsBareNumber(description) && !IsTotalLabel(normalized) &&
+                else if (description.Length > 0 && !IsBareNumber(description) && !IsTotalLabel(normalized) && !BoqHeaderDetector.IsTitleRow(sheet, row) &&
                     (!Filled(quantityCell) || BoqHeaderDetector.IsQuantityTitle(Text(quantityCell))) && !IsSubtotal(profile, normalized))
                     group = Truncate(description, MaxDescription);
                 continue;
@@ -380,8 +380,9 @@ public static partial class ProjectBoqWorkbookParser
 
     // "Tổng cộng", "Total", "Subtotal" and "Cộng A" close a section; a row that has a unit or a price is an item named so ("Total flooding").
     private static bool IsTotalLabel(string normalized) =>
-        normalized.StartsWith("TỔNGCỘNG", StringComparison.Ordinal) || normalized.StartsWith("TOTAL", StringComparison.Ordinal) ||
-        normalized.StartsWith("SUBTOTAL", StringComparison.Ordinal) || normalized.StartsWith("CỘNG", StringComparison.Ordinal) && normalized.Length <= 8;
+        normalized.StartsWith("TỔNGCỘNG", StringComparison.Ordinal) ||
+        normalized.Length <= 10 && new[] { "TOTAL", "SUBTOTAL", "GRANDTOTAL" }.Any(label => normalized.StartsWith(label, StringComparison.Ordinal)) ||
+        normalized.StartsWith("CỘNG", StringComparison.Ordinal) && normalized.Length <= 8;
 
     private static bool HasNumber(IXLCell cell) => (cell.HasFormula ? cell.CachedValue : cell.Value).IsNumber;
 
@@ -418,7 +419,8 @@ public static partial class ProjectBoqWorkbookParser
             : value.IsText ? value.GetText().Trim() : string.Empty;
     }
 
-    private static string Normalize(string text) => Spaces().Replace(text, "").ToUpperInvariant();
+    // Composed form, so text typed with combining accents ("Tổng cộng") still matches a label.
+    private static string Normalize(string text) => Spaces().Replace(text, "").Normalize(System.Text.NormalizationForm.FormC).ToUpperInvariant();
 
     [GeneratedRegex(@"\s+")]
     private static partial Regex Spaces();
