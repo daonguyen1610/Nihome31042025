@@ -7,6 +7,7 @@ import { PageLoading } from "@/components/PageState";
 import AdminLayout from "@/components/layout/AdminLayout";
 import CmScheduleTemplateConfig from "@/components/admin/CmScheduleTemplateConfig";
 import WorkPackageApprovalTemplateConfig from "@/components/admin/WorkPackageApprovalTemplateConfig";
+import ApprovalEmailTemplateConfig from "@/components/admin/ApprovalEmailTemplateConfig";
 import ContractReminderTemplateConfig from "@/components/admin/ContractReminderTemplateConfig";
 import { useI18n } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
@@ -30,12 +31,14 @@ type TabType =
   | "quoteApproval"
   | "quoteDecision"
   | "contract"
-  | "approval";
+  | "approval"
+  | "approvalQueue";
 
 const CUSTOM_TEMPLATE_TABS = [
   "cmSchedule",
   "contract",
   "approval",
+  "approvalQueue",
   "quoteApproval",
   "quoteDecision",
 ];
@@ -75,6 +78,10 @@ const TEMPLATE_GROUPS: { labelKey: string; tabs: { tab: TabType; nameKey: string
   {
     labelKey: "emailTemplate.group.workPackages",
     tabs: [{ tab: "approval", nameKey: "approvalEmail.tab" }],
+  },
+  {
+    labelKey: "emailTemplate.group.approvals",
+    tabs: [{ tab: "approvalQueue", nameKey: "approvalQueue.tab" }],
   },
 ];
 const ALL_TEMPLATES = TEMPLATE_GROUPS.flatMap((group) => group.tabs);
@@ -463,6 +470,12 @@ const EmailTemplateConfig = () => {
             <div hidden={activeTab !== "approval"}>
               <WorkPackageApprovalTemplateConfig
                 active={activeTab === "approval"}
+                actionsContainer={actionsContainer}
+              />
+            </div>
+            <div hidden={activeTab !== "approvalQueue"}>
+              <ApprovalEmailTemplateConfig
+                active={activeTab === "approvalQueue"}
                 actionsContainer={actionsContainer}
               />
             </div>

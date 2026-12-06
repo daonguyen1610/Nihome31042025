@@ -1,3 +1,4 @@
+using NihomeBackend.Infrastructure;
 using Microsoft.EntityFrameworkCore;
 using NihomeBackend.Data;
 using NihomeBackend.Models;
@@ -13,7 +14,8 @@ namespace NihomeBackend.Services;
 /// Only the current step's reviewer advances it; the author never reviews.
 /// </summary>
 public sealed class ContractReviewService(AppDbContext db, IPermissionService permissions,
-    IContractService contracts, INotificationService notifications, ILogger<ContractReviewService> logger)
+    IContractService contracts, INotificationService notifications, ApprovalEmailService emails,
+    IHttpContextAccessor httpContext, ILogger<ContractReviewService> logger)
 {
     public const string Module = "contracts";
     public const string Action = "sign";
@@ -83,12 +85,14 @@ public sealed class ContractReviewService(AppDbContext db, IPermissionService pe
             throw new ContractValidationException("Mỗi người chỉ duyệt một bước. Chọn người khác cho các bước còn lại.",
                 "CONTRACT_REVIEW_PERSON_TWICE");
 
+        await EnsureEmailsAsync(steps.Select(s => s.ApproverUserId), ct);
         steps[0] = steps[0] with { StartedAt = DateTime.UtcNow };
         entity.ReviewStepsJson = QuoteApprovalChain.Write(steps);
         entity.ReviewStepIndex = 0;
         entity.ReviewSubmittedByUserId = callerId;
         entity.Status = ContractStatus.UnderReview;
         Touch(entity, callerId);
+        await EnqueueRequestAsync(entity, steps[0].ApproverUserId, callerId, ct);
         await CrmConcurrency.SaveChangesAsync(db, ct);
         await NotifyAsync(steps[0].ApproverUserId, "contract.review-requested", entity, null);
         return await contracts.GetAsync(id, callerId, canSeeAll: true, ct);
@@ -96,10 +100,12 @@ public sealed class ContractReviewService(AppDbContext db, IPermissionService pe
 
     /// <summary>The current reviewer approves: the next step starts, or the last one approves the contract.</summary>
     public async Task<ContractResponse?> ApproveAsync(int id, ContractReviewDecisionRequest req, int callerId,
-        CancellationToken ct)
+        CancellationToken ct, int? actedByUserId = null)
     {
         var (entity, steps, index) = await CurrentStepAsync(id, req.RowVersion, callerId, ct);
         if (entity is null) return null;
+        // The next approver must be reachable by email before this step is decided (FR-042).
+        if (index < steps.Count - 1) await EnsureEmailsAsync([steps[index + 1].ApproverUserId], ct);
         var now = DateTime.UtcNow;
         steps[index] = steps[index] with { DecidedAt = now };
         var last = index == steps.Count - 1;
@@ -108,6 +114,10 @@ public sealed class ContractReviewService(AppDbContext db, IPermissionService pe
         entity.ReviewStepIndex = last ? null : index + 1;
         if (last) entity.Status = ContractStatus.Approved;
         Touch(entity, callerId);
+        if (last)
+            await EnqueueResultAsync("contract.review-approved", entity, callerId, actedByUserId, null, ct);
+        else
+            await EnqueueRequestAsync(entity, steps[index + 1].ApproverUserId, entity.ReviewSubmittedByUserId ?? callerId, ct);
         await CrmConcurrency.SaveChangesAsync(db, ct);
         if (last)
             await NotifyAsync(entity.ReviewSubmittedByUserId, "contract.review-approved", entity, null);
@@ -118,7 +128,7 @@ public sealed class ContractReviewService(AppDbContext db, IPermissionService pe
 
     /// <summary>The current reviewer sends the contract back to Draft with a reason; the chain ends.</summary>
     public async Task<ContractResponse?> RejectAsync(int id, ContractReviewDecisionRequest req, int callerId,
-        CancellationToken ct)
+        CancellationToken ct, int? actedByUserId = null)
     {
         var reason = req.Note?.Trim();
         if (string.IsNullOrEmpty(reason))
@@ -127,6 +137,7 @@ public sealed class ContractReviewService(AppDbContext db, IPermissionService pe
         var (entity, _, _) = await CurrentStepAsync(id, req.RowVersion, callerId, ct);
         if (entity is null) return null;
         var submitter = entity.ReviewSubmittedByUserId;
+        await EnqueueResultAsync("contract.review-rejected", entity, callerId, actedByUserId, reason, ct);
         ClearReview(entity);
         entity.Status = ContractStatus.Draft;
         Touch(entity, callerId);
@@ -176,6 +187,50 @@ public sealed class ContractReviewService(AppDbContext db, IPermissionService pe
     {
         entity.UpdatedAt = DateTime.UtcNow;
         entity.UpdatedByUserId = callerId;
+    }
+
+    private async Task EnsureEmailsAsync(IEnumerable<int> approverIds, CancellationToken ct)
+    {
+        var missing = await emails.WithoutEmailAsync(approverIds, ct);
+        if (missing.Count > 0) throw new ApprovalEmailMissingException(missing);
+    }
+
+    /// <summary>Adds the request rows to the context; the caller's save commits them with the step.</summary>
+    private async Task EnqueueRequestAsync(Contract entity, int approverId, int submitterId, CancellationToken ct)
+    {
+        if (LinkOf(entity) is not { } link) return;
+        var authors = new HashSet<int> { submitterId };
+        if (entity.OwnerUserId is int owner) authors.Add(owner);
+        await emails.EnqueueRequestAsync("contract.review-requested", "Contract", entity.Id, approverId, submitterId,
+            authors, Values(entity, await NameAsync(submitterId, ct), null), link, ct);
+    }
+
+    private async Task EnqueueResultAsync(string code, Contract entity, int callerId, int? actedByUserId, string? reason,
+        CancellationToken ct)
+    {
+        if (entity.ReviewSubmittedByUserId is not int submitter || LinkOf(entity) is not { } link) return;
+        var deciders = new[] { callerId, actedByUserId ?? callerId }.Distinct().ToList();
+        await emails.EnqueueResultAsync(code, "Contract", entity.Id, submitter, deciders,
+            Values(entity, await NameAsync(actedByUserId ?? callerId, ct), reason), link, ct);
+    }
+
+    private static Dictionary<string, string> Values(Contract entity, string sender, string? reason) => new()
+    {
+        ["contractNumber"] = entity.ContractNumber,
+        ["senderName"] = sender,
+        ["reason"] = reason ?? "",
+    };
+
+    private async Task<string> NameAsync(int userId, CancellationToken ct) =>
+        await db.Users.AsNoTracking().Where(u => u.Id == userId).Select(u => u.FullName ?? u.Email).FirstOrDefaultAsync(ct) ?? "";
+
+    /// <summary>The absolute link of the record; without a request (no known address) no email is queued and the decision still saves.</summary>
+    private string? LinkOf(Contract entity)
+    {
+        var origin = PublicOrigin.FromRequest(httpContext.HttpContext?.Request);
+        if (origin is null)
+            logger.LogWarning("Approval email skipped: operation=enqueue outcome=no-origin contractId={ContractId}", entity.Id);
+        return origin is null ? null : $"{origin}/admin/contracts/{entity.Id}";
     }
 
     private async Task NotifyAsync(int? userId, string template, Contract entity, string? reason)

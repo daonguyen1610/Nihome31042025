@@ -2058,6 +2058,231 @@ public class ContractsControllerTests : IntegrationTestBase
             .RoleCode.Should().Be("BGD");
     }
 
+    private async Task<(int ContractId, int LegalId, int SalesHeadId)> SalesContractWithTwoStepReviewAsync()
+    {
+        await RemoveContractSignWorkflowAsync();
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SUPER_ADMIN"));
+        (await Client.PostAsJsonAsync("/api/workflows", new
+        {
+            module = "contracts",
+            action = "sign",
+            name = "Ký hợp đồng",
+            isActive = true,
+            sortOrder = 20,
+            steps = new object[]
+            {
+                new { order = 1, name = "Pháp chế soát xét", approverRoleCode = "LEGAL_OFFICER", slaHours = 24, requireAllApprovers = false },
+                new { order = 2, name = "Trưởng phòng Kinh doanh xác nhận", approverRoleCode = "DEPT_HEAD:CRM", slaHours = 24, requireAllApprovers = false },
+            },
+        })).StatusCode.Should().Be(HttpStatusCode.Created);
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALE"));
+        var contractId = await CreateContractAsync(await CreateCustomerAsync());
+        return (contractId, await SeededUserIdAsync("LEGAL_OFFICER"), await SeededUserIdAsync("DEPT_HEAD:CRM"));
+    }
+
+    private Task<List<ApprovalEmail>> ApprovalEmailsOfAsync(int contractId) => WithDbAsync(db =>
+        db.ApprovalEmails.AsNoTracking().Where(e => e.RefEntityType == "Contract" && e.RefEntityId == contractId)
+            .OrderBy(e => e.Id).ToListAsync());
+
+    [Fact]
+    public async Task ContractReview_QueuesTheRequestAndResultEmails_ToTheRightPeople()
+    {
+        try
+        {
+            var (contractId, legalId, salesHeadId) = await SalesContractWithTwoStepReviewAsync();
+            var saleId = await SeededUserIdAsync("SALE");
+            (await Client.PostAsJsonAsync($"/api/contracts/{contractId}/review/submit",
+                new { reviewerUserIds = Array.Empty<int>(), approverUserIds = new[] { legalId, salesHeadId } }))
+                .StatusCode.Should().Be(HttpStatusCode.OK);
+
+            var queued = await ApprovalEmailsOfAsync(contractId);
+            queued.Should().ContainSingle();
+            queued[0].ToUserId.Should().Be(legalId);
+            queued[0].TemplateCode.Should().Be("contract.review-requested");
+            queued[0].Status.Should().Be(ApprovalEmail.Pending);
+            queued[0].Body.Should().Contain($"/admin/contracts/{contractId}");
+
+            foreach (var role in new[] { "LEGAL_OFFICER", "DEPT_HEAD:CRM" })
+            {
+                await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, role));
+                (await Client.PostAsJsonAsync($"/api/contracts/{contractId}/review/approve", new { }))
+                    .StatusCode.Should().Be(HttpStatusCode.OK);
+            }
+            var all = await ApprovalEmailsOfAsync(contractId);
+            all.Select(e => (e.ToUserId, e.TemplateCode)).Should().Equal(
+                (legalId, "contract.review-requested"),
+                (salesHeadId, "contract.review-requested"),
+                (saleId, "contract.review-approved"));
+        }
+        finally
+        {
+            await RemoveContractSignWorkflowAsync();
+        }
+    }
+
+    [Fact]
+    public async Task ContractReview_Submit_IsBlockedWhenAnApproverHasNoEmail()
+    {
+        var originalEmail = "";
+        var legalUserId = 0;
+        try
+        {
+            var (contractId, legalId, salesHeadId) = await SalesContractWithTwoStepReviewAsync();
+            legalUserId = legalId;
+            await WithDbAsync(async db =>
+            {
+                var legal = await db.Users.SingleAsync(u => u.Id == legalId);
+                originalEmail = legal.Email;
+                legal.Email = "";
+                await db.SaveChangesAsync();
+            });
+
+            var blocked = await Client.PostAsJsonAsync($"/api/contracts/{contractId}/review/submit",
+                new { reviewerUserIds = Array.Empty<int>(), approverUserIds = new[] { legalId, salesHeadId } });
+
+            blocked.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+            var body = await ReadJsonAsync(blocked);
+            body.GetProperty("code").GetString().Should().Be("APPROVAL_EMAIL_MISSING");
+            body.GetProperty("people").EnumerateArray().Select(p => p.GetProperty("userId").GetInt32())
+                .Should().Equal(legalId);
+            (await WithDbAsync(db => db.Contracts.AsNoTracking().SingleAsync(c => c.Id == contractId)))
+                .Status.Should().Be(ContractStatus.Draft);
+            (await ApprovalEmailsOfAsync(contractId)).Should().BeEmpty();
+        }
+        finally
+        {
+            if (legalUserId != 0)
+                await WithDbAsync(async db =>
+                {
+                    (await db.Users.SingleAsync(u => u.Id == legalUserId)).Email = originalEmail;
+                    await db.SaveChangesAsync();
+                });
+            await RemoveContractSignWorkflowAsync();
+        }
+    }
+
+    [Fact]
+    public async Task ApprovalEmailTemplate_SwitchedOff_QueuesNothing_AndOnlyAdministratorsCanChangeIt()
+    {
+        const string code = "contract.review-requested";
+        try
+        {
+            await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALE"));
+            (await Client.GetAsync("/api/approval-emails/templates")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+
+            await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SUPER_ADMIN"));
+            var template = (await ReadJsonAsync(await Client.GetAsync("/api/approval-emails/templates")))
+                .EnumerateArray().Single(t => t.GetProperty("code").GetString() == code);
+            var saved = await Client.PutAsJsonAsync($"/api/approval-emails/templates/{code}", new
+            {
+                enabled = false,
+                subject = template.GetProperty("subject").GetString(),
+                body = template.GetProperty("body").GetString(),
+                rowVersion = template.GetProperty("rowVersion").GetString(),
+            });
+            saved.StatusCode.Should().Be(HttpStatusCode.OK, await saved.Content.ReadAsStringAsync());
+
+            var (contractId, legalId, salesHeadId) = await SalesContractWithTwoStepReviewAsync();
+            (await Client.PostAsJsonAsync($"/api/contracts/{contractId}/review/submit",
+                new { reviewerUserIds = Array.Empty<int>(), approverUserIds = new[] { legalId, salesHeadId } }))
+                .StatusCode.Should().Be(HttpStatusCode.OK);
+            (await ApprovalEmailsOfAsync(contractId)).Should().BeEmpty();
+
+            await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SUPER_ADMIN"));
+            var invalid = await Client.PostAsJsonAsync($"/api/approval-emails/templates/{code}/preview",
+                new { subject = "NICON {{unknown}}", body = template.GetProperty("body").GetString() });
+            invalid.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+            (await ReadJsonAsync(invalid)).GetProperty("code").GetString().Should().Be("APPROVAL_EMAIL_TEMPLATE_INVALID");
+        }
+        finally
+        {
+            await WithDbAsync(async db =>
+            {
+                (await db.ApprovalEmailTemplates.SingleAsync(t => t.Code == code)).Enabled = true;
+                await db.SaveChangesAsync();
+            });
+            await RemoveContractSignWorkflowAsync();
+        }
+    }
+
+    [Fact]
+    public async Task DeletionImpact_BlocksWhileAnApprovalEmailIsPending_AndDeletesItOnceSent()
+    {
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALE"));
+        var contractId = await CreateContractAsync(await CreateCustomerAsync());
+        var saleId = await SeededUserIdAsync("SALE");
+        var emailId = await WithDbAsync(async db =>
+        {
+            var row = new ApprovalEmail
+            {
+                TemplateCode = "contract.review-requested",
+                RefEntityType = "Contract",
+                RefEntityId = contractId,
+                ToUserId = saleId,
+                ToEmail = "sale@nicon.test",
+                Subject = "s",
+                Body = "b",
+            };
+            db.ApprovalEmails.Add(row);
+            await db.SaveChangesAsync();
+            return row.Id;
+        });
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SUPER_ADMIN"));
+
+        var pending = await ReadJsonAsync(await Client.GetAsync($"/api/contracts/{contractId}/deletion-impact"));
+        pending.GetProperty("canDelete").GetBoolean().Should().BeFalse();
+        pending.GetProperty("items").EnumerateArray()
+            .Single(i => i.GetProperty("key").GetString() == "contract.approvalEmailsPending")
+            .GetProperty("action").GetString().Should().Be("Block");
+
+        await WithDbAsync(async db =>
+        {
+            (await db.ApprovalEmails.SingleAsync(e => e.Id == emailId)).Status = ApprovalEmail.Sent;
+            await db.SaveChangesAsync();
+        });
+        var sent = await ReadJsonAsync(await Client.GetAsync($"/api/contracts/{contractId}/deletion-impact"));
+        sent.GetProperty("canDelete").GetBoolean().Should().BeTrue();
+        sent.GetProperty("items").EnumerateArray()
+            .Single(i => i.GetProperty("key").GetString() == "contract.approvalEmails")
+            .GetProperty("action").GetString().Should().Be("Delete");
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("not base64!")]
+    public async Task ApprovalEmailTemplate_Save_NeedsAValidRowVersion(string? rowVersion)
+    {
+        const string code = "contract.review-requested";
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SUPER_ADMIN"));
+        var template = (await ReadJsonAsync(await Client.GetAsync("/api/approval-emails/templates")))
+            .EnumerateArray().Single(t => t.GetProperty("code").GetString() == code);
+
+        var refused = await Client.PutAsJsonAsync($"/api/approval-emails/templates/{code}", new
+        {
+            enabled = false,
+            subject = template.GetProperty("subject").GetString(),
+            body = template.GetProperty("body").GetString(),
+            rowVersion,
+        });
+
+        refused.StatusCode.Should().Be(HttpStatusCode.Conflict);
+        (await ReadJsonAsync(refused)).GetProperty("code").GetString().Should().Be("APPROVAL_EMAIL_TEMPLATE_STALE");
+        (await WithDbAsync(db => db.ApprovalEmailTemplates.AsNoTracking().SingleAsync(t => t.Code == code)))
+            .Enabled.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task NotificationTemplate_OfAnApprovalEmail_CannotBeRoutedToEmail()
+    {
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SUPER_ADMIN"));
+
+        var refused = await Client.PutAsJsonAsync("/api/notifications/templates/contract.review-requested",
+            new { channel = "Email", isActive = true });
+
+        refused.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await ReadJsonAsync(refused)).GetProperty("code").GetString().Should().Be("APPROVAL_EMAIL_CHANNEL_MANAGED");
+    }
+
     [Theory]
     [InlineData("quotes", "approve")]
     [InlineData("tenders", "advance-stage")]

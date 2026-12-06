@@ -136,7 +136,8 @@ public class NotificationService(
             result = MapToResponse(row);
         }
 
-        if (template.Channel is NotificationChannel.Email or NotificationChannel.Both)
+        // Approval emails go through the durable queue; an old Email or Both setting must not send a second copy.
+        if (template.Channel is NotificationChannel.Email or NotificationChannel.Both && !ApprovalEmailCatalog.IsManaged(template.Code))
         {
             if (string.IsNullOrWhiteSpace(user.Email))
             {

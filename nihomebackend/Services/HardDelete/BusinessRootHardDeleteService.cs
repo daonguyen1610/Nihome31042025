@@ -317,6 +317,9 @@ public sealed class BusinessRootHardDeletePlanService(
             .Select(item => item.Id).ToListAsync(ct);
         var reminders = await db.ContractReminders.AsNoTracking().Where(item => item.ContractId == id)
             .OrderBy(item => item.Id).Select(item => new { item.Id, item.Status }).ToListAsync(ct);
+        var approvalEmails = await db.ApprovalEmails.AsNoTracking()
+            .Where(item => item.RefEntityType == "Contract" && item.RefEntityId == id).OrderBy(item => item.Id)
+            .Select(item => new { item.Id, item.Status }).ToListAsync(ct);
         var attachments = await db.ContractAttachments.AsNoTracking()
             .Where(item => item.ContractId == id).OrderBy(item => item.Id)
             .Select(item => new { item.Id, item.FilePath, item.OriginalFileName }).ToListAsync(ct);
@@ -470,6 +473,10 @@ public sealed class BusinessRootHardDeletePlanService(
             .Select(item => $"{item.Id}:{item.Status}").ToList(), DeletionImpactActions.Delete);
         Add(items, "contract.remindersSending", reminders.Where(item => item.Status == "Sending")
             .Select(item => Id(item.Id)).ToList(), DeletionImpactActions.Block);
+        Add(items, "contract.approvalEmails", approvalEmails.Where(item => item.Status is not (ApprovalEmail.Pending or ApprovalEmail.Sending))
+            .Select(item => $"{item.Id}:{item.Status}").ToList(), DeletionImpactActions.Delete);
+        Add(items, "contract.approvalEmailsPending", approvalEmails.Where(item => item.Status is ApprovalEmail.Pending or ApprovalEmail.Sending)
+            .Select(item => Id(item.Id)).ToList(), DeletionImpactActions.Block, detail, [Link(root.ContractNumber, detail)]);
         Add(items, "contract.careActivities", careActivities.Select(Id).ToList(), DeletionImpactActions.Delete,
             detail + "?tab=care", [Link(root.ContractNumber, detail + "?tab=care")]);
         Add(items, "contract.attachments", attachments.Select(item => Id(item.Id)).ToList(), DeletionImpactActions.Delete, detail, [Link(root.ContractNumber, detail)]);
@@ -510,6 +517,7 @@ public sealed class BusinessRootHardDeletePlanService(
             Part("milestones", milestones), Part("attachments", attachments.Select(item => item.Id)),
             Part("care-activities", careActivities),
             Part("reminders", reminders),
+            Part("approval-emails", approvalEmails),
             Part("appendices", appendices.Select(item => item.Id)), Part("paths", localPaths),
             Part("file-blockers", blockers), Part("projects", projects.Select(item => item.Id)),
             Part("lifecycle", lifecycleBlockers.Select(item => item.Id)), $"drive-instance:{driveOptions.InstanceId}",
@@ -529,7 +537,8 @@ public sealed class BusinessRootHardDeletePlanService(
         return Plan(EntityTypes.Contract, id, root.ContractNumber, root.ContractNumber,
             root.RowVersion, rfqs.Count == 0 && blockers.Count == 0 && lifecycleBlockers.Count == 0 && sidecarBlockers.Count == 0 &&
                 procurementLines.Count == 0 && vendorRatings.Count == 0 && committedPayments.Count == 0 && boqRevisions.Count == 0 && constructionResources.Count == 0 &&
-                !reminders.Any(item => item.Status == "Sending") && continuationContracts.Count == 0 && continuationOpportunities.Count == 0,
+                !reminders.Any(item => item.Status == "Sending") &&
+                !approvalEmails.Any(item => item.Status is ApprovalEmail.Pending or ApprovalEmail.Sending) && continuationContracts.Count == 0 && continuationOpportunities.Count == 0,
             items, identities, definitions);
     }
 
@@ -886,6 +895,8 @@ public sealed class ContractHardDeleteHandler(
     {
         var root = await Db.Contracts.SingleAsync(item => item.Id == id, ct);
         Db.ContractReminders.RemoveRange(await Db.ContractReminders.Where(item => item.ContractId == id).ToListAsync(ct));
+        Db.ApprovalEmails.RemoveRange(await Db.ApprovalEmails
+            .Where(item => item.RefEntityType == "Contract" && item.RefEntityId == id).ToListAsync(ct));
         Db.ContractCareActivities.RemoveRange(
             await Db.ContractCareActivities.Where(item => item.ContractId == id).ToListAsync(ct));
         Db.ContractLegalActivations.RemoveRange(

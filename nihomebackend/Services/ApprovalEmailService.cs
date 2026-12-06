@@ -1,0 +1,266 @@
+using System.Data;
+using System.Text.Json;
+using Microsoft.EntityFrameworkCore;
+using NihomeBackend.Data;
+using NihomeBackend.Models;
+
+namespace NihomeBackend.Services;
+
+public sealed class ApprovalEmailException(string code, string message, int status = 400) : Exception(message)
+{
+    public string Code { get; } = code;
+    public int Status { get; } = status;
+}
+
+/// <summary>An approver has no valid email, so the step cannot be sent (FR-042). Carries who, so the screen can name them.</summary>
+public sealed class ApprovalEmailMissingException(IReadOnlyList<(int UserId, string Name)> people)
+    : ContractValidationException(
+        $"Chưa gửi được vì {string.Join(", ", people.Select(p => p.Name))} chưa có email hợp lệ. Nhờ quản trị viên bổ sung email trong hồ sơ người dùng rồi thử lại.",
+        "APPROVAL_EMAIL_MISSING")
+{
+    public IReadOnlyList<(int UserId, string Name)> People { get; } = people;
+}
+
+/// <summary>
+/// The shared durable approval email queue (issue #571). A flow calls Enqueue before its own save, so the step and its
+/// emails commit together. The worker sends, retries and reports failures.
+/// </summary>
+public sealed class ApprovalEmailService(AppDbContext db, IEmailService email, INotificationService notifications,
+    ILogger<ApprovalEmailService> logger)
+{
+    public const int MaxAttempts = 5;
+    public static readonly TimeSpan[] Backoff = [TimeSpan.FromMinutes(1), TimeSpan.FromMinutes(5), TimeSpan.FromMinutes(15), TimeSpan.FromMinutes(60)];
+    public static readonly TimeSpan StuckAfter = TimeSpan.FromMinutes(10);
+    public const string NeedsActionTemplate = "approval-email.needs-action";
+    private const int BatchSize = 50;
+
+    public const string ErrMissing = "RECIPIENT_EMAIL_MISSING";
+    public const string ErrChanged = "EMAIL_RECIPIENT_CHANGED";
+    public const string ErrInvalid = "EMAIL_ADDRESS_INVALID";
+    public const string ErrUnknown = "EMAIL_OUTCOME_UNKNOWN";
+    public const string ErrFailed = "EMAIL_SEND_FAILED";
+
+    /// <summary>People without a valid email among <paramref name="userIds"/>, so submit can name them.</summary>
+    public async Task<List<(int UserId, string Name)>> WithoutEmailAsync(IEnumerable<int> userIds, CancellationToken ct)
+    {
+        var ids = userIds.Distinct().ToList();
+        var users = await db.Users.AsNoTracking().Where(u => ids.Contains(u.Id))
+            .Select(u => new { u.Id, u.FullName, u.Email }).ToListAsync(ct);
+        return users.Where(u => !ApprovalEmailRecipients.HasEmail(u.Email)).Select(u => (u.Id, u.FullName ?? u.Email)).ToList();
+    }
+
+    /// <summary>Adds the request rows for an approver and their delegates. Saves nothing: the flow's own save commits them.</summary>
+    public async Task EnqueueRequestAsync(string code, string refType, int refId, int approverId, int submitterId,
+        IReadOnlySet<int> authorIds, Dictionary<string, string> values, string link, CancellationToken ct)
+    {
+        if (await LoadAsync(code, ct) is not { } loaded) return;
+        var delegates = (await ApprovalDelegationRules.ActiveForDelegatorAsync(db,
+                approverId, await DisplaySettings.TodayAsync(db, ct), ct))
+            .Where(d => ApprovalDelegationRules.Covers(d.Sources, loaded.Definition.Source)).ToList();
+        var people = await PeopleAsync([approverId, submitterId, .. delegates.Select(d => d.DelegateUserId)], ct);
+        var rows = ApprovalEmailRecipients.ForRequest(people[approverId], people[submitterId],
+            delegates.Select(d => (d.Id, people[d.DelegateUserId])), authorIds);
+        Add(loaded, rows, ApprovalEmailKinds.Request, refType, refId, values, link);
+    }
+
+    /// <summary>Adds the result row for the submitter, copying the people who decided.</summary>
+    public async Task EnqueueResultAsync(string code, string refType, int refId, int submitterId,
+        IReadOnlyCollection<int> deciderIds, Dictionary<string, string> values, string link, CancellationToken ct)
+    {
+        if (await LoadAsync(code, ct) is not { } loaded) return;
+        var people = await PeopleAsync([submitterId, .. deciderIds], ct);
+        Add(loaded, [ApprovalEmailRecipients.ForResult(people[submitterId], deciderIds.Select(id => people[id]))],
+            ApprovalEmailKinds.Result, refType, refId, values, link);
+    }
+
+    private async Task<(ApprovalEmailDefinition Definition, ApprovalEmailText Text)?> LoadAsync(string code, CancellationToken ct)
+    {
+        var definition = ApprovalEmailCatalog.Find(code);
+        var template = definition is null ? null
+            : await db.ApprovalEmailTemplates.AsNoTracking().FirstOrDefaultAsync(t => t.Code == code, ct);
+        if (definition is null || template is null)
+        {
+            logger.LogWarning("Approval email skipped: operation=enqueue outcome=no-template templateCode={Code}", code);
+            return null;
+        }
+        return template.Enabled ? (definition, new ApprovalEmailText(template.SubjectVi, template.BodyVi)) : null;
+    }
+
+    private async Task<Dictionary<int, ApprovalEmailPerson>> PeopleAsync(IEnumerable<int> ids, CancellationToken ct)
+    {
+        var wanted = ids.Distinct().ToList();
+        return (await db.Users.AsNoTracking().Where(u => wanted.Contains(u.Id))
+                .Select(u => new { u.Id, u.FullName, u.Email, u.IsActive }).ToListAsync(ct))
+            .ToDictionary(u => u.Id, u => new ApprovalEmailPerson(u.Id, u.FullName ?? u.Email, u.Email, u.IsActive));
+    }
+
+    private void Add((ApprovalEmailDefinition Definition, ApprovalEmailText Text) loaded,
+        IEnumerable<ApprovalEmailRecipient> recipients, string kind, string refType, int refId,
+        Dictionary<string, string> values, string link)
+    {
+        foreach (var recipient in recipients)
+        {
+            var message = ApprovalEmailTemplates.Render(loaded.Text,
+                new Dictionary<string, string>(values) { ["recipientName"] = recipient.To.Name, ["link"] = link });
+            var hasEmail = ApprovalEmailRecipients.HasEmail(recipient.To.Email);
+            db.ApprovalEmails.Add(new ApprovalEmail
+            {
+                TemplateCode = loaded.Definition.Code,
+                RefEntityType = refType,
+                RefEntityId = refId,
+                Kind = kind,
+                ToUserId = recipient.To.Id,
+                ToEmail = recipient.To.Email?.Trim() ?? "",
+                DelegationId = recipient.DelegationId,
+                CcEmailsJson = JsonSerializer.Serialize(recipient.Cc.Select(p => p.Email!.Trim())),
+                SkippedCcJson = JsonSerializer.Serialize(recipient.SkippedCc.Select(p => new { userId = p.Id, name = p.Name })),
+                Subject = message.Subject,
+                Body = message.Body,
+                Status = hasEmail ? ApprovalEmail.Pending : ApprovalEmail.NeedsAction,
+                LastErrorCode = hasEmail ? null : ErrMissing,
+            });
+        }
+    }
+
+    public async Task SendDueAsync(CancellationToken ct)
+    {
+        await SweepStuckAsync(ct);
+        var ids = await db.ApprovalEmails.AsNoTracking()
+            .Where(e => e.Status == ApprovalEmail.Pending && e.NextAttemptAt <= DateTime.UtcNow)
+            .OrderBy(e => e.Id).Select(e => e.Id).Take(BatchSize).ToListAsync(ct);
+        foreach (var id in ids)
+        {
+            ct.ThrowIfCancellationRequested();
+            ApprovalEmail? message;
+            try
+            {
+                message = await MoveAsync(id, ApprovalEmail.Pending, ApprovalEmail.Sending, _ => true,
+                    m => m.AttemptedAt = DateTime.UtcNow, ct);
+            }
+            catch (Exception failure) when (failure is not OperationCanceledException)
+            {
+                // A lost race (for example a database deadlock) skips this row; the next tick tries it again.
+                logger.LogWarning("Approval email claim failed: operation=claim outcome=skipped emailId={EmailId} cause={Cause}", id, failure.GetType().Name);
+                db.ChangeTracker.Clear();
+                continue;
+            }
+            if (message is null) continue;
+            var error = await RecheckAsync(message, ct);
+            if (error is null)
+            {
+                try
+                {
+                    await email.SendEmailWithCcAsync(message.ToEmail,
+                        JsonSerializer.Deserialize<string[]>(message.CcEmailsJson) ?? [], message.Subject, message.Body, ct);
+                    message.Status = ApprovalEmail.Sent;
+                    message.SentAt = DateTime.UtcNow;
+                    logger.LogInformation("Approval email sent: operation=send outcome=sent emailId={EmailId} templateCode={Code}", id, message.TemplateCode);
+                }
+                catch (Exception failure) when (failure is not OperationCanceledException)
+                {
+                    message.AttemptCount++;
+                    var last = message.AttemptCount >= MaxAttempts;
+                    message.Status = last ? ApprovalEmail.NeedsAction : ApprovalEmail.Pending;
+                    message.LastErrorCode = ErrFailed;
+                    message.NextAttemptAt = DateTime.UtcNow + Backoff[Math.Min(message.AttemptCount, Backoff.Length) - 1];
+                    logger.LogError("Approval email failed: operation=send outcome=failed emailId={EmailId} templateCode={Code} errorCode={ErrorCode} attempt={Attempt} cause={Cause}",
+                        id, message.TemplateCode, ErrFailed, message.AttemptCount, failure.GetType().Name);
+                }
+            }
+            else
+            {
+                message.Status = ApprovalEmail.NeedsAction;
+                message.LastErrorCode = error;
+            }
+            await db.SaveChangesAsync(ct);
+            if (message.Status == ApprovalEmail.NeedsAction) await NotifyAdminsAsync(message, ct);
+        }
+    }
+
+    /// <summary>
+    /// Moves a row from one status to another in a serializable transaction, so with several app instances only one wins.
+    /// Returns null when the row is no longer in <paramref name="from"/> or fails <paramref name="stillApplies"/>.
+    /// </summary>
+    private async Task<ApprovalEmail?> MoveAsync(long id, string from, string to, Func<ApprovalEmail, bool> stillApplies,
+        Action<ApprovalEmail> change, CancellationToken ct)
+    {
+        await using var tx = db.Database.IsRelational()
+            ? await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct) : null;
+        var message = await db.ApprovalEmails.SingleAsync(e => e.Id == id, ct);
+        await db.Entry(message).ReloadAsync(ct);
+        if (message.Status != from || !stillApplies(message)) return null;
+        message.Status = to;
+        change(message);
+        await db.SaveChangesAsync(ct);
+        if (tx is not null) await tx.CommitAsync(ct);
+        return message;
+    }
+
+    /// <summary>Before sending: the recipient is still active with the same address, and a delegate's delegation is still in force.</summary>
+    private async Task<string?> RecheckAsync(ApprovalEmail message, CancellationToken ct)
+    {
+        if (!ApprovalEmailRecipients.HasEmail(message.ToEmail)) return ErrInvalid;
+        var user = await db.Users.AsNoTracking().Where(u => u.Id == message.ToUserId)
+            .Select(u => new { u.IsActive, u.Email }).FirstOrDefaultAsync(ct);
+        if (user is null || !user.IsActive || !string.Equals(user.Email?.Trim(), message.ToEmail, StringComparison.OrdinalIgnoreCase))
+            return ErrChanged;
+        if (message.DelegationId is int delegationId)
+        {
+            var today = await DisplaySettings.TodayAsync(db, ct);
+            if (!await db.ApprovalDelegations.AsNoTracking().AnyAsync(d => d.Id == delegationId && d.RevokedAt == null
+                    && d.StartDate <= today && d.EndDate >= today && d.DelegateUserId == message.ToUserId, ct))
+                return ErrChanged;
+        }
+        return null;
+    }
+
+    /// <summary>A row left in Sending may or may not have been delivered, so it is not sent again without a person's choice.</summary>
+    private async Task SweepStuckAsync(CancellationToken ct)
+    {
+        var cutoff = DateTime.UtcNow - StuckAfter;
+        var ids = await db.ApprovalEmails.AsNoTracking()
+            .Where(e => e.Status == ApprovalEmail.Sending && e.AttemptedAt < cutoff).Select(e => e.Id).ToListAsync(ct);
+        foreach (var id in ids)
+        {
+            // Only the instance that wins the move tells the admins, so they get one notice per row.
+            var message = await MoveAsync(id, ApprovalEmail.Sending, ApprovalEmail.NeedsAction,
+                m => m.AttemptedAt < cutoff, m => m.LastErrorCode = ErrUnknown, ct);
+            if (message is not null) await NotifyAdminsAsync(message, ct);
+        }
+    }
+
+    /// <summary>Puts a NeedsAction row back in the queue once its recipient has a valid email.</summary>
+    public async Task ResendAsync(long id, CancellationToken ct)
+    {
+        var message = await db.ApprovalEmails.FirstOrDefaultAsync(e => e.Id == id, ct)
+            ?? throw new ApprovalEmailException("APPROVAL_EMAIL_NOT_FOUND", "Không tìm thấy email này.", 404);
+        var current = await db.Users.AsNoTracking().Where(u => u.Id == message.ToUserId).Select(u => u.Email).FirstOrDefaultAsync(ct);
+        if (message.Status != ApprovalEmail.NeedsAction || !ApprovalEmailRecipients.HasEmail(current))
+            throw new ApprovalEmailException("APPROVAL_EMAIL_NOT_RESENDABLE",
+                message.Status != ApprovalEmail.NeedsAction ? "Chỉ gửi lại được email đang ở trạng thái Cần xử lý."
+                    : "Người nhận chưa có email hợp lệ. Nhờ quản trị viên bổ sung email trong hồ sơ người dùng rồi gửi lại.", 409);
+        message.ToEmail = current!.Trim();
+        message.Status = ApprovalEmail.Pending;
+        message.AttemptCount = 0;
+        message.NextAttemptAt = DateTime.UtcNow;
+        message.LastErrorCode = null;
+        await db.SaveChangesAsync(ct);
+    }
+
+    private async Task NotifyAdminsAsync(ApprovalEmail message, CancellationToken ct)
+    {
+        try
+        {
+            var adminIds = await db.Users.AsNoTracking()
+                .Where(u => u.IsActive && (u.Role == UserRole.SUPER_ADMIN || u.Role == UserRole.ADMIN))
+                .Select(u => u.Id).ToListAsync(ct);
+            await notifications.NotifyManyFromTemplateAsync(adminIds, NeedsActionTemplate,
+                new Dictionary<string, string> { ["templateCode"] = message.TemplateCode, ["errorCode"] = message.LastErrorCode ?? "" },
+                "ApprovalEmail", (int)message.Id, "/admin/email-templates?tab=approvalQueue");
+        }
+        catch (Exception failure) when (failure is not OperationCanceledException)
+        {
+            logger.LogWarning("Approval email notice failed: operation=notify emailId={EmailId} cause={Cause}", message.Id, failure.GetType().Name);
+        }
+    }
+}
