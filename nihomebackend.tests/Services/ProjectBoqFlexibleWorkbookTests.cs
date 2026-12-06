@@ -148,6 +148,36 @@ public sealed class ProjectBoqFlexibleWorkbookTests
         Assert.Equal("mapping", error.Code);
     }
 
+    // Measurement rows, items without an STT and extra price columns cannot be told from the titles:
+    // a sheet with those rules and a changed title stays an error instead of being read with wrong lines.
+    [Fact]
+    public void Parse_TemplateSheetWithRowRules_AndAChangedTitle_IsRejected()
+    {
+        var ruled = ProjectBoqTemplateCatalog.All
+            .Where(template => template.Sheets.Any(sheet => sheet.MeasurementRows || sheet.ItemsWithoutStt || sheet.ExtraPriceColumns.Count > 0))
+            .ToList();
+        Assert.NotEmpty(ruled);
+        foreach (var template in ruled)
+        {
+            using var book = new XLWorkbook(new MemoryStream(ProjectBoqTemplateCatalog.ReadFile(template)));
+            var sheet = template.Sheets.First(item => item.MeasurementRows || item.ItemsWithoutStt || item.ExtraPriceColumns.Count > 0);
+            book.Worksheet(sheet.Name).Cell(sheet.Headers.First().Key).Value = "?";
+
+            var result = ProjectBoqWorkbookParser.Parse(Save(book), template);
+
+            Assert.Contains($"headerMismatch@{sheet.Headers.First().Key}", result.Issues.Select(issue => $"{issue.Code}@{issue.Cell}"));
+        }
+    }
+
+    [Fact]
+    public void Parse_OtherTemplate_SheetWithAStrayCellFarBelow_IsRefusedNotScanned()
+    {
+        var error = Assert.Throws<BoqWorkbookException>(() => ProjectBoqWorkbookParser.Parse(
+            CustomerList(sheet => sheet.Cell("A25000").Value = "x"), ProjectBoqTemplateCatalog.Other));
+
+        Assert.Equal("tooManyRows", error.Code);
+    }
+
     [Fact]
     public void Layouts_ListsEverySheetWithItsColumns_AndSuggestsTheRowWhenNoTitleIsKnown()
     {

@@ -360,6 +360,14 @@
     "ja": "ファイルを読み取れません。20 MB以下の有効な.xlsxファイルを選択してください。"
   },
   {
+    "key": "boqWorkbook.error.tooManyRows",
+    "category": "procurement",
+    "vi": "Một sheet có hơn {limit} dòng, thường do ô thừa nằm rất xa bên dưới. Xóa các dòng thừa trong Excel rồi upload lại.",
+    "en": "A sheet has more than {limit} rows, usually because of a stray cell far below the data. Delete the extra rows in Excel and upload again.",
+    "zh": "有工作表超过 {limit} 行，通常是数据下方很远处有多余单元格。请在 Excel 中删除多余行后重新上传。",
+    "ja": "{limit} 行を超えるシートがあります。データのはるか下に余分なセルがあることが多いです。Excelで余分な行を削除して再アップロードしてください。"
+  },
+  {
     "key": "boqWorkbook.error.unsafeFile",
     "category": "procurement",
     "vi": "File chứa macro, liên kết ngoài hoặc kết nối dữ liệu. Dùng file tải từ mẫu BOQ rồi nhập lại dữ liệu.",

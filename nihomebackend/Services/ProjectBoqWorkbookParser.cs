@@ -59,6 +59,8 @@ public static partial class ProjectBoqWorkbookParser
     private const int MaxZipEntries = 500, MaxDescription = 500, MaxUnit = 50, MaxStt = 30;
     private const long MaxExpandedBytes = 200L * 1024 * 1024;
     private const decimal MaxNumber = 999999999999m;
+    // A sheet that claims more rows than a BOQ ever has (one stray cell far down) is refused, not scanned row by row.
+    private const int MaxRowsPerSheet = 20000;
 
     // A template is read as laid out when its titles match. When a sheet is missing, extra or its columns moved,
     // it is read from its own titles and the difference is a warning. The "other" template has no layout of its
@@ -116,7 +118,10 @@ public static partial class ProjectBoqWorkbookParser
         if (!strict)
         {
             var found = BoqHeaderDetector.Detect(sheet);
-            if (found is null) { result.Add(new("headerMismatch", profile.Name, badHeader.Key)); return; }
+            // Measurement rows, items without an STT and extra price columns are rules of the template that titles cannot tell:
+            // reading such a sheet by its titles would count sub-rows and headings as items.
+            var ownRules = profile.MeasurementRows || profile.ItemsWithoutStt || profile.ExtraPriceColumns.Count > 0;
+            if (found is null || ownRules) { result.Add(new("headerMismatch", profile.Name, badHeader.Key)); return; }
             result.Warn(new("headerMismatch", profile.Name, badHeader.Key));
             profile = BoqHeaderDetector.Profile(found, profile);
         }
@@ -133,6 +138,7 @@ public static partial class ProjectBoqWorkbookParser
             else result.Warn(new(code, profile.Name, cell));
         }
         var last = sheet.LastRowUsed(XLCellsUsedOptions.Contents)?.RowNumber() ?? 0;
+        if (last - profile.FirstRow >= MaxRowsPerSheet) throw new BoqWorkbookException("tooManyRows", null, MaxRowsPerSheet.ToString());
         string? group = null;
         int items = 0, skipped = 0, missingPrices = 0, missingUnits = 0;
         decimal total = 0;
