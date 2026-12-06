@@ -5,12 +5,12 @@ namespace NihomeBackend.Models.DTOs.Requests;
 /// <summary>A planned row of the site register: a drawing NICON or a subcontractor will submit.</summary>
 public sealed class SiteSubmittalCreateRequest
 {
-    [Required, MaxLength(300)] public string WorkItem { get; set; } = string.Empty;
+    [MaxLength(300)] public string WorkItem { get; set; } = string.Empty;
     /// <summary>Nicon or Subcontractor.</summary>
-    [Required, MaxLength(20)] public string Source { get; set; } = string.Empty;
+    [MaxLength(20)] public string Source { get; set; } = string.Empty;
     public DateOnly? ContractStartDate { get; set; }
     public DateOnly? PlannedSubmitDate { get; set; }
-    [Range(1, int.MaxValue)] public int ResponsibleUserId { get; set; }
+    public int ResponsibleUserId { get; set; }
     [MaxLength(1000)] public string? Note { get; set; }
 }
 
@@ -24,7 +24,7 @@ public sealed class SiteSubmittalUpdateRequest : IConcurrencyRequest
     [MaxLength(20)] public string? Source { get; set; }
     public DateOnly? ContractStartDate { get; set; }
     public DateOnly? PlannedSubmitDate { get; set; }
-    [Range(1, int.MaxValue)] public int ResponsibleUserId { get; set; }
+    public int ResponsibleUserId { get; set; }
     [MaxLength(1000)] public string? Note { get; set; }
     public string? RowVersion { get; set; }
 }
@@ -32,13 +32,13 @@ public sealed class SiteSubmittalUpdateRequest : IConcurrencyRequest
 /// <summary>A drawing the owner (CĐT) or consultant (TVGS) issued; the row goes straight to Approved. Multipart.</summary>
 public sealed class SiteSubmittalIssuedRequest
 {
-    [Required, MaxLength(300)] public string WorkItem { get; set; } = string.Empty;
+    [MaxLength(300)] public string WorkItem { get; set; } = string.Empty;
     /// <summary>Owner or Consultant.</summary>
-    [Required, MaxLength(20)] public string Source { get; set; } = string.Empty;
+    [MaxLength(20)] public string Source { get; set; } = string.Empty;
     public DateOnly? ReceivedDate { get; set; }
     /// <summary>Who issued the drawing.</summary>
     [MaxLength(200)] public string? Issuer { get; set; }
-    [Range(1, int.MaxValue)] public int ResponsibleUserId { get; set; }
+    public int ResponsibleUserId { get; set; }
     [MaxLength(1000)] public string? Note { get; set; }
     public IFormFile? File { get; set; }
 }
