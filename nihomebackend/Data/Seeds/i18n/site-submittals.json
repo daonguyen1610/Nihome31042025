@@ -1,0 +1,978 @@
+[
+  {
+    "key": "nav.siteSubmittals",
+    "category": "nav",
+    "vi": "Sổ shop drawing",
+    "en": "Shop drawing register",
+    "zh": "Shop Drawing 台账",
+    "ja": "ショップドローイング台帳"
+  },
+  {
+    "key": "rbac.perm.construction.shop-drawings.view.label",
+    "category": "rbac",
+    "vi": "Xem sổ shop drawing",
+    "en": "View the shop drawing register",
+    "zh": "查看 Shop Drawing 台账",
+    "ja": "ショップドローイング台帳の閲覧"
+  },
+  {
+    "key": "rbac.perm.construction.shop-drawings.view.description",
+    "category": "rbac",
+    "vi": "Xem sổ shop drawing của dự án được phân công và mở tệp của sổ.",
+    "en": "View the shop drawing register of assigned projects and open its files.",
+    "zh": "查看所分配项目的 Shop Drawing 台账并打开其文件。",
+    "ja": "担当プロジェクトのショップドローイング台帳を閲覧し、そのファイルを開きます。"
+  },
+  {
+    "key": "rbac.perm.construction.shop-drawings.manage.label",
+    "category": "rbac",
+    "vi": "Lập và cập nhật sổ shop drawing",
+    "en": "Keep the shop drawing register",
+    "zh": "编制并更新 Shop Drawing 台账",
+    "ja": "ショップドローイング台帳の作成と更新"
+  },
+  {
+    "key": "rbac.perm.construction.shop-drawings.manage.description",
+    "category": "rbac",
+    "vi": "Lập dòng, trình duyệt, ghi ý kiến sửa, ghi duyệt, phân phối, thu hồi và hủy dòng của sổ, rồi xuất sổ TC-M04.",
+    "en": "Add rows, submit, record change requests and approvals, distribute, recall and cancel rows, and export form TC-M04.",
+    "zh": "新增行、提交、记录修改意见和批准、分发、收回、取消行，并导出表单 TC-M04。",
+    "ja": "行の追加、提出、修正依頼と承認の記録、配布、回収、行の取消を行い、様式 TC-M04 を出力します。"
+  },
+  {
+    "key": "notification.construction.siteSubmittal.distributed.title",
+    "category": "notifications",
+    "vi": "Shop drawing số {{number}} được phân phối cho bạn",
+    "en": "Shop drawing {{number}} was distributed to you",
+    "zh": "Shop Drawing {{number}} 已分发给您",
+    "ja": "ショップドローイング {{number}} があなたに配布されました"
+  },
+  {
+    "key": "notification.construction.siteSubmittal.distributed.body",
+    "category": "notifications",
+    "vi": "Dự án {{projectCode}}: {{workItem}}. Mở sổ shop drawing để xem tệp.",
+    "en": "Project {{projectCode}}: {{workItem}}. Open the shop drawing register to see the file.",
+    "zh": "项目 {{projectCode}}：{{workItem}}。请打开 Shop Drawing 台账查看文件。",
+    "ja": "プロジェクト {{projectCode}}：{{workItem}}。ショップドローイング台帳でファイルを確認してください。"
+  },
+  {
+    "key": "notification.construction.siteSubmittal.recalled.title",
+    "category": "notifications",
+    "vi": "Shop drawing số {{number}} đã bị thu hồi",
+    "en": "Shop drawing {{number}} was recalled",
+    "zh": "Shop Drawing {{number}} 已被收回",
+    "ja": "ショップドローイング {{number}} が回収されました"
+  },
+  {
+    "key": "notification.construction.siteSubmittal.recalled.body",
+    "category": "notifications",
+    "vi": "Dự án {{projectCode}}: {{workItem}}. Không dùng bản này để thi công. Lý do: {{reason}}.",
+    "en": "Project {{projectCode}}: {{workItem}}. Do not build from this copy. Reason: {{reason}}.",
+    "zh": "项目 {{projectCode}}：{{workItem}}。请勿按此版本施工。原因：{{reason}}。",
+    "ja": "プロジェクト {{projectCode}}：{{workItem}}。この版では施工しないでください。理由：{{reason}}。"
+  },
+  {
+    "key": "deletionImpact.item.operations.siteSubmittals",
+    "category": "deletionImpact",
+    "vi": "Dòng trong sổ shop drawing",
+    "en": "Rows in the shop drawing register",
+    "zh": "Shop Drawing 台账记录",
+    "ja": "ショップドローイング台帳の行"
+  },
+  {
+    "key": "siteSubmittals.title",
+    "category": "siteSubmittals",
+    "vi": "Sổ shop drawing",
+    "en": "Shop drawing register",
+    "zh": "Shop Drawing 台账",
+    "ja": "ショップドローイング台帳"
+  },
+  {
+    "key": "siteSubmittals.description",
+    "category": "siteSubmittals",
+    "vi": "Theo dõi từng bản shop drawing của công trình: kế hoạch trình, ngày trình thật, ý kiến của CĐT hoặc TVGS, ngày duyệt và những người đã nhận bản duyệt.",
+    "en": "Track each shop drawing of the project: planned submission, actual submission, the owner's or consultant's opinion, approval and who received the approved copy.",
+    "zh": "跟踪项目的每份 Shop Drawing：计划报审、实际报审、业主或监理意见、批准日期以及收到批准版的人员。",
+    "ja": "プロジェクトの各ショップドローイングを管理します：提出計画、実際の提出、発注者またはコンサルタントの意見、承認日、承認版の受領者。"
+  },
+  {
+    "key": "siteSubmittals.flow",
+    "category": "siteSubmittals",
+    "vi": "Lập dòng kế hoạch, trình CĐT hoặc TVGS, ghi ý kiến hoặc ghi duyệt kèm bản có xác nhận, rồi phân phối cho người thi công. Bản bị thay thế thì thu hồi.",
+    "en": "Plan a row, submit it to the owner or consultant, record their opinion or approval with the confirmed copy, then distribute it to the people who build. Recall a copy that is replaced.",
+    "zh": "编制计划行，报送业主或监理，记录意见或批准并附确认版，再分发给施工人员。被替换的版本需收回。",
+    "ja": "計画行を作成し、発注者またはコンサルタントへ提出し、意見または承認を確認済みの図面とともに記録し、施工担当者へ配布します。差し替えた版は回収します。"
+  },
+  {
+    "key": "siteSubmittals.export",
+    "category": "siteSubmittals",
+    "vi": "Xuất sổ TC-M04",
+    "en": "Export form TC-M04",
+    "zh": "导出 TC-M04 表",
+    "ja": "TC-M04 を出力"
+  },
+  {
+    "key": "siteSubmittals.exported",
+    "category": "siteSubmittals",
+    "vi": "Đã xuất sổ TC-M04 và lưu vào tài liệu dự án.",
+    "en": "Form TC-M04 exported and filed in the project documents.",
+    "zh": "已导出 TC-M04 并保存到项目文档。",
+    "ja": "TC-M04 を出力し、プロジェクト文書に保存しました。"
+  },
+  {
+    "key": "siteSubmittals.recordIssued",
+    "category": "siteSubmittals",
+    "vi": "Ghi bản phát hành",
+    "en": "Record an issued drawing",
+    "zh": "登记已发布图纸",
+    "ja": "発行図面を記録"
+  },
+  {
+    "key": "siteSubmittals.new",
+    "category": "siteSubmittals",
+    "vi": "Thêm dòng kế hoạch",
+    "en": "Add a planned row",
+    "zh": "新增计划行",
+    "ja": "計画行を追加"
+  },
+  {
+    "key": "siteSubmittals.empty",
+    "category": "siteSubmittals",
+    "vi": "Dự án chưa có shop drawing nào trong sổ.",
+    "en": "This project has no shop drawing in the register yet.",
+    "zh": "该项目台账中暂无 Shop Drawing。",
+    "ja": "このプロジェクトの台帳にはまだショップドローイングがありません。"
+  },
+  {
+    "key": "siteSubmittals.emptyManage",
+    "category": "siteSubmittals",
+    "vi": "Dự án chưa có shop drawing nào trong sổ. Chọn \"Thêm dòng kế hoạch\" để lập bản NICON hoặc thầu phụ sẽ trình, hoặc \"Ghi bản phát hành\" cho bản CĐT hay TVGS đã phát.",
+    "en": "This project has no shop drawing in the register yet. Choose \"Add a planned row\" for a drawing NICON or a subcontractor will submit, or \"Record an issued drawing\" for one the owner or consultant issued.",
+    "zh": "该项目台账中暂无 Shop Drawing。NICON 或分包商将报审的图纸请选择“新增计划行”，业主或监理已发布的图纸请选择“登记已发布图纸”。",
+    "ja": "このプロジェクトの台帳にはまだショップドローイングがありません。NICON または協力会社が提出する図面は「計画行を追加」、発注者またはコンサルタントが発行した図面は「発行図面を記録」を選びます。"
+  },
+  {
+    "key": "siteSubmittals.col.number",
+    "category": "siteSubmittals",
+    "vi": "Số",
+    "en": "No.",
+    "zh": "编号",
+    "ja": "番号"
+  },
+  {
+    "key": "siteSubmittals.col.workItem",
+    "category": "siteSubmittals",
+    "vi": "Công tác",
+    "en": "Work item",
+    "zh": "工作内容",
+    "ja": "工事項目"
+  },
+  {
+    "key": "siteSubmittals.col.contractStart",
+    "category": "siteSubmittals",
+    "vi": "Khởi công theo hợp đồng",
+    "en": "Start per contract schedule",
+    "zh": "合同进度开工日",
+    "ja": "契約工程の着工日"
+  },
+  {
+    "key": "siteSubmittals.col.plannedSubmit",
+    "category": "siteSubmittals",
+    "vi": "Trình theo kế hoạch",
+    "en": "Planned submission",
+    "zh": "计划报审日",
+    "ja": "提出予定日"
+  },
+  {
+    "key": "siteSubmittals.col.actualSubmit",
+    "category": "siteSubmittals",
+    "vi": "Trình thực tế",
+    "en": "Actual submission",
+    "zh": "实际报审日",
+    "ja": "実際の提出日"
+  },
+  {
+    "key": "siteSubmittals.col.approvalRequired",
+    "category": "siteSubmittals",
+    "vi": "Cần duyệt trước",
+    "en": "Approval needed by",
+    "zh": "要求批准日",
+    "ja": "承認希望日"
+  },
+  {
+    "key": "siteSubmittals.col.actualApproval",
+    "category": "siteSubmittals",
+    "vi": "Duyệt thực tế",
+    "en": "Actual approval",
+    "zh": "实际批准日",
+    "ja": "実際の承認日"
+  },
+  {
+    "key": "siteSubmittals.col.responsible",
+    "category": "siteSubmittals",
+    "vi": "Người phụ trách",
+    "en": "Responsible",
+    "zh": "负责人",
+    "ja": "担当者"
+  },
+  {
+    "key": "siteSubmittals.col.status",
+    "category": "siteSubmittals",
+    "vi": "Trạng thái",
+    "en": "Status",
+    "zh": "状态",
+    "ja": "状況"
+  },
+  {
+    "key": "siteSubmittals.late",
+    "category": "siteSubmittals",
+    "vi": "Trễ {days} ngày",
+    "en": "{days} days late",
+    "zh": "延迟 {days} 天",
+    "ja": "{days} 日遅れ"
+  },
+  {
+    "key": "siteSubmittals.recalledNotice",
+    "category": "siteSubmittals",
+    "vi": "Bản này đã bị thu hồi. Không thi công theo bản này; trình lại bản thay thế.",
+    "en": "This copy was recalled. Do not build from it; submit the replacement.",
+    "zh": "此版本已收回。请勿按此版本施工；请报送替换版本。",
+    "ja": "この版は回収されました。この版では施工せず、差し替え版を提出してください。"
+  },
+  {
+    "key": "siteSubmittals.cancelledNotice",
+    "category": "siteSubmittals",
+    "vi": "Dòng đã hủy. Lý do: {reason}",
+    "en": "Row cancelled. Reason: {reason}",
+    "zh": "该行已取消。原因：{reason}",
+    "ja": "この行は取り消されました。理由：{reason}"
+  },
+  {
+    "key": "siteSubmittals.noRounds",
+    "category": "siteSubmittals",
+    "vi": "Chưa trình lần nào.",
+    "en": "Not submitted yet.",
+    "zh": "尚未报审。",
+    "ja": "まだ提出されていません。"
+  },
+  {
+    "key": "siteSubmittals.rounds",
+    "category": "siteSubmittals",
+    "vi": "Các lần trình",
+    "en": "Submission rounds",
+    "zh": "报审轮次",
+    "ja": "提出履歴"
+  },
+  {
+    "key": "siteSubmittals.round.submitted",
+    "category": "siteSubmittals",
+    "vi": "Lần {round}: trình {recipient} ngày {date}",
+    "en": "Round {round}: submitted to {recipient} on {date}",
+    "zh": "第 {round} 轮：{date} 报送 {recipient}",
+    "ja": "第 {round} 回：{date} に {recipient} へ提出"
+  },
+  {
+    "key": "siteSubmittals.round.issued",
+    "category": "siteSubmittals",
+    "vi": "Bản phát hành: {recipient} phát, nhận ngày {date}",
+    "en": "Issued drawing: from {recipient}, received on {date}",
+    "zh": "已发布图纸：来自 {recipient}，{date} 收到",
+    "ja": "発行図面：{recipient} より、{date} に受領"
+  },
+  {
+    "key": "siteSubmittals.approvedCopy",
+    "category": "siteSubmittals",
+    "vi": "Bản có xác nhận: {name}",
+    "en": "Confirmed copy: {name}",
+    "zh": "确认版：{name}",
+    "ja": "確認済みの図面：{name}"
+  },
+  {
+    "key": "siteSubmittals.opinion",
+    "category": "siteSubmittals",
+    "vi": "Ý kiến ngày {date}: {comment}",
+    "en": "Opinion on {date}: {comment}",
+    "zh": "{date} 的意见：{comment}",
+    "ja": "{date} の意見：{comment}"
+  },
+  {
+    "key": "siteSubmittals.distributedTo",
+    "category": "siteSubmittals",
+    "vi": "Đã phân phối cho: {names}",
+    "en": "Distributed to: {names}",
+    "zh": "已分发给：{names}",
+    "ja": "配布先：{names}"
+  },
+  {
+    "key": "siteSubmittals.recallInfo",
+    "category": "siteSubmittals",
+    "vi": "Thu hồi lúc {date} bởi {name}. Lý do: {reason}",
+    "en": "Recalled on {date} by {name}. Reason: {reason}",
+    "zh": "{name} 于 {date} 收回。原因：{reason}",
+    "ja": "{date} に {name} が回収。理由：{reason}"
+  },
+  {
+    "key": "siteSubmittals.action.submit",
+    "category": "siteSubmittals",
+    "vi": "Trình duyệt",
+    "en": "Submit",
+    "zh": "报审",
+    "ja": "提出する"
+  },
+  {
+    "key": "siteSubmittals.action.resubmit",
+    "category": "siteSubmittals",
+    "vi": "Trình lại",
+    "en": "Submit again",
+    "zh": "重新报审",
+    "ja": "再提出する"
+  },
+  {
+    "key": "siteSubmittals.action.approve",
+    "category": "siteSubmittals",
+    "vi": "Ghi duyệt",
+    "en": "Record approval",
+    "zh": "记录批准",
+    "ja": "承認を記録"
+  },
+  {
+    "key": "siteSubmittals.action.changes",
+    "category": "siteSubmittals",
+    "vi": "Ghi ý kiến sửa",
+    "en": "Record changes requested",
+    "zh": "记录修改意见",
+    "ja": "修正意見を記録"
+  },
+  {
+    "key": "siteSubmittals.action.distribute",
+    "category": "siteSubmittals",
+    "vi": "Phân phối bản vẽ",
+    "en": "Distribute the drawing",
+    "zh": "分发图纸",
+    "ja": "図面を配布"
+  },
+  {
+    "key": "siteSubmittals.action.addRecipients",
+    "category": "siteSubmittals",
+    "vi": "Thêm người nhận",
+    "en": "Add recipients",
+    "zh": "增加接收人",
+    "ja": "受領者を追加"
+  },
+  {
+    "key": "siteSubmittals.action.recall",
+    "category": "siteSubmittals",
+    "vi": "Thu hồi",
+    "en": "Recall",
+    "zh": "收回",
+    "ja": "回収する"
+  },
+  {
+    "key": "siteSubmittals.action.cancel",
+    "category": "siteSubmittals",
+    "vi": "Hủy dòng",
+    "en": "Cancel the row",
+    "zh": "取消该行",
+    "ja": "行を取り消す"
+  },
+  {
+    "key": "siteSubmittals.action.edit",
+    "category": "siteSubmittals",
+    "vi": "Sửa thông tin",
+    "en": "Edit details",
+    "zh": "编辑信息",
+    "ja": "情報を編集"
+  },
+  {
+    "key": "siteSubmittals.dialog.plan",
+    "category": "siteSubmittals",
+    "vi": "Thêm dòng kế hoạch",
+    "en": "Add a planned row",
+    "zh": "新增计划行",
+    "ja": "計画行を追加"
+  },
+  {
+    "key": "siteSubmittals.dialog.edit",
+    "category": "siteSubmittals",
+    "vi": "Sửa thông tin dòng",
+    "en": "Edit the row",
+    "zh": "编辑该行",
+    "ja": "行を編集"
+  },
+  {
+    "key": "siteSubmittals.dialog.issued",
+    "category": "siteSubmittals",
+    "vi": "Ghi bản phát hành",
+    "en": "Record an issued drawing",
+    "zh": "登记已发布图纸",
+    "ja": "発行図面を記録"
+  },
+  {
+    "key": "siteSubmittals.dialog.submit",
+    "category": "siteSubmittals",
+    "vi": "Trình duyệt bản vẽ",
+    "en": "Submit the drawing",
+    "zh": "报审图纸",
+    "ja": "図面を提出"
+  },
+  {
+    "key": "siteSubmittals.dialog.changes",
+    "category": "siteSubmittals",
+    "vi": "Ghi ý kiến sửa của CĐT hoặc TVGS",
+    "en": "Record the owner's or consultant's changes",
+    "zh": "记录业主或监理的修改意见",
+    "ja": "発注者またはコンサルタントの修正意見を記録"
+  },
+  {
+    "key": "siteSubmittals.dialog.approve",
+    "category": "siteSubmittals",
+    "vi": "Ghi duyệt bản vẽ",
+    "en": "Record the approval",
+    "zh": "记录图纸批准",
+    "ja": "図面の承認を記録"
+  },
+  {
+    "key": "siteSubmittals.dialog.distribute",
+    "category": "siteSubmittals",
+    "vi": "Phân phối bản đã duyệt",
+    "en": "Distribute the approved copy",
+    "zh": "分发已批准版本",
+    "ja": "承認版を配布"
+  },
+  {
+    "key": "siteSubmittals.dialog.recall",
+    "category": "siteSubmittals",
+    "vi": "Thu hồi bản đã phân phối",
+    "en": "Recall the distributed copy",
+    "zh": "收回已分发版本",
+    "ja": "配布済みの版を回収"
+  },
+  {
+    "key": "siteSubmittals.dialog.cancel",
+    "category": "siteSubmittals",
+    "vi": "Hủy dòng kế hoạch",
+    "en": "Cancel the planned row",
+    "zh": "取消计划行",
+    "ja": "計画行を取り消す"
+  },
+  {
+    "key": "siteSubmittals.confirm.plan",
+    "category": "siteSubmittals",
+    "vi": "Lưu dòng kế hoạch",
+    "en": "Save the row",
+    "zh": "保存计划行",
+    "ja": "計画行を保存"
+  },
+  {
+    "key": "siteSubmittals.confirm.edit",
+    "category": "siteSubmittals",
+    "vi": "Lưu thay đổi",
+    "en": "Save changes",
+    "zh": "保存修改",
+    "ja": "変更を保存"
+  },
+  {
+    "key": "siteSubmittals.confirm.issued",
+    "category": "siteSubmittals",
+    "vi": "Ghi bản phát hành",
+    "en": "Record the drawing",
+    "zh": "登记图纸",
+    "ja": "図面を記録"
+  },
+  {
+    "key": "siteSubmittals.confirm.submit",
+    "category": "siteSubmittals",
+    "vi": "Trình duyệt",
+    "en": "Submit",
+    "zh": "报审",
+    "ja": "提出する"
+  },
+  {
+    "key": "siteSubmittals.confirm.changes",
+    "category": "siteSubmittals",
+    "vi": "Ghi ý kiến sửa",
+    "en": "Record the changes",
+    "zh": "记录修改意见",
+    "ja": "修正意見を記録"
+  },
+  {
+    "key": "siteSubmittals.confirm.approve",
+    "category": "siteSubmittals",
+    "vi": "Ghi duyệt",
+    "en": "Record approval",
+    "zh": "记录批准",
+    "ja": "承認を記録"
+  },
+  {
+    "key": "siteSubmittals.confirm.distribute",
+    "category": "siteSubmittals",
+    "vi": "Phân phối",
+    "en": "Distribute",
+    "zh": "分发",
+    "ja": "配布する"
+  },
+  {
+    "key": "siteSubmittals.confirm.recall",
+    "category": "siteSubmittals",
+    "vi": "Thu hồi bản vẽ",
+    "en": "Recall the drawing",
+    "zh": "收回图纸",
+    "ja": "図面を回収"
+  },
+  {
+    "key": "siteSubmittals.confirm.cancel",
+    "category": "siteSubmittals",
+    "vi": "Hủy dòng",
+    "en": "Cancel the row",
+    "zh": "取消该行",
+    "ja": "行を取り消す"
+  },
+  {
+    "key": "siteSubmittals.field.workItem",
+    "category": "siteSubmittals",
+    "vi": "Công tác",
+    "en": "Work item",
+    "zh": "工作内容",
+    "ja": "工事項目"
+  },
+  {
+    "key": "siteSubmittals.field.source",
+    "category": "siteSubmittals",
+    "vi": "Nguồn bản vẽ",
+    "en": "Drawing source",
+    "zh": "图纸来源",
+    "ja": "図面の出所"
+  },
+  {
+    "key": "siteSubmittals.field.contractStart",
+    "category": "siteSubmittals",
+    "vi": "Ngày khởi công theo tiến độ hợp đồng (nếu có)",
+    "en": "Start date per contract schedule (optional)",
+    "zh": "合同进度开工日（可选）",
+    "ja": "契約工程の着工日（任意）"
+  },
+  {
+    "key": "siteSubmittals.field.plannedSubmit",
+    "category": "siteSubmittals",
+    "vi": "Ngày trình theo kế hoạch",
+    "en": "Planned submission date",
+    "zh": "计划报审日",
+    "ja": "提出予定日"
+  },
+  {
+    "key": "siteSubmittals.field.responsible",
+    "category": "siteSubmittals",
+    "vi": "Người phụ trách",
+    "en": "Person responsible",
+    "zh": "负责人",
+    "ja": "担当者"
+  },
+  {
+    "key": "siteSubmittals.field.note",
+    "category": "siteSubmittals",
+    "vi": "Ghi chú",
+    "en": "Note",
+    "zh": "备注",
+    "ja": "備考"
+  },
+  {
+    "key": "siteSubmittals.field.issuer",
+    "category": "siteSubmittals",
+    "vi": "Bên phát hành",
+    "en": "Issued by",
+    "zh": "发布方",
+    "ja": "発行元"
+  },
+  {
+    "key": "siteSubmittals.field.receivedDate",
+    "category": "siteSubmittals",
+    "vi": "Ngày nhận",
+    "en": "Date received",
+    "zh": "收到日期",
+    "ja": "受領日"
+  },
+  {
+    "key": "siteSubmittals.field.issuedFile",
+    "category": "siteSubmittals",
+    "vi": "Tệp bản vẽ đã nhận",
+    "en": "File of the received drawing",
+    "zh": "收到的图纸文件",
+    "ja": "受領した図面ファイル"
+  },
+  {
+    "key": "siteSubmittals.field.submittedDate",
+    "category": "siteSubmittals",
+    "vi": "Ngày trình",
+    "en": "Submission date",
+    "zh": "报审日期",
+    "ja": "提出日"
+  },
+  {
+    "key": "siteSubmittals.field.recipient",
+    "category": "siteSubmittals",
+    "vi": "Nơi nhận (CĐT hoặc TVGS)",
+    "en": "Submitted to (owner or consultant)",
+    "zh": "报送对象（业主或监理）",
+    "ja": "提出先（発注者またはコンサルタント）"
+  },
+  {
+    "key": "siteSubmittals.field.approvalRequired",
+    "category": "siteSubmittals",
+    "vi": "Ngày yêu cầu xét duyệt",
+    "en": "Date approval is needed",
+    "zh": "要求批准日期",
+    "ja": "承認希望日"
+  },
+  {
+    "key": "siteSubmittals.field.submitFile",
+    "category": "siteSubmittals",
+    "vi": "Tệp bản vẽ cần trình",
+    "en": "File of the drawing to submit",
+    "zh": "待报审的图纸文件",
+    "ja": "提出する図面ファイル"
+  },
+  {
+    "key": "siteSubmittals.field.reviewedAt",
+    "category": "siteSubmittals",
+    "vi": "Ngày CĐT hoặc TVGS xét duyệt",
+    "en": "Date the owner or consultant reviewed",
+    "zh": "业主或监理审查日期",
+    "ja": "発注者またはコンサルタントの審査日"
+  },
+  {
+    "key": "siteSubmittals.field.reviewComment",
+    "category": "siteSubmittals",
+    "vi": "Ý kiến cần sửa",
+    "en": "Changes requested",
+    "zh": "修改意见",
+    "ja": "修正意見"
+  },
+  {
+    "key": "siteSubmittals.field.approvedFile",
+    "category": "siteSubmittals",
+    "vi": "Bản có xác nhận của CĐT hoặc TVGS",
+    "en": "Copy confirmed by the owner or consultant",
+    "zh": "业主或监理确认的版本",
+    "ja": "発注者またはコンサルタントが確認した図面"
+  },
+  {
+    "key": "siteSubmittals.field.recipients",
+    "category": "siteSubmittals",
+    "vi": "Người nhận bản vẽ",
+    "en": "People who receive the drawing",
+    "zh": "图纸接收人",
+    "ja": "図面の受領者"
+  },
+  {
+    "key": "siteSubmittals.field.recallReason",
+    "category": "siteSubmittals",
+    "vi": "Lý do thu hồi",
+    "en": "Reason for the recall",
+    "zh": "收回原因",
+    "ja": "回収の理由"
+  },
+  {
+    "key": "siteSubmittals.field.cancelReason",
+    "category": "siteSubmittals",
+    "vi": "Lý do hủy",
+    "en": "Reason for cancelling",
+    "zh": "取消原因",
+    "ja": "取り消しの理由"
+  },
+  {
+    "key": "siteSubmittals.choose",
+    "category": "siteSubmittals",
+    "vi": "Chọn người",
+    "en": "Choose a person",
+    "zh": "选择人员",
+    "ja": "担当者を選択"
+  },
+  {
+    "key": "siteSubmittals.recipientsHint",
+    "category": "siteSubmittals",
+    "vi": "Chỉ người đang tham gia dự án và có quyền xem sổ shop drawing mới nhận được bản vẽ, vì họ cần mở tệp.",
+    "en": "Only project members who can open the register can receive the drawing, because they need to open the file.",
+    "zh": "只有参与项目且有权查看台账的成员才能接收图纸，因为他们需要打开文件。",
+    "ja": "ファイルを開く必要があるため、プロジェクトのメンバーで台帳を閲覧できる人だけが図面を受け取れます。"
+  },
+  {
+    "key": "siteSubmittals.alreadyReceived",
+    "category": "siteSubmittals",
+    "vi": "Đã nhận bản này",
+    "en": "Already received this copy",
+    "zh": "已收到此版本",
+    "ja": "この版を受領済み"
+  },
+  {
+    "key": "siteSubmittals.cannotReceive",
+    "category": "siteSubmittals",
+    "vi": "Vai trò của người này không mở được sổ shop drawing",
+    "en": "This person's role cannot open the shop drawing register",
+    "zh": "此人的角色无法打开 Shop Drawing 台账",
+    "ja": "この人の役割では台帳を開けません"
+  },
+  {
+    "key": "siteSubmittals.validation.required",
+    "category": "siteSubmittals",
+    "vi": "Điền đủ các mục bắt buộc và đính kèm tệp nếu có yêu cầu.",
+    "en": "Fill in every required field and attach the file where one is needed.",
+    "zh": "请填写所有必填项，并在需要时附上文件。",
+    "ja": "必須項目をすべて入力し、必要な場合はファイルを添付してください。"
+  },
+  {
+    "key": "siteSubmittals.validation.requiredDate",
+    "category": "siteSubmittals",
+    "vi": "Ngày yêu cầu xét duyệt không được trước ngày trình.",
+    "en": "The date approval is needed cannot be before the submission date.",
+    "zh": "要求批准日期不能早于报审日期。",
+    "ja": "承認希望日は提出日より前にできません。"
+  },
+  {
+    "key": "siteSubmittals.saved",
+    "category": "siteSubmittals",
+    "vi": "Đã lưu dòng.",
+    "en": "Row saved.",
+    "zh": "已保存该行。",
+    "ja": "行を保存しました。"
+  },
+  {
+    "key": "siteSubmittals.savedIssued",
+    "category": "siteSubmittals",
+    "vi": "Đã ghi bản phát hành.",
+    "en": "Issued drawing recorded.",
+    "zh": "已登记已发布图纸。",
+    "ja": "発行図面を記録しました。"
+  },
+  {
+    "key": "siteSubmittals.submitted",
+    "category": "siteSubmittals",
+    "vi": "Đã trình bản vẽ.",
+    "en": "Drawing submitted.",
+    "zh": "图纸已报审。",
+    "ja": "図面を提出しました。"
+  },
+  {
+    "key": "siteSubmittals.changesRecorded",
+    "category": "siteSubmittals",
+    "vi": "Đã ghi ý kiến sửa.",
+    "en": "Changes recorded.",
+    "zh": "已记录修改意见。",
+    "ja": "修正意見を記録しました。"
+  },
+  {
+    "key": "siteSubmittals.approved",
+    "category": "siteSubmittals",
+    "vi": "Đã ghi duyệt.",
+    "en": "Approval recorded.",
+    "zh": "已记录批准。",
+    "ja": "承認を記録しました。"
+  },
+  {
+    "key": "siteSubmittals.distributed",
+    "category": "siteSubmittals",
+    "vi": "Đã phân phối và báo cho người nhận.",
+    "en": "Distributed and the recipients were told.",
+    "zh": "已分发并通知接收人。",
+    "ja": "配布し、受領者に通知しました。"
+  },
+  {
+    "key": "siteSubmittals.recalled",
+    "category": "siteSubmittals",
+    "vi": "Đã thu hồi và báo cho người đã nhận.",
+    "en": "Recalled and the earlier recipients were told.",
+    "zh": "已收回并通知此前的接收人。",
+    "ja": "回収し、受領済みの人に通知しました。"
+  },
+  {
+    "key": "siteSubmittals.cancelled",
+    "category": "siteSubmittals",
+    "vi": "Đã hủy dòng kế hoạch.",
+    "en": "Planned row cancelled.",
+    "zh": "已取消计划行。",
+    "ja": "計画行を取り消しました。"
+  },
+  {
+    "key": "siteSubmittals.source.Nicon",
+    "category": "siteSubmittals",
+    "vi": "NICON",
+    "en": "NICON",
+    "zh": "NICON",
+    "ja": "NICON"
+  },
+  {
+    "key": "siteSubmittals.source.Owner",
+    "category": "siteSubmittals",
+    "vi": "CĐT",
+    "en": "Owner",
+    "zh": "业主",
+    "ja": "発注者"
+  },
+  {
+    "key": "siteSubmittals.source.Consultant",
+    "category": "siteSubmittals",
+    "vi": "TVGS",
+    "en": "Consultant",
+    "zh": "监理",
+    "ja": "コンサルタント"
+  },
+  {
+    "key": "siteSubmittals.source.Subcontractor",
+    "category": "siteSubmittals",
+    "vi": "Thầu phụ",
+    "en": "Subcontractor",
+    "zh": "分包商",
+    "ja": "協力会社"
+  },
+  {
+    "key": "siteSubmittals.status.Planned",
+    "category": "siteSubmittals",
+    "vi": "Kế hoạch",
+    "en": "Planned",
+    "zh": "计划中",
+    "ja": "計画"
+  },
+  {
+    "key": "siteSubmittals.status.Submitted",
+    "category": "siteSubmittals",
+    "vi": "Đã trình",
+    "en": "Submitted",
+    "zh": "已报审",
+    "ja": "提出済み"
+  },
+  {
+    "key": "siteSubmittals.status.ChangesRequested",
+    "category": "siteSubmittals",
+    "vi": "Yêu cầu sửa",
+    "en": "Changes requested",
+    "zh": "要求修改",
+    "ja": "修正依頼"
+  },
+  {
+    "key": "siteSubmittals.status.Approved",
+    "category": "siteSubmittals",
+    "vi": "Đã duyệt",
+    "en": "Approved",
+    "zh": "已批准",
+    "ja": "承認済み"
+  },
+  {
+    "key": "siteSubmittals.status.Distributed",
+    "category": "siteSubmittals",
+    "vi": "Đã phân phối",
+    "en": "Distributed",
+    "zh": "已分发",
+    "ja": "配布済み"
+  },
+  {
+    "key": "siteSubmittals.status.Recalled",
+    "category": "siteSubmittals",
+    "vi": "Đã thu hồi - không dùng thi công",
+    "en": "Recalled - not for construction",
+    "zh": "已收回 - 不得用于施工",
+    "ja": "回収済み - 施工に使用しない"
+  },
+  {
+    "key": "siteSubmittals.status.Cancelled",
+    "category": "siteSubmittals",
+    "vi": "Đã hủy",
+    "en": "Cancelled",
+    "zh": "已取消",
+    "ja": "取消済み"
+  },
+  {
+    "key": "siteSubmittals.error.fieldRequired",
+    "category": "siteSubmittals",
+    "vi": "Thiếu thông tin bắt buộc. Điền các mục đánh dấu bắt buộc rồi lưu lại.",
+    "en": "A required field is missing. Fill in the required fields and save again.",
+    "zh": "缺少必填信息。请填写必填项后重新保存。",
+    "ja": "必須項目が未入力です。必須項目を入力して再度保存してください。"
+  },
+  {
+    "key": "siteSubmittals.error.fileRequired",
+    "category": "siteSubmittals",
+    "vi": "Cần đính kèm tệp cho bước này.",
+    "en": "This step needs a file attached.",
+    "zh": "此步骤需要附上文件。",
+    "ja": "この手順にはファイルの添付が必要です。"
+  },
+  {
+    "key": "siteSubmittals.error.fileInvalid",
+    "category": "siteSubmittals",
+    "vi": "Tệp không hợp lệ. Dùng PDF, Word, Excel, PNG hoặc JPG, tối đa 20 MB.",
+    "en": "The file is not valid. Use PDF, Word, Excel, PNG or JPG, up to 20 MB.",
+    "zh": "文件无效。请使用 PDF、Word、Excel、PNG 或 JPG，最大 20 MB。",
+    "ja": "ファイルが無効です。PDF、Word、Excel、PNG、JPG のいずれか（最大 20 MB）を使用してください。"
+  },
+  {
+    "key": "siteSubmittals.error.dateInvalid",
+    "category": "siteSubmittals",
+    "vi": "Ngày không hợp lệ. Ngày trình, nhận và duyệt không được sau hôm nay; ngày duyệt không được trước ngày trình; ngày yêu cầu xét duyệt không được trước ngày trình.",
+    "en": "A date is not valid. Submission, received and review dates cannot be after today; the review date cannot be before the submission date; the date approval is needed cannot be before the submission date.",
+    "zh": "日期无效。报审、收到和审查日期不能晚于今天；审查日期不能早于报审日期；要求批准日期不能早于报审日期。",
+    "ja": "日付が無効です。提出日・受領日・審査日は今日より後にできず、審査日と承認希望日は提出日より前にできません。"
+  },
+  {
+    "key": "siteSubmittals.error.sourceInvalid",
+    "category": "siteSubmittals",
+    "vi": "Nguồn bản vẽ không dùng được ở bước này. Bản NICON hoặc thầu phụ lập dòng kế hoạch; bản CĐT hoặc TVGS phát hành thì dùng \"Ghi bản phát hành\".",
+    "en": "This drawing source cannot be used here. NICON and subcontractor drawings use a planned row; drawings the owner or consultant issued use \"Record an issued drawing\".",
+    "zh": "此步骤不能使用该图纸来源。NICON 或分包商图纸使用计划行；业主或监理发布的图纸使用“登记已发布图纸”。",
+    "ja": "この手順ではその図面の出所は使えません。NICON・協力会社の図面は計画行、発注者・コンサルタント発行の図面は「発行図面を記録」を使います。"
+  },
+  {
+    "key": "siteSubmittals.error.statusInvalid",
+    "category": "siteSubmittals",
+    "vi": "Dòng này đang ở trạng thái không cho làm bước này. Tải lại trang để xem trạng thái mới nhất.",
+    "en": "The row's current status does not allow this step. Reload the page to see the latest status.",
+    "zh": "该行当前状态不允许此步骤。请刷新页面查看最新状态。",
+    "ja": "この行の現在の状況ではこの手順は実行できません。ページを再読み込みして最新の状況を確認してください。"
+  },
+  {
+    "key": "siteSubmittals.error.memberInvalid",
+    "category": "siteSubmittals",
+    "vi": "Người này chưa là thành viên đang tham gia dự án. Thêm họ vào nhóm dự án hoặc chọn người khác.",
+    "en": "This person is not an active member of the project. Add them to the project team or choose someone else.",
+    "zh": "此人不是项目的在岗成员。请将其加入项目团队或选择其他人。",
+    "ja": "この人はプロジェクトの現役メンバーではありません。プロジェクトチームに追加するか、別の人を選んでください。"
+  },
+  {
+    "key": "siteSubmittals.error.recipientNoAccess",
+    "category": "siteSubmittals",
+    "vi": "Có người nhận không có quyền xem sổ shop drawing nên không mở được tệp. Bỏ chọn người đó hoặc nhờ quản trị cấp quyền.",
+    "en": "A recipient cannot open the shop drawing register, so they could not open the file. Remove them or ask an admin to grant access.",
+    "zh": "有接收人无权查看 Shop Drawing 台账，无法打开文件。请取消选择该人员，或请管理员授权。",
+    "ja": "台帳を開けない受領者がいるため、ファイルを開けません。その人を外すか、管理者に権限付与を依頼してください。"
+  },
+  {
+    "key": "siteSubmittals.error.projectClosed",
+    "category": "siteSubmittals",
+    "vi": "Dự án đã đóng nên sổ shop drawing chỉ để xem.",
+    "en": "The project is closed, so the shop drawing register is read-only.",
+    "zh": "项目已关闭，Shop Drawing 台账仅供查看。",
+    "ja": "プロジェクトは終了しているため、台帳は閲覧のみです。"
+  },
+  {
+    "key": "siteSubmittals.error.numberConflict",
+    "category": "siteSubmittals",
+    "vi": "Có người vừa thêm dòng cùng lúc nên số bị trùng. Thử lưu lại.",
+    "en": "Someone added a row at the same moment and the number clashed. Try saving again.",
+    "zh": "有人同时新增了行，编号冲突。请重新保存。",
+    "ja": "同時に他の人が行を追加したため番号が重複しました。もう一度保存してください。"
+  },
+  {
+    "key": "siteSubmittals.error.recipientAlreadyReceived",
+    "category": "siteSubmittals",
+    "vi": "Những người đã chọn đều đã nhận bản này. Chọn thêm người chưa nhận.",
+    "en": "Everyone you chose already has this copy. Choose someone who has not received it.",
+    "zh": "所选人员均已收到此版本。请选择尚未收到的人员。",
+    "ja": "選択した人はすでにこの版を受領しています。まだ受領していない人を選んでください。"
+  },
+  {
+    "key": "siteSubmittals.error.issuedNotResubmittable",
+    "category": "siteSubmittals",
+    "vi": "Bản do CĐT hoặc TVGS phát hành không trình lại được. Cần bản mới thì dùng \"Ghi bản phát hành\" để thêm một dòng.",
+    "en": "A drawing issued by the owner or consultant cannot be submitted again. For a new version, add a row with \"Record an issued drawing\".",
+    "zh": "业主或监理发布的图纸不能重新报审。需要新版本时，请用“登记已发布图纸”新增一行。",
+    "ja": "発注者またはコンサルタントが発行した図面は再提出できません。新しい版は「発行図面を記録」で行を追加してください。"
+  }
+]

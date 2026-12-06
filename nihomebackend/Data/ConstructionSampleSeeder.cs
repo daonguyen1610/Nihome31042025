@@ -65,6 +65,7 @@ public static class ConstructionSampleSeeder
         SeedQsBatches(db, project.Id, documents, qs.Id, cm.Id, now);
         SeedResourceRequests(db, project.Id, site.Id, procurement.Id, cm.Id, boqLines, now);
         SeedHseViolations(db, project.Id, site.Id, qa.Id, cm.Id, now);
+        SeedSiteSubmittals(db, project.Id, site.Id, qa.Id, qs.Id, webRootPath, now);
         db.SaveChanges();
     }
 
@@ -882,6 +883,101 @@ public static class ConstructionSampleSeeder
             request.HandoffEntityId = request.Id;
         }
         db.SaveChanges();
+    }
+
+    /// <summary>
+    /// Site register of shop drawings: a late plan, an on-time plan, a late submission, a drawing sent back
+    /// for changes, an approved one handed to the team, a drawing the owner issued and a cancelled plan.
+    /// </summary>
+    private static void SeedSiteSubmittals(
+        AppDbContext db, int projectId, int siteId, int qaId, int qsId, string? webRootPath, DateTime now)
+    {
+        if (db.SiteSubmittals.Any(x => x.OperationalProjectId == projectId)) return;
+
+        var today = now.Date;
+        var folder = string.IsNullOrWhiteSpace(webRootPath)
+            ? null
+            : Path.Combine(Path.GetFullPath(webRootPath), "files", "business-documents", "site-submittals");
+        if (folder is not null) Directory.CreateDirectory(folder);
+
+        SiteSubmittalSubmission Round(int round, string name, DateTime submitted, string recipient, SiteSubmittalKind kind = SiteSubmittalKind.Submitted)
+        {
+            var bytes = SampleCrmDataSeeder.BuildPlaceholderPdf(name);
+            var file = $"sample-{name}.pdf";
+            if (folder is not null)
+            {
+                var full = Path.Combine(folder, file);
+                if (!File.Exists(full)) File.WriteAllBytes(full, bytes);
+            }
+            return new SiteSubmittalSubmission
+            {
+                Round = round,
+                Kind = kind,
+                SubmittedDate = submitted,
+                Recipient = recipient,
+                FilePath = $"/files/business-documents/site-submittals/{file}",
+                FileName = $"{name}.pdf",
+                FileSize = bytes.Length,
+                ContentType = "application/pdf",
+                RecordedByUserId = siteId,
+            };
+        }
+
+        SiteSubmittal Row(int number, string work, SiteSubmittalSource source, SiteSubmittalStatus status, DateTime? planned) => new()
+        {
+            OperationalProjectId = projectId,
+            Number = number,
+            WorkItem = work,
+            Source = source,
+            Status = status,
+            PlannedSubmitDate = planned,
+            ContractStartDate = planned?.AddDays(14),
+            ResponsibleUserId = siteId,
+            CreatedByUserId = siteId,
+        };
+
+        var late = Row(1, "Shop drawing cốt thép móng M1", SiteSubmittalSource.Nicon, SiteSubmittalStatus.Planned, today.AddDays(-6));
+        var onTime = Row(2, "Shop drawing hệ giàn thép mái", SiteSubmittalSource.Nicon, SiteSubmittalStatus.Planned, today.AddDays(5));
+
+        var submitted = Row(3, "Shop drawing ống gió tầng 1", SiteSubmittalSource.Subcontractor, SiteSubmittalStatus.Submitted, today.AddDays(-10));
+        submitted.ActualSubmitDate = today.AddDays(-8);
+        submitted.ApprovalRequiredDate = today.AddDays(-2);
+        submitted.Submissions.Add(Round(1, "ong-gio-tang-1-r1", today.AddDays(-8), "TVGS"));
+
+        var changes = Row(4, "Shop drawing lan can kính sảnh", SiteSubmittalSource.Nicon, SiteSubmittalStatus.ChangesRequested, today.AddDays(-12));
+        changes.ActualSubmitDate = today.AddDays(-9);
+        changes.ApprovalRequiredDate = today.AddDays(3);
+        var changesRound = Round(1, "lan-can-kinh-r1", today.AddDays(-9), "CĐT");
+        changesRound.ReviewedAt = today.AddDays(-4);
+        changesRound.ReviewComment = "Bổ sung chi tiết neo kính vào dầm biên và bản mã thép.";
+        changes.Submissions.Add(changesRound);
+
+        var distributed = Row(5, "Shop drawing kết cấu thép khung chính", SiteSubmittalSource.Nicon, SiteSubmittalStatus.Distributed, today.AddDays(-20));
+        distributed.ActualSubmitDate = today.AddDays(-18);
+        distributed.ApprovalRequiredDate = today.AddDays(-8);
+        distributed.ActualApprovalDate = today.AddDays(-7);
+        var approved = Round(1, "khung-chinh-r1", today.AddDays(-18), "TVGS");
+        approved.ReviewedAt = today.AddDays(-7);
+        var confirmed = Round(1, "khung-chinh-r1-da-ky", today, "TVGS");
+        approved.ApprovedFilePath = confirmed.FilePath;
+        approved.ApprovedFileName = confirmed.FileName;
+        approved.ApprovedFileSize = confirmed.FileSize;
+        approved.ApprovedContentType = confirmed.ContentType;
+        approved.Recipients.Add(new SiteSubmittalRecipient { UserId = qaId, DistributedAt = now.AddDays(-6), DistributedByUserId = siteId });
+        approved.Recipients.Add(new SiteSubmittalRecipient { UserId = qsId, DistributedAt = now.AddDays(-6), DistributedByUserId = siteId });
+        distributed.Submissions.Add(approved);
+
+        var issued = Row(6, "Bản vẽ kết cấu sàn do CĐT phát hành", SiteSubmittalSource.Owner, SiteSubmittalStatus.Approved, null);
+        issued.ContractStartDate = null;
+        issued.ActualApprovalDate = today.AddDays(-3);
+        issued.Submissions.Add(Round(1, "san-cdt-phat-hanh", today.AddDays(-3), "Chủ đầu tư", SiteSubmittalKind.Issued));
+
+        var cancelled = Row(7, "Shop drawing hàng rào tạm", SiteSubmittalSource.Nicon, SiteSubmittalStatus.Cancelled, today.AddDays(-15));
+        cancelled.CancelReason = "Chủ đầu tư dùng hàng rào có sẵn, không cần lập bản vẽ.";
+        cancelled.CancelledAt = now.AddDays(-14);
+        cancelled.CancelledByUserId = siteId;
+
+        db.SiteSubmittals.AddRange(late, onTime, submitted, changes, distributed, issued, cancelled);
     }
 
     private static void SeedHseViolations(

@@ -2842,6 +2842,44 @@ Mỗi lần hỏi/đáp là một `RfiEntry` (`Question`, `Answer`, `FollowUp`).
 `construction.rfi.assigned` (lập, hỏi lại → người thực hiện) và `construction.rfi.answered`
 (trả lời → người lập); lỗi gửi thông báo chỉ ghi log, không huỷ thao tác.
 
+**Sổ shop drawing (PH-07, sổ TC-M04).** Tên trong code là `SiteSubmittal`, vì `ShopDrawing` đã là bản vẽ chi tiết
+của Thiết kế. Route `/api/operational-projects/{projectId}/construction/site-submittals` (và `/api/v1`), dịch vụ
+`ISiteSubmittalService`, bảng `site_submittals`, `site_submittal_submissions` (mỗi lần trình hoặc mỗi bản phát hành
+là một lượt, có tệp riêng) và `site_submittal_recipients`. Mọi lệnh cần quyền xem dự án (`IProjectAccessService`),
+không thì trả 404; dự án `Completed` hoặc `Cancelled` chỉ đọc (`SITE_SUBMITTAL_PROJECT_CLOSED`).
+
+| Method/path | Permission | Mục đích |
+|---|---|---|
+| `GET /`, `GET /{id}`, `GET /members` | `construction.shop-drawings.view` | Sổ, kèm `LateDays`; `/members` là thành viên dự án đang hoạt động, cờ `CanReceive` cho biết vai trò có `view` hay không |
+| `GET /{id}/submissions/{sid}/content`, `/approved-content` | `…view` | Tải tệp của một lượt. Dòng phải thuộc dự án và lượt phải thuộc dòng, không thì 404. Quyền mở tệp là quyền xem dự án (đội dự án, người tạo, người có quyền xem mọi dự án như BGĐ và trưởng bộ phận); phân phối chỉ gửi thông báo, không giới hạn tệp |
+| `POST /` | `…manage` | Dòng kế hoạch (nguồn `Nicon` hoặc `Subcontractor`), `Number` kế tiếp theo dự án, thử lại một lần khi trùng rồi `409 SITE_SUBMITTAL_NUMBER_CONFLICT` |
+| `POST /issued` (multipart) | `…manage` | Bản CĐT hoặc TVGS phát hành (`Owner`, `Consultant`): vào thẳng `Approved`, ngày nhận ghi vào `ActualApprovalDate`, bên phát hành ghi vào `Recipient` |
+| `PATCH /{id}` | `…manage` | Khi `Planned` sửa cả kế hoạch; sau đó chỉ sửa ghi chú và người phụ trách |
+| `POST /{id}/submit` (multipart) | `…manage` | `Planned`, `ChangesRequested` hoặc `Recalled` → `Submitted`, mở một lượt mới; xóa `ActualApprovalDate` |
+| `POST /{id}/request-changes`, `/approve` (multipart) | `…manage` | `Submitted` → `ChangesRequested`, hoặc → `Approved` kèm bản có xác nhận của CĐT hoặc TVGS |
+| `POST /{id}/distribute` | `…manage` | `Approved` hoặc `Distributed` → `Distributed`; chỉ thành viên dự án có `…view` theo vai trò nhận được; thêm người sau thì chỉ người mới được báo |
+| `POST /{id}/recall`, `/cancel` | `…manage` | Thu hồi (từ `Distributed`, cần lý do, lưu trên lượt) hoặc hủy (từ `Planned`, cần lý do) |
+| `POST /export` | `…manage` | `ISiteSubmittalRegisterExportService`: sổ TC-M04 (xlsx, 8 cột của biểu mẫu rồi nguồn, người phụ trách, trạng thái); dự án đã đóng bị từ chối; lưu qua `IProjectDocumentService.UploadAsync` với category `ConstructionPreparation` rồi trả file |
+
+Không có endpoint xóa: lịch sử giữ nguyên. Mọi lệnh ghi đổi trạng thái (trừ `POST /export`) cần `Idempotency-Key`; lệnh sửa, trình, ghi ý kiến, duyệt,
+phân phối, thu hồi và hủy cần thêm `RowVersion` (`CrmConcurrency`), một bản cũ trả 409. Lỗi nghiệp vụ trả 400 với `{ code, field, message }`, mã
+`SITE_SUBMITTAL_*` (`FIELD_REQUIRED`, `FILE_REQUIRED`, `FILE_INVALID`, `DATE_INVALID`, `SOURCE_INVALID`,
+`STATUS_INVALID`, `MEMBER_INVALID`, `RECIPIENT_NO_ACCESS`, `RECIPIENT_ALREADY_RECEIVED`,
+`ISSUED_NOT_RESUBMITTABLE`, `PROJECT_CLOSED`); trình duyệt dịch theo
+`siteSubmittals.error.*`. Tệp lưu ở `/files/business-documents/site-submittals` (thuộc `PrivateFiles`);
+tệp đã lưu mà lưu cơ sở dữ liệu lỗi thì bị xóa.
+
+`LateDays` tính theo múi giờ ADMIN: dòng `Planned` trễ sau `PlannedSubmitDate`; `Submitted` và `ChangesRequested`
+trễ sau `ApprovalRequiredDate`; `Approved`, `Distributed`, `Cancelled` không trễ; `Recalled` không tính cho đến
+khi trình lại. Ngày trình, nhận và duyệt không được sau hôm nay; ngày yêu cầu xét duyệt bắt buộc khi trình và
+không trước ngày trình. `ContractStartDate` không bắt buộc và không bị ràng với ngày trình kế hoạch.
+
+Thông báo InApp `construction.siteSubmittal.distributed` (người nhận bản vẽ) và `…recalled` (mọi người đã nhận
+lượt đó); lỗi gửi chỉ ghi log. Quyền `construction.shop-drawings.view` và `.manage` nằm trong
+`rbac-defaults.json`: PM, CHT, QA/QC và QS công trường, KTS, kỹ sư kết cấu, kỹ sư MEP, quản lý thiết kế có `manage`;
+trưởng bộ phận Thiết kế, trưởng bộ phận Thi công và BGĐ (qua mẫu `**.view`) có `view`; Cung ứng, Kế toán, Kho và Pháp lý không có. Dự án có dòng
+trong sổ thì `DeletionImpactPlanner` báo nhóm `operations.siteSubmittals` ở mức `Block`.
+
 **Phát sinh công trường (VO, PH-05 / M-10).** Route
 `/api/operational-projects/{projectId}/construction/variation-orders` (và `/api/v1`), dịch vụ
 `IVariationOrderService`:
