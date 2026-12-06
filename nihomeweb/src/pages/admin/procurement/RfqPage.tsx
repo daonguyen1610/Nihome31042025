@@ -5,11 +5,14 @@ import { collectLookupPages } from "@/lib/pagination";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { useEffect, useRef, useState, type MouseEvent } from "react";
 import { personOption } from "@/lib/people";
-import { MoveHorizontal } from "lucide-react";
+import { ChevronRight, MoveHorizontal, Search } from "lucide-react";
 import { Link, useSearchParams } from "react-router-dom";
+import { ListPanel, PageHeader } from "@/components/admin/ListLayout";
+import { ProjectBar } from "@/components/admin/ProjectBar";
 import AdminLayout from "@/components/layout/AdminLayout";
 import { PageEmpty, PageError, PageLoading } from "@/components/PageState";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -95,32 +98,22 @@ export default function RfqPage() {
   return (
     <AdminLayout>
       <div className="space-y-6">
-        <header>
-          <h1 className="text-2xl font-semibold">{t("rfq.title")}</h1>
-          <p className="mt-2 text-sm text-muted-foreground">{t("rfq.subtitle")}</p>
-        </header>
+        <PageHeader title={t("rfq.title")} description={t("rfq.subtitle")} />
         {loading ? (
           <PageLoading />
         ) : error ? (
           <PageError message={error} onRetry={() => setRetry((x) => x + 1)} />
         ) : (
           <>
-            <div className="max-w-xl space-y-1.5">
-              <p className="text-sm font-medium">{t("procurement.project.label")}</p>
-              <SearchableSelect
-                ariaLabel={t("procurement.project.label")}
-                value={projectId ? String(projectId) : null}
-                onChange={(value) => setParams(value ? { projectId: value } : {})}
-                options={projects.map((projectOption) => ({
-                  value: String(projectOption.id),
-                  label: `${projectOption.code} · ${projectOption.name}`,
-                  hint: projectOption.customerName,
-                }))}
-                placeholder={t("procurement.project.placeholder")}
-                searchPlaceholder={t("rfq.projectSearch")}
-                emptyText={t("procurement.project.empty")}
-              />
-            </div>
+            <ProjectBar
+              id="rfq-project"
+              label={t("procurement.project.label")}
+              placeholder={t("procurement.project.placeholder")}
+              projects={projects}
+              selectedProjectId={projectId || null}
+              onChange={(value) => setParams(value ? { projectId: value } : {})}
+              disabled={projects.length === 0}
+            />
             {!projectId ? (
               <PageEmpty message={t("procurement.project.emptySelection")} />
             ) : !project ? (
@@ -199,6 +192,7 @@ function RfqWorkspace({
   const [actionError, setActionError] = useState("");
   const [success, setSuccess] = useState("");
   const [refresh, setRefresh] = useState(0);
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [dialog, setDialog] = useState<"create" | "edit" | "bid" | "evaluate" | "award" | null>(
     null,
@@ -207,6 +201,13 @@ function RfqWorkspace({
   const [documentId, setDocumentId] = useState(0);
   const [uploadFiles, setUploadFiles] = useState<File[]>([]);
   const settledSearch = useDebouncedValue(filter.search);
+  const filterCount = [
+    filter.status,
+    filter.ownerUserId,
+    filter.dueFrom,
+    filter.dueTo,
+    filter.overdue,
+  ].filter(Boolean).length;
   const filterJson = JSON.stringify({ ...filter, search: settledSearch });
   const quantity = new Intl.NumberFormat(lang, { maximumFractionDigits: 6 });
   const date = (value: string | null) => (value ? formatDateTime(value, lang) : "—");
@@ -369,28 +370,26 @@ function RfqWorkspace({
 
   return (
     <div className="space-y-5">
-      <nav
-        aria-label={t("rfq.context")}
-        className="flex flex-wrap gap-2 text-sm text-muted-foreground"
-      >
-        <span>{project.customerName}</span>
-        <span>→</span>
-        <Link to={`/admin/operational-projects/${projectId}`}>
-          {project.code} · {project.name}
-        </Link>
-        {detail && (
-          <>
-            <span>→</span>
-            <span className="break-all">{detail.header.code}</span>
-          </>
-        )}
-        {detail?.contractId && (
-          <>
-            <span>→</span>
-            <Link to={`/admin/contracts/${detail.contractId}`}>{detail.contractNumber}</Link>
-          </>
-        )}
-      </nav>
+      {detail && (
+        <nav
+          aria-label={t("rfq.context")}
+          className="flex flex-wrap gap-2 text-sm text-muted-foreground"
+        >
+          <span>{project.customerName}</span>
+          <ChevronRight aria-hidden className="h-4 w-4 shrink-0 self-center" />
+          <Link to={`/admin/operational-projects/${projectId}`}>
+            {project.code} · {project.name}
+          </Link>
+          <ChevronRight aria-hidden className="h-4 w-4 shrink-0 self-center" />
+          <span className="break-all">{detail.header.code}</span>
+          {detail.contractId && (
+            <>
+              <ChevronRight aria-hidden className="h-4 w-4 shrink-0 self-center" />
+              <Link to={`/admin/contracts/${detail.contractId}`}>{detail.contractNumber}</Link>
+            </>
+          )}
+        </nav>
+      )}
       {sourceTenderId && !rfqId ? (
         <div
           role="status"
@@ -456,118 +455,169 @@ function RfqWorkspace({
         </p>
       )}
       {actionError && !dialog && <PageError message={actionError} />}
-      {!rfqId && (
-        <div className="grid gap-3 rounded-lg border bg-muted/20 p-4 sm:grid-cols-2 lg:grid-cols-4">
-          <RfqField label={t("rfq.search")}>
-            <Input
-              maxLength={200}
-              value={filter.search ?? ""}
-              onChange={(e) => changeFilter({ search: e.target.value })}
-            />
-          </RfqField>
-          <RfqField label={t("rfq.field.status")}>
-            <select
-              className={rfqSelectClass}
-              value={filter.status ?? ""}
-              onChange={(e) => changeFilter({ status: e.target.value || undefined })}
-            >
-              <option value="">{t("rfq.all")}</option>
-              {statuses.map((s) => (
-                <option key={s} value={s}>
-                  {t(`rfq.status.${s}`)}
-                </option>
-              ))}
-            </select>
-          </RfqField>
-          <RfqField label={t("rfq.field.owner")}>
-            <SearchableSelect
-              ariaLabel={t("rfq.field.owner")}
-              value={filter.ownerUserId ? String(filter.ownerUserId) : ""}
-              onChange={(value) => changeFilter({ ownerUserId: Number(value) || undefined })}
-              options={[
-                { value: "", label: t("rfq.all") },
-                ...references.owners.map((person) => personOption(person, t)),
-              ]}
-            />
-          </RfqField>
-          <RfqField label={t("rfq.sort")}>
-            <select
-              className={rfqSelectClass}
-              value={`${filter.sortBy}:${filter.sortDirection}`}
-              onChange={(e) => {
-                const [sortBy, sortDirection] = e.target.value.split(":");
-                changeFilter({ sortBy, sortDirection });
-              }}
-            >
-              <option value="updatedAt:desc">{t("rfq.sort.updated")}</option>
-              <option value="dueAt:asc">{t("rfq.sort.due")}</option>
-              <option value="code:asc">{t("rfq.sort.code")}</option>
-            </select>
-          </RfqField>
-          <RfqField label={t("rfq.dueFrom")}>
-            <Input
-              type="date"
-              value={
-                filter.dueFrom
-                  ? new Date(
-                      Date.parse(filter.dueFrom) -
-                        new Date(filter.dueFrom).getTimezoneOffset() * 60000,
-                    )
-                      .toISOString()
-                      .slice(0, 10)
-                  : ""
-              }
-              onChange={(e) =>
-                changeFilter({
-                  dueFrom: e.target.value
-                    ? new Date(`${e.target.value}T00:00:00`).toISOString()
-                    : undefined,
-                })
-              }
-            />
-          </RfqField>
-          <RfqField label={t("rfq.dueTo")}>
-            <Input
-              type="date"
-              value={
-                filter.dueTo
-                  ? new Date(
-                      Date.parse(filter.dueTo) - new Date(filter.dueTo).getTimezoneOffset() * 60000,
-                    )
-                      .toISOString()
-                      .slice(0, 10)
-                  : ""
-              }
-              onChange={(e) =>
-                changeFilter({
-                  dueTo: e.target.value
-                    ? new Date(`${e.target.value}T23:59:59.999`).toISOString()
-                    : undefined,
-                })
-              }
-            />
-          </RfqField>
-          <label className="flex items-center gap-2 text-sm">
-            <input
-              type="checkbox"
-              checked={filter.overdue ?? false}
-              onChange={(e) => changeFilter({ overdue: e.target.checked })}
-            />
-            {t("rfq.overdue")}
-          </label>
-        </div>
-      )}
-      {loading ? (
-        <PageLoading />
-      ) : error ? (
-        <PageError message={error} onRetry={() => setRefresh((x) => x + 1)} />
-      ) : !rfqId ? (
-        <>
-          {!rows.length ? (
+      {!rfqId ? (
+        <ListPanel
+          search={
+            <div className="relative">
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+              <Input
+                aria-label={t("rfq.search")}
+                maxLength={200}
+                className="pl-9"
+                placeholder={t("rfq.search")}
+                value={filter.search ?? ""}
+                onChange={(e) => changeFilter({ search: e.target.value })}
+              />
+            </div>
+          }
+          filterCount={filterCount}
+          filtersOpen={filtersOpen}
+          onFiltersOpenChange={setFiltersOpen}
+          onClear={
+            filterCount > 0 || filter.search
+              ? () =>
+                  changeFilter({
+                    search: "",
+                    status: undefined,
+                    ownerUserId: undefined,
+                    dueFrom: undefined,
+                    dueTo: undefined,
+                    overdue: undefined,
+                  })
+              : undefined
+          }
+          filters={
+            <>
+              <RfqField label={t("rfq.field.status")}>
+                <SearchableSelect
+                  ariaLabel={t("rfq.field.status")}
+                  value={filter.status ?? ""}
+                  onChange={(value) => changeFilter({ status: value || undefined })}
+                  options={[
+                    { value: "", label: t("rfq.all") },
+                    ...statuses.map((s) => ({ value: s, label: t(`rfq.status.${s}`) })),
+                  ]}
+                />
+              </RfqField>
+              <RfqField label={t("rfq.field.owner")}>
+                <SearchableSelect
+                  ariaLabel={t("rfq.field.owner")}
+                  value={filter.ownerUserId ? String(filter.ownerUserId) : ""}
+                  onChange={(value) => changeFilter({ ownerUserId: Number(value) || undefined })}
+                  options={[
+                    { value: "", label: t("rfq.all") },
+                    ...references.owners.map((person) => personOption(person, t)),
+                  ]}
+                />
+              </RfqField>
+              <RfqField label={t("rfq.sort")}>
+                <SearchableSelect
+                  ariaLabel={t("rfq.sort")}
+                  value={`${filter.sortBy}:${filter.sortDirection}`}
+                  onChange={(value) => {
+                    const [sortBy, sortDirection] = value.split(":");
+                    if (sortBy && sortDirection) changeFilter({ sortBy, sortDirection });
+                  }}
+                  options={[
+                    { value: "updatedAt:desc", label: t("rfq.sort.updated") },
+                    { value: "dueAt:asc", label: t("rfq.sort.due") },
+                    { value: "code:asc", label: t("rfq.sort.code") },
+                  ]}
+                />
+              </RfqField>
+              <RfqField label={t("rfq.dueFrom")}>
+                <Input
+                  type="date"
+                  value={
+                    filter.dueFrom
+                      ? new Date(
+                          Date.parse(filter.dueFrom) -
+                            new Date(filter.dueFrom).getTimezoneOffset() * 60000,
+                        )
+                          .toISOString()
+                          .slice(0, 10)
+                      : ""
+                  }
+                  onChange={(e) =>
+                    changeFilter({
+                      dueFrom: e.target.value
+                        ? new Date(`${e.target.value}T00:00:00`).toISOString()
+                        : undefined,
+                    })
+                  }
+                />
+              </RfqField>
+              <RfqField label={t("rfq.dueTo")}>
+                <Input
+                  type="date"
+                  value={
+                    filter.dueTo
+                      ? new Date(
+                          Date.parse(filter.dueTo) -
+                            new Date(filter.dueTo).getTimezoneOffset() * 60000,
+                        )
+                          .toISOString()
+                          .slice(0, 10)
+                      : ""
+                  }
+                  onChange={(e) =>
+                    changeFilter({
+                      dueTo: e.target.value
+                        ? new Date(`${e.target.value}T23:59:59.999`).toISOString()
+                        : undefined,
+                    })
+                  }
+                />
+              </RfqField>
+              <div className="flex items-end">
+                <label className="flex h-11 items-center gap-2 text-sm font-medium">
+                  <Checkbox
+                    checked={filter.overdue ?? false}
+                    onCheckedChange={(checked) => changeFilter({ overdue: checked === true })}
+                  />
+                  {t("rfq.overdue")}
+                </label>
+              </div>
+            </>
+          }
+          footer={
+            loading || error ? undefined : (
+              <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
+                <span>
+                  {t("rfq.totalRecords")}: {total}
+                </span>
+                <div className="flex items-center gap-3">
+                  <Button
+                    variant="outline"
+                    disabled={(filter.page ?? 1) === 1}
+                    onClick={() => setFilter((x) => ({ ...x, page: (x.page ?? 1) - 1 }))}
+                  >
+                    {t("rfq.previous")}
+                  </Button>
+                  <span>
+                    {filter.page}/{Math.max(1, Math.ceil(total / 20))}
+                  </span>
+                  <Button
+                    variant="outline"
+                    disabled={(filter.page ?? 1) * 20 >= total}
+                    onClick={() => setFilter((x) => ({ ...x, page: (x.page ?? 1) + 1 }))}
+                  >
+                    {t("rfq.next")}
+                  </Button>
+                </div>
+              </div>
+            )
+          }
+        >
+          {loading ? (
+            <PageLoading />
+          ) : error ? (
+            <PageError message={error} onRetry={() => setRefresh((x) => x + 1)} />
+          ) : !rows.length ? (
             <PageEmpty message={t("rfq.empty")} />
           ) : (
             <>
-              <div className="hidden overflow-x-auto rounded-lg border md:block">
+              <div className="hidden overflow-x-auto md:block">
                 <table className="w-full text-left text-sm">
                   <thead className="bg-muted">
                     <tr>
@@ -608,9 +658,9 @@ function RfqWorkspace({
                   </tbody>
                 </table>
               </div>
-              <div className="grid gap-3 md:hidden">
+              <div className="divide-y md:hidden">
                 {rows.map((row) => (
-                  <article className="space-y-3 rounded-lg border p-4" key={row.id}>
+                  <article className="space-y-3 p-4" key={row.id}>
                     <button
                       className="text-left font-semibold text-primary underline"
                       onClick={() => onSelect(row.id)}
@@ -633,31 +683,11 @@ function RfqWorkspace({
               </div>
             </>
           )}
-          <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
-            <span>
-              {t("rfq.totalRecords")}: {total}
-            </span>
-            <div className="flex items-center gap-3">
-              <Button
-                variant="outline"
-                disabled={(filter.page ?? 1) === 1}
-                onClick={() => setFilter((x) => ({ ...x, page: (x.page ?? 1) - 1 }))}
-              >
-                {t("rfq.previous")}
-              </Button>
-              <span>
-                {filter.page}/{Math.max(1, Math.ceil(total / 20))}
-              </span>
-              <Button
-                variant="outline"
-                disabled={(filter.page ?? 1) * 20 >= total}
-                onClick={() => setFilter((x) => ({ ...x, page: (x.page ?? 1) + 1 }))}
-              >
-                {t("rfq.next")}
-              </Button>
-            </div>
-          </div>
-        </>
+        </ListPanel>
+      ) : loading ? (
+        <PageLoading />
+      ) : error ? (
+        <PageError message={error} onRetry={() => setRefresh((x) => x + 1)} />
       ) : (
         detail && (
           <>

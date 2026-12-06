@@ -333,11 +333,13 @@ construction portals, project reports, a project's contracts and documents) open
 with the same frame: `PageHeader` (title, one line of help, actions) → one bordered
 project bar → one underlined tab row if the page has tabs → content.
 
-The project bar is a single row: project code and name, the project's status pill
-and a "Change project" control. It replaces the wide project dropdown that
-`ConstructionWorkspaceShell` puts in the page header, which shows only code and
-name. The Layout rules still hold: one selector per workspace; the project, tab and
-record stay in the URL; a project change clears every dependent ID.
+The project bar is one bordered row, built by the shared `ProjectBar`: a labelled
+project selector (the control that changes project, showing code and name), the
+project's status pill at the right end of the selector's label row, the customer and
+the project manager from `sm`, and the page's own buttons, such as refresh, beside
+the selector. Below `sm` only the selector and the status show, so open work stays
+near the top of a phone. The Layout rules still hold: one selector per workspace; the
+project, tab and record stay in the URL; a project change clears every dependent ID.
 
 A record's own page keeps the Record detail anatomy and has no project bar. Its back
 link names the project (code and name), so the project's status and the record's
@@ -362,9 +364,11 @@ join when FR-020 is delivered.
 have tabs, at most six. A seventh tab means the page is really two pages. Add no
 third menu level and no menu inside a tab.
 
-**Wide lists.** Inside `ListPanel` the heading row stays in view while the records
-scroll, and the first column (record name and code) stays in view when the table
-scrolls sideways. A wrapped name makes its row taller, as the Never Broken Word Rule
+**Wide lists.** Inside `ListPanel` the first column (record name and code) stays in
+view when the table scrolls sideways. The heading row stays in view only in a table
+whose scroll area has a fixed height: the shared `Table` scrolls inside its own
+wrapper, so a heading cannot stick to the page, and no screen has such a table yet.
+A wrapped name makes its row taller, as the Never Broken Word Rule
 says; reference facts go on the metadata line under the name. "Columns" and the
 export button sit in the panel toolbar.
 
