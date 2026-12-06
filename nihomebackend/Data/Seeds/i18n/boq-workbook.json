@@ -920,6 +920,14 @@
     "ja": "ファイルを確認する前に、シートを1つ以上選び、各シートの項目名の列と数量の列を選択してください。"
   },
   {
+    "key": "boqWorkbook.warning.descriptionShortened",
+    "category": "procurement",
+    "vi": "Mô tả dài hơn giới hạn nên chỉ lấy dòng đầu tiên làm tên hạng mục. Các dòng còn lại không được lưu.",
+    "en": "The description is longer than the limit, so only its first line is kept as the item name. The other lines are not saved.",
+    "zh": "说明超过长度限制，因此只保留第一行作为分项名称。其余各行不会保存。",
+    "ja": "説明が上限を超えているため、最初の行のみを項目名として保存します。残りの行は保存されません。"
+  },
+  {
     "key": "boqWorkbook.warning.headerMismatch",
     "category": "procurement",
     "vi": "Tiêu đề cột khác mẫu đã chọn. Hệ thống đã tìm cột theo tiêu đề thực tế của sheet; kiểm tra lại số hạng mục và tổng.",

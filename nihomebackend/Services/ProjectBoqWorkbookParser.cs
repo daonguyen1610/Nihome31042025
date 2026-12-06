@@ -199,6 +199,12 @@ public static partial class ProjectBoqWorkbookParser
             var price = unitPrice.HasValue ? decimal.Round(unitPrice.Value, 4, MidpointRounding.AwayFromZero) : (decimal?)null;
             if (quantity is null or 0) { skipped++; continue; }
             var before = result.IssueCount;
+            // A customer's description may carry its whole specification in one cell: the first line is the name.
+            if (!strict && description.Length > MaxDescription && description.Split('\n')[0].Trim() is { Length: > 0 and <= MaxDescription } firstLine)
+            {
+                description = firstLine;
+                result.Warn(new("descriptionShortened", profile.Name, $"{profile.DescriptionColumn}{row}"));
+            }
             if (description.Length == 0) result.Add(new("descriptionRequired", profile.Name, $"{profile.DescriptionColumn}{row}"));
             if (description.Length > MaxDescription)
                 result.Add(new("length", profile.Name, $"{profile.DescriptionColumn}{row}", MaxDescription.ToString(CultureInfo.InvariantCulture)));
@@ -208,7 +214,7 @@ public static partial class ProjectBoqWorkbookParser
             {
                 var amountCell = $"{profile.AmountColumn}{row}";
                 // Accounting layouts write "-" for a zero amount.
-                var sourceAmount = Text(sheet.Cell(amountCell)) == "-" ? 0 : Number(sheet, amountCell, result);
+                var sourceAmount = Text(sheet.Cell(amountCell)) == "-" ? 0 : Number(sheet, amountCell, result, allowText: !strict);
                 if (sourceAmount is null && result.IssueCount == before) Mismatch("amountRequired", $"{profile.AmountColumn}{row}");
                 // Compare with the cells' full values: rounding the quantity to the stored 6 decimals can
                 // move quantity × price past the tolerance (126.40802308 t × 20,000,000 per t).
@@ -219,7 +225,7 @@ public static partial class ProjectBoqWorkbookParser
                 if (sourceAmount.HasValue) amount = decimal.Round(sourceAmount.Value, 4, MidpointRounding.AwayFromZero);
             }
             // A sheet with an amount column but no readable price column still has the line's amount.
-            else if (profile.ItemsByQuantity && profile.AmountColumn != BoqHeaderDetector.Absent && Number(sheet, $"{profile.AmountColumn}{row}", result) is { } figure)
+            else if (profile.ItemsByQuantity && profile.AmountColumn != BoqHeaderDetector.Absent && Number(sheet, $"{profile.AmountColumn}{row}", result, allowText: true) is { } figure)
                 amount = decimal.Round(figure, 4, MidpointRounding.AwayFromZero);
             if (!price.HasValue) missingPrices++;
             if (unit.Length == 0) missingUnits++;

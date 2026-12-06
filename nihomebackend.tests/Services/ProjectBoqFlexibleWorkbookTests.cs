@@ -259,6 +259,26 @@ public sealed class ProjectBoqFlexibleWorkbookTests
     }
 
     [Fact]
+    public void Parse_OtherTemplate_ALongMultiLineDescription_KeepsItsFirstLineWithAWarning()
+    {
+        var result = ProjectBoqWorkbookParser.Parse(
+            CustomerList(sheet => sheet.Cell("A4").Value = "Cáp chống cháy\n" + new string('x', 600)), ProjectBoqTemplateCatalog.Other);
+
+        Assert.True(result.IsValid, string.Join(", ", result.Issues.Select(issue => $"{issue.Code}@{issue.Cell}")));
+        Assert.Equal("Cáp chống cháy", result.Lines[1].Description);
+        Assert.Contains("descriptionShortened@A4", Warnings(result));
+    }
+
+    [Fact]
+    public void Parse_OtherTemplate_WordsInTheAmountColumn_AreNotAnError()
+    {
+        var result = ProjectBoqWorkbookParser.Parse(CustomerList(sheet => sheet.Cell("E3").Value = "free"), ProjectBoqTemplateCatalog.Other);
+
+        Assert.True(result.IsValid, string.Join(", ", result.Issues.Select(issue => $"{issue.Code}@{issue.Cell}")));
+        Assert.Equal(2, result.Lines.Count);
+    }
+
+    [Fact]
     public void Parse_AFileThatOnlyLooksLikeAWorkbook_IsRefusedAsAFile()
     {
         using var output = new MemoryStream();
