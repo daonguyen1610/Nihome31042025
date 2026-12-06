@@ -2785,6 +2785,8 @@ Menu Thi công chia theo vai trò; mỗi màn thuộc đúng một mục menu.
 
 - Mọi trang bọc trong `ConstructionWorkspaceShell`: giữ `?projectId` trên URL (mặc định
   dự án đầu tiên), tải dự án và truyền `{ projectId, designProjectId, designProjects }`.
+  Đầu trang là `PageHeader`, rồi một thanh dự án có viền gồm bộ chọn dự án và trạng thái
+  của dự án đang chọn (cùng nhãn và màu với trang Dự án vận hành).
   Resource, QA/QC, QS lưu theo Operational Project; nhật ký, punch list, nghiệm thu, hoàn
   công, bàn giao, task thi công lưu theo Design Project (`?designProjectId`, có bộ chọn
   khi dự án có nhiều luồng thiết kế).

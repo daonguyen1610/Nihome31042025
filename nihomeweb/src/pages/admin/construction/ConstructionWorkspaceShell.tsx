@@ -5,9 +5,12 @@ import { useSearchParams } from "react-router-dom";
 import AdminLayout from "@/components/layout/AdminLayout";
 import { cn } from "@/lib/utils";
 import { PageEmpty, PageError, PageLoading } from "@/components/PageState";
+import { PageHeader } from "@/components/admin/ListLayout";
+import { Badge } from "@/components/ui/badge";
 import { Label } from "@/components/ui/label";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { useI18n } from "@/lib/i18n";
+import { operationalProjectStatusClass } from "@/lib/operationalProjectStatus";
 import { adminApi, type OperationalProjectListItemResponse } from "@/services/adminApi";
 import { selectAccessibleProjectId } from "./constructionProjectSelection";
 
@@ -44,6 +47,7 @@ export function ConstructionWorkspaceShell({
   const [scopeError, setScopeError] = useState<string | null>(null);
 
   const selectedProjectId = selectAccessibleProjectId(requestedProjectId, projects);
+  const selectedProject = projects.find((project) => project.id === selectedProjectId);
 
   useEffect(() => {
     let active = true;
@@ -110,11 +114,8 @@ export function ConstructionWorkspaceShell({
   return (
     <AdminLayout>
       <div className={cn("space-y-5", touchFriendly && "construction-touch")} data-testid={testId}>
-        <header className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
-          <div className="min-w-0 space-y-2">
-            <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
-            <p className="max-w-3xl text-sm text-muted-foreground">{description}</p>
-          </div>
+        <PageHeader title={title} description={description} />
+        <div className="flex flex-col gap-4 rounded-lg border bg-card p-4 lg:flex-row lg:items-end lg:gap-6">
           <div className="w-full min-w-0 space-y-1.5 lg:w-[26rem] lg:shrink-0">
             <Label htmlFor={`${testId}-project`}>
               {t("construction.common.operationalProject")}
@@ -145,7 +146,35 @@ export function ConstructionWorkspaceShell({
               className="h-auto min-h-11 whitespace-normal py-2 text-left [&>span>span]:whitespace-normal [&>span>span]:break-words [&>span>span]:overflow-visible"
             />
           </div>
-        </header>
+          {selectedProject && (
+            <>
+              <div className="flex items-center lg:min-h-11">
+                <Badge
+                  variant="outline"
+                  className={operationalProjectStatusClass[selectedProject.status]}
+                >
+                  {t(`operationalProjects.status.${selectedProject.status}`)}
+                </Badge>
+              </div>
+              <dl className="hidden min-w-0 grid-cols-2 gap-x-6 gap-y-3 sm:grid lg:flex-1">
+                <div className="min-w-0">
+                  <dt className="text-xs text-muted-foreground">
+                    {t("operationalProjects.field.customer")}
+                  </dt>
+                  <dd className="break-words text-sm">{selectedProject.customerName}</dd>
+                </div>
+                {selectedProject.projectManagerName && (
+                  <div className="min-w-0">
+                    <dt className="text-xs text-muted-foreground">
+                      {t("operationalProjects.field.manager")}
+                    </dt>
+                    <dd className="break-words text-sm">{selectedProject.projectManagerName}</dd>
+                  </div>
+                )}
+              </dl>
+            </>
+          )}
+        </div>
 
         {loading ? (
           <PageLoading />
