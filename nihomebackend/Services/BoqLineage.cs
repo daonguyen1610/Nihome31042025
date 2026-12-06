@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using NihomeBackend.Data;
+using NihomeBackend.Models;
 
 namespace NihomeBackend.Services;
 
@@ -11,6 +12,13 @@ namespace NihomeBackend.Services;
 /// </summary>
 public static class BoqLineage
 {
+    /// <summary>The approved BOQ revision of the project that is in force now, or null when none is approved.</summary>
+    public static async Task<int?> CurrentApprovedRevisionIdAsync(AppDbContext db, int projectId, CancellationToken ct) =>
+        await db.ProjectBoqRevisions.AsNoTracking().Where(item => item.OperationalProjectId == projectId &&
+                item.Status == ProjectBoqRevisionStatus.Approved)
+            .OrderByDescending(item => item.ApprovedAt).ThenByDescending(item => item.RevisionNumber)
+            .Select(item => (int?)item.Id).FirstOrDefaultAsync(ct);
+
     /// <summary>
     /// Maps every line of the same project and item code, in any revision, to the requested
     /// line it belongs to. Each requested line maps to itself.

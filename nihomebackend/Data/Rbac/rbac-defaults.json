@@ -227,6 +227,8 @@
     { "module": "construction.rfis", "action": "create" },
     { "module": "construction.shop-drawings", "action": "view" },
     { "module": "construction.shop-drawings", "action": "manage" },
+    { "module": "construction.material-samples", "action": "view" },
+    { "module": "construction.material-samples", "action": "manage" },
 
     { "module": "construction.acceptance", "action": "view" },
     { "module": "construction.acceptance", "action": "view.all" },
@@ -388,7 +390,7 @@
       "deny": ["design.records.hard-delete", "design.projects.close"],
       "patterns": [
         "work.daily-reports.review",
-        "dashboard.view", "construction.rfis.view", "construction.shop-drawings.view", "construction.shop-drawings.manage",
+        "dashboard.view", "construction.rfis.view", "construction.shop-drawings.view", "construction.material-samples.view", "construction.shop-drawings.manage",
         "content.**",
         "processes.view",
         "master-data.view",
@@ -414,7 +416,7 @@
     },
     "ARCHITECT": {
       "patterns": [
-        "dashboard.view", "construction.rfis.view", "construction.shop-drawings.view", "construction.shop-drawings.manage",
+        "dashboard.view", "construction.rfis.view", "construction.shop-drawings.view", "construction.material-samples.view", "construction.shop-drawings.manage",
         "master-data.view",
         "workflow.view",
         "operations.projects.view",
@@ -440,7 +442,7 @@
     },
     "MEP_ENGINEER": {
       "patterns": [
-        "dashboard.view", "construction.rfis.view", "construction.shop-drawings.view", "construction.shop-drawings.manage",
+        "dashboard.view", "construction.rfis.view", "construction.shop-drawings.view", "construction.material-samples.view", "construction.shop-drawings.manage",
         "master-data.view",
         "workflow.view",
         "operations.projects.view",
@@ -465,7 +467,7 @@
     },
     "STRUCT_ENGINEER": {
       "patterns": [
-        "dashboard.view", "construction.rfis.view", "construction.shop-drawings.view", "construction.shop-drawings.manage",
+        "dashboard.view", "construction.rfis.view", "construction.shop-drawings.view", "construction.material-samples.view", "construction.shop-drawings.manage",
         "master-data.view",
         "workflow.view",
         "operations.projects.view",
@@ -495,7 +497,7 @@
         "analytics.kpi.exclusions.approve",
         "design.reviews.receive",
         "permit.templates.view", "permit.templates.publish",
-        "dashboard.view", "construction.rfis.view", "construction.shop-drawings.view", "construction.rfis.create", "construction.shop-drawings.manage",
+        "dashboard.view", "construction.rfis.view", "construction.shop-drawings.view", "construction.material-samples.view", "construction.rfis.create", "construction.shop-drawings.manage",
         "content.projects.*",
         "processes.*",
         "recruitment.applications.view",
@@ -540,7 +542,7 @@
     },
     "SITE_COMMANDER": {
       "patterns": [
-        "dashboard.view", "construction.rfis.view", "construction.shop-drawings.view", "construction.rfis.create", "construction.shop-drawings.manage", "operations.projects.view", "reports.projects.view", "analytics.kpi.view",
+        "dashboard.view", "construction.rfis.view", "construction.shop-drawings.view", "construction.material-samples.view", "construction.material-samples.manage", "construction.rfis.create", "construction.shop-drawings.manage", "operations.projects.view", "reports.projects.view", "analytics.kpi.view",
         "construction.tasks.view",
         "construction.diary.view", "construction.diary.manage",
         "construction.punch.view", "construction.punch.manage",
@@ -554,7 +556,7 @@
     },
     "SITE_QAQC": {
       "patterns": [
-        "dashboard.view", "construction.rfis.view", "construction.shop-drawings.view", "construction.rfis.create", "construction.shop-drawings.manage", "operations.projects.view", "analytics.kpi.view",
+        "dashboard.view", "construction.rfis.view", "construction.shop-drawings.view", "construction.material-samples.view", "construction.material-samples.manage", "construction.rfis.create", "construction.shop-drawings.manage", "operations.projects.view", "analytics.kpi.view",
         "design.ifc.view", "construction.tasks.view", "construction.diary.view", "construction.diary.manage",
         "construction.punch.view", "construction.punch.manage",
         "construction.hse.view", "construction.acceptance.view", "construction.acceptance.manage",
@@ -582,7 +584,7 @@
     },
     "PROCUREMENT": {
       "patterns": [
-        "proc.ifc.view", "proc.ifc.acknowledge",
+        "proc.ifc.view", "construction.material-samples.view", "proc.ifc.acknowledge",
         "dashboard.view",
         "master-data.view",
         "workflow.view",
@@ -650,14 +652,14 @@
           "deny": ["operations.projects.rename"]
         },
         "DESIGN": {
-          "patterns": ["work.daily-reports.review", "operations.projects.view", "operations.projects.view.all", "work.packages.view", "work.packages.manage", "work.packages.assign", "work.packages.progress", "work.packages.verify", "analytics.kpi.view", "analytics.kpi.review", "dashboard.view", "master-data.view", "workflow.view", "profile.me.*", "construction.rfis.view", "construction.shop-drawings.view", "content.**", "processes.view", "design.**", "construction.tasks.**", "construction.diary.**", "construction.punch.**", "construction.hse.view", "construction.acceptance.**", "construction.asbuilt.**", "construction.asbuilt-categories.view", "construction.handover.**"],
+          "patterns": ["work.daily-reports.review", "operations.projects.view", "operations.projects.view.all", "work.packages.view", "work.packages.manage", "work.packages.assign", "work.packages.progress", "work.packages.verify", "analytics.kpi.view", "analytics.kpi.review", "dashboard.view", "master-data.view", "workflow.view", "profile.me.*", "construction.rfis.view", "construction.shop-drawings.view", "construction.material-samples.view", "content.**", "processes.view", "design.**", "construction.tasks.**", "construction.diary.**", "construction.punch.**", "construction.hse.view", "construction.acceptance.**", "construction.asbuilt.**", "construction.asbuilt-categories.view", "construction.handover.**"],
           "deny": ["design.records.hard-delete"]
         },
         "PROCUREMENT": {
-          "patterns": ["work.daily-reports.review", "operations.projects.view", "operations.projects.view.all", "work.packages.view", "work.packages.manage", "work.packages.assign", "work.packages.progress", "work.packages.verify", "analytics.kpi.view", "analytics.kpi.review", "dashboard.view", "master-data.view", "workflow.view", "profile.me.*", "proc.ifc.view", "proc.ifc.acknowledge", "crm.quotes.view", "crm.quotes.view.all", "crm.quotes.approve", "proc.vendors.*", "proc.boq.view", "proc.boq.manage", "crm.material-rates.view", "proc.rfqs.view", "proc.rfqs.manage", "proc.rfqs.export", "proc.material-requests.*", "proc.contract-lines.*", "proc.resource-requests.*", "proc.warehouse.view", "proc.material-alerts.*", "proc.vendor-ratings.view", "proc.vendor-ratings.manage"]
+          "patterns": ["work.daily-reports.review", "operations.projects.view", "operations.projects.view.all", "work.packages.view", "work.packages.manage", "work.packages.assign", "work.packages.progress", "work.packages.verify", "analytics.kpi.view", "analytics.kpi.review", "dashboard.view", "master-data.view", "workflow.view", "profile.me.*", "proc.ifc.view", "construction.material-samples.view", "proc.ifc.acknowledge", "crm.quotes.view", "crm.quotes.view.all", "crm.quotes.approve", "proc.vendors.*", "proc.boq.view", "proc.boq.manage", "crm.material-rates.view", "proc.rfqs.view", "proc.rfqs.manage", "proc.rfqs.export", "proc.material-requests.*", "proc.contract-lines.*", "proc.resource-requests.*", "proc.warehouse.view", "proc.material-alerts.*", "proc.vendor-ratings.view", "proc.vendor-ratings.manage"]
         },
         "CONSTRUCTION": {
-          "patterns": ["work.daily-reports.review", "operations.projects.view", "operations.projects.view.all", "work.packages.view", "work.packages.manage", "work.packages.assign", "work.packages.progress", "work.packages.verify", "analytics.kpi.view", "analytics.kpi.review", "dashboard.view", "master-data.view", "workflow.view", "profile.me.*", "processes.view", "reports.projects.view", "crm.contracts.view", "proc.boq.view", "proc.material-requests.view", "design.basic.view", "design.shop.view", "design.ifc.view", "construction.*.view", "construction.rfis.view", "construction.shop-drawings.view", "construction.cm-preparation.**", "construction.resource-request.cm-review", "construction.qa-qc.cm-review", "construction.qs.cm-review", "construction.variation-orders.cm-review", "construction.acceptance.view.all", "construction.acceptance.approve", "construction.asbuilt.approve", "construction.hse.close", "construction.punch.verify"]
+          "patterns": ["work.daily-reports.review", "operations.projects.view", "operations.projects.view.all", "work.packages.view", "work.packages.manage", "work.packages.assign", "work.packages.progress", "work.packages.verify", "analytics.kpi.view", "analytics.kpi.review", "dashboard.view", "master-data.view", "workflow.view", "profile.me.*", "processes.view", "reports.projects.view", "crm.contracts.view", "proc.boq.view", "proc.material-requests.view", "design.basic.view", "design.shop.view", "design.ifc.view", "construction.*.view", "construction.rfis.view", "construction.shop-drawings.view", "construction.material-samples.view", "construction.cm-preparation.**", "construction.resource-request.cm-review", "construction.qa-qc.cm-review", "construction.qs.cm-review", "construction.variation-orders.cm-review", "construction.acceptance.view.all", "construction.acceptance.approve", "construction.asbuilt.approve", "construction.hse.close", "construction.punch.verify"]
         },
         "FINANCE": {
           "patterns": ["work.daily-reports.review", "operations.projects.view", "operations.projects.view.all", "work.packages.view", "work.packages.manage", "work.packages.assign", "work.packages.progress", "work.packages.verify", "analytics.kpi.view", "analytics.kpi.review", "dashboard.view", "master-data.view", "workflow.view", "profile.me.*", "contacts.view", "system.audit.view", "analytics.kpi.view.all", "analytics.kpi.export", "reports.projects.view", "reports.projects.export", "crm.customers.view", "crm.customers.view.all", "crm.contracts.view", "crm.contracts.view.upstream.all", "crm.contracts.view.downstream.all", "proc.vendors.view", "finance.payments.view", "finance.payments.manage", "finance.payments.pay", "finance.periods.view", "finance.periods.close", "finance.corrections.view", "finance.corrections.manage", "finance.corrections.approve"]
@@ -668,7 +670,7 @@
       }
     },
     "SITE_QS": {
-      "patterns": ["dashboard.view", "construction.rfis.view", "construction.shop-drawings.view", "construction.rfis.create", "construction.shop-drawings.manage", "processes.view", "master-data.view", "workflow.view", "operations.projects.view", "work.packages.view", "work.packages.progress", "work.packages.verify", "analytics.kpi.view", "crm.contracts.view", "proc.boq.view", "design.basic.view", "design.shop.view", "construction.resource-request.view", "construction.resource-request.create", "construction.qs.view", "construction.qs.create", "construction.variation-orders.view", "construction.variation-orders.create", "profile.me.*"]
+      "patterns": ["dashboard.view", "construction.rfis.view", "construction.shop-drawings.view", "construction.material-samples.view", "construction.rfis.create", "construction.shop-drawings.manage", "processes.view", "master-data.view", "workflow.view", "operations.projects.view", "work.packages.view", "work.packages.progress", "work.packages.verify", "analytics.kpi.view", "crm.contracts.view", "proc.boq.view", "design.basic.view", "design.shop.view", "construction.resource-request.view", "construction.resource-request.create", "construction.qs.view", "construction.qs.create", "construction.variation-orders.view", "construction.variation-orders.create", "profile.me.*"]
     },
     "TENDER_QS": {
       "patterns": ["dashboard.view", "content.projects.view", "processes.view", "master-data.view", "workflow.view", "operations.projects.view", "work.packages.view", "work.packages.progress", "work.packages.verify", "analytics.kpi.view", "crm.quotes.view", "crm.tenders.view", "crm.contracts.view", "proc.vendors.*", "proc.boq.view", "proc.boq.manage", "design.basic.view", "design.shop.view", "profile.me.*"]

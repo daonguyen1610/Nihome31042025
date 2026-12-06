@@ -1,0 +1,593 @@
+using Microsoft.AspNetCore.Http;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging.Abstractions;
+using Moq;
+using NihomeBackend.Data;
+using NihomeBackend.Models;
+using NihomeBackend.Models.DTOs.Requests;
+using NihomeBackend.Models.DTOs.Responses;
+using NihomeBackend.Services;
+
+namespace nihomebackend.tests.Services;
+
+/// <summary>NICON PH-06 / TC-M06: BCH submits the sample of a material to the owner or consultant and records the answer.</summary>
+public sealed class MaterialSampleServiceTests : IDisposable
+{
+    private const int Site = 1, Pm = 2, Procurement = 3;
+    private readonly FailingDb _db;
+    private readonly Mock<IBusinessDocumentStorageService> _storage = new();
+    private readonly Mock<INotificationService> _notifications = new();
+    private readonly Mock<IPermissionService> _permissions = new();
+    private readonly Mock<IProjectAccessService> _access = new();
+    private readonly List<string> _deleted = [];
+    private readonly MaterialSampleService _sut;
+    private readonly DateOnly _today;
+    private int _projectId;
+    private int _lineSteel, _lineConcrete;
+
+    public MaterialSampleServiceTests()
+    {
+        var options = new DbContextOptionsBuilder<AppDbContext>().UseInMemoryDatabase(Guid.NewGuid().ToString()).Options;
+        _db = new FailingDb(options);
+        _db.Database.EnsureCreated();
+        _today = DateOnly.FromDateTime(DisplaySettings.TodayIn(DisplaySettings.ZoneAsync(_db, default).Result));
+        _storage.Setup(x => x.StoreAsync(It.IsAny<IFormFile?>(), BusinessDocumentArea.MaterialSamples, It.IsAny<CancellationToken>()))
+            .ReturnsAsync((IFormFile? file, BusinessDocumentArea _, CancellationToken _) => new BusinessDocumentUploadResponse
+            {
+                Path = $"/files/business-documents/material-samples/{Guid.NewGuid():N}.pdf",
+                OriginalFileName = file!.FileName,
+                FileSize = file.Length,
+                ContentType = "application/pdf",
+            });
+        _storage.Setup(x => x.Delete(It.IsAny<string?>(), BusinessDocumentArea.MaterialSamples))
+            .Callback((string? path, BusinessDocumentArea _) => _deleted.Add(path!)).Returns(true);
+        _permissions.Setup(x => x.HasAsync(It.IsAny<int>(), MaterialSampleReminderService.ViewPermission, It.IsAny<CancellationToken>())).ReturnsAsync(true);
+        _access.Setup(x => x.CanViewOperationalProjectAsync(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<CancellationToken>())).ReturnsAsync(true);
+        _sut = new MaterialSampleService(_db, _storage.Object, NullLogger<MaterialSampleService>.Instance);
+        Seed();
+    }
+
+    public void Dispose() => _db.Dispose();
+
+    [Fact]
+    public async Task Create_NumbersPerProject_AsMvCodes()
+    {
+        var first = await _sut.CreateAsync(_projectId, Details("Thép D16"), Site, default);
+        var second = await _sut.CreateAsync(_projectId, Details("Xi măng PC40"), Site, default);
+        var otherProject = await AddProjectAsync("PJ-OTHER");
+        var other = await _sut.CreateAsync(otherProject, Details("Gạch men"), Site, default);
+
+        Assert.Equal(["MV-01", "MV-02", "MV-01"], new[] { first.Code, second.Code, other.Code });
+        Assert.Equal("Draft", first.Status);
+        Assert.Equal(["MV-02", "MV-01"], (await _sut.ListAsync(_projectId, default)).Select(x => x.Code));
+    }
+
+    [Theory]
+    [InlineData("", "MATERIAL_SAMPLE_FIELD_REQUIRED")]
+    [InlineData("   ", "MATERIAL_SAMPLE_FIELD_REQUIRED")]
+    public async Task Create_RequiresTheMaterialName(string name, string code)
+    {
+        var error = await Assert.ThrowsAsync<MaterialSampleException>(() => _sut.CreateAsync(_projectId, Details(name), Site, default));
+
+        Assert.Equal(code, error.Code);
+        Assert.Equal("name", error.Field);
+    }
+
+    [Fact]
+    public async Task Create_RejectsTooLongText_WithAStableCode()
+    {
+        var error = await Assert.ThrowsAsync<MaterialSampleException>(() =>
+            _sut.CreateAsync(_projectId, Details(new string('a', 201)), Site, default));
+
+        Assert.Equal(MaterialSampleCodes.FieldInvalid, error.Code);
+        Assert.Equal("name", error.Field);
+    }
+
+    [Fact]
+    public async Task Create_LinksOnlyLinesOfTheApprovedBoq_AndAtMostFifty()
+    {
+        var stale = await AddRevisionAsync(ProjectBoqRevisionStatus.Draft, "OLD-01");
+        var other = await AddRevisionAsync(ProjectBoqRevisionStatus.Approved, "NEW-01", projectId: await AddProjectAsync("PJ-OTHER"));
+
+        foreach (var wrong in new[] { stale, other, 99999 })
+        {
+            var error = await Assert.ThrowsAsync<MaterialSampleException>(() =>
+                _sut.CreateAsync(_projectId, Details("Thép D16", [_lineSteel, wrong]), Site, default));
+            Assert.Equal(MaterialSampleCodes.BoqLineInvalid, error.Code);
+        }
+        var duplicate = await Assert.ThrowsAsync<MaterialSampleException>(() =>
+            _sut.CreateAsync(_projectId, Details("Thép D16", [_lineSteel, _lineSteel]), Site, default));
+        Assert.Equal(MaterialSampleCodes.BoqLineInvalid, duplicate.Code);
+        var tooMany = await Assert.ThrowsAsync<MaterialSampleException>(() =>
+            _sut.CreateAsync(_projectId, Details("Thép D16", Enumerable.Range(1000, MaterialSampleService.MaxBoqLines + 1).ToList()), Site, default));
+        Assert.Equal(MaterialSampleCodes.BoqLineInvalid, tooMany.Code);
+
+        var ok = await _sut.CreateAsync(_projectId, Details("Thép D16", [_lineSteel, _lineConcrete]), Site, default);
+        Assert.Equal(["CON-01", "STEEL-01"], ok.BoqLines.Select(x => x.ItemCode));
+    }
+
+    [Fact]
+    public async Task SubmitFailResubmitPass_KeepsTwoRoundsEachWithItsOwnSnapshotFilesAndResult()
+    {
+        var row = await _sut.CreateAsync(_projectId, Details("Thép D16", [_lineSteel]), Site, default);
+        row = (await _sut.SubmitAsync(_projectId, row.Id, Submit(row, 3), Site, default))!;
+        Assert.Equal("Submitted", row.Status);
+        row = (await _sut.RecordResultAsync(_projectId, row.Id, Result(row, "Failed", "Xuất xứ không đúng hồ sơ thầu"), Pm, default))!;
+        Assert.Equal("Failed", row.Status);
+
+        // BCH changes the brand after the failed answer and submits again.
+        var edit = Details("Thép D16", [_lineSteel]);
+        edit.Brand = "Pomina";
+        edit.RowVersion = row.RowVersion;
+        row = (await _sut.UpdateAsync(_projectId, row.Id, edit, default))!;
+        row = (await _sut.SubmitAsync(_projectId, row.Id, Submit(row, 2), Site, default))!;
+        row = (await _sut.RecordResultAsync(_projectId, row.Id, Result(row, "Passed", null), Pm, default))!;
+
+        Assert.Equal("Passed", row.Status);
+        Assert.Equal([1, 2], row.Rounds.Select(x => x.Round));
+        Assert.Equal(["Hòa Phát", "Pomina"], row.Rounds.Select(x => x.Brand));
+        Assert.Equal([3, 2], row.Rounds.Select(x => x.Files.Count));
+        Assert.Equal(["Failed", "Passed"], row.Rounds.Select(x => x.Result));
+        Assert.Equal("Xuất xứ không đúng hồ sơ thầu", row.Rounds[0].ResultComment);
+        Assert.All(row.Rounds, x => Assert.NotNull(x.Confirmation));
+        Assert.All(row.Rounds, x => Assert.Equal("STEEL-01", x.BoqItemCodes));
+        Assert.All(row.Rounds, x => Assert.NotNull(x.ResultRecordedAt));
+    }
+
+    [Fact]
+    public async Task APassedSlip_IsFinal_AndCannotBeEditedOrSubmittedAgain()
+    {
+        var row = await PassedAsync();
+
+        var change = Details("Khác");
+        change.RowVersion = row.RowVersion;
+        var edit = await Assert.ThrowsAsync<MaterialSampleException>(() => _sut.UpdateAsync(_projectId, row.Id, change, default));
+        var submit = await Assert.ThrowsAsync<MaterialSampleException>(() => _sut.SubmitAsync(_projectId, row.Id, Submit(row, 1), Site, default));
+        var cancel = await Assert.ThrowsAsync<MaterialSampleException>(() => _sut.CancelAsync(_projectId, row.Id, new() { Reason = "Nhầm", RowVersion = row.RowVersion }, Site, default));
+
+        Assert.All(new[] { edit, submit, cancel }, x => Assert.Equal(MaterialSampleCodes.StatusInvalid, x.Code));
+    }
+
+    [Fact]
+    public async Task APassedWithCommentsSlip_NeedsTheOpinion()
+    {
+        var row = await SubmittedAsync();
+
+        var missing = await Assert.ThrowsAsync<MaterialSampleException>(() =>
+            _sut.RecordResultAsync(_projectId, row.Id, Result(row, "PassedWithComments", null), Pm, default));
+        Assert.Equal(MaterialSampleCodes.FieldRequired, missing.Code);
+        Assert.Equal("comment", missing.Field);
+
+        var done = await _sut.RecordResultAsync(_projectId, row.Id, Result(row, "PassedWithComments", "Dùng đúng lô đã trình"), Pm, default);
+        Assert.Equal("PassedWithComments", done!.Status);
+    }
+
+    [Fact]
+    public async Task RecordResult_NeedsDateAndConfirmationFile_AndReportsTheMissingField()
+    {
+        var row = await SubmittedAsync();
+
+        var noFile = Result(row, "Passed", null);
+        noFile.Confirmation = null;
+        var noDate = Result(row, "Passed", null);
+        noDate.ResultDate = null;
+        var future = Result(row, "Passed", null);
+        future.ResultDate = _today.AddDays(1).ToString("yyyy-MM-dd");
+        var before = Result(row, "Passed", null);
+        before.ResultDate = _today.AddDays(-30).ToString("yyyy-MM-dd");
+        var badFormat = Result(row, "Passed", null);
+        badFormat.ResultDate = "31/12/2026";
+        var badResult = Result(row, "Maybe", null);
+
+        await AssertErrorAsync(noFile, MaterialSampleCodes.FileRequired, "confirmation", row.Id);
+        await AssertErrorAsync(noDate, MaterialSampleCodes.FieldRequired, "resultDate", row.Id);
+        await AssertErrorAsync(future, MaterialSampleCodes.DateInvalid, "resultDate", row.Id);
+        await AssertErrorAsync(before, MaterialSampleCodes.DateInvalid, "resultDate", row.Id);
+        await AssertErrorAsync(badFormat, MaterialSampleCodes.DateInvalid, "resultDate", row.Id);
+        await AssertErrorAsync(badResult, MaterialSampleCodes.ResultInvalid, "result", row.Id);
+        Assert.Equal("Submitted", (await _sut.GetAsync(_projectId, row.Id, default))!.Status);
+    }
+
+    [Fact]
+    public async Task RecordResult_OnlyFromSubmitted()
+    {
+        var row = await _sut.CreateAsync(_projectId, Details("Thép D16"), Site, default);
+
+        await AssertErrorAsync(Result(row, "Passed", null), MaterialSampleCodes.StatusInvalid, null, row.Id);
+    }
+
+    [Fact]
+    public async Task Submit_ChecksTheFilesTheDatesAndTheRecipient()
+    {
+        var row = await _sut.CreateAsync(_projectId, Details("Thép D16"), Site, default);
+
+        var none = Submit(row, 0);
+        var tooMany = Submit(row, MaterialSampleService.MaxFilesPerRound + 1);
+        var noRecipient = Submit(row, 1);
+        noRecipient.Recipient = "Nhà thầu";
+        var needBefore = Submit(row, 1);
+        needBefore.NeedByDate = _today.AddDays(-1).ToString("yyyy-MM-dd");
+        var future = Submit(row, 1);
+        future.SubmittedDate = _today.AddDays(1).ToString("yyyy-MM-dd");
+        var badDate = Submit(row, 1);
+        badDate.NeedByDate = "soon";
+
+        foreach (var (request, code, field) in new[]
+        {
+            (none, MaterialSampleCodes.FileRequired, "files"),
+            (tooMany, MaterialSampleCodes.FileLimit, "files"),
+            (noRecipient, MaterialSampleCodes.RecipientInvalid, "recipient"),
+            (needBefore, MaterialSampleCodes.DateInvalid, "needByDate"),
+            (future, MaterialSampleCodes.DateInvalid, "submittedDate"),
+            (badDate, MaterialSampleCodes.DateInvalid, "needByDate"),
+        })
+        {
+            var error = await Assert.ThrowsAsync<MaterialSampleException>(() => _sut.SubmitAsync(_projectId, row.Id, request, Site, default));
+            Assert.Equal((code, field), (error.Code, error.Field));
+        }
+        Assert.Equal("Draft", (await _sut.GetAsync(_projectId, row.Id, default))!.Status);
+        Assert.Empty((await _sut.GetAsync(_projectId, row.Id, default))!.Rounds);
+
+        var ok = await _sut.SubmitAsync(_projectId, row.Id, Submit(row, MaterialSampleService.MaxFilesPerRound), Site, default);
+        Assert.Equal(MaterialSampleService.MaxFilesPerRound, ok!.Rounds[0].Files.Count);
+    }
+
+    [Fact]
+    public async Task Cancel_OnlyADraft_AndNeedsAReason()
+    {
+        var draft = await _sut.CreateAsync(_projectId, Details("Thép D16"), Site, default);
+        var submitted = await SubmittedAsync();
+
+        var noReason = await Assert.ThrowsAsync<MaterialSampleException>(() =>
+            _sut.CancelAsync(_projectId, draft.Id, new() { Reason = " ", RowVersion = draft.RowVersion }, Site, default));
+        var late = await Assert.ThrowsAsync<MaterialSampleException>(() =>
+            _sut.CancelAsync(_projectId, submitted.Id, new() { Reason = "Nhầm", RowVersion = submitted.RowVersion }, Site, default));
+        var cancelled = await _sut.CancelAsync(_projectId, draft.Id, new() { Reason = "Lập nhầm", RowVersion = draft.RowVersion }, Site, default);
+
+        Assert.Equal(MaterialSampleCodes.FieldRequired, noReason.Code);
+        Assert.Equal(MaterialSampleCodes.StatusInvalid, late.Code);
+        Assert.Equal("Cancelled", cancelled!.Status);
+        Assert.Equal("Lập nhầm", cancelled.CancelReason);
+        Assert.Single(await _sut.ListAsync(_projectId, default), x => x.Id == draft.Id);
+    }
+
+    [Fact]
+    public async Task EditingAFailedSlip_KeepsTheLinesAlreadyLinked_WhenANewBoqIsApproved()
+    {
+        var row = await _sut.CreateAsync(_projectId, Details("Thép D16", [_lineSteel]), Site, default);
+        row = (await _sut.SubmitAsync(_projectId, row.Id, Submit(row, 1), Site, default))!;
+        row = (await _sut.RecordResultAsync(_projectId, row.Id, Result(row, "Failed", "Sai hãng"), Pm, default))!;
+        var newer = await AddRevisionAsync(ProjectBoqRevisionStatus.Approved, "STEEL-01", approvedAt: DateTime.UtcNow.AddMinutes(5));
+
+        var edit = Details("Thép D16", [_lineSteel]);
+        edit.RowVersion = row.RowVersion;
+        var kept = await _sut.UpdateAsync(_projectId, row.Id, edit, default);
+        edit = Details("Thép D16", [_lineSteel, newer]);
+        edit.RowVersion = kept!.RowVersion;
+        var added = await _sut.UpdateAsync(_projectId, row.Id, edit, default);
+
+        Assert.Single(kept.BoqLines);
+        Assert.Equal(2, added!.BoqLines.Count);
+        // An older revision's line is still refused when it is new to the slip.
+        edit = Details("Thép D16", [_lineSteel, newer, _lineConcrete]);
+        edit.RowVersion = added.RowVersion;
+        var error = await Assert.ThrowsAsync<MaterialSampleException>(() => _sut.UpdateAsync(_projectId, row.Id, edit, default));
+        Assert.Equal(MaterialSampleCodes.BoqLineInvalid, error.Code);
+    }
+
+    [Fact]
+    public async Task ASaveFailure_RemovesTheFilesJustStored_AndLeavesTheSlipUnchanged()
+    {
+        var row = await _sut.CreateAsync(_projectId, Details("Thép D16"), Site, default);
+        _db.Fail = true;
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => _sut.SubmitAsync(_projectId, row.Id, Submit(row, 3), Site, default));
+
+        Assert.Equal(3, _deleted.Count);
+        _db.Fail = false;
+        _db.ChangeTracker.Clear();
+        var after = await _sut.GetAsync(_projectId, row.Id, default);
+        Assert.Equal("Draft", after!.Status);
+        Assert.Empty(after.Rounds);
+    }
+
+    [Fact]
+    public async Task AClosedProject_IsReadOnly()
+    {
+        var row = await _sut.CreateAsync(_projectId, Details("Thép D16"), Site, default);
+        (await _db.OperationalProjects.SingleAsync(x => x.Id == _projectId)).Status = OperationalProjectStatus.Completed;
+        await _db.SaveChangesAsync();
+
+        var error = await Assert.ThrowsAsync<MaterialSampleException>(() => _sut.SubmitAsync(_projectId, row.Id, Submit(row, 1), Site, default));
+        var create = await Assert.ThrowsAsync<MaterialSampleException>(() => _sut.CreateAsync(_projectId, Details("Khác"), Site, default));
+
+        Assert.Equal(MaterialSampleCodes.ProjectClosed, error.Code);
+        Assert.Equal(MaterialSampleCodes.ProjectClosed, create.Code);
+        Assert.NotNull(await _sut.GetAsync(_projectId, row.Id, default));
+    }
+
+    [Theory]
+    [InlineData(MaterialSampleStatus.Submitted, 3, 3)]
+    [InlineData(MaterialSampleStatus.Submitted, 0, 0)]
+    [InlineData(MaterialSampleStatus.Submitted, -2, 0)]
+    [InlineData(MaterialSampleStatus.Draft, 3, 0)]
+    [InlineData(MaterialSampleStatus.Passed, 3, 0)]
+    [InlineData(MaterialSampleStatus.PassedWithComments, 3, 0)]
+    [InlineData(MaterialSampleStatus.Failed, 3, 0)]
+    [InlineData(MaterialSampleStatus.Cancelled, 3, 0)]
+    public void LateDays_OnlyForASubmittedSlipPastItsDate(MaterialSampleStatus status, int daysAgo, int expected)
+    {
+        var today = new DateTime(2026, 12, 7);
+
+        Assert.Equal(expected, MaterialSampleService.LateDays(status, today.AddDays(-daysAgo), today));
+    }
+
+    [Fact]
+    public async Task ASubmittedSlipPastItsDate_ShowsTheDaysLate()
+    {
+        var row = await _sut.CreateAsync(_projectId, Details("Thép D16"), Site, default);
+        var submit = Submit(row, 1);
+        submit.SubmittedDate = _today.AddDays(-9).ToString("yyyy-MM-dd");
+        submit.NeedByDate = _today.AddDays(-4).ToString("yyyy-MM-dd");
+        row = (await _sut.SubmitAsync(_projectId, row.Id, submit, Site, default))!;
+
+        Assert.Equal(4, row.LateDays);
+    }
+
+    [Fact]
+    public async Task Files_OpenOnlyThroughTheirOwnRoundSlipAndProject()
+    {
+        _storage.Setup(x => x.GetContent(BusinessDocumentArea.MaterialSamples, It.IsAny<string>()))
+            .Returns((BusinessDocumentArea _, string name) => new ManagedDocumentContent($"C:/files/{name}", name, "application/pdf"));
+        var row = await SubmittedAsync();
+        var round = row.Rounds[0];
+        var other = await _sut.CreateAsync(_projectId, Details("Gạch men"), Site, default);
+        other = (await _sut.SubmitAsync(_projectId, other.Id, Submit(other, 1), Site, default))!;
+        var otherProject = await AddProjectAsync("PJ-OTHER");
+
+        Assert.NotNull(await _sut.GetFileAsync(_projectId, row.Id, round.Id, round.Files[0].Id, default));
+        Assert.Null(await _sut.GetFileAsync(_projectId, other.Id, round.Id, round.Files[0].Id, default));
+        Assert.Null(await _sut.GetFileAsync(_projectId, row.Id, other.Rounds[0].Id, round.Files[0].Id, default));
+        Assert.Null(await _sut.GetFileAsync(otherProject, row.Id, round.Id, round.Files[0].Id, default));
+        Assert.Null(await _sut.GetConfirmationAsync(_projectId, row.Id, round.Id, default));
+        row = (await _sut.RecordResultAsync(_projectId, row.Id, Result(row, "Passed", null), Pm, default))!;
+        Assert.NotNull(await _sut.GetConfirmationAsync(_projectId, row.Id, round.Id, default));
+        Assert.Null(await _sut.GetConfirmationAsync(otherProject, row.Id, round.Id, default));
+    }
+
+    [Fact]
+    public async Task Warnings_AnItemWithASlipThatIsNotApproved_IsWarned_AndAPassedOrUnknownItemIsNot()
+    {
+        var failed = await SlipAsync("Thép D16", [_lineSteel], "Failed");
+        await SlipAsync("Xi măng", [_lineConcrete], "Passed");
+        var other = await AddRevisionAsync(ProjectBoqRevisionStatus.Draft, "FREE-01");
+
+        var found = await MaterialSampleWarnings.ForItemsAsync(_db,
+            [(_projectId, "STEEL-01"), (_projectId, "CON-01"), (_projectId, "FREE-01"), (_projectId, "NO-SLIP")], default);
+
+        Assert.Equal(["STEEL-01"], found.Keys.Select(x => x.ItemCode));
+        var warning = Assert.Single(found[(_projectId, "STEEL-01")]);
+        Assert.Equal((failed.Id, "MV-01", "Thép D16", "Failed"), (warning.SampleId, warning.Code, warning.Name, warning.Status));
+        Assert.NotEqual(0, other);
+    }
+
+    [Fact]
+    public async Task Warnings_ADraftCounts_ACancelledSlipDoesNot_AndOnePassedSlipClearsTheItem()
+    {
+        var draft = await _sut.CreateAsync(_projectId, Details("Thép A", [_lineSteel]), Site, default);
+        var cancelled = await _sut.CreateAsync(_projectId, Details("Thép B", [_lineConcrete]), Site, default);
+        await _sut.CancelAsync(_projectId, cancelled.Id, new() { Reason = "Nhầm", RowVersion = cancelled.RowVersion }, Site, default);
+
+        var found = await MaterialSampleWarnings.ForItemsAsync(_db, [(_projectId, "STEEL-01"), (_projectId, "CON-01")], default);
+
+        Assert.Equal(["STEEL-01"], found.Keys.Select(x => x.ItemCode));
+        Assert.Equal("Draft", found[(_projectId, "STEEL-01")][0].Status);
+
+        // A second slip for the same item passes: the item is clear even though the first is still a draft.
+        await SlipAsync("Thép C", [_lineSteel], "PassedWithComments");
+        Assert.Empty(await MaterialSampleWarnings.ForItemsAsync(_db, [(_projectId, "STEEL-01")], default));
+        Assert.NotEqual(0, draft.Id);
+    }
+
+    [Fact]
+    public async Task Warnings_FollowTheItemCodeAcrossBoqRevisions_ForAWholeBatch()
+    {
+        await SlipAsync("Thép D16", [_lineSteel], "Failed");
+        var newer = await AddRevisionAsync(ProjectBoqRevisionStatus.Approved, "STEEL-01", approvedAt: DateTime.UtcNow.AddMinutes(5));
+
+        // Two requests on two revisions of the same item, asked together: both are warned.
+        var found = await MaterialSampleWarnings.ForItemsAsync(_db, [(_projectId, "STEEL-01"), (_projectId, "STEEL-01")], default);
+
+        Assert.Single(found);
+        Assert.NotEqual(0, newer);
+    }
+
+    [Fact]
+    public async Task Reminder_SendsOneNotificationToTheCreator_OnTheFirstLateDay_AndNeverAgain()
+    {
+        var row = await SubmittedAsync(needByDaysAgo: 2);
+        var sut = Reminder();
+
+        await sut.SendOverdueAsync(default);
+        await sut.SendOverdueAsync(default);
+
+        VerifyReminded(Site, Times.Once());
+        Assert.Single(_db.CrmDueReminders.Where(x => x.Kind == CrmDueReminderKinds.MaterialSampleOverdue && x.EntityId == row.Rounds[0].Id));
+    }
+
+    [Fact]
+    public async Task Reminder_SkipsASlipThatIsNotLateOrNotWaiting()
+    {
+        await SubmittedAsync(needByDaysAgo: -3);
+        var answered = await SubmittedAsync(needByDaysAgo: 2);
+        await _sut.RecordResultAsync(_projectId, answered.Id, Result(answered, "Passed", null), Pm, default);
+        var draft = await _sut.CreateAsync(_projectId, Details("Gạch men"), Site, default);
+
+        await Reminder().SendOverdueAsync(default);
+
+        VerifyReminded(It.IsAny<int>(), Times.Never());
+        Assert.NotEqual(0, draft.Id);
+    }
+
+    [Fact]
+    public async Task Reminder_SkipsACreatorWhoCanNoLongerOpenTheSlip()
+    {
+        await SubmittedAsync(needByDaysAgo: 2);
+        _permissions.Setup(x => x.HasAsync(Site, MaterialSampleReminderService.ViewPermission, It.IsAny<CancellationToken>())).ReturnsAsync(false);
+
+        await Reminder().SendOverdueAsync(default);
+
+        VerifyReminded(It.IsAny<int>(), Times.Never());
+        Assert.Empty(_db.CrmDueReminders);
+    }
+
+    [Fact]
+    public async Task Reminder_SendsAgainForANewRound_AfterAFailedAnswer()
+    {
+        var row = await SubmittedAsync(needByDaysAgo: 2);
+        await Reminder().SendOverdueAsync(default);
+        row = (await _sut.RecordResultAsync(_projectId, row.Id, Result(row, "Failed", "Sai hãng"), Pm, default))!;
+        var again = Submit(row, 1);
+        again.SubmittedDate = _today.AddDays(-5).ToString("yyyy-MM-dd");
+        again.NeedByDate = _today.AddDays(-1).ToString("yyyy-MM-dd");
+        await _sut.SubmitAsync(_projectId, row.Id, again, Site, default);
+
+        await Reminder().SendOverdueAsync(default);
+
+        VerifyReminded(Site, Times.Exactly(2));
+    }
+
+    [Fact]
+    public async Task Reminder_StillSucceeds_WhenTheNotificationFails()
+    {
+        await SubmittedAsync(needByDaysAgo: 2);
+        _notifications.Setup(x => x.NotifyFromTemplateAsync(It.IsAny<int>(), It.IsAny<string>(), It.IsAny<IDictionary<string, string>>(),
+            It.IsAny<string?>(), It.IsAny<int?>(), It.IsAny<string?>(), It.IsAny<string>())).ThrowsAsync(new InvalidOperationException("down"));
+
+        await Reminder().SendOverdueAsync(default);
+
+        Assert.Single(_db.CrmDueReminders);
+    }
+
+    private MaterialSampleReminderService Reminder() => new(_db, _notifications.Object, _permissions.Object, _access.Object,
+        NullLogger<MaterialSampleReminderService>.Instance);
+
+    private void VerifyReminded(int user, Times times) => _notifications.Verify(x => x.NotifyFromTemplateAsync(
+        user, MaterialSampleReminderService.TemplateCode, It.IsAny<IDictionary<string, string>>(), nameof(MaterialSample),
+        It.IsAny<int?>(), It.IsAny<string?>(), It.IsAny<string>()), times);
+
+    private async Task AssertErrorAsync(MaterialSampleResultRequest request, string code, string? field, int id)
+    {
+        var error = await Assert.ThrowsAsync<MaterialSampleException>(() => _sut.RecordResultAsync(_projectId, id, request, Pm, default));
+        Assert.Equal((code, field), (error.Code, error.Field));
+    }
+
+    private async Task<MaterialSampleResponse> SubmittedAsync(int needByDaysAgo = -7)
+    {
+        var row = await _sut.CreateAsync(_projectId, Details("Thép D16", [_lineSteel]), Site, default);
+        var submit = Submit(row, 2);
+        submit.SubmittedDate = _today.AddDays(-10).ToString("yyyy-MM-dd");
+        submit.NeedByDate = _today.AddDays(-needByDaysAgo).ToString("yyyy-MM-dd");
+        return (await _sut.SubmitAsync(_projectId, row.Id, submit, Site, default))!;
+    }
+
+    private async Task<MaterialSampleResponse> PassedAsync()
+    {
+        var row = await SubmittedAsync();
+        return (await _sut.RecordResultAsync(_projectId, row.Id, Result(row, "Passed", null), Pm, default))!;
+    }
+
+    /// <summary>A slip taken through to the given result (Passed, PassedWithComments or Failed).</summary>
+    private async Task<MaterialSampleResponse> SlipAsync(string name, List<int> lines, string result)
+    {
+        var row = await _sut.CreateAsync(_projectId, Details(name, lines), Site, default);
+        row = (await _sut.SubmitAsync(_projectId, row.Id, Submit(row, 1), Site, default))!;
+        return (await _sut.RecordResultAsync(_projectId, row.Id, Result(row, result, result == "Passed" ? null : "Ý kiến"), Pm, default))!;
+    }
+
+    private static MaterialSampleUpsertRequest Details(string name, List<int>? lines = null) => new()
+    {
+        Name = name,
+        Specification = "Theo TCVN",
+        Brand = "Hòa Phát",
+        Origin = "Việt Nam",
+        Supplier = "Công ty Vật tư Sài Gòn",
+        UsageLocation = "Móng M1",
+        BoqLineIds = lines ?? [],
+    };
+
+    private MaterialSampleSubmitRequest Submit(MaterialSampleResponse row, int files) => new()
+    {
+        SubmittedDate = _today.ToString("yyyy-MM-dd"),
+        Recipient = "Owner",
+        NeedByDate = _today.AddDays(7).ToString("yyyy-MM-dd"),
+        Files = Enumerable.Range(1, files).Select(i => FileOf($"mau-{i}.jpg")).ToList(),
+        RowVersion = row.RowVersion,
+    };
+
+    private MaterialSampleResultRequest Result(MaterialSampleResponse row, string result, string? comment) => new()
+    {
+        Result = result,
+        ResultDate = _today.ToString("yyyy-MM-dd"),
+        Comment = comment,
+        Confirmation = FileOf("xac-nhan-cdt.pdf"),
+        RowVersion = row.RowVersion,
+    };
+
+    private static IFormFile FileOf(string name)
+    {
+        var file = new Mock<IFormFile>();
+        file.SetupGet(x => x.FileName).Returns(name);
+        file.SetupGet(x => x.Length).Returns(1024);
+        return file.Object;
+    }
+
+    private async Task<int> AddProjectAsync(string code)
+    {
+        var customer = new Customer { Name = $"Chủ đầu tư {code}", Type = CustomerType.Company, SourceCode = "referral" };
+        var project = new OperationalProject { Code = code, Name = "Dự án", Customer = customer, ProjectManagerUserId = Pm };
+        _db.OperationalProjects.Add(project);
+        await _db.SaveChangesAsync();
+        return project.Id;
+    }
+
+    private async Task<int> AddRevisionAsync(ProjectBoqRevisionStatus status, string itemCode, int? projectId = null, DateTime? approvedAt = null)
+    {
+        var revision = new ProjectBoqRevision
+        {
+            OperationalProjectId = projectId ?? _projectId,
+            RevisionNumber = _db.ProjectBoqRevisions.Count(x => x.OperationalProjectId == (projectId ?? _projectId)) + 1,
+            Status = status,
+            ApprovedAt = status == ProjectBoqRevisionStatus.Approved ? approvedAt ?? DateTime.UtcNow : null,
+            PreparedByUserId = Pm,
+            Lines = [new ProjectBoqLine { ItemCode = itemCode, Description = $"Dòng {itemCode}", Unit = "cái", ApprovedQuantity = 10, SortOrder = 1 }],
+        };
+        _db.ProjectBoqRevisions.Add(revision);
+        await _db.SaveChangesAsync();
+        return revision.Lines[0].Id;
+    }
+
+    private void Seed()
+    {
+        foreach (var id in new[] { Site, Pm, Procurement })
+            _db.Users.Add(new ApplicationUser { Id = id, PhoneNumber = $"090000000{id}", FullName = $"User {id}", IsActive = true });
+        _db.SaveChanges();
+        _projectId = AddProjectAsync("PJ-MS").Result;
+        _lineSteel = AddRevisionAsync(ProjectBoqRevisionStatus.Approved, "STEEL-01", approvedAt: DateTime.UtcNow.AddDays(-1)).Result;
+        // Same revision cannot hold two lines through the helper, so the concrete line joins the approved revision here.
+        var revision = _db.ProjectBoqRevisions.Single(x => x.OperationalProjectId == _projectId);
+        var concrete = new ProjectBoqLine { ProjectBoqRevisionId = revision.Id, ItemCode = "CON-01", Description = "Bê tông", Unit = "m3", ApprovedQuantity = 10, SortOrder = 2 };
+        _db.ProjectBoqLines.Add(concrete);
+        _db.SaveChanges();
+        _lineConcrete = concrete.Id;
+    }
+
+    /// <summary>An AppDbContext whose saves can be made to fail, to prove a stored file does not stay behind.</summary>
+    private sealed class FailingDb(DbContextOptions<AppDbContext> options) : AppDbContext(options)
+    {
+        public bool Fail { get; set; }
+
+        public override Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default) =>
+            Fail ? throw new InvalidOperationException("The database is unavailable.") : base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+    }
+}

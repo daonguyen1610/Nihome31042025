@@ -562,6 +562,10 @@ internal static class DeletionImpactPlanner
         await AddAsync(items, "operations.siteSubmittals", DeletionImpactActions.Block,
             db.SiteSubmittals.Where(item => item.OperationalProjectId == projectId), item => item.Id,
             item => item.WorkItem, ct);
+        // Slips keep their rounds and files as evidence of what the owner approved, so a project with slips cannot be deleted.
+        await AddAsync(items, "operations.materialSamples", DeletionImpactActions.Block,
+            db.MaterialSamples.Where(item => item.OperationalProjectId == projectId), item => item.Id,
+            item => item.Name, ct);
         await AddAsync(items, "operations.procurementOpenRequests", DeletionImpactActions.Delete,
             db.MaterialRequests.Where(item => item.OperationalProjectId == projectId &&
                 (item.Status == MaterialRequestStatus.Draft || item.Status == MaterialRequestStatus.Rejected ||

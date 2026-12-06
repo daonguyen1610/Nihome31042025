@@ -94,7 +94,7 @@ namespace nihomebackend.Migrations
                     Origin = table.Column<string>(type: "nvarchar(200)", maxLength: 200, nullable: false),
                     Supplier = table.Column<string>(type: "nvarchar(200)", maxLength: 200, nullable: false),
                     UsageLocation = table.Column<string>(type: "nvarchar(300)", maxLength: 300, nullable: false),
-                    BoqItemCodes = table.Column<string>(type: "nvarchar(1000)", maxLength: 1000, nullable: false),
+                    BoqItemCodes = table.Column<string>(type: "nvarchar(max)", maxLength: 4500, nullable: false),
                     Result = table.Column<string>(type: "nvarchar(20)", maxLength: 20, nullable: true),
                     ResultDate = table.Column<DateTime>(type: "date", nullable: true),
                     ResultComment = table.Column<string>(type: "nvarchar(2000)", maxLength: 2000, nullable: true),

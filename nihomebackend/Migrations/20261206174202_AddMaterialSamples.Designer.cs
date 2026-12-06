@@ -12,7 +12,7 @@ using NihomeBackend.Data;
 namespace nihomebackend.Migrations
 {
     [DbContext(typeof(AppDbContext))]
-    [Migration("20261206173453_AddMaterialSamples")]
+    [Migration("20261206174202_AddMaterialSamples")]
     partial class AddMaterialSamples
     {
         /// <inheritdoc />
@@ -7497,8 +7497,8 @@ namespace nihomebackend.Migrations
 
                     b.Property<string>("BoqItemCodes")
                         .IsRequired()
-                        .HasMaxLength(1000)
-                        .HasColumnType("nvarchar(1000)");
+                        .HasMaxLength(4500)
+                        .HasColumnType("nvarchar(max)");
 
                     b.Property<string>("Brand")
                         .IsRequired()

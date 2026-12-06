@@ -45,7 +45,7 @@ internal static class MaterialSampleModelConfiguration
             b.Property(x => x.Origin).HasMaxLength(200);
             b.Property(x => x.Supplier).HasMaxLength(200);
             b.Property(x => x.UsageLocation).HasMaxLength(300);
-            b.Property(x => x.BoqItemCodes).HasMaxLength(1000);
+            b.Property(x => x.BoqItemCodes).HasMaxLength(4500);
             b.Property(x => x.ResultComment).HasMaxLength(2000);
             b.Property(x => x.ConfirmationFilePath).HasMaxLength(500);
             b.Property(x => x.ConfirmationFileName).HasMaxLength(260);

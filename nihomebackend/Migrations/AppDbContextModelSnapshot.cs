@@ -7494,8 +7494,8 @@ namespace nihomebackend.Migrations
 
                     b.Property<string>("BoqItemCodes")
                         .IsRequired()
-                        .HasMaxLength(1000)
-                        .HasColumnType("nvarchar(1000)");
+                        .HasMaxLength(4500)
+                        .HasColumnType("nvarchar(max)");
 
                     b.Property<string>("Brand")
                         .IsRequired()

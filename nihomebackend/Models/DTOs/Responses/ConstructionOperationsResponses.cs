@@ -22,7 +22,7 @@ public sealed record ConstructionResourceRequestResponse(
     string? HandoffEntityType, long? HandoffEntityId, ConstructionHandoffStatus HandoffStatus,
     string RowVersion, int? ProcurementContractId = null, DateTime? SuppliedAt = null,
     int? SuppliedByUserId = null, long? SupplyDocumentId = null, Guid? ProjectScheduleNodeId = null,
-    BoqUsageLevel? BoqUsageLevel = null);
+    BoqUsageLevel? BoqUsageLevel = null, IReadOnlyList<MaterialSampleWarning>? MaterialSampleWarnings = null);
 
 public sealed record ConstructionResourceReferenceDataResponse(
     IReadOnlyList<ConstructionResourceBoqLineReferenceResponse> BoqLines,
