@@ -1107,6 +1107,20 @@ Các lần hỏi và trả lời được giữ theo thứ tự. RFI chờ trả
 
 Người lập RFI bấm **Xuất sổ TC-M16** để tải sổ RFI của dự án theo biểu mẫu TC-CB-M16 (Excel, 8 cột như trên). Mỗi lần xuất, hệ thống lưu một bản vào tài liệu dự án, nhóm Chuẩn bị thi công. Khi bật đồng bộ Google Drive, bản này lên thư mục `05_ThiCong/01_ChuanBi` cùng các biểu mẫu TC-CB khác.
 
+#### 3.4.9 Sổ shop drawing
+
+Mở **Ban chỉ huy công trường → Sổ shop drawing**, chọn dự án. Trang là sổ theo dõi trình duyệt shop drawing theo biểu mẫu TC-M04 (PH-07): số, công tác, ngày khởi công theo tiến độ hợp đồng, ngày trình theo kế hoạch, ngày trình thực tế, ngày yêu cầu xét duyệt, ngày xét duyệt thực tế và ghi chú. Mọi người trong dự án có quyền xem đều đọc được sổ; chỉ PM, CHT, QA/QC, QS công trường và các kỹ sư thiết kế mới ghi được.
+
+1. Bấm **Thêm dòng kế hoạch**: ghi công tác, nguồn (NICON hoặc thầu phụ), ngày trình theo kế hoạch, người phụ trách. Ngày khởi công theo hợp đồng có thể để trống. Dòng quá ngày trình kế hoạch mà chưa trình hiện **Trễ … ngày**.
+2. Bấm **Trình duyệt**: ghi ngày trình, nơi nhận (CĐT hoặc TVGS), ngày yêu cầu xét duyệt và đính kèm tệp bản vẽ. Dòng chuyển sang **Đã trình**; quá ngày yêu cầu xét duyệt mà chưa có kết quả thì hiện **Trễ … ngày**.
+3. Khi CĐT hoặc TVGS góp ý, bấm **Ghi ý kiến sửa** (dòng sang **Yêu cầu sửa**) rồi **Trình lại** bản đã sửa. Khi được duyệt, bấm **Ghi duyệt** và đính kèm bản có xác nhận. Mỗi lần trình giữ tệp, ý kiến và ngày của riêng nó.
+4. Bản đã duyệt: bấm **Phân phối bản vẽ** và chọn người nhận. Chỉ thành viên dự án có quyền xem sổ mới chọn được, vì họ phải mở được tệp; người khác hiện lý do ngay trong hộp chọn. Người nhận được thông báo. Bấm **Thêm người nhận** để gửi tiếp cho người khác, và chỉ người mới được báo.
+5. Khi bản bị thay thế, bấm **Thu hồi** và ghi lý do. Dòng hiện **Đã thu hồi - không dùng thi công**, những người đã nhận được thông báo, tệp cũ vẫn xem được. Trình lại bản mới ở bước 2.
+6. Bản do CĐT hoặc TVGS phát hành: bấm **Ghi bản phát hành**, ghi bên phát hành, ngày nhận và đính kèm tệp. Dòng vào thẳng **Đã duyệt**, rồi phân phối như bước 4. Cần bản mới thì ghi một dòng phát hành mới.
+7. Dòng kế hoạch lập nhầm: bấm **Hủy dòng** và ghi lý do. Dòng đã trình thì không hủy được; sổ giữ lại toàn bộ lịch sử và không có nút xóa.
+
+Bấm **Xuất sổ TC-M04** để tải sổ của dự án theo biểu mẫu TC-M04 (Excel). Mỗi lần xuất, hệ thống lưu một bản vào tài liệu dự án, nhóm Chuẩn bị thi công. Dự án đã đóng chỉ xem được. Dự án còn dòng trong sổ thì không xóa vĩnh viễn được; hộp xác nhận xóa nêu rõ số dòng.
+
 ### 3.5 Cung ứng
 
 Các màn hình theo dự án nằm trong **Cung ứng → Kiểm soát cung ứng**: chọn Dự án rồi chọn tab.
