@@ -63,7 +63,9 @@ public sealed class PermitDesignTaskService(
             assigneeId = designerId;
         }
         if (assigneeId == ownerId)
-            throw Error("Người phụ trách giấy phép không thể tự làm việc sửa bản vẽ mà mình xác nhận. Chọn người thiết kế khác.");
+            throw Error(designerUserId is null
+                ? "Người phụ trách giấy phép cũng là Trưởng bộ phận Thiết kế, nên không thể tự phân việc sửa bản vẽ cho mình. Chọn một người thiết kế trong đội dự án, hoặc đổi người phụ trách giấy phép."
+                : "Người phụ trách giấy phép xác nhận việc sửa bản vẽ nên không thể là người thiết kế. Chọn người thiết kế khác.");
 
         var now = DateTime.UtcNow;
         var package = await db.DepartmentWorkPackages.FirstOrDefaultAsync(x =>
