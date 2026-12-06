@@ -179,6 +179,80 @@ public sealed class ProjectBoqFlexibleWorkbookTests
     }
 
     [Fact]
+    public void Parse_OtherTemplate_AQuantityKeptAsText_IsReportedNotDropped()
+    {
+        var result = ProjectBoqWorkbookParser.Parse(CustomerList(sheet => sheet.Cell("C4").Value = "1.250"), ProjectBoqTemplateCatalog.Other);
+
+        Assert.Contains("number@C4", result.Issues.Select(issue => $"{issue.Code}@{issue.Cell}"));
+    }
+
+    [Fact]
+    public void Parse_OtherTemplate_TheRowOfColumnNumbers_AndSubRowsWithoutUnitOrPrice_AreNotItems()
+    {
+        var result = ProjectBoqWorkbookParser.Parse(CustomerList(sheet =>
+        {
+            sheet.Row(4).InsertRowsAbove(1);
+            sheet.Cell("A4").Value = "Trục A-B";
+            sheet.Cell("C4").Value = -2.5; // a deduction in a measurement sub-row
+            sheet.Row(3).InsertRowsAbove(1);
+            for (var column = 1; column <= 5; column++) sheet.Cell(3, column).Value = column; // "1 2 3 4 5" under the titles
+        }), ProjectBoqTemplateCatalog.Other);
+
+        Assert.True(result.IsValid, string.Join(", ", result.Issues.Select(issue => $"{issue.Code}@{issue.Cell}")));
+        Assert.Equal(["Trung tâm báo cháy", "Cáp chống cháy"], result.Lines.Select(line => line.Description));
+        Assert.All(result.Lines, line => Assert.NotEqual("2", line.GroupName));
+    }
+
+    [Fact]
+    public void Parse_OtherTemplate_AUnitPriceTitleMergedOverSeveralColumns_IsWarned()
+    {
+        var result = ProjectBoqWorkbookParser.Parse(CustomerList(sheet => sheet.Range("D2:E2").Merge()), ProjectBoqTemplateCatalog.Other);
+
+        Assert.Contains("splitPrice@D2", Warnings(result));
+    }
+
+    [Fact]
+    public void Parse_OtherTemplate_ACodeColumnIsNotThePrice()
+    {
+        var result = ProjectBoqWorkbookParser.Parse(CustomerList(sheet =>
+        {
+            sheet.Column("D").InsertColumnsBefore(1);
+            sheet.Cell("D2").Value = "Mã hiệu đơn giá";
+            sheet.Cell("D3").Value = "AF.11213";
+            sheet.Cell("D4").Value = "AF.22314";
+        }), ProjectBoqTemplateCatalog.Other);
+
+        Assert.True(result.IsValid, string.Join(", ", result.Issues.Select(issue => $"{issue.Code}@{issue.Cell}")));
+        Assert.Equal([8_600_000m, 420_000m], result.Lines.Select(line => line.UnitPrice!.Value));
+    }
+
+    [Fact]
+    public void Layouts_ATitleNotKnownIsNotTakenFromTheRowAbove_WhenThatCellIsAnotherColumnsTitle()
+    {
+        var found = ProjectBoqWorkbookParser.Layouts(CustomerList(sheet =>
+        {
+            sheet.Cell("B2").Value = "Loại";
+            sheet.Cell("E1").Value = "Đơn vị tính: đồng";
+        }))[1].Detected!;
+
+        Assert.Equal(("E", null), (found.Amount, found.Unit));
+    }
+
+    [Fact]
+    public void Parse_OtherTemplate_AHiddenSheet_IsLeftOutUnlessChosen_AndTheLayoutSaysSo()
+    {
+        var bytes = CustomerList(sheet => sheet.Hide());
+
+        var auto = ProjectBoqWorkbookParser.Parse(bytes, ProjectBoqTemplateCatalog.Other);
+        Assert.Equal(["noRows@"], auto.Issues.Select(issue => $"{issue.Code}@{issue.Cell}"));
+        Assert.Contains("sheetSkipped@", Warnings(auto));
+
+        Assert.True(ProjectBoqWorkbookParser.Layouts(bytes)[1].Hidden);
+        var chosen = ProjectBoqWorkbookParser.Parse(bytes, ProjectBoqTemplateCatalog.Other, [new BoqSheetMapping("Bill 1", 2, null, "A", "B", "C", "D", "E")]);
+        Assert.Equal(2, chosen.Lines.Count);
+    }
+
+    [Fact]
     public void Layouts_ListsEverySheetWithItsColumns_AndSuggestsTheRowWhenNoTitleIsKnown()
     {
         var layouts = ProjectBoqWorkbookParser.Layouts(CustomerList(sheet => sheet.Row(2).Delete()));

@@ -152,7 +152,10 @@ export function BoqWorkbookUploadDialog({
           ? await adminApi.layoutProjectBoqWorkbook(target.projectId, next)
           : await adminApi.layoutWorkPackageBoq(target.workPackageId, next);
       setLayouts(data);
-      setMapping(data.flatMap((layout) => (layout.detected ? [layout.detected] : [])));
+      // A hidden sheet is usually an old revision or a helper, so it starts unticked.
+      setMapping(
+        data.flatMap((layout) => (layout.detected && !layout.hidden ? [layout.detected] : [])),
+      );
     });
   };
   const changeMapping = (next: BoqSheetMapping[]) => {
@@ -297,6 +300,14 @@ export function BoqWorkbookUploadDialog({
                 {t("boqWorkbook.validate")}
               </Button>
             </div>
+          )}
+          {isOther && layouts && !isMappingReady(mapping) && (
+            <p
+              className="text-xs text-muted-foreground"
+              data-testid="boq-workbook-columns-not-ready"
+            >
+              {t("boqWorkbook.columns.notReady")}
+            </p>
           )}
           {isOther && layouts && (
             <BoqColumnPicker

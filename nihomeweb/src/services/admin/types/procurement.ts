@@ -92,6 +92,7 @@ export interface BoqSheetLayout {
   detected: BoqSheetMapping | null;
   suggestedHeaderRow: number;
   columns: { letter: string; header: string }[];
+  hidden: boolean;
 }
 
 export interface BoqWorkbookWarning {

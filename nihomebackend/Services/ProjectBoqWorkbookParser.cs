@@ -78,7 +78,9 @@ public static partial class ProjectBoqWorkbookParser
             foreach (var sheet in book.Worksheets)
             {
                 number++;
-                var map = mapping is null ? BoqHeaderDetector.Detect(sheet) : mapping.FirstOrDefault(item => string.Equals(item.Sheet, sheet.Name, StringComparison.OrdinalIgnoreCase));
+                // A hidden sheet is usually an old revision or a helper: it is read only when the person chose it.
+                var hidden = mapping is null && sheet.Visibility != XLWorksheetVisibility.Visible;
+                var map = hidden ? null : mapping is null ? BoqHeaderDetector.Detect(sheet) : mapping.FirstOrDefault(item => string.Equals(item.Sheet, sheet.Name, StringComparison.OrdinalIgnoreCase));
                 if (map is null) { if (mapping is null) result.Warn(new("sheetSkipped", sheet.Name)); continue; }
                 ReadSheet(sheet, BoqHeaderDetector.Profile(map), number, template.AmountTolerance, strict: false, result);
             }
@@ -137,6 +139,13 @@ public static partial class ProjectBoqWorkbookParser
             if (strict) result.Add(new(code, profile.Name, cell));
             else result.Warn(new(code, profile.Name, cell));
         }
+        // "Đơn giá" written once over several columns (material, labour, machine): only the first is read, so say so.
+        if (!strict && profile.UnitPriceColumn != BoqHeaderDetector.Absent && profile.FirstRow > 1)
+        {
+            var priceTitle = sheet.Cell($"{profile.UnitPriceColumn}{profile.FirstRow - 1}");
+            if (priceTitle.IsMerged() && priceTitle.MergedRange().ColumnCount() > 1)
+                result.Warn(new("splitPrice", profile.Name, priceTitle.Address.ToStringRelative()));
+        }
         var last = sheet.LastRowUsed(XLCellsUsedOptions.Contents)?.RowNumber() ?? 0;
         if (last - profile.FirstRow >= MaxRowsPerSheet) throw new BoqWorkbookException("tooManyRows", null, MaxRowsPerSheet.ToString());
         string? group = null;
@@ -159,6 +168,15 @@ public static partial class ProjectBoqWorkbookParser
             if (!isItem && IsMeasurement(sheet, profile, row, last))
             {
                 if (HasPrice(sheet, profile, row)) result.Add(new("sttRequired", profile.Name, $"{profile.SttColumn}{row}"));
+                continue;
+            }
+            if (!isItem && profile.ItemsByQuantity)
+            {
+                // Read from titles, a row that is not an item is a heading or a sub-row: its numbers are not read, except
+                // a quantity written as text, which would otherwise make the line vanish without a word.
+                var quantityCell = sheet.Cell($"{profile.QuantityColumn}{row}");
+                if (!HasNumber(quantityCell) && LooksLikeNumber(Text(quantityCell))) result.Add(new("number", profile.Name, quantityCell.Address.ToStringRelative()));
+                else if (description.Length > 0 && !IsBareNumber(description) && !Filled(quantityCell) && !IsSubtotal(profile, normalized)) group = description;
                 continue;
             }
             // Section rows repeat the column labels, so text there is not a data error.
@@ -273,9 +291,15 @@ public static partial class ProjectBoqWorkbookParser
         return decimal.Round((decimal)number, 6, MidpointRounding.AwayFromZero);
     }
 
-    // Read from its titles, any row with a number in the quantity column is an item: the sheet's own numbering is not known.
+    // Read from its titles, a row with a number in the quantity column is an item: the sheet's own numbering is not known.
+    // Where the sheet has a unit or a price column, the row must also fill one of them: a sub-row with a partial quantity
+    // or the row of column numbers ("1 2 3 4") under the titles is not an item.
+    // shortcut: a sub-row that fills a unit is read as an item; the person sees the count in the preview and can untick the sheet.
     private static bool IsItem(IXLWorksheet sheet, BoqTemplateSheet profile, int row, string stt, string unit) =>
-        profile.ItemsByQuantity ? HasNumber(sheet.Cell($"{profile.QuantityColumn}{row}"))
+        profile.ItemsByQuantity ? HasNumber(sheet.Cell($"{profile.QuantityColumn}{row}")) &&
+                !IsBareNumber(Description(sheet, profile, row)) &&
+                (profile.UnitColumn == BoqHeaderDetector.Absent && profile.UnitPriceColumn == BoqHeaderDetector.Absent ||
+                 unit.Length > 0 || HasPrice(sheet, profile, row))
         : !profile.ItemsWithoutStt ? IsWholeNumber(stt)
             : (HasPrice(sheet, profile, row) || Filled(sheet.Cell($"{profile.AmountColumn}{row}")))
               && (unit.Length > 0 || Filled(sheet.Cell($"{profile.QuantityColumn}{row}")));
@@ -330,6 +354,10 @@ public static partial class ProjectBoqWorkbookParser
 
     private static bool HasPrice(IXLWorksheet sheet, BoqTemplateSheet profile, int row) =>
         PriceColumns(profile).Any(column => Filled(sheet.Cell($"{column}{row}")));
+
+    // "2", "1.250" or "0,5" as text: a column number or a figure kept as text, never a name.
+    private static bool LooksLikeNumber(string text) => text.Any(char.IsDigit) && text.All(letter => char.IsDigit(letter) || letter is '.' or ',' or ' ' or '-');
+    private static bool IsBareNumber(string text) => text.Length > 0 && LooksLikeNumber(text);
 
     private static bool HasNumber(IXLCell cell) => (cell.HasFormula ? cell.CachedValue : cell.Value).IsNumber;
 

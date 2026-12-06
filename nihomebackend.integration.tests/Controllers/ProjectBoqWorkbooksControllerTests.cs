@@ -18,6 +18,23 @@ public class ProjectBoqWorkbooksControllerTests(NihomeWebApplicationFactory fact
         await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, role));
     }
 
+    // A QS on the project team uploads BOQ files: the real actor, not a super admin who passes every scope check.
+    private async Task JoinAsQsAsync(int projectId) => await WithDbAsync(async db =>
+    {
+        var qs = await db.Users.Where(user => user.PhoneNumber == TestDataSeeder.BusinessRolePhonesByCode["TENDER_QS"])
+            .Select(user => user.Id).SingleAsync();
+        db.OperationalProjectMembers.Add(new OperationalProjectMember
+        {
+            OperationalProjectId = projectId,
+            UserId = qs,
+            Position = "QS",
+            StartedAt = DateTime.UtcNow,
+            CreatedByUserId = qs,
+            UpdatedByUserId = qs,
+        });
+        await db.SaveChangesAsync();
+    });
+
     private async Task<int> CreateProjectAsync() => await WithDbAsync(async db =>
     {
         var manager = await db.Users.Where(user => user.PhoneNumber == TestDataSeeder.BusinessRolePhonesByCode["PM"])
@@ -238,6 +255,8 @@ public class ProjectBoqWorkbooksControllerTests(NihomeWebApplicationFactory fact
     {
         await LoginAsync();
         var projectId = await CreateProjectAsync();
+        await JoinAsQsAsync(projectId);
+        await LoginAsync("TENDER_QS");
         var bytes = Fill(await TemplateAsync(projectId), priced: true,
             sheet => sheet.Workbook.AddWorksheet("Ghi chú").Cell("A1").Value = "Ghi chú nội bộ");
 
@@ -287,6 +306,8 @@ public class ProjectBoqWorkbooksControllerTests(NihomeWebApplicationFactory fact
     {
         await LoginAsync();
         var projectId = await CreateProjectAsync();
+        await JoinAsQsAsync(projectId);
+        await LoginAsync("TENDER_QS");
         var bytes = OtherWorkbook();
 
         using var layoutForm = new MultipartFormDataContent { { new ByteArrayContent(bytes), "file", "BOQ-khach.xlsx" } };
@@ -317,6 +338,8 @@ public class ProjectBoqWorkbooksControllerTests(NihomeWebApplicationFactory fact
     {
         await LoginAsync();
         var projectId = await CreateProjectAsync();
+        await JoinAsQsAsync(projectId);
+        await LoginAsync("TENDER_QS");
         using var form = Form(OtherWorkbook(), "OTHER");
         // The name and the quantity in the same column, and a sheet that does not exist.
         form.Add(new StringContent("""[{"sheet":"Báo giá","headerRow":3,"description":"A","quantity":"A"}]"""), "mapping");
@@ -329,6 +352,58 @@ public class ProjectBoqWorkbooksControllerTests(NihomeWebApplicationFactory fact
         var second = await Client.PostAsync($"{Base(projectId)}/boq-workbooks/preview", missing);
         (await second.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("messageKey").GetString().Should().Be("boqWorkbook.error.mapping");
         (await WithDbAsync(db => db.ProjectBoqRevisions.CountAsync(item => item.OperationalProjectId == projectId))).Should().Be(0);
+    }
+
+    [Fact]
+    public async Task OtherTemplate_ChangedColumnsAfterTheCheck_AreRefusedAsAChangedFile()
+    {
+        await LoginAsync();
+        var projectId = await CreateProjectAsync();
+        await JoinAsQsAsync(projectId);
+        await LoginAsync("TENDER_QS");
+        var bytes = OtherWorkbook();
+        const string checkedColumns = """[{"sheet":"Báo giá","headerRow":3,"description":"A","unit":"B","quantity":"C","unitPrice":"D"}]""";
+        const string otherColumns = """[{"sheet":"Báo giá","headerRow":3,"description":"A","quantity":"C"}]""";
+
+        using var previewForm = Form(bytes, "OTHER");
+        previewForm.Add(new StringContent(checkedColumns), "mapping");
+        var preview = await Client.PostAsync($"{Base(projectId)}/boq-workbooks/preview", previewForm);
+        preview.StatusCode.Should().Be(HttpStatusCode.OK, await preview.Content.ReadAsStringAsync());
+        var hash = (await preview.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("sourceHash").GetString()!;
+
+        using var importForm = Form(bytes, "OTHER", hash);
+        importForm.Add(new StringContent(otherColumns), "mapping");
+        var refused = await Client.PostAsync($"{Base(projectId)}/boq-workbooks", importForm);
+
+        refused.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await refused.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("messageKey").GetString().Should().Be("boqWorkbook.error.changedFile");
+        (await WithDbAsync(db => db.ProjectBoqRevisions.CountAsync(item => item.OperationalProjectId == projectId))).Should().Be(0);
+    }
+
+    [Fact]
+    public async Task Layout_NeedsTheBoqUploadPermissionAndAProjectTheUserBelongsTo()
+    {
+        await LoginAsync();
+        var projectId = await CreateProjectAsync();
+        var bytes = OtherWorkbook();
+        Task<HttpResponseMessage> LayoutAsync()
+        {
+            var form = new MultipartFormDataContent { { new ByteArrayContent(bytes), "file", "BOQ-khach.xlsx" } };
+            return Client.PostAsync($"{Base(projectId)}/boq-workbooks/layout", form);
+        }
+
+        Client.DefaultRequestHeaders.Authorization = null;
+        (await LayoutAsync()).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+
+        await LoginAsync("ARCHITECT");
+        (await LayoutAsync()).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+
+        // A QS who is not on this project cannot even tell that it exists.
+        await LoginAsync("TENDER_QS");
+        (await LayoutAsync()).StatusCode.Should().Be(HttpStatusCode.NotFound);
+
+        await JoinAsQsAsync(projectId);
+        (await LayoutAsync()).StatusCode.Should().Be(HttpStatusCode.OK);
     }
 
     [Fact]
@@ -376,21 +451,7 @@ public class ProjectBoqWorkbooksControllerTests(NihomeWebApplicationFactory fact
         await LoginAsync("TENDER_QS");
         (await PreviewAsync(projectId, bytes)).StatusCode.Should().Be(HttpStatusCode.NotFound);
 
-        await WithDbAsync(async db =>
-        {
-            var qs = await db.Users.Where(user => user.PhoneNumber == TestDataSeeder.BusinessRolePhonesByCode["TENDER_QS"])
-                .Select(user => user.Id).SingleAsync();
-            db.OperationalProjectMembers.Add(new OperationalProjectMember
-            {
-                OperationalProjectId = projectId,
-                UserId = qs,
-                Position = "QS",
-                StartedAt = DateTime.UtcNow,
-                CreatedByUserId = qs,
-                UpdatedByUserId = qs,
-            });
-            await db.SaveChangesAsync();
-        });
+        await JoinAsQsAsync(projectId);
         var revision = await ImportOkAsync(projectId, bytes);
         var id = revision.GetProperty("id").GetInt32();
         var submitted = await PostJsonAsync($"{Base(projectId)}/boq-revisions/{id}/submit", new { rowVersion = revision.GetProperty("rowVersion").GetString() });

@@ -13,7 +13,7 @@ public sealed record BoqSheetMapping(
 public sealed record BoqColumn(string Letter, string Header);
 
 // A sheet as the upload screen shows it: the columns to choose from and what was found.
-public sealed record BoqSheetLayout(string Sheet, BoqSheetMapping? Detected, int SuggestedHeaderRow, IReadOnlyList<BoqColumn> Columns);
+public sealed record BoqSheetLayout(string Sheet, BoqSheetMapping? Detected, int SuggestedHeaderRow, IReadOnlyList<BoqColumn> Columns, bool Hidden);
 
 public static partial class BoqHeaderDetector
 {
@@ -25,12 +25,15 @@ public static partial class BoqHeaderDetector
     private static readonly (string Role, Func<string, bool> Matches)[] Roles =
     [
         ("Amount", text => Has(text, "thanhtien", "amount")),
-        ("UnitPrice", text => Has(text, "dongia", "price")),
+        ("UnitPrice", text => Has(text, "dongia", "dgia", "price") && !IsCode(text)),
         ("Quantity", text => Has(text, "khoiluong", "soluong", "qty", "quantity") || text == "kl" || text == "sl" || text.StartsWith("kl", StringComparison.Ordinal)),
-        ("Unit", text => Has(text, "dvt", "donvi", "unit")),
-        ("Description", text => Has(text, "diengiai", "noidung", "congviec", "hangmuc", "danhmuc", "mota", "description", "workscope", "interpretation")),
+        ("Unit", text => Has(text, "dvt", "donvi", "dvi", "unit")),
+        ("Description", text => Has(text, "diengiai", "noidung", "congviec", "hangmuc", "danhmuc", "mota", "tenvattu", "tenhang", "description", "workscope", "interpretation") && !IsCode(text)),
         ("Stt", text => text is "no" or "tt" || text.Contains("stt", StringComparison.Ordinal)),
     ];
+
+    // "Mã hiệu đơn giá" or "Mã công việc" is a code column, not the price or the name.
+    private static bool IsCode(string text) => new[] { "mahieu", "macongviec", "mahang", "madinhmuc", "mavattu", "masocv" }.Any(prefix => text.StartsWith(prefix, StringComparison.Ordinal));
 
     // shortcut: only the first price column is found, so a sheet with material and labour price columns
     // under one "Đơn giá" heading reads the first and warns when the amount differs; upgrade by choosing columns.
@@ -43,8 +46,10 @@ public static partial class BoqHeaderDetector
         foreach (var role in Roles.Select(item => item.Role).Where(role => !found.ContainsKey(role)))
             foreach (var near in new[] { row - 1, row + 1, row + 2 }.Where(near => near >= 1))
             {
+                // A title row only: a row of items is not searched, and a column already taken keeps its role.
+                if (found.TryGetValue("Quantity", out var quantity) && sheet.Cell(near, XLHelper.GetColumnNumberFromLetter(quantity)).Value.IsNumber) continue;
                 var nearby = RolesIn(sheet, near, columns);
-                if (!nearby.TryGetValue(role, out var letter)) continue;
+                if (!nearby.TryGetValue(role, out var letter) || found.ContainsValue(letter)) continue;
                 found[role] = letter;
                 headerRow = Math.Max(headerRow, near);
                 break;
@@ -63,7 +68,7 @@ public static partial class BoqHeaderDetector
         var columns = Enumerable.Range(1, count)
             .Select(number => new BoqColumn(XLHelper.GetColumnLetterFromNumber(number), HeaderText(sheet, row, number)))
             .ToList();
-        return new BoqSheetLayout(sheet.Name, detected, row, columns);
+        return new BoqSheetLayout(sheet.Name, detected, row, columns, sheet.Visibility != XLWorksheetVisibility.Visible);
     }).ToList();
 
     // A row of the template's own profile can differ from the real sheet; this reads the sheet as it is.

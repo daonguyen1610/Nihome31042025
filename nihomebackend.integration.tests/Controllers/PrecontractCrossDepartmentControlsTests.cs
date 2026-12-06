@@ -576,7 +576,63 @@ public sealed class PrecontractCrossDepartmentControlsTests(NihomeWebApplication
         using var form = BoqForm(FillPccc(template, priced: true), "x");
         using var foreign = await Client.PostAsync($"{basePath}/preview", form);
         foreign.StatusCode.Should().BeOneOf(HttpStatusCode.NotFound, HttpStatusCode.Forbidden);
+        using (var foreignLayout = new MultipartFormDataContent { { new ByteArrayContent(CustomerBoq()), "file", "BOQ-khach.xlsx" } })
+        using (var refused = await Client.PostAsync($"{basePath}/layout", foreignLayout))
+            refused.StatusCode.Should().BeOneOf(HttpStatusCode.NotFound, HttpStatusCode.Forbidden);
         (await WithDbAsync(db => db.ProjectBoqRevisions.CountAsync(item => item.SourceWorkPackageId == packageId))).Should().Be(2);
+
+        // A customer's own list is read through "other BOQ layout": Procurement sees the columns found, checks and saves.
+        await LoginAsync("PROCUREMENT");
+        var customer = CustomerBoq();
+        using (var layoutForm = new MultipartFormDataContent { { new ByteArrayContent(customer), "file", "BOQ-khach.xlsx" } })
+        using (var layout = await Client.PostAsync($"{basePath}/layout", layoutForm))
+        {
+            layout.StatusCode.Should().Be(HttpStatusCode.OK, await layout.Content.ReadAsStringAsync());
+            (await layout.Content.ReadFromJsonAsync<JsonElement>())[1].GetProperty("detected").GetProperty("quantity").GetString().Should().Be("C");
+        }
+        using var otherPreview = new MultipartFormDataContent
+        {
+            { new ByteArrayContent(customer), "file", "BOQ-khach.xlsx" },
+            { new StringContent("OTHER"), "templateCode" },
+        };
+        using var customerPreview = await Client.PostAsync($"{basePath}/preview", otherPreview);
+        customerPreview.StatusCode.Should().Be(HttpStatusCode.OK, await customerPreview.Content.ReadAsStringAsync());
+        var summary = await customerPreview.Content.ReadFromJsonAsync<JsonElement>();
+        summary.GetProperty("itemCount").GetInt32().Should().Be(2);
+        // The cover sheet is left out and said so: the import waits for Procurement's confirmation.
+        summary.GetProperty("warnings")[0].GetProperty("code").GetString().Should().Be("sheetSkipped");
+        using var otherImport = new MultipartFormDataContent
+        {
+            { new ByteArrayContent(customer), "file", "BOQ-khach.xlsx" },
+            { new StringContent("OTHER"), "templateCode" },
+            { new StringContent(summary.GetProperty("sourceHash").GetString()!), "sourceHash" },
+            { new StringContent("true"), "acceptWarnings" },
+        };
+        using var created = await Client.PostAsync(basePath, otherImport);
+        created.StatusCode.Should().Be(HttpStatusCode.Created, await created.Content.ReadAsStringAsync());
+        (await created.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("total").GetDecimal().Should().Be(8_600_000m + 50 * 420_000m);
+        (await WithDbAsync(db => db.ProjectBoqRevisions.CountAsync(item => item.SourceWorkPackageId == packageId && item.TemplateCode == "OTHER"))).Should().Be(1);
+    }
+
+    // A customer's own BOQ: not one of the templates, two sheets, the items on the second.
+    private static byte[] CustomerBoq()
+    {
+        using var book = new XLWorkbook();
+        book.AddWorksheet("Bìa").Cell("A1").Value = "NICON";
+        var sheet = book.AddWorksheet("Bill 1");
+        string[] titles = ["Hạng mục", "ĐVT", "Khối lượng", "Đơn giá"];
+        for (var column = 0; column < titles.Length; column++) sheet.Cell(2, column + 1).Value = titles[column];
+        (string Name, string Unit, int Quantity, int Price)[] rows = [("Trung tâm báo cháy", "bộ", 1, 8_600_000), ("Cáp chống cháy", "m", 50, 420_000)];
+        for (var index = 0; index < rows.Length; index++)
+        {
+            sheet.Cell(3 + index, 1).Value = rows[index].Name;
+            sheet.Cell(3 + index, 2).Value = rows[index].Unit;
+            sheet.Cell(3 + index, 3).Value = rows[index].Quantity;
+            sheet.Cell(3 + index, 4).Value = rows[index].Price;
+        }
+        using var output = new MemoryStream();
+        book.SaveAs(output);
+        return output.ToArray();
     }
 
     private static byte[] FillPccc(byte[] template, bool priced)

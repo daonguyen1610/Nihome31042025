@@ -65,6 +65,11 @@ export function BoqColumnPicker({
                 }
               />
               {layout.sheet}
+              {layout.hidden && (
+                <span className="text-xs font-normal text-muted-foreground">
+                  {t("boqWorkbook.columns.hidden")}
+                </span>
+              )}
               {!layout.detected && (
                 <span className="text-xs font-normal text-muted-foreground">
                   {t("boqWorkbook.columns.notFound")}
@@ -83,7 +88,10 @@ export function BoqColumnPicker({
                     value={chosen.headerRow}
                     disabled={disabled}
                     onChange={(event) =>
-                      update(layout, { ...chosen, headerRow: Number(event.target.value) || 1 })
+                      update(layout, {
+                        ...chosen,
+                        headerRow: Math.min(1000, Math.max(1, Number(event.target.value) || 1)),
+                      })
                     }
                   />
                 </div>
