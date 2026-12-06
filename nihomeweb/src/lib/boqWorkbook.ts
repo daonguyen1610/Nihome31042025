@@ -1,4 +1,13 @@
 import { getUiError } from "@/lib/apiError";
+import type { BoqSheetMapping } from "@/services/adminApi";
+
+/** The code the server gives to a workbook that is not one of the templates. */
+export const OTHER_BOQ_TEMPLATE = "OTHER";
+
+/** The name and the quantity are all an item needs: every chosen sheet must have both columns. */
+export function isMappingReady(mapping: BoqSheetMapping[]) {
+  return mapping.length > 0 && mapping.every((item) => item.description && item.quantity);
+}
 
 export interface BoqWorkbookIssue {
   code: string;

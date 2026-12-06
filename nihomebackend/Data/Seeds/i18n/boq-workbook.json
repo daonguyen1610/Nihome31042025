@@ -360,6 +360,14 @@
     "ja": "ファイルを読み取れません。20 MB以下の有効な.xlsxファイルを選択してください。"
   },
   {
+    "key": "boqWorkbook.error.tooManyRows",
+    "category": "procurement",
+    "vi": "Một sheet có hơn {limit} dòng, thường do ô thừa nằm rất xa bên dưới. Xóa các dòng thừa trong Excel rồi upload lại.",
+    "en": "A sheet has more than {limit} rows, usually because of a stray cell far below the data. Delete the extra rows in Excel and upload again.",
+    "zh": "有工作表超过 {limit} 行，通常是数据下方很远处有多余单元格。请在 Excel 中删除多余行后重新上传。",
+    "ja": "{limit} 行を超えるシートがあります。データのはるか下に余分なセルがあることが多いです。Excelで余分な行を削除して再アップロードしてください。"
+  },
+  {
     "key": "boqWorkbook.error.unsafeFile",
     "category": "procurement",
     "vi": "File chứa macro, liên kết ngoài hoặc kết nối dữ liệu. Dùng file tải từ mẫu BOQ rồi nhập lại dữ liệu.",
@@ -400,36 +408,12 @@
     "ja": "数量が入力された項目がありません。数量列に入力して再アップロードしてください。"
   },
   {
-    "key": "boqWorkbook.error.sheetMissing",
-    "category": "procurement",
-    "vi": "Thiếu sheet này so với mẫu. Dùng đúng mẫu BOQ đã chọn và không đổi tên sheet.",
-    "en": "This sheet from the form is missing. Use the selected BOQ form and keep its sheet names.",
-    "zh": "缺少模板中的此工作表。请使用所选模板并保留工作表名称。",
-    "ja": "様式のこのシートがありません。選択したBOQ様式を使い、シート名を変更しないでください。"
-  },
-  {
-    "key": "boqWorkbook.error.unknownSheet",
-    "category": "procurement",
-    "vi": "Sheet này không có trong mẫu nên sẽ không được đọc. Xóa sheet hoặc chuyển dữ liệu vào sheet của mẫu.",
-    "en": "This sheet is not in the form, so it cannot be read. Delete it or move its data into a form sheet.",
-    "zh": "此工作表不在模板中，无法读取。请删除或将数据移到模板工作表。",
-    "ja": "このシートは様式にないため読み取れません。削除するか様式のシートへ移してください。"
-  },
-  {
     "key": "boqWorkbook.error.headerMismatch",
     "category": "procurement",
     "vi": "Tiêu đề cột khác mẫu đã chọn. Kiểm tra đã chọn đúng mẫu và không sửa dòng tiêu đề.",
     "en": "The column heading differs from the selected form. Check the form choice and keep the heading rows.",
     "zh": "列标题与所选模板不同。请确认模板选择正确且未修改标题行。",
     "ja": "列見出しが選択した様式と異なります。様式の選択を確認し、見出し行を変更しないでください。"
-  },
-  {
-    "key": "boqWorkbook.error.totalRowMissing",
-    "category": "procurement",
-    "vi": "Không tìm thấy dòng tổng cộng của sheet. Giữ nguyên dòng tổng trong mẫu.",
-    "en": "The sheet's grand total row was not found. Keep the total row from the form.",
-    "zh": "未找到工作表的合计行。请保留模板中的合计行。",
-    "ja": "シートの合計行が見つかりません。様式の合計行を残してください。"
   },
   {
     "key": "boqWorkbook.error.totalMismatch",
@@ -790,5 +774,245 @@
     "en": "{count} items still have no unit price. Fill the prices in Excel and upload again before submitting.",
     "zh": "还有{count}个条目没有单价。请在Excel中补全单价并重新上传后再提交。",
     "ja": "{count}項目に単価がありません。Excelで単価を入力し再アップロードしてから申請してください。"
+  },
+  {
+    "key": "boqWorkbook.template.other",
+    "category": "procurement",
+    "vi": "Mẫu BOQ khác",
+    "en": "Other BOQ layout",
+    "zh": "其他BOQ格式",
+    "ja": "その他のBOQ書式"
+  },
+  {
+    "key": "boqWorkbook.warningsTitle",
+    "category": "procurement",
+    "vi": "File có {count} điểm khác mẫu hoặc cần xem lại. Vẫn lưu được sau khi bạn xác nhận.",
+    "en": "The file has {count} differences from the template or points to review. You can still save it after you confirm.",
+    "zh": "文件有 {count} 处与模板不同或需要复核。确认后仍可保存。",
+    "ja": "ファイルにテンプレートと異なる点または確認事項が {count} 件あります。確認すれば保存できます。"
+  },
+  {
+    "key": "boqWorkbook.acceptWarnings",
+    "category": "procurement",
+    "vi": "Tôi đã xem các cảnh báo trên và vẫn muốn tạo phiên bản Nháp.",
+    "en": "I have read the warnings above and still want to create the Draft version.",
+    "zh": "我已阅读以上警告，仍要创建草稿版本。",
+    "ja": "上記の警告を確認し、下書きバージョンを作成します。"
+  },
+  {
+    "key": "boqWorkbook.columns.title",
+    "category": "procurement",
+    "vi": "Chọn sheet và cột cần đọc",
+    "en": "Choose the sheets and columns to read",
+    "zh": "选择要读取的工作表和列",
+    "ja": "読み取るシートと列を選択"
+  },
+  {
+    "key": "boqWorkbook.columns.hint",
+    "category": "procurement",
+    "vi": "Hệ thống đã đoán cột theo tiêu đề. Bỏ chọn sheet không phải BOQ và sửa cột đoán sai. Mỗi hạng mục cần có tên hạng mục và khối lượng.",
+    "en": "Columns were guessed from the titles. Untick sheets that are not BOQ and fix any wrong column. Each item needs a name and a quantity.",
+    "zh": "系统已按标题推测各列。取消勾选非BOQ工作表，并修正猜错的列。每个项目须有名称和数量。",
+    "ja": "列は見出しから推定しました。BOQでないシートのチェックを外し、誤った列を直してください。各項目には名称と数量が必要です。"
+  },
+  {
+    "key": "boqWorkbook.columns.notFound",
+    "category": "procurement",
+    "vi": "(chưa nhận ra cột, hãy chọn thủ công)",
+    "en": "(columns not recognised, choose them by hand)",
+    "zh": "（未识别列，请手动选择）",
+    "ja": "（列を認識できません。手動で選択してください）"
+  },
+  {
+    "key": "boqWorkbook.columns.headerRow",
+    "category": "procurement",
+    "vi": "Dòng tiêu đề cuối cùng (số dòng)",
+    "en": "Last title row (row number)",
+    "zh": "最后一行标题（行号）",
+    "ja": "見出しの最終行（行番号）"
+  },
+  {
+    "key": "boqWorkbook.columns.choose",
+    "category": "procurement",
+    "vi": "Chọn cột",
+    "en": "Choose a column",
+    "zh": "选择列",
+    "ja": "列を選択"
+  },
+  {
+    "key": "boqWorkbook.columns.none",
+    "category": "procurement",
+    "vi": "Không có cột này",
+    "en": "No such column",
+    "zh": "无此列",
+    "ja": "この列はなし"
+  },
+  {
+    "key": "boqWorkbook.columns.stt",
+    "category": "procurement",
+    "vi": "Cột STT",
+    "en": "Item number column",
+    "zh": "序号列",
+    "ja": "番号の列"
+  },
+  {
+    "key": "boqWorkbook.columns.description",
+    "category": "procurement",
+    "vi": "Cột tên hạng mục",
+    "en": "Item name column",
+    "zh": "项目名称列",
+    "ja": "項目名の列"
+  },
+  {
+    "key": "boqWorkbook.columns.unit",
+    "category": "procurement",
+    "vi": "Cột đơn vị",
+    "en": "Unit column",
+    "zh": "单位列",
+    "ja": "単位の列"
+  },
+  {
+    "key": "boqWorkbook.columns.quantity",
+    "category": "procurement",
+    "vi": "Cột khối lượng",
+    "en": "Quantity column",
+    "zh": "数量列",
+    "ja": "数量の列"
+  },
+  {
+    "key": "boqWorkbook.columns.unitPrice",
+    "category": "procurement",
+    "vi": "Cột đơn giá",
+    "en": "Unit price column",
+    "zh": "单价列",
+    "ja": "単価の列"
+  },
+  {
+    "key": "boqWorkbook.columns.amount",
+    "category": "procurement",
+    "vi": "Cột thành tiền",
+    "en": "Amount column",
+    "zh": "金额列",
+    "ja": "金額の列"
+  },
+  {
+    "key": "boqWorkbook.warning.splitPrice",
+    "category": "procurement",
+    "vi": "Cột đơn giá được gộp trên nhiều cột (ví dụ vật liệu, nhân công, máy). Hệ thống chỉ đọc cột đầu tiên nên đơn giá và tổng có thể thấp hơn thực tế. Chọn lại cột đơn giá hoặc kiểm tra tổng trong file.",
+    "en": "The unit price title is merged over several columns (for example material, labour, machine). Only the first column is read, so prices and the total may be lower than in the file. Choose the price column again or check the total in the file.",
+    "zh": "单价标题合并了多列（例如材料、人工、机械）。系统只读取第一列，因此单价和合计可能低于文件中的数字。请重新选择单价列，或核对文件中的合计。",
+    "ja": "単価の見出しが複数の列（例：材料・労務・機械）にまたがっています。最初の列のみ読み取るため、単価と合計がファイルより低くなる場合があります。単価列を選び直すか、ファイルの合計を確認してください。"
+  },
+  {
+    "key": "boqWorkbook.columns.hidden",
+    "category": "procurement",
+    "vi": "(sheet đang ẩn)",
+    "en": "(hidden sheet)",
+    "zh": "（隐藏的工作表）",
+    "ja": "（非表示のシート）"
+  },
+  {
+    "key": "boqWorkbook.columns.notReady",
+    "category": "procurement",
+    "vi": "Chọn ít nhất một sheet và đủ cột tên hạng mục, cột khối lượng cho mỗi sheet đã chọn, rồi mới kiểm tra file.",
+    "en": "Choose at least one sheet, with the item name column and the quantity column for each chosen sheet, before checking the file.",
+    "zh": "请至少选择一个工作表，并为每个所选工作表选定分项名称列和工程量列，然后再检查文件。",
+    "ja": "ファイルを確認する前に、シートを1つ以上選び、各シートの項目名の列と数量の列を選択してください。"
+  },
+  {
+    "key": "boqWorkbook.warning.descriptionShortened",
+    "category": "procurement",
+    "vi": "Mô tả dài hơn giới hạn nên chỉ lấy dòng đầu tiên làm tên hạng mục. Các dòng còn lại không được lưu.",
+    "en": "The description is longer than the limit, so only its first line is kept as the item name. The other lines are not saved.",
+    "zh": "说明超过长度限制，因此只保留第一行作为分项名称。其余各行不会保存。",
+    "ja": "説明が上限を超えているため、最初の行のみを項目名として保存します。残りの行は保存されません。"
+  },
+  {
+    "key": "boqWorkbook.suggestOther",
+    "category": "procurement",
+    "vi": "Nếu file của khách không theo mẫu đã chọn, chọn Mẫu BOQ khác ở ô Mẫu BOQ rồi kiểm tra lại.",
+    "en": "If the customer's file does not follow the chosen form, choose Other BOQ layout in the BOQ form field and check again.",
+    "zh": "如果客户文件与所选模板不同，请在“BOQ模板”中选择“其他BOQ格式”后重新检查。",
+    "ja": "お客様のファイルが選択した様式と異なる場合は、BOQ様式で「その他のBOQ書式」を選択して再度確認してください。"
+  },
+  {
+    "key": "boqWorkbook.warning.headerMismatch",
+    "category": "procurement",
+    "vi": "Tiêu đề cột khác mẫu đã chọn. Hệ thống đã tìm cột theo tiêu đề thực tế của sheet; kiểm tra lại số hạng mục và tổng.",
+    "en": "Column titles differ from the chosen template. The system found the columns from the sheet's own titles; check the item count and total.",
+    "zh": "列标题与所选模板不同。系统已按工作表的实际标题查找各列；请核对项目数和合计。",
+    "ja": "列の見出しが選択したテンプレートと異なります。シートの実際の見出しから列を探しました。項目数と合計を確認してください。"
+  },
+  {
+    "key": "boqWorkbook.warning.sheetMissing",
+    "category": "procurement",
+    "vi": "Sheet này có trong mẫu nhưng không có trong file, nên không được đọc.",
+    "en": "This sheet is in the template but not in the file, so it was not read.",
+    "zh": "模板中有此工作表，但文件中没有，故未读取。",
+    "ja": "このシートはテンプレートにありますがファイルにないため、読み取りませんでした。"
+  },
+  {
+    "key": "boqWorkbook.warning.unknownSheet",
+    "category": "procurement",
+    "vi": "Sheet này không có trong mẫu nên không được đọc. Đổi tên cho khớp mẫu nếu cần đọc.",
+    "en": "This sheet is not in the template, so it was not read. Rename it to match the template if it must be read.",
+    "zh": "模板中没有此工作表，故未读取。如需读取，请改名以匹配模板。",
+    "ja": "このシートはテンプレートにないため読み取りませんでした。読み取る場合はテンプレートに合わせて名前を変更してください。"
+  },
+  {
+    "key": "boqWorkbook.warning.sheetSkipped",
+    "category": "procurement",
+    "vi": "Không nhận ra cột BOQ trong sheet này nên không được đọc. Chọn cột thủ công nếu cần đọc.",
+    "en": "No BOQ columns were recognised in this sheet, so it was not read. Choose the columns by hand if it must be read.",
+    "zh": "此工作表中未识别到BOQ列，故未读取。如需读取，请手动选择列。",
+    "ja": "このシートでBOQの列を認識できなかったため読み取りませんでした。読み取る場合は列を手動で選択してください。"
+  },
+  {
+    "key": "boqWorkbook.warning.totalRowMissing",
+    "category": "procurement",
+    "vi": "Không thấy dòng tổng cộng của sheet. Tổng do hệ thống tính từ các hạng mục đã đọc.",
+    "en": "The sheet's total row was not found. The system added up the items it read.",
+    "zh": "未找到工作表的合计行。合计由系统按已读取的项目累加。",
+    "ja": "シートの合計行が見つかりません。読み取った項目からシステムが合計を計算しました。"
+  },
+  {
+    "key": "boqWorkbook.warning.totalMismatch",
+    "category": "procurement",
+    "vi": "Tổng cộng trong file khác tổng các hạng mục đã đọc. Kiểm tra công thức tổng.",
+    "en": "The total in the file differs from the sum of the items read. Check the total formula.",
+    "zh": "文件中的合计与已读取项目之和不同。请检查合计公式。",
+    "ja": "ファイルの合計が読み取った項目の合計と異なります。合計の数式を確認してください。"
+  },
+  {
+    "key": "boqWorkbook.warning.amountMismatch",
+    "category": "procurement",
+    "vi": "Thành tiền khác Khối lượng × Đơn giá. Hệ thống giữ thành tiền trong file. Nếu sheet có nhiều cột đơn giá, hãy kiểm tra cột đơn giá đã chọn.",
+    "en": "The amount differs from quantity × unit price. The system keeps the amount in the file. If the sheet has several price columns, check the price column.",
+    "zh": "金额与数量×单价不同。系统保留文件中的金额。若有多个单价列，请核对所选单价列。",
+    "ja": "金額が数量×単価と異なります。ファイルの金額をそのまま保持します。単価列が複数ある場合は選んだ単価列を確認してください。"
+  },
+  {
+    "key": "boqWorkbook.warning.amountRequired",
+    "category": "procurement",
+    "vi": "Hạng mục có đơn giá nhưng chưa có Thành tiền. Hệ thống tính bằng Khối lượng × Đơn giá.",
+    "en": "The item has a unit price but no amount. The system used quantity × unit price.",
+    "zh": "该项目有单价但无金额。系统按数量×单价计算。",
+    "ja": "項目に単価はありますが金額がありません。数量×単価で計算しました。"
+  },
+  {
+    "key": "boqWorkbook.error.warningsNotAccepted",
+    "category": "procurement",
+    "vi": "File có điểm cần xem lại. Bấm Kiểm tra file, đọc cảnh báo và xác nhận trước khi tạo phiên bản.",
+    "en": "The file has points to review. Check the file, read the warnings and confirm before creating the version.",
+    "zh": "文件有需复核之处。请先检查文件、阅读警告并确认，再创建版本。",
+    "ja": "ファイルに確認事項があります。ファイルを検査し、警告を読んで確認してから作成してください。"
+  },
+  {
+    "key": "boqWorkbook.error.mapping",
+    "category": "procurement",
+    "vi": "Cách chọn cột không hợp lệ. Mỗi sheet cần cột tên và cột khối lượng khác nhau, đúng ký hiệu cột (A, B, AA).",
+    "en": "The column choice is not valid. Each sheet needs a different name column and quantity column, with real column letters (A, B, AA).",
+    "zh": "列选择无效。每个工作表须选择不同的名称列和数量列，并使用真实列号（A、B、AA）。",
+    "ja": "列の選択が正しくありません。各シートで名称列と数量列を別々に、実在する列記号（A、B、AA）で選んでください。"
   }
 ]

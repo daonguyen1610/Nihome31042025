@@ -18,7 +18,7 @@ Nhà cung cấp và thầu phụ, BOQ dự án (dự thầu, hợp đồng), gi�
 |---|---|---|
 | Nhà cung cấp và thầu phụ, đánh giá, hồ sơ năng lực | Implemented | Cần kết nối mạng |
 | Báo giá đầu vào: BOQ Excel và báo giá nhà cung cấp | Implemented | |
-| BOQ dự án: upload, kiểm tra, phiên bản, duyệt | Implemented | Chỉ các mẫu cố định |
+| BOQ dự án: upload, kiểm tra, phiên bản, duyệt | Implemented | Sáu mẫu cố định, đọc linh động khi mẫu bị sửa, và loại Mẫu BOQ khác (FR-004, FR-004a, FR-004b) |
 | BOQ dự thầu chuyển thành BOQ hợp đồng, upload BOQ hợp đồng | Implemented | Một lần mỗi dự án |
 | Thư viện mẫu BOQ chỉ đọc | Implemented | |
 | RFQ, cổng báo giá nhà cung cấp, so sánh, trao thầu | Implemented | Trao thầu dưới 3 báo giá cần lý do, giải trình và tài liệu |
@@ -26,7 +26,7 @@ Nhà cung cấp và thầu phụ, BOQ dự án (dự thầu, hợp đồng), gi�
 | Kho: phiếu nhập, xuất, ghi sổ, đảo | Implemented | |
 | Cảnh báo vật tư: xuất vượt BOQ, thiếu vật tư | Implemented | |
 | Nhận IFC và xác nhận | Implemented | |
-| Trình nhập BOQ nhiều sheet tổng quát (tự nhận sheet, ghép cột, đối chiếu tổng) | Target | |
+| Trình nhập BOQ nhiều sheet tổng quát (tự nhận sheet, ghép cột, đối chiếu tổng) | Partial | Đã giao qua loại Mẫu BOQ khác (FR-004b): tự nhận sheet và cột theo tiêu đề, người upload sửa cột, đối chiếu tổng thành cảnh báo. Chưa có: lưu cách ghép cột thành mẫu dùng lại, tổng cộng từ sheet con |
 | BOQ kế hoạch (CM), BOQ thực tế (BCH), so sánh ba bản | Target | Quyết định họp 31/10/2026 |
 | Ngưỡng BOQ 85/95/trên 100% trên yêu cầu vật tư | Partial | Chặn vượt hạn mức đã giao; mức Vàng, Cam hiện ở yêu cầu BCH, chưa ở MR của Cung ứng |
 | Duyệt hợp đồng mua vào theo hạn mức (N-06) | Target | |
@@ -52,6 +52,8 @@ BOQ hợp đồng khác BOQ dự thầu thì Cung ứng hoặc QS upload phiên 
 ```mermaid
 flowchart TD
   A["Cung ứng upload BOQ dự thầu hoặc nhập báo giá nhà cung cấp"] --> B["Kiểm tra file: chưa lưu gì, báo lỗi theo sheet và ô"]
+  B -->|"Có cảnh báo"| B2["Người upload đọc cảnh báo và xác nhận"]
+  B2 --> C
   B --> C["Xác nhận: phiên bản Nháp R1, R2"]
   C --> D{"Đủ đơn giá?"}
   D -->|"Thiếu: server từ chối, bản vẫn Nháp"| C2["Bổ sung đơn giá trong bản Nháp"]
@@ -138,7 +140,9 @@ Cung ứng upload BOQ dự thầu hoặc nhập báo giá nhà cung cấp trong 
 
 **Acceptance Scenarios**:
 
-1. **Given** file Excel, **When** Kiểm tra file, **Then** hệ thống chưa lưu gì. Kết quả hiện từng sheet (hạng mục, dòng bỏ qua, thiếu đơn giá hoặc đơn vị, tổng) hoặc lỗi theo sheet, ô và cách sửa.
+1. **Given** file Excel, **When** Kiểm tra file, **Then** hệ thống chưa lưu gì. Kết quả hiện từng sheet (hạng mục, dòng bỏ qua, thiếu đơn giá hoặc đơn vị, tổng), cảnh báo cần xác nhận, hoặc lỗi theo sheet, ô và cách sửa.
+   - **Given** mẫu bị xóa hoặc chèn cột, thiếu sheet, thêm sheet, hoặc xóa dòng tổng, **Then** hệ thống đọc theo tiêu đề thật của sheet và cảnh báo từng điểm khác mẫu thay vì từ chối file (FR-004a).
+   - **Given** file không theo mẫu nào và người upload chọn Mẫu BOQ khác, **Then** hệ thống đoán sheet và cột theo tiêu đề, người upload bỏ chọn sheet hoặc sửa cột, rồi kiểm tra file (FR-004b).
 2. **Given** kiểm tra đạt, **When** Xác nhận, **Then** tạo phiên bản Nháp R1, R2 và giữ bản cũ làm lịch sử. Tải file BOQ trả đúng file đã upload.
 3. **Given** bản còn thiếu đơn giá, **When** Gửi duyệt, **Then** server từ chối. Bản đó ở Nháp.
 4. **Given** người upload hoặc người gửi, **When** tự Duyệt, **Then** server từ chối. Duyệt hoặc Từ chối cần lý do với từ chối.
@@ -261,7 +265,9 @@ Cung ứng quản lý hồ sơ nhà cung cấp. Người nhận Cung ứng xác 
 - **FR-001** (Implemented): Hệ thống MUST phân biệt năm loại BOQ: BOQ sơ bộ, BOQ dự thầu, khối lượng từ hồ sơ thiết kế, BOQ hợp đồng, BOQ cuối. Chỉ BOQ hợp đồng đã duyệt hiện hành MUST ràng buộc MR, RFQ và kho.
 - **FR-002** (Implemented): Mỗi dự án MUST có một BOQ gốc. Khi trúng thầu, BOQ dự thầu MUST chuyển thành BOQ hợp đồng không tạo file mới, một lần mỗi dự án.
 - **FR-003** (Implemented): Upload BOQ MUST kiểm tra trước khi lưu và MUST NOT ghi gì khi chỉ kiểm tra. Mỗi lần upload MUST tạo phiên bản mới và giữ bản cũ.
-- **FR-004** (Implemented): Hệ thống MUST chỉ đọc các mẫu BOQ cố định: nhà xưởng GNF, xây dựng và ME và PCCC, trọn gói thiết kế xin phép thi công, CSA 3 Bill, PCCC căn hộ dịch vụ, thiết kế và xin phép. Đơn giá lưu MUST là tổng các cột đơn giá thành phần.
+- **FR-004** (Implemented): Hệ thống MUST đọc sáu mẫu BOQ có sẵn: nhà xưởng GNF, xây dựng và ME và PCCC, trọn gói thiết kế xin phép thi công, CSA 3 Bill, PCCC căn hộ dịch vụ, thiết kế và xin phép. Khi tiêu đề khớp mẫu, đơn giá lưu MUST là tổng các cột đơn giá thành phần và lệch thành tiền hoặc tổng MUST là lỗi.
+- **FR-004a** (Implemented): Khi sheet của mẫu không khớp tiêu đề và mẫu đó không có quy tắc dòng riêng (chỉ PCCC-CAN-HO sheet ptct và THIET-KE-XIN-PHEP sheet Bao gia; bốn mẫu còn lại có dòng đo bóc, hạng mục không STT hoặc nhiều cột đơn giá nên vẫn lỗi `headerMismatch` và hướng người upload sang Mẫu BOQ khác), hệ thống MUST tìm cột theo tiêu đề thật (không phân biệt hoa thường, dấu, Việt hoặc Anh) và coi thiếu sheet, sheet lạ, thiếu dòng tổng, lệch tiêu đề, lệch thành tiền hoặc tổng là cảnh báo. Chỉ hai cột bắt buộc: tên hạng mục và khối lượng; STT, đơn vị, đơn giá, thành tiền tùy chọn. Server MUST từ chối import khi có cảnh báo mà người upload chưa xác nhận (`boqWorkbook.error.warningsNotAccepted`). Số âm, vượt giới hạn, ô số chứa chữ, công thức lỗi, quá độ dài và file không có dòng hạng mục MUST vẫn là lỗi. Không đọc được tiêu đề nào của sheet MUST là lỗi `headerMismatch`. Khi chỉ đọc theo tiêu đề, chỉ cột đơn giá đầu tiên được nhận; tiêu đề đơn giá gộp trên nhiều cột báo cảnh báo `splitPrice`, và lệch thành tiền vẫn là cảnh báo, giữ thành tiền của file. Sheet quá 20.000 dòng là lỗi `tooManyRows`.
+- **FR-004b** (Implemented): Người có quyền upload BOQ MUST chọn được loại Mẫu BOQ khác khi file không theo mẫu nào, ở BOQ dự án và ở nhóm giá đầu vào. Hệ thống MUST đoán sheet, dòng tiêu đề và cột từ tiêu đề; người upload MUST sửa được sheet cần đọc, dòng tiêu đề cuối và các cột; server MUST kiểm lại (sheet có thật, ký hiệu cột hợp lệ, không trùng cột, có cột tên và cột khối lượng, mã `boqWorkbook.error.mapping`). Một dòng là hạng mục khi cột khối lượng có số, tên không phải số trần, và dòng có đơn vị hoặc đơn giá khi sheet có các cột đó; dòng khác là tiêu đề nhóm hoặc dòng con và không đọc số. Khối lượng ghi dạng chữ ("1.250") là lỗi `number`, không bị bỏ lặng lẽ. Sheet ẩn không được chọn sẵn khi tự nhận. Dò tiêu đề quét tối đa 60 dòng đầu và 60 cột đầu. Cách chọn cột đi vào mã băm xác nhận (`sourceHash`) để file đã kiểm tra không đổi cách đọc khi xác nhận; cách chọn không lưu thành mẫu dùng lại. Phiên bản lưu `TemplateCode = OTHER`.
 - **FR-005** (Implemented): Người duyệt BOQ và giá đầu vào MUST khác người lập và người gửi. BOQ dự thầu đã duyệt MUST hiển thị Đã duyệt (dự thầu) và MUST NOT là hạn mức.
 - **FR-006** (Implemented): Báo giá nhà cung cấp MUST giữ tiền tệ, tỷ giá nhập tay sang VND, cước, chiết khấu, VAT, lịch sử sửa và có trạng thái Nháp, Chờ duyệt, Đã duyệt, Từ chối.
 - **FR-007** (Implemented): RFQ MUST chỉ lấy dòng từ BOQ dự án đã duyệt; RFQ gắn gói thầu được lấy thêm bản BOQ dự thầu đã duyệt mới nhất để báo giá, nhưng MUST NOT trao thầu cho tới khi BOQ đó thành BOQ hợp đồng đã duyệt. RFQ MUST chỉ mời nhà cung cấp đang hoạt động, và cổng báo giá nhà cung cấp MUST dùng đường dẫn có hạn.

@@ -25,24 +25,34 @@ public sealed class WorkPackageBoqWorkbooksController(
     ILogger<WorkPackageBoqWorkbooksController> logger,
     IApprovalDelegationService delegations) : ControllerBase
 {
+    [HttpPost("layout"), Consumes("multipart/form-data")]
+    [RequestSizeLimit(ProjectBoqWorkbookParser.MaxFileBytes + 1024 * 1024)]
+    [RequirePermission("work.packages", "progress")]
+    public Task<IActionResult> Layout(int id, IFormFile? file, CancellationToken ct) =>
+        Run("layout", id, async userId =>
+        {
+            var projectId = await packages.RequireBoqUploadProjectAsync(id, userId, ct);
+            return Ok(await workbooks.LayoutAsync(projectId, file, ct));
+        });
+
     [HttpPost("preview"), Consumes("multipart/form-data")]
     [RequestSizeLimit(ProjectBoqWorkbookParser.MaxFileBytes + 1024 * 1024)]
     [RequirePermission("work.packages", "progress")]
-    public Task<IActionResult> Preview(int id, [FromForm] string? templateCode, IFormFile? file, CancellationToken ct) =>
+    public Task<IActionResult> Preview(int id, [FromForm] string? templateCode, IFormFile? file, [FromForm] string? mapping, CancellationToken ct) =>
         Run("preview", id, async userId =>
         {
             var projectId = await packages.RequireBoqUploadProjectAsync(id, userId, ct);
-            return Ok(await workbooks.PreviewAsync(projectId, templateCode, file, ct));
+            return Ok(await workbooks.PreviewAsync(projectId, templateCode, file, mapping, ct));
         });
 
     [HttpPost, Consumes("multipart/form-data")]
     [RequestSizeLimit(ProjectBoqWorkbookParser.MaxFileBytes + 1024 * 1024)]
     [RequirePermission("work.packages", "progress")]
     public Task<IActionResult> Import(int id, [FromForm] string? templateCode, IFormFile? file, [FromForm] string? sourceHash,
-        CancellationToken ct) => Run("import", id, async userId =>
+        [FromForm] string? mapping, [FromForm] bool acceptWarnings, CancellationToken ct) => Run("import", id, async userId =>
         {
             var projectId = await packages.RequireBoqUploadProjectAsync(id, userId, ct);
-            var revision = await workbooks.ImportAsync(projectId, templateCode, file, sourceHash, null, userId, ct, id);
+            var revision = await workbooks.ImportAsync(projectId, templateCode, file, sourceHash, null, userId, ct, id, mapping, acceptWarnings);
             var result = await packages.RecordBoqUploadAsync(id, revision.Id, userId, ct);
             audit.Log(new AuditEvent
             {
