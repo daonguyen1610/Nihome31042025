@@ -402,18 +402,18 @@
   {
     "key": "boqWorkbook.error.noRows",
     "category": "procurement",
-    "vi": "File chưa có hạng mục nào được nhập khối lượng. Nhập khối lượng vào cột KL rồi upload lại. Nếu file không theo mẫu đã chọn, chọn Mẫu BOQ khác.",
-    "en": "No item has a quantity yet. Enter quantities in the quantity column and upload again. If the file does not follow the chosen form, choose Other BOQ layout.",
-    "zh": "尚无分项填写工程量。请在工程量列填写后重新上传。如果文件不符合所选模板，请选择“其他BOQ格式”。",
-    "ja": "数量が入力された項目がありません。数量列に入力して再アップロードしてください。ファイルが選択した様式と異なる場合は「その他のBOQ書式」を選択してください。"
+    "vi": "File chưa có hạng mục nào được nhập khối lượng. Nhập khối lượng vào cột KL rồi upload lại.",
+    "en": "No item has a quantity yet. Enter quantities in the quantity column and upload again.",
+    "zh": "尚无分项填写工程量。请在工程量列填写后重新上传。",
+    "ja": "数量が入力された項目がありません。数量列に入力して再アップロードしてください。"
   },
   {
     "key": "boqWorkbook.error.headerMismatch",
     "category": "procurement",
-    "vi": "Tiêu đề cột khác mẫu đã chọn. Kiểm tra đã chọn đúng mẫu và không sửa dòng tiêu đề. Nếu file của khách khác mẫu, chọn Mẫu BOQ khác.",
-    "en": "The column heading differs from the selected form. Check the form choice and keep the heading rows. If the customer's file differs from the form, choose Other BOQ layout.",
-    "zh": "列标题与所选模板不同。请确认模板选择正确且未修改标题行。如果客户文件与模板不同，请选择“其他BOQ格式”。",
-    "ja": "列見出しが選択した様式と異なります。様式の選択を確認し、見出し行を変更しないでください。お客様のファイルが様式と異なる場合は「その他のBOQ書式」を選択してください。"
+    "vi": "Tiêu đề cột khác mẫu đã chọn. Kiểm tra đã chọn đúng mẫu và không sửa dòng tiêu đề.",
+    "en": "The column heading differs from the selected form. Check the form choice and keep the heading rows.",
+    "zh": "列标题与所选模板不同。请确认模板选择正确且未修改标题行。",
+    "ja": "列見出しが選択した様式と異なります。様式の選択を確認し、見出し行を変更しないでください。"
   },
   {
     "key": "boqWorkbook.error.totalMismatch",
@@ -926,6 +926,14 @@
     "en": "The description is longer than the limit, so only its first line is kept as the item name. The other lines are not saved.",
     "zh": "说明超过长度限制，因此只保留第一行作为分项名称。其余各行不会保存。",
     "ja": "説明が上限を超えているため、最初の行のみを項目名として保存します。残りの行は保存されません。"
+  },
+  {
+    "key": "boqWorkbook.suggestOther",
+    "category": "procurement",
+    "vi": "Nếu file của khách không theo mẫu đã chọn, chọn Mẫu BOQ khác ở ô Mẫu BOQ rồi kiểm tra lại.",
+    "en": "If the customer's file does not follow the chosen form, choose Other BOQ layout in the BOQ form field and check again.",
+    "zh": "如果客户文件与所选模板不同，请在“BOQ模板”中选择“其他BOQ格式”后重新检查。",
+    "ja": "お客様のファイルが選択した様式と異なる場合は、BOQ様式で「その他のBOQ書式」を選択して再度確認してください。"
   },
   {
     "key": "boqWorkbook.warning.headerMismatch",

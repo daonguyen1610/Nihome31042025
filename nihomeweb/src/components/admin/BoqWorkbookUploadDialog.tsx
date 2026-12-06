@@ -30,6 +30,11 @@ import {
   type ContractResponse,
 } from "@/services/adminApi";
 
+// A file that does not match the chosen form is read through "other BOQ layout" instead.
+const suggestsOther = (issue: { messageKey: string }) =>
+  issue.messageKey === "boqWorkbook.error.headerMismatch" ||
+  issue.messageKey === "boqWorkbook.error.noRows";
+
 function ProblemView({ problem }: { problem: BoqWorkbookProblem }) {
   const { t } = useI18n();
   if ("message" in problem)
@@ -318,6 +323,11 @@ export function BoqWorkbookUploadDialog({
             />
           )}
           {problem && <ProblemView problem={problem} />}
+          {!isOther && problem && "issues" in problem && problem.issues.some(suggestsOther) && (
+            <p className="text-xs text-muted-foreground" data-testid="boq-workbook-suggest-other">
+              {t("boqWorkbook.suggestOther")}
+            </p>
+          )}
           {preview && (
             <section className="space-y-3 rounded-lg border p-3" data-testid="boq-workbook-preview">
               <h3 className="text-sm font-semibold">{t("boqWorkbook.previewTitle")}</h3>
