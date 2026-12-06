@@ -1,3 +1,5 @@
+using Microsoft.AspNetCore.Http;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
 using NihomeBackend.Data;
@@ -27,8 +29,19 @@ public class ContractReviewServiceTests : IDisposable
                 It.IsAny<IReadOnlyCollection<string>>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync((IReadOnlyCollection<int> ids, IReadOnlyCollection<string> _, CancellationToken _) =>
                 ids.Where(_canViewContracts.Contains).ToHashSet());
+        var http = new DefaultHttpContext();
+        http.Request.Scheme = "https";
+        http.Request.Host = new HostString("nihome.test");
+        _db.ApprovalEmailTemplates.AddRange(ApprovalEmailCatalog.All.Select(d => new ApprovalEmailTemplate
+        {
+            Code = d.Code,
+            SubjectVi = d.DefaultSubject,
+            BodyVi = d.DefaultBody,
+        }));
         _sut = new ContractReviewService(_db, permissions.Object, _contracts, _notifications.Object,
-            NullLogger<ContractReviewService>.Instance);
+            new ApprovalEmailService(_db, Mock.Of<IEmailService>(), _notifications.Object,
+                NullLogger<ApprovalEmailService>.Instance),
+            Mock.Of<IHttpContextAccessor>(a => a.HttpContext == http), NullLogger<ContractReviewService>.Instance);
 
         var sales = new Role { Code = "SALE", Name = "Sales" };
         var legal = new Role { Code = "LEGAL_OFFICER", Name = "Legal Officer" };
@@ -111,6 +124,71 @@ public class ContractReviewServiceTests : IDisposable
         Assert.All(approved.ReviewSteps, s => Assert.Equal("Approved", s.State));
         _notifications.Verify(n => n.NotifyFromTemplateAsync(_author, "contract.review-approved",
             It.IsAny<IDictionary<string, string>>(), "Contract", _contractId, It.IsAny<string>(), "vi"));
+    }
+
+    [Fact]
+    public async Task Submit_QueuesTheRequestEmail_ForTheFirstReviewerWithTheSubmitterInCc()
+    {
+        await Submit(_tagged);
+
+        var mail = Assert.Single(_db.ApprovalEmails);
+        Assert.Equal((_tagged, "contract.review-requested", ApprovalEmail.Pending), (mail.ToUserId, mail.TemplateCode, mail.Status));
+        Assert.Contains("https://nihome.test/admin/contracts/" + _contractId, mail.Body);
+        Assert.Contains("nguyensoan@nicon.vn", mail.CcEmailsJson);
+    }
+
+    [Fact]
+    public async Task Submit_BlocksAReviewerWithoutEmail_AndQueuesNothing()
+    {
+        _db.Users.Single(u => u.Id == _tagged).Email = "";
+        _db.SaveChanges();
+
+        var error = await Assert.ThrowsAsync<ApprovalEmailMissingException>(() => Submit(_tagged));
+
+        Assert.Equal("APPROVAL_EMAIL_MISSING", error.Code);
+        Assert.Equal(_tagged, Assert.Single(error.People).UserId);
+        Assert.Equal(ContractStatus.Draft, _db.Contracts.Single().Status);
+        Assert.Empty(_db.ApprovalEmails);
+    }
+
+    [Fact]
+    public async Task Approve_BlocksWhenTheNextApproverHasNoEmail_AndKeepsTheStep()
+    {
+        await Submit(_tagged);
+        _db.Users.Single(u => u.Id == _legal).Email = "";
+        _db.SaveChanges();
+
+        await Assert.ThrowsAsync<ApprovalEmailMissingException>(() => Approve(_tagged));
+
+        Assert.Equal(0, _db.Contracts.Single().ReviewStepIndex);
+        Assert.Single(_db.ApprovalEmails);
+    }
+
+    [Fact]
+    public async Task Approve_QueuesTheNextRequest_ThenTheResultForTheSubmitter()
+    {
+        await Submit(_tagged);
+        await Approve(_tagged);
+        await Approve(_legal);
+
+        var mails = _db.ApprovalEmails.OrderBy(m => m.Id).ToList();
+        Assert.Equal([(_tagged, "contract.review-requested"), (_legal, "contract.review-requested"), (_author, "contract.review-approved")],
+            mails.Select(m => (m.ToUserId, m.TemplateCode)));
+        Assert.Contains("lephapche@nicon.vn", mails[2].CcEmailsJson);
+    }
+
+    [Fact]
+    public async Task Reject_QueuesTheResultWithTheReasonHtmlEncoded()
+    {
+        await Submit();
+        await _sut.RejectAsync(_contractId, new ContractReviewDecisionRequest { Note = "<b>x</b>" }, _legal,
+            CancellationToken.None);
+
+        var mail = _db.ApprovalEmails.Single(m => m.TemplateCode == "contract.review-rejected");
+        Assert.Equal(_author, mail.ToUserId);
+        Assert.Contains("&lt;b&gt;x&lt;/b&gt;", mail.Body);
+        Assert.DoesNotContain("<b>x</b>", mail.Body);
+        Assert.DoesNotContain("<b>x</b>", mail.Subject);
     }
 
     [Fact]

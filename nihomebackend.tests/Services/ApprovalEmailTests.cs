@@ -1,0 +1,199 @@
+using Microsoft.Extensions.Logging.Abstractions;
+using Moq;
+using NihomeBackend.Data;
+using NihomeBackend.Models;
+using NihomeBackend.Models.Rbac;
+using NihomeBackend.Services;
+using nihomebackend.tests.Helpers;
+
+namespace nihomebackend.tests.Services;
+
+public class ApprovalEmailRecipientsTests
+{
+    private static ApprovalEmailPerson P(int id, string? email = "x@nicon.vn", bool active = true) =>
+        new(id, $"User {id}", email, active);
+
+    [Fact]
+    public void Request_GoesToTheApproverAndEachDelegate_AndOnlyTheApproverCopiesTheSubmitter()
+    {
+        var rows = ApprovalEmailRecipients.ForRequest(P(1), P(9), [(5, P(2))], new HashSet<int> { 9 });
+
+        Assert.Equal([1, 2], rows.Select(r => r.To.Id));
+        Assert.Equal([9], rows[0].Cc.Select(p => p.Id));
+        Assert.Empty(rows[1].Cc);
+        Assert.Equal(5, rows[1].DelegationId);
+    }
+
+    [Fact]
+    public void Request_SkipsADelegateWhoAuthoredTheRecordOrIsInactive()
+    {
+        var rows = ApprovalEmailRecipients.ForRequest(P(1), P(9), [(5, P(9)), (6, P(3)), (7, P(4, active: false))],
+            new HashSet<int> { 9, 3 });
+
+        Assert.Equal([1], rows.Select(r => r.To.Id));
+    }
+
+    [Fact]
+    public void Request_ListsASubmitterWithoutEmailAsSkippedCc()
+    {
+        var row = Assert.Single(ApprovalEmailRecipients.ForRequest(P(1), P(9, ""), [], new HashSet<int>()));
+
+        Assert.Empty(row.Cc);
+        Assert.Equal([9], row.SkippedCc.Select(p => p.Id));
+    }
+
+    [Fact]
+    public void Result_CopiesBothTheApproverAndTheDelegateWhoPressedTheButton()
+    {
+        var row = ApprovalEmailRecipients.ForResult(P(9), [P(1), P(2), P(2), P(9)]);
+
+        Assert.Equal(9, row.To.Id);
+        Assert.Equal([1, 2], row.Cc.Select(p => p.Id));
+    }
+}
+
+public class ApprovalEmailTemplatesTests
+{
+    private static readonly ApprovalEmailDefinition Rejected = ApprovalEmailCatalog.Find("contract.review-rejected")!;
+    private static readonly ApprovalEmailDefinition Requested = ApprovalEmailCatalog.Find("contract.review-requested")!;
+
+    [Fact]
+    public void Defaults_PassTheirOwnValidation()
+    {
+        foreach (var definition in ApprovalEmailCatalog.All)
+        {
+            ApprovalEmailTemplates.Validate(definition, definition.DefaultSubject, body: false);
+            ApprovalEmailTemplates.Validate(definition, definition.DefaultBody, body: true);
+        }
+    }
+
+    [Theory]
+    [InlineData("NICON {{unknown}}")]
+    [InlineData("Line one\nline two")]
+    [InlineData("Lý do {{reason}}")]
+    public void Subject_RejectsUnknownTokensLineBreaksAndTheReason(string subject) =>
+        Assert.Throws<ArgumentException>(() => ApprovalEmailTemplates.Validate(Rejected, subject, body: false));
+
+    [Theory]
+    [InlineData("<p>No link {{contractNumber}}</p>")]
+    [InlineData("<p><a href=\"{{link}}\">Open</a><script>x()</script></p>")]
+    [InlineData("<p><a href=\"{{link}}\">Open</a> {{reason}}</p>")]
+    public void Body_NeedsTheLink_SafeHtml_AndOnlyTheCodesOwnTokens(string body) =>
+        Assert.Throws<ArgumentException>(() => ApprovalEmailTemplates.Validate(Requested, body, body: true));
+
+    [Fact]
+    public void Render_EncodesBodyValues_KeepsSubjectPlain_AndCutsLongValues()
+    {
+        var values = new Dictionary<string, string> { ["reason"] = "<b>" + new string('a', 600) + "</b>" };
+
+        var message = ApprovalEmailTemplates.Render(new("Lý do {{reason}}\n", "<p>{{reason}}</p>"), values);
+
+        Assert.StartsWith("Lý do <b>", message.Subject);
+        Assert.StartsWith("<p>&lt;b&gt;", message.Body);
+        Assert.Equal(ApprovalEmailTemplates.MaxValueLength, message.Subject.Length - "Lý do ".Length - 1);
+    }
+}
+
+public class ApprovalEmailDeliveryTests : IDisposable
+{
+    private readonly AppDbContext _db = DbContextFactory.Create();
+    private readonly Mock<IEmailService> _mail = new();
+    private readonly ApprovalEmailService _sut;
+    private int _user;
+
+    public ApprovalEmailDeliveryTests()
+    {
+        _sut = new ApprovalEmailService(_db, _mail.Object, Mock.Of<INotificationService>(),
+            NullLogger<ApprovalEmailService>.Instance);
+        var role = new Role { Code = "SALE", Name = "Sales" };
+        var user = new ApplicationUser { FullName = "An", Email = "an@nicon.vn", PhoneNumber = "0900000001", PasswordHash = "x", RoleEntity = role };
+        _db.AddRange(role, user);
+        _db.SaveChanges();
+        _user = user.Id;
+    }
+
+    public void Dispose() => _db.Dispose();
+
+    private ApprovalEmail Queue(string? email = "an@nicon.vn", DateTime? attempted = null, string status = ApprovalEmail.Pending)
+    {
+        var row = new ApprovalEmail
+        {
+            TemplateCode = "contract.review-requested",
+            RefEntityType = "Contract",
+            RefEntityId = 1,
+            ToUserId = _user,
+            ToEmail = email ?? "",
+            Subject = "s",
+            Body = "b",
+            Status = status,
+            AttemptedAt = attempted,
+            NextAttemptAt = DateTime.UtcNow.AddSeconds(-1),
+        };
+        _db.ApprovalEmails.Add(row);
+        _db.SaveChanges();
+        return row;
+    }
+
+    [Fact]
+    public async Task Due_Message_IsSentOnce()
+    {
+        var row = Queue();
+
+        await _sut.SendDueAsync(CancellationToken.None);
+        await _sut.SendDueAsync(CancellationToken.None);
+
+        Assert.Equal(ApprovalEmail.Sent, row.Status);
+        _mail.Verify(m => m.SendEmailWithCcAsync("an@nicon.vn", It.IsAny<IReadOnlyCollection<string>>(), "s", "b", It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task Failure_RetriesWithBackoff_ThenNeedsAction_AndResendWorksOnce()
+    {
+        _mail.Setup(m => m.SendEmailWithCcAsync(It.IsAny<string>(), It.IsAny<IReadOnlyCollection<string>>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new InvalidOperationException("smtp down"));
+        var row = Queue();
+
+        for (var attempt = 1; attempt < ApprovalEmailService.MaxAttempts; attempt++)
+        {
+            await _sut.SendDueAsync(CancellationToken.None);
+            Assert.Equal((ApprovalEmail.Pending, attempt), (row.Status, row.AttemptCount));
+            Assert.True(row.NextAttemptAt > DateTime.UtcNow.AddSeconds(30));
+            row.NextAttemptAt = DateTime.UtcNow.AddSeconds(-1);
+            _db.SaveChanges();
+        }
+        await _sut.SendDueAsync(CancellationToken.None);
+
+        Assert.Equal((ApprovalEmail.NeedsAction, ApprovalEmailService.ErrFailed), (row.Status, row.LastErrorCode));
+        await _sut.ResendAsync(row.Id, CancellationToken.None);
+        Assert.Equal((ApprovalEmail.Pending, 0), (row.Status, row.AttemptCount));
+        var again = await Assert.ThrowsAsync<ApprovalEmailException>(() => _sut.ResendAsync(row.Id, CancellationToken.None));
+        Assert.Equal("APPROVAL_EMAIL_NOT_RESENDABLE", again.Code);
+    }
+
+    [Fact]
+    public async Task ChangedAddress_InvalidAddress_AndStuckSending_AreNotSent()
+    {
+        var changed = Queue("old@nicon.vn");
+        var invalid = Queue("not-an-address");
+        var stuck = Queue(attempted: DateTime.UtcNow.AddMinutes(-11), status: ApprovalEmail.Sending);
+
+        await _sut.SendDueAsync(CancellationToken.None);
+
+        Assert.Equal((ApprovalEmail.NeedsAction, ApprovalEmailService.ErrChanged), (changed.Status, changed.LastErrorCode));
+        Assert.Equal((ApprovalEmail.NeedsAction, ApprovalEmailService.ErrInvalid), (invalid.Status, invalid.LastErrorCode));
+        Assert.Equal((ApprovalEmail.NeedsAction, ApprovalEmailService.ErrUnknown), (stuck.Status, stuck.LastErrorCode));
+        _mail.Verify(m => m.SendEmailWithCcAsync(It.IsAny<string>(), It.IsAny<IReadOnlyCollection<string>>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task RevokedDelegation_StopsTheDelegateRow()
+    {
+        var row = Queue();
+        row.DelegationId = 77;
+        _db.SaveChanges();
+
+        await _sut.SendDueAsync(CancellationToken.None);
+
+        Assert.Equal((ApprovalEmail.NeedsAction, ApprovalEmailService.ErrChanged), (row.Status, row.LastErrorCode));
+    }
+}

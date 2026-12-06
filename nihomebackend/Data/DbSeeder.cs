@@ -227,6 +227,7 @@ public static class DbSeeder
         MasterDataSeeder.Seed(db);
         WorkflowConfigSeeder.Seed(db);
         NotificationTemplateSeeder.Seed(db);
+        SeedApprovalEmailTemplates(db);
         SeedBusinessRoleUsers(db, _businessRoleUsers);
         KpiCatalogSeeder.Seed(db);
         QaQcTemplateSeeder.Seed(db);
@@ -251,6 +252,20 @@ public static class DbSeeder
         ("0911111111", "Lê Thảo Vy", "ops.admin@nihome.vn", UserRole.ADMIN),
         ("0922222222", "Nguyễn Quốc Bảo", "leasing.admin@nihome.vn", UserRole.ADMIN),
     ];
+
+    /// <summary>Inserts the default email of each approval event once; ADMIN edits are never overwritten.</summary>
+    private static void SeedApprovalEmailTemplates(AppDbContext db)
+    {
+        var existing = db.ApprovalEmailTemplates.Select(t => t.Code).ToHashSet();
+        foreach (var definition in ApprovalEmailCatalog.All.Where(d => !existing.Contains(d.Code)))
+            db.ApprovalEmailTemplates.Add(new ApprovalEmailTemplate
+            {
+                Code = definition.Code,
+                SubjectVi = definition.DefaultSubject,
+                BodyVi = definition.DefaultBody,
+            });
+        db.SaveChanges();
+    }
 
     private static void SeedCanonicalAdminUsers(AppDbContext db)
     {

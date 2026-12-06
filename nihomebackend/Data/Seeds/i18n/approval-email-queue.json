@@ -1,0 +1,330 @@
+[
+  {
+    "key": "emailTemplate.group.approvals",
+    "category": "emailTemplates",
+    "vi": "Duyệt và xem xét",
+    "en": "Approvals and reviews",
+    "zh": "审批与审核",
+    "ja": "承認とレビュー"
+  },
+  {
+    "key": "approvalQueue.tab",
+    "category": "emailTemplates",
+    "vi": "Email luồng duyệt",
+    "en": "Approval flow emails",
+    "zh": "审批流程邮件",
+    "ja": "承認フローのメール"
+  },
+  {
+    "key": "emailTemplate.when.approvalQueue",
+    "category": "emailTemplates",
+    "vi": "Gửi khi một bước duyệt chuyển tới người xử lý hoặc có kết quả. Hiện gồm Xem xét hợp đồng.",
+    "en": "Sent when an approval step reaches the person who must act, or when a result is known. Today it covers contract review.",
+    "zh": "审批步骤转到处理人或有结果时发送。目前包括合同审核。",
+    "ja": "承認ステップが担当者に回ったとき、または結果が出たときに送信します。現在は契約レビューが対象です。"
+  },
+  {
+    "key": "approvalQueue.pick",
+    "category": "emailTemplates",
+    "vi": "Email cần sửa",
+    "en": "Email to edit",
+    "zh": "要编辑的邮件",
+    "ja": "編集するメール"
+  },
+  {
+    "key": "approvalQueue.enabled",
+    "category": "emailTemplates",
+    "vi": "Gửi email này",
+    "en": "Send this email",
+    "zh": "发送此邮件",
+    "ja": "このメールを送信する"
+  },
+  {
+    "key": "approvalQueue.enabledHint",
+    "category": "emailTemplates",
+    "vi": "Tắt thì hệ thống không gửi email này. Thông báo trong ứng dụng vẫn gửi.",
+    "en": "When off, this email is not sent. The in-app notice is still sent.",
+    "zh": "关闭后不发送此邮件，应用内通知仍会发送。",
+    "ja": "オフにするとこのメールは送信されません。アプリ内通知は引き続き送信されます。"
+  },
+  {
+    "key": "approvalQueue.onlyVi",
+    "category": "emailTemplates",
+    "vi": "Hiện chỉ gửi bằng tiếng Việt. Bản tiếng Anh, Trung và Nhật chưa được dùng để gửi.",
+    "en": "Only Vietnamese is sent today. The English, Chinese and Japanese texts are not used for sending yet.",
+    "zh": "目前只发送越南语版本，英语、中文和日语文本暂未用于发送。",
+    "ja": "現在はベトナム語のみ送信します。英語・中国語・日本語の文面は送信にまだ使われません。"
+  },
+  {
+    "key": "approvalQueue.empty",
+    "category": "emailTemplates",
+    "vi": "Chưa có mẫu email nào.",
+    "en": "There are no email templates yet.",
+    "zh": "暂无邮件模板。",
+    "ja": "メールテンプレートはまだありません。"
+  },
+  {
+    "key": "approvalQueue.token.recipientName",
+    "category": "emailTemplates",
+    "vi": "Tên người nhận",
+    "en": "Recipient name",
+    "zh": "收件人姓名",
+    "ja": "受信者名"
+  },
+  {
+    "key": "approvalQueue.token.senderName",
+    "category": "emailTemplates",
+    "vi": "Tên người gửi duyệt hoặc người quyết định",
+    "en": "Name of the sender or of the person who decided",
+    "zh": "送审人或决定人姓名",
+    "ja": "送信者または決定者の名前"
+  },
+  {
+    "key": "approvalQueue.token.contractNumber",
+    "category": "emailTemplates",
+    "vi": "Số hợp đồng",
+    "en": "Contract number",
+    "zh": "合同编号",
+    "ja": "契約番号"
+  },
+  {
+    "key": "approvalQueue.token.reason",
+    "category": "emailTemplates",
+    "vi": "Lý do trả lại (chỉ dùng trong nội dung)",
+    "en": "Return reason (body only)",
+    "zh": "退回原因（仅用于正文）",
+    "ja": "差し戻し理由（本文のみ）"
+  },
+  {
+    "key": "approvalQueue.token.link",
+    "category": "emailTemplates",
+    "vi": "Liên kết mở hồ sơ",
+    "en": "Link to the record",
+    "zh": "打开记录的链接",
+    "ja": "記録を開くリンク"
+  },
+  {
+    "key": "approvalEmail.contract.requested",
+    "category": "emailTemplates",
+    "vi": "Xem xét hợp đồng: gửi người xem xét",
+    "en": "Contract review: request to the reviewer",
+    "zh": "合同审核：发给审核人",
+    "ja": "契約レビュー：レビュー担当者への依頼"
+  },
+  {
+    "key": "approvalEmail.contract.approved",
+    "category": "emailTemplates",
+    "vi": "Xem xét hợp đồng: đã duyệt, gửi người gửi",
+    "en": "Contract review: approved, to the sender",
+    "zh": "合同审核：已通过，发给送审人",
+    "ja": "契約レビュー：承認済み、送信者へ"
+  },
+  {
+    "key": "approvalEmail.contract.rejected",
+    "category": "emailTemplates",
+    "vi": "Xem xét hợp đồng: trả lại, gửi người gửi",
+    "en": "Contract review: returned, to the sender",
+    "zh": "合同审核：已退回，发给送审人",
+    "ja": "契約レビュー：差し戻し、送信者へ"
+  },
+  {
+    "key": "approvalQueue.queue.title",
+    "category": "emailTemplates",
+    "vi": "Hàng đợi gửi email",
+    "en": "Email sending queue",
+    "zh": "邮件发送队列",
+    "ja": "メール送信キュー"
+  },
+  {
+    "key": "approvalQueue.queue.retryNote",
+    "category": "emailTemplates",
+    "vi": "Email lỗi tự gửi lại sau 1, 5, 15 và 60 phút, tối đa 5 lần. Sau đó chuyển sang Cần xử lý để bạn gửi lại tay.",
+    "en": "A failed email is retried after 1, 5, 15 and 60 minutes, five tries in all. Then it moves to Needs action and you resend it by hand.",
+    "zh": "发送失败的邮件会在 1、5、15、60 分钟后重试，最多 5 次，之后转为“需处理”，由您手动重发。",
+    "ja": "送信に失敗したメールは1分・5分・15分・60分後に再試行し、最大5回です。その後は「要対応」になり、手動で再送します。"
+  },
+  {
+    "key": "approvalQueue.queue.empty",
+    "category": "emailTemplates",
+    "vi": "Chưa có email nào trong hàng đợi.",
+    "en": "No emails in the queue yet.",
+    "zh": "队列中暂无邮件。",
+    "ja": "キューにメールはまだありません。"
+  },
+  {
+    "key": "approvalQueue.queue.recipient",
+    "category": "emailTemplates",
+    "vi": "Người nhận",
+    "en": "Recipient",
+    "zh": "收件人",
+    "ja": "受信者"
+  },
+  {
+    "key": "approvalQueue.queue.template",
+    "category": "emailTemplates",
+    "vi": "Email",
+    "en": "Email",
+    "zh": "邮件",
+    "ja": "メール"
+  },
+  {
+    "key": "approvalQueue.queue.record",
+    "category": "emailTemplates",
+    "vi": "Hồ sơ",
+    "en": "Record",
+    "zh": "记录",
+    "ja": "記録"
+  },
+  {
+    "key": "approvalQueue.queue.status",
+    "category": "emailTemplates",
+    "vi": "Trạng thái",
+    "en": "Status",
+    "zh": "状态",
+    "ja": "状態"
+  },
+  {
+    "key": "approvalQueue.queue.attempts",
+    "category": "emailTemplates",
+    "vi": "Lần gửi",
+    "en": "Tries",
+    "zh": "次数",
+    "ja": "試行回数"
+  },
+  {
+    "key": "approvalQueue.queue.error",
+    "category": "emailTemplates",
+    "vi": "Mã lỗi",
+    "en": "Error code",
+    "zh": "错误代码",
+    "ja": "エラーコード"
+  },
+  {
+    "key": "approvalQueue.queue.filter",
+    "category": "emailTemplates",
+    "vi": "Lọc theo trạng thái",
+    "en": "Filter by status",
+    "zh": "按状态筛选",
+    "ja": "状態で絞り込み"
+  },
+  {
+    "key": "approvalQueue.queue.all",
+    "category": "emailTemplates",
+    "vi": "Tất cả",
+    "en": "All",
+    "zh": "全部",
+    "ja": "すべて"
+  },
+  {
+    "key": "approvalQueue.status.Pending",
+    "category": "emailTemplates",
+    "vi": "Đang chờ gửi",
+    "en": "Waiting to send",
+    "zh": "等待发送",
+    "ja": "送信待ち"
+  },
+  {
+    "key": "approvalQueue.status.Sending",
+    "category": "emailTemplates",
+    "vi": "Đang gửi",
+    "en": "Sending",
+    "zh": "发送中",
+    "ja": "送信中"
+  },
+  {
+    "key": "approvalQueue.status.Sent",
+    "category": "emailTemplates",
+    "vi": "Đã gửi",
+    "en": "Sent",
+    "zh": "已发送",
+    "ja": "送信済み"
+  },
+  {
+    "key": "approvalQueue.status.NeedsAction",
+    "category": "emailTemplates",
+    "vi": "Cần xử lý",
+    "en": "Needs action",
+    "zh": "需处理",
+    "ja": "要対応"
+  },
+  {
+    "key": "approvalQueue.queue.resend",
+    "category": "emailTemplates",
+    "vi": "Gửi lại",
+    "en": "Resend",
+    "zh": "重新发送",
+    "ja": "再送"
+  },
+  {
+    "key": "approvalQueue.queue.resent",
+    "category": "emailTemplates",
+    "vi": "Đã đưa email vào hàng đợi để gửi lại.",
+    "en": "The email is back in the queue.",
+    "zh": "邮件已重新加入队列。",
+    "ja": "メールをキューに戻しました。"
+  },
+  {
+    "key": "approvalQueue.queue.skippedCc",
+    "category": "emailTemplates",
+    "vi": "Không CC được vì thiếu email: {names}",
+    "en": "Not copied because they have no email: {names}",
+    "zh": "因没有邮箱未抄送：{names}",
+    "ja": "メールがないためCCしませんでした：{names}"
+  },
+  {
+    "key": "approvalQueue.error.RECIPIENT_EMAIL_MISSING",
+    "category": "emailTemplates",
+    "vi": "Người nhận chưa có email hợp lệ. Bổ sung email trong hồ sơ người dùng rồi bấm Gửi lại.",
+    "en": "The recipient has no valid email. Add it in the user record, then press Resend.",
+    "zh": "收件人没有有效邮箱。请在用户资料中补充后点击重新发送。",
+    "ja": "受信者に有効なメールがありません。ユーザー情報に追加してから再送してください。"
+  },
+  {
+    "key": "approvalQueue.error.EMAIL_RECIPIENT_CHANGED",
+    "category": "emailTemplates",
+    "vi": "Người nhận hoặc ủy quyền đã đổi sau khi xếp hàng nên email không được gửi.",
+    "en": "The recipient or delegation changed after queueing, so the email was not sent.",
+    "zh": "排队后收件人或授权已变更，邮件未发送。",
+    "ja": "キュー登録後に受信者または委任が変わったため、メールは送信されませんでした。"
+  },
+  {
+    "key": "approvalQueue.error.EMAIL_ADDRESS_INVALID",
+    "category": "emailTemplates",
+    "vi": "Địa chỉ email không hợp lệ nên email không được gửi.",
+    "en": "The email address is not valid, so the email was not sent.",
+    "zh": "邮箱地址无效，邮件未发送。",
+    "ja": "メールアドレスが無効なため、メールは送信されませんでした。"
+  },
+  {
+    "key": "approvalQueue.error.EMAIL_OUTCOME_UNKNOWN",
+    "category": "emailTemplates",
+    "vi": "Không rõ email đã đến chưa. Kiểm tra với người nhận trước khi gửi lại để tránh gửi hai lần.",
+    "en": "It is not known whether the email arrived. Check with the recipient before resending, to avoid sending twice.",
+    "zh": "不确定邮件是否送达。重发前请先与收件人确认，避免重复发送。",
+    "ja": "メールが届いたか不明です。二重送信を避けるため、再送前に受信者に確認してください。"
+  },
+  {
+    "key": "approvalQueue.error.EMAIL_SEND_FAILED",
+    "category": "emailTemplates",
+    "vi": "Máy chủ email không nhận được thư sau nhiều lần thử. Kiểm tra cấu hình email rồi bấm Gửi lại.",
+    "en": "The mail server did not accept the email after several tries. Check the email settings, then press Resend.",
+    "zh": "多次尝试后邮件服务器仍未接收。请检查邮件设置后点击重新发送。",
+    "ja": "複数回試行してもメールサーバーが受け付けませんでした。メール設定を確認してから再送してください。"
+  },
+  {
+    "key": "deletionImpact.item.contract.approvalEmails",
+    "category": "deletionImpact",
+    "vi": "Email duyệt đã gửi hoặc cần xử lý của hợp đồng",
+    "en": "Sent or needs-action approval emails of the contract",
+    "zh": "合同已发送或需处理的审批邮件",
+    "ja": "契約の送信済みまたは要対応の承認メール"
+  },
+  {
+    "key": "deletionImpact.item.contract.approvalEmailsPending",
+    "category": "deletionImpact",
+    "vi": "Email duyệt đang chờ gửi hoặc đang gửi. Chờ gửi xong hoặc xử lý ở Mẫu email rồi xóa lại",
+    "en": "Approval emails waiting or being sent. Wait until they finish or handle them in Email templates, then delete again",
+    "zh": "审批邮件正在等待或发送中。请等待完成，或在邮件模板中处理后再删除",
+    "ja": "承認メールが送信待ちまたは送信中です。完了を待つか、メールテンプレートで対応してから再度削除してください"
+  }
+]

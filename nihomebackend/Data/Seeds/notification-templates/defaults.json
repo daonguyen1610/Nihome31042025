@@ -429,6 +429,12 @@
       "module": "crm.surveys",
       "channel": "InApp",
       "adminDescription": "Báo cho người phụ trách khảo sát và những người đi cùng đã có trên phiếu khi ngày hoặc giờ khảo sát thay đổi."
+    },
+    {
+      "code": "approval-email.needs-action",
+      "module": "system.settings",
+      "channel": "InApp",
+      "adminDescription": "Báo cho quản trị viên khi một email duyệt không gửi được và cần xử lý ở màn Mẫu email."
     }
   ]
 }

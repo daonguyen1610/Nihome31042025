@@ -81,6 +81,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<QuoteApprovalLog> QuoteApprovalLogs => Set<QuoteApprovalLog>();
     public DbSet<QuoteChainApprover> QuoteChainApprovers => Set<QuoteChainApprover>();
     public DbSet<QuoteApprovalEmail> QuoteApprovalEmails => Set<QuoteApprovalEmail>();
+    public DbSet<ApprovalEmail> ApprovalEmails => Set<ApprovalEmail>();
+    public DbSet<ApprovalEmailTemplate> ApprovalEmailTemplates => Set<ApprovalEmailTemplate>();
     public DbSet<QuoteVersionSnapshot> QuoteVersionSnapshots => Set<QuoteVersionSnapshot>();
     public DbSet<QuoteDocument> QuoteDocuments => Set<QuoteDocument>();
     public DbSet<MaterialRateCatalog> MaterialRateCatalogs => Set<MaterialRateCatalog>();
@@ -1120,6 +1122,20 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             b.Property(e => e.Decision).HasMaxLength(20);
         });
 
+        modelBuilder.Entity<ApprovalEmailTemplate>(b =>
+        {
+            b.ToTable("approval_email_templates");
+            b.HasIndex(t => t.Code).IsUnique();
+            b.Property(t => t.RowVersion).IsRowVersion();
+            b.HasOne<ApplicationUser>().WithMany().HasForeignKey(t => t.UpdatedByUserId).OnDelete(DeleteBehavior.Restrict);
+        });
+        modelBuilder.Entity<ApprovalEmail>(b =>
+        {
+            b.ToTable("approval_emails");
+            b.HasIndex(e => new { e.Status, e.NextAttemptAt });
+            b.HasIndex(e => new { e.RefEntityType, e.RefEntityId });
+            b.HasOne<ApplicationUser>().WithMany().HasForeignKey(e => e.ToUserId).OnDelete(DeleteBehavior.Restrict);
+        });
         modelBuilder.Entity<QuoteVersionSnapshot>(b =>
         {
             b.ToTable("quote_version_snapshots");
