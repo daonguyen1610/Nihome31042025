@@ -2649,6 +2649,29 @@ mang `rowVersion` trong body hoặc header `If-Match`: thiếu hay sai định d
 | `POST` | `/api/ifc-releases/{id}/withdraw` | người tạo hoặc người gửi gần nhất | Về `Draft` |
 | `GET` | `/api/ifc-releases/{id}/items/{itemId}/content` | người xem được gói, gồm người đang đến lượt duyệt và người duyệt thay | Tệp chính của bản vẽ trong gói; trang duyệt dùng route này |
 
+**Rev mới của bản vẽ đã phát hành (issue #512).** Mỗi Rev là một dòng `shop_drawings` mới, cùng
+`DrawingCode`, vì tệp và mã băm phát hành gắn theo dòng (`ProcurementIfcController.Content`
+so với `IfcReleaseItem.ReleasedFileSha256`). Cột mới: `RevisionNumber` (0 là bản gốc; Rev mới =
+số đang hiển thị của bản trước + 1), `SupersedesShopDrawingId`, `RevisionRecordId` (bản ghi
+`drawing_revisions` giữ lý do và ghi chú, gắn vào **dòng cũ** để KPI tính lỗi cho người vẽ bản
+gốc), `SupersededAt`. Chỉ mục duy nhất `(DesignProjectId, DrawingCode, RevisionNumber)` thay
+cho `(DesignProjectId, DrawingCode)`, và chỉ mục lọc duy nhất trên `SupersedesShopDrawingId`
+(`Status` khác `Released` và `Rejected`) bảo đảm một Rev đang làm. **Cần migration gộp**: PR
+không kèm migration theo quy ước lô hiện tại.
+| Method | Route | Ai | Việc |
+|---|---|---|---|
+| `POST` | `/api/shop-drawings/{id}/revisions` | quyền Sửa trên bản vẽ (như `PUT`) | Body `reasonCode`, `note`; `201` trả dòng Rev mới. Lỗi `SHOP_REV_NOT_RELEASED`, `SHOP_REV_SUPERSEDED`, `SHOP_REV_OPEN_EXISTS` (409), `SHOP_REV_REASON_INVALID`, `SHOP_REV_NOTE_REQUIRED` (400) |
+Khi gói chứa Rev phát hành, `IfcReleaseService` đặt `SupersededAt` cho dòng cũ trong cùng giao
+dịch phát hành (dòng giữ `Status = Released`, không đổi `UpdatedAt` và tệp) rồi gửi mẫu thông
+báo `design-ifc.revision-released` cho người nhận gói cũ, Chỉ huy trưởng
+(`CmScheduleBaseline.SiteManagerUserId` của tiến độ CM `Published` mới nhất; thiếu thì ghi nhật
+ký) và `ConstructionTask.OwnerUserId` của công việc gắn bản cũ, mỗi người một lần.
+`GET /api/construction-tasks/{id}/drawings`: `available` bỏ bản đã `SupersededAt`; `linked`
+dựng từ liên kết của công việc nên vẫn có bản Hết hiệu lực kèm `expired`,
+`replacementIfcReleaseItemId`, `canSwitch`. `PUT` cùng route cho giữ liên kết cũ tới bản Hết
+hiệu lực, từ chối thêm mới và từ chối đổi khi công việc đã hoàn thành hoặc đã hủy. Chuyển sang
+Rev mới là một lần `PUT`. Danh sách phiếu IFC của Cung ứng thêm `revisionNumber` và `expired`
+cho từng bản vẽ.
 Phản hồi `IfcReleaseResponse` có thêm `rowVersion`, khối `approval` (người gửi, bước hiện
 tại, `dueAt`, `isOverdue`, `canSubmit`, `canDecide`, `canWithdraw`, `waitingBlock`) và
 `decisions` (người, người được duyệt thay, bước, lý do, thời điểm). Gói phát hành trước thay

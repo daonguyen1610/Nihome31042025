@@ -3,6 +3,7 @@ import { getUiError } from "@/lib/apiError";
 import { useEffect, useState } from "react";
 import AdminFilePreview from "@/components/admin/AdminFilePreview";
 import { PageEmpty } from "@/components/PageState";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { useI18n } from "@/lib/i18n";
@@ -50,15 +51,15 @@ export default function ConstructionTaskDrawings({
     };
   }, [taskId, reload, uiError]);
 
-  const save = async () => {
-    if (!data || selected.length > 200) return;
+  const save = async (ids: number[] = selected) => {
+    if (!data || ids.length > 200) return;
     setSaving(true);
     setError(null);
     setSaved(false);
     try {
       const { data: response } = await adminApi.setConstructionTaskDrawings(taskId, {
         version: data.version,
-        ifcReleaseItemIds: selected,
+        ifcReleaseItemIds: ids,
       });
       setData(response);
       setSelected(response.linked.map((x) => x.ifcReleaseItemId));
@@ -97,6 +98,36 @@ export default function ConstructionTaskDrawings({
                 <p className="text-xs text-muted-foreground">
                   {drawing.releaseNumber} · R{drawing.revisionNumber}
                 </p>
+                {drawing.expired && (
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Badge
+                      variant="outline"
+                      data-testid={`construction-drawing-expired-${drawing.ifcReleaseItemId}`}
+                    >
+                      {t("constructionTasks.drawings.expired")}
+                    </Badge>
+                    <span className="text-xs text-muted-foreground">
+                      {t("constructionTasks.drawings.expiredHint")}
+                    </span>
+                    {canManage && drawing.canSwitch && drawing.replacementIfcReleaseItemId && (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        disabled={saving}
+                        data-testid={`construction-drawing-switch-${drawing.ifcReleaseItemId}`}
+                        onClick={() =>
+                          void save([
+                            ...selected.filter((x) => x !== drawing.ifcReleaseItemId),
+                            drawing.replacementIfcReleaseItemId!,
+                          ])
+                        }
+                      >
+                        {t("constructionTasks.drawings.switch")}
+                      </Button>
+                    )}
+                  </div>
+                )}
                 {drawing.hasFile && (
                   <AdminFilePreview
                     fileName={drawing.fileName}

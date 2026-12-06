@@ -19,6 +19,8 @@ public interface IShopDrawingService
     Task<ShopDrawingResponse?> GetAsync(int id, CancellationToken ct = default);
     Task<ShopDrawingResponse> CreateAsync(CreateShopDrawingRequest request, int callerUserId, CancellationToken ct = default);
     Task<ShopDrawingResponse?> UpdateAsync(int id, UpdateShopDrawingRequest request, int callerUserId, CancellationToken ct = default);
+    /// <summary>Starts a new Rev of a released drawing; the released one stays in force until the new Rev is released.</summary>
+    Task<ShopDrawingResponse?> CreateRevisionAsync(int id, CreateShopDrawingRevisionRequest request, int callerUserId, CancellationToken ct = default);
     Task<bool> DeleteAsync(int id, CancellationToken ct = default);
     Task<ShopDrawingBulkDeleteResponse> BulkDeleteAsync(IReadOnlyList<int> ids, CancellationToken ct = default);
     Task<ShopDrawingResponse?> TransitionStatusAsync(int id, TransitionShopDrawingStatusRequest request, int callerUserId, CancellationToken ct = default);
@@ -35,4 +37,8 @@ public interface IShopDrawingService
 /// Domain-level operation failure — controllers translate to 400.
 /// Mirrors the pattern from <see cref="BasicDesignDocOperationException"/>.
 /// </summary>
-public class ShopDrawingOperationException(string message) : Exception(message);
+public class ShopDrawingOperationException(string message, string? code = null) : Exception(message)
+{
+    /// <summary>Stable code for the client, set on the new-Rev errors.</summary>
+    public string? Code { get; } = code;
+}

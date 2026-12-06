@@ -61,6 +61,17 @@ public class ShopDrawing
     public long? FileSize { get; set; }
     public string? ContentType { get; set; }
 
+    /// <summary>0 is the original drawing; a new Rev of a released drawing is the shown number of the one it replaces plus one.</summary>
+    public int RevisionNumber { get; set; }
+    /// <summary>The released row this Rev replaces. Null for an original drawing.</summary>
+    public int? SupersedesShopDrawingId { get; set; }
+    public ShopDrawing? SupersedesShopDrawing { get; set; }
+    /// <summary>The reason and note given when this Rev was started.</summary>
+    public int? RevisionRecordId { get; set; }
+    public DrawingRevision? RevisionRecord { get; set; }
+    /// <summary>Set when a newer Rev is released: the row stays Released and its file stays unchanged, but it is no longer in force on site.</summary>
+    public DateTime? SupersededAt { get; set; }
+
     // --- Audit ---
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     public int? CreatedByUserId { get; set; }

@@ -15,7 +15,8 @@ public class ShopDrawingService(
     AppDbContext db,
     ILogger<ShopDrawingService> logger,
     IProjectDocumentStagingService projectDocuments,
-    IWebHostEnvironment? env = null) : IShopDrawingService
+    IWebHostEnvironment? env = null,
+    IDrawingRevisionService? revisions = null) : IShopDrawingService
 {
     private readonly string _contentRoot = env?.ContentRootPath ?? Directory.GetCurrentDirectory();
     private const int MaxPageSize = 200;
@@ -254,6 +255,13 @@ public class ShopDrawingService(
                 "Bản vẽ đã ở trạng thái kết thúc không thể chỉnh sửa.");
         }
 
+        // A new Rev keeps the code of the drawing it replaces.
+        if (entity.SupersedesShopDrawingId.HasValue
+            && !string.Equals(discipline, entity.DisciplineCode, StringComparison.OrdinalIgnoreCase))
+        {
+            throw new ShopDrawingOperationException("Rev mới giữ nguyên mã bản vẽ nên không đổi được bộ môn.");
+        }
+
         // Metadata like discipline / construction item change the grouping
         // and (for discipline) invalidate the drawing code. Only allow
         // while the drawing is still a draft to avoid rewriting history
@@ -294,6 +302,90 @@ public class ShopDrawingService(
         entity.UpdatedAt = DateTime.UtcNow;
         await db.SaveChangesAsync(ct);
         return await GetAsync(id, ct);
+    }
+
+    public async Task<ShopDrawingResponse?> CreateRevisionAsync(
+        int id, CreateShopDrawingRevisionRequest request, int callerUserId, CancellationToken ct = default)
+    {
+        var entity = await db.ShopDrawings.Include(drawing => drawing.DesignProject)
+            .FirstOrDefaultAsync(d => d.Id == id, ct);
+        if (entity is null) return null;
+        if (entity.DesignProject.CurrentStage != DesignProjectStage.ShopDrawing)
+            throw new ShopDrawingOperationException(
+                "Chỉ lập Rev mới khi dự án đang ở giai đoạn Thiết kế chi tiết.", "SHOP_REV_STAGE");
+        if (entity.Status != ShopDrawingStatus.Released)
+            throw new ShopDrawingOperationException(
+                "Chỉ lập Rev mới cho bản vẽ đã phát hành IFC.", "SHOP_REV_NOT_RELEASED");
+        if (entity.SupersededAt.HasValue)
+            throw new ShopDrawingOperationException(
+                "Bản vẽ này đã có Rev mới hơn được phát hành. Lập Rev từ bản mới nhất.", "SHOP_REV_SUPERSEDED");
+        if (await db.ShopDrawings.AnyAsync(d => d.SupersedesShopDrawingId == id
+                && d.Status != ShopDrawingStatus.Released && d.Status != ShopDrawingStatus.Rejected, ct))
+            throw new ShopDrawingOperationException(
+                "Bản vẽ đã có một Rev đang làm. Phát hành hoặc hủy Rev đó trước khi lập Rev khác.", "SHOP_REV_OPEN_EXISTS");
+
+        var service = revisions ?? throw new InvalidOperationException("IDrawingRevisionService is required to create a Rev.");
+        // The number the site sees for the drawing being replaced: stored on a Rev, counted up to its release on an original.
+        var shown = entity.SupersedesShopDrawingId.HasValue
+            ? entity.RevisionNumber
+            : await db.DrawingRevisions
+                .Where(r => r.TargetType == DrawingRevisionTargetType.ShopDrawing && r.TargetId == id
+                    && db.IfcReleaseItems.Any(i => i.ShopDrawingId == id && i.IfcRelease.ReleaseDate != null
+                        && r.CreatedAt <= i.IfcRelease.ReleaseDate))
+                .Select(r => (int?)r.RevisionNumber).MaxAsync(ct) ?? 0;
+        var ownerStillOnTeam = entity.OwnerUserId.HasValue
+            && await DesignTeamMembership.ContainsActiveUserAsync(db, entity.DesignProjectId, entity.OwnerUserId.Value, ct);
+
+        await using var transaction = db.Database.IsRelational() ? await db.Database.BeginTransactionAsync(ct) : null;
+        DrawingRevisionResponse record;
+        try
+        {
+            record = await service.CreateAsync(new CreateDrawingRevisionRequest
+            {
+                TargetType = nameof(DrawingRevisionTargetType.ShopDrawing),
+                TargetId = id,
+                ReasonCode = request.ReasonCode,
+                Note = request.Note,
+            }, callerUserId, ct);
+        }
+        catch (DrawingRevisionOperationException exception)
+        {
+            var code = string.IsNullOrWhiteSpace(request.Note) ? "SHOP_REV_NOTE_REQUIRED" : "SHOP_REV_REASON_INVALID";
+            throw new ShopDrawingOperationException(exception.Message, code);
+        }
+        var now = DateTime.UtcNow;
+        var next = new ShopDrawing
+        {
+            DesignProjectId = entity.DesignProjectId,
+            DisciplineCode = entity.DisciplineCode,
+            ConstructionItem = entity.ConstructionItem,
+            DrawingCode = entity.DrawingCode,
+            Title = entity.Title,
+            Description = entity.Description,
+            OwnerUserId = ownerStillOnTeam ? entity.OwnerUserId : callerUserId,
+            Status = ShopDrawingStatus.Drafting,
+            RevisionNumber = shown + 1,
+            SupersedesShopDrawingId = id,
+            RevisionRecordId = record.Id,
+            CreatedByUserId = callerUserId,
+            UpdatedByUserId = callerUserId,
+            CreatedAt = now,
+            UpdatedAt = now,
+        };
+        db.ShopDrawings.Add(next);
+        try
+        {
+            await db.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateException)
+        {
+            // The filtered unique index: another person started a Rev of this drawing first.
+            throw new ShopDrawingOperationException(
+                "Bản vẽ vừa có một Rev đang làm do người khác lập. Tải lại trang.", "SHOP_REV_OPEN_EXISTS");
+        }
+        if (transaction is not null) await transaction.CommitAsync(ct);
+        logger.LogInformation("ShopDrawing {Id} ({Code}) got Rev R{Rev} by user {UserId}", next.Id, next.DrawingCode, next.RevisionNumber, callerUserId);
+        return await GetAsync(next.Id, ct);
     }
 
     public async Task<bool> DeleteAsync(int id, CancellationToken ct = default)
@@ -663,6 +755,9 @@ public class ShopDrawingService(
         OriginalFileName = d.OriginalFileName,
         FileSize = d.FileSize,
         ContentType = d.ContentType,
+        RevisionNumber = d.RevisionNumber,
+        SupersedesShopDrawingId = d.SupersedesShopDrawingId,
+        SupersededAt = d.SupersededAt,
         CreatedAt = d.CreatedAt,
         UpdatedAt = d.UpdatedAt,
     };

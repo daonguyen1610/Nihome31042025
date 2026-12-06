@@ -12,15 +12,42 @@ public partial class ConstructionTaskService
     {
         var task = await db.ConstructionTasks.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id, ct);
         if (task is null) return null;
-        var available = await ReleasedDrawings(task.DesignProjectId).ToListAsync(ct);
+        var available = await ReleasedDrawings(task.DesignProjectId).Where(x => x.SupersededAt == null).ToListAsync(ct);
         var linkedIds = await db.ConstructionTaskDrawings.AsNoTracking()
             .Where(x => x.ConstructionTaskId == id).Select(x => x.IfcReleaseItemId).ToListAsync(ct);
+        // A drawing replaced by a newer Rev stays on the task, marked expired, so its file can still be opened.
+        var linked = await ReleasedDrawings(task.DesignProjectId)
+            .Where(x => linkedIds.Contains(x.IfcReleaseItemId)).ToListAsync(ct);
+        await MarkExpiredAsync(linked, task, ct);
         return new ConstructionTaskDrawingsResponse
         {
             Version = task.DrawingLinksVersion,
             Available = available,
-            Linked = available.Where(x => linkedIds.Contains(x.IfcReleaseItemId)).ToList(),
+            Linked = linked,
         };
+    }
+
+    private async Task MarkExpiredAsync(List<ConstructionDrawingResponse> linked, ConstructionTask task, CancellationToken ct)
+    {
+        var expired = linked.Where(x => x.SupersededAt != null).ToList();
+        if (expired.Count == 0) return;
+        var successors = await db.ShopDrawings.AsNoTracking()
+            .Where(x => x.DesignProjectId == task.DesignProjectId && x.SupersedesShopDrawingId != null
+                && x.Status == ShopDrawingStatus.Released)
+            .ToDictionaryAsync(x => x.SupersedesShopDrawingId!.Value, x => x.Id, ct);
+        var released = await db.IfcReleaseItems.AsNoTracking()
+            .Where(x => x.IfcRelease.DesignProjectId == task.DesignProjectId && x.IfcRelease.Status == IfcReleaseStatus.Released)
+            .Select(x => new { x.ShopDrawingId, x.Id }).ToListAsync(ct);
+        var canSwitch = task.Status is not (ConstructionTaskStatus.Completed or ConstructionTaskStatus.Cancelled);
+        foreach (var drawing in expired)
+        {
+            var newest = drawing.ShopDrawingId;
+            while (successors.TryGetValue(newest, out var next)) newest = next;
+            drawing.Expired = true;
+            drawing.ReplacementIfcReleaseItemId = newest == drawing.ShopDrawingId
+                ? null : released.FirstOrDefault(x => x.ShopDrawingId == newest)?.Id;
+            drawing.CanSwitch = canSwitch && drawing.ReplacementIfcReleaseItemId != null;
+        }
     }
 
     public async Task<ConstructionTaskDrawingsResponse?> SetDrawingsAsync(int id,
@@ -42,15 +69,26 @@ public partial class ConstructionTaskService
         if (task.DrawingLinksVersion != request.Version.Value)
             throw new CrmConcurrencyException("Liên kết bản vẽ đã thay đổi. Vui lòng tải lại trước khi lưu.");
 
+        // A link that is already on the task may stay even after its drawing expired; a new link must be in force.
+        var existing = links.Select(x => x.IfcReleaseItemId).ToHashSet();
+        var added = requested.Where(x => !existing.Contains(x)).ToList();
         var validIds = await ReleasedDrawings(task.DesignProjectId)
-            .Where(x => requested.Contains(x.IfcReleaseItemId)).Select(x => x.IfcReleaseItemId).ToListAsync(ct);
+            .Where(x => requested.Contains(x.IfcReleaseItemId) && (x.SupersededAt == null || existing.Contains(x.IfcReleaseItemId)))
+            .Select(x => x.IfcReleaseItemId).ToListAsync(ct);
         if (validIds.Count != requested.Count)
             throw new ConstructionTaskOperationException(
-                "Bản vẽ phải thuộc cùng dự án và nằm trong gói IFC đã phát hành.");
+                added.Count > 0 && await ReleasedDrawings(task.DesignProjectId).AnyAsync(x => added.Contains(x.IfcReleaseItemId) && x.SupersededAt != null, ct)
+                    ? "Bản vẽ đã hết hiệu lực vì có Rev mới. Chọn Rev mới nhất."
+                    : "Bản vẽ phải thuộc cùng dự án và nằm trong gói IFC đã phát hành.");
+        // A finished or cancelled task keeps its drawings as they were, so an expired link is not swapped there.
+        var droppedExpired = links.Where(x => !requested.Contains(x.IfcReleaseItemId)).Select(x => x.IfcReleaseItemId).ToList();
+        if (task.Status is ConstructionTaskStatus.Completed or ConstructionTaskStatus.Cancelled && droppedExpired.Count > 0
+            && await ReleasedDrawings(task.DesignProjectId).AnyAsync(x => droppedExpired.Contains(x.IfcReleaseItemId) && x.SupersededAt != null, ct))
+            throw new ConstructionTaskOperationException(
+                "Công việc đã hoàn thành hoặc đã hủy nên giữ nguyên bản vẽ đã gắn.");
 
         db.ConstructionTaskDrawings.RemoveRange(links.Where(x => !requested.Contains(x.IfcReleaseItemId)));
-        var existing = links.Select(x => x.IfcReleaseItemId).ToHashSet();
-        db.ConstructionTaskDrawings.AddRange(requested.Where(x => !existing.Contains(x)).Select(itemId =>
+        db.ConstructionTaskDrawings.AddRange(added.Select(itemId =>
             new ConstructionTaskDrawing
             {
                 ConstructionTaskId = id,
@@ -95,8 +133,11 @@ public partial class ConstructionTaskService
                 ContentType = x.ShopDrawing.ContentType,
                 HasFile = x.ShopDrawing.FilePath != null,
                 // R0 is the original drawing. Later revision metadata cannot relabel a released packet.
-                RevisionNumber = db.DrawingRevisions.Where(r => r.TargetType == DrawingRevisionTargetType.ShopDrawing &&
-                    r.TargetId == x.ShopDrawingId && r.CreatedAt <= x.IfcRelease.ReleaseDate)
-                    .Select(r => (int?)r.RevisionNumber).Max() ?? 0,
+                // A Rev row carries its own number; an original drawing counts its revisions up to the release.
+                RevisionNumber = x.ShopDrawing.SupersedesShopDrawingId != null ? x.ShopDrawing.RevisionNumber
+                    : db.DrawingRevisions.Where(r => r.TargetType == DrawingRevisionTargetType.ShopDrawing &&
+                        r.TargetId == x.ShopDrawingId && r.CreatedAt <= x.IfcRelease.ReleaseDate)
+                        .Select(r => (int?)r.RevisionNumber).Max() ?? 0,
+                SupersededAt = x.ShopDrawing.SupersededAt,
             });
 }

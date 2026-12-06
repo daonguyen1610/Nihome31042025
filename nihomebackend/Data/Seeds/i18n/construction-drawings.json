@@ -54,5 +54,29 @@
     "en": "Construction drawing links",
     "zh": "施工图纸关联",
     "ja": "施工図面の関連付け"
+  },
+  {
+    "key": "constructionTasks.drawings.expired",
+    "category": "constructionTasks",
+    "vi": "Hết hiệu lực",
+    "en": "Expired",
+    "zh": "已失效",
+    "ja": "無効"
+  },
+  {
+    "key": "constructionTasks.drawings.expiredHint",
+    "category": "constructionTasks",
+    "vi": "Đã có Rev mới. Bản này không còn dùng để thi công.",
+    "en": "A newer Rev exists. Do not build from this one.",
+    "zh": "已有新版本，此版本不再用于施工。",
+    "ja": "新しいRevがあります。この図面では施工しないでください。"
+  },
+  {
+    "key": "constructionTasks.drawings.switch",
+    "category": "constructionTasks",
+    "vi": "Chuyển sang Rev mới",
+    "en": "Switch to the new Rev",
+    "zh": "切换到新版本",
+    "ja": "新しいRevに切り替える"
   }
 ]

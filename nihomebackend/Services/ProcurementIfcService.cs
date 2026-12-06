@@ -5,7 +5,7 @@ using NihomeBackend.Models.DTOs.Requests;
 
 namespace NihomeBackend.Services;
 
-public sealed record ProcurementIfcDrawing(int ItemId, string Code, string Title, bool HasFile);
+public sealed record ProcurementIfcDrawing(int ItemId, string Code, string Title, bool HasFile, int RevisionNumber = 0, bool Expired = false);
 public sealed record ProcurementIfcPacket(int RecipientId, int ReleaseId, string ReleaseNumber, string Title,
     DateTime? ReleaseDate, string DossierCode, DateTime? AcknowledgedAt, int? AcknowledgedByUserId,
     string? AcknowledgementNote, string RowVersion, List<ProcurementIfcDrawing> Drawings);
@@ -95,5 +95,6 @@ public sealed class ProcurementIfcService(AppDbContext db, IPermissionService pe
         row.AcknowledgedAt.HasValue ? DateTime.SpecifyKind(row.AcknowledgedAt.Value, DateTimeKind.Utc) : null, row.AcknowledgedByUserId,
         row.AcknowledgementNote, CrmConcurrency.Encode(row.RowVersion),
         row.IfcRelease.Items.Select(x => new ProcurementIfcDrawing(x.Id, x.ShopDrawing.DrawingCode,
-            x.ShopDrawing.Title, !string.IsNullOrWhiteSpace(x.ShopDrawing.FilePath))).ToList());
+            x.ShopDrawing.Title, !string.IsNullOrWhiteSpace(x.ShopDrawing.FilePath), x.ShopDrawing.RevisionNumber,
+            x.ShopDrawing.SupersededAt != null)).ToList());
 }

@@ -404,6 +404,88 @@ public class ShopDrawingsControllerTests : IntegrationTestBase
     /// <summary>
     /// Create a fresh DesignProject and seed the required setup stage.
     /// </summary>
+    private async Task ReleaseDrawingAsync(int drawingId) => await WithDbAsync(async db =>
+    {
+        var drawing = await db.ShopDrawings.SingleAsync(item => item.Id == drawingId);
+        drawing.Status = ShopDrawingStatus.Released;
+        await db.SaveChangesAsync();
+    });
+
+    private Task<HttpResponseMessage> StartRevAsync(int drawingId, string reasonCode = "client-request", string note = "Khách đổi vị trí cột trục B") =>
+        Client.PostAsJsonAsync($"/api/shop-drawings/{drawingId}/revisions", new { reasonCode, note });
+
+    [Fact]
+    public async Task CreateRevision_OfAReleasedDrawing_KeepsTheCodeAndTheReleasedRowInForce()
+    {
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SUPER_ADMIN"));
+        var projectId = await CreateShopStageProjectAsync();
+        var drawingId = await CreateDrawingAsync(projectId, "structure");
+        await ReleaseDrawingAsync(drawingId);
+        var code = await WithDbAsync(db => db.ShopDrawings.Where(item => item.Id == drawingId).Select(item => item.DrawingCode).SingleAsync());
+
+        var res = await StartRevAsync(drawingId);
+
+        res.StatusCode.Should().Be(HttpStatusCode.Created, await res.Content.ReadAsStringAsync());
+        var body = await ReadJsonAsync(res);
+        body.GetProperty("drawingCode").GetString().Should().Be(code);
+        body.GetProperty("revisionNumber").GetInt32().Should().Be(1);
+        body.GetProperty("status").GetString().Should().Be("Drafting");
+        body.GetProperty("supersedesShopDrawingId").GetInt32().Should().Be(drawingId);
+        var old = await WithDbAsync(db => db.ShopDrawings.AsNoTracking().SingleAsync(item => item.Id == drawingId));
+        (old.Status, old.SupersededAt).Should().Be((ShopDrawingStatus.Released, (DateTime?)null));
+        (await WithDbAsync(db => db.DrawingRevisions.CountAsync(item =>
+            item.TargetType == DrawingRevisionTargetType.ShopDrawing && item.TargetId == drawingId && item.ReasonCode == "client-request")))
+            .Should().Be(1);
+    }
+
+    [Fact]
+    public async Task CreateRevision_RefusesADrawingNotReleased_ASecondOpenRev_AndBadInput()
+    {
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SUPER_ADMIN"));
+        var projectId = await CreateShopStageProjectAsync();
+        var drawingId = await CreateDrawingAsync(projectId, "structure");
+
+        var notReleased = await StartRevAsync(drawingId);
+        notReleased.StatusCode.Should().Be(HttpStatusCode.Conflict);
+        (await ReadJsonAsync(notReleased)).GetProperty("code").GetString().Should().Be("SHOP_REV_NOT_RELEASED");
+
+        await ReleaseDrawingAsync(drawingId);
+        var badReason = await StartRevAsync(drawingId, reasonCode: "khong-co");
+        badReason.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await ReadJsonAsync(badReason)).GetProperty("code").GetString().Should().Be("SHOP_REV_REASON_INVALID");
+        (await StartRevAsync(drawingId, note: " ")).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await WithDbAsync(db => db.ShopDrawings.CountAsync(item => item.SupersedesShopDrawingId == drawingId))).Should().Be(0);
+
+        (await StartRevAsync(drawingId)).StatusCode.Should().Be(HttpStatusCode.Created);
+        var second = await StartRevAsync(drawingId);
+        second.StatusCode.Should().Be(HttpStatusCode.Conflict);
+        (await ReadJsonAsync(second)).GetProperty("code").GetString().Should().Be("SHOP_REV_OPEN_EXISTS");
+        (await WithDbAsync(db => db.ShopDrawings.CountAsync(item => item.SupersedesShopDrawingId == drawingId))).Should().Be(1);
+    }
+
+    [Fact]
+    public async Task CreateRevision_ARevCannotChangeItsDiscipline_AndAnOutsiderCannotStartOne()
+    {
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SUPER_ADMIN"));
+        var projectId = await CreateShopStageProjectAsync();
+        var drawingId = await CreateDrawingAsync(projectId, "structure");
+        await ReleaseDrawingAsync(drawingId);
+        var revId = (await ReadJsonAsync(await StartRevAsync(drawingId))).GetProperty("id").GetInt32();
+
+        var change = await Client.PutAsJsonAsync($"/api/shop-drawings/{revId}", new
+        {
+            disciplineCode = "architecture",
+            constructionItem = "Móng cọc",
+            title = "Đổi bộ môn",
+        });
+        change.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+
+        Client.DefaultRequestHeaders.Authorization = null;
+        (await StartRevAsync(drawingId)).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALE"));
+        (await StartRevAsync(drawingId)).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+    }
+
     private async Task<int> CreateShopStageProjectAsync()
     {
         var customerId = await FirstCustomerIdAsync();

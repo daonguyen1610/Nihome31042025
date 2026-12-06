@@ -856,6 +856,14 @@ Quy tắc cần nhớ:
 
 Admin đặt các bước ở **Cài đặt → Luồng duyệt**, luồng "Phát hành bản vẽ thi công (IFC)". Bước cuối phải là PM. Không dùng vai trò cùng duyệt và không dùng "mọi người đều duyệt". Hệ thống từ chối lưu luồng sai, kể cả luồng đang tắt.
 
+**Lập Rev mới cho bản vẽ đã phát hành:**
+1. Ở tab **Thiết kế chi tiết**, bản vẽ Đã phát hành có nút **Lập Rev mới**. Chọn lý do từ danh mục (yêu cầu khách hàng, cơ quan nhà nước yêu cầu, lỗi nội bộ, khác...) và ghi nội dung thay đổi. Cần quyền Sửa trên hồ sơ.
+2. Rev mới giữ mã bản vẽ, có số Rev kế tiếp (R1, R2) và trạng thái Nháp. Tải tệp mới lên, rồi đi lại các bước: duyệt nội bộ, đợt trình khách Thiết kế chi tiết mới kèm biên bản BB-02, và gói IFC qua Chủ nhiệm kiểm tra và PM duyệt.
+3. Trong lúc làm, bản đang phát hành vẫn có hiệu lực: công trường vẫn chọn, mở và tải được tệp cũ. Mỗi bản vẽ chỉ có một Rev đang làm.
+4. Khi gói IFC của Rev mới phát hành, bản cũ tự **Hết hiệu lực**: không còn trong danh sách chọn bản vẽ của công việc thi công. Công việc đang gắn bản cũ vẫn liệt kê bản đó kèm nhãn **Hết hiệu lực** và nút **Chuyển sang Rev mới**. Hệ thống không tự đổi liên kết. Công việc đã hoàn thành hoặc đã hủy giữ nguyên liên kết.
+5. Người nhận gói IFC cũ, Chỉ huy trưởng (theo tiến độ CM đã công bố mới nhất) và người phụ trách các công việc đang gắn bản cũ nhận một thông báo trong ứng dụng.
+6. Bản Hết hiệu lực vẫn xem được với đúng tệp đã phát hành và không xóa được. KPI thiết kế tính Rev theo cài đặt "lý do tính là lỗi nội bộ" của ADMIN.
+
 **Gửi IFC cho Cung ứng** (đã triển khai):
 
 1. Khi đợt IFC còn Nháp, Thiết kế chọn người nhận Cung ứng trong số thành viên dự án đang hoạt động có quyền xem IFC của Cung ứng.

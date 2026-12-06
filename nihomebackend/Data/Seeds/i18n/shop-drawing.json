@@ -66,5 +66,17 @@
   { "key": "shopDrawing.delete.confirmBody", "category": "shopDrawing", "vi": "Xóa vĩnh viễn bản vẽ \"{code}\" và dữ liệu phụ thuộc? Hành động này không thể hoàn tác.", "en": "Permanently delete drawing \"{code}\" and its dependent data? This cannot be undone.", "zh": "永久删除图纸“{code}”及其相关数据？此操作无法撤销。", "ja": "図面「{code}」とその関連データを完全に削除しますか？元に戻せません。" },
   { "key": "shopDrawing.delete.confirm", "category": "shopDrawing", "vi": "Xoá vĩnh viễn", "en": "Delete permanently", "zh": "永久删除", "ja": "完全に削除" },
   {"key": "shopDrawing.confirmReject", "category": "shopDrawing", "vi": "Chuyển \"{title}\" sang Từ chối? Đây là trạng thái cuối, muốn làm tiếp phải tạo bản vẽ hoặc phiên bản mới.", "en": "Mark \"{title}\" as Rejected? This is final; continuing needs a new drawing or revision.", "zh": "将“{title}”标记为已拒绝？此为最终状态，继续需新建图纸或修订版。", "ja": "「{title}」を却下にしますか？これは最終状態で、続けるには新しい図面か改訂が必要です。"},
-  {"key": "shopDrawing.transitionedTo", "category": "shopDrawing", "vi": "Đã chuyển bản vẽ sang \"{status}\".", "en": "Drawing moved to \"{status}\".", "zh": "图纸已更改为“{status}”。", "ja": "図面を「{status}」に変更しました。"}
+  {"key": "shopDrawing.transitionedTo", "category": "shopDrawing", "vi": "Đã chuyển bản vẽ sang \"{status}\".", "en": "Drawing moved to \"{status}\".", "zh": "图纸已更改为“{status}”。", "ja": "図面を「{status}」に変更しました。"},
+  {"key": "shopDrawing.rev.start", "category": "shopDrawing", "vi": "Lập Rev mới", "en": "Start new Rev", "zh": "创建新版本", "ja": "新しいRevを作成"},
+  {"key": "shopDrawing.rev.title", "category": "shopDrawing", "vi": "Lập Rev mới cho {code}", "en": "Start a new Rev of {code}", "zh": "为{code}创建新版本", "ja": "{code}の新しいRevを作成"},
+  {"key": "shopDrawing.rev.help", "category": "shopDrawing", "vi": "Bản đang phát hành vẫn có hiệu lực ở công trường cho đến khi Rev mới được phát hành. Rev mới giữ nguyên mã bản vẽ và đi lại các bước duyệt.", "en": "The released drawing stays in force on site until the new Rev is released. The new Rev keeps the drawing code and goes through the review steps again.", "zh": "在新版本发布之前，已发布的图纸在工地仍然有效。新版本沿用图纸编号，并重新走审批步骤。", "ja": "新しいRevが発行されるまで、発行済みの図面は現場で有効なままです。新しいRevは図面コードを引き継ぎ、承認手順をもう一度通ります。"},
+  {"key": "shopDrawing.rev.reason", "category": "shopDrawing", "vi": "Lý do", "en": "Reason", "zh": "原因", "ja": "理由"},
+  {"key": "shopDrawing.rev.reasonPlaceholder", "category": "shopDrawing", "vi": "Chọn lý do", "en": "Choose a reason", "zh": "选择原因", "ja": "理由を選択"},
+  {"key": "shopDrawing.rev.reasonRequired", "category": "shopDrawing", "vi": "Chọn lý do lập Rev mới.", "en": "Choose a reason for the new Rev.", "zh": "请选择创建新版本的原因。", "ja": "新しいRevを作成する理由を選択してください。"},
+  {"key": "shopDrawing.rev.note", "category": "shopDrawing", "vi": "Nội dung thay đổi", "en": "What changes", "zh": "变更内容", "ja": "変更内容"},
+  {"key": "shopDrawing.rev.notePlaceholder", "category": "shopDrawing", "vi": "Ví dụ: Khách đổi vị trí cột trục B.", "en": "For example: the customer moved the column on axis B.", "zh": "例如：客户调整了B轴立柱位置。", "ja": "例：お客様がB通りの柱の位置を変更。"},
+  {"key": "shopDrawing.rev.noteRequired", "category": "shopDrawing", "vi": "Ghi nội dung thay đổi của Rev mới.", "en": "Describe what changes in the new Rev.", "zh": "请填写新版本的变更内容。", "ja": "新しいRevの変更内容を入力してください。"},
+  {"key": "shopDrawing.rev.submit", "category": "shopDrawing", "vi": "Lập Rev mới", "en": "Start new Rev", "zh": "创建新版本", "ja": "新しいRevを作成"},
+  {"key": "shopDrawing.rev.started", "category": "shopDrawing", "vi": "Đã lập Rev mới. Bản đang phát hành vẫn còn hiệu lực.", "en": "New Rev started. The released drawing stays in force.", "zh": "已创建新版本。已发布的图纸仍然有效。", "ja": "新しいRevを作成しました。発行済みの図面は有効なままです。"},
+  {"key": "shopDrawing.rev.expired", "category": "shopDrawing", "vi": "Hết hiệu lực", "en": "Expired", "zh": "已失效", "ja": "無効"}
 ]

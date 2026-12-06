@@ -3417,7 +3417,18 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
                 .OnDelete(DeleteBehavior.NoAction);
 
             b.HasIndex(d => d.DesignProjectId);
-            b.HasIndex(d => new { d.DesignProjectId, d.DrawingCode }).IsUnique();
+            b.HasIndex(d => new { d.DesignProjectId, d.DrawingCode, d.RevisionNumber }).IsUnique();
+            // One Rev in progress per drawing; the filter is spelled out because SQL Server has no NOT IN in a filter.
+            b.HasIndex(d => d.SupersedesShopDrawingId).IsUnique()
+                .HasFilter("[SupersedesShopDrawingId] IS NOT NULL AND [Status] <> 'Released' AND [Status] <> 'Rejected'");
+            b.HasOne(d => d.SupersedesShopDrawing)
+                .WithMany()
+                .HasForeignKey(d => d.SupersedesShopDrawingId)
+                .OnDelete(DeleteBehavior.NoAction);
+            b.HasOne(d => d.RevisionRecord)
+                .WithMany()
+                .HasForeignKey(d => d.RevisionRecordId)
+                .OnDelete(DeleteBehavior.NoAction);
             b.HasIndex(d => d.DisciplineCode);
             b.HasIndex(d => d.Status);
         });

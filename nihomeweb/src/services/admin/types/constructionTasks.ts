@@ -11,6 +11,12 @@ export interface ConstructionDrawingResponse {
   hasFile: boolean;
   fileName?: string | null;
   contentType?: string | null;
+  /** A newer Rev was released: the drawing is no longer in force on site but stays on the task. */
+  expired?: boolean;
+  supersededAt?: string | null;
+  replacementIfcReleaseItemId?: number | null;
+  /** False when the task is finished or cancelled, so its drawings are left as they were. */
+  canSwitch?: boolean;
 }
 
 export interface ConstructionTaskDrawingsResponse {

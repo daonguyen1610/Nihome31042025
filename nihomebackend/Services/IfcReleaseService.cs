@@ -20,6 +20,8 @@ public partial class IfcReleaseService(
 {
     /// <summary>Tells procurement recipients that a released IFC packet is waiting for them.</summary>
     public const string ReleasedTemplateCode = "design-ifc.released";
+    /// <summary>Tells the site that a drawing in force was replaced by a newer Rev.</summary>
+    public const string RevisionReleasedTemplateCode = "design-ifc.revision-released";
 
     private const int MaxPageSize = 200;
     private const string PrimaryUnavailableCode = "IFC_PRIMARY_FILE_UNAVAILABLE";
@@ -447,6 +449,68 @@ public partial class IfcReleaseService(
         entity.Status = IfcReleaseStatus.Released;
         entity.ReleaseDate = now;
         entity.IssuedByUserId = userId;
+    }
+
+    /// <summary>The drawings a released Rev replaces stop being in force on site; their rows and files are not changed.</summary>
+    private async Task<List<ShopDrawing>> ExpireReplacedAsync(IfcRelease release, DateTime now, CancellationToken ct)
+    {
+        var oldIds = release.Items.Select(item => item.ShopDrawing.SupersedesShopDrawingId).OfType<int>().ToList();
+        if (oldIds.Count == 0) return [];
+        var replaced = await db.ShopDrawings.Where(drawing => oldIds.Contains(drawing.Id)).ToListAsync(ct);
+        foreach (var drawing in replaced) drawing.SupersededAt = now;
+        return replaced;
+    }
+
+    /// <summary>Once a Rev is released: the recipients of the replaced packets, the site manager and the owners of tasks linked to the replaced drawings hear of it once each.</summary>
+    private async Task NotifyRevisionReleasedAsync(IfcRelease release, List<ShopDrawing> replaced, CancellationToken ct)
+    {
+        if (notifications is null || replaced.Count == 0) return;
+        try
+        {
+            var oldIds = replaced.Select(drawing => drawing.Id).ToList();
+            var project = await db.DesignProjects.AsNoTracking().Where(item => item.Id == release.DesignProjectId)
+                .Select(item => new { item.ProjectCode, item.OperationalProjectId }).SingleAsync(ct);
+            var oldItems = db.IfcReleaseItems.AsNoTracking().Where(item => oldIds.Contains(item.ShopDrawingId));
+            var oldItemIds = await oldItems.Select(item => item.Id).ToListAsync(ct);
+            var recipients = await oldItems.SelectMany(item => item.IfcRelease.Recipients)
+                .Where(recipient => recipient.RecipientUserId != null).Select(recipient => recipient.RecipientUserId!.Value).ToListAsync(ct);
+            var taskOwners = await db.ConstructionTaskDrawings.AsNoTracking()
+                .Where(link => oldItemIds.Contains(link.IfcReleaseItemId) && link.ConstructionTask.OwnerUserId != null)
+                .Select(link => link.ConstructionTask.OwnerUserId!.Value).ToListAsync(ct);
+            var siteManager = project.OperationalProjectId.HasValue
+                ? await db.CmScheduleBaselines.AsNoTracking()
+                    .Where(item => item.OperationalProjectId == project.OperationalProjectId && item.Status == "Published")
+                    .OrderByDescending(item => item.Version).Select(item => (int?)item.SiteManagerUserId).FirstOrDefaultAsync(ct)
+                : null;
+            if (siteManager is null) logger.LogWarning("IFC release {Id}: project {Project} has no published CM schedule, so no site manager was told of the new Rev.", release.Id, project.ProjectCode);
+            var userIds = recipients.Concat(taskOwners).Concat(siteManager.HasValue ? [siteManager.Value] : []).Distinct().ToList();
+            if (userIds.Count == 0) return;
+            var reasons = await db.MasterDataOptions.AsNoTracking().Where(option => option.Category == "drawing_revision_reason")
+                .ToDictionaryAsync(option => option.Code, option => option.Name, ct);
+            var recordIds = release.Items.Select(item => item.ShopDrawing.RevisionRecordId).OfType<int>().ToList();
+            var records = await db.DrawingRevisions.AsNoTracking().Where(record => recordIds.Contains(record.Id)).ToListAsync(ct);
+            var lines = release.Items.Where(item => item.ShopDrawing.SupersedesShopDrawingId != null).Select(item =>
+            {
+                var old = replaced.First(drawing => drawing.Id == item.ShopDrawing.SupersedesShopDrawingId);
+                var record = records.FirstOrDefault(r => r.Id == item.ShopDrawing.RevisionRecordId);
+                var reason = record is not null && reasons.TryGetValue(record.ReasonCode, out var name) ? name : record?.ReasonCode;
+                return $"{item.ShopDrawing.DrawingCode} R{old.RevisionNumber} → R{item.ShopDrawing.RevisionNumber}" + (reason is null ? "" : $" ({reason})");
+            });
+            await notifications.NotifyManyFromTemplateAsync(userIds, RevisionReleasedTemplateCode,
+                new Dictionary<string, string>
+                {
+                    ["releaseNumber"] = release.ReleaseNumber,
+                    ["projectCode"] = project.ProjectCode,
+                    ["drawings"] = string.Join("; ", lines),
+                },
+                "IfcRelease", release.Id,
+                $"/admin/construction-tasks?designProjectId={release.DesignProjectId}");
+        }
+        catch (Exception exception)
+        {
+            // The release is already committed; a missed notice must not undo it.
+            logger.LogWarning(exception, "IFC release {Id} replaced drawings but the site was not notified.", release.Id);
+        }
     }
 
     private async Task NotifyReleasedAsync(IfcRelease release, CancellationToken ct)

@@ -31,6 +31,19 @@ public class CreateShopDrawingRequest
     public string? Note { get; set; }
 }
 
+/// <summary>Start a new Rev of a released drawing (issue #512): why it changes and what changes.</summary>
+public class CreateShopDrawingRevisionRequest
+{
+    /// <summary>Master-data code from <c>drawing_revision_reason</c>.</summary>
+    [Required]
+    [StringLength(60, MinimumLength = 1)]
+    public string ReasonCode { get; set; } = string.Empty;
+
+    [Required]
+    [StringLength(2000, MinimumLength = 1)]
+    public string Note { get; set; } = string.Empty;
+}
+
 /// <summary>Update payload. Status transitions use a dedicated /status endpoint.</summary>
 public class UpdateShopDrawingRequest
 {

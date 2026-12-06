@@ -28,8 +28,18 @@ export interface ShopDrawingResponse {
   originalFileName?: string | null;
   fileSize?: number | null;
   contentType?: string | null;
+  /** 0 for the original drawing; a new Rev of a released drawing counts up from the one it replaces. */
+  revisionNumber: number;
+  supersedesShopDrawingId?: number | null;
+  /** Set when a newer Rev was released: the drawing is expired on site, its file is unchanged. */
+  supersededAt?: string | null;
   createdAt: string;
   updatedAt: string;
+}
+
+export interface CreateShopDrawingRevisionRequest {
+  reasonCode: string;
+  note: string;
 }
 
 export interface ShopDrawingListResponse {
