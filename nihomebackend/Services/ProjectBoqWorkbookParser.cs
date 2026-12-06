@@ -183,7 +183,7 @@ public static partial class ProjectBoqWorkbookParser
                 var brokenFormula = quantityCell.HasFormula && !quantityCell.CachedValue.IsText && !HasNumber(quantityCell);
                 if (!IsBareNumber(description) && brokenFormula) Number(sheet, quantityAddress, result);
                 else if (!IsBareNumber(description) && !HasNumber(quantityCell) && LooksLikeNumber(Text(quantityCell))) result.Add(new("number", profile.Name, quantityAddress));
-                else if (description.Length > 0 && !IsBareNumber(description) && !Filled(quantityCell) && !IsSubtotal(profile, normalized)) group = description;
+                else if (description.Length > 0 && !IsBareNumber(description) && !Filled(quantityCell) && !IsSubtotal(profile, normalized)) group = Truncate(description, MaxDescription);
                 continue;
             }
             // Section rows repeat the column labels, so text there is not a data error.
@@ -192,7 +192,7 @@ public static partial class ProjectBoqWorkbookParser
             {
                 // Without item numbers a heading may carry a count, such as 41 manholes; it has no price.
                 if (quantity is > 0 && !profile.ItemsWithoutStt) result.Add(new("sttRequired", profile.Name, $"{profile.SttColumn}{row}"));
-                else if (description.Length > 0 && !IsSubtotal(profile, normalized)) group = description;
+                else if (description.Length > 0 && !IsSubtotal(profile, normalized)) group = Truncate(description, MaxDescription);
                 continue;
             }
             var unitPrice = UnitPrice(sheet, profile, row, result);
@@ -308,14 +308,14 @@ public static partial class ProjectBoqWorkbookParser
     }
 
     // Read from its titles, a row with a number in the quantity column is an item: the sheet's own numbering is not known.
-    // Where the sheet has a unit or a price column, the row must also fill one of them: a sub-row with a partial quantity
+    // Where the sheet has a unit, price or amount column, the row must also fill one of them: a sub-row with a partial quantity
     // or the row of column numbers ("1 2 3 4") under the titles is not an item.
     // shortcut: a sub-row that fills a unit is read as an item; the person sees the count in the preview and can untick the sheet.
     private static bool IsItem(IXLWorksheet sheet, BoqTemplateSheet profile, int row, string stt, string unit) =>
         profile.ItemsByQuantity ? HasNumber(sheet.Cell($"{profile.QuantityColumn}{row}")) &&
                 !IsBareNumber(Description(sheet, profile, row)) &&
                 (profile.UnitColumn == BoqHeaderDetector.Absent && profile.UnitPriceColumn == BoqHeaderDetector.Absent ||
-                 unit.Length > 0 || HasPrice(sheet, profile, row))
+                 unit.Length > 0 || HasPrice(sheet, profile, row) || Filled(sheet.Cell($"{profile.AmountColumn}{row}")))
         : !profile.ItemsWithoutStt ? IsWholeNumber(stt)
             : (HasPrice(sheet, profile, row) || Filled(sheet.Cell($"{profile.AmountColumn}{row}")))
               && (unit.Length > 0 || Filled(sheet.Cell($"{profile.QuantityColumn}{row}")));

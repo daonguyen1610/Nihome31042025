@@ -279,6 +279,32 @@ public sealed class ProjectBoqFlexibleWorkbookTests
     }
 
     [Fact]
+    public void Parse_OtherTemplate_ALineWithOnlyAQuantityAndAnAmount_IsStillALine()
+    {
+        var result = ProjectBoqWorkbookParser.Parse(CustomerList(sheet =>
+        {
+            sheet.Cell("B4").Clear();
+            sheet.Cell("D4").Clear();
+        }), ProjectBoqTemplateCatalog.Other);
+
+        Assert.Equal(2, result.Lines.Count);
+        Assert.Equal(1, Assert.Single(result.Sheets).MissingPriceCount);
+    }
+
+    [Fact]
+    public void Parse_OtherTemplate_ALongHeading_IsCutToTheGroupNameLimit()
+    {
+        var result = ProjectBoqWorkbookParser.Parse(CustomerList(sheet =>
+        {
+            sheet.Row(3).InsertRowsAbove(1);
+            sheet.Cell("A3").Value = new string('h', 600);
+        }), ProjectBoqTemplateCatalog.Other);
+
+        Assert.True(result.IsValid, string.Join(", ", result.Issues.Select(issue => $"{issue.Code}@{issue.Cell}")));
+        Assert.All(result.Lines, line => Assert.Equal(500, line.GroupName!.Length));
+    }
+
+    [Fact]
     public void Parse_AFileThatOnlyLooksLikeAWorkbook_IsRefusedAsAFile()
     {
         using var output = new MemoryStream();
