@@ -688,7 +688,12 @@ const Workflows = () => {
                         {statusPill(w)}
                       </div>
                       {w.description && (
-                        <p className="break-words text-sm text-muted-foreground">{w.description}</p>
+                        <p
+                          className="line-clamp-2 break-words text-sm text-muted-foreground"
+                          title={w.description}
+                        >
+                          {w.description}
+                        </p>
                       )}
                       {renderChain(w)}
                       {rowActions(w)}
@@ -737,7 +742,10 @@ const Workflows = () => {
                         <td className="px-4 py-3">
                           <p className="font-medium">{w.name}</p>
                           {w.description && (
-                            <p className="mt-0.5 max-w-prose text-xs text-muted-foreground">
+                            <p
+                              className="mt-0.5 line-clamp-1 max-w-prose text-xs text-muted-foreground"
+                              title={w.description}
+                            >
                               {w.description}
                             </p>
                           )}

@@ -384,21 +384,7 @@ export function QaQcDossiersPanel({
         ) : error ? (
           <PageError message={error} onRetry={() => setReload((value) => value + 1)} />
         ) : rows.length === 0 ? (
-          <PageEmpty
-            message={t("construction.qaQc.empty")}
-            action={
-              canManage && (
-                <Button
-                  onClick={openCreate}
-                  disabled={publishedTemplates.length === 0}
-                  data-testid="qa-qc-empty-new"
-                >
-                  <Plus className="mr-2 h-4 w-4" />
-                  {t("construction.qaQc.new")}
-                </Button>
-              )
-            }
-          />
+          <PageEmpty message={t("construction.qaQc.empty")} />
         ) : (
           <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
             {rows.map((row) => (

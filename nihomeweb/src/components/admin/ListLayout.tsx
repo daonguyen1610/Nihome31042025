@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from "react";
-import { Columns3, SlidersHorizontal } from "lucide-react";
+import { Columns3, Info, SlidersHorizontal } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   DropdownMenu,
@@ -11,7 +12,10 @@ import {
 import { useI18n } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
-/** The one page heading: name, how many records, one line of help and the page's actions. */
+/**
+ * The one page heading: name, how many records and the page's actions. Its help text waits behind
+ * an info button, so a page opens on its work and not on a paragraph the person has read before.
+ */
 export function PageHeader({
   title,
   count,
@@ -23,18 +27,33 @@ export function PageHeader({
   description?: string;
   actions?: ReactNode;
 }) {
+  const { t } = useI18n();
   return (
     <header className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-      <div className="min-w-0">
+      <div className="flex min-w-0 flex-wrap items-center gap-x-2">
+        <h1 className="text-2xl font-semibold">{title}</h1>
         {/* The count sits beside the heading, so the heading is still just the page's name. */}
-        <div className="flex flex-wrap items-baseline gap-x-2">
-          <h1 className="text-2xl font-semibold">{title}</h1>
-          {count !== undefined && (
-            <span className="tabular-nums text-muted-foreground">({count})</span>
-          )}
-        </div>
+        {count !== undefined && (
+          <span className="tabular-nums text-muted-foreground">({count})</span>
+        )}
         {description && (
-          <p className="mt-1 max-w-[75ch] text-sm text-muted-foreground">{description}</p>
+          <Popover>
+            <PopoverTrigger asChild>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                className="-my-2 h-11 w-11 text-muted-foreground"
+                aria-label={t("list.pageHelp")}
+                title={t("list.pageHelp")}
+              >
+                <Info className="h-5 w-5" />
+              </Button>
+            </PopoverTrigger>
+            <PopoverContent align="start" className="w-80 max-w-[calc(100vw-2rem)] text-sm">
+              {description}
+            </PopoverContent>
+          </Popover>
         )}
       </div>
       {actions && <div className="flex shrink-0 flex-wrap gap-2">{actions}</div>}
