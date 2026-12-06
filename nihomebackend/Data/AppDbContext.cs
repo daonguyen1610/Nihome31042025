@@ -173,6 +173,10 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<SiteSubmittal> SiteSubmittals => Set<SiteSubmittal>();
     public DbSet<SiteSubmittalSubmission> SiteSubmittalSubmissions => Set<SiteSubmittalSubmission>();
     public DbSet<SiteSubmittalRecipient> SiteSubmittalRecipients => Set<SiteSubmittalRecipient>();
+    public DbSet<MaterialSample> MaterialSamples => Set<MaterialSample>();
+    public DbSet<MaterialSampleBoqLine> MaterialSampleBoqLines => Set<MaterialSampleBoqLine>();
+    public DbSet<MaterialSampleRound> MaterialSampleRounds => Set<MaterialSampleRound>();
+    public DbSet<MaterialSampleFile> MaterialSampleFiles => Set<MaterialSampleFile>();
     public DbSet<RfqBid> RfqBids => Set<RfqBid>();
     public DbSet<RfqInvitation> RfqInvitations => Set<RfqInvitation>();
     public DbSet<RfqDocument> RfqDocuments => Set<RfqDocument>();
@@ -1826,6 +1830,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
         VariationOrderModelConfiguration.Configure(modelBuilder);
         RfiModelConfiguration.Configure(modelBuilder);
         SiteSubmittalModelConfiguration.Configure(modelBuilder);
+        MaterialSampleModelConfiguration.Configure(modelBuilder);
 
         modelBuilder.Entity<ProjectBoqRevision>(b =>
         {
