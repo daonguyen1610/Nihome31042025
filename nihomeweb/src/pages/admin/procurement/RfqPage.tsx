@@ -7,6 +7,8 @@ import { useEffect, useRef, useState, type MouseEvent } from "react";
 import { personOption } from "@/lib/people";
 import { MoveHorizontal } from "lucide-react";
 import { Link, useSearchParams } from "react-router-dom";
+import { PageHeader } from "@/components/admin/ListLayout";
+import { ProjectBar } from "@/components/admin/ProjectBar";
 import AdminLayout from "@/components/layout/AdminLayout";
 import { PageEmpty, PageError, PageLoading } from "@/components/PageState";
 import { Button } from "@/components/ui/button";
@@ -95,32 +97,22 @@ export default function RfqPage() {
   return (
     <AdminLayout>
       <div className="space-y-6">
-        <header>
-          <h1 className="text-2xl font-semibold">{t("rfq.title")}</h1>
-          <p className="mt-2 text-sm text-muted-foreground">{t("rfq.subtitle")}</p>
-        </header>
+        <PageHeader title={t("rfq.title")} description={t("rfq.subtitle")} />
         {loading ? (
           <PageLoading />
         ) : error ? (
           <PageError message={error} onRetry={() => setRetry((x) => x + 1)} />
         ) : (
           <>
-            <div className="max-w-xl space-y-1.5">
-              <p className="text-sm font-medium">{t("procurement.project.label")}</p>
-              <SearchableSelect
-                ariaLabel={t("procurement.project.label")}
-                value={projectId ? String(projectId) : null}
-                onChange={(value) => setParams(value ? { projectId: value } : {})}
-                options={projects.map((projectOption) => ({
-                  value: String(projectOption.id),
-                  label: `${projectOption.code} · ${projectOption.name}`,
-                  hint: projectOption.customerName,
-                }))}
-                placeholder={t("procurement.project.placeholder")}
-                searchPlaceholder={t("rfq.projectSearch")}
-                emptyText={t("procurement.project.empty")}
-              />
-            </div>
+            <ProjectBar
+              id="rfq-project"
+              label={t("procurement.project.label")}
+              placeholder={t("procurement.project.placeholder")}
+              projects={projects}
+              selectedProjectId={projectId || null}
+              onChange={(value) => setParams(value ? { projectId: value } : {})}
+              disabled={projects.length === 0}
+            />
             {!projectId ? (
               <PageEmpty message={t("procurement.project.emptySelection")} />
             ) : !project ? (
