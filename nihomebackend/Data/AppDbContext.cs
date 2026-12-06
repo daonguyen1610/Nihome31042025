@@ -3417,7 +3417,19 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
                 .OnDelete(DeleteBehavior.NoAction);
 
             b.HasIndex(d => d.DesignProjectId);
-            b.HasIndex(d => new { d.DesignProjectId, d.DrawingCode }).IsUnique();
+            b.HasIndex(d => new { d.DesignProjectId, d.DrawingCode, d.RevisionNumber }).IsUnique();
+            // One live successor per drawing: a Rev in progress or a released one. A rejected Rev frees the slot.
+            b.HasIndex(d => d.SupersedesShopDrawingId).IsUnique()
+                .HasFilter("[SupersedesShopDrawingId] IS NOT NULL AND [Status] <> 'Rejected'");
+            b.HasOne(d => d.SupersedesShopDrawing)
+                .WithMany()
+                .HasForeignKey(d => d.SupersedesShopDrawingId)
+                .OnDelete(DeleteBehavior.NoAction);
+            // Deleting a whole project removes drawing_revisions and shop_drawings together; the link must not block it.
+            b.HasOne(d => d.RevisionRecord)
+                .WithMany()
+                .HasForeignKey(d => d.RevisionRecordId)
+                .OnDelete(DeleteBehavior.SetNull);
             b.HasIndex(d => d.DisciplineCode);
             b.HasIndex(d => d.Status);
         });

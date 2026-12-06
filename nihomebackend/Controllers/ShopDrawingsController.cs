@@ -129,6 +129,36 @@ public class ShopDrawingsController(
         }
     }
 
+    [HttpPost("{id:int}/revisions")]
+    [RequirePermission("design.shop", "view")]
+    public async Task<ActionResult<ShopDrawingResponse>> CreateRevision(
+        int id, [FromBody] CreateShopDrawingRevisionRequest request, CancellationToken ct)
+    {
+        var userId = GetUserId();
+        if (userId is null) return Unauthorized();
+        if (!await CanAccessAsync(userId.Value, id, DesignProjectAction.Update, ct)) return NotFound();
+        try
+        {
+            var response = await svc.CreateRevisionAsync(id, request, userId.Value, ct);
+            if (response is null) return NotFound();
+            audit.Log(new AuditEvent
+            {
+                Action = "shop-drawing.revision.create",
+                ResourceType = EntityTypes.ShopDrawing,
+                ResourceId = id.ToString(),
+                Message = $"Shop-drawing #{id} got new Rev R{response.RevisionNumber} (#{response.Id}).",
+                NewValue = response,
+            });
+            return Created($"api/shop-drawings/{response.Id}", response);
+        }
+        catch (ShopDrawingOperationException ex)
+        {
+            var body = new { code = ex.Code, message = ex.Message };
+            return ex.Code is "SHOP_REV_NOT_RELEASED" or "SHOP_REV_SUPERSEDED" or "SHOP_REV_OPEN_EXISTS"
+                ? Conflict(body) : BadRequest(body);
+        }
+    }
+
     [HttpGet("{id:int}/deletion-impact")]
     [RequirePermission("design.records", "hard-delete")]
     public async Task<ActionResult<DeletionImpactResponse>> GetDeletionImpact(int id, CancellationToken ct)

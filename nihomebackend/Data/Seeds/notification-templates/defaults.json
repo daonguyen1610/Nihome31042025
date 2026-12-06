@@ -347,6 +347,12 @@
       "adminDescription": "Notify procurement recipients when an IFC packet is released to them."
     },
     {
+      "code": "design-ifc.revision-released",
+      "module": "design.ifc",
+      "channel": "InApp",
+      "adminDescription": "Sent once to the recipients of the replaced packets, the site manager and the owners of tasks linked to a drawing when a new Rev of a released drawing is released. Variables: releaseNumber, projectCode, drawings."
+    },
+    {
       "code": "design-ifc.approval-requested",
       "module": "design.ifc",
       "channel": "InApp",

@@ -21,4 +21,11 @@ public class ConstructionDrawingResponse
     public string? FileName { get; set; }
     public string? ContentType { get; set; }
     public bool HasFile { get; set; }
+    /// <summary>A newer Rev has been released: the drawing is no longer in force on site, but stays on the task.</summary>
+    public bool Expired { get; set; }
+    public DateTime? SupersededAt { get; set; }
+    /// <summary>The newest released Rev of the same drawing, to switch the task to.</summary>
+    public int? ReplacementIfcReleaseItemId { get; set; }
+    /// <summary>False when the task is finished or cancelled, so its drawings are left as they were.</summary>
+    public bool CanSwitch { get; set; }
 }

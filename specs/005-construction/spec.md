@@ -273,7 +273,7 @@ BCH lập RFI, người thực hiện trả lời, người lập đóng hoặc 
 - CM tạo được hồ sơ thay BCH và sửa, gửi, xóa được bản nháp hoặc bản bị từ chối của BCH nếu có quyền duyệt của phân hệ.
 - Liên kết trong hồ sơ bàn giao chỉ nhận HTTP(S) hoặc đường dẫn nội bộ bắt đầu bằng `/`. Liên kết khác chỉ hiện dạng chữ.
 - Tài liệu bằng chứng QA/QC phải có sẵn trong Tài liệu dự án và chỉ xuất hiện một lần trong một hồ sơ. Hệ thống không đoán loại từ tên tệp.
-- Bản vẽ thi công liên kết tối đa 200 bản vẽ IFC đã phát hành cùng dự án. Chưa có tự thay revision.
+- Bản vẽ thi công liên kết tối đa 200 bản vẽ IFC đã phát hành cùng dự án. Chưa có tự thay revision: bản IFC Hết hiệu lực khi có Rev mới (`003-design` FR-031 đến FR-037, issue #512, Partial) không còn chọn được, công việc đang gắn hiện nhãn và nút chuyển sang Rev mới.
 - Xác nhận cung ứng không thay duyệt QS hay thanh toán.
 - Mất kết nối: BCH cần thử lại an toàn, gửi trùng không tạo bản ghi trùng (hiến pháp). Màn hình hiện chưa lưu thao tác offline để đồng bộ sau.
 
@@ -310,6 +310,7 @@ BCH lập RFI, người thực hiện trả lời, người lập đóng hoặc 
 - **FR-025** (Target): Đợt QS gửi chủ đầu tư MUST NOT đưa khối lượng vượt BOQ khi chưa có VO được chủ đầu tư xác nhận; phần đó vào mục Khối lượng chờ VO (câu 10). Code chưa so dòng QS với BOQ.
 - **FR-026** (Open decision): Câu 11 (19/11) đặt trọng số mặc định của công việc theo giá trị BOQ đã liên kết (chưa liên kết thì theo thời lượng), Phòng CM chỉnh tay. Quyết định 09/11/2026 và code (`CmScheduleService`) dùng trọng số Phòng CM nhập tay. Chủ sở hữu quyết định: NICON.
 - **FR-027** (Target): Tiến độ cuốn chiếu 2 tuần và phiếu gia hạn tiến độ (PRD v2 mục 3).
+- **FR-028** (Partial): Danh sách chọn bản vẽ của công việc thi công MUST chỉ gồm bản IFC đã phát hành và còn hiệu lực. Công việc chưa hoàn thành đang gắn bản Hết hiệu lực MUST hiện nhãn **Hết hiệu lực** và nút chuyển sang Rev mới, không tự đổi liên kết, và việc chuyển MUST ghi người và thời điểm. Công việc đã hoàn thành giữ nguyên liên kết. Chi tiết và thông báo ở `003-design` FR-034, FR-035 (issue #512, M-05).
 
 ### Key Entities
 

@@ -67,6 +67,7 @@ import {
   type ShopDrawingStatus,
 } from "@/services/adminApi";
 import { RevisionsPanel } from "./RevisionsPanel";
+import { StartRevisionDialog } from "./StartRevisionDialog";
 import { formatDate as formatDateInZone } from "@/lib/displaySettings";
 
 const STATUS_BADGE: Record<ShopDrawingStatus, string> = {
@@ -258,6 +259,7 @@ export const ShopDrawingTab = ({ project }: Props) => {
 
   // -------- revisions panel --------
   const [revisionsFor, setRevisionsFor] = useState<ShopDrawingResponse | null>(null);
+  const [revisingFor, setRevisingFor] = useState<ShopDrawingResponse | null>(null);
 
   // -------- file upload --------
   const [uploadingId, setUploadingId] = useState<number | null>(null);
@@ -606,12 +608,24 @@ export const ShopDrawingTab = ({ project }: Props) => {
               onTransition={(row, next) => void transition(row, next)}
               canViewRevisions={canViewRevisions}
               onOpenRevisions={setRevisionsFor}
+              onStartRevision={setRevisingFor}
               onUploadFile={(id, file) => void handleUploadFile(id, file)}
             />
           ))}
         </div>
       )}
 
+      {revisingFor ? (
+        <StartRevisionDialog
+          drawing={revisingFor}
+          onClose={() => setRevisingFor(null)}
+          onStarted={() => {
+            setRevisingFor(null);
+            toast({ title: t("shopDrawing.rev.started") });
+            void fetchRows();
+          }}
+        />
+      ) : null}
       {revisionsFor ? (
         <RevisionsPanel
           open={!!revisionsFor}
@@ -811,6 +825,7 @@ const DisciplineSection = ({
   onDelete,
   onTransition,
   onOpenRevisions,
+  onStartRevision,
   onUploadFile,
 }: {
   disciplineCode: string;
@@ -831,6 +846,7 @@ const DisciplineSection = ({
   onDelete: (row: ShopDrawingResponse) => void;
   onTransition: (row: ShopDrawingResponse, next: ShopDrawingStatus) => void;
   onOpenRevisions: (row: ShopDrawingResponse) => void;
+  onStartRevision: (row: ShopDrawingResponse) => void;
   onUploadFile: (id: number, file: File) => void;
 }) => {
   const [collapsed, setCollapsed] = useState(false);
@@ -882,6 +898,7 @@ const DisciplineSection = ({
                         <div className="min-w-0">
                           <p className="font-mono text-xs text-muted-foreground">
                             {row.drawingCode}
+                            {row.revisionNumber > 0 ? ` · R${row.revisionNumber}` : ""}
                           </p>
                           <p className="mt-0.5 break-words text-sm font-medium text-foreground">
                             {row.title}
@@ -928,6 +945,15 @@ const DisciplineSection = ({
                         >
                           {t(`shopDrawing.status.${row.status}`)}
                         </Badge>
+                        {row.supersededAt ? (
+                          <Badge
+                            variant="outline"
+                            className="whitespace-nowrap border-border text-muted-foreground"
+                            data-testid={`shop-drawing-expired-${row.id}`}
+                          >
+                            {t("shopDrawing.rev.expired")}
+                          </Badge>
+                        ) : null}
                         <span className="text-xs text-muted-foreground">
                           {formatDate(row.updatedAt, lang)}
                         </span>
@@ -945,6 +971,26 @@ const DisciplineSection = ({
                         ) : null}
                       </div>
                     </div>
+                    {canManage &&
+                    isShopStage &&
+                    row.status === "Released" &&
+                    !row.supersededAt &&
+                    !docs.some(
+                      (other) =>
+                        other.supersedesShopDrawingId === row.id &&
+                        other.status !== "Released" &&
+                        other.status !== "Rejected",
+                    ) ? (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="mt-2 h-8 text-xs"
+                        onClick={() => onStartRevision(row)}
+                        data-testid={`shop-drawing-start-rev-${row.id}`}
+                      >
+                        {t("shopDrawing.rev.start")}
+                      </Button>
+                    ) : null}
                     {canDelete ? (
                       <div className="mt-2 flex flex-wrap gap-1.5">
                         {isShopStage ? (

@@ -120,11 +120,13 @@ public partial class IfcReleaseService
 
         var now = DateTime.UtcNow;
         var last = index == steps.Count - 1;
+        var replaced = new List<ShopDrawing>();
         if (last)
         {
             // Everything checked at send is checked again: files, client approval and recipients may have moved.
             var hashes = await CheckReleasableAsync(entity, ct);
             Publish(entity, hashes, clickerUserId, now);
+            replaced = await ExpireReplacedAsync(entity, now, ct);
         }
         var clicker = (await PeopleAsync([clickerUserId], ct)).GetValueOrDefault(clickerUserId);
         steps[index] = step with { DecidedAt = now, ApproverUserId = clickerUserId, ApproverName = clicker?.Name ?? "" };
@@ -143,6 +145,7 @@ public partial class IfcReleaseService
             logger.LogInformation("IfcRelease {Id} released with {Count} drawings by user {UserId}",
                 entity.Id, entity.Items.Count, clickerUserId);
             await NotifyReleasedAsync(entity, ct);
+            await NotifyRevisionReleasedAsync(entity, replaced, ct);
         }
         else
         {

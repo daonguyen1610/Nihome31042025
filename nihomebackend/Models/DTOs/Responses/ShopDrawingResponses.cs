@@ -26,6 +26,11 @@ public class ShopDrawingResponse
     public string? OriginalFileName { get; set; }
     public long? FileSize { get; set; }
     public string? ContentType { get; set; }
+    /// <summary>0 for the original drawing; later Revs count up from the shown number of the drawing they replace.</summary>
+    public int RevisionNumber { get; set; }
+    public int? SupersedesShopDrawingId { get; set; }
+    /// <summary>Set when a newer Rev is released: the drawing is expired on site but its file is unchanged.</summary>
+    public DateTime? SupersededAt { get; set; }
     public DateTime CreatedAt { get; set; }
     public DateTime UpdatedAt { get; set; }
 }

@@ -60,6 +60,7 @@ import type {
   ShopDrawingListParams,
   ShopDrawingListResponse,
   ShopDrawingResponse,
+  CreateShopDrawingRevisionRequest,
   CreateShopDrawingRequest,
   UpdateShopDrawingRequest,
   BulkDeleteShopDrawingsRequest,
@@ -527,6 +528,8 @@ export const designApi = {
     api.delete(`/shop-drawings/${id}`, { data: body }),
   bulkDeleteShopDrawings: (body: BulkDeleteShopDrawingsRequest) =>
     api.post<ShopDrawingBulkDeleteResponse>("/shop-drawings/bulk-delete", body),
+  createShopDrawingRevision: (id: number, body: CreateShopDrawingRevisionRequest) =>
+    api.post<ShopDrawingResponse>(`/shop-drawings/${id}/revisions`, body),
   transitionShopDrawing: (id: number, body: TransitionShopDrawingStatusRequest) =>
     api.post<ShopDrawingResponse>(`/shop-drawings/${id}/status`, body),
   uploadShopDrawingFile: (id: number, file: File) => {

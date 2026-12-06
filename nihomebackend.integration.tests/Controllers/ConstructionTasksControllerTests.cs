@@ -108,6 +108,172 @@ public class ConstructionTasksControllerTests : IntegrationTestBase
         (await Client.GetAsync($"/api/construction-tasks/{task}/drawings/1/content")).StatusCode.Should().Be(HttpStatusCode.NotFound);
     }
 
+    // A drawing issued with a file, linked to a task, then replaced by a released Rev (issue #512).
+    private async Task<(int Task, int OldItem, int NewItem)> ExpiredDrawingOnATaskAsync()
+    {
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SUPER_ADMIN"));
+        var project = await CreateProjectAsync();
+        var task = await CreateTaskAsync(project, "2026-06-01", "2026-06-10");
+        var oldItem = await CreateIfcItemAsync(project, IfcReleaseStatus.Draft);
+        var drawingId = await WithDbAsync(async db =>
+        {
+            var row = await db.IfcReleaseItems.Include(x => x.ShopDrawing).ThenInclude(x => x.DesignProject).SingleAsync(x => x.Id == oldItem);
+            row.ShopDrawing.Status = ShopDrawingStatus.Drafting;
+            row.ShopDrawing.DesignProject.CurrentStage = DesignProjectStage.ShopDrawing;
+            await db.SaveChangesAsync();
+            return row.ShopDrawingId;
+        });
+        using var form = new MultipartFormDataContent();
+        using var file = new ByteArrayContent(System.Text.Encoding.UTF8.GetBytes("Rev 0 issued"));
+        file.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("application/pdf");
+        form.Add(file, "file", "rev0.pdf");
+        (await Client.PostAsync($"/api/shop-drawings/{drawingId}/upload", form)).EnsureSuccessStatusCode();
+        await WithDbAsync(async db =>
+        {
+            var row = await db.IfcReleaseItems.Include(x => x.ShopDrawing).Include(x => x.IfcRelease).SingleAsync(x => x.Id == oldItem);
+            row.IfcRelease.Status = IfcReleaseStatus.Released;
+            row.IfcRelease.ReleaseDate = DateTime.UtcNow;
+            row.ShopDrawing.Status = ShopDrawingStatus.Released;
+            await db.SaveChangesAsync();
+        });
+        var initial = (await Client.GetFromJsonAsync<ConstructionTaskDrawingsResponse>($"/api/construction-tasks/{task}/drawings"))!;
+        (await Client.PutAsJsonAsync($"/api/construction-tasks/{task}/drawings",
+            new { version = initial.Version, ifcReleaseItemIds = new[] { oldItem } })).EnsureSuccessStatusCode();
+        var newItem = await WithDbAsync(async db =>
+        {
+            var old = await db.IfcReleaseItems.Include(x => x.ShopDrawing).SingleAsync(x => x.Id == oldItem);
+            var release = new IfcRelease
+            {
+                DesignProjectId = project,
+                ReleaseNumber = $"IFC-{Guid.NewGuid():N}",
+                Title = "Rev 1",
+                Status = IfcReleaseStatus.Released,
+                ReleaseDate = DateTime.UtcNow.AddMinutes(1),
+            };
+            var rev = new IfcReleaseItem
+            {
+                IfcRelease = release,
+                ShopDrawing = new ShopDrawing
+                {
+                    DesignProjectId = project,
+                    DrawingCode = old.ShopDrawing.DrawingCode,
+                    Title = old.ShopDrawing.Title,
+                    ConstructionItem = old.ShopDrawing.ConstructionItem,
+                    DisciplineCode = old.ShopDrawing.DisciplineCode,
+                    Status = ShopDrawingStatus.Released,
+                    RevisionNumber = 1,
+                    SupersedesShopDrawingId = old.ShopDrawingId,
+                },
+            };
+            db.IfcReleaseItems.Add(rev);
+            old.ShopDrawing.SupersededAt = DateTime.UtcNow;
+            await db.SaveChangesAsync();
+            return rev.Id;
+        });
+        return (task, oldItem, newItem);
+    }
+
+    [Fact]
+    public async Task Drawings_ADrawingReplacedByANewRev_StaysOnTheTaskMarkedExpired_AndSwitches()
+    {
+        var (task, oldItem, newItem) = await ExpiredDrawingOnATaskAsync();
+
+        var current = (await Client.GetFromJsonAsync<ConstructionTaskDrawingsResponse>($"/api/construction-tasks/{task}/drawings"))!;
+        current.Available.Select(x => x.IfcReleaseItemId).Should().BeEquivalentTo([newItem]);
+        var expired = current.Linked.Should().ContainSingle(x => x.IfcReleaseItemId == oldItem).Subject;
+        (expired.Expired, expired.ReplacementIfcReleaseItemId, expired.CanSwitch).Should().Be((true, newItem, true));
+        var content = await Client.GetAsync($"/api/construction-tasks/{task}/drawings/{oldItem}/content");
+        content.StatusCode.Should().Be(HttpStatusCode.OK);
+        (await content.Content.ReadAsStringAsync()).Should().Be("Rev 0 issued");
+
+        var switched = await Client.PutAsJsonAsync($"/api/construction-tasks/{task}/drawings",
+            new { version = current.Version, ifcReleaseItemIds = new[] { newItem } });
+        switched.StatusCode.Should().Be(HttpStatusCode.OK, await switched.Content.ReadAsStringAsync());
+        var after = (await switched.Content.ReadFromJsonAsync<ConstructionTaskDrawingsResponse>())!;
+        after.Linked.Select(x => x.IfcReleaseItemId).Should().BeEquivalentTo([newItem]);
+        after.Linked[0].Expired.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task Drawings_ARevOfARev_PointsTheOldestDrawingAtTheNewestRelease()
+    {
+        var (task, oldItem, middleItem) = await ExpiredDrawingOnATaskAsync();
+        var newest = await WithDbAsync(async db =>
+        {
+            var middle = await db.IfcReleaseItems.Include(x => x.ShopDrawing).SingleAsync(x => x.Id == middleItem);
+            var rev = new IfcReleaseItem
+            {
+                IfcRelease = new IfcRelease
+                {
+                    DesignProjectId = middle.ShopDrawing.DesignProjectId,
+                    ReleaseNumber = $"IFC-{Guid.NewGuid():N}",
+                    Title = "Rev 2",
+                    Status = IfcReleaseStatus.Released,
+                    ReleaseDate = DateTime.UtcNow.AddMinutes(2),
+                },
+                ShopDrawing = new ShopDrawing
+                {
+                    DesignProjectId = middle.ShopDrawing.DesignProjectId,
+                    DrawingCode = middle.ShopDrawing.DrawingCode,
+                    Title = middle.ShopDrawing.Title,
+                    ConstructionItem = middle.ShopDrawing.ConstructionItem,
+                    DisciplineCode = middle.ShopDrawing.DisciplineCode,
+                    Status = ShopDrawingStatus.Released,
+                    RevisionNumber = 2,
+                    SupersedesShopDrawingId = middle.ShopDrawingId,
+                },
+            };
+            db.IfcReleaseItems.Add(rev);
+            middle.ShopDrawing.SupersededAt = DateTime.UtcNow;
+            await db.SaveChangesAsync();
+            return rev.Id;
+        });
+
+        var current = (await Client.GetFromJsonAsync<ConstructionTaskDrawingsResponse>($"/api/construction-tasks/{task}/drawings"))!;
+
+        current.Available.Select(x => x.IfcReleaseItemId).Should().BeEquivalentTo([newest]);
+        current.Linked.Should().ContainSingle(x => x.IfcReleaseItemId == oldItem).Which.ReplacementIfcReleaseItemId.Should().Be(newest);
+    }
+
+    [Fact]
+    public async Task Drawings_AnExpiredDrawingCannotBeLinkedAgain_ButKeepsItsExistingLink()
+    {
+        var (task, oldItem, newItem) = await ExpiredDrawingOnATaskAsync();
+        var current = (await Client.GetFromJsonAsync<ConstructionTaskDrawingsResponse>($"/api/construction-tasks/{task}/drawings"))!;
+        var project = await WithDbAsync(db => db.ConstructionTasks.Where(x => x.Id == task).Select(x => x.DesignProjectId).SingleAsync());
+        var other = await CreateTaskAsync(project, "2026-06-01", "2026-06-10");
+        var otherVersion = (await Client.GetFromJsonAsync<ConstructionTaskDrawingsResponse>($"/api/construction-tasks/{other}/drawings"))!.Version;
+
+        var refused = await Client.PutAsJsonAsync($"/api/construction-tasks/{other}/drawings",
+            new { version = otherVersion, ifcReleaseItemIds = new[] { oldItem } });
+        refused.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await WithDbAsync(db => db.ConstructionTaskDrawings.CountAsync(x => x.ConstructionTaskId == other))).Should().Be(0);
+
+        // The task that already has the link keeps it while adding the new Rev.
+        var both = await Client.PutAsJsonAsync($"/api/construction-tasks/{task}/drawings",
+            new { version = current.Version, ifcReleaseItemIds = new[] { oldItem, newItem } });
+        both.StatusCode.Should().Be(HttpStatusCode.OK, await both.Content.ReadAsStringAsync());
+    }
+
+    [Fact]
+    public async Task Drawings_AFinishedTaskKeepsItsExpiredDrawing()
+    {
+        var (task, oldItem, newItem) = await ExpiredDrawingOnATaskAsync();
+        await WithDbAsync(async db =>
+        {
+            (await db.ConstructionTasks.SingleAsync(x => x.Id == task)).Status = ConstructionTaskStatus.Completed;
+            await db.SaveChangesAsync();
+        });
+        var current = (await Client.GetFromJsonAsync<ConstructionTaskDrawingsResponse>($"/api/construction-tasks/{task}/drawings"))!;
+        current.Linked.Should().ContainSingle(x => x.IfcReleaseItemId == oldItem).Which.CanSwitch.Should().BeFalse();
+
+        var swap = await Client.PutAsJsonAsync($"/api/construction-tasks/{task}/drawings",
+            new { version = current.Version, ifcReleaseItemIds = new[] { newItem } });
+
+        swap.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await WithDbAsync(db => db.ConstructionTaskDrawings.AnyAsync(x => x.ConstructionTaskId == task && x.IfcReleaseItemId == oldItem))).Should().BeTrue();
+    }
+
     private async Task<int> CreateIfcItemAsync(int projectId, IfcReleaseStatus status)
     {
         return await WithDbAsync(async db =>
