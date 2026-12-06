@@ -653,6 +653,7 @@ function StepDialog({
     t("siteSubmittals.field.responsible"),
     <select
       id="ss-responsible"
+      aria-label={t("siteSubmittals.field.responsible")}
       className={selectClass}
       value={v.responsibleUserId || ""}
       onChange={(e) => set({ responsibleUserId: Number(e.target.value) })}
@@ -671,6 +672,7 @@ function StepDialog({
     t("siteSubmittals.field.source"),
     <select
       id="ss-source"
+      aria-label={t("siteSubmittals.field.source")}
       className={selectClass}
       value={v.source}
       onChange={(e) => set({ source: e.target.value as SiteSubmittalSource })}
@@ -687,6 +689,7 @@ function StepDialog({
     t("siteSubmittals.field.note"),
     <Textarea
       id="ss-note"
+      aria-label={t("siteSubmittals.field.note")}
       value={v.note}
       maxLength={1000}
       onChange={(e) => set({ note: e.target.value })}
@@ -767,6 +770,7 @@ function StepDialog({
                     t("siteSubmittals.field.reviewComment"),
                     <Textarea
                       id="ss-comment"
+                      aria-label={t("siteSubmittals.field.reviewComment")}
                       value={v.reviewComment}
                       maxLength={2000}
                       onChange={(e) => set({ reviewComment: e.target.value })}
@@ -827,6 +831,11 @@ function StepDialog({
                 ),
                 <Textarea
                   id="ss-reason"
+                  aria-label={t(
+                    step === "recall"
+                      ? "siteSubmittals.field.recallReason"
+                      : "siteSubmittals.field.cancelReason",
+                  )}
                   value={v.reason}
                   maxLength={1000}
                   onChange={(e) => set({ reason: e.target.value })}
