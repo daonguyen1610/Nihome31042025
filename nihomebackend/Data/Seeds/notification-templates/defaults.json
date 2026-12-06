@@ -196,6 +196,8 @@
     {"code": "construction.rfi.assigned", "module": "construction.rfis", "channel": "InApp", "adminDescription": "Notify the named responder when an RFI (PH-08) is raised or asked again."},
     {"code": "construction.rfi.answered", "module": "construction.rfis", "channel": "InApp", "adminDescription": "Notify the RFI requester when the responder answers."},
     {"code": "construction.rfi.queued", "module": "construction.rfis", "channel": "InApp", "adminDescription": "Notify the design department head when an RFI is sent to Thiết kế without a named person, so they assign someone."},
+    {"code": "construction.siteSubmittal.distributed", "module": "construction.shop-drawings", "channel": "InApp", "adminDescription": "Notify a project member when a shop drawing of the site register is distributed to them."},
+    {"code": "construction.siteSubmittal.recalled", "module": "construction.shop-drawings", "channel": "InApp", "adminDescription": "Notify the members a shop drawing was distributed to when it is recalled."},
     {
       "code": "procurement.material-alert.detected",
       "module": "procurement.material-alerts",

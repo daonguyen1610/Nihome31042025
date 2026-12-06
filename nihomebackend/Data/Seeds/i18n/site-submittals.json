@@ -1,0 +1,74 @@
+[
+  {
+    "key": "nav.siteSubmittals",
+    "category": "nav",
+    "vi": "Sổ shop drawing",
+    "en": "Shop drawing register",
+    "zh": "Shop Drawing 台账",
+    "ja": "ショップドローイング台帳"
+  },
+  {
+    "key": "rbac.perm.construction.shop-drawings.view.label",
+    "category": "rbac",
+    "vi": "Xem sổ shop drawing",
+    "en": "View the shop drawing register",
+    "zh": "查看 Shop Drawing 台账",
+    "ja": "ショップドローイング台帳の閲覧"
+  },
+  {
+    "key": "rbac.perm.construction.shop-drawings.view.description",
+    "category": "rbac",
+    "vi": "Xem sổ shop drawing của dự án được phân công và mở tệp của sổ.",
+    "en": "View the shop drawing register of assigned projects and open its files.",
+    "zh": "查看所分配项目的 Shop Drawing 台账并打开其文件。",
+    "ja": "担当プロジェクトのショップドローイング台帳を閲覧し、そのファイルを開きます。"
+  },
+  {
+    "key": "rbac.perm.construction.shop-drawings.manage.label",
+    "category": "rbac",
+    "vi": "Lập và cập nhật sổ shop drawing",
+    "en": "Keep the shop drawing register",
+    "zh": "编制并更新 Shop Drawing 台账",
+    "ja": "ショップドローイング台帳の作成と更新"
+  },
+  {
+    "key": "rbac.perm.construction.shop-drawings.manage.description",
+    "category": "rbac",
+    "vi": "Lập dòng, trình duyệt, ghi ý kiến sửa, ghi duyệt, phân phối, thu hồi và hủy dòng của sổ, rồi xuất sổ TC-M04.",
+    "en": "Add rows, submit, record change requests and approvals, distribute, recall and cancel rows, and export form TC-M04.",
+    "zh": "新增行、提交、记录修改意见和批准、分发、收回、取消行，并导出表单 TC-M04。",
+    "ja": "行の追加、提出、修正依頼と承認の記録、配布、回収、行の取消を行い、様式 TC-M04 を出力します。"
+  },
+  {
+    "key": "notification.construction.siteSubmittal.distributed.title",
+    "category": "notifications",
+    "vi": "Shop drawing số {{number}} được phân phối cho bạn",
+    "en": "Shop drawing {{number}} was distributed to you",
+    "zh": "Shop Drawing {{number}} 已分发给您",
+    "ja": "ショップドローイング {{number}} があなたに配布されました"
+  },
+  {
+    "key": "notification.construction.siteSubmittal.distributed.body",
+    "category": "notifications",
+    "vi": "Dự án {{projectCode}}: {{workItem}}. Mở sổ shop drawing để xem tệp.",
+    "en": "Project {{projectCode}}: {{workItem}}. Open the shop drawing register to see the file.",
+    "zh": "项目 {{projectCode}}：{{workItem}}。请打开 Shop Drawing 台账查看文件。",
+    "ja": "プロジェクト {{projectCode}}：{{workItem}}。ショップドローイング台帳でファイルを確認してください。"
+  },
+  {
+    "key": "notification.construction.siteSubmittal.recalled.title",
+    "category": "notifications",
+    "vi": "Shop drawing số {{number}} đã bị thu hồi",
+    "en": "Shop drawing {{number}} was recalled",
+    "zh": "Shop Drawing {{number}} 已被收回",
+    "ja": "ショップドローイング {{number}} が回収されました"
+  },
+  {
+    "key": "notification.construction.siteSubmittal.recalled.body",
+    "category": "notifications",
+    "vi": "Dự án {{projectCode}}: {{workItem}}. Không dùng bản này để thi công. Lý do: {{reason}}.",
+    "en": "Project {{projectCode}}: {{workItem}}. Do not build from this copy. Reason: {{reason}}.",
+    "zh": "项目 {{projectCode}}：{{workItem}}。请勿按此版本施工。原因：{{reason}}。",
+    "ja": "プロジェクト {{projectCode}}：{{workItem}}。この版では施工しないでください。理由：{{reason}}。"
+  }
+]
