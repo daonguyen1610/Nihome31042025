@@ -320,6 +320,71 @@ urgent first) → one quiet strip of company numbers → charts.
 Administration. "Find a page" searches every page the account can open and
 ignores Vietnamese accents.
 
+### Project workspace patterns
+
+Added on 2026-12-06, after comparing Nicon with Procore's two-level tool menu, its
+card-based project overview and its bid leveling table (read from Procore's
+documentation, not from a live demo). These patterns set a standard for the screens
+still to be migrated. No screen is a reference implementation yet, and the file
+claims none of them as delivered. Nicon keeps its own palette, language and business
+rules.
+
+**Project workspace.** A page that works inside one project (the construction
+portals, project reports, a project's contracts and documents) opens with the same
+frame: `PageHeader` (title, one line of help, actions) → one bordered project bar →
+page tabs → content.
+
+The project bar is a single row: project code and name, the project's status pill,
+its current stage and a "Change project" control. It replaces the wide project
+dropdown that `ConstructionWorkspaceShell` puts in the page header, which shows only
+code and name. The rules in Layout still hold: one selector per workspace, and the
+project, tab and record stay in the URL and survive refresh and redirects. A project
+change clears every dependent ID.
+
+**Project overview.** A project's home page says what is waiting on this project
+before anything else: the strip of key figures → the open work of this project,
+overdue first, each row naming the record, its owner and the next step → one ruled
+panel for each of the five CM areas (Schedule, Quantity and cost, Quality, Safety,
+Contracts) with its headline figure and a link to the tool. Panels are siblings,
+never nested. An area with no data says what is missing and links to the record that
+provides it; it never shows 0. Approval items join the open work only after the
+"Chờ tôi duyệt" tab of `specs/001-projects` is delivered.
+
+**Menu depth.** Navigation has two levels: a sidebar group, then a page. A page may
+have tabs, at most six. A seventh tab means the page is really two pages. Add no
+third menu level and no menu inside a tab.
+
+**Wide lists.** Inside `ListPanel` the heading row stays in view while the records
+scroll, and the first column (record name and code) stays in view when the table
+scrolls sideways. Rows keep one height: a second fact goes on the metadata line
+under the name, not into a taller row. "Columns" and the export button sit in the
+panel toolbar, left of the page's other tools.
+
+**Selecting rows.** A screen offers row selection only for an action that its spec
+lists as a bulk action and that the server authorizes for each record. Selected rows
+replace the toolbar with a bar showing the count and the action ("Send 4 for
+approval"). The result names every record that failed and why. Until a spec lists a
+bulk action, no screen shows row checkboxes.
+
+**Saved views.** `ListTabs` are the built-in quick views. Personal saved filters are
+a `Target` in `specs/009-reports-kpi` and `specs/010-platform`. When they ship, they
+appear as a "Views" menu at the right end of the `ListTabs` row, and a view keeps its
+filters, columns and sort. Until then no screen shows a "Views" control.
+
+**Side-by-side comparison.** Quotes, tenders and plan versions that a person must
+choose between sit in one table: items in rows, one column per candidate, sorted by
+total with the lowest first, and the score beside the total where the spec scores
+quotes. The lowest total and the chosen candidate carry written labels ("Lowest
+total", "Selected"). The reasons that `specs/013-rfq-three-quotes` requires (fewer
+than three quotes, or a lower-scored vendor chosen) sit in a notice under the table
+and stay in the record's history. Below `xl` each candidate becomes a stacked card
+with the same rows.
+
+**Phone first screen.** On a phone, the first screen of a site portal (BCH) shows
+the person's open work, with the one primary action within thumb reach. The other
+portals and tabs come below it. A tab row that does not fit scrolls inside its own
+row, never the page.
+
 ## Elevation & Depth
 
 Flat by default. Ordinary content is separated by surface tone, spacing and a 1px
@@ -440,7 +505,8 @@ decoration.
 
 ### Do:
 
-- **Do** show project, record, state and next permitted action together.
+- **Do** show project, record, state and next permitted action together. Inside a
+  project, the project bar does this for the whole page.
 - **Do** put waiting, overdue and blocked work where the eye lands first.
 - **Do** explain a blocked action: the reason and the step that unblocks it.
 - **Do** say what is true: a file waiting for Google Drive is not synchronized, a
@@ -457,6 +523,8 @@ decoration.
 ### Don't:
 
 - **Don't** hard-code status colours or use raw palette classes.
+- **Don't** add a third menu level, a menu inside a tab, a seventh tab, or a
+  checkbox, "Views" control or bulk bar that no spec has delivered.
 - **Don't** use colour alone, or a tooltip or truncation alone, to carry a name,
   reason or prerequisite.
 - **Don't** make a row-level delete the loudest thing in a row.
