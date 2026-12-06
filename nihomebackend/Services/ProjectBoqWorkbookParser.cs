@@ -108,12 +108,13 @@ public static partial class ProjectBoqWorkbookParser
     private static XLWorkbook Open(byte[] content)
     {
         try { return new XLWorkbook(new MemoryStream(content)); }
-        catch (Exception exception) when (exception is InvalidDataException or ArgumentException or FormatException or IOException or ObjectDisposedException
-            or DocumentFormat.OpenXml.Packaging.OpenXmlPackageException or System.Xml.XmlException
-            // ClosedXML dereferences a missing part of a package that is a zip but not a workbook.
-            or NullReferenceException)
-        { throw new BoqWorkbookException("file"); }
+        catch (Exception exception) when (NotAWorkbook(exception)) { throw new BoqWorkbookException("file"); }
     }
+
+    // NullReferenceException: ClosedXML dereferences a missing part of a package that is a zip but not a workbook.
+    private static bool NotAWorkbook(Exception exception) =>
+        exception is InvalidDataException or ArgumentException or FormatException or IOException or ObjectDisposedException
+            or DocumentFormat.OpenXml.Packaging.OpenXmlPackageException or System.Xml.XmlException or NullReferenceException;
 
     private static void ReadTemplateSheet(XLWorkbook book, BoqTemplateSheet profile, int sheetNumber, decimal tolerance, BoqWorkbookParseResult result)
     {
@@ -217,6 +218,9 @@ public static partial class ProjectBoqWorkbookParser
                 // Keep the workbook's figure (GNF rounds each amount) so the lines add up to its total.
                 if (sourceAmount.HasValue) amount = decimal.Round(sourceAmount.Value, 4, MidpointRounding.AwayFromZero);
             }
+            // A sheet with an amount column but no readable price column still has the line's amount.
+            else if (profile.ItemsByQuantity && profile.AmountColumn != BoqHeaderDetector.Absent && Number(sheet, $"{profile.AmountColumn}{row}", result) is { } figure)
+                amount = decimal.Round(figure, 4, MidpointRounding.AwayFromZero);
             if (!price.HasValue) missingPrices++;
             if (unit.Length == 0) missingUnits++;
             items++;

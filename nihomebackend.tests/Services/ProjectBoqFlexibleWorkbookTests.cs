@@ -234,6 +234,31 @@ public sealed class ProjectBoqFlexibleWorkbookTests
     }
 
     [Fact]
+    public void Layouts_WithSeveralQuantityColumns_TakesTheLastOne()
+    {
+        var found = ProjectBoqWorkbookParser.Layouts(CustomerList(sheet =>
+        {
+            sheet.Cell("B2").Value = "SL";
+            sheet.Cell("C2").Value = "Dài";
+            sheet.Cell("D2").Value = "KL";
+            sheet.Cell("E2").Value = "KL TỔNG";
+        }))[1].Detected!;
+
+        Assert.Equal("E", found.Quantity);
+    }
+
+    [Fact]
+    public void Parse_OtherTemplate_AnAmountColumnWithoutAPriceColumn_KeepsTheAmount()
+    {
+        var map = new BoqSheetMapping("Bill 1", 2, null, "A", "B", "C", null, "E");
+        var result = ProjectBoqWorkbookParser.Parse(CustomerList(), ProjectBoqTemplateCatalog.Other, [map]);
+
+        Assert.True(result.IsValid, string.Join(", ", result.Issues.Select(issue => $"{issue.Code}@{issue.Cell}")));
+        Assert.Equal([8_600_000m, 21_000_000m], result.Lines.Select(line => line.Amount));
+        Assert.Equal(29_600_000m, Assert.Single(result.Sheets).Total);
+    }
+
+    [Fact]
     public void Parse_AFileThatOnlyLooksLikeAWorkbook_IsRefusedAsAFile()
     {
         using var output = new MemoryStream();

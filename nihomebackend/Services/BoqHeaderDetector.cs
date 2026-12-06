@@ -25,7 +25,7 @@ public static partial class BoqHeaderDetector
     private static readonly (string Role, Func<string, bool> Matches)[] Roles =
     [
         ("Amount", text => Has(text, "thanhtien", "amount")),
-        ("UnitPrice", text => Has(text, "dongia", "dgia", "price") && !IsCode(text)),
+        ("UnitPrice", text => Has(text, "dongia", "dgia", "unitrate", "price") && !IsCode(text)),
         ("Quantity", text => Has(text, "khoiluong", "soluong", "qty", "quantity") || text == "kl" || text == "sl" || text.StartsWith("kl", StringComparison.Ordinal)),
         ("Unit", text => Has(text, "dvt", "donvi", "dvi", "unit")),
         ("Description", text => Has(text, "diengiai", "noidung", "congviec", "hangmuc", "danhmuc", "mota", "tenvattu", "tenhang", "vattu", "thietbi", "description", "workscope", "interpretation") && !IsCode(text)),
@@ -126,7 +126,8 @@ public static partial class BoqHeaderDetector
         return best;
     }
 
-    // The first (leftmost) column of each role in one row.
+    // The first (leftmost) column of each role in one row. Quantity takes the last: "SL" and "Dài" columns
+    // that multiply into a "KL tổng" column come before the total the item is counted by.
     private static Dictionary<string, string> RolesIn(IXLWorksheet sheet, int row, int columns)
     {
         var found = new Dictionary<string, string>();
@@ -135,7 +136,8 @@ public static partial class BoqHeaderDetector
             var text = Key(HeaderText(sheet, row, column));
             if (text.Length == 0) continue;
             var role = Roles.FirstOrDefault(item => item.Matches(text)).Role;
-            if (role != null) found.TryAdd(role, XLHelper.GetColumnLetterFromNumber(column));
+            if (role == "Quantity") found[role] = XLHelper.GetColumnLetterFromNumber(column);
+            else if (role != null) found.TryAdd(role, XLHelper.GetColumnLetterFromNumber(column));
         }
         return found;
     }
