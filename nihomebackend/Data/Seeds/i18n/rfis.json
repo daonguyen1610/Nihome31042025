@@ -478,5 +478,53 @@
     "en": "Design department (waiting for head {name} to assign)",
     "zh": "设计部（等待负责人 {name} 分配）",
     "ja": "設計部（部門長 {name} の割当待ち）"
+  },
+  {
+    "key": "rfis.queue.pageTitle",
+    "category": "rfis",
+    "vi": "Hàng chờ phân người của Thiết kế",
+    "en": "Design assignment queue",
+    "zh": "设计部待分配队列",
+    "ja": "設計部の割当待ち"
+  },
+  {
+    "key": "rfis.queue.taskTitle",
+    "category": "rfis",
+    "vi": "Việc sửa bản vẽ theo yêu cầu cơ quan nhà nước",
+    "en": "Drawing changes requested by an authority",
+    "zh": "主管部门要求的图纸修改任务",
+    "ja": "行政機関の要求による図面修正"
+  },
+  {
+    "key": "rfis.queue.taskDescription",
+    "category": "rfis",
+    "vi": "Pháp lý đã tạo việc nhưng đội dự án chưa có người thiết kế. Chọn người làm; người ngoài đội dự án sẽ được thêm vào đội.",
+    "en": "Legal raised the task but the project team has no designer. Choose who does it; a person outside the team is added to it.",
+    "zh": "法务已创建任务，但项目团队尚无设计人员。请选择负责人；团队外的人员将被加入团队。",
+    "ja": "法務がタスクを作成しましたが、プロジェクトチームに設計担当者がいません。担当者を選択してください。チーム外の人はチームに追加されます。"
+  },
+  {
+    "key": "rfis.queue.taskEmpty",
+    "category": "rfis",
+    "vi": "Không có việc sửa bản vẽ nào chờ phân người.",
+    "en": "No drawing changes are awaiting assignment.",
+    "zh": "没有待分配的图纸修改任务。",
+    "ja": "割当待ちの図面修正はありません。"
+  },
+  {
+    "key": "rfis.queue.taskDue",
+    "category": "rfis",
+    "vi": "Hạn {date}",
+    "en": "Due {date}",
+    "zh": "期限 {date}",
+    "ja": "期限 {date}"
+  },
+  {
+    "key": "rfis.queue.taskAssigned",
+    "category": "rfis",
+    "vi": "Đã phân người sửa bản vẽ.",
+    "en": "The drawing change was assigned.",
+    "zh": "已分配图纸修改任务。",
+    "ja": "図面修正を割り当てました。"
   }
 ]

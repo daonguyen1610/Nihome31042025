@@ -345,6 +345,8 @@ public sealed class DesignPermitIfcPipelineTests(NihomeWebApplicationFactory fac
             status,
             submittedAt = status == "Submitted" ? DateTime.UtcNow : (DateTime?)null,
             issuedAt = status == "Issued" ? DateTime.UtcNow : (DateTime?)null,
+            agencyRequest = status == "NeedMoreDocs" ? "Bổ sung hồ sơ theo yêu cầu" : null,
+            needsDrawingRevision = status == "NeedMoreDocs" ? false : (bool?)null,
         });
         response.IsSuccessStatusCode.Should().BeTrue(
             $"PATCH /api/permits/{id} to {status}: {await response.Content.ReadAsStringAsync()}");

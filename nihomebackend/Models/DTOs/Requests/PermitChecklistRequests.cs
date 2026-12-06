@@ -60,6 +60,19 @@ public class UpdatePermitChecklistItemRequest
     [StringLength(4000)]
     public string? Note { get; set; }
     public bool ClearNote { get; set; }
+
+    /// <summary>What the authority asked for. Required when the status moves to NeedMoreDocs.</summary>
+    [StringLength(3000)]
+    public string? AgencyRequest { get; set; }
+
+    /// <summary>Whether the request needs drawings to be revised. Required when the status moves to NeedMoreDocs.</summary>
+    public bool? NeedsDrawingRevision { get; set; }
+
+    /// <summary>Deadline for the design task. Required when drawings need revising.</summary>
+    public DateTime? DesignDeadline { get; set; }
+
+    /// <summary>Designer from the project team. Empty sends the task to the Thiết kế department head's queue.</summary>
+    public int? DesignerUserId { get; set; }
 }
 
 /// <summary>

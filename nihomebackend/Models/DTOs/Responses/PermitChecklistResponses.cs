@@ -53,6 +53,9 @@ public class PermitChecklistItemResponse
     /// <summary>True when the permit is Issued and <c>ExpiresAt</c> is within 30 days.</summary>
     public bool IsExpiringSoon { get; set; }
 
+    /// <summary>Times the authority sent the permit back: moves to Bổ sung hồ sơ or Bị từ chối.</summary>
+    public int ReturnCount { get; set; }
+
     public DateTime CreatedAt { get; set; }
     public DateTime UpdatedAt { get; set; }
 }

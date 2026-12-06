@@ -61,6 +61,19 @@ export interface RfiQueueItem {
   rowVersion: string;
 }
 
+/** A design task Pháp lý raised for an authority request, waiting for the design head to name a designer. */
+export interface PermitDesignQueueItem {
+  taskId: number;
+  workPackageId: number;
+  operationalProjectId: number;
+  projectCode: string;
+  projectName: string;
+  title: string;
+  request: string | null;
+  dueDate: string;
+  rowVersion: string;
+}
+
 export interface RfiDraft {
   issuingUnit: string;
   issuerReference: string;
@@ -81,6 +94,9 @@ export const rfisApi = {
   designers: () => api.get<RfiResponder[]>("/rfi-queue/designers"),
   assign: (id: number, userId: number, rowVersion: string) =>
     postIdempotent<Rfi>(`/rfi-queue/${id}/assign`, { userId, rowVersion }),
+  permitDesignQueue: () => api.get<PermitDesignQueueItem[]>("/permit-design-queue"),
+  assignPermitDesign: (taskId: number, userId: number, rowVersion: string) =>
+    postIdempotent<void>(`/permit-design-queue/${taskId}/assign`, { userId, rowVersion }),
   /** PH-08: the register as form TC-CB-M16, also filed in the project documents (Drive 05_ThiCong). */
   exportRegister: (projectId: number) =>
     api.post<Blob>(`${base(projectId)}/export`, null, { responseType: "blob" }),

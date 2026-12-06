@@ -6,6 +6,7 @@ using NihomeBackend.Data;
 using NihomeBackend.Models;
 using NihomeBackend.Models.DTOs.Requests;
 using NihomeBackend.Models.DTOs.Responses;
+using NihomeBackend.Models.Rbac;
 using NihomeBackend.Services;
 using nihomebackend.tests.Helpers;
 
@@ -20,6 +21,10 @@ public class PermitChecklistServiceTests : IDisposable
     private readonly AppDbContext _db;
     private readonly Mock<IBusinessDocumentStorageService> _documentStorage = new();
     private readonly Mock<IProjectDocumentStagingService> _projectDocuments = new();
+    private readonly Mock<INotificationService> _notifications = new();
+    private readonly Mock<IProjectAccessService> _access = new();
+    private readonly Mock<IProjectTeamService> _team = new();
+    private readonly PermitDesignTaskService _designTasks;
     private readonly PermitChecklistService _sut;
     private readonly int _userId;
     private readonly int _designProjectId;
@@ -28,11 +33,14 @@ public class PermitChecklistServiceTests : IDisposable
     public PermitChecklistServiceTests()
     {
         _db = DbContextFactory.Create();
+        _designTasks = new PermitDesignTaskService(
+            _db, _notifications.Object, _access.Object, _team.Object, NullLogger<PermitDesignTaskService>.Instance);
         _sut = new PermitChecklistService(
             _db,
             _documentStorage.Object,
             NullLogger<PermitChecklistService>.Instance,
-            _projectDocuments.Object);
+            _projectDocuments.Object,
+            _designTasks);
 
         var user = new ApplicationUser
         {
@@ -81,6 +89,159 @@ public class PermitChecklistServiceTests : IDisposable
     }
 
     public void Dispose() => _db.Dispose();
+
+    // ---------------- QT-04 bước 4: the authority asks for drawing changes ----------------
+
+    private (int Head, int Designer) SeedDesignDepartment(bool designerInTeam)
+    {
+        var design = new RoleGroup { Code = RoleGroupCodes.Design, LabelKey = "rbac.group.design" };
+        _db.RoleGroups.Add(design);
+        _db.SaveChanges();
+        var headRole = new Role { Code = RbacRoleCodes.DepartmentHead, Name = "Trưởng bộ phận", GrantsByDepartment = true };
+        var architectRole = new Role { Code = "ARCHITECT", Name = "Architect", RoleGroupId = design.Id };
+        _db.Roles.AddRange(headRole, architectRole);
+        _db.SaveChanges();
+        var head = new ApplicationUser { PhoneNumber = "0900000031", FullName = "Trưởng phòng TK", IsActive = true, RoleEntityId = headRole.Id, DepartmentRoleGroupId = design.Id };
+        var designer = new ApplicationUser { PhoneNumber = "0900000032", FullName = "KTS Lan", IsActive = true, RoleEntityId = architectRole.Id, DepartmentRoleGroupId = design.Id };
+        _db.Users.AddRange(head, designer);
+        _db.SaveChanges();
+        if (designerInTeam)
+        {
+            _db.OperationalProjectMembers.Add(new OperationalProjectMember
+            {
+                OperationalProjectId = _operationalProjectId,
+                UserId = designer.Id,
+                Position = "KTS",
+                StartedAt = DateTime.UtcNow.AddDays(-10),
+            });
+            _db.SaveChanges();
+        }
+        return (head.Id, designer.Id);
+    }
+
+    private async Task<int> SubmittedPermitAsync(int? ownerUserId)
+    {
+        var permit = new PermitChecklistItem
+        {
+            OperationalProjectId = _operationalProjectId,
+            PermitTypeCode = "gpxd",
+            Status = PermitStatus.Submitted,
+            SubmittedAt = DateTime.UtcNow.AddDays(-3),
+            SubmittedFilePath = "/files/business-documents/permits/gpxd.pdf",
+            OwnerUserId = ownerUserId,
+        };
+        _db.PermitChecklistItems.Add(permit);
+        await _db.SaveChangesAsync();
+        return permit.Id;
+    }
+
+    private static UpdatePermitChecklistItemRequest SendBack(bool needsRevision, int? designerUserId = null) => new()
+    {
+        Status = "NeedMoreDocs",
+        AgencyRequest = "Bổ sung mặt bằng thoát hiểm tầng 2",
+        NeedsDrawingRevision = needsRevision,
+        DesignDeadline = needsRevision ? DateTime.UtcNow.Date.AddDays(5) : null,
+        DesignerUserId = designerUserId,
+    };
+
+    [Fact]
+    public async Task NeedMoreDocs_WithDesignerInTeam_CreatesTheTaskAndVerifiedByThePermitOwner()
+    {
+        var (_, designer) = SeedDesignDepartment(designerInTeam: true);
+        var id = await SubmittedPermitAsync(_userId);
+
+        var response = await _sut.UpdateAsync(id, SendBack(true, designer), _userId);
+
+        Assert.Equal("NeedMoreDocs", response!.Status);
+        var task = await _db.DepartmentWorkTasks.Include(x => x.WorkPackage).SingleAsync(x => x.SourcePermitId == id);
+        Assert.Equal(designer, task.AssigneeUserId);
+        Assert.Equal(_userId, task.ApproverUserId);
+        Assert.False(task.AwaitingAssignment);
+        Assert.Equal(_operationalProjectId, task.WorkPackage.OperationalProjectId);
+        Assert.Equal(WorkPackageStatus.Active, task.WorkPackage.Status);
+        Assert.Contains("mặt bằng thoát hiểm", task.Description);
+        _notifications.Verify(x => x.NotifyFromTemplateAsync(designer, "work-task.assigned",
+            It.IsAny<IDictionary<string, string>>(), nameof(DepartmentWorkTask), task.Id, It.IsAny<string>(), It.IsAny<string>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task NeedMoreDocs_WithoutDesigner_WaitsInTheDesignHeadQueueUntilAssigned()
+    {
+        var (head, designer) = SeedDesignDepartment(designerInTeam: false);
+        var id = await SubmittedPermitAsync(_userId);
+
+        await _sut.UpdateAsync(id, SendBack(true), _userId);
+
+        var queue = await _designTasks.ListQueueAsync(head, default);
+        var item = Assert.Single(queue);
+        Assert.Empty(await _designTasks.ListQueueAsync(designer, default));
+
+        _access.Setup(x => x.CanViewOperationalProjectAsync(designer, _operationalProjectId, It.IsAny<CancellationToken>())).ReturnsAsync(true);
+        await Assert.ThrowsAsync<PermitChecklistOperationException>(() =>
+            _designTasks.AssignAsync(item.TaskId, designer, item.RowVersion, designer, default));
+        await _designTasks.AssignAsync(item.TaskId, designer, item.RowVersion, head, default);
+
+        var task = await _db.DepartmentWorkTasks.SingleAsync(x => x.Id == item.TaskId);
+        Assert.Equal(designer, task.AssigneeUserId);
+        Assert.False(task.AwaitingAssignment);
+        Assert.Empty(await _designTasks.ListQueueAsync(head, default));
+    }
+
+    [Fact]
+    public async Task NeedMoreDocs_WithoutDrawingChange_CreatesNoTask()
+    {
+        SeedDesignDepartment(designerInTeam: true);
+        var id = await SubmittedPermitAsync(_userId);
+
+        var response = await _sut.UpdateAsync(id, SendBack(false), _userId);
+
+        Assert.Equal("NeedMoreDocs", response!.Status);
+        Assert.Empty(_db.DepartmentWorkTasks);
+    }
+
+    [Theory]
+    [InlineData("", true)]
+    [InlineData("Bổ sung mặt bằng", null)]
+    public async Task NeedMoreDocs_WithoutTheRequestOrTheRevisionAnswer_KeepsTheStatus(string request, bool? needsRevision)
+    {
+        SeedDesignDepartment(designerInTeam: true);
+        var id = await SubmittedPermitAsync(_userId);
+
+        await Assert.ThrowsAsync<PermitChecklistOperationException>(() => _sut.UpdateAsync(id,
+            new UpdatePermitChecklistItemRequest { Status = "NeedMoreDocs", AgencyRequest = request, NeedsDrawingRevision = needsRevision }, _userId));
+
+        Assert.Equal(PermitStatus.Submitted, (await _db.PermitChecklistItems.AsNoTracking().SingleAsync(x => x.Id == id)).Status);
+    }
+
+    [Fact]
+    public async Task NeedMoreDocs_WhenTheTaskCannotBeMade_KeepsTheStatus()
+    {
+        var (_, designer) = SeedDesignDepartment(designerInTeam: true);
+        var noOwner = await SubmittedPermitAsync(null);
+        var ownerIsDesigner = await SubmittedPermitAsync(designer);
+
+        await Assert.ThrowsAsync<PermitChecklistOperationException>(() => _sut.UpdateAsync(noOwner, SendBack(true, designer), _userId));
+        await Assert.ThrowsAsync<PermitChecklistOperationException>(() => _sut.UpdateAsync(ownerIsDesigner, SendBack(true, designer), _userId));
+
+        Assert.All(_db.PermitChecklistItems.AsNoTracking(), x => Assert.Equal(PermitStatus.Submitted, x.Status));
+        Assert.Empty(_db.DepartmentWorkTasks);
+    }
+
+    [Fact]
+    public async Task ReturnCount_CountsEverySendBack()
+    {
+        var (_, designer) = SeedDesignDepartment(designerInTeam: true);
+        var id = await SubmittedPermitAsync(_userId);
+
+        await _sut.UpdateAsync(id, SendBack(true, designer), _userId);
+        await _sut.UpdateAsync(id, new UpdatePermitChecklistItemRequest { Status = "Submitted" }, _userId);
+        await _sut.UpdateAsync(id, new UpdatePermitChecklistItemRequest { Status = "Rejected" }, _userId);
+        await _sut.UpdateAsync(id, new UpdatePermitChecklistItemRequest { Note = "ghi chú không đổi trạng thái" }, _userId);
+
+        Assert.Equal(2, (await _sut.GetAsync(id))!.ReturnCount);
+        var list = await _sut.ListAsync(new PermitChecklistListParams { OperationalProjectId = _operationalProjectId });
+        Assert.Equal(2, list.Items.Single().ReturnCount);
+    }
 
     // ---------------- Create / Delete ----------------
 

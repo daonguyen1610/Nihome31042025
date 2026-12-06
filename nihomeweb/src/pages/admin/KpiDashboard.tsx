@@ -75,6 +75,8 @@ interface KpiEvidenceRecord {
   Name: string;
   Value: number;
   Basis: number;
+  /** Permits: times the authority sent the permit back. */
+  ReturnCount?: number | null;
 }
 
 /** The records behind a value, by code and name, with what each one contributed. */
@@ -97,7 +99,15 @@ const KpiEvidence = ({ item }: { item: KpiScoreResponse }) => {
         {records.map((record) => (
           <li key={`${record.Type}-${record.Id}`} className="flex justify-between gap-3">
             <span className="min-w-0 break-words">
-              {[record.Code, record.Name].filter(Boolean).join(" · ")}
+              {[
+                record.Code,
+                record.Name,
+                record.ReturnCount != null
+                  ? t("permits.returnCount", { count: record.ReturnCount })
+                  : "",
+              ]
+                .filter(Boolean)
+                .join(" · ")}
             </span>
             <span className="shrink-0">
               {item.aggregation === "Rate"

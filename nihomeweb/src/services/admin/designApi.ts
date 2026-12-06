@@ -371,6 +371,10 @@ export const designApi = {
     return api.get<PermitChecklistListResponse>(`/permits${qs ? `?${qs}` : ""}`);
   },
   getPermit: (id: number) => api.get<PermitChecklistItemResponse>(`/permits/${id}`),
+  getPermitDesignTeam: (id: number) =>
+    api.get<{ userId: number; name: string; position: string | null }[]>(
+      `/permits/${id}/design-team`,
+    ),
   getPermitHistory: (id: number) =>
     api.get<PermitChecklistHistoryResponse[]>(`/permits/${id}/history`),
   createPermit: (body: CreatePermitChecklistItemRequest) =>

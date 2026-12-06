@@ -2757,6 +2757,9 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
                 .HasForeignKey(item => item.KpiDefinitionId).OnDelete(DeleteBehavior.Restrict);
             b.HasOne(item => item.ProjectScheduleNode).WithMany()
                 .HasForeignKey(item => item.ProjectScheduleNodeId).OnDelete(DeleteBehavior.Restrict);
+            b.HasOne(item => item.SourcePermit).WithMany()
+                .HasForeignKey(item => item.SourcePermitId).OnDelete(DeleteBehavior.NoAction);
+            b.HasIndex(item => item.SourcePermitId);
             b.HasIndex(item => new { item.WorkPackageId, item.WbsCode }).IsUnique();
             b.HasIndex(item => new { item.WorkPackageId, item.DepartmentRoleGroupId, item.Status });
             b.HasIndex(item => new { item.AssigneeUserId, item.Status, item.PlannedEnd });
