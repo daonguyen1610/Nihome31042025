@@ -248,7 +248,7 @@ test("a quote whose approver can no longer decide it is taken back by Sales", as
     await expect(confirm.getByRole("button", { name: "Xoá" })).toHaveCount(0);
     // The notice lasts a few seconds and the click can return late on a slow runner: wait for it first.
     const withdrawn = expect(
-      page.getByText(`Đã rút lại báo giá ${code} về Nháp`).first(),
+      page.getByText(`Đã rút báo giá ${code} về Nháp`).first(),
     ).toBeVisible();
     await confirm.getByRole("button", { name: "Rút lại báo giá" }).click();
     await withdrawn;
