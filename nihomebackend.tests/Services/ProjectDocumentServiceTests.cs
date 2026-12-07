@@ -481,7 +481,7 @@ public sealed class ProjectDocumentServiceTests : IDisposable
                 ChecklistResultsJson = "[]",
                 WbsCode = "TC.02.01",
                 Title = "NICON approved foundation concrete laboratory results",
-                Status = ConstructionReviewStatus.CmApproved,
+                Status = QaQcDossierStatus.InternallyAccepted,
                 CreatedByUserId = 8,
                 CmReviewedByUserId = 7,
                 CmDecisionReason = "Laboratory and material evidence independently checked",
