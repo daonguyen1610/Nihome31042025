@@ -132,9 +132,11 @@ public class SiteDiaryService(
             throw new SiteDiaryOperationException($"Dự án #{request.DesignProjectId} không tồn tại.");
         }
 
+        var operationalProjectId = ConstructionProjectKey.Require(project);
+
         // Site diaries open once the owner handed the site over (BB-04); a project that already writes diaries keeps going.
         if (!await db.SiteDiaries.AnyAsync(d => d.DesignProjectId == request.DesignProjectId, ct)
-            && !await ConstructionOperationsService.HasActiveSiteHandoverAsync(db, project.OperationalProjectId, ct))
+            && !await ConstructionOperationsService.HasActiveSiteHandoverAsync(db, operationalProjectId, ct))
         {
             throw new SiteDiaryOperationException(HandoverRequiredMessage, HandoverRequiredCode);
         }
@@ -154,7 +156,7 @@ public class SiteDiaryService(
         var entity = new SiteDiary
         {
             DesignProjectId = request.DesignProjectId,
-            OperationalProjectId = ConstructionProjectKey.Require(project),
+            OperationalProjectId = operationalProjectId,
             DiaryDate = request.DiaryDate,
             WeatherCode = request.WeatherCode.Trim(),
             WeatherNote = TrimOrNull(request.WeatherNote),

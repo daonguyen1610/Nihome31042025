@@ -1682,8 +1682,9 @@ hồ sơ được gắn và số nhóm đã trùng khoá trong cùng một Dự 
 dưới đây và lưu cùng bản sao lưu. Không dùng `dotnet ef migrations script`
 để thử vì `THROW` không dừng các lô sau; chạy `dotnet ef database update` trên bản sao có
 sao lưu. API tạo của sáu loại trả `400 {code:"DESIGN_PROJECT_WITHOUT_PROJECT", field:"designProjectId"}`
-khi bộ hồ sơ chưa gắn Dự án; `PUT /api/design-projects/{id}` cho gắn Dự án một lần (đổi sang
-Dự án khác vẫn bị chặn). Đọc, quyền, chỉ mục duy nhất và xóa vẫn theo `DesignProjectId` cho
+khi bộ hồ sơ chưa gắn Dự án; `PUT /api/design-projects/{id}` cho gắn Dự án một lần, chỉ vào Dự án
+người gọi xem được (không thì `404`), vì việc gắn thêm đội của bộ hồ sơ vào Dự án; đổi sang
+Dự án khác vẫn bị chặn. Đọc, quyền, chỉ mục duy nhất và xóa vẫn theo `DesignProjectId` cho
 đến bước 2 và 3.
 
 ```sql

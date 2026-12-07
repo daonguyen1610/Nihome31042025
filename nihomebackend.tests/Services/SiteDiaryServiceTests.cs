@@ -162,14 +162,34 @@ public class SiteDiaryServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task CreateAsync_blocks_first_diary_when_design_project_has_no_operational_project()
+    public async Task CreateAsync_asks_for_a_project_before_the_handover_when_design_project_has_none()
     {
         var projectId = await NewProjectAsync("DP-2026-DIARY-NOOP", null);
 
-        var error = await Assert.ThrowsAsync<SiteDiaryOperationException>(() =>
+        await Assert.ThrowsAsync<DesignProjectWithoutProjectException>(() =>
             _sut.CreateAsync(Req(projectId: projectId), _userId));
+        Assert.Empty(_db.SiteDiaries.Where(d => d.DesignProjectId == projectId));
+    }
 
-        Assert.Equal(SiteDiaryService.HandoverRequiredCode, error.Code);
+    [Fact]
+    public async Task CreateAsync_keeps_writing_for_a_project_that_already_has_a_diary()
+    {
+        var projectId = await NewProjectAsync("DP-2026-DIARY-KEEP", OperationalNoHandover);
+        _db.SiteDiaries.Add(new SiteDiary
+        {
+            DesignProjectId = projectId,
+            OperationalProjectId = OperationalNoHandover,
+            DiaryDate = new DateOnly(2026, 6, 30),
+            WeatherCode = "sunny",
+            WorkPerformed = "Nhật ký có từ trước khi có cổng BB-04",
+            CreatedByUserId = _userId,
+        });
+        await _db.SaveChangesAsync();
+
+        var created = await _sut.CreateAsync(Req(projectId: projectId), _userId);
+
+        Assert.Equal("Draft", created.Status);
+        Assert.Equal(OperationalNoHandover, _db.SiteDiaries.Single(d => d.Id == created.Id).OperationalProjectId);
     }
 
     [Fact]

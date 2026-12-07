@@ -125,6 +125,9 @@ public class DesignProjectsController(
         var userId = GetUserId();
         if (userId is null) return Unauthorized();
         if (!await projectAccess.HasDesignProjectPermissionAsync(userId.Value, id, DesignProjectAction.Update, ct)) return NotFound();
+        // Attaching a dossier adds its team to the Project, so the user must already see that Project.
+        if (request.OperationalProjectId is { } projectId &&
+            !await projectAccess.CanViewOperationalProjectAsync(userId.Value, projectId, ct)) return NotFound();
         try
         {
             var response = await svc.UpdateAsync(id, request, userId.Value, ct);

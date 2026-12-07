@@ -32,7 +32,7 @@ public class ConstructionProjectKeyControllerTests : IntegrationTestBase
         await LoginAsync("SITE_COMMANDER");
         await AssertRefusedAsync("/api/punch-items", new { designProjectId = dossierId, title = "Gạch ốp bị nứt", severity = "High" });
 
-        // The project manager attaches the dossier to a Project; the same request now succeeds.
+        // Attach the dossier to a Project (setup through the database; the PUT path has its own test); the same request now succeeds.
         var projectId = await WithDbAsync(async db =>
         {
             var project = new OperationalProject { Code = $"PJ-Q16-{Guid.NewGuid():N}"[..16], Name = "Dự án Q-16", CustomerId = customerId };
@@ -81,6 +81,42 @@ public class ConstructionProjectKeyControllerTests : IntegrationTestBase
 
         refused.StatusCode.Should().Be(HttpStatusCode.BadRequest);
         (await WithDbAsync(db => db.HandoverRecords.CountAsync(item => item.OperationalProjectId == projectId))).Should().Be(1);
+    }
+
+    [Fact]
+    public async Task AttachDossier_OnlyToAProjectTheUserSees_AndOnlyOnce()
+    {
+        var managerId = await UserIdOfAsync("DESIGN_MANAGER");
+        var (dossierId, customerId) = await CreateDossierAsync(managerId, null);
+        var (hidden, visible, other) = await WithDbAsync(async db =>
+        {
+            OperationalProject New(string name, int? pm) =>
+                new() { Code = $"PJ-Q16-{Guid.NewGuid():N}"[..16], Name = name, CustomerId = customerId, ProjectManagerUserId = pm };
+            var projects = new[] { New("Dự án người khác", null), New("Dự án của tôi", managerId), New("Dự án thứ hai", managerId) };
+            db.OperationalProjects.AddRange(projects);
+            await db.SaveChangesAsync();
+            return (projects[0].Id, projects[1].Id, projects[2].Id);
+        });
+        object Body(int projectId) => new
+        {
+            name = "Hồ sơ Q-16 gắn Dự án",
+            customerId,
+            operationalProjectId = projectId,
+            designManagerUserId = managerId,
+        };
+        Task<int?> ProjectOfDossier() =>
+            WithDbAsync(db => db.DesignProjects.Where(item => item.Id == dossierId).Select(item => item.OperationalProjectId).SingleAsync());
+
+        await LoginAsync("DESIGN_MANAGER");
+
+        (await Client.PutAsJsonAsync($"/api/design-projects/{dossierId}", Body(hidden))).StatusCode.Should().Be(HttpStatusCode.NotFound);
+        (await ProjectOfDossier()).Should().BeNull();
+
+        (await Client.PutAsJsonAsync($"/api/design-projects/{dossierId}", Body(visible))).StatusCode.Should().Be(HttpStatusCode.OK);
+        (await ProjectOfDossier()).Should().Be(visible);
+
+        (await Client.PutAsJsonAsync($"/api/design-projects/{dossierId}", Body(other))).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await ProjectOfDossier()).Should().Be(visible);
     }
 
     private async Task AssertRefusedAsync(string url, object body)
