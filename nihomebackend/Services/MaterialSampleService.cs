@@ -56,6 +56,8 @@ public sealed class MaterialSampleService(
     ILogger<MaterialSampleService> logger) : IMaterialSampleService
 {
     public const int MaxFilesPerRound = 10;
+    /// <summary>Ceiling for the body of a submit: every file at the per-file limit plus the form fields. The storage service still checks each file.</summary>
+    public const long MaxRequestBytes = MaxFilesPerRound * BusinessDocumentStorageService.MaxFileSize + 6L * 1024 * 1024;
     public const int MaxBoqLines = 50;
     private const int NameMax = 200, SpecificationMax = 1000, BrandMax = 200, OriginMax = 200, SupplierMax = 200,
         UsageLocationMax = 300, CancelReasonMax = 500, ResultCommentMax = 2000, FileNameMax = 260, ContentTypeMax = 200;
@@ -262,16 +264,18 @@ public sealed class MaterialSampleService(
         entity.Origin = Text(request.Origin, "origin", "Nhập xuất xứ.", OriginMax);
         entity.Supplier = Text(request.Supplier, "supplier", "Nhập nhà cung cấp.", SupplierMax);
         entity.UsageLocation = Text(request.UsageLocation, "usageLocation", "Nhập vị trí dùng.", UsageLocationMax);
-        entity.NeedByDate = string.IsNullOrWhiteSpace(request.NeedByDate)
-            ? null
-            : ParseDate(request.NeedByDate, "needByDate", "Nhập ngày cần có ý kiến.").ToDateTime(TimeOnly.MinValue);
+        // The date belongs to the submission; an edit that does not send it keeps the one already set.
+        if (!string.IsNullOrWhiteSpace(request.NeedByDate))
+            entity.NeedByDate = ParseDate(request.NeedByDate, "needByDate", "Nhập ngày cần có ý kiến.").ToDateTime(TimeOnly.MinValue);
     }
 
     /// <summary>Linked lines that are new must belong to the approved BOQ in force; lines already linked stay when the BOQ moves on.</summary>
     private async Task ApplyBoqLinesAsync(MaterialSample entity, List<int>? requested, CancellationToken ct)
     {
-        var ids = (requested ?? []).Distinct().ToList();
-        if (requested is not null && ids.Count != requested.Count)
+        // A request that sends no list leaves the linked lines alone; an empty list clears them.
+        if (requested is null) return;
+        var ids = requested.Distinct().ToList();
+        if (ids.Count != requested.Count)
             throw Error(MaterialSampleCodes.BoqLineInvalid, "Mỗi dòng BOQ chỉ chọn một lần.", "boqLineIds");
         if (ids.Count > MaxBoqLines)
             throw Error(MaterialSampleCodes.BoqLineInvalid, $"Mỗi phiếu gắn tối đa {MaxBoqLines} dòng BOQ.", "boqLineIds");

@@ -276,6 +276,25 @@ public sealed class MaterialSampleServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task EditingAFailedSlip_KeepsTheNeedByDateAndTheLinkedLines_WhenTheRequestSendsNeitherAgain()
+    {
+        var row = await _sut.CreateAsync(_projectId, Details("Thép D16", [_lineSteel]), Site, default);
+        row = (await _sut.SubmitAsync(_projectId, row.Id, Submit(row, 1), Site, default))!;
+        var needBy = row.NeedByDate;
+        row = (await _sut.RecordResultAsync(_projectId, row.Id, Result(row, "Failed", "Sai hãng"), Pm, default))!;
+
+        var edit = Details("Thép D16 đổi hãng");
+        edit.BoqLineIds = null;
+        edit.RowVersion = row.RowVersion;
+        var edited = await _sut.UpdateAsync(_projectId, row.Id, edit, default);
+
+        Assert.NotNull(needBy);
+        Assert.Equal(needBy, edited!.NeedByDate);
+        Assert.Single(edited.BoqLines);
+        Assert.Equal("Thép D16 đổi hãng", edited.Name);
+    }
+
+    [Fact]
     public async Task ASaveFailure_RemovesTheFilesJustStored_AndLeavesTheSlipUnchanged()
     {
         var row = await _sut.CreateAsync(_projectId, Details("Thép D16"), Site, default);

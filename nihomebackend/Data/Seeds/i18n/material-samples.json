@@ -798,5 +798,21 @@
     "en": "The slip number clashed with one created at the same time. Save again to get a new number.",
     "zh": "单号与同时创建的样品单冲突。请重新保存以获取新单号。",
     "ja": "同時に作成された票と番号が重複しました。保存し直して新しい番号を取得してください。"
+  },
+  {
+    "key": "materialSamples.validation.requiredField",
+    "category": "materialSamples",
+    "vi": "Nhập {field} trước khi lưu.",
+    "en": "Enter {field} before saving.",
+    "zh": "保存前请填写{field}。",
+    "ja": "保存する前に{field}を入力してください。"
+  },
+  {
+    "key": "materialSamples.validation.fileSize",
+    "category": "materialSamples",
+    "vi": "Mỗi tệp tối đa 20 MB. Chọn tệp nhỏ hơn.",
+    "en": "Each file can be up to 20 MB. Choose a smaller file.",
+    "zh": "每个文件最大 20 MB。请选择更小的文件。",
+    "ja": "1 ファイルは最大 20 MB です。小さいファイルを選んでください。"
   }
 ]

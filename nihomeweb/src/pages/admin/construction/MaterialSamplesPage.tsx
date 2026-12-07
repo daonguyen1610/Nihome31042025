@@ -50,6 +50,16 @@ const STATUS_TONE: Record<MaterialSampleStatus, string> = {
 const RESULTS: MaterialSampleResult[] = ["Passed", "PassedWithComments", "Failed"];
 const RECIPIENTS: MaterialSampleRecipient[] = ["Owner", "Consultant"];
 const MAX_FILES = 10;
+const MAX_FILE_BYTES = 20 * 1024 * 1024;
+/** The server requires all six details of the material, so the form names the first one left empty. */
+const REQUIRED_FIELDS: Array<[keyof Values, string]> = [
+  ["name", "materialSamples.field.name"],
+  ["specification", "materialSamples.field.specification"],
+  ["brand", "materialSamples.field.brand"],
+  ["origin", "materialSamples.field.origin"],
+  ["supplier", "materialSamples.field.supplier"],
+  ["usageLocation", "materialSamples.field.usageLocation"],
+];
 const FILE_ACCEPT = ".pdf,.doc,.docx,.xls,.xlsx,.png,.jpg,.jpeg";
 
 type Step = "create" | "edit" | "submit" | "result" | "cancel";
@@ -306,11 +316,11 @@ function MaterialSamplesPanel({ projectId }: { projectId: number }) {
             };
             const calls: Record<Step, [() => Promise<{ data: MaterialSample }>, string]> = {
               create: [
-                () => materialSamplesApi.create(projectId, details),
+                () => materialSamplesApi.create(projectId, details, key),
                 "materialSamples.saved",
               ],
               edit: [
-                () => materialSamplesApi.update(projectId, row!.id, details, version),
+                () => materialSamplesApi.update(projectId, row!.id, details, version, key),
                 "materialSamples.saved",
               ],
               submit: [
@@ -346,7 +356,8 @@ function MaterialSamplesPanel({ projectId }: { projectId: number }) {
                 "materialSamples.resultRecorded",
               ],
               cancel: [
-                () => materialSamplesApi.cancel(projectId, row!.id, values.reason.trim(), version),
+                () =>
+                  materialSamplesApi.cancel(projectId, row!.id, values.reason.trim(), version, key),
                 "materialSamples.cancelled",
               ],
             };
@@ -528,17 +539,21 @@ function StepDialog({
   const missing = (): string | null => {
     const empty = (text: string) => !text.trim();
     if (step === "create" || step === "edit") {
-      return empty(v.name) ? t("materialSamples.validation.required") : null;
+      const gap = REQUIRED_FIELDS.find(([key]) => empty(v[key] as string));
+      return gap ? t("materialSamples.validation.requiredField", { field: t(gap[1]) }) : null;
     }
     if (step === "submit") {
       if (!v.submittedDate || !v.needByDate) return t("materialSamples.validation.required");
       if (v.needByDate < v.submittedDate) return t("materialSamples.validation.needBy");
       if (v.files.length < 1 || v.files.length > MAX_FILES)
         return t("materialSamples.validation.files");
+      if (v.files.some((file) => file.size > MAX_FILE_BYTES))
+        return t("materialSamples.validation.fileSize");
       return null;
     }
     if (step === "result") {
       if (!v.resultDate || !v.confirmation) return t("materialSamples.validation.required");
+      if (v.confirmation.size > MAX_FILE_BYTES) return t("materialSamples.validation.fileSize");
       if (v.result !== "Passed" && empty(v.comment)) return t("materialSamples.validation.comment");
       return null;
     }

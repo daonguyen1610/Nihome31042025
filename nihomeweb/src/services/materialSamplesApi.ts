@@ -1,6 +1,4 @@
 import api, { withIdempotencyKey } from "@/lib/api";
-import { randomId } from "@/lib/randomId";
-import { postIdempotent } from "@/services/admin/helpers";
 
 export type MaterialSampleStatus =
   "Draft" | "Submitted" | "Passed" | "PassedWithComments" | "Failed" | "Cancelled";
@@ -114,13 +112,19 @@ export const materialSamplesApi = {
   list: (projectId: number) => api.get<MaterialSample[]>(base(projectId)),
   boqLines: (projectId: number) =>
     api.get<MaterialSampleBoqLineOption[]>(`${base(projectId)}/boq-lines`),
-  create: (projectId: number, details: MaterialSampleDetails) =>
-    postIdempotent<MaterialSample>(base(projectId), details),
-  update: (projectId: number, id: number, details: MaterialSampleDetails, rowVersion: string) =>
+  create: (projectId: number, details: MaterialSampleDetails, idempotencyKey: string) =>
+    api.post<MaterialSample>(base(projectId), details, withIdempotencyKey(idempotencyKey)),
+  update: (
+    projectId: number,
+    id: number,
+    details: MaterialSampleDetails,
+    rowVersion: string,
+    idempotencyKey: string,
+  ) =>
     api.patch<MaterialSample>(
       at(projectId, id),
       { ...details, rowVersion },
-      withIdempotencyKey(randomId()),
+      withIdempotencyKey(idempotencyKey),
     ),
   submit: (
     projectId: number,
@@ -152,8 +156,18 @@ export const materialSamplesApi = {
       form({ ...fields, rowVersion }, { confirmation: [confirmation] }),
       withIdempotencyKey(idempotencyKey),
     ),
-  cancel: (projectId: number, id: number, reason: string, rowVersion: string) =>
-    postIdempotent<MaterialSample>(`${at(projectId, id)}/cancel`, { reason, rowVersion }),
+  cancel: (
+    projectId: number,
+    id: number,
+    reason: string,
+    rowVersion: string,
+    idempotencyKey: string,
+  ) =>
+    api.post<MaterialSample>(
+      `${at(projectId, id)}/cancel`,
+      { reason, rowVersion },
+      withIdempotencyKey(idempotencyKey),
+    ),
   file: (projectId: number, id: number, roundId: number, fileId: number) =>
     api.get<Blob>(`${at(projectId, id)}/rounds/${roundId}/files/${fileId}`, {
       responseType: "blob",

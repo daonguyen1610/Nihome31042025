@@ -36,6 +36,7 @@ public sealed class MaterialSamplesController(IMaterialSampleService service, IP
     }
 
     [HttpPost("{id:int}/submit"), RequirePermission(Module, "manage"), Idempotency("construction.material-samples.submit", requireKey: true)]
+    [RequestSizeLimit(MaterialSampleService.MaxRequestBytes), RequestFormLimits(MultipartBodyLengthLimit = MaterialSampleService.MaxRequestBytes)]
     public Task<IActionResult> Submit(int projectId, int id, [FromForm] MaterialSampleSubmitRequest request, CancellationToken ct)
     {
         request.RowVersion = CrmConcurrency.ResolveRequiredRequestToken(Request, request.RowVersion);
@@ -43,6 +44,7 @@ public sealed class MaterialSamplesController(IMaterialSampleService service, IP
     }
 
     [HttpPost("{id:int}/result"), RequirePermission(Module, "manage"), Idempotency("construction.material-samples.result", requireKey: true)]
+    [RequestSizeLimit(MaterialSampleService.MaxRequestBytes), RequestFormLimits(MultipartBodyLengthLimit = MaterialSampleService.MaxRequestBytes)]
     public Task<IActionResult> Result(int projectId, int id, [FromForm] MaterialSampleResultRequest request, CancellationToken ct)
     {
         request.RowVersion = CrmConcurrency.ResolveRequiredRequestToken(Request, request.RowVersion);
