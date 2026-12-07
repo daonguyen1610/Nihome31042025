@@ -1734,14 +1734,6 @@
     "ja": "記録を更新しました"
   },
   {
-    "key": "construction.common.noDesignProject.generic",
-    "category": "construction",
-    "vi": "Dự án này chưa liên kết dự án thiết kế. Hãy liên kết trong hồ sơ dự án để dùng màn hình này.",
-    "en": "This project has no linked design project. Link one in the project record to use this screen.",
-    "zh": "此项目尚未关联设计项目。请在项目记录中关联后使用此页面。",
-    "ja": "このプロジェクトには設計プロジェクトがリンクされていません。プロジェクト記録でリンクしてからこの画面を使用してください。"
-  },
-  {
     "key": "construction.actions.deleteConfirm",
     "category": "construction",
     "vi": "Xoá hồ sơ này? Không thể hoàn tác.",
