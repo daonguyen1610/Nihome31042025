@@ -118,6 +118,8 @@ public sealed class PendingApprovalService(AppDbContext db, IPermissionService p
         if (Wants(PendingApprovalSources.MaterialRequest)) entries.AddRange(await MaterialRequestsAsync(userId, ct));
         if (Wants(PendingApprovalSources.VariationOrderCheck)) entries.AddRange(await VariationOrderChecksAsync(userId, ct));
         if (Wants(PendingApprovalSources.VariationOrder)) entries.AddRange(await VariationOrderDecisionsAsync(userId, ct));
+        if (Wants(PendingApprovalSources.QaQcSiteCheck)) entries.AddRange(await QaQcSiteChecksAsync(userId, ct));
+        if (Wants(PendingApprovalSources.QaQcCmReview)) entries.AddRange(await QaQcCmReviewsAsync(userId, ct));
 
         if (Wants(PendingApprovalSources.DesignTask)) entries.AddRange(await DesignTasksAsync(userId, ct));
         if (Wants(PendingApprovalSources.DesignReview)) entries.AddRange(await DesignReviewsAsync(userId, ct));
@@ -684,6 +686,47 @@ public sealed class PendingApprovalService(AppDbContext db, IPermissionService p
             }).ToList();
     }
 
+    /// <summary>QA/QC dossier waiting for the site commander (CHT) of its project.</summary>
+    private async Task<List<Entry>> QaQcSiteChecksAsync(int userId, CancellationToken ct)
+    {
+        if (!await permissions.HasAsync(userId, "construction.qa-qc.site-check", ct)) return [];
+        var waiting = await QaQcDossiersIn(QaQcDossierStatus.PendingSiteCheck, ct);
+        var mine = new List<Entry>();
+        foreach (var projectId in waiting.Select(item => item.ProjectId).Distinct())
+        {
+            if (await QaQcAcceptanceService.SiteManagerOfAsync(db, projectId, ct) != userId) continue;
+            mine.AddRange(waiting.Where(item => item.ProjectId == projectId).Select(item => QaQcEntry(PendingApprovalSources.QaQcSiteCheck, item, "/admin/construction/bch/qa-qc")));
+        }
+        return mine;
+    }
+    /// <summary>QA/QC dossier that passed the site check and waits for Phòng CM.</summary>
+    private async Task<List<Entry>> QaQcCmReviewsAsync(int userId, CancellationToken ct)
+    {
+        if (!await permissions.HasAsync(userId, "construction.qa-qc.cm-review", ct)) return [];
+        return (await QaQcDossiersIn(QaQcDossierStatus.PendingCm, ct))
+            .Select(item => QaQcEntry(PendingApprovalSources.QaQcCmReview, item, "/admin/construction/cm/quality")).ToList();
+    }
+    private async Task<List<QaQcWaiting>> QaQcDossiersIn(QaQcDossierStatus status, CancellationToken ct) =>
+        await db.QaQcDossiers.AsNoTracking().Where(item => item.Status == status)
+            .Join(db.OperationalProjects, item => item.OperationalProjectId, project => project.Id,
+                (item, project) => new QaQcWaiting(item.Id, item.Code, item.Title, project.Id, project.Code,
+                    item.SubmittedAt, item.CreatedByUserId, item.LastEditedByUserId)).ToListAsync(ct);
+    private static Entry QaQcEntry(string source, QaQcWaiting item, string page) => new(new PendingApprovalItemResponse
+    {
+        Source = source,
+        Id = item.Id,
+        Code = item.Code,
+        Title = item.Title,
+        ProjectCode = item.ProjectCode,
+        SubmittedAt = item.SubmittedAt,
+        LinkUrl = $"{page}?projectId={item.ProjectId}",
+    }, item.CreatedByUserId)
+    {
+        ProjectId = item.ProjectId,
+        OtherAuthors = [item.LastEditedByUserId],
+    };
+    private sealed record QaQcWaiting(int Id, string Code, string Title, int ProjectId, string ProjectCode, DateTime? SubmittedAt,
+        int CreatedByUserId, int LastEditedByUserId);
     private static Entry VariationOrderEntry(string source, int id, int number, string title, int projectId, string projectCode,
         DateTime? since, int preparedByUserId) => new(new PendingApprovalItemResponse
         {
