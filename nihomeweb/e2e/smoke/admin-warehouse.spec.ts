@@ -590,7 +590,7 @@ test("warehouse receipt detail edits, posts, reverses, and preserves context", a
   }
   await expect(page.getByRole("link", { name: "Back" })).toHaveAttribute(
     "href",
-    `/admin/procurement-control?projectId=${projectId}&tab=warehouse`,
+    `/admin/procurement-control/execution?projectId=${projectId}&tab=warehouse`,
   );
 });
 

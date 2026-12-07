@@ -333,8 +333,10 @@ Không xoá `sqlserver_data` để làm mới code: volume này chứa dữ li�
 
 ### 4.5 Cấu hình nghiệp vụ trong `site_settings`
 
+`/admin/settings` chia thành năm tab: `general`, `limits`, `files`, `content`, `drive`. `?section=<mục>` mở tab chứa mục đó và cuộn tới mục; link cũ `?tab=<mục>` tự chuyển sang đúng tab.
+
 - `ContractMaxFileSizeMb`: dung lượng tối đa mỗi file hợp đồng/phụ lục, sửa tại
-  `/admin/settings?tab=contracts`. Mặc định 100 MiB, nhận số nguyên 1–5.120 MiB
+  `/admin/settings?tab=files` (mục `section=contracts`). Mặc định 100 MiB, nhận số nguyên 1–5.120 MiB
   (5 GiB). Mỗi lần upload đọc giá trị hiện hành; transport và bước kiểm tra
   file hợp đồng cho phép tối đa 5 GiB. Multipart cần thêm dung lượng đĩa tạm.
   Reverse proxy phải cho body ít nhất 5.126 MiB và đủ thời gian upload. API:
@@ -1954,7 +1956,9 @@ Route `/api/operational-projects/{projectId}/procurement/` (quyền `proc.boq.*`
 | `GET` | `boq-revisions/{id}/workbook` | `proc.boq.view` | File đã upload |
 | `POST` | `boq-revisions/{id}/contract` | `proc.boq.approve` | `upstreamContractId`, `rowVersion`; chuyển BOQ thầu đã duyệt thành BOQ hợp đồng |
 
-UI: `/admin/procurement-control`, chi tiết
+UI: `/admin/procurement-control` (tab ifc, resources, alerts, boq, requests) và
+`/admin/procurement-control/execution` (tab contracts, warehouse, ratings; một trang tối đa sáu tab theo DESIGN.md).
+`?tab=` của trang kia tự chuyển hướng giữ nguyên query. Chi tiết
 `/admin/procurement-control/projects/{projectId}/boq/{boqId}`. Từ 13/11/2026 upload
 trên UI chỉ ở gói giá đầu vào (10.4); `ProjectBoqSection` (`#project-boq`) trên trang
 dự án chỉ đọc, ngoại trừ nút **Upload contract BOQ** cho người có `proc.boq.manage` +
@@ -2477,6 +2481,9 @@ chỉnh); việc được giao từng review vẫn quyết định quyền truy 
   Notification mở `/admin/design-reviews/{projectId}?reviewId={reviewId}`, chỉ tải API
   review và file của review đó; link cũ `?tab=reviews` rơi về cùng view khi không có
   quyền dự án. Review không cấp thêm quyền dự án.
+- Trang hồ sơ thiết kế `/admin/design-projects/{id}` giữ các tab overview, concept, basic, shop, ifc; trang
+  `/admin/design-projects/{id}/coordination` giữ team, schedule, reviews, docs (mỗi trang tối đa sáu tab theo
+  DESIGN.md). `?tab=` của trang kia tự chuyển hướng giữ nguyên query; quyền `?tab=reviews` giữ nguyên.
 - Tải file của review kiểm byte thật với `Sha256Snapshot` trước khi gửi header (đệm
   64 KiB trong RAM, lớn hơn thì ra thư mục tạm ASP.NET, giới hạn 100 MiB). Lệch byte:
   `409`; hash thiếu/sai, nội dung rỗng hoặc không xác minh được cũng thất bại. Người

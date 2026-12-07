@@ -348,6 +348,25 @@ const App = () => (
                         />
                       </Route>
                       <Route
+                        element={
+                          <RequirePermission
+                            code={[
+                              ADMIN_PERMS.procurement,
+                              ADMIN_PERMS.procurementMaterialRequests,
+                              ADMIN_PERMS.procurementResources,
+                              ADMIN_PERMS.procurementIfc,
+                              ADMIN_PERMS.procurementWarehouse,
+                              ADMIN_PERMS.procurementMaterialAlerts,
+                            ]}
+                          />
+                        }
+                      >
+                        <Route
+                          path="/admin/procurement-control/execution"
+                          element={<ProcurementControlPage group="execution" />}
+                        />
+                      </Route>
+                      <Route
                         element={<RequirePermission code={ADMIN_PERMS.procurementMaterialAlerts} />}
                       >
                         <Route
@@ -529,6 +548,10 @@ const App = () => (
                         <Route
                           path="/admin/design-projects/:id"
                           element={<AdminDesignProjectDetail />}
+                        />
+                        <Route
+                          path="/admin/design-projects/:id/coordination"
+                          element={<AdminDesignProjectDetail group="coordination" />}
                         />
                       </Route>
                       <Route
@@ -850,7 +873,7 @@ const App = () => (
                         <Route
                           path="/admin/slideshow"
                           element={
-                            <Navigate to="/admin/settings?tab=general&section=slideshow" replace />
+                            <Navigate to="/admin/settings?tab=content&section=slideshow" replace />
                           }
                         />
                       </Route>

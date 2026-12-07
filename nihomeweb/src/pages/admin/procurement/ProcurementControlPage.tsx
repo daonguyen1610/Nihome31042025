@@ -10,6 +10,9 @@ import {
   ReceiptLineDraft,
   IssueLineDraft,
   procurementTabs,
+  procurementTabGroups,
+  procurementGroupPath,
+  type ProcurementGroup,
   emptyBoqLine,
   emptyRequestLine,
   emptyReceiptLine,
@@ -56,7 +59,7 @@ import {
   TriangleAlert,
   X,
 } from "lucide-react";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link, Navigate, useSearchParams } from "react-router-dom";
 import ProcurementContracts from "./ProcurementContracts";
 import { PageHeader } from "@/components/admin/ListLayout";
 import { ProjectBar } from "@/components/admin/ProjectBar";
@@ -81,7 +84,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Tabs, TabsContent, TabsTrigger } from "@/components/ui/tabs";
+import { ScrollableTabsList } from "@/components/ui/scrollable-tabs-list";
 import { Textarea } from "@/components/ui/textarea";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useToast } from "@/hooks/use-toast";
@@ -119,7 +123,7 @@ import ConstructionResourcesWorkspace from "./ConstructionResourcesWorkspace";
 import { formatDate as formatDateInZone } from "@/lib/displaySettings";
 import { getActiveCurrency } from "@/lib/numberFormat";
 
-const ProcurementControlPage = () => {
+const ProcurementControlPage = ({ group = "control" }: { group?: ProcurementGroup }) => {
   const uiError = useUiError();
   const { t, lang } = useI18n();
   const { has } = usePermissions();
@@ -148,7 +152,7 @@ const ProcurementControlPage = () => {
   const requestedProjectId = Number(searchParams.get("projectId") ?? 0);
   const projectId =
     Number.isInteger(requestedProjectId) && requestedProjectId > 0 ? requestedProjectId : 0;
-  const availableTabs = procurementTabs.filter(
+  const permittedTabs = procurementTabs.filter(
     (tab) =>
       (tab === "ifc" && canViewIfc) ||
       (tab === "alerts" && canViewAlerts) ||
@@ -159,23 +163,30 @@ const ProcurementControlPage = () => {
       (tab === "warehouse" && canViewWarehouse) ||
       (tab === "ratings" && canViewRatings),
   );
+  const groupTabs: readonly string[] = procurementTabGroups[group];
+  const availableTabs = permittedTabs.filter((tab) => groupTabs.includes(tab));
   const requestedTab = searchParams.get("tab");
   const activeTab =
     requestedTab && availableTabs.includes(requestedTab as (typeof procurementTabs)[number])
       ? requestedTab
       : (availableTabs[0] ?? "boq");
+  // Older links and bookmarks name a tab that now lives on the other page.
+  const otherGroup: ProcurementGroup = group === "control" ? "execution" : "control";
+  const requestedElsewhere =
+    requestedTab != null &&
+    !availableTabs.includes(requestedTab as (typeof procurementTabs)[number]) &&
+    permittedTabs.some(
+      (tab) => tab === requestedTab && procurementTabGroups[otherGroup].some((x) => x === tab),
+    );
+  const nothingHere =
+    availableTabs.length === 0 &&
+    permittedTabs.some((tab) => procurementTabGroups[otherGroup].some((x) => x === tab));
 
   const [projects, setProjects] = useState<OperationalProjectListItemResponse[]>([]);
   const projectIdRef = useRef(projectId);
   const requestLoadIdRef = useRef(0);
   const dialogTriggerRef = useRef<HTMLElement | null>(null);
-  const tabsScrollRef = useRef<HTMLDivElement>(null);
   const [workspace, setWorkspace] = useState<ProcurementWorkspaceResponse | null>(null);
-  useEffect(() => {
-    tabsScrollRef.current
-      ?.querySelector('[data-state="active"]')
-      ?.scrollIntoView({ block: "nearest", inline: "center" });
-  }, [activeTab, workspace]);
   const [users, setUsers] = useState<UserOption[]>([]);
   const [procurementUsers, setProcurementUsers] = useState<UserOption[]>([]);
   const [contracts, setContracts] = useState<ContractResponse[]>([]);
@@ -1006,6 +1017,13 @@ const ProcurementControlPage = () => {
     }
   };
 
+  if (requestedElsewhere || nothingHere)
+    return (
+      <Navigate
+        replace
+        to={{ pathname: procurementGroupPath[otherGroup], search: searchParams.toString() }}
+      />
+    );
   if (projectsLoading)
     return (
       <AdminLayout>
@@ -1022,7 +1040,12 @@ const ProcurementControlPage = () => {
   return (
     <AdminLayout>
       <div className="space-y-5">
-        <PageHeader title={t("procurement.title")} description={t("procurement.subtitle")} />
+        <PageHeader
+          title={t(group === "control" ? "procurement.title" : "procurement.execution.title")}
+          description={t(
+            group === "control" ? "procurement.control.subtitle" : "procurement.execution.subtitle",
+          )}
+        />
         <ProjectBar
           id="procurement-project"
           label={t("procurement.project.label")}
@@ -1082,53 +1105,55 @@ const ProcurementControlPage = () => {
             }}
             className="space-y-4"
           >
-            <div
-              ref={tabsScrollRef}
-              className="overflow-x-auto pb-1 [scrollbar-width:thin] [&::-webkit-scrollbar]:h-1.5 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-border [&::-webkit-scrollbar-track]:bg-transparent"
+            <ScrollableTabsList
+              previousLabel={t("common.prev")}
+              nextLabel={t("common.next")}
+              centerActiveTab
+              className="whitespace-nowrap"
             >
-              <TabsList className="h-auto w-max min-w-full justify-start">
-                {canViewIfc && <TabsTrigger value="ifc">{t("procurement.ifc.title")}</TabsTrigger>}
-                {canViewResources && (
-                  <TabsTrigger value="resources">{t("construction.handoff.title")}</TabsTrigger>
-                )}
-                {canViewAlerts && (
-                  <TabsTrigger value="alerts">
-                    <TriangleAlert className="mr-2 h-4 w-4" />
-                    {t("procurement.tabs.alerts")} ({alertTotal})
-                  </TabsTrigger>
-                )}
-                {canViewBoq && (
-                  <TabsTrigger value="boq">
-                    <ClipboardCheck className="mr-2 h-4 w-4" />
-                    {t("procurement.tabs.boq")} ({boqList.total})
-                  </TabsTrigger>
-                )}
-                {canViewRequests && (
-                  <TabsTrigger value="requests">
-                    <ShoppingCart className="mr-2 h-4 w-4" />
-                    {t("procurement.tabs.requests")} ({requestTotal})
-                  </TabsTrigger>
-                )}
-                {canViewContracts && (
-                  <TabsTrigger value="contracts">
-                    <FilePlus2 className="mr-2 h-4 w-4" />
-                    {t("construction.cm.area.contracts")}
-                  </TabsTrigger>
-                )}
-                {canViewWarehouse && (
-                  <TabsTrigger value="warehouse">
-                    <Boxes className="mr-2 h-4 w-4" />
-                    {t("procurement.tabs.warehouse")} ({warehouseTotal})
-                  </TabsTrigger>
-                )}
-                {canViewRatings && (
-                  <TabsTrigger value="ratings">
-                    <Star className="mr-2 h-4 w-4" />
-                    {t("procurement.tabs.ratings")} ({workspace.vendorRatings.length})
-                  </TabsTrigger>
-                )}
-              </TabsList>
-            </div>
+              {canViewIfc && groupTabs.includes("ifc") && (
+                <TabsTrigger value="ifc">{t("procurement.ifc.title")}</TabsTrigger>
+              )}
+              {canViewResources && groupTabs.includes("resources") && (
+                <TabsTrigger value="resources">{t("construction.handoff.title")}</TabsTrigger>
+              )}
+              {canViewAlerts && groupTabs.includes("alerts") && (
+                <TabsTrigger value="alerts">
+                  <TriangleAlert className="mr-2 h-4 w-4" />
+                  {t("procurement.tabs.alerts")} ({alertTotal})
+                </TabsTrigger>
+              )}
+              {canViewBoq && groupTabs.includes("boq") && (
+                <TabsTrigger value="boq">
+                  <ClipboardCheck className="mr-2 h-4 w-4" />
+                  {t("procurement.tabs.boq")} ({boqList.total})
+                </TabsTrigger>
+              )}
+              {canViewRequests && groupTabs.includes("requests") && (
+                <TabsTrigger value="requests">
+                  <ShoppingCart className="mr-2 h-4 w-4" />
+                  {t("procurement.tabs.requests")} ({requestTotal})
+                </TabsTrigger>
+              )}
+              {canViewContracts && groupTabs.includes("contracts") && (
+                <TabsTrigger value="contracts">
+                  <FilePlus2 className="mr-2 h-4 w-4" />
+                  {t("construction.cm.area.contracts")}
+                </TabsTrigger>
+              )}
+              {canViewWarehouse && groupTabs.includes("warehouse") && (
+                <TabsTrigger value="warehouse">
+                  <Boxes className="mr-2 h-4 w-4" />
+                  {t("procurement.tabs.warehouse")} ({warehouseTotal})
+                </TabsTrigger>
+              )}
+              {canViewRatings && groupTabs.includes("ratings") && (
+                <TabsTrigger value="ratings">
+                  <Star className="mr-2 h-4 w-4" />
+                  {t("procurement.tabs.ratings")} ({workspace.vendorRatings.length})
+                </TabsTrigger>
+              )}
+            </ScrollableTabsList>
 
             {canViewResources && (
               <TabsContent value="resources">

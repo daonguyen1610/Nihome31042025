@@ -615,6 +615,8 @@ const MATRIX_PATH_EXCLUSIONS = new Set<string>([
   "/admin/project-categories",
   "/admin/slideshow",
   "/admin/languages",
+  // Execution tabs (contracts, warehouse, ratings) split off the procurement page and keep its gates.
+  "/admin/procurement-control/execution",
   // Canonical CM/BCH workspaces share the permission gates of their covered
   // legacy routes (/admin/construction/tasks, /progress, /punchlist,
   // /acceptance, /asbuilt, /handover, /bch/resource-requests, /cm).

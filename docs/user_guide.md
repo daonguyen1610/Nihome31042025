@@ -734,7 +734,7 @@ Trong chi tiết Dự án, người có quyền quản lý dự án lập tiến
 
 ### 3.2 Thiết kế
 
-Mục tiêu: kiểm soát hồ sơ kỹ thuật, tránh sai lệch trước khi thi công. Menu **Thiết kế → Hồ Sơ Thiết Kế**. Hồ sơ có các tab: Tổng quan, Thiết kế ý tưởng, Thiết kế cơ sở, Thiết kế chi tiết, Phát hành IFC, Đội ngũ, Tiến độ, Tài liệu, Trình duyệt. Tab đang mở được giữ trên URL, nên tải lại trang hay bấm quay lại vẫn đúng tab.
+Mục tiêu: kiểm soát hồ sơ kỹ thuật, tránh sai lệch trước khi thi công. Menu **Thiết kế → Hồ Sơ Thiết Kế**. Hồ sơ nằm trên hai trang, mỗi trang không quá sáu tab. Trang **Giai đoạn thiết kế** có các tab Tổng quan, Thiết kế ý tưởng, Thiết kế cơ sở, Thiết kế chi tiết và Phát hành IFC. Trang **Phối hợp và hồ sơ** có các tab Đội ngũ, Tiến độ, Tài liệu và Trình duyệt. Nút ở đầu hồ sơ chuyển giữa hai trang, và liên kết cũ có `?tab=` tự chuyển sang đúng trang. Tab đang mở được giữ trên URL, nên tải lại trang hay bấm quay lại vẫn đúng tab.
 
 #### 3.2.1 Hồ sơ thiết kế, đội ngũ và tiến độ
 
@@ -1136,7 +1136,7 @@ Khi yêu cầu vật tư hoặc yêu cầu nguồn lực loại vật tư dùng 
 
 ### 3.5 Cung ứng
 
-Các màn hình theo dự án nằm trong **Cung ứng → Kiểm soát cung ứng**: chọn Dự án rồi chọn tab.
+Các màn hình theo dự án nằm trong **Cung ứng**: chọn Dự án rồi chọn tab. **Kiểm soát cung ứng** có các tab IFC, Máy và nhân công đã duyệt, Cảnh báo vật tư, Phiên bản BOQ và Yêu cầu vật tư. **Thực hiện mua hàng** có các tab Dòng hợp đồng, Nhập / xuất kho và Đánh giá nhà cung cấp. Liên kết cũ có `?tab=` tự chuyển sang đúng trang.
 
 #### 3.5.1 Nhà cung cấp / Thầu phụ
 
@@ -1193,7 +1193,7 @@ Khi tạo: chọn người trong dự án, ngày cần trong tương lai, hạng
 
 #### 3.5.5 Kho và cấp phát vật tư
 
-Mở **Kiểm soát cung ứng**, chọn dự án, tab **Nhập / xuất kho**. Phần tồn kho hiện số đã nhập, đã xuất, tồn sau khi trừ các giao dịch đảo. Lọc theo mã, vật tư, người phụ trách, hạng mục, loại, trạng thái, ngày; xuất CSV.
+Mở **Thực hiện mua hàng**, chọn dự án, tab **Nhập / xuất kho**. Phần tồn kho hiện số đã nhập, đã xuất, tồn sau khi trừ các giao dịch đảo. Lọc theo mã, vật tư, người phụ trách, hạng mục, loại, trạng thái, ngày; xuất CSV.
 
 - Thủ kho tạo phiếu nhập và phiếu xuất ở trạng thái Nháp. Chỉ người tạo sửa được bản nháp.
 - **Ghi sổ** cập nhật tồn kho và khóa phiếu (**Đã ghi sổ**). Sai thì dùng **Đảo giao dịch** kèm lý do (**Đã đảo**).
@@ -1787,6 +1787,8 @@ Sửa người nhận không cấp quyền duyệt. Trưởng nhóm phải đang
 Sau khi gửi, màn hình theo dõi tối đa 2 phút và báo SMTP đã nhận hay cần kiểm tra. Mục **Email thông báo gửi duyệt** lưu To/CC và trạng thái; bấm Làm mới để xem. Nếu kẹt ở Đang gửi hoặc Cần kiểm tra, nhờ quản trị viên kiểm tra SMTP và người nhận. Hệ thống không tự gửi lại để tránh email trùng. Duyệt hay từ chối vẫn làm trên hệ thống.
 
 ### 12.3 Cài đặt email
+
+Trang **Cài đặt** có năm tab: Cài đặt chung, Giới hạn và duyệt, Tệp tải lên, Bản đồ và trình chiếu, Google Drive. Các mục dung lượng tệp nêu trong hướng dẫn này (ví dụ Tài liệu dự án, Tệp công việc) nằm trong tab Tệp tải lên.
 
 Trong **Cài đặt** (`/admin/settings`): tiêu đề và nội dung email OTP, tiêu đề và nội dung email hồ sơ ứng tuyển, địa chỉ nhận thông báo ứng tuyển, tiêu đề và nội dung điền sẵn khi gửi báo giá.
 

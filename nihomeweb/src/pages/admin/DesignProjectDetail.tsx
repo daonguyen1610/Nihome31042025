@@ -1,8 +1,8 @@
 import { useUiError } from "@/hooks/useUiError";
 import { getUiError } from "@/lib/apiError";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Link, useParams, useSearchParams } from "react-router-dom";
-import { ArrowLeft, PenTool, Check } from "lucide-react";
+import { Link, Navigate, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { ArrowLeft, ArrowRight, Check } from "lucide-react";
 import AdminLayout from "@/components/layout/AdminLayout";
 import { useI18n } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
@@ -11,6 +11,8 @@ import { usePermissions } from "@/hooks/usePermissions";
 import { ADMIN_PERMS } from "@/lib/adminPermissions";
 import { InlineWarning, PageLoading, PageError } from "@/components/PageState";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { PageHeader } from "@/components/admin/ListLayout";
 import { Tabs, TabsContent, TabsTrigger } from "@/components/ui/tabs";
 import { ScrollableTabsList } from "@/components/ui/scrollable-tabs-list";
 import {
@@ -67,32 +69,58 @@ const formatDateTime = (iso?: string | null, lang: string = "vi"): string => {
   }
 };
 
-const AdminDesignProjectDetail = () => {
+// One page holds at most six tabs, so stages and the design deliverables sit apart from coordination and records.
+const TAB_GROUPS = {
+  design: ["overview", "concept", "basic", "shop", "ifc"],
+  coordination: ["team", "schedule", "reviews", "docs"],
+} as const;
+type TabGroup = keyof typeof TAB_GROUPS;
+const groupOfTab = (tab: string | null): TabGroup | null =>
+  (Object.keys(TAB_GROUPS) as TabGroup[]).find((g) =>
+    (TAB_GROUPS[g] as readonly string[]).includes(tab ?? ""),
+  ) ?? null;
+const groupPath = (id: string | undefined, group: TabGroup) =>
+  `/admin/design-projects/${id ?? ""}${group === "coordination" ? "/coordination" : ""}`;
+
+// Older links name a tab that now lives on the other page; send them there with the same query.
+const AdminDesignProjectDetail = ({ group = "design" }: { group?: TabGroup }) => {
+  const { id } = useParams<{ id: string }>();
+  const [searchParams] = useSearchParams();
+  const tabGroup = groupOfTab(searchParams.get("tab"));
+  if (tabGroup && tabGroup !== group)
+    return (
+      <Navigate
+        replace
+        to={{ pathname: groupPath(id, tabGroup), search: searchParams.toString() }}
+      />
+    );
+  return <DesignProjectDetailView group={group} />;
+};
+
+const DesignProjectDetailView = ({ group }: { group: TabGroup }) => {
   const uiError = useUiError();
   const { t, lang } = useI18n();
   const { has } = usePermissions();
+  const navigate = useNavigate();
   const { id: idParam } = useParams<{ id: string }>();
   const [searchParams, setSearchParams] = useSearchParams();
-  const selectTab = (tab: string) =>
+  const otherGroup: TabGroup = group === "design" ? "coordination" : "design";
+  const selectTab = (tab: string) => {
+    if (groupOfTab(tab) === otherGroup) {
+      const next = new URLSearchParams(searchParams);
+      next.set("tab", tab);
+      navigate({ pathname: groupPath(idParam, otherGroup), search: next.toString() });
+      return;
+    }
     setSearchParams((current) => {
       const next = new URLSearchParams(current);
       next.set("tab", tab);
       return next;
     });
+  };
   const requestedTab = searchParams.get("tab");
-  const initialTab = [
-    "overview",
-    "concept",
-    "basic",
-    "shop",
-    "ifc",
-    "team",
-    "schedule",
-    "reviews",
-    "docs",
-  ].includes(requestedTab ?? "")
-    ? requestedTab!
-    : "overview";
+  const groupTabs: readonly string[] = TAB_GROUPS[group];
+  const initialTab = groupTabs.includes(requestedTab ?? "") ? requestedTab! : groupTabs[0];
   const numericId = Number(idParam);
   const isValidId = Number.isFinite(numericId) && numericId > 0;
 
@@ -222,41 +250,51 @@ const AdminDesignProjectDetail = () => {
   return (
     <AdminLayout>
       <div className="space-y-4">
-        <div>
-          <Link
-            to="/admin/design-projects"
-            className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
-          >
-            <ArrowLeft className="h-4 w-4" />
-            {t("designProjects.detail.back")}
-          </Link>
-        </div>
+        <Link
+          to="/admin/design-projects"
+          className="inline-flex min-h-11 items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
+        >
+          <ArrowLeft className="h-4 w-4" />
+          {t("designProjects.detail.back")}
+        </Link>
 
-        <header className="rounded-lg border border-border bg-card p-4">
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div className="flex min-w-0 items-center gap-3">
-              <PenTool className="h-6 w-6 text-muted-foreground" />
-              <div className="min-w-0">
-                <h1 className="break-words text-foreground text-2xl font-semibold">
-                  {project.name}
-                </h1>
-                <p className="text-sm text-muted-foreground">{project.projectCode}</p>
-              </div>
-            </div>
-            <div className="flex flex-wrap items-center gap-2">
-              <Badge
-                variant="outline"
-                className={cn("whitespace-nowrap", STAGE_BADGE[project.currentStage])}
-              >
-                {t(`designProjects.stage.${project.currentStage}`)}
-              </Badge>
-              <Badge
-                variant="outline"
-                className={cn("whitespace-nowrap", STATUS_BADGE[project.status])}
-              >
-                {t(`designProjects.status.${project.status}`)}
-              </Badge>
-            </div>
+        <PageHeader
+          title={project.name}
+          description={t(`designProjects.detail.help.${group}`)}
+          actions={
+            <Button
+              asChild
+              variant="outline"
+              className="h-auto min-h-11 whitespace-normal py-2 text-left"
+            >
+              <Link to={groupPath(idParam, otherGroup)}>
+                {group === "design" ? null : (
+                  <ArrowLeft className="mr-2 h-4 w-4 shrink-0" aria-hidden="true" />
+                )}
+                {t(`designProjects.detail.switch.${otherGroup}`)}
+                {group === "design" ? (
+                  <ArrowRight className="ml-2 h-4 w-4 shrink-0" aria-hidden="true" />
+                ) : null}
+              </Link>
+            </Button>
+          }
+        />
+
+        <section className="rounded-lg border border-border bg-card p-4">
+          <div className="flex flex-wrap items-center gap-2">
+            <p className="mr-auto text-sm text-muted-foreground">{project.projectCode}</p>
+            <Badge
+              variant="outline"
+              className={cn("whitespace-nowrap", STAGE_BADGE[project.currentStage])}
+            >
+              {t(`designProjects.stage.${project.currentStage}`)}
+            </Badge>
+            <Badge
+              variant="outline"
+              className={cn("whitespace-nowrap", STATUS_BADGE[project.status])}
+            >
+              {t(`designProjects.status.${project.status}`)}
+            </Badge>
           </div>
 
           {/* 3-stage progress strip */}
@@ -275,7 +313,7 @@ const AdminDesignProjectDetail = () => {
                     className={cn(
                       "flex items-center justify-center gap-1.5 rounded-md border px-2 py-1.5 text-center text-xs font-medium",
                       current
-                        ? "border-primary bg-primary/10 text-primary"
+                        ? "border-foreground/40 bg-muted font-semibold text-foreground"
                         : done
                           ? "border-success/40 bg-success-soft text-success-strong"
                           : "border-border bg-muted/30 text-muted-foreground",
@@ -291,7 +329,7 @@ const AdminDesignProjectDetail = () => {
               })}
             </ol>
           </div>
-        </header>
+        </section>
 
         {project.deadlineDaysPastContract ? (
           <InlineWarning
@@ -326,85 +364,109 @@ const AdminDesignProjectDetail = () => {
             centerActiveTab
             className="whitespace-nowrap"
           >
-            <TabsTrigger value="overview">{t("designProjects.detail.tab.overview")}</TabsTrigger>
-            <TabsTrigger value="concept">{t("designProjects.detail.tab.concept")}</TabsTrigger>
-            <TabsTrigger value="basic">{t("designProjects.detail.tab.basic")}</TabsTrigger>
-            <TabsTrigger value="shop">{t("designProjects.detail.tab.shop")}</TabsTrigger>
-            <TabsTrigger value="ifc">{t("designProjects.detail.tab.ifc")}</TabsTrigger>
-            <TabsTrigger value="team">{t("designProjects.detail.tab.team")}</TabsTrigger>
-            <TabsTrigger value="schedule">{t("designProjects.detail.tab.schedule")}</TabsTrigger>
-            <TabsTrigger value="reviews">{t("designProjects.detail.tab.reviews")}</TabsTrigger>
-            <TabsTrigger value="docs">{t("designProjects.detail.tab.docs")}</TabsTrigger>
+            {groupTabs.includes("overview") && (
+              <TabsTrigger value="overview">{t("designProjects.detail.tab.overview")}</TabsTrigger>
+            )}
+            {groupTabs.includes("concept") && (
+              <TabsTrigger value="concept">{t("designProjects.detail.tab.concept")}</TabsTrigger>
+            )}
+            {groupTabs.includes("basic") && (
+              <TabsTrigger value="basic">{t("designProjects.detail.tab.basic")}</TabsTrigger>
+            )}
+            {groupTabs.includes("shop") && (
+              <TabsTrigger value="shop">{t("designProjects.detail.tab.shop")}</TabsTrigger>
+            )}
+            {groupTabs.includes("ifc") && (
+              <TabsTrigger value="ifc">{t("designProjects.detail.tab.ifc")}</TabsTrigger>
+            )}
+            {groupTabs.includes("team") && (
+              <TabsTrigger value="team">{t("designProjects.detail.tab.team")}</TabsTrigger>
+            )}
+            {groupTabs.includes("schedule") && (
+              <TabsTrigger value="schedule">{t("designProjects.detail.tab.schedule")}</TabsTrigger>
+            )}
+            {groupTabs.includes("reviews") && (
+              <TabsTrigger value="reviews">{t("designProjects.detail.tab.reviews")}</TabsTrigger>
+            )}
+            {groupTabs.includes("docs") && (
+              <TabsTrigger value="docs">{t("designProjects.detail.tab.docs")}</TabsTrigger>
+            )}
           </ScrollableTabsList>
 
-          <TabsContent value="overview" className="space-y-4">
-            {project.status !== "Cancelled" ? (
-              <DesignNextStepPanel project={project} onOpenTab={selectTab} />
-            ) : null}
-            <div className="rounded-lg border border-border bg-card p-4">
-              <dl className="grid grid-cols-1 gap-4 md:grid-cols-2">
-                {infoRows.map((r) => (
-                  <div key={r.label}>
-                    <dt className="text-xs text-muted-foreground">{r.label}</dt>
-                    <dd className="mt-0.5 break-words text-sm text-foreground">
-                      {r.href ? (
-                        <Link className="text-primary underline underline-offset-4" to={r.href}>
-                          {r.value}
-                        </Link>
-                      ) : (
-                        r.value
-                      )}
-                    </dd>
-                  </div>
-                ))}
-              </dl>
-              {project.note ? (
-                <div className="mt-4">
-                  <p className="text-xs text-muted-foreground">{t("designProjects.field.note")}</p>
-                  <p className="mt-1 whitespace-pre-wrap text-sm text-foreground">{project.note}</p>
-                </div>
+          {group === "design" && (
+            <TabsContent value="overview" className="space-y-4">
+              {project.status !== "Cancelled" ? (
+                <DesignNextStepPanel project={project} onOpenTab={selectTab} />
               ) : null}
-            </div>
-          </TabsContent>
-
-          {(
-            ["concept", "basic", "shop", "ifc", "team", "schedule", "reviews", "docs"] as const
-          ).map((tab) => (
-            <TabsContent key={tab} value={tab}>
-              {tab === "concept" ? (
-                <ConceptOptionsTab
-                  project={project}
-                  onProjectMayHaveChanged={fetchProject}
-                  onOpenReviews={() => selectTab("reviews")}
-                />
-              ) : tab === "basic" ? (
-                <BasicDesignTab
-                  project={project}
-                  onProjectMayHaveChanged={fetchProject}
-                  onOpenReviews={() => selectTab("reviews")}
-                />
-              ) : tab === "shop" ? (
-                <ShopDrawingTab project={project} onProjectMayHaveChanged={fetchProject} />
-              ) : tab === "ifc" ? (
-                <IfcReleasesTab project={project} />
-              ) : tab === "team" ? (
-                <OperationalProjectTeamPanel
-                  operationalProjectId={project.operationalProjectId}
-                  designProjectId={project.id}
-                  designManagerUserId={project.projectManagerUserId}
-                  designLeadUserId={project.designLeadUserId}
-                  designProjectContext
-                  onProjectMayHaveChanged={fetchProject}
-                />
-              ) : tab === "schedule" ? (
-                <DesignScheduleTab project={project} />
-              ) : tab === "reviews" ? (
-                <DesignReviewsTab project={project} onProjectMayHaveChanged={fetchProject} />
-              ) : (
-                <DesignProjectDocumentsTab project={project} />
-              )}
+              <div className="rounded-lg border border-border bg-card p-4">
+                <dl className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                  {infoRows.map((r) => (
+                    <div key={r.label}>
+                      <dt className="text-xs text-muted-foreground">{r.label}</dt>
+                      <dd className="mt-0.5 break-words text-sm text-foreground">
+                        {r.href ? (
+                          <Link className="text-primary underline underline-offset-4" to={r.href}>
+                            {r.value}
+                          </Link>
+                        ) : (
+                          r.value
+                        )}
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
+                {project.note ? (
+                  <div className="mt-4">
+                    <p className="text-xs text-muted-foreground">
+                      {t("designProjects.field.note")}
+                    </p>
+                    <p className="mt-1 whitespace-pre-wrap text-sm text-foreground">
+                      {project.note}
+                    </p>
+                  </div>
+                ) : null}
+              </div>
             </TabsContent>
-          ))}
+          )}
+
+          {(["concept", "basic", "shop", "ifc", "team", "schedule", "reviews", "docs"] as const)
+            .filter((tab) => groupTabs.includes(tab))
+            .map((tab) => (
+              <TabsContent key={tab} value={tab}>
+                {tab === "concept" ? (
+                  <ConceptOptionsTab
+                    project={project}
+                    onProjectMayHaveChanged={fetchProject}
+                    onOpenReviews={() => selectTab("reviews")}
+                  />
+                ) : tab === "basic" ? (
+                  <BasicDesignTab
+                    project={project}
+                    onProjectMayHaveChanged={fetchProject}
+                    onOpenReviews={() => selectTab("reviews")}
+                  />
+                ) : tab === "shop" ? (
+                  <ShopDrawingTab project={project} onProjectMayHaveChanged={fetchProject} />
+                ) : tab === "ifc" ? (
+                  <IfcReleasesTab project={project} />
+                ) : tab === "team" ? (
+                  <OperationalProjectTeamPanel
+                    operationalProjectId={project.operationalProjectId}
+                    designProjectId={project.id}
+                    designManagerUserId={project.projectManagerUserId}
+                    designLeadUserId={project.designLeadUserId}
+                    designProjectContext
+                    onProjectMayHaveChanged={fetchProject}
+                  />
+                ) : tab === "schedule" ? (
+                  <DesignScheduleTab project={project} />
+                ) : tab === "reviews" ? (
+                  <DesignReviewsTab project={project} onProjectMayHaveChanged={fetchProject} />
+                ) : (
+                  <DesignProjectDocumentsTab project={project} />
+                )}
+              </TabsContent>
+            ))}
         </Tabs>
       </div>
     </AdminLayout>

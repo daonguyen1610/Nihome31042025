@@ -67,6 +67,5 @@ test("deep-linked Team tab stays visible after responsive resizing", async ({
       .poll(() => viewport.evaluate((element) => element.scrollLeft))
       .toBeLessThanOrEqual(Math.max(0, start - 240) + 1);
   }
-  await expectFullyVisible(page.getByRole("tab", { name: "Tổng quan", exact: true }));
   await expect(tab).toHaveAttribute("data-state", "active");
 });

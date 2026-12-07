@@ -29,13 +29,19 @@ test("KPI configuration lists the positions and refuses weights that do not add 
   await expect(
     page.getByRole("tab", { name: /Cài đặt chung|General settings|通用设置|共通設定/i }),
   ).toBeVisible();
-  // On a phone the third tab wraps onto the screen instead of running past its edge.
+  // On a phone the tab row scrolls, so the third tab can be reached and the page does not widen.
   await page.setViewportSize({ width: 390, height: 844 });
   const criteriaTab = page.getByRole("tab", {
     name: /Tiêu chí quản lý đánh giá|Manager review criteria|主管评价标准|上長評価の基準/i,
   });
+  await criteriaTab.scrollIntoViewIfNeeded();
   const box = await criteriaTab.boundingBox();
   expect(box && box.x >= 0 && box.x + box.width <= 390).toBeTruthy();
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= document.documentElement.clientWidth,
+    ),
+  ).toBe(true);
   await page.setViewportSize({ width: 1280, height: 800 });
   await page
     .getByRole("main")
