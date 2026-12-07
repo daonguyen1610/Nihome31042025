@@ -246,6 +246,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<QaQcTemplate> QaQcTemplates => Set<QaQcTemplate>();
     public DbSet<QaQcDossier> QaQcDossiers => Set<QaQcDossier>();
     public DbSet<QaQcDossierEvidence> QaQcDossierEvidence => Set<QaQcDossierEvidence>();
+    public DbSet<QaQcDossierReview> QaQcDossierReviews => Set<QaQcDossierReview>();
     public DbSet<ConstructionQsBatch> ConstructionQsBatches => Set<ConstructionQsBatch>();
     public DbSet<ConstructionQsBatchLine> ConstructionQsBatchLines => Set<ConstructionQsBatchLine>();
     public DbSet<ConstructionQsBatchEvidence> ConstructionQsBatchEvidence => Set<ConstructionQsBatchEvidence>();
@@ -2280,6 +2281,15 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             b.HasOne(x => x.ProjectScheduleNode).WithMany().HasForeignKey(x => x.ProjectScheduleNodeId).OnDelete(DeleteBehavior.Restrict);
             b.HasIndex(x => new { x.OperationalProjectId, x.Code }).IsUnique();
             b.HasIndex(x => x.ProjectScheduleNodeId);
+        });
+        modelBuilder.Entity<QaQcDossierReview>(b =>
+        {
+            b.ToTable("qa_qc_dossier_reviews"); b.HasKey(x => x.Id);
+            b.Property(x => x.Action).HasConversion<string>().HasMaxLength(30);
+            b.Property(x => x.Comment).HasMaxLength(2000);
+            b.HasOne(x => x.QaQcDossier).WithMany(x => x.Reviews).HasForeignKey(x => x.QaQcDossierId).OnDelete(DeleteBehavior.Cascade);
+            b.HasOne(x => x.Actor).WithMany().HasForeignKey(x => x.ActorUserId).OnDelete(DeleteBehavior.Restrict);
+            b.HasIndex(x => x.QaQcDossierId);
         });
         modelBuilder.Entity<QaQcDossierEvidence>(b =>
         {
