@@ -863,11 +863,10 @@ const SettingsCenter = () => {
           : "general";
 
   useEffect(() => {
-    if (rawTab === activeTab && (requestedSection ?? null) === targetSection) return;
+    if (!targetSection || (rawTab === activeTab && requestedSection === targetSection)) return;
     const next = new URLSearchParams(searchParams);
     next.set("tab", activeTab);
-    if (targetSection) next.set("section", targetSection);
-    else next.delete("section");
+    next.set("section", targetSection);
     setSearchParams(next, { replace: true });
   }, [activeTab, rawTab, requestedSection, targetSection, searchParams, setSearchParams]);
 
