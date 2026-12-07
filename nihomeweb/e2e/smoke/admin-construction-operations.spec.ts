@@ -309,6 +309,7 @@ test("BCH QA/QC form sends a type for each evidence document on mobile", async (
               ifcReleaseId: 2001,
               evidenceDocumentIds: [3001],
               evidence: [{ projectDocumentId: 3001, evidenceType: "LaboratoryResult" }],
+              reviews: [],
               rowVersion: "AAAAAAAAAAE=",
             },
           ]),

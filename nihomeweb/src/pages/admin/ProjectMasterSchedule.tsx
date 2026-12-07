@@ -406,7 +406,7 @@ export const ProjectMasterSchedule = ({
           isMilestone: item.isMilestone,
           baselineStart: item.baselineStart,
           baselineEnd: item.baselineEnd,
-          predecessors: [...item.predecessors].sort((left, right) =>
+          predecessors: item.predecessors.toSorted((left, right) =>
             left.predecessorNodeId.localeCompare(right.predecessorNodeId),
           ),
         }))
@@ -436,7 +436,7 @@ export const ProjectMasterSchedule = ({
   const treeRows = useMemo(() => buildTreeRows(viewItems, collapsed), [collapsed, viewItems]);
   const editorRows = useMemo(() => buildTreeRows(items, collapsed), [collapsed, items]);
   const sortedItems = useMemo(
-    () => [...items].sort((left, right) => compareWbsCode(left.wbsCode, right.wbsCode)),
+    () => items.toSorted((left, right) => compareWbsCode(left.wbsCode, right.wbsCode)),
     [items],
   );
   const descendantIds = useMemo(

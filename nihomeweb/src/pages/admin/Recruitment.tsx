@@ -33,6 +33,13 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import {
   Select,
   SelectContent,
   SelectItem,
@@ -108,6 +115,7 @@ const AdminRecruitment = () => {
   const [filterStatus, setFilterStatus] = useState<string>("");
   const [positionQuery, setPositionQuery] = useState("");
   const [appQuery, setAppQuery] = useState("");
+  const [coverLetter, setCoverLetter] = useState<{ name: string; text: string } | null>(null);
 
   const loadPositions = useCallback(async () => {
     setLoadingPositions(true);
@@ -637,7 +645,9 @@ const AdminRecruitment = () => {
                               size="icon"
                               title={t("common.view")}
                               aria-label={t("common.view")}
-                              onClick={() => alert(a.coverLetter)}
+                              onClick={() =>
+                                setCoverLetter({ name: a.candidateName, text: a.coverLetter ?? "" })
+                              }
                             >
                               <Eye className="h-4 w-4" />
                             </Button>
@@ -774,7 +784,12 @@ const AdminRecruitment = () => {
                                   size="icon"
                                   title={t("common.view")}
                                   aria-label={t("common.view")}
-                                  onClick={() => alert(a.coverLetter)}
+                                  onClick={() =>
+                                    setCoverLetter({
+                                      name: a.candidateName,
+                                      text: a.coverLetter ?? "",
+                                    })
+                                  }
                                 >
                                   <Eye className="h-4 w-4" />
                                 </Button>
@@ -828,6 +843,22 @@ const AdminRecruitment = () => {
           </div>
         </section>
       </div>
+      <Dialog open={coverLetter !== null} onOpenChange={(open) => !open && setCoverLetter(null)}>
+        <DialogContent
+          className="max-h-[90vh] overflow-y-auto sm:max-w-lg"
+          aria-describedby={undefined}
+        >
+          <DialogHeader>
+            <DialogTitle>{coverLetter?.name}</DialogTitle>
+          </DialogHeader>
+          <p className="whitespace-pre-wrap break-words text-sm">{coverLetter?.text}</p>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setCoverLetter(null)}>
+              {t("common.close")}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </AdminLayout>
   );
 };

@@ -8,7 +8,7 @@ import {
   type KeyboardEvent,
 } from "react";
 import { X } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { cn, isImeComposing } from "@/lib/utils";
 import { isValidEmail } from "@/lib/validation";
 
 export interface EmailContact {
@@ -138,6 +138,7 @@ export function EmailRecipientsInput({
       setActive((current) => (current + step + suggestions.length) % suggestions.length);
       return;
     }
+    if (event.key === "Enter" && isImeComposing(event)) return;
     if ((event.key === "Enter" || event.key === "Tab") && listOpen) {
       event.preventDefault();
       add([suggestions[Math.min(active, suggestions.length - 1)].email]);

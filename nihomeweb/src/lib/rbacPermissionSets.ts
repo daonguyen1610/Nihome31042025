@@ -29,7 +29,7 @@ export function buildPermissionSets<R extends PermissionSetRole, G extends Permi
   roles: readonly R[],
   groups: readonly G[],
 ): PermissionSet<R, G>[] {
-  const ordered = groups.slice().sort((a, b) => a.sortOrder - b.sortOrder || a.id - b.id);
+  const ordered = groups.toSorted((a, b) => a.sortOrder - b.sortOrder || a.id - b.id);
   return roles.flatMap((role) =>
     role.grantsByDepartment
       ? ordered.map((group) => ({ key: permissionSetKey(role.id, group.id), role, group }))

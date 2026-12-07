@@ -236,6 +236,8 @@ const AdminActivities = () => {
                             className="flex min-w-0 flex-1 items-start gap-2 hover:opacity-80 transition"
                           >
                             <img
+                              loading="lazy"
+                              decoding="async"
                               src={a.imageUrl}
                               alt=""
                               className="h-12 w-12 shrink-0 rounded-lg object-cover"
@@ -351,6 +353,8 @@ const AdminActivities = () => {
                               className="flex items-center gap-3 hover:opacity-80 transition"
                             >
                               <img
+                                loading="lazy"
+                                decoding="async"
                                 src={a.imageUrl}
                                 alt=""
                                 className="h-12 w-12 rounded-lg object-cover"

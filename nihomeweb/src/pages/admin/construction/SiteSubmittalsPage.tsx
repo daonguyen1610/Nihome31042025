@@ -192,9 +192,7 @@ function SiteSubmittalsPanel({ projectId }: { projectId: number }) {
   // The register shows why a row is recalled or cancelled, so nobody builds from a withdrawn copy.
   const statusDetail = (item: SiteSubmittal) => {
     const recalled =
-      item.status === "Recalled"
-        ? [...item.submissions].reverse().find((x) => x.recalledAt)
-        : undefined;
+      item.status === "Recalled" ? item.submissions.findLast((x) => x.recalledAt) : undefined;
     const text = recalled
       ? t("siteSubmittals.recallInfo", {
           date: formatDateTime(recalled.recalledAt!, lang),

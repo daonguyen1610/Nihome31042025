@@ -96,7 +96,13 @@ const NewsView = () => {
           <div className="lg:col-span-2 space-y-4">
             <div className="overflow-hidden rounded-lg border bg-card">
               <div className="aspect-[16/9] bg-muted">
-                <img src={post.imageUrl} alt={post.title} className="w-full h-full object-cover" />
+                <img
+                  loading="lazy"
+                  decoding="async"
+                  src={post.imageUrl}
+                  alt={post.title}
+                  className="w-full h-full object-cover"
+                />
               </div>
             </div>
             <div className="rounded-lg border bg-card p-6">

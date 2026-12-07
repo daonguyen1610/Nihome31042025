@@ -2,6 +2,7 @@ import { useRef, useState } from "react";
 import { Trash2, Upload, Plus } from "lucide-react";
 import { adminApi } from "@/services/adminApi";
 import { useI18n } from "@/lib/i18n";
+import { isImeComposing } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -87,6 +88,7 @@ const GalleryEditor = ({ items, onChange, folder }: GalleryEditorProps) => {
             onKeyDown={(e) => {
               if (e.key === "Enter") {
                 e.preventDefault();
+                if (isImeComposing(e)) return;
                 addManual();
               }
             }}
@@ -114,6 +116,8 @@ const GalleryEditor = ({ items, onChange, folder }: GalleryEditorProps) => {
               className="group relative aspect-square overflow-hidden rounded-lg border bg-muted"
             >
               <img
+                loading="lazy"
+                decoding="async"
                 src={url}
                 alt=""
                 className="h-full w-full object-cover"

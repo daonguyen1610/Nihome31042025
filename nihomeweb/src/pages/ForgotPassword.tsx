@@ -142,6 +142,7 @@ const ForgotPassword = () => {
                     aria-label={t("auth.forgot.newPwd")}
                     required
                     type="password"
+                    autoComplete="new-password"
                     value={newPassword}
                     onChange={(e) => setNewPassword(e.target.value)}
                     placeholder={t("auth.forgot.newPwd")}
