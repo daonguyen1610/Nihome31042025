@@ -988,7 +988,9 @@ const AdminDesignProjects = () => {
                     <p className="mt-1 text-xs text-muted-foreground">
                       {projectOptions.length === 0
                         ? t("designProjects.form.noProjects")
-                        : t("designProjects.form.projectHint")}
+                        : isEdit
+                          ? t("designProjects.form.attachProjectHint")
+                          : t("designProjects.form.projectHint")}
                     </p>
                   </>
                 )}
