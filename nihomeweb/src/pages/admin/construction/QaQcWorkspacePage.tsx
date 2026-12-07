@@ -9,7 +9,8 @@ import { ConstructionDeletionControl } from "./ConstructionDeletionControl";
 import { type ScopeProps, useConstructionActions } from "./constructionScope";
 import { PageEmpty, PageError, PageLoading } from "@/components/PageState";
 import { ConstructionStatusBadge } from "./constructionUi";
-import { REVIEW_STATUS_TONE } from "./constructionStatus";
+import { QA_QC_STATUS_TONE } from "./constructionStatus";
+import { QaQcOwnerActions, QaQcReviewHistory } from "./QaQcAcceptanceParts";
 import { ProjectWbsField } from "./ProjectWbsField";
 import { usePublishedProjectWbs } from "./usePublishedProjectWbs";
 import { Button } from "@/components/ui/button";
@@ -42,6 +43,7 @@ import {
   type ProjectDocumentResponse,
   type QaQcDossierResponse,
   type QaQcEvidenceType,
+  type QaQcOwnerResultRequest,
   type QaQcTemplateResponse,
 } from "@/services/adminApi";
 import {
@@ -81,6 +83,7 @@ export function QaQcDossiersPanel({
   const { toast } = useToast();
   const { has } = usePermissions();
   const canManageTemplates = has(ADMIN_PERMS.constructionQaQcTemplateManage);
+  const canSiteCheck = has(ADMIN_PERMS.constructionQaQcSiteCheck);
   const { canManage, canApprove, canEditRow, canDeleteRow } = useConstructionActions(scope, {
     manage: ADMIN_PERMS.constructionQaQcCreate,
     supervisor: ADMIN_PERMS.constructionQaQcReview,
@@ -334,6 +337,30 @@ export function QaQcDossiersPanel({
     }
   };
 
+  const act = async (run: () => Promise<unknown>, successKey = "construction.cm.decisionSaved") => {
+    try {
+      await run();
+      setReload((value) => value + 1);
+      toast({ title: t(successKey) });
+      return true;
+    } catch (cause) {
+      toast({
+        variant: "destructive",
+        title: uiError(cause, t("construction.common.actionError")),
+      });
+      return false;
+    }
+  };
+
+  const siteCheck = (row: QaQcDossierResponse, approved: boolean, reason: string) =>
+    act(() => adminApi.siteCheckQaQcDossier(projectId, row.id, approved, reason, row.rowVersion));
+
+  const invite = (row: QaQcDossierResponse, invitedDate: string) =>
+    act(() => adminApi.inviteQaQcOwner(projectId, row.id, invitedDate, row.rowVersion));
+
+  const ownerResult = (row: QaQcDossierResponse, body: QaQcOwnerResultRequest) =>
+    act(() => adminApi.recordQaQcOwnerResult(projectId, row.id, body, row.rowVersion));
+
   const publishedTemplates = templates.filter((template) => template.isPublished);
   const applyAdvancedResults = () => {
     try {
@@ -403,8 +430,8 @@ export function QaQcDossiersPanel({
                     <p className="font-semibold">{row.code}</p>
                     <p className="text-sm text-muted-foreground">{row.title}</p>
                   </div>
-                  <ConstructionStatusBadge tone={REVIEW_STATUS_TONE[row.status]}>
-                    {t(`construction.status.${row.status}`)}
+                  <ConstructionStatusBadge tone={QA_QC_STATUS_TONE[row.status]}>
+                    {t(`construction.qaQc.status.${row.status}`)}
                   </ConstructionStatusBadge>
                 </div>
                 <dl className="grid grid-cols-2 gap-2 text-sm">
@@ -459,24 +486,42 @@ export function QaQcDossiersPanel({
                     </Button>
                   </div>
                 )}
-                {(row.status === "Draft" || row.status === "CmRejected") &&
-                  canDeleteRow(row.createdByUserId) && (
-                    <ConstructionDeletionControl
-                      rowVersion={row.rowVersion}
-                      getImpact={() => adminApi.getQaQcDossierDeletionImpact(projectId, row.id)}
-                      deleteRecord={(request) =>
-                        adminApi.deleteQaQcDossier(projectId, row.id, request)
-                      }
-                      onDeleted={() => setReload((value) => value + 1)}
-                    />
-                  )}
+                {row.status === "Draft" && canDeleteRow(row.createdByUserId) && (
+                  <ConstructionDeletionControl
+                    rowVersion={row.rowVersion}
+                    getImpact={() => adminApi.getQaQcDossierDeletionImpact(projectId, row.id)}
+                    deleteRecord={(request) =>
+                      adminApi.deleteQaQcDossier(projectId, row.id, request)
+                    }
+                    onDeleted={() => setReload((value) => value + 1)}
+                  />
+                )}
+                <ConstructionReviewActions
+                  allowed={canSiteCheck && scope === "execute"}
+                  status={row.status}
+                  pendingStatus="PendingSiteCheck"
+                  step="site"
+                  createdByUserId={row.createdByUserId}
+                  lastEditedByUserId={row.lastEditedByUserId}
+                  onDecide={(approved, reason) => siteCheck(row, approved, reason)}
+                />
                 <ConstructionReviewActions
                   allowed={canApprove}
                   status={row.status}
+                  pendingStatus="PendingCm"
+                  step="cm"
                   createdByUserId={row.createdByUserId}
                   lastEditedByUserId={row.lastEditedByUserId}
                   onDecide={(approved, reason) => decide(row, approved, reason)}
                 />
+                <QaQcOwnerActions
+                  row={row}
+                  canAct={canSiteCheck && scope === "execute"}
+                  documents={documents}
+                  onInvite={(invitedDate) => invite(row, invitedDate)}
+                  onResult={(body) => ownerResult(row, body)}
+                />
+                <QaQcReviewHistory row={row} documents={documents} />
               </article>
             ))}
           </div>

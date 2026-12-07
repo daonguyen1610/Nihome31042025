@@ -40,6 +40,7 @@ import type {
   QaQcTemplateResponse,
   CreateQaQcTemplateRequest,
   QaQcDossierResponse,
+  QaQcOwnerResultRequest,
   CreateQaQcDossierRequest,
   UpdateQaQcDossierRequest,
   ConstructionQsBatchResponse,
@@ -627,6 +628,32 @@ export const operationalProjectsApi = {
     postIdempotent<QaQcDossierResponse>(
       `/operational-projects/${projectId}/construction/qa-qc/dossiers/${id}/cm-decision`,
       { approved, reason, rowVersion },
+    ),
+  siteCheckQaQcDossier: (
+    projectId: number,
+    id: number,
+    approved: boolean,
+    reason: string,
+    rowVersion: string,
+  ) =>
+    postIdempotent<QaQcDossierResponse>(
+      `/operational-projects/${projectId}/construction/qa-qc/dossiers/${id}/site-check`,
+      { approved, reason, rowVersion },
+    ),
+  inviteQaQcOwner: (projectId: number, id: number, invitedDate: string, rowVersion: string) =>
+    postIdempotent<QaQcDossierResponse>(
+      `/operational-projects/${projectId}/construction/qa-qc/dossiers/${id}/owner-invite`,
+      { invitedDate, rowVersion },
+    ),
+  recordQaQcOwnerResult: (
+    projectId: number,
+    id: number,
+    body: QaQcOwnerResultRequest,
+    rowVersion: string,
+  ) =>
+    postIdempotent<QaQcDossierResponse>(
+      `/operational-projects/${projectId}/construction/qa-qc/dossiers/${id}/owner-result`,
+      { ...body, rowVersion },
     ),
   listConstructionQsBatches: (projectId: number) =>
     api.get<ConstructionQsBatchResponse[]>(

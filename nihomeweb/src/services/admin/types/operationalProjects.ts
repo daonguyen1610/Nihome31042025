@@ -727,11 +727,45 @@ export interface QaQcDossierResponse {
   title: string;
   evidenceDocumentIds: number[];
   evidence: QaQcEvidence[];
-  status: ConstructionWorkflowStatus;
+  status: QaQcDossierStatus;
   createdByUserId: number;
   lastEditedByUserId: number;
   cmDecisionReason?: string | null;
+  ownerInvitedDate?: string | null;
+  reviews: QaQcReviewResponse[];
   rowVersion: string;
+}
+export type QaQcDossierStatus =
+  | "Draft"
+  | "PendingSiteCheck"
+  | "PendingCm"
+  | "InternallyAccepted"
+  | "PendingOwner"
+  | "OwnerAccepted";
+export type QaQcReviewAction =
+  | "Submitted"
+  | "SiteChecked"
+  | "SiteReturned"
+  | "CmApproved"
+  | "CmReturned"
+  | "OwnerInvited"
+  | "OwnerAccepted"
+  | "OwnerRejected";
+export interface QaQcReviewResponse {
+  id: number;
+  action: QaQcReviewAction;
+  actorUserId: number;
+  actorName: string;
+  at: string;
+  eventDate?: string | null;
+  comment?: string | null;
+  signedDocumentId?: number | null;
+}
+export interface QaQcOwnerResultRequest {
+  accepted: boolean;
+  resultDate: string;
+  comment?: string;
+  signedDocumentId?: number | null;
 }
 
 export type QaQcEvidenceType =

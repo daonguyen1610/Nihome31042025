@@ -1,0 +1,426 @@
+[
+  {
+    "key": "construction.qaQc.status.Draft",
+    "category": "construction",
+    "vi": "Nháp",
+    "en": "Draft",
+    "zh": "草稿",
+    "ja": "下書き"
+  },
+  {
+    "key": "construction.qaQc.status.PendingSiteCheck",
+    "category": "construction",
+    "vi": "Chờ CHT kiểm tra",
+    "en": "Waiting for site commander",
+    "zh": "待现场指挥长检查",
+    "ja": "現場所長の確認待ち"
+  },
+  {
+    "key": "construction.qaQc.status.PendingCm",
+    "category": "construction",
+    "vi": "Chờ Phòng CM duyệt",
+    "en": "Waiting for CM office",
+    "zh": "待CM部门批准",
+    "ja": "CM部の承認待ち"
+  },
+  {
+    "key": "construction.qaQc.status.InternallyAccepted",
+    "category": "construction",
+    "vi": "Đạt nội bộ",
+    "en": "Internally accepted",
+    "zh": "内部验收通过",
+    "ja": "社内検査合格"
+  },
+  {
+    "key": "construction.qaQc.status.PendingOwner",
+    "category": "construction",
+    "vi": "Chờ CĐT",
+    "en": "Waiting for owner",
+    "zh": "待业主验收",
+    "ja": "発注者の検査待ち"
+  },
+  {
+    "key": "construction.qaQc.status.OwnerAccepted",
+    "category": "construction",
+    "vi": "CĐT đã nghiệm thu",
+    "en": "Accepted by owner",
+    "zh": "业主已验收",
+    "ja": "発注者検査合格"
+  },
+  {
+    "key": "construction.qaQc.returnAction",
+    "category": "construction",
+    "vi": "Trả lại",
+    "en": "Return",
+    "zh": "退回",
+    "ja": "差し戻す"
+  },
+  {
+    "key": "construction.qaQc.returnTitle",
+    "category": "construction",
+    "vi": "Trả lại hồ sơ",
+    "en": "Return the dossier",
+    "zh": "退回档案",
+    "ja": "書類を差し戻す"
+  },
+  {
+    "key": "construction.qaQc.returnReason",
+    "category": "construction",
+    "vi": "Lý do trả lại",
+    "en": "Reason for returning",
+    "zh": "退回原因",
+    "ja": "差し戻しの理由"
+  },
+  {
+    "key": "construction.qaQc.returnNotice",
+    "category": "construction",
+    "vi": "Hồ sơ bị trả lại: {reason}",
+    "en": "Returned: {reason}",
+    "zh": "已退回：{reason}",
+    "ja": "差し戻し：{reason}"
+  },
+  {
+    "key": "construction.qaQc.siteCheck.done",
+    "category": "construction",
+    "vi": "Đã kiểm tra",
+    "en": "Checked",
+    "zh": "已检查",
+    "ja": "確認済み"
+  },
+  {
+    "key": "construction.qaQc.siteCheck.title",
+    "category": "construction",
+    "vi": "Chỉ huy trưởng xác nhận đã kiểm tra",
+    "en": "Site commander confirms the check",
+    "zh": "现场指挥长确认已检查",
+    "ja": "現場所長が確認済みとする"
+  },
+  {
+    "key": "construction.qaQc.siteCheck.noteOptional",
+    "category": "construction",
+    "vi": "Ghi chú (không bắt buộc)",
+    "en": "Note (optional)",
+    "zh": "备注（可选）",
+    "ja": "メモ（任意）"
+  },
+  {
+    "key": "construction.qaQc.owner.inviteAction",
+    "category": "construction",
+    "vi": "Ghi ngày mời CĐT",
+    "en": "Record owner invitation",
+    "zh": "记录邀请业主日期",
+    "ja": "発注者招待日を記録"
+  },
+  {
+    "key": "construction.qaQc.owner.inviteTitle",
+    "category": "construction",
+    "vi": "Ghi ngày mời chủ đầu tư",
+    "en": "Record the owner invitation date",
+    "zh": "记录邀请业主的日期",
+    "ja": "発注者を招待した日を記録"
+  },
+  {
+    "key": "construction.qaQc.owner.inviteDate",
+    "category": "construction",
+    "vi": "Ngày đã mời",
+    "en": "Date invited",
+    "zh": "邀请日期",
+    "ja": "招待日"
+  },
+  {
+    "key": "construction.qaQc.owner.inviteHint",
+    "category": "construction",
+    "vi": "Không trước ngày Đạt nội bộ và không sau hôm nay.",
+    "en": "Not before the internal pass and not after today.",
+    "zh": "不早于内部验收通过日，不晚于今天。",
+    "ja": "社内検査合格日より前、また今日より後にはできません。"
+  },
+  {
+    "key": "construction.qaQc.owner.invitedOn",
+    "category": "construction",
+    "vi": "Đã mời CĐT ngày {date}",
+    "en": "Owner invited on {date}",
+    "zh": "已于 {date} 邀请业主",
+    "ja": "{date} に発注者を招待済み"
+  },
+  {
+    "key": "construction.qaQc.owner.resultAction",
+    "category": "construction",
+    "vi": "Ghi kết quả CĐT",
+    "en": "Record owner result",
+    "zh": "记录业主结果",
+    "ja": "発注者の結果を記録"
+  },
+  {
+    "key": "construction.qaQc.owner.resultTitle",
+    "category": "construction",
+    "vi": "Ghi kết quả nghiệm thu của chủ đầu tư",
+    "en": "Record the owner's acceptance result",
+    "zh": "记录业主的验收结果",
+    "ja": "発注者の検査結果を記録"
+  },
+  {
+    "key": "construction.qaQc.owner.resultOutcome",
+    "category": "construction",
+    "vi": "Kết quả của CĐT",
+    "en": "Owner's result",
+    "zh": "业主结果",
+    "ja": "発注者の結果"
+  },
+  {
+    "key": "construction.qaQc.owner.resultAccepted",
+    "category": "construction",
+    "vi": "Đạt",
+    "en": "Accepted",
+    "zh": "通过",
+    "ja": "合格"
+  },
+  {
+    "key": "construction.qaQc.owner.resultRejected",
+    "category": "construction",
+    "vi": "Không đạt",
+    "en": "Rejected",
+    "zh": "未通过",
+    "ja": "不合格"
+  },
+  {
+    "key": "construction.qaQc.owner.resultDate",
+    "category": "construction",
+    "vi": "Ngày có kết quả",
+    "en": "Date of result",
+    "zh": "结果日期",
+    "ja": "結果の日付"
+  },
+  {
+    "key": "construction.qaQc.owner.signedScan",
+    "category": "construction",
+    "vi": "Bản scan biên bản đã ký",
+    "en": "Scan of the signed minutes",
+    "zh": "已签署记录的扫描件",
+    "ja": "署名済み議事録のスキャン"
+  },
+  {
+    "key": "construction.qaQc.owner.signedScanPlaceholder",
+    "category": "construction",
+    "vi": "Chọn tài liệu của dự án",
+    "en": "Choose a project document",
+    "zh": "选择项目文件",
+    "ja": "プロジェクト文書を選択"
+  },
+  {
+    "key": "construction.qaQc.owner.signedScanHint",
+    "category": "construction",
+    "vi": "Bắt buộc khi CĐT đạt. Tệp phải nằm trong tài liệu dự án này.",
+    "en": "Required when the owner accepts. The file must be in this project's documents.",
+    "zh": "业主通过时必填。文件必须在本项目文件中。",
+    "ja": "発注者が合格の場合は必須です。ファイルはこのプロジェクトの文書に必要です。"
+  },
+  {
+    "key": "construction.qaQc.owner.noDocuments",
+    "category": "construction",
+    "vi": "Dự án chưa có tài liệu. Tải biên bản đã ký lên mục Tài liệu dự án trước.",
+    "en": "This project has no documents yet. Upload the signed minutes under Project documents first.",
+    "zh": "本项目暂无文件。请先在项目文件中上传已签署记录。",
+    "ja": "このプロジェクトには文書がありません。先に署名済み議事録をプロジェクト文書へアップロードしてください。"
+  },
+  {
+    "key": "construction.qaQc.owner.commentOptional",
+    "category": "construction",
+    "vi": "Ý kiến của CĐT (không bắt buộc)",
+    "en": "Owner's comment (optional)",
+    "zh": "业主意见（可选）",
+    "ja": "発注者の意見（任意）"
+  },
+  {
+    "key": "construction.qaQc.owner.commentRequired",
+    "category": "construction",
+    "vi": "Lý do CĐT không đạt",
+    "en": "Why the owner rejected it",
+    "zh": "业主未通过的原因",
+    "ja": "発注者が不合格とした理由"
+  },
+  {
+    "key": "construction.qaQc.owner.locked",
+    "category": "construction",
+    "vi": "Chủ đầu tư đã nghiệm thu. Hồ sơ bị khóa, không sửa được.",
+    "en": "The owner accepted this dossier. It is locked and cannot be edited.",
+    "zh": "业主已验收，档案已锁定，无法修改。",
+    "ja": "発注者が検査合格としました。書類はロックされ、編集できません。"
+  },
+  {
+    "key": "construction.qaQc.history.title",
+    "category": "construction",
+    "vi": "Lịch sử xử lý ({count})",
+    "en": "History ({count})",
+    "zh": "处理历史（{count}）",
+    "ja": "処理履歴（{count}）"
+  },
+  {
+    "key": "construction.qaQc.history.signedScan",
+    "category": "construction",
+    "vi": "Biên bản đã ký: {name}",
+    "en": "Signed minutes: {name}",
+    "zh": "已签署记录：{name}",
+    "ja": "署名済み議事録：{name}"
+  },
+  {
+    "key": "construction.qaQc.history.action.Submitted",
+    "category": "construction",
+    "vi": "Đã gửi duyệt",
+    "en": "Submitted",
+    "zh": "已提交",
+    "ja": "提出"
+  },
+  {
+    "key": "construction.qaQc.history.action.SiteChecked",
+    "category": "construction",
+    "vi": "Chỉ huy trưởng đã kiểm tra",
+    "en": "Site commander checked",
+    "zh": "现场指挥长已检查",
+    "ja": "現場所長が確認"
+  },
+  {
+    "key": "construction.qaQc.history.action.SiteReturned",
+    "category": "construction",
+    "vi": "Chỉ huy trưởng trả lại",
+    "en": "Site commander returned it",
+    "zh": "现场指挥长退回",
+    "ja": "現場所長が差し戻し"
+  },
+  {
+    "key": "construction.qaQc.history.action.CmApproved",
+    "category": "construction",
+    "vi": "Phòng CM duyệt, đạt nội bộ",
+    "en": "CM office approved: internally accepted",
+    "zh": "CM部门批准，内部验收通过",
+    "ja": "CM部が承認：社内検査合格"
+  },
+  {
+    "key": "construction.qaQc.history.action.CmReturned",
+    "category": "construction",
+    "vi": "Phòng CM trả lại",
+    "en": "CM office returned it",
+    "zh": "CM部门退回",
+    "ja": "CM部が差し戻し"
+  },
+  {
+    "key": "construction.qaQc.history.action.OwnerInvited",
+    "category": "construction",
+    "vi": "Đã mời chủ đầu tư",
+    "en": "Owner invited",
+    "zh": "已邀请业主",
+    "ja": "発注者を招待"
+  },
+  {
+    "key": "construction.qaQc.history.action.OwnerAccepted",
+    "category": "construction",
+    "vi": "Chủ đầu tư nghiệm thu đạt",
+    "en": "Owner accepted",
+    "zh": "业主验收通过",
+    "ja": "発注者が合格"
+  },
+  {
+    "key": "construction.qaQc.history.action.OwnerRejected",
+    "category": "construction",
+    "vi": "Chủ đầu tư không đạt",
+    "en": "Owner rejected",
+    "zh": "业主验收未通过",
+    "ja": "発注者が不合格"
+  },
+  {
+    "key": "construction.qaQc.error.notInStep",
+    "category": "construction",
+    "vi": "Hồ sơ không còn ở bước này. Tải lại trang để xem trạng thái mới nhất.",
+    "en": "The dossier is no longer at this step. Reload the page to see its latest status.",
+    "zh": "档案已不在此步骤。请刷新页面查看最新状态。",
+    "ja": "書類はもうこの手順にありません。ページを再読み込みして最新の状態を確認してください。"
+  },
+  {
+    "key": "construction.qaQc.error.noSiteManager",
+    "category": "construction",
+    "vi": "Dự án chưa có Chỉ huy trưởng. Nhờ Phòng CM công bố tiến độ kế hoạch và chọn người quản lý công trường.",
+    "en": "This project has no site commander. Ask the CM office to publish the schedule baseline and choose a site manager.",
+    "zh": "项目尚无现场指挥长。请CM部门发布计划进度并指定现场负责人。",
+    "ja": "このプロジェクトには現場所長がいません。CM部に工程基準の公開と現場責任者の指定を依頼してください。"
+  },
+  {
+    "key": "construction.qaQc.error.notSiteManager",
+    "category": "construction",
+    "vi": "Chỉ Chỉ huy trưởng của dự án này mới làm được bước này.",
+    "en": "Only this project's site commander can do this step.",
+    "zh": "只有本项目的现场指挥长可以执行此步骤。",
+    "ja": "この手順を行えるのは、このプロジェクトの現場所長だけです。"
+  },
+  {
+    "key": "construction.qaQc.error.selfReview",
+    "category": "construction",
+    "vi": "Người lập hoặc chỉnh sửa gần nhất không được tự kiểm tra hay duyệt hồ sơ. Nhờ người khác làm bước này.",
+    "en": "The person who wrote or last edited a dossier cannot check or approve it. Ask someone else.",
+    "zh": "编制或最后修改档案的人不能自行检查或批准。请他人处理。",
+    "ja": "書類を作成または最後に編集した人は、自分で確認・承認できません。別の人に依頼してください。"
+  },
+  {
+    "key": "construction.qaQc.error.reasonRequired",
+    "category": "construction",
+    "vi": "Nhập lý do hoặc ý kiến cho bước này.",
+    "en": "Enter the reason or comment for this step.",
+    "zh": "请填写此步骤的原因或意见。",
+    "ja": "この手順の理由または意見を入力してください。"
+  },
+  {
+    "key": "construction.qaQc.error.notPreparer",
+    "category": "construction",
+    "vi": "Chỉ người lập hồ sơ hoặc Phòng CM giám sát mới được gửi hồ sơ này.",
+    "en": "Only the person who prepared the dossier or the supervising CM office can send it.",
+    "zh": "只有档案编制人或负责监督的CM部门可以提交。",
+    "ja": "書類を送れるのは、作成者または監督するCM部だけです。"
+  },
+  {
+    "key": "construction.qaQc.error.dateInvalid",
+    "category": "construction",
+    "vi": "Ngày không hợp lệ. Nhập theo dạng năm-tháng-ngày, ví dụ 2026-12-07.",
+    "en": "Invalid date. Use year-month-day, for example 2026-12-07.",
+    "zh": "日期无效。请按年-月-日填写，例如 2026-12-07。",
+    "ja": "日付が正しくありません。年-月-日の形式で入力してください（例：2026-12-07）。"
+  },
+  {
+    "key": "construction.qaQc.error.dateOutOfRange",
+    "category": "construction",
+    "vi": "Ngày phải nằm giữa mốc trước đó (ngày Đạt nội bộ hoặc ngày mời) và hôm nay.",
+    "en": "The date must fall between the earlier milestone (internal pass or invitation) and today.",
+    "zh": "日期必须介于前一节点（内部验收通过日或邀请日）与今天之间。",
+    "ja": "日付は、前の節目（社内検査合格日または招待日）から今日までの間にしてください。"
+  },
+  {
+    "key": "construction.qaQc.error.signedScanRequired",
+    "category": "construction",
+    "vi": "Chọn bản scan biên bản đã ký trước khi ghi CĐT đạt.",
+    "en": "Choose the scan of the signed minutes before recording an owner acceptance.",
+    "zh": "记录业主通过前，请选择已签署记录的扫描件。",
+    "ja": "発注者の合格を記録する前に、署名済み議事録のスキャンを選択してください。"
+  },
+  {
+    "key": "construction.qaQc.error.signedScanInvalid",
+    "category": "construction",
+    "vi": "Bản scan phải là tài liệu còn hiệu lực của đúng dự án này.",
+    "en": "The scan must be a valid document of this project.",
+    "zh": "扫描件必须是本项目的有效文件。",
+    "ja": "スキャンはこのプロジェクトの有効な文書である必要があります。"
+  },
+  {
+    "key": "rbac.perm.construction.qa-qc.site-check.label",
+    "category": "rbac",
+    "vi": "Chỉ huy trưởng kiểm tra hồ sơ chất lượng và làm việc với CĐT",
+    "en": "Site commander checks QA/QC dossiers and deals with the owner",
+    "zh": "现场指挥长检查质量档案并对接业主",
+    "ja": "現場所長がQA/QC書類を確認し発注者と対応"
+  },
+  {
+    "key": "rbac.perm.construction.qa-qc.site-check.description",
+    "category": "rbac",
+    "vi": "Kiểm tra hồ sơ trước khi gửi Phòng CM, ghi ngày mời và kết quả của chủ đầu tư. Chỉ có tác dụng với người quản lý công trường của dự án.",
+    "en": "Check a dossier before it goes to the CM office, and record the owner's invitation and result. Works only for the project's site manager.",
+    "zh": "在提交CM部门前检查档案，并记录业主邀请和结果。仅对项目现场负责人有效。",
+    "ja": "CM部へ送る前に書類を確認し、発注者の招待と結果を記録します。プロジェクトの現場責任者にのみ有効です。"
+  }
+]
