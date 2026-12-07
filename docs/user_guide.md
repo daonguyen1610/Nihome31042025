@@ -1008,7 +1008,7 @@ Xác nhận cung ứng không duyệt QS hay thanh toán, không tạo đề ngh
 - Ba cổng mobile cho BCH, làm việc offline, mẫu ISO theo loại dự án, tự chuẩn bị khi ký hợp đồng.
 - Theo làm rõ của NICON ngày 18/10/2026: danh mục CM gồm tiến độ, khối lượng (đầu ra/đầu vào tách riêng), giá trị thực hiện so dự toán, hồ sơ QA/QC và an toàn; sau khi CM duyệt máy/nhân công, Cung ứng ký và cấp cho công trường, FA thanh toán. Mẫu lấy từ bộ ISO NICON đã gửi (`docs/Nicon/ISO/`); chứng từ thanh toán còn thiếu chuyển FA. Các yêu cầu này đã xác nhận nhưng chưa có đầy đủ trên hệ thống.
 
-Công việc thi công, nhật ký công trường và punchlist thuộc Dự án. Chọn Dự án ở đầu trang; danh sách hiện mọi hồ sơ của Dự án, dù Dự án có một hay nhiều Hồ sơ thiết kế, hoặc chưa có Hồ sơ thiết kế nào. Khi tạo công việc thi công hoặc ghi nhận lỗi, ô **Hồ sơ thiết kế nguồn** không bắt buộc và chỉ liệt kê Hồ sơ thiết kế của Dự án đó; Hồ sơ thiết kế nguồn không đổi được sau khi tạo. Chỉ đội Dự án (PM, người tạo, thành viên đang hoạt động) và vai trò xem mọi Dự án thấy nhật ký và punchlist của Dự án; người ngoài đội không còn thấy chúng. Xóa một Hồ sơ thiết kế chỉ gỡ liên kết: công việc thi công, nhật ký và punchlist vẫn ở lại Dự án; xóa Dự án thì xóa chúng.
+Công việc thi công, nhật ký công trường và punchlist thuộc Dự án. Chọn Dự án ở đầu trang; danh sách hiện mọi hồ sơ của Dự án, dù Dự án có một hay nhiều Hồ sơ thiết kế, hoặc chưa có Hồ sơ thiết kế nào. Khi tạo công việc thi công hoặc ghi nhận lỗi, ô **Hồ sơ thiết kế nguồn** không bắt buộc và chỉ liệt kê Hồ sơ thiết kế của Dự án đó; Hồ sơ thiết kế nguồn không đổi được sau khi tạo; riêng lỗi punchlist chưa có thì người xác nhận gắn được một lần. Chỉ đội Dự án (PM, người tạo, thành viên đang hoạt động) và vai trò xem mọi Dự án thấy nhật ký và punchlist của Dự án; người ngoài đội không còn thấy chúng. Xóa một Hồ sơ thiết kế chỉ gỡ liên kết: công việc thi công, nhật ký và punchlist vẫn ở lại Dự án; xóa Dự án thì xóa chúng.
 
 Nghiệm thu từng phần, hoàn công và bàn giao vẫn mở từ Hồ sơ thiết kế, và mỗi hồ sơ ghi thêm Dự án của Hồ sơ thiết kế đó. Hồ sơ thiết kế chưa gắn Dự án không lập được hồ sơ thi công mới: hệ thống báo "Hồ sơ thiết kế này chưa gắn Dự án". Mở Hồ sơ thiết kế, chọn **Sửa**, chọn Dự án (chỉ gắn được một lần, không đổi sang Dự án khác), rồi lập lại hồ sơ thi công.
 
@@ -1081,7 +1081,7 @@ Trạng thái: Bản nháp → Chờ duyệt → Đã duyệt → Đã lưu tr�
 
 Ghi lỗi tại công trường: mã, mô tả, vị trí (gõ chữ), mức độ, nguyên nhân, người thiết kế liên quan, người xử lý, hạn, cách xử lý, xác nhận, số lần mở lại.
 
-Trạng thái: **Mở → Đang xử lý → Đã sửa → Đã xác nhận**, hoặc Đã huỷ; có thể mở lại. **Trễ hạn** hiện khi quá hạn. Lỗi có nguyên nhân **Thiết kế** cần Hồ sơ thiết kế nguồn để chọn người thiết kế chịu trách nhiệm. Lỗi ghi nhận không có Hồ sơ thiết kế nguồn thì khi xác nhận chọn nguyên nhân khác, hoặc ghi nhận lại lỗi kèm Hồ sơ thiết kế nguồn. Ảnh/video đính kèm riêng và ghim lỗi trên mặt bằng là mục tiêu.
+Trạng thái: **Mở → Đang xử lý → Đã sửa → Đã xác nhận**, hoặc Đã huỷ; có thể mở lại. **Trễ hạn** hiện khi quá hạn. Lỗi có nguyên nhân **Thiết kế** cần Hồ sơ thiết kế nguồn để chọn người thiết kế chịu trách nhiệm. Lỗi ghi nhận không có Hồ sơ thiết kế nguồn thì người xác nhận (Trưởng phòng CM) chọn Hồ sơ thiết kế nguồn của Dự án ngay khi xác nhận; chọn được một lần và không đổi sau đó. Ảnh/video đính kèm riêng và ghim lỗi trên mặt bằng là mục tiêu.
 
 #### 3.4.7 Xóa vĩnh viễn
 

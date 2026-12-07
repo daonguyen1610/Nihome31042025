@@ -1725,7 +1725,9 @@ dòng đó hoặc giữ migration.
   theo thì người sau nhận `409 CONSTRUCTION_CODE_CONFLICT` và gửi lại. Hai người lưu nhật ký
   cùng ngày thì người sau nhận `400` như khi ngày đã có nhật ký.
 - Punch nguyên nhân `Design` không có bộ hồ sơ nguồn trả `400 DESIGN_PUNCH_REQUIRES_DOSSIER` khi
-  tạo, sửa hoặc xác nhận.
+  tạo, sửa hoặc xác nhận. `POST /api/punch-items/{id}/verify` nhận `designProjectId` để gắn bộ hồ sơ
+  nguồn một lần khi Punch chưa có (cùng Dự án, không thì `400 DESIGN_PROJECT_OTHER_PROJECT`); đổi bộ đã
+  có trả `400 PUNCH_SOURCE_DOSSIER_FIXED`.
 - Quyền đọc và ghi theo Dự án (`ProjectAccessService.CanAccessConstructionRecordsAsync`): đội Dự
   án (PM, người tạo, thành viên đang hoạt động) và `operations.projects.view.all`. Người ngoài đội
   nhận `404`.

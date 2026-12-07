@@ -215,6 +215,7 @@ export const PunchListPanel = ({
   const [verifyResponsibleUserId, setVerifyResponsibleUserId] = useState<number | null>(null);
   const [verifyRootCauseNote, setVerifyRootCauseNote] = useState("");
   const [verifyCandidates, setVerifyCandidates] = useState<UserOption[]>([]);
+  const [verifyDossierId, setVerifyDossierId] = useState<number | null>(null);
 
   // lookups
   const [users, setUsers] = useState<UserOption[]>([]);
@@ -457,7 +458,7 @@ export const PunchListPanel = ({
           toast({
             title: t("common.error"),
             description: t(
-              row.designProjectId == null
+              verifyDossierId == null
                 ? "punch.error.designNeedsDossier"
                 : "punch.form.responsibleDesignerRequired",
             ),
@@ -478,6 +479,10 @@ export const PunchListPanel = ({
           responsibleDesignUserId:
             verifyRootCause === "Design" ? verifyResponsibleUserId : undefined,
           rootCauseNote: verifyRootCauseNote.trim() || undefined,
+          designProjectId:
+            verifyRootCause === "Design" && row.designProjectId == null
+              ? verifyDossierId
+              : undefined,
         });
         updated = data;
         toast({ title: t("punch.verified") });
@@ -504,17 +509,12 @@ export const PunchListPanel = ({
     }
   };
 
-  const openVerify = async (row: PunchItemResponse) => {
-    setVerifyRootCause(row.rootCause === "Unclassified" ? "Construction" : row.rootCause);
-    setVerifyResponsibleUserId(row.responsibleDesignUserId ?? null);
-    setVerifyRootCauseNote(row.rootCauseNote ?? "");
+  // Design-team members of the chosen source dossier; the server checks the choice again.
+  const loadVerifyCandidates = async (dossierId: number | null) => {
     setVerifyCandidates([]);
-    if (operationalProjectId) {
+    if (operationalProjectId && dossierId != null) {
       try {
-        const { data } = await adminApi.getOperationalProjectTeam(
-          operationalProjectId,
-          row.designProjectId ?? undefined,
-        );
+        const { data } = await adminApi.getOperationalProjectTeam(operationalProjectId, dossierId);
         setVerifyCandidates(
           data.members
             .filter(
@@ -528,6 +528,14 @@ export const PunchListPanel = ({
         /* server validation remains authoritative */
       }
     }
+  };
+
+  const openVerify = async (row: PunchItemResponse) => {
+    setVerifyRootCause(row.rootCause === "Unclassified" ? "Construction" : row.rootCause);
+    setVerifyResponsibleUserId(row.responsibleDesignUserId ?? null);
+    setVerifyRootCauseNote(row.rootCauseNote ?? "");
+    setVerifyDossierId(row.designProjectId);
+    await loadVerifyCandidates(row.designProjectId);
     setConfirmAction({ kind: "verify", row });
   };
 
@@ -1450,12 +1458,36 @@ export const PunchListPanel = ({
                     </SelectContent>
                   </Select>
                 </FieldScope>
-                {verifyRootCause === "Design" && confirmAction.row?.designProjectId == null && (
-                  <p className="text-sm text-muted-foreground">
-                    {t("punch.error.designNeedsDossier")}
-                  </p>
-                )}
-                {verifyRootCause === "Design" && confirmAction.row?.designProjectId != null && (
+                {verifyRootCause === "Design" &&
+                  confirmAction.row?.designProjectId == null &&
+                  (designProjects.length > 0 ? (
+                    <FieldScope>
+                      <Label>{t("punch.field.sourceDossier")}</Label>
+                      <SearchableSelect
+                        value={verifyDossierId == null ? "" : String(verifyDossierId)}
+                        onChange={(value) => {
+                          const dossierId = value ? Number(value) : null;
+                          setVerifyDossierId(dossierId);
+                          setVerifyResponsibleUserId(null);
+                          void loadVerifyCandidates(dossierId);
+                        }}
+                        ariaLabel={t("punch.field.sourceDossier")}
+                        options={designProjects.map((p) => ({
+                          value: String(p.id),
+                          label: `${p.projectCode} — ${p.name}`,
+                        }))}
+                        placeholder="—"
+                      />
+                      <p className="text-xs text-muted-foreground">
+                        {t("punch.form.sourceDossierOnce")}
+                      </p>
+                    </FieldScope>
+                  ) : (
+                    <p className="text-sm text-muted-foreground">
+                      {t("punch.error.designNeedsDossier")}
+                    </p>
+                  ))}
+                {verifyRootCause === "Design" && verifyDossierId != null && (
                   <FieldScope>
                     <Label>{t("punch.field.responsibleDesigner")}</Label>
                     <SearchableSelect

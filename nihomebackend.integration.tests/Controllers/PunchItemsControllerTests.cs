@@ -180,6 +180,41 @@ public class PunchItemsControllerTests : IntegrationTestBase
         body.GetProperty("rootCauseConfirmedAt").ValueKind.Should().Be(JsonValueKind.String);
     }
 
+    [Fact]
+    public async Task Verify_AsCmHead_AttachesTheSourceDossierOnceForADesignFault()
+    {
+        await AuthTestHelper.AuthenticateAsync(Client, AuthTestHelper.LoginAsSuperAdminAsync);
+        var projectId = await CreateProjectAsync();
+        var (operationalProjectId, designerId) = await WithDbAsync(db => db.DesignProjects
+            .Where(project => project.Id == projectId)
+            .Select(project => new ValueTuple<int, int>(project.OperationalProjectId!.Value, project.DesignLeadUserId!.Value))
+            .SingleAsync());
+        var created = await Client.PostAsJsonAsync("/api/punch-items", new
+        {
+            operationalProjectId,
+            title = "Dầm tầng 2 lệch tim so với bản vẽ",
+            severity = "High",
+        });
+        created.StatusCode.Should().Be(HttpStatusCode.Created);
+        var id = (await ReadJsonAsync(created)).GetProperty("id").GetInt32();
+        (await Client.PostAsJsonAsync($"/api/punch-items/{id}/status", new { status = "InProgress" })).EnsureSuccessStatusCode();
+        (await Client.PostAsJsonAsync($"/api/punch-items/{id}/status", new { status = "Fixed" })).EnsureSuccessStatusCode();
+
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsync(
+            c, TestDataSeeder.BusinessRolePhonesByCode["DEPT_HEAD:CONSTRUCTION"], TestDataSeeder.DefaultPassword));
+        var verified = await Client.PostAsJsonAsync($"/api/punch-items/{id}/verify", new
+        {
+            rootCause = "Design",
+            responsibleDesignUserId = designerId,
+            designProjectId = projectId,
+        });
+
+        verified.StatusCode.Should().Be(HttpStatusCode.OK);
+        var body = await ReadJsonAsync(verified);
+        body.GetProperty("designProjectId").GetInt32().Should().Be(projectId);
+        body.GetProperty("rootCause").GetString().Should().Be("Design");
+    }
+
     [Theory]
     [InlineData("same-flow", HttpStatusCode.OK)]
     [InlineData("sibling-flow", HttpStatusCode.BadRequest)]

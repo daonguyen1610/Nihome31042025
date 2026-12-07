@@ -93,6 +93,8 @@ export interface TransitionPunchStatusRequest {
   rootCause?: PunchRootCause | null;
   responsibleDesignUserId?: number | null;
   rootCauseNote?: string | null;
+  /** Verify only: the source dossier, set once when the item has none. */
+  designProjectId?: number | null;
 }
 
 export interface BulkDeletePunchItemsRequest {

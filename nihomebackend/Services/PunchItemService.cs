@@ -19,6 +19,7 @@ public class PunchItemService(
     private const int MaxPageSize = 200;
     private const int MaxBulkDelete = 100;
     public const string DesignPunchRequiresDossierCode = "DESIGN_PUNCH_REQUIRES_DOSSIER";
+    public const string SourceDossierFixedCode = "PUNCH_SOURCE_DOSSIER_FIXED";
 
     public async Task<PunchItemListResponse> ListAsync(PunchItemListParams p, CancellationToken ct = default,
         IReadOnlySet<int>? accessibleProjectIds = null)
@@ -272,6 +273,7 @@ public class PunchItemService(
                 entity.ResponsibleDesignUserId = request.ResponsibleDesignUserId;
                 entity.RootCauseNote = TrimOrNull(request.RootCauseNote);
             }
+            await AttachSourceDossierAsync(entity, request.DesignProjectId, callerUserId, ct);
             var project = await FindSourceDossierAsync(entity.DesignProjectId, ct);
             await ValidateRootCauseAsync(
                 project,
@@ -404,6 +406,23 @@ public class PunchItemService(
         throw new PunchItemOperationException($"Nguyên nhân lỗi '{value}' không hợp lệ.");
     }
 
+    // The CM verifier learns the cause at verify, so an item recorded without a source dossier gets one here, once.
+    private async Task AttachSourceDossierAsync(PunchItem entity, int? dossierId, int callerUserId, CancellationToken ct)
+    {
+        if (dossierId is not { } id || id == entity.DesignProjectId) return;
+        if (entity.DesignProjectId is not null)
+            throw new PunchItemOperationException(
+                "Lỗi này đã có hồ sơ thiết kế nguồn và không đổi được. Bỏ chọn hồ sơ khác rồi xác nhận lại.",
+                SourceDossierFixedCode, "designProjectId");
+        if (!await db.DesignProjects.AnyAsync(project => project.Id == id && project.OperationalProjectId == entity.OperationalProjectId, ct))
+            throw new PunchItemOperationException(
+                "Hồ sơ thiết kế nguồn thuộc Dự án khác. Chọn hồ sơ thiết kế của Dự án này, hoặc bỏ trống.",
+                ConstructionProjectKey.OtherProjectCode, "designProjectId");
+        entity.DesignProjectId = id;
+        logger.LogInformation("PunchItem {Id} source dossier {DossierId} attached at verify by user {UserId}",
+            entity.Id, id, callerUserId);
+    }
+
     private async Task<DesignProject?> FindSourceDossierAsync(int? dossierId, CancellationToken ct) =>
         dossierId is { } id ? await db.DesignProjects.FirstOrDefaultAsync(item => item.Id == id, ct) : null;
 
@@ -427,7 +446,7 @@ public class PunchItemService(
         }
         if (project is null)
             throw new PunchItemOperationException(
-                "Lỗi do Thiết kế cần hồ sơ thiết kế nguồn của Dự án, nhưng lỗi này không gắn hồ sơ thiết kế. Chọn nguyên nhân khác, hoặc ghi nhận lại lỗi kèm hồ sơ thiết kế nguồn.",
+                "Lỗi do Thiết kế cần hồ sơ thiết kế nguồn của Dự án. Chọn hồ sơ thiết kế nguồn, hoặc chọn nguyên nhân khác.",
                 DesignPunchRequiresDossierCode, "designProjectId");
         if (!responsibleDesignUserId.HasValue)
             throw new PunchItemOperationException("Phải chọn người thiết kế chịu trách nhiệm cho lỗi Thiết kế.");

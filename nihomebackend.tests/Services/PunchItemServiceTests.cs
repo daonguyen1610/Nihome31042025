@@ -304,5 +304,46 @@ public class PunchItemServiceTests : IDisposable
         Assert.Equal(2, _db.PunchItems.Count());
     }
 
+    [Fact]
+    public async Task Verify_as_a_design_fault_attaches_a_source_dossier_of_the_same_project_once()
+    {
+        var dossier = _db.DesignProjects.Single(x => x.Id == _projectId);
+        dossier.DesignLeadUserId = _userId;
+        var otherProject = new OperationalProject { Code = "OP-PUNCH-B", Name = "Other", CustomerId = dossier.CustomerId };
+        var otherDossier = new DesignProject { ProjectCode = "DP-2026-PUNCH-B", Name = "Other dossier", CustomerId = dossier.CustomerId, OperationalProject = otherProject };
+        _db.DesignProjects.Add(otherDossier);
+        await _db.SaveChangesAsync();
+        var request = Req("Dầm lệch tim so với bản vẽ");
+        request.DesignProjectId = null;
+        request.OperationalProjectId = dossier.OperationalProjectId;
+        var item = await _sut.CreateAsync(request, _userId);
+        await _sut.TransitionStatusAsync(item.Id, new TransitionPunchStatusRequest { Status = "InProgress" }, _userId);
+        await _sut.TransitionStatusAsync(item.Id, new TransitionPunchStatusRequest { Status = "Fixed" }, _userId);
+        TransitionPunchStatusRequest Verify(int dossierId) => new()
+        {
+            Status = "Verified",
+            RootCause = nameof(PunchRootCause.Design),
+            ResponsibleDesignUserId = _userId,
+            DesignProjectId = dossierId,
+        };
+
+        var refused = await Assert.ThrowsAsync<PunchItemOperationException>(
+            () => _sut.TransitionStatusAsync(item.Id, Verify(otherDossier.Id), _userId));
+        Assert.Equal(ConstructionProjectKey.OtherProjectCode, refused.Code);
+        _db.ChangeTracker.Clear();
+        Assert.Null(_db.PunchItems.Single(x => x.Id == item.Id).DesignProjectId);
+
+        var verified = await _sut.TransitionStatusAsync(item.Id, Verify(_projectId), _userId);
+        Assert.Equal(PunchStatus.Verified.ToString(), verified!.Status);
+        Assert.Equal(_projectId, verified.DesignProjectId);
+
+        await _sut.TransitionStatusAsync(item.Id, new TransitionPunchStatusRequest { Status = "Open" }, _userId);
+        await _sut.TransitionStatusAsync(item.Id, new TransitionPunchStatusRequest { Status = "InProgress" }, _userId);
+        await _sut.TransitionStatusAsync(item.Id, new TransitionPunchStatusRequest { Status = "Fixed" }, _userId);
+        var changed = await Assert.ThrowsAsync<PunchItemOperationException>(
+            () => _sut.TransitionStatusAsync(item.Id, Verify(otherDossier.Id), _userId));
+        Assert.Equal(PunchItemService.SourceDossierFixedCode, changed.Code);
+    }
+
     public void Dispose() => _db.Dispose();
 }

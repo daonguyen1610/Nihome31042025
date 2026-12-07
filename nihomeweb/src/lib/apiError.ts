@@ -58,6 +58,7 @@ const CODED_ERRORS: Record<string, string> = {
   DESIGN_PROJECT_OTHER_PROJECT: "designProjects.error.otherProject",
   CONSTRUCTION_PROJECT_REQUIRED: "construction.error.projectRequired",
   DESIGN_PUNCH_REQUIRES_DOSSIER: "punch.error.designNeedsDossier",
+  PUNCH_SOURCE_DOSSIER_FIXED: "punch.error.sourceDossierFixed",
   CONSTRUCTION_CODE_CONFLICT: "construction.error.codeConflict",
   RFQ_FEW_QUOTES_JUSTIFICATION_REQUIRED: "rfq.error.fewQuotes",
   RFQ_DOCUMENTS_INVALID: "rfq.error.documentsInvalid",
