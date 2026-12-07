@@ -165,9 +165,12 @@ test.describe("NIH-146 — Punch list (real-user flow)", () => {
     await expect
       .poll(
         async () => {
-          const list = await api.get(`/api/punch-items?designProjectId=${projectId}&pageSize=50`, {
-            headers: authHeader,
-          });
+          const list = await api.get(
+            `/api/punch-items?operationalProjectId=${operationalProjectId}&pageSize=50`,
+            {
+              headers: authHeader,
+            },
+          );
           if (!list.ok()) return { status: "err" };
           const items = (await list.json()).items as Array<{
             title: string;
@@ -195,9 +198,12 @@ test.describe("NIH-146 — Punch list (real-user flow)", () => {
     await expect
       .poll(
         async () => {
-          const list = await api.get(`/api/punch-items?designProjectId=${projectId}&pageSize=50`, {
-            headers: authHeader,
-          });
+          const list = await api.get(
+            `/api/punch-items?operationalProjectId=${operationalProjectId}&pageSize=50`,
+            {
+              headers: authHeader,
+            },
+          );
           if (!list.ok()) return { status: "err" };
           const items = (await list.json()).items as Array<{
             title: string;
@@ -229,9 +235,12 @@ test.describe("NIH-146 — Punch list (real-user flow)", () => {
     await expect
       .poll(
         async () => {
-          const list = await api.get(`/api/punch-items?designProjectId=${projectId}&pageSize=50`, {
-            headers: authHeader,
-          });
+          const list = await api.get(
+            `/api/punch-items?operationalProjectId=${operationalProjectId}&pageSize=50`,
+            {
+              headers: authHeader,
+            },
+          );
           if (!list.ok()) return false;
           const items = (await list.json()).items as Array<{ title: string }>;
           return items.some((item) => item.title === updatedTitle);

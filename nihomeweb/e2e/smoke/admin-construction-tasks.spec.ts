@@ -132,7 +132,7 @@ test.describe("NIH-141 — Construction Gantt (real-user flow)", () => {
       .poll(
         async () => {
           const list = await api.get(
-            `/api/construction-tasks?designProjectId=${projectId}&pageSize=50`,
+            `/api/construction-tasks?operationalProjectId=${operationalProjectId}&pageSize=50`,
             { headers: authHeader },
           );
           if (!list.ok()) return "err";

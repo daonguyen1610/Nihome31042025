@@ -51,7 +51,7 @@ public sealed class ConstructionOperationsServiceTests : IDisposable
     public async Task Readiness_requires_structured_published_cm_baseline()
     {
         var node = Guid.NewGuid();
-        var task = new ConstructionTask { Id = 61, DesignProject = new DesignProject { Id = 51, OperationalProjectId = ProjectId }, ProjectScheduleNodeId = node, Wbs = "1.1", TaskCode = "TC-1", Name = "Thi công móng" };
+        var task = new ConstructionTask { Id = 61, OperationalProjectId = ProjectId, DesignProject = new DesignProject { Id = 51, OperationalProjectId = ProjectId }, ProjectScheduleNodeId = node, Wbs = "1.1", TaskCode = "TC-1", Name = "Thi công móng" };
         _db.ConstructionTasks.Add(task);
         _db.ConstructionPreparations.Add(new ConstructionPreparation { OperationalProjectId = ProjectId, Version = 1 });
         var crm = _db.ProjectScheduleRevisions.Single();
