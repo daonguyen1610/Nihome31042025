@@ -811,7 +811,9 @@ export function AsBuiltDocumentsPanel({
                           />
                         </td>
                       )}
-                      <td className="px-3 py-2 font-mono text-xs">{r.documentCode}</td>
+                      <td className="whitespace-nowrap px-3 py-2 font-mono text-xs">
+                        {r.documentCode}
+                      </td>
                       <td className="px-3 py-2 font-medium">{r.title}</td>
                       <td className="px-3 py-2">
                         <Badge variant="outline" className={CATEGORY_BADGE}>
