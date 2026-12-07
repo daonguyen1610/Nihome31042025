@@ -1,6 +1,7 @@
 import { useUiError } from "@/hooks/useUiError";
 import { useConstructionAssignees } from "@/hooks/useConstructionAssignees";
 import { getUiError } from "@/lib/apiError";
+import { useAppSelector } from "@/store";
 import { useRequestGuard } from "@/hooks/useRequestGuard";
 import { collectLookupPages } from "@/lib/pagination";
 import ConstructionStatTile from "./ConstructionStatTile";
@@ -149,6 +150,9 @@ export function HandoverRecordsPanel({
   const { toast } = useToast();
   const { has } = usePermissions();
   const canManage = has(ADMIN_PERMS.constructionHandoverManage);
+  const currentUserId = useAppSelector((state) => state.auth.user?.userId);
+  // The server lets only the Project PM or a view-all holder change the responsible person.
+  const [responsibleLocked, setResponsibleLocked] = useState(false);
   const canComplete = scope === "review" && has(ADMIN_PERMS.constructionHandoverComplete);
   const emptyValue = t("common.noData");
 
@@ -377,6 +381,7 @@ export function HandoverRecordsPanel({
 
   const openCreate = () => {
     setEditingId(null);
+    setResponsibleLocked(false);
     setForm({
       ...emptyForm(),
       designProjectId: operationalProjectId == null && projectId ? String(projectId) : "",
@@ -387,6 +392,10 @@ export function HandoverRecordsPanel({
 
   const openEdit = (record: HandoverRecordResponse) => {
     setEditingId(record.id);
+    setResponsibleLocked(
+      !has(ADMIN_PERMS.constructionHandoverViewAll) &&
+        record.projectManagerUserId !== currentUserId,
+    );
     setForm({
       designProjectId: record.designProjectId == null ? "" : String(record.designProjectId),
       title: record.title,
@@ -1319,6 +1328,7 @@ export function HandoverRecordsPanel({
               <Label>{t("handover.field.responsible")}</Label>
               <SearchableSelect
                 ariaLabel={t("handover.field.responsible")}
+                disabled={responsibleLocked}
                 value={form.responsibleUserId || null}
                 onChange={(value) =>
                   setForm((current) => ({ ...current, responsibleUserId: value }))
@@ -1327,6 +1337,11 @@ export function HandoverRecordsPanel({
                 placeholder={t("handover.form.selectResponsible")}
                 searchPlaceholder={t("handover.filter.searchResponsible")}
               />
+              {responsibleLocked && (
+                <p className="text-xs text-muted-foreground">
+                  {t("handover.form.responsibleLocked")}
+                </p>
+              )}
             </FieldScope>
             <FieldScope className="space-y-1.5 sm:col-span-2">
               <Label>{t("handover.field.title")}</Label>

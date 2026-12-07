@@ -34,6 +34,7 @@ public class HandoverRecordResponse
     public int OperationalProjectId { get; set; }
     public string? OperationalProjectCode { get; set; }
     public string? OperationalProjectName { get; set; }
+    public int? ProjectManagerUserId { get; set; }
     public int? DesignProjectId { get; set; }
     public string DesignProjectName { get; set; } = string.Empty;
     public string HandoverCode { get; set; } = string.Empty;

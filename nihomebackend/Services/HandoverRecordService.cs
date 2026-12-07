@@ -661,6 +661,7 @@ public class HandoverRecordService(
             OperationalProjectId = entity.OperationalProjectId,
             OperationalProjectCode = entity.OperationalProject?.Code,
             OperationalProjectName = entity.OperationalProject?.Name,
+            ProjectManagerUserId = entity.OperationalProject?.ProjectManagerUserId,
             DesignProjectId = entity.DesignProjectId,
             DesignProjectName = entity.DesignProject?.Name ?? string.Empty,
             HandoverCode = entity.HandoverCode,

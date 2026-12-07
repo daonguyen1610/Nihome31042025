@@ -30,6 +30,7 @@ export interface HandoverRecordResponse {
   operationalProjectId: number;
   operationalProjectCode?: string | null;
   operationalProjectName?: string | null;
+  projectManagerUserId?: number | null;
   /** Source design dossier; null when the record was made for the Project directly (Q-16). */
   designProjectId: number | null;
   designProjectName: string;

@@ -99,6 +99,7 @@
   { "key": "handover.form.description", "category": "construction", "vi": "Nhập thông tin, checklist, tài liệu và các bên ký.", "en": "Enter details, checklist, documents and signatories.", "zh": "输入详情、检查清单、文件和签署方。", "ja": "詳細、チェックリスト、資料、署名者を入力します。" },
   { "key": "handover.form.selectProject", "category": "construction", "vi": "Chọn dự án", "en": "Select a project", "zh": "选择项目", "ja": "プロジェクトを選択" },
   { "key": "handover.form.selectResponsible", "category": "construction", "vi": "Chọn người phụ trách", "en": "Select responsible user", "zh": "选择负责人", "ja": "担当者を選択" },
+  { "key": "handover.form.responsibleLocked", "category": "construction", "vi": "Chỉ PM của Dự án hoặc người xem được mọi hồ sơ bàn giao đổi được người phụ trách.", "en": "Only the Project PM or someone who can see every handover can change the responsible person.", "zh": "只有项目经理或可查看所有移交记录的人员才能更改负责人。", "ja": "担当者を変更できるのは、プロジェクトのPMまたはすべての引き渡し記録を閲覧できる人のみです。" },
   { "key": "handover.form.addChecklist", "category": "construction", "vi": "Thêm mục", "en": "Add item", "zh": "添加项目", "ja": "項目を追加" },
   { "key": "handover.form.checklistCompleted", "category": "construction", "vi": "Mục đã hoàn tất", "en": "Item completed", "zh": "项目已完成", "ja": "項目完了" },
   { "key": "handover.form.checklistName", "category": "construction", "vi": "Tên mục checklist", "en": "Checklist item name", "zh": "检查项目名称", "ja": "チェック項目名" },
