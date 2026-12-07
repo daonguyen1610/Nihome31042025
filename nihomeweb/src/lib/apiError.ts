@@ -64,6 +64,8 @@ const CODED_ERRORS: Record<string, string> = {
   CONSTRUCTION_CODE_CONFLICT: "construction.error.codeConflict",
   CONSTRUCTION_ASSIGNEE_OUTSIDE_PROJECT: "construction.error.assigneeOutsideProject",
   DESIGN_PROJECT_NOT_VIEWABLE: "construction.error.dossierNotViewable",
+  CONSTRUCTION_RECORD_LOCKED: "construction.error.recordLocked",
+  HANDOVER_RESPONSIBLE_CHANGE_FORBIDDEN: "handover.error.responsibleChangeForbidden",
   PUNCH_CHANGED: "punch.error.changed",
   RFQ_FEW_QUOTES_JUSTIFICATION_REQUIRED: "rfq.error.fewQuotes",
   RFQ_DOCUMENTS_INVALID: "rfq.error.documentsInvalid",

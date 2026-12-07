@@ -745,6 +745,16 @@ public class OperationalProjectService(
                 "Dự án còn công việc thi công chưa hoàn tất.");
         }
 
+        // Q-16: the handover belongs to the Project, so it is checked even without a design dossier.
+        if (await db.HandoverRecords.AsNoTracking().AnyAsync(item =>
+            item.OperationalProjectId == projectId &&
+            item.Status != HandoverStatus.HandedOver &&
+            item.Status != HandoverStatus.Cancelled, ct))
+        {
+            throw new OperationalProjectOperationException(
+                "Hồ sơ bàn giao của Dự án chưa hoàn tất.");
+        }
+
         var designProjects = await db.DesignProjects.AsNoTracking()
             .Where(item => item.OperationalProjectId == projectId)
             .Select(item => new { item.Id, item.Status })
@@ -754,15 +764,6 @@ public class OperationalProjectService(
         {
             throw new OperationalProjectOperationException(
                 "Dự án thiết kế chưa ở trạng thái hoàn tất.");
-        }
-        var designIds = designProjects.Select(item => item.Id).ToList();
-        if (await db.HandoverRecords.AsNoTracking().AnyAsync(item =>
-            designIds.Contains(item.DesignProjectId) &&
-            item.Status != HandoverStatus.HandedOver &&
-            item.Status != HandoverStatus.Cancelled, ct))
-        {
-            throw new OperationalProjectOperationException(
-                "Hồ sơ bàn giao của Dự án chưa hoàn tất.");
         }
     }
 

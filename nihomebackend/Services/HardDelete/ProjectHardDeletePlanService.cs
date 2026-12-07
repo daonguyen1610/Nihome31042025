@@ -61,17 +61,26 @@ public sealed class ProjectHardDeletePlanService(
             .Where(item => item.OperationalProjectId == projectId)
             .Select(item => item.Id)
             .ToListAsync(ct);
-        var references = await DeletionImpactPlanner.GetDesignManagedFileReferencesAsync(
-            db, designProjectIds, ct);
+        var references = (await DeletionImpactPlanner.GetDesignManagedFileReferencesAsync(
+            db, designProjectIds, ct))
+            .Concat(await DeletionImpactPlanner.GetCompletionFileReferencesAsync(db, projectId, ct))
+            .ToList();
         var designSidecarIds = await DesignDocumentScope.GetSidecarDocumentIdsAsync(
             db, designProjectIds, ct);
         var designSidecarIdSet = designSidecarIds.ToHashSet();
+        // Files of acceptance, as-built and handover records carry the customer, yet they go with the Project.
+        var completionRecords = references.Where(reference => reference.SourceEntityType is
+                nameof(AcceptanceRecord) or nameof(AsBuiltDocument) or nameof(HandoverRecord))
+            .Select(reference => $"{reference.SourceEntityType}:{reference.SourceRecordId}")
+            .ToHashSet(StringComparer.Ordinal);
+        bool IsCompletionDocument(ProjectDocument document) => document.SourceRecordId.HasValue &&
+            completionRecords.Contains($"{document.SourceEntityType}:{document.SourceRecordId}");
         var preservedDocumentIds = projectDocuments
-            .Where(item => IsIndependentCrmDocument(item) && !designSidecarIdSet.Contains(item.Id))
+            .Where(item => IsIndependentCrmDocument(item) && !IsCompletionDocument(item) && !designSidecarIdSet.Contains(item.Id))
             .Select(item => item.Id)
             .ToList();
         var documentIds = projectDocuments
-            .Where(item => !IsIndependentCrmDocument(item))
+            .Where(item => !IsIndependentCrmDocument(item) || IsCompletionDocument(item))
             .Select(item => item.Id)
             .Concat(designSidecarIds)
             .Distinct()
@@ -254,14 +263,14 @@ public sealed class ProjectHardDeletePlanService(
             Url = reference.SourceEntityType switch
             {
                 nameof(BasicDesignDoc) =>
-                    $"/admin/design-projects/{reference.DesignProjectId}?tab=basic&documentId={reference.SourceRecordId}",
+                    $"/admin/design-projects/{reference.OwnerId}?tab=basic&documentId={reference.SourceRecordId}",
                 nameof(ShopDrawing) =>
-                    $"/admin/design-projects/{reference.DesignProjectId}?tab=shop&documentId={reference.SourceRecordId}",
-                nameof(PermitChecklistItem) => $"/admin/permits?designProjectId={reference.DesignProjectId}",
-                nameof(AcceptanceRecord) => $"/admin/construction/acceptance?designProjectId={reference.DesignProjectId}",
-                nameof(AsBuiltDocument) => $"/admin/construction/asbuilt?designProjectId={reference.DesignProjectId}",
-                nameof(HandoverRecord) => $"/admin/construction/handover?designProjectId={reference.DesignProjectId}",
-                _ => $"/admin/design-projects/{reference.DesignProjectId}?tab=docs",
+                    $"/admin/design-projects/{reference.OwnerId}?tab=shop&documentId={reference.SourceRecordId}",
+                nameof(PermitChecklistItem) => $"/admin/permits?designProjectId={reference.OwnerId}",
+                nameof(AcceptanceRecord) => $"/admin/construction/acceptance?projectId={reference.OwnerId}",
+                nameof(AsBuiltDocument) => $"/admin/construction/asbuilt?projectId={reference.OwnerId}",
+                nameof(HandoverRecord) => $"/admin/construction/handover?projectId={reference.OwnerId}",
+                _ => $"/admin/design-projects/{reference.OwnerId}?tab=docs",
             },
         };
 

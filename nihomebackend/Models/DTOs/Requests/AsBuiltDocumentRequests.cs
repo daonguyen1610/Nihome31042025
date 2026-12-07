@@ -3,6 +3,7 @@ namespace NihomeBackend.Models.DTOs.Requests;
 /// <summary>Filters + pagination for GET /api/as-built-documents.</summary>
 public class AsBuiltDocumentListParams
 {
+    public int? OperationalProjectId { get; set; }
     public int? DesignProjectId { get; set; }
     public string? Category { get; set; }
     public string? Status { get; set; }
@@ -17,7 +18,10 @@ public class AsBuiltDocumentListParams
 /// <summary>Payload for POST /api/as-built-documents.</summary>
 public class CreateAsBuiltDocumentRequest
 {
-    public int DesignProjectId { get; set; }
+    /// <summary>The Project the record belongs to; when null, the source dossier's Project.</summary>
+    public int? OperationalProjectId { get; set; }
+    /// <summary>Optional source design dossier, of the same Project.</summary>
+    public int? DesignProjectId { get; set; }
     public string Title { get; set; } = string.Empty;
     public string Category { get; set; } = string.Empty;
     public string? Description { get; set; }

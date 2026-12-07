@@ -35,6 +35,7 @@ public class AcceptanceRecordService(
         var pageSize = Math.Clamp(p.PageSize <= 0 ? 20 : p.PageSize, 1, MaxPageSize);
 
         var q = ApplyScope(db.AcceptanceRecords.AsNoTracking(), callerUserId, canSeeAll)
+            .Include(a => a.OperationalProject)
             .Include(a => a.DesignProject)
             .Include(a => a.ConstructionTask)
             .Include(a => a.SubmittedBy)
@@ -42,14 +43,16 @@ public class AcceptanceRecordService(
             .Include(a => a.RejectedBy)
             .AsQueryable();
 
+        if (p.OperationalProjectId.HasValue) q = q.Where(a => a.OperationalProjectId == p.OperationalProjectId.Value);
         if (p.DesignProjectId.HasValue) q = q.Where(a => a.DesignProjectId == p.DesignProjectId.Value);
         if (p.ConstructionTaskId.HasValue) q = q.Where(a => a.ConstructionTaskId == p.ConstructionTaskId.Value);
         if (p.ResponsibleUserId.HasValue)
         {
+            // Owner decision 2026-12-08: creator, submitter, linked task owner and the Project PM.
             var responsibleUserId = p.ResponsibleUserId.Value;
             q = q.Where(a => a.CreatedByUserId == responsibleUserId
-                          || a.DesignProject.ProjectManagerUserId == responsibleUserId
-                          || a.DesignProject.DesignLeadUserId == responsibleUserId
+                          || a.SubmittedByUserId == responsibleUserId
+                          || a.OperationalProject.ProjectManagerUserId == responsibleUserId
                           || (a.ConstructionTask != null && a.ConstructionTask.OwnerUserId == responsibleUserId));
         }
         if (p.AcceptanceFrom.HasValue) q = q.Where(a => a.AcceptanceDate >= p.AcceptanceFrom.Value);
@@ -97,6 +100,7 @@ public class AcceptanceRecordService(
         // Per-status + overdue roll-up in the same project scope so the
         // stat tiles stay aligned with the current filter.
         var scope = ApplyScope(db.AcceptanceRecords.AsNoTracking(), callerUserId, canSeeAll);
+        if (p.OperationalProjectId.HasValue) scope = scope.Where(a => a.OperationalProjectId == p.OperationalProjectId.Value);
         if (p.DesignProjectId.HasValue) scope = scope.Where(a => a.DesignProjectId == p.DesignProjectId.Value);
         if (p.ConstructionTaskId.HasValue) scope = scope.Where(a => a.ConstructionTaskId == p.ConstructionTaskId.Value);
 
@@ -123,6 +127,7 @@ public class AcceptanceRecordService(
         int id, int callerUserId, bool canSeeAll, CancellationToken ct = default)
     {
         var entity = await ApplyScope(db.AcceptanceRecords.AsNoTracking(), callerUserId, canSeeAll)
+            .Include(a => a.OperationalProject)
             .Include(a => a.DesignProject)
             .Include(a => a.ConstructionTask)
             .Include(a => a.SubmittedBy)
@@ -143,40 +148,37 @@ public class AcceptanceRecordService(
             request.Participants, request.Findings, request.Documents);
         var title = request.Title.Trim();
 
-        var project = await db.DesignProjects.FirstOrDefaultAsync(dp => dp.Id == request.DesignProjectId, ct);
-        if (project is null)
+        DesignProject? dossier = null;
+        if (request.DesignProjectId is { } dossierId)
         {
-            throw new AcceptanceRecordOperationException($"Dự án #{request.DesignProjectId} không tồn tại.");
+            dossier = await db.DesignProjects.FirstOrDefaultAsync(dp => dp.Id == dossierId, ct)
+                ?? throw new AcceptanceRecordOperationException($"Hồ sơ thiết kế #{dossierId} không tồn tại.");
         }
-        int? taskOwnerUserId = null;
+        var operationalProjectId = await ConstructionProjectKey.ResolveAsync(db, request.OperationalProjectId, dossier, ct);
         if (request.ConstructionTaskId.HasValue)
         {
-            var task = await db.ConstructionTasks
+            var taskProjectId = await db.ConstructionTasks
                 .Where(t => t.Id == request.ConstructionTaskId.Value)
-                .Select(t => new { t.OperationalProjectId, t.OwnerUserId })
-                .FirstOrDefaultAsync(ct);
-            if (task is null)
-            {
-                throw new AcceptanceRecordOperationException($"Hạng mục #{request.ConstructionTaskId} không tồn tại.");
-            }
-            if (task.OperationalProjectId != project.OperationalProjectId)
+                .Select(t => (int?)t.OperationalProjectId)
+                .FirstOrDefaultAsync(ct)
+                ?? throw new AcceptanceRecordOperationException($"Hạng mục #{request.ConstructionTaskId} không tồn tại.");
+            if (taskProjectId != operationalProjectId)
             {
                 throw new AcceptanceRecordOperationException("Hạng mục không thuộc dự án đã chọn.");
             }
-            taskOwnerUserId = task.OwnerUserId;
         }
-        if (!canSeeAll && project.ProjectManagerUserId != callerUserId
-            && project.DesignLeadUserId != callerUserId && taskOwnerUserId != callerUserId)
+        // Owner decision 2026-12-08: any active team member with acceptance manage may create.
+        if (!canSeeAll && !await ProjectAccessService.TeamProjects(db, callerUserId).AnyAsync(op => op.Id == operationalProjectId, ct))
         {
-            throw new AcceptanceRecordOperationException("Bạn không thuộc phạm vi dự án hoặc hạng mục đã chọn.");
+            throw new AcceptanceRecordOperationException("Bạn không thuộc đội của Dự án đã chọn.");
         }
 
-        var code = await AllocateCodeAsync(request.DesignProjectId, ct);
+        var code = await AllocateCodeAsync(operationalProjectId, ct);
 
         var entity = new AcceptanceRecord
         {
             DesignProjectId = request.DesignProjectId,
-            OperationalProjectId = ConstructionProjectKey.Require(project),
+            OperationalProjectId = operationalProjectId,
             AcceptanceCode = code,
             Title = title,
             Description = TrimOrNull(request.Description),
@@ -197,9 +199,15 @@ public class AcceptanceRecordService(
         {
             db.AcceptanceRecords.Add(entity);
             await db.SaveChangesAsync(ct);
-            await StageAddedDocumentsAsync(project, entity, [], DeserializeDocuments(entity.Documents), callerUserId, ct);
+            await StageDocumentDiffAsync(entity, [], DeserializeDocuments(entity.Documents), callerUserId, ct);
             await db.SaveChangesAsync(ct);
             if (transaction is not null) await transaction.CommitAsync(ct);
+        }
+        catch (DbUpdateException exception) when (SequentialCodes.IsUniqueViolation(exception))
+        {
+            if (transaction is not null) await transaction.RollbackAsync(CancellationToken.None);
+            else await RollbackCreateAsync(entity, CancellationToken.None);
+            throw new ConstructionCodeConflictException();
         }
         catch
         {
@@ -208,14 +216,14 @@ public class AcceptanceRecordService(
             throw;
         }
         logger.LogInformation("AcceptanceRecord {Id} ({Code}) created on project {ProjectId}",
-            entity.Id, entity.AcceptanceCode, entity.DesignProjectId);
+            entity.Id, entity.AcceptanceCode, entity.OperationalProjectId);
         return (await GetAsync(entity.Id, callerUserId, true, ct))!;
     }
 
     public async Task<AcceptanceRecordResponse?> UpdateAsync(
         int id, UpdateAcceptanceRecordRequest request, int callerUserId, bool canSeeAll = true, CancellationToken ct = default)
     {
-        var entity = await ApplyScope(db.AcceptanceRecords.Include(a => a.DesignProject), callerUserId, canSeeAll)
+        var entity = await ApplyScope(db.AcceptanceRecords, callerUserId, canSeeAll)
             .FirstOrDefaultAsync(a => a.Id == id, ct);
         if (entity is null) return null;
 
@@ -256,8 +264,7 @@ public class AcceptanceRecordService(
         if (request.Documents is not null) entity.Documents = TrimOrNull(request.Documents);
         entity.UpdatedByUserId = callerUserId;
         entity.UpdatedAt = DateTime.UtcNow;
-        await StageDocumentDiffAsync(entity.DesignProject, entity.Id, previousDocuments,
-            DeserializeDocuments(entity.Documents), callerUserId, ct);
+        await StageDocumentDiffAsync(entity, previousDocuments, DeserializeDocuments(entity.Documents), callerUserId, ct);
         await db.SaveChangesAsync(ct);
         DeleteRemovedDocuments(previousDocuments, DeserializeDocuments(entity.Documents));
         return await GetAsync(id, callerUserId, true, ct);
@@ -308,11 +315,12 @@ public class AcceptanceRecordService(
 
     public async Task<bool> DeleteAsync(int id, int callerUserId = 0, bool canSeeAll = true, CancellationToken ct = default)
     {
-        var entity = await ApplyScope(db.AcceptanceRecords.Include(a => a.DesignProject), callerUserId, canSeeAll)
+        var entity = await ApplyScope(db.AcceptanceRecords, callerUserId, canSeeAll)
             .FirstOrDefaultAsync(a => a.Id == id, ct);
         if (entity is null) return false;
+        EnsureDeletable(entity);
         var documents = DeserializeDocuments(entity.Documents);
-        await StageDocumentDiffAsync(entity.DesignProject, entity.Id, documents, [], callerUserId, ct);
+        await StageDocumentDiffAsync(entity, documents, [], callerUserId, ct);
         db.AcceptanceRecords.Remove(entity);
         await db.SaveChangesAsync(ct);
         DeleteRemovedDocuments(documents, []);
@@ -333,14 +341,14 @@ public class AcceptanceRecordService(
                 $"Chỉ xoá tối đa {MaxBulkDelete} biên bản mỗi lần.");
         }
 
-        var rows = await ApplyScope(db.AcceptanceRecords.Include(a => a.DesignProject), callerUserId, canSeeAll)
+        var rows = await ApplyScope(db.AcceptanceRecords, callerUserId, canSeeAll)
             .Where(a => ids.Contains(a.Id)).ToListAsync(ct);
+        foreach (var row in rows) EnsureDeletable(row);
         var response = new AcceptanceRecordBulkDeleteResponse();
         foreach (var row in rows)
         {
             response.DeletedIds.Add(row.Id);
-            await StageDocumentDiffAsync(row.DesignProject, row.Id,
-                DeserializeDocuments(row.Documents), [], callerUserId, ct);
+            await StageDocumentDiffAsync(row, DeserializeDocuments(row.Documents), [], callerUserId, ct);
             db.AcceptanceRecords.Remove(row);
         }
         response.SkippedIds.AddRange(ids.Except(rows.Select(r => r.Id)));
@@ -374,25 +382,35 @@ public class AcceptanceRecordService(
             documentStorage?.Delete(path, BusinessDocumentArea.Acceptance);
     }
 
-    private Task StageAddedDocumentsAsync(DesignProject project, AcceptanceRecord entity,
-        IEnumerable<string> previous, IEnumerable<string> current, int? userId, CancellationToken ct) =>
-        StageDocumentDiffAsync(project, entity.Id, previous, current, userId, ct);
-
-    private async Task StageDocumentDiffAsync(DesignProject project, int recordId,
+    // The Project owns the Drive folder; the source dossier, when there is one, only names the contract.
+    private async Task StageDocumentDiffAsync(AcceptanceRecord entity,
         IEnumerable<string> previous, IEnumerable<string> current, int? userId, CancellationToken ct)
     {
-        if (project.OperationalProjectId is not int projectId || projectDocuments is null) return;
+        if (projectDocuments is null) return;
         var oldPaths = ManagedPaths(previous);
         var newPaths = ManagedPaths(current);
         foreach (var path in oldPaths.Except(newPaths, StringComparer.Ordinal))
-            await projectDocuments.StageExistingManagedFileDeleteAsync(projectId,
+            await projectDocuments.StageExistingManagedFileDeleteAsync(entity.OperationalProjectId,
                 ProjectDocumentSourceModule.Acceptance, nameof(AcceptanceRecord), "documents",
-                recordId, path, userId, ct);
-        foreach (var path in newPaths.Except(oldPaths, StringComparer.Ordinal))
-            await projectDocuments.StageExistingManagedFileAsync(projectId,
+                entity.Id, path, userId, ct);
+        var added = newPaths.Except(oldPaths, StringComparer.Ordinal).ToList();
+        if (added.Count == 0) return;
+        var (customerId, contractId) = await ConstructionProjectKey.DocumentOwnersAsync(db,
+            entity.OperationalProjectId, entity.DesignProjectId, ct);
+        foreach (var path in added)
+            await projectDocuments.StageExistingManagedFileAsync(entity.OperationalProjectId,
                 ProjectDocumentCategory.ConstructionAcceptance, ProjectDocumentSourceModule.Acceptance,
-                nameof(AcceptanceRecord), "documents", recordId, path, Path.GetFileName(path),
-                project.CustomerId, project.ContractId, userId, ct);
+                nameof(AcceptanceRecord), "documents", entity.Id, path, Path.GetFileName(path),
+                customerId, contractId, userId, ct);
+    }
+
+    // Owner decision 2026-12-08: a submitted or approved record is gate evidence; cancel it instead.
+    private static void EnsureDeletable(AcceptanceRecord entity)
+    {
+        if (entity.Status is not (AcceptanceStatus.Draft or AcceptanceStatus.Rejected or AcceptanceStatus.Cancelled))
+            throw new AcceptanceRecordOperationException(
+                $"Biên bản {entity.AcceptanceCode} đã gửi hoặc đã duyệt nên không xoá được. Hãy huỷ biên bản thay vì xoá.",
+                ConstructionProjectKey.RecordLockedCode);
     }
 
     private static HashSet<string> ManagedPaths(IEnumerable<string> paths) => paths
@@ -421,17 +439,12 @@ public class AcceptanceRecordService(
         }
     }
 
-    private static IQueryable<AcceptanceRecord> ApplyScope(
+    private IQueryable<AcceptanceRecord> ApplyScope(
         IQueryable<AcceptanceRecord> query, int callerUserId, bool canSeeAll)
     {
         if (canSeeAll) return query;
-        return query.Where(a => a.CreatedByUserId == callerUserId
-            || a.SubmittedByUserId == callerUserId
-            || a.ApprovedByUserId == callerUserId
-            || a.RejectedByUserId == callerUserId
-            || a.DesignProject.ProjectManagerUserId == callerUserId
-            || a.DesignProject.DesignLeadUserId == callerUserId
-            || (a.ConstructionTask != null && a.ConstructionTask.OwnerUserId == callerUserId));
+        var teamProjectIds = ProjectAccessService.TeamProjects(db, callerUserId).Select(project => project.Id);
+        return query.Where(a => teamProjectIds.Contains(a.OperationalProjectId));
     }
 
     private static IOrderedQueryable<AcceptanceRecord> ApplySort(
@@ -444,8 +457,8 @@ public class AcceptanceRecordService(
             ("code", true) => query.OrderByDescending(a => a.AcceptanceCode),
             ("title", false) => query.OrderBy(a => a.Title),
             ("title", true) => query.OrderByDescending(a => a.Title),
-            ("project", false) => query.OrderBy(a => a.DesignProject.Name),
-            ("project", true) => query.OrderByDescending(a => a.DesignProject.Name),
+            ("project", false) => query.OrderBy(a => a.OperationalProject.Name),
+            ("project", true) => query.OrderByDescending(a => a.OperationalProject.Name),
             ("status", false) => query.OrderBy(a => a.Status),
             ("status", true) => query.OrderByDescending(a => a.Status),
             ("updatedat", false) => query.OrderBy(a => a.UpdatedAt),
@@ -520,7 +533,7 @@ public class AcceptanceRecordService(
     private async Task<string> AllocateCodeAsync(int projectId, CancellationToken ct)
     {
         var codes = await db.AcceptanceRecords
-            .Where(a => a.DesignProjectId == projectId)
+            .Where(a => a.OperationalProjectId == projectId)
             .Select(a => a.AcceptanceCode)
             .ToListAsync(ct);
         var maxSeq = codes
@@ -614,6 +627,9 @@ public class AcceptanceRecordService(
         return new AcceptanceRecordResponse
         {
             Id = entity.Id,
+            OperationalProjectId = entity.OperationalProjectId,
+            OperationalProjectCode = entity.OperationalProject?.Code,
+            OperationalProjectName = entity.OperationalProject?.Name,
             DesignProjectId = entity.DesignProjectId,
             DesignProjectName = entity.DesignProject?.Name ?? string.Empty,
             AcceptanceCode = entity.AcceptanceCode,

@@ -3,8 +3,10 @@ using NihomeBackend.Models.DTOs.Responses;
 
 namespace NihomeBackend.Services;
 
-public class HandoverRecordOperationException(string message) : Exception(message)
+public class HandoverRecordOperationException(string message, string? code = null) : Exception(message)
 {
+    /// <summary>A stable code the UI maps to a translated message; null for older rules.</summary>
+    public string? Code { get; } = code;
 }
 
 public class HandoverRecordConflictException(string message) : Exception(message)

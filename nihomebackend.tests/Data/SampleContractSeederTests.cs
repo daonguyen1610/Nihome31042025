@@ -367,11 +367,11 @@ public class SampleContractSeederTests : IDisposable
         Assert.All(_db.PunchItems.Where(item => item.Note != null && item.Note.StartsWith("[SAMPLE_PUNCH]")),
             item => Assert.Contains(item.DesignProjectId!.Value, sampleProjectIds));
         Assert.All(_db.AcceptanceRecords.Where(item => item.Description != null && item.Description.StartsWith("[SAMPLE_ACCEPT]")),
-            item => Assert.Contains(item.DesignProjectId, sampleProjectIds));
+            item => Assert.Contains(item.DesignProjectId!.Value, sampleProjectIds));
         Assert.All(_db.AsBuiltDocuments.Where(item => item.Note != null && item.Note.StartsWith("[SAMPLE_ASBUILT]")),
-            item => Assert.Contains(item.DesignProjectId, sampleProjectIds));
+            item => Assert.Contains(item.DesignProjectId!.Value, sampleProjectIds));
         Assert.All(_db.HandoverRecords.Where(item => item.HandoverCode == "HO-SAMPLE-001"),
-            item => Assert.Contains(item.DesignProjectId, sampleProjectIds));
+            item => Assert.Contains(item.DesignProjectId!.Value, sampleProjectIds));
 
         Assert.Contains(_db.CapabilityDocumentVersions, version => version.VersionNumber == 1);
 

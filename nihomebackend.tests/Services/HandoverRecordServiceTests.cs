@@ -14,9 +14,11 @@ public class HandoverRecordServiceTests : IDisposable
     private readonly AppDbContext _db;
     private readonly Mock<IBusinessDocumentStorageService> _documentStorage = new();
     private readonly Mock<IProjectDocumentStagingService> _projectDocuments = new();
+    private readonly Mock<IProjectAccessService> _access = new();
     private readonly HandoverRecordService _sut;
     private readonly int _userId;
     private readonly int _projectId;
+    private readonly int _operationalProjectId;
 
     public HandoverRecordServiceTests()
     {
@@ -29,8 +31,13 @@ public class HandoverRecordServiceTests : IDisposable
             _db,
             NullLogger<HandoverRecordService>.Instance,
             categoryService,
+            _access.Object,
             _documentStorage.Object,
             _projectDocuments.Object);
+        // Every test person can see the Project unless a test says otherwise.
+        _access.Setup(access => access.GetConstructionAssigneeIdsAsync(It.IsAny<int>(), It.IsAny<CancellationToken>(),
+                ConstructionProjectKey.HandoverViewAll))
+            .ReturnsAsync(() => _db.Users.Select(user => user.Id).ToHashSet());
         var user = new ApplicationUser
         {
             PhoneNumber = "0900000144",
@@ -51,11 +58,13 @@ public class HandoverRecordServiceTests : IDisposable
             ProjectManagerUserId = user.Id,
             CurrentStage = DesignProjectStage.Completed,
         };
+        // Q-16: the Project's PM leads the handover; the dossier keeps its own PM.
         var operationalProject = new OperationalProject
         {
             Code = "OP-HO-001",
             Name = "Handover operational project",
             CustomerId = customer.Id,
+            ProjectManagerUserId = user.Id,
         };
         _db.OperationalProjects.Add(operationalProject);
         _db.SaveChanges();
@@ -64,6 +73,7 @@ public class HandoverRecordServiceTests : IDisposable
         _db.SaveChanges();
         _userId = user.Id;
         _projectId = project.Id;
+        _operationalProjectId = operationalProject.Id;
     }
 
     private CreateHandoverRecordRequest Request(bool complete = false) => new()
@@ -178,7 +188,7 @@ public class HandoverRecordServiceTests : IDisposable
         var outsider = AddUser("0900000145", "outsider@example.com");
         var exception = await Assert.ThrowsAsync<HandoverRecordOperationException>(
             () => _sut.CreateAsync(Request(), outsider.Id, false));
-        Assert.Contains("phạm vi", exception.Message);
+        Assert.Contains("đội của Dự án", exception.Message);
     }
 
     [Theory]
@@ -223,10 +233,11 @@ public class HandoverRecordServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task Responsible_user_cannot_reassign_record_without_project_leadership()
+    public async Task Team_member_who_is_not_the_project_pm_cannot_change_the_responsible_person()
     {
         var responsible = AddUser("0900000147", "responsible.handover@example.com");
         var replacement = AddUser("0900000148", "replacement.handover@example.com");
+        AddTeamMember(responsible.Id);
         var request = Request();
         request.ResponsibleUserId = responsible.Id;
         var created = await _sut.CreateAsync(request, _userId, false);
@@ -240,7 +251,69 @@ public class HandoverRecordServiceTests : IDisposable
         var exception = await Assert.ThrowsAsync<HandoverRecordOperationException>(
             () => _sut.UpdateAsync(created.Id, update, responsible.Id, false));
 
-        Assert.Contains("thay đổi người phụ trách", exception.Message);
+        Assert.Equal(HandoverRecordService.ResponsibleChangeForbiddenCode, exception.Code);
+        var changed = await _sut.UpdateAsync(created.Id, update, _userId, false);
+        Assert.Equal(replacement.Id, changed!.ResponsibleUserId);
+    }
+
+    [Fact]
+    public async Task Project_pm_cannot_give_the_handover_to_someone_outside_the_project()
+    {
+        var created = await _sut.CreateAsync(Request(), _userId, false);
+        var outsider = AddUser("0900000151", "outside.handover@example.com");
+        _access.Setup(access => access.GetConstructionAssigneeIdsAsync(_operationalProjectId, It.IsAny<CancellationToken>(),
+                ConstructionProjectKey.HandoverViewAll))
+            .ReturnsAsync(new HashSet<int> { _userId });
+
+        var exception = await Assert.ThrowsAsync<ConstructionProjectKeyException>(() => _sut.UpdateAsync(created.Id,
+            new UpdateHandoverRecordRequest
+            {
+                Title = created.Title,
+                PlannedHandoverDate = created.PlannedHandoverDate,
+                ResponsibleUserId = outsider.Id,
+            }, _userId, false));
+
+        Assert.Equal(ConstructionProjectKey.AssigneeOutsideProjectCode, exception.Code);
+    }
+
+    [Fact]
+    public async Task CreateAsync_without_a_dossier_belongs_to_the_project_and_waits_for_every_dossier()
+    {
+        var sibling = new DesignProject
+        {
+            ProjectCode = "DP-2026-HO-T",
+            Name = "Second dossier",
+            CustomerId = _db.OperationalProjects.Single(item => item.Id == _operationalProjectId).CustomerId,
+            OperationalProjectId = _operationalProjectId,
+            CurrentStage = DesignProjectStage.Completed,
+        };
+        _db.DesignProjects.Add(sibling);
+        _db.SaveChanges();
+        var request = Request(complete: true);
+        request.DesignProjectId = null;
+        request.OperationalProjectId = _operationalProjectId;
+        var created = await _sut.CreateAsync(request, _userId, false);
+        Assert.Null(created.DesignProjectId);
+        Assert.Equal(_operationalProjectId, created.OperationalProjectId);
+
+        // Acceptance from one dossier, as-built from the other and none at all still count for the one handover.
+        SeedApprovedAcceptance(sibling.Id);
+        SeedAsBuilt(AsBuiltStatus.Approved, designProjectId: null);
+        _db.PunchItems.Add(new PunchItem
+        {
+            DesignProjectId = sibling.Id,
+            OperationalProjectId = _operationalProjectId,
+            PunchCode = "P-HO-002",
+            Title = "Open on the second dossier",
+            Status = PunchStatus.Open,
+        });
+        _db.SaveChanges();
+
+        var blocked = await _sut.GetAsync(created.Id, _userId, false);
+        Assert.Equal(1, blocked!.Readiness.ApprovedAcceptanceRecords);
+        Assert.Equal(blocked.Readiness.RequiredAsBuiltCategories, blocked.Readiness.ApprovedRequiredAsBuiltCategories);
+        Assert.Equal(1, blocked.Readiness.UnresolvedPunchItems);
+        Assert.False(blocked.Readiness.IsReady);
     }
 
     [Fact]
@@ -369,7 +442,7 @@ public class HandoverRecordServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task DeleteAsync_removes_any_status_with_history_and_preserves_scope_and_principals()
+    public async Task DeleteAsync_removes_a_draft_with_history_and_locks_a_record_past_draft()
     {
         var request = Request();
         request.Documents = ["/files/business-documents/handover/handover.pdf"];
@@ -380,7 +453,13 @@ public class HandoverRecordServiceTests : IDisposable
         var entity = await _db.HandoverRecords.SingleAsync(record => record.Id == created.Id);
         entity.Status = HandoverStatus.HandedOver;
         await _db.SaveChangesAsync();
+        var locked = await Assert.ThrowsAsync<HandoverRecordOperationException>(() =>
+            _sut.DeleteAsync(created.Id, _userId, false));
+        Assert.Equal(ConstructionProjectKey.RecordLockedCode, locked.Code);
+        Assert.True(await _db.HandoverRecords.AnyAsync(record => record.Id == created.Id));
 
+        entity.Status = HandoverStatus.Draft;
+        await _db.SaveChangesAsync();
         Assert.True(await _sut.DeleteAsync(created.Id, _userId, false));
         Assert.False(await _db.HandoverRecords.AnyAsync(record => record.Id == created.Id));
         Assert.False(await _db.HandoverStatusHistory.AnyAsync(history => history.HandoverRecordId == created.Id));
@@ -419,12 +498,22 @@ public class HandoverRecordServiceTests : IDisposable
         var otherCustomer = new Customer { Name = "Summary Other", Type = CustomerType.Company };
         _db.Customers.Add(otherCustomer);
         await _db.SaveChangesAsync();
+        var otherOperational = new OperationalProject
+        {
+            Code = "OP-HO-002",
+            Name = "Unrelated Project",
+            CustomerId = otherCustomer.Id,
+            ProjectManagerUserId = otherUser.Id,
+        };
+        _db.OperationalProjects.Add(otherOperational);
+        await _db.SaveChangesAsync();
         var otherProject = new DesignProject
         {
             ProjectCode = "DP-2026-HO-B",
             Name = "Unrelated handover",
             CustomerId = otherCustomer.Id,
             ProjectManagerUserId = otherUser.Id,
+            OperationalProjectId = otherOperational.Id,
             CurrentStage = DesignProjectStage.Completed,
         };
         _db.DesignProjects.Add(otherProject);
@@ -432,6 +521,7 @@ public class HandoverRecordServiceTests : IDisposable
         _db.HandoverRecords.Add(new HandoverRecord
         {
             DesignProjectId = otherProject.Id,
+            OperationalProjectId = otherOperational.Id,
             HandoverCode = "HO-9999",
             Title = "Unrelated record",
             PlannedHandoverDate = new DateOnly(2026, 9, 1),
@@ -472,11 +562,24 @@ public class HandoverRecordServiceTests : IDisposable
         SeedApprovedAsBuilt();
     }
 
-    private void SeedApprovedAcceptance()
+    private void AddTeamMember(int userId)
+    {
+        _db.OperationalProjectMembers.Add(new OperationalProjectMember
+        {
+            OperationalProjectId = _operationalProjectId,
+            UserId = userId,
+            Position = "Kỹ sư hiện trường",
+            StartedAt = DateTime.UtcNow,
+        });
+        _db.SaveChanges();
+    }
+
+    private void SeedApprovedAcceptance(int? designProjectId = -1)
     {
         _db.AcceptanceRecords.Add(new AcceptanceRecord
         {
-            DesignProjectId = _projectId,
+            DesignProjectId = designProjectId == -1 ? _projectId : designProjectId,
+            OperationalProjectId = _operationalProjectId,
             AcceptanceCode = "A-HO-001",
             Title = "Approved partial acceptance",
             AcceptanceDate = new DateOnly(2026, 8, 1),
@@ -488,12 +591,13 @@ public class HandoverRecordServiceTests : IDisposable
     private void SeedApprovedAsBuilt()
         => SeedAsBuilt(AsBuiltStatus.Approved);
 
-    private void SeedAsBuilt(AsBuiltStatus status)
+    private void SeedAsBuilt(AsBuiltStatus status, int? designProjectId = -1)
     {
         var categories = _db.AsBuiltDocumentCategories.Where(category => category.IsRequired).ToList();
         var documents = categories.Select((category, index) => new AsBuiltDocument
         {
-            DesignProjectId = _projectId,
+            DesignProjectId = designProjectId == -1 ? _projectId : designProjectId,
+            OperationalProjectId = _operationalProjectId,
             DocumentCode = $"AB-HO-{index + 1:000}",
             Title = category.Name,
             CategoryId = category.Id,

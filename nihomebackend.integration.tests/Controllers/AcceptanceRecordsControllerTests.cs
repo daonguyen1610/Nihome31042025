@@ -193,19 +193,22 @@ public class AcceptanceRecordsControllerTests : IntegrationTestBase
     }
 
     [Fact]
-    public async Task Delete_Approved_HardDeletes()
+    public async Task Delete_Approved_IsLocked()
     {
         await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SUPER_ADMIN"));
         var (projectId, id) = await CreateSubmittedAsync();
         await ApproveAsHeadOfConstructionAsync(id);
 
-        (await Client.DeleteAsync($"/api/acceptance-records/{id}")).StatusCode.Should().Be(HttpStatusCode.NoContent);
-        (await Client.GetAsync($"/api/acceptance-records/{id}")).StatusCode.Should().Be(HttpStatusCode.NotFound);
+        // Owner decision 2026-12-08: only records not yet approved may be deleted.
+        var locked = await Client.DeleteAsync($"/api/acceptance-records/{id}");
+        locked.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await ReadJsonAsync(locked)).GetProperty("code").GetString().Should().Be("CONSTRUCTION_RECORD_LOCKED");
+        (await Client.GetAsync($"/api/acceptance-records/{id}")).StatusCode.Should().Be(HttpStatusCode.OK);
         (await Client.GetAsync($"/api/design-projects/{projectId}")).StatusCode.Should().Be(HttpStatusCode.OK);
     }
 
     [Fact]
-    public async Task BulkDelete_AllStatuses_SkipsOnlyMissing()
+    public async Task BulkDelete_RefusesTheBatchWithAnApprovedRecord_ThenSkipsOnlyMissing()
     {
         await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SUPER_ADMIN"));
         var projectId = await CreateProjectAsync();
@@ -214,14 +217,22 @@ public class AcceptanceRecordsControllerTests : IntegrationTestBase
         var (_, submittedId) = await CreateSubmittedAsync(projectId);
         await ApproveAsHeadOfConstructionAsync(submittedId);
 
-        var res = await Client.PostAsJsonAsync("/api/acceptance-records/bulk-delete", new
+        var refused = await Client.PostAsJsonAsync("/api/acceptance-records/bulk-delete", new
         {
             ids = new[] { draftId, submittedId, 999_999 },
+        });
+        refused.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await ReadJsonAsync(refused)).GetProperty("code").GetString().Should().Be("CONSTRUCTION_RECORD_LOCKED");
+        (await Client.GetAsync($"/api/acceptance-records/{draftId}")).StatusCode.Should().Be(HttpStatusCode.OK);
+
+        var res = await Client.PostAsJsonAsync("/api/acceptance-records/bulk-delete", new
+        {
+            ids = new[] { draftId, 999_999 },
         });
         res.StatusCode.Should().Be(HttpStatusCode.OK);
         var body = await ReadJsonAsync(res);
         body.GetProperty("deletedIds").EnumerateArray().Select(x => x.GetInt32())
-            .Should().BeEquivalentTo(new[] { draftId, submittedId });
+            .Should().Equal(draftId);
         body.GetProperty("skippedIds").EnumerateArray().Select(x => x.GetInt32())
             .Should().Equal(999_999);
     }

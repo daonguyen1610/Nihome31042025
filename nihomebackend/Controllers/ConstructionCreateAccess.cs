@@ -7,12 +7,13 @@ internal static class ConstructionCreateAccess
 {
     /// <summary>Who a construction record of this Project can be given to, for a caller who sees the Project.</summary>
     public static async Task<ActionResult<IReadOnlySet<int>>> ConstructionAssigneesAsync(this ControllerBase controller,
-        IProjectAccessService access, int userId, int? operationalProjectId, int? designProjectId, CancellationToken ct)
+        IProjectAccessService access, int userId, int? operationalProjectId, int? designProjectId, CancellationToken ct,
+        string? viewAllPermission = null)
     {
         if (await access.ResolveConstructionCreateProjectIdAsync(operationalProjectId, designProjectId, ct) is not { } projectId ||
-            !await access.CanAccessConstructionProjectsAsync(userId, [projectId], ct))
+            !await access.CanAccessConstructionProjectsAsync(userId, [projectId], ct, viewAllPermission))
             return controller.NotFound();
-        return controller.Ok(await access.GetConstructionAssigneeIdsAsync(projectId, ct));
+        return controller.Ok(await access.GetConstructionAssigneeIdsAsync(projectId, ct, viewAllPermission));
     }
 
     /// <summary>
@@ -20,12 +21,13 @@ internal static class ConstructionCreateAccess
     /// Project, 400 when they attach a source design dossier they cannot view.
     /// </summary>
     public static async Task<ActionResult?> RefuseConstructionCreateAsync(this ControllerBase controller,
-        IProjectAccessService access, int userId, int? operationalProjectId, int? designProjectId, CancellationToken ct)
+        IProjectAccessService access, int userId, int? operationalProjectId, int? designProjectId, CancellationToken ct,
+        string? viewAllPermission = null)
     {
         // No target Project: the service answers with what is missing.
         if (await access.ResolveConstructionCreateProjectIdAsync(operationalProjectId, designProjectId, ct) is not { } projectId)
             return null;
-        if (!await access.CanAccessConstructionProjectsAsync(userId, [projectId], ct)) return controller.NotFound();
+        if (!await access.CanAccessConstructionProjectsAsync(userId, [projectId], ct, viewAllPermission)) return controller.NotFound();
         if (designProjectId is { } dossierId && !await access.CanViewDesignProjectAsync(userId, dossierId, ct))
             return controller.BadRequest(new
             {
