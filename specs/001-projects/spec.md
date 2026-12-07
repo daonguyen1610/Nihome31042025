@@ -29,7 +29,8 @@ Cấu trúc chung: một Khách hàng có nhiều Dự án, một Dự án có n
 | Ủy quyền duyệt | Implemented | |
 | Báo cáo ngày (QLNS-M05) | Implemented | |
 | Tiến độ tổng dự án: phiên bản, duyệt, nhập MS Project XML và Excel | Implemented | |
-| Hồ sơ Thiết kế, Thi công, Hoàn công cũ còn gắn `DesignProjectId` | Partial | Chờ chuyển sang `OperationalProject` |
+| Hồ sơ Thiết kế gắn Dự án qua `DesignProject.OperationalProjectId`; một Dự án có nhiều bộ hồ sơ thiết kế | Partial | Đã giao: nhiều bộ mỗi Dự án, bộ môn và hạng mục là bản ghi riêng, không có trường loại. Khoảng trống: cột còn cho phép rỗng với hồ sơ cũ (FR-028) |
+| Bảy loại hồ sơ Thi công, Hoàn công, Giấy phép cũ còn gắn `DesignProjectId` | Partial | Hướng chuyển sang `OperationalProject` đã chốt (FR-025, FR-027 đến FR-029, User Story 8); chưa giao, không gồm Pháp lý |
 | Tab Chờ tôi duyệt cho biên bản nghiệm thu, nhật ký, giấy phép, đề nghị thanh toán, hoàn công, bản vẽ thi công | Target | |
 | Gantt kéo thả, trình dựng luồng duyệt | Target | Cần ước lượng riêng |
 
@@ -210,6 +211,22 @@ Người quản lý dự án lập tiến độ tổng dạng WBS các mốc có
 7. **Given** gửi duyệt hoặc phát hành, **Then** có xem trước email thực tế của từng người nhận. Đổi người nhận, nội dung, hoặc quá 15 phút thì xem trước lại.
 8. **Given** email lỗi, **Then** gửi lại tự động. Sau 5 lần thất bại chuyển `NeedsReview` và PM nhận cảnh báo.
 
+### User Story 8 - Hồ sơ Thi công thuộc Dự án (Priority: P2)
+
+Phòng CM, BCH và PM làm việc với hồ sơ Thi công theo Dự án, không theo một bộ hồ sơ thiết kế cụ thể. Khách hàng xác nhận (07/12/2026) rằng một Dự án có nhiều loại hồ sơ thiết kế: bản vẽ basic, bản vẽ thiết kế kỹ thuật (kết cấu, ME, kiến trúc), bản vẽ shopdrawing cho từng hạng mục thi công và bản vẽ hoàn công.
+
+**Why this priority**: hiến pháp cấm xây thêm aggregate liên phân hệ trên `DesignProjectId`; một Dự án có nhiều bộ hồ sơ thiết kế thì hồ sơ Thi công không thể thuộc riêng một bộ.
+
+**Independent Test**: chạy backfill trên bản sao dữ liệu có hồ sơ mồ côi và Dự án có hai bộ hồ sơ thiết kế, rồi kiểm số dòng, Dự án và bộ hồ sơ nguồn của từng dòng.
+
+**Acceptance Scenarios**:
+
+1. **Given** Dự án có hai bộ hồ sơ thiết kế, **When** tạo nhiệm vụ thi công, nhật ký, Punch, nghiệm thu, bàn giao, hoàn công hoặc giấy phép, **Then** hồ sơ thuộc Dự án và bộ hồ sơ thiết kế nguồn là tùy chọn.
+2. **Given** hồ sơ Thi công chọn bộ hồ sơ thiết kế nguồn của Dự án khác, **When** lưu, **Then** server từ chối.
+3. **Given** bộ hồ sơ thiết kế chưa gắn Dự án nhưng hợp đồng của nó có Dự án, **When** chạy chuyển, **Then** bộ hồ sơ được gắn vào Dự án đó trước khi chuyển hồ sơ Thi công.
+4. **Given** còn bộ hồ sơ thiết kế không gắn được Dự án (không có hợp đồng, hợp đồng chưa có Dự án, hoặc Dự án của hợp đồng khác Dự án của bộ hồ sơ), **When** chạy kiểm tra trước migration, **Then** migration dừng, danh sách các bộ hồ sơ đó được in ra để xử lý tay, và hệ thống không tự tạo Dự án.
+5. **Given** chuyển xong, **Then** số dòng mỗi loại không đổi, 0 dòng thiếu Dự án, và mỗi dòng có bộ hồ sơ nguồn thì bộ đó cùng Dự án với dòng.
+
 ### Edge Cases
 
 - Hai người sửa cùng Dự án hoặc cùng nhóm công việc: server trả xung đột, người dùng tải lại bản mới.
@@ -249,12 +266,15 @@ Người quản lý dự án lập tiến độ tổng dạng WBS các mốc có
 - **FR-022** (Implemented): Tiến độ tổng dự án MUST nhập được từ tệp XML của MS Project hoặc mẫu Excel của hệ thống: cấp công việc, mã WBS, tên, ngày, mốc, quan hệ FS/SS/FF/SF kèm lag và baseline. Hệ thống MUST NOT nhập tài nguyên và chi phí và không đọc trực tiếp tệp `.mpp` (câu 11; `MsProjectXmlImporter`, `MasterScheduleExcelImporter`, tối đa 10 MB và 500 công việc mỗi lần nhập).
 - **FR-023** (Partial): Công việc trước hợp đồng MUST nằm ở Dự án, gắn mã dự án và giai đoạn; chỉ mốc thu chi, VO, đợt QS, đề nghị thanh toán và quyết toán mang thêm số hợp đồng (câu 1). Đã giao: nhóm công việc theo dự án khi chưa có hợp đồng; VO luôn thuộc một hợp đồng. Khoảng trống: nhóm công việc vẫn gắn được vào hợp đồng (`DepartmentWorkPackage.ContractId`), trái với câu trả lời "công việc không gắn vào hợp đồng".
 - **FR-024** (Partial): Chủ dự án của giai đoạn MUST là người giao việc cho phòng khác: Kinh doanh phụ trách cơ hội ở giai đoạn 1 và 2, PM từ cổng 3. Trưởng bộ phận giao việc trong phòng mình, CHT giao trong BCH. Người nhận chưa có trong đội thì việc vào hàng chờ của trưởng bộ phận phòng nhận (câu 3). Đã giao: PM dự án, Kinh doanh phụ trách cơ hội và người lập gói thầu giao được việc cho phòng ban (`DepartmentWorkPackageService`); hàng chờ trưởng bộ phận có cho RFI và kế hoạch đấu thầu. Khoảng trống: Kinh doanh vẫn giao được việc sau cổng 3; chưa có hàng chờ chung cho mọi việc giao sang phòng khác.
-- **FR-025** (Open decision): Chuyển hồ sơ Thiết kế, Pháp lý, Thi công cũ sang Dự án (Q-16). Chủ sở hữu quyết định: NICON.
+- **FR-025** (Target): Hồ sơ Thi công cũ MUST chuyển sang Dự án (Q-16; quyết định của chủ sở hữu 07/12/2026 theo phản hồi khách hàng). Gồm bảy loại: nhiệm vụ thi công, nhật ký công trường, Punch, nghiệm thu, bàn giao, hoàn công và giấy phép. Hồ sơ Pháp lý ngoài phạm vi lượt này và giữ Open decision. Hệ thống MUST NOT thêm trường loại vào bộ hồ sơ thiết kế: bản vẽ basic và kỹ thuật theo bộ môn, shopdrawing theo hạng mục, hoàn công đã là bản ghi riêng, và một Dự án đã có nhiều bộ hồ sơ thiết kế.
+- **FR-027** (Target): Mỗi hồ sơ trong bảy loại trên MUST có `OperationalProjectId` bắt buộc. `DesignProjectId` MUST thành tùy chọn và chỉ nghĩa là bộ hồ sơ thiết kế nguồn; khi có giá trị, bộ đó MUST thuộc cùng Dự án, server từ chối nếu khác. Quyền xem và ghi MUST theo Dự án.
+- **FR-028** (Target): Migration MUST tự điền Dự án cho hồ sơ Thi công từ Dự án của bộ hồ sơ thiết kế. Bộ hồ sơ chưa gắn Dự án MUST được gắn theo hợp đồng khi hợp đồng có Dự án. Bộ hồ sơ không gắn được (không có hợp đồng, hợp đồng chưa có Dự án, hoặc Dự án của hợp đồng khác Dự án của bộ) MUST làm bước kiểm tra trước dừng migration và MUST được liệt kê để xử lý tay; hệ thống MUST NOT tự tạo Dự án.
+- **FR-029** (Target): Migration MUST có kiểm đếm trước và sau (số dòng mỗi loại không đổi, 0 dòng thiếu Dự án, bộ hồ sơ nguồn cùng Dự án), diễn tập trên bản sao dữ liệu thật, bản sao lưu và cách quay lại. Đường dẫn cũ theo bộ hồ sơ thiết kế MUST tiếp tục chạy trong thời gian chuyển cho hồ sơ còn bộ hồ sơ nguồn (hiến pháp, Domain guardrails).
 - **FR-026** (Implemented): Khung ngày của Dự án (M-04) MUST là ngày bắt đầu sớm nhất và ngày kết thúc muộn nhất của các hợp đồng bán ra đã ký (hợp đồng thiếu ngày không đóng góp cho ngày đó). Khi có khung, ngày Dự án MUST lấy từ khung và MUST NOT nhận ngày nhập tay; Dự án chưa có khung giữ ngày nhập tay. Khung MUST cập nhật khi hợp đồng bán ra được tạo ở trạng thái Đã ký, ký, sửa, đổi dự án, huỷ hoặc xoá. Mốc tiến độ tổng thể và hồ sơ thiết kế nằm ngoài khung MUST chỉ hiện cảnh báo kèm số ngày lệch; việc gửi và duyệt vẫn mở.
 
 ### Key Entities
 
-- **OperationalProject**: gốc nghiệp vụ. Có Khách hàng, mã, tên, trạng thái, quản lý dự án, bốn thông tin công trình. Hồ sơ HSE, Cung ứng, Tài chính và tài liệu dự án dùng `OperationalProjectId`. Hồ sơ Thi công, Nhật ký, Punch, Nghiệm thu, Hoàn công, Bàn giao, Giấy phép còn dùng `DesignProjectId` (ranh giới tương thích).
+- **OperationalProject**: gốc nghiệp vụ. Có Khách hàng, mã, tên, trạng thái, quản lý dự án, bốn thông tin công trình. Hồ sơ HSE, Cung ứng, Tài chính và tài liệu dự án dùng `OperationalProjectId`. Hồ sơ Thi công, Nhật ký, Punch, Nghiệm thu, Hoàn công, Bàn giao, Giấy phép còn dùng `DesignProjectId` (ranh giới tương thích; FR-025 đã chốt chuyển sang `OperationalProjectId`). Một Dự án có nhiều bộ hồ sơ thiết kế (`DesignProject`).
 - **Đội ngũ dự án và phân công**: thành viên theo vai trò trong dự án, phân công có lịch sử bàn giao.
 - **Nhóm công việc phòng ban (Department work package)**: thuộc Dự án, phòng nhận việc, trưởng nhóm, mục đích nghiệp vụ, tùy chọn gắn hợp đồng.
 - **Công việc**: mã WBS, người thực hiện, người xác nhận, tiền nhiệm, người theo dõi CC, KPI, tệp đính kèm, cây cha con.
@@ -270,10 +290,12 @@ Người quản lý dự án lập tiến độ tổng dạng WBS các mốc có
 - **SC-003**: Mọi lần đổi mã dự án có đủ năm trường lịch sử: mã cũ, mã mới, lý do, người đổi, thời điểm.
 - **SC-004**: Mỗi yêu cầu ghi trùng phiên bản trả xung đột đồng thời, không ghi đè dữ liệu.
 - **SC-005**: Thay đổi chu kỳ nhắc hoặc ngưỡng sắp đến hạn trong Cài đặt có hiệu lực mà không cần deploy.
+- **SC-006** (Target): Sau khi chuyển, 100% hồ sơ trong bảy loại hồ sơ Thi công có Dự án, 0 hồ sơ thiết kế mồ côi, và số dòng mỗi loại bằng số trước khi chuyển (kiểm bằng test tích hợp trên dữ liệu mẫu).
 
 ## Assumptions
 
-- Hồ sơ cũ gắn `DesignProjectId` tiếp tục chạy qua ranh giới tương thích cho đến khi NICON chốt Q-16. Không xây aggregate liên phân hệ mới trên `DesignProjectId`.
+- Hồ sơ Thi công cũ gắn `DesignProjectId` tiếp tục chạy qua ranh giới tương thích cho đến khi FR-025 được giao. Không xây aggregate liên phân hệ mới trên `DesignProjectId`.
+- Quy tắc xung đột ở FR-028 (Dự án của hợp đồng khác Dự án của bộ hồ sơ) suy ra từ yêu cầu hiến pháp về quy tắc xung đột; chủ sở hữu chưa nêu riêng.
 - Danh sách người chọn lấy từ danh bạ nhân sự, không cần quyền quản lý người dùng và không hiện số điện thoại.
 - Tệp công việc lưu trên máy chủ, không vào danh mục Drive.
 
