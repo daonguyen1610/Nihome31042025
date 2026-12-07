@@ -369,7 +369,7 @@ export default function RoleList() {
     }
   }, [routeRoleId, routeDepartment, permissionSets, selectedSetKey]);
   const allPerms: PermissionResponse[] = useMemo(
-    () => (permsQuery.data ?? []).slice().sort((a, b) => a.code.localeCompare(b.code)),
+    () => (permsQuery.data ?? []).toSorted((a, b) => a.code.localeCompare(b.code)),
     [permsQuery.data],
   );
 

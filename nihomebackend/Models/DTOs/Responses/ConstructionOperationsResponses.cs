@@ -22,7 +22,7 @@ public sealed record ConstructionResourceRequestResponse(
     string? HandoffEntityType, long? HandoffEntityId, ConstructionHandoffStatus HandoffStatus,
     string RowVersion, int? ProcurementContractId = null, DateTime? SuppliedAt = null,
     int? SuppliedByUserId = null, long? SupplyDocumentId = null, Guid? ProjectScheduleNodeId = null,
-    BoqUsageLevel? BoqUsageLevel = null);
+    BoqUsageLevel? BoqUsageLevel = null, IReadOnlyList<MaterialSampleWarning>? MaterialSampleWarnings = null);
 
 public sealed record ConstructionResourceReferenceDataResponse(
     IReadOnlyList<ConstructionResourceBoqLineReferenceResponse> BoqLines,
@@ -41,9 +41,13 @@ public sealed record QaQcTemplateResponse(int Id, string Code, int Version, stri
     string Name, string NameZh, string NameJa, string SchemaJson, bool IsPublished, string RowVersion);
 
 public sealed record QaQcDossierResponse(int Id, string Code, int TemplateId, int TemplateVersion,
-    string TemplateSnapshotJson, int? IfcReleaseId, string ChecklistResultsJson, string WbsCode, string Title, ConstructionReviewStatus Status,
+    string TemplateSnapshotJson, int? IfcReleaseId, string ChecklistResultsJson, string WbsCode, string Title, QaQcDossierStatus Status,
     int CreatedByUserId, int LastEditedByUserId, IReadOnlyList<long> EvidenceDocumentIds, string? CmDecisionReason, string RowVersion,
-    IReadOnlyList<QaQcEvidenceResponse> Evidence, Guid? ProjectScheduleNodeId = null);
+    IReadOnlyList<QaQcEvidenceResponse> Evidence, Guid? ProjectScheduleNodeId = null,
+    DateTime? OwnerInvitedDate = null, IReadOnlyList<QaQcReviewResponse>? Reviews = null);
+
+public sealed record QaQcReviewResponse(int Id, QaQcReviewAction Action, int ActorUserId, string ActorName, DateTime At,
+    DateTime? EventDate, string? Comment, long? SignedDocumentId);
 
 public sealed record QaQcEvidenceResponse(long ProjectDocumentId, QaQcEvidenceType EvidenceType);
 

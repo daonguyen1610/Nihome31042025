@@ -185,6 +185,8 @@ public sealed class MaterialRequestLineResponse
     public decimal ReceivedQuantity { get; set; }
     public decimal BoqApprovedQuantity { get; set; }
     public decimal BoqRemainingQuantity { get; set; }
+    /// <summary>Set when a material sample slip of this BOQ item is not approved yet. Only a warning.</summary>
+    public List<MaterialSampleWarning> MaterialSampleWarnings { get; set; } = [];
 }
 
 public sealed class ContractLineResponse

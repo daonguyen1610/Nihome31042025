@@ -79,6 +79,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { MoneyInput } from "@/components/ui/money-input";
 import { MultiFilePicker } from "@/components/ui/multi-file-picker";
+import { ReasonDialog } from "@/components/admin/ReasonDialog";
 import { Label } from "@/components/ui/label";
 import { Progress } from "@/components/ui/progress";
 import {
@@ -475,6 +476,9 @@ const DepartmentWorkPackages = () => {
     saveFinanceReview,
     submitFinanceReview,
     decideFinanceReview,
+    rejection,
+    cancelRejection,
+    confirmRejection,
     dateValue,
     suggestTaskWbsCode,
     apiDate,
@@ -1781,6 +1785,13 @@ const DepartmentWorkPackages = () => {
         )}
       </div>
 
+      <ReasonDialog
+        open={rejection !== null}
+        title={t("workPackages.decision.reason")}
+        confirmLabel={t("common.reject")}
+        onCancel={cancelRejection}
+        onConfirm={(reason) => void confirmRejection(reason)}
+      />
       <Dialog open={packageOpen} onOpenChange={setPackageOpen}>
         <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
           <DialogHeader className="pr-6">

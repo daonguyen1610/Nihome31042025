@@ -263,7 +263,7 @@ const Workflows = () => {
     );
 
   const renderChain = (w: WorkflowConfig) => {
-    const steps = [...w.steps].sort((a, b) => a.order - b.order);
+    const steps = w.steps.toSorted((a, b) => a.order - b.order);
     const issues = steps.flatMap((step, index) => {
       const issue = issueFor(w, step);
       return issue ? [{ issue, n: index + 1 }] : [];

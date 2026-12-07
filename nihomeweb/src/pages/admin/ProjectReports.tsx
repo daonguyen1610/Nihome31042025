@@ -744,7 +744,9 @@ function ProjectDetail({
                             </Link>
                           }
                           status={t(
-                            `${key === "safety" ? "hse" : "construction"}.status.${source.status}`,
+                            key === "qaQc"
+                              ? `construction.qaQc.status.${source.status}`
+                              : `${key === "safety" ? "hse" : "construction"}.status.${source.status}`,
                           )}
                           detail={
                             source.certifiedAmount != null && (

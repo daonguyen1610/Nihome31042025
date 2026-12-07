@@ -92,7 +92,7 @@ const SlideshowSettings = () => {
     setError(null);
     try {
       const res = await adminApi.getSlideshow("vi", false);
-      const sorted = [...res.data].sort((a, b) => a.sortOrder - b.sortOrder);
+      const sorted = res.data.toSorted((a, b) => a.sortOrder - b.sortOrder);
       setSlides(sorted);
     } catch (error) {
       setError(getErrorMessage(error, t("set.slideshow.loadError")));
@@ -315,6 +315,8 @@ const SlideshowSettings = () => {
                           />
                         ) : (
                           <img
+                            loading="lazy"
+                            decoding="async"
                             src={slide.imageUrl}
                             alt={slide.title}
                             className="h-full w-full object-cover"
@@ -486,6 +488,8 @@ const SlideshowSettings = () => {
                       />
                     ) : (
                       <img
+                        loading="lazy"
+                        decoding="async"
                         src={draft.imageUrl}
                         alt={draft.title || t("set.slideshow.previewAlt")}
                         className="h-full w-full object-cover"

@@ -18,6 +18,10 @@ interface ConstructionReviewActionsProps {
   status: string;
   createdByUserId?: number | null;
   lastEditedByUserId?: number | null;
+  /** The status this step acts on. Defaults to the Phòng CM review of the older records. */
+  pendingStatus?: string;
+  /** QA/QC dossier steps: the site check (reason optional) and the Phòng CM step; both return a dossier with a reason. */
+  step?: "site" | "cm";
   onDecide: (approved: boolean, reason: string) => Promise<boolean>;
 }
 
@@ -26,6 +30,8 @@ export function ConstructionReviewActions({
   status,
   createdByUserId,
   lastEditedByUserId,
+  pendingStatus = "PendingCmReview",
+  step,
   onDecide,
 }: ConstructionReviewActionsProps) {
   const { t } = useI18n();
@@ -35,7 +41,9 @@ export function ConstructionReviewActions({
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
 
-  if (!allowed || status !== "PendingCmReview") return null;
+  if (!allowed || status !== pendingStatus) return null;
+  const site = step === "site";
+  const reasonRequired = !(site && approved);
   if (
     (createdByUserId != null && createdByUserId === currentUserId) ||
     (lastEditedByUserId != null && lastEditedByUserId === currentUserId)
@@ -54,7 +62,7 @@ export function ConstructionReviewActions({
   };
 
   const confirm = async () => {
-    if (!reason.trim()) return;
+    if (reasonRequired && !reason.trim()) return;
     setBusy(true);
     try {
       const saved = await onDecide(approved, reason.trim());
@@ -71,7 +79,7 @@ export function ConstructionReviewActions({
       <div className="flex flex-wrap gap-2">
         <Button size="sm" onClick={() => openDialog(true)}>
           <Check className="mr-2 h-4 w-4" />
-          {t("construction.common.approve")}
+          {t(site ? "construction.qaQc.siteCheck.done" : "construction.common.approve")}
         </Button>
         <Button
           size="sm"
@@ -80,21 +88,37 @@ export function ConstructionReviewActions({
           onClick={() => openDialog(false)}
         >
           <X className="mr-2 h-4 w-4" />
-          {t("construction.common.reject")}
+          {t(step ? "construction.qaQc.returnAction" : "construction.common.reject")}
         </Button>
       </div>
       <Dialog open={open} onOpenChange={(nextOpen) => !busy && setOpen(nextOpen)}>
         <DialogContent>
           <DialogHeader>
             <DialogTitle>
-              {t(approved ? "construction.cm.approveTitle" : "construction.cm.rejectTitle")}
+              {t(
+                approved
+                  ? site
+                    ? "construction.qaQc.siteCheck.title"
+                    : "construction.cm.approveTitle"
+                  : step
+                    ? "construction.qaQc.returnTitle"
+                    : "construction.cm.rejectTitle",
+              )}
             </DialogTitle>
           </DialogHeader>
           <div className="space-y-1.5">
-            <Label htmlFor="review-reason">{t("construction.cm.decisionReason")}</Label>
+            <Label htmlFor="review-reason">
+              {t(
+                site && approved
+                  ? "construction.qaQc.siteCheck.noteOptional"
+                  : step && !approved
+                    ? "construction.qaQc.returnReason"
+                    : "construction.cm.decisionReason",
+              )}
+            </Label>
             <Textarea
               id="review-reason"
-              required
+              required={reasonRequired}
               maxLength={2000}
               value={reason}
               onChange={(event) => setReason(event.target.value)}
@@ -106,7 +130,7 @@ export function ConstructionReviewActions({
             </Button>
             <Button
               variant={approved ? "default" : "destructive"}
-              disabled={busy || !reason.trim()}
+              disabled={busy || (reasonRequired && !reason.trim())}
               onClick={() => void confirm()}
             >
               {t("common.confirm")}

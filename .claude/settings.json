@@ -9,7 +9,8 @@
     "chrome-devtools-mcp@claude-plugins-official": true,
     "ponytail@ponytail": true,
     "impeccable@impeccable": true,
-    "unslop@heydamir": true
+    "unslop@heydamir": true,
+    "modern-web-guidance@googlechrome": true
   },
   "extraKnownMarketplaces": {
     "claude-plugins-official": {
@@ -34,6 +35,12 @@
       "source": {
         "source": "github",
         "repo": "heydamir/unslop"
+      }
+    },
+    "googlechrome": {
+      "source": {
+        "source": "github",
+        "repo": "GoogleChrome/modern-web-guidance"
       }
     }
   },

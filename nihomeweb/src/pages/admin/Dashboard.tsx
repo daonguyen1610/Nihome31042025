@@ -266,7 +266,13 @@ const Dashboard = () => {
               <div className="divide-y">
                 {recentPosts.map((p) => (
                   <div key={p.id} className="flex items-center gap-4 py-3 first:pt-0">
-                    <img src={p.imageUrl} alt="" className="h-14 w-14 rounded-lg object-cover" />
+                    <img
+                      loading="lazy"
+                      decoding="async"
+                      src={p.imageUrl}
+                      alt=""
+                      className="h-14 w-14 rounded-lg object-cover"
+                    />
                     <div className="min-w-0 flex-1">
                       <p className="line-clamp-1 text-sm font-medium">{p.title}</p>
                       <p className="mt-0.5 text-xs text-muted-foreground">

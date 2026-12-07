@@ -279,6 +279,8 @@ const AdminProjects = () => {
                     className="block aspect-[16/10] overflow-hidden bg-muted relative"
                   >
                     <img
+                      loading="lazy"
+                      decoding="async"
                       src={p.imageUrl}
                       alt={p.name}
                       className="w-full h-full object-cover group-hover:scale-105 transition duration-700"

@@ -2,6 +2,7 @@ import type { WorkPackageBoqWorkbook } from "./procurement";
 import type { OpportunityStage } from "./opportunities";
 import type { QuoteStatus, QuoteMethod, QuoteApprovalStep } from "./quotes";
 import type { ContractStatus } from "./contracts";
+import type { MaterialSampleWarning } from "@/services/materialSamplesApi";
 import type { DesignReviewStage } from "./designProjects";
 import type { PersonIdentity } from "@/lib/people";
 import type { VendorResponse } from "./vendors";
@@ -644,6 +645,7 @@ export interface ConstructionResourceRequestResponse {
   suppliedByUserId?: number | null;
   supplyDocumentId?: number | null;
   boqUsageLevel?: BoqUsageLevel | null;
+  materialSampleWarnings?: MaterialSampleWarning[] | null;
   rowVersion: string;
 }
 
@@ -725,11 +727,45 @@ export interface QaQcDossierResponse {
   title: string;
   evidenceDocumentIds: number[];
   evidence: QaQcEvidence[];
-  status: ConstructionWorkflowStatus;
+  status: QaQcDossierStatus;
   createdByUserId: number;
   lastEditedByUserId: number;
   cmDecisionReason?: string | null;
+  ownerInvitedDate?: string | null;
+  reviews: QaQcReviewResponse[];
   rowVersion: string;
+}
+export type QaQcDossierStatus =
+  | "Draft"
+  | "PendingSiteCheck"
+  | "PendingCm"
+  | "InternallyAccepted"
+  | "PendingOwner"
+  | "OwnerAccepted";
+export type QaQcReviewAction =
+  | "Submitted"
+  | "SiteChecked"
+  | "SiteReturned"
+  | "CmApproved"
+  | "CmReturned"
+  | "OwnerInvited"
+  | "OwnerAccepted"
+  | "OwnerRejected";
+export interface QaQcReviewResponse {
+  id: number;
+  action: QaQcReviewAction;
+  actorUserId: number;
+  actorName: string;
+  at: string;
+  eventDate?: string | null;
+  comment?: string | null;
+  signedDocumentId?: number | null;
+}
+export interface QaQcOwnerResultRequest {
+  accepted: boolean;
+  resultDate: string;
+  comment?: string;
+  signedDocumentId?: number | null;
 }
 
 export type QaQcEvidenceType =

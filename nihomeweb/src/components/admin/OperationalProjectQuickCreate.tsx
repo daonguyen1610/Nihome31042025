@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useI18n } from "@/lib/i18n";
+import { isImeComposing } from "@/lib/utils";
 import { useUiError } from "@/hooks/useUiError";
 import { adminApi } from "@/services/adminApi";
 import type { OperationalProjectResponse } from "@/services/adminApi";
@@ -75,6 +76,7 @@ export function OperationalProjectQuickCreate({
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
     if (event.key === "Enter") {
       event.preventDefault();
+      if (isImeComposing(event)) return;
       void create();
     }
     if (event.key === "Escape") {

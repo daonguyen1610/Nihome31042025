@@ -183,5 +183,6 @@
   {"key":"deletionImpact.item.workTasks.permits","category":"deletionImpact","vi":"Mục giấy phép được giữ lại và gỡ liên kết","en":"Permit checklist items kept and unlinked","zh":"保留并解除关联的许可清单项","ja":"保持してリンクを解除する許可チェック項目"},
   {"key":"deletionImpact.item.workTasks.tenderChecklist","category":"deletionImpact","vi":"Mục checklist đấu thầu được giữ lại và gỡ liên kết","en":"Tender checklist items kept and unlinked","zh":"保留并解除关联的投标清单项","ja":"保持してリンクを解除する入札チェック項目"},
   {"key":"deletionImpact.item.workTasks.translations","category":"deletionImpact","vi":"Bản dịch của các công việc bị xóa","en":"Translations for deleted tasks","zh":"已删除任务的翻译","ja":"削除されたタスクの翻訳"},
-  {"key":"deletionImpact.item.design.ifcReleaseDecisions","category":"deletionImpact","vi":"Lịch sử duyệt phát hành IFC","en":"IFC release approval history","zh":"IFC 发布审批记录","ja":"IFC発行の承認履歴"}
+  {"key":"deletionImpact.item.design.ifcReleaseDecisions","category":"deletionImpact","vi":"Lịch sử duyệt phát hành IFC","en":"IFC release approval history","zh":"IFC 发布审批记录","ja":"IFC発行の承認履歴"},
+  {"key":"deletionImpact.item.construction.qaQcReviewHistory","category":"deletionImpact","vi":"Lịch sử xử lý của hồ sơ (đã từng gửi duyệt)","en":"Review history (the dossier was sent before)","zh":"档案处理记录（曾提交审核）","ja":"書類の処理履歴（提出済み）"}
 ]

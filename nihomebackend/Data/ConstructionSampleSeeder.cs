@@ -61,11 +61,12 @@ public static class ConstructionSampleSeeder
         SeedPreparation(db, project.Id, cm.Id, documents, now);
         var templates = SeedQaQcTemplates(db, qa.Id, now);
         db.SaveChanges();
-        SeedQaQcDossiers(db, project.Id, templates, documents, qa.Id, cm.Id, now);
+        SeedQaQcDossiers(db, project.Id, templates, documents, qa.Id, cm.Id, site.Id, now);
         SeedQsBatches(db, project.Id, documents, qs.Id, cm.Id, now);
         SeedResourceRequests(db, project.Id, site.Id, procurement.Id, cm.Id, boqLines, now);
         SeedHseViolations(db, project.Id, site.Id, qa.Id, cm.Id, now);
         SeedSiteSubmittals(db, project.Id, site.Id, qa.Id, qs.Id, webRootPath, now);
+        SeedMaterialSamples(db, project.Id, site.Id, qa.Id, boqLines, webRootPath, now);
         db.SaveChanges();
     }
 
@@ -334,8 +335,10 @@ public static class ConstructionSampleSeeder
 
     private static void SeedQaQcDossiers(
         AppDbContext db, int projectId, List<QaQcTemplate> templates, IReadOnlyDictionary<string, long> documents,
-        int authorId, int reviewerId, DateTime now)
+        int authorId, int reviewerId, int siteId, DateTime now)
     {
+        QaQcDossierReview Step(QaQcReviewAction action, int actor, DateTime at, DateTime? eventDate = null, string? comment = null, long? signed = null) =>
+            new() { Action = action, ActorUserId = actor, At = at, EventDate = eventDate?.Date, Comment = comment, SignedDocumentId = signed };
         var concrete = templates.FirstOrDefault(x => x.Code == "QA-SAMPLE-CONCRETE");
         var mep = templates.FirstOrDefault(x => x.Code == "QA-SAMPLE-MEP");
         if (concrete is null || mep is null) return;
@@ -358,11 +361,17 @@ public static class ConstructionSampleSeeder
                 WbsCode = "WBS-3.1-FORM",
                 Title = "Nghiệm thu bê tông sàn tầng 2 — trục A–D",
                 ChecklistResultsJson = """[{"code":"C1","result":"Pass","note":"Sai số 4 mm, trong dung sai"},{"code":"C2","result":"Pass"},{"code":"C3","result":"Pass","note":"Đã đối chiếu thép chủ D16"},{"code":"C4","result":"Pass","note":"Độ sụt 120 mm"},{"code":"C5","result":"Pass"}]""",
-                Status = ConstructionReviewStatus.CmApproved,
+                Status = QaQcDossierStatus.InternallyAccepted,
                 SubmittedAt = now.AddDays(-9),
                 CmReviewedAt = now.AddDays(-8),
                 CmReviewedByUserId = reviewerId,
                 CmDecisionReason = "Hồ sơ đầy đủ, kết quả kiểm tra đạt yêu cầu thiết kế.",
+                Reviews =
+                {
+                    Step(QaQcReviewAction.Submitted, authorId, now.AddDays(-9)),
+                    Step(QaQcReviewAction.SiteChecked, siteId, now.AddDays(-8).AddHours(-6), comment: "Đã đối chiếu thực tế tại sàn tầng 2."),
+                    Step(QaQcReviewAction.CmApproved, reviewerId, now.AddDays(-8), comment: "Hồ sơ đầy đủ, kết quả kiểm tra đạt yêu cầu thiết kế."),
+                },
                 Evidence =
                 {
                     new QaQcDossierEvidence { ProjectDocumentId = documents["concrete-test"], EvidenceType = QaQcEvidenceType.LaboratoryResult },
@@ -379,8 +388,13 @@ public static class ConstructionSampleSeeder
                 WbsCode = "WBS-3.4-MEP",
                 Title = "Nghiệm thu ống gió tầng 1 — khu vực xưởng may",
                 ChecklistResultsJson = """[{"code":"M1","result":"Pass"},{"code":"M2","result":"Fail","note":"Còn 2 mối nối chưa làm kín tại trục C"}]""",
-                Status = ConstructionReviewStatus.PendingCmReview,
+                Status = QaQcDossierStatus.PendingCm,
                 SubmittedAt = now.AddDays(-2),
+                Reviews =
+                {
+                    Step(QaQcReviewAction.Submitted, authorId, now.AddDays(-2)),
+                    Step(QaQcReviewAction.SiteChecked, siteId, now.AddDays(-1)),
+                },
                 Evidence =
                 {
                     new QaQcDossierEvidence { ProjectDocumentId = documents["mep-duct-inspection"], EvidenceType = QaQcEvidenceType.AcceptanceRecord },
@@ -396,7 +410,7 @@ public static class ConstructionSampleSeeder
                 WbsCode = "WBS-3.1-COL",
                 Title = "Nghiệm thu cốt thép cột tầng 3 — trục B",
                 ChecklistResultsJson = """[{"code":"C3","result":"Pending","note":"Chờ biên bản kiểm tra thép"}]""",
-                Status = ConstructionReviewStatus.Draft,
+                Status = QaQcDossierStatus.Draft,
             },
             new QaQcDossier
             {
@@ -408,11 +422,17 @@ public static class ConstructionSampleSeeder
                 WbsCode = "WBS-3.4-ELEC",
                 Title = "Nghiệm thu tiếp địa tủ điện tổng",
                 ChecklistResultsJson = """[{"code":"M4","result":"Fail","note":"Chưa có biên bản đo điện trở tiếp địa"}]""",
-                Status = ConstructionReviewStatus.CmRejected,
+                Status = QaQcDossierStatus.PendingSiteCheck,
                 SubmittedAt = now.AddDays(-5),
                 CmReviewedAt = now.AddDays(-4),
                 CmReviewedByUserId = reviewerId,
                 CmDecisionReason = "Thiếu biên bản đo điện trở tiếp địa. Bổ sung trước khi trình lại.",
+                Reviews =
+                {
+                    Step(QaQcReviewAction.Submitted, authorId, now.AddDays(-5)),
+                    Step(QaQcReviewAction.SiteChecked, siteId, now.AddDays(-4).AddHours(-4)),
+                    Step(QaQcReviewAction.CmReturned, reviewerId, now.AddDays(-4), comment: "Thiếu biên bản đo điện trở tiếp địa. Bổ sung trước khi trình lại."),
+                },
             },
             new QaQcDossier
             {
@@ -424,11 +444,74 @@ public static class ConstructionSampleSeeder
                 WbsCode = "WBS-3.1-FOUND",
                 Title = "Nghiệm thu bê tông móng — trục 1–2",
                 ChecklistResultsJson = """[{"code":"C1","result":"Pass"},{"code":"C2","result":"Pass"},{"code":"C3","result":"Pass","note":"Thép móng đã được nghiệm thu trước khi đổ"},{"code":"C4","result":"Pass","note":"Độ sụt 110 mm"},{"code":"C5","result":"NotApplicable","note":"Đang theo dõi bảo dưỡng, chưa đến hạn đánh giá"}]""",
-                Status = ConstructionReviewStatus.PendingCmReview,
+                Status = QaQcDossierStatus.PendingSiteCheck,
                 SubmittedAt = now.AddHours(-6),
+                Reviews = { Step(QaQcReviewAction.Submitted, authorId, now.AddHours(-6)) },
                 Evidence =
                 {
                     new QaQcDossierEvidence { ProjectDocumentId = documents["concrete-test"], EvidenceType = QaQcEvidenceType.LaboratoryResult },
+                },
+            },
+            new QaQcDossier
+            {
+                Code = "QA-SAMPLE-006",
+                QaQcTemplate = concrete,
+                TemplateVersion = concrete.Version,
+                TemplateSnapshotJson = concrete.SchemaJson,
+                IfcReleaseId = ifcReleaseId,
+                WbsCode = "WBS-3.1-COL",
+                Title = "Nghiệm thu cốt thép móng — trục 3–4",
+                ChecklistResultsJson = """[{"code":"C3","result":"Pass","note":"Thép chủ D16, khoảng cách đai đúng bản vẽ"}]""",
+                Status = QaQcDossierStatus.PendingOwner,
+                SubmittedAt = now.AddDays(-6),
+                CmReviewedAt = now.AddDays(-4),
+                CmReviewedByUserId = reviewerId,
+                CmDecisionReason = "Đạt, mời chủ đầu tư.",
+                OwnerInvitedDate = now.AddDays(-2).Date,
+                Reviews =
+                {
+                    Step(QaQcReviewAction.Submitted, authorId, now.AddDays(-6)),
+                    Step(QaQcReviewAction.SiteChecked, siteId, now.AddDays(-5)),
+                    Step(QaQcReviewAction.CmApproved, reviewerId, now.AddDays(-4), comment: "Đạt, mời chủ đầu tư."),
+                    Step(QaQcReviewAction.OwnerInvited, siteId, now.AddDays(-2), now.AddDays(-2)),
+                },
+                Evidence =
+                {
+                    new QaQcDossierEvidence { ProjectDocumentId = documents["rebar-inspection"], EvidenceType = QaQcEvidenceType.AcceptanceRecord },
+                },
+            },
+            new QaQcDossier
+            {
+                Code = "QA-SAMPLE-007",
+                QaQcTemplate = concrete,
+                TemplateVersion = concrete.Version,
+                TemplateSnapshotJson = concrete.SchemaJson,
+                IfcReleaseId = ifcReleaseId,
+                WbsCode = "WBS-3.1-FORM",
+                Title = "Nghiệm thu cốp pha dầm sàn tầng 1",
+                ChecklistResultsJson = """[{"code":"C1","result":"Pass","note":"Sai số 3 mm sau khi chỉnh lại"}]""",
+                Status = QaQcDossierStatus.OwnerAccepted,
+                SubmittedAt = now.AddDays(-12),
+                CmReviewedAt = now.AddDays(-11),
+                CmReviewedByUserId = reviewerId,
+                CmDecisionReason = "Đạt sau khi chỉnh cốp pha.",
+                OwnerInvitedDate = now.AddDays(-9).Date,
+                Reviews =
+                {
+                    Step(QaQcReviewAction.Submitted, authorId, now.AddDays(-20)),
+                    Step(QaQcReviewAction.SiteChecked, siteId, now.AddDays(-19)),
+                    Step(QaQcReviewAction.CmApproved, reviewerId, now.AddDays(-18), comment: "Đạt, mời chủ đầu tư."),
+                    Step(QaQcReviewAction.OwnerInvited, siteId, now.AddDays(-17), now.AddDays(-17)),
+                    Step(QaQcReviewAction.OwnerRejected, siteId, now.AddDays(-15), now.AddDays(-15), "Cốp pha dầm trục B lệch 8 mm, chỉnh lại rồi mời lại."),
+                    Step(QaQcReviewAction.Submitted, authorId, now.AddDays(-12)),
+                    Step(QaQcReviewAction.SiteChecked, siteId, now.AddDays(-12).AddHours(6)),
+                    Step(QaQcReviewAction.CmApproved, reviewerId, now.AddDays(-11), comment: "Đạt sau khi chỉnh cốp pha."),
+                    Step(QaQcReviewAction.OwnerInvited, siteId, now.AddDays(-9), now.AddDays(-9)),
+                    Step(QaQcReviewAction.OwnerAccepted, siteId, now.AddDays(-7), now.AddDays(-7), "CĐT đã ký biên bản nghiệm thu.", documents["mep-duct-inspection"]),
+                },
+                Evidence =
+                {
+                    new QaQcDossierEvidence { ProjectDocumentId = documents["mep-duct-inspection"], EvidenceType = QaQcEvidenceType.AcceptanceRecord },
                 },
             },
         };
@@ -978,6 +1061,124 @@ public static class ConstructionSampleSeeder
         cancelled.CancelledByUserId = siteId;
 
         db.SiteSubmittals.AddRange(late, onTime, submitted, changes, distributed, issued, cancelled);
+    }
+
+    /// <summary>
+    /// Material sample slips: a steel sample that failed and is late on its second round, concrete passed with
+    /// comments, a duct sample waiting for the owner, a draft, a cancelled slip and a passed one with no BOQ line.
+    /// The rebar and duct lines also have resource and material requests, which show the sample warning.
+    /// </summary>
+    private static void SeedMaterialSamples(
+        AppDbContext db, int projectId, int siteId, int qaId,
+        IReadOnlyDictionary<string, ProjectBoqLine> boqLines, string? webRootPath, DateTime now)
+    {
+        if (db.MaterialSamples.Any(x => x.OperationalProjectId == projectId)) return;
+
+        var today = now.Date;
+        var folder = string.IsNullOrWhiteSpace(webRootPath)
+            ? null
+            : Path.Combine(Path.GetFullPath(webRootPath), "files", "business-documents", "material-samples");
+        if (folder is not null) Directory.CreateDirectory(folder);
+
+        (string Path, string Name, long Size) Stored(string name)
+        {
+            var bytes = SampleCrmDataSeeder.BuildPlaceholderPdf(name);
+            var file = $"sample-{name}.pdf";
+            if (folder is not null)
+            {
+                var full = System.IO.Path.Combine(folder, file);
+                if (!File.Exists(full)) File.WriteAllBytes(full, bytes);
+            }
+            return ($"/files/business-documents/material-samples/{file}", $"{name}.pdf", bytes.Length);
+        }
+
+        MaterialSample Slip(int number, string name, string spec, string brand, string origin, string supplier, string place,
+            MaterialSampleStatus status, params string[] items) => new()
+            {
+                OperationalProjectId = projectId,
+                Number = number,
+                Name = name,
+                Specification = spec,
+                Brand = brand,
+                Origin = origin,
+                Supplier = supplier,
+                UsageLocation = place,
+                Status = status,
+                CreatedByUserId = siteId,
+                BoqLines = items.Where(boqLines.ContainsKey).Select(x => new MaterialSampleBoqLine { ProjectBoqLineId = boqLines[x].Id }).ToList(),
+            };
+
+        MaterialSampleRound Round(MaterialSample slip, int round, int submittedDaysAgo, int needByDaysFromToday,
+            MaterialSampleRecipient recipient, string file, int files = 2)
+        {
+            var made = new MaterialSampleRound
+            {
+                Round = round,
+                SubmittedDate = today.AddDays(-submittedDaysAgo),
+                NeedByDate = today.AddDays(needByDaysFromToday),
+                Recipient = recipient,
+                Name = slip.Name,
+                Specification = slip.Specification,
+                Brand = slip.Brand,
+                Origin = slip.Origin,
+                Supplier = slip.Supplier,
+                UsageLocation = slip.UsageLocation,
+                BoqItemCodes = string.Join(", ", slip.BoqLines.Select(l => boqLines.Values.First(b => b.Id == l.ProjectBoqLineId).ItemCode)),
+                SubmittedByUserId = siteId,
+            };
+            for (var i = 1; i <= files; i++)
+            {
+                var stored = Stored($"{file}-{i}");
+                made.Files.Add(new MaterialSampleFile { FilePath = stored.Path, FileName = stored.Name, FileSize = stored.Size, ContentType = "application/pdf" });
+            }
+            slip.NeedByDate = made.NeedByDate;
+            slip.Rounds.Add(made);
+            return made;
+        }
+
+        void Answer(MaterialSampleRound round, MaterialSampleResult result, int daysAgo, string? comment, string file)
+        {
+            var stored = Stored(file);
+            round.Result = result;
+            round.ResultDate = today.AddDays(-daysAgo);
+            round.ResultComment = comment;
+            round.ConfirmationFilePath = stored.Path;
+            round.ConfirmationFileName = stored.Name;
+            round.ConfirmationFileSize = stored.Size;
+            round.ConfirmationContentType = "application/pdf";
+            round.ResultRecordedByUserId = qaId;
+            round.ResultRecordedAt = now.AddDays(-daysAgo);
+        }
+
+        var steel = Slip(1, "Thép cuộn D16", "CB400-V, TCVN 1651-2", "Hòa Phát", "Việt Nam", "Công ty Thép Miền Nam", "Cột và sàn tầng 3",
+            MaterialSampleStatus.Submitted, "CT-02");
+        var steelFirst = Round(steel, 1, 14, -7, MaterialSampleRecipient.Consultant, "thep-d16-r1");
+        Answer(steelFirst, MaterialSampleResult.Failed, 9, "Chứng chỉ xuất xưởng chưa khớp lô hàng. Bổ sung chứng chỉ thí nghiệm kéo.", "thep-d16-r1-xac-nhan");
+        Round(steel, 2, 6, -3, MaterialSampleRecipient.Consultant, "thep-d16-r2", 3);
+
+        var concrete = Slip(2, "Bê tông thương phẩm C30", "C30, độ sụt 12 ± 2 cm", "Holcim", "Việt Nam", "Trạm trộn Phú Mỹ", "Sàn tầng 2",
+            MaterialSampleStatus.PassedWithComments, "BT-01");
+        Answer(Round(concrete, 1, 20, -12, MaterialSampleRecipient.Owner, "be-tong-c30"), MaterialSampleResult.PassedWithComments, 15,
+            "Đồng ý cấp phối. Lấy mẫu nén tại hiện trường cho mọi đợt đổ.", "be-tong-c30-xac-nhan");
+
+        var duct = Slip(3, "Ống gió tôn tráng kẽm", "Tôn mạ kẽm Z120, dày 0,75 mm", "Bluescope", "Úc", "Công ty Cơ điện lạnh Sài Gòn", "Tầng 1",
+            MaterialSampleStatus.Submitted, "MEP-01");
+        Round(duct, 1, 3, 5, MaterialSampleRecipient.Owner, "ong-gio");
+
+        var formwork = Slip(4, "Cốp pha phủ phim", "Dày 18 mm, phủ phim hai mặt", "Việt Nam Plywood", "Việt Nam", "Công ty Vật liệu Xây dựng An Phú",
+            "Sàn tầng 2", MaterialSampleStatus.Draft, "CT-01");
+
+        var paint = Slip(5, "Sơn nước ngoại thất", "Chống thấm, màu kem 3 lớp", "Dulux", "Việt Nam", "Đại lý sơn Bình Tân", "Mặt đứng phía Đông",
+            MaterialSampleStatus.Cancelled);
+        paint.CancelReason = "Chủ đầu tư đổi sang sơn do họ cung cấp, không cần duyệt mẫu.";
+        paint.CancelledAt = now.AddDays(-5);
+        paint.CancelledByUserId = siteId;
+
+        var granite = Slip(6, "Đá granite sảnh", "Granite đen Huế, dày 20 mm, mài bóng", "Đá Huế", "Việt Nam", "Công ty Đá Huế Sài Gòn", "Sảnh chính",
+            MaterialSampleStatus.Passed);
+        Answer(Round(granite, 1, 25, -18, MaterialSampleRecipient.Owner, "da-granite"), MaterialSampleResult.Passed, 19, null, "da-granite-xac-nhan");
+
+        db.MaterialSamples.AddRange(steel, concrete, duct, formwork, paint, granite);
     }
 
     private static void SeedHseViolations(

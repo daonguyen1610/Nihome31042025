@@ -123,6 +123,8 @@ function ImageLightbox({
         </button>
 
         <img
+          loading="lazy"
+          decoding="async"
           src={resolveAssetUrl(img.url)}
           alt={img.displayName}
           className="max-h-[80vh] max-w-full object-contain rounded-lg"
@@ -202,6 +204,8 @@ function AssetPanel({ process }: { process: ProcessResponse }) {
                   title={img.displayName}
                 >
                   <img
+                    loading="lazy"
+                    decoding="async"
                     src={resolveAssetUrl(img.url)}
                     alt={img.displayName}
                     className="h-auto w-full object-contain transition-opacity group-hover:opacity-90"
@@ -232,6 +236,8 @@ function AssetPanel({ process }: { process: ProcessResponse }) {
                   title={img.displayName}
                 >
                   <img
+                    loading="lazy"
+                    decoding="async"
                     src={resolveAssetUrl(img.url)}
                     alt={img.displayName}
                     className="h-full w-full object-cover transition-opacity group-hover:opacity-90"
@@ -773,6 +779,8 @@ const ProcessList = ({ groupKey, titleKey }: Props) => {
                             className="relative group rounded-xl overflow-hidden border border-border bg-card"
                           >
                             <img
+                              loading="lazy"
+                              decoding="async"
                               src={resolveAssetUrl(img.url)}
                               alt={img.displayName}
                               className="w-full h-24 object-cover"

@@ -85,10 +85,12 @@ public sealed class ProcurementService(
             .OrderByDescending(item => item.Id).ToListAsync(ct);
         var ratings = await RatingQuery().Where(item => item.OperationalProjectId == projectId)
             .OrderByDescending(item => item.Id).ToListAsync(ct);
+        var materialRequests = requests.Select(item => MapRequest(item, requestQuantities)).ToList();
+        await AddSampleWarningsAsync(materialRequests, ct);
         return new ProcurementWorkspaceResponse
         {
             BoqRevisions = boq.Select(item => MapBoq(item, finalRevisionId)).ToList(),
-            MaterialRequests = requests.Select(item => MapRequest(item, requestQuantities)).ToList(),
+            MaterialRequests = materialRequests,
             ContractLines = contractLines.Select(MapContractLine).ToList(),
             Receipts = receipts.Select(MapReceipt).ToList(),
             Issues = issues.Select(MapIssue).ToList(),
@@ -157,12 +159,14 @@ public sealed class ProcurementService(
             .Take(parameters.PageSize)
             .ToListAsync(ct);
         var quantities = await GetMaterialRequestQuantitiesAsync(items, ct);
+        var mapped = items.Select(item => MapRequest(item, quantities)).ToList();
+        await AddSampleWarningsAsync(mapped, ct);
         return new MaterialRequestListResponse
         {
             Total = await query.CountAsync(ct),
             Page = parameters.Page,
             PageSize = parameters.PageSize,
-            Items = items.Select(item => MapRequest(item, quantities)).ToList(),
+            Items = mapped,
             CurrentApprovedBoq = await GetMaterialRequestBoqContextAsync(projectId, ct),
         };
     }
@@ -175,6 +179,7 @@ public sealed class ProcurementService(
         if (request is null) return null;
         var quantities = await GetMaterialRequestQuantitiesAsync([request], ct);
         var response = MapRequestDetail(request, quantities);
+        await AddSampleWarningsAsync([response], ct);
         var project = await db.OperationalProjects.AsNoTracking()
             .Where(item => item.Id == projectId)
             .Select(item => new
@@ -1771,11 +1776,8 @@ public sealed class ProcurementService(
             throw new ProcurementOperationException($"{field} phải có vai trò {roleCode}.");
     }
 
-    private async Task<int?> CurrentApprovedRevisionIdAsync(int projectId, CancellationToken ct) =>
-        await db.ProjectBoqRevisions.AsNoTracking().Where(item => item.OperationalProjectId == projectId &&
-                item.Status == ProjectBoqRevisionStatus.Approved)
-            .OrderByDescending(item => item.ApprovedAt).ThenByDescending(item => item.RevisionNumber)
-            .Select(item => (int?)item.Id).FirstOrDefaultAsync(ct);
+    private Task<int?> CurrentApprovedRevisionIdAsync(int projectId, CancellationToken ct) =>
+        BoqLineage.CurrentApprovedRevisionIdAsync(db, projectId, ct);
 
     private async Task<string> AllocateCodeAsync<TEntity>(int projectId, string prefix, CancellationToken ct) where TEntity : class
     {
@@ -1928,7 +1930,20 @@ public sealed class ProcurementService(
         var item = await RequestQuery().SingleOrDefaultAsync(item => item.Id == id && item.OperationalProjectId == projectId, ct);
         if (item is null) return null;
         var quantities = await GetMaterialRequestQuantitiesAsync([item], ct);
-        return MapRequest(item, quantities);
+        var mapped = MapRequest(item, quantities);
+        await AddSampleWarningsAsync([mapped], ct);
+        return mapped;
+    }
+
+    /// <summary>Marks the lines whose BOQ item has a material sample that is not approved yet (PH-06). A warning never blocks.</summary>
+    private async Task AddSampleWarningsAsync(IReadOnlyCollection<MaterialRequestResponse> requests, CancellationToken ct)
+    {
+        var warnings = await MaterialSampleWarnings.ForItemsAsync(
+            db, requests.SelectMany(request => request.Lines.Select(line => (request.OperationalProjectId, line.ItemCode))), ct);
+        foreach (var request in requests)
+            foreach (var line in request.Lines)
+                if (warnings.TryGetValue((request.OperationalProjectId, line.ItemCode), out var found))
+                    line.MaterialSampleWarnings = found;
     }
     private async Task<ContractLineResponse?> GetContractLineAsync(int projectId, int id, CancellationToken ct)
     {

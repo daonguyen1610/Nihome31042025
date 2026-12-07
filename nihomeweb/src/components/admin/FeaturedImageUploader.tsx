@@ -50,6 +50,8 @@ const FeaturedImageUploader = ({
       {hasImage ? (
         <div className="relative aspect-[16/10] overflow-hidden rounded-lg border bg-muted">
           <img
+            loading="lazy"
+            decoding="async"
             src={displayUrl}
             alt=""
             className="w-full h-full object-cover"

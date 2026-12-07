@@ -1364,6 +1364,8 @@ const AboutContent = () => {
           {organizationItems[field] && (
             <div className="rounded-2xl overflow-hidden border border-border bg-muted/30">
               <img
+                loading="lazy"
+                decoding="async"
                 src={organizationItems[field]}
                 alt={label}
                 className="w-full object-contain max-h-72"
@@ -1587,6 +1589,8 @@ const AboutContent = () => {
                     {item.imageUrl && (
                       <div className="mt-2 rounded-xl overflow-hidden border border-border bg-muted/30 max-h-40">
                         <img
+                          loading="lazy"
+                          decoding="async"
                           src={item.imageUrl}
                           alt={item.name}
                           className="w-full object-contain max-h-40"
@@ -1924,6 +1928,8 @@ const AboutContent = () => {
                   {form.imageUrl && (
                     <div className="rounded-2xl overflow-hidden border border-border bg-muted/30">
                       <img
+                        loading="lazy"
+                        decoding="async"
                         src={form.imageUrl}
                         alt={activeTab.label}
                         className="w-full h-56 object-cover"

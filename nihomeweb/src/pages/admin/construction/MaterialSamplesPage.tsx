@@ -1,0 +1,813 @@
+import { FormEvent, useCallback, useEffect, useState } from "react";
+import { useSearchParams } from "react-router-dom";
+import { FileText, Plus } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { PageEmpty, PageError, PageLoading } from "@/components/PageState";
+import { useToast } from "@/hooks/use-toast";
+import { extractDownloadError } from "@/lib/apiError";
+import { saveBlob } from "@/lib/boqWorkbook";
+import { useUiError } from "@/hooks/useUiError";
+import { usePermissions } from "@/hooks/usePermissions";
+import { ADMIN_PERMS } from "@/lib/adminPermissions";
+import { formatDate, todayIsoDate } from "@/lib/displaySettings";
+import { useI18n } from "@/lib/i18n";
+import { randomId } from "@/lib/randomId";
+import { rowAction } from "@/lib/utils";
+import {
+  materialSamplesApi,
+  type MaterialSample,
+  type MaterialSampleBoqLineOption,
+  type MaterialSampleRecipient,
+  type MaterialSampleResult,
+  type MaterialSampleRound,
+  type MaterialSampleStatus,
+} from "@/services/materialSamplesApi";
+import { ConstructionWorkspaceShell } from "./ConstructionWorkspaceShell";
+
+const selectClass =
+  "flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+
+const STATUS_TONE: Record<MaterialSampleStatus, string> = {
+  Draft: "border-border text-muted-foreground",
+  Submitted: "border-info/40 text-info-strong",
+  Passed: "border-success/40 text-success-strong",
+  PassedWithComments: "border-warning/40 text-warning-strong",
+  Failed: "border-danger/40 text-danger-strong",
+  Cancelled: "border-border text-muted-foreground",
+};
+
+const RESULTS: MaterialSampleResult[] = ["Passed", "PassedWithComments", "Failed"];
+const RECIPIENTS: MaterialSampleRecipient[] = ["Owner", "Consultant"];
+// These two mirror MaterialSampleService.MaxFilesPerRound and BusinessDocumentStorageService.MaxFileSize; the server enforces them.
+const MAX_FILES = 10;
+const MAX_FILE_BYTES = 20 * 1024 * 1024;
+/** The server requires all six details of the material, so the form names the first one left empty. */
+const REQUIRED_FIELDS: Array<[keyof Values, string]> = [
+  ["name", "materialSamples.field.name"],
+  ["specification", "materialSamples.field.specification"],
+  ["brand", "materialSamples.field.brand"],
+  ["origin", "materialSamples.field.origin"],
+  ["supplier", "materialSamples.field.supplier"],
+  ["usageLocation", "materialSamples.field.usageLocation"],
+];
+const FILE_ACCEPT = ".pdf,.doc,.docx,.xls,.xlsx,.png,.jpg,.jpeg";
+
+type Step = "create" | "edit" | "submit" | "result" | "cancel";
+
+interface Values {
+  name: string;
+  specification: string;
+  brand: string;
+  origin: string;
+  supplier: string;
+  usageLocation: string;
+  boqLineIds: number[];
+  submittedDate: string;
+  recipient: MaterialSampleRecipient;
+  needByDate: string;
+  files: File[];
+  result: MaterialSampleResult;
+  resultDate: string;
+  comment: string;
+  confirmation: File | null;
+  reason: string;
+}
+
+/** Trình duyệt mẫu vật tư (NICON PH-06): the slip a site sends to the owner or consultant for each material. */
+export function MaterialSamplesPage() {
+  const { t } = useI18n();
+  return (
+    <ConstructionWorkspaceShell
+      title={t("materialSamples.title")}
+      description={t("materialSamples.description")}
+      testId="material-samples-page"
+      touchFriendly
+    >
+      {({ projectId }) => <MaterialSamplesPanel key={projectId} projectId={projectId} />}
+    </ConstructionWorkspaceShell>
+  );
+}
+
+function MaterialSamplesPanel({ projectId }: { projectId: number }) {
+  const { t, lang } = useI18n();
+  const uiError = useUiError();
+  const { toast } = useToast();
+  const { has } = usePermissions();
+  const [params] = useSearchParams();
+  const [items, setItems] = useState<MaterialSample[]>([]);
+  const [options, setOptions] = useState<MaterialSampleBoqLineOption[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [selectedId, setSelectedId] = useState<number | null>(Number(params.get("id")) || null);
+  const [step, setStep] = useState<Step | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const canManage = has(ADMIN_PERMS.materialSamplesManage);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const list = await materialSamplesApi.list(projectId);
+      setItems(list.data);
+    } catch (cause) {
+      setError(uiError(cause));
+    } finally {
+      setLoading(false);
+    }
+  }, [projectId, uiError]);
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  // The BOQ lines a slip can link to are only needed by a person who can write slips.
+  useEffect(() => {
+    if (!canManage) return;
+    materialSamplesApi
+      .boqLines(projectId)
+      .then((response) => setOptions(response.data))
+      .catch(() => setOptions([]));
+  }, [projectId, canManage]);
+
+  async function run(action: () => Promise<{ data: MaterialSample }>, message: string) {
+    setBusy(true);
+    setActionError(null);
+    try {
+      const { data } = await action();
+      setItems((rows) =>
+        rows.some((x) => x.id === data.id)
+          ? rows.map((x) => (x.id === data.id ? data : x))
+          : [data, ...rows],
+      );
+      setSelectedId(data.id);
+      toast({ title: message });
+      return true;
+    } catch (cause) {
+      setActionError(uiError(cause));
+      // Another user changed the slip: load it again so the next try carries the current version.
+      if ((cause as { response?: { status?: number } }).response?.status === 409) void load();
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function download(
+    item: MaterialSample,
+    round: MaterialSampleRound,
+    fileId: number | null,
+    name: string,
+  ) {
+    setActionError(null);
+    try {
+      const response =
+        fileId === null
+          ? await materialSamplesApi.confirmation(projectId, item.id, round.id)
+          : await materialSamplesApi.file(projectId, item.id, round.id, fileId);
+      saveBlob(response.data, name);
+    } catch (cause) {
+      setActionError(await extractDownloadError(cause, t("common.error"), t));
+    }
+  }
+
+  if (loading) return <PageLoading />;
+  if (error) return <PageError message={error} onRetry={() => void load()} />;
+
+  const selected = items.find((x) => x.id === selectedId) ?? null;
+  const date = (value: string | null) =>
+    value ? formatDate(value, lang, { timeZone: "UTC" }) : "—";
+  const statusBadge = (item: MaterialSample) => (
+    <Badge variant="outline" className={STATUS_TONE[item.status]}>
+      {t(`materialSamples.status.${item.status}`)}
+    </Badge>
+  );
+
+  return (
+    <div className="space-y-4" data-testid="material-samples">
+      {canManage ? (
+        <div className="flex justify-end">
+          <Button onClick={() => setStep("create")} disabled={busy}>
+            <Plus className="mr-2 h-4 w-4" />
+            {t("materialSamples.new")}
+          </Button>
+        </div>
+      ) : null}
+      {actionError ? (
+        <p role="alert" className="text-sm text-danger-strong">
+          {actionError}
+        </p>
+      ) : null}
+      {items.length === 0 ? (
+        <PageEmpty
+          message={t(canManage ? "materialSamples.emptyManage" : "materialSamples.empty")}
+        />
+      ) : (
+        <div className="overflow-x-auto rounded-lg border">
+          <table className="w-full text-sm">
+            <thead className="bg-muted/40 text-left text-xs text-muted-foreground">
+              <tr>
+                <th className="p-3">{t("materialSamples.col.number")}</th>
+                <th className="p-3">{t("materialSamples.col.material")}</th>
+                <th className="hidden p-3 sm:table-cell">{t("materialSamples.col.brand")}</th>
+                <th className="hidden p-3 sm:table-cell">{t("materialSamples.col.needBy")}</th>
+                <th className="p-3">{t("materialSamples.col.status")}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {items.map((item) => (
+                <tr
+                  key={item.id}
+                  className={`cursor-pointer border-t hover:bg-muted/30 ${item.id === selectedId ? "bg-muted/40" : ""}`}
+                  {...rowAction(() => setSelectedId(item.id))}
+                >
+                  <td className="whitespace-nowrap p-3 font-medium">{item.code}</td>
+                  <td className="p-3 sm:min-w-[14rem]">
+                    <span className="block">{item.name}</span>
+                    <span className="block text-xs text-muted-foreground">
+                      {item.specification}
+                    </span>
+                    <span className="block text-xs text-muted-foreground sm:hidden">
+                      {[item.brand, item.origin].filter(Boolean).join(" · ")}
+                    </span>
+                  </td>
+                  <td className="hidden p-3 sm:table-cell">
+                    {[item.brand, item.origin].filter(Boolean).join(" · ")}
+                  </td>
+                  <td className="hidden whitespace-nowrap p-3 sm:table-cell">
+                    {date(item.needByDate)}
+                  </td>
+                  <td className="p-3">
+                    {statusBadge(item)}
+                    {item.lateDays > 0 ? (
+                      <span className="mt-1 block text-xs font-semibold text-danger-strong">
+                        {t("materialSamples.late", { days: item.lateDays })}
+                      </span>
+                    ) : null}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {selected ? (
+        <section className="space-y-3 rounded-lg border p-4" aria-live="polite">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="space-y-1">
+              <h2 className="font-semibold">
+                {selected.code}. {selected.name}
+              </h2>
+              <p className="text-sm text-muted-foreground">
+                {[selected.specification, selected.supplier, selected.usageLocation]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </p>
+              <p className="text-sm text-muted-foreground">
+                {selected.boqLines.length > 0
+                  ? t("materialSamples.round.boq", {
+                      codes: selected.boqLines.map((x) => x.itemCode).join(", "),
+                    })
+                  : t("materialSamples.boqLinesNone")}
+              </p>
+            </div>
+            {statusBadge(selected)}
+          </div>
+          {selected.status === "Cancelled" ? (
+            <p className="text-sm text-muted-foreground">
+              {t("materialSamples.cancelledNotice", { reason: selected.cancelReason ?? "" })}
+            </p>
+          ) : null}
+          <Rounds
+            item={selected}
+            onDownload={(round, fileId, name) => void download(selected, round, fileId, name)}
+          />
+          {canManage ? <Actions item={selected} busy={busy} onStep={setStep} /> : null}
+        </section>
+      ) : null}
+
+      {step ? (
+        <StepDialog
+          key={`${step}-${selected?.id ?? "new"}`}
+          step={step}
+          item={step === "create" ? null : selected}
+          options={options}
+          busy={busy}
+          error={actionError}
+          onClose={() => {
+            setStep(null);
+            setActionError(null);
+          }}
+          onSave={async (values, key) => {
+            const row = selected;
+            const version = row?.rowVersion ?? "";
+            const details = {
+              name: values.name.trim(),
+              specification: values.specification.trim(),
+              brand: values.brand.trim(),
+              origin: values.origin.trim(),
+              supplier: values.supplier.trim(),
+              usageLocation: values.usageLocation.trim(),
+              boqLineIds: values.boqLineIds,
+            };
+            const calls: Record<Step, [() => Promise<{ data: MaterialSample }>, string]> = {
+              create: [
+                () => materialSamplesApi.create(projectId, details, key),
+                "materialSamples.saved",
+              ],
+              edit: [
+                () => materialSamplesApi.update(projectId, row!.id, details, version, key),
+                "materialSamples.saved",
+              ],
+              submit: [
+                () =>
+                  materialSamplesApi.submit(
+                    projectId,
+                    row!.id,
+                    {
+                      submittedDate: values.submittedDate,
+                      recipient: values.recipient,
+                      needByDate: values.needByDate,
+                    },
+                    values.files,
+                    version,
+                    key,
+                  ),
+                "materialSamples.submitted",
+              ],
+              result: [
+                () =>
+                  materialSamplesApi.recordResult(
+                    projectId,
+                    row!.id,
+                    {
+                      result: values.result,
+                      resultDate: values.resultDate,
+                      comment: values.comment.trim(),
+                    },
+                    values.confirmation!,
+                    version,
+                    key,
+                  ),
+                "materialSamples.resultRecorded",
+              ],
+              cancel: [
+                () =>
+                  materialSamplesApi.cancel(projectId, row!.id, values.reason.trim(), version, key),
+                "materialSamples.cancelled",
+              ],
+            };
+            const [action, message] = calls[step];
+            if (await run(action, t(message))) setStep(null);
+          }}
+        />
+      ) : null}
+    </div>
+  );
+}
+
+function Rounds({
+  item,
+  onDownload,
+}: {
+  item: MaterialSample;
+  onDownload: (round: MaterialSampleRound, fileId: number | null, name: string) => void;
+}) {
+  const { t, lang } = useI18n();
+  const date = (value: string) => formatDate(value, lang, { timeZone: "UTC" });
+  if (item.rounds.length === 0)
+    return <p className="text-sm text-muted-foreground">{t("materialSamples.noRounds")}</p>;
+  return (
+    <ol className="space-y-3" aria-label={t("materialSamples.rounds")}>
+      {item.rounds.map((round) => (
+        <li key={round.id} className="space-y-1 rounded-md border p-3 text-sm">
+          <p className="font-medium">
+            {t("materialSamples.round.title", {
+              round: round.round,
+              recipient: t(`materialSamples.recipient.${round.recipient}`),
+              date: date(round.submittedDate),
+              needBy: date(round.needByDate),
+            })}
+          </p>
+          <p className="text-muted-foreground">
+            {t("materialSamples.round.material", {
+              brand: round.brand,
+              origin: round.origin,
+              supplier: round.supplier,
+              place: round.usageLocation,
+            })}
+          </p>
+          <div className="flex flex-wrap gap-2">
+            {round.files.map((file) => (
+              <Button
+                key={file.id}
+                variant="outline"
+                className="h-auto max-w-full whitespace-normal break-all text-left"
+                size="sm"
+                onClick={() => onDownload(round, file.id, file.fileName)}
+              >
+                <FileText className="mr-2 h-4 w-4" />
+                {file.fileName}
+              </Button>
+            ))}
+          </div>
+          {round.result ? (
+            <>
+              <p
+                className={`whitespace-pre-wrap font-medium ${round.result === "Failed" ? "text-danger-strong" : ""}`}
+              >
+                {t("materialSamples.round.result", {
+                  result: t(`materialSamples.result.${round.result}`),
+                  date: round.resultDate ? date(round.resultDate) : "",
+                  comment: round.resultComment ?? "",
+                })}
+              </p>
+              {round.confirmation ? (
+                <Button
+                  variant="outline"
+                  className="h-auto max-w-full whitespace-normal break-all text-left"
+                  size="sm"
+                  onClick={() => onDownload(round, null, round.confirmation!.fileName)}
+                >
+                  <FileText className="mr-2 h-4 w-4" />
+                  {t("materialSamples.round.confirmation", { name: round.confirmation.fileName })}
+                </Button>
+              ) : null}
+            </>
+          ) : (
+            <p className="text-muted-foreground">{t("materialSamples.round.waiting")}</p>
+          )}
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+function Actions({
+  item,
+  busy,
+  onStep,
+}: {
+  item: MaterialSample;
+  busy: boolean;
+  onStep: (step: Step) => void;
+}) {
+  const { t } = useI18n();
+  const button = (step: Step, label: string, primary = false) => (
+    <Button
+      key={step}
+      variant={primary ? "default" : "outline"}
+      disabled={busy}
+      onClick={() => onStep(step)}
+    >
+      {t(label)}
+    </Button>
+  );
+  const next: Partial<Record<MaterialSampleStatus, JSX.Element[]>> = {
+    Draft: [
+      button("submit", "materialSamples.action.submit", true),
+      button("edit", "materialSamples.action.edit"),
+      button("cancel", "materialSamples.action.cancel"),
+    ],
+    Submitted: [button("result", "materialSamples.action.result", true)],
+    Failed: [
+      button("submit", "materialSamples.action.resubmit", true),
+      button("edit", "materialSamples.action.edit"),
+    ],
+  };
+  return <div className="flex flex-wrap gap-2">{next[item.status]}</div>;
+}
+
+function StepDialog({
+  step,
+  item,
+  options,
+  busy,
+  error,
+  onClose,
+  onSave,
+}: {
+  step: Step;
+  item: MaterialSample | null;
+  options: MaterialSampleBoqLineOption[];
+  busy: boolean;
+  error: string | null;
+  onClose: () => void;
+  onSave: (values: Values, idempotencyKey: string) => void;
+}) {
+  const { t } = useI18n();
+  const today = todayIsoDate();
+  const lastRound = item?.rounds[item.rounds.length - 1] ?? null;
+  // One key per dialog: a retry of the same submit or result is recognised and recorded once.
+  const [idempotencyKey] = useState(randomId);
+  const [v, setV] = useState<Values>({
+    name: item?.name ?? "",
+    specification: item?.specification ?? "",
+    brand: item?.brand ?? "",
+    origin: item?.origin ?? "",
+    supplier: item?.supplier ?? "",
+    usageLocation: item?.usageLocation ?? "",
+    boqLineIds: item?.boqLines.map((x) => x.projectBoqLineId) ?? [],
+    submittedDate: today,
+    recipient: lastRound?.recipient ?? "Owner",
+    needByDate: item?.needByDate ?? "",
+    files: [],
+    result: "Passed",
+    resultDate: today,
+    comment: "",
+    confirmation: null,
+    reason: "",
+  });
+  const [localError, setLocalError] = useState<string | null>(null);
+  const set = (patch: Partial<Values>) => setV((x) => ({ ...x, ...patch }));
+
+  // Lines already linked stay listed even after a newer BOQ replaced them, so editing never drops them silently.
+  const lineOptions = [
+    ...options,
+    ...(item?.boqLines
+      .filter((x) => !options.some((o) => o.id === x.projectBoqLineId))
+      .map((x) => ({
+        id: x.projectBoqLineId,
+        itemCode: x.itemCode,
+        description: x.description,
+        unit: x.unit,
+      })) ?? []),
+  ];
+
+  const missing = (): string | null => {
+    const empty = (text: string) => !text.trim();
+    if (step === "create" || step === "edit") {
+      const gap = REQUIRED_FIELDS.find(([key]) => empty(v[key] as string));
+      return gap ? t("materialSamples.validation.requiredField", { field: t(gap[1]) }) : null;
+    }
+    if (step === "submit") {
+      if (!v.submittedDate || !v.needByDate) return t("materialSamples.validation.required");
+      if (v.needByDate < v.submittedDate) return t("materialSamples.validation.needBy");
+      if (v.files.length < 1 || v.files.length > MAX_FILES)
+        return t("materialSamples.validation.files");
+      if (v.files.some((file) => file.size > MAX_FILE_BYTES))
+        return t("materialSamples.validation.fileSize");
+      return null;
+    }
+    if (step === "result") {
+      if (!v.resultDate || !v.confirmation) return t("materialSamples.validation.required");
+      if (v.confirmation.size > MAX_FILE_BYTES) return t("materialSamples.validation.fileSize");
+      if (v.result !== "Passed" && empty(v.comment)) return t("materialSamples.validation.comment");
+      return null;
+    }
+    return empty(v.reason) ? t("materialSamples.validation.required") : null;
+  };
+
+  function submit(event: FormEvent) {
+    event.preventDefault();
+    const problem = missing();
+    setLocalError(problem);
+    if (!problem) onSave(v, idempotencyKey);
+  }
+
+  const field = (id: string, label: string, control: JSX.Element) => (
+    <div className="space-y-1.5">
+      <Label htmlFor={id}>{label}</Label>
+      {control}
+    </div>
+  );
+  const textInput = (id: string, label: string, key: keyof Values, maxLength: number) =>
+    field(
+      id,
+      label,
+      <Input
+        id={id}
+        value={v[key] as string}
+        maxLength={maxLength}
+        onChange={(e) => set({ [key]: e.target.value })}
+      />,
+    );
+  const dateInput = (
+    id: string,
+    label: string,
+    key: keyof Values,
+    limits: { min?: string; max?: string } = {},
+  ) =>
+    field(
+      id,
+      label,
+      <Input
+        id={id}
+        type="date"
+        {...limits}
+        value={v[key] as string}
+        onChange={(e) => set({ [key]: e.target.value })}
+      />,
+    );
+
+  return (
+    <Dialog open onOpenChange={(open) => !open && onClose()}>
+      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
+        <DialogHeader>
+          <DialogTitle>{t(`materialSamples.dialog.${step}`)}</DialogTitle>
+        </DialogHeader>
+        <form onSubmit={submit} className="space-y-3">
+          {localError || error ? (
+            <p role="alert" className="text-sm text-danger-strong">
+              {localError ?? error}
+            </p>
+          ) : null}
+          {step === "create" || step === "edit" ? (
+            <>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div className="sm:col-span-2">
+                  {textInput("ms-name", t("materialSamples.field.name"), "name", 200)}
+                </div>
+                <div className="sm:col-span-2">
+                  {field(
+                    "ms-spec",
+                    t("materialSamples.field.specification"),
+                    <Textarea
+                      id="ms-spec"
+                      aria-label={t("materialSamples.field.specification")}
+                      value={v.specification}
+                      maxLength={1000}
+                      onChange={(e) => set({ specification: e.target.value })}
+                    />,
+                  )}
+                </div>
+                {textInput("ms-brand", t("materialSamples.field.brand"), "brand", 200)}
+                {textInput("ms-origin", t("materialSamples.field.origin"), "origin", 200)}
+                {textInput("ms-supplier", t("materialSamples.field.supplier"), "supplier", 200)}
+                {textInput(
+                  "ms-place",
+                  t("materialSamples.field.usageLocation"),
+                  "usageLocation",
+                  300,
+                )}
+              </div>
+              <fieldset className="space-y-2">
+                <legend className="text-sm font-medium">
+                  {t("materialSamples.boqLinesLabel")}
+                </legend>
+                <p className="text-xs text-muted-foreground">{t("materialSamples.boqLinesHint")}</p>
+                {lineOptions.length === 0 ? (
+                  <p className="text-sm text-muted-foreground">
+                    {t("materialSamples.boqLinesEmpty")}
+                  </p>
+                ) : (
+                  <div className="max-h-48 space-y-1 overflow-y-auto rounded-md border p-2">
+                    {lineOptions.map((line) => (
+                      <label key={line.id} className="flex items-start gap-2 text-sm">
+                        <input
+                          type="checkbox"
+                          className="mt-1"
+                          checked={v.boqLineIds.includes(line.id)}
+                          onChange={(e) =>
+                            set({
+                              boqLineIds: e.target.checked
+                                ? [...v.boqLineIds, line.id]
+                                : v.boqLineIds.filter((id) => id !== line.id),
+                            })
+                          }
+                        />
+                        <span>
+                          <span className="font-medium">{line.itemCode}</span> · {line.description}
+                          {line.unit ? ` (${line.unit})` : ""}
+                        </span>
+                      </label>
+                    ))}
+                  </div>
+                )}
+              </fieldset>
+            </>
+          ) : null}
+          {step === "submit" ? (
+            <div className="grid gap-3 sm:grid-cols-2">
+              {dateInput(
+                "ms-submitted",
+                t("materialSamples.field.submittedDate"),
+                "submittedDate",
+                {
+                  max: today,
+                },
+              )}
+              {field(
+                "ms-recipient",
+                t("materialSamples.field.recipient"),
+                <select
+                  id="ms-recipient"
+                  aria-label={t("materialSamples.field.recipient")}
+                  className={selectClass}
+                  value={v.recipient}
+                  onChange={(e) => set({ recipient: e.target.value as MaterialSampleRecipient })}
+                >
+                  {RECIPIENTS.map((r) => (
+                    <option key={r} value={r}>
+                      {t(`materialSamples.recipient.${r}`)}
+                    </option>
+                  ))}
+                </select>,
+              )}
+              {dateInput("ms-needby", t("materialSamples.field.needBy"), "needByDate", {
+                min: v.submittedDate,
+              })}
+              <div className="sm:col-span-2">
+                {field(
+                  "ms-files",
+                  t("materialSamples.field.files"),
+                  <Input
+                    id="ms-files"
+                    aria-label={t("materialSamples.field.files")}
+                    type="file"
+                    multiple
+                    accept={FILE_ACCEPT}
+                    onChange={(e) => set({ files: Array.from(e.target.files ?? []) })}
+                  />,
+                )}
+              </div>
+            </div>
+          ) : null}
+          {step === "result" ? (
+            <div className="grid gap-3 sm:grid-cols-2">
+              {field(
+                "ms-result",
+                t("materialSamples.field.result"),
+                <select
+                  id="ms-result"
+                  aria-label={t("materialSamples.field.result")}
+                  className={selectClass}
+                  value={v.result}
+                  onChange={(e) => set({ result: e.target.value as MaterialSampleResult })}
+                >
+                  {RESULTS.map((r) => (
+                    <option key={r} value={r}>
+                      {t(`materialSamples.result.${r}`)}
+                    </option>
+                  ))}
+                </select>,
+              )}
+              {dateInput("ms-result-date", t("materialSamples.field.resultDate"), "resultDate", {
+                min: lastRound?.submittedDate,
+                max: today,
+              })}
+              <div className="sm:col-span-2">
+                {field(
+                  "ms-comment",
+                  t("materialSamples.field.comment"),
+                  <Textarea
+                    id="ms-comment"
+                    aria-label={t("materialSamples.field.comment")}
+                    value={v.comment}
+                    maxLength={2000}
+                    onChange={(e) => set({ comment: e.target.value })}
+                  />,
+                )}
+              </div>
+              <div className="sm:col-span-2">
+                {field(
+                  "ms-confirmation",
+                  t("materialSamples.field.confirmation"),
+                  <Input
+                    id="ms-confirmation"
+                    aria-label={t("materialSamples.field.confirmation")}
+                    type="file"
+                    accept={FILE_ACCEPT}
+                    onChange={(e) => set({ confirmation: e.target.files?.[0] ?? null })}
+                  />,
+                )}
+              </div>
+            </div>
+          ) : null}
+          {step === "cancel"
+            ? field(
+                "ms-reason",
+                t("materialSamples.field.cancelReason"),
+                <Textarea
+                  id="ms-reason"
+                  aria-label={t("materialSamples.field.cancelReason")}
+                  value={v.reason}
+                  maxLength={500}
+                  onChange={(e) => set({ reason: e.target.value })}
+                />,
+              )
+            : null}
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={onClose}>
+              {t("common.cancel")}
+            </Button>
+            <Button type="submit" disabled={busy}>
+              {t(`materialSamples.confirm.${step}`)}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}

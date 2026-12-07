@@ -338,6 +338,8 @@ function IntroBlocksEditor({
               <div className="space-y-2">
                 <div className="relative w-full max-h-48 overflow-hidden rounded-xl border border-border bg-muted">
                   <img
+                    loading="lazy"
+                    decoding="async"
                     src={block.imageUrl}
                     alt=""
                     className="w-full object-cover max-h-48"
