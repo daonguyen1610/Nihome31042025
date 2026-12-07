@@ -21,7 +21,7 @@ export function AttentionPanel() {
     queryFn: async () => (await myWorkApi.get()).data,
   });
   const open = (query.data?.items ?? []).filter((item) => item.isOpen);
-  const urgent = [...open].sort((a, b) => urgency(b) - urgency(a));
+  const urgent = open.toSorted((a, b) => urgency(b) - urgency(a));
   const counts = [
     {
       label: t("dash.attention.overdue"),

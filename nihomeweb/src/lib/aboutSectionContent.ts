@@ -157,7 +157,7 @@ export function resolveAboutIconKey(
 }
 
 export function sortItemsBySortOrder<T extends { sortOrder?: number }>(items: T[]): T[] {
-  return [...items].sort((left, right) => {
+  return items.toSorted((left, right) => {
     const leftOrder = Number.isFinite(left.sortOrder)
       ? (left.sortOrder ?? 0)
       : Number.MAX_SAFE_INTEGER;

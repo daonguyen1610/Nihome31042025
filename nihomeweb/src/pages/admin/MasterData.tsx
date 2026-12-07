@@ -116,7 +116,7 @@ const MasterData = () => {
     setCategoriesError(null);
     try {
       const { data } = await adminApi.listMasterDataCategories();
-      const sorted = [...data].sort((a, b) => a.category.localeCompare(b.category));
+      const sorted = data.toSorted((a, b) => a.category.localeCompare(b.category));
       setCategories(sorted);
       // If no category selected yet, prefer the ?category= param or the first one.
       const wanted = searchParams.get("category");
@@ -139,7 +139,7 @@ const MasterData = () => {
       try {
         // include inactive so admins can see and re-enable them
         const { data } = await adminApi.listMasterDataByCategory(category, true);
-        const sorted = [...data].sort((a, b) => {
+        const sorted = data.toSorted((a, b) => {
           if (a.sortOrder !== b.sortOrder) return a.sortOrder - b.sortOrder;
           return a.code.localeCompare(b.code);
         });

@@ -112,7 +112,7 @@ const LogosManager = ({ kind, titleKey }: { kind: Kind; titleKey: string }) => {
 
   const items = useMemo(() => {
     const source = logos?.[kind] ?? [];
-    const sorted = [...source].sort(
+    const sorted = source.toSorted(
       (a, b) => (a.sortOrder ?? Number.MAX_SAFE_INTEGER) - (b.sortOrder ?? Number.MAX_SAFE_INTEGER),
     );
     if (!q.trim()) return sorted;

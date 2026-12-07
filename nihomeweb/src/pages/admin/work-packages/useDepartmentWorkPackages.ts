@@ -258,6 +258,8 @@ export function useDepartmentWorkPackages() {
     | null
   >(null);
   const [approvalBusy, setApprovalBusy] = useState(false);
+  // The rejection waiting for its reason; a dialog asks for the reason and then runs it.
+  const [rejection, setRejection] = useState<((reason: string) => Promise<void>) | null>(null);
   // NICON users who may approve, and the one the sender picked.
   const [approvers, setApprovers] = useState<WorkPackageApproverOption[]>([]);
   // Suggestions for the CC line; typing any address still works without them.
@@ -1554,47 +1556,51 @@ export function useDepartmentWorkPackages() {
   };
   const decidePriceOffer = async (offerId: number, approved: boolean, rowVersion: string) => {
     if (!detail) return;
-    const reason = approved ? null : window.prompt(t("workPackages.decision.reason"));
-    if (!approved && !reason?.trim()) return;
-    try {
-      await adminApi.decideInputPriceOffer(
-        detail.id,
-        offerId,
-        approved,
-        reason,
-        rowVersion,
-        newIdempotencyKey(),
-      );
-      await load();
-    } catch (cause) {
-      toast({
-        variant: "destructive",
-        title: uiError(cause, t("workPackages.error.save")),
-      });
-    }
+    const send = async (reason: string | null) => {
+      try {
+        await adminApi.decideInputPriceOffer(
+          detail.id,
+          offerId,
+          approved,
+          reason,
+          rowVersion,
+          newIdempotencyKey(),
+        );
+        await load();
+      } catch (cause) {
+        toast({
+          variant: "destructive",
+          title: uiError(cause, t("workPackages.error.save")),
+        });
+      }
+    };
+    if (approved) await send(null);
+    else setRejection(() => send);
   };
   const submitBoq = (boqId: number, rowVersion: string) =>
     previewApproval(rowVersion, undefined, boqId);
   const decideBoq = async (boqId: number, approved: boolean, rowVersion: string) => {
     if (!detail) return;
-    const reason = approved ? null : window.prompt(t("workPackages.decision.reason"));
-    if (!approved && !reason?.trim()) return;
-    try {
-      await adminApi.decideWorkPackageBoq(
-        detail.id,
-        boqId,
-        approved,
-        reason,
-        rowVersion,
-        newIdempotencyKey(),
-      );
-      await load();
-    } catch (cause) {
-      toast({
-        variant: "destructive",
-        title: uiError(cause, t("workPackages.error.save")),
-      });
-    }
+    const send = async (reason: string | null) => {
+      try {
+        await adminApi.decideWorkPackageBoq(
+          detail.id,
+          boqId,
+          approved,
+          reason,
+          rowVersion,
+          newIdempotencyKey(),
+        );
+        await load();
+      } catch (cause) {
+        toast({
+          variant: "destructive",
+          title: uiError(cause, t("workPackages.error.save")),
+        });
+      }
+    };
+    if (approved) await send(null);
+    else setRejection(() => send);
   };
   const saveFinanceReview = async () => {
     if (!detail) return;
@@ -1613,23 +1619,32 @@ export function useDepartmentWorkPackages() {
   };
   const decideFinanceReview = async (approved: boolean) => {
     if (!detail?.financeReview) return;
-    const reason = approved ? null : window.prompt(t("workPackages.decision.reason"));
-    if (!approved && !reason?.trim()) return;
-    try {
-      await adminApi.decideFinanceReview(
-        detail.id,
-        approved,
-        reason,
-        detail.financeReview.rowVersion,
-        newIdempotencyKey(),
-      );
-      await load();
-    } catch (cause) {
-      toast({
-        variant: "destructive",
-        title: uiError(cause, t("workPackages.error.save")),
-      });
-    }
+    const { rowVersion } = detail.financeReview;
+    const send = async (reason: string | null) => {
+      try {
+        await adminApi.decideFinanceReview(
+          detail.id,
+          approved,
+          reason,
+          rowVersion,
+          newIdempotencyKey(),
+        );
+        await load();
+      } catch (cause) {
+        toast({
+          variant: "destructive",
+          title: uiError(cause, t("workPackages.error.save")),
+        });
+      }
+    };
+    if (approved) await send(null);
+    else setRejection(() => send);
+  };
+  const cancelRejection = () => setRejection(null);
+  const confirmRejection = async (reason: string) => {
+    const run = rejection;
+    setRejection(null);
+    await run?.(reason);
   };
   return {
     LIST_PAGE_SIZE,
@@ -1789,6 +1804,9 @@ export function useDepartmentWorkPackages() {
     saveFinanceReview,
     submitFinanceReview,
     decideFinanceReview,
+    rejection,
+    cancelRejection,
+    confirmRejection,
     dateValue,
     suggestTaskWbsCode,
     apiDate,

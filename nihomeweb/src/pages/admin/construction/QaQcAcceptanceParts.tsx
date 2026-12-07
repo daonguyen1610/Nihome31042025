@@ -57,7 +57,7 @@ export function QaQcOwnerActions({
     );
   if (row.status !== "InternallyAccepted" && row.status !== "PendingOwner") return null;
 
-  const passedOn = [...row.reviews].reverse().find((item) => item.action === "CmApproved");
+  const passedOn = row.reviews.findLast((item) => item.action === "CmApproved");
   const minInvite = passedOn ? isoDay(toDateTimeLocalValue(passedOn.at)) : undefined;
   const invited = row.ownerInvitedDate ? isoDay(row.ownerInvitedDate) : undefined;
   const closed = () => setDialog(null);

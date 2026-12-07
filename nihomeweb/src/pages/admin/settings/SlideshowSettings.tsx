@@ -92,7 +92,7 @@ const SlideshowSettings = () => {
     setError(null);
     try {
       const res = await adminApi.getSlideshow("vi", false);
-      const sorted = [...res.data].sort((a, b) => a.sortOrder - b.sortOrder);
+      const sorted = res.data.toSorted((a, b) => a.sortOrder - b.sortOrder);
       setSlides(sorted);
     } catch (error) {
       setError(getErrorMessage(error, t("set.slideshow.loadError")));
