@@ -289,7 +289,8 @@ public sealed class MaterialSamplesControllerTests(NihomeWebApplicationFactory f
     private async Task<int> ResourceWarningsAsync(string url)
     {
         var json = await ReadJsonAsync(await Client.GetAsync(url));
-        return json.GetProperty("items").EnumerateArray().Sum(x =>
+        // The list is a plain array.
+        return json.EnumerateArray().Sum(x =>
             x.TryGetProperty("materialSampleWarnings", out var list) && list.ValueKind == JsonValueKind.Array ? list.GetArrayLength() : 0);
     }
 

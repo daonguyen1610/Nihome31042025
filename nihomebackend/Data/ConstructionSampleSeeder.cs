@@ -1012,19 +1012,19 @@ public static class ConstructionSampleSeeder
 
         MaterialSample Slip(int number, string name, string spec, string brand, string origin, string supplier, string place,
             MaterialSampleStatus status, params string[] items) => new()
-        {
-            OperationalProjectId = projectId,
-            Number = number,
-            Name = name,
-            Specification = spec,
-            Brand = brand,
-            Origin = origin,
-            Supplier = supplier,
-            UsageLocation = place,
-            Status = status,
-            CreatedByUserId = siteId,
-            BoqLines = items.Where(boqLines.ContainsKey).Select(x => new MaterialSampleBoqLine { ProjectBoqLineId = boqLines[x].Id }).ToList(),
-        };
+            {
+                OperationalProjectId = projectId,
+                Number = number,
+                Name = name,
+                Specification = spec,
+                Brand = brand,
+                Origin = origin,
+                Supplier = supplier,
+                UsageLocation = place,
+                Status = status,
+                CreatedByUserId = siteId,
+                BoqLines = items.Where(boqLines.ContainsKey).Select(x => new MaterialSampleBoqLine { ProjectBoqLineId = boqLines[x].Id }).ToList(),
+            };
 
         MaterialSampleRound Round(MaterialSample slip, int round, int submittedDaysAgo, int needByDaysFromToday,
             MaterialSampleRecipient recipient, string file, int files = 2)
