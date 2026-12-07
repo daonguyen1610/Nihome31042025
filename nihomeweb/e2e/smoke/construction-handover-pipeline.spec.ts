@@ -3,11 +3,14 @@ import { type Page } from "@playwright/test";
 import { test, expect, TEST_USERS } from "../fixtures/auth";
 import { createOwnCustomer } from "../fixtures/designProjects";
 import { personOption } from "../fixtures/people";
+import { addProjectMember, endAddedProjectMembers } from "../fixtures/seededUsers";
 import { attachSiteHandover } from "../fixtures/siteHandover";
 
 // APIs provision customer, project and team foundations, and the site commander's diary.
 // The PM's and Design's construction records, evidence uploads, approvals and handover
 // transitions use the browser.
+test.afterEach(endAddedProjectMembers);
+
 test("PM and Design deliver completed site works and a verified dossier to the client", async ({
   page,
   api,
@@ -49,6 +52,15 @@ test("PM and Design deliver completed site works and a verified dossier to the c
   const projectId = (await project.json()).id as number;
   // The diary opens once BB-04 is attached to the start conditions.
   await attachSiteHandover(api, headers, (await operational.json()).id as number);
+  // Site diaries are visible to the Project team only, so the commander joins it (fixture only).
+  await addProjectMember(
+    api,
+    headers,
+    (await operational.json()).id as number,
+    TEST_USERS.siteCommander,
+    "SiteEngineer",
+    "Chỉ huy trưởng",
+  );
   const categoryResponse = await api.get("/api/asbuilt-categories", { headers });
   expect(categoryResponse.ok()).toBeTruthy();
   const categories = (
