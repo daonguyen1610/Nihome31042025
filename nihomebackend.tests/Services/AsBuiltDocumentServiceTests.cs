@@ -121,6 +121,29 @@ public class AsBuiltDocumentServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task CreateAsync_writes_the_project_key_and_refuses_a_dossier_without_a_project()
+    {
+        var created = await _sut.CreateAsync(Req("Bản vẽ hoàn công kết cấu"), _userId);
+        var project = _db.DesignProjects.Single(dp => dp.Id == _projectId);
+        Assert.Equal(project.OperationalProjectId, _db.AsBuiltDocuments.Single(d => d.Id == created.Id).OperationalProjectId);
+
+        var orphan = new DesignProject
+        {
+            ProjectCode = "DP-2026-AB-NOOP",
+            Name = "As-built without project",
+            CustomerId = project.CustomerId,
+            CurrentStage = DesignProjectStage.ShopDrawing,
+        };
+        _db.DesignProjects.Add(orphan);
+        _db.SaveChanges();
+        var request = Req("Bản vẽ hoàn công ME");
+        request.DesignProjectId = orphan.Id;
+
+        await Assert.ThrowsAsync<DesignProjectWithoutProjectException>(() => _sut.CreateAsync(request, _userId));
+        Assert.Empty(_db.AsBuiltDocuments.Where(d => d.DesignProjectId == orphan.Id));
+    }
+
+    [Fact]
     public async Task Create_and_update_stage_file_identity_and_replacement_diff()
     {
         var request = Req("Staged as-built");
