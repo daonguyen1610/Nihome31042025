@@ -19,7 +19,8 @@ public interface IHandoverRecordService
     Task<List<HandoverRecordResponse>> ExportAsync(HandoverRecordListParams parameters, int callerUserId, bool canSeeAll, CancellationToken ct = default);
     Task<HandoverRecordResponse?> GetAsync(int id, int callerUserId, bool canSeeAll, CancellationToken ct = default);
     Task<HandoverRecordResponse> CreateAsync(CreateHandoverRecordRequest request, int callerUserId, bool canSeeAll, CancellationToken ct = default);
-    Task<HandoverRecordResponse?> UpdateAsync(int id, UpdateHandoverRecordRequest request, int callerUserId, bool canSeeAll, CancellationToken ct = default);
+    Task<HandoverRecordResponse?> UpdateAsync(int id, UpdateHandoverRecordRequest request, int callerUserId, bool canSeeAll,
+        bool canChangeResponsible = false, CancellationToken ct = default);
     Task<HandoverRecordResponse?> TransitionAsync(int id, TransitionHandoverStatusRequest request, int callerUserId, bool canSeeAll, CancellationToken ct = default);
     Task<HandoverRecordResponse?> CompleteAsync(int id, TransitionHandoverStatusRequest request, int callerUserId, bool canSeeAll, CancellationToken ct = default);
     Task<bool> DeleteAsync(int id, int callerUserId, bool canSeeAll, CancellationToken ct = default);

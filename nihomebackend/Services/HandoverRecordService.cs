@@ -183,6 +183,7 @@ public class HandoverRecordService(
         UpdateHandoverRecordRequest request,
         int callerUserId,
         bool canSeeAll,
+        bool canChangeResponsible = false,
         CancellationToken ct = default)
     {
         var entity = await ApplyScope(db.HandoverRecords.Include(row => row.OperationalProject), callerUserId, canSeeAll)
@@ -198,7 +199,7 @@ public class HandoverRecordService(
         if (request.ResponsibleUserId != entity.ResponsibleUserId)
         {
             // Owner decision 2026-12-08: handover is CM and PM work, so only the Project PM or a view-all role changes it.
-            if (!canSeeAll && entity.OperationalProject.ProjectManagerUserId != callerUserId)
+            if (!canChangeResponsible && entity.OperationalProject.ProjectManagerUserId != callerUserId)
                 throw new HandoverRecordOperationException(
                     "Chỉ PM của Dự án hoặc người có quyền xem tất cả hồ sơ bàn giao mới được đổi người phụ trách.",
                     ResponsibleChangeForbiddenCode);

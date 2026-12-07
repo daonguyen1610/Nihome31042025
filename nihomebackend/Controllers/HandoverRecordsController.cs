@@ -130,7 +130,8 @@ public class HandoverRecordsController(
         {
             var canManageAll = await CanManageAllAsync(userId.Value, ct);
             var previous = await service.GetAsync(id, userId.Value, canManageAll, ct);
-            var response = await service.UpdateAsync(id, request, userId.Value, canManageAll, ct);
+            var response = await service.UpdateAsync(id, request, userId.Value, canManageAll,
+                await CanSeeAllAsync(userId.Value, ct), ct);
             if (response is null) return NotFound();
             LogChange("handover-record.update", id, "Handover record updated.", previous, response);
             return Ok(response);

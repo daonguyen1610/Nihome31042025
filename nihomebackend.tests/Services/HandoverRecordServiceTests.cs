@@ -238,6 +238,7 @@ public class HandoverRecordServiceTests : IDisposable
         var responsible = AddUser("0900000147", "responsible.handover@example.com");
         var replacement = AddUser("0900000148", "replacement.handover@example.com");
         AddTeamMember(responsible.Id);
+        AddTeamMember(replacement.Id);
         var request = Request();
         request.ResponsibleUserId = responsible.Id;
         var created = await _sut.CreateAsync(request, _userId, false);
@@ -254,6 +255,11 @@ public class HandoverRecordServiceTests : IDisposable
         Assert.Equal(HandoverRecordService.ResponsibleChangeForbiddenCode, exception.Code);
         var changed = await _sut.UpdateAsync(created.Id, update, _userId, false);
         Assert.Equal(replacement.Id, changed!.ResponsibleUserId);
+
+        // A view-all holder may change it although they are not the Project PM (owner decision 2026-12-08).
+        update.ResponsibleUserId = responsible.Id;
+        var reassigned = await _sut.UpdateAsync(created.Id, update, replacement.Id, false, canChangeResponsible: true);
+        Assert.Equal(responsible.Id, reassigned!.ResponsibleUserId);
     }
 
     [Fact]
