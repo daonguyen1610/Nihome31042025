@@ -94,6 +94,8 @@ const ASBUILT_STATUSES: AsBuiltStatus[] = [
   "Cancelled",
 ];
 const EDITABLE_STATUSES = new Set<AsBuiltStatus>(["Draft", "Submitted"]);
+// The server deletes only records never submitted or approved (CONSTRUCTION_RECORD_LOCKED).
+const DELETABLE_STATUSES = new Set<AsBuiltStatus>(["Draft", "Cancelled"]);
 
 const CATEGORY_BADGE = "border-indigo/40 bg-indigo/10 text-indigo";
 
@@ -105,6 +107,8 @@ const formatDateTime = (iso: string | null | undefined) => {
 
 export function AsBuiltDocumentsPanel({
   designProjectId,
+  designProjects = [],
+  operationalProjectId = null,
   scope = "review",
 }: DesignProjectScopeProps) {
   const uiError = useUiError();
@@ -198,7 +202,9 @@ export function AsBuiltDocumentsPanel({
     setError(null);
     try {
       const params: AsBuiltDocumentListParams = {
-        designProjectId: projectId,
+        ...(operationalProjectId != null
+          ? { operationalProjectId }
+          : { designProjectId: projectId }),
         category: category || undefined,
         status: status || undefined,
         search: settledSearch.trim() || undefined,
@@ -224,6 +230,7 @@ export function AsBuiltDocumentsPanel({
     }
   }, [
     startListRequest,
+    operationalProjectId,
     projectId,
     category,
     status,
@@ -258,8 +265,8 @@ export function AsBuiltDocumentsPanel({
       fileUrl: "",
       note: "",
     });
-    // Pre-select current filter project if set, otherwise leave empty for user to choose
-    setFormProjectId(projectId);
+    // Q-16: inside a Project the source dossier is optional and starts empty.
+    setFormProjectId(operationalProjectId == null ? projectId : undefined);
     setFormError(null);
     setFormOpen(true);
   };
@@ -286,7 +293,7 @@ export function AsBuiltDocumentsPanel({
       return;
     }
     // For new documents, require project selection in dialog
-    if (!editingId && formProjectId == null) {
+    if (!editingId && operationalProjectId == null && formProjectId == null) {
       setFormError(t("asbuilt.form.required.project"));
       return;
     }
@@ -312,7 +319,8 @@ export function AsBuiltDocumentsPanel({
       } else {
         await adminApi.createAsBuiltDocument({
           ...payload,
-          designProjectId: formProjectId!,
+          operationalProjectId,
+          designProjectId: formProjectId ?? null,
         } as CreateAsBuiltDocumentRequest);
       }
       toast({ title: t("asbuilt.form.saved") });
@@ -399,7 +407,9 @@ export function AsBuiltDocumentsPanel({
     try {
       const [sortBy, sortDirection] = sort.split("-");
       const response = await adminApi.exportAsBuiltDocuments({
-        designProjectId: projectId,
+        ...(operationalProjectId != null
+          ? { operationalProjectId }
+          : { designProjectId: projectId }),
         category: category || undefined,
         status: status || undefined,
         search: settledSearch.trim() || undefined,
@@ -598,11 +608,15 @@ export function AsBuiltDocumentsPanel({
         </div>
 
         <div className="rounded-lg border bg-card p-3 md:p-4">
-          <div className="grid grid-cols-1 gap-3 md:grid-cols-5 [&>div]:min-w-0">
-            <FieldScope>
-              <Label>{t("asbuilt.field.project")}</Label>
-              <Input value={projects.find((p) => p.id === projectId)?.name ?? "—"} readOnly />
-            </FieldScope>
+          <div
+            className={`grid grid-cols-1 gap-3 ${operationalProjectId == null ? "md:grid-cols-5" : "md:grid-cols-4"} [&>div]:min-w-0`}
+          >
+            {operationalProjectId == null && (
+              <FieldScope>
+                <Label>{t("asbuilt.field.project")}</Label>
+                <Input value={projects.find((p) => p.id === projectId)?.name ?? "—"} readOnly />
+              </FieldScope>
+            )}
             <FieldScope>
               <Label>{t("asbuilt.field.category")}</Label>
               <Select
@@ -765,7 +779,7 @@ export function AsBuiltDocumentsPanel({
                     <th className="px-3 py-2">{t("asbuilt.field.code")}</th>
                     <th className="px-3 py-2">{t("asbuilt.field.title")}</th>
                     <th className="px-3 py-2">{t("asbuilt.field.category")}</th>
-                    <th className="px-3 py-2">{t("asbuilt.field.project")}</th>
+                    <th className="px-3 py-2">{t("construction.common.designProject")}</th>
                     <th className="px-3 py-2">{t("asbuilt.field.status")}</th>
                     <th className="px-3 py-2 text-right">{t("common.actions")}</th>
                   </tr>
@@ -800,7 +814,7 @@ export function AsBuiltDocumentsPanel({
                         </Badge>
                       </td>
                       <td className="px-3 py-2 text-xs text-muted-foreground">
-                        {r.designProjectName}
+                        {r.designProjectName || t("construction.common.noSourceDossier")}
                       </td>
                       <td className="px-3 py-2">
                         <ConstructionStatusBadge tone={ASBUILT_STATUS_TONE[r.status]}>
@@ -837,6 +851,10 @@ export function AsBuiltDocumentsPanel({
                                 size="icon"
                                 title={t("common.delete")}
                                 aria-label={t("common.delete")}
+                                // Locked rows keep the slot so the action column stays aligned.
+                                className={
+                                  DELETABLE_STATUSES.has(r.status) ? undefined : "invisible"
+                                }
                                 onClick={() => setPendingDelete(r)}
                                 data-testid={`asbuilt-row-delete-${r.id}`}
                               >
@@ -867,7 +885,7 @@ export function AsBuiltDocumentsPanel({
                       </div>
                       <div className="truncate font-medium">{r.title}</div>
                       <div className="mt-1 text-xs text-muted-foreground">
-                        {r.designProjectName}
+                        {r.designProjectName || t("construction.common.noSourceDossier")}
                       </div>
                     </div>
                     <div className="flex flex-col items-end gap-1">
@@ -901,16 +919,18 @@ export function AsBuiltDocumentsPanel({
                           <Pencil className="mr-1 h-4 w-4" />
                           {t("common.edit")}
                         </Button>
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          className="text-destructive hover:text-destructive"
-                          onClick={() => setPendingDelete(r)}
-                          data-testid={`asbuilt-card-delete-${r.id}`}
-                        >
-                          <Trash2 className="mr-1 h-4 w-4" />
-                          {t("common.delete")}
-                        </Button>
+                        {DELETABLE_STATUSES.has(r.status) && (
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            className="text-destructive hover:text-destructive"
+                            onClick={() => setPendingDelete(r)}
+                            data-testid={`asbuilt-card-delete-${r.id}`}
+                          >
+                            <Trash2 className="mr-1 h-4 w-4" />
+                            {t("common.delete")}
+                          </Button>
+                        )}
                       </>
                     )}
                   </div>
@@ -941,7 +961,9 @@ export function AsBuiltDocumentsPanel({
                   </span>
                   {detail.title}
                 </SheetTitle>
-                <SheetDescription>{detail.designProjectName}</SheetDescription>
+                <SheetDescription>
+                  {detail.operationalProjectName ?? detail.designProjectName}
+                </SheetDescription>
               </SheetHeader>
               <div className="mt-4 space-y-4 text-sm">
                 <div className="flex flex-wrap gap-2">
@@ -1085,7 +1107,7 @@ export function AsBuiltDocumentsPanel({
                         {tr.label}
                       </Button>
                     ))}
-                    {canManage && (
+                    {canManage && DELETABLE_STATUSES.has(detail.status) && (
                       <Button
                         variant="ghost"
                         size="sm"
@@ -1114,13 +1136,13 @@ export function AsBuiltDocumentsPanel({
             </DialogTitle>
             {editingId && (
               <DialogDescription>
-                {projects.find((p) => p.id === projectId)?.name}
+                {rows.find((r) => r.id === editingId)?.operationalProjectName}
               </DialogDescription>
             )}
           </DialogHeader>
           <div className="space-y-3">
             {/* Project selector - only show when creating new document */}
-            {!editingId && (
+            {!editingId && operationalProjectId == null && (
               <FieldScope>
                 <Label>{t("asbuilt.field.project")} *</Label>
                 <SearchableSelect
@@ -1128,6 +1150,24 @@ export function AsBuiltDocumentsPanel({
                   value={formProjectId != null ? String(formProjectId) : ""}
                   onChange={(v) => setFormProjectId(v ? Number(v) : undefined)}
                   placeholder={t("asbuilt.form.selectProject")}
+                  data-testid="asbuilt-form-project"
+                />
+              </FieldScope>
+            )}
+            {!editingId && operationalProjectId != null && designProjects.length > 0 && (
+              <FieldScope>
+                <Label>{t("construction.common.sourceDossier")}</Label>
+                <SearchableSelect
+                  options={[
+                    { value: "", label: t("construction.common.noSourceDossier") },
+                    ...designProjects.map((p) => ({
+                      value: String(p.id),
+                      label: `${p.projectCode} — ${p.name}`,
+                    })),
+                  ]}
+                  value={formProjectId != null ? String(formProjectId) : ""}
+                  onChange={(v) => setFormProjectId(v ? Number(v) : undefined)}
+                  placeholder={t("construction.common.noSourceDossier")}
                   data-testid="asbuilt-form-project"
                 />
               </FieldScope>

@@ -61,6 +61,15 @@ test("PM and Design deliver completed site works and a verified dossier to the c
     "SiteEngineer",
     "Chỉ huy trưởng",
   );
+  // As-built drawings follow the Project team too (Q-16), so the architect joins it (fixture only).
+  await addProjectMember(
+    api,
+    headers,
+    (await operational.json()).id as number,
+    TEST_USERS.design,
+    "Architect",
+    "Kiến trúc sư",
+  );
   const categoryResponse = await api.get("/api/asbuilt-categories", { headers });
   expect(categoryResponse.ok()).toBeTruthy();
   const categories = (
@@ -157,11 +166,12 @@ test("PM and Design deliver completed site works and a verified dossier to the c
 
   let handoverId = 0;
   await test.step("PM opens a handover that remains blocked while quality evidence is missing", async () => {
-    await page.goto("/admin/construction/handover", { waitUntil: "networkidle" });
+    await openProjectPage("handover");
     await page.getByTestId("handover-new").click();
     const dialog = page.getByRole("dialog");
+    // The handover belongs to the selected Project; the dossier is its optional source.
     await dialog.getByRole("combobox").nth(0).click();
-    await page.getByRole("option", { name: projectName, exact: true }).click();
+    await page.getByRole("option", { name: new RegExp(`— ${projectName}$`) }).click();
     await dialog.getByRole("combobox").nth(1).click();
     await page.getByPlaceholder("Search responsible users...").fill(pm.fullName);
     await personOption(page, pm.fullName).click();
@@ -278,7 +288,7 @@ test("PM and Design deliver completed site works and a verified dossier to the c
       await confirmAction("asbuilt", "approve", `/api/as-built-documents/${id}/approve`);
       await closeSheet(page);
     }
-    await page.goto("/admin/construction/handover", { waitUntil: "networkidle" });
+    await openProjectPage("handover");
     await page.getByTestId("handover-search").fill(`Client fire-water handover ${suffix}`);
     await page.getByTestId(`handover-row-view-${handoverId}`).click();
     const detail = page.getByTestId("handover-detail");

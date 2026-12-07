@@ -100,6 +100,8 @@ const ACCEPTANCE_STATUSES: AcceptanceStatus[] = [
 ];
 
 const OPEN_STATUSES = new Set<AcceptanceStatus>(["Draft", "Submitted", "Rejected"]);
+// The server deletes only records never submitted or approved (CONSTRUCTION_RECORD_LOCKED).
+const DELETABLE_STATUSES = new Set<AcceptanceStatus>(["Draft", "Rejected", "Cancelled"]);
 
 const parseDocuments = (value: string | null | undefined): string[] => {
   if (!value) return [];
@@ -145,6 +147,7 @@ const formatDateTime = (iso: string | null | undefined) => {
 
 export function AcceptanceRecordsPanel({
   designProjectId,
+  designProjects = [],
   operationalProjectId = null,
   scope = "execute",
 }: DesignProjectScopeProps) {
@@ -159,6 +162,9 @@ export function AcceptanceRecordsPanel({
   const [projects, setProjects] = useState<DesignProjectListItemResponse[]>([]);
   const [tasks, setTasks] = useState<ConstructionTaskResponse[]>([]);
   const projectId = designProjectId ?? undefined;
+  // Q-16: records belong to the Project; a source dossier is optional.
+  const canCreate = operationalProjectId != null || projectId != null;
+  const [createDossierId, setCreateDossierId] = useState<number | null>(null);
   const [taskId, setTaskId] = useState<number | undefined>();
   const [responsibleUserId, setResponsibleUserId] = useState<number | undefined>();
   const [acceptanceFrom, setAcceptanceFrom] = useState("");
@@ -280,7 +286,9 @@ export function AcceptanceRecordsPanel({
     setError(null);
     try {
       const params: AcceptanceRecordListParams = {
-        designProjectId: projectId,
+        ...(operationalProjectId != null
+          ? { operationalProjectId }
+          : { designProjectId: projectId }),
         constructionTaskId: taskId,
         responsibleUserId,
         acceptanceFrom: acceptanceFrom || undefined,
@@ -309,6 +317,7 @@ export function AcceptanceRecordsPanel({
     }
   }, [
     startListRequest,
+    operationalProjectId,
     projectId,
     taskId,
     responsibleUserId,
@@ -368,6 +377,8 @@ export function AcceptanceRecordsPanel({
       findings: "",
       documents: "",
     });
+    // With a Project in scope the source dossier starts empty; the user picks one on purpose.
+    setCreateDossierId(operationalProjectId == null ? (projectId ?? null) : null);
     setFormError(null);
     setFormOpen(true);
   };
@@ -395,7 +406,7 @@ export function AcceptanceRecordsPanel({
       setFormError(t("acceptance.form.required.title"));
       return;
     }
-    if (!editingId && projectId == null) {
+    if (!editingId && operationalProjectId == null && createDossierId == null) {
       setFormError(t("acceptance.form.required.project"));
       return;
     }
@@ -432,7 +443,8 @@ export function AcceptanceRecordsPanel({
       } else {
         await adminApi.createAcceptanceRecord({
           ...payload,
-          designProjectId: projectId!,
+          operationalProjectId,
+          designProjectId: createDossierId,
         } as CreateAcceptanceRecordRequest);
       }
       toast({ title: t("acceptance.form.saved") });
@@ -699,7 +711,7 @@ export function AcceptanceRecordsPanel({
                 size="sm"
                 onClick={openCreate}
                 data-testid="acceptance-new"
-                disabled={projectId == null}
+                disabled={!canCreate}
               >
                 <Plus className="mr-2 h-4 w-4" />
                 {t("acceptance.action.new")}
@@ -929,7 +941,7 @@ export function AcceptanceRecordsPanel({
                   <Button
                     size="sm"
                     onClick={openCreate}
-                    disabled={projectId == null}
+                    disabled={!canCreate}
                     data-testid="acceptance-empty-new"
                   >
                     <Plus className="mr-2 h-4 w-4" />
@@ -960,7 +972,7 @@ export function AcceptanceRecordsPanel({
                     )}
                     <th className="px-3 py-2">{t("acceptance.field.code")}</th>
                     <th className="px-3 py-2">{t("acceptance.field.title")}</th>
-                    <th className="px-3 py-2">{t("acceptance.field.project")}</th>
+                    <th className="px-3 py-2">{t("construction.common.designProject")}</th>
                     <th className="px-3 py-2">{t("acceptance.field.date")}</th>
                     <th className="px-3 py-2">{t("acceptance.field.status")}</th>
                     <th className="px-3 py-2 text-right">{t("common.actions")}</th>
@@ -996,7 +1008,7 @@ export function AcceptanceRecordsPanel({
                         )}
                       </td>
                       <td className="px-3 py-2 text-xs text-muted-foreground">
-                        {r.designProjectName}
+                        {r.designProjectName || t("construction.common.noSourceDossier")}
                       </td>
                       <td className="px-3 py-2 text-xs">{formatDate(r.acceptanceDate)}</td>
                       <td className="px-3 py-2">
@@ -1041,6 +1053,10 @@ export function AcceptanceRecordsPanel({
                                 size="icon"
                                 title={t("common.delete")}
                                 aria-label={t("common.delete")}
+                                // Locked rows keep the slot so the action column stays aligned.
+                                className={
+                                  DELETABLE_STATUSES.has(r.status) ? undefined : "invisible"
+                                }
                                 onClick={() => setPendingDelete(r)}
                                 data-testid={`acceptance-row-delete-${r.id}`}
                               >
@@ -1071,7 +1087,7 @@ export function AcceptanceRecordsPanel({
                       </div>
                       <div className="truncate font-medium">{r.title}</div>
                       <div className="mt-1 text-xs text-muted-foreground">
-                        {r.designProjectName}
+                        {r.designProjectName || t("construction.common.noSourceDossier")}
                       </div>
                     </div>
                     <div className="flex flex-col items-end gap-1">
@@ -1110,16 +1126,18 @@ export function AcceptanceRecordsPanel({
                           <Pencil className="mr-1 h-4 w-4" />
                           {t("common.edit")}
                         </Button>
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          className="text-destructive hover:text-destructive"
-                          onClick={() => setPendingDelete(r)}
-                          data-testid={`acceptance-card-delete-${r.id}`}
-                        >
-                          <Trash2 className="mr-1 h-4 w-4" />
-                          {t("common.delete")}
-                        </Button>
+                        {DELETABLE_STATUSES.has(r.status) && (
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            className="text-destructive hover:text-destructive"
+                            onClick={() => setPendingDelete(r)}
+                            data-testid={`acceptance-card-delete-${r.id}`}
+                          >
+                            <Trash2 className="mr-1 h-4 w-4" />
+                            {t("common.delete")}
+                          </Button>
+                        )}
                       </>
                     )}
                   </div>
@@ -1166,7 +1184,9 @@ export function AcceptanceRecordsPanel({
                   </span>
                   {detail.title}
                 </SheetTitle>
-                <SheetDescription>{detail.designProjectName}</SheetDescription>
+                <SheetDescription>
+                  {detail.operationalProjectName ?? detail.designProjectName}
+                </SheetDescription>
               </SheetHeader>
               <div className="mt-4 space-y-4 text-sm">
                 <div className="flex flex-wrap gap-2">
@@ -1300,7 +1320,7 @@ export function AcceptanceRecordsPanel({
                         {tr.label}
                       </Button>
                     ))}
-                    {canManage && (
+                    {canManage && DELETABLE_STATUSES.has(detail.status) && (
                       <Button
                         variant="ghost"
                         size="sm"
@@ -1329,13 +1349,28 @@ export function AcceptanceRecordsPanel({
             </DialogTitle>
             <DialogDescription>
               {editingId
-                ? projects.find(
-                    (p) => p.id === rows.find((r) => r.id === editingId)?.designProjectId,
-                  )?.name
-                : projects.find((p) => p.id === projectId)?.name}
+                ? rows.find((r) => r.id === editingId)?.operationalProjectName
+                : designProjects.find((p) => p.id === createDossierId)?.name}
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-3">
+            {!editingId && designProjects.length > 0 && (
+              <FieldScope>
+                <Label>{t("construction.common.sourceDossier")}</Label>
+                <SearchableSelect
+                  value={createDossierId == null ? "" : String(createDossierId)}
+                  onChange={(v) => setCreateDossierId(v ? Number(v) : null)}
+                  options={[
+                    { value: "", label: t("construction.common.noSourceDossier") },
+                    ...designProjects.map((p) => ({
+                      value: String(p.id),
+                      label: `${p.projectCode} — ${p.name}`,
+                    })),
+                  ]}
+                  placeholder={t("construction.common.noSourceDossier")}
+                />
+              </FieldScope>
+            )}
             <FieldScope>
               <Label>{t("acceptance.field.title")}</Label>
               <Input

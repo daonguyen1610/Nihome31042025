@@ -21,7 +21,6 @@ import { HandoverRecordsPanel } from "./HandoverRecordsPage";
 import { HseViolationsPanel } from "./HseViolationsPage";
 import { PunchListPanel } from "./PunchListPage";
 import { QaQcDossiersPanel } from "./QaQcWorkspacePage";
-import { NoDesignProjectNotice } from "./NoDesignProjectNotice";
 import { QaQcTemplatesSection } from "./QaQcTemplatesSection";
 import { QsBatchesPanel } from "./QsWorkspacePage";
 import { SiteDiaryPanel } from "./SiteDiaryPage";
@@ -216,34 +215,32 @@ function CmAreaContent({ area, scope }: { area: CmArea; scope: ConstructionProje
             )}
             {tabs.some((tab) => tab.value === "acceptance") && (
               <TabsContent value="acceptance">
-                {designProjectId == null ? (
-                  <NoDesignProjectNotice />
-                ) : (
-                  <AcceptanceRecordsPanel
-                    designProjectId={designProjectId}
-                    designProjects={scope.designProjects}
-                    operationalProjectId={scope.projectId}
-                    scope="review"
-                  />
-                )}
+                <AcceptanceRecordsPanel
+                  designProjectId={designProjectId}
+                  designProjects={scope.designProjects}
+                  operationalProjectId={scope.projectId}
+                  scope="review"
+                />
               </TabsContent>
             )}
             {tabs.some((tab) => tab.value === "asbuilt") && (
               <TabsContent value="asbuilt">
-                {designProjectId == null ? (
-                  <NoDesignProjectNotice />
-                ) : (
-                  <AsBuiltDocumentsPanel designProjectId={designProjectId} scope="review" />
-                )}
+                <AsBuiltDocumentsPanel
+                  designProjectId={designProjectId}
+                  designProjects={scope.designProjects}
+                  operationalProjectId={scope.projectId}
+                  scope="review"
+                />
               </TabsContent>
             )}
             {tabs.some((tab) => tab.value === "handover") && (
               <TabsContent value="handover">
-                {designProjectId == null ? (
-                  <NoDesignProjectNotice />
-                ) : (
-                  <HandoverRecordsPanel designProjectId={designProjectId} scope="review" />
-                )}
+                <HandoverRecordsPanel
+                  designProjectId={designProjectId}
+                  designProjects={scope.designProjects}
+                  operationalProjectId={scope.projectId}
+                  scope="review"
+                />
               </TabsContent>
             )}
           </>

@@ -104,7 +104,7 @@ import { randomId } from "@/lib/randomId";
 
 export const constructionApi = {
   getConstructionAssigneeIds: (
-    module: "construction-tasks" | "punch-items",
+    module: "construction-tasks" | "punch-items" | "handover-records",
     operationalProjectId: number | null | undefined,
     designProjectId: number | null | undefined,
   ) =>
@@ -606,6 +606,8 @@ export const constructionApi = {
   listAcceptanceRecords: (params: AcceptanceRecordListParams = {}) => {
     const q = new URLSearchParams();
     if (params.designProjectId != null) q.append("designProjectId", String(params.designProjectId));
+    if (params.operationalProjectId != null)
+      q.append("operationalProjectId", String(params.operationalProjectId));
     if (params.constructionTaskId != null)
       q.append("constructionTaskId", String(params.constructionTaskId));
     if (params.responsibleUserId != null)
@@ -643,6 +645,8 @@ export const constructionApi = {
   listAsBuiltDocuments: (params: AsBuiltDocumentListParams = {}) => {
     const q = new URLSearchParams();
     if (params.designProjectId != null) q.append("designProjectId", String(params.designProjectId));
+    if (params.operationalProjectId != null)
+      q.append("operationalProjectId", String(params.operationalProjectId));
     if (params.category) q.append("category", params.category);
     if (params.status) q.append("status", params.status);
     if (params.search) q.append("search", params.search);
@@ -657,6 +661,8 @@ export const constructionApi = {
   exportAsBuiltDocuments: (params: AsBuiltDocumentListParams = {}) => {
     const q = new URLSearchParams();
     if (params.designProjectId != null) q.append("designProjectId", String(params.designProjectId));
+    if (params.operationalProjectId != null)
+      q.append("operationalProjectId", String(params.operationalProjectId));
     if (params.category) q.append("category", params.category);
     if (params.status) q.append("status", params.status);
     if (params.search) q.append("search", params.search);
@@ -684,6 +690,8 @@ export const constructionApi = {
   listHandoverRecords: (params: HandoverRecordListParams = {}) => {
     const q = new URLSearchParams();
     if (params.designProjectId != null) q.append("designProjectId", String(params.designProjectId));
+    if (params.operationalProjectId != null)
+      q.append("operationalProjectId", String(params.operationalProjectId));
     if (params.responsibleUserId != null)
       q.append("responsibleUserId", String(params.responsibleUserId));
     if (params.status) q.append("status", params.status);
@@ -701,6 +709,8 @@ export const constructionApi = {
   exportHandoverRecords: (params: HandoverRecordListParams = {}) => {
     const q = new URLSearchParams();
     if (params.designProjectId != null) q.append("designProjectId", String(params.designProjectId));
+    if (params.operationalProjectId != null)
+      q.append("operationalProjectId", String(params.operationalProjectId));
     if (params.responsibleUserId != null)
       q.append("responsibleUserId", String(params.responsibleUserId));
     if (params.status) q.append("status", params.status);

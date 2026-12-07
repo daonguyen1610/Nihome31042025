@@ -1,5 +1,9 @@
 import { expect, test, TEST_USERS } from "../fixtures/auth";
-import { createDesignProject, createOwnCustomer } from "../fixtures/designProjects";
+import {
+  createDesignProject,
+  createOwnCustomer,
+  getOperationalProjectId,
+} from "../fixtures/designProjects";
 import { seededUserId } from "../fixtures/seededUsers";
 
 const uid = () => Math.random().toString(36).slice(2, 8);
@@ -24,6 +28,7 @@ test.describe("NIH-144 — Project handover", () => {
       customerId,
       projectManagerUserId: pmId,
     });
+    const operationalProjectId = await getOperationalProjectId(api, adminHeader, projectId);
     const authHeader = { Authorization: `Bearer ${await loginAs(TEST_USERS.pm)}` };
     const currentUser = await api.get("/api/users/me", { headers: authHeader });
     expect(currentUser.ok(), await currentUser.text()).toBeTruthy();
@@ -54,7 +59,9 @@ test.describe("NIH-144 — Project handover", () => {
     expect(handoverId).toBeGreaterThan(0);
 
     await loginInBrowserAs(page, TEST_USERS.pm);
-    await page.goto(`${baseURL}/admin/construction/handover`, { waitUntil: "networkidle" });
+    await page.goto(`${baseURL}/admin/construction/handover?projectId=${operationalProjectId}`, {
+      waitUntil: "networkidle",
+    });
 
     await expect(page.getByTestId("handover-page")).toBeVisible();
     await expect(page.locator("body")).not.toContainText("handover.title");

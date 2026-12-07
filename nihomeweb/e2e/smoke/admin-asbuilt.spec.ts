@@ -64,7 +64,7 @@ test.describe("NIH-145 — As-built dossier (real-user flow)", () => {
       page.waitForResponse(
         (r) =>
           r.url().includes("/api/as-built-documents") &&
-          r.url().includes(`designProjectId=${projectId}`),
+          r.url().includes(`operationalProjectId=${operationalProjectId}`),
       ),
       page.goto(`${baseURL}/admin/construction/asbuilt?projectId=${operationalProjectId}`, {
         waitUntil: "networkidle",
@@ -202,7 +202,7 @@ test.describe("NIH-145 — As-built dossier (real-user flow)", () => {
       .poll(
         async () => {
           const list = await api.get(
-            `/api/as-built-documents?designProjectId=${projectId}&pageSize=50`,
+            `/api/as-built-documents?operationalProjectId=${operationalProjectId}&pageSize=50`,
             { headers: authHeader },
           );
           if (!list.ok()) return { status: "err", completedRequiredCategories: 0 };
@@ -219,16 +219,8 @@ test.describe("NIH-145 — As-built dossier (real-user flow)", () => {
       )
       .toMatchObject({ status: "Approved", completedRequiredCategories: 1 });
 
-    await page.getByTestId("asbuilt-delete").click();
-    await Promise.all([
-      page.waitForResponse(
-        (r) =>
-          /\/api\/as-built-documents\/\d+$/.test(r.url()) &&
-          r.request().method() === "DELETE" &&
-          r.status() === 204,
-      ),
-      page.getByTestId("asbuilt-delete-confirm").click(),
-    ]);
+    // An approved document is evidence: no delete action is offered.
+    await expect(page.getByTestId("asbuilt-delete")).toHaveCount(0);
   });
 
   test("SALE role is blocked from as-built endpoints", async ({ api, loginAs }) => {

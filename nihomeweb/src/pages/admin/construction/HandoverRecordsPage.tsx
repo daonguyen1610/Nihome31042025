@@ -1,4 +1,5 @@
 import { useUiError } from "@/hooks/useUiError";
+import { useConstructionAssignees } from "@/hooks/useConstructionAssignees";
 import { getUiError } from "@/lib/apiError";
 import { useRequestGuard } from "@/hooks/useRequestGuard";
 import { collectLookupPages } from "@/lib/pagination";
@@ -94,6 +95,8 @@ const HANDOVER_STATUSES: HandoverStatus[] = [
 ];
 
 const EDITABLE_STATUSES = new Set<HandoverStatus>(["Draft", "Reopened"]);
+// The server deletes only records never submitted or approved (CONSTRUCTION_RECORD_LOCKED).
+const DELETABLE_STATUSES = new Set<HandoverStatus>(["Draft", "Cancelled"]);
 
 interface HandoverFormState {
   designProjectId: string;
@@ -137,6 +140,8 @@ const formatDateTime = (value: string | null | undefined, fallback: string) => {
 
 export function HandoverRecordsPanel({
   designProjectId,
+  designProjects = [],
+  operationalProjectId = null,
   scope = "review",
 }: DesignProjectScopeProps) {
   const uiError = useUiError();
@@ -210,12 +215,21 @@ export function HandoverRecordsPanel({
     () => projects.map((project) => ({ value: String(project.id), label: project.name })),
     [projects],
   );
+  // Q-16: inside a Project the dossier is an optional source, chosen from the Project's dossiers.
   const formProjectOptions = useMemo(
     () =>
-      projectId
-        ? projectOptions.filter((option) => option.value === String(projectId))
-        : projectOptions,
-    [projectId, projectOptions],
+      operationalProjectId != null
+        ? [
+            { value: "", label: t("construction.common.noSourceDossier") },
+            ...designProjects.map((p) => ({
+              value: String(p.id),
+              label: `${p.projectCode} — ${p.name}`,
+            })),
+          ]
+        : projectId
+          ? projectOptions.filter((option) => option.value === String(projectId))
+          : projectOptions,
+    [designProjects, operationalProjectId, projectId, projectOptions, t],
   );
 
   const userOptions = useMemo(() => {
@@ -265,6 +279,24 @@ export function HandoverRecordsPanel({
     return Array.from(options.values());
   }, [projects, rows, users, t]);
 
+  const assigneeIds = useConstructionAssignees(
+    "handover-records",
+    operationalProjectId,
+    designProjectId,
+    canManage,
+  );
+  // Only people who can see the Project; the current responsible person stays listed.
+  const responsibleOptions = useMemo(
+    () =>
+      userOptions.filter(
+        (option) =>
+          !assigneeIds ||
+          assigneeIds.has(Number(option.value)) ||
+          option.value === form.responsibleUserId,
+      ),
+    [assigneeIds, form.responsibleUserId, userOptions],
+  );
+
   const currentParams = useCallback(
     (includePage = true): HandoverRecordListParams => {
       const [sortBy, sortDirection] = sort.split("-") as [
@@ -272,7 +304,9 @@ export function HandoverRecordsPanel({
         "asc" | "desc",
       ];
       return {
-        designProjectId: projectId,
+        ...(operationalProjectId != null
+          ? { operationalProjectId }
+          : { designProjectId: projectId }),
         responsibleUserId,
         status: status || undefined,
         plannedFrom: plannedFrom || undefined,
@@ -286,6 +320,7 @@ export function HandoverRecordsPanel({
       };
     },
     [
+      operationalProjectId,
       page,
       plannedFrom,
       plannedTo,
@@ -342,7 +377,10 @@ export function HandoverRecordsPanel({
 
   const openCreate = () => {
     setEditingId(null);
-    setForm({ ...emptyForm(), designProjectId: projectId ? String(projectId) : "" });
+    setForm({
+      ...emptyForm(),
+      designProjectId: operationalProjectId == null && projectId ? String(projectId) : "",
+    });
     setFormError(null);
     setFormOpen(true);
   };
@@ -350,7 +388,7 @@ export function HandoverRecordsPanel({
   const openEdit = (record: HandoverRecordResponse) => {
     setEditingId(record.id);
     setForm({
-      designProjectId: String(record.designProjectId),
+      designProjectId: record.designProjectId == null ? "" : String(record.designProjectId),
       title: record.title,
       description: record.description ?? "",
       plannedHandoverDate: record.plannedHandoverDate,
@@ -397,7 +435,8 @@ export function HandoverRecordsPanel({
     }));
     const documents = form.documents.map((item) => item.trim()).filter(Boolean);
     const signatories = form.signatories.map((item) => item.trim()).filter(Boolean);
-    if (!form.designProjectId) return t("handover.form.required.project");
+    if (operationalProjectId == null && !form.designProjectId)
+      return t("handover.form.required.project");
     if (!form.title.trim()) return t("handover.form.required.title");
     if (!form.plannedHandoverDate) return t("handover.form.required.date");
     if (!form.responsibleUserId) return t("handover.form.required.responsible");
@@ -451,7 +490,8 @@ export function HandoverRecordsPanel({
       } else {
         await adminApi.createHandoverRecord({
           ...payload,
-          designProjectId: Number(form.designProjectId),
+          operationalProjectId,
+          designProjectId: form.designProjectId ? Number(form.designProjectId) : null,
         } as CreateHandoverRecordRequest);
       }
       toast({ title: t("handover.toast.saved") });
@@ -643,7 +683,7 @@ export function HandoverRecordsPanel({
           {action.label}
         </Button>
       ))}
-      {canManage && (
+      {canManage && DELETABLE_STATUSES.has(record.status) && (
         <Button
           size="sm"
           variant="destructiveOutline"
@@ -693,13 +733,15 @@ export function HandoverRecordsPanel({
 
         <section className="space-y-4 rounded-xl border bg-card p-4">
           <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
-            <FieldScope className="space-y-1.5">
-              <Label>{t("handover.field.project")}</Label>
-              <Input
-                value={projects.find((project) => project.id === projectId)?.name ?? emptyValue}
-                readOnly
-              />
-            </FieldScope>
+            {operationalProjectId == null && (
+              <FieldScope className="space-y-1.5">
+                <Label>{t("handover.field.project")}</Label>
+                <Input
+                  value={projects.find((project) => project.id === projectId)?.name ?? emptyValue}
+                  readOnly
+                />
+              </FieldScope>
+            )}
             <FieldScope className="space-y-1.5">
               <Label>{t("handover.field.responsible")}</Label>
               <SearchableSelect
@@ -833,7 +875,7 @@ export function HandoverRecordsPanel({
                 <thead className="bg-muted/50 text-left">
                   <tr>
                     <th className="px-4 py-3">{t("handover.field.code")}</th>
-                    <th className="px-4 py-3">{t("handover.field.project")}</th>
+                    <th className="px-4 py-3">{t("construction.common.designProject")}</th>
                     <th className="px-4 py-3">{t("handover.field.plannedDate")}</th>
                     <th className="px-4 py-3">{t("handover.field.responsible")}</th>
                     <th className="px-4 py-3">{t("handover.field.readiness")}</th>
@@ -860,7 +902,9 @@ export function HandoverRecordsPanel({
                           {record.title}
                         </p>
                       </td>
-                      <td className="px-4 py-3">{record.designProjectName}</td>
+                      <td className="px-4 py-3">
+                        {record.designProjectName || t("construction.common.noSourceDossier")}
+                      </td>
                       <td className="whitespace-nowrap px-4 py-3">
                         {formatDate(record.plannedHandoverDate, emptyValue)}
                       </td>
@@ -910,7 +954,8 @@ export function HandoverRecordsPanel({
                               size="icon"
                               title={t("common.delete")}
                               aria-label={t("common.delete")}
-                              className="text-destructive hover:text-destructive"
+                              // Locked rows keep the slot so the action column stays aligned.
+                              className={`text-destructive hover:text-destructive ${DELETABLE_STATUSES.has(record.status) ? "" : "invisible"}`}
                               onClick={() => setPendingDelete(record)}
                               data-testid={`handover-row-delete-${record.id}`}
                             >
@@ -940,7 +985,9 @@ export function HandoverRecordsPanel({
                       {t(`handover.status.${record.status.toLowerCase()}`)}
                     </ConstructionStatusBadge>
                   </div>
-                  <p className="mt-3 text-sm text-muted-foreground">{record.designProjectName}</p>
+                  <p className="mt-3 text-sm text-muted-foreground">
+                    {record.designProjectName || t("construction.common.noSourceDossier")}
+                  </p>
                   <div className="mt-3 grid grid-cols-2 gap-2 text-xs">
                     <span className="flex items-center gap-1">
                       <CalendarDays className="h-3.5 w-3.5" />
@@ -983,7 +1030,7 @@ export function HandoverRecordsPanel({
                         {t("common.edit")}
                       </Button>
                     )}
-                    {canManage && (
+                    {canManage && DELETABLE_STATUSES.has(record.status) && (
                       <Button
                         variant="ghost"
                         size="sm"
@@ -1039,7 +1086,9 @@ export function HandoverRecordsPanel({
                 <dl className="grid grid-cols-1 gap-3 text-sm sm:grid-cols-2">
                   <div>
                     <dt className="text-muted-foreground">{t("handover.field.project")}</dt>
-                    <dd className="font-medium">{detail.designProjectName}</dd>
+                    <dd className="font-medium">
+                      {detail.operationalProjectName ?? detail.designProjectName}
+                    </dd>
                   </div>
                   <div>
                     <dt className="text-muted-foreground">{t("handover.field.responsible")}</dt>
@@ -1252,7 +1301,11 @@ export function HandoverRecordsPanel({
           </DialogHeader>
           <div className="grid gap-4 sm:grid-cols-2">
             <FieldScope className="space-y-1.5">
-              <Label>{t("handover.field.project")}</Label>
+              <Label>
+                {operationalProjectId != null
+                  ? t("construction.common.sourceDossier")
+                  : t("handover.field.project")}
+              </Label>
               <SearchableSelect
                 disabled={Boolean(editingId)}
                 value={form.designProjectId || null}
@@ -1270,7 +1323,7 @@ export function HandoverRecordsPanel({
                 onChange={(value) =>
                   setForm((current) => ({ ...current, responsibleUserId: value }))
                 }
-                options={userOptions}
+                options={responsibleOptions}
                 placeholder={t("handover.form.selectResponsible")}
                 searchPlaceholder={t("handover.filter.searchResponsible")}
               />
