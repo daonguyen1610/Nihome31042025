@@ -106,7 +106,9 @@ const DesignProjectDetailView = ({ group }: { group: TabGroup }) => {
   const otherGroup: TabGroup = group === "design" ? "coordination" : "design";
   const selectTab = (tab: string) => {
     if (groupOfTab(tab) === otherGroup) {
-      navigate({ pathname: groupPath(idParam, otherGroup), search: `?tab=${tab}` });
+      const next = new URLSearchParams(searchParams);
+      next.set("tab", tab);
+      navigate({ pathname: groupPath(idParam, otherGroup), search: next.toString() });
       return;
     }
     setSearchParams((current) => {

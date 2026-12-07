@@ -1,35 +1,38 @@
 import { expect, test, TEST_USERS } from "../fixtures/auth";
 
-test("general settings holds its panels on one sheet", async ({ page, loginInBrowserAs }) => {
+test("settings groups its panels into tabs with no menu inside a tab", async ({
+  page,
+  loginInBrowserAs,
+}) => {
   await page.addInitScript(() => localStorage.setItem("nicon_lang", "en"));
   await loginInBrowserAs(page, TEST_USERS.superAdmin);
 
-  // Old per-panel links still land on the matching section of the merged sheet.
+  // Old per-panel links land on the tab that holds the section.
   await page.goto("/admin/settings?tab=slideshow");
-  await expect(page).toHaveURL(/tab=general&section=slideshow/);
-  await expect(page.getByRole("tab", { name: "General settings", exact: true })).toHaveAttribute(
+  await expect(page).toHaveURL(/tab=content&section=slideshow/);
+  await expect(page.getByRole("tab", { name: "Map and slideshow", exact: true })).toHaveAttribute(
     "aria-selected",
     "true",
   );
-  for (const heading of [
-    "Time zone and currency",
-    "Schedule alert threshold",
-    "Contract file size limit",
-    "Google Maps embed",
-    "Slideshow & media",
-  ]) {
+  for (const heading of ["Google Maps embed", "Slideshow & media"]) {
     await expect(page.getByRole("heading", { name: heading, exact: true })).toBeVisible();
   }
-  await expect(
-    page.getByRole("button", { name: "Slideshow & media", exact: true }),
-  ).toHaveAttribute("aria-current", "location");
+  await expect(page.getByRole("navigation", { name: "Settings sections" })).toHaveCount(0);
+  expect(await page.getByRole("tab").count()).toBeLessThanOrEqual(6);
 
-  await page.getByRole("button", { name: "Map", exact: true }).click();
-  await expect(page).toHaveURL(/section=map/);
-  await expect(page.getByRole("button", { name: "Map", exact: true })).toHaveAttribute(
-    "aria-current",
-    "location",
-  );
+  await page.getByRole("tab", { name: "File uploads", exact: true }).click();
+  await expect(page).toHaveURL(/\?tab=files$/);
+  await expect(
+    page.getByRole("heading", { name: "Contract file size limit", exact: true }),
+  ).toBeVisible();
+
+  await page.getByRole("tab", { name: "General settings", exact: true }).click();
+  await expect(
+    page.getByRole("heading", { name: "Time zone and currency", exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Schedule alert threshold", exact: true }),
+  ).toBeVisible();
 
   await page.getByRole("tab", { name: "Google Drive", exact: true }).click();
   await expect(page).toHaveURL(/\?tab=drive$/);

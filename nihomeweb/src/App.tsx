@@ -347,9 +347,11 @@ const App = () => (
                           <RequirePermission
                             code={[
                               ADMIN_PERMS.procurement,
-                              ADMIN_PERMS.procurementContractLines,
+                              ADMIN_PERMS.procurementMaterialRequests,
+                              ADMIN_PERMS.procurementResources,
+                              ADMIN_PERMS.procurementIfc,
                               ADMIN_PERMS.procurementWarehouse,
-                              ADMIN_PERMS.procurementRatings,
+                              ADMIN_PERMS.procurementMaterialAlerts,
                             ]}
                           />
                         }
@@ -860,7 +862,7 @@ const App = () => (
                         <Route
                           path="/admin/slideshow"
                           element={
-                            <Navigate to="/admin/settings?tab=general&section=slideshow" replace />
+                            <Navigate to="/admin/settings?tab=content&section=slideshow" replace />
                           }
                         />
                       </Route>

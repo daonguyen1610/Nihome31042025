@@ -336,11 +336,7 @@ const AdminLayout = ({ children }: { children: ReactNode }) => {
             to: PROCUREMENT_EXECUTION_PATH,
             label: t("procurement.execution.title"),
             icon: FileText,
-            permission: [
-              ADMIN_PERMS.procurementContractLines,
-              ADMIN_PERMS.procurementWarehouse,
-              ADMIN_PERMS.procurementRatings,
-            ],
+            permission: [ADMIN_PERMS.procurementContractLines, ADMIN_PERMS.procurementWarehouse],
           },
           {
             to: "/admin/vendors",
@@ -733,8 +729,7 @@ const AdminLayout = ({ children }: { children: ReactNode }) => {
             if (
               it.to === PROCUREMENT_EXECUTION_PATH &&
               !permissions.has(ADMIN_PERMS.procurement) &&
-              !permissions.has(ADMIN_PERMS.procurementWarehouse) &&
-              !permissions.has(ADMIN_PERMS.procurementRatings)
+              !permissions.has(ADMIN_PERMS.procurementWarehouse)
             )
               return false;
             if (it.hideWhen?.some((permission) => permissions.has(permission))) return false;

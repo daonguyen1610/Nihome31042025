@@ -1047,7 +1047,9 @@ const ProcurementControlPage = ({ group = "control" }: { group?: ProcurementGrou
       <div className="space-y-5">
         <PageHeader
           title={t(group === "control" ? "procurement.title" : "procurement.execution.title")}
-          description={group === "control" ? t("procurement.subtitle") : undefined}
+          description={t(
+            group === "control" ? "procurement.control.subtitle" : "procurement.execution.subtitle",
+          )}
         />
         <ProjectBar
           id="procurement-project"

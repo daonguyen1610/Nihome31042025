@@ -1775,6 +1775,8 @@ Sau khi gửi, màn hình theo dõi tối đa 2 phút và báo SMTP đã nhận 
 
 ### 12.3 Cài đặt email
 
+Trang **Cài đặt** có năm tab: Cài đặt chung, Giới hạn và duyệt, Tệp tải lên, Bản đồ và trình chiếu, Google Drive. Các mục dung lượng tệp nêu trong hướng dẫn này (ví dụ Tài liệu dự án, Tệp công việc) nằm trong tab Tệp tải lên.
+
 Trong **Cài đặt** (`/admin/settings`): tiêu đề và nội dung email OTP, tiêu đề và nội dung email hồ sơ ứng tuyển, địa chỉ nhận thông báo ứng tuyển, tiêu đề và nội dung điền sẵn khi gửi báo giá.
 
 ---

@@ -1,4 +1,6 @@
 [
+  {"key":"procurement.control.subtitle","category":"procurement","vi":"Theo dõi hồ sơ IFC, nguồn lực, cảnh báo vật tư, BOQ và yêu cầu vật tư theo dự án.","en":"Track IFC records, resources, material alerts, BOQs and material requests by project.","zh":"按项目跟踪IFC文件、资源、材料预警、工程量清单和材料申请。","ja":"プロジェクト別にIFC資料、資源、資材アラート、BOQ、資材依頼を追跡します。"},
+  {"key":"procurement.execution.subtitle","category":"procurement","vi":"Theo dõi hợp đồng, nhập xuất kho và đánh giá nhà cung cấp theo dự án.","en":"Track contracts, warehouse movements and vendor ratings by project.","zh":"按项目跟踪合同、仓库收发和供应商评价。","ja":"プロジェクト別に契約、倉庫の入出庫、サプライヤー評価を追跡します。"},
   {"key":"procurement.execution.title","category":"procurement","vi":"Thực hiện mua hàng","en":"Purchase execution","zh":"采购执行","ja":"調達実行"},
   {"key":"procurement.title","category":"procurement","vi":"Kiểm soát cung ứng","en":"Procurement control","zh":"采购管控","ja":"調達管理"},
   {"key":"procurement.subtitle","category":"procurement","vi":"Theo dõi BOQ, yêu cầu vật tư, hợp đồng, kho và đánh giá nhà cung cấp theo dự án.","en":"Track BOQs, material requests, contracts, warehouse movements, and vendor ratings by project.","zh":"按项目跟踪工程量清单、材料申请、合同、仓库流转和供应商评价。","ja":"プロジェクト別にBOQ、資材依頼、契約、倉庫入出庫、仕入先評価を管理します。"},
