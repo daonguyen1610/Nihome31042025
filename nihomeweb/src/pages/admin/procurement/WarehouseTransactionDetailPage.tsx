@@ -342,7 +342,9 @@ const WarehouseTransactionDetailPage = () => {
         <header className="flex flex-col gap-4 border-b pb-5 lg:flex-row lg:items-end lg:justify-between">
           <div>
             <Button asChild variant="ghost" size="sm" className="mb-2 -ml-3">
-              <Link to={`/admin/procurement-control?projectId=${projectId}&tab=warehouse`}>
+              <Link
+                to={`/admin/procurement-control/execution?projectId=${projectId}&tab=warehouse`}
+              >
                 <ArrowLeft className="mr-2 h-4 w-4" />
                 {t("common.back")}
               </Link>

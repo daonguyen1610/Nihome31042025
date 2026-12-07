@@ -1123,7 +1123,7 @@ Bấm **Xuất sổ TC-M04** để tải sổ của dự án theo biểu mẫu T
 
 ### 3.5 Cung ứng
 
-Các màn hình theo dự án nằm trong **Cung ứng → Kiểm soát cung ứng**: chọn Dự án rồi chọn tab.
+Các màn hình theo dự án nằm trong **Cung ứng**: chọn Dự án rồi chọn tab. **Kiểm soát cung ứng** có các tab IFC, Máy và nhân công đã duyệt, Cảnh báo vật tư, Phiên bản BOQ và Yêu cầu vật tư. **Thực hiện mua hàng** có các tab Dòng hợp đồng, Nhập / xuất kho và Đánh giá nhà cung cấp. Liên kết cũ có `?tab=` tự chuyển sang đúng trang.
 
 #### 3.5.1 Nhà cung cấp / Thầu phụ
 
@@ -1180,7 +1180,7 @@ Khi tạo: chọn người trong dự án, ngày cần trong tương lai, hạng
 
 #### 3.5.5 Kho và cấp phát vật tư
 
-Mở **Kiểm soát cung ứng**, chọn dự án, tab **Nhập / xuất kho**. Phần tồn kho hiện số đã nhập, đã xuất, tồn sau khi trừ các giao dịch đảo. Lọc theo mã, vật tư, người phụ trách, hạng mục, loại, trạng thái, ngày; xuất CSV.
+Mở **Thực hiện mua hàng**, chọn dự án, tab **Nhập / xuất kho**. Phần tồn kho hiện số đã nhập, đã xuất, tồn sau khi trừ các giao dịch đảo. Lọc theo mã, vật tư, người phụ trách, hạng mục, loại, trạng thái, ngày; xuất CSV.
 
 - Thủ kho tạo phiếu nhập và phiếu xuất ở trạng thái Nháp. Chỉ người tạo sửa được bản nháp.
 - **Ghi sổ** cập nhật tồn kho và khóa phiếu (**Đã ghi sổ**). Sai thì dùng **Đảo giao dịch** kèm lý do (**Đã đảo**).

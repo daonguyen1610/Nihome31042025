@@ -37,6 +37,17 @@ export const procurementTabs = [
   "ifc",
 ] as const;
 
+/** One page holds at most six tabs, so planning and control sit apart from buying and receiving. */
+export const procurementTabGroups = {
+  control: ["ifc", "resources", "alerts", "boq", "requests"],
+  execution: ["contracts", "warehouse", "ratings"],
+} as const;
+export type ProcurementGroup = keyof typeof procurementTabGroups;
+export const procurementGroupPath: Record<ProcurementGroup, string> = {
+  control: "/admin/procurement-control",
+  execution: "/admin/procurement-control/execution",
+};
+
 export const emptyBoqLine = (): BoqLineDraft => ({
   itemCode: "",
   description: "",

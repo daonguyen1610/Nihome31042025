@@ -343,6 +343,23 @@ const App = () => (
                         />
                       </Route>
                       <Route
+                        element={
+                          <RequirePermission
+                            code={[
+                              ADMIN_PERMS.procurement,
+                              ADMIN_PERMS.procurementContractLines,
+                              ADMIN_PERMS.procurementWarehouse,
+                              ADMIN_PERMS.procurementRatings,
+                            ]}
+                          />
+                        }
+                      >
+                        <Route
+                          path="/admin/procurement-control/execution"
+                          element={<ProcurementControlPage group="execution" />}
+                        />
+                      </Route>
+                      <Route
                         element={<RequirePermission code={ADMIN_PERMS.procurementMaterialAlerts} />}
                       >
                         <Route

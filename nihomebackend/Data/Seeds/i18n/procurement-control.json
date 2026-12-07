@@ -1,4 +1,5 @@
 [
+  {"key":"procurement.execution.title","category":"procurement","vi":"Thực hiện mua hàng","en":"Purchase execution","zh":"采购执行","ja":"調達実行"},
   {"key":"procurement.title","category":"procurement","vi":"Kiểm soát cung ứng","en":"Procurement control","zh":"采购管控","ja":"調達管理"},
   {"key":"procurement.subtitle","category":"procurement","vi":"Theo dõi BOQ, yêu cầu vật tư, hợp đồng, kho và đánh giá nhà cung cấp theo dự án.","en":"Track BOQs, material requests, contracts, warehouse movements, and vendor ratings by project.","zh":"按项目跟踪工程量清单、材料申请、合同、仓库流转和供应商评价。","ja":"プロジェクト別にBOQ、資材依頼、契約、倉庫入出庫、仕入先評価を管理します。"},
   {"key":"procurement.refresh","category":"procurement","vi":"Tải lại dữ liệu","en":"Refresh data","zh":"刷新数据","ja":"データを更新"},

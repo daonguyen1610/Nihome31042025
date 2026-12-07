@@ -1954,7 +1954,9 @@ Route `/api/operational-projects/{projectId}/procurement/` (quyền `proc.boq.*`
 | `GET` | `boq-revisions/{id}/workbook` | `proc.boq.view` | File đã upload |
 | `POST` | `boq-revisions/{id}/contract` | `proc.boq.approve` | `upstreamContractId`, `rowVersion`; chuyển BOQ thầu đã duyệt thành BOQ hợp đồng |
 
-UI: `/admin/procurement-control`, chi tiết
+UI: `/admin/procurement-control` (tab ifc, resources, alerts, boq, requests) và
+`/admin/procurement-control/execution` (tab contracts, warehouse, ratings; một trang tối đa sáu tab theo DESIGN.md).
+`?tab=` của trang kia tự chuyển hướng giữ nguyên query. Chi tiết
 `/admin/procurement-control/projects/{projectId}/boq/{boqId}`. Từ 13/11/2026 upload
 trên UI chỉ ở gói giá đầu vào (10.4); `ProjectBoqSection` (`#project-boq`) trên trang
 dự án chỉ đọc, ngoại trừ nút **Upload contract BOQ** cho người có `proc.boq.manage` +

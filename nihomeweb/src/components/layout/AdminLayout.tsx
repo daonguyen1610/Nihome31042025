@@ -97,7 +97,7 @@ type NavItem = {
 };
 type NavGroup = { id: string; label: string; icon: LucideIcon; items: NavItem[] };
 
-const PROCUREMENT_CONTRACTS_PATH = "/admin/procurement-control?tab=contracts";
+const PROCUREMENT_EXECUTION_PATH = "/admin/procurement-control/execution";
 
 function matchesNavRoute(to: string, pathname: string, search: string, end = false) {
   const [routePath, routeSearch] = to.split("?");
@@ -329,15 +329,18 @@ const AdminLayout = ({ children }: { children: ReactNode }) => {
               ADMIN_PERMS.procurementMaterialRequests,
               ADMIN_PERMS.procurementResources,
               ADMIN_PERMS.procurementIfc,
-              ADMIN_PERMS.procurementWarehouse,
               ADMIN_PERMS.procurementMaterialAlerts,
             ],
           },
           {
-            to: PROCUREMENT_CONTRACTS_PATH,
-            label: t("construction.cm.area.contracts"),
+            to: PROCUREMENT_EXECUTION_PATH,
+            label: t("procurement.execution.title"),
             icon: FileText,
-            permission: ADMIN_PERMS.procurementContractLines,
+            permission: [
+              ADMIN_PERMS.procurementContractLines,
+              ADMIN_PERMS.procurementWarehouse,
+              ADMIN_PERMS.procurementRatings,
+            ],
           },
           {
             to: "/admin/vendors",
@@ -727,7 +730,12 @@ const AdminLayout = ({ children }: { children: ReactNode }) => {
               !permissions.has(ADMIN_PERMS.contractsViewAll) &&
               !permissions.has(ADMIN_PERMS.contractsManage);
             if (it.to === "/admin/contracts" && scopedFinanceReader) return false;
-            if (it.to === PROCUREMENT_CONTRACTS_PATH && !permissions.has(ADMIN_PERMS.procurement))
+            if (
+              it.to === PROCUREMENT_EXECUTION_PATH &&
+              !permissions.has(ADMIN_PERMS.procurement) &&
+              !permissions.has(ADMIN_PERMS.procurementWarehouse) &&
+              !permissions.has(ADMIN_PERMS.procurementRatings)
+            )
               return false;
             if (it.hideWhen?.some((permission) => permissions.has(permission))) return false;
             return (
