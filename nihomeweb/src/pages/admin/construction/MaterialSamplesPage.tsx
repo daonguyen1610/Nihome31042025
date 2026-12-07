@@ -195,15 +195,14 @@ function MaterialSamplesPanel({ projectId }: { projectId: number }) {
 
   return (
     <div className="space-y-4" data-testid="material-samples">
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
-        <p className="text-sm text-muted-foreground">{t("materialSamples.flow")}</p>
-        {canManage ? (
+      {canManage ? (
+        <div className="flex justify-end">
           <Button onClick={() => setStep("create")} disabled={busy}>
             <Plus className="mr-2 h-4 w-4" />
             {t("materialSamples.new")}
           </Button>
-        ) : null}
-      </div>
+        </div>
+      ) : null}
       {actionError ? (
         <p role="alert" className="text-sm text-danger-strong">
           {actionError}
@@ -220,8 +219,8 @@ function MaterialSamplesPanel({ projectId }: { projectId: number }) {
               <tr>
                 <th className="p-3">{t("materialSamples.col.number")}</th>
                 <th className="p-3">{t("materialSamples.col.material")}</th>
-                <th className="p-3">{t("materialSamples.col.brand")}</th>
-                <th className="p-3">{t("materialSamples.col.needBy")}</th>
+                <th className="hidden p-3 sm:table-cell">{t("materialSamples.col.brand")}</th>
+                <th className="hidden p-3 sm:table-cell">{t("materialSamples.col.needBy")}</th>
                 <th className="p-3">{t("materialSamples.col.status")}</th>
               </tr>
             </thead>
@@ -233,14 +232,21 @@ function MaterialSamplesPanel({ projectId }: { projectId: number }) {
                   {...rowAction(() => setSelectedId(item.id))}
                 >
                   <td className="whitespace-nowrap p-3 font-medium">{item.code}</td>
-                  <td className="min-w-[14rem] p-3">
+                  <td className="p-3 sm:min-w-[14rem]">
                     <span className="block">{item.name}</span>
                     <span className="block text-xs text-muted-foreground">
                       {item.specification}
                     </span>
+                    <span className="block text-xs text-muted-foreground sm:hidden">
+                      {[item.brand, item.origin].filter(Boolean).join(" · ")}
+                    </span>
                   </td>
-                  <td className="p-3">{[item.brand, item.origin].filter(Boolean).join(" · ")}</td>
-                  <td className="whitespace-nowrap p-3">{date(item.needByDate)}</td>
+                  <td className="hidden p-3 sm:table-cell">
+                    {[item.brand, item.origin].filter(Boolean).join(" · ")}
+                  </td>
+                  <td className="hidden whitespace-nowrap p-3 sm:table-cell">
+                    {date(item.needByDate)}
+                  </td>
                   <td className="p-3">
                     {statusBadge(item)}
                     {item.lateDays > 0 ? (
@@ -407,6 +413,7 @@ function Rounds({
               <Button
                 key={file.id}
                 variant="outline"
+                className="h-auto max-w-full whitespace-normal break-all text-left"
                 size="sm"
                 onClick={() => onDownload(round, file.id, file.fileName)}
               >
@@ -429,6 +436,7 @@ function Rounds({
               {round.confirmation ? (
                 <Button
                   variant="outline"
+                  className="h-auto max-w-full whitespace-normal break-all text-left"
                   size="sm"
                   onClick={() => onDownload(round, null, round.confirmation!.fileName)}
                 >

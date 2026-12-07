@@ -80,14 +80,6 @@
     "ja": "購入と施工の前に、施主または監理者へ材料サンプルを提出し、確認ファイル付きで結果を保管します。"
   },
   {
-    "key": "materialSamples.flow",
-    "category": "materialSamples",
-    "vi": "Lập phiếu, trình mẫu cho CĐT hoặc TVGS, ghi kết quả. Mẫu không đạt thì trình lại trên cùng phiếu.",
-    "en": "Create a slip, submit the sample to the owner or consultant, record the result. A failed sample is submitted again on the same slip.",
-    "zh": "编制报批单，向业主或监理提交样品，记录结果。不合格的样品在同一张单上重新提交。",
-    "ja": "票を作成し、施主または監理者にサンプルを提出して結果を記録します。不合格の場合は同じ票で再提出します。"
-  },
-  {
     "key": "materialSamples.new",
     "category": "materialSamples",
     "vi": "Lập phiếu mẫu",
