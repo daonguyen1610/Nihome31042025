@@ -97,6 +97,8 @@ const ProjectView = () => {
             <div className="overflow-hidden rounded-lg border bg-card">
               <div className="aspect-[16/9] bg-muted">
                 <img
+                  loading="lazy"
+                  decoding="async"
                   src={project.imageUrl}
                   alt={project.name}
                   className="w-full h-full object-cover"
@@ -207,6 +209,8 @@ const ProjectView = () => {
         <DialogContent className="border-0 bg-transparent p-1 shadow-none sm:max-w-5xl">
           {selectedImage ? (
             <img
+              loading="lazy"
+              decoding="async"
               src={selectedImage}
               alt={project.name}
               className="max-h-[82vh] w-full rounded-md object-contain"

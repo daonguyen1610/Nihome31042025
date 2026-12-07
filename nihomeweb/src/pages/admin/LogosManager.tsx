@@ -410,6 +410,8 @@ const LogosManager = ({ kind, titleKey }: { kind: Kind; titleKey: string }) => {
                   </div>
                   <div className={imageFrameClassName}>
                     <img
+                      loading="lazy"
+                      decoding="async"
                       src={item.imageUrl}
                       alt={item.name}
                       className="max-w-full max-h-full object-contain p-2"
@@ -606,7 +608,7 @@ const LogoPreview = ({
 
         <div className="logo-preview-image">
           {hasImage ? (
-            <img src={imageUrl} alt={displayName} />
+            <img loading="lazy" decoding="async" src={imageUrl} alt={displayName} />
           ) : (
             <div className="logo-preview-empty">
               <ImageIcon className="w-7 h-7" />

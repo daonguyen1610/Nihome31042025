@@ -159,6 +159,8 @@ function SurveyMediaThumbnail({
   }
   return (
     <img
+      loading="lazy"
+      decoding="async"
       src={url}
       alt={media.originalFileName}
       className="h-full w-full object-cover"

@@ -287,7 +287,13 @@ export default function UserList() {
   const avatar = (user: UserListItemResponse) => (
     <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary/10 text-sm font-semibold text-primary">
       {user.avatarUrl ? (
-        <img src={user.avatarUrl} alt="" className="h-full w-full rounded-full object-cover" />
+        <img
+          loading="lazy"
+          decoding="async"
+          src={user.avatarUrl}
+          alt=""
+          className="h-full w-full rounded-full object-cover"
+        />
       ) : (
         (user.fullName?.[0]?.toUpperCase() ?? <UserRound className="h-4 w-4" />)
       )}

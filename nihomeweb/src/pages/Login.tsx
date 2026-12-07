@@ -78,6 +78,7 @@ const Login = () => {
                   aria-label={t("auth.password")}
                   required
                   type="password"
+                  autoComplete="current-password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder={t("auth.password")}

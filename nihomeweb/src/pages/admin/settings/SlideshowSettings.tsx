@@ -315,6 +315,8 @@ const SlideshowSettings = () => {
                           />
                         ) : (
                           <img
+                            loading="lazy"
+                            decoding="async"
                             src={slide.imageUrl}
                             alt={slide.title}
                             className="h-full w-full object-cover"
@@ -486,6 +488,8 @@ const SlideshowSettings = () => {
                       />
                     ) : (
                       <img
+                        loading="lazy"
+                        decoding="async"
                         src={draft.imageUrl}
                         alt={draft.title || t("set.slideshow.previewAlt")}
                         className="h-full w-full object-cover"

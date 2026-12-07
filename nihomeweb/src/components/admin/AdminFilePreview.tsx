@@ -439,6 +439,8 @@ export default function AdminFilePreview({
             <PdfPreview blob={fileBlob!} testId={testId} />
           ) : previewKind === "image" ? (
             <img
+              loading="lazy"
+              decoding="async"
               src={effectiveHref}
               alt={displayName}
               className="max-h-[70vh] max-w-full object-contain"

@@ -24,6 +24,14 @@ export function matchesSearch(haystack: string | null | undefined, needle: strin
   return normalizeSearch(haystack).includes(n);
 }
 
+/**
+ * True while an input method editor (Chinese, Japanese, Korean) is converting text. Its confirming
+ * Enter must not submit: Chrome and Firefox set isComposing, and Safari reports keyCode 229.
+ */
+export function isImeComposing(e: KeyboardEvent<HTMLElement>) {
+  return e.nativeEvent.isComposing || e.keyCode === 229;
+}
+
 /** Click and keyboard (Enter/Space) props for a table row or list item that opens a record. */
 export function rowAction(open: () => void) {
   return {

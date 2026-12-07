@@ -224,6 +224,8 @@ const ContentBlockEditor = ({ value, onChange, folder }: ContentBlockEditorProps
                       <div className="space-y-2">
                         {block.url && (
                           <img
+                            loading="lazy"
+                            decoding="async"
                             src={block.url}
                             alt=""
                             className="aspect-video w-full rounded-lg bg-muted object-cover"

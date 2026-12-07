@@ -897,7 +897,7 @@ const AdminLayout = ({ children }: { children: ReactNode }) => {
   };
 
   return (
-    <div className="admin-scope min-h-screen flex">
+    <div className="admin-scope min-h-dvh flex">
       <a
         href="#admin-content"
         className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50 focus:rounded-md focus:border focus:bg-background focus:px-4 focus:py-2 focus:text-sm focus:font-medium"
@@ -907,7 +907,7 @@ const AdminLayout = ({ children }: { children: ReactNode }) => {
       {/* Sidebar */}
       <aside
         className={cn(
-          "fixed lg:sticky top-0 left-0 z-40 h-screen transition-[transform,width,visibility] duration-200 ease-out bg-background border-r flex flex-col",
+          "fixed lg:sticky top-0 left-0 z-40 h-dvh transition-[transform,width,visibility] duration-200 ease-out bg-background border-r flex flex-col",
           effectiveCollapsed ? "lg:w-20" : "lg:w-72",
           "w-72",
           open ? "translate-x-0" : "-translate-x-full max-lg:invisible lg:translate-x-0",
