@@ -191,7 +191,7 @@ public sealed class CmScheduleConcurrencyTests
                     CreatedByUserId = user.Id,
                     Items = [new ProjectScheduleItem { Node = node, WbsCode = "1.1", Title = "Thi công móng", PlannedStart = start, PlannedEnd = end }]
                 };
-                var task = new ConstructionTask { DesignProject = design, ProjectScheduleNode = node, TaskCode = "TC-MONG", Wbs = "1.1", Name = "Thi công móng", PlannedStart = start, PlannedEnd = end, ProgressReportedAt = DateTime.UtcNow, ProgressReportedByUserId = user.Id };
+                var task = new ConstructionTask { DesignProject = design, OperationalProject = project, ProjectScheduleNode = node, TaskCode = "TC-MONG", Wbs = "1.1", Name = "Thi công móng", PlannedStart = start, PlannedEnd = end, ProgressReportedAt = DateTime.UtcNow, ProgressReportedByUserId = user.Id };
                 db.AddRange(task, crm, new OperationalProjectMember { OperationalProject = project, UserId = user.Id, StartedAt = DateTime.UtcNow.AddDays(-1), Position = "Chỉ huy trưởng" }, new SiteSettings());
                 await db.SaveChangesAsync();
                 db.CmScheduleBaselines.Add(new CmScheduleBaseline

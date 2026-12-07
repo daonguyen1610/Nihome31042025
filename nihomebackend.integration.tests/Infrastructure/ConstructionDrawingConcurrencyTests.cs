@@ -132,6 +132,7 @@ public sealed class ConstructionDrawingConcurrencyTests
                 var task = new ConstructionTask
                 {
                     DesignProject = project,
+                    OperationalProject = project.OperationalProject,
                     TaskCode = "FOUNDATION-F1",
                     Wbs = "1.1.1",
                     Name = "Install foundation reinforcement F1",

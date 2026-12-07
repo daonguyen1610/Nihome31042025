@@ -234,12 +234,18 @@ namespace nihomebackend.Migrations
 
             // Groups that already share a key within one Project: reported, not blocking (spec 001, FR-028).
             migrationBuilder.Sql(@"
-                PRINT N'construction_tasks: ' + CAST((SELECT COUNT(*) FROM (SELECT 1 AS n FROM construction_tasks GROUP BY OperationalProjectId, TaskCode HAVING COUNT(*) > 1) q) AS nvarchar(20)) + N' groups already share a key within one Project.';
-                PRINT N'site_diaries: ' + CAST((SELECT COUNT(*) FROM (SELECT 1 AS n FROM site_diaries GROUP BY OperationalProjectId, DiaryDate HAVING COUNT(*) > 1) q) AS nvarchar(20)) + N' groups already share a key within one Project.';
-                PRINT N'punch_items: ' + CAST((SELECT COUNT(*) FROM (SELECT 1 AS n FROM punch_items GROUP BY OperationalProjectId, PunchCode HAVING COUNT(*) > 1) q) AS nvarchar(20)) + N' groups already share a key within one Project.';
-                PRINT N'acceptance_records: ' + CAST((SELECT COUNT(*) FROM (SELECT 1 AS n FROM acceptance_records GROUP BY OperationalProjectId, AcceptanceCode HAVING COUNT(*) > 1) q) AS nvarchar(20)) + N' groups already share a key within one Project.';
-                PRINT N'as_built_documents: ' + CAST((SELECT COUNT(*) FROM (SELECT 1 AS n FROM as_built_documents GROUP BY OperationalProjectId, DocumentCode HAVING COUNT(*) > 1) q) AS nvarchar(20)) + N' groups already share a key within one Project.';
-                PRINT N'handover_records: ' + CAST((SELECT COUNT(*) FROM (SELECT 1 AS n FROM handover_records GROUP BY OperationalProjectId HAVING COUNT(*) > 1) q) AS nvarchar(20)) + N' groups already share a key within one Project.';");
+                DECLARE @dup_construction_tasks int = (SELECT COUNT(*) FROM (SELECT 1 AS n FROM construction_tasks GROUP BY OperationalProjectId, TaskCode HAVING COUNT(*) > 1) q);
+                PRINT N'construction_tasks: ' + CAST(@dup_construction_tasks AS nvarchar(20)) + N' groups already share a key within one Project.';
+                DECLARE @dup_site_diaries int = (SELECT COUNT(*) FROM (SELECT 1 AS n FROM site_diaries GROUP BY OperationalProjectId, DiaryDate HAVING COUNT(*) > 1) q);
+                PRINT N'site_diaries: ' + CAST(@dup_site_diaries AS nvarchar(20)) + N' groups already share a key within one Project.';
+                DECLARE @dup_punch_items int = (SELECT COUNT(*) FROM (SELECT 1 AS n FROM punch_items GROUP BY OperationalProjectId, PunchCode HAVING COUNT(*) > 1) q);
+                PRINT N'punch_items: ' + CAST(@dup_punch_items AS nvarchar(20)) + N' groups already share a key within one Project.';
+                DECLARE @dup_acceptance_records int = (SELECT COUNT(*) FROM (SELECT 1 AS n FROM acceptance_records GROUP BY OperationalProjectId, AcceptanceCode HAVING COUNT(*) > 1) q);
+                PRINT N'acceptance_records: ' + CAST(@dup_acceptance_records AS nvarchar(20)) + N' groups already share a key within one Project.';
+                DECLARE @dup_as_built_documents int = (SELECT COUNT(*) FROM (SELECT 1 AS n FROM as_built_documents GROUP BY OperationalProjectId, DocumentCode HAVING COUNT(*) > 1) q);
+                PRINT N'as_built_documents: ' + CAST(@dup_as_built_documents AS nvarchar(20)) + N' groups already share a key within one Project.';
+                DECLARE @dup_handover_records int = (SELECT COUNT(*) FROM (SELECT 1 AS n FROM handover_records GROUP BY OperationalProjectId HAVING COUNT(*) > 1) q);
+                PRINT N'handover_records: ' + CAST(@dup_handover_records AS nvarchar(20)) + N' groups already share a key within one Project.';");
 
             migrationBuilder.AlterColumn<int>(
                 name: "OperationalProjectId",
