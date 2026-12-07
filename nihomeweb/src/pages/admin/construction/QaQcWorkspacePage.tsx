@@ -478,7 +478,7 @@ export function QaQcDossiersPanel({
                       data-testid={`qa-qc-submit-${row.id}`}
                     >
                       <Send className="mr-2 h-4 w-4" />
-                      {t("construction.common.submit")}
+                      {t("construction.qaQc.submitForCheck")}
                     </Button>
                     <Button size="sm" variant="outline" onClick={() => openEdit(row)}>
                       <Pencil className="mr-2 h-4 w-4" />

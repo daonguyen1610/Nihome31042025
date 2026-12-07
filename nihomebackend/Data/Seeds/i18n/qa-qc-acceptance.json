@@ -48,6 +48,14 @@
     "ja": "発注者検査合格"
   },
   {
+    "key": "construction.qaQc.submitForCheck",
+    "category": "construction",
+    "vi": "Gửi duyệt",
+    "en": "Send for review",
+    "zh": "提交审核",
+    "ja": "確認へ送る"
+  },
+  {
     "key": "construction.qaQc.returnAction",
     "category": "construction",
     "vi": "Trả lại",
