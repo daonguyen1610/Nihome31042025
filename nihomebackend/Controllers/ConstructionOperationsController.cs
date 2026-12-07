@@ -14,6 +14,7 @@ namespace NihomeBackend.Controllers;
 [Route("api/v1/operational-projects/{projectId:int}/construction")]
 public sealed class ConstructionOperationsController(
     IConstructionOperationsService service,
+    IQaQcAcceptanceService acceptance,
     IProjectAccessService access,
     IPermissionService permissions,
     IAuditLogger audit) : ControllerBase
@@ -85,7 +86,7 @@ public sealed class ConstructionOperationsController(
     { request.RowVersion = CrmConcurrency.ResolveRequiredRequestToken(Request, request.RowVersion); return RunManage(projectId, "construction.qa-qc", (uid, supervisor) => service.UpdateDossierAsync(projectId, id, request, request.RowVersion, uid, ct, supervisor)); }
     [HttpPost("qa-qc/dossiers/{id:int}/submit"), RequirePermission("construction.qa-qc", "view"), Idempotency("construction.qa-qc.dossier.submit", requireKey: true)]
     public Task<IActionResult> SubmitDossier(int projectId, int id, ProcurementTransitionRequest request, CancellationToken ct)
-    { request.RowVersion = CrmConcurrency.ResolveRequiredRequestToken(Request, request.RowVersion); return RunManage(projectId, "construction.qa-qc", (uid, supervisor) => service.SubmitDossierAsync(projectId, id, request.RowVersion, uid, ct, supervisor)); }
+    { request.RowVersion = CrmConcurrency.ResolveRequiredRequestToken(Request, request.RowVersion); return RunManage(projectId, "construction.qa-qc", (uid, supervisor) => acceptance.SubmitAsync(projectId, id, request.RowVersion!, uid, supervisor, ct)); }
     [HttpDelete("qa-qc/dossiers/{id:int}"), RequirePermission("construction.qa-qc", "view"), Idempotency("construction.qa-qc.dossier.delete", requireKey: true)]
     public Task<IActionResult> DeleteDossier(int projectId, int id, ConfirmDeletionRequest request, CancellationToken ct) =>
         RunManage(projectId, "construction.qa-qc", async (uid, _) =>
@@ -93,7 +94,16 @@ public sealed class ConstructionOperationsController(
                 () => service.DeleteDossierAsync(projectId, id, request, uid, ct, false)));
     [HttpPost("qa-qc/dossiers/{id:int}/cm-decision"), RequirePermission("construction.qa-qc", "cm-review"), Idempotency("construction.qa-qc.dossier.cm-decision", requireKey: true)]
     public Task<IActionResult> DecideDossier(int projectId, int id, CmDecisionRequest request, CancellationToken ct)
-    { request.RowVersion = CrmConcurrency.ResolveRequiredRequestToken(Request, request.RowVersion); return Run(projectId, uid => service.DecideDossierAsync(projectId, id, request, uid, ct)); }
+    { request.RowVersion = CrmConcurrency.ResolveRequiredRequestToken(Request, request.RowVersion); return Run(projectId, uid => acceptance.CmDecideAsync(projectId, id, request, uid, ct)); }
+    [HttpPost("qa-qc/dossiers/{id:int}/site-check"), RequirePermission("construction.qa-qc", "site-check"), Idempotency("construction.qa-qc.dossier.site-check", requireKey: true)]
+    public Task<IActionResult> SiteCheckDossier(int projectId, int id, QaQcSiteCheckRequest request, CancellationToken ct)
+    { request.RowVersion = CrmConcurrency.ResolveRequiredRequestToken(Request, request.RowVersion); return Run(projectId, uid => acceptance.SiteCheckAsync(projectId, id, request, uid, ct)); }
+    [HttpPost("qa-qc/dossiers/{id:int}/owner-invite"), RequirePermission("construction.qa-qc", "site-check"), Idempotency("construction.qa-qc.dossier.owner-invite", requireKey: true)]
+    public Task<IActionResult> InviteOwner(int projectId, int id, QaQcOwnerInviteRequest request, CancellationToken ct)
+    { request.RowVersion = CrmConcurrency.ResolveRequiredRequestToken(Request, request.RowVersion); return Run(projectId, uid => acceptance.InviteOwnerAsync(projectId, id, request, uid, ct)); }
+    [HttpPost("qa-qc/dossiers/{id:int}/owner-result"), RequirePermission("construction.qa-qc", "site-check"), Idempotency("construction.qa-qc.dossier.owner-result", requireKey: true)]
+    public Task<IActionResult> RecordOwnerResult(int projectId, int id, QaQcOwnerResultRequest request, CancellationToken ct)
+    { request.RowVersion = CrmConcurrency.ResolveRequiredRequestToken(Request, request.RowVersion); return Run(projectId, uid => acceptance.RecordOwnerResultAsync(projectId, id, request, uid, ct)); }
 
     [HttpGet("qs-batches"), RequirePermission("construction.qs", "view")]
     public Task<IActionResult> Qs(int projectId, CancellationToken ct) => Run(projectId, uid => service.ListQsAsync(projectId, ct));
@@ -129,6 +139,7 @@ public sealed class ConstructionOperationsController(
         if (!await access.CanViewOperationalProjectAsync(userId, projectId, HttpContext.RequestAborted)) return NotFound();
         try { var value = await action(userId); if (value is null) return NotFound(); return created ? StatusCode(StatusCodes.Status201Created, value) : Ok(value); }
         catch (ConstructionOperationException ex) { return BadRequest(new { message = ex.Message }); }
+        catch (QaQcAcceptanceException ex) { return BadRequest(new { code = ex.Code, field = ex.Field, message = ex.Message }); }
     }
 
     private async Task<IActionResult> RunOptional<T>(int projectId, Func<int, Task<T?>> action)
@@ -164,6 +175,7 @@ public sealed class ConstructionOperationsController(
         if (!supervisor && !await permissions.HasAsync(userId, $"{module}.create", ct)) return Forbid();
         try { var value = await action(userId, supervisor); if (value is null) return NotFound(); return created ? StatusCode(StatusCodes.Status201Created, value) : Ok(value); }
         catch (ConstructionOperationException ex) { return BadRequest(new { message = ex.Message }); }
+        catch (QaQcAcceptanceException ex) { return BadRequest(new { code = ex.Code, field = ex.Field, message = ex.Message }); }
         catch (DeletionPlanChangedException ex) { return Conflict(new { message = ex.Message }); }
     }
 

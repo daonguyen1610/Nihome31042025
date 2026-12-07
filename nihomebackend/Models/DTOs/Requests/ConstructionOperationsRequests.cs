@@ -46,6 +46,31 @@ public sealed class UpsertConstructionResourceRequest : IConcurrencyRequest
     public string? RowVersion { get; set; }
 }
 
+/// <summary>The site commander (CHT) checks a QA/QC dossier. A reason is needed to return it.</summary>
+public sealed class QaQcSiteCheckRequest : IConcurrencyRequest
+{
+    public bool Approved { get; set; }
+    [MaxLength(2000)] public string? Reason { get; set; }
+    public string? RowVersion { get; set; }
+}
+
+/// <summary>The day the owner (CĐT) or consultant (TVGS) was invited, as yyyy-MM-dd.</summary>
+public sealed class QaQcOwnerInviteRequest : IConcurrencyRequest
+{
+    [Required] public string InvitedDate { get; set; } = string.Empty;
+    public string? RowVersion { get; set; }
+}
+
+/// <summary>The owner's answer. An acceptance needs the signed minutes, a rejection needs a reason.</summary>
+public sealed class QaQcOwnerResultRequest : IConcurrencyRequest
+{
+    public bool Accepted { get; set; }
+    [Required] public string ResultDate { get; set; } = string.Empty;
+    [MaxLength(2000)] public string? Comment { get; set; }
+    public long? SignedDocumentId { get; set; }
+    public string? RowVersion { get; set; }
+}
+
 public sealed class CmDecisionRequest : IConcurrencyRequest
 {
     public bool Approved { get; set; }
