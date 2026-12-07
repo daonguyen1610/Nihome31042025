@@ -300,7 +300,14 @@ sideways. Each paginated dataset has its own pagination and shows its true total
 Chosen on 2026-11-26. New and migrated screens follow these; Dashboard, the
 contract list and the contract detail are the reference implementations.
 
-**List.** `PageHeader` (title, total, one line of help, actions with one primary)
+**Page help.** A page's help text is not printed under its title. `PageHeader` puts it in
+a popover behind an info button named "About this page", so a page opens on its work.
+Text a person needs to act stays on the page: the reason an action is blocked, the
+rule beside a field that is easy to get wrong, an empty state and its next step.
+The same sentence never appears twice on one screen, and an empty state does not
+repeat a button that the toolbar already shows.
+
+**List.** `PageHeader` (title, total, actions with one primary; help behind an info button)
 → `ListTabs`, quick views with counts, overdue first after "All"; empty views are
 left out → `ListPanel`, one bordered surface holding search, a "Filters" button
 with the number in effect, "Columns" where a table has optional reference
@@ -330,7 +337,7 @@ delivered.
 
 **Project workspace.** A page that lists or edits records inside one project (the
 construction portals, project reports, a project's contracts and documents) opens
-with the same frame: `PageHeader` (title, one line of help, actions) → one bordered
+with the same frame: `PageHeader` (title, actions; help behind an info button) → one bordered
 project bar → one underlined tab row if the page has tabs → content.
 
 The project bar is one bordered row, built by the shared `ProjectBar`: a labelled

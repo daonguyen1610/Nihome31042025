@@ -67,6 +67,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { SearchableSelect } from "@/components/ui/searchable-select";
+import { PageHeader } from "@/components/admin/ListLayout";
 import {
   Dialog,
   DialogContent,
@@ -880,39 +881,34 @@ const AdminPermits = () => {
   return (
     <AdminLayout>
       <div className="space-y-4">
-        <header className="flex flex-wrap items-start justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-primary/20 bg-primary/5 text-primary">
-              <ShieldCheck className="h-5 w-5" aria-hidden="true" />
-            </span>
-            <div className="flex flex-col gap-1">
-              <h1 className="text-foreground text-2xl font-semibold">{t("permits.title")}</h1>
-              <p className="text-sm text-muted-foreground">{t("permits.subtitle")}</p>
-            </div>
-          </div>
-          {canManage ? (
-            <div className="flex w-full flex-col items-end gap-1 sm:w-auto">
-              <Button
-                size="sm"
-                className="w-full sm:w-auto"
-                disabled={!projectId}
-                aria-describedby={!projectId ? "permit-setup-hint" : undefined}
-                onClick={() => projectId && setSetupProjectId(projectId)}
-              >
-                <Plus className="mr-1 h-4 w-4" />
-                {t("permits.setupLegal")}
-              </Button>
-              {!projectId ? (
-                <p
-                  id="permit-setup-hint"
-                  className="max-w-64 text-right text-xs text-muted-foreground"
+        <PageHeader
+          title={t("permits.title")}
+          description={t("permits.subtitle")}
+          actions={
+            canManage ? (
+              <div className="flex w-full flex-col items-end gap-1 sm:w-auto">
+                <Button
+                  size="sm"
+                  className="w-full sm:w-auto"
+                  disabled={!projectId}
+                  aria-describedby={!projectId ? "permit-setup-hint" : undefined}
+                  onClick={() => projectId && setSetupProjectId(projectId)}
                 >
-                  {t("permits.setupLegalHint")}
-                </p>
-              ) : null}
-            </div>
-          ) : null}
-        </header>
+                  <Plus className="mr-1 h-4 w-4" />
+                  {t("permits.setupLegal")}
+                </Button>
+                {!projectId ? (
+                  <p
+                    id="permit-setup-hint"
+                    className="max-w-64 text-right text-xs text-muted-foreground"
+                  >
+                    {t("permits.setupLegalHint")}
+                  </p>
+                ) : null}
+              </div>
+            ) : undefined
+          }
+        />
 
         {/* Risk register */}
         {has("permit.templates.view") ? <LegalChecklistTemplates /> : null}

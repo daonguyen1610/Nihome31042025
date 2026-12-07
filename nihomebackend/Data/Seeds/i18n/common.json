@@ -1560,6 +1560,14 @@
     "ja": "絞り込みを解除"
   },
   {
+    "key": "list.pageHelp",
+    "category": "common",
+    "vi": "Giới thiệu trang",
+    "en": "About this page",
+    "zh": "关于此页面",
+    "ja": "このページについて"
+  },
+  {
     "key": "list.filters",
     "category": "common",
     "vi": "Bộ lọc",

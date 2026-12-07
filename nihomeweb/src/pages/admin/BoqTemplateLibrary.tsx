@@ -22,6 +22,7 @@ import {
   type BoqLibrarySheetOutline,
   type BoqLibraryTemplate,
 } from "@/services/adminApi";
+import { PageHeader } from "@/components/admin/ListLayout";
 
 type Selection = { code: string; sheet?: string };
 
@@ -96,10 +97,7 @@ const BoqTemplateLibrary = () => {
   return (
     <AdminLayout>
       <div className="space-y-4" data-testid="boq-library">
-        <header>
-          <h1 className="text-2xl font-semibold tracking-tight">{t("boqLibrary.title")}</h1>
-          <p className="text-sm text-muted-foreground">{t("boqLibrary.subtitle")}</p>
-        </header>
+        <PageHeader title={t("boqLibrary.title")} description={t("boqLibrary.subtitle")} />
         <MaterialRatesNav active="boq" />
         <ol className="grid gap-2 rounded-lg border bg-primary/5 p-3 text-sm sm:grid-cols-3">
           {["download", "fill", "upload"].map((step, index) => (

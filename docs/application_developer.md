@@ -2785,7 +2785,7 @@ Menu Thi công chia theo vai trò; mỗi màn thuộc đúng một mục menu.
 
 - Mọi trang bọc trong `ConstructionWorkspaceShell`: giữ `?projectId` trên URL (mặc định
   dự án đầu tiên), tải dự án và truyền `{ projectId, designProjectId, designProjects }`.
-  Đầu trang là `PageHeader`, rồi thanh dự án `components/admin/ProjectBar.tsx`: bộ chọn
+  Đầu trang là `PageHeader` (mô tả trang nằm trong popover sau nút thông tin, khoá `list.pageHelp`), rồi thanh dự án `components/admin/ProjectBar.tsx`: bộ chọn
   dự án, trạng thái (cùng nhãn và màu với trang Dự án vận hành), khách hàng và quản lý từ
   breakpoint `sm`. Kiểm soát cung ứng (`procurement-project`) và RFQ (`rfq-project`) dùng
   cùng thanh này; nút làm mới của Kiểm soát cung ứng nằm cạnh bộ chọn.

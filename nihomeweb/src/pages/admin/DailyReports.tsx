@@ -26,6 +26,7 @@ import {
   type DailyWorkReportItem,
   type DepartmentDailyReports,
 } from "@/services/admin/myWorkApi";
+import { PageHeader } from "@/components/admin/ListLayout";
 
 function ReportBody({ report }: { report: DailyWorkReport }) {
   const { t, lang } = useI18n();
@@ -471,12 +472,7 @@ export default function DailyReports() {
   return (
     <AdminLayout>
       <div className="space-y-5">
-        <div>
-          <h1 className="text-2xl font-semibold">{t("dailyReport.title")}</h1>
-          <p className="mt-1 max-w-prose text-sm text-muted-foreground">
-            {t("dailyReport.subtitle")}
-          </p>
-        </div>
+        <PageHeader title={t("dailyReport.title")} description={t("dailyReport.subtitle")} />
         <TodayReport />
         {(isHead || canViewAll) && <DepartmentReports canViewAll={canViewAll} />}
         <MyHistory />

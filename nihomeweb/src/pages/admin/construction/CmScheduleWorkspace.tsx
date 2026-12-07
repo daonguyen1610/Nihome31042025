@@ -245,16 +245,10 @@ export function CmScheduleWorkspace({
       {data && (
         <>
           {!selected && (
-            <div
-              className="space-y-5 rounded-xl border bg-card p-5 sm:p-6"
-              data-testid="cm-schedule-setup"
-            >
-              <div className="space-y-2">
-                <h3 className="font-semibold">{t("scheduleUx.setupHeading")}</h3>
-                <p className="max-w-3xl text-sm text-muted-foreground">
-                  {t("scheduleUx.setupDescription")}
-                </p>
-              </div>
+            <div className="space-y-5" data-testid="cm-schedule-setup">
+              <p className="max-w-3xl text-sm text-muted-foreground">
+                {t("scheduleUx.setupDescription")}
+              </p>
               <ol className="list-decimal space-y-5 pl-5 marker:font-semibold">
                 <li className="space-y-2 pl-1">
                   <p className="font-medium">{t("scheduleUx.crmStep")}</p>

@@ -119,6 +119,7 @@ import {
   type WorkPackagePurpose,
   type WorkPackageStatus,
 } from "@/services/adminApi";
+import { PageHeader } from "@/components/admin/ListLayout";
 
 const PACKAGE_STATUS_ICON: Record<WorkPackageStatus, LucideIcon> = {
   Planned: Circle,
@@ -1451,23 +1452,18 @@ const DepartmentWorkPackages = () => {
           </>
         ) : (
           <>
-            <div className="flex flex-wrap items-end justify-between gap-4">
-              <div className="flex items-center gap-3">
-                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-primary/20 bg-primary/5 text-primary">
-                  <ListChecks className="h-5 w-5" aria-hidden="true" />
-                </span>
-                <div>
-                  <h1 className="text-2xl font-semibold">{t(activeSubPage.titleKey)}</h1>
-                  <p className="mt-1 text-muted-foreground">{t(activeSubPage.descriptionKey)}</p>
-                </div>
-              </div>
-              {canCreate && (
-                <Button className="w-full sm:w-auto" onClick={openCreatePackage}>
-                  <Plus className="mr-2 h-4 w-4" />
-                  {t("workPackages.action.create")}
-                </Button>
-              )}
-            </div>
+            <PageHeader
+              title={t(activeSubPage.titleKey)}
+              description={t(activeSubPage.descriptionKey)}
+              actions={
+                canCreate ? (
+                  <Button className="w-full sm:w-auto" onClick={openCreatePackage}>
+                    <Plus className="mr-2 h-4 w-4" />
+                    {t("workPackages.action.create")}
+                  </Button>
+                ) : undefined
+              }
+            />
             <nav
               className="grid grid-cols-3 gap-1 rounded-lg bg-muted p-1 sm:inline-flex sm:flex-wrap"
               aria-label={t("workPackages.subpage.navLabel")}
