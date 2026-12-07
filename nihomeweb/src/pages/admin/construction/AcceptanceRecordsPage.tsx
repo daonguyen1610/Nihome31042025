@@ -145,6 +145,7 @@ const formatDateTime = (iso: string | null | undefined) => {
 
 export function AcceptanceRecordsPanel({
   designProjectId,
+  operationalProjectId = null,
   scope = "execute",
 }: DesignProjectScopeProps) {
   const uiError = useUiError();
@@ -240,8 +241,13 @@ export function AcceptanceRecordsPanel({
     let cancelled = false;
     (async () => {
       try {
+        // Any task of the Project may be accepted, whichever dossier it came from.
         const res = await collectLookupPages((page) =>
-          adminApi.listConstructionTasks({ designProjectId: projectId, pageSize: 200, page }),
+          adminApi.listConstructionTasks(
+            operationalProjectId != null
+              ? { operationalProjectId, pageSize: 200, page }
+              : { designProjectId: projectId, pageSize: 200, page },
+          ),
         );
         if (!cancelled) setTasks(res.data.items ?? []);
       } catch {
@@ -251,7 +257,7 @@ export function AcceptanceRecordsPanel({
     return () => {
       cancelled = true;
     };
-  }, [projectId]);
+  }, [operationalProjectId, projectId]);
 
   const responsibleOptions = useMemo(() => {
     const options = new Map<number, string>();

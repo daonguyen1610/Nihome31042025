@@ -6,7 +6,6 @@ import { ADMIN_PERMS } from "@/lib/adminPermissions";
 import { useI18n } from "@/lib/i18n";
 import { ResourceRequestsPanel } from "./BchResourceRequestsPage";
 import { ConstructionWorkspaceShell } from "./ConstructionWorkspaceShell";
-import { NoDesignProjectNotice } from "./NoDesignProjectNotice";
 import { SiteDiaryPanel } from "./SiteDiaryPage";
 
 type Tab = "resources" | "diary";
@@ -42,8 +41,7 @@ export function BchOperationsPortal() {
       testId="bch-resource-page"
       touchFriendly
     >
-      {({ projectId: operationalProjectId, designProjectId, designProjects }) => {
-        const effectiveDesignProjectId = designProjectId ?? designProjects[0]?.id ?? null;
+      {({ projectId: operationalProjectId, designProjectId }) => {
         return (
           <Tabs value={active} onValueChange={changeTab} className="space-y-4">
             <ScrollableTabsList previousLabel={t("common.prev")} nextLabel={t("common.next")}>
@@ -59,14 +57,10 @@ export function BchOperationsPortal() {
             )}
             {canDiary && (
               <TabsContent value="diary">
-                {effectiveDesignProjectId == null ? (
-                  <NoDesignProjectNotice />
-                ) : (
-                  <SiteDiaryPanel
-                    designProjectId={effectiveDesignProjectId}
-                    designProjects={designProjects}
-                  />
-                )}
+                <SiteDiaryPanel
+                  designProjectId={designProjectId}
+                  operationalProjectId={operationalProjectId}
+                />
               </TabsContent>
             )}
           </Tabs>

@@ -153,7 +153,8 @@ const formFromRow = (row: PunchItemResponse): PunchForm => ({
 
 export const PunchListPanel = ({
   designProjectId,
-  operationalProjectId,
+  designProjects = [],
+  operationalProjectId = null,
   scope = "execute",
 }: DesignProjectScopeProps) => {
   const uiError = useUiError();
@@ -173,7 +174,6 @@ export const PunchListPanel = ({
   const [error, setError] = useState<string | null>(null);
 
   // filters
-  const projectId = designProjectId;
   const [status, setStatus] = useState<PunchStatus | "">("");
   const [severity, setSeverity] = useState<PunchSeverity | "">("");
   const [assigneeUserId, setAssigneeUserId] = useState<number | null>(null);
@@ -192,7 +192,8 @@ export const PunchListPanel = ({
   // dialogs
   const [creating, setCreating] = useState(false);
   const [createForm, setCreateForm] = useState<PunchForm>(() => emptyForm());
-  const [createProjectId, setCreateProjectId] = useState<number | null>(null);
+  // Optional source dossier; a punch item caused by design needs one.
+  const [createDossierId, setCreateDossierId] = useState<number | null>(null);
   const [saving, setSaving] = useState(false);
   const [createError, setCreateError] = useState<string | null>(null);
 
@@ -250,7 +251,8 @@ export const PunchListPanel = ({
     setError(null);
     try {
       const params: PunchItemListParams = { page, pageSize };
-      if (projectId != null) params.designProjectId = projectId;
+      if (operationalProjectId != null) params.operationalProjectId = operationalProjectId;
+      else if (designProjectId != null) params.designProjectId = designProjectId;
       if (status) params.status = status;
       if (severity) params.severity = severity;
       if (assigneeUserId != null) params.assigneeUserId = assigneeUserId;
@@ -285,7 +287,8 @@ export const PunchListPanel = ({
   }, [
     startListRequest,
     page,
-    projectId,
+    operationalProjectId,
+    designProjectId,
     status,
     severity,
     assigneeUserId,
@@ -333,13 +336,13 @@ export const PunchListPanel = ({
   // ---- create ----
   const openCreate = () => {
     setCreateForm(emptyForm());
-    setCreateProjectId(projectId);
+    setCreateDossierId(designProjectId);
     setCreateError(null);
     setCreating(true);
   };
   const submitCreate = async () => {
     setCreateError(null);
-    if (createProjectId == null) {
+    if (operationalProjectId == null && createDossierId == null) {
       setCreateError(t("punch.form.projectRequired"));
       return;
     }
@@ -350,7 +353,8 @@ export const PunchListPanel = ({
     setSaving(true);
     try {
       const body: CreatePunchItemRequest = {
-        designProjectId: createProjectId,
+        operationalProjectId,
+        designProjectId: createDossierId,
         title: createForm.title.trim(),
         description: createForm.description.trim() || undefined,
         location: createForm.location.trim() || undefined,
@@ -451,7 +455,11 @@ export const PunchListPanel = ({
         if (verifyRootCause === "Design" && verifyResponsibleUserId == null) {
           toast({
             title: t("common.error"),
-            description: t("punch.form.responsibleDesignerRequired"),
+            description: t(
+              row.designProjectId == null
+                ? "punch.error.designNeedsDossier"
+                : "punch.form.responsibleDesignerRequired",
+            ),
             variant: "destructive",
           });
           return;
@@ -504,7 +512,7 @@ export const PunchListPanel = ({
       try {
         const { data } = await adminApi.getOperationalProjectTeam(
           operationalProjectId,
-          row.designProjectId,
+          row.designProjectId ?? undefined,
         );
         setVerifyCandidates(
           data.members
@@ -1029,6 +1037,23 @@ export const PunchListPanel = ({
               <DialogDescription>{t("punch.form.hint")}</DialogDescription>
             </DialogHeader>
             <div className="space-y-3">
+              {designProjects.length > 0 && (
+                <FieldScope>
+                  <Label>{t("construction.common.sourceDossier")}</Label>
+                  <SearchableSelect
+                    value={createDossierId == null ? "" : String(createDossierId)}
+                    onChange={(v) => setCreateDossierId(v ? Number(v) : null)}
+                    options={[
+                      { value: "", label: t("construction.common.noSourceDossier") },
+                      ...designProjects.map((p) => ({
+                        value: String(p.id),
+                        label: `${p.projectCode} — ${p.name}`,
+                      })),
+                    ]}
+                    placeholder={t("construction.common.noSourceDossier")}
+                  />
+                </FieldScope>
+              )}
               <FieldScope>
                 <Label>{t("punch.field.title")}</Label>
                 <Input
@@ -1138,7 +1163,8 @@ export const PunchListPanel = ({
                     — {detail.title}
                   </SheetTitle>
                   <SheetDescription className="text-xs text-muted-foreground">
-                    {detail.designProjectCode} · {detail.designProjectName}
+                    {detail.operationalProjectCode} · {detail.operationalProjectName}
+                    {detail.designProjectCode && ` · ${detail.designProjectCode}`}
                   </SheetDescription>
                 </SheetHeader>
                 <div className="mt-4 space-y-4">
@@ -1423,7 +1449,12 @@ export const PunchListPanel = ({
                     </SelectContent>
                   </Select>
                 </FieldScope>
-                {verifyRootCause === "Design" && (
+                {verifyRootCause === "Design" && confirmAction.row?.designProjectId == null && (
+                  <p className="text-sm text-muted-foreground">
+                    {t("punch.error.designNeedsDossier")}
+                  </p>
+                )}
+                {verifyRootCause === "Design" && confirmAction.row?.designProjectId != null && (
                   <FieldScope>
                     <Label>{t("punch.field.responsibleDesigner")}</Label>
                     <SearchableSelect

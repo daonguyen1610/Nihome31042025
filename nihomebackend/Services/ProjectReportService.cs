@@ -277,7 +277,7 @@ public sealed class ProjectReportService(
                 DrillDown = new ProjectReportDrillDownResponse
                 {
                     Route = "/admin/construction/tasks",
-                    Query = $"operationalProjectId={task.OperationalProjectId}&taskId={task.Id}",
+                    Query = $"projectId={task.OperationalProjectId}&taskId={task.Id}",
                 },
             }).ToList(),
         };

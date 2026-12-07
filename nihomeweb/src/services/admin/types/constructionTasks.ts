@@ -38,7 +38,11 @@ export interface ConstructionTaskDependencyResponse {
 
 export interface ConstructionTaskResponse {
   id: number;
-  designProjectId: number;
+  operationalProjectId: number;
+  operationalProjectCode?: string | null;
+  operationalProjectName?: string | null;
+  /** The source design dossier, when the record came from one; it always belongs to the same Project. */
+  designProjectId: number | null;
   designProjectCode?: string | null;
   designProjectName?: string | null;
   taskCode: string;
@@ -72,6 +76,7 @@ export interface ConstructionTaskListResponse {
 }
 
 export interface ConstructionTaskListParams {
+  operationalProjectId?: number;
   designProjectId?: number;
   ownerUserId?: number;
   status?: string;
@@ -82,7 +87,8 @@ export interface ConstructionTaskListParams {
 }
 
 export interface CreateConstructionTaskRequest {
-  designProjectId: number;
+  operationalProjectId?: number | null;
+  designProjectId?: number | null;
   taskCode?: string | null;
   wbs?: string | null;
   name: string;

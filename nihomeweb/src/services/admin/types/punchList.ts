@@ -7,7 +7,11 @@ export type PunchRootCause =
 
 export interface PunchItemResponse {
   id: number;
-  designProjectId: number;
+  operationalProjectId: number;
+  operationalProjectCode?: string | null;
+  operationalProjectName?: string | null;
+  /** The source design dossier, when the record came from one; it always belongs to the same Project. */
+  designProjectId: number | null;
   designProjectCode?: string | null;
   designProjectName?: string | null;
   punchCode: string;
@@ -47,6 +51,7 @@ export interface PunchItemListResponse {
 }
 
 export interface PunchItemListParams {
+  operationalProjectId?: number;
   designProjectId?: number;
   assigneeUserId?: number;
   status?: string;
@@ -59,7 +64,8 @@ export interface PunchItemListParams {
 }
 
 export interface CreatePunchItemRequest {
-  designProjectId: number;
+  operationalProjectId?: number | null;
+  designProjectId?: number | null;
   punchCode?: string | null;
   title: string;
   description?: string | null;

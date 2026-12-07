@@ -67,16 +67,12 @@ export function BchQaQcPortal() {
             )}
             {has(ADMIN_PERMS.constructionPunch) && (
               <TabsContent value="punchlist">
-                {effectiveDesignProjectId == null ? (
-                  <NoDesignProjectNotice />
-                ) : (
-                  <PunchListPanel
-                    designProjectId={effectiveDesignProjectId}
-                    designProjects={designProjects}
-                    operationalProjectId={operationalProjectId}
-                    scope="execute"
-                  />
-                )}
+                <PunchListPanel
+                  designProjectId={effectiveDesignProjectId}
+                  designProjects={designProjects}
+                  operationalProjectId={operationalProjectId}
+                  scope="execute"
+                />
               </TabsContent>
             )}
             {has(ADMIN_PERMS.constructionAcceptance) && (
@@ -87,6 +83,7 @@ export function BchQaQcPortal() {
                   <AcceptanceRecordsPanel
                     designProjectId={effectiveDesignProjectId}
                     designProjects={designProjects}
+                    operationalProjectId={operationalProjectId}
                     scope="execute"
                   />
                 )}

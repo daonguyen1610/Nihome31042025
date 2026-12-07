@@ -2268,5 +2268,37 @@
     "en": "Enter all six references (WBS, schedule, S-curve, site team, resource plan and budget) before you save or check readiness to start.",
     "zh": "请填写全部6项引用信息——WBS、进度、S曲线、现场团队、资源计划和预算——以保存或评估开工条件。",
     "ja": "保存または着工条件を評価するには、WBS、工程、Sカーブ、現場体制、資源計画、予算の6つの参照をすべて入力してください。"
+  },
+  {
+    "key": "construction.common.sourceDossier",
+    "category": "construction",
+    "vi": "Hồ sơ thiết kế nguồn (không bắt buộc)",
+    "en": "Source design dossier (optional)",
+    "zh": "来源设计档案（可选）",
+    "ja": "元の設計ファイル（任意）"
+  },
+  {
+    "key": "construction.common.noSourceDossier",
+    "category": "construction",
+    "vi": "Không gắn hồ sơ thiết kế",
+    "en": "No design dossier",
+    "zh": "不关联设计档案",
+    "ja": "設計ファイルなし"
+  },
+  {
+    "key": "construction.error.projectRequired",
+    "category": "construction",
+    "vi": "Chọn Dự án cho hồ sơ thi công (ví dụ PJ-2026-0001).",
+    "en": "Choose a Project for the construction record (for example PJ-2026-0001).",
+    "zh": "请为施工记录选择项目（例如 PJ-2026-0001）。",
+    "ja": "施工記録のプロジェクトを選択してください（例: PJ-2026-0001）。"
+  },
+  {
+    "key": "construction.error.codeConflict",
+    "category": "construction",
+    "vi": "Mã này vừa được người khác dùng trong cùng Dự án. Gửi lại để nhận mã tiếp theo.",
+    "en": "Someone else just used this code in the same Project. Send again to get the next code.",
+    "zh": "此编码刚被同一项目中的其他人使用。请重新提交以获取下一个编码。",
+    "ja": "このコードは同じプロジェクトで他の人が使用したばかりです。もう一度送信すると次のコードが割り当てられます。"
   }
 ]

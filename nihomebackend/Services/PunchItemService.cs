@@ -427,7 +427,7 @@ public class PunchItemService(
         }
         if (project is null)
             throw new PunchItemOperationException(
-                "Lỗi do Thiết kế phải chọn hồ sơ thiết kế nguồn của Dự án. Chọn hồ sơ thiết kế, hoặc đổi nguyên nhân lỗi.",
+                "Lỗi do Thiết kế cần hồ sơ thiết kế nguồn của Dự án, nhưng lỗi này không gắn hồ sơ thiết kế. Chọn nguyên nhân khác, hoặc ghi nhận lại lỗi kèm hồ sơ thiết kế nguồn.",
                 DesignPunchRequiresDossierCode, "designProjectId");
         if (!responsibleDesignUserId.HasValue)
             throw new PunchItemOperationException("Phải chọn người thiết kế chịu trách nhiệm cho lỗi Thiết kế.");

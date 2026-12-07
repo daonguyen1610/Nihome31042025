@@ -204,7 +204,7 @@ export function CmScheduleWorkspace({
           <li key={task.id}>
             <Link
               className="text-sm text-foreground underline decoration-border underline-offset-4 hover:decoration-current"
-              to={`/admin/construction/cm/schedule?tab=tasks&designProjectId=${task.designProjectId}&taskId=${task.id}`}
+              to={`/admin/construction/cm/schedule?tab=tasks&projectId=${projectId}&taskId=${task.id}`}
             >
               {task.taskCode} · {task.name}
             </Link>

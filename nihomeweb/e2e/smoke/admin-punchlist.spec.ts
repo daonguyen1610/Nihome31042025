@@ -65,7 +65,8 @@ test.describe("NIH-146 — Punch list (real-user flow)", () => {
     await Promise.all([
       page.waitForResponse(
         (r) =>
-          r.url().includes("/api/punch-items") && r.url().includes(`designProjectId=${projectId}`),
+          r.url().includes("/api/punch-items") &&
+          r.url().includes(`operationalProjectId=${operationalProjectId}`),
       ),
       page.goto(`${baseURL}/admin/construction/punchlist?projectId=${operationalProjectId}`, {
         waitUntil: "networkidle",

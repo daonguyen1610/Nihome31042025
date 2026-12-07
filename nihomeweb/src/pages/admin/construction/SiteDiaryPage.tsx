@@ -153,7 +153,11 @@ const formFromRow = (row: SiteDiaryResponse): DiaryForm => ({
   note: row.note ?? "",
 });
 
-export const SiteDiaryPanel = ({ designProjectId, scope }: DesignProjectScopeProps) => {
+export const SiteDiaryPanel = ({
+  designProjectId,
+  operationalProjectId = null,
+  scope,
+}: DesignProjectScopeProps) => {
   const uiError = useUiError();
   const { t, lang } = useI18n();
   const { toast } = useToast();
@@ -174,7 +178,6 @@ export const SiteDiaryPanel = ({ designProjectId, scope }: DesignProjectScopePro
   const [error, setError] = useState<string | null>(null);
 
   // filters
-  const projectId = designProjectId;
   const [status, setStatus] = useState<SiteDiaryStatus | "">("");
   const [weatherCode, setWeatherCode] = useState("");
   const [dateFrom, setDateFrom] = useState("");
@@ -192,7 +195,6 @@ export const SiteDiaryPanel = ({ designProjectId, scope }: DesignProjectScopePro
   // dialogs
   const [creating, setCreating] = useState(false);
   const [createForm, setCreateForm] = useState<DiaryForm>(() => emptyForm());
-  const [createProjectId, setCreateProjectId] = useState<number | null>(null);
   const [saving, setSaving] = useState(false);
   const [createError, setCreateError] = useState<string | null>(null);
 
@@ -236,7 +238,9 @@ export const SiteDiaryPanel = ({ designProjectId, scope }: DesignProjectScopePro
     setError(null);
     try {
       const params: SiteDiaryListParams = { page, pageSize };
-      if (projectId != null) params.designProjectId = projectId;
+      // One diary a day per Project, whichever design dossier it came from.
+      if (operationalProjectId != null) params.operationalProjectId = operationalProjectId;
+      else if (designProjectId != null) params.designProjectId = designProjectId;
       if (status) params.status = status;
       if (weatherCode) params.weatherCode = weatherCode;
       if (dateFrom) params.dateFrom = dateFrom;
@@ -269,7 +273,8 @@ export const SiteDiaryPanel = ({ designProjectId, scope }: DesignProjectScopePro
   }, [
     startListRequest,
     page,
-    projectId,
+    operationalProjectId,
+    designProjectId,
     status,
     weatherCode,
     dateFrom,
@@ -309,13 +314,12 @@ export const SiteDiaryPanel = ({ designProjectId, scope }: DesignProjectScopePro
   // ---- create ----
   const openCreate = () => {
     setCreateForm(emptyForm());
-    setCreateProjectId(projectId);
     setCreateError(null);
     setCreating(true);
   };
   const submitCreate = async () => {
     setCreateError(null);
-    if (createProjectId == null) {
+    if (operationalProjectId == null && designProjectId == null) {
       setCreateError(t("siteDiary.form.projectRequired"));
       return;
     }
@@ -330,7 +334,8 @@ export const SiteDiaryPanel = ({ designProjectId, scope }: DesignProjectScopePro
     setSaving(true);
     try {
       const body: CreateSiteDiaryRequest = {
-        designProjectId: createProjectId,
+        operationalProjectId,
+        designProjectId: operationalProjectId == null ? designProjectId : null,
         diaryDate: createForm.diaryDate,
         weatherCode: createForm.weatherCode,
         weatherNote: createForm.weatherNote.trim() || undefined,
@@ -731,7 +736,9 @@ export const SiteDiaryPanel = ({ designProjectId, scope }: DesignProjectScopePro
                 >
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0 flex-1">
-                      <div className="text-xs text-muted-foreground">{row.designProjectCode}</div>
+                      <div className="text-xs text-muted-foreground">
+                        {row.operationalProjectCode}
+                      </div>
                       <div className="text-base font-semibold text-foreground">
                         {formatDate(row.diaryDate, lang)}
                       </div>
@@ -855,9 +862,9 @@ export const SiteDiaryPanel = ({ designProjectId, scope }: DesignProjectScopePro
                           {formatDate(row.diaryDate, lang)}
                         </td>
                         <td className="px-3 py-2 text-xs text-muted-foreground">
-                          <div className="font-mono">{row.designProjectCode}</div>
+                          <div className="font-mono">{row.operationalProjectCode}</div>
                           <div className="truncate max-w-[220px] text-muted-foreground">
-                            {row.designProjectName}
+                            {row.operationalProjectName}
                           </div>
                         </td>
                         <td className="px-3 py-2 text-xs text-foreground">
@@ -1089,10 +1096,10 @@ export const SiteDiaryPanel = ({ designProjectId, scope }: DesignProjectScopePro
                 <SheetHeader>
                   <SheetTitle>
                     {t(detailMode === "edit" ? "siteDiary.edit" : "siteDiary.view")} ·{" "}
-                    {formatDate(detail.diaryDate, lang)} — {detail.designProjectCode}
+                    {formatDate(detail.diaryDate, lang)} — {detail.operationalProjectCode}
                   </SheetTitle>
                   <SheetDescription className="text-xs text-muted-foreground">
-                    {detail.designProjectName}
+                    {detail.operationalProjectName}
                   </SheetDescription>
                 </SheetHeader>
                 <div className="mt-4 space-y-4">

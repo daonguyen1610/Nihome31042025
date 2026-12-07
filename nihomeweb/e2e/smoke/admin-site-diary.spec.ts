@@ -113,7 +113,8 @@ test.describe("NIH-142 — Site Diary (real-user flow)", () => {
     await loginInBrowserAs(page, TEST_USERS.pm);
     const diaryListLoaded = page.waitForResponse(
       (r) =>
-        r.url().includes("/api/site-diaries") && r.url().includes(`designProjectId=${projectId}`),
+        r.url().includes("/api/site-diaries") &&
+        r.url().includes(`operationalProjectId=${operationalProjectId}`),
     );
     await page.goto(
       `${baseURL}/admin/construction/cm/schedule?tab=diary&projectId=${operationalProjectId}`,
