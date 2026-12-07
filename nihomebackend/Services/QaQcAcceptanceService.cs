@@ -91,10 +91,12 @@ public sealed class QaQcAcceptanceService(AppDbContext db, IConstructionOperatio
         });
 
     public Task<QaQcDossierResponse?> CmDecideAsync(int projectId, int id, CmDecisionRequest request, int userId, CancellationToken ct) =>
-        Step(projectId, id, request.RowVersion, ct, async (item, now) =>
+        Step(projectId, id, request.RowVersion, ct, (item, now) =>
         {
             Require(item.Status == QaQcDossierStatus.PendingCm, QaQcAcceptanceCodes.NotInStep, "Hồ sơ không ở bước Phòng CM duyệt.");
-            Require(item.CreatedByUserId != userId && item.LastEditedByUserId != userId, QaQcAcceptanceCodes.SelfReview, "Người lập hoặc chỉnh sửa gần nhất không được tự duyệt hồ sơ.");
+            // Two levels stay apart: whoever did the site check of this round cannot also approve it.
+            var checkedByUser = item.Reviews.Any(x => x.Action == QaQcReviewAction.SiteChecked && x.ActorUserId == userId);
+            Require(item.CreatedByUserId != userId && item.LastEditedByUserId != userId && !checkedByUser, QaQcAcceptanceCodes.SelfReview, "Người lập, người chỉnh sửa gần nhất hoặc người đã kiểm tra hồ sơ không được tự duyệt hồ sơ.");
             var reason = Clean(request.Reason);
             Require(reason is not null, QaQcAcceptanceCodes.ReasonRequired, "Nhập ý kiến của Phòng CM.", "reason");
             item.CmReviewedByUserId = userId; item.CmReviewedAt = now; item.CmDecisionReason = reason;
@@ -102,12 +104,14 @@ public sealed class QaQcAcceptanceService(AppDbContext db, IConstructionOperatio
             {
                 item.Status = QaQcDossierStatus.InternallyAccepted;
                 Log(item, QaQcReviewAction.CmApproved, userId, now, comment: reason);
-                return;
+                return Task.CompletedTask;
             }
-            // Back to the step before; a dossier the CHT made never had one, so it goes to Nháp.
-            var siteManager = await SiteManagerOfAsync(db, projectId, ct);
-            item.Status = item.CreatedByUserId == siteManager ? QaQcDossierStatus.Draft : QaQcDossierStatus.PendingSiteCheck;
+            // Back to the step before: the site check, unless this round skipped it (a dossier the CHT made), then Nháp.
+            var lastSubmit = item.Reviews.Where(x => x.Action == QaQcReviewAction.Submitted).Max(x => (DateTime?)x.At);
+            var sitePassed = item.Reviews.Any(x => x.Action == QaQcReviewAction.SiteChecked && (lastSubmit is null || x.At >= lastSubmit));
+            item.Status = sitePassed ? QaQcDossierStatus.PendingSiteCheck : QaQcDossierStatus.Draft;
             Log(item, QaQcReviewAction.CmReturned, userId, now, comment: reason);
+            return Task.CompletedTask;
         });
 
     public Task<QaQcDossierResponse?> InviteOwnerAsync(int projectId, int id, QaQcOwnerInviteRequest request, int userId, CancellationToken ct) =>
@@ -161,7 +165,7 @@ public sealed class QaQcAcceptanceService(AppDbContext db, IConstructionOperatio
         Func<QaQcDossier, DateTime, Task> apply)
     {
         await using var tx = db.Database.IsRelational() ? await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct) : null;
-        var item = await db.QaQcDossiers.Include(x => x.Evidence)
+        var item = await db.QaQcDossiers.Include(x => x.Evidence).Include(x => x.Reviews)
             .SingleOrDefaultAsync(x => x.OperationalProjectId == projectId && x.Id == id, ct);
         if (item is null) return null;
         CrmConcurrency.Apply(db, item, rowVersion);

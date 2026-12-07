@@ -277,11 +277,14 @@ export function QaQcReviewHistory({
               {item.comment && <p>{item.comment}</p>}
               {item.signedDocumentId != null && (
                 <p className="text-xs">
-                  {t("construction.qaQc.history.signedScan", {
-                    name:
-                      documents.find((document) => document.id === item.signedDocumentId)
-                        ?.originalFileName ?? `#${item.signedDocumentId}`,
-                  })}
+                  {(() => {
+                    const scan = documents.find(
+                      (document) => document.id === item.signedDocumentId,
+                    );
+                    return scan
+                      ? t("construction.qaQc.history.signedScan", { name: scan.originalFileName })
+                      : t("construction.qaQc.history.signedScanUnnamed");
+                  })()}
                 </p>
               )}
             </li>

@@ -2,6 +2,7 @@ using Moq;
 using NihomeBackend.Data;
 using NihomeBackend.Models;
 using NihomeBackend.Models.DTOs.Requests;
+using NihomeBackend.Models.DTOs.Responses;
 using NihomeBackend.Services;
 using nihomebackend.tests.Helpers;
 namespace nihomebackend.tests.Services;
@@ -174,19 +175,59 @@ public sealed class QaQcAcceptanceServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task Phong_cm_return_goes_one_step_back_or_to_draft_for_a_dossier_the_site_manager_wrote()
+    public async Task Phong_cm_return_goes_one_step_back_or_to_draft_for_a_dossier_that_had_no_site_check()
     {
         Baseline(Site);
         var id = await DossierAsync(QaQcDossierStatus.PendingCm);
+        _db.QaQcDossierReviews.AddRange(
+            new QaQcDossierReview { QaQcDossierId = id, Action = QaQcReviewAction.Submitted, ActorUserId = Author, At = DateTime.UtcNow.AddHours(-3) },
+            new QaQcDossierReview { QaQcDossierId = id, Action = QaQcReviewAction.SiteChecked, ActorUserId = Site, At = DateTime.UtcNow.AddHours(-2) });
+        await _db.SaveChangesAsync();
         Assert.Equal(QaQcAcceptanceCodes.ReasonRequired,
             (await Fails(_sut.CmDecideAsync(ProjectId, id, new CmDecisionRequest { Approved = false, Reason = "" }, Cm, default))).Code);
         var back = new CmDecisionRequest { Approved = false, Reason = "Sai WBS" };
         Assert.Equal(QaQcDossierStatus.PendingSiteCheck, (await _sut.CmDecideAsync(ProjectId, id, back, Cm, default))!.Status);
+        // A new round the site manager started himself has no site check, so the return ends in Nháp.
         _db.QaQcDossiers.Single().Status = QaQcDossierStatus.PendingCm;
-        _db.QaQcDossiers.Single().CreatedByUserId = Site;
-        _db.QaQcDossiers.Single().LastEditedByUserId = Site;
+        _db.QaQcDossierReviews.Add(new QaQcDossierReview { QaQcDossierId = id, Action = QaQcReviewAction.Submitted, ActorUserId = Site, At = DateTime.UtcNow.AddHours(-1) });
         await _db.SaveChangesAsync();
         Assert.Equal(QaQcDossierStatus.Draft, (await _sut.CmDecideAsync(ProjectId, id, back, Cm, default))!.Status);
+    }
+
+    [Fact]
+    public async Task Phong_cm_return_ignores_who_is_site_manager_today()
+    {
+        Baseline(Site);
+        var id = await DossierAsync(QaQcDossierStatus.PendingCm);
+        _db.QaQcDossierReviews.Add(new QaQcDossierReview { QaQcDossierId = id, Action = QaQcReviewAction.SiteChecked, ActorUserId = Site, At = DateTime.UtcNow.AddHours(-2) });
+        Baseline(Cm, version: 2);
+        await _db.SaveChangesAsync();
+        var back = new CmDecisionRequest { Approved = false, Reason = "Sai WBS" };
+        Assert.Equal(QaQcDossierStatus.PendingSiteCheck, (await _sut.CmDecideAsync(ProjectId, id, back, Other, default))!.Status);
+    }
+
+    [Fact]
+    public async Task Whoever_did_the_site_check_cannot_also_approve_it_in_phong_cm()
+    {
+        Baseline(Site);
+        var id = await DossierAsync(QaQcDossierStatus.PendingCm);
+        _db.QaQcDossierReviews.Add(new QaQcDossierReview { QaQcDossierId = id, Action = QaQcReviewAction.SiteChecked, ActorUserId = Cm, At = DateTime.UtcNow.AddHours(-2) });
+        await _db.SaveChangesAsync();
+        var error = await Fails(_sut.CmDecideAsync(ProjectId, id, new CmDecisionRequest { Approved = true, Reason = "OK" }, Cm, default));
+        Assert.Equal(QaQcAcceptanceCodes.SelfReview, error.Code);
+    }
+
+    [Fact]
+    public async Task A_returned_draft_with_history_cannot_be_deleted_but_a_new_draft_can()
+    {
+        var operations = new ConstructionOperationsService(_db, new Mock<IProcurementService>().Object);
+        var id = await DossierAsync(QaQcDossierStatus.Draft);
+        Assert.True((await operations.GetDossierDeletionImpactAsync(ProjectId, id, Author, false, default))!.CanDelete);
+        _db.QaQcDossierReviews.Add(new QaQcDossierReview { QaQcDossierId = id, Action = QaQcReviewAction.SiteReturned, ActorUserId = Site, Comment = "Thiếu ảnh" });
+        await _db.SaveChangesAsync();
+        var impact = (await operations.GetDossierDeletionImpactAsync(ProjectId, id, Author, false, default))!;
+        Assert.False(impact.CanDelete);
+        Assert.Contains(impact.Items, x => x.Key == "construction.qaQcReviewHistory" && x.Action == DeletionImpactActions.Block);
     }
 
     [Fact]

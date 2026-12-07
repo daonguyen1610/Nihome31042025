@@ -62,8 +62,8 @@ namespace nihomebackend.Migrations
             // approved is "Đạt nội bộ" and stays valid evidence, a returned one goes back to Nháp, waiting ones are unchanged in meaning.
             migrationBuilder.Sql(@"
 INSERT INTO qa_qc_dossier_reviews (QaQcDossierId, Action, ActorUserId, At, Comment)
-SELECT Id, CASE Status WHEN 'CmApproved' THEN 'CmApproved' ELSE 'CmReturned' END, CmReviewedByUserId, ISNULL(CmReviewedAt, UpdatedAt), CmDecisionReason
-FROM qa_qc_dossiers WHERE Status IN ('CmApproved', 'CmRejected') AND CmReviewedByUserId IS NOT NULL;
+SELECT d.Id, CASE d.Status WHEN 'CmApproved' THEN 'CmApproved' ELSE 'CmReturned' END, d.CmReviewedByUserId, ISNULL(d.CmReviewedAt, d.UpdatedAt), d.CmDecisionReason
+FROM qa_qc_dossiers d JOIN users u ON u.Id = d.CmReviewedByUserId WHERE d.Status IN ('CmApproved', 'CmRejected');
 UPDATE qa_qc_dossiers SET Status = 'InternallyAccepted' WHERE Status = 'CmApproved';
 UPDATE qa_qc_dossiers SET Status = 'PendingCm' WHERE Status = 'PendingCmReview';
 UPDATE qa_qc_dossiers SET Status = 'Draft' WHERE Status = 'CmRejected';");

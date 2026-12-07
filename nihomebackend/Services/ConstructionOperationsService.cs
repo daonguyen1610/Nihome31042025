@@ -378,7 +378,7 @@ public sealed class ConstructionOperationsService(AppDbContext db, IProcurementS
         EnsureDeletionViewer(item.CreatedByUserId, userId, supervisor);
         return BuildDeletionImpact(nameof(QaQcDossier), item.Id, item.Code, item.Status, item.RowVersion,
             item.Status != QaQcDossierStatus.Draft,
-            item.Evidence.Count, "construction.qaQcEvidenceLinks");
+            item.Evidence.Count, "construction.qaQcEvidenceLinks", item.Reviews.Count);
     }
     public async Task<QaQcDossierResponse> CreateDossierAsync(int projectId, CreateQaQcDossierRequest request, int userId, CancellationToken ct)
     {
@@ -815,11 +815,11 @@ public sealed class ConstructionOperationsService(AppDbContext db, IProcurementS
             throw new ConstructionOperationException("Chỉ tác giả được xem ảnh hưởng xoá bản ghi này.");
     }
     private static DeletionImpactResponse BuildDeletionImpact(string resourceType, int id, string code,
-        Enum status, byte[] rowVersion, bool blocked, int ownedCount, string ownedKey)
+        Enum status, byte[] rowVersion, bool blocked, int ownedCount, string ownedKey, int historyCount = 0)
     {
         var encodedVersion = CrmConcurrency.Encode(rowVersion);
         var token = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(
-            $"{resourceType}:{id}:{code}:{status}:{encodedVersion}:{ownedCount}:{blocked}"))).ToLowerInvariant();
+            $"{resourceType}:{id}:{code}:{status}:{encodedVersion}:{ownedCount}:{blocked}:{historyCount}"))).ToLowerInvariant();
         var items = new List<DeletionImpactItemResponse>();
         if (blocked)
             items.Add(new DeletionImpactItemResponse
@@ -828,6 +828,14 @@ public sealed class ConstructionOperationsService(AppDbContext db, IProcurementS
                 Action = DeletionImpactActions.Block,
                 Count = 1,
                 Examples = [status.ToString()],
+            });
+        // A dossier that was sent once keeps its history, so it can no longer be deleted.
+        if (historyCount > 0)
+            items.Add(new DeletionImpactItemResponse
+            {
+                Key = "construction.qaQcReviewHistory",
+                Action = DeletionImpactActions.Block,
+                Count = historyCount,
             });
         if (ownedCount > 0)
             items.Add(new DeletionImpactItemResponse
@@ -843,7 +851,7 @@ public sealed class ConstructionOperationsService(AppDbContext db, IProcurementS
             ResourceLabel = code,
             RequiredConfirmation = code,
             PlanToken = token,
-            CanDelete = !blocked,
+            CanDelete = !blocked && historyCount == 0,
             TotalAffected = 1 + ownedCount,
             Items = items,
         };

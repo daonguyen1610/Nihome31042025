@@ -695,7 +695,8 @@ public sealed class PendingApprovalService(AppDbContext db, IPermissionService p
         foreach (var projectId in waiting.Select(item => item.ProjectId).Distinct())
         {
             if (await QaQcAcceptanceService.SiteManagerOfAsync(db, projectId, ct) != userId) continue;
-            mine.AddRange(waiting.Where(item => item.ProjectId == projectId).Select(item => QaQcEntry(PendingApprovalSources.QaQcSiteCheck, item, "/admin/construction/bch/qa-qc")));
+            mine.AddRange(waiting.Where(item => item.ProjectId == projectId).Select(item => QaQcEntry(PendingApprovalSources.QaQcSiteCheck, item, "/admin/construction/bch/qa-qc"))
+                .Where(entry => !entry.IsAuthor(userId)));
         }
         return mine;
     }
@@ -704,7 +705,8 @@ public sealed class PendingApprovalService(AppDbContext db, IPermissionService p
     {
         if (!await permissions.HasAsync(userId, "construction.qa-qc.cm-review", ct)) return [];
         return (await QaQcDossiersIn(QaQcDossierStatus.PendingCm, ct))
-            .Select(item => QaQcEntry(PendingApprovalSources.QaQcCmReview, item, "/admin/construction/cm/quality")).ToList();
+            .Select(item => QaQcEntry(PendingApprovalSources.QaQcCmReview, item, "/admin/construction/cm/quality"))
+            .Where(entry => !entry.IsAuthor(userId)).ToList();
     }
     private async Task<List<QaQcWaiting>> QaQcDossiersIn(QaQcDossierStatus status, CancellationToken ct) =>
         await db.QaQcDossiers.AsNoTracking().Where(item => item.Status == status)

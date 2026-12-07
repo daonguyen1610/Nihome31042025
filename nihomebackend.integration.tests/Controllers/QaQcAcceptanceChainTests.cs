@@ -75,6 +75,9 @@ public sealed class QaQcAcceptanceChainTests : IntegrationTestBase
         return list.Items.Any(x => x.Source == source && x.Id == s.DossierId);
     }
 
+    // The service reads "today" in the configured display zone (default UTC+7), not UTC.
+    private static string Today() => DateTime.UtcNow.AddHours(7).ToString("yyyy-MM-dd");
+
     [Fact]
     public async Task Dossier_goes_through_every_step_as_the_role_that_performs_it()
     {
@@ -104,9 +107,9 @@ public sealed class QaQcAcceptanceChainTests : IntegrationTestBase
 
         var future = await PostAsync("SITE_COMMANDER", s, "owner-invite", new { invitedDate = DateTime.UtcNow.AddDays(3).ToString("yyyy-MM-dd") });
         future.Body.GetProperty("code").GetString().Should().Be(QaQcAcceptanceCodes.DateOutOfRange);
-        (await PostAsync("SITE_COMMANDER", s, "owner-invite", new { invitedDate = DateTime.UtcNow.ToString("yyyy-MM-dd") })).Status.Should().Be(HttpStatusCode.OK);
+        (await PostAsync("SITE_COMMANDER", s, "owner-invite", new { invitedDate = Today() })).Status.Should().Be(HttpStatusCode.OK);
 
-        var today = DateTime.UtcNow.ToString("yyyy-MM-dd");
+        var today = Today();
         var noScan = await PostAsync("SITE_COMMANDER", s, "owner-result", new { accepted = true, resultDate = today });
         noScan.Body.GetProperty("code").GetString().Should().Be(QaQcAcceptanceCodes.SignedScanRequired);
         var accepted = await PostAsync("SITE_COMMANDER", s, "owner-result", new { accepted = true, resultDate = today, signedDocumentId = s.DocumentId });
@@ -127,7 +130,7 @@ public sealed class QaQcAcceptanceChainTests : IntegrationTestBase
             dossier.OwnerInvitedDate = DateTime.UtcNow.Date;
             await db.SaveChangesAsync();
         });
-        var reject = await PostAsync("SITE_COMMANDER", s, "owner-result", new { accepted = false, resultDate = DateTime.UtcNow.ToString("yyyy-MM-dd"), comment = "Chưa đủ tuổi bê tông" });
+        var reject = await PostAsync("SITE_COMMANDER", s, "owner-result", new { accepted = false, resultDate = Today(), comment = "Chưa đủ tuổi bê tông" });
         reject.Status.Should().Be(HttpStatusCode.OK);
         (await StatusAsync(s)).Should().Be(QaQcDossierStatus.Draft);
         (await WithDbAsync(db => db.QaQcDossierReviews.CountAsync(x => x.QaQcDossierId == s.DossierId && x.Action == QaQcReviewAction.OwnerRejected))).Should().Be(1);

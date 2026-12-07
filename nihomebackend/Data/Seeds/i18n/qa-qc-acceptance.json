@@ -272,6 +272,14 @@
     "ja": "署名済み議事録：{name}"
   },
   {
+    "key": "construction.qaQc.history.signedScanUnnamed",
+    "category": "construction",
+    "vi": "Có biên bản đã ký",
+    "en": "Signed minutes attached",
+    "zh": "已附签署记录",
+    "ja": "署名済み議事録あり"
+  },
+  {
     "key": "construction.qaQc.history.action.Submitted",
     "category": "construction",
     "vi": "Đã gửi duyệt",
