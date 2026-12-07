@@ -1008,9 +1008,9 @@ Xác nhận cung ứng không duyệt QS hay thanh toán, không tạo đề ngh
 - Ba cổng mobile cho BCH, làm việc offline, mẫu ISO theo loại dự án, tự chuẩn bị khi ký hợp đồng.
 - Theo làm rõ của NICON ngày 18/10/2026: danh mục CM gồm tiến độ, khối lượng (đầu ra/đầu vào tách riêng), giá trị thực hiện so dự toán, hồ sơ QA/QC và an toàn; sau khi CM duyệt máy/nhân công, Cung ứng ký và cấp cho công trường, FA thanh toán. Mẫu lấy từ bộ ISO NICON đã gửi (`docs/Nicon/ISO/`); chứng từ thanh toán còn thiếu chuyển FA. Các yêu cầu này đã xác nhận nhưng chưa có đầy đủ trên hệ thống.
 
-Công việc thi công, nhật ký công trường và punchlist thuộc Dự án. Chọn Dự án ở đầu trang; danh sách hiện mọi hồ sơ của Dự án, dù Dự án có một hay nhiều Hồ sơ thiết kế, hoặc chưa có Hồ sơ thiết kế nào. Khi tạo công việc thi công hoặc ghi nhận lỗi, ô **Hồ sơ thiết kế nguồn** không bắt buộc và chỉ liệt kê Hồ sơ thiết kế của Dự án đó; Hồ sơ thiết kế nguồn không đổi được sau khi tạo; riêng lỗi punchlist chưa có thì người xác nhận gắn được một lần. Chỉ gắn được Hồ sơ thiết kế mà bạn xem được. Ô **Người phụ trách** của công việc và **Người xử lý** của lỗi chỉ liệt kê người thấy được Dự án; muốn giao cho người khác thì thêm họ vào đội Dự án trước. Người đã được giao rồi rời đội vẫn còn tên trên hồ sơ. Lỗi đã xác nhận muốn đổi nguyên nhân thì mở lại lỗi. Chỉ đội Dự án (PM, người tạo, thành viên đang hoạt động) và vai trò xem mọi Dự án thấy nhật ký và punchlist của Dự án; người ngoài đội không còn thấy chúng. Xóa một Hồ sơ thiết kế chỉ gỡ liên kết: công việc thi công, nhật ký và punchlist vẫn ở lại Dự án; xóa Dự án thì xóa chúng.
+Công việc thi công, nhật ký công trường, punchlist, nghiệm thu từng phần, hồ sơ hoàn công và bàn giao thuộc Dự án. Chọn Dự án ở đầu trang; danh sách hiện mọi hồ sơ của Dự án, dù Dự án có một hay nhiều Hồ sơ thiết kế, hoặc chưa có Hồ sơ thiết kế nào. Khi tạo các hồ sơ này, ô **Hồ sơ thiết kế nguồn** không bắt buộc và chỉ liệt kê Hồ sơ thiết kế của Dự án đó; Hồ sơ thiết kế nguồn không đổi được sau khi tạo; riêng lỗi punchlist chưa có thì người xác nhận gắn được một lần. Chỉ gắn được Hồ sơ thiết kế mà bạn xem được. Ô **Người phụ trách** của công việc và bàn giao, và **Người xử lý** của lỗi, chỉ liệt kê người thấy được Dự án; muốn giao cho người khác thì thêm họ vào đội Dự án trước. Người đã được giao rồi rời đội vẫn còn tên trên hồ sơ. Lỗi đã xác nhận muốn đổi nguyên nhân thì mở lại lỗi. Chỉ đội Dự án (PM, người tạo, thành viên đang hoạt động) và vai trò xem mọi Dự án thấy các hồ sơ này; người ngoài đội không còn thấy chúng. Xóa một Hồ sơ thiết kế chỉ gỡ liên kết: các hồ sơ thi công, kể cả tệp hoàn công, vẫn ở lại Dự án; xóa Dự án thì xóa chúng.
 
-Nghiệm thu từng phần, hoàn công và bàn giao vẫn mở từ Hồ sơ thiết kế, và mỗi hồ sơ ghi thêm Dự án của Hồ sơ thiết kế đó. Hồ sơ thiết kế chưa gắn Dự án không lập được hồ sơ thi công mới: hệ thống báo "Hồ sơ thiết kế này chưa gắn Dự án". Mở Hồ sơ thiết kế, chọn **Sửa**, chọn Dự án (chỉ gắn được một lần, không đổi sang Dự án khác), rồi lập lại hồ sơ thi công.
+Hồ sơ thiết kế chưa gắn Dự án không lập được hồ sơ thi công mới: hệ thống báo "Hồ sơ thiết kế này chưa gắn Dự án". Mở Hồ sơ thiết kế, chọn **Sửa**, chọn Dự án (chỉ gắn được một lần, không đổi sang Dự án khác), rồi lập lại hồ sơ thi công.
 
 #### 3.4.1 Tiến độ thi công
 
@@ -1043,7 +1043,7 @@ Người lập hoặc người gửi nhật ký không tự xác nhận được
 
 Mở **Ban chỉ huy công trường → Hồ sơ QA/QC công trường → Nghiệm thu từng phần**. Tìm, lọc, sắp xếp theo dự án, công việc thi công, người phụ trách, ngày nghiệm thu, trạng thái. Hồ sơ gồm thành phần tham gia, kết quả, đường dẫn tài liệu/ảnh.
 
-Trạng thái: Bản nháp → Chờ duyệt → Đã duyệt / Bị từ chối, hoặc Đã huỷ. Bị từ chối thì sửa và gửi lại; Đã duyệt và Đã huỷ bị khóa. Duyệt và từ chối làm ở **Phòng CM → Chất lượng → Nghiệm thu từng phần**, do PM, Design Manager, Trưởng bộ phận Thiết kế hoặc Trưởng bộ phận Thi công. Người lập hoặc người gửi biên bản không tự duyệt hay tự từ chối được; khi bị từ chối, người gửi nhận thông báo. Trưởng bộ phận Thi công thấy mọi biên bản để duyệt nhưng không lập hay sửa biên bản. Không có quyền xem tất cả thì chỉ thấy hồ sơ liên quan tới phân công dự án, công việc mình phụ trách, mình tạo hoặc tham gia duyệt.
+Trạng thái: Bản nháp → Chờ duyệt → Đã duyệt / Bị từ chối, hoặc Đã huỷ. Bị từ chối thì sửa và gửi lại; Đã duyệt và Đã huỷ bị khóa. Duyệt và từ chối làm ở **Phòng CM → Chất lượng → Nghiệm thu từng phần**, do PM, Design Manager, Trưởng bộ phận Thiết kế hoặc Trưởng bộ phận Thi công. Người lập hoặc người gửi biên bản không tự duyệt hay tự từ chối được; khi bị từ chối, người gửi nhận thông báo. Trưởng bộ phận Thi công thấy mọi biên bản để duyệt nhưng không lập hay sửa biên bản. Mọi thành viên đội Dự án lập được biên bản. Không có quyền xem tất cả thì chỉ thấy biên bản của Dự án mình thuộc đội. Chỉ xóa được biên bản Bản nháp, Bị từ chối hoặc Đã huỷ; biên bản đã gửi hoặc đã duyệt thì huỷ thay vì xóa.
 
 #### 3.4.4 Bàn giao
 
@@ -1051,7 +1051,7 @@ Mở **Phòng CM → Chất lượng → Bàn giao dự án**. Mỗi Dự án c�
 
 Tạo/sửa hồ sơ ở trạng thái Nháp hoặc Mở lại: ngày dự kiến, người phụ trách, kết quả chạy thử, checklist, liên kết tài liệu và người ký. Liên kết phải là HTTP(S) hoặc đường dẫn nội bộ bắt đầu bằng một `/`; liên kết không an toàn chỉ hiện dạng chữ.
 
-**Sẵn sàng bàn giao** được tính từ dữ liệu dự án, cần đủ:
+**Sẵn sàng bàn giao** được tính trên mọi hồ sơ của Dự án, từ mọi Hồ sơ thiết kế và cả hồ sơ không gắn Hồ sơ thiết kế, cần đủ:
 
 1. Ít nhất một nghiệm thu từng phần đã duyệt.
 2. Ít nhất một danh mục hoàn công bắt buộc đã cấu hình, và mọi danh mục bắt buộc đã duyệt. Chưa cấu hình danh mục bắt buộc thì luôn chưa sẵn sàng; quản trị viên phải cấu hình.
@@ -1069,13 +1069,13 @@ Tạo/sửa hồ sơ ở trạng thái Nháp hoặc Mở lại: ngày dự kiế
 
 Hoàn tất bàn giao cần quyền hoàn tất bàn giao và ít nhất một người ký; hệ thống ghi ngày bàn giao thực tế, người thao tác và lịch sử. Nếu người khác vừa sửa, tải lại rồi làm lại.
 
-Quyền bàn giao tách thành: quyền mở màn hình bàn giao; quyền xem và xuất mọi dự án; quyền tạo, sửa, xóa trong phạm vi dự án của mình; quyền sửa mọi dự án; quyền hoàn tất. Xem tất cả không có nghĩa sửa tất cả. Người phụ trách không đổi được người phụ trách, trừ khi cũng là PM hoặc Chủ trì thiết kế. Không có quyền xem tất cả thì chỉ thấy hồ sơ mình tạo, mình phụ trách, hoặc dự án mình quản lý/chủ trì.
+Quyền bàn giao tách thành: quyền mở màn hình bàn giao; quyền xem và xuất mọi dự án; quyền tạo, sửa, xóa trong phạm vi dự án của mình; quyền sửa mọi dự án; quyền hoàn tất. Xem tất cả không có nghĩa sửa tất cả. Chỉ PM của Dự án hoặc người có quyền xem mọi dự án đổi được người phụ trách. Không có quyền xem tất cả thì chỉ thấy hồ sơ bàn giao của Dự án mình thuộc đội. Chỉ xóa được hồ sơ Bản nháp hoặc Đã huỷ.
 
 #### 3.4.5 Hồ sơ hoàn công
 
 Mở **Phòng CM → Chất lượng → Hồ sơ hoàn công**. Tìm, lọc, sắp xếp theo dự án, danh mục, trạng thái; xuất CSV toàn bộ danh sách đã lọc. Thẻ tổng hợp hiện mức đủ danh mục bắt buộc của dự án.
 
-Trạng thái: Bản nháp → Chờ duyệt → Đã duyệt → Đã lưu trữ, hoặc Đã huỷ. Đã duyệt và Đã lưu trữ bị khóa. Tên tài liệu không được trùng trong một dự án. Tự tổng hợp bản vẽ hoàn công và xuất gói hồ sơ là mục tiêu.
+Trạng thái: Bản nháp → Chờ duyệt → Đã duyệt → Đã lưu trữ, hoặc Đã huỷ. Đã duyệt và Đã lưu trữ bị khóa. Mã và tên tài liệu không được trùng trong một Dự án. Chỉ xóa được tài liệu Bản nháp hoặc Đã huỷ. Tự tổng hợp bản vẽ hoàn công và xuất gói hồ sơ là mục tiêu.
 
 #### 3.4.6 Punchlist
 

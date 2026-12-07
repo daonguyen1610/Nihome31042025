@@ -1686,8 +1686,8 @@ dưới đây và lưu cùng bản sao lưu. Không dùng `dotnet ef migrations 
 sao lưu. API tạo của sáu loại trả `400 {code:"DESIGN_PROJECT_WITHOUT_PROJECT", field:"designProjectId"}`
 khi bộ hồ sơ chưa gắn Dự án; `PUT /api/design-projects/{id}` cho gắn Dự án một lần, chỉ vào Dự án
 người gọi xem được (không thì `404`), vì việc gắn thêm đội của bộ hồ sơ vào Dự án; đổi sang
-Dự án khác vẫn bị chặn. Nghiệm thu, hoàn công và bàn giao còn đọc, quyền và xóa theo
-`DesignProjectId` cho đến bước 3; bước 2 (dưới) chuyển nhiệm vụ thi công, nhật ký và Punch.
+Dự án khác vẫn bị chặn. Bước 2 (dưới) chuyển nhiệm vụ thi công, nhật ký và Punch; bước 3
+chuyển nghiệm thu, hoàn công và bàn giao.
 
 ```sql
 -- Bộ hồ sơ có hồ sơ Thi công: chặn (51032, 51033) hoặc sẽ gắn theo hợp đồng
@@ -1749,6 +1749,44 @@ dòng đó hoặc giữ migration.
   nhiệm vụ bằng `projectId=<Dự án>&taskId=<id>`.
 - Xóa bộ hồ sơ thiết kế gỡ `DesignProjectId` của ba loại (nhóm `Unlink` trong bảng ảnh hưởng) và
   giữ chúng dưới Dự án; xóa Dự án xóa chúng (nhóm `Delete`).
+
+**Q-16 bước 3: nghiệm thu, hoàn công và bàn giao thuộc Dự án.** Migration
+`MoveAcceptanceHandoverKeysToProject` cho `DesignProjectId` của `acceptance_records`,
+`as_built_documents` và `handover_records` nhận null, đổi khoá ngoại hoàn công sang `Restrict`
+(trước là `Cascade`) và chuyển chỉ mục duy nhất sang `(OperationalProjectId, AcceptanceCode)`,
+`(OperationalProjectId, DocumentCode)` và `OperationalProjectId` (một bàn giao mỗi Dự án). Kiểm
+tra trước chỉ đọc `THROW 51037` liệt kê từng cặp trùng (`acceptance <Dự án>/<mã>`,
+`asbuilt <Dự án>/<mã>`, `handover <Dự án>`); đổi mã một bản trong mỗi cặp, hoặc huỷ và gộp một
+bàn giao, bằng tay rồi chạy lại. `Down` dừng với `THROW 51038` khi còn dòng không có bộ hồ sơ
+nguồn.
+
+- `GET /api/acceptance-records`, `/api/as-built-documents`, `/api/handover-records` và hai
+  `/export` nhận `operationalProjectId`; `designProjectId` vẫn lọc theo bộ hồ sơ nguồn. Phản hồi
+  thêm `operationalProjectId`, `operationalProjectCode`, `operationalProjectName`;
+  `designProjectId` có thể là `null`. CSV có cột Dự án trước cột bộ hồ sơ.
+- `POST` của ba loại nhận `operationalProjectId` và `designProjectId` tùy chọn, với các mã lỗi
+  của bước 2 (`CONSTRUCTION_PROJECT_REQUIRED`, `DESIGN_PROJECT_OTHER_PROJECT`,
+  `DESIGN_PROJECT_NOT_VIEWABLE`, `409 CONSTRUCTION_CODE_CONFLICT`). Mã `A-nnn` và `AB-nnn` cấp
+  theo Dự án; tiêu đề hoàn công không trùng trong Dự án (không phân biệt hoa thường). `PUT` không
+  đổi Dự án và bộ hồ sơ nguồn.
+- Mọi thành viên đội Dự án tạo được nghiệm thu; hạng mục gắn kèm phải cùng Dự án. Người phụ
+  trách bàn giao phải thấy được Dự án (`400 CONSTRUCTION_ASSIGNEE_OUTSIDE_PROJECT`); ô chọn lấy
+  id từ `GET /api/handover-records/assignable-users`. Chỉ PM của Dự án và người có
+  `construction.handover.view.all` đổi được người phụ trách, người khác nhận
+  `400 HANDOVER_RESPONSIBLE_CHANGE_FORBIDDEN`.
+- Quyền đọc và ghi theo đội Dự án như bước 2. Xem mọi Dự án giữ quyền riêng của module:
+  `construction.acceptance.view.all` cho nghiệm thu và hoàn công, `construction.handover.view.all`
+  cho bàn giao. Người ngoài đội nhận `404`. Trưởng phòng Thi công (`DEPT_HEAD:CONSTRUCTION`) duyệt
+  nghiệm thu và hoàn công của mọi Dự án.
+- `DELETE` (và xoá nhiều) chỉ cho bản chưa gửi hoặc đã huỷ: nghiệm thu `Draft`, `Rejected`,
+  `Cancelled`; hoàn công `Draft`, `Cancelled`; bàn giao `Draft`, `Cancelled`. Bản khác trả
+  `400 CONSTRUCTION_RECORD_LOCKED`; xoá nhiều từ chối cả lô khi có một bản bị khoá. UI ẩn nút
+  xoá của bản bị khoá.
+- Điều kiện sẵn sàng bàn giao đếm nghiệm thu đã duyệt, hạng mục hoàn công bắt buộc và Punch
+  chưa xử lý trên mọi hồ sơ của Dự án, kể cả hồ sơ không có bộ hồ sơ nguồn.
+- Xóa bộ hồ sơ thiết kế gỡ `DesignProjectId` của ba loại (nhóm `Unlink`), kể cả hoàn công và
+  tệp của nó. Xóa Dự án xóa chúng (nhóm `Delete`); tệp còn lại của chúng chặn việc xóa và bảng
+  ảnh hưởng dẫn tới `/admin/construction/{acceptance|asbuilt|handover}?projectId=<Dự án>`.
 
 **Tài liệu dự án và Drive.** `ProjectDocument` là catalog và sidecar đồng bộ; SQL quyết
 định catalog, quyền và trạng thái.
@@ -3279,17 +3317,14 @@ Route `/api/handover-records` (và `/api/v1`); UI `/admin/construction/handover`
 | `PUT` | `/api/handover-records/{id}` | `construction.handover.manage` | Sửa khi Draft/Reopened |
 | `POST` | `/api/handover-records/{id}/status` | `construction.handover.manage` | Chuyển trạng thái chưa kết thúc |
 | `POST` | `/api/handover-records/{id}/complete` | `construction.handover.complete` | Hoàn thành khi sẵn sàng và đã ký |
-| `DELETE` | `/api/handover-records/{id}` | `construction.handover.manage` | Xoá vĩnh viễn ở mọi trạng thái |
+| `DELETE` | `/api/handover-records/{id}` | `construction.handover.manage` | Xoá vĩnh viễn khi Draft hoặc Cancelled |
 
-`view.all` mở đọc không giới hạn, `manage.all` mở ghi không giới hạn (độc lập nhau); chỉ
-có quyền cơ bản thì giới hạn ở bản ghi mình tạo/sở hữu và dự án mình quản lý/chủ trì.
+`view.all` mở đọc mọi Dự án, `manage.all` mở ghi mọi Dự án (độc lập nhau); chỉ có quyền cơ bản
+thì giới hạn ở Dự án mình thuộc đội (PM, người tạo, thành viên đang hoạt động).
 Lỗi nghiệp vụ `400`, ẩn/không có `404`, trùng hoặc ghi đồng thời `409`. Readiness tính ở
 server từ nghiệm thu từng phần đã duyệt, các hạng mục hoàn công bắt buộc đã duyệt, punch
-chưa xử lý, chạy thử và checklist; client chỉ hiển thị. Khoá duy nhất bàn giao hiện vẫn là
-`DesignProjectId` (ranh giới tương thích); từ bước 1 của Q-16, tạo mới ghi cả
-`OperationalProjectId` và dịch vụ chặn bàn giao thứ hai trên cùng Dự án. Khi chuyển khoá duy
-nhất sang `OperationalProjectId` phải giữ bất biến một bàn giao, lịch sử, row version, tài
-liệu, scope, deep link và xử lý dự án thi công không có Design Project.
+chưa xử lý, chạy thử và checklist trên cả Dự án; client chỉ hiển thị. Khoá duy nhất bàn giao
+là `OperationalProjectId` (Q-16 bước 3); bộ hồ sơ thiết kế nguồn tùy chọn.
 
 ---
 
