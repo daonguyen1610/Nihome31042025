@@ -155,6 +155,11 @@ const RfisPage = lazyWithReload(() =>
     default: module.RfisPage,
   })),
 );
+const MaterialSamplesPage = lazyWithReload(() =>
+  import("./pages/admin/construction/MaterialSamplesPage").then((module) => ({
+    default: module.MaterialSamplesPage,
+  })),
+);
 const SiteSubmittalsPage = lazyWithReload(() =>
   import("./pages/admin/construction/SiteSubmittalsPage").then((module) => ({
     default: module.SiteSubmittalsPage,
@@ -577,6 +582,12 @@ const App = () => (
                       <Route element={<RequirePermission code={ADMIN_PERMS.rfis} />}>
                         <Route path="/admin/construction/rfis" element={<RfisPage />} />
                         <Route path="/admin/construction/rfis/queue" element={<RfiQueuePage />} />
+                      </Route>
+                      <Route element={<RequirePermission code={ADMIN_PERMS.materialSamples} />}>
+                        <Route
+                          path="/admin/construction/material-samples"
+                          element={<MaterialSamplesPage />}
+                        />
                       </Route>
                       <Route element={<RequirePermission code={ADMIN_PERMS.shopDrawings} />}>
                         <Route

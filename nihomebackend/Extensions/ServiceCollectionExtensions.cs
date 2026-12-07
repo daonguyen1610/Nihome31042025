@@ -210,6 +210,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IRfiService, RfiService>();
         services.AddScoped<ISiteSubmittalService, SiteSubmittalService>();
         services.AddScoped<ISiteSubmittalRegisterExportService, SiteSubmittalRegisterExportService>();
+        services.AddScoped<IMaterialSampleService, MaterialSampleService>();
         services.AddScoped<IRfiRegisterExportService, RfiRegisterExportService>();
         services.AddScoped<MyWorkService>();
         services.AddScoped<PendingApprovalService>();
@@ -270,6 +271,8 @@ public static class ServiceCollectionExtensions
         services.AddHostedService<CrmReminderWorker>();
         services.AddScoped<IfcApprovalReminderService>();
         services.AddHostedService<IfcApprovalReminderWorker>();
+        services.AddScoped<MaterialSampleReminderService>();
+        services.AddHostedService<MaterialSampleReminderWorker>();
         services.AddScoped<IMaterialAlertService, MaterialAlertService>();
         services.AddScoped<IFinanceService, FinanceService>();
         services.AddScoped<IAcceptanceRecordService, AcceptanceRecordService>();

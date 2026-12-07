@@ -173,6 +173,8 @@ export const ADMIN_PERMS = {
   rfisCreate: "construction.rfis.create",
   shopDrawings: "construction.shop-drawings.view",
   shopDrawingsManage: "construction.shop-drawings.manage",
+  materialSamples: "construction.material-samples.view",
+  materialSamplesManage: "construction.material-samples.manage",
   recruitment: "recruitment.applications.view",
   recruitmentPositions: "recruitment.positions.view",
   recruitmentOptions: "recruitment.options.view",

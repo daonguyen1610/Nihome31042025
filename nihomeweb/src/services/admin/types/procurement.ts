@@ -1,5 +1,6 @@
 import type { ContractDirection, ContractType } from "./operationalProjects";
 import type { ContractStatus } from "./contracts";
+import type { MaterialSampleWarning } from "@/services/materialSamplesApi";
 
 export interface ProjectBoqLineResponse {
   id: number;
@@ -164,6 +165,7 @@ export interface MaterialRequestLineResponse {
   receivedQuantity: number;
   boqApprovedQuantity: number;
   boqRemainingQuantity: number;
+  materialSampleWarnings?: MaterialSampleWarning[];
 }
 
 export interface MaterialRequestResponse {

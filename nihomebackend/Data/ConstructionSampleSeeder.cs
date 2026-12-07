@@ -66,6 +66,7 @@ public static class ConstructionSampleSeeder
         SeedResourceRequests(db, project.Id, site.Id, procurement.Id, cm.Id, boqLines, now);
         SeedHseViolations(db, project.Id, site.Id, qa.Id, cm.Id, now);
         SeedSiteSubmittals(db, project.Id, site.Id, qa.Id, qs.Id, webRootPath, now);
+        SeedMaterialSamples(db, project.Id, site.Id, qa.Id, boqLines, webRootPath, now);
         db.SaveChanges();
     }
 
@@ -978,6 +979,124 @@ public static class ConstructionSampleSeeder
         cancelled.CancelledByUserId = siteId;
 
         db.SiteSubmittals.AddRange(late, onTime, submitted, changes, distributed, issued, cancelled);
+    }
+
+    /// <summary>
+    /// Material sample slips: a steel sample that failed and is late on its second round, concrete passed with
+    /// comments, a duct sample waiting for the owner, a draft, a cancelled slip and a passed one with no BOQ line.
+    /// The rebar and duct lines also have resource and material requests, which show the sample warning.
+    /// </summary>
+    private static void SeedMaterialSamples(
+        AppDbContext db, int projectId, int siteId, int qaId,
+        IReadOnlyDictionary<string, ProjectBoqLine> boqLines, string? webRootPath, DateTime now)
+    {
+        if (db.MaterialSamples.Any(x => x.OperationalProjectId == projectId)) return;
+
+        var today = now.Date;
+        var folder = string.IsNullOrWhiteSpace(webRootPath)
+            ? null
+            : Path.Combine(Path.GetFullPath(webRootPath), "files", "business-documents", "material-samples");
+        if (folder is not null) Directory.CreateDirectory(folder);
+
+        (string Path, string Name, long Size) Stored(string name)
+        {
+            var bytes = SampleCrmDataSeeder.BuildPlaceholderPdf(name);
+            var file = $"sample-{name}.pdf";
+            if (folder is not null)
+            {
+                var full = System.IO.Path.Combine(folder, file);
+                if (!File.Exists(full)) File.WriteAllBytes(full, bytes);
+            }
+            return ($"/files/business-documents/material-samples/{file}", $"{name}.pdf", bytes.Length);
+        }
+
+        MaterialSample Slip(int number, string name, string spec, string brand, string origin, string supplier, string place,
+            MaterialSampleStatus status, params string[] items) => new()
+            {
+                OperationalProjectId = projectId,
+                Number = number,
+                Name = name,
+                Specification = spec,
+                Brand = brand,
+                Origin = origin,
+                Supplier = supplier,
+                UsageLocation = place,
+                Status = status,
+                CreatedByUserId = siteId,
+                BoqLines = items.Where(boqLines.ContainsKey).Select(x => new MaterialSampleBoqLine { ProjectBoqLineId = boqLines[x].Id }).ToList(),
+            };
+
+        MaterialSampleRound Round(MaterialSample slip, int round, int submittedDaysAgo, int needByDaysFromToday,
+            MaterialSampleRecipient recipient, string file, int files = 2)
+        {
+            var made = new MaterialSampleRound
+            {
+                Round = round,
+                SubmittedDate = today.AddDays(-submittedDaysAgo),
+                NeedByDate = today.AddDays(needByDaysFromToday),
+                Recipient = recipient,
+                Name = slip.Name,
+                Specification = slip.Specification,
+                Brand = slip.Brand,
+                Origin = slip.Origin,
+                Supplier = slip.Supplier,
+                UsageLocation = slip.UsageLocation,
+                BoqItemCodes = string.Join(", ", slip.BoqLines.Select(l => boqLines.Values.First(b => b.Id == l.ProjectBoqLineId).ItemCode)),
+                SubmittedByUserId = siteId,
+            };
+            for (var i = 1; i <= files; i++)
+            {
+                var stored = Stored($"{file}-{i}");
+                made.Files.Add(new MaterialSampleFile { FilePath = stored.Path, FileName = stored.Name, FileSize = stored.Size, ContentType = "application/pdf" });
+            }
+            slip.NeedByDate = made.NeedByDate;
+            slip.Rounds.Add(made);
+            return made;
+        }
+
+        void Answer(MaterialSampleRound round, MaterialSampleResult result, int daysAgo, string? comment, string file)
+        {
+            var stored = Stored(file);
+            round.Result = result;
+            round.ResultDate = today.AddDays(-daysAgo);
+            round.ResultComment = comment;
+            round.ConfirmationFilePath = stored.Path;
+            round.ConfirmationFileName = stored.Name;
+            round.ConfirmationFileSize = stored.Size;
+            round.ConfirmationContentType = "application/pdf";
+            round.ResultRecordedByUserId = qaId;
+            round.ResultRecordedAt = now.AddDays(-daysAgo);
+        }
+
+        var steel = Slip(1, "Thép cuộn D16", "CB400-V, TCVN 1651-2", "Hòa Phát", "Việt Nam", "Công ty Thép Miền Nam", "Cột và sàn tầng 3",
+            MaterialSampleStatus.Submitted, "CT-02");
+        var steelFirst = Round(steel, 1, 14, -7, MaterialSampleRecipient.Consultant, "thep-d16-r1");
+        Answer(steelFirst, MaterialSampleResult.Failed, 9, "Chứng chỉ xuất xưởng chưa khớp lô hàng. Bổ sung chứng chỉ thí nghiệm kéo.", "thep-d16-r1-xac-nhan");
+        Round(steel, 2, 6, -3, MaterialSampleRecipient.Consultant, "thep-d16-r2", 3);
+
+        var concrete = Slip(2, "Bê tông thương phẩm C30", "C30, độ sụt 12 ± 2 cm", "Holcim", "Việt Nam", "Trạm trộn Phú Mỹ", "Sàn tầng 2",
+            MaterialSampleStatus.PassedWithComments, "BT-01");
+        Answer(Round(concrete, 1, 20, -12, MaterialSampleRecipient.Owner, "be-tong-c30"), MaterialSampleResult.PassedWithComments, 15,
+            "Đồng ý cấp phối. Lấy mẫu nén tại hiện trường cho mọi đợt đổ.", "be-tong-c30-xac-nhan");
+
+        var duct = Slip(3, "Ống gió tôn tráng kẽm", "Tôn mạ kẽm Z120, dày 0,75 mm", "Bluescope", "Úc", "Công ty Cơ điện lạnh Sài Gòn", "Tầng 1",
+            MaterialSampleStatus.Submitted, "MEP-01");
+        Round(duct, 1, 3, 5, MaterialSampleRecipient.Owner, "ong-gio");
+
+        var formwork = Slip(4, "Cốp pha phủ phim", "Dày 18 mm, phủ phim hai mặt", "Việt Nam Plywood", "Việt Nam", "Công ty Vật liệu Xây dựng An Phú",
+            "Sàn tầng 2", MaterialSampleStatus.Draft, "CT-01");
+
+        var paint = Slip(5, "Sơn nước ngoại thất", "Chống thấm, màu kem 3 lớp", "Dulux", "Việt Nam", "Đại lý sơn Bình Tân", "Mặt đứng phía Đông",
+            MaterialSampleStatus.Cancelled);
+        paint.CancelReason = "Chủ đầu tư đổi sang sơn do họ cung cấp, không cần duyệt mẫu.";
+        paint.CancelledAt = now.AddDays(-5);
+        paint.CancelledByUserId = siteId;
+
+        var granite = Slip(6, "Đá granite sảnh", "Granite đen Huế, dày 20 mm, mài bóng", "Đá Huế", "Việt Nam", "Công ty Đá Huế Sài Gòn", "Sảnh chính",
+            MaterialSampleStatus.Passed);
+        Answer(Round(granite, 1, 25, -18, MaterialSampleRecipient.Owner, "da-granite"), MaterialSampleResult.Passed, 19, null, "da-granite-xac-nhan");
+
+        db.MaterialSamples.AddRange(steel, concrete, duct, formwork, paint, granite);
     }
 
     private static void SeedHseViolations(

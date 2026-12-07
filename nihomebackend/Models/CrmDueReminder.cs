@@ -21,4 +21,5 @@ public static class CrmDueReminderKinds
     public const string TenderChecklistItem = "tender.checklist-item";
     public const string QuoteExpiry = "quote.expiry";
     public const string IfcApprovalOverdue = "ifc.approval-overdue";
+    public const string MaterialSampleOverdue = "material-sample.overdue";
 }
