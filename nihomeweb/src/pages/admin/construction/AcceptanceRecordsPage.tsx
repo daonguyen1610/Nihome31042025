@@ -84,7 +84,9 @@ import {
   type ConstructionTaskResponse,
   type DesignProjectListItemResponse,
   type UpdateAcceptanceRecordRequest,
+  type UserDirectoryItemResponse,
 } from "@/services/adminApi";
+import { personOption } from "@/lib/people";
 import {
   formatDate as formatDateInZone,
   formatDateTime as formatDateTimeInZone,
@@ -160,6 +162,7 @@ export function AcceptanceRecordsPanel({
   const currentUserId = useAppSelector((state) => state.auth.user?.userId);
 
   const [projects, setProjects] = useState<DesignProjectListItemResponse[]>([]);
+  const [people, setPeople] = useState<UserDirectoryItemResponse[]>([]);
   const [tasks, setTasks] = useState<ConstructionTaskResponse[]>([]);
   const projectId = designProjectId ?? undefined;
   // Q-16: records belong to the Project; a source dossier is optional.
@@ -180,6 +183,7 @@ export function AcceptanceRecordsPanel({
   const [page, setPage] = useState(1);
   const [pageSize] = useState(20);
   const [rows, setRows] = useState<AcceptanceRecordResponse[]>([]);
+  const deletableRows = rows.filter((r) => DELETABLE_STATUSES.has(r.status));
   const [total, setTotal] = useState(0);
   const [statusCounts, setStatusCounts] = useState<Partial<Record<AcceptanceStatus, number>>>({});
   const [overdueCount, setOverdueCount] = useState(0);
@@ -238,6 +242,14 @@ export function AcceptanceRecordsPanel({
         // Project dropdown is optional — the list still loads without it.
       }
     })();
+    void adminApi
+      .getPeopleDirectory()
+      .then(({ data }) => {
+        if (!cancelled) setPeople((data.items ?? []).filter((person) => person.isActive));
+      })
+      .catch(() => {
+        // The responsible filter stays empty; the list still loads.
+      });
     return () => {
       cancelled = true;
     };
@@ -265,19 +277,11 @@ export function AcceptanceRecordsPanel({
     };
   }, [operationalProjectId, projectId]);
 
-  const responsibleOptions = useMemo(() => {
-    const options = new Map<number, string>();
-    projects.forEach((project) => {
-      if (project.projectManagerUserId && project.projectManagerName)
-        options.set(project.projectManagerUserId, project.projectManagerName);
-      if (project.designLeadUserId && project.designLeadName)
-        options.set(project.designLeadUserId, project.designLeadName);
-    });
-    tasks.forEach((task) => {
-      if (task.ownerUserId && task.ownerName) options.set(task.ownerUserId, task.ownerName);
-    });
-    return Array.from(options, ([value, label]) => ({ value: String(value), label }));
-  }, [projects, tasks]);
+  // The server matches the creator, the submitter, the linked task owner and the Project PM.
+  const responsibleOptions = useMemo(
+    () => people.map((person) => personOption(person, t)),
+    [people, t],
+  );
 
   const startListRequest = useRequestGuard();
   const load = useCallback(async () => {
@@ -910,7 +914,7 @@ export function AcceptanceRecordsPanel({
         {canManage && selected.size > 0 && (
           <div className="flex items-center justify-between rounded-lg border bg-muted/40 px-4 py-2">
             <span className="text-sm">
-              {selected.size} / {rows.length}
+              {selected.size} / {deletableRows.length}
             </span>
             <Button
               variant="destructiveOutline"
@@ -961,9 +965,11 @@ export function AcceptanceRecordsPanel({
                     {canManage && (
                       <th className="w-10 px-3 py-2">
                         <Checkbox
-                          checked={selected.size === rows.length && rows.length > 0}
+                          checked={
+                            selected.size === deletableRows.length && deletableRows.length > 0
+                          }
                           onCheckedChange={(v) => {
-                            if (v) setSelected(new Set(rows.map((r) => r.id)));
+                            if (v) setSelected(new Set(deletableRows.map((r) => r.id)));
                             else setSelected(new Set());
                           }}
                           aria-label={t("acceptance.action.selectAll")}
@@ -989,6 +995,8 @@ export function AcceptanceRecordsPanel({
                       {canManage && (
                         <td className="px-3 py-2" onClick={(e) => e.stopPropagation()}>
                           <Checkbox
+                            // Selection only feeds bulk delete, so locked rows keep an empty slot.
+                            className={DELETABLE_STATUSES.has(r.status) ? undefined : "invisible"}
                             checked={selected.has(r.id)}
                             onCheckedChange={(v) => {
                               const s = new Set(selected);

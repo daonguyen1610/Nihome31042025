@@ -409,7 +409,7 @@ public class AcceptanceRecordService(
     {
         if (entity.Status is not (AcceptanceStatus.Draft or AcceptanceStatus.Rejected or AcceptanceStatus.Cancelled))
             throw new AcceptanceRecordOperationException(
-                $"Biên bản {entity.AcceptanceCode} đã gửi hoặc đã duyệt nên không xoá được. Hãy huỷ biên bản thay vì xoá.",
+                $"Biên bản {entity.AcceptanceCode} đã gửi hoặc đã duyệt nên không xoá được. Hãy huỷ biên bản trước, rồi xoá.",
                 ConstructionProjectKey.RecordLockedCode);
     }
 

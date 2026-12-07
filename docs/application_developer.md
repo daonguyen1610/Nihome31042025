@@ -1756,8 +1756,9 @@ dòng đó hoặc giữ migration.
 (trước là `Cascade`) và chuyển chỉ mục duy nhất sang `(OperationalProjectId, AcceptanceCode)`,
 `(OperationalProjectId, DocumentCode)` và `OperationalProjectId` (một bàn giao mỗi Dự án). Kiểm
 tra trước chỉ đọc `THROW 51037` liệt kê từng cặp trùng (`acceptance <Dự án>/<mã>`,
-`asbuilt <Dự án>/<mã>`, `handover <Dự án>`); đổi mã một bản trong mỗi cặp, hoặc huỷ và gộp một
-bàn giao, bằng tay rồi chạy lại. `Down` dừng với `THROW 51038` khi còn dòng không có bộ hồ sơ
+`asbuilt <Dự án>/<mã>`, `handover <Dự án>`); đổi mã một bản trong mỗi cặp, hoặc xoá một bàn
+giao hay chuyển nó sang Dự án khác (huỷ không đủ vì kiểm tra tính mọi trạng thái), bằng tay
+rồi chạy lại. `Down` dừng với `THROW 51038` khi còn dòng không có bộ hồ sơ
 nguồn.
 
 - `GET /api/acceptance-records`, `/api/as-built-documents`, `/api/handover-records` và hai

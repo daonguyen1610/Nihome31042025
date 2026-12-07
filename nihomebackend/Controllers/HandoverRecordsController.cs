@@ -95,8 +95,9 @@ public class HandoverRecordsController(
     {
         var userId = GetUserId();
         if (userId is null) return Unauthorized();
+        // Creating is a write, so the Project check uses the same manage-all reach as the service.
         if (await this.RefuseConstructionCreateAsync(projectAccess, userId.Value, request.OperationalProjectId,
-                request.DesignProjectId, ct, ConstructionProjectKey.HandoverViewAll) is { } refusal)
+                request.DesignProjectId, ct, "construction.handover.manage.all") is { } refusal)
             return refusal;
         try
         {

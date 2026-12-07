@@ -131,6 +131,7 @@ export function AsBuiltDocumentsPanel({
 
   const [categories, setCategories] = useState<AsBuiltDocumentCategoryResponse[]>([]);
   const [rows, setRows] = useState<AsBuiltDocumentResponse[]>([]);
+  const deletableRows = rows.filter((r) => DELETABLE_STATUSES.has(r.status));
   const [total, setTotal] = useState(0);
   const [statusCounts, setStatusCounts] = useState<Partial<Record<AsBuiltStatus, number>>>({});
   const [completedRequired, setCompletedRequired] = useState(0);
@@ -722,7 +723,7 @@ export function AsBuiltDocumentsPanel({
         {canManage && selected.size > 0 && (
           <div className="flex items-center justify-between rounded-lg border bg-muted/40 px-4 py-2">
             <span className="text-sm">
-              {selected.size} / {rows.length}
+              {selected.size} / {deletableRows.length}
             </span>
             <Button
               variant="destructiveOutline"
@@ -767,9 +768,11 @@ export function AsBuiltDocumentsPanel({
                     {canManage && (
                       <th className="w-10 px-3 py-2">
                         <Checkbox
-                          checked={selected.size === rows.length && rows.length > 0}
+                          checked={
+                            selected.size === deletableRows.length && deletableRows.length > 0
+                          }
                           onCheckedChange={(v) => {
-                            if (v) setSelected(new Set(rows.map((r) => r.id)));
+                            if (v) setSelected(new Set(deletableRows.map((r) => r.id)));
                             else setSelected(new Set());
                           }}
                           aria-label={t("asbuilt.action.selectAll")}
@@ -795,6 +798,8 @@ export function AsBuiltDocumentsPanel({
                       {canManage && (
                         <td className="px-3 py-2" onClick={(e) => e.stopPropagation()}>
                           <Checkbox
+                            // Selection only feeds bulk delete, so locked rows keep an empty slot.
+                            className={DELETABLE_STATUSES.has(r.status) ? undefined : "invisible"}
                             checked={selected.has(r.id)}
                             onCheckedChange={(v) => {
                               const s = new Set(selected);

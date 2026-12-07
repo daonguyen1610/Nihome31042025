@@ -283,7 +283,7 @@ public class HandoverRecordService(
         // Owner decision 2026-12-08: a handover past draft is gate evidence; cancel it instead.
         if (entity.Status is not (HandoverStatus.Draft or HandoverStatus.Cancelled))
             throw new HandoverRecordOperationException(
-                $"Hồ sơ bàn giao {entity.HandoverCode} đã gửi hoặc đã bàn giao nên không xoá được. Hãy huỷ hồ sơ thay vì xoá.",
+                $"Hồ sơ bàn giao {entity.HandoverCode} đã gửi, đã bàn giao hoặc đang mở lại nên chưa xoá được. Hãy huỷ hồ sơ trước, rồi xoá.",
                 ConstructionProjectKey.RecordLockedCode);
         var documents = DeserializeStrings(entity.Documents);
         await StageDocumentDiffAsync(entity, documents, [], callerUserId, ct);

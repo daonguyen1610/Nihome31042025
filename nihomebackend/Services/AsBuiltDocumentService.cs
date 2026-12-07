@@ -313,7 +313,7 @@ public class AsBuiltDocumentService(
     {
         if (entity.Status is not (AsBuiltStatus.Draft or AsBuiltStatus.Cancelled))
             throw new AsBuiltDocumentOperationException(
-                $"Tài liệu {entity.DocumentCode} đã gửi hoặc đã duyệt nên không xoá được. Hãy huỷ tài liệu thay vì xoá.",
+                $"Tài liệu {entity.DocumentCode} đã gửi hoặc đã duyệt nên không xoá được. Hãy huỷ tài liệu trước, rồi xoá.",
                 ConstructionProjectKey.RecordLockedCode);
     }
 

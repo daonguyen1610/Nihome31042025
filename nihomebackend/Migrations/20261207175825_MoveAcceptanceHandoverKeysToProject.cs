@@ -26,7 +26,7 @@ namespace nihomebackend.Migrations
                 IF @duplicates IS NOT NULL
                 BEGIN
                     DECLARE @duplicateMessage nvarchar(2048) = N'Acceptance and handover keys migration blocked: used twice in one Project (kind ProjectId/code): '
-                        + LEFT(@duplicates, 1800) + N'. Rename one record of each pair, or cancel and merge one handover, by hand, then run the migration again.';
+                        + LEFT(@duplicates, 1800) + N'. Rename one record of each pair, or delete one handover or move it to another Project, by hand, then run the migration again.';
                     THROW 51037, @duplicateMessage, 1;
                 END");
 
