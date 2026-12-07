@@ -236,6 +236,16 @@ internal static class DeletionImpactPlanner
 
         var items = new List<PlanItem>();
         await AddDesignDependenciesAsync(db, [projectId], items, ct);
+        // Q-16: construction work belongs to the Project, so deleting its source dossier only clears the link.
+        await AddAsync(items, "design.constructionTasks", DeletionImpactActions.Unlink,
+            db.ConstructionTasks.Where(item => item.DesignProjectId == projectId), item => item.Id,
+            item => item.Name, ct);
+        await AddAsync(items, "design.siteDiaries", DeletionImpactActions.Unlink,
+            db.SiteDiaries.Where(item => item.DesignProjectId == projectId), item => item.Id,
+            item => item.WorkPerformed, ct);
+        await AddAsync(items, "design.punchItems", DeletionImpactActions.Unlink,
+            db.PunchItems.Where(item => item.DesignProjectId == projectId), item => item.Id,
+            item => item.Title, ct);
         var scopedMembers = db.OperationalProjectMembers.Where(member => member.DesignProjectId == projectId);
         var scopedMemberIds = scopedMembers.Select(member => member.Id);
         await AddAsync(items, "operations.teamMembers", DeletionImpactActions.Delete,
@@ -286,9 +296,6 @@ internal static class DeletionImpactPlanner
         await AddAsync(items, "design.ifcReleases", DeletionImpactActions.Delete,
             db.IfcReleases.Where(item => projectIds.Contains(item.DesignProjectId)), item => item.Id,
             item => item.ReleaseNumber, ct);
-        await AddAsync(items, "design.constructionTasks", DeletionImpactActions.Delete,
-            db.ConstructionTasks.Where(item => projectIds.Contains(item.DesignProjectId)), item => item.Id,
-            item => item.Name, ct);
         await AddAsync(items, "design.schedulePhases", DeletionImpactActions.Delete,
             db.DesignSchedulePhases.Where(item => projectIds.Contains(item.DesignProjectId)), item => item.Id,
             item => item.Code.ToString(), ct);
@@ -298,12 +305,6 @@ internal static class DeletionImpactPlanner
         await AddAsync(items, "design.scheduleHistory", DeletionImpactActions.Delete,
             db.DesignScheduleHistory.Where(item => projectIds.Contains(item.DesignProjectId)), item => item.Id,
             item => item.EntityType, ct);
-        await AddAsync(items, "design.siteDiaries", DeletionImpactActions.Delete,
-            db.SiteDiaries.Where(item => projectIds.Contains(item.DesignProjectId)), item => item.Id,
-            item => item.WorkPerformed, ct);
-        await AddAsync(items, "design.punchItems", DeletionImpactActions.Delete,
-            db.PunchItems.Where(item => projectIds.Contains(item.DesignProjectId)), item => item.Id,
-            item => item.Title, ct);
         await AddAsync(items, "design.acceptanceRecords", DeletionImpactActions.Delete,
             db.AcceptanceRecords.Where(item => projectIds.Contains(item.DesignProjectId)), item => item.Id,
             item => item.Title, ct);
@@ -324,9 +325,6 @@ internal static class DeletionImpactPlanner
             .Where(item => projectIds.Contains(item.DesignProjectId))
             .Select(item => item.Id);
         var ifcReleaseIds = db.IfcReleases
-            .Where(item => projectIds.Contains(item.DesignProjectId))
-            .Select(item => item.Id);
-        var constructionTaskIds = db.ConstructionTasks
             .Where(item => projectIds.Contains(item.DesignProjectId))
             .Select(item => item.Id);
         var scheduleTaskIds = db.DesignScheduleTasks
@@ -350,12 +348,9 @@ internal static class DeletionImpactPlanner
         await AddAsync(items, "design.ifcReleaseDecisions", DeletionImpactActions.Delete,
             db.IfcReleaseDecisions.Where(item => ifcReleaseIds.Contains(item.IfcReleaseId)),
             item => item.Id, item => item.Action, ct);
-        await AddAsync(items, "design.taskDependencies", DeletionImpactActions.Delete,
-            db.ConstructionTaskDependencies.Where(item => constructionTaskIds.Contains(item.TaskId) ||
-                constructionTaskIds.Contains(item.PredecessorTaskId)),
-            item => item.Id, item => item.Task.Name, ct);
+        // A task's link to a drawing of these dossiers goes with the drawing; the task itself stays.
         await AddAsync(items, "design.taskDrawings", DeletionImpactActions.Delete,
-            db.ConstructionTaskDrawings.Where(item => constructionTaskIds.Contains(item.ConstructionTaskId)),
+            db.ConstructionTaskDrawings.Where(item => ifcReleaseIds.Contains(item.IfcReleaseItem.IfcReleaseId)),
             item => item.Id, item => item.IfcReleaseItem.ShopDrawing.DrawingCode, ct);
         await AddAsync(items, "design.scheduleTaskDependencies", DeletionImpactActions.Delete,
             db.DesignScheduleTaskDependencies.Where(item => scheduleTaskIds.Contains(item.TaskId) ||
@@ -376,11 +371,6 @@ internal static class DeletionImpactPlanner
                 item.TargetType == DrawingRevisionTargetType.ShopDrawing && shopDrawingIds.Contains(item.TargetId))
                 .Select(item => item.Id), ct);
         await AddTranslationsAsync(items, db, EntityTypes.IfcRelease, ifcReleaseIds, ct);
-        await AddTranslationsAsync(items, db, EntityTypes.ConstructionTask, constructionTaskIds, ct);
-        await AddTranslationsAsync(items, db, EntityTypes.SiteDiary,
-            db.SiteDiaries.Where(item => projectIds.Contains(item.DesignProjectId)).Select(item => item.Id), ct);
-        await AddTranslationsAsync(items, db, EntityTypes.PunchItem,
-            db.PunchItems.Where(item => projectIds.Contains(item.DesignProjectId)).Select(item => item.Id), ct);
         await AddTranslationsAsync(items, db, EntityTypes.AcceptanceRecord,
             db.AcceptanceRecords.Where(item => projectIds.Contains(item.DesignProjectId)).Select(item => item.Id), ct);
         await AddTranslationsAsync(items, db, EntityTypes.AsBuiltDocument,
@@ -483,6 +473,27 @@ internal static class DeletionImpactPlanner
             db.DesignProjects.Where(item => item.OperationalProjectId == projectId), item => item.Id,
             item => item.ProjectCode, ct);
         await AddDesignDependenciesAsync(db, designProjectIds, items, ct);
+        // Q-16: the Project's construction work goes with it, with or without a source dossier.
+        var constructionTaskIds = db.ConstructionTasks.Where(item => item.OperationalProjectId == projectId)
+            .Select(item => item.Id);
+        await AddAsync(items, "design.constructionTasks", DeletionImpactActions.Delete,
+            db.ConstructionTasks.Where(item => item.OperationalProjectId == projectId), item => item.Id,
+            item => item.Name, ct);
+        await AddAsync(items, "design.taskDependencies", DeletionImpactActions.Delete,
+            db.ConstructionTaskDependencies.Where(item => constructionTaskIds.Contains(item.TaskId) ||
+                constructionTaskIds.Contains(item.PredecessorTaskId)),
+            item => item.Id, item => item.Task.Name, ct);
+        await AddAsync(items, "design.siteDiaries", DeletionImpactActions.Delete,
+            db.SiteDiaries.Where(item => item.OperationalProjectId == projectId), item => item.Id,
+            item => item.WorkPerformed, ct);
+        await AddAsync(items, "design.punchItems", DeletionImpactActions.Delete,
+            db.PunchItems.Where(item => item.OperationalProjectId == projectId), item => item.Id,
+            item => item.Title, ct);
+        await AddTranslationsAsync(items, db, EntityTypes.ConstructionTask, constructionTaskIds, ct);
+        await AddTranslationsAsync(items, db, EntityTypes.SiteDiary,
+            db.SiteDiaries.Where(item => item.OperationalProjectId == projectId).Select(item => item.Id), ct);
+        await AddTranslationsAsync(items, db, EntityTypes.PunchItem,
+            db.PunchItems.Where(item => item.OperationalProjectId == projectId).Select(item => item.Id), ct);
         await AddAsync(items, "operations.surveys", DeletionImpactActions.Delete,
             db.Surveys.Where(item => item.OperationalProjectId == projectId), item => item.Id,
             item => item.Code, ct);

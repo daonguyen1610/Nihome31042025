@@ -1686,8 +1686,8 @@ dưới đây và lưu cùng bản sao lưu. Không dùng `dotnet ef migrations 
 sao lưu. API tạo của sáu loại trả `400 {code:"DESIGN_PROJECT_WITHOUT_PROJECT", field:"designProjectId"}`
 khi bộ hồ sơ chưa gắn Dự án; `PUT /api/design-projects/{id}` cho gắn Dự án một lần, chỉ vào Dự án
 người gọi xem được (không thì `404`), vì việc gắn thêm đội của bộ hồ sơ vào Dự án; đổi sang
-Dự án khác vẫn bị chặn. Đọc, quyền, chỉ mục duy nhất và xóa vẫn theo `DesignProjectId` cho
-đến bước 2 và 3.
+Dự án khác vẫn bị chặn. Nghiệm thu, hoàn công và bàn giao còn đọc, quyền và xóa theo
+`DesignProjectId` cho đến bước 3; bước 2 (dưới) chuyển nhiệm vụ thi công, nhật ký và Punch.
 
 ```sql
 -- Bộ hồ sơ có hồ sơ Thi công: chặn (51032, 51033) hoặc sẽ gắn theo hợp đồng
@@ -1704,6 +1704,51 @@ FROM design_projects dp LEFT JOIN contracts c ON c.Id = dp.ContractId
 WHERE dp.Id IN (SELECT DesignProjectId FROM used)
   AND (dp.OperationalProjectId IS NULL OR dp.OperationalProjectId <> c.OperationalProjectId);
 ```
+
+**Q-16 bước 2: nhiệm vụ thi công, nhật ký và Punch thuộc Dự án.** Migration
+`MoveConstructionWorkKeysToProject` cho `DesignProjectId` của `construction_tasks`, `site_diaries`
+và `punch_items` nhận null (bộ hồ sơ thiết kế nguồn), đổi khoá ngoại sang `Restrict` và chuyển
+chỉ mục duy nhất sang `(OperationalProjectId, TaskCode)`, `(OperationalProjectId, DiaryDate)`,
+`(OperationalProjectId, PunchCode)`. Trước khi đổi chỉ mục, kiểm tra chỉ đọc `THROW 51035` liệt kê
+từng cặp trùng (`task <Dự án>/<mã>`, `diary <Dự án>/<ngày>`, `punch <Dự án>/<mã>`); đổi mã hoặc
+ngày của một bản trong mỗi cặp bằng tay rồi chạy lại. `Down` dừng với `THROW 51036` khi còn dòng
+không có bộ hồ sơ nguồn, hoặc tiến độ CM đã lưu có mục không có bộ hồ sơ; gắn bộ hồ sơ cho các
+dòng đó hoặc giữ migration.
+
+- `GET /api/construction-tasks`, `/api/site-diaries`, `/api/punch-items` nhận `operationalProjectId`;
+  `designProjectId` vẫn lọc theo bộ hồ sơ nguồn. Phản hồi thêm `operationalProjectId`,
+  `operationalProjectCode`, `operationalProjectName`; `designProjectId` có thể là `null`.
+- `POST` của ba loại nhận `operationalProjectId` và `designProjectId` tùy chọn. Thiếu cả hai trả
+  `400 CONSTRUCTION_PROJECT_REQUIRED`; bộ hồ sơ thuộc Dự án khác trả
+  `400 DESIGN_PROJECT_OTHER_PROJECT` (`field: designProjectId`). `PUT` không đổi Dự án và bộ hồ sơ
+  nguồn. Mã nhiệm vụ, mã Punch và ngày nhật ký duy nhất theo Dự án; hai người lấy cùng mã tiếp
+  theo thì người sau nhận `409 CONSTRUCTION_CODE_CONFLICT` và gửi lại. Ngày đã có nhật ký của Dự
+  án trả `400 SITE_DIARY_DATE_TAKEN`, kể cả khi hai người lưu cùng ngày cùng lúc. Tiến độ CM
+  tìm công việc cha theo WBS trên cả Dự án, nên hai nhiệm vụ trùng WBS trả `CM_SCHEDULE_wbsDuplicate`.
+- Punch nguyên nhân `Design` không có bộ hồ sơ nguồn trả `400 DESIGN_PUNCH_REQUIRES_DOSSIER` khi
+  tạo, sửa hoặc xác nhận. `POST /api/punch-items/{id}/verify` nhận `designProjectId` để gắn bộ hồ sơ
+  nguồn một lần khi Punch chưa có (cùng Dự án, không thì `400 DESIGN_PROJECT_OTHER_PROJECT`); đổi bộ đã
+  có trả `400 PUNCH_SOURCE_DOSSIER_FIXED`; gắn khi nguyên nhân khác `Design` trả
+  `400 PUNCH_SOURCE_DOSSIER_DESIGN_ONLY`. Sửa Punch không đổi nguyên nhân hay người chịu trách nhiệm
+  thì không kiểm lại phân loại, nên Punch mất bộ hồ sơ nguồn vẫn sửa được. Ghi chú nguyên nhân chỉ
+  được kiểm lại khi nguyên nhân khác `Design`. Xác nhận lại lỗi đã `Verified` trả `400`. Hai người
+  cùng sửa một Punch khi trạng thái hoặc bộ hồ sơ nguồn vừa đổi thì người sau nhận
+  `409 PUNCH_CHANGED`.
+- Người xử lý Punch và người phụ trách nhiệm vụ phải là tài khoản đang hoạt động và thấy được Dự án
+  (đội Dự án hoặc `operations.projects.view.all`), nếu không trả `400 CONSTRUCTION_ASSIGNEE_OUTSIDE_PROJECT`
+  (`field: assigneeUserId` hoặc `ownerUserId`). `PUT` chỉ kiểm khi đổi người. Ô chọn người lấy id từ
+  `GET /api/punch-items/assignable-users` và `GET /api/construction-tasks/assignable-users` (cần quyền
+  `manage`, nhận `operationalProjectId` hoặc `designProjectId`).
+- Gắn bộ hồ sơ nguồn mà người gọi không xem được trả `400 DESIGN_PROJECT_NOT_VIEWABLE`: khi tạo cả
+  ba loại và khi xác nhận Punch.
+- Quyền đọc và ghi theo Dự án (`ProjectAccessService.CanAccessConstructionRecordsAsync`): đội Dự
+  án (PM, người tạo, thành viên đang hoạt động) và `operations.projects.view.all`. Người ngoài đội
+  nhận `404`.
+- Nhật ký đầu tiên của Dự án (không còn theo bộ hồ sơ) cần BB-04 còn hiệu lực. Bản vẽ của nhiệm
+  vụ lấy từ IFC đã phát hành của mọi bộ hồ sơ cùng Dự án mà người gọi xem được. Báo cáo dự án mở
+  nhiệm vụ bằng `projectId=<Dự án>&taskId=<id>`.
+- Xóa bộ hồ sơ thiết kế gỡ `DesignProjectId` của ba loại (nhóm `Unlink` trong bảng ảnh hưởng) và
+  giữ chúng dưới Dự án; xóa Dự án xóa chúng (nhóm `Delete`).
 
 **Tài liệu dự án và Drive.** `ProjectDocument` là catalog và sidecar đồng bộ; SQL quyết
 định catalog, quyền và trạng thái.
@@ -3083,7 +3128,7 @@ CM, yêu cầu nguồn lực có loại, template và hồ sơ QA/QC, QS batch c
   BB-04 (`SiteHandoverDocumentId`) luôn bắt buộc, cùng các cờ biện pháp thi công, kế hoạch
   HSE; lưu snapshot bằng chứng và người đánh giá. `SiteHandoverRequired` giữ để tương thích,
   server luôn ghi `true`.
-- `POST /api/site-diaries` từ chối nhật ký đầu tiên của dự án thiết kế khi bản chuẩn bị mới nhất
+- `POST /api/site-diaries` từ chối nhật ký đầu tiên của Dự án khi bản chuẩn bị mới nhất
   của dự án vận hành chưa có BB-04 còn hiệu lực (`400`, mã `SITE_DIARY_HANDOVER_REQUIRED`).
   Dự án đã có nhật ký thì không bị chặn.
 - Duyệt vật tư dùng lại `IProcurementService` trong cùng transaction để tạo và trình MR;

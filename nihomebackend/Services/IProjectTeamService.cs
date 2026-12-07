@@ -45,6 +45,21 @@ public interface IProjectAccessService
     Task<bool> HasAdministrativeBypassAsync(int userId, CancellationToken ct = default);
     Task<IReadOnlySet<int>> GetAccessibleOperationalProjectIdsAsync(int userId, CancellationToken ct = default);
     Task<IReadOnlySet<int>> GetAccessibleDesignProjectIdsAsync(int userId, CancellationToken ct = default);
+    /// <summary>
+    /// Whether the user may see construction records of these Projects (Q-16): the same rule as
+    /// <see cref="GetAccessibleOperationalProjectIdsAsync"/>, without delegate or schedule-approver reach.
+    /// </summary>
+    Task<bool> CanAccessConstructionProjectsAsync(int userId, IEnumerable<int> operationalProjectIds, CancellationToken ct = default);
+    /// <summary>Whether the user may see every listed record that exists; a missing id is left to the caller's 404.</summary>
+    Task<bool> CanAccessConstructionRecordsAsync(int userId, ConstructionRecordType recordType, IEnumerable<int> recordIds, CancellationToken ct = default);
+    /// <summary>Active people who can see the Project, so the only ones a construction record can be given to.</summary>
+    Task<IReadOnlySet<int>> GetConstructionAssigneeIdsAsync(int operationalProjectId, CancellationToken ct = default);
+    /// <summary>
+    /// The Project a new construction record asks for, used only for the access check before create: the given one,
+    /// else its source dossier's. <see cref="ConstructionProjectKey.ResolveAsync"/> decides the Project and refuses a
+    /// dossier of another Project, so the two can only differ on a request the service then rejects.
+    /// </summary>
+    Task<int?> ResolveConstructionCreateProjectIdAsync(int? operationalProjectId, int? designProjectId, CancellationToken ct = default);
     Task<int?> ResolveDesignCreateOperationalProjectIdAsync(int? operationalProjectId, int? contractId, CancellationToken ct = default);
     Task<int?> ResolveDesignProjectIdAsync(DesignProjectResourceType resourceType, int resourceId, CancellationToken ct = default);
     Task<IReadOnlyDictionary<int, int>> ResolveDesignProjectIdsAsync(DesignProjectResourceType resourceType, IEnumerable<int> resourceIds, CancellationToken ct = default);
@@ -61,8 +76,14 @@ public enum DesignProjectResourceType
     IfcRelease,
     IfcReleaseItem,
     IfcReleaseRecipient,
-    ConstructionTask,
     PermitChecklistItem,
+}
+
+public enum ConstructionRecordType
+{
+    ConstructionTask,
+    SiteDiary,
+    PunchItem,
 }
 
 public enum DesignProjectAction

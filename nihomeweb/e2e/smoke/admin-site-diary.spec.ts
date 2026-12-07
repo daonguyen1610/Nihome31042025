@@ -113,7 +113,8 @@ test.describe("NIH-142 — Site Diary (real-user flow)", () => {
     await loginInBrowserAs(page, TEST_USERS.pm);
     const diaryListLoaded = page.waitForResponse(
       (r) =>
-        r.url().includes("/api/site-diaries") && r.url().includes(`designProjectId=${projectId}`),
+        r.url().includes("/api/site-diaries") &&
+        r.url().includes(`operationalProjectId=${operationalProjectId}`),
     );
     await page.goto(
       `${baseURL}/admin/construction/cm/schedule?tab=diary&projectId=${operationalProjectId}`,
@@ -143,9 +144,12 @@ test.describe("NIH-142 — Site Diary (real-user flow)", () => {
     await expect(actionDialog).toBeHidden();
 
     const statusOf = async () => {
-      const list = await api.get(`/api/site-diaries?designProjectId=${projectId}&pageSize=50`, {
-        headers: authHeader,
-      });
+      const list = await api.get(
+        `/api/site-diaries?operationalProjectId=${operationalProjectId}&pageSize=50`,
+        {
+          headers: authHeader,
+        },
+      );
       if (!list.ok()) return "err";
       const items = (await list.json()).items as Array<{ workPerformed: string; status: string }>;
       return items.find((i) => i.workPerformed === workText)?.status ?? "missing";

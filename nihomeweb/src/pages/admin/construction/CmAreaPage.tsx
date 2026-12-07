@@ -111,8 +111,7 @@ function CmAreaContent({ area, scope }: { area: CmArea; scope: ConstructionProje
     return <HseViolationsPanel projectId={scope.projectId} scope="review" />;
   }
 
-  const showDesignProjectPicker =
-    scope.designProjects.length > 1 && (area === "schedule" || area === "quality");
+  const showDesignProjectPicker = scope.designProjects.length > 1 && area === "quality";
 
   return (
     <div className="space-y-4">
@@ -156,21 +155,18 @@ function CmAreaContent({ area, scope }: { area: CmArea; scope: ConstructionProje
                 <ConstructionTasksPanel
                   designProjectId={designProjectId}
                   designProjects={scope.designProjects}
+                  operationalProjectId={scope.projectId}
                   scope="review"
                 />
               </TabsContent>
             )}
             {tabs.some((tab) => tab.value === "diary") && (
               <TabsContent value="diary">
-                {designProjectId == null ? (
-                  <NoDesignProjectNotice />
-                ) : (
-                  <SiteDiaryPanel
-                    designProjectId={designProjectId}
-                    designProjects={scope.designProjects}
-                    scope="review"
-                  />
-                )}
+                <SiteDiaryPanel
+                  designProjectId={designProjectId}
+                  operationalProjectId={scope.projectId}
+                  scope="review"
+                />
               </TabsContent>
             )}
           </>
@@ -210,16 +206,12 @@ function CmAreaContent({ area, scope }: { area: CmArea; scope: ConstructionProje
             )}
             {tabs.some((tab) => tab.value === "punchlist") && (
               <TabsContent value="punchlist">
-                {designProjectId == null ? (
-                  <NoDesignProjectNotice />
-                ) : (
-                  <PunchListPanel
-                    designProjectId={designProjectId}
-                    designProjects={scope.designProjects}
-                    operationalProjectId={scope.projectId}
-                    scope="review"
-                  />
-                )}
+                <PunchListPanel
+                  designProjectId={designProjectId}
+                  designProjects={scope.designProjects}
+                  operationalProjectId={scope.projectId}
+                  scope="review"
+                />
               </TabsContent>
             )}
             {tabs.some((tab) => tab.value === "acceptance") && (
@@ -230,6 +222,7 @@ function CmAreaContent({ area, scope }: { area: CmArea; scope: ConstructionProje
                   <AcceptanceRecordsPanel
                     designProjectId={designProjectId}
                     designProjects={scope.designProjects}
+                    operationalProjectId={scope.projectId}
                     scope="review"
                   />
                 )}

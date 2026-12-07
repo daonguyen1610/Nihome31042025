@@ -14,7 +14,8 @@ namespace NihomeBackend.Services;
 /// </summary>
 public partial class ConstructionTaskService(
     AppDbContext db,
-    ILogger<ConstructionTaskService> logger) : IConstructionTaskService
+    ILogger<ConstructionTaskService> logger,
+    IProjectAccessService access) : IConstructionTaskService
 {
     private const int MaxPageSize = 200;
     private const int MaxBulkDelete = 100;
@@ -22,7 +23,7 @@ public partial class ConstructionTaskService(
     public async Task<ConstructionTaskListResponse> ListAsync(
         ConstructionTaskListParams p,
         CancellationToken ct = default,
-        IReadOnlySet<int>? accessibleDesignProjectIds = null)
+        IReadOnlySet<int>? accessibleProjectIds = null)
     {
         var page = p.Page < 1 ? 1 : p.Page;
         var pageSize = Math.Clamp(p.PageSize <= 0 ? 50 : p.PageSize, 1, MaxPageSize);
@@ -30,13 +31,15 @@ public partial class ConstructionTaskService(
         var q = db.ConstructionTasks
             .AsNoTracking()
             .Include(t => t.DesignProject)
+            .Include(t => t.OperationalProject)
             .Include(t => t.Owner)
             .Include(t => t.Predecessors)
                 .ThenInclude(pd => pd.PredecessorTask)
             .AsQueryable();
 
-        if (accessibleDesignProjectIds is not null)
-            q = q.Where(t => accessibleDesignProjectIds.Contains(t.DesignProjectId));
+        if (accessibleProjectIds is not null)
+            q = q.Where(t => accessibleProjectIds.Contains(t.OperationalProjectId));
+        if (p.OperationalProjectId.HasValue) q = q.Where(t => t.OperationalProjectId == p.OperationalProjectId.Value);
         if (p.DesignProjectId.HasValue) q = q.Where(t => t.DesignProjectId == p.DesignProjectId.Value);
         if (p.OwnerUserId.HasValue) q = q.Where(t => t.OwnerUserId == p.OwnerUserId.Value);
         if (!string.IsNullOrWhiteSpace(p.Status))
@@ -76,8 +79,9 @@ public partial class ConstructionTaskService(
         // OverdueOnly flag) so the header pills line up with the visible
         // filter set even when pagination is in play.
         var scope = db.ConstructionTasks.AsNoTracking();
-        if (accessibleDesignProjectIds is not null)
-            scope = scope.Where(t => accessibleDesignProjectIds.Contains(t.DesignProjectId));
+        if (accessibleProjectIds is not null)
+            scope = scope.Where(t => accessibleProjectIds.Contains(t.OperationalProjectId));
+        if (p.OperationalProjectId.HasValue) scope = scope.Where(t => t.OperationalProjectId == p.OperationalProjectId.Value);
         if (p.DesignProjectId.HasValue) scope = scope.Where(t => t.DesignProjectId == p.DesignProjectId.Value);
         if (p.OwnerUserId.HasValue) scope = scope.Where(t => t.OwnerUserId == p.OwnerUserId.Value);
         var statusCounts = await scope
@@ -104,6 +108,7 @@ public partial class ConstructionTaskService(
         var entity = await db.ConstructionTasks
             .AsNoTracking()
             .Include(t => t.DesignProject)
+            .Include(t => t.OperationalProject)
             .Include(t => t.Owner)
             .Include(t => t.Predecessors)
                 .ThenInclude(pd => pd.PredecessorTask)
@@ -123,29 +128,29 @@ public partial class ConstructionTaskService(
             throw new ConstructionTaskOperationException("Ngày kết thúc dự kiến phải sau hoặc bằng ngày bắt đầu.");
         }
 
-        var project = await db.DesignProjects.FirstOrDefaultAsync(dp => dp.Id == request.DesignProjectId, ct);
-        if (project is null)
+        DesignProject? dossier = null;
+        if (request.DesignProjectId is { } dossierId)
         {
-            throw new ConstructionTaskOperationException($"Dự án #{request.DesignProjectId} không tồn tại.");
+            dossier = await db.DesignProjects.FirstOrDefaultAsync(dp => dp.Id == dossierId, ct)
+                ?? throw new ConstructionTaskOperationException($"Hồ sơ thiết kế #{dossierId} không tồn tại.");
         }
-        if (project.OperationalProjectId.HasValue)
-            await ValidateProjectScheduleNodeAsync(project.OperationalProjectId.Value, request.ProjectScheduleNodeId,
-                request.PlannedStart, request.PlannedEnd, ct);
-        else if (request.ProjectScheduleNodeId.HasValue)
-            throw new ConstructionTaskOperationException("Luồng Thiết kế chưa gắn với Dự án để liên kết WBS.");
+        var operationalProjectId = await ConstructionProjectKey.ResolveAsync(db, request.OperationalProjectId, dossier, ct);
+        await ValidateProjectScheduleNodeAsync(operationalProjectId, request.ProjectScheduleNodeId,
+            request.PlannedStart, request.PlannedEnd, ct);
 
         if (request.OwnerUserId.HasValue &&
             !await db.Users.AnyAsync(u => u.Id == request.OwnerUserId.Value, ct))
         {
             throw new ConstructionTaskOperationException($"Người phụ trách #{request.OwnerUserId} không tồn tại.");
         }
+        await ConstructionProjectKey.RequireAssigneeAsync(access, request.OwnerUserId, operationalProjectId, "ownerUserId", ct);
 
         var code = (request.TaskCode ?? string.Empty).Trim();
         if (string.IsNullOrEmpty(code))
         {
-            code = await AllocateTaskCodeAsync(request.DesignProjectId, ct);
+            code = await AllocateTaskCodeAsync(operationalProjectId, ct);
         }
-        else if (await db.ConstructionTasks.AnyAsync(t => t.DesignProjectId == request.DesignProjectId && t.TaskCode == code, ct))
+        else if (await db.ConstructionTasks.AnyAsync(t => t.OperationalProjectId == operationalProjectId && t.TaskCode == code, ct))
         {
             throw new ConstructionTaskOperationException($"Mã công việc '{code}' đã được dùng trong dự án này.");
         }
@@ -153,7 +158,7 @@ public partial class ConstructionTaskService(
         var entity = new ConstructionTask
         {
             DesignProjectId = request.DesignProjectId,
-            OperationalProjectId = ConstructionProjectKey.Require(project),
+            OperationalProjectId = operationalProjectId,
             ProjectScheduleNodeId = request.ProjectScheduleNodeId,
             TaskCode = code,
             Wbs = TrimOrNull(request.Wbs),
@@ -168,7 +173,14 @@ public partial class ConstructionTaskService(
             UpdatedByUserId = callerUserId,
         };
         db.ConstructionTasks.Add(entity);
-        await db.SaveChangesAsync(ct);
+        try
+        {
+            await db.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateException exception) when (SequentialCodes.IsUniqueViolation(exception))
+        {
+            throw new ConstructionCodeConflictException();
+        }
 
         if (request.PredecessorTaskIds is { Count: > 0 })
         {
@@ -176,7 +188,7 @@ public partial class ConstructionTaskService(
         }
 
         logger.LogInformation("ConstructionTask {Id} ({Code}) created on project {ProjectId}",
-            entity.Id, entity.TaskCode, entity.DesignProjectId);
+            entity.Id, entity.TaskCode, entity.OperationalProjectId);
         return (await GetAsync(entity.Id, ct))!;
     }
 
@@ -212,14 +224,11 @@ public partial class ConstructionTaskService(
         {
             throw new ConstructionTaskOperationException($"Người phụ trách #{request.OwnerUserId} không tồn tại.");
         }
-        var operationalProjectId = await db.DesignProjects.AsNoTracking()
-            .Where(item => item.Id == entity.DesignProjectId)
-            .Select(item => item.OperationalProjectId).SingleAsync(ct);
-        if (operationalProjectId.HasValue)
-            await ValidateProjectScheduleNodeAsync(operationalProjectId.Value, request.ProjectScheduleNodeId,
-                request.PlannedStart, request.PlannedEnd, ct);
-        else if (request.ProjectScheduleNodeId.HasValue)
-            throw new ConstructionTaskOperationException("Luồng Thiết kế chưa gắn với Dự án để liên kết WBS.");
+        // Only a new owner is checked, so a task whose owner left the team can still be edited.
+        if (request.OwnerUserId != entity.OwnerUserId)
+            await ConstructionProjectKey.RequireAssigneeAsync(access, request.OwnerUserId, entity.OperationalProjectId, "ownerUserId", ct);
+        await ValidateProjectScheduleNodeAsync(entity.OperationalProjectId, request.ProjectScheduleNodeId,
+            request.PlannedStart, request.PlannedEnd, ct);
 
         var progressChanged = entity.ProgressPercent != request.ProgressPercent;
         if (progressChanged) await EnsureProgressReporterAsync(entity.Id, callerUserId, ct);
@@ -297,7 +306,7 @@ public partial class ConstructionTaskService(
     private async Task EnsureProgressReporterAsync(int taskId, int callerUserId, CancellationToken ct)
     {
         var projectId = await db.ConstructionTasks.AsNoTracking().Where(x => x.Id == taskId)
-            .Select(x => x.DesignProject.OperationalProjectId).SingleOrDefaultAsync(ct);
+            .Select(x => (int?)x.OperationalProjectId).SingleOrDefaultAsync(ct);
         if (!projectId.HasValue) return;
         var siteManagerId = await db.CmScheduleBaselines.AsNoTracking()
             .Where(x => x.OperationalProjectId == projectId && x.Status == "Published")
@@ -416,7 +425,7 @@ public partial class ConstructionTaskService(
     private async Task<string> AllocateTaskCodeAsync(int projectId, CancellationToken ct)
     {
         var used = await db.ConstructionTasks
-            .Where(t => t.DesignProjectId == projectId)
+            .Where(t => t.OperationalProjectId == projectId)
             .Select(t => t.TaskCode)
             .ToListAsync(ct);
         var maxSeq = used
@@ -477,7 +486,7 @@ public partial class ConstructionTaskService(
             var candidates = await db.ConstructionTasks
                 .AsNoTracking()
                 .Where(t => cleanIds.Contains(t.Id))
-                .Select(t => new { t.Id, t.DesignProjectId })
+                .Select(t => new { t.Id, t.OperationalProjectId })
                 .ToListAsync(ct);
             var missing = cleanIds.Except(candidates.Select(c => c.Id)).ToList();
             if (missing.Count > 0)
@@ -485,7 +494,7 @@ public partial class ConstructionTaskService(
                 throw new ConstructionTaskOperationException(
                     $"Công việc tiền nhiệm không tồn tại: {string.Join(", ", missing)}.");
             }
-            var crossProject = candidates.Where(c => c.DesignProjectId != task.DesignProjectId).ToList();
+            var crossProject = candidates.Where(c => c.OperationalProjectId != task.OperationalProjectId).ToList();
             if (crossProject.Count > 0)
             {
                 throw new ConstructionTaskOperationException(
@@ -532,11 +541,11 @@ public partial class ConstructionTaskService(
         // project so DFS stays small even on large graphs.
         var project = await db.ConstructionTasks
             .Where(t => t.Id == taskId)
-            .Select(t => t.DesignProjectId)
+            .Select(t => t.OperationalProjectId)
             .FirstAsync(ct);
         var edges = await db.ConstructionTaskDependencies
             .AsNoTracking()
-            .Where(d => d.Task.DesignProjectId == project)
+            .Where(d => d.Task.OperationalProjectId == project)
             .Select(d => new { d.TaskId, d.PredecessorTaskId })
             .ToListAsync(ct);
 
@@ -594,6 +603,9 @@ public partial class ConstructionTaskService(
     private static ConstructionTaskResponse Map(ConstructionTask t, DateOnly today) => new()
     {
         Id = t.Id,
+        OperationalProjectId = t.OperationalProjectId,
+        OperationalProjectCode = t.OperationalProject?.Code,
+        OperationalProjectName = t.OperationalProject?.Name,
         DesignProjectId = t.DesignProjectId,
         DesignProjectCode = t.DesignProject?.ProjectCode,
         DesignProjectName = t.DesignProject?.Name,

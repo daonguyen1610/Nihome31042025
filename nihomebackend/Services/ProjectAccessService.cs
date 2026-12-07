@@ -457,14 +457,60 @@ public sealed class ProjectAccessService(AppDbContext db, IPermissionService per
                 .ToHashSet();
         }
 
-        return (await db.OperationalProjects.AsNoTracking()
-            .Where(project => project.ProjectManagerUserId == userId ||
-                project.CreatedByUserId == userId ||
-                project.TeamMembers.Any(member => member.UserId == userId && member.EndedAt == null))
-            .Select(project => project.Id)
-            .ToListAsync(ct))
-            .ToHashSet();
+        return (await TeamProjects(userId).Select(project => project.Id).ToListAsync(ct)).ToHashSet();
     }
+
+    private IQueryable<OperationalProject> TeamProjects(int userId) =>
+        db.OperationalProjects.AsNoTracking().Where(project => project.ProjectManagerUserId == userId ||
+            project.CreatedByUserId == userId ||
+            project.TeamMembers.Any(member => member.UserId == userId && member.EndedAt == null));
+
+    public async Task<bool> CanAccessConstructionProjectsAsync(int userId, IEnumerable<int> operationalProjectIds,
+        CancellationToken ct = default)
+    {
+        var wanted = operationalProjectIds.Distinct().ToList();
+        if (wanted.Count == 0 || await HasAdministrativeBypassAsync(userId, ct)) return true;
+        return await TeamProjects(userId).CountAsync(project => wanted.Contains(project.Id), ct) == wanted.Count;
+    }
+
+    public async Task<IReadOnlySet<int>> GetConstructionAssigneeIdsAsync(int operationalProjectId,
+        CancellationToken ct = default)
+    {
+        var people = await db.Users.AsNoTracking().Where(user => user.IsActive).Select(user => user.Id).ToListAsync(ct);
+        var viewAll = await permissions.FilterByRolePermissionAsync(people, "operations.projects.view.all", ct);
+        // Same people as TeamProjects.
+        var team = await db.Users.AsNoTracking().Where(user => user.IsActive && db.OperationalProjects.Any(project =>
+                project.Id == operationalProjectId && (project.ProjectManagerUserId == user.Id ||
+                    project.CreatedByUserId == user.Id ||
+                    project.TeamMembers.Any(member => member.UserId == user.Id && member.EndedAt == null))))
+            .Select(user => user.Id).ToListAsync(ct);
+        return viewAll.Concat(team).ToHashSet();
+    }
+
+    public async Task<bool> CanAccessConstructionRecordsAsync(int userId, ConstructionRecordType recordType,
+        IEnumerable<int> recordIds, CancellationToken ct = default)
+    {
+        var ids = recordIds.Distinct().ToList();
+        if (ids.Count == 0) return true;
+        var projectIds = recordType switch
+        {
+            ConstructionRecordType.ConstructionTask => await db.ConstructionTasks.AsNoTracking()
+                .Where(item => ids.Contains(item.Id)).Select(item => item.OperationalProjectId).Distinct().ToListAsync(ct),
+            ConstructionRecordType.SiteDiary => await db.SiteDiaries.AsNoTracking()
+                .Where(item => ids.Contains(item.Id)).Select(item => item.OperationalProjectId).Distinct().ToListAsync(ct),
+            ConstructionRecordType.PunchItem => await db.PunchItems.AsNoTracking()
+                .Where(item => ids.Contains(item.Id)).Select(item => item.OperationalProjectId).Distinct().ToListAsync(ct),
+            _ => throw new ArgumentOutOfRangeException(nameof(recordType), recordType, null),
+        };
+        return await CanAccessConstructionProjectsAsync(userId, projectIds, ct);
+    }
+
+    public async Task<int?> ResolveConstructionCreateProjectIdAsync(int? operationalProjectId, int? designProjectId,
+        CancellationToken ct = default) =>
+        operationalProjectId ?? (designProjectId is { } dossierId
+            ? await db.DesignProjects.AsNoTracking().Where(project => project.Id == dossierId)
+                .Select(project => project.OperationalProjectId).SingleOrDefaultAsync(ct)
+            : null);
 
     public async Task<IReadOnlySet<int>> GetAccessibleDesignProjectIdsAsync(
         int userId,
@@ -560,9 +606,6 @@ public sealed class ProjectAccessService(AppDbContext db, IPermissionService per
                         on recipient.IfcReleaseId equals release.Id
                     where ids.Contains(recipient.Id)
                     select new { recipient.Id, release.DesignProjectId })
-                .ToDictionaryAsync(item => item.Id, item => item.DesignProjectId, ct),
-            DesignProjectResourceType.ConstructionTask => await db.ConstructionTasks.AsNoTracking()
-                .Where(item => ids.Contains(item.Id))
                 .ToDictionaryAsync(item => item.Id, item => item.DesignProjectId, ct),
             DesignProjectResourceType.PermitChecklistItem => await db.PermitChecklistItems.AsNoTracking()
                 .Where(item => ids.Contains(item.Id) && item.DesignProjectId.HasValue)

@@ -23,8 +23,8 @@ public class ConstructionTask
 
     public Guid DrawingLinksVersion { get; set; } = Guid.NewGuid();
 
-    public int DesignProjectId { get; set; }
-    public DesignProject DesignProject { get; set; } = null!;
+    public int? DesignProjectId { get; set; }
+    public DesignProject? DesignProject { get; set; }
 
     /// <summary>Owning Project; the business root (Q-16). Filled from the design dossier's project on create.</summary>
     public int OperationalProjectId { get; set; }

@@ -37,7 +37,7 @@ Chuẩn bị thi công của Phòng CM, tiến độ và S-Curve, điều kiện
 | Trình duyệt mẫu vật tư với CĐT (PH-06, TC-M06) | Implemented | Issue #522. Xem User Story 8, FR-036 đến FR-043. Phiếu một vật tư, nhiều lần trình trên một phiếu, cảnh báo không chặn trên yêu cầu vật tư và đề xuất nguồn lực. Chưa xuất sổ TC-M05, chưa có phiếu nhiều vật tư và chưa đồng bộ Drive |
 | Nghiệm thu nội bộ qua Chỉ huy trưởng và Phòng CM rồi mời chủ đầu tư (M-09) | Implemented | Issue #521. Xem User Story 9, FR-044 đến FR-050. Hồ sơ QA/QC đi Nháp, Chờ CHT kiểm tra, Chờ Phòng CM, Đạt nội bộ, Chờ CĐT, CĐT đã nghiệm thu; lịch sử lưu từng bước. Chưa làm: bước CHT cho MR và HSE (FR-023). |
 | Mobile offline cho BCH, ba cổng mobile | Target | |
-| Hồ sơ cũ gắn `DesignProjectId` | Partial | Bước 1 của 3 đã giao: mỗi dòng có thêm `OperationalProjectId`, một bàn giao mỗi Dự án; đọc, quyền và xóa vẫn theo `DesignProjectId` (`001-projects` FR-025) |
+| Hồ sơ cũ gắn `DesignProjectId` | Partial | Bước 1 và 2 của 3 đã giao: mỗi dòng có thêm `OperationalProjectId`, một bàn giao mỗi Dự án; nhiệm vụ thi công, nhật ký và Punch thuộc Dự án, bộ hồ sơ nguồn tùy chọn. Nghiệm thu, bàn giao và hoàn công còn đọc, quyền và xóa theo `DesignProjectId` (`001-projects` FR-025 đến FR-029) |
 
 ## Sơ đồ luồng
 
@@ -140,7 +140,7 @@ stateDiagram-v2
   state "Đã xác nhận" as DaXacNhan
 ```
 
-Punchlist còn có trạng thái Đã huỷ và cờ Trễ hạn. Thứ tự Mở, Đang xử lý, Đã sửa theo danh sách trạng thái ở FR-009; spec không liệt kê bảng chuyển trạng thái.
+Khi nguyên nhân là Thiết kế, Punch phải có bộ hồ sơ thiết kế nguồn của Dự án; Punch chưa có thì người xác nhận chọn bộ hồ sơ ngay lúc xác nhận, một lần (spec 001, Q-16). Punchlist còn có trạng thái Đã huỷ và cờ Trễ hạn. Thứ tự Mở, Đang xử lý, Đã sửa theo danh sách trạng thái ở FR-009; spec không liệt kê bảng chuyển trạng thái.
 
 ### Hồ sơ bàn giao
 
@@ -287,8 +287,8 @@ BCH ghi nhật ký, lập biên bản nghiệm thu từng phần và punchlist. 
 2. **Given** nhật ký Đã gửi hoặc Đã xác nhận, **When** sửa, **Then** phải mở lại về Nháp trước.
 3. **Given** biên bản nghiệm thu, **When** người lập hoặc người gửi duyệt hoặc từ chối, **Then** server từ chối. Từ chối thì người gửi nhận thông báo và biên bản sửa rồi gửi lại.
 4. **Given** biên bản Đã duyệt hoặc Đã huỷ, **Then** bị khóa.
-5. **Given** punchlist Đã sửa, **When** người có quyền `construction.punch.verify` xác nhận, **Then** phải phân loại nguyên nhân gốc. Mở lại tăng số lần mở lại.
-6. **Given** vai trò không có quyền xem tất cả, **Then** chỉ thấy hồ sơ liên quan phân công, công việc mình phụ trách, mình tạo hoặc tham gia duyệt.
+5. **Given** punchlist Đã sửa, **When** người có quyền `construction.punch.verify` xác nhận, **Then** phải phân loại nguyên nhân gốc. Nguyên nhân Thiết kế cần bộ hồ sơ thiết kế nguồn của Dự án; Punch chưa có thì người xác nhận gắn một bộ khi xác nhận, một lần, và server từ chối bộ của Dự án khác. Mở lại tăng số lần mở lại.
+6. **Given** vai trò không có quyền xem tất cả, **Then** chỉ thấy hồ sơ liên quan phân công, công việc mình phụ trách, mình tạo hoặc tham gia duyệt. Công việc thi công, nhật ký và Punch theo đội Dự án (`specs/001-projects/spec.md` FR-027): cả đội thấy, người phụ trách hoặc người xử lý phải là người thấy được Dự án.
 
 ---
 
@@ -508,7 +508,7 @@ Chủ đầu tư (CĐT) và tư vấn giám sát (TVGS) chỉ được mời khi
 - Tên thư mục Drive theo cấu hình mặc định mô tả ở `008-documents-drive`: hồ sơ chất lượng ở `05_ThiCong/03_ChatLuong_NghiemThu`, sổ RFI xuất ở `05_ThiCong/01_ChuanBi`. Tên này khớp PRD v2 mục 7; tên `04_Thi_cong_Nghiem_thu` ở hiến pháp là tên cũ.
 - Biểu mẫu của trình duyệt mẫu vật tư là `TC-M06` (phiếu) và `TC-M05` (sổ theo dõi) trong `docs/Nicon/ISO/D.Quy trình chi tiết/D.4. Quy trình thi công lắp đặt/`. Issue #522 ghi `TC-DM-M01` đến `M04`, nhưng thư mục ISO không có các tệp đó. Chủ sở hữu chọn ngày 07/12/2026: chưa xuất sổ TC-M05, mỗi phiếu một vật tư.
 - Tệp của phiếu nằm trong kho tệp riêng của phiếu, mở qua API có kiểm quyền. Đồng bộ hồ sơ này vào Drive (`05_ThiCong/03_ChatLuong_NghiemThu`) là Target; chủ sở hữu chọn ngày 07/12/2026 chưa làm trong lần này.
-- Hồ sơ Thi công, Nhật ký, Punch, Nghiệm thu, Hoàn công, Bàn giao còn dùng `DesignProjectId` (ranh giới tương thích). Không xây aggregate mới trên khóa này.
+- Nhiệm vụ thi công, Nhật ký và Punch thuộc Dự án, bộ hồ sơ thiết kế nguồn tùy chọn (`001-projects` FR-027). Nghiệm thu, Hoàn công, Bàn giao còn đọc, quyền và xóa theo `DesignProjectId` (ranh giới tương thích, bước 3). Không xây aggregate mới trên khóa này.
 
 ## Yêu cầu khách hàng chưa giao (Target)
 

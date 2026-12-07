@@ -23,6 +23,7 @@ namespace NihomeBackend.Controllers;
 [Authorize]
 public class SiteDiariesController(
     ISiteDiaryService svc,
+    IProjectAccessService projectAccess,
     IAuditLogger audit) : ControllerBase
 {
     [HttpGet]
@@ -30,13 +31,18 @@ public class SiteDiariesController(
     public async Task<ActionResult<SiteDiaryListResponse>> List(
         [FromQuery] SiteDiaryListParams parameters, CancellationToken ct)
     {
-        return Ok(await svc.ListAsync(parameters, ct));
+        var userId = GetUserId();
+        if (userId is null) return Unauthorized();
+        var accessibleIds = await projectAccess.GetAccessibleOperationalProjectIdsAsync(userId.Value, ct);
+        if (parameters.OperationalProjectId is { } projectId && !accessibleIds.Contains(projectId)) return NotFound();
+        return Ok(await svc.ListAsync(parameters, ct, accessibleIds));
     }
 
     [HttpGet("{id:int}")]
     [RequirePermission("construction.diary", "view")]
     public async Task<ActionResult<SiteDiaryResponse>> Get(int id, CancellationToken ct)
     {
+        if (!await CanAccessAsync([id], ct)) return NotFound();
         var found = await svc.GetAsync(id, ct);
         return found is null ? NotFound() : Ok(found);
     }
@@ -48,6 +54,9 @@ public class SiteDiariesController(
     {
         var userId = GetUserId();
         if (userId is null) return Unauthorized();
+        if (await this.RefuseConstructionCreateAsync(
+                projectAccess, userId.Value, request.OperationalProjectId, request.DesignProjectId, ct) is { } refusal)
+            return refusal;
         try
         {
             var response = await svc.CreateAsync(request, userId.Value, ct);
@@ -56,14 +65,14 @@ public class SiteDiariesController(
                 Action = "site-diary.create",
                 ResourceType = EntityTypes.SiteDiary,
                 ResourceId = response.Id.ToString(),
-                Message = $"Site diary #{response.Id} created for project {response.DesignProjectId} on {response.DiaryDate:yyyy-MM-dd}.",
+                Message = $"Site diary #{response.Id} created for project {response.OperationalProjectId} on {response.DiaryDate:yyyy-MM-dd}.",
                 NewValue = response,
             });
             return CreatedAtAction(nameof(Get), new { id = response.Id }, response);
         }
-        catch (DesignProjectWithoutProjectException exception)
+        catch (ConstructionProjectKeyException exception)
         {
-            return BadRequest(new { code = DesignProjectWithoutProjectException.ErrorCode, field = "designProjectId", message = exception.Message });
+            return BadRequest(new { code = exception.Code, field = exception.Field, message = exception.Message });
         }
         catch (SiteDiaryOperationException ex)
         {
@@ -78,6 +87,7 @@ public class SiteDiariesController(
     {
         var userId = GetUserId();
         if (userId is null) return Unauthorized();
+        if (!await CanAccessAsync([id], ct)) return NotFound();
         try
         {
             var response = await svc.UpdateAsync(id, request, userId.Value, ct);
@@ -104,6 +114,7 @@ public class SiteDiariesController(
     {
         var userId = GetUserId();
         if (userId is null) return Unauthorized();
+        if (!await CanAccessAsync([id], ct)) return NotFound();
         try
         {
             var response = await svc.SubmitAsync(id, userId.Value, ct);
@@ -129,6 +140,7 @@ public class SiteDiariesController(
     {
         var userId = GetUserId();
         if (userId is null) return Unauthorized();
+        if (!await CanAccessAsync([id], ct)) return NotFound();
         try
         {
             var response = await svc.ConfirmAsync(id, userId.Value, ct);
@@ -154,6 +166,7 @@ public class SiteDiariesController(
     {
         var userId = GetUserId();
         if (userId is null) return Unauthorized();
+        if (!await CanAccessAsync([id], ct)) return NotFound();
         try
         {
             var response = await svc.ReopenAsync(id, userId.Value, ct);
@@ -177,6 +190,7 @@ public class SiteDiariesController(
     [RequirePermission("construction.diary", "manage")]
     public async Task<IActionResult> Delete(int id, CancellationToken ct)
     {
+        if (!await CanAccessAsync([id], ct)) return NotFound();
         try
         {
             var snapshot = await svc.GetAsync(id, ct);
@@ -204,6 +218,7 @@ public class SiteDiariesController(
     public async Task<ActionResult<SiteDiaryBulkDeleteResponse>> BulkDelete(
         [FromBody] BulkDeleteSiteDiariesRequest request, CancellationToken ct)
     {
+        if (!await CanAccessAsync(request.Ids ?? [], ct)) return NotFound();
         try
         {
             var result = await svc.BulkDeleteAsync(request.Ids ?? new List<int>(), ct);
@@ -221,6 +236,10 @@ public class SiteDiariesController(
             return BadRequest(new { message = ex.Message, code = ex.Code });
         }
     }
+
+    private async Task<bool> CanAccessAsync(IEnumerable<int> ids, CancellationToken ct) =>
+        GetUserId() is { } userId &&
+        await projectAccess.CanAccessConstructionRecordsAsync(userId, ConstructionRecordType.SiteDiary, ids, ct);
 
     private int? GetUserId()
     {

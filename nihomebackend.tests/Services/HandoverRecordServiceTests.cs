@@ -262,6 +262,7 @@ public class HandoverRecordServiceTests : IDisposable
         var punch = new PunchItem
         {
             DesignProjectId = _projectId,
+            OperationalProjectId = _db.DesignProjects.Find(_projectId)!.OperationalProjectId!.Value,
             PunchCode = "P-HO-001",
             Title = "Outstanding defect",
             Status = PunchStatus.Open,

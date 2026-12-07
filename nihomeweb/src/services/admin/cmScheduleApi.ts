@@ -2,7 +2,7 @@ import api from "@/lib/api";
 import { postIdempotent } from "./helpers";
 export interface CmScheduleLine {
   taskId: number;
-  designProjectId: number;
+  designProjectId: number | null;
   nodeId: string;
   wbs: string;
   name: string;
@@ -92,7 +92,7 @@ export interface CmScheduleWorkspace {
   thresholdPercent: number;
   proposed: CmScheduleLine[];
   members: { userId: number; name: string }[];
-  unlinked: { id: number; taskCode: string; name: string; designProjectId: number }[];
+  unlinked: { id: number; taskCode: string; name: string; designProjectId: number | null }[];
   baselines: CmBaseline[];
   snapshots: CmSnapshot[];
 }

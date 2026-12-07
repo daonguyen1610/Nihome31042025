@@ -103,8 +103,21 @@ import { postIdempotent, uploadBusinessDocument } from "./helpers";
 import { randomId } from "@/lib/randomId";
 
 export const constructionApi = {
+  getConstructionAssigneeIds: (
+    module: "construction-tasks" | "punch-items",
+    operationalProjectId: number | null | undefined,
+    designProjectId: number | null | undefined,
+  ) =>
+    api.get<number[]>(`/${module}/assignable-users`, {
+      params: {
+        operationalProjectId: operationalProjectId ?? undefined,
+        designProjectId: designProjectId ?? undefined,
+      },
+    }),
   listConstructionTasks: (params: ConstructionTaskListParams = {}) => {
     const q = new URLSearchParams();
+    if (params.operationalProjectId != null)
+      q.append("operationalProjectId", String(params.operationalProjectId));
     if (params.designProjectId != null) q.append("designProjectId", String(params.designProjectId));
     if (params.ownerUserId != null) q.append("ownerUserId", String(params.ownerUserId));
     if (params.status) q.append("status", params.status);
@@ -138,6 +151,8 @@ export const constructionApi = {
     api.post<ConstructionTaskBulkDeleteResponse>("/construction-tasks/bulk-delete", body),
   listSiteDiaries: (params: SiteDiaryListParams = {}) => {
     const q = new URLSearchParams();
+    if (params.operationalProjectId != null)
+      q.append("operationalProjectId", String(params.operationalProjectId));
     if (params.designProjectId != null) q.append("designProjectId", String(params.designProjectId));
     if (params.weatherCode) q.append("weatherCode", params.weatherCode);
     if (params.status) q.append("status", params.status);
@@ -162,6 +177,8 @@ export const constructionApi = {
     api.post<SiteDiaryBulkDeleteResponse>("/site-diaries/bulk-delete", body),
   listPunchItems: (params: PunchItemListParams = {}) => {
     const q = new URLSearchParams();
+    if (params.operationalProjectId != null)
+      q.append("operationalProjectId", String(params.operationalProjectId));
     if (params.designProjectId != null) q.append("designProjectId", String(params.designProjectId));
     if (params.assigneeUserId != null) q.append("assigneeUserId", String(params.assigneeUserId));
     if (params.status) q.append("status", params.status);

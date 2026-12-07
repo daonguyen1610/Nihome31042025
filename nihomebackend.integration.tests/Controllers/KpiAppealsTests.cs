@@ -44,6 +44,7 @@ public class KpiAppealsTests : IntegrationTestBase
             ConstructionTask Task(string name, DateOnly due, DateOnly done) => new()
             {
                 DesignProject = design,
+                OperationalProject = design.OperationalProject,
                 TaskCode = name,
                 Name = name,
                 PlannedStart = new DateOnly(2025, 9, 1),
@@ -297,6 +298,7 @@ public class KpiAppealsTests : IntegrationTestBase
         var task = new ConstructionTask
         {
             DesignProject = new DesignProject { OperationalProject = project, ProjectCode = $"DA-{Guid.NewGuid():N}"[..20], Name = "Kho lạnh Minh Long", Customer = customer },
+            OperationalProject = project,
             TaskCode = "Lắp kèo thép",
             Name = "Lắp kèo thép",
             PlannedStart = new DateOnly(2025, 9, 1),

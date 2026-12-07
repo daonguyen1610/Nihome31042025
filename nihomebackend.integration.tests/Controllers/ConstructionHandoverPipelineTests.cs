@@ -119,9 +119,12 @@ public class ConstructionHandoverPipelineTests(NihomeWebApplicationFactory facto
         await AuthenticateAsync("PM");
         await AssertReadinessAsync(handoverPath, accepted: 1, openPunch: 0, approvedCategories: 0, ready: false);
 
+        // Q-16: a punch item raised on the Project with no source dossier still holds the dossier's handover.
+        var operationalProjectId = await WithDbAsync(db => db.DesignProjects
+            .Where(item => item.Id == projectId).Select(item => item.OperationalProjectId!.Value).SingleAsync());
         var punch = await PostAsync("/api/punch-items", new
         {
-            designProjectId = projectId,
+            operationalProjectId,
             title = "Replace leaking flange seal",
             severity = "High",
             assigneeUserId = pmId,
@@ -320,6 +323,17 @@ public class ConstructionHandoverPipelineTests(NihomeWebApplicationFactory facto
             DesignLeadUserId = design.Id,
         };
         db.DesignProjects.Add(project);
+        // The site commander works on the Project team; only the team sees its diaries and punch items.
+        var commander = await db.Users.SingleAsync(user => user.PhoneNumber == TestDataSeeder.BusinessRolePhonesByCode["SITE_COMMANDER"]);
+        db.OperationalProjectMembers.Add(new OperationalProjectMember
+        {
+            OperationalProject = operational,
+            UserId = commander.Id,
+            Position = "Chỉ huy trưởng",
+            StartedAt = DateTime.UtcNow.AddDays(-1),
+            // A team member always has a role (the team form requires one).
+            Roles = { new OperationalProjectMemberRole { RoleCode = ProjectTeamRoleCode.SiteEngineer, StartedAt = DateTime.UtcNow.AddDays(-1) } },
+        });
         await db.SaveChangesAsync();
         // The site diary opens once BB-04 (site handover) is attached; the foundation carries it.
         var handover = new ProjectDocument

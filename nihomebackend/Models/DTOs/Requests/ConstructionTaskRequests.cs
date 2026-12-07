@@ -7,6 +7,7 @@ namespace NihomeBackend.Models.DTOs.Requests;
 /// </summary>
 public class ConstructionTaskListParams
 {
+    public int? OperationalProjectId { get; set; }
     public int? DesignProjectId { get; set; }
     public int? OwnerUserId { get; set; }
     public Guid? ProjectScheduleNodeId { get; set; }
@@ -22,7 +23,10 @@ public class ConstructionTaskListParams
 
 public class CreateConstructionTaskRequest
 {
-    public int DesignProjectId { get; set; }
+    /// <summary>The Project the record belongs to; taken from the source dossier when left out.</summary>
+    public int? OperationalProjectId { get; set; }
+    /// <summary>Optional source design dossier; it must belong to the same Project.</summary>
+    public int? DesignProjectId { get; set; }
     public string? TaskCode { get; set; }
     public string? Wbs { get; set; }
     public string Name { get; set; } = string.Empty;

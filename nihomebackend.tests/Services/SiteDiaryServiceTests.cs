@@ -57,6 +57,10 @@ public class SiteDiaryServiceTests : IDisposable
         var customer = new Customer { Name = "DiaryCo", Type = CustomerType.Company };
         _db.Customers.Add(customer);
         _db.SaveChanges();
+        _db.OperationalProjects.AddRange(
+            new OperationalProject { Id = OperationalA, Code = "PJ-DIARY-A", Name = "Diary A", CustomerId = customer.Id },
+            new OperationalProject { Id = OperationalB, Code = "PJ-DIARY-B", Name = "Diary B", CustomerId = customer.Id },
+            new OperationalProject { Id = OperationalNoHandover, Code = "PJ-DIARY-C", Name = "Diary C", CustomerId = customer.Id });
 
         var project = new DesignProject
         {
@@ -435,6 +439,17 @@ public class SiteDiaryServiceTests : IDisposable
 
         var bySearch = await _sut.ListAsync(new SiteDiaryListParams { DesignProjectId = _projectId, Search = "cốt thép" });
         Assert.Single(bySearch.Items);
+    }
+
+    [Fact]
+    public async Task CreateAsync_keeps_one_diary_per_project_per_day_across_its_dossiers()
+    {
+        var secondDossier = await NewProjectAsync("DP-2026-DIARY-A2", OperationalA);
+        await _sut.CreateAsync(Req(new DateOnly(2026, 7, 2)), _userId);
+
+        await Assert.ThrowsAsync<SiteDiaryOperationException>(() =>
+            _sut.CreateAsync(Req(new DateOnly(2026, 7, 2), secondDossier), _userId));
+        Assert.Single(_db.SiteDiaries.Where(d => d.OperationalProjectId == OperationalA));
     }
 
     public void Dispose() => _db.Dispose();

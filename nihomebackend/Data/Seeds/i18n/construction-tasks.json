@@ -7,7 +7,6 @@
   { "key": "constructionTasks.subtitle", "category": "constructionTasks", "vi": "Quản lý công việc thi công theo tiến độ và phụ thuộc.", "en": "Manage on-site work with timeline and dependencies.", "zh": "按时间线与依赖关系管理施工任务。", "ja": "タイムラインと依存関係で施工タスクを管理します。" },
   { "key": "constructionTasks.menu", "category": "constructionTasks", "vi": "Tiến độ Gantt", "en": "Gantt schedule", "zh": "甘特进度", "ja": "ガント工程表" },
   { "key": "constructionTasks.empty", "category": "constructionTasks", "vi": "Dự án chưa có công việc nào. Hãy tạo công việc đầu tiên.", "en": "This project has no tasks yet. Create the first one.", "zh": "还没有任务 — 请先为项目创建第一个任务。", "ja": "まだタスクがありません — 最初のタスクを作成してください。" },
-  { "key": "constructionTasks.selectProject", "category": "constructionTasks", "vi": "Chọn dự án để xem tiến độ", "en": "Pick a project to see its schedule", "zh": "选择项目以查看进度", "ja": "スケジュールを表示する案件を選択してください" },
   { "key": "constructionTasks.new", "category": "constructionTasks", "vi": "Tạo công việc", "en": "New task", "zh": "新建任务", "ja": "新規タスク" },
   { "key": "constructionTasks.edit", "category": "constructionTasks", "vi": "Chỉnh sửa công việc", "en": "Edit task", "zh": "编辑任务", "ja": "タスクを編集" },
   { "key": "constructionTasks.created", "category": "constructionTasks", "vi": "Đã tạo công việc", "en": "Task created", "zh": "任务已创建", "ja": "タスクを作成しました" },
@@ -17,7 +16,6 @@
   { "key": "constructionTasks.predecessorsUpdated", "category": "constructionTasks", "vi": "Đã cập nhật phụ thuộc", "en": "Predecessors updated", "zh": "前置任务已更新", "ja": "先行タスクを更新しました" },
   { "key": "constructionTasks.bulkDeleted", "category": "constructionTasks", "vi": "Đã xoá {deleted}/{requested} công việc", "en": "Deleted {deleted}/{requested} tasks", "zh": "已删除 {deleted}/{requested} 个任务", "ja": "{deleted}/{requested} 件のタスクを削除しました" },
 
-  { "key": "constructionTasks.field.project", "category": "constructionTasks", "vi": "Dự án", "en": "Project", "zh": "项目", "ja": "案件" },
   { "key": "constructionTasks.field.taskCode", "category": "constructionTasks", "vi": "Mã công việc", "en": "Task code", "zh": "任务编号", "ja": "タスクコード" },
   { "key": "constructionTasks.field.wbs", "category": "constructionTasks", "vi": "WBS", "en": "WBS", "zh": "WBS", "ja": "WBS" },
   { "key": "constructionTasks.field.name", "category": "constructionTasks", "vi": "Tên công việc", "en": "Task name", "zh": "任务名称", "ja": "タスク名" },

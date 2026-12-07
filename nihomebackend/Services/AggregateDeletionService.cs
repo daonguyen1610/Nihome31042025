@@ -103,14 +103,17 @@ internal static class AggregateDeletionService
             .Where(release => foundIds.Contains(release.DesignProjectId))
             .Select(release => release.Id)
             .ToListAsync(ct);
-        var taskIds = await db.ConstructionTasks
-            .Where(task => foundIds.Contains(task.DesignProjectId))
-            .Select(task => task.Id)
-            .ToListAsync(ct);
-        var constructionTasks = await db.ConstructionTasks
-            .Where(task => foundIds.Contains(task.DesignProjectId))
-            .ToListAsync(ct);
-        foreach (var task in constructionTasks) task.ProjectScheduleNodeId = null;
+        // Q-16: construction tasks, site diaries and punch items belong to the Project. Deleting their source
+        // dossier only clears the link; their dependencies, translations and schedule node stay.
+        foreach (var task in await db.ConstructionTasks
+            .Where(task => task.DesignProjectId.HasValue && foundIds.Contains(task.DesignProjectId.Value)).ToListAsync(ct))
+            task.DesignProjectId = null;
+        foreach (var diary in await db.SiteDiaries
+            .Where(diary => diary.DesignProjectId.HasValue && foundIds.Contains(diary.DesignProjectId.Value)).ToListAsync(ct))
+            diary.DesignProjectId = null;
+        foreach (var item in await db.PunchItems
+            .Where(item => item.DesignProjectId.HasValue && foundIds.Contains(item.DesignProjectId.Value)).ToListAsync(ct))
+            item.DesignProjectId = null;
         var scheduleTaskIds = await db.DesignScheduleTasks
             .Where(task => foundIds.Contains(task.DesignProjectId))
             .Select(task => task.Id)
@@ -123,14 +126,6 @@ internal static class AggregateDeletionService
             .ToListAsync(ct);
         var scheduleHistory = await db.DesignScheduleHistory
             .Where(history => foundIds.Contains(history.DesignProjectId))
-            .ToListAsync(ct);
-        var siteDiaryIds = await db.SiteDiaries
-            .Where(diary => foundIds.Contains(diary.DesignProjectId))
-            .Select(diary => diary.Id)
-            .ToListAsync(ct);
-        var punchItemIds = await db.PunchItems
-            .Where(item => foundIds.Contains(item.DesignProjectId))
-            .Select(item => item.Id)
             .ToListAsync(ct);
         var asBuiltDocumentIds = await db.AsBuiltDocuments
             .Where(document => foundIds.Contains(document.DesignProjectId))
@@ -153,13 +148,10 @@ internal static class AggregateDeletionService
         var releaseDecisions = await db.IfcReleaseDecisions
             .Where(item => ifcReleaseIds.Contains(item.IfcReleaseId))
             .ToListAsync(ct);
+        // A task keeps its drawings from other dossiers; links to this dossier's IFC items go with them.
         var taskDrawings = await db.ConstructionTaskDrawings
-            .Where(item => taskIds.Contains(item.ConstructionTaskId)).ToListAsync(ct);
+            .Where(item => ifcReleaseIds.Contains(item.IfcReleaseItem.IfcReleaseId)).ToListAsync(ct);
         db.ConstructionTaskDrawings.RemoveRange(taskDrawings);
-        var taskDependencies = await db.ConstructionTaskDependencies
-            .Where(dependency => taskIds.Contains(dependency.TaskId)
-                || taskIds.Contains(dependency.PredecessorTaskId))
-            .ToListAsync(ct);
         var scheduleTaskDependencies = await db.DesignScheduleTaskDependencies
             .Where(dependency => scheduleTaskIds.Contains(dependency.TaskId)
                 || scheduleTaskIds.Contains(dependency.PredecessorTaskId))
@@ -181,7 +173,6 @@ internal static class AggregateDeletionService
         db.IfcReleaseItems.RemoveRange(releaseItems);
         db.IfcReleaseRecipients.RemoveRange(releaseRecipients);
         await IfcReleaseService.RemoveDecisionsAsync(db, releaseDecisions, ct);
-        db.ConstructionTaskDependencies.RemoveRange(taskDependencies);
         db.DesignScheduleTaskDependencies.RemoveRange(scheduleTaskDependencies);
         db.DesignScheduleHistory.RemoveRange(scheduleHistory);
         db.DesignScheduleTasks.RemoveRange(scheduleTasks);
@@ -209,9 +200,6 @@ internal static class AggregateDeletionService
         await RemoveTranslationsAsync(db, EntityTypes.ShopDrawing, shopDrawingIds, ct);
         await RemoveTranslationsAsync(db, EntityTypes.DrawingRevision, revisionIds, ct);
         await RemoveTranslationsAsync(db, EntityTypes.IfcRelease, ifcReleaseIds, ct);
-        await RemoveTranslationsAsync(db, EntityTypes.ConstructionTask, taskIds, ct);
-        await RemoveTranslationsAsync(db, EntityTypes.SiteDiary, siteDiaryIds, ct);
-        await RemoveTranslationsAsync(db, EntityTypes.PunchItem, punchItemIds, ct);
         await RemoveTranslationsAsync(db, EntityTypes.AcceptanceRecord, acceptanceRecordIds, ct);
         await RemoveTranslationsAsync(db, EntityTypes.AsBuiltDocument, asBuiltDocumentIds, ct);
         await RemoveTranslationsAsync(db, EntityTypes.HandoverRecord, handoverRecordIds, ct);
@@ -238,6 +226,7 @@ internal static class AggregateDeletionService
             .ToListAsync(ct);
         await DeleteDesignProjectsAsync(
             db, designProjectIds, projectDocuments, userId, ct, stageExternalDeletes);
+        await DeleteConstructionWorkAsync(db, projectId, ct);
 
         var opportunities = await db.Opportunities
             .Where(item => item.OperationalProjectId == projectId)
@@ -381,6 +370,30 @@ internal static class AggregateDeletionService
         await RemoveTranslationsAsync(db, EntityTypes.PermitChecklistItem, legalPermitIds, ct);
         await RemoveTranslationsAsync(db, EntityTypes.OperationalProject, new[] { projectId }, ct);
         db.OperationalProjects.Remove(project);
+    }
+
+    /// <summary>Construction tasks, site diaries and punch items of a deleted Project, with or without a source dossier (Q-16).</summary>
+    private static async Task DeleteConstructionWorkAsync(AppDbContext db, int projectId, CancellationToken ct)
+    {
+        var tasks = await db.ConstructionTasks.Where(task => task.OperationalProjectId == projectId).ToListAsync(ct);
+        var taskIds = tasks.Select(task => task.Id).ToList();
+        db.ConstructionTaskDrawings.RemoveRange(await db.ConstructionTaskDrawings
+            .Where(item => taskIds.Contains(item.ConstructionTaskId)).ToListAsync(ct));
+        db.ConstructionTaskDependencies.RemoveRange(await db.ConstructionTaskDependencies
+            .Where(dependency => taskIds.Contains(dependency.TaskId) || taskIds.Contains(dependency.PredecessorTaskId))
+            .ToListAsync(ct));
+        foreach (var record in await db.AcceptanceRecords
+            .Where(record => record.ConstructionTaskId.HasValue && taskIds.Contains(record.ConstructionTaskId.Value))
+            .ToListAsync(ct))
+            record.ConstructionTaskId = null;
+        db.ConstructionTasks.RemoveRange(tasks);
+        var diaries = await db.SiteDiaries.Where(diary => diary.OperationalProjectId == projectId).ToListAsync(ct);
+        db.SiteDiaries.RemoveRange(diaries);
+        var punchItems = await db.PunchItems.Where(item => item.OperationalProjectId == projectId).ToListAsync(ct);
+        db.PunchItems.RemoveRange(punchItems);
+        await RemoveTranslationsAsync(db, EntityTypes.ConstructionTask, taskIds, ct);
+        await RemoveTranslationsAsync(db, EntityTypes.SiteDiary, diaries.Select(diary => diary.Id).ToList(), ct);
+        await RemoveTranslationsAsync(db, EntityTypes.PunchItem, punchItems.Select(item => item.Id).ToList(), ct);
     }
 
     private static async Task AddSeedDeletionTombstonesAsync(

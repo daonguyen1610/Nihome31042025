@@ -63,7 +63,7 @@ test.describe("NIH-141 — Construction Gantt (real-user flow)", () => {
       page.waitForResponse(
         (r) =>
           r.url().includes("/api/construction-tasks") &&
-          r.url().includes(`designProjectId=${projectId}`),
+          r.url().includes(`operationalProjectId=${operationalProjectId}`),
       ),
       page.goto(`${baseURL}/admin/construction/tasks?projectId=${operationalProjectId}`, {
         waitUntil: "networkidle",
@@ -132,7 +132,7 @@ test.describe("NIH-141 — Construction Gantt (real-user flow)", () => {
       .poll(
         async () => {
           const list = await api.get(
-            `/api/construction-tasks?designProjectId=${projectId}&pageSize=50`,
+            `/api/construction-tasks?operationalProjectId=${operationalProjectId}&pageSize=50`,
             { headers: authHeader },
           );
           if (!list.ok()) return "err";
@@ -170,7 +170,7 @@ test.describe("NIH-141 — Construction Gantt (real-user flow)", () => {
       page.waitForResponse(
         (r) =>
           r.url().includes("/api/construction-tasks?") &&
-          r.url().includes(`designProjectId=${projectId}`) &&
+          r.url().includes(`operationalProjectId=${operationalProjectId}`) &&
           r.request().method() === "GET",
       ),
       page.getByTestId("construction-bulk-delete-confirm").click(),

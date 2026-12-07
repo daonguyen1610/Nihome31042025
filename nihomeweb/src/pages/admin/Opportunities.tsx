@@ -1601,9 +1601,9 @@ const AdminOpportunities = () => {
 
       {/* ---------- Detail dialog ---------- */}
       <Dialog open={!!detail || detailLoading} onOpenChange={(o) => !o && closeDetail()}>
-        {/* On phones the whole dialog scrolls: a tall header would otherwise squeeze the tab body to nothing. */}
+        {/* One height on every tab. On phones the dialog also scrolls, so a tall header cannot squeeze the tab body. */}
         <DialogContent
-          className="grid w-[95vw] grid-cols-[minmax(0,1fr)] overflow-y-auto sm:h-[min(90dvh,48rem)] sm:max-w-3xl sm:grid-rows-[auto_minmax(0,1fr)_auto] sm:overflow-hidden"
+          className="grid h-[90dvh] w-[95vw] grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(20rem,1fr)_auto] overflow-y-auto sm:h-[min(90dvh,48rem)] sm:max-w-3xl sm:grid-rows-[auto_minmax(0,1fr)_auto] sm:overflow-hidden"
           data-testid="opportunity-detail-dialog"
         >
           {detailLoading && !detail ? (

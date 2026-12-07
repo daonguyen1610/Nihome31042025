@@ -160,7 +160,7 @@ public sealed class CmScheduleConcurrencyTests
         }
         public CmScheduleController Controller(AppDbContext db)
         {
-            var service = new CmScheduleService(db, new ConstructionTaskService(db, NullLogger<ConstructionTaskService>.Instance),
+            var service = new CmScheduleService(db, new ConstructionTaskService(db, NullLogger<ConstructionTaskService>.Instance, new ProjectAccessService(db, new PermissionService(db))),
                 new PermissionService(db), new CmScheduleMailService(db, new EphemeralDataProtectionProvider()));
             return new CmScheduleController(service, new ProjectAccessService(db, new PermissionService(db)), new TranslationService(db, new MemoryCache(new MemoryCacheOptions())), NullLogger<CmScheduleController>.Instance,
                 new NoDelegations())

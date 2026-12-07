@@ -14,12 +14,17 @@ namespace NihomeBackend.Services;
 /// </summary>
 public class PunchItemService(
     AppDbContext db,
-    ILogger<PunchItemService> logger) : IPunchItemService
+    ILogger<PunchItemService> logger,
+    IProjectAccessService access) : IPunchItemService
 {
     private const int MaxPageSize = 200;
     private const int MaxBulkDelete = 100;
+    public const string DesignPunchRequiresDossierCode = "DESIGN_PUNCH_REQUIRES_DOSSIER";
+    public const string SourceDossierFixedCode = "PUNCH_SOURCE_DOSSIER_FIXED";
+    public const string SourceDossierDesignOnlyCode = "PUNCH_SOURCE_DOSSIER_DESIGN_ONLY";
 
-    public async Task<PunchItemListResponse> ListAsync(PunchItemListParams p, CancellationToken ct = default)
+    public async Task<PunchItemListResponse> ListAsync(PunchItemListParams p, CancellationToken ct = default,
+        IReadOnlySet<int>? accessibleProjectIds = null)
     {
         var page = p.Page < 1 ? 1 : p.Page;
         var pageSize = Math.Clamp(p.PageSize <= 0 ? 50 : p.PageSize, 1, MaxPageSize);
@@ -27,12 +32,15 @@ public class PunchItemService(
         var q = db.PunchItems
             .AsNoTracking()
             .Include(pi => pi.DesignProject)
+            .Include(pi => pi.OperationalProject)
             .Include(pi => pi.Assignee)
             .Include(pi => pi.VerifiedBy)
             .Include(pi => pi.ResponsibleDesignUser)
             .Include(pi => pi.RootCauseConfirmedBy)
             .AsQueryable();
 
+        if (accessibleProjectIds is not null) q = q.Where(pi => accessibleProjectIds.Contains(pi.OperationalProjectId));
+        if (p.OperationalProjectId.HasValue) q = q.Where(pi => pi.OperationalProjectId == p.OperationalProjectId.Value);
         if (p.DesignProjectId.HasValue) q = q.Where(pi => pi.DesignProjectId == p.DesignProjectId.Value);
         if (p.AssigneeUserId.HasValue) q = q.Where(pi => pi.AssigneeUserId == p.AssigneeUserId.Value);
 
@@ -85,6 +93,8 @@ public class PunchItemService(
         // Roll-up on the project-scoped set (drop status/severity/search
         // filters) so the header pills track the whole project workload.
         var scope = db.PunchItems.AsNoTracking();
+        if (accessibleProjectIds is not null) scope = scope.Where(pi => accessibleProjectIds.Contains(pi.OperationalProjectId));
+        if (p.OperationalProjectId.HasValue) scope = scope.Where(pi => pi.OperationalProjectId == p.OperationalProjectId.Value);
         if (p.DesignProjectId.HasValue) scope = scope.Where(pi => pi.DesignProjectId == p.DesignProjectId.Value);
         if (p.AssigneeUserId.HasValue) scope = scope.Where(pi => pi.AssigneeUserId == p.AssigneeUserId.Value);
         var statusCounts = await scope
@@ -111,6 +121,7 @@ public class PunchItemService(
         var entity = await db.PunchItems
             .AsNoTracking()
             .Include(pi => pi.DesignProject)
+            .Include(pi => pi.OperationalProject)
             .Include(pi => pi.Assignee)
             .Include(pi => pi.VerifiedBy)
             .Include(pi => pi.ResponsibleDesignUser)
@@ -131,24 +142,27 @@ public class PunchItemService(
             throw new PunchItemOperationException($"Mức độ '{request.Severity}' không hợp lệ.");
         }
         var rootCause = ParseRootCause(request.RootCause);
-        var project = await db.DesignProjects.FirstOrDefaultAsync(dp => dp.Id == request.DesignProjectId, ct);
-        if (project is null)
+        DesignProject? project = null;
+        if (request.DesignProjectId is { } dossierId)
         {
-            throw new PunchItemOperationException($"Dự án #{request.DesignProjectId} không tồn tại.");
+            project = await db.DesignProjects.FirstOrDefaultAsync(dp => dp.Id == dossierId, ct)
+                ?? throw new PunchItemOperationException($"Hồ sơ thiết kế #{dossierId} không tồn tại.");
         }
+        var operationalProjectId = await ConstructionProjectKey.ResolveAsync(db, request.OperationalProjectId, project, ct);
         if (request.AssigneeUserId.HasValue &&
             !await db.Users.AnyAsync(u => u.Id == request.AssigneeUserId.Value, ct))
         {
             throw new PunchItemOperationException($"Người xử lý #{request.AssigneeUserId} không tồn tại.");
         }
+        await ConstructionProjectKey.RequireAssigneeAsync(access, request.AssigneeUserId, operationalProjectId, "assigneeUserId", ct);
         await ValidateRootCauseAsync(project, rootCause, request.ResponsibleDesignUserId, request.RootCauseNote, ct);
 
         var code = (request.PunchCode ?? string.Empty).Trim();
         if (string.IsNullOrEmpty(code))
         {
-            code = await AllocatePunchCodeAsync(request.DesignProjectId, ct);
+            code = await AllocatePunchCodeAsync(operationalProjectId, ct);
         }
-        else if (await db.PunchItems.AnyAsync(pi => pi.DesignProjectId == request.DesignProjectId && pi.PunchCode == code, ct))
+        else if (await db.PunchItems.AnyAsync(pi => pi.OperationalProjectId == operationalProjectId && pi.PunchCode == code, ct))
         {
             throw new PunchItemOperationException($"Mã lỗi '{code}' đã được dùng trong dự án này.");
         }
@@ -156,7 +170,7 @@ public class PunchItemService(
         var entity = new PunchItem
         {
             DesignProjectId = request.DesignProjectId,
-            OperationalProjectId = ConstructionProjectKey.Require(project),
+            OperationalProjectId = operationalProjectId,
             PunchCode = code,
             Title = title,
             Description = TrimOrNull(request.Description),
@@ -173,9 +187,16 @@ public class PunchItemService(
             UpdatedByUserId = callerUserId,
         };
         db.PunchItems.Add(entity);
-        await db.SaveChangesAsync(ct);
+        try
+        {
+            await db.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateException exception) when (SequentialCodes.IsUniqueViolation(exception))
+        {
+            throw new ConstructionCodeConflictException();
+        }
         logger.LogInformation("PunchItem {Id} ({Code}) raised on project {ProjectId}",
-            entity.Id, entity.PunchCode, entity.DesignProjectId);
+            entity.Id, entity.PunchCode, entity.OperationalProjectId);
         return (await GetAsync(entity.Id, ct))!;
     }
 
@@ -206,8 +227,16 @@ public class PunchItemService(
         {
             throw new PunchItemOperationException($"Người xử lý #{request.AssigneeUserId} không tồn tại.");
         }
-        var project = await db.DesignProjects.FirstAsync(item => item.Id == entity.DesignProjectId, ct);
-        await ValidateRootCauseAsync(project, rootCause, request.ResponsibleDesignUserId, request.RootCauseNote, ct);
+        if (request.AssigneeUserId != entity.AssigneeUserId)
+            await ConstructionProjectKey.RequireAssigneeAsync(access, request.AssigneeUserId, entity.OperationalProjectId, "assigneeUserId", ct);
+        // An unchanged classification stays valid, so an item whose dossier was unlinked can still be edited.
+        // The note only decides validity for the other causes.
+        if (rootCause != entity.RootCause || request.ResponsibleDesignUserId != entity.ResponsibleDesignUserId ||
+            rootCause != PunchRootCause.Design && TrimOrNull(request.RootCauseNote) != entity.RootCauseNote)
+        {
+            var project = await FindSourceDossierAsync(entity.DesignProjectId, ct);
+            await ValidateRootCauseAsync(project, rootCause, request.ResponsibleDesignUserId, request.RootCauseNote, ct);
+        }
 
         entity.Title = title;
         entity.Description = TrimOrNull(request.Description);
@@ -255,7 +284,8 @@ public class PunchItemService(
                 entity.ResponsibleDesignUserId = request.ResponsibleDesignUserId;
                 entity.RootCauseNote = TrimOrNull(request.RootCauseNote);
             }
-            var project = await db.DesignProjects.FirstAsync(item => item.Id == entity.DesignProjectId, ct);
+            await AttachSourceDossierAsync(entity, request.DesignProjectId, callerUserId, ct);
+            var project = await FindSourceDossierAsync(entity.DesignProjectId, ct);
             await ValidateRootCauseAsync(
                 project,
                 entity.RootCause,
@@ -329,7 +359,7 @@ public class PunchItemService(
     private async Task<string> AllocatePunchCodeAsync(int projectId, CancellationToken ct)
     {
         var used = await db.PunchItems
-            .Where(pi => pi.DesignProjectId == projectId)
+            .Where(pi => pi.OperationalProjectId == projectId)
             .Select(pi => pi.PunchCode)
             .ToListAsync(ct);
         var maxSeq = used
@@ -355,7 +385,8 @@ public class PunchItemService(
     /// </summary>
     private static void EnsureTransitionAllowed(PunchStatus from, PunchStatus to)
     {
-        if (from == to) return; // idempotent
+        // Idempotent, except Verified: a second verify would restamp the sign-off and could reclassify it.
+        if (from == to && to != PunchStatus.Verified) return;
         bool ok = (from, to) switch
         {
             (PunchStatus.Open, PunchStatus.InProgress) => true,
@@ -387,8 +418,35 @@ public class PunchItemService(
         throw new PunchItemOperationException($"Nguyên nhân lỗi '{value}' không hợp lệ.");
     }
 
+    // The CM verifier learns the cause at verify, so an item recorded without a source dossier gets one here, once.
+    private async Task AttachSourceDossierAsync(PunchItem entity, int? dossierId, int callerUserId, CancellationToken ct)
+    {
+        if (dossierId is not { } id || id == entity.DesignProjectId) return;
+        if (entity.RootCause != PunchRootCause.Design)
+            throw new PunchItemOperationException(
+                "Chỉ gắn hồ sơ thiết kế nguồn khi nguyên nhân lỗi là Thiết kế. Bỏ chọn hồ sơ, hoặc chọn nguyên nhân Thiết kế.",
+                SourceDossierDesignOnlyCode, "designProjectId");
+        if (entity.DesignProjectId is not null)
+            throw new PunchItemOperationException(
+                "Lỗi này đã có hồ sơ thiết kế nguồn và không đổi được. Bỏ chọn hồ sơ khác rồi xác nhận lại.",
+                SourceDossierFixedCode, "designProjectId");
+        if (!await db.DesignProjects.AnyAsync(project => project.Id == id && project.OperationalProjectId == entity.OperationalProjectId, ct))
+            throw new PunchItemOperationException(
+                "Hồ sơ thiết kế nguồn thuộc Dự án khác. Chọn hồ sơ thiết kế của Dự án này, hoặc bỏ trống.",
+                ConstructionProjectKey.OtherProjectCode, "designProjectId");
+        if (!await access.CanViewDesignProjectAsync(callerUserId, id, ct))
+            throw new PunchItemOperationException(
+                ConstructionProjectKey.DossierForbiddenMessage, ConstructionProjectKey.DossierForbiddenCode, "designProjectId");
+        entity.DesignProjectId = id;
+        logger.LogInformation("PunchItem {Id} source dossier {DossierId} attached at verify by user {UserId}",
+            entity.Id, id, callerUserId);
+    }
+
+    private async Task<DesignProject?> FindSourceDossierAsync(int? dossierId, CancellationToken ct) =>
+        dossierId is { } id ? await db.DesignProjects.FirstOrDefaultAsync(item => item.Id == id, ct) : null;
+
     private async Task ValidateRootCauseAsync(
-        DesignProject project,
+        DesignProject? project,
         PunchRootCause rootCause,
         int? responsibleDesignUserId,
         string? rootCauseNote,
@@ -405,6 +463,10 @@ public class PunchItemService(
                 throw new PunchItemOperationException("Chỉ gán người thiết kế chịu trách nhiệm cho lỗi Thiết kế.");
             return;
         }
+        if (project is null)
+            throw new PunchItemOperationException(
+                "Lỗi do Thiết kế cần hồ sơ thiết kế nguồn của Dự án. Chọn hồ sơ thiết kế nguồn, hoặc chọn nguyên nhân khác.",
+                DesignPunchRequiresDossierCode, "designProjectId");
         if (!responsibleDesignUserId.HasValue)
             throw new PunchItemOperationException("Phải chọn người thiết kế chịu trách nhiệm cho lỗi Thiết kế.");
         var isActiveUser = await db.Users.AsNoTracking()
@@ -429,6 +491,9 @@ public class PunchItemService(
     private static PunchItemResponse Map(PunchItem pi, DateOnly today) => new()
     {
         Id = pi.Id,
+        OperationalProjectId = pi.OperationalProjectId,
+        OperationalProjectCode = pi.OperationalProject?.Code,
+        OperationalProjectName = pi.OperationalProject?.Name,
         DesignProjectId = pi.DesignProjectId,
         DesignProjectCode = pi.DesignProject?.ProjectCode,
         DesignProjectName = pi.DesignProject?.Name,

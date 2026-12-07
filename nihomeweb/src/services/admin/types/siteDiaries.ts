@@ -2,7 +2,11 @@ export type SiteDiaryStatus = "Draft" | "Submitted" | "Confirmed";
 
 export interface SiteDiaryResponse {
   id: number;
-  designProjectId: number;
+  operationalProjectId: number;
+  operationalProjectCode?: string | null;
+  operationalProjectName?: string | null;
+  /** The source design dossier, when the record came from one; it always belongs to the same Project. */
+  designProjectId: number | null;
   designProjectCode?: string | null;
   designProjectName?: string | null;
   diaryDate: string;
@@ -40,6 +44,7 @@ export interface SiteDiaryListResponse {
 }
 
 export interface SiteDiaryListParams {
+  operationalProjectId?: number;
   designProjectId?: number;
   weatherCode?: string;
   status?: string;
@@ -51,7 +56,8 @@ export interface SiteDiaryListParams {
 }
 
 export interface CreateSiteDiaryRequest {
-  designProjectId: number;
+  operationalProjectId?: number | null;
+  designProjectId?: number | null;
   diaryDate: string;
   weatherCode: string;
   weatherNote?: string | null;

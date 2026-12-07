@@ -538,7 +538,7 @@ public sealed class ProjectScheduleService(
             .Join(db.OperationalProjectMembers.AsNoTracking(), task => task.ApproverMemberId, member => member.Id,
                 (task, member) => member.UserId).Distinct().ToListAsync(ct);
         var constructionOwners = await db.ConstructionTasks.AsNoTracking()
-            .Where(task => task.DesignProject.OperationalProjectId == projectId && task.OwnerUserId.HasValue &&
+            .Where(task => task.OperationalProjectId == projectId && task.OwnerUserId.HasValue &&
                 task.ProjectScheduleNodeId.HasValue && changed.Contains(task.ProjectScheduleNodeId.Value) &&
                 task.Status != ConstructionTaskStatus.Cancelled)
             .Select(task => task.OwnerUserId!.Value).Distinct().ToListAsync(ct);
@@ -582,7 +582,7 @@ public sealed class ProjectScheduleService(
             "công việc Thiết kế", $"{task.Code} · {task.Name}", task.NodeId, task.PlannedStart, task.PlannedEnd)));
 
         var constructionTasks = await db.ConstructionTasks.AsNoTracking()
-            .Where(task => task.DesignProject.OperationalProjectId == projectId && task.ProjectScheduleNodeId.HasValue &&
+            .Where(task => task.OperationalProjectId == projectId && task.ProjectScheduleNodeId.HasValue &&
                 task.Status != ConstructionTaskStatus.Cancelled)
             .Select(task => new
             {
@@ -631,7 +631,7 @@ public sealed class ProjectScheduleService(
                 (task.AssigneeMember != null && task.AssigneeMember.UserId == callerUserId ||
                  task.ApproverMember != null && task.ApproverMember.UserId == callerUserId), ct) ||
             await db.ConstructionTasks.AsNoTracking().AnyAsync(task =>
-                task.DesignProject.OperationalProjectId == projectId && task.OwnerUserId == callerUserId, ct) ||
+                task.OperationalProjectId == projectId && task.OwnerUserId == callerUserId, ct) ||
             await db.OperationalProjectMembers.AsNoTracking().AnyAsync(member =>
                 member.OperationalProjectId == projectId && member.UserId == callerUserId && member.EndedAt == null, ct) ||
             await db.ProjectScheduleRevisions.AsNoTracking().AnyAsync(revision =>

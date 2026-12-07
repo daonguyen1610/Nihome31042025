@@ -10,7 +10,8 @@ namespace NihomeBackend.Services;
 /// </summary>
 public interface IPunchItemService
 {
-    Task<PunchItemListResponse> ListAsync(PunchItemListParams parameters, CancellationToken ct = default);
+    Task<PunchItemListResponse> ListAsync(PunchItemListParams parameters, CancellationToken ct = default,
+        IReadOnlySet<int>? accessibleProjectIds = null);
     Task<PunchItemResponse?> GetAsync(int id, CancellationToken ct = default);
     Task<PunchItemResponse> CreateAsync(CreatePunchItemRequest request, int callerUserId, CancellationToken ct = default);
     Task<PunchItemResponse?> UpdateAsync(int id, UpdatePunchItemRequest request, int callerUserId, CancellationToken ct = default);

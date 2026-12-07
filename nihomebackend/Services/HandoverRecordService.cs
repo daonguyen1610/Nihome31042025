@@ -410,13 +410,20 @@ public class HandoverRecordService(
         foreach (var group in approvedCategories.GroupBy(item => item.DesignProjectId))
             result[group.Key].ApprovedRequiredAsBuiltCategories = group.Count(item => requiredCategoryIds.Contains(item.CategoryId));
 
-        var unresolved = await db.PunchItems.AsNoTracking()
-            .Where(item => ids.Contains(item.DesignProjectId)
-                && item.Status != PunchStatus.Verified && item.Status != PunchStatus.Cancelled)
-            .GroupBy(item => item.DesignProjectId)
-            .Select(group => new { ProjectId = group.Key, Count = group.Count() })
+        // Q-16: punch items belong to the Project, so each dossier of the Project waits for all of them.
+        var dossierProjects = await db.DesignProjects.AsNoTracking()
+            .Where(item => ids.Contains(item.Id) && item.OperationalProjectId != null)
+            .Select(item => new { item.Id, ProjectId = item.OperationalProjectId!.Value })
             .ToListAsync(ct);
-        foreach (var item in unresolved) result[item.ProjectId].UnresolvedPunchItems = item.Count;
+        var operationalIds = dossierProjects.Select(item => item.ProjectId).Distinct().ToList();
+        var unresolved = await db.PunchItems.AsNoTracking()
+            .Where(item => operationalIds.Contains(item.OperationalProjectId)
+                && item.Status != PunchStatus.Verified && item.Status != PunchStatus.Cancelled)
+            .GroupBy(item => item.OperationalProjectId)
+            .Select(group => new { ProjectId = group.Key, Count = group.Count() })
+            .ToDictionaryAsync(item => item.ProjectId, item => item.Count, ct);
+        foreach (var dossier in dossierProjects)
+            if (unresolved.TryGetValue(dossier.ProjectId, out var count)) result[dossier.Id].UnresolvedPunchItems = count;
 
         var acceptances = await db.AcceptanceRecords.AsNoTracking()
             .Where(item => ids.Contains(item.DesignProjectId) && item.Status == AcceptanceStatus.Approved)

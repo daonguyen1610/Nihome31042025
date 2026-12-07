@@ -23,7 +23,7 @@ public sealed class CmScheduleService(AppDbContext db, IConstructionTaskService 
     private static CmScheduleCalendar Calendar(CmScheduleBaseline baseline) => new(
         JsonSerializer.Deserialize<int[]>(baseline.WorkingDaysOfWeekJson)!,
         JsonSerializer.Deserialize<DateOnly[]>(baseline.NonWorkingDatesJson)!);
-    private IQueryable<ConstructionTask> Tasks(int projectId) => db.ConstructionTasks.Where(x => x.DesignProject.OperationalProjectId == projectId && x.Status != ConstructionTaskStatus.Cancelled);
+    private IQueryable<ConstructionTask> Tasks(int projectId) => db.ConstructionTasks.Where(x => x.OperationalProjectId == projectId && x.Status != ConstructionTaskStatus.Cancelled);
     private IQueryable<OperationalProjectMember> Members(int projectId) => db.OperationalProjectMembers.Where(x =>
         x.OperationalProjectId == projectId && x.StartedAt <= DateTime.UtcNow && x.EndedAt == null && x.User.IsActive);
 
@@ -46,7 +46,7 @@ public sealed class CmScheduleService(AppDbContext db, IConstructionTaskService 
         var proposed = eligible.Select(x =>
         {
             var node = crmNodes[x.ProjectScheduleNodeId!.Value];
-            var leaf = !tasks.Any(child => child.DesignProjectId == x.DesignProjectId && !string.IsNullOrWhiteSpace(x.Wbs) &&
+            var leaf = !tasks.Any(child => !string.IsNullOrWhiteSpace(x.Wbs) &&
                 child.Id != x.Id && child.Wbs != null && child.Wbs.StartsWith(x.Wbs + ".", StringComparison.Ordinal));
             return new CmScheduleLine(x.Id, x.DesignProjectId, node.NodeId, x.Wbs ?? x.TaskCode, x.Name,
                 node.PlannedStart, node.PlannedEnd, x.PlannedStart, x.PlannedEnd,
@@ -91,6 +91,8 @@ public sealed class CmScheduleService(AppDbContext db, IConstructionTaskService 
         Require(crm is not null, "crmRequired");
         var tasks = await Tasks(projectId).Include(x => x.Predecessors).ToListAsync(ct);
         Require(tasks.Count != 0 && tasks.Count <= 2000 && request.Items.Count == tasks.Count && request.Items.Select(x => x.TaskId).Distinct().Count() == tasks.Count, "taskSetInvalid");
+        // Parents are found by WBS across the whole Project (owner decision 07/12/2026), so each WBS is used once.
+        Require(tasks.GroupBy(x => x.Wbs ?? x.TaskCode).All(x => x.Count() == 1), "wbsDuplicate");
         var workingDays = request.WorkingDaysOfWeek.Distinct().ToArray();
         var nonWorkingDates = request.NonWorkingDates.Distinct().Order().ToArray();
         Require(workingDays.Length == request.WorkingDaysOfWeek.Count && workingDays.All(x => x is >= 0 and <= 6) && workingDays.Length > 0 &&
@@ -106,7 +108,7 @@ public sealed class CmScheduleService(AppDbContext db, IConstructionTaskService 
             Require(input is not null, "taskSetInvalid");
             Require(input!.PlannedStart != default && input.PlannedEnd >= input.PlannedStart && input.PlannedStart >= node.PlannedStart && input.PlannedEnd <= node.PlannedEnd, "outsideCrm");
             Require(input.Weight is >= 0 and <= 100, "weightInvalid");
-            var leaf = !tasks.Any(x => x.DesignProjectId == task.DesignProjectId && !string.IsNullOrWhiteSpace(task.Wbs) &&
+            var leaf = !tasks.Any(x => !string.IsNullOrWhiteSpace(task.Wbs) &&
                 x.Id != task.Id && x.Wbs != null && x.Wbs.StartsWith(task.Wbs + ".", StringComparison.Ordinal));
             Require(!input.IsMilestone || leaf, "milestoneInvalid");
             Require(leaf && !input.IsMilestone ? input.Weight > 0 : input.Weight == 0, "weightInvalid");
@@ -118,10 +120,9 @@ public sealed class CmScheduleService(AppDbContext db, IConstructionTaskService 
         }
         var totalWeight = lines.Where(x => x.IsLeaf && !x.IsMilestone).Sum(x => x.Weight);
         Require(totalWeight >= 99.9999m && totalWeight <= 100.0001m, "weightTotalInvalid");
-        Require(lines.GroupBy(x => new { x.DesignProjectId, x.Wbs }).All(x => x.Count() == 1), "taskSetInvalid");
         foreach (var line in lines)
         {
-            var parents = lines.Where(x => x.DesignProjectId == line.DesignProjectId && line.Wbs.StartsWith(x.Wbs + ".", StringComparison.Ordinal));
+            var parents = lines.Where(x => line.Wbs.StartsWith(x.Wbs + ".", StringComparison.Ordinal));
             Require(parents.All(x => x.PlannedStart <= line.PlannedStart && x.PlannedEnd >= line.PlannedEnd), "outsideCrm");
         }
         var resolved = new HashSet<int>();

@@ -2,6 +2,7 @@ namespace NihomeBackend.Models.DTOs.Requests;
 
 public class PunchItemListParams
 {
+    public int? OperationalProjectId { get; set; }
     public int? DesignProjectId { get; set; }
     public int? AssigneeUserId { get; set; }
     /// <summary>Comma-separated status names.</summary>
@@ -18,7 +19,10 @@ public class PunchItemListParams
 
 public class CreatePunchItemRequest
 {
-    public int DesignProjectId { get; set; }
+    /// <summary>The Project the record belongs to; taken from the source dossier when left out.</summary>
+    public int? OperationalProjectId { get; set; }
+    /// <summary>Optional source design dossier; it must belong to the same Project.</summary>
+    public int? DesignProjectId { get; set; }
     public string? PunchCode { get; set; }
     public string Title { get; set; } = string.Empty;
     public string? Description { get; set; }
@@ -55,6 +59,8 @@ public class TransitionPunchStatusRequest
     public string? RootCause { get; set; }
     public int? ResponsibleDesignUserId { get; set; }
     public string? RootCauseNote { get; set; }
+    /// <summary>Verify only: the source design dossier, set once when the item has none (same Project).</summary>
+    public int? DesignProjectId { get; set; }
 }
 
 public class BulkDeletePunchItemsRequest

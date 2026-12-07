@@ -4,7 +4,10 @@ namespace NihomeBackend.Models.DTOs.Responses;
 public class ConstructionTaskResponse
 {
     public int Id { get; set; }
-    public int DesignProjectId { get; set; }
+    public int OperationalProjectId { get; set; }
+    public string? OperationalProjectCode { get; set; }
+    public string? OperationalProjectName { get; set; }
+    public int? DesignProjectId { get; set; }
     public string? DesignProjectCode { get; set; }
     public string? DesignProjectName { get; set; }
 

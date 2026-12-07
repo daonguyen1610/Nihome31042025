@@ -983,6 +983,8 @@ public sealed class KpiService(
             nameof(VendorRating) => db.VendorRatings.Where(item => item.Id == id).Select(item => (int?)item.OperationalProjectId),
             nameof(AccountingCorrection) => db.AccountingCorrections.Where(item => item.Id == id).Select(item => (int?)item.OperationalProjectId),
             nameof(PermitChecklistItem) => db.PermitChecklistItems.Where(item => item.Id == id).Select(item => (int?)item.OperationalProjectId),
+            nameof(ConstructionTask) => db.ConstructionTasks.Where(item => item.Id == id).Select(item => (int?)item.OperationalProjectId),
+            nameof(PunchItem) => db.PunchItems.Where(item => item.Id == id).Select(item => (int?)item.OperationalProjectId),
             nameof(DesignScheduleTask) => db.DesignScheduleTasks.Where(item => item.Id == id).Select(item => (int?)item.OperationalProjectId),
             nameof(Opportunity) => db.Opportunities.Where(item => item.Id == id).Select(item => item.OperationalProjectId),
             nameof(Quote) => db.Quotes.Where(item => item.Id == id).Select(item => item.OperationalProjectId),
@@ -997,8 +999,6 @@ public sealed class KpiService(
         };
         IQueryable<int>? design = type switch
         {
-            nameof(ConstructionTask) => db.ConstructionTasks.Where(item => item.Id == id).Select(item => item.DesignProjectId),
-            nameof(PunchItem) => db.PunchItems.Where(item => item.Id == id).Select(item => item.DesignProjectId),
             nameof(ShopDrawing) => db.ShopDrawings.Where(item => item.Id == id).Select(item => item.DesignProjectId),
             nameof(BasicDesignDoc) => db.BasicDesignDocs.Where(item => item.Id == id).Select(item => item.DesignProjectId),
             nameof(AcceptanceRecord) => db.AcceptanceRecords.Where(item => item.Id == id).Select(item => item.DesignProjectId),

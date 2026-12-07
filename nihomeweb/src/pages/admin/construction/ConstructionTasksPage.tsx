@@ -1,6 +1,7 @@
 import { useUiError } from "@/hooks/useUiError";
 import { getUiError } from "@/lib/apiError";
 import { useRequestGuard } from "@/hooks/useRequestGuard";
+import { useConstructionAssignees } from "@/hooks/useConstructionAssignees";
 import { collectLookupPages } from "@/lib/pagination";
 import StatTile from "./ConstructionStatTile";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
@@ -76,7 +77,6 @@ import {
   type ConstructionTaskResponse,
   type ConstructionTaskStatus,
   type CreateConstructionTaskRequest,
-  type DesignProjectListItemResponse,
   type ProjectScheduleItemResponse,
   type UpdateConstructionTaskRequest,
 } from "@/services/adminApi";
@@ -201,6 +201,7 @@ const buildGantt = (tasks: ConstructionTaskResponse[]) => {
 export function ConstructionTasksPanel({
   designProjectId,
   designProjects = [],
+  operationalProjectId = null,
   scope = "review",
 }: DesignProjectScopeProps) {
   const uiError = useUiError();
@@ -225,7 +226,6 @@ export function ConstructionTasksPanel({
   const taskIdParam = Number(searchParams.get("taskId"));
   const requestedTaskId = Number.isInteger(taskIdParam) && taskIdParam > 0 ? taskIdParam : null;
   const openedTaskIdRef = useRef<number | null>(null);
-  const projectId = designProjectId;
   const [status, setStatus] = useState<ConstructionTaskStatus | "">("");
   const [ownerUserId, setOwnerUserId] = useState<number | null>(null);
   const [search, setSearch] = useState("");
@@ -263,7 +263,6 @@ export function ConstructionTasksPanel({
   const [deletingBusy, setDeletingBusy] = useState(false);
 
   // lookups
-  const [projects, setProjects] = useState<DesignProjectListItemResponse[]>([]);
   const [users, setUsers] = useState<UserOption[]>([]);
   const [createScheduleItems, setCreateScheduleItems] = useState<ProjectScheduleItemResponse[]>([]);
   const [detailScheduleItems, setDetailScheduleItems] = useState<ProjectScheduleItemResponse[]>([]);
@@ -273,15 +272,6 @@ export function ConstructionTasksPanel({
   useEffect(() => {
     let cancelled = false;
     (async () => {
-      try {
-        const { data } = await collectLookupPages((page) =>
-          adminApi.listDesignProjects({ pageSize: 200, page }),
-        );
-        if (cancelled) return;
-        setProjects(data.items ?? []);
-      } catch {
-        // non-fatal
-      }
       if (canListUsers) {
         try {
           const { data } = await adminApi.getPeopleDirectory();
@@ -306,9 +296,6 @@ export function ConstructionTasksPanel({
 
   useEffect(() => {
     let cancelled = false;
-    const operationalProjectId = projects.find(
-      (item) => item.id === createForm.designProjectId,
-    )?.operationalProjectId;
     setCreateScheduleFailed(false);
     if (!operationalProjectId) {
       setCreateScheduleItems([]);
@@ -339,22 +326,20 @@ export function ConstructionTasksPanel({
     return () => {
       cancelled = true;
     };
-  }, [createForm.designProjectId, projects]);
+  }, [operationalProjectId]);
 
   useEffect(() => {
     let cancelled = false;
-    const operationalProjectId = projects.find(
-      (item) => item.id === detail?.designProjectId,
-    )?.operationalProjectId;
+    const detailProjectId = detail?.operationalProjectId;
     setDetailScheduleFailed(false);
-    if (!operationalProjectId) {
+    if (!detailProjectId) {
       setDetailScheduleItems([]);
       return () => {
         cancelled = true;
       };
     }
     void adminApi
-      .getProjectSchedule(operationalProjectId)
+      .getProjectSchedule(detailProjectId)
       .then(({ data }) => {
         if (cancelled) return;
         setDetailScheduleFailed(false);
@@ -377,7 +362,7 @@ export function ConstructionTasksPanel({
     return () => {
       cancelled = true;
     };
-  }, [detail?.designProjectId, projects]);
+  }, [detail?.operationalProjectId]);
 
   const startListRequest = useRequestGuard();
   const fetchList = useCallback(async () => {
@@ -386,7 +371,8 @@ export function ConstructionTasksPanel({
     setError(null);
     try {
       const params: ConstructionTaskListParams = { page, pageSize };
-      if (projectId != null) params.designProjectId = projectId;
+      if (operationalProjectId != null) params.operationalProjectId = operationalProjectId;
+      else if (designProjectId != null) params.designProjectId = designProjectId;
       if (status) params.status = status;
       if (ownerUserId != null) params.ownerUserId = ownerUserId;
       if (settledSearch.trim()) params.search = settledSearch.trim();
@@ -421,7 +407,8 @@ export function ConstructionTasksPanel({
   }, [
     startListRequest,
     page,
-    projectId,
+    operationalProjectId,
+    designProjectId,
     status,
     ownerUserId,
     settledSearch,
@@ -435,19 +422,16 @@ export function ConstructionTasksPanel({
     void fetchList();
   }, [fetchList]);
 
-  const projectOptions = useMemo(
-    () =>
-      projects.map((p) => ({
+  const sourceDossierOptions = useMemo(
+    () => [
+      { value: "", label: t("construction.common.noSourceDossier") },
+      ...designProjects.map((p) => ({
         value: String(p.id),
         label: `${p.projectCode} — ${p.name}`,
       })),
-    [projects],
+    ],
+    [designProjects, t],
   );
-  const projectLabel = useMemo(() => {
-    if (designProjectId == null) return t("common.noData");
-    const match = designProjects.find((p) => p.id === designProjectId);
-    return match ? `${match.projectCode} — ${match.name}` : t("common.noData");
-  }, [designProjectId, designProjects, t]);
   const userOptions = useMemo(
     () => [
       { value: "", label: t("constructionTasks.filter.allOwners") },
@@ -455,6 +439,17 @@ export function ConstructionTasksPanel({
     ],
     [users, t],
   );
+  const ownerIds = useConstructionAssignees(
+    "construction-tasks",
+    operationalProjectId,
+    designProjectId,
+    canManage,
+  );
+  // The current owner stays listed even after leaving the team.
+  const ownerOptions = (current: number | null) =>
+    users
+      .filter((u) => !ownerIds || ownerIds.has(u.id) || u.id === current)
+      .map((u) => personOption(u, t));
 
   const resetFilters = () => {
     setStatus("");
@@ -466,13 +461,14 @@ export function ConstructionTasksPanel({
 
   // -------- create --------
   const openCreate = () => {
-    setCreateForm(emptyCreateForm(projectId));
+    // With a Project in scope the source dossier starts empty; the user picks one on purpose.
+    setCreateForm(emptyCreateForm(operationalProjectId == null ? designProjectId : null));
     setCreateError(null);
     setCreating(true);
   };
   const submitCreate = async () => {
     setCreateError(null);
-    if (createForm.designProjectId == null) {
+    if (operationalProjectId == null && createForm.designProjectId == null) {
       setCreateError(t("constructionTasks.form.projectRequired"));
       return;
     }
@@ -502,6 +498,7 @@ export function ConstructionTasksPanel({
     setSaving(true);
     try {
       const body: CreateConstructionTaskRequest = {
+        operationalProjectId,
         designProjectId: createForm.designProjectId,
         name: createForm.name.trim(),
         plannedStart: createForm.plannedStart,
@@ -535,7 +532,7 @@ export function ConstructionTasksPanel({
     try {
       const { data } = await collectLookupPages((page) =>
         adminApi.listConstructionTasks({
-          designProjectId: row.designProjectId,
+          operationalProjectId: row.operationalProjectId,
           pageSize: 200,
           page,
         }),
@@ -734,7 +731,7 @@ export function ConstructionTasksPanel({
     // the sibling fetch is in flight.
     const pool = detailSiblings.length > 0 ? detailSiblings : rows;
     return pool
-      .filter((r) => r.designProjectId === detail.designProjectId && r.id !== detail.id)
+      .filter((r) => r.operationalProjectId === detail.operationalProjectId && r.id !== detail.id)
       .map((r) => ({ value: String(r.id), label: `${r.taskCode} — ${r.name}` }));
   }, [detail, detailSiblings, rows]);
 
@@ -753,10 +750,10 @@ export function ConstructionTasksPanel({
     </div>
   );
 
-  if (designProjectId == null) {
+  if (operationalProjectId == null && designProjectId == null) {
     return (
       <div data-testid="construction-tasks-no-project">
-        <PageEmpty message={t("construction.common.noDesignProject")} />
+        <PageEmpty message={t("construction.tasks.chooseProject")} />
       </div>
     );
   }
@@ -822,12 +819,6 @@ export function ConstructionTasksPanel({
               codes + names) truncate via SearchableSelect's own `truncate`
               instead of blowing past the viewport on narrow screens. */}
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 [&>div]:min-w-0">
-            <FieldScope>
-              <Label className="text-xs text-muted-foreground">
-                {t("constructionTasks.field.project")}
-              </Label>
-              <Input value={projectLabel} readOnly />
-            </FieldScope>
             <FieldScope>
               <Label className="text-xs text-muted-foreground">
                 {t("constructionTasks.field.status")}
@@ -1177,7 +1168,7 @@ export function ConstructionTasksPanel({
             </DialogHeader>
             <div className="space-y-3">
               <FieldScope>
-                <Label>{t("constructionTasks.field.project")}</Label>
+                <Label>{t("construction.common.sourceDossier")}</Label>
                 <SearchableSelect
                   value={
                     createForm.designProjectId == null ? "" : String(createForm.designProjectId)
@@ -1185,8 +1176,8 @@ export function ConstructionTasksPanel({
                   onChange={(v) =>
                     setCreateForm((f) => ({ ...f, designProjectId: v ? Number(v) : null }))
                   }
-                  options={projectOptions.filter((o) => o.value === String(designProjectId))}
-                  placeholder={t("constructionTasks.selectProject")}
+                  options={sourceDossierOptions}
+                  placeholder={t("construction.common.noSourceDossier")}
                 />
               </FieldScope>
               <div className="grid grid-cols-2 gap-3">
@@ -1280,7 +1271,7 @@ export function ConstructionTasksPanel({
                     onChange={(v) =>
                       setCreateForm((f) => ({ ...f, ownerUserId: v ? Number(v) : null }))
                     }
-                    options={userOptions.filter((o) => o.value !== "")}
+                    options={ownerOptions(createForm.ownerUserId)}
                     placeholder="—"
                   />
                 ) : (
@@ -1315,7 +1306,8 @@ export function ConstructionTasksPanel({
                     {detail.taskCode} — {detail.name}
                   </SheetTitle>
                   <SheetDescription className="text-xs text-muted-foreground">
-                    {detail.designProjectCode} · {detail.designProjectName}
+                    {detail.operationalProjectCode} · {detail.operationalProjectName}
+                    {detail.designProjectCode && ` · ${detail.designProjectCode}`}
                   </SheetDescription>
                 </SheetHeader>
                 <div className="mt-4 space-y-4">
@@ -1478,7 +1470,7 @@ export function ConstructionTasksPanel({
                         onChange={(v) =>
                           setDetailForm((f) => f && { ...f, ownerUserId: v ? Number(v) : null })
                         }
-                        options={userOptions.filter((o) => o.value !== "")}
+                        options={ownerOptions(detailForm.ownerUserId)}
                         placeholder="—"
                       />
                     ) : (

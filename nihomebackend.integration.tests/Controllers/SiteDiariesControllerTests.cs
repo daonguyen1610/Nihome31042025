@@ -294,6 +294,19 @@ public class SiteDiariesControllerTests : IntegrationTestBase
                 ProjectManagerUserId = pmId,
             };
             db.DesignProjects.Add(design);
+            // The site commander keeps the diary as a member of the Project team (Q-16: only the team sees diaries).
+            var commanderId = await db.Users
+                .Where(user => user.PhoneNumber == TestDataSeeder.BusinessRolePhonesByCode["SITE_COMMANDER"])
+                .Select(user => user.Id).SingleAsync();
+            db.OperationalProjectMembers.Add(new OperationalProjectMember
+            {
+                OperationalProject = project,
+                UserId = commanderId,
+                Position = "Chỉ huy trưởng",
+                StartedAt = DateTime.UtcNow.AddDays(-1),
+                // A team member always has a role (the team form requires one).
+                Roles = { new OperationalProjectMemberRole { RoleCode = ProjectTeamRoleCode.SiteEngineer, StartedAt = DateTime.UtcNow.AddDays(-1) } },
+            });
             await db.SaveChangesAsync();
             if (withHandover) await AttachHandoverAsync(db, project.Id);
             return design.Id;

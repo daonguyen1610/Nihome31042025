@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
+using Moq;
 using NihomeBackend.Data;
 using NihomeBackend.Models;
 using NihomeBackend.Models.DTOs.Requests;
@@ -25,7 +26,9 @@ public class ConstructionTaskServiceTests : IDisposable
     public ConstructionTaskServiceTests()
     {
         _db = DbContextFactory.Create();
-        _sut = new ConstructionTaskService(_db, NullLogger<ConstructionTaskService>.Instance);
+        // No view-all permission: people reach the Project only through its team.
+        _sut = new ConstructionTaskService(_db, NullLogger<ConstructionTaskService>.Instance,
+            new ProjectAccessService(_db, new PermissionService(_db)));
 
         var user = new ApplicationUser
         {
@@ -80,6 +83,21 @@ public class ConstructionTaskServiceTests : IDisposable
             PlannedEnd = end ?? new DateOnly(2026, 6, 10),
         };
 
+    [Fact]
+    public async Task Owner_must_be_able_to_see_the_project()
+    {
+        var request = Req("Đổ bê tông sàn");
+        request.OwnerUserId = _userId;
+
+        var refused = await Assert.ThrowsAsync<ConstructionProjectKeyException>(() => _sut.CreateAsync(request, _userId));
+        _db.OperationalProjects.Single(x => x.Code == "OP-GANTT-A").ProjectManagerUserId = _userId;
+        await _db.SaveChangesAsync();
+
+        Assert.Equal(ConstructionProjectKey.AssigneeOutsideProjectCode, refused.Code);
+        Assert.Equal("ownerUserId", refused.Field);
+        Assert.Equal(_userId, (await _sut.CreateAsync(request, _userId)).OwnerUserId);
+    }
+
     [Theory]
     [InlineData("ended", false)]
     [InlineData("future", false)]
@@ -92,14 +110,8 @@ public class ConstructionTaskServiceTests : IDisposable
     public async Task PublishedBaseline_progress_requires_current_active_site_member(string membership, bool fullUpdate)
     {
         var task = await _sut.CreateAsync(Req("Thi công móng nhà máy Long An"), _userId);
-        var design = await _db.DesignProjects.SingleAsync(x => x.Id == _projectId);
-        var project = new OperationalProject
-        {
-            Code = "PJ-CM-MEMBERSHIP",
-            Name = "Nhà máy Long An",
-            CustomerId = design.CustomerId,
-        };
-        design.OperationalProject = project;
+        // The task belongs to its dossier's Project for good (Q-16), so the baseline sits on that Project.
+        var project = await _db.OperationalProjects.SingleAsync(x => x.Id == task.OperationalProjectId);
         _db.CmScheduleBaselines.Add(new CmScheduleBaseline
         {
             OperationalProject = project,
@@ -693,6 +705,79 @@ public class ConstructionTaskServiceTests : IDisposable
 
         Assert.Equal("Completed", updated!.Status);
         Assert.Equal(businessDate, updated.ActualEnd);
+    }
+
+    // Q-16 step 2: a task belongs to a Project; its design dossier is an optional source.
+    private int ProjectOf(int dossierId) => _db.DesignProjects.Single(x => x.Id == dossierId).OperationalProjectId!.Value;
+
+    [Fact]
+    public async Task CreateAsync_on_the_project_alone_takes_the_next_project_code_and_no_dossier()
+    {
+        await _sut.CreateAsync(Req("Từ hồ sơ thiết kế"), _userId);
+        var request = Req("Chỉ theo Dự án");
+        request.DesignProjectId = null;
+        request.OperationalProjectId = ProjectOf(_projectId);
+
+        var created = await _sut.CreateAsync(request, _userId);
+
+        Assert.Equal("T-002", created.TaskCode);
+        Assert.Null(created.DesignProjectId);
+        Assert.Equal(ProjectOf(_projectId), created.OperationalProjectId);
+    }
+
+    [Fact]
+    public async Task CreateAsync_refuses_a_dossier_of_another_project_and_a_request_without_any_project()
+    {
+        var otherDossier = Req();
+        otherDossier.OperationalProjectId = ProjectOf(_projectId);
+        otherDossier.DesignProjectId = _otherProjectId;
+        var noProject = Req();
+        noProject.DesignProjectId = null;
+
+        var other = await Assert.ThrowsAsync<ConstructionProjectKeyException>(() => _sut.CreateAsync(otherDossier, _userId));
+        var missing = await Assert.ThrowsAsync<ConstructionProjectKeyException>(() => _sut.CreateAsync(noProject, _userId));
+
+        Assert.Equal(ConstructionProjectKey.OtherProjectCode, other.Code);
+        Assert.Equal(ConstructionProjectKey.ProjectRequiredCode, missing.Code);
+        Assert.Empty(_db.ConstructionTasks);
+    }
+
+    [Fact]
+    public async Task Progress_stays_with_the_site_manager_after_the_dossier_is_unlinked()
+    {
+        var task = await _sut.CreateAsync(Req(), _userId);
+        (await _db.ConstructionTasks.SingleAsync(x => x.Id == task.Id)).DesignProjectId = null;
+        _db.CmScheduleBaselines.Add(new CmScheduleBaseline
+        {
+            OperationalProjectId = task.OperationalProjectId,
+            Version = 1,
+            Status = "Published",
+            SiteManagerUserId = _userId + 1000,
+        });
+        await _db.SaveChangesAsync();
+
+        await Assert.ThrowsAsync<ConstructionTaskOperationException>(() =>
+            _sut.UpdateProgressAsync(task.Id, new UpdateConstructionTaskProgressRequest { ProgressPercent = 20 }, _userId));
+    }
+
+    [Fact]
+    public async Task Predecessor_must_belong_to_the_same_project()
+    {
+        var task = await _sut.CreateAsync(Req("A"), _userId);
+        var elsewhere = await _sut.CreateAsync(Req("B", projectId: _otherProjectId), _userId);
+
+        await Assert.ThrowsAsync<ConstructionTaskOperationException>(() => _sut.SetPredecessorsAsync(task.Id,
+            new SetConstructionTaskPredecessorsRequest { PredecessorTaskIds = [elsewhere.Id] }, _userId));
+    }
+
+    [Fact]
+    public void CmScheduleScope_still_matches_after_the_source_dossier_is_cleared()
+    {
+        var nodeId = Guid.NewGuid();
+        var task = new ConstructionTask { Id = 5, DesignProjectId = null, ProjectScheduleNodeId = nodeId, TaskCode = "T-001" };
+        var line = new CmScheduleLine(5, 40, nodeId, "T-001", "Móng", default, default, default, default, 100, true, [], false);
+
+        Assert.True(CmScheduleScope.Matches([line], [task]));
     }
 
     public void Dispose() => _db.Dispose();

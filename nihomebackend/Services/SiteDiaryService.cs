@@ -21,12 +21,15 @@ public class SiteDiaryService(
     private const string WeatherCategory = "diary_weather";
 
     public const string HandoverRequiredCode = "SITE_DIARY_HANDOVER_REQUIRED";
+    public const string DateTakenCode = "SITE_DIARY_DATE_TAKEN";
+    private const string DateTakenMessage = "Dự án đã có nhật ký cho ngày này. Mở nhật ký đó để sửa, hoặc chọn ngày khác.";
 
     private const string HandoverRequiredMessage =
         "Dự án chưa có biên bản giao nhận mặt bằng (BB-04) nên chưa mở được nhật ký công trường. "
         + "Gắn BB-04 trong mục Điều kiện khởi công của dự án. Dự án thiết kế chưa gắn dự án vận hành thì gắn dự án vận hành trước.";
 
-    public async Task<SiteDiaryListResponse> ListAsync(SiteDiaryListParams p, CancellationToken ct = default)
+    public async Task<SiteDiaryListResponse> ListAsync(SiteDiaryListParams p, CancellationToken ct = default,
+        IReadOnlySet<int>? accessibleProjectIds = null)
     {
         var page = p.Page < 1 ? 1 : p.Page;
         var pageSize = Math.Clamp(p.PageSize <= 0 ? 50 : p.PageSize, 1, MaxPageSize);
@@ -34,10 +37,13 @@ public class SiteDiaryService(
         var q = db.SiteDiaries
             .AsNoTracking()
             .Include(d => d.DesignProject)
+            .Include(d => d.OperationalProject)
             .Include(d => d.SubmittedBy)
             .Include(d => d.ConfirmedBy)
             .AsQueryable();
 
+        if (accessibleProjectIds is not null) q = q.Where(d => accessibleProjectIds.Contains(d.OperationalProjectId));
+        if (p.OperationalProjectId.HasValue) q = q.Where(d => d.OperationalProjectId == p.OperationalProjectId.Value);
         if (p.DesignProjectId.HasValue) q = q.Where(d => d.DesignProjectId == p.DesignProjectId.Value);
         if (!string.IsNullOrWhiteSpace(p.WeatherCode))
         {
@@ -82,6 +88,8 @@ public class SiteDiaryService(
         // the status/date/search filters so the header pills track the
         // whole project workload, not the current filter view.
         var scope = db.SiteDiaries.AsNoTracking();
+        if (accessibleProjectIds is not null) scope = scope.Where(d => accessibleProjectIds.Contains(d.OperationalProjectId));
+        if (p.OperationalProjectId.HasValue) scope = scope.Where(d => d.OperationalProjectId == p.OperationalProjectId.Value);
         if (p.DesignProjectId.HasValue) scope = scope.Where(d => d.DesignProjectId == p.DesignProjectId.Value);
         var statusCounts = await scope
             .GroupBy(d => d.Status)
@@ -103,6 +111,7 @@ public class SiteDiaryService(
         var entity = await db.SiteDiaries
             .AsNoTracking()
             .Include(d => d.DesignProject)
+            .Include(d => d.OperationalProject)
             .Include(d => d.SubmittedBy)
             .Include(d => d.ConfirmedBy)
             .FirstOrDefaultAsync(d => d.Id == id, ct);
@@ -126,16 +135,16 @@ public class SiteDiaryService(
             request.HeadcountLabor, request.HeadcountEngineers,
             request.HeadcountSupervisors, request.HeadcountSubcontractors);
 
-        var project = await db.DesignProjects.FirstOrDefaultAsync(dp => dp.Id == request.DesignProjectId, ct);
-        if (project is null)
+        DesignProject? dossier = null;
+        if (request.DesignProjectId is { } dossierId)
         {
-            throw new SiteDiaryOperationException($"Dự án #{request.DesignProjectId} không tồn tại.");
+            dossier = await db.DesignProjects.FirstOrDefaultAsync(dp => dp.Id == dossierId, ct)
+                ?? throw new SiteDiaryOperationException($"Hồ sơ thiết kế #{dossierId} không tồn tại.");
         }
-
-        var operationalProjectId = ConstructionProjectKey.Require(project);
+        var operationalProjectId = await ConstructionProjectKey.ResolveAsync(db, request.OperationalProjectId, dossier, ct);
 
         // Site diaries open once the owner handed the site over (BB-04); a project that already writes diaries keeps going.
-        if (!await db.SiteDiaries.AnyAsync(d => d.DesignProjectId == request.DesignProjectId, ct)
+        if (!await db.SiteDiaries.AnyAsync(d => d.OperationalProjectId == operationalProjectId, ct)
             && !await ConstructionOperationsService.HasActiveSiteHandoverAsync(db, operationalProjectId, ct))
         {
             throw new SiteDiaryOperationException(HandoverRequiredMessage, HandoverRequiredCode);
@@ -146,11 +155,10 @@ public class SiteDiaryService(
         // One diary per project per calendar day — enforce here plus a
         // unique index at the DB level so a race can't sneak past.
         var duplicate = await db.SiteDiaries.AnyAsync(
-            d => d.DesignProjectId == request.DesignProjectId && d.DiaryDate == request.DiaryDate, ct);
+            d => d.OperationalProjectId == operationalProjectId && d.DiaryDate == request.DiaryDate, ct);
         if (duplicate)
         {
-            throw new SiteDiaryOperationException(
-                "Đã có nhật ký cho ngày này. Mở bản ghi cũ để chỉnh sửa thay vì tạo mới.");
+            throw new SiteDiaryOperationException(DateTakenMessage, DateTakenCode);
         }
 
         var entity = new SiteDiary
@@ -174,9 +182,9 @@ public class SiteDiaryService(
             UpdatedByUserId = callerUserId,
         };
         db.SiteDiaries.Add(entity);
-        await db.SaveChangesAsync(ct);
+        await SaveDiaryDateAsync(ct);
         logger.LogInformation("SiteDiary {Id} created on project {ProjectId} for {Date:yyyy-MM-dd}",
-            entity.Id, entity.DesignProjectId, entity.DiaryDate);
+            entity.Id, entity.OperationalProjectId, entity.DiaryDate);
         return (await GetAsync(entity.Id, ct))!;
     }
 
@@ -198,11 +206,10 @@ public class SiteDiaryService(
         if (request.DiaryDate != entity.DiaryDate)
         {
             var duplicate = await db.SiteDiaries.AnyAsync(
-                d => d.Id != id && d.DesignProjectId == entity.DesignProjectId && d.DiaryDate == request.DiaryDate, ct);
+                d => d.Id != id && d.OperationalProjectId == entity.OperationalProjectId && d.DiaryDate == request.DiaryDate, ct);
             if (duplicate)
             {
-                throw new SiteDiaryOperationException(
-                    "Đã có nhật ký cho ngày này. Chọn ngày khác hoặc mở bản ghi hiện có.");
+                throw new SiteDiaryOperationException(DateTakenMessage, DateTakenCode);
             }
         }
 
@@ -220,8 +227,21 @@ public class SiteDiaryService(
         entity.Note = TrimOrNull(request.Note);
         entity.UpdatedByUserId = callerUserId;
         entity.UpdatedAt = DateTime.UtcNow;
-        await db.SaveChangesAsync(ct);
+        await SaveDiaryDateAsync(ct);
         return await GetAsync(id, ct);
+    }
+
+    // Two people saving the same date of one Project at once: the second gets the duplicate-date answer.
+    private async Task SaveDiaryDateAsync(CancellationToken ct)
+    {
+        try
+        {
+            await db.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateException exception) when (SequentialCodes.IsUniqueViolation(exception))
+        {
+            throw new SiteDiaryOperationException(DateTakenMessage, DateTakenCode);
+        }
     }
 
     public async Task<SiteDiaryResponse> SubmitAsync(int id, int callerUserId, CancellationToken ct = default)
@@ -376,6 +396,9 @@ public class SiteDiaryService(
     private static SiteDiaryResponse Map(SiteDiary d, IReadOnlyDictionary<string, string> weatherLabels) => new()
     {
         Id = d.Id,
+        OperationalProjectId = d.OperationalProjectId,
+        OperationalProjectCode = d.OperationalProject?.Code,
+        OperationalProjectName = d.OperationalProject?.Name,
         DesignProjectId = d.DesignProjectId,
         DesignProjectCode = d.DesignProject?.ProjectCode,
         DesignProjectName = d.DesignProject?.Name,

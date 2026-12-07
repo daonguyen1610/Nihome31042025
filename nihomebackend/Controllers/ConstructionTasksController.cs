@@ -32,8 +32,8 @@ public class ConstructionTasksController(
     {
         var userId = GetUserId();
         if (!userId.HasValue) return Unauthorized();
-        var accessibleIds = await projectAccess.GetAccessibleDesignProjectIdsAsync(userId.Value, ct);
-        if (parameters.DesignProjectId.HasValue && !accessibleIds.Contains(parameters.DesignProjectId.Value))
+        var accessibleIds = await projectAccess.GetAccessibleOperationalProjectIdsAsync(userId.Value, ct);
+        if (parameters.OperationalProjectId.HasValue && !accessibleIds.Contains(parameters.OperationalProjectId.Value))
             return NotFound();
         var result = await svc.ListAsync(parameters, ct, accessibleIds);
         return Ok(result);
@@ -49,6 +49,14 @@ public class ConstructionTasksController(
         return found is null ? NotFound() : Ok(found);
     }
 
+    [HttpGet("assignable-users")]
+    [RequirePermission("construction.tasks", "manage")]
+    public async Task<ActionResult<IReadOnlySet<int>>> AssignableUsers(
+        [FromQuery] int? operationalProjectId, [FromQuery] int? designProjectId, CancellationToken ct) =>
+        GetUserId() is { } userId
+            ? await this.ConstructionAssigneesAsync(projectAccess, userId, operationalProjectId, designProjectId, ct)
+            : Unauthorized();
+
     [HttpPost]
     [RequirePermission("construction.tasks", "manage")]
     public async Task<ActionResult<ConstructionTaskResponse>> Create(
@@ -56,7 +64,9 @@ public class ConstructionTasksController(
     {
         var userId = GetUserId();
         if (userId is null) return Unauthorized();
-        if (!await projectAccess.CanViewDesignProjectAsync(userId.Value, request.DesignProjectId, ct)) return NotFound();
+        if (await this.RefuseConstructionCreateAsync(
+                projectAccess, userId.Value, request.OperationalProjectId, request.DesignProjectId, ct) is { } refusal)
+            return refusal;
         try
         {
             var response = await svc.CreateAsync(request, userId.Value, ct);
@@ -65,14 +75,18 @@ public class ConstructionTasksController(
                 Action = "construction-task.create",
                 ResourceType = EntityTypes.ConstructionTask,
                 ResourceId = response.Id.ToString(),
-                Message = $"Construction task #{response.Id} ({response.TaskCode}) created on project {response.DesignProjectId}.",
+                Message = $"Construction task #{response.Id} ({response.TaskCode}) created on project {response.OperationalProjectId}.",
                 NewValue = response,
             });
             return CreatedAtAction(nameof(Get), new { id = response.Id }, response);
         }
-        catch (DesignProjectWithoutProjectException exception)
+        catch (ConstructionProjectKeyException exception)
         {
-            return BadRequest(new { code = DesignProjectWithoutProjectException.ErrorCode, field = "designProjectId", message = exception.Message });
+            return BadRequest(new { code = exception.Code, field = exception.Field, message = exception.Message });
+        }
+        catch (ConstructionCodeConflictException exception)
+        {
+            return Conflict(new { code = ConstructionCodeConflictException.ErrorCode, message = exception.Message });
         }
         catch (ConstructionTaskOperationException ex)
         {
@@ -101,6 +115,10 @@ public class ConstructionTasksController(
                 NewValue = response,
             });
             return Ok(response);
+        }
+        catch (ConstructionProjectKeyException exception)
+        {
+            return BadRequest(new { code = exception.Code, field = exception.Field, message = exception.Message });
         }
         catch (ConstructionTaskOperationException ex)
         {
@@ -169,7 +187,8 @@ public class ConstructionTasksController(
     {
         var userId = GetUserId();
         if (!userId.HasValue || !await CanAccessResourceAsync(userId.Value, id, ct)) return NotFound();
-        var response = await svc.GetDrawingsAsync(id, ct);
+        var visibleDossierIds = await projectAccess.GetAccessibleDesignProjectIdsAsync(userId.Value, ct);
+        var response = await svc.GetDrawingsAsync(id, visibleDossierIds, ct);
         return response is null ? NotFound() : Ok(response);
     }
 
@@ -182,7 +201,8 @@ public class ConstructionTasksController(
         if (!userId.HasValue || !await CanAccessResourceAsync(userId.Value, id, ct)) return NotFound();
         try
         {
-            var response = await svc.SetDrawingsAsync(id, request, userId.Value, ct);
+            var visibleDossierIds = await projectAccess.GetAccessibleDesignProjectIdsAsync(userId.Value, ct);
+            var response = await svc.SetDrawingsAsync(id, request, userId.Value, visibleDossierIds, ct);
             if (response is null) return NotFound();
             audit.Log(new AuditEvent
             {
@@ -211,7 +231,8 @@ public class ConstructionTasksController(
     {
         var userId = GetUserId();
         if (!userId.HasValue || !await CanAccessResourceAsync(userId.Value, id, ct)) return NotFound();
-        var links = await svc.GetDrawingsAsync(id, ct);
+        var visibleDossierIds = await projectAccess.GetAccessibleDesignProjectIdsAsync(userId.Value, ct);
+        var links = await svc.GetDrawingsAsync(id, visibleDossierIds, ct);
         var drawing = links?.Linked.FirstOrDefault(x => x.IfcReleaseItemId == itemId);
         if (drawing is null) return NotFound();
         var content = await drawings.GetContentAsync(drawing.ShopDrawingId, ct);
@@ -251,12 +272,9 @@ public class ConstructionTasksController(
     {
         var userId = GetUserId();
         if (!userId.HasValue) return Unauthorized();
-        var projectIds = await projectAccess.ResolveDesignProjectIdsAsync(
-            DesignProjectResourceType.ConstructionTask, request.Ids ?? [], ct);
-        foreach (var projectId in projectIds.Values.Distinct())
-        {
-            if (!await projectAccess.CanViewDesignProjectAsync(userId.Value, projectId, ct)) return NotFound();
-        }
+        if (!await projectAccess.CanAccessConstructionRecordsAsync(
+                userId.Value, ConstructionRecordType.ConstructionTask, request.Ids ?? [], ct))
+            return NotFound();
         try
         {
             var result = await svc.BulkDeleteAsync(request.Ids ?? new List<int>(), ct);
@@ -281,11 +299,6 @@ public class ConstructionTasksController(
         return int.TryParse(raw, out var id) ? id : null;
     }
 
-    private async Task<bool> CanAccessResourceAsync(int userId, int resourceId, CancellationToken ct)
-    {
-        var projectId = await projectAccess.ResolveDesignProjectIdAsync(
-            DesignProjectResourceType.ConstructionTask, resourceId, ct);
-        return projectId.HasValue &&
-            await projectAccess.CanViewDesignProjectAsync(userId, projectId.Value, ct);
-    }
+    private Task<bool> CanAccessResourceAsync(int userId, int resourceId, CancellationToken ct) =>
+        projectAccess.CanAccessConstructionRecordsAsync(userId, ConstructionRecordType.ConstructionTask, [resourceId], ct);
 }

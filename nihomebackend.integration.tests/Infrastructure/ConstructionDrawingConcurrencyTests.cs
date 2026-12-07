@@ -17,7 +17,7 @@ public sealed class ConstructionDrawingConcurrencyTests
         await using var database = await DrawingDatabase.CreateAsync();
         var barrier = new BeforeSave();
         await using var stale = database.Context(barrier);
-        var staleService = new ConstructionTaskService(stale, NullLogger<ConstructionTaskService>.Instance);
+        var staleService = new ConstructionTaskService(stale, NullLogger<ConstructionTaskService>.Instance, new ProjectAccessService(stale, new PermissionService(stale)));
         var initial = (await staleService.GetDrawingsAsync(database.TaskId))!;
         var request = new SetConstructionTaskDrawingsRequest
         {
@@ -30,7 +30,7 @@ public sealed class ConstructionDrawingConcurrencyTests
         {
             await barrier.Reached.Task.WaitAsync(TimeSpan.FromSeconds(30));
             await using var winning = database.Context();
-            var winner = await new ConstructionTaskService(winning, NullLogger<ConstructionTaskService>.Instance)
+            var winner = await new ConstructionTaskService(winning, NullLogger<ConstructionTaskService>.Instance, new ProjectAccessService(winning, new PermissionService(winning)))
                 .SetDrawingsAsync(database.TaskId, request, database.UserId);
             winnerVersion = winner!.Version;
         }
@@ -39,7 +39,7 @@ public sealed class ConstructionDrawingConcurrencyTests
         // A SQL unique-key violation must not escape as an unhandled 500.
         await Assert.ThrowsAsync<CrmConcurrencyException>(() => pending);
         await using var verify = database.Context();
-        var service = new ConstructionTaskService(verify, NullLogger<ConstructionTaskService>.Instance);
+        var service = new ConstructionTaskService(verify, NullLogger<ConstructionTaskService>.Instance, new ProjectAccessService(verify, new PermissionService(verify)));
         var current = (await service.GetDrawingsAsync(database.TaskId))!;
         current.Version.Should().Be(winnerVersion);
         current.Linked.Should().ContainSingle(x => x.IfcReleaseItemId == database.ItemId);
@@ -54,7 +54,7 @@ public sealed class ConstructionDrawingConcurrencyTests
         await using var database = await DrawingDatabase.CreateAsync();
         var barrier = new BeforeSave();
         await using var stale = database.Context(barrier);
-        var service = new ConstructionTaskService(stale, NullLogger<ConstructionTaskService>.Instance);
+        var service = new ConstructionTaskService(stale, NullLogger<ConstructionTaskService>.Instance, new ProjectAccessService(stale, new PermissionService(stale)));
         var initial = (await service.GetDrawingsAsync(database.TaskId))!;
         var pending = service.SetDrawingsAsync(database.TaskId, new SetConstructionTaskDrawingsRequest
         {
@@ -65,7 +65,7 @@ public sealed class ConstructionDrawingConcurrencyTests
         {
             await barrier.Reached.Task.WaitAsync(TimeSpan.FromSeconds(30));
             await using var deleting = database.Context();
-            (await new ConstructionTaskService(deleting, NullLogger<ConstructionTaskService>.Instance)
+            (await new ConstructionTaskService(deleting, NullLogger<ConstructionTaskService>.Instance, new ProjectAccessService(deleting, new PermissionService(deleting)))
                 .DeleteAsync(database.TaskId)).Should().BeTrue();
         }
         finally { barrier.Release.TrySetResult(); }

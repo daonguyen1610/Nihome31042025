@@ -361,11 +361,11 @@ public class SampleContractSeederTests : IDisposable
         Assert.All(_db.IfcReleases.Where(item => item.Note != null && item.Note.StartsWith("[SAMPLE_IFC]")),
             item => Assert.Contains(item.DesignProjectId, sampleProjectIds));
         Assert.All(_db.ConstructionTasks.Where(item => item.Description != null && item.Description.StartsWith("[SAMPLE_CONSTR]")),
-            item => Assert.Contains(item.DesignProjectId, sampleProjectIds));
+            item => Assert.Contains(item.DesignProjectId!.Value, sampleProjectIds));
         Assert.All(_db.SiteDiaries.Where(item => item.Note != null && item.Note.StartsWith("[SAMPLE_DIARY]")),
-            item => Assert.Contains(item.DesignProjectId, sampleProjectIds));
+            item => Assert.Contains(item.DesignProjectId!.Value, sampleProjectIds));
         Assert.All(_db.PunchItems.Where(item => item.Note != null && item.Note.StartsWith("[SAMPLE_PUNCH]")),
-            item => Assert.Contains(item.DesignProjectId, sampleProjectIds));
+            item => Assert.Contains(item.DesignProjectId!.Value, sampleProjectIds));
         Assert.All(_db.AcceptanceRecords.Where(item => item.Description != null && item.Description.StartsWith("[SAMPLE_ACCEPT]")),
             item => Assert.Contains(item.DesignProjectId, sampleProjectIds));
         Assert.All(_db.AsBuiltDocuments.Where(item => item.Note != null && item.Note.StartsWith("[SAMPLE_ASBUILT]")),
