@@ -27,11 +27,11 @@ public static class ConstructionProjectKey
     public const string DossierForbiddenMessage =
         "Bạn không xem được hồ sơ thiết kế này nên không gắn được. Chọn hồ sơ khác, bỏ trống, hoặc nhờ Chủ nhiệm thiết kế cấp quyền xem.";
 
-    /// <summary>The person given a construction record must be able to see its Project (team or view-all role).</summary>
+    /// <summary>The person given a construction record must be an active account that can see its Project (team or view-all role).</summary>
     public static async Task RequireAssigneeAsync(IProjectAccessService access, int? userId, int operationalProjectId,
         string field, CancellationToken ct)
     {
-        if (userId is { } id && !await access.CanAccessConstructionProjectsAsync(id, [operationalProjectId], ct))
+        if (userId is { } id && !(await access.GetConstructionAssigneeIdsAsync(operationalProjectId, ct)).Contains(id))
             throw new ConstructionProjectKeyException(AssigneeOutsideProjectCode, field,
                 "Người này không thuộc đội Dự án nên không xem được hồ sơ. Thêm vào đội ở trang Dự án, hoặc chọn người khác.");
     }

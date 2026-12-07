@@ -28,7 +28,7 @@ public class ConstructionTaskServiceTests : IDisposable
         _db = DbContextFactory.Create();
         // No view-all permission: people reach the Project only through its team.
         _sut = new ConstructionTaskService(_db, NullLogger<ConstructionTaskService>.Instance,
-            new ProjectAccessService(_db, Mock.Of<IPermissionService>()));
+            new ProjectAccessService(_db, new PermissionService(_db)));
 
         var user = new ApplicationUser
         {

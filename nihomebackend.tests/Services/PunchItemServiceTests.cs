@@ -27,7 +27,7 @@ public class PunchItemServiceTests : IDisposable
         _db = DbContextFactory.Create(_dbName);
         // No view-all permission: people reach the Project only through its team.
         _sut = new PunchItemService(_db, NullLogger<PunchItemService>.Instance,
-            new ProjectAccessService(_db, Mock.Of<IPermissionService>()));
+            new ProjectAccessService(_db, new PermissionService(_db)));
 
         var user = new ApplicationUser
         {
@@ -442,6 +442,41 @@ public class PunchItemServiceTests : IDisposable
             ResponsibleDesignUserId = _userId,
             DesignProjectId = second.Id,
         }, _userId));
+    }
+
+    [Fact]
+    public async Task Assignee_with_a_switched_off_account_is_refused()
+    {
+        var left = new ApplicationUser { PhoneNumber = "0900000148", FullName = "Left", PasswordHash = "x", IsActive = false };
+        _db.Users.Add(left);
+        await _db.SaveChangesAsync();
+        var dossier = _db.DesignProjects.Single(x => x.Id == _projectId);
+        _db.OperationalProjects.Single(x => x.Id == dossier.OperationalProjectId).ProjectManagerUserId = left.Id;
+        await _db.SaveChangesAsync();
+        var request = Req("Giao cho tài khoản đã khóa");
+        request.AssigneeUserId = left.Id;
+
+        var refused = await Assert.ThrowsAsync<ConstructionProjectKeyException>(() => _sut.CreateAsync(request, _userId));
+
+        Assert.Equal(ConstructionProjectKey.AssigneeOutsideProjectCode, refused.Code);
+    }
+
+    [Fact]
+    public async Task Verify_does_not_overwrite_a_sign_off_made_meanwhile()
+    {
+        var item = await _sut.CreateAsync(Req("Sơn bong tróc"), _userId);
+        await _sut.TransitionStatusAsync(item.Id, new TransitionPunchStatusRequest { Status = "InProgress" }, _userId);
+        await _sut.TransitionStatusAsync(item.Id, new TransitionPunchStatusRequest { Status = "Fixed" }, _userId);
+        _db.ChangeTracker.Clear();
+        await _db.PunchItems.SingleAsync(x => x.Id == item.Id); // this request read it before the other one saved
+        await using (var other = DbContextFactory.Create(_dbName))
+        {
+            other.PunchItems.Single(x => x.Id == item.Id).Status = PunchStatus.Verified;
+            await other.SaveChangesAsync();
+        }
+
+        await Assert.ThrowsAsync<DbUpdateConcurrencyException>(() => _sut.TransitionStatusAsync(item.Id,
+            new TransitionPunchStatusRequest { Status = "Verified", RootCause = nameof(PunchRootCause.Construction) }, _userId));
     }
 
     public void Dispose() => _db.Dispose();

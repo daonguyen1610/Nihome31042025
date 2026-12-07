@@ -1732,9 +1732,10 @@ dòng đó hoặc giữ migration.
   `400 PUNCH_SOURCE_DOSSIER_DESIGN_ONLY`. Sửa Punch không đổi nguyên nhân hay người chịu trách nhiệm
   thì không kiểm lại phân loại, nên Punch mất bộ hồ sơ nguồn vẫn sửa được. Ghi chú nguyên nhân chỉ
   được kiểm lại khi nguyên nhân khác `Design`. Xác nhận lại lỗi đã `Verified` trả `400`. Hai người
-  cùng sửa một Punch khi bộ hồ sơ nguồn vừa được gắn thì người sau nhận `409 PUNCH_CHANGED`.
-- Người xử lý Punch và người phụ trách nhiệm vụ phải thấy được Dự án (đội Dự án hoặc
-  `operations.projects.view.all`), nếu không trả `400 CONSTRUCTION_ASSIGNEE_OUTSIDE_PROJECT`
+  cùng sửa một Punch khi trạng thái hoặc bộ hồ sơ nguồn vừa đổi thì người sau nhận
+  `409 PUNCH_CHANGED`.
+- Người xử lý Punch và người phụ trách nhiệm vụ phải là tài khoản đang hoạt động và thấy được Dự án
+  (đội Dự án hoặc `operations.projects.view.all`), nếu không trả `400 CONSTRUCTION_ASSIGNEE_OUTSIDE_PROJECT`
   (`field: assigneeUserId` hoặc `ownerUserId`). `PUT` chỉ kiểm khi đổi người. Ô chọn người lấy id từ
   `GET /api/punch-items/assignable-users` và `GET /api/construction-tasks/assignable-users` (cần quyền
   `manage`, nhận `operationalProjectId` hoặc `designProjectId`).
