@@ -3292,7 +3292,7 @@ public static class SampleCrmDataSeeder
         var newMepTask = false;
         foreach (var task in tasks)
         {
-            if (!db.ConstructionTasks.Any(existing => existing.DesignProjectId == project.Id
+            if (!db.ConstructionTasks.Any(existing => existing.OperationalProjectId == project.OperationalProjectId
                 && existing.TaskCode == task.TaskCode))
             {
                 db.ConstructionTasks.Add(task);
@@ -3324,7 +3324,7 @@ public static class SampleCrmDataSeeder
         }
 
         var tasksByCode = db.ConstructionTasks
-            .Where(task => task.DesignProjectId == project.Id
+            .Where(task => task.OperationalProjectId == project.OperationalProjectId
                 && new[] { "T-001", "T-002", "T-003" }.Contains(task.TaskCode))
             .ToDictionary(task => task.TaskCode, task => task.Id);
         var dependencies = new[] { (Task: "T-002", Predecessor: "T-001"), (Task: "T-003", Predecessor: "T-002") };
@@ -3443,7 +3443,7 @@ public static class SampleCrmDataSeeder
 
         foreach (var diary in new[] { confirmed, submitted, draft })
         {
-            if (!db.SiteDiaries.Any(existing => existing.DesignProjectId == project.Id
+            if (!db.SiteDiaries.Any(existing => existing.OperationalProjectId == project.OperationalProjectId
                 && existing.DiaryDate == diary.DiaryDate))
             {
                 db.SiteDiaries.Add(diary);
@@ -3561,7 +3561,7 @@ public static class SampleCrmDataSeeder
         };
         foreach (var item in items)
         {
-            if (!db.PunchItems.Any(existing => existing.DesignProjectId == project.Id
+            if (!db.PunchItems.Any(existing => existing.OperationalProjectId == project.OperationalProjectId
                 && existing.PunchCode == item.PunchCode))
             {
                 db.PunchItems.Add(item);
@@ -3584,7 +3584,7 @@ public static class SampleCrmDataSeeder
         if (project is null) return;
 
         var task = db.ConstructionTasks
-            .Where(t => t.DesignProjectId == project.Id
+            .Where(t => t.OperationalProjectId == project.OperationalProjectId
                      && t.Description != null
                      && t.Description.StartsWith("[SAMPLE_CONSTR]"))
             .OrderBy(t => t.TaskCode)
@@ -3700,7 +3700,7 @@ public static class SampleCrmDataSeeder
 
         foreach (var record in new[] { draft, submitted, overdue, approved, rejected })
         {
-            if (!db.AcceptanceRecords.Any(existing => existing.DesignProjectId == project.Id
+            if (!db.AcceptanceRecords.Any(existing => existing.OperationalProjectId == project.OperationalProjectId
                 && existing.AcceptanceCode == record.AcceptanceCode))
             {
                 db.AcceptanceRecords.Add(record);
@@ -3928,7 +3928,7 @@ public static class SampleCrmDataSeeder
         };
         foreach (var document in docs)
         {
-            if (!db.AsBuiltDocuments.Any(existing => existing.DesignProjectId == project.Id
+            if (!db.AsBuiltDocuments.Any(existing => existing.OperationalProjectId == project.OperationalProjectId
                 && existing.DocumentCode == document.DocumentCode))
             {
                 db.AsBuiltDocuments.Add(document);

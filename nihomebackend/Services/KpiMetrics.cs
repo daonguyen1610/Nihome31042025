@@ -286,9 +286,7 @@ public static class KpiMetrics
     }
 
     private static Task<KpiSource> ProjectPunchDaysAsync(KpiMetricContext x) => PunchDaysAsync(x, x.Db.PunchItems
-        .Where(item => (item.DesignProject.OperationalProject != null
-            ? item.DesignProject.OperationalProject.ProjectManagerUserId
-            : item.DesignProject.ProjectManagerUserId) == x.UserId));
+        .Where(item => item.OperationalProject.ProjectManagerUserId == x.UserId));
 
     private static Task<KpiSource> AssignedPunchDaysAsync(KpiMetricContext x) =>
         PunchDaysAsync(x, x.Db.PunchItems.Where(item => item.AssigneeUserId == x.UserId));

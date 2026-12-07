@@ -23,6 +23,7 @@ namespace NihomeBackend.Controllers;
 [Authorize]
 public class PunchItemsController(
     IPunchItemService svc,
+    IProjectAccessService projectAccess,
     IAuditLogger audit) : ControllerBase
 {
     [HttpGet]
@@ -30,13 +31,18 @@ public class PunchItemsController(
     public async Task<ActionResult<PunchItemListResponse>> List(
         [FromQuery] PunchItemListParams parameters, CancellationToken ct)
     {
-        return Ok(await svc.ListAsync(parameters, ct));
+        var userId = GetUserId();
+        if (userId is null) return Unauthorized();
+        var accessibleIds = await projectAccess.GetAccessibleOperationalProjectIdsAsync(userId.Value, ct);
+        if (parameters.OperationalProjectId is { } projectId && !accessibleIds.Contains(projectId)) return NotFound();
+        return Ok(await svc.ListAsync(parameters, ct, accessibleIds));
     }
 
     [HttpGet("{id:int}")]
     [RequirePermission("construction.punch", "view")]
     public async Task<ActionResult<PunchItemResponse>> Get(int id, CancellationToken ct)
     {
+        if (!await CanAccessAsync([id], ct)) return NotFound();
         var found = await svc.GetAsync(id, ct);
         return found is null ? NotFound() : Ok(found);
     }
@@ -48,6 +54,11 @@ public class PunchItemsController(
     {
         var userId = GetUserId();
         if (userId is null) return Unauthorized();
+        var targetProjectId = await projectAccess.ResolveConstructionCreateProjectIdAsync(
+            request.OperationalProjectId, request.DesignProjectId, ct);
+        if (targetProjectId.HasValue &&
+            !await projectAccess.CanAccessConstructionProjectsAsync(userId.Value, [targetProjectId.Value], ct))
+            return NotFound();
         try
         {
             var response = await svc.CreateAsync(request, userId.Value, ct);
@@ -56,14 +67,18 @@ public class PunchItemsController(
                 Action = "punch-item.create",
                 ResourceType = EntityTypes.PunchItem,
                 ResourceId = response.Id.ToString(),
-                Message = $"Punch #{response.Id} ({response.PunchCode}) raised on project {response.DesignProjectId}.",
+                Message = $"Punch #{response.Id} ({response.PunchCode}) raised on project {response.OperationalProjectId}.",
                 NewValue = response,
             });
             return CreatedAtAction(nameof(Get), new { id = response.Id }, response);
         }
-        catch (DesignProjectWithoutProjectException exception)
+        catch (ConstructionProjectKeyException exception)
         {
-            return BadRequest(new { code = DesignProjectWithoutProjectException.ErrorCode, field = "designProjectId", message = exception.Message });
+            return BadRequest(new { code = exception.Code, field = exception.Field, message = exception.Message });
+        }
+        catch (ConstructionCodeConflictException exception)
+        {
+            return Conflict(new { code = ConstructionCodeConflictException.ErrorCode, message = exception.Message });
         }
         catch (PunchItemOperationException ex)
         {
@@ -78,6 +93,7 @@ public class PunchItemsController(
     {
         var userId = GetUserId();
         if (userId is null) return Unauthorized();
+        if (!await CanAccessAsync([id], ct)) return NotFound();
         try
         {
             var response = await svc.UpdateAsync(id, request, userId.Value, ct);
@@ -137,6 +153,7 @@ public class PunchItemsController(
     {
         var userId = GetUserId();
         if (userId is null) return Unauthorized();
+        if (!await CanAccessAsync([id], ct)) return NotFound();
         try
         {
             var response = await svc.TransitionStatusAsync(id, request, userId.Value, ct);
@@ -161,6 +178,7 @@ public class PunchItemsController(
     [RequirePermission("construction.punch", "manage")]
     public async Task<IActionResult> Delete(int id, CancellationToken ct)
     {
+        if (!await CanAccessAsync([id], ct)) return NotFound();
         try
         {
             var removed = await svc.DeleteAsync(id, ct);
@@ -185,6 +203,7 @@ public class PunchItemsController(
     public async Task<ActionResult<PunchItemBulkDeleteResponse>> BulkDelete(
         [FromBody] BulkDeletePunchItemsRequest request, CancellationToken ct)
     {
+        if (!await CanAccessAsync(request.Ids ?? [], ct)) return NotFound();
         try
         {
             var result = await svc.BulkDeleteAsync(request.Ids ?? new List<int>(), ct);
@@ -206,6 +225,10 @@ public class PunchItemsController(
     private BadRequestObjectResult OperationFailure(PunchItemOperationException exception) => exception.Code is null
         ? BadRequest(new { message = exception.Message })
         : BadRequest(new { code = exception.Code, field = exception.Field, message = exception.Message });
+
+    private async Task<bool> CanAccessAsync(IEnumerable<int> ids, CancellationToken ct) =>
+        GetUserId() is { } userId &&
+        await projectAccess.CanAccessConstructionRecordsAsync(userId, ConstructionRecordType.PunchItem, ids, ct);
 
     private int? GetUserId()
     {

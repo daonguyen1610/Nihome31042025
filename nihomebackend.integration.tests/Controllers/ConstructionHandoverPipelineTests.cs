@@ -320,6 +320,15 @@ public class ConstructionHandoverPipelineTests(NihomeWebApplicationFactory facto
             DesignLeadUserId = design.Id,
         };
         db.DesignProjects.Add(project);
+        // The site commander works on the Project team; only the team sees its diaries and punch items.
+        var commander = await db.Users.SingleAsync(user => user.PhoneNumber == TestDataSeeder.BusinessRolePhonesByCode["SITE_COMMANDER"]);
+        db.OperationalProjectMembers.Add(new OperationalProjectMember
+        {
+            OperationalProject = operational,
+            UserId = commander.Id,
+            Position = "Chỉ huy trưởng",
+            StartedAt = DateTime.UtcNow.AddDays(-1),
+        });
         await db.SaveChangesAsync();
         // The site diary opens once BB-04 (site handover) is attached; the foundation carries it.
         var handover = new ProjectDocument

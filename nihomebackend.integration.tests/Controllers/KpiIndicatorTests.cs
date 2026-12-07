@@ -280,6 +280,7 @@ public class KpiIndicatorTests : IntegrationTestBase, IDisposable
     private ConstructionTask Task(string name, DateOnly due, DateOnly? done, int? owner = null) => new()
     {
         DesignProjectId = design.Id,
+        OperationalProjectId = design.OperationalProjectId!.Value,
         TaskCode = name,
         Name = name,
         PlannedStart = new DateOnly(2026, 8, 1),
@@ -291,6 +292,7 @@ public class KpiIndicatorTests : IntegrationTestBase, IDisposable
     private static PunchItem Punch(string title, DesignProject project, int assignee, int days) => new()
     {
         DesignProject = project,
+        OperationalProject = project.OperationalProject!,
         PunchCode = title,
         Title = title,
         AssigneeUserId = assignee,

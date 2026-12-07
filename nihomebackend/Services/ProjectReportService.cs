@@ -112,7 +112,7 @@ public sealed class ProjectReportService(
             .Where(task => projectIds.Contains(task.OperationalProjectId))
             .ToListAsync(ct);
         var constructionTasks = await db.ConstructionTasks.AsNoTracking()
-            .Where(task => designProjectIds.Contains(task.DesignProjectId))
+            .Where(task => projectIds.Contains(task.OperationalProjectId))
             .ToListAsync(ct);
         var acceptanceRecords = await db.AcceptanceRecords.AsNoTracking()
             .Where(record => designProjectIds.Contains(record.DesignProjectId))
@@ -160,8 +160,7 @@ public sealed class ProjectReportService(
                     designPhases.Where(item => item.OperationalProjectId == project.Id).ToList(),
                     designTasks.Where(item => item.OperationalProjectId == project.Id).ToList()),
                 Construction = BuildConstruction(
-                    designProjectId,
-                    constructionTasks.Where(item => item.DesignProjectId == designProjectId)
+                    constructionTasks.Where(item => item.OperationalProjectId == project.Id)
                         .Where(item => InRange(item.PlannedEnd, query)).ToList(),
                     asOfDate),
                 Acceptance = BuildAcceptance(
@@ -249,20 +248,11 @@ public sealed class ProjectReportService(
         };
     }
 
+    // Q-16: construction tasks belong to the Project, so the section needs no design dossier.
     private static ProjectReportConstructionResponse BuildConstruction(
-        int? designProjectId,
         List<ConstructionTask> tasks,
         DateOnly asOfDate)
     {
-        if (!designProjectId.HasValue)
-        {
-            return new ProjectReportConstructionResponse
-            {
-                Availability = ProjectReportAvailability.Unavailable,
-                ReasonCode = ProjectReportUnavailableReasons.SourceNotConfigured,
-            };
-        }
-
         var overdue = tasks.Where(task =>
             task.PlannedEnd < asOfDate &&
             task.Status is not ConstructionTaskStatus.Completed and not ConstructionTaskStatus.Cancelled)
@@ -278,6 +268,7 @@ public sealed class ProjectReportService(
             OverdueItems = overdue.Select(task => new ProjectReportConstructionTaskResponse
             {
                 Id = task.Id,
+                OperationalProjectId = task.OperationalProjectId,
                 DesignProjectId = task.DesignProjectId,
                 TaskCode = task.TaskCode,
                 Name = task.Name,
@@ -286,7 +277,7 @@ public sealed class ProjectReportService(
                 DrillDown = new ProjectReportDrillDownResponse
                 {
                     Route = "/admin/construction/tasks",
-                    Query = $"designProjectId={task.DesignProjectId}&taskId={task.Id}",
+                    Query = $"operationalProjectId={task.OperationalProjectId}&taskId={task.Id}",
                 },
             }).ToList(),
         };

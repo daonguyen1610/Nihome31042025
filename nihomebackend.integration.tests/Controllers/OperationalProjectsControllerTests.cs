@@ -952,6 +952,64 @@ public class OperationalProjectsControllerTests : IntegrationTestBase
         File.Delete(fullPath);
     }
 
+    // Q-16 step 2: the Project owns its construction work, with or without a source dossier.
+    [Fact]
+    public async Task Delete_ProjectWithConstructionWork_ListsAndDeletesIt_AndRefusalsChangeNothing()
+    {
+        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "SUPER_ADMIN"));
+        var customerId = await CreateCustomerAsync();
+        var projectResponse = await Client.PostAsJsonAsync("/api/operational-projects", new
+        {
+            name = $"Construction work project {Guid.NewGuid():N}",
+            customerId,
+        });
+        projectResponse.EnsureSuccessStatusCode();
+        var project = await ReadJsonAsync(projectResponse);
+        var projectId = project.GetProperty("id").GetInt32();
+        await WithDbAsync(async db =>
+        {
+            var dossier = new DesignProject { ProjectCode = $"DP-{Guid.NewGuid():N}"[..20], Name = "Hồ sơ kết cấu", CustomerId = customerId, OperationalProjectId = projectId };
+            db.DesignProjects.Add(dossier);
+            await db.SaveChangesAsync();
+            db.ConstructionTasks.AddRange(
+                new ConstructionTask { OperationalProjectId = projectId, DesignProjectId = dossier.Id, TaskCode = "T-001", Name = "Đào móng", PlannedStart = new DateOnly(2026, 12, 1), PlannedEnd = new DateOnly(2026, 12, 3) },
+                new ConstructionTask { OperationalProjectId = projectId, TaskCode = "T-002", Name = "Chỉ theo Dự án", PlannedStart = new DateOnly(2026, 12, 4), PlannedEnd = new DateOnly(2026, 12, 6) });
+            db.SiteDiaries.Add(new SiteDiary { OperationalProjectId = projectId, DiaryDate = new DateOnly(2026, 12, 1), WeatherCode = "sunny", WorkPerformed = "Đào móng trục A" });
+            db.PunchItems.Add(new PunchItem { OperationalProjectId = projectId, PunchCode = "P-001", Title = "Thiếu lan can tạm" });
+            await db.SaveChangesAsync();
+        });
+        var impact = await ReadJsonAsync(await Client.GetAsync($"/api/operational-projects/{projectId}/deletion-impact"));
+        foreach (var (key, count) in new[] { ("design.constructionTasks", 2), ("design.siteDiaries", 1), ("design.punchItems", 1) })
+            impact.GetProperty("items").EnumerateArray().Should().Contain(item =>
+                item.GetProperty("key").GetString() == key &&
+                item.GetProperty("action").GetString() == "Delete" &&
+                item.GetProperty("count").GetInt32() == count, key);
+
+        // A PM outside the Project and a wrong confirmation both leave the work in place.
+        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "PM"));
+        ((int)(await ConfirmDeleteAsync(projectId, project, impact)).StatusCode).Should().BeOneOf(403, 404);
+        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "SUPER_ADMIN"));
+        using (var wrong = new HttpRequestMessage(HttpMethod.Delete, $"/api/operational-projects/{projectId}")
+        {
+            Content = JsonContent.Create(new
+            {
+                planToken = impact.GetProperty("planToken").GetString(),
+                confirmation = "WRONG-CODE",
+                rowVersion = project.GetProperty("rowVersion").GetString(),
+            }),
+        })
+        {
+            wrong.Headers.IfMatch.ParseAdd($"\"{project.GetProperty("rowVersion").GetString()}\"");
+            ((int)(await Client.SendAsync(wrong)).StatusCode).Should().BeInRange(400, 499);
+        }
+        (await WithDbAsync(db => db.ConstructionTasks.CountAsync(item => item.OperationalProjectId == projectId))).Should().Be(2);
+
+        (await ConfirmDeleteAsync(projectId, project, impact)).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        (await WithDbAsync(db => db.ConstructionTasks.AnyAsync(item => item.OperationalProjectId == projectId))).Should().BeFalse();
+        (await WithDbAsync(db => db.SiteDiaries.AnyAsync(item => item.OperationalProjectId == projectId))).Should().BeFalse();
+        (await WithDbAsync(db => db.PunchItems.AnyAsync(item => item.OperationalProjectId == projectId))).Should().BeFalse();
+    }
+
     [Fact]
     public async Task Delete_ProjectWithDepartmentWorkPackage_ReportsAndDeletesOwnedPackage()
     {

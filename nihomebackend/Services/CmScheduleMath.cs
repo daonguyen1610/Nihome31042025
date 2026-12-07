@@ -1,6 +1,6 @@
 namespace NihomeBackend.Services;
 
-public sealed record CmScheduleLine(int TaskId, int DesignProjectId, Guid NodeId, string Wbs, string Name,
+public sealed record CmScheduleLine(int TaskId, int? DesignProjectId, Guid NodeId, string Wbs, string Name,
     DateOnly CrmStart, DateOnly CrmEnd, DateOnly PlannedStart, DateOnly PlannedEnd,
     decimal Weight, bool IsLeaf, List<int> PredecessorIds, bool IsMilestone = false);
 public sealed class CmScheduleCalendar

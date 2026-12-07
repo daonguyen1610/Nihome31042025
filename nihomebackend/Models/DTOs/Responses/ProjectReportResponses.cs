@@ -86,7 +86,8 @@ public sealed class ProjectReportConstructionResponse
 public sealed class ProjectReportConstructionTaskResponse
 {
     public int Id { get; set; }
-    public int DesignProjectId { get; set; }
+    public int OperationalProjectId { get; set; }
+    public int? DesignProjectId { get; set; }
     public string TaskCode { get; set; } = string.Empty;
     public string Name { get; set; } = string.Empty;
     public string Status { get; set; } = string.Empty;

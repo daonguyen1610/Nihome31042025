@@ -281,5 +281,28 @@ public class PunchItemServiceTests : IDisposable
         Assert.Single(byLocation.Items);
     }
 
+    [Fact]
+    public async Task CreateAsync_on_the_project_alone_counts_codes_by_project_and_needs_a_dossier_for_design_causes()
+    {
+        var projectId = _db.DesignProjects.Single(x => x.Id == _projectId).OperationalProjectId!.Value;
+        await _sut.CreateAsync(Req("Từ hồ sơ"), _userId);
+        var projectOnly = Req("Chỉ theo Dự án");
+        projectOnly.DesignProjectId = null;
+        projectOnly.OperationalProjectId = projectId;
+        var designCause = Req("Lỗi thiết kế");
+        designCause.DesignProjectId = null;
+        designCause.OperationalProjectId = projectId;
+        designCause.RootCause = nameof(PunchRootCause.Design);
+        designCause.ResponsibleDesignUserId = _userId;
+
+        var created = await _sut.CreateAsync(projectOnly, _userId);
+        var refused = await Assert.ThrowsAsync<PunchItemOperationException>(() => _sut.CreateAsync(designCause, _userId));
+
+        Assert.Equal("P-002", created.PunchCode);
+        Assert.Null(created.DesignProjectId);
+        Assert.Equal(PunchItemService.DesignPunchRequiresDossierCode, refused.Code);
+        Assert.Equal(2, _db.PunchItems.Count());
+    }
+
     public void Dispose() => _db.Dispose();
 }

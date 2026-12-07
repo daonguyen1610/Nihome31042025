@@ -2355,7 +2355,7 @@ namespace nihomebackend.Migrations
                         .HasMaxLength(4000)
                         .HasColumnType("nvarchar(4000)");
 
-                    b.Property<int>("DesignProjectId")
+                    b.Property<int?>("DesignProjectId")
                         .HasColumnType("int");
 
                     b.Property<Guid>("DrawingLinksVersion")
@@ -2423,7 +2423,7 @@ namespace nihomebackend.Migrations
 
                     b.HasIndex("Status");
 
-                    b.HasIndex("DesignProjectId", "TaskCode")
+                    b.HasIndex("OperationalProjectId", "TaskCode")
                         .IsUnique();
 
                     b.ToTable("construction_tasks", (string)null);
@@ -10044,7 +10044,7 @@ namespace nihomebackend.Migrations
                         .HasMaxLength(4000)
                         .HasColumnType("nvarchar(4000)");
 
-                    b.Property<int>("DesignProjectId")
+                    b.Property<int?>("DesignProjectId")
                         .HasColumnType("int");
 
                     b.Property<string>("Location")
@@ -10133,7 +10133,7 @@ namespace nihomebackend.Migrations
 
                     b.HasIndex("VerifiedByUserId");
 
-                    b.HasIndex("DesignProjectId", "PunchCode")
+                    b.HasIndex("OperationalProjectId", "PunchCode")
                         .IsUnique();
 
                     b.HasIndex("RootCause", "ResponsibleDesignUserId", "VerifiedAt");
@@ -12120,7 +12120,7 @@ namespace nihomebackend.Migrations
                     b.Property<int?>("CreatedByUserId")
                         .HasColumnType("int");
 
-                    b.Property<int>("DesignProjectId")
+                    b.Property<int?>("DesignProjectId")
                         .HasColumnType("int");
 
                     b.Property<DateOnly>("DiaryDate")
@@ -12200,7 +12200,7 @@ namespace nihomebackend.Migrations
 
                     b.HasIndex("SubmittedByUserId");
 
-                    b.HasIndex("DesignProjectId", "DiaryDate")
+                    b.HasIndex("OperationalProjectId", "DiaryDate")
                         .IsUnique();
 
                     b.ToTable("site_diaries", (string)null);
@@ -15280,8 +15280,7 @@ namespace nihomebackend.Migrations
                     b.HasOne("NihomeBackend.Models.DesignProject", "DesignProject")
                         .WithMany()
                         .HasForeignKey("DesignProjectId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("NihomeBackend.Models.OperationalProject", "OperationalProject")
                         .WithMany()
@@ -17574,8 +17573,7 @@ namespace nihomebackend.Migrations
                     b.HasOne("NihomeBackend.Models.DesignProject", "DesignProject")
                         .WithMany()
                         .HasForeignKey("DesignProjectId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("NihomeBackend.Models.OperationalProject", "OperationalProject")
                         .WithMany()
@@ -18253,8 +18251,7 @@ namespace nihomebackend.Migrations
                     b.HasOne("NihomeBackend.Models.DesignProject", "DesignProject")
                         .WithMany()
                         .HasForeignKey("DesignProjectId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("NihomeBackend.Models.OperationalProject", "OperationalProject")
                         .WithMany()

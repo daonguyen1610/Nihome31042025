@@ -153,13 +153,13 @@ public class AcceptanceRecordService(
         {
             var task = await db.ConstructionTasks
                 .Where(t => t.Id == request.ConstructionTaskId.Value)
-                .Select(t => new { t.DesignProjectId, t.OwnerUserId })
+                .Select(t => new { t.OperationalProjectId, t.OwnerUserId })
                 .FirstOrDefaultAsync(ct);
             if (task is null)
             {
                 throw new AcceptanceRecordOperationException($"Hạng mục #{request.ConstructionTaskId} không tồn tại.");
             }
-            if (task.DesignProjectId != request.DesignProjectId)
+            if (task.OperationalProjectId != project.OperationalProjectId)
             {
                 throw new AcceptanceRecordOperationException("Hạng mục không thuộc dự án đã chọn.");
             }
@@ -233,13 +233,13 @@ public class AcceptanceRecordService(
         {
             var taskProject = await db.ConstructionTasks
                 .Where(t => t.Id == request.ConstructionTaskId.Value)
-                .Select(t => (int?)t.DesignProjectId)
+                .Select(t => (int?)t.OperationalProjectId)
                 .FirstOrDefaultAsync(ct);
             if (taskProject is null)
             {
                 throw new AcceptanceRecordOperationException($"Hạng mục #{request.ConstructionTaskId} không tồn tại.");
             }
-            if (taskProject.Value != entity.DesignProjectId)
+            if (taskProject.Value != entity.OperationalProjectId)
             {
                 throw new AcceptanceRecordOperationException("Hạng mục không thuộc dự án của biên bản.");
             }

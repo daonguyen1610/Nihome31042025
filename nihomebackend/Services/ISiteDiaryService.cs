@@ -9,7 +9,8 @@ namespace NihomeBackend.Services;
 /// </summary>
 public interface ISiteDiaryService
 {
-    Task<SiteDiaryListResponse> ListAsync(SiteDiaryListParams parameters, CancellationToken ct = default);
+    Task<SiteDiaryListResponse> ListAsync(SiteDiaryListParams parameters, CancellationToken ct = default,
+        IReadOnlySet<int>? accessibleProjectIds = null);
     Task<SiteDiaryResponse?> GetAsync(int id, CancellationToken ct = default);
     Task<SiteDiaryResponse> CreateAsync(CreateSiteDiaryRequest request, int callerUserId, CancellationToken ct = default);
     Task<SiteDiaryResponse?> UpdateAsync(int id, UpdateSiteDiaryRequest request, int callerUserId, CancellationToken ct = default);

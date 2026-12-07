@@ -39,4 +39,92 @@ public sealed class AggregateDeletionServiceTests : IDisposable
         Assert.False(await db.ConstructionPreparations.AnyAsync(
             item => item.OperationalProjectId == project.Id));
     }
+
+    // Q-16 step 2: construction work belongs to the Project; a dossier is only its source.
+    [Fact]
+    public async Task DeleteDesignProjectsAsync_UnlinksConstructionWork_AndKeepsItsDependencies()
+    {
+        var (project, dossier) = await SeedProjectWithDossierAsync();
+        var (first, second) = await SeedConstructionWorkAsync(project.Id, dossier.Id);
+
+        await AggregateDeletionService.DeleteDesignProjectsAsync(
+            db, [dossier.Id], projectDocuments.Object, null, CancellationToken.None);
+        await db.SaveChangesAsync();
+
+        Assert.False(await db.DesignProjects.AnyAsync(item => item.Id == dossier.Id));
+        Assert.Equal(2, await db.ConstructionTasks.CountAsync(item => item.OperationalProjectId == project.Id && item.DesignProjectId == null));
+        Assert.True(await db.ConstructionTaskDependencies.AnyAsync(item => item.TaskId == second && item.PredecessorTaskId == first));
+        Assert.Null((await db.SiteDiaries.SingleAsync()).DesignProjectId);
+        Assert.Null((await db.PunchItems.SingleAsync()).DesignProjectId);
+    }
+
+    [Fact]
+    public async Task DeleteOperationalProjectAsync_DeletesItsConstructionWork_WithOrWithoutADossier()
+    {
+        var (project, dossier) = await SeedProjectWithDossierAsync();
+        await SeedConstructionWorkAsync(project.Id, dossier.Id);
+        db.ConstructionTasks.Add(new ConstructionTask
+        {
+            OperationalProjectId = project.Id,
+            TaskCode = "T-003",
+            Name = "Chỉ theo Dự án",
+            PlannedStart = new DateOnly(2026, 12, 1),
+            PlannedEnd = new DateOnly(2026, 12, 2),
+        });
+        await db.SaveChangesAsync();
+
+        await AggregateDeletionService.DeleteOperationalProjectAsync(
+            db, project, projectDocuments.Object, null, CancellationToken.None);
+        await db.SaveChangesAsync();
+
+        Assert.False(await db.ConstructionTasks.AnyAsync());
+        Assert.False(await db.ConstructionTaskDependencies.AnyAsync());
+        Assert.False(await db.SiteDiaries.AnyAsync());
+        Assert.False(await db.PunchItems.AnyAsync());
+    }
+
+    private async Task<(OperationalProject Project, DesignProject Dossier)> SeedProjectWithDossierAsync()
+    {
+        var project = new OperationalProject { Code = "OP-Q16", Name = "Nhà xưởng Q-16", CustomerId = 1 };
+        var dossier = new DesignProject { ProjectCode = "DP-Q16", Name = "Hồ sơ kết cấu", CustomerId = 1, OperationalProject = project };
+        db.DesignProjects.Add(dossier);
+        await db.SaveChangesAsync();
+        return (project, dossier);
+    }
+
+    private async Task<(int First, int Second)> SeedConstructionWorkAsync(int projectId, int dossierId)
+    {
+        var first = new ConstructionTask
+        {
+            OperationalProjectId = projectId,
+            DesignProjectId = dossierId,
+            TaskCode = "T-001",
+            Name = "Đào móng",
+            PlannedStart = new DateOnly(2026, 12, 1),
+            PlannedEnd = new DateOnly(2026, 12, 3),
+        };
+        var second = new ConstructionTask
+        {
+            OperationalProjectId = projectId,
+            DesignProjectId = dossierId,
+            TaskCode = "T-002",
+            Name = "Đổ bê tông móng",
+            PlannedStart = new DateOnly(2026, 12, 4),
+            PlannedEnd = new DateOnly(2026, 12, 6),
+        };
+        db.ConstructionTasks.AddRange(first, second);
+        db.SiteDiaries.Add(new SiteDiary
+        {
+            OperationalProjectId = projectId,
+            DesignProjectId = dossierId,
+            DiaryDate = new DateOnly(2026, 12, 1),
+            WeatherCode = "sunny",
+            WorkPerformed = "Đào móng trục A",
+        });
+        db.PunchItems.Add(new PunchItem { OperationalProjectId = projectId, DesignProjectId = dossierId, PunchCode = "P-001", Title = "Thiếu lan can tạm" });
+        await db.SaveChangesAsync();
+        db.ConstructionTaskDependencies.Add(new ConstructionTaskDependency { TaskId = second.Id, PredecessorTaskId = first.Id });
+        await db.SaveChangesAsync();
+        return (first.Id, second.Id);
+    }
 }

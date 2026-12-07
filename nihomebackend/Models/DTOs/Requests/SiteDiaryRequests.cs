@@ -7,6 +7,7 @@ namespace NihomeBackend.Models.DTOs.Requests;
 /// </summary>
 public class SiteDiaryListParams
 {
+    public int? OperationalProjectId { get; set; }
     public int? DesignProjectId { get; set; }
     public string? WeatherCode { get; set; }
     /// <summary>Comma-separated status names (Draft,Submitted,Confirmed).</summary>
@@ -21,7 +22,10 @@ public class SiteDiaryListParams
 
 public class CreateSiteDiaryRequest
 {
-    public int DesignProjectId { get; set; }
+    /// <summary>The Project the record belongs to; taken from the source dossier when left out.</summary>
+    public int? OperationalProjectId { get; set; }
+    /// <summary>Optional source design dossier; it must belong to the same Project.</summary>
+    public int? DesignProjectId { get; set; }
     public DateOnly DiaryDate { get; set; }
     public string WeatherCode { get; set; } = string.Empty;
     public string? WeatherNote { get; set; }

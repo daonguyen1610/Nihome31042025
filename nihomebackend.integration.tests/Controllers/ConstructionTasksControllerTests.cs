@@ -240,7 +240,7 @@ public class ConstructionTasksControllerTests : IntegrationTestBase
     {
         var (task, oldItem, newItem) = await ExpiredDrawingOnATaskAsync();
         var current = (await Client.GetFromJsonAsync<ConstructionTaskDrawingsResponse>($"/api/construction-tasks/{task}/drawings"))!;
-        var project = await WithDbAsync(db => db.ConstructionTasks.Where(x => x.Id == task).Select(x => x.DesignProjectId).SingleAsync());
+        var project = await WithDbAsync(db => db.ConstructionTasks.Where(x => x.Id == task).Select(x => x.DesignProjectId!.Value).SingleAsync());
         var other = await CreateTaskAsync(project, "2026-06-01", "2026-06-10");
         var otherVersion = (await Client.GetFromJsonAsync<ConstructionTaskDrawingsResponse>($"/api/construction-tasks/{other}/drawings"))!.Version;
 

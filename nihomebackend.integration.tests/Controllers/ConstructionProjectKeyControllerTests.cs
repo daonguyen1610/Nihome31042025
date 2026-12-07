@@ -37,6 +37,14 @@ public class ConstructionProjectKeyControllerTests : IntegrationTestBase
         {
             var project = new OperationalProject { Code = $"PJ-Q16-{Guid.NewGuid():N}"[..16], Name = "Dự án Q-16", CustomerId = customerId };
             db.OperationalProjects.Add(project);
+            // The site commander raises punch items as a member of the Project team.
+            db.OperationalProjectMembers.Add(new OperationalProjectMember
+            {
+                OperationalProject = project,
+                UserId = commanderId,
+                Position = "Chỉ huy trưởng",
+                StartedAt = DateTime.UtcNow.AddDays(-1),
+            });
             await db.SaveChangesAsync();
             (await db.DesignProjects.SingleAsync(item => item.Id == dossierId)).OperationalProjectId = project.Id;
             await db.SaveChangesAsync();
@@ -118,6 +126,167 @@ public class ConstructionProjectKeyControllerTests : IntegrationTestBase
         (await Client.PutAsJsonAsync($"/api/design-projects/{dossierId}", Body(other))).StatusCode.Should().Be(HttpStatusCode.BadRequest);
         (await ProjectOfDossier()).Should().Be(visible);
     }
+
+    [Fact]
+    public async Task Create_ByProject_TakesAnOptionalSourceDossierOfTheSameProjectOnly()
+    {
+        var pmId = await UserIdOfAsync("PM");
+        var commanderId = await UserIdOfAsync("SITE_COMMANDER");
+        var projectId = await CreateProjectAsync(pmId, commanderId);
+        var (firstDossier, customerId) = await CreateDossierAsync(pmId, null, operationalProjectId: projectId);
+        var (secondDossier, _) = await CreateDossierAsync(pmId, null, customerId, projectId);
+        var otherProject = await CreateProjectAsync(pmId, commanderId);
+        var (otherDossier, _) = await CreateDossierAsync(pmId, null, customerId, otherProject);
+
+        // The PM plans work on the Project alone; the route by dossier still works.
+        await LoginAsync("PM");
+        var projectOnly = await Client.PostAsJsonAsync("/api/construction-tasks", new
+        {
+            operationalProjectId = projectId,
+            name = "Đổ bê tông sàn tầng 2",
+            plannedStart = "2026-12-01",
+            plannedEnd = "2026-12-10",
+        });
+        projectOnly.StatusCode.Should().Be(HttpStatusCode.Created);
+        var task = await ReadJsonAsync(projectOnly);
+        task.GetProperty("designProjectId").ValueKind.Should().Be(System.Text.Json.JsonValueKind.Null);
+        task.GetProperty("operationalProjectId").GetInt32().Should().Be(projectId);
+        (await Client.PostAsJsonAsync("/api/construction-tasks", new
+        {
+            designProjectId = firstDossier,
+            name = "Lắp cốt thép sàn tầng 2",
+            plannedStart = "2026-12-01",
+            plannedEnd = "2026-12-05",
+        })).StatusCode.Should().Be(HttpStatusCode.Created);
+
+        // The site commander cannot pin a punch item on a dossier of another Project.
+        await LoginAsync("SITE_COMMANDER");
+        var wrongDossier = await Client.PostAsJsonAsync("/api/punch-items", new
+        {
+            operationalProjectId = projectId,
+            designProjectId = otherDossier,
+            title = "Gạch ốp bị nứt",
+            severity = "High",
+        });
+        wrongDossier.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await ReadJsonAsync(wrongDossier)).GetProperty("code").GetString().Should().Be("DESIGN_PROJECT_OTHER_PROJECT");
+        (await WithDbAsync(db => db.PunchItems.CountAsync(item => item.OperationalProjectId == projectId))).Should().Be(0);
+
+        // One diary a day per Project, whichever dossier it starts from.
+        (await Client.PostAsJsonAsync("/api/site-diaries", Diary(firstDossier))).StatusCode.Should().Be(HttpStatusCode.Created);
+        (await Client.PostAsJsonAsync("/api/site-diaries", Diary(secondDossier))).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await WithDbAsync(db => db.SiteDiaries.CountAsync(item => item.OperationalProjectId == projectId))).Should().Be(1);
+
+        // A punch item on the Project alone runs to the PM's verification.
+        var punch = await Client.PostAsJsonAsync("/api/punch-items", new { operationalProjectId = projectId, title = "Sơn tường bị bong", severity = "Medium" });
+        punch.StatusCode.Should().Be(HttpStatusCode.Created);
+        var punchId = (await ReadJsonAsync(punch)).GetProperty("id").GetInt32();
+        foreach (var status in new[] { "InProgress", "Fixed" })
+            (await Client.PostAsJsonAsync($"/api/punch-items/{punchId}/status", new { status })).StatusCode.Should().Be(HttpStatusCode.OK);
+        await LoginAsync("PM");
+        (await Client.PostAsJsonAsync($"/api/punch-items/{punchId}/verify", new { rootCause = "Construction" })).StatusCode.Should().Be(HttpStatusCode.OK);
+        (await WithDbAsync(db => db.PunchItems.Where(item => item.Id == punchId).Select(item => item.VerifiedByUserId).SingleAsync()))
+            .Should().Be(pmId);
+    }
+
+    [Fact]
+    public async Task ProjectOutsider_SeesNoConstructionRecords_AndChangesNothing()
+    {
+        // The Project is run by another manager; the seeded PM is not on its team.
+        var otherManagerId = await UserIdOfAsync("SITE_QAQC");
+        var commanderId = await UserIdOfAsync("SITE_COMMANDER");
+        var projectId = await CreateProjectAsync(otherManagerId, commanderId);
+        var (taskId, diaryId, punchId) = await WithDbAsync(async db =>
+        {
+            var task = new ConstructionTask
+            {
+                OperationalProjectId = projectId,
+                TaskCode = "T-001",
+                Name = "Đào móng",
+                PlannedStart = new DateOnly(2026, 12, 1),
+                PlannedEnd = new DateOnly(2026, 12, 3),
+            };
+            var diary = new SiteDiary
+            {
+                OperationalProjectId = projectId,
+                DiaryDate = new DateOnly(2026, 12, 1),
+                WeatherCode = "sunny",
+                WorkPerformed = "Đào móng trục A",
+                CreatedByUserId = commanderId,
+            };
+            var punch = new PunchItem { OperationalProjectId = projectId, PunchCode = "P-001", Title = "Thiếu lan can tạm" };
+            db.AddRange(task, diary, punch);
+            await db.SaveChangesAsync();
+            return (task.Id, diary.Id, punch.Id);
+        });
+
+        await LoginAsync("PM");
+        foreach (var (route, id) in new[] { ("construction-tasks", taskId), ("site-diaries", diaryId), ("punch-items", punchId) })
+        {
+            (await Client.GetAsync($"/api/{route}?operationalProjectId={projectId}")).StatusCode.Should().Be(HttpStatusCode.NotFound, route);
+            (await Client.GetStringAsync($"/api/{route}?pageSize=200")).Should().NotContain($"\"id\":{id},", route);
+            (await Client.GetAsync($"/api/{route}/{id}")).StatusCode.Should().Be(HttpStatusCode.NotFound, route);
+            (await Client.DeleteAsync($"/api/{route}/{id}")).StatusCode.Should().Be(HttpStatusCode.NotFound, route);
+        }
+        (await Client.PostAsJsonAsync($"/api/punch-items/{punchId}/status", new { status = "Cancelled" })).StatusCode
+            .Should().Be(HttpStatusCode.NotFound);
+
+        (await WithDbAsync(db => db.ConstructionTasks.CountAsync(item => item.Id == taskId))).Should().Be(1);
+        (await WithDbAsync(db => db.SiteDiaries.CountAsync(item => item.Id == diaryId))).Should().Be(1);
+        (await WithDbAsync(db => db.PunchItems.Where(item => item.Id == punchId).Select(item => item.Status).SingleAsync()))
+            .Should().Be(PunchStatus.Open);
+    }
+
+    private static object Diary(int dossierId) => new
+    {
+        designProjectId = dossierId,
+        diaryDate = "2026-12-02",
+        weatherCode = "sunny",
+        workPerformed = "Lắp cốt thép sàn tầng 2",
+        headcountLabor = 6,
+        headcountEngineers = 1,
+        headcountSupervisors = 1,
+    };
+
+    /// <summary>A Project with its site commander on the team and BB-04 attached, so diaries can start.</summary>
+    private Task<int> CreateProjectAsync(int projectManagerId, int commanderId) =>
+        WithDbAsync(async db =>
+        {
+            var customer = await db.Customers.OrderBy(item => item.Id).FirstAsync();
+            var project = new OperationalProject
+            {
+                Code = $"PJ-Q16-{Guid.NewGuid():N}"[..16],
+                Name = "Nhà xưởng Q-16",
+                CustomerId = customer.Id,
+                ProjectManagerUserId = projectManagerId,
+            };
+            db.OperationalProjects.Add(project);
+            db.OperationalProjectMembers.Add(new OperationalProjectMember
+            {
+                OperationalProject = project,
+                UserId = commanderId,
+                Position = "Chỉ huy trưởng",
+                StartedAt = DateTime.UtcNow.AddDays(-1),
+            });
+            var handover = new ProjectDocument
+            {
+                OperationalProject = project,
+                Category = ProjectDocumentCategory.Handover,
+                LocalPath = $"/files/project-documents/bb04-{Guid.NewGuid():N}.pdf",
+                OriginalFileName = "bb04.pdf",
+                Sha256 = new string('d', 64),
+            };
+            db.ProjectDocuments.Add(handover);
+            await db.SaveChangesAsync();
+            db.ConstructionPreparations.Add(new ConstructionPreparation
+            {
+                OperationalProjectId = project.Id,
+                Version = 1,
+                SiteHandoverDocumentId = handover.Id,
+            });
+            await db.SaveChangesAsync();
+            return project.Id;
+        });
 
     private async Task AssertRefusedAsync(string url, object body)
     {

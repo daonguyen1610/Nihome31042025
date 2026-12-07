@@ -735,6 +735,16 @@ public class OperationalProjectService(
                 "Tiến độ thiết kế của Dự án chưa hoàn tất.");
         }
 
+        // Q-16: construction tasks belong to the Project, with or without a source dossier.
+        if (await db.ConstructionTasks.AsNoTracking().AnyAsync(item =>
+            item.OperationalProjectId == projectId &&
+            item.Status != ConstructionTaskStatus.Completed &&
+            item.Status != ConstructionTaskStatus.Cancelled, ct))
+        {
+            throw new OperationalProjectOperationException(
+                "Dự án còn công việc thi công chưa hoàn tất.");
+        }
+
         var designProjects = await db.DesignProjects.AsNoTracking()
             .Where(item => item.OperationalProjectId == projectId)
             .Select(item => new { item.Id, item.Status })
@@ -746,14 +756,6 @@ public class OperationalProjectService(
                 "Dự án thiết kế chưa ở trạng thái hoàn tất.");
         }
         var designIds = designProjects.Select(item => item.Id).ToList();
-        if (await db.ConstructionTasks.AsNoTracking().AnyAsync(item =>
-            designIds.Contains(item.DesignProjectId) &&
-            item.Status != ConstructionTaskStatus.Completed &&
-            item.Status != ConstructionTaskStatus.Cancelled, ct))
-        {
-            throw new OperationalProjectOperationException(
-                "Dự án còn công việc thi công chưa hoàn tất.");
-        }
         if (await db.HandoverRecords.AsNoTracking().AnyAsync(item =>
             designIds.Contains(item.DesignProjectId) &&
             item.Status != HandoverStatus.HandedOver &&

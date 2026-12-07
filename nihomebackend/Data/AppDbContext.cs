@@ -3604,8 +3604,9 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
 
             b.HasOne(t => t.DesignProject)
                 .WithMany()
+                // Source dossier only (Q-16): deleting a dossier unlinks through AggregateDeletionService.
                 .HasForeignKey(t => t.DesignProjectId)
-                .OnDelete(DeleteBehavior.Cascade);
+                .OnDelete(DeleteBehavior.Restrict);
             b.HasOne(t => t.Owner)
                 .WithMany()
                 .HasForeignKey(t => t.OwnerUserId)
@@ -3618,7 +3619,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             b.HasIndex(x => x.OperationalProjectId);
             b.HasIndex(t => t.DesignProjectId);
             b.HasIndex(t => t.ProjectScheduleNodeId);
-            b.HasIndex(t => new { t.DesignProjectId, t.TaskCode }).IsUnique();
+            b.HasIndex(t => new { t.OperationalProjectId, t.TaskCode }).IsUnique();
             b.HasIndex(t => t.Status);
         });
 
@@ -3670,7 +3671,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             b.HasOne(d => d.DesignProject)
                 .WithMany()
                 .HasForeignKey(d => d.DesignProjectId)
-                .OnDelete(DeleteBehavior.Cascade);
+                .OnDelete(DeleteBehavior.Restrict);
             b.HasOne(d => d.SubmittedBy)
                 .WithMany()
                 .HasForeignKey(d => d.SubmittedByUserId)
@@ -3684,7 +3685,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
                 .OnDelete(DeleteBehavior.Restrict);
             b.HasIndex(x => x.OperationalProjectId);
             b.HasIndex(d => d.DesignProjectId);
-            b.HasIndex(d => new { d.DesignProjectId, d.DiaryDate }).IsUnique();
+            b.HasIndex(d => new { d.OperationalProjectId, d.DiaryDate }).IsUnique();
             b.HasIndex(d => d.Status);
         });
 
@@ -3706,7 +3707,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             b.HasOne(p => p.DesignProject)
                 .WithMany()
                 .HasForeignKey(p => p.DesignProjectId)
-                .OnDelete(DeleteBehavior.Cascade);
+                .OnDelete(DeleteBehavior.Restrict);
             b.HasOne(p => p.Assignee)
                 .WithMany()
                 .HasForeignKey(p => p.AssigneeUserId)
@@ -3728,7 +3729,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
                 .OnDelete(DeleteBehavior.Restrict);
             b.HasIndex(x => x.OperationalProjectId);
             b.HasIndex(p => p.DesignProjectId);
-            b.HasIndex(p => new { p.DesignProjectId, p.PunchCode }).IsUnique();
+            b.HasIndex(p => new { p.OperationalProjectId, p.PunchCode }).IsUnique();
             b.HasIndex(p => p.Status);
             b.HasIndex(p => p.Severity);
             b.HasIndex(p => new { p.RootCause, p.ResponsibleDesignUserId, p.VerifiedAt });
