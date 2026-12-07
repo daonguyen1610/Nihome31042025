@@ -484,6 +484,14 @@
     "ja": "作業一覧が変更・重複しているか、1基準2,000作業の技術上限を超えています。再読込してください。"
   },
   {
+    "key": "cmSchedule.error.wbsDuplicate",
+    "category": "construction",
+    "vi": "Hai công việc trong Dự án đang dùng cùng một mã WBS. Mở Nhiệm vụ thi công, sửa để mỗi công việc có mã WBS riêng, rồi lập lại kế hoạch.",
+    "en": "Two tasks in this Project use the same WBS code. Open Construction tasks, give each task its own WBS code, then create the plan again.",
+    "zh": "本项目有两项工作使用了相同的WBS编码。请打开施工任务，为每项工作设置不同的WBS编码，然后重新编制计划。",
+    "ja": "このプロジェクトの2つの作業が同じWBSコードを使っています。施工タスクを開き、作業ごとに別のWBSコードを設定してから、計画を作り直してください。"
+  },
+  {
     "key": "cmSchedule.error.baselineRequired",
     "category": "construction",
     "vi": "Chưa có baseline CM đã phát hành trong dự án này. Hoàn tất PM duyệt trước khi ghi nhận thực tế.",

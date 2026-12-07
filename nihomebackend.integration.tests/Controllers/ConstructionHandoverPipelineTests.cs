@@ -119,9 +119,12 @@ public class ConstructionHandoverPipelineTests(NihomeWebApplicationFactory facto
         await AuthenticateAsync("PM");
         await AssertReadinessAsync(handoverPath, accepted: 1, openPunch: 0, approvedCategories: 0, ready: false);
 
+        // Q-16: a punch item raised on the Project with no source dossier still holds the dossier's handover.
+        var operationalProjectId = await WithDbAsync(db => db.DesignProjects
+            .Where(item => item.Id == projectId).Select(item => item.OperationalProjectId!.Value).SingleAsync());
         var punch = await PostAsync("/api/punch-items", new
         {
-            designProjectId = projectId,
+            operationalProjectId,
             title = "Replace leaking flange seal",
             severity = "High",
             assigneeUserId = pmId,

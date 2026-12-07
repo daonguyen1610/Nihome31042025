@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Moq;
 using NihomeBackend.Data;
 using NihomeBackend.Models;
+using NihomeBackend.Models.DTOs.Responses;
 using NihomeBackend.Services;
 using nihomebackend.tests.Helpers;
 
@@ -56,6 +57,18 @@ public sealed class AggregateDeletionServiceTests : IDisposable
         Assert.True(await db.ConstructionTaskDependencies.AnyAsync(item => item.TaskId == second && item.PredecessorTaskId == first));
         Assert.Null((await db.SiteDiaries.SingleAsync()).DesignProjectId);
         Assert.Null((await db.PunchItems.SingleAsync()).DesignProjectId);
+    }
+
+    [Fact]
+    public async Task DesignProjectDeletionImpact_ListsTheDossiersConstructionWorkAsUnlink()
+    {
+        var (project, dossier) = await SeedProjectWithDossierAsync();
+        await SeedConstructionWorkAsync(project.Id, dossier.Id);
+
+        var impact = await DeletionImpactPlanner.ForDesignProjectAsync(db, dossier.Id, CancellationToken.None);
+
+        foreach (var (key, count) in new[] { ("design.constructionTasks", 2), ("design.siteDiaries", 1), ("design.punchItems", 1) })
+            Assert.Contains(impact!.Items, item => item.Key == key && item.Action == DeletionImpactActions.Unlink && item.Count == count);
     }
 
     [Fact]

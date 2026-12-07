@@ -1722,12 +1722,15 @@ dòng đó hoặc giữ migration.
   `400 CONSTRUCTION_PROJECT_REQUIRED`; bộ hồ sơ thuộc Dự án khác trả
   `400 DESIGN_PROJECT_OTHER_PROJECT` (`field: designProjectId`). `PUT` không đổi Dự án và bộ hồ sơ
   nguồn. Mã nhiệm vụ, mã Punch và ngày nhật ký duy nhất theo Dự án; hai người lấy cùng mã tiếp
-  theo thì người sau nhận `409 CONSTRUCTION_CODE_CONFLICT` và gửi lại. Hai người lưu nhật ký
-  cùng ngày thì người sau nhận `400` như khi ngày đã có nhật ký.
+  theo thì người sau nhận `409 CONSTRUCTION_CODE_CONFLICT` và gửi lại. Ngày đã có nhật ký của Dự
+  án trả `400 SITE_DIARY_DATE_TAKEN`, kể cả khi hai người lưu cùng ngày cùng lúc. Tiến độ CM
+  tìm công việc cha theo WBS trên cả Dự án, nên hai nhiệm vụ trùng WBS trả `CM_SCHEDULE_wbsDuplicate`.
 - Punch nguyên nhân `Design` không có bộ hồ sơ nguồn trả `400 DESIGN_PUNCH_REQUIRES_DOSSIER` khi
   tạo, sửa hoặc xác nhận. `POST /api/punch-items/{id}/verify` nhận `designProjectId` để gắn bộ hồ sơ
   nguồn một lần khi Punch chưa có (cùng Dự án, không thì `400 DESIGN_PROJECT_OTHER_PROJECT`); đổi bộ đã
-  có trả `400 PUNCH_SOURCE_DOSSIER_FIXED`.
+  có trả `400 PUNCH_SOURCE_DOSSIER_FIXED`; gắn khi nguyên nhân khác `Design` trả
+  `400 PUNCH_SOURCE_DOSSIER_DESIGN_ONLY`. Sửa Punch không đổi nguyên nhân, người chịu trách nhiệm
+  hay ghi chú thì không kiểm lại phân loại, nên Punch mất bộ hồ sơ nguồn vẫn sửa được.
 - Quyền đọc và ghi theo Dự án (`ProjectAccessService.CanAccessConstructionRecordsAsync`): đội Dự
   án (PM, người tạo, thành viên đang hoạt động) và `operations.projects.view.all`. Người ngoài đội
   nhận `404`.

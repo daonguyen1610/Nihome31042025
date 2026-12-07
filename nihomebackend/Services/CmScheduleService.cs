@@ -91,6 +91,8 @@ public sealed class CmScheduleService(AppDbContext db, IConstructionTaskService 
         Require(crm is not null, "crmRequired");
         var tasks = await Tasks(projectId).Include(x => x.Predecessors).ToListAsync(ct);
         Require(tasks.Count != 0 && tasks.Count <= 2000 && request.Items.Count == tasks.Count && request.Items.Select(x => x.TaskId).Distinct().Count() == tasks.Count, "taskSetInvalid");
+        // Parents are found by WBS across the whole Project (owner decision 07/12/2026), so each WBS is used once.
+        Require(tasks.GroupBy(x => x.Wbs ?? x.TaskCode).All(x => x.Count() == 1), "wbsDuplicate");
         var workingDays = request.WorkingDaysOfWeek.Distinct().ToArray();
         var nonWorkingDates = request.NonWorkingDates.Distinct().Order().ToArray();
         Require(workingDays.Length == request.WorkingDaysOfWeek.Count && workingDays.All(x => x is >= 0 and <= 6) && workingDays.Length > 0 &&
@@ -118,7 +120,6 @@ public sealed class CmScheduleService(AppDbContext db, IConstructionTaskService 
         }
         var totalWeight = lines.Where(x => x.IsLeaf && !x.IsMilestone).Sum(x => x.Weight);
         Require(totalWeight >= 99.9999m && totalWeight <= 100.0001m, "weightTotalInvalid");
-        Require(lines.GroupBy(x => x.Wbs).All(x => x.Count() == 1), "taskSetInvalid");
         foreach (var line in lines)
         {
             var parents = lines.Where(x => line.Wbs.StartsWith(x.Wbs + ".", StringComparison.Ordinal));

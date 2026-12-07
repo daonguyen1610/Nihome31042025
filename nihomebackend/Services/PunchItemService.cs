@@ -20,6 +20,7 @@ public class PunchItemService(
     private const int MaxBulkDelete = 100;
     public const string DesignPunchRequiresDossierCode = "DESIGN_PUNCH_REQUIRES_DOSSIER";
     public const string SourceDossierFixedCode = "PUNCH_SOURCE_DOSSIER_FIXED";
+    public const string SourceDossierDesignOnlyCode = "PUNCH_SOURCE_DOSSIER_DESIGN_ONLY";
 
     public async Task<PunchItemListResponse> ListAsync(PunchItemListParams p, CancellationToken ct = default,
         IReadOnlySet<int>? accessibleProjectIds = null)
@@ -224,8 +225,13 @@ public class PunchItemService(
         {
             throw new PunchItemOperationException($"Người xử lý #{request.AssigneeUserId} không tồn tại.");
         }
-        var project = await FindSourceDossierAsync(entity.DesignProjectId, ct);
-        await ValidateRootCauseAsync(project, rootCause, request.ResponsibleDesignUserId, request.RootCauseNote, ct);
+        // An unchanged classification stays valid, so an item whose dossier was unlinked can still be edited.
+        if (rootCause != entity.RootCause || request.ResponsibleDesignUserId != entity.ResponsibleDesignUserId ||
+            TrimOrNull(request.RootCauseNote) != entity.RootCauseNote)
+        {
+            var project = await FindSourceDossierAsync(entity.DesignProjectId, ct);
+            await ValidateRootCauseAsync(project, rootCause, request.ResponsibleDesignUserId, request.RootCauseNote, ct);
+        }
 
         entity.Title = title;
         entity.Description = TrimOrNull(request.Description);
@@ -410,6 +416,10 @@ public class PunchItemService(
     private async Task AttachSourceDossierAsync(PunchItem entity, int? dossierId, int callerUserId, CancellationToken ct)
     {
         if (dossierId is not { } id || id == entity.DesignProjectId) return;
+        if (entity.RootCause != PunchRootCause.Design)
+            throw new PunchItemOperationException(
+                "Chỉ gắn hồ sơ thiết kế nguồn khi nguyên nhân lỗi là Thiết kế. Bỏ chọn hồ sơ, hoặc chọn nguyên nhân Thiết kế.",
+                SourceDossierDesignOnlyCode, "designProjectId");
         if (entity.DesignProjectId is not null)
             throw new PunchItemOperationException(
                 "Lỗi này đã có hồ sơ thiết kế nguồn và không đổi được. Bỏ chọn hồ sơ khác rồi xác nhận lại.",

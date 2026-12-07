@@ -52,7 +52,11 @@ public interface IProjectAccessService
     Task<bool> CanAccessConstructionProjectsAsync(int userId, IEnumerable<int> operationalProjectIds, CancellationToken ct = default);
     /// <summary>Whether the user may see every listed record that exists; a missing id is left to the caller's 404.</summary>
     Task<bool> CanAccessConstructionRecordsAsync(int userId, ConstructionRecordType recordType, IEnumerable<int> recordIds, CancellationToken ct = default);
-    /// <summary>The Project a new construction record asks for: the given one, else its source dossier's.</summary>
+    /// <summary>
+    /// The Project a new construction record asks for, used only for the access check before create: the given one,
+    /// else its source dossier's. <see cref="ConstructionProjectKey.ResolveAsync"/> decides the Project and refuses a
+    /// dossier of another Project, so the two can only differ on a request the service then rejects.
+    /// </summary>
     Task<int?> ResolveConstructionCreateProjectIdAsync(int? operationalProjectId, int? designProjectId, CancellationToken ct = default);
     Task<int?> ResolveDesignCreateOperationalProjectIdAsync(int? operationalProjectId, int? contractId, CancellationToken ct = default);
     Task<int?> ResolveDesignProjectIdAsync(DesignProjectResourceType resourceType, int resourceId, CancellationToken ct = default);

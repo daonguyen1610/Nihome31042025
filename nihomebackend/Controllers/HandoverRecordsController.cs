@@ -92,9 +92,9 @@ public class HandoverRecordsController(
             await NotifyAdminsBestEffortAsync($"Hồ sơ bàn giao mới: {response.HandoverCode}", response.Title);
             return CreatedAtAction(nameof(Get), new { id = response.Id }, response);
         }
-        catch (DesignProjectWithoutProjectException exception)
+        catch (ConstructionProjectKeyException exception)
         {
-            return BadRequest(new { code = DesignProjectWithoutProjectException.ErrorCode, field = "designProjectId", message = exception.Message });
+            return BadRequest(new { code = exception.Code, field = exception.Field, message = exception.Message });
         }
         catch (HandoverRecordOperationException exception)
         {

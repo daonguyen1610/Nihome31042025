@@ -1694,12 +1694,12 @@
     "ja": "設計プロジェクト"
   },
   {
-    "key": "construction.common.noDesignProject",
+    "key": "construction.tasks.chooseProject",
     "category": "construction",
-    "vi": "Dự án này chưa liên kết dự án thiết kế nên chưa có công việc hiển thị. Hãy liên kết dự án thiết kế trong hồ sơ dự án.",
-    "en": "This project has no linked design project, so there are no tasks to show. Link a design project in the project record.",
-    "zh": "此项目尚未关联设计项目，因此没有可显示的任务。请在项目资料中关联设计项目。",
-    "ja": "このプロジェクトには設計プロジェクトが紐付いていないため、表示する作業がありません。プロジェクトの記録で設計プロジェクトを紐付けてください。"
+    "vi": "Chọn Dự án ở đầu trang để xem và lập nhiệm vụ thi công.",
+    "en": "Choose a Project at the top of the page to see and create construction tasks.",
+    "zh": "请在页面顶部选择项目，以查看和创建施工任务。",
+    "ja": "ページ上部でプロジェクトを選択すると、施工タスクを表示・作成できます。"
   },
   {
     "key": "construction.qaQc.published",

@@ -327,6 +327,10 @@ public class PunchItemServiceTests : IDisposable
             DesignProjectId = dossierId,
         };
 
+        var notDesign = await Assert.ThrowsAsync<PunchItemOperationException>(() => _sut.TransitionStatusAsync(
+            item.Id, new TransitionPunchStatusRequest { Status = "Verified", RootCause = "Construction", DesignProjectId = _projectId }, _userId));
+        Assert.Equal(PunchItemService.SourceDossierDesignOnlyCode, notDesign.Code);
+        _db.ChangeTracker.Clear();
         var refused = await Assert.ThrowsAsync<PunchItemOperationException>(
             () => _sut.TransitionStatusAsync(item.Id, Verify(otherDossier.Id), _userId));
         Assert.Equal(ConstructionProjectKey.OtherProjectCode, refused.Code);
@@ -343,6 +347,32 @@ public class PunchItemServiceTests : IDisposable
         var changed = await Assert.ThrowsAsync<PunchItemOperationException>(
             () => _sut.TransitionStatusAsync(item.Id, Verify(otherDossier.Id), _userId));
         Assert.Equal(PunchItemService.SourceDossierFixedCode, changed.Code);
+    }
+
+    [Fact]
+    public async Task UpdateAsync_keeps_an_unchanged_design_cause_after_the_dossier_is_unlinked()
+    {
+        _db.DesignProjects.Single(x => x.Id == _projectId).DesignLeadUserId = _userId;
+        await _db.SaveChangesAsync();
+        var request = Req("Cửa sổ sai kích thước");
+        request.RootCause = nameof(PunchRootCause.Design);
+        request.ResponsibleDesignUserId = _userId;
+        var item = await _sut.CreateAsync(request, _userId);
+        _db.PunchItems.Single(x => x.Id == item.Id).DesignProjectId = null;
+        await _db.SaveChangesAsync();
+        UpdatePunchItemRequest Edit(int? designer) => new()
+        {
+            Title = "Cửa sổ tầng 3 sai kích thước",
+            Severity = "Medium",
+            RootCause = nameof(PunchRootCause.Design),
+            ResponsibleDesignUserId = designer,
+        };
+
+        var updated = await _sut.UpdateAsync(item.Id, Edit(_userId), _userId);
+        var changed = await Assert.ThrowsAsync<PunchItemOperationException>(() => _sut.UpdateAsync(item.Id, Edit(null), _userId));
+
+        Assert.Equal("Cửa sổ tầng 3 sai kích thước", updated!.Title);
+        Assert.Equal(PunchItemService.DesignPunchRequiresDossierCode, changed.Code);
     }
 
     public void Dispose() => _db.Dispose();

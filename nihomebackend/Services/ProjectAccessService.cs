@@ -463,7 +463,7 @@ public sealed class ProjectAccessService(AppDbContext db, IPermissionService per
     private IQueryable<OperationalProject> TeamProjects(int userId) =>
         db.OperationalProjects.AsNoTracking().Where(project => project.ProjectManagerUserId == userId ||
             project.CreatedByUserId == userId ||
-            project.TeamMembers.Any(member => member.UserId == userId && member.EndedAt == null));
+            project.TeamMembers.Any(member => member.UserId == userId && member.StartedAt <= DateTime.UtcNow && member.EndedAt == null));
 
     public async Task<bool> CanAccessConstructionProjectsAsync(int userId, IEnumerable<int> operationalProjectIds,
         CancellationToken ct = default)

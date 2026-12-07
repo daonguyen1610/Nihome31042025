@@ -140,7 +140,7 @@ stateDiagram-v2
   state "Đã xác nhận" as DaXacNhan
 ```
 
-Punchlist còn có trạng thái Đã huỷ và cờ Trễ hạn. Thứ tự Mở, Đang xử lý, Đã sửa theo danh sách trạng thái ở FR-009; spec không liệt kê bảng chuyển trạng thái.
+Khi nguyên nhân là Thiết kế, Punch phải có bộ hồ sơ thiết kế nguồn của Dự án; Punch chưa có thì người xác nhận chọn bộ hồ sơ ngay lúc xác nhận, một lần (spec 001, Q-16). Punchlist còn có trạng thái Đã huỷ và cờ Trễ hạn. Thứ tự Mở, Đang xử lý, Đã sửa theo danh sách trạng thái ở FR-009; spec không liệt kê bảng chuyển trạng thái.
 
 ### Hồ sơ bàn giao
 
@@ -287,7 +287,7 @@ BCH ghi nhật ký, lập biên bản nghiệm thu từng phần và punchlist. 
 2. **Given** nhật ký Đã gửi hoặc Đã xác nhận, **When** sửa, **Then** phải mở lại về Nháp trước.
 3. **Given** biên bản nghiệm thu, **When** người lập hoặc người gửi duyệt hoặc từ chối, **Then** server từ chối. Từ chối thì người gửi nhận thông báo và biên bản sửa rồi gửi lại.
 4. **Given** biên bản Đã duyệt hoặc Đã huỷ, **Then** bị khóa.
-5. **Given** punchlist Đã sửa, **When** người có quyền `construction.punch.verify` xác nhận, **Then** phải phân loại nguyên nhân gốc. Mở lại tăng số lần mở lại.
+5. **Given** punchlist Đã sửa, **When** người có quyền `construction.punch.verify` xác nhận, **Then** phải phân loại nguyên nhân gốc. Nguyên nhân Thiết kế cần bộ hồ sơ thiết kế nguồn của Dự án; Punch chưa có thì người xác nhận gắn một bộ khi xác nhận, một lần, và server từ chối bộ của Dự án khác. Mở lại tăng số lần mở lại.
 6. **Given** vai trò không có quyền xem tất cả, **Then** chỉ thấy hồ sơ liên quan phân công, công việc mình phụ trách, mình tạo hoặc tham gia duyệt.
 
 ---

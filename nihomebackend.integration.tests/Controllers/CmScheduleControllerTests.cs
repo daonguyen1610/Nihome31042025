@@ -63,6 +63,7 @@ public sealed class CmScheduleControllerTests(NihomeWebApplicationFactory factor
     [InlineData("parent", "outsideCrm")]
     [InlineData("mixedparent", "outsideCrm")]
     [InlineData("missing", "taskSetInvalid")]
+    [InlineData("duplicatewbs", "wbsDuplicate")]
     [InlineData("unlinked", "unlinkedTasks")]
     [InlineData("badweight", "weightTotalInvalid")]
     [InlineData("unsigned", "signedContractRequired")]
@@ -405,7 +406,7 @@ public sealed class CmScheduleControllerTests(NihomeWebApplicationFactory factor
                 var node = new ProjectScheduleNode { Id = Guid.NewGuid(), OperationalProject = project };
                 db.ProjectScheduleNodes.Add(node);
                 crm.Items.Add(new ProjectScheduleItem { Node = node, NodeId = node.Id, WbsCode = wbs, Title = "Thi công móng " + wbs, PlannedStart = start, PlannedEnd = end });
-                var task = new ConstructionTask { DesignProject = scenario.StartsWith("mixed") && wbs != "1" ? null : design, OperationalProject = project, ProjectScheduleNodeId = scenario == "unlinked" && wbs == "1.2" ? null : node.Id, TaskCode = "TC-" + wbs, Wbs = wbs, Name = "Thi công móng " + wbs, PlannedStart = start, PlannedEnd = end, ProgressPercent = wbs == "1" ? 99 : 0 };
+                var task = new ConstructionTask { DesignProject = scenario.StartsWith("mixed") && wbs != "1" ? null : design, OperationalProject = project, ProjectScheduleNodeId = scenario == "unlinked" && wbs == "1.2" ? null : node.Id, TaskCode = "TC-" + wbs, Wbs = scenario == "duplicatewbs" && wbs == "1.2" ? "1.1" : wbs, Name = "Thi công móng " + wbs, PlannedStart = start, PlannedEnd = end, ProgressPercent = wbs == "1" ? 99 : 0 };
                 db.ConstructionTasks.Add(task); tasks.Add(task);
             }
             await db.SaveChangesAsync();

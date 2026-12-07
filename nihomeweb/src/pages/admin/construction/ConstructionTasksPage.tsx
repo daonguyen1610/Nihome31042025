@@ -741,7 +741,7 @@ export function ConstructionTasksPanel({
   if (operationalProjectId == null && designProjectId == null) {
     return (
       <div data-testid="construction-tasks-no-project">
-        <PageEmpty message={t("construction.common.noDesignProject")} />
+        <PageEmpty message={t("construction.tasks.chooseProject")} />
       </div>
     );
   }

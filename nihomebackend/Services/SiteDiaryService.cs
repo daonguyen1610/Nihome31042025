@@ -21,6 +21,8 @@ public class SiteDiaryService(
     private const string WeatherCategory = "diary_weather";
 
     public const string HandoverRequiredCode = "SITE_DIARY_HANDOVER_REQUIRED";
+    public const string DateTakenCode = "SITE_DIARY_DATE_TAKEN";
+    private const string DateTakenMessage = "Dự án đã có nhật ký cho ngày này. Mở nhật ký đó để sửa, hoặc chọn ngày khác.";
 
     private const string HandoverRequiredMessage =
         "Dự án chưa có biên bản giao nhận mặt bằng (BB-04) nên chưa mở được nhật ký công trường. "
@@ -156,8 +158,7 @@ public class SiteDiaryService(
             d => d.OperationalProjectId == operationalProjectId && d.DiaryDate == request.DiaryDate, ct);
         if (duplicate)
         {
-            throw new SiteDiaryOperationException(
-                "Đã có nhật ký cho ngày này. Mở bản ghi cũ để chỉnh sửa thay vì tạo mới.");
+            throw new SiteDiaryOperationException(DateTakenMessage, DateTakenCode);
         }
 
         var entity = new SiteDiary
@@ -181,7 +182,7 @@ public class SiteDiaryService(
             UpdatedByUserId = callerUserId,
         };
         db.SiteDiaries.Add(entity);
-        await SaveDiaryDateAsync("Đã có nhật ký cho ngày này. Mở bản ghi cũ để chỉnh sửa thay vì tạo mới.", ct);
+        await SaveDiaryDateAsync(ct);
         logger.LogInformation("SiteDiary {Id} created on project {ProjectId} for {Date:yyyy-MM-dd}",
             entity.Id, entity.OperationalProjectId, entity.DiaryDate);
         return (await GetAsync(entity.Id, ct))!;
@@ -208,8 +209,7 @@ public class SiteDiaryService(
                 d => d.Id != id && d.OperationalProjectId == entity.OperationalProjectId && d.DiaryDate == request.DiaryDate, ct);
             if (duplicate)
             {
-                throw new SiteDiaryOperationException(
-                    "Đã có nhật ký cho ngày này. Chọn ngày khác hoặc mở bản ghi hiện có.");
+                throw new SiteDiaryOperationException(DateTakenMessage, DateTakenCode);
             }
         }
 
@@ -227,12 +227,12 @@ public class SiteDiaryService(
         entity.Note = TrimOrNull(request.Note);
         entity.UpdatedByUserId = callerUserId;
         entity.UpdatedAt = DateTime.UtcNow;
-        await SaveDiaryDateAsync("Đã có nhật ký cho ngày này. Chọn ngày khác hoặc mở bản ghi hiện có.", ct);
+        await SaveDiaryDateAsync(ct);
         return await GetAsync(id, ct);
     }
 
     // Two people saving the same date of one Project at once: the second gets the duplicate-date answer.
-    private async Task SaveDiaryDateAsync(string duplicateMessage, CancellationToken ct)
+    private async Task SaveDiaryDateAsync(CancellationToken ct)
     {
         try
         {
@@ -240,7 +240,7 @@ public class SiteDiaryService(
         }
         catch (DbUpdateException exception) when (SequentialCodes.IsUniqueViolation(exception))
         {
-            throw new SiteDiaryOperationException(duplicateMessage);
+            throw new SiteDiaryOperationException(DateTakenMessage, DateTakenCode);
         }
     }
 

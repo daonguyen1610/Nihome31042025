@@ -979,7 +979,7 @@ NICON tách việc giữa **Phòng CM** ở văn phòng và **Ban chỉ huy côn
 
 **Giai đoạn chuẩn bị (sau khi ký hợp đồng D&B/thi công)**
 
-1. Lập WBS, Gantt thi công, S-Curve kế hoạch, mốc và đường găng.
+1. Lập WBS, Gantt thi công, S-Curve kế hoạch, mốc và đường găng. Mỗi nhiệm vụ thi công trong một Dự án dùng một mã WBS riêng, kể cả khi nhiệm vụ đến từ các hồ sơ thiết kế khác nhau. Hai nhiệm vụ trùng mã thì hệ thống chưa cho lập tiến độ CM và nhắc sửa mã trong Nhiệm vụ thi công.
 2. Lập tổ chức BCH: Chỉ huy trưởng, Kỹ sư hiện trường/QA-QC, QS công trường, Cán bộ HSE, Thủ kho.
 3. Lập kế hoạch vật tư, máy móc, nhân công theo mốc; phối hợp Cung ứng chọn nhà cung cấp/thầu phụ.
 4. Lập và khóa Ngân sách cơ sở (vật tư, nhân công, máy, chi phí BCH). Thay đổi sau đó cần duyệt, có lịch sử, và có VO nếu đổi phạm vi hoặc giá trị hợp đồng.
@@ -1081,7 +1081,7 @@ Trạng thái: Bản nháp → Chờ duyệt → Đã duyệt → Đã lưu tr�
 
 Ghi lỗi tại công trường: mã, mô tả, vị trí (gõ chữ), mức độ, nguyên nhân, người thiết kế liên quan, người xử lý, hạn, cách xử lý, xác nhận, số lần mở lại.
 
-Trạng thái: **Mở → Đang xử lý → Đã sửa → Đã xác nhận**, hoặc Đã huỷ; có thể mở lại. **Trễ hạn** hiện khi quá hạn. Lỗi có nguyên nhân **Thiết kế** cần Hồ sơ thiết kế nguồn để chọn người thiết kế chịu trách nhiệm. Lỗi ghi nhận không có Hồ sơ thiết kế nguồn thì người xác nhận (Trưởng phòng CM) chọn Hồ sơ thiết kế nguồn của Dự án ngay khi xác nhận; chọn được một lần và không đổi sau đó. Ảnh/video đính kèm riêng và ghim lỗi trên mặt bằng là mục tiêu.
+Trạng thái: **Mở → Đang xử lý → Đã sửa → Đã xác nhận**, hoặc Đã huỷ; có thể mở lại. **Trễ hạn** hiện khi quá hạn. Lỗi có nguyên nhân **Thiết kế** cần Hồ sơ thiết kế nguồn để chọn người thiết kế chịu trách nhiệm. Lỗi ghi nhận không có Hồ sơ thiết kế nguồn thì người xác nhận (Trưởng phòng CM hoặc PM) chọn Hồ sơ thiết kế nguồn của Dự án ngay khi xác nhận với nguyên nhân Thiết kế; chọn được một lần và không đổi sau đó. Ảnh/video đính kèm riêng và ghim lỗi trên mặt bằng là mục tiêu.
 
 #### 3.4.7 Xóa vĩnh viễn
 
