@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
+using Moq;
 using NihomeBackend.Data;
 using NihomeBackend.Models;
 using NihomeBackend.Models.DTOs.Requests;
@@ -15,6 +16,7 @@ namespace nihomebackend.tests.Services;
 /// </summary>
 public class PunchItemServiceTests : IDisposable
 {
+    private readonly string _dbName = Guid.NewGuid().ToString();
     private readonly AppDbContext _db;
     private readonly PunchItemService _sut;
     private readonly int _userId;
@@ -22,8 +24,10 @@ public class PunchItemServiceTests : IDisposable
 
     public PunchItemServiceTests()
     {
-        _db = DbContextFactory.Create();
-        _sut = new PunchItemService(_db, NullLogger<PunchItemService>.Instance);
+        _db = DbContextFactory.Create(_dbName);
+        // No view-all permission: people reach the Project only through its team.
+        _sut = new PunchItemService(_db, NullLogger<PunchItemService>.Instance,
+            new ProjectAccessService(_db, Mock.Of<IPermissionService>()));
 
         var user = new ApplicationUser
         {
@@ -337,9 +341,16 @@ public class PunchItemServiceTests : IDisposable
         _db.ChangeTracker.Clear();
         Assert.Null(_db.PunchItems.Single(x => x.Id == item.Id).DesignProjectId);
 
+        var hidden = await Assert.ThrowsAsync<PunchItemOperationException>(
+            () => _sut.TransitionStatusAsync(item.Id, Verify(_projectId), _userId + 100));
+        Assert.Equal(ConstructionProjectKey.DossierForbiddenCode, hidden.Code);
+        _db.ChangeTracker.Clear();
+
         var verified = await _sut.TransitionStatusAsync(item.Id, Verify(_projectId), _userId);
         Assert.Equal(PunchStatus.Verified.ToString(), verified!.Status);
         Assert.Equal(_projectId, verified.DesignProjectId);
+        await Assert.ThrowsAsync<PunchItemOperationException>(() => _sut.TransitionStatusAsync(
+            item.Id, new TransitionPunchStatusRequest { Status = "Verified", RootCause = "Construction" }, _userId));
 
         await _sut.TransitionStatusAsync(item.Id, new TransitionPunchStatusRequest { Status = "Open" }, _userId);
         await _sut.TransitionStatusAsync(item.Id, new TransitionPunchStatusRequest { Status = "InProgress" }, _userId);
@@ -371,8 +382,66 @@ public class PunchItemServiceTests : IDisposable
         var updated = await _sut.UpdateAsync(item.Id, Edit(_userId), _userId);
         var changed = await Assert.ThrowsAsync<PunchItemOperationException>(() => _sut.UpdateAsync(item.Id, Edit(null), _userId));
 
+        var noted = Edit(_userId);
+        noted.RootCauseNote = "Bản vẽ ghi sai kích thước ô cửa";
+        Assert.Equal(noted.RootCauseNote, (await _sut.UpdateAsync(item.Id, noted, _userId))!.RootCauseNote);
+
         Assert.Equal("Cửa sổ tầng 3 sai kích thước", updated!.Title);
         Assert.Equal(PunchItemService.DesignPunchRequiresDossierCode, changed.Code);
+    }
+
+    [Fact]
+    public async Task Assignee_must_be_able_to_see_the_project_when_it_is_set()
+    {
+        var outsider = new ApplicationUser { PhoneNumber = "0900000147", FullName = "Outsider", PasswordHash = "x", IsActive = true };
+        _db.Users.Add(outsider);
+        await _db.SaveChangesAsync();
+        var request = Req("Giao cho người ngoài đội");
+        request.AssigneeUserId = outsider.Id;
+
+        var refused = await Assert.ThrowsAsync<ConstructionProjectKeyException>(() => _sut.CreateAsync(request, _userId));
+        request.AssigneeUserId = null;
+        var item = await _sut.CreateAsync(request, _userId);
+        var assign = new UpdatePunchItemRequest { Title = "x", Severity = "Low", AssigneeUserId = outsider.Id };
+        await Assert.ThrowsAsync<ConstructionProjectKeyException>(() => _sut.UpdateAsync(item.Id, assign, _userId));
+        // Someone who left the team stays on the record, and the record stays editable.
+        _db.PunchItems.Single(x => x.Id == item.Id).AssigneeUserId = outsider.Id;
+        await _db.SaveChangesAsync();
+
+        Assert.Equal(ConstructionProjectKey.AssigneeOutsideProjectCode, refused.Code);
+        Assert.Equal("assigneeUserId", refused.Field);
+        Assert.Equal("x", (await _sut.UpdateAsync(item.Id, assign, _userId))!.Title);
+    }
+
+    [Fact]
+    public async Task Verify_does_not_replace_a_dossier_attached_by_someone_else_meanwhile()
+    {
+        var first = _db.DesignProjects.Single(x => x.Id == _projectId);
+        first.DesignLeadUserId = _userId;
+        var second = new DesignProject { ProjectCode = "DP-2026-PUNCH-C", Name = "Second dossier", CustomerId = first.CustomerId, OperationalProjectId = first.OperationalProjectId, DesignLeadUserId = _userId };
+        _db.DesignProjects.Add(second);
+        await _db.SaveChangesAsync();
+        var request = Req("Cột lệch trục");
+        request.DesignProjectId = null;
+        request.OperationalProjectId = first.OperationalProjectId;
+        var item = await _sut.CreateAsync(request, _userId);
+        await _sut.TransitionStatusAsync(item.Id, new TransitionPunchStatusRequest { Status = "InProgress" }, _userId);
+        await _sut.TransitionStatusAsync(item.Id, new TransitionPunchStatusRequest { Status = "Fixed" }, _userId);
+        _db.ChangeTracker.Clear();
+        await _db.PunchItems.SingleAsync(x => x.Id == item.Id); // this request read it before the other one saved
+        await using (var other = DbContextFactory.Create(_dbName))
+        {
+            other.PunchItems.Single(x => x.Id == item.Id).DesignProjectId = first.Id;
+            await other.SaveChangesAsync();
+        }
+
+        await Assert.ThrowsAsync<DbUpdateConcurrencyException>(() => _sut.TransitionStatusAsync(item.Id, new TransitionPunchStatusRequest
+        {
+            Status = "Verified",
+            RootCause = nameof(PunchRootCause.Design),
+            ResponsibleDesignUserId = _userId,
+            DesignProjectId = second.Id,
+        }, _userId));
     }
 
     public void Dispose() => _db.Dispose();

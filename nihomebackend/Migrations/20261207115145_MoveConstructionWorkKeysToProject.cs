@@ -13,7 +13,7 @@ namespace nihomebackend.Migrations
             // Read-only preflight, before any write: two dossiers of one Project may hold the same task code,
             // diary date or punch code. List each pair and stop; codes are never renamed or merged here.
             migrationBuilder.Sql(@"
-                IF EXISTS (
+                DECLARE @duplicates nvarchar(max) = (SELECT STRING_AGG(CAST(Pair AS nvarchar(max)), N', ') FROM (
                     SELECT N'task ' + CAST(OperationalProjectId AS nvarchar(20)) + N'/' + TaskCode AS Pair
                     FROM construction_tasks GROUP BY OperationalProjectId, TaskCode HAVING COUNT(*) > 1
                     UNION ALL
@@ -22,18 +22,9 @@ namespace nihomebackend.Migrations
                     UNION ALL
                     SELECT N'punch ' + CAST(OperationalProjectId AS nvarchar(20)) + N'/' + PunchCode
                     FROM punch_items GROUP BY OperationalProjectId, PunchCode HAVING COUNT(*) > 1
-                )
+                ) AS duplicate_pairs);
+                IF @duplicates IS NOT NULL
                 BEGIN
-                    DECLARE @duplicates nvarchar(max) = (SELECT STRING_AGG(CAST(Pair AS nvarchar(max)), N', ') FROM (
-                    SELECT N'task ' + CAST(OperationalProjectId AS nvarchar(20)) + N'/' + TaskCode AS Pair
-                    FROM construction_tasks GROUP BY OperationalProjectId, TaskCode HAVING COUNT(*) > 1
-                    UNION ALL
-                    SELECT N'diary ' + CAST(OperationalProjectId AS nvarchar(20)) + N'/' + CONVERT(nvarchar(10), DiaryDate, 23)
-                    FROM site_diaries GROUP BY OperationalProjectId, DiaryDate HAVING COUNT(*) > 1
-                    UNION ALL
-                    SELECT N'punch ' + CAST(OperationalProjectId AS nvarchar(20)) + N'/' + PunchCode
-                    FROM punch_items GROUP BY OperationalProjectId, PunchCode HAVING COUNT(*) > 1
-                    ) AS duplicate_pairs);
                     DECLARE @duplicateMessage nvarchar(2048) = N'Construction work keys migration blocked: codes used twice in one Project (kind ProjectId/code): '
                         + LEFT(@duplicates, 1800) + N'. Rename one record of each pair by hand, then run the migration again.';
                     THROW 51035, @duplicateMessage, 1;

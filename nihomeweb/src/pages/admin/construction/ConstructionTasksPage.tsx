@@ -1,6 +1,7 @@
 import { useUiError } from "@/hooks/useUiError";
 import { getUiError } from "@/lib/apiError";
 import { useRequestGuard } from "@/hooks/useRequestGuard";
+import { useConstructionAssignees } from "@/hooks/useConstructionAssignees";
 import { collectLookupPages } from "@/lib/pagination";
 import StatTile from "./ConstructionStatTile";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
@@ -438,6 +439,17 @@ export function ConstructionTasksPanel({
     ],
     [users, t],
   );
+  const ownerIds = useConstructionAssignees(
+    "construction-tasks",
+    operationalProjectId,
+    designProjectId,
+    canManage,
+  );
+  // The current owner stays listed even after leaving the team.
+  const ownerOptions = (current: number | null) =>
+    users
+      .filter((u) => !ownerIds || ownerIds.has(u.id) || u.id === current)
+      .map((u) => personOption(u, t));
 
   const resetFilters = () => {
     setStatus("");
@@ -1259,7 +1271,7 @@ export function ConstructionTasksPanel({
                     onChange={(v) =>
                       setCreateForm((f) => ({ ...f, ownerUserId: v ? Number(v) : null }))
                     }
-                    options={userOptions.filter((o) => o.value !== "")}
+                    options={ownerOptions(createForm.ownerUserId)}
                     placeholder="—"
                   />
                 ) : (
@@ -1458,7 +1470,7 @@ export function ConstructionTasksPanel({
                         onChange={(v) =>
                           setDetailForm((f) => f && { ...f, ownerUserId: v ? Number(v) : null })
                         }
-                        options={userOptions.filter((o) => o.value !== "")}
+                        options={ownerOptions(detailForm.ownerUserId)}
                         placeholder="—"
                       />
                     ) : (

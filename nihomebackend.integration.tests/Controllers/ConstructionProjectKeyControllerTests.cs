@@ -174,7 +174,9 @@ public class ConstructionProjectKeyControllerTests : IntegrationTestBase
 
         // One diary a day per Project, whichever dossier it starts from.
         (await Client.PostAsJsonAsync("/api/site-diaries", Diary(firstDossier))).StatusCode.Should().Be(HttpStatusCode.Created);
-        (await Client.PostAsJsonAsync("/api/site-diaries", Diary(secondDossier))).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        var secondDiary = await Client.PostAsJsonAsync("/api/site-diaries", Diary(secondDossier));
+        secondDiary.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await ReadJsonAsync(secondDiary)).GetProperty("code").GetString().Should().Be("SITE_DIARY_DATE_TAKEN");
         (await WithDbAsync(db => db.SiteDiaries.CountAsync(item => item.OperationalProjectId == projectId))).Should().Be(1);
 
         // A punch item on the Project alone runs to the PM's verification.
@@ -230,11 +232,67 @@ public class ConstructionProjectKeyControllerTests : IntegrationTestBase
         }
         (await Client.PostAsJsonAsync($"/api/punch-items/{punchId}/status", new { status = "Cancelled" })).StatusCode
             .Should().Be(HttpStatusCode.NotFound);
+        (await Client.PostAsJsonAsync($"/api/punch-items/{punchId}/verify", new { rootCause = "Construction" })).StatusCode
+            .Should().Be(HttpStatusCode.NotFound);
+        (await Client.PutAsJsonAsync($"/api/punch-items/{punchId}", new { title = "Đổi tiêu đề", severity = "Low" })).StatusCode
+            .Should().Be(HttpStatusCode.NotFound);
 
         (await WithDbAsync(db => db.ConstructionTasks.CountAsync(item => item.Id == taskId))).Should().Be(1);
         (await WithDbAsync(db => db.SiteDiaries.CountAsync(item => item.Id == diaryId))).Should().Be(1);
         (await WithDbAsync(db => db.PunchItems.Where(item => item.Id == punchId).Select(item => item.Status).SingleAsync()))
             .Should().Be(PunchStatus.Open);
+    }
+
+    [Fact]
+    public async Task Create_RefusesAnAssigneeOutsideTheTeamAndADossierTheCallerCannotView()
+    {
+        var pmId = await UserIdOfAsync("PM");
+        var qaqcId = await UserIdOfAsync("SITE_QAQC");
+        var projectId = await CreateProjectAsync(pmId, await UserIdOfAsync("SITE_COMMANDER"));
+        var (dossierId, _) = await CreateDossierAsync(pmId, null, operationalProjectId: projectId);
+
+        await LoginAsync("PM");
+        var outsider = await Client.PostAsJsonAsync("/api/construction-tasks", new
+        {
+            operationalProjectId = projectId,
+            name = "Trát tường tầng 1",
+            plannedStart = "2026-12-01",
+            plannedEnd = "2026-12-10",
+            ownerUserId = qaqcId,
+        });
+        outsider.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await ReadJsonAsync(outsider)).GetProperty("code").GetString().Should().Be("CONSTRUCTION_ASSIGNEE_OUTSIDE_PROJECT");
+        // The picker offers the same people the server accepts.
+        var offered = (await ReadJsonAsync(await Client.GetAsync($"/api/construction-tasks/assignable-users?operationalProjectId={projectId}")))
+            .EnumerateArray().Select(id => id.GetInt32()).ToList();
+        offered.Should().Contain(pmId).And.NotContain(qaqcId);
+
+        // The QA/QC engineer joins for construction only: the Project is theirs to see, the design dossiers are not.
+        await WithDbAsync(async db =>
+        {
+            db.OperationalProjectMembers.Add(new OperationalProjectMember
+            {
+                OperationalProjectId = projectId,
+                UserId = qaqcId,
+                Position = "Kỹ sư QA/QC",
+                StartedAt = DateTime.UtcNow.AddDays(-1),
+                Roles = { new OperationalProjectMemberRole { RoleCode = ProjectTeamRoleCode.SiteEngineer, Scope = ProjectRoleScope.Module, ScopeValue = "Construction", StartedAt = DateTime.UtcNow.AddDays(-1) } },
+            });
+            return await db.SaveChangesAsync();
+        });
+        await LoginAsync("SITE_QAQC");
+        var hidden = await Client.PostAsJsonAsync("/api/punch-items", new
+        {
+            operationalProjectId = projectId,
+            designProjectId = dossierId,
+            title = "Cửa lệch cốt",
+            severity = "Low",
+        });
+        hidden.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await ReadJsonAsync(hidden)).GetProperty("code").GetString().Should().Be("DESIGN_PROJECT_NOT_VIEWABLE");
+        (await Client.PostAsJsonAsync("/api/punch-items", new { operationalProjectId = projectId, title = "Cửa lệch cốt", severity = "Low", assigneeUserId = qaqcId }))
+            .StatusCode.Should().Be(HttpStatusCode.Created);
+        (await WithDbAsync(db => db.PunchItems.CountAsync(item => item.OperationalProjectId == projectId))).Should().Be(1);
     }
 
     private static object Diary(int dossierId) => new
@@ -267,6 +325,8 @@ public class ConstructionProjectKeyControllerTests : IntegrationTestBase
                 UserId = commanderId,
                 Position = "Chỉ huy trưởng",
                 StartedAt = DateTime.UtcNow.AddDays(-1),
+                // A team member always has a role; on the whole Project it also opens the design dossiers.
+                Roles = { new OperationalProjectMemberRole { RoleCode = ProjectTeamRoleCode.SiteEngineer, StartedAt = DateTime.UtcNow.AddDays(-1) } },
             });
             var handover = new ProjectDocument
             {

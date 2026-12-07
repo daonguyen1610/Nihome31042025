@@ -463,7 +463,7 @@ public sealed class ProjectAccessService(AppDbContext db, IPermissionService per
     private IQueryable<OperationalProject> TeamProjects(int userId) =>
         db.OperationalProjects.AsNoTracking().Where(project => project.ProjectManagerUserId == userId ||
             project.CreatedByUserId == userId ||
-            project.TeamMembers.Any(member => member.UserId == userId && member.StartedAt <= DateTime.UtcNow && member.EndedAt == null));
+            project.TeamMembers.Any(member => member.UserId == userId && member.EndedAt == null));
 
     public async Task<bool> CanAccessConstructionProjectsAsync(int userId, IEnumerable<int> operationalProjectIds,
         CancellationToken ct = default)
@@ -471,6 +471,20 @@ public sealed class ProjectAccessService(AppDbContext db, IPermissionService per
         var wanted = operationalProjectIds.Distinct().ToList();
         if (wanted.Count == 0 || await HasAdministrativeBypassAsync(userId, ct)) return true;
         return await TeamProjects(userId).CountAsync(project => wanted.Contains(project.Id), ct) == wanted.Count;
+    }
+
+    public async Task<IReadOnlySet<int>> GetConstructionAssigneeIdsAsync(int operationalProjectId,
+        CancellationToken ct = default)
+    {
+        var people = await db.Users.AsNoTracking().Where(user => user.IsActive).Select(user => user.Id).ToListAsync(ct);
+        var viewAll = await permissions.FilterByRolePermissionAsync(people, "operations.projects.view.all", ct);
+        // Same people as TeamProjects.
+        var team = await db.Users.AsNoTracking().Where(user => user.IsActive && db.OperationalProjects.Any(project =>
+                project.Id == operationalProjectId && (project.ProjectManagerUserId == user.Id ||
+                    project.CreatedByUserId == user.Id ||
+                    project.TeamMembers.Any(member => member.UserId == user.Id && member.EndedAt == null))))
+            .Select(user => user.Id).ToListAsync(ct);
+        return viewAll.Concat(team).ToHashSet();
     }
 
     public async Task<bool> CanAccessConstructionRecordsAsync(int userId, ConstructionRecordType recordType,

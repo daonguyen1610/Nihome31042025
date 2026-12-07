@@ -103,6 +103,17 @@ import { postIdempotent, uploadBusinessDocument } from "./helpers";
 import { randomId } from "@/lib/randomId";
 
 export const constructionApi = {
+  getConstructionAssigneeIds: (
+    module: "construction-tasks" | "punch-items",
+    operationalProjectId: number | null | undefined,
+    designProjectId: number | null | undefined,
+  ) =>
+    api.get<number[]>(`/${module}/assignable-users`, {
+      params: {
+        operationalProjectId: operationalProjectId ?? undefined,
+        designProjectId: designProjectId ?? undefined,
+      },
+    }),
   listConstructionTasks: (params: ConstructionTaskListParams = {}) => {
     const q = new URLSearchParams();
     if (params.operationalProjectId != null)

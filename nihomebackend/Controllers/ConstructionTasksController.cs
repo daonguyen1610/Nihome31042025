@@ -49,6 +49,14 @@ public class ConstructionTasksController(
         return found is null ? NotFound() : Ok(found);
     }
 
+    [HttpGet("assignable-users")]
+    [RequirePermission("construction.tasks", "manage")]
+    public async Task<ActionResult<IReadOnlySet<int>>> AssignableUsers(
+        [FromQuery] int? operationalProjectId, [FromQuery] int? designProjectId, CancellationToken ct) =>
+        GetUserId() is { } userId
+            ? await this.ConstructionAssigneesAsync(projectAccess, userId, operationalProjectId, designProjectId, ct)
+            : Unauthorized();
+
     [HttpPost]
     [RequirePermission("construction.tasks", "manage")]
     public async Task<ActionResult<ConstructionTaskResponse>> Create(
@@ -56,11 +64,9 @@ public class ConstructionTasksController(
     {
         var userId = GetUserId();
         if (userId is null) return Unauthorized();
-        var targetProjectId = await projectAccess.ResolveConstructionCreateProjectIdAsync(
-            request.OperationalProjectId, request.DesignProjectId, ct);
-        if (targetProjectId.HasValue &&
-            !await projectAccess.CanAccessConstructionProjectsAsync(userId.Value, [targetProjectId.Value], ct))
-            return NotFound();
+        if (await this.RefuseConstructionCreateAsync(
+                projectAccess, userId.Value, request.OperationalProjectId, request.DesignProjectId, ct) is { } refusal)
+            return refusal;
         try
         {
             var response = await svc.CreateAsync(request, userId.Value, ct);
@@ -109,6 +115,10 @@ public class ConstructionTasksController(
                 NewValue = response,
             });
             return Ok(response);
+        }
+        catch (ConstructionProjectKeyException exception)
+        {
+            return BadRequest(new { code = exception.Code, field = exception.Field, message = exception.Message });
         }
         catch (ConstructionTaskOperationException ex)
         {

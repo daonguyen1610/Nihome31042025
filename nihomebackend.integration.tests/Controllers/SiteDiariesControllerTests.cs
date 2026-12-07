@@ -304,6 +304,8 @@ public class SiteDiariesControllerTests : IntegrationTestBase
                 UserId = commanderId,
                 Position = "Chỉ huy trưởng",
                 StartedAt = DateTime.UtcNow.AddDays(-1),
+                // A team member always has a role (the team form requires one).
+                Roles = { new OperationalProjectMemberRole { RoleCode = ProjectTeamRoleCode.SiteEngineer, StartedAt = DateTime.UtcNow.AddDays(-1) } },
             });
             await db.SaveChangesAsync();
             if (withHandover) await AttachHandoverAsync(db, project.Id);

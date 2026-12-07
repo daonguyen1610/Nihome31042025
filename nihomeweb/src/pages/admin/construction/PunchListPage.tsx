@@ -1,6 +1,7 @@
 import { useUiError } from "@/hooks/useUiError";
 import { getUiError } from "@/lib/apiError";
 import { useRequestGuard } from "@/hooks/useRequestGuard";
+import { useConstructionAssignees } from "@/hooks/useConstructionAssignees";
 import StatTile from "./ConstructionStatTile";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { FieldScope } from "@/components/ui/field-scope";
@@ -215,6 +216,7 @@ export const PunchListPanel = ({
   const [verifyResponsibleUserId, setVerifyResponsibleUserId] = useState<number | null>(null);
   const [verifyRootCauseNote, setVerifyRootCauseNote] = useState("");
   const [verifyCandidates, setVerifyCandidates] = useState<UserOption[]>([]);
+  const startCandidatesRequest = useRequestGuard();
   const [verifyDossierId, setVerifyDossierId] = useState<number | null>(null);
 
   // lookups
@@ -314,7 +316,17 @@ export const PunchListPanel = ({
     ],
     [users, t],
   );
-  const userFormOptions = useMemo(() => users.map((u) => personOption(u, t)), [users, t]);
+  const assigneeIds = useConstructionAssignees(
+    "punch-items",
+    operationalProjectId,
+    designProjectId,
+    canManage,
+  );
+  // The current assignee stays listed even after leaving the team.
+  const assigneeOptions = (current: number | null) =>
+    users
+      .filter((u) => !assigneeIds || assigneeIds.has(u.id) || u.id === current)
+      .map((u) => personOption(u, t));
 
   const hasActiveFilter =
     status !== "" ||
@@ -511,10 +523,13 @@ export const PunchListPanel = ({
 
   // Design-team members of the chosen source dossier; the server checks the choice again.
   const loadVerifyCandidates = async (dossierId: number | null) => {
+    const isCurrent = startCandidatesRequest();
     setVerifyCandidates([]);
     if (operationalProjectId && dossierId != null) {
       try {
         const { data } = await adminApi.getOperationalProjectTeam(operationalProjectId, dossierId);
+        // Another dossier was picked while this one loaded.
+        if (!isCurrent()) return;
         setVerifyCandidates(
           data.members
             .filter(
@@ -1119,7 +1134,7 @@ export const PunchListPanel = ({
                       onChange={(v) =>
                         setCreateForm((f) => ({ ...f, assigneeUserId: v ? Number(v) : null }))
                       }
-                      options={userFormOptions}
+                      options={assigneeOptions(createForm.assigneeUserId)}
                       placeholder="—"
                     />
                   ) : (
@@ -1251,7 +1266,7 @@ export const PunchListPanel = ({
                               (f) => f && { ...f, assigneeUserId: v ? Number(v) : null },
                             )
                           }
-                          options={userFormOptions}
+                          options={assigneeOptions(detailForm.assigneeUserId)}
                           placeholder="—"
                           disabled={!canEditDetail}
                         />

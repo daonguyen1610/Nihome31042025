@@ -14,7 +14,8 @@ namespace NihomeBackend.Services;
 /// </summary>
 public class PunchItemService(
     AppDbContext db,
-    ILogger<PunchItemService> logger) : IPunchItemService
+    ILogger<PunchItemService> logger,
+    IProjectAccessService access) : IPunchItemService
 {
     private const int MaxPageSize = 200;
     private const int MaxBulkDelete = 100;
@@ -153,6 +154,7 @@ public class PunchItemService(
         {
             throw new PunchItemOperationException($"Người xử lý #{request.AssigneeUserId} không tồn tại.");
         }
+        await ConstructionProjectKey.RequireAssigneeAsync(access, request.AssigneeUserId, operationalProjectId, "assigneeUserId", ct);
         await ValidateRootCauseAsync(project, rootCause, request.ResponsibleDesignUserId, request.RootCauseNote, ct);
 
         var code = (request.PunchCode ?? string.Empty).Trim();
@@ -225,9 +227,12 @@ public class PunchItemService(
         {
             throw new PunchItemOperationException($"Người xử lý #{request.AssigneeUserId} không tồn tại.");
         }
+        if (request.AssigneeUserId != entity.AssigneeUserId)
+            await ConstructionProjectKey.RequireAssigneeAsync(access, request.AssigneeUserId, entity.OperationalProjectId, "assigneeUserId", ct);
         // An unchanged classification stays valid, so an item whose dossier was unlinked can still be edited.
+        // The note only decides validity for the other causes.
         if (rootCause != entity.RootCause || request.ResponsibleDesignUserId != entity.ResponsibleDesignUserId ||
-            TrimOrNull(request.RootCauseNote) != entity.RootCauseNote)
+            rootCause != PunchRootCause.Design && TrimOrNull(request.RootCauseNote) != entity.RootCauseNote)
         {
             var project = await FindSourceDossierAsync(entity.DesignProjectId, ct);
             await ValidateRootCauseAsync(project, rootCause, request.ResponsibleDesignUserId, request.RootCauseNote, ct);
@@ -380,7 +385,8 @@ public class PunchItemService(
     /// </summary>
     private static void EnsureTransitionAllowed(PunchStatus from, PunchStatus to)
     {
-        if (from == to) return; // idempotent
+        // Idempotent, except Verified: a second verify would restamp the sign-off and could reclassify it.
+        if (from == to && to != PunchStatus.Verified) return;
         bool ok = (from, to) switch
         {
             (PunchStatus.Open, PunchStatus.InProgress) => true,
@@ -428,6 +434,9 @@ public class PunchItemService(
             throw new PunchItemOperationException(
                 "Hồ sơ thiết kế nguồn thuộc Dự án khác. Chọn hồ sơ thiết kế của Dự án này, hoặc bỏ trống.",
                 ConstructionProjectKey.OtherProjectCode, "designProjectId");
+        if (!await access.CanViewDesignProjectAsync(callerUserId, id, ct))
+            throw new PunchItemOperationException(
+                ConstructionProjectKey.DossierForbiddenMessage, ConstructionProjectKey.DossierForbiddenCode, "designProjectId");
         entity.DesignProjectId = id;
         logger.LogInformation("PunchItem {Id} source dossier {DossierId} attached at verify by user {UserId}",
             entity.Id, id, callerUserId);

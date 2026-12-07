@@ -331,6 +331,8 @@ public class ConstructionHandoverPipelineTests(NihomeWebApplicationFactory facto
             UserId = commander.Id,
             Position = "Chỉ huy trưởng",
             StartedAt = DateTime.UtcNow.AddDays(-1),
+            // A team member always has a role (the team form requires one).
+            Roles = { new OperationalProjectMemberRole { RoleCode = ProjectTeamRoleCode.SiteEngineer, StartedAt = DateTime.UtcNow.AddDays(-1) } },
         });
         await db.SaveChangesAsync();
         // The site diary opens once BB-04 (site handover) is attached; the foundation carries it.

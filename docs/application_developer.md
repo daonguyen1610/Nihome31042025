@@ -1729,8 +1729,17 @@ dòng đó hoặc giữ migration.
   tạo, sửa hoặc xác nhận. `POST /api/punch-items/{id}/verify` nhận `designProjectId` để gắn bộ hồ sơ
   nguồn một lần khi Punch chưa có (cùng Dự án, không thì `400 DESIGN_PROJECT_OTHER_PROJECT`); đổi bộ đã
   có trả `400 PUNCH_SOURCE_DOSSIER_FIXED`; gắn khi nguyên nhân khác `Design` trả
-  `400 PUNCH_SOURCE_DOSSIER_DESIGN_ONLY`. Sửa Punch không đổi nguyên nhân, người chịu trách nhiệm
-  hay ghi chú thì không kiểm lại phân loại, nên Punch mất bộ hồ sơ nguồn vẫn sửa được.
+  `400 PUNCH_SOURCE_DOSSIER_DESIGN_ONLY`. Sửa Punch không đổi nguyên nhân hay người chịu trách nhiệm
+  thì không kiểm lại phân loại, nên Punch mất bộ hồ sơ nguồn vẫn sửa được. Ghi chú nguyên nhân chỉ
+  được kiểm lại khi nguyên nhân khác `Design`. Xác nhận lại lỗi đã `Verified` trả `400`. Hai người
+  cùng sửa một Punch khi bộ hồ sơ nguồn vừa được gắn thì người sau nhận `409 PUNCH_CHANGED`.
+- Người xử lý Punch và người phụ trách nhiệm vụ phải thấy được Dự án (đội Dự án hoặc
+  `operations.projects.view.all`), nếu không trả `400 CONSTRUCTION_ASSIGNEE_OUTSIDE_PROJECT`
+  (`field: assigneeUserId` hoặc `ownerUserId`). `PUT` chỉ kiểm khi đổi người. Ô chọn người lấy id từ
+  `GET /api/punch-items/assignable-users` và `GET /api/construction-tasks/assignable-users` (cần quyền
+  `manage`, nhận `operationalProjectId` hoặc `designProjectId`).
+- Gắn bộ hồ sơ nguồn mà người gọi không xem được trả `400 DESIGN_PROJECT_NOT_VIEWABLE`: khi tạo cả
+  ba loại và khi xác nhận Punch.
 - Quyền đọc và ghi theo Dự án (`ProjectAccessService.CanAccessConstructionRecordsAsync`): đội Dự
   án (PM, người tạo, thành viên đang hoạt động) và `operations.projects.view.all`. Người ngoài đội
   nhận `404`.

@@ -54,11 +54,9 @@ public class SiteDiariesController(
     {
         var userId = GetUserId();
         if (userId is null) return Unauthorized();
-        var targetProjectId = await projectAccess.ResolveConstructionCreateProjectIdAsync(
-            request.OperationalProjectId, request.DesignProjectId, ct);
-        if (targetProjectId.HasValue &&
-            !await projectAccess.CanAccessConstructionProjectsAsync(userId.Value, [targetProjectId.Value], ct))
-            return NotFound();
+        if (await this.RefuseConstructionCreateAsync(
+                projectAccess, userId.Value, request.OperationalProjectId, request.DesignProjectId, ct) is { } refusal)
+            return refusal;
         try
         {
             var response = await svc.CreateAsync(request, userId.Value, ct);

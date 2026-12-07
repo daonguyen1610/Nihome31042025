@@ -3703,6 +3703,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             b.Property(p => p.Note).HasMaxLength(2000);
             b.Property(p => p.Severity).HasConversion<string>().HasMaxLength(30);
             b.Property(p => p.Status).HasConversion<string>().HasMaxLength(30);
+            // Attached once: a second writer that read it empty must not replace it.
+            b.Property(p => p.DesignProjectId).IsConcurrencyToken();
 
             b.HasOne(p => p.DesignProject)
                 .WithMany()

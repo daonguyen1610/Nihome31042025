@@ -10045,6 +10045,7 @@ namespace nihomebackend.Migrations
                         .HasColumnType("nvarchar(4000)");
 
                     b.Property<int?>("DesignProjectId")
+                        .IsConcurrencyToken()
                         .HasColumnType("int");
 
                     b.Property<string>("Location")

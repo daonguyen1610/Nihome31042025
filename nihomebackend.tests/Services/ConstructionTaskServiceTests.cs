@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
+using Moq;
 using NihomeBackend.Data;
 using NihomeBackend.Models;
 using NihomeBackend.Models.DTOs.Requests;
@@ -25,7 +26,9 @@ public class ConstructionTaskServiceTests : IDisposable
     public ConstructionTaskServiceTests()
     {
         _db = DbContextFactory.Create();
-        _sut = new ConstructionTaskService(_db, NullLogger<ConstructionTaskService>.Instance);
+        // No view-all permission: people reach the Project only through its team.
+        _sut = new ConstructionTaskService(_db, NullLogger<ConstructionTaskService>.Instance,
+            new ProjectAccessService(_db, Mock.Of<IPermissionService>()));
 
         var user = new ApplicationUser
         {
@@ -79,6 +82,21 @@ public class ConstructionTaskServiceTests : IDisposable
             PlannedStart = start ?? new DateOnly(2026, 6, 1),
             PlannedEnd = end ?? new DateOnly(2026, 6, 10),
         };
+
+    [Fact]
+    public async Task Owner_must_be_able_to_see_the_project()
+    {
+        var request = Req("Đổ bê tông sàn");
+        request.OwnerUserId = _userId;
+
+        var refused = await Assert.ThrowsAsync<ConstructionProjectKeyException>(() => _sut.CreateAsync(request, _userId));
+        _db.OperationalProjects.Single(x => x.Code == "OP-GANTT-A").ProjectManagerUserId = _userId;
+        await _db.SaveChangesAsync();
+
+        Assert.Equal(ConstructionProjectKey.AssigneeOutsideProjectCode, refused.Code);
+        Assert.Equal("ownerUserId", refused.Field);
+        Assert.Equal(_userId, (await _sut.CreateAsync(request, _userId)).OwnerUserId);
+    }
 
     [Theory]
     [InlineData("ended", false)]

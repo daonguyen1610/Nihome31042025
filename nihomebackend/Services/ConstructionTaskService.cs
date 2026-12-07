@@ -14,7 +14,8 @@ namespace NihomeBackend.Services;
 /// </summary>
 public partial class ConstructionTaskService(
     AppDbContext db,
-    ILogger<ConstructionTaskService> logger) : IConstructionTaskService
+    ILogger<ConstructionTaskService> logger,
+    IProjectAccessService access) : IConstructionTaskService
 {
     private const int MaxPageSize = 200;
     private const int MaxBulkDelete = 100;
@@ -142,6 +143,7 @@ public partial class ConstructionTaskService(
         {
             throw new ConstructionTaskOperationException($"Người phụ trách #{request.OwnerUserId} không tồn tại.");
         }
+        await ConstructionProjectKey.RequireAssigneeAsync(access, request.OwnerUserId, operationalProjectId, "ownerUserId", ct);
 
         var code = (request.TaskCode ?? string.Empty).Trim();
         if (string.IsNullOrEmpty(code))
@@ -222,6 +224,9 @@ public partial class ConstructionTaskService(
         {
             throw new ConstructionTaskOperationException($"Người phụ trách #{request.OwnerUserId} không tồn tại.");
         }
+        // Only a new owner is checked, so a task whose owner left the team can still be edited.
+        if (request.OwnerUserId != entity.OwnerUserId)
+            await ConstructionProjectKey.RequireAssigneeAsync(access, request.OwnerUserId, entity.OperationalProjectId, "ownerUserId", ct);
         await ValidateProjectScheduleNodeAsync(entity.OperationalProjectId, request.ProjectScheduleNodeId,
             request.PlannedStart, request.PlannedEnd, ct);
 

@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 using NihomeBackend.Authorization;
 using NihomeBackend.Constants;
 using NihomeBackend.Models.DTOs.Requests;
@@ -47,6 +48,14 @@ public class PunchItemsController(
         return found is null ? NotFound() : Ok(found);
     }
 
+    [HttpGet("assignable-users")]
+    [RequirePermission("construction.punch", "manage")]
+    public async Task<ActionResult<IReadOnlySet<int>>> AssignableUsers(
+        [FromQuery] int? operationalProjectId, [FromQuery] int? designProjectId, CancellationToken ct) =>
+        GetUserId() is { } userId
+            ? await this.ConstructionAssigneesAsync(projectAccess, userId, operationalProjectId, designProjectId, ct)
+            : Unauthorized();
+
     [HttpPost]
     [RequirePermission("construction.punch", "manage")]
     public async Task<ActionResult<PunchItemResponse>> Create(
@@ -54,11 +63,9 @@ public class PunchItemsController(
     {
         var userId = GetUserId();
         if (userId is null) return Unauthorized();
-        var targetProjectId = await projectAccess.ResolveConstructionCreateProjectIdAsync(
-            request.OperationalProjectId, request.DesignProjectId, ct);
-        if (targetProjectId.HasValue &&
-            !await projectAccess.CanAccessConstructionProjectsAsync(userId.Value, [targetProjectId.Value], ct))
-            return NotFound();
+        if (await this.RefuseConstructionCreateAsync(
+                projectAccess, userId.Value, request.OperationalProjectId, request.DesignProjectId, ct) is { } refusal)
+            return refusal;
         try
         {
             var response = await svc.CreateAsync(request, userId.Value, ct);
@@ -107,6 +114,14 @@ public class PunchItemsController(
                 NewValue = response,
             });
             return Ok(response);
+        }
+        catch (ConstructionProjectKeyException exception)
+        {
+            return BadRequest(new { code = exception.Code, field = exception.Field, message = exception.Message });
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return Changed();
         }
         catch (PunchItemOperationException ex)
         {
@@ -168,6 +183,10 @@ public class PunchItemsController(
             });
             return Ok(response);
         }
+        catch (DbUpdateConcurrencyException)
+        {
+            return Changed();
+        }
         catch (PunchItemOperationException ex)
         {
             return OperationFailure(ex);
@@ -221,6 +240,12 @@ public class PunchItemsController(
             return OperationFailure(ex);
         }
     }
+
+    private ConflictObjectResult Changed() => Conflict(new
+    {
+        code = "PUNCH_CHANGED",
+        message = "Lỗi này vừa được người khác cập nhật. Tải lại danh sách rồi thử lại.",
+    });
 
     private BadRequestObjectResult OperationFailure(PunchItemOperationException exception) => exception.Code is null
         ? BadRequest(new { message = exception.Message })

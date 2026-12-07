@@ -57,6 +57,9 @@ public interface IProjectAccessService
     /// else its source dossier's. <see cref="ConstructionProjectKey.ResolveAsync"/> decides the Project and refuses a
     /// dossier of another Project, so the two can only differ on a request the service then rejects.
     /// </summary>
+    /// <summary>Active people who can see the Project, so the only ones a construction record can be given to.</summary>
+    Task<IReadOnlySet<int>> GetConstructionAssigneeIdsAsync(int operationalProjectId, CancellationToken ct = default);
+
     Task<int?> ResolveConstructionCreateProjectIdAsync(int? operationalProjectId, int? designProjectId, CancellationToken ct = default);
     Task<int?> ResolveDesignCreateOperationalProjectIdAsync(int? operationalProjectId, int? contractId, CancellationToken ct = default);
     Task<int?> ResolveDesignProjectIdAsync(DesignProjectResourceType resourceType, int resourceId, CancellationToken ct = default);

@@ -288,7 +288,7 @@ BCH ghi nhật ký, lập biên bản nghiệm thu từng phần và punchlist. 
 3. **Given** biên bản nghiệm thu, **When** người lập hoặc người gửi duyệt hoặc từ chối, **Then** server từ chối. Từ chối thì người gửi nhận thông báo và biên bản sửa rồi gửi lại.
 4. **Given** biên bản Đã duyệt hoặc Đã huỷ, **Then** bị khóa.
 5. **Given** punchlist Đã sửa, **When** người có quyền `construction.punch.verify` xác nhận, **Then** phải phân loại nguyên nhân gốc. Nguyên nhân Thiết kế cần bộ hồ sơ thiết kế nguồn của Dự án; Punch chưa có thì người xác nhận gắn một bộ khi xác nhận, một lần, và server từ chối bộ của Dự án khác. Mở lại tăng số lần mở lại.
-6. **Given** vai trò không có quyền xem tất cả, **Then** chỉ thấy hồ sơ liên quan phân công, công việc mình phụ trách, mình tạo hoặc tham gia duyệt.
+6. **Given** vai trò không có quyền xem tất cả, **Then** chỉ thấy hồ sơ liên quan phân công, công việc mình phụ trách, mình tạo hoặc tham gia duyệt. Công việc thi công, nhật ký và Punch theo đội Dự án (`specs/001-projects/spec.md` FR-027): cả đội thấy, người phụ trách hoặc người xử lý phải là người thấy được Dự án.
 
 ---
 
