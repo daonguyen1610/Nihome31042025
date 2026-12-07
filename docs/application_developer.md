@@ -1722,7 +1722,8 @@ dòng đó hoặc giữ migration.
   `400 CONSTRUCTION_PROJECT_REQUIRED`; bộ hồ sơ thuộc Dự án khác trả
   `400 DESIGN_PROJECT_OTHER_PROJECT` (`field: designProjectId`). `PUT` không đổi Dự án và bộ hồ sơ
   nguồn. Mã nhiệm vụ, mã Punch và ngày nhật ký duy nhất theo Dự án; hai người lấy cùng mã tiếp
-  theo thì người sau nhận `409 CONSTRUCTION_CODE_CONFLICT` và gửi lại.
+  theo thì người sau nhận `409 CONSTRUCTION_CODE_CONFLICT` và gửi lại. Hai người lưu nhật ký
+  cùng ngày thì người sau nhận `400` như khi ngày đã có nhật ký.
 - Punch nguyên nhân `Design` không có bộ hồ sơ nguồn trả `400 DESIGN_PUNCH_REQUIRES_DOSSIER` khi
   tạo, sửa hoặc xác nhận.
 - Quyền đọc và ghi theo Dự án (`ProjectAccessService.CanAccessConstructionRecordsAsync`): đội Dự

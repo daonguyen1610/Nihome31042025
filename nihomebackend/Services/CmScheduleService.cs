@@ -46,7 +46,7 @@ public sealed class CmScheduleService(AppDbContext db, IConstructionTaskService 
         var proposed = eligible.Select(x =>
         {
             var node = crmNodes[x.ProjectScheduleNodeId!.Value];
-            var leaf = !tasks.Any(child => child.DesignProjectId == x.DesignProjectId && !string.IsNullOrWhiteSpace(x.Wbs) &&
+            var leaf = !tasks.Any(child => !string.IsNullOrWhiteSpace(x.Wbs) &&
                 child.Id != x.Id && child.Wbs != null && child.Wbs.StartsWith(x.Wbs + ".", StringComparison.Ordinal));
             return new CmScheduleLine(x.Id, x.DesignProjectId, node.NodeId, x.Wbs ?? x.TaskCode, x.Name,
                 node.PlannedStart, node.PlannedEnd, x.PlannedStart, x.PlannedEnd,
@@ -121,7 +121,7 @@ public sealed class CmScheduleService(AppDbContext db, IConstructionTaskService 
         Require(lines.GroupBy(x => x.Wbs).All(x => x.Count() == 1), "taskSetInvalid");
         foreach (var line in lines)
         {
-            var parents = lines.Where(x => x.DesignProjectId == line.DesignProjectId && line.Wbs.StartsWith(x.Wbs + ".", StringComparison.Ordinal));
+            var parents = lines.Where(x => line.Wbs.StartsWith(x.Wbs + ".", StringComparison.Ordinal));
             Require(parents.All(x => x.PlannedStart <= line.PlannedStart && x.PlannedEnd >= line.PlannedEnd), "outsideCrm");
         }
         var resolved = new HashSet<int>();

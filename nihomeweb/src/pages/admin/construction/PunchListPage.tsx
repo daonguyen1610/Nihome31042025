@@ -336,7 +336,8 @@ export const PunchListPanel = ({
   // ---- create ----
   const openCreate = () => {
     setCreateForm(emptyForm());
-    setCreateDossierId(designProjectId);
+    // With a Project in scope the source dossier starts empty; the user picks one on purpose.
+    setCreateDossierId(operationalProjectId == null ? designProjectId : null);
     setCreateError(null);
     setCreating(true);
   };

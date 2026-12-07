@@ -2,7 +2,7 @@ import api from "@/lib/api";
 import { postIdempotent } from "./helpers";
 export interface CmScheduleLine {
   taskId: number;
-  designProjectId: number;
+  designProjectId: number | null;
   nodeId: string;
   wbs: string;
   name: string;

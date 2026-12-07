@@ -181,7 +181,7 @@ public class SiteDiaryService(
             UpdatedByUserId = callerUserId,
         };
         db.SiteDiaries.Add(entity);
-        await db.SaveChangesAsync(ct);
+        await SaveDiaryDateAsync("Đã có nhật ký cho ngày này. Mở bản ghi cũ để chỉnh sửa thay vì tạo mới.", ct);
         logger.LogInformation("SiteDiary {Id} created on project {ProjectId} for {Date:yyyy-MM-dd}",
             entity.Id, entity.OperationalProjectId, entity.DiaryDate);
         return (await GetAsync(entity.Id, ct))!;
@@ -227,8 +227,21 @@ public class SiteDiaryService(
         entity.Note = TrimOrNull(request.Note);
         entity.UpdatedByUserId = callerUserId;
         entity.UpdatedAt = DateTime.UtcNow;
-        await db.SaveChangesAsync(ct);
+        await SaveDiaryDateAsync("Đã có nhật ký cho ngày này. Chọn ngày khác hoặc mở bản ghi hiện có.", ct);
         return await GetAsync(id, ct);
+    }
+
+    // Two people saving the same date of one Project at once: the second gets the duplicate-date answer.
+    private async Task SaveDiaryDateAsync(string duplicateMessage, CancellationToken ct)
+    {
+        try
+        {
+            await db.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateException exception) when (SequentialCodes.IsUniqueViolation(exception))
+        {
+            throw new SiteDiaryOperationException(duplicateMessage);
+        }
     }
 
     public async Task<SiteDiaryResponse> SubmitAsync(int id, int callerUserId, CancellationToken ct = default)

@@ -449,7 +449,8 @@ export function ConstructionTasksPanel({
 
   // -------- create --------
   const openCreate = () => {
-    setCreateForm(emptyCreateForm(designProjectId));
+    // With a Project in scope the source dossier starts empty; the user picks one on purpose.
+    setCreateForm(emptyCreateForm(operationalProjectId == null ? designProjectId : null));
     setCreateError(null);
     setCreating(true);
   };

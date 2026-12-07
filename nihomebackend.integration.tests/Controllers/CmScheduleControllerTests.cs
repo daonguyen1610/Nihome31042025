@@ -61,6 +61,7 @@ public sealed class CmScheduleControllerTests(NihomeWebApplicationFactory factor
     [Theory]
     [InlineData("outside", "outsideCrm")]
     [InlineData("parent", "outsideCrm")]
+    [InlineData("mixedparent", "outsideCrm")]
     [InlineData("missing", "taskSetInvalid")]
     [InlineData("unlinked", "unlinkedTasks")]
     [InlineData("badweight", "weightTotalInvalid")]
@@ -71,6 +72,19 @@ public sealed class CmScheduleControllerTests(NihomeWebApplicationFactory factor
         await Login("SUPER_ADMIN");
         await Error(fixture.Project, "baselines", fixture.Payload, code);
         (await WithDbAsync(db => db.CmScheduleBaselines.CountAsync(x => x.OperationalProjectId == fixture.Project))).Should().Be(0);
+    }
+
+    [Fact]
+    public async Task Draft_NestsTasksByWbs_WhateverTheirSourceDossier()
+    {
+        // Child tasks without a source dossier still sit under parent 1 of the same Project.
+        var fixture = await FixtureAsync("mixed");
+        await Login("SUPER_ADMIN");
+        var workspace = await ReadJsonAsync(await Client.GetAsync(Root(fixture.Project)));
+        workspace.GetProperty("proposed").EnumerateArray()
+            .Single(x => x.GetProperty("wbs").GetString() == "1").GetProperty("isLeaf").GetBoolean().Should().BeFalse();
+        var created = await Post(fixture.Project, "baselines", fixture.Payload);
+        created.GetProperty("status").GetString().Should().Be("Draft");
     }
 
     [Fact]
@@ -391,7 +405,7 @@ public sealed class CmScheduleControllerTests(NihomeWebApplicationFactory factor
                 var node = new ProjectScheduleNode { Id = Guid.NewGuid(), OperationalProject = project };
                 db.ProjectScheduleNodes.Add(node);
                 crm.Items.Add(new ProjectScheduleItem { Node = node, NodeId = node.Id, WbsCode = wbs, Title = "Thi công móng " + wbs, PlannedStart = start, PlannedEnd = end });
-                var task = new ConstructionTask { DesignProject = design, OperationalProject = project, ProjectScheduleNodeId = scenario == "unlinked" && wbs == "1.2" ? null : node.Id, TaskCode = "TC-" + wbs, Wbs = wbs, Name = "Thi công móng " + wbs, PlannedStart = start, PlannedEnd = end, ProgressPercent = wbs == "1" ? 99 : 0 };
+                var task = new ConstructionTask { DesignProject = scenario.StartsWith("mixed") && wbs != "1" ? null : design, OperationalProject = project, ProjectScheduleNodeId = scenario == "unlinked" && wbs == "1.2" ? null : node.Id, TaskCode = "TC-" + wbs, Wbs = wbs, Name = "Thi công móng " + wbs, PlannedStart = start, PlannedEnd = end, ProgressPercent = wbs == "1" ? 99 : 0 };
                 db.ConstructionTasks.Add(task); tasks.Add(task);
             }
             await db.SaveChangesAsync();
@@ -399,7 +413,7 @@ public sealed class CmScheduleControllerTests(NihomeWebApplicationFactory factor
             {
                 leafId = task.Id;
                 if (scenario == "missing" && task.Wbs == "1.2") continue;
-                inputs.Add(new { taskId = task.Id, plannedStart = scenario == "outside" ? start.AddDays(-1) : scenario == "parent" && task.Wbs == "1" ? start.AddDays(1) : start, plannedEnd = end, weight = task.Wbs == "1" ? 0 : task.Wbs == "1.1" ? scenario == "badweight" ? 30 : 40 : 60, isMilestone = false });
+                inputs.Add(new { taskId = task.Id, plannedStart = scenario == "outside" ? start.AddDays(-1) : scenario is "parent" or "mixedparent" && task.Wbs == "1" ? start.AddDays(1) : start, plannedEnd = end, weight = task.Wbs == "1" ? 0 : task.Wbs == "1.1" ? scenario == "badweight" ? 30 : 40 : 60, isMilestone = false });
             }
             return (project.Id, leafId, (object)new { changeReason = "Triển khai kế hoạch thi công phần móng", weightBasisNote = "Tỷ trọng theo phạm vi khối lượng công tác móng", workingDaysOfWeek = new[] { 1, 2, 3, 4, 5, 6 }, nonWorkingDates = Array.Empty<DateOnly>(), siteManagerUserId = site, items = inputs });
         });

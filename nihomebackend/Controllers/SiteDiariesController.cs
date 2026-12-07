@@ -76,10 +76,6 @@ public class SiteDiariesController(
         {
             return BadRequest(new { code = exception.Code, field = exception.Field, message = exception.Message });
         }
-        catch (ConstructionCodeConflictException exception)
-        {
-            return Conflict(new { code = ConstructionCodeConflictException.ErrorCode, message = exception.Message });
-        }
         catch (SiteDiaryOperationException ex)
         {
             return BadRequest(new { message = ex.Message, code = ex.Code });
