@@ -12,8 +12,6 @@ public sealed class MaterialSampleUpsertRequest : IConcurrencyRequest
     public string? Origin { get; set; }
     public string? Supplier { get; set; }
     public string? UsageLocation { get; set; }
-    /// <summary>yyyy-MM-dd. Optional until the slip is submitted.</summary>
-    public string? NeedByDate { get; set; }
     public List<int>? BoqLineIds { get; set; }
     public string? RowVersion { get; set; }
 }

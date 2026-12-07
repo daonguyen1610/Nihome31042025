@@ -141,7 +141,8 @@ public sealed class ConstructionOperationsService(AppDbContext db, IProcurementS
             // A pending request is already in the committed total; only a draft adds its own quantity.
             committed.GetValueOrDefault(x.ProjectBoqLineId!.Value) +
             (x.Status == ConstructionReviewStatus.Draft ? x.Quantity : 0m)));
-        var warnings = await SampleWarningsAsync(projectId, open, ct);
+        // FR-041: every material request with a BOQ line shows the warning, whatever its status.
+        var warnings = await SampleWarningsAsync(projectId, items.Where(x => x.Type == ConstructionResourceType.Material).ToList(), ct);
         return items.Select(x => Map(x) with
         {
             BoqUsageLevel = levels.TryGetValue(x.Id, out var level) ? level : null,
@@ -150,7 +151,7 @@ public sealed class ConstructionOperationsService(AppDbContext db, IProcurementS
     }
 
     /// <summary>
-    /// Warns on open material requests whose BOQ item has a sample slip that is not approved yet (PH-06). BCH raises
+    /// Warns on material requests whose BOQ item has a sample slip that is not approved yet (PH-06). BCH raises
     /// these, and CM approves them before the system turns them into material requests that BCH cannot open.
     /// </summary>
     private async Task<Dictionary<int, IReadOnlyList<MaterialSampleWarning>>> SampleWarningsAsync(
@@ -159,10 +160,11 @@ public sealed class ConstructionOperationsService(AppDbContext db, IProcurementS
         var lineIds = items.Where(x => x.ProjectBoqLineId.HasValue).Select(x => x.ProjectBoqLineId!.Value).Distinct().ToList();
         if (lineIds.Count == 0) return [];
         var codes = await db.ProjectBoqLines.AsNoTracking().Where(x => lineIds.Contains(x.Id)).ToDictionaryAsync(x => x.Id, x => x.ItemCode, ct);
-        var found = await MaterialSampleWarnings.ForItemsAsync(db,
-            items.Where(x => x.ProjectBoqLineId.HasValue).Select(x => (projectId, codes[x.ProjectBoqLineId!.Value])), ct);
-        return items.Where(x => x.ProjectBoqLineId.HasValue && found.ContainsKey((projectId, codes[x.ProjectBoqLineId!.Value])))
-            .ToDictionary(x => x.Id, x => (IReadOnlyList<MaterialSampleWarning>)found[(projectId, codes[x.ProjectBoqLineId!.Value])]);
+        var keyed = items.Where(x => x.ProjectBoqLineId.HasValue)
+            .Select(x => (x.Id, Key: (projectId, ItemCode: codes[x.ProjectBoqLineId!.Value]))).ToList();
+        var found = await MaterialSampleWarnings.ForItemsAsync(db, keyed.Select(x => x.Key), ct);
+        return keyed.Where(x => found.ContainsKey(x.Key))
+            .ToDictionary(x => x.Id, x => (IReadOnlyList<MaterialSampleWarning>)found[x.Key]);
     }
 
     // NICON answer 9: usage = approved + pending MRs on the line. Pending means material requests
@@ -261,9 +263,7 @@ public sealed class ConstructionOperationsService(AppDbContext db, IProcurementS
         var item = await db.ConstructionResourceRequests.AsNoTracking()
             .SingleOrDefaultAsync(x => x.OperationalProjectId == projectId && x.Id == id, ct);
         if (item is null) return null;
-        var open = item.Type == ConstructionResourceType.Material &&
-            item.Status is ConstructionReviewStatus.Draft or ConstructionReviewStatus.PendingCmReview;
-        var warnings = open ? await SampleWarningsAsync(projectId, [item], ct) : [];
+        var warnings = item.Type == ConstructionResourceType.Material ? await SampleWarningsAsync(projectId, [item], ct) : [];
         return Map(item) with { MaterialSampleWarnings = warnings.GetValueOrDefault(item.Id) };
     }
 

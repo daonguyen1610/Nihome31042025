@@ -2914,7 +2914,7 @@ không nhắc; lỗi gửi chỉ ghi log.
 Cảnh báo trên yêu cầu: `MaterialSampleWarnings.ForItemsAsync` nhận một lô (dự án, mã hàng) và chạy một truy vấn. Mã hàng có phiếu
 mà chưa phiếu nào `Passed` hoặc `PassedWithComments` thì cảnh báo; phiếu `Draft` tính, phiếu `Cancelled` không tính, mã hàng chưa
 có phiếu thì không. Kết quả nằm ở `MaterialRequestLineResponse.MaterialSampleWarnings` (danh sách, chi tiết và workspace của
-yêu cầu vật tư) và `ConstructionResourceRequestResponse.MaterialSampleWarnings` (yêu cầu nguồn lực loại vật tư còn mở, danh
+yêu cầu vật tư) và `ConstructionResourceRequestResponse.MaterialSampleWarnings` (yêu cầu nguồn lực loại vật tư có dòng BOQ, ở mọi trạng thái, danh
 sách và chi tiết). Cảnh báo không chặn gửi hay duyệt. Người chỉ có quyền xem yêu cầu vẫn thấy cảnh báo; liên kết tới phiếu chỉ hiện khi
 có `construction.material-samples.view`.
 

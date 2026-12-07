@@ -45,7 +45,12 @@ public sealed class MaterialSampleReminderService(
             // Only someone who can still open the slip is reminded, so the link never ends in a 404.
             if (!await db.Users.AnyAsync(user => user.Id == item.CreatorId && user.IsActive, ct) ||
                 !await permissions.HasAsync(item.CreatorId, ViewPermission, ct) ||
-                !await access.CanViewOperationalProjectAsync(item.CreatorId, item.ProjectId, ct)) continue;
+                !await access.CanViewOperationalProjectAsync(item.CreatorId, item.ProjectId, ct))
+            {
+                // Nothing is recorded, so the reminder is sent once the creator regains access.
+                logger.LogWarning("Material sample {Id} is overdue but its creator cannot open it. Ask a project manager to follow it up.", item.SampleId);
+                continue;
+            }
             var record = new CrmDueReminder
             {
                 Kind = CrmDueReminderKinds.MaterialSampleOverdue,

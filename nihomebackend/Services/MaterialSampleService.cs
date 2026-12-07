@@ -264,9 +264,6 @@ public sealed class MaterialSampleService(
         entity.Origin = Text(request.Origin, "origin", "Nhập xuất xứ.", OriginMax);
         entity.Supplier = Text(request.Supplier, "supplier", "Nhập nhà cung cấp.", SupplierMax);
         entity.UsageLocation = Text(request.UsageLocation, "usageLocation", "Nhập vị trí dùng.", UsageLocationMax);
-        // The date belongs to the submission; an edit that does not send it keeps the one already set.
-        if (!string.IsNullOrWhiteSpace(request.NeedByDate))
-            entity.NeedByDate = ParseDate(request.NeedByDate, "needByDate", "Nhập ngày cần có ý kiến.").ToDateTime(TimeOnly.MinValue);
     }
 
     /// <summary>Linked lines that are new must belong to the approved BOQ in force; lines already linked stay when the BOQ moves on.</summary>

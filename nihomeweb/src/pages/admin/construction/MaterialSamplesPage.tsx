@@ -49,6 +49,7 @@ const STATUS_TONE: Record<MaterialSampleStatus, string> = {
 
 const RESULTS: MaterialSampleResult[] = ["Passed", "PassedWithComments", "Failed"];
 const RECIPIENTS: MaterialSampleRecipient[] = ["Owner", "Consultant"];
+// These two mirror MaterialSampleService.MaxFilesPerRound and BusinessDocumentStorageService.MaxFileSize; the server enforces them.
 const MAX_FILES = 10;
 const MAX_FILE_BYTES = 20 * 1024 * 1024;
 /** The server requires all six details of the material, so the form names the first one left empty. */
