@@ -413,7 +413,9 @@ trên `activities`, `news_articles`, `projects`, `service_items`,
 `slideshow_items`; unique `activity_categories.Name`; unique (`Key`,
 `LanguageCode`) của `translations`; unique (`EntityType`, `EntityId`,
 `FieldName`, `LanguageCode`) của `entity_translations`; `handover_records`
-unique theo `DesignProjectId` và `HandoverCode`.
+unique theo `DesignProjectId` và `HandoverCode`. Sáu bảng hồ sơ Thi công còn có
+`OperationalProjectId` (bắt buộc, khoá ngoại `Restrict`, chỉ mục thường, chưa có chỉ mục duy nhất);
+`HandoverRecordService` chặn bàn giao thứ hai cho một Dự án.
 
 ### 5.2 Migration
 
@@ -1666,6 +1668,39 @@ giao còn lưu `DesignProjectId` (permit đã lưu `OperationalProjectId`); HSE,
 `OperationalProjectId`. Aggregate liên module mới phải dùng `OperationalProjectId`; API cũ
 phải xác định đúng một dự án trước khi phát sự kiện liên module. Không thêm khoá dự án thứ
 hai khi chưa có backfill, quy tắc unique, chính sách xung đột, rehearsal và rollback.
+
+**Chuyển hồ sơ Thi công sang Dự án (Q-16, bước 1).** Migration `AddOperationalProjectToConstructionRecords`
+thêm `OperationalProjectId` cho `construction_tasks`, `site_diaries`, `punch_items`,
+`acceptance_records`, `as_built_documents`, `handover_records`. Kiểm tra trước chỉ đọc và chỉ
+xét bộ hồ sơ có dòng trong sáu bảng: `THROW 51032` khi Dự án của bộ hồ sơ khác Dự án của hợp
+đồng, `THROW 51033` khi bộ hồ sơ không có Dự án và hợp đồng cũng không cho Dự án; thông báo
+liệt kê mã bộ hồ sơ để xử lý tay. Bộ hồ sơ còn lại chưa gắn Dự án được gắn theo hợp đồng
+(`Down` không hoàn tác việc gắn và không đồng bộ vai trò đội).
+Sau backfill, migration kiểm tra toàn vẹn (`THROW 51034`) trước khi đặt NOT NULL. Danh sách bộ
+hồ sơ được gắn và số nhóm đã trùng khoá trong cùng một Dự án (không chặn) chỉ hiện qua
+`PRINT`, mà `dotnet ef` không hiển thị; trước khi chạy, lấy danh sách bằng truy vấn chỉ đọc
+dưới đây và lưu cùng bản sao lưu. Không dùng `dotnet ef migrations script`
+để thử vì `THROW` không dừng các lô sau; chạy `dotnet ef database update` trên bản sao có
+sao lưu. API tạo của sáu loại trả `400 {code:"DESIGN_PROJECT_WITHOUT_PROJECT", field:"designProjectId"}`
+khi bộ hồ sơ chưa gắn Dự án; `PUT /api/design-projects/{id}` cho gắn Dự án một lần (đổi sang
+Dự án khác vẫn bị chặn). Đọc, quyền, chỉ mục duy nhất và xóa vẫn theo `DesignProjectId` cho
+đến bước 2 và 3.
+
+```sql
+-- Bộ hồ sơ có hồ sơ Thi công: chặn (51032, 51033) hoặc sẽ gắn theo hợp đồng
+WITH used AS (
+  SELECT DesignProjectId FROM construction_tasks UNION SELECT DesignProjectId FROM site_diaries
+  UNION SELECT DesignProjectId FROM punch_items UNION SELECT DesignProjectId FROM acceptance_records
+  UNION SELECT DesignProjectId FROM as_built_documents UNION SELECT DesignProjectId FROM handover_records)
+SELECT dp.ProjectCode, dp.OperationalProjectId, c.OperationalProjectId AS ContractProjectId,
+  CASE WHEN dp.OperationalProjectId IS NOT NULL AND c.OperationalProjectId IS NOT NULL
+         AND dp.OperationalProjectId <> c.OperationalProjectId THEN '51032'
+       WHEN dp.OperationalProjectId IS NULL AND c.OperationalProjectId IS NULL THEN '51033'
+       WHEN dp.OperationalProjectId IS NULL THEN 'attach' END AS Outcome
+FROM design_projects dp LEFT JOIN contracts c ON c.Id = dp.ContractId
+WHERE dp.Id IN (SELECT DesignProjectId FROM used)
+  AND (dp.OperationalProjectId IS NULL OR dp.OperationalProjectId <> c.OperationalProjectId);
+```
 
 **Tài liệu dự án và Drive.** `ProjectDocument` là catalog và sidecar đồng bộ; SQL quyết
 định catalog, quyền và trạng thái.
@@ -3197,10 +3232,11 @@ Route `/api/handover-records` (và `/api/v1`); UI `/admin/construction/handover`
 có quyền cơ bản thì giới hạn ở bản ghi mình tạo/sở hữu và dự án mình quản lý/chủ trì.
 Lỗi nghiệp vụ `400`, ẩn/không có `404`, trùng hoặc ghi đồng thời `409`. Readiness tính ở
 server từ nghiệm thu từng phần đã duyệt, các hạng mục hoàn công bắt buộc đã duyệt, punch
-chưa xử lý, chạy thử và checklist; client chỉ hiển thị. Khoá duy nhất hiện là
-`DesignProjectId` (ranh giới tương thích); chuyển sang `OperationalProjectId` phải giữ bất
-biến một bàn giao, lịch sử, row version, tài liệu, scope, deep link và xử lý dự án thi
-công không có Design Project.
+chưa xử lý, chạy thử và checklist; client chỉ hiển thị. Khoá duy nhất bàn giao hiện vẫn là
+`DesignProjectId` (ranh giới tương thích); từ bước 1 của Q-16, tạo mới ghi cả
+`OperationalProjectId` và dịch vụ chặn bàn giao thứ hai trên cùng Dự án. Khi chuyển khoá duy
+nhất sang `OperationalProjectId` phải giữ bất biến một bàn giao, lịch sử, row version, tài
+liệu, scope, deep link và xử lý dự án thi công không có Design Project.
 
 ---
 

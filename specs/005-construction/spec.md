@@ -37,7 +37,7 @@ Chuẩn bị thi công của Phòng CM, tiến độ và S-Curve, điều kiện
 | Trình duyệt mẫu vật tư với CĐT (PH-06, TC-M06) | Implemented | Issue #522. Xem User Story 8, FR-036 đến FR-043. Phiếu một vật tư, nhiều lần trình trên một phiếu, cảnh báo không chặn trên yêu cầu vật tư và đề xuất nguồn lực. Chưa xuất sổ TC-M05, chưa có phiếu nhiều vật tư và chưa đồng bộ Drive |
 | Nghiệm thu nội bộ qua Chỉ huy trưởng và Phòng CM rồi mời chủ đầu tư (M-09) | Implemented | Issue #521. Xem User Story 9, FR-044 đến FR-050. Hồ sơ QA/QC đi Nháp, Chờ CHT kiểm tra, Chờ Phòng CM, Đạt nội bộ, Chờ CĐT, CĐT đã nghiệm thu; lịch sử lưu từng bước. Chưa làm: bước CHT cho MR và HSE (FR-023). |
 | Mobile offline cho BCH, ba cổng mobile | Target | |
-| Hồ sơ cũ gắn `DesignProjectId` | Partial | Hướng chuyển đã chốt, chưa giao (`001-projects` FR-025) |
+| Hồ sơ cũ gắn `DesignProjectId` | Partial | Bước 1 của 3 đã giao: mỗi dòng có thêm `OperationalProjectId`, một bàn giao mỗi Dự án; đọc, quyền và xóa vẫn theo `DesignProjectId` (`001-projects` FR-025) |
 
 ## Sơ đồ luồng
 
