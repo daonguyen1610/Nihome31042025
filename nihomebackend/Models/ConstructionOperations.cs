@@ -132,17 +132,42 @@ public sealed class QaQcDossier : IConcurrencyTracked
     public string ChecklistResultsJson { get; set; } = "[]";
     public string WbsCode { get; set; } = string.Empty;
     public string Title { get; set; } = string.Empty;
-    public ConstructionReviewStatus Status { get; set; } = ConstructionReviewStatus.Draft;
+    public QaQcDossierStatus Status { get; set; } = QaQcDossierStatus.Draft;
     public int CreatedByUserId { get; set; }
     public int LastEditedByUserId { get; set; }
     public DateTime? SubmittedAt { get; set; }
     public int? CmReviewedByUserId { get; set; }
     public DateTime? CmReviewedAt { get; set; }
     public string? CmDecisionReason { get; set; }
+    /// <summary>Day the owner (CĐT) or consultant (TVGS) was invited, once the dossier passed internally.</summary>
+    public DateTime? OwnerInvitedDate { get; set; }
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
     public byte[] RowVersion { get; set; } = [];
     public List<QaQcDossierEvidence> Evidence { get; set; } = [];
+    public List<QaQcDossierReview> Reviews { get; set; } = [];
+}
+
+/// <summary>Where a QA/QC dossier stands on its way from the preparer to the owner's acceptance (issue 521).</summary>
+public enum QaQcDossierStatus { Draft, PendingSiteCheck, PendingCm, InternallyAccepted, PendingOwner, OwnerAccepted }
+
+public enum QaQcReviewAction { Submitted, SiteChecked, SiteReturned, CmApproved, CmReturned, OwnerInvited, OwnerAccepted, OwnerRejected }
+
+/// <summary>One step taken on a dossier. Kept for good, so an owner result of an earlier round is never lost.</summary>
+public sealed class QaQcDossierReview
+{
+    public int Id { get; set; }
+    public int QaQcDossierId { get; set; }
+    public QaQcDossier QaQcDossier { get; set; } = null!;
+    public QaQcReviewAction Action { get; set; }
+    public int ActorUserId { get; set; }
+    public ApplicationUser Actor { get; set; } = null!;
+    public DateTime At { get; set; } = DateTime.UtcNow;
+    /// <summary>The day the invitation went out or the owner answered.</summary>
+    public DateTime? EventDate { get; set; }
+    public string? Comment { get; set; }
+    /// <summary>The signed minutes (bản scan biên bản đã ký) of an owner acceptance.</summary>
+    public long? SignedDocumentId { get; set; }
 }
 
 public sealed class QaQcDossierEvidence

@@ -214,6 +214,7 @@
     { "module": "construction.qa-qc", "action": "view" },
     { "module": "construction.qa-qc", "action": "create" },
     { "module": "construction.qa-qc", "action": "cm-review" },
+    { "module": "construction.qa-qc", "action": "site-check" },
     { "module": "construction.qa-qc", "action": "template-manage" },
     { "module": "construction.qs", "action": "view" },
     { "module": "construction.qs", "action": "create" },
@@ -549,7 +550,7 @@
         "construction.hse.view", "construction.hse.manage",
         "construction.acceptance.view", "construction.acceptance.manage",
         "construction.resource-request.view", "construction.resource-request.create",
-        "construction.qa-qc.view", "construction.qa-qc.create",
+        "construction.qa-qc.view", "construction.qa-qc.create", "construction.qa-qc.site-check",
         "construction.qs.view", "construction.qs.create", "construction.variation-orders.view", "construction.variation-orders.create",
         "profile.me.*"
       ]

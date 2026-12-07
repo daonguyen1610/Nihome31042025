@@ -9,6 +9,7 @@ import type {
   HseViolationStatus,
   PunchSeverity,
   PunchStatus,
+  QaQcDossierStatus,
   SiteDiaryStatus,
 } from "@/services/adminApi";
 
@@ -43,6 +44,14 @@ export const REVIEW_STATUS_TONE: Record<ConstructionWorkflowStatus, StatusTone> 
   CmRejected: "danger",
 };
 
+export const QA_QC_STATUS_TONE: Record<QaQcDossierStatus, StatusTone> = {
+  Draft: "muted",
+  PendingSiteCheck: "info",
+  PendingCm: "info",
+  InternallyAccepted: "indigo",
+  PendingOwner: "warning",
+  OwnerAccepted: "success",
+};
 export const BOQ_USAGE_TONE: Record<BoqUsageLevel, StatusTone> = {
   Normal: "muted",
   Yellow: "warning",

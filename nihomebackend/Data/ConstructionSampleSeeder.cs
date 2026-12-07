@@ -61,7 +61,7 @@ public static class ConstructionSampleSeeder
         SeedPreparation(db, project.Id, cm.Id, documents, now);
         var templates = SeedQaQcTemplates(db, qa.Id, now);
         db.SaveChanges();
-        SeedQaQcDossiers(db, project.Id, templates, documents, qa.Id, cm.Id, now);
+        SeedQaQcDossiers(db, project.Id, templates, documents, qa.Id, cm.Id, site.Id, now);
         SeedQsBatches(db, project.Id, documents, qs.Id, cm.Id, now);
         SeedResourceRequests(db, project.Id, site.Id, procurement.Id, cm.Id, boqLines, now);
         SeedHseViolations(db, project.Id, site.Id, qa.Id, cm.Id, now);
@@ -335,8 +335,10 @@ public static class ConstructionSampleSeeder
 
     private static void SeedQaQcDossiers(
         AppDbContext db, int projectId, List<QaQcTemplate> templates, IReadOnlyDictionary<string, long> documents,
-        int authorId, int reviewerId, DateTime now)
+        int authorId, int reviewerId, int siteId, DateTime now)
     {
+        QaQcDossierReview Step(QaQcReviewAction action, int actor, DateTime at, DateTime? eventDate = null, string? comment = null, long? signed = null) =>
+            new() { Action = action, ActorUserId = actor, At = at, EventDate = eventDate?.Date, Comment = comment, SignedDocumentId = signed };
         var concrete = templates.FirstOrDefault(x => x.Code == "QA-SAMPLE-CONCRETE");
         var mep = templates.FirstOrDefault(x => x.Code == "QA-SAMPLE-MEP");
         if (concrete is null || mep is null) return;
@@ -359,11 +361,17 @@ public static class ConstructionSampleSeeder
                 WbsCode = "WBS-3.1-FORM",
                 Title = "Nghiệm thu bê tông sàn tầng 2 — trục A–D",
                 ChecklistResultsJson = """[{"code":"C1","result":"Pass","note":"Sai số 4 mm, trong dung sai"},{"code":"C2","result":"Pass"},{"code":"C3","result":"Pass","note":"Đã đối chiếu thép chủ D16"},{"code":"C4","result":"Pass","note":"Độ sụt 120 mm"},{"code":"C5","result":"Pass"}]""",
-                Status = ConstructionReviewStatus.CmApproved,
+                Status = QaQcDossierStatus.InternallyAccepted,
                 SubmittedAt = now.AddDays(-9),
                 CmReviewedAt = now.AddDays(-8),
                 CmReviewedByUserId = reviewerId,
                 CmDecisionReason = "Hồ sơ đầy đủ, kết quả kiểm tra đạt yêu cầu thiết kế.",
+                Reviews =
+                {
+                    Step(QaQcReviewAction.Submitted, authorId, now.AddDays(-9)),
+                    Step(QaQcReviewAction.SiteChecked, siteId, now.AddDays(-8).AddHours(-6), comment: "Đã đối chiếu thực tế tại sàn tầng 2."),
+                    Step(QaQcReviewAction.CmApproved, reviewerId, now.AddDays(-8), comment: "Hồ sơ đầy đủ, kết quả kiểm tra đạt yêu cầu thiết kế."),
+                },
                 Evidence =
                 {
                     new QaQcDossierEvidence { ProjectDocumentId = documents["concrete-test"], EvidenceType = QaQcEvidenceType.LaboratoryResult },
@@ -380,8 +388,13 @@ public static class ConstructionSampleSeeder
                 WbsCode = "WBS-3.4-MEP",
                 Title = "Nghiệm thu ống gió tầng 1 — khu vực xưởng may",
                 ChecklistResultsJson = """[{"code":"M1","result":"Pass"},{"code":"M2","result":"Fail","note":"Còn 2 mối nối chưa làm kín tại trục C"}]""",
-                Status = ConstructionReviewStatus.PendingCmReview,
+                Status = QaQcDossierStatus.PendingCm,
                 SubmittedAt = now.AddDays(-2),
+                Reviews =
+                {
+                    Step(QaQcReviewAction.Submitted, authorId, now.AddDays(-2)),
+                    Step(QaQcReviewAction.SiteChecked, siteId, now.AddDays(-1)),
+                },
                 Evidence =
                 {
                     new QaQcDossierEvidence { ProjectDocumentId = documents["mep-duct-inspection"], EvidenceType = QaQcEvidenceType.AcceptanceRecord },
@@ -397,7 +410,7 @@ public static class ConstructionSampleSeeder
                 WbsCode = "WBS-3.1-COL",
                 Title = "Nghiệm thu cốt thép cột tầng 3 — trục B",
                 ChecklistResultsJson = """[{"code":"C3","result":"Pending","note":"Chờ biên bản kiểm tra thép"}]""",
-                Status = ConstructionReviewStatus.Draft,
+                Status = QaQcDossierStatus.Draft,
             },
             new QaQcDossier
             {
@@ -409,11 +422,17 @@ public static class ConstructionSampleSeeder
                 WbsCode = "WBS-3.4-ELEC",
                 Title = "Nghiệm thu tiếp địa tủ điện tổng",
                 ChecklistResultsJson = """[{"code":"M4","result":"Fail","note":"Chưa có biên bản đo điện trở tiếp địa"}]""",
-                Status = ConstructionReviewStatus.CmRejected,
+                Status = QaQcDossierStatus.PendingSiteCheck,
                 SubmittedAt = now.AddDays(-5),
                 CmReviewedAt = now.AddDays(-4),
                 CmReviewedByUserId = reviewerId,
                 CmDecisionReason = "Thiếu biên bản đo điện trở tiếp địa. Bổ sung trước khi trình lại.",
+                Reviews =
+                {
+                    Step(QaQcReviewAction.Submitted, authorId, now.AddDays(-5)),
+                    Step(QaQcReviewAction.SiteChecked, siteId, now.AddDays(-4).AddHours(-4)),
+                    Step(QaQcReviewAction.CmReturned, reviewerId, now.AddDays(-4), comment: "Thiếu biên bản đo điện trở tiếp địa. Bổ sung trước khi trình lại."),
+                },
             },
             new QaQcDossier
             {
@@ -425,11 +444,74 @@ public static class ConstructionSampleSeeder
                 WbsCode = "WBS-3.1-FOUND",
                 Title = "Nghiệm thu bê tông móng — trục 1–2",
                 ChecklistResultsJson = """[{"code":"C1","result":"Pass"},{"code":"C2","result":"Pass"},{"code":"C3","result":"Pass","note":"Thép móng đã được nghiệm thu trước khi đổ"},{"code":"C4","result":"Pass","note":"Độ sụt 110 mm"},{"code":"C5","result":"NotApplicable","note":"Đang theo dõi bảo dưỡng, chưa đến hạn đánh giá"}]""",
-                Status = ConstructionReviewStatus.PendingCmReview,
+                Status = QaQcDossierStatus.PendingSiteCheck,
                 SubmittedAt = now.AddHours(-6),
+                Reviews = { Step(QaQcReviewAction.Submitted, authorId, now.AddHours(-6)) },
                 Evidence =
                 {
                     new QaQcDossierEvidence { ProjectDocumentId = documents["concrete-test"], EvidenceType = QaQcEvidenceType.LaboratoryResult },
+                },
+            },
+            new QaQcDossier
+            {
+                Code = "QA-SAMPLE-006",
+                QaQcTemplate = concrete,
+                TemplateVersion = concrete.Version,
+                TemplateSnapshotJson = concrete.SchemaJson,
+                IfcReleaseId = ifcReleaseId,
+                WbsCode = "WBS-3.1-COL",
+                Title = "Nghiệm thu cốt thép móng — trục 3–4",
+                ChecklistResultsJson = """[{"code":"C3","result":"Pass","note":"Thép chủ D16, khoảng cách đai đúng bản vẽ"}]""",
+                Status = QaQcDossierStatus.PendingOwner,
+                SubmittedAt = now.AddDays(-6),
+                CmReviewedAt = now.AddDays(-4),
+                CmReviewedByUserId = reviewerId,
+                CmDecisionReason = "Đạt, mời chủ đầu tư.",
+                OwnerInvitedDate = now.AddDays(-2).Date,
+                Reviews =
+                {
+                    Step(QaQcReviewAction.Submitted, authorId, now.AddDays(-6)),
+                    Step(QaQcReviewAction.SiteChecked, siteId, now.AddDays(-5)),
+                    Step(QaQcReviewAction.CmApproved, reviewerId, now.AddDays(-4), comment: "Đạt, mời chủ đầu tư."),
+                    Step(QaQcReviewAction.OwnerInvited, siteId, now.AddDays(-2), now.AddDays(-2)),
+                },
+                Evidence =
+                {
+                    new QaQcDossierEvidence { ProjectDocumentId = documents["rebar-inspection"], EvidenceType = QaQcEvidenceType.AcceptanceRecord },
+                },
+            },
+            new QaQcDossier
+            {
+                Code = "QA-SAMPLE-007",
+                QaQcTemplate = concrete,
+                TemplateVersion = concrete.Version,
+                TemplateSnapshotJson = concrete.SchemaJson,
+                IfcReleaseId = ifcReleaseId,
+                WbsCode = "WBS-3.1-FORM",
+                Title = "Nghiệm thu cốp pha dầm sàn tầng 1",
+                ChecklistResultsJson = """[{"code":"C1","result":"Pass","note":"Sai số 3 mm sau khi chỉnh lại"}]""",
+                Status = QaQcDossierStatus.OwnerAccepted,
+                SubmittedAt = now.AddDays(-12),
+                CmReviewedAt = now.AddDays(-11),
+                CmReviewedByUserId = reviewerId,
+                CmDecisionReason = "Đạt sau khi chỉnh cốp pha.",
+                OwnerInvitedDate = now.AddDays(-9).Date,
+                Reviews =
+                {
+                    Step(QaQcReviewAction.Submitted, authorId, now.AddDays(-20)),
+                    Step(QaQcReviewAction.SiteChecked, siteId, now.AddDays(-19)),
+                    Step(QaQcReviewAction.CmApproved, reviewerId, now.AddDays(-18), comment: "Đạt, mời chủ đầu tư."),
+                    Step(QaQcReviewAction.OwnerInvited, siteId, now.AddDays(-17), now.AddDays(-17)),
+                    Step(QaQcReviewAction.OwnerRejected, siteId, now.AddDays(-15), now.AddDays(-15), "Cốp pha dầm trục B lệch 8 mm, chỉnh lại rồi mời lại."),
+                    Step(QaQcReviewAction.Submitted, authorId, now.AddDays(-12)),
+                    Step(QaQcReviewAction.SiteChecked, siteId, now.AddDays(-12).AddHours(6)),
+                    Step(QaQcReviewAction.CmApproved, reviewerId, now.AddDays(-11), comment: "Đạt sau khi chỉnh cốp pha."),
+                    Step(QaQcReviewAction.OwnerInvited, siteId, now.AddDays(-9), now.AddDays(-9)),
+                    Step(QaQcReviewAction.OwnerAccepted, siteId, now.AddDays(-7), now.AddDays(-7), "CĐT đã ký biên bản nghiệm thu.", documents["mep-duct-inspection"]),
+                },
+                Evidence =
+                {
+                    new QaQcDossierEvidence { ProjectDocumentId = documents["mep-duct-inspection"], EvidenceType = QaQcEvidenceType.AcceptanceRecord },
                 },
             },
         };

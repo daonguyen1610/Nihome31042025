@@ -2927,6 +2927,27 @@ PM, QS công trường, quản lý thiết kế, KTS, kỹ sư MEP và kết c�
 BGĐ có `view` qua mẫu `**.view`; Kế toán, Kho và Pháp lý không có. Dự án có phiếu thì `DeletionImpactPlanner` báo nhóm
 `operations.materialSamples` ở mức `Block`. Xuất sổ TC-M05, phiếu nhiều vật tư theo TC-M06 và đồng bộ Google Drive là việc để sau.
 
+**Nghiệm thu nội bộ hồ sơ QA/QC (M-09, issue #521).** `QaQcDossier.Status` là enum `QaQcDossierStatus` (lưu chuỗi):
+`Draft`, `PendingSiteCheck`, `PendingCm`, `InternallyAccepted`, `PendingOwner`, `OwnerAccepted`. Mỗi bước ghi một dòng
+`QaQcDossierReview` (bảng `qa_qc_dossier_reviews`: hành động, người, thời điểm, ngày mời hoặc ngày có kết quả, ý kiến,
+`SignedDocumentId`); lịch sử không bị xóa khi hồ sơ quay về Nháp. Dịch vụ `IQaQcAcceptanceService` (`QaQcAcceptanceService`) chạy mỗi
+bước trong một giao dịch Serializable với `RowVersion`. Route con của `/construction/qa-qc/dossiers/{id}`:
+| Method/path | Permission | Mục đích |
+|---|---|---|
+| `POST /submit` | `construction.qa-qc.create` | Nháp tới `PendingSiteCheck`; hồ sơ do CHT lập tới `PendingCm` |
+| `POST /site-check` | `construction.qa-qc.site-check` | CHT kiểm tra đạt (`approved`) hoặc trả lại (cần `reason`), về `Draft` |
+| `POST /cm-decision` | `construction.qa-qc.cm-review` | Phòng CM duyệt tới `InternallyAccepted` hoặc trả lại kèm lý do |
+| `POST /owner-invite` | `construction.qa-qc.site-check` | `invitedDate` (yyyy-MM-dd) tới `PendingOwner` |
+| `POST /owner-result` | `construction.qa-qc.site-check` | `accepted`, `resultDate`, `comment`, `signedDocumentId`; đạt tới `OwnerAccepted`, không đạt về `Draft` |
+CHT là `SiteManagerUserId` của `CmScheduleBaseline` Published mới nhất, đọc lúc làm và phải còn là thành viên dự án
+(`QaQcAcceptanceService.SiteManagerOfAsync`); quyền `site-check` chỉ cho vào endpoint, server vẫn so với người này. Người lập và
+người sửa gần nhất không kiểm tra hay duyệt hồ sơ. Ngày mời nằm giữa ngày `CmReviewedAt` và hôm nay, ngày kết quả giữa ngày mời và hôm nay
+(múi giờ ADMIN). Bản scan phải là `ProjectDocument` còn hiệu lực của cùng dự án và được thêm vào bằng chứng hồ sơ, nên không xóa được tệp.
+Lỗi nghiệp vụ trả `400 {code, field, message}` với mã `QAQC_*` (`NOT_IN_STEP`, `NO_SITE_MANAGER`, `NOT_SITE_MANAGER`, `SELF_REVIEW`,
+`REASON_REQUIRED`, `NOT_PREPARER`, `DATE_INVALID`, `DATE_OUT_OF_RANGE`, `SIGNED_SCAN_REQUIRED`, `SIGNED_SCAN_INVALID`); trình duyệt dịch theo
+`construction.qaQc.error.*`. Chờ tôi duyệt có hai nguồn `QaQcSiteCheck` và `QaQcCmReview`, không ủy quyền được. Chỉ xóa được hồ sơ `Draft`.
+Migration `AddQaQcAcceptanceChain` đổi `CmApproved` thành `InternallyAccepted`, `PendingCmReview` thành `PendingCm`, `CmRejected` thành `Draft`
+(lý do cũ chép vào lịch sử).
 **Phát sinh công trường (VO, PH-05 / M-10).** Route
 `/api/operational-projects/{projectId}/construction/variation-orders` (và `/api/v1`), dịch vụ
 `IVariationOrderService`:

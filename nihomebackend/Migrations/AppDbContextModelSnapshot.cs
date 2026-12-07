@@ -10158,6 +10158,9 @@ namespace nihomebackend.Migrations
                     b.Property<int>("OperationalProjectId")
                         .HasColumnType("int");
 
+                    b.Property<DateTime?>("OwnerInvitedDate")
+                        .HasColumnType("datetime2");
+
                     b.Property<Guid?>("ProjectScheduleNodeId")
                         .HasColumnType("uniqueidentifier");
 
@@ -10230,6 +10233,47 @@ namespace nihomebackend.Migrations
                     b.HasIndex("ProjectDocumentId");
 
                     b.ToTable("qa_qc_dossier_evidence", (string)null);
+                });
+
+            modelBuilder.Entity("NihomeBackend.Models.QaQcDossierReview", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Action")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<int>("ActorUserId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("At")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Comment")
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
+                    b.Property<DateTime?>("EventDate")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("QaQcDossierId")
+                        .HasColumnType("int");
+
+                    b.Property<long?>("SignedDocumentId")
+                        .HasColumnType("bigint");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ActorUserId");
+
+                    b.HasIndex("QaQcDossierId");
+
+                    b.ToTable("qa_qc_dossier_reviews", (string)null);
                 });
 
             modelBuilder.Entity("NihomeBackend.Models.QaQcTemplate", b =>
@@ -17545,6 +17589,25 @@ namespace nihomebackend.Migrations
                     b.Navigation("QaQcDossier");
                 });
 
+            modelBuilder.Entity("NihomeBackend.Models.QaQcDossierReview", b =>
+                {
+                    b.HasOne("NihomeBackend.Models.ApplicationUser", "Actor")
+                        .WithMany()
+                        .HasForeignKey("ActorUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("NihomeBackend.Models.QaQcDossier", "QaQcDossier")
+                        .WithMany("Reviews")
+                        .HasForeignKey("QaQcDossierId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Actor");
+
+                    b.Navigation("QaQcDossier");
+                });
+
             modelBuilder.Entity("NihomeBackend.Models.Quote", b =>
                 {
                     b.HasOne("NihomeBackend.Models.ApplicationUser", "ApprovalApprover")
@@ -19173,6 +19236,8 @@ namespace nihomebackend.Migrations
             modelBuilder.Entity("NihomeBackend.Models.QaQcDossier", b =>
                 {
                     b.Navigation("Evidence");
+
+                    b.Navigation("Reviews");
                 });
 
             modelBuilder.Entity("NihomeBackend.Models.Quote", b =>

@@ -224,6 +224,14 @@ export function extractApiError(err: unknown, fallback?: string, translate?: Tra
             .replace(/_([a-z])/g, (_, letter: string) => letter.toUpperCase())}`,
         );
       }
+      if (typeof data.code === "string" && data.code.startsWith("QAQC_")) {
+        return translate(
+          `construction.qaQc.error.${data.code
+            .slice("QAQC_".length)
+            .toLowerCase()
+            .replace(/_([a-z])/g, (_, letter: string) => letter.toUpperCase())}`,
+        );
+      }
       if (typeof data.code === "string" && data.code.startsWith("KPI_")) {
         return translate(kpiCodeKey(data.code));
       }

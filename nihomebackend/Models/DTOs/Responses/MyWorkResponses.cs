@@ -102,6 +102,8 @@ public static class PendingApprovalSources
     public const string MaterialRequest = "MaterialRequest";
     public const string VariationOrderCheck = "VariationOrderCheck";
     public const string VariationOrder = "VariationOrder";
+    public const string QaQcSiteCheck = "QaQcSiteCheck";
+    public const string QaQcCmReview = "QaQcCmReview";
     public const string DesignTask = "DesignTask";
     public const string DesignReview = "DesignReview";
     public const string CmSchedule = "CmSchedule";
