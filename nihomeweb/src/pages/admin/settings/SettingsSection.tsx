@@ -31,7 +31,10 @@ const SettingsSection = ({
     <section
       id={settingsSectionId(sectionKey)}
       aria-labelledby={titleId}
-      className={cn("scroll-mt-24 border-t px-4 py-6 first:border-t-0 sm:px-6 sm:py-8", className)}
+      className={cn(
+        "scroll-mt-24 border-t px-4 py-6 transition-colors first:border-t-0 data-[arrived=true]:bg-muted/60 sm:px-6 sm:py-8",
+        className,
+      )}
     >
       <header className="flex items-start gap-3">
         <Icon className="mt-0.5 h-5 w-5 shrink-0 text-primary" aria-hidden="true" />
@@ -40,7 +43,7 @@ const SettingsSection = ({
             {title}
           </h2>
           {description ? (
-            <p id={descriptionId} className="mt-1 max-w-prose text-sm text-muted-foreground">
+            <p id={descriptionId} className="mt-1 max-w-xl text-sm text-muted-foreground">
               {description}
             </p>
           ) : null}

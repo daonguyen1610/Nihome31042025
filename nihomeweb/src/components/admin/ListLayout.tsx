@@ -3,6 +3,7 @@ import { Columns3, Info, SlidersHorizontal } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { ScrollableTabsList } from "@/components/ui/scrollable-tabs-list";
 import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
@@ -11,6 +12,30 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { useI18n } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
+
+/** An info button that opens help text in a popover, so the page itself shows only what people act on. */
+export function HelpButton({ children }: { children: ReactNode }) {
+  const { t } = useI18n();
+  return (
+    <Popover>
+      <PopoverTrigger asChild>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          className="-my-2 h-11 w-11 text-muted-foreground"
+          aria-label={t("list.pageHelp")}
+          title={t("list.pageHelp")}
+        >
+          <Info className="h-5 w-5" />
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent align="start" className="w-80 max-w-[calc(100vw-2rem)] space-y-2 text-sm">
+        {children}
+      </PopoverContent>
+    </Popover>
+  );
+}
 
 /**
  * The one page heading: name, how many records and the page's actions. Its help text waits behind
@@ -36,25 +61,7 @@ export function PageHeader({
         {count !== undefined && (
           <span className="tabular-nums text-muted-foreground">({count})</span>
         )}
-        {description && (
-          <Popover>
-            <PopoverTrigger asChild>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                className="-my-2 h-11 w-11 text-muted-foreground"
-                aria-label={t("list.pageHelp")}
-                title={t("list.pageHelp")}
-              >
-                <Info className="h-5 w-5" />
-              </Button>
-            </PopoverTrigger>
-            <PopoverContent align="start" className="w-80 max-w-[calc(100vw-2rem)] text-sm">
-              {description}
-            </PopoverContent>
-          </Popover>
-        )}
+        {description && <HelpButton>{description}</HelpButton>}
       </div>
       {actions && <div className="flex shrink-0 flex-wrap gap-2">{actions}</div>}
     </header>
@@ -141,11 +148,14 @@ export function PageTabs<T extends string>({
   value: T;
   onChange: (next: T) => void;
 }) {
+  const { t } = useI18n();
   return (
     <Tabs value={value} onValueChange={(next) => onChange(next as T)}>
-      <TabsList
+      <ScrollableTabsList
         aria-label={label}
-        className="flex h-auto w-full flex-wrap justify-start gap-x-1 rounded-none bg-transparent p-0 shadow-[inset_0_-1px_0_hsl(var(--border))] pointer-coarse:min-h-0"
+        previousLabel={t("common.prev")}
+        nextLabel={t("common.next")}
+        className="gap-x-1 whitespace-nowrap rounded-none bg-transparent p-0 shadow-[inset_0_-1px_0_hsl(var(--border))] pointer-coarse:min-h-0"
       >
         {tabs.map((tab) => (
           <TabsTrigger
@@ -154,12 +164,12 @@ export function PageTabs<T extends string>({
             data-testid={tab.testId}
             // The page renders the panel itself, so there is no tab panel to point at.
             aria-controls={undefined}
-            className="shrink-0 rounded-none border-b-2 border-transparent px-3 py-2.5 text-muted-foreground ring-offset-0 hover:text-foreground focus-visible:ring-inset focus-visible:ring-offset-0 data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:text-primary data-[state=active]:shadow-none"
+            className="min-h-11 shrink-0 rounded-none border-b-2 border-transparent px-3 py-2.5 text-muted-foreground ring-offset-0 hover:text-foreground focus-visible:ring-inset focus-visible:ring-offset-0 data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:text-primary data-[state=active]:shadow-none"
           >
             {tab.label}
           </TabsTrigger>
         ))}
-      </TabsList>
+      </ScrollableTabsList>
     </Tabs>
   );
 }

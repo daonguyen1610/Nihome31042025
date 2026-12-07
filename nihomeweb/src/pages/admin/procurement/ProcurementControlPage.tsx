@@ -84,7 +84,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Tabs, TabsContent, TabsTrigger } from "@/components/ui/tabs";
+import { ScrollableTabsList } from "@/components/ui/scrollable-tabs-list";
 import { Textarea } from "@/components/ui/textarea";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useToast } from "@/hooks/use-toast";
@@ -185,13 +186,7 @@ const ProcurementControlPage = ({ group = "control" }: { group?: ProcurementGrou
   const projectIdRef = useRef(projectId);
   const requestLoadIdRef = useRef(0);
   const dialogTriggerRef = useRef<HTMLElement | null>(null);
-  const tabsScrollRef = useRef<HTMLDivElement>(null);
   const [workspace, setWorkspace] = useState<ProcurementWorkspaceResponse | null>(null);
-  useEffect(() => {
-    tabsScrollRef.current
-      ?.querySelector('[data-state="active"]')
-      ?.scrollIntoView({ block: "nearest", inline: "center" });
-  }, [activeTab, workspace]);
   const [users, setUsers] = useState<UserOption[]>([]);
   const [procurementUsers, setProcurementUsers] = useState<UserOption[]>([]);
   const [contracts, setContracts] = useState<ContractResponse[]>([]);
@@ -1110,55 +1105,55 @@ const ProcurementControlPage = ({ group = "control" }: { group?: ProcurementGrou
             }}
             className="space-y-4"
           >
-            <div
-              ref={tabsScrollRef}
-              className="overflow-x-auto pb-1 [scrollbar-width:thin] [&::-webkit-scrollbar]:h-1.5 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-border [&::-webkit-scrollbar-track]:bg-transparent"
+            <ScrollableTabsList
+              previousLabel={t("common.prev")}
+              nextLabel={t("common.next")}
+              centerActiveTab
+              className="whitespace-nowrap"
             >
-              <TabsList className="h-auto w-max min-w-full justify-start">
-                {canViewIfc && groupTabs.includes("ifc") && (
-                  <TabsTrigger value="ifc">{t("procurement.ifc.title")}</TabsTrigger>
-                )}
-                {canViewResources && groupTabs.includes("resources") && (
-                  <TabsTrigger value="resources">{t("construction.handoff.title")}</TabsTrigger>
-                )}
-                {canViewAlerts && groupTabs.includes("alerts") && (
-                  <TabsTrigger value="alerts">
-                    <TriangleAlert className="mr-2 h-4 w-4" />
-                    {t("procurement.tabs.alerts")} ({alertTotal})
-                  </TabsTrigger>
-                )}
-                {canViewBoq && groupTabs.includes("boq") && (
-                  <TabsTrigger value="boq">
-                    <ClipboardCheck className="mr-2 h-4 w-4" />
-                    {t("procurement.tabs.boq")} ({boqList.total})
-                  </TabsTrigger>
-                )}
-                {canViewRequests && groupTabs.includes("requests") && (
-                  <TabsTrigger value="requests">
-                    <ShoppingCart className="mr-2 h-4 w-4" />
-                    {t("procurement.tabs.requests")} ({requestTotal})
-                  </TabsTrigger>
-                )}
-                {canViewContracts && groupTabs.includes("contracts") && (
-                  <TabsTrigger value="contracts">
-                    <FilePlus2 className="mr-2 h-4 w-4" />
-                    {t("construction.cm.area.contracts")}
-                  </TabsTrigger>
-                )}
-                {canViewWarehouse && groupTabs.includes("warehouse") && (
-                  <TabsTrigger value="warehouse">
-                    <Boxes className="mr-2 h-4 w-4" />
-                    {t("procurement.tabs.warehouse")} ({warehouseTotal})
-                  </TabsTrigger>
-                )}
-                {canViewRatings && groupTabs.includes("ratings") && (
-                  <TabsTrigger value="ratings">
-                    <Star className="mr-2 h-4 w-4" />
-                    {t("procurement.tabs.ratings")} ({workspace.vendorRatings.length})
-                  </TabsTrigger>
-                )}
-              </TabsList>
-            </div>
+              {canViewIfc && groupTabs.includes("ifc") && (
+                <TabsTrigger value="ifc">{t("procurement.ifc.title")}</TabsTrigger>
+              )}
+              {canViewResources && groupTabs.includes("resources") && (
+                <TabsTrigger value="resources">{t("construction.handoff.title")}</TabsTrigger>
+              )}
+              {canViewAlerts && groupTabs.includes("alerts") && (
+                <TabsTrigger value="alerts">
+                  <TriangleAlert className="mr-2 h-4 w-4" />
+                  {t("procurement.tabs.alerts")} ({alertTotal})
+                </TabsTrigger>
+              )}
+              {canViewBoq && groupTabs.includes("boq") && (
+                <TabsTrigger value="boq">
+                  <ClipboardCheck className="mr-2 h-4 w-4" />
+                  {t("procurement.tabs.boq")} ({boqList.total})
+                </TabsTrigger>
+              )}
+              {canViewRequests && groupTabs.includes("requests") && (
+                <TabsTrigger value="requests">
+                  <ShoppingCart className="mr-2 h-4 w-4" />
+                  {t("procurement.tabs.requests")} ({requestTotal})
+                </TabsTrigger>
+              )}
+              {canViewContracts && groupTabs.includes("contracts") && (
+                <TabsTrigger value="contracts">
+                  <FilePlus2 className="mr-2 h-4 w-4" />
+                  {t("construction.cm.area.contracts")}
+                </TabsTrigger>
+              )}
+              {canViewWarehouse && groupTabs.includes("warehouse") && (
+                <TabsTrigger value="warehouse">
+                  <Boxes className="mr-2 h-4 w-4" />
+                  {t("procurement.tabs.warehouse")} ({warehouseTotal})
+                </TabsTrigger>
+              )}
+              {canViewRatings && groupTabs.includes("ratings") && (
+                <TabsTrigger value="ratings">
+                  <Star className="mr-2 h-4 w-4" />
+                  {t("procurement.tabs.ratings")} ({workspace.vendorRatings.length})
+                </TabsTrigger>
+              )}
+            </ScrollableTabsList>
 
             {canViewResources && (
               <TabsContent value="resources">

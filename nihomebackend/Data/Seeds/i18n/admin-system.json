@@ -3040,6 +3040,22 @@
     "ja": "ファイルアップロード"
   },
   {
+    "key": "settings.files.groupProject",
+    "category": "settings",
+    "vi": "Hợp đồng, thiết kế, thầu và tài liệu dự án",
+    "en": "Contracts, design, tenders and project documents",
+    "zh": "合同、设计、投标和项目文档",
+    "ja": "契約、設計、入札、プロジェクト資料"
+  },
+  {
+    "key": "settings.files.groupSales",
+    "category": "settings",
+    "vi": "Báo giá, khách hàng và công việc",
+    "en": "Quotes, customers and work tasks",
+    "zh": "报价、客户和工作任务",
+    "ja": "見積、顧客、作業タスク"
+  },
+  {
     "key": "settings.content.tab",
     "category": "settings",
     "vi": "Bản đồ và trình chiếu",

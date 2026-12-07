@@ -315,7 +315,7 @@ for (const width of [390, 768]) {
       const persisted = await api.get(`/api/design-projects/${designProjectId}`, { headers });
       expect(persisted.ok(), await persisted.text()).toBeTruthy();
       expect((await persisted.json()).designLeadUserId).toBeNull();
-      await page.getByRole("link", { name: "Design stages", exact: true }).click();
+      await page.getByRole("link", { name: "Overview and design stages", exact: true }).click();
       await page.getByRole("tab", { name: "Overview", exact: true }).click();
       const overview = page.getByRole("tabpanel");
       await expect(

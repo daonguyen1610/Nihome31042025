@@ -94,7 +94,7 @@ export function ScrollableTabsList({
           type="button"
           variant="secondary"
           size="icon"
-          className="h-8 w-8 shrink-0 rounded-full shadow"
+          className="h-8 w-8 shrink-0 rounded-full shadow pointer-coarse:h-11 pointer-coarse:w-11"
           aria-label={previousLabel}
           data-testid="scrollable-tabs-previous"
           onClick={() => scroll(-1)}
@@ -121,7 +121,7 @@ export function ScrollableTabsList({
           type="button"
           variant="secondary"
           size="icon"
-          className="h-8 w-8 shrink-0 rounded-full shadow"
+          className="h-8 w-8 shrink-0 rounded-full shadow pointer-coarse:h-11 pointer-coarse:w-11"
           aria-label={nextLabel}
           data-testid="scrollable-tabs-next"
           onClick={() => scroll(1)}

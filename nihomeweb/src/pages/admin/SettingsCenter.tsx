@@ -826,7 +826,11 @@ const UploadLimitTab = ({
           ) : null}
           <div className="flex flex-wrap gap-2">
             {canManage ? (
-              <Button disabled={saving || value === savedValue} onClick={() => void save()}>
+              <Button
+                variant={value === savedValue ? "outline" : "default"}
+                disabled={saving || value === savedValue}
+                onClick={() => void save()}
+              >
                 {t("common.save")}
               </Button>
             ) : null}
@@ -887,6 +891,9 @@ const SettingsCenter = () => {
       window.clearTimeout(timer);
       timer = window.setTimeout(align, 50);
     };
+    // A short highlight tells the person which section the link meant.
+    target.dataset.arrived = "true";
+    const clearArrival = window.setTimeout(() => delete target.dataset.arrived, 2500);
     const sheet = target.parentElement;
     const resizeObserver = sheet ? new ResizeObserver(scheduleAlign) : null;
     if (sheet) resizeObserver?.observe(sheet);
@@ -901,6 +908,8 @@ const SettingsCenter = () => {
     align();
     return () => {
       cancelled = true;
+      window.clearTimeout(clearArrival);
+      delete target.dataset.arrived;
       window.clearTimeout(giveUp);
       window.clearTimeout(timer);
       resizeObserver?.disconnect();
@@ -942,79 +951,93 @@ const SettingsCenter = () => {
             <QuoteMarginThreshold />
           </div>
         ) : activeTab === "files" ? (
-          <div className="min-w-0 rounded-lg border bg-card">
-            <UploadLimitTab
-              sectionKey="contracts"
-              icon={FileText}
-              keyPrefix="settings.contractUploads"
-              inputId="contract-upload-limit"
-              loadLimit={contractUploadLimit.load}
-              saveLimit={contractUploadLimit.save}
-            />
-            <UploadLimitTab
-              sectionKey="design-files"
-              icon={PencilRuler}
-              keyPrefix="settings.designUploads"
-              inputId="design-upload-limit"
-              loadLimit={designUploadLimit.load}
-              saveLimit={designUploadLimit.save}
-            />
-            <UploadLimitTab
-              sectionKey="tender-files"
-              icon={Gavel}
-              keyPrefix="settings.tenderUploads"
-              inputId="tender-upload-limit"
-              loadLimit={tenderUploadLimit.load}
-              saveLimit={tenderUploadLimit.save}
-            />
-            <UploadLimitTab
-              sectionKey="capability-files"
-              icon={Award}
-              keyPrefix="settings.capabilityUploads"
-              inputId="capability-upload-limit"
-              loadLimit={capabilityUploadLimit.load}
-              saveLimit={capabilityUploadLimit.save}
-            />
-            <UploadLimitTab
-              sectionKey="quote-files"
-              icon={Receipt}
-              keyPrefix="settings.quoteUploads"
-              inputId="quote-upload-limit"
-              loadLimit={quoteUploadLimit.load}
-              saveLimit={quoteUploadLimit.save}
-            />
-            <UploadLimitTab
-              sectionKey="rfq-files"
-              icon={FileSearch}
-              keyPrefix="settings.rfqUploads"
-              inputId="rfq-upload-limit"
-              loadLimit={rfqUploadLimit.load}
-              saveLimit={rfqUploadLimit.save}
-            />
-            <UploadLimitTab
-              sectionKey="customer-files"
-              icon={Users}
-              keyPrefix="settings.customerUploads"
-              inputId="customer-upload-limit"
-              loadLimit={customerUploadLimit.load}
-              saveLimit={customerUploadLimit.save}
-            />
-            <UploadLimitTab
-              sectionKey="work-task-files"
-              icon={ClipboardList}
-              keyPrefix="settings.workTaskUploads"
-              inputId="work-task-upload-limit"
-              loadLimit={workTaskUploadLimit.load}
-              saveLimit={workTaskUploadLimit.save}
-            />
-            <UploadLimitTab
-              sectionKey="project-document-files"
-              icon={FolderOpen}
-              keyPrefix="settings.projectDocumentUploads"
-              inputId="project-document-upload-limit"
-              loadLimit={projectDocumentUploadLimit.load}
-              saveLimit={projectDocumentUploadLimit.save}
-            />
+          <div className="space-y-6">
+            <div className="space-y-3">
+              <h2 className="text-sm font-medium text-muted-foreground">
+                {t("settings.files.groupProject")}
+              </h2>
+              <div className="min-w-0 rounded-lg border bg-card">
+                <UploadLimitTab
+                  sectionKey="contracts"
+                  icon={FileText}
+                  keyPrefix="settings.contractUploads"
+                  inputId="contract-upload-limit"
+                  loadLimit={contractUploadLimit.load}
+                  saveLimit={contractUploadLimit.save}
+                />
+                <UploadLimitTab
+                  sectionKey="design-files"
+                  icon={PencilRuler}
+                  keyPrefix="settings.designUploads"
+                  inputId="design-upload-limit"
+                  loadLimit={designUploadLimit.load}
+                  saveLimit={designUploadLimit.save}
+                />
+                <UploadLimitTab
+                  sectionKey="tender-files"
+                  icon={Gavel}
+                  keyPrefix="settings.tenderUploads"
+                  inputId="tender-upload-limit"
+                  loadLimit={tenderUploadLimit.load}
+                  saveLimit={tenderUploadLimit.save}
+                />
+                <UploadLimitTab
+                  sectionKey="capability-files"
+                  icon={Award}
+                  keyPrefix="settings.capabilityUploads"
+                  inputId="capability-upload-limit"
+                  loadLimit={capabilityUploadLimit.load}
+                  saveLimit={capabilityUploadLimit.save}
+                />
+                <UploadLimitTab
+                  sectionKey="project-document-files"
+                  icon={FolderOpen}
+                  keyPrefix="settings.projectDocumentUploads"
+                  inputId="project-document-upload-limit"
+                  loadLimit={projectDocumentUploadLimit.load}
+                  saveLimit={projectDocumentUploadLimit.save}
+                />
+              </div>
+            </div>
+            <div className="space-y-3">
+              <h2 className="text-sm font-medium text-muted-foreground">
+                {t("settings.files.groupSales")}
+              </h2>
+              <div className="min-w-0 rounded-lg border bg-card">
+                <UploadLimitTab
+                  sectionKey="quote-files"
+                  icon={Receipt}
+                  keyPrefix="settings.quoteUploads"
+                  inputId="quote-upload-limit"
+                  loadLimit={quoteUploadLimit.load}
+                  saveLimit={quoteUploadLimit.save}
+                />
+                <UploadLimitTab
+                  sectionKey="rfq-files"
+                  icon={FileSearch}
+                  keyPrefix="settings.rfqUploads"
+                  inputId="rfq-upload-limit"
+                  loadLimit={rfqUploadLimit.load}
+                  saveLimit={rfqUploadLimit.save}
+                />
+                <UploadLimitTab
+                  sectionKey="customer-files"
+                  icon={Users}
+                  keyPrefix="settings.customerUploads"
+                  inputId="customer-upload-limit"
+                  loadLimit={customerUploadLimit.load}
+                  saveLimit={customerUploadLimit.save}
+                />
+                <UploadLimitTab
+                  sectionKey="work-task-files"
+                  icon={ClipboardList}
+                  keyPrefix="settings.workTaskUploads"
+                  inputId="work-task-upload-limit"
+                  loadLimit={workTaskUploadLimit.load}
+                  saveLimit={workTaskUploadLimit.save}
+                />
+              </div>
+            </div>
           </div>
         ) : activeTab === "content" ? (
           <div className="min-w-0 rounded-lg border bg-card">

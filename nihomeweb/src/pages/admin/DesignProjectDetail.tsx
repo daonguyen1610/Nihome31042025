@@ -2,7 +2,7 @@ import { useUiError } from "@/hooks/useUiError";
 import { getUiError } from "@/lib/apiError";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { ArrowLeft, ArrowRight, PenTool, Check } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check } from "lucide-react";
 import AdminLayout from "@/components/layout/AdminLayout";
 import { useI18n } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
@@ -12,6 +12,7 @@ import { ADMIN_PERMS } from "@/lib/adminPermissions";
 import { InlineWarning, PageLoading, PageError } from "@/components/PageState";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { PageHeader } from "@/components/admin/ListLayout";
 import { Tabs, TabsContent, TabsTrigger } from "@/components/ui/tabs";
 import { ScrollableTabsList } from "@/components/ui/scrollable-tabs-list";
 import {
@@ -249,52 +250,51 @@ const DesignProjectDetailView = ({ group }: { group: TabGroup }) => {
   return (
     <AdminLayout>
       <div className="space-y-4">
-        <div>
-          <Link
-            to="/admin/design-projects"
-            className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
-          >
-            <ArrowLeft className="h-4 w-4" />
-            {t("designProjects.detail.back")}
-          </Link>
-        </div>
+        <Link
+          to="/admin/design-projects"
+          className="inline-flex min-h-11 items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
+        >
+          <ArrowLeft className="h-4 w-4" />
+          {t("designProjects.detail.back")}
+        </Link>
 
-        <header className="rounded-lg border border-border bg-card p-4">
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div className="flex min-w-0 items-center gap-3">
-              <PenTool className="h-6 w-6 text-muted-foreground" />
-              <div className="min-w-0">
-                <h1 className="break-words text-foreground text-2xl font-semibold">
-                  {project.name}
-                </h1>
-                <p className="text-sm text-muted-foreground">{project.projectCode}</p>
-              </div>
-            </div>
-            <div className="flex flex-wrap items-center gap-2">
-              <Button asChild variant="outline" size="sm" className="h-11">
-                <Link to={groupPath(idParam, otherGroup)}>
-                  {group === "design" ? null : (
-                    <ArrowLeft className="mr-2 h-4 w-4" aria-hidden="true" />
-                  )}
-                  {t(`designProjects.detail.group.${otherGroup}`)}
-                  {group === "design" ? (
-                    <ArrowRight className="ml-2 h-4 w-4" aria-hidden="true" />
-                  ) : null}
-                </Link>
-              </Button>
-              <Badge
-                variant="outline"
-                className={cn("whitespace-nowrap", STAGE_BADGE[project.currentStage])}
-              >
-                {t(`designProjects.stage.${project.currentStage}`)}
-              </Badge>
-              <Badge
-                variant="outline"
-                className={cn("whitespace-nowrap", STATUS_BADGE[project.status])}
-              >
-                {t(`designProjects.status.${project.status}`)}
-              </Badge>
-            </div>
+        <PageHeader
+          title={project.name}
+          description={t(`designProjects.detail.help.${group}`)}
+          actions={
+            <Button
+              asChild
+              variant="outline"
+              className="h-auto min-h-11 whitespace-normal py-2 text-left"
+            >
+              <Link to={groupPath(idParam, otherGroup)}>
+                {group === "design" ? null : (
+                  <ArrowLeft className="mr-2 h-4 w-4 shrink-0" aria-hidden="true" />
+                )}
+                {t(`designProjects.detail.switch.${otherGroup}`)}
+                {group === "design" ? (
+                  <ArrowRight className="ml-2 h-4 w-4 shrink-0" aria-hidden="true" />
+                ) : null}
+              </Link>
+            </Button>
+          }
+        />
+
+        <section className="rounded-lg border border-border bg-card p-4">
+          <div className="flex flex-wrap items-center gap-2">
+            <p className="mr-auto text-sm text-muted-foreground">{project.projectCode}</p>
+            <Badge
+              variant="outline"
+              className={cn("whitespace-nowrap", STAGE_BADGE[project.currentStage])}
+            >
+              {t(`designProjects.stage.${project.currentStage}`)}
+            </Badge>
+            <Badge
+              variant="outline"
+              className={cn("whitespace-nowrap", STATUS_BADGE[project.status])}
+            >
+              {t(`designProjects.status.${project.status}`)}
+            </Badge>
           </div>
 
           {/* 3-stage progress strip */}
@@ -313,7 +313,7 @@ const DesignProjectDetailView = ({ group }: { group: TabGroup }) => {
                     className={cn(
                       "flex items-center justify-center gap-1.5 rounded-md border px-2 py-1.5 text-center text-xs font-medium",
                       current
-                        ? "border-primary bg-primary/10 text-primary"
+                        ? "border-foreground/40 bg-muted font-semibold text-foreground"
                         : done
                           ? "border-success/40 bg-success-soft text-success-strong"
                           : "border-border bg-muted/30 text-muted-foreground",
@@ -329,7 +329,7 @@ const DesignProjectDetailView = ({ group }: { group: TabGroup }) => {
               })}
             </ol>
           </div>
-        </header>
+        </section>
 
         {project.deadlineDaysPastContract ? (
           <InlineWarning
