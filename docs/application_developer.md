@@ -1661,8 +1661,8 @@ Field số ít cũ trả luồng cũ nhất; đọc hợp đồng không mượn
   đang hoạt động. Picker user phân trang tối đa 100; `departmentId` âm trả `400`
   `PEOPLE_DEPARTMENT_FILTER_INVALID`.
 
-**Ranh giới `DesignProjectId`.** Task thi công, nhật ký, Punch, nghiệm thu, hoàn công, bàn
-giao, permit còn lưu `DesignProjectId`; HSE, Cung ứng, RFQ, Tài chính, tài liệu dự án lưu
+**Ranh giới `DesignProjectId`.** Task thi công, nhật ký, Punch, nghiệm thu, hoàn công và bàn
+giao còn lưu `DesignProjectId` (permit đã lưu `OperationalProjectId`); HSE, Cung ứng, RFQ, Tài chính, tài liệu dự án lưu
 `OperationalProjectId`. Aggregate liên module mới phải dùng `OperationalProjectId`; API cũ
 phải xác định đúng một dự án trước khi phát sự kiện liên module. Không thêm khoá dự án thứ
 hai khi chưa có backfill, quy tắc unique, chính sách xung đột, rehearsal và rollback.
