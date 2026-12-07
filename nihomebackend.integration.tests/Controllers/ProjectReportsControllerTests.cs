@@ -337,6 +337,7 @@ public sealed class ProjectReportsControllerTests : IntegrationTestBase
                 new ConstructionTask
                 {
                     DesignProjectId = design.Id,
+                    OperationalProjectId = accessible.Id,
                     TaskCode = $"OLD-{suffix}",
                     Name = "Overdue task",
                     PlannedStart = today.AddDays(-5),
@@ -346,6 +347,7 @@ public sealed class ProjectReportsControllerTests : IntegrationTestBase
                 new ConstructionTask
                 {
                     DesignProjectId = design.Id,
+                    OperationalProjectId = accessible.Id,
                     TaskCode = $"TODAY-{suffix}",
                     Name = "Completed today",
                     PlannedStart = today,
@@ -359,6 +361,7 @@ public sealed class ProjectReportsControllerTests : IntegrationTestBase
                 new AcceptanceRecord
                 {
                     DesignProjectId = design.Id,
+                    OperationalProjectId = accessible.Id,
                     AcceptanceCode = $"ACC-OLD-{suffix}",
                     Title = "Overdue acceptance",
                     AcceptanceDate = today.AddDays(-1),
@@ -368,6 +371,7 @@ public sealed class ProjectReportsControllerTests : IntegrationTestBase
                 new AcceptanceRecord
                 {
                     DesignProjectId = design.Id,
+                    OperationalProjectId = accessible.Id,
                     AcceptanceCode = $"ACC-NOW-{suffix}",
                     Title = "Acceptance today",
                     AcceptanceDate = today,

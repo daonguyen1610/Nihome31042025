@@ -42,11 +42,17 @@ public class ConstructionTaskServiceTests : IDisposable
         _db.Customers.Add(customer);
         _db.SaveChanges();
 
+        var operationalA = new OperationalProject { Code = "OP-GANTT-A", Name = "Gantt operational A", CustomerId = customer.Id };
+        var operationalB = new OperationalProject { Code = "OP-GANTT-B", Name = "Gantt operational B", CustomerId = customer.Id };
+        _db.OperationalProjects.AddRange(operationalA, operationalB);
+        _db.SaveChanges();
+
         var project = new DesignProject
         {
             ProjectCode = "DP-2026-GANTT-A",
             Name = "Gantt fixture A",
             CustomerId = customer.Id,
+            OperationalProjectId = operationalA.Id,
             CurrentStage = DesignProjectStage.ShopDrawing,
         };
         var other = new DesignProject
@@ -54,6 +60,7 @@ public class ConstructionTaskServiceTests : IDisposable
             ProjectCode = "DP-2026-GANTT-B",
             Name = "Gantt fixture B",
             CustomerId = customer.Id,
+            OperationalProjectId = operationalB.Id,
             CurrentStage = DesignProjectStage.ShopDrawing,
         };
         _db.DesignProjects.AddRange(project, other);
@@ -153,6 +160,28 @@ public class ConstructionTaskServiceTests : IDisposable
         Assert.Equal("T-001", t1.TaskCode);
         Assert.Equal("T-002", t2.TaskCode);
         Assert.Equal("T-003", t3.TaskCode);
+    }
+
+    [Fact]
+    public async Task CreateAsync_writes_the_project_of_the_dossier()
+    {
+        var created = await _sut.CreateAsync(Req("Task A"), _userId);
+
+        var row = await _db.ConstructionTasks.SingleAsync(item => item.Id == created.Id);
+        Assert.Equal(_projectId, row.DesignProjectId);
+        Assert.Equal(
+            (await _db.DesignProjects.FindAsync(_projectId))!.OperationalProjectId, row.OperationalProjectId);
+    }
+
+    [Fact]
+    public async Task CreateAsync_rejects_a_dossier_without_a_project()
+    {
+        (await _db.DesignProjects.FindAsync(_projectId))!.OperationalProjectId = null;
+        await _db.SaveChangesAsync();
+
+        await Assert.ThrowsAsync<DesignProjectWithoutProjectException>(() =>
+            _sut.CreateAsync(Req("Task A"), _userId));
+        Assert.Empty(_db.ConstructionTasks);
     }
 
     [Fact]

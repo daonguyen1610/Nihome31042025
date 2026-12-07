@@ -464,6 +464,33 @@ public class DesignProjectServiceTests : IDisposable
             It.IsAny<int?>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
+    [Fact]
+    public async Task UpdateAsync_attaches_a_dossier_without_a_project_once_and_then_blocks_a_move()
+    {
+        var first = new OperationalProject { Code = "OP-D-ONE", Name = "One", CustomerId = _customerId };
+        var second = new OperationalProject { Code = "OP-D-TWO", Name = "Two", CustomerId = _customerId };
+        _db.OperationalProjects.AddRange(first, second);
+        await _db.SaveChangesAsync();
+        var created = await _sut.CreateAsync(ValidCreate(), _userId);
+        Assert.Null((await _db.DesignProjects.FindAsync(created.Id))!.OperationalProjectId);
+
+        await _sut.UpdateAsync(created.Id, new UpdateDesignProjectRequest
+        {
+            Name = created.Name,
+            CustomerId = _customerId,
+            OperationalProjectId = first.Id,
+        }, _userId);
+
+        Assert.Equal(first.Id, (await _db.DesignProjects.FindAsync(created.Id))!.OperationalProjectId);
+        await Assert.ThrowsAsync<DesignProjectOperationException>(() =>
+            _sut.UpdateAsync(created.Id, new UpdateDesignProjectRequest
+            {
+                Name = created.Name,
+                CustomerId = _customerId,
+                OperationalProjectId = second.Id,
+            }, _userId));
+    }
+
     // ---------------- Close ----------------
 
     [Fact]

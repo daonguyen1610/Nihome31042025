@@ -156,6 +156,7 @@ public class PunchItemService(
         var entity = new PunchItem
         {
             DesignProjectId = request.DesignProjectId,
+            OperationalProjectId = ConstructionProjectKey.Require(project),
             PunchCode = code,
             Title = title,
             Description = TrimOrNull(request.Description),

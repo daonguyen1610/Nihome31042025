@@ -3613,6 +3613,9 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             b.HasOne(t => t.ProjectScheduleNode).WithMany()
                 .HasForeignKey(t => t.ProjectScheduleNodeId).OnDelete(DeleteBehavior.Restrict);
 
+            b.HasOne(x => x.OperationalProject).WithMany().HasForeignKey(x => x.OperationalProjectId)
+                .OnDelete(DeleteBehavior.Restrict);
+            b.HasIndex(x => x.OperationalProjectId);
             b.HasIndex(t => t.DesignProjectId);
             b.HasIndex(t => t.ProjectScheduleNodeId);
             b.HasIndex(t => new { t.DesignProjectId, t.TaskCode }).IsUnique();
@@ -3677,6 +3680,9 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
                 .HasForeignKey(d => d.ConfirmedByUserId)
                 .OnDelete(DeleteBehavior.NoAction);
 
+            b.HasOne(x => x.OperationalProject).WithMany().HasForeignKey(x => x.OperationalProjectId)
+                .OnDelete(DeleteBehavior.Restrict);
+            b.HasIndex(x => x.OperationalProjectId);
             b.HasIndex(d => d.DesignProjectId);
             b.HasIndex(d => new { d.DesignProjectId, d.DiaryDate }).IsUnique();
             b.HasIndex(d => d.Status);
@@ -3718,6 +3724,9 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
                 .HasForeignKey(p => p.RootCauseConfirmedByUserId)
                 .OnDelete(DeleteBehavior.NoAction);
 
+            b.HasOne(x => x.OperationalProject).WithMany().HasForeignKey(x => x.OperationalProjectId)
+                .OnDelete(DeleteBehavior.Restrict);
+            b.HasIndex(x => x.OperationalProjectId);
             b.HasIndex(p => p.DesignProjectId);
             b.HasIndex(p => new { p.DesignProjectId, p.PunchCode }).IsUnique();
             b.HasIndex(p => p.Status);
@@ -3817,6 +3826,9 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
                 .HasForeignKey(a => a.RejectedByUserId)
                 .OnDelete(DeleteBehavior.NoAction);
 
+            b.HasOne(x => x.OperationalProject).WithMany().HasForeignKey(x => x.OperationalProjectId)
+                .OnDelete(DeleteBehavior.Restrict);
+            b.HasIndex(x => x.OperationalProjectId);
             b.HasIndex(a => a.DesignProjectId);
             b.HasIndex(a => new { a.DesignProjectId, a.AcceptanceCode }).IsUnique();
             b.HasIndex(a => a.Status);
@@ -3865,6 +3877,9 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
                 .HasForeignKey(d => d.ApprovedByUserId)
                 .OnDelete(DeleteBehavior.NoAction);
 
+            b.HasOne(x => x.OperationalProject).WithMany().HasForeignKey(x => x.OperationalProjectId)
+                .OnDelete(DeleteBehavior.Restrict);
+            b.HasIndex(x => x.OperationalProjectId);
             b.HasIndex(d => d.DesignProjectId);
             b.HasIndex(d => new { d.DesignProjectId, d.DocumentCode }).IsUnique();
             b.HasIndex(d => d.CategoryId);
@@ -3894,6 +3909,9 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             b.HasMany(h => h.StatusHistory).WithOne(history => history.HandoverRecord)
                 .HasForeignKey(history => history.HandoverRecordId).OnDelete(DeleteBehavior.Cascade);
 
+            b.HasOne(x => x.OperationalProject).WithMany().HasForeignKey(x => x.OperationalProjectId)
+                .OnDelete(DeleteBehavior.Restrict);
+            b.HasIndex(x => x.OperationalProjectId);
             b.HasIndex(h => h.DesignProjectId).IsUnique();
             b.HasIndex(h => h.HandoverCode).IsUnique();
             b.HasIndex(h => h.Status);

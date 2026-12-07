@@ -3194,7 +3194,8 @@ public static class SampleCrmDataSeeder
         const string SampleMarker = "[SAMPLE_CONSTR]";
         var project = db.DesignProjects
             .Where(dp => dp.Note != null && dp.Note.StartsWith(SampleDesignProjectMarker)
-                      && dp.CurrentStage == DesignProjectStage.ShopDrawing)
+                      && dp.CurrentStage == DesignProjectStage.ShopDrawing
+                      && dp.OperationalProjectId != null)
             .OrderBy(dp => dp.Id)
             .FirstOrDefault();
         if (project is null) return;
@@ -3205,6 +3206,7 @@ public static class SampleCrmDataSeeder
         var mobilization = new ConstructionTask
         {
             DesignProjectId = project.Id,
+            OperationalProjectId = project.OperationalProjectId!.Value,
             TaskCode = "T-001",
             Wbs = "1.1",
             Name = "Huy \u0111\u1ed9ng nh\u00e2n l\u1ef1c & thi\u1ebft b\u1ecb",
@@ -3226,6 +3228,7 @@ public static class SampleCrmDataSeeder
         var foundation = new ConstructionTask
         {
             DesignProjectId = project.Id,
+            OperationalProjectId = project.OperationalProjectId!.Value,
             TaskCode = "T-002",
             Wbs = "1.2",
             Name = "\u0110\u00e0o m\u00f3ng & \u0111\u1ed5 b\u00ea t\u00f4ng l\u00f3t",
@@ -3247,6 +3250,7 @@ public static class SampleCrmDataSeeder
         var superstructure = new ConstructionTask
         {
             DesignProjectId = project.Id,
+            OperationalProjectId = project.OperationalProjectId!.Value,
             TaskCode = "T-003",
             Wbs = "1.3",
             Name = "K\u1ebft c\u1ea5u b\u00ea t\u00f4ng c\u1ed9t & d\u1ea7m",
@@ -3266,6 +3270,7 @@ public static class SampleCrmDataSeeder
         var mepRoughIn = new ConstructionTask
         {
             DesignProjectId = project.Id,
+            OperationalProjectId = project.OperationalProjectId!.Value,
             TaskCode = "T-004",
             Wbs = "2.1",
             Name = "Lắp đặt ống điện và máng cáp xưởng may tầng 1",
@@ -3350,7 +3355,8 @@ public static class SampleCrmDataSeeder
         const string SampleMarker = "[SAMPLE_DIARY]";
         var project = db.DesignProjects
             .Where(dp => dp.Note != null && dp.Note.StartsWith(SampleDesignProjectMarker)
-                      && dp.CurrentStage == DesignProjectStage.ShopDrawing)
+                      && dp.CurrentStage == DesignProjectStage.ShopDrawing
+                      && dp.OperationalProjectId != null)
             .OrderBy(dp => dp.Id)
             .FirstOrDefault();
         if (project is null) return;
@@ -3363,6 +3369,7 @@ public static class SampleCrmDataSeeder
         var confirmed = new SiteDiary
         {
             DesignProjectId = project.Id,
+            OperationalProjectId = project.OperationalProjectId!.Value,
             DiaryDate = today.AddDays(-2),
             WeatherCode = "sunny",
             WeatherNote = "N\u1eafng nh\u1eb9, 29\u00b0C",
@@ -3389,6 +3396,7 @@ public static class SampleCrmDataSeeder
         var submitted = new SiteDiary
         {
             DesignProjectId = project.Id,
+            OperationalProjectId = project.OperationalProjectId!.Value,
             DiaryDate = today.AddDays(-1),
             WeatherCode = "cloudy",
             WeatherNote = "Nhi\u1ec1u m\u00e2y, gi\u00f3 nh\u1eb9",
@@ -3413,6 +3421,7 @@ public static class SampleCrmDataSeeder
         var draft = new SiteDiary
         {
             DesignProjectId = project.Id,
+            OperationalProjectId = project.OperationalProjectId!.Value,
             DiaryDate = today,
             WeatherCode = "rain",
             WeatherNote = "M\u01b0a nh\u1eb9 t\u1eeb 14h, t\u1ea1m d\u1eebng \u0111\u1ed5 b\u00ea t\u00f4ng",
@@ -3454,7 +3463,8 @@ public static class SampleCrmDataSeeder
         const string SampleMarker = "[SAMPLE_PUNCH]";
         var project = db.DesignProjects
             .Where(dp => dp.Note != null && dp.Note.StartsWith(SampleDesignProjectMarker)
-                      && dp.CurrentStage == DesignProjectStage.ShopDrawing)
+                      && dp.CurrentStage == DesignProjectStage.ShopDrawing
+                      && dp.OperationalProjectId != null)
             .OrderBy(dp => dp.Id)
             .FirstOrDefault();
         if (project is null) return;
@@ -3465,6 +3475,7 @@ public static class SampleCrmDataSeeder
             new PunchItem
             {
                 DesignProjectId = project.Id,
+                OperationalProjectId = project.OperationalProjectId!.Value,
                 PunchCode = "P-001",
                 Title = "T\u01b0\u1eddng khu WC t\u1ea7ng 1 b\u1ecb r\u1ea1n ch\u00e2n chim",
                 Description = "Xu\u1ea5t hi\u1ec7n v\u1ebft n\u1ee9t nh\u1ecf tr\u1ea3i d\u1ecdc theo m\u1ea3ng t\u01b0\u1eddng ph\u00eda \u0111\u00f4ng.",
@@ -3482,6 +3493,7 @@ public static class SampleCrmDataSeeder
             new PunchItem
             {
                 DesignProjectId = project.Id,
+                OperationalProjectId = project.OperationalProjectId!.Value,
                 PunchCode = "P-002",
                 Title = "\u1ed4 c\u1eafm \u0111i\u1ec7n ph\u00f2ng 302 kh\u00f4ng ho\u1ea1t \u0111\u1ed9ng",
                 Location = "T\u1ea7ng 3 - ph\u00f2ng 302",
@@ -3498,6 +3510,7 @@ public static class SampleCrmDataSeeder
             new PunchItem
             {
                 DesignProjectId = project.Id,
+                OperationalProjectId = project.OperationalProjectId!.Value,
                 PunchCode = "P-003",
                 Title = "K\u00ednh c\u1eeda s\u1ed5 x\u01b0\u1edbng b\u1ecb x\u01b0\u1edbc nh\u1eb9",
                 Location = "T\u1ea7ng 2 - x\u01b0\u1edbng may",
@@ -3514,6 +3527,7 @@ public static class SampleCrmDataSeeder
             new PunchItem
             {
                 DesignProjectId = project.Id,
+                OperationalProjectId = project.OperationalProjectId!.Value,
                 PunchCode = "P-004",
                 Title = "S\u00e0n \u0111\u00e1 hoa c\u01b0\u01a1ng sanh chi\u1ebfu ngh\u1ec9 kh\u00f4ng b\u1eb1ng ph\u1eb3ng",
                 Location = "Chi\u1ebfu ngh\u1ec9 t\u1ea7ng 2-3",
@@ -3532,6 +3546,7 @@ public static class SampleCrmDataSeeder
             new PunchItem
             {
                 DesignProjectId = project.Id,
+                OperationalProjectId = project.OperationalProjectId!.Value,
                 PunchCode = "P-005",
                 Title = "\u0110\u1ec1 ngh\u1ecb thay quy c\u00e1ch tay v\u1ecbn",
                 Location = "C\u1ea7u thang b\u1ed9",
@@ -3562,7 +3577,8 @@ public static class SampleCrmDataSeeder
         const string SampleMarker = "[SAMPLE_ACCEPT]";
         var project = db.DesignProjects
             .Where(dp => dp.Note != null && dp.Note.StartsWith(SampleDesignProjectMarker)
-                      && dp.CurrentStage == DesignProjectStage.ShopDrawing)
+                      && dp.CurrentStage == DesignProjectStage.ShopDrawing
+                      && dp.OperationalProjectId != null)
             .OrderBy(dp => dp.Id)
             .FirstOrDefault();
         if (project is null) return;
@@ -3579,6 +3595,7 @@ public static class SampleCrmDataSeeder
         var draft = new AcceptanceRecord
         {
             DesignProjectId = project.Id,
+            OperationalProjectId = project.OperationalProjectId!.Value,
             ConstructionTaskId = task?.Id,
             AcceptanceCode = "A-001",
             Title = "Nghiệm thu móng phần cột trục A",
@@ -3597,6 +3614,7 @@ public static class SampleCrmDataSeeder
         var submitted = new AcceptanceRecord
         {
             DesignProjectId = project.Id,
+            OperationalProjectId = project.OperationalProjectId!.Value,
             ConstructionTaskId = task?.Id,
             AcceptanceCode = "A-002",
             Title = "Nghiệm thu thép cột trục B (đợt 1)",
@@ -3617,6 +3635,7 @@ public static class SampleCrmDataSeeder
         var overdue = new AcceptanceRecord
         {
             DesignProjectId = project.Id,
+            OperationalProjectId = project.OperationalProjectId!.Value,
             AcceptanceCode = "A-003",
             Title = "Nghiệm thu chống thấm hầm — quá hạn",
             Description = $"{SampleMarker} Overdue submission for waterproofing acceptance.",
@@ -3634,6 +3653,7 @@ public static class SampleCrmDataSeeder
         var approved = new AcceptanceRecord
         {
             DesignProjectId = project.Id,
+            OperationalProjectId = project.OperationalProjectId!.Value,
             ConstructionTaskId = task?.Id,
             AcceptanceCode = "A-004",
             Title = "Nghiệm thu cốt nền phần móng đơn",
@@ -3657,6 +3677,7 @@ public static class SampleCrmDataSeeder
         var rejected = new AcceptanceRecord
         {
             DesignProjectId = project.Id,
+            OperationalProjectId = project.OperationalProjectId!.Value,
             AcceptanceCode = "A-005",
             Title = "Nghiệm thu bê tông cột — cần khắc phục",
             Description = $"{SampleMarker} Rejected due to concrete finish issues.",
@@ -3786,7 +3807,8 @@ public static class SampleCrmDataSeeder
 
         var project = db.DesignProjects
             .Where(dp => dp.Note != null && dp.Note.StartsWith(SampleDesignProjectMarker)
-                      && dp.CurrentStage == DesignProjectStage.ShopDrawing)
+                      && dp.CurrentStage == DesignProjectStage.ShopDrawing
+                      && dp.OperationalProjectId != null)
             .OrderBy(dp => dp.Id)
             .FirstOrDefault();
         if (project is null) return;
@@ -3797,6 +3819,7 @@ public static class SampleCrmDataSeeder
             new AsBuiltDocument
             {
                 DesignProjectId = project.Id,
+                OperationalProjectId = project.OperationalProjectId!.Value,
                 DocumentCode = "AB-001",
                 Title = "Bản vẽ hoàn công kiến trúc tầng 1",
                 CategoryId = categoryByCode[AsBuiltCategoryCodes.Drawing],
@@ -3816,6 +3839,7 @@ public static class SampleCrmDataSeeder
             new AsBuiltDocument
             {
                 DesignProjectId = project.Id,
+                OperationalProjectId = project.OperationalProjectId!.Value,
                 DocumentCode = "AB-002",
                 Title = "Biên bản nghiệm thu móng",
                 CategoryId = categoryByCode[AsBuiltCategoryCodes.AcceptanceMinute],
@@ -3836,6 +3860,7 @@ public static class SampleCrmDataSeeder
             new AsBuiltDocument
             {
                 DesignProjectId = project.Id,
+                OperationalProjectId = project.OperationalProjectId!.Value,
                 DocumentCode = "AB-003",
                 Title = "Báo cáo thí nghiệm bê tông C30",
                 CategoryId = categoryByCode[AsBuiltCategoryCodes.TestReport],
@@ -3856,6 +3881,7 @@ public static class SampleCrmDataSeeder
             new AsBuiltDocument
             {
                 DesignProjectId = project.Id,
+                OperationalProjectId = project.OperationalProjectId!.Value,
                 DocumentCode = "AB-004",
                 Title = "Chứng chỉ bảo hành thầu phụ MEP",
                 CategoryId = categoryByCode[AsBuiltCategoryCodes.WarrantyCertificate],
@@ -3873,6 +3899,7 @@ public static class SampleCrmDataSeeder
             new AsBuiltDocument
             {
                 DesignProjectId = project.Id,
+                OperationalProjectId = project.OperationalProjectId!.Value,
                 DocumentCode = "AB-005",
                 Title = "Tập ảnh hoàn công phần ngoại thất",
                 CategoryId = categoryByCode[AsBuiltCategoryCodes.Other],
@@ -3887,6 +3914,7 @@ public static class SampleCrmDataSeeder
             new AsBuiltDocument
             {
                 DesignProjectId = project.Id,
+                OperationalProjectId = project.OperationalProjectId!.Value,
                 DocumentCode = "AB-006",
                 Title = "Bản vẽ sai phiên bản - cần huỷ",
                 CategoryId = categoryByCode[AsBuiltCategoryCodes.Drawing],
@@ -3938,7 +3966,8 @@ public static class SampleCrmDataSeeder
         var project = db.DesignProjects
             .Where(item => item.Note != null
                         && item.Note.StartsWith(SampleDesignProjectMarker)
-                        && !db.HandoverRecords.Any(record => record.DesignProjectId == item.Id))
+                        && item.OperationalProjectId != null
+                        && !db.HandoverRecords.Any(record => record.OperationalProjectId == item.OperationalProjectId))
             .OrderByDescending(item => item.CurrentStage)
             .ThenBy(item => item.Id)
             .FirstOrDefault();
@@ -3953,6 +3982,7 @@ public static class SampleCrmDataSeeder
         var record = new HandoverRecord
         {
             DesignProjectId = project.Id,
+            OperationalProjectId = project.OperationalProjectId!.Value,
             HandoverCode = SampleCode,
             Title = "Bàn giao Nhà máy may An Phú – KCN Quế Võ",
             Description = "Kiểm tra vận hành hệ thống, đối chiếu hồ sơ hoàn công và xác nhận hiện trạng trước bàn giao.",

@@ -296,6 +296,7 @@ const AdminDesignProjects = () => {
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const isEdit = !!editingDetail;
+  const needsProject = !!editingDetail && editingDetail.operationalProjectId == null;
 
   // A filtered unique index on DesignProject.ContractId allows exactly one design
   // project per contract, and a contract spawns its own when it moves to
@@ -363,6 +364,7 @@ const AdminDesignProjects = () => {
       setForm({
         name: data.name,
         customerId: data.customerId,
+        operationalProjectId: data.operationalProjectId ?? null,
         contractId: data.contractId ?? null,
         projectManagerUserId: data.projectManagerUserId ?? null,
         designLeadUserId: data.designLeadUserId ?? null,
@@ -408,6 +410,8 @@ const AdminDesignProjects = () => {
         const payload: UpdateDesignProjectRequest = {
           name: form.name.trim(),
           customerId: form.customerId,
+          // A dossier with no Project can be attached once; an attached one is never moved.
+          operationalProjectId: needsProject ? (form.operationalProjectId ?? undefined) : undefined,
           contractId: form.contractId ?? null,
           projectManagerUserId: form.projectManagerUserId ?? null,
           designLeadUserId: form.designLeadUserId ?? null,
@@ -941,12 +945,15 @@ const AdminDesignProjects = () => {
                 placeholder={t("designProjects.form.contractNone")}
               />
             </FieldScope>
-            {!isEdit && (
+            {(!isEdit || needsProject) && (
               <FieldScope
                 className="md:col-span-2"
                 data-testid="design-project-operational-project"
               >
-                <Label>{t("designProjects.field.operationalProject")} *</Label>
+                <Label>
+                  {t("designProjects.field.operationalProject")}
+                  {!isEdit && " *"}
+                </Label>
                 {projectFromContract ? (
                   <p className="mt-1 text-sm text-muted-foreground">
                     {t("designProjects.form.projectFromContract", {
@@ -981,7 +988,9 @@ const AdminDesignProjects = () => {
                     <p className="mt-1 text-xs text-muted-foreground">
                       {projectOptions.length === 0
                         ? t("designProjects.form.noProjects")
-                        : t("designProjects.form.projectHint")}
+                        : isEdit
+                          ? t("designProjects.form.attachProjectHint")
+                          : t("designProjects.form.projectHint")}
                     </p>
                   </>
                 )}

@@ -118,12 +118,15 @@ public class HandoverRecordService(
         {
             throw new HandoverRecordOperationException("Bạn không thuộc phạm vi dự án đã chọn.");
         }
-        if (await db.HandoverRecords.AnyAsync(row => row.DesignProjectId == request.DesignProjectId, ct))
+        var operationalProjectId = ConstructionProjectKey.Require(project);
+        // One handover per Project, whichever design dossier it came from (Q-16).
+        if (await db.HandoverRecords.AnyAsync(row => row.OperationalProjectId == operationalProjectId, ct))
             throw new HandoverRecordOperationException("Dự án đã có hồ sơ bàn giao.");
 
         var entity = new HandoverRecord
         {
             DesignProjectId = request.DesignProjectId,
+            OperationalProjectId = operationalProjectId,
             HandoverCode = await AllocateCodeAsync(ct),
             Title = request.Title.Trim(),
             Description = TrimOrNull(request.Description),

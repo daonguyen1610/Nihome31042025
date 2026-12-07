@@ -1008,7 +1008,7 @@ Xác nhận cung ứng không duyệt QS hay thanh toán, không tạo đề ngh
 - Ba cổng mobile cho BCH, làm việc offline, mẫu ISO theo loại dự án, tự chuẩn bị khi ký hợp đồng.
 - Theo làm rõ của NICON ngày 18/10/2026: danh mục CM gồm tiến độ, khối lượng (đầu ra/đầu vào tách riêng), giá trị thực hiện so dự toán, hồ sơ QA/QC và an toàn; sau khi CM duyệt máy/nhân công, Cung ứng ký và cấp cho công trường, FA thanh toán. Mẫu lấy từ bộ ISO NICON đã gửi (`docs/Nicon/ISO/`); chứng từ thanh toán còn thiếu chuyển FA. Các yêu cầu này đã xác nhận nhưng chưa có đầy đủ trên hệ thống.
 
-Công việc thi công, nhật ký, punchlist, nghiệm thu từng phần, hoàn công và bàn giao hiện vẫn gắn với Hồ sơ thiết kế, chưa chuyển sang Dự án.
+Công việc thi công, nhật ký, punchlist, nghiệm thu từng phần, hoàn công và bàn giao vẫn mở từ Hồ sơ thiết kế, và mỗi hồ sơ ghi thêm Dự án của Hồ sơ thiết kế đó. Hồ sơ thiết kế chưa gắn Dự án không lập được hồ sơ thi công mới: hệ thống báo "Hồ sơ thiết kế này chưa gắn Dự án". Mở Hồ sơ thiết kế, chọn **Sửa**, chọn Dự án (chỉ gắn được một lần, không đổi sang Dự án khác), rồi lập lại hồ sơ thi công.
 
 #### 3.4.1 Tiến độ thi công
 
@@ -1045,7 +1045,7 @@ Trạng thái: Bản nháp → Chờ duyệt → Đã duyệt / Bị từ chối
 
 #### 3.4.4 Bàn giao
 
-Mở **Phòng CM → Chất lượng → Bàn giao dự án**. Hiện mỗi Hồ sơ thiết kế có một hồ sơ bàn giao; không tạo hồ sơ thứ hai cho cùng một dự án nghiệp vụ. Danh sách lọc theo dự án, người phụ trách, ngày dự kiến, trạng thái, mức độ sẵn sàng; xuất CSV.
+Mở **Phòng CM → Chất lượng → Bàn giao dự án**. Mỗi Dự án có một hồ sơ bàn giao, dù Dự án có nhiều Hồ sơ thiết kế; không tạo hồ sơ thứ hai cho cùng một Dự án. Danh sách lọc theo dự án, người phụ trách, ngày dự kiến, trạng thái, mức độ sẵn sàng; xuất CSV.
 
 Tạo/sửa hồ sơ ở trạng thái Nháp hoặc Mở lại: ngày dự kiến, người phụ trách, kết quả chạy thử, checklist, liên kết tài liệu và người ký. Liên kết phải là HTTP(S) hoặc đường dẫn nội bộ bắt đầu bằng một `/`; liên kết không an toàn chỉ hiện dạng chữ.
 

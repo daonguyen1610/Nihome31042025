@@ -248,8 +248,17 @@ public class HandoverRecordsControllerTests : IntegrationTestBase
             }
 
             var suffix = Guid.NewGuid().ToString("N")[..10];
+            var operationalProject = new OperationalProject
+            {
+                Code = $"HO-OP-{suffix}",
+                Name = $"Handover Project {suffix}",
+                CustomerId = customer.Id,
+            };
+            db.OperationalProjects.Add(operationalProject);
+            await db.SaveChangesAsync();
             var project = new DesignProject
             {
+                OperationalProjectId = operationalProject.Id,
                 ProjectCode = $"HO-IT-{suffix}",
                 Name = $"Handover integration {suffix}",
                 CustomerId = customer.Id,

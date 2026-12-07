@@ -124,6 +124,7 @@ public class AsBuiltDocumentService(
         var entity = new AsBuiltDocument
         {
             DesignProjectId = request.DesignProjectId,
+            OperationalProjectId = ConstructionProjectKey.Require(project),
             DocumentCode = code,
             Title = title,
             Description = TrimOrNull(request.Description),

@@ -176,6 +176,7 @@ public class AcceptanceRecordService(
         var entity = new AcceptanceRecord
         {
             DesignProjectId = request.DesignProjectId,
+            OperationalProjectId = ConstructionProjectKey.Require(project),
             AcceptanceCode = code,
             Title = title,
             Description = TrimOrNull(request.Description),

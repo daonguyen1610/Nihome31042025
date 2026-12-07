@@ -10,6 +10,10 @@ public class HandoverRecord
     public int Id { get; set; }
     public int DesignProjectId { get; set; }
     public DesignProject DesignProject { get; set; } = null!;
+
+    /// <summary>Owning Project; the business root (Q-16). Filled from the design dossier's project on create.</summary>
+    public int OperationalProjectId { get; set; }
+    public OperationalProject OperationalProject { get; set; } = null!;
     public string HandoverCode { get; set; } = string.Empty;
     public string Title { get; set; } = string.Empty;
     public string? Description { get; set; }
