@@ -154,6 +154,7 @@ public class SiteDiaryService(
         var entity = new SiteDiary
         {
             DesignProjectId = request.DesignProjectId,
+            OperationalProjectId = ConstructionProjectKey.Require(project),
             DiaryDate = request.DiaryDate,
             WeatherCode = request.WeatherCode.Trim(),
             WeatherNote = TrimOrNull(request.WeatherNote),

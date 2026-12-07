@@ -131,6 +131,7 @@ public static class KpiSampleSeeder
                 db.ConstructionTasks.Add(new ConstructionTask
                 {
                     DesignProjectId = design.Id,
+                    OperationalProjectId = design.OperationalProjectId!.Value,
                     TaskCode = $"{SourceCodePrefix}{code}",
                     Name = name,
                     PlannedStart = first,
@@ -152,6 +153,7 @@ public static class KpiSampleSeeder
                 db.PunchItems.Add(new PunchItem
                 {
                     DesignProjectId = design.Id,
+                    OperationalProjectId = design.OperationalProjectId!.Value,
                     PunchCode = $"{SourceCodePrefix}{code}",
                     Title = title,
                     Location = "Nhà xưởng chính",

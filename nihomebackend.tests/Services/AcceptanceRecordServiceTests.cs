@@ -357,16 +357,17 @@ public class AcceptanceRecordServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task CreateAsync_unlinked_legacy_project_skips_staging()
+    public async Task CreateAsync_rejects_a_dossier_without_a_project()
     {
         var project = await _db.DesignProjects.FindAsync(_projectId);
         project!.OperationalProjectId = null;
         await _db.SaveChangesAsync();
-        var request = Req("Legacy unlinked");
+        var request = Req("Unlinked dossier");
         request.Documents = "[\"/files/business-documents/acceptance/legacy.pdf\"]";
 
-        await _sut.CreateAsync(request, _userId);
+        await Assert.ThrowsAsync<DesignProjectWithoutProjectException>(() => _sut.CreateAsync(request, _userId));
 
+        Assert.Empty(_db.AcceptanceRecords);
         _projectDocuments.VerifyNoOtherCalls();
     }
 

@@ -150,6 +150,9 @@ namespace nihomebackend.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("nvarchar(200)");
 
+                    b.Property<int>("OperationalProjectId")
+                        .HasColumnType("int");
+
                     b.Property<string>("Participants")
                         .HasMaxLength(1000)
                         .HasColumnType("nvarchar(1000)");
@@ -196,6 +199,8 @@ namespace nihomebackend.Migrations
                     b.HasIndex("ConstructionTaskId");
 
                     b.HasIndex("DesignProjectId");
+
+                    b.HasIndex("OperationalProjectId");
 
                     b.HasIndex("RejectedByUserId");
 
@@ -870,6 +875,9 @@ namespace nihomebackend.Migrations
                         .HasMaxLength(2000)
                         .HasColumnType("nvarchar(2000)");
 
+                    b.Property<int>("OperationalProjectId")
+                        .HasColumnType("int");
+
                     b.Property<string>("Status")
                         .IsRequired()
                         .HasMaxLength(30)
@@ -899,6 +907,8 @@ namespace nihomebackend.Migrations
                     b.HasIndex("CategoryId");
 
                     b.HasIndex("DesignProjectId");
+
+                    b.HasIndex("OperationalProjectId");
 
                     b.HasIndex("Status");
 
@@ -2357,6 +2367,9 @@ namespace nihomebackend.Migrations
                         .HasMaxLength(300)
                         .HasColumnType("nvarchar(300)");
 
+                    b.Property<int>("OperationalProjectId")
+                        .HasColumnType("int");
+
                     b.Property<int?>("OwnerUserId")
                         .HasColumnType("int");
 
@@ -2401,6 +2414,8 @@ namespace nihomebackend.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("DesignProjectId");
+
+                    b.HasIndex("OperationalProjectId");
 
                     b.HasIndex("OwnerUserId");
 
@@ -5082,6 +5097,9 @@ namespace nihomebackend.Migrations
                         .HasMaxLength(300)
                         .HasColumnType("nvarchar(300)");
 
+                    b.Property<int>("OperationalProjectId")
+                        .HasColumnType("int");
+
                     b.Property<DateOnly>("PlannedHandoverDate")
                         .HasColumnType("date");
 
@@ -5137,6 +5155,8 @@ namespace nihomebackend.Migrations
 
                     b.HasIndex("HandoverCode")
                         .IsUnique();
+
+                    b.HasIndex("OperationalProjectId");
 
                     b.HasIndex("ResponsibleUserId");
 
@@ -10035,6 +10055,9 @@ namespace nihomebackend.Migrations
                         .HasMaxLength(2000)
                         .HasColumnType("nvarchar(2000)");
 
+                    b.Property<int>("OperationalProjectId")
+                        .HasColumnType("int");
+
                     b.Property<string>("PunchCode")
                         .IsRequired()
                         .HasMaxLength(60)
@@ -10097,6 +10120,8 @@ namespace nihomebackend.Migrations
                     b.HasIndex("AssigneeUserId");
 
                     b.HasIndex("DesignProjectId");
+
+                    b.HasIndex("OperationalProjectId");
 
                     b.HasIndex("ResponsibleDesignUserId");
 
@@ -12129,6 +12154,9 @@ namespace nihomebackend.Migrations
                         .HasMaxLength(2000)
                         .HasColumnType("nvarchar(2000)");
 
+                    b.Property<int>("OperationalProjectId")
+                        .HasColumnType("int");
+
                     b.Property<string>("Status")
                         .IsRequired()
                         .HasMaxLength(30)
@@ -12165,6 +12193,8 @@ namespace nihomebackend.Migrations
                     b.HasIndex("ConfirmedByUserId");
 
                     b.HasIndex("DesignProjectId");
+
+                    b.HasIndex("OperationalProjectId");
 
                     b.HasIndex("Status");
 
@@ -14654,6 +14684,12 @@ namespace nihomebackend.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.HasOne("NihomeBackend.Models.OperationalProject", "OperationalProject")
+                        .WithMany()
+                        .HasForeignKey("OperationalProjectId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.HasOne("NihomeBackend.Models.ApplicationUser", "RejectedBy")
                         .WithMany()
                         .HasForeignKey("RejectedByUserId")
@@ -14669,6 +14705,8 @@ namespace nihomebackend.Migrations
                     b.Navigation("ConstructionTask");
 
                     b.Navigation("DesignProject");
+
+                    b.Navigation("OperationalProject");
 
                     b.Navigation("RejectedBy");
 
@@ -14870,6 +14908,12 @@ namespace nihomebackend.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
+                    b.HasOne("NihomeBackend.Models.OperationalProject", "OperationalProject")
+                        .WithMany()
+                        .HasForeignKey("OperationalProjectId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.HasOne("NihomeBackend.Models.ApplicationUser", "SubmittedBy")
                         .WithMany()
                         .HasForeignKey("SubmittedByUserId")
@@ -14880,6 +14924,8 @@ namespace nihomebackend.Migrations
                     b.Navigation("Category");
 
                     b.Navigation("DesignProject");
+
+                    b.Navigation("OperationalProject");
 
                     b.Navigation("SubmittedBy");
                 });
@@ -15237,6 +15283,12 @@ namespace nihomebackend.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
+                    b.HasOne("NihomeBackend.Models.OperationalProject", "OperationalProject")
+                        .WithMany()
+                        .HasForeignKey("OperationalProjectId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.HasOne("NihomeBackend.Models.ApplicationUser", "Owner")
                         .WithMany()
                         .HasForeignKey("OwnerUserId")
@@ -15248,6 +15300,8 @@ namespace nihomebackend.Migrations
                         .OnDelete(DeleteBehavior.Restrict);
 
                     b.Navigation("DesignProject");
+
+                    b.Navigation("OperationalProject");
 
                     b.Navigation("Owner");
 
@@ -16183,6 +16237,12 @@ namespace nihomebackend.Migrations
                         .HasForeignKey("HandedOverByUserId")
                         .OnDelete(DeleteBehavior.NoAction);
 
+                    b.HasOne("NihomeBackend.Models.OperationalProject", "OperationalProject")
+                        .WithMany()
+                        .HasForeignKey("OperationalProjectId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.HasOne("NihomeBackend.Models.ApplicationUser", "ResponsibleUser")
                         .WithMany()
                         .HasForeignKey("ResponsibleUserId")
@@ -16197,6 +16257,8 @@ namespace nihomebackend.Migrations
                     b.Navigation("DesignProject");
 
                     b.Navigation("HandedOverBy");
+
+                    b.Navigation("OperationalProject");
 
                     b.Navigation("ResponsibleUser");
 
@@ -17515,6 +17577,12 @@ namespace nihomebackend.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
+                    b.HasOne("NihomeBackend.Models.OperationalProject", "OperationalProject")
+                        .WithMany()
+                        .HasForeignKey("OperationalProjectId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.HasOne("NihomeBackend.Models.ApplicationUser", "ResponsibleDesignUser")
                         .WithMany()
                         .HasForeignKey("ResponsibleDesignUserId")
@@ -17533,6 +17601,8 @@ namespace nihomebackend.Migrations
                     b.Navigation("Assignee");
 
                     b.Navigation("DesignProject");
+
+                    b.Navigation("OperationalProject");
 
                     b.Navigation("ResponsibleDesignUser");
 
@@ -18186,6 +18256,12 @@ namespace nihomebackend.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
+                    b.HasOne("NihomeBackend.Models.OperationalProject", "OperationalProject")
+                        .WithMany()
+                        .HasForeignKey("OperationalProjectId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.HasOne("NihomeBackend.Models.ApplicationUser", "SubmittedBy")
                         .WithMany()
                         .HasForeignKey("SubmittedByUserId")
@@ -18194,6 +18270,8 @@ namespace nihomebackend.Migrations
                     b.Navigation("ConfirmedBy");
 
                     b.Navigation("DesignProject");
+
+                    b.Navigation("OperationalProject");
 
                     b.Navigation("SubmittedBy");
                 });

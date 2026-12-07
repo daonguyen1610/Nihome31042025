@@ -187,7 +187,7 @@ public class SiteDiaryServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task CreateAsync_keeps_writing_for_a_project_that_already_has_a_diary()
+    public async Task CreateAsync_rejects_a_dossier_without_a_project_even_when_it_has_a_diary()
     {
         var projectId = await NewProjectAsync("DP-2026-DIARY-LEGACY", null);
         _db.SiteDiaries.Add(new SiteDiary
@@ -200,9 +200,8 @@ public class SiteDiaryServiceTests : IDisposable
         });
         await _db.SaveChangesAsync();
 
-        var created = await _sut.CreateAsync(Req(projectId: projectId), _userId);
-
-        Assert.Equal("Draft", created.Status);
+        await Assert.ThrowsAsync<DesignProjectWithoutProjectException>(() =>
+            _sut.CreateAsync(Req(projectId: projectId), _userId));
     }
 
     [Fact]

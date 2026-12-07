@@ -40,11 +40,16 @@ public class PunchItemServiceTests : IDisposable
         _db.Customers.Add(customer);
         _db.SaveChanges();
 
+        var operationalProject = new OperationalProject { Code = "OP-PUNCH-A", Name = "Punch operational", CustomerId = customer.Id };
+        _db.OperationalProjects.Add(operationalProject);
+        _db.SaveChanges();
+
         var project = new DesignProject
         {
             ProjectCode = "DP-2026-PUNCH-A",
             Name = "Punch fixture",
             CustomerId = customer.Id,
+            OperationalProjectId = operationalProject.Id,
             CurrentStage = DesignProjectStage.ShopDrawing,
         };
         _db.DesignProjects.Add(project);

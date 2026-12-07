@@ -153,6 +153,7 @@ public partial class ConstructionTaskService(
         var entity = new ConstructionTask
         {
             DesignProjectId = request.DesignProjectId,
+            OperationalProjectId = ConstructionProjectKey.Require(project),
             ProjectScheduleNodeId = request.ProjectScheduleNodeId,
             TaskCode = code,
             Wbs = TrimOrNull(request.Wbs),

@@ -103,6 +103,10 @@ public class AsBuiltDocumentsController(
                 response.Title);
             return CreatedAtAction(nameof(Get), new { id = response.Id }, response);
         }
+        catch (DesignProjectWithoutProjectException exception)
+        {
+            return BadRequest(new { code = DesignProjectWithoutProjectException.ErrorCode, field = "designProjectId", message = exception.Message });
+        }
         catch (AsBuiltDocumentOperationException ex)
         {
             return BadRequest(new { message = ex.Message });

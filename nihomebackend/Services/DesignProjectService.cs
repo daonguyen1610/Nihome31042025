@@ -243,7 +243,8 @@ public class DesignProjectService(
         }
 
         request.OperationalProjectId ??= entity.OperationalProjectId;
-        if (request.OperationalProjectId != entity.OperationalProjectId)
+        // A dossier with no Project may be attached once (Q-16); moving between Projects stays blocked.
+        if (entity.OperationalProjectId.HasValue && request.OperationalProjectId != entity.OperationalProjectId)
         {
             throw new DesignProjectOperationException(
                 "Không thể chuyển dự án thiết kế sang Dự án khác.");

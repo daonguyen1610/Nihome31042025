@@ -138,6 +138,37 @@ public class HandoverRecordServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task CreateAsync_rejects_a_second_handover_for_the_project_from_another_dossier()
+    {
+        await _sut.CreateAsync(Request(), _userId, false);
+        var first = await _db.DesignProjects.SingleAsync(item => item.Id == _projectId);
+        var sibling = new DesignProject
+        {
+            ProjectCode = "DP-2026-HO-S",
+            Name = "Second dossier of the same Project",
+            CustomerId = first.CustomerId,
+            ProjectManagerUserId = _userId,
+            OperationalProjectId = first.OperationalProjectId,
+            CurrentStage = DesignProjectStage.Completed,
+        };
+        _db.DesignProjects.Add(sibling);
+        await _db.SaveChangesAsync();
+        var request = Request();
+        request.DesignProjectId = sibling.Id;
+
+        await Assert.ThrowsAsync<HandoverRecordOperationException>(() => _sut.CreateAsync(request, _userId, false));
+    }
+
+    [Fact]
+    public async Task CreateAsync_rejects_a_dossier_without_a_project()
+    {
+        (await _db.DesignProjects.FindAsync(_projectId))!.OperationalProjectId = null;
+        await _db.SaveChangesAsync();
+
+        await Assert.ThrowsAsync<DesignProjectWithoutProjectException>(() => _sut.CreateAsync(Request(), _userId, false));
+    }
+
+    [Fact]
     public async Task CreateAsync_rejects_duplicate_project_and_unrelated_scope()
     {
         await _sut.CreateAsync(Request(), _userId, false);

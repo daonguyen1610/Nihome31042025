@@ -104,6 +104,10 @@ public class AcceptanceRecordsController(
                 $"Biên bản nghiệm thu mới: {response.AcceptanceCode}", response.Title);
             return CreatedAtAction(nameof(Get), new { id = response.Id }, response);
         }
+        catch (DesignProjectWithoutProjectException exception)
+        {
+            return BadRequest(new { code = DesignProjectWithoutProjectException.ErrorCode, field = "designProjectId", message = exception.Message });
+        }
         catch (AcceptanceRecordOperationException ex)
         {
             return BadRequest(new { message = ex.Message, code = ex.Code });

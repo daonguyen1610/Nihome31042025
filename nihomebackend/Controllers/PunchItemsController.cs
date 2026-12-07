@@ -61,6 +61,10 @@ public class PunchItemsController(
             });
             return CreatedAtAction(nameof(Get), new { id = response.Id }, response);
         }
+        catch (DesignProjectWithoutProjectException exception)
+        {
+            return BadRequest(new { code = DesignProjectWithoutProjectException.ErrorCode, field = "designProjectId", message = exception.Message });
+        }
         catch (PunchItemOperationException ex)
         {
             return OperationFailure(ex);
