@@ -295,7 +295,9 @@ test("Concept dossier preserves context and supports accessible responsive forms
     animations: "disabled",
   });
   await page.getByRole("button", { name: /^Trình duyệt$|^Reviews$/i }).click();
-  await expect(page).toHaveURL(new RegExp(`design-projects/${projectId}\\?tab=reviews`));
+  await expect(page).toHaveURL(
+    new RegExp(`design-projects/${projectId}/coordination\\?tab=reviews`),
+  );
   await page.reload({ waitUntil: "networkidle" });
   await expect(page.getByRole("tab", { name: /^Trình duyệt$|^Reviews$/i })).toHaveAttribute(
     "aria-selected",

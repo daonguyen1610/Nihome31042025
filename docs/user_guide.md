@@ -734,7 +734,7 @@ Trong chi tiết Dự án, người có quyền quản lý dự án lập tiến
 
 ### 3.2 Thiết kế
 
-Mục tiêu: kiểm soát hồ sơ kỹ thuật, tránh sai lệch trước khi thi công. Menu **Thiết kế → Hồ Sơ Thiết Kế**. Hồ sơ có các tab: Tổng quan, Thiết kế ý tưởng, Thiết kế cơ sở, Thiết kế chi tiết, Phát hành IFC, Đội ngũ, Tiến độ, Tài liệu, Trình duyệt. Tab đang mở được giữ trên URL, nên tải lại trang hay bấm quay lại vẫn đúng tab.
+Mục tiêu: kiểm soát hồ sơ kỹ thuật, tránh sai lệch trước khi thi công. Menu **Thiết kế → Hồ Sơ Thiết Kế**. Hồ sơ nằm trên hai trang, mỗi trang không quá sáu tab. Trang **Giai đoạn thiết kế** có các tab Tổng quan, Thiết kế ý tưởng, Thiết kế cơ sở, Thiết kế chi tiết và Phát hành IFC. Trang **Phối hợp và hồ sơ** có các tab Đội ngũ, Tiến độ, Tài liệu và Trình duyệt. Nút ở đầu hồ sơ chuyển giữa hai trang, và liên kết cũ có `?tab=` tự chuyển sang đúng trang. Tab đang mở được giữ trên URL, nên tải lại trang hay bấm quay lại vẫn đúng tab.
 
 #### 3.2.1 Hồ sơ thiết kế, đội ngũ và tiến độ
 

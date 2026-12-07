@@ -3024,6 +3024,30 @@
     "ja": "一般設定"
   },
   {
+    "key": "settings.limits.tab",
+    "category": "settings",
+    "vi": "Giới hạn và duyệt",
+    "en": "Limits and approvals",
+    "zh": "限额与审批",
+    "ja": "上限と承認"
+  },
+  {
+    "key": "settings.files.tab",
+    "category": "settings",
+    "vi": "Tệp tải lên",
+    "en": "File uploads",
+    "zh": "文件上传",
+    "ja": "ファイルアップロード"
+  },
+  {
+    "key": "settings.content.tab",
+    "category": "settings",
+    "vi": "Bản đồ và trình chiếu",
+    "en": "Map and slideshow",
+    "zh": "地图与幻灯片",
+    "ja": "地図とスライドショー"
+  },
+  {
     "key": "settings.sections",
     "category": "settings",
     "vi": "Các mục cài đặt",

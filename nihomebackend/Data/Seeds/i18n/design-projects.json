@@ -99,6 +99,8 @@
   {"key": "designProjects.detail.tab.basic", "category": "designProjects", "vi": "Thiết kế cơ sở", "en": "Basic design", "zh": "基本设计", "ja": "基本設計"},
   {"key": "designProjects.detail.tab.shop", "category": "designProjects", "vi": "Thiết kế chi tiết", "en": "Detail Design", "zh": "详细设计", "ja": "詳細設計"},
   {"key": "designProjects.detail.tab.ifc", "category": "designProjects", "vi": "Phát hành IFC", "en": "IFC releases", "zh": "IFC发布", "ja": "IFC発行"},
+  {"key": "designProjects.detail.group.design", "category": "designProjects", "vi": "Giai đoạn thiết kế", "en": "Design stages", "zh": "设计阶段", "ja": "設計段階"},
+  {"key": "designProjects.detail.group.coordination", "category": "designProjects", "vi": "Phối hợp và hồ sơ", "en": "Coordination and records", "zh": "协调与档案", "ja": "調整と記録"},
   {"key": "designProjects.detail.tab.team", "category": "designProjects", "vi": "Đội ngũ", "en": "Team", "zh": "团队", "ja": "チーム"},
   {"key": "designProjects.detail.tab.schedule", "category": "designProjects", "vi": "Tiến độ", "en": "Schedule", "zh": "进度", "ja": "スケジュール"},
   {"key": "designProjects.detail.tab.docs", "category": "designProjects", "vi": "Tài liệu", "en": "Documents", "zh": "文档", "ja": "ドキュメント"},

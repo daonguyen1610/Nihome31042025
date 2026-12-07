@@ -7,17 +7,11 @@ import { useSearchParams } from "react-router-dom";
 import {
   ExternalLink,
   FileText,
-  Gauge,
-  CalendarClock,
-  BellRing,
-  Scale,
-  Globe2,
   Award,
   Gavel,
   HardDrive,
   PencilRuler,
   Receipt,
-  Images,
   LogOut,
   Map as MapIcon,
   RefreshCw,
@@ -27,7 +21,6 @@ import {
   Users,
   ClipboardList,
   FolderOpen,
-  Percent,
 } from "lucide-react";
 import AdminLayout from "@/components/layout/AdminLayout";
 import { useI18n } from "@/lib/i18n";
@@ -65,7 +58,7 @@ import { cn } from "@/lib/utils";
 // feature-flag toggles and generic social/SEO toggles used to live here but
 // were localStorage-only mocks; they were removed because they violated the
 // "no dead code / no hardcode" rule.
-type Tab = "general" | "drive";
+type Tab = "general" | "limits" | "files" | "content" | "drive";
 type SectionKey =
   | "display"
   | "cm-schedule"
@@ -90,43 +83,39 @@ type OtpSettingsKey = keyof OtpSettingsResponse;
 
 const tabs: { key: Tab; labelKey: string }[] = [
   { key: "general", labelKey: "settings.general.tab" },
+  { key: "limits", labelKey: "settings.limits.tab" },
+  { key: "files", labelKey: "settings.files.tab" },
+  { key: "content", labelKey: "settings.content.tab" },
   { key: "drive", labelKey: "settings.drive.tab" },
 ];
 
-// Order follows how often each setting is touched, not the old tab order.
-const sections: { key: SectionKey; labelKey: string; icon: LucideIcon }[] = [
-  { key: "display", labelKey: "settings.display.tab", icon: Globe2 },
-  { key: "cm-schedule", labelKey: "cmSchedule.policyTitle", icon: Gauge },
-  { key: "my-work", labelKey: "myWork.settings.title", icon: CalendarClock },
-  { key: "work-task-overdue", labelKey: "myWork.overdue.title", icon: BellRing },
-  { key: "variation-order-limit", labelKey: "variationOrders.limitTitle", icon: Scale },
-  { key: "procurement-limit", labelKey: "procurement.limit.title", icon: Scale },
-  { key: "quote-margin-threshold", labelKey: "quotes.marginThreshold.title", icon: Percent },
-  // Its only switch turns the emailed reset code off, which the server allows in Development only.
-  ...(import.meta.env.DEV
-    ? [{ key: "security" as const, labelKey: "settings.tab.security", icon: ShieldCheck }]
-    : []),
-  { key: "contracts", labelKey: "settings.contractUploads.tab", icon: FileText },
-  { key: "design-files", labelKey: "settings.designUploads.tab", icon: PencilRuler },
-  { key: "tender-files", labelKey: "settings.tenderUploads.tab", icon: Gavel },
-  { key: "capability-files", labelKey: "settings.capabilityUploads.tab", icon: Award },
-  { key: "quote-files", labelKey: "settings.quoteUploads.tab", icon: Receipt },
-  { key: "rfq-files", labelKey: "settings.rfqUploads.tab", icon: FileSearch },
-  { key: "customer-files", labelKey: "settings.customerUploads.tab", icon: Users },
-  { key: "work-task-files", labelKey: "settings.workTaskUploads.tab", icon: ClipboardList },
-  {
-    key: "project-document-files",
-    labelKey: "settings.projectDocumentUploads.tab",
-    icon: FolderOpen,
-  },
-  { key: "map", labelKey: "settings.map.tab", icon: MapIcon },
-  { key: "slideshow", labelKey: "set.slideshow", icon: Images },
-];
+// A page holds at most six tabs and no menu inside a tab, so each section sits in the tab it belongs to.
+const sectionTab: Record<SectionKey, Tab> = {
+  display: "general",
+  "cm-schedule": "general",
+  "my-work": "general",
+  "work-task-overdue": "general",
+  security: "general",
+  "variation-order-limit": "limits",
+  "procurement-limit": "limits",
+  "quote-margin-threshold": "limits",
+  contracts: "files",
+  "design-files": "files",
+  "tender-files": "files",
+  "capability-files": "files",
+  "quote-files": "files",
+  "rfq-files": "files",
+  "customer-files": "files",
+  "work-task-files": "files",
+  "project-document-files": "files",
+  map: "content",
+  slideshow: "content",
+};
 
-const isTab = (value: string | null): value is Tab => value === "general" || value === "drive";
+const isTab = (value: string | null): value is Tab => tabs.some((tab) => tab.key === value);
 
 const isSectionKey = (value: string | null): value is SectionKey =>
-  sections.some((section) => section.key === value);
+  value !== null && Object.keys(sectionTab).includes(value);
 
 const DRIVE_STATUS_KEYS: Record<GoogleDriveAdminStatusResponse["status"], string> = {
   Disabled: "settings.drive.status.disabled",
@@ -857,27 +846,35 @@ const SettingsCenter = () => {
   const { t } = useI18n();
   const [searchParams, setSearchParams] = useSearchParams();
   const rawTab = searchParams.get("tab");
-  // Older links named the tab after the section they opened. Keep them working
-  // by folding that tab into the general sheet and remembering the section.
-  const legacySection = isSectionKey(rawTab) ? rawTab : null;
   const requestedSection = searchParams.get("section");
-  const targetSection = isSectionKey(requestedSection) ? requestedSection : legacySection;
-  const activeTab: Tab = rawTab === "drive" ? "drive" : "general";
-  const [activeSection, setActiveSection] = useState<SectionKey>(targetSection ?? "display");
+  // Older links named the section as the tab, or gave only a section. Send them to its tab.
+  const targetSection = isSectionKey(requestedSection)
+    ? requestedSection
+    : isSectionKey(rawTab)
+      ? rawTab
+      : null;
+  const activeTab: Tab =
+    rawTab === "drive"
+      ? "drive"
+      : targetSection
+        ? sectionTab[targetSection]
+        : isTab(rawTab)
+          ? rawTab
+          : "general";
 
   useEffect(() => {
-    if (!legacySection) return;
+    if (rawTab === activeTab && (requestedSection ?? null) === targetSection) return;
     const next = new URLSearchParams(searchParams);
-    next.set("tab", "general");
-    next.set("section", legacySection);
+    next.set("tab", activeTab);
+    if (targetSection) next.set("section", targetSection);
+    else next.delete("section");
     setSearchParams(next, { replace: true });
-  }, [legacySection, searchParams, setSearchParams]);
+  }, [activeTab, rawTab, requestedSection, targetSection, searchParams, setSearchParams]);
 
   useEffect(() => {
-    if (activeTab !== "general" || !targetSection) return;
+    if (activeTab === "drive" || !targetSection) return;
     const target = document.getElementById(settingsSectionId(targetSection));
     if (!target) return;
-    setActiveSection(targetSection);
 
     // Sections above the target fill in as their settings load, pushing it
     // down; keep it anchored while the sheet changes size, and hand scrolling
@@ -913,49 +910,9 @@ const SettingsCenter = () => {
     };
   }, [activeTab, targetSection]);
 
-  useEffect(() => {
-    if (activeTab !== "general") return;
-    let frame = 0;
-    // The nav marks the last section whose heading has passed under the sticky
-    // admin header, so the highlight always names what is being read.
-    const update = () => {
-      frame = 0;
-      let current: SectionKey = sections[0].key;
-      for (const { key } of sections) {
-        const element = document.getElementById(settingsSectionId(key));
-        if (element && element.getBoundingClientRect().top <= 104) current = key;
-      }
-      setActiveSection(current);
-    };
-    const requestUpdate = () => {
-      if (frame) return;
-      frame = window.requestAnimationFrame(update);
-    };
-    update();
-    window.addEventListener("scroll", requestUpdate, { passive: true });
-    window.addEventListener("resize", requestUpdate);
-    return () => {
-      window.removeEventListener("scroll", requestUpdate);
-      window.removeEventListener("resize", requestUpdate);
-      if (frame) window.cancelAnimationFrame(frame);
-    };
-  }, [activeTab]);
-
-  const goToSection = (key: SectionKey) => {
-    setActiveSection(key);
-    document
-      .getElementById(settingsSectionId(key))
-      ?.scrollIntoView({ block: "start", behavior: "instant" });
-    const next = new URLSearchParams(searchParams);
-    next.set("tab", "general");
-    next.set("section", key);
-    setSearchParams(next, { replace: true });
-  };
-
   const onChangeTab = (value: string) => {
     if (!isTab(value)) return;
-    setSearchParams(value === "drive" ? { tab: "drive" } : {}, { replace: true });
-    if (value === "general") setActiveSection("display");
+    setSearchParams(value === "general" ? {} : { tab: value }, { replace: true });
     window.scrollTo({ top: 0 });
   };
 
@@ -972,119 +929,98 @@ const SettingsCenter = () => {
         />
 
         {activeTab === "general" ? (
-          <div className="grid gap-5 lg:grid-cols-[13rem_minmax(0,1fr)] lg:items-start lg:gap-8">
-            <aside className="min-w-0 lg:sticky lg:top-20 lg:max-h-[calc(100vh-6rem)] lg:self-start lg:overflow-y-auto">
-              <nav aria-label={t("settings.sections")}>
-                <ul className="flex gap-1 overflow-x-auto pb-1 lg:flex-col lg:gap-0.5 lg:overflow-visible lg:pb-0">
-                  {sections.map(({ key, labelKey, icon: Icon }) => {
-                    const active = activeSection === key;
-                    return (
-                      <li key={key} className="shrink-0 lg:w-full">
-                        <button
-                          type="button"
-                          onClick={() => goToSection(key)}
-                          aria-current={active ? "location" : undefined}
-                          className={cn(
-                            "flex w-full items-center gap-2.5 whitespace-nowrap rounded-md px-3 py-2 text-left text-sm transition-colors lg:whitespace-normal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                            active
-                              ? "bg-primary/10 font-medium text-primary"
-                              : "text-muted-foreground hover:bg-muted hover:text-foreground",
-                          )}
-                        >
-                          <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
-                          {t(labelKey)}
-                        </button>
-                      </li>
-                    );
-                  })}
-                </ul>
-              </nav>
-            </aside>
-
-            <div className="min-w-0 rounded-lg border bg-card">
-              <DisplaySettingsTab />
-              <CmSchedulePolicy />
-              <MyWorkDueSoon />
-              <WorkTaskOverdueReminder />
-              <VariationOrderLimit />
-              <ProcurementApprovalLimit />
-              <QuoteMarginThreshold />
-              {import.meta.env.DEV && <SecurityTab />}
-              <UploadLimitTab
-                sectionKey="contracts"
-                icon={FileText}
-                keyPrefix="settings.contractUploads"
-                inputId="contract-upload-limit"
-                loadLimit={contractUploadLimit.load}
-                saveLimit={contractUploadLimit.save}
-              />
-              <UploadLimitTab
-                sectionKey="design-files"
-                icon={PencilRuler}
-                keyPrefix="settings.designUploads"
-                inputId="design-upload-limit"
-                loadLimit={designUploadLimit.load}
-                saveLimit={designUploadLimit.save}
-              />
-              <UploadLimitTab
-                sectionKey="tender-files"
-                icon={Gavel}
-                keyPrefix="settings.tenderUploads"
-                inputId="tender-upload-limit"
-                loadLimit={tenderUploadLimit.load}
-                saveLimit={tenderUploadLimit.save}
-              />
-              <UploadLimitTab
-                sectionKey="capability-files"
-                icon={Award}
-                keyPrefix="settings.capabilityUploads"
-                inputId="capability-upload-limit"
-                loadLimit={capabilityUploadLimit.load}
-                saveLimit={capabilityUploadLimit.save}
-              />
-              <UploadLimitTab
-                sectionKey="quote-files"
-                icon={Receipt}
-                keyPrefix="settings.quoteUploads"
-                inputId="quote-upload-limit"
-                loadLimit={quoteUploadLimit.load}
-                saveLimit={quoteUploadLimit.save}
-              />
-              <UploadLimitTab
-                sectionKey="rfq-files"
-                icon={FileSearch}
-                keyPrefix="settings.rfqUploads"
-                inputId="rfq-upload-limit"
-                loadLimit={rfqUploadLimit.load}
-                saveLimit={rfqUploadLimit.save}
-              />
-              <UploadLimitTab
-                sectionKey="customer-files"
-                icon={Users}
-                keyPrefix="settings.customerUploads"
-                inputId="customer-upload-limit"
-                loadLimit={customerUploadLimit.load}
-                saveLimit={customerUploadLimit.save}
-              />
-              <UploadLimitTab
-                sectionKey="work-task-files"
-                icon={ClipboardList}
-                keyPrefix="settings.workTaskUploads"
-                inputId="work-task-upload-limit"
-                loadLimit={workTaskUploadLimit.load}
-                saveLimit={workTaskUploadLimit.save}
-              />
-              <UploadLimitTab
-                sectionKey="project-document-files"
-                icon={FolderOpen}
-                keyPrefix="settings.projectDocumentUploads"
-                inputId="project-document-upload-limit"
-                loadLimit={projectDocumentUploadLimit.load}
-                saveLimit={projectDocumentUploadLimit.save}
-              />
-              <MapTab />
-              <SlideshowSettings />
-            </div>
+          <div className="min-w-0 rounded-lg border bg-card">
+            <DisplaySettingsTab />
+            <CmSchedulePolicy />
+            <MyWorkDueSoon />
+            <WorkTaskOverdueReminder />
+            {import.meta.env.DEV && <SecurityTab />}
+          </div>
+        ) : activeTab === "limits" ? (
+          <div className="min-w-0 rounded-lg border bg-card">
+            <VariationOrderLimit />
+            <ProcurementApprovalLimit />
+            <QuoteMarginThreshold />
+          </div>
+        ) : activeTab === "files" ? (
+          <div className="min-w-0 rounded-lg border bg-card">
+            <UploadLimitTab
+              sectionKey="contracts"
+              icon={FileText}
+              keyPrefix="settings.contractUploads"
+              inputId="contract-upload-limit"
+              loadLimit={contractUploadLimit.load}
+              saveLimit={contractUploadLimit.save}
+            />
+            <UploadLimitTab
+              sectionKey="design-files"
+              icon={PencilRuler}
+              keyPrefix="settings.designUploads"
+              inputId="design-upload-limit"
+              loadLimit={designUploadLimit.load}
+              saveLimit={designUploadLimit.save}
+            />
+            <UploadLimitTab
+              sectionKey="tender-files"
+              icon={Gavel}
+              keyPrefix="settings.tenderUploads"
+              inputId="tender-upload-limit"
+              loadLimit={tenderUploadLimit.load}
+              saveLimit={tenderUploadLimit.save}
+            />
+            <UploadLimitTab
+              sectionKey="capability-files"
+              icon={Award}
+              keyPrefix="settings.capabilityUploads"
+              inputId="capability-upload-limit"
+              loadLimit={capabilityUploadLimit.load}
+              saveLimit={capabilityUploadLimit.save}
+            />
+            <UploadLimitTab
+              sectionKey="quote-files"
+              icon={Receipt}
+              keyPrefix="settings.quoteUploads"
+              inputId="quote-upload-limit"
+              loadLimit={quoteUploadLimit.load}
+              saveLimit={quoteUploadLimit.save}
+            />
+            <UploadLimitTab
+              sectionKey="rfq-files"
+              icon={FileSearch}
+              keyPrefix="settings.rfqUploads"
+              inputId="rfq-upload-limit"
+              loadLimit={rfqUploadLimit.load}
+              saveLimit={rfqUploadLimit.save}
+            />
+            <UploadLimitTab
+              sectionKey="customer-files"
+              icon={Users}
+              keyPrefix="settings.customerUploads"
+              inputId="customer-upload-limit"
+              loadLimit={customerUploadLimit.load}
+              saveLimit={customerUploadLimit.save}
+            />
+            <UploadLimitTab
+              sectionKey="work-task-files"
+              icon={ClipboardList}
+              keyPrefix="settings.workTaskUploads"
+              inputId="work-task-upload-limit"
+              loadLimit={workTaskUploadLimit.load}
+              saveLimit={workTaskUploadLimit.save}
+            />
+            <UploadLimitTab
+              sectionKey="project-document-files"
+              icon={FolderOpen}
+              keyPrefix="settings.projectDocumentUploads"
+              inputId="project-document-upload-limit"
+              loadLimit={projectDocumentUploadLimit.load}
+              saveLimit={projectDocumentUploadLimit.save}
+            />
+          </div>
+        ) : activeTab === "content" ? (
+          <div className="min-w-0 rounded-lg border bg-card">
+            <MapTab />
+            <SlideshowSettings />
           </div>
         ) : (
           <DriveTab />

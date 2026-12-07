@@ -55,12 +55,10 @@ test("design team assigns roles in the current design project without a scope pi
   await page.goto(`/admin/design-projects/${projectId}?tab=team`);
   const teamTab = page.getByRole("tab", { name: "Team" });
   await expect(teamTab).toHaveAttribute("data-state", "active");
-  const nextTabArrow = page.getByTestId("scrollable-tabs-next");
+  await expect(page).toHaveURL(/design-projects\/\d+\/coordination\?tab=team/);
   const teamTabBounds = await teamTab.boundingBox();
-  const nextArrowBounds = await nextTabArrow.boundingBox();
   expect(teamTabBounds).not.toBeNull();
-  expect(nextArrowBounds).not.toBeNull();
-  expect(teamTabBounds!.x + teamTabBounds!.width).toBeLessThanOrEqual(nextArrowBounds!.x);
+  expect(teamTabBounds!.x + teamTabBounds!.width).toBeLessThanOrEqual(390);
   await page.getByRole("button", { name: "Add member" }).click();
 
   const dialog = page.getByRole("dialog");
@@ -317,6 +315,7 @@ for (const width of [390, 768]) {
       const persisted = await api.get(`/api/design-projects/${designProjectId}`, { headers });
       expect(persisted.ok(), await persisted.text()).toBeTruthy();
       expect((await persisted.json()).designLeadUserId).toBeNull();
+      await page.getByRole("link", { name: "Design stages", exact: true }).click();
       await page.getByRole("tab", { name: "Overview", exact: true }).click();
       const overview = page.getByRole("tabpanel");
       await expect(
