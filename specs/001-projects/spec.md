@@ -290,7 +290,7 @@ Phòng CM, BCH và PM làm việc với hồ sơ Thi công theo Dự án, không
 - **SC-003**: Mọi lần đổi mã dự án có đủ năm trường lịch sử: mã cũ, mã mới, lý do, người đổi, thời điểm.
 - **SC-004**: Mỗi yêu cầu ghi trùng phiên bản trả xung đột đồng thời, không ghi đè dữ liệu.
 - **SC-005**: Thay đổi chu kỳ nhắc hoặc ngưỡng sắp đến hạn trong Cài đặt có hiệu lực mà không cần deploy.
-- **SC-006** (Target): Sau khi chuyển, 100% hồ sơ trong sáu loại hồ sơ Thi công có Dự án, 0 hồ sơ thiết kế mồ côi có hồ sơ Thi công, và số dòng mỗi loại bằng số trước khi chuyển (kiểm bằng test tích hợp trên dữ liệu mẫu).
+- **SC-006** (Target): Sau khi chuyển, 100% hồ sơ trong sáu loại hồ sơ Thi công có Dự án, 0 hồ sơ thiết kế mồ côi có hồ sơ Thi công, và số dòng mỗi loại bằng số trước khi chuyển (kiểm bằng diễn tập trên bản sao cơ sở dữ liệu SQL Server và test chuỗi SQL của migration; test tích hợp dùng InMemory nên không chạy SQL này).
 
 ## Assumptions
 
