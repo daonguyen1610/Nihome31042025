@@ -45,16 +45,17 @@ public sealed class ProjectBoqWorkbooksController(
     [RequestSizeLimit(ProjectBoqWorkbookParser.MaxFileBytes + 1024 * 1024)]
     [RequirePermission("proc.boq", "manage")]
     public Task<IActionResult> Import(int projectId, [FromForm] string? templateCode, IFormFile? file, [FromForm] string? sourceHash,
-        [FromForm] int? upstreamContractId, CancellationToken ct) => Run("import", projectId, async userId =>
+        [FromForm] int? upstreamContractId, [FromForm] bool acceptWarnings, CancellationToken ct) => Run("import", projectId, async userId =>
     {
-        var result = await workbooks.ImportAsync(projectId, templateCode, file, sourceHash, upstreamContractId, userId, ct);
+        var (result, warnings) = await workbooks.ImportAsync(projectId, templateCode, file, sourceHash, upstreamContractId, userId, ct,
+            acceptWarnings: acceptWarnings);
         audit.Log(new AuditEvent
         {
             Action = "proc.boq.workbook.import",
             ResourceType = EntityTypes.ProjectBoqRevision,
             ResourceId = result.Id.ToString(),
             Message = $"BOQ workbook imported into operational project #{projectId}.",
-            NewValue = new { result.TemplateCode, result.SourceFileName, Lines = result.Lines.Count, result.CostTotal },
+            NewValue = new { result.TemplateCode, result.SourceFileName, Lines = result.Lines.Count, result.CostTotal, Warnings = BoqWorkbookErrors.AuditWarnings(warnings) },
             Metadata = new { operationalProjectId = projectId },
         });
         return StatusCode(StatusCodes.Status201Created, result);

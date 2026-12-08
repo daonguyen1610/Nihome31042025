@@ -39,10 +39,10 @@ public sealed class WorkPackageBoqWorkbooksController(
     [RequestSizeLimit(ProjectBoqWorkbookParser.MaxFileBytes + 1024 * 1024)]
     [RequirePermission("work.packages", "progress")]
     public Task<IActionResult> Import(int id, [FromForm] string? templateCode, IFormFile? file, [FromForm] string? sourceHash,
-        CancellationToken ct) => Run("import", id, async userId =>
+        [FromForm] bool acceptWarnings, CancellationToken ct) => Run("import", id, async userId =>
         {
             var projectId = await packages.RequireBoqUploadProjectAsync(id, userId, ct);
-            var revision = await workbooks.ImportAsync(projectId, templateCode, file, sourceHash, null, userId, ct, id);
+            var (revision, warnings) = await workbooks.ImportAsync(projectId, templateCode, file, sourceHash, null, userId, ct, id, acceptWarnings);
             var result = await packages.RecordBoqUploadAsync(id, revision.Id, userId, ct);
             audit.Log(new AuditEvent
             {
@@ -50,7 +50,14 @@ public sealed class WorkPackageBoqWorkbooksController(
                 ResourceType = EntityTypes.ProjectBoqRevision,
                 ResourceId = revision.Id.ToString(),
                 Message = $"BOQ workbook uploaded in work package #{id}.",
-                NewValue = new { revision.TemplateCode, revision.SourceFileName, result.LineCount, result.Total },
+                NewValue = new
+                {
+                    revision.TemplateCode,
+                    revision.SourceFileName,
+                    result.LineCount,
+                    result.Total,
+                    Warnings = BoqWorkbookErrors.AuditWarnings(warnings),
+                },
                 Metadata = new { workPackageId = id, operationalProjectId = projectId },
             });
             return StatusCode(StatusCodes.Status201Created, result);

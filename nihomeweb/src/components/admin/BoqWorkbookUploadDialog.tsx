@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { AlertTriangle, Download, FileCheck2, UploadCloud } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -86,6 +87,7 @@ export function BoqWorkbookUploadDialog({
   const [contractId, setContractId] = useState("");
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<ProjectBoqWorkbookPreviewResponse | null>(null);
+  const [accepted, setAccepted] = useState(false);
   const [problem, setProblem] = useState<BoqWorkbookProblem | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -254,6 +256,7 @@ export function BoqWorkbookUploadDialog({
                             file,
                           );
                     setPreview(data);
+                    setAccepted(false);
                   })
                 }
               >
@@ -303,6 +306,48 @@ export function BoqWorkbookUploadDialog({
                     {t(key)}
                   </p>
                 ))}
+              {preview.warningCount > 0 && (
+                <div
+                  className="space-y-2 rounded-md border border-warning/70 bg-warning-soft p-3 text-warning-strong dark:border-warning/40 dark:bg-warning/30 dark:text-amber-100"
+                  data-testid="boq-workbook-warnings"
+                >
+                  <p className="flex gap-2 text-sm font-medium">
+                    <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+                    {t("boqWorkbook.warningsTitle", { count: preview.warningCount })}
+                  </p>
+                  <ul className="max-h-48 space-y-1 overflow-auto text-sm">
+                    {preview.warnings.map((warning, index) => (
+                      <li key={index}>
+                        {warning.sheet && (
+                          <span className="font-semibold">
+                            {warning.cell
+                              ? t("boqWorkbook.issueCell", {
+                                  sheet: warning.sheet,
+                                  cell: warning.cell,
+                                })
+                              : t("boqWorkbook.issueSheet", { sheet: warning.sheet })}
+                            :{" "}
+                          </span>
+                        )}
+                        {t(`boqWorkbook.warning.${warning.code}`, { limit: warning.limit ?? "" })}
+                      </li>
+                    ))}
+                  </ul>
+                  <div className="flex items-start gap-2">
+                    <Checkbox
+                      id="boq-workbook-accept-warnings"
+                      className="mt-0.5"
+                      checked={accepted}
+                      disabled={busy}
+                      data-testid="boq-workbook-accept-warnings"
+                      onCheckedChange={(checked) => setAccepted(checked === true)}
+                    />
+                    <Label htmlFor="boq-workbook-accept-warnings" className="text-sm font-medium">
+                      {t("boqWorkbook.acceptWarnings")}
+                    </Label>
+                  </div>
+                </div>
+              )}
             </section>
           )}
         </div>
@@ -317,11 +362,22 @@ export function BoqWorkbookUploadDialog({
           </Button>
           <Button
             type="button"
-            disabled={busy || !preview || !file || (target.kind === "project" && !contractId)}
+            disabled={
+              busy ||
+              !preview ||
+              !file ||
+              (preview.warningCount > 0 && !accepted) ||
+              (target.kind === "project" && !contractId)
+            }
             data-testid="boq-workbook-confirm"
             onClick={() =>
               void run(async () => {
-                const body = { templateCode, file: file!, sourceHash: preview!.sourceHash };
+                const body = {
+                  templateCode,
+                  file: file!,
+                  sourceHash: preview!.sourceHash,
+                  acceptWarnings: accepted,
+                };
                 const { data } =
                   target.kind === "project"
                     ? await adminApi.importProjectBoqWorkbook(target.projectId, {

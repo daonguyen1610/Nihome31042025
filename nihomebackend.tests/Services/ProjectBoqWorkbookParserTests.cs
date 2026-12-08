@@ -54,19 +54,71 @@ public sealed class ProjectBoqWorkbookParserTests
         Assert.Equal(new BoqWorkbookSheetSummary("ptct", 5, 73, 1, 1, 8600000 + 21000000 + 24000000 + 15000000), sheet);
     }
 
+    private static string[] Warnings(BoqWorkbookParseResult result) =>
+        result.Warnings.Select(warning => $"{warning.Code}@{warning.Cell}").ToArray();
+
+    // Cell errors never block (owner decision 2026-12-08).
     [Theory]
-    [InlineData("E16", "1,5", "number@E16")]
-    [InlineData("E16", -1, "negative@E16")]
-    [InlineData("F16", "liên hệ", "number@F16")]
-    public void Parse_BadCellOnItemRow_ReportsThatCell(string cell, object value, string expected)
+    [InlineData("1,5")]
+    [InlineData(-1d)]
+    [InlineData(1e30)]
+    public void Parse_BadQuantity_DropsTheRowAndNamesTheCell(object value)
     {
-        var bytes = Filled(sheet =>
+        var result = ProjectBoqWorkbookParser.Parse(Filled(sheet =>
+        {
+            if (value is string text) sheet.Cell("E16").Value = text;
+            else sheet.Cell("E16").Value = (double)value;
+        }), Template);
+
+        Assert.True(result.IsValid, string.Join(", ", Issues(result)));
+        Assert.Contains("rowSkipped@E16", Warnings(result));
+        Assert.Equal(["S01-R0017", "S01-R0029", "S01-R0032", "S01-R0095"], result.Lines.Select(line => line.ItemCode));
+    }
+
+    [Theory]
+    [InlineData("F16", "liên hệ")]
+    [InlineData("F16", -5d)]
+    [InlineData("G16", "chưa rõ")]
+    public void Parse_BadPriceOrAmount_KeepsTheLineUnpricedWithZeroAmount(string cell, object value)
+    {
+        var result = ProjectBoqWorkbookParser.Parse(Filled(sheet =>
         {
             if (value is string text) sheet.Cell(cell).Value = text;
-            else sheet.Cell(cell).Value = Convert.ToDouble(value);
-        });
+            else sheet.Cell(cell).Value = (double)value;
+        }), Template);
 
-        Assert.Contains(expected, Issues(ProjectBoqWorkbookParser.Parse(bytes, Template)));
+        Assert.True(result.IsValid, string.Join(", ", Issues(result)));
+        Assert.Contains($"priceUnreadable@{cell}", Warnings(result));
+        Assert.Equal((1m, (decimal?)null, 0m), (result.Lines[0].Quantity, result.Lines[0].UnitPrice, result.Lines[0].Amount));
+    }
+
+    [Fact]
+    public void Parse_BrokenTextCells_AreLeftBlank()
+    {
+        var result = ProjectBoqWorkbookParser.Parse(Filled(sheet =>
+        {
+            sheet.Cell("A16").FormulaA1 = "1/0";
+            sheet.Cell("B16").FormulaA1 = "1/0";
+            sheet.Cell("D16").FormulaA1 = "1/0";
+            sheet.Cell("B17").Value = new string('x', 3000);
+        }), Template);
+
+        Assert.True(result.IsValid, string.Join(", ", Issues(result)));
+        Assert.Equal(["textBlanked@A16", "textBlanked@B16", "textBlanked@D16", "textBlanked@B17"], Warnings(result));
+        Assert.Equal(("", "", "", 8600000m), (result.Lines[0].Stt, result.Lines[0].Description, result.Lines[0].Unit, result.Lines[0].Amount));
+        Assert.Equal("", result.Lines[1].Description);
+    }
+
+    [Fact]
+    public void Parse_OnlyUnreadableQuantities_NamesTheCell()
+    {
+        var result = ProjectBoqWorkbookParser.Parse(Filled(sheet =>
+        {
+            foreach (var cell in new[] { "E16", "E17", "E29", "E32", "E95" }) sheet.Cell(cell).Value = "x";
+        }), Template);
+
+        Assert.Equal(["rowSkipped@E16", "rowSkipped@E17", "rowSkipped@E29", "rowSkipped@E32", "rowSkipped@E95", "noRows@"],
+            Issues(result).Where(issue => !issue.StartsWith("total", StringComparison.Ordinal)));
     }
 
     [Fact]
@@ -81,13 +133,31 @@ public sealed class ProjectBoqWorkbookParserTests
     }
 
     [Fact]
-    public void Parse_FormulaWithoutStoredResultOrWithExcelError_IsRejected()
+    public void Parse_FormulaWithoutStoredResultOrWithExcelError_IsANotice()
     {
         var notCalculated = ProjectBoqWorkbookParser.Parse(Filled(calculate: false), Template);
-        Assert.Contains("formulaNotCalculated@G16", Issues(notCalculated));
+        Assert.True(notCalculated.IsValid, string.Join(", ", Issues(notCalculated)));
+        Assert.Contains("priceUnreadable@G16", Warnings(notCalculated));
+        Assert.Contains("totalNotChecked@G101", Warnings(notCalculated));
+        Assert.All(notCalculated.Lines, line => Assert.Equal(0m, line.Amount));
 
         var excelError = ProjectBoqWorkbookParser.Parse(Filled(sheet => sheet.Cell("E18").FormulaA1 = "1/0"), Template);
-        Assert.Contains("formulaError@E18", Issues(excelError));
+        Assert.Contains("rowSkipped@E18", Warnings(excelError));
+        Assert.Equal(5, excelError.Lines.Count);
+    }
+
+    [Fact]
+    public void Parse_BadQuantityOnPricedRowWithoutStt_NamesTheCell()
+    {
+        var result = ProjectBoqWorkbookParser.Parse(Filled(sheet =>
+        {
+            sheet.Cell("E94").Value = -3;
+            sheet.Cell("F94").Value = 1000;
+        }), Template);
+
+        Assert.True(result.IsValid, string.Join(", ", Issues(result)));
+        Assert.Contains("rowSkipped@E94", Warnings(result));
+        Assert.Equal(5, result.Lines.Count);
     }
 
     [Fact]
@@ -98,11 +168,14 @@ public sealed class ProjectBoqWorkbookParserTests
     }
 
     [Fact]
-    public void Parse_LayoutDifferentFromTheTemplate_IsRejected()
+    public void Parse_RenamedSheetOrTotalLabel_AreNotices()
     {
-        Assert.Equal(["headerMismatch@E15"], Issues(ProjectBoqWorkbookParser.Parse(Filled(sheet => sheet.Cell("E15").Value = "SL"), Template)));
-        Assert.Equal(["sheetMissing@", "unknownSheet@"], Issues(ProjectBoqWorkbookParser.Parse(Filled(sheet => sheet.Name = "Khac"), Template)).OrderBy(code => code));
-        Assert.Contains("totalRowMissing@", Issues(ProjectBoqWorkbookParser.Parse(Filled(sheet => sheet.Cell("B101").Value = "Tổng"), Template)));
+        // A renamed sheet is a template sheet gone plus a sheet added: nothing is read (FR-004a).
+        var renamed = ProjectBoqWorkbookParser.Parse(Filled(sheet => sheet.Name = "Khac"), Template);
+        Assert.Equal(["sheetMissing", "unknownSheet"], renamed.Warnings.Select(warning => warning.Code).OrderBy(code => code));
+        Assert.Equal(["sheetMissing@"], Issues(renamed));
+        var total = ProjectBoqWorkbookParser.Parse(Filled(sheet => sheet.Cell("B101").Value = "Tổng"), Template);
+        Assert.Contains("totalRowMissing", total.Warnings.Select(warning => warning.Code));
     }
 
     [Fact]

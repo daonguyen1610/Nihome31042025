@@ -19,6 +19,7 @@ Nhà cung cấp và thầu phụ, BOQ dự án (dự thầu, hợp đồng), gi�
 | Nhà cung cấp và thầu phụ, đánh giá, hồ sơ năng lực | Implemented | Cần kết nối mạng |
 | Báo giá đầu vào: BOQ Excel và báo giá nhà cung cấp | Implemented | |
 | BOQ dự án: upload, kiểm tra, phiên bản, duyệt | Implemented | Chỉ các mẫu cố định |
+| Mẫu cố định bị khách xoá sheet, cột hoặc dòng vẫn upload được (#576) | Implemented | FR-004a |
 | BOQ dự thầu chuyển thành BOQ hợp đồng, upload BOQ hợp đồng | Implemented | Một lần mỗi dự án |
 | Thư viện mẫu BOQ chỉ đọc | Implemented | |
 | RFQ, cổng báo giá nhà cung cấp, so sánh, trao thầu | Implemented | Trao thầu dưới 3 báo giá cần lý do, giải trình và tài liệu |
@@ -52,7 +53,10 @@ BOQ hợp đồng khác BOQ dự thầu thì Cung ứng hoặc QS upload phiên 
 ```mermaid
 flowchart TD
   A["Cung ứng upload BOQ dự thầu hoặc nhập báo giá nhà cung cấp"] --> B["Kiểm tra file: chưa lưu gì, báo lỗi theo sheet và ô"]
-  B --> C["Xác nhận: phiên bản Nháp R1, R2"]
+  B --> B1{"File thiếu sheet, cột hoặc dòng tổng của mẫu?"}
+  B1 -->|"Không"| C["Xác nhận: phiên bản Nháp R1, R2"]
+  B1 -->|"Có"| B2["Người upload đọc thông báo và tích đã đọc; server từ chối lưu nếu chưa tích"]
+  B2 --> C
   C --> D{"Đủ đơn giá?"}
   D -->|"Thiếu: server từ chối, bản vẫn Nháp"| C2["Bổ sung đơn giá trong bản Nháp"]
   C2 --> D
@@ -243,7 +247,33 @@ Cung ứng quản lý hồ sơ nhà cung cấp. Người nhận Cung ứng xác 
 2. **Given** nhà cung cấp còn hợp đồng, đánh giá, đề nghị thanh toán hoặc tệp dùng chung, **When** xóa, **Then** bị chặn trong bảng ảnh hưởng.
 3. **Given** người nhận đã được Thiết kế chọn, **When** xác nhận đã nhận IFC, **Then** ghi người và thời điểm. Không tạo RFQ hay đề nghị mua.
 
+### User Story 7 - BOQ theo mẫu bị xoá bớt vẫn upload được (Priority: P2)
+
+Cung ứng hoặc QS upload BOQ làm theo một mẫu cố định, nhưng khách đã xoá bớt sheet, cột hoặc dòng không dùng. Hệ thống vẫn đọc phần còn lại và cho upload, thay vì báo sai tiêu đề, thiếu sheet hay thiếu dòng tổng (issue #576, quyết định của chủ sở hữu ngày 07/12/2026).
+
+**Why this priority**: khách thường xoá phần mẫu không dùng; hiện upload bị chặn và người dùng phải sửa file về đúng mẫu.
+
+**Independent Test**: lấy file mẫu của từng mẫu cố định, xoá một cột không bắt buộc, một sheet hoặc dòng tổng, rồi upload bằng tài khoản QS trong đội dự án.
+
+**Acceptance Scenarios**:
+
+1. **Given** file theo mẫu bị xoá cột đơn vị, **When** QS upload, **Then** các hạng mục vẫn được đọc với đơn vị để trống, số hạng mục và tổng đúng như file.
+2. **Given** file theo mẫu bị xoá một sheet hạng mục, **When** QS upload, **Then** các sheet còn lại được đọc và người upload thấy sheet nào không có trong file. QS phải tích xác nhận đã đọc thông báo thì mới lưu được.
+3. **Given** file theo mẫu bị xoá dòng tổng của một sheet, **When** QS upload, **Then** sheet vẫn được đọc, không có đối chiếu tổng cho sheet đó.
+4. **Given** file theo mẫu bị xoá dòng ở phía trên dòng tiêu đề cột, **When** QS upload, **Then** hệ thống vẫn tìm được dòng tiêu đề và đọc đúng các cột.
+5. **Given** file có ô số âm, ô số chứa chữ, công thức lỗi hoặc chưa tính, hoặc ô chữ quá độ dài, **When** QS upload, **Then** upload không bị chặn, mỗi ô được nêu đúng sheet và ô, và QS phải xác nhận trước khi lưu.
+6. **Given** file bị xoá đến mức không còn hạng mục nào, **When** QS upload, **Then** upload bị chặn với lỗi file không có hạng mục.
+
 ### Edge Cases
+
+- Khách xoá cột tên hạng mục, khối lượng, một cột đơn giá hoặc cột thành tiền của một sheet: sheet đó không được đọc và được nêu trong thông báo; nếu cả file không còn hạng mục thì lỗi nêu rõ sheet không đọc được, không chỉ báo thiếu khối lượng (quyết định ngày 08/12/2026: cột tiền là bắt buộc, vì xoá cột tiền trong Excel làm hỏng công thức và không còn đối chiếu được thành tiền).
+- Khách đổi tên tiêu đề một cột: coi như cột đó bị xoá (quyết định ngày 08/12/2026).
+- Tiêu đề lặp lại trong một sheet (hai cột "Vật tư", nhiều cột "AMOUNT"): nếu sau khi khách xoá cột không xác định chắc được cột nào là cột nào, sheet đó không được đọc và được nêu tên, để không đọc sai tiền.
+- Khách xoá dòng tổng nằm ngay dưới tiêu đề (GNF, Trọn gói, CSA): hệ thống nhận ra, nêu thiếu dòng tổng và vẫn đọc đủ hạng mục.
+- Khách xoá cột ĐVT hoặc cột đo bóc: tên nhóm của dòng BOQ lấy theo tiêu đề nhóm có trong mẫu; một số ít dòng có thể mang tên nhóm khác so với khi còn cột. Số hạng mục và tiền không đổi.
+- Khách xoá dòng nằm giữa dòng tiêu đề và hạng mục đầu tiên (dòng trống, khối tóm tắt ở đầu sheet): hệ thống tìm lại dòng bắt đầu theo nội dung các dòng của mẫu, nên không bỏ sót hạng mục. Giới hạn: sheet Trọn gói "10 THOÁT NƯỚC MƯA" có hai dòng giống nhau ở vị trí dòng tổng, nên xoá dòng tổng ở đó không được báo.
+- Khách xoá cột STT ở mẫu nhận hạng mục bằng STT: không phân biệt được hạng mục với dòng nhóm hay dòng đo bóc, nên sheet đó không được đọc và được nêu trong thông báo (quyết định ngày 08/12/2026).
+- Khách thêm sheet, cột hoặc dòng tiêu đề mới vào mẫu: hệ thống không đọc phần thêm. Sheet lạ bị bỏ qua và được nêu trong thông báo; cột thêm không được đọc (quyết định ngày 08/12/2026).
 
 - Dòng BOQ không có khối lượng không thành dòng BOQ. Dòng diễn giải không có STT không phải hạng mục, điền giá vào dòng đó báo lỗi.
 - Báo giá cũ lập từ bảng đơn giá hoặc dòng gõ tay vẫn xem được nhưng phải áp dụng BOQ dự án trước khi lưu hoặc gửi duyệt lại.
@@ -254,6 +284,17 @@ Cung ứng quản lý hồ sơ nhà cung cấp. Người nhận Cung ứng xác 
 - Hợp đồng đầu vào chọn nhà cung cấp đúng loại: Nhà cung cấp hoặc Cả hai cho cung cấp, Thầu phụ hoặc Cả hai cho thầu phụ.
 - BOQ preliminary Quote BOQ, Tender Estimate, design quantity takeoff, Execution BOQ và Final BOQ là các loại khác nhau. Không đẩy workbook từ loại này sang loại khác theo tên module, tên file hay nhãn sheet.
 
+## Clarifications
+
+### Session 2026-12-08 (#576)
+
+- Q: Người upload có phải tích xác nhận thông báo về phần mẫu bị xoá trước khi lưu? → A: Có; server từ chối lưu khi chưa xác nhận.
+- Q: Khách thêm sheet, cột hoặc đổi tiêu đề? → A: Không đọc phần thêm; sheet lạ bị bỏ qua và nêu trong thông báo.
+- Q: Khách xoá cột STT ở mẫu nhận hạng mục bằng STT? → A: Sheet đó không được đọc và được nêu trong thông báo.
+- Q: Khách xoá cột đơn giá hoặc thành tiền? → A: Cột tiền là bắt buộc; sheet thiếu cột tiền không được đọc và được nêu tên.
+- Q: Khách đổi tên tiêu đề cột? → A: Coi như cột bị xoá.
+- Q: Người duyệt có cần biết file thiếu phần nào và ai đã xác nhận? → A: Ghi thông báo vào nhật ký hệ thống của lần upload; không đổi cơ sở dữ liệu.
+
 ## Requirements
 
 ### Functional Requirements
@@ -262,6 +303,18 @@ Cung ứng quản lý hồ sơ nhà cung cấp. Người nhận Cung ứng xác 
 - **FR-002** (Implemented): Mỗi dự án MUST có một BOQ gốc. Khi trúng thầu, BOQ dự thầu MUST chuyển thành BOQ hợp đồng không tạo file mới, một lần mỗi dự án.
 - **FR-003** (Implemented): Upload BOQ MUST kiểm tra trước khi lưu và MUST NOT ghi gì khi chỉ kiểm tra. Mỗi lần upload MUST tạo phiên bản mới và giữ bản cũ.
 - **FR-004** (Implemented): Hệ thống MUST chỉ đọc các mẫu BOQ cố định: nhà xưởng GNF, xây dựng và ME và PCCC, trọn gói thiết kế xin phép thi công, CSA 3 Bill, PCCC căn hộ dịch vụ, thiết kế và xin phép. Đơn giá lưu MUST là tổng các cột đơn giá thành phần.
+- **FR-004a** (Implemented): Khi đọc BOQ theo một mẫu cố định (FR-004), hệ thống MUST đọc được file mà khách đã xoá sheet, cột hoặc dòng của mẫu; phần bị xoá là tuỳ chọn và MUST NOT chặn upload (issue #576, quyết định của chủ sở hữu ngày 07/12/2026). Áp dụng cho cả sáu mẫu và giữ quy tắc dòng riêng của từng mẫu (dòng đo bóc, hạng mục không STT, nhiều cột đơn giá).
+  - Sheet của mẫu không có trong file: bỏ qua sheet đó. Dòng tổng bị xoá: bỏ qua đối chiếu tổng của sheet đó. Cột không bắt buộc bị xoá (STT ở mẫu không dùng STT, đơn vị, quy cách, xuất xứ, kích thước, đo bóc): các ô của cột đó coi như để trống. Dòng bị xoá phía trên tiêu đề cột: hệ thống tìm dòng tiêu đề theo nội dung tiêu đề của mẫu. Hệ thống tìm từng cột theo tiêu đề của chính file mẫu, theo đúng thứ tự cột.
+  - Cột bắt buộc: tên hạng mục, khối lượng, mọi cột đơn giá, thành tiền, và STT ở mẫu nhận hạng mục bằng STT. Sheet thiếu hoặc đổi tên một cột bắt buộc không được đọc. Đơn giá, thành tiền và đối chiếu tiền giữ như FR-004.
+  - Lỗi ô không chặn upload, chỉ thành thông báo phải xác nhận (quyết định của chủ sở hữu ngày 08/12/2026):
+    - Ô khối lượng không đọc được (số âm, chữ, công thức lỗi hoặc chưa tính, số quá lớn): dòng đó không được lưu.
+    - Ô đơn giá hoặc thành tiền không đọc được: dòng được lưu là chưa có giá, thành tiền 0, nên BOQ chưa gửi duyệt được.
+    - Ô chữ (STT, tên hạng mục, ĐVT, quy cách) có công thức lỗi: để trống. Tên hạng mục, ĐVT hoặc quy cách quá độ dài cũng để trống; quy cách quá dài không làm mất tên.
+    - Danh sách thông báo và nhật ký giữ tối đa 200 ô lỗi; màn hình vẫn hiện tổng số.
+    - Ô tổng sheet không đọc được: không đối chiếu tổng và nêu trong thông báo.
+  - Vẫn là lỗi chặn: thành tiền lệch khối lượng nhân đơn giá, tổng lệch, khối lượng trên dòng không có STT, hạng mục thiếu tên hoặc thiếu thành tiền, file không còn hạng mục nào.
+  - Hệ thống MUST cho người upload biết phần nào của mẫu không có trong file (sheet, cột mà hệ thống đọc, dòng tổng) và sheet nào không được đọc, trước khi lưu. Người upload MUST tích xác nhận đã đọc thông báo; server MUST từ chối lưu khi file có thông báo mà chưa được xác nhận (quyết định ngày 08/12/2026). File khớp mẫu hoàn toàn không cần xác nhận. Các thông báo đã xác nhận MUST được ghi vào nhật ký hệ thống (audit log) của lần upload, cùng người upload.
+  - Thêm sheet, cột hoặc dòng mới vào mẫu không được hỗ trợ (quyết định ngày 07/12/2026): sheet lạ bị bỏ qua và được nêu trong thông báo, cột thêm không được đọc. Mẫu BOQ khác (#575) nằm ngoài phạm vi.
 - **FR-005** (Implemented): Người duyệt BOQ và giá đầu vào MUST khác người lập và người gửi. BOQ dự thầu đã duyệt MUST hiển thị Đã duyệt (dự thầu) và MUST NOT là hạn mức.
 - **FR-006** (Implemented): Báo giá nhà cung cấp MUST giữ tiền tệ, tỷ giá nhập tay sang VND, cước, chiết khấu, VAT, lịch sử sửa và có trạng thái Nháp, Chờ duyệt, Đã duyệt, Từ chối.
 - **FR-007** (Implemented): RFQ MUST chỉ lấy dòng từ BOQ dự án đã duyệt; RFQ gắn gói thầu được lấy thêm bản BOQ dự thầu đã duyệt mới nhất để báo giá, nhưng MUST NOT trao thầu cho tới khi BOQ đó thành BOQ hợp đồng đã duyệt. RFQ MUST chỉ mời nhà cung cấp đang hoạt động, và cổng báo giá nhà cung cấp MUST dùng đường dẫn có hạn.
@@ -301,6 +354,8 @@ Cung ứng quản lý hồ sơ nhà cung cấp. Người nhận Cung ứng xác 
 - **SC-003**: 0 phiếu kho khiến tồn kho âm.
 - **SC-004**: Mỗi cảnh báo vật tư truy được về chứng từ nguồn, người được giao và lịch sử.
 - **SC-005**: Mỗi phiên bản BOQ tải lại được đúng file đã upload.
+- **SC-006**: Với cả sáu mẫu cố định, file bị xoá một cột không bắt buộc, một sheet hạng mục hoặc dòng tổng đều upload được, và số hạng mục, tổng tiền khớp với phần còn lại của file.
+- **SC-007**: 0 số âm, chữ trong ô số hoặc kết quả công thức lỗi trở thành khối lượng, đơn giá hoặc thành tiền được lưu.
 
 ## Assumptions
 

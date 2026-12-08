@@ -61,7 +61,8 @@ public class ProjectBoqWorkbooksControllerTests(NihomeWebApplicationFactory fact
         return output.ToArray();
     }
 
-    private static MultipartFormDataContent Form(byte[] bytes, string templateCode = TemplateCode, string? hash = null, int? contractId = null)
+    private static MultipartFormDataContent Form(byte[] bytes, string templateCode = TemplateCode, string? hash = null, int? contractId = null,
+        bool acceptWarnings = false)
     {
         var form = new MultipartFormDataContent
         {
@@ -70,6 +71,7 @@ public class ProjectBoqWorkbooksControllerTests(NihomeWebApplicationFactory fact
         };
         if (hash != null) form.Add(new StringContent(hash), "sourceHash");
         if (contractId != null) form.Add(new StringContent(contractId.Value.ToString()), "upstreamContractId");
+        if (acceptWarnings) form.Add(new StringContent("true"), "acceptWarnings");
         return form;
     }
 
@@ -79,9 +81,9 @@ public class ProjectBoqWorkbooksControllerTests(NihomeWebApplicationFactory fact
         return await Client.PostAsync($"{Base(projectId)}/boq-workbooks/preview", form);
     }
 
-    private async Task<HttpResponseMessage> ImportAsync(int projectId, byte[] bytes, string hash, int? contractId = null)
+    private async Task<HttpResponseMessage> ImportAsync(int projectId, byte[] bytes, string hash, int? contractId = null, bool acceptWarnings = false)
     {
-        using var form = Form(bytes, hash: hash, contractId: contractId);
+        using var form = Form(bytes, hash: hash, contractId: contractId, acceptWarnings: acceptWarnings);
         return await Client.PostAsync($"{Base(projectId)}/boq-workbooks", form);
     }
 
@@ -209,18 +211,16 @@ public class ProjectBoqWorkbooksControllerTests(NihomeWebApplicationFactory fact
     }
 
     [Theory]
-    [InlineData("text-quantity", "boqWorkbook.error.number", "E17")]
+    [InlineData("wrong-amount", "boqWorkbook.error.amountMismatch", "G17")]
     [InlineData("broken-total", "boqWorkbook.error.totalMismatch", "G101")]
-    [InlineData("extra-sheet", "boqWorkbook.error.unknownSheet", null)]
     public async Task InvalidWorkbook_ReturnsCellIssueAndSavesNothing(string scenario, string messageKey, string? cell)
     {
         await LoginAsync();
         var projectId = await CreateProjectAsync();
         var bytes = Fill(await TemplateAsync(projectId), priced: true, sheet =>
         {
-            if (scenario == "text-quantity") sheet.Cell("E17").Value = "50 cái";
+            if (scenario == "wrong-amount") sheet.Cell("G17").Value = 1;
             if (scenario == "broken-total") sheet.Cell("G30").FormulaA1 = "SUM(G16:G16)";
-            if (scenario == "extra-sheet") sheet.Workbook.AddWorksheet("Ghi chú").Cell("A1").Value = "Ghi chú nội bộ";
         });
 
         var response = await PreviewAsync(projectId, bytes);
@@ -280,21 +280,7 @@ public class ProjectBoqWorkbooksControllerTests(NihomeWebApplicationFactory fact
         await LoginAsync("TENDER_QS");
         (await PreviewAsync(projectId, bytes)).StatusCode.Should().Be(HttpStatusCode.NotFound);
 
-        await WithDbAsync(async db =>
-        {
-            var qs = await db.Users.Where(user => user.PhoneNumber == TestDataSeeder.BusinessRolePhonesByCode["TENDER_QS"])
-                .Select(user => user.Id).SingleAsync();
-            db.OperationalProjectMembers.Add(new OperationalProjectMember
-            {
-                OperationalProjectId = projectId,
-                UserId = qs,
-                Position = "QS",
-                StartedAt = DateTime.UtcNow,
-                CreatedByUserId = qs,
-                UpdatedByUserId = qs,
-            });
-            await db.SaveChangesAsync();
-        });
+        await AddQsToTeamAsync(projectId);
         var revision = await ImportOkAsync(projectId, bytes);
         var id = revision.GetProperty("id").GetInt32();
         var submitted = await PostJsonAsync($"{Base(projectId)}/boq-revisions/{id}/submit", new { rowVersion = revision.GetProperty("rowVersion").GetString() });
@@ -306,6 +292,91 @@ public class ProjectBoqWorkbooksControllerTests(NihomeWebApplicationFactory fact
         decision.StatusCode.Should().Be(HttpStatusCode.Forbidden);
         (await WithDbAsync(db => db.ProjectBoqRevisions.Where(item => item.Id == id).Select(item => item.Status).SingleAsync()))
             .Should().Be(ProjectBoqRevisionStatus.Submitted);
+    }
+
+    private Task AddQsToTeamAsync(int projectId) => WithDbAsync(async db =>
+    {
+        var qs = await db.Users.Where(user => user.PhoneNumber == TestDataSeeder.BusinessRolePhonesByCode["TENDER_QS"])
+            .Select(user => user.Id).SingleAsync();
+        db.OperationalProjectMembers.Add(new OperationalProjectMember
+        {
+            OperationalProjectId = projectId,
+            UserId = qs,
+            Position = "QS",
+            StartedAt = DateTime.UtcNow,
+            CreatedByUserId = qs,
+            UpdatedByUserId = qs,
+        });
+        await db.SaveChangesAsync();
+    });
+
+    // FR-004a (#576): the customer deleted the unit column. The QS sees the notice and must confirm it before
+    // the BOQ is saved; the confirmed notices go to the audit log.
+    [Fact]
+    public async Task QsOnTheProjectTeam_SavesAFileWithADeletedColumnOnlyAfterConfirmingTheNotice()
+    {
+        await LoginAsync();
+        var projectId = await CreateProjectAsync();
+        var bytes = Fill(await TemplateAsync(projectId), priced: true, sheet => sheet.Column("D").Delete());
+        await AddQsToTeamAsync(projectId);
+        await LoginAsync("TENDER_QS");
+
+        var preview = await PreviewAsync(projectId, bytes);
+
+        preview.StatusCode.Should().Be(HttpStatusCode.OK, await preview.Content.ReadAsStringAsync());
+        var body = await preview.Content.ReadFromJsonAsync<JsonElement>();
+        body.GetProperty("warningCount").GetInt32().Should().Be(1);
+        body.GetProperty("warnings")[0].GetProperty("code").GetString().Should().Be("columnMissing");
+        body.GetProperty("total").GetDecimal().Should().Be(21_000_000m + 70 * 265_000m);
+        var hash = body.GetProperty("sourceHash").GetString()!;
+        (await ErrorKeyAsync(await ImportAsync(projectId, bytes, hash))).Should().Be("boqWorkbook.error.warningsNotAccepted");
+        (await WithDbAsync(db => db.ProjectBoqRevisions.CountAsync(item => item.OperationalProjectId == projectId))).Should().Be(0);
+
+        var created = await ImportAsync(projectId, bytes, hash, acceptWarnings: true);
+
+        created.StatusCode.Should().Be(HttpStatusCode.Created, await created.Content.ReadAsStringAsync());
+        var revision = await created.Content.ReadFromJsonAsync<JsonElement>();
+        revision.GetProperty("costTotal").GetDecimal().Should().Be(21_000_000m + 70 * 265_000m);
+        revision.GetProperty("lines").GetArrayLength().Should().Be(2);
+        // The audit log is written in the background.
+        var revisionId = revision.GetProperty("id").GetInt32().ToString();
+        string? audit = null;
+        for (var attempt = 0; attempt < 50 && audit == null; attempt++)
+        {
+            audit = await WithDbAsync(db => db.AuditLogs.AsNoTracking()
+                .Where(item => item.Action == "proc.boq.workbook.import" && item.ResourceId == revisionId)
+                .Select(item => item.NewValueJson).SingleOrDefaultAsync());
+            if (audit == null) await Task.Delay(100);
+        }
+        audit.Should().Contain("columnMissing");
+    }
+
+    // Owner decision 2026-12-08 (#576): a bad cell does not block; the QS is told which cell and confirms.
+    [Fact]
+    public async Task QsOnTheProjectTeam_SavesAFileWithABadQuantityAfterConfirmingTheSkippedRow()
+    {
+        await LoginAsync();
+        var projectId = await CreateProjectAsync();
+        var bytes = Fill(await TemplateAsync(projectId), priced: true, sheet => sheet.Cell("E17").Value = "50 cái");
+        await AddQsToTeamAsync(projectId);
+        await LoginAsync("TENDER_QS");
+
+        var preview = await PreviewAsync(projectId, bytes);
+
+        preview.StatusCode.Should().Be(HttpStatusCode.OK, await preview.Content.ReadAsStringAsync());
+        var body = await preview.Content.ReadFromJsonAsync<JsonElement>();
+        body.GetProperty("warnings").EnumerateArray()
+            .Select(item => $"{item.GetProperty("code").GetString()}@{item.GetProperty("cell").GetString()}")
+            .Should().Contain("rowSkipped@E17");
+        var hash = body.GetProperty("sourceHash").GetString()!;
+        (await ErrorKeyAsync(await ImportAsync(projectId, bytes, hash))).Should().Be("boqWorkbook.error.warningsNotAccepted");
+
+        var created = await ImportAsync(projectId, bytes, hash, acceptWarnings: true);
+
+        created.StatusCode.Should().Be(HttpStatusCode.Created, await created.Content.ReadAsStringAsync());
+        var revision = await created.Content.ReadFromJsonAsync<JsonElement>();
+        revision.GetProperty("lines").GetArrayLength().Should().Be(1);
+        revision.GetProperty("costTotal").GetDecimal().Should().Be(70 * 265_000m);
     }
 
     private Task<HttpResponseMessage> ConvertAsync(int projectId, JsonElement revision, int contractId) =>

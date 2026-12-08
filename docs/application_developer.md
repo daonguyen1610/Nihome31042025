@@ -2078,8 +2078,8 @@ Route `/api/operational-projects/{projectId}/procurement/` (quyền `proc.boq.*`
 | `POST`/`PUT` | `boq-revisions`, `boq-revisions/{id}` | `proc.boq.manage` | Tạo Draft kế tiếp; thay nội dung Draft/Rejected (dòng từ workbook: `workbookReadOnly`) |
 | `POST` | `boq-revisions/{id}/submit`, `/decision` | `proc.boq.manage` / quyết định | Trình (thiếu giá: `missingPrices`); duyệt/từ chối |
 | `GET` | `boq-templates`, `boq-templates/{code}/file` | `proc.boq.view` | Danh sách mẫu, file mẫu |
-| `POST` | `boq-workbooks/preview` | `proc.boq.manage` | Multipart `templateCode`, `file`; tóm tắt theo sheet và `sourceHash`; không lưu |
-| `POST` | `boq-workbooks` | `proc.boq.manage` | `templateCode`, `file`, `sourceHash`, `upstreamContractId` tuỳ chọn; tạo Draft |
+| `POST` | `boq-workbooks/preview` | `proc.boq.manage` | Multipart `templateCode`, `file`; tóm tắt theo sheet, `sourceHash`, `warningCount` và `warnings` (`code`, `sheet`, `limit`); không lưu |
+| `POST` | `boq-workbooks` | `proc.boq.manage` | `templateCode`, `file`, `sourceHash`, `upstreamContractId` tuỳ chọn, `acceptWarnings`; tạo Draft. Có thông báo mà `acceptWarnings` khác `true`: 400 `warningsNotAccepted`, không lưu |
 | `GET` | `boq-revisions/{id}/workbook` | `proc.boq.view` | File đã upload |
 | `POST` | `boq-revisions/{id}/contract` | `proc.boq.approve` | `upstreamContractId`, `rowVersion`; chuyển BOQ thầu đã duyệt thành BOQ hợp đồng |
 
@@ -2091,6 +2091,17 @@ trên UI chỉ ở gói giá đầu vào (10.4); `ProjectBoqSection` (`#project-
 dự án chỉ đọc, ngoại trừ nút **Upload contract BOQ** cho người có `proc.boq.manage` +
 `crm.contracts.view` khi dự án có hợp đồng Upstream đã ký. QS có `proc.boq.view` và
 `proc.boq.manage` (`20261108100000_GrantQsProjectBoqPermissions`).
+
+Đọc file theo mẫu bị khách cắt bớt (FR-004a, #576), trong `ProjectBoqWorkbookParser`:
+
+- Khi ô tiêu đề của một sheet khớp `headers` trong `templates.json`, sheet được đọc như cũ.
+- Khi không khớp, `Relocate` tìm lại từng cột theo tiêu đề của chính file mẫu (`ProjectBoqTemplateCatalog.Shapes`, đọc một lần mỗi mẫu). Tiêu đề gồm các dòng tiêu đề; ô gộp tính cho mọi cột nó phủ. Cột được ghép theo thứ tự (dãy con chung dài nhất), khớp đủ các dòng được 2 điểm, chỉ khớp dòng dưới cùng được 1 điểm. Dòng tiêu đề được dò lên trên khi khách xoá dòng phía trên; không dò xuống.
+- Dòng bị xoá dưới tiêu đề: dòng bắt đầu đọc và dòng tổng cố định (`totalCell`: GNF, Trọn gói, CSA) được tìm lại theo `STT|tên` của các dòng mẫu (`ProjectBoqTemplateCatalog.Shapes`, chỉ so tên khi mất cột STT). Dòng tổng coi là đã xoá khi một dòng phía sau của mẫu đã dời lên đúng vị trí của nó.
+- Mất cột ĐVT hoặc đo bóc: tiêu đề nhóm phải có trong `Outline` của mẫu.
+- Không đọc được hạng mục nào: 400 nêu `sheetNotRead` (và `sheetMissing` khi không sheet nào đọc được), kèm `noRows` nếu vẫn có sheet đọc được.
+- Cột không tìm thấy đọc là trống (cột `XFD`). Thiếu tên hạng mục, khối lượng, cột đơn giá, thành tiền, hoặc STT ở mẫu nhận hạng mục bằng STT: sheet không được đọc. Ghép từ trái và từ phải cho kết quả khác nhau ở một cột được đọc (tiêu đề lặp): sheet cũng không được đọc.
+- Thông báo (`BoqWorkbookParseResult.Warnings`): `sheetMissing`, `unknownSheet`, `totalRowMissing`, `columnMissing` (`limit` là tiêu đề cột của mẫu), `sheetNotRead`, cùng các thông báo theo ô (mục 10.2). `headerMismatch` không còn được trả. Lệch thành tiền và tổng, `noRows` vẫn chặn.
+- Import của cả BOQ dự án và gói giá đầu vào (`work-packages/{id}/boq-workbooks`) nhận `acceptWarnings`. Audit `proc.boq.workbook.import` và `work.packages.boq-workbook.import` ghi `Warnings` (mã, sheet, ô, cột) trong `NewValue`.
 
 BOQ thầu và BOQ hợp đồng:
 
@@ -2142,10 +2153,15 @@ có khối lượng bị bỏ qua (đếm riêng). Dòng giữ thành tiền wor
 khối lượng × đơn giá. Mã hạng mục `S{sheet:00}-R{row:0000}`, đổi khi chèn dòng nên
 không ổn định giữa các revision. Chỉ đọc kết quả công thức Excel đã lưu, không tính
 lại. Từ chối trả `boqWorkbook.error.invalidRows` với `issueCount` và tối đa 200
-`issues` (`code`, `messageKey`, `sheet`, `cell`, `limit`): sheet/header, ô số, số âm
-hoặc quá lớn, lỗi Excel, công thức chưa tính, khối lượng trên dòng không có STT,
-thành tiền lệch khối lượng × đơn giá (ô "-" tính là 0), tổng lệch tổng hạng mục (theo
-dung sai). Đơn vị trống chỉ đếm cảnh báo cho tới khi NICON chốt. Giới hạn upload:
+`issues` (`code`, `messageKey`, `sheet`, `cell`, `limit`): khối lượng trên dòng không
+có STT, thiếu tên hoặc thành tiền, thành tiền lệch khối lượng × đơn giá (ô "-" tính là
+0), tổng lệch tổng hạng mục (theo dung sai). Ô lỗi (lỗi Excel, công thức chưa tính, số
+âm hoặc quá lớn, chữ trong ô số, chữ quá dài) không chặn mà vào `warnings` có `cell`:
+`rowSkipped` (khối lượng: bỏ dòng), `priceUnreadable` (đơn giá hoặc thành tiền: dòng
+chưa có giá, tiền 0), `textBlanked` (để trống), `totalNotChecked` (ô tổng). Tổng file
+được so với dòng lưu cộng thành tiền trong file của các dòng bị bỏ hoặc mất giá. Danh
+sách giới hạn 200 thông báo theo ô; thông báo sheet và cột luôn đủ. Đơn vị trống chỉ
+đếm cảnh báo cho tới khi NICON chốt. Giới hạn upload:
 20 MB, 500 phần ZIP, 200 MB giải nén; từ chối macro, external link, data connection.
 File lưu `BusinessDocumentArea.Boq`, `SourceWorkbookPath` nằm trong
 `ReferencedManagedFiles`; xác nhận lại cùng file cho cùng Draft trả revision có sẵn.
