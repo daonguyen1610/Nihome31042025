@@ -271,7 +271,7 @@ Cung ứng hoặc QS upload BOQ làm theo một mẫu cố định, nhưng khác
 - Tiêu đề lặp lại trong một sheet (hai cột "Vật tư", nhiều cột "AMOUNT"): nếu sau khi khách xoá cột không xác định chắc được cột nào là cột nào, sheet đó không được đọc và được nêu tên, để không đọc sai tiền.
 - Khách xoá dòng tổng nằm ngay dưới tiêu đề (GNF, Trọn gói, CSA): hệ thống nhận ra, nêu thiếu dòng tổng và vẫn đọc đủ hạng mục.
 - Khách xoá cột ĐVT hoặc cột đo bóc: tên nhóm của dòng BOQ lấy theo tiêu đề nhóm có trong mẫu; một số ít dòng có thể mang tên nhóm khác so với khi còn cột. Số hạng mục và tiền không đổi.
-- Khách xoá dòng nằm giữa dòng tiêu đề và hạng mục đầu tiên (khối tóm tắt ở đầu sheet GNF, Trọn gói): hệ thống không nhận ra, có thể bỏ sót các dòng đầu. Hành vi này giống khi tiêu đề khớp mẫu.
+- Khách xoá dòng nằm giữa dòng tiêu đề và hạng mục đầu tiên (dòng trống, khối tóm tắt ở đầu sheet): hệ thống tìm lại dòng bắt đầu theo nội dung các dòng của mẫu, nên không bỏ sót hạng mục. Giới hạn: sheet Trọn gói "10 THOÁT NƯỚC MƯA" có hai dòng giống nhau ở vị trí dòng tổng, nên xoá dòng tổng ở đó không được báo.
 - Khách xoá cột STT ở mẫu nhận hạng mục bằng STT: không phân biệt được hạng mục với dòng nhóm hay dòng đo bóc, nên sheet đó không được đọc và được nêu trong thông báo (quyết định ngày 08/12/2026).
 - Khách thêm sheet, cột hoặc dòng tiêu đề mới vào mẫu: hệ thống không đọc phần thêm. Sheet lạ bị bỏ qua và được nêu trong thông báo; cột thêm không được đọc (quyết định ngày 08/12/2026).
 
@@ -309,7 +309,8 @@ Cung ứng hoặc QS upload BOQ làm theo một mẫu cố định, nhưng khác
   - Lỗi ô không chặn upload, chỉ thành thông báo phải xác nhận (quyết định của chủ sở hữu ngày 08/12/2026):
     - Ô khối lượng không đọc được (số âm, chữ, công thức lỗi hoặc chưa tính, số quá lớn): dòng đó không được lưu.
     - Ô đơn giá hoặc thành tiền không đọc được: dòng được lưu là chưa có giá, thành tiền 0, nên BOQ chưa gửi duyệt được.
-    - Ô chữ (STT, tên hạng mục, ĐVT, quy cách) có công thức lỗi hoặc quá độ dài: để trống.
+    - Ô chữ (STT, tên hạng mục, ĐVT, quy cách) có công thức lỗi: để trống. Tên hạng mục, ĐVT hoặc quy cách quá độ dài cũng để trống; quy cách quá dài không làm mất tên.
+    - Danh sách thông báo và nhật ký giữ tối đa 200 ô lỗi; màn hình vẫn hiện tổng số.
     - Ô tổng sheet không đọc được: không đối chiếu tổng và nêu trong thông báo.
   - Vẫn là lỗi chặn: thành tiền lệch khối lượng nhân đơn giá, tổng lệch, khối lượng trên dòng không có STT, hạng mục thiếu tên hoặc thiếu thành tiền, file không còn hạng mục nào.
   - Hệ thống MUST cho người upload biết phần nào của mẫu không có trong file (sheet, cột mà hệ thống đọc, dòng tổng) và sheet nào không được đọc, trước khi lưu. Người upload MUST tích xác nhận đã đọc thông báo; server MUST từ chối lưu khi file có thông báo mà chưa được xác nhận (quyết định ngày 08/12/2026). File khớp mẫu hoàn toàn không cần xác nhận. Các thông báo đã xác nhận MUST được ghi vào nhật ký hệ thống (audit log) của lần upload, cùng người upload.

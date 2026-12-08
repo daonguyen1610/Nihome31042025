@@ -42,8 +42,8 @@ public sealed class BoqWorkbookParseResult
     }
 }
 
-// A template sheet's column titles, and its fixed total row and the row below as "STT|description" ("|" if none).
-public sealed record BoqSheetShape(IReadOnlyList<BoqColumnTitle> Columns, string TotalRow, string BelowTotal);
+// A template sheet's column titles, and the "STT|description" of its rows (index = row number).
+public sealed record BoqSheetShape(IReadOnlyList<BoqColumnTitle> Columns, IReadOnlyList<string> Rows);
 
 // A column's title rows, normalized (a merged title counts in every column it covers), the row of the template's
 // own title cell for that column (-1 when it has none), and the text to show.
@@ -106,22 +106,14 @@ public static partial class ProjectBoqWorkbookParser
         if (!book.TryGetWorksheet(profile.Name, out var sheet)) { result.Warn(new("sheetMissing", profile.Name)); return; }
         var tolerance = template.AmountTolerance;
         var shape = ProjectBoqTemplateCatalog.Shapes(template)[profile.Name];
+        var original = profile;
         if (profile.Headers.Any(header => Normalize(Text(sheet.Cell(header.Key))) != Normalize(header.Value)))
         {
             var moved = Relocate(sheet, profile, shape.Columns, result);
             if (moved == null) { result.Warn(new("sheetNotRead", profile.Name)); return; }
             profile = moved;
         }
-        var firstRow = profile.FirstRow;
-        var totalCell = profile.TotalCell;
-        // GNF, Trọn gói and CSA keep the sheet total in a row under the titles. When the customer deleted that
-        // row, the row below it moved up into its place.
-        if (totalCell != null && shape.BelowTotal != "|" && shape.BelowTotal != shape.TotalRow &&
-            RowText(sheet, profile, RowOf(totalCell)) == shape.BelowTotal)
-        {
-            if (RowOf(totalCell) < firstRow) firstRow--;
-            totalCell = null;
-        }
+        var (firstRow, totalCell) = Anchor(sheet, original, profile, shape.Rows);
 
         var last = sheet.LastRowUsed(XLCellsUsedOptions.Contents)?.RowNumber() ?? 0;
         string? group = null;
@@ -162,7 +154,13 @@ public static partial class ProjectBoqWorkbookParser
             if (!isItem)
             {
                 // Without item numbers a heading may carry a count, such as 41 manholes; it has no price.
-                if (quantity is > 0 && !profile.ItemsWithoutStt) result.Add(new("sttRequired", profile.Name, $"{profile.SttColumn}{row}"));
+                if (badQuantity && (HasPrice(sheet, profile, row) || Filled(sheet.Cell($"{profile.AmountColumn}{row}"))))
+                {
+                    result.Warn(new("rowSkipped", profile.Name, quantityCell));
+                    // A priced row is an item whose amount the file total holds; without a price it is a subtotal.
+                    if (HasPrice(sheet, profile, row)) excluded += Stored(sheet, $"{profile.AmountColumn}{row}");
+                }
+                else if (quantity is > 0 && !profile.ItemsWithoutStt) result.Add(new("sttRequired", profile.Name, $"{profile.SttColumn}{row}"));
                 else if (description.Length > 0 && !IsSubtotal(profile, normalized) && headings?.Contains(normalized) != false) group = description;
                 continue;
             }
@@ -182,12 +180,19 @@ public static partial class ProjectBoqWorkbookParser
             if (brokenStt) result.Warn(new("textBlanked", profile.Name, $"{profile.SttColumn}{row}"));
             var descriptionCell = $"{profile.DescriptionColumn}{row}";
             var brokenName = Broken(sheet.Cell(descriptionCell));
-            if (brokenName || description.Length > MaxDescription) result.Warn(new("textBlanked", profile.Name, descriptionCell));
+            var specCell = profile.SpecColumn is { } spec ? $"{spec}{row}" : null;
+            // An unreadable cell reads as empty already.
+            if (brokenName) result.Warn(new("textBlanked", profile.Name, descriptionCell));
             else if (description.Length == 0) result.Add(new("descriptionRequired", profile.Name, descriptionCell));
-            // An unreadable cell reads as empty already; only a too long text has to be cleared.
-            if (description.Length > MaxDescription) description = "";
-            if (profile.SpecColumn is { } spec && Broken(sheet.Cell($"{spec}{row}")))
-                result.Warn(new("textBlanked", profile.Name, $"{spec}{row}"));
+            if (specCell != null && Broken(sheet.Cell(specCell))) result.Warn(new("textBlanked", profile.Name, specCell));
+            if (description.Length > MaxDescription)
+            {
+                // The description joins name and specification: keep the name when only the specification is too long.
+                var name = specCell == null ? description : Text(sheet.Cell(descriptionCell));
+                var keepName = specCell != null && name.Length <= MaxDescription;
+                result.Warn(new("textBlanked", profile.Name, keepName ? specCell : descriptionCell));
+                description = keepName ? name : "";
+            }
             if (Broken(sheet.Cell($"{profile.UnitColumn}{row}")) || unit.Length > MaxUnit)
             {
                 result.Warn(new("textBlanked", profile.Name, $"{profile.UnitColumn}{row}"));
@@ -248,13 +253,55 @@ public static partial class ProjectBoqWorkbookParser
                 var own = profile.Headers.Keys.FirstOrDefault(cell => Letters().Match(cell).Value == letter);
                 return Title(sheet, profile, 0, column) with { Own = own == null ? -1 : RowOf(own) - top };
             }).ToList();
-            var total = profile.TotalCell is { } cell ? RowOf(cell) : 0;
-            return new BoqSheetShape(columns, total > 0 ? RowText(sheet, profile, total) : "|", total > 0 ? RowText(sheet, profile, total + 1) : "|");
+            return new BoqSheetShape(columns,
+                Enumerable.Range(0, profile.FirstRow + AnchorRows).Select(row => row == 0 ? "|" : RowText(sheet, profile, row)).ToList());
         }, StringComparer.OrdinalIgnoreCase);
     }
 
     private static string RowText(IXLWorksheet sheet, BoqTemplateSheet profile, int row) =>
         $"{Normalize(Text(sheet.Cell($"{profile.SttColumn}{row}")))}|{Normalize(Text(sheet.Cell($"{profile.DescriptionColumn}{row}")))}";
+
+    private const int AnchorRows = 60;
+
+    // Where the items start and where the fixed total sits (GNF, Trọn gói, CSA) after the customer deleted rows
+    // under the titles: both are found by the text of the template's own rows, never above the titles.
+    private static (int FirstRow, string? TotalCell) Anchor(
+        IXLWorksheet sheet, BoqTemplateSheet original, BoqTemplateSheet profile, IReadOnlyList<string> rows)
+    {
+        var shift = profile.FirstRow - original.FirstRow;
+        var top = original.Headers.Keys.Max(RowOf) + 1;
+        // Without the STT column only the item names can be compared.
+        string Key(string text) => profile.SttColumn == Absent ? text[(text.IndexOf('|') + 1)..] : text == "|" ? "" : text;
+        string FileKey(int row) => Key(RowText(sheet, profile, row));
+        int? Find(string key, int from)
+        {
+            for (var row = from; row >= top + shift; row--)
+                if (FileKey(row) == key) return row;
+            return null;
+        }
+
+        var firstRow = profile.FirstRow;
+        // The summary block repeats section names, so those cannot mark where the items start.
+        var above = Enumerable.Range(top, Math.Max(original.FirstRow - top, 0)).Select(row => Key(rows[row])).ToHashSet();
+        for (var row = original.FirstRow; row < rows.Count; row++)
+        {
+            var key = Key(rows[row]);
+            if (key.Length == 0 || above.Contains(key) || Find(key, row + shift) is not { } found) continue;
+            firstRow = Math.Min(firstRow, Math.Max(top + shift, found - (row - original.FirstRow)));
+            break;
+        }
+
+        var totalCell = profile.TotalCell;
+        if (totalCell == null) return (firstRow, null);
+        var total = RowOf(original.TotalCell!);
+        var label = Key(rows[total]);
+        if (label.Length == 0) return (firstRow, totalCell);
+        if (Find(label, total + shift) is { } moved) return (firstRow, $"{Letters().Match(totalCell).Value}{moved}");
+        // The row is gone when a later template row moved up into its place; otherwise only its label changed.
+        var here = FileKey(total + shift);
+        var gone = here.Length > 0 && rows.Skip(total + 1).Any(text => Key(text) == here);
+        return (firstRow, gone ? null : totalCell);
+    }
 
     // The customer deleted columns, or rows above the titles: each template column is found in the file by its
     // title, in the template's order. A renamed title counts as deleted; a column without a template title is

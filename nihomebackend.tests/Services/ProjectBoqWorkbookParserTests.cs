@@ -147,6 +147,20 @@ public sealed class ProjectBoqWorkbookParserTests
     }
 
     [Fact]
+    public void Parse_BadQuantityOnPricedRowWithoutStt_NamesTheCell()
+    {
+        var result = ProjectBoqWorkbookParser.Parse(Filled(sheet =>
+        {
+            sheet.Cell("E94").Value = -3;
+            sheet.Cell("F94").Value = 1000;
+        }), Template);
+
+        Assert.True(result.IsValid, string.Join(", ", Issues(result)));
+        Assert.Contains("rowSkipped@E94", Warnings(result));
+        Assert.Equal(5, result.Lines.Count);
+    }
+
+    [Fact]
     public void Parse_QuantityOnRowWithoutStt_IsNotDroppedSilently()
     {
         var result = ProjectBoqWorkbookParser.Parse(Filled(sheet => sheet.Cell("E94").Value = 3), Template);

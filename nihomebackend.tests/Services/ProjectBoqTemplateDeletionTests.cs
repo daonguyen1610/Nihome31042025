@@ -190,20 +190,31 @@ public sealed class ProjectBoqTemplateDeletionTests
             Codes(result.Warnings.Where(warning => warning.Cell == null)).OrderBy(text => text));
     }
 
-    // GNF keeps each sheet total in a row under the titles; deleting it is a notice, the items stay the same.
+    // Rows deleted under the titles (the sheet total, the blank and summary rows above the first item) move the
+    // items up: none of them may be lost, with or without the STT column.
     [Theory]
-    [InlineData("1.Công Tác Tạm", "E7", "F7")]
-    [InlineData("2.Nhà Xưởng & Văn Phòng", "E30", "F30")]
-    public void DeletedFixedTotalRow_IsANoticeAndKeepsTheItems(string name, string quantity, string price)
+    [InlineData("1.Công Tác Tạm", 7, new[] { 6 }, false, true)]
+    [InlineData("2.Nhà Xưởng & Văn Phòng", 30, new[] { 6 }, false, true)]
+    [InlineData("2.Nhà Xưởng & Văn Phòng", 30, new[] { 27, 26, 13, 6 }, false, true)]
+    [InlineData("2.Nhà Xưởng & Văn Phòng", 30, new[] { 27, 26, 13 }, false, false)]
+    [InlineData("1.Công Tác Tạm", 7, new[] { 6 }, true, true)]
+    public void DeletedRowsUnderTheTitles_KeepTheItems(string name, int row, int[] deleted, bool deleteStt, bool totalGone)
     {
         var template = ProjectBoqTemplateCatalog.Find("NHA-XUONG")!;
-        byte[] Filled(bool deleteTotalRow)
+        byte[] Filled(bool delete)
         {
             using var book = new XLWorkbook(new MemoryStream(ProjectBoqTemplateCatalog.ReadFile(template)));
             var sheet = book.Worksheet(name);
-            sheet.Cell(quantity).Value = 10;
-            sheet.Cell(price).Value = 1000;
-            if (deleteTotalRow) sheet.Row(6).Delete();
+            foreach (var item in new[] { row, row + 1 })
+            {
+                sheet.Cell($"E{item}").Value = 10;
+                sheet.Cell($"F{item}").Value = 1000;
+            }
+            if (delete)
+            {
+                foreach (var gone in deleted) sheet.Row(gone).Delete();
+                if (deleteStt) sheet.Column("A").Delete();
+            }
             book.RecalculateAllFormulas();
             using var output = new MemoryStream();
             book.SaveAs(output, new SaveOptions { EvaluateFormulasBeforeSaving = true });
@@ -214,8 +225,70 @@ public sealed class ProjectBoqTemplateDeletionTests
         var result = ProjectBoqWorkbookParser.Parse(Filled(true), template);
 
         Assert.True(result.IsValid, string.Join(", ", Codes(result.Issues)));
-        Assert.Equal([$"totalRowMissing@{name}!"], Codes(result.Warnings));
+        Assert.Equal(totalGone, Codes(result.Warnings).Contains($"totalRowMissing@{name}!"));
+        Assert.Equal(2, result.Lines.Count);
         Assert.Equal(untouched.Lines.Select(line => (line.Description, line.Amount)), result.Lines.Select(line => (line.Description, line.Amount)));
+    }
+
+    // Excel keeps formula results when it saves; this library drops them for edited books, so keep them as values.
+    private static XLWorkbook OpenAsValues(BoqTemplate template)
+    {
+        var book = new XLWorkbook(new MemoryStream(ProjectBoqTemplateCatalog.ReadFile(template)));
+        foreach (var cell in book.Worksheets.SelectMany(sheet => sheet.CellsUsed(item => item.HasFormula)).ToList())
+        {
+            var value = cell.CachedValue;
+            cell.Value = value;
+        }
+        return book;
+    }
+
+    [Theory]
+    [InlineData("NHA-XUONG")]
+    [InlineData("TRON-GOI")]
+    [InlineData("CSA-WORK")]
+    public void DeletedFixedTotalRow_IsNoticedOnEverySheet(string code)
+    {
+        var template = ProjectBoqTemplateCatalog.Find(code)!;
+        var fixedTotals = template.Sheets.Where(sheet => sheet.TotalCell != null).ToList();
+        using var book = OpenAsValues(template);
+        foreach (var profile in fixedTotals)
+            book.Worksheet(profile.Name).Row(int.Parse(new string(profile.TotalCell!.Where(char.IsDigit).ToArray()))).Delete();
+        using var output = new MemoryStream();
+        book.SaveAs(output);
+
+        var untouched = ProjectBoqWorkbookParser.Parse(ProjectBoqTemplateCatalog.ReadFile(template), template);
+        var result = ProjectBoqWorkbookParser.Parse(output.ToArray(), template);
+
+        Assert.DoesNotContain(untouched.Warnings, warning => warning.Code == "totalRowMissing");
+        // Trọn gói "10 THOÁT NƯỚC MƯA" repeats the total row's text on the next row, so it cannot be told apart.
+        Assert.Equal(
+            fixedTotals.Select(profile => profile.Name).Where(name => !name.StartsWith("10 THOÁT", StringComparison.Ordinal)).OrderBy(name => name),
+            result.Warnings.Where(warning => warning.Code == "totalRowMissing").Select(warning => warning.Sheet!).OrderBy(name => name));
+    }
+
+    [Fact]
+    public void LongSpecification_KeepsTheItemName()
+    {
+        var template = ProjectBoqTemplateCatalog.Find("TRON-GOI")!;
+        var profile = template.Sheets.Single(sheet => sheet.SpecColumn != null);
+        var row = ProjectBoqTemplateCatalog.Outline(template).Single(sheet => sheet.Name == profile.Name)
+            .Rows.First(item => item.Kind == "item").Row;
+        using var book = OpenAsValues(template);
+        var sheet = book.Worksheet(profile.Name);
+        sheet.Cell($"{profile.DescriptionColumn}{row}").Value = new string('a', 300);
+        sheet.Cell($"{profile.SpecColumn}{row}").Value = new string('b', 300);
+        sheet.Cell($"{profile.QuantityColumn}{row}").Value = 1;
+        foreach (var column in profile.ExtraPriceColumns.Append(profile.UnitPriceColumn)) sheet.Cell($"{column}{row}").Value = 0;
+        sheet.Cell($"{profile.UnitPriceColumn}{row}").Value = 1000;
+        sheet.Cell($"{profile.AmountColumn}{row}").Value = 1000;
+        using var output = new MemoryStream();
+        book.SaveAs(output);
+
+        var result = ProjectBoqWorkbookParser.Parse(output.ToArray(), template);
+
+        var line = Assert.Single(result.Lines, item => item.SheetName == profile.Name && item.SourceRow == row);
+        Assert.Equal(new string('a', 300), line.Description);
+        Assert.Contains($"textBlanked@{profile.Name}!{profile.SpecColumn}{row}", Codes(result.Warnings));
     }
 
     // GNF items often carry no number, so the unit tells them from headings; without it the sections must not change.
