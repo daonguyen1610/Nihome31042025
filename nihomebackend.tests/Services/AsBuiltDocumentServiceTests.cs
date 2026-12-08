@@ -242,8 +242,9 @@ public class AsBuiltDocumentServiceTests : IDisposable
     {
         var req = Req("X");
         req.DesignProjectId = 9999;
-        await Assert.ThrowsAsync<AsBuiltDocumentOperationException>(
+        var missing = await Assert.ThrowsAsync<ConstructionProjectKeyException>(
             () => _sut.CreateAsync(req, _userId));
+        Assert.Equal(ConstructionProjectKey.DossierNotFoundCode, missing.Code);
     }
 
     [Fact]

@@ -148,12 +148,7 @@ public class AcceptanceRecordService(
             request.Participants, request.Findings, request.Documents);
         var title = request.Title.Trim();
 
-        DesignProject? dossier = null;
-        if (request.DesignProjectId is { } dossierId)
-        {
-            dossier = await db.DesignProjects.FirstOrDefaultAsync(dp => dp.Id == dossierId, ct)
-                ?? throw new AcceptanceRecordOperationException($"Hồ sơ thiết kế #{dossierId} không tồn tại.");
-        }
+        var dossier = await ConstructionProjectKey.FindDossierAsync(db, request.DesignProjectId, ct);
         var operationalProjectId = await ConstructionProjectKey.ResolveAsync(db, request.OperationalProjectId, dossier, ct);
         if (request.ConstructionTaskId.HasValue)
         {
@@ -168,10 +163,7 @@ public class AcceptanceRecordService(
             }
         }
         // Owner decision 2026-12-08: any active team member with acceptance manage may create.
-        if (!canSeeAll && !await ProjectAccessService.TeamProjects(db, callerUserId).AnyAsync(op => op.Id == operationalProjectId, ct))
-        {
-            throw new AcceptanceRecordOperationException("Bạn không thuộc đội của Dự án đã chọn.");
-        }
+        await ConstructionProjectKey.RequireTeamMemberAsync(db, callerUserId, operationalProjectId, canSeeAll, ct);
 
         var code = await AllocateCodeAsync(operationalProjectId, ct);
 

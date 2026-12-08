@@ -186,9 +186,9 @@ public class HandoverRecordServiceTests : IDisposable
             () => _sut.CreateAsync(Request(), _userId, false));
 
         var outsider = AddUser("0900000145", "outsider@example.com");
-        var exception = await Assert.ThrowsAsync<HandoverRecordOperationException>(
+        var exception = await Assert.ThrowsAsync<ConstructionProjectKeyException>(
             () => _sut.CreateAsync(Request(), outsider.Id, false));
-        Assert.Contains("đội của Dự án", exception.Message);
+        Assert.Equal(ConstructionProjectKey.NotOnTeamCode, exception.Code);
     }
 
     [Theory]

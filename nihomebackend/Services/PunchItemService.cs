@@ -142,12 +142,7 @@ public class PunchItemService(
             throw new PunchItemOperationException($"Mức độ '{request.Severity}' không hợp lệ.");
         }
         var rootCause = ParseRootCause(request.RootCause);
-        DesignProject? project = null;
-        if (request.DesignProjectId is { } dossierId)
-        {
-            project = await db.DesignProjects.FirstOrDefaultAsync(dp => dp.Id == dossierId, ct)
-                ?? throw new PunchItemOperationException($"Hồ sơ thiết kế #{dossierId} không tồn tại.");
-        }
+        var project = await ConstructionProjectKey.FindDossierAsync(db, request.DesignProjectId, ct);
         var operationalProjectId = await ConstructionProjectKey.ResolveAsync(db, request.OperationalProjectId, project, ct);
         if (request.AssigneeUserId.HasValue &&
             !await db.Users.AnyAsync(u => u.Id == request.AssigneeUserId.Value, ct))

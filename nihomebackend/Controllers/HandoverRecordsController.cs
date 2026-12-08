@@ -97,7 +97,7 @@ public class HandoverRecordsController(
         if (userId is null) return Unauthorized();
         // Creating is a write, so the Project check uses the same manage-all reach as the service.
         if (await this.RefuseConstructionCreateAsync(projectAccess, userId.Value, request.OperationalProjectId,
-                request.DesignProjectId, ct, "construction.handover.manage.all") is { } refusal)
+                request.DesignProjectId, ct, ConstructionProjectKey.HandoverManageAll) is { } refusal)
             return refusal;
         try
         {
@@ -240,10 +240,10 @@ public class HandoverRecordsController(
     }
 
     private Task<bool> CanSeeAllAsync(int userId, CancellationToken ct) =>
-        permissions.HasAsync(userId, "construction.handover.view.all", ct);
+        permissions.HasAsync(userId, ConstructionProjectKey.HandoverViewAll, ct);
 
     private Task<bool> CanManageAllAsync(int userId, CancellationToken ct) =>
-        permissions.HasAsync(userId, "construction.handover.manage.all", ct);
+        permissions.HasAsync(userId, ConstructionProjectKey.HandoverManageAll, ct);
 
     private void LogChange(string action, int id, string message, object? oldValue, object? newValue) =>
         audit.Log(new AuditEvent

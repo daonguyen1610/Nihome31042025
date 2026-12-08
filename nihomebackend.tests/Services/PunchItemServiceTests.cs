@@ -97,13 +97,14 @@ public class PunchItemServiceTests : IDisposable
     [Fact]
     public async Task CreateAsync_rejects_unknown_project()
     {
-        await Assert.ThrowsAsync<PunchItemOperationException>(() =>
+        var missing = await Assert.ThrowsAsync<ConstructionProjectKeyException>(() =>
             _sut.CreateAsync(new CreatePunchItemRequest
             {
                 DesignProjectId = 999_999,
                 Title = "orphan",
                 Severity = "Medium",
             }, _userId));
+        Assert.Equal(ConstructionProjectKey.DossierNotFoundCode, missing.Code);
     }
 
     [Fact]

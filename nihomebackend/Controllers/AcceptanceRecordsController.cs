@@ -315,7 +315,7 @@ public class AcceptanceRecordsController(
     }
 
     private Task<bool> CanSeeAllAsync(int userId, CancellationToken ct) =>
-        permissions.HasAsync(userId, "construction.acceptance.view.all", ct);
+        permissions.HasAsync(userId, ConstructionProjectKey.AcceptanceViewAll, ct);
 
     private async Task NotifyAdminsBestEffortAsync(string title, string body)
     {

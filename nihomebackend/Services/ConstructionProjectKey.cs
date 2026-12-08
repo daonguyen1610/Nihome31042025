@@ -25,9 +25,12 @@ public static class ConstructionProjectKey
     public const string AssigneeOutsideProjectCode = "CONSTRUCTION_ASSIGNEE_OUTSIDE_PROJECT";
     public const string DossierForbiddenCode = "DESIGN_PROJECT_NOT_VIEWABLE";
     public const string RecordLockedCode = "CONSTRUCTION_RECORD_LOCKED";
+    public const string DossierNotFoundCode = "DESIGN_PROJECT_NOT_FOUND";
+    public const string NotOnTeamCode = "CONSTRUCTION_PROJECT_NOT_ON_TEAM";
     public const string ProjectsViewAll = "operations.projects.view.all";
     public const string AcceptanceViewAll = "construction.acceptance.view.all";
     public const string HandoverViewAll = "construction.handover.view.all";
+    public const string HandoverManageAll = "construction.handover.manage.all";
 
     /// <summary>
     /// The permission that sees records of every Project: each module keeps its own for acceptance (also used by
@@ -68,6 +71,22 @@ public static class ConstructionProjectKey
             : null;
         return (customerId, contractId);
     }
+
+    /// <summary>Only the Project team creates records there, unless the caller sees every Project.</summary>
+    public static async Task RequireTeamMemberAsync(AppDbContext db, int userId, int operationalProjectId, bool canSeeAll,
+        CancellationToken ct)
+    {
+        if (!canSeeAll && !await ProjectAccessService.TeamProjects(db, userId).AnyAsync(project => project.Id == operationalProjectId, ct))
+            throw new ConstructionProjectKeyException(NotOnTeamCode, "operationalProjectId",
+                "Bạn không thuộc đội của Dự án đã chọn. Chọn Dự án có bạn trong đội, hoặc nhờ PM thêm bạn vào đội.");
+    }
+
+    /// <summary>The source dossier a new construction record names, or null when it names none.</summary>
+    public static async Task<DesignProject?> FindDossierAsync(AppDbContext db, int? designProjectId, CancellationToken ct) =>
+        designProjectId is not { } dossierId ? null
+            : await db.DesignProjects.FirstOrDefaultAsync(dossier => dossier.Id == dossierId, ct)
+              ?? throw new ConstructionProjectKeyException(DossierNotFoundCode, "designProjectId",
+                  "Không tìm thấy hồ sơ thiết kế này. Tải lại trang rồi chọn hồ sơ khác, hoặc bỏ trống.");
 
     /// <summary>The Project that a new construction record belongs to, taken from its design dossier.</summary>
     public static int Require(DesignProject dossier) =>

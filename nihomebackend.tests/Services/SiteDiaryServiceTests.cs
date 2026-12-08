@@ -268,8 +268,9 @@ public class SiteDiaryServiceTests : IDisposable
     [Fact]
     public async Task CreateAsync_rejects_unknown_project()
     {
-        await Assert.ThrowsAsync<SiteDiaryOperationException>(() =>
+        var missing = await Assert.ThrowsAsync<ConstructionProjectKeyException>(() =>
             _sut.CreateAsync(Req(projectId: 999_999), _userId));
+        Assert.Equal(ConstructionProjectKey.DossierNotFoundCode, missing.Code);
     }
 
     [Fact]

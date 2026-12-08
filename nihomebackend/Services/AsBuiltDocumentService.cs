@@ -116,12 +116,7 @@ public class AsBuiltDocumentService(
 
         var categoryId = await ResolveCategoryIdAsync(request.Category);
 
-        DesignProject? dossier = null;
-        if (request.DesignProjectId is { } dossierId)
-        {
-            dossier = await db.DesignProjects.FirstOrDefaultAsync(dp => dp.Id == dossierId, ct)
-                ?? throw new AsBuiltDocumentOperationException($"Hồ sơ thiết kế #{dossierId} không tồn tại.");
-        }
+        var dossier = await ConstructionProjectKey.FindDossierAsync(db, request.DesignProjectId, ct);
         var operationalProjectId = await ConstructionProjectKey.ResolveAsync(db, request.OperationalProjectId, dossier, ct);
         await EnsureUniqueTitleAsync(operationalProjectId, title, null, ct);
 

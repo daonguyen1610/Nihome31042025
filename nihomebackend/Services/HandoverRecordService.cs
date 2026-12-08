@@ -112,18 +112,10 @@ public class HandoverRecordService(
         ValidateRequest(request.Title, request.PlannedHandoverDate, request.Description,
             request.Location, request.CommissioningNotes, request.ChecklistItems,
             request.Documents, request.Signatories);
-        DesignProject? dossier = null;
-        if (request.DesignProjectId is { } dossierId)
-        {
-            dossier = await db.DesignProjects.FirstOrDefaultAsync(item => item.Id == dossierId, ct)
-                ?? throw new HandoverRecordOperationException($"Hồ sơ thiết kế #{dossierId} không tồn tại.");
-        }
+        var dossier = await ConstructionProjectKey.FindDossierAsync(db, request.DesignProjectId, ct);
         var operationalProjectId = await ConstructionProjectKey.ResolveAsync(db, request.OperationalProjectId, dossier, ct);
         await EnsureUserAsync(request.ResponsibleUserId, ct);
-        if (!canSeeAll && !await ProjectAccessService.TeamProjects(db, callerUserId).AnyAsync(item => item.Id == operationalProjectId, ct))
-        {
-            throw new HandoverRecordOperationException("Bạn không thuộc đội của Dự án đã chọn.");
-        }
+        await ConstructionProjectKey.RequireTeamMemberAsync(db, callerUserId, operationalProjectId, canSeeAll, ct);
         await ConstructionProjectKey.RequireAssigneeAsync(access, request.ResponsibleUserId, operationalProjectId,
             "responsibleUserId", ct, ConstructionProjectKey.HandoverViewAll);
         // One handover per Project, whichever design dossier it came from (Q-16).
