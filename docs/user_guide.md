@@ -425,7 +425,7 @@ BOQ được duyệt hiển thị **Đã duyệt (dự thầu)**: các phòng xe
 
 Người duyệt phải khác người lập. Chào giá đã được báo giá tham chiếu thì bị khóa. Báo giá chỉ chọn được giá đầu vào **Đã duyệt**, còn hiệu lực, cùng dự án và cùng nhóm công việc Cung ứng. Khi đã chọn, tổng tiền được chụp lại vào báo giá; sửa giá đầu vào sau đó không đổi giá đã báo.
 
-**Các mẫu BOQ báo giá.** Chỉ điền vào ô cho phép; không sửa công thức và dòng tổng.
+**Các mẫu BOQ báo giá.** Chỉ điền vào ô cho phép; không sửa công thức và dòng tổng. Ô lỗi (công thức lỗi, số âm, chữ trong ô số, chữ quá dài) không chặn upload: màn hình nêu sheet và ô, bạn đọc rồi tích xác nhận. Khối lượng lỗi thì dòng không được lưu; đơn giá hoặc thành tiền lỗi thì dòng chưa có giá và phải sửa file trước khi gửi duyệt.
 
 | Mẫu | Cần điền | Hệ thống đọc | Tổng BOQ |
 |---|---|---|---|

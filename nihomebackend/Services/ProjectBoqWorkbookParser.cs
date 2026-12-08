@@ -37,15 +37,16 @@ public sealed class BoqWorkbookParseResult
     public void Warn(BoqWorkbookIssue warning)
     {
         WarningCount++;
-        if (Warnings.Count < MaxReportedIssues) Warnings.Add(warning);
+        // Cap only cell notices, so many bad cells never hide a missing sheet or column.
+        if (warning.Cell == null || Warnings.Count(reported => reported.Cell != null) < MaxReportedIssues) Warnings.Add(warning);
     }
 }
 
-// A column's title rows, normalized (a merged title counts in every column it covers), the row of the template's
-// own title cell for that column (-1 when it has none), and the text to show.
 // A template sheet's column titles, and its fixed total row and the row below as "STT|description" ("|" if none).
 public sealed record BoqSheetShape(IReadOnlyList<BoqColumnTitle> Columns, string TotalRow, string BelowTotal);
 
+// A column's title rows, normalized (a merged title counts in every column it covers), the row of the template's
+// own title cell for that column (-1 when it has none), and the text to show.
 public sealed record BoqColumnTitle(IReadOnlyList<string> Rows, int Own, string Label)
 {
     public string Full { get; } = string.Join("|", Rows);
@@ -93,7 +94,7 @@ public static partial class ProjectBoqWorkbookParser
         {
             // Name the sheets that were not read: "enter quantities" alone is wrong advice for them.
             var anyRead = result.Sheets.Count > 0;
-            var unread = result.Warnings.Where(warning => warning.Code == "sheetNotRead" || !anyRead && warning.Code == "sheetMissing").ToList();
+            var unread = result.Warnings.Where(warning => warning.Code is "sheetNotRead" or "rowSkipped" || !anyRead && warning.Code == "sheetMissing").ToList();
             unread.ForEach(result.Add);
             if (anyRead || unread.Count == 0) result.Add(new("noRows"));
         }
@@ -125,7 +126,8 @@ public static partial class ProjectBoqWorkbookParser
         var last = sheet.LastRowUsed(XLCellsUsedOptions.Contents)?.RowNumber() ?? 0;
         string? group = null;
         int items = 0, skipped = 0, missingPrices = 0, missingUnits = 0;
-        decimal total = 0;
+        // excluded: file amounts of rows left out or left unpriced for a bad cell; the file total may include them.
+        decimal total = 0, excluded = 0;
         // Without the unit or measurement column an unused item or a measurement line looks like a heading.
         // Added rows are not supported, so a real heading is one the template has.
         var headings = profile.UnitColumn == Absent || profile.MeasurementColumn == Absent
@@ -143,7 +145,10 @@ public static partial class ProjectBoqWorkbookParser
                 break;
             }
             var unit = Text(sheet.Cell($"{profile.UnitColumn}{row}"));
-            var isItem = IsItem(sheet, profile, row, stt, unit);
+            // A broken item number (=A15+1 after a deleted row) is left blank; the row stays an item.
+            var brokenStt = !profile.ItemsWithoutStt && Broken(sheet.Cell($"{profile.SttColumn}{row}")) &&
+                Filled(sheet.Cell($"{profile.QuantityColumn}{row}"));
+            var isItem = brokenStt || IsItem(sheet, profile, row, stt, unit);
             // Measurement quantities can be negative (openings deducted from a wall), so they are not read.
             var templateHeading = headings?.Contains(normalized) == true && !Filled(sheet.Cell($"{profile.QuantityColumn}{row}"));
             if (!isItem && !templateHeading && IsMeasurement(sheet, profile, row, last))
@@ -152,7 +157,8 @@ public static partial class ProjectBoqWorkbookParser
                 continue;
             }
             // Section rows repeat the column labels, so text there is not a data error.
-            var quantity = Number(sheet, $"{profile.QuantityColumn}{row}", result, allowText: !isItem);
+            var quantityCell = $"{profile.QuantityColumn}{row}";
+            var quantity = Number(sheet, quantityCell, out var badQuantity, allowText: !isItem);
             if (!isItem)
             {
                 // Without item numbers a heading may carry a count, such as 41 manholes; it has no price.
@@ -160,30 +166,55 @@ public static partial class ProjectBoqWorkbookParser
                 else if (description.Length > 0 && !IsSubtotal(profile, normalized) && headings?.Contains(normalized) != false) group = description;
                 continue;
             }
-            var unitPrice = UnitPrice(sheet, profile, row, result);
-            var price = unitPrice.HasValue ? decimal.Round(unitPrice.Value, 4, MidpointRounding.AwayFromZero) : (decimal?)null;
+            var amountCell = $"{profile.AmountColumn}{row}";
+            // Cell errors never block (owner decision 2026-12-08): a bad quantity drops the row, a bad price or
+            // amount leaves it unpriced, bad text is left blank. Each is named for the uploader to confirm.
+            if (badQuantity)
+            {
+                result.Warn(new("rowSkipped", profile.Name, quantityCell));
+                excluded += Stored(sheet, amountCell);
+                continue;
+            }
             if (quantity is null or 0) { skipped++; continue; }
+            var unitPrice = UnitPrice(sheet, profile, row, out var badMoney);
+            var price = unitPrice.HasValue ? decimal.Round(unitPrice.Value, 4, MidpointRounding.AwayFromZero) : (decimal?)null;
             var before = result.IssueCount;
-            if (description.Length == 0) result.Add(new("descriptionRequired", profile.Name, $"{profile.DescriptionColumn}{row}"));
-            if (description.Length > MaxDescription)
-                result.Add(new("length", profile.Name, $"{profile.DescriptionColumn}{row}", MaxDescription.ToString(CultureInfo.InvariantCulture)));
-            if (unit.Length > MaxUnit) result.Add(new("length", profile.Name, $"{profile.UnitColumn}{row}", MaxUnit.ToString(CultureInfo.InvariantCulture)));
+            if (brokenStt) result.Warn(new("textBlanked", profile.Name, $"{profile.SttColumn}{row}"));
+            var descriptionCell = $"{profile.DescriptionColumn}{row}";
+            var brokenName = Broken(sheet.Cell(descriptionCell));
+            if (brokenName || description.Length > MaxDescription) result.Warn(new("textBlanked", profile.Name, descriptionCell));
+            else if (description.Length == 0) result.Add(new("descriptionRequired", profile.Name, descriptionCell));
+            // An unreadable cell reads as empty already; only a too long text has to be cleared.
+            if (description.Length > MaxDescription) description = "";
+            if (profile.SpecColumn is { } spec && Broken(sheet.Cell($"{spec}{row}")))
+                result.Warn(new("textBlanked", profile.Name, $"{spec}{row}"));
+            if (Broken(sheet.Cell($"{profile.UnitColumn}{row}")) || unit.Length > MaxUnit)
+            {
+                result.Warn(new("textBlanked", profile.Name, $"{profile.UnitColumn}{row}"));
+                unit = "";
+            }
             var amount = decimal.Round(quantity.Value * (price ?? 0), 4, MidpointRounding.AwayFromZero);
             if (price.HasValue)
             {
-                var amountCell = $"{profile.AmountColumn}{row}";
                 // Accounting layouts write "-" for a zero amount.
-                var sourceAmount = Text(sheet.Cell(amountCell)) == "-" ? 0 : Number(sheet, amountCell, result);
-                if (sourceAmount is null && result.IssueCount == before) result.Add(new("amountRequired", profile.Name, $"{profile.AmountColumn}{row}"));
+                var badAmount = false;
+                var sourceAmount = Text(sheet.Cell(amountCell)) == "-" ? 0 : Number(sheet, amountCell, out badAmount);
+                if (badAmount) badMoney = amountCell;
+                else if (sourceAmount is null) result.Add(new("amountRequired", profile.Name, amountCell));
                 // Compare with the cells' full values: rounding the quantity to the stored 6 decimals can
                 // move quantity × price past the tolerance (126.40802308 t × 20,000,000 per t).
-                else if (sourceAmount.HasValue && Math.Abs(sourceAmount.Value -
-                        Stored(sheet, $"{profile.QuantityColumn}{row}") * StoredPrice(sheet, profile, row)) > tolerance)
-                    result.Add(new("amountMismatch", profile.Name, $"{profile.AmountColumn}{row}"));
+                else if (Math.Abs(sourceAmount.Value - Stored(sheet, quantityCell) * StoredPrice(sheet, profile, row)) > tolerance)
+                    result.Add(new("amountMismatch", profile.Name, amountCell));
                 // Keep the workbook's figure (GNF rounds each amount) so the lines add up to its total.
                 if (sourceAmount.HasValue) amount = decimal.Round(sourceAmount.Value, 4, MidpointRounding.AwayFromZero);
             }
-            else missingPrices++;
+            if (badMoney != null)
+            {
+                result.Warn(new("priceUnreadable", profile.Name, badMoney));
+                (price, amount) = (null, 0);
+                excluded += Stored(sheet, amountCell);
+            }
+            if (price == null) missingPrices++;
             if (unit.Length == 0) missingUnits++;
             items++;
             total += amount;
@@ -193,9 +224,10 @@ public static partial class ProjectBoqWorkbookParser
         if (totalCell == null) result.Warn(new("totalRowMissing", profile.Name));
         else
         {
-            var sourceTotal = Number(sheet, totalCell, result);
-            var expected = profile.TotalDecimals is { } digits ? ExcelRound(total, digits) : total;
-            if (sourceTotal.HasValue && Math.Abs(sourceTotal.Value - expected) > tolerance)
+            var sourceTotal = Number(sheet, totalCell, out var badTotal);
+            var expected = profile.TotalDecimals is { } digits ? ExcelRound(total + excluded, digits) : total + excluded;
+            if (badTotal) result.Warn(new("totalNotChecked", profile.Name, totalCell));
+            else if (sourceTotal.HasValue && Math.Abs(sourceTotal.Value - expected) > tolerance)
                 result.Add(new("totalMismatch", profile.Name, totalCell));
         }
         result.Sheets.Add(new(profile.Name, items, skipped, missingPrices, missingUnits, total));
@@ -372,26 +404,29 @@ public static partial class ProjectBoqWorkbookParser
         return new BoqOutlineSheet(sheet.Name, true, rows.Count(row => row.Kind == "item"), rows);
     }
 
-    // Reads a numeric cell through Excel's stored result; never recalculates the workbook.
-    private static decimal? Number(IXLWorksheet sheet, string address, BoqWorkbookParseResult result, bool allowText = false)
+    // Reads a numeric cell through Excel's stored result; never recalculates the workbook. bad: a formula
+    // error or missing result, a negative or too large number, or text where a number belongs.
+    private static decimal? Number(IXLWorksheet sheet, string address, out bool bad, bool allowText = false)
     {
         var cell = sheet.Cell(address);
-        void Issue(string code) => result.Add(new(code, sheet.Name, address));
-        if (cell.HasFormula && cell.CachedValue.IsBlank) { Issue("formulaNotCalculated"); return null; }
         var value = cell.HasFormula ? cell.CachedValue : cell.Value;
-        if (value.IsBlank) return null;
-        if (value.IsError) { Issue("formulaError"); return null; }
+        bad = Broken(cell);
+        if (bad || value.IsBlank) return null;
         if (value.IsText)
         {
             // A formula may return "" for a row that is not filled in yet.
-            if (!allowText && value.GetText().Trim().Length > 0) Issue("number");
+            bad = !allowText && value.GetText().Trim().Length > 0;
             return null;
         }
-        if (!value.IsNumber) { Issue("number"); return null; }
-        var number = value.GetNumber();
-        if (number < 0) { Issue("negative"); return null; }
-        if (number > (double)MaxNumber) { Issue("maximum"); return null; }
-        return decimal.Round((decimal)number, 6, MidpointRounding.AwayFromZero);
+        bad = !value.IsNumber || value.GetNumber() < 0 || value.GetNumber() > (double)MaxNumber;
+        return bad ? null : decimal.Round((decimal)value.GetNumber(), 6, MidpointRounding.AwayFromZero);
+    }
+
+    // A formula error or a formula without a stored result.
+    private static bool Broken(IXLCell cell)
+    {
+        var value = cell.HasFormula ? cell.CachedValue : cell.Value;
+        return value.IsError || cell.HasFormula && value.IsBlank;
     }
 
     private static bool IsItem(IXLWorksheet sheet, BoqTemplateSheet profile, int row, string stt, string unit) =>
@@ -407,13 +442,18 @@ public static partial class ProjectBoqWorkbookParser
         return spec.Length == 0 ? description : $"{description} {spec}".Trim();
     }
 
-    // Sum of the unit-price columns; blank when none is filled in.
-    private static decimal? UnitPrice(IXLWorksheet sheet, BoqTemplateSheet profile, int row, BoqWorkbookParseResult result)
+    // Sum of the unit-price columns; blank when none is filled in or when one of them is unreadable.
+    private static decimal? UnitPrice(IXLWorksheet sheet, BoqTemplateSheet profile, int row, out string? badCell)
     {
+        badCell = null;
         decimal? total = null;
         foreach (var column in PriceColumns(profile))
-            if (Number(sheet, $"{column}{row}", result) is { } price) total = (total ?? 0) + price;
-        return total;
+        {
+            var price = Number(sheet, $"{column}{row}", out var bad);
+            if (bad) badCell ??= $"{column}{row}";
+            else if (price.HasValue) total = (total ?? 0) + price.Value;
+        }
+        return badCell == null ? total : null;
     }
 
     private static IEnumerable<string> PriceColumns(BoqTemplateSheet profile) => profile.ExtraPriceColumns.Prepend(profile.UnitPriceColumn);
@@ -470,7 +510,8 @@ public static partial class ProjectBoqWorkbookParser
     {
         var cell = sheet.Cell(address);
         var value = cell.HasFormula ? cell.CachedValue : cell.Value;
-        return value.IsNumber ? (decimal)value.GetNumber() : 0;
+        // A number past the ceiling is a bad cell (see Number) and could overflow decimal.
+        return value.IsNumber && Math.Abs(value.GetNumber()) <= (double)MaxNumber ? (decimal)value.GetNumber() : 0;
     }
 
     private static bool IsWholeNumber(string text) => text.Length > 0 && text.All(char.IsDigit);

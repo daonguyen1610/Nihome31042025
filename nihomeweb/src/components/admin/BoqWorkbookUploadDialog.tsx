@@ -320,7 +320,13 @@ export function BoqWorkbookUploadDialog({
                       <li key={index}>
                         {warning.sheet && (
                           <span className="font-semibold">
-                            {t("boqWorkbook.issueSheet", { sheet: warning.sheet })}:{" "}
+                            {warning.cell
+                              ? t("boqWorkbook.issueCell", {
+                                  sheet: warning.sheet,
+                                  cell: warning.cell,
+                                })
+                              : t("boqWorkbook.issueSheet", { sheet: warning.sheet })}
+                            :{" "}
                           </span>
                         )}
                         {t(`boqWorkbook.warning.${warning.code}`, { limit: warning.limit ?? "" })}

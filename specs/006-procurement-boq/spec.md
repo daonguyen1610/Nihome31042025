@@ -261,7 +261,7 @@ Cung ứng hoặc QS upload BOQ làm theo một mẫu cố định, nhưng khác
 2. **Given** file theo mẫu bị xoá một sheet hạng mục, **When** QS upload, **Then** các sheet còn lại được đọc và người upload thấy sheet nào không có trong file. QS phải tích xác nhận đã đọc thông báo thì mới lưu được.
 3. **Given** file theo mẫu bị xoá dòng tổng của một sheet, **When** QS upload, **Then** sheet vẫn được đọc, không có đối chiếu tổng cho sheet đó.
 4. **Given** file theo mẫu bị xoá dòng ở phía trên dòng tiêu đề cột, **When** QS upload, **Then** hệ thống vẫn tìm được dòng tiêu đề và đọc đúng các cột.
-5. **Given** file có số âm, ô số chứa chữ, công thức lỗi hoặc chưa tính, hoặc ô quá độ dài, **When** QS upload, **Then** upload vẫn bị chặn và lỗi chỉ đúng sheet và ô.
+5. **Given** file có ô số âm, ô số chứa chữ, công thức lỗi hoặc chưa tính, hoặc ô chữ quá độ dài, **When** QS upload, **Then** upload không bị chặn, mỗi ô được nêu đúng sheet và ô, và QS phải xác nhận trước khi lưu.
 6. **Given** file bị xoá đến mức không còn hạng mục nào, **When** QS upload, **Then** upload bị chặn với lỗi file không có hạng mục.
 
 ### Edge Cases
@@ -306,7 +306,12 @@ Cung ứng hoặc QS upload BOQ làm theo một mẫu cố định, nhưng khác
 - **FR-004a** (Implemented): Khi đọc BOQ theo một mẫu cố định (FR-004), hệ thống MUST đọc được file mà khách đã xoá sheet, cột hoặc dòng của mẫu; phần bị xoá là tuỳ chọn và MUST NOT chặn upload (issue #576, quyết định của chủ sở hữu ngày 07/12/2026). Áp dụng cho cả sáu mẫu và giữ quy tắc dòng riêng của từng mẫu (dòng đo bóc, hạng mục không STT, nhiều cột đơn giá).
   - Sheet của mẫu không có trong file: bỏ qua sheet đó. Dòng tổng bị xoá: bỏ qua đối chiếu tổng của sheet đó. Cột không bắt buộc bị xoá (STT ở mẫu không dùng STT, đơn vị, quy cách, xuất xứ, kích thước, đo bóc): các ô của cột đó coi như để trống. Dòng bị xoá phía trên tiêu đề cột: hệ thống tìm dòng tiêu đề theo nội dung tiêu đề của mẫu. Hệ thống tìm từng cột theo tiêu đề của chính file mẫu, theo đúng thứ tự cột.
   - Cột bắt buộc: tên hạng mục, khối lượng, mọi cột đơn giá, thành tiền, và STT ở mẫu nhận hạng mục bằng STT. Sheet thiếu hoặc đổi tên một cột bắt buộc không được đọc. Đơn giá, thành tiền và đối chiếu tiền giữ như FR-004.
-  - Vẫn là lỗi chặn: số âm, ô số chứa chữ, công thức lỗi hoặc chưa tính, quá độ dài, thành tiền hoặc tổng lệch, file không còn hạng mục nào.
+  - Lỗi ô không chặn upload, chỉ thành thông báo phải xác nhận (quyết định của chủ sở hữu ngày 08/12/2026):
+    - Ô khối lượng không đọc được (số âm, chữ, công thức lỗi hoặc chưa tính, số quá lớn): dòng đó không được lưu.
+    - Ô đơn giá hoặc thành tiền không đọc được: dòng được lưu là chưa có giá, thành tiền 0, nên BOQ chưa gửi duyệt được.
+    - Ô chữ (STT, tên hạng mục, ĐVT, quy cách) có công thức lỗi hoặc quá độ dài: để trống.
+    - Ô tổng sheet không đọc được: không đối chiếu tổng và nêu trong thông báo.
+  - Vẫn là lỗi chặn: thành tiền lệch khối lượng nhân đơn giá, tổng lệch, khối lượng trên dòng không có STT, hạng mục thiếu tên hoặc thiếu thành tiền, file không còn hạng mục nào.
   - Hệ thống MUST cho người upload biết phần nào của mẫu không có trong file (sheet, cột mà hệ thống đọc, dòng tổng) và sheet nào không được đọc, trước khi lưu. Người upload MUST tích xác nhận đã đọc thông báo; server MUST từ chối lưu khi file có thông báo mà chưa được xác nhận (quyết định ngày 08/12/2026). File khớp mẫu hoàn toàn không cần xác nhận. Các thông báo đã xác nhận MUST được ghi vào nhật ký hệ thống (audit log) của lần upload, cùng người upload.
   - Thêm sheet, cột hoặc dòng mới vào mẫu không được hỗ trợ (quyết định ngày 07/12/2026): sheet lạ bị bỏ qua và được nêu trong thông báo, cột thêm không được đọc. Mẫu BOQ khác (#575) nằm ngoài phạm vi.
 - **FR-005** (Implemented): Người duyệt BOQ và giá đầu vào MUST khác người lập và người gửi. BOQ dự thầu đã duyệt MUST hiển thị Đã duyệt (dự thầu) và MUST NOT là hạn mức.
@@ -349,7 +354,7 @@ Cung ứng hoặc QS upload BOQ làm theo một mẫu cố định, nhưng khác
 - **SC-004**: Mỗi cảnh báo vật tư truy được về chứng từ nguồn, người được giao và lịch sử.
 - **SC-005**: Mỗi phiên bản BOQ tải lại được đúng file đã upload.
 - **SC-006**: Với cả sáu mẫu cố định, file bị xoá một cột không bắt buộc, một sheet hạng mục hoặc dòng tổng đều upload được, và số hạng mục, tổng tiền khớp với phần còn lại của file.
-- **SC-007**: 0 file có số âm, ô số chứa chữ hoặc công thức lỗi được lưu.
+- **SC-007**: 0 số âm, chữ trong ô số hoặc kết quả công thức lỗi trở thành khối lượng, đơn giá hoặc thành tiền được lưu.
 
 ## Assumptions
 

@@ -142,7 +142,7 @@ public sealed class ProjectBoqTemplateDeletionTests
     }
 
     [Fact]
-    public void BadNumberInAShiftedColumn_IsStillAnErrorAtItsCell()
+    public void BadNumberInAShiftedColumn_IsNamedAtItsCell()
     {
         // With the unit column gone the quantity of row 16 sits in D16.
         var result = Parse(Pccc(sheet =>
@@ -151,7 +151,7 @@ public sealed class ProjectBoqTemplateDeletionTests
             sheet.Cell("D16").Value = -1;
         }));
 
-        Assert.Contains("negative@ptct!D16", Codes(result.Issues));
+        Assert.Contains("rowSkipped@ptct!D16", Codes(result.Warnings));
     }
 
     [Fact]
@@ -186,7 +186,8 @@ public sealed class ProjectBoqTemplateDeletionTests
         var result = ProjectBoqWorkbookParser.Parse(output.ToArray(), template);
 
         Assert.Equal(template.Sheets.Select(profile => $"columnMissing@{profile.Name}!").OrderBy(text => text),
-            Codes(result.Warnings).OrderBy(text => text));
+            // Excel recalculates formulas after a column is deleted; this library drops their results, which adds cell notices.
+            Codes(result.Warnings.Where(warning => warning.Cell == null)).OrderBy(text => text));
     }
 
     // GNF keeps each sheet total in a row under the titles; deleting it is a notice, the items stay the same.

@@ -2153,10 +2153,15 @@ có khối lượng bị bỏ qua (đếm riêng). Dòng giữ thành tiền wor
 khối lượng × đơn giá. Mã hạng mục `S{sheet:00}-R{row:0000}`, đổi khi chèn dòng nên
 không ổn định giữa các revision. Chỉ đọc kết quả công thức Excel đã lưu, không tính
 lại. Từ chối trả `boqWorkbook.error.invalidRows` với `issueCount` và tối đa 200
-`issues` (`code`, `messageKey`, `sheet`, `cell`, `limit`): sheet/header, ô số, số âm
-hoặc quá lớn, lỗi Excel, công thức chưa tính, khối lượng trên dòng không có STT,
-thành tiền lệch khối lượng × đơn giá (ô "-" tính là 0), tổng lệch tổng hạng mục (theo
-dung sai). Đơn vị trống chỉ đếm cảnh báo cho tới khi NICON chốt. Giới hạn upload:
+`issues` (`code`, `messageKey`, `sheet`, `cell`, `limit`): khối lượng trên dòng không
+có STT, thiếu tên hoặc thành tiền, thành tiền lệch khối lượng × đơn giá (ô "-" tính là
+0), tổng lệch tổng hạng mục (theo dung sai). Ô lỗi (lỗi Excel, công thức chưa tính, số
+âm hoặc quá lớn, chữ trong ô số, chữ quá dài) không chặn mà vào `warnings` có `cell`:
+`rowSkipped` (khối lượng: bỏ dòng), `priceUnreadable` (đơn giá hoặc thành tiền: dòng
+chưa có giá, tiền 0), `textBlanked` (để trống), `totalNotChecked` (ô tổng). Tổng file
+được so với dòng lưu cộng thành tiền trong file của các dòng bị bỏ hoặc mất giá. Danh
+sách giới hạn 200 thông báo theo ô; thông báo sheet và cột luôn đủ. Đơn vị trống chỉ
+đếm cảnh báo cho tới khi NICON chốt. Giới hạn upload:
 20 MB, 500 phần ZIP, 200 MB giải nén; từ chối macro, external link, data connection.
 File lưu `BusinessDocumentArea.Boq`, `SourceWorkbookPath` nằm trong
 `ReferencedManagedFiles`; xác nhận lại cùng file cho cùng Draft trả revision có sẵn.

@@ -7,7 +7,7 @@ internal static class BoqWorkbookErrors
 {
     // The template parts the file lacked, which the uploader confirmed (FR-004a).
     public static object[] AuditWarnings(List<BoqWorkbookIssue> warnings) =>
-        warnings.Select(warning => (object)new { warning.Code, warning.Sheet, Column = warning.Limit }).ToArray();
+        warnings.Select(warning => (object)new { warning.Code, warning.Sheet, warning.Cell, Column = warning.Limit }).ToArray();
 
     public static object Body(BoqWorkbookException error) => new
     {

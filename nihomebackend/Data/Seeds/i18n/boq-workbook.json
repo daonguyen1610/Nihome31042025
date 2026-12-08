@@ -416,14 +416,6 @@
     "ja": "このシートは様式にないため読み取れません。削除するか様式のシートへ移してください。"
   },
   {
-    "key": "boqWorkbook.error.headerMismatch",
-    "category": "procurement",
-    "vi": "Tiêu đề cột khác mẫu đã chọn. Kiểm tra đã chọn đúng mẫu và không sửa dòng tiêu đề.",
-    "en": "The column heading differs from the selected form. Check the form choice and keep the heading rows.",
-    "zh": "列标题与所选模板不同。请确认模板选择正确且未修改标题行。",
-    "ja": "列見出しが選択した様式と異なります。様式の選択を確認し、見出し行を変更しないでください。"
-  },
-  {
     "key": "boqWorkbook.error.totalRowMissing",
     "category": "procurement",
     "vi": "Không tìm thấy dòng tổng cộng của sheet. Giữ nguyên dòng tổng trong mẫu.",
@@ -454,54 +446,6 @@
     "en": "The item has a price but no amount. Keep the formula in the amount column.",
     "zh": "分项有单价但没有金额。请保留金额列的公式。",
     "ja": "単価はありますが金額がありません。金額列の数式を残してください。"
-  },
-  {
-    "key": "boqWorkbook.error.formulaError",
-    "category": "procurement",
-    "vi": "Ô có lỗi Excel (ví dụ #REF!, #VALUE!). Sửa công thức hoặc nhập giá trị.",
-    "en": "The cell has an Excel error (for example #REF!, #VALUE!). Fix the formula or enter a value.",
-    "zh": "单元格存在 Excel 错误（如 #REF!、#VALUE!）。请修正公式或填写数值。",
-    "ja": "セルにExcelエラー（#REF!、#VALUE!など）があります。数式を修正するか値を入力してください。"
-  },
-  {
-    "key": "boqWorkbook.error.formulaNotCalculated",
-    "category": "procurement",
-    "vi": "Công thức chưa được tính. Mở file bằng Excel, lưu lại rồi upload.",
-    "en": "The formula has not been calculated. Open the file in Excel, save it and upload again.",
-    "zh": "公式尚未计算。请用 Excel 打开并保存后再上传。",
-    "ja": "数式が計算されていません。Excelで開いて保存し、再度アップロードしてください。"
-  },
-  {
-    "key": "boqWorkbook.error.number",
-    "category": "procurement",
-    "vi": "Ô này phải là số Excel, không phải chữ. Ví dụ: 1311,5.",
-    "en": "This cell must be an Excel number, not text. Example: 1,311.5.",
-    "zh": "此单元格必须是 Excel 数字而不是文本。例如：1,311.5。",
-    "ja": "このセルは文字列ではなくExcelの数値にしてください。例：1,311.5。"
-  },
-  {
-    "key": "boqWorkbook.error.negative",
-    "category": "procurement",
-    "vi": "Số không được âm.",
-    "en": "The number cannot be negative.",
-    "zh": "数字不能为负。",
-    "ja": "負の数は入力できません。"
-  },
-  {
-    "key": "boqWorkbook.error.maximum",
-    "category": "procurement",
-    "vi": "Số vượt quá giới hạn 999.999.999.999.",
-    "en": "The number exceeds the limit of 999,999,999,999.",
-    "zh": "数字超过上限 999,999,999,999。",
-    "ja": "数値が上限999,999,999,999を超えています。"
-  },
-  {
-    "key": "boqWorkbook.error.length",
-    "category": "procurement",
-    "vi": "Nội dung dài quá {limit} ký tự.",
-    "en": "The text is longer than {limit} characters.",
-    "zh": "内容超过 {limit} 个字符。",
-    "ja": "内容が{limit}文字を超えています。"
   },
   {
     "key": "boqWorkbook.error.descriptionRequired",
@@ -794,10 +738,10 @@
   {
     "key": "boqWorkbook.warningsTitle",
     "category": "procurement",
-    "vi": "File khác mẫu ở {count} chỗ. Hệ thống vẫn đọc phần khớp mẫu như dưới đây:",
-    "en": "The file differs from the form in {count} places. The matching parts are read as shown below:",
-    "zh": "文件与模板有 {count} 处不同。与模板一致的部分按下列方式读取：",
-    "ja": "ファイルは様式と {count} 箇所異なります。様式と一致する部分は以下のとおり読み取ります："
+    "vi": "File có {count} chỗ cần xem lại. Hệ thống đọc file như dưới đây:",
+    "en": "{count} places in the file need a look. The file is read as shown below:",
+    "zh": "文件有 {count} 处需要确认。系统按下列方式读取：",
+    "ja": "ファイルに確認が必要な箇所が {count} 件あります。以下のとおり読み取ります："
   },
   {
     "key": "boqWorkbook.acceptWarnings",
@@ -850,10 +794,10 @@
   {
     "key": "boqWorkbook.error.warningsNotAccepted",
     "category": "procurement",
-    "vi": "File khác mẫu. Đọc các thông báo, đánh dấu đã đọc rồi lưu lại.",
-    "en": "The file differs from the form. Read the notices, tick that you have read them, then save again.",
-    "zh": "文件与模板不一致。请阅读提示，勾选已阅读后再保存。",
-    "ja": "ファイルが様式と異なります。お知らせを読み、確認にチェックしてから保存し直してください。"
+    "vi": "File có chỗ cần xem lại. Đọc các thông báo, đánh dấu đã đọc rồi lưu lại.",
+    "en": "The file has places to check. Read the notices, tick that you have read them, then save again.",
+    "zh": "文件有需要确认之处。请阅读提示，勾选已阅读后再保存。",
+    "ja": "ファイルに確認が必要な箇所があります。お知らせを読み、確認にチェックしてから保存し直してください。"
   },
   {
     "key": "boqWorkbook.error.sheetNotRead",
@@ -862,5 +806,45 @@
     "en": "This sheet cannot be read: a required column (No., item name, quantity, unit price, amount) is missing or renamed. Restore the column and its title as in the form, then upload again.",
     "zh": "无法读取此工作表：缺少必需列（序号、项目名称、数量、单价、金额）或列名被改。请按模板恢复列和标题后重新上传。",
     "ja": "このシートは読み取れません。必須列（No.、項目名、数量、単価、金額）がないか名前が変わっています。様式どおりに列と見出しを戻して再アップロードしてください。"
+  },
+  {
+    "key": "boqWorkbook.warning.rowSkipped",
+    "category": "procurement",
+    "vi": "Ô khối lượng không đọc được (lỗi công thức, số âm hoặc chữ) nên dòng này không được lưu.",
+    "en": "The quantity cell cannot be read (formula error, negative number or text), so this row is not saved.",
+    "zh": "工程量单元格无法读取（公式错误、负数或文字），此行不保存。",
+    "ja": "数量セルを読み取れないため（数式エラー、負の数、文字）、この行は保存しません。"
+  },
+  {
+    "key": "boqWorkbook.warning.priceUnreadable",
+    "category": "procurement",
+    "vi": "Đơn giá hoặc thành tiền không đọc được. Dòng được lưu là chưa có giá (tiền 0); sửa file trước khi gửi duyệt.",
+    "en": "The unit price or amount cannot be read. The line is saved without a price (amount 0); fix the file before sending for approval.",
+    "zh": "单价或金额无法读取。该行按无价格保存（金额为 0）；提交审批前请修正文件。",
+    "ja": "単価または金額を読み取れません。この行は単価なし（金額0）で保存します。承認依頼の前にファイルを修正してください。"
+  },
+  {
+    "key": "boqWorkbook.warning.textBlanked",
+    "category": "procurement",
+    "vi": "Nội dung ô này lỗi hoặc quá dài nên được để trống.",
+    "en": "This cell has a formula error or is too long, so it is left blank.",
+    "zh": "此单元格公式错误或内容过长，已留空。",
+    "ja": "このセルは数式エラーか長すぎるため、空欄にします。"
+  },
+  {
+    "key": "boqWorkbook.warning.totalNotChecked",
+    "category": "procurement",
+    "vi": "Ô tổng không đọc được nên không đối chiếu được tổng tiền.",
+    "en": "The total cell cannot be read, so the sheet total is not checked.",
+    "zh": "合计单元格无法读取，未核对总金额。",
+    "ja": "合計セルを読み取れないため、合計金額は照合しません。"
+  },
+  {
+    "key": "boqWorkbook.error.rowSkipped",
+    "category": "procurement",
+    "vi": "Ô khối lượng không đọc được (lỗi công thức, số âm hoặc chữ) và file không còn hạng mục nào khác. Sửa khối lượng rồi upload lại.",
+    "en": "The quantity cell cannot be read (formula error, negative number or text) and no other item is left. Fix the quantity and upload again.",
+    "zh": "工程量单元格无法读取（公式错误、负数或文字），且没有其他分项。请修正后重新上传。",
+    "ja": "数量セルを読み取れず（数式エラー、負の数、文字）、他の項目もありません。数量を修正して再アップロードしてください。"
   }
 ]

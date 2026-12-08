@@ -106,12 +106,12 @@ test("procurement uploads the filled BOQ in its work package and the lead approv
   await dialog.getByLabel("Completed BOQ file").setInputFiles({
     name: "boq-loi.xlsx",
     mimeType: xlsxType,
-    buffer: await fillWorkbook(await readFile(template!), { E17: "50 cái", F17: 420000 }),
+    buffer: await fillWorkbook(await readFile(template!), { E17: 50, F17: 420000, G17: 1 }),
   });
   await dialog.getByTestId("boq-workbook-validate").click();
   const issues = page.getByTestId("boq-workbook-issues");
   await expect(issues).toContainText("nothing was saved");
-  await expect(issues).toContainText("Sheet “ptct” · cell E17");
+  await expect(issues).toContainText("Sheet “ptct” · cell G17");
   await expect(page.getByTestId("boq-workbook-confirm")).toBeDisabled();
 
   await dialog.getByLabel("Completed BOQ file").setInputFiles({
