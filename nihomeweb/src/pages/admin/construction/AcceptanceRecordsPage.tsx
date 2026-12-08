@@ -1342,6 +1342,11 @@ export function AcceptanceRecordsPanel({
                         {t("acceptance.action.delete")}
                       </Button>
                     )}
+                    {canManage && !DELETABLE_STATUSES.has(detail.status) && (
+                      <p className="basis-full text-xs text-muted-foreground">
+                        {t("construction.error.recordLocked")}
+                      </p>
+                    )}
                   </div>
                 )}
               </div>

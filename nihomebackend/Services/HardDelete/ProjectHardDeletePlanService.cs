@@ -93,7 +93,7 @@ public sealed class ProjectHardDeletePlanService(
         DeletionImpactResponse impact,
         IReadOnlyCollection<long> documentIds,
         IReadOnlyCollection<long> preservedDocumentIds,
-        IReadOnlyCollection<DeletionImpactPlanner.DesignManagedFileReference> designReferences,
+        IReadOnlyCollection<DeletionImpactPlanner.ManagedFileReference> designReferences,
         bool includeFolders,
         CancellationToken ct)
     {
@@ -257,7 +257,7 @@ public sealed class ProjectHardDeletePlanService(
     }
 
     private static DeletionImpactLinkResponse ManualResolutionLink(
-        DeletionImpactPlanner.DesignManagedFileReference reference) => new()
+        DeletionImpactPlanner.ManagedFileReference reference) => new()
         {
             Label = reference.Label,
             Url = reference.SourceEntityType switch

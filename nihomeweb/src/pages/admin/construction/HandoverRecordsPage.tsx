@@ -703,6 +703,11 @@ export function HandoverRecordsPanel({
           {t("handover.action.delete")}
         </Button>
       )}
+      {canManage && !DELETABLE_STATUSES.has(record.status) && (
+        <p className="basis-full text-xs text-muted-foreground">
+          {t("construction.error.recordLocked")}
+        </p>
+      )}
     </div>
   );
 

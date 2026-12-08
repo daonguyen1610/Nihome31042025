@@ -367,18 +367,18 @@ internal static class DeletionImpactPlanner
         await AddTranslationsAsync(items, db, EntityTypes.IfcRelease, ifcReleaseIds, ct);
     }
 
-    internal static async Task<IReadOnlyList<DesignManagedFileReference>> GetDesignManagedFileReferencesAsync(
+    internal static async Task<IReadOnlyList<ManagedFileReference>> GetDesignManagedFileReferencesAsync(
         AppDbContext db,
         IReadOnlyCollection<int> projectIds,
         CancellationToken ct)
     {
-        var references = new List<DesignManagedFileReference>();
+        var references = new List<ManagedFileReference>();
 
         var basicDocuments = await db.BasicDesignDocs.AsNoTracking()
             .Where(item => projectIds.Contains(item.DesignProjectId) && item.FilePath != null)
             .Select(item => new { item.Id, item.DesignProjectId, item.DocumentCode, item.Title, item.FilePath })
             .ToListAsync(ct);
-        references.AddRange(basicDocuments.Select(item => new DesignManagedFileReference(
+        references.AddRange(basicDocuments.Select(item => new ManagedFileReference(
             item.DesignProjectId, ProjectDocumentSourceModule.Design, nameof(BasicDesignDoc),
             "file", item.Id, item.FilePath!, $"{item.DocumentCode} · {item.Title}")));
 
@@ -386,7 +386,7 @@ internal static class DeletionImpactPlanner
             .Where(item => projectIds.Contains(item.DesignProjectId) && item.FilePath != null)
             .Select(item => new { item.Id, item.DesignProjectId, item.DrawingCode, item.Title, item.FilePath })
             .ToListAsync(ct);
-        references.AddRange(shopDrawings.Select(item => new DesignManagedFileReference(
+        references.AddRange(shopDrawings.Select(item => new ManagedFileReference(
             item.DesignProjectId, ProjectDocumentSourceModule.Design, nameof(ShopDrawing),
             "file", item.Id, item.FilePath!, $"{item.DrawingCode} · {item.Title}")));
 
@@ -397,12 +397,12 @@ internal static class DeletionImpactPlanner
     /// Files of a Project's acceptance, as-built and handover records (Q-16): they belong to the Project, so only
     /// deleting the Project removes them; deleting a source dossier leaves them.
     /// </summary>
-    internal static async Task<IReadOnlyList<DesignManagedFileReference>> GetCompletionFileReferencesAsync(
+    internal static async Task<IReadOnlyList<ManagedFileReference>> GetCompletionFileReferencesAsync(
         AppDbContext db,
         int operationalProjectId,
         CancellationToken ct)
     {
-        var references = new List<DesignManagedFileReference>();
+        var references = new List<ManagedFileReference>();
         var acceptances = await db.AcceptanceRecords.AsNoTracking()
             .Where(item => item.OperationalProjectId == operationalProjectId && item.Documents != null)
             .Select(item => new { item.Id, item.Title, item.Documents })
@@ -410,7 +410,7 @@ internal static class DeletionImpactPlanner
         foreach (var acceptance in acceptances)
             foreach (var path in DeserializeManagedPaths(acceptance.Documents,
                          "/files/business-documents/acceptance/"))
-                references.Add(new DesignManagedFileReference(operationalProjectId,
+                references.Add(new ManagedFileReference(operationalProjectId,
                     ProjectDocumentSourceModule.Acceptance, nameof(AcceptanceRecord), "documents",
                     acceptance.Id, path, acceptance.Title));
 
@@ -419,7 +419,7 @@ internal static class DeletionImpactPlanner
                 item.FileUrl.StartsWith("/files/business-documents/as-built/"))
             .Select(item => new { item.Id, item.Title, item.FileUrl })
             .ToListAsync(ct);
-        references.AddRange(asBuiltDocuments.Select(item => new DesignManagedFileReference(
+        references.AddRange(asBuiltDocuments.Select(item => new ManagedFileReference(
             operationalProjectId, ProjectDocumentSourceModule.Acceptance, nameof(AsBuiltDocument),
             "file", item.Id, item.FileUrl!, item.Title)));
 
@@ -430,7 +430,7 @@ internal static class DeletionImpactPlanner
         foreach (var handover in handovers)
             foreach (var path in DeserializeManagedPaths(handover.Documents,
                          "/files/business-documents/handover/"))
-                references.Add(new DesignManagedFileReference(operationalProjectId,
+                references.Add(new ManagedFileReference(operationalProjectId,
                     ProjectDocumentSourceModule.Handover, nameof(HandoverRecord), "documents",
                     handover.Id, path, handover.Title));
         return references;
@@ -780,8 +780,8 @@ internal static class DeletionImpactPlanner
 
     private sealed record PlanItem(string Key, string Action, List<string> Ids, List<string> Labels);
 
-    /// <param name="OwnerId">The design dossier; for acceptance, as-built and handover files, the Project (Q-16).</param>
-    internal sealed record DesignManagedFileReference(
+    /// <param name="OwnerId">The design dossier of a design file, or the Project of an acceptance, as-built or handover file (Q-16).</param>
+    internal sealed record ManagedFileReference(
         int OwnerId,
         ProjectDocumentSourceModule SourceModule,
         string SourceEntityType,
