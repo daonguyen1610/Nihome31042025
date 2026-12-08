@@ -1,6 +1,6 @@
 import { useUiError } from "@/hooks/useUiError";
 import { getUiError } from "@/lib/apiError";
-import { useMemo, useState } from "react";
+import { Fragment, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
   ArrowLeft,
@@ -430,7 +430,22 @@ function ProjectSummary({ report }: { report: ProjectOperationalReportResponse }
                 </span>
               </>
             ) : design.reasonCode ? (
-              t(reasonLabelKey(design.reasonCode))
+              <>
+                {t(reasonLabelKey(design.reasonCode))}
+                {design.incompleteDossierCodes?.length > 0 && (
+                  <span className="block">
+                    {t("projectReports.design.incompleteDossiers")}
+                    {/* zh and ja end the label with a full-width colon, which carries its own space. */}
+                    {t("projectReports.design.incompleteDossiers").endsWith("：") ? "" : " "}
+                    {design.incompleteDossierCodes.map((code, index) => (
+                      <Fragment key={code}>
+                        {index > 0 && ", "}
+                        <span className="whitespace-nowrap">{code}</span>
+                      </Fragment>
+                    ))}
+                  </span>
+                )}
+              </>
             ) : (
               t("projectReports.noSource")
             )

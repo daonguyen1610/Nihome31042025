@@ -35,6 +35,7 @@
   { "key": "projectReports.design.title", "category": "projectReports", "vi": "Tiến độ thiết kế hiện tại", "en": "Current design progress", "zh": "当前设计进度", "ja": "現在の設計進捗" },
   { "key": "projectReports.design.weightedProgress", "category": "projectReports", "vi": "Tiến độ có trọng số", "en": "Weighted progress", "zh": "加权进度", "ja": "加重進捗" },
   { "key": "projectReports.design.policy", "category": "projectReports", "vi": "Chính sách tổng hợp", "en": "Rollup policy", "zh": "汇总策略", "ja": "集計ポリシー" },
+  { "key": "projectReports.design.incompleteDossiers", "category": "projectReports", "vi": "Hồ sơ thiết kế chưa đủ baseline:", "en": "Design dossiers without a complete baseline:", "zh": "基线不完整的设计档案：", "ja": "ベースライン未完成の設計案件：" },
   { "key": "projectReports.construction.title", "category": "projectReports", "vi": "Công việc thi công", "en": "Construction tasks", "zh": "施工任务", "ja": "施工タスク" },
   { "key": "projectReports.construction.overdueItems", "category": "projectReports", "vi": "Công việc quá hạn", "en": "Overdue tasks", "zh": "逾期任务", "ja": "期限超過タスク" },
   { "key": "projectReports.acceptance.title", "category": "projectReports", "vi": "Nghiệm thu", "en": "Acceptance", "zh": "验收", "ja": "検収" },

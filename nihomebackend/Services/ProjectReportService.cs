@@ -60,6 +60,27 @@ public static class ProjectReportCalculations
             : (false, null, []);
     }
 
+    // Each design dossier keeps its own three-phase schedule, so a Project shows the plain
+    // average of its dossiers; one dossier without a ready baseline holds the figure back (#593).
+    public static (bool BaselineReady, decimal? Progress, List<ProjectReportDesignSourceResponse> Sources,
+        List<string> IncompleteDossierCodes) CalculateProjectDesignRollup(
+            IReadOnlyCollection<DesignProject> dossiers,
+            IReadOnlyCollection<DesignSchedulePhase> phases,
+            IReadOnlyCollection<DesignScheduleTask> tasks)
+    {
+        var rollups = dossiers.Where(dossier => dossier.Status != DesignProjectStatus.Cancelled)
+            .OrderBy(dossier => dossier.ProjectCode)
+            .Select(dossier => (dossier.ProjectCode, Rollup: CalculateDesignRollup(
+                phases.Where(phase => phase.DesignProjectId == dossier.Id).ToList(), tasks)))
+            .ToList();
+        var incomplete = rollups.Where(item => !item.Rollup.BaselineReady)
+            .Select(item => item.ProjectCode).ToList();
+        return rollups.Count > 0 && incomplete.Count == 0
+            ? (true, Math.Round(rollups.Average(item => item.Rollup.Progress!.Value), 2),
+                rollups.SelectMany(item => item.Rollup.Sources).ToList(), incomplete)
+            : (false, null, [], incomplete);
+    }
+
     public static string SafeSpreadsheetText(string? value)
     {
         var text = value ?? string.Empty;
@@ -104,7 +125,6 @@ public sealed class ProjectReportService(
             .Where(project => project.OperationalProjectId.HasValue &&
                 projectIds.Contains(project.OperationalProjectId.Value))
             .ToListAsync(ct);
-        var designProjectIds = designProjects.Select(project => project.Id).ToList();
         var designPhases = await db.DesignSchedulePhases.AsNoTracking()
             .Where(phase => projectIds.Contains(phase.OperationalProjectId))
             .ToListAsync(ct);
@@ -118,8 +138,7 @@ public sealed class ProjectReportService(
             .Where(record => projectIds.Contains(record.OperationalProjectId))
             .ToListAsync(ct);
         var permits = await db.PermitChecklistItems.AsNoTracking()
-            .Where(permit => projectIds.Contains(permit.OperationalProjectId) ||
-                permit.DesignProjectId.HasValue && designProjectIds.Contains(permit.DesignProjectId.Value))
+            .Where(permit => projectIds.Contains(permit.OperationalProjectId))
             .ToListAsync(ct);
         var quotes = await db.Quotes.AsNoTracking()
             .Where(quote => quote.OperationalProjectId.HasValue &&
@@ -150,13 +169,15 @@ public sealed class ProjectReportService(
 
         foreach (var project in projects)
         {
-            var designProject = designProjects.SingleOrDefault(item => item.OperationalProjectId == project.Id);
-            var designProjectId = designProject?.Id;
+            // Permits belong to the Project, not to a design dossier (PRD v2 M3), so a Project
+            // with no permit at all has no permit source.
+            var projectPermits = permits.Where(item => item.OperationalProjectId == project.Id).ToList();
             response.Projects.Add(new ProjectOperationalReportResponse
             {
                 CmControl = cmControl[project.Id],
                 Project = MapProject(project),
                 Design = BuildDesign(
+                    designProjects.Where(item => item.OperationalProjectId == project.Id).ToList(),
                     designPhases.Where(item => item.OperationalProjectId == project.Id).ToList(),
                     designTasks.Where(item => item.OperationalProjectId == project.Id).ToList()),
                 Construction = BuildConstruction(
@@ -169,10 +190,8 @@ public sealed class ProjectReportService(
                     asOfDate),
                 Permits = BuildPermits(
                     project.Id,
-                    designProjectId,
-                    permits.Where(item => item.OperationalProjectId == project.Id ||
-                            item.DesignProjectId == designProjectId)
-                        .Where(item => PermitInRange(item, query)).ToList(),
+                    projectPermits.Count > 0,
+                    projectPermits.Where(item => PermitInRange(item, query)).ToList(),
                     asOfDate,
                     query),
                 ContractualFinance = BuildContractualFinance(
@@ -222,10 +241,12 @@ public sealed class ProjectReportService(
     };
 
     private static ProjectReportDesignResponse BuildDesign(
+        List<DesignProject> dossiers,
         List<DesignSchedulePhase> phases,
         List<DesignScheduleTask> tasks)
     {
-        if (phases.Count == 0)
+        // A cancelled dossier does not count (owner decision 2026-12-08), so only cancelled ones means no source.
+        if (phases.Count == 0 || dossiers.All(dossier => dossier.Status == DesignProjectStatus.Cancelled))
         {
             return new ProjectReportDesignResponse
             {
@@ -233,7 +254,7 @@ public sealed class ProjectReportService(
             };
         }
 
-        var rollup = ProjectReportCalculations.CalculateDesignRollup(phases, tasks);
+        var rollup = ProjectReportCalculations.CalculateProjectDesignRollup(dossiers, phases, tasks);
         return new ProjectReportDesignResponse
         {
             Availability = rollup.BaselineReady
@@ -244,6 +265,7 @@ public sealed class ProjectReportService(
                 : ProjectReportUnavailableReasons.BaselineIncomplete,
             WeightedProgressPercent = rollup.Progress,
             Sources = rollup.Sources,
+            IncompleteDossierCodes = rollup.IncompleteDossierCodes,
         };
     }
 
@@ -302,12 +324,12 @@ public sealed class ProjectReportService(
 
     private static ProjectReportPermitResponse BuildPermits(
         int operationalProjectId,
-        int? designProjectId,
+        bool hasPermitChecklist,
         List<PermitChecklistItem> permits,
         DateOnly asOfDate,
         ProjectReportQuery query)
     {
-        if (!designProjectId.HasValue && permits.Count == 0)
+        if (!hasPermitChecklist)
         {
             return new ProjectReportPermitResponse
             {
@@ -409,6 +431,9 @@ public sealed class ProjectReportService(
         };
     }
 
+    private static string IncompleteDossiers(ProjectReportDesignResponse design) =>
+        design.IncompleteDossierCodes.Count > 0 ? $": {string.Join(", ", design.IncompleteDossierCodes)}" : string.Empty;
+
     private static List<ProjectReportUnavailableMetricResponse> BuildUnavailableMetrics() =>
     [
         Unavailable("historicalSCurve", ProjectReportUnavailableReasons.HistoricalSnapshotsUnavailable),
@@ -471,7 +496,9 @@ public sealed class ProjectReportService(
                 ProjectReportCalculations.SafeSpreadsheetText(project.Project.Code),
                 ProjectReportCalculations.SafeSpreadsheetText(project.Project.Name),
                 project.Project.Status,
-                project.Design.WeightedProgressPercent,
+                (object?)project.Design.WeightedProgressPercent ?? (project.Design.IncompleteDossierCodes.Count > 0
+                    ? ProjectReportCalculations.SafeSpreadsheetText($"{labels.Unavailable}{IncompleteDossiers(project.Design)}")
+                    : null),
                 project.Construction.Availability == ProjectReportAvailability.Available ? project.Construction.TotalCount : null,
                 project.Construction.Availability == ProjectReportAvailability.Available ? project.Construction.OverdueCount : null,
                 project.Acceptance.Availability == ProjectReportAvailability.Available ? project.Acceptance.TotalCount : null,
@@ -545,7 +572,7 @@ public sealed class ProjectReportService(
         foreach (var project in report.Projects)
         {
             lines.Add($"{project.Project.Code} - {project.Project.Name}");
-            lines.Add($"{labels.DesignProgress}: {project.Design.WeightedProgressPercent?.ToString("0.##") ?? $"{labels.Unavailable} ({project.Design.ReasonCode})"}");
+            lines.Add($"{labels.DesignProgress}: {project.Design.WeightedProgressPercent?.ToString("0.##") ?? $"{labels.Unavailable} ({project.Design.ReasonCode}){IncompleteDossiers(project.Design)}"}");
             lines.Add($"{labels.ConstructionTasks}: {AvailableValue(project.Construction.Availability, project.Construction.TotalCount, project.Construction.ReasonCode, labels.Unavailable)}; {labels.Overdue.ToLowerInvariant()} {project.Construction.OverdueCount}");
             foreach (var status in project.Construction.CountsByStatus)
                 lines.Add($"  {labels.Status} {status.Key}: {status.Value}");

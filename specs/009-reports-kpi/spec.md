@@ -16,7 +16,7 @@ Báo cáo dự án (xem và xuất XLSX hoặc PDF), tỷ lệ trúng thầu (m�
 
 | Thành phần | Trạng thái | Ghi chú |
 |---|---|---|
-| Báo cáo dự án: tiến độ thiết kế có trọng số, thi công, nghiệm thu, việc quá hạn, giấy phép, giá trị theo hợp đồng | Implemented | |
+| Báo cáo dự án: tiến độ thiết kế có trọng số, thi công, nghiệm thu, việc quá hạn, giấy phép, giá trị theo hợp đồng | Implemented | Dự án có nhiều Hồ sơ thiết kế (issue #593, quyết định của chủ sở hữu 08/12/2026): tiến độ thiết kế là trung bình cộng tiến độ các hồ sơ chưa huỷ; một hồ sơ chưa đủ baseline thì báo chưa đủ kèm mã hồ sơ đó, trên màn hình, XLSX và PDF; chỉ còn hồ sơ đã huỷ thì chưa có nguồn. Giấy phép đếm theo Dự án (PRD v2 M3); Dự án chưa có giấy phép nào thì chưa có nguồn. |
 | Xuất báo cáo dự án XLSX và PDF | Implemented | Theo ngôn ngữ giao diện |
 | S-Curve lịch sử, tỷ lệ nghiệm thu, tài chính theo sổ thực tế, tồn kho, mức dùng BOQ, hiệu quả nhà cung cấp | Target | Hiện hiển thị chưa có dữ liệu theo từng nguồn |
 | Bảng tổng hợp cho Ban giám đốc, phễu lead, cảnh báo tiến độ toàn công ty | Target | |

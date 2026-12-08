@@ -63,6 +63,7 @@ public sealed class ProjectReportDesignResponse
     public decimal? WeightedProgressPercent { get; set; }
     public string RollupPolicyVersion { get; set; } = "design-schedule-weighted-v1";
     public List<ProjectReportDesignSourceResponse> Sources { get; set; } = new();
+    public List<string> IncompleteDossierCodes { get; set; } = new();
 }
 
 public sealed class ProjectReportDesignSourceResponse

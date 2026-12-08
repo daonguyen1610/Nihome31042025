@@ -131,6 +131,96 @@ public sealed class ProjectReportsControllerTests : IntegrationTestBase
     }
 
     [Fact]
+    public async Task Get_ProjectWithTwoDesignDossiers_ReportsThePermitsAndDesignOfBoth()
+    {
+        // Issue #593: a second design dossier on one Project made the whole report return 400.
+        var fixture = await SeedFixtureAsync();
+        var codes = await WithDbAsync(async db =>
+        {
+            var first = await db.DesignProjects.SingleAsync(item => item.OperationalProjectId == fixture.AccessibleProjectId);
+            var second = new DesignProject
+            {
+                OperationalProjectId = fixture.AccessibleProjectId,
+                ProjectCode = $"{first.ProjectCode}-B",
+                Name = $"{first.Name} B",
+                CustomerId = first.CustomerId,
+                ProjectManagerUserId = first.ProjectManagerUserId,
+            };
+            db.DesignProjects.Add(second);
+            await db.SaveChangesAsync();
+            db.PermitChecklistItems.Add(new PermitChecklistItem
+            {
+                OperationalProjectId = fixture.AccessibleProjectId,
+                DesignProjectId = second.Id,
+                PermitTypeCode = $"OVERDUE-B-{second.Id}",
+                TargetDeadline = DateTime.UtcNow.Date.AddDays(-2),
+                Status = PermitStatus.Preparing,
+            });
+            await db.SaveChangesAsync();
+            return new[] { first.ProjectCode, second.ProjectCode };
+        });
+        await AuthenticateAsync("BGD");
+
+        var response = await Client.GetAsync($"/api/reports/projects?projectId={fixture.AccessibleProjectId}");
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK, await response.Content.ReadAsStringAsync());
+        var project = (await ReadJsonAsync(response)).GetProperty("projects")[0];
+        project.GetProperty("permits").GetProperty("overdueCount").GetInt32().Should().Be(2);
+        // Neither dossier has a complete baseline yet, so the report names both.
+        var design = project.GetProperty("design");
+        design.GetProperty("reasonCode").GetString().Should().Be("DESIGN_BASELINE_INCOMPLETE");
+        design.GetProperty("incompleteDossierCodes").EnumerateArray().Select(item => item.GetString())
+            .Should().BeEquivalentTo(codes);
+
+        var xlsx = await Client.GetAsync(
+            $"/api/reports/projects/export?format=xlsx&language=en&projectId={fixture.AccessibleProjectId}");
+        xlsx.StatusCode.Should().Be(HttpStatusCode.OK);
+        using var workbook = new XLWorkbook(await xlsx.Content.ReadAsStreamAsync());
+        workbook.Worksheet("Projects").Cell(2, 5).GetString().Should().Contain(codes[0]).And.Contain(codes[1]);
+    }
+
+    [Fact]
+    public async Task Get_ProjectWithADossierButNoPermit_ReportsNoPermitSource()
+    {
+        // PRD v2 M3: permits belong to the Project, so a design dossier alone is not a permit source.
+        var fixture = await SeedFixtureAsync();
+        await WithDbAsync(async db =>
+        {
+            db.PermitChecklistItems.RemoveRange(
+                db.PermitChecklistItems.Where(item => item.OperationalProjectId == fixture.AccessibleProjectId));
+            await db.SaveChangesAsync();
+        });
+        await AuthenticateAsync("BGD");
+
+        var response = await Client.GetAsync($"/api/reports/projects?projectId={fixture.AccessibleProjectId}");
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        var permits = (await ReadJsonAsync(response)).GetProperty("projects")[0].GetProperty("permits");
+        permits.GetProperty("availability").GetString().Should().Be("Unavailable");
+        permits.GetProperty("reasonCode").GetString().Should().Be("SOURCE_NOT_CONFIGURED");
+    }
+
+    [Fact]
+    public async Task Get_ProjectWhoseOnlyDossierIsCancelled_ReportsNoDesignSource()
+    {
+        var fixture = await SeedFixtureAsync();
+        await WithDbAsync(async db =>
+        {
+            var dossier = await db.DesignProjects.SingleAsync(item => item.OperationalProjectId == fixture.AccessibleProjectId);
+            dossier.Status = DesignProjectStatus.Cancelled;
+            await db.SaveChangesAsync();
+        });
+        await AuthenticateAsync("BGD");
+
+        var response = await Client.GetAsync($"/api/reports/projects?projectId={fixture.AccessibleProjectId}");
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        var design = (await ReadJsonAsync(response)).GetProperty("projects")[0].GetProperty("design");
+        design.GetProperty("reasonCode").GetString().Should().Be("SOURCE_NOT_CONFIGURED");
+        design.GetProperty("incompleteDossierCodes").GetArrayLength().Should().Be(0);
+    }
+
+    [Fact]
     public async Task DateRange_IsInclusiveAndReversedRangeIsRejected()
     {
         var fixture = await SeedFixtureAsync();
@@ -380,6 +470,7 @@ public sealed class ProjectReportsControllerTests : IntegrationTestBase
             db.PermitChecklistItems.AddRange(
                 new PermitChecklistItem
                 {
+                    OperationalProjectId = accessible.Id,
                     DesignProjectId = design.Id,
                     PermitTypeCode = $"OVERDUE-{suffix}",
                     TargetDeadline = today.AddDays(-1).ToDateTime(TimeOnly.MinValue),
@@ -387,6 +478,7 @@ public sealed class ProjectReportsControllerTests : IntegrationTestBase
                 },
                 new PermitChecklistItem
                 {
+                    OperationalProjectId = accessible.Id,
                     DesignProjectId = design.Id,
                     PermitTypeCode = $"DUE-{suffix}",
                     TargetDeadline = today.ToDateTime(TimeOnly.MinValue),
@@ -394,6 +486,7 @@ public sealed class ProjectReportsControllerTests : IntegrationTestBase
                 },
                 new PermitChecklistItem
                 {
+                    OperationalProjectId = accessible.Id,
                     DesignProjectId = design.Id,
                     PermitTypeCode = $"EXP-{suffix}",
                     TargetDeadline = today.ToDateTime(TimeOnly.MinValue),

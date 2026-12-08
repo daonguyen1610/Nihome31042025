@@ -63,6 +63,7 @@ export interface ProjectReportDesignResponse {
   weightedProgressPercent?: number | null;
   rollupPolicyVersion: string;
   sources: ProjectReportDesignSourceResponse[];
+  incompleteDossierCodes: string[];
 }
 
 export interface ProjectReportDesignSourceResponse {
