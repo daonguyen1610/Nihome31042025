@@ -125,7 +125,6 @@ public sealed class ProjectReportService(
             .Where(project => project.OperationalProjectId.HasValue &&
                 projectIds.Contains(project.OperationalProjectId.Value))
             .ToListAsync(ct);
-        var designProjectIds = designProjects.Select(project => project.Id).ToList();
         var designPhases = await db.DesignSchedulePhases.AsNoTracking()
             .Where(phase => projectIds.Contains(phase.OperationalProjectId))
             .ToListAsync(ct);
@@ -139,8 +138,7 @@ public sealed class ProjectReportService(
             .Where(record => projectIds.Contains(record.OperationalProjectId))
             .ToListAsync(ct);
         var permits = await db.PermitChecklistItems.AsNoTracking()
-            .Where(permit => projectIds.Contains(permit.OperationalProjectId) ||
-                permit.DesignProjectId.HasValue && designProjectIds.Contains(permit.DesignProjectId.Value))
+            .Where(permit => projectIds.Contains(permit.OperationalProjectId))
             .ToListAsync(ct);
         var quotes = await db.Quotes.AsNoTracking()
             .Where(quote => quote.OperationalProjectId.HasValue &&
@@ -171,9 +169,9 @@ public sealed class ProjectReportService(
 
         foreach (var project in projects)
         {
-            // A Project may hold several design dossiers (issue #593); permits of each one count.
-            var dossierIds = designProjects.Where(item => item.OperationalProjectId == project.Id)
-                .Select(item => item.Id).ToList();
+            // Permits belong to the Project, not to a design dossier (PRD v2 M3), so a Project
+            // with no permit at all has no permit source.
+            var projectPermits = permits.Where(item => item.OperationalProjectId == project.Id).ToList();
             response.Projects.Add(new ProjectOperationalReportResponse
             {
                 CmControl = cmControl[project.Id],
@@ -192,10 +190,8 @@ public sealed class ProjectReportService(
                     asOfDate),
                 Permits = BuildPermits(
                     project.Id,
-                    dossierIds.Count > 0,
-                    permits.Where(item => item.OperationalProjectId == project.Id ||
-                            item.DesignProjectId.HasValue && dossierIds.Contains(item.DesignProjectId.Value))
-                        .Where(item => PermitInRange(item, query)).ToList(),
+                    projectPermits.Count > 0,
+                    projectPermits.Where(item => PermitInRange(item, query)).ToList(),
                     asOfDate,
                     query),
                 ContractualFinance = BuildContractualFinance(
@@ -249,7 +245,8 @@ public sealed class ProjectReportService(
         List<DesignSchedulePhase> phases,
         List<DesignScheduleTask> tasks)
     {
-        if (phases.Count == 0)
+        // A cancelled dossier does not count (owner decision 2026-12-08), so only cancelled ones means no source.
+        if (phases.Count == 0 || dossiers.All(dossier => dossier.Status == DesignProjectStatus.Cancelled))
         {
             return new ProjectReportDesignResponse
             {
@@ -327,12 +324,12 @@ public sealed class ProjectReportService(
 
     private static ProjectReportPermitResponse BuildPermits(
         int operationalProjectId,
-        bool hasDesignDossier,
+        bool hasPermitChecklist,
         List<PermitChecklistItem> permits,
         DateOnly asOfDate,
         ProjectReportQuery query)
     {
-        if (!hasDesignDossier && permits.Count == 0)
+        if (!hasPermitChecklist)
         {
             return new ProjectReportPermitResponse
             {
@@ -434,6 +431,9 @@ public sealed class ProjectReportService(
         };
     }
 
+    private static string IncompleteDossiers(ProjectReportDesignResponse design) =>
+        design.IncompleteDossierCodes.Count > 0 ? $": {string.Join(", ", design.IncompleteDossierCodes)}" : string.Empty;
+
     private static List<ProjectReportUnavailableMetricResponse> BuildUnavailableMetrics() =>
     [
         Unavailable("historicalSCurve", ProjectReportUnavailableReasons.HistoricalSnapshotsUnavailable),
@@ -496,7 +496,9 @@ public sealed class ProjectReportService(
                 ProjectReportCalculations.SafeSpreadsheetText(project.Project.Code),
                 ProjectReportCalculations.SafeSpreadsheetText(project.Project.Name),
                 project.Project.Status,
-                project.Design.WeightedProgressPercent,
+                (object?)project.Design.WeightedProgressPercent ?? (project.Design.IncompleteDossierCodes.Count > 0
+                    ? ProjectReportCalculations.SafeSpreadsheetText($"{labels.Unavailable}{IncompleteDossiers(project.Design)}")
+                    : null),
                 project.Construction.Availability == ProjectReportAvailability.Available ? project.Construction.TotalCount : null,
                 project.Construction.Availability == ProjectReportAvailability.Available ? project.Construction.OverdueCount : null,
                 project.Acceptance.Availability == ProjectReportAvailability.Available ? project.Acceptance.TotalCount : null,
@@ -570,7 +572,7 @@ public sealed class ProjectReportService(
         foreach (var project in report.Projects)
         {
             lines.Add($"{project.Project.Code} - {project.Project.Name}");
-            lines.Add($"{labels.DesignProgress}: {project.Design.WeightedProgressPercent?.ToString("0.##") ?? $"{labels.Unavailable} ({project.Design.ReasonCode})"}");
+            lines.Add($"{labels.DesignProgress}: {project.Design.WeightedProgressPercent?.ToString("0.##") ?? $"{labels.Unavailable} ({project.Design.ReasonCode}){IncompleteDossiers(project.Design)}"}");
             lines.Add($"{labels.ConstructionTasks}: {AvailableValue(project.Construction.Availability, project.Construction.TotalCount, project.Construction.ReasonCode, labels.Unavailable)}; {labels.Overdue.ToLowerInvariant()} {project.Construction.OverdueCount}");
             foreach (var status in project.Construction.CountsByStatus)
                 lines.Add($"  {labels.Status} {status.Key}: {status.Value}");
