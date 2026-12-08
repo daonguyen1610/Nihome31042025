@@ -3362,10 +3362,14 @@ Báo cáo tóm tắt theo `OperationalProjectId`, không tính điểm KPI, ch�
 | Role khác | Không mặc định | Không mặc định |
 
 Chỉ số có: định danh dự án, PM/khách; tiến độ thiết kế theo
-`design-schedule-weighted-v1` (chưa đủ baseline thì `DESIGN_BASELINE_INCOMPLETE`); số
+`design-schedule-weighted-v1` (chưa đủ baseline thì `DESIGN_BASELINE_INCOMPLETE`). Mỗi
+Hồ sơ thiết kế có lịch 3 giai đoạn riêng; Dự án có nhiều hồ sơ lấy trung bình cộng tiến độ
+của các hồ sơ chưa huỷ. Một hồ sơ chưa đủ baseline thì cả Dự án `DESIGN_BASELINE_INCOMPLETE`,
+và `design.incompleteDossierCodes` liệt kê mã các hồ sơ đó; số
 task thi công theo trạng thái và quá hạn (không tính % trung bình); số nghiệm thu theo
 trạng thái, số lần sửa, quá hạn (không tính tỷ lệ đạt lần đầu); permit quá hạn, sắp đến hạn,
-sắp hết hạn (cửa sổ 30 ngày); tổng báo giá, giá trị hợp đồng gốc, delta VO duyệt, giá trị
+sắp hết hạn (cửa sổ 30 ngày), gồm giấy phép của Dự án và của mọi Hồ sơ thiết kế trong Dự
+án; tổng báo giá, giá trị hợp đồng gốc, delta VO duyệt, giá trị
 hiện tại, giá trị mốc theo trạng thái (ghi nhãn **Contractual schedule**, không phải tiền
 mặt, doanh thu hay phải thu).
 
@@ -3373,9 +3377,9 @@ Chỉ số chưa có trả mã lý do thay vì số 0 giả: `HISTORICAL_SNAPSHO
 (S-curve lịch sử), `CONSTRUCTION_WEIGHTS_UNAVAILABLE`,
 `ACCEPTANCE_OUTCOME_DATA_UNAVAILABLE`, `ACTUAL_FINANCE_LEDGER_UNAVAILABLE` (dòng tiền,
 doanh thu, chi phí, P&L, phải thu thực tế), `INVENTORY_LEDGER_UNAVAILABLE`,
-`BOQ_USAGE_DATA_UNAVAILABLE`, `VENDOR_PERFORMANCE_DATA_UNAVAILABLE`. Dự án thiếu nguồn
-thi công/nghiệm thu/permit liên kết thiết kế trả phần đó `Unavailable` với
-`SOURCE_NOT_CONFIGURED`.
+`BOQ_USAGE_DATA_UNAVAILABLE`, `VENDOR_PERFORMANCE_DATA_UNAVAILABLE`. Dự án chưa có lịch
+thiết kế, hoặc chưa có Hồ sơ thiết kế lẫn giấy phép, trả phần thiết kế hoặc giấy phép
+`Unavailable` với `SOURCE_NOT_CONFIGURED`.
 
 <a id="719-kpi-framework-and-source-evidence"></a>
 

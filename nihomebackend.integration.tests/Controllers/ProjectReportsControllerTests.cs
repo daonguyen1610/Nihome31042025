@@ -131,11 +131,11 @@ public sealed class ProjectReportsControllerTests : IntegrationTestBase
     }
 
     [Fact]
-    public async Task Get_ProjectWithTwoDesignDossiers_CountsThePermitsOfBoth()
+    public async Task Get_ProjectWithTwoDesignDossiers_ReportsThePermitsAndDesignOfBoth()
     {
         // Issue #593: a second design dossier on one Project made the whole report return 400.
         var fixture = await SeedFixtureAsync();
-        await WithDbAsync(async db =>
+        var codes = await WithDbAsync(async db =>
         {
             var first = await db.DesignProjects.SingleAsync(item => item.OperationalProjectId == fixture.AccessibleProjectId);
             var second = new DesignProject
@@ -150,20 +150,27 @@ public sealed class ProjectReportsControllerTests : IntegrationTestBase
             await db.SaveChangesAsync();
             db.PermitChecklistItems.Add(new PermitChecklistItem
             {
+                OperationalProjectId = fixture.AccessibleProjectId,
                 DesignProjectId = second.Id,
                 PermitTypeCode = $"OVERDUE-B-{second.Id}",
                 TargetDeadline = DateTime.UtcNow.Date.AddDays(-2),
                 Status = PermitStatus.Preparing,
             });
             await db.SaveChangesAsync();
+            return new[] { first.ProjectCode, second.ProjectCode };
         });
         await AuthenticateAsync("BGD");
 
         var response = await Client.GetAsync($"/api/reports/projects?projectId={fixture.AccessibleProjectId}");
 
         response.StatusCode.Should().Be(HttpStatusCode.OK, await response.Content.ReadAsStringAsync());
-        var permits = (await ReadJsonAsync(response)).GetProperty("projects")[0].GetProperty("permits");
-        permits.GetProperty("overdueCount").GetInt32().Should().Be(2);
+        var project = (await ReadJsonAsync(response)).GetProperty("projects")[0];
+        project.GetProperty("permits").GetProperty("overdueCount").GetInt32().Should().Be(2);
+        // Neither dossier has a complete baseline yet, so the report names both.
+        var design = project.GetProperty("design");
+        design.GetProperty("reasonCode").GetString().Should().Be("DESIGN_BASELINE_INCOMPLETE");
+        design.GetProperty("incompleteDossierCodes").EnumerateArray().Select(item => item.GetString())
+            .Should().BeEquivalentTo(codes);
     }
 
     [Fact]

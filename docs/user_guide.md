@@ -1384,7 +1384,7 @@ Tệp và thư mục trong thùng rác Drive [bị Google xóa vĩnh viễn sau 
 
 Người có quyền xem báo cáo dự án mở **CRM → Báo cáo dự án** (`/admin/reports/projects`) để xem các dự án được phép. Danh sách một dòng mỗi dự án, gồm trạng thái, quản lý dự án, thời gian thực hiện và số hạng mục quá hạn (thi công, nghiệm thu, giấy phép cộng lại). Bấm vào một dự án để mở trang riêng của dự án đó: phần đầu nêu tiến độ thiết kế, số quá hạn và giá trị hợp đồng hiện tại; bên dưới là các tab Công việc thi công, Nghiệm thu, Giấy phép, Tài chính theo hợp đồng, Kiểm soát CM theo hồ sơ nguồn và Chỉ số chưa khả dụng. Bộ lọc dự án, khoảng ngày và tab đang xem lưu trên URL để tải lại hoặc gửi cho người khác.
 
-Báo cáo hiện: tiến độ thiết kế có trọng số (khi kế hoạch cơ sở đủ), số lượng theo trạng thái thi công và nghiệm thu, việc quá hạn, cảnh báo giấy phép, giá trị báo giá/hợp đồng/đợt thanh toán theo hợp đồng. Người có quyền xuất báo cáo dự án tải XLSX hoặc PDF theo bộ lọc, bằng ngôn ngữ giao diện.
+Báo cáo hiện: tiến độ thiết kế có trọng số (khi kế hoạch cơ sở đủ; Dự án có nhiều Hồ sơ thiết kế lấy trung bình các hồ sơ, và nêu mã hồ sơ còn thiếu kế hoạch cơ sở), số lượng theo trạng thái thi công và nghiệm thu, việc quá hạn, cảnh báo giấy phép (của Dự án và mọi Hồ sơ thiết kế trong Dự án), giá trị báo giá/hợp đồng/đợt thanh toán theo hợp đồng. Người có quyền xuất báo cáo dự án tải XLSX hoặc PDF theo bộ lọc, bằng ngôn ngữ giao diện.
 
 Số tiền đợt thanh toán là giá trị theo lịch hợp đồng, không phải tiền mặt, doanh thu hay công nợ. S-Curve lịch sử, tỷ lệ nghiệm thu, tài chính theo sổ thực tế, tồn kho, mức dùng BOQ, hiệu quả nhà cung cấp hiện ghi rõ "chưa có dữ liệu" theo từng nguồn, không tính số thay thế. Bộ lọc nâng cao lưu sẵn là mục tiêu.
 

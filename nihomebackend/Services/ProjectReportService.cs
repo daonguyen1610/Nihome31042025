@@ -60,6 +60,27 @@ public static class ProjectReportCalculations
             : (false, null, []);
     }
 
+    // Each design dossier keeps its own three-phase schedule, so a Project shows the plain
+    // average of its dossiers; one dossier without a ready baseline holds the figure back (#593).
+    public static (bool BaselineReady, decimal? Progress, List<ProjectReportDesignSourceResponse> Sources,
+        List<string> IncompleteDossierCodes) CalculateProjectDesignRollup(
+            IReadOnlyCollection<DesignProject> dossiers,
+            IReadOnlyCollection<DesignSchedulePhase> phases,
+            IReadOnlyCollection<DesignScheduleTask> tasks)
+    {
+        var rollups = dossiers.Where(dossier => dossier.Status != DesignProjectStatus.Cancelled)
+            .OrderBy(dossier => dossier.ProjectCode)
+            .Select(dossier => (dossier.ProjectCode, Rollup: CalculateDesignRollup(
+                phases.Where(phase => phase.DesignProjectId == dossier.Id).ToList(), tasks)))
+            .ToList();
+        var incomplete = rollups.Where(item => !item.Rollup.BaselineReady)
+            .Select(item => item.ProjectCode).ToList();
+        return rollups.Count > 0 && incomplete.Count == 0
+            ? (true, Math.Round(rollups.Average(item => item.Rollup.Progress!.Value), 2),
+                rollups.SelectMany(item => item.Rollup.Sources).ToList(), incomplete)
+            : (false, null, [], incomplete);
+    }
+
     public static string SafeSpreadsheetText(string? value)
     {
         var text = value ?? string.Empty;
@@ -158,6 +179,7 @@ public sealed class ProjectReportService(
                 CmControl = cmControl[project.Id],
                 Project = MapProject(project),
                 Design = BuildDesign(
+                    designProjects.Where(item => item.OperationalProjectId == project.Id).ToList(),
                     designPhases.Where(item => item.OperationalProjectId == project.Id).ToList(),
                     designTasks.Where(item => item.OperationalProjectId == project.Id).ToList()),
                 Construction = BuildConstruction(
@@ -223,6 +245,7 @@ public sealed class ProjectReportService(
     };
 
     private static ProjectReportDesignResponse BuildDesign(
+        List<DesignProject> dossiers,
         List<DesignSchedulePhase> phases,
         List<DesignScheduleTask> tasks)
     {
@@ -234,7 +257,7 @@ public sealed class ProjectReportService(
             };
         }
 
-        var rollup = ProjectReportCalculations.CalculateDesignRollup(phases, tasks);
+        var rollup = ProjectReportCalculations.CalculateProjectDesignRollup(dossiers, phases, tasks);
         return new ProjectReportDesignResponse
         {
             Availability = rollup.BaselineReady
@@ -245,6 +268,7 @@ public sealed class ProjectReportService(
                 : ProjectReportUnavailableReasons.BaselineIncomplete,
             WeightedProgressPercent = rollup.Progress,
             Sources = rollup.Sources,
+            IncompleteDossierCodes = rollup.IncompleteDossierCodes,
         };
     }
 
