@@ -2,6 +2,7 @@ namespace NihomeBackend.Models.DTOs.Requests;
 
 public class HandoverRecordListParams
 {
+    public int? OperationalProjectId { get; set; }
     public int? DesignProjectId { get; set; }
     public int? ResponsibleUserId { get; set; }
     public string? Status { get; set; }
@@ -24,7 +25,10 @@ public class HandoverChecklistItemRequest
 
 public class CreateHandoverRecordRequest
 {
-    public int DesignProjectId { get; set; }
+    /// <summary>The Project the record belongs to; when null, the source dossier's Project.</summary>
+    public int? OperationalProjectId { get; set; }
+    /// <summary>Optional source design dossier, of the same Project.</summary>
+    public int? DesignProjectId { get; set; }
     public string Title { get; set; } = string.Empty;
     public string? Description { get; set; }
     public DateOnly PlannedHandoverDate { get; set; }

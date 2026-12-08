@@ -192,8 +192,9 @@ public class AcceptanceRecordServiceTests : IDisposable
     {
         var req = Req("A");
         req.DesignProjectId = 9999;
-        await Assert.ThrowsAsync<AcceptanceRecordOperationException>(
+        var missing = await Assert.ThrowsAsync<ConstructionProjectKeyException>(
             () => _sut.CreateAsync(req, _userId));
+        Assert.Equal(ConstructionProjectKey.DossierNotFoundCode, missing.Code);
     }
 
     [Fact]
@@ -221,6 +222,13 @@ public class AcceptanceRecordServiceTests : IDisposable
         var ex = await Assert.ThrowsAsync<AcceptanceRecordOperationException>(
             () => _sut.CreateAsync(Req(taskId: otherTask.Id), _userId));
         Assert.Contains("không thuộc", ex.Message);
+
+        var record = await _sut.CreateAsync(Req("Own task only"), _userId);
+        var onEdit = await Assert.ThrowsAsync<AcceptanceRecordOperationException>(() => _sut.UpdateAsync(record.Id,
+            new UpdateAcceptanceRecordRequest { Title = "Own task only", AcceptanceDate = new DateOnly(2026, 6, 15), ConstructionTaskId = otherTask.Id },
+            _userId));
+        Assert.Contains("không thuộc", onEdit.Message);
+        Assert.Null((await _sut.GetAsync(record.Id, _userId, true))!.ConstructionTaskId);
     }
 
     [Fact]
@@ -309,31 +317,42 @@ public class AcceptanceRecordServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task DeleteAsync_removes_approved_and_preserves_shared_principals()
+    public async Task DeleteAsync_locks_approved_and_removes_a_draft_keeping_shared_principals()
     {
         var a = await _sut.CreateAsync(Req("NoDel"), _userId);
         await _sut.TransitionAsync(a.Id, new TransitionAcceptanceStatusRequest { Status = "Submitted" }, _userId);
         await _sut.ApproveAsync(a.Id, new TransitionAcceptanceStatusRequest { Status = "Approved" }, _reviewerId);
 
-        Assert.True(await _sut.DeleteAsync(a.Id));
-        Assert.False(await _db.AcceptanceRecords.AnyAsync(record => record.Id == a.Id));
+        // Owner decision 2026-12-08: an approved record is evidence; it is cancelled, never deleted.
+        var locked = await Assert.ThrowsAsync<AcceptanceRecordOperationException>(() => _sut.DeleteAsync(a.Id));
+        Assert.Equal(ConstructionProjectKey.RecordLockedCode, locked.Code);
+        Assert.True(await _db.AcceptanceRecords.AnyAsync(record => record.Id == a.Id));
+
+        var draft = await _sut.CreateAsync(Req("Draft"), _userId);
+        Assert.True(await _sut.DeleteAsync(draft.Id));
+        Assert.False(await _db.AcceptanceRecords.AnyAsync(record => record.Id == draft.Id));
         Assert.True(await _db.DesignProjects.AnyAsync(project => project.Id == _projectId));
         Assert.True(await _db.Users.AnyAsync(user => user.Id == _userId));
     }
 
     [Fact]
-    public async Task BulkDelete_removes_approved_and_skips_only_missing()
+    public async Task BulkDelete_refuses_the_whole_batch_with_an_approved_record_and_skips_only_missing()
     {
         var a1 = await _sut.CreateAsync(Req("Bulk1"), _userId);
         var a2 = await _sut.CreateAsync(Req("Bulk2"), _userId);
         await _sut.TransitionAsync(a2.Id, new TransitionAcceptanceStatusRequest { Status = "Submitted" }, _userId);
         await _sut.ApproveAsync(a2.Id, new TransitionAcceptanceStatusRequest { Status = "Approved" }, _reviewerId);
 
+        var locked = await Assert.ThrowsAsync<AcceptanceRecordOperationException>(() => _sut.BulkDeleteAsync(
+            new BulkDeleteAcceptanceRecordsRequest { Ids = new List<int> { a1.Id, a2.Id, 999 } }));
+        Assert.Equal(ConstructionProjectKey.RecordLockedCode, locked.Code);
+        Assert.Equal(2, await _db.AcceptanceRecords.CountAsync());
+
         var res = await _sut.BulkDeleteAsync(new BulkDeleteAcceptanceRecordsRequest
         {
-            Ids = new List<int> { a1.Id, a2.Id, 999 },
+            Ids = new List<int> { a1.Id, 999 },
         });
-        Assert.Equal(new[] { a1.Id, a2.Id }, res.DeletedIds.Order());
+        Assert.Equal(new[] { a1.Id }, res.DeletedIds);
         Assert.Equal(new[] { 999 }, res.SkippedIds);
     }
 
@@ -440,16 +459,49 @@ public class AcceptanceRecordServiceTests : IDisposable
         _db.Users.Add(otherUser);
         _db.SaveChanges();
 
+        // Q-16: the Project team sees every record of its Project, and nothing of other Projects.
+        var ownProject = _db.DesignProjects.Include(project => project.OperationalProject).Single(project => project.Id == _projectId);
+        ownProject.OperationalProject!.ProjectManagerUserId = _userId;
+        var otherOperational = new OperationalProject
+        {
+            Code = "OP-ACC-002",
+            Name = "Other Project",
+            CustomerId = ownProject.CustomerId,
+            ProjectManagerUserId = otherUser.Id,
+        };
+        _db.OperationalProjects.Add(otherOperational);
+        _db.SaveChanges();
+
         var own = await _sut.CreateAsync(Req("Own"), _userId);
-        var other = await _sut.CreateAsync(Req("Other"), otherUser.Id);
+        var teammate = await _sut.CreateAsync(Req("Teammate"), otherUser.Id);
+        var otherRequest = Req("Other");
+        otherRequest.DesignProjectId = null;
+        otherRequest.OperationalProjectId = otherOperational.Id;
+        var other = await _sut.CreateAsync(otherRequest, otherUser.Id);
 
-        var scoped = await _sut.ListAsync(
-            new AcceptanceRecordListParams { DesignProjectId = _projectId }, _userId, false);
+        var scoped = await _sut.ListAsync(new AcceptanceRecordListParams(), _userId, false);
 
-        Assert.Single(scoped.Items);
-        Assert.Equal(own.Id, scoped.Items[0].Id);
+        Assert.Equal(new[] { own.Id, teammate.Id }, scoped.Items.Select(item => item.Id).Order());
+        Assert.Equal("A-001", other.AcceptanceCode);
+        Assert.Null(other.DesignProjectId);
         Assert.Null(await _sut.GetAsync(other.Id, _userId, false));
         Assert.NotNull(await _sut.GetAsync(other.Id, _userId, true));
+    }
+
+    [Fact]
+    public async Task ListAsync_responsible_filter_matches_the_Project_PM_and_nobody_else()
+    {
+        // Owner decision 2026-12-08: the filter matches the creator, submitter, linked task owner and the Project PM.
+        var dossier = _db.DesignProjects.Include(project => project.OperationalProject).Single(project => project.Id == _projectId);
+        dossier.OperationalProject!.ProjectManagerUserId = _reviewerId;
+        _db.SaveChanges();
+        var record = await _sut.CreateAsync(Req("Managed by the PM"), _userId);
+
+        var byPm = await _sut.ListAsync(new AcceptanceRecordListParams { ResponsibleUserId = _reviewerId }, _userId, true);
+        var byStranger = await _sut.ListAsync(new AcceptanceRecordListParams { ResponsibleUserId = 9999 }, _userId, true);
+
+        Assert.Equal(new[] { record.Id }, byPm.Items.Select(item => item.Id));
+        Assert.Empty(byStranger.Items);
     }
 
     [Fact]

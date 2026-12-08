@@ -27,7 +27,8 @@ public class AcceptanceRecordsController(
     IPermissionService permissions,
     IBusinessDocumentStorageService documentStorage,
     IAuditLogger audit,
-    INotificationService notifications) : ControllerBase
+    INotificationService notifications,
+    IProjectAccessService projectAccess) : ControllerBase
 {
     [HttpGet]
     [RequirePermission("construction.acceptance", "view")]
@@ -89,6 +90,9 @@ public class AcceptanceRecordsController(
     {
         var userId = GetUserId();
         if (userId is null) return Unauthorized();
+        if (await this.RefuseConstructionCreateAsync(projectAccess, userId.Value, request.OperationalProjectId,
+                request.DesignProjectId, ct, ConstructionProjectKey.AcceptanceViewAll) is { } refusal)
+            return refusal;
         try
         {
             var response = await svc.CreateAsync(request, userId.Value, await CanSeeAllAsync(userId.Value, ct), ct);
@@ -97,7 +101,7 @@ public class AcceptanceRecordsController(
                 Action = "acceptance-record.create",
                 ResourceType = EntityTypes.AcceptanceRecord,
                 ResourceId = response.Id.ToString(),
-                Message = $"Acceptance record #{response.Id} ({response.AcceptanceCode}) created on project {response.DesignProjectId}.",
+                Message = $"Acceptance record #{response.Id} ({response.AcceptanceCode}) created on project {response.OperationalProjectId}.",
                 NewValue = response,
             });
             await NotifyAdminsBestEffortAsync(
@@ -107,6 +111,10 @@ public class AcceptanceRecordsController(
         catch (ConstructionProjectKeyException exception)
         {
             return BadRequest(new { code = exception.Code, field = exception.Field, message = exception.Message });
+        }
+        catch (ConstructionCodeConflictException exception)
+        {
+            return Conflict(new { code = ConstructionCodeConflictException.ErrorCode, message = exception.Message });
         }
         catch (AcceptanceRecordOperationException ex)
         {
@@ -307,7 +315,7 @@ public class AcceptanceRecordsController(
     }
 
     private Task<bool> CanSeeAllAsync(int userId, CancellationToken ct) =>
-        permissions.HasAsync(userId, "construction.acceptance.view.all", ct);
+        permissions.HasAsync(userId, ConstructionProjectKey.AcceptanceViewAll, ct);
 
     private async Task NotifyAdminsBestEffortAsync(string title, string body)
     {

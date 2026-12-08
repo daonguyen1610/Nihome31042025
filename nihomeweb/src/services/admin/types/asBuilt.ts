@@ -27,7 +27,11 @@ export interface UpsertAsBuiltDocumentCategoryRequest {
 
 export interface AsBuiltDocumentResponse {
   id: number;
-  designProjectId: number;
+  operationalProjectId: number;
+  operationalProjectCode?: string | null;
+  operationalProjectName?: string | null;
+  /** Source design dossier; null when the record was made for the Project directly (Q-16). */
+  designProjectId: number | null;
   designProjectName: string;
   documentCode: string;
   title: string;
@@ -63,6 +67,7 @@ export interface AsBuiltDocumentListResponse {
 }
 
 export interface AsBuiltDocumentListParams {
+  operationalProjectId?: number;
   designProjectId?: number;
   category?: string;
   status?: string;
@@ -75,7 +80,10 @@ export interface AsBuiltDocumentListParams {
 }
 
 export interface CreateAsBuiltDocumentRequest {
-  designProjectId: number;
+  /** The Project; when null, the source dossier's Project. */
+  operationalProjectId?: number | null;
+  /** Optional source design dossier of the same Project. */
+  designProjectId?: number | null;
   title: string;
   category: AsBuiltCategory;
   description?: string | null;

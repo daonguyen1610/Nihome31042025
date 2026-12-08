@@ -20,7 +20,8 @@ public class HandoverRecordsController(
     IPermissionService permissions,
     IBusinessDocumentStorageService documentStorage,
     IAuditLogger audit,
-    INotificationService notifications) : ControllerBase
+    INotificationService notifications,
+    IProjectAccessService projectAccess) : ControllerBase
 {
     [HttpGet]
     [RequirePermission("construction.handover", "view")]
@@ -78,6 +79,15 @@ public class HandoverRecordsController(
             : PhysicalFile(content.FullPath, content.ContentType, content.OriginalFileName, enableRangeProcessing: true);
     }
 
+    [HttpGet("assignable-users")]
+    [RequirePermission("construction.handover", "manage")]
+    public async Task<ActionResult<IReadOnlySet<int>>> AssignableUsers(
+        [FromQuery] int? operationalProjectId, [FromQuery] int? designProjectId, CancellationToken ct) =>
+        GetUserId() is { } userId
+            ? await this.ConstructionAssigneesAsync(projectAccess, userId, operationalProjectId, designProjectId, ct,
+                ConstructionProjectKey.HandoverViewAll)
+            : Unauthorized();
+
     [HttpPost]
     [RequirePermission("construction.handover", "manage")]
     public async Task<ActionResult<HandoverRecordResponse>> Create(
@@ -85,6 +95,10 @@ public class HandoverRecordsController(
     {
         var userId = GetUserId();
         if (userId is null) return Unauthorized();
+        // Creating is a write, so the Project check uses the same manage-all reach as the service.
+        if (await this.RefuseConstructionCreateAsync(projectAccess, userId.Value, request.OperationalProjectId,
+                request.DesignProjectId, ct, ConstructionProjectKey.HandoverManageAll) is { } refusal)
+            return refusal;
         try
         {
             var response = await service.CreateAsync(request, userId.Value, await CanManageAllAsync(userId.Value, ct), ct);
@@ -98,7 +112,7 @@ public class HandoverRecordsController(
         }
         catch (HandoverRecordOperationException exception)
         {
-            return BadRequest(new { message = exception.Message });
+            return BadRequest(new { message = exception.Message, code = exception.Code });
         }
         catch (HandoverRecordConflictException exception)
         {
@@ -117,14 +131,19 @@ public class HandoverRecordsController(
         {
             var canManageAll = await CanManageAllAsync(userId.Value, ct);
             var previous = await service.GetAsync(id, userId.Value, canManageAll, ct);
-            var response = await service.UpdateAsync(id, request, userId.Value, canManageAll, ct);
+            var response = await service.UpdateAsync(id, request, userId.Value, canManageAll,
+                await CanSeeAllAsync(userId.Value, ct), ct);
             if (response is null) return NotFound();
             LogChange("handover-record.update", id, "Handover record updated.", previous, response);
             return Ok(response);
         }
+        catch (ConstructionProjectKeyException exception)
+        {
+            return BadRequest(new { code = exception.Code, field = exception.Field, message = exception.Message });
+        }
         catch (HandoverRecordOperationException exception)
         {
-            return BadRequest(new { message = exception.Message });
+            return BadRequest(new { message = exception.Message, code = exception.Code });
         }
         catch (HandoverRecordConflictException exception)
         {
@@ -155,7 +174,7 @@ public class HandoverRecordsController(
         }
         catch (HandoverRecordOperationException exception)
         {
-            return BadRequest(new { message = exception.Message });
+            return BadRequest(new { message = exception.Message, code = exception.Code });
         }
         catch (HandoverRecordConflictException exception)
         {
@@ -182,7 +201,7 @@ public class HandoverRecordsController(
         }
         catch (HandoverRecordOperationException exception)
         {
-            return BadRequest(new { message = exception.Message });
+            return BadRequest(new { message = exception.Message, code = exception.Code });
         }
         catch (HandoverRecordConflictException exception)
         {
@@ -206,7 +225,7 @@ public class HandoverRecordsController(
         }
         catch (HandoverRecordOperationException exception)
         {
-            return BadRequest(new { message = exception.Message });
+            return BadRequest(new { message = exception.Message, code = exception.Code });
         }
         catch (HandoverRecordConflictException exception)
         {
@@ -221,10 +240,10 @@ public class HandoverRecordsController(
     }
 
     private Task<bool> CanSeeAllAsync(int userId, CancellationToken ct) =>
-        permissions.HasAsync(userId, "construction.handover.view.all", ct);
+        permissions.HasAsync(userId, ConstructionProjectKey.HandoverViewAll, ct);
 
     private Task<bool> CanManageAllAsync(int userId, CancellationToken ct) =>
-        permissions.HasAsync(userId, "construction.handover.manage.all", ct);
+        permissions.HasAsync(userId, ConstructionProjectKey.HandoverManageAll, ct);
 
     private void LogChange(string action, int id, string message, object? oldValue, object? newValue) =>
         audit.Log(new AuditEvent
@@ -271,11 +290,11 @@ public class HandoverRecordsController(
             return $"\"{safe.Replace("\"", "\"\"")}\"";
         }
         var builder = new StringBuilder();
-        builder.AppendLine("Code,Project,Title,Planned date,Actual date,Responsible,Status,Ready,Open punch items");
+        builder.AppendLine("Code,Project,Design dossier,Title,Planned date,Actual date,Responsible,Status,Ready,Open punch items");
         foreach (var row in rows)
         {
             builder.AppendLine(string.Join(',',
-                Escape(row.HandoverCode), Escape(row.DesignProjectName), Escape(row.Title),
+                Escape(row.HandoverCode), Escape(row.OperationalProjectName), Escape(row.DesignProjectName), Escape(row.Title),
                 Escape(row.PlannedHandoverDate.ToString("yyyy-MM-dd")),
                 Escape(row.ActualHandoverDate?.ToString("yyyy-MM-dd")),
                 Escape(row.ResponsibleUserName), Escape(row.Status), Escape(row.Readiness.IsReady.ToString()),

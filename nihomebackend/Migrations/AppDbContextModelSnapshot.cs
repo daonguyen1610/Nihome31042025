@@ -135,7 +135,7 @@ namespace nihomebackend.Migrations
                         .HasMaxLength(4000)
                         .HasColumnType("nvarchar(4000)");
 
-                    b.Property<int>("DesignProjectId")
+                    b.Property<int?>("DesignProjectId")
                         .HasColumnType("int");
 
                     b.Property<string>("Documents")
@@ -208,7 +208,7 @@ namespace nihomebackend.Migrations
 
                     b.HasIndex("SubmittedByUserId");
 
-                    b.HasIndex("DesignProjectId", "AcceptanceCode")
+                    b.HasIndex("OperationalProjectId", "AcceptanceCode")
                         .IsUnique();
 
                     b.ToTable("acceptance_records", (string)null);
@@ -859,7 +859,7 @@ namespace nihomebackend.Migrations
                         .HasMaxLength(4000)
                         .HasColumnType("nvarchar(4000)");
 
-                    b.Property<int>("DesignProjectId")
+                    b.Property<int?>("DesignProjectId")
                         .HasColumnType("int");
 
                     b.Property<string>("DocumentCode")
@@ -914,7 +914,7 @@ namespace nihomebackend.Migrations
 
                     b.HasIndex("SubmittedByUserId");
 
-                    b.HasIndex("DesignProjectId", "DocumentCode")
+                    b.HasIndex("OperationalProjectId", "DocumentCode")
                         .IsUnique();
 
                     b.ToTable("as_built_documents", (string)null);
@@ -5074,7 +5074,7 @@ namespace nihomebackend.Migrations
                         .HasMaxLength(4000)
                         .HasColumnType("nvarchar(4000)");
 
-                    b.Property<int>("DesignProjectId")
+                    b.Property<int?>("DesignProjectId")
                         .HasColumnType("int");
 
                     b.Property<string>("Documents")
@@ -5148,15 +5148,15 @@ namespace nihomebackend.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("DesignProjectId")
-                        .IsUnique();
+                    b.HasIndex("DesignProjectId");
 
                     b.HasIndex("HandedOverByUserId");
 
                     b.HasIndex("HandoverCode")
                         .IsUnique();
 
-                    b.HasIndex("OperationalProjectId");
+                    b.HasIndex("OperationalProjectId")
+                        .IsUnique();
 
                     b.HasIndex("ResponsibleUserId");
 
@@ -14683,8 +14683,7 @@ namespace nihomebackend.Migrations
                     b.HasOne("NihomeBackend.Models.DesignProject", "DesignProject")
                         .WithMany()
                         .HasForeignKey("DesignProjectId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("NihomeBackend.Models.OperationalProject", "OperationalProject")
                         .WithMany()
@@ -14907,8 +14906,7 @@ namespace nihomebackend.Migrations
                     b.HasOne("NihomeBackend.Models.DesignProject", "DesignProject")
                         .WithMany()
                         .HasForeignKey("DesignProjectId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("NihomeBackend.Models.OperationalProject", "OperationalProject")
                         .WithMany()
@@ -16230,8 +16228,7 @@ namespace nihomebackend.Migrations
                     b.HasOne("NihomeBackend.Models.DesignProject", "DesignProject")
                         .WithMany()
                         .HasForeignKey("DesignProjectId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("NihomeBackend.Models.ApplicationUser", "HandedOverBy")
                         .WithMany()

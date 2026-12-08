@@ -6,7 +6,7 @@ import { adminApi } from "@/services/adminApi";
  * Null while unknown; the server checks the choice again.
  */
 export function useConstructionAssignees(
-  module: "construction-tasks" | "punch-items",
+  module: "construction-tasks" | "punch-items" | "handover-records",
   operationalProjectId: number | null | undefined,
   designProjectId: number | null | undefined,
   enabled: boolean,

@@ -57,6 +57,9 @@ public sealed class AggregateDeletionServiceTests : IDisposable
         Assert.True(await db.ConstructionTaskDependencies.AnyAsync(item => item.TaskId == second && item.PredecessorTaskId == first));
         Assert.Null((await db.SiteDiaries.SingleAsync()).DesignProjectId);
         Assert.Null((await db.PunchItems.SingleAsync()).DesignProjectId);
+        Assert.Null((await db.AcceptanceRecords.SingleAsync(item => item.OperationalProjectId == project.Id)).DesignProjectId);
+        Assert.Null((await db.AsBuiltDocuments.SingleAsync(item => item.OperationalProjectId == project.Id)).DesignProjectId);
+        Assert.Null((await db.HandoverRecords.SingleAsync(item => item.OperationalProjectId == project.Id)).DesignProjectId);
     }
 
     [Fact]
@@ -67,7 +70,8 @@ public sealed class AggregateDeletionServiceTests : IDisposable
 
         var impact = await DeletionImpactPlanner.ForDesignProjectAsync(db, dossier.Id, CancellationToken.None);
 
-        foreach (var (key, count) in new[] { ("design.constructionTasks", 2), ("design.siteDiaries", 1), ("design.punchItems", 1) })
+        foreach (var (key, count) in new[] { ("design.constructionTasks", 2), ("design.siteDiaries", 1), ("design.punchItems", 1),
+                     ("design.acceptanceRecords", 1), ("design.asBuiltDocuments", 1), ("design.handoverRecords", 1) })
             Assert.Contains(impact!.Items, item => item.Key == key && item.Action == DeletionImpactActions.Unlink && item.Count == count);
     }
 
@@ -94,6 +98,9 @@ public sealed class AggregateDeletionServiceTests : IDisposable
         Assert.False(await db.ConstructionTaskDependencies.AnyAsync());
         Assert.False(await db.SiteDiaries.AnyAsync());
         Assert.False(await db.PunchItems.AnyAsync());
+        Assert.False(await db.AcceptanceRecords.AnyAsync());
+        Assert.False(await db.AsBuiltDocuments.AnyAsync());
+        Assert.False(await db.HandoverRecords.AnyAsync());
     }
 
     private async Task<(OperationalProject Project, DesignProject Dossier)> SeedProjectWithDossierAsync()
@@ -135,6 +142,10 @@ public sealed class AggregateDeletionServiceTests : IDisposable
             WorkPerformed = "Đào móng trục A",
         });
         db.PunchItems.Add(new PunchItem { OperationalProjectId = projectId, DesignProjectId = dossierId, PunchCode = "P-001", Title = "Thiếu lan can tạm" });
+        // Q-16 step 3: acceptance, as-built and handover follow the same rule.
+        db.AcceptanceRecords.Add(new AcceptanceRecord { OperationalProjectId = projectId, DesignProjectId = dossierId, AcceptanceCode = "A-001", Title = "Nghiệm thu móng", AcceptanceDate = new DateOnly(2026, 12, 3) });
+        db.AsBuiltDocuments.Add(new AsBuiltDocument { OperationalProjectId = projectId, DesignProjectId = dossierId, DocumentCode = "AB-001", Title = "Hoàn công móng", CategoryId = 1 });
+        db.HandoverRecords.Add(new HandoverRecord { OperationalProjectId = projectId, DesignProjectId = dossierId, HandoverCode = "HO-001", Title = "Bàn giao nhà xưởng", PlannedHandoverDate = new DateOnly(2026, 12, 20), ResponsibleUserId = 1, CreatedByUserId = 1 });
         await db.SaveChangesAsync();
         db.ConstructionTaskDependencies.Add(new ConstructionTaskDependency { TaskId = second.Id, PredecessorTaskId = first.Id });
         await db.SaveChangesAsync();

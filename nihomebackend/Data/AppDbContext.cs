@@ -3834,7 +3834,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
                 .OnDelete(DeleteBehavior.Restrict);
             b.HasIndex(x => x.OperationalProjectId);
             b.HasIndex(a => a.DesignProjectId);
-            b.HasIndex(a => new { a.DesignProjectId, a.AcceptanceCode }).IsUnique();
+            b.HasIndex(a => new { a.OperationalProjectId, a.AcceptanceCode }).IsUnique();
             b.HasIndex(a => a.Status);
         });
 
@@ -3867,7 +3867,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             b.HasOne(d => d.DesignProject)
                 .WithMany()
                 .HasForeignKey(d => d.DesignProjectId)
-                .OnDelete(DeleteBehavior.Cascade);
+                .OnDelete(DeleteBehavior.Restrict);
             b.HasOne(d => d.Category)
                 .WithMany(c => c.Documents)
                 .HasForeignKey(d => d.CategoryId)
@@ -3885,7 +3885,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
                 .OnDelete(DeleteBehavior.Restrict);
             b.HasIndex(x => x.OperationalProjectId);
             b.HasIndex(d => d.DesignProjectId);
-            b.HasIndex(d => new { d.DesignProjectId, d.DocumentCode }).IsUnique();
+            b.HasIndex(d => new { d.OperationalProjectId, d.DocumentCode }).IsUnique();
             b.HasIndex(d => d.CategoryId);
             b.HasIndex(d => d.Status);
         });
@@ -3915,8 +3915,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
 
             b.HasOne(x => x.OperationalProject).WithMany().HasForeignKey(x => x.OperationalProjectId)
                 .OnDelete(DeleteBehavior.Restrict);
-            b.HasIndex(x => x.OperationalProjectId);
-            b.HasIndex(h => h.DesignProjectId).IsUnique();
+            b.HasIndex(x => x.OperationalProjectId).IsUnique();
+            b.HasIndex(h => h.DesignProjectId);
             b.HasIndex(h => h.HandoverCode).IsUnique();
             b.HasIndex(h => h.Status);
             b.HasIndex(h => h.ResponsibleUserId);

@@ -99,6 +99,7 @@
   { "key": "handover.form.description", "category": "construction", "vi": "Nhập thông tin, checklist, tài liệu và các bên ký.", "en": "Enter details, checklist, documents and signatories.", "zh": "输入详情、检查清单、文件和签署方。", "ja": "詳細、チェックリスト、資料、署名者を入力します。" },
   { "key": "handover.form.selectProject", "category": "construction", "vi": "Chọn dự án", "en": "Select a project", "zh": "选择项目", "ja": "プロジェクトを選択" },
   { "key": "handover.form.selectResponsible", "category": "construction", "vi": "Chọn người phụ trách", "en": "Select responsible user", "zh": "选择负责人", "ja": "担当者を選択" },
+  { "key": "handover.form.responsibleLocked", "category": "construction", "vi": "Chỉ PM của Dự án hoặc người xem được mọi hồ sơ bàn giao đổi được người phụ trách.", "en": "Only the Project PM or someone who can see every handover can change the responsible person.", "zh": "只有项目经理或可查看所有移交记录的人员才能更改负责人。", "ja": "担当者を変更できるのは、プロジェクトのPMまたはすべての引き渡し記録を閲覧できる人のみです。" },
   { "key": "handover.form.addChecklist", "category": "construction", "vi": "Thêm mục", "en": "Add item", "zh": "添加项目", "ja": "項目を追加" },
   { "key": "handover.form.checklistCompleted", "category": "construction", "vi": "Mục đã hoàn tất", "en": "Item completed", "zh": "项目已完成", "ja": "項目完了" },
   { "key": "handover.form.checklistName", "category": "construction", "vi": "Tên mục checklist", "en": "Checklist item name", "zh": "检查项目名称", "ja": "チェック項目名" },
@@ -126,5 +127,6 @@
   { "key": "handover.confirm.transitionBody", "category": "construction", "vi": "Chuyển '{title}' sang trạng thái '{status}'?", "en": "Move '{title}' to '{status}'?", "zh": "将“{title}”更改为“{status}”？", "ja": "「{title}」を「{status}」に変更しますか？" },
   { "key": "handover.confirm.notePlaceholder", "category": "construction", "vi": "Ghi chú cho thay đổi này (tuỳ chọn)...", "en": "Note for this change (optional)...", "zh": "本次更改的备注（可选）...", "ja": "この変更のメモ（任意）..." },
   { "key": "handover.confirm.deleteTitle", "category": "construction", "vi": "Xoá hồ sơ bàn giao?", "en": "Delete handover record?", "zh": "删除交付记录？", "ja": "引渡記録を削除しますか？" },
-  { "key": "handover.confirm.deleteBody", "category": "construction", "vi": "Xoá '{title}'? Thao tác này không thể hoàn tác.", "en": "Delete '{title}'? This action cannot be undone.", "zh": "删除“{title}”？此操作无法撤销。", "ja": "「{title}」を削除しますか？この操作は取り消せません。" }
+  { "key": "handover.confirm.deleteBody", "category": "construction", "vi": "Xoá '{title}'? Thao tác này không thể hoàn tác.", "en": "Delete '{title}'? This action cannot be undone.", "zh": "删除“{title}”？此操作无法撤销。", "ja": "「{title}」を削除しますか？この操作は取り消せません。" },
+  {"key": "handover.error.responsibleChangeForbidden", "category": "construction", "vi": "Chỉ PM của Dự án hoặc người có quyền xem tất cả hồ sơ bàn giao mới được đổi người phụ trách. Nhờ PM Dự án đổi giúp.", "en": "Only the Project PM or someone who can see every handover may change the person in charge. Ask the Project PM to change it.", "zh": "只有项目经理或可查看全部移交记录的人员才能更换负责人。请联系项目经理更换。", "ja": "担当者を変更できるのは、プロジェクトのPMまたはすべての引渡し記録を閲覧できる人だけです。プロジェクトのPMに変更を依頼してください。"}
 ]

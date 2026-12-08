@@ -24,11 +24,12 @@ public class AsBuiltDocumentService(
     //  Read paths
     // --------------------------------------------------------------------
 
-    public async Task<AsBuiltDocumentListResponse> ListAsync(AsBuiltDocumentListParams p, CancellationToken ct = default)
+    public async Task<AsBuiltDocumentListResponse> ListAsync(AsBuiltDocumentListParams p, CancellationToken ct = default,
+        int? scopeUserId = null)
     {
         var page = p.Page < 1 ? 1 : p.Page;
         var pageSize = Math.Clamp(p.PageSize <= 0 ? 20 : p.PageSize, 1, MaxPageSize);
-        var q = BuildFilteredQuery(p);
+        var q = BuildFilteredQuery(p, scopeUserId);
 
         var total = await q.CountAsync(ct);
 
@@ -39,7 +40,8 @@ public class AsBuiltDocumentService(
 
         // Roll-ups on the project-scoped set (ignoring paging/other filters
         // so the header pills always reflect the whole project).
-        var scope = db.AsBuiltDocuments.AsNoTracking();
+        var scope = ApplyScope(db.AsBuiltDocuments.AsNoTracking(), scopeUserId);
+        if (p.OperationalProjectId.HasValue) scope = scope.Where(a => a.OperationalProjectId == p.OperationalProjectId.Value);
         if (p.DesignProjectId.HasValue) scope = scope.Where(a => a.DesignProjectId == p.DesignProjectId.Value);
 
         var statusCounts = await scope
@@ -55,7 +57,7 @@ public class AsBuiltDocumentService(
         // Completeness only makes sense when we're looking at one project.
         var completedRequired = 0;
         var requiredCategoryIds = await categoryService.GetRequiredCategoryIdsAsync();
-        if (p.DesignProjectId.HasValue)
+        if (p.OperationalProjectId.HasValue || p.DesignProjectId.HasValue)
         {
             var approvedCatIds = await scope
                 .Where(a => a.Status == AsBuiltStatus.Approved || a.Status == AsBuiltStatus.Archived)
@@ -80,9 +82,10 @@ public class AsBuiltDocumentService(
 
     public async Task<List<AsBuiltDocumentResponse>> ExportAsync(
         AsBuiltDocumentListParams p,
-        CancellationToken ct = default)
+        CancellationToken ct = default,
+        int? scopeUserId = null)
     {
-        var rows = await ApplySort(BuildFilteredQuery(p), p).ToListAsync(ct);
+        var rows = await ApplySort(BuildFilteredQuery(p, scopeUserId), p).ToListAsync(ct);
         return rows.Select(Map).ToList();
     }
 
@@ -90,6 +93,7 @@ public class AsBuiltDocumentService(
     {
         var entity = await db.AsBuiltDocuments
             .AsNoTracking()
+            .Include(a => a.OperationalProject)
             .Include(a => a.DesignProject)
             .Include(a => a.Category)
             .Include(a => a.SubmittedBy)
@@ -112,19 +116,16 @@ public class AsBuiltDocumentService(
 
         var categoryId = await ResolveCategoryIdAsync(request.Category);
 
-        var project = await db.DesignProjects.FirstOrDefaultAsync(dp => dp.Id == request.DesignProjectId, ct);
-        if (project is null)
-        {
-            throw new AsBuiltDocumentOperationException($"Dự án #{request.DesignProjectId} không tồn tại.");
-        }
-        await EnsureUniqueTitleAsync(request.DesignProjectId, title, null, ct);
+        var dossier = await ConstructionProjectKey.FindDossierAsync(db, request.DesignProjectId, ct);
+        var operationalProjectId = await ConstructionProjectKey.ResolveAsync(db, request.OperationalProjectId, dossier, ct);
+        await EnsureUniqueTitleAsync(operationalProjectId, title, null, ct);
 
-        var code = await AllocateCodeAsync(request.DesignProjectId, ct);
+        var code = await AllocateCodeAsync(operationalProjectId, ct);
 
         var entity = new AsBuiltDocument
         {
             DesignProjectId = request.DesignProjectId,
-            OperationalProjectId = ConstructionProjectKey.Require(project),
+            OperationalProjectId = operationalProjectId,
             DocumentCode = code,
             Title = title,
             Description = TrimOrNull(request.Description),
@@ -142,9 +143,15 @@ public class AsBuiltDocumentService(
         {
             db.AsBuiltDocuments.Add(entity);
             await db.SaveChangesAsync(ct);
-            await StageFileDiffAsync(project, entity.Id, null, entity.FileUrl, callerUserId, ct);
+            await StageFileDiffAsync(entity, null, entity.FileUrl, callerUserId, ct);
             await db.SaveChangesAsync(ct);
             if (transaction is not null) await transaction.CommitAsync(ct);
+        }
+        catch (DbUpdateException exception) when (SequentialCodes.IsUniqueViolation(exception))
+        {
+            if (transaction is not null) await transaction.RollbackAsync(CancellationToken.None);
+            else await RollbackCreateAsync(entity, CancellationToken.None);
+            throw new ConstructionCodeConflictException();
         }
         catch
         {
@@ -153,13 +160,13 @@ public class AsBuiltDocumentService(
             throw;
         }
         logger.LogInformation("AsBuiltDocument {Id} ({Code}) created on project {ProjectId}",
-            entity.Id, entity.DocumentCode, entity.DesignProjectId);
+            entity.Id, entity.DocumentCode, entity.OperationalProjectId);
         return (await GetAsync(entity.Id, ct))!;
     }
 
     public async Task<AsBuiltDocumentResponse?> UpdateAsync(int id, UpdateAsBuiltDocumentRequest request, int callerUserId, CancellationToken ct = default)
     {
-        var entity = await db.AsBuiltDocuments.Include(a => a.DesignProject).FirstOrDefaultAsync(a => a.Id == id, ct);
+        var entity = await db.AsBuiltDocuments.FirstOrDefaultAsync(a => a.Id == id, ct);
         if (entity is null) return null;
 
         if (entity.Status is AsBuiltStatus.Approved or AsBuiltStatus.Archived or AsBuiltStatus.Cancelled)
@@ -176,7 +183,9 @@ public class AsBuiltDocumentService(
 
         var categoryId = await ResolveCategoryIdAsync(request.Category, entity.CategoryId);
 
-        await EnsureUniqueTitleAsync(entity.DesignProjectId, title, entity.Id, ct);
+        // Only a changed title is checked, so two documents with one title from dossiers merged by Q-16 stay editable.
+        if (!string.Equals(entity.Title, title, StringComparison.OrdinalIgnoreCase))
+            await EnsureUniqueTitleAsync(entity.OperationalProjectId, title, entity.Id, ct);
 
         var previousFileUrl = entity.FileUrl;
         entity.Title = title;
@@ -186,8 +195,7 @@ public class AsBuiltDocumentService(
         entity.Note = TrimOrNull(request.Note);
         entity.UpdatedByUserId = callerUserId;
         entity.UpdatedAt = DateTime.UtcNow;
-        await StageFileDiffAsync(entity.DesignProject, entity.Id, previousFileUrl, entity.FileUrl,
-            callerUserId, ct);
+        await StageFileDiffAsync(entity, previousFileUrl, entity.FileUrl, callerUserId, ct);
         await db.SaveChangesAsync(ct);
         if (!string.Equals(previousFileUrl, entity.FileUrl, StringComparison.Ordinal))
             documentStorage?.Delete(previousFileUrl, BusinessDocumentArea.AsBuilt);
@@ -230,12 +238,11 @@ public class AsBuiltDocumentService(
 
     public async Task<bool> DeleteAsync(int id, CancellationToken ct = default)
     {
-        var entity = await db.AsBuiltDocuments.Include(a => a.DesignProject)
-            .FirstOrDefaultAsync(a => a.Id == id, ct);
+        var entity = await db.AsBuiltDocuments.FirstOrDefaultAsync(a => a.Id == id, ct);
         if (entity is null) return false;
+        EnsureDeletable(entity);
         var fileUrl = entity.FileUrl;
-        await StageFileDiffAsync(entity.DesignProject, entity.Id, fileUrl, null,
-            entity.UpdatedByUserId, ct);
+        await StageFileDiffAsync(entity, fileUrl, null, entity.UpdatedByUserId, ct);
         db.AsBuiltDocuments.Remove(entity);
         await db.SaveChangesAsync(ct);
         documentStorage?.Delete(fileUrl, BusinessDocumentArea.AsBuilt);
@@ -255,14 +262,13 @@ public class AsBuiltDocumentService(
                 $"Chỉ xoá tối đa {MaxBulkDelete} tài liệu mỗi lần.");
         }
 
-        var rows = await db.AsBuiltDocuments.Include(a => a.DesignProject)
-            .Where(a => ids.Contains(a.Id)).ToListAsync(ct);
+        var rows = await db.AsBuiltDocuments.Where(a => ids.Contains(a.Id)).ToListAsync(ct);
+        foreach (var row in rows) EnsureDeletable(row);
         var response = new AsBuiltDocumentBulkDeleteResponse();
         foreach (var row in rows)
         {
             response.DeletedIds.Add(row.Id);
-            await StageFileDiffAsync(row.DesignProject, row.Id, row.FileUrl, null,
-                row.UpdatedByUserId, ct);
+            await StageFileDiffAsync(row, row.FileUrl, null, row.UpdatedByUserId, ct);
             db.AsBuiltDocuments.Remove(row);
         }
         response.SkippedIds.AddRange(ids.Except(rows.Select(r => r.Id)));
@@ -276,21 +282,34 @@ public class AsBuiltDocumentService(
     //  Helpers
     // --------------------------------------------------------------------
 
-    private async Task StageFileDiffAsync(DesignProject project, int recordId,
+    private async Task StageFileDiffAsync(AsBuiltDocument entity,
         string? previous, string? current, int? userId, CancellationToken ct)
     {
-        if (project.OperationalProjectId is not int projectId || projectDocuments is null) return;
+        if (projectDocuments is null) return;
         var oldPath = ManagedPath(previous);
         var newPath = ManagedPath(current);
         if (oldPath is not null && !string.Equals(oldPath, newPath, StringComparison.Ordinal))
-            await projectDocuments.StageExistingManagedFileDeleteAsync(projectId,
+            await projectDocuments.StageExistingManagedFileDeleteAsync(entity.OperationalProjectId,
                 ProjectDocumentSourceModule.Acceptance, nameof(AsBuiltDocument), "file",
-                recordId, oldPath, userId, ct);
+                entity.Id, oldPath, userId, ct);
         if (newPath is not null && !string.Equals(oldPath, newPath, StringComparison.Ordinal))
-            await projectDocuments.StageExistingManagedFileAsync(projectId,
+        {
+            var (customerId, contractId) = await ConstructionProjectKey.DocumentOwnersAsync(db,
+                entity.OperationalProjectId, entity.DesignProjectId, ct);
+            await projectDocuments.StageExistingManagedFileAsync(entity.OperationalProjectId,
                 ProjectDocumentCategory.Handover, ProjectDocumentSourceModule.Acceptance,
-                nameof(AsBuiltDocument), "file", recordId, newPath, Path.GetFileName(newPath),
-                project.CustomerId, project.ContractId, userId, ct);
+                nameof(AsBuiltDocument), "file", entity.Id, newPath, Path.GetFileName(newPath),
+                customerId, contractId, userId, ct);
+        }
+    }
+
+    // Owner decision 2026-12-08: a submitted, approved or archived document is handover evidence; cancel it instead.
+    private static void EnsureDeletable(AsBuiltDocument entity)
+    {
+        if (entity.Status is not (AsBuiltStatus.Draft or AsBuiltStatus.Cancelled))
+            throw new AsBuiltDocumentOperationException(
+                $"Tài liệu {entity.DocumentCode} đã gửi hoặc đã duyệt nên không xoá được. Hãy huỷ tài liệu trước, rồi xoá.",
+                ConstructionProjectKey.RecordLockedCode);
     }
 
     private static string? ManagedPath(string? path)
@@ -311,16 +330,25 @@ public class AsBuiltDocumentService(
         await db.SaveChangesAsync(ct);
     }
 
-    private IQueryable<AsBuiltDocument> BuildFilteredQuery(AsBuiltDocumentListParams p)
+    private IQueryable<AsBuiltDocument> ApplyScope(IQueryable<AsBuiltDocument> query, int? scopeUserId)
     {
-        var query = db.AsBuiltDocuments
+        if (scopeUserId is not { } userId) return query;
+        var teamProjectIds = ProjectAccessService.TeamProjects(db, userId).Select(project => project.Id);
+        return query.Where(a => teamProjectIds.Contains(a.OperationalProjectId));
+    }
+
+    private IQueryable<AsBuiltDocument> BuildFilteredQuery(AsBuiltDocumentListParams p, int? scopeUserId)
+    {
+        var query = ApplyScope(db.AsBuiltDocuments, scopeUserId)
             .AsNoTracking()
+            .Include(a => a.OperationalProject)
             .Include(a => a.DesignProject)
             .Include(a => a.Category)
             .Include(a => a.SubmittedBy)
             .Include(a => a.ApprovedBy)
             .AsQueryable();
 
+        if (p.OperationalProjectId.HasValue) query = query.Where(a => a.OperationalProjectId == p.OperationalProjectId.Value);
         if (p.DesignProjectId.HasValue)
         {
             query = query.Where(a => a.DesignProjectId == p.DesignProjectId.Value);
@@ -373,8 +401,8 @@ public class AsBuiltDocumentService(
             ("code", false) => query.OrderBy(a => a.DocumentCode).ThenBy(a => a.Id),
             ("title", true) => query.OrderByDescending(a => a.Title).ThenByDescending(a => a.Id),
             ("title", false) => query.OrderBy(a => a.Title).ThenBy(a => a.Id),
-            ("project", true) => query.OrderByDescending(a => a.DesignProject.Name).ThenByDescending(a => a.Id),
-            ("project", false) => query.OrderBy(a => a.DesignProject.Name).ThenBy(a => a.Id),
+            ("project", true) => query.OrderByDescending(a => a.OperationalProject.Name).ThenByDescending(a => a.Id),
+            ("project", false) => query.OrderBy(a => a.OperationalProject.Name).ThenBy(a => a.Id),
             ("status", true) => query.OrderByDescending(a => a.Status).ThenByDescending(a => a.Id),
             ("status", false) => query.OrderBy(a => a.Status).ThenBy(a => a.Id),
             ("updatedat", true) => query.OrderByDescending(a => a.UpdatedAt).ThenByDescending(a => a.Id),
@@ -392,7 +420,7 @@ public class AsBuiltDocumentService(
     {
         var normalizedTitle = title.ToLower();
         var duplicateExists = await db.AsBuiltDocuments.AnyAsync(
-            document => document.DesignProjectId == projectId
+            document => document.OperationalProjectId == projectId
                 && document.Title.ToLower() == normalizedTitle
                 && (!excludedId.HasValue || document.Id != excludedId.Value),
             ct);
@@ -406,7 +434,7 @@ public class AsBuiltDocumentService(
     private async Task<string> AllocateCodeAsync(int projectId, CancellationToken ct)
     {
         var codes = await db.AsBuiltDocuments
-            .Where(a => a.DesignProjectId == projectId)
+            .Where(a => a.OperationalProjectId == projectId)
             .Select(a => a.DocumentCode)
             .ToListAsync(ct);
         var maxSeq = codes
@@ -485,6 +513,9 @@ public class AsBuiltDocumentService(
     private static AsBuiltDocumentResponse Map(AsBuiltDocument e) => new()
     {
         Id = e.Id,
+        OperationalProjectId = e.OperationalProjectId,
+        OperationalProjectCode = e.OperationalProject?.Code,
+        OperationalProjectName = e.OperationalProject?.Name,
         DesignProjectId = e.DesignProjectId,
         DesignProjectName = e.DesignProject?.Name ?? string.Empty,
         DocumentCode = e.DocumentCode,

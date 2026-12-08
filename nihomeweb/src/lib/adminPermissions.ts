@@ -149,6 +149,7 @@ export const ADMIN_PERMS = {
   constructionAsBuiltCategories: "construction.asbuilt-categories.view",
   constructionAsBuiltCategoriesManage: "construction.asbuilt-categories.manage",
   constructionHandover: "construction.handover.view",
+  constructionHandoverViewAll: "construction.handover.view.all",
   constructionHandoverManage: "construction.handover.manage",
   constructionHandoverComplete: "construction.handover.complete",
   constructionCmPreparation: "construction.cm-preparation.view",

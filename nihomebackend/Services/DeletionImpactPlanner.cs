@@ -246,6 +246,15 @@ internal static class DeletionImpactPlanner
         await AddAsync(items, "design.punchItems", DeletionImpactActions.Unlink,
             db.PunchItems.Where(item => item.DesignProjectId == projectId), item => item.Id,
             item => item.Title, ct);
+        await AddAsync(items, "design.acceptanceRecords", DeletionImpactActions.Unlink,
+            db.AcceptanceRecords.Where(item => item.DesignProjectId == projectId), item => item.Id,
+            item => item.Title, ct);
+        await AddAsync(items, "design.asBuiltDocuments", DeletionImpactActions.Unlink,
+            db.AsBuiltDocuments.Where(item => item.DesignProjectId == projectId), item => item.Id,
+            item => item.Title, ct);
+        await AddAsync(items, "design.handoverRecords", DeletionImpactActions.Unlink,
+            db.HandoverRecords.Where(item => item.DesignProjectId == projectId), item => item.Id,
+            item => item.Title, ct);
         var scopedMembers = db.OperationalProjectMembers.Where(member => member.DesignProjectId == projectId);
         var scopedMemberIds = scopedMembers.Select(member => member.Id);
         await AddAsync(items, "operations.teamMembers", DeletionImpactActions.Delete,
@@ -305,15 +314,6 @@ internal static class DeletionImpactPlanner
         await AddAsync(items, "design.scheduleHistory", DeletionImpactActions.Delete,
             db.DesignScheduleHistory.Where(item => projectIds.Contains(item.DesignProjectId)), item => item.Id,
             item => item.EntityType, ct);
-        await AddAsync(items, "design.acceptanceRecords", DeletionImpactActions.Delete,
-            db.AcceptanceRecords.Where(item => projectIds.Contains(item.DesignProjectId)), item => item.Id,
-            item => item.Title, ct);
-        await AddAsync(items, "design.asBuiltDocuments", DeletionImpactActions.Delete,
-            db.AsBuiltDocuments.Where(item => projectIds.Contains(item.DesignProjectId)), item => item.Id,
-            item => item.Title, ct);
-        await AddAsync(items, "design.handoverRecords", DeletionImpactActions.Delete,
-            db.HandoverRecords.Where(item => projectIds.Contains(item.DesignProjectId)), item => item.Id,
-            item => item.Title, ct);
 
         var basicDocumentIds = db.BasicDesignDocs
             .Where(item => projectIds.Contains(item.DesignProjectId))
@@ -328,9 +328,6 @@ internal static class DeletionImpactPlanner
             .Where(item => projectIds.Contains(item.DesignProjectId))
             .Select(item => item.Id);
         var scheduleTaskIds = db.DesignScheduleTasks
-            .Where(item => projectIds.Contains(item.DesignProjectId))
-            .Select(item => item.Id);
-        var handoverRecordIds = db.HandoverRecords
             .Where(item => projectIds.Contains(item.DesignProjectId))
             .Select(item => item.Id);
 
@@ -356,9 +353,6 @@ internal static class DeletionImpactPlanner
             db.DesignScheduleTaskDependencies.Where(item => scheduleTaskIds.Contains(item.TaskId) ||
                 scheduleTaskIds.Contains(item.PredecessorTaskId)),
             item => item.Id, item => item.Task.Name, ct);
-        await AddAsync(items, "design.handoverHistory", DeletionImpactActions.Delete,
-            db.HandoverStatusHistory.Where(item => handoverRecordIds.Contains(item.HandoverRecordId)),
-            item => item.Id, item => item.Note!, ct);
 
         await AddTranslationsAsync(items, db, EntityTypes.DesignProject,
             db.DesignProjects.Where(item => projectIds.Contains(item.Id)).Select(item => item.Id), ct);
@@ -371,25 +365,20 @@ internal static class DeletionImpactPlanner
                 item.TargetType == DrawingRevisionTargetType.ShopDrawing && shopDrawingIds.Contains(item.TargetId))
                 .Select(item => item.Id), ct);
         await AddTranslationsAsync(items, db, EntityTypes.IfcRelease, ifcReleaseIds, ct);
-        await AddTranslationsAsync(items, db, EntityTypes.AcceptanceRecord,
-            db.AcceptanceRecords.Where(item => projectIds.Contains(item.DesignProjectId)).Select(item => item.Id), ct);
-        await AddTranslationsAsync(items, db, EntityTypes.AsBuiltDocument,
-            db.AsBuiltDocuments.Where(item => projectIds.Contains(item.DesignProjectId)).Select(item => item.Id), ct);
-        await AddTranslationsAsync(items, db, EntityTypes.HandoverRecord, handoverRecordIds, ct);
     }
 
-    internal static async Task<IReadOnlyList<DesignManagedFileReference>> GetDesignManagedFileReferencesAsync(
+    internal static async Task<IReadOnlyList<ManagedFileReference>> GetDesignManagedFileReferencesAsync(
         AppDbContext db,
         IReadOnlyCollection<int> projectIds,
         CancellationToken ct)
     {
-        var references = new List<DesignManagedFileReference>();
+        var references = new List<ManagedFileReference>();
 
         var basicDocuments = await db.BasicDesignDocs.AsNoTracking()
             .Where(item => projectIds.Contains(item.DesignProjectId) && item.FilePath != null)
             .Select(item => new { item.Id, item.DesignProjectId, item.DocumentCode, item.Title, item.FilePath })
             .ToListAsync(ct);
-        references.AddRange(basicDocuments.Select(item => new DesignManagedFileReference(
+        references.AddRange(basicDocuments.Select(item => new ManagedFileReference(
             item.DesignProjectId, ProjectDocumentSourceModule.Design, nameof(BasicDesignDoc),
             "file", item.Id, item.FilePath!, $"{item.DocumentCode} · {item.Title}")));
 
@@ -397,41 +386,53 @@ internal static class DeletionImpactPlanner
             .Where(item => projectIds.Contains(item.DesignProjectId) && item.FilePath != null)
             .Select(item => new { item.Id, item.DesignProjectId, item.DrawingCode, item.Title, item.FilePath })
             .ToListAsync(ct);
-        references.AddRange(shopDrawings.Select(item => new DesignManagedFileReference(
+        references.AddRange(shopDrawings.Select(item => new ManagedFileReference(
             item.DesignProjectId, ProjectDocumentSourceModule.Design, nameof(ShopDrawing),
             "file", item.Id, item.FilePath!, $"{item.DrawingCode} · {item.Title}")));
 
+        return references;
+    }
+
+    /// <summary>
+    /// Files of a Project's acceptance, as-built and handover records (Q-16): they belong to the Project, so only
+    /// deleting the Project removes them; deleting a source dossier leaves them.
+    /// </summary>
+    internal static async Task<IReadOnlyList<ManagedFileReference>> GetCompletionFileReferencesAsync(
+        AppDbContext db,
+        int operationalProjectId,
+        CancellationToken ct)
+    {
+        var references = new List<ManagedFileReference>();
         var acceptances = await db.AcceptanceRecords.AsNoTracking()
-            .Where(item => projectIds.Contains(item.DesignProjectId) && item.Documents != null)
-            .Select(item => new { item.Id, item.DesignProjectId, item.Title, item.Documents })
+            .Where(item => item.OperationalProjectId == operationalProjectId && item.Documents != null)
+            .Select(item => new { item.Id, item.Title, item.Documents })
             .ToListAsync(ct);
         foreach (var acceptance in acceptances)
             foreach (var path in DeserializeManagedPaths(acceptance.Documents,
                          "/files/business-documents/acceptance/"))
-                references.Add(new DesignManagedFileReference(acceptance.DesignProjectId,
+                references.Add(new ManagedFileReference(operationalProjectId,
                     ProjectDocumentSourceModule.Acceptance, nameof(AcceptanceRecord), "documents",
                     acceptance.Id, path, acceptance.Title));
 
         var asBuiltDocuments = await db.AsBuiltDocuments.AsNoTracking()
-            .Where(item => projectIds.Contains(item.DesignProjectId) && item.FileUrl != null &&
+            .Where(item => item.OperationalProjectId == operationalProjectId && item.FileUrl != null &&
                 item.FileUrl.StartsWith("/files/business-documents/as-built/"))
-            .Select(item => new { item.Id, item.DesignProjectId, item.Title, item.FileUrl })
+            .Select(item => new { item.Id, item.Title, item.FileUrl })
             .ToListAsync(ct);
-        references.AddRange(asBuiltDocuments.Select(item => new DesignManagedFileReference(
-            item.DesignProjectId, ProjectDocumentSourceModule.Acceptance, nameof(AsBuiltDocument),
+        references.AddRange(asBuiltDocuments.Select(item => new ManagedFileReference(
+            operationalProjectId, ProjectDocumentSourceModule.Acceptance, nameof(AsBuiltDocument),
             "file", item.Id, item.FileUrl!, item.Title)));
 
         var handovers = await db.HandoverRecords.AsNoTracking()
-            .Where(item => projectIds.Contains(item.DesignProjectId) && item.Documents != null)
-            .Select(item => new { item.Id, item.DesignProjectId, item.Title, item.Documents })
+            .Where(item => item.OperationalProjectId == operationalProjectId && item.Documents != null)
+            .Select(item => new { item.Id, item.Title, item.Documents })
             .ToListAsync(ct);
         foreach (var handover in handovers)
             foreach (var path in DeserializeManagedPaths(handover.Documents,
                          "/files/business-documents/handover/"))
-                references.Add(new DesignManagedFileReference(handover.DesignProjectId,
+                references.Add(new ManagedFileReference(operationalProjectId,
                     ProjectDocumentSourceModule.Handover, nameof(HandoverRecord), "documents",
                     handover.Id, path, handover.Title));
-
         return references;
     }
 
@@ -494,6 +495,25 @@ internal static class DeletionImpactPlanner
             db.SiteDiaries.Where(item => item.OperationalProjectId == projectId).Select(item => item.Id), ct);
         await AddTranslationsAsync(items, db, EntityTypes.PunchItem,
             db.PunchItems.Where(item => item.OperationalProjectId == projectId).Select(item => item.Id), ct);
+        var handoverRecordIds = db.HandoverRecords.Where(item => item.OperationalProjectId == projectId)
+            .Select(item => item.Id);
+        await AddAsync(items, "design.acceptanceRecords", DeletionImpactActions.Delete,
+            db.AcceptanceRecords.Where(item => item.OperationalProjectId == projectId), item => item.Id,
+            item => item.Title, ct);
+        await AddAsync(items, "design.asBuiltDocuments", DeletionImpactActions.Delete,
+            db.AsBuiltDocuments.Where(item => item.OperationalProjectId == projectId), item => item.Id,
+            item => item.Title, ct);
+        await AddAsync(items, "design.handoverRecords", DeletionImpactActions.Delete,
+            db.HandoverRecords.Where(item => item.OperationalProjectId == projectId), item => item.Id,
+            item => item.Title, ct);
+        await AddAsync(items, "design.handoverHistory", DeletionImpactActions.Delete,
+            db.HandoverStatusHistory.Where(item => handoverRecordIds.Contains(item.HandoverRecordId)),
+            item => item.Id, item => item.Note!, ct);
+        await AddTranslationsAsync(items, db, EntityTypes.AcceptanceRecord,
+            db.AcceptanceRecords.Where(item => item.OperationalProjectId == projectId).Select(item => item.Id), ct);
+        await AddTranslationsAsync(items, db, EntityTypes.AsBuiltDocument,
+            db.AsBuiltDocuments.Where(item => item.OperationalProjectId == projectId).Select(item => item.Id), ct);
+        await AddTranslationsAsync(items, db, EntityTypes.HandoverRecord, handoverRecordIds, ct);
         await AddAsync(items, "operations.surveys", DeletionImpactActions.Delete,
             db.Surveys.Where(item => item.OperationalProjectId == projectId), item => item.Id,
             item => item.Code, ct);
@@ -760,8 +780,9 @@ internal static class DeletionImpactPlanner
 
     private sealed record PlanItem(string Key, string Action, List<string> Ids, List<string> Labels);
 
-    internal sealed record DesignManagedFileReference(
-        int DesignProjectId,
+    /// <param name="OwnerId">The design dossier of a design file, or the Project of an acceptance, as-built or handover file (Q-16).</param>
+    internal sealed record ManagedFileReference(
+        int OwnerId,
         ProjectDocumentSourceModule SourceModule,
         string SourceEntityType,
         string SourceSlot,
@@ -770,6 +791,6 @@ internal static class DeletionImpactPlanner
         string Label)
     {
         public string Identifier =>
-            $"{DesignProjectId}:{SourceModule}:{SourceEntityType}:{SourceSlot}:{SourceRecordId}:{LocalPath.Trim()}";
+            $"{OwnerId}:{SourceModule}:{SourceEntityType}:{SourceSlot}:{SourceRecordId}:{LocalPath.Trim()}";
     }
 }

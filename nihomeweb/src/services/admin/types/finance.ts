@@ -159,7 +159,11 @@ export type AcceptanceStatus = "Draft" | "Submitted" | "Approved" | "Rejected" |
 
 export interface AcceptanceRecordResponse {
   id: number;
-  designProjectId: number;
+  operationalProjectId: number;
+  operationalProjectCode?: string | null;
+  operationalProjectName?: string | null;
+  /** Source design dossier; null when the record was made for the Project directly (Q-16). */
+  designProjectId: number | null;
   designProjectName: string;
   acceptanceCode: string;
   title: string;
@@ -200,6 +204,7 @@ export interface AcceptanceRecordListResponse {
 }
 
 export interface AcceptanceRecordListParams {
+  operationalProjectId?: number;
   designProjectId?: number;
   status?: string;
   constructionTaskId?: number;
@@ -216,7 +221,10 @@ export interface AcceptanceRecordListParams {
 }
 
 export interface CreateAcceptanceRecordRequest {
-  designProjectId: number;
+  /** The Project; when null, the source dossier's Project. */
+  operationalProjectId?: number | null;
+  /** Optional source design dossier of the same Project. */
+  designProjectId?: number | null;
   title: string;
   description?: string | null;
   constructionTaskId?: number | null;

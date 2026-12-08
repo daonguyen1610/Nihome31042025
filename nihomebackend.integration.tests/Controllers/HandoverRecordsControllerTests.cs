@@ -30,8 +30,8 @@ public class HandoverRecordsControllerTests : IntegrationTestBase
     {
         var designUserId = await UserIdForRoleAsync("ARCHITECT");
         var pmUserId = await UserIdForRoleAsync("PM");
-        var assignedProjectId = await CreateProjectAsync(designLeadUserId: designUserId);
-        var outOfScopeProjectId = await CreateProjectAsync();
+        var assignedProjectId = await CreateProjectAsync(designLeadUserId: designUserId, teamMemberUserId: designUserId);
+        var outOfScopeProjectId = await CreateProjectAsync(projectManagerUserId: pmUserId);
         var assignedTitle = $"Design handover {Guid.NewGuid():N}";
 
         await AuthenticateAsAsync("SUPER_ADMIN");
@@ -111,7 +111,7 @@ public class HandoverRecordsControllerTests : IntegrationTestBase
     }
 
     [Fact]
-    public async Task Delete_HandedOver_CascadesHistoryAndPreservesSharedPrincipals()
+    public async Task Delete_HandedOver_IsLocked_ButCancelledDeleteCascadesHistory()
     {
         var pmUserId = await UserIdForRoleAsync("PM");
         var projectId = await CreateProjectAsync(projectManagerUserId: pmUserId);
@@ -128,6 +128,21 @@ public class HandoverRecordsControllerTests : IntegrationTestBase
         (await Client.PostAsJsonAsync($"/api/handover-records/{handoverId}/complete", new
         {
             status = "HandedOver",
+        })).EnsureSuccessStatusCode();
+
+        // Owner decision 2026-12-08: a handed-over record is evidence and cannot be deleted.
+        var locked = await Client.DeleteAsync($"/api/handover-records/{handoverId}");
+        locked.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await ReadJsonAsync(locked)).GetProperty("code").GetString().Should().Be("CONSTRUCTION_RECORD_LOCKED");
+        (await Client.PostAsJsonAsync($"/api/handover-records/{handoverId}/status", new
+        {
+            status = "Reopened",
+            note = "Client found a defect.",
+        })).EnsureSuccessStatusCode();
+        (await Client.PostAsJsonAsync($"/api/handover-records/{handoverId}/status", new
+        {
+            status = "Cancelled",
+            note = "Handover replaced.",
         })).EnsureSuccessStatusCode();
 
         (await Client.DeleteAsync($"/api/handover-records/{handoverId}"))
@@ -164,7 +179,7 @@ public class HandoverRecordsControllerTests : IntegrationTestBase
     public async Task Export_ReturnsUtf8CsvWithExpectedHeadersAndRecord()
     {
         var responsibleUserId = await UserIdForRoleAsync("PM");
-        var projectId = await CreateProjectAsync();
+        var projectId = await CreateProjectAsync(projectManagerUserId: responsibleUserId);
         var uniqueTerm = $"=1+1 Handover {Guid.NewGuid():N}";
         await AuthenticateAsAsync("SUPER_ADMIN");
         var created = await CreateHandoverAsync(projectId, responsibleUserId, uniqueTerm);
@@ -180,7 +195,7 @@ public class HandoverRecordsControllerTests : IntegrationTestBase
         var bytes = await response.Content.ReadAsByteArrayAsync();
         bytes.Should().StartWith(Encoding.UTF8.GetPreamble());
         var csv = Encoding.UTF8.GetString(bytes[Encoding.UTF8.GetPreamble().Length..]);
-        csv.Should().StartWith("Code,Project,Title,Planned date,Actual date,Responsible,Status,Ready,Open punch items");
+        csv.Should().StartWith("Code,Project,Design dossier,Title,Planned date,Actual date,Responsible,Status,Ready,Open punch items");
         csv.Should().Contain(created.GetProperty("handoverCode").GetString());
         csv.Should().Contain($"'{uniqueTerm}");
     }
@@ -189,7 +204,7 @@ public class HandoverRecordsControllerTests : IntegrationTestBase
     public async Task DocumentContent_RequiresPersistedReferenceAndProjectScope()
     {
         var pmUserId = await UserIdForRoleAsync("PM");
-        var projectId = await CreateProjectAsync();
+        var projectId = await CreateProjectAsync(projectManagerUserId: pmUserId);
         await AuthenticateAsAsync("SUPER_ADMIN");
         using var form = new MultipartFormDataContent();
         var file = new ByteArrayContent(Encoding.UTF8.GetBytes("handover evidence"));
@@ -229,7 +244,8 @@ public class HandoverRecordsControllerTests : IntegrationTestBase
             .Select(user => user.Id).SingleAsync());
     }
 
-    private async Task<int> CreateProjectAsync(int? projectManagerUserId = null, int? designLeadUserId = null)
+    private async Task<int> CreateProjectAsync(int? projectManagerUserId = null, int? designLeadUserId = null,
+        int? teamMemberUserId = null)
     {
         return await WithDbAsync(async db =>
         {
@@ -253,9 +269,23 @@ public class HandoverRecordsControllerTests : IntegrationTestBase
                 Code = $"HO-OP-{suffix}",
                 Name = $"Handover Project {suffix}",
                 CustomerId = customer.Id,
+                ProjectManagerUserId = projectManagerUserId,
             };
             db.OperationalProjects.Add(operationalProject);
             await db.SaveChangesAsync();
+            // Q-16: handover records follow the Project team, not the design dossier's leads.
+            if (teamMemberUserId is { } memberId)
+            {
+                db.OperationalProjectMembers.Add(new OperationalProjectMember
+                {
+                    OperationalProjectId = operationalProject.Id,
+                    UserId = memberId,
+                    Position = "Kiến trúc sư",
+                    StartedAt = DateTime.UtcNow.AddDays(-1),
+                    Roles = { new OperationalProjectMemberRole { RoleCode = ProjectTeamRoleCode.Architect, StartedAt = DateTime.UtcNow.AddDays(-1) } },
+                });
+                await db.SaveChangesAsync();
+            }
             var project = new DesignProject
             {
                 OperationalProjectId = operationalProject.Id,
@@ -300,8 +330,11 @@ public class HandoverRecordsControllerTests : IntegrationTestBase
         await WithDbAsync(async db =>
         {
             var suffix = Guid.NewGuid().ToString("N")[..10];
+            var operationalProjectId = await db.DesignProjects.Where(dossier => dossier.Id == projectId)
+                .Select(dossier => dossier.OperationalProjectId!.Value).SingleAsync();
             db.AcceptanceRecords.Add(new AcceptanceRecord
             {
+                OperationalProjectId = operationalProjectId,
                 DesignProjectId = projectId,
                 AcceptanceCode = $"A-{suffix}",
                 Title = "Approved partial acceptance",
@@ -322,6 +355,7 @@ public class HandoverRecordsControllerTests : IntegrationTestBase
             db.AsBuiltDocuments.AddRange(requiredCategoryIds.Select((categoryId, index) =>
                 new AsBuiltDocument
                 {
+                    OperationalProjectId = operationalProjectId,
                     DesignProjectId = projectId,
                     DocumentCode = $"AB-{suffix}-{index}",
                     Title = $"Approved Category {categoryId}",

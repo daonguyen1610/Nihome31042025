@@ -460,24 +460,30 @@ public sealed class ProjectAccessService(AppDbContext db, IPermissionService per
         return (await TeamProjects(userId).Select(project => project.Id).ToListAsync(ct)).ToHashSet();
     }
 
-    private IQueryable<OperationalProject> TeamProjects(int userId) =>
-        db.OperationalProjects.AsNoTracking().Where(project => project.ProjectManagerUserId == userId ||
+    private IQueryable<OperationalProject> TeamProjects(int userId) => TeamProjects(db, userId);
+
+    /// <summary>Projects whose team the user is on: PM, creator or active member (Q-16 construction access).</summary>
+    // No AsNoTracking here: inside a write query's filter it would stop EF tracking the records being changed.
+    public static IQueryable<OperationalProject> TeamProjects(AppDbContext db, int userId) =>
+        db.OperationalProjects.Where(project => project.ProjectManagerUserId == userId ||
             project.CreatedByUserId == userId ||
             project.TeamMembers.Any(member => member.UserId == userId && member.EndedAt == null));
 
     public async Task<bool> CanAccessConstructionProjectsAsync(int userId, IEnumerable<int> operationalProjectIds,
-        CancellationToken ct = default)
+        CancellationToken ct = default, string? viewAllPermission = null)
     {
         var wanted = operationalProjectIds.Distinct().ToList();
-        if (wanted.Count == 0 || await HasAdministrativeBypassAsync(userId, ct)) return true;
+        if (wanted.Count == 0 ||
+            await permissions.HasAsync(userId, viewAllPermission ?? ConstructionProjectKey.ProjectsViewAll, ct)) return true;
         return await TeamProjects(userId).CountAsync(project => wanted.Contains(project.Id), ct) == wanted.Count;
     }
 
     public async Task<IReadOnlySet<int>> GetConstructionAssigneeIdsAsync(int operationalProjectId,
-        CancellationToken ct = default)
+        CancellationToken ct = default, string? viewAllPermission = null)
     {
         var people = await db.Users.AsNoTracking().Where(user => user.IsActive).Select(user => user.Id).ToListAsync(ct);
-        var viewAll = await permissions.FilterByRolePermissionAsync(people, "operations.projects.view.all", ct);
+        var viewAll = await permissions.FilterByRolePermissionAsync(people,
+            viewAllPermission ?? ConstructionProjectKey.ProjectsViewAll, ct);
         // Same people as TeamProjects.
         var team = await db.Users.AsNoTracking().Where(user => user.IsActive && db.OperationalProjects.Any(project =>
                 project.Id == operationalProjectId && (project.ProjectManagerUserId == user.Id ||
@@ -500,9 +506,15 @@ public sealed class ProjectAccessService(AppDbContext db, IPermissionService per
                 .Where(item => ids.Contains(item.Id)).Select(item => item.OperationalProjectId).Distinct().ToListAsync(ct),
             ConstructionRecordType.PunchItem => await db.PunchItems.AsNoTracking()
                 .Where(item => ids.Contains(item.Id)).Select(item => item.OperationalProjectId).Distinct().ToListAsync(ct),
+            ConstructionRecordType.AcceptanceRecord => await db.AcceptanceRecords.AsNoTracking()
+                .Where(item => ids.Contains(item.Id)).Select(item => item.OperationalProjectId).Distinct().ToListAsync(ct),
+            ConstructionRecordType.AsBuiltDocument => await db.AsBuiltDocuments.AsNoTracking()
+                .Where(item => ids.Contains(item.Id)).Select(item => item.OperationalProjectId).Distinct().ToListAsync(ct),
+            ConstructionRecordType.HandoverRecord => await db.HandoverRecords.AsNoTracking()
+                .Where(item => ids.Contains(item.Id)).Select(item => item.OperationalProjectId).Distinct().ToListAsync(ct),
             _ => throw new ArgumentOutOfRangeException(nameof(recordType), recordType, null),
         };
-        return await CanAccessConstructionProjectsAsync(userId, projectIds, ct);
+        return await CanAccessConstructionProjectsAsync(userId, projectIds, ct, ConstructionProjectKey.ViewAllPermission(recordType));
     }
 
     public async Task<int?> ResolveConstructionCreateProjectIdAsync(int? operationalProjectId, int? designProjectId,

@@ -4,8 +4,10 @@ using NihomeBackend.Models.DTOs.Responses;
 namespace NihomeBackend.Services;
 
 /// <summary>Thrown for expected business-rule violations in the as-built workflow (HTTP 400).</summary>
-public class AsBuiltDocumentOperationException(string message) : Exception(message)
+public class AsBuiltDocumentOperationException(string message, string? code = null) : Exception(message)
 {
+    /// <summary>A stable code the UI maps to a translated message; null for older rules.</summary>
+    public string? Code { get; } = code;
 }
 
 /// <summary>
@@ -21,9 +23,10 @@ public class AsBuiltDocumentOperationException(string message) : Exception(messa
 /// </summary>
 public interface IAsBuiltDocumentService
 {
-    Task<AsBuiltDocumentListResponse> ListAsync(AsBuiltDocumentListParams parameters, CancellationToken ct = default);
+    /// <remarks><paramref name="scopeUserId"/> limits rows to that user's team Projects (Q-16); null means every Project.</remarks>
+    Task<AsBuiltDocumentListResponse> ListAsync(AsBuiltDocumentListParams parameters, CancellationToken ct = default, int? scopeUserId = null);
 
-    Task<List<AsBuiltDocumentResponse>> ExportAsync(AsBuiltDocumentListParams parameters, CancellationToken ct = default);
+    Task<List<AsBuiltDocumentResponse>> ExportAsync(AsBuiltDocumentListParams parameters, CancellationToken ct = default, int? scopeUserId = null);
 
     Task<AsBuiltDocumentResponse?> GetAsync(int id, CancellationToken ct = default);
 

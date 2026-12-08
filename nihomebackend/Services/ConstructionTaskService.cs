@@ -128,12 +128,7 @@ public partial class ConstructionTaskService(
             throw new ConstructionTaskOperationException("Ngày kết thúc dự kiến phải sau hoặc bằng ngày bắt đầu.");
         }
 
-        DesignProject? dossier = null;
-        if (request.DesignProjectId is { } dossierId)
-        {
-            dossier = await db.DesignProjects.FirstOrDefaultAsync(dp => dp.Id == dossierId, ct)
-                ?? throw new ConstructionTaskOperationException($"Hồ sơ thiết kế #{dossierId} không tồn tại.");
-        }
+        var dossier = await ConstructionProjectKey.FindDossierAsync(db, request.DesignProjectId, ct);
         var operationalProjectId = await ConstructionProjectKey.ResolveAsync(db, request.OperationalProjectId, dossier, ct);
         await ValidateProjectScheduleNodeAsync(operationalProjectId, request.ProjectScheduleNodeId,
             request.PlannedStart, request.PlannedEnd, ct);

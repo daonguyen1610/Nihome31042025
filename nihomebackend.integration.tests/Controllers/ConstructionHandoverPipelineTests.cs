@@ -334,6 +334,16 @@ public class ConstructionHandoverPipelineTests(NihomeWebApplicationFactory facto
             // A team member always has a role (the team form requires one).
             Roles = { new OperationalProjectMemberRole { RoleCode = ProjectTeamRoleCode.SiteEngineer, StartedAt = DateTime.UtcNow.AddDays(-1) } },
         });
+        // The architect prepares the as-built drawings, so works on the Project team too (Q-16).
+        var architect = await db.Users.SingleAsync(user => user.PhoneNumber == TestDataSeeder.BusinessRolePhonesByCode["ARCHITECT"]);
+        db.OperationalProjectMembers.Add(new OperationalProjectMember
+        {
+            OperationalProject = operational,
+            UserId = architect.Id,
+            Position = "Kiến trúc sư",
+            StartedAt = DateTime.UtcNow.AddDays(-1),
+            Roles = { new OperationalProjectMemberRole { RoleCode = ProjectTeamRoleCode.Architect, StartedAt = DateTime.UtcNow.AddDays(-1) } },
+        });
         await db.SaveChangesAsync();
         // The site diary opens once BB-04 (site handover) is attached; the foundation carries it.
         var handover = new ProjectDocument

@@ -26,20 +26,25 @@ public class AsBuiltDocumentsController(
     IAsBuiltDocumentService svc,
     IBusinessDocumentStorageService documentStorage,
     IAuditLogger audit,
-    INotificationService notifications) : ControllerBase
+    INotificationService notifications,
+    IPermissionService permissions,
+    IProjectAccessService projectAccess) : ControllerBase
 {
     [HttpGet]
     [RequirePermission("construction.asbuilt", "view")]
     public async Task<ActionResult<AsBuiltDocumentListResponse>> List(
         [FromQuery] AsBuiltDocumentListParams parameters, CancellationToken ct)
     {
-        return Ok(await svc.ListAsync(parameters, ct));
+        var userId = GetUserId();
+        if (userId is null) return Unauthorized();
+        return Ok(await svc.ListAsync(parameters, ct, await ScopeUserIdAsync(userId.Value, ct)));
     }
 
     [HttpGet("{id:int}")]
     [RequirePermission("construction.asbuilt", "view")]
     public async Task<ActionResult<AsBuiltDocumentResponse>> Get(int id, CancellationToken ct)
     {
+        if (await RefuseOutsiderAsync([id], ct) is { } refusal) return refusal;
         var found = await svc.GetAsync(id, ct);
         return found is null ? NotFound() : Ok(found);
     }
@@ -48,6 +53,7 @@ public class AsBuiltDocumentsController(
     [RequirePermission("construction.asbuilt", "view")]
     public async Task<IActionResult> GetContent(int id, CancellationToken ct)
     {
+        if (await RefuseOutsiderAsync([id], ct) is { } refusal) return refusal;
         var document = await svc.GetAsync(id, ct);
         if (document?.FileUrl is null) return NotFound();
         var fileName = Path.GetFileName(document.FileUrl);
@@ -67,7 +73,9 @@ public class AsBuiltDocumentsController(
         [FromQuery] AsBuiltDocumentListParams parameters,
         CancellationToken ct)
     {
-        var rows = await svc.ExportAsync(parameters, ct);
+        var userId = GetUserId();
+        if (userId is null) return Unauthorized();
+        var rows = await svc.ExportAsync(parameters, ct, await ScopeUserIdAsync(userId.Value, ct));
         audit.Log(new AuditEvent
         {
             Action = "as-built-document.export",
@@ -87,6 +95,9 @@ public class AsBuiltDocumentsController(
     {
         var userId = GetUserId();
         if (userId is null) return Unauthorized();
+        if (await this.RefuseConstructionCreateAsync(projectAccess, userId.Value, request.OperationalProjectId,
+                request.DesignProjectId, ct, ConstructionProjectKey.AcceptanceViewAll) is { } refusal)
+            return refusal;
         try
         {
             var response = await svc.CreateAsync(request, userId.Value, ct);
@@ -95,7 +106,7 @@ public class AsBuiltDocumentsController(
                 Action = "as-built-document.create",
                 ResourceType = EntityTypes.AsBuiltDocument,
                 ResourceId = response.Id.ToString(),
-                Message = $"As-built document #{response.Id} ({response.DocumentCode}) created on project {response.DesignProjectId}.",
+                Message = $"As-built document #{response.Id} ({response.DocumentCode}) created on project {response.OperationalProjectId}.",
                 NewValue = response,
             });
             await NotifyAdminsBestEffortAsync(
@@ -107,9 +118,13 @@ public class AsBuiltDocumentsController(
         {
             return BadRequest(new { code = exception.Code, field = exception.Field, message = exception.Message });
         }
+        catch (ConstructionCodeConflictException exception)
+        {
+            return Conflict(new { code = ConstructionCodeConflictException.ErrorCode, message = exception.Message });
+        }
         catch (AsBuiltDocumentOperationException ex)
         {
-            return BadRequest(new { message = ex.Message });
+            return BadRequest(new { message = ex.Message, code = ex.Code });
         }
     }
 
@@ -120,6 +135,7 @@ public class AsBuiltDocumentsController(
     {
         var userId = GetUserId();
         if (userId is null) return Unauthorized();
+        if (await RefuseOutsiderAsync([id], ct) is { } refusal) return refusal;
         try
         {
             var response = await svc.UpdateAsync(id, request, userId.Value, ct);
@@ -143,7 +159,7 @@ public class AsBuiltDocumentsController(
         }
         catch (AsBuiltDocumentOperationException ex)
         {
-            return BadRequest(new { message = ex.Message });
+            return BadRequest(new { message = ex.Message, code = ex.Code });
         }
     }
 
@@ -154,6 +170,7 @@ public class AsBuiltDocumentsController(
     {
         var userId = GetUserId();
         if (userId is null) return Unauthorized();
+        if (await RefuseOutsiderAsync([id], ct) is { } refusal) return refusal;
         try
         {
             var response = await svc.TransitionAsync(id, request, userId.Value, ct);
@@ -183,7 +200,7 @@ public class AsBuiltDocumentsController(
         }
         catch (AsBuiltDocumentOperationException ex)
         {
-            return BadRequest(new { message = ex.Message });
+            return BadRequest(new { message = ex.Message, code = ex.Code });
         }
     }
 
@@ -194,6 +211,7 @@ public class AsBuiltDocumentsController(
     {
         var userId = GetUserId();
         if (userId is null) return Unauthorized();
+        if (await RefuseOutsiderAsync([id], ct) is { } refusal) return refusal;
         try
         {
             var response = await svc.ApproveAsync(id, request, userId.Value, ct);
@@ -218,7 +236,7 @@ public class AsBuiltDocumentsController(
         }
         catch (AsBuiltDocumentOperationException ex)
         {
-            return BadRequest(new { message = ex.Message });
+            return BadRequest(new { message = ex.Message, code = ex.Code });
         }
     }
 
@@ -226,6 +244,7 @@ public class AsBuiltDocumentsController(
     [RequirePermission("construction.asbuilt", "manage")]
     public async Task<IActionResult> Delete(int id, CancellationToken ct)
     {
+        if (await RefuseOutsiderAsync([id], ct) is { } refusal) return refusal;
         try
         {
             var removed = await svc.DeleteAsync(id, ct);
@@ -241,7 +260,7 @@ public class AsBuiltDocumentsController(
         }
         catch (AsBuiltDocumentOperationException ex)
         {
-            return BadRequest(new { message = ex.Message });
+            return BadRequest(new { message = ex.Message, code = ex.Code });
         }
     }
 
@@ -250,6 +269,7 @@ public class AsBuiltDocumentsController(
     public async Task<ActionResult<AsBuiltDocumentBulkDeleteResponse>> BulkDelete(
         [FromBody] BulkDeleteAsBuiltDocumentsRequest request, CancellationToken ct)
     {
+        if (await RefuseOutsiderAsync(request.Ids ?? [], ct) is { } refusal) return refusal;
         try
         {
             var result = await svc.BulkDeleteAsync(request, ct);
@@ -264,8 +284,22 @@ public class AsBuiltDocumentsController(
         }
         catch (AsBuiltDocumentOperationException ex)
         {
-            return BadRequest(new { message = ex.Message });
+            return BadRequest(new { message = ex.Message, code = ex.Code });
         }
+    }
+
+    // Q-16: as-built records are seen by the Project team, or by everyone with construction.acceptance.view.all.
+    private async Task<int?> ScopeUserIdAsync(int userId, CancellationToken ct) =>
+        await permissions.HasAsync(userId, ConstructionProjectKey.AcceptanceViewAll, ct) ? null : userId;
+
+    /// <summary>404 for a caller outside the Project of any listed record, so they learn nothing about it.</summary>
+    private async Task<ActionResult?> RefuseOutsiderAsync(IEnumerable<int> ids, CancellationToken ct)
+    {
+        var userId = GetUserId();
+        if (userId is null) return Unauthorized();
+        return await projectAccess.CanAccessConstructionRecordsAsync(userId.Value, ConstructionRecordType.AsBuiltDocument, ids, ct)
+            ? null
+            : NotFound();
     }
 
     private int? GetUserId()
@@ -301,7 +335,7 @@ public class AsBuiltDocumentsController(
     private static string BuildCsv(IEnumerable<AsBuiltDocumentResponse> rows)
     {
         var csv = new StringBuilder();
-        csv.AppendLine("Code,Title,Category,Project,Status,Submitted By,Submitted At,Approved By,Approved At,Updated At,File URL");
+        csv.AppendLine("Code,Title,Category,Project,Design Dossier,Status,Submitted By,Submitted At,Approved By,Approved At,Updated At,File URL");
         foreach (var row in rows)
         {
             csv.AppendLine(string.Join(',', new[]
@@ -309,6 +343,7 @@ public class AsBuiltDocumentsController(
                 CsvCell(row.DocumentCode),
                 CsvCell(row.Title),
                 CsvCell(row.Category),
+                CsvCell(row.OperationalProjectName),
                 CsvCell(row.DesignProjectName),
                 CsvCell(row.Status),
                 CsvCell(row.SubmittedByName),

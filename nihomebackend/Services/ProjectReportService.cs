@@ -115,7 +115,7 @@ public sealed class ProjectReportService(
             .Where(task => projectIds.Contains(task.OperationalProjectId))
             .ToListAsync(ct);
         var acceptanceRecords = await db.AcceptanceRecords.AsNoTracking()
-            .Where(record => designProjectIds.Contains(record.DesignProjectId))
+            .Where(record => projectIds.Contains(record.OperationalProjectId))
             .ToListAsync(ct);
         var permits = await db.PermitChecklistItems.AsNoTracking()
             .Where(permit => projectIds.Contains(permit.OperationalProjectId) ||
@@ -164,8 +164,7 @@ public sealed class ProjectReportService(
                         .Where(item => InRange(item.PlannedEnd, query)).ToList(),
                     asOfDate),
                 Acceptance = BuildAcceptance(
-                    designProjectId,
-                    acceptanceRecords.Where(item => item.DesignProjectId == designProjectId)
+                    acceptanceRecords.Where(item => item.OperationalProjectId == project.Id)
                         .Where(item => InRange(item.AcceptanceDate, query)).ToList(),
                     asOfDate),
                 Permits = BuildPermits(
@@ -283,20 +282,11 @@ public sealed class ProjectReportService(
         };
     }
 
+    // Q-16: acceptance belongs to the Project, so a Project without a design dossier still reports it.
     private static ProjectReportAcceptanceResponse BuildAcceptance(
-        int? designProjectId,
         List<AcceptanceRecord> records,
         DateOnly asOfDate)
     {
-        if (!designProjectId.HasValue)
-        {
-            return new ProjectReportAcceptanceResponse
-            {
-                Availability = ProjectReportAvailability.Unavailable,
-                ReasonCode = ProjectReportUnavailableReasons.SourceNotConfigured,
-            };
-        }
-
         return new ProjectReportAcceptanceResponse
         {
             TotalCount = records.Count,

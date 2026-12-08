@@ -214,7 +214,8 @@ public class ConstructionTaskServiceTests : IDisposable
     public async Task CreateAsync_rejects_unknown_project()
     {
         var req = Req(projectId: 999_999);
-        await Assert.ThrowsAsync<ConstructionTaskOperationException>(() => _sut.CreateAsync(req, _userId));
+        var missing = await Assert.ThrowsAsync<ConstructionProjectKeyException>(() => _sut.CreateAsync(req, _userId));
+        Assert.Equal(ConstructionProjectKey.DossierNotFoundCode, missing.Code);
     }
 
     [Fact]

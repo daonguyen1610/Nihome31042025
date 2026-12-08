@@ -24,17 +24,69 @@ public static class ConstructionProjectKey
     public const string ProjectRequiredCode = "CONSTRUCTION_PROJECT_REQUIRED";
     public const string AssigneeOutsideProjectCode = "CONSTRUCTION_ASSIGNEE_OUTSIDE_PROJECT";
     public const string DossierForbiddenCode = "DESIGN_PROJECT_NOT_VIEWABLE";
+    public const string RecordLockedCode = "CONSTRUCTION_RECORD_LOCKED";
+    public const string DossierNotFoundCode = "DESIGN_PROJECT_NOT_FOUND";
+    public const string NotOnTeamCode = "CONSTRUCTION_PROJECT_NOT_ON_TEAM";
+    public const string ProjectsViewAll = "operations.projects.view.all";
+    public const string AcceptanceViewAll = "construction.acceptance.view.all";
+    public const string HandoverViewAll = "construction.handover.view.all";
+    public const string HandoverManageAll = "construction.handover.manage.all";
+
+    /// <summary>
+    /// The permission that sees records of every Project: each module keeps its own for acceptance (also used by
+    /// as-built) and handover; the other construction records use the Project one (owner decision 2026-12-08).
+    /// </summary>
+    public static string ViewAllPermission(ConstructionRecordType recordType) => recordType switch
+    {
+        ConstructionRecordType.AcceptanceRecord or ConstructionRecordType.AsBuiltDocument => AcceptanceViewAll,
+        ConstructionRecordType.HandoverRecord => HandoverViewAll,
+        _ => ProjectsViewAll,
+    };
+
     public const string DossierForbiddenMessage =
         "Bạn không xem được hồ sơ thiết kế này nên không gắn được. Chọn hồ sơ khác, bỏ trống, hoặc nhờ Chủ nhiệm thiết kế cấp quyền xem.";
 
     /// <summary>The person given a construction record must be an active account that can see its Project (team or view-all role).</summary>
     public static async Task RequireAssigneeAsync(IProjectAccessService access, int? userId, int operationalProjectId,
-        string field, CancellationToken ct)
+        string field, CancellationToken ct, string? viewAllPermission = null)
     {
-        if (userId is { } id && !(await access.GetConstructionAssigneeIdsAsync(operationalProjectId, ct)).Contains(id))
+        if (userId is { } id &&
+            !(await access.GetConstructionAssigneeIdsAsync(operationalProjectId, ct, viewAllPermission)).Contains(id))
             throw new ConstructionProjectKeyException(AssigneeOutsideProjectCode, field,
                 "Người này không thuộc đội Dự án nên không xem được hồ sơ. Thêm vào đội ở trang Dự án, hoặc chọn người khác.");
     }
+
+    /// <summary>
+    /// Customer and contract a staged file of a construction record carries: the Project's customer, and the source
+    /// dossier's contract when the record has a dossier.
+    /// </summary>
+    public static async Task<(int CustomerId, int? ContractId)> DocumentOwnersAsync(AppDbContext db,
+        int operationalProjectId, int? designProjectId, CancellationToken ct)
+    {
+        var customerId = await db.OperationalProjects.AsNoTracking().Where(project => project.Id == operationalProjectId)
+            .Select(project => project.CustomerId).SingleAsync(ct);
+        var contractId = designProjectId is { } dossierId
+            ? await db.DesignProjects.AsNoTracking().Where(dossier => dossier.Id == dossierId)
+                .Select(dossier => dossier.ContractId).SingleOrDefaultAsync(ct)
+            : null;
+        return (customerId, contractId);
+    }
+
+    /// <summary>Only the Project team creates records there, unless the caller sees every Project.</summary>
+    public static async Task RequireTeamMemberAsync(AppDbContext db, int userId, int operationalProjectId, bool canSeeAll,
+        CancellationToken ct)
+    {
+        if (!canSeeAll && !await ProjectAccessService.TeamProjects(db, userId).AnyAsync(project => project.Id == operationalProjectId, ct))
+            throw new ConstructionProjectKeyException(NotOnTeamCode, "operationalProjectId",
+                "Bạn không thuộc đội của Dự án đã chọn. Chọn Dự án có bạn trong đội, hoặc nhờ PM thêm bạn vào đội.");
+    }
+
+    /// <summary>The source dossier a new construction record names, or null when it names none.</summary>
+    public static async Task<DesignProject?> FindDossierAsync(AppDbContext db, int? designProjectId, CancellationToken ct) =>
+        designProjectId is not { } dossierId ? null
+            : await db.DesignProjects.FirstOrDefaultAsync(dossier => dossier.Id == dossierId, ct)
+              ?? throw new ConstructionProjectKeyException(DossierNotFoundCode, "designProjectId",
+                  "Không tìm thấy hồ sơ thiết kế này. Tải lại trang rồi chọn hồ sơ khác, hoặc bỏ trống.");
 
     /// <summary>The Project that a new construction record belongs to, taken from its design dossier.</summary>
     public static int Require(DesignProject dossier) =>

@@ -6,7 +6,6 @@ import { ADMIN_PERMS } from "@/lib/adminPermissions";
 import { useI18n } from "@/lib/i18n";
 import { AcceptanceRecordsPanel } from "./AcceptanceRecordsPage";
 import { ConstructionWorkspaceShell } from "./ConstructionWorkspaceShell";
-import { NoDesignProjectNotice } from "./NoDesignProjectNotice";
 import { HseViolationsPanel } from "./HseViolationsPage";
 import { PunchListPanel } from "./PunchListPage";
 import { QaQcDossiersPanel } from "./QaQcWorkspacePage";
@@ -77,16 +76,12 @@ export function BchQaQcPortal() {
             )}
             {has(ADMIN_PERMS.constructionAcceptance) && (
               <TabsContent value="acceptance">
-                {effectiveDesignProjectId == null ? (
-                  <NoDesignProjectNotice />
-                ) : (
-                  <AcceptanceRecordsPanel
-                    designProjectId={effectiveDesignProjectId}
-                    designProjects={designProjects}
-                    operationalProjectId={operationalProjectId}
-                    scope="execute"
-                  />
-                )}
+                <AcceptanceRecordsPanel
+                  designProjectId={effectiveDesignProjectId}
+                  designProjects={designProjects}
+                  operationalProjectId={operationalProjectId}
+                  scope="execute"
+                />
               </TabsContent>
             )}
             {has(ADMIN_PERMS.constructionHse) && (

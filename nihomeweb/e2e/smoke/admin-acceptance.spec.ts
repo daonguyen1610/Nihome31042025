@@ -77,7 +77,7 @@ test.describe("NIH-143 — Partial acceptance (real-user flow)", () => {
       page.waitForResponse(
         (r) =>
           r.url().includes("/api/acceptance-records") &&
-          r.url().includes(`designProjectId=${projectId}`),
+          r.url().includes(`operationalProjectId=${operationalProjectId}`),
       ),
       page.goto(`${baseURL}/admin/construction/acceptance?projectId=${operationalProjectId}`, {
         waitUntil: "networkidle",
@@ -203,7 +203,7 @@ test.describe("NIH-143 — Partial acceptance (real-user flow)", () => {
       .poll(
         async () => {
           const list = await api.get(
-            `/api/acceptance-records?designProjectId=${projectId}&pageSize=50`,
+            `/api/acceptance-records?operationalProjectId=${operationalProjectId}&pageSize=50`,
             { headers: authHeader },
           );
           if (!list.ok()) return { status: "err" };
@@ -219,25 +219,25 @@ test.describe("NIH-143 — Partial acceptance (real-user flow)", () => {
       )
       .toMatchObject({ status: "Approved" });
 
-    // The PM, who manages the project, removes the record.
+    // An approved record is evidence: the PM gets no delete action and the server refuses it.
     await loginInBrowserAs(page, TEST_USERS.pm);
     await page.goto(`${baseURL}/admin/construction/acceptance?projectId=${operationalProjectId}`, {
       waitUntil: "networkidle",
     });
-    await page
+    const approvedRow = page
       .locator('[data-testid^="acceptance-row-"]')
-      .filter({ hasText: updatedTitle })
-      .locator('[data-testid^="acceptance-row-view-"]')
-      .click();
-    await page.getByTestId("acceptance-delete").click();
-    const [deleteResponse] = await Promise.all([
-      page.waitForResponse(
-        (r) => /\/api\/acceptance-records\/\d+$/.test(r.url()) && r.request().method() === "DELETE",
-        { timeout: 30_000 },
-      ),
-      page.getByTestId("acceptance-delete-confirm").click(),
-    ]);
-    expect(deleteResponse.status(), await deleteResponse.text()).toBe(204);
+      .filter({ hasText: updatedTitle });
+    await expect(approvedRow.locator('[data-testid^="acceptance-row-delete-"]')).toBeHidden();
+    await approvedRow.locator('[data-testid^="acceptance-row-view-"]').click();
+    await expect(page.getByTestId("acceptance-delete")).toHaveCount(0);
+    const approvedId = Number(
+      (await approvedRow.first().getAttribute("data-testid"))?.replace("acceptance-row-", ""),
+    );
+    const refused = await api.delete(`/api/acceptance-records/${approvedId}`, {
+      headers: authHeader,
+    });
+    expect(refused.status()).toBe(400);
+    expect((await refused.json()).code).toBe("CONSTRUCTION_RECORD_LOCKED");
   });
 
   test("Reject then revise bumps revisionCount", async ({ api, loginAs }) => {

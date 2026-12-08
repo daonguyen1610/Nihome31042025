@@ -27,7 +27,12 @@ export interface HandoverStatusHistory {
 
 export interface HandoverRecordResponse {
   id: number;
-  designProjectId: number;
+  operationalProjectId: number;
+  operationalProjectCode?: string | null;
+  operationalProjectName?: string | null;
+  projectManagerUserId?: number | null;
+  /** Source design dossier; null when the record was made for the Project directly (Q-16). */
+  designProjectId: number | null;
   designProjectName: string;
   handoverCode: string;
   title: string;
@@ -66,6 +71,7 @@ export interface HandoverRecordListResponse {
 }
 
 export interface HandoverRecordListParams {
+  operationalProjectId?: number;
   designProjectId?: number;
   responsibleUserId?: number;
   status?: HandoverStatus;
@@ -80,7 +86,10 @@ export interface HandoverRecordListParams {
 }
 
 export interface CreateHandoverRecordRequest {
-  designProjectId: number;
+  /** The Project; when null, the source dossier's Project. */
+  operationalProjectId?: number | null;
+  /** Optional source design dossier of the same Project. */
+  designProjectId?: number | null;
   title: string;
   description?: string | null;
   plannedHandoverDate: string;
@@ -93,7 +102,10 @@ export interface CreateHandoverRecordRequest {
   signatories: string[];
 }
 
-export type UpdateHandoverRecordRequest = Omit<CreateHandoverRecordRequest, "designProjectId">;
+export type UpdateHandoverRecordRequest = Omit<
+  CreateHandoverRecordRequest,
+  "operationalProjectId" | "designProjectId"
+>;
 
 export interface TransitionHandoverStatusRequest {
   status: HandoverStatus;

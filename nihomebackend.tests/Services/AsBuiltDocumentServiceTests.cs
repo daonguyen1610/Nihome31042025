@@ -144,6 +144,40 @@ public class AsBuiltDocumentServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task Codes_and_titles_are_unique_in_the_project_across_dossiers_and_without_one()
+    {
+        var project = _db.DesignProjects.Single(dp => dp.Id == _projectId);
+        var sibling = new DesignProject
+        {
+            ProjectCode = "DP-2026-AB-SIB",
+            Name = "Second dossier of the same Project",
+            CustomerId = project.CustomerId,
+            OperationalProjectId = project.OperationalProjectId,
+            CurrentStage = DesignProjectStage.ShopDrawing,
+        };
+        _db.DesignProjects.Add(sibling);
+        _db.SaveChanges();
+
+        var first = await _sut.CreateAsync(Req("Bản vẽ hoàn công điện"), _userId);
+        var fromSibling = Req("Bản vẽ hoàn công nước");
+        fromSibling.DesignProjectId = sibling.Id;
+        var second = await _sut.CreateAsync(fromSibling, _userId);
+        var noDossier = Req("Bản vẽ hoàn công PCCC");
+        noDossier.DesignProjectId = null;
+        noDossier.OperationalProjectId = project.OperationalProjectId;
+        var third = await _sut.CreateAsync(noDossier, _userId);
+
+        Assert.Equal(new[] { "AB-001", "AB-002", "AB-003" }, new[] { first.DocumentCode, second.DocumentCode, third.DocumentCode });
+        Assert.Null(third.DesignProjectId);
+        var duplicate = Req("BẢN VẼ HOÀN CÔNG ĐIỆN");
+        duplicate.DesignProjectId = sibling.Id;
+        await Assert.ThrowsAsync<AsBuiltDocumentOperationException>(() => _sut.CreateAsync(duplicate, _userId));
+
+        var list = await _sut.ListAsync(new AsBuiltDocumentListParams { OperationalProjectId = project.OperationalProjectId });
+        Assert.Equal(3, list.Total);
+    }
+
+    [Fact]
     public async Task Create_and_update_stage_file_identity_and_replacement_diff()
     {
         var request = Req("Staged as-built");
@@ -208,8 +242,9 @@ public class AsBuiltDocumentServiceTests : IDisposable
     {
         var req = Req("X");
         req.DesignProjectId = 9999;
-        await Assert.ThrowsAsync<AsBuiltDocumentOperationException>(
+        var missing = await Assert.ThrowsAsync<ConstructionProjectKeyException>(
             () => _sut.CreateAsync(req, _userId));
+        Assert.Equal(ConstructionProjectKey.DossierNotFoundCode, missing.Code);
     }
 
     [Fact]
@@ -335,13 +370,19 @@ public class AsBuiltDocumentServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task DeleteAsync_removes_submitted_and_preserves_shared_principals()
+    public async Task DeleteAsync_locks_submitted_and_removes_a_draft_keeping_shared_principals()
     {
         var request = Req("Del");
         request.FileUrl = "/files/business-documents/as-built/del.pdf";
         var a = await _sut.CreateAsync(request, _userId);
         await _sut.TransitionAsync(a.Id, new TransitionAsBuiltStatusRequest { Status = "Submitted" }, _userId);
 
+        // Owner decision 2026-12-08: a submitted document is handover evidence; it is cancelled, never deleted.
+        var locked = await Assert.ThrowsAsync<AsBuiltDocumentOperationException>(() => _sut.DeleteAsync(a.Id));
+        Assert.Equal(ConstructionProjectKey.RecordLockedCode, locked.Code);
+        _documentStorage.Verify(storage => storage.Delete(It.IsAny<string>(), It.IsAny<BusinessDocumentArea>()), Times.Never);
+
+        await _sut.TransitionAsync(a.Id, new TransitionAsBuiltStatusRequest { Status = "Draft" }, _userId);
         Assert.True(await _sut.DeleteAsync(a.Id));
         Assert.False(await _db.AsBuiltDocuments.AnyAsync(document => document.Id == a.Id));
         Assert.True(await _db.DesignProjects.AnyAsync(project => project.Id == _projectId));
@@ -351,18 +392,23 @@ public class AsBuiltDocumentServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task BulkDelete_removes_all_statuses_and_skips_only_missing()
+    public async Task BulkDelete_refuses_the_whole_batch_with_an_approved_document_and_skips_only_missing()
     {
         var a1 = await _sut.CreateAsync(Req("Bulk1"), _userId);
         var a2 = await _sut.CreateAsync(Req("Bulk2"), _userId);
         await _sut.TransitionAsync(a2.Id, new TransitionAsBuiltStatusRequest { Status = "Submitted" }, _userId);
         await _sut.ApproveAsync(a2.Id, new TransitionAsBuiltStatusRequest { Status = "Approved" }, _userId);
 
+        var locked = await Assert.ThrowsAsync<AsBuiltDocumentOperationException>(() => _sut.BulkDeleteAsync(
+            new BulkDeleteAsBuiltDocumentsRequest { Ids = new List<int> { a1.Id, a2.Id, 999 } }));
+        Assert.Equal(ConstructionProjectKey.RecordLockedCode, locked.Code);
+        Assert.Equal(2, await _db.AsBuiltDocuments.CountAsync());
+
         var res = await _sut.BulkDeleteAsync(new BulkDeleteAsBuiltDocumentsRequest
         {
-            Ids = new List<int> { a1.Id, a2.Id, 999 },
+            Ids = new List<int> { a1.Id, 999 },
         });
-        Assert.Equal(new[] { a1.Id, a2.Id }, res.DeletedIds.Order());
+        Assert.Equal(new[] { a1.Id }, res.DeletedIds);
         Assert.Equal(new[] { 999 }, res.SkippedIds);
     }
 

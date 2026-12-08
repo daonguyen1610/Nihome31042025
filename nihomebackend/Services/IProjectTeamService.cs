@@ -49,11 +49,12 @@ public interface IProjectAccessService
     /// Whether the user may see construction records of these Projects (Q-16): the same rule as
     /// <see cref="GetAccessibleOperationalProjectIdsAsync"/>, without delegate or schedule-approver reach.
     /// </summary>
-    Task<bool> CanAccessConstructionProjectsAsync(int userId, IEnumerable<int> operationalProjectIds, CancellationToken ct = default);
+    /// <remarks><paramref name="viewAllPermission"/> is the permission that sees every Project; null means <c>operations.projects.view.all</c>.</remarks>
+    Task<bool> CanAccessConstructionProjectsAsync(int userId, IEnumerable<int> operationalProjectIds, CancellationToken ct = default, string? viewAllPermission = null);
     /// <summary>Whether the user may see every listed record that exists; a missing id is left to the caller's 404.</summary>
     Task<bool> CanAccessConstructionRecordsAsync(int userId, ConstructionRecordType recordType, IEnumerable<int> recordIds, CancellationToken ct = default);
     /// <summary>Active people who can see the Project, so the only ones a construction record can be given to.</summary>
-    Task<IReadOnlySet<int>> GetConstructionAssigneeIdsAsync(int operationalProjectId, CancellationToken ct = default);
+    Task<IReadOnlySet<int>> GetConstructionAssigneeIdsAsync(int operationalProjectId, CancellationToken ct = default, string? viewAllPermission = null);
     /// <summary>
     /// The Project a new construction record asks for, used only for the access check before create: the given one,
     /// else its source dossier's. <see cref="ConstructionProjectKey.ResolveAsync"/> decides the Project and refuses a
@@ -84,6 +85,9 @@ public enum ConstructionRecordType
     ConstructionTask,
     SiteDiary,
     PunchItem,
+    AcceptanceRecord,
+    AsBuiltDocument,
+    HandoverRecord,
 }
 
 public enum DesignProjectAction

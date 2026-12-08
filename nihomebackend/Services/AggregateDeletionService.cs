@@ -103,8 +103,8 @@ internal static class AggregateDeletionService
             .Where(release => foundIds.Contains(release.DesignProjectId))
             .Select(release => release.Id)
             .ToListAsync(ct);
-        // Q-16: construction tasks, site diaries and punch items belong to the Project. Deleting their source
-        // dossier only clears the link; their dependencies, translations and schedule node stay.
+        // Q-16: construction tasks, site diaries, punch items, acceptance, as-built and handover records belong to
+        // the Project. Deleting their source dossier only clears the link; their files, history and translations stay.
         foreach (var task in await db.ConstructionTasks
             .Where(task => task.DesignProjectId.HasValue && foundIds.Contains(task.DesignProjectId.Value)).ToListAsync(ct))
             task.DesignProjectId = null;
@@ -114,6 +114,15 @@ internal static class AggregateDeletionService
         foreach (var item in await db.PunchItems
             .Where(item => item.DesignProjectId.HasValue && foundIds.Contains(item.DesignProjectId.Value)).ToListAsync(ct))
             item.DesignProjectId = null;
+        foreach (var record in await db.AcceptanceRecords
+            .Where(record => record.DesignProjectId.HasValue && foundIds.Contains(record.DesignProjectId.Value)).ToListAsync(ct))
+            record.DesignProjectId = null;
+        foreach (var document in await db.AsBuiltDocuments
+            .Where(document => document.DesignProjectId.HasValue && foundIds.Contains(document.DesignProjectId.Value)).ToListAsync(ct))
+            document.DesignProjectId = null;
+        foreach (var record in await db.HandoverRecords
+            .Where(record => record.DesignProjectId.HasValue && foundIds.Contains(record.DesignProjectId.Value)).ToListAsync(ct))
+            record.DesignProjectId = null;
         var scheduleTaskIds = await db.DesignScheduleTasks
             .Where(task => foundIds.Contains(task.DesignProjectId))
             .Select(task => task.Id)
@@ -126,10 +135,6 @@ internal static class AggregateDeletionService
             .ToListAsync(ct);
         var scheduleHistory = await db.DesignScheduleHistory
             .Where(history => foundIds.Contains(history.DesignProjectId))
-            .ToListAsync(ct);
-        var asBuiltDocumentIds = await db.AsBuiltDocuments
-            .Where(document => foundIds.Contains(document.DesignProjectId))
-            .Select(document => document.Id)
             .ToListAsync(ct);
 
         var revisions = await db.DrawingRevisions
@@ -156,18 +161,7 @@ internal static class AggregateDeletionService
             .Where(dependency => scheduleTaskIds.Contains(dependency.TaskId)
                 || scheduleTaskIds.Contains(dependency.PredecessorTaskId))
             .ToListAsync(ct);
-        var acceptanceRecords = await db.AcceptanceRecords
-            .Where(record => foundIds.Contains(record.DesignProjectId))
-            .ToListAsync(ct);
-        var handoverRecords = await db.HandoverRecords
-            .Where(record => foundIds.Contains(record.DesignProjectId))
-            .ToListAsync(ct);
         var revisionIds = revisions.Select(revision => revision.Id).ToList();
-        var acceptanceRecordIds = acceptanceRecords.Select(record => record.Id).ToList();
-        var handoverRecordIds = handoverRecords.Select(record => record.Id).ToList();
-        var handoverHistory = await db.HandoverStatusHistory
-            .Where(history => handoverRecordIds.Contains(history.HandoverRecordId))
-            .ToListAsync(ct);
 
         db.DrawingRevisions.RemoveRange(revisions);
         db.IfcReleaseItems.RemoveRange(releaseItems);
@@ -188,9 +182,6 @@ internal static class AggregateDeletionService
         foreach (var member in flowMembers) member.ReportsToMemberId = null;
         db.OperationalProjectMemberRoles.RemoveRange(flowMembers.SelectMany(member => member.Roles));
         db.OperationalProjectMembers.RemoveRange(flowMembers);
-        db.AcceptanceRecords.RemoveRange(acceptanceRecords);
-        db.HandoverStatusHistory.RemoveRange(handoverHistory);
-        db.HandoverRecords.RemoveRange(handoverRecords);
         foreach (var permit in linkedPermits)
             permit.DesignProjectId = null;
         db.DesignProjects.RemoveRange(projects);
@@ -200,9 +191,6 @@ internal static class AggregateDeletionService
         await RemoveTranslationsAsync(db, EntityTypes.ShopDrawing, shopDrawingIds, ct);
         await RemoveTranslationsAsync(db, EntityTypes.DrawingRevision, revisionIds, ct);
         await RemoveTranslationsAsync(db, EntityTypes.IfcRelease, ifcReleaseIds, ct);
-        await RemoveTranslationsAsync(db, EntityTypes.AcceptanceRecord, acceptanceRecordIds, ct);
-        await RemoveTranslationsAsync(db, EntityTypes.AsBuiltDocument, asBuiltDocumentIds, ct);
-        await RemoveTranslationsAsync(db, EntityTypes.HandoverRecord, handoverRecordIds, ct);
         await RemoveTranslationsAsync(db, EntityTypes.DesignProject, foundIds, ct);
     }
 
@@ -226,7 +214,7 @@ internal static class AggregateDeletionService
             .ToListAsync(ct);
         await DeleteDesignProjectsAsync(
             db, designProjectIds, projectDocuments, userId, ct, stageExternalDeletes);
-        await DeleteConstructionWorkAsync(db, projectId, ct);
+        await DeleteConstructionWorkAsync(db, projectId, projectDocuments, userId, ct, stageExternalDeletes);
 
         var opportunities = await db.Opportunities
             .Where(item => item.OperationalProjectId == projectId)
@@ -372,9 +360,27 @@ internal static class AggregateDeletionService
         db.OperationalProjects.Remove(project);
     }
 
-    /// <summary>Construction tasks, site diaries and punch items of a deleted Project, with or without a source dossier (Q-16).</summary>
-    private static async Task DeleteConstructionWorkAsync(AppDbContext db, int projectId, CancellationToken ct)
+    /// <summary>Construction, acceptance, as-built and handover records of a deleted Project, with or without a source dossier (Q-16).</summary>
+    private static async Task DeleteConstructionWorkAsync(AppDbContext db, int projectId,
+        IProjectDocumentStagingService projectDocuments, int? userId, CancellationToken ct, bool stageExternalDeletes)
     {
+        if (stageExternalDeletes)
+            foreach (var reference in await DeletionImpactPlanner.GetCompletionFileReferencesAsync(db, projectId, ct))
+                await RequireStagedDeleteAsync(projectDocuments, projectId, reference.SourceModule,
+                    reference.SourceEntityType, reference.SourceSlot, reference.SourceRecordId, reference.LocalPath, userId, ct);
+        var acceptances = await db.AcceptanceRecords.Where(record => record.OperationalProjectId == projectId).ToListAsync(ct);
+        var asBuiltDocuments = await db.AsBuiltDocuments.Where(document => document.OperationalProjectId == projectId).ToListAsync(ct);
+        var handovers = await db.HandoverRecords.Where(record => record.OperationalProjectId == projectId).ToListAsync(ct);
+        var handoverIds = handovers.Select(record => record.Id).ToList();
+        db.HandoverStatusHistory.RemoveRange(await db.HandoverStatusHistory
+            .Where(history => handoverIds.Contains(history.HandoverRecordId)).ToListAsync(ct));
+        db.HandoverRecords.RemoveRange(handovers);
+        db.AsBuiltDocuments.RemoveRange(asBuiltDocuments);
+        db.AcceptanceRecords.RemoveRange(acceptances);
+        await RemoveTranslationsAsync(db, EntityTypes.AcceptanceRecord, acceptances.Select(record => record.Id).ToList(), ct);
+        await RemoveTranslationsAsync(db, EntityTypes.AsBuiltDocument, asBuiltDocuments.Select(document => document.Id).ToList(), ct);
+        await RemoveTranslationsAsync(db, EntityTypes.HandoverRecord, handoverIds, ct);
+
         var tasks = await db.ConstructionTasks.Where(task => task.OperationalProjectId == projectId).ToListAsync(ct);
         var taskIds = tasks.Select(task => task.Id).ToList();
         db.ConstructionTaskDrawings.RemoveRange(await db.ConstructionTaskDrawings
@@ -382,10 +388,6 @@ internal static class AggregateDeletionService
         db.ConstructionTaskDependencies.RemoveRange(await db.ConstructionTaskDependencies
             .Where(dependency => taskIds.Contains(dependency.TaskId) || taskIds.Contains(dependency.PredecessorTaskId))
             .ToListAsync(ct));
-        foreach (var record in await db.AcceptanceRecords
-            .Where(record => record.ConstructionTaskId.HasValue && taskIds.Contains(record.ConstructionTaskId.Value))
-            .ToListAsync(ct))
-            record.ConstructionTaskId = null;
         db.ConstructionTasks.RemoveRange(tasks);
         var diaries = await db.SiteDiaries.Where(diary => diary.OperationalProjectId == projectId).ToListAsync(ct);
         db.SiteDiaries.RemoveRange(diaries);
@@ -480,30 +482,6 @@ internal static class AggregateDeletionService
             await RequireStagedDeleteAsync(projectDocuments,
                 projectByDesign[document.DesignProjectId], ProjectDocumentSourceModule.Design,
                 nameof(ShopDrawing), "file", document.Id, document.FilePath!, userId, ct);
-        var acceptances = await db.AcceptanceRecords
-            .Where(record => designProjectIds.Contains(record.DesignProjectId) && record.Documents != null)
-            .ToListAsync(ct);
-        foreach (var record in acceptances)
-            foreach (var path in DeserializeManagedPaths(record.Documents, "/files/business-documents/acceptance/"))
-                await RequireStagedDeleteAsync(projectDocuments,
-                    projectByDesign[record.DesignProjectId], ProjectDocumentSourceModule.Acceptance,
-                    nameof(AcceptanceRecord), "documents", record.Id, path, userId, ct);
-        var asBuiltDocuments = await db.AsBuiltDocuments
-            .Where(document => designProjectIds.Contains(document.DesignProjectId) && document.FileUrl != null)
-            .ToListAsync(ct);
-        foreach (var document in asBuiltDocuments)
-            if (document.FileUrl!.StartsWith("/files/business-documents/as-built/", StringComparison.OrdinalIgnoreCase))
-                await RequireStagedDeleteAsync(projectDocuments,
-                    projectByDesign[document.DesignProjectId], ProjectDocumentSourceModule.Acceptance,
-                    nameof(AsBuiltDocument), "file", document.Id, document.FileUrl, userId, ct);
-        var handovers = await db.HandoverRecords
-            .Where(record => designProjectIds.Contains(record.DesignProjectId) && record.Documents != null)
-            .ToListAsync(ct);
-        foreach (var record in handovers)
-            foreach (var path in DeserializeManagedPaths(record.Documents, "/files/business-documents/handover/"))
-                await RequireStagedDeleteAsync(projectDocuments,
-                    projectByDesign[record.DesignProjectId], ProjectDocumentSourceModule.Handover,
-                    nameof(HandoverRecord), "documents", record.Id, path, userId, ct);
     }
 
     private static async Task RequireStagedDeleteAsync(
@@ -521,17 +499,6 @@ internal static class AggregateDeletionService
                 projectId, sourceModule, sourceEntityType, sourceSlot, sourceRecordId, localPath, userId, ct))
             throw new AggregateDeletionBlockedException(
                 $"Không thể dọn an toàn tệp '{localPath}'. Vui lòng đồng bộ tệp vào hồ sơ dự án rồi thử lại.");
-    }
-
-    private static IEnumerable<string> DeserializeManagedPaths(string? json, string prefix)
-    {
-        if (string.IsNullOrWhiteSpace(json)) yield break;
-        List<string>? paths;
-        try { paths = System.Text.Json.JsonSerializer.Deserialize<List<string>>(json); }
-        catch (System.Text.Json.JsonException) { yield break; }
-        if (paths is null) yield break;
-        foreach (var path in paths.Select(value => value?.Trim()).Where(value => !string.IsNullOrWhiteSpace(value)))
-            if (path!.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)) yield return path;
     }
 
     private static async Task RemoveTranslationsAsync(
