@@ -75,6 +75,12 @@ public static class ProjectBoqTemplateCatalog
 
     private static readonly ConcurrentDictionary<string, IReadOnlyList<BoqOutlineSheet>> Outlines = new(StringComparer.OrdinalIgnoreCase);
 
+    // Column titles of each template sheet, to find the columns of a file the customer cut down (FR-004a).
+    public static IReadOnlyDictionary<string, IReadOnlyList<BoqColumnTitle>> Titles(BoqTemplate template) =>
+        TitleCache.GetOrAdd(template.Code, _ => ProjectBoqWorkbookParser.Titles(ReadFile(template), template));
+
+    private static readonly ConcurrentDictionary<string, IReadOnlyDictionary<string, IReadOnlyList<BoqColumnTitle>>> TitleCache = new(StringComparer.OrdinalIgnoreCase);
+
     private static IReadOnlyList<BoqTemplate> Load()
     {
         using var stream = Resource("templates.json");

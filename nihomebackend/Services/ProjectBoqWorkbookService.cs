@@ -12,6 +12,8 @@ public sealed class ProjectBoqWorkbookPreview
     public int MissingPriceCount { get; init; }
     public int MissingUnitCount { get; init; }
     public decimal Total { get; init; }
+    public int WarningCount { get; init; }
+    public List<BoqWorkbookIssue> Warnings { get; init; } = [];
 }
 
 public sealed class ProjectBoqWorkbookService(IProcurementService procurement, IBusinessDocumentStorageService storage)
@@ -30,24 +32,30 @@ public sealed class ProjectBoqWorkbookService(IProcurementService procurement, I
             MissingPriceCount = parsed.Sheets.Sum(sheet => sheet.MissingPriceCount),
             MissingUnitCount = parsed.Sheets.Sum(sheet => sheet.MissingUnitCount),
             Total = parsed.Sheets.Sum(sheet => sheet.Total),
+            WarningCount = parsed.WarningCount,
+            Warnings = parsed.Warnings,
         };
     }
 
-    public async Task<ProjectBoqRevisionResponse> ImportAsync(
+    // Returns the notices the uploader confirmed, for the audit log (owner decision 2026-12-08).
+    public async Task<(ProjectBoqRevisionResponse Revision, List<BoqWorkbookIssue> Warnings)> ImportAsync(
         int projectId, string? templateCode, IFormFile? file, string? sourceHash, int? upstreamContractId, int userId, CancellationToken ct,
-        int? sourceWorkPackageId = null)
+        int? sourceWorkPackageId = null, bool acceptWarnings = false)
     {
         await procurement.EnsureBoqUploadAllowedAsync(projectId, upstreamContractId, ct);
         var (template, parsed) = await ParseAsync(templateCode, file, ct);
         if (!string.Equals(sourceHash, parsed.Sha256, StringComparison.OrdinalIgnoreCase)) throw new BoqWorkbookException("changedFile");
+        // The server holds the confirmation (FR-004a): notices that were not accepted stop the import.
+        if (parsed.WarningCount > 0 && !acceptWarnings) throw new BoqWorkbookException("warningsNotAccepted");
         var existing = await procurement.FindDraftWorkbookRevisionAsync(
             projectId, template.Code, parsed.Sha256, upstreamContractId, ct, sourceWorkPackageId);
-        if (existing != null) return existing;
+        if (existing != null) return (existing, parsed.Warnings);
         var stored = await storage.StoreAsync(file, BusinessDocumentArea.Boq, ct);
         try
         {
-            return await procurement.CreateBoqRevisionFromWorkbookAsync(projectId,
-                new(template, Path.GetFileName(file!.FileName), stored.Path, upstreamContractId, parsed, sourceWorkPackageId), userId, ct);
+            return (await procurement.CreateBoqRevisionFromWorkbookAsync(projectId,
+                new(template, Path.GetFileName(file!.FileName), stored.Path, upstreamContractId, parsed, sourceWorkPackageId), userId, ct),
+                parsed.Warnings);
         }
         catch
         {

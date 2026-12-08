@@ -84,6 +84,9 @@ export interface ProjectBoqWorkbookPreviewResponse {
   missingPriceCount: number;
   missingUnitCount: number;
   total: number;
+  // Parts of the template the file lacks; the import needs acceptWarnings when there are any.
+  warningCount: number;
+  warnings: { code: string; sheet?: string | null; cell?: string | null; limit?: string | null }[];
 }
 
 export interface ProjectBoqRevisionResponse {

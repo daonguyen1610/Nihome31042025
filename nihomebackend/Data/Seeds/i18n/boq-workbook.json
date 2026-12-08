@@ -790,5 +790,69 @@
     "en": "{count} items still have no unit price. Fill the prices in Excel and upload again before submitting.",
     "zh": "还有{count}个条目没有单价。请在Excel中补全单价并重新上传后再提交。",
     "ja": "{count}項目に単価がありません。Excelで単価を入力し再アップロードしてから申請してください。"
+  },
+  {
+    "key": "boqWorkbook.warningsTitle",
+    "category": "procurement",
+    "vi": "File thiếu {count} phần của mẫu. Hệ thống vẫn đọc phần còn lại như dưới đây:",
+    "en": "The file lacks {count} parts of the form. The rest is read as shown below:",
+    "zh": "文件缺少模板的 {count} 个部分。其余部分按下列方式读取：",
+    "ja": "ファイルには様式の {count} 箇所がありません。残りは以下のとおり読み取ります："
+  },
+  {
+    "key": "boqWorkbook.acceptWarnings",
+    "category": "procurement",
+    "vi": "Tôi đã đọc các thông báo trên và vẫn muốn lưu BOQ này.",
+    "en": "I have read the notices above and still want to save this BOQ.",
+    "zh": "我已阅读上述提示，仍要保存此 BOQ。",
+    "ja": "上記のお知らせを読み、このBOQを保存します。"
+  },
+  {
+    "key": "boqWorkbook.warning.sheetMissing",
+    "category": "procurement",
+    "vi": "Sheet này của mẫu không có trong file nên được bỏ qua.",
+    "en": "This form sheet is not in the file, so it is skipped.",
+    "zh": "文件中没有模板的此工作表，已跳过。",
+    "ja": "様式のこのシートはファイルにないため、スキップします。"
+  },
+  {
+    "key": "boqWorkbook.warning.unknownSheet",
+    "category": "procurement",
+    "vi": "Sheet này không có trong mẫu nên không được đọc.",
+    "en": "This sheet is not in the form, so it is not read.",
+    "zh": "此工作表不在模板中，不会读取。",
+    "ja": "このシートは様式にないため、読み取りません。"
+  },
+  {
+    "key": "boqWorkbook.warning.totalRowMissing",
+    "category": "procurement",
+    "vi": "Không có dòng tổng của sheet nên không đối chiếu được tổng tiền.",
+    "en": "The sheet has no total row, so its total cannot be checked.",
+    "zh": "工作表没有合计行，无法核对合计金额。",
+    "ja": "シートに合計行がないため、合計金額を照合できません。"
+  },
+  {
+    "key": "boqWorkbook.warning.columnMissing",
+    "category": "procurement",
+    "vi": "Không có cột “{limit}” của mẫu; các ô của cột này được để trống.",
+    "en": "The form's “{limit}” column is missing; its cells are left blank.",
+    "zh": "缺少模板的“{limit}”列；该列单元格留空。",
+    "ja": "様式の「{limit}」列がありません。この列のセルは空欄として扱います。"
+  },
+  {
+    "key": "boqWorkbook.warning.sheetNotRead",
+    "category": "procurement",
+    "vi": "Sheet này không được đọc vì thiếu hoặc đổi tên cột bắt buộc của mẫu (STT, tên hạng mục, khối lượng, đơn giá, thành tiền). Giữ nguyên các cột này nếu cần đọc sheet.",
+    "en": "This sheet is not read because a required form column (No., item name, quantity, unit price, amount) is missing or renamed. Keep those columns to have the sheet read.",
+    "zh": "此工作表未读取，因为模板必需列（序号、项目名称、数量、单价、金额）缺失或被改名。如需读取，请保留这些列。",
+    "ja": "様式の必須列（No.、項目名、数量、単価、金額）がないか名前が変わっているため、このシートは読み取りません。読み取るにはこれらの列を残してください。"
+  },
+  {
+    "key": "boqWorkbook.error.warningsNotAccepted",
+    "category": "procurement",
+    "vi": "File thiếu một số phần của mẫu. Đọc các thông báo, đánh dấu đã đọc rồi lưu lại.",
+    "en": "The file lacks some parts of the form. Read the notices, tick that you have read them, then save again.",
+    "zh": "文件缺少模板的部分内容。请阅读提示，勾选已阅读后再保存。",
+    "ja": "ファイルに様式の一部がありません。お知らせを読み、確認にチェックしてから保存し直してください。"
   }
 ]

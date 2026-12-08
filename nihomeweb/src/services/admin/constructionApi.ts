@@ -251,12 +251,13 @@ export const constructionApi = {
   },
   importWorkPackageBoq: (
     packageId: number,
-    body: { templateCode: string; file: File; sourceHash: string },
+    body: { templateCode: string; file: File; sourceHash: string; acceptWarnings: boolean },
   ) => {
     const form = new FormData();
     form.append("templateCode", body.templateCode);
     form.append("file", body.file);
     form.append("sourceHash", body.sourceHash);
+    form.append("acceptWarnings", String(body.acceptWarnings));
     return api.post<WorkPackageBoqWorkbook>(`/work-packages/${packageId}/boq-workbooks`, form);
   },
   downloadWorkPackageBoq: (packageId: number, id: number) =>
@@ -316,12 +317,19 @@ export const constructionApi = {
   },
   importProjectBoqWorkbook: (
     projectId: number,
-    body: { templateCode: string; file: File; sourceHash: string; upstreamContractId?: number },
+    body: {
+      templateCode: string;
+      file: File;
+      sourceHash: string;
+      acceptWarnings: boolean;
+      upstreamContractId?: number;
+    },
   ) => {
     const form = new FormData();
     form.append("templateCode", body.templateCode);
     form.append("file", body.file);
     form.append("sourceHash", body.sourceHash);
+    form.append("acceptWarnings", String(body.acceptWarnings));
     if (body.upstreamContractId) form.append("upstreamContractId", String(body.upstreamContractId));
     return api.post<ProjectBoqRevisionResponse>(
       `/operational-projects/${projectId}/procurement/boq-workbooks`,

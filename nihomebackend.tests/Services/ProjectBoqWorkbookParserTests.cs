@@ -98,11 +98,14 @@ public sealed class ProjectBoqWorkbookParserTests
     }
 
     [Fact]
-    public void Parse_LayoutDifferentFromTheTemplate_IsRejected()
+    public void Parse_RenamedSheetOrTotalLabel_AreNotices()
     {
-        Assert.Equal(["headerMismatch@E15"], Issues(ProjectBoqWorkbookParser.Parse(Filled(sheet => sheet.Cell("E15").Value = "SL"), Template)));
-        Assert.Equal(["sheetMissing@", "unknownSheet@"], Issues(ProjectBoqWorkbookParser.Parse(Filled(sheet => sheet.Name = "Khac"), Template)).OrderBy(code => code));
-        Assert.Contains("totalRowMissing@", Issues(ProjectBoqWorkbookParser.Parse(Filled(sheet => sheet.Cell("B101").Value = "Tổng"), Template)));
+        // A renamed sheet is a template sheet gone plus a sheet added: nothing is read (FR-004a).
+        var renamed = ProjectBoqWorkbookParser.Parse(Filled(sheet => sheet.Name = "Khac"), Template);
+        Assert.Equal(["sheetMissing", "unknownSheet"], renamed.Warnings.Select(warning => warning.Code).OrderBy(code => code));
+        Assert.Equal(["noRows@"], Issues(renamed));
+        var total = ProjectBoqWorkbookParser.Parse(Filled(sheet => sheet.Cell("B101").Value = "Tổng"), Template);
+        Assert.Contains("totalRowMissing", total.Warnings.Select(warning => warning.Code));
     }
 
     [Fact]

@@ -22,6 +22,9 @@ public sealed class BoqWorkbookParseResult
     public int IssueCount { get; private set; }
     public List<BoqWorkbookLine> Lines { get; } = [];
     public List<BoqWorkbookSheetSummary> Sheets { get; } = [];
+    // Parts of the template the file does not have; the uploader confirms them before the import (FR-004a).
+    public List<BoqWorkbookIssue> Warnings { get; } = [];
+    public int WarningCount { get; private set; }
     public string Sha256 { get; set; } = string.Empty;
     public bool IsValid => IssueCount == 0;
 
@@ -30,6 +33,20 @@ public sealed class BoqWorkbookParseResult
         IssueCount++;
         if (Issues.Count < MaxReportedIssues) Issues.Add(issue);
     }
+
+    public void Warn(BoqWorkbookIssue warning)
+    {
+        WarningCount++;
+        if (Warnings.Count < MaxReportedIssues) Warnings.Add(warning);
+    }
+}
+
+// A column's title rows, normalized (a merged title counts in every column it covers), the row of the template's
+// own title cell for that column (-1 when it has none), and the text to show.
+public sealed record BoqColumnTitle(IReadOnlyList<string> Rows, int Own, string Label)
+{
+    public string Full { get; } = string.Join("|", Rows);
+    public string Bottom { get; } = Rows.LastOrDefault(text => text.Length > 0) ?? "";
 }
 
 public sealed class BoqWorkbookException(string code, BoqWorkbookParseResult? result = null, string? limit = null) : Exception($"BOQ workbook: {code}")
@@ -46,7 +63,9 @@ public sealed record BoqOutlineSheet(string Name, bool IsData, int ItemCount, IR
 public static partial class ProjectBoqWorkbookParser
 {
     public const long MaxFileBytes = 20 * 1024 * 1024;
-    private const int MaxZipEntries = 500, MaxDescription = 500, MaxUnit = 50, MaxStt = 30;
+    private const int MaxZipEntries = 500, MaxDescription = 500, MaxUnit = 50, MaxStt = 30, MaxColumns = 60;
+    // A template column the file does not have reads as blank: this is the last column of an Excel sheet.
+    private const string Absent = "XFD";
     private const long MaxExpandedBytes = 200L * 1024 * 1024;
     private const decimal MaxNumber = 999999999999m;
 
@@ -61,20 +80,26 @@ public static partial class ProjectBoqWorkbookParser
         using (book)
         {
             var expected = template.Sheets.Select(sheet => sheet.Name).Concat(template.IgnoredSheets).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            // Added sheets are not read (owner decision 2026-12-08).
             foreach (var extra in book.Worksheets.Where(sheet => !expected.Contains(sheet.Name)))
-                result.Add(new("unknownSheet", extra.Name));
+                result.Warn(new("unknownSheet", extra.Name));
             for (var index = 0; index < template.Sheets.Count; index++)
-                ReadSheet(book, template.Sheets[index], index + 1, template.AmountTolerance, result);
+                ReadSheet(book, template, template.Sheets[index], index + 1, result);
         }
         if (result.IsValid && result.Lines.Count == 0) result.Add(new("noRows"));
         return result;
     }
 
-    private static void ReadSheet(XLWorkbook book, BoqTemplateSheet profile, int sheetNumber, decimal tolerance, BoqWorkbookParseResult result)
+    private static void ReadSheet(XLWorkbook book, BoqTemplate template, BoqTemplateSheet profile, int sheetNumber, BoqWorkbookParseResult result)
     {
-        if (!book.TryGetWorksheet(profile.Name, out var sheet)) { result.Add(new("sheetMissing", profile.Name)); return; }
-        var badHeader = profile.Headers.FirstOrDefault(header => Normalize(Text(sheet.Cell(header.Key))) != Normalize(header.Value));
-        if (badHeader.Key != null) { result.Add(new("headerMismatch", profile.Name, badHeader.Key)); return; }
+        if (!book.TryGetWorksheet(profile.Name, out var sheet)) { result.Warn(new("sheetMissing", profile.Name)); return; }
+        var tolerance = template.AmountTolerance;
+        if (profile.Headers.Any(header => Normalize(Text(sheet.Cell(header.Key))) != Normalize(header.Value)))
+        {
+            var moved = Relocate(sheet, profile, ProjectBoqTemplateCatalog.Titles(template)[profile.Name], result);
+            if (moved == null) { result.Warn(new("sheetNotRead", profile.Name)); return; }
+            profile = moved;
+        }
 
         var last = sheet.LastRowUsed(XLCellsUsedOptions.Contents)?.RowNumber() ?? 0;
         string? group = null;
@@ -138,7 +163,7 @@ public static partial class ProjectBoqWorkbookParser
             if (result.IssueCount != before) continue;
             result.Lines.Add(new($"S{sheetNumber:00}-R{row:0000}", profile.Name, row, Truncate(stt, MaxStt), group, description, unit, quantity.Value, price, amount));
         }
-        if (totalCell == null) result.Add(new("totalRowMissing", profile.Name));
+        if (totalCell == null) result.Warn(new("totalRowMissing", profile.Name));
         else
         {
             var sourceTotal = Number(sheet, totalCell, result);
@@ -147,6 +172,132 @@ public static partial class ProjectBoqWorkbookParser
                 result.Add(new("totalMismatch", profile.Name, totalCell));
         }
         result.Sheets.Add(new(profile.Name, items, skipped, missingPrices, missingUnits, total));
+    }
+
+    // The title of each column of every template sheet, read from the template's own workbook.
+    public static IReadOnlyDictionary<string, IReadOnlyList<BoqColumnTitle>> Titles(byte[] content, BoqTemplate template)
+    {
+        using var book = new XLWorkbook(new MemoryStream(content));
+        return template.Sheets.ToDictionary(profile => profile.Name, profile =>
+        {
+            var sheet = book.Worksheet(profile.Name);
+            var top = TitleRows(profile).Top;
+            return (IReadOnlyList<BoqColumnTitle>)Enumerable.Range(1, LastColumn(sheet)).Select(column =>
+            {
+                var letter = XLHelper.GetColumnLetterFromNumber(column);
+                var own = profile.Headers.Keys.FirstOrDefault(cell => Letters().Match(cell).Value == letter);
+                return Title(sheet, profile, 0, column) with { Own = own == null ? -1 : RowOf(own) - top };
+            }).ToList();
+        }, StringComparer.OrdinalIgnoreCase);
+    }
+
+    // The customer deleted columns, or rows above the titles: each template column is found in the file by its
+    // title, in the template's order. A renamed title counts as deleted; a column without a template title is
+    // not read (owner decisions 2026-12-08). Returns null when the item name, the quantity, a price or amount
+    // column, or the STT that tells items apart is gone, or when repeated titles leave a read column unclear.
+    private static BoqTemplateSheet? Relocate(
+        IXLWorksheet sheet, BoqTemplateSheet profile, IReadOnlyList<BoqColumnTitle> titles, BoqWorkbookParseResult result)
+    {
+        var columns = LastColumn(sheet);
+        (int Shift, int[] Map, int Score) best = (0, [], 0);
+        // Rows deleted above the titles move them up; no shift wins a tie.
+        for (var shift = 0; shift > -TitleRows(profile).Top; shift--)
+        {
+            var found = Enumerable.Range(1, columns).Select(column => Title(sheet, profile, shift, column)).ToList();
+            var (map, score) = Align(titles, found);
+            if (score > best.Score) best = (shift, map, score);
+        }
+        if (best.Score == 0) return null;
+        var fileTitles = Enumerable.Range(1, columns).Select(column => Title(sheet, profile, best.Shift, column)).ToList();
+        // Matching from the right as well shows where a repeated title ("Vật tư", "AMOUNT") could sit elsewhere.
+        var fromRight = Align(titles.Reverse().ToList(), fileTitles.AsEnumerable().Reverse().ToList()).Map
+            .Reverse().Select(column => column == 0 ? 0 : columns + 1 - column).ToArray();
+        string? Find(string? letter)
+        {
+            if (letter == null) return null;
+            var index = XLHelper.GetColumnNumberFromLetter(letter) - 1;
+            return index < best.Map.Length && best.Map[index] > 0 ? XLHelper.GetColumnLetterFromNumber(best.Map[index]) : Absent;
+        }
+        var required = PriceColumns(profile).Append(profile.DescriptionColumn).Append(profile.QuantityColumn).Append(profile.AmountColumn)
+            .Concat(profile.ItemsWithoutStt ? [] : [profile.SttColumn]).ToList();
+        var read = required.Concat(new[] { profile.SttColumn, profile.SpecColumn, profile.UnitColumn, profile.MeasurementColumn }.OfType<string>()).Distinct().ToList();
+        var unclear = read.Any(letter => XLHelper.GetColumnNumberFromLetter(letter) - 1 is var index &&
+            index < best.Map.Length && best.Map[index] != fromRight[index]);
+        if (unclear || required.Any(letter => Find(letter) == Absent)) return null;
+        foreach (var letter in read.Where(letter => Find(letter) == Absent))
+            result.Warn(new("columnMissing", profile.Name, Limit: titles[XLHelper.GetColumnNumberFromLetter(letter) - 1].Label));
+        return new BoqTemplateSheet
+        {
+            Name = profile.Name,
+            FirstRow = profile.FirstRow + best.Shift,
+            SttColumn = Find(profile.SttColumn)!,
+            DescriptionColumn = Find(profile.DescriptionColumn)!,
+            DescriptionFirstLine = profile.DescriptionFirstLine,
+            UnitColumn = Find(profile.UnitColumn)!,
+            QuantityColumn = Find(profile.QuantityColumn)!,
+            UnitPriceColumn = Find(profile.UnitPriceColumn)!,
+            AmountColumn = Find(profile.AmountColumn)!,
+            SubtotalPrefix = profile.SubtotalPrefix,
+            TotalLabel = profile.TotalLabel,
+            // The fixed total cell sits in the amount column (GNF J6, Trọn gói K8, CSA Q6).
+            TotalCell = profile.TotalCell is { } total ? $"{Find(Letters().Match(total).Value)}{RowOf(total) + best.Shift}" : null,
+            TotalDecimals = profile.TotalDecimals,
+            ItemsWithoutStt = profile.ItemsWithoutStt,
+            ExtraPriceColumns = profile.ExtraPriceColumns.Select(column => Find(column)!).ToList(),
+            SpecColumn = Find(profile.SpecColumn),
+            MeasurementRows = profile.MeasurementRows,
+            MeasurementColumn = Find(profile.MeasurementColumn),
+        };
+    }
+
+    // Longest run of template titles found in the file in the same order. A match on every title row scores 2;
+    // a match on the column's own title cell (or, without one, its lowest title) scores 1. So "ĐƠN GIÁ / Vật tư"
+    // is not taken for "THÀNH TIỀN / Vật tư", a merged title that lost its first column still matches, a column
+    // whose last title row also holds the customer's first section (PCCC B15) still matches, and a renamed title
+    // cell does not. Map[t] is the file column (1-based) or 0.
+    private static (int[] Map, int Score) Align(IReadOnlyList<BoqColumnTitle> template, IReadOnlyList<BoqColumnTitle> file)
+    {
+        static int Weight(BoqColumnTitle wanted, BoqColumnTitle found) =>
+            wanted.Bottom.Length == 0 ? 0 : wanted.Full == found.Full ? 2
+            : (wanted.Own >= 0 ? wanted.Rows[wanted.Own] == found.Rows[wanted.Own] : wanted.Bottom == found.Bottom) ? 1 : 0;
+        var best = new int[template.Count + 1, file.Count + 1];
+        for (var t = template.Count - 1; t >= 0; t--)
+            for (var f = file.Count - 1; f >= 0; f--)
+            {
+                var weight = Weight(template[t], file[f]);
+                best[t, f] = Math.Max(Math.Max(best[t + 1, f], best[t, f + 1]), weight > 0 ? weight + best[t + 1, f + 1] : 0);
+            }
+        var map = new int[template.Count];
+        for (int t = 0, f = 0; t < template.Count && f < file.Count;)
+        {
+            var weight = Weight(template[t], file[f]);
+            if (weight > 0 && best[t, f] == weight + best[t + 1, f + 1]) map[t++] = ++f;
+            else if (best[t + 1, f] >= best[t, f + 1]) t++;
+            else f++;
+        }
+        return (map, best[0, 0]);
+    }
+
+    private static (int Top, int Bottom) TitleRows(BoqTemplateSheet profile)
+    {
+        var rows = profile.Headers.Keys.Select(RowOf).ToList();
+        return (rows.Min(), rows.Max());
+    }
+
+    private static int RowOf(string cell) => int.Parse(Digits().Match(cell).Value, CultureInfo.InvariantCulture);
+
+    private static int LastColumn(IXLWorksheet sheet) =>
+        Math.Min(sheet.LastColumnUsed(XLCellsUsedOptions.Contents)?.ColumnNumber() ?? 0, MaxColumns);
+
+    private static BoqColumnTitle Title(IXLWorksheet sheet, BoqTemplateSheet profile, int shift, int column)
+    {
+        var (top, bottom) = TitleRows(profile);
+        var texts = Enumerable.Range(top + shift, bottom - top + 1).Select(row =>
+        {
+            var cell = sheet.Cell(row, column);
+            return Text(cell.IsMerged() ? cell.MergedRange().FirstCell() : cell);
+        }).ToList();
+        return new(texts.Select(Normalize).ToList(), -1, string.Join(" ", texts.Where(text => text.Length > 0).Distinct()).Replace("\n", " "));
     }
 
     // The structure of every sheet in a template, read with the same row rules as Parse:
@@ -303,6 +454,12 @@ public static partial class ProjectBoqWorkbookParser
 
     [GeneratedRegex(@"\s+")]
     private static partial Regex Spaces();
+
+    [GeneratedRegex("^[A-Z]+")]
+    private static partial Regex Letters();
+
+    [GeneratedRegex(@"\d+")]
+    private static partial Regex Digits();
 
     private static void EnsureSafe(byte[] content)
     {

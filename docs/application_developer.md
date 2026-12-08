@@ -2078,8 +2078,8 @@ Route `/api/operational-projects/{projectId}/procurement/` (quyền `proc.boq.*`
 | `POST`/`PUT` | `boq-revisions`, `boq-revisions/{id}` | `proc.boq.manage` | Tạo Draft kế tiếp; thay nội dung Draft/Rejected (dòng từ workbook: `workbookReadOnly`) |
 | `POST` | `boq-revisions/{id}/submit`, `/decision` | `proc.boq.manage` / quyết định | Trình (thiếu giá: `missingPrices`); duyệt/từ chối |
 | `GET` | `boq-templates`, `boq-templates/{code}/file` | `proc.boq.view` | Danh sách mẫu, file mẫu |
-| `POST` | `boq-workbooks/preview` | `proc.boq.manage` | Multipart `templateCode`, `file`; tóm tắt theo sheet và `sourceHash`; không lưu |
-| `POST` | `boq-workbooks` | `proc.boq.manage` | `templateCode`, `file`, `sourceHash`, `upstreamContractId` tuỳ chọn; tạo Draft |
+| `POST` | `boq-workbooks/preview` | `proc.boq.manage` | Multipart `templateCode`, `file`; tóm tắt theo sheet, `sourceHash`, `warningCount` và `warnings` (`code`, `sheet`, `limit`); không lưu |
+| `POST` | `boq-workbooks` | `proc.boq.manage` | `templateCode`, `file`, `sourceHash`, `upstreamContractId` tuỳ chọn, `acceptWarnings`; tạo Draft. Có thông báo mà `acceptWarnings` khác `true`: 400 `warningsNotAccepted`, không lưu |
 | `GET` | `boq-revisions/{id}/workbook` | `proc.boq.view` | File đã upload |
 | `POST` | `boq-revisions/{id}/contract` | `proc.boq.approve` | `upstreamContractId`, `rowVersion`; chuyển BOQ thầu đã duyệt thành BOQ hợp đồng |
 
@@ -2091,6 +2091,14 @@ trên UI chỉ ở gói giá đầu vào (10.4); `ProjectBoqSection` (`#project-
 dự án chỉ đọc, ngoại trừ nút **Upload contract BOQ** cho người có `proc.boq.manage` +
 `crm.contracts.view` khi dự án có hợp đồng Upstream đã ký. QS có `proc.boq.view` và
 `proc.boq.manage` (`20261108100000_GrantQsProjectBoqPermissions`).
+
+Đọc file theo mẫu bị khách cắt bớt (FR-004a, #576), trong `ProjectBoqWorkbookParser`:
+
+- Khi ô tiêu đề của một sheet khớp `headers` trong `templates.json`, sheet được đọc như cũ.
+- Khi không khớp, `Relocate` tìm lại từng cột theo tiêu đề của chính file mẫu (`ProjectBoqTemplateCatalog.Titles`, đọc một lần mỗi mẫu). Tiêu đề gồm các dòng tiêu đề; ô gộp tính cho mọi cột nó phủ. Cột được ghép theo thứ tự (dãy con chung dài nhất), khớp đủ các dòng được 2 điểm, chỉ khớp dòng dưới cùng được 1 điểm. Dòng tiêu đề được dò lên trên khi khách xoá dòng phía trên; không dò xuống.
+- Cột không tìm thấy đọc là trống (cột `XFD`). Thiếu tên hạng mục, khối lượng, cột đơn giá, thành tiền, hoặc STT ở mẫu nhận hạng mục bằng STT: sheet không được đọc. Ghép từ trái và từ phải cho kết quả khác nhau ở một cột được đọc (tiêu đề lặp): sheet cũng không được đọc.
+- Thông báo (`BoqWorkbookParseResult.Warnings`): `sheetMissing`, `unknownSheet`, `totalRowMissing`, `columnMissing` (`limit` là tiêu đề cột của mẫu), `sheetNotRead`. `headerMismatch` không còn được trả. Các lỗi số, công thức, độ dài, lệch thành tiền và tổng, `noRows` vẫn chặn như trước.
+- Import của cả BOQ dự án và gói giá đầu vào (`work-packages/{id}/boq-workbooks`) nhận `acceptWarnings`. Audit `proc.boq.workbook.import` và `work.packages.boq-workbook.import` ghi `Warnings` (mã, sheet, cột) trong `NewValue`.
 
 BOQ thầu và BOQ hợp đồng:
 
