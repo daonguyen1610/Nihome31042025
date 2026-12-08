@@ -119,7 +119,7 @@ public sealed class ProjectBoqTemplateDeletionTests
         var result = Parse(Pccc(sheet => sheet.Column(column).Delete()));
 
         Assert.Equal(["sheetNotRead@ptct!"], Codes(result.Warnings));
-        Assert.Equal(["noRows@!"], Codes(result.Issues));
+        Assert.Equal(["sheetNotRead@ptct!"], Codes(result.Issues));
     }
 
     [Fact]
@@ -128,7 +128,7 @@ public sealed class ProjectBoqTemplateDeletionTests
         var result = Parse(Pccc(sheet => sheet.Cell("E15").Value = "SL"));
 
         Assert.True(Codes(result.Warnings).SequenceEqual(["sheetNotRead@ptct!"]), string.Join(", ", Codes(result.Warnings).Concat(Codes(result.Issues))));
-        Assert.Equal(["noRows@!"], Codes(result.Issues));
+        Assert.Equal(["sheetNotRead@ptct!"], Codes(result.Issues));
     }
 
     [Fact]
@@ -187,5 +187,64 @@ public sealed class ProjectBoqTemplateDeletionTests
 
         Assert.Equal(template.Sheets.Select(profile => $"columnMissing@{profile.Name}!").OrderBy(text => text),
             Codes(result.Warnings).OrderBy(text => text));
+    }
+
+    // GNF keeps each sheet total in a row under the titles; deleting it is a notice, the items stay the same.
+    [Theory]
+    [InlineData("1.Công Tác Tạm", "E7", "F7")]
+    [InlineData("2.Nhà Xưởng & Văn Phòng", "E30", "F30")]
+    public void DeletedFixedTotalRow_IsANoticeAndKeepsTheItems(string name, string quantity, string price)
+    {
+        var template = ProjectBoqTemplateCatalog.Find("NHA-XUONG")!;
+        byte[] Filled(bool deleteTotalRow)
+        {
+            using var book = new XLWorkbook(new MemoryStream(ProjectBoqTemplateCatalog.ReadFile(template)));
+            var sheet = book.Worksheet(name);
+            sheet.Cell(quantity).Value = 10;
+            sheet.Cell(price).Value = 1000;
+            if (deleteTotalRow) sheet.Row(6).Delete();
+            book.RecalculateAllFormulas();
+            using var output = new MemoryStream();
+            book.SaveAs(output, new SaveOptions { EvaluateFormulasBeforeSaving = true });
+            return output.ToArray();
+        }
+        var untouched = ProjectBoqWorkbookParser.Parse(Filled(false), template);
+
+        var result = ProjectBoqWorkbookParser.Parse(Filled(true), template);
+
+        Assert.True(result.IsValid, string.Join(", ", Codes(result.Issues)));
+        Assert.Equal([$"totalRowMissing@{name}!"], Codes(result.Warnings));
+        Assert.Equal(untouched.Lines.Select(line => (line.Description, line.Amount)), result.Lines.Select(line => (line.Description, line.Amount)));
+    }
+
+    // GNF items often carry no number, so the unit tells them from headings; without it the sections must not change.
+    [Fact]
+    public void DeletedUnitColumn_KeepsTheSectionOfEachLine()
+    {
+        var template = ProjectBoqTemplateCatalog.Find("NHA-XUONG")!;
+        (string Sheet, int Row)[] items = [("2.Nhà Xưởng & Văn Phòng", 30), ("C4.Hệ Thống Điện & Điện Nhẹ ", 39)];
+        byte[] Filled(bool deleteUnit)
+        {
+            using var book = new XLWorkbook(new MemoryStream(ProjectBoqTemplateCatalog.ReadFile(template)));
+            foreach (var (name, row) in items)
+            {
+                var profile = template.Sheets.Single(sheet => sheet.Name == name);
+                var sheet = book.Worksheet(name);
+                sheet.Cell($"{profile.QuantityColumn}{row}").Value = 1;
+                sheet.Cell($"{profile.UnitPriceColumn}{row}").Value = 1000;
+                sheet.Cell($"{profile.AmountColumn}{row}").Value = 1000;
+                if (deleteUnit) sheet.Column(profile.UnitColumn).Delete();
+            }
+            using var output = new MemoryStream();
+            book.SaveAs(output);
+            return output.ToArray();
+        }
+        var untouched = ProjectBoqWorkbookParser.Parse(Filled(false), template);
+
+        var result = ProjectBoqWorkbookParser.Parse(Filled(true), template);
+
+        Assert.Equal(items.Length, result.Lines.Count);
+        Assert.Equal(untouched.Lines.Select(line => (line.SheetName, line.SourceRow, line.GroupName)),
+            result.Lines.Select(line => (line.SheetName, line.SourceRow, line.GroupName)));
     }
 }

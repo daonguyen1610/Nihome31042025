@@ -2096,6 +2096,9 @@ dự án chỉ đọc, ngoại trừ nút **Upload contract BOQ** cho người c
 
 - Khi ô tiêu đề của một sheet khớp `headers` trong `templates.json`, sheet được đọc như cũ.
 - Khi không khớp, `Relocate` tìm lại từng cột theo tiêu đề của chính file mẫu (`ProjectBoqTemplateCatalog.Titles`, đọc một lần mỗi mẫu). Tiêu đề gồm các dòng tiêu đề; ô gộp tính cho mọi cột nó phủ. Cột được ghép theo thứ tự (dãy con chung dài nhất), khớp đủ các dòng được 2 điểm, chỉ khớp dòng dưới cùng được 1 điểm. Dòng tiêu đề được dò lên trên khi khách xoá dòng phía trên; không dò xuống.
+- Dòng tổng cố định dưới tiêu đề (`totalCell`: GNF, Trọn gói, CSA) bị xoá được nhận ra khi dòng ở đúng vị trí đó mang STT và tên của dòng kế tiếp trong mẫu (`ProjectBoqTemplateCatalog.Shapes`).
+- Mất cột ĐVT hoặc đo bóc: tiêu đề nhóm phải có trong `Outline` của mẫu.
+- Không đọc được hạng mục nào: 400 nêu `sheetNotRead` (và `sheetMissing` khi không sheet nào đọc được), kèm `noRows` nếu vẫn có sheet đọc được.
 - Cột không tìm thấy đọc là trống (cột `XFD`). Thiếu tên hạng mục, khối lượng, cột đơn giá, thành tiền, hoặc STT ở mẫu nhận hạng mục bằng STT: sheet không được đọc. Ghép từ trái và từ phải cho kết quả khác nhau ở một cột được đọc (tiêu đề lặp): sheet cũng không được đọc.
 - Thông báo (`BoqWorkbookParseResult.Warnings`): `sheetMissing`, `unknownSheet`, `totalRowMissing`, `columnMissing` (`limit` là tiêu đề cột của mẫu), `sheetNotRead`. `headerMismatch` không còn được trả. Các lỗi số, công thức, độ dài, lệch thành tiền và tổng, `noRows` vẫn chặn như trước.
 - Import của cả BOQ dự án và gói giá đầu vào (`work-packages/{id}/boq-workbooks`) nhận `acceptWarnings`. Audit `proc.boq.workbook.import` và `work.packages.boq-workbook.import` ghi `Warnings` (mã, sheet, cột) trong `NewValue`.

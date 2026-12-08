@@ -1,4 +1,4 @@
-[
+﻿[
   {
     "key": "boqWorkbook.template.pcccCanHo",
     "category": "procurement",
@@ -794,10 +794,10 @@
   {
     "key": "boqWorkbook.warningsTitle",
     "category": "procurement",
-    "vi": "File thiếu {count} phần của mẫu. Hệ thống vẫn đọc phần còn lại như dưới đây:",
-    "en": "The file lacks {count} parts of the form. The rest is read as shown below:",
-    "zh": "文件缺少模板的 {count} 个部分。其余部分按下列方式读取：",
-    "ja": "ファイルには様式の {count} 箇所がありません。残りは以下のとおり読み取ります："
+    "vi": "File khác mẫu ở {count} chỗ. Hệ thống vẫn đọc phần khớp mẫu như dưới đây:",
+    "en": "The file differs from the form in {count} places. The matching parts are read as shown below:",
+    "zh": "文件与模板有 {count} 处不同。与模板一致的部分按下列方式读取：",
+    "ja": "ファイルは様式と {count} 箇所異なります。様式と一致する部分は以下のとおり読み取ります："
   },
   {
     "key": "boqWorkbook.acceptWarnings",
@@ -850,9 +850,17 @@
   {
     "key": "boqWorkbook.error.warningsNotAccepted",
     "category": "procurement",
-    "vi": "File thiếu một số phần của mẫu. Đọc các thông báo, đánh dấu đã đọc rồi lưu lại.",
-    "en": "The file lacks some parts of the form. Read the notices, tick that you have read them, then save again.",
-    "zh": "文件缺少模板的部分内容。请阅读提示，勾选已阅读后再保存。",
-    "ja": "ファイルに様式の一部がありません。お知らせを読み、確認にチェックしてから保存し直してください。"
+    "vi": "File khác mẫu. Đọc các thông báo, đánh dấu đã đọc rồi lưu lại.",
+    "en": "The file differs from the form. Read the notices, tick that you have read them, then save again.",
+    "zh": "文件与模板不一致。请阅读提示，勾选已阅读后再保存。",
+    "ja": "ファイルが様式と異なります。お知らせを読み、確認にチェックしてから保存し直してください。"
+  },
+  {
+    "key": "boqWorkbook.error.sheetNotRead",
+    "category": "procurement",
+    "vi": "Sheet này không đọc được vì thiếu hoặc đổi tên cột bắt buộc (STT, tên hạng mục, khối lượng, đơn giá, thành tiền). Khôi phục cột và tiêu đề như mẫu rồi upload lại.",
+    "en": "This sheet cannot be read: a required column (No., item name, quantity, unit price, amount) is missing or renamed. Restore the column and its title as in the form, then upload again.",
+    "zh": "无法读取此工作表：缺少必需列（序号、项目名称、数量、单价、金额）或列名被改。请按模板恢复列和标题后重新上传。",
+    "ja": "このシートは読み取れません。必須列（No.、項目名、数量、単価、金額）がないか名前が変わっています。様式どおりに列と見出しを戻して再アップロードしてください。"
   }
 ]

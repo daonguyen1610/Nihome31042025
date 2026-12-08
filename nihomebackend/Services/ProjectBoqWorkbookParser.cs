@@ -43,6 +43,9 @@ public sealed class BoqWorkbookParseResult
 
 // A column's title rows, normalized (a merged title counts in every column it covers), the row of the template's
 // own title cell for that column (-1 when it has none), and the text to show.
+// A template sheet's column titles, and its fixed total row and the row below as "STT|description" ("|" if none).
+public sealed record BoqSheetShape(IReadOnlyList<BoqColumnTitle> Columns, string TotalRow, string BelowTotal);
+
 public sealed record BoqColumnTitle(IReadOnlyList<string> Rows, int Own, string Label)
 {
     public string Full { get; } = string.Join("|", Rows);
@@ -86,7 +89,14 @@ public static partial class ProjectBoqWorkbookParser
             for (var index = 0; index < template.Sheets.Count; index++)
                 ReadSheet(book, template, template.Sheets[index], index + 1, result);
         }
-        if (result.IsValid && result.Lines.Count == 0) result.Add(new("noRows"));
+        if (result.IsValid && result.Lines.Count == 0)
+        {
+            // Name the sheets that were not read: "enter quantities" alone is wrong advice for them.
+            var anyRead = result.Sheets.Count > 0;
+            var unread = result.Warnings.Where(warning => warning.Code == "sheetNotRead" || !anyRead && warning.Code == "sheetMissing").ToList();
+            unread.ForEach(result.Add);
+            if (anyRead || unread.Count == 0) result.Add(new("noRows"));
+        }
         return result;
     }
 
@@ -94,19 +104,35 @@ public static partial class ProjectBoqWorkbookParser
     {
         if (!book.TryGetWorksheet(profile.Name, out var sheet)) { result.Warn(new("sheetMissing", profile.Name)); return; }
         var tolerance = template.AmountTolerance;
+        var shape = ProjectBoqTemplateCatalog.Shapes(template)[profile.Name];
         if (profile.Headers.Any(header => Normalize(Text(sheet.Cell(header.Key))) != Normalize(header.Value)))
         {
-            var moved = Relocate(sheet, profile, ProjectBoqTemplateCatalog.Titles(template)[profile.Name], result);
+            var moved = Relocate(sheet, profile, shape.Columns, result);
             if (moved == null) { result.Warn(new("sheetNotRead", profile.Name)); return; }
             profile = moved;
+        }
+        var firstRow = profile.FirstRow;
+        var totalCell = profile.TotalCell;
+        // GNF, Trọn gói and CSA keep the sheet total in a row under the titles. When the customer deleted that
+        // row, the row below it moved up into its place.
+        if (totalCell != null && shape.BelowTotal != "|" && shape.BelowTotal != shape.TotalRow &&
+            RowText(sheet, profile, RowOf(totalCell)) == shape.BelowTotal)
+        {
+            if (RowOf(totalCell) < firstRow) firstRow--;
+            totalCell = null;
         }
 
         var last = sheet.LastRowUsed(XLCellsUsedOptions.Contents)?.RowNumber() ?? 0;
         string? group = null;
         int items = 0, skipped = 0, missingPrices = 0, missingUnits = 0;
         decimal total = 0;
-        var totalCell = profile.TotalCell;
-        for (var row = profile.FirstRow; row <= last; row++)
+        // Without the unit or measurement column an unused item or a measurement line looks like a heading.
+        // Added rows are not supported, so a real heading is one the template has.
+        var headings = profile.UnitColumn == Absent || profile.MeasurementColumn == Absent
+            ? ProjectBoqTemplateCatalog.Outline(template).First(outline => outline.Name.Equals(profile.Name, StringComparison.OrdinalIgnoreCase))
+                .Rows.Where(outline => outline.Kind == "group").Select(outline => Normalize(outline.Description)).ToHashSet()
+            : null;
+        for (var row = firstRow; row <= last; row++)
         {
             var stt = Text(sheet.Cell($"{profile.SttColumn}{row}"));
             var description = Description(sheet, profile, row);
@@ -119,7 +145,8 @@ public static partial class ProjectBoqWorkbookParser
             var unit = Text(sheet.Cell($"{profile.UnitColumn}{row}"));
             var isItem = IsItem(sheet, profile, row, stt, unit);
             // Measurement quantities can be negative (openings deducted from a wall), so they are not read.
-            if (!isItem && IsMeasurement(sheet, profile, row, last))
+            var templateHeading = headings?.Contains(normalized) == true && !Filled(sheet.Cell($"{profile.QuantityColumn}{row}"));
+            if (!isItem && !templateHeading && IsMeasurement(sheet, profile, row, last))
             {
                 if (HasPrice(sheet, profile, row)) result.Add(new("sttRequired", profile.Name, $"{profile.SttColumn}{row}"));
                 continue;
@@ -130,7 +157,7 @@ public static partial class ProjectBoqWorkbookParser
             {
                 // Without item numbers a heading may carry a count, such as 41 manholes; it has no price.
                 if (quantity is > 0 && !profile.ItemsWithoutStt) result.Add(new("sttRequired", profile.Name, $"{profile.SttColumn}{row}"));
-                else if (description.Length > 0 && !IsSubtotal(profile, normalized)) group = description;
+                else if (description.Length > 0 && !IsSubtotal(profile, normalized) && headings?.Contains(normalized) != false) group = description;
                 continue;
             }
             var unitPrice = UnitPrice(sheet, profile, row, result);
@@ -174,22 +201,28 @@ public static partial class ProjectBoqWorkbookParser
         result.Sheets.Add(new(profile.Name, items, skipped, missingPrices, missingUnits, total));
     }
 
-    // The title of each column of every template sheet, read from the template's own workbook.
-    public static IReadOnlyDictionary<string, IReadOnlyList<BoqColumnTitle>> Titles(byte[] content, BoqTemplate template)
+    // The title of each column of every template sheet, and the text of its fixed total row and the row below,
+    // read from the template's own workbook.
+    public static IReadOnlyDictionary<string, BoqSheetShape> Shapes(byte[] content, BoqTemplate template)
     {
         using var book = new XLWorkbook(new MemoryStream(content));
         return template.Sheets.ToDictionary(profile => profile.Name, profile =>
         {
             var sheet = book.Worksheet(profile.Name);
             var top = TitleRows(profile).Top;
-            return (IReadOnlyList<BoqColumnTitle>)Enumerable.Range(1, LastColumn(sheet)).Select(column =>
+            var columns = Enumerable.Range(1, LastColumn(sheet)).Select(column =>
             {
                 var letter = XLHelper.GetColumnLetterFromNumber(column);
                 var own = profile.Headers.Keys.FirstOrDefault(cell => Letters().Match(cell).Value == letter);
                 return Title(sheet, profile, 0, column) with { Own = own == null ? -1 : RowOf(own) - top };
             }).ToList();
+            var total = profile.TotalCell is { } cell ? RowOf(cell) : 0;
+            return new BoqSheetShape(columns, total > 0 ? RowText(sheet, profile, total) : "|", total > 0 ? RowText(sheet, profile, total + 1) : "|");
         }, StringComparer.OrdinalIgnoreCase);
     }
+
+    private static string RowText(IXLWorksheet sheet, BoqTemplateSheet profile, int row) =>
+        $"{Normalize(Text(sheet.Cell($"{profile.SttColumn}{row}")))}|{Normalize(Text(sheet.Cell($"{profile.DescriptionColumn}{row}")))}";
 
     // The customer deleted columns, or rows above the titles: each template column is found in the file by its
     // title, in the template's order. A renamed title counts as deleted; a column without a template title is

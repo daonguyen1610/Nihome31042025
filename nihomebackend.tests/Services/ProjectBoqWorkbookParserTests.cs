@@ -103,7 +103,7 @@ public sealed class ProjectBoqWorkbookParserTests
         // A renamed sheet is a template sheet gone plus a sheet added: nothing is read (FR-004a).
         var renamed = ProjectBoqWorkbookParser.Parse(Filled(sheet => sheet.Name = "Khac"), Template);
         Assert.Equal(["sheetMissing", "unknownSheet"], renamed.Warnings.Select(warning => warning.Code).OrderBy(code => code));
-        Assert.Equal(["noRows@"], Issues(renamed));
+        Assert.Equal(["sheetMissing@"], Issues(renamed));
         var total = ProjectBoqWorkbookParser.Parse(Filled(sheet => sheet.Cell("B101").Value = "Tổng"), Template);
         Assert.Contains("totalRowMissing", total.Warnings.Select(warning => warning.Code));
     }
