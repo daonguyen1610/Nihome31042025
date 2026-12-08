@@ -434,7 +434,9 @@ function ProjectSummary({ report }: { report: ProjectOperationalReportResponse }
                 {t(reasonLabelKey(design.reasonCode))}
                 {design.incompleteDossierCodes?.length > 0 && (
                   <span className="block">
-                    {t("projectReports.design.incompleteDossiers")}{" "}
+                    {t("projectReports.design.incompleteDossiers")}
+                    {/* zh and ja end the label with a full-width colon, which carries its own space. */}
+                    {t("projectReports.design.incompleteDossiers").endsWith("：") ? "" : " "}
                     {design.incompleteDossierCodes.map((code, index) => (
                       <Fragment key={code}>
                         {index > 0 && ", "}
