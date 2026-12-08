@@ -253,6 +253,7 @@ Phòng CM, BCH và PM làm việc với hồ sơ Thi công theo Dự án, không
 - Q: Bản đã duyệt có được xóa không? → A: Không. Chỉ xóa bản chưa duyệt (nghiệm thu Nháp, Bị từ chối, Đã hủy; hoàn công Nháp, Đã hủy theo câu trả lời bên dưới; bàn giao Nháp, Đã hủy); xóa Dự án vẫn xóa hết.
 - Q: Bộ lọc "Người phụ trách" của nghiệm thu khớp với ai? → A: Người tạo, người gửi duyệt, người phụ trách nhiệm vụ thi công được gắn, PM của Dự án.
 - Q: Tài liệu hoàn công Đã hủy có xóa vĩnh viễn được không? → A: Có, như nghiệm thu và bàn giao: hoàn công xóa được ở Nháp và Đã hủy.
+- Q: Vai trò mẫu PM, Quản lý thiết kế và Trưởng bộ phận Thiết kế có giữ quyền xem tất cả và quản lý tất cả nghiệm thu, bàn giao không? → A: Không. Ba vai trò này chỉ thấy và sửa ba loại hồ sơ của Dự án mình ở trong đội, như nhật ký và Punch. Trưởng bộ phận Thi công (Phòng CM) được thêm `construction.handover.view.all`. Migration `ScopeCompletionRecordGrantsToTeam` đổi quyền của dữ liệu đang chạy một lần; ADMIN vẫn cấp lại được trong Vai trò.
 
 ## Requirements
 

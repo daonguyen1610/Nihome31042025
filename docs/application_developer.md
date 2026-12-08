@@ -1777,8 +1777,11 @@ nguồn.
   `400 HANDOVER_RESPONSIBLE_CHANGE_FORBIDDEN`.
 - Quyền đọc và ghi theo đội Dự án như bước 2. Xem mọi Dự án giữ quyền riêng của module:
   `construction.acceptance.view.all` cho nghiệm thu và hoàn công, `construction.handover.view.all`
-  cho bàn giao. Người ngoài đội nhận `404`. Trưởng phòng Thi công (`DEPT_HEAD:CONSTRUCTION`) duyệt
-  nghiệm thu và hoàn công của mọi Dự án.
+  cho bàn giao. Người ngoài đội nhận `404`. Trưởng phòng Thi công (`DEPT_HEAD:CONSTRUCTION`) có
+  cả hai quyền này: duyệt nghiệm thu và hoàn công, xem bàn giao của mọi Dự án. PM, Quản lý thiết
+  kế và Trưởng bộ phận Thiết kế không có (seed `construction.acceptance.*`, `construction.handover.*`,
+  dấu `*` chỉ khớp một đoạn). Migration `ScopeCompletionRecordGrantsToTeam` thu các quyền đó của ba
+  vai trò trên dữ liệu đang chạy một lần và ghi một dòng `audit_logs`; ADMIN cấp lại được trong Vai trò.
 - `DELETE` (và xoá nhiều) chỉ cho bản chưa gửi hoặc đã huỷ: nghiệm thu `Draft`, `Rejected`,
   `Cancelled`; hoàn công `Draft`, `Cancelled`; bàn giao `Draft`, `Cancelled`. Bản khác trả
   `400 CONSTRUCTION_RECORD_LOCKED`; xoá nhiều từ chối cả lô khi có một bản bị khoá. UI ẩn nút
@@ -2930,8 +2933,9 @@ Menu Thi công chia theo vai trò; mỗi màn thuộc đúng một mục menu.
   Server luôn kiểm review độc lập: người lập hoặc người gửi biên bản nghiệm thu không
   `/approve` hay từ chối được (`400`), người lập hoặc người gửi nhật ký không `/confirm`
   được. UI ẩn các nút đó theo `createdByUserId`/`submittedByUserId` của dòng.
-- `DEPT_HEAD:CONSTRUCTION` có `construction.acceptance.view.all` và `approve`, không có
-  `manage`: thấy mọi biên bản để duyệt hoặc từ chối (`/reject`), không lập hay sửa.
+- `DEPT_HEAD:CONSTRUCTION` có `construction.acceptance.view.all`, `construction.handover.view.all`
+  và `approve`, không có `manage`: thấy mọi biên bản để duyệt hoặc từ chối (`/reject`), không
+  lập hay sửa.
 - Resource request, hồ sơ QA/QC, QS batch, HSE có `DELETE` sau cùng gate. Chỉ xoá Draft
   và CmRejected (HSE: Draft, Rejected, Cancelled); bản ghi khác phải đi qua chuyển trạng
   thái. Xoá không đụng project document liên kết. Quyền xoá HSE

@@ -31,7 +31,7 @@ public class HandoverRecordsControllerTests : IntegrationTestBase
         var designUserId = await UserIdForRoleAsync("ARCHITECT");
         var pmUserId = await UserIdForRoleAsync("PM");
         var assignedProjectId = await CreateProjectAsync(designLeadUserId: designUserId, teamMemberUserId: designUserId);
-        var outOfScopeProjectId = await CreateProjectAsync();
+        var outOfScopeProjectId = await CreateProjectAsync(projectManagerUserId: pmUserId);
         var assignedTitle = $"Design handover {Guid.NewGuid():N}";
 
         await AuthenticateAsAsync("SUPER_ADMIN");
@@ -179,7 +179,7 @@ public class HandoverRecordsControllerTests : IntegrationTestBase
     public async Task Export_ReturnsUtf8CsvWithExpectedHeadersAndRecord()
     {
         var responsibleUserId = await UserIdForRoleAsync("PM");
-        var projectId = await CreateProjectAsync();
+        var projectId = await CreateProjectAsync(projectManagerUserId: responsibleUserId);
         var uniqueTerm = $"=1+1 Handover {Guid.NewGuid():N}";
         await AuthenticateAsAsync("SUPER_ADMIN");
         var created = await CreateHandoverAsync(projectId, responsibleUserId, uniqueTerm);
@@ -204,7 +204,7 @@ public class HandoverRecordsControllerTests : IntegrationTestBase
     public async Task DocumentContent_RequiresPersistedReferenceAndProjectScope()
     {
         var pmUserId = await UserIdForRoleAsync("PM");
-        var projectId = await CreateProjectAsync();
+        var projectId = await CreateProjectAsync(projectManagerUserId: pmUserId);
         await AuthenticateAsAsync("SUPER_ADMIN");
         using var form = new MultipartFormDataContent();
         var file = new ByteArrayContent(Encoding.UTF8.GetBytes("handover evidence"));

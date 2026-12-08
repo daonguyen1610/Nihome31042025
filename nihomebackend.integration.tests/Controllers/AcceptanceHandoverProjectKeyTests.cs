@@ -127,14 +127,19 @@ public class AcceptanceHandoverProjectKeyTests : IntegrationTestBase
             return (acceptance.Id, asBuilt.Id, handover.Id);
         });
 
-        // The architect is not on this Project's team: nothing is visible and nothing changes.
-        await LoginAsync("ARCHITECT");
-        foreach (var (route, id) in new[] { ("acceptance-records", acceptanceId), ("as-built-documents", asBuiltId), ("handover-records", handoverId) })
+        // Neither is on this Project's team: nothing is visible and nothing changes. The design
+        // manager used to see every Project through construction.acceptance.** (owner decision 2026-12-08).
+        foreach (var outsider in new[] { "ARCHITECT", "DESIGN_MANAGER" })
         {
-            (await Client.GetStringAsync($"/api/{route}?pageSize=200")).Should().NotContain($"\"id\":{id},", route);
-            (await Client.GetAsync($"/api/{route}/{id}")).StatusCode.Should().Be(HttpStatusCode.NotFound, route);
-            (await Client.DeleteAsync($"/api/{route}/{id}")).StatusCode.Should().Be(HttpStatusCode.NotFound, route);
+            await LoginAsync(outsider);
+            foreach (var (route, id) in new[] { ("acceptance-records", acceptanceId), ("as-built-documents", asBuiltId), ("handover-records", handoverId) })
+            {
+                (await Client.GetStringAsync($"/api/{route}?pageSize=200")).Should().NotContain($"\"id\":{id},", $"{outsider} {route}");
+                (await Client.GetAsync($"/api/{route}/{id}")).StatusCode.Should().Be(HttpStatusCode.NotFound, $"{outsider} {route}");
+                (await Client.DeleteAsync($"/api/{route}/{id}")).StatusCode.Should().Be(HttpStatusCode.NotFound, $"{outsider} {route}");
+            }
         }
+        await LoginAsync("ARCHITECT");
         (await Client.PostAsJsonAsync($"/api/as-built-documents/{asBuiltId}/status", new { status = "Draft" }))
             .StatusCode.Should().Be(HttpStatusCode.NotFound);
         (await Client.GetStringAsync("/api/as-built-documents/export")).Should().NotContain("Bản vẽ hoàn công cấp nước ngoài đội");
@@ -143,8 +148,10 @@ public class AcceptanceHandoverProjectKeyTests : IntegrationTestBase
             .Should().Be(AsBuiltStatus.Submitted);
         (await WithDbAsync(db => db.HandoverRecords.CountAsync(item => item.Id == handoverId))).Should().Be(1);
 
-        // The head of Thi công is not on the team either, but reviews every Project (construction.acceptance.view.all).
+        // The head of Thi công is not on the team either, but reviews every Project
+        // (construction.acceptance.view.all) and sees every handover (construction.handover.view.all).
         await LoginAsync("DEPT_HEAD:CONSTRUCTION");
+        (await Client.GetAsync($"/api/handover-records/{handoverId}")).StatusCode.Should().Be(HttpStatusCode.OK);
         (await Client.PostAsJsonAsync($"/api/acceptance-records/{acceptanceId}/approve", new { status = "Approved" }))
             .StatusCode.Should().Be(HttpStatusCode.OK);
         (await Client.PostAsJsonAsync($"/api/as-built-documents/{asBuiltId}/approve", new { status = "Approved" }))
