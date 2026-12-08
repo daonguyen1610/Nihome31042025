@@ -1767,7 +1767,10 @@ nguồn.
   `designProjectId` có thể là `null`. CSV có cột Dự án trước cột bộ hồ sơ.
 - `POST` của ba loại nhận `operationalProjectId` và `designProjectId` tùy chọn, với các mã lỗi
   của bước 2 (`CONSTRUCTION_PROJECT_REQUIRED`, `DESIGN_PROJECT_OTHER_PROJECT`,
-  `DESIGN_PROJECT_NOT_VIEWABLE`, `409 CONSTRUCTION_CODE_CONFLICT`). Mã `A-nnn` và `AB-nnn` cấp
+  `DESIGN_PROJECT_NOT_VIEWABLE`, `409 CONSTRUCTION_CODE_CONFLICT`), cùng `DESIGN_PROJECT_NOT_FOUND`
+  khi bộ hồ sơ nguồn không còn và `CONSTRUCTION_PROJECT_NOT_ON_TEAM` khi người tạo nghiệm thu
+  hoặc bàn giao không ở trong đội Dự án. `DESIGN_PROJECT_NOT_FOUND` áp cho cả sáu loại hồ sơ thi
+  công. Mã `A-nnn` và `AB-nnn` cấp
   theo Dự án; tiêu đề hoàn công không trùng trong Dự án (không phân biệt hoa thường). `PUT` không
   đổi Dự án và bộ hồ sơ nguồn.
 - Mọi thành viên đội Dự án tạo được nghiệm thu; hạng mục gắn kèm phải cùng Dự án. Người phụ
@@ -1777,7 +1780,8 @@ nguồn.
   `400 HANDOVER_RESPONSIBLE_CHANGE_FORBIDDEN`.
 - Quyền đọc và ghi theo đội Dự án như bước 2. Xem mọi Dự án giữ quyền riêng của module:
   `construction.acceptance.view.all` cho nghiệm thu và hoàn công, `construction.handover.view.all`
-  cho bàn giao. Người ngoài đội nhận `404`. Trưởng phòng Thi công (`DEPT_HEAD:CONSTRUCTION`) có
+  cho bàn giao. Người ngoài đội nhận `404`. Ghi bàn giao (tạo, sửa, chuyển trạng thái, hoàn tất,
+  xoá) ngoài đội cần thêm `construction.handover.manage.all`. Trưởng phòng Thi công (`DEPT_HEAD:CONSTRUCTION`) có
   cả hai quyền này: duyệt nghiệm thu và hoàn công, xem bàn giao của mọi Dự án. PM, Quản lý thiết
   kế và Trưởng bộ phận Thiết kế không có (seed `construction.acceptance.*`, `construction.handover.*`,
   dấu `*` chỉ khớp một đoạn). Migration `ScopeCompletionRecordGrantsToTeam` thu các quyền đó của ba
