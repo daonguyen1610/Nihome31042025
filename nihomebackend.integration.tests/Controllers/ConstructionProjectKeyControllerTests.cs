@@ -63,7 +63,7 @@ public class ConstructionProjectKeyControllerTests : IntegrationTestBase
         var (first, customerId) = await CreateDossierAsync(pmId, null);
         var projectId = await WithDbAsync(async db =>
         {
-            var project = new OperationalProject { Code = $"PJ-Q16-{Guid.NewGuid():N}"[..16], Name = "Dự án một bàn giao", CustomerId = customerId };
+            var project = new OperationalProject { Code = $"PJ-Q16-{Guid.NewGuid():N}"[..16], Name = "Dự án một bàn giao", CustomerId = customerId, ProjectManagerUserId = pmId };
             db.OperationalProjects.Add(project);
             await db.SaveChangesAsync();
             (await db.DesignProjects.SingleAsync(item => item.Id == first)).OperationalProjectId = project.Id;

@@ -192,8 +192,9 @@ public class AcceptanceRecordServiceTests : IDisposable
     {
         var req = Req("A");
         req.DesignProjectId = 9999;
-        await Assert.ThrowsAsync<AcceptanceRecordOperationException>(
+        var missing = await Assert.ThrowsAsync<ConstructionProjectKeyException>(
             () => _sut.CreateAsync(req, _userId));
+        Assert.Equal(ConstructionProjectKey.DossierNotFoundCode, missing.Code);
     }
 
     [Fact]
@@ -221,6 +222,13 @@ public class AcceptanceRecordServiceTests : IDisposable
         var ex = await Assert.ThrowsAsync<AcceptanceRecordOperationException>(
             () => _sut.CreateAsync(Req(taskId: otherTask.Id), _userId));
         Assert.Contains("không thuộc", ex.Message);
+
+        var record = await _sut.CreateAsync(Req("Own task only"), _userId);
+        var onEdit = await Assert.ThrowsAsync<AcceptanceRecordOperationException>(() => _sut.UpdateAsync(record.Id,
+            new UpdateAcceptanceRecordRequest { Title = "Own task only", AcceptanceDate = new DateOnly(2026, 6, 15), ConstructionTaskId = otherTask.Id },
+            _userId));
+        Assert.Contains("không thuộc", onEdit.Message);
+        Assert.Null((await _sut.GetAsync(record.Id, _userId, true))!.ConstructionTaskId);
     }
 
     [Fact]
@@ -478,6 +486,22 @@ public class AcceptanceRecordServiceTests : IDisposable
         Assert.Null(other.DesignProjectId);
         Assert.Null(await _sut.GetAsync(other.Id, _userId, false));
         Assert.NotNull(await _sut.GetAsync(other.Id, _userId, true));
+    }
+
+    [Fact]
+    public async Task ListAsync_responsible_filter_matches_the_Project_PM_and_nobody_else()
+    {
+        // Owner decision 2026-12-08: the filter matches the creator, submitter, linked task owner and the Project PM.
+        var dossier = _db.DesignProjects.Include(project => project.OperationalProject).Single(project => project.Id == _projectId);
+        dossier.OperationalProject!.ProjectManagerUserId = _reviewerId;
+        _db.SaveChanges();
+        var record = await _sut.CreateAsync(Req("Managed by the PM"), _userId);
+
+        var byPm = await _sut.ListAsync(new AcceptanceRecordListParams { ResponsibleUserId = _reviewerId }, _userId, true);
+        var byStranger = await _sut.ListAsync(new AcceptanceRecordListParams { ResponsibleUserId = 9999 }, _userId, true);
+
+        Assert.Equal(new[] { record.Id }, byPm.Items.Select(item => item.Id));
+        Assert.Empty(byStranger.Items);
     }
 
     [Fact]

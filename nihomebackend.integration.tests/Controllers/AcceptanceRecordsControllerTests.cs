@@ -196,8 +196,12 @@ public class AcceptanceRecordsControllerTests : IntegrationTestBase
     public async Task Delete_Approved_IsLocked()
     {
         await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SUPER_ADMIN"));
-        var (projectId, id) = await CreateSubmittedAsync();
+        var projectId = await CreateProjectAsync();
+        // The Project PM writes, submits and tries to delete; Phòng CM approves.
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "PM"));
+        var (_, id) = await CreateSubmittedAsync(projectId);
         await ApproveAsHeadOfConstructionAsync(id);
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "PM"));
 
         // Owner decision 2026-12-08: only records not yet approved may be deleted.
         var locked = await Client.DeleteAsync($"/api/acceptance-records/{id}");
@@ -212,10 +216,12 @@ public class AcceptanceRecordsControllerTests : IntegrationTestBase
     {
         await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SUPER_ADMIN"));
         var projectId = await CreateProjectAsync();
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "PM"));
 
         var draftId = await CreateAsync(projectId);
         var (_, submittedId) = await CreateSubmittedAsync(projectId);
         await ApproveAsHeadOfConstructionAsync(submittedId);
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "PM"));
 
         var refused = await Client.PostAsJsonAsync("/api/acceptance-records/bulk-delete", new
         {

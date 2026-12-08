@@ -180,7 +180,10 @@ public class AsBuiltDocumentsControllerTests : IntegrationTestBase
     public async Task Delete_Approved_IsLocked()
     {
         await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SUPER_ADMIN"));
-        var (projectId, id) = await CreateSubmittedAsync();
+        var projectId = await CreateProjectAsync();
+        // The Project PM writes, submits and tries to delete; Phòng CM approves.
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "PM"));
+        var (_, id) = await CreateSubmittedAsync(projectId);
         (await Client.PostAsJsonAsync($"/api/as-built-documents/{id}/approve", new { status = "Approved" }))
             .EnsureSuccessStatusCode();
 
@@ -197,6 +200,7 @@ public class AsBuiltDocumentsControllerTests : IntegrationTestBase
     {
         await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SUPER_ADMIN"));
         var projectId = await CreateProjectAsync();
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "PM"));
 
         var draftId = await CreateAsync(projectId);
         var (_, submittedId) = await CreateSubmittedAsync(projectId);
