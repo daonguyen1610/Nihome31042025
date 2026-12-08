@@ -131,6 +131,42 @@ public sealed class ProjectReportsControllerTests : IntegrationTestBase
     }
 
     [Fact]
+    public async Task Get_ProjectWithTwoDesignDossiers_CountsThePermitsOfBoth()
+    {
+        // Issue #593: a second design dossier on one Project made the whole report return 400.
+        var fixture = await SeedFixtureAsync();
+        await WithDbAsync(async db =>
+        {
+            var first = await db.DesignProjects.SingleAsync(item => item.OperationalProjectId == fixture.AccessibleProjectId);
+            var second = new DesignProject
+            {
+                OperationalProjectId = fixture.AccessibleProjectId,
+                ProjectCode = $"{first.ProjectCode}-B",
+                Name = $"{first.Name} B",
+                CustomerId = first.CustomerId,
+                ProjectManagerUserId = first.ProjectManagerUserId,
+            };
+            db.DesignProjects.Add(second);
+            await db.SaveChangesAsync();
+            db.PermitChecklistItems.Add(new PermitChecklistItem
+            {
+                DesignProjectId = second.Id,
+                PermitTypeCode = $"OVERDUE-B-{second.Id}",
+                TargetDeadline = DateTime.UtcNow.Date.AddDays(-2),
+                Status = PermitStatus.Preparing,
+            });
+            await db.SaveChangesAsync();
+        });
+        await AuthenticateAsync("BGD");
+
+        var response = await Client.GetAsync($"/api/reports/projects?projectId={fixture.AccessibleProjectId}");
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK, await response.Content.ReadAsStringAsync());
+        var permits = (await ReadJsonAsync(response)).GetProperty("projects")[0].GetProperty("permits");
+        permits.GetProperty("overdueCount").GetInt32().Should().Be(2);
+    }
+
+    [Fact]
     public async Task DateRange_IsInclusiveAndReversedRangeIsRejected()
     {
         var fixture = await SeedFixtureAsync();

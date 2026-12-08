@@ -150,8 +150,9 @@ public sealed class ProjectReportService(
 
         foreach (var project in projects)
         {
-            var designProject = designProjects.SingleOrDefault(item => item.OperationalProjectId == project.Id);
-            var designProjectId = designProject?.Id;
+            // A Project may hold several design dossiers (issue #593); permits of each one count.
+            var dossierIds = designProjects.Where(item => item.OperationalProjectId == project.Id)
+                .Select(item => item.Id).ToList();
             response.Projects.Add(new ProjectOperationalReportResponse
             {
                 CmControl = cmControl[project.Id],
@@ -169,9 +170,9 @@ public sealed class ProjectReportService(
                     asOfDate),
                 Permits = BuildPermits(
                     project.Id,
-                    designProjectId,
+                    dossierIds.Count > 0,
                     permits.Where(item => item.OperationalProjectId == project.Id ||
-                            item.DesignProjectId == designProjectId)
+                            item.DesignProjectId.HasValue && dossierIds.Contains(item.DesignProjectId.Value))
                         .Where(item => PermitInRange(item, query)).ToList(),
                     asOfDate,
                     query),
@@ -302,12 +303,12 @@ public sealed class ProjectReportService(
 
     private static ProjectReportPermitResponse BuildPermits(
         int operationalProjectId,
-        int? designProjectId,
+        bool hasDesignDossier,
         List<PermitChecklistItem> permits,
         DateOnly asOfDate,
         ProjectReportQuery query)
     {
-        if (!designProjectId.HasValue && permits.Count == 0)
+        if (!hasDesignDossier && permits.Count == 0)
         {
             return new ProjectReportPermitResponse
             {
