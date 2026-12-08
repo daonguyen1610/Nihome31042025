@@ -19,7 +19,7 @@ Nhà cung cấp và thầu phụ, BOQ dự án (dự thầu, hợp đồng), gi�
 | Nhà cung cấp và thầu phụ, đánh giá, hồ sơ năng lực | Implemented | Cần kết nối mạng |
 | Báo giá đầu vào: BOQ Excel và báo giá nhà cung cấp | Implemented | |
 | BOQ dự án: upload, kiểm tra, phiên bản, duyệt | Implemented | Chỉ các mẫu cố định |
-| Mẫu cố định bị khách xoá sheet, cột hoặc dòng vẫn upload được (#576) | Target | FR-004a |
+| Mẫu cố định bị khách xoá sheet, cột hoặc dòng vẫn upload được (#576) | Implemented | FR-004a |
 | BOQ dự thầu chuyển thành BOQ hợp đồng, upload BOQ hợp đồng | Implemented | Một lần mỗi dự án |
 | Thư viện mẫu BOQ chỉ đọc | Implemented | |
 | RFQ, cổng báo giá nhà cung cấp, so sánh, trao thầu | Implemented | Trao thầu dưới 3 báo giá cần lý do, giải trình và tài liệu |
@@ -301,7 +301,7 @@ Cung ứng hoặc QS upload BOQ làm theo một mẫu cố định, nhưng khác
 - **FR-002** (Implemented): Mỗi dự án MUST có một BOQ gốc. Khi trúng thầu, BOQ dự thầu MUST chuyển thành BOQ hợp đồng không tạo file mới, một lần mỗi dự án.
 - **FR-003** (Implemented): Upload BOQ MUST kiểm tra trước khi lưu và MUST NOT ghi gì khi chỉ kiểm tra. Mỗi lần upload MUST tạo phiên bản mới và giữ bản cũ.
 - **FR-004** (Implemented): Hệ thống MUST chỉ đọc các mẫu BOQ cố định: nhà xưởng GNF, xây dựng và ME và PCCC, trọn gói thiết kế xin phép thi công, CSA 3 Bill, PCCC căn hộ dịch vụ, thiết kế và xin phép. Đơn giá lưu MUST là tổng các cột đơn giá thành phần.
-- **FR-004a** (Target): Khi đọc BOQ theo một mẫu cố định (FR-004), hệ thống MUST đọc được file mà khách đã xoá sheet, cột hoặc dòng của mẫu; phần bị xoá là tuỳ chọn và MUST NOT chặn upload (issue #576, quyết định của chủ sở hữu ngày 07/12/2026). Áp dụng cho cả sáu mẫu và giữ quy tắc dòng riêng của từng mẫu (dòng đo bóc, hạng mục không STT, nhiều cột đơn giá).
+- **FR-004a** (Implemented): Khi đọc BOQ theo một mẫu cố định (FR-004), hệ thống MUST đọc được file mà khách đã xoá sheet, cột hoặc dòng của mẫu; phần bị xoá là tuỳ chọn và MUST NOT chặn upload (issue #576, quyết định của chủ sở hữu ngày 07/12/2026). Áp dụng cho cả sáu mẫu và giữ quy tắc dòng riêng của từng mẫu (dòng đo bóc, hạng mục không STT, nhiều cột đơn giá).
   - Sheet của mẫu không có trong file: bỏ qua sheet đó. Dòng tổng bị xoá: bỏ qua đối chiếu tổng của sheet đó. Cột không bắt buộc bị xoá (STT ở mẫu không dùng STT, đơn vị, quy cách, xuất xứ, kích thước, đo bóc): các ô của cột đó coi như để trống. Dòng bị xoá phía trên tiêu đề cột: hệ thống tìm dòng tiêu đề theo nội dung tiêu đề của mẫu. Hệ thống tìm từng cột theo tiêu đề của chính file mẫu, theo đúng thứ tự cột.
   - Cột bắt buộc: tên hạng mục, khối lượng, mọi cột đơn giá, thành tiền, và STT ở mẫu nhận hạng mục bằng STT. Sheet thiếu hoặc đổi tên một cột bắt buộc không được đọc. Đơn giá, thành tiền và đối chiếu tiền giữ như FR-004.
   - Vẫn là lỗi chặn: số âm, ô số chứa chữ, công thức lỗi hoặc chưa tính, quá độ dài, thành tiền hoặc tổng lệch, file không còn hạng mục nào.

@@ -297,7 +297,7 @@ public static partial class ProjectBoqWorkbookParser
             var cell = sheet.Cell(row, column);
             return Text(cell.IsMerged() ? cell.MergedRange().FirstCell() : cell);
         }).ToList();
-        return new(texts.Select(Normalize).ToList(), -1, string.Join(" ", texts.Where(text => text.Length > 0).Distinct()).Replace("\n", " "));
+        return new(texts.Select(Normalize).ToList(), -1, (texts.LastOrDefault(text => text.Length > 0) ?? "").Replace("\n", " "));
     }
 
     // The structure of every sheet in a template, read with the same row rules as Parse:

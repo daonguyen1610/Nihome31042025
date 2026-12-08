@@ -77,7 +77,7 @@ public sealed class ProjectBoqTemplateDeletionTests
         Assert.Equal(untouched.Sheets.Single().Total, result.Sheets.Single().Total);
         var warning = Assert.Single(result.Warnings);
         Assert.Equal(("columnMissing", "ptct"), (warning.Code, warning.Sheet));
-        Assert.Contains("ĐVT", warning.Limit);
+        Assert.Equal("ĐVT", warning.Limit);
     }
 
     [Fact]
@@ -164,5 +164,28 @@ public sealed class ProjectBoqTemplateDeletionTests
         Assert.True(result.IsValid, string.Join(", ", Codes(result.Issues)));
         Assert.Equal(["sheetMissing@Bể XLNT!"], Codes(result.Warnings));
         Assert.Equal(untouched.Lines.Count(line => line.SheetName != "Bể XLNT"), result.Lines.Count);
+    }
+
+    // SC-006: every sheet of every template still reads, and names the unit column, when the customer deleted it.
+    [Theory]
+    [InlineData("PCCC-CAN-HO")]
+    [InlineData("THIET-KE-XIN-PHEP")]
+    [InlineData("NHA-XUONG")]
+    [InlineData("XAY-DUNG-ME")]
+    [InlineData("TRON-GOI")]
+    [InlineData("CSA-WORK")]
+    public void DeletedUnitColumn_InEveryTemplateSheet_IsANoticeOnly(string code)
+    {
+        var template = ProjectBoqTemplateCatalog.Find(code)!;
+        using var book = new XLWorkbook(new MemoryStream(ProjectBoqTemplateCatalog.ReadFile(template)));
+        foreach (var profile in template.Sheets)
+            book.Worksheet(profile.Name).Column(profile.UnitColumn).Delete();
+        using var output = new MemoryStream();
+        book.SaveAs(output);
+
+        var result = ProjectBoqWorkbookParser.Parse(output.ToArray(), template);
+
+        Assert.Equal(template.Sheets.Select(profile => $"columnMissing@{profile.Name}!").OrderBy(text => text),
+            Codes(result.Warnings).OrderBy(text => text));
     }
 }
