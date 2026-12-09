@@ -13,6 +13,9 @@ public class ConceptOptionResponse
     public DateTime? PresentedAt { get; set; }
     /// <summary>Enum name — Drafting / PendingInternalReview / PresentedToClient / ClientRequestedChanges / Finalized / Discarded.</summary>
     public string Status { get; set; } = string.Empty;
+
+    /// <summary>The reason given when the record was cancelled; null otherwise.</summary>
+    public string? CancelReason { get; set; }
     public DateTime CreatedAt { get; set; }
     public DateTime UpdatedAt { get; set; }
 }

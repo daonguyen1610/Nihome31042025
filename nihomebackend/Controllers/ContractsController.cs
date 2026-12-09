@@ -854,6 +854,15 @@ public class ContractsController(
             });
             return Ok(updated);
         }
+        catch (ApprovalEmailMissingException ex)
+        {
+            return BadRequest(new
+            {
+                code = ex.Code,
+                message = ex.Message,
+                people = ex.People.Select(p => new { userId = p.UserId, name = p.Name }),
+            });
+        }
         catch (ContractValidationException ex)
         {
             return BadRequest(new { message = ex.Message });
@@ -874,7 +883,7 @@ public class ContractsController(
         {
             // Approvers implicitly see all rows via the manager permission.
             var updated = await delegations.DecideAsync(userId.Value, PendingApprovalSources.ContractAppendix, voId, ApprovalDelegationActions.Approve,
-                actor => voSvc.ApproveAsync(id, voId, req?.Note, actor, canSeeAll: true, ct), ct);
+                actor => voSvc.ApproveAsync(id, voId, req?.Note, actor, canSeeAll: true, ct, userId.Value), ct);
             if (updated == null) return NotFound();
             audit.Log(new AuditEvent
             {
@@ -904,7 +913,7 @@ public class ContractsController(
         try
         {
             var updated = await delegations.DecideAsync(userId.Value, PendingApprovalSources.ContractAppendix, voId, ApprovalDelegationActions.Reject,
-                actor => voSvc.RejectAsync(id, voId, req?.Note, actor, canSeeAll: true, ct), ct);
+                actor => voSvc.RejectAsync(id, voId, req?.Note, actor, canSeeAll: true, ct, userId.Value), ct);
             if (updated == null) return NotFound();
             audit.Log(new AuditEvent
             {

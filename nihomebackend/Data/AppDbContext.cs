@@ -3333,6 +3333,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             b.Property(c => c.Description).HasMaxLength(4000);
             b.Property(c => c.InternalNote).HasMaxLength(4000);
             b.Property(c => c.Status).HasConversion<string>().HasMaxLength(30).IsConcurrencyToken();
+            b.Property(c => c.CancelReason).HasMaxLength(DesignRecordCancellation.MaxReasonLength);
 
             b.HasOne(c => c.DesignProject)
                 .WithMany()
@@ -3414,6 +3415,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             b.Property(d => d.OriginalFileName).HasMaxLength(255);
             b.Property(d => d.ContentType).HasMaxLength(100);
             b.Property(d => d.Status).HasConversion<string>().HasMaxLength(30);
+            b.Property(d => d.CancelReason).HasMaxLength(DesignRecordCancellation.MaxReasonLength);
 
             b.HasOne(d => d.DesignProject)
                 .WithMany()
@@ -3444,6 +3446,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             b.Property(d => d.OriginalFileName).HasMaxLength(255);
             b.Property(d => d.ContentType).HasMaxLength(100);
             b.Property(d => d.Status).HasConversion<string>().HasMaxLength(30).IsConcurrencyToken();
+            b.Property(d => d.CancelReason).HasMaxLength(DesignRecordCancellation.MaxReasonLength);
 
             b.HasOne(d => d.DesignProject)
                 .WithMany()
@@ -3456,9 +3459,9 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
 
             b.HasIndex(d => d.DesignProjectId);
             b.HasIndex(d => new { d.DesignProjectId, d.DrawingCode, d.RevisionNumber }).IsUnique();
-            // One live successor per drawing: a Rev in progress or a released one. A rejected Rev frees the slot.
+            // One live successor per drawing: a Rev in progress or a released one. A rejected or cancelled Rev frees the slot.
             b.HasIndex(d => d.SupersedesShopDrawingId).IsUnique()
-                .HasFilter("[SupersedesShopDrawingId] IS NOT NULL AND [Status] <> 'Rejected'");
+                .HasFilter("[SupersedesShopDrawingId] IS NOT NULL AND [Status] <> 'Rejected' AND [Status] <> 'Cancelled'");
             b.HasOne(d => d.SupersedesShopDrawing)
                 .WithMany()
                 .HasForeignKey(d => d.SupersedesShopDrawingId)
@@ -3498,6 +3501,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             b.Property(r => r.Title).HasMaxLength(300).IsRequired();
             b.Property(r => r.Note).HasMaxLength(4000);
             b.Property(r => r.Status).HasConversion<string>().HasMaxLength(30);
+            b.Property(r => r.CancelReason).HasMaxLength(DesignRecordCancellation.MaxReasonLength);
 
             b.HasOne(r => r.DesignProject)
                 .WithMany()

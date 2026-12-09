@@ -8,7 +8,6 @@
   { "key": "basicDesign.edit", "category": "basicDesign", "vi": "Chỉnh sửa bản vẽ", "en": "Edit document", "zh": "编辑文档", "ja": "ドキュメントを編集" },
   { "key": "basicDesign.created", "category": "basicDesign", "vi": "Đã tạo bản vẽ", "en": "Document created", "zh": "已创建文档", "ja": "ドキュメントを作成しました" },
   { "key": "basicDesign.updated", "category": "basicDesign", "vi": "Đã cập nhật bản vẽ", "en": "Document updated", "zh": "已更新文档", "ja": "ドキュメントを更新しました" },
-  { "key": "basicDesign.deleted", "category": "basicDesign", "vi": "Đã xoá bản vẽ", "en": "Document deleted", "zh": "已删除文档", "ja": "ドキュメントを削除しました" },
   { "key": "basicDesign.transitioned", "category": "basicDesign", "vi": "Đã cập nhật trạng thái bản vẽ", "en": "Document status updated", "zh": "已更新文档状态", "ja": "ドキュメントの状態を更新しました" },
   { "key": "basicDesign.uploadFile", "category": "basicDesign", "vi": "Tải tệp lên", "en": "Upload file", "zh": "上传文件", "ja": "ファイルをアップロード" },
   { "key": "basicDesign.replaceFile", "category": "basicDesign", "vi": "Thay tệp", "en": "Replace file", "zh": "替换文件", "ja": "ファイルを置き換える" },
@@ -29,6 +28,8 @@
   { "key": "basicDesign.status.SubmittedForPermit", "category": "basicDesign", "vi": "Đã nộp xin phép", "en": "Submitted for permit", "zh": "已申报许可", "ja": "許可申請済み" },
   { "key": "basicDesign.status.PermitApproved", "category": "basicDesign", "vi": "Đã cấp phép", "en": "Permit approved", "zh": "许可已批准", "ja": "許可取得済み" },
   { "key": "basicDesign.status.Rejected", "category": "basicDesign", "vi": "Từ chối", "en": "Rejected", "zh": "已拒绝", "ja": "却下" },
+  { "key": "basicDesign.status.Cancelled", "category": "basicDesign", "vi": "Đã huỷ", "en": "Cancelled", "zh": "已取消", "ja": "取消済み" },
+  { "key": "basicDesign.cancelled", "category": "basicDesign", "vi": "Đã huỷ bản vẽ", "en": "Document cancelled", "zh": "文档已取消", "ja": "ドキュメントを取消しました" },
 
   { "key": "basicDesign.action.sendReview", "category": "basicDesign", "vi": "Gửi duyệt nội bộ", "en": "Send for review", "zh": "提交审核", "ja": "レビュー依頼" },
   { "key": "basicDesign.action.approve", "category": "basicDesign", "vi": "Duyệt nội bộ", "en": "Approve", "zh": "批准", "ja": "承認" },
@@ -36,7 +37,6 @@
   { "key": "basicDesign.action.markPermitApproved", "category": "basicDesign", "vi": "Đánh dấu đã cấp phép", "en": "Mark permit approved", "zh": "标记为许可通过", "ja": "許可取得済みに変更" },
   { "key": "basicDesign.action.reject", "category": "basicDesign", "vi": "Từ chối", "en": "Reject", "zh": "拒绝", "ja": "却下" },
   { "key": "basicDesign.action.backToDraft", "category": "basicDesign", "vi": "Chuyển về đang thiết kế", "en": "Back to In progress", "zh": "返回设计中", "ja": "作成中に戻す" },
-  { "key": "basicDesign.action.delete", "category": "basicDesign", "vi": "Xoá bản vẽ", "en": "Delete", "zh": "删除", "ja": "削除" },
 
   { "key": "basicDesign.form.hint", "category": "basicDesign", "vi": "Điền tên bản vẽ và chọn bộ môn. Mã bản vẽ (ví dụ: KT-BD-001) được tạo tự động theo bộ môn.", "en": "Fill in the title + pick the discipline. The drawing code (e.g. KT-BD-001) is generated automatically per discipline.", "zh": "填写标题并选择专业。文档编号（例如 KT-BD-001）按专业自动生成。", "ja": "タイトルを入力し分野を選択します。ドキュメント番号（例：KT-BD-001）は分野ごとに自動採番されます。" },
   { "key": "basicDesign.form.disciplinePlaceholder", "category": "basicDesign", "vi": "Chọn bộ môn", "en": "Pick a discipline", "zh": "选择专业", "ja": "分野を選択" },
@@ -59,9 +59,6 @@
   { "key": "basicDesign.readiness.clientTitle", "category": "basicDesign", "vi": "Khách hàng duyệt hồ sơ trình Thiết kế cơ sở", "en": "Client approval of the Basic Design review", "zh": "客户批准基本设计审查", "ja": "基本設計審査の顧客承認" },
   { "key": "basicDesign.readiness.clientApproved", "category": "basicDesign", "vi": "Phiên trình mới nhất đã được khách duyệt và bao phủ các bộ môn bắt buộc.", "en": "The latest review is client-approved and covers every required discipline.", "zh": "最新审查已获客户批准，并涵盖所有必需专业。", "ja": "最新の審査が顧客承認済みで、必須分野をすべて含んでいます。" },
   { "key": "basicDesign.readiness.clientMissing", "category": "basicDesign", "vi": "Tạo hồ sơ trình từ các tài liệu đã duyệt nội bộ, đồng bộ Drive và ghi nhận quyết định duyệt của khách hàng.", "en": "Create a review from the internally approved documents, sync them to Drive, and record the client's approval decision.", "zh": "使用内部已批准的文档创建审查，同步到 Drive，并记录客户的批准决定。", "ja": "社内承認済み文書から審査を作成し、Drive に同期して顧客の承認決定を記録してください。" },
-  { "key": "basicDesign.readiness.openReviews", "category": "basicDesign", "vi": "Mở Trình duyệt", "en": "Open Reviews", "zh": "打开审查", "ja": "審査を開く" },
+  { "key": "basicDesign.readiness.openReviews", "category": "basicDesign", "vi": "Mở Trình duyệt", "en": "Open Reviews", "zh": "打开审查", "ja": "審査を開く" }
 
-  { "key": "basicDesign.delete.confirmTitle", "category": "basicDesign", "vi": "Xoá bản vẽ?", "en": "Delete document?", "zh": "删除文档？", "ja": "ドキュメントを削除しますか？" },
-  { "key": "basicDesign.delete.confirmBody", "category": "basicDesign", "vi": "Xóa vĩnh viễn hồ sơ \"{code}\" và lịch sử phiên bản liên quan? Hành động này không thể hoàn tác.", "en": "Permanently delete document \"{code}\" and its revision history? This cannot be undone.", "zh": "永久删除文档“{code}”及其修订历史？此操作无法撤销。", "ja": "文書「{code}」と改訂履歴を完全に削除しますか？元に戻せません。" },
-  { "key": "basicDesign.delete.confirm", "category": "basicDesign", "vi": "Xoá vĩnh viễn", "en": "Delete permanently", "zh": "永久删除", "ja": "完全に削除" }
 ]

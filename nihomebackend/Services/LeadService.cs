@@ -445,7 +445,7 @@ public class LeadService(
             await OperationalProjectCodeAllocator.AcquireLockAsync(db, now.Year, ct);
             createdProject = new OperationalProject
             {
-                Code = await OperationalProjectCodeAllocator.NextCodeAsync(db, now.Year, ct),
+                Code = await OperationalProjectCodeAllocator.NextTemporaryCodeAsync(db, now.Year, ct),
                 Name = projectName.Length > 300 ? projectName[..300] : projectName,
                 Status = OperationalProjectStatus.Planning,
                 CreatedAt = now,

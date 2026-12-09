@@ -4,6 +4,7 @@ using NihomeBackend.Data;
 using NihomeBackend.Models;
 using NihomeBackend.Models.DTOs.Requests;
 using NihomeBackend.Models.DTOs.Responses;
+using NihomeBackend.Models.Rbac;
 
 namespace NihomeBackend.Services;
 
@@ -11,7 +12,9 @@ namespace NihomeBackend.Services;
 /// Internal contract review (NICON feedback rows 8–9): Draft → UnderReview → Approved.
 /// The chain is the people tagged by name, then the "contracts / sign" workflow in
 /// Cấu hình → Luồng duyệt, decided one step at a time with the quote chain mechanism.
-/// Only the current step's reviewer advances it; the author never reviews.
+/// A purchase contract (Downstream) follows the approval matrix instead (PRD v2 section 4, QT-09 step 3,
+/// spec 002 FR-024): Trưởng bộ phận Cung ứng checks, then PM approves when the value is within limit A and
+/// Ban Giám đốc when it is above. Only the current step's reviewer advances it; the author never reviews.
 /// </summary>
 public sealed class ContractReviewService(AppDbContext db, IPermissionService permissions,
     IContractService contracts, INotificationService notifications, ApprovalEmailService emails,
@@ -19,16 +22,41 @@ public sealed class ContractReviewService(AppDbContext db, IPermissionService pe
 {
     public const string Module = "contracts";
     public const string Action = "sign";
+    public const string PurchaseWithinLimitAction = "purchase-within-limit";
+    public const string PurchaseOverLimitAction = "purchase-over-limit";
     private const string TaggedStepName = "Review nội bộ";
     public static readonly string[] ReviewPermissions = ["crm.contracts.view"];
 
+    /// <summary>Used when ADMIN has not configured the purchase workflow: Cung ứng checks, then PM or BGĐ by limit A.</summary>
+    private static IReadOnlyList<QuoteWorkflowStep> DefaultPurchaseSteps(bool overLimit) =>
+    [
+        new(1, "Trưởng bộ phận Cung ứng kiểm tra", RoleReference.Format(RbacRoleCodes.DepartmentHead, RoleGroupCodes.Procurement), 24, false),
+        overLimit
+            ? new(2, "Ban Giám đốc duyệt", RbacRoleCodes.BoardOfDirectors, 48, false)
+            : new(2, "Quản lý dự án duyệt", RbacRoleCodes.ProjectManager, 48, false),
+    ];
+
+    /// <summary>Limit A is read when the contract is sent, so a later change of the limit does not move a sent contract.</summary>
+    private async Task<IReadOnlyList<QuoteWorkflowStep>> WorkflowStepsAsync(Contract contract, CancellationToken ct)
+    {
+        if (contract.Direction == ContractDirection.Upstream)
+            return await QuoteApprovalChain.ConfiguredAsync(db, Module, Action, ct);
+        var settings = await db.SiteSettings.AsNoTracking()
+            .Select(s => new { s.ProcurementApprovalLimit, s.UsdVndRate }).FirstOrDefaultAsync(ct);
+        var valueInVnd = MoneyDisplay.Convert(contract.Value, contract.Currency, "VND", settings?.UsdVndRate ?? 0);
+        var overLimit = settings?.ProcurementApprovalLimit is decimal limit && valueInVnd > limit;
+        var configured = await QuoteApprovalChain.ConfiguredAsync(db, Module,
+            overLimit ? PurchaseOverLimitAction : PurchaseWithinLimitAction, ct);
+        return configured.Count > 0 ? configured : DefaultPurchaseSteps(overLimit);
+    }
+
     public async Task<ContractReviewChainResponse> ChainAsync(int contractId, int callerId, CancellationToken ct)
     {
-        var ownerId = await db.Contracts.AsNoTracking().Where(c => c.Id == contractId)
-            .Select(c => c.OwnerUserId).FirstOrDefaultAsync(ct);
+        var contract = await db.Contracts.AsNoTracking().FirstOrDefaultAsync(c => c.Id == contractId, ct);
+        var ownerId = contract?.OwnerUserId;
         int[] excluded = ownerId is int owner ? [callerId, owner] : [callerId];
         var steps = await QuoteApprovalChain.WithCandidatesAsync(db, permissions,
-            await QuoteApprovalChain.ConfiguredAsync(db, Module, Action, ct), excluded, ReviewPermissions, ct);
+            contract is null ? [] : await WorkflowStepsAsync(contract, ct), excluded, ReviewPermissions, ct);
         var users = await db.Users.AsNoTracking()
             .Where(u => u.IsActive && !excluded.Contains(u.Id) && u.RoleEntity != null && u.RoleEntity.IsActive)
             .Select(u => new { u.Id, u.FullName, u.Email, u.RoleEntity!.Code, u.RoleEntity.Name, u.RoleEntity.LabelKey })

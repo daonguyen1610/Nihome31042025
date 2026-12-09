@@ -163,20 +163,6 @@ public class ConceptOptionService(
         return await GetAsync(id, ct);
     }
 
-    public async Task<bool> DeleteAsync(int id, CancellationToken ct = default)
-    {
-        var entity = await db.ConceptOptions.FirstOrDefaultAsync(c => c.Id == id, ct);
-        if (entity is null) return false;
-        if (entity.Status != ConceptOptionStatus.Discarded)
-            throw new ConceptOptionOperationException(
-                "Chỉ phương án Concept đã bị loại mới được xóa vĩnh viễn.");
-
-        db.ConceptOptions.Remove(entity);
-        await db.SaveChangesAsync(ct);
-        logger.LogInformation("ConceptOption {Id} deleted", id);
-        return true;
-    }
-
     public async Task<ConceptOptionResponse?> TransitionStatusAsync(int id,
         TransitionConceptOptionStatusRequest request, int callerUserId, CancellationToken ct = default)
     {
@@ -336,6 +322,7 @@ public class ConceptOptionService(
         OwnerName = c.Owner?.FullName,
         PresentedAt = c.PresentedAt,
         Status = c.Status.ToString(),
+        CancelReason = c.CancelReason,
         CreatedAt = c.CreatedAt,
         UpdatedAt = c.UpdatedAt,
     };

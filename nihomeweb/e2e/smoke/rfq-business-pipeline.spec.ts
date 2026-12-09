@@ -281,6 +281,13 @@ for (const outcome of ["Paid", "Rejected", "Cancelled"] as const) {
         await page.reload();
         await expect(page.getByRole("main")).toContainText(/3[.,]600[.,]000/);
       }
+      // A purchase contract is signed only after its limit-A review approves (N-06).
+      await approveContractReview(
+        api,
+        { Authorization: headers.Authorization },
+        Number(contractUrl.split("/").pop()),
+      );
+      await page.reload();
       await page.getByRole("button", { name: "Mark as Signed", exact: true }).click();
       await expect(
         page.getByRole("button", { name: "Move to In progress", exact: true }),

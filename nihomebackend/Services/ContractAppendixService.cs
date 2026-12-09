@@ -22,6 +22,7 @@ public class ContractAppendixService(
     AppDbContext db,
     ILogger<ContractAppendixService> logger,
     IProjectDocumentStagingService projectDocuments,
+    ContractAppendixEmails approvalEmails,
     IWebHostEnvironment? env = null)
     : IContractAppendixService
 {
@@ -218,11 +219,13 @@ public class ContractAppendixService(
             throw new ContractValidationException("Chỉ VO ở trạng thái Nháp mới có thể gửi duyệt.");
         }
 
+        await approvalEmails.EnsureReachableAsync(callerUserId, ct);
         vo.Status = ContractAppendixStatus.Submitted;
         vo.SubmittedAt = DateTime.UtcNow;
         vo.SubmittedByUserId = callerUserId;
         vo.UpdatedAt = DateTime.UtcNow;
         vo.UpdatedByUserId = callerUserId;
+        await approvalEmails.EnqueueRequestsAsync(vo, callerUserId, ct);
         await db.SaveChangesAsync(ct);
         logger.LogInformation("Submitted VO {Vo} on contract {Contract}", voId, contractId);
 
@@ -237,7 +240,8 @@ public class ContractAppendixService(
     }
 
     public async Task<ContractAppendixResponse?> ApproveAsync(
-        int contractId, int voId, string? note, int callerUserId, bool canSeeAll, CancellationToken ct = default)
+        int contractId, int voId, string? note, int callerUserId, bool canSeeAll, CancellationToken ct = default,
+        int? actedByUserId = null)
     {
         var vo = await LoadForTransitionAsync(contractId, voId, callerUserId, canSeeAll, ct);
         if (vo == null) return null;
@@ -254,6 +258,7 @@ public class ContractAppendixService(
         vo.DecisionNote = string.IsNullOrWhiteSpace(note) ? null : note.Trim();
         vo.UpdatedAt = DateTime.UtcNow;
         vo.UpdatedByUserId = callerUserId;
+        await approvalEmails.EnqueueResultAsync(ContractAppendixEmails.Approved, vo, callerUserId, actedByUserId, null, ct);
         await db.SaveChangesAsync(ct);
         logger.LogInformation("Approved VO {Vo} on contract {Contract}", voId, contractId);
 
@@ -261,7 +266,8 @@ public class ContractAppendixService(
     }
 
     public async Task<ContractAppendixResponse?> RejectAsync(
-        int contractId, int voId, string? note, int callerUserId, bool canSeeAll, CancellationToken ct = default)
+        int contractId, int voId, string? note, int callerUserId, bool canSeeAll, CancellationToken ct = default,
+        int? actedByUserId = null)
     {
         var vo = await LoadForTransitionAsync(contractId, voId, callerUserId, canSeeAll, ct);
         if (vo == null) return null;
@@ -283,6 +289,7 @@ public class ContractAppendixService(
         vo.DecisionNote = note.Trim();
         vo.UpdatedAt = DateTime.UtcNow;
         vo.UpdatedByUserId = callerUserId;
+        await approvalEmails.EnqueueResultAsync(ContractAppendixEmails.Rejected, vo, callerUserId, actedByUserId, note.Trim(), ct);
         await db.SaveChangesAsync(ct);
         logger.LogInformation("Rejected VO {Vo} on contract {Contract}", voId, contractId);
 

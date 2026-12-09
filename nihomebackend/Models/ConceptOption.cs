@@ -36,6 +36,9 @@ public class ConceptOption
 
     public ConceptOptionStatus Status { get; set; } = ConceptOptionStatus.Drafting;
 
+    /// <summary>Why the record was cancelled before it reached the customer (N-03); set once with the Cancelled status.</summary>
+    public string? CancelReason { get; set; }
+
     // --- Audit ---
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     public int? CreatedByUserId { get; set; }

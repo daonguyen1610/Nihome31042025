@@ -80,7 +80,7 @@ NICON có trụ sở tại TP. Hồ Chí Minh.
 
 Mọi phân hệ dùng chung một cấu trúc: **một Khách hàng (công ty hoặc cá nhân) có nhiều Dự án, một Dự án có nhiều Hợp đồng**. Mã dự án là khóa truy vết xuyên suốt từ bán hàng đến bàn giao. Dự án hiển thị trên website và Hồ sơ thiết kế là hai thứ khác, không dùng thay mã dự án.
 
-Khi tạo Dự án, hệ thống đề xuất mã tiếp theo. Người có quyền có thể sửa mã trước khi lưu, miễn đúng định dạng hiển thị và không trùng. Sau khi tạo, mã chỉ đổi được qua thao tác **Đổi mã dự án** (xem [3.0](#30-dự-án)).
+Khi tạo Dự án, hệ thống đề xuất mã tiếp theo. Dự án sinh ra từ việc chuyển Lead thành Cơ hội mang mã tạm `TMP-yyyy-nnnn`; khi bước duyệt cuối của Cổng 1 qua, hệ thống đổi sang mã `PJ-yyyy-nnnn` và ghi lý do vào lịch sử đổi mã. Người có quyền có thể sửa mã trước khi lưu, miễn đúng định dạng hiển thị và không trùng. Sau khi tạo, mã chỉ đổi được qua thao tác **Đổi mã dự án** (xem [3.0](#30-dự-án)).
 
 Menu CRM theo thứ tự NICON làm việc: Quản lý Khách hàng, Dự án, Quản lý Lead, Cơ hội, Khảo sát, Báo giá, Đấu thầu, Sổ hợp đồng, Báo cáo dự án, Mẫu báo giá (định mức, đơn giá vật liệu và mẫu BOQ), Hồ sơ năng lực. Người dùng chỉ thấy mục mình có quyền.
 
@@ -659,7 +659,7 @@ Ghi khảo sát gắn với Cơ hội hoặc Dự án: chụp ảnh, quay video 
 | Bản nháp | — / **Chuyển về Nháp để sửa** | Trạng thái khi tạo; từ Đang xem xét hoặc Đã duyệt khi cần sửa (phải gửi xem xét lại) |
 | Đang xem xét | **Gửi xem xét** | Hợp đồng đã phân loại. Chỉ đọc trong lúc xem xét |
 | Đã duyệt | Người xem xét cuối bấm **Duyệt bước này** | Mọi bước xem xét đã duyệt. Chỉ đọc |
-| Đã ký | **Đánh dấu Đã ký** | Hợp đồng bán ra: chỉ từ Đã duyệt. Hợp đồng mua vào: từ Bản nháp hoặc Đã duyệt. Đã tải **Bản scan hợp đồng đã ký** ở tab **Tài liệu**; có ngày ký |
+| Đã ký | **Đánh dấu Đã ký** | Cả hợp đồng bán ra và mua vào: chỉ từ Đã duyệt. Đã tải **Bản scan hợp đồng đã ký** ở tab **Tài liệu**; có ngày ký |
 | Đang thực hiện | **Chuyển Đang thực hiện** | Có ngày ký. Với hợp đồng thiết kế/thi công/D&B, PM hoặc Admin hoàn tất kích hoạt pháp lý ([3.3](#33-pháp-lý)) |
 | Tạm dừng | **Tạm dừng** / **Tiếp tục thực hiện** | — |
 | Đã quyết toán | **Ghi nhận quyết toán** | Từ Đang thực hiện. Đã tải **Biên bản quyết toán (HD-04)** ở tab **Tài liệu**; nhập ngày (từ ngày ký tới hôm nay) và giá trị quyết toán đã được BGĐ duyệt. Đợt thu quyết toán vẫn theo dõi tiếp |
@@ -674,7 +674,7 @@ Ghi khảo sát gắn với Cơ hội hoặc Dự án: chụp ảnh, quay video 
 
 Hợp đồng không có Cơ hội hoặc báo giá vẫn ký được, chỉ khách hàng đổi trạng thái. Ký hợp đồng thứ hai của cùng Cơ hội không đổi ngày chốt và báo giá thắng. Hợp đồng mua vào không đổi dữ liệu CRM. Vì Cơ hội đã ở Ký hợp đồng ngay khi ký, hệ thống không cho hủy hợp đồng hợp lệ cuối cùng của Cơ hội đó ([3.1.3](#313-cơ-hội)); hộp xác nhận nói rõ điều này. Hợp đồng tạo từ Cơ hội lấy người phụ trách của Cơ hội; người có quyền đổi người phụ trách vẫn chọn người khác được.
 
-**Xem xét nội bộ.** Hợp đồng bán ra phải qua xem xét và được duyệt trước khi ký, theo ma trận phê duyệt của NICON (Lập: Kinh doanh; Kiểm tra: Pháp lý + Kế toán; Phê duyệt: Trưởng bộ phận Kinh doanh → Giám đốc). Hợp đồng bán ra ở Bản nháp không có nút **Đánh dấu Đã ký**. Luồng **Ký hợp đồng** tạo sẵn gồm Pháp chế và Kế toán (cùng bước 1) → Trưởng bộ phận Kinh doanh → Ban Giám đốc. Ở bước 1, người gửi chọn một người Pháp chế và một người Kế toán; Pháp chế duyệt trước, rồi Kế toán, và hợp đồng chỉ sang Trưởng bộ phận Kinh doanh khi cả hai đã duyệt. Một trong hai trả lại (kèm lý do) thì hợp đồng về Nháp như các bước khác. Quản trị viên thêm hay bỏ vai trò cùng duyệt của một bước bằng nút **Thêm vai trò cùng duyệt** trong **Cấu hình → Luồng duyệt**. Luồng duyệt báo giá và luồng chuyển bước gói thầu chọn một người cho mỗi bước nên không có nút này. Hợp đồng mua vào vẫn ký được từ Bản nháp; bước duyệt của chúng theo hạn mức (TBP Cung ứng, rồi PM hoặc BGĐ) thuộc việc N-06, chưa làm. Khung **Quy trình hợp đồng** trên trang chi tiết hiện các bước Nháp → Đang xem xét → Đã duyệt → Đã ký → Đang thực hiện → Đã quyết toán → Đã thanh lý và việc cần làm tiếp. Bấm **Gửi xem xét**, tag người review nội bộ (không bắt buộc, xem xét trước và lần lượt) và chọn người duyệt cho từng bước của luồng **Ký hợp đồng** trong **Cấu hình → Luồng duyệt** (bước chỉ có một người đủ điều kiện được chọn sẵn). Mỗi người chỉ ở một bước; người gửi và người phụ trách hợp đồng không duyệt. Người đến lượt nhận thông báo, mở hợp đồng và bấm **Duyệt bước này** (hợp đồng tự chuyển sang người kế tiếp, bước cuối thì sang **Đã duyệt** và báo người gửi) hoặc **Trả lại** kèm lý do bắt buộc (hợp đồng về Nháp, người gửi nhận lý do). Người khác bấm trước lượt bị từ chối. Người gửi có thể **Chuyển về Nháp để sửa** bất cứ lúc nào; khi đó chuỗi xem xét bị hủy.
+**Xem xét nội bộ.** Hợp đồng bán ra phải qua xem xét và được duyệt trước khi ký, theo ma trận phê duyệt của NICON (Lập: Kinh doanh; Kiểm tra: Pháp lý + Kế toán; Phê duyệt: Trưởng bộ phận Kinh doanh → Giám đốc). Hợp đồng bán ra ở Bản nháp không có nút **Đánh dấu Đã ký**. Luồng **Ký hợp đồng** tạo sẵn gồm Pháp chế và Kế toán (cùng bước 1) → Trưởng bộ phận Kinh doanh → Ban Giám đốc. Ở bước 1, người gửi chọn một người Pháp chế và một người Kế toán; Pháp chế duyệt trước, rồi Kế toán, và hợp đồng chỉ sang Trưởng bộ phận Kinh doanh khi cả hai đã duyệt. Một trong hai trả lại (kèm lý do) thì hợp đồng về Nháp như các bước khác. Quản trị viên thêm hay bỏ vai trò cùng duyệt của một bước bằng nút **Thêm vai trò cùng duyệt** trong **Cấu hình → Luồng duyệt**. Luồng duyệt báo giá và luồng chuyển bước gói thầu chọn một người cho mỗi bước nên không có nút này. Hợp đồng mua vào cũng phải được duyệt trước khi ký, theo hạn mức A của Cung ứng: Trưởng bộ phận Cung ứng kiểm tra, rồi PM nếu giá trị không vượt hạn mức, Ban Giám đốc nếu vượt (hạn mức để trống thì PM duyệt mọi hợp đồng; giá trị ngoại tệ đổi sang VND theo tỷ giá đã cấu hình). Quản trị viên sửa hai chuỗi này ở **Cấu hình → Luồng duyệt**, hai mục *Hợp đồng mua vào* (một cho mức trong hạn mức Cung ứng, một cho mức vượt hạn mức). Khung **Quy trình hợp đồng** trên trang chi tiết hiện các bước Nháp → Đang xem xét → Đã duyệt → Đã ký → Đang thực hiện → Đã quyết toán → Đã thanh lý và việc cần làm tiếp. Bấm **Gửi xem xét**, tag người review nội bộ (không bắt buộc, xem xét trước và lần lượt) và chọn người duyệt cho từng bước của luồng **Ký hợp đồng** trong **Cấu hình → Luồng duyệt** (bước chỉ có một người đủ điều kiện được chọn sẵn). Mỗi người chỉ ở một bước; người gửi và người phụ trách hợp đồng không duyệt. Người đến lượt nhận thông báo, mở hợp đồng và bấm **Duyệt bước này** (hợp đồng tự chuyển sang người kế tiếp, bước cuối thì sang **Đã duyệt** và báo người gửi) hoặc **Trả lại** kèm lý do bắt buộc (hợp đồng về Nháp, người gửi nhận lý do). Người khác bấm trước lượt bị từ chối. Người gửi có thể **Chuyển về Nháp để sửa** bất cứ lúc nào; khi đó chuỗi xem xét bị hủy.
 
 - Bản scan phải có loại tài liệu là bản scan hợp đồng đã ký và thuộc đúng hợp đồng này; tài liệu hỗ trợ không thay được. Thiếu bản scan thì ứng dụng mở tab Tài liệu và hợp đồng giữ Bản nháp. Hợp đồng đã ký trước đây mà chưa có bản scan vẫn giữ trạng thái; hãy bổ sung trước khi triển khai.
 - Ngày phải theo thứ tự ký → bắt đầu → kết thúc. Sửa thông tin chung không bỏ qua được các kiểm tra trạng thái.
@@ -876,12 +876,14 @@ Admin đặt các bước ở **Cài đặt → Luồng duyệt**, luồng "Phá
 
 Xác nhận này không phải duyệt thiết kế và không tạo RFQ hay đề nghị mua. Chỉ đợt đã phát hành gửi cho mình mới hiện. Rời dự án hoặc mất quyền thì mất quyền xem. Bản vẽ khác với bản đã phát hành sẽ bị chặn tải; liên hệ Thiết kế kiểm tra. Người nhận bên ngoài (ghi tên) vẫn theo cách theo dõi cũ.
 
-#### 3.2.8 Đóng hồ sơ và xóa bản ghi thiết kế
+#### 3.2.8 Đóng hồ sơ và hủy bản ghi thiết kế
 
 - **Không ai xóa bộ hồ sơ thiết kế.** Hồ sơ không tiếp tục (khách dừng, trượt thầu) được **đóng**: ở danh sách Hồ sơ thiết kế chọn **Đóng hồ sơ** và ghi lý do. Quyền này mặc định cấp cho Trưởng bộ phận (`DEPT_HEAD`) phòng Thiết kế và quản trị viên.
 - Hồ sơ đã đóng giữ nguyên dữ liệu, chỉ xem được, không mở lại. Trang hồ sơ hiện lý do và ngày đóng.
-- Với bản ghi con (phương án đã loại bỏ, bản vẽ bị từ chối, đợt IFC đã hủy): hồ sơ đã trình khách không xóa vĩnh viễn được; chỉ BGD hoặc SUPER_ADMIN xóa được bản ghi đủ điều kiện, sau khi xem bảng ảnh hưởng và gõ đúng mã.
-- Không xóa hàng loạt bản vẽ Thiết kế chi tiết; mỗi hồ sơ phải xem và xác nhận riêng.
+- **Bản ghi con không xóa được, chỉ hủy.** Gói hồ sơ cơ sở, phương án ý tưởng, bản vẽ chi tiết và gói IFC có nút **Hủy** khi chưa trình khách. Bấm **Hủy**, ghi lý do (bắt buộc, tối đa 1.000 ký tự) rồi xác nhận. Bản ghi vẫn nằm trong danh sách với nhãn **Đã hủy** (phương án ý tưởng hiện **Loại bỏ**) và lý do, không sửa hay tải tệp lên được nữa.
+- Chỉ **người lập** hoặc **Chủ nhiệm** của hồ sơ được hủy; quản trị viên không hủy thay. Hủy được khi: hồ sơ cơ sở đang làm hoặc đang duyệt nội bộ; phương án đang soạn hoặc chờ duyệt nội bộ; bản vẽ chi tiết đang vẽ, đang duyệt hoặc đã duyệt; gói IFC ở Nháp (gói đang chờ kiểm tra hoặc chờ duyệt thì rút về Nháp trước).
+- Đã trình khách hoặc đã phát hành thì không hủy được (kể cả bản đã duyệt nội bộ nhưng nằm trong đợt đã gửi khách): lập Rev mới để thay. Hồ sơ sang giai đoạn khác thì bản ghi của giai đoạn trước chỉ xem. Bản vẽ đã nằm trong gói IFC chưa hủy cũng không hủy được; hủy hoặc gỡ khỏi gói IFC trước.
+- Không hủy hàng loạt bản vẽ Thiết kế chi tiết; mỗi bản vẽ hủy riêng kèm lý do.
 
 **Chưa có:** xem 3D trực tiếp, video walkthrough, ghi chú trên bản vẽ, xuất gói IFC, xem DWG trực tiếp (xem trước tùy loại tệp hỗ trợ). Tiến độ nhập từ MS Project hoặc Excel ở tiến độ tổng thể của Dự án (CRM lập khung, Thiết kế chi tiết hóa trong khung theo quyết định 31/10/2026), không nhập ở tab Tiến độ của hồ sơ thiết kế.
 
@@ -1514,7 +1516,7 @@ Có 16 vai trò theo PRD v2 mục 4: 15 vai trò nghiệp vụ trong bảng trê
 | Phòng | Bộ quyền mặc định |
 |---|---|
 | Kinh doanh | Như Trưởng phòng Kinh doanh cũ: duyệt báo giá (bước 1 của luồng mặc định), kích hoạt hợp đồng, kết quả thầu, duyệt tiến độ tổng trước khi ký. Không đổi mã dự án |
-| Thiết kế | Như Chủ trì thiết kế cũ: chốt phương án, duyệt thiết kế cơ sở và shop, phát hành IFC, đóng cả hồ sơ, trả lời RFI chờ trưởng thiết kế. Không xóa vĩnh viễn hồ sơ không đạt |
+| Thiết kế | Như Chủ trì thiết kế cũ: chốt phương án, duyệt thiết kế cơ sở và shop, phát hành IFC, đóng cả hồ sơ, trả lời RFI chờ trưởng thiết kế. Hủy bản ghi chưa trình khách kèm lý do |
 | Cung ứng | Như Trưởng phòng Cung ứng cũ: xem báo giá, tải mẫu BOQ. Không còn nằm trong luồng duyệt báo giá mặc định; quyền duyệt giữ lại để báo giá gửi từ trước hoàn tất |
 | Thi công (Phòng CM) | Xem toàn bộ thi công, chuẩn bị CM, duyệt cấp CM cho nguồn lực, QA/QC, QS và VO, duyệt nghiệm thu, hoàn công, đóng HSE, xác nhận punchlist. Không duyệt VO cuối (PM vẫn giữ quyền duyệt CM) |
 | Tài chính | Như Kế toán, thêm duyệt điều chỉnh tài chính |
@@ -1760,6 +1762,7 @@ Mở **Mẫu email** (`/admin/email-templates`, cần quyền quản lý cài đ
 | **Báo giá** | `{{customerName}}`, `{{quoteCode}}`, `{{opportunityName}}`, `{{quoteLines}}`, `{{discountPercent}}`, `{{vatPercent}}`, `{{grandTotal}}`, `{{validUntil}}` | Nội dung phải giữ `{{quoteLines}}` và `{{grandTotal}}`; không chấp nhận nội dung chỉ có chữ thuần |
 | Hợp đồng (**Nhắc gia hạn** / **Thông báo kết thúc**) | Tên khách, số hợp đồng, ngày kết thúc… | Lưu sẽ cập nhật cả hai mẫu |
 | **Email duyệt Báo giá** | `{{recipientName}}`, `{{senderName}}`, `{{quoteCode}}`, `{{quoteVersion}}`, `{{grandTotal}}`, `{{validUntil}}`, `{{quoteUrl}}` | Phải có mã báo giá và liên kết `<a href="{{quoteUrl}}">` |
+| **Duyệt phụ lục hợp đồng**, **Duyệt Cổng 1**, **Duyệt bước gói thầu** | `{{recipientName}}`, `{{senderName}}`, tên phụ lục, cơ hội hoặc gói thầu, `{{reason}}` (khi trả lại, từ chối, dừng), `{{link}}` | Mỗi luồng có mẫu yêu cầu và mẫu kết quả; người duyệt thiếu email bị chặn ở bước gửi duyệt |
 | **Duyệt nhóm công việc** | Mã/tên nhóm, loại hồ sơ, người gửi, đường dẫn… | |
 | **Tiến độ tổng thể** | Mã/tên dự án, phiên bản, so sánh thay đổi… | Có danh sách email cần kiểm tra |
 

@@ -217,10 +217,11 @@ public sealed class RfqProcurementPipelineTests(NihomeWebApplicationFactory fact
         // the existing contract manager role, which has manage + view.all.
         await LoginAsync("DEPT_HEAD:CRM");
         await UploadSignedContractScanAsync(contractId);
+        // A purchase contract is signed only after the limit-based approval (N-06); the review itself is covered in ContractsControllerTests.
         var signed = await PostAsync($"/api/contracts/{contractId}/transition", new
         {
             newStatus = "Signed",
-            rowVersion = Convert.ToBase64String(contract.RowVersion),
+            rowVersion = await ApproveContractReviewAsync(contractId),
         });
         signed.GetProperty("status").GetString().Should().Be("Signed");
 

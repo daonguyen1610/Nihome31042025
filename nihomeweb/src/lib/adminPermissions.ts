@@ -110,7 +110,6 @@ export const ADMIN_PERMS = {
   designProjects: "design.projects.view",
   designProjectsManage: "design.projects.manage",
   designProjectsClose: "design.projects.close",
-  designRecordsHardDelete: "design.records.hard-delete",
   permits: "permit.checklists.view",
   permitsManage: "permit.checklists.manage",
   designConcepts: "design.concepts.view",

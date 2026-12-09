@@ -299,86 +299,6 @@ public class BasicDesignDocServiceTests : IDisposable
     // ---------------- Delete ----------------
 
     [Fact]
-    public async Task DeleteAsync_InProgress_Throws()
-    {
-        var created = await _sut.CreateAsync(ValidCreate(), _userId);
-        await Assert.ThrowsAsync<BasicDesignDocOperationException>(() => _sut.DeleteAsync(created.Id));
-    }
-
-    [Fact]
-    public async Task DeleteAsync_BeforeBasicStage_Throws()
-    {
-        var created = await _sut.CreateAsync(ValidCreate(), _userId);
-        var project = await _db.DesignProjects.FindAsync(_projectId);
-        project!.CurrentStage = DesignProjectStage.Concept;
-        await _db.SaveChangesAsync();
-
-        await Assert.ThrowsAsync<BasicDesignDocOperationException>(() => _sut.DeleteAsync(created.Id));
-    }
-
-    [Fact]
-    public async Task DeleteAsync_AfterBasicStage_Succeeds()
-    {
-        var created = await _sut.CreateAsync(ValidCreate(), _userId);
-        await RejectDocAsync(created.Id);
-        var project = await _db.DesignProjects.FindAsync(_projectId);
-        project!.CurrentStage = DesignProjectStage.ShopDrawing;
-        await _db.SaveChangesAsync();
-
-        Assert.True(await _sut.DeleteAsync(created.Id));
-    }
-
-    [Fact]
-    public async Task DeleteAsync_MissingSidecar_StagesFileBeforeDeleting()
-    {
-        var created = await _sut.CreateAsync(ValidCreate(), _userId);
-        var entity = await _db.BasicDesignDocs.FindAsync(created.Id);
-        entity!.FilePath = "/files/design/basic/legacy.pdf";
-        entity.OriginalFileName = "legacy.pdf";
-        var fullPath = ManagedPath(entity.FilePath);
-        Directory.CreateDirectory(Path.GetDirectoryName(fullPath)!);
-        await File.WriteAllTextAsync(fullPath, "legacy");
-        await _db.SaveChangesAsync();
-        await RejectDocAsync(created.Id);
-        _projectDocuments.SetupSequence(staging => staging.StageExistingManagedFileDeleteAsync(
-                _operationalProjectId, ProjectDocumentSourceModule.Design, nameof(BasicDesignDoc), "file",
-                created.Id, entity.FilePath, _userId, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(false)
-            .ReturnsAsync(true);
-
-        Assert.True(await _sut.DeleteAsync(created.Id));
-
-        Assert.False(File.Exists(fullPath));
-        _projectDocuments.Verify(staging => staging.StageExistingManagedFileAsync(
-            _operationalProjectId, ProjectDocumentCategory.DesignBasic, ProjectDocumentSourceModule.Design,
-            nameof(BasicDesignDoc), "file", created.Id, entity.FilePath, "legacy.pdf",
-            It.IsAny<int?>(), It.IsAny<int?>(), _userId, It.IsAny<CancellationToken>()), Times.Once);
-    }
-
-    [Fact]
-    public async Task DeleteAsync_WhenSidecarCannotBeStaged_PreservesSourceAndFile()
-    {
-        var created = await _sut.CreateAsync(ValidCreate(), _userId);
-        var entity = await _db.BasicDesignDocs.FindAsync(created.Id);
-        entity!.FilePath = "/files/design/basic/unstaged.pdf";
-        entity.OriginalFileName = "unstaged.pdf";
-        var fullPath = ManagedPath(entity.FilePath);
-        Directory.CreateDirectory(Path.GetDirectoryName(fullPath)!);
-        await File.WriteAllTextAsync(fullPath, "preserve");
-        await _db.SaveChangesAsync();
-        await RejectDocAsync(created.Id);
-        _projectDocuments.Setup(staging => staging.StageExistingManagedFileDeleteAsync(
-                _operationalProjectId, ProjectDocumentSourceModule.Design, nameof(BasicDesignDoc), "file",
-                created.Id, entity.FilePath, _userId, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(false);
-
-        await Assert.ThrowsAsync<BasicDesignDocOperationException>(() => _sut.DeleteAsync(created.Id));
-
-        Assert.NotNull(await _db.BasicDesignDocs.FindAsync(created.Id));
-        Assert.True(File.Exists(fullPath));
-    }
-
-    [Fact]
     public async Task UpdateAndTransition_AfterBasicStage_Throw()
     {
         var created = await _sut.CreateAsync(ValidCreate(), _userId);
@@ -399,7 +319,7 @@ public class BasicDesignDocServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task UploadFileAsync_ReplacementAndDelete_CleanManagedFiles()
+    public async Task UploadFileAsync_Replacement_CleansTheReplacedFile()
     {
         var created = await _sut.CreateAsync(ValidCreate(), _userId);
         var first = await _sut.UploadFileAsync(created.Id, FormFile("first", "first.pdf"), _userId);
@@ -411,13 +331,6 @@ public class BasicDesignDocServiceTests : IDisposable
         Assert.False(File.Exists(firstPath));
         Assert.True(File.Exists(replacementPath));
 
-        await RejectDocAsync(created.Id);
-        var project = await _db.DesignProjects.FindAsync(_projectId);
-        project!.CurrentStage = DesignProjectStage.ShopDrawing;
-        await _db.SaveChangesAsync();
-
-        Assert.True(await _sut.DeleteAsync(created.Id));
-        Assert.False(File.Exists(replacementPath));
         _projectDocuments.Verify(staging => staging.StageExistingManagedFileDeleteAsync(
             _operationalProjectId, ProjectDocumentSourceModule.Design, nameof(BasicDesignDoc), "file",
             created.Id, first.FilePath!, _userId, It.IsAny<CancellationToken>()), Times.Once);
@@ -425,9 +338,17 @@ public class BasicDesignDocServiceTests : IDisposable
             _operationalProjectId, ProjectDocumentCategory.DesignBasic, ProjectDocumentSourceModule.Design,
             nameof(BasicDesignDoc), "file", created.Id, replacement.FilePath!, "second.pdf",
             It.IsAny<int?>(), It.IsAny<int?>(), _userId, It.IsAny<CancellationToken>()), Times.Once);
-        _projectDocuments.Verify(staging => staging.StageExistingManagedFileDeleteAsync(
-            _operationalProjectId, ProjectDocumentSourceModule.Design, nameof(BasicDesignDoc), "file",
-            created.Id, replacement.FilePath!, _userId, It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task UploadFileAsync_ACancelledDocument_IsRefused()
+    {
+        var created = await _sut.CreateAsync(ValidCreate(), _userId);
+        (await _db.BasicDesignDocs.FindAsync(created.Id))!.Status = BasicDesignDocStatus.Cancelled;
+        await _db.SaveChangesAsync();
+
+        await Assert.ThrowsAsync<BasicDesignDocOperationException>(() =>
+            _sut.UploadFileAsync(created.Id, FormFile("late", "late.pdf"), _userId));
     }
 
     [Fact]
@@ -440,31 +361,6 @@ public class BasicDesignDocServiceTests : IDisposable
 
         await Assert.ThrowsAsync<BasicDesignDocOperationException>(() =>
             _sut.UploadFileAsync(created.Id, FormFile("blocked", "blocked.pdf"), _userId));
-    }
-
-    [Fact]
-    public async Task DeleteAsync_AfterReview_RemovesRevisions()
-    {
-        var created = await _sut.CreateAsync(ValidCreate(), _userId);
-        await _sut.TransitionStatusAsync(created.Id,
-            new TransitionBasicDesignDocStatusRequest { Status = "SubmittedForReview" }, _userId);
-        await _sut.TransitionStatusAsync(created.Id,
-            new TransitionBasicDesignDocStatusRequest { Status = "Rejected" }, _userId);
-        _db.DrawingRevisions.Add(new DrawingRevision
-        {
-            TargetType = DrawingRevisionTargetType.BasicDesignDoc,
-            TargetId = created.Id,
-            RevisionNumber = 1,
-            ReasonCode = "client-change",
-            Note = "Delete cleanup",
-            IsCurrent = true,
-            CreatedByUserId = _userId,
-        });
-        await _db.SaveChangesAsync();
-
-        Assert.True(await _sut.DeleteAsync(created.Id));
-        Assert.Null(await _db.BasicDesignDocs.FindAsync(created.Id));
-        Assert.Empty(await _db.DrawingRevisions.ToListAsync());
     }
 
     // ---------------- helpers ----------------

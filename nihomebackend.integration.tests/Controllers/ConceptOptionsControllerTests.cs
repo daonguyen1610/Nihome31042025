@@ -57,6 +57,24 @@ public class ConceptOptionsControllerTests : IntegrationTestBase
     }
 
     [Fact]
+    public async Task Cancel_BeforeItIsPresented_NeedsAReasonAndKeepsTheOptionDiscarded()
+    {
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SUPER_ADMIN"));
+        var optionId = await CreateOptionAsync(await CreateDesignProjectAsync());
+
+        (await Client.PostAsJsonAsync($"/api/concept-options/{optionId}/cancel", new { reason = " " }))
+            .StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        var res = await Client.PostAsJsonAsync($"/api/concept-options/{optionId}/cancel", new { reason = "Trùng phương án B" });
+
+        res.StatusCode.Should().Be(HttpStatusCode.OK, await res.Content.ReadAsStringAsync());
+        var body = await ReadJsonAsync(res);
+        body.GetProperty("status").GetString().Should().Be("Discarded");
+        body.GetProperty("cancelReason").GetString().Should().Be("Trùng phương án B");
+        (await Client.DeleteAsync($"/api/concept-options/{optionId}"))
+            .StatusCode.Should().BeOneOf(HttpStatusCode.NotFound, HttpStatusCode.MethodNotAllowed);
+    }
+
+    [Fact]
     public async Task Create_RejectsOwnerOutsideDesignTeam()
     {
         await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SUPER_ADMIN"));
@@ -192,19 +210,6 @@ public class ConceptOptionsControllerTests : IntegrationTestBase
         toPresented.StatusCode.Should().Be(HttpStatusCode.BadRequest);
         var toFinal = await Client.PostAsJsonAsync($"/api/concept-options/{id}/status", new { status = "Finalized" });
         toFinal.StatusCode.Should().Be(HttpStatusCode.NotFound);
-    }
-
-    [Fact]
-    public async Task Delete_DiscardedRow_WithCurrentImpactPlan_Succeeds()
-    {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SUPER_ADMIN"));
-        var projectId = await CreateDesignProjectAsync();
-        var id = await CreateOptionAsync(projectId);
-        await Transition(id, "Discarded");
-        (await DeleteWithImpactAsync($"/api/concept-options/{id}"))
-            .StatusCode.Should().Be(HttpStatusCode.NoContent);
-        (await Client.GetAsync($"/api/concept-options/{id}"))
-            .StatusCode.Should().Be(HttpStatusCode.NotFound);
     }
 
     // -------- helpers --------

@@ -745,7 +745,8 @@ Các module bên dưới chỉ ghi phần khác biệt; mặc định áp dụng
 
 ### 6.3 Email ứng dụng
 
-**Hàng đợi email duyệt chung (issue #571, `Target` trong `specs/002-crm-sales` FR-036 đến FR-043; hiện chỉ `ContractReview`).**
+**Hàng đợi email duyệt chung (issue #571, `Target` trong `specs/002-crm-sales` FR-036 đến FR-043; hiện `ContractReview`, `ContractAppendix`, `OpportunityAssessment` và `TenderStage`).**
+Mỗi luồng có một lớp thông báo riêng (`ContractAppendixEmails`, `OpportunityAssessmentEmails`, `TenderStageEmails`) kế thừa `ApprovalEmailNotifier` (liên kết tuyệt đối, email kết quả CC người quyết định và người ủy quyền); luồng gọi `ApprovalEmailService.EnsureReachableAsync` trước khi đổi trạng thái để chặn người thiếu email (`400 APPROVAL_EMAIL_MISSING`). Xóa cứng hợp đồng, cơ hội và gói thầu liệt kê email đã xếp, chặn khi còn email đang chờ gửi và xóa phần còn lại.
 Luồng gọi `ApprovalEmailService.EnqueueRequestAsync` hoặc `EnqueueResultAsync` ngay trước
 `SaveChanges` của bước duyệt; hai hàm chỉ `Add` vào context nên bước duyệt và email lưu cùng một lần.
 Mã mẫu bằng mã thông báo (`contract.review-requested|approved|rejected`) và khai báo trong
@@ -1347,8 +1348,12 @@ không cần quyền quản lý user).
 - Hợp đồng mới luôn `Draft`; create/update từ chối mọi cách vượt state machine.
   Đổi trạng thái chỉ qua `POST /api/contracts/{id}/transition`, trừ hai bước đóng hợp
   đồng bên dưới.
-- Hợp đồng bán ra (`Upstream`) chỉ sang Signed từ Approved (ma trận phê duyệt PRD v2 mục 4,
-  sheet dòng 8); Draft → Signed trả `400` `CONTRACT_REVIEW_REQUIRED` và không đổi gì.
+- Hợp đồng bán ra (`Upstream`) và mua vào (`Downstream`) chỉ sang Signed từ Approved (ma trận
+  phê duyệt PRD v2 mục 4, sheet dòng 8); Draft → Signed trả `400` `CONTRACT_REVIEW_REQUIRED`
+  và không đổi gì. Chuỗi duyệt hợp đồng mua vào: workflow `contracts` + `purchase-within-limit`
+  hoặc `purchase-over-limit`, chọn lúc gửi theo `SiteSettings.ProcurementApprovalLimit`
+  (đổi sang VND bằng `UsdVndRate`); chưa cấu hình thì mặc định `DEPT_HEAD:PROCUREMENT`, rồi `PM`
+  (trong hạn mức hoặc hạn mức trống) hoặc `BGD` (vượt) (`ContractReviewService`).
   Hợp đồng mua vào đã qua Draft không đổi `Direction` thành `Upstream` (`400`
   `CONTRACT_DIRECTION_LOCKED`), vì như vậy sẽ có hợp đồng bán đã ký mà chưa review.
   Hợp đồng mua vào (`Downstream`) vẫn Draft → Signed; duyệt theo hạn mức A cho
@@ -1611,7 +1616,9 @@ website hay `DesignProject`. Route `/api/operational-projects` (và `/api/v1`):
 
 **Mã dự án.** Mã `PJ-`, `TD-`, `SV-` lấy số lớn nhất đang dùng cộng một
 (`SequentialCodes`), không đếm dòng; cấp mã dự án dùng SQL application lock theo năm
-(`OperationalProjectCodeAllocator`). `code` khi tạo được viết hoa, dài 2–40 ký tự an toàn,
+(`OperationalProjectCodeAllocator`). Chuyển Lead thành Cơ hội cấp mã tạm `TMP-yyyy-nnnn`
+(`NextTemporaryCodeAsync`); bước duyệt cuối Cổng 1 gọi `IssueGateOneCodeAsync` trong cùng giao dịch,
+đổi sang `PJ-` của năm duyệt và ghi `OperationalProjectCodeChange`; mã không phải `TMP-` giữ nguyên. `code` khi tạo được viết hoa, dài 2–40 ký tự an toàn,
 không trùng. Đổi mã sau đó cần lý do và row version, ghi lịch sử cũ/mới bất biến, và bị
 chặn (`OPERATIONAL_PROJECT_CODE_LOCKED`, tham số `contract`) khi dự án có hợp đồng khách
 hàng (`Upstream`) ở `ContractStatuses.Signed` (`Signed`/`InProgress`/`OnHold`/`Settled`/`Liquidated`): cổng
@@ -2707,16 +2714,23 @@ cho `DEPT_HEAD` phòng Thiết kế (PRD v2, mục 4) và quản trị viên;
 mọi quyền thiết kế của bộ quyền `DEPT_HEAD` phòng Thiết kế. Hồ sơ đóng có `Status=Cancelled`, lưu lý do, người và thời
 điểm đóng; chỉ xem được với mọi người kể cả quản trị viên, không mở lại. Form sửa không
 đặt được `Cancelled`. Phạm vi này chưa gồm các nút xoá khác trong N-03 (báo giá, cơ hội,
-dự án) và xoá bản ghi con bên dưới. Xoá vĩnh viễn Operational Project vẫn theo mục 7.
+dự án). Xoá vĩnh viễn Operational Project vẫn theo mục 7.
 
-Concept, Basic Design, Shop Drawing và IFC dùng `GET /api/<resource>/{id}/deletion-impact`
-rồi `DELETE` với `ConfirmDeletionRequest`. Chỉ Concept `Discarded`, Basic/Shop
-`Rejected`, IFC `Cancelled` đủ điều kiện. Project Document đang hoạt động, bằng chứng
-review dùng chung và tham chiếu IFC chặn xoá; lịch sử review riêng chỉ xoá cùng hồ sơ bị
-từ chối khi chưa từng trình khách. Review có `ClientSubmittedAt` luôn chặn hard delete.
-Xoá hàng loạt Shop Drawing bị tắt. Đây là chính sách an toàn đang áp, chưa phải lời giải
-đã xác nhận cho Q-08 (baseline 03/10 chỉ xác nhận xoá hồ sơ không đạt thuộc cấp quyền
-cao nhất và để mở việc xoá sau khi trình khách). Upload Shop Drawing từ chối khi
+Concept, Basic Design, Shop Drawing và IFC không còn `DELETE`, `deletion-impact` hay xoá
+hàng loạt (N-03). Mỗi loại dùng `POST /api/<resource>/{id}/cancel` với body
+`{ "reason": "..." }` (`CancelDesignRecordRequest`). Server trả bản ghi sau khi hủy, kèm
+`cancelReason`. Quy tắc nằm trong `DesignRecordCancellationService`: `reason` bắt buộc, tối
+đa 1.000 ký tự; chỉ người lập (`CreatedByUserId`) hoặc Chủ nhiệm
+(`DesignProject.ProjectManagerUserId`) được hủy, SUPER_ADMIN không hủy thay. Hủy được:
+Basic `InProgress`, `SubmittedForReview`, `InternallyApproved` (sang `Cancelled`); Concept
+`Drafting`, `PendingInternalReview` (sang `Discarded`); Shop `Drafting`, `InReview`,
+`Approved` (sang `Cancelled`); IFC `Draft` (sang `Cancelled`). Bản ghi giữ mã và lịch sử,
+Basic và Shop không sửa hay tải tệp được khi `Cancelled`. Mã lỗi: `DESIGN_CANCEL_REASON_REQUIRED`
+và `DESIGN_CANCEL_REASON_TOO_LONG` (400), `DESIGN_CANCEL_NOT_ALLOWED` (403),
+`DESIGN_CANCEL_ALREADY_SENT`, `DESIGN_CANCEL_ALREADY_CANCELLED`, `DESIGN_CANCEL_IN_IFC` và `DESIGN_CANCEL_STAGE_LOCKED` (400), `DESIGN_CANCEL_CONFLICT` (409). Bản ghi nằm trong đợt review đã gửi khách (`ClientSubmittedAt`) bị từ chối `DESIGN_CANCEL_ALREADY_SENT` dù status còn cho hủy; hủy chỉ làm được ở giai đoạn của bản ghi, như sửa.
+Cột `CancelReason` nằm ở bốn bảng; chỉ mục duy nhất của Rev đang làm trên `shop_drawings`
+loại cả `Rejected` và `Cancelled`. Quyền `design.records.hard-delete` còn để xoá cả hồ sơ
+theo kế hoạch xoá Operational Project. Upload Shop Drawing từ chối khi
 `Released` hoặc thuộc packet IFC đã phát hành; trạng thái và đường dẫn file là
 concurrency token nên upload chạy đua với phát hành IFC trả `409` và giữ file gốc.
 
@@ -2899,11 +2913,11 @@ một lần cho mỗi lần bước mở. Dấu đã nhắc nằm ở `crm_due_r
 `design-ifc.approval-requested`, `design-ifc.returned`; sửa ở `/admin/email-templates` như
 mọi mẫu thông báo. Audit: `ifc-release.submit|approve|return|withdraw|release`.
 
-Xoá cứng gói `Cancelled` có thêm nhóm `design.ifcReleaseDecisions` (xoá cùng gói) trong
+Xoá cứng cả hồ sơ thiết kế có thêm nhóm `design.ifcReleaseDecisions` (xoá cùng gói) trong
 bảng ảnh hưởng.
 
-Cột cho migration gộp (chưa có migration trong nhánh này, theo quy tắc dồn migration về sau;
-tên đề nghị `AddIfcReleaseApproval`; mọi cột mới nullable nên dữ liệu cũ đọc đúng, không backfill):
+Cột của migration `AddIfcReleaseApproval` (đã có trong `Migrations`;
+mọi cột mới nullable nên dữ liệu cũ đọc đúng, không backfill):
 
 - `ifc_releases`: `ApprovalStepsJson` nvarchar(max), `ApprovalStepIndex` int,
   `SubmittedByUserId` int (FK `users`, không cascade), `SubmittedAt` datetime2.

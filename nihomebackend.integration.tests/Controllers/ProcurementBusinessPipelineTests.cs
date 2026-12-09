@@ -131,8 +131,9 @@ public sealed class ProcurementBusinessPipelineTests : IntegrationTestBase
 
         await LoginAsRoleAsync("SUPER_ADMIN");
         await UploadSignedContractScanAsync(contractId);
+        // A purchase contract is signed only after the limit-based approval (N-06); the review itself is covered in ContractsControllerTests.
         var contractSigned = await SendAsync(HttpMethod.Post, $"/api/contracts/{contractId}/transition",
-            new { newStatus = "Signed" }, rowVersion: contractDraft.GetProperty("rowVersion").GetString());
+            new { newStatus = "Signed" }, rowVersion: await ApproveContractReviewAsync(contractId));
         contractSigned.StatusCode.Should().Be(HttpStatusCode.OK, await contractSigned.Content.ReadAsStringAsync());
         var signedContract = await ReadJsonAsync(contractSigned);
         signedContract.GetProperty("status").GetString().Should().Be("Signed");

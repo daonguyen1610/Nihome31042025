@@ -15,6 +15,7 @@ import {
 } from "@/components/ui/dialog";
 import { useI18n } from "@/lib/i18n";
 import { personOption } from "@/lib/people";
+import { hasValidEmail } from "@/lib/validation";
 import { formatDateTime } from "@/lib/displaySettings";
 import { cn } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
@@ -98,6 +99,7 @@ const TenderStagePanel = ({ tender, canManage, onChanged }: Props) => {
   };
 
   const stageLabel = (stage: string) => t(`tenders.stage.${stage}`);
+  const noEmail = options?.candidates.filter((person) => !hasValidEmail(person)) ?? [];
   const roleLabel = options?.roleLabelKey ? t(options.roleLabelKey) : (options?.roleName ?? "");
 
   return (
@@ -219,8 +221,17 @@ const TenderStagePanel = ({ tender, canManage, onChanged }: Props) => {
                   required
                   placeholder={t("tenders.stage.approverPlaceholder")}
                   data-testid="tender-stage-approver"
-                  options={options.candidates.map((person) => personOption(person, t))}
+                  options={options.candidates
+                    .filter(hasValidEmail)
+                    .map((person) => personOption(person, t))}
                 />
+                {noEmail.length > 0 && (
+                  <p role="alert" className="text-xs text-destructive">
+                    {t("contracts.review.noEmailHidden", {
+                      names: noEmail.map((person) => person.fullName).join(", "),
+                    })}
+                  </p>
+                )}
               </div>
               <div className="space-y-1">
                 <Label htmlFor="tender-stage-note">{t("tenders.stage.noteLabel")}</Label>

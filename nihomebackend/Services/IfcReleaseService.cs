@@ -178,23 +178,6 @@ public partial class IfcReleaseService(
         return await GetAsync(id, ct);
     }
 
-    public async Task<bool> DeleteAsync(int id, CancellationToken ct = default)
-    {
-        var entity = await db.IfcReleases
-            .Include(r => r.Items)
-            .Include(r => r.Recipients).ThenInclude(x => x.AcknowledgedByUser)
-            .Include(r => r.Decisions)
-            .FirstOrDefaultAsync(r => r.Id == id, ct);
-        if (entity is null) return false;
-        if (entity.Status != IfcReleaseStatus.Cancelled)
-            throw new IfcReleaseOperationException(
-                "Chỉ phiếu IFC đã hủy trước khi phát hành mới được xóa vĩnh viễn.", "IFC_NOT_DRAFT");
-        await RemoveDecisionsAsync(db, entity.Decisions.ToList(), ct);
-        db.IfcReleases.Remove(entity);
-        await CrmConcurrency.SaveChangesAsync(db, ct);
-        return true;
-    }
-
     public async Task<IfcReleaseResponse> AddItemsAsync(int id, AddIfcReleaseItemsRequest request, int callerUserId, CancellationToken ct = default)
     {
         var entity = await db.IfcReleases
@@ -544,18 +527,6 @@ public partial class IfcReleaseService(
         }
     }
 
-    public async Task<IfcReleaseResponse> CancelAsync(int id, int callerUserId, CancellationToken ct = default)
-    {
-        var entity = await db.IfcReleases.FirstOrDefaultAsync(r => r.Id == id, ct)
-            ?? throw new IfcReleaseOperationException($"Phiếu IFC #{id} không tồn tại.");
-        EnsureDraft(entity, "huỷ");
-        entity.Status = IfcReleaseStatus.Cancelled;
-        entity.UpdatedByUserId = callerUserId;
-        entity.UpdatedAt = DateTime.UtcNow;
-        await CrmConcurrency.SaveChangesAsync(db, ct);
-        return (await GetAsync(id, ct))!;
-    }
-
     // ------------------------------ Helpers ---------------------------------
 
     private static void EnsureDraft(IfcRelease entity, string action)
@@ -635,6 +606,7 @@ public partial class IfcReleaseService(
             IssuedByUserId = r.IssuedByUserId,
             IssuedByName = r.IssuedBy?.FullName,
             Status = r.Status.ToString(),
+            CancelReason = r.CancelReason,
             Note = r.Note,
             Items = r.Items.Select(i => new IfcReleaseItemResponse
             {

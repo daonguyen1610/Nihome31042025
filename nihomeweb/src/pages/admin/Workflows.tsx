@@ -70,6 +70,16 @@ const IDENTIFIER_RE = /^[a-z0-9][a-z0-9._-]{0,58}[a-z0-9]$|^[a-z0-9]$/;
 const BUSINESS_ACTIONS = [
   { module: "quotes", action: "approve", labelKey: "workflow.business.quotesApprove" },
   { module: "contracts", action: "sign", labelKey: "workflow.business.contractsSign" },
+  {
+    module: "contracts",
+    action: "purchase-within-limit",
+    labelKey: "workflow.business.contractsPurchaseWithinLimit",
+  },
+  {
+    module: "contracts",
+    action: "purchase-over-limit",
+    labelKey: "workflow.business.contractsPurchaseOverLimit",
+  },
   { module: "opportunities", action: "gate1", labelKey: "workflow.business.opportunitiesGate1" },
   { module: "tenders", action: "submit", labelKey: "workflow.business.tendersSubmit" },
   {

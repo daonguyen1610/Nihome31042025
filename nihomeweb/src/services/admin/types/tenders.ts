@@ -37,6 +37,7 @@ export type TenderChecklistItemStatus =
 export interface TenderAssigneeOptionResponse extends PersonIdentity {
   id: number;
   fullName: string;
+  email?: string | null;
 }
 
 export interface TenderChecklistItemResponse {

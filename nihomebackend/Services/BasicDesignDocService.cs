@@ -239,7 +239,7 @@ public class BasicDesignDocService(
 
         // Locked once the drawing has hit the permit / approved rails.
         // The FE hides the edit button; we still re-check on write.
-        if (entity.Status is BasicDesignDocStatus.PermitApproved or BasicDesignDocStatus.Rejected)
+        if (entity.Status is BasicDesignDocStatus.PermitApproved or BasicDesignDocStatus.Rejected or BasicDesignDocStatus.Cancelled)
         {
             throw new BasicDesignDocOperationException(
                 "Bản vẽ đã ở trạng thái kết thúc không thể chỉnh sửa.");
@@ -279,39 +279,6 @@ public class BasicDesignDocService(
         entity.UpdatedAt = DateTime.UtcNow;
         await db.SaveChangesAsync(ct);
         return await GetAsync(id, ct);
-    }
-
-    public async Task<bool> DeleteAsync(int id, CancellationToken ct = default)
-    {
-        var entity = await db.BasicDesignDocs
-            .Include(document => document.DesignProject)
-            .FirstOrDefaultAsync(d => d.Id == id, ct);
-        if (entity is null) return false;
-        if (entity.Status != BasicDesignDocStatus.Rejected)
-            throw new BasicDesignDocOperationException(
-                "Chỉ hồ sơ Basic Design bị từ chối mới được xóa vĩnh viễn.");
-        if (entity.DesignProject.CurrentStage == DesignProjectStage.Concept)
-        {
-            throw new BasicDesignDocOperationException(
-                "Chỉ xoá hồ sơ Basic Design từ giai đoạn Basic Design trở đi.");
-        }
-
-        var revisions = await db.DrawingRevisions
-            .Where(revision => revision.TargetType == DrawingRevisionTargetType.BasicDesignDoc
-                && revision.TargetId == id)
-            .ToListAsync(ct);
-        var managedFile = ToManagedFullPath(entity.FilePath);
-        var projectId = entity.DesignProject.OperationalProjectId;
-        if (projectId.HasValue && !string.IsNullOrWhiteSpace(entity.FilePath))
-        {
-            await RequireManagedFileDeleteStagingAsync(entity, projectId.Value, ct);
-        }
-        db.DrawingRevisions.RemoveRange(revisions);
-        db.BasicDesignDocs.Remove(entity);
-        await db.SaveChangesAsync(ct);
-        DeleteManagedFile(managedFile);
-        logger.LogInformation("BasicDesignDoc {Id} deleted", id);
-        return true;
     }
 
     public async Task<BasicDesignDocResponse?> TransitionStatusAsync(int id,
@@ -354,6 +321,8 @@ public class BasicDesignDocService(
             throw new BasicDesignDocOperationException(
                 "Chỉ tải file Basic Design khi dự án đang ở giai đoạn Basic Design.");
         }
+        if (entity.Status == BasicDesignDocStatus.Cancelled)
+            throw new BasicDesignDocOperationException("Bản vẽ đã hủy không thay được tệp.");
 
         var now = DateTime.UtcNow;
         var previousPath = entity.FilePath;
@@ -694,6 +663,7 @@ public class BasicDesignDocService(
         OwnerUserId = d.OwnerUserId,
         OwnerName = d.Owner?.FullName,
         Status = d.Status.ToString(),
+        CancelReason = d.CancelReason,
         Note = d.Note,
         FilePath = d.FilePath,
         OriginalFileName = d.OriginalFileName,

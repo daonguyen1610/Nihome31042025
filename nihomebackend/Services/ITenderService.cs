@@ -141,11 +141,11 @@ public interface ITenderService
 
     /// <summary>Only the assigned approver, who is neither the requester nor the preparer, advances the stage.</summary>
     Task<TenderResponse?> ApproveStageAsync(int tenderId, TenderStageDecisionRequest request,
-        int callerUserId, CancellationToken ct = default);
+        int callerUserId, CancellationToken ct = default, int? actedByUserId = null);
 
     /// <summary>The assigned approver sends the stage back with a required reason; the stage stays.</summary>
     Task<TenderResponse?> ReturnStageAsync(int tenderId, TenderStageDecisionRequest request,
-        int callerUserId, CancellationToken ct = default);
+        int callerUserId, CancellationToken ct = default, int? actedByUserId = null);
 
     Task<TenderReadinessResponse?> GetReadinessAsync(int tenderId, int callerUserId,
         CancellationToken ct = default);

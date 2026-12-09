@@ -1,4 +1,5 @@
 import type { SearchableSelectOption } from "@/components/ui/searchable-select";
+import { hasValidEmail } from "@/lib/validation";
 
 export interface PersonIdentity {
   roleCode?: string;
@@ -130,4 +131,23 @@ export function personOption(
       label: department,
     },
   };
+}
+
+interface ApprovalStepPeople {
+  everyoneApproves: boolean;
+  candidates: { id: number; name: string; email?: string | null }[];
+}
+
+/** Who a chain cannot use for lack of a valid email, and whether that blocks a step made of everyone (FR-042). */
+export function candidatesWithoutEmail(steps: ApprovalStepPeople[]) {
+  const people = steps
+    .flatMap((step) => step.candidates)
+    .filter(
+      (person, index, all) =>
+        !hasValidEmail(person) && all.findIndex((other) => other.id === person.id) === index,
+    );
+  const everyoneMissingEmail = steps.some(
+    (step) => step.everyoneApproves && step.candidates.some((c) => !hasValidEmail(c)),
+  );
+  return { people, everyoneMissingEmail };
 }

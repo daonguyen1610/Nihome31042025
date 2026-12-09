@@ -31,6 +31,10 @@ export const isValidEmail = (email?: string | null): boolean => {
   return trimmed.length <= 150 && EMAIL_SHAPE.test(trimmed);
 };
 
+/** The approval email goes to each approver, so one without a valid email cannot be chosen (FR-042). */
+export const hasValidEmail = (person: { email?: string | null }): boolean =>
+  !!person.email?.trim() && isValidEmail(person.email);
+
 /** Login/reset identifier: required, and either a valid phone or a valid email. */
 export const isValidLoginIdentifier = (value?: string | null): boolean => {
   if (!value || !value.trim()) return false;

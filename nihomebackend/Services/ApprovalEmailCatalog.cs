@@ -14,8 +14,16 @@ public static class ApprovalEmailCatalog
 {
     public const string Link = "{{link}}";
     private static readonly string[] BaseTokens = ["recipientName", "senderName", "contractNumber", "link"];
+    private static readonly string[] AppendixTokens = [.. BaseTokens, "appendixTitle"];
+    private static readonly string[] TenderTokens = ["recipientName", "senderName", "tenderName", "stage", "link"];
+    private static readonly string[] OpportunityTokens = ["recipientName", "senderName", "opportunityName", "customerName", "link"];
 
-    private static string Body(string heading, string intro, string action) => EmailTemplateBaseline.Wrap(heading,
+    private const string ContractFooter = "NICON · Thông báo xem xét hợp đồng";
+    private const string AppendixFooter = "NICON · Thông báo duyệt phụ lục hợp đồng";
+    private const string Gate1Footer = "NICON · Thông báo duyệt Cổng 1";
+    private const string TenderFooter = "NICON · Thông báo duyệt bước gói thầu";
+
+    private static string Body(string heading, string intro, string action, string footer = ContractFooter) => EmailTemplateBaseline.Wrap(heading,
         """
         <p style="margin:0 0 16px;font-size:15px;line-height:24px">Kính gửi <strong>{{recipientName}}</strong>,</p>
         <p style="margin:0 0 18px;font-size:14px;line-height:22px">[[intro]]</p>
@@ -23,7 +31,7 @@ public static class ApprovalEmailCatalog
         <p style="margin:16px 0 0;font-size:13px;line-height:20px;color:#64748b">Email này chỉ thông báo; quyết định được thực hiện trong hệ thống.</p>
         <p style="margin:22px 0 0;font-size:14px;line-height:22px">Trân trọng,<br /><strong>NICON</strong></p>
         """.Replace("[[intro]]", intro).Replace("[[action]]", action),
-        "NICON · Thông báo xem xét hợp đồng");
+        footer);
 
     public static readonly IReadOnlyList<ApprovalEmailDefinition> All =
     [
@@ -45,13 +53,91 @@ public static class ApprovalEmailCatalog
             Body("HỢP ĐỒNG BỊ TRẢ LẠI · {{contractNumber}}",
                 "<strong>{{senderName}}</strong> trả lại hợp đồng <strong>{{contractNumber}}</strong>. Lý do: {{reason}}",
                 "Mở hợp đồng để sửa")),
+        new("appendix.review-requested", ApprovalEmailKinds.Request, PendingApprovalSources.ContractAppendix,
+            "approvalEmail.appendix.requested", AppendixTokens,
+            Sample(extra: AppendixSample),
+            "NICON – Duyệt phụ lục {{appendixTitle}} của hợp đồng {{contractNumber}}",
+            Body("YÊU CẦU DUYỆT PHỤ LỤC · {{contractNumber}}",
+                "<strong>{{senderName}}</strong> đã gửi phụ lục <strong>{{appendixTitle}}</strong> của hợp đồng <strong>{{contractNumber}}</strong> để anh/chị duyệt.",
+                "Mở hợp đồng để duyệt phụ lục", AppendixFooter)),
+        new("appendix.review-approved", ApprovalEmailKinds.Result, PendingApprovalSources.ContractAppendix,
+            "approvalEmail.appendix.approved", AppendixTokens,
+            Sample(extra: AppendixSample),
+            "NICON – Phụ lục {{appendixTitle}} của hợp đồng {{contractNumber}} đã được duyệt",
+            Body("PHỤ LỤC ĐÃ ĐƯỢC DUYỆT · {{contractNumber}}",
+                "Phụ lục <strong>{{appendixTitle}}</strong> của hợp đồng <strong>{{contractNumber}}</strong> đã được duyệt.",
+                "Mở hợp đồng", AppendixFooter)),
+        new("appendix.review-rejected", ApprovalEmailKinds.Result, PendingApprovalSources.ContractAppendix,
+            "approvalEmail.appendix.rejected", [.. AppendixTokens, "reason"],
+            Sample(reason: "Chưa đủ căn cứ", extra: AppendixSample),
+            "NICON – Phụ lục {{appendixTitle}} của hợp đồng {{contractNumber}} bị từ chối",
+            Body("PHỤ LỤC BỊ TỪ CHỐI · {{contractNumber}}",
+                "<strong>{{senderName}}</strong> từ chối phụ lục <strong>{{appendixTitle}}</strong> của hợp đồng <strong>{{contractNumber}}</strong>. Lý do: {{reason}}",
+                "Mở hợp đồng để sửa", AppendixFooter)),
+        new("tender.stage-requested", ApprovalEmailKinds.Request, PendingApprovalSources.TenderStage,
+            "approvalEmail.tenderStage.requested", TenderTokens, Sample(extra: TenderSample),
+            "NICON – Duyệt bước {{stage}} của gói thầu {{tenderName}}",
+            Body("YÊU CẦU DUYỆT BƯỚC GÓI THẦU · {{tenderName}}",
+                "<strong>{{senderName}}</strong> đề nghị anh/chị duyệt bước <strong>{{stage}}</strong> của gói thầu <strong>{{tenderName}}</strong>.",
+                "Mở gói thầu để duyệt", TenderFooter)),
+        new("tender.stage-approved", ApprovalEmailKinds.Result, PendingApprovalSources.TenderStage,
+            "approvalEmail.tenderStage.approved", TenderTokens, Sample(extra: TenderSample),
+            "NICON – Gói thầu {{tenderName}} đã qua bước {{stage}}",
+            Body("BƯỚC GÓI THẦU ĐÃ ĐƯỢC DUYỆT · {{tenderName}}",
+                "<strong>{{senderName}}</strong> đã duyệt. Gói thầu <strong>{{tenderName}}</strong> đang ở bước <strong>{{stage}}</strong>.",
+                "Mở gói thầu", TenderFooter)),
+        new("tender.stage-returned", ApprovalEmailKinds.Result, PendingApprovalSources.TenderStage,
+            "approvalEmail.tenderStage.returned", [.. TenderTokens, "reason"],
+            Sample(reason: "Kế hoạch chưa phân công phòng Thiết kế", extra: TenderSample),
+            "NICON – Bước {{stage}} của gói thầu {{tenderName}} bị trả lại",
+            Body("BƯỚC GÓI THẦU BỊ TRẢ LẠI · {{tenderName}}",
+                "<strong>{{senderName}}</strong> trả lại bước <strong>{{stage}}</strong> của gói thầu <strong>{{tenderName}}</strong>. Lý do: {{reason}}",
+                "Mở gói thầu để sửa", TenderFooter)),
+        new("opportunity.assessment-requested", ApprovalEmailKinds.Request, PendingApprovalSources.OpportunityAssessment,
+            "approvalEmail.gate1.requested", OpportunityTokens, Sample(extra: OpportunitySample),
+            "NICON – Duyệt Cổng 1 cho cơ hội {{opportunityName}}",
+            Body("YÊU CẦU DUYỆT CỔNG 1 · {{opportunityName}}",
+                "<strong>{{senderName}}</strong> đã gửi phiếu đánh giá cơ hội <strong>{{opportunityName}}</strong> (khách hàng {{customerName}}) để anh/chị duyệt.",
+                "Mở cơ hội để duyệt", Gate1Footer)),
+        new("opportunity.assessment-approved", ApprovalEmailKinds.Result, PendingApprovalSources.OpportunityAssessment,
+            "approvalEmail.gate1.approved", OpportunityTokens, Sample(extra: OpportunitySample),
+            "NICON – Cơ hội {{opportunityName}} đã qua Cổng 1",
+            Body("CƠ HỘI ĐÃ QUA CỔNG 1 · {{opportunityName}}",
+                "Cơ hội <strong>{{opportunityName}}</strong> đã qua mọi bước duyệt Cổng 1. Có thể lập báo giá hoặc hồ sơ thầu.",
+                "Mở cơ hội", Gate1Footer)),
+        new("opportunity.assessment-returned", ApprovalEmailKinds.Result, PendingApprovalSources.OpportunityAssessment,
+            "approvalEmail.gate1.returned", [.. OpportunityTokens, "reason"],
+            Sample(reason: "Thiếu ảnh khảo sát", extra: OpportunitySample),
+            "NICON – Phiếu Cổng 1 của cơ hội {{opportunityName}} bị trả lại",
+            Body("PHIẾU CỔNG 1 BỊ TRẢ LẠI · {{opportunityName}}",
+                "<strong>{{senderName}}</strong> trả lại phiếu đánh giá cơ hội <strong>{{opportunityName}}</strong>. Lý do: {{reason}}",
+                "Mở cơ hội để sửa phiếu", Gate1Footer)),
+        new("opportunity.assessment-stopped", ApprovalEmailKinds.Result, PendingApprovalSources.OpportunityAssessment,
+            "approvalEmail.gate1.stopped", [.. OpportunityTokens, "reason"],
+            Sample(reason: "Rủi ro kỹ thuật cao, năng lực chưa đáp ứng", extra: OpportunitySample),
+            "NICON – Cơ hội {{opportunityName}} bị dừng ở Cổng 1",
+            Body("CƠ HỘI BỊ DỪNG Ở CỔNG 1 · {{opportunityName}}",
+                "<strong>{{senderName}}</strong> dừng cơ hội <strong>{{opportunityName}}</strong> ở Cổng 1; cơ hội chuyển sang Thua. Ghi chú: {{reason}}",
+                "Mở cơ hội", Gate1Footer)),
     ];
 
     public static ApprovalEmailDefinition? Find(string code) => All.FirstOrDefault(d => d.Code == code);
 
     public static bool IsManaged(string code) => Find(code) is not null;
 
-    private static Dictionary<string, string> Sample(string? reason = null)
+    private static readonly Dictionary<string, string> AppendixSample = new() { ["appendixTitle"] = "VO1 – Thay đổi vật liệu sàn" };
+    private static readonly Dictionary<string, string> TenderSample = new()
+    {
+        ["tenderName"] = "TD-2026-014 · Nhà xưởng Tân Uyên giai đoạn 2",
+        ["stage"] = "Lập kế hoạch thầu",
+    };
+    private static readonly Dictionary<string, string> OpportunitySample = new()
+    {
+        ["opportunityName"] = "Nhà xưởng Tân Uyên giai đoạn 2",
+        ["customerName"] = "Công ty Minh Long",
+    };
+
+    private static Dictionary<string, string> Sample(string? reason = null, Dictionary<string, string>? extra = null)
     {
         var data = new Dictionary<string, string>
         {
@@ -61,6 +147,7 @@ public static class ApprovalEmailCatalog
             ["link"] = "https://nihome.example/admin/contracts/14",
         };
         if (reason is not null) data["reason"] = reason;
+        foreach (var (key, value) in extra ?? []) data[key] = value;
         return data;
     }
 }

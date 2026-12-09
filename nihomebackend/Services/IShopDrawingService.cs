@@ -21,8 +21,6 @@ public interface IShopDrawingService
     Task<ShopDrawingResponse?> UpdateAsync(int id, UpdateShopDrawingRequest request, int callerUserId, CancellationToken ct = default);
     /// <summary>Starts a new Rev of a released drawing; the released one stays in force until the new Rev is released.</summary>
     Task<ShopDrawingResponse?> CreateRevisionAsync(int id, CreateShopDrawingRevisionRequest request, int callerUserId, CancellationToken ct = default);
-    Task<bool> DeleteAsync(int id, CancellationToken ct = default);
-    Task<ShopDrawingBulkDeleteResponse> BulkDeleteAsync(IReadOnlyList<int> ids, CancellationToken ct = default);
     Task<ShopDrawingResponse?> TransitionStatusAsync(int id, TransitionShopDrawingStatusRequest request, int callerUserId, CancellationToken ct = default);
 
     /// <summary>Upload a file and attach it to an existing shop drawing.</summary>

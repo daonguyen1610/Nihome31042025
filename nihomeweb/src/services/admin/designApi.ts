@@ -24,11 +24,7 @@ import type {
   DesignApprovalInboxReview,
   DesignReviewStage,
 } from "./types/designProjects";
-import type {
-  DeletionImpactResponse,
-  ConfirmDeletionRequest,
-  HardDeleteOperationResult,
-} from "./types/operationalProjects";
+import type { HardDeleteOperationResult } from "./types/operationalProjects";
 import type {
   PermitChecklistListParams,
   PermitChecklistListResponse,
@@ -63,8 +59,6 @@ import type {
   CreateShopDrawingRevisionRequest,
   CreateShopDrawingRequest,
   UpdateShopDrawingRequest,
-  BulkDeleteShopDrawingsRequest,
-  ShopDrawingBulkDeleteResponse,
   TransitionShopDrawingStatusRequest,
 } from "./types/shopDrawings";
 import type {
@@ -401,10 +395,8 @@ export const designApi = {
     api.post<ConceptOptionResponse>("/concept-options", body),
   updateConceptOption: (id: number, body: UpdateConceptOptionRequest) =>
     api.put<ConceptOptionResponse>(`/concept-options/${id}`, body),
-  getConceptOptionDeletionImpact: (id: number) =>
-    api.get<DeletionImpactResponse>(`/concept-options/${id}/deletion-impact`),
-  deleteConceptOption: (id: number, body: ConfirmDeletionRequest) =>
-    api.delete(`/concept-options/${id}`, { data: body }),
+  cancelConceptOption: (id: number, reason: string) =>
+    api.post<ConceptOptionResponse>(`/concept-options/${id}/cancel`, { reason }),
   transitionConceptOption: (id: number, body: TransitionConceptOptionStatusRequest) =>
     api.post<ConceptOptionResponse>(`/concept-options/${id}/status`, body),
   listConceptRevisions: (id: number) =>
@@ -490,10 +482,8 @@ export const designApi = {
     api.post<BasicDesignDocResponse>("/basic-design-docs", body),
   updateBasicDesignDoc: (id: number, body: UpdateBasicDesignDocRequest) =>
     api.put<BasicDesignDocResponse>(`/basic-design-docs/${id}`, body),
-  getBasicDesignDocDeletionImpact: (id: number) =>
-    api.get<DeletionImpactResponse>(`/basic-design-docs/${id}/deletion-impact`),
-  deleteBasicDesignDoc: (id: number, body: ConfirmDeletionRequest) =>
-    api.delete(`/basic-design-docs/${id}`, { data: body }),
+  cancelBasicDesignDoc: (id: number, reason: string) =>
+    api.post<BasicDesignDocResponse>(`/basic-design-docs/${id}/cancel`, { reason }),
   transitionBasicDesignDoc: (id: number, body: TransitionBasicDesignDocStatusRequest) =>
     api.post<BasicDesignDocResponse>(`/basic-design-docs/${id}/status`, body),
   uploadBasicDesignDocFile: (id: number, file: File) => {
@@ -526,12 +516,8 @@ export const designApi = {
     api.post<ShopDrawingResponse>("/shop-drawings", body),
   updateShopDrawing: (id: number, body: UpdateShopDrawingRequest) =>
     api.put<ShopDrawingResponse>(`/shop-drawings/${id}`, body),
-  getShopDrawingDeletionImpact: (id: number) =>
-    api.get<DeletionImpactResponse>(`/shop-drawings/${id}/deletion-impact`),
-  deleteShopDrawing: (id: number, body: ConfirmDeletionRequest) =>
-    api.delete(`/shop-drawings/${id}`, { data: body }),
-  bulkDeleteShopDrawings: (body: BulkDeleteShopDrawingsRequest) =>
-    api.post<ShopDrawingBulkDeleteResponse>("/shop-drawings/bulk-delete", body),
+  cancelShopDrawing: (id: number, reason: string) =>
+    api.post<ShopDrawingResponse>(`/shop-drawings/${id}/cancel`, { reason }),
   createShopDrawingRevision: (id: number, body: CreateShopDrawingRevisionRequest) =>
     api.post<ShopDrawingResponse>(`/shop-drawings/${id}/revisions`, body),
   transitionShopDrawing: (id: number, body: TransitionShopDrawingStatusRequest) =>
@@ -593,10 +579,6 @@ export const designApi = {
     api.post<IfcReleaseResponse>("/ifc-releases", body),
   updateIfcRelease: (id: number, body: UpdateIfcReleaseRequest) =>
     api.put<IfcReleaseResponse>(`/ifc-releases/${id}`, body),
-  getIfcReleaseDeletionImpact: (id: number) =>
-    api.get<DeletionImpactResponse>(`/ifc-releases/${id}/deletion-impact`),
-  deleteIfcRelease: (id: number, body: ConfirmDeletionRequest) =>
-    api.delete(`/ifc-releases/${id}`, { data: body }),
   addIfcReleaseItems: (id: number, body: AddIfcReleaseItemsRequest) =>
     api.post<IfcReleaseResponse>(`/ifc-releases/${id}/items`, body),
   removeIfcReleaseItem: (id: number, itemId: number) =>
@@ -625,5 +607,6 @@ export const designApi = {
     api.post<IfcReleaseResponse>(`/ifc-releases/${id}/withdraw`, body),
   getIfcReleaseItemContent: (id: number, itemId: number) =>
     api.get<Blob>(`/ifc-releases/${id}/items/${itemId}/content`, { responseType: "blob" }),
-  cancelIfcRelease: (id: number) => api.post<IfcReleaseResponse>(`/ifc-releases/${id}/cancel`),
+  cancelIfcRelease: (id: number, reason: string) =>
+    api.post<IfcReleaseResponse>(`/ifc-releases/${id}/cancel`, { reason }),
 };

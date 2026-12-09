@@ -1487,8 +1487,8 @@ public class ContractServiceTests : IDisposable
     [Fact]
     public async Task Update_ASignedPurchaseContract_CannotBecomeASaleContract()
     {
-        // A purchase contract signs from Draft without review. If a signed one could switch to a
-        // sale contract, a sale contract would skip the review that PRD v2 section 4 requires.
+        // If a signed purchase contract could switch to a sale contract, a sale contract would skip
+        // the review that PRD v2 section 4 requires.
         var supplier = new Vendor
         {
             VendorCode = "SUP-DIRECTION-LOCK",
@@ -1505,6 +1505,7 @@ public class ContractServiceTests : IDisposable
         request.QuoteId = null;
         var created = await _sut.CreateAsync(request, 1, canReassignOwner: true);
         await AddSignedScanAsync(created.Id);
+        await ApproveReviewAsync(created.Id);
         var signed = await _sut.TransitionStatusAsync(created.Id, ContractStatus.Signed, 1, canSeeAll: true);
         Assert.Equal(ContractStatus.Signed, signed!.Status);
 
@@ -2277,6 +2278,28 @@ public class ContractServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task Transition_SigningADraftPurchaseContract_IsRefusedUntilItIsApproved()
+    {
+        var supplier = new Vendor { VendorCode = "SUP-N06", CompanyName = "N-06 supplier", VendorType = VendorType.Supplier, IsActive = true };
+        _db.Vendors.Add(supplier);
+        await _db.SaveChangesAsync();
+        var request = Req();
+        request.Direction = ContractDirection.Downstream;
+        request.Type = ContractType.Supply;
+        request.VendorId = supplier.Id;
+        request.QuoteId = null;
+        var contract = await _sut.CreateAsync(request, 1, canReassignOwner: true);
+        await AddSignedScanAsync(contract.Id);
+
+        var ex = await Assert.ThrowsAsync<ContractValidationException>(() =>
+            _sut.TransitionStatusAsync(contract.Id, ContractStatus.Signed, 1, canSeeAll: true));
+
+        Assert.Equal("CONTRACT_REVIEW_REQUIRED", ex.Code);
+        Assert.Contains("hạn mức", ex.Message);
+        Assert.Equal(ContractStatus.Draft, (await _db.Contracts.FindAsync(contract.Id))!.Status);
+    }
+
+    [Fact]
     public async Task Transition_SigningAPurchaseContract_LeavesTheCrmUntouched()
     {
         var supplier = new Vendor
@@ -2301,6 +2324,7 @@ public class ContractServiceTests : IDisposable
         _db.Customers.Single(item => item.Id == _customerA).RelationshipStatus = CustomerRelationshipStatus.Prospect;
         await _db.SaveChangesAsync();
         await AddSignedScanAsync(contract.Id);
+        await ApproveReviewAsync(contract.Id);
 
         await _sut.TransitionStatusAsync(contract.Id, ContractStatus.Signed, 1, canSeeAll: true);
 

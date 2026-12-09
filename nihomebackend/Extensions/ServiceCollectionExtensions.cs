@@ -141,6 +141,9 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IQuoteApprovalEmailService>(provider => provider.GetRequiredService<QuoteApprovalEmailService>());
         services.AddHostedService<QuoteApprovalEmailWorker>();
         services.AddScoped<ApprovalEmailService>();
+        services.AddScoped<ContractAppendixEmails>();
+        services.AddScoped<OpportunityAssessmentEmails>();
+        services.AddScoped<TenderStageEmails>();
         services.AddHostedService<ApprovalEmailWorker>();
         services.AddSingleton<IUtf8CsvParser, Utf8CsvParser>();
         services.AddSingleton<IMaterialRateSpreadsheetService, MaterialRateSpreadsheetService>();
@@ -228,7 +231,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IProjectScheduleService, ProjectScheduleService>();
         services.AddScoped<IDesignAcceptanceMilestoneService, DesignAcceptanceMilestoneService>();
         services.AddScoped<IDesignReviewService, DesignReviewService>();
-        services.AddScoped<IDesignRecordDeletionService, DesignRecordDeletionService>();
+        services.AddScoped<IDesignRecordCancellationService, DesignRecordCancellationService>();
         services.AddScoped<IProjectReportService, ProjectReportService>();
         services.AddScoped<CmPortfolioService>();
         services.AddScoped<ProjectDocumentService>();

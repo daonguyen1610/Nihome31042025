@@ -516,7 +516,7 @@ public class TendersController(
         int id, [FromBody] TenderStageDecisionRequest request, CancellationToken ct) =>
         StageActionAsync(id, "tender.stage.approve",
             userId => delegations.DecideAsync(userId, PendingApprovalSources.TenderStage, id, ApprovalDelegationActions.Approve,
-                actor => svc.ApproveStageAsync(id, request, actor, ct), ct));
+                actor => svc.ApproveStageAsync(id, request, actor, ct, userId), ct));
 
     [HttpPost("{id:int}/stage-approval/return")]
     [RequirePermission("crm.tenders", "view")]
@@ -525,7 +525,7 @@ public class TendersController(
         int id, [FromBody] TenderStageDecisionRequest request, CancellationToken ct) =>
         StageActionAsync(id, "tender.stage.return",
             userId => delegations.DecideAsync(userId, PendingApprovalSources.TenderStage, id, ApprovalDelegationActions.Return,
-                actor => svc.ReturnStageAsync(id, request, actor, ct), ct), request.Note);
+                actor => svc.ReturnStageAsync(id, request, actor, ct, userId), ct), request.Note);
 
     private async Task<ActionResult<TenderResponse>> StageActionAsync(
         int id, string action, Func<int, Task<TenderResponse?>> run, string? reason = null)
@@ -546,6 +546,15 @@ public class TendersController(
                     (string.IsNullOrWhiteSpace(reason) ? "" : $" Lý do: {reason.Trim()}"),
             });
             return Ok(updated);
+        }
+        catch (ApprovalEmailMissingException ex)
+        {
+            return BadRequest(new
+            {
+                code = ex.Code,
+                message = ex.Message,
+                people = ex.People.Select(p => new { userId = p.UserId, name = p.Name }),
+            });
         }
         catch (TenderOperationException ex)
         {

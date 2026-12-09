@@ -1,0 +1,10 @@
+[
+  { "key": "designCancel.action", "category": "designCancel", "vi": "Huỷ", "en": "Cancel", "zh": "取消", "ja": "取消" },
+  { "key": "designCancel.title", "category": "designCancel", "vi": "Huỷ hồ sơ thiết kế", "en": "Cancel this design record", "zh": "取消设计记录", "ja": "設計記録を取消す" },
+  { "key": "designCancel.rule", "category": "designCancel", "vi": "Hồ sơ vẫn được giữ lại ở trạng thái Đã huỷ. Chỉ huỷ được khi chưa trình khách hàng hoặc chưa phát hành.", "en": "The record stays, marked as Cancelled. You can only cancel it before it goes to the customer or is issued.", "zh": "记录将保留并标记为“已取消”。仅在提交客户或发布之前可以取消。", "ja": "記録は「取消済み」として残ります。顧客への提出または発行の前のみ取消せます。" },
+  { "key": "designCancel.reasonLabel", "category": "designCancel", "vi": "Lý do huỷ", "en": "Reason for cancelling", "zh": "取消原因", "ja": "取消理由" },
+  { "key": "designCancel.reasonPlaceholder", "category": "designCancel", "vi": "Ví dụ: Lập nhầm bộ môn, trùng với phương án khác", "en": "For example: wrong discipline, duplicate of another option", "zh": "例如：专业选错，与其他方案重复", "ja": "例：専門分野の誤り、他の案と重複" },
+  { "key": "designCancel.reasonShown", "category": "designCancel", "vi": "Lý do huỷ", "en": "Cancelled because", "zh": "取消原因", "ja": "取消理由" },
+  { "key": "designCancel.keep", "category": "designCancel", "vi": "Giữ lại", "en": "Keep it", "zh": "保留", "ja": "残す" },
+  { "key": "designCancel.confirm", "category": "designCancel", "vi": "Huỷ hồ sơ", "en": "Cancel record", "zh": "确认取消", "ja": "取消す" }
+]

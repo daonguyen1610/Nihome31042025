@@ -21,6 +21,9 @@ public class ShopDrawingResponse
     /// <summary>Enum name — Drafting / InReview / Approved / PendingIfc / Released / Rejected.</summary>
     public string Status { get; set; } = string.Empty;
 
+    /// <summary>The reason given when the record was cancelled; null otherwise.</summary>
+    public string? CancelReason { get; set; }
+
     public string? Note { get; set; }
     public string? FilePath { get; set; }
     public string? OriginalFileName { get; set; }
@@ -48,18 +51,4 @@ public class ShopDrawingListResponse
     /// <see cref="Models.ShopDrawingStatus"/> enum names.
     /// </summary>
     public Dictionary<string, int> StatusCounts { get; set; } = new();
-}
-
-/// <summary>Bulk delete result — per-id success + failure list.</summary>
-public class ShopDrawingBulkDeleteResponse
-{
-    public int Requested { get; set; }
-    public int Deleted { get; set; }
-    public List<ShopDrawingBulkDeleteFailure> Failures { get; set; } = new();
-}
-
-public class ShopDrawingBulkDeleteFailure
-{
-    public int Id { get; set; }
-    public string Message { get; set; } = string.Empty;
 }

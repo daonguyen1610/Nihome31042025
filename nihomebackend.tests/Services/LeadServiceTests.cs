@@ -755,7 +755,8 @@ public class LeadServiceTests : IDisposable
         Assert.Equal(response!.ConvertedCustomerId, project.CustomerId);
         Assert.Equal(OperationalProjectStatus.Planning, project.Status);
         Assert.Equal("Dự án Công ty TNHH Sản xuất Minh Phúc", project.Name);
-        Assert.Matches(@"^PJ-\d{4}-0001$", project.Code);
+        // NICON answer 1 (19/11/2026): the real PJ code comes when the opportunity passes Cổng 1.
+        Assert.Matches(@"^TMP-\d{4}-0001$", project.Code);
         // The converting user created the project, so it shows up in their list
         // even without a PM assignment.
         Assert.Equal(sales.Id, project.CreatedByUserId);
@@ -763,7 +764,7 @@ public class LeadServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task ConvertAsync_ProjectCodeFollowsHighestSequence_WhenSequenceHasGap()
+    public async Task ConvertAsync_TemporaryCodeFollowsHighestSequence_WhenSequenceHasGap()
     {
         var sales = await SeedUserAsync(UserRole.USER);
         SeedSource("marketing");
@@ -772,7 +773,8 @@ public class LeadServiceTests : IDisposable
         var year = DateTime.UtcNow.Year;
         _db.OperationalProjects.AddRange(
             new OperationalProject { Code = $"PJ-{year}-0001", Name = "Nhà máy GĐ1", Customer = customer },
-            new OperationalProject { Code = $"PJ-{year}-0003", Name = "Kho lạnh", Customer = customer });
+            new OperationalProject { Code = $"TMP-{year}-0001", Name = "Nhà xưởng A", Customer = customer },
+            new OperationalProject { Code = $"TMP-{year}-0003", Name = "Kho lạnh", Customer = customer });
         await _db.SaveChangesAsync();
         var lead = await SeedLeadAsync(LeadStatus.Interested, ownerId: sales.Id);
 
@@ -781,7 +783,7 @@ public class LeadServiceTests : IDisposable
 
         var opportunity = await _db.Opportunities.SingleAsync(o => o.Id == response!.ConvertedOpportunityId);
         var project = await _db.OperationalProjects.SingleAsync(p => p.Id == opportunity.OperationalProjectId);
-        Assert.Equal($"PJ-{year}-0004", project.Code);
+        Assert.Equal($"TMP-{year}-0004", project.Code);
     }
 
     [Fact]

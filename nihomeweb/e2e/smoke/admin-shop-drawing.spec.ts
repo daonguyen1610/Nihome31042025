@@ -18,15 +18,14 @@ import {
  *      (KT-SD-001) and shows up under the correct discipline / item.
  *   4. Sending a drawing for review + approving + queueing IFC drives
  *      the state-machine pills through the expected badges.
- *   5. Bulk-select + bulk-delete of drafts removes the selected rows
- *      and toasts a partial-success message when a non-draft is mixed in.
+ *   5. A draft is cancelled with a reason and stays listed as Cancelled.
  *   6. RBAC — a SALE user is bounced when hitting the endpoint.
  */
 
 const uid = () => Math.random().toString(36).slice(2, 8);
 
 test.describe("NIH-116 — Detail Design (real-user flow)", () => {
-  test("Design Lead can create, transition and safely delete rejected shop drawings", async ({
+  test("Design Lead can create, transition and cancel shop drawings", async ({
     page,
     api,
     loginAs,
@@ -190,29 +189,18 @@ test.describe("NIH-116 — Detail Design (real-user flow)", () => {
       /PendingIfc|Ch\u1edd ph\u00e1t h\u00e0nh IFC|IFC/i,
     );
 
-    // ---------- 5. Impact-planned deletion of rejected dossiers ----------
-    const rejectedDrawings: Array<{ id: number; drawingCode: string }> = [];
-    for (let i = 0; i < 2; i++) {
-      const res = await api.post("/api/shop-drawings", {
-        headers: authHeader,
-        data: {
-          designProjectId: projectId,
-          disciplineCode: "structure",
-          constructionItem: `E2E bulk item ${i}`,
-          title: `E2E bulk draft ${uid()}-${i}`,
-        },
-      });
-      expect(res.ok(), await res.text()).toBeTruthy();
-      const created = (await res.json()) as { id: number; drawingCode: string };
-      for (const status of ["InReview", "Rejected"]) {
-        const transition = await api.post(`/api/shop-drawings/${created.id}/status`, {
-          headers: authHeader,
-          data: { status },
-        });
-        expect(transition.ok(), await transition.text()).toBeTruthy();
-      }
-      rejectedDrawings.push(created);
-    }
+    // ---------- 5. A draft is cancelled with a reason, never deleted (N-03) ----------
+    const draftRes = await api.post("/api/shop-drawings", {
+      headers: authHeader,
+      data: {
+        designProjectId: projectId,
+        disciplineCode: "structure",
+        constructionItem: "E2E cancel item",
+        title: `E2E cancel draft ${uid()}`,
+      },
+    });
+    expect(draftRes.ok(), await draftRes.text()).toBeTruthy();
+    const draft = (await draftRes.json()) as { id: number };
 
     await page.reload({ waitUntil: "networkidle" });
     await page.evaluate(() => {
@@ -222,32 +210,22 @@ test.describe("NIH-116 — Detail Design (real-user flow)", () => {
     await shopTab.click({ force: true });
     await expect(page.getByTestId("shop-drawing-tab")).toBeVisible();
 
-    for (const drawing of rejectedDrawings) {
-      await page.getByTestId(`shop-drawing-delete-${drawing.id}`).first().click();
-      await expect(page.locator("#deletion-confirmation")).toBeVisible();
-      await page.locator("#deletion-confirmation").fill(drawing.drawingCode);
-      await page.getByRole("button", { name: /(Xóa|Xoá) vĩnh viễn|Delete permanently/i }).click();
-      await expect(page.locator(`#shop-drawing-${drawing.id}`)).toHaveCount(0);
-    }
+    await page.getByTestId(`shop-drawing-cancel-${draft.id}`).first().click();
+    // The reason is required: the confirm button stays disabled until one is typed.
+    await expect(page.getByTestId("design-cancel-confirm")).toBeDisabled();
+    await page.getByTestId("design-cancel-reason").fill("Lập nhầm hạng mục");
+    await page.getByTestId("design-cancel-confirm").click();
+    await expect(page.locator(`#shop-drawing-${draft.id}`)).toContainText("Lập nhầm hạng mục");
 
-    // Confirm both rejected records vanish from the list via the API (this is
-    // deterministic regardless of any toast-driven remount).
-    await expect
-      .poll(
-        async () => {
-          const l = await api.get(`/api/shop-drawings?designProjectId=${projectId}&pageSize=200`, {
-            headers: authHeader,
-          });
-          if (!l.ok()) return "err";
-          const rows = (await l.json()).items as Array<{ id: number }>;
-          return rejectedDrawings.every(({ id }) => !rows.some((r) => r.id === id));
-        },
-        { timeout: 5_000 },
-      )
-      .toBe(true);
+    const kept = await api.get(`/api/shop-drawings/${draft.id}`, { headers: authHeader });
+    expect(kept.ok(), await kept.text()).toBeTruthy();
+    expect(await kept.json()).toMatchObject({
+      status: "Cancelled",
+      cancelReason: "Lập nhầm hạng mục",
+    });
   });
 
-  test("cleanup link focuses the exact Shop Drawing and exposes delete", async ({
+  test("deep link focuses the exact Shop Drawing and offers cancel", async ({
     page,
     api,
     loginAs,
@@ -333,14 +311,6 @@ test.describe("NIH-116 — Detail Design (real-user flow)", () => {
     });
     expect(drawing.ok(), await drawing.text()).toBeTruthy();
     const drawingId = (await drawing.json()).id as number;
-    for (const status of ["InReview", "Rejected"]) {
-      const transition = await api.post(`/api/shop-drawings/${drawingId}/status`, {
-        headers: authHeader,
-        data: { status },
-      });
-      expect(transition.ok(), await transition.text()).toBeTruthy();
-    }
-
     await loginInBrowserAs(page, TEST_USERS.superAdmin);
     await page.goto(
       `${baseURL}/admin/design-projects/${projectId}?tab=shop&documentId=${drawingId}`,
@@ -348,7 +318,7 @@ test.describe("NIH-116 — Detail Design (real-user flow)", () => {
     );
 
     await expect(page.locator(`#shop-drawing-${drawingId}`)).toHaveClass(/ring-amber-200/);
-    await expect(page.getByTestId(`shop-drawing-delete-${drawingId}`)).toBeVisible();
+    await expect(page.getByTestId(`shop-drawing-cancel-${drawingId}`)).toBeVisible();
   });
 
   // HTTP membership boundaries are exercised by DesignDossierPermissionsControllerTests.

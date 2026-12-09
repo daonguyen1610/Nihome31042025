@@ -26,6 +26,8 @@ export interface ConceptOptionResponse {
   ownerName?: string | null;
   presentedAt?: string | null;
   status: ConceptOptionStatus;
+  /** Why the record was cancelled before it reached the customer; null otherwise. */
+  cancelReason?: string | null;
   createdAt: string;
   updatedAt: string;
 }

@@ -17,6 +17,9 @@ public class IfcReleaseResponse
     /// <summary>Enum name — Draft / PendingCheck / PendingApproval / Released / Cancelled.</summary>
     public string Status { get; set; } = string.Empty;
 
+    /// <summary>The reason given when the record was cancelled; null otherwise.</summary>
+    public string? CancelReason { get; set; }
+
     public string? Note { get; set; }
 
     public List<IfcReleaseItemResponse> Items { get; set; } = new();

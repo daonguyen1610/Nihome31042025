@@ -4,7 +4,8 @@ export type BasicDesignDocStatus =
   | "InternallyApproved"
   | "SubmittedForPermit"
   | "PermitApproved"
-  | "Rejected";
+  | "Rejected"
+  | "Cancelled";
 
 export const BASIC_DESIGN_DOC_STATUSES: BasicDesignDocStatus[] = [
   "InProgress",
@@ -13,6 +14,7 @@ export const BASIC_DESIGN_DOC_STATUSES: BasicDesignDocStatus[] = [
   "SubmittedForPermit",
   "PermitApproved",
   "Rejected",
+  "Cancelled",
 ];
 
 export interface BasicDesignDocResponse {
@@ -27,6 +29,8 @@ export interface BasicDesignDocResponse {
   ownerUserId?: number | null;
   ownerName?: string | null;
   status: BasicDesignDocStatus;
+  /** Why the record was cancelled before it reached the customer; null otherwise. */
+  cancelReason?: string | null;
   note?: string | null;
   filePath?: string | null;
   originalFileName?: string | null;

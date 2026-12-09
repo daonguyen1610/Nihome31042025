@@ -249,7 +249,7 @@ public class ShopDrawingService(
 
         // Locked once the drawing has hit released / rejected. FE hides
         // the edit button; the server re-checks defensively.
-        if (entity.Status is ShopDrawingStatus.Released or ShopDrawingStatus.Rejected)
+        if (entity.Status is ShopDrawingStatus.Released or ShopDrawingStatus.Rejected or ShopDrawingStatus.Cancelled)
         {
             throw new ShopDrawingOperationException(
                 "Bản vẽ đã ở trạng thái kết thúc không thể chỉnh sửa.");
@@ -320,7 +320,8 @@ public class ShopDrawingService(
             throw new ShopDrawingOperationException(
                 "Bản vẽ này đã có Rev mới hơn được phát hành. Lập Rev từ bản mới nhất.", "SHOP_REV_SUPERSEDED");
         if (await db.ShopDrawings.AnyAsync(d => d.SupersedesShopDrawingId == id
-                && d.Status != ShopDrawingStatus.Released && d.Status != ShopDrawingStatus.Rejected, ct))
+                && d.Status != ShopDrawingStatus.Released && d.Status != ShopDrawingStatus.Rejected
+                && d.Status != ShopDrawingStatus.Cancelled, ct))
             throw new ShopDrawingOperationException(
                 "Bản vẽ đã có một Rev đang làm. Phát hành hoặc hủy Rev đó trước khi lập Rev khác.", "SHOP_REV_OPEN_EXISTS");
 
@@ -390,110 +391,6 @@ public class ShopDrawingService(
         if (transaction is not null) await transaction.CommitAsync(ct);
         logger.LogInformation("ShopDrawing {Id} ({Code}) got Rev R{Rev} by user {UserId}", next.Id, next.DrawingCode, next.RevisionNumber, callerUserId);
         return await GetAsync(next.Id, ct);
-    }
-
-    public async Task<bool> DeleteAsync(int id, CancellationToken ct = default)
-    {
-        var entity = await db.ShopDrawings
-            .Include(drawing => drawing.DesignProject)
-            .FirstOrDefaultAsync(d => d.Id == id, ct);
-        if (entity is null) return false;
-        if (entity.Status != ShopDrawingStatus.Rejected)
-            throw new ShopDrawingOperationException(
-                "Chỉ bản vẽ bị từ chối mới được xóa vĩnh viễn.");
-        if (entity.DesignProject.CurrentStage is DesignProjectStage.Concept or DesignProjectStage.BasicDesign)
-        {
-            throw new ShopDrawingOperationException(
-                "Chỉ xoá bản vẽ Thiết kế chi tiết từ giai đoạn Thiết kế chi tiết trở đi.");
-        }
-
-        var releaseItems = await db.IfcReleaseItems
-            .Where(item => item.ShopDrawingId == id)
-            .ToListAsync(ct);
-        var revisions = await db.DrawingRevisions
-            .Where(revision => revision.TargetType == DrawingRevisionTargetType.ShopDrawing
-                && revision.TargetId == id)
-            .ToListAsync(ct);
-        var managedFile = ToManagedFullPath(entity.FilePath);
-        var projectId = entity.DesignProject.OperationalProjectId;
-        if (projectId.HasValue && !string.IsNullOrWhiteSpace(entity.FilePath))
-        {
-            await RequireManagedFileDeleteStagingAsync(entity, projectId.Value, ct);
-        }
-        db.IfcReleaseItems.RemoveRange(releaseItems);
-        db.DrawingRevisions.RemoveRange(revisions);
-        db.ShopDrawings.Remove(entity);
-        await db.SaveChangesAsync(ct);
-        DeleteManagedFile(managedFile);
-        logger.LogInformation("ShopDrawing {Id} deleted", id);
-        return true;
-    }
-
-    public async Task<ShopDrawingBulkDeleteResponse> BulkDeleteAsync(IReadOnlyList<int> ids, CancellationToken ct = default)
-    {
-        if (ids is null || ids.Count == 0)
-        {
-            throw new ShopDrawingOperationException("Danh sách bản vẽ cần xoá là bắt buộc.");
-        }
-        if (ids.Count > MaxBulkDelete)
-        {
-            throw new ShopDrawingOperationException(
-                $"Chỉ xoá tối đa {MaxBulkDelete} bản vẽ mỗi lần.");
-        }
-
-        var distinctIds = ids.Distinct().ToList();
-        var rows = await db.ShopDrawings
-            .Include(drawing => drawing.DesignProject)
-            .Where(d => distinctIds.Contains(d.Id))
-            .ToListAsync(ct);
-        if (rows.Any(row => row.Status != ShopDrawingStatus.Rejected))
-            throw new ShopDrawingOperationException(
-                "Chỉ bản vẽ bị từ chối mới được xóa vĩnh viễn.");
-        if (rows.Any(row => row.DesignProject.CurrentStage is DesignProjectStage.Concept or DesignProjectStage.BasicDesign))
-        {
-            throw new ShopDrawingOperationException(
-                "Chỉ xoá bản vẽ Thiết kế chi tiết từ giai đoạn Thiết kế chi tiết trở đi.");
-        }
-
-        var response = new ShopDrawingBulkDeleteResponse { Requested = distinctIds.Count };
-        var found = rows.Select(r => r.Id).ToHashSet();
-        foreach (var missing in distinctIds.Where(id => !found.Contains(id)))
-        {
-            response.Failures.Add(new ShopDrawingBulkDeleteFailure
-            {
-                Id = missing,
-                Message = $"Bản vẽ #{missing} không tồn tại.",
-            });
-        }
-
-        if (rows.Count > 0)
-        {
-            var managedFiles = rows.Select(row => ToManagedFullPath(row.FilePath)).ToList();
-            var drawingIds = rows.Select(row => row.Id).ToList();
-            var releaseItems = await db.IfcReleaseItems
-                .Where(item => drawingIds.Contains(item.ShopDrawingId))
-                .ToListAsync(ct);
-            var revisions = await db.DrawingRevisions
-                .Where(revision => revision.TargetType == DrawingRevisionTargetType.ShopDrawing
-                    && drawingIds.Contains(revision.TargetId))
-                .ToListAsync(ct);
-
-            foreach (var row in rows.Where(row => !string.IsNullOrWhiteSpace(row.FilePath)))
-            {
-                if (row.DesignProject.OperationalProjectId is not int projectId) continue;
-                await RequireManagedFileDeleteStagingAsync(row, projectId, ct);
-            }
-
-            db.IfcReleaseItems.RemoveRange(releaseItems);
-            db.DrawingRevisions.RemoveRange(revisions);
-            db.ShopDrawings.RemoveRange(rows);
-            await db.SaveChangesAsync(ct);
-            foreach (var managedFile in managedFiles) DeleteManagedFile(managedFile);
-            response.Deleted = rows.Count;
-            logger.LogInformation("ShopDrawing bulk-deleted {Count} rows ({Ids})",
-                rows.Count, string.Join(",", drawingIds));
-        }
-        return response;
     }
 
     public async Task<ShopDrawingResponse?> TransitionStatusAsync(int id,
@@ -602,6 +499,8 @@ public class ShopDrawingService(
             throw new ShopDrawingOperationException(
                 "Chỉ tải tệp bản vẽ Thiết kế chi tiết khi dự án đang ở giai đoạn Thiết kế chi tiết.");
         }
+        if (entity.Status == ShopDrawingStatus.Cancelled)
+            throw new ShopDrawingOperationException("Bản vẽ đã hủy không thay được tệp.");
         if (entity.Status == ShopDrawingStatus.Released ||
             await db.IfcReleaseItems.AnyAsync(item => item.ShopDrawingId == id &&
                 item.IfcRelease.Status == IfcReleaseStatus.Released, ct))
@@ -754,6 +653,7 @@ public class ShopDrawingService(
         OwnerUserId = d.OwnerUserId,
         OwnerName = d.Owner?.FullName,
         Status = d.Status.ToString(),
+        CancelReason = d.CancelReason,
         Note = d.Note,
         FilePath = d.FilePath,
         OriginalFileName = d.OriginalFileName,

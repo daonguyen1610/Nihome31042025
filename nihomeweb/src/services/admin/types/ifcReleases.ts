@@ -115,6 +115,8 @@ export interface IfcReleaseResponse {
   issuedByUserId?: number | null;
   issuedByName?: string | null;
   status: IfcReleaseStatus;
+  /** Why the record was cancelled before it reached the customer; null otherwise. */
+  cancelReason?: string | null;
   note?: string | null;
   items: IfcReleaseItemResponse[];
   recipients: IfcReleaseRecipientResponse[];

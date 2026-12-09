@@ -590,39 +590,6 @@ public class IfcReleaseServiceTests : IDisposable
     // ---------------- Cancel + delete ----------------
 
     [Fact]
-    public async Task CancelAsync_Draft_MovesToCancelled()
-    {
-        var release = await _sut.CreateAsync(ValidCreate(), _userId);
-        var cancelled = await _sut.CancelAsync(release.Id, _userId);
-        Assert.Equal("Cancelled", cancelled.Status);
-    }
-
-    [Fact]
-    public async Task CancelAsync_AfterRelease_Throws()
-    {
-        var release = await _sut.CreateAsync(ValidCreate(), _userId);
-        await _sut.AddItemsAsync(release.Id, new AddIfcReleaseItemsRequest
-        {
-            ShopDrawingIds = new List<int> { _approvedShopId },
-        }, _userId);
-        await _sut.AddRecipientAsync(release.Id, new AddIfcReleaseRecipientRequest
-        {
-            Name = "ABC",
-            RecipientTypeCode = "main-contractor",
-        }, _userId);
-        await ReleaseAsync(release.Id);
-        await Assert.ThrowsAsync<IfcReleaseOperationException>(() =>
-            _sut.CancelAsync(release.Id, _userId));
-    }
-
-    [Fact]
-    public async Task DeleteAsync_Draft_Throws()
-    {
-        var release = await _sut.CreateAsync(ValidCreate(), _userId);
-        await Assert.ThrowsAsync<IfcReleaseOperationException>(() => _sut.DeleteAsync(release.Id));
-    }
-
-    [Fact]
     public async Task RemoveItemAndRecipient_AfterRelease_Throws()
     {
         var release = await _sut.CreateAsync(ValidCreate(), _userId);
@@ -641,25 +608,6 @@ public class IfcReleaseServiceTests : IDisposable
             release.Id, released.Items.Single().Id, _userId));
         await Assert.ThrowsAsync<IfcReleaseOperationException>(() => _sut.RemoveRecipientAsync(
             release.Id, released.Recipients.Single().Id, _userId));
-        Assert.NotNull(await _db.IfcReleases.FindAsync(release.Id));
-    }
-
-    [Fact]
-    public async Task DeleteAsync_AfterRelease_Throws()
-    {
-        var release = await _sut.CreateAsync(ValidCreate(), _userId);
-        await _sut.AddItemsAsync(release.Id, new AddIfcReleaseItemsRequest
-        {
-            ShopDrawingIds = new List<int> { _approvedShopId },
-        }, _userId);
-        await _sut.AddRecipientAsync(release.Id, new AddIfcReleaseRecipientRequest
-        {
-            Name = "ABC",
-            RecipientTypeCode = "main-contractor",
-        }, _userId);
-        await ReleaseAsync(release.Id);
-
-        await Assert.ThrowsAsync<IfcReleaseOperationException>(() => _sut.DeleteAsync(release.Id));
         Assert.NotNull(await _db.IfcReleases.FindAsync(release.Id));
     }
 

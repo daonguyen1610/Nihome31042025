@@ -1110,6 +1110,10 @@ namespace nihomebackend.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
+                    b.Property<string>("CancelReason")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
                     b.Property<string>("ContentType")
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
@@ -1707,6 +1711,10 @@ namespace nihomebackend.Migrations
                         .HasColumnType("int");
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("CancelReason")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2");
@@ -5620,6 +5628,10 @@ namespace nihomebackend.Migrations
 
                     b.Property<string>("ApprovalStepsJson")
                         .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("CancelReason")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2");
@@ -12000,6 +12012,10 @@ namespace nihomebackend.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
+                    b.Property<string>("CancelReason")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
                     b.Property<string>("ConstructionItem")
                         .IsRequired()
                         .HasMaxLength(200)
@@ -12094,7 +12110,7 @@ namespace nihomebackend.Migrations
 
                     b.HasIndex("SupersedesShopDrawingId")
                         .IsUnique()
-                        .HasFilter("[SupersedesShopDrawingId] IS NOT NULL AND [Status] <> 'Rejected'");
+                        .HasFilter("[SupersedesShopDrawingId] IS NOT NULL AND [Status] <> 'Rejected' AND [Status] <> 'Cancelled'");
 
                     b.HasIndex("DesignProjectId", "DrawingCode", "RevisionNumber")
                         .IsUnique();

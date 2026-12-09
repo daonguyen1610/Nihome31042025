@@ -139,9 +139,10 @@ public sealed class RfqsControllerTests(NihomeWebApplicationFactory factory) : I
         var contractImpact = await Client.GetStringAsync($"/api/contracts/{contract.Id}/deletion-impact");
         contractImpact.Should().Contain("contract.rfqs").And.Contain("Block");
         await UploadSignedContractScanAsync(contract.Id);
+        // A purchase contract is signed only after the limit-based approval (N-06); the review itself is covered in ContractsControllerTests.
         using var signRequest = new HttpRequestMessage(HttpMethod.Post, $"/api/contracts/{contract.Id}/transition")
         {
-            Content = JsonContent.Create(new { newStatus = "Signed", rowVersion = CrmConcurrency.Encode(contract.RowVersion) }),
+            Content = JsonContent.Create(new { newStatus = "Signed", rowVersion = await ApproveContractReviewAsync(contract.Id) }),
         };
         signRequest.Headers.Add("Idempotency-Key", Guid.NewGuid().ToString());
         var signed = await Client.SendAsync(signRequest);

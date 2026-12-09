@@ -54,7 +54,22 @@ public class ContractAppendixServiceTests : IDisposable
             _db,
             NullLogger<ContractAppendixService>.Instance,
             _projectDocuments.Object,
+            NoApprovers(_db),
             environment.Object);
+    }
+
+    /// <summary>Emails with nobody holding the approver right and no request address, so these tests stay about the VO.</summary>
+    private static ContractAppendixEmails NoApprovers(AppDbContext db)
+    {
+        var permissions = new Mock<IPermissionService>();
+        permissions.Setup(p => p.FilterByRolePermissionAsync(It.IsAny<IReadOnlyCollection<int>>(), It.IsAny<string>(),
+                It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new HashSet<int>());
+        return new ContractAppendixEmails(db,
+            new ApprovalEmailService(db, Mock.Of<IEmailService>(), Mock.Of<INotificationService>(),
+                NullLogger<ApprovalEmailService>.Instance),
+            permissions.Object, Mock.Of<Microsoft.AspNetCore.Http.IHttpContextAccessor>(),
+            NullLogger<ContractAppendixEmails>.Instance);
     }
 
     public void Dispose()

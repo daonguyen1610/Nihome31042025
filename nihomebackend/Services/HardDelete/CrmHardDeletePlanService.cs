@@ -344,6 +344,13 @@ public sealed class CrmHardDeletePlanService(
             ? await db.Opportunities.AsNoTracking().Where(item => item.Id == tender.WonOpportunityId.Value)
                 .Select(item => new { item.Id, item.Name }).SingleOrDefaultAsync(ct)
             : null;
+        var approvalEmails = await db.ApprovalEmails.AsNoTracking()
+            .Where(item => item.RefEntityType == "Tender" && item.RefEntityId == tender.Id).OrderBy(item => item.Id)
+            .Select(item => new { item.Id, item.Status }).ToListAsync(ct);
+        var sentEmails = approvalEmails.Where(item => item.Status is not (ApprovalEmail.Pending or ApprovalEmail.Sending))
+            .Select(item => $"{item.Id}:{item.Status}").ToList();
+        var pendingEmails = approvalEmails.Where(item => item.Status is ApprovalEmail.Pending or ApprovalEmail.Sending)
+            .Select(item => item.Id.ToString(CultureInfo.InvariantCulture)).ToList();
         var localPaths = new List<string>();
         var fileBlockers = new List<string>();
         var managedTenderFiles = checklist
@@ -385,6 +392,8 @@ public sealed class CrmHardDeletePlanService(
         AddImpact(impactItems, "tender.estimateLines", lineIdentifiers, resolutionUrl: tenderDetail, resolutionLinks: tenderLink);
         AddImpact(impactItems, "tender.localFiles", localPaths, resolutionUrl: tenderDetail, resolutionLinks: tenderLink);
         AddImpact(impactItems, "tender.fileBlockers", fileBlockers, DeletionImpactActions.Block, tenderDetail, tenderLink);
+        AddImpact(impactItems, "tender.approvalEmails", sentEmails, resolutionUrl: tenderDetail, resolutionLinks: tenderLink);
+        AddImpact(impactItems, "tender.approvalEmailsPending", pendingEmails, DeletionImpactActions.Block, tenderDetail, tenderLink);
         AddImpact(impactItems, "tender.capabilityDocuments", capabilityIdentifiers,
             DeletionImpactActions.Unlink, "/admin/capability-documents",
             capabilityRecords.Select(item => DetailLink(item.Name,
@@ -403,7 +412,7 @@ public sealed class CrmHardDeletePlanService(
         AddImpact(impactItems, "tender.wonOpportunity", wonOpportunityIdentifiers,
             DeletionImpactActions.Unlink, null,
             wonOpportunity is null ? [] : [DetailLink(wonOpportunity.Name, $"/admin/opportunities/{wonOpportunity.Id}")]);
-        var canDelete = tender.Status == TenderStatus.Preparing && fileBlockers.Count == 0;
+        var canDelete = tender.Status == TenderStatus.Preparing && fileBlockers.Count == 0 && pendingEmails.Count == 0;
         if (tender.Status != TenderStatus.Preparing)
         {
             impactItems.Add(new DeletionImpactItemResponse
@@ -426,6 +435,7 @@ public sealed class CrmHardDeletePlanService(
             $"tender.estimateLines:{string.Join(',', lineIdentifiers)}",
             $"tender.localFiles:{string.Join(',', localPaths)}",
             $"tender.fileBlockers:{string.Join(',', fileBlockers)}",
+            $"tender.approvalEmails:{string.Join(',', approvalEmails.Select(item => $"{item.Id}:{item.Status}"))}",
             $"tender.capabilityDocuments:{string.Join(',', capabilityIdentifiers)}",
             $"tender.winningOpportunities:{string.Join(',', opportunityIdentifiers)}",
             $"tender.wonOpportunity:{string.Join(',', wonOpportunityIdentifiers)}",
@@ -442,6 +452,7 @@ public sealed class CrmHardDeletePlanService(
             CanDelete = canDelete,
             TotalAffected = 1 + checklistIds.Count + evidenceIds.Count + invitationDocumentIds.Count + revisionIdentifiers.Count +
                 lineIdentifiers.Count + localPaths.Count + fileBlockers.Count + capabilityIdentifiers.Count +
+                sentEmails.Count + pendingEmails.Count +
                 opportunityIdentifiers.Count + wonOpportunityIdentifiers.Length,
             Items = impactItems,
         };
@@ -989,6 +1000,8 @@ public sealed class TenderHardDeleteHandler(
                     DeletedByUserId = requestedBy,
                 });
             }
+            db.ApprovalEmails.RemoveRange(await db.ApprovalEmails
+                .Where(item => item.RefEntityType == "Tender" && item.RefEntityId == tenderId).ToListAsync(ct));
             db.Tenders.Remove(tender);
             await db.SaveChangesAsync(ct);
             if (transaction is not null) await transaction.CommitAsync(ct);
