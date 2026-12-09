@@ -565,12 +565,12 @@ function PlanEditor({
             </div>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
               <div className="space-y-1">
-                <Label>{t("rollingPlans.col.responsible")}</Label>
+                <Label htmlFor={`rp-${line.taskId}`}>{t("rollingPlans.col.responsible")}</Label>
                 <Select
                   value={line.responsibleUserId}
                   onValueChange={(value) => onChange(line.taskId, { responsibleUserId: value })}
                 >
-                  <SelectTrigger>
+                  <SelectTrigger id={`rp-${line.taskId}`}>
                     <SelectValue placeholder={t("rollingPlans.selectResponsible")} />
                   </SelectTrigger>
                   <SelectContent>
@@ -623,7 +623,7 @@ function PlanEditor({
       </ul>
       {addable.length > 0 ? (
         <div className="max-w-sm space-y-1">
-          <Label>{t("rollingPlans.addTask")}</Label>
+          <Label htmlFor="rolling-plan-add-task">{t("rollingPlans.addTask")}</Label>
           <Select
             value=""
             onValueChange={(value) => {
@@ -631,7 +631,7 @@ function PlanEditor({
               if (line) onAdd(line);
             }}
           >
-            <SelectTrigger>
+            <SelectTrigger id="rolling-plan-add-task">
               <SelectValue placeholder={t("rollingPlans.chooseTask")} />
             </SelectTrigger>
             <SelectContent>
