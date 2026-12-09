@@ -2430,7 +2430,7 @@ BOQ duyệt mới hơn thì huỷ RFQ cũ và lập RFQ mới.
   (`fewQuotes`). Chi tiết RFQ trả `fewQuotesReasonType`, `fewQuotesExplanation`,
   `awardEvidence`; danh sách `documents` và cổng nhà cung cấp không chứa tài liệu giải trình. Từ 3 nhà cung
   cấp thì bỏ qua ba trường. Đây là giới hạn cố định theo QT-09, không phải giá trị ADMIN
-  cấu hình (ngoại lệ ghi trong `specs/013-rfq-three-quotes/plan.md`). Hai cột mới có
+  cấu hình (ngoại lệ ghi ở `specs/006-procurement-boq/spec.md`, FR-008). Hai cột mới có
   migration `AddRfqFewQuotesJustification`.
 - Mọi thao tác ghi cần `Idempotency-Key`; sửa, chuyển trạng thái, bid, award và gắn
   file cần `rowVersion`/`If-Match`. Root, lịch sử báo giá, snapshot award và hợp đồng
@@ -3242,7 +3242,8 @@ CM, yêu cầu nguồn lực có loại, template và hồ sơ QA/QC, QS batch c
   hiệu lực, tham chiếu chuẩn bị, Budget Baseline đã khoá, BB-03 (`QualityPlanDocumentId`) và
   BB-04 (`SiteHandoverDocumentId`) luôn bắt buộc, cùng các cờ biện pháp thi công, kế hoạch
   HSE; lưu snapshot bằng chứng và người đánh giá. `SiteHandoverRequired` giữ để tương thích,
-  server luôn ghi `true`.
+  server luôn ghi `true`. BB-03 nằm ở `QualityPlanDocumentId` (`long?`, `Range(1, long.MaxValue)` ở request, tài liệu dự án còn hiệu lực);
+  `MissingConditions` có thể thêm "quality plan evidence".
 - `POST /api/site-diaries` từ chối nhật ký đầu tiên của Dự án khi bản chuẩn bị mới nhất
   của dự án vận hành chưa có BB-04 còn hiệu lực (`400`, mã `SITE_DIARY_HANDOVER_REQUIRED`).
   Dự án đã có nhật ký thì không bị chặn.
