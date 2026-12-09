@@ -716,7 +716,7 @@ public class IfcReleaseServiceTests : IDisposable
         Assert.Equal([IfcReleaseEmails.Requested, IfcReleaseEmails.Returned, IfcReleaseEmails.Requested, IfcReleaseEmails.Withdrawn],
             emails.Select(item => item.TemplateCode));
         Assert.Equal(_userId, emails[1].ToUserId);
-        Assert.Contains("Thiếu bản vẽ móng", emails[1].Body);
+        Assert.Contains("Thiếu bản vẽ móng", System.Net.WebUtility.HtmlDecode(emails[1].Body));
         Assert.Equal(_userId, emails[3].ToUserId);
         Assert.Contains("ifc.manager@example.com", emails[3].CcEmailsJson);
     }
