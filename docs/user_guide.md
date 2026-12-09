@@ -438,6 +438,8 @@ Người duyệt phải khác người lập. Chào giá đã được báo giá
 
 Với mọi mẫu, đơn giá lưu là tổng các cột đơn giá thành phần; thành tiền lấy theo cột tổng/thành tiền của mẫu.
 
+**Mẫu BOQ khác.** Khi file của khách không theo mẫu nào ở trên, chọn **Mẫu BOQ khác (chỉ lưu file)**, chọn file .xlsx rồi **Kiểm tra file**. Hệ thống chỉ lưu file, không đọc hạng mục; file có liên kết ngoài vẫn được nhận, file có macro bị từ chối. Nhập **Tổng giá trị BOQ** nếu có (ví dụ 1.250.000.000). Nếu bỏ trống, khi lưu hệ thống nhắc và cho chọn **Vẫn lưu**; tổng hiện **Chưa nhập**. BOQ này gửi duyệt, duyệt và chuyển thành BOQ hợp đồng như BOQ theo mẫu, nhưng không có dòng hạng mục cho yêu cầu vật tư, RFQ và cảnh báo vượt BOQ. Để sửa tổng, upload lại cùng file với tổng mới; hệ thống tạo phiên bản mới. Phát sinh (VO) duyệt trên BOQ này giữ file và cộng giá trị phát sinh vào tổng; nếu BOQ chưa nhập tổng, phiên bản sau VO chỉ hiện giá trị phát sinh.
+
 **BOQ hợp đồng.** Khi trúng thầu và hợp đồng đầu ra đã ký, PM (hoặc BGĐ) mở BOQ dự thầu đã duyệt mới nhất, chọn **Chuyển thành BOQ hợp đồng**, chọn hợp đồng đã ký rồi xác nhận. Bản này giữ nguyên file và dòng, không tạo file mới, và từ đó là hạn mức cho yêu cầu vật tư, RFQ và kho. Mỗi dự án chỉ chuyển một lần. Khi BOQ hợp đồng khác BOQ dự thầu, hoặc có thay đổi sau hợp đồng, Cung ứng/QS chọn **Upload BOQ hợp đồng** ở mục BOQ của trang Dự án, chọn hợp đồng đã ký và file đã điền. Hệ thống tạo phiên bản Nháp; Cung ứng/QS **Gửi duyệt** ở trang chi tiết BOQ, PM của dự án hoặc BGĐ **Duyệt**. Người lập và người gửi duyệt BOQ không tự duyệt, kể cả khi người đó là PM. Việc Cung ứng kiểm soát BOQ đã ký sau hợp đồng là bước riêng, không thay cho báo giá đầu vào.
 
 **Tài chính rà soát thương mại.** Sau khi Kinh doanh duyệt báo giá, Tài chính rà soát điều kiện hợp đồng, bảo lãnh và điều khoản thanh toán: đánh dấu checklist, ghi nhận xét, rồi một người khác duyệt độc lập.
@@ -561,7 +563,7 @@ Bảng đơn giá cũ (chưa cấu hình trường) có thể chọn nhiều b�
 **Phương thức BOQ.** Báo giá BOQ lấy dòng và tạm tính từ BOQ dự án (Cung ứng upload, trưởng nhóm duyệt, xem 3.0.2).
 
 1. Trong khung **BOQ dự án** của báo giá, xem phiên bản đã duyệt mới nhất (dự thầu hoặc hợp đồng), số dòng và tổng trước VAT.
-2. Chọn **Áp dụng BOQ này**; lưu sẽ chép mọi dòng.
+2. Chọn **Áp dụng BOQ này**; lưu sẽ chép mọi dòng. Nếu BOQ là **Mẫu BOQ khác** (chỉ có file, không có dòng), màn hình hiện ô **Tổng giá trị báo giá theo file BOQ**: mở file BOQ, nhập tổng trước chiết khấu và VAT (ví dụ 1.250.000.000) rồi lưu. Báo giá có một dòng mang tên file BOQ; chiết khấu và VAT tính trên số này.
 3. Chiết khấu, VAT và hạn hiệu lực nhập trên báo giá.
 
 - Không thêm, sửa hay gõ dòng trên báo giá. Muốn đổi khối lượng hoặc giá, QS upload phiên bản BOQ mới; sau khi duyệt, Kinh doanh áp dụng lại. Nếu báo giá đã duyệt hoặc đã gửi, việc này tạo phiên bản báo giá mới.

@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Reflection;
 using System.Text.Json;
+using NihomeBackend.Models;
 
 namespace NihomeBackend.Services;
 
@@ -56,6 +57,12 @@ public static class ProjectBoqTemplateCatalog
     private static readonly Lazy<IReadOnlyList<BoqTemplate>> Templates = new(Load);
 
     public static IReadOnlyList<BoqTemplate> All => Templates.Value;
+
+    // "Mẫu BOQ khác" (#575): the file is kept as it is and no line is read; the uploader may type the total.
+    public const string OtherCode = ProjectBoqRevision.KeptFileTemplateCode;
+    // The largest total a kept-file BOQ or the quote built from it may hold (decimal 18,4).
+    public const decimal MaxKeptFileTotal = 99_999_999_999_999m;
+    public static readonly BoqTemplate Other = new() { Code = OtherCode, NameKey = "boqWorkbook.template.other", Currency = "VND" };
 
     public static BoqTemplate? Find(string? code) =>
         All.FirstOrDefault(template => string.Equals(template.Code, code, StringComparison.OrdinalIgnoreCase));

@@ -198,6 +198,7 @@ public class QuoteService(
                 ApprovedAt = revision.ApprovedAt,
                 UpstreamContractNumber = revision.UpstreamContract != null ? revision.UpstreamContract.ContractNumber : null,
                 SourceFileName = revision.SourceFileName,
+                TemplateCode = revision.TemplateCode,
             }).FirstOrDefaultAsync(ct);
         return new QuoteProjectBoqLookupResponse { Latest = latest };
     }
@@ -334,7 +335,7 @@ public class QuoteService(
             UpdatedByUserId = callerUserId,
         };
 
-        if (projectBoq is not null) ApplyProjectBoq(quote, projectBoq);
+        if (projectBoq is not null) ApplyProjectBoq(quote, projectBoq, request.BoqManualSubtotal);
         RecomputeTotals(quote);
 
         db.Quotes.Add(quote);
@@ -433,6 +434,17 @@ public class QuoteService(
         var projectBoq = method == QuoteMethod.Boq && (!isBasicDraft || hasApprovedInput)
             ? await ResolveProjectBoqAsync(quote.OperationalProjectId, request.ProjectBoqRevisionId, quote.ProjectBoqRevisionId, ct)
             : null;
+        // A kept-file BOQ has no lines; a changed typed price re-applies the BOQ the quote already uses, and it
+        // must still be the latest approved BOQ. The value means nothing for a BOQ with lines. An out-of-range
+        // value goes on to ApplyProjectBoq, which rejects it with its own code.
+        var keptFileRepriced = projectBoq is null && method == QuoteMethod.Boq &&
+            request.BoqManualSubtotal is { } typed &&
+            (typed is <= 0m or > ProjectBoqTemplateCatalog.MaxKeptFileTotal || RoundMoney(typed) != quote.Subtotal) &&
+            quote.ProjectBoqRevisionId.HasValue && quote.ProjectBoqRevisionId == request.ProjectBoqRevisionId &&
+            await db.ProjectBoqRevisions.AnyAsync(revision => revision.Id == quote.ProjectBoqRevisionId &&
+                revision.TemplateCode == ProjectBoqTemplateCatalog.OtherCode, ct);
+        if (keptFileRepriced)
+            projectBoq = await ResolveProjectBoqAsync(quote.OperationalProjectId, request.ProjectBoqRevisionId, null, ct);
         var appliedUnitPrice = rate?.AppliedUnitPrice ?? request.UnitPricePerSqm;
         var pricingCurrency = rate?.Currency ?? projectBoq?.Currency;
         if (!isBasicDraft || hasApprovedInput)
@@ -440,7 +452,7 @@ public class QuoteService(
                 request.DiscountPercent, request.VatPercent);
         if (method == QuoteMethod.UnitCost) request.UnitPricePerSqm = appliedUnitPrice;
 
-        var changes = DetectChanges(quote, request, method);
+        var changes = DetectChanges(quote, request, method, keptFileRepriced);
         if (pricingCurrency is not null && quote.Currency != pricingCurrency)
         {
             changes = new QuoteChangeSet(Any: true, Material: true);
@@ -531,7 +543,7 @@ public class QuoteService(
             quote.RateOverrideByUserId = null;
             quote.RateOverrideAt = null;
             db.QuoteItems.RemoveRange(quote.Items);
-            ApplyProjectBoq(quote, projectBoq);
+            ApplyProjectBoq(quote, projectBoq, request.BoqManualSubtotal);
         }
         quote.DiscountPercent = request.DiscountPercent;
         quote.VatPercent = request.VatPercent;
@@ -1597,7 +1609,7 @@ public class QuoteService(
         }),
     });
 
-    private static QuoteChangeSet DetectChanges(Quote quote, UpdateQuoteRequest request, QuoteMethod method)
+    private static QuoteChangeSet DetectChanges(Quote quote, UpdateQuoteRequest request, QuoteMethod method, bool keptFileRepriced)
     {
         // Normalise null to zero before comparing: the frontend sends 0 for a blank
         // field, and without this every save would look like a change.
@@ -1618,6 +1630,7 @@ public class QuoteService(
         else
         {
             material |= quote.ProjectBoqRevisionId != request.ProjectBoqRevisionId;
+            material |= keptFileRepriced;
         }
 
         material |= quote.DiscountPercent != request.DiscountPercent;
@@ -1665,14 +1678,33 @@ public class QuoteService(
             throw new QuoteOperationException($"Chỉ áp dụng được BOQ dự án đã duyệt mới nhất (R{latest.RevisionNumber}).");
         if (!string.Equals(latest.Currency, "VND", StringComparison.OrdinalIgnoreCase))
             throw new QuoteOperationException("Báo giá chỉ lập bằng VND; BOQ dự án dùng tiền tệ khác.");
-        if (latest.Lines.Count == 0)
+        // A kept-file BOQ ("Mẫu BOQ khác") has no lines by design; Sales types the price instead (FR-004b).
+        if (latest.Lines.Count == 0 && !latest.IsKeptFile)
             throw new QuoteOperationException("BOQ dự án đã duyệt không có dòng nào.");
         return latest;
     }
 
-    private static void ApplyProjectBoq(Quote quote, ProjectBoqRevision revision)
+    private static void ApplyProjectBoq(Quote quote, ProjectBoqRevision revision, decimal? manualSubtotal)
     {
         quote.ProjectBoqRevisionId = revision.Id;
+        if (revision.IsKeptFile)
+        {
+            // Owner decision 2026-12-09: a kept-file BOQ does not block the quote; Sales types the price from the file.
+            if (manualSubtotal is not > 0m || manualSubtotal > ProjectBoqTemplateCatalog.MaxKeptFileTotal)
+                throw new QuoteOperationException(
+                    $"BOQ dự án R{revision.RevisionNumber} là Mẫu BOQ khác: chỉ có file, không có dòng hạng mục. Nhập tổng giá trị báo giá (trước chiết khấu và VAT) theo file BOQ, ví dụ 1.250.000.000.",
+                    "QUOTE_BOQ_MANUAL_SUBTOTAL_REQUIRED", new Dictionary<string, object> { ["revision"] = revision.RevisionNumber });
+            var amount = RoundMoney(manualSubtotal.Value);
+            quote.Items = [new QuoteItem
+            {
+                Name = revision.SourceFileName ?? $"BOQ R{revision.RevisionNumber}",
+                Quantity = 1m,
+                UnitPrice = amount,
+                Amount = amount,
+                SortOrder = 1,
+            }];
+            return;
+        }
         quote.Items = revision.Lines.OrderBy(line => line.SortOrder).ThenBy(line => line.Id)
             .Select((line, index) => new QuoteItem
             {

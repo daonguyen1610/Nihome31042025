@@ -39,6 +39,7 @@ import { personOption } from "@/lib/people";
 import { selectQuoteFinanceReview } from "@/lib/financeReview";
 import { DeletionImpactDialog } from "@/components/admin/DeletionImpactDialog";
 import { QuoteProjectBoqSource } from "@/components/admin/QuoteProjectBoqSource";
+import { OTHER_BOQ_TEMPLATE } from "@/lib/boqWorkbook";
 import { QuoteProgressPanel } from "@/components/admin/QuoteProgressPanel";
 import { DelegatedDecisionHistory, OnBehalfBadge } from "@/components/admin/DelegatedDecisions";
 import { useOnBehalfDecisions } from "@/hooks/useOnBehalfDecisions";
@@ -401,11 +402,26 @@ const AdminQuoteDetail = () => {
   const applyProjectBoq = (revision: QuoteProjectBoq) => {
     if (!form) return;
     setPendingBoq(revision);
-    setForm({ ...form, projectBoqRevisionId: revision.revisionId });
+    setForm({
+      ...form,
+      projectBoqRevisionId: revision.revisionId,
+      // A kept-file BOQ has no lines: start from the total typed at upload, if any.
+      boqManualSubtotal:
+        revision.templateCode === OTHER_BOQ_TEMPLATE && revision.total > 0 ? revision.total : null,
+    });
   };
 
-  const boqSubtotal =
-    pendingBoq && form?.projectBoqRevisionId === pendingBoq.revisionId
+  // "Mẫu BOQ khác" (spec 006 FR-004b): the BOQ is only a file, so Sales types the quote value.
+  const otherBoq =
+    projectBoq?.templateCode === OTHER_BOQ_TEMPLATE &&
+    form?.projectBoqRevisionId === projectBoq.revisionId;
+  const manualSubtotal = otherBoq
+    ? (form?.boqManualSubtotal ??
+      (form?.projectBoqRevisionId === quote?.projectBoqRevisionId ? (quote?.subtotal ?? 0) : 0))
+    : null;
+  const boqSubtotal = otherBoq
+    ? (manualSubtotal ?? 0)
+    : pendingBoq && form?.projectBoqRevisionId === pendingBoq.revisionId
       ? pendingBoq.total
       : (quote?.subtotal ?? 0);
 
@@ -438,6 +454,16 @@ const AdminQuoteDetail = () => {
       toast({
         title: t("common.error"),
         description: t("quotes.projectBoq.required"),
+        variant: "destructive",
+      });
+      return;
+    }
+    if (form.method === "Boq" && otherBoq && !((manualSubtotal ?? 0) > 0)) {
+      toast({
+        title: t("common.error"),
+        description: t("quotes.error.boqManualSubtotalRequired", {
+          revision: projectBoq!.revisionNumber,
+        }),
         variant: "destructive",
       });
       return;
@@ -492,7 +518,12 @@ const AdminQuoteDetail = () => {
         ...form,
         // A BOQ quote copies its lines from the project BOQ on the server.
         ...(form.method === "Boq"
-          ? { materialRateCatalogId: null, pricingEffectiveDate: null, items: [] }
+          ? {
+              materialRateCatalogId: null,
+              pricingEffectiveDate: null,
+              items: [],
+              boqManualSubtotal: otherBoq ? manualSubtotal : null,
+            }
           : { projectBoqRevisionId: null }),
         packageDescription: form.packageDescription?.trim() || undefined,
         note: form.note?.trim() || undefined,
@@ -1496,6 +1527,23 @@ const AdminQuoteDetail = () => {
                     editing={editing}
                     onApply={applyProjectBoq}
                   />
+                  {otherBoq && (
+                    <FormField label={t("quotes.projectBoq.manualSubtotal")}>
+                      <MoneyInput
+                        value={manualSubtotal ?? 0}
+                        onChange={(value) => setForm({ ...form, boqManualSubtotal: value })}
+                        disabled={!editing}
+                        aria-describedby="quote-boq-manual-subtotal-hint"
+                        data-testid="quote-boq-manual-subtotal"
+                      />
+                      <p
+                        id="quote-boq-manual-subtotal-hint"
+                        className="text-xs text-muted-foreground"
+                      >
+                        {t("quotes.projectBoq.manualSubtotalHint")}
+                      </p>
+                    </FormField>
+                  )}
                   {!editing && quote.materialRateCatalogId ? (
                     <RateProvenance value={quote} t={t} />
                   ) : null}

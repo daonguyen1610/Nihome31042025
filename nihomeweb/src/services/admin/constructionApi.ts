@@ -251,13 +251,20 @@ export const constructionApi = {
   },
   importWorkPackageBoq: (
     packageId: number,
-    body: { templateCode: string; file: File; sourceHash: string; acceptWarnings: boolean },
+    body: {
+      templateCode: string;
+      file: File;
+      sourceHash: string;
+      acceptWarnings: boolean;
+      manualTotal?: number;
+    },
   ) => {
     const form = new FormData();
     form.append("templateCode", body.templateCode);
     form.append("file", body.file);
     form.append("sourceHash", body.sourceHash);
     form.append("acceptWarnings", String(body.acceptWarnings));
+    if (body.manualTotal) form.append("manualTotal", String(body.manualTotal));
     return api.post<WorkPackageBoqWorkbook>(`/work-packages/${packageId}/boq-workbooks`, form);
   },
   downloadWorkPackageBoq: (packageId: number, id: number) =>
@@ -323,6 +330,7 @@ export const constructionApi = {
       sourceHash: string;
       acceptWarnings: boolean;
       upstreamContractId?: number;
+      manualTotal?: number;
     },
   ) => {
     const form = new FormData();
@@ -331,6 +339,7 @@ export const constructionApi = {
     form.append("sourceHash", body.sourceHash);
     form.append("acceptWarnings", String(body.acceptWarnings));
     if (body.upstreamContractId) form.append("upstreamContractId", String(body.upstreamContractId));
+    if (body.manualTotal) form.append("manualTotal", String(body.manualTotal));
     return api.post<ProjectBoqRevisionResponse>(
       `/operational-projects/${projectId}/procurement/boq-workbooks`,
       form,

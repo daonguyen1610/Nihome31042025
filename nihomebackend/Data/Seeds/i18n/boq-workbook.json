@@ -846,5 +846,77 @@
     "en": "The quantity cell cannot be read (formula error, negative number or text) and no other item is left. Fix the quantity and upload again.",
     "zh": "工程量单元格无法读取（公式错误、负数或文字），且没有其他分项。请修正后重新上传。",
     "ja": "数量セルを読み取れず（数式エラー、負の数、文字）、他の項目もありません。数量を修正して再アップロードしてください。"
+  },
+  {
+    "key": "boqWorkbook.template.other",
+    "category": "procurement",
+    "vi": "Mẫu BOQ khác (chỉ lưu file)",
+    "en": "Other BOQ layout (file only)",
+    "zh": "其他 BOQ 格式（仅保存文件）",
+    "ja": "その他のBOQ様式（ファイルのみ保存）"
+  },
+  {
+    "key": "boqWorkbook.otherHint",
+    "category": "procurement",
+    "vi": "Dùng khi file không theo mẫu nào ở trên. Hệ thống chỉ lưu file, không đọc hạng mục, nên BOQ này không có dòng cho yêu cầu vật tư, RFQ và cảnh báo vượt BOQ.",
+    "en": "Use this when the file follows none of the forms above. The file is only stored and no items are read, so this BOQ has no lines for material requests, RFQs or over-BOQ alerts.",
+    "zh": "文件不符合上述任何模板时使用。系统只保存文件，不读取分项，因此该 BOQ 没有可用于材料申请、询价和超 BOQ 预警的行。",
+    "ja": "上記のどの様式にも合わないファイルに使います。ファイルを保存するだけで項目は読み取らないため、このBOQには資材請求、RFQ、BOQ超過アラートに使う行がありません。"
+  },
+  {
+    "key": "boqWorkbook.otherPreview",
+    "category": "procurement",
+    "vi": "File hợp lệ. Hệ thống sẽ lưu file này, không đọc hạng mục.",
+    "en": "The file is valid. It will be stored as it is; no items are read.",
+    "zh": "文件有效。系统将保存此文件，不读取分项。",
+    "ja": "ファイルは有効です。そのまま保存し、項目は読み取りません。"
+  },
+  {
+    "key": "boqWorkbook.manualTotal",
+    "category": "procurement",
+    "vi": "Tổng giá trị BOQ (VND, không bắt buộc)",
+    "en": "BOQ total value (VND, optional)",
+    "zh": "BOQ 总金额（越南盾，可选）",
+    "ja": "BOQ合計金額（VND、任意）"
+  },
+  {
+    "key": "boqWorkbook.manualTotalHint",
+    "category": "procurement",
+    "vi": "Nhập tổng giá trị trong file, ví dụ 1.250.000.000. Có thể bỏ trống và nhập sau bằng một lần upload mới.",
+    "en": "Type the total from the file, for example 1,250,000,000. You can leave it blank and add it later with a new upload.",
+    "zh": "输入文件中的总金额，例如 1,250,000,000。可以留空，之后重新上传时再填写。",
+    "ja": "ファイルの合計金額を入力します（例：1,250,000,000）。空欄のままにして、後で再アップロード時に入力することもできます。"
+  },
+  {
+    "key": "boqWorkbook.noTotalConfirm",
+    "category": "procurement",
+    "vi": "Bạn chưa nhập tổng giá trị BOQ. BOQ vẫn được lưu, gửi duyệt và duyệt được, nhưng tổng sẽ hiện \"Chưa nhập\". Vẫn lưu?",
+    "en": "You have not typed the BOQ total. The BOQ can still be saved, sent and approved, but its total will show \"Not entered\". Save anyway?",
+    "zh": "您尚未输入 BOQ 总金额。BOQ 仍可保存、提交和审批，但总金额将显示为“未输入”。仍要保存吗？",
+    "ja": "BOQ合計金額が未入力です。BOQは保存・承認依頼・承認できますが、合計は「未入力」と表示されます。このまま保存しますか？"
+  },
+  {
+    "key": "boqWorkbook.saveWithoutTotal",
+    "category": "procurement",
+    "vi": "Vẫn lưu",
+    "en": "Save anyway",
+    "zh": "仍要保存",
+    "ja": "このまま保存"
+  },
+  {
+    "key": "boqWorkbook.totalNotEntered",
+    "category": "procurement",
+    "vi": "Chưa nhập",
+    "en": "Not entered",
+    "zh": "未输入",
+    "ja": "未入力"
+  },
+  {
+    "key": "boqWorkbook.error.manualTotal",
+    "category": "procurement",
+    "vi": "Tổng giá trị BOQ phải là số lớn hơn 0, ví dụ 1.250.000.000. Bỏ trống nếu chưa có.",
+    "en": "The BOQ total must be a number above 0, for example 1,250,000,000. Leave it blank if you do not have it yet.",
+    "zh": "BOQ 总金额必须是大于 0 的数字，例如 1,250,000,000。如暂无请留空。",
+    "ja": "BOQ合計金額は0より大きい数値にしてください（例：1,250,000,000）。まだ無い場合は空欄にしてください。"
   }
 ]

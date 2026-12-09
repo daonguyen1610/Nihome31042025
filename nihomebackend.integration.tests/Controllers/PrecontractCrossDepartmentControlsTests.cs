@@ -579,6 +579,82 @@ public sealed class PrecontractCrossDepartmentControlsTests(NihomeWebApplication
         (await WithDbAsync(db => db.ProjectBoqRevisions.CountAsync(item => item.SourceWorkPackageId == packageId))).Should().Be(2);
     }
 
+    // Spec 006 FR-004b (#575): a customer BOQ in no known layout is kept as a file in the input-price package,
+    // approved there with no lines and no total, and Sales then prices the BOQ quote by typing the value.
+    [Fact]
+    public async Task WorkPackageBoq_KeptFileWithoutTotal_IsApprovedAndPricedByATypedQuoteValue()
+    {
+        var scope = await SeedScopeAsync();
+        await LoginAsync("DEPT_HEAD:CRM");
+        var quoteId = Id(await PostAsync("/api/quotes", new { opportunityId = scope.OpportunityId, draftOnly = true }));
+        var packageId = Id(await PostAsync("/api/work-packages", new
+        {
+            kind = "Project",
+            purpose = "ProcurementInputPricing",
+            name = "Báo giá đầu vào theo BOQ của khách",
+            operationalProjectId = scope.ProjectId,
+            sourceOpportunityId = scope.OpportunityId,
+            sourceQuoteId = quoteId,
+            departmentRoleGroupId = scope.ProcurementGroupId,
+            leadUserId = scope.ProcurementLeadUserId,
+        }));
+        var basePath = $"/api/work-packages/{packageId}/boq-workbooks";
+
+        await LoginAsync("PROCUREMENT");
+        using var templateResponse = await Client.GetAsync("/api/boq-templates/PCCC-CAN-HO/file");
+        var bytes = await templateResponse.Content.ReadAsByteArrayAsync();
+        MultipartFormDataContent Form(string? hash, string? total)
+        {
+            var form = new MultipartFormDataContent
+            {
+                { new ByteArrayContent(bytes), "file", "BOQ-khach-C-hawk.xlsx" },
+                { new StringContent(ProjectBoqTemplateCatalog.OtherCode), "templateCode" },
+            };
+            if (hash != null) form.Add(new StringContent(hash), "sourceHash");
+            if (total != null) form.Add(new StringContent(total), "manualTotal");
+            return form;
+        }
+        using var previewForm = Form(null, null);
+        using var preview = await Client.PostAsync($"{basePath}/preview", previewForm);
+        preview.StatusCode.Should().Be(HttpStatusCode.OK, await preview.Content.ReadAsStringAsync());
+        var hash = (await ReadJsonAsync(preview)).GetProperty("sourceHash").GetString();
+        using (var malformedForm = Form(hash, "abc"))
+        using (var malformed = await Client.PostAsync(basePath, malformedForm))
+            (await ReadJsonAsync(malformed)).GetProperty("code").GetString().Should().Be("manualTotal");
+        using var importForm = Form(hash, null);
+        using var created = await Client.PostAsync(basePath, importForm);
+        created.StatusCode.Should().Be(HttpStatusCode.Created, await created.Content.ReadAsStringAsync());
+        var boq = await ReadJsonAsync(created);
+        (boq.GetProperty("lineCount").GetInt32(), boq.GetProperty("total").GetDecimal()).Should().Be((0, 0m));
+        var revisionId = Id(boq);
+        boq = await SubmitForApprovalAsync($"{basePath}/{revisionId}", boq);
+
+        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsync(client, "0971000016", TestDataSeeder.DefaultPassword));
+        boq = await PostAsync($"{basePath}/{revisionId}/decision", new { approved = true, rowVersion = Version(boq) });
+        boq.GetProperty("status").GetString().Should().Be("TenderApproved");
+
+        // Owner decision 2026-12-09: the kept file does not block the BOQ quote; Sales types the value from it.
+        await LoginAsync("DEPT_HEAD:CRM");
+        var latest = (await ReadAsync($"/api/quotes/{quoteId}/project-boq")).GetProperty("latest");
+        latest.GetProperty("templateCode").GetString().Should().Be(ProjectBoqTemplateCatalog.OtherCode);
+        object Update(string rowVersion, decimal? typed) => new
+        {
+            rowVersion,
+            method = "Boq",
+            projectBoqRevisionId = revisionId,
+            boqManualSubtotal = typed,
+            discountPercent = 0m,
+            vatPercent = 8m,
+        };
+        using (var untyped = await SendAsync(HttpMethod.Put, $"/api/quotes/{quoteId}", Update(await VersionAsync($"/api/quotes/{quoteId}"), null)))
+            (await untyped.Content.ReadAsStringAsync()).Should().Contain("QUOTE_BOQ_MANUAL_SUBTOTAL_REQUIRED");
+        var quote = await WriteAsync(HttpMethod.Put, $"/api/quotes/{quoteId}", Update(await VersionAsync($"/api/quotes/{quoteId}"), 900_000_000m));
+        (quote.GetProperty("subtotal").GetDecimal(), quote.GetProperty("grandTotal").GetDecimal()).Should().Be((900_000_000m, 972_000_000m));
+        quote = await WriteAsync(HttpMethod.Put, $"/api/quotes/{quoteId}", Update(Version(quote), 950_000_000m));
+        quote.GetProperty("subtotal").GetDecimal().Should().Be(950_000_000m);
+        quote.GetProperty("items").GetArrayLength().Should().Be(1);
+    }
+
     private static byte[] FillPccc(byte[] template, bool priced)
     {
         using var book = new XLWorkbook(new MemoryStream(template));

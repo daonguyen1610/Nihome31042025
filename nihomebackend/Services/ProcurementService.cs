@@ -294,12 +294,12 @@ public sealed class ProcurementService(
     // A repeated confirm of the same file returns the Draft it already created.
     public async Task<ProjectBoqRevisionResponse?> FindDraftWorkbookRevisionAsync(
         int projectId, string templateCode, string sha256, int? upstreamContractId, CancellationToken ct = default,
-        int? sourceWorkPackageId = null)
+        int? sourceWorkPackageId = null, decimal? costTotal = null)
     {
         var id = await db.ProjectBoqRevisions.AsNoTracking()
             .Where(item => item.OperationalProjectId == projectId && item.Status == ProjectBoqRevisionStatus.Draft &&
                 item.TemplateCode == templateCode && item.SourceSha256 == sha256 && item.UpstreamContractId == upstreamContractId &&
-                item.SourceWorkPackageId == sourceWorkPackageId)
+                item.SourceWorkPackageId == sourceWorkPackageId && (costTotal == null || item.CostTotal == costTotal))
             .Select(item => (int?)item.Id).FirstOrDefaultAsync(ct);
         return id.HasValue ? await GetBoqAsync(projectId, id.Value, ct) : null;
     }
@@ -323,7 +323,7 @@ public sealed class ProcurementService(
             SourceWorkbookPath = import.WorkbookPath,
             CreatedAt = DateTime.UtcNow,
             UpdatedAt = DateTime.UtcNow,
-            CostTotal = parsed.Lines.Sum(line => line.Amount),
+            CostTotal = import.ManualTotal ?? parsed.Lines.Sum(line => line.Amount),
             Lines = parsed.Lines.Select((line, index) => new ProjectBoqLine
             {
                 ItemCode = line.ItemCode,
@@ -397,7 +397,9 @@ public sealed class ProcurementService(
         if (entity.Status == ProjectBoqRevisionStatus.Submitted) return await GetBoqAsync(projectId, id, ct);
         if (entity.Status is not (ProjectBoqRevisionStatus.Draft or ProjectBoqRevisionStatus.Rejected))
             throw new ProcurementOperationException("BOQ không thể được gửi từ trạng thái hiện tại.");
-        if (entity.Lines.Count == 0) throw new ProcurementOperationException("BOQ phải có ít nhất một dòng.");
+        // A BOQ kept as a file only ("Mẫu BOQ khác", FR-004b) has no lines by design.
+        if (entity.Lines.Count == 0 && !entity.IsKeptFile)
+            throw new ProcurementOperationException("BOQ phải có ít nhất một dòng.");
         var unpriced = entity.Lines.Count(line => line.PriceMissing);
         if (unpriced > 0) throw new BoqWorkbookException("missingPrices", limit: unpriced.ToString(CultureInfo.InvariantCulture));
         CrmConcurrency.Apply(db, entity, request.RowVersion);

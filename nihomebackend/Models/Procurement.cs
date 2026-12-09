@@ -33,6 +33,9 @@ public sealed class ProjectBoqRevision : IConcurrencyTracked
     public DateTime? SupersededAt { get; set; }
     public DateTime? FinalSelectedAt { get; set; }
     public string? TemplateCode { get; set; }
+    // "Mẫu BOQ khác" (FR-004b): only the file is kept, no line is read. Computed, not stored.
+    public const string KeptFileTemplateCode = "KHAC";
+    public bool IsKeptFile => TemplateCode == KeptFileTemplateCode;
     public string? SourceFileName { get; set; }
     public string? SourceSha256 { get; set; }
     public string? SourceWorkbookPath { get; set; }

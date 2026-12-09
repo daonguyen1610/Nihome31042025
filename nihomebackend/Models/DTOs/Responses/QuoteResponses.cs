@@ -242,6 +242,7 @@ public class QuoteProjectBoqResponse
     public DateTime? ApprovedAt { get; set; }
     public string? UpstreamContractNumber { get; set; }
     public string? SourceFileName { get; set; }
+    public string? TemplateCode { get; set; }
 }
 
 public class QuoteProjectBoqLookupResponse

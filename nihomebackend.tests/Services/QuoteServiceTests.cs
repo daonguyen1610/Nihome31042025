@@ -611,6 +611,75 @@ public class QuoteServiceTests : IDisposable
         Assert.Equal(("Bê tông", "m3", 12m, 14_400_000m), (resp.Items[0].Name, resp.Items[0].Unit, resp.Items[0].Quantity, resp.Items[0].Amount));
     }
 
+    // Owner decision 2026-12-09 (spec 006 FR-004b): a kept-file BOQ ("Mẫu BOQ khác") has no lines, so it does
+    // not block the BOQ quote; Sales types the quote value from the file instead.
+    [Fact]
+    public async Task CreateAsync_Boq_FromAKeptFileBoq_NeedsTheTypedValueAndPricesFromIt()
+    {
+        var (user, opp) = await SeedOpportunityAsync();
+        var boq = await SeedApprovedProjectBoqAsync(opp.OperationalProjectId!.Value, user.Id);
+        boq.TemplateCode = ProjectBoqTemplateCatalog.OtherCode;
+        boq.SourceFileName = "BOQ-C-hawk.xlsx";
+        await _db.SaveChangesAsync();
+        CreateQuoteRequest Request(decimal? typed) => new()
+        {
+            OpportunityId = opp.Id,
+            Method = QuoteMethod.Boq,
+            ProjectBoqRevisionId = boq.Id,
+            BoqManualSubtotal = typed,
+            DiscountPercent = 0m,
+            VatPercent = 10m,
+        };
+
+        var missing = await Assert.ThrowsAsync<QuoteOperationException>(() => _sut.CreateAsync(Request(null), user.Id, canManage: true));
+        var resp = await _sut.CreateAsync(Request(1_250_000_000m), user.Id, canManage: true);
+
+        Assert.Equal("QUOTE_BOQ_MANUAL_SUBTOTAL_REQUIRED", missing.Code);
+        Assert.Equal(1_250_000_000m, resp.Subtotal);
+        Assert.Equal(1_375_000_000m, resp.GrandTotal);
+        Assert.Equal(("BOQ-C-hawk.xlsx", 1m, 1_250_000_000m), (resp.Items.Single().Name, resp.Items[0].Quantity, resp.Items[0].Amount));
+    }
+
+    [Fact]
+    public async Task UpdateAsync_Boq_KeptFileValue_RepricesOnlyWhenChangedAndStillLatest()
+    {
+        var (user, opp) = await SeedOpportunityAsync();
+        var boq = await SeedApprovedProjectBoqAsync(opp.OperationalProjectId!.Value, user.Id);
+        boq.TemplateCode = ProjectBoqTemplateCatalog.OtherCode;
+        boq.SourceFileName = "BOQ-C-hawk.xlsx";
+        await _db.SaveChangesAsync();
+        var quote = await _sut.CreateAsync(new CreateQuoteRequest
+        {
+            OpportunityId = opp.Id,
+            Method = QuoteMethod.Boq,
+            ProjectBoqRevisionId = boq.Id,
+            BoqManualSubtotal = 1_000_000_000m,
+        }, user.Id, canManage: true);
+        UpdateQuoteRequest Request(string rowVersion, decimal typed, string? note = null) => new()
+        {
+            RowVersion = rowVersion,
+            Method = QuoteMethod.Boq,
+            ProjectBoqRevisionId = boq.Id,
+            BoqManualSubtotal = typed,
+            Note = note,
+        };
+
+        // A note alone keeps the line; a negative value gets the coded error, not a generic one.
+        var noted = await _sut.UpdateAsync(quote.Id, Request(quote.RowVersion, 1_000_000_000m, "Gửi bản giấy"),
+            user.Id, canManage: true, canSeeAll: true) ?? throw new InvalidOperationException();
+        var negative = await Assert.ThrowsAsync<QuoteOperationException>(() => _sut.UpdateAsync(quote.Id,
+            Request(noted.RowVersion, -5m), user.Id, canManage: true, canSeeAll: true));
+        Assert.Equal(quote.Items.Single().Id, noted.Items.Single().Id);
+        Assert.Equal("QUOTE_BOQ_MANUAL_SUBTOTAL_REQUIRED", negative.Code);
+
+        // Once a newer BOQ is approved, the old kept file cannot be re-priced.
+        await SeedApprovedProjectBoqAsync(opp.OperationalProjectId!.Value, user.Id, ("Đầu báo khói", "cái", 1m, 1m));
+        var stale = await Assert.ThrowsAsync<QuoteOperationException>(() => _sut.UpdateAsync(quote.Id,
+            Request(noted.RowVersion, 1_100_000_000m), user.Id, canManage: true, canSeeAll: true));
+        Assert.Contains("mới nhất", stale.Message);
+        Assert.Equal(1_000_000_000m, (await _db.Quotes.AsNoTracking().SingleAsync(x => x.Id == quote.Id)).Subtotal);
+    }
+
     [Fact]
     public async Task CreateAsync_Boq_WithoutProjectBoq_Throws()
     {

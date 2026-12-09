@@ -3,6 +3,7 @@ import { AlertTriangle, FileSpreadsheet } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useI18n } from "@/lib/i18n";
+import { boqTotalText } from "@/lib/boqWorkbook";
 import { formatVnd } from "@/lib/numberFormat";
 import type { QuoteProjectBoq } from "@/services/adminApi";
 
@@ -78,7 +79,12 @@ export function QuoteProjectBoqSource({
             <p className="text-muted-foreground">
               {t("quotes.projectBoq.summary", {
                 lines: latest.lineCount,
-                total: `${formatVnd(latest.total)} ₫`,
+                total: boqTotalText(
+                  latest.lineCount,
+                  latest.total,
+                  t("boqWorkbook.totalNotEntered"),
+                  (total) => `${formatVnd(total)} ₫`,
+                ),
               })}
             </p>
           </div>

@@ -21,6 +21,7 @@
 | Cơ hội 5 bước, Kanban, lý do Thua | Implemented | |
 | Cổng 1, phiếu đánh giá cơ hội PH-01 | Implemented | Người duyệt mặc định là Open decision (xem User Story 2) |
 | Báo giá: Suất đầu tư, BOQ, phiên bản, Excel 4 ngôn ngữ, gửi khách | Implemented | |
+| Báo giá BOQ khi BOQ dự án mới nhất là Mẫu BOQ khác: nhập tay tổng giá trị (#575) | Implemented | FR-009a; spec 006 FR-004b |
 | Luồng duyệt báo giá, Tài chính rà soát thương mại | Implemented | |
 | Duyệt báo giá hai bước theo ma trận 19/11: một người phòng Kinh doanh có quyền duyệt, rồi một người Ban Giám đốc | Implemented | Issue #515 (epic #516), quyết định 05/12/2026. Người gửi chọn từng người; FR-027, FR-028 |
 | Duyệt báo giá: người lập, người gửi và người phụ trách không duyệt, trả lại bắt buộc lý do và báo người gửi, mã lỗi ổn định | Implemented | Issue #515. FR-029, FR-030 |
@@ -77,6 +78,21 @@ flowchart TD
 ```
 
 Người duyệt mặc định là Open decision. Khi chưa cấu hình luồng, code dùng Trưởng bộ phận Kinh doanh kiểm tra rồi Ban Giám đốc duyệt; ADMIN đổi được ở Cài đặt, Luồng duyệt. Người gửi và người phụ trách Cơ hội không được duyệt.
+
+### Giá báo giá theo phương thức BOQ
+
+```mermaid
+flowchart TD
+  A["Sales chọn phương thức BOQ"] --> B["Lấy BOQ dự án Đã duyệt mới nhất"]
+  B --> C{"BOQ là Mẫu BOQ khác?"}
+  C -->|"Không"| D["Chép dòng và đơn giá từ BOQ, không cho sửa dòng"]
+  C -->|"Có"| E["Sales nhập tổng giá trị theo file BOQ, lớn hơn 0"]
+  E -->|"Bỏ trống, bằng 0, âm hoặc quá lớn"| E1["Server từ chối: QUOTE_BOQ_MANUAL_SUBTOTAL_REQUIRED"]
+  E1 --> E
+  E -->|"Hợp lệ"| F["Một dòng mang tên file; chiết khấu và VAT tính trên số đã nhập"]
+  D --> G["Gửi duyệt: BOQ phải còn là bản mới nhất"]
+  F --> G
+```
 
 ### Vòng đời Báo giá
 
@@ -347,6 +363,7 @@ Kinh doanh ghi khảo sát gắn Cơ hội và Dự án, kèm ảnh, video, đi�
 - **FR-007** (Implemented): Báo giá chỉ chọn giá đầu vào Đã duyệt, còn hiệu lực, cùng dự án, cùng nhóm Cung ứng. Người duyệt MUST khác người lập, người gửi và người phụ trách báo giá (FR-029). Báo giá đang chờ duyệt MUST NOT sửa được (FR-035). Sửa giá sau duyệt MUST đưa báo giá về Nháp. Người duyệt, số bước và lý do trả lại theo FR-027 đến FR-033.
 - **FR-008** (Implemented): Phương thức Suất đầu tư MUST dùng bảng đơn giá loại Suất đầu tư đang áp dụng. Ghi đè giá MUST cần quyền và lý do tiếng Việt. Thành tiền MUST bằng định mức/m2 nhân đơn giá nhân (1 cộng % hao hụt chia 100). Nhập Excel MUST theo kiểu tất cả hoặc không. Phiên bản đã duyệt MUST NOT chồng thời gian hiệu lực.
 - **FR-009** (Implemented): Phương thức BOQ MUST chép dòng từ BOQ dự án đã duyệt mới nhất. Báo giá MUST NOT cho gõ hay sửa dòng.
+- **FR-009a** (Implemented): Khi BOQ dự án đã duyệt mới nhất là Mẫu BOQ khác (chỉ lưu file; spec 006 FR-004b; kể cả khi phát sinh đã thêm dòng vào nó), báo giá BOQ MUST NOT bị chặn. Sales MUST nhập tổng giá trị báo giá trước chiết khấu và VAT theo file BOQ (lớn hơn 0); màn hình MUST hướng dẫn mở file BOQ và nhập số này. Báo giá lưu một dòng mang tên file BOQ, chiết khấu và VAT tính trên số đã nhập. Giá trị chỉ được áp lại khi nó đổi và BOQ đó vẫn là bản duyệt mới nhất. Nếu bỏ trống, bằng 0, âm hoặc quá lớn, server MUST trả mã `QUOTE_BOQ_MANUAL_SUBTOTAL_REQUIRED` (quyết định của chủ sở hữu ngày 09/12/2026, issue #575).
 - **FR-010** (Implemented): File Excel báo giá MUST có bản Việt, Anh, Trung, Nhật, giữ số dưới dạng số. Email gửi khách MUST đính kèm file và dùng mẫu sửa được ở `/admin/email-templates` (hiến pháp, Emails).
 - **FR-011** (Implemented): Gói thầu MUST có các trạng thái Đang chuẩn bị, Đã nộp, Trúng, Trượt, Đã huỷ, và sáu bước từ Nhận thông tin tới Kết quả đấu thầu. Bốn bước đầu MUST có duyệt chuyển bước do người khác với người gửi và người phụ trách gói thầu.
 - **FR-012** (Implemented): Nộp thầu MUST thỏa sáu điều kiện ở User Story 4. Quyền nộp thầu MUST tách khỏi quyền ghi Trúng hoặc Trượt. Bản chụp nộp MUST không sửa được. Sau Trúng, Trượt hoặc Đã huỷ checklist MUST bị khóa.

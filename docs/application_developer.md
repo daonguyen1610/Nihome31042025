@@ -2169,6 +2169,8 @@ Test: `ProjectBoqWorkbookParserTests`, `ProjectBoqWorkbooksControllerTests`,
 `boq-workbook-upload.spec.ts`, `contract-boq.spec.ts`. Workbook ME quá nặng cho
 ClosedXML tính lại, nên test ghi kết quả thẳng vào XML (`BoqWorkbookPatch`).
 
+Mẫu BOQ khác (FR-004b, #575): `templateCode = "KHAC"` (`ProjectBoqTemplateCatalog.OtherCode`, không có trong `templates.json` hay thư viện mẫu; dialog upload tự thêm lựa chọn này). Preview và import dùng `ProjectBoqWorkbookParser.Keep`: chỉ kiểm tra .xlsx, giới hạn dung lượng và ZIP, `xl/workbook.xml`, và từ chối `vbaProject.bin` (`unsafeFile`); liên kết ngoài và `connections.xml` được giữ vì file không được đọc. Import nhận thêm `manualTotal` (form, tuỳ chọn, `> 0` và tối đa 99.999.999.999.999, sai trả `boqWorkbook.error.manualTotal`); revision lưu `CostTotal = manualTotal ?? 0`, không có dòng và sheet. Gửi duyệt ở Kiểm soát cung ứng và ở gói giá đầu vào bỏ qua điều kiện "ít nhất một dòng" cho mã `KHAC`. Cùng file gửi lại trả bản Nháp cũ chỉ khi tổng không đổi. Frontend hiện "Chưa nhập" khi revision không có dòng và tổng bằng 0 (`boqTotalMissing`). `manualTotal` được nhận dạng chuỗi và đọc theo `InvariantCulture` (chỉ chữ số và dấu chấm), nên giá trị sai định dạng cũng trả `manualTotal`. Hệ quả ở module khác: VO duyệt trên BOQ `KHAC` giữ file nguồn và lấy `CostTotal` cũ cộng phát sinh; `MaterialAlertService` đóng cảnh báo đang mở với lý do riêng khi BOQ hợp đồng mới nhất là `KHAC`; báo giá BOQ (`QuoteService.ApplyProjectBoq`) nhận `boqManualSubtotal` cho BOQ `KHAC` và lưu một dòng tên file, thiếu số trả `QUOTE_BOQ_MANUAL_SUBTOTAL_REQUIRED`; `QuoteProjectBoqResponse` có thêm `templateCode`.
+
 ### 10.3 Thư viện mẫu
 
 `/admin/material-rates/boq` hiển thị `BoqTemplateLibrary`, cây chỉ đọc mẫu → sheet.
