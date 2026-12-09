@@ -3098,20 +3098,20 @@ BGĐ có `view` qua mẫu `**.view`; Kế toán, Kho và Pháp lý không có. D
 `/api/operational-projects/{projectId}/construction/rolling-plans` (và `/api/v1`), dịch vụ `IRollingPlanService`
 (`RollingPlanService`, luật thuần ở `RollingPlanMath`), bảng `construction_rolling_plans` (duy nhất `(OperationalProjectId, WeekStart)`,
 `BaselineId` là tiến độ CM đã công bố dùng lúc lập, `FrozenAt` và `ThresholdPercent` đặt một lần khi đóng, `RowVersion`) và
-`construction_rolling_plan_lines` (duy nhất `(RollingPlanId, TaskId)`; chỉ tham chiếu `ConstructionTask`, không sao chép tên hay ngày;
+`construction_rolling_plan_lines` (duy nhất `(RollingPlanId, TaskId)`; chỉ tham chiếu `ConstructionTask`, không sao chép tên hay ngày; mỗi lần sau lần lưu đầu đổi % dự kiến hoặc nguyên nhân thì thêm một dòng vào `construction_rolling_plan_line_changes`: trường, giá trị cũ và mới, người đổi, giờ đổi;
 `ActualPercentFrozen`, `LateCause` kèm `LateCauseByUserId` và `LateCauseAt`). Mọi lệnh cần quyền xem dự án (`IProjectAccessService`), không thì 404.
 
 | Method/path | Permission | Mục đích |
 |---|---|---|
 | `GET /`, `GET /{id}` | `construction.rolling-plans.view` | Danh sách (kèm số dòng chậm) và chi tiết với `actualPercent`, `deviation`, `isLate`, `needsCause`, `isCancelledTask` |
-| `GET /prefill?weekStart=` | `…manage` | Dòng gợi ý (việc lá của baseline trong 14 ngày, cộng dòng tuần trước chưa xong), thành viên chọn được làm người phụ trách và các dòng chậm tuần trước còn thiếu nguyên nhân. Không ghi gì |
+| `GET /prefill?weekStart=` | `…manage` | `weekStart` không bắt buộc: bỏ trống thì máy chủ lấy Thứ Hai của tuần hiện tại. Dòng gợi ý (việc lá của baseline trong 14 ngày, cộng dòng tuần trước chưa xong), thành viên chọn được làm người phụ trách và các dòng chậm tuần trước còn thiếu nguyên nhân. Không ghi gì |
 | `POST /` | `…manage` | Lập kế hoạch cho Thứ Hai của tuần hiện tại (múi giờ `SiteSettings.DisplayTimeZoneId`). Chỉ số duy nhất chặn lập trùng tuần: người sau nhận `409 ROLLING_PLAN_EXISTS` kèm `params.existingId`. Create bỏ qua `lateCause` |
-| `PUT /{id}` | `…manage` | Cập nhật, thêm, bớt dòng theo `taskId` (giữ `id` dòng); chỉ khi kế hoạch còn mở. Cần `RowVersion`. Chỉ đổi được `lateCause` của dòng đang chậm, không thì `ROLLING_PLAN_CAUSE_NOT_ALLOWED` |
+| `PUT /{id}` | `…manage` | Cập nhật, thêm, bớt dòng theo `taskId` (giữ `id` dòng); chỉ khi kế hoạch còn mở. Cần `RowVersion`. Chỉ đổi được `lateCause` của dòng đang chậm, không thì `ROLLING_PLAN_CAUSE_NOT_ALLOWED`. Bỏ dòng đang chậm bị từ chối `ROLLING_PLAN_LATE_LINE_LOCKED` (400, `params.names`). Mỗi đổi % dự kiến hoặc nguyên nhân được ghi vào lịch sử dòng và trả trong `changes` |
 | `PATCH /{id}/lines/{lineId}/late-cause` | `…manage` | Ghi nguyên nhân của dòng đang chậm, kể cả kế hoạch đã đóng, đến khi có kế hoạch của tuần sau |
 
 Mọi lệnh ghi cần `Idempotency-Key`. Lỗi trả `{ code, field, message, params }`: 400 `ROLLING_PLAN_WEEK_INVALID`, `ROLLING_PLAN_NO_BASELINE`,
 `ROLLING_PLAN_LINE_INVALID`, `ROLLING_PLAN_CAUSE_REQUIRED`, `CONSTRUCTION_ASSIGNEE_OUTSIDE_PROJECT` (người phụ trách phải là tài khoản
-đang hoạt động xem được dự án, như giao việc thi công), `CM_SCHEDULE_policyRequired` (chưa cấu hình ngưỡng chậm); 409 `ROLLING_PLAN_EXISTS`
+đang hoạt động xem được dự án, như giao việc thi công), `ROLLING_PLAN_LATE_LINE_LOCKED`, `CM_SCHEDULE_policyRequired` (chưa cấu hình ngưỡng chậm); 409 `ROLLING_PLAN_EXISTS`
 (`params.existingId`), `ROLLING_PLAN_CLOSED`, `ROLLING_PLAN_CAUSE_NOT_ALLOWED` và token xung đột. Trình duyệt dịch theo `rollingPlans.error.*`
 qua bảng `CODED_ERRORS`.
 
