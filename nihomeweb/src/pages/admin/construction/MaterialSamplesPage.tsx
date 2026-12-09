@@ -1,4 +1,4 @@
-import { FormEvent, useCallback, useEffect, useState } from "react";
+import { FormEvent, ReactElement, useCallback, useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { FileText, Plus } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -474,7 +474,7 @@ function Actions({
       {t(label)}
     </Button>
   );
-  const next: Partial<Record<MaterialSampleStatus, JSX.Element[]>> = {
+  const next: Partial<Record<MaterialSampleStatus, ReactElement[]>> = {
     Draft: [
       button("submit", "materialSamples.action.submit", true),
       button("edit", "materialSamples.action.edit"),
@@ -576,7 +576,7 @@ function StepDialog({
     if (!problem) onSave(v, idempotencyKey);
   }
 
-  const field = (id: string, label: string, control: JSX.Element) => (
+  const field = (id: string, label: string, control: ReactElement) => (
     <div className="space-y-1.5">
       <Label htmlFor={id}>{label}</Label>
       {control}

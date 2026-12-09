@@ -18,6 +18,8 @@
     "test:e2e:install": "playwright install --with-deps chromium"
   },
   "dependencies": {
+    "@astryxdesign/core": "^0.7.21",
+    "@astryxdesign/theme-neutral": "^0.7.21",
     "@dnd-kit/core": "^6.3.1",
     "@dnd-kit/sortable": "^10.0.0",
     "@dnd-kit/utilities": "^3.2.2",
@@ -38,6 +40,7 @@
     "@radix-ui/react-toast": "^1.2.14",
     "@radix-ui/react-tooltip": "^1.2.7",
     "@reduxjs/toolkit": "^2.11.2",
+    "@stylexjs/stylex": "^0.19.2",
     "@tanstack/react-query": "^5.83.0",
     "axios": "^1.20.0",
     "class-variance-authority": "^0.7.1",
@@ -46,8 +49,8 @@
     "docx-preview": "^0.3.7",
     "lucide-react": "^0.462.0",
     "pdfjs-dist": "^5.4.296",
-    "react": "^18.3.1",
-    "react-dom": "^18.3.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
     "react-redux": "^9.2.0",
     "react-router-dom": "^7.18.7",
     "recharts": "^3.8.1",
@@ -55,12 +58,13 @@
     "tailwind-merge": "^2.6.0"
   },
   "devDependencies": {
+    "@astryxdesign/cli": "^0.7.21",
     "@eslint/js": "^9.32.0",
     "@playwright/test": "^1.49.0",
     "@tailwindcss/postcss": "^4.3.3",
     "@types/node": "^22.16.5",
-    "@types/react": "^18.3.23",
-    "@types/react-dom": "^18.3.7",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react-swc": "^4.3.3",
     "autoprefixer": "^10.4.21",
     "eslint": "^9.32.0",

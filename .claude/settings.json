@@ -10,7 +10,8 @@
     "ponytail@ponytail": true,
     "impeccable@impeccable": true,
     "unslop@heydamir": true,
-    "modern-web-guidance@googlechrome": true
+    "modern-web-guidance@googlechrome": true,
+    "astryx@astryx": true
   },
   "extraKnownMarketplaces": {
     "claude-plugins-official": {
@@ -41,6 +42,12 @@
       "source": {
         "source": "github",
         "repo": "GoogleChrome/modern-web-guidance"
+      }
+    },
+    "astryx": {
+      "source": {
+        "source": "github",
+        "repo": "meta/astryx"
       }
     }
   },

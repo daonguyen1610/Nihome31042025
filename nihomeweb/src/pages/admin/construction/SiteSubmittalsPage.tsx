@@ -1,4 +1,4 @@
-import { FormEvent, useCallback, useEffect, useState } from "react";
+import { FormEvent, ReactElement, useCallback, useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { Download, FileText, Plus } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -525,7 +525,7 @@ function Actions({
     </Button>
   );
   const issued = item.source === "Owner" || item.source === "Consultant";
-  const next: Partial<Record<SiteSubmittalStatus, JSX.Element[]>> = {
+  const next: Partial<Record<SiteSubmittalStatus, ReactElement[]>> = {
     Planned: [
       button("submit", "siteSubmittals.action.submit", true),
       button("cancel", "siteSubmittals.action.cancel"),
@@ -623,7 +623,7 @@ function StepDialog({
 
   const person = (member: SiteSubmittalMember) =>
     member.position ? `${member.name} · ${member.position}` : member.name;
-  const field = (id: string, label: string, control: JSX.Element) => (
+  const field = (id: string, label: string, control: ReactElement) => (
     <div className="space-y-1.5">
       <Label htmlFor={id}>{label}</Label>
       {control}

@@ -1,3 +1,4 @@
+import type { ReactElement } from "react";
 import type { VoDraft } from "./ContractAppendicesTab";
 import { CheckCircle2, Clock, Pencil, Play, ShieldCheck, XCircle } from "lucide-react";
 import { formatDate as formatDateInZone } from "@/lib/displaySettings";
@@ -202,7 +203,7 @@ export const transitionsFor = (contract: {
         (target) => !(contract.status === "Draft" && target === "Signed"),
       );
 
-export const TRANSITION_ICON: Record<ContractStatus, JSX.Element> = {
+export const TRANSITION_ICON: Record<ContractStatus, ReactElement> = {
   Signed: <CheckCircle2 className="h-4 w-4" />,
   InProgress: <Play className="h-4 w-4" />,
   OnHold: <Clock className="h-4 w-4" />,
