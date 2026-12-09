@@ -404,7 +404,9 @@ public sealed class CmScheduleService(AppDbContext db, IConstructionTaskService 
         return MapSnapshot(row);
     }
 
-    private async Task<decimal> ThresholdAsync(CancellationToken ct)
+    private Task<decimal> ThresholdAsync(CancellationToken ct) => ReadDelayThresholdAsync(db, ct);
+    /// <summary>The delay threshold ADMIN configured; also used by the look-ahead plan so both read one value.</summary>
+    public static async Task<decimal> ReadDelayThresholdAsync(AppDbContext db, CancellationToken ct)
     {
         var value = await db.SiteSettings.Select(x => (decimal?)x.CmScheduleDelayThresholdPercent).FirstOrDefaultAsync(ct);
         Require(value.HasValue && value >= 0 && value <= 100, "policyRequired");

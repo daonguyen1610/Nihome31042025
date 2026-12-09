@@ -330,6 +330,8 @@ public partial class ConstructionTaskService(
     {
         var entity = await db.ConstructionTasks.FirstOrDefaultAsync(t => t.Id == id, ct);
         if (entity is null) return false;
+        if ((await RollingPlanWeeksAsync([id], ct)).TryGetValue(id, out var planWeek))
+            throw new RollingPlanException(RollingPlanCodes.TaskInRollingPlan, InRollingPlanMessage(planWeek), parameters: new { weekStart = planWeek.ToString("yyyy-MM-dd") });
 
         var drawingLinks = await db.ConstructionTaskDrawings
             .Where(link => link.ConstructionTaskId == id).ToListAsync(ct);
@@ -385,6 +387,13 @@ public partial class ConstructionTaskService(
             });
         }
 
+        var planWeeks = await RollingPlanWeeksAsync(found, ct);
+        foreach (var blocked in rows.Where(row => planWeeks.ContainsKey(row.Id)).ToList())
+        {
+            response.Failures.Add(new ConstructionTaskBulkDeleteFailure { Id = blocked.Id, Message = InRollingPlanMessage(planWeeks[blocked.Id]) });
+            rows.Remove(blocked);
+        }
+
         if (rows.Count > 0)
         {
             var toDeleteIds = rows.Select(t => t.Id).ToList();
@@ -416,6 +425,18 @@ public partial class ConstructionTaskService(
     }
 
     // ------------------------------ Helpers ---------------------------------
+
+    /// <summary>The latest look-ahead plan week that holds each task; such a task is cancelled, never deleted (FR-058).</summary>
+    private async Task<Dictionary<int, DateOnly>> RollingPlanWeeksAsync(IEnumerable<int> taskIds, CancellationToken ct)
+    {
+        var ids = taskIds.ToList();
+        var lines = await db.RollingPlanLines.AsNoTracking().Where(line => ids.Contains(line.TaskId))
+            .Select(line => new { line.TaskId, line.RollingPlan.WeekStart }).ToListAsync(ct);
+        return lines.GroupBy(line => line.TaskId).ToDictionary(group => group.Key, group => group.Max(line => line.WeekStart));
+    }
+
+    private static string InRollingPlanMessage(DateOnly weekStart) =>
+        $"Không xóa được công việc vì đang nằm trong kế hoạch cuốn chiếu tuần {weekStart:dd/MM/yyyy}. Hủy công việc thay vì xóa.";
 
     private async Task<string> AllocateTaskCodeAsync(int projectId, CancellationToken ct)
     {

@@ -259,6 +259,10 @@ public class ConstructionTasksController(
             });
             return NoContent();
         }
+        catch (RollingPlanException ex)
+        {
+            return Conflict(new { code = ex.Code, message = ex.Message, @params = ex.Parameters });
+        }
         catch (ConstructionTaskOperationException ex)
         {
             return BadRequest(new { message = ex.Message });

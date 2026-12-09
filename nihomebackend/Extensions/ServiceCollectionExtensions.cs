@@ -261,6 +261,8 @@ public static class ServiceCollectionExtensions
         services.AddScoped<CmScheduleService>();
         services.AddScoped<CmScheduleMailService>();
         services.AddHostedService<CmScheduleWorker>();
+        services.AddScoped<IRollingPlanService, RollingPlanService>();
+        services.AddHostedService<RollingPlanWorker>();
         services.AddScoped<ConstructionProcurementService>();
         services.AddScoped<IProcurementService, ProcurementService>();
         services.AddScoped<RfqService>();
