@@ -563,7 +563,7 @@ Bảng đơn giá cũ (chưa cấu hình trường) có thể chọn nhiều b�
 **Phương thức BOQ.** Báo giá BOQ lấy dòng và tạm tính từ BOQ dự án (Cung ứng upload, trưởng nhóm duyệt, xem 3.0.2).
 
 1. Trong khung **BOQ dự án** của báo giá, xem phiên bản đã duyệt mới nhất (dự thầu hoặc hợp đồng), số dòng và tổng trước VAT.
-2. Chọn **Áp dụng BOQ này**; lưu sẽ chép mọi dòng.
+2. Chọn **Áp dụng BOQ này**; lưu sẽ chép mọi dòng. Nếu BOQ là **Mẫu BOQ khác** (chỉ có file, không có dòng), màn hình hiện ô **Tổng giá trị báo giá theo file BOQ**: mở file BOQ, nhập tổng trước chiết khấu và VAT (ví dụ 1.250.000.000) rồi lưu. Báo giá có một dòng mang tên file BOQ; chiết khấu và VAT tính trên số này.
 3. Chiết khấu, VAT và hạn hiệu lực nhập trên báo giá.
 
 - Không thêm, sửa hay gõ dòng trên báo giá. Muốn đổi khối lượng hoặc giá, QS upload phiên bản BOQ mới; sau khi duyệt, Kinh doanh áp dụng lại. Nếu báo giá đã duyệt hoặc đã gửi, việc này tạo phiên bản báo giá mới.

@@ -294,12 +294,12 @@ public sealed class ProcurementService(
     // A repeated confirm of the same file returns the Draft it already created.
     public async Task<ProjectBoqRevisionResponse?> FindDraftWorkbookRevisionAsync(
         int projectId, string templateCode, string sha256, int? upstreamContractId, CancellationToken ct = default,
-        int? sourceWorkPackageId = null)
+        int? sourceWorkPackageId = null, decimal? costTotal = null)
     {
         var id = await db.ProjectBoqRevisions.AsNoTracking()
             .Where(item => item.OperationalProjectId == projectId && item.Status == ProjectBoqRevisionStatus.Draft &&
                 item.TemplateCode == templateCode && item.SourceSha256 == sha256 && item.UpstreamContractId == upstreamContractId &&
-                item.SourceWorkPackageId == sourceWorkPackageId)
+                item.SourceWorkPackageId == sourceWorkPackageId && (costTotal == null || item.CostTotal == costTotal))
             .Select(item => (int?)item.Id).FirstOrDefaultAsync(ct);
         return id.HasValue ? await GetBoqAsync(projectId, id.Value, ct) : null;
     }

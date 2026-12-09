@@ -188,6 +188,32 @@ public sealed class VariationOrderServiceTests : IDisposable
         Assert.Equal([("Kết cấu", 3), ("VO-02", 1)], sheets.Select(x => (x.Name, x.ItemCount)));
     }
 
+    // Spec 006 FR-004b: a kept-file BOQ has no lines, so its typed total and its file carry into the VO revision.
+    [Fact]
+    public async Task Approval_OnAKeptFileBoq_KeepsItsTotalAndFile()
+    {
+        await SetLimitAsync(100_000_000m);
+        _db.ProjectBoqRevisions.Add(new ProjectBoqRevision
+        {
+            OperationalProjectId = _projectId,
+            RevisionNumber = 2,
+            Status = ProjectBoqRevisionStatus.Approved,
+            PreparedByUserId = Qs,
+            ApprovedAt = DateTime.UtcNow,
+            TemplateCode = ProjectBoqTemplateCatalog.OtherCode,
+            CostTotal = 3_000_000_000m,
+            SourceFileName = "BOQ-C-hawk.xlsx",
+            SourceWorkbookPath = "/files/boq/c-hawk.xlsx",
+        });
+        await _db.SaveChangesAsync();
+
+        var vo = await ApprovedAsync(new VariationOrderLineRequest { ItemCode = "GATE", Description = "Cổng", Unit = "bộ", QuantityDelta = 2m, UnitPrice = 5_000_000m });
+
+        var result = await _db.ProjectBoqRevisions.SingleAsync(x => x.Id == vo.ResultBoqRevisionId);
+        Assert.Equal((3_010_000_000m, "/files/boq/c-hawk.xlsx", ProjectBoqTemplateCatalog.OtherCode),
+            (result.CostTotal, result.SourceWorkbookPath, result.TemplateCode));
+    }
+
     [Fact]
     public async Task Reduction_IsCheckedAgainAtApproval()
     {

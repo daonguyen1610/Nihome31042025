@@ -302,7 +302,8 @@ public sealed class VariationOrderService(
             Currency = source.Currency,
             Status = ProjectBoqRevisionStatus.Approved,
             SourceContractAppendix = appendix,
-            CostTotal = lines.Sum(x => x.Amount),
+            // A kept-file BOQ (FR-004b) has no lines: its typed total carries forward with the VO items added.
+            CostTotal = source.Lines.Count == 0 ? source.CostTotal + lines.Sum(x => x.Amount) : lines.Sum(x => x.Amount),
             PreparedByUserId = entity.PreparedByUserId,
             SubmittedAt = entity.SubmittedAt,
             SubmittedByUserId = entity.PreparedByUserId,
@@ -310,6 +311,10 @@ public sealed class VariationOrderService(
             ApprovedByUserId = userId,
             DecisionReason = $"{code}: {entity.Title}",
             TemplateCode = source.TemplateCode,
+            // The file is the content of a kept-file BOQ, so the new version keeps it.
+            SourceFileName = source.TemplateCode == ProjectBoqTemplateCatalog.OtherCode ? source.SourceFileName : null,
+            SourceSha256 = source.TemplateCode == ProjectBoqTemplateCatalog.OtherCode ? source.SourceSha256 : null,
+            SourceWorkbookPath = source.TemplateCode == ProjectBoqTemplateCatalog.OtherCode ? source.SourceWorkbookPath : null,
             // Status history reads prepared → submitted → approved, as for an uploaded BOQ.
             CreatedAt = entity.CreatedAt,
             UpdatedAt = now,

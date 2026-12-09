@@ -244,6 +244,7 @@ export interface UpdateQuoteRequest {
   packageDescription?: string;
   // BOQ quotes copy their lines from this approved project BOQ revision.
   projectBoqRevisionId?: number | null;
+  boqManualSubtotal?: number | null;
   items?: QuoteItemInput[];
   discountPercent: number;
   vatPercent: number;
@@ -263,6 +264,7 @@ export interface QuoteProjectBoq {
   approvedAt?: string | null;
   upstreamContractNumber?: string | null;
   sourceFileName?: string | null;
+  templateCode?: string | null;
 }
 
 export interface QuoteWorkflowRequest {

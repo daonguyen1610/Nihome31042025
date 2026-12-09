@@ -417,6 +417,10 @@ public class ProjectBoqWorkbooksControllerTests(NihomeWebApplicationFactory fact
         var priced = await withTotal.Content.ReadFromJsonAsync<JsonElement>();
         priced.GetProperty("costTotal").GetDecimal().Should().Be(1_250_000_000m);
         priced.GetProperty("lines").GetArrayLength().Should().Be(0);
+        // Sending the same file and total again returns the same draft, also after another total was sent.
+        (await Import("2000000")).StatusCode.Should().Be(HttpStatusCode.Created);
+        var again = await (await Import("1250000000")).Content.ReadFromJsonAsync<JsonElement>();
+        again.GetProperty("id").GetInt32().Should().Be(priced.GetProperty("id").GetInt32());
         var withoutTotal = await Import(null);
         withoutTotal.StatusCode.Should().Be(HttpStatusCode.Created, await withoutTotal.Content.ReadAsStringAsync());
         var revision = await withoutTotal.Content.ReadFromJsonAsync<JsonElement>();

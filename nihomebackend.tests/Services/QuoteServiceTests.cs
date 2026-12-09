@@ -611,6 +611,35 @@ public class QuoteServiceTests : IDisposable
         Assert.Equal(("Bê tông", "m3", 12m, 14_400_000m), (resp.Items[0].Name, resp.Items[0].Unit, resp.Items[0].Quantity, resp.Items[0].Amount));
     }
 
+    // Owner decision 2026-12-09 (spec 006 FR-004b): a kept-file BOQ ("Mẫu BOQ khác") has no lines, so it does
+    // not block the BOQ quote; Sales types the quote value from the file instead.
+    [Fact]
+    public async Task CreateAsync_Boq_FromAKeptFileBoq_NeedsTheTypedValueAndPricesFromIt()
+    {
+        var (user, opp) = await SeedOpportunityAsync();
+        var boq = await SeedApprovedProjectBoqAsync(opp.OperationalProjectId!.Value, user.Id);
+        boq.TemplateCode = ProjectBoqTemplateCatalog.OtherCode;
+        boq.SourceFileName = "BOQ-C-hawk.xlsx";
+        await _db.SaveChangesAsync();
+        CreateQuoteRequest Request(decimal? typed) => new()
+        {
+            OpportunityId = opp.Id,
+            Method = QuoteMethod.Boq,
+            ProjectBoqRevisionId = boq.Id,
+            BoqManualSubtotal = typed,
+            DiscountPercent = 0m,
+            VatPercent = 10m,
+        };
+
+        var missing = await Assert.ThrowsAsync<QuoteOperationException>(() => _sut.CreateAsync(Request(null), user.Id, canManage: true));
+        var resp = await _sut.CreateAsync(Request(1_250_000_000m), user.Id, canManage: true);
+
+        Assert.Equal("QUOTE_BOQ_MANUAL_SUBTOTAL_REQUIRED", missing.Code);
+        Assert.Equal(1_250_000_000m, resp.Subtotal);
+        Assert.Equal(1_375_000_000m, resp.GrandTotal);
+        Assert.Equal(("BOQ-C-hawk.xlsx", 1m, 1_250_000_000m), (resp.Items.Single().Name, resp.Items[0].Quantity, resp.Items[0].Amount));
+    }
+
     [Fact]
     public async Task CreateAsync_Boq_WithoutProjectBoq_Throws()
     {

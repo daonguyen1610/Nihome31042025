@@ -39,7 +39,7 @@ public sealed class WorkPackageBoqWorkbooksController(
     [RequestSizeLimit(ProjectBoqWorkbookParser.MaxFileBytes + 1024 * 1024)]
     [RequirePermission("work.packages", "progress")]
     public Task<IActionResult> Import(int id, [FromForm] string? templateCode, IFormFile? file, [FromForm] string? sourceHash,
-        [FromForm] bool acceptWarnings, [FromForm] decimal? manualTotal, CancellationToken ct) => Run("import", id, async userId =>
+        [FromForm] bool acceptWarnings, [FromForm] string? manualTotal, CancellationToken ct) => Run("import", id, async userId =>
         {
             var projectId = await packages.RequireBoqUploadProjectAsync(id, userId, ct);
             var (revision, warnings) = await workbooks.ImportAsync(projectId, templateCode, file, sourceHash, null, userId, ct, id, acceptWarnings, manualTotal);

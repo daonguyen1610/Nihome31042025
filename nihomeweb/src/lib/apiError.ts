@@ -78,6 +78,7 @@ const CODED_ERRORS: Record<string, string> = {
   QUOTE_APPROVAL_ROLE_LOST: "quotes.error.roleLost",
   QUOTE_NEXT_APPROVER_UNAVAILABLE: "quotes.error.nextApproverUnavailable",
   QUOTE_MARGIN_BELOW_THRESHOLD: "quotes.error.marginBelowThreshold",
+  QUOTE_BOQ_MANUAL_SUBTOTAL_REQUIRED: "quotes.error.boqManualSubtotalRequired",
   QUOTE_MARGIN_THRESHOLD_INVALID: "quotes.marginThreshold.invalid",
   QUOTE_PENDING_LOCKED: "quotes.error.pendingLocked",
   QUOTE_APPROVAL_STEP_NO_APPROVER: "quotes.error.stepNoApprover",

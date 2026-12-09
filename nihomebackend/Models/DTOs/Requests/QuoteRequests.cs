@@ -67,6 +67,10 @@ public class CreateQuoteRequest
     // --- BOQ mode: lines come from the project's latest approved BOQ revision ---
     public int? ProjectBoqRevisionId { get; set; }
 
+    // Price before discount and VAT, typed by Sales when the BOQ is a kept file with no lines (FR-004b).
+    [Range(typeof(decimal), "0", "99999999999999")]
+    public decimal? BoqManualSubtotal { get; set; }
+
     // Rejected for BOQ quotes; kept so a client still sending lines gets a clear error.
     public List<QuoteItemInput> Items { get; set; } = new();
 
@@ -117,6 +121,10 @@ public class UpdateQuoteRequest : IConcurrencyRequest
     public string? PackageDescription { get; set; }
 
     public int? ProjectBoqRevisionId { get; set; }
+
+    // Price before discount and VAT, typed by Sales when the BOQ is a kept file with no lines (FR-004b).
+    [Range(typeof(decimal), "0", "99999999999999")]
+    public decimal? BoqManualSubtotal { get; set; }
 
     public List<QuoteItemInput> Items { get; set; } = new();
 

@@ -280,6 +280,7 @@ Cung ứng hoặc QS có file BOQ của khách không theo mẫu cố định n�
 3. **Given** file có liên kết ngoài hoặc kết nối dữ liệu, **When** upload theo Mẫu BOQ khác, **Then** file được nhận; file có macro vẫn bị từ chối.
 4. **Given** BOQ Mẫu khác ở trạng thái Nháp, **When** người lập gửi duyệt và người duyệt duyệt, **Then** hai bước đều được, kể cả khi chưa nhập tổng.
 5. **Given** BOQ Mẫu khác đã duyệt thành BOQ hợp đồng, **When** lập yêu cầu vật tư, RFQ hoặc xem cảnh báo vượt BOQ, **Then** không có dòng BOQ nào để chọn hoặc đối chiếu (chủ sở hữu chấp nhận ngày 08/12/2026).
+6. **Given** BOQ Mẫu khác là BOQ dự án đã duyệt mới nhất, **When** Sales lập báo giá BOQ, **Then** báo giá không bị chặn; Sales nhập tổng giá trị theo file BOQ và chiết khấu, VAT tính trên số đó (quyết định ngày 09/12/2026, spec 002 FR-009a).
 
 ### Edge Cases
 
@@ -319,6 +320,7 @@ Cung ứng hoặc QS có file BOQ của khách không theo mẫu cố định n�
 - Q: File của khách có liên kết ngoài thì sao? → A: Mẫu BOQ khác nhận file .xlsx có liên kết ngoài và kết nối dữ liệu, vì hệ thống không đọc file; vẫn từ chối file có macro.
 - Q: Mẫu BOQ khác dùng ở đâu? → A: Cả upload BOQ hợp đồng ở trang Dự án và upload BOQ trong gói giá đầu vào.
 - Q: Không nhập tổng thì có gửi duyệt và duyệt được không? → A: Được; tổng hiện "Chưa nhập" thay vì 0.
+- Q: BOQ dự án mới nhất là Mẫu BOQ khác thì báo giá BOQ đầu ra làm sao? → A: Không chặn; hướng dẫn Sales nhập tay tổng giá trị cho báo giá đầu ra.
 
 ## Requirements
 
@@ -345,7 +347,10 @@ Cung ứng hoặc QS có file BOQ của khách không theo mẫu cố định n�
   - File MUST là .xlsx trong giới hạn dung lượng chung. Hệ thống MUST NOT đọc dòng nào trong file; MUST từ chối file có macro, và MUST nhận file có liên kết ngoài hoặc kết nối dữ liệu.
   - Người upload MAY nhập tổng giá trị; khi có nhập, MUST lớn hơn 0. Khi bỏ trống, màn hình MUST nhắc và cho chọn vẫn lưu; MUST NOT chặn.
   - Phiên bản tạo ra MUST không có dòng hạng mục, tổng bằng số đã nhập, và MUST gửi duyệt, duyệt, chuyển thành BOQ hợp đồng như BOQ theo mẫu. Khi chưa nhập tổng, mọi nơi hiện tổng MUST ghi "Chưa nhập" thay vì 0.
-  - BOQ Mẫu khác làm BOQ hợp đồng thì Dự án không có dòng BOQ cho yêu cầu vật tư, RFQ và cảnh báo vượt BOQ (chủ sở hữu chấp nhận ngày 08/12/2026).
+  - BOQ Mẫu khác làm BOQ hợp đồng thì Dự án không có dòng BOQ cho yêu cầu vật tư, RFQ và cảnh báo vượt BOQ (chủ sở hữu chấp nhận ngày 08/12/2026). Cảnh báo đang mở MUST được đóng với lý do "BOQ hợp đồng đã duyệt mới nhất là Mẫu BOQ khác, không có dòng để đối chiếu", không ghi là hết vi phạm.
+  - Phát sinh (VO) duyệt trên BOQ Mẫu khác MUST giữ file và cộng giá trị phát sinh vào tổng đã nhập.
+  - Báo giá BOQ đầu ra từ BOQ Mẫu khác MUST NOT bị chặn; Sales nhập tay tổng giá trị (spec 002 FR-009a, quyết định ngày 09/12/2026).
+  - Gửi lại cùng file với cùng tổng trả về bản Nháp đã có; khác tổng thì tạo bản Nháp mới.
 - **FR-005** (Implemented): Người duyệt BOQ và giá đầu vào MUST khác người lập và người gửi. BOQ dự thầu đã duyệt MUST hiển thị Đã duyệt (dự thầu) và MUST NOT là hạn mức.
 - **FR-006** (Implemented): Báo giá nhà cung cấp MUST giữ tiền tệ, tỷ giá nhập tay sang VND, cước, chiết khấu, VAT, lịch sử sửa và có trạng thái Nháp, Chờ duyệt, Đã duyệt, Từ chối.
 - **FR-007** (Implemented): RFQ MUST chỉ lấy dòng từ BOQ dự án đã duyệt; RFQ gắn gói thầu được lấy thêm bản BOQ dự thầu đã duyệt mới nhất để báo giá, nhưng MUST NOT trao thầu cho tới khi BOQ đó thành BOQ hợp đồng đã duyệt. RFQ MUST chỉ mời nhà cung cấp đang hoạt động, và cổng báo giá nhà cung cấp MUST dùng đường dẫn có hạn.

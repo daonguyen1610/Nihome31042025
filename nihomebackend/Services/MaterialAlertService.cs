@@ -122,7 +122,7 @@ public sealed class MaterialAlertService(
         }
 
         var now = DateTime.UtcNow;
-        var candidates = await DetectCandidatesAsync(projectId, project.ProjectManagerUserId, ct);
+        var (candidates, fileOnlyBoq) = await DetectCandidatesAsync(projectId, project.ProjectManagerUserId, ct);
         var candidateKeys = candidates.Select(item => (item.Type, item.ItemCode)).ToHashSet();
         var existing = await db.MaterialAlerts.Include(item => item.Events)
             .Where(item => item.OperationalProjectId == projectId).ToListAsync(ct);
@@ -187,7 +187,9 @@ public sealed class MaterialAlertService(
             alert.LastEvaluatedAt = now;
             alert.UpdatedAt = now;
             alert.Events.Add(NewEvent(alert, MaterialAlertEventType.AutoResolved,
-                previous, MaterialAlertStatus.Resolved, "Nguồn dữ liệu không còn vi phạm.", actorUserId, now));
+                previous, MaterialAlertStatus.Resolved, fileOnlyBoq
+                    ? "BOQ hợp đồng đã duyệt mới nhất là Mẫu BOQ khác, không có dòng để đối chiếu."
+                    : "Nguồn dữ liệu không còn vi phạm.", actorUserId, now));
         }
 
         await CrmConcurrency.SaveChangesAsync(db, ct);
@@ -237,7 +239,7 @@ public sealed class MaterialAlertService(
         return await GetAsync(projectId, id, ct);
     }
 
-    private async Task<List<AlertCandidate>> DetectCandidatesAsync(
+    private async Task<(List<AlertCandidate> Candidates, bool FileOnlyBoq)> DetectCandidatesAsync(
         int projectId,
         int? projectManagerUserId,
         CancellationToken ct)
@@ -247,6 +249,7 @@ public sealed class MaterialAlertService(
             .OrderByDescending(item => item.ApprovedAt).ThenByDescending(item => item.RevisionNumber)
             .Select(item => new
             {
+                item.TemplateCode,
                 Lines = item.Lines.Select(line => new
                 {
                     line.Id,
@@ -256,7 +259,8 @@ public sealed class MaterialAlertService(
                     line.ApprovedQuantity,
                 }).ToList(),
             }).FirstOrDefaultAsync(ct);
-        if (revision is null) return [];
+        if (revision is null) return ([], false);
+        if (revision.TemplateCode == ProjectBoqTemplateCatalog.OtherCode) return ([], true);
 
         var receipts = await db.WarehouseReceiptLines.AsNoTracking().Where(line =>
                 line.WarehouseReceipt.OperationalProjectId == projectId &&
@@ -331,7 +335,7 @@ public sealed class MaterialAlertService(
                 }
             }
         }
-        return candidates;
+        return (candidates, false);
     }
 
     private IQueryable<MaterialAlert> BaseQuery() => db.MaterialAlerts.AsNoTracking()

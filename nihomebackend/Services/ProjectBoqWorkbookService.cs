@@ -40,20 +40,19 @@ public sealed class ProjectBoqWorkbookService(IProcurementService procurement, I
     // Returns the notices the uploader confirmed, for the audit log (owner decision 2026-12-08).
     public async Task<(ProjectBoqRevisionResponse Revision, List<BoqWorkbookIssue> Warnings)> ImportAsync(
         int projectId, string? templateCode, IFormFile? file, string? sourceHash, int? upstreamContractId, int userId, CancellationToken ct,
-        int? sourceWorkPackageId = null, bool acceptWarnings = false, decimal? manualTotal = null)
+        int? sourceWorkPackageId = null, bool acceptWarnings = false, string? manualTotalText = null)
     {
-        // A typed total is optional; when given it must be a real amount (FR-004b).
-        if (manualTotal is <= 0 or > MaxManualTotal) throw new BoqWorkbookException("manualTotal");
+        var manualTotal = ParseManualTotal(manualTotalText);
         await procurement.EnsureBoqUploadAllowedAsync(projectId, upstreamContractId, ct);
         var (template, parsed) = await ParseAsync(templateCode, file, ct);
         if (!string.Equals(sourceHash, parsed.Sha256, StringComparison.OrdinalIgnoreCase)) throw new BoqWorkbookException("changedFile");
         // The server holds the confirmation (FR-004a): notices that were not accepted stop the import.
         if (parsed.WarningCount > 0 && !acceptWarnings) throw new BoqWorkbookException("warningsNotAccepted");
         var existing = await procurement.FindDraftWorkbookRevisionAsync(
-            projectId, template.Code, parsed.Sha256, upstreamContractId, ct, sourceWorkPackageId);
-        // The same file sent again returns its draft; for a kept file a new total makes a new version.
-        if (existing != null && (template != ProjectBoqTemplateCatalog.Other || existing.CostTotal == (manualTotal ?? 0)))
-            return (existing, parsed.Warnings);
+            projectId, template.Code, parsed.Sha256, upstreamContractId, ct, sourceWorkPackageId,
+            // For a kept file the typed total is part of the version: a new total makes a new draft.
+            template == ProjectBoqTemplateCatalog.Other ? manualTotal ?? 0 : null);
+        if (existing != null) return (existing, parsed.Warnings);
         var stored = await storage.StoreAsync(file, BusinessDocumentArea.Boq, ct);
         try
         {
@@ -77,6 +76,18 @@ public sealed class ProjectBoqWorkbookService(IProcurementService procurement, I
 
     // The largest amount the BOQ total column holds (decimal 18,4).
     private const decimal MaxManualTotal = 99_999_999_999_999m;
+
+    // A typed total is optional; when given it must be a plain number above 0 (FR-004b). The form sends it
+    // as text so a malformed value gets the same error code as an out-of-range one.
+    private static decimal? ParseManualTotal(string? text)
+    {
+        if (string.IsNullOrWhiteSpace(text)) return null;
+        if (!decimal.TryParse(text.Trim(), System.Globalization.NumberStyles.AllowDecimalPoint,
+                System.Globalization.CultureInfo.InvariantCulture, out var total) ||
+            Math.Round(total, 4) <= 0 || total > MaxManualTotal)
+            throw new BoqWorkbookException("manualTotal");
+        return Math.Round(total, 4);
+    }
 
     private static async Task<(BoqTemplate Template, BoqWorkbookParseResult Parsed)> ParseAsync(string? templateCode, IFormFile? file, CancellationToken ct)
     {

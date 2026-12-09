@@ -198,6 +198,7 @@ public class QuoteService(
                 ApprovedAt = revision.ApprovedAt,
                 UpstreamContractNumber = revision.UpstreamContract != null ? revision.UpstreamContract.ContractNumber : null,
                 SourceFileName = revision.SourceFileName,
+                TemplateCode = revision.TemplateCode,
             }).FirstOrDefaultAsync(ct);
         return new QuoteProjectBoqLookupResponse { Latest = latest };
     }
@@ -334,7 +335,7 @@ public class QuoteService(
             UpdatedByUserId = callerUserId,
         };
 
-        if (projectBoq is not null) ApplyProjectBoq(quote, projectBoq);
+        if (projectBoq is not null) ApplyProjectBoq(quote, projectBoq, request.BoqManualSubtotal);
         RecomputeTotals(quote);
 
         db.Quotes.Add(quote);
@@ -433,6 +434,12 @@ public class QuoteService(
         var projectBoq = method == QuoteMethod.Boq && (!isBasicDraft || hasApprovedInput)
             ? await ResolveProjectBoqAsync(quote.OperationalProjectId, request.ProjectBoqRevisionId, quote.ProjectBoqRevisionId, ct)
             : null;
+        // A kept-file BOQ has no lines; a new typed price re-applies the BOQ the quote already uses.
+        if (projectBoq is null && method == QuoteMethod.Boq && request.BoqManualSubtotal.HasValue &&
+            quote.ProjectBoqRevisionId == request.ProjectBoqRevisionId && quote.ProjectBoqRevisionId.HasValue)
+            projectBoq = await db.ProjectBoqRevisions.AsNoTracking().Include(revision => revision.Lines)
+                .FirstOrDefaultAsync(revision => revision.Id == quote.ProjectBoqRevisionId &&
+                    revision.TemplateCode == ProjectBoqTemplateCatalog.OtherCode, ct);
         var appliedUnitPrice = rate?.AppliedUnitPrice ?? request.UnitPricePerSqm;
         var pricingCurrency = rate?.Currency ?? projectBoq?.Currency;
         if (!isBasicDraft || hasApprovedInput)
@@ -531,7 +538,7 @@ public class QuoteService(
             quote.RateOverrideByUserId = null;
             quote.RateOverrideAt = null;
             db.QuoteItems.RemoveRange(quote.Items);
-            ApplyProjectBoq(quote, projectBoq);
+            ApplyProjectBoq(quote, projectBoq, request.BoqManualSubtotal);
         }
         quote.DiscountPercent = request.DiscountPercent;
         quote.VatPercent = request.VatPercent;
@@ -1618,6 +1625,7 @@ public class QuoteService(
         else
         {
             material |= quote.ProjectBoqRevisionId != request.ProjectBoqRevisionId;
+            material |= request.BoqManualSubtotal is { } typed && RoundMoney(typed) != quote.Subtotal;
         }
 
         material |= quote.DiscountPercent != request.DiscountPercent;
@@ -1665,14 +1673,33 @@ public class QuoteService(
             throw new QuoteOperationException($"Chỉ áp dụng được BOQ dự án đã duyệt mới nhất (R{latest.RevisionNumber}).");
         if (!string.Equals(latest.Currency, "VND", StringComparison.OrdinalIgnoreCase))
             throw new QuoteOperationException("Báo giá chỉ lập bằng VND; BOQ dự án dùng tiền tệ khác.");
-        if (latest.Lines.Count == 0)
+        // A kept-file BOQ ("Mẫu BOQ khác") has no lines by design; Sales types the price instead (FR-004b).
+        if (latest.Lines.Count == 0 && latest.TemplateCode != ProjectBoqTemplateCatalog.OtherCode)
             throw new QuoteOperationException("BOQ dự án đã duyệt không có dòng nào.");
         return latest;
     }
 
-    private static void ApplyProjectBoq(Quote quote, ProjectBoqRevision revision)
+    private static void ApplyProjectBoq(Quote quote, ProjectBoqRevision revision, decimal? manualSubtotal)
     {
         quote.ProjectBoqRevisionId = revision.Id;
+        if (revision.TemplateCode == ProjectBoqTemplateCatalog.OtherCode)
+        {
+            // Owner decision 2026-12-09: a kept-file BOQ does not block the quote; Sales types the price from the file.
+            if (manualSubtotal is not > 0m)
+                throw new QuoteOperationException(
+                    $"BOQ dự án R{revision.RevisionNumber} là Mẫu BOQ khác: chỉ có file, không có dòng hạng mục. Nhập tổng giá trị báo giá (trước chiết khấu và VAT) theo file BOQ, ví dụ 1.250.000.000.",
+                    "QUOTE_BOQ_MANUAL_SUBTOTAL_REQUIRED", new Dictionary<string, object> { ["revision"] = revision.RevisionNumber });
+            var amount = RoundMoney(manualSubtotal.Value);
+            quote.Items = [new QuoteItem
+            {
+                Name = revision.SourceFileName ?? $"BOQ R{revision.RevisionNumber}",
+                Quantity = 1m,
+                UnitPrice = amount,
+                Amount = amount,
+                SortOrder = 1,
+            }];
+            return;
+        }
         quote.Items = revision.Lines.OrderBy(line => line.SortOrder).ThenBy(line => line.Id)
             .Select((line, index) => new QuoteItem
             {
