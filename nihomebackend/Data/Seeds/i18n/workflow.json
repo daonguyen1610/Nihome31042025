@@ -224,6 +224,22 @@
     "ja": "契約 – 締結"
   },
   {
+    "key": "workflow.business.contractsPurchaseWithinLimit",
+    "category": "workflow",
+    "vi": "Hợp đồng mua vào – trong hạn mức Cung ứng",
+    "en": "Purchase contract – within the Procurement limit",
+    "zh": "采购合同 – 在采购限额内",
+    "ja": "購買契約 – 調達限度額以内"
+  },
+  {
+    "key": "workflow.business.contractsPurchaseOverLimit",
+    "category": "workflow",
+    "vi": "Hợp đồng mua vào – vượt hạn mức Cung ứng",
+    "en": "Purchase contract – over the Procurement limit",
+    "zh": "采购合同 – 超过采购限额",
+    "ja": "購買契約 – 調達限度額超過"
+  },
+  {
     "key": "workflow.business.opportunitiesGate1",
     "category": "workflow",
     "vi": "Cơ hội: Cổng 1 (duyệt đi tiếp)",

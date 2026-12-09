@@ -98,6 +98,60 @@ public class ContractReviewServiceTests : IDisposable
     private static async Task<string?> CodeOf(Func<Task> act) =>
         (await Assert.ThrowsAsync<ContractValidationException>(act)).Code;
 
+    private async Task<int> PurchaseContractAsync(decimal value, string currency = "VND")
+    {
+        var contract = new Contract
+        {
+            ContractNumber = $"HDMV-{value}-{currency}",
+            CustomerId = _db.Customers.Select(c => c.Id).First(),
+            Direction = ContractDirection.Downstream,
+            Type = ContractType.Supply,
+            OwnerUserId = _author,
+            Value = value,
+            Currency = currency,
+        };
+        _db.Contracts.Add(contract);
+        await _db.SaveChangesAsync();
+        return contract.Id;
+    }
+
+    private async Task<string[]> StepRolesAsync(int contractId) =>
+        [.. (await _sut.ChainAsync(contractId, _author, CancellationToken.None)).Steps.Select(s => s.RoleCode)];
+
+    [Theory]
+    [InlineData(500_000_000, "VND", "PM")]
+    [InlineData(2_000_000_000, "VND", "BGD")]
+    [InlineData(1_000_000_000, "VND", "PM")]
+    [InlineData(100_000, "USD", "BGD")]
+    public async Task PurchaseContract_ChainEndsWithPmWithinLimitAndBoardAbove(decimal value, string currency, string lastRole)
+    {
+        _db.SiteSettings.Add(new SiteSettings { ProcurementApprovalLimit = 1_000_000_000m });
+        await _db.SaveChangesAsync();
+
+        var roles = await StepRolesAsync(await PurchaseContractAsync(value, currency));
+
+        Assert.Equal(["DEPT_HEAD:PROCUREMENT", lastRole], roles);
+    }
+
+    [Fact]
+    public async Task PurchaseContract_WithoutALimit_GoesToThePm_AndAnAdminWorkflowOverridesTheDefault()
+    {
+        var id = await PurchaseContractAsync(5_000_000_000m);
+        Assert.Equal(["DEPT_HEAD:PROCUREMENT", "PM"], await StepRolesAsync(id));
+
+        _db.WorkflowConfigs.Add(new WorkflowConfig
+        {
+            Module = ContractReviewService.Module,
+            Action = ContractReviewService.PurchaseWithinLimitAction,
+            Name = "Mua vào trong hạn mức",
+            IsActive = true,
+            StepsJson = """[{"order":1,"name":"Kế toán","approverRoleCode":"ACCOUNTANT","slaHours":24,"requireAllApprovers":false}]""",
+        });
+        await _db.SaveChangesAsync();
+
+        Assert.Equal(["ACCOUNTANT"], await StepRolesAsync(id));
+    }
+
     [Fact]
     public async Task Review_AdvancesOnlyWhenTheAssignedReviewerApproves_ThenApproves()
     {

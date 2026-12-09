@@ -928,6 +928,90 @@ public class ContractsControllerTests : IntegrationTestBase
         });
     }
 
+    /// <summary>A purchase contract owned by Cung ứng, as the vendor flow leaves it before signing.</summary>
+    private async Task<int> DraftPurchaseContractAsync(decimal value)
+    {
+        var procurementId = await SeededUserIdAsync("PROCUREMENT");
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SUPER_ADMIN"));
+        var customerId = await CreateCustomerAsync();
+        return await WithDbAsync(async db =>
+        {
+            var contract = new Contract
+            {
+                ContractNumber = $"HDMV-{Guid.NewGuid():N}"[..20],
+                CustomerId = customerId,
+                Direction = ContractDirection.Downstream,
+                Type = ContractType.Supply,
+                OwnerUserId = procurementId,
+                Value = value,
+            };
+            db.Contracts.Add(contract);
+            await db.SaveChangesAsync();
+            return contract.Id;
+        });
+    }
+
+    private Task SetProcurementLimitAsync(decimal? limit) => WithDbAsync(async db =>
+    {
+        (await db.SiteSettings.SingleAsync()).ProcurementApprovalLimit = limit;
+        await db.SaveChangesAsync();
+    });
+
+    [Theory]
+    [InlineData(500_000_000, "PM")]
+    [InlineData(2_000_000_000, "BGD")]
+    public async Task PurchaseContract_IsApprovedByCungUngThenPmOrBoardByLimitA_BeforeItCanBeSigned(decimal value, string lastRole)
+    {
+        await SetProcurementLimitAsync(1_000_000_000m);
+        try
+        {
+            var contractId = await DraftPurchaseContractAsync(value);
+            var tbpId = await SeededUserIdAsync("DEPT_HEAD:PROCUREMENT");
+            var lastId = await SeededUserIdAsync(lastRole);
+            // Procurement owns the contract; sending it and signing it stay with the contract manager.
+            await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
+            await AddSignedScanAsync(contractId);
+
+            // Signing from Draft is refused: the approval comes first.
+            var direct = await Client.PostAsJsonAsync($"/api/contracts/{contractId}/transition", new { newStatus = "Signed" });
+            direct.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+            (await ReadJsonAsync(direct)).GetProperty("code").GetString().Should().Be("CONTRACT_REVIEW_REQUIRED");
+
+            var chain = await ReadJsonAsync(await Client.GetAsync($"/api/contracts/{contractId}/review-chain"));
+            chain.GetProperty("steps").EnumerateArray().Select(step => step.GetProperty("roleCode").GetString())
+                .Should().Equal("DEPT_HEAD:PROCUREMENT", lastRole);
+
+            var submit = await Client.PostAsJsonAsync($"/api/contracts/{contractId}/review/submit",
+                new { reviewerUserIds = Array.Empty<int>(), approverUserIds = new[] { tbpId, lastId } });
+            submit.StatusCode.Should().Be(HttpStatusCode.OK, await submit.Content.ReadAsStringAsync());
+
+            // The last approver cannot jump ahead of Trưởng bộ phận Cung ứng.
+            await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, lastRole));
+            (await Client.PostAsJsonAsync($"/api/contracts/{contractId}/review/approve", new { }))
+                .StatusCode.Should().Be(HttpStatusCode.BadRequest);
+
+            foreach (var role in new[] { "DEPT_HEAD:PROCUREMENT", lastRole })
+            {
+                await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, role));
+                var approved = await Client.PostAsJsonAsync($"/api/contracts/{contractId}/review/approve", new { });
+                approved.StatusCode.Should().Be(HttpStatusCode.OK, $"{role}: {await approved.Content.ReadAsStringAsync()}");
+            }
+
+            await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
+            var signed = await Client.PostAsJsonAsync($"/api/contracts/{contractId}/transition", new
+            {
+                newStatus = "Signed",
+                rowVersion = await WithDbAsync(async db =>
+                    NihomeBackend.Services.CrmConcurrency.Encode((await db.Contracts.AsNoTracking().SingleAsync(c => c.Id == contractId)).RowVersion)),
+            });
+            signed.StatusCode.Should().Be(HttpStatusCode.OK, await signed.Content.ReadAsStringAsync());
+        }
+        finally
+        {
+            await SetProcurementLimitAsync(null);
+        }
+    }
+
     [Fact]
     public async Task PermitAndConstructionContract_RoundTripsAndRejectsDownstreamDirection()
     {

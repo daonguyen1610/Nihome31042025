@@ -1348,8 +1348,12 @@ không cần quyền quản lý user).
 - Hợp đồng mới luôn `Draft`; create/update từ chối mọi cách vượt state machine.
   Đổi trạng thái chỉ qua `POST /api/contracts/{id}/transition`, trừ hai bước đóng hợp
   đồng bên dưới.
-- Hợp đồng bán ra (`Upstream`) chỉ sang Signed từ Approved (ma trận phê duyệt PRD v2 mục 4,
-  sheet dòng 8); Draft → Signed trả `400` `CONTRACT_REVIEW_REQUIRED` và không đổi gì.
+- Hợp đồng bán ra (`Upstream`) và mua vào (`Downstream`) chỉ sang Signed từ Approved (ma trận
+  phê duyệt PRD v2 mục 4, sheet dòng 8); Draft → Signed trả `400` `CONTRACT_REVIEW_REQUIRED`
+  và không đổi gì. Chuỗi duyệt hợp đồng mua vào: workflow `contracts` + `purchase-within-limit`
+  hoặc `purchase-over-limit`, chọn lúc gửi theo `SiteSettings.ProcurementApprovalLimit`
+  (đổi sang VND bằng `UsdVndRate`); chưa cấu hình thì mặc định `DEPT_HEAD:PROCUREMENT`, rồi `PM`
+  (trong hạn mức hoặc hạn mức trống) hoặc `BGD` (vượt) (`ContractReviewService`).
   Hợp đồng mua vào đã qua Draft không đổi `Direction` thành `Upstream` (`400`
   `CONTRACT_DIRECTION_LOCKED`), vì như vậy sẽ có hợp đồng bán đã ký mà chưa review.
   Hợp đồng mua vào (`Downstream`) vẫn Draft → Signed; duyệt theo hạn mức A cho
@@ -1612,7 +1616,9 @@ website hay `DesignProject`. Route `/api/operational-projects` (và `/api/v1`):
 
 **Mã dự án.** Mã `PJ-`, `TD-`, `SV-` lấy số lớn nhất đang dùng cộng một
 (`SequentialCodes`), không đếm dòng; cấp mã dự án dùng SQL application lock theo năm
-(`OperationalProjectCodeAllocator`). `code` khi tạo được viết hoa, dài 2–40 ký tự an toàn,
+(`OperationalProjectCodeAllocator`). Chuyển Lead thành Cơ hội cấp mã tạm `TMP-yyyy-nnnn`
+(`NextTemporaryCodeAsync`); bước duyệt cuối Cổng 1 gọi `IssueGateOneCodeAsync` trong cùng giao dịch,
+đổi sang `PJ-` của năm duyệt và ghi `OperationalProjectCodeChange`; mã không phải `TMP-` giữ nguyên. `code` khi tạo được viết hoa, dài 2–40 ký tự an toàn,
 không trùng. Đổi mã sau đó cần lý do và row version, ghi lịch sử cũ/mới bất biến, và bị
 chặn (`OPERATIONAL_PROJECT_CODE_LOCKED`, tham số `contract`) khi dự án có hợp đồng khách
 hàng (`Upstream`) ở `ContractStatuses.Signed` (`Signed`/`InProgress`/`OnHold`/`Settled`/`Liquidated`): cổng

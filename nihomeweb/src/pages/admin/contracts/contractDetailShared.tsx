@@ -189,23 +189,17 @@ export const AVAILABLE_TRANSITIONS: Record<ContractStatus, ContractStatus[]> = {
 };
 
 /**
- * The transitions the header offers. A sale contract is reviewed and approved before it is
- * signed (NICON approval matrix), so a draft sale contract moves on through the review panel.
+ * The transitions the header offers. A sale or purchase contract is reviewed and approved before
+ * it is signed (NICON approval matrix), so a draft contract moves on through the review panel.
  */
 export const transitionsFor = (contract: {
   status: ContractStatus;
-  direction: string;
   type: string;
 }): ContractStatus[] =>
   contract.type === "Unclassified"
     ? []
     : (AVAILABLE_TRANSITIONS[contract.status] ?? []).filter(
-        (target) =>
-          !(
-            contract.status === "Draft" &&
-            contract.direction === "Upstream" &&
-            target === "Signed"
-          ),
+        (target) => !(contract.status === "Draft" && target === "Signed"),
       );
 
 export const TRANSITION_ICON: Record<ContractStatus, JSX.Element> = {

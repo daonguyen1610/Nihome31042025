@@ -1175,13 +1175,15 @@ public class ContractService(
                 "LEGAL_ACTIVATION_REQUIRED");
         }
 
-        // NICON approval matrix (PRD v2 section 4): a sale contract is checked (Pháp lý + Kế toán)
-        // and approved before it is signed, so it reaches Signed only from Approved.
-        if (entity.Status == ContractStatus.Draft && newStatus == ContractStatus.Signed &&
-            entity.Direction == ContractDirection.Upstream)
+        // NICON approval matrix (PRD v2 section 4): a sale contract is checked (Pháp lý + Kế toán) and a
+        // purchase contract by limit A (TBP Cung ứng, then PM or BGĐ); either is approved before it is
+        // signed, so it reaches Signed only from Approved.
+        if (entity.Status == ContractStatus.Draft && newStatus == ContractStatus.Signed)
         {
             throw new ContractValidationException(
-                "Hợp đồng bán ra phải được xem xét và duyệt trước khi ký: gửi xem xét, chờ các bước duyệt xong, rồi chuyển sang Đã ký.",
+                entity.Direction == ContractDirection.Upstream
+                    ? "Hợp đồng bán ra phải được xem xét và duyệt trước khi ký: gửi xem xét, chờ các bước duyệt xong, rồi chuyển sang Đã ký."
+                    : "Hợp đồng mua vào phải được duyệt theo hạn mức trước khi ký: gửi xem xét, chờ Trưởng bộ phận Cung ứng và PM hoặc Ban Giám đốc duyệt, rồi chuyển sang Đã ký.",
                 "CONTRACT_REVIEW_REQUIRED");
         }
 
