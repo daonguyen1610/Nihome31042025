@@ -22,7 +22,7 @@ namespace NihomeBackend.Controllers;
 [Authorize]
 public class ShopDrawingsController(
     IShopDrawingService svc,
-    IDesignRecordDeletionService deletion,
+    IDesignRecordCancellationService cancellation,
     IPermissionService permissions,
     IProjectAccessService projectAccess,
     IAuditLogger audit,
@@ -159,69 +159,38 @@ public class ShopDrawingsController(
         }
     }
 
-    [HttpGet("{id:int}/deletion-impact")]
-    [RequirePermission("design.records", "hard-delete")]
-    public async Task<ActionResult<DeletionImpactResponse>> GetDeletionImpact(int id, CancellationToken ct)
+    /// <summary>
+    /// N-03: a record is cancelled with a reason, never deleted. Only the author or the design manager,
+    /// and only before it reaches the customer.
+    /// </summary>
+    [HttpPost("{id:int}/cancel")]
+    [RequirePermission("design.shop", "view")]
+    public async Task<ActionResult<ShopDrawingResponse>> Cancel(
+        int id, [FromBody] CancelDesignRecordRequest request, CancellationToken ct)
     {
         var userId = GetUserId();
         if (userId is null) return Unauthorized();
-        if (!await CanAccessAsync(userId.Value, id, DesignProjectAction.Delete, ct)) return NotFound();
-        var impact = await deletion.GetImpactAsync(DesignProjectResourceType.ShopDrawing, id, ct);
-        return impact is null ? NotFound() : Ok(impact);
-    }
-
-    [HttpDelete("{id:int}")]
-    [RequirePermission("design.records", "hard-delete")]
-    public async Task<IActionResult> Delete(
-        int id, [FromBody] ConfirmDeletionRequest request, CancellationToken ct)
-    {
-        var userId = GetUserId();
-        if (userId is null) return Unauthorized();
-        if (!await CanAccessAsync(userId.Value, id, DesignProjectAction.Delete, ct)) return NotFound();
+        if (!await CanAccessAsync(userId.Value, id, DesignProjectAction.Update, ct)) return NotFound();
 
         try
         {
-            var removed = await deletion.DeleteAsync(
-                DesignProjectResourceType.ShopDrawing, id, request, ct);
-            if (!removed) return NotFound();
-            audit.Log(new AuditEvent
-            {
-                Action = "shop-drawing.delete",
-                ResourceType = EntityTypes.ShopDrawing,
-                ResourceId = id.ToString(),
-                Message = $"Shop-drawing #{id} deleted.",
-            });
-            return NoContent();
+            if (!await cancellation.CancelAsync(DesignProjectResourceType.ShopDrawing, id, request.Reason, userId.Value, ct))
+                return NotFound();
         }
-        catch (ShopDrawingOperationException ex)
+        catch (DesignRecordCancellationException ex)
         {
-            return BadRequest(new { message = ex.Message });
+            return this.Refused(ex);
         }
-        catch (DesignRecordDeletionException ex)
+        audit.Log(new AuditEvent
         {
-            return BadRequest(new { message = ex.Message });
-        }
-        catch (DeletionPlanChangedException ex)
-        {
-            return Conflict(new { message = ex.Message });
-        }
+            Action = "shop-drawing.cancel",
+            ResourceType = EntityTypes.ShopDrawing,
+            ResourceId = id.ToString(),
+            Message = $"Shop drawing #{id} cancelled.",
+        });
+        return Ok(await svc.GetAsync(id, ct));
     }
 
-    /// <summary>
-    /// Bulk-delete drafts. Returns partial success — the FE bulk-select
-    /// hook can toast per-row failures without blowing up the whole
-    /// operation when one row has left the Drafting state.
-    /// </summary>
-    [HttpPost("bulk-delete")]
-    [RequirePermission("design.shop", "view")]
-    public ActionResult<ShopDrawingBulkDeleteResponse> BulkDelete(
-        [FromBody] BulkDeleteShopDrawingsRequest request, CancellationToken ct)
-    {
-        return BadRequest(new
-        {
-            message = "Xóa hàng loạt không được hỗ trợ. Vui lòng xem ảnh hưởng và xác nhận từng hồ sơ.",
-        });
-    }
 
     /// <summary>
     /// Transition status. Baseline manage gate keeps read-only roles out;

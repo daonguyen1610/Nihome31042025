@@ -475,13 +475,17 @@ public partial class IfcReleasesControllerTests : IntegrationTestBase
         await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SUPER_ADMIN"));
         var (projectId, approvedId, _) = await CreateShopStageProjectWithApprovedDrawingAsync();
         var releaseId = await CreateFullDraftAsync(projectId, approvedId);
-        var res = await Client.PostAsync($"/api/ifc-releases/{releaseId}/cancel", null);
+        var noReason = await Client.PostAsJsonAsync($"/api/ifc-releases/{releaseId}/cancel", new { reason = " " });
+        noReason.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        var res = await Client.PostAsJsonAsync($"/api/ifc-releases/{releaseId}/cancel", new { reason = "Gộp vào đợt IFC sau" });
         res.StatusCode.Should().Be(HttpStatusCode.OK);
-        (await ReadJsonAsync(res)).GetProperty("status").GetString().Should().Be("Cancelled");
+        var body = await ReadJsonAsync(res);
+        body.GetProperty("status").GetString().Should().Be("Cancelled");
+        body.GetProperty("cancelReason").GetString().Should().Be("Gộp vào đợt IFC sau");
     }
 
     [Fact]
-    public async Task DeleteItemsRecipientsAndRoot_AfterRelease_AreRejected()
+    public async Task DeleteItemsAndRecipients_AfterRelease_AreRejected()
     {
         await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SUPER_ADMIN"));
         var (projectId, approvedId, _) = await CreateShopStageProjectWithApprovedDrawingAsync();
@@ -495,7 +499,7 @@ public partial class IfcReleasesControllerTests : IntegrationTestBase
             .StatusCode.Should().Be(HttpStatusCode.BadRequest);
         (await Client.DeleteAsync($"/api/ifc-releases/{releaseId}/recipients/{recipientId}"))
             .StatusCode.Should().Be(HttpStatusCode.BadRequest);
-        (await DeleteWithImpactAsync($"/api/ifc-releases/{releaseId}"))
+        (await Client.PostAsJsonAsync($"/api/ifc-releases/{releaseId}/cancel", new { reason = "Muộn rồi" }))
             .StatusCode.Should().Be(HttpStatusCode.BadRequest);
         var preserved = await ReadJsonAsync(await Client.GetAsync($"/api/ifc-releases/{releaseId}"));
         preserved.GetProperty("status").GetString().Should().Be("Released");

@@ -35,7 +35,6 @@ public interface IBasicDesignDocService
     Task<BasicDesignDocResponse?> UpdateAsync(int id, UpdateBasicDesignDocRequest request, int callerUserId, CancellationToken ct = default);
 
     /// <summary>Delete a document. Only <c>InProgress</c> rows can be hard-deleted.</summary>
-    Task<bool> DeleteAsync(int id, CancellationToken ct = default);
 
     /// <summary>Transition to the next status, enforcing the state machine.</summary>
     Task<BasicDesignDocResponse?> TransitionStatusAsync(int id, TransitionBasicDesignDocStatusRequest request, int callerUserId, CancellationToken ct = default);

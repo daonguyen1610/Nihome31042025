@@ -22,7 +22,7 @@ namespace NihomeBackend.Controllers;
 [Authorize]
 public class BasicDesignDocsController(
     IBasicDesignDocService svc,
-    IDesignRecordDeletionService deletion,
+    IDesignRecordCancellationService cancellation,
     IPermissionService permissions,
     IProjectAccessService projectAccess,
     IAuditLogger audit,
@@ -129,52 +129,36 @@ public class BasicDesignDocsController(
         }
     }
 
-    [HttpGet("{id:int}/deletion-impact")]
-    [RequirePermission("design.records", "hard-delete")]
-    public async Task<ActionResult<DeletionImpactResponse>> GetDeletionImpact(int id, CancellationToken ct)
+    /// <summary>
+    /// N-03: a record is cancelled with a reason, never deleted. Only the author or the design manager,
+    /// and only before it reaches the customer.
+    /// </summary>
+    [HttpPost("{id:int}/cancel")]
+    [RequirePermission("design.basic", "view")]
+    public async Task<ActionResult<BasicDesignDocResponse>> Cancel(
+        int id, [FromBody] CancelDesignRecordRequest request, CancellationToken ct)
     {
         var userId = GetUserId();
         if (userId is null) return Unauthorized();
-        if (!await CanAccessAsync(userId.Value, id, DesignProjectAction.Delete, ct)) return NotFound();
-        var impact = await deletion.GetImpactAsync(DesignProjectResourceType.BasicDesignDoc, id, ct);
-        return impact is null ? NotFound() : Ok(impact);
-    }
-
-    [HttpDelete("{id:int}")]
-    [RequirePermission("design.records", "hard-delete")]
-    public async Task<IActionResult> Delete(
-        int id, [FromBody] ConfirmDeletionRequest request, CancellationToken ct)
-    {
-        var userId = GetUserId();
-        if (userId is null) return Unauthorized();
-        if (!await CanAccessAsync(userId.Value, id, DesignProjectAction.Delete, ct)) return NotFound();
+        if (!await CanAccessAsync(userId.Value, id, DesignProjectAction.Update, ct)) return NotFound();
 
         try
         {
-            var removed = await deletion.DeleteAsync(
-                DesignProjectResourceType.BasicDesignDoc, id, request, ct);
-            if (!removed) return NotFound();
-            audit.Log(new AuditEvent
-            {
-                Action = "basic-design.delete",
-                ResourceType = EntityTypes.BasicDesignDoc,
-                ResourceId = id.ToString(),
-                Message = $"Basic-design doc #{id} deleted.",
-            });
-            return NoContent();
+            if (!await cancellation.CancelAsync(DesignProjectResourceType.BasicDesignDoc, id, request.Reason, userId.Value, ct))
+                return NotFound();
         }
-        catch (BasicDesignDocOperationException ex)
+        catch (DesignRecordCancellationException ex)
         {
-            return BadRequest(new { message = ex.Message });
+            return this.Refused(ex);
         }
-        catch (DesignRecordDeletionException ex)
+        audit.Log(new AuditEvent
         {
-            return BadRequest(new { message = ex.Message });
-        }
-        catch (DeletionPlanChangedException ex)
-        {
-            return Conflict(new { message = ex.Message });
-        }
+            Action = "basic-design.cancel",
+            ResourceType = EntityTypes.BasicDesignDoc,
+            ResourceId = id.ToString(),
+            Message = $"Basic-design doc #{id} cancelled.",
+        });
+        return Ok(await svc.GetAsync(id, ct));
     }
 
     /// <summary>

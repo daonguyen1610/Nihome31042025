@@ -177,7 +177,7 @@ public class ShopDrawingsControllerTests : IntegrationTestBase
     }
 
     [Fact]
-    public async Task Mutations_EnforceProjectStageWhileCleanupDeleteRemainsAvailableLater()
+    public async Task Mutations_EnforceProjectStage()
     {
         await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SUPER_ADMIN"));
         var projectId = await CreateShopStageProjectAsync();
@@ -189,9 +189,6 @@ public class ShopDrawingsControllerTests : IntegrationTestBase
             project!.CurrentStage = DesignProjectStage.BasicDesign;
             await db.SaveChangesAsync();
         });
-        (await DeleteWithImpactAsync($"/api/shop-drawings/{drawingId}"))
-            .StatusCode.Should().Be(HttpStatusCode.BadRequest);
-
         await WithDbAsync(async db =>
         {
             var project = await db.DesignProjects.FindAsync(projectId);
@@ -208,56 +205,6 @@ public class ShopDrawingsControllerTests : IntegrationTestBase
         {
             status = "InReview",
         })).StatusCode.Should().Be(HttpStatusCode.BadRequest);
-        await WithDbAsync(async db =>
-        {
-            var drawing = await db.ShopDrawings.FindAsync(drawingId);
-            drawing!.Status = ShopDrawingStatus.Rejected;
-            await db.SaveChangesAsync();
-        });
-        (await DeleteWithImpactAsync($"/api/shop-drawings/{drawingId}"))
-            .StatusCode.Should().Be(HttpStatusCode.NoContent);
-    }
-
-    [Fact]
-    public async Task Delete_AfterStageWithMissingSidecar_RecreatesDeleteLedgerAndRemovesLocalFile()
-    {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SUPER_ADMIN"));
-        var projectId = await CreateShopStageProjectAsync();
-        var drawingId = await CreateDrawingAsync(projectId, "architecture");
-        using var file = CreateFileForm("legacy shop", "legacy-shop.pdf", "application/pdf");
-        var upload = await Client.PostAsync($"/api/shop-drawings/{drawingId}/upload", file);
-        upload.EnsureSuccessStatusCode();
-        var localPath = (await ReadJsonAsync(upload)).GetProperty("filePath").GetString()!;
-        string fullPath;
-        using (var scope = Factory.Services.CreateScope())
-        {
-            var environment = scope.ServiceProvider.GetRequiredService<IWebHostEnvironment>();
-            fullPath = Path.Combine(environment.ContentRootPath, "wwwroot",
-                localPath.TrimStart('/').Replace('/', Path.DirectorySeparatorChar));
-        }
-        File.Exists(fullPath).Should().BeTrue();
-
-        await WithDbAsync(async db =>
-        {
-            var sidecars = await db.ProjectDocuments
-                .Where(item => item.SourceEntityType == nameof(ShopDrawing) &&
-                    item.SourceRecordId == drawingId)
-                .ToListAsync();
-            db.ProjectDocuments.RemoveRange(sidecars);
-            var project = await db.DesignProjects.FindAsync(projectId);
-            project!.CurrentStage = DesignProjectStage.Completed;
-            var drawing = await db.ShopDrawings.FindAsync(drawingId);
-            drawing!.Status = ShopDrawingStatus.Rejected;
-            await db.SaveChangesAsync();
-        });
-
-        (await DeleteWithImpactAsync($"/api/shop-drawings/{drawingId}"))
-            .StatusCode.Should().Be(HttpStatusCode.NoContent);
-
-        File.Exists(fullPath).Should().BeFalse();
-        (await WithDbAsync(db => db.ProjectDocuments.SingleAsync(item =>
-            item.SourceEntityType == nameof(ShopDrawing) && item.SourceRecordId == drawingId)))
-            .DesiredOperation.Should().Be(ProjectDocumentDesiredOperation.Delete);
     }
 
     [Fact]
@@ -299,35 +246,88 @@ public class ShopDrawingsControllerTests : IntegrationTestBase
         res.StatusCode.Should().Be(HttpStatusCode.BadRequest);
     }
 
-    [Fact]
-    public async Task BulkDelete_IsDisabledAndPreservesEveryRequestedRow()
+    /// <summary>The project's design manager (Chủ nhiệm thiết kế) is the seeded DESIGN_MANAGER.</summary>
+    private Task SetDesignManagerAsync(int designProjectId) => WithDbAsync(async db =>
+    {
+        var managerId = await db.Users
+            .Where(user => user.PhoneNumber == TestDataSeeder.BusinessRolePhonesByCode["DESIGN_MANAGER"])
+            .Select(user => user.Id).SingleAsync();
+        (await db.DesignProjects.FindAsync(designProjectId))!.ProjectManagerUserId = managerId;
+        await db.SaveChangesAsync();
+    });
+
+    private async Task<int> ArchitectDrawingAsync()
     {
         await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SUPER_ADMIN"));
         var projectId = await CreateShopStageProjectAsync();
-        var a = await CreateDrawingAsync(projectId, "architecture");
-        var b = await CreateDrawingAsync(projectId, "architecture");
-        var c = await CreateDrawingAsync(projectId, "structure");
-        (await Client.PostAsJsonAsync($"/api/shop-drawings/{c}/status", new { status = "InReview" }))
-            .EnsureSuccessStatusCode();
+        await SetDesignManagerAsync(projectId);
+        await SeedDisciplineMemberAsync(projectId, "architecture");
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "ARCHITECT"));
+        return await CreateDrawingAsync(projectId, "architecture");
+    }
 
-        var res = await Client.PostAsJsonAsync("/api/shop-drawings/bulk-delete", new
-        {
-            ids = new[] { a, b, c },
-        });
-        res.StatusCode.Should().Be(HttpStatusCode.BadRequest);
-        (await WithDbAsync(db => db.ShopDrawings.CountAsync(drawing =>
-            drawing.Id == a || drawing.Id == b || drawing.Id == c))).Should().Be(3);
+    private Task<HttpResponseMessage> CancelAsync(int drawingId, string? reason) =>
+        Client.PostAsJsonAsync($"/api/shop-drawings/{drawingId}/cancel", new { reason });
+
+    [Fact]
+    public async Task Cancel_ByTheAuthorWithAReason_KeepsTheDrawingLockedAndFreesNothingElse()
+    {
+        var drawingId = await ArchitectDrawingAsync();
+
+        var res = await CancelAsync(drawingId, "Lập nhầm hạng mục");
+
+        res.StatusCode.Should().Be(HttpStatusCode.OK, await res.Content.ReadAsStringAsync());
+        var body = await ReadJsonAsync(res);
+        body.GetProperty("status").GetString().Should().Be("Cancelled");
+        body.GetProperty("cancelReason").GetString().Should().Be("Lập nhầm hạng mục");
+        using var form = CreateFileForm("late", "late.pdf", "application/pdf");
+        (await Client.PostAsync($"/api/shop-drawings/{drawingId}/upload", form))
+            .StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await Client.PostAsJsonAsync($"/api/shop-drawings/{drawingId}/status", new { status = "InReview" }))
+            .StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await Client.DeleteAsync($"/api/shop-drawings/{drawingId}"))
+            .StatusCode.Should().BeOneOf(HttpStatusCode.NotFound, HttpStatusCode.MethodNotAllowed);
     }
 
     [Fact]
-    public async Task BulkDelete_AsSale_IsForbidden()
+    public async Task Cancel_ByTheDesignManager_Works_ButAnotherActorWithAccessIsRefused()
+    {
+        var drawingId = await ArchitectDrawingAsync();
+
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SUPER_ADMIN"));
+        var refused = await CancelAsync(drawingId, "Trùng bản vẽ");
+        refused.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        (await ReadJsonAsync(refused)).GetProperty("code").GetString().Should().Be("DESIGN_CANCEL_NOT_ALLOWED");
+        (await WithDbAsync(db => db.ShopDrawings.Where(d => d.Id == drawingId).Select(d => d.Status).SingleAsync()))
+            .Should().Be(ShopDrawingStatus.Drafting);
+
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DESIGN_MANAGER"));
+        (await CancelAsync(drawingId, "Trùng bản vẽ")).StatusCode.Should().Be(HttpStatusCode.OK);
+    }
+
+    [Fact]
+    public async Task Cancel_WithoutAReason_OrAfterRelease_IsRefusedWithAStableCode()
+    {
+        var drawingId = await ArchitectDrawingAsync();
+        var noReason = await CancelAsync(drawingId, "  ");
+        noReason.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await ReadJsonAsync(noReason)).GetProperty("code").GetString().Should().Be("DESIGN_CANCEL_REASON_REQUIRED");
+
+        await WithDbAsync(async db =>
+        {
+            (await db.ShopDrawings.FindAsync(drawingId))!.Status = ShopDrawingStatus.Released;
+            await db.SaveChangesAsync();
+        });
+        var released = await CancelAsync(drawingId, "Muộn rồi");
+        released.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await ReadJsonAsync(released)).GetProperty("code").GetString().Should().Be("DESIGN_CANCEL_ALREADY_SENT");
+    }
+
+    [Fact]
+    public async Task Cancel_AsSale_IsForbidden()
     {
         await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALE"));
-        var res = await Client.PostAsJsonAsync("/api/shop-drawings/bulk-delete", new
-        {
-            ids = new[] { 1 },
-        });
-        res.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        (await CancelAsync(1, "Không liên quan")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
     }
 
     [Fact]
@@ -345,58 +345,6 @@ public class ShopDrawingsControllerTests : IntegrationTestBase
             title = "blocked",
         });
         res.StatusCode.Should().Be(HttpStatusCode.Forbidden);
-    }
-
-    [Fact]
-    public async Task Delete_ReferencedRejectedDrawing_IsBlockedAndPreservesDependencies()
-    {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SUPER_ADMIN"));
-        var projectId = await CreateShopStageProjectAsync();
-        var drawingId = await CreateDrawingAsync(projectId, "architecture");
-        (await Client.PostAsJsonAsync($"/api/shop-drawings/{drawingId}/status", new { status = "InReview" }))
-            .EnsureSuccessStatusCode();
-        (await Client.PostAsJsonAsync($"/api/shop-drawings/{drawingId}/status", new { status = "Rejected" }))
-            .EnsureSuccessStatusCode();
-        var releaseId = await WithDbAsync<int>(async db =>
-        {
-            var userId = await db.Users.Select(user => user.Id).FirstAsync();
-            var release = new IfcRelease
-            {
-                DesignProjectId = projectId,
-                ReleaseNumber = $"IFC-DELETE-{Guid.NewGuid():N}",
-                Title = "Preserved release",
-            };
-            db.IfcReleases.Add(release);
-            await db.SaveChangesAsync();
-            db.IfcReleaseItems.Add(new IfcReleaseItem
-            {
-                IfcReleaseId = release.Id,
-                ShopDrawingId = drawingId,
-            });
-            db.DrawingRevisions.Add(new DrawingRevision
-            {
-                TargetType = DrawingRevisionTargetType.ShopDrawing,
-                TargetId = drawingId,
-                RevisionNumber = 1,
-                ReasonCode = "client-change",
-                Note = "Delete cleanup",
-                IsCurrent = true,
-                CreatedByUserId = userId,
-            });
-            await db.SaveChangesAsync();
-            return release.Id;
-        });
-
-        (await DeleteWithImpactAsync($"/api/shop-drawings/{drawingId}"))
-            .StatusCode.Should().Be(HttpStatusCode.BadRequest);
-        await WithDbAsync(async db =>
-        {
-            (await db.ShopDrawings.AnyAsync(drawing => drawing.Id == drawingId)).Should().BeTrue();
-            (await db.IfcReleaseItems.AnyAsync(item => item.ShopDrawingId == drawingId)).Should().BeTrue();
-            (await db.DrawingRevisions.AnyAsync(revision => revision.TargetId == drawingId
-                && revision.TargetType == DrawingRevisionTargetType.ShopDrawing)).Should().BeTrue();
-            (await db.IfcReleases.AnyAsync(release => release.Id == releaseId)).Should().BeTrue();
-        });
     }
 
     // -------- helpers --------

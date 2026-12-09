@@ -38,6 +38,9 @@ public class BasicDesignDoc
 
     public BasicDesignDocStatus Status { get; set; } = BasicDesignDocStatus.InProgress;
 
+    /// <summary>Why the record was cancelled before it reached the customer (N-03); set once with the Cancelled status.</summary>
+    public string? CancelReason { get; set; }
+
     /// <summary>Free-text working note.</summary>
     public string? Note { get; set; }
 
@@ -73,4 +76,6 @@ public enum BasicDesignDocStatus
     SubmittedForPermit = 3,
     PermitApproved = 4,
     Rejected = 5,
+    /// <summary>Terminal. Cancelled with a reason before it went to the permit authority; kept as a record.</summary>
+    Cancelled = 6,
 }

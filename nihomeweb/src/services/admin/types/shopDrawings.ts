@@ -1,5 +1,5 @@
 export type ShopDrawingStatus =
-  "Drafting" | "InReview" | "Approved" | "PendingIfc" | "Released" | "Rejected";
+  "Drafting" | "InReview" | "Approved" | "PendingIfc" | "Released" | "Rejected" | "Cancelled";
 
 export const SHOP_DRAWING_STATUSES: ShopDrawingStatus[] = [
   "Drafting",
@@ -8,6 +8,7 @@ export const SHOP_DRAWING_STATUSES: ShopDrawingStatus[] = [
   "PendingIfc",
   "Released",
   "Rejected",
+  "Cancelled",
 ];
 
 export interface ShopDrawingResponse {
@@ -23,6 +24,8 @@ export interface ShopDrawingResponse {
   ownerUserId?: number | null;
   ownerName?: string | null;
   status: ShopDrawingStatus;
+  /** Why the record was cancelled before it reached the customer; null otherwise. */
+  cancelReason?: string | null;
   note?: string | null;
   filePath?: string | null;
   originalFileName?: string | null;
@@ -82,19 +85,4 @@ export interface UpdateShopDrawingRequest {
 
 export interface TransitionShopDrawingStatusRequest {
   status: ShopDrawingStatus;
-}
-
-export interface BulkDeleteShopDrawingsRequest {
-  ids: number[];
-}
-
-export interface ShopDrawingBulkDeleteFailure {
-  id: number;
-  message: string;
-}
-
-export interface ShopDrawingBulkDeleteResponse {
-  requested: number;
-  deleted: number;
-  failures: ShopDrawingBulkDeleteFailure[];
 }

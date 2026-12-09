@@ -132,25 +132,6 @@ public abstract class IntegrationTestBase : IClassFixture<NihomeWebApplicationFa
     });
 
     /// <summary>
-    /// Exercises the permanent-delete contract after obtaining the current
-    /// impact plan and its typed confirmation value.
-    /// </summary>
-    protected async Task<HttpResponseMessage> DeleteWithImpactAsync(string path)
-    {
-        using var impactResponse = await Client.GetAsync($"{path}/deletion-impact");
-        impactResponse.EnsureSuccessStatusCode();
-        var impact = await ReadJsonAsync(impactResponse);
-        return await Client.SendAsync(new HttpRequestMessage(HttpMethod.Delete, path)
-        {
-            Content = JsonContent.Create(new
-            {
-                planToken = impact.GetProperty("planToken").GetString(),
-                confirmation = impact.GetProperty("requiredConfirmation").GetString(),
-            }),
-        });
-    }
-
-    /// <summary>
     /// Creates synced Project Document evidence and the client-approved review
     /// required by the design stage gates.
     /// </summary>

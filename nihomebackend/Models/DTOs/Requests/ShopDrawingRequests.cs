@@ -87,15 +87,3 @@ public class ShopDrawingListParams
     public int Page { get; set; } = 1;
     public int PageSize { get; set; } = 50;
 }
-
-/// <summary>
-/// Body for bulk delete — used by the Shop Drawing tab so PMs can clean
-/// up abandoned drafts in one shot. Server-side each id is validated
-/// independently and the response reports partial success.
-/// </summary>
-public class BulkDeleteShopDrawingsRequest
-{
-    [Required]
-    [MinLength(1)]
-    public List<int> Ids { get; set; } = new();
-}

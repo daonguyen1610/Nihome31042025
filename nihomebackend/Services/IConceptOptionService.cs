@@ -35,7 +35,6 @@ public interface IConceptOptionService
     /// so the audit trail is preserved. Returns <c>false</c> when the row
     /// does not exist.
     /// </summary>
-    Task<bool> DeleteAsync(int id, CancellationToken ct = default);
 
     /// <summary>
     /// Transition the option to a new status. Enforces the state machine +

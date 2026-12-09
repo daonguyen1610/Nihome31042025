@@ -244,88 +244,6 @@ public class ShopDrawingServiceTests : IDisposable
     // ---------------- Delete + guard ----------------
 
     [Fact]
-    public async Task DeleteAsync_Rejected_Succeeds()
-    {
-        var created = await _sut.CreateAsync(ValidCreate(), _userId);
-        await Transition(created.Id, "Rejected");
-        Assert.True(await _sut.DeleteAsync(created.Id));
-    }
-
-    [Fact]
-    public async Task DeleteAsync_BeforeShopStage_Throws()
-    {
-        var created = await _sut.CreateAsync(ValidCreate(), _userId);
-        await Transition(created.Id, "Rejected");
-        var project = await _db.DesignProjects.FindAsync(_projectId);
-        project!.CurrentStage = DesignProjectStage.BasicDesign;
-        await _db.SaveChangesAsync();
-
-        await Assert.ThrowsAsync<ShopDrawingOperationException>(() => _sut.DeleteAsync(created.Id));
-    }
-
-    [Fact]
-    public async Task DeleteAsync_AfterShopStage_Succeeds()
-    {
-        var created = await _sut.CreateAsync(ValidCreate(), _userId);
-        await Transition(created.Id, "Rejected");
-        var project = await _db.DesignProjects.FindAsync(_projectId);
-        project!.CurrentStage = DesignProjectStage.Completed;
-        await _db.SaveChangesAsync();
-
-        Assert.True(await _sut.DeleteAsync(created.Id));
-    }
-
-    [Fact]
-    public async Task DeleteAsync_MissingSidecar_StagesFileBeforeDeleting()
-    {
-        var created = await _sut.CreateAsync(ValidCreate(), _userId);
-        await Transition(created.Id, "Rejected");
-        var entity = await _db.ShopDrawings.FindAsync(created.Id);
-        entity!.FilePath = "/files/design/shop/legacy.pdf";
-        entity.OriginalFileName = "legacy.pdf";
-        var fullPath = ManagedPath(entity.FilePath);
-        Directory.CreateDirectory(Path.GetDirectoryName(fullPath)!);
-        await File.WriteAllTextAsync(fullPath, "legacy");
-        await _db.SaveChangesAsync();
-        _projectDocuments.SetupSequence(staging => staging.StageExistingManagedFileDeleteAsync(
-                _operationalProjectId, ProjectDocumentSourceModule.Design, nameof(ShopDrawing), "file",
-                created.Id, entity.FilePath, _userId, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(false)
-            .ReturnsAsync(true);
-
-        Assert.True(await _sut.DeleteAsync(created.Id));
-
-        Assert.False(File.Exists(fullPath));
-        _projectDocuments.Verify(staging => staging.StageExistingManagedFileAsync(
-            _operationalProjectId, ProjectDocumentCategory.DesignShopDrawing, ProjectDocumentSourceModule.Design,
-            nameof(ShopDrawing), "file", created.Id, entity.FilePath, "legacy.pdf",
-            It.IsAny<int?>(), It.IsAny<int?>(), _userId, It.IsAny<CancellationToken>()), Times.Once);
-    }
-
-    [Fact]
-    public async Task DeleteAsync_WhenSidecarCannotBeStaged_PreservesSourceAndFile()
-    {
-        var created = await _sut.CreateAsync(ValidCreate(), _userId);
-        await Transition(created.Id, "Rejected");
-        var entity = await _db.ShopDrawings.FindAsync(created.Id);
-        entity!.FilePath = "/files/design/shop/unstaged.pdf";
-        entity.OriginalFileName = "unstaged.pdf";
-        var fullPath = ManagedPath(entity.FilePath);
-        Directory.CreateDirectory(Path.GetDirectoryName(fullPath)!);
-        await File.WriteAllTextAsync(fullPath, "preserve");
-        await _db.SaveChangesAsync();
-        _projectDocuments.Setup(staging => staging.StageExistingManagedFileDeleteAsync(
-                _operationalProjectId, ProjectDocumentSourceModule.Design, nameof(ShopDrawing), "file",
-                created.Id, entity.FilePath, _userId, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(false);
-
-        await Assert.ThrowsAsync<ShopDrawingOperationException>(() => _sut.DeleteAsync(created.Id));
-
-        Assert.NotNull(await _db.ShopDrawings.FindAsync(created.Id));
-        Assert.True(File.Exists(fullPath));
-    }
-
-    [Fact]
     public async Task UpdateAndTransition_AfterShopStage_Throw()
     {
         var created = await _sut.CreateAsync(ValidCreate(), _userId);
@@ -346,7 +264,7 @@ public class ShopDrawingServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task UploadFileAsync_ReplacementAndDelete_CleanManagedFiles()
+    public async Task UploadFileAsync_Replacement_CleansTheReplacedFile()
     {
         var created = await _sut.CreateAsync(ValidCreate(), _userId);
         var first = await _sut.UploadFileAsync(created.Id, FormFile("first", "first.pdf"), _userId);
@@ -358,13 +276,6 @@ public class ShopDrawingServiceTests : IDisposable
         Assert.False(File.Exists(firstPath));
         Assert.True(File.Exists(replacementPath));
 
-        await Transition(created.Id, "Rejected");
-        var project = await _db.DesignProjects.FindAsync(_projectId);
-        project!.CurrentStage = DesignProjectStage.Completed;
-        await _db.SaveChangesAsync();
-
-        Assert.True(await _sut.DeleteAsync(created.Id));
-        Assert.False(File.Exists(replacementPath));
         _projectDocuments.Verify(staging => staging.StageExistingManagedFileDeleteAsync(
             _operationalProjectId, ProjectDocumentSourceModule.Design, nameof(ShopDrawing), "file",
             created.Id, first.FilePath!, _userId, It.IsAny<CancellationToken>()), Times.Once);
@@ -372,9 +283,17 @@ public class ShopDrawingServiceTests : IDisposable
             _operationalProjectId, ProjectDocumentCategory.DesignShopDrawing, ProjectDocumentSourceModule.Design,
             nameof(ShopDrawing), "file", created.Id, replacement.FilePath!, "second.pdf",
             It.IsAny<int?>(), It.IsAny<int?>(), _userId, It.IsAny<CancellationToken>()), Times.Once);
-        _projectDocuments.Verify(staging => staging.StageExistingManagedFileDeleteAsync(
-            _operationalProjectId, ProjectDocumentSourceModule.Design, nameof(ShopDrawing), "file",
-            created.Id, replacement.FilePath!, _userId, It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task UploadFileAsync_ACancelledDrawing_IsRefused()
+    {
+        var created = await _sut.CreateAsync(ValidCreate(), _userId);
+        (await _db.ShopDrawings.FindAsync(created.Id))!.Status = ShopDrawingStatus.Cancelled;
+        await _db.SaveChangesAsync();
+
+        await Assert.ThrowsAsync<ShopDrawingOperationException>(() =>
+            _sut.UploadFileAsync(created.Id, FormFile("late", "late.pdf"), _userId));
     }
 
     [Fact]
@@ -448,116 +367,7 @@ public class ShopDrawingServiceTests : IDisposable
         await Assert.ThrowsAsync<DbUpdateConcurrencyException>(() => release.SaveChangesAsync());
     }
 
-    [Fact]
-    public async Task DeleteAsync_Rejected_RemovesRevisionsAndIfcReferences()
-    {
-        var created = await _sut.CreateAsync(ValidCreate(), _userId);
-        await Transition(created.Id, "InReview");
-        await Transition(created.Id, "Rejected");
-        var release = new IfcRelease
-        {
-            DesignProjectId = _projectId,
-            ReleaseNumber = "IFC-DELETE-001",
-            Title = "Preserved release",
-            Status = IfcReleaseStatus.Released,
-        };
-        _db.IfcReleases.Add(release);
-        await _db.SaveChangesAsync();
-        _db.IfcReleaseItems.Add(new IfcReleaseItem
-        {
-            IfcReleaseId = release.Id,
-            ShopDrawingId = created.Id,
-        });
-        _db.DrawingRevisions.Add(new DrawingRevision
-        {
-            TargetType = DrawingRevisionTargetType.ShopDrawing,
-            TargetId = created.Id,
-            RevisionNumber = 1,
-            ReasonCode = "client-change",
-            Note = "Delete cleanup",
-            IsCurrent = true,
-            CreatedByUserId = _userId,
-        });
-        await _db.SaveChangesAsync();
-
-        Assert.True(await _sut.DeleteAsync(created.Id));
-        Assert.Null(await _db.ShopDrawings.FindAsync(created.Id));
-        Assert.Empty(await _db.IfcReleaseItems.ToListAsync());
-        Assert.Empty(await _db.DrawingRevisions.ToListAsync());
-        Assert.NotNull(await _db.IfcReleases.FindAsync(release.Id));
-    }
-
     // ---------------- Bulk delete ----------------
-
-    [Fact]
-    public async Task BulkDelete_RejectedRows_RemovesAggregatesAndReportsMissingRows()
-    {
-        var a = await _sut.CreateAsync(ValidCreate(title: "A"), _userId);
-        var b = await _sut.CreateAsync(ValidCreate(title: "B"), _userId);
-        var c = await _sut.CreateAsync(ValidCreate(title: "C"), _userId);
-
-        var firstRow = await _db.ShopDrawings.FindAsync(a.Id);
-        firstRow!.FilePath = "/files/design/shop/bulk-a.pdf";
-        await _db.SaveChangesAsync();
-
-        await Transition(a.Id, "Rejected");
-        await Transition(b.Id, "Rejected");
-        await Transition(c.Id, "Rejected");
-        var release = new IfcRelease
-        {
-            DesignProjectId = _projectId,
-            ReleaseNumber = "IFC-BULK-DELETE-001",
-            Title = "Preserved release",
-        };
-        _db.IfcReleases.Add(release);
-        await _db.SaveChangesAsync();
-        _db.IfcReleaseItems.Add(new IfcReleaseItem
-        {
-            IfcReleaseId = release.Id,
-            ShopDrawingId = c.Id,
-        });
-        _db.DrawingRevisions.Add(new DrawingRevision
-        {
-            TargetType = DrawingRevisionTargetType.ShopDrawing,
-            TargetId = c.Id,
-            RevisionNumber = 1,
-            ReasonCode = "client-change",
-            Note = "Bulk delete cleanup",
-            IsCurrent = true,
-            CreatedByUserId = _userId,
-        });
-        await _db.SaveChangesAsync();
-
-        var result = await _sut.BulkDeleteAsync(new[] { a.Id, b.Id, c.Id, 999999 });
-
-        Assert.Equal(4, result.Requested);
-        Assert.Equal(3, result.Deleted);
-        Assert.Single(result.Failures);
-        Assert.Contains(result.Failures, f => f.Id == 999999);
-        Assert.Null(await _db.ShopDrawings.FindAsync(a.Id));
-        Assert.Null(await _db.ShopDrawings.FindAsync(c.Id));
-        Assert.Empty(await _db.IfcReleaseItems.ToListAsync());
-        Assert.Empty(await _db.DrawingRevisions.ToListAsync());
-        Assert.NotNull(await _db.IfcReleases.FindAsync(release.Id));
-        _projectDocuments.Verify(staging => staging.StageExistingManagedFileDeleteAsync(
-            _operationalProjectId, ProjectDocumentSourceModule.Design, nameof(ShopDrawing), "file",
-            a.Id, "/files/design/shop/bulk-a.pdf", It.IsAny<int?>(), It.IsAny<CancellationToken>()), Times.Once);
-    }
-
-    [Fact]
-    public async Task BulkDelete_EmptyList_Throws()
-    {
-        await Assert.ThrowsAsync<ShopDrawingOperationException>(() =>
-            _sut.BulkDeleteAsync(Array.Empty<int>()));
-    }
-
-    [Fact]
-    public async Task BulkDelete_ExceedsLimit_Throws()
-    {
-        var ids = Enumerable.Range(1, 101).ToArray();
-        await Assert.ThrowsAsync<ShopDrawingOperationException>(() =>
-            _sut.BulkDeleteAsync(ids));
-    }
 
     // ---------------- Update ----------------
 

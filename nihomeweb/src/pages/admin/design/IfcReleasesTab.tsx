@@ -8,8 +8,8 @@ import { useConfirm } from "@/components/ui/confirmation";
 import { FieldScope } from "@/components/ui/field-scope";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { CheckCircle2, Clock, Loader2, Plus, ShieldCheck, Trash2, XCircle } from "lucide-react";
+import { CancelDesignRecordDialog, CancelReasonNote } from "./CancelDesignRecordDialog";
 import { Badge } from "@/components/ui/badge";
-import { DeletionImpactDialog } from "@/components/admin/DeletionImpactDialog";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
@@ -30,16 +30,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
 import { useI18n } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
@@ -49,7 +39,6 @@ import { extractApiError } from "@/lib/apiError";
 import {
   adminApi,
   type DesignProjectResponse,
-  type DeletionImpactResponse,
   type IfcReleaseResponse,
   type IfcReleaseStatus,
   type MasterDataOption,
@@ -95,7 +84,6 @@ export const IfcReleasesTab = ({ project }: Props) => {
   const effective = project.effectivePermissions;
   const canCreate = effective?.canCreate ?? has(ADMIN_PERMS.designIfcManage);
   const canManage = effective?.canUpdate ?? has(ADMIN_PERMS.designIfcManage);
-  const canHardDelete = (effective?.canDelete ?? true) && has(ADMIN_PERMS.designRecordsHardDelete);
 
   const isShopStage =
     project.currentStage === "ShopDrawing" || project.currentStage === "Completed";
@@ -333,74 +321,23 @@ export const IfcReleasesTab = ({ project }: Props) => {
     }
   };
 
-  // -------- cancel --------
-  const [cancelConfirmOpen, setCancelConfirmOpen] = useState(false);
+  // -------- cancel (N-03: a release is cancelled with a reason, never deleted) --------
+  const [cancelOpen, setCancelOpen] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [cancelError, setCancelError] = useState<string | null>(null);
 
-  const doCancel = async () => {
+  const doCancel = async (reason: string) => {
     if (!selected) return;
     setBusy(true);
+    setCancelError(null);
     try {
-      const { data } = await adminApi.cancelIfcRelease(selected.id);
+      const { data } = await adminApi.cancelIfcRelease(selected.id, reason);
       setSelected(data);
       toast({ title: t("ifcRelease.cancelled") });
-      setCancelConfirmOpen(false);
+      setCancelOpen(false);
       await fetchRows();
     } catch (err) {
-      toast({
-        title: t("common.error"),
-        description: uiError(err),
-        variant: "destructive",
-      });
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const [deleting, setDeleting] = useState<IfcReleaseResponse | null>(null);
-  const [deleteImpact, setDeleteImpact] = useState<DeletionImpactResponse | null>(null);
-  const [loadingDeleteImpact, setLoadingDeleteImpact] = useState(false);
-  const [deleteError, setDeleteError] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (!deleting) {
-      setDeleteImpact(null);
-      setDeleteError(null);
-      return;
-    }
-    let active = true;
-    setLoadingDeleteImpact(true);
-    setDeleteError(null);
-    void adminApi
-      .getIfcReleaseDeletionImpact(deleting.id)
-      .then(({ data }) => {
-        if (active) setDeleteImpact(data);
-      })
-      .catch((err) => {
-        if (active) setDeleteError(uiError(err));
-      })
-      .finally(() => {
-        if (active) setLoadingDeleteImpact(false);
-      });
-    return () => {
-      active = false;
-    };
-  }, [deleting, uiError]);
-
-  const doDelete = async (confirmation: string) => {
-    if (!deleting || !deleteImpact) return null;
-    setBusy(true);
-    setDeleteError(null);
-    try {
-      await adminApi.deleteIfcRelease(deleting.id, {
-        planToken: deleteImpact.planToken,
-        confirmation,
-      });
-      toast({ title: t("ifcRelease.deleted") });
-      return null;
-    } catch (err) {
-      setDeleteError(uiError(err));
-      throw err;
+      setCancelError(uiError(err));
     } finally {
       setBusy(false);
     }
@@ -776,6 +713,8 @@ export const IfcReleasesTab = ({ project }: Props) => {
                   ) : null}
                 </section>
 
+                <CancelReasonNote reason={selected.cancelReason} />
+
                 <IfcApprovalPanel
                   release={selected}
                   canSend={canManage}
@@ -787,22 +726,16 @@ export const IfcReleasesTab = ({ project }: Props) => {
               </div>
 
               <DialogFooter className="flex-wrap gap-2">
-                {canHardDelete && selected.status === "Cancelled" ? (
-                  <Button
-                    variant="ghost"
-                    onClick={() => setDeleting(selected)}
-                    disabled={busy}
-                    className="text-destructive hover:bg-destructive/10"
-                  >
-                    <Trash2 className="mr-1 h-4 w-4" />
-                    {t("ifcRelease.action.deleteRelease")}
-                  </Button>
-                ) : null}
                 {isDraft && canManage ? (
                   <Button
                     variant="outline"
-                    onClick={() => setCancelConfirmOpen(true)}
+                    onClick={() => {
+                      setCancelError(null);
+                      setCancelOpen(true);
+                    }}
                     disabled={busy}
+                    className="text-destructive hover:bg-destructive/10"
+                    data-testid="ifc-cancel"
                   >
                     <XCircle className="mr-1 h-4 w-4" />
                     {t("ifcRelease.action.cancel")}
@@ -855,46 +788,12 @@ export const IfcReleasesTab = ({ project }: Props) => {
         </DialogContent>
       </Dialog>
 
-      {/* release confirmation */}
-      {/* cancel confirmation */}
-      <AlertDialog open={cancelConfirmOpen} onOpenChange={setCancelConfirmOpen}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>{t("ifcRelease.action.cancel")}</AlertDialogTitle>
-            <AlertDialogDescription>
-              {t("ifcRelease.confirmCancel").replace("{code}", selected?.releaseNumber ?? "")}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={busy}>{t("common.close")}</AlertDialogCancel>
-            <AlertDialogAction
-              onClick={(e) => {
-                e.preventDefault();
-                void doCancel();
-              }}
-              disabled={busy}
-            >
-              {t("ifcRelease.action.cancel")}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-
-      <DeletionImpactDialog
-        open={deleting !== null}
-        impact={deleteImpact}
-        loading={loadingDeleteImpact}
-        deleting={busy}
-        error={deleteError}
-        onOpenChange={(open) => {
-          if (!open && !busy) setDeleting(null);
-        }}
-        onConfirm={doDelete}
-        onCompleted={async () => {
-          setDeleting(null);
-          setSelected(null);
-          await fetchRows();
-        }}
+      <CancelDesignRecordDialog
+        subject={cancelOpen && selected ? `${selected.releaseNumber} · ${selected.title}` : null}
+        busy={busy}
+        error={cancelError}
+        onOpenChange={setCancelOpen}
+        onConfirm={(reason) => void doCancel(reason)}
       />
     </div>
   );

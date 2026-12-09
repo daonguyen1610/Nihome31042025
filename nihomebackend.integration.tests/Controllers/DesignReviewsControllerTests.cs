@@ -24,17 +24,6 @@ public sealed class DesignReviewsControllerTests : IntegrationTestBase
     }
 
     [Theory]
-    [InlineData("ADMIN")]
-    [InlineData("DEPT_HEAD:DESIGN")]
-    public async Task OrdinaryDefaultRole_CannotPreviewPermanentDesignDeletion(string role)
-    {
-        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, role));
-        using var response = await Client.GetAsync("/api/concept-options/2147483647/deletion-impact");
-        // The permanent-delete capability is checked before loading project data.
-        response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
-    }
-
-    [Theory]
     [InlineData(true)]
     [InlineData(false)]
     public async Task CustomRole_ReceivesReviewOnlyWithExplicitCapability(bool granted)

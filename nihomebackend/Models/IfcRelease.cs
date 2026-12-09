@@ -43,6 +43,9 @@ public class IfcRelease : IConcurrencyTracked
 
     public IfcReleaseStatus Status { get; set; } = IfcReleaseStatus.Draft;
 
+    /// <summary>Why the record was cancelled before it reached the customer (N-03); set once with the Cancelled status.</summary>
+    public string? CancelReason { get; set; }
+
     /// <summary>Approval chain fixed at submit (<c>QuoteApprovalStep</c> JSON); kept after release as evidence.</summary>
     public string? ApprovalStepsJson { get; set; }
 

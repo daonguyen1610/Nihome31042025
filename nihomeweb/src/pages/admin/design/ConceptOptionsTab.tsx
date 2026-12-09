@@ -5,17 +5,9 @@ import { useListPage } from "@/hooks/useListPage";
 import { ListPagination } from "@/components/admin/ListPagination";
 import { FieldScope } from "@/components/ui/field-scope";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import {
-  Check,
-  ChevronDown,
-  ChevronUp,
-  Loader2,
-  Pencil,
-  Plus,
-  Sparkles,
-  Trash2,
-} from "lucide-react";
+import { Check, Ban, ChevronDown, ChevronUp, Loader2, Pencil, Plus, Sparkles } from "lucide-react";
 import { ConceptDossierPanel } from "./ConceptDossierPanel";
+import { CancelDesignRecordDialog, CancelReasonNote } from "./CancelDesignRecordDialog";
 import { useDesignTeamOwners } from "./useDesignTeamOwners";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -23,7 +15,6 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { SearchableSelect } from "@/components/ui/searchable-select";
-import { DeletionImpactDialog } from "@/components/admin/DeletionImpactDialog";
 import {
   Dialog,
   DialogContent,
@@ -54,7 +45,6 @@ import {
   type ConceptOptionStatus,
   type CreateConceptOptionRequest,
   type DesignProjectResponse,
-  type DeletionImpactResponse,
   type DesignReviewResponse,
 } from "@/services/adminApi";
 import { formatDate as formatDateInZone } from "@/lib/displaySettings";
@@ -115,7 +105,6 @@ export const ConceptOptionsTab = ({ project, onProjectMayHaveChanged, onOpenRevi
   const canUpdate = effective?.canUpdate ?? has(ADMIN_PERMS.designConceptsManage);
   const canManage = canUpdate;
   const canFinalize = canUpdate && has(ADMIN_PERMS.designConceptsFinalize);
-  const canHardDelete = (effective?.canDelete ?? true) && has(ADMIN_PERMS.designRecordsHardDelete);
   const canPickOwner = canCreate || canManage;
   const {
     options: userOptions,
@@ -272,54 +261,24 @@ export const ConceptOptionsTab = ({ project, onProjectMayHaveChanged, onOpenRevi
     }
   };
 
-  // -------- delete confirmation --------
-  const [deleting, setDeleting] = useState<ConceptOptionResponse | null>(null);
-  const [busyDelete, setBusyDelete] = useState(false);
-  const [deleteImpact, setDeleteImpact] = useState<DeletionImpactResponse | null>(null);
-  const [loadingDeleteImpact, setLoadingDeleteImpact] = useState(false);
-  const [deleteError, setDeleteError] = useState<string | null>(null);
+  // -------- cancel (N-03: a record is cancelled with a reason, never deleted) --------
+  const [cancelling, setCancelling] = useState<ConceptOptionResponse | null>(null);
+  const [busyCancel, setBusyCancel] = useState(false);
+  const [cancelError, setCancelError] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (!deleting) {
-      setDeleteImpact(null);
-      setDeleteError(null);
-      return;
-    }
-    let active = true;
-    setLoadingDeleteImpact(true);
-    setDeleteError(null);
-    void adminApi
-      .getConceptOptionDeletionImpact(deleting.id)
-      .then(({ data }) => {
-        if (active) setDeleteImpact(data);
-      })
-      .catch((err) => {
-        if (active) setDeleteError(uiError(err));
-      })
-      .finally(() => {
-        if (active) setLoadingDeleteImpact(false);
-      });
-    return () => {
-      active = false;
-    };
-  }, [deleting, uiError]);
-
-  const confirmDelete = async (confirmation: string) => {
-    if (!deleting || !deleteImpact) return null;
-    setBusyDelete(true);
-    setDeleteError(null);
+  const confirmCancel = async (reason: string) => {
+    if (!cancelling) return;
+    setBusyCancel(true);
+    setCancelError(null);
     try {
-      await adminApi.deleteConceptOption(deleting.id, {
-        planToken: deleteImpact.planToken,
-        confirmation,
-      });
-      toast({ title: t("concepts.deleted") });
-      return null;
+      await adminApi.cancelConceptOption(cancelling.id, reason);
+      toast({ title: t("concepts.cancelled") });
+      setCancelling(null);
+      await fetchRows();
     } catch (err) {
-      setDeleteError(uiError(err));
-      throw err;
+      setCancelError(uiError(err));
     } finally {
-      setBusyDelete(false);
+      setBusyCancel(false);
     }
   };
 
@@ -477,10 +436,12 @@ export const ConceptOptionsTab = ({ project, onProjectMayHaveChanged, onOpenRevi
                       !!latestReviews.get(row.id)?.clientAcceptanceSignedBy &&
                       !!latestReviews.get(row.id)?.clientAcceptanceSignedAt
                     }
-                    canHardDelete={canHardDelete}
                     busy={transitioning === row.id}
                     onEdit={() => openEdit(row)}
-                    onDelete={() => setDeleting(row)}
+                    onCancel={() => {
+                      setCancelError(null);
+                      setCancelling(row);
+                    }}
                     onFinalize={(trigger) => {
                       confirmationTrigger.current = trigger;
                       setFinalizing(row);
@@ -492,17 +453,7 @@ export const ConceptOptionsTab = ({ project, onProjectMayHaveChanged, onOpenRevi
                   />
                 </div>
               ) : null}
-              {canHardDelete && row.status === "Discarded" && (!canManage || isLocked) ? (
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  className="mt-3 h-8 text-xs text-destructive"
-                  onClick={() => setDeleting(row)}
-                >
-                  <Trash2 className="mr-1 h-3.5 w-3.5" />
-                  {t("concepts.action.delete")}
-                </Button>
-              ) : null}
+              <CancelReasonNote reason={row.cancelReason} />
               {project.operationalProjectId ? (
                 <Button
                   size="sm"
@@ -638,20 +589,14 @@ export const ConceptOptionsTab = ({ project, onProjectMayHaveChanged, onOpenRevi
         </DialogContent>
       </Dialog>
 
-      <DeletionImpactDialog
-        open={deleting !== null}
-        impact={deleteImpact}
-        loading={loadingDeleteImpact}
-        deleting={busyDelete}
-        error={deleteError}
+      <CancelDesignRecordDialog
+        subject={cancelling?.name ?? null}
+        busy={busyCancel}
+        error={cancelError}
         onOpenChange={(open) => {
-          if (!open && !busyDelete) setDeleting(null);
+          if (!open) setCancelling(null);
         }}
-        onConfirm={confirmDelete}
-        onCompleted={async () => {
-          setDeleting(null);
-          await fetchRows();
-        }}
+        onConfirm={(reason) => void confirmCancel(reason)}
       />
 
       {/* finalize confirmation */}
@@ -721,10 +666,9 @@ const RowActions = ({
   t,
   canFinalize,
   finalizeReady,
-  canHardDelete,
   busy,
   onEdit,
-  onDelete,
+  onCancel,
   onFinalize,
   onDiscard,
 }: {
@@ -732,10 +676,9 @@ const RowActions = ({
   t: (key: string) => string;
   canFinalize: boolean;
   finalizeReady: boolean;
-  canHardDelete: boolean;
   busy: boolean;
   onEdit: () => void;
-  onDelete: () => void;
+  onCancel: () => void;
   onFinalize: (trigger: HTMLButtonElement) => void;
   onDiscard: (trigger: HTMLButtonElement) => void;
 }) => {
@@ -749,11 +692,13 @@ const RowActions = ({
             <Pencil className="mr-1 h-3.5 w-3.5" />
             {t("common.edit")}
           </Button>
+          <CancelButton busy={busy} onCancel={onCancel} row={row} t={t} />
         </>
       )}
       {s === "PendingInternalReview" && (
         <>
           <span className="text-xs text-muted-foreground">{t("concepts.dossier.frozen")}</span>
+          <CancelButton busy={busy} onCancel={onCancel} row={row} t={t} />
         </>
       )}
       {s === "PresentedToClient" && (
@@ -798,17 +743,31 @@ const RowActions = ({
           {t("concepts.status.Finalized")}
         </Badge>
       )}
-      {canHardDelete && s === "Discarded" ? (
-        <Button
-          size="sm"
-          variant="ghost"
-          className={cn(btn, "text-destructive hover:bg-destructive/10 hover:text-danger-strong")}
-          onClick={onDelete}
-        >
-          <Trash2 className="mr-1 h-3.5 w-3.5" />
-          {t("concepts.action.delete")}
-        </Button>
-      ) : null}
     </>
   );
 };
+
+/** Before the customer sees the option (N-03); the server applies the same rule. */
+const CancelButton = ({
+  row,
+  t,
+  busy,
+  onCancel,
+}: {
+  row: ConceptOptionResponse;
+  t: (key: string) => string;
+  busy: boolean;
+  onCancel: () => void;
+}) => (
+  <Button
+    size="sm"
+    variant="ghost"
+    className="min-h-11 text-sm text-destructive hover:bg-destructive/10 hover:text-danger-strong"
+    disabled={busy}
+    onClick={onCancel}
+    data-testid={`concept-cancel-${row.id}`}
+  >
+    <Ban className="mr-1 h-3.5 w-3.5" />
+    {t("designCancel.action")}
+  </Button>
+);

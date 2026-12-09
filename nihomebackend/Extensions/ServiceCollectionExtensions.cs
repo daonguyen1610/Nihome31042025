@@ -231,7 +231,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IProjectScheduleService, ProjectScheduleService>();
         services.AddScoped<IDesignAcceptanceMilestoneService, DesignAcceptanceMilestoneService>();
         services.AddScoped<IDesignReviewService, DesignReviewService>();
-        services.AddScoped<IDesignRecordDeletionService, DesignRecordDeletionService>();
+        services.AddScoped<IDesignRecordCancellationService, DesignRecordCancellationService>();
         services.AddScoped<IProjectReportService, ProjectReportService>();
         services.AddScoped<CmPortfolioService>();
         services.AddScoped<ProjectDocumentService>();

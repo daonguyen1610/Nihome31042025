@@ -194,6 +194,33 @@ public class BasicDesignDocsControllerTests : IntegrationTestBase
     }
 
     [Fact]
+    public async Task Cancel_BeforeItGoesToThePermitAuthority_KeepsTheDocumentAsCancelled()
+    {
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SUPER_ADMIN"));
+        var documentId = await CreateDocAsync(await CreateBasicStageProjectAsync(), "architecture");
+
+        (await Client.PostAsJsonAsync($"/api/basic-design-docs/{documentId}/cancel", new { reason = "" }))
+            .StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        var res = await Client.PostAsJsonAsync($"/api/basic-design-docs/{documentId}/cancel", new { reason = "Lập nhầm bộ môn" });
+
+        res.StatusCode.Should().Be(HttpStatusCode.OK, await res.Content.ReadAsStringAsync());
+        var body = await ReadJsonAsync(res);
+        body.GetProperty("status").GetString().Should().Be("Cancelled");
+        body.GetProperty("cancelReason").GetString().Should().Be("Lập nhầm bộ môn");
+        (await Client.DeleteAsync($"/api/basic-design-docs/{documentId}"))
+            .StatusCode.Should().BeOneOf(HttpStatusCode.NotFound, HttpStatusCode.MethodNotAllowed);
+
+        await WithDbAsync(async db =>
+        {
+            var document = await db.BasicDesignDocs.FindAsync(documentId);
+            document!.Status = BasicDesignDocStatus.SubmittedForPermit;
+            await db.SaveChangesAsync();
+        });
+        (await Client.PostAsJsonAsync($"/api/basic-design-docs/{documentId}/cancel", new { reason = "Muộn" }))
+            .StatusCode.Should().Be(HttpStatusCode.BadRequest);
+    }
+
+    [Fact]
     public async Task Create_RejectsOwnerOutsideDesignTeam()
     {
         await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SUPER_ADMIN"));
@@ -249,7 +276,7 @@ public class BasicDesignDocsControllerTests : IntegrationTestBase
     }
 
     [Fact]
-    public async Task Mutations_EnforceProjectStageWhileCleanupDeleteRemainsAvailableLater()
+    public async Task Mutations_EnforceProjectStage()
     {
         await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SUPER_ADMIN"));
         var projectId = await CreateBasicStageProjectAsync();
@@ -261,9 +288,6 @@ public class BasicDesignDocsControllerTests : IntegrationTestBase
             project!.CurrentStage = DesignProjectStage.Concept;
             await db.SaveChangesAsync();
         });
-        (await DeleteWithImpactAsync($"/api/basic-design-docs/{documentId}"))
-            .StatusCode.Should().Be(HttpStatusCode.BadRequest);
-
         await WithDbAsync(async db =>
         {
             var project = await db.DesignProjects.FindAsync(projectId);
@@ -279,56 +303,6 @@ public class BasicDesignDocsControllerTests : IntegrationTestBase
         {
             status = "SubmittedForReview",
         })).StatusCode.Should().Be(HttpStatusCode.BadRequest);
-        await WithDbAsync(async db =>
-        {
-            var document = await db.BasicDesignDocs.FindAsync(documentId);
-            document!.Status = BasicDesignDocStatus.Rejected;
-            await db.SaveChangesAsync();
-        });
-        (await DeleteWithImpactAsync($"/api/basic-design-docs/{documentId}"))
-            .StatusCode.Should().Be(HttpStatusCode.NoContent);
-    }
-
-    [Fact]
-    public async Task Delete_AfterStageWithMissingSidecar_RecreatesDeleteLedgerAndRemovesLocalFile()
-    {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SUPER_ADMIN"));
-        var projectId = await CreateBasicStageProjectAsync();
-        var documentId = await CreateDocAsync(projectId, "architecture");
-        using var file = CreateFileForm("legacy basic", "legacy-basic.pdf", "application/pdf");
-        var upload = await Client.PostAsync($"/api/basic-design-docs/{documentId}/upload", file);
-        upload.EnsureSuccessStatusCode();
-        var localPath = (await ReadJsonAsync(upload)).GetProperty("filePath").GetString()!;
-        string fullPath;
-        using (var scope = Factory.Services.CreateScope())
-        {
-            var environment = scope.ServiceProvider.GetRequiredService<IWebHostEnvironment>();
-            fullPath = Path.Combine(environment.ContentRootPath, "wwwroot",
-                localPath.TrimStart('/').Replace('/', Path.DirectorySeparatorChar));
-        }
-        File.Exists(fullPath).Should().BeTrue();
-
-        await WithDbAsync(async db =>
-        {
-            var sidecars = await db.ProjectDocuments
-                .Where(item => item.SourceEntityType == nameof(BasicDesignDoc) &&
-                    item.SourceRecordId == documentId)
-                .ToListAsync();
-            db.ProjectDocuments.RemoveRange(sidecars);
-            var project = await db.DesignProjects.FindAsync(projectId);
-            project!.CurrentStage = DesignProjectStage.ShopDrawing;
-            var document = await db.BasicDesignDocs.FindAsync(documentId);
-            document!.Status = BasicDesignDocStatus.Rejected;
-            await db.SaveChangesAsync();
-        });
-
-        (await DeleteWithImpactAsync($"/api/basic-design-docs/{documentId}"))
-            .StatusCode.Should().Be(HttpStatusCode.NoContent);
-
-        File.Exists(fullPath).Should().BeFalse();
-        (await WithDbAsync(db => db.ProjectDocuments.SingleAsync(item =>
-            item.SourceEntityType == nameof(BasicDesignDoc) && item.SourceRecordId == documentId)))
-            .DesiredOperation.Should().Be(ProjectDocumentDesiredOperation.Delete);
     }
 
     [Fact]
@@ -460,42 +434,6 @@ public class BasicDesignDocsControllerTests : IntegrationTestBase
             title = "blocked",
         });
         res.StatusCode.Should().Be(HttpStatusCode.Forbidden);
-    }
-
-    [Fact]
-    public async Task Delete_RejectedDocument_RemovesRevision()
-    {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SUPER_ADMIN"));
-        var projectId = await CreateBasicStageProjectAsync();
-        var id = await CreateDocAsync(projectId, "architecture");
-        (await Client.PostAsJsonAsync($"/api/basic-design-docs/{id}/status", new { status = "SubmittedForReview" }))
-            .EnsureSuccessStatusCode();
-        (await Client.PostAsJsonAsync($"/api/basic-design-docs/{id}/status", new { status = "Rejected" }))
-            .EnsureSuccessStatusCode();
-        await WithDbAsync(async db =>
-        {
-            var userId = await db.Users.Select(user => user.Id).FirstAsync();
-            db.DrawingRevisions.Add(new DrawingRevision
-            {
-                TargetType = DrawingRevisionTargetType.BasicDesignDoc,
-                TargetId = id,
-                RevisionNumber = 1,
-                ReasonCode = "client-change",
-                Note = "Delete cleanup",
-                IsCurrent = true,
-                CreatedByUserId = userId,
-            });
-            await db.SaveChangesAsync();
-        });
-
-        (await DeleteWithImpactAsync($"/api/basic-design-docs/{id}"))
-            .StatusCode.Should().Be(HttpStatusCode.NoContent);
-        await WithDbAsync(async db =>
-        {
-            (await db.BasicDesignDocs.AnyAsync(doc => doc.Id == id)).Should().BeFalse();
-            (await db.DrawingRevisions.AnyAsync(revision => revision.TargetId == id
-                && revision.TargetType == DrawingRevisionTargetType.BasicDesignDoc)).Should().BeFalse();
-        });
     }
 
     // -------- helpers --------

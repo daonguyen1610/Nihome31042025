@@ -271,21 +271,6 @@ public class ConceptOptionServiceTests : IDisposable
             _sut.UpdateAsync(created.Id, new UpdateConceptOptionRequest { Name = "renamed" }, _userId));
     }
 
-    [Fact]
-    public async Task DeleteAsync_DraftingRow_Throws()
-    {
-        var created = await _sut.CreateAsync(ValidCreate(), _userId);
-        await Assert.ThrowsAsync<ConceptOptionOperationException>(() => _sut.DeleteAsync(created.Id));
-    }
-
-    [Fact]
-    public async Task DeleteAsync_PresentedRow_Throws()
-    {
-        var created = await _sut.CreateAsync(ValidCreate(), _userId);
-        await MoveToPresentedAsync(created.Id);
-        await Assert.ThrowsAsync<ConceptOptionOperationException>(() => _sut.DeleteAsync(created.Id));
-    }
-
     // ---------------- helpers ----------------
 
     private async Task MoveToPresentedAsync(int id)

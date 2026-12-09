@@ -20,6 +20,9 @@ public class BasicDesignDocResponse
     /// <summary>Enum name — InProgress / SubmittedForReview / InternallyApproved / SubmittedForPermit / PermitApproved / Rejected.</summary>
     public string Status { get; set; } = string.Empty;
 
+    /// <summary>The reason given when the record was cancelled; null otherwise.</summary>
+    public string? CancelReason { get; set; }
+
     public string? Note { get; set; }
     public string? FilePath { get; set; }
     public string? OriginalFileName { get; set; }

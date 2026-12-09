@@ -19,7 +19,7 @@ namespace NihomeBackend.Controllers;
 public class ConceptOptionsController(
     IConceptOptionService svc,
     IConceptDossierService dossier,
-    IDesignRecordDeletionService deletion,
+    IDesignRecordCancellationService cancellation,
     IPermissionService permissions,
     IProjectAccessService projectAccess,
     IAuditLogger audit) : ControllerBase
@@ -194,52 +194,36 @@ public class ConceptOptionsController(
         }
     }
 
-    [HttpGet("{id:int}/deletion-impact")]
-    [RequirePermission("design.records", "hard-delete")]
-    public async Task<ActionResult<DeletionImpactResponse>> GetDeletionImpact(int id, CancellationToken ct)
+    /// <summary>
+    /// N-03: a record is cancelled with a reason, never deleted. Only the author or the design manager,
+    /// and only before it reaches the customer.
+    /// </summary>
+    [HttpPost("{id:int}/cancel")]
+    [RequirePermission("design.concepts", "view")]
+    public async Task<ActionResult<ConceptOptionResponse>> Cancel(
+        int id, [FromBody] CancelDesignRecordRequest request, CancellationToken ct)
     {
         var userId = GetUserId();
         if (userId is null) return Unauthorized();
-        if (!await CanAccessAsync(userId.Value, id, DesignProjectAction.Delete, ct)) return NotFound();
-        var impact = await deletion.GetImpactAsync(DesignProjectResourceType.ConceptOption, id, ct);
-        return impact is null ? NotFound() : Ok(impact);
-    }
-
-    [HttpDelete("{id:int}")]
-    [RequirePermission("design.records", "hard-delete")]
-    public async Task<IActionResult> Delete(
-        int id, [FromBody] ConfirmDeletionRequest request, CancellationToken ct)
-    {
-        var userId = GetUserId();
-        if (userId is null) return Unauthorized();
-        if (!await CanAccessAsync(userId.Value, id, DesignProjectAction.Delete, ct)) return NotFound();
+        if (!await CanAccessAsync(userId.Value, id, DesignProjectAction.Update, ct)) return NotFound();
 
         try
         {
-            var removed = await deletion.DeleteAsync(
-                DesignProjectResourceType.ConceptOption, id, request, ct);
-            if (!removed) return NotFound();
-            audit.Log(new AuditEvent
-            {
-                Action = "concept.delete",
-                ResourceType = EntityTypes.ConceptOption,
-                ResourceId = id.ToString(),
-                Message = $"Concept option #{id} deleted.",
-            });
-            return NoContent();
+            if (!await cancellation.CancelAsync(DesignProjectResourceType.ConceptOption, id, request.Reason, userId.Value, ct))
+                return NotFound();
         }
-        catch (ConceptOptionOperationException ex)
+        catch (DesignRecordCancellationException ex)
         {
-            return BadRequest(new { message = ex.Message });
+            return this.Refused(ex);
         }
-        catch (DesignRecordDeletionException ex)
+        audit.Log(new AuditEvent
         {
-            return BadRequest(new { message = ex.Message });
-        }
-        catch (DeletionPlanChangedException ex)
-        {
-            return Conflict(new { message = ex.Message });
-        }
+            Action = "concept.cancel",
+            ResourceType = EntityTypes.ConceptOption,
+            ResourceId = id.ToString(),
+            Message = $"Concept option #{id} cancelled.",
+        });
+        return Ok(await svc.GetAsync(id, ct));
     }
 
     /// <summary>

@@ -11,6 +11,7 @@ import { useDesignTeamOwners } from "./useDesignTeamOwners";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import {
+  Ban,
   CheckCircle2,
   ChevronDown,
   ChevronUp,
@@ -20,12 +21,10 @@ import {
   Plus,
   Send,
   ShieldCheck,
-  Trash2,
   Undo2,
   XCircle,
 } from "lucide-react";
 import AdminFilePreview from "@/components/admin/AdminFilePreview";
-import { DeletionImpactDialog } from "@/components/admin/DeletionImpactDialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -62,13 +61,16 @@ import {
   adminApi,
   type CreateShopDrawingRequest,
   type DesignProjectResponse,
-  type DeletionImpactResponse,
   type ShopDrawingResponse,
   type ShopDrawingStatus,
 } from "@/services/adminApi";
 import { RevisionsPanel } from "./RevisionsPanel";
 import { StartRevisionDialog } from "./StartRevisionDialog";
+import { CancelDesignRecordDialog, CancelReasonNote } from "./CancelDesignRecordDialog";
 import { formatDate as formatDateInZone } from "@/lib/displaySettings";
+
+/** Before the drawing is released to the site; the server applies the same rule (N-03). */
+const CANCELLABLE_STATUSES: ShopDrawingStatus[] = ["Drafting", "InReview", "Approved"];
 
 const STATUS_BADGE: Record<ShopDrawingStatus, string> = {
   Drafting: "border-info/30 bg-info-soft text-info-strong",
@@ -77,6 +79,7 @@ const STATUS_BADGE: Record<ShopDrawingStatus, string> = {
   PendingIfc: "border-warning/40 bg-warning-soft text-warning-strong",
   Released: "border-success/40 bg-success-soft text-success-strong",
   Rejected: "border-destructive/20 bg-destructive/10 text-destructive",
+  Cancelled: "border-border bg-muted text-muted-foreground",
 };
 
 const STATUS_STAT_KEY: Record<ShopDrawingStatus, string> = {
@@ -86,6 +89,7 @@ const STATUS_STAT_KEY: Record<ShopDrawingStatus, string> = {
   PendingIfc: "shopDrawing.stats.pendingIfc",
   Released: "shopDrawing.stats.released",
   Rejected: "shopDrawing.status.Rejected",
+  Cancelled: "shopDrawing.status.Cancelled",
 };
 
 const formatDate = (iso?: string | null, lang: string = "vi"): string => {
@@ -122,8 +126,8 @@ interface Props {
 
 /**
  * NIH-116 Shop Drawing tab. Renders drawings grouped by discipline then
- * construction item, exposes the state-machine actions, and provides
- * bulk-delete for drafts. Locked when the parent project is not at the
+ * construction item and exposes the state-machine actions, including
+ * cancel with a reason (N-03). Locked when the parent project is not at the
  * ShopDrawing stage — the Basic Design tab handles unlocking.
  */
 export const ShopDrawingTab = ({ project }: Props) => {
@@ -143,15 +147,11 @@ export const ShopDrawingTab = ({ project }: Props) => {
     error: ownersError,
     loading: ownersLoading,
   } = useDesignTeamOwners(project, canPickOwner);
-  const canDeleteAction =
-    (effective?.canDelete ?? true) && has(ADMIN_PERMS.designRecordsHardDelete);
-  const canHardDelete = canDeleteAction;
   const [searchParams] = useSearchParams();
   const focusedDocumentId = Number(searchParams.get("documentId"));
 
   const isShopStage = project.currentStage === "ShopDrawing";
   const isBeforeShop = project.currentStage === "Concept" || project.currentStage === "BasicDesign";
-  const canDelete = canDeleteAction && !isBeforeShop;
 
   const [rows, setRows] = useState<ShopDrawingResponse[]>([]);
   const [statusCounts, setStatusCounts] = useState<Partial<Record<ShopDrawingStatus, number>>>({});
@@ -370,54 +370,24 @@ export const ShopDrawingTab = ({ project }: Props) => {
     }
   };
 
-  // -------- delete (single) confirmation --------
-  const [deleting, setDeleting] = useState<ShopDrawingResponse | null>(null);
-  const [busyDelete, setBusyDelete] = useState(false);
-  const [deleteImpact, setDeleteImpact] = useState<DeletionImpactResponse | null>(null);
-  const [loadingDeleteImpact, setLoadingDeleteImpact] = useState(false);
-  const [deleteError, setDeleteError] = useState<string | null>(null);
+  // -------- cancel (N-03: a drawing is cancelled with a reason, never deleted) --------
+  const [cancelling, setCancelling] = useState<ShopDrawingResponse | null>(null);
+  const [busyCancel, setBusyCancel] = useState(false);
+  const [cancelError, setCancelError] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (!deleting) {
-      setDeleteImpact(null);
-      setDeleteError(null);
-      return;
-    }
-    let active = true;
-    setLoadingDeleteImpact(true);
-    setDeleteError(null);
-    void adminApi
-      .getShopDrawingDeletionImpact(deleting.id)
-      .then(({ data }) => {
-        if (active) setDeleteImpact(data);
-      })
-      .catch((err) => {
-        if (active) setDeleteError(uiError(err));
-      })
-      .finally(() => {
-        if (active) setLoadingDeleteImpact(false);
-      });
-    return () => {
-      active = false;
-    };
-  }, [deleting, uiError]);
-
-  const confirmDelete = async (confirmation: string) => {
-    if (!deleting || !deleteImpact) return null;
-    setBusyDelete(true);
-    setDeleteError(null);
+  const confirmCancel = async (reason: string) => {
+    if (!cancelling) return;
+    setBusyCancel(true);
+    setCancelError(null);
     try {
-      await adminApi.deleteShopDrawing(deleting.id, {
-        planToken: deleteImpact.planToken,
-        confirmation,
-      });
-      toast({ title: t("shopDrawing.deleted") });
-      return null;
+      await adminApi.cancelShopDrawing(cancelling.id, reason);
+      toast({ title: t("shopDrawing.cancelled") });
+      setCancelling(null);
+      await fetchRows();
     } catch (err) {
-      setDeleteError(uiError(err));
-      throw err;
+      setCancelError(uiError(err));
     } finally {
-      setBusyDelete(false);
+      setBusyCancel(false);
     }
   };
 
@@ -598,13 +568,14 @@ export const ShopDrawingTab = ({ project }: Props) => {
               canManage={canManage}
               canApprove={canApprove}
               isShopStage={isShopStage}
-              canDelete={canDelete}
-              canHardDelete={canHardDelete}
               focusedDocumentId={focusedDocumentId}
               transitioningId={transitioning}
               uploadingId={uploadingId}
               onEdit={openEdit}
-              onDelete={setDeleting}
+              onCancel={(row) => {
+                setCancelError(null);
+                setCancelling(row);
+              }}
               onTransition={(row, next) => void transition(row, next)}
               canViewRevisions={canViewRevisions}
               onOpenRevisions={setRevisionsFor}
@@ -755,20 +726,14 @@ export const ShopDrawingTab = ({ project }: Props) => {
         </DialogContent>
       </Dialog>
 
-      <DeletionImpactDialog
-        open={deleting !== null}
-        impact={deleteImpact}
-        loading={loadingDeleteImpact}
-        deleting={busyDelete}
-        error={deleteError}
+      <CancelDesignRecordDialog
+        subject={cancelling ? `${cancelling.drawingCode} · ${cancelling.title}` : null}
+        busy={busyCancel}
+        error={cancelError}
         onOpenChange={(open) => {
-          if (!open && !busyDelete) setDeleting(null);
+          if (!open) setCancelling(null);
         }}
-        onConfirm={confirmDelete}
-        onCompleted={async () => {
-          setDeleting(null);
-          await fetchRows();
-        }}
+        onConfirm={(reason) => void confirmCancel(reason)}
       />
     </div>
   );
@@ -816,13 +781,11 @@ const DisciplineSection = ({
   canApprove,
   canViewRevisions,
   isShopStage,
-  canDelete,
-  canHardDelete,
   focusedDocumentId,
   transitioningId,
   uploadingId,
   onEdit,
-  onDelete,
+  onCancel,
   onTransition,
   onOpenRevisions,
   onStartRevision,
@@ -837,13 +800,11 @@ const DisciplineSection = ({
   canApprove: boolean;
   canViewRevisions: boolean;
   isShopStage: boolean;
-  canDelete: boolean;
-  canHardDelete: boolean;
   focusedDocumentId: number;
   transitioningId: number | null;
   uploadingId: number | null;
   onEdit: (row: ShopDrawingResponse) => void;
-  onDelete: (row: ShopDrawingResponse) => void;
+  onCancel: (row: ShopDrawingResponse) => void;
   onTransition: (row: ShopDrawingResponse, next: ShopDrawingStatus) => void;
   onOpenRevisions: (row: ShopDrawingResponse) => void;
   onStartRevision: (row: ShopDrawingResponse) => void;
@@ -991,44 +952,20 @@ const DisciplineSection = ({
                         {t("shopDrawing.rev.start")}
                       </Button>
                     ) : null}
-                    {canDelete ? (
+                    {canManage && isShopStage ? (
                       <div className="mt-2 flex flex-wrap gap-1.5">
-                        {isShopStage ? (
-                          <RowActions
-                            row={row}
-                            t={t}
-                            canApprove={canApprove}
-                            canHardDelete={canHardDelete}
-                            busy={transitioningId === row.id}
-                            onEdit={() => onEdit(row)}
-                            onDelete={() => onDelete(row)}
-                            onTransition={(next) => onTransition(row, next)}
-                          />
-                        ) : (
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            className="h-8 text-xs text-destructive hover:bg-destructive/10 hover:text-danger-strong"
-                            onClick={() => onDelete(row)}
-                            data-testid={`shop-drawing-delete-${row.id}`}
-                          >
-                            <Trash2 className="mr-1 h-3.5 w-3.5" />
-                            {t("shopDrawing.action.delete")}
-                          </Button>
-                        )}
+                        <RowActions
+                          row={row}
+                          t={t}
+                          canApprove={canApprove}
+                          busy={transitioningId === row.id}
+                          onEdit={() => onEdit(row)}
+                          onCancel={() => onCancel(row)}
+                          onTransition={(next) => onTransition(row, next)}
+                        />
                       </div>
                     ) : null}
-                    {!canDelete && canHardDelete && row.status === "Rejected" ? (
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        className="mt-2 h-8 text-xs text-destructive"
-                        onClick={() => onDelete(row)}
-                      >
-                        <Trash2 className="mr-1 h-3.5 w-3.5" />
-                        {t("shopDrawing.action.delete")}
-                      </Button>
-                    ) : null}
+                    <CancelReasonNote reason={row.cancelReason} />
                   </li>
                 ))}
               </ul>
@@ -1046,19 +983,17 @@ const RowActions = ({
   row,
   t,
   canApprove,
-  canHardDelete,
   busy,
   onEdit,
-  onDelete,
+  onCancel,
   onTransition,
 }: {
   row: ShopDrawingResponse;
   t: (key: string) => string;
   canApprove: boolean;
-  canHardDelete: boolean;
   busy: boolean;
   onEdit: () => void;
-  onDelete: () => void;
+  onCancel: () => void;
   onTransition: (next: ShopDrawingStatus) => void;
 }) => {
   const s = row.status;
@@ -1187,16 +1122,23 @@ const RowActions = ({
           {t("shopDrawing.status.Rejected")}
         </Badge>
       )}
-      {canHardDelete && s === "Rejected" ? (
+      {s === "Cancelled" && (
+        <Badge variant="outline" className="border-border bg-muted text-muted-foreground">
+          <Ban className="mr-1 h-3.5 w-3.5" />
+          {t("shopDrawing.status.Cancelled")}
+        </Badge>
+      )}
+      {CANCELLABLE_STATUSES.includes(s) ? (
         <Button
           size="sm"
           variant="ghost"
           className={cn(btn, "text-destructive hover:bg-destructive/10 hover:text-danger-strong")}
-          onClick={onDelete}
-          data-testid={`shop-drawing-delete-${row.id}`}
+          disabled={busy}
+          onClick={onCancel}
+          data-testid={`shop-drawing-cancel-${row.id}`}
         >
-          <Trash2 className="mr-1 h-3.5 w-3.5" />
-          {t("shopDrawing.action.delete")}
+          <Ban className="mr-1 h-3.5 w-3.5" />
+          {t("designCancel.action")}
         </Button>
       ) : null}
     </>

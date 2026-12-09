@@ -10,6 +10,7 @@ import { useDesignTeamOwners } from "./useDesignTeamOwners";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import {
+  Ban,
   CheckCircle2,
   ChevronsRight,
   Circle,
@@ -20,12 +21,10 @@ import {
   Send,
   ShieldCheck,
   Sparkles,
-  Trash2,
   Undo2,
   XCircle,
 } from "lucide-react";
 import AdminFilePreview from "@/components/admin/AdminFilePreview";
-import { DeletionImpactDialog } from "@/components/admin/DeletionImpactDialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -63,10 +62,17 @@ import {
   type BasicDesignReadiness,
   type CreateBasicDesignDocRequest,
   type DesignProjectResponse,
-  type DeletionImpactResponse,
 } from "@/services/adminApi";
 import { RevisionsPanel } from "./RevisionsPanel";
+import { CancelDesignRecordDialog, CancelReasonNote } from "./CancelDesignRecordDialog";
 import { formatDate as formatDateInZone } from "@/lib/displaySettings";
+
+/** Before the permit authority sees it; the server applies the same rule (N-03). */
+const CANCELLABLE_STATUSES: BasicDesignDocStatus[] = [
+  "InProgress",
+  "SubmittedForReview",
+  "InternallyApproved",
+];
 
 const STATUS_BADGE: Record<BasicDesignDocStatus, string> = {
   InProgress: "border-info/30 bg-info-soft text-info-strong",
@@ -75,6 +81,7 @@ const STATUS_BADGE: Record<BasicDesignDocStatus, string> = {
   SubmittedForPermit: "border-info/40 bg-info-soft text-info-strong",
   PermitApproved: "border-success/40 bg-success-soft text-success-strong",
   Rejected: "border-destructive/20 bg-destructive/10 text-destructive",
+  Cancelled: "border-border bg-muted text-muted-foreground",
 };
 
 const formatDate = (iso?: string | null, lang: string = "vi"): string => {
@@ -130,15 +137,11 @@ export const BasicDesignTab = ({ project, onProjectMayHaveChanged, onOpenReviews
     error: ownersError,
     loading: ownersLoading,
   } = useDesignTeamOwners(project, canPickOwner);
-  const canDeleteAction =
-    (effective?.canDelete ?? true) && has(ADMIN_PERMS.designRecordsHardDelete);
-  const canHardDelete = canDeleteAction;
   const [searchParams] = useSearchParams();
   const focusedDocumentId = Number(searchParams.get("documentId"));
 
   const isConceptStage = project.currentStage === "Concept";
   const isBasicStage = project.currentStage === "BasicDesign";
-  const canDelete = canDeleteAction && !isConceptStage;
   const isLocked = !isBasicStage; // read-only when Concept (locked before) or Shop/Completed (locked after)
 
   const [rows, setRows] = useState<BasicDesignDocResponse[]>([]);
@@ -330,54 +333,24 @@ export const BasicDesignTab = ({ project, onProjectMayHaveChanged, onOpenReviews
     }
   };
 
-  // -------- delete confirmation --------
-  const [deleting, setDeleting] = useState<BasicDesignDocResponse | null>(null);
-  const [busyDelete, setBusyDelete] = useState(false);
-  const [deleteImpact, setDeleteImpact] = useState<DeletionImpactResponse | null>(null);
-  const [loadingDeleteImpact, setLoadingDeleteImpact] = useState(false);
-  const [deleteError, setDeleteError] = useState<string | null>(null);
+  // -------- cancel (N-03: a record is cancelled with a reason, never deleted) --------
+  const [cancelling, setCancelling] = useState<BasicDesignDocResponse | null>(null);
+  const [busyCancel, setBusyCancel] = useState(false);
+  const [cancelError, setCancelError] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (!deleting) {
-      setDeleteImpact(null);
-      setDeleteError(null);
-      return;
-    }
-    let active = true;
-    setLoadingDeleteImpact(true);
-    setDeleteError(null);
-    void adminApi
-      .getBasicDesignDocDeletionImpact(deleting.id)
-      .then(({ data }) => {
-        if (active) setDeleteImpact(data);
-      })
-      .catch((err) => {
-        if (active) setDeleteError(uiError(err));
-      })
-      .finally(() => {
-        if (active) setLoadingDeleteImpact(false);
-      });
-    return () => {
-      active = false;
-    };
-  }, [deleting, uiError]);
-
-  const confirmDelete = async (confirmation: string) => {
-    if (!deleting || !deleteImpact) return null;
-    setBusyDelete(true);
-    setDeleteError(null);
+  const confirmCancel = async (reason: string) => {
+    if (!cancelling) return;
+    setBusyCancel(true);
+    setCancelError(null);
     try {
-      await adminApi.deleteBasicDesignDoc(deleting.id, {
-        planToken: deleteImpact.planToken,
-        confirmation,
-      });
-      toast({ title: t("basicDesign.deleted") });
-      return null;
+      await adminApi.cancelBasicDesignDoc(cancelling.id, reason);
+      toast({ title: t("basicDesign.cancelled") });
+      setCancelling(null);
+      await fetchRows();
     } catch (err) {
-      setDeleteError(uiError(err));
-      throw err;
+      setCancelError(uiError(err));
     } finally {
-      setBusyDelete(false);
+      setBusyCancel(false);
     }
   };
 
@@ -647,44 +620,23 @@ export const BasicDesignTab = ({ project, onProjectMayHaveChanged, onOpenReviews
                         ) : null}
                       </div>
                     </div>
-                    {canDelete ? (
+                    {canManage && isBasicStage ? (
                       <div className="mt-2 flex flex-wrap gap-1.5">
-                        {isBasicStage ? (
-                          <RowActions
-                            row={row}
-                            t={t}
-                            canApprove={canApprove}
-                            canHardDelete={canHardDelete}
-                            busy={transitioning === row.id}
-                            onEdit={() => openEdit(row)}
-                            onDelete={() => setDeleting(row)}
-                            onTransition={(next) => void transition(row, next)}
-                          />
-                        ) : canHardDelete && row.status === "Rejected" ? (
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            className="h-8 text-xs text-destructive hover:bg-destructive/10 hover:text-danger-strong"
-                            onClick={() => setDeleting(row)}
-                            data-testid={`basic-design-delete-${row.id}`}
-                          >
-                            <Trash2 className="mr-1 h-3.5 w-3.5" />
-                            {t("basicDesign.action.delete")}
-                          </Button>
-                        ) : null}
+                        <RowActions
+                          row={row}
+                          t={t}
+                          canApprove={canApprove}
+                          busy={transitioning === row.id}
+                          onEdit={() => openEdit(row)}
+                          onCancel={() => {
+                            setCancelError(null);
+                            setCancelling(row);
+                          }}
+                          onTransition={(next) => void transition(row, next)}
+                        />
                       </div>
                     ) : null}
-                    {!canDelete && canHardDelete && row.status === "Rejected" ? (
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        className="mt-2 h-8 text-xs text-destructive"
-                        onClick={() => setDeleting(row)}
-                      >
-                        <Trash2 className="mr-1 h-3.5 w-3.5" />
-                        {t("basicDesign.action.delete")}
-                      </Button>
-                    ) : null}
+                    <CancelReasonNote reason={row.cancelReason} />
                   </li>
                 ))}
               </ul>
@@ -780,20 +732,14 @@ export const BasicDesignTab = ({ project, onProjectMayHaveChanged, onOpenReviews
         </DialogContent>
       </Dialog>
 
-      <DeletionImpactDialog
-        open={deleting !== null}
-        impact={deleteImpact}
-        loading={loadingDeleteImpact}
-        deleting={busyDelete}
-        error={deleteError}
+      <CancelDesignRecordDialog
+        subject={cancelling ? `${cancelling.documentCode} · ${cancelling.title}` : null}
+        busy={busyCancel}
+        error={cancelError}
         onOpenChange={(open) => {
-          if (!open && !busyDelete) setDeleting(null);
+          if (!open) setCancelling(null);
         }}
-        onConfirm={confirmDelete}
-        onCompleted={async () => {
-          setDeleting(null);
-          await fetchRows();
-        }}
+        onConfirm={(reason) => void confirmCancel(reason)}
       />
 
       {revisionsFor ? (
@@ -818,19 +764,17 @@ const RowActions = ({
   row,
   t,
   canApprove,
-  canHardDelete,
   busy,
   onEdit,
-  onDelete,
+  onCancel,
   onTransition,
 }: {
   row: BasicDesignDocResponse;
   t: (key: string) => string;
   canApprove: boolean;
-  canHardDelete: boolean;
   busy: boolean;
   onEdit: () => void;
-  onDelete: () => void;
+  onCancel: () => void;
   onTransition: (next: BasicDesignDocStatus) => void;
 }) => {
   const s = row.status;
@@ -949,16 +893,23 @@ const RowActions = ({
           {t("basicDesign.status.Rejected")}
         </Badge>
       )}
-      {canHardDelete && s === "Rejected" ? (
+      {s === "Cancelled" && (
+        <Badge variant="outline" className="border-border bg-muted text-muted-foreground">
+          <Ban className="mr-1 h-3.5 w-3.5" />
+          {t("basicDesign.status.Cancelled")}
+        </Badge>
+      )}
+      {CANCELLABLE_STATUSES.includes(s) ? (
         <Button
           size="sm"
           variant="ghost"
           className={cn(btn, "text-destructive hover:bg-destructive/10 hover:text-danger-strong")}
-          onClick={onDelete}
-          data-testid={`basic-design-delete-${row.id}`}
+          disabled={busy}
+          onClick={onCancel}
+          data-testid={`basic-design-cancel-${row.id}`}
         >
-          <Trash2 className="mr-1 h-3.5 w-3.5" />
-          {t("basicDesign.action.delete")}
+          <Ban className="mr-1 h-3.5 w-3.5" />
+          {t("designCancel.action")}
         </Button>
       ) : null}
     </>

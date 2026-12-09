@@ -22,7 +22,7 @@ namespace NihomeBackend.Controllers;
 [Authorize]
 public class IfcReleasesController(
     IIfcReleaseService svc,
-    IDesignRecordDeletionService deletion,
+    IDesignRecordCancellationService cancellation,
     IProjectAccessService projectAccess,
     IAuditLogger audit, ProcurementIfcService procurementInbox,
     IApprovalDelegationService delegations,
@@ -124,53 +124,6 @@ public class IfcReleasesController(
         }
     }
 
-    [HttpGet("{id:int}/deletion-impact")]
-    [RequirePermission("design.records", "hard-delete")]
-    public async Task<ActionResult<DeletionImpactResponse>> GetDeletionImpact(int id, CancellationToken ct)
-    {
-        var userId = GetUserId();
-        if (userId is null) return Unauthorized();
-        if (!await CanAccessAsync(userId.Value, id, DesignProjectAction.Delete, ct)) return NotFound();
-        var impact = await deletion.GetImpactAsync(DesignProjectResourceType.IfcRelease, id, ct);
-        return impact is null ? NotFound() : Ok(impact);
-    }
-
-    [HttpDelete("{id:int}")]
-    [RequirePermission("design.records", "hard-delete")]
-    public async Task<IActionResult> Delete(
-        int id, [FromBody] ConfirmDeletionRequest request, CancellationToken ct)
-    {
-        var userId = GetUserId();
-        if (userId is null) return Unauthorized();
-        if (!await CanAccessAsync(userId.Value, id, DesignProjectAction.Delete, ct)) return NotFound();
-
-        try
-        {
-            var removed = await deletion.DeleteAsync(
-                DesignProjectResourceType.IfcRelease, id, request, ct);
-            if (!removed) return NotFound();
-            audit.Log(new AuditEvent
-            {
-                Action = "ifc-release.delete",
-                ResourceType = EntityTypes.IfcRelease,
-                ResourceId = id.ToString(),
-                Message = $"IFC release #{id} deleted.",
-            });
-            return NoContent();
-        }
-        catch (IfcReleaseOperationException ex)
-        {
-            return Refused(ex);
-        }
-        catch (DesignRecordDeletionException ex)
-        {
-            return BadRequest(new { message = ex.Message });
-        }
-        catch (DeletionPlanChangedException ex)
-        {
-            return Conflict(new { message = ex.Message });
-        }
-    }
 
     [HttpPost("{id:int}/items")]
     [RequirePermission("design.ifc", "view")]
@@ -397,32 +350,36 @@ public class IfcReleasesController(
         });
     }
 
+    /// <summary>
+    /// N-03: a record is cancelled with a reason, never deleted. Only the author or the design manager,
+    /// and only before it reaches the customer.
+    /// </summary>
     [HttpPost("{id:int}/cancel")]
     [RequirePermission("design.ifc", "view")]
-    public async Task<ActionResult<IfcReleaseResponse>> Cancel(int id, CancellationToken ct)
+    public async Task<ActionResult<IfcReleaseResponse>> Cancel(
+        int id, [FromBody] CancelDesignRecordRequest request, CancellationToken ct)
     {
         var userId = GetUserId();
         if (userId is null) return Unauthorized();
-        var projectId = await GetManagedProjectIdAsync(userId.Value, id, ct);
-        if (!projectId.HasValue ||
-            !await projectAccess.CanApproveDesignProjectAsync(userId.Value, projectId.Value, ct))
-            return NotFound();
+        if (await GetManagedProjectIdAsync(userId.Value, id, ct) is null) return NotFound();
+
         try
         {
-            var response = await svc.CancelAsync(id, userId.Value, ct);
-            audit.Log(new AuditEvent
-            {
-                Action = "ifc-release.cancel",
-                ResourceType = EntityTypes.IfcRelease,
-                ResourceId = id.ToString(),
-                Message = $"IFC release #{id} cancelled.",
-            });
-            return Ok(response);
+            if (!await cancellation.CancelAsync(DesignProjectResourceType.IfcRelease, id, request.Reason, userId.Value, ct))
+                return NotFound();
         }
-        catch (IfcReleaseOperationException ex)
+        catch (DesignRecordCancellationException ex)
         {
-            return Refused(ex);
+            return this.Refused(ex);
         }
+        audit.Log(new AuditEvent
+        {
+            Action = "ifc-release.cancel",
+            ResourceType = EntityTypes.IfcRelease,
+            ResourceId = id.ToString(),
+            Message = $"IFC release #{id} cancelled.",
+        });
+        return Ok(await svc.GetAsync(id, ct, userId));
     }
 
     /// <summary>Whoever may read the packet may try to decide it; the service says whether the step is theirs.</summary>

@@ -52,6 +52,9 @@ public class ShopDrawing
 
     public ShopDrawingStatus Status { get; set; } = ShopDrawingStatus.Drafting;
 
+    /// <summary>Why the record was cancelled before it reached the customer (N-03); set once with the Cancelled status.</summary>
+    public string? CancelReason { get; set; }
+
     /// <summary>Free-text working note.</summary>
     public string? Note { get; set; }
 
@@ -98,4 +101,6 @@ public enum ShopDrawingStatus
     PendingIfc = 3,
     Released = 4,
     Rejected = 5,
+    /// <summary>Terminal. Cancelled with a reason before it was released; kept as a record.</summary>
+    Cancelled = 6,
 }

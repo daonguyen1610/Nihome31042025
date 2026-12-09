@@ -2714,16 +2714,23 @@ cho `DEPT_HEAD` phòng Thiết kế (PRD v2, mục 4) và quản trị viên;
 mọi quyền thiết kế của bộ quyền `DEPT_HEAD` phòng Thiết kế. Hồ sơ đóng có `Status=Cancelled`, lưu lý do, người và thời
 điểm đóng; chỉ xem được với mọi người kể cả quản trị viên, không mở lại. Form sửa không
 đặt được `Cancelled`. Phạm vi này chưa gồm các nút xoá khác trong N-03 (báo giá, cơ hội,
-dự án) và xoá bản ghi con bên dưới. Xoá vĩnh viễn Operational Project vẫn theo mục 7.
+dự án). Xoá vĩnh viễn Operational Project vẫn theo mục 7.
 
-Concept, Basic Design, Shop Drawing và IFC dùng `GET /api/<resource>/{id}/deletion-impact`
-rồi `DELETE` với `ConfirmDeletionRequest`. Chỉ Concept `Discarded`, Basic/Shop
-`Rejected`, IFC `Cancelled` đủ điều kiện. Project Document đang hoạt động, bằng chứng
-review dùng chung và tham chiếu IFC chặn xoá; lịch sử review riêng chỉ xoá cùng hồ sơ bị
-từ chối khi chưa từng trình khách. Review có `ClientSubmittedAt` luôn chặn hard delete.
-Xoá hàng loạt Shop Drawing bị tắt. Đây là chính sách an toàn đang áp, chưa phải lời giải
-đã xác nhận cho Q-08 (baseline 03/10 chỉ xác nhận xoá hồ sơ không đạt thuộc cấp quyền
-cao nhất và để mở việc xoá sau khi trình khách). Upload Shop Drawing từ chối khi
+Concept, Basic Design, Shop Drawing và IFC không còn `DELETE`, `deletion-impact` hay xoá
+hàng loạt (N-03). Mỗi loại dùng `POST /api/<resource>/{id}/cancel` với body
+`{ "reason": "..." }` (`CancelDesignRecordRequest`). Server trả bản ghi sau khi hủy, kèm
+`cancelReason`. Quy tắc nằm trong `DesignRecordCancellationService`: `reason` bắt buộc, tối
+đa 1.000 ký tự; chỉ người lập (`CreatedByUserId`) hoặc Chủ nhiệm
+(`DesignProject.ProjectManagerUserId`) được hủy, SUPER_ADMIN không hủy thay. Hủy được:
+Basic `InProgress`, `SubmittedForReview`, `InternallyApproved` (sang `Cancelled`); Concept
+`Drafting`, `PendingInternalReview` (sang `Discarded`); Shop `Drafting`, `InReview`,
+`Approved` (sang `Cancelled`); IFC `Draft` (sang `Cancelled`). Bản ghi giữ mã và lịch sử,
+Basic và Shop không sửa hay tải tệp được khi `Cancelled`. Mã lỗi: `DESIGN_CANCEL_REASON_REQUIRED`
+và `DESIGN_CANCEL_REASON_TOO_LONG` (400), `DESIGN_CANCEL_NOT_ALLOWED` (403),
+`DESIGN_CANCEL_ALREADY_SENT` và `DESIGN_CANCEL_IN_IFC` (400), `DESIGN_CANCEL_CONFLICT` (409).
+Cột `CancelReason` nằm ở bốn bảng; chỉ mục duy nhất của Rev đang làm trên `shop_drawings`
+loại cả `Rejected` và `Cancelled`. Quyền `design.records.hard-delete` còn để xoá cả hồ sơ
+theo kế hoạch xoá Operational Project. Upload Shop Drawing từ chối khi
 `Released` hoặc thuộc packet IFC đã phát hành; trạng thái và đường dẫn file là
 concurrency token nên upload chạy đua với phát hành IFC trả `409` và giữ file gốc.
 
@@ -2906,7 +2913,7 @@ một lần cho mỗi lần bước mở. Dấu đã nhắc nằm ở `crm_due_r
 `design-ifc.approval-requested`, `design-ifc.returned`; sửa ở `/admin/email-templates` như
 mọi mẫu thông báo. Audit: `ifc-release.submit|approve|return|withdraw|release`.
 
-Xoá cứng gói `Cancelled` có thêm nhóm `design.ifcReleaseDecisions` (xoá cùng gói) trong
+Xoá cứng cả hồ sơ thiết kế có thêm nhóm `design.ifcReleaseDecisions` (xoá cùng gói) trong
 bảng ảnh hưởng.
 
 Cột của migration `AddIfcReleaseApproval` (đã có trong `Migrations`;

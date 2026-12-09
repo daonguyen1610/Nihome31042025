@@ -227,8 +227,7 @@ test.describe("NIH-115 — Basic Design + Detail Design unlock (real-user flow)"
       { waitUntil: "networkidle" },
     );
     await expect(page.locator(`#basic-design-doc-${documentIds[0]}`)).toHaveClass(/ring-amber-300/);
-    // Internally approved evidence remains read-only after the stage handoff.
-    // Highest-tier deletion is available for rejected records, not this one.
-    await expect(page.getByTestId(`basic-design-delete-${documentIds[0]}`)).toHaveCount(0);
+    // Internally approved evidence remains read-only after the stage handoff: no cancel here.
+    await expect(page.getByTestId(`basic-design-cancel-${documentIds[0]}`)).toHaveCount(0);
   });
 });
