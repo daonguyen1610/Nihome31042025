@@ -1,6 +1,5 @@
 using Microsoft.EntityFrameworkCore;
 using NihomeBackend.Data;
-using NihomeBackend.Infrastructure;
 using NihomeBackend.Models;
 
 namespace NihomeBackend.Services;
@@ -11,7 +10,7 @@ namespace NihomeBackend.Services;
 /// Rows are added to the context; the caller's save commits them with the status change.
 /// </summary>
 public sealed class ContractAppendixEmails(AppDbContext db, ApprovalEmailService emails, IPermissionService permissions,
-    IHttpContextAccessor httpContext, ILogger<ContractAppendixEmails> logger)
+    IHttpContextAccessor httpContext, ILogger<ContractAppendixEmails> logger) : ApprovalEmailNotifier(emails, httpContext, logger)
 {
     private const string ApproverPermission = "crm.contracts.view.all";
     public const string Requested = "appendix.review-requested";
@@ -20,16 +19,16 @@ public sealed class ContractAppendixEmails(AppDbContext db, ApprovalEmailService
 
     /// <summary>Blocks sending when one approver has no valid email (FR-042); the error names who.</summary>
     public async Task EnsureReachableAsync(int submitterId, CancellationToken ct) =>
-        await emails.EnsureReachableAsync(await ApproverIdsAsync(submitterId, ct), ct);
+        await Emails.EnsureReachableAsync(await ApproverIdsAsync(submitterId, ct), ct);
 
     public async Task EnqueueRequestsAsync(ContractAppendix appendix, int submitterId, CancellationToken ct)
     {
         if (await ContextAsync(appendix, ct) is not { } context) return;
         var authors = new HashSet<int> { submitterId };
         if (context.OwnerUserId is int owner) authors.Add(owner);
-        var values = Values(context, await emails.NameOfAsync(submitterId, ct), null);
+        var values = Values(context, await Emails.NameOfAsync(submitterId, ct), null);
         foreach (var approverId in await ApproverIdsAsync(submitterId, ct))
-            await emails.EnqueueRequestAsync(Requested, "ContractAppendix", appendix.Id, approverId, submitterId, authors,
+            await Emails.EnqueueRequestAsync(Requested, "ContractAppendix", appendix.Id, approverId, submitterId, authors,
                 values, context.Link, ct);
     }
 
@@ -37,9 +36,8 @@ public sealed class ContractAppendixEmails(AppDbContext db, ApprovalEmailService
         string? reason, CancellationToken ct)
     {
         if (appendix.SubmittedByUserId is not int submitter || await ContextAsync(appendix, ct) is not { } context) return;
-        var deciders = new[] { deciderId, actedByUserId ?? deciderId }.Distinct().ToList();
-        await emails.EnqueueResultAsync(code, "ContractAppendix", appendix.Id, submitter, deciders,
-            Values(context, await emails.NameOfAsync(actedByUserId ?? deciderId, ct), reason), context.Link, ct);
+        await EnqueueResultAsync(code, "ContractAppendix", appendix.Id, submitter, deciderId, actedByUserId,
+            Values(context, "", reason), context.Link, ct);
     }
 
     private async Task<List<int>> ApproverIdsAsync(int submitterId, CancellationToken ct)
@@ -51,19 +49,13 @@ public sealed class ContractAppendixEmails(AppDbContext db, ApprovalEmailService
 
     private sealed record Context(string ContractNumber, int? OwnerUserId, string AppendixTitle, string Link);
 
-    /// <summary>Without a request (no known address) no email is queued and the decision still saves.</summary>
     private async Task<Context?> ContextAsync(ContractAppendix appendix, CancellationToken ct)
     {
-        var origin = PublicOrigin.FromRequest(httpContext.HttpContext?.Request);
-        if (origin is null)
-        {
-            logger.LogWarning("Approval email skipped: operation=enqueue outcome=no-origin appendixId={AppendixId}", appendix.Id);
-            return null;
-        }
+        if (LinkOf($"/admin/contracts/{appendix.ContractId}", "ContractAppendix", appendix.Id) is not { } link) return null;
         var contract = await db.Contracts.AsNoTracking().Where(c => c.Id == appendix.ContractId)
             .Select(c => new { c.ContractNumber, c.OwnerUserId }).FirstOrDefaultAsync(ct);
         return contract is null ? null : new Context(contract.ContractNumber, contract.OwnerUserId,
-            $"VO{appendix.VoNumber} – {appendix.Title}", $"{origin}/admin/contracts/{appendix.ContractId}");
+            $"VO{appendix.VoNumber} – {appendix.Title}", link);
     }
 
     private static Dictionary<string, string> Values(Context context, string sender, string? reason) => new()

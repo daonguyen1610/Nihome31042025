@@ -358,5 +358,69 @@
     "en": "Contract appendix: rejected, to the sender",
     "zh": "合同附录：已拒绝，发给送审人",
     "ja": "契約付録：却下、送信者へ"
+  },
+  {
+    "key": "deletionImpact.item.opportunity.approvalEmails",
+    "category": "deletionImpact",
+    "vi": "Email duyệt đã gửi hoặc cần xử lý của cơ hội",
+    "en": "Sent or needs-action approval emails of the opportunity",
+    "zh": "机会已发送或需处理的审批邮件",
+    "ja": "案件の送信済みまたは要対応の承認メール"
+  },
+  {
+    "key": "deletionImpact.item.opportunity.approvalEmailsPending",
+    "category": "deletionImpact",
+    "vi": "Email duyệt đang chờ gửi hoặc đang gửi. Chờ gửi xong hoặc xử lý ở Mẫu email rồi xóa lại",
+    "en": "Approval emails waiting or being sent. Wait until they finish or handle them in Email templates, then delete again",
+    "zh": "审批邮件正在等待或发送中。请等待完成，或在邮件模板中处理后再删除",
+    "ja": "承認メールが送信待ちまたは送信中です。完了を待つか、メールテンプレートで対応してから再度削除してください"
+  },
+  {
+    "key": "approvalQueue.token.customerName",
+    "category": "emailTemplates",
+    "vi": "Khách hàng",
+    "en": "Customer",
+    "zh": "客户",
+    "ja": "顧客"
+  },
+  {
+    "key": "approvalQueue.token.opportunityName",
+    "category": "emailTemplates",
+    "vi": "Tên cơ hội",
+    "en": "Opportunity name",
+    "zh": "机会名称",
+    "ja": "案件名"
+  },
+  {
+    "key": "approvalEmail.gate1.requested",
+    "category": "emailTemplates",
+    "vi": "Duyệt Cổng 1: gửi người duyệt",
+    "en": "Gate 1: request to the approver",
+    "zh": "第1关：发给审批人",
+    "ja": "ゲート1：承認者への依頼"
+  },
+  {
+    "key": "approvalEmail.gate1.approved",
+    "category": "emailTemplates",
+    "vi": "Duyệt Cổng 1: đã qua, gửi người gửi",
+    "en": "Gate 1: passed, to the sender",
+    "zh": "第1关：已通过，发给提交人",
+    "ja": "ゲート1：通過、送信者へ"
+  },
+  {
+    "key": "approvalEmail.gate1.returned",
+    "category": "emailTemplates",
+    "vi": "Duyệt Cổng 1: trả lại, gửi người gửi",
+    "en": "Gate 1: returned, to the sender",
+    "zh": "第1关：已退回，发给提交人",
+    "ja": "ゲート1：差し戻し、送信者へ"
+  },
+  {
+    "key": "approvalEmail.gate1.stopped",
+    "category": "emailTemplates",
+    "vi": "Duyệt Cổng 1: dừng cơ hội, gửi người gửi",
+    "en": "Gate 1: opportunity stopped, to the sender",
+    "zh": "第1关：机会已停止，发给提交人",
+    "ja": "ゲート1：案件停止、送信者へ"
   }
 ]

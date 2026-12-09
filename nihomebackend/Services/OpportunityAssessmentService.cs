@@ -17,7 +17,8 @@ namespace NihomeBackend.Services;
 /// owner never approve.
 /// </summary>
 public sealed class OpportunityAssessmentService(AppDbContext db, IPermissionService permissions,
-    IOpportunityService opportunities, INotificationService notifications, ILogger<OpportunityAssessmentService> logger)
+    IOpportunityService opportunities, INotificationService notifications, OpportunityAssessmentEmails approvalEmails,
+    ILogger<OpportunityAssessmentService> logger)
 {
     public const string Module = "opportunities";
     public const string Action = "gate1";
@@ -154,6 +155,7 @@ public sealed class OpportunityAssessmentService(AppDbContext db, IPermissionSer
             throw new OpportunityOperationException("Mỗi người chỉ duyệt một bước. Chọn người khác cho các bước còn lại.",
                 "OPPORTUNITY_ASSESSMENT_PERSON_TWICE");
 
+        await approvalEmails.EnsureReachableAsync(steps.Select(s => s.ApproverUserId), ct);
         steps[0] = steps[0] with { StartedAt = DateTime.UtcNow };
         entity.StepsJson = QuoteApprovalChain.Write(steps);
         entity.StepIndex = 0;
@@ -161,6 +163,7 @@ public sealed class OpportunityAssessmentService(AppDbContext db, IPermissionSer
         entity.ReturnReason = null;
         entity.Status = OpportunityAssessmentStatus.PendingApproval;
         Touch(entity, callerId);
+        await approvalEmails.EnqueueRequestAsync(opportunityId, steps[0].ApproverUserId, callerId, ct);
         await CrmConcurrency.SaveChangesAsync(db, ct);
         await NotifyAsync(steps[0].ApproverUserId, "opportunity.assessment-requested", opportunityId, null);
         return await ReadAsync(opportunityId, ct);
@@ -168,10 +171,12 @@ public sealed class OpportunityAssessmentService(AppDbContext db, IPermissionSer
 
     /// <summary>The current approver approves: the next step starts, or the last one lets the opportunity go on.</summary>
     public async Task<OpportunityAssessmentResponse?> ApproveAsync(int opportunityId,
-        OpportunityAssessmentDecisionRequest req, int callerId, CancellationToken ct)
+        OpportunityAssessmentDecisionRequest req, int callerId, CancellationToken ct, int? actedByUserId = null)
     {
         var (entity, steps, index) = await CurrentStepAsync(opportunityId, req.RowVersion, callerId, ct);
         if (entity is null) return null;
+        // The next approver must be reachable by email before this step is decided (FR-042).
+        if (index < steps.Count - 1) await approvalEmails.EnsureReachableAsync([steps[index + 1].ApproverUserId], ct);
         var now = DateTime.UtcNow;
         steps[index] = steps[index] with { DecidedAt = now };
         var last = index == steps.Count - 1;
@@ -180,6 +185,12 @@ public sealed class OpportunityAssessmentService(AppDbContext db, IPermissionSer
         entity.StepIndex = last ? null : index + 1;
         if (last) entity.Status = OpportunityAssessmentStatus.Approved;
         Touch(entity, callerId);
+        if (last)
+            await approvalEmails.EnqueueResultAsync(OpportunityAssessmentEmails.Approved, opportunityId,
+                entity.SubmittedByUserId, callerId, actedByUserId, null, ct);
+        else
+            await approvalEmails.EnqueueRequestAsync(opportunityId, steps[index + 1].ApproverUserId,
+                entity.SubmittedByUserId ?? callerId, ct);
         await CrmConcurrency.SaveChangesAsync(db, ct);
         if (last)
             await NotifyAsync(await OwnerOfAsync(opportunityId, ct), "opportunity.assessment-approved", opportunityId, null);
@@ -190,7 +201,7 @@ public sealed class OpportunityAssessmentService(AppDbContext db, IPermissionSer
 
     /// <summary>The current approver sends the assessment back to Draft with a reason; the chain ends.</summary>
     public async Task<OpportunityAssessmentResponse?> ReturnAsync(int opportunityId,
-        OpportunityAssessmentDecisionRequest req, int callerId, CancellationToken ct)
+        OpportunityAssessmentDecisionRequest req, int callerId, CancellationToken ct, int? actedByUserId = null)
     {
         var reason = req.Note?.Trim();
         if (string.IsNullOrEmpty(reason))
@@ -198,6 +209,8 @@ public sealed class OpportunityAssessmentService(AppDbContext db, IPermissionSer
                 "OPPORTUNITY_ASSESSMENT_REASON_REQUIRED");
         var (entity, _, _) = await CurrentStepAsync(opportunityId, req.RowVersion, callerId, ct);
         if (entity is null) return null;
+        await approvalEmails.EnqueueResultAsync(OpportunityAssessmentEmails.Returned, opportunityId,
+            entity.SubmittedByUserId, callerId, actedByUserId, reason, ct);
         entity.StepsJson = null;
         entity.StepIndex = null;
         entity.SubmittedByUserId = null;
@@ -214,7 +227,7 @@ public sealed class OpportunityAssessmentService(AppDbContext db, IPermissionSer
     /// with the lost reason and note, saved together. The owner is told by the stage-change notice.
     /// </summary>
     public async Task<OpportunityAssessmentResponse?> StopAsync(int opportunityId,
-        OpportunityAssessmentDecisionRequest req, int callerId, CancellationToken ct)
+        OpportunityAssessmentDecisionRequest req, int callerId, CancellationToken ct, int? actedByUserId = null)
     {
         var note = req.Note?.Trim();
         if (string.IsNullOrWhiteSpace(req.LostReasonCode) || string.IsNullOrEmpty(note))
@@ -230,6 +243,8 @@ public sealed class OpportunityAssessmentService(AppDbContext db, IPermissionSer
         entity.StepIndex = null;
         entity.Status = OpportunityAssessmentStatus.Stopped;
         Touch(entity, callerId);
+        await approvalEmails.EnqueueResultAsync(OpportunityAssessmentEmails.Stopped, opportunityId,
+            entity.SubmittedByUserId, callerId, actedByUserId, note, ct);
         // ChangeStageAsync saves the tracked assessment together with the stage change. An opportunity
         // that is already Lost returns early without saving, so save again (a no-op otherwise).
         await opportunities.ChangeStageAsync(opportunityId, new ChangeOpportunityStageRequest

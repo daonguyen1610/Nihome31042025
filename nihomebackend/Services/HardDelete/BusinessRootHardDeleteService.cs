@@ -184,6 +184,9 @@ public sealed class BusinessRootHardDeletePlanService(
         var workPackages = await db.DepartmentWorkPackages.AsNoTracking()
             .Where(item => item.SourceOpportunityId == id).OrderBy(item => item.Id)
             .Select(item => new { item.Id, item.Code }).ToListAsync(ct);
+        var approvalEmails = await db.ApprovalEmails.AsNoTracking()
+            .Where(item => item.RefEntityType == "Opportunity" && item.RefEntityId == id).OrderBy(item => item.Id)
+            .Select(item => new { item.Id, item.Status }).ToListAsync(ct);
 
         var detail = $"/admin/opportunities/{id}";
         var items = new List<DeletionImpactItemResponse>();
@@ -204,10 +207,15 @@ public sealed class BusinessRootHardDeletePlanService(
             null, tenders.Select(item => Link($"{item.Code} · {item.Name}", $"/admin/tenders/{item.Id}")).ToList());
         Add(items, "opportunity.workPackages", workPackages.Select(item => Id(item.Id)).ToList(), DeletionImpactActions.Unlink,
             null, workPackages.Select(item => Link(item.Code, $"/admin/work-packages/{item.Id}")).ToList());
+        Add(items, "opportunity.approvalEmails", approvalEmails.Where(item => item.Status is not (ApprovalEmail.Pending or ApprovalEmail.Sending))
+            .Select(item => $"{item.Id}:{item.Status}").ToList(), DeletionImpactActions.Delete);
+        Add(items, "opportunity.approvalEmailsPending", approvalEmails.Where(item => item.Status is ApprovalEmail.Pending or ApprovalEmail.Sending)
+            .Select(item => Id(item.Id)).ToList(), DeletionImpactActions.Block, detail, [Link(root.Name, detail)]);
 
         var identities = new[]
         {
             $"continuation-source:{root.SourceContractId}",
+            Part("approval-emails", approvalEmails.Select(item => item.Id)),
             Part("activities", activities), Part("translations", translations),
             Part("quotes", quotes.Select(item => item.Id)), Part("contracts", contracts.Select(item => item.Id)),
             Part("surveys", surveys.Select(item => item.Id)), Part("leads", leads.Select(item => item.Id)),
@@ -215,7 +223,8 @@ public sealed class BusinessRootHardDeletePlanService(
             Part("work-packages", workPackages.Select(item => item.Id)),
         };
         return Plan(EntityTypes.Opportunity, id, root.Name, $"OPPORTUNITY-{id}",
-            root.RowVersion, quotes.Count == 0 && root.SourceContractId is null, items, identities, []);
+            root.RowVersion, quotes.Count == 0 && root.SourceContractId is null &&
+                !approvalEmails.Any(item => item.Status is ApprovalEmail.Pending or ApprovalEmail.Sending), items, identities, []);
     }
 
     public async Task<BusinessRootHardDeletePlan?> ForVendorAsync(int id, CancellationToken ct = default)
@@ -873,6 +882,8 @@ public sealed class OpportunityHardDeleteHandler(
         foreach (var tender in await Db.Tenders.Where(item => item.WonOpportunityId == id).ToListAsync(ct)) tender.WonOpportunityId = null;
         foreach (var workPackage in await Db.DepartmentWorkPackages.Where(item => item.SourceOpportunityId == id).ToListAsync(ct))
             workPackage.SourceOpportunityId = null;
+        Db.ApprovalEmails.RemoveRange(await Db.ApprovalEmails
+            .Where(item => item.RefEntityType == "Opportunity" && item.RefEntityId == id).ToListAsync(ct));
         await Db.EntityTranslations.Where(item => item.EntityType == EntityTypes.Opportunity && item.EntityId == id)
             .ExecuteDeleteOrRemoveAsync(Db, ct);
         await AddSeedTombstoneAsync(EntityTypes.Opportunity, root.Name,

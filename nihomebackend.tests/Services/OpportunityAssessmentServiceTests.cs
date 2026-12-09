@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
 using NihomeBackend.Data;
@@ -27,8 +28,22 @@ public class OpportunityAssessmentServiceTests : IDisposable
                 It.IsAny<IReadOnlyCollection<string>>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync((IReadOnlyCollection<int> ids, IReadOnlyCollection<string> _, CancellationToken _) =>
                 ids.Where(_canViewOpportunities.Contains).ToHashSet());
+        var http = new Microsoft.AspNetCore.Http.DefaultHttpContext();
+        http.Request.Scheme = "https";
+        http.Request.Host = new Microsoft.AspNetCore.Http.HostString("nihome.test");
+        _db.ApprovalEmailTemplates.AddRange(ApprovalEmailCatalog.All.Select(d => new ApprovalEmailTemplate
+        {
+            Code = d.Code,
+            SubjectVi = d.DefaultSubject,
+            BodyVi = d.DefaultBody,
+        }));
+        var approvalEmails = new OpportunityAssessmentEmails(_db,
+            new ApprovalEmailService(_db, Mock.Of<IEmailService>(), _notifications.Object,
+                NullLogger<ApprovalEmailService>.Instance),
+            Mock.Of<Microsoft.AspNetCore.Http.IHttpContextAccessor>(a => a.HttpContext == http),
+            NullLogger<OpportunityAssessmentEmails>.Instance);
         _sut = new OpportunityAssessmentService(_db, permissions.Object, opportunities, _notifications.Object,
-            NullLogger<OpportunityAssessmentService>.Instance);
+            approvalEmails, NullLogger<OpportunityAssessmentService>.Instance);
 
         var sales = new Role { Code = "SALE", Name = "Sales" };
         var reviewer = new Role { Code = "GATE_REVIEWER", Name = "Gate reviewer" };
@@ -237,6 +252,63 @@ public class OpportunityAssessmentServiceTests : IDisposable
         Assert.Equal(OpportunityStage.Lost, opportunity!.Stage);
         Assert.Equal("price", opportunity.LostReasonCode);
         Assert.False(await OpportunityAssessmentService.PassedAsync(_db, _opportunityId, CancellationToken.None));
+    }
+
+    private List<ApprovalEmail> Emails() => [.. _db.ApprovalEmails.AsNoTracking().OrderBy(e => e.Id)];
+
+    [Fact]
+    public async Task Emails_FollowTheChain_RequestToEachApproverThenTheResultToTheSender()
+    {
+        var sent = await SaveAndSubmitAsync();
+        Assert.Equal([(_manager, OpportunityAssessmentEmails.Requested)], Emails().Select(e => (e.ToUserId, e.TemplateCode)));
+        Assert.Contains($"https://nihome.test/admin/opportunities/{_opportunityId}", Emails()[0].Body);
+
+        var afterFirst = await Approve(_manager, sent!.RowVersion);
+        await Approve(_director, afterFirst!.RowVersion);
+
+        Assert.Equal(
+            [(_manager, OpportunityAssessmentEmails.Requested), (_director, OpportunityAssessmentEmails.Requested),
+                (_owner, OpportunityAssessmentEmails.Approved)],
+            Emails().Select(e => (e.ToUserId, e.TemplateCode)));
+        Assert.Contains("duyet@nicon.vn", Emails()[2].CcEmailsJson);
+    }
+
+    [Fact]
+    public async Task Emails_ReturnAndStopCarryTheirReasonToTheSender()
+    {
+        var sent = await SaveAndSubmitAsync();
+        await _sut.ReturnAsync(_opportunityId,
+            new OpportunityAssessmentDecisionRequest { RowVersion = sent!.RowVersion, Note = "Bo sung khao sat" },
+            _manager, CancellationToken.None);
+        var returned = Emails().Single(e => e.TemplateCode == OpportunityAssessmentEmails.Returned);
+        Assert.Equal(_owner, returned.ToUserId);
+        Assert.Contains("Bo sung khao sat", returned.Body);
+
+        var again = await SaveAndSubmitAsync();
+        var afterFirst = await Approve(_manager, again!.RowVersion);
+        await _sut.StopAsync(_opportunityId, new OpportunityAssessmentDecisionRequest
+        {
+            RowVersion = afterFirst!.RowVersion,
+            LostReasonCode = "price",
+            Note = "Khach chon don vi re hon",
+        }, _director, CancellationToken.None);
+        var stopped = Emails().Single(e => e.TemplateCode == OpportunityAssessmentEmails.Stopped);
+        Assert.Equal(_owner, stopped.ToUserId);
+        Assert.Contains("Khach chon don vi re hon", stopped.Body);
+    }
+
+    [Fact]
+    public async Task Submit_IsBlockedByNameWhenAnApproverHasNoEmail_AndNothingIsQueued()
+    {
+        (await _db.Users.FindAsync(_director))!.Email = "";
+        await _db.SaveChangesAsync();
+
+        var ex = await Assert.ThrowsAsync<ApprovalEmailMissingException>(SaveAndSubmitAsync);
+
+        Assert.Contains("Le Duyet", ex.Message);
+        Assert.Empty(Emails());
+        Assert.Equal(OpportunityAssessmentStatus.Draft,
+            (await _db.OpportunityAssessments.AsNoTracking().SingleAsync()).Status);
     }
 
     /// <summary>

@@ -428,7 +428,7 @@ public class OpportunitiesController(
         [FromBody] OpportunityAssessmentDecisionRequest req, CancellationToken ct) =>
         AssessmentActionAsync(id, req, "approve", userId => delegations.DecideAsync(userId,
             PendingApprovalSources.OpportunityAssessment, id, ApprovalDelegationActions.Approve,
-            actor => assessments.ApproveAsync(id, req, actor, ct), ct));
+            actor => assessments.ApproveAsync(id, req, actor, ct, userId), ct));
 
     [HttpPost("{id:int}/assessment/return")]
     [RequirePermission("crm.opportunities", "view")]
@@ -438,7 +438,7 @@ public class OpportunitiesController(
         [FromBody] OpportunityAssessmentDecisionRequest req, CancellationToken ct) =>
         AssessmentActionAsync(id, req, "return", userId => delegations.DecideAsync(userId,
             PendingApprovalSources.OpportunityAssessment, id, ApprovalDelegationActions.Return,
-            actor => assessments.ReturnAsync(id, req, actor, ct), ct));
+            actor => assessments.ReturnAsync(id, req, actor, ct, userId), ct));
 
     [HttpPost("{id:int}/assessment/stop")]
     [RequirePermission("crm.opportunities", "view")]
@@ -448,7 +448,7 @@ public class OpportunitiesController(
         [FromBody] OpportunityAssessmentDecisionRequest req, CancellationToken ct) =>
         AssessmentActionAsync(id, req, "stop", userId => delegations.DecideAsync(userId,
             PendingApprovalSources.OpportunityAssessment, id, ApprovalDelegationActions.Reject,
-            actor => assessments.StopAsync(id, req, actor, ct), ct));
+            actor => assessments.StopAsync(id, req, actor, ct, userId), ct));
 
     private async Task<ActionResult<OpportunityAssessmentResponse>> AssessmentActionAsync(int id,
         IConcurrencyRequest req, string action, Func<int, Task<OpportunityAssessmentResponse?>> run)
@@ -471,6 +471,15 @@ public class OpportunitiesController(
             });
             CrmConcurrency.SetResponseEntityTag(Response, updated.RowVersion);
             return Ok(updated);
+        }
+        catch (ApprovalEmailMissingException ex)
+        {
+            return BadRequest(new
+            {
+                code = ex.Code,
+                message = ex.Message,
+                people = ex.People.Select(p => new { userId = p.UserId, name = p.Name }),
+            });
         }
         catch (OpportunityOperationException ex)
         {

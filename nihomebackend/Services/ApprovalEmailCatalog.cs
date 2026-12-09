@@ -15,9 +15,11 @@ public static class ApprovalEmailCatalog
     public const string Link = "{{link}}";
     private static readonly string[] BaseTokens = ["recipientName", "senderName", "contractNumber", "link"];
     private static readonly string[] AppendixTokens = [.. BaseTokens, "appendixTitle"];
+    private static readonly string[] OpportunityTokens = ["recipientName", "senderName", "opportunityName", "customerName", "link"];
 
     private const string ContractFooter = "NICON · Thông báo xem xét hợp đồng";
     private const string AppendixFooter = "NICON · Thông báo duyệt phụ lục hợp đồng";
+    private const string Gate1Footer = "NICON · Thông báo duyệt Cổng 1";
 
     private static string Body(string heading, string intro, string action, string footer = ContractFooter) => EmailTemplateBaseline.Wrap(heading,
         """
@@ -51,32 +53,65 @@ public static class ApprovalEmailCatalog
                 "Mở hợp đồng để sửa")),
         new("appendix.review-requested", ApprovalEmailKinds.Request, PendingApprovalSources.ContractAppendix,
             "approvalEmail.appendix.requested", AppendixTokens,
-            Sample(appendixTitle: "VO1 – Thay đổi vật liệu sàn"),
+            Sample(extra: AppendixSample),
             "NICON – Duyệt phụ lục {{appendixTitle}} của hợp đồng {{contractNumber}}",
             Body("YÊU CẦU DUYỆT PHỤ LỤC · {{contractNumber}}",
                 "<strong>{{senderName}}</strong> đã gửi phụ lục <strong>{{appendixTitle}}</strong> của hợp đồng <strong>{{contractNumber}}</strong> để anh/chị duyệt.",
                 "Mở hợp đồng để duyệt phụ lục", AppendixFooter)),
         new("appendix.review-approved", ApprovalEmailKinds.Result, PendingApprovalSources.ContractAppendix,
             "approvalEmail.appendix.approved", AppendixTokens,
-            Sample(appendixTitle: "VO1 – Thay đổi vật liệu sàn"),
+            Sample(extra: AppendixSample),
             "NICON – Phụ lục {{appendixTitle}} của hợp đồng {{contractNumber}} đã được duyệt",
             Body("PHỤ LỤC ĐÃ ĐƯỢC DUYỆT · {{contractNumber}}",
                 "Phụ lục <strong>{{appendixTitle}}</strong> của hợp đồng <strong>{{contractNumber}}</strong> đã được duyệt.",
                 "Mở hợp đồng", AppendixFooter)),
         new("appendix.review-rejected", ApprovalEmailKinds.Result, PendingApprovalSources.ContractAppendix,
             "approvalEmail.appendix.rejected", [.. AppendixTokens, "reason"],
-            Sample(reason: "Chưa đủ căn cứ", appendixTitle: "VO1 – Thay đổi vật liệu sàn"),
+            Sample(reason: "Chưa đủ căn cứ", extra: AppendixSample),
             "NICON – Phụ lục {{appendixTitle}} của hợp đồng {{contractNumber}} bị từ chối",
             Body("PHỤ LỤC BỊ TỪ CHỐI · {{contractNumber}}",
                 "<strong>{{senderName}}</strong> từ chối phụ lục <strong>{{appendixTitle}}</strong> của hợp đồng <strong>{{contractNumber}}</strong>. Lý do: {{reason}}",
                 "Mở hợp đồng để sửa", AppendixFooter)),
+        new("opportunity.assessment-requested", ApprovalEmailKinds.Request, PendingApprovalSources.OpportunityAssessment,
+            "approvalEmail.gate1.requested", OpportunityTokens, Sample(extra: OpportunitySample),
+            "NICON – Duyệt Cổng 1 cho cơ hội {{opportunityName}}",
+            Body("YÊU CẦU DUYỆT CỔNG 1 · {{opportunityName}}",
+                "<strong>{{senderName}}</strong> đã gửi phiếu đánh giá cơ hội <strong>{{opportunityName}}</strong> (khách hàng {{customerName}}) để anh/chị duyệt.",
+                "Mở cơ hội để duyệt", Gate1Footer)),
+        new("opportunity.assessment-approved", ApprovalEmailKinds.Result, PendingApprovalSources.OpportunityAssessment,
+            "approvalEmail.gate1.approved", OpportunityTokens, Sample(extra: OpportunitySample),
+            "NICON – Cơ hội {{opportunityName}} đã qua Cổng 1",
+            Body("CƠ HỘI ĐÃ QUA CỔNG 1 · {{opportunityName}}",
+                "Cơ hội <strong>{{opportunityName}}</strong> đã qua mọi bước duyệt Cổng 1. Có thể lập báo giá hoặc hồ sơ thầu.",
+                "Mở cơ hội", Gate1Footer)),
+        new("opportunity.assessment-returned", ApprovalEmailKinds.Result, PendingApprovalSources.OpportunityAssessment,
+            "approvalEmail.gate1.returned", [.. OpportunityTokens, "reason"],
+            Sample(reason: "Thiếu ảnh khảo sát", extra: OpportunitySample),
+            "NICON – Phiếu Cổng 1 của cơ hội {{opportunityName}} bị trả lại",
+            Body("PHIẾU CỔNG 1 BỊ TRẢ LẠI · {{opportunityName}}",
+                "<strong>{{senderName}}</strong> trả lại phiếu đánh giá cơ hội <strong>{{opportunityName}}</strong>. Lý do: {{reason}}",
+                "Mở cơ hội để sửa phiếu", Gate1Footer)),
+        new("opportunity.assessment-stopped", ApprovalEmailKinds.Result, PendingApprovalSources.OpportunityAssessment,
+            "approvalEmail.gate1.stopped", [.. OpportunityTokens, "reason"],
+            Sample(reason: "Rủi ro kỹ thuật cao, năng lực chưa đáp ứng", extra: OpportunitySample),
+            "NICON – Cơ hội {{opportunityName}} bị dừng ở Cổng 1",
+            Body("CƠ HỘI BỊ DỪNG Ở CỔNG 1 · {{opportunityName}}",
+                "<strong>{{senderName}}</strong> dừng cơ hội <strong>{{opportunityName}}</strong> ở Cổng 1; cơ hội chuyển sang Thua. Ghi chú: {{reason}}",
+                "Mở cơ hội", Gate1Footer)),
     ];
 
     public static ApprovalEmailDefinition? Find(string code) => All.FirstOrDefault(d => d.Code == code);
 
     public static bool IsManaged(string code) => Find(code) is not null;
 
-    private static Dictionary<string, string> Sample(string? reason = null, string? appendixTitle = null)
+    private static readonly Dictionary<string, string> AppendixSample = new() { ["appendixTitle"] = "VO1 – Thay đổi vật liệu sàn" };
+    private static readonly Dictionary<string, string> OpportunitySample = new()
+    {
+        ["opportunityName"] = "Nhà xưởng Tân Uyên giai đoạn 2",
+        ["customerName"] = "Công ty Minh Long",
+    };
+
+    private static Dictionary<string, string> Sample(string? reason = null, Dictionary<string, string>? extra = null)
     {
         var data = new Dictionary<string, string>
         {
@@ -86,7 +121,7 @@ public static class ApprovalEmailCatalog
             ["link"] = "https://nihome.example/admin/contracts/14",
         };
         if (reason is not null) data["reason"] = reason;
-        if (appendixTitle is not null) data["appendixTitle"] = appendixTitle;
+        foreach (var (key, value) in extra ?? []) data[key] = value;
         return data;
     }
 }
