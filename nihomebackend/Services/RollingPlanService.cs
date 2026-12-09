@@ -1,4 +1,3 @@
-using System.Data;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using NihomeBackend.Data;
@@ -65,8 +64,6 @@ public sealed class RollingPlanService(AppDbContext db, IProjectAccessService ac
     public async Task<RollingPlanResponse> CreateAsync(int projectId, RollingPlanCreateRequest request, int userId, CancellationToken ct)
     {
         await FreezeDueAsync(projectId, ct);
-        await using var transaction = db.Database.IsRelational() && db.Database.CurrentTransaction is null
-            ? await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct) : null;
         await RequireCurrentWeekAsync(request.WeekStart, ct);
         var baseline = await PublishedBaselineAsync(projectId, ct);
         var existingId = await db.RollingPlans.Where(x => x.OperationalProjectId == projectId && x.WeekStart == request.WeekStart)
@@ -87,31 +84,40 @@ public sealed class RollingPlanService(AppDbContext db, IProjectAccessService ac
             UpdatedByUserId = userId,
             UpdatedAt = now,
         };
+        // A new plan has no late line yet, so a cause is only written through Update or SetLateCause.
+        request.Lines.ForEach(x => x.LateCause = null);
         foreach (var line in await ValidatedLinesAsync(projectId, baseline, request.Lines, ct))
             plan.Lines.Add(new RollingPlanLine { TaskId = line.TaskId }.Fill(line, userId, now));
         db.RollingPlans.Add(plan);
         try { await db.SaveChangesAsync(ct); }
-        // The unique index stopped a second plan for the same week that slipped past the check above.
+        // The unique index stops a second plan for the same week that slipped past the check above.
         catch (DbUpdateException)
         {
             db.ChangeTracker.Clear();
-            if (!await db.RollingPlans.AnyAsync(x => x.OperationalProjectId == projectId && x.WeekStart == request.WeekStart, ct)) throw;
-            throw new RollingPlanException(RollingPlanCodes.Exists, "Tuần này đã có kế hoạch. Mở kế hoạch đó để sửa.");
+            var winner = await db.RollingPlans.Where(x => x.OperationalProjectId == projectId && x.WeekStart == request.WeekStart)
+                .Select(x => (int?)x.Id).FirstOrDefaultAsync(ct);
+            if (winner is null) throw;
+            throw new RollingPlanException(RollingPlanCodes.Exists, "Tuần này đã có kế hoạch. Mở kế hoạch đó để sửa.", parameters: new { existingId = winner });
         }
-        if (transaction is not null) await transaction.CommitAsync(ct);
         return await GetAsync(projectId, plan.Id, ct) ?? throw new InvalidOperationException("The saved rolling plan could not be read back.");
     }
 
     public async Task<RollingPlanResponse?> UpdateAsync(int projectId, int id, RollingPlanUpdateRequest request, int userId, CancellationToken ct)
     {
         await FreezeDueAsync(projectId, ct);
-        var plan = await db.RollingPlans.Include(x => x.Lines).SingleOrDefaultAsync(x => x.Id == id && x.OperationalProjectId == projectId, ct);
+        var plan = await db.RollingPlans.Include(x => x.Lines).ThenInclude(x => x.Task)
+            .SingleOrDefaultAsync(x => x.Id == id && x.OperationalProjectId == projectId, ct);
         if (plan is null) return null;
         if (plan.IsClosed)
             throw new RollingPlanException(RollingPlanCodes.Closed, "Tuần này đã đóng nên chỉ xem được. Chỉ ghi bổ sung nguyên nhân chậm.");
         CrmConcurrency.Apply(db, plan, request.RowVersion);
         var baseline = await db.CmScheduleBaselines.AsNoTracking().SingleAsync(x => x.Id == plan.BaselineId, ct);
         var requested = await ValidatedLinesAsync(projectId, baseline, request.Lines, ct);
+        var lateTaskIds = StatesOf(plan, await SiteManagerAsync(plan.BaselineId, ct), await ThresholdOfAsync(plan, ct))
+            .Where(x => x.IsLate).Select(x => x.Line.TaskId).ToHashSet();
+        // A cause may change only on a line that is late now, the same rule as SetLateCause.
+        if (requested.Any(line => !lateTaskIds.Contains(line.TaskId) && line.LateCause != plan.Lines.FirstOrDefault(x => x.TaskId == line.TaskId)?.LateCause))
+            throw new RollingPlanException(RollingPlanCodes.CauseNotAllowed, "Không ghi được nguyên nhân: dòng này không chậm.");
         var now = time.GetUtcNow().UtcDateTime;
         db.RollingPlanLines.RemoveRange(plan.Lines.Where(x => requested.All(line => line.TaskId != x.TaskId)));
         foreach (var line in requested)
@@ -149,9 +155,9 @@ public sealed class RollingPlanService(AppDbContext db, IProjectAccessService ac
     public async Task FreezeDueAsync(int? projectId, CancellationToken ct)
     {
         var today = await TodayAsync(ct);
-        var due = (await db.RollingPlans.Include(x => x.Lines).ThenInclude(x => x.Task)
-                .Where(x => x.FrozenAt == null && (projectId == null || x.OperationalProjectId == projectId)).ToListAsync(ct))
-            .Where(x => RollingPlanMath.IsClosed(x.WeekStart, today)).ToList();
+        var lastClosedWeek = today.AddDays(-RollingPlanMath.WeekDays);
+        var due = await db.RollingPlans.Include(x => x.Lines).ThenInclude(x => x.Task)
+            .Where(x => x.FrozenAt == null && x.WeekStart <= lastClosedWeek && (projectId == null || x.OperationalProjectId == projectId)).ToListAsync(ct);
         if (due.Count == 0) return;
         var threshold = await CmScheduleService.ReadDelayThresholdAsync(db, ct);
         var siteManagers = await SiteManagersAsync(due, ct);

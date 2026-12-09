@@ -252,9 +252,22 @@ export function RollingPlanPanel({ projectId }: { projectId: number }) {
       await load(data.id);
     } catch (cause) {
       setActionError(uiError(cause));
-      // Another user changed the plan: load it again so the next save carries the current version.
-      if ((cause as { response?: { status?: number } }).response?.status === 409 && plan)
-        void open(plan.id);
+      // The failed attempt is over; a retry is a new save and must not replay the old key.
+      idempotencyKey.current = randomId();
+      // Another user changed the plan: take the current version so a retry can succeed, and keep what was typed.
+      const planId = editor.planId;
+      if (
+        (cause as { response?: { status?: number } }).response?.status === 409 &&
+        planId !== null
+      ) {
+        try {
+          const { data } = await rollingPlansApi.get(projectId, planId);
+          setPlan(data);
+          setEditor((current) => current && { ...current, rowVersion: data.rowVersion });
+        } catch {
+          // The error above already tells the person what happened; the editor stays as it is.
+        }
+      }
     } finally {
       setBusy(false);
     }

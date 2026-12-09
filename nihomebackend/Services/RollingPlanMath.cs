@@ -6,7 +6,7 @@ namespace NihomeBackend.Services;
 public static class RollingPlanMath
 {
     private const int WindowDays = 14;
-    private const int WeekDays = 7;
+    public const int WeekDays = 7;
 
     public static DateOnly MondayOf(DateOnly day) => day.AddDays(-(((int)day.DayOfWeek + 6) % WeekDays));
 

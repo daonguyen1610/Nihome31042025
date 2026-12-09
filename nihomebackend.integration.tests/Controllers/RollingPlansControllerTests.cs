@@ -64,6 +64,29 @@ public sealed class RollingPlansControllerTests(NihomeWebApplicationFactory fact
         await ExpectErrorAsync(await SendAsync(HttpMethod.Post, Path(f.ProjectId), Plan(f, f.Monday, 70), HttpStatusCode.Conflict), "ROLLING_PLAN_EXISTS");
     }
     [Fact]
+    public async Task Edit_NeedsTheCurrentVersion_AndAMissedUpdateIsRefused()
+    {
+        var f = await SeedAsync();
+        await LoginAsync("SITE_COMMANDER");
+        var created = await ReadJsonAsync(await SendAsync(HttpMethod.Post, Path(f.ProjectId), Plan(f, f.Monday, 60), HttpStatusCode.Created));
+        var url = $"{Path(f.ProjectId)}/{created.GetProperty("id").GetInt32()}";
+        var edit = new { rowVersion = Version(created), lines = ((dynamic)Plan(f, f.Monday, 70)).lines };
+        (await SendAsync(HttpMethod.Put, url, edit, HttpStatusCode.OK)).Dispose();
+        // A second person still holds the old version and must reload first.
+        (await SendAsync(HttpMethod.Put, url, edit, HttpStatusCode.Conflict)).Dispose();
+        (await ReadJsonAsync(await Client.GetAsync(url))).GetProperty("lines")[0].GetProperty("expectedWeek1Percent").GetDecimal().Should().Be(70m);
+    }
+    [Fact]
+    public async Task LateCause_CannotBeWrittenOnALineThatIsNotLate()
+    {
+        var f = await SeedAsync();
+        await LoginAsync("SITE_COMMANDER");
+        var created = await ReadJsonAsync(await SendAsync(HttpMethod.Post, Path(f.ProjectId), Plan(f, f.Monday, 60), HttpStatusCode.Created));
+        var withCause = new { rowVersion = Version(created), lines = new[] { new { taskId = f.ConcreteId, responsibleUserId = f.SiteCommanderId, expectedWeek1Percent = 60, expectedWeek2Percent = 85, lateCause = "Không có lý do" } } };
+        await ExpectErrorAsync(await SendAsync(HttpMethod.Put, $"{Path(f.ProjectId)}/{created.GetProperty("id").GetInt32()}", withCause, HttpStatusCode.Conflict), "ROLLING_PLAN_CAUSE_NOT_ALLOWED");
+        (await WithDbAsync(db => db.RollingPlanLines.AsNoTracking().AnyAsync(x => x.LateCause != null))).Should().BeFalse();
+    }
+    [Fact]
     public async Task ProjectWithoutAPublishedSchedule_CannotBePlanned()
     {
         var f = await SeedAsync(withBaseline: false);

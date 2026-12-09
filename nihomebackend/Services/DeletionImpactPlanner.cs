@@ -483,7 +483,7 @@ internal static class DeletionImpactPlanner
         // Look-ahead plans belong to the Project and hold no files, so they go with it (FR-058).
         await AddAsync(items, "operations.rollingPlans", DeletionImpactActions.Delete,
             db.RollingPlans.Where(item => item.OperationalProjectId == projectId), item => item.Id,
-            item => item.OperationalProject.Code, ct);
+            item => item.WeekStart.Day.ToString() + "/" + item.WeekStart.Month.ToString() + "/" + item.WeekStart.Year.ToString(), ct);
         await AddAsync(items, "design.taskDependencies", DeletionImpactActions.Delete,
             db.ConstructionTaskDependencies.Where(item => constructionTaskIds.Contains(item.TaskId) ||
                 constructionTaskIds.Contains(item.PredecessorTaskId)),
