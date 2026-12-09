@@ -36,6 +36,7 @@ public static class ApprovalEmailRecipients
         var (cc, skipped) = Split(deciders.Concat(flowCc ?? []).Where(p => p.Id != submitter.Id).DistinctBy(p => p.Id));
         return new(submitter, null, cc, skipped);
     }
+    // The submitter stays in CC even when they are also the approver, as before the flow CC list existed.
     private static IEnumerable<ApprovalEmailPerson> CcOf(ApprovalEmailPerson submitter, IEnumerable<ApprovalEmailPerson> flowCc,
         int approverId) => flowCc.Prepend(submitter).Where(p => p.Id == submitter.Id || p.Id != approverId).DistinctBy(p => p.Id);
 

@@ -55,12 +55,12 @@ public sealed class IfcReleaseEmails(AppDbContext db, ApprovalEmailService email
 
     private static Dictionary<string, string> Values(IfcRelease release, Context context, string stepName, string sender,
         string? reason) => new()
-    {
-        ["releaseNumber"] = release.ReleaseNumber,
-        ["releaseTitle"] = release.Title,
-        ["projectCode"] = context.ProjectCode,
-        ["stepName"] = stepName,
-        ["senderName"] = sender,
-        ["reason"] = reason ?? "",
-    };
+        {
+            ["releaseNumber"] = release.ReleaseNumber,
+            ["releaseTitle"] = release.Title,
+            ["projectCode"] = context.ProjectCode,
+            ["stepName"] = stepName,
+            ["senderName"] = sender,
+            ["reason"] = reason ?? "",
+        };
 }

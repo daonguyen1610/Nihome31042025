@@ -18,10 +18,10 @@
   {
     "key": "emailTemplate.when.approvalQueue",
     "category": "emailTemplates",
-    "vi": "Gửi khi một bước duyệt chuyển tới người xử lý hoặc có kết quả. Hiện gồm Xem xét hợp đồng.",
-    "en": "Sent when an approval step reaches the person who must act, or when a result is known. Today it covers contract review.",
-    "zh": "审批步骤转到处理人或有结果时发送。目前包括合同审核。",
-    "ja": "承認ステップが担当者に回ったとき、または結果が出たときに送信します。現在は契約レビューが対象です。"
+    "vi": "Gửi khi một bước duyệt chuyển tới người xử lý hoặc có kết quả.",
+    "en": "Sent when an approval step reaches the person who must act, or when a result is known.",
+    "zh": "审批步骤转到处理人或有结果时发送。",
+    "ja": "承認ステップが担当者に回ったとき、または結果が出たときに送信します。"
   },
   {
     "key": "approvalQueue.pick",

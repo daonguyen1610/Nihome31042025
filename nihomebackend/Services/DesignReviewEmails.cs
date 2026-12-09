@@ -53,7 +53,8 @@ public sealed class DesignReviewEmails(AppDbContext db, ApprovalEmailService ema
     {
         DesignReviewStage.Concept => "Thiết kế ý tưởng",
         DesignReviewStage.BasicDesign => "Thiết kế cơ sở",
-        _ => "Thiết kế chi tiết",
+        DesignReviewStage.ShopDrawing => "Thiết kế chi tiết",
+        _ => throw new ArgumentOutOfRangeException(nameof(stage), stage, "Add the stage name for the email."),
     };
 
     private static Dictionary<string, string> Values(DesignReview review, Context context, string sender, string? reason) => new()

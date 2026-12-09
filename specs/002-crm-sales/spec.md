@@ -424,8 +424,8 @@ Kinh doanh ghi khảo sát gắn Cơ hội và Dự án, kèm ảnh, video, đi�
 | MaterialRequest | PM trong hạn mức hoặc BGĐ khi cần | Không | Yêu cầu, kết quả, hủy |
 | VariationOrderCheck | Người có quyền CM review VO, trừ người lập | Không | Yêu cầu, kết quả |
 | VariationOrder | PM trong hạn mức B, vượt hạn mức cần quyền riêng | Không | Yêu cầu, kết quả |
-| DesignTask | Người duyệt của đầu việc, kèm CC | Có (giai đoạn 4): yêu cầu, duyệt, từ chối | Danh sách chọn người duyệt ẩn người thiếu email |
-| DesignReview | Người nhận trình duyệt chỉ góp ý | Có (giai đoạn 4): trình nội bộ, trả lại nội bộ | Danh sách chọn người nhận ẩn người thiếu email |
+| DesignTask | Người duyệt của đầu việc, kèm CC | Có (giai đoạn 4): yêu cầu, duyệt, từ chối | Danh sách chọn người duyệt chưa ẩn người thiếu email (Target) |
+| DesignReview | Người nhận trình duyệt chỉ góp ý | Có (giai đoạn 4): trình nội bộ, trả lại nội bộ | Danh sách chọn người nhận chưa ẩn người thiếu email (Target) |
 | CmSchedule | PM dự án | Yêu cầu duyệt, có xem trước | Kết quả, công tắc |
 | ProjectSchedule | Người duyệt do người gửi chọn | Gửi duyệt, phát hành, thay đổi | Từ chối, công tắc |
 | IfcRelease | Người giữ bước (Chủ nhiệm, PM) | Có (giai đoạn 4): yêu cầu, phát hành, trả lại, rút | Nhắc quá hạn (đã có thông báo trong ứng dụng) |
