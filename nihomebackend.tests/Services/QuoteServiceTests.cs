@@ -666,9 +666,9 @@ public class QuoteServiceTests : IDisposable
 
         // A note alone keeps the line; a negative value gets the coded error, not a generic one.
         var noted = await _sut.UpdateAsync(quote.Id, Request(quote.RowVersion, 1_000_000_000m, "Gửi bản giấy"),
-            user.Id, canManage: true, canSeeAll: true);
+            user.Id, canManage: true, canSeeAll: true) ?? throw new InvalidOperationException();
         var negative = await Assert.ThrowsAsync<QuoteOperationException>(() => _sut.UpdateAsync(quote.Id,
-            Request(noted!.RowVersion, -5m), user.Id, canManage: true, canSeeAll: true));
+            Request(noted.RowVersion, -5m), user.Id, canManage: true, canSeeAll: true));
         Assert.Equal(quote.Items.Single().Id, noted.Items.Single().Id);
         Assert.Equal("QUOTE_BOQ_MANUAL_SUBTOTAL_REQUIRED", negative.Code);
 
