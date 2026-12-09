@@ -267,9 +267,13 @@ test("addressed Procurement user views and acknowledges released IFC", async ({
       fixtureSql(
         `DELETE FROM design_review_documents WHERE DesignReviewId IN (SELECT Id FROM design_reviews WHERE DesignProjectId=${designId}); DELETE FROM design_review_recipients WHERE DesignReviewId IN (SELECT Id FROM design_reviews WHERE DesignProjectId=${designId}); DELETE FROM design_reviews WHERE DesignProjectId=${designId};`,
       );
-      fixtureSql(`UPDATE shop_drawings SET Status=N'Rejected' WHERE DesignProjectId=${designId};`);
+      // Shop drawings can no longer be deleted on their own (N-03: cancel with a reason). The fixture
+      // file never reached Drive, so drop its path; otherwise the project delete waits on that file.
+      fixtureSql(
+        `UPDATE shop_drawings SET Status=N'Rejected', FilePath=NULL WHERE DesignProjectId=${designId};`,
+      );
       // The isolated released fixture bypasses Drive. Retire only its host-only
-      // replica; the source delete API removes the physical file.
+      // replica; deleting the project root below removes the drawing and its file.
       if (rootId && drawingId)
         fixtureSql(
           `UPDATE project_documents SET DesiredOperation=N'None', SyncStatus=N'Deleted', DeletedAt=SYSUTCDATETIME(), NextSyncAttemptAt=NULL WHERE OperationalProjectId=${rootId} AND SourceEntityType=N'ShopDrawing' AND SourceRecordId=${drawingId} AND SourceType=N'ExistingManagedFile' AND DriveFileId IS NULL AND DeletedAt IS NULL;`,
@@ -288,7 +292,6 @@ test("addressed Procurement user views and acknowledges released IFC", async ({
           expect(deleted.status(), await deleted.text()).toBe(204);
         }
       }
-      if (drawingId) await hardDeleteBusinessRoot(api, headers, `/api/shop-drawings/${drawingId}`);
     }
     if (rootId) await hardDeleteBusinessRoot(api, headers, `/api/operational-projects/${rootId}`);
     await hardDeleteBusinessRoot(api, headers, `/api/customers/${customerId}`);
