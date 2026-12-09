@@ -641,6 +641,46 @@ public class QuoteServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task UpdateAsync_Boq_KeptFileValue_RepricesOnlyWhenChangedAndStillLatest()
+    {
+        var (user, opp) = await SeedOpportunityAsync();
+        var boq = await SeedApprovedProjectBoqAsync(opp.OperationalProjectId!.Value, user.Id);
+        boq.TemplateCode = ProjectBoqTemplateCatalog.OtherCode;
+        boq.SourceFileName = "BOQ-C-hawk.xlsx";
+        await _db.SaveChangesAsync();
+        var quote = await _sut.CreateAsync(new CreateQuoteRequest
+        {
+            OpportunityId = opp.Id,
+            Method = QuoteMethod.Boq,
+            ProjectBoqRevisionId = boq.Id,
+            BoqManualSubtotal = 1_000_000_000m,
+        }, user.Id, canManage: true);
+        UpdateQuoteRequest Request(string rowVersion, decimal typed, string? note = null) => new()
+        {
+            RowVersion = rowVersion,
+            Method = QuoteMethod.Boq,
+            ProjectBoqRevisionId = boq.Id,
+            BoqManualSubtotal = typed,
+            Note = note,
+        };
+
+        // A note alone keeps the line; a negative value gets the coded error, not a generic one.
+        var noted = await _sut.UpdateAsync(quote.Id, Request(quote.RowVersion, 1_000_000_000m, "Gửi bản giấy"),
+            user.Id, canManage: true, canSeeAll: true);
+        var negative = await Assert.ThrowsAsync<QuoteOperationException>(() => _sut.UpdateAsync(quote.Id,
+            Request(noted!.RowVersion, -5m), user.Id, canManage: true, canSeeAll: true));
+        Assert.Equal(quote.Items.Single().Id, noted.Items.Single().Id);
+        Assert.Equal("QUOTE_BOQ_MANUAL_SUBTOTAL_REQUIRED", negative.Code);
+
+        // Once a newer BOQ is approved, the old kept file cannot be re-priced.
+        await SeedApprovedProjectBoqAsync(opp.OperationalProjectId!.Value, user.Id, ("Đầu báo khói", "cái", 1m, 1m));
+        var stale = await Assert.ThrowsAsync<QuoteOperationException>(() => _sut.UpdateAsync(quote.Id,
+            Request(noted.RowVersion, 1_100_000_000m), user.Id, canManage: true, canSeeAll: true));
+        Assert.Contains("mới nhất", stale.Message);
+        Assert.Equal(1_000_000_000m, (await _db.Quotes.AsNoTracking().SingleAsync(x => x.Id == quote.Id)).Subtotal);
+    }
+
+    [Fact]
     public async Task CreateAsync_Boq_WithoutProjectBoq_Throws()
     {
         var (user, opp) = await SeedOpportunityAsync();
