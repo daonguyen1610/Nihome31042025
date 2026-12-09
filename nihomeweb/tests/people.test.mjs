@@ -3,12 +3,18 @@ import { readFile } from "node:fs/promises";
 import test from "node:test";
 import ts from "typescript";
 
-const source = await readFile(new URL("../src/lib/people.ts", import.meta.url), "utf8");
-const compiled = ts.transpileModule(source, {
-  compilerOptions: { module: ts.ModuleKind.ES2022, target: ts.ScriptTarget.ES2022 },
-}).outputText;
+const compile = async (path) =>
+  ts.transpileModule(await readFile(new URL(path, import.meta.url), "utf8"), {
+    compilerOptions: { module: ts.ModuleKind.ES2022, target: ts.ScriptTarget.ES2022 },
+  }).outputText;
+const dataUrl = (code) => "data:text/javascript;base64," + Buffer.from(code).toString("base64");
+// people.ts imports the shared email rule through the "@/" alias, which plain Node cannot resolve.
+const compiled = (await compile("../src/lib/people.ts")).replace(
+  '"@/lib/validation"',
+  JSON.stringify(dataUrl(await compile("../src/lib/validation.ts"))),
+);
 const { personOption, projectMemberOption, mergePeople, collectPeoplePages, projectPositionLabel } =
-  await import("data:text/javascript;base64," + Buffer.from(compiled).toString("base64"));
+  await import(dataUrl(compiled));
 const t = (key) =>
   ({
     "role.architect": "Architect",
