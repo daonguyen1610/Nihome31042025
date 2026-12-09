@@ -318,7 +318,10 @@ public sealed class BusinessRootHardDeletePlanService(
         var reminders = await db.ContractReminders.AsNoTracking().Where(item => item.ContractId == id)
             .OrderBy(item => item.Id).Select(item => new { item.Id, item.Status }).ToListAsync(ct);
         var approvalEmails = await db.ApprovalEmails.AsNoTracking()
-            .Where(item => item.RefEntityType == "Contract" && item.RefEntityId == id).OrderBy(item => item.Id)
+            .Where(item => item.RefEntityType == "Contract" && item.RefEntityId == id ||
+                item.RefEntityType == "ContractAppendix" &&
+                db.ContractAppendices.Any(appendix => appendix.Id == item.RefEntityId && appendix.ContractId == id))
+            .OrderBy(item => item.Id)
             .Select(item => new { item.Id, item.Status }).ToListAsync(ct);
         var attachments = await db.ContractAttachments.AsNoTracking()
             .Where(item => item.ContractId == id).OrderBy(item => item.Id)
@@ -896,7 +899,10 @@ public sealed class ContractHardDeleteHandler(
         var root = await Db.Contracts.SingleAsync(item => item.Id == id, ct);
         Db.ContractReminders.RemoveRange(await Db.ContractReminders.Where(item => item.ContractId == id).ToListAsync(ct));
         Db.ApprovalEmails.RemoveRange(await Db.ApprovalEmails
-            .Where(item => item.RefEntityType == "Contract" && item.RefEntityId == id).ToListAsync(ct));
+            .Where(item => item.RefEntityType == "Contract" && item.RefEntityId == id ||
+                item.RefEntityType == "ContractAppendix" &&
+                Db.ContractAppendices.Any(appendix => appendix.Id == item.RefEntityId && appendix.ContractId == id))
+            .ToListAsync(ct));
         Db.ContractCareActivities.RemoveRange(
             await Db.ContractCareActivities.Where(item => item.ContractId == id).ToListAsync(ct));
         Db.ContractLegalActivations.RemoveRange(

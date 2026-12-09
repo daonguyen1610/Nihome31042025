@@ -49,6 +49,16 @@ public sealed class ApprovalEmailService(AppDbContext db, IEmailService email, I
         return users.Where(u => !ApprovalEmailRecipients.HasEmail(u.Email)).Select(u => (u.Id, u.FullName ?? u.Email)).ToList();
     }
 
+    /// <summary>Stops a send when one of the people has no valid email, naming them (FR-042).</summary>
+    public async Task EnsureReachableAsync(IEnumerable<int> userIds, CancellationToken ct)
+    {
+        var missing = await WithoutEmailAsync(userIds, ct);
+        if (missing.Count > 0) throw new ApprovalEmailMissingException(missing);
+    }
+
+    public async Task<string> NameOfAsync(int userId, CancellationToken ct) =>
+        await db.Users.AsNoTracking().Where(u => u.Id == userId).Select(u => u.FullName ?? u.Email).FirstOrDefaultAsync(ct) ?? "";
+
     /// <summary>Adds the request rows for an approver and their delegates. Saves nothing: the flow's own save commits them.</summary>
     public async Task EnqueueRequestAsync(string code, string refType, int refId, int approverId, int submitterId,
         IReadOnlySet<int> authorIds, Dictionary<string, string> values, string link, CancellationToken ct)

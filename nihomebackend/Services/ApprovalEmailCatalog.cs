@@ -14,8 +14,12 @@ public static class ApprovalEmailCatalog
 {
     public const string Link = "{{link}}";
     private static readonly string[] BaseTokens = ["recipientName", "senderName", "contractNumber", "link"];
+    private static readonly string[] AppendixTokens = [.. BaseTokens, "appendixTitle"];
 
-    private static string Body(string heading, string intro, string action) => EmailTemplateBaseline.Wrap(heading,
+    private const string ContractFooter = "NICON · Thông báo xem xét hợp đồng";
+    private const string AppendixFooter = "NICON · Thông báo duyệt phụ lục hợp đồng";
+
+    private static string Body(string heading, string intro, string action, string footer = ContractFooter) => EmailTemplateBaseline.Wrap(heading,
         """
         <p style="margin:0 0 16px;font-size:15px;line-height:24px">Kính gửi <strong>{{recipientName}}</strong>,</p>
         <p style="margin:0 0 18px;font-size:14px;line-height:22px">[[intro]]</p>
@@ -23,7 +27,7 @@ public static class ApprovalEmailCatalog
         <p style="margin:16px 0 0;font-size:13px;line-height:20px;color:#64748b">Email này chỉ thông báo; quyết định được thực hiện trong hệ thống.</p>
         <p style="margin:22px 0 0;font-size:14px;line-height:22px">Trân trọng,<br /><strong>NICON</strong></p>
         """.Replace("[[intro]]", intro).Replace("[[action]]", action),
-        "NICON · Thông báo xem xét hợp đồng");
+        footer);
 
     public static readonly IReadOnlyList<ApprovalEmailDefinition> All =
     [
@@ -45,13 +49,34 @@ public static class ApprovalEmailCatalog
             Body("HỢP ĐỒNG BỊ TRẢ LẠI · {{contractNumber}}",
                 "<strong>{{senderName}}</strong> trả lại hợp đồng <strong>{{contractNumber}}</strong>. Lý do: {{reason}}",
                 "Mở hợp đồng để sửa")),
+        new("appendix.review-requested", ApprovalEmailKinds.Request, PendingApprovalSources.ContractAppendix,
+            "approvalEmail.appendix.requested", AppendixTokens,
+            Sample(appendixTitle: "VO1 – Thay đổi vật liệu sàn"),
+            "NICON – Duyệt phụ lục {{appendixTitle}} của hợp đồng {{contractNumber}}",
+            Body("YÊU CẦU DUYỆT PHỤ LỤC · {{contractNumber}}",
+                "<strong>{{senderName}}</strong> đã gửi phụ lục <strong>{{appendixTitle}}</strong> của hợp đồng <strong>{{contractNumber}}</strong> để anh/chị duyệt.",
+                "Mở hợp đồng để duyệt phụ lục", AppendixFooter)),
+        new("appendix.review-approved", ApprovalEmailKinds.Result, PendingApprovalSources.ContractAppendix,
+            "approvalEmail.appendix.approved", AppendixTokens,
+            Sample(appendixTitle: "VO1 – Thay đổi vật liệu sàn"),
+            "NICON – Phụ lục {{appendixTitle}} của hợp đồng {{contractNumber}} đã được duyệt",
+            Body("PHỤ LỤC ĐÃ ĐƯỢC DUYỆT · {{contractNumber}}",
+                "Phụ lục <strong>{{appendixTitle}}</strong> của hợp đồng <strong>{{contractNumber}}</strong> đã được duyệt.",
+                "Mở hợp đồng", AppendixFooter)),
+        new("appendix.review-rejected", ApprovalEmailKinds.Result, PendingApprovalSources.ContractAppendix,
+            "approvalEmail.appendix.rejected", [.. AppendixTokens, "reason"],
+            Sample(reason: "Chưa đủ căn cứ", appendixTitle: "VO1 – Thay đổi vật liệu sàn"),
+            "NICON – Phụ lục {{appendixTitle}} của hợp đồng {{contractNumber}} bị từ chối",
+            Body("PHỤ LỤC BỊ TỪ CHỐI · {{contractNumber}}",
+                "<strong>{{senderName}}</strong> từ chối phụ lục <strong>{{appendixTitle}}</strong> của hợp đồng <strong>{{contractNumber}}</strong>. Lý do: {{reason}}",
+                "Mở hợp đồng để sửa", AppendixFooter)),
     ];
 
     public static ApprovalEmailDefinition? Find(string code) => All.FirstOrDefault(d => d.Code == code);
 
     public static bool IsManaged(string code) => Find(code) is not null;
 
-    private static Dictionary<string, string> Sample(string? reason = null)
+    private static Dictionary<string, string> Sample(string? reason = null, string? appendixTitle = null)
     {
         var data = new Dictionary<string, string>
         {
@@ -61,6 +86,7 @@ public static class ApprovalEmailCatalog
             ["link"] = "https://nihome.example/admin/contracts/14",
         };
         if (reason is not null) data["reason"] = reason;
+        if (appendixTitle is not null) data["appendixTitle"] = appendixTitle;
         return data;
     }
 }

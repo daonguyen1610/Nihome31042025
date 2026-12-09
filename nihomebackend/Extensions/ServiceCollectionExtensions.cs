@@ -141,6 +141,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IQuoteApprovalEmailService>(provider => provider.GetRequiredService<QuoteApprovalEmailService>());
         services.AddHostedService<QuoteApprovalEmailWorker>();
         services.AddScoped<ApprovalEmailService>();
+        services.AddScoped<ContractAppendixEmails>();
         services.AddHostedService<ApprovalEmailWorker>();
         services.AddSingleton<IUtf8CsvParser, Utf8CsvParser>();
         services.AddSingleton<IMaterialRateSpreadsheetService, MaterialRateSpreadsheetService>();

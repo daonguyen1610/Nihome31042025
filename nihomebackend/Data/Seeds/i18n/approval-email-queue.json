@@ -326,5 +326,37 @@
     "en": "Approval emails waiting or being sent. Wait until they finish or handle them in Email templates, then delete again",
     "zh": "审批邮件正在等待或发送中。请等待完成，或在邮件模板中处理后再删除",
     "ja": "承認メールが送信待ちまたは送信中です。完了を待つか、メールテンプレートで対応してから再度削除してください"
+  },
+  {
+    "key": "approvalQueue.token.appendixTitle",
+    "category": "emailTemplates",
+    "vi": "Phụ lục (số VO và tên)",
+    "en": "Appendix (VO number and title)",
+    "zh": "附录（VO编号和名称）",
+    "ja": "付録（VO番号と名称）"
+  },
+  {
+    "key": "approvalEmail.appendix.requested",
+    "category": "emailTemplates",
+    "vi": "Duyệt phụ lục hợp đồng: gửi người duyệt",
+    "en": "Contract appendix: request to the approver",
+    "zh": "合同附录：发给审批人",
+    "ja": "契約付録：承認者への依頼"
+  },
+  {
+    "key": "approvalEmail.appendix.approved",
+    "category": "emailTemplates",
+    "vi": "Duyệt phụ lục hợp đồng: đã duyệt, gửi người gửi",
+    "en": "Contract appendix: approved, to the sender",
+    "zh": "合同附录：已批准，发给送审人",
+    "ja": "契約付録：承認済み、送信者へ"
+  },
+  {
+    "key": "approvalEmail.appendix.rejected",
+    "category": "emailTemplates",
+    "vi": "Duyệt phụ lục hợp đồng: từ chối, gửi người gửi",
+    "en": "Contract appendix: rejected, to the sender",
+    "zh": "合同附录：已拒绝，发给送审人",
+    "ja": "契約付録：却下、送信者へ"
   }
 ]

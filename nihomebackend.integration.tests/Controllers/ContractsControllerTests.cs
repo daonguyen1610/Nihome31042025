@@ -2762,6 +2762,81 @@ public class ContractsControllerTests : IntegrationTestBase
         (await Client.GetAsync($"/api/customers/{customerId}")).StatusCode.Should().Be(HttpStatusCode.OK);
     }
 
+    private async Task<(int ContractId, int VoId)> SubmittedAppendixDraftAsync()
+    {
+        var customerId = await CreateCustomerAsync();
+        var contractId = await CreateContractAsync(customerId, status: "Signed", value: 500_000_000m);
+        var create = await Client.PostAsJsonAsync($"/api/contracts/{contractId}/appendices",
+            new { title = "VO email", reason = "Khách đổi vật liệu", valueDelta = 10_000_000m });
+        create.StatusCode.Should().Be(HttpStatusCode.Created);
+        return (contractId, (await ReadJsonAsync(create)).GetProperty("id").GetInt32());
+    }
+
+    private Task<List<ApprovalEmail>> AppendixEmailsAsync(int voId) => WithDbAsync(db =>
+        db.ApprovalEmails.AsNoTracking().Where(e => e.RefEntityType == "ContractAppendix" && e.RefEntityId == voId)
+            .OrderBy(e => e.Id).ToListAsync());
+
+    [Fact]
+    public async Task ContractAppendix_QueuesTheRequestToEveryApproverAndTheResultToTheSender()
+    {
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
+        var senderId = await SeededUserIdAsync("DEPT_HEAD:CRM");
+        var boardId = await SeededUserIdAsync("BGD");
+        var (contractId, voId) = await SubmittedAppendixDraftAsync();
+
+        (await Client.PostAsync($"/api/contracts/{contractId}/appendices/{voId}/submit", null))
+            .StatusCode.Should().Be(HttpStatusCode.OK);
+
+        var requests = await AppendixEmailsAsync(voId);
+        requests.Should().OnlyContain(e => e.TemplateCode == "appendix.review-requested" && e.Status == ApprovalEmail.Pending);
+        requests.Select(e => e.ToUserId).Should().Contain(boardId).And.NotContain(senderId);
+        requests.Should().OnlyContain(e => e.Body.Contains($"/admin/contracts/{contractId}"));
+
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "BGD"));
+        (await Client.PostAsJsonAsync($"/api/contracts/{contractId}/appendices/{voId}/approve", new { note = "OK" }))
+            .StatusCode.Should().Be(HttpStatusCode.OK);
+
+        var result = (await AppendixEmailsAsync(voId)).Single(e => e.TemplateCode == "appendix.review-approved");
+        result.ToUserId.Should().Be(senderId);
+    }
+
+    [Fact]
+    public async Task ContractAppendix_Submit_IsBlockedWhenAnApproverHasNoEmail()
+    {
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
+        var boardId = await SeededUserIdAsync("BGD");
+        var originalEmail = "";
+        try
+        {
+            var (contractId, voId) = await SubmittedAppendixDraftAsync();
+            await WithDbAsync(async db =>
+            {
+                var board = await db.Users.SingleAsync(u => u.Id == boardId);
+                originalEmail = board.Email;
+                board.Email = "";
+                await db.SaveChangesAsync();
+            });
+
+            var blocked = await Client.PostAsync($"/api/contracts/{contractId}/appendices/{voId}/submit", null);
+
+            blocked.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+            var body = await ReadJsonAsync(blocked);
+            body.GetProperty("code").GetString().Should().Be("APPROVAL_EMAIL_MISSING");
+            body.GetProperty("people").EnumerateArray().Select(p => p.GetProperty("userId").GetInt32()).Should().Contain(boardId);
+            (await WithDbAsync(db => db.ContractAppendices.AsNoTracking().SingleAsync(v => v.Id == voId)))
+                .Status.Should().Be(ContractAppendixStatus.Draft);
+            (await AppendixEmailsAsync(voId)).Should().BeEmpty();
+        }
+        finally
+        {
+            await WithDbAsync(async db =>
+            {
+                (await db.Users.SingleAsync(u => u.Id == boardId)).Email = originalEmail;
+                await db.SaveChangesAsync();
+            });
+        }
+    }
+
     [Fact]
     public async Task DeleteApprovedAppendix_AsOwningSale_SucceedsAndRestoresCurrentValue()
     {

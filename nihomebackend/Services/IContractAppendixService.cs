@@ -16,7 +16,7 @@ public interface IContractAppendixService
     Task<ContractAppendixResponse?> CreateAsync(int contractId, UpsertContractAppendixRequest req, int callerUserId, bool canSeeAll, CancellationToken ct = default);
     Task<ContractAppendixResponse?> UpdateAsync(int contractId, int voId, UpsertContractAppendixRequest req, int callerUserId, bool canSeeAll, CancellationToken ct = default);
     Task<ContractAppendixResponse?> SubmitAsync(int contractId, int voId, int callerUserId, bool canSeeAll, CancellationToken ct = default);
-    Task<ContractAppendixResponse?> ApproveAsync(int contractId, int voId, string? note, int callerUserId, bool canSeeAll, CancellationToken ct = default);
-    Task<ContractAppendixResponse?> RejectAsync(int contractId, int voId, string? note, int callerUserId, bool canSeeAll, CancellationToken ct = default);
+    Task<ContractAppendixResponse?> ApproveAsync(int contractId, int voId, string? note, int callerUserId, bool canSeeAll, CancellationToken ct = default, int? actedByUserId = null);
+    Task<ContractAppendixResponse?> RejectAsync(int contractId, int voId, string? note, int callerUserId, bool canSeeAll, CancellationToken ct = default, int? actedByUserId = null);
     Task<bool> DeleteAsync(int contractId, int voId, int callerUserId, bool canSeeAll, CancellationToken ct = default);
 }
