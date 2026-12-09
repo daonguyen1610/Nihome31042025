@@ -1001,6 +1001,7 @@ public class TenderService(
                 {
                     Id = user.Id,
                     FullName = user.FullName ?? user.Email,
+                    Email = user.Email,
                     RoleCode = user.RoleEntity!.Code,
                     RoleName = user.RoleEntity.Name,
                     RoleLabelKey = user.RoleEntity.LabelKey,

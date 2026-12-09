@@ -3,7 +3,8 @@ import { Link } from "react-router-dom";
 import { Loader2 } from "lucide-react";
 import { useI18n } from "@/lib/i18n";
 import { stepRoleLabel } from "@/lib/approvalStepLabel";
-import { personOption } from "@/lib/people";
+import { candidatesWithoutEmail, personOption } from "@/lib/people";
+import { hasValidEmail } from "@/lib/validation";
 import { formatDate } from "@/lib/displaySettings";
 import { useUiError } from "@/hooks/useUiError";
 import { useToast } from "@/hooks/use-toast";
@@ -94,6 +95,7 @@ export function OpportunityAssessmentPanel({
   const [busy, setBusy] = useState(false);
   const [chain, setChain] = useState<OpportunityAssessmentChain | null>(null);
   const [approvers, setApprovers] = useState<(number | null)[]>([]);
+  const { people: noEmail, everyoneMissingEmail } = candidatesWithoutEmail(chain?.steps ?? []);
   const [dialog, setDialog] = useState<"return" | "stop" | null>(null);
   const [reason, setReason] = useState("");
   const [lostReason, setLostReason] = useState("");
@@ -187,7 +189,11 @@ export function OpportunityAssessmentPanel({
       // A step that only one person can decide is filled in; the sender picks otherwise.
       setApprovers(
         loaded.steps.map((step) =>
-          !step.everyoneApproves && step.candidates.length === 1 ? step.candidates[0].id : null,
+          !step.everyoneApproves &&
+          step.candidates.length === 1 &&
+          hasValidEmail(step.candidates[0])
+            ? step.candidates[0].id
+            : null,
         ),
       );
       setChain(loaded);
@@ -544,7 +550,9 @@ export function OpportunityAssessmentPanel({
                             )
                           }
                           placeholder={t("opportunities.assessment.selectApprover")}
-                          options={step.candidates.map((person) => personOption(person, t))}
+                          options={step.candidates
+                            .filter(hasValidEmail)
+                            .map((person) => personOption(person, t))}
                         />
                       </>
                     )}
@@ -556,6 +564,16 @@ export function OpportunityAssessmentPanel({
                   </div>
                 );
               })}
+              {noEmail.length > 0 && (
+                <p role="alert" className="text-sm text-destructive">
+                  {t(
+                    everyoneMissingEmail
+                      ? "contracts.review.noEmailBlocked"
+                      : "contracts.review.noEmailHidden",
+                    { names: noEmail.map((person) => person.name).join(", ") },
+                  )}
+                </p>
+              )}
               {error && (
                 <p role="alert" className="text-sm text-destructive">
                   {error}
@@ -568,7 +586,7 @@ export function OpportunityAssessmentPanel({
               {t("common.cancel")}
             </Button>
             <Button
-              disabled={busy}
+              disabled={busy || everyoneMissingEmail}
               onClick={() =>
                 void run(
                   () =>
