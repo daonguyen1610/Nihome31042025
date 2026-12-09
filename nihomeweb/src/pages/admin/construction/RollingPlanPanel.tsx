@@ -358,7 +358,7 @@ export function RollingPlanPanel({ projectId }: { projectId: number }) {
               <Button
                 key={item.id}
                 type="button"
-                variant={plan?.id === item.id ? "default" : "outline"}
+                variant={plan?.id === item.id ? "secondary" : "outline"}
                 size="sm"
                 aria-pressed={plan?.id === item.id}
                 className="h-auto shrink-0 flex-col items-start gap-0.5 py-2 text-left"

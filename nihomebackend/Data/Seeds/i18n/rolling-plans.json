@@ -98,18 +98,18 @@
   {
     "key": "rollingPlans.week",
     "category": "rollingPlans",
-    "vi": "Tuần từ {{start}} đến {{end}}",
-    "en": "Week {{start}} to {{end}}",
-    "zh": "{{start}} 至 {{end}} 这一周",
-    "ja": "{{start}} から {{end}} の週"
+    "vi": "Tuần từ {start} đến {end}",
+    "en": "Week {start} to {end}",
+    "zh": "{start} 至 {end} 这一周",
+    "ja": "{start} から {end} の週"
   },
   {
     "key": "rollingPlans.windowEnd",
     "category": "rollingPlans",
-    "vi": "Nhìn trước đến {{end}}",
-    "en": "Looking ahead to {{end}}",
-    "zh": "前瞻至 {{end}}",
-    "ja": "{{end}} まで先読み"
+    "vi": "Nhìn trước đến {end}",
+    "en": "Looking ahead to {end}",
+    "zh": "前瞻至 {end}",
+    "ja": "{end} まで先読み"
   },
   {
     "key": "rollingPlans.status.open",
@@ -346,10 +346,10 @@
   {
     "key": "rollingPlans.error.taskInRollingPlan",
     "category": "rollingPlans",
-    "vi": "Không xóa được công việc vì đang nằm trong kế hoạch cuốn chiếu tuần {{weekStart}}. Hủy công việc thay vì xóa.",
-    "en": "The task cannot be deleted because it is in the look-ahead plan of the week {{weekStart}}. Cancel the task instead.",
-    "zh": "无法删除该任务，因为它在 {{weekStart}} 这一周的滚动计划中。请改为取消任务。",
-    "ja": "作業は {{weekStart}} の週のローリング計画に含まれるため削除できません。削除の代わりに取消してください。"
+    "vi": "Không xóa được công việc vì đang nằm trong kế hoạch cuốn chiếu tuần {weekStart}. Hủy công việc thay vì xóa.",
+    "en": "The task cannot be deleted because it is in the look-ahead plan of the week {weekStart}. Cancel the task instead.",
+    "zh": "无法删除该任务，因为它在 {weekStart} 这一周的滚动计划中。请改为取消任务。",
+    "ja": "作業は {weekStart} の週のローリング計画に含まれるため削除できません。削除の代わりに取消してください。"
   },
   {
     "key": "rollingPlans.edit",
@@ -402,26 +402,26 @@
   {
     "key": "rollingPlans.plannedDates",
     "category": "rollingPlans",
-    "vi": "Kế hoạch gốc: {{start}} đến {{end}}",
-    "en": "Baseline: {{start}} to {{end}}",
-    "zh": "基准计划：{{start}} 至 {{end}}",
-    "ja": "基準計画：{{start}} から {{end}}"
+    "vi": "Kế hoạch gốc: {start} đến {end}",
+    "en": "Baseline: {start} to {end}",
+    "zh": "基准计划：{start} 至 {end}",
+    "ja": "基準計画：{start} から {end}"
   },
   {
     "key": "rollingPlans.currentProgress",
     "category": "rollingPlans",
-    "vi": "Tiến độ hiện tại {{percent}}%",
-    "en": "Current progress {{percent}}%",
-    "zh": "当前进度 {{percent}}%",
-    "ja": "現在の進捗 {{percent}}%"
+    "vi": "Tiến độ hiện tại {percent}%",
+    "en": "Current progress {percent}%",
+    "zh": "当前进度 {percent}%",
+    "ja": "現在の進捗 {percent}%"
   },
   {
     "key": "rollingPlans.deviationValue",
     "category": "rollingPlans",
-    "vi": "{{value}} điểm %",
-    "en": "{{value}} points",
-    "zh": "{{value}} 个百分点",
-    "ja": "{{value}} ポイント"
+    "vi": "{value} điểm %",
+    "en": "{value} points",
+    "zh": "{value} 个百分点",
+    "ja": "{value} ポイント"
   },
   {
     "key": "rollingPlans.lateCauseHint",
@@ -434,18 +434,18 @@
   {
     "key": "rollingPlans.lateCount",
     "category": "rollingPlans",
-    "vi": "{{count}} dòng chậm",
-    "en": "{{count}} late lines",
-    "zh": "{{count}} 条延误",
-    "ja": "遅延 {{count}} 行"
+    "vi": "Chậm: {count}",
+    "en": "Late: {count}",
+    "zh": "延误：{count}",
+    "ja": "遅延：{count}"
   },
   {
     "key": "rollingPlans.lineCount",
     "category": "rollingPlans",
-    "vi": "{{count}} dòng",
-    "en": "{{count}} lines",
-    "zh": "{{count}} 行",
-    "ja": "{{count}} 行"
+    "vi": "{count} dòng",
+    "en": "{count} lines",
+    "zh": "{count} 行",
+    "ja": "{count} 行"
   },
   {
     "key": "rollingPlans.draftTitle",
@@ -458,10 +458,10 @@
   {
     "key": "rollingPlans.missingCauses",
     "category": "rollingPlans",
-    "vi": "Còn {{count}} dòng chậm của tuần trước chưa ghi nguyên nhân: {{names}}. Ghi nguyên nhân ở tuần trước rồi lập kế hoạch này.",
-    "en": "{{count}} late lines of the last plan have no cause yet: {{names}}. Record the causes in the last plan, then make this one.",
-    "zh": "上周计划还有 {{count}} 条延误行未填写原因：{{names}}。请先在上周计划中填写原因，再编制本计划。",
-    "ja": "前回の計画に原因未記入の遅延行が {{count}} 行あります：{{names}}。前回の計画に原因を記入してから、この計画を作成してください。"
+    "vi": "Còn {count} dòng chậm của tuần trước chưa ghi nguyên nhân: {names}. Ghi nguyên nhân ở tuần trước rồi lập kế hoạch này.",
+    "en": "{count} late lines of the last plan have no cause yet: {names}. Record the causes in the last plan, then make this one.",
+    "zh": "上周计划还有 {count} 条延误行未填写原因：{names}。请先在上周计划中填写原因，再编制本计划。",
+    "ja": "前回の計画に原因未記入の遅延行が {count} 行あります：{names}。前回の計画に原因を記入してから、この計画を作成してください。"
   },
   {
     "key": "rollingPlans.causePlaceholder",
@@ -490,9 +490,9 @@
   {
     "key": "rollingPlans.threshold",
     "category": "rollingPlans",
-    "vi": "Ngưỡng chậm: {{value}} điểm %",
-    "en": "Delay threshold: {{value}} points",
-    "zh": "延误阈值：{{value}} 个百分点",
-    "ja": "遅延のしきい値：{{value}} ポイント"
+    "vi": "Ngưỡng chậm: {value} điểm %",
+    "en": "Delay threshold: {value} points",
+    "zh": "延误阈值：{value} 个百分点",
+    "ja": "遅延のしきい値：{value} ポイント"
   }
 ]
