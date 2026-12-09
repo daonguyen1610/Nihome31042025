@@ -217,8 +217,8 @@ test("site commander plans the week on a phone and the PM only reads it", async 
     const responsible = page.getByRole("combobox", { name: "Person in charge", exact: true });
     await responsible.click();
     await page.getByRole("option", { name: site.fullName, exact: true }).click();
-    await page.getByLabel("Expected % end of week 1").fill("60");
-    await page.getByLabel("Expected % end of week 2").fill("100");
+    await page.getByLabel("Week 1 target").fill("60");
+    await page.getByLabel("Week 2 target").fill("100");
     await page.getByRole("button", { name: "Save plan", exact: true }).click();
     await expect(page.getByText("The weekly plan was saved.").first()).toBeVisible();
     const line = page.getByTestId("rolling-plan-line");

@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { AlertTriangle, CheckCircle2, Plus, Trash2 } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
+import { AlertTriangle, Ban, CheckCircle2, CircleDashed, Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -12,7 +11,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { PageEmpty, PageError, PageLoading } from "@/components/PageState";
+import { InlineWarning, PageEmpty, PageError, PageLoading } from "@/components/PageState";
 import { useToast } from "@/hooks/use-toast";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useUiError } from "@/hooks/useUiError";
@@ -30,6 +29,7 @@ import {
   type RollingPlanSuggestedLine,
   type RollingPlanSummary,
 } from "@/services/rollingPlansApi";
+import { ConstructionStatusBadge } from "./constructionUi";
 
 const MAX_PERCENT = 100;
 const WEEK_DAYS = 7;
@@ -96,6 +96,9 @@ const fromLine = (line: RollingPlanLine): LineDraft => ({
 
 const isPercent = (value: string) =>
   value.trim() !== "" && Number(value) >= 0 && Number(value) <= MAX_PERCENT;
+
+/** Late lines first, so the people in the meeting see what needs attention before what is fine. */
+const attentionRank = (line: RollingPlanLine) => (line.needsCause ? 0 : line.isLate ? 1 : 2);
 
 /** Two-week look-ahead plan of the site team (spec 005, User Story 10). */
 export function RollingPlanPanel({ projectId }: { projectId: number }) {
@@ -301,30 +304,16 @@ export function RollingPlanPanel({ projectId }: { projectId: number }) {
   if (error) return <PageError message={error} onRetry={() => void load()} />;
 
   const currentWeekPlanned = summaries.some((x) => !x.isClosed);
+  const showNew = canManage && !editor && !currentWeekPlanned;
+  const showEdit = canManage && !editor && plan !== null && !plan.isClosed;
 
   return (
-    <div className="space-y-4" data-testid="rolling-plans">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-        <p className="max-w-2xl text-sm text-muted-foreground">{t("rollingPlans.description")}</p>
-        {canManage && !editor && !currentWeekPlanned ? (
-          <Button onClick={() => void startNew()} disabled={busy} className="sm:shrink-0">
-            <Plus className="mr-2 h-4 w-4" />
-            {t("rollingPlans.create")}
-          </Button>
-        ) : null}
-      </div>
-      {!canManage ? (
-        <p className="text-sm text-muted-foreground">{t("rollingPlans.noPermission")}</p>
-      ) : null}
-      {actionError ? (
-        <p role="alert" className="text-sm text-danger-strong">
-          {actionError}
-        </p>
-      ) : null}
+    <div className="space-y-5" data-testid="rolling-plans">
       {editor ? (
         <PlanEditor
           editor={editor}
           busy={busy}
+          error={actionError}
           weekLabel={weekLabel(editor.weekStart)}
           onChange={changeLine}
           onRemove={(taskId) =>
@@ -345,102 +334,251 @@ export function RollingPlanPanel({ projectId }: { projectId: number }) {
             setActionError(null);
           }}
         />
-      ) : summaries.length === 0 ? (
-        <PageEmpty message={t("rollingPlans.empty")} />
       ) : (
         <>
-          <div
-            className="flex gap-2 overflow-x-auto pb-1"
-            role="group"
-            aria-label={t("rollingPlans.weekPicker")}
-          >
-            {summaries.map((item) => (
-              <Button
-                key={item.id}
-                type="button"
-                variant={plan?.id === item.id ? "secondary" : "outline"}
-                size="sm"
-                aria-pressed={plan?.id === item.id}
-                className="h-auto shrink-0 flex-col items-start gap-0.5 py-2 text-left"
-                onClick={() => void open(item.id)}
-              >
-                <span>{weekLabel(item.weekStart)}</span>
-                <span className="text-xs font-normal opacity-80">
-                  {t(item.isClosed ? "rollingPlans.status.closed" : "rollingPlans.status.open")}
-                  {item.lateLineCount > 0
-                    ? ` · ${t("rollingPlans.lateCount", { count: item.lateLineCount })}`
-                    : ""}
-                </span>
-              </Button>
-            ))}
-          </div>
-          {plan ? (
-            <section className="space-y-3" aria-label={weekLabel(plan.weekStart)}>
-              <div className="flex flex-wrap items-center gap-2">
-                <h3 className="text-base font-semibold">{weekLabel(plan.weekStart)}</h3>
-                <Badge variant="outline">
-                  {t(plan.isClosed ? "rollingPlans.status.closed" : "rollingPlans.status.open")}
-                </Badge>
-                <span className="text-xs text-muted-foreground">
-                  {t("rollingPlans.windowEnd", { end: date(plan.windowEnd) })}
-                  {" · "}
-                  {t("rollingPlans.threshold", { value: plan.thresholdPercent })}
-                </span>
-                {canManage && !plan.isClosed ? (
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    className="ml-auto"
-                    disabled={busy}
-                    onClick={() => void startEdit(plan)}
+          {summaries.length > 1 || showNew ? (
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+              {summaries.length > 1 ? (
+                <div className="space-y-1 sm:w-80">
+                  <Label htmlFor="rolling-plan-week">{t("rollingPlans.weekField")}</Label>
+                  <Select
+                    value={plan ? String(plan.id) : undefined}
+                    onValueChange={(value) => void open(Number(value))}
                   >
-                    {t("rollingPlans.edit")}
-                  </Button>
-                ) : null}
-              </div>
-              {plan.lines.some((x) => x.isLate) ? (
-                <p className="text-sm text-muted-foreground">{t("rollingPlans.lateCauseHint")}</p>
+                    <SelectTrigger id="rolling-plan-week">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {summaries.map((item) => (
+                        <SelectItem key={item.id} value={String(item.id)}>
+                          {weekLabel(item.weekStart)}
+                          {item.isClosed ? "" : ` · ${t("rollingPlans.status.open")}`}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+              ) : (
+                <span />
+              )}
+              {showNew ? (
+                <Button
+                  onClick={() => void startNew()}
+                  disabled={busy}
+                  className="w-full sm:w-auto"
+                >
+                  <Plus className="mr-2 h-4 w-4" aria-hidden />
+                  {t("rollingPlans.create")}
+                </Button>
               ) : null}
-              <ul className="space-y-3">
-                {plan.lines.map((line) => (
-                  <PlanLineCard
-                    key={line.id}
-                    line={line}
-                    canEditCause={canManage && line.isLate && !plan.nextWeekPlanExists}
-                    cause={causes[line.id] ?? line.lateCause ?? ""}
-                    busy={busy}
-                    onCause={(value) => setCauses((current) => ({ ...current, [line.id]: value }))}
-                    onSaveCause={() => void saveCause(plan, line)}
-                  />
-                ))}
-              </ul>
-            </section>
+            </div>
           ) : null}
+          {!canManage ? (
+            <p className="text-sm text-muted-foreground">{t("rollingPlans.noPermission")}</p>
+          ) : null}
+          {actionError ? <InlineWarning message={actionError} /> : null}
+          {plan ? (
+            <PlanView
+              plan={plan}
+              weekLabel={weekLabel(plan.weekStart)}
+              windowEnd={date(plan.windowEnd)}
+              canManage={canManage}
+              busy={busy}
+              onEdit={showEdit ? () => void startEdit(plan) : undefined}
+              causes={causes}
+              onCause={(lineId, value) => setCauses((current) => ({ ...current, [lineId]: value }))}
+              onSaveCause={(line) => void saveCause(plan, line)}
+            />
+          ) : (
+            <PageEmpty message={t("rollingPlans.empty")} />
+          )}
         </>
       )}
     </div>
   );
 }
 
-function Deviation({ line }: { line: RollingPlanLine }) {
+function PlanView({
+  plan,
+  weekLabel,
+  windowEnd,
+  canManage,
+  busy,
+  onEdit,
+  causes,
+  onCause,
+  onSaveCause,
+}: {
+  plan: RollingPlan;
+  weekLabel: string;
+  windowEnd: string;
+  canManage: boolean;
+  busy: boolean;
+  onEdit?: () => void;
+  causes: Record<number, string>;
+  onCause: (lineId: number, value: string) => void;
+  onSaveCause: (line: RollingPlanLine) => void;
+}) {
+  const { t } = useI18n();
+  const lines = [...plan.lines].sort((a, b) => attentionRank(a) - attentionRank(b));
+  const late = lines.filter((x) => x.isLate).length;
+  const noData = lines.filter((x) => !x.hasActual || x.actualPercent === null).length;
+  const onTrack = lines.filter((x) => x.hasActual && !x.isLate && !x.isCancelledTask).length;
+  const missing = lines.filter((x) => x.needsCause);
+  return (
+    <section className="space-y-4" aria-label={weekLabel}>
+      <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-3">
+        <div className="space-y-1">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <h3 className="text-lg font-semibold">{weekLabel}</h3>
+            <ConstructionStatusBadge tone={plan.isClosed ? "muted" : "info"}>
+              {t(plan.isClosed ? "rollingPlans.status.closed" : "rollingPlans.status.open")}
+            </ConstructionStatusBadge>
+          </div>
+          <p className="text-sm text-muted-foreground">
+            {t("rollingPlans.windowEnd", { end: windowEnd })}.{" "}
+            {t("rollingPlans.threshold", { value: plan.thresholdPercent })}.
+          </p>
+        </div>
+        {onEdit ? (
+          <Button variant="outline" disabled={busy} onClick={onEdit} className="w-full sm:w-auto">
+            {t("rollingPlans.edit")}
+          </Button>
+        ) : null}
+      </div>
+      <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border bg-border sm:grid-cols-4">
+        <Figure label={t("rollingPlans.summary.tasks")} value={lines.length} />
+        <Figure label={t("rollingPlans.late")} value={late} attention={late > 0} />
+        <Figure label={t("rollingPlans.onTrack")} value={onTrack} />
+        <Figure label={t("rollingPlans.noActual")} value={noData} />
+      </dl>
+      {missing.length > 0 && !plan.nextWeekPlanExists ? (
+        <InlineWarning
+          message={t("rollingPlans.needCauseNotice", {
+            names: missing.map((x) => x.taskName).join(", "),
+          })}
+        />
+      ) : null}
+      <ul className="space-y-3">
+        {lines.map((line) => (
+          <PlanLineCard
+            key={line.id}
+            line={line}
+            canEditCause={canManage && line.isLate && !plan.nextWeekPlanExists}
+            cause={causes[line.id] ?? line.lateCause ?? ""}
+            busy={busy}
+            onCause={(value) => onCause(line.id, value)}
+            onSaveCause={() => onSaveCause(line)}
+          />
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+function Figure({
+  label,
+  value,
+  attention = false,
+}: {
+  label: string;
+  value: number;
+  attention?: boolean;
+}) {
+  return (
+    <div className="bg-card px-4 py-3">
+      <dt className="text-xs text-muted-foreground">{label}</dt>
+      <dd className={cn("text-xl font-semibold tabular-nums", attention && "text-danger-strong")}>
+        {value}
+      </dd>
+    </div>
+  );
+}
+
+function LineStatus({ line }: { line: RollingPlanLine }) {
   const { t } = useI18n();
   if (line.isCancelledTask)
-    return <span className="text-sm text-muted-foreground">{t("rollingPlans.cancelledTask")}</span>;
+    return (
+      <ConstructionStatusBadge tone="muted">
+        <Ban className="mr-1 h-3.5 w-3.5" aria-hidden />
+        {t("rollingPlans.cancelledTask")}
+      </ConstructionStatusBadge>
+    );
   if (!line.hasActual || line.deviation === null)
-    return <span className="text-sm text-muted-foreground">{t("rollingPlans.noActual")}</span>;
+    return (
+      <ConstructionStatusBadge tone="muted">
+        <CircleDashed className="mr-1 h-3.5 w-3.5" aria-hidden />
+        {t("rollingPlans.noActual")}
+      </ConstructionStatusBadge>
+    );
   const value = t("rollingPlans.deviationValue", {
     value: line.deviation > 0 ? `+${line.deviation}` : String(line.deviation),
   });
   return line.isLate ? (
-    <span className="inline-flex items-center gap-1 text-sm font-semibold text-danger-strong">
-      <AlertTriangle className="h-4 w-4" aria-hidden />
+    <ConstructionStatusBadge tone="danger">
+      <AlertTriangle className="mr-1 h-3.5 w-3.5" aria-hidden />
       {t("rollingPlans.late")}: {value}
-    </span>
+    </ConstructionStatusBadge>
   ) : (
-    <span className="inline-flex items-center gap-1 text-sm text-success-strong">
-      <CheckCircle2 className="h-4 w-4" aria-hidden />
+    <ConstructionStatusBadge tone="success">
+      <CheckCircle2 className="mr-1 h-3.5 w-3.5" aria-hidden />
       {t("rollingPlans.onTrack")}: {value}
-    </span>
+    </ConstructionStatusBadge>
+  );
+}
+
+/** Actual progress as a bar, with a tick where each week is expected to end. The numbers repeat it in text. */
+function ProgressTrack({ line }: { line: RollingPlanLine }) {
+  const { t } = useI18n();
+  const actual = line.hasActual ? line.actualPercent : null;
+  return (
+    <div
+      role="img"
+      aria-label={t("rollingPlans.progressLabel", {
+        actual: actual ?? "–",
+        week1: line.expectedWeek1Percent,
+        week2: line.expectedWeek2Percent,
+      })}
+      className="relative h-2 rounded-full bg-muted"
+    >
+      {actual !== null ? (
+        <div
+          className={cn("h-full rounded-full", line.isLate ? "bg-danger" : "bg-foreground/70")}
+          style={{ width: `${actual}%` }}
+        />
+      ) : null}
+      <span
+        className="absolute -top-1 h-4 w-0.5 -translate-x-1/2 bg-foreground"
+        style={{ left: `${line.expectedWeek1Percent}%` }}
+      />
+      <span
+        className="absolute -top-1 h-4 w-0.5 -translate-x-1/2 bg-foreground/35"
+        style={{ left: `${line.expectedWeek2Percent}%` }}
+      />
+    </div>
+  );
+}
+
+function Reading({
+  label,
+  value,
+  mark,
+}: {
+  label: string;
+  value: string;
+  mark?: "strong" | "soft";
+}) {
+  return (
+    <div className="flex items-center gap-1.5 text-sm">
+      {mark ? (
+        <span
+          aria-hidden
+          className={cn("h-3.5 w-0.5", mark === "strong" ? "bg-foreground" : "bg-foreground/35")}
+        />
+      ) : null}
+      <dt className="text-muted-foreground">{label}</dt>
+      <dd className="font-semibold tabular-nums">{value}</dd>
+    </div>
   );
 }
 
@@ -460,72 +598,80 @@ function PlanLineCard({
   onSaveCause: () => void;
 }) {
   const { t } = useI18n();
+  const changed = cause.trim() !== "" && cause.trim() !== (line.lateCause ?? "");
   return (
-    <li className="space-y-3 rounded-lg border p-3" data-testid="rolling-plan-line">
-      <div>
-        <p className="font-medium">
-          {line.wbs ? <span className="mr-2 text-muted-foreground">{line.wbs}</span> : null}
-          {line.taskName}
-        </p>
-        <p className="text-xs text-muted-foreground">{line.responsibleName ?? "—"}</p>
+    <li className="space-y-3 rounded-lg border bg-card p-4" data-testid="rolling-plan-line">
+      <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2">
+        <div className="min-w-0">
+          <p className="font-medium">
+            {line.wbs ? <span className="mr-2 text-muted-foreground">{line.wbs}</span> : null}
+            {line.taskName}
+          </p>
+          <p className="text-sm text-muted-foreground">{line.responsibleName ?? "—"}</p>
+        </div>
+        <LineStatus line={line} />
       </div>
-      <dl className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
-        <Fact label={t("rollingPlans.col.week1")} value={`${line.expectedWeek1Percent}%`} />
-        <Fact label={t("rollingPlans.col.week2")} value={`${line.expectedWeek2Percent}%`} />
-        <Fact
-          label={t("rollingPlans.col.actual")}
+      <ProgressTrack line={line} />
+      <dl className="flex flex-wrap gap-x-5 gap-y-1">
+        <Reading
+          label={t("rollingPlans.short.actual")}
           value={line.hasActual && line.actualPercent !== null ? `${line.actualPercent}%` : "—"}
         />
-        <div>
-          <dt className="text-xs text-muted-foreground">{t("rollingPlans.col.deviation")}</dt>
-          <dd>
-            <Deviation line={line} />
-          </dd>
-        </div>
+        <Reading
+          label={t("rollingPlans.short.week1")}
+          value={`${line.expectedWeek1Percent}%`}
+          mark="strong"
+        />
+        <Reading
+          label={t("rollingPlans.short.week2")}
+          value={`${line.expectedWeek2Percent}%`}
+          mark="soft"
+        />
       </dl>
       {line.obstacle ? (
         <p className="text-sm">
-          <span className="text-xs text-muted-foreground">{t("rollingPlans.col.obstacle")}: </span>
+          <span className="text-muted-foreground">{t("rollingPlans.col.obstacle")}: </span>
           {line.obstacle}
         </p>
       ) : null}
-      {canEditCause ? (
-        <div className="space-y-2">
-          <Label htmlFor={`cause-${line.id}`}>{t("rollingPlans.col.lateCause")}</Label>
-          <Textarea
-            id={`cause-${line.id}`}
-            value={cause}
-            maxLength={1000}
-            rows={2}
-            placeholder={t("rollingPlans.causePlaceholder")}
-            onChange={(event) => onCause(event.target.value)}
-          />
-          <Button size="sm" disabled={busy || !cause.trim()} onClick={onSaveCause}>
-            {t("rollingPlans.saveCause")}
-          </Button>
+      {line.isLate ? (
+        <div className="space-y-2 border-t pt-3">
+          {canEditCause ? (
+            <>
+              <Label htmlFor={`cause-${line.id}`}>{t("rollingPlans.col.lateCause")}</Label>
+              <Textarea
+                id={`cause-${line.id}`}
+                value={cause}
+                maxLength={1000}
+                rows={2}
+                placeholder={t("rollingPlans.causePlaceholder")}
+                onChange={(event) => onCause(event.target.value)}
+              />
+              <Button
+                size="sm"
+                variant={changed ? "default" : "outline"}
+                disabled={busy || !changed}
+                onClick={onSaveCause}
+              >
+                {t("rollingPlans.saveCause")}
+              </Button>
+            </>
+          ) : (
+            <p className="text-sm">
+              <span className="text-muted-foreground">{t("rollingPlans.col.lateCause")}: </span>
+              {line.lateCause ?? t("rollingPlans.causeMissing")}
+            </p>
+          )}
         </div>
-      ) : line.lateCause ? (
-        <p className="text-sm">
-          <span className="text-xs text-muted-foreground">{t("rollingPlans.col.lateCause")}: </span>
-          {line.lateCause}
-        </p>
       ) : null}
     </li>
-  );
-}
-
-function Fact({ label, value }: { label: string; value: string }) {
-  return (
-    <div>
-      <dt className="text-xs text-muted-foreground">{label}</dt>
-      <dd className="font-medium">{value}</dd>
-    </div>
   );
 }
 
 function PlanEditor({
   editor,
   busy,
+  error,
   weekLabel,
   onChange,
   onRemove,
@@ -535,6 +681,7 @@ function PlanEditor({
 }: {
   editor: Editor;
   busy: boolean;
+  error: string | null;
   weekLabel: string;
   onChange: (taskId: number, patch: Partial<LineDraft>) => void;
   onRemove: (taskId: number) => void;
@@ -547,37 +694,40 @@ function PlanEditor({
     (x) => !editor.lines.some((l) => l.taskId === x.taskId),
   );
   return (
-    <section className="space-y-3" aria-label={t("rollingPlans.draftTitle")}>
-      <h3 className="text-base font-semibold">
-        {editor.planId === null ? t("rollingPlans.draftTitle") : weekLabel}
-        {editor.planId === null ? <span className="ml-2 font-normal">{weekLabel}</span> : null}
-      </h3>
+    <section className="space-y-4" aria-label={t("rollingPlans.draftTitle")}>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        <h3 className="text-lg font-semibold">
+          {editor.planId === null ? t("rollingPlans.draftTitle") : t("rollingPlans.edit")}
+        </h3>
+        <span className="text-sm text-muted-foreground">{weekLabel}</span>
+      </div>
       {editor.lines.length === 0 ? <PageEmpty message={t("rollingPlans.noLines")} /> : null}
       <ul className="space-y-3">
         {editor.lines.map((line) => (
-          <li key={line.taskId} className="space-y-3 rounded-lg border p-3">
+          <li key={line.taskId} className="space-y-3 rounded-lg border bg-card p-4">
             <div className="flex items-start justify-between gap-2">
-              <p className="font-medium">
-                {line.wbs ? <span className="mr-2 text-muted-foreground">{line.wbs}</span> : null}
-                {line.taskName}
+              <div className="min-w-0">
+                <p className="font-medium">
+                  {line.wbs ? <span className="mr-2 text-muted-foreground">{line.wbs}</span> : null}
+                  {line.taskName}
+                </p>
                 {line.carriedOver ? (
-                  <Badge variant="outline" className="ml-2">
-                    {t("rollingPlans.carriedOver")}
-                  </Badge>
+                  <p className="text-sm text-muted-foreground">{t("rollingPlans.carriedOver")}</p>
                 ) : null}
-              </p>
+              </div>
               <Button
                 type="button"
                 variant="ghost"
-                size="sm"
+                size="icon"
+                className="shrink-0"
                 aria-label={`${t("rollingPlans.removeLine")}: ${line.taskName}`}
                 onClick={() => onRemove(line.taskId)}
               >
                 <Trash2 className="h-4 w-4" aria-hidden />
               </Button>
             </div>
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-              <div className="space-y-1">
+            <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+              <div className="col-span-2 space-y-1">
                 <Label htmlFor={`rp-${line.taskId}`}>{t("rollingPlans.col.responsible")}</Label>
                 <Select
                   value={line.responsibleUserId}
@@ -597,17 +747,17 @@ function PlanEditor({
               </div>
               <PercentField
                 id={`w1-${line.taskId}`}
-                label={t("rollingPlans.col.week1")}
+                label={t("rollingPlans.short.week1")}
                 value={line.week1}
                 onChange={(value) => onChange(line.taskId, { week1: value })}
               />
               <PercentField
                 id={`w2-${line.taskId}`}
-                label={t("rollingPlans.col.week2")}
+                label={t("rollingPlans.short.week2")}
                 value={line.week2}
                 onChange={(value) => onChange(line.taskId, { week2: value })}
               />
-              <div className="space-y-1">
+              <div className="col-span-2 space-y-1 lg:col-span-4">
                 <Label htmlFor={`ob-${line.taskId}`}>{t("rollingPlans.col.obstacle")}</Label>
                 <Input
                   id={`ob-${line.taskId}`}
@@ -617,20 +767,20 @@ function PlanEditor({
                   onChange={(event) => onChange(line.taskId, { obstacle: event.target.value })}
                 />
               </div>
+              {line.showCause ? (
+                <div className="col-span-2 space-y-1 lg:col-span-4">
+                  <Label htmlFor={`lc-${line.taskId}`}>{t("rollingPlans.col.lateCause")}</Label>
+                  <Textarea
+                    id={`lc-${line.taskId}`}
+                    value={line.lateCause}
+                    maxLength={1000}
+                    rows={2}
+                    placeholder={t("rollingPlans.causePlaceholder")}
+                    onChange={(event) => onChange(line.taskId, { lateCause: event.target.value })}
+                  />
+                </div>
+              ) : null}
             </div>
-            {line.showCause ? (
-              <div className="space-y-1">
-                <Label htmlFor={`lc-${line.taskId}`}>{t("rollingPlans.col.lateCause")}</Label>
-                <Textarea
-                  id={`lc-${line.taskId}`}
-                  value={line.lateCause}
-                  maxLength={1000}
-                  rows={2}
-                  placeholder={t("rollingPlans.causePlaceholder")}
-                  onChange={(event) => onChange(line.taskId, { lateCause: event.target.value })}
-                />
-              </div>
-            ) : null}
           </li>
         ))}
       </ul>
@@ -658,13 +808,23 @@ function PlanEditor({
           </Select>
         </div>
       ) : null}
-      <div className={cn("flex flex-col-reverse gap-2 sm:flex-row sm:justify-end")}>
-        <Button type="button" variant="outline" disabled={busy} onClick={onCancel}>
-          {t("rollingPlans.cancelEdit")}
-        </Button>
-        <Button type="button" disabled={busy} onClick={onSave}>
-          {t("rollingPlans.save")}
-        </Button>
+      {/* On a phone the save bar stays in thumb reach while the list scrolls. */}
+      <div className="sticky bottom-0 z-10 -mx-4 space-y-2 border-t bg-background px-4 py-3 sm:static sm:mx-0 sm:border-0 sm:bg-transparent sm:p-0">
+        {error ? <InlineWarning message={error} /> : null}
+        <div className="flex gap-2 sm:justify-end">
+          <Button
+            type="button"
+            variant="outline"
+            disabled={busy}
+            onClick={onCancel}
+            className="flex-1 sm:flex-none"
+          >
+            {t("rollingPlans.cancelEdit")}
+          </Button>
+          <Button type="button" disabled={busy} onClick={onSave} className="flex-1 sm:flex-none">
+            {t("rollingPlans.save")}
+          </Button>
+        </div>
       </div>
     </section>
   );
@@ -684,15 +844,24 @@ function PercentField({
   return (
     <div className="space-y-1">
       <Label htmlFor={id}>{label}</Label>
-      <Input
-        id={id}
-        type="number"
-        inputMode="numeric"
-        min={0}
-        max={MAX_PERCENT}
-        value={value}
-        onChange={(event) => onChange(event.target.value)}
-      />
+      <div className="relative">
+        <Input
+          id={id}
+          type="number"
+          inputMode="decimal"
+          min={0}
+          max={MAX_PERCENT}
+          value={value}
+          className="pr-9"
+          onChange={(event) => onChange(event.target.value)}
+        />
+        <span
+          aria-hidden
+          className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-sm text-muted-foreground"
+        >
+          %
+        </span>
+      </div>
     </div>
   );
 }
