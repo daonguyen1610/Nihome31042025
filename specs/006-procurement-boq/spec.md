@@ -321,6 +321,7 @@ Cung ứng hoặc QS có file BOQ của khách không theo mẫu cố định n�
 - Q: Mẫu BOQ khác dùng ở đâu? → A: Cả upload BOQ hợp đồng ở trang Dự án và upload BOQ trong gói giá đầu vào.
 - Q: Không nhập tổng thì có gửi duyệt và duyệt được không? → A: Được; tổng hiện "Chưa nhập" thay vì 0.
 - Q: BOQ dự án mới nhất là Mẫu BOQ khác thì báo giá BOQ đầu ra làm sao? → A: Không chặn; hướng dẫn Sales nhập tay tổng giá trị cho báo giá đầu ra.
+- Q: BOQ Mẫu khác chưa nhập tổng rồi có VO được duyệt thì tổng hiện gì? → A: Hiện giá trị phát sinh; không hiện "Chưa nhập".
 
 ## Requirements
 
@@ -348,7 +349,7 @@ Cung ứng hoặc QS có file BOQ của khách không theo mẫu cố định n�
   - Người upload MAY nhập tổng giá trị; khi có nhập, MUST lớn hơn 0. Khi bỏ trống, màn hình MUST nhắc và cho chọn vẫn lưu; MUST NOT chặn.
   - Phiên bản tạo ra MUST không có dòng hạng mục, tổng bằng số đã nhập, và MUST gửi duyệt, duyệt, chuyển thành BOQ hợp đồng như BOQ theo mẫu. Khi chưa nhập tổng, mọi nơi hiện tổng MUST ghi "Chưa nhập" thay vì 0.
   - BOQ Mẫu khác làm BOQ hợp đồng thì Dự án không có dòng BOQ cho yêu cầu vật tư, RFQ và cảnh báo vượt BOQ (chủ sở hữu chấp nhận ngày 08/12/2026). Cảnh báo đang mở MUST được đóng với lý do "BOQ hợp đồng đã duyệt mới nhất là Mẫu BOQ khác, không có dòng để đối chiếu", không ghi là hết vi phạm.
-  - Phát sinh (VO) duyệt trên BOQ Mẫu khác MUST giữ file và cộng giá trị phát sinh vào tổng đã nhập.
+  - Phát sinh (VO) duyệt trên BOQ Mẫu khác MUST giữ file và cộng giá trị phát sinh vào tổng đã nhập, kể cả với nhiều VO liên tiếp. Nếu BOQ chưa nhập tổng, phiên bản sau VO hiện tổng bằng giá trị phát sinh (quyết định ngày 09/12/2026).
   - Báo giá BOQ đầu ra từ BOQ Mẫu khác MUST NOT bị chặn; Sales nhập tay tổng giá trị (spec 002 FR-009a, quyết định ngày 09/12/2026).
   - Gửi lại cùng file với cùng tổng trả về bản Nháp đã có; khác tổng thì tạo bản Nháp mới.
 - **FR-005** (Implemented): Người duyệt BOQ và giá đầu vào MUST khác người lập và người gửi. BOQ dự thầu đã duyệt MUST hiển thị Đã duyệt (dự thầu) và MUST NOT là hạn mức.
