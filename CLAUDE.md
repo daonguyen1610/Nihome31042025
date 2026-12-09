@@ -30,7 +30,7 @@ When two repository rules conflict, the more specific and more recent one wins. 
 
 Read the module spec (`specs/001-*` to `specs/010-*`) before changing a module. It describes what is delivered today.
 
-**Feature or business-rule change:** reuse the spec that already covers the area. Update it in place, mark new and changed rules `Target`, and flip them to `Implemented` in the same PR when delivered. Create a new `specs/<NNN>-*` directory only when no existing spec covers the area. Merged feature directories (`specs/011-*` to `specs/013-*`) stay as historical records.
+**Feature or business-rule change:** reuse the spec that already covers the area. Update it in place, mark new and changed rules `Target`, and flip them to `Implemented` in the same PR when delivered. Create a new `specs/<NNN>-*` directory only when no existing spec covers the area. A feature directory lives only until its PR merges: fold its rules into the module spec, move its API contracts into `docs/application_developer.md`, fix every link to it and delete the directory (constitution, "Spec-driven workflow").
 
 Run the spec-kit skills in order, one at a time, and review each result before the next.
 
@@ -43,12 +43,12 @@ Run the spec-kit skills in order, one at a time, and review each result before t
 
 ### Flowcharts in specs
 
-Every `specs/<NNN>-*/spec.md` shows its flows as Mermaid diagrams in a `## Sơ đồ luồng` section, placed after the delivery-status table (module specs) or before `User Scenarios & Testing` (a new feature spec). GitHub renders them; add no tool or dependency.
+Every `specs/<NNN>-*/spec.md` shows its flows as Mermaid diagrams in a `## Sơ đồ luồng` section, placed after the delivery-status table of the module spec. GitHub renders them; add no tool or dependency.
 
 - Draw each status lifecycle as `stateDiagram-v2`, and each multi-step or cross-role process (approval chain, gate, handoff) as `flowchart`. Keep a diagram to about 15 nodes; split it when it grows.
 - Draw only delivered behavior, taken from the spec's FRs and scenarios or from the code. Never draw a transition, actor or rule that nobody confirmed. A `Target` or `Open decision` item goes in the text under the diagram, not in the diagram.
 - Quote node labels that contain punctuation (`["..."]`). Use ASCII state ids with `state "Tên" as id` for Vietnamese names.
-- A change that alters a status, transition, gate or approver updates the diagram in the same PR. A merged feature directory stays a historical record and keeps no new diagrams; draw the new flow in the module spec.
+- A change that alters a status, transition, gate or approver updates the diagram in the same PR. Draw the flow in the module spec, never in a feature directory.
 
 **Bug fix, docs-only or no behavior change:** skip the spec flow and follow "Bug reports" below. If the fix changes what the module spec says, update the module spec too.
 
