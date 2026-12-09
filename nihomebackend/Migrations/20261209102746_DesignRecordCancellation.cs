@@ -47,7 +47,7 @@ namespace nihomebackend.Migrations
                 table: "shop_drawings",
                 column: "SupersedesShopDrawingId",
                 unique: true,
-                filter: "[SupersedesShopDrawingId] IS NOT NULL AND [Status] NOT IN ('Rejected', 'Cancelled')");
+                filter: "[SupersedesShopDrawingId] IS NOT NULL AND [Status] <> 'Rejected' AND [Status] <> 'Cancelled'");
         }
 
         /// <inheritdoc />

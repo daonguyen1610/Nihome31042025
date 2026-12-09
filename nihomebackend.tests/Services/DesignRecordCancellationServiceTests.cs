@@ -213,6 +213,46 @@ public sealed class DesignRecordCancellationServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task Cancel_ARecordInAReviewAlreadySentToTheCustomer_IsRefusedEvenWhileInternallyApproved()
+    {
+        var basic = AddBasic(BasicDesignDocStatus.InternallyApproved);
+        var review = Save(new DesignReview
+        {
+            DesignProjectId = projectId,
+            Stage = DesignReviewStage.BasicDesign,
+            RevisionNumber = 1,
+            Title = "Basic Design client review",
+            Status = DesignReviewStatus.ClientApproved,
+            ClientSubmittedAt = DateTime.UtcNow,
+            DesignManagerUserId = managerId,
+            CreatedByUserId = managerId,
+            UpdatedByUserId = managerId,
+        });
+        Save(new DesignReviewDocument
+        {
+            DesignReviewId = review.Id,
+            ProjectDocumentId = 1,
+            SourceEntityTypeSnapshot = nameof(BasicDesignDoc),
+            SourceRecordIdSnapshot = basic.Id,
+        });
+
+        Assert.Equal(DesignRecordCancellation.AlreadySent, await CodeOf(() =>
+            service.CancelAsync(DesignProjectResourceType.BasicDesignDoc, basic.Id, "Lập nhầm", authorId)));
+        Assert.Equal(BasicDesignDocStatus.InternallyApproved, db.BasicDesignDocs.Single(d => d.Id == basic.Id).Status);
+    }
+
+    [Fact]
+    public async Task Cancel_ByAStranger_IsRefusedAsNotAllowed_NotWithDetailsAboutTheRecord()
+    {
+        var shop = AddShop(ShopDrawingStatus.Approved);
+        var release = AddRelease();
+        Save(new IfcReleaseItem { IfcReleaseId = release.Id, ShopDrawingId = shop.Id });
+
+        Assert.Equal(DesignRecordCancellation.NotAllowed, await CodeOf(() =>
+            service.CancelAsync(DesignProjectResourceType.ShopDrawing, shop.Id, "Muốn hủy", strangerId)));
+    }
+
+    [Fact]
     public async Task Cancel_AnUnknownRecord_ReturnsFalse() =>
         Assert.False(await service.CancelAsync(DesignProjectResourceType.ConceptOption, 999_999, "Lập nhầm", authorId));
 }

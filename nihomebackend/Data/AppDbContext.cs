@@ -3461,7 +3461,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             b.HasIndex(d => new { d.DesignProjectId, d.DrawingCode, d.RevisionNumber }).IsUnique();
             // One live successor per drawing: a Rev in progress or a released one. A rejected or cancelled Rev frees the slot.
             b.HasIndex(d => d.SupersedesShopDrawingId).IsUnique()
-                .HasFilter("[SupersedesShopDrawingId] IS NOT NULL AND [Status] NOT IN ('Rejected', 'Cancelled')");
+                .HasFilter("[SupersedesShopDrawingId] IS NOT NULL AND [Status] <> 'Rejected' AND [Status] <> 'Cancelled'");
             b.HasOne(d => d.SupersedesShopDrawing)
                 .WithMany()
                 .HasForeignKey(d => d.SupersedesShopDrawingId)

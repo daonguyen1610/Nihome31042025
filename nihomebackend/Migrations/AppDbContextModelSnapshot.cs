@@ -12110,7 +12110,7 @@ namespace nihomebackend.Migrations
 
                     b.HasIndex("SupersedesShopDrawingId")
                         .IsUnique()
-                        .HasFilter("[SupersedesShopDrawingId] IS NOT NULL AND [Status] NOT IN ('Rejected', 'Cancelled')");
+                        .HasFilter("[SupersedesShopDrawingId] IS NOT NULL AND [Status] <> 'Rejected' AND [Status] <> 'Cancelled'");
 
                     b.HasIndex("DesignProjectId", "DrawingCode", "RevisionNumber")
                         .IsUnique();
