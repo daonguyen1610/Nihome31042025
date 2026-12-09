@@ -12,7 +12,14 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { boqWorkbookProblem, saveBlob, type BoqWorkbookProblem } from "@/lib/boqWorkbook";
+import { MoneyInput } from "@/components/ui/money-input";
+import { useConfirm } from "@/components/ui/confirmation";
+import {
+  boqWorkbookProblem,
+  OTHER_BOQ_TEMPLATE,
+  saveBlob,
+  type BoqWorkbookProblem,
+} from "@/lib/boqWorkbook";
 import { useI18n } from "@/lib/i18n";
 import { formatVnd } from "@/lib/numberFormat";
 import {
@@ -90,12 +97,16 @@ export function BoqWorkbookUploadDialog({
   const [accepted, setAccepted] = useState(false);
   const [problem, setProblem] = useState<BoqWorkbookProblem | null>(null);
   const [busy, setBusy] = useState(false);
+  const [manualTotal, setManualTotal] = useState(0);
+  const confirm = useConfirm();
+  const other = templateCode === OTHER_BOQ_TEMPLATE;
 
   useEffect(() => {
     if (!open) return;
     setFile(null);
     setPreview(null);
     setProblem(null);
+    setManualTotal(0);
     setContractId(
       target.kind === "project" && target.contracts.length === 1
         ? String(target.contracts[0].id)
@@ -106,7 +117,11 @@ export function BoqWorkbookUploadDialog({
       : adminApi.listBoqLibrary()
     )
       .then(({ data }) => {
-        setTemplates(data);
+        // "Mẫu BOQ khác" is a fixed system choice, not a template in the library.
+        setTemplates([
+          ...data,
+          { code: OTHER_BOQ_TEMPLATE, nameKey: "boqWorkbook.template.other", file: "" },
+        ]);
         setTemplateCode((current) => current || (data[0]?.code ?? ""));
       })
       .catch(async (error) => setProblem(await boqWorkbookProblem(error, t)));
@@ -168,7 +183,7 @@ export function BoqWorkbookUploadDialog({
                 type="button"
                 variant="outline"
                 className="shrink-0"
-                disabled={busy || !template}
+                disabled={busy || !template || other}
                 data-testid="boq-workbook-template-download"
                 onClick={() =>
                   void run(async () => {
@@ -185,6 +200,7 @@ export function BoqWorkbookUploadDialog({
               </Button>
             </div>
           </div>
+          {other && <p className="text-xs text-muted-foreground">{t("boqWorkbook.otherHint")}</p>}
           {target.kind === "project" && (
             <div className="grid gap-2">
               <Label htmlFor="boq-workbook-contract">{t("boqWorkbook.contract")}</Label>
@@ -268,6 +284,23 @@ export function BoqWorkbookUploadDialog({
           {preview && (
             <section className="space-y-3 rounded-lg border p-3" data-testid="boq-workbook-preview">
               <h3 className="text-sm font-semibold">{t("boqWorkbook.previewTitle")}</h3>
+              {other && (
+                <div className="grid gap-2">
+                  <p className="text-sm">{t("boqWorkbook.otherPreview")}</p>
+                  <Label htmlFor="boq-workbook-manual-total">{t("boqWorkbook.manualTotal")}</Label>
+                  <MoneyInput
+                    id="boq-workbook-manual-total"
+                    value={manualTotal}
+                    onChange={setManualTotal}
+                    disabled={busy}
+                    aria-describedby="boq-workbook-manual-total-hint"
+                    data-testid="boq-workbook-manual-total"
+                  />
+                  <p id="boq-workbook-manual-total-hint" className="text-xs text-muted-foreground">
+                    {t("boqWorkbook.manualTotalHint")}
+                  </p>
+                </div>
+              )}
               {preview.sheets.map((sheet) => (
                 <dl
                   key={sheet.name}
@@ -372,11 +405,21 @@ export function BoqWorkbookUploadDialog({
             data-testid="boq-workbook-confirm"
             onClick={() =>
               void run(async () => {
+                // A missing total is a reminder, never a block (owner decision 2026-12-07).
+                if (
+                  other &&
+                  manualTotal <= 0 &&
+                  !(await confirm(t("boqWorkbook.noTotalConfirm"), {
+                    confirmLabel: t("boqWorkbook.saveWithoutTotal"),
+                  }))
+                )
+                  return;
                 const body = {
                   templateCode,
                   file: file!,
                   sourceHash: preview!.sourceHash,
                   acceptWarnings: accepted,
+                  manualTotal: other && manualTotal > 0 ? manualTotal : undefined,
                 };
                 const { data } =
                   target.kind === "project"

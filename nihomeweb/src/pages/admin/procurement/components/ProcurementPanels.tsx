@@ -1,3 +1,4 @@
+import { boqTotalMissing } from "@/lib/boqWorkbook";
 import { type ReactNode } from "react";
 import { Eye, PackageCheck, PackageMinus, Plus, Star } from "lucide-react";
 import { Link } from "react-router-dom";
@@ -87,7 +88,11 @@ export const BoqPanel = ({
                   </td>
                   <td className="px-3 py-3">{status(row.status)}</td>
                   <td className="px-3 py-3">{row.lineCount}</td>
-                  <td className="px-3 py-3">{formatMoney(row.costTotal, row.currency)}</td>
+                  <td className="px-3 py-3">
+                    {boqTotalMissing(row.lineCount, row.costTotal)
+                      ? t("boqWorkbook.totalNotEntered")
+                      : formatMoney(row.costTotal, row.currency)}
+                  </td>
                   <td className="px-3 py-3">{row.preparedByName ?? `#${row.preparedByUserId}`}</td>
                   <td className="px-3 py-3">
                     <div className="flex flex-wrap gap-2">
@@ -147,7 +152,9 @@ export const BoqPanel = ({
             >
               <Datum label={t("procurement.field.lines")}>{row.lineCount}</Datum>
               <Datum label={t("procurement.field.total")}>
-                {formatMoney(row.costTotal, row.currency)}
+                {boqTotalMissing(row.lineCount, row.costTotal)
+                  ? t("boqWorkbook.totalNotEntered")
+                  : formatMoney(row.costTotal, row.currency)}
               </Datum>
               <Datum label={t("procurement.field.preparedBy")}>
                 {row.preparedByName ?? `#${row.preparedByUserId}`}

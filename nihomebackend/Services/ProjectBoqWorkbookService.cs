@@ -40,8 +40,10 @@ public sealed class ProjectBoqWorkbookService(IProcurementService procurement, I
     // Returns the notices the uploader confirmed, for the audit log (owner decision 2026-12-08).
     public async Task<(ProjectBoqRevisionResponse Revision, List<BoqWorkbookIssue> Warnings)> ImportAsync(
         int projectId, string? templateCode, IFormFile? file, string? sourceHash, int? upstreamContractId, int userId, CancellationToken ct,
-        int? sourceWorkPackageId = null, bool acceptWarnings = false)
+        int? sourceWorkPackageId = null, bool acceptWarnings = false, decimal? manualTotal = null)
     {
+        // A typed total is optional; when given it must be a real amount (FR-004b).
+        if (manualTotal is <= 0 or > MaxManualTotal) throw new BoqWorkbookException("manualTotal");
         await procurement.EnsureBoqUploadAllowedAsync(projectId, upstreamContractId, ct);
         var (template, parsed) = await ParseAsync(templateCode, file, ct);
         if (!string.Equals(sourceHash, parsed.Sha256, StringComparison.OrdinalIgnoreCase)) throw new BoqWorkbookException("changedFile");
@@ -49,12 +51,15 @@ public sealed class ProjectBoqWorkbookService(IProcurementService procurement, I
         if (parsed.WarningCount > 0 && !acceptWarnings) throw new BoqWorkbookException("warningsNotAccepted");
         var existing = await procurement.FindDraftWorkbookRevisionAsync(
             projectId, template.Code, parsed.Sha256, upstreamContractId, ct, sourceWorkPackageId);
-        if (existing != null) return (existing, parsed.Warnings);
+        // The same file sent again returns its draft; for a kept file a new total makes a new version.
+        if (existing != null && (template != ProjectBoqTemplateCatalog.Other || existing.CostTotal == (manualTotal ?? 0)))
+            return (existing, parsed.Warnings);
         var stored = await storage.StoreAsync(file, BusinessDocumentArea.Boq, ct);
         try
         {
             return (await procurement.CreateBoqRevisionFromWorkbookAsync(projectId,
-                new(template, Path.GetFileName(file!.FileName), stored.Path, upstreamContractId, parsed, sourceWorkPackageId), userId, ct),
+                new(template, Path.GetFileName(file!.FileName), stored.Path, upstreamContractId, parsed, sourceWorkPackageId,
+                    template == ProjectBoqTemplateCatalog.Other ? manualTotal : null), userId, ct),
                 parsed.Warnings);
         }
         catch
@@ -70,15 +75,22 @@ public sealed class ProjectBoqWorkbookService(IProcurementService procurement, I
         return path == null ? null : storage.GetContent(BusinessDocumentArea.Boq, Path.GetFileName(path));
     }
 
+    // The largest amount the BOQ total column holds (decimal 18,4).
+    private const decimal MaxManualTotal = 99_999_999_999_999m;
+
     private static async Task<(BoqTemplate Template, BoqWorkbookParseResult Parsed)> ParseAsync(string? templateCode, IFormFile? file, CancellationToken ct)
     {
-        var template = ProjectBoqTemplateCatalog.Find(templateCode) ?? throw new BoqWorkbookException("template");
+        var template = string.Equals(templateCode, ProjectBoqTemplateCatalog.OtherCode, StringComparison.OrdinalIgnoreCase)
+            ? ProjectBoqTemplateCatalog.Other
+            : ProjectBoqTemplateCatalog.Find(templateCode) ?? throw new BoqWorkbookException("template");
         if (file == null || file.Length is <= 0 or > ProjectBoqWorkbookParser.MaxFileBytes ||
             !Path.GetExtension(file.FileName).Equals(".xlsx", StringComparison.OrdinalIgnoreCase))
             throw new BoqWorkbookException("file");
         using var bytes = new MemoryStream();
         await file.CopyToAsync(bytes, ct);
-        var parsed = ProjectBoqWorkbookParser.Parse(bytes.ToArray(), template);
+        var parsed = template == ProjectBoqTemplateCatalog.Other
+            ? ProjectBoqWorkbookParser.Keep(bytes.ToArray())
+            : ProjectBoqWorkbookParser.Parse(bytes.ToArray(), template);
         if (!parsed.IsValid) throw new BoqWorkbookException("invalidRows", parsed);
         return (template, parsed);
     }

@@ -323,7 +323,7 @@ public sealed class ProcurementService(
             SourceWorkbookPath = import.WorkbookPath,
             CreatedAt = DateTime.UtcNow,
             UpdatedAt = DateTime.UtcNow,
-            CostTotal = parsed.Lines.Sum(line => line.Amount),
+            CostTotal = import.ManualTotal ?? parsed.Lines.Sum(line => line.Amount),
             Lines = parsed.Lines.Select((line, index) => new ProjectBoqLine
             {
                 ItemCode = line.ItemCode,
@@ -397,7 +397,9 @@ public sealed class ProcurementService(
         if (entity.Status == ProjectBoqRevisionStatus.Submitted) return await GetBoqAsync(projectId, id, ct);
         if (entity.Status is not (ProjectBoqRevisionStatus.Draft or ProjectBoqRevisionStatus.Rejected))
             throw new ProcurementOperationException("BOQ không thể được gửi từ trạng thái hiện tại.");
-        if (entity.Lines.Count == 0) throw new ProcurementOperationException("BOQ phải có ít nhất một dòng.");
+        // A BOQ kept as a file only ("Mẫu BOQ khác", FR-004b) has no lines by design.
+        if (entity.Lines.Count == 0 && entity.TemplateCode != ProjectBoqTemplateCatalog.OtherCode)
+            throw new ProcurementOperationException("BOQ phải có ít nhất một dòng.");
         var unpriced = entity.Lines.Count(line => line.PriceMissing);
         if (unpriced > 0) throw new BoqWorkbookException("missingPrices", limit: unpriced.ToString(CultureInfo.InvariantCulture));
         CrmConcurrency.Apply(db, entity, request.RowVersion);

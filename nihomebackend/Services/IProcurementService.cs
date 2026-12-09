@@ -61,4 +61,4 @@ public sealed class ProcurementOperationException(string message, string? code =
 
 public sealed record ProjectBoqWorkbookImport(
     BoqTemplate Template, string FileName, string WorkbookPath, int? UpstreamContractId, BoqWorkbookParseResult Parsed,
-    int? SourceWorkPackageId = null);
+    int? SourceWorkPackageId = null, decimal? ManualTotal = null);

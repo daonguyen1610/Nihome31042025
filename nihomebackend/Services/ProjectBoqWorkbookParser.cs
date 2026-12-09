@@ -582,6 +582,23 @@ public static partial class ProjectBoqWorkbookParser
     [GeneratedRegex(@"\d+")]
     private static partial Regex Digits();
 
+    // A file kept without being read: it must be a workbook within the limits and carry no macro. External links
+    // and data connections stay, since nothing in the file is evaluated (owner decision 2026-12-09, #575).
+    public static BoqWorkbookParseResult Keep(byte[] content)
+    {
+        try
+        {
+            using var zip = new ZipArchive(new MemoryStream(content));
+            if (zip.Entries.Count > MaxZipEntries || zip.Entries.Sum(entry => entry.Length) > MaxExpandedBytes ||
+                zip.GetEntry("xl/workbook.xml") == null)
+                throw new BoqWorkbookException("file");
+            if (zip.Entries.Any(entry => entry.FullName.EndsWith("vbaProject.bin", StringComparison.OrdinalIgnoreCase)))
+                throw new BoqWorkbookException("unsafeFile");
+        }
+        catch (InvalidDataException) { throw new BoqWorkbookException("file"); }
+        return new BoqWorkbookParseResult { Sha256 = Convert.ToHexString(SHA256.HashData(content)).ToLowerInvariant() };
+    }
+
     private static void EnsureSafe(byte[] content)
     {
         try

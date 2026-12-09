@@ -62,7 +62,7 @@ public class ProjectBoqWorkbooksControllerTests(NihomeWebApplicationFactory fact
     }
 
     private static MultipartFormDataContent Form(byte[] bytes, string templateCode = TemplateCode, string? hash = null, int? contractId = null,
-        bool acceptWarnings = false)
+        bool acceptWarnings = false, string? manualTotal = null)
     {
         var form = new MultipartFormDataContent
         {
@@ -72,6 +72,7 @@ public class ProjectBoqWorkbooksControllerTests(NihomeWebApplicationFactory fact
         if (hash != null) form.Add(new StringContent(hash), "sourceHash");
         if (contractId != null) form.Add(new StringContent(contractId.Value.ToString()), "upstreamContractId");
         if (acceptWarnings) form.Add(new StringContent("true"), "acceptWarnings");
+        if (manualTotal != null) form.Add(new StringContent(manualTotal), "manualTotal");
         return form;
     }
 
@@ -377,6 +378,58 @@ public class ProjectBoqWorkbooksControllerTests(NihomeWebApplicationFactory fact
         var revision = await created.Content.ReadFromJsonAsync<JsonElement>();
         revision.GetProperty("lines").GetArrayLength().Should().Be(1);
         revision.GetProperty("costTotal").GetDecimal().Should().Be(70 * 265_000m);
+    }
+
+    // FR-004b (#575): a file in no known layout is kept without reading lines. External links stay, macros do
+    // not; the typed total is optional and a BOQ without lines can still be sent and approved.
+    [Fact]
+    public async Task QsOnTheProjectTeam_KeepsAnOtherLayoutFileWithOrWithoutATotal()
+    {
+        await LoginAsync();
+        var projectId = await CreateProjectAsync();
+        await AddQsToTeamAsync(projectId);
+        byte[] WithEntry(string entry)
+        {
+            using var output = new MemoryStream();
+            output.Write(Fill(ProjectBoqTemplateCatalog.ReadFile(ProjectBoqTemplateCatalog.Find(TemplateCode)!), priced: true));
+            using (var zip = new System.IO.Compression.ZipArchive(output, System.IO.Compression.ZipArchiveMode.Update, leaveOpen: true))
+            using (var writer = new StreamWriter(zip.CreateEntry(entry).Open())) writer.Write("<x/>");
+            return output.ToArray();
+        }
+        var bytes = WithEntry("xl/externalLinks/externalLink1.xml");
+        await LoginAsync("TENDER_QS");
+
+        var preview = await PreviewAsync(projectId, bytes, ProjectBoqTemplateCatalog.OtherCode);
+
+        preview.StatusCode.Should().Be(HttpStatusCode.OK, await preview.Content.ReadAsStringAsync());
+        var hash = (await preview.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("sourceHash").GetString()!;
+        (await ErrorKeyAsync(await PreviewAsync(projectId, WithEntry("xl/vbaProject.bin"), ProjectBoqTemplateCatalog.OtherCode)))
+            .Should().Be("boqWorkbook.error.unsafeFile");
+        async Task<HttpResponseMessage> Import(string? total)
+        {
+            using var form = Form(bytes, ProjectBoqTemplateCatalog.OtherCode, hash, manualTotal: total);
+            return await Client.PostAsync($"{Base(projectId)}/boq-workbooks", form);
+        }
+        (await ErrorKeyAsync(await Import("-5"))).Should().Be("boqWorkbook.error.manualTotal");
+
+        var withTotal = await Import("1250000000");
+        withTotal.StatusCode.Should().Be(HttpStatusCode.Created, await withTotal.Content.ReadAsStringAsync());
+        var priced = await withTotal.Content.ReadFromJsonAsync<JsonElement>();
+        priced.GetProperty("costTotal").GetDecimal().Should().Be(1_250_000_000m);
+        priced.GetProperty("lines").GetArrayLength().Should().Be(0);
+        var withoutTotal = await Import(null);
+        withoutTotal.StatusCode.Should().Be(HttpStatusCode.Created, await withoutTotal.Content.ReadAsStringAsync());
+        var revision = await withoutTotal.Content.ReadFromJsonAsync<JsonElement>();
+        revision.GetProperty("costTotal").GetDecimal().Should().Be(0m);
+        revision.GetProperty("templateCode").GetString().Should().Be(ProjectBoqTemplateCatalog.OtherCode);
+
+        var id = revision.GetProperty("id").GetInt32();
+        var submitted = await PostJsonAsync($"{Base(projectId)}/boq-revisions/{id}/submit", new { rowVersion = revision.GetProperty("rowVersion").GetString() });
+        submitted.StatusCode.Should().Be(HttpStatusCode.OK, await submitted.Content.ReadAsStringAsync());
+        await LoginAsync("BGD");
+        var approved = await PostJsonAsync($"{Base(projectId)}/boq-revisions/{id}/decision",
+            new { approved = true, rowVersion = (await submitted.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("rowVersion").GetString() });
+        approved.StatusCode.Should().Be(HttpStatusCode.OK, await approved.Content.ReadAsStringAsync());
     }
 
     private Task<HttpResponseMessage> ConvertAsync(int projectId, JsonElement revision, int contractId) =>

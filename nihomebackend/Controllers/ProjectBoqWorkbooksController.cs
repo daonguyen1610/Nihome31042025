@@ -45,10 +45,10 @@ public sealed class ProjectBoqWorkbooksController(
     [RequestSizeLimit(ProjectBoqWorkbookParser.MaxFileBytes + 1024 * 1024)]
     [RequirePermission("proc.boq", "manage")]
     public Task<IActionResult> Import(int projectId, [FromForm] string? templateCode, IFormFile? file, [FromForm] string? sourceHash,
-        [FromForm] int? upstreamContractId, [FromForm] bool acceptWarnings, CancellationToken ct) => Run("import", projectId, async userId =>
+        [FromForm] int? upstreamContractId, [FromForm] bool acceptWarnings, [FromForm] decimal? manualTotal, CancellationToken ct) => Run("import", projectId, async userId =>
     {
         var (result, warnings) = await workbooks.ImportAsync(projectId, templateCode, file, sourceHash, upstreamContractId, userId, ct,
-            acceptWarnings: acceptWarnings);
+            acceptWarnings: acceptWarnings, manualTotal: manualTotal);
         audit.Log(new AuditEvent
         {
             Action = "proc.boq.workbook.import",

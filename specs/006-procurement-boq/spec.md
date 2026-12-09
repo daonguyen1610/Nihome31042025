@@ -20,6 +20,7 @@ Nhà cung cấp và thầu phụ, BOQ dự án (dự thầu, hợp đồng), gi�
 | Báo giá đầu vào: BOQ Excel và báo giá nhà cung cấp | Implemented | |
 | BOQ dự án: upload, kiểm tra, phiên bản, duyệt | Implemented | Chỉ các mẫu cố định |
 | Mẫu cố định bị khách xoá sheet, cột hoặc dòng vẫn upload được (#576) | Implemented | FR-004a |
+| Mẫu BOQ khác: chỉ lưu file, tổng giá trị nhập tay tuỳ chọn (#575) | Implemented | FR-004b |
 | BOQ dự thầu chuyển thành BOQ hợp đồng, upload BOQ hợp đồng | Implemented | Một lần mỗi dự án |
 | Thư viện mẫu BOQ chỉ đọc | Implemented | |
 | RFQ, cổng báo giá nhà cung cấp, so sánh, trao thầu | Implemented | Trao thầu dưới 3 báo giá cần lý do, giải trình và tài liệu |
@@ -264,7 +265,25 @@ Cung ứng hoặc QS upload BOQ làm theo một mẫu cố định, nhưng khác
 5. **Given** file có ô số âm, ô số chứa chữ, công thức lỗi hoặc chưa tính, hoặc ô chữ quá độ dài, **When** QS upload, **Then** upload không bị chặn, mỗi ô được nêu đúng sheet và ô, và QS phải xác nhận trước khi lưu.
 6. **Given** file bị xoá đến mức không còn hạng mục nào, **When** QS upload, **Then** upload bị chặn với lỗi file không có hạng mục.
 
+### User Story 8 - Upload BOQ không theo mẫu nào (Priority: P2)
+
+Cung ứng hoặc QS có file BOQ của khách không theo mẫu cố định nào. Họ chọn **Mẫu BOQ khác**, upload file và nhập tổng giá trị nếu muốn. Hệ thống lưu file làm một phiên bản BOQ, không đọc dòng nào trong file (issue #575, quyết định của chủ sở hữu ngày 07/12/2026 và 09/12/2026).
+
+**Why this priority**: NICON xác nhận sẽ có thêm nhiều bố cục BOQ; đọc tự động mọi bố cục quá phức tạp, nên chỉ cần lưu file và không chặn người dùng.
+
+**Independent Test**: upload file BOQ của khách (ví dụ C-hawk, có liên kết ngoài) bằng tài khoản Cung ứng, có và không có tổng giá trị, ở trang Dự án và trong gói giá đầu vào.
+
+**Acceptance Scenarios**:
+
+1. **Given** file .xlsx không theo mẫu nào, **When** Cung ứng chọn Mẫu BOQ khác, nhập tổng giá trị và lưu, **Then** hệ thống tạo phiên bản Nháp không có dòng hạng mục, tổng bằng số đã nhập, và tải lại được đúng file.
+2. **Given** người upload không nhập tổng giá trị, **When** bấm lưu, **Then** hệ thống nhắc rằng chưa có tổng và cho chọn quay lại nhập hoặc vẫn lưu; nếu vẫn lưu, tổng hiện **Chưa nhập**.
+3. **Given** file có liên kết ngoài hoặc kết nối dữ liệu, **When** upload theo Mẫu BOQ khác, **Then** file được nhận; file có macro vẫn bị từ chối.
+4. **Given** BOQ Mẫu khác ở trạng thái Nháp, **When** người lập gửi duyệt và người duyệt duyệt, **Then** hai bước đều được, kể cả khi chưa nhập tổng.
+5. **Given** BOQ Mẫu khác đã duyệt thành BOQ hợp đồng, **When** lập yêu cầu vật tư, RFQ hoặc xem cảnh báo vượt BOQ, **Then** không có dòng BOQ nào để chọn hoặc đối chiếu (chủ sở hữu chấp nhận ngày 08/12/2026).
+
 ### Edge Cases
+
+- Mẫu BOQ khác: tổng giá trị nhập tay phải lớn hơn 0 khi có nhập; bỏ trống nghĩa là chưa nhập. Tổng sai định dạng hoặc âm bị từ chối với lỗi nêu rõ ô tổng giá trị.
 
 - Khách xoá cột tên hạng mục, khối lượng, một cột đơn giá hoặc cột thành tiền của một sheet: sheet đó không được đọc và được nêu trong thông báo; nếu cả file không còn hạng mục thì lỗi nêu rõ sheet không đọc được, không chỉ báo thiếu khối lượng (quyết định ngày 08/12/2026: cột tiền là bắt buộc, vì xoá cột tiền trong Excel làm hỏng công thức và không còn đối chiếu được thành tiền).
 - Khách đổi tên tiêu đề một cột: coi như cột đó bị xoá (quyết định ngày 08/12/2026).
@@ -295,6 +314,12 @@ Cung ứng hoặc QS upload BOQ làm theo một mẫu cố định, nhưng khác
 - Q: Khách đổi tên tiêu đề cột? → A: Coi như cột bị xoá.
 - Q: Người duyệt có cần biết file thiếu phần nào và ai đã xác nhận? → A: Ghi thông báo vào nhật ký hệ thống của lần upload; không đổi cơ sở dữ liệu.
 
+### Session 2026-12-09 (#575)
+
+- Q: File của khách có liên kết ngoài thì sao? → A: Mẫu BOQ khác nhận file .xlsx có liên kết ngoài và kết nối dữ liệu, vì hệ thống không đọc file; vẫn từ chối file có macro.
+- Q: Mẫu BOQ khác dùng ở đâu? → A: Cả upload BOQ hợp đồng ở trang Dự án và upload BOQ trong gói giá đầu vào.
+- Q: Không nhập tổng thì có gửi duyệt và duyệt được không? → A: Được; tổng hiện "Chưa nhập" thay vì 0.
+
 ## Requirements
 
 ### Functional Requirements
@@ -315,7 +340,12 @@ Cung ứng hoặc QS upload BOQ làm theo một mẫu cố định, nhưng khác
     - Ô tổng sheet không đọc được: không đối chiếu tổng và nêu trong thông báo.
   - Vẫn là lỗi chặn: thành tiền lệch khối lượng nhân đơn giá, tổng lệch, khối lượng trên dòng không có STT, hạng mục thiếu tên hoặc thiếu thành tiền, file không còn hạng mục nào.
   - Hệ thống MUST cho người upload biết phần nào của mẫu không có trong file (sheet, cột mà hệ thống đọc, dòng tổng) và sheet nào không được đọc, trước khi lưu. Người upload MUST tích xác nhận đã đọc thông báo; server MUST từ chối lưu khi file có thông báo mà chưa được xác nhận (quyết định ngày 08/12/2026). File khớp mẫu hoàn toàn không cần xác nhận. Các thông báo đã xác nhận MUST được ghi vào nhật ký hệ thống (audit log) của lần upload, cùng người upload.
-  - Thêm sheet, cột hoặc dòng mới vào mẫu không được hỗ trợ (quyết định ngày 07/12/2026): sheet lạ bị bỏ qua và được nêu trong thông báo, cột thêm không được đọc. Mẫu BOQ khác (#575) nằm ngoài phạm vi.
+  - Thêm sheet, cột hoặc dòng mới vào mẫu không được hỗ trợ (quyết định ngày 07/12/2026): sheet lạ bị bỏ qua và được nêu trong thông báo, cột thêm không được đọc. Mẫu BOQ khác thuộc FR-004b.
+- **FR-004b** (Implemented): Hệ thống MUST cho upload BOQ theo **Mẫu BOQ khác** ở cả trang Dự án (BOQ hợp đồng) và gói giá đầu vào (issue #575, quyết định ngày 07/12/2026 và 09/12/2026).
+  - File MUST là .xlsx trong giới hạn dung lượng chung. Hệ thống MUST NOT đọc dòng nào trong file; MUST từ chối file có macro, và MUST nhận file có liên kết ngoài hoặc kết nối dữ liệu.
+  - Người upload MAY nhập tổng giá trị; khi có nhập, MUST lớn hơn 0. Khi bỏ trống, màn hình MUST nhắc và cho chọn vẫn lưu; MUST NOT chặn.
+  - Phiên bản tạo ra MUST không có dòng hạng mục, tổng bằng số đã nhập, và MUST gửi duyệt, duyệt, chuyển thành BOQ hợp đồng như BOQ theo mẫu. Khi chưa nhập tổng, mọi nơi hiện tổng MUST ghi "Chưa nhập" thay vì 0.
+  - BOQ Mẫu khác làm BOQ hợp đồng thì Dự án không có dòng BOQ cho yêu cầu vật tư, RFQ và cảnh báo vượt BOQ (chủ sở hữu chấp nhận ngày 08/12/2026).
 - **FR-005** (Implemented): Người duyệt BOQ và giá đầu vào MUST khác người lập và người gửi. BOQ dự thầu đã duyệt MUST hiển thị Đã duyệt (dự thầu) và MUST NOT là hạn mức.
 - **FR-006** (Implemented): Báo giá nhà cung cấp MUST giữ tiền tệ, tỷ giá nhập tay sang VND, cước, chiết khấu, VAT, lịch sử sửa và có trạng thái Nháp, Chờ duyệt, Đã duyệt, Từ chối.
 - **FR-007** (Implemented): RFQ MUST chỉ lấy dòng từ BOQ dự án đã duyệt; RFQ gắn gói thầu được lấy thêm bản BOQ dự thầu đã duyệt mới nhất để báo giá, nhưng MUST NOT trao thầu cho tới khi BOQ đó thành BOQ hợp đồng đã duyệt. RFQ MUST chỉ mời nhà cung cấp đang hoạt động, và cổng báo giá nhà cung cấp MUST dùng đường dẫn có hạn.
