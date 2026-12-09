@@ -52,7 +52,7 @@
   { "key": "siteDiary.filter.allWeather", "category": "siteDiary", "vi": "Tất cả thời tiết", "en": "All weather", "zh": "全部天气", "ja": "すべての天候" },
   { "key": "siteDiary.filter.dateFrom", "category": "siteDiary", "vi": "Từ ngày", "en": "From date", "zh": "开始日期", "ja": "開始日" },
   { "key": "siteDiary.filter.dateTo", "category": "siteDiary", "vi": "Đến ngày", "en": "To date", "zh": "结束日期", "ja": "終了日" },
-  { "key": "siteDiary.filter.search", "category": "siteDiary", "vi": "Tìm theo nội dung, sự cố, vật tư...", "en": "Search work / incidents / materials...", "zh": "按内容/事故/材料搜索...", "ja": "作業・事故・資材で検索..." },
+  { "key": "siteDiary.filter.search", "category": "siteDiary", "vi": "Tìm theo nội dung, sự cố, vật tư", "en": "Search work / incidents / materials", "zh": "按内容、事故、材料搜索", "ja": "作業・事故・資材で検索" },
 
   { "key": "siteDiary.stat.total", "category": "siteDiary", "vi": "Tổng nhật ký", "en": "Total diaries", "zh": "日志合计", "ja": "日誌合計" },
   { "key": "siteDiary.stat.draft", "category": "siteDiary", "vi": "Nháp", "en": "Draft", "zh": "草稿", "ja": "下書き" },

@@ -106,10 +106,10 @@
   {
     "key": "rollingPlans.empty",
     "category": "rollingPlans",
-    "vi": "Dự án chưa có kế hoạch tuần nào. Bấm \"Lập kế hoạch tuần này\" để bắt đầu.",
-    "en": "This project has no weekly plan yet. Select \"Plan this week\" to start.",
-    "zh": "该项目尚无周计划。点击“编制本周计划”开始。",
-    "ja": "このプロジェクトにはまだ週計画がありません。「今週の計画を作成」を選んで開始します。"
+    "vi": "Dự án chưa có kế hoạch tuần nào.",
+    "en": "This project has no weekly plan yet.",
+    "zh": "该项目尚无周计划。",
+    "ja": "このプロジェクトにはまだ週計画がありません。"
   },
   {
     "key": "rollingPlans.noPermission",

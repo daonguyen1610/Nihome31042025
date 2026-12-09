@@ -306,6 +306,12 @@ export function RollingPlanPanel({ projectId }: { projectId: number }) {
   const currentWeekPlanned = summaries.some((x) => !x.isClosed);
   const showNew = canManage && !editor && !currentWeekPlanned;
   const showEdit = canManage && !editor && plan !== null && !plan.isClosed;
+  const createButton = (
+    <Button onClick={() => void startNew()} disabled={busy} className="w-full sm:w-auto">
+      <Plus className="mr-2 h-4 w-4" aria-hidden />
+      {t("rollingPlans.create")}
+    </Button>
+  );
 
   return (
     <div className="space-y-5" data-testid="rolling-plans">
@@ -336,7 +342,7 @@ export function RollingPlanPanel({ projectId }: { projectId: number }) {
         />
       ) : (
         <>
-          {summaries.length > 1 || showNew ? (
+          {summaries.length > 1 || (showNew && plan) ? (
             <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
               {summaries.length > 1 ? (
                 <div className="space-y-1 sm:w-80">
@@ -361,16 +367,7 @@ export function RollingPlanPanel({ projectId }: { projectId: number }) {
               ) : (
                 <span />
               )}
-              {showNew ? (
-                <Button
-                  onClick={() => void startNew()}
-                  disabled={busy}
-                  className="w-full sm:w-auto"
-                >
-                  <Plus className="mr-2 h-4 w-4" aria-hidden />
-                  {t("rollingPlans.create")}
-                </Button>
-              ) : null}
+              {showNew && plan ? createButton : null}
             </div>
           ) : null}
           {!canManage ? (
@@ -390,7 +387,10 @@ export function RollingPlanPanel({ projectId }: { projectId: number }) {
               onSaveCause={(line) => void saveCause(plan, line)}
             />
           ) : (
-            <PageEmpty message={t("rollingPlans.empty")} />
+            <PageEmpty
+              message={t("rollingPlans.empty")}
+              action={showNew ? createButton : undefined}
+            />
           )}
         </>
       )}

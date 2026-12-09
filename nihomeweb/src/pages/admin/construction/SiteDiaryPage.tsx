@@ -33,6 +33,7 @@ import { ConstructionStatusBadge } from "./constructionUi";
 import { DIARY_STATUS_TONE } from "./constructionStatus";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { LocalizedDateInput } from "@/components/ui/localized-inputs";
 import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Textarea } from "@/components/ui/textarea";
@@ -648,7 +649,6 @@ export const SiteDiaryPanel = ({
                     setSearch(e.target.value);
                     setPage(1);
                   }}
-                  placeholder={t("siteDiary.filter.search")}
                   data-testid="diary-search"
                 />
               </div>
@@ -659,8 +659,7 @@ export const SiteDiaryPanel = ({
               <Label className="text-xs text-muted-foreground">
                 {t("siteDiary.filter.dateFrom")}
               </Label>
-              <Input
-                type="date"
+              <LocalizedDateInput
                 value={dateFrom}
                 onChange={(e) => {
                   setDateFrom(e.target.value);
@@ -672,8 +671,7 @@ export const SiteDiaryPanel = ({
               <Label className="text-xs text-muted-foreground">
                 {t("siteDiary.filter.dateTo")}
               </Label>
-              <Input
-                type="date"
+              <LocalizedDateInput
                 value={dateTo}
                 onChange={(e) => {
                   setDateTo(e.target.value);
@@ -967,8 +965,7 @@ export const SiteDiaryPanel = ({
               <div className="grid grid-cols-2 gap-3">
                 <FieldScope>
                   <Label>{t("siteDiary.field.date")}</Label>
-                  <Input
-                    type="date"
+                  <LocalizedDateInput
                     value={createForm.diaryDate}
                     onChange={(e) => setCreateForm((f) => ({ ...f, diaryDate: e.target.value }))}
                   />
@@ -1110,8 +1107,7 @@ export const SiteDiaryPanel = ({
                   <div className="grid grid-cols-2 gap-3">
                     <FieldScope>
                       <Label>{t("siteDiary.field.date")}</Label>
-                      <Input
-                        type="date"
+                      <LocalizedDateInput
                         value={detailForm.diaryDate}
                         onChange={(e) =>
                           setDetailForm((f) => f && { ...f, diaryDate: e.target.value })
