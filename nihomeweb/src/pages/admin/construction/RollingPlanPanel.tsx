@@ -16,13 +16,14 @@ import { useToast } from "@/hooks/use-toast";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useUiError } from "@/hooks/useUiError";
 import { ADMIN_PERMS } from "@/lib/adminPermissions";
-import { formatDate, todayIsoDate } from "@/lib/displaySettings";
+import { formatDate, formatDateTime } from "@/lib/displaySettings";
 import { useI18n } from "@/lib/i18n";
 import { randomId } from "@/lib/randomId";
 import { cn } from "@/lib/utils";
 import {
   rollingPlansApi,
   type RollingPlan,
+  type RollingPlanChange,
   type RollingPlanLine,
   type RollingPlanLineInput,
   type RollingPlanMember,
@@ -33,12 +34,6 @@ import { ConstructionStatusBadge } from "./constructionUi";
 
 const MAX_PERCENT = 100;
 const WEEK_DAYS = 7;
-
-/** The Monday of the week that holds an ISO date: plans start on Monday. */
-function mondayOf(iso: string): string {
-  const day = new Date(`${iso}T00:00:00Z`);
-  return addDays(iso, -((day.getUTCDay() + 6) % WEEK_DAYS));
-}
 
 function addDays(iso: string, days: number): string {
   const day = new Date(`${iso}T00:00:00Z`);
@@ -57,6 +52,7 @@ interface LineDraft {
   lateCause: string;
   showCause: boolean;
   carriedOver: boolean;
+  isLate: boolean;
 }
 
 interface Editor {
@@ -79,6 +75,7 @@ const fromSuggestion = (line: RollingPlanSuggestedLine): LineDraft => ({
   lateCause: "",
   showCause: false,
   carriedOver: line.carriedOver,
+  isLate: false,
 });
 
 const fromLine = (line: RollingPlanLine): LineDraft => ({
@@ -92,6 +89,7 @@ const fromLine = (line: RollingPlanLine): LineDraft => ({
   lateCause: line.lateCause ?? "",
   showCause: line.isLate,
   carriedOver: false,
+  isLate: line.isLate,
 });
 
 const isPercent = (value: string) =>
@@ -164,7 +162,7 @@ export function RollingPlanPanel({ projectId }: { projectId: number }) {
     setActionError(null);
     setBusy(true);
     try {
-      const { data } = await rollingPlansApi.prefill(projectId, mondayOf(todayIsoDate()));
+      const { data } = await rollingPlansApi.prefill(projectId);
       if (data.missingCauses.length > 0) {
         setActionError(
           t("rollingPlans.missingCauses", {
@@ -667,7 +665,48 @@ function PlanLineCard({
           )}
         </div>
       ) : null}
+      <LineHistory changes={line.changes} />
     </li>
+  );
+}
+
+const PERCENT_FIELDS = new Set(["ExpectedWeek1Percent", "ExpectedWeek2Percent"]);
+
+/** Every change to the expected % or the late cause after the first save, newest first (spec 005, FR-059). */
+function LineHistory({ changes }: { changes: RollingPlanChange[] }) {
+  const { t, lang } = useI18n();
+  if (changes.length === 0) return null;
+  const fieldLabel = (field: string) =>
+    field === "ExpectedWeek1Percent"
+      ? t("rollingPlans.history.ExpectedWeek1Percent")
+      : field === "ExpectedWeek2Percent"
+        ? t("rollingPlans.history.ExpectedWeek2Percent")
+        : t("rollingPlans.history.LateCause");
+  const show = (field: string, value: string | null) => {
+    if (!value) return t("rollingPlans.history.empty");
+    return PERCENT_FIELDS.has(field) ? `${value}%` : value;
+  };
+  return (
+    <details className="border-t pt-3 text-sm">
+      <summary className="cursor-pointer text-muted-foreground">
+        {t("rollingPlans.history.title", { count: changes.length })}
+      </summary>
+      <ul className="mt-2 space-y-1.5">
+        {changes.map((change) => (
+          <li key={`${change.changedAt}-${change.field}`}>
+            <span className="tabular-nums text-muted-foreground">
+              {formatDateTime(change.changedAt, lang)}{" "}
+            </span>
+            {t("rollingPlans.history.entry", {
+              who: change.changedByName ?? "—",
+              field: fieldLabel(change.field),
+              from: show(change.field, change.oldValue),
+              to: show(change.field, change.newValue),
+            })}
+          </li>
+        ))}
+      </ul>
+    </details>
   );
 }
 
@@ -718,16 +757,22 @@ function PlanEditor({
                   <p className="text-sm text-muted-foreground">{t("rollingPlans.carriedOver")}</p>
                 ) : null}
               </div>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                className="shrink-0"
-                aria-label={`${t("rollingPlans.removeLine")}: ${line.taskName}`}
-                onClick={() => onRemove(line.taskId)}
-              >
-                <Trash2 className="h-4 w-4" aria-hidden />
-              </Button>
+              {line.isLate ? (
+                <p className="max-w-48 text-right text-sm text-muted-foreground">
+                  {t("rollingPlans.lateLineKept")}
+                </p>
+              ) : (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  className="shrink-0"
+                  aria-label={`${t("rollingPlans.removeLine")}: ${line.taskName}`}
+                  onClick={() => onRemove(line.taskId)}
+                >
+                  <Trash2 className="h-4 w-4" aria-hidden />
+                </Button>
+              )}
             </div>
             <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
               <div className="col-span-2 space-y-1">

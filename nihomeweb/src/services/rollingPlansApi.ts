@@ -27,6 +27,15 @@ export interface RollingPlanLine {
   isLate: boolean;
   needsCause: boolean;
   isCancelledTask: boolean;
+  changes: RollingPlanChange[];
+}
+
+export interface RollingPlanChange {
+  field: string;
+  oldValue: string | null;
+  newValue: string | null;
+  changedByName: string | null;
+  changedAt: string;
 }
 
 export interface RollingPlan {
@@ -83,7 +92,8 @@ const base = (projectId: number) => `/operational-projects/${projectId}/construc
 
 export const rollingPlansApi = {
   list: (projectId: number) => api.get<RollingPlanSummary[]>(base(projectId)),
-  prefill: (projectId: number, weekStart: string) =>
+  /** Without a week, the server picks the current week of the site time zone. */
+  prefill: (projectId: number, weekStart?: string) =>
     api.get<RollingPlanPrefill>(`${base(projectId)}/prefill`, { params: { weekStart } }),
   get: (projectId: number, id: number) => api.get<RollingPlan>(`${base(projectId)}/${id}`),
   create: (
