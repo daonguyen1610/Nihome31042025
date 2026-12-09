@@ -405,7 +405,11 @@ const AdminLayout = ({ children }: { children: ReactNode }) => {
             to: "/admin/construction/bch/operations",
             label: t("nav.constructionBchOperations"),
             icon: HardHat,
-            permission: [ADMIN_PERMS.constructionResourceRequests, ADMIN_PERMS.constructionDiary],
+            permission: [
+              ADMIN_PERMS.constructionResourceRequests,
+              ADMIN_PERMS.constructionDiary,
+              ADMIN_PERMS.rollingPlans,
+            ],
           },
           {
             to: "/admin/construction/bch/qa-qc",

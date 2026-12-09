@@ -569,6 +569,7 @@ const App = () => (
                             code={[
                               ADMIN_PERMS.constructionResourceRequests,
                               ADMIN_PERMS.constructionDiary,
+                              ADMIN_PERMS.rollingPlans,
                             ]}
                           />
                         }

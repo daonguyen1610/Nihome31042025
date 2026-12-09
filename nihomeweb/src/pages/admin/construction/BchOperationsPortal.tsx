@@ -6,9 +6,10 @@ import { ADMIN_PERMS } from "@/lib/adminPermissions";
 import { useI18n } from "@/lib/i18n";
 import { ResourceRequestsPanel } from "./BchResourceRequestsPage";
 import { ConstructionWorkspaceShell } from "./ConstructionWorkspaceShell";
+import { RollingPlanPanel } from "./RollingPlanPanel";
 import { SiteDiaryPanel } from "./SiteDiaryPage";
 
-type Tab = "resources" | "diary";
+type Tab = "resources" | "diary" | "rollingPlan";
 
 export function BchOperationsPortal() {
   const { t } = useI18n();
@@ -17,9 +18,11 @@ export function BchOperationsPortal() {
 
   const canResources = has(ADMIN_PERMS.constructionResourceRequests);
   const canDiary = has(ADMIN_PERMS.constructionDiary);
+  const canRollingPlan = has(ADMIN_PERMS.rollingPlans);
   const tabs: Tab[] = [
     ...(canResources ? (["resources"] as const) : []),
     ...(canDiary ? (["diary"] as const) : []),
+    ...(canRollingPlan ? (["rollingPlan"] as const) : []),
   ];
   const requested = searchParams.get("tab") as Tab | null;
   const active = requested && tabs.includes(requested) ? requested : tabs[0];
@@ -49,6 +52,9 @@ export function BchOperationsPortal() {
                 <TabsTrigger value="resources">{t("nav.constructionResourceRequests")}</TabsTrigger>
               )}
               {canDiary && <TabsTrigger value="diary">{t("nav.constructionDiary")}</TabsTrigger>}
+              {canRollingPlan && (
+                <TabsTrigger value="rollingPlan">{t("nav.rollingPlans")}</TabsTrigger>
+              )}
             </ScrollableTabsList>
             {canResources && (
               <TabsContent value="resources">
@@ -61,6 +67,11 @@ export function BchOperationsPortal() {
                   designProjectId={designProjectId}
                   operationalProjectId={operationalProjectId}
                 />
+              </TabsContent>
+            )}
+            {canRollingPlan && (
+              <TabsContent value="rollingPlan">
+                <RollingPlanPanel projectId={operationalProjectId} />
               </TabsContent>
             )}
           </Tabs>

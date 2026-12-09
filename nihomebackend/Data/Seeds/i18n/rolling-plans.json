@@ -350,5 +350,149 @@
     "en": "The task cannot be deleted because it is in the look-ahead plan of the week {{weekStart}}. Cancel the task instead.",
     "zh": "无法删除该任务，因为它在 {{weekStart}} 这一周的滚动计划中。请改为取消任务。",
     "ja": "作業は {{weekStart}} の週のローリング計画に含まれるため削除できません。削除の代わりに取消してください。"
+  },
+  {
+    "key": "rollingPlans.edit",
+    "category": "rollingPlans",
+    "vi": "Sửa kế hoạch",
+    "en": "Edit plan",
+    "zh": "修改计划",
+    "ja": "計画を編集"
+  },
+  {
+    "key": "rollingPlans.cancelEdit",
+    "category": "rollingPlans",
+    "vi": "Bỏ thay đổi",
+    "en": "Discard changes",
+    "zh": "放弃修改",
+    "ja": "変更を破棄"
+  },
+  {
+    "key": "rollingPlans.addTask",
+    "category": "rollingPlans",
+    "vi": "Thêm công việc",
+    "en": "Add a task",
+    "zh": "添加任务",
+    "ja": "作業を追加"
+  },
+  {
+    "key": "rollingPlans.removeLine",
+    "category": "rollingPlans",
+    "vi": "Bỏ dòng",
+    "en": "Remove line",
+    "zh": "移除此行",
+    "ja": "行を削除"
+  },
+  {
+    "key": "rollingPlans.chooseTask",
+    "category": "rollingPlans",
+    "vi": "Chọn công việc để thêm",
+    "en": "Choose a task to add",
+    "zh": "选择要添加的任务",
+    "ja": "追加する作業を選択"
+  },
+  {
+    "key": "rollingPlans.carriedOver",
+    "category": "rollingPlans",
+    "vi": "Còn dở từ tuần trước",
+    "en": "Left over from last week",
+    "zh": "上周遗留",
+    "ja": "前週からの持ち越し"
+  },
+  {
+    "key": "rollingPlans.plannedDates",
+    "category": "rollingPlans",
+    "vi": "Kế hoạch gốc: {{start}} đến {{end}}",
+    "en": "Baseline: {{start}} to {{end}}",
+    "zh": "基准计划：{{start}} 至 {{end}}",
+    "ja": "基準計画：{{start}} から {{end}}"
+  },
+  {
+    "key": "rollingPlans.currentProgress",
+    "category": "rollingPlans",
+    "vi": "Tiến độ hiện tại {{percent}}%",
+    "en": "Current progress {{percent}}%",
+    "zh": "当前进度 {{percent}}%",
+    "ja": "現在の進捗 {{percent}}%"
+  },
+  {
+    "key": "rollingPlans.deviationValue",
+    "category": "rollingPlans",
+    "vi": "{{value}} điểm %",
+    "en": "{{value}} points",
+    "zh": "{{value}} 个百分点",
+    "ja": "{{value}} ポイント"
+  },
+  {
+    "key": "rollingPlans.lateCauseHint",
+    "category": "rollingPlans",
+    "vi": "Dòng chậm cần ghi nguyên nhân trước khi lập kế hoạch tuần sau.",
+    "en": "A late line needs a cause before the next week is planned.",
+    "zh": "延误行需在编制下周计划前填写原因。",
+    "ja": "遅延行は翌週の計画を作成する前に原因を記入する必要があります。"
+  },
+  {
+    "key": "rollingPlans.lateCount",
+    "category": "rollingPlans",
+    "vi": "{{count}} dòng chậm",
+    "en": "{{count}} late lines",
+    "zh": "{{count}} 条延误",
+    "ja": "遅延 {{count}} 行"
+  },
+  {
+    "key": "rollingPlans.lineCount",
+    "category": "rollingPlans",
+    "vi": "{{count}} dòng",
+    "en": "{{count}} lines",
+    "zh": "{{count}} 行",
+    "ja": "{{count}} 行"
+  },
+  {
+    "key": "rollingPlans.draftTitle",
+    "category": "rollingPlans",
+    "vi": "Kế hoạch tuần mới",
+    "en": "New weekly plan",
+    "zh": "新周计划",
+    "ja": "新しい週計画"
+  },
+  {
+    "key": "rollingPlans.missingCauses",
+    "category": "rollingPlans",
+    "vi": "Còn {{count}} dòng chậm của tuần trước chưa ghi nguyên nhân: {{names}}. Ghi nguyên nhân ở tuần trước rồi lập kế hoạch này.",
+    "en": "{{count}} late lines of the last plan have no cause yet: {{names}}. Record the causes in the last plan, then make this one.",
+    "zh": "上周计划还有 {{count}} 条延误行未填写原因：{{names}}。请先在上周计划中填写原因，再编制本计划。",
+    "ja": "前回の計画に原因未記入の遅延行が {{count}} 行あります：{{names}}。前回の計画に原因を記入してから、この計画を作成してください。"
+  },
+  {
+    "key": "rollingPlans.causePlaceholder",
+    "category": "rollingPlans",
+    "vi": "Ví dụ: Mưa kéo dài nên chưa đổ được bê tông",
+    "en": "Example: Long rain delayed the concrete pour",
+    "zh": "例如：连续降雨导致混凝土无法浇筑",
+    "ja": "例：長雨のためコンクリート打設ができなかった"
+  },
+  {
+    "key": "rollingPlans.obstaclePlaceholder",
+    "category": "rollingPlans",
+    "vi": "Ví dụ: Chờ vật tư cốt thép",
+    "en": "Example: Waiting for rebar delivery",
+    "zh": "例如：等待钢筋材料",
+    "ja": "例：鉄筋資材の入荷待ち"
+  },
+  {
+    "key": "rollingPlans.weekPicker",
+    "category": "rollingPlans",
+    "vi": "Chọn tuần cần xem",
+    "en": "Choose the week to view",
+    "zh": "选择要查看的周",
+    "ja": "表示する週を選択"
+  },
+  {
+    "key": "rollingPlans.threshold",
+    "category": "rollingPlans",
+    "vi": "Ngưỡng chậm: {{value}} điểm %",
+    "en": "Delay threshold: {{value}} points",
+    "zh": "延误阈值：{{value}} 个百分点",
+    "ja": "遅延のしきい値：{{value}} ポイント"
   }
 ]
