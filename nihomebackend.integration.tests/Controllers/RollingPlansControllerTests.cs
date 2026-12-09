@@ -110,7 +110,7 @@ public sealed class RollingPlansControllerTests(NihomeWebApplicationFactory fact
             rowVersion = Version(withCause),
             lines = new[]
             {
-                new { taskId = f.ConcreteId, responsibleUserId = f.SiteCommanderId, expectedWeek1Percent = 45, expectedWeek2Percent = 85, lateCause = "Mưa kéo dài" },
+                new { taskId = f.ConcreteId, responsibleUserId = f.SiteCommanderId, expectedWeek1Percent = 45, expectedWeek2Percent = 85, lateCause = (string?)"Mưa kéo dài" },
                 new { taskId = f.SteelId, responsibleUserId = f.SiteCommanderId, expectedWeek1Percent = 60, expectedWeek2Percent = 85, lateCause = (string?)null },
             },
         };
