@@ -36,13 +36,13 @@ Chuẩn bị thi công của Phòng CM, tiến độ và S-Curve, điều kiện
 | Sổ trình duyệt shop drawing của công trường (PH-07, TC-M04) | Partial | Issue #513. Xem User Story 7, FR-029 đến FR-035. Đã giao: sổ, các bước trình đến thu hồi, phân phối, xuất TC-M04, chặn xóa dự án. Còn thiếu: bộ lọc bản hiện hành và mã lỗi riêng cho lỗi độ dài và định dạng ngày. Khác bản vẽ thiết kế chi tiết của phòng Thiết kế |
 | Trình duyệt mẫu vật tư với CĐT (PH-06, TC-M06) | Implemented | Issue #522. Xem User Story 8, FR-036 đến FR-043. Phiếu một vật tư, nhiều lần trình trên một phiếu, cảnh báo không chặn trên yêu cầu vật tư và đề xuất nguồn lực. Chưa xuất sổ TC-M05, chưa có phiếu nhiều vật tư và chưa đồng bộ Drive |
 | Nghiệm thu nội bộ qua Chỉ huy trưởng và Phòng CM rồi mời chủ đầu tư (M-09) | Implemented | Issue #521. Xem User Story 9, FR-044 đến FR-050. Hồ sơ QA/QC đi Nháp, Chờ CHT kiểm tra, Chờ Phòng CM, Đạt nội bộ, Chờ CĐT, CĐT đã nghiệm thu; lịch sử lưu từng bước. Chưa làm: bước CHT cho MR và HSE (FR-023). |
-| Kế hoạch cuốn chiếu 2 tuần của BCH (M-08) | Target | Issue #518. Xem User Story 10, FR-051 đến FR-058. Các điểm nghiệp vụ đã chốt ngày 2026-12-09 (FR-054 đến FR-058). |
+| Kế hoạch cuốn chiếu 2 tuần của BCH (M-08) | Implemented | Issue #518. Tab "Kế hoạch 2 tuần" ở trang BCH vận hành. Xem User Story 10, FR-051 đến FR-058. Các điểm nghiệp vụ đã chốt ngày 2026-12-09 (FR-054 đến FR-058). Số thực tế và ngưỡng được chốt bởi tiến trình nền (mỗi phút) hoặc lần mở kế hoạch đầu tiên sau khi hết tuần, nên không đúng từng giây lúc 00:00 Thứ Hai. |
 | Mobile offline cho BCH, ba cổng mobile | Target | |
 | Hồ sơ cũ gắn `DesignProjectId` | Implemented | Ba bước đã giao: mỗi dòng có `OperationalProjectId`, một bàn giao mỗi Dự án; nhiệm vụ thi công, nhật ký, Punch, nghiệm thu, hoàn công và bàn giao thuộc Dự án, bộ hồ sơ nguồn tùy chọn; đọc, quyền và xóa theo đội Dự án (`001-projects` FR-025 đến FR-029) |
 
 ## Sơ đồ luồng
 
-Các sơ đồ dưới đây vẽ luồng đã giao, lấy từ User Story 1 đến 6 và FR-003 đến FR-017. Khi hành vi đổi, sửa sơ đồ cùng PR.
+Các sơ đồ dưới đây vẽ luồng đã giao, lấy từ User Story 1 đến 6, User Story 10, FR-003 đến FR-017 và FR-051 đến FR-058. Khi hành vi đổi, sửa sơ đồ cùng PR.
 
 ### Hai giai đoạn: chuẩn bị rồi thi công
 
@@ -73,7 +73,31 @@ flowchart TD
 ```
 
 Ngày thiếu báo cáo thực tế hiện là chưa có dữ liệu, không tính 0%. Mỗi snapshot lưu đầu vào, phiên bản baseline và ngưỡng để tính lại.
-Kế hoạch cuốn chiếu 2 tuần (User Story 10) là Target nên chưa có sơ đồ. Vẽ sơ đồ khi giao.
+
+### Kế hoạch cuốn chiếu 2 tuần
+
+```mermaid
+flowchart TD
+  A["CHT hoặc KS hiện trường mở tab Kế hoạch 2 tuần"] --> B{"Dự án có tiến độ CM đã công bố?"}
+  B -->|"Chưa"| X["Chưa lập được: nhờ Phòng CM công bố tiến độ"]
+  B -->|"Có"| C{"Kế hoạch gần nhất còn dòng chậm thiếu nguyên nhân?"}
+  C -->|"Còn"| Y["Từ chối và nêu các dòng thiếu"]
+  C -->|"Không"| D["Lập kế hoạch tuần hiện tại: điền sẵn việc trong 14 ngày và việc tuần trước chưa xong"]
+  D --> E["Chọn người phụ trách, nhập % dự kiến tuần 1 và tuần 2, vướng mắc"]
+  E --> F["Tuần đang mở: độ lệch = % thực tế trừ % dự kiến tuần 1, sửa được"]
+```
+
+```mermaid
+stateDiagram-v2
+  state "Đang mở" as open
+  state "Đã đóng, chỉ xem" as closed
+  [*] --> open: Lập cho tuần hiện tại
+  open --> open: Sửa dòng
+  open --> closed: Hết tuần, lưu % thực tế và ngưỡng chậm
+  closed --> closed: Ghi bổ sung nguyên nhân của dòng chậm, đến khi có kế hoạch tuần sau
+```
+
+Dòng chậm là dòng có độ lệch âm lớn hơn ngưỡng. Công việc chưa có báo cáo thực tế hiện chưa có dữ liệu và công việc đã hủy không bao giờ chậm. Kế hoạch không đổi ngày hay % của tiến độ gốc.
 
 ### Đề xuất nguồn lực
 
@@ -490,14 +514,14 @@ Mỗi tuần, Chỉ huy trưởng (CHT) hoặc KS hiện trường lập kế ho
 - **FR-048** (Implemented): Ghi ngày mời CĐT hoặc TVGS MUST chỉ làm được ở hồ sơ Đạt nội bộ. Ngày không trước ngày Đạt nội bộ và không sau hôm nay (múi giờ cài đặt). Sau khi ghi, hồ sơ chuyển Chờ CĐT.
 - **FR-049** (Implemented): Ghi kết quả CĐT MUST có ngày (không trước ngày mời, không sau hôm nay). CĐT đạt MUST kèm bản scan biên bản đã ký, chọn từ tài liệu dự án đang hoạt động của cùng dự án; thiếu bản scan thì từ chối. CĐT không đạt MUST có lý do và đưa hồ sơ về Nháp để đi lại từ đầu, lịch sử giữ kết quả lần trước. CĐT đạt khóa hồ sơ: không sửa, không xóa. Hồ sơ đã từng gửi duyệt (có lịch sử xử lý) cũng không xóa được, kể cả khi đã về Nháp.
 - **FR-050** (Implemented): Hồ sơ đã được Phòng CM duyệt trước khi có quy trình này MUST thành Đạt nội bộ và vẫn là bằng chứng hợp lệ ở mọi nơi đang đọc hồ sơ đã duyệt (tiến độ, KPI, tổng hợp CM). Hồ sơ đang chờ Phòng CM giữ nguyên bước. Hồ sơ bị Phòng CM từ chối trước đây thành Nháp, lý do cũ vào lịch sử. Người đến lượt MUST thấy hồ sơ ở tab Chờ tôi duyệt. Mọi lỗi nghiệp vụ trả mã ổn định, trường liên quan và thông điệp có bản dịch bốn ngôn ngữ.
-- **FR-051** (Target): Mỗi Dự án MUST có tối đa một kế hoạch cho mỗi tuần. Tuần bắt đầu Thứ Hai (múi giờ cài đặt) và kế hoạch nhìn trước 14 ngày. Kế hoạch MUST chỉ lập cho tuần hiện tại (từ Thứ Hai của tuần đó), không lập cho tuần đã qua hay tuần chưa tới, nên luôn lập sau khi kế hoạch tuần trước đã đóng (quyết định chủ sở hữu 2026-12-09). Chỉ CHT và KS hiện trường của Dự án (vai trò hệ thống `SITE_COMMANDER` và `SITE_QAQC`) MUST lập và sửa. Dự án chưa có tiến độ CM công bố MUST chưa lập được. Kế hoạch giữ phiên bản tiến độ CM dùng lúc lập; công bố phiên bản mới không đổi kế hoạch đang mở.
-- **FR-052** (Target): Khi lập, hệ thống MUST điền sẵn các công việc của tiến độ CM đã công bố có ngày nằm trong 14 ngày của kế hoạch, và các dòng của kế hoạch tuần trước chưa xong. Dòng kế hoạch MUST tham chiếu công việc thi công đã có, không tạo bảng công việc thứ hai và không sao chép công việc.
-- **FR-053** (Target): Mỗi dòng MUST có người phụ trách (tài khoản đang hoạt động xem được Dự án, cùng quy tắc giao việc thi công: thành viên đội Dự án hoặc vai xem tất cả), % dự kiến cuối tuần thứ nhất, % dự kiến cuối tuần thứ hai (từ 0 đến 100) và vướng mắc (không bắt buộc).
-- **FR-054** (Target): Độ lệch MUST bằng % thực tế trừ % dự kiến cuối tuần thứ nhất, tính bằng điểm phần trăm. % thực tế MUST đọc từ tiến độ BCH (FR-005), không nhập lại. Công việc chưa có báo cáo thực tế MUST hiện chưa có dữ liệu, không tính 0% và không bị coi là chậm; báo cáo thực tế là báo cáo của người quản lý công trường của tiến độ CM đã công bố, như `CaptureAsync` của tiến độ thi công. Dòng của công việc đã hủy MUST hiện công việc đã hủy và không bị coi là chậm. Khi kế hoạch chuyển sang chỉ xem (FR-056), hệ thống MUST lưu % thực tế của từng dòng vào lúc đó, và độ lệch của tuần đó dùng số đã lưu, không đổi về sau (quyết định chủ sở hữu 2026-12-09).
-- **FR-055** (Target): Dòng chậm MUST có nguyên nhân trước khi lập kế hoạch tuần sau; server MUST từ chối lập khi còn dòng chậm thiếu nguyên nhân. Dòng chậm là dòng có độ lệch âm lớn hơn ngưỡng `SiteSettings.CmScheduleDelayThresholdPercent` (mặc định 5 điểm, ADMIN đổi được), cùng ngưỡng với cảnh báo đỏ ở FR-005 (quyết định chủ sở hữu 2026-12-09). Khi kế hoạch đóng, hệ thống MUST lưu cả ngưỡng đã dùng, để ADMIN đổi ngưỡng về sau không làm tuần cũ thành chậm lại.
-- **FR-056** (Target): Từ Thứ Hai của tuần kế tiếp, kế hoạch tuần cũ MUST chỉ xem; server MUST từ chối sửa. Kế hoạch MUST NOT đổi ngày, tỷ trọng hay % của tiến độ gốc và của công việc thi công; đổi tiến độ gốc vẫn theo FR-004. Riêng nguyên nhân của dòng chậm MUST vẫn ghi bổ sung được sau khi sang tuần mới, cho đến khi có kế hoạch của tuần sau (quyết định chủ sở hữu 2026-12-09). Mỗi lần ghi nguyên nhân MUST lưu người ghi và thời điểm.
-- **FR-057** (Target): Kế hoạch MUST chỉ xem được bởi CHT, KS hiện trường, PM và Phòng CM của Dự án, theo cùng phạm vi Dự án với tiến độ thi công, và Ban giám đốc (quyết định chủ sở hữu 2026-12-09). Quản trị hệ thống có quyền theo cơ chế chung, ghi nhận như FR-036. Người ngoài Dự án MUST bị server từ chối ở API, không chỉ ẩn nút.
-- **FR-058** (Target): Server MUST từ chối xóa công việc thi công đang có trong dòng của một kế hoạch cuốn chiếu và nêu kế hoạch nào đang dùng, để số chốt và nguyên nhân không mất (quyết định chủ sở hữu 2026-12-09). Công việc vẫn hủy được. Xóa cả Dự án xóa kế hoạch cùng Dự án, và bước xem tác động khi xóa MUST liệt kê nhóm này.
+- **FR-051** (Implemented): Mỗi Dự án MUST có tối đa một kế hoạch cho mỗi tuần. Tuần bắt đầu Thứ Hai (múi giờ cài đặt) và kế hoạch nhìn trước 14 ngày. Kế hoạch MUST chỉ lập cho tuần hiện tại (từ Thứ Hai của tuần đó), không lập cho tuần đã qua hay tuần chưa tới, nên luôn lập sau khi kế hoạch tuần trước đã đóng (quyết định chủ sở hữu 2026-12-09). Chỉ CHT và KS hiện trường của Dự án (vai trò hệ thống `SITE_COMMANDER` và `SITE_QAQC`) MUST lập và sửa. Dự án chưa có tiến độ CM công bố MUST chưa lập được. Kế hoạch giữ phiên bản tiến độ CM dùng lúc lập; công bố phiên bản mới không đổi kế hoạch đang mở.
+- **FR-052** (Implemented): Khi lập, hệ thống MUST điền sẵn các công việc của tiến độ CM đã công bố có ngày nằm trong 14 ngày của kế hoạch, và các dòng của kế hoạch tuần trước chưa xong. Dòng kế hoạch MUST tham chiếu công việc thi công đã có, không tạo bảng công việc thứ hai và không sao chép công việc.
+- **FR-053** (Implemented): Mỗi dòng MUST có người phụ trách (tài khoản đang hoạt động xem được Dự án, cùng quy tắc giao việc thi công: thành viên đội Dự án hoặc vai xem tất cả), % dự kiến cuối tuần thứ nhất, % dự kiến cuối tuần thứ hai (từ 0 đến 100) và vướng mắc (không bắt buộc).
+- **FR-054** (Implemented): Độ lệch MUST bằng % thực tế trừ % dự kiến cuối tuần thứ nhất, tính bằng điểm phần trăm. % thực tế MUST đọc từ tiến độ BCH (FR-005), không nhập lại. Công việc chưa có báo cáo thực tế MUST hiện chưa có dữ liệu, không tính 0% và không bị coi là chậm; báo cáo thực tế là báo cáo của người quản lý công trường của tiến độ CM đã công bố, như `CaptureAsync` của tiến độ thi công. Dòng của công việc đã hủy MUST hiện công việc đã hủy và không bị coi là chậm. Khi kế hoạch chuyển sang chỉ xem (FR-056), hệ thống MUST lưu % thực tế của từng dòng vào lúc đó, và độ lệch của tuần đó dùng số đã lưu, không đổi về sau (quyết định chủ sở hữu 2026-12-09).
+- **FR-055** (Implemented): Dòng chậm MUST có nguyên nhân trước khi lập kế hoạch tuần sau; server MUST từ chối lập khi còn dòng chậm thiếu nguyên nhân. Dòng chậm là dòng có độ lệch âm lớn hơn ngưỡng `SiteSettings.CmScheduleDelayThresholdPercent` (mặc định 5 điểm, ADMIN đổi được), cùng ngưỡng với cảnh báo đỏ ở FR-005 (quyết định chủ sở hữu 2026-12-09). Khi kế hoạch đóng, hệ thống MUST lưu cả ngưỡng đã dùng, để ADMIN đổi ngưỡng về sau không làm tuần cũ thành chậm lại.
+- **FR-056** (Implemented): Từ Thứ Hai của tuần kế tiếp, kế hoạch tuần cũ MUST chỉ xem; server MUST từ chối sửa. Kế hoạch MUST NOT đổi ngày, tỷ trọng hay % của tiến độ gốc và của công việc thi công; đổi tiến độ gốc vẫn theo FR-004. Riêng nguyên nhân của dòng chậm MUST vẫn ghi bổ sung được sau khi sang tuần mới, cho đến khi có kế hoạch của tuần sau (quyết định chủ sở hữu 2026-12-09). Mỗi lần ghi nguyên nhân MUST lưu người ghi và thời điểm.
+- **FR-057** (Implemented): Kế hoạch MUST chỉ xem được bởi CHT, KS hiện trường, PM và Phòng CM của Dự án, theo cùng phạm vi Dự án với tiến độ thi công, và Ban giám đốc (quyết định chủ sở hữu 2026-12-09). Quản trị hệ thống có quyền theo cơ chế chung, ghi nhận như FR-036. Người ngoài Dự án MUST bị server từ chối ở API, không chỉ ẩn nút.
+- **FR-058** (Implemented): Server MUST từ chối xóa công việc thi công đang có trong dòng của một kế hoạch cuốn chiếu và nêu kế hoạch nào đang dùng, để số chốt và nguyên nhân không mất (quyết định chủ sở hữu 2026-12-09). Công việc vẫn hủy được. Xóa cả Dự án xóa kế hoạch cùng Dự án, và bước xem tác động khi xóa MUST liệt kê nhóm này.
 
 ### Key Entities
 - **Dòng sổ shop drawing và lần trình**: một bản vẽ phải trình tại công trường, có trạng thái, nguồn bản vẽ (NICON, CĐT, TVGS, thầu phụ), người phụ trách và các lần trình. Mỗi lần trình giữ tệp, ý kiến, bản có xác nhận, danh sách người nhận phân phối và dữ liệu thu hồi (người, ngày, lý do) của riêng lần đó. Tên trong code phải khác `ShopDrawing`, là bản vẽ thiết kế chi tiết của phòng Thiết kế.
@@ -506,7 +530,7 @@ Mỗi tuần, Chỉ huy trưởng (CHT) hoặc KS hiện trường lập kế ho
 
 - **Construction preparation**: phiên bản chuẩn bị CM, tổ chức BCH, kế hoạch nguồn lực, Ngân sách cơ sở, gate khởi công và bản chụp bằng chứng.
 - **ConstructionTask, CM schedule version**: công việc WBS, tỷ trọng, baseline theo phiên bản, thực tế và giải trình.
-- **Kế hoạch cuốn chiếu tuần và dòng kế hoạch** (Target): kế hoạch của một Dự án cho một tuần, mỗi dòng tham chiếu một công việc thi công và giữ người phụ trách, % dự kiến hai tuần, vướng mắc và nguyên nhân chậm. % thực tế đọc từ tiến độ BCH khi kế hoạch còn mở, và được lưu một lần cùng ngưỡng chậm khi kế hoạch chuyển sang chỉ xem.
+- **Kế hoạch cuốn chiếu tuần và dòng kế hoạch** (Implemented): kế hoạch của một Dự án cho một tuần, mỗi dòng tham chiếu một công việc thi công và giữ người phụ trách, % dự kiến hai tuần, vướng mắc và nguyên nhân chậm. % thực tế đọc từ tiến độ BCH khi kế hoạch còn mở, và được lưu một lần cùng ngưỡng chậm khi kế hoạch chuyển sang chỉ xem.
 - **SiteDiary, PunchItem, AcceptanceRecord, AsBuiltDocument, HandoverRecord**: hồ sơ hiện trường và chất lượng.
 - **Resource request**: đề xuất vật tư, máy, nhân công với duyệt cấp 2 và chuyển Cung ứng.
 - **QS batch (Upstream, Downstream)**: đợt nghiệm thu khối lượng theo chiều hợp đồng.

@@ -952,7 +952,7 @@ NICON tách việc giữa **Phòng CM** ở văn phòng và **Ban chỉ huy côn
 
 | Khu vực | Mục |
 |---|---|
-| **Ban chỉ huy công trường** | **Vận hành công trường** (đề xuất nguồn lực, nhật ký công trường); **Hồ sơ QA/QC công trường** (hồ sơ QA/QC, punchlist, nghiệm thu từng phần, HSE); **QS công trường** |
+| **Ban chỉ huy công trường** | **Vận hành công trường** (đề xuất nguồn lực, nhật ký công trường, kế hoạch 2 tuần); **Hồ sơ QA/QC công trường** (hồ sơ QA/QC, punchlist, nghiệm thu từng phần, HSE); **QS công trường** |
 | **Phòng CM** | **Tiến độ**; **Khối lượng và chi phí**; **Chất lượng**; **An toàn**; **Hợp đồng** |
 
 | BCH tại công trường | Phòng CM |
@@ -1142,6 +1142,19 @@ Mở **Ban chỉ huy công trường → Trình duyệt mẫu vật tư**, chọ
 5. Phiếu Nháp lập nhầm: bấm **Hủy phiếu** và ghi lý do. Phiếu đã trình thì không hủy được. Không có nút xóa; phiếu **Đạt**, **Đạt có ý kiến** và **Đã hủy** chỉ xem.
 
 Khi yêu cầu vật tư hoặc yêu cầu nguồn lực loại vật tư dùng dòng BOQ có phiếu mà chưa phiếu nào **Đạt** hoặc **Đạt có ý kiến**, màn hình hiện cảnh báo **Mẫu vật tư chưa được duyệt** kèm số phiếu và trạng thái. Phiếu Nháp cũng tính, phiếu Đã hủy không tính, dòng BOQ chưa có phiếu nào thì không cảnh báo. Cảnh báo chỉ nhắc; yêu cầu vẫn gửi và duyệt như thường. Liên kết **Xem phiếu** chỉ hiện cho người có quyền xem phiếu. Dự án đã đóng chỉ xem được. Dự án còn phiếu thì không xóa vĩnh viễn được; hộp xác nhận xóa nêu rõ số phiếu. Chưa có xuất sổ TC-M05, phiếu nhiều vật tư theo bảng TC-M06 và đồng bộ Google Drive.
+
+#### 3.4.11 Kế hoạch cuốn chiếu 2 tuần
+
+Mở **Ban chỉ huy công trường → Vận hành công trường → Kế hoạch 2 tuần**, chọn dự án. Mỗi tuần, Chỉ huy trưởng hoặc kỹ sư QA/QC hiện trường lập kế hoạch cho 14 ngày tới từ tiến độ Phòng CM đã công bố. Buổi họp tuần nhìn vào đây để biết hai tuần tới làm gì và tuần trước lệch bao nhiêu. PM, trưởng bộ phận Thi công và BGĐ chỉ xem; người không thuộc dự án không mở được.
+
+1. Bấm **Lập kế hoạch tuần này**. Bảng có sẵn các công việc của tiến độ CM nằm trong 14 ngày kể từ Thứ Hai tuần này, cùng công việc tuần trước chưa xong (có nhãn **Còn dở từ tuần trước**). Dự án chưa có tiến độ CM đã công bố thì chưa lập được: nhờ Phòng CM công bố trước. Chỉ lập được cho tuần hiện tại, mỗi dự án một kế hoạch mỗi tuần.
+2. Mỗi dòng chọn **Người phụ trách** (thành viên đội dự án), nhập **% dự kiến cuối tuần 1** và **cuối tuần 2** (từ 0 đến 100) và **Vướng mắc** nếu có. Bấm **Bỏ dòng** hoặc **Thêm công việc** để chỉnh danh sách, rồi **Lưu kế hoạch**.
+3. Trong tuần, kế hoạch còn mở: bấm **Sửa kế hoạch** để đổi. % thực tế lấy từ tiến độ công việc mà người quản lý công trường báo, bạn không nhập lại. **Độ lệch** là % thực tế trừ % dự kiến cuối tuần 1; ví dụ dự kiến 60% và thực tế 45% là lệch −15 điểm. Công việc chưa có báo cáo thực tế hiện **Chưa có số liệu**, không tính 0%.
+4. Dòng có độ lệch âm lớn hơn ngưỡng chậm (mặc định 5 điểm, ADMIN đổi trong cài đặt) hiện chữ **Chậm** và ô **Nguyên nhân chậm**. Công việc đã hủy không bao giờ chậm.
+5. Hết tuần, kế hoạch chuyển sang **Đã đóng, chỉ xem**: hệ thống lưu % thực tế và ngưỡng chậm của lúc đó, nên đổi tiến độ hay đổi ngưỡng về sau không làm tuần cũ lệch khác đi. Kế hoạch không đổi ngày hay % của tiến độ gốc. Nguyên nhân của dòng chậm vẫn ghi bổ sung được cho đến khi kế hoạch tuần sau được lập.
+6. Muốn lập kế hoạch tuần mới, mọi dòng chậm của kế hoạch trước phải có nguyên nhân. Nếu còn thiếu, hệ thống từ chối và nêu tên các công việc cần ghi.
+
+Công việc đang nằm trong một kế hoạch thì không xóa được, kể cả xóa nhiều công việc cùng lúc; thông báo nêu tuần của kế hoạch. Hãy hủy công việc thay vì xóa. Xóa vĩnh viễn cả dự án xóa luôn các kế hoạch của dự án; hộp xác nhận nêu số kế hoạch.
 
 ### 3.5 Cung ứng
 

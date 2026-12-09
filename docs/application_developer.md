@@ -3094,6 +3094,42 @@ PM, QS công trường, quản lý thiết kế, KTS, kỹ sư MEP và kết c�
 BGĐ có `view` qua mẫu `**.view`; Kế toán, Kho và Pháp lý không có. Dự án có phiếu thì `DeletionImpactPlanner` báo nhóm
 `operations.materialSamples` ở mức `Block`. Xuất sổ TC-M05, phiếu nhiều vật tư theo TC-M06 và đồng bộ Google Drive là việc để sau.
 
+**Kế hoạch cuốn chiếu 2 tuần (M-08, QT-05 bước 4, issue #518).** Tên trong code là `RollingPlan` và `RollingPlanLine`. Route
+`/api/operational-projects/{projectId}/construction/rolling-plans` (và `/api/v1`), dịch vụ `IRollingPlanService`
+(`RollingPlanService`, luật thuần ở `RollingPlanMath`), bảng `construction_rolling_plans` (duy nhất `(OperationalProjectId, WeekStart)`,
+`BaselineId` là tiến độ CM đã công bố dùng lúc lập, `FrozenAt` và `ThresholdPercent` đặt một lần khi đóng, `RowVersion`) và
+`construction_rolling_plan_lines` (duy nhất `(RollingPlanId, TaskId)`; chỉ tham chiếu `ConstructionTask`, không sao chép tên hay ngày;
+`ActualPercentFrozen`, `LateCause` kèm `LateCauseByUserId` và `LateCauseAt`). Mọi lệnh cần quyền xem dự án (`IProjectAccessService`), không thì 404.
+
+| Method/path | Permission | Mục đích |
+|---|---|---|
+| `GET /`, `GET /{id}` | `construction.rolling-plans.view` | Danh sách (kèm số dòng chậm) và chi tiết với `actualPercent`, `deviation`, `isLate`, `needsCause`, `isCancelledTask` |
+| `GET /prefill?weekStart=` | `…manage` | Dòng gợi ý (việc lá của baseline trong 14 ngày, cộng dòng tuần trước chưa xong), thành viên chọn được làm người phụ trách và các dòng chậm tuần trước còn thiếu nguyên nhân. Không ghi gì |
+| `POST /` | `…manage` | Lập kế hoạch cho Thứ Hai của tuần hiện tại (múi giờ `SiteSettings.DisplayTimeZoneId`). Giao dịch Serializable |
+| `PUT /{id}` | `…manage` | Cập nhật, thêm, bớt dòng theo `taskId` (giữ `id` dòng); chỉ khi kế hoạch còn mở. Cần `RowVersion` |
+| `PATCH /{id}/lines/{lineId}/late-cause` | `…manage` | Ghi nguyên nhân của dòng đang chậm, kể cả kế hoạch đã đóng, đến khi có kế hoạch của tuần sau |
+
+Mọi lệnh ghi cần `Idempotency-Key`. Lỗi trả `{ code, field, message, params }`: 400 `ROLLING_PLAN_WEEK_INVALID`, `ROLLING_PLAN_NO_BASELINE`,
+`ROLLING_PLAN_LINE_INVALID`, `ROLLING_PLAN_CAUSE_REQUIRED`, `CONSTRUCTION_ASSIGNEE_OUTSIDE_PROJECT` (người phụ trách phải là tài khoản
+đang hoạt động xem được dự án, như giao việc thi công), `CM_SCHEDULE_policyRequired` (chưa cấu hình ngưỡng chậm); 409 `ROLLING_PLAN_EXISTS`
+(`params.existingId`), `ROLLING_PLAN_CLOSED`, `ROLLING_PLAN_CAUSE_NOT_ALLOWED` và token xung đột. Trình duyệt dịch theo `rollingPlans.error.*`
+qua bảng `CODED_ERRORS`.
+
+Độ lệch là `Actual - ExpectedWeek1Percent` (điểm phần trăm); dòng chậm khi độ lệch nhỏ hơn `-ngưỡng`. Ngưỡng là
+`SiteSettings.CmScheduleDelayThresholdPercent`, đọc qua `CmScheduleService.ReadDelayThresholdAsync` (cùng nguồn với cảnh báo đỏ của tiến độ CM). Số
+thực tế chỉ tính khi `ProgressReportedByUserId` là người quản lý công trường của baseline đã công bố, như `CaptureAsync`; không thì chưa có số liệu. Công việc
+`Cancelled` không bao giờ chậm. Một kế hoạch đóng khi hết tuần: `FreezeDueAsync` ghi `ActualPercentFrozen`, `ThresholdPercent`, `FrozenAt` một lần. Nó chạy ở
+`RollingPlanWorker` (thăm dò mỗi phút, tắt trong môi trường `IntegrationTests`) và ở đầu mọi lệnh đọc hoặc ghi của dự án; va chạm giữa hai nơi gọi được bắt
+(`DbUpdateConcurrencyException`, số của bên chốt trước được giữ). shortcut: số chốt là số đọc lúc chạy việc chốt, không phải đúng 00:00 Thứ Hai, vì chưa có
+lịch sử % thực tế theo ngày; khi NICON cần số chính xác theo giờ thì thêm lịch sử đó.
+
+Quyền `construction.rolling-plans.view` và `.manage` nằm trong `rbac-defaults.json`: CHT và QA/QC hiện trường có `manage`; PM có `view`; trưởng bộ phận Thi công
+nhận `view` qua mẫu `construction.*.view`, BGĐ qua `**.view`; ADMIN và SUPER_ADMIN theo cơ chế chung. `RbacSeeder` thêm quyền mới cho các vai đã gieo nên không cần
+migration cấp quyền. Công việc có trong `construction_rolling_plan_lines` không xóa được (`ConstructionTaskService.DeleteAsync` ném `RollingPlanException` mã
+`CONSTRUCTION_TASK_IN_ROLLING_PLAN`, 409; `BulkDeleteAsync` ghi lỗi từng công việc). Xóa dự án: `DeletionImpactPlanner` báo nhóm `operations.rollingPlans` ở mức `Delete`
+và `AggregateDeletionService` xóa kế hoạch cùng dự án. Giao diện là tab "Kế hoạch 2 tuần" của `BchOperationsPortal` (`RollingPlanPanel`). Seed dev chưa có kế hoạch mẫu vì
+chưa có seeder nào tạo tiến độ CM đã công bố.
+
 **Nghiệm thu nội bộ hồ sơ QA/QC (M-09, issue #521).** `QaQcDossier.Status` là enum `QaQcDossierStatus` (lưu chuỗi):
 `Draft`, `PendingSiteCheck`, `PendingCm`, `InternallyAccepted`, `PendingOwner`, `OwnerAccepted`. Mỗi bước ghi một dòng
 `QaQcDossierReview` (bảng `qa_qc_dossier_reviews`: hành động, người, thời điểm, ngày mời hoặc ngày có kết quả, ý kiến,
