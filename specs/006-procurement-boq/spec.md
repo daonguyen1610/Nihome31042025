@@ -209,7 +209,7 @@ Cung ứng phát RFQ từ dòng BOQ đã duyệt, nhà cung cấp báo giá qua 
 7. **Given** khối lượng cung cấp vật tư, **When** không tham chiếu yêu cầu vật tư đã duyệt, **Then** server từ chối. Thầu phụ không cần.
 8. **Given** trao thầu thành công, **Then** mỗi nhà cung cấp được chọn có một hợp đồng đầu vào Nháp, giá trị và dòng đã trao bị khóa.
 9. **Given** dưới 3 nhà cung cấp có báo giá còn hiệu lực (bản sửa của một nhà cung cấp tính là 1), **When** trao thầu thiếu loại lý do (nhà cung cấp độc quyền hoặc lý do khác), giải trình hoặc tài liệu, **Then** server từ chối với mã `RFQ_FEW_QUOTES_JUSTIFICATION_REQUIRED`, kể cả gọi thẳng API. Đủ ba thứ thì trao thầu, tài liệu giải trình không hiện trong gói tệp và cổng nhà cung cấp, lịch sử ghi sự kiện riêng.
-10. **Given** RFQ nháp mời dưới 3 nhà cung cấp, **Then** màn hình cảnh báo sớm và vẫn cho phát hành.
+10. **Given** màn hình phát hành RFQ mời dưới 3 nhà cung cấp, **Then** màn hình cảnh báo sớm, nêu số nhà cung cấp đang mời và điều sẽ cần khi trao thầu, và vẫn cho phát hành. RFQ mời từ 3 nhà cung cấp thì không có cảnh báo.
 
 ---
 
@@ -321,6 +321,9 @@ Cung ứng hoặc QS có file BOQ của khách không theo mẫu cố định n�
 - Nhà cung cấp cần giữ cho báo cáo lịch sử chuyển ngừng hoạt động, không xóa.
 - Hợp đồng đầu vào chọn nhà cung cấp đúng loại: Nhà cung cấp hoặc Cả hai cho cung cấp, Thầu phụ hoặc Cả hai cho thầu phụ.
 - BOQ preliminary Quote BOQ, Tender Estimate, design quantity takeoff, Execution BOQ và Final BOQ là các loại khác nhau. Không đẩy workbook từ loại này sang loại khác theo tên module, tên file hay nhãn sheet.
+- Trao thầu dưới 3 báo giá mà người trao thầu không có tài liệu nào để chọn: màn hình nói cần tài liệu nhóm Cung ứng của dự án, đã tải lên và chưa gắn vào RFQ khác, và nói ai có thể tải lên.
+- RFQ mời đúng 3 nhà cung cấp, một nhà cung cấp rút báo giá trước khi trao thầu: còn 2, cần lý do.
+- Hai người trao thầu cùng lúc: kiểm soát đồng thời của RFQ giữ nguyên, một lần trao thầu thắng.
 
 ## Clarifications
 
@@ -373,7 +376,7 @@ Cung ứng hoặc QS có file BOQ của khách không theo mẫu cố định n�
 - **FR-005** (Implemented): Người duyệt BOQ và giá đầu vào MUST khác người lập và người gửi. BOQ dự thầu đã duyệt MUST hiển thị Đã duyệt (dự thầu) và MUST NOT là hạn mức.
 - **FR-006** (Implemented): Báo giá nhà cung cấp MUST giữ tiền tệ, tỷ giá nhập tay sang VND, cước, chiết khấu, VAT, lịch sử sửa và có trạng thái Nháp, Chờ duyệt, Đã duyệt, Từ chối.
 - **FR-007** (Implemented): RFQ MUST chỉ lấy dòng từ BOQ dự án đã duyệt; RFQ gắn gói thầu được lấy thêm bản BOQ dự thầu đã duyệt mới nhất để báo giá, nhưng MUST NOT trao thầu cho tới khi BOQ đó thành BOQ hợp đồng đã duyệt. RFQ MUST chỉ mời nhà cung cấp đang hoạt động, và cổng báo giá nhà cung cấp MUST dùng đường dẫn có hạn.
-- **FR-008** (Implemented): Điểm đánh giá nhà cung cấp MUST chỉ để tham khảo. Chọn bên điểm thấp hơn MUST có lý do. Trao thầu MUST chặn phân bổ thiếu hoặc vượt nhu cầu và MUST tạo hợp đồng đầu vào Nháp cho mỗi nhà cung cấp. Khi dưới 3 nhà cung cấp mời, đang hoạt động, có báo giá chưa rút và chưa hết hạn, trao thầu MUST có loại lý do, giải trình tối thiểu 3 ký tự và 1 đến 20 tài liệu Cung ứng chưa gắn; server tự đếm, lý do này tách khỏi lý do chọn bên điểm thấp hơn. Cột mới `FewQuotesReasonType` và `FewQuotesExplanation` có migration `AddRfqFewQuotesJustification`; trao thầu cũ giữ nguyên lịch sử.
+- **FR-008** (Implemented): Điểm đánh giá nhà cung cấp MUST chỉ để tham khảo. Chọn bên điểm thấp hơn MUST có lý do. Trao thầu MUST chặn phân bổ thiếu hoặc vượt nhu cầu và MUST tạo hợp đồng đầu vào Nháp cho mỗi nhà cung cấp. Khi dưới 3 nhà cung cấp mời, đang hoạt động, có báo giá chưa rút và chưa hết hạn, trao thầu MUST có loại lý do, giải trình tối thiểu 3 ký tự và 1 đến 20 tài liệu Cung ứng chưa gắn; server tự đếm, lý do này tách khỏi lý do chọn bên điểm thấp hơn. Cột mới `FewQuotesReasonType` và `FewQuotesExplanation` có migration `AddRfqFewQuotesJustification`; trao thầu cũ giữ nguyên lịch sử. Thông báo từ chối nêu số nhà cung cấp tính được, số cần có và việc cần làm tiếp, mã `RFQ_FEW_QUOTES_JUSTIFICATION_REQUIRED`. Tài liệu giải trình không hợp lệ (dự án khác, đã xóa, đã gắn RFQ khác, trùng hoặc quá 20) trả `RFQ_DOCUMENTS_INVALID`. Từ 3 nhà cung cấp, server bỏ qua ba trường này và không lưu. Ngưỡng 3 và hai loại lý do cố định theo QT-09 và issue #523, không phải giá trị ADMIN cấu hình: đây là ngoại lệ của hiến pháp Principle III, vì chưa có yêu cầu cho ADMIN chỉnh. Mọi chữ mới của tính năng có đủ tiếng Việt, Anh, Trung, Nhật.
 - **FR-009** (Implemented): Yêu cầu vật tư MUST có trạng thái Nháp, Đã trình, Đã duyệt, Từ chối, Đáp ứng một phần, Đã đáp ứng, Đã huỷ. Hạn mức A MUST đọc từ **Cài đặt, Hạn mức duyệt yêu cầu vật tư (A)** và MUST ghi vào yêu cầu lúc trình (hiến pháp, Principle III).
 - **FR-010** (Implemented): Giá trị yêu cầu MUST bằng khối lượng nhân đơn giá BOQ, cộng các dòng trước VAT. Người duyệt MUST là PM của dự án hoặc BGĐ. Yêu cầu vượt hạn mức A MUST chỉ BGĐ duyệt.
 - **FR-011** (Implemented): Phiếu kho MUST có Nháp, Đã ghi sổ, Đã đảo. Ghi sổ MUST khóa phiếu. Đảo MUST có lý do và MUST NOT làm tồn kho âm. Phiếu xuất MUST giữ người nhận và mã hạng mục.
@@ -411,11 +414,13 @@ Cung ứng hoặc QS có file BOQ của khách không theo mẫu cố định n�
 - **SC-005**: Mỗi phiên bản BOQ tải lại được đúng file đã upload.
 - **SC-006**: Với cả sáu mẫu cố định, file bị xoá một cột không bắt buộc, một sheet hạng mục hoặc dòng tổng đều upload được, và số hạng mục, tổng tiền khớp với phần còn lại của file.
 - **SC-007**: 0 số âm, chữ trong ô số hoặc kết quả công thức lỗi trở thành khối lượng, đơn giá hoặc thành tiền được lưu.
+- **SC-008**: 0 RFQ trao thầu được với dưới 3 nhà cung cấp mà thiếu loại lý do, giải trình hoặc tài liệu, kể cả qua API. 100% RFQ có từ 3 nhà cung cấp vẫn trao thầu như trước. 0 tài liệu giải trình hiện trên cổng nhà cung cấp. Người phát hành thấy cảnh báo trước khi phát hành trong 100% RFQ mời dưới 3 nhà cung cấp.
 
 ## Assumptions
 
 - Hạn mức A do Admin đặt ở Cài đặt. Hạn mức vật tư và hạn mức B của VO (`007-finance`) là hai cấu hình riêng.
 - BOQ trên web chỉ đọc. Mọi sửa đổi đi qua file Excel và phiên bản mới.
+- Người trao thầu có quyền `proc.rfqs.award`, không đổi. Hai loại lý do dưới 3 báo giá (nhà cung cấp độc quyền, lý do khác) theo issue #523; Phòng Cung ứng chưa xác nhận có cần thêm loại. Tài liệu giải trình chọn từ tài liệu Cung ứng chưa gắn của dự án; người không có quyền tải lên nhờ Cung ứng tải lên trước. "Báo giá còn hiệu lực" dùng định nghĩa hiện có của trao thầu: chưa rút, chưa quá hạn. Danh sách nhà cung cấp được duyệt hiện là các nhà cung cấp đang hoạt động; cách quản lý danh sách này nằm ngoài lượt này.
 - **Open decision**: Câu 12 (19/11) xếp vật tư, thiết bị và nhân công vào cùng luồng MR (CHT kiểm tra, PM hoặc Ban giám đốc theo hạn mức A). Code cho máy và nhân công qua Phòng CM duyệt rồi chuyển Cung ứng, không qua hạn mức A (`005-construction` FR-012). Chủ sở hữu quyết định: Ban giám đốc NICON.
 
 ## Yêu cầu khách hàng chưa giao (Target)
