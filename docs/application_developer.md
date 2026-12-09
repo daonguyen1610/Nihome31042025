@@ -2902,8 +2902,8 @@ mọi mẫu thông báo. Audit: `ifc-release.submit|approve|return|withdraw|rele
 Xoá cứng gói `Cancelled` có thêm nhóm `design.ifcReleaseDecisions` (xoá cùng gói) trong
 bảng ảnh hưởng.
 
-Cột cho migration gộp (chưa có migration trong nhánh này, theo quy tắc dồn migration về sau;
-tên đề nghị `AddIfcReleaseApproval`; mọi cột mới nullable nên dữ liệu cũ đọc đúng, không backfill):
+Cột của migration `AddIfcReleaseApproval` (đã có trong `Migrations`;
+mọi cột mới nullable nên dữ liệu cũ đọc đúng, không backfill):
 
 - `ifc_releases`: `ApprovalStepsJson` nvarchar(max), `ApprovalStepIndex` int,
   `SubmittedByUserId` int (FK `users`, không cascade), `SubmittedAt` datetime2.
