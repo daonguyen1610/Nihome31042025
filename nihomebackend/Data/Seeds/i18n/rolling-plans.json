@@ -432,12 +432,12 @@
     "ja": "実績 {actual}%、第 1 週の目標 {week1}%、第 2 週の目標 {week2}%"
   },
   {
-    "key": "rollingPlans.error.lateLineLocked",
+    "key": "rollingPlans.error.lineLocked",
     "category": "rollingPlans",
-    "vi": "Dòng đang chậm không bỏ khỏi kế hoạch được: {names}. Ghi nguyên nhân chậm thay vì xóa dòng.",
-    "en": "A late line cannot be removed from the plan: {names}. Record the cause of the delay instead.",
-    "zh": "延误的行不能从计划中移除：{names}。请记录延误原因，不要删除该行。",
-    "ja": "遅延している行は計画から外せません: {names}。行を削除せず、遅延の原因を記録してください。"
+    "vi": "Dòng không bỏ khỏi kế hoạch được: {names}. Dòng đang chậm hoặc đã có lịch sử thay đổi giữ lại đến hết tuần.",
+    "en": "These lines cannot be removed from the plan: {names}. A late line, or one with change history, stays until the week ends.",
+    "zh": "以下行不能从计划中移除：{names}。延误的行或已有变更记录的行保留到本周结束。",
+    "ja": "次の行は計画から外せません: {names}。遅延している行や変更履歴のある行は週末まで残します。"
   },
   {
     "key": "rollingPlans.history.title",
@@ -488,11 +488,11 @@
     "ja": "未入力"
   },
   {
-    "key": "rollingPlans.lateLineKept",
+    "key": "rollingPlans.lineKept",
     "category": "rollingPlans",
-    "vi": "Dòng chậm giữ lại đến hết tuần. Ghi nguyên nhân thay vì xóa.",
-    "en": "A late line stays until the week ends. Record the cause instead of deleting it.",
-    "zh": "延误的行保留到本周结束。请记录原因，不要删除。",
-    "ja": "遅延している行は週末まで残します。削除せず原因を記録してください。"
+    "vi": "Dòng chậm hoặc đã có lịch sử thay đổi giữ lại đến hết tuần.",
+    "en": "A late line, or one with change history, stays until the week ends.",
+    "zh": "延误或已有变更记录的行保留到本周结束。",
+    "ja": "遅延または変更履歴のある行は週末まで残します。"
   }
 ]

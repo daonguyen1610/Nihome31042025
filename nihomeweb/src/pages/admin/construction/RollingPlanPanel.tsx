@@ -52,7 +52,9 @@ interface LineDraft {
   lateCause: string;
   showCause: boolean;
   carriedOver: boolean;
-  isLate: boolean;
+  /** Late or already changed: the server keeps the line in the plan until the week ends. */
+  isLocked: boolean;
+  changes: RollingPlanChange[];
 }
 
 interface Editor {
@@ -75,7 +77,8 @@ const fromSuggestion = (line: RollingPlanSuggestedLine): LineDraft => ({
   lateCause: "",
   showCause: false,
   carriedOver: line.carriedOver,
-  isLate: false,
+  isLocked: false,
+  changes: [],
 });
 
 const fromLine = (line: RollingPlanLine): LineDraft => ({
@@ -89,7 +92,8 @@ const fromLine = (line: RollingPlanLine): LineDraft => ({
   lateCause: line.lateCause ?? "",
   showCause: line.isLate,
   carriedOver: false,
-  isLate: line.isLate,
+  isLocked: line.isLate || line.changes.length > 0,
+  changes: line.changes,
 });
 
 const isPercent = (value: string) =>
@@ -757,9 +761,9 @@ function PlanEditor({
                   <p className="text-sm text-muted-foreground">{t("rollingPlans.carriedOver")}</p>
                 ) : null}
               </div>
-              {line.isLate ? (
+              {line.isLocked ? (
                 <p className="max-w-48 text-right text-sm text-muted-foreground">
-                  {t("rollingPlans.lateLineKept")}
+                  {t("rollingPlans.lineKept")}
                 </p>
               ) : (
                 <Button
@@ -829,6 +833,7 @@ function PlanEditor({
                 </div>
               ) : null}
             </div>
+            <LineHistory changes={line.changes} />
           </li>
         ))}
       </ul>

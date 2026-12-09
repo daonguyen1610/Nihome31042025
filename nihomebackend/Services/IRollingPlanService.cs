@@ -20,7 +20,7 @@ public static class RollingPlanCodes
     public const string CauseRequired = "ROLLING_PLAN_CAUSE_REQUIRED";
     public const string Closed = "ROLLING_PLAN_CLOSED";
     public const string CauseNotAllowed = "ROLLING_PLAN_CAUSE_NOT_ALLOWED";
-    public const string LateLineLocked = "ROLLING_PLAN_LATE_LINE_LOCKED";
+    public const string LineLocked = "ROLLING_PLAN_LINE_LOCKED";
     public const string TaskInRollingPlan = "CONSTRUCTION_TASK_IN_ROLLING_PLAN";
 }
 

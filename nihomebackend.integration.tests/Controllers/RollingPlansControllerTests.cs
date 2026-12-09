@@ -109,7 +109,7 @@ public sealed class RollingPlansControllerTests(NihomeWebApplicationFactory fact
         created.GetProperty("lines").EnumerateArray().SelectMany(x => x.GetProperty("changes").EnumerateArray()).Should().BeEmpty();
         // The concrete line is 15 points late, so the plan keeps it.
         var steelOnly = new { rowVersion = Version(created), lines = new[] { new { taskId = f.SteelId, responsibleUserId = f.SiteCommanderId, expectedWeek1Percent = 60, expectedWeek2Percent = 85 } } };
-        await ExpectErrorAsync(await SendAsync(HttpMethod.Put, url, steelOnly, HttpStatusCode.BadRequest), "ROLLING_PLAN_LATE_LINE_LOCKED");
+        await ExpectErrorAsync(await SendAsync(HttpMethod.Put, url, steelOnly, HttpStatusCode.BadRequest), "ROLLING_PLAN_LINE_LOCKED");
         (await WithDbAsync(db => db.RollingPlanLines.AsNoTracking().CountAsync(x => x.RollingPlan.OperationalProjectId == f.ProjectId))).Should().Be(2);
         var lineId = created.GetProperty("lines").EnumerateArray().Single(x => x.GetProperty("taskId").GetInt32() == f.ConcreteId).GetProperty("id").GetInt32();
         var withCause = await ReadJsonAsync(await SendAsync(HttpMethod.Patch, $"{url}/lines/{lineId}/late-cause", new { rowVersion = Version(created), lateCause = "Mưa kéo dài" }, HttpStatusCode.OK));
@@ -129,6 +129,9 @@ public sealed class RollingPlansControllerTests(NihomeWebApplicationFactory fact
         changes.Single(x => x.GetProperty("field").GetString() == "ExpectedWeek1Percent").Should().Match<JsonElement>(x =>
             x.GetProperty("oldValue").GetString() == "60" && x.GetProperty("newValue").GetString() == "45" && x.GetProperty("changedByName").GetString() != null);
         changes.Single(x => x.GetProperty("field").GetString() == "LateCause").GetProperty("newValue").GetString().Should().Be("Mưa kéo dài");
+        // The concrete line is no longer late, but its history keeps it in the plan.
+        var withoutConcrete = new { rowVersion = Version(edited), lines = new[] { new { taskId = f.SteelId, responsibleUserId = f.SiteCommanderId, expectedWeek1Percent = 60, expectedWeek2Percent = 85 } } };
+        await ExpectErrorAsync(await SendAsync(HttpMethod.Put, url, withoutConcrete, HttpStatusCode.BadRequest), "ROLLING_PLAN_LINE_LOCKED");
     }
     [Fact]
     public async Task ProjectWithoutAPublishedSchedule_CannotBePlanned()

@@ -121,10 +121,11 @@ public sealed class RollingPlanService(AppDbContext db, IProjectAccessService ac
         if (requested.Any(line => !lateTaskIds.Contains(line.TaskId) && line.LateCause != plan.Lines.FirstOrDefault(x => x.TaskId == line.TaskId)?.LateCause))
             throw new RollingPlanException(RollingPlanCodes.CauseNotAllowed, "Không ghi được nguyên nhân: dòng này không chậm.");
         var dropped = plan.Lines.Where(x => requested.All(line => line.TaskId != x.TaskId)).ToList();
-        // A late line stays until the week closes, so the cause rule (FR-055) cannot be dodged by deleting the line.
-        var lockedNames = dropped.Where(x => lateTaskIds.Contains(x.TaskId)).Select(x => x.Task.Name).ToList();
+        // A late line, or one with logged changes, stays until the week closes: deleting it would dodge the cause rule (FR-055) or erase its history (FR-059).
+        var loggedLineIds = await db.RollingPlanLineChanges.Where(x => x.Line.RollingPlanId == plan.Id).Select(x => x.RollingPlanLineId).Distinct().ToListAsync(ct);
+        var lockedNames = dropped.Where(x => lateTaskIds.Contains(x.TaskId) || loggedLineIds.Contains(x.Id)).Select(x => x.Task.Name).ToList();
         if (lockedNames.Count > 0)
-            throw new RollingPlanException(RollingPlanCodes.LateLineLocked, "Dòng đang chậm không bỏ khỏi kế hoạch được. Ghi nguyên nhân chậm thay vì xóa dòng.", "lines", new { names = string.Join(", ", lockedNames) });
+            throw new RollingPlanException(RollingPlanCodes.LineLocked, "Dòng đang chậm hoặc đã có lịch sử thay đổi không bỏ khỏi kế hoạch được. Giữ dòng đến hết tuần.", "lines", new { names = string.Join(", ", lockedNames) });
         var now = time.GetUtcNow().UtcDateTime;
         db.RollingPlanLines.RemoveRange(dropped);
         foreach (var line in requested)
