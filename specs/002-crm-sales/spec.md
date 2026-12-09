@@ -79,6 +79,21 @@ flowchart TD
 
 Người duyệt mặc định là Open decision. Khi chưa cấu hình luồng, code dùng Trưởng bộ phận Kinh doanh kiểm tra rồi Ban Giám đốc duyệt; ADMIN đổi được ở Cài đặt, Luồng duyệt. Người gửi và người phụ trách Cơ hội không được duyệt.
 
+### Giá báo giá theo phương thức BOQ
+
+```mermaid
+flowchart TD
+  A["Sales chọn phương thức BOQ"] --> B["Lấy BOQ dự án Đã duyệt mới nhất"]
+  B --> C{"BOQ là Mẫu BOQ khác?"}
+  C -->|"Không"| D["Chép dòng và đơn giá từ BOQ, không cho sửa dòng"]
+  C -->|"Có"| E["Sales nhập tổng giá trị theo file BOQ, lớn hơn 0"]
+  E -->|"Bỏ trống, bằng 0, âm hoặc quá lớn"| E1["Server từ chối: QUOTE_BOQ_MANUAL_SUBTOTAL_REQUIRED"]
+  E1 --> E
+  E -->|"Hợp lệ"| F["Một dòng mang tên file; chiết khấu và VAT tính trên số đã nhập"]
+  D --> G["Gửi duyệt: BOQ phải còn là bản mới nhất"]
+  F --> G
+```
+
 ### Vòng đời Báo giá
 
 ```mermaid

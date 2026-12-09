@@ -18,7 +18,7 @@ Nhà cung cấp và thầu phụ, BOQ dự án (dự thầu, hợp đồng), gi�
 |---|---|---|
 | Nhà cung cấp và thầu phụ, đánh giá, hồ sơ năng lực | Implemented | Cần kết nối mạng |
 | Báo giá đầu vào: BOQ Excel và báo giá nhà cung cấp | Implemented | |
-| BOQ dự án: upload, kiểm tra, phiên bản, duyệt | Implemented | Chỉ các mẫu cố định |
+| BOQ dự án: upload, kiểm tra, phiên bản, duyệt | Implemented | Sáu mẫu cố định đọc dòng; file khác lưu theo Mẫu BOQ khác |
 | Mẫu cố định bị khách xoá sheet, cột hoặc dòng vẫn upload được (#576) | Implemented | FR-004a |
 | Mẫu BOQ khác: chỉ lưu file, tổng giá trị nhập tay tuỳ chọn (#575) | Implemented | FR-004b |
 | BOQ dự thầu chuyển thành BOQ hợp đồng, upload BOQ hợp đồng | Implemented | Một lần mỗi dự án |
@@ -28,14 +28,14 @@ Nhà cung cấp và thầu phụ, BOQ dự án (dự thầu, hợp đồng), gi�
 | Kho: phiếu nhập, xuất, ghi sổ, đảo | Implemented | |
 | Cảnh báo vật tư: xuất vượt BOQ, thiếu vật tư | Implemented | |
 | Nhận IFC và xác nhận | Implemented | |
-| Trình nhập BOQ nhiều sheet tổng quát (tự nhận sheet, ghép cột, đối chiếu tổng) | Target | |
+| Trình nhập BOQ nhiều sheet tổng quát (tự nhận sheet, ghép cột, đối chiếu tổng) | Partial | FR-017: file bố cục tuỳ ý chỉ được lưu, chưa đọc dòng |
 | BOQ kế hoạch (CM), BOQ thực tế (BCH), so sánh ba bản | Target | Quyết định họp 31/10/2026 |
 | Ngưỡng BOQ 85/95/trên 100% trên yêu cầu vật tư | Partial | Chặn vượt hạn mức đã giao; mức Vàng, Cam hiện ở yêu cầu BCH, chưa ở MR của Cung ứng |
 | Duyệt hợp đồng mua vào theo hạn mức (N-06) | Target | |
 
 ## Sơ đồ luồng
 
-Các sơ đồ dưới đây vẽ luồng đã giao, lấy từ User Story 1 đến 6 và FR-001 đến FR-012. Khi hành vi đổi, sửa sơ đồ cùng PR.
+Các sơ đồ dưới đây vẽ luồng đã giao, lấy từ User Story 1 đến 8 và FR-001 đến FR-020. Khi hành vi đổi, sửa sơ đồ cùng PR.
 
 ### Từ giá đầu vào đến hạn mức vật tư
 
@@ -78,6 +78,24 @@ flowchart LR
 ```
 
 Không sửa dòng BOQ trực tiếp trên web. Sửa file rồi upload phiên bản mới.
+
+### Mẫu BOQ khác (chỉ lưu file)
+
+```mermaid
+flowchart TD
+  A["Cung ứng chọn Mẫu BOQ khác và file .xlsx"] --> B{"File có macro?"}
+  B -->|"Có"| B1["Server từ chối, không lưu gì"]
+  B -->|"Không"| C["Nhập tổng giá trị, không bắt buộc"]
+  C --> D{"Bỏ trống?"}
+  D -->|"Có"| D1["Hộp nhắc: người upload chọn Vẫn lưu, tổng hiện Chưa nhập"]
+  D -->|"Không"| E["Nháp: lưu file, không có dòng"]
+  D1 --> E
+  E --> F["Gửi duyệt và duyệt như BOQ theo mẫu, không kiểm tra dòng và đơn giá"]
+  F --> G["Đã duyệt: không có dòng cho MR, RFQ, cảnh báo vượt BOQ"]
+  G --> H["VO được duyệt: giữ file, cộng giá trị phát sinh vào tổng"]
+```
+
+Gửi lại cùng file với cùng tổng thì trả về bản Nháp đã có; tổng khác thì tạo bản Nháp mới.
 
 ### RFQ, so sánh giá và trao thầu
 
@@ -364,7 +382,7 @@ Cung ứng hoặc QS có file BOQ của khách không theo mẫu cố định n�
 - **FR-014** (Implemented): Xóa nhà cung cấp MUST theo quy trình xóa vĩnh viễn aggregate (hiến pháp, Hard delete) và bị chặn khi còn hợp đồng, đánh giá, đề nghị thanh toán, tệp dùng chung.
 - **FR-015** (Implemented): Nhà cung cấp MUST có ít nhất một số điện thoại hoặc email hợp lệ, theo `ContactValidation` dùng chung (hiến pháp, Validation).
 - **FR-016** (Target): Hệ thống SHOULD hỗ trợ BOQ kế hoạch do CM lập, BOQ thực tế do BCH lập, và so sánh ba bản. Mỗi sheet là một hạng mục, sheet tổng cộng từ các sheet con.
-- **FR-017** (Target): Hệ thống SHOULD hỗ trợ trình nhập BOQ nhiều sheet tổng quát.
+- **FR-017** (Partial): Hệ thống SHOULD hỗ trợ trình nhập BOQ nhiều sheet tổng quát. Đã giao: sáu mẫu cố định đọc dòng (FR-004, FR-004a) và Mẫu BOQ khác chỉ lưu file, không đọc dòng (FR-004b). Chưa giao: đọc dòng từ file có bố cục tuỳ ý; chủ sở hữu chọn cách đơn giản ngày 07/12/2026 và không đoán cột.
 - **FR-018** (Target): Chọn nhà cung cấp và hợp đồng mua vào MUST qua Trưởng bộ phận Cung ứng kiểm tra, PM duyệt nếu không quá hạn mức A, Ban giám đốc nếu quá A (PRD v2 mục 4, QT-09 bước 3). Hiện chỉ Ban giám đốc trao thầu.
 - **FR-019** (Partial): Mức dùng của mỗi dòng BOQ MUST bằng (khối lượng MR đã duyệt cộng MR đang chờ duyệt) chia BOQ hiện hành; BOQ hiện hành là BOQ hợp đồng cộng VO đã duyệt (câu 9). Từ 85% (Vàng): cảnh báo trên MR và dòng BOQ cho CHT, QS. Từ 95% (Cam): thêm yêu cầu QS ghi dự báo khối lượng còn cần, báo thêm PM, Mua hàng. Trên 100% (Đỏ): chặn phần MR vượt cho đến khi VO được duyệt, phần trong BOQ vẫn duyệt, báo thêm Phòng CM. Hệ thống MUST NOT chặn việc ghi nhận khối lượng thực tế (câu 10). Không mức nào thêm bước duyệt.
   - Đã giao: `BoqLimitRules` xếp mức Vàng từ 85%, Cam từ 95%, Đỏ từ 100%; mức dùng gộp qua các phiên bản BOQ của cùng mục (`BoqLineage`). Màn yêu cầu nguồn lực của BCH hiện mức (`ConstructionOperationsService`, tính MR đã gửi hoặc đã duyệt cộng yêu cầu BCH chờ CM). Phần vượt hạn mức còn lại bị chặn ở yêu cầu BCH và ở MR của Cung ứng.
