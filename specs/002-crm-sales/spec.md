@@ -45,7 +45,7 @@ Các sơ đồ dưới đây vẽ luồng đã giao, lấy từ User Story 1 đ�
 
 ```mermaid
 flowchart LR
-  L["Lead"] -->|"Chuyển thành Cơ hội"| O1["Cơ hội: Tiếp cận"]
+  L["Lead"] -->|"Chuyển thành Cơ hội: Dự án có mã tạm TMP"| O1["Cơ hội: Tiếp cận"]
   O1 --> O2["Khảo sát"]
   O2 --> G{"Cổng 1 đã qua?"}
   G -->|"Chưa"| P["Phiếu đánh giá PH-01"]
@@ -74,6 +74,7 @@ flowchart TD
   D -->|"Trả lại kèm lý do"| A
   D --> E["Bước cuối theo luồng cấu hình: quyết định"]
   E -->|"Duyệt"| F["Qua Cổng 1: mở Tạo báo giá, chuyển Báo giá/Đấu thầu, tạo hợp đồng"]
+  F --> F1["Mã tạm TMP đổi thành mã PJ, ghi lịch sử đổi mã"]
   E -->|"Dừng, cần lý do thua"| G["Cơ hội Thua"]
 ```
 
@@ -169,6 +170,22 @@ stateDiagram-v2
 ```
 
 Khi đánh dấu Đã ký, Cơ hội sang Won, báo giá sang Khách đã duyệt và Khách hàng sang Signed, trong cùng lần lưu (FR-026). Cơ hội đã Thua giữ nguyên Thua. Hợp đồng còn có trạng thái Đã huỷ. Cạnh Đang thực hiện với Tạm dừng lấy từ danh sách trạng thái ở FR-015.
+
+### Duyệt Hợp đồng mua vào theo hạn mức A
+
+```mermaid
+flowchart TD
+  A["Hợp đồng mua vào ở Bản nháp"] --> B["Gửi xem xét"]
+  B --> C["Bước 1: Trưởng bộ phận Cung ứng kiểm tra"]
+  C -->|"Trả lại kèm lý do"| A
+  C --> D{"Giá trị đã đổi sang VND lớn hơn hạn mức A?"}
+  D -->|"Không"| E["Bước 2: PM duyệt"]
+  D -->|"Có"| F["Bước 2: Ban Giám đốc duyệt"]
+  E --> G["Đã duyệt: mới được đánh dấu Đã ký"]
+  F --> G
+```
+
+Hạn mức A lấy từ Cài đặt (`ProcurementApprovalLimit`); chưa đặt thì đi PM. ADMIN thay chuỗi ở Luồng duyệt, hai mục Hợp đồng mua vào. Bản nháp không ký thẳng được (`CONTRACT_REVIEW_REQUIRED`).
 
 Hàng đợi email duyệt (giai đoạn 1 của FR-043, dùng cho ContractReview; giai đoạn 2 thêm ContractAppendix, OpportunityAssessment và TenderStage). Email được ghi cùng giao dịch với bước duyệt.
 
