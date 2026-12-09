@@ -180,6 +180,8 @@ public sealed class OpportunityAssessmentService(AppDbContext db, IPermissionSer
         var now = DateTime.UtcNow;
         steps[index] = steps[index] with { DecidedAt = now };
         var last = index == steps.Count - 1;
+        await using var transaction = last && db.Database.IsRelational() ? await db.Database.BeginTransactionAsync(ct) : null;
+        if (last) await IssueProjectCodeAsync(opportunityId, callerId, now, ct);
         if (!last) steps[index + 1] = steps[index + 1] with { StartedAt = now };
         entity.StepsJson = QuoteApprovalChain.Write(steps);
         entity.StepIndex = last ? null : index + 1;
@@ -192,11 +194,22 @@ public sealed class OpportunityAssessmentService(AppDbContext db, IPermissionSer
             await approvalEmails.EnqueueRequestAsync(opportunityId, steps[index + 1].ApproverUserId,
                 entity.SubmittedByUserId ?? callerId, ct);
         await CrmConcurrency.SaveChangesAsync(db, ct);
+        if (transaction is not null) await transaction.CommitAsync(ct);
         if (last)
             await NotifyAsync(await OwnerOfAsync(opportunityId, ct), "opportunity.assessment-approved", opportunityId, null);
         else
             await NotifyAsync(steps[index + 1].ApproverUserId, "opportunity.assessment-requested", opportunityId, null);
         return await ReadAsync(opportunityId, ct);
+    }
+
+    /// <summary>Passing Cổng 1 turns the temporary project code into the real PJ code (NICON answer 1, 19/11/2026).</summary>
+    private async Task IssueProjectCodeAsync(int opportunityId, int decidedByUserId, DateTime now, CancellationToken ct)
+    {
+        var projectId = await db.Opportunities.AsNoTracking().Where(o => o.Id == opportunityId)
+            .Select(o => o.OperationalProjectId).FirstOrDefaultAsync(ct);
+        if (projectId is not int id) return;
+        await OperationalProjectCodeAllocator.AcquireLockAsync(db, now.Year, ct);
+        await OperationalProjectCodeAllocator.IssueGateOneCodeAsync(db, id, decidedByUserId, ct);
     }
 
     /// <summary>The current approver sends the assessment back to Draft with a reason; the chain ends.</summary>

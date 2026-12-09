@@ -254,6 +254,39 @@ public class OpportunityAssessmentServiceTests : IDisposable
         Assert.False(await OpportunityAssessmentService.PassedAsync(_db, _opportunityId, CancellationToken.None));
     }
 
+    [Fact]
+    public async Task LastApproval_TurnsTheTemporaryProjectCodeIntoThePjCode_AndRecordsWhy()
+    {
+        var project = await _db.OperationalProjects.SingleAsync();
+        project.Code = $"TMP-{DateTime.UtcNow.Year}-0001";
+        await _db.SaveChangesAsync();
+        var sent = await SaveAndSubmitAsync();
+
+        var afterFirst = await Approve(_manager, sent!.RowVersion);
+        Assert.StartsWith("TMP-", (await _db.OperationalProjects.AsNoTracking().SingleAsync()).Code);
+
+        await Approve(_director, afterFirst!.RowVersion);
+
+        var issued = await _db.OperationalProjects.AsNoTracking().SingleAsync();
+        Assert.Equal($"PJ-{DateTime.UtcNow.Year}-0001", issued.Code);
+        var change = await _db.OperationalProjectCodeChanges.AsNoTracking().SingleAsync();
+        Assert.Equal(($"TMP-{DateTime.UtcNow.Year}-0001", issued.Code, _director),
+            (change.OldCode, change.NewCode, change.ChangedByUserId));
+        Assert.Equal(OperationalProjectCodeAllocator.GateOneReason, change.Reason);
+    }
+
+    [Fact]
+    public async Task LastApproval_KeepsARealProjectCode()
+    {
+        var sent = await SaveAndSubmitAsync();
+        var afterFirst = await Approve(_manager, sent!.RowVersion);
+
+        await Approve(_director, afterFirst!.RowVersion);
+
+        Assert.Equal("PJ-GATE-1", (await _db.OperationalProjects.AsNoTracking().SingleAsync()).Code);
+        Assert.Empty(_db.OperationalProjectCodeChanges);
+    }
+
     private List<ApprovalEmail> Emails() => [.. _db.ApprovalEmails.AsNoTracking().OrderBy(e => e.Id)];
 
     [Fact]
