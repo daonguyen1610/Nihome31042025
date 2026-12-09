@@ -422,5 +422,61 @@
     "en": "Gate 1: opportunity stopped, to the sender",
     "zh": "第1关：机会已停止，发给提交人",
     "ja": "ゲート1：案件停止、送信者へ"
+  },
+  {
+    "key": "deletionImpact.item.tender.approvalEmails",
+    "category": "deletionImpact",
+    "vi": "Email duyệt đã gửi hoặc cần xử lý của gói thầu",
+    "en": "Sent or needs-action approval emails of the tender",
+    "zh": "投标包已发送或需处理的审批邮件",
+    "ja": "入札の送信済みまたは要対応の承認メール"
+  },
+  {
+    "key": "deletionImpact.item.tender.approvalEmailsPending",
+    "category": "deletionImpact",
+    "vi": "Email duyệt đang chờ gửi hoặc đang gửi. Chờ gửi xong hoặc xử lý ở Mẫu email rồi xóa lại",
+    "en": "Approval emails waiting or being sent. Wait until they finish or handle them in Email templates, then delete again",
+    "zh": "审批邮件正在等待或发送中。请等待完成，或在邮件模板中处理后再删除",
+    "ja": "承認メールが送信待ちまたは送信中です。完了を待つか、メールテンプレートで対応してから再度削除してください"
+  },
+  {
+    "key": "approvalQueue.token.tenderName",
+    "category": "emailTemplates",
+    "vi": "Gói thầu (mã và tên)",
+    "en": "Tender (code and name)",
+    "zh": "投标包（编号和名称）",
+    "ja": "入札（コードと名称）"
+  },
+  {
+    "key": "approvalQueue.token.stage",
+    "category": "emailTemplates",
+    "vi": "Bước gói thầu",
+    "en": "Tender stage",
+    "zh": "投标阶段",
+    "ja": "入札の段階"
+  },
+  {
+    "key": "approvalEmail.tenderStage.requested",
+    "category": "emailTemplates",
+    "vi": "Duyệt bước gói thầu: gửi người duyệt",
+    "en": "Tender stage: request to the approver",
+    "zh": "投标阶段：发给审批人",
+    "ja": "入札の段階：承認者への依頼"
+  },
+  {
+    "key": "approvalEmail.tenderStage.approved",
+    "category": "emailTemplates",
+    "vi": "Duyệt bước gói thầu: đã duyệt, gửi người gửi",
+    "en": "Tender stage: approved, to the requester",
+    "zh": "投标阶段：已批准，发给提交人",
+    "ja": "入札の段階：承認、依頼者へ"
+  },
+  {
+    "key": "approvalEmail.tenderStage.returned",
+    "category": "emailTemplates",
+    "vi": "Duyệt bước gói thầu: trả lại, gửi người gửi",
+    "en": "Tender stage: returned, to the requester",
+    "zh": "投标阶段：已退回，发给提交人",
+    "ja": "入札の段階：差し戻し、依頼者へ"
   }
 ]

@@ -30,7 +30,8 @@ public class TenderService(
     INotificationService notifications,
     ILogger<TenderService> logger,
     ICrmHardDeletePlanService hardDeletePlans,
-    IHardDeleteOperationService hardDeleteOperations) : ITenderService
+    IHardDeleteOperationService hardDeleteOperations,
+    TenderStageEmails approvalEmails) : ITenderService
 {
     private const int MaxPageSize = 100;
     private const int DeadlineImminentDays = 3;
@@ -1027,6 +1028,7 @@ public class TenderService(
             ?? throw new TenderOperationException(
                 "Người duyệt phải đang hoạt động, có vai trò duyệt bước này, có quyền xem gói thầu, và khác người gửi, người phụ trách gói thầu.");
         CrmConcurrency.Apply(db, tender, request.RowVersion);
+        await approvalEmails.EnsureReachableAsync(approver.Id, ct);
         var now = DateTime.UtcNow;
         tender.StageApproverUserId = approver.Id;
         tender.StageRequestedByUserId = callerUserId;
@@ -1034,6 +1036,7 @@ public class TenderService(
         tender.StageRequestNote = TrimOrNull(request.Note);
         tender.UpdatedAt = now;
         tender.UpdatedByUserId = callerUserId;
+        await approvalEmails.EnqueueRequestAsync(tender, approver.Id, callerUserId, ct);
         await CrmConcurrency.SaveChangesAsync(db, ct);
         var requesterName = await UserNameAsync(callerUserId, ct);
         await NotifyStageAsync(approver.Id, "tender.stage.approval-requested", tender, new()
@@ -1046,7 +1049,7 @@ public class TenderService(
     }
 
     public async Task<TenderResponse?> ApproveStageAsync(int tenderId, TenderStageDecisionRequest request,
-        int callerUserId, CancellationToken ct = default)
+        int callerUserId, CancellationToken ct = default, int? actedByUserId = null)
     {
         var tender = await LoadStageDecisionAsync(tenderId, request, callerUserId, "duyệt", ct);
         if (tender is null) return null;
@@ -1064,6 +1067,8 @@ public class TenderService(
         tender.Stage = finished + 1;
         var requesterId = tender.StageRequestedByUserId;
         ClearStageRequest(tender, callerUserId);
+        await approvalEmails.EnqueueResultAsync(TenderStageEmails.Approved, tender, requesterId, callerUserId,
+            actedByUserId, null, ct);
         await CrmConcurrency.SaveChangesAsync(db, ct);
         var approverName = await UserNameAsync(callerUserId, ct);
         var data = new Dictionary<string, string>
@@ -1080,7 +1085,7 @@ public class TenderService(
     }
 
     public async Task<TenderResponse?> ReturnStageAsync(int tenderId, TenderStageDecisionRequest request,
-        int callerUserId, CancellationToken ct = default)
+        int callerUserId, CancellationToken ct = default, int? actedByUserId = null)
     {
         var reason = TrimOrNull(request.Note)
             ?? throw new TenderOperationException("Nhập lý do trả lại, ví dụ: Kế hoạch chưa phân công phòng Thiết kế.");
@@ -1088,6 +1093,8 @@ public class TenderService(
         if (tender is null) return null;
         var requesterId = tender.StageRequestedByUserId;
         ClearStageRequest(tender, callerUserId);
+        await approvalEmails.EnqueueResultAsync(TenderStageEmails.Returned, tender, requesterId, callerUserId,
+            actedByUserId, reason, ct);
         await CrmConcurrency.SaveChangesAsync(db, ct);
         if (requesterId.HasValue)
             await NotifyStageAsync(requesterId.Value, "tender.stage.returned", tender, new()

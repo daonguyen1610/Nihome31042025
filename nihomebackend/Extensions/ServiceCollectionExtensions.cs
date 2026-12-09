@@ -143,6 +143,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<ApprovalEmailService>();
         services.AddScoped<ContractAppendixEmails>();
         services.AddScoped<OpportunityAssessmentEmails>();
+        services.AddScoped<TenderStageEmails>();
         services.AddHostedService<ApprovalEmailWorker>();
         services.AddSingleton<IUtf8CsvParser, Utf8CsvParser>();
         services.AddSingleton<IMaterialRateSpreadsheetService, MaterialRateSpreadsheetService>();

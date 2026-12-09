@@ -34,7 +34,7 @@
 | Xem xét hợp đồng bán ra trước khi ký (Pháp chế và Kế toán, TBP Kinh doanh, BGĐ) | Implemented | Quyết định 02/12/2026 |
 | Bước duyệt hợp đồng mua vào theo hạn mức (TBP Cung ứng, PM hoặc BGĐ) | Target | Việc N-06 |
 | Tiến độ tổng dự án: phiên bản, duyệt, nhập MS Project XML và Excel | Implemented | Mô tả ở `001-projects` |
-| Email cho mọi bước của mọi luồng duyệt: bền vững, có công tắc bật tắt từng mẫu, người ủy quyền, CC, chặn người không có email, nhắc quá hạn | Partial | Issue #571. Giai đoạn 1 đã giao: hàng đợi chung, worker, công tắc, ủy quyền, CC, chặn người thiếu email, cùng luồng ContractReview. 17 luồng còn lại và nhắc quá hạn là Target (FR-043 giai đoạn 2 đến 5). Xem FR-036 đến FR-043 |
+| Email cho mọi bước của mọi luồng duyệt: bền vững, có công tắc bật tắt từng mẫu, người ủy quyền, CC, chặn người không có email, nhắc quá hạn | Partial | Issue #571. Giai đoạn 1 đã giao: hàng đợi chung, worker, công tắc, ủy quyền, CC, chặn người thiếu email, cùng luồng ContractReview. Giai đoạn 2 đã giao ContractAppendix, OpportunityAssessment (Cổng 1) và TenderStage. 14 luồng còn lại và nhắc quá hạn là Target (FR-043 giai đoạn 3 đến 5). Xem FR-036 đến FR-043 |
 | Mẫu checklist theo loại hợp đồng | Open decision | Xem `004-permits` FR-012, FR-013 |
 
 ## Sơ đồ luồng
@@ -170,7 +170,7 @@ stateDiagram-v2
 
 Khi đánh dấu Đã ký, Cơ hội sang Won, báo giá sang Khách đã duyệt và Khách hàng sang Signed, trong cùng lần lưu (FR-026). Cơ hội đã Thua giữ nguyên Thua. Hợp đồng còn có trạng thái Đã huỷ. Cạnh Đang thực hiện với Tạm dừng lấy từ danh sách trạng thái ở FR-015.
 
-Hàng đợi email duyệt (giai đoạn 1 của FR-043, dùng cho ContractReview). Email được ghi cùng giao dịch với bước duyệt.
+Hàng đợi email duyệt (giai đoạn 1 của FR-043, dùng cho ContractReview; giai đoạn 2 thêm ContractAppendix, OpportunityAssessment và TenderStage). Email được ghi cùng giao dịch với bước duyệt.
 
 ```mermaid
 stateDiagram-v2
@@ -398,9 +398,9 @@ Kinh doanh ghi khảo sát gắn Cơ hội và Dự án, kèm ảnh, video, đi�
 |---|---|---|---|
 | Quote | Mỗi bước do người gửi chọn (chuỗi duyệt) | Yêu cầu duyệt và kết quả, có hàng đợi, xem trước, gửi lại | Công tắc, người ủy quyền, CC theo FR-037 |
 | ContractReview | Người được gắn và các bước của chuỗi | Không | Yêu cầu, kết quả |
-| OpportunityAssessment | Người duyệt từng bước của chuỗi | Không | Yêu cầu, kết quả, Dừng (BGĐ) |
-| ContractAppendix | Mọi người có quyền xem mọi hợp đồng, trừ người gửi | Không | Yêu cầu, kết quả |
-| TenderStage | `StageApproverUserId` do người gửi chọn | Không | Yêu cầu, tiến bước, trả lại |
+| OpportunityAssessment | Người duyệt từng bước của chuỗi | Có (giai đoạn 2): yêu cầu, qua Cổng 1, trả lại, Dừng (BGĐ) | Nhắc quá hạn |
+| ContractAppendix | Mọi người có quyền xem mọi hợp đồng, trừ người gửi | Có (giai đoạn 2): yêu cầu cho từng người duyệt, duyệt, từ chối | Nhắc quá hạn |
+| TenderStage | `StageApproverUserId` do người gửi chọn | Có (giai đoạn 2): yêu cầu, duyệt, trả lại | Nhắc quá hạn |
 | InputPriceOffer, FinanceReview, WorkPackageBoq | Người duyệt chọn lúc xem trước, mặc định trưởng nhóm | Yêu cầu duyệt, có xem trước | Kết quả, công tắc, người ủy quyền |
 | TaskConfirmation | Người duyệt của đầu việc hoặc trưởng nhóm | Không | Yêu cầu, kết quả. Mã `work-task.project-*` và `work-task.review-returned` chưa có mẫu thông báo |
 | BoqRevision | PM dự án hoặc BGĐ có quyền duyệt BOQ | Không | Yêu cầu (hôm nay chỉ báo PM, chưa báo BGĐ), kết quả |

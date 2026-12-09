@@ -1760,6 +1760,7 @@ Mở **Mẫu email** (`/admin/email-templates`, cần quyền quản lý cài đ
 | **Báo giá** | `{{customerName}}`, `{{quoteCode}}`, `{{opportunityName}}`, `{{quoteLines}}`, `{{discountPercent}}`, `{{vatPercent}}`, `{{grandTotal}}`, `{{validUntil}}` | Nội dung phải giữ `{{quoteLines}}` và `{{grandTotal}}`; không chấp nhận nội dung chỉ có chữ thuần |
 | Hợp đồng (**Nhắc gia hạn** / **Thông báo kết thúc**) | Tên khách, số hợp đồng, ngày kết thúc… | Lưu sẽ cập nhật cả hai mẫu |
 | **Email duyệt Báo giá** | `{{recipientName}}`, `{{senderName}}`, `{{quoteCode}}`, `{{quoteVersion}}`, `{{grandTotal}}`, `{{validUntil}}`, `{{quoteUrl}}` | Phải có mã báo giá và liên kết `<a href="{{quoteUrl}}">` |
+| **Duyệt phụ lục hợp đồng**, **Duyệt Cổng 1**, **Duyệt bước gói thầu** | `{{recipientName}}`, `{{senderName}}`, tên phụ lục, cơ hội hoặc gói thầu, `{{reason}}` (khi trả lại, từ chối, dừng), `{{link}}` | Mỗi luồng có mẫu yêu cầu và mẫu kết quả; người duyệt thiếu email bị chặn ở bước gửi duyệt |
 | **Duyệt nhóm công việc** | Mã/tên nhóm, loại hồ sơ, người gửi, đường dẫn… | |
 | **Tiến độ tổng thể** | Mã/tên dự án, phiên bản, so sánh thay đổi… | Có danh sách email cần kiểm tra |
 

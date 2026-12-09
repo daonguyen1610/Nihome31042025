@@ -35,7 +35,12 @@ public class TenderServiceTests : IDisposable
             _notifications.Object,
             NullLogger<TenderService>.Instance,
             hardDelete.CrmPlans,
-            hardDelete.Operations);
+            hardDelete.Operations,
+            new TenderStageEmails(
+                new ApprovalEmailService(_db, Mock.Of<IEmailService>(), _notifications.Object,
+                    NullLogger<ApprovalEmailService>.Instance),
+                Mock.Of<Microsoft.AspNetCore.Http.IHttpContextAccessor>(a => a.HttpContext == RequestWithOrigin()),
+                NullLogger<TenderStageEmails>.Instance));
 
         // Seed a bare-minimum user + customer + master-data checklist so
         // the create-path can succeed without touching production seeders.
@@ -1781,6 +1786,47 @@ public class TenderServiceTests : IDisposable
         _notifications.Verify(n => n.NotifyFromTemplateAsync(_userId, "tender.stage.advanced",
             It.Is<IDictionary<string, string>>(d => d["stage"] == "Lập kế hoạch đấu thầu"),
             EntityTypes.Tender, created.Id, It.IsAny<string>(), "vi"), Times.Once);
+    }
+
+    private static Microsoft.AspNetCore.Http.DefaultHttpContext RequestWithOrigin()
+    {
+        var http = new Microsoft.AspNetCore.Http.DefaultHttpContext();
+        http.Request.Scheme = "https";
+        http.Request.Host = new Microsoft.AspNetCore.Http.HostString("nihome.test");
+        return http;
+    }
+
+    [Fact]
+    public async Task StageApproval_EmailsTheApproverThenTheRequester_AndBlocksAnApproverWithoutEmail()
+    {
+        ConfigureStageFlow("DEPT_HEAD:CRM");
+        _db.ApprovalEmailTemplates.AddRange(ApprovalEmailCatalog.All.Select(d => new ApprovalEmailTemplate
+        {
+            Code = d.Code,
+            SubjectVi = d.DefaultSubject,
+            BodyVi = d.DefaultBody,
+        }));
+        var approver = AddStageUser("Trần Quốc Huy, Trưởng bộ phận Kinh doanh", "DEPT_HEAD:CRM");
+        var created = await _sut.CreateAsync(ValidCreate(), _userId);
+
+        var email = approver.Email;
+        approver.Email = "";
+        await _db.SaveChangesAsync();
+        var blocked = await Assert.ThrowsAsync<ApprovalEmailMissingException>(() => _sut.RequestStageApprovalAsync(
+            created.Id, new RequestTenderStageApprovalRequest { ApproverUserId = approver.Id }, _userId));
+        Assert.Contains("Trần Quốc Huy", blocked.Message);
+        Assert.Empty(_db.ApprovalEmails);
+        approver.Email = email;
+        await _db.SaveChangesAsync();
+
+        await _sut.RequestStageApprovalAsync(created.Id,
+            new RequestTenderStageApprovalRequest { ApproverUserId = approver.Id }, _userId);
+        await _sut.ApproveStageAsync(created.Id, new TenderStageDecisionRequest(), approver.Id);
+
+        var rows = _db.ApprovalEmails.AsNoTracking().OrderBy(e => e.Id).ToList();
+        Assert.Equal([(approver.Id, TenderStageEmails.Requested), (_userId, TenderStageEmails.Approved)],
+            rows.Select(e => (e.ToUserId, e.TemplateCode)));
+        Assert.Contains($"https://nihome.test/admin/tenders/{created.Id}", rows[0].Body);
     }
 
     [Fact]

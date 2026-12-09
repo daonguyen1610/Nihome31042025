@@ -745,7 +745,8 @@ Các module bên dưới chỉ ghi phần khác biệt; mặc định áp dụng
 
 ### 6.3 Email ứng dụng
 
-**Hàng đợi email duyệt chung (issue #571, `Target` trong `specs/002-crm-sales` FR-036 đến FR-043; hiện chỉ `ContractReview`).**
+**Hàng đợi email duyệt chung (issue #571, `Target` trong `specs/002-crm-sales` FR-036 đến FR-043; hiện `ContractReview`, `ContractAppendix`, `OpportunityAssessment` và `TenderStage`).**
+Mỗi luồng có một lớp thông báo riêng (`ContractAppendixEmails`, `OpportunityAssessmentEmails`, `TenderStageEmails`) kế thừa `ApprovalEmailNotifier` (liên kết tuyệt đối, email kết quả CC người quyết định và người ủy quyền); luồng gọi `ApprovalEmailService.EnsureReachableAsync` trước khi đổi trạng thái để chặn người thiếu email (`400 APPROVAL_EMAIL_MISSING`). Xóa cứng hợp đồng, cơ hội và gói thầu liệt kê email đã xếp, chặn khi còn email đang chờ gửi và xóa phần còn lại.
 Luồng gọi `ApprovalEmailService.EnqueueRequestAsync` hoặc `EnqueueResultAsync` ngay trước
 `SaveChanges` của bước duyệt; hai hàm chỉ `Add` vào context nên bước duyệt và email lưu cùng một lần.
 Mã mẫu bằng mã thông báo (`contract.review-requested|approved|rejected`) và khai báo trong

@@ -15,11 +15,13 @@ public static class ApprovalEmailCatalog
     public const string Link = "{{link}}";
     private static readonly string[] BaseTokens = ["recipientName", "senderName", "contractNumber", "link"];
     private static readonly string[] AppendixTokens = [.. BaseTokens, "appendixTitle"];
+    private static readonly string[] TenderTokens = ["recipientName", "senderName", "tenderName", "stage", "link"];
     private static readonly string[] OpportunityTokens = ["recipientName", "senderName", "opportunityName", "customerName", "link"];
 
     private const string ContractFooter = "NICON · Thông báo xem xét hợp đồng";
     private const string AppendixFooter = "NICON · Thông báo duyệt phụ lục hợp đồng";
     private const string Gate1Footer = "NICON · Thông báo duyệt Cổng 1";
+    private const string TenderFooter = "NICON · Thông báo duyệt bước gói thầu";
 
     private static string Body(string heading, string intro, string action, string footer = ContractFooter) => EmailTemplateBaseline.Wrap(heading,
         """
@@ -72,6 +74,25 @@ public static class ApprovalEmailCatalog
             Body("PHỤ LỤC BỊ TỪ CHỐI · {{contractNumber}}",
                 "<strong>{{senderName}}</strong> từ chối phụ lục <strong>{{appendixTitle}}</strong> của hợp đồng <strong>{{contractNumber}}</strong>. Lý do: {{reason}}",
                 "Mở hợp đồng để sửa", AppendixFooter)),
+        new("tender.stage-requested", ApprovalEmailKinds.Request, PendingApprovalSources.TenderStage,
+            "approvalEmail.tenderStage.requested", TenderTokens, Sample(extra: TenderSample),
+            "NICON – Duyệt bước {{stage}} của gói thầu {{tenderName}}",
+            Body("YÊU CẦU DUYỆT BƯỚC GÓI THẦU · {{tenderName}}",
+                "<strong>{{senderName}}</strong> đề nghị anh/chị duyệt bước <strong>{{stage}}</strong> của gói thầu <strong>{{tenderName}}</strong>.",
+                "Mở gói thầu để duyệt", TenderFooter)),
+        new("tender.stage-approved", ApprovalEmailKinds.Result, PendingApprovalSources.TenderStage,
+            "approvalEmail.tenderStage.approved", TenderTokens, Sample(extra: TenderSample),
+            "NICON – Gói thầu {{tenderName}} đã qua bước {{stage}}",
+            Body("BƯỚC GÓI THẦU ĐÃ ĐƯỢC DUYỆT · {{tenderName}}",
+                "<strong>{{senderName}}</strong> đã duyệt. Gói thầu <strong>{{tenderName}}</strong> đang ở bước <strong>{{stage}}</strong>.",
+                "Mở gói thầu", TenderFooter)),
+        new("tender.stage-returned", ApprovalEmailKinds.Result, PendingApprovalSources.TenderStage,
+            "approvalEmail.tenderStage.returned", [.. TenderTokens, "reason"],
+            Sample(reason: "Kế hoạch chưa phân công phòng Thiết kế", extra: TenderSample),
+            "NICON – Bước {{stage}} của gói thầu {{tenderName}} bị trả lại",
+            Body("BƯỚC GÓI THẦU BỊ TRẢ LẠI · {{tenderName}}",
+                "<strong>{{senderName}}</strong> trả lại bước <strong>{{stage}}</strong> của gói thầu <strong>{{tenderName}}</strong>. Lý do: {{reason}}",
+                "Mở gói thầu để sửa", TenderFooter)),
         new("opportunity.assessment-requested", ApprovalEmailKinds.Request, PendingApprovalSources.OpportunityAssessment,
             "approvalEmail.gate1.requested", OpportunityTokens, Sample(extra: OpportunitySample),
             "NICON – Duyệt Cổng 1 cho cơ hội {{opportunityName}}",
@@ -105,6 +126,11 @@ public static class ApprovalEmailCatalog
     public static bool IsManaged(string code) => Find(code) is not null;
 
     private static readonly Dictionary<string, string> AppendixSample = new() { ["appendixTitle"] = "VO1 – Thay đổi vật liệu sàn" };
+    private static readonly Dictionary<string, string> TenderSample = new()
+    {
+        ["tenderName"] = "TD-2026-014 · Nhà xưởng Tân Uyên giai đoạn 2",
+        ["stage"] = "Lập kế hoạch thầu",
+    };
     private static readonly Dictionary<string, string> OpportunitySample = new()
     {
         ["opportunityName"] = "Nhà xưởng Tân Uyên giai đoạn 2",
