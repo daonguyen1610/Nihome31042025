@@ -114,7 +114,7 @@
   {
     "key": "rollingPlans.noPermission",
     "category": "rollingPlans",
-    "vi": "Bạn chỉ xem được kế hoạch. Chỉ Chỉ huy trưởng và KS hiện trường lập hoặc sửa kế hoạch.",
+    "vi": "Bạn chỉ xem được kế hoạch. Việc lập và sửa kế hoạch thuộc về Chỉ huy trưởng và KS hiện trường.",
     "en": "You can only view plans. Only the site commander and site engineer prepare or edit plans.",
     "zh": "您只能查看计划。只有现场指挥和现场工程师可以编制或修改计划。",
     "ja": "計画は閲覧のみ可能です。計画の作成・編集は現場所長と現場技師だけが行います。"
@@ -322,7 +322,7 @@
   {
     "key": "rollingPlans.deviationValue",
     "category": "rollingPlans",
-    "vi": "{value} điểm %",
+    "vi": "{value} điểm phần trăm",
     "en": "{value} points",
     "zh": "{value} 个百分点",
     "ja": "{value} ポイント"
@@ -362,7 +362,7 @@
   {
     "key": "rollingPlans.threshold",
     "category": "rollingPlans",
-    "vi": "Ngưỡng chậm: {value} điểm %",
+    "vi": "Ngưỡng chậm: {value} điểm phần trăm",
     "en": "Delay threshold: {value} points",
     "zh": "延误阈值：{value} 个百分点",
     "ja": "遅延のしきい値：{value} ポイント"

@@ -211,7 +211,9 @@ export function RollingPlanPanel({ projectId }: { projectId: number }) {
     }
   }
 
-  const changeLine = (taskId: number, patch: Partial<LineDraft>) =>
+  const changeLine = (taskId: number, patch: Partial<LineDraft>) => {
+    // A message about the last save no longer applies once the person edits a line.
+    setActionError(null);
     setEditor(
       (current) =>
         current && {
@@ -219,6 +221,7 @@ export function RollingPlanPanel({ projectId }: { projectId: number }) {
           lines: current.lines.map((x) => (x.taskId === taskId ? { ...x, ...patch } : x)),
         },
     );
+  };
 
   async function save() {
     if (!editor) return;
