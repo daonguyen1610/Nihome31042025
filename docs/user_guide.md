@@ -882,7 +882,7 @@ Xác nhận này không phải duyệt thiết kế và không tạo RFQ hay đ�
 - Hồ sơ đã đóng giữ nguyên dữ liệu, chỉ xem được, không mở lại. Trang hồ sơ hiện lý do và ngày đóng.
 - **Bản ghi con không xóa được, chỉ hủy.** Gói hồ sơ cơ sở, phương án ý tưởng, bản vẽ chi tiết và gói IFC có nút **Hủy** khi chưa trình khách. Bấm **Hủy**, ghi lý do (bắt buộc, tối đa 1.000 ký tự) rồi xác nhận. Bản ghi vẫn nằm trong danh sách với nhãn **Đã hủy** (phương án ý tưởng hiện **Loại bỏ**) và lý do, không sửa hay tải tệp lên được nữa.
 - Chỉ **người lập** hoặc **Chủ nhiệm** của hồ sơ được hủy; quản trị viên không hủy thay. Hủy được khi: hồ sơ cơ sở đang làm hoặc đang duyệt nội bộ; phương án đang soạn hoặc chờ duyệt nội bộ; bản vẽ chi tiết đang vẽ, đang duyệt hoặc đã duyệt; gói IFC ở Nháp (gói đang chờ kiểm tra hoặc chờ duyệt thì rút về Nháp trước).
-- Đã trình khách hoặc đã phát hành thì không hủy được: lập Rev mới để thay. Bản vẽ đã nằm trong gói IFC chưa hủy cũng không hủy được; hủy hoặc gỡ khỏi gói IFC trước.
+- Đã trình khách hoặc đã phát hành thì không hủy được (kể cả bản đã duyệt nội bộ nhưng nằm trong đợt đã gửi khách): lập Rev mới để thay. Hồ sơ sang giai đoạn khác thì bản ghi của giai đoạn trước chỉ xem. Bản vẽ đã nằm trong gói IFC chưa hủy cũng không hủy được; hủy hoặc gỡ khỏi gói IFC trước.
 - Không hủy hàng loạt bản vẽ Thiết kế chi tiết; mỗi bản vẽ hủy riêng kèm lý do.
 
 **Chưa có:** xem 3D trực tiếp, video walkthrough, ghi chú trên bản vẽ, xuất gói IFC, xem DWG trực tiếp (xem trước tùy loại tệp hỗ trợ). Tiến độ nhập từ MS Project hoặc Excel ở tiến độ tổng thể của Dự án (CRM lập khung, Thiết kế chi tiết hóa trong khung theo quyết định 31/10/2026), không nhập ở tab Tiến độ của hồ sơ thiết kế.

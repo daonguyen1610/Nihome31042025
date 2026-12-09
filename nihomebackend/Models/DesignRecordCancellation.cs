@@ -10,5 +10,6 @@ public static class DesignRecordCancellation
     public const string NotAllowed = "DESIGN_CANCEL_NOT_ALLOWED";
     public const string AlreadySent = "DESIGN_CANCEL_ALREADY_SENT";
     public const string InIfcRelease = "DESIGN_CANCEL_IN_IFC";
+    public const string StageLocked = "DESIGN_CANCEL_STAGE_LOCKED";
     public const string Conflict = "DESIGN_CANCEL_CONFLICT";
 }

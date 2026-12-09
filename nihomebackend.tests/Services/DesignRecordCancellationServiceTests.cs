@@ -107,6 +107,12 @@ public sealed class DesignRecordCancellationServiceTests : IDisposable
         return entity;
     }
 
+    private void SetStage(DesignProjectStage stage)
+    {
+        db.DesignProjects.Single(project => project.Id == projectId).CurrentStage = stage;
+        db.SaveChanges();
+    }
+
     private static async Task<string> CodeOf(Func<Task> act) =>
         (await Assert.ThrowsAsync<DesignRecordCancellationException>(act)).Code;
 
@@ -118,14 +124,15 @@ public sealed class DesignRecordCancellationServiceTests : IDisposable
         var shop = AddShop();
         var release = AddRelease();
 
-        foreach (var (type, id) in new[]
+        foreach (var (type, id, stage) in new[]
         {
-            (DesignProjectResourceType.BasicDesignDoc, basic.Id),
-            (DesignProjectResourceType.ConceptOption, concept.Id),
-            (DesignProjectResourceType.ShopDrawing, shop.Id),
-            (DesignProjectResourceType.IfcRelease, release.Id),
+            (DesignProjectResourceType.BasicDesignDoc, basic.Id, DesignProjectStage.BasicDesign),
+            (DesignProjectResourceType.ConceptOption, concept.Id, DesignProjectStage.Concept),
+            (DesignProjectResourceType.ShopDrawing, shop.Id, DesignProjectStage.ShopDrawing),
+            (DesignProjectResourceType.IfcRelease, release.Id, DesignProjectStage.Completed),
         })
         {
+            SetStage(stage);
             Assert.True(await service.CancelAsync(type, id, "  Lập nhầm hạng mục  ", authorId));
         }
 
@@ -199,6 +206,23 @@ public sealed class DesignRecordCancellationServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task Cancel_OnceTheDossierMovedToAnotherStage_IsRefusedAndTheRecordStaysUnchanged()
+    {
+        var basic = AddBasic();
+        var shop = AddShop();
+
+        SetStage(DesignProjectStage.ShopDrawing);
+        Assert.Equal(DesignRecordCancellation.StageLocked, await CodeOf(() =>
+            service.CancelAsync(DesignProjectResourceType.BasicDesignDoc, basic.Id, "Muộn", authorId)));
+        SetStage(DesignProjectStage.BasicDesign);
+        Assert.Equal(DesignRecordCancellation.StageLocked, await CodeOf(() =>
+            service.CancelAsync(DesignProjectResourceType.ShopDrawing, shop.Id, "Sớm", managerId)));
+
+        Assert.Equal(BasicDesignDocStatus.InProgress, db.BasicDesignDocs.Single(x => x.Id == basic.Id).Status);
+        Assert.Equal(ShopDrawingStatus.Drafting, db.ShopDrawings.Single(x => x.Id == shop.Id).Status);
+    }
+
+    [Fact]
     public async Task Cancel_AShopDrawingInALiveIfcRelease_IsRefused_ButOnceTheReleaseIsCancelledItIsAllowed()
     {
         var shop = AddShop(ShopDrawingStatus.Approved);
@@ -215,6 +239,7 @@ public sealed class DesignRecordCancellationServiceTests : IDisposable
     [Fact]
     public async Task Cancel_ARecordInAReviewAlreadySentToTheCustomer_IsRefusedEvenWhileInternallyApproved()
     {
+        SetStage(DesignProjectStage.BasicDesign);
         var basic = AddBasic(BasicDesignDocStatus.InternallyApproved);
         var review = Save(new DesignReview
         {

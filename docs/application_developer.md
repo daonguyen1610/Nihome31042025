@@ -2727,7 +2727,7 @@ Basic `InProgress`, `SubmittedForReview`, `InternallyApproved` (sang `Cancelled`
 `Approved` (sang `Cancelled`); IFC `Draft` (sang `Cancelled`). Bản ghi giữ mã và lịch sử,
 Basic và Shop không sửa hay tải tệp được khi `Cancelled`. Mã lỗi: `DESIGN_CANCEL_REASON_REQUIRED`
 và `DESIGN_CANCEL_REASON_TOO_LONG` (400), `DESIGN_CANCEL_NOT_ALLOWED` (403),
-`DESIGN_CANCEL_ALREADY_SENT` và `DESIGN_CANCEL_IN_IFC` (400), `DESIGN_CANCEL_CONFLICT` (409).
+`DESIGN_CANCEL_ALREADY_SENT`, `DESIGN_CANCEL_IN_IFC` và `DESIGN_CANCEL_STAGE_LOCKED` (400), `DESIGN_CANCEL_CONFLICT` (409). Bản ghi nằm trong đợt review đã gửi khách (`ClientSubmittedAt`) bị từ chối `DESIGN_CANCEL_ALREADY_SENT` dù status còn cho hủy; hủy chỉ làm được ở giai đoạn của bản ghi, như sửa.
 Cột `CancelReason` nằm ở bốn bảng; chỉ mục duy nhất của Rev đang làm trên `shop_drawings`
 loại cả `Rejected` và `Cancelled`. Quyền `design.records.hard-delete` còn để xoá cả hồ sơ
 theo kế hoạch xoá Operational Project. Upload Shop Drawing từ chối khi
