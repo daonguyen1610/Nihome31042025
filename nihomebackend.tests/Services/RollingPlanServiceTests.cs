@@ -120,8 +120,17 @@ public sealed class RollingPlanServiceTests : IDisposable
         Assert.Equal(2, updated.Lines.Count);
         Assert.Equal(kept, updated.Lines.Single(x => x.TaskId == _concrete).Id);
         Assert.Equal(70m, updated.Lines.Single(x => x.TaskId == _concrete).ExpectedWeek1Percent);
-        var trimmed = (await _sut.UpdateAsync(Project, plan.Id, new RollingPlanUpdateRequest { Lines = [Line(_steel, 20, 40)] }, Engineer, default))!;
-        Assert.Equal([_steel], trimmed.Lines.Select(x => x.TaskId));
+        var trimmed = (await _sut.UpdateAsync(Project, plan.Id, new RollingPlanUpdateRequest { Lines = [Line(_concrete, 70, 90)] }, Engineer, default))!;
+        Assert.Equal([_concrete], trimmed.Lines.Select(x => x.TaskId));
+    }
+    [Fact]
+    public async Task Update_ALineWithLoggedChanges_CannotBeRemoved()
+    {
+        var plan = await _sut.CreateAsync(Project, Request(Monday, Line(_concrete, 60, 85), Line(_steel, 10, 20)), Engineer, default);
+        await _sut.UpdateAsync(Project, plan.Id, new RollingPlanUpdateRequest { Lines = [Line(_concrete, 70, 85), Line(_steel, 10, 20)] }, Engineer, default);
+        var error = await Assert.ThrowsAsync<RollingPlanException>(() => _sut.UpdateAsync(Project, plan.Id, new RollingPlanUpdateRequest { Lines = [Line(_steel, 10, 20)] }, Engineer, default));
+        Assert.Equal(RollingPlanCodes.LineLocked, error.Code);
+        Assert.Equal(2, await _db.RollingPlanLines.CountAsync());
     }
     [Fact]
     public async Task Update_APlanOfAnotherProject_IsNotFound()
@@ -182,8 +191,6 @@ public sealed class RollingPlanServiceTests : IDisposable
     public async Task Prefill_CarriesUnfinishedTasksOfThePreviousPlan()
     {
         await _sut.CreateAsync(Project, Request(Monday, Line(_concrete, 60, 85)), Engineer, default);
-        _db.CmScheduleBaselines.Single().ItemsJson = JsonSerializer.Serialize(Lines(shiftDays: 7));
-        await _db.SaveChangesAsync();
         _clock.Set(Monday.AddDays(7));
         var prefill = await _sut.PrefillAsync(Project, Monday.AddDays(7), default);
         Assert.Contains(prefill.Lines, x => x.TaskId == _concrete && x.CarriedOver);
