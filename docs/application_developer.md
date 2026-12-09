@@ -1796,28 +1796,6 @@ nguồn.
   tệp của nó. Xóa Dự án xóa chúng (nhóm `Delete`); tệp còn lại của chúng chặn việc xóa và bảng
   ảnh hưởng dẫn tới `/admin/construction/{acceptance|asbuilt|handover}?projectId=<Dự án>`.
 
-**Diễn tập Q-16 trước khi phát hành (FR-029).** Cổng phát hành cho bốn migration
-`AddOperationalProjectToConstructionRecords`, `MoveConstructionWorkKeysToProject`,
-`MoveAcceptanceHandoverKeysToProject` và `ScopeCompletionRecordGrantsToTeam`; phát hành cùng nhau.
-Người vận hành chạy trên bản sao dữ liệu thật, không chạy trên máy đang dùng:
-
-1. Sao lưu máy chủ thật bằng `BACKUP DATABASE ... WITH COPY_ONLY, CHECKSUM`, rồi khôi phục vào
-   một SQL Server tạm (container riêng, cơ sở dữ liệu `NihomeDB_rehearsal`). Không trỏ ứng dụng
-   thật vào bản sao.
-2. Chạy `tools/q16_rehearsal/counts_before.sql` trên bản sao và lưu kết quả. Chạy truy vấn kiểm
-   tra trước ở trên (bước 1) và lưu danh sách bộ hồ sơ.
-3. Trong container backend, đặt `ConnectionStrings__DefaultConnection` về bản sao, rồi
-   `dotnet ef database update`. Lỗi `51032` đến `51035`, `51037` là bản ghi cần xử lý tay: ghi lại
-   dòng liệt kê, sửa trên bản sao, chạy lại, rồi đưa đúng các sửa đó vào danh sách việc của lần
-   phát hành thật.
-4. Chạy `tools/q16_rehearsal/checks_after.sql`. Khối đầu phải bằng kết quả bước 2, khối sau phải
-   bằng 0 ở mọi dòng.
-5. Thử quay lại: `dotnet ef database update 20261207034918_AddQaQcAcceptanceChain`. Còn dòng không
-   có bộ hồ sơ nguồn thì `51036` hoặc `51038` dừng việc quay lại; đó là kết quả đúng. Chạy lại
-   `dotnet ef database update` để về bản mới nhất, rồi chạy lại `checks_after.sql`.
-6. Lưu kết quả của các bước 2 đến 5 cùng bản sao lưu, ghi người chạy và ngày vào ghi chú phát hành,
-   rồi xoá bản sao. FR-029 chỉ chuyển sang Implemented sau khi dòng ghi chú này có mặt.
-
 **Tài liệu dự án và Drive.** `ProjectDocument` là catalog và sidecar đồng bộ; SQL quyết
 định catalog, quyền và trạng thái.
 
