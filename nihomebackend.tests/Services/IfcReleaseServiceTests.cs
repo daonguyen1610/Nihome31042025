@@ -39,8 +39,22 @@ public class IfcReleaseServiceTests : IDisposable
                 It.IsAny<IReadOnlyCollection<string>>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync((IReadOnlyCollection<int> ids, IReadOnlyCollection<string> _, CancellationToken _) =>
                 ids.ToHashSet());
+        _db.ApprovalEmailTemplates.AddRange(ApprovalEmailCatalog.All.Select(d => new ApprovalEmailTemplate
+        {
+            Code = d.Code,
+            SubjectVi = d.DefaultSubject,
+            BodyVi = d.DefaultBody,
+        }));
+        var http = new Microsoft.AspNetCore.Http.DefaultHttpContext();
+        http.Request.Scheme = "https";
+        http.Request.Host = new Microsoft.AspNetCore.Http.HostString("nihome.test");
+        var notifications = Mock.Of<INotificationService>();
         _sut = new IfcReleaseService(_db, NullLogger<IfcReleaseService>.Instance, shopDrawings: _drawingFiles.Object,
-            permissions: _permissions.Object);
+            permissions: _permissions.Object,
+            approvalEmails: new IfcReleaseEmails(_db,
+                new ApprovalEmailService(_db, Mock.Of<IEmailService>(), notifications, NullLogger<ApprovalEmailService>.Instance),
+                Mock.Of<Microsoft.AspNetCore.Http.IHttpContextAccessor>(a => a.HttpContext == http),
+                NullLogger<IfcReleaseEmails>.Instance));
 
         var user = new ApplicationUser
         {
@@ -669,6 +683,56 @@ public class IfcReleaseServiceTests : IDisposable
 
         await RefusedAsync("IFC_APPROVER_NOT_ELIGIBLE", () => SubmitAsync(release.Id));
         Assert.Equal(IfcReleaseStatus.Draft, (await _db.IfcReleases.FindAsync(release.Id))!.Status);
+    }
+
+    [Fact]
+    public async Task ApprovalEmails_FollowTheChain_ThenTellTheSenderTheOutcome()
+    {
+        var release = await FullDraftAsync();
+
+        await SubmitAsync(release.Id);
+        await ApproveAsync(release.Id, _designManagerId);
+        await ApproveAsync(release.Id, _projectManagerId);
+
+        var emails = _db.ApprovalEmails.AsNoTracking().OrderBy(item => item.Id).ToList();
+        Assert.Equal([IfcReleaseEmails.Requested, IfcReleaseEmails.Requested, IfcReleaseEmails.Released],
+            emails.Select(item => item.TemplateCode));
+        Assert.Equal([_designManagerId, _projectManagerId, _userId], emails.Select(item => item.ToUserId));
+        Assert.Contains("ifc.test@example.com", emails[0].CcEmailsJson);
+        Assert.Contains("ifc.pm@example.com", emails[2].CcEmailsJson);
+    }
+
+    [Fact]
+    public async Task ApprovalEmails_ReturnCarriesTheReason_AndWithdrawCopiesTheHolder()
+    {
+        var release = await FullDraftAsync();
+        await SubmitAsync(release.Id);
+        await _sut.ReturnAsync(release.Id, new IfcReleaseDecisionRequest { Reason = "Thiếu bản vẽ móng" },
+            _designManagerId, _designManagerId);
+        await SubmitAsync(release.Id);
+        await _sut.WithdrawAsync(release.Id, new WithdrawIfcReleaseRequest(), _userId);
+
+        var emails = _db.ApprovalEmails.AsNoTracking().OrderBy(item => item.Id).ToList();
+        Assert.Equal([IfcReleaseEmails.Requested, IfcReleaseEmails.Returned, IfcReleaseEmails.Requested, IfcReleaseEmails.Withdrawn],
+            emails.Select(item => item.TemplateCode));
+        Assert.Equal(_userId, emails[1].ToUserId);
+        Assert.Contains("Thiếu bản vẽ móng", emails[1].Body);
+        Assert.Equal(_userId, emails[3].ToUserId);
+        Assert.Contains("ifc.manager@example.com", emails[3].CcEmailsJson);
+    }
+
+    [Fact]
+    public async Task Submit_HolderWithoutEmail_IsBlockedAndThePacketStaysADraft()
+    {
+        var release = await FullDraftAsync();
+        (await _db.Users.FindAsync(_projectManagerId))!.Email = "";
+        await _db.SaveChangesAsync();
+
+        var error = await Assert.ThrowsAsync<ApprovalEmailMissingException>(() => SubmitAsync(release.Id));
+
+        Assert.Equal([_projectManagerId], error.People.Select(person => person.UserId));
+        Assert.Equal(IfcReleaseStatus.Draft, (await _db.IfcReleases.FindAsync(release.Id))!.Status);
+        Assert.Empty(_db.ApprovalEmails);
     }
 
     [Fact]

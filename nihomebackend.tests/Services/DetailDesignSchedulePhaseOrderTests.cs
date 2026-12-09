@@ -51,8 +51,9 @@ public sealed class DetailDesignSchedulePhaseOrderTests
             .ReturnsAsync(true);
         access.Setup(item => item.CanViewDesignProjectAsync(callerId, designProjectId, It.IsAny<CancellationToken>()))
             .ReturnsAsync(true);
-        var service = new DetailDesignScheduleService(db, access.Object,
-            Mock.Of<INotificationService>(), NullLogger<DetailDesignScheduleService>.Instance);
+        var notifications = Mock.Of<INotificationService>();
+        var service = new DetailDesignScheduleService(db, access.Object, notifications,
+            DetailDesignScheduleServiceTests.TaskEmails(db, notifications), NullLogger<DetailDesignScheduleService>.Instance);
 
         var response = await service.GetAsync(projectId,
             new DesignScheduleQuery { DesignProjectId = designProjectId }, callerId, default);

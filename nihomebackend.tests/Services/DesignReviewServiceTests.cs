@@ -191,11 +191,25 @@ public sealed class DesignReviewServiceTests : IDisposable
             .ReturnsAsync(false);
         access.Setup(item => item.HasAdministrativeBypassAsync(It.IsAny<int>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(false);
+        db.ApprovalEmailTemplates.AddRange(ApprovalEmailCatalog.All.Select(d => new ApprovalEmailTemplate
+        {
+            Code = d.Code,
+            SubjectVi = d.DefaultSubject,
+            BodyVi = d.DefaultBody,
+        }));
+        db.SaveChanges();
+        var http = new Microsoft.AspNetCore.Http.DefaultHttpContext();
+        http.Request.Scheme = "https";
+        http.Request.Host = new Microsoft.AspNetCore.Http.HostString("nihome.test");
         service = new DesignReviewService(db, new ConceptDossierService(db), access.Object, notifications.Object,
             NullLogger<DesignReviewService>.Instance,
             new ConceptOptionService(db, NullLogger<ConceptOptionService>.Instance), basicDesign.Object,
             permissions.Object,
-            new DesignAcceptanceMilestoneService(db, notifications.Object, NullLogger<DesignAcceptanceMilestoneService>.Instance));
+            new DesignAcceptanceMilestoneService(db, notifications.Object, NullLogger<DesignAcceptanceMilestoneService>.Instance),
+            new DesignReviewEmails(db,
+                new ApprovalEmailService(db, Mock.Of<IEmailService>(), notifications.Object, NullLogger<ApprovalEmailService>.Instance),
+                Mock.Of<Microsoft.AspNetCore.Http.IHttpContextAccessor>(a => a.HttpContext == http),
+                NullLogger<DesignReviewEmails>.Instance));
     }
 
     [Theory]
@@ -636,6 +650,37 @@ public sealed class DesignReviewServiceTests : IDisposable
             await Assert.ThrowsAsync<DesignReviewOperationException>(CreateReviewAsync);
             Assert.Empty(db.DesignReviews);
         }
+    }
+
+    [Fact]
+    public async Task ApprovalEmails_GoToEachRecipient_AndTheReturnCarriesTheReason()
+    {
+        var created = await CreateReviewAsync();
+        await service.SubmitInternalAsync(projectId, created.Id, "", managerId, default);
+        await service.ReturnInternallyAsync(projectId, created.Id,
+            new ReturnDesignReviewRequest { Reason = "Cần bổ sung phối cảnh", RowVersion = "" }, managerId, default);
+
+        var emails = db.ApprovalEmails.AsNoTracking().OrderBy(item => item.Id).ToList();
+        Assert.Equal([DesignReviewEmails.Requested, DesignReviewEmails.Returned],
+            emails.Select(item => item.TemplateCode));
+        Assert.All(emails, item => Assert.Equal(recipientId, item.ToUserId));
+        Assert.All(emails, item => Assert.Contains("design.manager@example.test", item.CcEmailsJson));
+        Assert.Contains("Cần bổ sung phối cảnh", emails[1].Body);
+    }
+
+    [Fact]
+    public async Task SubmitInternal_RecipientWithoutEmail_IsBlockedAndTheReviewStaysADraft()
+    {
+        var created = await CreateReviewAsync();
+        (await db.Users.FindAsync(recipientId))!.Email = "";
+        await db.SaveChangesAsync();
+
+        var error = await Assert.ThrowsAsync<ApprovalEmailMissingException>(() =>
+            service.SubmitInternalAsync(projectId, created.Id, "", managerId, default));
+
+        Assert.Equal([recipientId], error.People.Select(person => person.UserId));
+        Assert.Equal(DesignReviewStatus.Draft, (await db.DesignReviews.SingleAsync()).Status);
+        Assert.Empty(db.ApprovalEmails);
     }
 
     private Task<DesignReviewResponse> CreateReviewAsync() => service.CreateAsync(projectId,

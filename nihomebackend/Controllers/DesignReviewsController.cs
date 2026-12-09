@@ -200,6 +200,15 @@ public sealed class DesignReviewsController(
             CrmConcurrency.SetResponseEntityTag(Response, result.RowVersion);
             return Ok(result);
         }
+        catch (ApprovalEmailMissingException exception)
+        {
+            return BadRequest(new
+            {
+                code = exception.Code,
+                message = exception.Message,
+                people = exception.People.Select(person => new { userId = person.UserId, name = person.Name }),
+            });
+        }
         catch (DesignReviewOperationException exception) { return BadRequest(new { message = exception.Message }); }
     }
 

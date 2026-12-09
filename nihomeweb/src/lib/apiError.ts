@@ -71,6 +71,7 @@ const CODED_ERRORS: Record<string, string> = {
   ROLLING_PLAN_CLOSED: "rollingPlans.error.closed",
   ROLLING_PLAN_CAUSE_NOT_ALLOWED: "rollingPlans.error.causeNotAllowed",
   ROLLING_PLAN_LINE_LOCKED: "rollingPlans.error.lineLocked",
+  APPROVAL_EMAIL_MISSING: "approvalEmail.error.missing",
   CONSTRUCTION_TASK_IN_ROLLING_PLAN: "rollingPlans.error.taskInRollingPlan",
   DESIGN_PROJECT_NOT_VIEWABLE: "construction.error.dossierNotViewable",
   DESIGN_PROJECT_NOT_FOUND: "construction.error.dossierNotFound",
@@ -187,6 +188,9 @@ export function codedErrorMessage(data: unknown, t: Translate): string | null {
   for (const [name, value] of Object.entries(raw))
     if (typeof value === "string" || typeof value === "number") params[name] = value;
   if (Array.isArray(raw.drawingCodes)) params.drawingCodes = raw.drawingCodes.join(", ");
+  // The people a step cannot reach by email travel beside the code, not under params.
+  if (data.code === "APPROVAL_EMAIL_MISSING" && "people" in data && Array.isArray(data.people))
+    params.names = data.people.map((person: { name?: string }) => person.name ?? "").join(", ");
   if (data.code === "IFC_APPROVER_NOT_ELIGIBLE" && typeof raw.reason === "string")
     params.reason = t(`ifcRelease.error.reason.${raw.reason}`);
   // A role is named by its translation key, so it reads in the user's language.

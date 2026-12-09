@@ -123,6 +123,10 @@ internal static class AggregateDeletionService
         foreach (var record in await db.HandoverRecords
             .Where(record => record.DesignProjectId.HasValue && foundIds.Contains(record.DesignProjectId.Value)).ToListAsync(ct))
             record.DesignProjectId = null;
+        var reviewIds = await db.DesignReviews
+            .Where(review => foundIds.Contains(review.DesignProjectId))
+            .Select(review => review.Id)
+            .ToListAsync(ct);
         var scheduleTaskIds = await db.DesignScheduleTasks
             .Where(task => foundIds.Contains(task.DesignProjectId))
             .Select(task => task.Id)
@@ -192,6 +196,10 @@ internal static class AggregateDeletionService
         await RemoveTranslationsAsync(db, EntityTypes.DrawingRevision, revisionIds, ct);
         await RemoveTranslationsAsync(db, EntityTypes.IfcRelease, ifcReleaseIds, ct);
         await RemoveTranslationsAsync(db, EntityTypes.DesignProject, foundIds, ct);
+        // Queued approval emails point at their record by type and id, without a foreign key: they go with it.
+        await RemoveApprovalEmailsAsync(db, DesignTaskEmails.RefType, scheduleTaskIds, ct);
+        await RemoveApprovalEmailsAsync(db, IfcReleaseEmails.RefType, ifcReleaseIds, ct);
+        await RemoveApprovalEmailsAsync(db, DesignReviewEmails.RefType, reviewIds, ct);
     }
 
     public static async Task DeleteOperationalProjectAsync(
@@ -500,6 +508,18 @@ internal static class AggregateDeletionService
                 projectId, sourceModule, sourceEntityType, sourceSlot, sourceRecordId, localPath, userId, ct))
             throw new AggregateDeletionBlockedException(
                 $"Không thể dọn an toàn tệp '{localPath}'. Vui lòng đồng bộ tệp vào hồ sơ dự án rồi thử lại.");
+    }
+
+    private static async Task RemoveApprovalEmailsAsync(
+        AppDbContext db,
+        string entityType,
+        IReadOnlyCollection<int> entityIds,
+        CancellationToken ct)
+    {
+        if (entityIds.Count == 0) return;
+        db.ApprovalEmails.RemoveRange(await db.ApprovalEmails
+            .Where(email => email.RefEntityType == entityType && entityIds.Contains(email.RefEntityId))
+            .ToListAsync(ct));
     }
 
     private static async Task RemoveTranslationsAsync(

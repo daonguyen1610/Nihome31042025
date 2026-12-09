@@ -208,6 +208,15 @@ public sealed class DetailDesignScheduleController(
             CrmConcurrency.SetResponseEntityTag(Response, result.RowVersion);
             return Ok(result);
         }
+        catch (ApprovalEmailMissingException exception)
+        {
+            return BadRequest(new
+            {
+                code = exception.Code,
+                message = exception.Message,
+                people = exception.People.Select(person => new { userId = person.UserId, name = person.Name }),
+            });
+        }
         catch (DesignScheduleOperationException exception)
         {
             return BadRequest(new { message = exception.Message });
@@ -230,7 +239,7 @@ public sealed class DetailDesignScheduleController(
         try
         {
             var result = await delegations.DecideAsync(userId.Value, PendingApprovalSources.DesignTask, taskId,
-                ApprovalDelegationActions.Of(request.Decision), actor => service.ReviewTaskAsync(projectId, taskId, request, actor, ct), ct);
+                ApprovalDelegationActions.Of(request.Decision), actor => service.ReviewTaskAsync(projectId, taskId, request, actor, ct, userId.Value), ct);
             if (result is null) return NotFound();
             Audit("design-schedule.task.review", projectId, taskId, result);
             CrmConcurrency.SetResponseEntityTag(Response, result.RowVersion);

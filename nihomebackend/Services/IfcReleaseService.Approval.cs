@@ -91,6 +91,7 @@ public partial class IfcReleaseService
                 s.Configured.SlaHours, s.ApproverUserId!.Value, NameOf(prepared.People, s.ApproverUserId) ?? "",
                 null, null))
             .ToList();
+        await EnsureHoldersReachableAsync(steps, entity.DesignProjectId, ct);
         steps[0] = steps[0] with { StartedAt = now };
         entity.ApprovalStepsJson = QuoteApprovalChain.Write(steps);
         entity.ApprovalStepIndex = 0;
@@ -99,6 +100,7 @@ public partial class IfcReleaseService
         entity.SubmittedAt = now;
         Touch(entity, callerUserId, now);
         AddDecision(entity, IfcReleaseDecisionActions.Submit, null, callerUserId, null, null, now);
+        await QueueRequestEmailAsync(entity, steps[0], callerUserId, ct);
         await CrmConcurrency.SaveChangesAsync(db, ct);
         logger.LogInformation("IfcRelease {Id} submitted for approval by user {UserId}", entity.Id, callerUserId);
         await NotifyApprovalRequestedAsync(entity, steps[0], callerUserId, ct);
@@ -120,6 +122,7 @@ public partial class IfcReleaseService
 
         var now = DateTime.UtcNow;
         var last = index == steps.Count - 1;
+        if (!last) await EnsureHoldersReachableAsync([steps[index + 1]], entity.DesignProjectId, ct);
         var replaced = new List<ShopDrawing>();
         if (last)
         {
@@ -137,6 +140,11 @@ public partial class IfcReleaseService
         Touch(entity, clickerUserId, now);
         AddDecision(entity, IfcReleaseDecisionActions.Approve, step, clickerUserId,
             holderUserId == clickerUserId ? null : holderUserId, null, now);
+        if (last)
+            await QueueResultEmailAsync(IfcReleaseEmails.Released, entity, entity.SubmittedByUserId, holderUserId,
+                clickerUserId, step.Name, null, ct);
+        else
+            await QueueRequestEmailAsync(entity, steps[index + 1], entity.SubmittedByUserId ?? holderUserId, ct);
         await CrmConcurrency.SaveChangesAsync(db, ct);
         logger.LogInformation("IfcRelease {Id} step {Step} approved by user {UserId}", entity.Id, step.Order,
             clickerUserId);
@@ -168,9 +176,12 @@ public partial class IfcReleaseService
         var now = DateTime.UtcNow;
         var recipients = new[] { entity.CreatedByUserId, entity.SubmittedByUserId }
             .OfType<int>().Distinct().ToList();
+        var sender = entity.SubmittedByUserId;
         BackToDraft(entity, clickerUserId, now);
         AddDecision(entity, IfcReleaseDecisionActions.Return, step, clickerUserId,
             holderUserId == clickerUserId ? null : holderUserId, reason, now);
+        await QueueResultEmailAsync(IfcReleaseEmails.Returned, entity, sender, holderUserId, clickerUserId, step.Name,
+            reason, ct);
         await CrmConcurrency.SaveChangesAsync(db, ct);
         logger.LogInformation("IfcRelease {Id} returned at step {Step} by user {UserId}", entity.Id, step.Order,
             clickerUserId);
@@ -187,12 +198,16 @@ public partial class IfcReleaseService
         CancellationToken ct = default)
     {
         var entity = await LoadForDecisionAsync(id, request.RowVersion, ct);
-        CurrentStep(entity);
+        var (steps, index) = CurrentStep(entity);
         if (callerUserId != entity.CreatedByUserId && callerUserId != entity.SubmittedByUserId)
             throw Refusal("IFC_WITHDRAW_NOT_AUTHOR");
         var now = DateTime.UtcNow;
+        var holder = await HolderOfAsync(steps[index], entity.DesignProjectId, ct);
+        var sender = entity.SubmittedByUserId;
         BackToDraft(entity, callerUserId, now);
         AddDecision(entity, IfcReleaseDecisionActions.Withdraw, null, callerUserId, null, null, now);
+        await QueueResultEmailAsync(IfcReleaseEmails.Withdrawn, entity, sender, callerUserId, null, steps[index].Name,
+            null, ct, holder);
         await CrmConcurrency.SaveChangesAsync(db, ct);
         logger.LogInformation("IfcRelease {Id} withdrawn by user {UserId}", entity.Id, callerUserId);
         return (await GetAsync(id, ct, callerUserId))!;
@@ -354,6 +369,36 @@ public partial class IfcReleaseService
             Reason = reason,
             CreatedAt = now,
         });
+
+    private async Task<int?> HolderOfAsync(QuoteApprovalStep step, int designProjectId, CancellationToken ct)
+    {
+        var people = await ReleasePeopleAsync(designProjectId, ct);
+        return ApprovalDecisionRules.IfcHolderOf(step, people.DesignManagerUserId, people.ProjectManagerUserId);
+    }
+
+    /// <summary>Stops a step when a holder has no valid email (FR-042); the error names who.</summary>
+    private async Task EnsureHoldersReachableAsync(IEnumerable<QuoteApprovalStep> steps, int designProjectId, CancellationToken ct)
+    {
+        if (approvalEmails is null) return;
+        var people = await ReleasePeopleAsync(designProjectId, ct);
+        await approvalEmails.EnsureReachableAsync(steps
+            .Select(s => ApprovalDecisionRules.IfcHolderOf(s, people.DesignManagerUserId, people.ProjectManagerUserId))
+            .OfType<int>(), ct);
+    }
+
+    private async Task QueueRequestEmailAsync(IfcRelease entity, QuoteApprovalStep step, int submitterUserId, CancellationToken ct)
+    {
+        if (approvalEmails is null || await HolderOfAsync(step, entity.DesignProjectId, ct) is not int holder) return;
+        await approvalEmails.EnqueueRequestAsync(entity, holder, submitterUserId, step.Name, ct);
+    }
+
+    private async Task QueueResultEmailAsync(string code, IfcRelease entity, int? recipientUserId, int deciderUserId,
+        int? actedByUserId, string stepName, string? reason, CancellationToken ct, int? alsoCcUserId = null)
+    {
+        if (approvalEmails is null || recipientUserId is not int recipient) return;
+        await approvalEmails.EnqueueResultAsync(code, entity, recipient, deciderUserId,
+            actedByUserId == deciderUserId ? null : actedByUserId, stepName, reason, alsoCcUserId, ct);
+    }
 
     private async Task NotifyApprovalRequestedAsync(IfcRelease entity, QuoteApprovalStep step, int? submitterUserId,
         CancellationToken ct)

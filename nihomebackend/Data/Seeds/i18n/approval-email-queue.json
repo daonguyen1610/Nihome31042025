@@ -478,5 +478,157 @@
     "en": "Tender stage: returned, to the requester",
     "zh": "投标阶段：已退回，发给提交人",
     "ja": "入札の段階：差し戻し、依頼者へ"
+  },
+  {
+    "key": "approvalEmail.designTask.requested",
+    "category": "emailTemplates",
+    "vi": "Duyệt đầu việc thiết kế: gửi người duyệt",
+    "en": "Design task: request to the approver",
+    "zh": "设计任务：发给审批人",
+    "ja": "設計タスク：承認者への依頼"
+  },
+  {
+    "key": "approvalEmail.designTask.approved",
+    "category": "emailTemplates",
+    "vi": "Duyệt đầu việc thiết kế: đã duyệt, gửi người thực hiện",
+    "en": "Design task: approved, to the assignee",
+    "zh": "设计任务：已批准，发给负责人",
+    "ja": "設計タスク：承認済み、担当者へ"
+  },
+  {
+    "key": "approvalEmail.designTask.rejected",
+    "category": "emailTemplates",
+    "vi": "Duyệt đầu việc thiết kế: từ chối, gửi người thực hiện",
+    "en": "Design task: rejected, to the assignee",
+    "zh": "设计任务：已拒绝，发给负责人",
+    "ja": "設計タスク：却下、担当者へ"
+  },
+  {
+    "key": "approvalQueue.token.taskCode",
+    "category": "emailTemplates",
+    "vi": "Mã đầu việc thiết kế",
+    "en": "Design task code",
+    "zh": "设计任务编号",
+    "ja": "設計タスクのコード"
+  },
+  {
+    "key": "approvalQueue.token.taskTitle",
+    "category": "emailTemplates",
+    "vi": "Tên đầu việc thiết kế",
+    "en": "Design task name",
+    "zh": "设计任务名称",
+    "ja": "設計タスク名"
+  },
+  {
+    "key": "approvalQueue.token.projectName",
+    "category": "emailTemplates",
+    "vi": "Dự án thiết kế (mã và tên)",
+    "en": "Design project (code and name)",
+    "zh": "设计项目（编号和名称）",
+    "ja": "設計プロジェクト（コードと名称）"
+  },
+  {
+    "key": "approvalEmail.ifc.requested",
+    "category": "emailTemplates",
+    "vi": "Phát hành IFC: gửi người duyệt",
+    "en": "IFC release: request to the approver",
+    "zh": "IFC 发布：发给审批人",
+    "ja": "IFC発行：承認者への依頼"
+  },
+  {
+    "key": "approvalEmail.ifc.released",
+    "category": "emailTemplates",
+    "vi": "Phát hành IFC: đã phát hành, gửi người gửi",
+    "en": "IFC release: released, to the sender",
+    "zh": "IFC 发布：已发布，发给提交人",
+    "ja": "IFC発行：発行済み、送信者へ"
+  },
+  {
+    "key": "approvalEmail.ifc.returned",
+    "category": "emailTemplates",
+    "vi": "Phát hành IFC: trả lại, gửi người gửi",
+    "en": "IFC release: returned, to the sender",
+    "zh": "IFC 发布：已退回，发给提交人",
+    "ja": "IFC発行：差し戻し、送信者へ"
+  },
+  {
+    "key": "approvalEmail.ifc.withdrawn",
+    "category": "emailTemplates",
+    "vi": "Phát hành IFC: đã rút, gửi người gửi, CC người giữ bước",
+    "en": "IFC release: withdrawn, to the sender, step holder in CC",
+    "zh": "IFC 发布：已撤回，发给提交人，抄送当前审批人",
+    "ja": "IFC発行：取り下げ、送信者へ、現在の承認者をCC"
+  },
+  {
+    "key": "approvalQueue.token.releaseNumber",
+    "category": "emailTemplates",
+    "vi": "Số gói IFC",
+    "en": "IFC release number",
+    "zh": "IFC 发布编号",
+    "ja": "IFC発行番号"
+  },
+  {
+    "key": "approvalQueue.token.releaseTitle",
+    "category": "emailTemplates",
+    "vi": "Tên gói IFC",
+    "en": "IFC release title",
+    "zh": "IFC 发布名称",
+    "ja": "IFC発行名"
+  },
+  {
+    "key": "approvalQueue.token.projectCode",
+    "category": "emailTemplates",
+    "vi": "Mã dự án thiết kế",
+    "en": "Design project code",
+    "zh": "设计项目编号",
+    "ja": "設計プロジェクトコード"
+  },
+  {
+    "key": "approvalQueue.token.stepName",
+    "category": "emailTemplates",
+    "vi": "Tên bước duyệt",
+    "en": "Approval step name",
+    "zh": "审批步骤名称",
+    "ja": "承認ステップ名"
+  },
+  {
+    "key": "approvalEmail.designReview.requested",
+    "category": "emailTemplates",
+    "vi": "Hồ sơ thiết kế: yêu cầu góp ý, gửi người nhận",
+    "en": "Design review: request for comments, to each recipient",
+    "zh": "设计文件：征求意见，发给各接收人",
+    "ja": "設計資料：意見依頼、各受信者へ"
+  },
+  {
+    "key": "approvalEmail.designReview.returned",
+    "category": "emailTemplates",
+    "vi": "Hồ sơ thiết kế: trả lại nội bộ, gửi người nhận",
+    "en": "Design review: returned internally, to each recipient",
+    "zh": "设计文件：内部退回，发给各接收人",
+    "ja": "設計資料：社内差し戻し、各受信者へ"
+  },
+  {
+    "key": "approvalQueue.token.reviewTitle",
+    "category": "emailTemplates",
+    "vi": "Tiêu đề hồ sơ trình",
+    "en": "Review dossier title",
+    "zh": "送审文件标题",
+    "ja": "提出資料のタイトル"
+  },
+  {
+    "key": "approvalQueue.token.designStage",
+    "category": "emailTemplates",
+    "vi": "Giai đoạn thiết kế",
+    "en": "Design stage",
+    "zh": "设计阶段",
+    "ja": "設計段階"
+  },
+  {
+    "key": "approvalEmail.error.missing",
+    "category": "emailTemplates",
+    "vi": "Chưa gửi được vì {names} chưa có email hợp lệ. Nhờ quản trị viên bổ sung email trong hồ sơ người dùng rồi thử lại.",
+    "en": "Not sent: {names} has no valid email. Ask an administrator to add the email in the user profile, then try again.",
+    "zh": "未能发送：{names} 没有有效邮箱。请管理员在用户资料中补充邮箱后重试。",
+    "ja": "送信できません：{names} に有効なメールアドレスがありません。管理者にユーザー情報へ追加してもらい、もう一度お試しください。"
   }
 ]

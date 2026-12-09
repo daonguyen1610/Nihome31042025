@@ -22,10 +22,11 @@ public abstract class ApprovalEmailNotifier(ApprovalEmailService emails, IHttpCo
 
     /// <summary>The result goes to the submitter; the approver and a delegate who pressed the button are copied.</summary>
     protected async Task EnqueueResultAsync(string code, string refType, int refId, int submitterId, int deciderId,
-        int? actedByUserId, Dictionary<string, string> values, string link, CancellationToken ct)
+        int? actedByUserId, Dictionary<string, string> values, string link, CancellationToken ct,
+        IReadOnlyCollection<int>? flowCcIds = null)
     {
         var deciders = new[] { deciderId, actedByUserId ?? deciderId }.Distinct().ToList();
         values["senderName"] = await Emails.NameOfAsync(actedByUserId ?? deciderId, ct);
-        await Emails.EnqueueResultAsync(code, refType, refId, submitterId, deciders, values, link, ct);
+        await Emails.EnqueueResultAsync(code, refType, refId, submitterId, deciders, values, link, ct, flowCcIds);
     }
 }

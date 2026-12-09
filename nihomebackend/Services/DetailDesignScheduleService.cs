@@ -119,13 +119,15 @@ public interface IDetailDesignScheduleService
     Task<DesignScheduleTaskResponse?> UpdateTaskAsync(int projectId, int taskId, UpsertDesignScheduleTaskRequest request, int callerUserId, CancellationToken ct);
     Task<DesignScheduleTaskResponse?> UpdateTaskProgressAsync(int projectId, int taskId, UpdateDesignScheduleTaskProgressRequest request, int callerUserId, CancellationToken ct);
     Task<DesignScheduleTaskResponse?> CompleteTaskAsync(int projectId, int taskId, string rowVersion, int callerUserId, CancellationToken ct);
-    Task<DesignScheduleTaskResponse?> ReviewTaskAsync(int projectId, int taskId, ReviewDesignScheduleTaskRequest request, int callerUserId, CancellationToken ct);
+    /// <param name="actedByUserId">The delegate who pressed the button, when the decision is made for the approver.</param>
+    Task<DesignScheduleTaskResponse?> ReviewTaskAsync(int projectId, int taskId, ReviewDesignScheduleTaskRequest request, int callerUserId, CancellationToken ct, int? actedByUserId = null);
 }
 
 public sealed class DetailDesignScheduleService(
     AppDbContext db,
     IProjectAccessService access,
     INotificationService notifications,
+    DesignTaskEmails approvalEmails,
     ILogger<DetailDesignScheduleService> logger)
     : IDetailDesignScheduleService
 {
@@ -492,6 +494,7 @@ public sealed class DetailDesignScheduleService(
             throw new DesignScheduleOperationException("Đầu việc đã được gửi duyệt.");
         if (task.ApprovalStatus == DesignTaskApprovalStatus.Approved)
             throw new DesignScheduleOperationException("Đầu việc đã được duyệt và không thể gửi lại.");
+        await approvalEmails.EnsureReachableAsync(task.ApproverMember.UserId, ct);
 
         var hasIncompletePredecessor = await db.DesignScheduleTaskDependencies.AsNoTracking()
             .Where(item => item.TaskId == taskId)
@@ -515,6 +518,7 @@ public sealed class DetailDesignScheduleService(
         task.ReviewComment = null;
         task.UpdatedAt = now;
         task.UpdatedByUserId = callerUserId;
+        await approvalEmails.EnqueueRequestAsync(task, callerUserId, ct);
         await CrmConcurrency.SaveChangesAsync(db, ct);
         await AddHistoryAsync(task, "Task", task.Id, "Submitted", callerUserId, ct);
         if (transaction is not null) await transaction.CommitAsync(ct);
@@ -526,13 +530,14 @@ public sealed class DetailDesignScheduleService(
     }
 
     public async Task<DesignScheduleTaskResponse?> ReviewTaskAsync(
-        int projectId, int taskId, ReviewDesignScheduleTaskRequest request, int callerUserId, CancellationToken ct)
+        int projectId, int taskId, ReviewDesignScheduleTaskRequest request, int callerUserId, CancellationToken ct,
+        int? actedByUserId = null)
     {
         await using var transaction = await BeginScheduleMutationAsync(projectId, ct);
         var task = await db.DesignScheduleTasks
             .Include(item => item.AssigneeMember)
             .Include(item => item.ApproverMember)
-            .Include(item => item.CcMembers)
+            .Include(item => item.CcMembers).ThenInclude(item => item.Member)
             .Include(item => item.Predecessors)
             .SingleOrDefaultAsync(item => item.Id == taskId && item.OperationalProjectId == projectId, ct);
         if (task is null) return null;
@@ -568,6 +573,8 @@ public sealed class DetailDesignScheduleService(
         }
         task.UpdatedAt = now;
         task.UpdatedByUserId = callerUserId;
+        await approvalEmails.EnqueueResultAsync(approved ? DesignTaskEmails.Approved : DesignTaskEmails.Rejected, task,
+            callerUserId, actedByUserId, task.ReviewComment, ct);
         await CrmConcurrency.SaveChangesAsync(db, ct);
         await AddHistoryAsync(task, "Task", task.Id, approved ? "Approved" : "Rejected", callerUserId, ct);
         var opened = approved ? await OpenNextStepsAsync(task, callerUserId, ct) : [];

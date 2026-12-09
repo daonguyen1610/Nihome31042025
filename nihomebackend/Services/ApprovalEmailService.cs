@@ -61,25 +61,29 @@ public sealed class ApprovalEmailService(AppDbContext db, IEmailService email, I
 
     /// <summary>Adds the request rows for an approver and their delegates. Saves nothing: the flow's own save commits them.</summary>
     public async Task EnqueueRequestAsync(string code, string refType, int refId, int approverId, int submitterId,
-        IReadOnlySet<int> authorIds, Dictionary<string, string> values, string link, CancellationToken ct)
+        IReadOnlySet<int> authorIds, Dictionary<string, string> values, string link, CancellationToken ct,
+        IReadOnlyCollection<int>? flowCcIds = null)
     {
         if (await LoadAsync(code, ct) is not { } loaded) return;
         var delegates = (await ApprovalDelegationRules.ActiveForDelegatorAsync(db,
                 approverId, await DisplaySettings.TodayAsync(db, ct), ct))
             .Where(d => ApprovalDelegationRules.Covers(d.Sources, loaded.Definition.Source)).ToList();
-        var people = await PeopleAsync([approverId, submitterId, .. delegates.Select(d => d.DelegateUserId)], ct);
+        var people = await PeopleAsync([approverId, submitterId, .. delegates.Select(d => d.DelegateUserId), .. flowCcIds ?? []], ct);
         var rows = ApprovalEmailRecipients.ForRequest(people[approverId], people[submitterId],
-            delegates.Select(d => (d.Id, people[d.DelegateUserId])), authorIds);
+            delegates.Select(d => (d.Id, people[d.DelegateUserId])), authorIds,
+            (flowCcIds ?? []).Select(id => people[id]));
         Add(loaded, rows, ApprovalEmailKinds.Request, refType, refId, values, link);
     }
 
     /// <summary>Adds the result row for the submitter, copying the people who decided.</summary>
     public async Task EnqueueResultAsync(string code, string refType, int refId, int submitterId,
-        IReadOnlyCollection<int> deciderIds, Dictionary<string, string> values, string link, CancellationToken ct)
+        IReadOnlyCollection<int> deciderIds, Dictionary<string, string> values, string link, CancellationToken ct,
+        IReadOnlyCollection<int>? flowCcIds = null)
     {
         if (await LoadAsync(code, ct) is not { } loaded) return;
-        var people = await PeopleAsync([submitterId, .. deciderIds], ct);
-        Add(loaded, [ApprovalEmailRecipients.ForResult(people[submitterId], deciderIds.Select(id => people[id]))],
+        var people = await PeopleAsync([submitterId, .. deciderIds, .. flowCcIds ?? []], ct);
+        Add(loaded, [ApprovalEmailRecipients.ForResult(people[submitterId], deciderIds.Select(id => people[id]),
+                (flowCcIds ?? []).Select(id => people[id]))],
             ApprovalEmailKinds.Result, refType, refId, values, link);
     }
 
