@@ -398,7 +398,7 @@ public sealed class ProcurementService(
         if (entity.Status is not (ProjectBoqRevisionStatus.Draft or ProjectBoqRevisionStatus.Rejected))
             throw new ProcurementOperationException("BOQ không thể được gửi từ trạng thái hiện tại.");
         // A BOQ kept as a file only ("Mẫu BOQ khác", FR-004b) has no lines by design.
-        if (entity.Lines.Count == 0 && entity.TemplateCode != ProjectBoqTemplateCatalog.OtherCode)
+        if (entity.Lines.Count == 0 && !entity.IsKeptFile)
             throw new ProcurementOperationException("BOQ phải có ít nhất một dòng.");
         var unpriced = entity.Lines.Count(line => line.PriceMissing);
         if (unpriced > 0) throw new BoqWorkbookException("missingPrices", limit: unpriced.ToString(CultureInfo.InvariantCulture));

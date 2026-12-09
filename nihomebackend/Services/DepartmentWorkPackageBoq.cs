@@ -127,7 +127,7 @@ public sealed partial class DepartmentWorkPackageService
             ?? throw Error("Không tìm thấy BOQ trong nhóm công việc.");
         if (revision.Status is not (ProjectBoqRevisionStatus.Draft or ProjectBoqRevisionStatus.Rejected))
             throw Error("BOQ phải ở trạng thái Nháp hoặc Bị từ chối trước khi gửi duyệt.");
-        if (revision.Lines.Count == 0 && revision.TemplateCode != ProjectBoqTemplateCatalog.OtherCode)
+        if (revision.Lines.Count == 0 && !revision.IsKeptFile)
             throw Error("BOQ phải có ít nhất một hạng mục.");
         var unpriced = revision.Lines.Count(line => line.PriceMissing);
         if (unpriced > 0)

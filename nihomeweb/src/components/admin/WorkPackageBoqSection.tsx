@@ -6,7 +6,7 @@ import { BoqWorkbookUploadDialog } from "@/components/admin/BoqWorkbookUploadDia
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
-import { boqTotalMissing, saveBlob } from "@/lib/boqWorkbook";
+import { boqTotalText, saveBlob } from "@/lib/boqWorkbook";
 import { useI18n } from "@/lib/i18n";
 import { formatVnd } from "@/lib/numberFormat";
 import { adminApi, type WorkPackageBoqWorkbook } from "@/services/adminApi";
@@ -95,9 +95,12 @@ export function WorkPackageBoqSection({
                   <p className="text-sm text-muted-foreground">
                     {t("quotes.projectBoq.summary", {
                       lines: boq.lineCount,
-                      total: boqTotalMissing(boq.lineCount, boq.total)
-                        ? t("boqWorkbook.totalNotEntered")
-                        : `${formatVnd(boq.total)} ₫`,
+                      total: boqTotalText(
+                        boq.lineCount,
+                        boq.total,
+                        t("boqWorkbook.totalNotEntered"),
+                        (total) => `${formatVnd(total)} ₫`,
+                      ),
                     })}
                   </p>
                   {boq.decisionReason && (

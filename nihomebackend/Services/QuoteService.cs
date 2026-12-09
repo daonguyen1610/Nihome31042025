@@ -435,15 +435,15 @@ public class QuoteService(
             ? await ResolveProjectBoqAsync(quote.OperationalProjectId, request.ProjectBoqRevisionId, quote.ProjectBoqRevisionId, ct)
             : null;
         // A kept-file BOQ has no lines; a changed typed price re-applies the BOQ the quote already uses, and it
-        // must still be the latest approved BOQ. The value means nothing for a BOQ with lines.
-        var retyped = projectBoq is null && method == QuoteMethod.Boq &&
+        // must still be the latest approved BOQ. The value means nothing for a BOQ with lines. An out-of-range
+        // value goes on to ApplyProjectBoq, which rejects it with its own code.
+        var keptFileRepriced = projectBoq is null && method == QuoteMethod.Boq &&
             request.BoqManualSubtotal is { } typed &&
-            // An out-of-range value goes on to ApplyProjectBoq, which rejects it with its own code.
-            (typed is <= 0m or > 99_999_999_999_999m || RoundMoney(typed) != quote.Subtotal) &&
+            (typed is <= 0m or > ProjectBoqTemplateCatalog.MaxKeptFileTotal || RoundMoney(typed) != quote.Subtotal) &&
             quote.ProjectBoqRevisionId.HasValue && quote.ProjectBoqRevisionId == request.ProjectBoqRevisionId &&
             await db.ProjectBoqRevisions.AnyAsync(revision => revision.Id == quote.ProjectBoqRevisionId &&
                 revision.TemplateCode == ProjectBoqTemplateCatalog.OtherCode, ct);
-        if (retyped)
+        if (keptFileRepriced)
             projectBoq = await ResolveProjectBoqAsync(quote.OperationalProjectId, request.ProjectBoqRevisionId, null, ct);
         var appliedUnitPrice = rate?.AppliedUnitPrice ?? request.UnitPricePerSqm;
         var pricingCurrency = rate?.Currency ?? projectBoq?.Currency;
@@ -452,7 +452,7 @@ public class QuoteService(
                 request.DiscountPercent, request.VatPercent);
         if (method == QuoteMethod.UnitCost) request.UnitPricePerSqm = appliedUnitPrice;
 
-        var changes = DetectChanges(quote, request, method, retyped);
+        var changes = DetectChanges(quote, request, method, keptFileRepriced);
         if (pricingCurrency is not null && quote.Currency != pricingCurrency)
         {
             changes = new QuoteChangeSet(Any: true, Material: true);
@@ -1609,7 +1609,7 @@ public class QuoteService(
         }),
     });
 
-    private static QuoteChangeSet DetectChanges(Quote quote, UpdateQuoteRequest request, QuoteMethod method, bool retyped)
+    private static QuoteChangeSet DetectChanges(Quote quote, UpdateQuoteRequest request, QuoteMethod method, bool keptFileRepriced)
     {
         // Normalise null to zero before comparing: the frontend sends 0 for a blank
         // field, and without this every save would look like a change.
@@ -1630,7 +1630,7 @@ public class QuoteService(
         else
         {
             material |= quote.ProjectBoqRevisionId != request.ProjectBoqRevisionId;
-            material |= retyped;
+            material |= keptFileRepriced;
         }
 
         material |= quote.DiscountPercent != request.DiscountPercent;
@@ -1679,7 +1679,7 @@ public class QuoteService(
         if (!string.Equals(latest.Currency, "VND", StringComparison.OrdinalIgnoreCase))
             throw new QuoteOperationException("Báo giá chỉ lập bằng VND; BOQ dự án dùng tiền tệ khác.");
         // A kept-file BOQ ("Mẫu BOQ khác") has no lines by design; Sales types the price instead (FR-004b).
-        if (latest.Lines.Count == 0 && latest.TemplateCode != ProjectBoqTemplateCatalog.OtherCode)
+        if (latest.Lines.Count == 0 && !latest.IsKeptFile)
             throw new QuoteOperationException("BOQ dự án đã duyệt không có dòng nào.");
         return latest;
     }
@@ -1687,10 +1687,10 @@ public class QuoteService(
     private static void ApplyProjectBoq(Quote quote, ProjectBoqRevision revision, decimal? manualSubtotal)
     {
         quote.ProjectBoqRevisionId = revision.Id;
-        if (revision.TemplateCode == ProjectBoqTemplateCatalog.OtherCode)
+        if (revision.IsKeptFile)
         {
             // Owner decision 2026-12-09: a kept-file BOQ does not block the quote; Sales types the price from the file.
-            if (manualSubtotal is not > 0m || manualSubtotal > 99_999_999_999_999m)
+            if (manualSubtotal is not > 0m || manualSubtotal > ProjectBoqTemplateCatalog.MaxKeptFileTotal)
                 throw new QuoteOperationException(
                     $"BOQ dự án R{revision.RevisionNumber} là Mẫu BOQ khác: chỉ có file, không có dòng hạng mục. Nhập tổng giá trị báo giá (trước chiết khấu và VAT) theo file BOQ, ví dụ 1.250.000.000.",
                     "QUOTE_BOQ_MANUAL_SUBTOTAL_REQUIRED", new Dictionary<string, object> { ["revision"] = revision.RevisionNumber });

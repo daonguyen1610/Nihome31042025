@@ -48,17 +48,18 @@ public sealed class ProjectBoqWorkbookService(IProcurementService procurement, I
         if (!string.Equals(sourceHash, parsed.Sha256, StringComparison.OrdinalIgnoreCase)) throw new BoqWorkbookException("changedFile");
         // The server holds the confirmation (FR-004a): notices that were not accepted stop the import.
         if (parsed.WarningCount > 0 && !acceptWarnings) throw new BoqWorkbookException("warningsNotAccepted");
+        var keptFile = template == ProjectBoqTemplateCatalog.Other;
+        // For a kept file the typed total is part of the version: a new total makes a new draft.
+        decimal? versionTotal = keptFile ? manualTotal ?? 0 : null;
         var existing = await procurement.FindDraftWorkbookRevisionAsync(
-            projectId, template.Code, parsed.Sha256, upstreamContractId, ct, sourceWorkPackageId,
-            // For a kept file the typed total is part of the version: a new total makes a new draft.
-            template == ProjectBoqTemplateCatalog.Other ? manualTotal ?? 0 : null);
+            projectId, template.Code, parsed.Sha256, upstreamContractId, ct, sourceWorkPackageId, versionTotal);
         if (existing != null) return (existing, parsed.Warnings);
         var stored = await storage.StoreAsync(file, BusinessDocumentArea.Boq, ct);
         try
         {
             return (await procurement.CreateBoqRevisionFromWorkbookAsync(projectId,
                 new(template, Path.GetFileName(file!.FileName), stored.Path, upstreamContractId, parsed, sourceWorkPackageId,
-                    template == ProjectBoqTemplateCatalog.Other ? manualTotal : null), userId, ct),
+                    keptFile ? manualTotal : null), userId, ct),
                 parsed.Warnings);
         }
         catch
@@ -74,9 +75,6 @@ public sealed class ProjectBoqWorkbookService(IProcurementService procurement, I
         return path == null ? null : storage.GetContent(BusinessDocumentArea.Boq, Path.GetFileName(path));
     }
 
-    // The largest amount the BOQ total column holds (decimal 18,4).
-    private const decimal MaxManualTotal = 99_999_999_999_999m;
-
     // A typed total is optional; when given it must be a plain number above 0 (FR-004b). The form sends it
     // as text so a malformed value gets the same error code as an out-of-range one.
     private static decimal? ParseManualTotal(string? text)
@@ -84,7 +82,7 @@ public sealed class ProjectBoqWorkbookService(IProcurementService procurement, I
         if (string.IsNullOrWhiteSpace(text)) return null;
         if (!decimal.TryParse(text.Trim(), System.Globalization.NumberStyles.AllowDecimalPoint,
                 System.Globalization.CultureInfo.InvariantCulture, out var total) ||
-            Math.Round(total, 4) <= 0 || total > MaxManualTotal)
+            Math.Round(total, 4) <= 0 || total > ProjectBoqTemplateCatalog.MaxKeptFileTotal)
             throw new BoqWorkbookException("manualTotal");
         return Math.Round(total, 4);
     }

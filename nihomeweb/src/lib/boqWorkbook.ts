@@ -53,4 +53,9 @@ export function saveBlob(blob: Blob, filename: string) {
 export const OTHER_BOQ_TEMPLATE = "KHAC";
 
 // A BOQ without lines and without a total is a kept file whose total was not typed: show "not entered", not 0.
-export const boqTotalMissing = (lineCount: number, total: number) => lineCount === 0 && total === 0;
+export const boqTotalText = (
+  lineCount: number,
+  total: number,
+  notEntered: string,
+  format: (total: number) => string,
+) => (lineCount === 0 && total === 0 ? notEntered : format(total));

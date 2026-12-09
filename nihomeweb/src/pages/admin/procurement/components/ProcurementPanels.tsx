@@ -1,9 +1,9 @@
-import { boqTotalMissing } from "@/lib/boqWorkbook";
 import { type ReactNode } from "react";
 import { Eye, PackageCheck, PackageMinus, Plus, Star } from "lucide-react";
 import { Link } from "react-router-dom";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { boqTotalText } from "@/lib/boqWorkbook";
 import {
   type MaterialRequestResponse,
   type ProcurementContractLineResponse,
@@ -89,9 +89,12 @@ export const BoqPanel = ({
                   <td className="px-3 py-3">{status(row.status)}</td>
                   <td className="px-3 py-3">{row.lineCount}</td>
                   <td className="px-3 py-3">
-                    {boqTotalMissing(row.lineCount, row.costTotal)
-                      ? t("boqWorkbook.totalNotEntered")
-                      : formatMoney(row.costTotal, row.currency)}
+                    {boqTotalText(
+                      row.lineCount,
+                      row.costTotal,
+                      t("boqWorkbook.totalNotEntered"),
+                      (total) => formatMoney(total, row.currency),
+                    )}
                   </td>
                   <td className="px-3 py-3">{row.preparedByName ?? `#${row.preparedByUserId}`}</td>
                   <td className="px-3 py-3">
@@ -152,9 +155,12 @@ export const BoqPanel = ({
             >
               <Datum label={t("procurement.field.lines")}>{row.lineCount}</Datum>
               <Datum label={t("procurement.field.total")}>
-                {boqTotalMissing(row.lineCount, row.costTotal)
-                  ? t("boqWorkbook.totalNotEntered")
-                  : formatMoney(row.costTotal, row.currency)}
+                {boqTotalText(
+                  row.lineCount,
+                  row.costTotal,
+                  t("boqWorkbook.totalNotEntered"),
+                  (total) => formatMoney(total, row.currency),
+                )}
               </Datum>
               <Datum label={t("procurement.field.preparedBy")}>
                 {row.preparedByName ?? `#${row.preparedByUserId}`}

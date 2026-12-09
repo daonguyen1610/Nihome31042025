@@ -40,7 +40,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useToast } from "@/hooks/use-toast";
 import { extractApiError } from "@/lib/apiError";
-import { boqTotalMissing, boqWorkbookProblem, saveBlob } from "@/lib/boqWorkbook";
+import { boqTotalText, boqWorkbookProblem, saveBlob } from "@/lib/boqWorkbook";
 import { ADMIN_PERMS } from "@/lib/adminPermissions";
 import { useI18n } from "@/lib/i18n";
 import { useOnBehalfDecisions } from "@/hooks/useOnBehalfDecisions";
@@ -463,11 +463,12 @@ const BoqRevisionDetailPage = () => {
           />
           <Datum
             label={t("procurement.field.total")}
-            value={
-              boqTotalMissing(boq.lines.length, boq.costTotal)
-                ? t("boqWorkbook.totalNotEntered")
-                : money(boq.costTotal, boq.currency)
-            }
+            value={boqTotalText(
+              boq.lines.length,
+              boq.costTotal,
+              t("boqWorkbook.totalNotEntered"),
+              (total) => money(total, boq.currency),
+            )}
           />
           <Datum label={t("procurement.field.lines")} value={String(boq.lines.length)} />
           <Datum label={t("procurement.boq.detail.lastUpdated")} value={dateTime(boq.updatedAt)} />

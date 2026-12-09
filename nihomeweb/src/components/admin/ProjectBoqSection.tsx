@@ -3,7 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { ExternalLink, FileUp } from "lucide-react";
 import { BoqWorkbookUploadDialog } from "@/components/admin/BoqWorkbookUploadDialog";
-import { boqTotalMissing } from "@/lib/boqWorkbook";
+import { boqTotalText } from "@/lib/boqWorkbook";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
@@ -77,13 +77,13 @@ export function ProjectBoqSection({ projectId }: { projectId: number }) {
 
   const detailPath = (id: number) => `/admin/procurement-control/projects/${projectId}/boq/${id}`;
   const money = (row: ProjectBoqRevisionListItemResponse) =>
-    boqTotalMissing(row.lineCount, row.costTotal)
-      ? t("boqWorkbook.totalNotEntered")
-      : new Intl.NumberFormat(lang, {
-          style: "currency",
-          currency: row.currency,
-          maximumFractionDigits: 0,
-        }).format(row.costTotal);
+    boqTotalText(row.lineCount, row.costTotal, t("boqWorkbook.totalNotEntered"), (total) =>
+      new Intl.NumberFormat(lang, {
+        style: "currency",
+        currency: row.currency,
+        maximumFractionDigits: 0,
+      }).format(total),
+    );
 
   return (
     <section
