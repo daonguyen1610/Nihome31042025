@@ -11915,6 +11915,147 @@ namespace nihomebackend.Migrations
                     b.ToTable("rfq_lines", (string)null);
                 });
 
+            modelBuilder.Entity("NihomeBackend.Models.RollingPlan", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("BaselineId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("CreatedByUserId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("FrozenAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("OperationalProjectId")
+                        .HasColumnType("int");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<decimal?>("ThresholdPercent")
+                        .HasPrecision(9, 4)
+                        .HasColumnType("decimal(9,4)");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("UpdatedByUserId")
+                        .HasColumnType("int");
+
+                    b.Property<DateOnly>("WeekStart")
+                        .HasColumnType("date");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BaselineId");
+
+                    b.HasIndex("OperationalProjectId", "WeekStart")
+                        .IsUnique();
+
+                    b.ToTable("construction_rolling_plans", (string)null);
+                });
+
+            modelBuilder.Entity("NihomeBackend.Models.RollingPlanLine", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int?>("ActualPercentFrozen")
+                        .HasColumnType("int");
+
+                    b.Property<decimal>("ExpectedWeek1Percent")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("decimal(5,2)");
+
+                    b.Property<decimal>("ExpectedWeek2Percent")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("decimal(5,2)");
+
+                    b.Property<string>("LateCause")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<DateTime?>("LateCauseAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("LateCauseByUserId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Obstacle")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<int>("ResponsibleUserId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("RollingPlanId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("TaskId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TaskId");
+
+                    b.HasIndex("RollingPlanId", "TaskId")
+                        .IsUnique();
+
+                    b.ToTable("construction_rolling_plan_lines", (string)null);
+                });
+
+            modelBuilder.Entity("NihomeBackend.Models.RollingPlanLineChange", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("ChangedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("ChangedByUserId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Field")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)");
+
+                    b.Property<string>("NewValue")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<string>("OldValue")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<int>("RollingPlanLineId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("RollingPlanLineId");
+
+                    b.ToTable("construction_rolling_plan_line_changes", (string)null);
+                });
+
             modelBuilder.Entity("NihomeBackend.Models.SeededRootDeletion", b =>
                 {
                     b.Property<int>("Id")
@@ -18224,6 +18365,55 @@ namespace nihomebackend.Migrations
                     b.Navigation("Rfq");
                 });
 
+            modelBuilder.Entity("NihomeBackend.Models.RollingPlan", b =>
+                {
+                    b.HasOne("NihomeBackend.Models.CmScheduleBaseline", "Baseline")
+                        .WithMany()
+                        .HasForeignKey("BaselineId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("NihomeBackend.Models.OperationalProject", "OperationalProject")
+                        .WithMany()
+                        .HasForeignKey("OperationalProjectId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.Navigation("Baseline");
+
+                    b.Navigation("OperationalProject");
+                });
+
+            modelBuilder.Entity("NihomeBackend.Models.RollingPlanLine", b =>
+                {
+                    b.HasOne("NihomeBackend.Models.RollingPlan", "RollingPlan")
+                        .WithMany("Lines")
+                        .HasForeignKey("RollingPlanId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("NihomeBackend.Models.ConstructionTask", "Task")
+                        .WithMany()
+                        .HasForeignKey("TaskId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.Navigation("RollingPlan");
+
+                    b.Navigation("Task");
+                });
+
+            modelBuilder.Entity("NihomeBackend.Models.RollingPlanLineChange", b =>
+                {
+                    b.HasOne("NihomeBackend.Models.RollingPlanLine", "Line")
+                        .WithMany("Changes")
+                        .HasForeignKey("RollingPlanLineId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Line");
+                });
+
             modelBuilder.Entity("NihomeBackend.Models.ShopDrawing", b =>
                 {
                     b.HasOne("NihomeBackend.Models.DesignProject", "DesignProject")
@@ -19397,6 +19587,16 @@ namespace nihomebackend.Migrations
             modelBuilder.Entity("NihomeBackend.Models.RfqBid", b =>
                 {
                     b.Navigation("Lines");
+                });
+
+            modelBuilder.Entity("NihomeBackend.Models.RollingPlan", b =>
+                {
+                    b.Navigation("Lines");
+                });
+
+            modelBuilder.Entity("NihomeBackend.Models.RollingPlanLine", b =>
+                {
+                    b.Navigation("Changes");
                 });
 
             modelBuilder.Entity("NihomeBackend.Models.SiteSubmittal", b =>

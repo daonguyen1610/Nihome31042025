@@ -230,6 +230,9 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
 
     public DbSet<CmScheduleBaseline> CmScheduleBaselines => Set<CmScheduleBaseline>();
     public DbSet<CmProgressSnapshot> CmProgressSnapshots => Set<CmProgressSnapshot>();
+    public DbSet<RollingPlan> RollingPlans => Set<RollingPlan>();
+    public DbSet<RollingPlanLine> RollingPlanLines => Set<RollingPlanLine>();
+    public DbSet<RollingPlanLineChange> RollingPlanLineChanges => Set<RollingPlanLineChange>();
     public DbSet<ConstructionTask> ConstructionTasks => Set<ConstructionTask>();
     public DbSet<ConstructionTaskDrawing> ConstructionTaskDrawings => Set<ConstructionTaskDrawing>();
     public DbSet<ConstructionTaskDependency> ConstructionTaskDependencies => Set<ConstructionTaskDependency>();
@@ -3594,6 +3597,32 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             b.Property(x => x.ActualPercent).HasPrecision(28, 20); b.Property(x => x.DelayPercent).HasPrecision(28, 20);
             b.Property(x => x.ThresholdPercent).HasPrecision(9, 4); b.Property(x => x.Explanation).HasMaxLength(2000);
             b.Property(x => x.RecoveryPlan).HasMaxLength(4000); b.Property(x => x.RowVersion).IsRowVersion();
+        });
+        modelBuilder.Entity<RollingPlan>(b =>
+        {
+            b.ToTable("construction_rolling_plans"); b.HasKey(x => x.Id);
+            b.HasIndex(x => new { x.OperationalProjectId, x.WeekStart }).IsUnique();
+            b.HasOne(x => x.OperationalProject).WithMany().HasForeignKey(x => x.OperationalProjectId).OnDelete(DeleteBehavior.NoAction);
+            b.HasOne(x => x.Baseline).WithMany().HasForeignKey(x => x.BaselineId).OnDelete(DeleteBehavior.NoAction);
+            b.Property(x => x.ThresholdPercent).HasPrecision(9, 4); b.Property(x => x.RowVersion).IsRowVersion();
+            b.Ignore(x => x.IsClosed);
+        });
+        modelBuilder.Entity<RollingPlanLine>(b =>
+        {
+            b.ToTable("construction_rolling_plan_lines"); b.HasKey(x => x.Id);
+            b.HasIndex(x => new { x.RollingPlanId, x.TaskId }).IsUnique();
+            b.HasIndex(x => x.TaskId);
+            b.HasOne(x => x.RollingPlan).WithMany(x => x.Lines).HasForeignKey(x => x.RollingPlanId).OnDelete(DeleteBehavior.Cascade);
+            b.HasOne(x => x.Task).WithMany().HasForeignKey(x => x.TaskId).OnDelete(DeleteBehavior.NoAction);
+            b.Property(x => x.ExpectedWeek1Percent).HasPrecision(5, 2); b.Property(x => x.ExpectedWeek2Percent).HasPrecision(5, 2);
+            b.Property(x => x.Obstacle).HasMaxLength(RollingPlan.MaxTextLength); b.Property(x => x.LateCause).HasMaxLength(RollingPlan.MaxTextLength);
+        });
+        modelBuilder.Entity<RollingPlanLineChange>(b =>
+        {
+            b.ToTable("construction_rolling_plan_line_changes"); b.HasKey(x => x.Id);
+            b.HasIndex(x => x.RollingPlanLineId);
+            b.HasOne(x => x.Line).WithMany(x => x.Changes).HasForeignKey(x => x.RollingPlanLineId).OnDelete(DeleteBehavior.Cascade);
+            b.Property(x => x.Field).HasMaxLength(40); b.Property(x => x.OldValue).HasMaxLength(RollingPlan.MaxTextLength); b.Property(x => x.NewValue).HasMaxLength(RollingPlan.MaxTextLength);
         });
         modelBuilder.Entity<ConstructionTask>(b =>
         {

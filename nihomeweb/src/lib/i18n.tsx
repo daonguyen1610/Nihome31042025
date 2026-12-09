@@ -146,14 +146,13 @@ export const I18nProvider = ({ children }: { children: ReactNode }) => {
   };
 
   const [t, tSource] = useMemo(() => {
-    const format = (text: string, params?: Record<string, string | number>) => {
-      if (params) {
-        for (const [k, v] of Object.entries(params)) {
-          text = text.replace(new RegExp(`\\{${k}\\}`, "g"), String(v));
-        }
-      }
-      return text;
-    };
+    // One pass, so a value that holds braces or `$&` is never read as a placeholder or a replacement pattern.
+    const format = (text: string, params?: Record<string, string | number>) =>
+      params
+        ? text.replace(/\{([^{}]+)\}/g, (match, name: string) =>
+            Object.hasOwn(params, name) ? String(params[name]) : match,
+          )
+        : text;
     return [
       (key: string, params?: Record<string, string | number>) =>
         format(currentMap[key] ?? fallbackViMap[key] ?? key, params),
