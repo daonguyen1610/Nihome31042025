@@ -311,6 +311,7 @@ Cung ứng hoặc QS upload BOQ làm theo một mẫu cố định, nhưng khác
     - Ô đơn giá hoặc thành tiền không đọc được: dòng được lưu là chưa có giá, thành tiền 0, nên BOQ chưa gửi duyệt được.
     - Ô chữ (STT, tên hạng mục, ĐVT, quy cách) có công thức lỗi: để trống. Tên hạng mục, ĐVT hoặc quy cách quá độ dài cũng để trống; quy cách quá dài không làm mất tên.
     - Danh sách thông báo và nhật ký giữ tối đa 200 ô lỗi; màn hình vẫn hiện tổng số.
+    - Dòng bị để trống tên vẫn gửi duyệt được; chỉ thiếu đơn giá mới chặn gửi duyệt (quyết định ngày 08/12/2026).
     - Ô tổng sheet không đọc được: không đối chiếu tổng và nêu trong thông báo.
   - Vẫn là lỗi chặn: thành tiền lệch khối lượng nhân đơn giá, tổng lệch, khối lượng trên dòng không có STT, hạng mục thiếu tên hoặc thiếu thành tiền, file không còn hạng mục nào.
   - Hệ thống MUST cho người upload biết phần nào của mẫu không có trong file (sheet, cột mà hệ thống đọc, dòng tổng) và sheet nào không được đọc, trước khi lưu. Người upload MUST tích xác nhận đã đọc thông báo; server MUST từ chối lưu khi file có thông báo mà chưa được xác nhận (quyết định ngày 08/12/2026). File khớp mẫu hoàn toàn không cần xác nhận. Các thông báo đã xác nhận MUST được ghi vào nhật ký hệ thống (audit log) của lần upload, cùng người upload.
