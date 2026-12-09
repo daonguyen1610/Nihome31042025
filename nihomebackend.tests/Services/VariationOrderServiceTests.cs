@@ -212,6 +212,9 @@ public sealed class VariationOrderServiceTests : IDisposable
         var result = await _db.ProjectBoqRevisions.SingleAsync(x => x.Id == vo.ResultBoqRevisionId);
         Assert.Equal((3_010_000_000m, "/files/boq/c-hawk.xlsx", ProjectBoqTemplateCatalog.OtherCode),
             (result.CostTotal, result.SourceWorkbookPath, result.TemplateCode));
+        // A second VO starts from a kept-file BOQ that now has the first VO's line; the typed total still carries.
+        var second = await ApprovedAsync(new VariationOrderLineRequest { ItemCode = "FENCE", Description = "Hàng rào", Unit = "m", QuantityDelta = 10m, UnitPrice = 300_000m });
+        Assert.Equal(3_013_000_000m, (await _db.ProjectBoqRevisions.SingleAsync(x => x.Id == second.ResultBoqRevisionId)).CostTotal);
     }
 
     [Fact]

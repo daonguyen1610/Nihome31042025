@@ -302,8 +302,10 @@ public sealed class VariationOrderService(
             Currency = source.Currency,
             Status = ProjectBoqRevisionStatus.Approved,
             SourceContractAppendix = appendix,
-            // A kept-file BOQ (FR-004b) has no lines: its typed total carries forward with the VO items added.
-            CostTotal = source.Lines.Count == 0 ? source.CostTotal + lines.Sum(x => x.Amount) : lines.Sum(x => x.Amount),
+            // A kept-file BOQ (FR-004b) totals more than its lines: carry its total and add only what the VO changes.
+            CostTotal = source.TemplateCode == ProjectBoqTemplateCatalog.OtherCode
+                ? source.CostTotal + lines.Sum(x => x.Amount) - source.Lines.Sum(x => x.Amount)
+                : lines.Sum(x => x.Amount),
             PreparedByUserId = entity.PreparedByUserId,
             SubmittedAt = entity.SubmittedAt,
             SubmittedByUserId = entity.PreparedByUserId,

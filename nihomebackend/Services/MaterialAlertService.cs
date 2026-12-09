@@ -260,7 +260,7 @@ public sealed class MaterialAlertService(
                 }).ToList(),
             }).FirstOrDefaultAsync(ct);
         if (revision is null) return ([], false);
-        if (revision.TemplateCode == ProjectBoqTemplateCatalog.OtherCode) return ([], true);
+        if (revision.Lines.Count == 0 && revision.TemplateCode == ProjectBoqTemplateCatalog.OtherCode) return ([], true);
 
         var receipts = await db.WarehouseReceiptLines.AsNoTracking().Where(line =>
                 line.WarehouseReceipt.OperationalProjectId == projectId &&
