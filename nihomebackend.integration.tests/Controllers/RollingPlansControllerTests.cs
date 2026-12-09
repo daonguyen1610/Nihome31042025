@@ -44,7 +44,16 @@ public sealed class RollingPlansControllerTests(NihomeWebApplicationFactory fact
         var f = await SeedAsync();
         await LoginAsync("SITE_QAQC");
         (await SendAsync(HttpMethod.Post, Path(f.ProjectId), Plan(f, f.Monday, 60), HttpStatusCode.Created)).Dispose();
+        // A role without the permission is refused before the Project is looked at.
         await LoginAsync("ARCHITECT");
+        (await Client.GetAsync(Path(f.ProjectId))).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        // A site engineer who is not on the Project has the permission but cannot see the Project.
+        await WithDbAsync(async db =>
+        {
+            db.OperationalProjectMembers.RemoveRange(db.OperationalProjectMembers.Where(x => x.OperationalProjectId == f.ProjectId && x.Position == "SITE_QAQC"));
+            await db.SaveChangesAsync();
+        });
+        await LoginAsync("SITE_QAQC");
         (await Client.GetAsync(Path(f.ProjectId))).StatusCode.Should().Be(HttpStatusCode.NotFound);
         await LoginAsync("ACCOUNTANT");
         (await Client.GetAsync(Path(f.ProjectId))).StatusCode.Should().Be(HttpStatusCode.Forbidden);

@@ -1,6 +1,7 @@
 using NihomeBackend.Models;
 using NihomeBackend.Services;
 namespace nihomebackend.tests.Services;
+
 public sealed class RollingPlanMathTests
 {
     private static readonly DateOnly Monday = new(2026, 12, 7);
