@@ -12019,6 +12019,43 @@ namespace nihomebackend.Migrations
                     b.ToTable("construction_rolling_plan_lines", (string)null);
                 });
 
+            modelBuilder.Entity("NihomeBackend.Models.RollingPlanLineChange", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("ChangedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("ChangedByUserId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Field")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)");
+
+                    b.Property<string>("NewValue")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<string>("OldValue")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<int>("RollingPlanLineId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("RollingPlanLineId");
+
+                    b.ToTable("construction_rolling_plan_line_changes", (string)null);
+                });
+
             modelBuilder.Entity("NihomeBackend.Models.SeededRootDeletion", b =>
                 {
                     b.Property<int>("Id")
@@ -18366,6 +18403,17 @@ namespace nihomebackend.Migrations
                     b.Navigation("Task");
                 });
 
+            modelBuilder.Entity("NihomeBackend.Models.RollingPlanLineChange", b =>
+                {
+                    b.HasOne("NihomeBackend.Models.RollingPlanLine", "Line")
+                        .WithMany("Changes")
+                        .HasForeignKey("RollingPlanLineId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Line");
+                });
+
             modelBuilder.Entity("NihomeBackend.Models.ShopDrawing", b =>
                 {
                     b.HasOne("NihomeBackend.Models.DesignProject", "DesignProject")
@@ -19544,6 +19592,11 @@ namespace nihomebackend.Migrations
             modelBuilder.Entity("NihomeBackend.Models.RollingPlan", b =>
                 {
                     b.Navigation("Lines");
+                });
+
+            modelBuilder.Entity("NihomeBackend.Models.RollingPlanLine", b =>
+                {
+                    b.Navigation("Changes");
                 });
 
             modelBuilder.Entity("NihomeBackend.Models.SiteSubmittal", b =>

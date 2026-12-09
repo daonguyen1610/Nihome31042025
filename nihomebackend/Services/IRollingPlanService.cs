@@ -20,6 +20,7 @@ public static class RollingPlanCodes
     public const string CauseRequired = "ROLLING_PLAN_CAUSE_REQUIRED";
     public const string Closed = "ROLLING_PLAN_CLOSED";
     public const string CauseNotAllowed = "ROLLING_PLAN_CAUSE_NOT_ALLOWED";
+    public const string LateLineLocked = "ROLLING_PLAN_LATE_LINE_LOCKED";
     public const string TaskInRollingPlan = "CONSTRUCTION_TASK_IN_ROLLING_PLAN";
 }
 
@@ -27,7 +28,8 @@ public static class RollingPlanCodes
 public interface IRollingPlanService
 {
     Task<List<RollingPlanSummaryResponse>> ListAsync(int projectId, CancellationToken ct);
-    Task<RollingPlanPrefillResponse> PrefillAsync(int projectId, DateOnly weekStart, CancellationToken ct);
+    /// <summary>Suggested lines for a week; without <paramref name="weekStart"/> the current week of the site time zone.</summary>
+    Task<RollingPlanPrefillResponse> PrefillAsync(int projectId, DateOnly? weekStart, CancellationToken ct);
     Task<RollingPlanResponse?> GetAsync(int projectId, int id, CancellationToken ct);
     Task<RollingPlanResponse> CreateAsync(int projectId, RollingPlanCreateRequest request, int userId, CancellationToken ct);
     Task<RollingPlanResponse?> UpdateAsync(int projectId, int id, RollingPlanUpdateRequest request, int userId, CancellationToken ct);

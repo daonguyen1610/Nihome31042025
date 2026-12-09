@@ -87,6 +87,41 @@ public sealed class RollingPlansControllerTests(NihomeWebApplicationFactory fact
         (await WithDbAsync(db => db.RollingPlanLines.AsNoTracking().AnyAsync(x => x.LateCause != null))).Should().BeFalse();
     }
     [Fact]
+    public async Task ChangesToTheExpectedPercentAndTheCause_AreLogged_AndALateLineCannotBeRemoved()
+    {
+        var f = await SeedAsync();
+        await LoginAsync("SITE_COMMANDER");
+        // The week starts with the server's own week, not the browser's.
+        (await ReadJsonAsync(await Client.GetAsync($"{Path(f.ProjectId)}/prefill"))).GetProperty("weekStart").GetString().Should().Be($"{f.Monday:yyyy-MM-dd}");
+        var created = await ReadJsonAsync(await SendAsync(HttpMethod.Post, Path(f.ProjectId), Plan(f, f.Monday, 60), HttpStatusCode.Created));
+        var url = $"{Path(f.ProjectId)}/{created.GetProperty("id").GetInt32()}";
+        await WithDbAsync(db => ReportAsync(db, f.ConcreteId, 45, f.SiteCommanderId));
+        created = await ReadJsonAsync(await Client.GetAsync(url));
+        created.GetProperty("lines").EnumerateArray().SelectMany(x => x.GetProperty("changes").EnumerateArray()).Should().BeEmpty();
+        // The concrete line is 15 points late, so the plan keeps it.
+        var steelOnly = new { rowVersion = Version(created), lines = new[] { new { taskId = f.SteelId, responsibleUserId = f.SiteCommanderId, expectedWeek1Percent = 60, expectedWeek2Percent = 85 } } };
+        await ExpectErrorAsync(await SendAsync(HttpMethod.Put, url, steelOnly, HttpStatusCode.BadRequest), "ROLLING_PLAN_LATE_LINE_LOCKED");
+        (await WithDbAsync(db => db.RollingPlanLines.AsNoTracking().CountAsync(x => x.RollingPlan.OperationalProjectId == f.ProjectId))).Should().Be(2);
+        var lineId = created.GetProperty("lines").EnumerateArray().Single(x => x.GetProperty("taskId").GetInt32() == f.ConcreteId).GetProperty("id").GetInt32();
+        var withCause = await ReadJsonAsync(await SendAsync(HttpMethod.Patch, $"{url}/lines/{lineId}/late-cause", new { rowVersion = Version(created), lateCause = "Mưa kéo dài" }, HttpStatusCode.OK));
+        // Lowering the target to the actual figure is allowed, and both steps stay in the log.
+        var lowered = new
+        {
+            rowVersion = Version(withCause),
+            lines = new[]
+            {
+                new { taskId = f.ConcreteId, responsibleUserId = f.SiteCommanderId, expectedWeek1Percent = 45, expectedWeek2Percent = 85, lateCause = "Mưa kéo dài" },
+                new { taskId = f.SteelId, responsibleUserId = f.SiteCommanderId, expectedWeek1Percent = 60, expectedWeek2Percent = 85, lateCause = (string?)null },
+            },
+        };
+        var edited = await ReadJsonAsync(await SendAsync(HttpMethod.Put, url, lowered, HttpStatusCode.OK));
+        var changes = edited.GetProperty("lines").EnumerateArray().Single(x => x.GetProperty("taskId").GetInt32() == f.ConcreteId).GetProperty("changes").EnumerateArray().ToList();
+        changes.Select(x => x.GetProperty("field").GetString()).Should().BeEquivalentTo(["LateCause", "ExpectedWeek1Percent"]);
+        changes.Single(x => x.GetProperty("field").GetString() == "ExpectedWeek1Percent").Should().Match<JsonElement>(x =>
+            x.GetProperty("oldValue").GetString() == "60" && x.GetProperty("newValue").GetString() == "45" && x.GetProperty("changedByName").GetString() != null);
+        changes.Single(x => x.GetProperty("field").GetString() == "LateCause").GetProperty("newValue").GetString().Should().Be("Mưa kéo dài");
+    }
+    [Fact]
     public async Task ProjectWithoutAPublishedSchedule_CannotBePlanned()
     {
         var f = await SeedAsync(withBaseline: false);

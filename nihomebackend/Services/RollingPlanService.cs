@@ -28,9 +28,10 @@ public sealed class RollingPlanService(AppDbContext db, IProjectAccessService ac
             StatesOf(plan, siteManagers[plan.BaselineId], liveThreshold).Count(x => x.IsLate), names.GetValueOrDefault(plan.CreatedByUserId))).ToList();
     }
 
-    public async Task<RollingPlanPrefillResponse> PrefillAsync(int projectId, DateOnly weekStart, CancellationToken ct)
+    public async Task<RollingPlanPrefillResponse> PrefillAsync(int projectId, DateOnly? requestedWeek, CancellationToken ct)
     {
         await FreezeDueAsync(projectId, ct);
+        var weekStart = requestedWeek ?? RollingPlanMath.MondayOf(await TodayAsync(ct));
         await RequireCurrentWeekAsync(weekStart, ct);
         var baseline = await PublishedBaselineAsync(projectId, ct);
         var baselineLines = LeafLines(baseline);
@@ -57,6 +58,7 @@ public sealed class RollingPlanService(AppDbContext db, IProjectAccessService ac
     {
         await FreezeDueAsync(projectId, ct);
         var plan = await db.RollingPlans.AsNoTracking().Include(x => x.Lines).ThenInclude(x => x.Task)
+            .Include(x => x.Lines).ThenInclude(x => x.Changes)
             .SingleOrDefaultAsync(x => x.Id == id && x.OperationalProjectId == projectId, ct);
         return plan is null ? null : await ToResponseAsync(plan, ct);
     }
@@ -118,8 +120,13 @@ public sealed class RollingPlanService(AppDbContext db, IProjectAccessService ac
         // A cause may change only on a line that is late now, the same rule as SetLateCause.
         if (requested.Any(line => !lateTaskIds.Contains(line.TaskId) && line.LateCause != plan.Lines.FirstOrDefault(x => x.TaskId == line.TaskId)?.LateCause))
             throw new RollingPlanException(RollingPlanCodes.CauseNotAllowed, "Không ghi được nguyên nhân: dòng này không chậm.");
+        var dropped = plan.Lines.Where(x => requested.All(line => line.TaskId != x.TaskId)).ToList();
+        // A late line stays until the week closes, so the cause rule (FR-055) cannot be dodged by deleting the line.
+        var lockedNames = dropped.Where(x => lateTaskIds.Contains(x.TaskId)).Select(x => x.Task.Name).ToList();
+        if (lockedNames.Count > 0)
+            throw new RollingPlanException(RollingPlanCodes.LateLineLocked, "Dòng đang chậm không bỏ khỏi kế hoạch được. Ghi nguyên nhân chậm thay vì xóa dòng.", "lines", new { names = string.Join(", ", lockedNames) });
         var now = time.GetUtcNow().UtcDateTime;
-        db.RollingPlanLines.RemoveRange(plan.Lines.Where(x => requested.All(line => line.TaskId != x.TaskId)));
+        db.RollingPlanLines.RemoveRange(dropped);
         foreach (var line in requested)
         {
             var row = plan.Lines.FirstOrDefault(x => x.TaskId == line.TaskId);
@@ -146,6 +153,7 @@ public sealed class RollingPlanService(AppDbContext db, IProjectAccessService ac
         if (!state.IsLate || await NextWeekPlanExistsAsync(plan, ct))
             throw new RollingPlanException(RollingPlanCodes.CauseNotAllowed, "Không ghi được nguyên nhân: dòng này không chậm, hoặc kế hoạch tuần sau đã được lập.");
         var now = time.GetUtcNow().UtcDateTime;
+        line.Record(RollingPlanLineChange.LateCause, line.LateCause, cause, userId, now);
         line.LateCause = cause; line.LateCauseByUserId = userId; line.LateCauseAt = now;
         plan.UpdatedByUserId = userId; plan.UpdatedAt = now;
         await CrmConcurrency.SaveChangesAsync(db, ct);
@@ -240,11 +248,13 @@ public sealed class RollingPlanService(AppDbContext db, IProjectAccessService ac
     {
         var threshold = await ThresholdOfAsync(plan, ct);
         var states = StatesOf(plan, await SiteManagerAsync(plan.BaselineId, ct), threshold);
-        var names = await UserNamesAsync(plan.Lines.Select(x => x.ResponsibleUserId), ct);
+        var names = await UserNamesAsync(plan.Lines.Select(x => x.ResponsibleUserId).Concat(plan.Lines.SelectMany(x => x.Changes).Select(x => x.ChangedByUserId)), ct);
         var lines = states.OrderBy(x => x.Line.Task.Wbs ?? x.Line.Task.TaskCode, StringComparer.Ordinal).Select(x => new RollingPlanLineResponse(
             x.Line.Id, x.Line.TaskId, x.Line.Task.Wbs ?? x.Line.Task.TaskCode, x.Line.Task.Name, x.Line.ResponsibleUserId, names.GetValueOrDefault(x.Line.ResponsibleUserId),
             x.Line.ExpectedWeek1Percent, x.Line.ExpectedWeek2Percent, x.Line.Obstacle, x.Line.LateCause,
-            x.Actual, plan.IsClosed, x.Actual.HasValue, x.Deviation, x.IsLate, x.NeedsCause, x.Cancelled)).ToList();
+            x.Actual, plan.IsClosed, x.Actual.HasValue, x.Deviation, x.IsLate, x.NeedsCause, x.Cancelled,
+            x.Line.Changes.OrderByDescending(c => c.ChangedAt).ThenByDescending(c => c.Id)
+                .Select(c => new RollingPlanChangeResponse(c.Field, c.OldValue, c.NewValue, names.GetValueOrDefault(c.ChangedByUserId), c.ChangedAt)).ToList())).ToList();
         return new RollingPlanResponse(plan.Id, plan.OperationalProjectId, plan.WeekStart, RollingPlanMath.WindowEnd(plan.WeekStart), plan.IsClosed,
             threshold, CrmConcurrency.Encode(plan.RowVersion), await NextWeekPlanExistsAsync(plan, ct), lines);
     }
@@ -290,15 +300,20 @@ public sealed class RollingPlanService(AppDbContext db, IProjectAccessService ac
 
 internal static class RollingPlanLineMapping
 {
-    /// <summary>Copies a validated request line; the late cause keeps its author and time only when the text changes.</summary>
+    private static string Show(decimal percent) => percent.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
+
+    /// <summary>Copies a validated request line and logs each change to the expected % and the late cause; the cause keeps its author and time only when the text changes.</summary>
     public static RollingPlanLine Fill(this RollingPlanLine row, RollingPlanLineRequest line, int userId, DateTime now)
     {
         row.ResponsibleUserId = line.ResponsibleUserId!.Value;
+        row.Record(RollingPlanLineChange.ExpectedWeek1, Show(row.ExpectedWeek1Percent), Show(line.ExpectedWeek1Percent!.Value), userId, now);
+        row.Record(RollingPlanLineChange.ExpectedWeek2, Show(row.ExpectedWeek2Percent), Show(line.ExpectedWeek2Percent!.Value), userId, now);
         row.ExpectedWeek1Percent = line.ExpectedWeek1Percent!.Value;
         row.ExpectedWeek2Percent = line.ExpectedWeek2Percent!.Value;
         row.Obstacle = line.Obstacle;
         if (line.LateCause != row.LateCause)
         {
+            row.Record(RollingPlanLineChange.LateCause, row.LateCause, line.LateCause, userId, now);
             row.LateCause = line.LateCause;
             row.LateCauseByUserId = line.LateCause is null ? null : userId;
             row.LateCauseAt = line.LateCause is null ? null : now;

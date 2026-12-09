@@ -15,12 +15,6 @@ public sealed class RollingPlanMathTests
     [Fact]
     public void WindowEnd_IsThirteenDaysAfterWeekStart() => Assert.Equal(new DateOnly(2026, 12, 20), RollingPlanMath.WindowEnd(Monday));
     [Fact]
-    public void IsClosed_OnlyOnceTheWeekIsOver()
-    {
-        Assert.False(RollingPlanMath.IsClosed(Monday, Monday.AddDays(6)));
-        Assert.True(RollingPlanMath.IsClosed(Monday, Monday.AddDays(7)));
-    }
-    [Fact]
     public void TasksInWindow_KeepsLeavesThatMeetTheWindow_AndDropsMilestonesAndSummaries()
     {
         var lines = new[]

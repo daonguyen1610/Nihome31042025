@@ -20,7 +20,7 @@ public sealed class RollingPlansController(IRollingPlanService service, IProject
     public Task<IActionResult> List(int projectId, CancellationToken ct) => Run(projectId, _ => service.ListAsync(projectId, ct));
 
     [HttpGet("prefill"), RequirePermission(Module, "manage")]
-    public Task<IActionResult> Prefill(int projectId, [FromQuery] DateOnly weekStart, CancellationToken ct) =>
+    public Task<IActionResult> Prefill(int projectId, [FromQuery] DateOnly? weekStart, CancellationToken ct) =>
         Run(projectId, _ => service.PrefillAsync(projectId, weekStart, ct));
 
     [HttpGet("{id:int}"), RequirePermission(Module, "view")]

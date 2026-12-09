@@ -12,8 +12,6 @@ public static class RollingPlanMath
 
     public static DateOnly WindowEnd(DateOnly weekStart) => weekStart.AddDays(WindowDays - 1);
 
-    /// <summary>A plan closes when its week is over, so a closed plan never changes its numbers again.</summary>
-    public static bool IsClosed(DateOnly weekStart, DateOnly today) => today >= weekStart.AddDays(WeekDays);
 
     /// <summary>Leaf tasks of the published schedule whose baseline dates meet the 14-day window. Milestones carry no progress.</summary>
     public static List<int> TasksInWindow(IEnumerable<CmScheduleLine> lines, DateOnly weekStart) =>

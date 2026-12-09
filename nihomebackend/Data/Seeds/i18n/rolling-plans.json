@@ -430,5 +430,69 @@
     "en": "Actual {actual}%, week 1 target {week1}%, week 2 target {week2}%",
     "zh": "实际 {actual}%，第 1 周目标 {week1}%，第 2 周目标 {week2}%",
     "ja": "実績 {actual}%、第 1 週の目標 {week1}%、第 2 週の目標 {week2}%"
+  },
+  {
+    "key": "rollingPlans.error.lateLineLocked",
+    "category": "rollingPlans",
+    "vi": "Dòng đang chậm không bỏ khỏi kế hoạch được: {names}. Ghi nguyên nhân chậm thay vì xóa dòng.",
+    "en": "A late line cannot be removed from the plan: {names}. Record the cause of the delay instead.",
+    "zh": "延误的行不能从计划中移除：{names}。请记录延误原因，不要删除该行。",
+    "ja": "遅延している行は計画から外せません: {names}。行を削除せず、遅延の原因を記録してください。"
+  },
+  {
+    "key": "rollingPlans.history.title",
+    "category": "rollingPlans",
+    "vi": "Lịch sử thay đổi ({count})",
+    "en": "Change history ({count})",
+    "zh": "变更记录（{count}）",
+    "ja": "変更履歴（{count}）"
+  },
+  {
+    "key": "rollingPlans.history.ExpectedWeek1Percent",
+    "category": "rollingPlans",
+    "vi": "% dự kiến tuần 1",
+    "en": "Week 1 target",
+    "zh": "第1周目标",
+    "ja": "第1週の目標"
+  },
+  {
+    "key": "rollingPlans.history.ExpectedWeek2Percent",
+    "category": "rollingPlans",
+    "vi": "% dự kiến tuần 2",
+    "en": "Week 2 target",
+    "zh": "第2周目标",
+    "ja": "第2週の目標"
+  },
+  {
+    "key": "rollingPlans.history.LateCause",
+    "category": "rollingPlans",
+    "vi": "Nguyên nhân chậm",
+    "en": "Cause of the delay",
+    "zh": "延误原因",
+    "ja": "遅延の原因"
+  },
+  {
+    "key": "rollingPlans.history.entry",
+    "category": "rollingPlans",
+    "vi": "{who} đổi {field} từ {from} sang {to}",
+    "en": "{who} changed {field} from {from} to {to}",
+    "zh": "{who} 将{field}从 {from} 改为 {to}",
+    "ja": "{who} が{field}を {from} から {to} に変更"
+  },
+  {
+    "key": "rollingPlans.history.empty",
+    "category": "rollingPlans",
+    "vi": "trống",
+    "en": "empty",
+    "zh": "空",
+    "ja": "未入力"
+  },
+  {
+    "key": "rollingPlans.lateLineKept",
+    "category": "rollingPlans",
+    "vi": "Dòng chậm giữ lại đến hết tuần. Ghi nguyên nhân thay vì xóa.",
+    "en": "A late line stays until the week ends. Record the cause instead of deleting it.",
+    "zh": "延误的行保留到本周结束。请记录原因，不要删除。",
+    "ja": "遅延している行は週末まで残します。削除せず原因を記録してください。"
   }
 ]
