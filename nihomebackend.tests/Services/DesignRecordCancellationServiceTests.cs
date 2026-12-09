@@ -223,6 +223,25 @@ public sealed class DesignRecordCancellationServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task Cancel_ARecordThatIsAlreadyCancelled_SaysSoInsteadOfBlamingTheCustomer()
+    {
+        var already = new (DesignProjectResourceType Type, int Id, DesignProjectStage Stage)[]
+        {
+            (DesignProjectResourceType.BasicDesignDoc, AddBasic(BasicDesignDocStatus.Cancelled).Id, DesignProjectStage.BasicDesign),
+            (DesignProjectResourceType.ConceptOption, AddConcept(ConceptOptionStatus.Discarded).Id, DesignProjectStage.Concept),
+            (DesignProjectResourceType.ShopDrawing, AddShop(ShopDrawingStatus.Cancelled).Id, DesignProjectStage.ShopDrawing),
+            (DesignProjectResourceType.IfcRelease, AddRelease(IfcReleaseStatus.Cancelled).Id, DesignProjectStage.Completed),
+        };
+
+        foreach (var (type, id, stage) in already)
+        {
+            SetStage(stage);
+            Assert.Equal(DesignRecordCancellation.AlreadyCancelled, await CodeOf(() =>
+                service.CancelAsync(type, id, "Hủy lần hai", authorId)));
+        }
+    }
+
+    [Fact]
     public async Task Cancel_AShopDrawingInALiveIfcRelease_IsRefused_ButOnceTheReleaseIsCancelledItIsAllowed()
     {
         var shop = AddShop(ShopDrawingStatus.Approved);

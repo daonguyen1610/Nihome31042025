@@ -28,6 +28,9 @@ public sealed class DesignRecordCancellationService(AppDbContext db) : IDesignRe
         "Hồ sơ đã trình khách hoặc đã phát hành nên không hủy được. Hãy lập Rev mới để thay bản này.",
         DesignRecordCancellation.AlreadySent);
 
+    private static readonly Refusal AlreadyCancelledRefusal = new(
+        "Bản ghi này đã được hủy hoặc loại bỏ trước đó.", DesignRecordCancellation.AlreadyCancelled);
+
     private static readonly Refusal PendingIfcRefusal = new(
         "Phiếu IFC đang chờ duyệt. Hãy rút về Nháp rồi mới hủy.", DesignRecordCancellation.AlreadySent);
 
@@ -40,6 +43,9 @@ public sealed class DesignRecordCancellationService(AppDbContext db) : IDesignRe
         DesignRecordCancellation.InIfcRelease);
 
     private sealed record Refusal(string Message, string Code);
+
+    private static Refusal? RefusalFor(bool open, bool alreadyCancelled) =>
+        open ? null : alreadyCancelled ? AlreadyCancelledRefusal : SentRefusal;
 
     /// <summary>What the cancel acts on, whatever the record type. A null Refusal means its status allows it.</summary>
     private sealed record Target(
@@ -123,7 +129,7 @@ public sealed class DesignRecordCancellationService(AppDbContext db) : IDesignRe
         // Not yet sent to the permit authority.
         var open = entity.Status is BasicDesignDocStatus.InProgress
             or BasicDesignDocStatus.SubmittedForReview or BasicDesignDocStatus.InternallyApproved;
-        return new Target(entity.DesignProjectId, entity.CreatedByUserId, open ? null : SentRefusal, [DesignProjectStage.BasicDesign], (reason, userId, now) =>
+        return new Target(entity.DesignProjectId, entity.CreatedByUserId, RefusalFor(open, entity.Status == BasicDesignDocStatus.Cancelled), [DesignProjectStage.BasicDesign], (reason, userId, now) =>
         {
             entity.Status = BasicDesignDocStatus.Cancelled;
             entity.CancelReason = reason;
@@ -138,7 +144,7 @@ public sealed class DesignRecordCancellationService(AppDbContext db) : IDesignRe
         var entity = await db.ConceptOptions.FirstOrDefaultAsync(item => item.Id == id, ct);
         if (entity is null) return null;
         var open = entity.Status is ConceptOptionStatus.Drafting or ConceptOptionStatus.PendingInternalReview;
-        return new Target(entity.DesignProjectId, entity.CreatedByUserId, open ? null : SentRefusal, [DesignProjectStage.Concept], (reason, userId, now) =>
+        return new Target(entity.DesignProjectId, entity.CreatedByUserId, RefusalFor(open, entity.Status == ConceptOptionStatus.Discarded), [DesignProjectStage.Concept], (reason, userId, now) =>
         {
             entity.Status = ConceptOptionStatus.Discarded;
             entity.CancelReason = reason;
@@ -152,7 +158,7 @@ public sealed class DesignRecordCancellationService(AppDbContext db) : IDesignRe
         var entity = await db.ShopDrawings.FirstOrDefaultAsync(item => item.Id == id, ct);
         if (entity is null) return null;
         var open = entity.Status is ShopDrawingStatus.Drafting or ShopDrawingStatus.InReview or ShopDrawingStatus.Approved;
-        return new Target(entity.DesignProjectId, entity.CreatedByUserId, open ? null : SentRefusal, [DesignProjectStage.ShopDrawing], (reason, userId, now) =>
+        return new Target(entity.DesignProjectId, entity.CreatedByUserId, RefusalFor(open, entity.Status == ShopDrawingStatus.Cancelled), [DesignProjectStage.ShopDrawing], (reason, userId, now) =>
         {
             entity.Status = ShopDrawingStatus.Cancelled;
             entity.CancelReason = reason;
@@ -166,7 +172,8 @@ public sealed class DesignRecordCancellationService(AppDbContext db) : IDesignRe
         var entity = await db.IfcReleases.FirstOrDefaultAsync(item => item.Id == id, ct);
         if (entity is null) return null;
         var pending = entity.Status is IfcReleaseStatus.PendingCheck or IfcReleaseStatus.PendingApproval;
-        var refusal = entity.Status == IfcReleaseStatus.Draft ? null : pending ? PendingIfcRefusal : SentRefusal;
+        var refusal = entity.Status == IfcReleaseStatus.Cancelled ? AlreadyCancelledRefusal
+            : entity.Status == IfcReleaseStatus.Draft ? null : pending ? PendingIfcRefusal : SentRefusal;
         return new Target(
             entity.DesignProjectId, entity.CreatedByUserId, refusal,
             [DesignProjectStage.ShopDrawing, DesignProjectStage.Completed], (reason, userId, now) =>
