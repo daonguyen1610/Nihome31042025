@@ -143,7 +143,10 @@ public sealed class RollingPlansControllerTests(NihomeWebApplicationFactory fact
         var monday = RollingPlanMath.MondayOf(DateOnly.FromDateTime(DisplaySettings.TodayIn(await DisplaySettings.ZoneAsync(db, default))));
         var project = new OperationalProject
         {
-            Code = UniqueSlug("PJ-RP").ToUpperInvariant(), Name = "Nhà máy Long An giai đoạn 2", ProjectManagerUserId = Id("PM"), Status = OperationalProjectStatus.Active,
+            Code = UniqueSlug("PJ-RP").ToUpperInvariant(),
+            Name = "Nhà máy Long An giai đoạn 2",
+            ProjectManagerUserId = Id("PM"),
+            Status = OperationalProjectStatus.Active,
             Customer = new Customer { Name = "Chủ đầu tư Long An", Type = CustomerType.Company, SourceCode = "referral", Contacts = [new() { FullName = "Liên hệ", Phone = "0912345678", IsPrimary = true }] },
         };
         db.OperationalProjects.Add(project);
@@ -164,8 +167,14 @@ public sealed class RollingPlansControllerTests(NihomeWebApplicationFactory fact
             var lines = tasks.Select(task => new CmScheduleLine(task.Id, null, Guid.NewGuid(), task.Wbs!, task.Name, start, task.PlannedEnd, start, task.PlannedEnd, 50, true, [])).ToList();
             var baseline = new CmScheduleBaseline
             {
-                OperationalProjectId = project.Id, Version = 1, Status = "Published", CrmRevisionId = revision.Id, SiteManagerUserId = Id("SITE_COMMANDER"),
-                ApproverUserId = Id("PM"), CreatedByUserId = Id("PM"), ItemsJson = System.Text.Json.JsonSerializer.Serialize(lines),
+                OperationalProjectId = project.Id,
+                Version = 1,
+                Status = "Published",
+                CrmRevisionId = revision.Id,
+                SiteManagerUserId = Id("SITE_COMMANDER"),
+                ApproverUserId = Id("PM"),
+                CreatedByUserId = Id("PM"),
+                ItemsJson = System.Text.Json.JsonSerializer.Serialize(lines),
             };
             db.CmScheduleBaselines.Add(baseline);
             await db.SaveChangesAsync();

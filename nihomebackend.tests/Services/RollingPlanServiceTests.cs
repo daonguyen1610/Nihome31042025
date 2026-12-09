@@ -213,7 +213,10 @@ public sealed class RollingPlanServiceTests : IDisposable
         (_concrete, _steel, _later) = (tasks[0].Id, tasks[1].Id, tasks[2].Id);
         _db.CmScheduleBaselines.Add(new CmScheduleBaseline
         {
-            OperationalProjectId = Project, Version = 1, Status = "Published", SiteManagerUserId = SiteManager,
+            OperationalProjectId = Project,
+            Version = 1,
+            Status = "Published",
+            SiteManagerUserId = SiteManager,
             ItemsJson = JsonSerializer.Serialize(Lines()),
         });
         _db.SaveChanges();
