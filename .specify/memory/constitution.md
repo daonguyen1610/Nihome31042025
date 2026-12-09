@@ -51,6 +51,10 @@ Tests catch defects; they do not mirror the implementation. Each behavior is pro
 
 Each change does what its spec asks with the least new code: reuse what exists, add no speculative option or abstraction, touch nothing unrelated. Completeness is not optional: callers, tests, fixtures, seeds, translations and docs that the change affects are part of it.
 
+### IX. Clean code, SOLID and fitting patterns
+
+New and changed code is clean code that follows SOLID: names that state intent, small functions with one job, no duplicated logic, no magic values, and dependencies on interfaces injected by DI. A new case extends existing code instead of growing an `if` or `switch` chain. A design pattern (strategy, factory, repository and the like) is used only when it removes duplication or branching that exists now; never for a case that may come later (Principle VIII wins). The spec states any rule that forces a pattern. The plan's Constitution Check lists the responsibilities, the interfaces and the patterns it chooses, each with the reason, and the plan names no pattern it cannot justify. Code you were not asked to change stays as it is; report the smell instead. `/speckit-analyze` flags a plan or task that breaks this principle as critical.
+
 ## Domain guardrails
 
 ### Business root and boundaries
@@ -193,4 +197,4 @@ Add nothing else under `docs/` unless the user changes this list. Specs live in 
 
 This constitution overrides other project guidance where they conflict; `CLAUDE.md` holds the day-to-day working method and imports this file. Amend it with `/speckit-constitution` in a reviewed PR that states the reason. Versioning: MAJOR when a principle is removed or redefined, MINOR when one is added or materially expanded, PATCH for wording. `/speckit-plan` checks each plan against these principles, `/speckit-analyze` flags violations as critical, and reviewers check PRs against them. A justified exception is recorded in the plan's Complexity Tracking table, or in the PR body when the plan stays out of the repo.
 
-**Version**: 1.1.0 | **Ratified**: 2026-12-04 | **Last Amended**: 2026-12-05
+**Version**: 1.2.0 | **Ratified**: 2026-12-04 | **Last Amended**: 2026-12-09
