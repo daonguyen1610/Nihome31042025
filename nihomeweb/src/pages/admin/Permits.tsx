@@ -1,19 +1,20 @@
 import { Theme } from "@astryxdesign/core/theme";
-import { Badge as AstryxBadge } from "@astryxdesign/core/Badge";
+import { neutralTheme } from "@astryxdesign/theme-neutral";
 import { Button as AstryxButton } from "@astryxdesign/core/Button";
 import { EmptyState } from "@astryxdesign/core/EmptyState";
 import { Heading } from "@astryxdesign/core/Heading";
 import { HStack } from "@astryxdesign/core/HStack";
 import { Icon as AstryxIcon, type IconProps } from "@astryxdesign/core/Icon";
+import { Layout, LayoutContent, StackItem } from "@astryxdesign/core/Layout";
 import { Pagination } from "@astryxdesign/core/Pagination";
 import { ProgressBar } from "@astryxdesign/core/ProgressBar";
-import { StatusDot, type StatusDotProps } from "@astryxdesign/core/StatusDot";
+import { SegmentedControl, SegmentedControlItem } from "@astryxdesign/core/SegmentedControl";
 import { Selector } from "@astryxdesign/core/Selector";
-import { Table, pixel, type TableColumn } from "@astryxdesign/core/Table";
+import { StatusDot, type StatusDotProps } from "@astryxdesign/core/StatusDot";
+import { Table, pixel, proportional, type TableColumn } from "@astryxdesign/core/Table";
 import { Text } from "@astryxdesign/core/Text";
 import { TextInput } from "@astryxdesign/core/TextInput";
 import { VStack } from "@astryxdesign/core/VStack";
-import { niconAdminTheme } from "@/lib/astryx/niconTheme";
 import { useUiError } from "@/hooks/useUiError";
 import { getUiError } from "@/lib/apiError";
 import { useRequestGuard } from "@/hooks/useRequestGuard";
@@ -201,6 +202,20 @@ const PermitTypeGlyph = ({ code, className }: { code?: string | null; className?
   );
 };
 
+const PermitStatusBadge = ({ status, className }: { status: PermitStatus; className?: string }) => {
+  const { t } = useI18n();
+  const Icon = PERMIT_STATUS_ICON[status];
+  return (
+    <Badge
+      variant="outline"
+      className={cn("gap-1 whitespace-nowrap", STATUS_BADGE[status], className)}
+    >
+      <Icon className="h-3.5 w-3.5" aria-hidden="true" />
+      {t(`permits.status.${status}`)}
+    </Badge>
+  );
+};
+
 const nextActionIcon = (tone: NextTone): LucideIcon => {
   if (tone === "danger") return AlertTriangle;
   if (tone === "warning") return Clock;
@@ -260,6 +275,7 @@ const permitNextStep = (
 };
 
 type PermitRow = { [K in keyof PermitChecklistItemResponse]: PermitChecklistItemResponse[K] };
+type PermitRiskFlag = "overdue" | "dueSoon" | "expiringSoon";
 type Translate = (key: string, params?: Record<string, string | number>) => string;
 
 const STATUS_DOT_VARIANT: Record<PermitStatus, StatusDotProps["variant"]> = {
@@ -285,64 +301,36 @@ const RISK_FILTERS = [
   {
     flag: "overdue",
     labelKey: "permits.risk.overdue",
-    icon: ShieldAlert,
     count: (risk: PermitChecklistRiskSummary) => risk.overdue,
   },
   {
     flag: "dueSoon",
     labelKey: "permits.risk.dueSoon",
-    icon: Clock,
     count: (risk: PermitChecklistRiskSummary) => risk.dueSoon,
   },
   {
     flag: "expiringSoon",
     labelKey: "permits.risk.expiringSoon",
-    icon: AlertTriangle,
     count: (risk: PermitChecklistRiskSummary) => risk.expiringSoon,
   },
 ] as const;
 
-const PermitStatusBadge = ({ status }: { status: PermitStatus }) => {
-  const { t } = useI18n();
-  const label = t(`permits.status.${status}`);
-  return (
-    <HStack gap={1.5} vAlign="center">
-      <StatusDot variant={STATUS_DOT_VARIANT[status]} label={label} />
-      <Text weight="medium">{label}</Text>
-    </HStack>
-  );
-};
-
-const RiskPills = ({ row, t }: { row: PermitChecklistItemResponse; t: Translate }) => {
-  const pills = [
-    row.isOverdue && {
-      key: "overdue",
-      variant: "error" as const,
-      label: t("permits.risk.overduePill"),
-    },
-    row.isDueSoon && {
-      key: "dueSoon",
-      variant: "warning" as const,
-      label: t("permits.risk.dueSoonPill"),
-    },
-    row.isExpiringSoon && {
-      key: "expiringSoon",
-      variant: "warning" as const,
-      label: t("permits.risk.expiringSoonPill"),
-    },
-  ].filter(Boolean) as { key: string; variant: "error" | "warning"; label: string }[];
-  if (pills.length === 0) return null;
-  return (
-    <VStack gap={0.5}>
-      {pills.map((pill) => (
-        <HStack key={pill.key} gap={1.5} vAlign="center">
-          <StatusDot variant={pill.variant} label={pill.label} />
-          <Text type="supporting">{pill.label}</Text>
-        </HStack>
-      ))}
-    </VStack>
-  );
-};
+const StatusLine = ({
+  variant,
+  label,
+  isStrong,
+}: {
+  variant: StatusDotProps["variant"];
+  label: string;
+  isStrong?: boolean;
+}) => (
+  <HStack gap={2} vAlign="center">
+    <StatusDot variant={variant} label={label} />
+    <Text weight={isStrong ? "medium" : undefined} type={isStrong ? "body" : "supporting"}>
+      {label}
+    </Text>
+  </HStack>
+);
 
 const PermitsTable = ({
   rows,
@@ -362,29 +350,28 @@ const PermitsTable = ({
   const columns: TableColumn<PermitRow>[] = [
     {
       key: "project",
-      width: pixel(176),
       header: t("permits.field.project"),
+      width: proportional(2),
       renderCell: (r) => (
         <VStack gap={0.5}>
+          <Text weight="medium">{r.operationalProjectName ?? "—"}</Text>
           <Text type="supporting">{r.operationalProjectCode ?? "—"}</Text>
-          <Text weight="medium" maxLines={2}>
-            {r.operationalProjectName ?? "—"}
-          </Text>
         </VStack>
       ),
     },
     {
       key: "permitType",
-      width: pixel(224),
       header: t("permits.field.permitType"),
+      width: proportional(2),
       renderCell: (r) => (
         <HStack gap={2} vAlign="start">
-          <AstryxIcon icon={permitTypeIcon(r.permitTypeCode)} color="secondary" />
-          <VStack gap={0.5} hAlign="start">
+          <AstryxIcon icon={permitTypeIcon(r.permitTypeCode)} size="sm" color="secondary" />
+          <VStack gap={0.5}>
             <Text weight="medium">{r.permitTypeLabel ?? r.permitTypeCode}</Text>
-            {r.isRequired ? <AstryxBadge label={t("legalTemplates.required")} /> : null}
-            <Text type="supporting" maxLines={2}>
-              {r.issuingAgency ?? "—"}
+            <Text type="supporting">
+              {[r.isRequired ? t("legalTemplates.required") : null, r.issuingAgency ?? "—"]
+                .filter(Boolean)
+                .join(" · ")}
             </Text>
           </VStack>
         </HStack>
@@ -392,8 +379,8 @@ const PermitsTable = ({
     },
     {
       key: "people",
-      width: pixel(176),
       header: t("permits.table.people"),
+      width: proportional(2),
       renderCell: (r) => (
         <VStack gap={0.5}>
           <Text>{r.ownerName ?? "—"}</Text>
@@ -403,8 +390,8 @@ const PermitsTable = ({
     },
     {
       key: "progress",
-      width: pixel(160),
       header: t("permits.field.progress"),
+      width: pixel(144),
       renderCell: (r) => (
         <VStack gap={1}>
           <HStack gap={2} hAlign="between">
@@ -422,20 +409,36 @@ const PermitsTable = ({
     },
     {
       key: "status",
-      width: pixel(224),
       header: t("permits.field.status"),
+      width: proportional(3),
       renderCell: (r) => {
         const next = permitNextStep(r, t, lang);
         return (
-          <VStack gap={1} hAlign="start">
-            <PermitStatusBadge status={r.status} />
-            <RiskPills row={r} t={t} />
+          <VStack gap={1}>
+            <StatusLine
+              variant={STATUS_DOT_VARIANT[r.status]}
+              label={t(`permits.status.${r.status}`)}
+              isStrong
+            />
+            {r.isOverdue ? (
+              <StatusLine variant="error" label={t("permits.risk.overduePill")} />
+            ) : null}
+            {r.isDueSoon ? (
+              <StatusLine variant="warning" label={t("permits.risk.dueSoonPill")} />
+            ) : null}
+            {r.isExpiringSoon ? (
+              <StatusLine variant="warning" label={t("permits.risk.expiringSoonPill")} />
+            ) : null}
             {r.returnCount > 0 ? (
               <Text type="supporting">{t("permits.returnCount", { count: r.returnCount })}</Text>
             ) : null}
             {next.text ? (
               <HStack gap={1} vAlign="start">
-                <AstryxIcon icon={nextActionIcon(next.tone)} color={NEXT_ICON_COLOR[next.tone]} />
+                <AstryxIcon
+                  icon={nextActionIcon(next.tone)}
+                  size="sm"
+                  color={NEXT_ICON_COLOR[next.tone]}
+                />
                 <Text type="supporting">{next.text}</Text>
               </HStack>
             ) : null}
@@ -445,8 +448,8 @@ const PermitsTable = ({
     },
     {
       key: "dates",
-      width: pixel(160),
       header: t("permits.table.dates"),
+      width: pixel(152),
       renderCell: (r) => (
         <VStack gap={0.5}>
           <Text type="supporting">
@@ -460,8 +463,8 @@ const PermitsTable = ({
     },
     {
       key: "actions",
-      width: pixel(96),
       header: t("common.actions"),
+      width: pixel(80),
       align: "end",
       renderCell: (r) => (
         <HStack gap={1} hAlign="end">
@@ -469,7 +472,7 @@ const PermitsTable = ({
             variant="ghost"
             isIconOnly
             label={t("common.view")}
-            icon={<AstryxIcon icon={Eye} />}
+            icon={<AstryxIcon icon={Eye} size="sm" />}
             onClick={() => onView(r)}
           />
           {canManage ? (
@@ -477,7 +480,7 @@ const PermitsTable = ({
               variant="ghost"
               isIconOnly
               label={t("common.edit")}
-              icon={<AstryxIcon icon={Pencil} />}
+              icon={<AstryxIcon icon={Pencil} size="sm" />}
               onClick={() => onEdit(r)}
             />
           ) : null}
@@ -486,15 +489,15 @@ const PermitsTable = ({
     },
   ];
   return (
-    <HStack isScrollable>
-      <Table
-        data={rows.map((r) => ({ ...r }))}
-        columns={columns}
-        idKey="id"
-        hasHover
-        verticalAlign="top"
-      />
-    </HStack>
+    <Table
+      data={rows.map((r) => ({ ...r }))}
+      columns={columns}
+      idKey="id"
+      density="balanced"
+      dividers="rows"
+      hasHover
+      verticalAlign="top"
+    />
   );
 };
 
@@ -1121,194 +1124,200 @@ const AdminPermits = () => {
 
   return (
     <AdminLayout>
-      <Theme theme={niconAdminTheme} mode="light">
-        <VStack gap={4}>
-          <HStack gap={4} hAlign="between" vAlign="start" className="flex-wrap">
-            <VStack gap={1}>
-              <Heading level={1}>{t("permits.title")}</Heading>
-              <Text type="supporting">{t("permits.subtitle")}</Text>
-            </VStack>
-            {canManage ? (
-              <VStack gap={1} hAlign="end">
-                <AstryxButton
-                  variant="primary"
-                  label={t("permits.setupLegal")}
-                  icon={<AstryxIcon icon={Plus} />}
-                  isDisabled={!projectId}
-                  onClick={() => projectId && setSetupProjectId(projectId)}
-                />
-                {!projectId ? <Text type="supporting">{t("permits.setupLegalHint")}</Text> : null}
-              </VStack>
-            ) : null}
-          </HStack>
+      <Theme theme={neutralTheme} mode="light">
+        <Layout
+          height="auto"
+          content={
+            <LayoutContent padding={0}>
+              <VStack padding={4} gap={6}>
+                <HStack gap={3} vAlign="start" wrap="wrap">
+                  <StackItem size="fill">
+                    <VStack gap={1}>
+                      <Heading level={1}>{t("permits.title")}</Heading>
+                      <Text type="supporting">{t("permits.subtitle")}</Text>
+                    </VStack>
+                  </StackItem>
+                  {canManage ? (
+                    <VStack gap={1} hAlign="end">
+                      <AstryxButton
+                        variant="primary"
+                        label={t("permits.setupLegal")}
+                        icon={<AstryxIcon icon={Plus} size="sm" />}
+                        isDisabled={!projectId}
+                        onClick={() => projectId && setSetupProjectId(projectId)}
+                      />
+                      {!projectId ? (
+                        <Text type="supporting">{t("permits.setupLegalHint")}</Text>
+                      ) : null}
+                    </VStack>
+                  ) : null}
+                </HStack>
 
-          {has("permit.templates.view") ? <LegalChecklistTemplates /> : null}
+                {has("permit.templates.view") ? <LegalChecklistTemplates /> : null}
 
-          <HStack gap={2} vAlign="center" className="flex-wrap">
-            {RISK_FILTERS.map(({ flag: riskFlag, labelKey, icon, count }) => (
-              <AstryxButton
-                key={riskFlag}
-                variant={flag === riskFlag ? "primary" : "secondary"}
-                label={t(labelKey)}
-                icon={<AstryxIcon icon={icon} />}
-                endContent={<AstryxBadge label={loading ? "—" : count(risk)} />}
-                aria-pressed={flag === riskFlag}
-                onClick={() => {
-                  setFlag(riskFlag);
-                  setPage(1);
-                }}
-              />
-            ))}
-            <Text type="supporting">
-              {t("permits.risk.open")}: {loading ? "—" : risk.totalOpen}
-            </Text>
-          </HStack>
-
-          <VStack gap={3}>
-            <HStack gap={3} vAlign="end" hAlign="between" className="flex-wrap">
-              <VStack width="min(32rem, 100%)">
-                <TextInput
-                  type="search"
-                  label={t("permits.filter.searchLabel")}
-                  placeholder={t("permits.filter.search")}
-                  value={search}
-                  onChange={(value) => {
-                    setSearch(value);
-                    setPage(1);
-                  }}
-                />
-              </VStack>
-              <HStack gap={2} vAlign="center">
-                <Text type="supporting">
-                  {t("permits.total").replace("{count}", String(total))}
-                </Text>
-                <AstryxButton
-                  label={t("common.refresh")}
-                  icon={<AstryxIcon icon={RefreshCcw} />}
-                  isLoading={loading}
-                  onClick={() => void fetchList()}
-                />
-                <AstryxButton
-                  variant="ghost"
-                  label={t("common.reset")}
-                  icon={<AstryxIcon icon={Filter} />}
-                  isDisabled={loading}
-                  onClick={resetFilters}
-                />
-              </HStack>
-            </HStack>
-            <HStack gap={3} vAlign="end" className="flex-wrap">
-              <Selector
-                label={t("permits.field.status")}
-                placeholder={t("permits.filter.allStatuses")}
-                hasClear
-                value={status || null}
-                options={PERMIT_STATUSES.map((s) => ({
-                  value: s,
-                  label: t(`permits.status.${s}`),
-                }))}
-                onChange={(value) => {
-                  setStatus((value ?? "") as PermitStatus | "");
-                  setPage(1);
-                }}
-              />
-              <Selector
-                label={t("permits.field.permitType")}
-                placeholder={t("permits.filter.allTypes")}
-                hasClear
-                value={permitTypeCode || null}
-                options={permitTypes.map((c) => ({ value: c.code, label: c.name }))}
-                onChange={(value) => {
-                  setPermitTypeCode(value ?? "");
-                  setPage(1);
-                }}
-              />
-              {projectOptions.length > 0 ? (
-                <Selector
-                  label={t("permits.field.project")}
-                  placeholder={t("permits.filter.allProjects")}
-                  hasClear
-                  hasSearch
-                  value={projectId != null ? String(projectId) : null}
-                  options={projectOptions}
-                  onChange={(value) => {
-                    setProjectId(value ? Number(value) : null);
-                    setPage(1);
-                  }}
-                />
-              ) : null}
-              {canPickUser && userOptions.length > 0 ? (
-                <>
-                  <Selector
-                    label={t("permits.field.owner")}
-                    placeholder={t("permits.filter.allOwners")}
-                    hasClear
-                    hasSearch
-                    value={ownerUserId != null ? String(ownerUserId) : null}
-                    options={userOptions}
+                <HStack gap={3} vAlign="center" hAlign="between" wrap="wrap">
+                  <SegmentedControl
+                    label={t("permits.risk.open")}
+                    value={flag || "all"}
                     onChange={(value) => {
-                      setOwnerUserId(value ? Number(value) : null);
+                      setFlag(value === "all" ? "" : (value as PermitRiskFlag));
+                      setPage(1);
+                    }}
+                  >
+                    <SegmentedControlItem
+                      value="all"
+                      label={`${t("common.all")} (${risk.totalOpen})`}
+                    />
+                    {RISK_FILTERS.map(({ flag: riskFlag, labelKey, count }) => (
+                      <SegmentedControlItem
+                        key={riskFlag}
+                        value={riskFlag}
+                        label={`${t(labelKey)} (${count(risk)})`}
+                      />
+                    ))}
+                  </SegmentedControl>
+                  <VStack width={300}>
+                    <TextInput
+                      label={t("permits.filter.searchLabel")}
+                      isLabelHidden
+                      value={search}
+                      onChange={(value) => {
+                        setSearch(value);
+                        setPage(1);
+                      }}
+                      placeholder={t("permits.filter.search")}
+                      startIcon={<AstryxIcon icon={Search} size="sm" />}
+                    />
+                  </VStack>
+                </HStack>
+
+                <HStack gap={3} vAlign="end" wrap="wrap">
+                  <Selector
+                    label={t("permits.field.status")}
+                    placeholder={t("permits.filter.allStatuses")}
+                    hasClear
+                    value={status || null}
+                    options={PERMIT_STATUSES.map((s) => ({
+                      value: s,
+                      label: t(`permits.status.${s}`),
+                    }))}
+                    onChange={(value) => {
+                      setStatus((value ?? "") as PermitStatus | "");
                       setPage(1);
                     }}
                   />
                   <Selector
-                    label={t("permits.field.approver")}
-                    placeholder={t("permits.filter.allApprovers")}
+                    label={t("permits.field.permitType")}
+                    placeholder={t("permits.filter.allTypes")}
                     hasClear
-                    hasSearch
-                    value={approverUserId != null ? String(approverUserId) : null}
-                    options={userOptions}
+                    value={permitTypeCode || null}
+                    options={permitTypes.map((c) => ({ value: c.code, label: c.name }))}
                     onChange={(value) => {
-                      setApproverUserId(value ? Number(value) : null);
+                      setPermitTypeCode(value ?? "");
                       setPage(1);
                     }}
                   />
-                </>
-              ) : null}
-            </HStack>
-          </VStack>
-
-          {loading ? (
-            <PageLoading />
-          ) : error ? (
-            <PageError message={error} onRetry={() => void fetchList()} />
-          ) : rows.length === 0 ? (
-            <EmptyState
-              title={hasActiveFilter ? t("permits.emptyFiltered") : t("permits.empty")}
-              actions={
-                hasActiveFilter ? (
-                  <AstryxButton label={t("common.reset")} onClick={resetFilters} />
-                ) : undefined
-              }
-            />
-          ) : (
-            <>
-              <PermitsTable
-                rows={rows}
-                canManage={canManage}
-                lang={lang}
-                t={t}
-                onView={setViewing}
-                onEdit={openEdit}
-              />
-              {totalPages > 1 ? (
-                <HStack hAlign="between" vAlign="center">
-                  <Text type="supporting">
-                    {t("designProjects.paginationLabel")
-                      .replace("{page}", String(page))
-                      .replace("{totalPages}", String(totalPages))}
-                  </Text>
-                  <Pagination
-                    variant="compact"
-                    page={page}
-                    totalPages={totalPages}
-                    onChange={setPage}
+                  {projectOptions.length > 0 ? (
+                    <Selector
+                      label={t("permits.field.project")}
+                      placeholder={t("permits.filter.allProjects")}
+                      hasClear
+                      hasSearch
+                      value={projectId != null ? String(projectId) : null}
+                      options={projectOptions}
+                      onChange={(value) => {
+                        setProjectId(value ? Number(value) : null);
+                        setPage(1);
+                      }}
+                    />
+                  ) : null}
+                  {canPickUser && userOptions.length > 0 ? (
+                    <>
+                      <Selector
+                        label={t("permits.field.owner")}
+                        placeholder={t("permits.filter.allOwners")}
+                        hasClear
+                        hasSearch
+                        value={ownerUserId != null ? String(ownerUserId) : null}
+                        options={userOptions}
+                        onChange={(value) => {
+                          setOwnerUserId(value ? Number(value) : null);
+                          setPage(1);
+                        }}
+                      />
+                      <Selector
+                        label={t("permits.field.approver")}
+                        placeholder={t("permits.filter.allApprovers")}
+                        hasClear
+                        hasSearch
+                        value={approverUserId != null ? String(approverUserId) : null}
+                        options={userOptions}
+                        onChange={(value) => {
+                          setApproverUserId(value ? Number(value) : null);
+                          setPage(1);
+                        }}
+                      />
+                    </>
+                  ) : null}
+                  <AstryxButton
+                    isIconOnly
+                    label={t("common.refresh")}
+                    icon={<AstryxIcon icon={RefreshCcw} size="sm" />}
+                    isLoading={loading}
+                    onClick={() => void fetchList()}
+                  />
+                  <AstryxButton
+                    variant="ghost"
+                    isIconOnly
+                    icon={<AstryxIcon icon={XCircle} size="sm" />}
+                    label={t("common.reset")}
+                    isDisabled={loading}
+                    onClick={resetFilters}
                   />
                 </HStack>
-              ) : null}
-            </>
-          )}
-        </VStack>
+
+                {loading ? (
+                  <PageLoading />
+                ) : error ? (
+                  <PageError message={error} onRetry={() => void fetchList()} />
+                ) : rows.length === 0 ? (
+                  <EmptyState
+                    title={hasActiveFilter ? t("permits.emptyFiltered") : t("permits.empty")}
+                    actions={
+                      hasActiveFilter ? (
+                        <AstryxButton label={t("common.reset")} onClick={resetFilters} />
+                      ) : undefined
+                    }
+                  />
+                ) : (
+                  <VStack gap={4}>
+                    <PermitsTable
+                      rows={rows}
+                      canManage={canManage}
+                      lang={lang}
+                      t={t}
+                      onView={setViewing}
+                      onEdit={openEdit}
+                    />
+                    <HStack gap={3} vAlign="center" hAlign="between" wrap="wrap">
+                      <Text type="supporting">
+                        {t("permits.total").replace("{count}", String(total))}
+                      </Text>
+                      {totalPages > 1 ? (
+                        <Pagination
+                          variant="compact"
+                          page={page}
+                          totalPages={totalPages}
+                          onChange={setPage}
+                        />
+                      ) : null}
+                    </HStack>
+                  </VStack>
+                )}
+              </VStack>
+            </LayoutContent>
+          }
+        />
       </Theme>
 
       {/* Create / edit dialog */}
@@ -1957,6 +1966,47 @@ const PermitDocumentField = ({
           disabled={disabled}
           testId={testId}
         />
+      ) : null}
+    </div>
+  );
+};
+
+const RiskPills = ({
+  row,
+  t,
+}: {
+  row: PermitChecklistItemResponse;
+  t: (key: string) => string;
+}) => {
+  if (!row.isOverdue && !row.isDueSoon && !row.isExpiringSoon) return null;
+  return (
+    <div className="flex flex-wrap items-center gap-1">
+      {row.isOverdue ? (
+        <Badge
+          variant="outline"
+          className="gap-1 border-destructive/20 bg-destructive/10 text-destructive whitespace-nowrap"
+        >
+          <AlertTriangle className="h-3 w-3" aria-hidden="true" />
+          {t("permits.risk.overduePill")}
+        </Badge>
+      ) : null}
+      {row.isDueSoon ? (
+        <Badge
+          variant="outline"
+          className="gap-1 border-warning/40 bg-warning-soft text-warning-strong whitespace-nowrap"
+        >
+          <Clock className="h-3 w-3" aria-hidden="true" />
+          {t("permits.risk.dueSoonPill")}
+        </Badge>
+      ) : null}
+      {row.isExpiringSoon ? (
+        <Badge
+          variant="outline"
+          className="gap-1 border-warning/40 bg-warning-soft text-warning-strong whitespace-nowrap"
+        >
+          <Clock className="h-3 w-3" aria-hidden="true" />
+          {t("permits.risk.expiringSoonPill")}
+        </Badge>
       ) : null}
     </div>
   );
