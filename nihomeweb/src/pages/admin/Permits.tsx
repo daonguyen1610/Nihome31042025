@@ -1,5 +1,5 @@
 import { Theme } from "@astryxdesign/core/theme";
-import { Badge as AstryxBadge, type BadgeProps } from "@astryxdesign/core/Badge";
+import { Badge as AstryxBadge } from "@astryxdesign/core/Badge";
 import { Button as AstryxButton } from "@astryxdesign/core/Button";
 import { EmptyState } from "@astryxdesign/core/EmptyState";
 import { Heading } from "@astryxdesign/core/Heading";
@@ -7,8 +7,9 @@ import { HStack } from "@astryxdesign/core/HStack";
 import { Icon as AstryxIcon, type IconProps } from "@astryxdesign/core/Icon";
 import { Pagination } from "@astryxdesign/core/Pagination";
 import { ProgressBar } from "@astryxdesign/core/ProgressBar";
+import { StatusDot, type StatusDotProps } from "@astryxdesign/core/StatusDot";
 import { Selector } from "@astryxdesign/core/Selector";
-import { Table, type TableColumn } from "@astryxdesign/core/Table";
+import { Table, pixel, type TableColumn } from "@astryxdesign/core/Table";
 import { Text } from "@astryxdesign/core/Text";
 import { TextInput } from "@astryxdesign/core/TextInput";
 import { VStack } from "@astryxdesign/core/VStack";
@@ -261,10 +262,10 @@ const permitNextStep = (
 type PermitRow = { [K in keyof PermitChecklistItemResponse]: PermitChecklistItemResponse[K] };
 type Translate = (key: string, params?: Record<string, string | number>) => string;
 
-const STATUS_BADGE_VARIANT: Record<PermitStatus, BadgeProps["variant"]> = {
+const STATUS_DOT_VARIANT: Record<PermitStatus, StatusDotProps["variant"]> = {
   NotStarted: "neutral",
-  Preparing: "info",
-  Submitted: "info",
+  Preparing: "accent",
+  Submitted: "accent",
   UnderReview: "warning",
   NeedMoreDocs: "warning",
   Issued: "success",
@@ -303,41 +304,43 @@ const RISK_FILTERS = [
 
 const PermitStatusBadge = ({ status }: { status: PermitStatus }) => {
   const { t } = useI18n();
+  const label = t(`permits.status.${status}`);
   return (
-    <AstryxBadge
-      variant={STATUS_BADGE_VARIANT[status]}
-      label={t(`permits.status.${status}`)}
-      icon={<AstryxIcon icon={PERMIT_STATUS_ICON[status]} />}
-    />
+    <HStack gap={1.5} vAlign="center">
+      <StatusDot variant={STATUS_DOT_VARIANT[status]} label={label} />
+      <Text weight="medium">{label}</Text>
+    </HStack>
   );
 };
 
 const RiskPills = ({ row, t }: { row: PermitChecklistItemResponse; t: Translate }) => {
-  if (!row.isOverdue && !row.isDueSoon && !row.isExpiringSoon) return null;
+  const pills = [
+    row.isOverdue && {
+      key: "overdue",
+      variant: "error" as const,
+      label: t("permits.risk.overduePill"),
+    },
+    row.isDueSoon && {
+      key: "dueSoon",
+      variant: "warning" as const,
+      label: t("permits.risk.dueSoonPill"),
+    },
+    row.isExpiringSoon && {
+      key: "expiringSoon",
+      variant: "warning" as const,
+      label: t("permits.risk.expiringSoonPill"),
+    },
+  ].filter(Boolean) as { key: string; variant: "error" | "warning"; label: string }[];
+  if (pills.length === 0) return null;
   return (
-    <HStack gap={1}>
-      {row.isOverdue ? (
-        <AstryxBadge
-          variant="error"
-          label={t("permits.risk.overduePill")}
-          icon={<AstryxIcon icon={AlertTriangle} />}
-        />
-      ) : null}
-      {row.isDueSoon ? (
-        <AstryxBadge
-          variant="warning"
-          label={t("permits.risk.dueSoonPill")}
-          icon={<AstryxIcon icon={Clock} />}
-        />
-      ) : null}
-      {row.isExpiringSoon ? (
-        <AstryxBadge
-          variant="warning"
-          label={t("permits.risk.expiringSoonPill")}
-          icon={<AstryxIcon icon={Clock} />}
-        />
-      ) : null}
-    </HStack>
+    <VStack gap={0.5}>
+      {pills.map((pill) => (
+        <HStack key={pill.key} gap={1.5} vAlign="center">
+          <StatusDot variant={pill.variant} label={pill.label} />
+          <Text type="supporting">{pill.label}</Text>
+        </HStack>
+      ))}
+    </VStack>
   );
 };
 
@@ -359,6 +362,7 @@ const PermitsTable = ({
   const columns: TableColumn<PermitRow>[] = [
     {
       key: "project",
+      width: pixel(176),
       header: t("permits.field.project"),
       renderCell: (r) => (
         <VStack gap={0.5}>
@@ -371,6 +375,7 @@ const PermitsTable = ({
     },
     {
       key: "permitType",
+      width: pixel(224),
       header: t("permits.field.permitType"),
       renderCell: (r) => (
         <HStack gap={2} vAlign="start">
@@ -387,6 +392,7 @@ const PermitsTable = ({
     },
     {
       key: "people",
+      width: pixel(176),
       header: t("permits.table.people"),
       renderCell: (r) => (
         <VStack gap={0.5}>
@@ -397,18 +403,26 @@ const PermitsTable = ({
     },
     {
       key: "progress",
+      width: pixel(160),
       header: t("permits.field.progress"),
       renderCell: (r) => (
-        <ProgressBar
-          label={taskStatusLabel(t, r.workTaskStatus)}
-          value={r.progressPercent}
-          variant={r.progressPercent >= 100 ? "success" : "accent"}
-          hasValueLabel
-        />
+        <VStack gap={1}>
+          <HStack gap={2} hAlign="between">
+            <Text type="supporting">{taskStatusLabel(t, r.workTaskStatus)}</Text>
+            <Text hasTabularNumbers>{r.progressPercent}%</Text>
+          </HStack>
+          <ProgressBar
+            label={taskStatusLabel(t, r.workTaskStatus)}
+            isLabelHidden
+            value={r.progressPercent}
+            variant={r.progressPercent >= 100 ? "success" : "neutral"}
+          />
+        </VStack>
       ),
     },
     {
       key: "status",
+      width: pixel(224),
       header: t("permits.field.status"),
       renderCell: (r) => {
         const next = permitNextStep(r, t, lang);
@@ -431,6 +445,7 @@ const PermitsTable = ({
     },
     {
       key: "dates",
+      width: pixel(160),
       header: t("permits.table.dates"),
       renderCell: (r) => (
         <VStack gap={0.5}>
@@ -445,6 +460,7 @@ const PermitsTable = ({
     },
     {
       key: "actions",
+      width: pixel(96),
       header: t("common.actions"),
       align: "end",
       renderCell: (r) => (
@@ -1107,7 +1123,7 @@ const AdminPermits = () => {
     <AdminLayout>
       <Theme theme={niconAdminTheme} mode="light">
         <VStack gap={4}>
-          <HStack gap={4} hAlign="between" vAlign="start">
+          <HStack gap={4} hAlign="between" vAlign="start" className="flex-wrap">
             <VStack gap={1}>
               <Heading level={1}>{t("permits.title")}</Heading>
               <Text type="supporting">{t("permits.subtitle")}</Text>
@@ -1128,7 +1144,7 @@ const AdminPermits = () => {
 
           {has("permit.templates.view") ? <LegalChecklistTemplates /> : null}
 
-          <HStack gap={2} vAlign="center" isScrollable>
+          <HStack gap={2} vAlign="center" className="flex-wrap">
             {RISK_FILTERS.map(({ flag: riskFlag, labelKey, icon, count }) => (
               <AstryxButton
                 key={riskFlag}
@@ -1149,17 +1165,19 @@ const AdminPermits = () => {
           </HStack>
 
           <VStack gap={3}>
-            <HStack gap={3} vAlign="end" hAlign="between">
-              <TextInput
-                type="search"
-                label={t("permits.filter.searchLabel")}
-                placeholder={t("permits.filter.search")}
-                value={search}
-                onChange={(value) => {
-                  setSearch(value);
-                  setPage(1);
-                }}
-              />
+            <HStack gap={3} vAlign="end" hAlign="between" className="flex-wrap">
+              <VStack width="min(32rem, 100%)">
+                <TextInput
+                  type="search"
+                  label={t("permits.filter.searchLabel")}
+                  placeholder={t("permits.filter.search")}
+                  value={search}
+                  onChange={(value) => {
+                    setSearch(value);
+                    setPage(1);
+                  }}
+                />
+              </VStack>
               <HStack gap={2} vAlign="center">
                 <Text type="supporting">
                   {t("permits.total").replace("{count}", String(total))}
@@ -1179,7 +1197,7 @@ const AdminPermits = () => {
                 />
               </HStack>
             </HStack>
-            <HStack gap={3} vAlign="end" isScrollable>
+            <HStack gap={3} vAlign="end" className="flex-wrap">
               <Selector
                 label={t("permits.field.status")}
                 placeholder={t("permits.filter.allStatuses")}
