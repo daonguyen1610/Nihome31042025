@@ -1,3 +1,18 @@
+import { Theme } from "@astryxdesign/core/theme";
+import { Badge as AstryxBadge, type BadgeProps } from "@astryxdesign/core/Badge";
+import { Button as AstryxButton } from "@astryxdesign/core/Button";
+import { EmptyState } from "@astryxdesign/core/EmptyState";
+import { Heading } from "@astryxdesign/core/Heading";
+import { HStack } from "@astryxdesign/core/HStack";
+import { Icon as AstryxIcon, type IconProps } from "@astryxdesign/core/Icon";
+import { Pagination } from "@astryxdesign/core/Pagination";
+import { ProgressBar } from "@astryxdesign/core/ProgressBar";
+import { Selector } from "@astryxdesign/core/Selector";
+import { Table, type TableColumn } from "@astryxdesign/core/Table";
+import { Text } from "@astryxdesign/core/Text";
+import { TextInput } from "@astryxdesign/core/TextInput";
+import { VStack } from "@astryxdesign/core/VStack";
+import { niconAdminTheme } from "@/lib/astryx/niconTheme";
 import { useUiError } from "@/hooks/useUiError";
 import { getUiError } from "@/lib/apiError";
 import { useRequestGuard } from "@/hooks/useRequestGuard";
@@ -185,20 +200,6 @@ const PermitTypeGlyph = ({ code, className }: { code?: string | null; className?
   );
 };
 
-const PermitStatusBadge = ({ status, className }: { status: PermitStatus; className?: string }) => {
-  const { t } = useI18n();
-  const Icon = PERMIT_STATUS_ICON[status];
-  return (
-    <Badge
-      variant="outline"
-      className={cn("gap-1 whitespace-nowrap", STATUS_BADGE[status], className)}
-    >
-      <Icon className="h-3.5 w-3.5" aria-hidden="true" />
-      {t(`permits.status.${status}`)}
-    </Badge>
-  );
-};
-
 const nextActionIcon = (tone: NextTone): LucideIcon => {
   if (tone === "danger") return AlertTriangle;
   if (tone === "warning") return Clock;
@@ -255,6 +256,230 @@ const permitNextStep = (
   }
   if (row.isOverdue) return { text: t("permits.next.submitOverdue"), tone: "danger" };
   return { text: "", tone: "muted" };
+};
+
+type PermitRow = { [K in keyof PermitChecklistItemResponse]: PermitChecklistItemResponse[K] };
+type Translate = (key: string, params?: Record<string, string | number>) => string;
+
+const STATUS_BADGE_VARIANT: Record<PermitStatus, BadgeProps["variant"]> = {
+  NotStarted: "neutral",
+  Preparing: "info",
+  Submitted: "info",
+  UnderReview: "warning",
+  NeedMoreDocs: "warning",
+  Issued: "success",
+  Rejected: "error",
+  Expired: "error",
+};
+
+const NEXT_ICON_COLOR: Record<NextTone, IconProps["color"]> = {
+  danger: "error",
+  warning: "warning",
+  info: "info",
+  success: "success",
+  muted: "secondary",
+};
+
+const RISK_FILTERS = [
+  {
+    flag: "overdue",
+    labelKey: "permits.risk.overdue",
+    icon: ShieldAlert,
+    count: (risk: PermitChecklistRiskSummary) => risk.overdue,
+  },
+  {
+    flag: "dueSoon",
+    labelKey: "permits.risk.dueSoon",
+    icon: Clock,
+    count: (risk: PermitChecklistRiskSummary) => risk.dueSoon,
+  },
+  {
+    flag: "expiringSoon",
+    labelKey: "permits.risk.expiringSoon",
+    icon: AlertTriangle,
+    count: (risk: PermitChecklistRiskSummary) => risk.expiringSoon,
+  },
+] as const;
+
+const PermitStatusBadge = ({ status }: { status: PermitStatus }) => {
+  const { t } = useI18n();
+  return (
+    <AstryxBadge
+      variant={STATUS_BADGE_VARIANT[status]}
+      label={t(`permits.status.${status}`)}
+      icon={<AstryxIcon icon={PERMIT_STATUS_ICON[status]} />}
+    />
+  );
+};
+
+const RiskPills = ({ row, t }: { row: PermitChecklistItemResponse; t: Translate }) => {
+  if (!row.isOverdue && !row.isDueSoon && !row.isExpiringSoon) return null;
+  return (
+    <HStack gap={1}>
+      {row.isOverdue ? (
+        <AstryxBadge
+          variant="error"
+          label={t("permits.risk.overduePill")}
+          icon={<AstryxIcon icon={AlertTriangle} />}
+        />
+      ) : null}
+      {row.isDueSoon ? (
+        <AstryxBadge
+          variant="warning"
+          label={t("permits.risk.dueSoonPill")}
+          icon={<AstryxIcon icon={Clock} />}
+        />
+      ) : null}
+      {row.isExpiringSoon ? (
+        <AstryxBadge
+          variant="warning"
+          label={t("permits.risk.expiringSoonPill")}
+          icon={<AstryxIcon icon={Clock} />}
+        />
+      ) : null}
+    </HStack>
+  );
+};
+
+const PermitsTable = ({
+  rows,
+  canManage,
+  lang,
+  t,
+  onView,
+  onEdit,
+}: {
+  rows: PermitChecklistItemResponse[];
+  canManage: boolean;
+  lang: string;
+  t: Translate;
+  onView: (row: PermitChecklistItemResponse) => void;
+  onEdit: (row: PermitChecklistItemResponse) => void;
+}) => {
+  const columns: TableColumn<PermitRow>[] = [
+    {
+      key: "project",
+      header: t("permits.field.project"),
+      renderCell: (r) => (
+        <VStack gap={0.5}>
+          <Text type="supporting">{r.operationalProjectCode ?? "—"}</Text>
+          <Text weight="medium" maxLines={2}>
+            {r.operationalProjectName ?? "—"}
+          </Text>
+        </VStack>
+      ),
+    },
+    {
+      key: "permitType",
+      header: t("permits.field.permitType"),
+      renderCell: (r) => (
+        <HStack gap={2} vAlign="start">
+          <AstryxIcon icon={permitTypeIcon(r.permitTypeCode)} color="secondary" />
+          <VStack gap={0.5} hAlign="start">
+            <Text weight="medium">{r.permitTypeLabel ?? r.permitTypeCode}</Text>
+            {r.isRequired ? <AstryxBadge label={t("legalTemplates.required")} /> : null}
+            <Text type="supporting" maxLines={2}>
+              {r.issuingAgency ?? "—"}
+            </Text>
+          </VStack>
+        </HStack>
+      ),
+    },
+    {
+      key: "people",
+      header: t("permits.table.people"),
+      renderCell: (r) => (
+        <VStack gap={0.5}>
+          <Text>{r.ownerName ?? "—"}</Text>
+          <Text type="supporting">{r.approverName ?? "—"}</Text>
+        </VStack>
+      ),
+    },
+    {
+      key: "progress",
+      header: t("permits.field.progress"),
+      renderCell: (r) => (
+        <ProgressBar
+          label={taskStatusLabel(t, r.workTaskStatus)}
+          value={r.progressPercent}
+          variant={r.progressPercent >= 100 ? "success" : "accent"}
+          hasValueLabel
+        />
+      ),
+    },
+    {
+      key: "status",
+      header: t("permits.field.status"),
+      renderCell: (r) => {
+        const next = permitNextStep(r, t, lang);
+        return (
+          <VStack gap={1} hAlign="start">
+            <PermitStatusBadge status={r.status} />
+            <RiskPills row={r} t={t} />
+            {r.returnCount > 0 ? (
+              <Text type="supporting">{t("permits.returnCount", { count: r.returnCount })}</Text>
+            ) : null}
+            {next.text ? (
+              <HStack gap={1} vAlign="start">
+                <AstryxIcon icon={nextActionIcon(next.tone)} color={NEXT_ICON_COLOR[next.tone]} />
+                <Text type="supporting">{next.text}</Text>
+              </HStack>
+            ) : null}
+          </VStack>
+        );
+      },
+    },
+    {
+      key: "dates",
+      header: t("permits.table.dates"),
+      renderCell: (r) => (
+        <VStack gap={0.5}>
+          <Text type="supporting">
+            {t("permits.field.targetDeadlineShort")}: {formatDate(r.targetDeadline, lang)}
+          </Text>
+          <Text type="supporting">
+            {t("permits.field.expiresAtShort")}: {formatDate(r.expiresAt, lang)}
+          </Text>
+        </VStack>
+      ),
+    },
+    {
+      key: "actions",
+      header: t("common.actions"),
+      align: "end",
+      renderCell: (r) => (
+        <HStack gap={1} hAlign="end">
+          <AstryxButton
+            variant="ghost"
+            isIconOnly
+            label={t("common.view")}
+            icon={<AstryxIcon icon={Eye} />}
+            onClick={() => onView(r)}
+          />
+          {canManage ? (
+            <AstryxButton
+              variant="ghost"
+              isIconOnly
+              label={t("common.edit")}
+              icon={<AstryxIcon icon={Pencil} />}
+              onClick={() => onEdit(r)}
+            />
+          ) : null}
+        </HStack>
+      ),
+    },
+  ];
+  return (
+    <HStack isScrollable>
+      <Table
+        data={rows.map((r) => ({ ...r }))}
+        columns={columns}
+        idKey="id"
+        hasHover
+        verticalAlign="top"
+      />
+    </HStack>
+  );
 };
 
 const WORK_TASK_STATUSES = [
@@ -880,533 +1105,193 @@ const AdminPermits = () => {
 
   return (
     <AdminLayout>
-      <div className="space-y-4">
-        <PageHeader
-          title={t("permits.title")}
-          description={t("permits.subtitle")}
-          actions={
-            canManage ? (
-              <div className="flex w-full flex-col items-end gap-1 sm:w-auto">
-                <Button
-                  size="sm"
-                  className="w-full sm:w-auto"
-                  disabled={!projectId}
-                  aria-describedby={!projectId ? "permit-setup-hint" : undefined}
+      <Theme theme={niconAdminTheme} mode="light">
+        <VStack gap={4}>
+          <HStack gap={4} hAlign="between" vAlign="start">
+            <VStack gap={1}>
+              <Heading level={1}>{t("permits.title")}</Heading>
+              <Text type="supporting">{t("permits.subtitle")}</Text>
+            </VStack>
+            {canManage ? (
+              <VStack gap={1} hAlign="end">
+                <AstryxButton
+                  variant="primary"
+                  label={t("permits.setupLegal")}
+                  icon={<AstryxIcon icon={Plus} />}
+                  isDisabled={!projectId}
                   onClick={() => projectId && setSetupProjectId(projectId)}
-                >
-                  <Plus className="mr-1 h-4 w-4" />
-                  {t("permits.setupLegal")}
-                </Button>
-                {!projectId ? (
-                  <p
-                    id="permit-setup-hint"
-                    className="max-w-64 text-right text-xs text-muted-foreground"
-                  >
-                    {t("permits.setupLegalHint")}
-                  </p>
-                ) : null}
-              </div>
-            ) : undefined
-          }
-        />
-
-        {/* Risk register */}
-        {has("permit.templates.view") ? <LegalChecklistTemplates /> : null}
-        <section className="grid grid-cols-2 gap-2 md:grid-cols-4">
-          <RiskCard
-            title={t("permits.risk.overdue")}
-            value={loading ? "—" : risk.overdue}
-            tone="rose"
-            icon={<ShieldAlert className="h-4 w-4" />}
-            onClick={() => {
-              setFlag("overdue");
-              setPage(1);
-            }}
-            active={flag === "overdue"}
-          />
-          <RiskCard
-            title={t("permits.risk.dueSoon")}
-            value={loading ? "—" : risk.dueSoon}
-            tone="amber"
-            icon={<Clock className="h-4 w-4" />}
-            onClick={() => {
-              setFlag("dueSoon");
-              setPage(1);
-            }}
-            active={flag === "dueSoon"}
-          />
-          <RiskCard
-            title={t("permits.risk.expiringSoon")}
-            value={loading ? "—" : risk.expiringSoon}
-            tone="orange"
-            icon={<AlertTriangle className="h-4 w-4" />}
-            onClick={() => {
-              setFlag("expiringSoon");
-              setPage(1);
-            }}
-            active={flag === "expiringSoon"}
-          />
-          <RiskCard
-            title={t("permits.risk.open")}
-            value={loading ? "—" : risk.totalOpen}
-            tone="slate"
-            icon={<FileCheck2 className="h-4 w-4" />}
-          />
-        </section>
-
-        <section className="rounded-lg border border-border bg-card p-3">
-          <div className="grid gap-3 lg:grid-cols-4">
-            <FieldScope className="lg:col-span-2">
-              <Label className="text-xs">{t("permits.filter.searchLabel")}</Label>
-              <div className="relative mt-1">
-                <Search className="pointer-events-none absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-                <Input
-                  className="pl-8"
-                  value={search}
-                  onChange={(e) => {
-                    setSearch(e.target.value);
-                    setPage(1);
-                  }}
-                  placeholder={t("permits.filter.search")}
                 />
-              </div>
-            </FieldScope>
-            <div className="flex flex-wrap items-end gap-2 lg:col-span-2 lg:justify-end">
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => void fetchList()}
-                disabled={loading}
-              >
-                <RefreshCcw className={cn("mr-1 h-4 w-4", loading && "animate-spin")} />
-                {t("common.refresh")}
-              </Button>
-              <Button variant="ghost" size="sm" onClick={resetFilters} disabled={loading}>
-                <Filter className="mr-1 h-4 w-4" />
-                {t("common.reset")}
-              </Button>
-              <span className="text-xs text-muted-foreground">
-                {t("permits.total").replace("{count}", String(total))}
-              </span>
-            </div>
-          </div>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            className="mt-3 w-full xl:hidden"
-            aria-expanded={filtersOpen}
-            aria-controls="permit-filters-more"
-            onClick={() => setFiltersOpen((open) => !open)}
-          >
-            <Filter className="mr-1 h-4 w-4" />
-            {t("permits.filter.toggle")}
-            {advancedFilterCount > 0 ? ` (${advancedFilterCount})` : ""}
-          </Button>
-          <div
-            id="permit-filters-more"
-            className={cn(
-              "mt-3 grid gap-3 md:grid-cols-2 xl:grid-cols-5",
-              !filtersOpen && "hidden xl:grid",
-            )}
-          >
-            <FieldScope>
-              <Label className="text-xs">{t("permits.field.status")}</Label>
-              <Select
-                value={status}
-                onValueChange={(v) => {
-                  setStatus(v === "__all__" ? "" : (v as PermitStatus));
+                {!projectId ? <Text type="supporting">{t("permits.setupLegalHint")}</Text> : null}
+              </VStack>
+            ) : null}
+          </HStack>
+
+          {has("permit.templates.view") ? <LegalChecklistTemplates /> : null}
+
+          <HStack gap={2} vAlign="center" isScrollable>
+            {RISK_FILTERS.map(({ flag: riskFlag, labelKey, icon, count }) => (
+              <AstryxButton
+                key={riskFlag}
+                variant={flag === riskFlag ? "primary" : "secondary"}
+                label={t(labelKey)}
+                icon={<AstryxIcon icon={icon} />}
+                endContent={<AstryxBadge label={loading ? "—" : count(risk)} />}
+                aria-pressed={flag === riskFlag}
+                onClick={() => {
+                  setFlag(riskFlag);
                   setPage(1);
                 }}
-              >
-                <SelectTrigger className="mt-1 h-9">
-                  <SelectValue placeholder={t("permits.filter.allStatuses")} />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="__all__">{t("permits.filter.allStatuses")}</SelectItem>
-                  {PERMIT_STATUSES.map((s) => (
-                    <SelectItem key={s} value={s}>
-                      {t(`permits.status.${s}`)}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </FieldScope>
-            <FieldScope>
-              <Label className="text-xs">{t("permits.field.permitType")}</Label>
-              <Select
-                value={permitTypeCode}
-                onValueChange={(v) => {
-                  setPermitTypeCode(v === "__all__" ? "" : v);
+              />
+            ))}
+            <Text type="supporting">
+              {t("permits.risk.open")}: {loading ? "—" : risk.totalOpen}
+            </Text>
+          </HStack>
+
+          <VStack gap={3}>
+            <HStack gap={3} vAlign="end" hAlign="between">
+              <TextInput
+                type="search"
+                label={t("permits.filter.searchLabel")}
+                placeholder={t("permits.filter.search")}
+                value={search}
+                onChange={(value) => {
+                  setSearch(value);
                   setPage(1);
                 }}
-              >
-                <SelectTrigger className="mt-1 h-9">
-                  <SelectValue placeholder={t("permits.filter.allTypes")} />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="__all__">{t("permits.filter.allTypes")}</SelectItem>
-                  {permitTypes.map((c) => (
-                    <SelectItem key={c.code} value={c.code}>
-                      {c.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </FieldScope>
-            {projectOptions.length > 0 ? (
-              <FieldScope>
-                <Label className="text-xs">{t("permits.field.project")}</Label>
-                <SearchableSelect
-                  className="mt-1"
-                  value={projectId != null ? String(projectId) : ""}
-                  onChange={(v) => {
-                    setProjectId(v ? Number(v) : null);
-                    setPage(1);
-                  }}
-                  options={[
-                    { value: "", label: t("permits.filter.allProjects") },
-                    ...projectOptions,
-                  ]}
+              />
+              <HStack gap={2} vAlign="center">
+                <Text type="supporting">
+                  {t("permits.total").replace("{count}", String(total))}
+                </Text>
+                <AstryxButton
+                  label={t("common.refresh")}
+                  icon={<AstryxIcon icon={RefreshCcw} />}
+                  isLoading={loading}
+                  onClick={() => void fetchList()}
+                />
+                <AstryxButton
+                  variant="ghost"
+                  label={t("common.reset")}
+                  icon={<AstryxIcon icon={Filter} />}
+                  isDisabled={loading}
+                  onClick={resetFilters}
+                />
+              </HStack>
+            </HStack>
+            <HStack gap={3} vAlign="end" isScrollable>
+              <Selector
+                label={t("permits.field.status")}
+                placeholder={t("permits.filter.allStatuses")}
+                hasClear
+                value={status || null}
+                options={PERMIT_STATUSES.map((s) => ({
+                  value: s,
+                  label: t(`permits.status.${s}`),
+                }))}
+                onChange={(value) => {
+                  setStatus((value ?? "") as PermitStatus | "");
+                  setPage(1);
+                }}
+              />
+              <Selector
+                label={t("permits.field.permitType")}
+                placeholder={t("permits.filter.allTypes")}
+                hasClear
+                value={permitTypeCode || null}
+                options={permitTypes.map((c) => ({ value: c.code, label: c.name }))}
+                onChange={(value) => {
+                  setPermitTypeCode(value ?? "");
+                  setPage(1);
+                }}
+              />
+              {projectOptions.length > 0 ? (
+                <Selector
+                  label={t("permits.field.project")}
                   placeholder={t("permits.filter.allProjects")}
-                />
-              </FieldScope>
-            ) : null}
-            {canPickUser && userOptions.length > 0 ? (
-              <FieldScope>
-                <Label className="text-xs">{t("permits.field.owner")}</Label>
-                <SearchableSelect
-                  ariaLabel={t("permits.field.owner")}
-                  className="mt-1"
-                  value={ownerUserId != null ? String(ownerUserId) : ""}
-                  onChange={(v) => {
-                    setOwnerUserId(v ? Number(v) : null);
-                    setPage(1);
-                  }}
-                  options={[{ value: "", label: t("permits.filter.allOwners") }, ...userOptions]}
-                  placeholder={t("permits.filter.allOwners")}
-                />
-              </FieldScope>
-            ) : null}
-            {canPickUser && userOptions.length > 0 ? (
-              <FieldScope>
-                <Label className="text-xs">{t("permits.field.approver")}</Label>
-                <SearchableSelect
-                  ariaLabel={t("permits.field.approver")}
-                  className="mt-1"
-                  value={approverUserId != null ? String(approverUserId) : ""}
+                  hasClear
+                  hasSearch
+                  value={projectId != null ? String(projectId) : null}
+                  options={projectOptions}
                   onChange={(value) => {
-                    setApproverUserId(value ? Number(value) : null);
+                    setProjectId(value ? Number(value) : null);
                     setPage(1);
                   }}
-                  options={[{ value: "", label: t("permits.filter.allApprovers") }, ...userOptions]}
-                  placeholder={t("permits.filter.allApprovers")}
                 />
-              </FieldScope>
-            ) : null}
-          </div>
-        </section>
+              ) : null}
+              {canPickUser && userOptions.length > 0 ? (
+                <>
+                  <Selector
+                    label={t("permits.field.owner")}
+                    placeholder={t("permits.filter.allOwners")}
+                    hasClear
+                    hasSearch
+                    value={ownerUserId != null ? String(ownerUserId) : null}
+                    options={userOptions}
+                    onChange={(value) => {
+                      setOwnerUserId(value ? Number(value) : null);
+                      setPage(1);
+                    }}
+                  />
+                  <Selector
+                    label={t("permits.field.approver")}
+                    placeholder={t("permits.filter.allApprovers")}
+                    hasClear
+                    hasSearch
+                    value={approverUserId != null ? String(approverUserId) : null}
+                    options={userOptions}
+                    onChange={(value) => {
+                      setApproverUserId(value ? Number(value) : null);
+                      setPage(1);
+                    }}
+                  />
+                </>
+              ) : null}
+            </HStack>
+          </VStack>
 
-        {loading ? (
-          <PageLoading />
-        ) : error ? (
-          <PageError message={error} onRetry={() => void fetchList()} />
-        ) : rows.length === 0 ? (
-          <div className="rounded-md border border-dashed p-10 text-center text-sm text-muted-foreground">
-            <p>{hasActiveFilter ? t("permits.emptyFiltered") : t("permits.empty")}</p>
-            {hasActiveFilter ? (
-              <Button variant="outline" size="sm" className="mt-3" onClick={resetFilters}>
-                {t("common.reset")}
-              </Button>
-            ) : null}
-          </div>
-        ) : (
-          <>
-            {/* Mobile / tablet card view */}
-            <div className="grid gap-3 xl:hidden">
-              {rows.map((r) => {
-                const next = permitNextStep(r, t, lang);
-                const NextIcon = nextActionIcon(next.tone);
-                const risky = r.status === "Expired" || r.status === "Rejected" || r.isOverdue;
-                return (
-                  <article
-                    key={r.id}
-                    className={cn(
-                      "rounded-lg border bg-card p-3 ",
-                      risky && "border-destructive/20 bg-danger-soft/30",
-                    )}
-                  >
-                    <header className="flex items-start justify-between gap-2">
-                      <div className="flex min-w-0 items-start gap-2">
-                        <PermitTypeGlyph code={r.permitTypeCode} />
-                        <div className="min-w-0">
-                          <h3 className="break-words text-sm font-semibold leading-tight">
-                            {r.permitTypeLabel ?? r.permitTypeCode}
-                            {r.isRequired ? (
-                              <Badge variant="outline" className="ml-2">
-                                {t("legalTemplates.required")}
-                              </Badge>
-                            ) : null}
-                          </h3>
-                          <p className="mt-0.5 break-words text-xs text-muted-foreground">
-                            {r.operationalProjectCode ? `${r.operationalProjectCode} — ` : ""}
-                            {r.operationalProjectName ?? "—"}
-                          </p>
-                        </div>
-                      </div>
-                      <div className="flex flex-col items-end gap-1">
-                        <PermitStatusBadge status={r.status} />
-                        <RiskPills row={r} t={t} />
-                        {r.returnCount > 0 ? (
-                          <p className="text-xs text-muted-foreground">
-                            {t("permits.returnCount", { count: r.returnCount })}
-                          </p>
-                        ) : null}
-                      </div>
-                    </header>
-                    {next.text ? (
-                      <p
-                        className={cn(
-                          "mt-2 flex items-start gap-1 text-xs font-medium",
-                          NEXT_TONE[next.tone],
-                        )}
-                      >
-                        <NextIcon className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                        <span>{next.text}</span>
-                      </p>
-                    ) : null}
-                    <dl className="mt-2 grid grid-cols-2 gap-2 text-xs">
-                      <div>
-                        <dt className="text-muted-foreground">{t("permits.field.owner")}</dt>
-                        <dd className="font-medium">{r.ownerName ?? "—"}</dd>
-                      </div>
-                      <div>
-                        <dt className="text-muted-foreground">{t("permits.field.agency")}</dt>
-                        <dd className="font-medium">{r.issuingAgency ?? "—"}</dd>
-                      </div>
-                      <div>
-                        <dt className="text-muted-foreground">{t("permits.field.approver")}</dt>
-                        <dd className="font-medium">{r.approverName ?? "—"}</dd>
-                      </div>
-                      <div>
-                        <dt className="text-muted-foreground">{t("permits.field.progress")}</dt>
-                        <dd className="font-medium">
-                          {r.progressPercent}% · {taskStatusLabel(t, r.workTaskStatus)}
-                        </dd>
-                      </div>
-                      <div>
-                        <dt className="text-muted-foreground">
-                          {t("permits.field.targetDeadline")}
-                        </dt>
-                        <dd className="font-medium">{formatDate(r.targetDeadline, lang)}</dd>
-                      </div>
-                      <div>
-                        <dt className="text-muted-foreground">{t("permits.field.expiresAt")}</dt>
-                        <dd className="font-medium">{formatDate(r.expiresAt, lang)}</dd>
-                      </div>
-                    </dl>
-                    <div className="mt-3 flex flex-wrap justify-end gap-1 border-t pt-2">
-                      <Button variant="ghost" size="sm" onClick={() => setViewing(r)}>
-                        <Eye className="mr-1 h-4 w-4" />
-                        {t("common.view")}
-                      </Button>
-                      {canManage ? (
-                        <Button variant="ghost" size="sm" onClick={() => openEdit(r)}>
-                          <Pencil className="mr-1 h-4 w-4" />
-                          {t("common.edit")}
-                        </Button>
-                      ) : null}
-                    </div>
-                  </article>
-                );
-              })}
-            </div>
-
-            {/* Desktop table */}
-            <div className="hidden overflow-x-auto rounded-lg border border-border bg-card xl:block">
-              <table className="min-w-[900px] text-sm">
-                <thead className="bg-muted/30 text-left text-xs font-medium text-muted-foreground">
-                  <tr>
-                    <th className="px-3 py-2">{t("permits.field.project")}</th>
-                    <th className="px-3 py-2">{t("permits.field.permitType")}</th>
-                    <th className="px-3 py-2">{t("permits.table.people")}</th>
-                    <th className="px-3 py-2">{t("permits.field.progress")}</th>
-                    <th className="px-3 py-2">{t("permits.field.status")}</th>
-                    <th className="px-3 py-2">{t("permits.table.dates")}</th>
-                    <th className="px-3 py-2 text-right">{t("common.actions")}</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border">
-                  {rows.map((r) => {
-                    const next = permitNextStep(r, t, lang);
-                    const NextIcon = nextActionIcon(next.tone);
-                    const risky = r.status === "Expired" || r.status === "Rejected" || r.isOverdue;
-                    return (
-                      <tr
-                        key={r.id}
-                        className={cn(
-                          "transition-colors",
-                          risky ? "bg-danger-soft/30 hover:bg-danger-soft/50" : "hover:bg-muted/70",
-                        )}
-                      >
-                        <td className="px-3 py-3 align-top">
-                          <div className="max-w-44">
-                            <div className="font-mono text-xs text-muted-foreground">
-                              {r.operationalProjectCode ?? "—"}
-                            </div>
-                            <div
-                              className="mt-0.5 line-clamp-2 break-words text-sm font-medium text-foreground"
-                              title={r.operationalProjectName ?? undefined}
-                            >
-                              {r.operationalProjectName ?? "—"}
-                            </div>
-                          </div>
-                        </td>
-                        <td className="px-3 py-3 align-top">
-                          <div className="flex items-start gap-2">
-                            <PermitTypeGlyph code={r.permitTypeCode} />
-                            <div className="max-w-44">
-                              <div className="font-medium text-foreground">
-                                {r.permitTypeLabel ?? r.permitTypeCode}
-                              </div>
-                              {r.isRequired ? (
-                                <Badge variant="outline" className="mt-1">
-                                  {t("legalTemplates.required")}
-                                </Badge>
-                              ) : null}
-                              <div className="mt-0.5 line-clamp-2 text-xs text-muted-foreground">
-                                {r.issuingAgency ?? "—"}
-                              </div>
-                            </div>
-                          </div>
-                        </td>
-                        <td className="px-3 py-3 align-top">
-                          <div className="text-sm text-foreground">{r.ownerName ?? "—"}</div>
-                          <div className="mt-0.5 text-xs text-muted-foreground">
-                            {r.approverName ?? "—"}
-                          </div>
-                        </td>
-                        <td className="px-3 py-3 align-top">
-                          <div className="min-w-32">
-                            <div className="mb-1 flex justify-between gap-2 text-xs">
-                              <span className="whitespace-nowrap">
-                                {taskStatusLabel(t, r.workTaskStatus)}
-                              </span>
-                              <span className="whitespace-nowrap tabular-nums">
-                                {r.progressPercent}%
-                              </span>
-                            </div>
-                            <div className="h-1.5 overflow-hidden rounded bg-muted">
-                              <div
-                                className={cn(
-                                  "h-full",
-                                  r.progressPercent >= 100 ? "bg-success" : "bg-info",
-                                )}
-                                style={{ width: `${r.progressPercent}%` }}
-                              />
-                            </div>
-                          </div>
-                        </td>
-                        <td className="px-3 py-3 align-top">
-                          <div className="flex max-w-52 flex-col items-start gap-1">
-                            <PermitStatusBadge status={r.status} />
-                            <RiskPills row={r} t={t} />
-                            {r.returnCount > 0 ? (
-                              <p className="text-xs text-muted-foreground">
-                                {t("permits.returnCount", { count: r.returnCount })}
-                              </p>
-                            ) : null}
-                            {next.text ? (
-                              <p
-                                className={cn(
-                                  "flex items-start gap-1 text-xs",
-                                  NEXT_TONE[next.tone],
-                                )}
-                              >
-                                <NextIcon
-                                  className="mt-0.5 h-3.5 w-3.5 shrink-0"
-                                  aria-hidden="true"
-                                />
-                                <span>{next.text}</span>
-                              </p>
-                            ) : null}
-                          </div>
-                        </td>
-                        <td className="px-3 py-3 align-top text-xs text-foreground">
-                          <div className="whitespace-nowrap">
-                            <span className="text-muted-foreground">
-                              {t("permits.field.targetDeadlineShort")}:{" "}
-                            </span>
-                            {formatDate(r.targetDeadline, lang)}
-                          </div>
-                          <div className="mt-0.5 whitespace-nowrap">
-                            <span className="text-muted-foreground">
-                              {t("permits.field.expiresAtShort")}:{" "}
-                            </span>
-                            {formatDate(r.expiresAt, lang)}
-                          </div>
-                        </td>
-                        <td className="px-3 py-3 align-top">
-                          <div className="flex justify-end gap-1">
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              title={t("common.view")}
-                              aria-label={t("common.view")}
-                              onClick={() => setViewing(r)}
-                            >
-                              <Eye className="h-4 w-4" />
-                            </Button>
-                            {canManage ? (
-                              <Button
-                                variant="ghost"
-                                size="icon"
-                                title={t("common.edit")}
-                                aria-label={t("common.edit")}
-                                onClick={() => openEdit(r)}
-                              >
-                                <Pencil className="h-4 w-4" />
-                              </Button>
-                            ) : null}
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-
-            {totalPages > 1 ? (
-              <div className="flex items-center justify-between text-sm text-muted-foreground">
-                <span>
-                  {t("designProjects.paginationLabel")
-                    .replace("{page}", String(page))
-                    .replace("{totalPages}", String(totalPages))}
-                </span>
-                <div className="flex gap-1">
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => setPage((p) => Math.max(1, p - 1))}
-                    disabled={page <= 1}
-                  >
-                    {t("common.prev")}
-                  </Button>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                    disabled={page >= totalPages}
-                  >
-                    {t("common.next")}
-                  </Button>
-                </div>
-              </div>
-            ) : null}
-          </>
-        )}
-      </div>
+          {loading ? (
+            <PageLoading />
+          ) : error ? (
+            <PageError message={error} onRetry={() => void fetchList()} />
+          ) : rows.length === 0 ? (
+            <EmptyState
+              title={hasActiveFilter ? t("permits.emptyFiltered") : t("permits.empty")}
+              actions={
+                hasActiveFilter ? (
+                  <AstryxButton label={t("common.reset")} onClick={resetFilters} />
+                ) : undefined
+              }
+            />
+          ) : (
+            <>
+              <PermitsTable
+                rows={rows}
+                canManage={canManage}
+                lang={lang}
+                t={t}
+                onView={setViewing}
+                onEdit={openEdit}
+              />
+              {totalPages > 1 ? (
+                <HStack hAlign="between" vAlign="center">
+                  <Text type="supporting">
+                    {t("designProjects.paginationLabel")
+                      .replace("{page}", String(page))
+                      .replace("{totalPages}", String(totalPages))}
+                  </Text>
+                  <Pagination
+                    variant="compact"
+                    page={page}
+                    totalPages={totalPages}
+                    onChange={setPage}
+                  />
+                </HStack>
+              ) : null}
+            </>
+          )}
+        </VStack>
+      </Theme>
 
       {/* Create / edit dialog */}
       <Dialog open={dialogMode !== null} onOpenChange={(open) => (!open ? closeForm() : undefined)}>
@@ -2054,94 +1939,6 @@ const PermitDocumentField = ({
           disabled={disabled}
           testId={testId}
         />
-      ) : null}
-    </div>
-  );
-};
-
-const RiskCard = ({
-  title,
-  value,
-  tone,
-  icon,
-  onClick,
-  active,
-}: {
-  title: string;
-  value: number | string;
-  tone: "rose" | "amber" | "orange" | "slate";
-  icon: React.ReactNode;
-  onClick?: () => void;
-  active?: boolean;
-}) => {
-  const tones: Record<typeof tone, string> = {
-    rose: "border-destructive/20 bg-danger-soft/60 text-danger-strong",
-    amber: "border-warning/40 bg-warning-soft/60 text-warning-strong",
-    orange: "border-warning/40 bg-warning-soft/60 text-warning-strong",
-    slate: "border-border bg-muted/30 text-foreground",
-  };
-  const className = cn(
-    "flex items-center justify-between rounded-lg border px-3 py-2.5 text-left transition-colors",
-    tones[tone],
-    onClick ? "cursor-pointer hover:brightness-95" : "cursor-default",
-    active && "ring-2 ring-offset-1 ring-foreground/40",
-  );
-  const content = (
-    <>
-      <div className="flex items-center gap-2">
-        <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-card/80">
-          {icon}
-        </span>
-        <span className="text-xs font-medium">{title}</span>
-      </div>
-      <span className="text-xl font-bold tabular-nums">{value}</span>
-    </>
-  );
-  return onClick ? (
-    <button type="button" aria-pressed={active} onClick={onClick} className={className}>
-      {content}
-    </button>
-  ) : (
-    <div className={className}>{content}</div>
-  );
-};
-
-const RiskPills = ({
-  row,
-  t,
-}: {
-  row: PermitChecklistItemResponse;
-  t: (key: string) => string;
-}) => {
-  if (!row.isOverdue && !row.isDueSoon && !row.isExpiringSoon) return null;
-  return (
-    <div className="flex flex-wrap items-center gap-1">
-      {row.isOverdue ? (
-        <Badge
-          variant="outline"
-          className="gap-1 border-destructive/20 bg-destructive/10 text-destructive whitespace-nowrap"
-        >
-          <AlertTriangle className="h-3 w-3" aria-hidden="true" />
-          {t("permits.risk.overduePill")}
-        </Badge>
-      ) : null}
-      {row.isDueSoon ? (
-        <Badge
-          variant="outline"
-          className="gap-1 border-warning/40 bg-warning-soft text-warning-strong whitespace-nowrap"
-        >
-          <Clock className="h-3 w-3" aria-hidden="true" />
-          {t("permits.risk.dueSoonPill")}
-        </Badge>
-      ) : null}
-      {row.isExpiringSoon ? (
-        <Badge
-          variant="outline"
-          className="gap-1 border-warning/40 bg-warning-soft text-warning-strong whitespace-nowrap"
-        >
-          <Clock className="h-3 w-3" aria-hidden="true" />
-          {t("permits.risk.expiringSoonPill")}
-        </Badge>
       ) : null}
     </div>
   );
