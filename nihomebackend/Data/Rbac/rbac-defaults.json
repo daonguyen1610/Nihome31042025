@@ -230,6 +230,8 @@
     { "module": "construction.shop-drawings", "action": "manage" },
     { "module": "construction.material-samples", "action": "view" },
     { "module": "construction.material-samples", "action": "manage" },
+    { "module": "construction.rolling-plans", "action": "view" },
+    { "module": "construction.rolling-plans", "action": "manage" },
 
     { "module": "construction.acceptance", "action": "view" },
     { "module": "construction.acceptance", "action": "view.all" },
@@ -498,7 +500,7 @@
         "analytics.kpi.exclusions.approve",
         "design.reviews.receive",
         "permit.templates.view", "permit.templates.publish",
-        "dashboard.view", "construction.rfis.view", "construction.shop-drawings.view", "construction.material-samples.view", "construction.rfis.create", "construction.shop-drawings.manage",
+        "dashboard.view", "construction.rfis.view", "construction.shop-drawings.view", "construction.material-samples.view", "construction.rolling-plans.view", "construction.rfis.create", "construction.shop-drawings.manage",
         "content.projects.*",
         "processes.*",
         "recruitment.applications.view",
@@ -543,7 +545,7 @@
     },
     "SITE_COMMANDER": {
       "patterns": [
-        "dashboard.view", "construction.rfis.view", "construction.shop-drawings.view", "construction.material-samples.view", "construction.material-samples.manage", "construction.rfis.create", "construction.shop-drawings.manage", "operations.projects.view", "reports.projects.view", "analytics.kpi.view",
+        "dashboard.view", "construction.rfis.view", "construction.shop-drawings.view", "construction.material-samples.view", "construction.material-samples.manage", "construction.rolling-plans.view", "construction.rolling-plans.manage", "construction.rfis.create", "construction.shop-drawings.manage", "operations.projects.view", "reports.projects.view", "analytics.kpi.view",
         "construction.tasks.view",
         "construction.diary.view", "construction.diary.manage",
         "construction.punch.view", "construction.punch.manage",
@@ -557,7 +559,7 @@
     },
     "SITE_QAQC": {
       "patterns": [
-        "dashboard.view", "construction.rfis.view", "construction.shop-drawings.view", "construction.material-samples.view", "construction.material-samples.manage", "construction.rfis.create", "construction.shop-drawings.manage", "operations.projects.view", "analytics.kpi.view",
+        "dashboard.view", "construction.rfis.view", "construction.shop-drawings.view", "construction.material-samples.view", "construction.material-samples.manage", "construction.rolling-plans.view", "construction.rolling-plans.manage", "construction.rfis.create", "construction.shop-drawings.manage", "operations.projects.view", "analytics.kpi.view",
         "design.ifc.view", "construction.tasks.view", "construction.diary.view", "construction.diary.manage",
         "construction.punch.view", "construction.punch.manage",
         "construction.hse.view", "construction.acceptance.view", "construction.acceptance.manage",

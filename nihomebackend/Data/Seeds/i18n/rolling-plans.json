@@ -1,0 +1,354 @@
+[
+  {
+    "key": "nav.rollingPlans",
+    "category": "nav",
+    "vi": "Kế hoạch 2 tuần",
+    "en": "Two-week plan",
+    "zh": "两周滚动计划",
+    "ja": "2週間ローリング計画"
+  },
+  {
+    "key": "rbac.perm.construction.rolling-plans.view.label",
+    "category": "rbac",
+    "vi": "Xem kế hoạch cuốn chiếu 2 tuần",
+    "en": "View two-week look-ahead plans",
+    "zh": "查看两周滚动计划",
+    "ja": "2週間ローリング計画の閲覧"
+  },
+  {
+    "key": "rbac.perm.construction.rolling-plans.view.description",
+    "category": "rbac",
+    "vi": "Xem kế hoạch cuốn chiếu 2 tuần của dự án được phân công, độ lệch so với thực tế và nguyên nhân chậm.",
+    "en": "View the two-week look-ahead plans of the assigned projects, the deviation from actual progress and the late causes.",
+    "zh": "查看所分配项目的两周滚动计划、与实际进度的偏差及延误原因。",
+    "ja": "担当プロジェクトの2週間ローリング計画、実績との差異、遅延原因を閲覧します。"
+  },
+  {
+    "key": "rbac.perm.construction.rolling-plans.manage.label",
+    "category": "rbac",
+    "vi": "Lập kế hoạch cuốn chiếu 2 tuần",
+    "en": "Prepare two-week look-ahead plans",
+    "zh": "编制两周滚动计划",
+    "ja": "2週間ローリング計画の作成"
+  },
+  {
+    "key": "rbac.perm.construction.rolling-plans.manage.description",
+    "category": "rbac",
+    "vi": "Lập kế hoạch tuần của dự án, sửa khi tuần còn mở và ghi nguyên nhân chậm.",
+    "en": "Prepare the weekly plan of a project, edit it while the week is open and record late causes.",
+    "zh": "编制项目周计划，在本周未结束前修改，并记录延误原因。",
+    "ja": "プロジェクトの週計画を作成し、週が終わるまで編集し、遅延原因を記録します。"
+  },
+  {
+    "key": "deletionImpact.item.operations.rollingPlans",
+    "category": "deletionImpact",
+    "vi": "Kế hoạch cuốn chiếu 2 tuần",
+    "en": "Two-week look-ahead plans",
+    "zh": "两周滚动计划",
+    "ja": "2週間ローリング計画"
+  },
+  {
+    "key": "rollingPlans.title",
+    "category": "rollingPlans",
+    "vi": "Kế hoạch cuốn chiếu 2 tuần",
+    "en": "Two-week look-ahead plan",
+    "zh": "两周滚动计划",
+    "ja": "2週間ローリング計画"
+  },
+  {
+    "key": "rollingPlans.description",
+    "category": "rollingPlans",
+    "vi": "Mỗi tuần lập kế hoạch 14 ngày tới từ tiến độ CM đã công bố: người phụ trách, % dự kiến và vướng mắc.",
+    "en": "Each week, plan the next 14 days from the published CM schedule: who is in charge, the expected % and the obstacles.",
+    "zh": "每周依据已发布的 CM 进度编制未来 14 天计划：负责人、预计百分比和障碍。",
+    "ja": "毎週、公開済みの CM 工程から今後14日間の計画を作成します。担当者、予定％、障害を記入します。"
+  },
+  {
+    "key": "rollingPlans.create",
+    "category": "rollingPlans",
+    "vi": "Lập kế hoạch tuần này",
+    "en": "Plan this week",
+    "zh": "编制本周计划",
+    "ja": "今週の計画を作成"
+  },
+  {
+    "key": "rollingPlans.save",
+    "category": "rollingPlans",
+    "vi": "Lưu kế hoạch",
+    "en": "Save plan",
+    "zh": "保存计划",
+    "ja": "計画を保存"
+  },
+  {
+    "key": "rollingPlans.saved",
+    "category": "rollingPlans",
+    "vi": "Đã lưu kế hoạch tuần.",
+    "en": "The weekly plan was saved.",
+    "zh": "周计划已保存。",
+    "ja": "週計画を保存しました。"
+  },
+  {
+    "key": "rollingPlans.weeks",
+    "category": "rollingPlans",
+    "vi": "Các tuần đã lập",
+    "en": "Planned weeks",
+    "zh": "已编制的周",
+    "ja": "作成済みの週"
+  },
+  {
+    "key": "rollingPlans.week",
+    "category": "rollingPlans",
+    "vi": "Tuần từ {{start}} đến {{end}}",
+    "en": "Week {{start}} to {{end}}",
+    "zh": "{{start}} 至 {{end}} 这一周",
+    "ja": "{{start}} から {{end}} の週"
+  },
+  {
+    "key": "rollingPlans.windowEnd",
+    "category": "rollingPlans",
+    "vi": "Nhìn trước đến {{end}}",
+    "en": "Looking ahead to {{end}}",
+    "zh": "前瞻至 {{end}}",
+    "ja": "{{end}} まで先読み"
+  },
+  {
+    "key": "rollingPlans.status.open",
+    "category": "rollingPlans",
+    "vi": "Đang mở",
+    "en": "Open",
+    "zh": "进行中",
+    "ja": "進行中"
+  },
+  {
+    "key": "rollingPlans.status.closed",
+    "category": "rollingPlans",
+    "vi": "Đã đóng, chỉ xem",
+    "en": "Closed, view only",
+    "zh": "已关闭，仅可查看",
+    "ja": "終了済み（閲覧のみ）"
+  },
+  {
+    "key": "rollingPlans.empty",
+    "category": "rollingPlans",
+    "vi": "Dự án chưa có kế hoạch tuần nào. Bấm \"Lập kế hoạch tuần này\" để bắt đầu.",
+    "en": "This project has no weekly plan yet. Select \"Plan this week\" to start.",
+    "zh": "该项目尚无周计划。点击“编制本周计划”开始。",
+    "ja": "このプロジェクトにはまだ週計画がありません。「今週の計画を作成」を選んで開始します。"
+  },
+  {
+    "key": "rollingPlans.noBaseline",
+    "category": "rollingPlans",
+    "vi": "Dự án chưa có tiến độ CM đã công bố, nên chưa lập được kế hoạch. Phòng CM công bố tiến độ trước.",
+    "en": "This project has no published CM schedule yet, so a plan cannot be made. The CM department publishes the schedule first.",
+    "zh": "该项目尚无已发布的 CM 进度，无法编制计划。请先由 CM 部门发布进度。",
+    "ja": "このプロジェクトには公開済みの CM 工程がないため、計画を作成できません。先に CM 部門が工程を公開します。"
+  },
+  {
+    "key": "rollingPlans.noPermission",
+    "category": "rollingPlans",
+    "vi": "Bạn chỉ xem được kế hoạch. Chỉ Chỉ huy trưởng và KS hiện trường lập hoặc sửa kế hoạch.",
+    "en": "You can only view plans. Only the site commander and site engineer prepare or edit plans.",
+    "zh": "您只能查看计划。只有现场指挥和现场工程师可以编制或修改计划。",
+    "ja": "計画は閲覧のみ可能です。計画の作成・編集は現場所長と現場技師だけが行います。"
+  },
+  {
+    "key": "rollingPlans.noLines",
+    "category": "rollingPlans",
+    "vi": "Không có công việc nào trong 14 ngày tới hay còn dở từ tuần trước.",
+    "en": "No task falls in the next 14 days or is left over from last week.",
+    "zh": "未来 14 天内没有任务，上周也没有遗留任务。",
+    "ja": "今後14日間の作業も前週の未完了作業もありません。"
+  },
+  {
+    "key": "rollingPlans.col.task",
+    "category": "rollingPlans",
+    "vi": "Công việc",
+    "en": "Task",
+    "zh": "任务",
+    "ja": "作業"
+  },
+  {
+    "key": "rollingPlans.col.responsible",
+    "category": "rollingPlans",
+    "vi": "Người phụ trách",
+    "en": "Person in charge",
+    "zh": "负责人",
+    "ja": "担当者"
+  },
+  {
+    "key": "rollingPlans.col.week1",
+    "category": "rollingPlans",
+    "vi": "% dự kiến cuối tuần 1",
+    "en": "Expected % end of week 1",
+    "zh": "第 1 周末预计 %",
+    "ja": "第1週末の予定％"
+  },
+  {
+    "key": "rollingPlans.col.week2",
+    "category": "rollingPlans",
+    "vi": "% dự kiến cuối tuần 2",
+    "en": "Expected % end of week 2",
+    "zh": "第 2 周末预计 %",
+    "ja": "第2週末の予定％"
+  },
+  {
+    "key": "rollingPlans.col.obstacle",
+    "category": "rollingPlans",
+    "vi": "Vướng mắc",
+    "en": "Obstacle",
+    "zh": "障碍",
+    "ja": "障害"
+  },
+  {
+    "key": "rollingPlans.col.actual",
+    "category": "rollingPlans",
+    "vi": "% thực tế",
+    "en": "Actual %",
+    "zh": "实际 %",
+    "ja": "実績％"
+  },
+  {
+    "key": "rollingPlans.col.deviation",
+    "category": "rollingPlans",
+    "vi": "Độ lệch",
+    "en": "Deviation",
+    "zh": "偏差",
+    "ja": "差異"
+  },
+  {
+    "key": "rollingPlans.col.lateCause",
+    "category": "rollingPlans",
+    "vi": "Nguyên nhân chậm",
+    "en": "Cause of delay",
+    "zh": "延误原因",
+    "ja": "遅延原因"
+  },
+  {
+    "key": "rollingPlans.noActual",
+    "category": "rollingPlans",
+    "vi": "Chưa có số liệu",
+    "en": "No data yet",
+    "zh": "暂无数据",
+    "ja": "データなし"
+  },
+  {
+    "key": "rollingPlans.late",
+    "category": "rollingPlans",
+    "vi": "Chậm",
+    "en": "Late",
+    "zh": "延误",
+    "ja": "遅延"
+  },
+  {
+    "key": "rollingPlans.onTrack",
+    "category": "rollingPlans",
+    "vi": "Đúng hạn",
+    "en": "On track",
+    "zh": "正常",
+    "ja": "順調"
+  },
+  {
+    "key": "rollingPlans.cancelledTask",
+    "category": "rollingPlans",
+    "vi": "Công việc đã hủy",
+    "en": "Task cancelled",
+    "zh": "任务已取消",
+    "ja": "作業は取消済み"
+  },
+  {
+    "key": "rollingPlans.causeRequired",
+    "category": "rollingPlans",
+    "vi": "Ghi nguyên nhân cho dòng chậm trước khi lập kế hoạch tuần mới.",
+    "en": "Record a cause for each late line before planning the new week.",
+    "zh": "编制新周计划前，请为每条延误行填写原因。",
+    "ja": "新しい週を計画する前に、遅延行ごとに原因を記入してください。"
+  },
+  {
+    "key": "rollingPlans.saveCause",
+    "category": "rollingPlans",
+    "vi": "Lưu nguyên nhân",
+    "en": "Save cause",
+    "zh": "保存原因",
+    "ja": "原因を保存"
+  },
+  {
+    "key": "rollingPlans.causeSaved",
+    "category": "rollingPlans",
+    "vi": "Đã lưu nguyên nhân chậm.",
+    "en": "The late cause was saved.",
+    "zh": "延误原因已保存。",
+    "ja": "遅延原因を保存しました。"
+  },
+  {
+    "key": "rollingPlans.selectResponsible",
+    "category": "rollingPlans",
+    "vi": "Chọn người phụ trách",
+    "en": "Choose the person in charge",
+    "zh": "选择负责人",
+    "ja": "担当者を選択"
+  },
+  {
+    "key": "rollingPlans.error.weekInvalid",
+    "category": "rollingPlans",
+    "vi": "Chỉ lập được kế hoạch cho tuần hiện tại, bắt đầu từ Thứ Hai. Tải lại trang rồi thử lại.",
+    "en": "A plan can only be made for the current week, starting on Monday. Reload the page and try again.",
+    "zh": "只能为本周（从周一开始）编制计划。请刷新页面后重试。",
+    "ja": "計画は今週（月曜開始）のみ作成できます。ページを再読み込みしてやり直してください。"
+  },
+  {
+    "key": "rollingPlans.error.noBaseline",
+    "category": "rollingPlans",
+    "vi": "Dự án chưa có tiến độ CM đã công bố. Nhờ Phòng CM công bố tiến độ rồi lập lại.",
+    "en": "The project has no published CM schedule. Ask the CM department to publish it, then try again.",
+    "zh": "项目尚无已发布的 CM 进度。请 CM 部门发布后再试。",
+    "ja": "プロジェクトに公開済みの CM 工程がありません。CM 部門に公開を依頼してからやり直してください。"
+  },
+  {
+    "key": "rollingPlans.error.exists",
+    "category": "rollingPlans",
+    "vi": "Tuần này đã có kế hoạch. Mở kế hoạch đó để sửa.",
+    "en": "This week already has a plan. Open that plan to edit it.",
+    "zh": "本周已有计划。请打开该计划进行修改。",
+    "ja": "今週の計画は既にあります。その計画を開いて編集してください。"
+  },
+  {
+    "key": "rollingPlans.error.lineInvalid",
+    "category": "rollingPlans",
+    "vi": "Có dòng kế hoạch chưa hợp lệ. Kiểm tra công việc, % dự kiến từ 0 đến 100 và độ dài ghi chú tối đa 1000 ký tự.",
+    "en": "A plan line is not valid. Check the task, the expected % from 0 to 100 and keep notes within 1000 characters.",
+    "zh": "有计划行无效。请检查任务、0 到 100 的预计百分比，备注不超过 1000 个字符。",
+    "ja": "無効な計画行があります。作業、0〜100の予定％、1000文字以内のメモを確認してください。"
+  },
+  {
+    "key": "rollingPlans.error.causeRequired",
+    "category": "rollingPlans",
+    "vi": "Còn dòng chậm của kế hoạch trước chưa ghi nguyên nhân. Ghi nguyên nhân rồi lập lại.",
+    "en": "A late line of the previous plan has no cause. Record the cause, then plan again.",
+    "zh": "上一份计划中仍有延误行未填写原因。请填写后重新编制。",
+    "ja": "前回の計画に原因未記入の遅延行があります。原因を記入してからやり直してください。"
+  },
+  {
+    "key": "rollingPlans.error.closed",
+    "category": "rollingPlans",
+    "vi": "Tuần này đã đóng nên chỉ xem được. Chỉ ghi bổ sung nguyên nhân chậm.",
+    "en": "This week is closed and can only be viewed. Only late causes can still be added.",
+    "zh": "本周已关闭，仅可查看，只能补充延误原因。",
+    "ja": "この週は終了済みで閲覧のみです。遅延原因の追記だけ可能です。"
+  },
+  {
+    "key": "rollingPlans.error.causeNotAllowed",
+    "category": "rollingPlans",
+    "vi": "Không ghi được nguyên nhân: dòng này không chậm, hoặc kế hoạch tuần sau đã được lập.",
+    "en": "The cause cannot be recorded: this line is not late, or the next week's plan already exists.",
+    "zh": "无法记录原因：该行没有延误，或下周计划已编制。",
+    "ja": "原因を記録できません。この行は遅延していないか、翌週の計画が作成済みです。"
+  },
+  {
+    "key": "rollingPlans.error.taskInRollingPlan",
+    "category": "rollingPlans",
+    "vi": "Không xóa được công việc vì đang nằm trong kế hoạch cuốn chiếu tuần {{weekStart}}. Hủy công việc thay vì xóa.",
+    "en": "The task cannot be deleted because it is in the look-ahead plan of the week {{weekStart}}. Cancel the task instead.",
+    "zh": "无法删除该任务，因为它在 {{weekStart}} 这一周的滚动计划中。请改为取消任务。",
+    "ja": "作業は {{weekStart}} の週のローリング計画に含まれるため削除できません。削除の代わりに取消してください。"
+  }
+]

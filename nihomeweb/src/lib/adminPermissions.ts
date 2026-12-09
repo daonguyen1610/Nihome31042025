@@ -176,6 +176,8 @@ export const ADMIN_PERMS = {
   shopDrawingsManage: "construction.shop-drawings.manage",
   materialSamples: "construction.material-samples.view",
   materialSamplesManage: "construction.material-samples.manage",
+  rollingPlans: "construction.rolling-plans.view",
+  rollingPlansManage: "construction.rolling-plans.manage",
   recruitment: "recruitment.applications.view",
   recruitmentPositions: "recruitment.positions.view",
   recruitmentOptions: "recruitment.options.view",
