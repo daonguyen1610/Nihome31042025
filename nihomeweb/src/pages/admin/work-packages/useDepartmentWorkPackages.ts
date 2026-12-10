@@ -9,7 +9,7 @@ import { Field, ChoiceGrid, ReviewCheck, PriceOfferDialog, Summary } from "./Wor
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { FieldScope } from "@/components/ui/field-scope";
 import { useConfirm } from "@/components/ui/confirmation";
-import { personOption } from "@/lib/people";
+import { mergePeople, personOption } from "@/lib/people";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { PeopleChecklist } from "@/components/admin/PeopleChecklist";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -73,7 +73,7 @@ import { newIdempotencyKey } from "@/lib/api";
 import { extractApiError } from "@/lib/apiError";
 import { ADMIN_PERMS } from "@/lib/adminPermissions";
 import { translateError, useI18n } from "@/lib/i18n";
-import { isValidEmail } from "@/lib/validation";
+import { hasValidEmail, isValidEmail } from "@/lib/validation";
 import { splitEmails } from "@/components/ui/email-recipients-input";
 import { cn } from "@/lib/utils";
 import {
@@ -655,6 +655,20 @@ export function useDepartmentWorkPackages() {
           user.roleGroupId === (taskForm.departmentRoleGroupId || detail?.departmentRoleGroupId),
       ),
     [detail?.departmentRoleGroupId, options.users, taskForm.departmentRoleGroupId],
+  );
+  // The approver gets the confirmation request by email, so people without one cannot be chosen (FR-042).
+  const leadUser = options.users.find((user) => user.userId === detail?.leadUserId);
+  const approverCandidates = useMemo(
+    () => taskUsers.filter((user) => user.userId !== taskForm.assigneeUserId),
+    [taskUsers, taskForm.assigneeUserId],
+  );
+  const approversWithoutEmail = useMemo(
+    () =>
+      mergePeople([
+        ...approverCandidates,
+        ...(leadUser && leadUser.userId !== taskForm.assigneeUserId ? [leadUser] : []),
+      ]).filter((user) => !hasValidEmail(user)),
+    [approverCandidates, leadUser, taskForm.assigneeUserId],
   );
   const orderedTasks = useMemo(() => {
     const tasks = detail?.tasks ?? [];
@@ -1757,6 +1771,9 @@ export function useDepartmentWorkPackages() {
     taskUploadLimitMb,
     editAssigners,
     taskUsers,
+    leadUser,
+    approverCandidates,
+    approversWithoutEmail,
     orderedTasks,
     availableDepartments,
     openCreatePackage,

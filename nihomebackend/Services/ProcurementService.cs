@@ -16,7 +16,8 @@ public sealed class ProcurementService(
     AppDbContext db,
     INotificationService notifications,
     IMaterialAlertService materialAlerts,
-    ILogger<ProcurementService> logger) : IProcurementService
+    ILogger<ProcurementService> logger,
+    ProcurementEmails? approvalEmails = null) : IProcurementService
 {
     private const string BoqSubmittedTemplate = "procurement.boq.submitted";
     private const string BoqApprovedTemplate = "procurement.boq.approved";
@@ -402,12 +403,14 @@ public sealed class ProcurementService(
             throw new ProcurementOperationException("BOQ phải có ít nhất một dòng.");
         var unpriced = entity.Lines.Count(line => line.PriceMissing);
         if (unpriced > 0) throw new BoqWorkbookException("missingPrices", limit: unpriced.ToString(CultureInfo.InvariantCulture));
+        if (approvalEmails is not null) await approvalEmails.EnsureBoqDecidersAsync(entity, userId, ct);
         CrmConcurrency.Apply(db, entity, request.RowVersion);
         entity.Status = ProjectBoqRevisionStatus.Submitted;
         entity.SubmittedAt = DateTime.UtcNow;
         entity.SubmittedByUserId = userId;
         entity.DecisionReason = null;
         entity.UpdatedAt = DateTime.UtcNow;
+        if (approvalEmails is not null) await approvalEmails.EnqueueBoqRequestsAsync(entity, userId, ct);
         await CrmConcurrency.SaveChangesAsync(db, ct);
         await NotifyBoqSubmittedAsync(entity, userId, ct);
         return await GetBoqAsync(projectId, id, ct);
@@ -447,7 +450,8 @@ public sealed class ProcurementService(
     }
 
     public async Task<ProjectBoqRevisionResponse?> DecideBoqRevisionAsync(
-        int projectId, int id, ProcurementDecisionRequest request, int userId, CancellationToken ct = default)
+        int projectId, int id, ProcurementDecisionRequest request, int userId, CancellationToken ct = default,
+        int? actedByUserId = null)
     {
         await EnsureProjectAsync(projectId, mutable: true, ct);
         var entity = await db.ProjectBoqRevisions.SingleOrDefaultAsync(item =>
@@ -473,6 +477,9 @@ public sealed class ProcurementService(
         entity.RejectedByUserId = request.Approved ? null : userId;
         entity.DecisionReason = TrimOrNull(request.Reason);
         entity.UpdatedAt = now;
+        if (approvalEmails is not null)
+            await approvalEmails.EnqueueBoqResultAsync(request.Approved ? ProcurementEmails.BoqApproved : ProcurementEmails.BoqRejected,
+                entity, userId, actedByUserId, ct);
         await CrmConcurrency.SaveChangesAsync(db, ct);
         await NotifyBoqDecisionAsync(entity, userId, ct);
         if (entity.Status == ProjectBoqRevisionStatus.Approved) await EvaluateAlertsBestEffortAsync(projectId, userId, ct);
@@ -622,9 +629,11 @@ public sealed class ProcurementService(
         var limit = await SiteSettingsService.GetProcurementApprovalLimitAsync(db, ct);
         entity.ApprovalLimit = limit;
         entity.RequiresBoardApproval = limit.HasValue && RequestedAmount(entity) > limit.Value;
+        if (approvalEmails is not null) await approvalEmails.EnsureRequestDecidersAsync(entity, ct);
         entity.Status = MaterialRequestStatus.Submitted;
         entity.SubmittedAt = DateTime.UtcNow;
         entity.UpdatedAt = DateTime.UtcNow;
+        if (approvalEmails is not null) await approvalEmails.EnqueueRequestRequestsAsync(entity, ct);
         await CrmConcurrency.SaveChangesAsync(db, ct);
         await NotifyMaterialRequestAsync(entity, userId, MaterialRequestSubmittedTemplate, entity.AssignedProcurementUserId, ct);
         await NotifyMaterialRequestDecidersAsync(entity, userId, ct);
@@ -671,7 +680,8 @@ public sealed class ProcurementService(
     }
 
     public async Task<MaterialRequestResponse?> DecideMaterialRequestAsync(
-        int projectId, int id, ProcurementDecisionRequest request, int userId, CancellationToken ct = default)
+        int projectId, int id, ProcurementDecisionRequest request, int userId, CancellationToken ct = default,
+        int? actedByUserId = null)
     {
         await EnsureProjectAsync(projectId, mutable: true, ct);
         await using var transaction = await BeginSerializableAsync(ct);
@@ -698,6 +708,9 @@ public sealed class ProcurementService(
         entity.RejectedByUserId = request.Approved ? null : userId;
         entity.DecisionReason = TrimOrNull(request.Reason);
         entity.UpdatedAt = now;
+        if (approvalEmails is not null)
+            await approvalEmails.EnqueueRequestResultAsync(request.Approved ? ProcurementEmails.RequestApproved : ProcurementEmails.RequestRejected,
+                entity, userId, actedByUserId, ct);
         await CrmConcurrency.SaveChangesAsync(db, ct);
         if (transaction is not null) await transaction.CommitAsync(ct);
         await NotifyMaterialRequestAsync(entity, userId,
@@ -719,10 +732,12 @@ public sealed class ProcurementService(
         if ((request.Reason?.Trim().Length ?? 0) < 3)
             throw new ProcurementOperationException("Lý do hủy yêu cầu vật tư phải có ít nhất 3 ký tự.");
         CrmConcurrency.Apply(db, entity, request.RowVersion);
+        var previousStatus = entity.Status;
         entity.Status = MaterialRequestStatus.Cancelled;
         entity.CancelledAt = DateTime.UtcNow;
         entity.DecisionReason = request.Reason!.Trim();
         entity.UpdatedAt = DateTime.UtcNow;
+        if (approvalEmails is not null) await approvalEmails.EnqueueCancelledAsync(entity, previousStatus, userId, ct);
         await CrmConcurrency.SaveChangesAsync(db, ct);
         var recipientUserId = userId == entity.SiteRequesterUserId
             ? entity.AssignedProcurementUserId

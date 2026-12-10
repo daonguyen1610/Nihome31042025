@@ -21,6 +21,36 @@ public sealed class ApprovalEmailMissingException(IReadOnlyList<(int UserId, str
     public IReadOnlyList<(int UserId, string Name)> People { get; } = people;
 }
 
+/// <summary>Nobody may decide the step, so it cannot be sent (FR-042, decision 10/12/2026). Names the missing role by its translation key.</summary>
+public sealed class ApprovalNoDeciderException(string roleLabelKey, string roleName)
+    : ContractValidationException(
+        $"Chưa gửi được vì chưa có ai được duyệt bước này ({roleName}). Nhờ quản trị viên phân quyền rồi thử lại.",
+        "APPROVAL_NO_DECIDER")
+{
+    public string RoleLabelKey { get; } = roleLabelKey;
+}
+
+/// <summary>The 400 body of a send blocked by the approval email rules, or null for any other error.</summary>
+public static class ApprovalEmailErrors
+{
+    public static object? BodyOf(Exception exception) => exception switch
+    {
+        ApprovalEmailMissingException missing => new
+        {
+            code = missing.Code,
+            message = missing.Message,
+            people = missing.People.Select(person => new { userId = person.UserId, name = person.Name }),
+        },
+        ApprovalNoDeciderException none => new
+        {
+            code = none.Code,
+            message = none.Message,
+            @params = new { roleLabelKey = none.RoleLabelKey },
+        },
+        _ => null,
+    };
+}
+
 /// <summary>
 /// The shared durable approval email queue (issue #571). A flow calls Enqueue before its own save, so the step and its
 /// emails commit together. The worker sends, retries and reports failures.
@@ -54,6 +84,13 @@ public sealed class ApprovalEmailService(AppDbContext db, IEmailService email, I
     {
         var missing = await WithoutEmailAsync(userIds, ct);
         if (missing.Count > 0) throw new ApprovalEmailMissingException(missing);
+    }
+
+    /// <summary>Stops a send when nobody may decide the step, then when one of the deciders has no valid email.</summary>
+    public async Task EnsureDecidersAsync(IReadOnlyCollection<int> deciderIds, string roleLabelKey, string roleName, CancellationToken ct)
+    {
+        if (deciderIds.Count == 0) throw new ApprovalNoDeciderException(roleLabelKey, roleName);
+        await EnsureReachableAsync(deciderIds, ct);
     }
 
     public async Task<string> NameOfAsync(int userId, CancellationToken ct) =>

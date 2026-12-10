@@ -1,4 +1,5 @@
 import { test, expect, TEST_USERS } from "../fixtures/auth";
+import { waitForApprovalEmailsSent } from "../fixtures/hardDelete";
 
 for (const width of [390, 768]) {
   test(`completed package can reopen and hard delete at ${width}px`, async ({
@@ -88,6 +89,8 @@ for (const width of [390, 768]) {
       });
       expect(verified.status(), await verified.text()).toBe(200);
       await update("Completed");
+      // The task emails must leave the outbox before the delete dialog allows a delete.
+      await waitForApprovalEmailsSent(api, headers, `/api/work-packages/${packageId}`);
       await loginInBrowserAs(page, TEST_USERS.superAdmin);
       await page.setViewportSize({ width, height: 900 });
       await page.goto(`/admin/work-packages/${packageId}`);

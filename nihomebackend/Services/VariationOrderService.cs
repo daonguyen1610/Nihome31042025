@@ -19,8 +19,10 @@ public interface IVariationOrderService
     Task<VariationOrderResponse> CreateAsync(int projectId, VariationOrderUpsertRequest request, int userId, CancellationToken ct);
     Task<VariationOrderResponse?> UpdateAsync(int projectId, int id, VariationOrderUpsertRequest request, int userId, CancellationToken ct);
     Task<VariationOrderResponse?> SubmitAsync(int projectId, int id, string? rowVersion, int userId, CancellationToken ct);
-    Task<VariationOrderResponse?> CheckAsync(int projectId, int id, VariationOrderDecisionRequest request, int userId, CancellationToken ct);
-    Task<VariationOrderResponse?> DecideAsync(int projectId, int id, VariationOrderDecisionRequest request, int userId, CancellationToken ct);
+    Task<VariationOrderResponse?> CheckAsync(int projectId, int id, VariationOrderDecisionRequest request, int userId, CancellationToken ct,
+        int? actedByUserId = null);
+    Task<VariationOrderResponse?> DecideAsync(int projectId, int id, VariationOrderDecisionRequest request, int userId, CancellationToken ct,
+        int? actedByUserId = null);
     Task<decimal?> GetApprovalLimitAsync(CancellationToken ct);
     Task<decimal?> SetApprovalLimitAsync(decimal? limit, CancellationToken ct);
 }
@@ -28,7 +30,9 @@ public interface IVariationOrderService
 public sealed class VariationOrderService(
     AppDbContext db,
     IPermissionService permissions,
-    ILogger<VariationOrderService> logger) : IVariationOrderService
+    ILogger<VariationOrderService> logger,
+    VariationOrderEmails? approvalEmails = null,
+    ContractAppendixEmails? appendixEmails = null) : IVariationOrderService
 {
     public const string OverLimitPermission = "construction.variation-orders.approve-over-limit";
 
@@ -114,17 +118,20 @@ public sealed class VariationOrderService(
         if (entity.Status is not (VariationOrderStatus.Draft or VariationOrderStatus.Returned))
             throw Error("Chỉ gửi được phát sinh đang nháp hoặc bị trả lại.");
         if (entity.PreparedByUserId != userId) throw Error("Chỉ người lập được gửi phát sinh này.");
+        if (approvalEmails is not null) await approvalEmails.EnsureCheckersAsync(entity, ct);
         CrmConcurrency.Apply(db, entity, rowVersion);
         entity.Status = VariationOrderStatus.Submitted;
         entity.SubmittedAt = DateTime.UtcNow;
         entity.CheckedByUserId = null;
         entity.CheckedAt = null;
         entity.UpdatedAt = DateTime.UtcNow;
+        if (approvalEmails is not null) await approvalEmails.EnqueueCheckRequestsAsync(entity, ct);
         await CrmConcurrency.SaveChangesAsync(db, ct);
         return await GetAsync(projectId, id, ct);
     }
 
-    public async Task<VariationOrderResponse?> CheckAsync(int projectId, int id, VariationOrderDecisionRequest request, int userId, CancellationToken ct)
+    public async Task<VariationOrderResponse?> CheckAsync(int projectId, int id, VariationOrderDecisionRequest request, int userId, CancellationToken ct,
+        int? actedByUserId = null)
     {
         await EnsureMutableProjectAsync(projectId, ct);
         var entity = await db.VariationOrders.SingleOrDefaultAsync(x => x.OperationalProjectId == projectId && x.Id == id, ct);
@@ -137,6 +144,8 @@ public sealed class VariationOrderService(
         if (!request.Approved)
         {
             Return(entity, request.Reason, userId, now);
+            if (approvalEmails is not null)
+                await approvalEmails.EnqueueResultAsync(VariationOrderEmails.CheckReturned, entity, userId, actedByUserId, entity.ReturnReason, ct);
         }
         else
         {
@@ -147,13 +156,19 @@ public sealed class VariationOrderService(
             entity.ApprovalLimit = limit;
             // No limit configured yet: BGĐ decides every VO.
             entity.RequiresBoardApproval = limit is null || Math.Abs(entity.TotalAmount) > limit.Value;
+            if (approvalEmails is not null)
+            {
+                await approvalEmails.EnsureDecidersAsync(entity, ct);
+                await approvalEmails.EnqueueCheckedAsync(entity, userId, actedByUserId, ct);
+            }
         }
         entity.UpdatedAt = now;
         await CrmConcurrency.SaveChangesAsync(db, ct);
         return await GetAsync(projectId, id, ct);
     }
 
-    public async Task<VariationOrderResponse?> DecideAsync(int projectId, int id, VariationOrderDecisionRequest request, int userId, CancellationToken ct)
+    public async Task<VariationOrderResponse?> DecideAsync(int projectId, int id, VariationOrderDecisionRequest request, int userId, CancellationToken ct,
+        int? actedByUserId = null)
     {
         await EnsureMutableProjectAsync(projectId, ct);
         await using var transaction = await BeginAsync(ct);
@@ -175,9 +190,12 @@ public sealed class VariationOrderService(
         }
         CrmConcurrency.Apply(db, entity, request.RowVersion);
         var now = DateTime.UtcNow;
+        ContractAppendix? appendix = null;
         if (!request.Approved)
         {
             Return(entity, request.Reason, userId, now);
+            if (approvalEmails is not null)
+                await approvalEmails.EnqueueResultAsync(VariationOrderEmails.Returned, entity, userId, actedByUserId, entity.ReturnReason, ct);
         }
         else
         {
@@ -188,10 +206,21 @@ public sealed class VariationOrderService(
                 throw Error("Hợp đồng không còn ở trạng thái được ký phụ lục.");
             // Material requests may have been approved since the VO was prepared.
             await EnsureReductionsCoveredAsync(entity.Lines, ct);
-            await ApproveAsync(entity, userId, now, ct);
+            // The appendix opens the contract appendix approval: its approvers must be reachable too (FR-036 next step).
+            if (entity.ChangesContractPrice && appendixEmails is not null)
+                await appendixEmails.EnsureReachableAsync(entity.PreparedByUserId, ct);
+            appendix = await ApproveAsync(entity, userId, now, ct);
+            if (approvalEmails is not null)
+                await approvalEmails.EnqueueResultAsync(VariationOrderEmails.Approved, entity, userId, actedByUserId, null, ct);
         }
         entity.UpdatedAt = now;
         await CrmConcurrency.SaveChangesAsync(db, ct);
+        // The appendix has its id only after the save; its request rows commit in the same transaction.
+        if (appendix is not null && appendixEmails is not null)
+        {
+            await appendixEmails.EnqueueRequestsAsync(appendix, entity.PreparedByUserId, ct);
+            await db.SaveChangesAsync(ct);
+        }
         if (transaction is not null) await transaction.CommitAsync(ct);
         return await GetAsync(projectId, id, ct);
     }
@@ -215,7 +244,7 @@ public sealed class VariationOrderService(
     /// The appendix is only submitted: it counts in the contract value once contract approvers
     /// approve it (QT-05 step 10, "ký theo luồng ký hợp đồng").
     /// </summary>
-    private async Task ApproveAsync(VariationOrder entity, int userId, DateTime now, CancellationToken ct)
+    private async Task<ContractAppendix?> ApproveAsync(VariationOrder entity, int userId, DateTime now, CancellationToken ct)
     {
         var code = Code(entity.Number);
         ContractAppendix? appendix = null;
@@ -331,6 +360,7 @@ public sealed class VariationOrderService(
         entity.ResultBoqRevision = revision;
         logger.LogInformation("VO {Code} on project {ProjectId} approved by {UserId}: BOQ revision {Revision}",
             code, entity.OperationalProjectId, userId, nextNumber);
+        return appendix;
     }
 
     private async Task ApplyAsync(VariationOrder entity, VariationOrderUpsertRequest request, int projectId, int revisionId, CancellationToken ct)

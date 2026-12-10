@@ -142,6 +142,9 @@ public static class ServiceCollectionExtensions
         services.AddHostedService<QuoteApprovalEmailWorker>();
         services.AddScoped<ApprovalEmailService>();
         services.AddScoped<ContractAppendixEmails>();
+        services.AddScoped<VariationOrderEmails>();
+        services.AddScoped<ProcurementEmails>();
+        services.AddScoped<WorkTaskEmails>();
         services.AddScoped<OpportunityAssessmentEmails>();
         services.AddScoped<TenderStageEmails>();
         services.AddScoped<DesignTaskEmails>();

@@ -99,7 +99,7 @@ import { ADMIN_PERMS } from "@/lib/adminPermissions";
 import { formatDate } from "@/lib/displaySettings";
 import { formatFileSize } from "@/lib/numberFormat";
 import { translateError, useI18n } from "@/lib/i18n";
-import { isValidEmail } from "@/lib/validation";
+import { hasValidEmail, isValidEmail } from "@/lib/validation";
 import { cn } from "@/lib/utils";
 import {
   adminApi,
@@ -435,6 +435,9 @@ const DepartmentWorkPackages = () => {
     taskUploadLimitMb,
     editAssigners,
     taskUsers,
+    leadUser,
+    approverCandidates,
+    approversWithoutEmail,
     orderedTasks,
     availableDepartments,
     openCreatePackage,
@@ -2464,14 +2467,23 @@ const DepartmentWorkPackages = () => {
                 }
                 ariaLabel={t("workPackages.field.approver")}
                 options={[
-                  ...(detail?.leadUserId !== taskForm.assigneeUserId
+                  ...(detail?.leadUserId !== taskForm.assigneeUserId &&
+                  !(leadUser && !hasValidEmail(leadUser))
                     ? [{ value: "lead", label: t("workPackages.approver.assigner") }]
                     : []),
-                  ...taskUsers
-                    .filter((user) => user.userId !== taskForm.assigneeUserId)
+                  ...approverCandidates
+                    .filter((user) => hasValidEmail(user))
                     .map((user) => personOption(user, t)),
                 ]}
               />
+              {/* The approver gets the confirmation request by email (FR-042). */}
+              {approversWithoutEmail.length > 0 && (
+                <p role="alert" className="text-xs text-destructive">
+                  {t("contracts.review.noEmailHidden", {
+                    names: approversWithoutEmail.map((user) => user.name).join(", "),
+                  })}
+                </p>
+              )}
             </Field>
             <Field label={t("workPackages.field.start")}>
               <Input

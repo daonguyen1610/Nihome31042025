@@ -116,6 +116,30 @@ public sealed class AggregateDeletionServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task OperationalProjectDeletionImpact_ListsTheEmailsOfItsOpenBoqAndRequests_AndBlocksOnesStillWaiting()
+    {
+        var (project, _) = await SeedProjectWithDossierAsync();
+        var draftBoq = new ProjectBoqRevision { OperationalProjectId = project.Id, RevisionNumber = 2, Status = ProjectBoqRevisionStatus.Rejected };
+        var request = new MaterialRequest { OperationalProjectId = project.Id, Code = "MR-Q16-01", Status = MaterialRequestStatus.Cancelled };
+        db.AddRange(draftBoq, request);
+        await db.SaveChangesAsync();
+        db.ApprovalEmails.AddRange(
+            new ApprovalEmail { RefEntityType = ProcurementEmails.BoqRefType, RefEntityId = draftBoq.Id, Status = ApprovalEmail.Sent },
+            new ApprovalEmail { RefEntityType = ProcurementEmails.RequestRefType, RefEntityId = request.Id, Status = ApprovalEmail.NeedsAction },
+            new ApprovalEmail { RefEntityType = ProcurementEmails.RequestRefType, RefEntityId = request.Id, Status = ApprovalEmail.Pending },
+            new ApprovalEmail { RefEntityType = ProcurementEmails.RequestRefType, RefEntityId = request.Id + 100, Status = ApprovalEmail.Pending });
+        await db.SaveChangesAsync();
+
+        var impact = await DeletionImpactPlanner.ForOperationalProjectAsync(db, project.Id, CancellationToken.None);
+
+        Assert.Contains(impact!.Items, item => item.Key == "operations.approvalEmails"
+            && item.Action == DeletionImpactActions.Delete && item.Count == 2);
+        Assert.Contains(impact.Items, item => item.Key == "operations.approvalEmailsPending"
+            && item.Action == DeletionImpactActions.Block && item.Count == 1);
+        Assert.False(impact.CanDelete);
+    }
+
+    [Fact]
     public async Task DesignProjectDeletionImpact_ListsTheDossiersConstructionWorkAsUnlink()
     {
         var (project, dossier) = await SeedProjectWithDossierAsync();

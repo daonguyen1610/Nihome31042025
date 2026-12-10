@@ -726,5 +726,269 @@
     "en": "Approval emails waiting or being sent. Wait until they are sent, then delete again; see their status in Email queue",
     "zh": "审批邮件正在等待或发送中。请等待发送完成后再删除；可在邮件队列中查看状态",
     "ja": "承認メールが送信待ちまたは送信中です。送信完了を待ってから再度削除してください。状況はメールキューで確認できます"
+  },
+  {
+    "key": "approvalEmail.workTask.requested",
+    "category": "emailTemplates",
+    "vi": "Xác nhận đầu việc: gửi người xác nhận",
+    "en": "Task confirmation: request to the approver",
+    "zh": "任务确认：发给确认人",
+    "ja": "タスク確認：確認者への依頼"
+  },
+  {
+    "key": "approvalEmail.workTask.confirmed",
+    "category": "emailTemplates",
+    "vi": "Xác nhận đầu việc: đã xác nhận, gửi người thực hiện",
+    "en": "Task confirmation: confirmed, to the assignee",
+    "zh": "任务确认：已确认，发给负责人",
+    "ja": "タスク確認：確認済み、担当者へ"
+  },
+  {
+    "key": "approvalEmail.workTask.returned",
+    "category": "emailTemplates",
+    "vi": "Xác nhận đầu việc: trả lại, gửi người thực hiện",
+    "en": "Task confirmation: returned, to the assignee",
+    "zh": "任务确认：已退回，发给负责人",
+    "ja": "タスク確認：差し戻し、担当者へ"
+  },
+  {
+    "key": "approvalEmail.workTask.withdrawn",
+    "category": "emailTemplates",
+    "vi": "Xác nhận đầu việc: không còn chờ xác nhận, gửi người xác nhận",
+    "en": "Task confirmation: no longer waiting, to the approver",
+    "zh": "任务确认：不再等待确认，发给确认人",
+    "ja": "タスク確認：確認不要になった通知、確認者へ"
+  },
+  {
+    "key": "approvalEmail.boqRevision.requested",
+    "category": "emailTemplates",
+    "vi": "Duyệt BOQ dự án: gửi người duyệt",
+    "en": "Project BOQ: request to the approvers",
+    "zh": "项目BOQ：发给审批人",
+    "ja": "プロジェクトBOQ：承認者への依頼"
+  },
+  {
+    "key": "approvalEmail.boqRevision.approved",
+    "category": "emailTemplates",
+    "vi": "Duyệt BOQ dự án: đã duyệt, gửi người gửi",
+    "en": "Project BOQ: approved, to the submitter",
+    "zh": "项目BOQ：已批准，发给提交人",
+    "ja": "プロジェクトBOQ：承認、提出者へ"
+  },
+  {
+    "key": "approvalEmail.boqRevision.rejected",
+    "category": "emailTemplates",
+    "vi": "Duyệt BOQ dự án: từ chối, gửi người gửi",
+    "en": "Project BOQ: rejected, to the submitter",
+    "zh": "项目BOQ：已拒绝，发给提交人",
+    "ja": "プロジェクトBOQ：却下、提出者へ"
+  },
+  {
+    "key": "approvalEmail.materialRequest.requested",
+    "category": "emailTemplates",
+    "vi": "Duyệt yêu cầu vật tư: gửi người duyệt",
+    "en": "Material request: request to the approvers",
+    "zh": "材料申请：发给审批人",
+    "ja": "資材請求：承認者への依頼"
+  },
+  {
+    "key": "approvalEmail.materialRequest.approved",
+    "category": "emailTemplates",
+    "vi": "Duyệt yêu cầu vật tư: đã duyệt, gửi người yêu cầu",
+    "en": "Material request: approved, to the requester",
+    "zh": "材料申请：已批准，发给申请人",
+    "ja": "資材請求：承認、依頼者へ"
+  },
+  {
+    "key": "approvalEmail.materialRequest.rejected",
+    "category": "emailTemplates",
+    "vi": "Duyệt yêu cầu vật tư: từ chối, gửi người yêu cầu",
+    "en": "Material request: rejected, to the requester",
+    "zh": "材料申请：已拒绝，发给申请人",
+    "ja": "資材請求：却下、依頼者へ"
+  },
+  {
+    "key": "approvalEmail.materialRequest.cancelled",
+    "category": "emailTemplates",
+    "vi": "Duyệt yêu cầu vật tư: đã hủy, gửi người yêu cầu và người duyệt",
+    "en": "Material request: cancelled, to the requester and approvers",
+    "zh": "材料申请：已取消，发给申请人和审批人",
+    "ja": "資材請求：取消、依頼者と承認者へ"
+  },
+  {
+    "key": "approvalEmail.variationOrder.checkRequested",
+    "category": "emailTemplates",
+    "vi": "Kiểm tra phát sinh: gửi Phòng CM",
+    "en": "Variation order check: request to CM",
+    "zh": "变更单审查：发给CM部门",
+    "ja": "変更指示の確認：CM部門への依頼"
+  },
+  {
+    "key": "approvalEmail.variationOrder.checked",
+    "category": "emailTemplates",
+    "vi": "Kiểm tra phát sinh: đạt, gửi người lập",
+    "en": "Variation order check: passed, to the preparer",
+    "zh": "变更单审查：已通过，发给编制人",
+    "ja": "変更指示の確認：合格、作成者へ"
+  },
+  {
+    "key": "approvalEmail.variationOrder.checkReturned",
+    "category": "emailTemplates",
+    "vi": "Kiểm tra phát sinh: trả lại, gửi người lập",
+    "en": "Variation order check: returned, to the preparer",
+    "zh": "变更单审查：已退回，发给编制人",
+    "ja": "変更指示の確認：差し戻し、作成者へ"
+  },
+  {
+    "key": "approvalEmail.variationOrder.decisionRequested",
+    "category": "emailTemplates",
+    "vi": "Duyệt phát sinh: gửi người duyệt",
+    "en": "Variation order approval: request to the approvers",
+    "zh": "变更单审批：发给审批人",
+    "ja": "変更指示の承認：承認者への依頼"
+  },
+  {
+    "key": "approvalEmail.variationOrder.approved",
+    "category": "emailTemplates",
+    "vi": "Duyệt phát sinh: đã duyệt, gửi người lập",
+    "en": "Variation order approval: approved, to the preparer",
+    "zh": "变更单审批：已批准，发给编制人",
+    "ja": "変更指示の承認：承認、作成者へ"
+  },
+  {
+    "key": "approvalEmail.variationOrder.returned",
+    "category": "emailTemplates",
+    "vi": "Duyệt phát sinh: trả lại, gửi người lập",
+    "en": "Variation order approval: returned, to the preparer",
+    "zh": "变更单审批：已退回，发给编制人",
+    "ja": "変更指示の承認：差し戻し、作成者へ"
+  },
+  {
+    "key": "approvalQueue.token.packageName",
+    "category": "emailTemplates",
+    "vi": "Nhóm công việc (mã và tên)",
+    "en": "Work package (code and name)",
+    "zh": "工作包（编号和名称）",
+    "ja": "作業パッケージ（コードと名称）"
+  },
+  {
+    "key": "approvalQueue.token.revisionNumber",
+    "category": "emailTemplates",
+    "vi": "Lần BOQ",
+    "en": "BOQ revision number",
+    "zh": "BOQ版本号",
+    "ja": "BOQ改訂番号"
+  },
+  {
+    "key": "approvalQueue.token.requestCode",
+    "category": "emailTemplates",
+    "vi": "Mã yêu cầu vật tư",
+    "en": "Material request code",
+    "zh": "材料申请编号",
+    "ja": "資材請求コード"
+  },
+  {
+    "key": "approvalQueue.token.voTitle",
+    "category": "emailTemplates",
+    "vi": "Phát sinh (mã và tên)",
+    "en": "Variation order (code and title)",
+    "zh": "变更单（编号和名称）",
+    "ja": "変更指示（コードと件名）"
+  },
+  {
+    "key": "approvalEmail.error.noDecider",
+    "category": "emailTemplates",
+    "vi": "Chưa gửi được vì chưa có ai được duyệt bước này ({role}). Nhờ quản trị viên phân quyền rồi thử lại.",
+    "en": "Not sent: nobody may approve this step ({role}). Ask an administrator to grant the right, then try again.",
+    "zh": "未发送：此步骤没有可审批的人（{role}）。请管理员授予权限后重试。",
+    "ja": "送信できません：この段階を承認できる人がいません（{role}）。管理者に権限の付与を依頼してから再試行してください。"
+  },
+  {
+    "key": "approvalEmail.noDecider.boqRevision",
+    "category": "emailTemplates",
+    "vi": "PM dự án hoặc thành viên Ban Giám đốc có quyền duyệt BOQ",
+    "en": "the project PM or a Board member with the BOQ approval right",
+    "zh": "项目PM或拥有BOQ审批权限的董事会成员",
+    "ja": "プロジェクトPMまたはBOQ承認権限を持つ取締役会メンバー"
+  },
+  {
+    "key": "approvalEmail.noDecider.materialRequest",
+    "category": "emailTemplates",
+    "vi": "PM dự án hoặc thành viên Ban Giám đốc có quyền duyệt yêu cầu vật tư",
+    "en": "the project PM or a Board member with the material request approval right",
+    "zh": "项目PM或拥有材料申请审批权限的董事会成员",
+    "ja": "プロジェクトPMまたは資材請求承認権限を持つ取締役会メンバー"
+  },
+  {
+    "key": "approvalEmail.noDecider.materialRequestBoard",
+    "category": "emailTemplates",
+    "vi": "thành viên Ban Giám đốc có quyền duyệt yêu cầu vật tư vượt hạn mức A",
+    "en": "a Board member with the right to approve material requests above limit A",
+    "zh": "拥有超出限额A材料申请审批权限的董事会成员",
+    "ja": "限度額Aを超える資材請求の承認権限を持つ取締役会メンバー"
+  },
+  {
+    "key": "approvalEmail.noDecider.variationOrderCheck",
+    "category": "emailTemplates",
+    "vi": "người có quyền Phòng CM kiểm tra phát sinh, khác người lập",
+    "en": "someone with the CM check right for variation orders, other than the preparer",
+    "zh": "拥有CM变更单审查权限的人（编制人除外）",
+    "ja": "CMの変更指示確認権限を持つ人（作成者以外）"
+  },
+  {
+    "key": "approvalEmail.noDecider.variationOrder",
+    "category": "emailTemplates",
+    "vi": "PM dự án hoặc người có quyền duyệt phát sinh vượt hạn mức B, khác người lập và người kiểm tra",
+    "en": "the project PM or someone with the over limit B right, other than the preparer and checker",
+    "zh": "项目PM或拥有超出限额B审批权限的人（编制人和审查人除外）",
+    "ja": "プロジェクトPMまたは限度額B超過の承認権限を持つ人（作成者と確認者以外）"
+  },
+  {
+    "key": "deletionImpact.item.workTasks.approvalEmails",
+    "category": "deletionImpact",
+    "vi": "Email xác nhận đầu việc đã gửi hoặc cần xử lý",
+    "en": "Sent or needs-action task confirmation emails",
+    "zh": "已发送或需处理的任务确认邮件",
+    "ja": "送信済みまたは要対応のタスク確認メール"
+  },
+  {
+    "key": "deletionImpact.item.workTasks.approvalEmailsPending",
+    "category": "deletionImpact",
+    "vi": "Email xác nhận đầu việc đang chờ gửi. Chờ gửi xong rồi xóa lại; xem tình trạng ở Hàng đợi email",
+    "en": "Task confirmation emails are waiting or sending. Wait until they are sent, then delete again; check the status in the email queue",
+    "zh": "任务确认邮件正在等待或发送中。请等待发送完成后再删除；可在邮件队列中查看状态",
+    "ja": "タスク確認メールが送信待ちまたは送信中です。送信完了を待ってから再度削除してください。状況はメールキューで確認できます"
+  },
+  {
+    "key": "deletionImpact.item.workPackages.taskApprovalEmails",
+    "category": "deletionImpact",
+    "vi": "Email xác nhận đầu việc của nhóm công việc đã gửi hoặc cần xử lý",
+    "en": "Sent or needs-action task confirmation emails of the work package",
+    "zh": "工作包中已发送或需处理的任务确认邮件",
+    "ja": "作業パッケージの送信済みまたは要対応のタスク確認メール"
+  },
+  {
+    "key": "deletionImpact.item.workPackages.taskApprovalEmailsPending",
+    "category": "deletionImpact",
+    "vi": "Email xác nhận đầu việc của nhóm công việc đang chờ gửi. Chờ gửi xong rồi xóa lại; xem tình trạng ở Hàng đợi email",
+    "en": "Task confirmation emails of the work package are waiting or sending. Wait until they are sent, then delete again; check the status in the email queue",
+    "zh": "工作包中的任务确认邮件正在等待或发送中。请等待发送完成后再删除；可在邮件队列中查看状态",
+    "ja": "作業パッケージのタスク確認メールが送信待ちまたは送信中です。送信完了を待ってから再度削除してください。状況はメールキューで確認できます"
+  },
+  {
+    "key": "deletionImpact.item.operations.approvalEmails",
+    "category": "deletionImpact",
+    "vi": "Email duyệt đã gửi hoặc cần xử lý của dự án (đầu việc, BOQ, yêu cầu vật tư)",
+    "en": "Sent or needs-action approval emails of the project (tasks, BOQs, material requests)",
+    "zh": "项目已发送或需处理的审批邮件（任务、BOQ、材料申请）",
+    "ja": "プロジェクトの送信済みまたは要対応の承認メール（タスク、BOQ、資材請求）"
+  },
+  {
+    "key": "deletionImpact.item.operations.approvalEmailsPending",
+    "category": "deletionImpact",
+    "vi": "Email duyệt của dự án đang chờ gửi. Chờ gửi xong rồi xóa lại; xem tình trạng ở Hàng đợi email",
+    "en": "Approval emails of the project are waiting or sending. Wait until they are sent, then delete again; check the status in the email queue",
+    "zh": "项目审批邮件正在等待或发送中。请等待发送完成后再删除；可在邮件队列中查看状态",
+    "ja": "プロジェクトの承認メールが送信待ちまたは送信中です。送信完了を待ってから再度削除してください。状況はメールキューで確認できます"
   }
 ]

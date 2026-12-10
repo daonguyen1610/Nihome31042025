@@ -51,7 +51,7 @@ public sealed class VariationOrdersController(IVariationOrderService service, IP
     {
         request.RowVersion = CrmConcurrency.ResolveRequiredRequestToken(Request, request.RowVersion);
         return Run(projectId, uid => delegations.DecideAsync(uid, PendingApprovalSources.VariationOrderCheck, id, ApprovalDelegationActions.Of(request.Approved),
-            actor => service.CheckAsync(projectId, id, request, actor, ct), ct));
+            actor => service.CheckAsync(projectId, id, request, actor, ct, uid), ct));
     }
 
     /// <summary>The PM (up to limit B) or BGĐ (above it) approves, or returns it with a reason.</summary>
@@ -61,7 +61,7 @@ public sealed class VariationOrdersController(IVariationOrderService service, IP
     {
         request.RowVersion = CrmConcurrency.ResolveRequiredRequestToken(Request, request.RowVersion);
         return Run(projectId, uid => delegations.DecideAsync(uid, PendingApprovalSources.VariationOrder, id, ApprovalDelegationActions.Of(request.Approved),
-            actor => service.DecideAsync(projectId, id, request, actor, ct), ct));
+            actor => service.DecideAsync(projectId, id, request, actor, ct, uid), ct));
     }
 
     private async Task<IActionResult> Run<T>(int projectId, Func<int, Task<T>> action, bool created = false)
@@ -76,5 +76,6 @@ public sealed class VariationOrdersController(IVariationOrderService service, IP
             return created ? StatusCode(StatusCodes.Status201Created, value) : Ok(value);
         }
         catch (ConstructionOperationException ex) { return BadRequest(new { message = ex.Message }); }
+        catch (ContractValidationException ex) when (ApprovalEmailErrors.BodyOf(ex) is { } body) { return BadRequest(body); }
     }
 }

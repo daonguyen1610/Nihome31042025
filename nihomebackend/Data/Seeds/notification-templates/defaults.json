@@ -284,6 +284,24 @@
       "adminDescription": "Người phụ trách được thông báo khi đầu việc Pháp lý bị trả lại kèm lý do trong lịch sử."
     },
     {
+      "code": "work-task.project-awaiting-verification",
+      "module": "work.packages",
+      "channel": "InApp",
+      "adminDescription": "Người xác nhận nhận thông báo khi đầu việc của nhóm công việc Dự án hoàn thành."
+    },
+    {
+      "code": "work-task.project-verified",
+      "module": "work.packages",
+      "channel": "InApp",
+      "adminDescription": "Người phụ trách được thông báo khi đầu việc của nhóm công việc Dự án đã được xác nhận."
+    },
+    {
+      "code": "work-task.review-returned",
+      "module": "work.packages",
+      "channel": "InApp",
+      "adminDescription": "Người phụ trách được thông báo khi đầu việc bị người xác nhận trả về Đang thực hiện."
+    },
+    {
       "code": "design-task.awaiting-approval",
       "module": "design.schedule",
       "channel": "InApp",
