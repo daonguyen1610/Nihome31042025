@@ -2,6 +2,7 @@ import { useUiError } from "@/hooks/useUiError";
 import { getUiError } from "@/lib/apiError";
 import { FieldScope } from "@/components/ui/field-scope";
 import { projectMemberOption, projectMemberRole } from "@/lib/people";
+import { hasValidEmail } from "@/lib/validation";
 import { PeopleChecklist } from "@/components/admin/PeopleChecklist";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -185,6 +186,11 @@ export const DesignScheduleTaskDialog = ({
     () => members.filter((member) => member.isActive && member.isUserActive !== false),
     [members],
   );
+  const approverCandidates = useMemo(
+    () => activeMembers.filter((member) => member.id !== form.assigneeMemberId),
+    [activeMembers, form.assigneeMemberId],
+  );
+  const approversWithoutEmail = approverCandidates.filter((member) => !hasValidEmail(member));
   const availablePredecessors = useMemo(
     () => tasks.filter((item) => item.id !== task?.id),
     [tasks, task],
@@ -637,13 +643,18 @@ export const DesignScheduleTaskDialog = ({
               }}
               ariaLabel={t("designProjects.schedule.field.approver")}
               placeholder={t("designProjects.schedule.field.approver")}
-              options={[
-                ...activeMembers
-                  .filter((member) => member.id !== form.assigneeMemberId)
-                  .map((member) => projectMemberOption(member, t)),
-              ]}
+              options={approverCandidates
+                .filter(hasValidEmail)
+                .map((member) => projectMemberOption(member, t))}
               {...invalid("approver")}
             />
+            {approversWithoutEmail.length > 0 && (
+              <p role="alert" className="text-xs text-destructive">
+                {t("contracts.review.noEmailHidden", {
+                  names: approversWithoutEmail.map((member) => member.userName).join(", "),
+                })}
+              </p>
+            )}
             {fieldMessage("approver")}
           </FieldScope>
           <FieldScope>

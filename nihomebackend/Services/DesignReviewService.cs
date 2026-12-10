@@ -52,6 +52,7 @@ public sealed class DesignReviewService(
             {
                 UserId = item.Id,
                 Name = item.FullName ?? item.Email,
+                Email = item.Email,
                 RoleCode = item.RoleEntity!.Code,
                 RoleName = item.RoleEntity.Name,
                 RoleLabelKey = item.RoleEntity.LabelKey,

@@ -653,6 +653,16 @@ public sealed class DesignReviewServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task RecipientCandidates_CarryTheEmailSoTheScreenCanHideUnreachablePeople()
+    {
+        var email = (await db.Users.SingleAsync(item => item.Id == recipientId)).Email;
+
+        var candidates = await service.ListRecipientCandidatesAsync(projectId, managerId, default);
+
+        Assert.Equal(email, candidates.Single(item => item.UserId == recipientId).Email);
+    }
+
+    [Fact]
     public async Task ApprovalEmails_GoToEachRecipient_AndTheReturnCarriesTheReason()
     {
         var created = await CreateReviewAsync();
