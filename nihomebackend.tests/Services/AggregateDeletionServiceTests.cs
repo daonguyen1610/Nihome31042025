@@ -82,6 +82,27 @@ public sealed class AggregateDeletionServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task DesignProjectDeletionImpact_ListsSentEmailsAsDelete_AndBlocksOnesStillWaitingToSend()
+    {
+        var (_, dossier) = await SeedProjectWithDossierAsync();
+        var review = new DesignReview { DesignProjectId = dossier.Id, DesignManagerUserId = 1, Title = "Concept R01" };
+        db.DesignReviews.Add(review);
+        await db.SaveChangesAsync();
+        db.ApprovalEmails.AddRange(
+            new ApprovalEmail { RefEntityType = DesignReviewEmails.RefType, RefEntityId = review.Id, Status = ApprovalEmail.Sent },
+            new ApprovalEmail { RefEntityType = DesignReviewEmails.RefType, RefEntityId = review.Id, Status = ApprovalEmail.Sending },
+            new ApprovalEmail { RefEntityType = DesignReviewEmails.RefType, RefEntityId = review.Id + 100, Status = ApprovalEmail.Pending });
+        await db.SaveChangesAsync();
+
+        var impact = await DeletionImpactPlanner.ForDesignProjectAsync(db, dossier.Id, CancellationToken.None);
+
+        Assert.Contains(impact!.Items, item => item.Key == "design.approvalEmails"
+            && item.Action == DeletionImpactActions.Delete && item.Count == 1);
+        Assert.Contains(impact.Items, item => item.Key == "design.approvalEmailsPending"
+            && item.Action == DeletionImpactActions.Block && item.Count == 1);
+    }
+
+    [Fact]
     public async Task DesignProjectDeletionImpact_ListsTheDossiersConstructionWorkAsUnlink()
     {
         var (project, dossier) = await SeedProjectWithDossierAsync();

@@ -12,7 +12,8 @@ public sealed class IfcApprovalReminderService(
     AppDbContext db,
     INotificationService notifications,
     IPermissionService permissions,
-    ILogger<IfcApprovalReminderService> logger)
+    ILogger<IfcApprovalReminderService> logger,
+    IfcReleaseEmails approvalEmails)
 {
     public const string TemplateCode = "design-ifc.approval-overdue";
 
@@ -73,6 +74,22 @@ public sealed class IfcApprovalReminderService(
             if (await db.CrmDueReminders.AnyAsync(sent => sent.Kind == record.Kind &&
                     sent.EntityId == record.EntityId && sent.DueDate == record.DueDate, ct)) continue;
             db.CrmDueReminders.Add(record);
+            // Queued with the claim, so a run that loses the claim (unique key) leaves no email behind.
+            if (release.SubmittedByUserId is int sender)
+            {
+                try
+                {
+                    await approvalEmails.EnqueueOverdueAsync(release.Id, release.ReleaseNumber, release.Title,
+                        release.ProjectCode, holder, sender, release.CreatedByUserId, step.Name,
+                        due.ToString("dd/MM/yyyy HH:mm"), ct);
+                }
+                catch (Exception exception) when (exception is not OperationCanceledException)
+                {
+                    // The in-app reminder still goes out; one bad release must not stop the others.
+                    logger.LogWarning(exception,
+                        "IFC release {Id} overdue email was not queued. Remind the approver.", release.Id);
+                }
+            }
             try
             {
                 await db.SaveChangesAsync(ct);
@@ -80,7 +97,7 @@ public sealed class IfcApprovalReminderService(
             catch (DbUpdateException)
             {
                 // Another run claimed this reminder first (unique key).
-                db.Entry(record).State = EntityState.Detached;
+                db.ChangeTracker.Clear();
                 continue;
             }
             try

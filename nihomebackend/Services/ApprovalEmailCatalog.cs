@@ -39,6 +39,38 @@ public static class ApprovalEmailCatalog
         """.Replace("[[intro]]", intro).Replace("[[action]]", action),
         footer);
 
+    // Declared before All: static fields start in file order, and All reads them while it is built.
+    private static readonly Dictionary<string, string> AppendixSample = new() { ["appendixTitle"] = "VO1 – Thay đổi vật liệu sàn" };
+    private static readonly Dictionary<string, string> TenderSample = new()
+    {
+        ["tenderName"] = "TD-2026-014 · Nhà xưởng Tân Uyên giai đoạn 2",
+        ["stage"] = "Lập kế hoạch thầu",
+    };
+    private static readonly Dictionary<string, string> ReviewSample = new()
+    {
+        ["reviewTitle"] = "Hồ sơ Concept nhà xưởng Tân Uyên",
+        ["designStage"] = "Thiết kế ý tưởng",
+        ["projectName"] = "DP-2026-0007 · Nhà xưởng Tân Uyên giai đoạn 2",
+    };
+    private static readonly Dictionary<string, string> IfcSample = new()
+    {
+        ["releaseNumber"] = "IFC-2026-003",
+        ["releaseTitle"] = "Kết cấu móng và tầng hầm",
+        ["projectCode"] = "DP-2026-0007",
+        ["stepName"] = "Chủ nhiệm đồ án",
+    };
+    private static readonly Dictionary<string, string> DesignTaskSample = new()
+    {
+        ["taskCode"] = "TK-014",
+        ["taskTitle"] = "Bản vẽ kết cấu móng",
+        ["projectName"] = "DP-2026-0007 · Nhà xưởng Tân Uyên giai đoạn 2",
+    };
+    private static readonly Dictionary<string, string> OpportunitySample = new()
+    {
+        ["opportunityName"] = "Nhà xưởng Tân Uyên giai đoạn 2",
+        ["customerName"] = "Công ty Minh Long",
+    };
+
     public static readonly IReadOnlyList<ApprovalEmailDefinition> All =
     [
         new("contract.review-requested", ApprovalEmailKinds.Request, PendingApprovalSources.ContractReview,
@@ -150,6 +182,13 @@ public static class ApprovalEmailCatalog
             Body("YÊU CẦU DUYỆT PHÁT HÀNH IFC · {{releaseNumber}}",
                 "<strong>{{senderName}}</strong> đề nghị anh/chị duyệt bước <strong>{{stepName}}</strong> của gói IFC <strong>{{releaseNumber}} · {{releaseTitle}}</strong> (dự án {{projectCode}}).",
                 "Mở gói IFC để duyệt", IfcFooter)),
+        new("ifc-release.approval-overdue", ApprovalEmailKinds.Request, PendingApprovalSources.IfcRelease,
+            "approvalEmail.ifc.overdue", [.. IfcTokens, "dueAt"],
+            Sample(extra: IfcSample.Concat(new Dictionary<string, string> { ["dueAt"] = "05/12/2026 09:00" }).ToDictionary()),
+            "NICON – Quá hạn duyệt bước {{stepName}} của gói IFC {{releaseNumber}}",
+            Body("QUÁ HẠN DUYỆT GÓI IFC · {{releaseNumber}}",
+                "Bước <strong>{{stepName}}</strong> của gói IFC <strong>{{releaseNumber}} · {{releaseTitle}}</strong> (dự án {{projectCode}}, do <strong>{{senderName}}</strong> gửi duyệt) đã quá hạn từ <strong>{{dueAt}}</strong> và đang chờ anh/chị.",
+                "Mở gói IFC để duyệt", IfcFooter)),
         new("ifc-release.released", ApprovalEmailKinds.Result, PendingApprovalSources.IfcRelease,
             "approvalEmail.ifc.released", IfcTokens, Sample(extra: IfcSample),
             "NICON – Gói IFC {{releaseNumber}} đã được phát hành",
@@ -187,37 +226,6 @@ public static class ApprovalEmailCatalog
     public static ApprovalEmailDefinition? Find(string code) => All.FirstOrDefault(d => d.Code == code);
 
     public static bool IsManaged(string code) => Find(code) is not null;
-
-    private static readonly Dictionary<string, string> AppendixSample = new() { ["appendixTitle"] = "VO1 – Thay đổi vật liệu sàn" };
-    private static readonly Dictionary<string, string> TenderSample = new()
-    {
-        ["tenderName"] = "TD-2026-014 · Nhà xưởng Tân Uyên giai đoạn 2",
-        ["stage"] = "Lập kế hoạch thầu",
-    };
-    private static readonly Dictionary<string, string> ReviewSample = new()
-    {
-        ["reviewTitle"] = "Hồ sơ Concept nhà xưởng Tân Uyên",
-        ["designStage"] = "Thiết kế ý tưởng",
-        ["projectName"] = "DP-2026-0007 · Nhà xưởng Tân Uyên giai đoạn 2",
-    };
-    private static readonly Dictionary<string, string> IfcSample = new()
-    {
-        ["releaseNumber"] = "IFC-2026-003",
-        ["releaseTitle"] = "Kết cấu móng và tầng hầm",
-        ["projectCode"] = "DP-2026-0007",
-        ["stepName"] = "Chủ nhiệm đồ án",
-    };
-    private static readonly Dictionary<string, string> DesignTaskSample = new()
-    {
-        ["taskCode"] = "TK-014",
-        ["taskTitle"] = "Bản vẽ kết cấu móng",
-        ["projectName"] = "DP-2026-0007 · Nhà xưởng Tân Uyên giai đoạn 2",
-    };
-    private static readonly Dictionary<string, string> OpportunitySample = new()
-    {
-        ["opportunityName"] = "Nhà xưởng Tân Uyên giai đoạn 2",
-        ["customerName"] = "Công ty Minh Long",
-    };
 
     private static Dictionary<string, string> Sample(string? reason = null, Dictionary<string, string>? extra = null)
     {

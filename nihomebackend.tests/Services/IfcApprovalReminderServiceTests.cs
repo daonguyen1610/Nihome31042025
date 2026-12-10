@@ -28,8 +28,19 @@ public sealed class IfcApprovalReminderServiceTests : IDisposable
     {
         permissions.Setup(item => item.HasAsync(It.IsAny<int>(), "design.ifc.release", It.IsAny<CancellationToken>()))
             .ReturnsAsync(true);
+        db.ApprovalEmailTemplates.AddRange(ApprovalEmailCatalog.All.Select(definition => new ApprovalEmailTemplate
+        {
+            Code = definition.Code,
+            SubjectVi = definition.DefaultSubject,
+            BodyVi = definition.DefaultBody,
+        }));
+        // The worker has no HTTP request, as in production.
+        var approvalEmails = new IfcReleaseEmails(db,
+            new ApprovalEmailService(db, Mock.Of<IEmailService>(), notifications.Object,
+                NullLogger<ApprovalEmailService>.Instance),
+            Mock.Of<Microsoft.AspNetCore.Http.IHttpContextAccessor>(), NullLogger<IfcReleaseEmails>.Instance);
         service = new IfcApprovalReminderService(db, notifications.Object, permissions.Object,
-            NullLogger<IfcApprovalReminderService>.Instance);
+            NullLogger<IfcApprovalReminderService>.Instance, approvalEmails);
         chuNhiem = Staff("0911777001", "Lê Thị Chủ Nhiệm");
         projectManager = Staff("0911777002", "Trần Văn PM");
         preparer = Staff("0911777003", "Phạm Văn Chủ Trì");
@@ -72,6 +83,37 @@ public sealed class IfcApprovalReminderServiceTests : IDisposable
                 && data["stepName"] == "Chủ nhiệm kiểm tra"),
             "IfcRelease", release.Id, $"/admin/ifc-releases/{release.Id}", It.IsAny<string>()), Times.Once);
         Assert.Equal(1, await db.CrmDueReminders.CountAsync(r => r.Kind == CrmDueReminderKinds.IfcApprovalOverdue));
+    }
+
+    [Fact]
+    public async Task OverdueStep_EmailsItsHolderOnceWithTheSiteAddressOfTheRequestEmail()
+    {
+        var release = Waiting(startedHoursAgo: 30, slaHours: 24);
+        QueueRequestEmail(release);
+
+        await service.SendOverdueAsync(Now, CancellationToken.None);
+        await service.SendOverdueAsync(Now.AddMinutes(15), CancellationToken.None);
+
+        var email = Assert.Single(await db.ApprovalEmails
+            .Where(item => item.TemplateCode == IfcReleaseEmails.Overdue).ToListAsync());
+        Assert.Equal(chuNhiem.Id, email.ToUserId);
+        var body = System.Net.WebUtility.HtmlDecode(email.Body);
+        Assert.Contains($"https://nihome.test/admin/ifc-releases/{release.Id}", body);
+        Assert.Contains("Chủ nhiệm kiểm tra", body);
+    }
+
+    [Fact]
+    public async Task OverdueStep_WithoutARequestEmail_StillNotifiesInAppButQueuesNoEmail()
+    {
+        var release = Waiting(startedHoursAgo: 30, slaHours: 24);
+
+        await service.SendOverdueAsync(Now, CancellationToken.None);
+
+        Assert.Empty(await db.ApprovalEmails.Where(item => item.TemplateCode == IfcReleaseEmails.Overdue).ToListAsync());
+        Assert.Equal(1, await db.CrmDueReminders.CountAsync(r => r.Kind == CrmDueReminderKinds.IfcApprovalOverdue));
+        notifications.Verify(item => item.NotifyFromTemplateAsync(chuNhiem.Id,
+            IfcApprovalReminderService.TemplateCode, It.IsAny<IDictionary<string, string>>(), "IfcRelease", release.Id,
+            It.IsAny<string>(), It.IsAny<string>()), Times.Once);
     }
 
     [Fact]
@@ -148,6 +190,23 @@ public sealed class IfcApprovalReminderServiceTests : IDisposable
         await service.SendOverdueAsync(Now, CancellationToken.None);
 
         notifications.VerifyNoOtherCalls();
+    }
+
+    /// <summary>The email the send queued earlier, whose link carries the address the site was opened from.</summary>
+    private void QueueRequestEmail(IfcRelease release)
+    {
+        db.ApprovalEmails.Add(new ApprovalEmail
+        {
+            TemplateCode = IfcReleaseEmails.Requested,
+            RefEntityType = IfcReleaseEmails.RefType,
+            RefEntityId = release.Id,
+            ToUserId = chuNhiem.Id,
+            ToEmail = chuNhiem.Email!,
+            Subject = "Gói IFC chờ duyệt",
+            Body = $"<p><a href=\"https://nihome.test/admin/ifc-releases/{release.Id}\">Mở</a></p>",
+            Status = ApprovalEmail.Sent,
+        });
+        db.SaveChanges();
     }
 
     private List<QuoteApprovalStep> NewSteps(DateTime startedAt) =>
