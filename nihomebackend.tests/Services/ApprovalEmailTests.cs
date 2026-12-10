@@ -216,6 +216,66 @@ public class ApprovalEmailDeliveryTests : IDisposable
         _mail.Verify(m => m.SendEmailWithCcAsync(It.IsAny<string>(), It.IsAny<IReadOnlyCollection<string>>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
+    private void Template(bool enabled)
+    {
+        var definition = ApprovalEmailCatalog.Find("contract.review-requested")!;
+        _db.ApprovalEmailTemplates.Add(new ApprovalEmailTemplate
+        {
+            Code = definition.Code,
+            Enabled = enabled,
+            SubjectVi = definition.DefaultSubject,
+            BodyVi = definition.DefaultBody,
+            RowVersion = [1],
+        });
+        _db.SaveChanges();
+    }
+
+    [Fact]
+    public async Task Preview_IsTheRowThatIsQueued()
+    {
+        Template(enabled: true);
+        var values = new Dictionary<string, string> { ["senderName"] = "Bình", ["contractNumber"] = "HD-01" };
+
+        var preview = await _sut.PreviewRequestAsync("contract.review-requested", "Contract", 1, _user, _user,
+            new HashSet<int>(), values, "https://nihome.example/admin/contracts/1", CancellationToken.None);
+        await _sut.EnqueueRequestAsync("contract.review-requested", "Contract", 1, _user, _user,
+            new HashSet<int>(), values, "https://nihome.example/admin/contracts/1", CancellationToken.None);
+        await _db.SaveChangesAsync();
+
+        var queued = Assert.Single(_db.ApprovalEmails);
+        Assert.NotNull(preview);
+        Assert.Equal((preview.ToEmail, preview.CcEmailsJson, preview.Subject, preview.Body),
+            (queued.ToEmail, queued.CcEmailsJson, queued.Subject, queued.Body));
+        Assert.Contains("HD-01", queued.Body);
+    }
+
+    [Fact]
+    public async Task SwitchedOff_PreviewsNothing_AndQueuesNothing()
+    {
+        Template(enabled: false);
+
+        var preview = await _sut.PreviewRequestAsync("contract.review-requested", "Contract", 1, _user, _user,
+            new HashSet<int>(), [], "https://nihome.example/admin/contracts/1", CancellationToken.None);
+        await _sut.EnqueueResultAsync("contract.review-requested", "Contract", 1, _user, [_user], [],
+            "https://nihome.example/admin/contracts/1", CancellationToken.None);
+        await _db.SaveChangesAsync();
+
+        Assert.Null(preview);
+        Assert.Empty(_db.ApprovalEmails);
+    }
+
+    [Fact]
+    public async Task Cancelled_IsNeverSent_NorResent()
+    {
+        var row = Queue(status: ApprovalEmail.Cancelled);
+
+        await _sut.SendDueAsync(CancellationToken.None);
+
+        Assert.Equal(ApprovalEmail.Cancelled, row.Status);
+        await Assert.ThrowsAsync<ApprovalEmailException>(() => _sut.ResendAsync(row.Id, CancellationToken.None));
+        _mail.Verify(m => m.SendEmailWithCcAsync(It.IsAny<string>(), It.IsAny<IReadOnlyCollection<string>>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
     [Fact]
     public async Task RevokedDelegation_StopsTheDelegateRow()
     {
