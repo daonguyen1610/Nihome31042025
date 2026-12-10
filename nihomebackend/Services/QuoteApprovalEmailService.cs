@@ -73,7 +73,7 @@ public sealed class QuoteApprovalEmailService(AppDbContext db, IDataProtectionPr
     public async Task<IReadOnlyList<QuoteApprovalCandidateResponse>> CandidatesAsync(int callerId, int? ownerUserId,
         int? creatorUserId, CancellationToken ct) =>
         (await ChainAsync(callerId, ownerUserId, creatorUserId, ct))[0].Candidates
-            .Where(user => ContactValidation.IsValidEmail(user.Email)).ToList();
+            .Where(user => ApprovalEmailRecipients.HasEmail(user.Email)).ToList();
 
     /// <summary>
     /// Fixes the chain for a submission: the chosen person for each step that needs a choice,
