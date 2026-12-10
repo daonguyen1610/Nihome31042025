@@ -154,7 +154,7 @@ public sealed class ProjectScheduleServiceTests
     }
 
     [Fact]
-    public async Task Submit_does_not_leave_pending_revision_when_email_cannot_be_queued()
+    public async Task Submit_does_not_leave_pending_revision_when_the_approver_has_no_valid_email()
     {
         await using var db = DbContextFactory.CreateRelational();
         var (parentNode, _) = SeedProject(db);
@@ -167,9 +167,9 @@ public sealed class ProjectScheduleServiceTests
             Id = 85,
             RoleEntity = role,
             PhoneNumber = "0900000085",
-            Email = "approver@nihome.test",
+            Email = "not-an-email",
         });
-        db.SiteSettings.Add(new SiteSettings { ProjectScheduleEmailSubjectTemplate = new string('X', 201) });
+        SeedEmailing(db);
         var revision = new ProjectScheduleRevision
         {
             OperationalProjectId = ProjectId,
@@ -183,7 +183,7 @@ public sealed class ProjectScheduleServiceTests
         await db.SaveChangesAsync();
 
         var service = CreateService(db);
-        await Assert.ThrowsAsync<ArgumentException>(() => service.SubmitAsync(ProjectId, revision.Id,
+        await Assert.ThrowsAsync<ApprovalEmailMissingException>(() => service.SubmitAsync(ProjectId, revision.Id,
             new SubmitProjectScheduleRevisionRequest
             {
                 ApproverUserId = 85,
@@ -194,7 +194,7 @@ public sealed class ProjectScheduleServiceTests
         var persisted = await db.ProjectScheduleRevisions.AsNoTracking().SingleAsync(item => item.Id == revision.Id);
         Assert.Equal(ProjectScheduleRevisionStatus.Draft, persisted.Status);
         Assert.Null(persisted.SubmittedAt);
-        Assert.False(await db.ProjectScheduleEmails.AnyAsync(item => item.RevisionId == revision.Id));
+        Assert.False(await db.ApprovalEmails.AnyAsync());
     }
 
     [Fact]
@@ -213,6 +213,7 @@ public sealed class ProjectScheduleServiceTests
             PhoneNumber = "0900000085",
             Email = "approver@nihome.test",
         });
+        SeedEmailing(db);
         var revision = new ProjectScheduleRevision
         {
             OperationalProjectId = ProjectId,
@@ -244,7 +245,20 @@ public sealed class ProjectScheduleServiceTests
             PreviewToken = reassignedPreview.PreviewToken,
         }, CallerId, default);
 
-        Assert.Equal(1, await db.ProjectScheduleEmails.CountAsync(item => item.RevisionId == revision.Id));
+        var request = Assert.Single(await db.ApprovalEmails.ToListAsync());
+        Assert.Equal((ProjectScheduleNotifier.Requested, 85), (request.TemplateCode, request.ToUserId));
+    }
+
+    /// <summary>The shared email templates and the CRM author, so a send can queue its email.</summary>
+    private static void SeedEmailing(AppDbContext db)
+    {
+        db.Users.Add(new ApplicationUser { Id = CallerId, PhoneNumber = "0900000007", Email = "crm.author@nihome.test", FullName = "Lê CRM" });
+        db.ApprovalEmailTemplates.AddRange(ApprovalEmailCatalog.All.Select(d => new ApprovalEmailTemplate
+        {
+            Code = d.Code,
+            SubjectVi = d.DefaultSubject,
+            BodyVi = d.DefaultBody,
+        }));
     }
 
     private static (Guid Parent, Guid Child) SeedProject(AppDbContext db)
@@ -405,8 +419,11 @@ public sealed class ProjectScheduleServiceTests
         permissions.Setup(service => service.HasAsync(
                 It.IsAny<int>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(true);
+        var notifier = new ProjectScheduleNotifier(db,
+            new ApprovalEmailService(db, Mock.Of<IEmailService>(), Mock.Of<INotificationService>(), NullLogger<ApprovalEmailService>.Instance),
+            TestHttpContext.ServedFrom("https://nicon.example.test"), NullLogger<ProjectScheduleNotifier>.Instance);
         return new ProjectScheduleService(db, access.Object, permissions.Object,
-            Mock.Of<INotificationService>(), new EphemeralDataProtectionProvider(), NullLogger<ProjectScheduleService>.Instance);
+            Mock.Of<INotificationService>(), new EphemeralDataProtectionProvider(), NullLogger<ProjectScheduleService>.Instance, notifier);
     }
 }
 

@@ -1,4 +1,3 @@
-using System.Data.Common;
 using System.Security.Claims;
 using System.Text.Json;
 using Microsoft.AspNetCore.DataProtection;
@@ -61,44 +60,6 @@ public sealed class CmScheduleConcurrencyTests
         // controller execution above only maps actual SQL deadlock conflicts.
     }
 
-    [SqlEvidenceFact]
-    public async Task CancellationAfterOutboxSelection_DoesNotSendObsoleteApproval()
-    {
-        await using var fixture = await ScheduleDatabase.CreateAsync();
-        await using (var setup = fixture.Context())
-        {
-            var baseline = await setup.CmScheduleBaselines.SingleAsync();
-            baseline.Status = "PendingApproval";
-            setup.ProjectScheduleEmails.Add(new ProjectScheduleEmail { OperationalProjectId = fixture.ProjectId, RevisionId = baseline.CrmRevisionId, CmScheduleBaselineId = baseline.Id, ToEmail = "pm@example.test", Subject = "CM approval", Body = "<p>CM approval</p>" });
-            await setup.SaveChangesAsync();
-        }
-        var intercept = new BeforeEmailReload(async () =>
-        {
-            await using var cancel = fixture.Context();
-            (await cancel.CmScheduleBaselines.SingleAsync()).Status = "Cancelled";
-            (await cancel.ProjectScheduleEmails.SingleAsync()).Status = ProjectScheduleEmail.CancelledStatus;
-            await cancel.SaveChangesAsync();
-        });
-        await using var db = fixture.Context(intercept);
-        var sink = new CountingEmail();
-        var translations = new TranslationService(db, new MemoryCache(new MemoryCacheOptions()));
-        var service = new ProjectScheduleEmailService(db, sink, new NotificationService(db, sink, translations, NullLogger<NotificationService>.Instance), NullLogger<ProjectScheduleEmailService>.Instance);
-        (await service.SendPendingAsync(default)).Should().Be(0);
-        intercept.Triggered.Should().BeTrue("the test must cancel after selecting the due email, before loading it");
-        sink.Count.Should().Be(0);
-        await using var verify = fixture.Context();
-        (await verify.ProjectScheduleEmails.SingleAsync()).Status.Should().Be(ProjectScheduleEmail.CancelledStatus);
-    }
-    private sealed class BeforeEmailReload(Func<Task> cancel) : DbCommandInterceptor
-    {
-        public bool Triggered { get; private set; }
-        public override async ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(DbCommand command, CommandEventData eventData, InterceptionResult<DbDataReader> result, CancellationToken cancellationToken = default)
-        {
-            if (!Triggered && command.CommandText.Contains("FROM [project_schedule_emails]", StringComparison.Ordinal) && command.CommandText.Contains("WHERE [p].[Id] =", StringComparison.Ordinal))
-            { Triggered = true; await cancel(); }
-            return result;
-        }
-    }
     private sealed class CountingEmail : IEmailService
     {
         public int Count { get; private set; }
