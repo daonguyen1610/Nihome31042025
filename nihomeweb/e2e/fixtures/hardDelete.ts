@@ -10,10 +10,33 @@ interface DeletionImpact {
 const PENDING_APPROVAL_EMAILS = new Set([
   "quote.pendingApprovalEmails",
   "contract.approvalEmailsPending",
+  "design.approvalEmailsPending",
+  "workTasks.approvalEmailsPending",
+  "workPackages.taskApprovalEmailsPending",
+  "operations.approvalEmailsPending",
 ]);
 
+/** Waits until the worker has sent the approval emails that block the hard delete of a root. */
+export async function waitForApprovalEmailsSent(
+  api: APIRequestContext,
+  headers: { Authorization: string },
+  resourcePath: string,
+) {
+  await expect
+    .poll(
+      async () => {
+        const impact = (await (
+          await api.get(`${resourcePath}/deletion-impact`, { headers })
+        ).json()) as DeletionImpact;
+        return waitsOnlyOnPendingApprovalEmails(impact);
+      },
+      { timeout: 60_000, intervals: [2_000] },
+    )
+    .toBe(false);
+}
+
 /**
- * Approving a quote or a contract review queues an email in the durable outbox. The hard
+ * Approving a quote, a contract review or a task queues an email in the durable outbox. The hard
  * delete plan blocks while that email is still pending, so cleanup must wait
  * for the worker, the same way the approval helper waits for the request
  * email. Only a plan whose blockers are all pending approval emails qualifies.
