@@ -286,7 +286,10 @@ export const DesignReviewsTab = ({
     () => recipientCandidates.filter(hasValidEmail),
     [recipientCandidates],
   );
-  const recipientsWithoutEmail = recipientCandidates.filter((person) => !hasValidEmail(person));
+  const recipientsWithoutEmail = useMemo(
+    () => recipientCandidates.filter((person) => !hasValidEmail(person)),
+    [recipientCandidates],
+  );
   const departments = useMemo(() => {
     const byId = new Map<number, string>();
     recipientCandidates.forEach((person) => {

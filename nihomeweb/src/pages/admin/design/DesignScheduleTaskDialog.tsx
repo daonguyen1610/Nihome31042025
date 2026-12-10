@@ -190,7 +190,10 @@ export const DesignScheduleTaskDialog = ({
     () => activeMembers.filter((member) => member.id !== form.assigneeMemberId),
     [activeMembers, form.assigneeMemberId],
   );
-  const approversWithoutEmail = approverCandidates.filter((member) => !hasValidEmail(member));
+  const approversWithoutEmail = useMemo(
+    () => approverCandidates.filter((member) => !hasValidEmail(member)),
+    [approverCandidates],
+  );
   const availablePredecessors = useMemo(
     () => tasks.filter((item) => item.id !== task?.id),
     [tasks, task],
@@ -211,6 +214,12 @@ export const DesignScheduleTaskDialog = ({
     setBaseStatus(task?.status ?? "NotStarted");
     idempotencyKey.current = newIdempotencyKey();
   }, [open, task, initialPhaseId, phases, departments, taskWeightTotals]);
+
+  // An approver who cannot get the email leaves the list, so the old choice must not stay selected unseen.
+  useEffect(() => {
+    if (approversWithoutEmail.some((member) => member.id === form.approverMemberId))
+      setForm((current) => ({ ...current, approverMemberId: 0 }));
+  }, [approversWithoutEmail, form.approverMemberId]);
 
   useEffect(() => {
     if (!open) return;

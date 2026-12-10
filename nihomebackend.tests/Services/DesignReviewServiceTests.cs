@@ -656,6 +656,7 @@ public sealed class DesignReviewServiceTests : IDisposable
     public async Task RecipientCandidates_CarryTheEmailSoTheScreenCanHideUnreachablePeople()
     {
         var email = (await db.Users.SingleAsync(item => item.Id == recipientId)).Email;
+        Assert.False(string.IsNullOrWhiteSpace(email));
 
         var candidates = await service.ListRecipientCandidatesAsync(projectId, managerId, default);
 
