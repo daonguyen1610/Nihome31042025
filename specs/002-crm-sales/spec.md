@@ -19,7 +19,7 @@
 | Khách hàng, người liên hệ, lịch sử chăm sóc, lĩnh vực kinh doanh | Implemented | |
 | Lead có phân khúc, chuyển Lead thành Cơ hội và Dự án | Implemented | |
 | Cơ hội 5 bước, Kanban, lý do Thua | Implemented | |
-| Cổng 1, phiếu đánh giá cơ hội PH-01 | Implemented | NICON xác nhận người duyệt mặc định ngày 10/12/2026 (xem User Story 2) |
+| Cổng 1, phiếu đánh giá cơ hội PH-01 | Implemented | Chủ sản phẩm xác nhận người duyệt mặc định thay NICON ngày 10/12/2026 (xem User Story 2) |
 | Báo giá: Suất đầu tư, BOQ, phiên bản, Excel 4 ngôn ngữ, gửi khách | Implemented | |
 | Báo giá BOQ khi BOQ dự án mới nhất là Mẫu BOQ khác: nhập tay tổng giá trị (#575) | Implemented | FR-009a; spec 006 FR-004b |
 | Luồng duyệt báo giá, Tài chính rà soát thương mại | Implemented | |
@@ -78,7 +78,7 @@ flowchart TD
   E -->|"Dừng, cần lý do thua"| G["Cơ hội Thua"]
 ```
 
-NICON xác nhận người duyệt mặc định ngày 10/12/2026. Khi chưa cấu hình luồng, code dùng Trưởng bộ phận Kinh doanh kiểm tra rồi Ban Giám đốc duyệt; ADMIN đổi được ở Cài đặt, Luồng duyệt. Người gửi và người phụ trách Cơ hội không được duyệt.
+Chủ sản phẩm xác nhận người duyệt mặc định thay NICON ngày 10/12/2026. Khi chưa cấu hình luồng, code dùng Trưởng bộ phận Kinh doanh kiểm tra rồi Ban Giám đốc duyệt; ADMIN đổi được ở Cài đặt, Luồng duyệt. Người gửi và người phụ trách Cơ hội không được duyệt.
 
 ### Giá báo giá theo phương thức BOQ
 
@@ -226,7 +226,7 @@ Nhân viên Kinh doanh chuyển Lead thành Cơ hội. Hệ thống tạo hoặc
 
 ### User Story 2 - Cổng 1 đánh giá cơ hội (Priority: P1)
 
-**Đã chốt (10/12/2026)**: câu M-01 (Góp ý lập trình v2, 19/11/2026) ghi Ban giám đốc duyệt Cổng 1. NICON xác nhận mặc định hiện tại đúng: Trưởng bộ phận Kinh doanh kiểm tra, rồi Ban giám đốc duyệt. ADMIN đổi được ở Cài đặt, Luồng duyệt.
+**Đã chốt (10/12/2026)**: câu M-01 (Góp ý lập trình v2, 19/11/2026) ghi Ban giám đốc duyệt Cổng 1. Chủ sản phẩm xác nhận thay NICON rằng mặc định hiện tại đúng: Trưởng bộ phận Kinh doanh kiểm tra, rồi Ban giám đốc duyệt. ADMIN đổi được ở Cài đặt, Luồng duyệt.
 
 Cơ hội ở Tiếp cận hoặc Khảo sát phải qua Cổng 1 trước khi tạo báo giá, chuyển Báo giá/Đấu thầu hoặc tạo hợp đồng.
 
