@@ -695,6 +695,8 @@ public class IfcReleaseServiceTests : IDisposable
         await ApproveAsync(release.Id, _projectManagerId);
 
         var emails = _db.ApprovalEmails.AsNoTracking().OrderBy(item => item.Id).ToList();
+        // Saved for the overdue email, which the worker sends without a request.
+        Assert.Equal("https://nihome.test", (await _db.IfcReleases.AsNoTracking().SingleAsync(item => item.Id == release.Id)).LinkOrigin);
         Assert.Equal([IfcReleaseEmails.Requested, IfcReleaseEmails.Requested, IfcReleaseEmails.Released],
             emails.Select(item => item.TemplateCode));
         Assert.Equal([_designManagerId, _projectManagerId, _userId], emails.Select(item => item.ToUserId));

@@ -3505,6 +3505,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             b.Property(r => r.Note).HasMaxLength(4000);
             b.Property(r => r.Status).HasConversion<string>().HasMaxLength(30);
             b.Property(r => r.CancelReason).HasMaxLength(DesignRecordCancellation.MaxReasonLength);
+            b.Property(r => r.LinkOrigin).HasMaxLength(200);
 
             b.HasOne(r => r.DesignProject)
                 .WithMany()

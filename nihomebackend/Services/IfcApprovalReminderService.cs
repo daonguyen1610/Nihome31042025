@@ -37,6 +37,7 @@ public sealed class IfcApprovalReminderService(
                 release.ApprovalStepIndex,
                 release.CreatedByUserId,
                 release.SubmittedByUserId,
+                release.LinkOrigin,
                 Decisions = release.Decisions.ToList(),
             }).ToListAsync(ct);
         if (waiting.Count == 0) return;
@@ -81,7 +82,7 @@ public sealed class IfcApprovalReminderService(
                 {
                     await approvalEmails.EnqueueOverdueAsync(release.Id, release.ReleaseNumber, release.Title,
                         release.ProjectCode, holder, sender, release.CreatedByUserId, step.Name,
-                        due.ToString("dd/MM/yyyy HH:mm"), ct);
+                        due.ToString("dd/MM/yyyy HH:mm"), release.LinkOrigin, ct);
                 }
                 catch (Exception exception) when (exception is not OperationCanceledException)
                 {

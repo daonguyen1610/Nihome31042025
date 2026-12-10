@@ -1,4 +1,3 @@
-using System.Text.RegularExpressions;
 using Microsoft.EntityFrameworkCore;
 using NihomeBackend.Data;
 using NihomeBackend.Models;
@@ -36,15 +35,15 @@ public sealed class IfcReleaseEmails(AppDbContext db, ApprovalEmailService email
 
     /// <summary>
     /// The reminder for a step past its hours goes to the holder like the request did. The background worker has no
-    /// request to take the site address from, so the link reuses the address of the release's last request email; with
-    /// none queued (switch off, or sent outside a request) the reminder is skipped.
+    /// request, so the link uses <paramref name="origin"/>, the site address saved when the step opened; without one
+    /// (step opened before the address was saved) only the in-app reminder goes out.
     /// </summary>
     public async Task EnqueueOverdueAsync(int releaseId, string releaseNumber, string title, string projectCode, int holderId,
-        int submitterId, int? creatorId, string stepName, string dueAt, CancellationToken ct)
+        int submitterId, int? creatorId, string stepName, string dueAt, string? origin, CancellationToken ct)
     {
-        if (await OriginOfLastRequestAsync(releaseId, ct) is not { } origin)
+        if (origin is null)
         {
-            Logger.LogWarning("Approval email skipped: operation=enqueue-overdue outcome=no-request-email refType={RefType} refId={RefId}",
+            Logger.LogWarning("Approval email skipped: operation=enqueue-overdue outcome=no-origin refType={RefType} refId={RefId}",
                 RefType, releaseId);
             return;
         }
@@ -56,16 +55,6 @@ public sealed class IfcReleaseEmails(AppDbContext db, ApprovalEmailService email
     }
 
     private static string PathOf(int releaseId) => $"/admin/ifc-releases/{releaseId}";
-
-    private async Task<string?> OriginOfLastRequestAsync(int releaseId, CancellationToken ct)
-    {
-        var body = await db.ApprovalEmails.AsNoTracking()
-            .Where(item => item.RefEntityType == RefType && item.RefEntityId == releaseId && item.TemplateCode == Requested)
-            .OrderByDescending(item => item.Id).Select(item => item.Body).FirstOrDefaultAsync(ct);
-        var match = body is null ? null : Regex.Match(body, $"href=\"(?<origin>https?://[^\"]+?){Regex.Escape(PathOf(releaseId))}\"",
-            RegexOptions.IgnoreCase);
-        return match is { Success: true } ? match.Groups["origin"].Value : null;
-    }
 
     /// <summary>The result goes to <paramref name="recipientId"/>; <paramref name="deciderId"/>, a delegate and <paramref name="alsoCcUserId"/> are copied.</summary>
     public async Task EnqueueResultAsync(string code, IfcRelease release, int recipientId, int deciderId, int? actedByUserId,

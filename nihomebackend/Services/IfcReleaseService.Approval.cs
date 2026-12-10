@@ -388,7 +388,10 @@ public partial class IfcReleaseService
 
     private async Task QueueRequestEmailAsync(IfcRelease entity, QuoteApprovalStep step, int submitterUserId, CancellationToken ct)
     {
-        if (approvalEmails is null || await HolderOfAsync(step, entity.DesignProjectId, ct) is not int holder) return;
+        if (approvalEmails is null) return;
+        // Kept even when the request email is switched off: the overdue email has its own switch.
+        entity.LinkOrigin = approvalEmails.RequestOrigin ?? entity.LinkOrigin;
+        if (await HolderOfAsync(step, entity.DesignProjectId, ct) is not int holder) return;
         await approvalEmails.EnqueueRequestAsync(entity, holder, submitterUserId, step.Name, ct);
     }
 

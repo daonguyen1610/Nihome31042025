@@ -86,10 +86,10 @@ public sealed class IfcApprovalReminderServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task OverdueStep_EmailsItsHolderOnceWithTheSiteAddressOfTheRequestEmail()
+    public async Task OverdueStep_EmailsItsHolderOnceWithTheSiteAddressSavedWhenTheStepOpened()
     {
+        // The request email switch is off: no request email exists, the overdue email has its own switch.
         var release = Waiting(startedHoursAgo: 30, slaHours: 24);
-        QueueRequestEmail(release);
 
         await service.SendOverdueAsync(Now, CancellationToken.None);
         await service.SendOverdueAsync(Now.AddMinutes(15), CancellationToken.None);
@@ -103,9 +103,11 @@ public sealed class IfcApprovalReminderServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task OverdueStep_WithoutARequestEmail_StillNotifiesInAppButQueuesNoEmail()
+    public async Task OverdueStep_WithoutASavedSiteAddress_StillNotifiesInAppButQueuesNoEmail()
     {
         var release = Waiting(startedHoursAgo: 30, slaHours: 24);
+        release.LinkOrigin = null;
+        db.SaveChanges();
 
         await service.SendOverdueAsync(Now, CancellationToken.None);
 
@@ -192,23 +194,6 @@ public sealed class IfcApprovalReminderServiceTests : IDisposable
         notifications.VerifyNoOtherCalls();
     }
 
-    /// <summary>The email the send queued earlier, whose link carries the address the site was opened from.</summary>
-    private void QueueRequestEmail(IfcRelease release)
-    {
-        db.ApprovalEmails.Add(new ApprovalEmail
-        {
-            TemplateCode = IfcReleaseEmails.Requested,
-            RefEntityType = IfcReleaseEmails.RefType,
-            RefEntityId = release.Id,
-            ToUserId = chuNhiem.Id,
-            ToEmail = chuNhiem.Email!,
-            Subject = "Gói IFC chờ duyệt",
-            Body = $"<p><A HREF=\"https://nihome.test/admin/ifc-releases/{release.Id}\">Mở</A></p>",
-            Status = ApprovalEmail.Sent,
-        });
-        db.SaveChanges();
-    }
-
     private List<QuoteApprovalStep> NewSteps(DateTime startedAt) =>
     [
         new(1, "Chủ nhiệm kiểm tra", "DESIGN_MANAGER", null, 24, chuNhiem.Id, chuNhiem.FullName!, startedAt, null),
@@ -232,6 +217,7 @@ public sealed class IfcApprovalReminderServiceTests : IDisposable
             CreatedByUserId = createdBy ?? preparer.Id,
             SubmittedByUserId = submittedBy ?? preparer.Id,
             SubmittedAt = started,
+            LinkOrigin = "https://nihome.test",
             Decisions =
             [
                 new IfcReleaseDecision

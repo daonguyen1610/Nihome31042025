@@ -5645,6 +5645,10 @@ namespace nihomebackend.Migrations
                     b.Property<int?>("IssuedByUserId")
                         .HasColumnType("int");
 
+                    b.Property<string>("LinkOrigin")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
                     b.Property<string>("Note")
                         .HasMaxLength(4000)
                         .HasColumnType("nvarchar(4000)");
