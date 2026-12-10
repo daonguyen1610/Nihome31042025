@@ -54,8 +54,10 @@ public static partial class ProjectScheduleEmailTemplates
         var normalizedBody = body.Trim();
         if (normalizedSubject.Length is < 1 or > 200 || normalizedSubject.Contains('\r') || normalizedSubject.Contains('\n'))
             throw new ArgumentException("Tiêu đề email tiến độ phải có từ 1 đến 200 ký tự trên một dòng.");
-        if (normalizedBody.Length is < 1 or > 8000 || !EmailTemplateFormatter.IsSafeQuoteHtml(normalizedBody))
-            throw new ArgumentException("Nội dung email tiến độ phải có từ 1 đến 8.000 ký tự và đúng định dạng. Vui lòng kiểm tra nội dung rồi thử lại.");
+        if (normalizedBody.Length is < 1 or > 8000)
+            throw new ArgumentException("Nội dung email tiến độ phải có từ 1 đến 8.000 ký tự.");
+        if (EmailTemplateFormatter.FirstUnsafeHtml(normalizedBody) is { } unsafeReason)
+            throw new ArgumentException($"Nội dung email tiến độ chưa đúng định dạng: {unsafeReason}");
         foreach (var template in new[] { normalizedSubject, normalizedBody })
         {
             var tokens = TokenRegex().Matches(template).Select(match => match.Groups[1].Value);
@@ -63,8 +65,9 @@ public static partial class ProjectScheduleEmailTemplates
                 InvalidBracesRegex().IsMatch(TokenRegex().Replace(template, string.Empty)))
                 throw new ArgumentException("Mẫu email tiến độ có biến không hỗ trợ hoặc cú pháp biến sai.");
         }
-        if (SupportedTokens.Any(token => !normalizedBody.Contains($"{{{{{token}}}}}", StringComparison.OrdinalIgnoreCase)))
-            throw new ArgumentException("Nội dung email tiến độ phải có đủ biến người nhận, dự án, phiên bản, lý do và nội dung thay đổi.");
+        var missing = SupportedTokens.Where(token => !normalizedBody.Contains($"{{{{{token}}}}}", StringComparison.OrdinalIgnoreCase)).ToList();
+        if (missing.Count > 0)
+            throw new ArgumentException($"Nội dung email tiến độ còn thiếu biến: {string.Join(", ", missing.Select(token => $"{{{{{token}}}}}"))}. Chèn đủ các biến trong danh sách biến.");
         return new(normalizedSubject, normalizedBody);
     }
 

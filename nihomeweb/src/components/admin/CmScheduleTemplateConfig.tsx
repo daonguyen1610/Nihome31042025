@@ -41,16 +41,18 @@ export default function CmScheduleTemplateConfig({
   useEffect(() => {
     if (!active || !data || !has("system.settings.manage")) return;
     let current = true;
-    setPreview(null);
-    setPreviewError(null);
     const timer = setTimeout(() => {
       void cmScheduleApi
         .templatePreview(data)
         .then(({ data }) => {
-          if (current) setPreview(data);
+          if (!current) return;
+          setPreview(data);
+          setPreviewError(null);
         })
         .catch((cause) => {
-          if (current) setPreviewError(uiError(cause));
+          if (!current) return;
+          setPreview(null);
+          setPreviewError(uiError(cause));
         });
     }, 300);
     return () => {
