@@ -57,6 +57,11 @@ public class IfcRelease : IConcurrencyTracked
     public ApplicationUser? SubmittedBy { get; set; }
     public DateTime? SubmittedAt { get; set; }
 
+    /// <summary>Site address of the request that opened the current step; the overdue email links with it (no request in the worker).</summary>
+    public string? LinkOrigin { get; set; }
+
+    public const int LinkOriginMaxLength = 200;
+
     /// <summary>Free-text working note.</summary>
     public string? Note { get; set; }
 

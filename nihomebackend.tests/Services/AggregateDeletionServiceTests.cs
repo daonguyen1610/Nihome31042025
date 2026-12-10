@@ -82,6 +82,40 @@ public sealed class AggregateDeletionServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task DesignProjectDeletionImpact_ListsSentEmailsAsDelete_AndBlocksOnesStillWaitingToSend()
+    {
+        var (project, dossier) = await SeedProjectWithDossierAsync();
+        var review = new DesignReview { DesignProjectId = dossier.Id, DesignManagerUserId = 1, Title = "Concept R01" };
+        var task = new DesignScheduleTask
+        {
+            OperationalProjectId = project.Id,
+            DesignProjectId = dossier.Id,
+            Code = "CON-ARC-001",
+            Name = "Phương án kiến trúc",
+            DepartmentCode = "DESIGN",
+        };
+        var release = new IfcRelease { DesignProjectId = dossier.Id, ReleaseNumber = "IFC-001", Title = "Bản vẽ IFC đợt 1" };
+        db.AddRange(review, task, release);
+        await db.SaveChangesAsync();
+        db.ApprovalEmails.AddRange(
+            new ApprovalEmail { RefEntityType = DesignReviewEmails.RefType, RefEntityId = review.Id, Status = ApprovalEmail.Sent },
+            new ApprovalEmail { RefEntityType = DesignReviewEmails.RefType, RefEntityId = review.Id, Status = ApprovalEmail.Sending },
+            new ApprovalEmail { RefEntityType = DesignReviewEmails.RefType, RefEntityId = review.Id + 100, Status = ApprovalEmail.Pending },
+            new ApprovalEmail { RefEntityType = DesignTaskEmails.RefType, RefEntityId = task.Id, Status = ApprovalEmail.Sent },
+            new ApprovalEmail { RefEntityType = IfcReleaseEmails.RefType, RefEntityId = release.Id, Status = ApprovalEmail.NeedsAction },
+            new ApprovalEmail { RefEntityType = IfcReleaseEmails.RefType, RefEntityId = release.Id, Status = ApprovalEmail.Pending });
+        await db.SaveChangesAsync();
+
+        var impact = await DeletionImpactPlanner.ForDesignProjectAsync(db, dossier.Id, CancellationToken.None);
+
+        Assert.Contains(impact!.Items, item => item.Key == "design.approvalEmails"
+            && item.Action == DeletionImpactActions.Delete && item.Count == 3);
+        Assert.Contains(impact.Items, item => item.Key == "design.approvalEmailsPending"
+            && item.Action == DeletionImpactActions.Block && item.Count == 2);
+        Assert.False(impact.CanDelete);
+    }
+
+    [Fact]
     public async Task DesignProjectDeletionImpact_ListsTheDossiersConstructionWorkAsUnlink()
     {
         var (project, dossier) = await SeedProjectWithDossierAsync();

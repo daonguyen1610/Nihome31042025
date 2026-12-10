@@ -322,10 +322,10 @@
   {
     "key": "deletionImpact.item.contract.approvalEmailsPending",
     "category": "deletionImpact",
-    "vi": "Email duyệt đang chờ gửi hoặc đang gửi. Chờ gửi xong hoặc xử lý ở Mẫu email rồi xóa lại",
-    "en": "Approval emails waiting or being sent. Wait until they finish or handle them in Email templates, then delete again",
-    "zh": "审批邮件正在等待或发送中。请等待完成，或在邮件模板中处理后再删除",
-    "ja": "承認メールが送信待ちまたは送信中です。完了を待つか、メールテンプレートで対応してから再度削除してください"
+    "vi": "Email duyệt đang chờ gửi hoặc đang gửi. Chờ gửi xong rồi xóa lại; xem tình trạng ở Hàng đợi email",
+    "en": "Approval emails waiting or being sent. Wait until they are sent, then delete again; see their status in Email queue",
+    "zh": "审批邮件正在等待或发送中。请等待发送完成后再删除；可在邮件队列中查看状态",
+    "ja": "承認メールが送信待ちまたは送信中です。送信完了を待ってから再度削除してください。状況はメールキューで確認できます"
   },
   {
     "key": "approvalQueue.token.appendixTitle",
@@ -370,10 +370,10 @@
   {
     "key": "deletionImpact.item.opportunity.approvalEmailsPending",
     "category": "deletionImpact",
-    "vi": "Email duyệt đang chờ gửi hoặc đang gửi. Chờ gửi xong hoặc xử lý ở Mẫu email rồi xóa lại",
-    "en": "Approval emails waiting or being sent. Wait until they finish or handle them in Email templates, then delete again",
-    "zh": "审批邮件正在等待或发送中。请等待完成，或在邮件模板中处理后再删除",
-    "ja": "承認メールが送信待ちまたは送信中です。完了を待つか、メールテンプレートで対応してから再度削除してください"
+    "vi": "Email duyệt đang chờ gửi hoặc đang gửi. Chờ gửi xong rồi xóa lại; xem tình trạng ở Hàng đợi email",
+    "en": "Approval emails waiting or being sent. Wait until they are sent, then delete again; see their status in Email queue",
+    "zh": "审批邮件正在等待或发送中。请等待发送完成后再删除；可在邮件队列中查看状态",
+    "ja": "承認メールが送信待ちまたは送信中です。送信完了を待ってから再度削除してください。状況はメールキューで確認できます"
   },
   {
     "key": "approvalQueue.token.customerName",
@@ -434,10 +434,10 @@
   {
     "key": "deletionImpact.item.tender.approvalEmailsPending",
     "category": "deletionImpact",
-    "vi": "Email duyệt đang chờ gửi hoặc đang gửi. Chờ gửi xong hoặc xử lý ở Mẫu email rồi xóa lại",
-    "en": "Approval emails waiting or being sent. Wait until they finish or handle them in Email templates, then delete again",
-    "zh": "审批邮件正在等待或发送中。请等待完成，或在邮件模板中处理后再删除",
-    "ja": "承認メールが送信待ちまたは送信中です。完了を待つか、メールテンプレートで対応してから再度削除してください"
+    "vi": "Email duyệt đang chờ gửi hoặc đang gửi. Chờ gửi xong rồi xóa lại; xem tình trạng ở Hàng đợi email",
+    "en": "Approval emails waiting or being sent. Wait until they are sent, then delete again; see their status in Email queue",
+    "zh": "审批邮件正在等待或发送中。请等待发送完成后再删除；可在邮件队列中查看状态",
+    "ja": "承認メールが送信待ちまたは送信中です。送信完了を待ってから再度削除してください。状況はメールキューで確認できます"
   },
   {
     "key": "approvalQueue.token.tenderName",
@@ -694,5 +694,37 @@
     "en": "Open the email queue",
     "zh": "查看邮件队列",
     "ja": "メールキューを開く"
+  },
+  {
+    "key": "approvalEmail.ifc.overdue",
+    "category": "emailTemplates",
+    "vi": "Phát hành IFC: quá hạn duyệt, gửi người đang giữ bước",
+    "en": "IFC release: approval overdue, to the step holder",
+    "zh": "IFC 发布：审批超期，发给当前审批人",
+    "ja": "IFC発行：承認期限超過、現在の承認者へ"
+  },
+  {
+    "key": "approvalQueue.token.dueAt",
+    "category": "emailTemplates",
+    "vi": "Hạn duyệt của bước",
+    "en": "Step due time",
+    "zh": "步骤审批期限",
+    "ja": "ステップの承認期限"
+  },
+  {
+    "key": "deletionImpact.item.design.approvalEmails",
+    "category": "deletionImpact",
+    "vi": "Email duyệt đã gửi hoặc cần xử lý của hồ sơ thiết kế (công việc, gói IFC, đợt xem xét)",
+    "en": "Sent or needs-action approval emails of the design dossier (tasks, IFC releases, reviews)",
+    "zh": "设计档案已发送或需处理的审批邮件（任务、IFC 发布包、评审）",
+    "ja": "設計ファイルの送信済みまたは要対応の承認メール（タスク、IFCリリース、レビュー）"
+  },
+  {
+    "key": "deletionImpact.item.design.approvalEmailsPending",
+    "category": "deletionImpact",
+    "vi": "Email duyệt đang chờ gửi hoặc đang gửi. Chờ gửi xong rồi xóa lại; xem tình trạng ở Hàng đợi email",
+    "en": "Approval emails waiting or being sent. Wait until they are sent, then delete again; see their status in Email queue",
+    "zh": "审批邮件正在等待或发送中。请等待发送完成后再删除；可在邮件队列中查看状态",
+    "ja": "承認メールが送信待ちまたは送信中です。送信完了を待ってから再度削除してください。状況はメールキューで確認できます"
   }
 ]

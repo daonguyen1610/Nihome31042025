@@ -10,11 +10,15 @@ namespace NihomeBackend.Services;
 public abstract class ApprovalEmailNotifier(ApprovalEmailService emails, IHttpContextAccessor httpContext, ILogger logger)
 {
     protected ApprovalEmailService Emails { get; } = emails;
+    protected ILogger Logger => logger;
+
+    /// <summary>The site address of the running request; null outside a request.</summary>
+    public string? RequestOrigin => PublicOrigin.FromRequest(httpContext.HttpContext?.Request);
 
     /// <summary>The absolute link; without a request (no known address) it is null, no email is queued and the decision still saves.</summary>
     protected string? LinkOf(string path, string refType, int refId)
     {
-        var origin = PublicOrigin.FromRequest(httpContext.HttpContext?.Request);
+        var origin = RequestOrigin;
         if (origin is null)
             logger.LogWarning("Approval email skipped: operation=enqueue outcome=no-origin refType={RefType} refId={RefId}", refType, refId);
         return origin is null ? null : origin + path;

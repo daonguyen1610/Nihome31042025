@@ -695,11 +695,26 @@ public class IfcReleaseServiceTests : IDisposable
         await ApproveAsync(release.Id, _projectManagerId);
 
         var emails = _db.ApprovalEmails.AsNoTracking().OrderBy(item => item.Id).ToList();
+        // Saved for the overdue email, which the worker sends without a request.
+        Assert.Equal("https://nihome.test", (await _db.IfcReleases.AsNoTracking().SingleAsync(item => item.Id == release.Id)).LinkOrigin);
         Assert.Equal([IfcReleaseEmails.Requested, IfcReleaseEmails.Requested, IfcReleaseEmails.Released],
             emails.Select(item => item.TemplateCode));
         Assert.Equal([_designManagerId, _projectManagerId, _userId], emails.Select(item => item.ToUserId));
         Assert.Contains("ifc.test@example.com", emails[0].CcEmailsJson);
         Assert.Contains("ifc.pm@example.com", emails[2].CcEmailsJson);
+    }
+
+    [Fact]
+    public async Task Submit_WithTheRequestEmailSwitchedOff_StillSavesTheSiteAddressForTheOverdueEmail()
+    {
+        _db.ApprovalEmailTemplates.Single(item => item.Code == IfcReleaseEmails.Requested).Enabled = false;
+        await _db.SaveChangesAsync();
+        var release = await FullDraftAsync();
+
+        await SubmitAsync(release.Id);
+
+        Assert.Empty(_db.ApprovalEmails.AsNoTracking());
+        Assert.Equal("https://nihome.test", (await _db.IfcReleases.AsNoTracking().SingleAsync(item => item.Id == release.Id)).LinkOrigin);
     }
 
     [Fact]

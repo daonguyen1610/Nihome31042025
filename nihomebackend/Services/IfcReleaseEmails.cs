@@ -16,6 +16,7 @@ public sealed class IfcReleaseEmails(AppDbContext db, ApprovalEmailService email
     public const string Released = "ifc-release.released";
     public const string Returned = "ifc-release.returned";
     public const string Withdrawn = "ifc-release.withdrawn";
+    public const string Overdue = "ifc-release.approval-overdue";
     public const string RefType = "IfcRelease";
 
     /// <summary>Blocks the step when a holder has no valid email (FR-042); the error names who.</summary>
@@ -27,9 +28,33 @@ public sealed class IfcReleaseEmails(AppDbContext db, ApprovalEmailService email
         if (await ContextAsync(release, ct) is not { } context) return;
         await Emails.EnqueueRequestAsync(Requested, RefType, release.Id, holderId, submitterId,
             new HashSet<int> { submitterId, release.CreatedByUserId ?? submitterId },
-            Values(release, context, stepName, await Emails.NameOfAsync(submitterId, ct), null), context.Link, ct,
-            CreatorCc(release, submitterId));
+            Values(release.ReleaseNumber, release.Title, context.ProjectCode, stepName,
+                await Emails.NameOfAsync(submitterId, ct), null), context.Link, ct,
+            CreatorCc(release.CreatedByUserId, submitterId));
     }
+
+    /// <summary>
+    /// The reminder for a step past its hours goes to the holder like the request did. The background worker has no
+    /// request, so the link uses <paramref name="origin"/>, the site address saved when the step opened; without one
+    /// (step opened before the address was saved) only the in-app reminder goes out.
+    /// </summary>
+    public async Task EnqueueOverdueAsync(int releaseId, string releaseNumber, string title, string projectCode, int holderId,
+        int submitterId, int? creatorId, string stepName, string dueAt, string? origin, CancellationToken ct)
+    {
+        if (origin is null)
+        {
+            Logger.LogWarning("Approval email skipped: operation=enqueue-overdue outcome=no-origin refType={RefType} refId={RefId}",
+                RefType, releaseId);
+            return;
+        }
+        var values = Values(releaseNumber, title, projectCode, stepName, await Emails.NameOfAsync(submitterId, ct), null);
+        values["dueAt"] = dueAt;
+        await Emails.EnqueueRequestAsync(Overdue, RefType, releaseId, holderId, submitterId,
+            new HashSet<int> { submitterId, creatorId ?? submitterId }, values, origin + PathOf(releaseId), ct,
+            CreatorCc(creatorId, submitterId));
+    }
+
+    private static string PathOf(int releaseId) => $"/admin/ifc-releases/{releaseId}";
 
     /// <summary>The result goes to <paramref name="recipientId"/>; <paramref name="deciderId"/>, a delegate and <paramref name="alsoCcUserId"/> are copied.</summary>
     public async Task EnqueueResultAsync(string code, IfcRelease release, int recipientId, int deciderId, int? actedByUserId,
@@ -37,28 +62,29 @@ public sealed class IfcReleaseEmails(AppDbContext db, ApprovalEmailService email
     {
         if (await ContextAsync(release, ct) is not { } context) return;
         await EnqueueResultAsync(code, RefType, release.Id, recipientId, deciderId, actedByUserId,
-            Values(release, context, stepName ?? "", "", reason), context.Link, ct, CreatorCc(release, recipientId, alsoCcUserId));
+            Values(release.ReleaseNumber, release.Title, context.ProjectCode, stepName ?? "", "", reason), context.Link, ct,
+            CreatorCc(release.CreatedByUserId, recipientId, alsoCcUserId));
     }
 
-    private static IReadOnlyCollection<int>? CreatorCc(IfcRelease release, int recipientId, int? alsoCcUserId = null) =>
-        new[] { release.CreatedByUserId, alsoCcUserId }.OfType<int>().Where(id => id != recipientId).Distinct().ToList();
+    private static IReadOnlyCollection<int>? CreatorCc(int? creatorId, int recipientId, int? alsoCcUserId = null) =>
+        new[] { creatorId, alsoCcUserId }.OfType<int>().Where(id => id != recipientId).Distinct().ToList();
 
     private sealed record Context(string ProjectCode, string Link);
 
     private async Task<Context?> ContextAsync(IfcRelease release, CancellationToken ct)
     {
-        if (LinkOf($"/admin/ifc-releases/{release.Id}", RefType, release.Id) is not { } link) return null;
+        if (LinkOf(PathOf(release.Id), RefType, release.Id) is not { } link) return null;
         var code = await db.DesignProjects.AsNoTracking().Where(p => p.Id == release.DesignProjectId)
             .Select(p => p.ProjectCode).FirstAsync(ct);
         return new Context(code, link);
     }
 
-    private static Dictionary<string, string> Values(IfcRelease release, Context context, string stepName, string sender,
-        string? reason) => new()
+    private static Dictionary<string, string> Values(string releaseNumber, string title, string projectCode, string stepName,
+        string sender, string? reason) => new()
         {
-            ["releaseNumber"] = release.ReleaseNumber,
-            ["releaseTitle"] = release.Title,
-            ["projectCode"] = context.ProjectCode,
+            ["releaseNumber"] = releaseNumber,
+            ["releaseTitle"] = title,
+            ["projectCode"] = projectCode,
             ["stepName"] = stepName,
             ["senderName"] = sender,
             ["reason"] = reason ?? "",

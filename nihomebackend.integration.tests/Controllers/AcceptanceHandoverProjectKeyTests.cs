@@ -5,6 +5,7 @@ using System.Text;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using NihomeBackend.Models;
+using NihomeBackend.Services;
 
 namespace NihomeBackend.IntegrationTests.Controllers;
 
@@ -223,6 +224,57 @@ public class AcceptanceHandoverProjectKeyTests : IntegrationTestBase
         (await WithDbAsync(db => db.AcceptanceRecords.CountAsync(item => item.Id == acceptanceId))).Should().Be(1);
         (await WithDbAsync(db => db.ProjectDocuments.AnyAsync(item =>
             item.SourceEntityType == nameof(AcceptanceRecord) && item.SourceRecordId == acceptanceId))).Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task DeleteProject_WaitsForAPendingDesignApprovalEmail_ThenDeletesItWithTheProject()
+    {
+        var pmId = await UserIdOfAsync("PM");
+        var projectId = await CreateProjectAsync(pmId);
+        var (dossierId, _) = await CreateDossierAsync(pmId, projectId);
+        var emailId = await WithDbAsync(async db =>
+        {
+            var release = new IfcRelease { DesignProjectId = dossierId, ReleaseNumber = "IFC-EM-001", Title = "Bản vẽ IFC móng" };
+            db.IfcReleases.Add(release);
+            await db.SaveChangesAsync();
+            var email = new ApprovalEmail
+            {
+                TemplateCode = IfcReleaseEmails.Overdue,
+                RefEntityType = IfcReleaseEmails.RefType,
+                RefEntityId = release.Id,
+                ToUserId = pmId,
+                ToEmail = "pm@nicon.test",
+                Subject = "s",
+                Body = "b",
+            };
+            db.ApprovalEmails.Add(email);
+            await db.SaveChangesAsync();
+            return email.Id;
+        });
+        await LoginAsync("SUPER_ADMIN");
+
+        var pending = await ReadJsonAsync(await Client.GetAsync($"/api/operational-projects/{projectId}/deletion-impact"));
+        pending.GetProperty("canDelete").GetBoolean().Should().BeFalse();
+        pending.GetProperty("items").EnumerateArray().Should().Contain(item =>
+            item.GetProperty("key").GetString() == "design.approvalEmailsPending" && item.GetProperty("action").GetString() == "Block");
+        (await ConfirmProjectDeleteAsync(projectId, pending)).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await WithDbAsync(db => db.ApprovalEmails.AnyAsync(item => item.Id == emailId))).Should().BeTrue();
+        (await WithDbAsync(db => db.DesignProjects.AnyAsync(item => item.Id == dossierId))).Should().BeTrue();
+
+        await WithDbAsync(async db =>
+        {
+            (await db.ApprovalEmails.SingleAsync(item => item.Id == emailId)).Status = ApprovalEmail.Sent;
+            return await db.SaveChangesAsync();
+        });
+        // The email moved from the blocking group to the deleted one, so the old plan is stale.
+        (await ConfirmProjectDeleteAsync(projectId, pending)).StatusCode.Should().Be(HttpStatusCode.Conflict);
+        var sent = await ReadJsonAsync(await Client.GetAsync($"/api/operational-projects/{projectId}/deletion-impact"));
+        sent.GetProperty("items").EnumerateArray().Should().Contain(item =>
+            item.GetProperty("key").GetString() == "design.approvalEmails" && item.GetProperty("action").GetString() == "Delete");
+        var deleted = await ConfirmProjectDeleteAsync(projectId, sent);
+        deleted.StatusCode.Should().Be(HttpStatusCode.NoContent, await deleted.Content.ReadAsStringAsync());
+
+        (await WithDbAsync(db => db.ApprovalEmails.AnyAsync(item => item.Id == emailId))).Should().BeFalse();
     }
 
     private async Task<HttpResponseMessage> ConfirmProjectDeleteAsync(int projectId, JsonElement impact)

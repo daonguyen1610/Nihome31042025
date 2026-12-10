@@ -353,6 +353,17 @@ internal static class DeletionImpactPlanner
             db.DesignScheduleTaskDependencies.Where(item => scheduleTaskIds.Contains(item.TaskId) ||
                 scheduleTaskIds.Contains(item.PredecessorTaskId)),
             item => item.Id, item => item.Task.Name, ct);
+        var reviewIds = db.DesignReviews.Where(item => projectIds.Contains(item.DesignProjectId)).Select(item => item.Id);
+        var approvalEmails = db.ApprovalEmails.Where(email =>
+            email.RefEntityType == DesignTaskEmails.RefType && scheduleTaskIds.Contains(email.RefEntityId) ||
+            email.RefEntityType == IfcReleaseEmails.RefType && ifcReleaseIds.Contains(email.RefEntityId) ||
+            email.RefEntityType == DesignReviewEmails.RefType && reviewIds.Contains(email.RefEntityId));
+        await AddAsync(items, "design.approvalEmails", DeletionImpactActions.Delete,
+            approvalEmails.Where(email => email.Status != ApprovalEmail.Pending && email.Status != ApprovalEmail.Sending),
+            email => email.Id, email => email.Status, ct);
+        await AddAsync(items, "design.approvalEmailsPending", DeletionImpactActions.Block,
+            approvalEmails.Where(email => email.Status == ApprovalEmail.Pending || email.Status == ApprovalEmail.Sending),
+            email => email.Id, email => email.Status, ct);
 
         await AddTranslationsAsync(items, db, EntityTypes.DesignProject,
             db.DesignProjects.Where(item => projectIds.Contains(item.Id)).Select(item => item.Id), ct);

@@ -12,7 +12,8 @@ public sealed class IfcApprovalReminderService(
     AppDbContext db,
     INotificationService notifications,
     IPermissionService permissions,
-    ILogger<IfcApprovalReminderService> logger)
+    ILogger<IfcApprovalReminderService> logger,
+    IfcReleaseEmails approvalEmails)
 {
     public const string TemplateCode = "design-ifc.approval-overdue";
 
@@ -36,6 +37,7 @@ public sealed class IfcApprovalReminderService(
                 release.ApprovalStepIndex,
                 release.CreatedByUserId,
                 release.SubmittedByUserId,
+                release.LinkOrigin,
                 Decisions = release.Decisions.ToList(),
             }).ToListAsync(ct);
         if (waiting.Count == 0) return;
@@ -64,6 +66,7 @@ public sealed class IfcApprovalReminderService(
 
             var due = TimeZoneInfo.ConvertTimeFromUtc(
                 DateTime.SpecifyKind(started.AddHours(step.SlaHours), DateTimeKind.Utc), zone);
+            var dueAt = due.ToString("dd/MM/yyyy HH:mm");
             var record = new CrmDueReminder
             {
                 Kind = CrmDueReminderKinds.IfcApprovalOverdue,
@@ -73,15 +76,50 @@ public sealed class IfcApprovalReminderService(
             if (await db.CrmDueReminders.AnyAsync(sent => sent.Kind == record.Kind &&
                     sent.EntityId == record.EntityId && sent.DueDate == record.DueDate, ct)) continue;
             db.CrmDueReminders.Add(record);
+            // Queued with the claim, so a run that loses the claim (unique key) leaves no email behind.
+            if (release.SubmittedByUserId is int sender)
+            {
+                try
+                {
+                    await approvalEmails.EnqueueOverdueAsync(release.Id, release.ReleaseNumber, release.Title,
+                        release.ProjectCode, holder, sender, release.CreatedByUserId, step.Name,
+                        dueAt, release.LinkOrigin, ct);
+                }
+                catch (Exception exception) when (exception is not OperationCanceledException)
+                {
+                    // The in-app reminder still goes out; one bad release must not stop the others.
+                    logger.LogWarning(exception,
+                        "IFC release {Id} overdue email was not queued. Remind the approver.", release.Id);
+                }
+            }
             try
             {
                 await db.SaveChangesAsync(ct);
             }
-            catch (DbUpdateException)
+            catch (DbUpdateException exception)
             {
+                db.ChangeTracker.Clear();
                 // Another run claimed this reminder first (unique key).
-                db.Entry(record).State = EntityState.Detached;
-                continue;
+                if (await db.CrmDueReminders.AnyAsync(sent => sent.Kind == record.Kind &&
+                        sent.EntityId == record.EntityId && sent.DueDate == record.DueDate, ct)) continue;
+                // Otherwise the email row failed: keep the claim so the in-app reminder still goes out once.
+                logger.LogWarning(exception,
+                    "IFC release {Id} overdue email could not be saved; reminding in the app only.", release.Id);
+                db.CrmDueReminders.Add(new CrmDueReminder
+                {
+                    Kind = record.Kind,
+                    EntityId = record.EntityId,
+                    DueDate = record.DueDate,
+                });
+                try
+                {
+                    await db.SaveChangesAsync(ct);
+                }
+                catch (DbUpdateException)
+                {
+                    db.ChangeTracker.Clear();
+                    continue;
+                }
             }
             try
             {
@@ -91,7 +129,7 @@ public sealed class IfcApprovalReminderService(
                     ["title"] = release.Title,
                     ["projectCode"] = release.ProjectCode,
                     ["stepName"] = step.Name,
-                    ["dueAt"] = due.ToString("dd/MM/yyyy HH:mm"),
+                    ["dueAt"] = dueAt,
                 }, refEntityType: "IfcRelease", refEntityId: release.Id,
                     linkUrl: $"/admin/ifc-releases/{release.Id}");
             }
