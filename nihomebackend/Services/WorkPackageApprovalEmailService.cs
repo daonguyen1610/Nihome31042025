@@ -152,7 +152,8 @@ public sealed class WorkPackageApprovalEmailService(AppDbContext db, IDataProtec
     public async Task<IReadOnlyList<WorkPackageApproverOption>> ListApproverCandidatesAsync(
         DepartmentWorkPackage package, CancellationToken ct)
     {
-        var users = await ListContactsAsync(package, ct);
+        // People without an email are listed too, so the dialog can name them; choosing one is refused (FR-042).
+        var users = await ListContactsAsync(package, includeWithoutEmail: true, ct);
         var approvers = await permissions.FilterByRolePermissionAsync(
             users.Select(user => user.UserId).ToList(), "work.packages.verify", ct);
         return users.Where(user => approvers.Contains(user.UserId)).ToList();
@@ -160,13 +161,14 @@ public sealed class WorkPackageApprovalEmailService(AppDbContext db, IDataProtec
 
     /// <summary>Every active NICON user with a valid email: anyone may be copied.</summary>
     public Task<IReadOnlyList<WorkPackageApproverOption>> ListEmailContactsAsync(
-        DepartmentWorkPackage package, CancellationToken ct) => ListContactsAsync(package, ct);
+        DepartmentWorkPackage package, CancellationToken ct) =>
+        ListContactsAsync(package, includeWithoutEmail: false, ct);
 
     private async Task<IReadOnlyList<WorkPackageApproverOption>> ListContactsAsync(
-        DepartmentWorkPackage package, CancellationToken ct)
+        DepartmentWorkPackage package, bool includeWithoutEmail, CancellationToken ct)
     {
         var users = await db.Users.AsNoTracking()
-            .Where(user => user.IsActive && user.Email != null && user.Email != "")
+            .Where(user => user.IsActive && (includeWithoutEmail || (user.Email != null && user.Email != "")))
             .Select(user => new
             {
                 user.Id,
@@ -178,8 +180,8 @@ public sealed class WorkPackageApprovalEmailService(AppDbContext db, IDataProtec
                     ? null : user.Department.LabelKey,
             }).ToListAsync(ct);
         return users
-            .Where(user => ContactValidation.IsValidEmail(user.Email!))
-            .Select(user => new WorkPackageApproverOption(user.Id, user.FullName ?? user.Email!, user.Email!.Trim(),
+            .Where(user => includeWithoutEmail || ContactValidation.IsValidEmail(user.Email!))
+            .Select(user => new WorkPackageApproverOption(user.Id, user.FullName ?? user.Email ?? "", user.Email?.Trim() ?? "",
                 user.RoleLabelKey, user.RoleName, user.DepartmentLabelKey, user.Id == package.LeadUserId))
             .OrderByDescending(user => user.IsDepartmentLead).ThenBy(user => user.Name, StringComparer.CurrentCulture)
             .ToList();

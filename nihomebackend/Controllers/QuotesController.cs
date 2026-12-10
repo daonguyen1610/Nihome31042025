@@ -312,6 +312,7 @@ public class QuotesController(
                 request.RowVersion, uid.Value, canSeeAll, ct));
         }
         catch (QuoteOperationException error) { return BadRequest(error.ToResponse()); }
+        catch (ContractValidationException error) when (ApprovalEmailErrors.BodyOf(error) is { } body) { return BadRequest(body); }
     }
 
     [HttpPost("{id:int}/approve")]
@@ -503,6 +504,10 @@ public class QuotesController(
         catch (QuoteOperationException ex)
         {
             return LogAndBadRequest($"quote.{action}", ex, id);
+        }
+        catch (ContractValidationException ex) when (ApprovalEmailErrors.BodyOf(ex) is { } errorBody)
+        {
+            return BadRequest(errorBody);
         }
     }
 

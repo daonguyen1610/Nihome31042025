@@ -383,6 +383,7 @@ const DepartmentWorkPackages = () => {
     setDeleteOpen,
     approvalPreview,
     approvers,
+    approverNamesWithoutEmail,
     emailContacts,
     approverId,
     chooseApprover,
@@ -2188,6 +2189,13 @@ const DepartmentWorkPackages = () => {
                   disabled={approvalBusy}
                 />
                 <p className="text-xs text-muted-foreground">{t("approvalEmail.approverHint")}</p>
+                {approverNamesWithoutEmail.length > 0 && (
+                  <p role="alert" className="text-sm text-destructive">
+                    {t("contracts.review.noEmailHidden", {
+                      names: approverNamesWithoutEmail.join(", "),
+                    })}
+                  </p>
+                )}
               </div>
               <div className="space-y-2">
                 <p className="text-sm font-medium">{t("approvalEmail.cc")}</p>

@@ -1732,7 +1732,9 @@ public sealed class DepartmentWorkPackageServiceTests : IDisposable
         Assert.True(options[0].IsDepartmentLead);
         Assert.Contains(options, option => option.UserId == _accountantLead.Id);
         Assert.DoesNotContain(options, option => option.UserId == _sales.Id);
-        Assert.DoesNotContain(options, option => option.UserId == inactive.Id || option.UserId == noEmail.Id);
+        Assert.DoesNotContain(options, option => option.UserId == inactive.Id);
+        // An approver without an email is listed with an empty address, so the dialog can name them (FR-042).
+        Assert.Contains(options, option => option.UserId == noEmail.Id && option.Email == "");
         // Someone outside the department cannot browse who approves its records.
         await Assert.ThrowsAsync<DepartmentWorkPackageScopeException>(() =>
             _service.ListInputPriceApproversAsync(package.Id, _sales.Id));

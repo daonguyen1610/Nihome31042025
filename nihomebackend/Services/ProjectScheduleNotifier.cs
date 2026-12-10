@@ -20,7 +20,7 @@ public sealed class ProjectScheduleNotifier(AppDbContext db, ApprovalEmailServic
     public const string Reassigned = "project-schedule.reassigned";
     public const string Published = "project-schedule.published";
     /// <summary>A change summary longer than this ends with "…", so a large revision never outgrows the email body.</summary>
-    public const int MaxSummaryLength = 4000;
+    public const int MaxSummaryLength = ApprovalEmailTemplates.MaxSummaryLength;
     private const string RequestEvent = "Yêu cầu duyệt tiến độ tổng thể";
     private const string PublishedEvent = "Tiến độ tổng thể đã cập nhật";
 

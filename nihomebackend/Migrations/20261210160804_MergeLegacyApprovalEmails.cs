@@ -572,8 +572,10 @@ namespace nihomebackend.Migrations
             UPDATE site_settings SET
                 QuoteApprovalEmailSubjectTemplate = (SELECT SubjectVi FROM approval_email_templates WHERE Code = N'quote.approval-requested'),
                 QuoteApprovalEmailBodyTemplate = (SELECT REPLACE(BodyVi, N'{{link}}', N'{{quoteUrl}}') FROM approval_email_templates WHERE Code = N'quote.approval-requested'),
-                QuoteApprovalDecisionEmailSubjectTemplate = (SELECT SubjectVi FROM approval_email_templates WHERE Code = N'quote.approved'),
-                QuoteApprovalDecisionEmailBodyTemplate = (SELECT REPLACE(BodyVi, N'{{link}}', N'{{quoteUrl}}') FROM approval_email_templates WHERE Code = N'quote.approved'),
+                -- The old decision template served both outcomes through {{decisionLabel}}; the shared
+                -- quote.approved text says "approved", so NULL brings back the old default instead.
+                QuoteApprovalDecisionEmailSubjectTemplate = NULL,
+                QuoteApprovalDecisionEmailBodyTemplate = NULL,
                 WorkPackageApprovalEmailSubjectTemplate = (SELECT SubjectVi FROM approval_email_templates WHERE Code = N'input-price-offer.requested'),
                 WorkPackageApprovalEmailBodyTemplate = (SELECT REPLACE(BodyVi, N'{{link}}', N'{{workPackageUrl}}') FROM approval_email_templates WHERE Code = N'input-price-offer.requested');
 

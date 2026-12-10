@@ -570,6 +570,9 @@ public static class ApprovalEmailKinds
 public static class ApprovalEmailTemplates
 {
     public const int MaxValueLength = 500;
+    /// <summary>The schedule change summary lists every WBS line, so it gets a larger cap than other values.</summary>
+    public const int MaxSummaryLength = 4000;
+    private const string SummaryKey = "changeSummary";
     private static readonly Regex TokenPattern = new(@"\{\{(\w+)\}\}", RegexOptions.Compiled);
 
     /// <summary>Checks one template text against its catalog entry; throws with a message that names the rule.</summary>
@@ -597,14 +600,18 @@ public static class ApprovalEmailTemplates
         body.Replace(LinkOpenTag, "<span>", StringComparison.OrdinalIgnoreCase)
             .Replace("</a>", "</span>", StringComparison.OrdinalIgnoreCase));
 
-    /// <summary>Fills the variables. Body values are HTML encoded; subject values are plain text with line breaks removed. Each value is cut to <see cref="MaxValueLength"/>.</summary>
+    /// <summary>Fills the variables. Body values are HTML encoded; subject values are plain text with line breaks removed. Each value is cut to <see cref="MaxValueLength"/>, the change summary to <see cref="MaxSummaryLength"/>.</summary>
     public static ApprovalEmailText Render(ApprovalEmailText template, IReadOnlyDictionary<string, string> values)
     {
-        string Cut(string v) => v.Length > MaxValueLength ? v[..MaxValueLength] : v;
+        static string Cut(string key, string v)
+        {
+            var max = key.Equals(SummaryKey, StringComparison.OrdinalIgnoreCase) ? MaxSummaryLength : MaxValueLength;
+            return v.Length > max ? v[..max] : v;
+        }
         var subjectValues = values.ToDictionary(p => p.Key,
-            p => Cut(p.Value).Replace("\r", " ").Replace("\n", " "), StringComparer.OrdinalIgnoreCase);
+            p => Cut(p.Key, p.Value).Replace("\r", " ").Replace("\n", " "), StringComparer.OrdinalIgnoreCase);
         var bodyValues = values.ToDictionary(p => p.Key,
-            p => p.Key.Equals("link", StringComparison.OrdinalIgnoreCase) ? WebUtility.HtmlEncode(p.Value) : WebUtility.HtmlEncode(Cut(p.Value)),
+            p => p.Key.Equals("link", StringComparison.OrdinalIgnoreCase) ? WebUtility.HtmlEncode(p.Value) : WebUtility.HtmlEncode(Cut(p.Key, p.Value)),
             StringComparer.OrdinalIgnoreCase);
         var subject = EmailTemplateFormatter.ReplaceTokens(template.Subject, subjectValues);
         return new(subject.Length > 200 ? subject[..200] : subject,

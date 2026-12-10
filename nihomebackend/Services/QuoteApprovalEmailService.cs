@@ -55,7 +55,8 @@ public sealed class QuoteApprovalEmailService(AppDbContext db, IDataProtectionPr
     /// <summary>
     /// The quote workflow as it applies to the caller's next submission: each step with the
     /// people who may approve it (active, in the step's role, not the caller, the quote's owner
-    /// or its creator, with an email and permission to view and approve quotes).
+    /// or its creator, with permission to view and approve quotes). People without a valid email are
+    /// listed too, so the screen can name them; submitting refuses them.
     /// </summary>
     public async Task<IReadOnlyList<QuoteApprovalChainStepResponse>> ChainAsync(int callerId, int? ownerUserId,
         int? creatorUserId, CancellationToken ct)
@@ -64,17 +65,15 @@ public sealed class QuoteApprovalEmailService(AppDbContext db, IDataProtectionPr
             await QuoteApprovalChain.ConfiguredAsync(db, ct),
             new int?[] { callerId, ownerUserId, creatorUserId }.OfType<int>().Distinct().ToList(),
             ApprovePermissions, ct);
-        // The approval request goes by email, so each approver needs a usable address.
-        return chain.Select(step => step with
-        {
-            Candidates = step.Candidates.Where(user => ContactValidation.IsValidEmail(user.Email)).ToList()
-        }).ToList();
+        // People without an email stay listed so the screen can name them; submitting refuses them (FR-042).
+        return chain;
     }
 
     /// <summary>The people who may approve the first step (kept for single-step clients).</summary>
     public async Task<IReadOnlyList<QuoteApprovalCandidateResponse>> CandidatesAsync(int callerId, int? ownerUserId,
         int? creatorUserId, CancellationToken ct) =>
-        (await ChainAsync(callerId, ownerUserId, creatorUserId, ct))[0].Candidates;
+        (await ChainAsync(callerId, ownerUserId, creatorUserId, ct))[0].Candidates
+            .Where(user => ContactValidation.IsValidEmail(user.Email)).ToList();
 
     /// <summary>
     /// Fixes the chain for a submission: the chosen person for each step that needs a choice,
@@ -164,7 +163,8 @@ public sealed class QuoteApprovalEmailService(AppDbContext db, IDataProtectionPr
             throw new QuoteOperationException("Báo giá đã thay đổi. Vui lòng tải lại và xem trước email lần nữa.");
         var chain = await BuildChainAsync(callerId, quote.OwnerUserId, quote.CreatedByUserId, chosenApprovers, ct);
         var approver = await db.Users.AsNoTracking().SingleAsync(u => u.Id == chain[0].ApproverUserId, ct);
-        await Emails.EnsureReachableAsync([approver.Id], ct);
+        // Every approver in the chain gets a request by email in turn, so each needs a valid address now.
+        await Emails.EnsureReachableAsync(chain.Select(step => step.ApproverUserId).Distinct(), ct);
         var ccIds = await GetCcIdsAsync(quote, approver.Id, ct);
         var values = await ValuesAsync(quote, callerId, ct);
         var link = QuoteLink(quote.Id);

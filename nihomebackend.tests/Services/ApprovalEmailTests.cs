@@ -125,6 +125,22 @@ public class ApprovalEmailTemplatesTests
         Assert.Contains(System.Net.WebUtility.HtmlEncode(cut), message.Body);
         Assert.DoesNotContain(new string('a', ApprovalEmailTemplates.MaxValueLength), message.Body);
     }
+
+    [Fact]
+    public void Render_KeepsTheScheduleSummaryUpToItsOwnCap()
+    {
+        // A schedule email lists every WBS line, far past the 500 characters other values get.
+        var whole = new string('w', 1000);
+        var tooLong = new string('w', ApprovalEmailTemplates.MaxSummaryLength + 10);
+
+        var kept = ApprovalEmailTemplates.Render(new("s", "<p>{{changeSummary}}</p>"),
+            new Dictionary<string, string> { ["changeSummary"] = whole });
+        var cut = ApprovalEmailTemplates.Render(new("s", "<p>{{changeSummary}}</p>"),
+            new Dictionary<string, string> { ["changeSummary"] = tooLong });
+
+        Assert.Equal($"<p>{whole}</p>", kept.Body);
+        Assert.Equal($"<p>{new string('w', ApprovalEmailTemplates.MaxSummaryLength)}</p>", cut.Body);
+    }
 }
 
 public class ApprovalEmailDeliveryTests : IDisposable

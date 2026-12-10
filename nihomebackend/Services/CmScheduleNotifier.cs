@@ -111,8 +111,8 @@ public sealed class CmScheduleNotifier(AppDbContext db, IDataProtectionProvider 
             ["projectName"] = project.Name,
             ["version"] = baseline.Version.ToString(CultureInfo.InvariantCulture),
             ["changeReason"] = baseline.ChangeReason,
-            ["changeSummary"] = string.Join("\n", lines.Select(x =>
-                $"{x.Wbs} · {x.Name}: {Day(x.PlannedStart)} – {Day(x.PlannedEnd)} · tỷ trọng {x.Weight.ToString("0.##", CultureInfo.InvariantCulture)}")),
+            ["changeSummary"] = ProjectScheduleNotifier.CapSummary(string.Join("\n", lines.Select(x =>
+                $"{x.Wbs} · {x.Name}: {Day(x.PlannedStart)} – {Day(x.PlannedEnd)} · tỷ trọng {x.Weight.ToString("0.##", CultureInfo.InvariantCulture)}"))),
         };
     }
 

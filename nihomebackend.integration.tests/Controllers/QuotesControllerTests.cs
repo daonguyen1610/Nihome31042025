@@ -544,6 +544,49 @@ public class QuotesControllerTests : IntegrationTestBase
     }
 
     [Fact]
+    public async Task QuoteApproval_ApproverWithoutEmail_IsNamedInTheChain_ButCannotBeSentTo()
+    {
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALE"));
+        var quoteId = await CreateQuoteAsync();
+        var crmHead = await UserIdAsync("DEPT_HEAD:CRM");
+        var board = await UserIdAsync("BGD");
+        var email = await WithDbAsync(db => db.Users.Where(u => u.Id == crmHead).Select(u => u.Email).SingleAsync());
+        async Task SetEmailAsync(string? value) => await WithDbAsync(async db =>
+        {
+            (await db.Users.SingleAsync(u => u.Id == crmHead)).Email = value;
+            await db.SaveChangesAsync();
+        });
+        try
+        {
+            await SetEmailAsync("");
+
+            // Listed with no address so the screen can name them (FR-042); the single-step list stays sendable only.
+            var chain = (await ReadJsonAsync(await Client.GetAsync($"/api/quotes/{quoteId}/approval-chain")))
+                .EnumerateArray().ToList();
+            var listed = chain[0].GetProperty("candidates").EnumerateArray()
+                .Single(item => item.GetProperty("id").GetInt32() == crmHead);
+            listed.GetProperty("email").GetString().Should().BeNullOrEmpty();
+            (await ReadJsonAsync(await Client.GetAsync($"/api/quotes/{quoteId}/approval-candidates")))
+                .EnumerateArray().Select(item => item.GetProperty("id").GetInt32()).Should().NotContain(crmHead);
+
+            var preview = await Client.PostAsJsonAsync($"/api/quotes/{quoteId}/approval-email-preview",
+                new { approverUserIds = new[] { crmHead, board }, rowVersion = await QuoteRowVersionAsync(quoteId) });
+
+            preview.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+            var body = await ReadJsonAsync(preview);
+            body.GetProperty("code").GetString().Should().Be("APPROVAL_EMAIL_MISSING");
+            body.GetProperty("people").EnumerateArray().Select(person => person.GetProperty("userId").GetInt32())
+                .Should().Equal(crmHead);
+            (await WithDbAsync(db => db.Quotes.AsNoTracking().Where(q => q.Id == quoteId).Select(q => q.Status).SingleAsync()))
+                .Should().Be(QuoteStatus.Draft);
+        }
+        finally
+        {
+            await SetEmailAsync(email);
+        }
+    }
+
+    [Fact]
     public async Task QuoteApproval_OutOfTurnAndOutsiders_AreRefusedWithTheirCodes_AndTheQuoteDoesNotChange()
     {
         await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALE"));

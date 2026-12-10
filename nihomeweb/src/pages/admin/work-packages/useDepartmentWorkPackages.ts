@@ -261,6 +261,8 @@ export function useDepartmentWorkPackages() {
   const [rejection, setRejection] = useState<((reason: string) => Promise<void>) | null>(null);
   // NICON users who may approve, and the one the sender picked.
   const [approvers, setApprovers] = useState<WorkPackageApproverOption[]>([]);
+  // Approvers left out because they have no valid email, named in the send dialog (FR-042).
+  const [approverNamesWithoutEmail, setApproverNamesWithoutEmail] = useState<string[]>([]);
   // NICON users with an email who may be copied; the CC is picked from them.
   const [emailContacts, setEmailContacts] = useState<WorkPackageApproverOption[]>([]);
   const [approverId, setApproverId] = useState<number | null>(null);
@@ -1438,9 +1440,21 @@ export function useDepartmentWorkPackages() {
         .then(({ data: contacts }) => setEmailContacts(contacts))
         .catch(() => setEmailContacts([]));
       const { data: options } = await adminApi.listWorkPackageApprovers(packageId);
-      const eligible = options.filter((option) => option.userId !== authorId);
+      const candidates = options.filter((option) => option.userId !== authorId);
+      const eligible = candidates.filter(hasValidEmail);
+      const withoutEmail = candidates
+        .filter((option) => !hasValidEmail(option))
+        .map((option) => option.name);
+      setApproverNamesWithoutEmail(withoutEmail);
       if (eligible.length === 0) {
-        toast({ variant: "destructive", title: t("approvalEmail.noApprover") });
+        toast({
+          variant: "destructive",
+          title: t("approvalEmail.noApprover"),
+          description:
+            withoutEmail.length > 0
+              ? t("contracts.review.noEmailHidden", { names: withoutEmail.join(", ") })
+              : undefined,
+        });
         return;
       }
       const chosen = eligible.find((option) => option.isDepartmentLead) ?? eligible[0];
@@ -1698,6 +1712,7 @@ export function useDepartmentWorkPackages() {
     setDeleteOpen,
     approvalPreview,
     approvers,
+    approverNamesWithoutEmail,
     emailContacts,
     approverId,
     chooseApprover,
