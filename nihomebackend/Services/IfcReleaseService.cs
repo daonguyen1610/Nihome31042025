@@ -16,7 +16,8 @@ public partial class IfcReleaseService(
     ILogger<IfcReleaseService> logger, ProcurementIfcService? procurementInbox = null,
     IShopDrawingService? shopDrawings = null,
     INotificationService? notifications = null,
-    IPermissionService? permissions = null) : IIfcReleaseService
+    IPermissionService? permissions = null,
+    IfcReleaseEmails? approvalEmails = null) : IIfcReleaseService
 {
     /// <summary>Tells procurement recipients that a released IFC packet is waiting for them.</summary>
     public const string ReleasedTemplateCode = "design-ifc.released";

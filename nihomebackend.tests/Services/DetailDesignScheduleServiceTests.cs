@@ -192,8 +192,20 @@ public sealed class DetailDesignScheduleServiceTests : IDisposable
         access.Setup(item => item.CanManageDesignProjectAsync(callerId, designProjectId, It.IsAny<CancellationToken>(), null))
             .ReturnsAsync(true);
         service = new DetailDesignScheduleService(
-            db, access.Object, notifications.Object,
+            db, access.Object, notifications.Object, TaskEmails(db, notifications.Object),
             NullLogger<DetailDesignScheduleService>.Instance);
+    }
+
+    /// <summary>The design task notifier with a request origin, so approval emails are queued.</summary>
+    internal static DesignTaskEmails TaskEmails(AppDbContext db, INotificationService notifications)
+    {
+        var http = new Microsoft.AspNetCore.Http.DefaultHttpContext();
+        http.Request.Scheme = "https";
+        http.Request.Host = new Microsoft.AspNetCore.Http.HostString("nihome.test");
+        return new DesignTaskEmails(db,
+            new ApprovalEmailService(db, Mock.Of<IEmailService>(), notifications, NullLogger<ApprovalEmailService>.Instance),
+            Mock.Of<Microsoft.AspNetCore.Http.IHttpContextAccessor>(a => a.HttpContext == http),
+            NullLogger<DesignTaskEmails>.Instance);
     }
 
     [Fact]
@@ -708,6 +720,59 @@ public sealed class DetailDesignScheduleServiceTests : IDisposable
 
         Assert.Equal(DesignScheduleStatus.NotStarted, db.DesignScheduleTasks.AsNoTracking().Single(item => item.Id == second.Id).Status);
         Assert.Equal(DesignScheduleStatus.NotStarted, db.DesignSchedulePhases.AsNoTracking().Single(item => item.Id == phaseId).Status);
+    }
+
+    [Fact]
+    public async Task ApprovalEmails_GoToTheApproverThenTheAssignee_WithTheTaskCcInCopy()
+    {
+        db.ApprovalEmailTemplates.AddRange(ApprovalEmailCatalog.All.Select(d => new ApprovalEmailTemplate
+        {
+            Code = d.Code,
+            SubjectVi = d.DefaultSubject,
+            BodyVi = d.DefaultBody,
+        }));
+        var approverUserId = db.OperationalProjectMembers.Single(item => item.Id == approverMemberId).UserId;
+        var ccUser = User("0912000006", true);
+        var ccMember = Member(projectId, ccUser.Id);
+        ccMember.DesignProjectId = designProjectId;
+        db.Add(ccMember);
+        db.SaveChanges();
+        var task = AddOwnTask("MAIL-001", DesignScheduleStatus.InProgress);
+        db.Add(new DesignScheduleTaskCcMember { TaskId = task.Id, MemberId = ccMember.Id });
+        db.SaveChanges();
+        db.ChangeTracker.Clear();
+
+        await service.CompleteTaskAsync(projectId, task.Id, Version(task), assigneeUserId, CancellationToken.None);
+        await service.ReviewTaskAsync(projectId, task.Id,
+            new ReviewDesignScheduleTaskRequest { Decision = "Reject", Comment = "Sửa trục A-3", RowVersion = Version(task) },
+            approverUserId, CancellationToken.None, approverUserId);
+
+        var emails = db.ApprovalEmails.AsNoTracking().OrderBy(item => item.Id).ToList();
+        Assert.Equal([DesignTaskEmails.Requested, DesignTaskEmails.Rejected], emails.Select(item => item.TemplateCode));
+        Assert.Equal([approverUserId, assigneeUserId], emails.Select(item => item.ToUserId));
+        Assert.All(emails, item => Assert.Contains(ccUser.Email!, item.CcEmailsJson));
+        Assert.Contains("0912000002@example.test", emails[0].CcEmailsJson);
+        Assert.Contains("0912000005@example.test", emails[1].CcEmailsJson);
+        Assert.Contains("Sửa trục A-3", emails[1].Body);
+        Assert.Contains("MAIL-001", emails[0].Subject);
+    }
+
+    [Fact]
+    public async Task CompleteTaskAsync_ApproverWithoutEmail_IsBlockedAndKeepsTheTaskOpen()
+    {
+        var approverUserId = db.OperationalProjectMembers.Single(item => item.Id == approverMemberId).UserId;
+        var task = AddOwnTask("MAIL-002", DesignScheduleStatus.InProgress);
+        db.Users.Single(item => item.Id == approverUserId).Email = "";
+        db.SaveChanges();
+        db.ChangeTracker.Clear();
+
+        var error = await Assert.ThrowsAsync<ApprovalEmailMissingException>(() => service.CompleteTaskAsync(
+            projectId, task.Id, Version(task), assigneeUserId, CancellationToken.None));
+
+        Assert.Equal([approverUserId], error.People.Select(person => person.UserId));
+        Assert.Equal(DesignTaskApprovalStatus.NotSubmitted,
+            db.DesignScheduleTasks.AsNoTracking().Single(item => item.Id == task.Id).ApprovalStatus);
+        Assert.Empty(db.ApprovalEmails);
     }
 
     public void Dispose() => db.Dispose();

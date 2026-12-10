@@ -25,6 +25,25 @@ public class ApprovalEmailRecipientsTests
     }
 
     [Fact]
+    public void Request_CopiesTheFlowCcOnce_AndNeverTheApproverTwice()
+    {
+        var rows = ApprovalEmailRecipients.ForRequest(P(1), P(9), [], new HashSet<int> { 9 },
+            [P(7), P(7), P(1), P(9)]);
+
+        Assert.Equal([9, 7], rows[0].Cc.Select(p => p.Id));
+    }
+
+    [Fact]
+    public void Result_CopiesDecidersAndFlowCc_ButNotTheRecipient()
+    {
+        var row = ApprovalEmailRecipients.ForResult(P(9), [P(1), P(2)], [P(2), P(9), P(7, "")]);
+
+        Assert.Equal(9, row.To.Id);
+        Assert.Equal([1, 2], row.Cc.Select(p => p.Id));
+        Assert.Equal([7], row.SkippedCc.Select(p => p.Id));
+    }
+
+    [Fact]
     public void Request_SkipsADelegateWhoAuthoredTheRecordOrIsInactive()
     {
         var rows = ApprovalEmailRecipients.ForRequest(P(1), P(9), [(5, P(9)), (6, P(3)), (7, P(4, active: false))],

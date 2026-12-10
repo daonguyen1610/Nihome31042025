@@ -419,6 +419,15 @@ public class IfcReleasesController(
             CrmConcurrency.SetResponseEntityTag(Response, response.RowVersion);
             return Ok(response);
         }
+        catch (ApprovalEmailMissingException ex)
+        {
+            return BadRequest(new
+            {
+                code = ex.Code,
+                message = ex.Message,
+                people = ex.People.Select(p => new { userId = p.UserId, name = p.Name }),
+            });
+        }
         catch (IfcReleaseOperationException ex)
         {
             logger.LogWarning("IFC release {Id} {Operation} refused for user {UserId}: {Code} (trace {TraceId})",

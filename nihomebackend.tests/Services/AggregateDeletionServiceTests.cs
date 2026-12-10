@@ -63,6 +63,25 @@ public sealed class AggregateDeletionServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task DeleteDesignProjectsAsync_DropsQueuedApprovalEmailsOfItsRecords_AndKeepsOthers()
+    {
+        var (_, dossier) = await SeedProjectWithDossierAsync();
+        var review = new DesignReview { DesignProjectId = dossier.Id, DesignManagerUserId = 1, Title = "Concept R01" };
+        db.DesignReviews.Add(review);
+        await db.SaveChangesAsync();
+        db.ApprovalEmails.AddRange(
+            new ApprovalEmail { TemplateCode = "design-review.internal-requested", RefEntityType = "DesignReview", RefEntityId = review.Id },
+            new ApprovalEmail { TemplateCode = "design-review.internal-requested", RefEntityType = "DesignReview", RefEntityId = review.Id + 100 });
+        await db.SaveChangesAsync();
+
+        await AggregateDeletionService.DeleteDesignProjectsAsync(
+            db, [dossier.Id], projectDocuments.Object, null, CancellationToken.None);
+        await db.SaveChangesAsync();
+
+        Assert.Equal(review.Id + 100, (await db.ApprovalEmails.SingleAsync()).RefEntityId);
+    }
+
+    [Fact]
     public async Task DesignProjectDeletionImpact_ListsTheDossiersConstructionWorkAsUnlink()
     {
         var (project, dossier) = await SeedProjectWithDossierAsync();

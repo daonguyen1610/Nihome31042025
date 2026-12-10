@@ -33,7 +33,8 @@ public sealed class DesignReviewService(
     IConceptOptionService conceptOptions,
     IBasicDesignDocService basicDesign,
     IPermissionService permissions,
-    IDesignAcceptanceMilestoneService acceptanceMilestones) : IDesignReviewService
+    IDesignAcceptanceMilestoneService acceptanceMilestones,
+    DesignReviewEmails? approvalEmails = null) : IDesignReviewService
 {
     private const string RecipientPermissionModule = "design.reviews";
 
@@ -168,6 +169,8 @@ public sealed class DesignReviewService(
             throw new DesignReviewOperationException("Hồ sơ trình phải có người nhận và tài liệu.");
         await EnsureStageTasksApprovedAsync(project, review.Stage, ct);
         await EnsureEvidenceUnchangedAsync(review, ct);
+        if (approvalEmails is not null)
+            await approvalEmails.EnsureReachableAsync(review.Recipients.Select(item => item.UserId), ct);
         if (review.ConceptRevisionId.HasValue)
         {
             await dossier.ValidateForReviewAsync(review.ConceptRevisionId.Value,
@@ -183,6 +186,7 @@ public sealed class DesignReviewService(
         review.Status = DesignReviewStatus.InternalReview;
         review.InternalSubmittedAt = DateTime.UtcNow;
         Touch(review, callerUserId);
+        if (approvalEmails is not null) await approvalEmails.EnqueueRequestAsync(review, callerUserId, ct);
         await CrmConcurrency.SaveChangesAsync(db, ct);
         if (transaction is not null) await transaction.CommitAsync(ct);
         await NotifyAsync(review.Recipients.Select(item => item.UserId), "design-review.internal", review, ct);
@@ -305,6 +309,7 @@ public sealed class DesignReviewService(
             }
         }
         Touch(review, callerUserId);
+        if (approvalEmails is not null) await approvalEmails.EnqueueReturnedAsync(review, callerUserId, reason, ct);
         await CrmConcurrency.SaveChangesAsync(db, ct);
         if (transaction is not null) await transaction.CommitAsync(ct);
         await NotifyAsync(review.Recipients.Select(item => item.UserId), "design-review.internal-returned", review, ct);
