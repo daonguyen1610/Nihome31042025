@@ -15,7 +15,8 @@ public sealed partial class DepartmentWorkPackageService(
     INotificationService notifications,
     ILogger<DepartmentWorkPackageService> logger,
     WorkPackageApprovalEmailService approvalEmails,
-    IBusinessDocumentStorageService taskStorage) : IDepartmentWorkPackageService
+    IBusinessDocumentStorageService taskStorage,
+    WorkTaskEmails? taskEmails = null) : IDepartmentWorkPackageService
 {
     private const string NotTiedToContract =
         "Nhóm công việc gắn theo Dự án và giai đoạn, không gắn với hợp đồng. Bỏ chọn hợp đồng rồi lưu lại.";
@@ -618,6 +619,15 @@ public sealed partial class DepartmentWorkPackageService(
             if (blocked)
                 throw Error("Chỉ được bắt đầu đầu việc sau khi mọi công tác tiên quyết đã hoàn thành.");
         }
+        // Read before the change: the tasks that start waiting for an approver, and those that stop waiting.
+        var awaitingTasks = (status != WorkTaskStatus.Completed ? new List<DepartmentWorkTask>()
+                : hasSubtasks ? completionTasks : [task])
+            .Where(NeedsConfirmation).ToList();
+        var withdrawnTasks = (reopeningTask || status == WorkTaskStatus.Cancelled
+                ? hasSubtasks ? cascadeDescendants : [task]
+                : new List<DepartmentWorkTask>())
+            .Where(item => item.Status == WorkTaskStatus.Completed && NeedsConfirmation(item)).ToList();
+        if (taskEmails is not null) await taskEmails.EnsureReachableAsync(awaitingTasks, callerUserId, ct);
 
         await using var transaction = await BeginTransactionAsync(ct);
         CrmConcurrency.Apply(db, task, request.RowVersion);
@@ -672,6 +682,11 @@ public sealed partial class DepartmentWorkPackageService(
             task.UpdatedByUserId = callerUserId;
         }
         TouchPackage(task.WorkPackage, callerUserId, now);
+        if (taskEmails is not null)
+        {
+            foreach (var item in awaitingTasks) await taskEmails.EnqueueRequestAsync(item, callerUserId, ct);
+            foreach (var item in withdrawnTasks) await taskEmails.EnqueueWithdrawnAsync(item, callerUserId, ct);
+        }
         await CrmConcurrency.SaveChangesAsync(db, ct);
         if (hasSubtasks && status != WorkTaskStatus.Cancelled)
         {
@@ -732,7 +747,8 @@ public sealed partial class DepartmentWorkPackageService(
         int taskId,
         VerifyDepartmentWorkTaskRequest request,
         int callerUserId,
-        CancellationToken ct = default)
+        CancellationToken ct = default,
+        int? actedByUserId = null)
     {
         var task = await db.DepartmentWorkTasks.Include(item => item.WorkPackage)
             .SingleOrDefaultAsync(item => item.Id == taskId && item.WorkPackageId == packageId, ct);
@@ -763,6 +779,9 @@ public sealed partial class DepartmentWorkPackageService(
         task.UpdatedAt = DateTime.UtcNow;
         task.UpdatedByUserId = callerUserId;
         TouchPackage(task.WorkPackage, callerUserId, DateTime.UtcNow);
+        if (taskEmails is not null)
+            await taskEmails.EnqueueResultAsync(request.Confirm ? WorkTaskEmails.Confirmed : WorkTaskEmails.Returned, task,
+                callerUserId, actedByUserId, request.Reason?.Trim(), ct);
         await CrmConcurrency.SaveChangesAsync(db, ct);
         if (task.ParentTaskId.HasValue)
         {
@@ -1730,6 +1749,9 @@ public sealed partial class DepartmentWorkPackageService(
     /// Every task does, except an internal task its assigner gave to themselves: nobody else is there to confirm it,
     /// so completing it is the end.
     /// </summary>
+    private static bool NeedsConfirmation(DepartmentWorkTask task) =>
+        RequiresConfirmation(task.WorkPackage, task.KpiDefinitionId, task.ApproverUserId, task.AssigneeUserId);
+
     public static bool RequiresConfirmation(DepartmentWorkPackage package, int? kpiDefinitionId, int? approverUserId,
         int assigneeUserId) =>
         RequiresConfirmation(package.Kind, package.Purpose, package.SourceTenderId, package.LeadUserId,

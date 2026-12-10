@@ -48,6 +48,9 @@ public sealed partial class DepartmentWorkPackageService
         var affected = new[] { task }.Concat(descendants).ToList();
         CrmConcurrency.Apply(db, task, rowVersion);
         var now = DateTime.UtcNow;
+        if (taskEmails is not null)
+            foreach (var item in affected.Where(item => item.Status == WorkTaskStatus.Completed && NeedsConfirmation(item)))
+                await taskEmails.EnqueueWithdrawnAsync(item, callerUserId, ct);
         foreach (var item in affected)
         {
             item.StatusBeforeDisabled = item.Status;
@@ -148,7 +151,7 @@ public sealed partial class DepartmentWorkPackageService
         if (!string.Equals(request.Confirmation, impact.RequiredConfirmation, StringComparison.Ordinal))
             throw Error("Nhập đúng mã nhóm và mã WBS để xác nhận xóa vĩnh viễn.");
         if (!impact.CanDelete)
-            throw Error("Tệp đính kèm còn trên máy chủ. Hãy xóa tệp trước khi xóa đầu việc.");
+            throw Error("Còn tệp đính kèm trên máy chủ hoặc email duyệt đang chờ gửi. Hãy xem danh sách ảnh hưởng và xử lý các mục đó trước khi xóa đầu việc.");
         CrmConcurrency.Apply(db, task, request.RowVersion);
 
         var deletedTasks = new[] { task }.Concat(descendants).ToList();
@@ -167,6 +170,7 @@ public sealed partial class DepartmentWorkPackageService
             .Where(item => deletedIds.Contains(item.WorkTaskId)).ToListAsync(ct));
         db.EntityTranslations.RemoveRange(await db.EntityTranslations.Where(item =>
             item.EntityType == EntityTypes.DepartmentWorkTask && deletedIds.Contains(item.EntityId)).ToListAsync(ct));
+        db.ApprovalEmails.RemoveRange(await TaskApprovalEmails(deletedIds).ToListAsync(ct));
         var package = task.WorkPackage;
         var parentTaskId = task.ParentTaskId;
         var now = DateTime.UtcNow;
@@ -218,6 +222,13 @@ public sealed partial class DepartmentWorkPackageService
             return false;
         var deletedTasks = new[] { root }.Concat(descendants).ToList();
         var deletedIds = deletedTasks.Select(item => item.Id).ToHashSet();
+        var emails = await TaskApprovalEmails(deletedIds).ToListAsync(ct);
+        if (emails.Any(email => email.Status is ApprovalEmail.Pending or ApprovalEmail.Sending))
+        {
+            logger.LogInformation("Task retention purge deferred until its approval emails are sent. packageId={PackageId} taskId={TaskId}",
+                packageId, taskId);
+            return false;
+        }
         var attachments = await db.DepartmentWorkTaskAttachments
             .Where(item => deletedIds.Contains(item.WorkTaskId)).ToListAsync(ct);
         foreach (var attachment in attachments.Where(item => item.StorageDeletedAt == null))
@@ -245,6 +256,7 @@ public sealed partial class DepartmentWorkPackageService
         db.DepartmentWorkTaskAttachments.RemoveRange(attachments);
         db.EntityTranslations.RemoveRange(await db.EntityTranslations.Where(item =>
             item.EntityType == EntityTypes.DepartmentWorkTask && deletedIds.Contains(item.EntityId)).ToListAsync(ct));
+        db.ApprovalEmails.RemoveRange(emails);
         db.DepartmentWorkTasks.RemoveRange(deletedTasks);
         TouchPackage(root.WorkPackage, root.DisabledByUserId ?? root.UpdatedByUserId, utcNow);
         await CrmConcurrency.SaveChangesAsync(db, ct);
@@ -268,6 +280,9 @@ public sealed partial class DepartmentWorkPackageService
             packageId, taskId, descendants.Count);
         return true;
     }
+
+    private IQueryable<ApprovalEmail> TaskApprovalEmails(IReadOnlyCollection<int> taskIds) =>
+        db.ApprovalEmails.Where(email => email.RefEntityType == WorkTaskEmails.RefType && taskIds.Contains(email.RefEntityId));
 
     public async Task<DeletionImpactResponse?> GetDeletionImpactAsync(int id, int callerUserId, CancellationToken ct = default)
     {
@@ -317,6 +332,7 @@ public sealed partial class DepartmentWorkPackageService
             (item.EntityType == EntityTypes.DepartmentWorkTask && taskIds.Contains(item.EntityId))).ToListAsync(ct));
         db.DepartmentWorkPackages.Remove(entity);
         db.WorkPackageApprovalEmails.RemoveRange(await db.WorkPackageApprovalEmails.Where(item => item.WorkPackageId == id).ToListAsync(ct));
+        db.ApprovalEmails.RemoveRange(await DeletionImpactPlanner.WorkTaskApprovalEmails(db, taskIds).ToListAsync(ct));
         await CrmConcurrency.SaveChangesAsync(db, ct);
         if (transaction is not null) await transaction.CommitAsync(ct);
         return true;

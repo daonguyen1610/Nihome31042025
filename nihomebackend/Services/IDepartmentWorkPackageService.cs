@@ -36,7 +36,7 @@ public interface IDepartmentWorkPackageService
     Task<DepartmentWorkTaskResponse> AddTaskAsync(int packageId, UpsertDepartmentWorkTaskRequest request, int callerUserId, CancellationToken ct = default);
     Task<DepartmentWorkTaskResponse?> UpdateTaskAsync(int packageId, int taskId, UpsertDepartmentWorkTaskRequest request, int callerUserId, CancellationToken ct = default);
     Task<DepartmentWorkTaskResponse?> UpdateProgressAsync(int packageId, int taskId, UpdateDepartmentWorkTaskProgressRequest request, int callerUserId, CancellationToken ct = default);
-    Task<DepartmentWorkTaskResponse?> VerifyTaskAsync(int packageId, int taskId, VerifyDepartmentWorkTaskRequest request, int callerUserId, CancellationToken ct = default);
+    Task<DepartmentWorkTaskResponse?> VerifyTaskAsync(int packageId, int taskId, VerifyDepartmentWorkTaskRequest request, int callerUserId, CancellationToken ct = default, int? actedByUserId = null);
     Task<InputPriceOfferResponse> AddInputPriceOfferAsync(int packageId, UpsertInputPriceOfferRequest request, int callerUserId, CancellationToken ct = default);
     Task<InputPriceOfferResponse?> UpdateInputPriceOfferAsync(int packageId, int offerId, UpsertInputPriceOfferRequest request, int callerUserId, CancellationToken ct = default);
     Task<InputPriceOfferResponse?> SubmitInputPriceOfferAsync(int packageId, int offerId, SubmitBusinessRecordRequest request, int callerUserId, CancellationToken ct = default);

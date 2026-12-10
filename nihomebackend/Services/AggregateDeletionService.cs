@@ -351,6 +351,7 @@ internal static class AggregateDeletionService
             .Where(item => item.OperationalProjectId == projectId && item.Status != ProjectBoqRevisionStatus.Approved)
             .ToListAsync(ct);
         db.ProjectBoqRevisions.RemoveRange(removableBoqs);
+        db.ApprovalEmails.RemoveRange(await DeletionImpactPlanner.ProjectApprovalEmails(db, projectId).ToListAsync(ct));
 
         var deletedDocuments = await db.ProjectDocuments
             .Where(item => item.OperationalProjectId == projectId)

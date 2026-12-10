@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using NihomeBackend.Models;
+using NihomeBackend.Services;
 
 namespace NihomeBackend.IntegrationTests.Controllers;
 
@@ -56,6 +57,20 @@ public sealed class VariationOrdersControllerTests(NihomeWebApplicationFactory f
         state.Appendix.Status.Should().Be(ContractAppendixStatus.Submitted);
         state.Appendix.ValueDelta.Should().Be(4_000_000m);
         state.Quantity.Should().Be(14m);
+        // Each step emailed the next actor and told the preparer the result (issue #571, FR-036).
+        var emails = await WithDbAsync(db => db.ApprovalEmails.AsNoTracking()
+            .Where(x => x.RefEntityType == VariationOrderEmails.RefType && x.RefEntityId == id)
+            .Select(x => new { x.TemplateCode, x.ToUserId }).ToListAsync());
+        var (preparer, pm, bgd) = (created.GetProperty("preparedByUserId").GetInt32(), checkedVo.GetProperty("checkedByUserId").GetInt32(),
+            approved.GetProperty("approvedByUserId").GetInt32());
+        emails.Should().Contain(x => x.TemplateCode == VariationOrderEmails.CheckRequested && x.ToUserId == pm);
+        emails.Should().Contain(x => x.TemplateCode == VariationOrderEmails.DecisionRequested && x.ToUserId == bgd)
+            .And.NotContain(x => x.TemplateCode == VariationOrderEmails.DecisionRequested && x.ToUserId == pm);
+        emails.Where(x => x.TemplateCode is VariationOrderEmails.Checked or VariationOrderEmails.Approved)
+            .Select(x => x.ToUserId).Should().Equal(preparer, preparer);
+        (await WithDbAsync(db => db.ApprovalEmails.AsNoTracking().AnyAsync(x =>
+            x.RefEntityType == "ContractAppendix" && x.RefEntityId == state.Appendix.Id && x.TemplateCode == ContractAppendixEmails.Requested)))
+            .Should().BeTrue("the appendix the VO wrote asks its approvers by email");
         // The VO's author sends the appendix, so BGĐ, who approved the VO, can still approve the appendix.
         state.Appendix.SubmittedByUserId.Should().Be(created.GetProperty("preparedByUserId").GetInt32());
         using (var appendixApproved = await PostAsync(

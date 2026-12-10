@@ -1,4 +1,5 @@
 import { FormEvent, useCallback, useEffect, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { FilePlus2, Plus, Trash2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -68,7 +69,11 @@ function VariationOrdersPanel({ projectId }: { projectId: number }) {
   const [references, setReferences] = useState<VariationOrderReferences | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [selectedId, setSelectedId] = useState<number | null>(null);
+  const [searchParams] = useSearchParams();
+  // Approval emails and Chờ tôi duyệt open one VO with ?voId=.
+  const [selectedId, setSelectedId] = useState<number | null>(
+    () => Number(searchParams.get("voId")) || null,
+  );
   const [editing, setEditing] = useState<VariationOrder | "new" | null>(null);
   const [deciding, setDeciding] = useState<{ kind: "check" | "decide"; approved: boolean } | null>(
     null,

@@ -422,6 +422,58 @@ public sealed class DepartmentWorkPackageServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task TaskConfirmation_EmailsTheApproverOnCompletionAndTheAssigneeOnEachDecision()
+    {
+        // Issue #571 phase 3 (FR-036): the assignee finishes, the approver confirms or returns it.
+        _db.ApprovalEmailTemplates.AddRange(ApprovalEmailCatalog.All.Select(d => new ApprovalEmailTemplate
+        {
+            Code = d.Code,
+            SubjectVi = d.DefaultSubject,
+            BodyVi = d.DefaultBody,
+        }));
+        await _db.SaveChangesAsync();
+        var queue = new ApprovalEmailService(_db, _email.Object, _notifications.Object, NullLogger<ApprovalEmailService>.Instance);
+        var service = new DepartmentWorkPackageService(_db, _access.Object, _notifications.Object,
+            NullLogger<DepartmentWorkPackageService>.Instance, _approvalEmails, _taskStorage.Object,
+            new WorkTaskEmails(queue, TestHttpContext.ServedFrom("https://nicon.example.test"), NullLogger<WorkTaskEmails>.Instance));
+        var package = await service.CreateAsync(ProjectRequest(), _pm.Id);
+        var task = await service.AddTaskAsync(package.Id, TaskRequest(_warehouseStaff.Id, _procurementLead.Id), _procurementLead.Id);
+        Task<List<ApprovalEmail>> Rows(string code) =>
+            _db.ApprovalEmails.AsNoTracking().Where(e => e.TemplateCode == code && e.RefEntityId == task.Id).ToListAsync();
+        await service.UpdateAsync(package.Id, new UpdateDepartmentWorkPackageRequest
+        {
+            Name = package.Name,
+            Status = "Active",
+            PlannedStart = package.PlannedStart,
+            PlannedEnd = package.PlannedEnd,
+            RowVersion = package.RowVersion,
+        }, _pm.Id);
+
+        var completed = await service.UpdateProgressAsync(package.Id, task.Id,
+            new UpdateDepartmentWorkTaskProgressRequest { Status = "Completed", ProgressPercent = 100, RowVersion = task.RowVersion },
+            _warehouseStaff.Id);
+        var request = Assert.Single(await Rows(WorkTaskEmails.Requested));
+        Assert.Equal(_procurementLead.Id, request.ToUserId);
+        Assert.Contains(_warehouseStaff.Email, request.CcEmailsJson);
+
+        var returned = await service.VerifyTaskAsync(package.Id, task.Id,
+            new VerifyDepartmentWorkTaskRequest { Confirm = false, Reason = "Thiếu biên bản giao nhận", RowVersion = completed!.RowVersion },
+            _procurementLead.Id);
+        var back = Assert.Single(await Rows(WorkTaskEmails.Returned));
+        Assert.Equal(_warehouseStaff.Id, back.ToUserId);
+        Assert.Contains("Thiếu biên bản giao nhận", System.Net.WebUtility.HtmlDecode(back.Body));
+
+        var again = await service.UpdateProgressAsync(package.Id, task.Id,
+            new UpdateDepartmentWorkTaskProgressRequest { Status = "Completed", ProgressPercent = 100, RowVersion = returned!.RowVersion },
+            _warehouseStaff.Id);
+        await service.VerifyTaskAsync(package.Id, task.Id,
+            new VerifyDepartmentWorkTaskRequest { Confirm = true, RowVersion = again!.RowVersion }, _procurementLead.Id);
+
+        Assert.Equal(2, (await Rows(WorkTaskEmails.Requested)).Count);
+        Assert.Equal(_warehouseStaff.Id, Assert.Single(await Rows(WorkTaskEmails.Confirmed)).ToUserId);
+    }
+
+    [Fact]
     public async Task ProjectTaskWithoutKpi_RequiresIndependentVerificationBeforePackageClosure()
     {
         var package = await _service.CreateAsync(ProjectRequest(), _pm.Id);

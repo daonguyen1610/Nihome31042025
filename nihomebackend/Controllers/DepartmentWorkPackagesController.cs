@@ -389,7 +389,7 @@ public sealed class DepartmentWorkPackagesController(
         return await ExecuteAsync<DepartmentWorkTaskResponse>("work-task.verify", id, async () =>
         {
             var result = await delegations.DecideAsync(userId.Value, PendingApprovalSources.TaskConfirmation, taskId,
-                request.Confirm ? ApprovalDelegationActions.Confirm : ApprovalDelegationActions.Return, actor => service.VerifyTaskAsync(id, taskId, request, actor, ct), ct);
+                request.Confirm ? ApprovalDelegationActions.Confirm : ApprovalDelegationActions.Return, actor => service.VerifyTaskAsync(id, taskId, request, actor, ct, userId.Value), ct);
             return result is null ? NotFound() : Ok(result);
         });
     }
@@ -619,6 +619,10 @@ public sealed class DepartmentWorkPackagesController(
             return exception.Code is null
                 ? BadRequest(new { message = exception.Message })
                 : BadRequest(new { code = exception.Code, field = exception.Field, message = exception.Message });
+        }
+        catch (ContractValidationException exception) when (ApprovalEmailErrors.BodyOf(exception) is { } body)
+        {
+            return BadRequest(body);
         }
     }
 

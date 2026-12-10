@@ -738,7 +738,7 @@ public sealed class PendingApprovalService(AppDbContext db, IPermissionService p
             Title = title,
             ProjectCode = projectCode,
             SubmittedAt = since,
-            LinkUrl = $"/admin/construction/variation-orders?projectId={projectId}",
+            LinkUrl = VariationOrderEmails.LinkPath(projectId, id),
         }, preparedByUserId)
         {
             ProjectId = projectId,

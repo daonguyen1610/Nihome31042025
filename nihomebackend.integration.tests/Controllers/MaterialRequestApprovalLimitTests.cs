@@ -32,11 +32,14 @@ public sealed class MaterialRequestApprovalLimitTests(NihomeWebApplicationFactor
             var (pm, bgd) = await WithDbAsync(async db =>
                 (await PendingApprovalFixture.UserIdAsync(db, "PM"), await PendingApprovalFixture.UserIdAsync(db, "BGD")));
             (await NotifiedAsync(Id(within))).Should().Contain(pm).And.NotContain(bgd, "the PM decides a request within limit A");
+            (await EmailedAsync(Id(within), ProcurementEmails.RequestRequested)).Should().Contain([pm, bgd],
+                "everyone the server lets decide gets the approval email (FR-036)");
             (await DecideAsync("PM", fixture, within)).StatusCode.Should().Be(HttpStatusCode.OK);
 
             var above = await SendRequestAsync(fixture, 150m);
             above.GetProperty("requiresBoardApproval").GetBoolean().Should().BeTrue();
             (await NotifiedAsync(Id(above))).Should().Contain(bgd).And.NotContain(pm, "BGĐ decides a request above limit A");
+            (await EmailedAsync(Id(above), ProcurementEmails.RequestRequested)).Should().Contain(bgd).And.NotContain(pm);
             (await PmSeesAsync(Id(above))).Should().BeFalse("only BGĐ decides a request above limit A");
             (await DetailAsync("PM", fixture, Id(above))).GetProperty("canDecide").GetBoolean().Should().BeFalse();
             using (var refused = await DecideAsync("PM", fixture, above))
@@ -47,6 +50,7 @@ public sealed class MaterialRequestApprovalLimitTests(NihomeWebApplicationFactor
             (await DetailAsync("BGD", fixture, Id(above))).GetProperty("canDecide").GetBoolean().Should().BeTrue();
             using (var approved = await DecideAsync("BGD", fixture, above))
                 (await ReadJsonAsync(approved)).GetProperty("status").GetString().Should().Be("Approved");
+            (await EmailedAsync(Id(above), ProcurementEmails.RequestApproved)).Should().Equal(fixture.ProcurementUserId);
         }
         finally
         {
@@ -176,6 +180,10 @@ public sealed class MaterialRequestApprovalLimitTests(NihomeWebApplicationFactor
     private Task<List<int>> NotifiedAsync(int requestId) => WithDbAsync(db => db.Notifications.AsNoTracking()
         .Where(item => item.RefEntityId == requestId && item.TemplateCode == "procurement.material-request.submitted")
         .Select(item => item.UserId).ToListAsync());
+
+    private Task<List<int>> EmailedAsync(int requestId, string code) => WithDbAsync(db => db.ApprovalEmails.AsNoTracking()
+        .Where(item => item.RefEntityType == ProcurementEmails.RequestRefType && item.RefEntityId == requestId && item.TemplateCode == code)
+        .Select(item => item.ToUserId).ToListAsync());
 
     private static int Id(JsonElement json) => json.GetProperty("id").GetInt32();
     private static string Version(JsonElement json) => json.GetProperty("rowVersion").GetString()!;

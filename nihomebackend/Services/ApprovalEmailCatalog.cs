@@ -20,6 +20,10 @@ public static class ApprovalEmailCatalog
     private static readonly string[] ReviewTokens = ["recipientName", "senderName", "reviewTitle", "designStage", "projectName", "link"];
     private static readonly string[] IfcTokens = ["recipientName", "senderName", "releaseNumber", "releaseTitle", "projectCode", "stepName", "link"];
     private static readonly string[] DesignTaskTokens = ["recipientName", "senderName", "taskCode", "taskTitle", "projectName", "link"];
+    private static readonly string[] WorkTaskTokens = ["recipientName", "senderName", "taskTitle", "packageName", "link"];
+    private static readonly string[] BoqTokens = ["recipientName", "senderName", "revisionNumber", "projectName", "link"];
+    private static readonly string[] MaterialRequestTokens = ["recipientName", "senderName", "requestCode", "projectName", "link"];
+    private static readonly string[] VariationOrderTokens = ["recipientName", "senderName", "voTitle", "projectName", "link"];
 
     private const string ContractFooter = "NICON · Thông báo xem xét hợp đồng";
     private const string AppendixFooter = "NICON · Thông báo duyệt phụ lục hợp đồng";
@@ -28,6 +32,10 @@ public static class ApprovalEmailCatalog
     private const string DesignTaskFooter = "NICON · Thông báo duyệt đầu việc thiết kế";
     private const string ReviewFooter = "NICON · Thông báo hồ sơ thiết kế cần góp ý";
     private const string IfcFooter = "NICON · Thông báo duyệt phát hành IFC";
+    private const string WorkTaskFooter = "NICON · Thông báo xác nhận đầu việc";
+    private const string BoqFooter = "NICON · Thông báo duyệt BOQ dự án";
+    private const string MaterialRequestFooter = "NICON · Thông báo duyệt yêu cầu vật tư";
+    private const string VariationOrderFooter = "NICON · Thông báo duyệt phát sinh (VO)";
 
     private static string Body(string heading, string intro, string action, string footer = ContractFooter) => EmailTemplateBaseline.Wrap(heading,
         """
@@ -64,6 +72,26 @@ public static class ApprovalEmailCatalog
         ["taskCode"] = "TK-014",
         ["taskTitle"] = "Bản vẽ kết cấu móng",
         ["projectName"] = "DP-2026-0007 · Nhà xưởng Tân Uyên giai đoạn 2",
+    };
+    private static readonly Dictionary<string, string> WorkTaskSample = new()
+    {
+        ["taskTitle"] = "Lập hồ sơ pháp lý xin phép xây dựng",
+        ["packageName"] = "WP-2026-021 · Nhà xưởng Tân Uyên giai đoạn 2",
+    };
+    private static readonly Dictionary<string, string> BoqSample = new()
+    {
+        ["revisionNumber"] = "3",
+        ["projectName"] = "PJ-2026-0007 · Nhà xưởng Tân Uyên giai đoạn 2",
+    };
+    private static readonly Dictionary<string, string> MaterialRequestSample = new()
+    {
+        ["requestCode"] = "MR-2026-0042",
+        ["projectName"] = "PJ-2026-0007 · Nhà xưởng Tân Uyên giai đoạn 2",
+    };
+    private static readonly Dictionary<string, string> VariationOrderSample = new()
+    {
+        ["voTitle"] = "VO-02 – Bổ sung mái che khu xuất hàng",
+        ["projectName"] = "PJ-2026-0007 · Nhà xưởng Tân Uyên giai đoạn 2",
     };
     private static readonly Dictionary<string, string> OpportunitySample = new()
     {
@@ -221,6 +249,114 @@ public static class ApprovalEmailCatalog
             Body("HỒ SƠ THIẾT KẾ BỊ TRẢ LẠI · {{reviewTitle}}",
                 "<strong>{{senderName}}</strong> trả lại hồ sơ <strong>{{reviewTitle}}</strong> (giai đoạn {{designStage}}) của dự án <strong>{{projectName}}</strong> trước khi gửi khách hàng. Lý do: {{reason}}",
                 "Mở hồ sơ", ReviewFooter)),
+        new("work-task.confirm-requested", ApprovalEmailKinds.Request, PendingApprovalSources.TaskConfirmation,
+            "approvalEmail.workTask.requested", WorkTaskTokens, Sample(extra: WorkTaskSample),
+            "NICON – Xác nhận đầu việc {{taskTitle}}",
+            Body("YÊU CẦU XÁC NHẬN ĐẦU VIỆC · {{packageName}}",
+                "<strong>{{senderName}}</strong> đã báo xong đầu việc <strong>{{taskTitle}}</strong> của gói <strong>{{packageName}}</strong> và chờ anh/chị xác nhận.",
+                "Mở đầu việc để xác nhận", WorkTaskFooter)),
+        new("work-task.confirmed", ApprovalEmailKinds.Result, PendingApprovalSources.TaskConfirmation,
+            "approvalEmail.workTask.confirmed", WorkTaskTokens, Sample(extra: WorkTaskSample),
+            "NICON – Đầu việc {{taskTitle}} đã được xác nhận",
+            Body("ĐẦU VIỆC ĐÃ ĐƯỢC XÁC NHẬN · {{packageName}}",
+                "<strong>{{senderName}}</strong> đã xác nhận đầu việc <strong>{{taskTitle}}</strong> của gói <strong>{{packageName}}</strong>.",
+                "Mở đầu việc", WorkTaskFooter)),
+        new("work-task.confirm-returned", ApprovalEmailKinds.Result, PendingApprovalSources.TaskConfirmation,
+            "approvalEmail.workTask.returned", [.. WorkTaskTokens, "reason"],
+            Sample(reason: "Thiếu biên bản nghiệm thu nội bộ", extra: WorkTaskSample),
+            "NICON – Đầu việc {{taskTitle}} bị trả lại",
+            Body("ĐẦU VIỆC BỊ TRẢ LẠI · {{packageName}}",
+                "<strong>{{senderName}}</strong> trả lại đầu việc <strong>{{taskTitle}}</strong> của gói <strong>{{packageName}}</strong>. Lý do: {{reason}}",
+                "Mở đầu việc để làm tiếp", WorkTaskFooter)),
+        new("work-task.confirm-withdrawn", ApprovalEmailKinds.Result, PendingApprovalSources.TaskConfirmation,
+            "approvalEmail.workTask.withdrawn", WorkTaskTokens, Sample(extra: WorkTaskSample),
+            "NICON – Đầu việc {{taskTitle}} không còn chờ xác nhận",
+            Body("ĐẦU VIỆC KHÔNG CÒN CHỜ XÁC NHẬN · {{packageName}}",
+                "<strong>{{senderName}}</strong> đã mở lại, hủy hoặc tạm dừng đầu việc <strong>{{taskTitle}}</strong> của gói <strong>{{packageName}}</strong>. Anh/chị không cần xác nhận đầu việc này nữa.",
+                "Mở đầu việc", WorkTaskFooter)),
+        new("boq-revision.requested", ApprovalEmailKinds.Request, PendingApprovalSources.BoqRevision,
+            "approvalEmail.boqRevision.requested", BoqTokens, Sample(extra: BoqSample),
+            "NICON – Duyệt BOQ lần {{revisionNumber}} của dự án {{projectName}}",
+            Body("YÊU CẦU DUYỆT BOQ · {{projectName}}",
+                "<strong>{{senderName}}</strong> đã gửi BOQ lần <strong>{{revisionNumber}}</strong> của dự án <strong>{{projectName}}</strong> để anh/chị duyệt.",
+                "Mở BOQ để duyệt", BoqFooter)),
+        new("boq-revision.approved", ApprovalEmailKinds.Result, PendingApprovalSources.BoqRevision,
+            "approvalEmail.boqRevision.approved", BoqTokens, Sample(extra: BoqSample),
+            "NICON – BOQ lần {{revisionNumber}} của dự án {{projectName}} đã được duyệt",
+            Body("BOQ ĐÃ ĐƯỢC DUYỆT · {{projectName}}",
+                "<strong>{{senderName}}</strong> đã duyệt BOQ lần <strong>{{revisionNumber}}</strong> của dự án <strong>{{projectName}}</strong>.",
+                "Mở BOQ", BoqFooter)),
+        new("boq-revision.rejected", ApprovalEmailKinds.Result, PendingApprovalSources.BoqRevision,
+            "approvalEmail.boqRevision.rejected", [.. BoqTokens, "reason"],
+            Sample(reason: "Đơn giá thép chưa cập nhật theo báo giá tháng 11", extra: BoqSample),
+            "NICON – BOQ lần {{revisionNumber}} của dự án {{projectName}} bị từ chối",
+            Body("BOQ BỊ TỪ CHỐI · {{projectName}}",
+                "<strong>{{senderName}}</strong> từ chối BOQ lần <strong>{{revisionNumber}}</strong> của dự án <strong>{{projectName}}</strong>. Lý do: {{reason}}",
+                "Mở BOQ để sửa", BoqFooter)),
+        new("material-request.requested", ApprovalEmailKinds.Request, PendingApprovalSources.MaterialRequest,
+            "approvalEmail.materialRequest.requested", MaterialRequestTokens, Sample(extra: MaterialRequestSample),
+            "NICON – Duyệt yêu cầu vật tư {{requestCode}} của dự án {{projectName}}",
+            Body("YÊU CẦU DUYỆT VẬT TƯ · {{requestCode}}",
+                "<strong>{{senderName}}</strong> đã gửi yêu cầu vật tư <strong>{{requestCode}}</strong> của dự án <strong>{{projectName}}</strong> để anh/chị duyệt.",
+                "Mở yêu cầu để duyệt", MaterialRequestFooter)),
+        new("material-request.approved", ApprovalEmailKinds.Result, PendingApprovalSources.MaterialRequest,
+            "approvalEmail.materialRequest.approved", MaterialRequestTokens, Sample(extra: MaterialRequestSample),
+            "NICON – Yêu cầu vật tư {{requestCode}} đã được duyệt",
+            Body("YÊU CẦU VẬT TƯ ĐÃ ĐƯỢC DUYỆT · {{requestCode}}",
+                "<strong>{{senderName}}</strong> đã duyệt yêu cầu vật tư <strong>{{requestCode}}</strong> của dự án <strong>{{projectName}}</strong>.",
+                "Mở yêu cầu", MaterialRequestFooter)),
+        new("material-request.rejected", ApprovalEmailKinds.Result, PendingApprovalSources.MaterialRequest,
+            "approvalEmail.materialRequest.rejected", [.. MaterialRequestTokens, "reason"],
+            Sample(reason: "Khối lượng vượt BOQ đã duyệt", extra: MaterialRequestSample),
+            "NICON – Yêu cầu vật tư {{requestCode}} bị từ chối",
+            Body("YÊU CẦU VẬT TƯ BỊ TỪ CHỐI · {{requestCode}}",
+                "<strong>{{senderName}}</strong> từ chối yêu cầu vật tư <strong>{{requestCode}}</strong> của dự án <strong>{{projectName}}</strong>. Lý do: {{reason}}",
+                "Mở yêu cầu để sửa", MaterialRequestFooter)),
+        new("material-request.cancelled", ApprovalEmailKinds.Result, PendingApprovalSources.MaterialRequest,
+            "approvalEmail.materialRequest.cancelled", [.. MaterialRequestTokens, "reason"],
+            Sample(reason: "Đổi sang dùng vật tư còn tồn kho", extra: MaterialRequestSample),
+            "NICON – Yêu cầu vật tư {{requestCode}} đã bị hủy",
+            Body("YÊU CẦU VẬT TƯ ĐÃ BỊ HỦY · {{requestCode}}",
+                "<strong>{{senderName}}</strong> đã hủy yêu cầu vật tư <strong>{{requestCode}}</strong> của dự án <strong>{{projectName}}</strong>. Lý do: {{reason}}",
+                "Mở yêu cầu", MaterialRequestFooter)),
+        new("variation-order.check-requested", ApprovalEmailKinds.Request, PendingApprovalSources.VariationOrderCheck,
+            "approvalEmail.variationOrder.checkRequested", VariationOrderTokens, Sample(extra: VariationOrderSample),
+            "NICON – Kiểm tra phát sinh {{voTitle}} của dự án {{projectName}}",
+            Body("YÊU CẦU KIỂM TRA PHÁT SINH · {{projectName}}",
+                "<strong>{{senderName}}</strong> đã gửi phát sinh <strong>{{voTitle}}</strong> của dự án <strong>{{projectName}}</strong> để Phòng CM kiểm tra.",
+                "Mở phát sinh để kiểm tra", VariationOrderFooter)),
+        new("variation-order.checked", ApprovalEmailKinds.Result, PendingApprovalSources.VariationOrderCheck,
+            "approvalEmail.variationOrder.checked", VariationOrderTokens, Sample(extra: VariationOrderSample),
+            "NICON – Phát sinh {{voTitle}} đã qua kiểm tra CM",
+            Body("PHÁT SINH ĐÃ QUA KIỂM TRA CM · {{projectName}}",
+                "<strong>{{senderName}}</strong> đã kiểm tra đạt phát sinh <strong>{{voTitle}}</strong> của dự án <strong>{{projectName}}</strong>. Phát sinh đang chờ duyệt.",
+                "Mở phát sinh", VariationOrderFooter)),
+        new("variation-order.check-returned", ApprovalEmailKinds.Result, PendingApprovalSources.VariationOrderCheck,
+            "approvalEmail.variationOrder.checkReturned", [.. VariationOrderTokens, "reason"],
+            Sample(reason: "Thiếu bản vẽ chi tiết mái che", extra: VariationOrderSample),
+            "NICON – Phát sinh {{voTitle}} bị Phòng CM trả lại",
+            Body("PHÁT SINH BỊ TRẢ LẠI KHI KIỂM TRA · {{projectName}}",
+                "<strong>{{senderName}}</strong> trả lại phát sinh <strong>{{voTitle}}</strong> của dự án <strong>{{projectName}}</strong>. Lý do: {{reason}}",
+                "Mở phát sinh để sửa", VariationOrderFooter)),
+        new("variation-order.decision-requested", ApprovalEmailKinds.Request, PendingApprovalSources.VariationOrder,
+            "approvalEmail.variationOrder.decisionRequested", VariationOrderTokens, Sample(extra: VariationOrderSample),
+            "NICON – Duyệt phát sinh {{voTitle}} của dự án {{projectName}}",
+            Body("YÊU CẦU DUYỆT PHÁT SINH · {{projectName}}",
+                "Phát sinh <strong>{{voTitle}}</strong> của dự án <strong>{{projectName}}</strong> đã được <strong>{{senderName}}</strong> kiểm tra đạt và chờ anh/chị duyệt.",
+                "Mở phát sinh để duyệt", VariationOrderFooter)),
+        new("variation-order.approved", ApprovalEmailKinds.Result, PendingApprovalSources.VariationOrder,
+            "approvalEmail.variationOrder.approved", VariationOrderTokens, Sample(extra: VariationOrderSample),
+            "NICON – Phát sinh {{voTitle}} đã được duyệt",
+            Body("PHÁT SINH ĐÃ ĐƯỢC DUYỆT · {{projectName}}",
+                "<strong>{{senderName}}</strong> đã duyệt phát sinh <strong>{{voTitle}}</strong> của dự án <strong>{{projectName}}</strong>.",
+                "Mở phát sinh", VariationOrderFooter)),
+        new("variation-order.returned", ApprovalEmailKinds.Result, PendingApprovalSources.VariationOrder,
+            "approvalEmail.variationOrder.returned", [.. VariationOrderTokens, "reason"],
+            Sample(reason: "Đơn giá vượt hạn mức đã thống nhất với chủ đầu tư", extra: VariationOrderSample),
+            "NICON – Phát sinh {{voTitle}} bị trả lại",
+            Body("PHÁT SINH BỊ TRẢ LẠI · {{projectName}}",
+                "<strong>{{senderName}}</strong> trả lại phát sinh <strong>{{voTitle}}</strong> của dự án <strong>{{projectName}}</strong>. Lý do: {{reason}}",
+                "Mở phát sinh để sửa", VariationOrderFooter)),
     ];
 
     public static ApprovalEmailDefinition? Find(string code) => All.FirstOrDefault(d => d.Code == code);

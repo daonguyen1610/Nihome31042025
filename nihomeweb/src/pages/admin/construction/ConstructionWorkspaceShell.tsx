@@ -126,6 +126,7 @@ export function ConstructionWorkspaceShell({
               // These filters point at records under the project being
               // left behind, so they would hide the new project's rows.
               next.delete("contractId");
+              next.delete("voId");
               return next;
             })
           }

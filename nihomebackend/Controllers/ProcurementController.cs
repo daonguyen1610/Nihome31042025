@@ -178,7 +178,7 @@ public sealed class ProcurementController(
         request.RowVersion = CrmConcurrency.ResolveRequiredRequestToken(Request, request.RowVersion);
         return ExecuteNullable(projectId, id, EntityTypes.ProjectBoqRevision, "proc.boq.decision", userId =>
             delegations.DecideAsync(userId, PendingApprovalSources.BoqRevision, id, ApprovalDelegationActions.Of(request.Approved), actor =>
-                service.DecideBoqRevisionAsync(projectId, id, request, actor, ct), ct), ct);
+                service.DecideBoqRevisionAsync(projectId, id, request, actor, ct, userId), ct), ct);
     }
 
     [HttpPost("boq-revisions/{id:int}/contract")]
@@ -228,7 +228,7 @@ public sealed class ProcurementController(
         request.RowVersion = CrmConcurrency.ResolveRequiredRequestToken(Request, request.RowVersion);
         return ExecuteNullable(projectId, id, EntityTypes.MaterialRequest, "proc.material-request.decision", userId =>
             delegations.DecideAsync(userId, PendingApprovalSources.MaterialRequest, id, ApprovalDelegationActions.Of(request.Approved), actor =>
-                service.DecideMaterialRequestAsync(projectId, id, request, actor, ct), ct), ct);
+                service.DecideMaterialRequestAsync(projectId, id, request, actor, ct, userId), ct), ct);
     }
 
     [HttpPost("material-requests/{id:int}/cancel")]
@@ -442,6 +442,7 @@ public sealed class ProcurementController(
         }
         catch (ProcurementOperationException exception) { return BadRequest(new { code = exception.Code, message = exception.Message }); }
         catch (BoqWorkbookException exception) { return BadRequest(new { exception.Code, messageKey = $"boqWorkbook.error.{exception.Code}", exception.Limit }); }
+        catch (ContractValidationException exception) when (ApprovalEmailErrors.BodyOf(exception) is { } body) { return BadRequest(body); }
     }
 
     private async Task<ActionResult<T>> ExecuteNullable<T>(
@@ -459,6 +460,7 @@ public sealed class ProcurementController(
         }
         catch (ProcurementOperationException exception) { return BadRequest(new { code = exception.Code, message = exception.Message }); }
         catch (BoqWorkbookException exception) { return BadRequest(new { exception.Code, messageKey = $"boqWorkbook.error.{exception.Code}", exception.Limit }); }
+        catch (ContractValidationException exception) when (ApprovalEmailErrors.BodyOf(exception) is { } body) { return BadRequest(body); }
     }
 
     private void Audit(string action, string resourceType, int projectId, object value) => audit.Log(new AuditEvent

@@ -24,12 +24,12 @@ public interface IProcurementService
     Task<string?> GetBoqWorkbookPathAsync(int projectId, int id, CancellationToken ct = default);
     Task<ProjectBoqRevisionResponse?> UpdateBoqRevisionAsync(int projectId, int id, ProjectBoqRevisionRequest request, int userId, CancellationToken ct = default);
     Task<ProjectBoqRevisionResponse?> SubmitBoqRevisionAsync(int projectId, int id, ProcurementTransitionRequest request, int userId, CancellationToken ct = default);
-    Task<ProjectBoqRevisionResponse?> DecideBoqRevisionAsync(int projectId, int id, ProcurementDecisionRequest request, int userId, CancellationToken ct = default);
+    Task<ProjectBoqRevisionResponse?> DecideBoqRevisionAsync(int projectId, int id, ProcurementDecisionRequest request, int userId, CancellationToken ct = default, int? actedByUserId = null);
     Task<ProjectBoqRevisionResponse?> ConvertTenderBoqToContractAsync(int projectId, int id, ProjectBoqContractRequest request, int userId, CancellationToken ct = default);
     Task<MaterialRequestResponse> CreateMaterialRequestAsync(int projectId, MaterialRequestUpsertRequest request, int userId, CancellationToken ct = default);
     Task<MaterialRequestResponse?> UpdateMaterialRequestAsync(int projectId, int id, MaterialRequestUpsertRequest request, int userId, CancellationToken ct = default);
     Task<MaterialRequestResponse?> SubmitMaterialRequestAsync(int projectId, int id, ProcurementTransitionRequest request, int userId, CancellationToken ct = default);
-    Task<MaterialRequestResponse?> DecideMaterialRequestAsync(int projectId, int id, ProcurementDecisionRequest request, int userId, CancellationToken ct = default);
+    Task<MaterialRequestResponse?> DecideMaterialRequestAsync(int projectId, int id, ProcurementDecisionRequest request, int userId, CancellationToken ct = default, int? actedByUserId = null);
     Task<MaterialRequestResponse?> CancelMaterialRequestAsync(int projectId, int id, ProcurementTransitionRequest request, int userId, CancellationToken ct = default);
     Task<ContractLineResponse> CreateContractLineAsync(int projectId, ContractLineUpsertRequest request, CancellationToken ct = default);
     Task<ContractLineResponse?> UpdateContractLineAsync(int projectId, int id, ContractLineUpsertRequest request, CancellationToken ct = default);
