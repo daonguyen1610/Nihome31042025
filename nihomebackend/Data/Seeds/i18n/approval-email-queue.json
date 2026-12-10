@@ -630,5 +630,69 @@
     "en": "Not sent: {names} has no valid email. Ask an administrator to add the email in the user profile, then try again.",
     "zh": "未能发送：{names} 没有有效邮箱。请管理员在用户资料中补充邮箱后重试。",
     "ja": "送信できません：{names} に有効なメールアドレスがありません。管理者にユーザー情報へ追加してもらい、もう一度お試しください。"
+  },
+  {
+    "key": "approvalQueue.page.title",
+    "category": "emailTemplates",
+    "vi": "Hàng đợi email",
+    "en": "Email queue",
+    "zh": "邮件队列",
+    "ja": "メールキュー"
+  },
+  {
+    "key": "approvalQueue.page.intro",
+    "category": "emailTemplates",
+    "vi": "Mọi email của các luồng duyệt đã xếp hàng hoặc đã gửi, kèm trạng thái và số lần gửi.",
+    "en": "Every email the approval flows queued or sent, with its status and number of send attempts.",
+    "zh": "审批流程已排队或已发送的全部邮件，含状态和发送次数。",
+    "ja": "承認フローがキューに入れた、または送信したすべてのメールを、状態と送信回数とともに表示します。"
+  },
+  {
+    "key": "approvalQueue.queue.time",
+    "category": "emailTemplates",
+    "vi": "Thời gian",
+    "en": "Time",
+    "zh": "时间",
+    "ja": "日時"
+  },
+  {
+    "key": "approvalQueue.queue.sentAt",
+    "category": "emailTemplates",
+    "vi": "Đã gửi",
+    "en": "Sent",
+    "zh": "已发送",
+    "ja": "送信済み"
+  },
+  {
+    "key": "approvalQueue.queue.queuedAt",
+    "category": "emailTemplates",
+    "vi": "Xếp hàng",
+    "en": "Queued",
+    "zh": "排队时间",
+    "ja": "キュー登録"
+  },
+  {
+    "key": "approvalQueue.queue.templateFilter",
+    "category": "emailTemplates",
+    "vi": "Loại email",
+    "en": "Email type",
+    "zh": "邮件类型",
+    "ja": "メールの種類"
+  },
+  {
+    "key": "approvalQueue.queue.allTemplates",
+    "category": "emailTemplates",
+    "vi": "Tất cả loại",
+    "en": "All types",
+    "zh": "全部类型",
+    "ja": "すべての種類"
+  },
+  {
+    "key": "approvalQueue.queue.open",
+    "category": "emailTemplates",
+    "vi": "Xem hàng đợi gửi email",
+    "en": "Open the email queue",
+    "zh": "查看邮件队列",
+    "ja": "メールキューを開く"
   }
 ]

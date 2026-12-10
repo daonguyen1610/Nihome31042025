@@ -270,7 +270,7 @@ public sealed class ApprovalEmailService(AppDbContext db, IEmailService email, I
                 .Select(u => u.Id).ToListAsync(ct);
             await notifications.NotifyManyFromTemplateAsync(adminIds, NeedsActionTemplate,
                 new Dictionary<string, string> { ["templateCode"] = message.TemplateCode, ["errorCode"] = message.LastErrorCode ?? "" },
-                "ApprovalEmail", (int)message.Id, "/admin/email-templates?tab=approvalQueue");
+                "ApprovalEmail", (int)message.Id, "/admin/email-queue");
         }
         catch (Exception failure) when (failure is not OperationCanceledException)
         {

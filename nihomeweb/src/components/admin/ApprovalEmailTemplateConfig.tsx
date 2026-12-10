@@ -1,23 +1,15 @@
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import { useUiError } from "@/hooks/useUiError";
-import { useToast } from "@/hooks/use-toast";
 import { useI18n } from "@/lib/i18n";
 import { usePermissions } from "@/hooks/usePermissions";
-import {
-  adminApi,
-  type ApprovalEmailQueueItem,
-  type ApprovalEmailTemplate,
-} from "@/services/adminApi";
-import { Button } from "@/components/ui/button";
+import { adminApi, type ApprovalEmailTemplate } from "@/services/adminApi";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import EmailTemplateEditor, { EmailTemplateActions } from "./EmailTemplateEditor";
-import { ListPagination } from "./ListPagination";
 
-const STATUSES = ["Pending", "Sending", "Sent", "NeedsAction"] as const;
-const QUEUE_PAGE_SIZE = 20;
 
-/** Templates of the shared approval email queue, and the queue itself with Resend. */
+/** Templates of the shared approval email queue. The queue itself is the page /admin/email-queue. */
 export default function ApprovalEmailTemplateConfig({
   active,
   actionsContainer,
@@ -27,7 +19,6 @@ export default function ApprovalEmailTemplateConfig({
 }) {
   const { t } = useI18n();
   const uiError = useUiError();
-  const { toast } = useToast();
   const { has } = usePermissions();
   const canManage = has("system.settings.manage");
   const [templates, setTemplates] = useState<ApprovalEmailTemplate[]>([]);
@@ -40,11 +31,6 @@ export default function ApprovalEmailTemplateConfig({
   const [error, setError] = useState("");
   const [saved, setSaved] = useState(false);
   const [reload, setReload] = useState(0);
-  const [status, setStatus] = useState("");
-  const [queue, setQueue] = useState<ApprovalEmailQueueItem[]>([]);
-  const [queuePage, setQueuePage] = useState(1);
-  const [queueTotal, setQueueTotal] = useState(0);
-  const [queueError, setQueueError] = useState("");
 
   useEffect(() => {
     if (!active) return;
@@ -71,25 +57,6 @@ export default function ApprovalEmailTemplateConfig({
     setDraft(templates.find((item) => item.code === code) ?? null);
     setSaved(false);
   }, [templates, code]);
-
-  const loadQueue = useCallback(() => {
-    adminApi
-      .listApprovalEmails({
-        status: status || undefined,
-        skip: (queuePage - 1) * QUEUE_PAGE_SIZE,
-        take: QUEUE_PAGE_SIZE,
-      })
-      .then(({ data }) => {
-        setQueue(data.items);
-        setQueueTotal(data.total);
-        setQueueError("");
-      })
-      .catch((cause) => setQueueError(uiError(cause)));
-  }, [status, queuePage, uiError]);
-
-  useEffect(() => {
-    if (active) loadQueue();
-  }, [active, loadQueue, reload]);
 
   // The server renders the preview with sample data, so it shows exactly what a recipient would see.
   const subject = draft?.subject;
@@ -126,24 +93,6 @@ export default function ApprovalEmailTemplateConfig({
       setError(uiError(cause));
     } finally {
       setBusy(false);
-    }
-  };
-
-  const resend = async (id: number) => {
-    try {
-      await adminApi.resendApprovalEmail(id);
-      toast({ title: t("approvalQueue.queue.resent") });
-      loadQueue();
-    } catch (cause) {
-      toast({ variant: "destructive", title: uiError(cause) });
-    }
-  };
-
-  const skipped = (item: ApprovalEmailQueueItem) => {
-    try {
-      return (JSON.parse(item.skippedCcJson) as { name: string }[]).map((person) => person.name);
-    } catch {
-      return [];
     }
   };
 
@@ -231,103 +180,14 @@ export default function ApprovalEmailTemplateConfig({
         )
       )}
 
-      <div className="space-y-3 border-t pt-6">
-        <h3 className="text-base font-semibold">{t("approvalQueue.queue.title")}</h3>
-        <p className="text-sm text-muted-foreground">{t("approvalQueue.queue.retryNote")}</p>
-        <div className="max-w-xs space-y-1.5">
-          <Label htmlFor="approval-queue-status">{t("approvalQueue.queue.filter")}</Label>
-          <select
-            id="approval-queue-status"
-            className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
-            value={status}
-            onChange={(event) => {
-              setStatus(event.target.value);
-              setQueuePage(1);
-            }}
-          >
-            <option value="">{t("approvalQueue.queue.all")}</option>
-            {STATUSES.map((value) => (
-              <option key={value} value={value}>
-                {t(`approvalQueue.status.${value}`)}
-              </option>
-            ))}
-          </select>
-        </div>
-        {queueError && (
-          <p role="alert" className="text-sm text-destructive">
-            {queueError}
-          </p>
-        )}
-        {queue.length === 0 && !queueError ? (
-          <p className="text-sm text-muted-foreground">{t("approvalQueue.queue.empty")}</p>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
-              <thead className="text-muted-foreground">
-                <tr>
-                  <th className="py-2 pr-4 font-medium">{t("approvalQueue.queue.recipient")}</th>
-                  <th className="py-2 pr-4 font-medium">{t("approvalQueue.queue.template")}</th>
-                  <th className="py-2 pr-4 font-medium">{t("approvalQueue.queue.record")}</th>
-                  <th className="py-2 pr-4 font-medium">{t("approvalQueue.queue.status")}</th>
-                  <th className="py-2 pr-4 font-medium">{t("approvalQueue.queue.attempts")}</th>
-                  <th className="py-2 pr-4 font-medium" />
-                </tr>
-              </thead>
-              <tbody>
-                {queue.map((item) => (
-                  <tr key={item.id} className="border-t align-top">
-                    <td className="py-2 pr-4">
-                      <div>{item.recipientName ?? "—"}</div>
-                      <div className="text-xs text-muted-foreground">{item.toEmail || "—"}</div>
-                      {skipped(item).length > 0 && (
-                        <div className="text-xs text-destructive">
-                          {t("approvalQueue.queue.skippedCc", { names: skipped(item).join(", ") })}
-                        </div>
-                      )}
-                    </td>
-                    <td className="py-2 pr-4">
-                      {t(
-                        templates.find((x) => x.code === item.templateCode)?.nameKey ??
-                          item.templateCode,
-                      )}
-                    </td>
-                    <td className="py-2 pr-4">
-                      {item.refEntityType} #{item.refEntityId}
-                    </td>
-                    <td className="py-2 pr-4">
-                      <div className="font-medium">{t(`approvalQueue.status.${item.status}`)}</div>
-                      {item.lastErrorCode && (
-                        <div className="max-w-xs text-xs text-muted-foreground">
-                          {item.lastErrorCode}
-                          {t(`approvalQueue.error.${item.lastErrorCode}`) !==
-                            `approvalQueue.error.${item.lastErrorCode}` &&
-                            `: ${t(`approvalQueue.error.${item.lastErrorCode}`)}`}
-                        </div>
-                      )}
-                    </td>
-                    <td className="py-2 pr-4">{item.attemptCount}</td>
-                    <td className="py-2">
-                      {item.status === "NeedsAction" && canManage && (
-                        <Button size="sm" variant="outline" onClick={() => void resend(item.id)}>
-                          {t("approvalQueue.queue.resend")}
-                        </Button>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-        {queueTotal > 0 && (
-          <ListPagination
-            page={queuePage}
-            pageSize={QUEUE_PAGE_SIZE}
-            total={queueTotal}
-            onPageChange={setQueuePage}
-          />
-        )}
-      </div>
+      <p className="border-t pt-4 text-sm">
+        <Link
+          className="font-medium text-primary underline-offset-4 hover:underline"
+          to="/admin/email-queue"
+        >
+          {t("approvalQueue.queue.open")}
+        </Link>
+      </p>
     </section>
   );
 }

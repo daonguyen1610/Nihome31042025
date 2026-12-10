@@ -762,7 +762,7 @@ và ủy quyền trước khi gửi, thử lại sau 1, 5, 15, 60 phút (tối �
 `EMAIL_OUTCOME_UNKNOWN`, `EMAIL_SEND_FAILED`. Người duyệt thiếu email bị chặn lúc gửi duyệt và lúc chuyển bước
 (`400 APPROVAL_EMAIL_MISSING`, kèm `people`); lỗi email không bao giờ chặn quyết định duyệt nào khác.
 API (`system.settings` view/manage): `GET|PUT /api/approval-emails/templates[/{code}]`, `POST .../templates/{code}/preview`,
-`GET /api/approval-emails` (`skip`, `take`; trả `total`; `attemptCount` đếm mọi lần thử gửi, lần thành công cũng tính), `GET /api/approval-emails/{id}` (manage), `POST /api/approval-emails/{id}/resend` (manage; `409 APPROVAL_EMAIL_NOT_RESENDABLE`).
+`GET /api/approval-emails` (`skip`, `take`; trả `total`; `attemptCount` đếm mọi lần thử gửi, lần thành công cũng tính), `GET /api/approval-emails/{id}` (manage), `POST /api/approval-emails/{id}/resend` (manage; `409 APPROVAL_EMAIL_NOT_RESENDABLE`). Hàng đợi hiện ở trang riêng `/admin/email-queue` (cần `system.settings` xem; nút **Gửi lại** cần quản lý), lọc `status` và `code`; tab **Email luồng duyệt** chỉ còn mẫu email và liên kết sang trang đó. Thông báo "Cần xử lý" dẫn tới trang này.
 `PUT /api/notifications/templates/{code}` từ chối kênh `Email` hoặc `Both` cho mã thuộc danh mục này (`APPROVAL_EMAIL_CHANNEL_MANAGED`).
 Xóa cứng hợp đồng liệt kê nhóm `contract.approvalEmails` (xóa) và `contract.approvalEmailsPending` (chặn khi còn `Pending` hoặc `Sending`);
 mỗi luồng thêm sau phải thêm nhóm tương ứng cho hồ sơ gốc của nó. Chưa làm: ngôn ngữ theo người nhận (chỉ gửi tiếng Việt), email nhắc quá hạn, bốn dịch vụ email cũ chưa gộp.

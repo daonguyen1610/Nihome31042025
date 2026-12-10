@@ -31,6 +31,7 @@ import {
   Truck,
   Workflow,
   Mail,
+  Send,
   Languages,
   SlidersHorizontal,
   Database,
@@ -712,6 +713,12 @@ const AdminLayout = ({ children }: { children: ReactNode }) => {
             label: t("set.emailTemplates"),
             icon: Mail,
             permission: ADMIN_PERMS.emailTemplates,
+          },
+          {
+            to: "/admin/email-queue",
+            label: t("approvalQueue.page.title"),
+            icon: Send,
+            permission: ADMIN_PERMS.settings,
           },
           {
             to: "/admin/activity-log",
