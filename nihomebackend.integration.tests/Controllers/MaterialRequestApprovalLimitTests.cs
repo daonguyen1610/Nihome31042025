@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using NihomeBackend.Models;
+using NihomeBackend.Models.Rbac;
 using NihomeBackend.Models.DTOs.Responses;
 using NihomeBackend.Services;
 
@@ -71,6 +72,92 @@ public sealed class MaterialRequestApprovalLimitTests(NihomeWebApplicationFactor
         using var approved = await DecideAsync("PM", fixture, request);
         (await ReadJsonAsync(approved)).GetProperty("status").GetString().Should().Be("Approved");
     }
+
+    [Fact]
+    public async Task AnApproverWithoutEmail_BlocksTheSend_AndKeepsTheDraft()
+    {
+        (await AdminSetsLimitAsync(null)).StatusCode.Should().Be(HttpStatusCode.OK);
+        var fixture = await SeedProjectAsync();
+        var pm = await WithDbAsync(db => PendingApprovalFixture.UserIdAsync(db, "PM"));
+        var email = await SetEmailAsync(pm, "");
+        try
+        {
+            var draft = await DraftRequestAsync(fixture, 10m);
+            using var blocked = await SubmitAsync(fixture, draft);
+
+            blocked.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+            var body = await ReadJsonAsync(blocked);
+            body.GetProperty("code").GetString().Should().Be("APPROVAL_EMAIL_MISSING");
+            body.GetProperty("people").EnumerateArray().Select(x => x.GetProperty("userId").GetInt32()).Should().Contain(pm);
+            (await StatusAsync(Id(draft))).Should().Be(MaterialRequestStatus.Draft);
+            (await EmailedAsync(Id(draft), ProcurementEmails.RequestRequested)).Should().BeEmpty();
+        }
+        finally
+        {
+            await SetEmailAsync(pm, email);
+        }
+    }
+
+    [Fact]
+    public async Task AboveLimitA_WithNoActiveBoardMember_TheSendIsBlockedWithTheRoleToGrant()
+    {
+        (await AdminSetsLimitAsync(1_000_000m)).StatusCode.Should().Be(HttpStatusCode.OK);
+        var fixture = await SeedProjectAsync();
+        var board = await WithDbAsync(db => db.Users.Where(u => u.IsActive && u.RoleEntity != null &&
+            u.RoleEntity.Code == RbacRoleCodes.BoardOfDirectors).Select(u => u.Id).ToListAsync());
+        await SetActiveAsync(board, false);
+        try
+        {
+            var draft = await DraftRequestAsync(fixture, 150m);
+            using var blocked = await SubmitAsync(fixture, draft);
+
+            blocked.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+            var body = await ReadJsonAsync(blocked);
+            body.GetProperty("code").GetString().Should().Be("APPROVAL_NO_DECIDER");
+            body.GetProperty("params").GetProperty("roleLabelKey").GetString()
+                .Should().Be("approvalEmail.noDecider.materialRequestBoard");
+            (await StatusAsync(Id(draft))).Should().Be(MaterialRequestStatus.Draft);
+        }
+        finally
+        {
+            await SetActiveAsync(board, true);
+            await AdminSetsLimitAsync(null);
+        }
+    }
+
+    [Fact]
+    public async Task Cancel_EmailsTheRequester_AndTheDecidersOnlyWhenTheRequesterWithdrawsASentRequest()
+    {
+        (await AdminSetsLimitAsync(null)).StatusCode.Should().Be(HttpStatusCode.OK);
+        var fixture = await SeedProjectAsync();
+        var pm = await WithDbAsync(db => PendingApprovalFixture.UserIdAsync(db, "PM"));
+
+        var draft = await DraftRequestAsync(fixture, 5m);
+        using (var cancelled = await CancelAsync(fixture, draft))
+            cancelled.StatusCode.Should().Be(HttpStatusCode.OK, await cancelled.Content.ReadAsStringAsync());
+        (await EmailedAsync(Id(draft), ProcurementEmails.RequestCancelled)).Should().BeEmpty("the requester cancelled their own draft");
+
+        var sent = await SendRequestAsync(fixture, 5m);
+        using (var cancelled = await CancelAsync(fixture, sent))
+            cancelled.StatusCode.Should().Be(HttpStatusCode.OK, await cancelled.Content.ReadAsStringAsync());
+        (await EmailedAsync(Id(sent), ProcurementEmails.RequestCancelled)).Should().Contain([fixture.ProcurementUserId, pm]);
+    }
+
+    private Task<string> SetEmailAsync(int userId, string email) => WithDbAsync(async db =>
+    {
+        var user = await db.Users.SingleAsync(u => u.Id == userId);
+        var before = user.Email;
+        user.Email = email;
+        await db.SaveChangesAsync();
+        return before;
+    });
+
+    private Task SetActiveAsync(IReadOnlyCollection<int> userIds, bool active) => WithDbAsync(async db =>
+    {
+        foreach (var user in await db.Users.Where(u => userIds.Contains(u.Id)).ToListAsync()) user.IsActive = active;
+        await db.SaveChangesAsync();
+        return true;
+    });
 
     [Theory]
     [InlineData(-1)]
@@ -153,6 +240,31 @@ public sealed class MaterialRequestApprovalLimitTests(NihomeWebApplicationFactor
         submitted.StatusCode.Should().Be(HttpStatusCode.OK, await submitted.Content.ReadAsStringAsync());
         return await ReadJsonAsync(submitted);
     }
+
+    private async Task<JsonElement> DraftRequestAsync(Fixture fixture, decimal quantity)
+    {
+        await LoginAsync("PROCUREMENT");
+        using var created = await PostAsync($"/api/operational-projects/{fixture.ProjectId}/procurement/material-requests", new
+        {
+            responsibleSiteUserId = fixture.ProcurementUserId,
+            assignedProcurementUserId = fixture.ProcurementUserId,
+            requiredAt = DateTime.UtcNow.AddDays(5),
+            lines = new[] { new { projectBoqLineId = fixture.BoqLineId, requestedQuantity = quantity } },
+        });
+        created.StatusCode.Should().Be(HttpStatusCode.Created, await created.Content.ReadAsStringAsync());
+        return await ReadJsonAsync(created);
+    }
+
+    private Task<HttpResponseMessage> SubmitAsync(Fixture fixture, JsonElement draft) => PostAsync(
+        $"/api/operational-projects/{fixture.ProjectId}/procurement/material-requests/{Id(draft)}/submit",
+        new { rowVersion = Version(draft) });
+
+    private Task<HttpResponseMessage> CancelAsync(Fixture fixture, JsonElement request) => PostAsync(
+        $"/api/operational-projects/{fixture.ProjectId}/procurement/material-requests/{Id(request)}/cancel",
+        new { rowVersion = Version(request), reason = "Công trường đổi biện pháp thi công" });
+
+    private Task<MaterialRequestStatus> StatusAsync(int id) => WithDbAsync(db =>
+        db.MaterialRequests.AsNoTracking().Where(x => x.Id == id).Select(x => x.Status).SingleAsync());
 
     private async Task<HttpResponseMessage> DecideAsync(string role, Fixture fixture, JsonElement request)
     {

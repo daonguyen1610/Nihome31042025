@@ -16,7 +16,7 @@ namespace nihomebackend.tests.Services;
 /// </summary>
 public sealed class VariationOrderEmailTests : IDisposable
 {
-    private const int Qs = 1, Cm = 2, Pm = 3, Board = 4, OtherPm = 5;
+    private const int Qs = 1, Cm = 2, Pm = 3, Board = 4, OtherPm = 5, Deputy = 6;
     private const string CheckRight = "construction.variation-orders.cm-review";
     private const string ApproveRight = "construction.variation-orders.approve";
     private readonly AppDbContext _db = DbContextFactory.Create();
@@ -25,6 +25,7 @@ public sealed class VariationOrderEmailTests : IDisposable
         [CheckRight] = [Cm, Qs],
         [ApproveRight] = [Pm, Board, OtherPm],
         [VariationOrderService.OverLimitPermission] = [Board],
+        ["construction.variation-orders.view"] = [Qs, Cm, Pm, Board, OtherPm, Deputy],
     };
     private readonly VariationOrderService _sut;
     private int _projectId, _contractId, _lineId;
@@ -75,6 +76,30 @@ public sealed class VariationOrderEmailTests : IDisposable
         Assert.Equal(Qs, Assert.Single(await RowsAsync(VariationOrderEmails.Checked)).ToUserId);
         // OtherPm holds the right but is not the PM of this project, so the server would refuse them.
         Assert.Equal([Pm, Board], (await RowsAsync(VariationOrderEmails.DecisionRequested)).Select(r => r.ToUserId).Order());
+    }
+
+    [Fact]
+    public async Task DecisionRequest_AlsoReachesTheActiveDelegateOfADecider()
+    {
+        // FR-038: a delegate gets the request alongside the person who delegated, who still gets it.
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        _db.ApprovalDelegations.Add(new ApprovalDelegation
+        {
+            DelegatorUserId = Board,
+            DelegateUserId = Deputy,
+            StartDate = today.AddDays(-1),
+            EndDate = today.AddDays(1),
+            Reason = "Công tác nước ngoài",
+            CreatedByUserId = Board,
+        });
+        await _db.SaveChangesAsync();
+        var vo = await SubmittedAsync();
+
+        await _sut.CheckAsync(_projectId, vo.Id, Decision(true, vo.RowVersion), Cm, default);
+
+        var rows = await RowsAsync(VariationOrderEmails.DecisionRequested);
+        Assert.Contains(rows, r => r.ToUserId == Board && r.DelegationId == null);
+        Assert.Contains(rows, r => r.ToUserId == Deputy && r.DelegationId != null);
     }
 
     [Fact]
@@ -166,7 +191,7 @@ public sealed class VariationOrderEmailTests : IDisposable
             SubjectVi = d.DefaultSubject,
             BodyVi = d.DefaultBody,
         }));
-        foreach (var (id, name) in new[] { (Qs, "qs"), (Cm, "cm"), (Pm, "pm"), (Board, "bgd"), (OtherPm, "pm2") })
+        foreach (var (id, name) in new[] { (Qs, "qs"), (Cm, "cm"), (Pm, "pm"), (Board, "bgd"), (OtherPm, "pm2"), (Deputy, "deputy") })
             _db.Users.Add(new ApplicationUser { Id = id, PhoneNumber = $"090000000{id}", FullName = $"User {name}", Email = $"{name}@nicon.vn" });
         var customer = new Customer { Name = "Cơ khí Hòa Bình", Type = CustomerType.Company, SourceCode = "referral" };
         var project = new OperationalProject { Code = "PJ-VO", Name = "Nhà xưởng", Customer = customer, ProjectManagerUserId = Pm };

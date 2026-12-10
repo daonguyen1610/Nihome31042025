@@ -55,6 +55,10 @@ public class ProcurementControllerTests : IntegrationTestBase
             item.TemplateCode == "procurement.boq.submitted" &&
             item.RefEntityType == "ProjectBoqRevision" &&
             item.RefEntityId == id))).Should().BeTrue();
+        // FR-036: the PM and every BGĐ member who may decide get the request by email.
+        var bgdUserId = await WithDbAsync(db => db.Users.AsNoTracking()
+            .Where(u => u.PhoneNumber == TestDataSeeder.BusinessRolePhonesByCode["BGD"]).Select(u => u.Id).SingleAsync());
+        (await BoqEmailsAsync(id, ProcurementEmails.BoqRequested)).Should().Contain([projectManagerUserId, bgdUserId]);
 
         await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "BGD"));
         var shortRejection = await SendAsync(HttpMethod.Post,
@@ -78,6 +82,8 @@ public class ProcurementControllerTests : IntegrationTestBase
         var approvedJson = await ReadJsonAsync(approved);
         approvedJson.GetProperty("status").GetString().Should().Be("Approved");
         approvedJson.GetProperty("costTotal").GetDecimal().Should().Be(10_000m);
+        (await BoqEmailsAsync(id, ProcurementEmails.BoqApproved))
+            .Should().Equal(submittedJson.GetProperty("submittedByUserId").GetInt32());
 
         await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "SUPER_ADMIN"));
         var updateApproved = await SendAsync(HttpMethod.Put, $"/api/operational-projects/{projectId}/procurement/boq-revisions/{id}", new
@@ -1171,6 +1177,10 @@ public class ProcurementControllerTests : IntegrationTestBase
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
         (await WithDbAsync(db => db.VendorRatings.CountAsync())).Should().Be(0);
     }
+
+    private Task<List<int>> BoqEmailsAsync(int revisionId, string code) => WithDbAsync(db => db.ApprovalEmails.AsNoTracking()
+        .Where(e => e.RefEntityType == ProcurementEmails.BoqRefType && e.RefEntityId == revisionId && e.TemplateCode == code)
+        .Select(e => e.ToUserId).ToListAsync());
 
     private async Task<int> CreateProjectAsync() => await WithDbAsync(async db =>
     {
