@@ -437,7 +437,7 @@
       "code": "approval-email.needs-action",
       "module": "system.settings",
       "channel": "InApp",
-      "adminDescription": "Báo cho quản trị viên khi một email duyệt không gửi được và cần xử lý ở màn Mẫu email."
+      "adminDescription": "Báo cho quản trị viên khi một email duyệt không gửi được và cần xử lý ở trang Hàng đợi email."
     }
   ]
 }
