@@ -486,7 +486,7 @@ public class QuotesControllerTests : IntegrationTestBase
         });
         submitted.StatusCode.Should().Be(HttpStatusCode.OK);
         (await ReadJsonAsync(submitted)).GetProperty("approvalApproverUserId").GetInt32().Should().Be(approvers[0]);
-        (await WithDbAsync(db => db.QuoteApprovalEmails.CountAsync(e => e.QuoteId == quoteId))).Should().Be(1);
+        (await WithDbAsync(db => db.ApprovalEmails.CountAsync(e => e.RefEntityType == QuoteApprovalEmailService.RefType && e.RefEntityId == quoteId))).Should().Be(1);
 
         // The sender holds no approval permission, so they cannot decide their own quote.
         (await Client.PostAsJsonAsync($"/api/quotes/{quoteId}/approve", new { }))
@@ -604,7 +604,7 @@ public class QuotesControllerTests : IntegrationTestBase
         var quote = await WithDbAsync(db => db.Quotes.AsNoTracking().SingleAsync(q => q.Id == quoteId));
         quote.Status.Should().Be(QuoteStatus.Draft);
         quote.ApprovalStepsJson.Should().BeNull();
-        (await WithDbAsync(db => db.QuoteApprovalEmails.CountAsync(e => e.QuoteId == quoteId))).Should().Be(0);
+        (await WithDbAsync(db => db.ApprovalEmails.CountAsync(e => e.RefEntityType == QuoteApprovalEmailService.RefType && e.RefEntityId == quoteId))).Should().Be(0);
     }
 
     [Fact]
@@ -787,8 +787,8 @@ public class QuotesControllerTests : IntegrationTestBase
         waiting.Status.Should().Be(QuoteStatus.PendingApproval);
         waiting.ApprovalApproverUserId.Should().Be(admin);
         waiting.ApprovalStepIndex.Should().Be(1);
-        (await WithDbAsync(db => db.QuoteApprovalEmails.CountAsync(e => e.QuoteId == quoteId &&
-            e.ApproverUserId == admin && e.Kind != "Decision"))).Should().Be(1, "the next approver is asked by email");
+        (await WithDbAsync(db => db.ApprovalEmails.CountAsync(e => e.RefEntityType == QuoteApprovalEmailService.RefType && e.RefEntityId == quoteId &&
+            e.ToUserId == admin && e.Kind == ApprovalEmail.KindRequest))).Should().Be(1, "the next approver is asked by email");
         await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var shown = await ReadJsonAsync(await Client.GetAsync($"/api/quotes/{quoteId}"));
         shown.GetProperty("approvalSteps").EnumerateArray().Select(step => step.GetProperty("state").GetString())
@@ -885,7 +885,7 @@ public class QuotesControllerTests : IntegrationTestBase
             return (quote.Status, quote.ApprovalApproverUserId, quote.ApprovalStepIndex, quote.ApprovalStepsJson,
                 await WithDbAsync(db => db.QuoteApprovalLogs.CountAsync(log => log.QuoteId == quoteId)),
                 await WithDbAsync(db => db.QuoteChainApprovers.CountAsync(item => item.QuoteId == quoteId)),
-                await WithDbAsync(db => db.QuoteApprovalEmails.CountAsync(e => e.QuoteId == quoteId && e.Kind == "Decision")),
+                await WithDbAsync(db => db.ApprovalEmails.CountAsync(e => e.RefEntityType == QuoteApprovalEmailService.RefType && e.RefEntityId == quoteId && e.Kind == ApprovalEmail.KindResult)),
                 await WithDbAsync(db => db.Notifications.CountAsync(n => n.TemplateCode == "quote.returned" && n.RefEntityId == quoteId)));
         }
 
@@ -944,7 +944,7 @@ public class QuotesControllerTests : IntegrationTestBase
         notice.UserId.Should().Be(sale);
         notice.RefEntityType.Should().Be("Quote");
         notice.LinkUrl.Should().Be($"/admin/quotes/{quoteId}");
-        (await WithDbAsync(db => db.QuoteApprovalEmails.AnyAsync(e => e.QuoteId == quoteId && e.Kind == "Decision")))
+        (await WithDbAsync(db => db.ApprovalEmails.AnyAsync(e => e.RefEntityType == QuoteApprovalEmailService.RefType && e.RefEntityId == quoteId && e.Kind == ApprovalEmail.KindResult)))
             .Should().BeTrue("the decision email still goes out");
     }
 
@@ -1043,7 +1043,7 @@ public class QuotesControllerTests : IntegrationTestBase
             body.GetProperty("params").GetProperty("step").GetInt32().Should().Be(2);
             var waiting = await WithDbAsync(db => db.Quotes.AsNoTracking().SingleAsync(q => q.Id == quoteId));
             waiting.ApprovalStepIndex.Should().Be(0, "the quote stays with step 1");
-            (await WithDbAsync(db => db.QuoteApprovalEmails.CountAsync(e => e.QuoteId == quoteId && e.ApproverUserId == admin)))
+            (await WithDbAsync(db => db.ApprovalEmails.CountAsync(e => e.RefEntityType == QuoteApprovalEmailService.RefType && e.RefEntityId == quoteId && e.ToUserId == admin)))
                 .Should().Be(0, "no request goes to someone who cannot decide");
 
             // The way out: step 1 rejects, and Sales can send it again with someone else.
@@ -1371,8 +1371,8 @@ public class QuotesControllerTests : IntegrationTestBase
             previewToken = preview.GetProperty("previewToken").GetString(),
             rowVersion,
         })).StatusCode.Should().Be(HttpStatusCode.OK);
-        var queued = await WithDbAsync(db => db.QuoteApprovalEmails
-            .SingleAsync(email => email.QuoteId == quoteId));
+        var queued = await WithDbAsync(db => db.ApprovalEmails
+            .SingleAsync(e => e.RefEntityType == QuoteApprovalEmailService.RefType && e.RefEntityId == quoteId));
         queued.CcEmailsJson.Should().Contain(managerEmail);
         queued.CcEmailsJson.Should().NotContain("warehouse");
     }
@@ -1402,61 +1402,84 @@ public class QuotesControllerTests : IntegrationTestBase
 
         (await ReadJsonAsync(await Client.GetAsync($"/api/quotes/{quoteId}")))
             .GetProperty("status").GetString().Should().Be("Draft");
-        (await WithDbAsync(db => db.QuoteApprovalEmails.CountAsync(email => email.QuoteId == quoteId)))
+        (await WithDbAsync(db => db.ApprovalEmails.CountAsync(e => e.RefEntityType == QuoteApprovalEmailService.RefType && e.RefEntityId == quoteId)))
             .Should().Be(0);
     }
 
     [Fact]
-    public async Task ApprovalTemplate_RequiresSettingsPermissionAndSafeEditableContent()
+    public async Task ApprovalTemplates_LiveOnTheSharedPage_AndRejectUnsafeContent()
     {
-        const string path = "/api/site-settings/quote-approval-template";
+        const string path = "/api/approval-emails/templates";
+        var code = QuoteApprovalEmailService.Requested;
         await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         (await Client.GetAsync(path)).StatusCode.Should().Be(HttpStatusCode.Forbidden);
-        (await Client.PutAsJsonAsync(path, new { subject = "Changed", body = "<p>Changed</p>" }))
-            .StatusCode.Should().Be(HttpStatusCode.Forbidden);
 
         await AuthTestHelper.AuthenticateAsync(Client, AuthTestHelper.LoginAsSuperAdminAsync);
-        var original = await ReadJsonAsync(await Client.GetAsync(path));
-        var unsafeBody = "<script>alert(1)</script><a href=\"{{quoteUrl}}\">{{quoteCode}}</a>";
-        (await Client.PutAsJsonAsync(path, new { subject = "Quote {{quoteCode}}", body = unsafeBody }))
-            .StatusCode.Should().Be(HttpStatusCode.BadRequest);
-        var unchanged = await ReadJsonAsync(await Client.GetAsync(path));
-        unchanged.GetProperty("body").GetString().Should().Be(original.GetProperty("body").GetString());
+        var codes = (await ReadJsonAsync(await Client.GetAsync(path))).EnumerateArray()
+            .Select(t => t.GetProperty("code").GetString()).ToList();
+        codes.Should().Contain([QuoteApprovalEmailService.Requested, QuoteApprovalEmailService.Approved,
+            QuoteApprovalEmailService.Rejected]);
+        var original = await WithDbAsync(db => db.ApprovalEmailTemplates.AsNoTracking().SingleAsync(t => t.Code == code));
+        try
+        {
+            (await Client.PutAsJsonAsync($"{path}/{code}", new
+            {
+                enabled = true,
+                subject = "Báo giá {{quoteCode}}",
+                body = "<script>alert(1)</script><a href=\"{{link}}\">{{quoteCode}}</a>",
+                rowVersion = Convert.ToBase64String(original.RowVersion),
+            })).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+            (await WithDbAsync(db => db.ApprovalEmailTemplates.AsNoTracking().SingleAsync(t => t.Code == code)))
+                .BodyVi.Should().Be(original.BodyVi);
 
-        var body = "<p>Quote {{quoteCode}}</p><a href=\"{{quoteUrl}}\">Open</a>";
-        var saved = await Client.PutAsJsonAsync(path,
-            new { subject = "Quote {{quoteCode}}", body });
-        saved.StatusCode.Should().Be(HttpStatusCode.OK);
-        var persisted = await ReadJsonAsync(await Client.GetAsync(path));
-        persisted.GetProperty("body").GetString().Should().Contain(body)
-            .And.Contain("max-width:600px");
+            var saved = await Client.PutAsJsonAsync($"{path}/{code}", new
+            {
+                enabled = true,
+                subject = "Báo giá {{quoteCode}}",
+                body = "<p>Báo giá {{quoteCode}}</p><a href=\"{{link}}\">Mở báo giá</a>",
+                rowVersion = Convert.ToBase64String(original.RowVersion),
+            });
+            saved.StatusCode.Should().Be(HttpStatusCode.OK, await saved.Content.ReadAsStringAsync());
+        }
+        finally
+        {
+            await WithDbAsync(async db =>
+            {
+                var template = await db.ApprovalEmailTemplates.SingleAsync(t => t.Code == code);
+                template.SubjectVi = original.SubjectVi;
+                template.BodyVi = original.BodyVi;
+                await db.SaveChangesAsync();
+            });
+        }
     }
 
     [Fact]
-    public async Task DecisionTemplate_RoundTripsWithoutTouchingTheRequestTemplate()
+    public async Task SubmitterWithoutEmail_DoesNotBlockTheDecision_AndTheResultWaitsInNeedsAction()
     {
-        const string path = "/api/site-settings/quote-approval-template";
-        await AuthTestHelper.AuthenticateAsync(Client, AuthTestHelper.LoginAsSuperAdminAsync);
-        var original = await ReadJsonAsync(await Client.GetAsync(path));
-        original.GetProperty("decisionSubject").GetString().Should().Contain("{{quoteCode}}");
-        var originalRequestSubject = original.GetProperty("subject").GetString();
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
+        var quoteId = await CreateQuoteAsync("SALE");
+        (await SubmitWithApprovalAsync(quoteId)).StatusCode.Should().Be(HttpStatusCode.OK);
+        var submitterId = await WithDbAsync(db => db.Quotes.Where(q => q.Id == quoteId)
+            .Select(q => q.SubmittedByUserId!.Value).SingleAsync());
+        var email = await WithDbAsync(db => db.Users.Where(u => u.Id == submitterId).Select(u => u.Email).SingleAsync());
+        try
+        {
+            await WithDbAsync(db => db.Users.Where(u => u.Id == submitterId)
+                .ExecuteUpdateAsync(u => u.SetProperty(x => x.Email, "")));
 
-        var decisionBody = "<p>Kết quả {{quoteCode}}: {{decisionLabel}}</p>"
-            + "<a href=\"{{quoteUrl}}\">Mở báo giá</a> {{decisionNote}}";
-        var saved = await Client.PutAsJsonAsync(path,
-            new { decisionSubject = "Kết quả {{quoteCode}}", decisionBody });
-        saved.StatusCode.Should().Be(HttpStatusCode.OK);
+            (await ApproveInTwoStepsAsync(quoteId, "Đồng ý")).StatusCode.Should().Be(HttpStatusCode.OK);
 
-        var persisted = await ReadJsonAsync(await Client.GetAsync(path));
-        persisted.GetProperty("decisionBody").GetString().Should().Contain(decisionBody)
-            .And.Contain("max-width:600px");
-        persisted.GetProperty("subject").GetString().Should().Be(originalRequestSubject);
-
-        (await Client.PutAsJsonAsync(path, new { decisionSubject = "Thiếu nội dung" }))
-            .StatusCode.Should().Be(HttpStatusCode.BadRequest);
-        (await Client.PutAsJsonAsync(path,
-                new { decisionBody = "<p>{{quoteCode}}</p><a href=\"https://evil.example\">x</a>" }))
-            .StatusCode.Should().Be(HttpStatusCode.BadRequest);
+            var result = await WithDbAsync(db => db.ApprovalEmails.AsNoTracking().SingleAsync(e =>
+                e.RefEntityType == QuoteApprovalEmailService.RefType && e.RefEntityId == quoteId &&
+                e.Kind == ApprovalEmail.KindResult));
+            result.ToUserId.Should().Be(submitterId);
+            result.Status.Should().Be(ApprovalEmail.NeedsAction);
+        }
+        finally
+        {
+            await WithDbAsync(db => db.Users.Where(u => u.Id == submitterId)
+                .ExecuteUpdateAsync(u => u.SetProperty(x => x.Email, email)));
+        }
     }
 
     [Fact]
@@ -1469,9 +1492,9 @@ public class QuotesControllerTests : IntegrationTestBase
             .StatusCode.Should().Be(HttpStatusCode.OK);
         var approved = await ApproveInTwoStepsAsync(quoteId, "Đồng ý");
         approved.StatusCode.Should().Be(HttpStatusCode.OK);
-        var decision = await WithDbAsync(db => db.QuoteApprovalEmails
-            .SingleAsync(email => email.QuoteId == quoteId && email.Kind == "Decision"));
-        decision.Decision.Should().Be("Approved");
+        var decision = await WithDbAsync(db => db.ApprovalEmails
+            .SingleAsync(e => e.RefEntityType == QuoteApprovalEmailService.RefType && e.RefEntityId == quoteId && e.Kind == ApprovalEmail.KindResult));
+        decision.TemplateCode.Should().Be(QuoteApprovalEmailService.Approved);
         var authorEmail = await WithDbAsync(db => db.Quotes
             .Where(q => q.Id == quoteId).Select(q => q.Owner!.Email).SingleAsync());
         decision.ToEmail.Should().Be(authorEmail);

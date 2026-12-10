@@ -322,7 +322,7 @@ public class QuotesController(
         Workflow(id, body, ct, "approve",
             (uid, _) => delegations.DecideAsync(uid, PendingApprovalSources.Quote, id, ApprovalDelegationActions.Approve, async actor =>
                 await MayReadAsync(id, actor, ct)
-                    ? await svc.ApproveAsync(id, body, actor, await permissions.HasAsync(actor, "crm.quotes.approve", ct), ct)
+                    ? await svc.ApproveAsync(id, body, actor, await permissions.HasAsync(actor, "crm.quotes.approve", ct), ct, uid)
                     : null, ct));
 
     /// <summary>Sales takes a waiting quote back to Draft.</summary>
@@ -342,7 +342,7 @@ public class QuotesController(
         Workflow(id, body, ct, "reject-internal",
             (uid, _) => delegations.DecideAsync(uid, PendingApprovalSources.Quote, id, ApprovalDelegationActions.Reject, async actor =>
                 await MayReadAsync(id, actor, ct)
-                    ? await svc.RejectInternalAsync(id, body, actor, await permissions.HasAsync(actor, "crm.quotes.approve", ct), ct)
+                    ? await svc.RejectInternalAsync(id, body, actor, await permissions.HasAsync(actor, "crm.quotes.approve", ct), ct, uid)
                     : null, ct));
 
     [HttpPost("{id:int}/send")]

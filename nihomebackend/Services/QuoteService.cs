@@ -164,13 +164,18 @@ public class QuoteService(
             .Include(q => q.Items)
             .Include(q => q.ApprovalLogs).ThenInclude(l => l.By)
             .Include(q => q.ApprovalApprover)
-            .Include(q => q.ApprovalEmails)
             .FirstOrDefaultAsync(q => q.Id == id, ct);
         if (quote is null) return null;
         if (!canSeeAll && !await QuoteApprovalChain.CanReadAsync(db, id, quote.OwnerUserId,
                 quote.ApprovalApproverUserId, callerUserId, ct))
             return null;
-        return await WithApproverAvailabilityAsync(Map(quote), ct);
+        var response = Map(quote);
+        var email = await db.ApprovalEmails.AsNoTracking()
+            .Where(e => e.RefEntityType == QuoteApprovalEmailService.RefType && e.RefEntityId == id)
+            .OrderByDescending(e => e.Id).Select(e => new { e.Status, e.SentAt }).FirstOrDefaultAsync(ct);
+        response.ApprovalEmailStatus = email?.Status;
+        response.ApprovalEmailSentAt = email?.SentAt;
+        return await WithApproverAvailabilityAsync(response, ct);
     }
 
     // Sales has no procurement permission, so the quote exposes the BOQ it may apply.
@@ -603,7 +608,8 @@ public class QuoteService(
     /// The current step's approver decides. Before the last step the quote stays waiting
     /// and moves to the next approver; the last approval approves the quote.
     /// </summary>
-    public async Task<QuoteResponse?> ApproveAsync(int id, QuoteWorkflowRequest req, int caller, bool canApprove, CancellationToken ct = default)
+    public async Task<QuoteResponse?> ApproveAsync(int id, QuoteWorkflowRequest req, int caller, bool canApprove, CancellationToken ct = default,
+        int? actedByUserId = null)
     {
         var state = await CurrentApprovalAsync(id, caller, ct);
         if (state is null) return null;
@@ -650,7 +656,7 @@ public class QuoteService(
         }
         // Queued before the transition: the outbox row is saved together with it,
         // and the author's address must be read while the workflow still holds it.
-        await approvalEmails.QueueDecisionAsync(id, caller, approved: true, req.Note, ct);
+        await approvalEmails.QueueDecisionAsync(id, caller, approved: true, req.Note, actedByUserId, ct);
         return await TransitionAsync(id, caller, canSeeAll: true,
             allowedFrom: [QuoteStatus.PendingApproval],
             to: QuoteStatus.Approved,
@@ -676,7 +682,8 @@ public class QuoteService(
     /// Any step's approver can send the quote back to Sales with a reason; the chain ends there and
     /// the person who sent it for approval is told in the app.
     /// </summary>
-    public async Task<QuoteResponse?> RejectInternalAsync(int id, QuoteWorkflowRequest req, int caller, bool canApprove, CancellationToken ct = default)
+    public async Task<QuoteResponse?> RejectInternalAsync(int id, QuoteWorkflowRequest req, int caller, bool canApprove, CancellationToken ct = default,
+        int? actedByUserId = null)
     {
         if (await CurrentApprovalAsync(id, caller, ct) is null) return null;
         var reason = req.Note?.Trim();
@@ -686,7 +693,7 @@ public class QuoteService(
         await QuoteApprovalChain.ClearApproversAsync(db, id, ct);
         // Rejecting clears SubmittedByUserId/ApprovalApproverUserId in beforeSave,
         // so the outcome email has to be queued while those fields still exist.
-        await approvalEmails.QueueDecisionAsync(id, caller, approved: false, reason, ct);
+        await approvalEmails.QueueDecisionAsync(id, caller, approved: false, reason, actedByUserId, ct);
         int? submitterId = null;
         var returned = await TransitionAsync(id, caller, canSeeAll: true,
             allowedFrom: [QuoteStatus.PendingApproval],
@@ -1968,8 +1975,6 @@ public class QuoteService(
         SubmittedAt = q.SubmittedAt,
         ApprovalApproverUserId = q.ApprovalApproverUserId,
         ApprovalApproverName = q.ApprovalApprover?.FullName,
-        ApprovalEmailStatus = q.ApprovalEmails?.OrderByDescending(e => e.Id).FirstOrDefault()?.Status,
-        ApprovalEmailSentAt = q.ApprovalEmails?.OrderByDescending(e => e.Id).FirstOrDefault()?.SentAt,
         ApprovedAt = q.ApprovedAt,
         SentAt = q.SentAt,
         ClosedAt = q.ClosedAt,

@@ -44,8 +44,10 @@ public interface IQuoteService
         bool canOverrideRate = false);
 
     Task<QuoteResponse?> SubmitAsync(int id, QuoteWorkflowRequest request, int callerUserId, bool canManage, bool canSeeAll, CancellationToken ct = default);
-    Task<QuoteResponse?> ApproveAsync(int id, QuoteWorkflowRequest request, int callerUserId, bool canApprove, CancellationToken ct = default);
-    Task<QuoteResponse?> RejectInternalAsync(int id, QuoteWorkflowRequest request, int callerUserId, bool canApprove, CancellationToken ct = default);
+    Task<QuoteResponse?> ApproveAsync(int id, QuoteWorkflowRequest request, int callerUserId, bool canApprove, CancellationToken ct = default,
+        int? actedByUserId = null);
+    Task<QuoteResponse?> RejectInternalAsync(int id, QuoteWorkflowRequest request, int callerUserId, bool canApprove, CancellationToken ct = default,
+        int? actedByUserId = null);
 
     /// <summary>Sales takes back a waiting quote whose current approver can no longer decide it.</summary>
     Task<QuoteResponse?> WithdrawApprovalAsync(int id, QuoteWorkflowRequest request, int callerUserId, bool canManage, bool canSeeAll, CancellationToken ct = default);

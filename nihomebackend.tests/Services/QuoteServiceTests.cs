@@ -1056,7 +1056,7 @@ public class QuoteServiceTests : IDisposable
         Assert.Null(result);
         _approvalEmails.Verify(service => service.QueueDecisionAsync(
             It.IsAny<int>(), It.IsAny<int>(), It.IsAny<bool>(), It.IsAny<string?>(),
-            It.IsAny<CancellationToken>()), Times.Never);
+            It.IsAny<int?>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
     [Fact]
@@ -1067,8 +1067,8 @@ public class QuoteServiceTests : IDisposable
         string? statusWhenQueued = null;
         _approvalEmails.Setup(service => service.QueueDecisionAsync(
                 It.IsAny<int>(), It.IsAny<int>(), It.IsAny<bool>(), It.IsAny<string?>(),
-                It.IsAny<CancellationToken>()))
-            .Callback<int, int, bool, string?, CancellationToken>((id, _, _, _, _) =>
+                It.IsAny<int?>(), It.IsAny<CancellationToken>()))
+            .Callback<int, int, bool, string?, int?, CancellationToken>((id, _, _, _, _, _) =>
                 statusWhenQueued = _db.Quotes.Single(item => item.Id == id).Status.ToString())
             .Returns(Task.CompletedTask);
 
@@ -1076,7 +1076,7 @@ public class QuoteServiceTests : IDisposable
 
         Assert.Equal("PendingApproval", statusWhenQueued);
         _approvalEmails.Verify(service => service.QueueDecisionAsync(
-            quote.Id, user.Id + 1, true, "Đồng ý", It.IsAny<CancellationToken>()), Times.Once);
+            quote.Id, user.Id + 1, true, "Đồng ý", It.IsAny<int?>(), It.IsAny<CancellationToken>()), Times.Once);
     }
 
     [Fact]
@@ -1087,8 +1087,8 @@ public class QuoteServiceTests : IDisposable
         int? submitterWhenQueued = null;
         _approvalEmails.Setup(service => service.QueueDecisionAsync(
                 It.IsAny<int>(), It.IsAny<int>(), It.IsAny<bool>(), It.IsAny<string?>(),
-                It.IsAny<CancellationToken>()))
-            .Callback<int, int, bool, string?, CancellationToken>((id, _, _, _, _) =>
+                It.IsAny<int?>(), It.IsAny<CancellationToken>()))
+            .Callback<int, int, bool, string?, int?, CancellationToken>((id, _, _, _, _, _) =>
                 submitterWhenQueued = _db.Quotes.Single(item => item.Id == id).SubmittedByUserId)
             .Returns(Task.CompletedTask);
 
@@ -1096,7 +1096,7 @@ public class QuoteServiceTests : IDisposable
 
         Assert.Equal(user.Id, submitterWhenQueued);
         _approvalEmails.Verify(service => service.QueueDecisionAsync(
-            quote.Id, user.Id + 1, false, "Thiếu giá", It.IsAny<CancellationToken>()), Times.Once);
+            quote.Id, user.Id + 1, false, "Thiếu giá", It.IsAny<int?>(), It.IsAny<CancellationToken>()), Times.Once);
         Assert.Equal(QuoteStatus.Draft, (await _db.Quotes.SingleAsync(item => item.Id == quote.Id)).Status);
     }
 
@@ -1158,7 +1158,7 @@ public class QuoteServiceTests : IDisposable
         Assert.False(await _db.QuoteApprovalLogs.AnyAsync(log => log.QuoteId == quote.Id &&
             log.Action == QuoteWorkflowAction.RejectInternal));
         _approvalEmails.Verify(service => service.QueueDecisionAsync(
-            It.IsAny<int>(), It.IsAny<int>(), false, It.IsAny<string?>(), It.IsAny<CancellationToken>()), Times.Never);
+            It.IsAny<int>(), It.IsAny<int>(), false, It.IsAny<string?>(), It.IsAny<int?>(), It.IsAny<CancellationToken>()), Times.Never);
         _notifications.Verify(service => service.NotifyFromTemplateAsync(
             It.IsAny<int>(), "quote.returned", It.IsAny<IDictionary<string, string>>(),
             It.IsAny<string?>(), It.IsAny<int?>(), It.IsAny<string?>(), It.IsAny<string>()), Times.Never);

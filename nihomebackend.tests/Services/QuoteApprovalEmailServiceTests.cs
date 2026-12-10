@@ -1,8 +1,6 @@
 using System.Text.Json;
 using Microsoft.AspNetCore.DataProtection;
-using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
 using NihomeBackend.Data;
@@ -17,252 +15,179 @@ public sealed class QuoteApprovalEmailServiceTests : IDisposable
 {
     private readonly AppDbContext db = DbContextFactory.Create();
     private readonly Mock<IPermissionService> permissions = new();
-    private readonly Mock<IEmailService> email = new();
+
+    public QuoteApprovalEmailServiceTests()
+    {
+        db.ApprovalEmailTemplates.AddRange(ApprovalEmailCatalog.All.Select(d => new ApprovalEmailTemplate
+        {
+            Code = d.Code,
+            SubjectVi = d.DefaultSubject,
+            BodyVi = d.DefaultBody,
+        }));
+        db.SaveChanges();
+    }
 
     public void Dispose() => db.Dispose();
-
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task Worker_SendsCcOnlyWhileTeamMemberStillCanViewQuote(bool ownerCanView)
-    {
-        var managerRole = new Role { Code = "DEPT_HEAD", Name = "Trưởng bộ phận", RoleGroup = new RoleGroup { Code = "PROCUREMENT", LabelKey = "rbac.group.procurement" } };
-        var owner = new ApplicationUser
-        {
-            Email = "sales@example.com",
-            PhoneNumber = "0901234001",
-            FullName = "Sales",
-            IsActive = true,
-        };
-        var approver = new ApplicationUser
-        {
-            Email = "manager@example.com",
-            PhoneNumber = "0901234002",
-            FullName = "Manager",
-            RoleEntity = managerRole,
-            IsActive = true,
-        };
-        var project = new OperationalProject { Code = "PJ-QUOTE-CC", Name = "Dự án báo giá" };
-        db.AddRange(owner, approver, project);
-        await db.SaveChangesAsync();
-        var quote = new Quote
-        {
-            Code = "QT-CC-01",
-            Opportunity = new Opportunity { Name = "Cơ hội báo giá" },
-            OperationalProjectId = project.Id,
-            OwnerUserId = owner.Id,
-            Status = QuoteStatus.PendingApproval,
-            ApprovalApproverUserId = approver.Id,
-            SubmittedByUserId = owner.Id,
-        };
-        db.Quotes.Add(quote);
-        db.OperationalProjectMembers.Add(new OperationalProjectMember
-        {
-            OperationalProjectId = project.Id,
-            UserId = owner.Id,
-            Position = "Sales",
-            StartedAt = DateTime.UtcNow,
-            CreatedByUserId = owner.Id,
-            UpdatedByUserId = owner.Id,
-        });
-        await db.SaveChangesAsync();
-        db.QuoteApprovalEmails.Add(new QuoteApprovalEmail
-        {
-            QuoteId = quote.Id,
-            ApproverUserId = approver.Id,
-            ToEmail = approver.Email,
-            CcEmailsJson = JsonSerializer.Serialize(new[] { owner.Email }),
-            Subject = "Duyệt báo giá",
-            Body = "<p>Xin duyệt</p>",
-        });
-        await db.SaveChangesAsync();
-        permissions.Setup(item => item.HasAsync(approver.Id, It.IsAny<string>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(true);
-        // The approver's role can view and approve quotes, so they can still decide the step.
-        permissions.Setup(item => item.FilterByRolePermissionsAsync(
-                It.IsAny<IReadOnlyCollection<int>>(), It.IsAny<IReadOnlyCollection<string>>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new HashSet<int> { approver.Id });
-        permissions.Setup(item => item.HasAsync(owner.Id, "crm.quotes.view", It.IsAny<CancellationToken>()))
-            .ReturnsAsync(ownerCanView);
-        email.Setup(item => item.SendEmailWithCcAsync(
-                approver.Email, It.IsAny<IReadOnlyCollection<string>>(),
-                It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
-            .Returns(Task.CompletedTask);
-        var service = new QuoteApprovalEmailService(db, new EphemeralDataProtectionProvider(),
-            permissions.Object, email.Object,
-            new HttpContextAccessor(), NullLogger<QuoteApprovalEmailService>.Instance);
-
-        await service.SendPendingAsync(default);
-
-        var snapshot = await db.QuoteApprovalEmails.SingleAsync();
-        Assert.Equal(ownerCanView ? "Sent" : "NeedsReview", snapshot.Status);
-        email.Verify(item => item.SendEmailWithCcAsync(approver.Email,
-            It.Is<IReadOnlyCollection<string>>(cc => cc.Count == 1 && cc.Contains(owner.Email)),
-            "Duyệt báo giá", "<p>Xin duyệt</p>", It.IsAny<CancellationToken>()),
-            ownerCanView ? Times.Once : Times.Never);
-    }
 
     [Fact]
     public async Task QueueDecision_AddressesAuthorAndCcsTheTeam()
     {
         var (quote, owner, approver) = await SeedPendingQuoteAsync();
-        var teammate = new ApplicationUser
-        {
-            Email = "design@example.com",
-            PhoneNumber = "0901234003",
-            FullName = "Design",
-            IsActive = true,
-        };
-        db.Users.Add(teammate);
-        await db.SaveChangesAsync();
-        db.OperationalProjectMembers.Add(new OperationalProjectMember
-        {
-            OperationalProjectId = quote.OperationalProjectId!.Value,
-            UserId = teammate.Id,
-            Position = "Design",
-            StartedAt = DateTime.UtcNow,
-            CreatedByUserId = owner.Id,
-            UpdatedByUserId = owner.Id,
-        });
-        await db.SaveChangesAsync();
-        permissions.Setup(item => item.HasAsync(It.IsAny<int>(), "crm.quotes.view", It.IsAny<CancellationToken>()))
-            .ReturnsAsync(true);
-        permissions.Setup(item => item.HasAsync(It.IsAny<int>(), "crm.quotes.view.all", It.IsAny<CancellationToken>()))
-            .ReturnsAsync(true);
+        var teammate = await AddMemberAsync(quote, "design@example.com", "0901234003");
+        AllowView();
         var service = CreateService();
 
-        await service.QueueDecisionAsync(quote.Id, approver.Id, approved: true, "Đồng ý", default);
+        await service.QueueDecisionAsync(quote.Id, approver.Id, approved: true, "Đồng ý", null, default);
         await db.SaveChangesAsync();
 
-        var message = await db.QuoteApprovalEmails.SingleAsync();
-        Assert.Equal("Decision", message.Kind);
-        Assert.Equal("Approved", message.Decision);
-        Assert.Equal(owner.Email, message.ToEmail);
-        Assert.Equal(owner.Id, message.RecipientUserId);
-        Assert.Equal(approver.Id, message.ApproverUserId);
-        foreach (var cc in JsonSerializer.Deserialize<string[]>(message.CcEmailsJson)!)
-            Assert.NotEqual(owner.Email, cc, StringComparer.OrdinalIgnoreCase);
+        var message = await db.ApprovalEmails.SingleAsync();
+        Assert.Equal(QuoteApprovalEmailService.Approved, message.TemplateCode);
+        Assert.Equal(ApprovalEmailKinds.Result, message.Kind);
+        Assert.Equal(QuoteApprovalEmailService.RefType, message.RefEntityType);
+        Assert.Equal(quote.Id, message.RefEntityId);
+        Assert.Equal(owner.Id, message.ToUserId);
+        Assert.Equal(ApprovalEmail.Pending, message.Status);
+        var cc = JsonSerializer.Deserialize<string[]>(message.CcEmailsJson)!;
+        Assert.Contains(teammate.Email, cc);
+        Assert.Contains(approver.Email, cc);
+        Assert.DoesNotContain(owner.Email, cc);
+        Assert.Contains("https://nicon.example/admin/quotes/" + quote.Id, message.Body);
     }
 
     [Fact]
-    public async Task Decision_IsDeliveredWhenAuthorIsAlsoATeamMember()
-    {
-        var (quote, owner, approver) = await SeedPendingQuoteAsync();
-        db.OperationalProjectMembers.Add(new OperationalProjectMember
-        {
-            OperationalProjectId = quote.OperationalProjectId!.Value,
-            UserId = owner.Id,
-            Position = "Sales",
-            StartedAt = DateTime.UtcNow,
-            CreatedByUserId = owner.Id,
-            UpdatedByUserId = owner.Id,
-        });
-        await db.SaveChangesAsync();
-        permissions.Setup(item => item.HasAsync(It.IsAny<int>(), "crm.quotes.view", It.IsAny<CancellationToken>()))
-            .ReturnsAsync(true);
-        var service = CreateService();
-        await service.QueueDecisionAsync(quote.Id, approver.Id, approved: true, null, default);
-
-        quote.Status = QuoteStatus.Approved;
-        await db.SaveChangesAsync();
-        email.Setup(item => item.SendEmailWithCcAsync(It.IsAny<string>(), It.IsAny<IReadOnlyCollection<string>>(),
-                It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
-            .Returns(Task.CompletedTask);
-
-        await service.SendPendingAsync(default);
-
-        Assert.Equal("Sent", (await db.QuoteApprovalEmails.SingleAsync()).Status);
-    }
-
-    [Fact]
-    public async Task RejectedDecision_IsStillDeliveredAfterRejectClearsSubmitter()
-    {
-        var (quote, owner, approver) = await SeedPendingQuoteAsync();
-        var service = CreateService();
-        await service.QueueDecisionAsync(quote.Id, approver.Id, approved: false, null, default);
-
-        permissions.Setup(item => item.HasAsync(owner.Id, "crm.quotes.view", It.IsAny<CancellationToken>()))
-            .ReturnsAsync(true);
-        // Rejecting a quote clears the submitter and approver columns in the same save.
-        quote.Status = QuoteStatus.Draft;
-        quote.SubmittedByUserId = null;
-        quote.ApprovalApproverUserId = null;
-        await db.SaveChangesAsync();
-        email.Setup(item => item.SendEmailWithCcAsync(owner.Email, It.IsAny<IReadOnlyCollection<string>>(),
-                It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
-            .Returns(Task.CompletedTask);
-
-        await service.SendPendingAsync(default);
-
-        var message = await db.QuoteApprovalEmails.SingleAsync();
-        Assert.Equal("Sent", message.Status);
-        email.Verify(item => item.SendEmailWithCcAsync(owner.Email, It.IsAny<IReadOnlyCollection<string>>(),
-            It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Once);
-    }
-
-    [Fact]
-    public async Task ApprovedDecision_IsHeldForReviewWhenQuoteIsNotApproved()
+    public async Task RejectedDecision_UsesTheRejectedTemplateWithTheReason()
     {
         var (quote, _, approver) = await SeedPendingQuoteAsync();
         var service = CreateService();
-        await service.QueueDecisionAsync(quote.Id, approver.Id, approved: true, null, default);
 
-        quote.Status = QuoteStatus.Draft;
-        quote.SubmittedByUserId = null;
-        quote.ApprovalApproverUserId = null;
+        await service.QueueDecisionAsync(quote.Id, approver.Id, approved: false, "Thiếu điều khoản thanh toán", null, default);
         await db.SaveChangesAsync();
 
-        await service.SendPendingAsync(default);
-
-        Assert.Equal("NeedsReview", (await db.QuoteApprovalEmails.SingleAsync()).Status);
-        email.Verify(item => item.SendEmailWithCcAsync(It.IsAny<string>(), It.IsAny<IReadOnlyCollection<string>>(),
-            It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+        var message = await db.ApprovalEmails.SingleAsync();
+        Assert.Equal(QuoteApprovalEmailService.Rejected, message.TemplateCode);
+        Assert.Contains(System.Net.WebUtility.HtmlEncode("Thiếu điều khoản thanh toán"), message.Body);
     }
 
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task DecisionWorker_RevalidatesSubmitterIdentityAndQuoteAccess(bool emailReassigned)
+    [Fact]
+    public async Task DelegateDecision_NamesTheDelegateAndCopiesTheApprover()
     {
         var (quote, owner, approver) = await SeedPendingQuoteAsync();
-        permissions.Setup(item => item.HasAsync(owner.Id, "crm.quotes.view", It.IsAny<CancellationToken>()))
-            .ReturnsAsync(true);
-        var service = CreateService();
-        await service.QueueDecisionAsync(quote.Id, approver.Id, true, null, default);
-        quote.Status = QuoteStatus.Approved;
-        await db.SaveChangesAsync();
-        if (emailReassigned)
+        var delegate_ = new ApplicationUser
         {
-            var previousEmail = owner.Email;
-            owner.Email = "changed@example.test";
-            db.Users.Add(new ApplicationUser
-            {
-                Email = previousEmail,
-                PhoneNumber = "0901234999",
-                FullName = "NICON – Người dùng khác",
-                IsActive = true,
-            });
-            await db.SaveChangesAsync();
-        }
-        else
-            permissions.Setup(item => item.HasAsync(owner.Id, "crm.quotes.view", It.IsAny<CancellationToken>()))
-                .ReturnsAsync(false);
+            Email = "deputy@example.com",
+            PhoneNumber = "0901234004",
+            FullName = "Người được ủy quyền",
+            IsActive = true,
+        };
+        db.Users.Add(delegate_);
+        await db.SaveChangesAsync();
+        var service = CreateService();
 
-        await service.SendPendingAsync(default);
+        await service.QueueDecisionAsync(quote.Id, approver.Id, approved: true, null, delegate_.Id, default);
+        await db.SaveChangesAsync();
 
-        Assert.Equal("NeedsReview", (await db.QuoteApprovalEmails.SingleAsync()).Status);
-        email.Verify(item => item.SendEmailWithCcAsync(It.IsAny<string>(), It.IsAny<IReadOnlyCollection<string>>(),
-            It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+        var message = await db.ApprovalEmails.SingleAsync();
+        Assert.Equal(owner.Id, message.ToUserId);
+        var cc = JsonSerializer.Deserialize<string[]>(message.CcEmailsJson)!;
+        Assert.Contains(approver.Email, cc);
+        Assert.Contains(delegate_.Email, cc);
+        Assert.Contains("Người được ủy quyền", message.Body);
+    }
+
+    [Fact]
+    public async Task SubmitterWithoutEmail_NeverBlocksTheDecision()
+    {
+        var (quote, owner, approver) = await SeedPendingQuoteAsync();
+        owner.Email = "";
+        await db.SaveChangesAsync();
+        var service = CreateService();
+
+        await service.QueueDecisionAsync(quote.Id, approver.Id, approved: true, null, null, default);
+        await db.SaveChangesAsync();
+
+        Assert.Equal(ApprovalEmail.NeedsAction, (await db.ApprovalEmails.SingleAsync()).Status);
+    }
+
+    [Fact]
+    public async Task SwitchedOffTemplate_QueuesNothing()
+    {
+        var (quote, _, approver) = await SeedPendingQuoteAsync();
+        (await db.ApprovalEmailTemplates.SingleAsync(t => t.Code == QuoteApprovalEmailService.Approved)).Enabled = false;
+        await db.SaveChangesAsync();
+        var service = CreateService();
+
+        await service.QueueDecisionAsync(quote.Id, approver.Id, approved: true, null, null, default);
+        await db.SaveChangesAsync();
+
+        Assert.Empty(db.ApprovalEmails);
+    }
+
+    [Fact]
+    public async Task NextStep_StopsWhenTheNextApproverHasNoEmail()
+    {
+        var (quote, _, _) = await SeedPendingQuoteAsync();
+        var next = new ApplicationUser { Email = "", PhoneNumber = "0901234005", FullName = "BGĐ", IsActive = true };
+        db.Users.Add(next);
+        await db.SaveChangesAsync();
+        var service = CreateService();
+
+        await Assert.ThrowsAsync<ApprovalEmailMissingException>(() =>
+            service.QueueNextStepAsync(quote.Id, next.Id, default));
+        Assert.Empty(db.ChangeTracker.Entries<ApprovalEmail>());
+    }
+
+    [Fact]
+    public async Task NextStep_QueuesTheRequestForTheNextApprover()
+    {
+        var (quote, owner, _) = await SeedPendingQuoteAsync();
+        var next = new ApplicationUser { Email = "director@example.com", PhoneNumber = "0901234006", FullName = "BGĐ", IsActive = true };
+        db.Users.Add(next);
+        await db.SaveChangesAsync();
+        var service = CreateService();
+
+        await service.QueueNextStepAsync(quote.Id, next.Id, default);
+        await db.SaveChangesAsync();
+
+        var message = await db.ApprovalEmails.SingleAsync();
+        Assert.Equal(QuoteApprovalEmailService.Requested, message.TemplateCode);
+        Assert.Equal(next.Id, message.ToUserId);
+        Assert.Contains(owner.Email, JsonSerializer.Deserialize<string[]>(message.CcEmailsJson)!);
     }
 
     [Fact]
     public async Task Decision_CannotBeQueuedBySomeoneOtherThanTheApprover()
     {
-        var (quote, _, approver) = await SeedPendingQuoteAsync();
+        var (quote, _, _) = await SeedPendingQuoteAsync();
         var service = CreateService();
 
         await Assert.ThrowsAsync<QuoteOperationException>(() =>
-            service.QueueDecisionAsync(quote.Id, quote.OwnerUserId!.Value, approved: true, null, default));
+            service.QueueDecisionAsync(quote.Id, quote.OwnerUserId!.Value, approved: true, null, null, default));
+    }
+
+    private void AllowView()
+    {
+        permissions.Setup(item => item.HasAsync(It.IsAny<int>(), "crm.quotes.view", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(true);
+        permissions.Setup(item => item.HasAsync(It.IsAny<int>(), "crm.quotes.view.all", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(true);
+    }
+
+    private async Task<ApplicationUser> AddMemberAsync(Quote quote, string email, string phone)
+    {
+        var user = new ApplicationUser { Email = email, PhoneNumber = phone, FullName = "Thiết kế", IsActive = true };
+        db.Users.Add(user);
+        await db.SaveChangesAsync();
+        db.OperationalProjectMembers.Add(new OperationalProjectMember
+        {
+            OperationalProjectId = quote.OperationalProjectId!.Value,
+            UserId = user.Id,
+            Position = "Design",
+            StartedAt = DateTime.UtcNow,
+            CreatedByUserId = user.Id,
+            UpdatedByUserId = user.Id,
+        });
+        await db.SaveChangesAsync();
+        return user;
     }
 
     private async Task<(Quote Quote, ApplicationUser Owner, ApplicationUser Approver)> SeedPendingQuoteAsync()
@@ -303,6 +228,8 @@ public sealed class QuoteApprovalEmailServiceTests : IDisposable
     }
 
     private QuoteApprovalEmailService CreateService() => new(db, new EphemeralDataProtectionProvider(),
-        permissions.Object, email.Object,
+        permissions.Object,
+        new ApprovalEmailService(db, Mock.Of<IEmailService>(), Mock.Of<INotificationService>(),
+            NullLogger<ApprovalEmailService>.Instance),
         TestHttpContext.ServedFrom("https://nicon.example"), NullLogger<QuoteApprovalEmailService>.Instance);
 }
