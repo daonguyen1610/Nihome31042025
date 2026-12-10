@@ -8,7 +8,6 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import EmailTemplateEditor, { EmailTemplateActions } from "./EmailTemplateEditor";
 
-
 /** Templates of the shared approval email queue. The queue itself is the page /admin/email-queue. */
 export default function ApprovalEmailTemplateConfig({
   active,

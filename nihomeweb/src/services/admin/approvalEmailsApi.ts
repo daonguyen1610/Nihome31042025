@@ -38,7 +38,7 @@ export const approvalEmailsApi = {
   ) => api.put<ApprovalEmailTemplate>(`/approval-emails/templates/${code}`, data),
   previewApprovalEmailTemplate: (code: string, data: { subject: string; body: string }) =>
     api.post<{ subject: string; body: string }>(`/approval-emails/templates/${code}/preview`, data),
-  listApprovalEmails: (params?: { status?: string; skip?: number; take?: number }) =>
+  listApprovalEmails: (params?: { status?: string; code?: string; skip?: number; take?: number }) =>
     api.get<{ total: number; items: ApprovalEmailQueueItem[] }>("/approval-emails", { params }),
   resendApprovalEmail: (id: number) => api.post<void>(`/approval-emails/${id}/resend`),
 };

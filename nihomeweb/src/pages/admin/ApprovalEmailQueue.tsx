@@ -205,7 +205,9 @@ export default function ApprovalEmailQueue() {
                         {item.refEntityType} #{item.refEntityId}
                       </td>
                       <td className="px-3 py-2">
-                        <div className="font-medium">{t(`approvalQueue.status.${item.status}`)}</div>
+                        <div className="font-medium">
+                          {t(`approvalQueue.status.${item.status}`)}
+                        </div>
                         {item.lastErrorCode && (
                           <div className="max-w-xs text-xs text-muted-foreground">
                             {item.lastErrorCode}
