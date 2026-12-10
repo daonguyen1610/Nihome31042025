@@ -622,11 +622,11 @@ public sealed partial class DepartmentWorkPackageService(
         // Read before the change: the tasks that start waiting for an approver, and those that stop waiting.
         var awaitingTasks = (status != WorkTaskStatus.Completed ? new List<DepartmentWorkTask>()
                 : hasSubtasks ? completionTasks : [task])
-            .Where(NeedsConfirmation).ToList();
+            .Where(item => AwaitsApprover(item, tasks)).ToList();
         var withdrawnTasks = (reopeningTask || status == WorkTaskStatus.Cancelled
                 ? hasSubtasks ? cascadeDescendants : [task]
                 : new List<DepartmentWorkTask>())
-            .Where(item => item.Status == WorkTaskStatus.Completed && NeedsConfirmation(item)).ToList();
+            .Where(item => item.Status == WorkTaskStatus.Completed && AwaitsApprover(item, tasks)).ToList();
         if (taskEmails is not null) await taskEmails.EnsureReachableAsync(awaitingTasks, callerUserId, ct);
 
         await using var transaction = await BeginTransactionAsync(ct);
@@ -1751,6 +1751,10 @@ public sealed partial class DepartmentWorkPackageService(
     /// </summary>
     private static bool NeedsConfirmation(DepartmentWorkTask task) =>
         RequiresConfirmation(task.WorkPackage, task.KpiDefinitionId, task.ApproverUserId, task.AssigneeUserId);
+
+    /// <summary>A completed task waits for its approver only as a leaf: a parent is confirmed by its children.</summary>
+    private static bool AwaitsApprover(DepartmentWorkTask task, IEnumerable<DepartmentWorkTask> packageTasks) =>
+        NeedsConfirmation(task) && !packageTasks.Any(child => child.ParentTaskId == task.Id);
 
     public static bool RequiresConfirmation(DepartmentWorkPackage package, int? kpiDefinitionId, int? approverUserId,
         int assigneeUserId) =>

@@ -425,29 +425,10 @@ public sealed class DepartmentWorkPackageServiceTests : IDisposable
     public async Task TaskConfirmation_EmailsTheApproverOnCompletionAndTheAssigneeOnEachDecision()
     {
         // Issue #571 phase 3 (FR-036): the assignee finishes, the approver confirms or returns it.
-        _db.ApprovalEmailTemplates.AddRange(ApprovalEmailCatalog.All.Select(d => new ApprovalEmailTemplate
-        {
-            Code = d.Code,
-            SubjectVi = d.DefaultSubject,
-            BodyVi = d.DefaultBody,
-        }));
-        await _db.SaveChangesAsync();
-        var queue = new ApprovalEmailService(_db, _email.Object, _notifications.Object, NullLogger<ApprovalEmailService>.Instance);
-        var service = new DepartmentWorkPackageService(_db, _access.Object, _notifications.Object,
-            NullLogger<DepartmentWorkPackageService>.Instance, _approvalEmails, _taskStorage.Object,
-            new WorkTaskEmails(queue, TestHttpContext.ServedFrom("https://nicon.example.test"), NullLogger<WorkTaskEmails>.Instance));
-        var package = await service.CreateAsync(ProjectRequest(), _pm.Id);
-        var task = await service.AddTaskAsync(package.Id, TaskRequest(_warehouseStaff.Id, _procurementLead.Id), _procurementLead.Id);
+        var service = EmailingService();
+        var (package, task) = await ActiveTaskAsync(service);
         Task<List<ApprovalEmail>> Rows(string code) =>
             _db.ApprovalEmails.AsNoTracking().Where(e => e.TemplateCode == code && e.RefEntityId == task.Id).ToListAsync();
-        await service.UpdateAsync(package.Id, new UpdateDepartmentWorkPackageRequest
-        {
-            Name = package.Name,
-            Status = "Active",
-            PlannedStart = package.PlannedStart,
-            PlannedEnd = package.PlannedEnd,
-            RowVersion = package.RowVersion,
-        }, _pm.Id);
 
         var completed = await service.UpdateProgressAsync(package.Id, task.Id,
             new UpdateDepartmentWorkTaskProgressRequest { Status = "Completed", ProgressPercent = 100, RowVersion = task.RowVersion },
@@ -471,6 +452,112 @@ public sealed class DepartmentWorkPackageServiceTests : IDisposable
 
         Assert.Equal(2, (await Rows(WorkTaskEmails.Requested)).Count);
         Assert.Equal(_warehouseStaff.Id, Assert.Single(await Rows(WorkTaskEmails.Confirmed)).ToUserId);
+    }
+
+    [Fact]
+    public async Task TaskConfirmation_ReopeningTellsTheApprover_AndAnApproverWithoutEmailBlocksCompletion()
+    {
+        // Decision 10/12/2026: a task that stops waiting for confirmation emails its approver.
+        var service = EmailingService();
+        var (package, task) = await ActiveTaskAsync(service);
+        var completed = await service.UpdateProgressAsync(package.Id, task.Id,
+            new UpdateDepartmentWorkTaskProgressRequest { Status = "Completed", ProgressPercent = 100, RowVersion = task.RowVersion },
+            _warehouseStaff.Id);
+
+        var reopened = await service.UpdateProgressAsync(package.Id, task.Id,
+            new UpdateDepartmentWorkTaskProgressRequest { Status = "InProgress", ProgressPercent = 80, RowVersion = completed!.RowVersion },
+            _warehouseStaff.Id);
+
+        var withdrawn = Assert.Single(await _db.ApprovalEmails.AsNoTracking()
+            .Where(e => e.TemplateCode == WorkTaskEmails.Withdrawn && e.RefEntityId == task.Id).ToListAsync());
+        Assert.Equal(_procurementLead.Id, withdrawn.ToUserId);
+
+        _procurementLead.Email = "";
+        await _db.SaveChangesAsync();
+        await Assert.ThrowsAsync<ApprovalEmailMissingException>(() => service.UpdateProgressAsync(package.Id, task.Id,
+            new UpdateDepartmentWorkTaskProgressRequest { Status = "Completed", ProgressPercent = 100, RowVersion = reopened!.RowVersion },
+            _warehouseStaff.Id));
+        Assert.Equal(WorkTaskStatus.InProgress, (await _db.DepartmentWorkTasks.AsNoTracking().SingleAsync(t => t.Id == task.Id)).Status);
+    }
+
+    [Fact]
+    public async Task TaskConfirmation_OnlyLeavesAreAsked_AndRestoreAsksAgain()
+    {
+        // A > B > C: completing A asks C's approver only; B is confirmed by its child.
+        var service = EmailingService();
+        var (package, top) = await ActiveTaskAsync(service);
+        async Task<DepartmentWorkTaskResponse> Child(int parentId, string wbs) => await service.AddTaskAsync(package.Id,
+            new UpsertDepartmentWorkTaskRequest
+            {
+                ParentTaskId = parentId,
+                WbsCode = wbs,
+                Title = "Kiểm tra vật tư đầu vào",
+                AssigneeUserId = _warehouseStaff.Id,
+                ApproverUserId = _procurementLead.Id,
+                PlannedStart = DateTime.UtcNow.Date,
+                PlannedEnd = DateTime.UtcNow.Date.AddDays(5),
+            }, _procurementLead.Id);
+        var middle = await Child(top.Id, "SUP-01.1");
+        var leaf = await Child(middle.Id, "SUP-01.1.1");
+        foreach (var stored in await _db.DepartmentWorkTasks.Where(t => t.Id == middle.Id || t.Id == leaf.Id).ToListAsync())
+            stored.Status = WorkTaskStatus.InProgress;
+        await _db.SaveChangesAsync();
+        Task<List<int>> Asked(string code) => _db.ApprovalEmails.AsNoTracking()
+            .Where(e => e.TemplateCode == code).Select(e => e.RefEntityId).ToListAsync();
+        string Version(int id) => CrmConcurrency.Encode(_db.DepartmentWorkTasks.AsNoTracking().Single(t => t.Id == id).RowVersion);
+
+        await service.UpdateProgressAsync(package.Id, top.Id,
+            new UpdateDepartmentWorkTaskProgressRequest
+            {
+                Status = "Completed",
+                ProgressPercent = 100,
+                ConfirmSubtasksCompletion = true,
+                RowVersion = Version(top.Id),
+            },
+            _warehouseStaff.Id);
+        Assert.Equal([leaf.Id], await Asked(WorkTaskEmails.Requested));
+
+        Assert.True(await service.DisableTaskAsync(package.Id, top.Id, Version(top.Id), _warehouseStaff.Id));
+        Assert.Equal([leaf.Id], await Asked(WorkTaskEmails.Withdrawn));
+
+        Assert.True(await service.RestoreTaskAsync(package.Id, top.Id, Version(top.Id), _warehouseStaff.Id));
+        Assert.Equal([leaf.Id, leaf.Id], await Asked(WorkTaskEmails.Requested));
+    }
+
+    /// <summary>
+    /// A service that queues task confirmation emails. Synchronous on purpose: the site address lives in an
+    /// AsyncLocal, which an async helper would drop on return.
+    /// </summary>
+    private DepartmentWorkPackageService EmailingService()
+    {
+        _db.ApprovalEmailTemplates.AddRange(ApprovalEmailCatalog.All.Select(d => new ApprovalEmailTemplate
+        {
+            Code = d.Code,
+            SubjectVi = d.DefaultSubject,
+            BodyVi = d.DefaultBody,
+        }));
+        _db.SaveChanges();
+        var queue = new ApprovalEmailService(_db, _email.Object, _notifications.Object, NullLogger<ApprovalEmailService>.Instance);
+        return new DepartmentWorkPackageService(_db, _access.Object, _notifications.Object,
+            NullLogger<DepartmentWorkPackageService>.Instance, _approvalEmails, _taskStorage.Object,
+            new WorkTaskEmails(queue, TestHttpContext.ServedFrom("https://nicon.example.test"), NullLogger<WorkTaskEmails>.Instance));
+    }
+
+    /// <summary>An active package with one task to confirm.</summary>
+    private async Task<(DepartmentWorkPackageResponse Package, DepartmentWorkTaskResponse Task)> ActiveTaskAsync(
+        DepartmentWorkPackageService service)
+    {
+        var package = await service.CreateAsync(ProjectRequest(), _pm.Id);
+        var task = await service.AddTaskAsync(package.Id, TaskRequest(_warehouseStaff.Id, _procurementLead.Id), _procurementLead.Id);
+        package = (await service.UpdateAsync(package.Id, new UpdateDepartmentWorkPackageRequest
+        {
+            Name = package.Name,
+            Status = "Active",
+            PlannedStart = package.PlannedStart,
+            PlannedEnd = package.PlannedEnd,
+            RowVersion = package.RowVersion,
+        }, _pm.Id))!;
+        return (package, task);
     }
 
     [Fact]

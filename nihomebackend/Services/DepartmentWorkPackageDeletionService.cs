@@ -49,7 +49,7 @@ public sealed partial class DepartmentWorkPackageService
         CrmConcurrency.Apply(db, task, rowVersion);
         var now = DateTime.UtcNow;
         if (taskEmails is not null)
-            foreach (var item in affected.Where(item => item.Status == WorkTaskStatus.Completed && NeedsConfirmation(item)))
+            foreach (var item in affected.Where(item => item.Status == WorkTaskStatus.Completed && AwaitsApprover(item, tasks)))
                 await taskEmails.EnqueueWithdrawnAsync(item, callerUserId, ct);
         foreach (var item in affected)
         {
@@ -101,6 +101,10 @@ public sealed partial class DepartmentWorkPackageService
             item.DisabledRootTaskId == taskId).ToList();
         if (!affected.Any(item => item.Id == taskId))
             throw Error("Không tìm thấy cây công việc Disabled để khôi phục.");
+        // Disable told their approver these tasks no longer wait, so restore asks again.
+        var awaiting = affected.Where(item => item.StatusBeforeDisabled == WorkTaskStatus.Completed &&
+            AwaitsApprover(item, tasks)).ToList();
+        if (taskEmails is not null) await taskEmails.EnsureReachableAsync(awaiting, callerUserId, ct);
         CrmConcurrency.Apply(db, task, rowVersion);
         var now = DateTime.UtcNow;
         var restored = affected.Select(item => new { Task = item, PreviousStatus = item.StatusBeforeDisabled }).ToList();
@@ -114,6 +118,8 @@ public sealed partial class DepartmentWorkPackageService
             entry.Task.UpdatedAt = now;
             entry.Task.UpdatedByUserId = callerUserId;
         }
+        if (taskEmails is not null)
+            foreach (var item in awaiting) await taskEmails.EnqueueRequestAsync(item, callerUserId, ct);
         TouchPackage(task.WorkPackage, callerUserId, now);
         await CrmConcurrency.SaveChangesAsync(db, ct);
         foreach (var entry in restored)
