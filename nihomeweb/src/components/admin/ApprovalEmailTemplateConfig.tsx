@@ -76,8 +76,10 @@ export default function ApprovalEmailTemplateConfig({
 
   useEffect(() => {
     setDraft(templates.find((item) => item.code === code) ?? null);
-    setSaved(false);
   }, [templates, code]);
+
+  // A save updates the list too, so only picking another template hides "Đã lưu".
+  useEffect(() => setSaved(false), [code]);
 
   // The server renders the preview with sample data, so it shows exactly what a recipient would see.
   const subject = draft?.subject;

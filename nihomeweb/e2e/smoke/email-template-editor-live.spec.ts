@@ -122,6 +122,9 @@ test("email editors share responsive previews and preserve drafts", async ({
       const originalBody = await body.inputValue();
       const iframe = page.locator("iframe").filter({ visible: true });
       await expect(iframe.contentFrame().locator("body")).not.toBeEmpty();
+      // The approval entry swaps its first local render for the server's sample-data preview.
+      if (editor.tab === approvalTab)
+        await expect(iframe.contentFrame().locator("body")).not.toContainText("{{recipientName}}");
       const originalPreviewText = await iframe.contentFrame().locator("body").innerText();
       if (editor.tab === contractTab || editor.tab === approvalTab) {
         const table = iframe.contentFrame().locator('table[role="presentation"]');
@@ -148,15 +151,25 @@ test("email editors share responsive previews and preserve drafts", async ({
       await subject.fill("NICON draft ");
       await page.getByTitle(editor.desc, { exact: true }).filter({ visible: true }).click();
       await expect(subject).toHaveValue(`NICON draft ${editor.token}`);
-      await body.fill("<p>NICON preview </p>");
+      // An approval flow body must keep its {{link}}; the shared editor previews only a valid body.
+      const draft =
+        editor.tab === approvalTab
+          ? '<p>NICON preview <a href="{{link}}">Mở</a></p>'
+          : "<p>NICON preview </p>";
+      await body.fill(draft);
       await expect(iframe.contentFrame().locator("body")).toContainText("NICON preview");
       await body.selectText();
       await body.press("ArrowLeft");
       await page.getByTitle(editor.desc, { exact: true }).filter({ visible: true }).click();
-      await expect(body).toHaveValue(`${editor.token}<p>NICON preview </p>`);
+      await expect(body).toHaveValue(`${editor.token}${draft}`);
       await expect(iframe).toHaveAttribute("sandbox", "");
-      await expect(iframe.contentFrame().locator("body")).toContainText(`NICON preview`);
-      await expect(iframe.contentFrame().locator("body")).toContainText(editor.token);
+      if (editor.tab === approvalTab) {
+        // An approval body must start with a tag, so a variable placed first is refused with the rule.
+        await expect(page.getByRole("alert").filter({ visible: true })).toContainText("{{link}}");
+      } else {
+        await expect(iframe.contentFrame().locator("body")).toContainText(`NICON preview`);
+        await expect(iframe.contentFrame().locator("body")).toContainText(editor.token);
+      }
       await page.getByRole("button", { name: "Toàn màn hình", exact: true }).click();
       await expect(page.getByRole("button", { name: "Thu nhỏ", exact: true })).toHaveAttribute(
         "aria-expanded",
@@ -255,6 +268,9 @@ test("header actions save the selected template and restore saved content", asyn
             exact: true,
           })
           .click();
+      // The work package entry lists several codes; edit the one the API check reads.
+      if (editor.tab === approvalTab)
+        await page.locator("#approval-template").selectOption(offerCode);
       const subject = page.locator(`#${editor.id}-subject`);
       await subject.fill(editor.subject);
       const saved = page.waitForResponse(
