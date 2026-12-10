@@ -88,7 +88,7 @@ public sealed class IfcApprovalReminderServiceTests : IDisposable
     [Fact]
     public async Task OverdueStep_EmailsItsHolderOnceWithTheSiteAddressSavedWhenTheStepOpened()
     {
-        // The request email switch is off: no request email exists, the overdue email has its own switch.
+        // No request email exists: the link comes from the address saved when the step opened.
         var release = Waiting(startedHoursAgo: 30, slaHours: 24);
 
         await service.SendOverdueAsync(Now, CancellationToken.None);
@@ -116,6 +116,52 @@ public sealed class IfcApprovalReminderServiceTests : IDisposable
         notifications.Verify(item => item.NotifyFromTemplateAsync(chuNhiem.Id,
             IfcApprovalReminderService.TemplateCode, It.IsAny<IDictionary<string, string>>(), "IfcRelease", release.Id,
             It.IsAny<string>(), It.IsAny<string>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task OverdueEmailSwitchedOff_StillRemindsInAppOnceButQueuesNoEmail()
+    {
+        db.ApprovalEmailTemplates.Single(item => item.Code == IfcReleaseEmails.Overdue).Enabled = false;
+        db.SaveChanges();
+        var release = Waiting(startedHoursAgo: 30, slaHours: 24);
+
+        await service.SendOverdueAsync(Now, CancellationToken.None);
+
+        Assert.Empty(await db.ApprovalEmails.ToListAsync());
+        Assert.Equal(1, await db.CrmDueReminders.CountAsync(r => r.Kind == CrmDueReminderKinds.IfcApprovalOverdue));
+        notifications.Verify(item => item.NotifyFromTemplateAsync(chuNhiem.Id,
+            IfcApprovalReminderService.TemplateCode, It.IsAny<IDictionary<string, string>>(), "IfcRelease", release.Id,
+            It.IsAny<string>(), It.IsAny<string>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task OverdueEmail_ReachesAnActiveDelegate_AndCopiesTheSenderAndTheCreator()
+    {
+        var deputy = Staff("0911777004", "Vũ Thị Ủy Quyền");
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        db.ApprovalDelegations.Add(new ApprovalDelegation
+        {
+            DelegatorUserId = chuNhiem.Id,
+            DelegateUserId = deputy.Id,
+            StartDate = today.AddDays(-1),
+            EndDate = today.AddDays(1),
+            Reason = "Nghỉ phép",
+            CreatedByUserId = chuNhiem.Id,
+        });
+        db.SaveChanges();
+        Waiting(startedHoursAgo: 30, slaHours: 24, createdBy: projectManager.Id);
+
+        await service.SendOverdueAsync(Now, CancellationToken.None);
+
+        var emails = await db.ApprovalEmails.Where(item => item.TemplateCode == IfcReleaseEmails.Overdue)
+            .OrderBy(item => item.Id).ToListAsync();
+        Assert.Equal([chuNhiem.Id, deputy.Id], emails.Select(item => item.ToUserId));
+        Assert.Null(emails[0].DelegationId);
+        Assert.NotNull(emails[1].DelegationId);
+        Assert.Contains(preparer.Email!, emails[0].CcEmailsJson);
+        Assert.Contains(projectManager.Email!, emails[0].CcEmailsJson);
+        // The CC goes on the holder's email only, as for every request email, so nobody is copied twice.
+        Assert.Equal("[]", emails[1].CcEmailsJson);
     }
 
     [Fact]

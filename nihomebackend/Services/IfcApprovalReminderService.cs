@@ -66,6 +66,7 @@ public sealed class IfcApprovalReminderService(
 
             var due = TimeZoneInfo.ConvertTimeFromUtc(
                 DateTime.SpecifyKind(started.AddHours(step.SlaHours), DateTimeKind.Utc), zone);
+            var dueAt = due.ToString("dd/MM/yyyy HH:mm");
             var record = new CrmDueReminder
             {
                 Kind = CrmDueReminderKinds.IfcApprovalOverdue,
@@ -82,7 +83,7 @@ public sealed class IfcApprovalReminderService(
                 {
                     await approvalEmails.EnqueueOverdueAsync(release.Id, release.ReleaseNumber, release.Title,
                         release.ProjectCode, holder, sender, release.CreatedByUserId, step.Name,
-                        due.ToString("dd/MM/yyyy HH:mm"), release.LinkOrigin, ct);
+                        dueAt, release.LinkOrigin, ct);
                 }
                 catch (Exception exception) when (exception is not OperationCanceledException)
                 {
@@ -128,7 +129,7 @@ public sealed class IfcApprovalReminderService(
                     ["title"] = release.Title,
                     ["projectCode"] = release.ProjectCode,
                     ["stepName"] = step.Name,
-                    ["dueAt"] = due.ToString("dd/MM/yyyy HH:mm"),
+                    ["dueAt"] = dueAt,
                 }, refEntityType: "IfcRelease", refEntityId: release.Id,
                     linkUrl: $"/admin/ifc-releases/{release.Id}");
             }

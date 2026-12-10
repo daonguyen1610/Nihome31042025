@@ -390,7 +390,8 @@ public partial class IfcReleaseService
     {
         if (approvalEmails is null) return;
         // Kept even when the request email is switched off: the overdue email has its own switch.
-        entity.LinkOrigin = approvalEmails.RequestOrigin ?? entity.LinkOrigin;
+        // An address longer than the column (a forged Host header) is not saved, so the step still opens.
+        if (approvalEmails.RequestOrigin is { Length: <= IfcRelease.LinkOriginMaxLength } origin) entity.LinkOrigin = origin;
         if (await HolderOfAsync(step, entity.DesignProjectId, ct) is not int holder) return;
         await approvalEmails.EnqueueRequestAsync(entity, holder, submitterUserId, step.Name, ct);
     }

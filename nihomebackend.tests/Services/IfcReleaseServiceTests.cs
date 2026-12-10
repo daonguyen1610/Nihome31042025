@@ -705,6 +705,19 @@ public class IfcReleaseServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task Submit_WithTheRequestEmailSwitchedOff_StillSavesTheSiteAddressForTheOverdueEmail()
+    {
+        _db.ApprovalEmailTemplates.Single(item => item.Code == IfcReleaseEmails.Requested).Enabled = false;
+        await _db.SaveChangesAsync();
+        var release = await FullDraftAsync();
+
+        await SubmitAsync(release.Id);
+
+        Assert.Empty(_db.ApprovalEmails.AsNoTracking());
+        Assert.Equal("https://nihome.test", (await _db.IfcReleases.AsNoTracking().SingleAsync(item => item.Id == release.Id)).LinkOrigin);
+    }
+
+    [Fact]
     public async Task ApprovalEmails_ReturnCarriesTheReason_AndWithdrawCopiesTheHolder()
     {
         var release = await FullDraftAsync();
