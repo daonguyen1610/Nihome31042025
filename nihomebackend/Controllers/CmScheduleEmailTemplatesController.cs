@@ -30,7 +30,7 @@ public sealed class CmScheduleEmailTemplatesController(AppDbContext db) : Contro
     [HttpPost("preview"), RequirePermission("system.settings", "manage")]
     public IActionResult Preview(WorkPackageApprovalTemplateRequest request)
     {
-        try { return Ok(ProjectScheduleEmailTemplates.Preview(ProjectScheduleEmailTemplates.Validate(request.Subject, request.Body))); }
+        try { return Ok(CmScheduleMailService.Preview(ProjectScheduleEmailTemplates.Validate(request.Subject, request.Body))); }
         catch (ArgumentException error) { return BadRequest(new { code = "CM_SCHEDULE_emailTemplateInvalid", message = error.Message }); }
     }
 }

@@ -822,7 +822,7 @@ export function CmScheduleWorkspace({
               <p>{email.toEmail}</p>
               <p className="font-medium">{email.subject}</p>
               <iframe
-                className="h-80 w-full border"
+                className="h-[32rem] w-full border"
                 sandbox=""
                 title={t("cmSchedule.emailTemplate")}
                 srcDoc={email.body}

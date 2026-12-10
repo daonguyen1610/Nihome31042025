@@ -74,9 +74,17 @@ public static partial class EmailTemplateFormatter
         return ReplaceTokens(template, encodedTokens);
     }
 
-    public static bool IsSafeQuoteHtml(string body)
+    private static readonly string[] AllowedTags = ["div", "table", "tbody", "tr", "td", "p", "span", "strong", "b", "br"];
+    private static readonly string[] AllowedStyles =
+        ["margin", "padding", "background", "color", "font-family", "font-size", "font-weight", "line-height", "border", "width", "max-width", "white-space"];
+    private static readonly string[] AllowedAttributes = ["role", "width", "cellspacing", "cellpadding"];
+
+    public static bool IsSafeQuoteHtml(string body) => FirstUnsafeHtml(body) is null;
+
+    /// <summary>Returns why a template body is not allowed, in words a template editor can act on, or null when it is safe.</summary>
+    public static string? FirstUnsafeHtml(string body)
     {
-        if (!body.TrimStart().StartsWith('<')) return false;
+        if (!body.TrimStart().StartsWith('<')) return "nội dung phải bắt đầu bằng một thẻ HTML, ví dụ <div>.";
         try
         {
             using var reader = XmlReader.Create(new StringReader($"<root>{body}</root>"),
@@ -84,30 +92,36 @@ public static partial class EmailTemplateFormatter
             var root = XDocument.Load(reader, LoadOptions.None).Root!;
             foreach (var element in root.Descendants())
             {
-                if (!new[] { "div", "table", "tbody", "tr", "td", "p", "span", "strong", "b", "br" }
-                    .Contains(element.Name.LocalName, StringComparer.OrdinalIgnoreCase)) return false;
+                var tag = element.Name.LocalName;
+                if (!AllowedTags.Contains(tag, StringComparer.OrdinalIgnoreCase))
+                    return $"thẻ <{tag}> chưa được hỗ trợ. Chỉ dùng: {string.Join(", ", AllowedTags)}.";
                 foreach (var attribute in element.Attributes())
                 {
-                    if (attribute.Name.LocalName.Equals("style", StringComparison.OrdinalIgnoreCase))
+                    var name = attribute.Name.LocalName;
+                    if (name.Equals("style", StringComparison.OrdinalIgnoreCase))
                     {
                         foreach (var declaration in attribute.Value.Split(';', StringSplitOptions.RemoveEmptyEntries))
                         {
                             var parts = declaration.Split(':', 2);
-                            if (parts.Length != 2 || !new[] { "margin", "padding", "background", "color", "font-family", "font-size", "font-weight", "line-height", "border", "width", "max-width", "white-space" }
-                                .Contains(parts[0].Trim(), StringComparer.OrdinalIgnoreCase) ||
-                                !Regex.IsMatch(parts[1].Trim(), @"\A[\w#.,%\s-]+\z", RegexOptions.CultureInvariant)) return false;
+                            if (parts.Length != 2) return $"khai báo style \"{declaration.Trim()}\" thiếu dấu hai chấm.";
+                            var property = parts[0].Trim();
+                            if (!AllowedStyles.Contains(property, StringComparer.OrdinalIgnoreCase))
+                                return $"thuộc tính CSS \"{property}\" chưa được hỗ trợ. Chỉ dùng: {string.Join(", ", AllowedStyles)}.";
+                            if (!Regex.IsMatch(parts[1].Trim(), @"\A[\w#.,%\s-]+\z", RegexOptions.CultureInvariant))
+                                return $"giá trị của \"{property}\" có ký tự không được phép (chỉ chữ, số, #, dấu chấm, dấu phẩy, %, khoảng trắng và dấu gạch ngang; không dùng ngoặc hoặc dấu hai chấm).";
                         }
                     }
-                    else if (!new[] { "role", "width", "cellspacing", "cellpadding" }
-                        .Contains(attribute.Name.LocalName, StringComparer.OrdinalIgnoreCase) ||
-                        !Regex.IsMatch(attribute.Value, @"\A[\w%-]+\z", RegexOptions.CultureInvariant)) return false;
+                    else if (!AllowedAttributes.Contains(name, StringComparer.OrdinalIgnoreCase))
+                        return $"thuộc tính \"{name}\" chưa được hỗ trợ. Chỉ dùng: style, {string.Join(", ", AllowedAttributes)}.";
+                    else if (!Regex.IsMatch(attribute.Value, @"\A[\w%-]+\z", RegexOptions.CultureInvariant))
+                        return $"giá trị của thuộc tính \"{name}\" có ký tự không được phép.";
                 }
             }
-            return true;
+            return null;
         }
         catch (System.Xml.XmlException)
         {
-            return false;
+            return "HTML sai cú pháp: mỗi thẻ phải đóng (ví dụ <br />) và không dùng ký tự & hoặc < lẻ.";
         }
     }
 

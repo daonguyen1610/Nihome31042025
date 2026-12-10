@@ -1758,6 +1758,7 @@ Hệ thống hỗ trợ tiếng Việt (`vi`, ngôn ngữ gốc), tiếng Anh (`
 | Báo giá cho khách | Email khách được chọn | Gửi báo giá đã duyệt, còn hiệu lực |
 | Nhắc gia hạn / kết thúc hợp đồng | Người liên hệ của khách | Theo lịch đã đặt ([3.1.7](#317-hợp-đồng)) |
 | Tiến độ tổng dự án | Người nhận theo dự án | Gửi duyệt, phát hành, thay đổi tiến độ ([3.1.8](#318-tiến-độ-tổng-dự-án)) |
+| Duyệt kế hoạch CM | Người duyệt là Quản lý dự án (PM) của dự án | Người lập gửi duyệt một phiên bản kế hoạch CM. Hộp thoại gửi duyệt cho xem trước đúng email; email nêu dự án, phiên bản, lý do và từng hạng mục (WBS, ngày bắt đầu và kết thúc, tỷ trọng) |
 | Xem xét hợp đồng | Người xem xét ở bước đang chờ, và người được ủy quyền cho họ (người xem xét gốc vẫn nhận). Người gửi nhận kết quả duyệt hoặc trả lại, CC người đã quyết định | Gửi xem xét, bước trước duyệt xong, duyệt xong toàn bộ, trả lại. Các luồng duyệt khác sẽ dùng cùng cơ chế ở những đợt sau |
 
 ### 12.2 Mẫu email và email gửi duyệt
