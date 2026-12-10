@@ -745,14 +745,14 @@ Các module bên dưới chỉ ghi phần khác biệt; mặc định áp dụng
 
 ### 6.3 Email ứng dụng
 
-**Hàng đợi email duyệt chung (issue #571, `Partial` trong `specs/002-crm-sales` FR-036 đến FR-043; đã giao `ContractReview`, `ContractAppendix`, `OpportunityAssessment`, `TenderStage`, `DesignTask`, `DesignReview`, `IfcRelease` (kể cả email nhắc quá hạn), `TaskConfirmation`, `BoqRevision`, `MaterialRequest`, `VariationOrderCheck` và `VariationOrder`).**
-Mỗi luồng có một lớp thông báo riêng (`ContractAppendixEmails`, `OpportunityAssessmentEmails`, `TenderStageEmails`, `DesignTaskEmails`, `IfcReleaseEmails`, `DesignReviewEmails`, `WorkTaskEmails`, `ProcurementEmails` cho BOQ và yêu cầu vật tư, `VariationOrderEmails`) kế thừa `ApprovalEmailNotifier` (liên kết tuyệt đối, email kết quả CC người quyết định và người ủy quyền); luồng gọi `ApprovalEmailService.EnsureReachableAsync` trước khi đổi trạng thái để chặn người thiếu email (`400 APPROVAL_EMAIL_MISSING`). Xóa cứng hợp đồng, cơ hội và gói thầu liệt kê email đã xếp, chặn khi còn email đang chờ gửi và xóa phần còn lại. Xóa dự án thiết kế (`AggregateDeletionService`) xóa luôn email đã xếp của đầu việc, hồ sơ trình và gói IFC thuộc dự án, vì bảng email chỉ trỏ tới bản ghi bằng loại và id, không có khóa ngoại. Bản xem trước xóa (`DeletionImpactPlanner`, dùng chung cho dự án thiết kế và dự án vận hành) liệt kê nhóm `design.approvalEmails` (xóa) và `design.approvalEmailsPending` (chặn khi còn `Pending` hoặc `Sending`). Giai đoạn 3: BOQ, yêu cầu vật tư và VO có tập người duyệt tính từ quyền (`proc.boq.approve`, `proc.material-requests.approve`, `construction.variation-orders.cm-review`, `construction.variation-orders.approve`) lọc bằng cùng quy tắc server dùng khi duyệt (`ApprovalDecisionRules`); tập tính lúc bước mở. `ApprovalEmailService.EnsureDecidersAsync` chặn tập rỗng bằng `400 APPROVAL_NO_DECIDER` (`params.roleLabelKey` là khóa dịch của vai trò cần phân quyền, client dịch qua `approvalEmail.error.noDecider`), rồi kiểm tra email như `EnsureReachableAsync`. `ApprovalEmailErrors.BodyOf` dựng thân lỗi chung cho hai mã, dùng ở `ProcurementController`, `VariationOrdersController` và `DepartmentWorkPackagesController`. Bước duyệt thay truyền `actedByUserId` (người bấm nút) vào `DecideBoqRevisionAsync`, `DecideMaterialRequestAsync`, `CheckAsync`/`DecideAsync` của VO và `VerifyTaskAsync`. Duyệt VO đổi giá xếp email yêu cầu của phụ lục sinh ra (`ContractAppendixEmails`) sau lần lưu VO, trong cùng giao dịch. Xóa cứng đầu việc, nhóm công việc và dự án vận hành liệt kê email của đầu việc (`workTasks.approvalEmails`, `workPackages.taskApprovalEmails`) và của BOQ chưa duyệt, yêu cầu vật tư Nháp, bị từ chối hoặc đã hủy (`operations.approvalEmails`); nhóm có hậu tố `Pending` chặn khi còn `Pending` hoặc `Sending`. Worker xóa đầu việc hết hạn 30 ngày bỏ qua cây còn email đang chờ gửi và thử lại lần sau. `ApprovalEmailService.EnqueueRequestAsync` và `EnqueueResultAsync` nhận thêm `flowCcIds`, danh sách CC riêng của luồng (thành viên CC của đầu việc thiết kế, người tạo gói IFC). `IfcReleaseService` và `DesignReviewService` nhận notifier là tham số tùy chọn, nên test dựng service không cần nó. `IfcApprovalReminderService` nhận `IfcReleaseEmails` bắt buộc. Mã lỗi `APPROVAL_EMAIL_MISSING` có thêm `people` và client dịch qua `approvalEmail.error.missing`. Email nhắc quá hạn IFC (`ifc-release.approval-overdue`) do `IfcApprovalReminderService` xếp trong cùng lần `SaveChanges` với bản ghi `CrmDueReminder` giữ chỗ nhắc, nên worker thua lượt giữ chỗ không để lại email. Worker nền không có yêu cầu HTTP nên `PublicOrigin` không dựng được liên kết: mỗi lần một bước mở, `IfcReleaseService` lưu `ApprovalEmailNotifier.RequestOrigin` vào cột `ifc_releases.LinkOrigin` (kể cả khi email yêu cầu bị tắt), và worker truyền giá trị này cho `IfcReleaseEmails.EnqueueOverdueAsync`. Cột rỗng (bước mở trước migration `AddIfcReleaseLinkOrigin`) thì chỉ gửi thông báo trong ứng dụng và ghi log `outcome=no-origin`. Nếu lưu email lỗi mà không phải do lượt chạy khác đã giữ chỗ, worker lưu riêng bản ghi giữ chỗ để thông báo trong ứng dụng vẫn đi một lần.
+**Hàng đợi email duyệt chung (issue #571, `specs/002-crm-sales` FR-036 đến FR-043; cả 18 luồng: `ContractReview`, `ContractAppendix`, `OpportunityAssessment`, `TenderStage`, `DesignTask`, `DesignReview`, `IfcRelease` (kể cả email nhắc quá hạn), `TaskConfirmation`, `BoqRevision`, `MaterialRequest`, `VariationOrderCheck`, `VariationOrder`, `Quote`, `InputPriceOffer`, `FinanceReview`, `WorkPackageBoq`, `CmSchedule` và `ProjectSchedule`).**
+Mỗi luồng có một lớp thông báo riêng (`ContractAppendixEmails`, `OpportunityAssessmentEmails`, `TenderStageEmails`, `DesignTaskEmails`, `IfcReleaseEmails`, `DesignReviewEmails`, `WorkTaskEmails`, `ProcurementEmails` cho BOQ và yêu cầu vật tư, `VariationOrderEmails`, `QuoteApprovalEmailService`, `WorkPackageApprovalEmailService`, `CmScheduleNotifier`, `ProjectScheduleNotifier`) kế thừa `ApprovalEmailNotifier` (liên kết tuyệt đối, email kết quả CC người quyết định và người ủy quyền); luồng gọi `ApprovalEmailService.EnsureReachableAsync` trước khi đổi trạng thái để chặn người thiếu email (`400 APPROVAL_EMAIL_MISSING`). Xóa cứng hợp đồng, cơ hội và gói thầu liệt kê email đã xếp, chặn khi còn email đang chờ gửi và xóa phần còn lại. Xóa dự án thiết kế (`AggregateDeletionService`) xóa luôn email đã xếp của đầu việc, hồ sơ trình và gói IFC thuộc dự án, vì bảng email chỉ trỏ tới bản ghi bằng loại và id, không có khóa ngoại. Bản xem trước xóa (`DeletionImpactPlanner`, dùng chung cho dự án thiết kế và dự án vận hành) liệt kê nhóm `design.approvalEmails` (xóa) và `design.approvalEmailsPending` (chặn khi còn `Pending` hoặc `Sending`). Giai đoạn 3: BOQ, yêu cầu vật tư và VO có tập người duyệt tính từ quyền (`proc.boq.approve`, `proc.material-requests.approve`, `construction.variation-orders.cm-review`, `construction.variation-orders.approve`) lọc bằng cùng quy tắc server dùng khi duyệt (`ApprovalDecisionRules`); tập tính lúc bước mở. `ApprovalEmailService.EnsureDecidersAsync` chặn tập rỗng bằng `400 APPROVAL_NO_DECIDER` (`params.roleLabelKey` là khóa dịch của vai trò cần phân quyền, client dịch qua `approvalEmail.error.noDecider`), rồi kiểm tra email như `EnsureReachableAsync`. `ApprovalEmailErrors.BodyOf` dựng thân lỗi chung cho hai mã, dùng ở `ProcurementController`, `VariationOrdersController` và `DepartmentWorkPackagesController`. Bước duyệt thay truyền `actedByUserId` (người bấm nút) vào `DecideBoqRevisionAsync`, `DecideMaterialRequestAsync`, `CheckAsync`/`DecideAsync` của VO và `VerifyTaskAsync`. Duyệt VO đổi giá xếp email yêu cầu của phụ lục sinh ra (`ContractAppendixEmails`) sau lần lưu VO, trong cùng giao dịch. Xóa cứng đầu việc, nhóm công việc và dự án vận hành liệt kê email của đầu việc (`workTasks.approvalEmails`, `workPackages.taskApprovalEmails`) và của BOQ chưa duyệt, yêu cầu vật tư Nháp, bị từ chối hoặc đã hủy (`operations.approvalEmails`); nhóm có hậu tố `Pending` chặn khi còn `Pending` hoặc `Sending`. Worker xóa đầu việc hết hạn 30 ngày bỏ qua cây còn email đang chờ gửi và thử lại lần sau. `ApprovalEmailService.EnqueueRequestAsync` và `EnqueueResultAsync` nhận thêm `flowCcIds`, danh sách CC riêng của luồng (thành viên CC của đầu việc thiết kế, người tạo gói IFC). `IfcReleaseService` và `DesignReviewService` nhận notifier là tham số tùy chọn, nên test dựng service không cần nó. `IfcApprovalReminderService` nhận `IfcReleaseEmails` bắt buộc. Mã lỗi `APPROVAL_EMAIL_MISSING` có thêm `people` và client dịch qua `approvalEmail.error.missing`. Email nhắc quá hạn IFC (`ifc-release.approval-overdue`) do `IfcApprovalReminderService` xếp trong cùng lần `SaveChanges` với bản ghi `CrmDueReminder` giữ chỗ nhắc, nên worker thua lượt giữ chỗ không để lại email. Worker nền không có yêu cầu HTTP nên `PublicOrigin` không dựng được liên kết: mỗi lần một bước mở, `IfcReleaseService` lưu `ApprovalEmailNotifier.RequestOrigin` vào cột `ifc_releases.LinkOrigin` (kể cả khi email yêu cầu bị tắt), và worker truyền giá trị này cho `IfcReleaseEmails.EnqueueOverdueAsync`. Cột rỗng (bước mở trước migration `AddIfcReleaseLinkOrigin`) thì chỉ gửi thông báo trong ứng dụng và ghi log `outcome=no-origin`. Nếu lưu email lỗi mà không phải do lượt chạy khác đã giữ chỗ, worker lưu riêng bản ghi giữ chỗ để thông báo trong ứng dụng vẫn đi một lần.
 Luồng gọi `ApprovalEmailService.EnqueueRequestAsync` hoặc `EnqueueResultAsync` ngay trước
 `SaveChanges` của bước duyệt; hai hàm chỉ `Add` vào context nên bước duyệt và email lưu cùng một lần.
 Mã mẫu bằng mã thông báo (`contract.review-requested|approved|rejected`) và khai báo trong
 `ApprovalEmailCatalog` (biến, dữ liệu mẫu, nguồn, mặc định tiếng Việt). Bảng `approval_email_templates`
 giữ công tắc `Enabled` và `SubjectVi`/`BodyVi` (`RowVersion` chống ghi đè); `approval_emails` là hàng đợi
-(`Pending`, `Sending`, `Sent`, `NeedsAction`), tham chiếu hồ sơ bằng `RefEntityType` và `RefEntityId`, không có khóa ngoại.
+(`Pending`, `Sending`, `Sent`, `NeedsAction`; `Cancelled` chỉ có ở dòng chép từ hàng đợi cũ, worker không gửi và `resend` không nhận), tham chiếu hồ sơ bằng `RefEntityType` và `RefEntityId`, không có khóa ngoại.
 `ApprovalEmailRecipients` chọn người nhận: người duyệt và mọi người được ủy quyền còn hiệu lực (không phải tác giả hồ sơ),
 CC người gửi; email kết quả gửi người gửi, CC người quyết định và người đã bấm duyệt thay.
 `ApprovalEmailWorker` quét mỗi 15 giây (50 dòng): nhận dòng như hàng đợi báo giá (giao dịch Serializable, nạp lại), kiểm lại người nhận
@@ -763,9 +763,11 @@ và ủy quyền trước khi gửi, thử lại sau 1, 5, 15, 60 phút (tối �
 (`400 APPROVAL_EMAIL_MISSING`, kèm `people`); lỗi email không bao giờ chặn quyết định duyệt nào khác.
 API (`system.settings` view/manage): `GET|PUT /api/approval-emails/templates[/{code}]`, `POST .../templates/{code}/preview`,
 `GET /api/approval-emails` (`skip`, `take`; trả `total`; `attemptCount` đếm mọi lần thử gửi, lần thành công cũng tính), `GET /api/approval-emails/{id}` (manage), `POST /api/approval-emails/{id}/resend` (manage; `409 APPROVAL_EMAIL_NOT_RESENDABLE`). Hàng đợi hiện ở trang riêng `/admin/email-queue` (cần `system.settings` xem; nút **Gửi lại** cần quản lý), lọc `status` và `code`; tab **Email luồng duyệt** chỉ còn mẫu email và liên kết sang trang đó. Thông báo "Cần xử lý" dẫn tới trang này.
+Giai đoạn 5 (Quote, nhóm công việc, kế hoạch CM, tiến độ tổng) giữ bước xem trước lúc gửi: endpoint preview dựng mẫu chung bằng dữ liệu thật và trả `previewToken` (Data Protection, 15 phút) gắn người gửi, bản ghi, người duyệt, CC và hash nội dung; gửi duyệt dựng lại, từ chối khi khác, rồi xếp đúng nội dung đó vào `approval_emails`. Preview trả `emailEnabled`; `false` thì người nhận và nội dung rỗng, gửi duyệt vẫn chạy và không xếp email. Mã mẫu: `quote.approval-requested|approved|rejected`; `input-price-offer.*`, `finance-review.*`, `work-package-boq.*` (`requested`, `approved`, `rejected`); `cm-schedule.approval-requested|approved|rejected|withdrawn`; `project-schedule.approval-requested|published|reassigned|rejected`. Biến liên kết là `{{link}}` cho mọi mã. Nhóm công việc nhận `{ approverUserId, ccUserIds }` (tối đa 20) thay cho `toEmail`/`ccEmails` (gửi hai trường cũ bị `400`); `GET /api/work-packages/{id}/email-contacts` liệt kê người dùng đang hoạt động có email hợp lệ để chọn CC, còn `GET .../approvers`, `approverOptions` của tiến độ tổng và `GET /api/quotes/{id}/approval-chain` liệt kê cả người thiếu email để giao diện nêu tên; xem trước và gửi duyệt từ chối họ bằng `400 APPROVAL_EMAIL_MISSING` (kèm `people`). Báo giá kiểm mọi người duyệt của chuỗi ngay khi gửi, vì từng người lần lượt nhận email. Màn `/admin/email-templates` mở cùng trình soạn `ApprovalEmailTemplateConfig` cho mỗi mục (lọc theo tiền tố mã); mục **Email luồng duyệt** giữ các mã còn lại.
+Migration `20261210160804_MergeLegacyApprovalEmails` chép mọi dòng `quote_approval_emails`, `work_package_approval_emails` và `project_schedule_emails` sang `approval_emails`: `Sending` và `NeedsReview` thành `NeedsAction` (`EMAIL_OUTCOME_UNKNOWN`), `ConfirmedReceived` thành `Sent`, dòng `Pending` của nhóm công việc có người duyệt đổi email thành `NeedsAction` (`EMAIL_RECIPIENT_CHANGED`), `Cancelled` giữ nguyên. Mẫu ADMIN đã sửa trong `SiteSettings` (khác mặc định cũ) được chép sang `approval_email_templates`, đổi `{{quoteUrl}}`/`{{workPackageUrl}}` thành `{{link}}`; rồi xóa ba bảng và các cột mẫu cũ, cùng thông báo `project.schedule.email-needs-review`. `Down` dựng lại bảng và dòng cũ; dòng nhóm công việc khôi phục có `PreviewHash` `restored-<id>` (cột cũ có chỉ mục duy nhất), mẫu tiến độ, mẫu CM và mẫu kết quả báo giá khôi phục là `NULL`, nên mã cũ dùng mẫu mặc định (mẫu cũ không có `{{link}}`, và mẫu kết quả cũ dùng chung cho duyệt và từ chối), và bản chép còn `Pending` ở hàng đợi chung chuyển `Cancelled` để hai worker không gửi trùng. Diễn tập trên bản sao cơ sở dữ liệu dev trước khi chạy ở môi trường thật; nên xả hàng đợi trước khi deploy. `TranslationSeeder` chỉ thêm khóa mới, nên câu đã đổi (mô tả mục mẫu email) chỉ tới cơ sở dữ liệu mới; ADMIN sửa được ở `/admin/translations`.
 `PUT /api/notifications/templates/{code}` từ chối kênh `Email` hoặc `Both` cho mã thuộc danh mục này (`APPROVAL_EMAIL_CHANNEL_MANAGED`).
-Xóa cứng hợp đồng liệt kê nhóm `contract.approvalEmails` (xóa) và `contract.approvalEmailsPending` (chặn khi còn `Pending` hoặc `Sending`);
-mỗi luồng thêm sau phải thêm nhóm tương ứng cho hồ sơ gốc của nó. Chưa làm: ngôn ngữ theo người nhận (chỉ gửi tiếng Việt), bốn dịch vụ email cũ chưa gộp.
+Xóa cứng hợp đồng liệt kê nhóm `contract.approvalEmails` (xóa) và `contract.approvalEmailsPending` (chặn khi còn `Pending` hoặc `Sending`); báo giá dùng `quote.approvalEmails`/`quote.pendingApprovalEmails`, nhóm công việc `workPackages.approvalEmails`/`workPackages.sendingEmails`, dự án vận hành thêm `operations.scheduleEmails`/`operations.scheduleEmailsInFlight` (tên khóa giữ như trước khi gộp);
+mỗi luồng thêm sau phải thêm nhóm tương ứng cho hồ sơ gốc của nó. Chưa làm: ngôn ngữ theo người nhận (chỉ gửi tiếng Việt, issue #560).
 
 Mọi email ứng dụng mới hoặc thay đổi phải có template sửa được tại
 `/admin/email-templates`, hợp đồng biến rõ ràng, preview thật trước khi gửi,
@@ -787,14 +789,8 @@ Quy tắc template (GET/PUT cần `system.settings.view` / `system.settings.mana
 | Template | API | Biến | Body bắt buộc chứa |
 |---|---|---|---|
 | Gửi báo giá cho khách | `/api/site-settings/email-templates` | `customerName`, `quoteCode`, `opportunityName`, `quoteLines`, `discountPercent`, `vatPercent`, `grandTotal`, `validUntil` | `quoteLines`, `grandTotal` |
-| Duyệt báo giá nội bộ (tab **Email duyệt Báo giá**) | `/api/site-settings/quote-approval-template` | `recipientName`, `senderName`, `quoteCode`, `quoteVersion`, `grandTotal`, `validUntil`, `quoteUrl` | `quoteCode`, `<a href="{{quoteUrl}}">` |
+| Email của mọi luồng duyệt (báo giá, nhóm công việc, tiến độ tổng, kế hoạch CM và các luồng khác) | `/api/approval-emails/templates` (xem trên) | theo `ApprovalEmailCatalog` | biến liên kết `{{link}}` |
 | Nhắc gia hạn/kết thúc HĐ (`renewalSubject`, `renewalBody`, `endSubject`, `endBody`) | `/api/site-settings/contract-reminder-templates` | `customerName`, `contractNumber`, `endDate` (`dd/MM/yyyy`) | `{{contractNumber}}`, `{{endDate}}` |
-| Duyệt gói công việc (tab **Duyệt nhóm công việc**) | `/api/site-settings/work-package-approval-template` | `recipientName`, `workPackageCode`, `workPackageName`, `recordType`, `recordReference`, `senderName`, `workPackageUrl` | `{{workPackageCode}}`, `{{recordReference}}`, `<a href="{{workPackageUrl}}">` |
-| Duyệt/ban hành tiến độ tổng | `POST /api/site-settings/email-templates/project-schedule/preview` (`system.settings.manage`, chỉ render, không lưu/gửi) | — | — |
-
-Template tuỳ chỉnh cũ của gói công việc được chèn link khi tải (trong bộ nhớ),
-nội dung gốc giữ nguyên. Body built-in cũ của email tiến độ được thay bằng layout
-NICON hiện tại khi đọc; body tuỳ chỉnh không đổi.
 
 Luồng gửi:
 
@@ -806,11 +802,11 @@ Luồng gửi:
    preview lại.
 3. Dòng email xếp hàng commit cùng chuyển trạng thái nghiệp vụ trong một
    transaction. Worker claim (`Sending`) trước khi gọi SMTP.
-4. `Sent` nghĩa là SMTP đã nhận, không phải đã vào hộp thư. Lỗi SMTP hoặc ngữ
-   cảnh đổi (người nhận, quyền, trạng thái) chuyển `NeedsReview` mà không gửi.
-   `Sending` và `NeedsReview` không tự thử lại (trừ email tiến độ tổng, xem
-   [9.1](#91-api-dự-án-vận-hành)). Crash sau khi claim có thể để lại `Sending`:
-   kiểm log SMTP trước mọi khôi phục thủ công, không reset mù.
+4. `Sent` nghĩa là SMTP đã nhận, không phải đã vào hộp thư. Với email duyệt,
+   lỗi SMTP được thử lại theo hàng đợi chung; ngữ cảnh đổi (người nhận, quyền)
+   hoặc kẹt `Sending` chuyển `NeedsAction` mà không gửi. Email nhắc hợp đồng giữ
+   hàng đợi riêng (`NeedsReview`, không tự thử lại). Kiểm log SMTP trước mọi
+   khôi phục thủ công, không reset mù.
 
 ### 6.4 File managed và tài liệu nghiệp vụ
 
@@ -1212,18 +1208,16 @@ luồng seed; báo giá cũ không có `ApprovalStepsJson` vẫn dùng `QuoteApp
   để thông báo nêu tên phòng. Thân lỗi dựng chung
   ở `Infrastructure/CodedErrorBody`.
 - `approval-email-preview` trả To (người duyệt bước 1),
-  subject/HTML đã render, các CC hợp lệ và `previewToken` 15 phút. CC là thành
+  subject/HTML đã render, các CC hợp lệ, `emailEnabled` và `previewToken` 15 phút. CC là thành
   viên đang hoạt động của dự án có quyền xem báo giá (owner hoặc
   `crm.quotes.view.all`).
 - `submit` cần cùng approver, row version và token; server render và kiểm lại báo
   giá, người nhận, CC, template, token rồi đổi trạng thái và xếp hàng dòng
-  `quote_approval_emails` trong một lần lưu. Chỉ người duyệt đó (không phải người
+  `approval_emails` (`quote.approval-requested`) trong một lần lưu. Chỉ người duyệt đó (không phải người
   trình hay người phụ trách) gọi `approve`/`reject-internal`.
-- Email quyết định ghim người trình ở `QuoteApprovalEmail.RecipientUserId`; ngay
-  trước khi gửi kiểm lại tài khoản, email hiện tại và quyền xem báo giá, đổi thì
-  chuyển `NeedsReview`. Migration `20261107113000_PinQuoteDecisionRecipient`:
-  quyết định cũ chưa xác minh được người nhận chuyển `NeedsReview`; nên xả hàng
-  chờ trước khi deploy; rollback xoá cột và không tự xếp lại email.
+- Email quyết định (`quote.approved`, `quote.rejected`) gửi người trình, CC người
+  quyết định và nhóm dự án; worker chung kiểm lại người nhận ngay trước khi gửi,
+  đổi thì `NeedsAction` (`EMAIL_RECIPIENT_CHANGED`).
 - Báo giá đang chờ duyệt mà chưa có approver cần đối soát nghiệp vụ thủ công.
 
 Gửi cho khách: `send` cần `toEmail`, `subject`, `body`, `languageCode`,
@@ -1610,7 +1604,6 @@ website hay `DesignProject`. Route `/api/operational-projects` (và `/api/v1`):
 | `GET`/`POST`/`PUT` | `/{id}/master-schedule`, `.../revisions[/{revisionId}]`, `/submit`, `/review`, `/email-preview` | thành viên xem; `operations.projects.manage` soạn/trình; người duyệt được giao duyệt | Tiến độ tổng (WBS) |
 | `GET` | `/{id}/master-schedule/import-template?language=` | `operations.projects.manage`, người được lập tiến độ | Mẫu Excel tiến độ tổng (`MasterScheduleExcelImporter.CreateTemplate`, tiêu đề theo bản dịch `scheduleUx.excel.*`, sheet Hướng dẫn) |
 | `POST` | `/{id}/master-schedule/import` (multipart `file`) | `operations.projects.manage`, người được lập tiến độ | Đọc XML MS Project (MSPDI, `MsProjectXmlImporter`, chặn DTD/XXE, ≤ 10 MB, ≤ 500 công việc), hoặc `.xlsx` theo mẫu (`MasterScheduleExcelImporter`: 9 cột từ dòng 3, báo lỗi theo dòng bằng bản dịch `scheduleUx.excel.error.*` theo ngôn ngữ người dùng, ô số không phải ngày và năm ngoài 2000–2100 bị từ chối, tất cả hoặc không; cha theo cột WBS cha hoặc tiền tố mã) thành hạng mục nháp; không ghi DB. Hạng mục lưu thêm `IsMilestone`, `BaselineStart/End`, `PredecessorsJson` (FS/SS/FF/SF + lag ngày) |
-| `GET`/`POST` | `/{id}/master-schedule/emails/needs-review`, `.../{emailId}/resolve` | quản lý dự án được giao | Xử lý email tiến độ gửi lỗi |
 | `GET` | `/document-categories`, `/{id}/documents`, `.../{documentId}/content` | `operations.projects.view` | Danh mục, catalog, tải file riêng tư |
 | `POST`/`DELETE` | `/{id}/documents` (mỗi tệp ≤ `upload-limits/projectDocuments`, mặc định 100 MB, 1–100 MB), `.../retry`, `/verify`, `/classify`, `/resolve-conflict`, `/{documentId}` | `operations.projects.manage` | Upload, thử lại đồng bộ, phân loại file từ Drive, giữ cả hai phiên bản, xoá |
 
@@ -1644,13 +1637,12 @@ regex hay template cố định. Resource request, QA/QC, QS lưu `projectSchedu
 revision đã ban hành mới nhất; server lấy mã từ revision, bỏ mã client gửi; không ban hành
 revision bỏ node đang được dùng. Dữ liệu cũ chỉ được link khi mã khớp đúng một node.
 
-Email trình/ban hành tiến độ tổng xếp hàng ở `project_schedule_emails` theo
-[6.3](#63-email-ứng-dụng) (preview `action=Submit&recipientUserId=...` hoặc
-`action=Publish`; `Reject` không cần). Khác các email khác, worker 15 giây tự thử lại sau
-1, 2, 4, 8 phút; sau 5 lần thì `NeedsReview` và báo quản lý dự án, người này kiểm với người
-nhận rồi ghi `ConfirmReceived` hoặc `Retry` (quyết định trùng trả `409`). Admin xem hàng
-đợi chỉ đọc tại `GET /api/site-settings/email-templates/project-schedule/needs-review`
-(`system.settings.view`, không lộ địa chỉ hay nội dung).
+Email trình, ban hành, trả lại và đổi người duyệt của tiến độ tổng xếp hàng ở
+`approval_emails` theo [6.3](#63-email-ứng-dụng) (preview `action=Submit&recipientUserId=...`
+hoặc `action=Publish`; `Reject` không cần), mã `project-schedule.*`. Email lỗi theo hàng
+đợi chung: thử lại sau 1, 5, 15, 60 phút, rồi `NeedsAction` và **Gửi lại** ở
+`/admin/email-queue`. Màn kiểm tra email tiến độ của từng dự án và API
+`emails/needs-review`, `resolve` đã bỏ.
 
 **Chuyển sang Thiết kế trước hợp đồng.** `POST /api/opportunities/{id}/design-project`
 (`name` 1–300, `note` ≤ 4.000; cần `crm.opportunities.manage` và
@@ -1906,19 +1898,15 @@ Email duyệt (quyết định của người dùng 25/10/2026; quy tắc chung 
   bước này. Trình lại bản ghi đã Submitted trả bản ghi, không xếp email mới.
 - Lead phòng được giao phải đang hoạt động, khác tác giả, có `work.packages.verify`
   và email hợp lệ theo `ContactValidation`; nếu không thì chặn trình.
-- Preview nhận `{ toEmail, ccEmails }` tuỳ chọn; rỗng thì To là lead, CC rỗng. Mỗi
-  địa chỉ trim, tối đa 150 ký tự, một mailbox; CC tối đa 20, bỏ trùng và bỏ địa chỉ
-  trùng To. Đổi To chỉ đổi nơi nhận, không đổi người duyệt. Danh sách chuẩn hoá được
-  gắn vào token; submit không ghi đè được.
-- Migration `20261024174814_AddWorkPackageApprovalEmails` (bảng
-  `work_package_approval_emails`, cột template) và
-  `20261024183305_AddWorkPackageEmailRecipients` (`CcEmailsJson` mặc định `[]`,
-  `LeadEmail` backfill từ `ToEmail`). Worker 15 giây kiểm lại lead theo `LeadEmail`
-  và generation trình, gửi một message có To và CC. Detail trả `approvalEmails` (50
-  dòng mới nhất) và `ccEmails`; UI poll trạng thái tối đa 2 phút. `Sending` chặn xoá
-  vĩnh viễn. Bản ghi Submitted cũ không được gửi bù.
-- Rollback: dừng worker trước khi deploy assembly cũ; export hàng chờ, lịch sử gửi và
-  danh sách người nhận vì `Down` xoá chúng.
+- Preview nhận `{ approverUserId, ccUserIds }` tuỳ chọn; rỗng thì người duyệt là
+  lead, CC rỗng. CC là người dùng đang hoạt động, tối đa 20, bỏ trùng và bỏ người
+  duyệt; danh sách gợi ý chỉ có người có email hợp lệ, người CC thiếu email bị bỏ qua
+  khi gửi (cảnh báo CC thuộc FR-042, chưa làm); `toEmail`/`ccEmails` bị `400`. Người duyệt và CC được gắn vào
+  token; submit không ghi đè được.
+- Email đi qua hàng đợi chung (`input-price-offer.*`, `finance-review.*`,
+  `work-package-boq.*`), gồm cả email kết quả duyệt và trả lại. Detail trả
+  `approvalEmails` (50 dòng mới nhất) và `ccEmails`; UI poll trạng thái tối đa 2 phút.
+  Email `Pending` hoặc `Sending` chặn xoá vĩnh viễn.
 
 Xoá gói: tính lại plan trong transaction serializable, xoá task, CC/phụ thuộc, người
 tham gia, lịch sử, offer/dòng, Finance review, translations. Checklist permit/tender
@@ -2196,7 +2184,7 @@ và trình cần `work.packages.progress` + thuộc phòng của gói; download 
 `work.packages.view` + thấy gói; quyết định cần `work.packages.verify`, do lead của gói
 hoặc admin khác người upload. Import dùng lại `ProjectBoqWorkbookService`, lưu
 `ProjectBoqRevision.SourceWorkPackageId` (`AddWorkPackageBoqSource`). Trình dùng
-`WorkPackageApprovalEmailService` với record type `ProjectBoqRevision`; duyệt đặt
+`WorkPackageApprovalEmailService` (mã `work-package-boq.*`) với record type `ProjectBoqRevision`; duyệt đặt
 `TenderApproved`. Procurement control từ chối trình/quyết định các revision này
 (`boqWorkbook.error.workPackageReview`). Detail gói trả `boqWorkbooks`.
 
@@ -4011,7 +3999,7 @@ email trong dữ liệu mẫu là giả.
 | Backend không kết nối database | `docker ps | grep sqlserver`; connection string theo [4.1](#41-database). Health check Compose chỉ kiểm process SQL tồn tại, cần thử kết nối thật |
 | Migration lỗi | Dùng SDK có `dotnet-ef` 8.x; `dotnet ef migrations list`; chỉ `remove` migration cuối chưa áp; sinh `script` để review |
 | Lỗi CORS | `Frontend:AllowedOrigins` khớp chính xác giao thức và port; restart backend |
-| Email không gửi | Cấu hình SMTP, mạng từ container tới SMTP, log MailKit; trạng thái `NeedsReview` của hàng chờ |
+| Email không gửi | Cấu hình SMTP, mạng từ container tới SMTP, log MailKit; trạng thái `NeedsAction` ở `/admin/email-queue` (email nhắc hợp đồng: `NeedsReview` của hàng chờ riêng) |
 | `401` khi đã đăng nhập | Token hết hạn → refresh; `Issuer`/`Audience` khớp; `ActiveKeyId` trỏ tới khoá có thật |
 | Sửa code không có tác dụng / E2E chạy binary cũ | `BUILD_SHA=$(git rev-parse HEAD) docker compose up -d --build --force-recreate nihomeBackend`, kiểm `buildSha` trước khi chạy Playwright. Không xoá `sqlserver_data` |
 | Đổi bản dịch không hiện | Cần data migration có guard giá trị cũ và restart backend (cache) |
