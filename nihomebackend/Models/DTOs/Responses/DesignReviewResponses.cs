@@ -44,6 +44,8 @@ public sealed class DesignReviewRecipientResponse
 {
     public int UserId { get; set; }
     public string Name { get; set; } = string.Empty;
+    /// <summary>Set on recipient candidates so the screen can hide people who cannot get the review email (FR-042).</summary>
+    public string? Email { get; set; }
     public string RoleCode { get; set; } = string.Empty;
     public string RoleName { get; set; } = string.Empty;
     public string? RoleLabelKey { get; set; }

@@ -653,6 +653,17 @@ public sealed class DesignReviewServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task RecipientCandidates_CarryTheEmailSoTheScreenCanHideUnreachablePeople()
+    {
+        var email = (await db.Users.SingleAsync(item => item.Id == recipientId)).Email;
+        Assert.False(string.IsNullOrWhiteSpace(email));
+
+        var candidates = await service.ListRecipientCandidatesAsync(projectId, managerId, default);
+
+        Assert.Equal(email, candidates.Single(item => item.UserId == recipientId).Email);
+    }
+
+    [Fact]
     public async Task ApprovalEmails_GoToEachRecipient_AndTheReturnCarriesTheReason()
     {
         var created = await CreateReviewAsync();
@@ -679,6 +690,29 @@ public sealed class DesignReviewServiceTests : IDisposable
             service.SubmitInternalAsync(projectId, created.Id, "", managerId, default));
 
         Assert.Equal([recipientId], error.People.Select(person => person.UserId));
+        Assert.Equal(DesignReviewStatus.Draft, (await db.DesignReviews.SingleAsync()).Status);
+        Assert.Empty(db.ApprovalEmails);
+    }
+
+    [Fact]
+    public async Task SubmitInternal_DepartmentMemberWithoutEmail_IsBlockedAndNamed()
+    {
+        var (department, role) = CreateDepartment("DESIGN_DEPT");
+        User("dept.architect.one@example.test", "Kiến trúc sư có email", role);
+        var withoutEmail = User("", "Kiến trúc sư thiếu email", role);
+        var created = await service.CreateAsync(projectId, new CreateDesignReviewRequest
+        {
+            Stage = "Concept",
+            Title = "Phương án gửi theo phòng ban",
+            RecipientDepartmentRoleGroupIds = [department.Id],
+            ProjectDocumentIds = [documentId, perspectiveDocumentId],
+            ConceptRevisionId = conceptRevisionId,
+        }, managerId, default);
+
+        var error = await Assert.ThrowsAsync<ApprovalEmailMissingException>(() =>
+            service.SubmitInternalAsync(projectId, created.Id, "", managerId, default));
+
+        Assert.Equal([withoutEmail.Id], error.People.Select(person => person.UserId));
         Assert.Equal(DesignReviewStatus.Draft, (await db.DesignReviews.SingleAsync()).Status);
         Assert.Empty(db.ApprovalEmails);
     }

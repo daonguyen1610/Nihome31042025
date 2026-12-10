@@ -234,6 +234,7 @@ export const designApi = {
       Array<{
         userId: number;
         name: string;
+        email?: string | null;
         roleCode: string;
         roleName: string;
         roleLabelKey?: string | null;

@@ -48,6 +48,7 @@ import { useAppSelector } from "@/store";
 import { useProjectDocumentSync } from "@/hooks/useProjectDocumentSync";
 import { PeopleChecklist } from "@/components/admin/PeopleChecklist";
 import { personRole, type PersonIdentity } from "@/lib/people";
+import { hasValidEmail } from "@/lib/validation";
 import {
   adminApi,
   type DesignProjectResponse,
@@ -149,6 +150,7 @@ export const DesignReviewsTab = ({
       PersonIdentity & {
         userId: number;
         name: string;
+        email?: string | null;
         departmentId?: number | null;
         departmentLabelKey?: string | null;
       }
@@ -280,7 +282,14 @@ export const DesignReviewsTab = ({
       ),
     );
   }, [stageDocuments]);
-  const recipients = recipientCandidates;
+  const recipients = useMemo(
+    () => recipientCandidates.filter(hasValidEmail),
+    [recipientCandidates],
+  );
+  const recipientsWithoutEmail = useMemo(
+    () => recipientCandidates.filter((person) => !hasValidEmail(person)),
+    [recipientCandidates],
+  );
   const departments = useMemo(() => {
     const byId = new Map<number, string>();
     recipientCandidates.forEach((person) => {
@@ -1057,6 +1066,13 @@ export const DesignReviewsTab = ({
                   selected={recipientIds}
                   onChange={setRecipientIds}
                 />
+                {recipientsWithoutEmail.length > 0 ? (
+                  <p role="alert" className="mt-2 text-xs text-destructive">
+                    {t("contracts.review.noEmailHidden", {
+                      names: recipientsWithoutEmail.map((person) => person.name).join(", "),
+                    })}
+                  </p>
+                ) : null}
               </div>
             </fieldset>
             <fieldset>

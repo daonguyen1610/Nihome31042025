@@ -19,7 +19,7 @@
 | Khách hàng, người liên hệ, lịch sử chăm sóc, lĩnh vực kinh doanh | Implemented | |
 | Lead có phân khúc, chuyển Lead thành Cơ hội và Dự án | Implemented | |
 | Cơ hội 5 bước, Kanban, lý do Thua | Implemented | |
-| Cổng 1, phiếu đánh giá cơ hội PH-01 | Implemented | Người duyệt mặc định là Open decision (xem User Story 2) |
+| Cổng 1, phiếu đánh giá cơ hội PH-01 | Implemented | Chủ sản phẩm xác nhận người duyệt mặc định thay NICON ngày 10/12/2026 (xem User Story 2) |
 | Báo giá: Suất đầu tư, BOQ, phiên bản, Excel 4 ngôn ngữ, gửi khách | Implemented | |
 | Báo giá BOQ khi BOQ dự án mới nhất là Mẫu BOQ khác: nhập tay tổng giá trị (#575) | Implemented | FR-009a; spec 006 FR-004b |
 | Luồng duyệt báo giá, Tài chính rà soát thương mại | Implemented | |
@@ -78,7 +78,7 @@ flowchart TD
   E -->|"Dừng, cần lý do thua"| G["Cơ hội Thua"]
 ```
 
-Người duyệt mặc định là Open decision. Khi chưa cấu hình luồng, code dùng Trưởng bộ phận Kinh doanh kiểm tra rồi Ban Giám đốc duyệt; ADMIN đổi được ở Cài đặt, Luồng duyệt. Người gửi và người phụ trách Cơ hội không được duyệt.
+Chủ sản phẩm xác nhận người duyệt mặc định thay NICON ngày 10/12/2026. Khi chưa cấu hình luồng, code dùng Trưởng bộ phận Kinh doanh kiểm tra rồi Ban Giám đốc duyệt; ADMIN đổi được ở Cài đặt, Luồng duyệt. Người gửi và người phụ trách Cơ hội không được duyệt.
 
 ### Giá báo giá theo phương thức BOQ
 
@@ -226,7 +226,7 @@ Nhân viên Kinh doanh chuyển Lead thành Cơ hội. Hệ thống tạo hoặc
 
 ### User Story 2 - Cổng 1 đánh giá cơ hội (Priority: P1)
 
-**Open decision**: câu M-01 (Góp ý lập trình v2, 19/11/2026) ghi Ban giám đốc duyệt Cổng 1; code mặc định Trưởng bộ phận Kinh doanh kiểm tra rồi Ban giám đốc duyệt, và ADMIN đổi được ở Cài đặt, Luồng duyệt. Chủ sở hữu quyết định: NICON.
+**Đã chốt (10/12/2026)**: câu M-01 (Góp ý lập trình v2, 19/11/2026) ghi Ban giám đốc duyệt Cổng 1. Chủ sản phẩm xác nhận thay NICON rằng mặc định hiện tại đúng: Trưởng bộ phận Kinh doanh kiểm tra, rồi Ban giám đốc duyệt. ADMIN đổi được ở Cài đặt, Luồng duyệt.
 
 Cơ hội ở Tiếp cận hoặc Khảo sát phải qua Cổng 1 trước khi tạo báo giá, chuyển Báo giá/Đấu thầu hoặc tạo hợp đồng.
 
@@ -424,8 +424,8 @@ Kinh doanh ghi khảo sát gắn Cơ hội và Dự án, kèm ảnh, video, đi�
 | MaterialRequest | PM trong hạn mức hoặc BGĐ khi cần | Không | Yêu cầu, kết quả, hủy |
 | VariationOrderCheck | Người có quyền CM review VO, trừ người lập | Không | Yêu cầu, kết quả |
 | VariationOrder | PM trong hạn mức B, vượt hạn mức cần quyền riêng | Không | Yêu cầu, kết quả |
-| DesignTask | Người duyệt của đầu việc, kèm CC | Có (giai đoạn 4): yêu cầu, duyệt, từ chối | Danh sách chọn người duyệt chưa ẩn người thiếu email (Target) |
-| DesignReview | Người nhận trình duyệt chỉ góp ý | Có (giai đoạn 4): trình nội bộ, trả lại nội bộ | Danh sách chọn người nhận chưa ẩn người thiếu email (Target) |
+| DesignTask | Người duyệt của đầu việc, kèm CC | Có (giai đoạn 4): yêu cầu, duyệt, từ chối | Không (danh sách chọn người duyệt đã ẩn người thiếu email và nêu tên) |
+| DesignReview | Người nhận trình duyệt chỉ góp ý | Có (giai đoạn 4): trình nội bộ, trả lại nội bộ | Không (danh sách người nhận cá nhân đã ẩn người thiếu email và nêu tên; người thiếu email trong một phòng ban bị chặn khi trình nội bộ) |
 | CmSchedule | PM dự án | Yêu cầu duyệt, có xem trước | Kết quả, công tắc |
 | ProjectSchedule | Người duyệt do người gửi chọn | Gửi duyệt, phát hành, thay đổi | Từ chối, công tắc |
 | IfcRelease | Người giữ bước (Chủ nhiệm, PM) | Có (giai đoạn 4): yêu cầu, phát hành, trả lại, rút | Nhắc quá hạn (đã có thông báo trong ứng dụng) |
@@ -438,7 +438,7 @@ Chỉ IfcRelease có nhắc quá hạn duyệt trong ứng dụng (`design-ifc.a
 - **FR-039** (Partial): Email MUST mặc định bật. Mỗi loại email (luồng và sự kiện) MUST có công tắc bật tắt do ADMIN đặt ở `/admin/email-templates`; tắt thì hệ thống không xếp email vào hàng đợi, thông báo trong ứng dụng vẫn gửi, và thay đổi có hiệu lực không cần cập nhật mã. Server MUST kiểm quyền sửa công tắc. Giai đoạn 1, 2 và 4: làm được cho các email của ContractReview, ContractAppendix, OpportunityAssessment, TenderStage, DesignTask, DesignReview và IfcRelease; công tắc thứ hai ở `NotificationTemplate.Channel` bị từ chối cho mã này.
 - **FR-040** (Partial): Email MUST bền vững: ghi vào hàng đợi chung trong cùng giao dịch với bước duyệt, gửi lại tự động khi lỗi với giãn cách tăng dần, sau số lần tối đa chuyển trạng thái Cần xử lý và báo người có quyền, và có màn xem trạng thái, lỗi, gửi lại như luồng báo giá. Hệ thống MUST dùng một cơ chế chung (không thêm bản sao thứ năm của `QuoteApprovalEmailWorker`); bốn dịch vụ hiện có gộp về cơ chế chung ở giai đoạn sau. Giai đoạn 1: làm được; màn hàng đợi và Gửi lại ở trang riêng Hàng đợi email (`/admin/email-queue`). Bốn dịch vụ cũ chưa gộp (Target).
 - **FR-041** (Partial): Mỗi email MUST có tiêu đề và nội dung sửa được ở `/admin/email-templates`, danh sách biến, xem trước bằng dữ liệu mẫu ở `/admin/email-templates` và màn hàng đợi hiện đúng nội dung đã xếp hàng (chủ sản phẩm chọn cách này ngày 06/12/2026 thay cho bước xem trước khi gửi duyệt của báo giá), biến mã hóa HTML ở server, kiểm tra mẫu ở server, quyền sửa và quyền gửi, có đủ bốn ngôn ngữ và dựng theo ngôn ngữ người nhận (issue #560). Giai đoạn 1: sửa mẫu, biến, xem trước dữ liệu mẫu do server dựng, mã hóa và kiểm tra ở server, quyền làm được. Chỉ gửi tiếng Việt: bản en, zh, ja và dựng theo ngôn ngữ người nhận là Target (hệ thống chưa lưu ngôn ngữ người dùng, issue #560).
-- **FR-042** (Partial): Người không có email hợp lệ MUST bị chặn ở bước chọn người duyệt và ở server khi gửi duyệt: danh sách chọn ghi rõ người thiếu email, server từ chối với mã lỗi ổn định nêu ai thiếu email và ai bổ sung được. Bước "mọi người đều duyệt" tự lấy mọi người có quyền: nếu một người thiếu email thì chặn gửi duyệt và nêu tên, không tự đổi chuỗi duyệt. Khi bước trước duyệt xong mà người duyệt kế tiếp thiếu email, server chặn việc duyệt bước trước với cùng mã lỗi và nêu tên người kế tiếp (quyết định 06/12/2026). Người nhận CC hoặc người gửi thiếu email MUST không chặn bước duyệt nhưng MUST hiện cảnh báo cho người có quyền. Giai đoạn 1: ContractReview làm được cả ba chỗ chặn. Giai đoạn 2: ContractAppendix chặn khi gửi duyệt; OpportunityAssessment và TenderStage chặn ở danh sách chọn (người thiếu email không hiện, có thông báo nêu tên) và ở server khi gửi hoặc khi duyệt bước trước. Giai đoạn 4: DesignTask chặn khi gửi duyệt đầu việc; DesignReview chặn khi trình nội bộ nếu một người nhận thiếu email; IfcRelease chặn khi gửi duyệt nếu một người giữ bước thiếu email và khi duyệt bước trước nếu người giữ bước kế tiếp thiếu email. Server trả mã `APPROVAL_EMAIL_MISSING` kèm danh sách người thiếu; trang hiện câu dịch bốn ngôn ngữ. Danh sách chọn người duyệt (DesignTask) và người nhận (DesignReview) chưa ẩn người thiếu email (Target). Cảnh báo cho người nhận CC hoặc người gửi thiếu email là Target. Các luồng còn lại là Target.
+- **FR-042** (Partial): Người không có email hợp lệ MUST bị chặn ở bước chọn người duyệt và ở server khi gửi duyệt: danh sách chọn ghi rõ người thiếu email, server từ chối với mã lỗi ổn định nêu ai thiếu email và ai bổ sung được. Bước "mọi người đều duyệt" tự lấy mọi người có quyền: nếu một người thiếu email thì chặn gửi duyệt và nêu tên, không tự đổi chuỗi duyệt. Khi bước trước duyệt xong mà người duyệt kế tiếp thiếu email, server chặn việc duyệt bước trước với cùng mã lỗi và nêu tên người kế tiếp (quyết định 06/12/2026). Người nhận CC hoặc người gửi thiếu email MUST không chặn bước duyệt nhưng MUST hiện cảnh báo cho người có quyền. Giai đoạn 1: ContractReview làm được cả ba chỗ chặn. Giai đoạn 2: ContractAppendix chặn khi gửi duyệt; OpportunityAssessment và TenderStage chặn ở danh sách chọn (người thiếu email không hiện, có thông báo nêu tên) và ở server khi gửi hoặc khi duyệt bước trước. Giai đoạn 4: DesignTask chặn ở danh sách chọn người duyệt (người thiếu email không hiện, có thông báo nêu tên) và khi gửi duyệt đầu việc; DesignReview chặn ở danh sách người nhận cá nhân (cùng cách) và khi trình nội bộ nếu một người nhận thiếu email, kể cả người nằm trong phòng ban đã chọn, vì server mở rộng phòng ban thành từng người; IfcRelease chặn khi gửi duyệt nếu một người giữ bước thiếu email và khi duyệt bước trước nếu người giữ bước kế tiếp thiếu email. Server trả mã `APPROVAL_EMAIL_MISSING` kèm danh sách người thiếu; trang hiện câu dịch bốn ngôn ngữ. Cảnh báo cho người nhận CC hoặc người gửi thiếu email là Target. Các luồng còn lại là Target.
 - **FR-043** (Target): Giao hàng theo giai đoạn, mỗi giai đoạn một PR: (1) hạ tầng chung (hàng đợi, worker, công tắc, ủy quyền, CC, kiểm tra email) cùng một luồng mẫu; (2) nhóm CRM (ContractReview, OpportunityAssessment, ContractAppendix, TenderStage); (3) nhóm Cung ứng và Xây dựng (BoqRevision, MaterialRequest, VariationOrderCheck, VariationOrder, TaskConfirmation); (4) nhóm Thiết kế (DesignTask, DesignReview, IfcRelease giao ở giai đoạn 4; nhắc quá hạn còn chờ quyết định về địa chỉ công khai); (5) gộp Quote, gói công việc, CmSchedule, ProjectSchedule về cơ chế chung. Mỗi PR cập nhật spec module của luồng, hướng dẫn người dùng mục 12.1 và hướng dẫn dev.
 
 ### Key Entities
