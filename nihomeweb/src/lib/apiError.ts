@@ -231,7 +231,15 @@ export function extractApiError(err: unknown, fallback?: string, translate?: Tra
   if (data && typeof data === "object") {
     if (translate && "code" in data) {
       if (typeof data.code === "string" && data.code.startsWith("CM_SCHEDULE_")) {
-        return translate(`cmSchedule.error.${data.code.slice("CM_SCHEDULE_".length)}`);
+        const text = translate(`cmSchedule.error.${data.code.slice("CM_SCHEDULE_".length)}`);
+        // The server names the exact variable, tag or property to fix; the general rule alone hides it.
+        const detail =
+          data.code === "CM_SCHEDULE_emailTemplateInvalid" &&
+          "message" in data &&
+          typeof data.message === "string"
+            ? ` ${data.message}`
+            : "";
+        return text + detail;
       }
       if (typeof data.code === "string" && data.code.startsWith("SITE_SUBMITTAL_")) {
         return translate(
