@@ -90,6 +90,7 @@ const ALL_ADMIN_PATHS = [
   "/admin/master-data",
   "/admin/workflows",
   "/admin/email-templates",
+  "/admin/email-queue",
   "/admin/activity-log",
 ] as const;
 

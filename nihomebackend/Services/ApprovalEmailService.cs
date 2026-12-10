@@ -162,6 +162,7 @@ public sealed class ApprovalEmailService(AppDbContext db, IEmailService email, I
             var error = await RecheckAsync(message, ct);
             if (error is null)
             {
+                message.AttemptCount++;
                 try
                 {
                     await email.SendEmailWithCcAsync(message.ToEmail,
@@ -172,7 +173,6 @@ public sealed class ApprovalEmailService(AppDbContext db, IEmailService email, I
                 }
                 catch (Exception failure) when (failure is not OperationCanceledException)
                 {
-                    message.AttemptCount++;
                     var last = message.AttemptCount >= MaxAttempts;
                     message.Status = last ? ApprovalEmail.NeedsAction : ApprovalEmail.Pending;
                     message.LastErrorCode = ErrFailed;
@@ -270,7 +270,7 @@ public sealed class ApprovalEmailService(AppDbContext db, IEmailService email, I
                 .Select(u => u.Id).ToListAsync(ct);
             await notifications.NotifyManyFromTemplateAsync(adminIds, NeedsActionTemplate,
                 new Dictionary<string, string> { ["templateCode"] = message.TemplateCode, ["errorCode"] = message.LastErrorCode ?? "" },
-                "ApprovalEmail", (int)message.Id, "/admin/email-templates?tab=approvalQueue");
+                "ApprovalEmail", (int)message.Id, "/admin/email-queue");
         }
         catch (Exception failure) when (failure is not OperationCanceledException)
         {

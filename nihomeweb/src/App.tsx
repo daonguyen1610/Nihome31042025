@@ -93,6 +93,7 @@ const EmploymentTypes = lazyWithReload(() => import("./pages/admin/EmploymentTyp
 const SettingsCenter = lazyWithReload(() => import("./pages/admin/SettingsCenter.tsx"));
 const JobPositionForm = lazyWithReload(() => import("./pages/admin/JobPositionForm.tsx"));
 const EmailTemplateConfig = lazyWithReload(() => import("./pages/admin/EmailTemplateConfig.tsx"));
+const ApprovalEmailQueue = lazyWithReload(() => import("./pages/admin/ApprovalEmailQueue.tsx"));
 const ProjectForm = lazyWithReload(() => import("./pages/admin/ProjectForm.tsx"));
 const ProjectView = lazyWithReload(() => import("./pages/admin/ProjectView.tsx"));
 const ActivityForm = lazyWithReload(() => import("./pages/admin/ActivityForm.tsx"));
@@ -827,6 +828,7 @@ const App = () => (
                         <Route path="/admin/email-templates" element={<EmailTemplateConfig />} />
                       </Route>
                       <Route element={<RequirePermission code={ADMIN_PERMS.settings} />}>
+                        <Route path="/admin/email-queue" element={<ApprovalEmailQueue />} />
                         <Route path="/admin/settings" element={<SettingsCenter />} />
                       </Route>
                       <Route element={<RequirePermission code={ADMIN_PERMS.translations} />}>
