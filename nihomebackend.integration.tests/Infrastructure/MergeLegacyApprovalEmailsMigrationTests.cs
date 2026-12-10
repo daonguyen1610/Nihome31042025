@@ -16,6 +16,8 @@ public class MergeLegacyApprovalEmailsMigrationTests
         Index(sql, "INSERT INTO approval_emails").Should().BeLessThan(Index(sql, "DropTableOperation"));
         Index(sql, "approval_email_templates").Should().BeLessThan(Index(sql, "DropColumnOperation"));
         sql.Should().Contain("FROM quote_approval_emails e JOIN quotes q");
+        // An old result row without a pinned recipient falls back to its address, the sender, then the owner.
+        sql.Should().Contain("WHERE r.Email = e.ToEmail").And.Contain("q.SubmittedByUserId, q.OwnerUserId)");
         sql.Should().Contain("FROM work_package_approval_emails e LEFT JOIN users u");
         sql.Should().Contain("FROM project_schedule_emails e JOIN project_schedule_revisions r");
         sql.Should().Contain("N'EMAIL_RECIPIENT_CHANGED'").And.Contain("N'EMAIL_OUTCOME_UNKNOWN'").And.Contain("N'EMAIL_SEND_FAILED'");
@@ -45,6 +47,7 @@ public class MergeLegacyApprovalEmailsMigrationTests
         sql.Should().Contain("INSERT INTO work_package_approval_emails").And.Contain("INSERT INTO project_schedule_emails");
         sql.Should().Contain("UPDATE approval_emails SET Status = N'Cancelled'");
         sql.Should().NotContain("DELETE FROM approval_emails");
+        sql.Should().Contain("QuoteApprovalDecisionEmailBodyTemplate = NULL");
     }
 
     private static int Index(string sql, string text)

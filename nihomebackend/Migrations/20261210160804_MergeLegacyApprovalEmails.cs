@@ -383,14 +383,22 @@ namespace nihomebackend.Migrations
         }
 
         // Stops before any change when an old row cannot fit the shared queue (data-model.md, guard).
-        private const string GuardSql = """
+        // A result row written before 07/11/2026 has no RecipientUserId, and returning a quote clears SubmittedByUserId.
+        // The address the email went to names the person best; the owner (the salesperson) is the last resort. Such
+        // rows are history: a Pending one became NeedsReview on 07/11/2026, so it copies as NeedsAction and never sends.
+        private const string QuoteResultRecipientSql = """
+            COALESCE(e.RecipientUserId, (SELECT TOP 1 r.Id FROM users r WHERE r.Email = e.ToEmail ORDER BY r.Id),
+                q.SubmittedByUserId, q.OwnerUserId)
+            """;
+
+        private const string GuardSql = $"""
             IF EXISTS (SELECT 1 FROM quote_approval_emails WHERE LEN(Body) > 32000)
                 OR EXISTS (SELECT 1 FROM work_package_approval_emails WHERE LEN(Body) > 32000)
                 OR EXISTS (SELECT 1 FROM project_schedule_emails WHERE LEN(Body) > 32000)
                 THROW 50000, N'MergeLegacyApprovalEmails: an old approval email body is longer than 32000 characters. Shorten that body, then run the migration again.', 1;
             IF EXISTS (SELECT 1 FROM quote_approval_emails e JOIN quotes q ON q.Id = e.QuoteId
                     WHERE NOT EXISTS (SELECT 1 FROM users u WHERE u.Id =
-                        CASE WHEN e.Kind = N'Decision' THEN COALESCE(e.RecipientUserId, q.SubmittedByUserId) ELSE e.ApproverUserId END))
+                        CASE WHEN e.Kind = N'Decision' THEN {QuoteResultRecipientSql} ELSE e.ApproverUserId END))
                 OR EXISTS (SELECT 1 FROM work_package_approval_emails e WHERE NOT EXISTS (SELECT 1 FROM users u WHERE u.Id = e.RecipientUserId))
                 OR EXISTS (SELECT 1 FROM project_schedule_emails e WHERE NOT EXISTS (SELECT 1 FROM users u WHERE u.Id = e.RecipientUserId))
                 THROW 50000, N'MergeLegacyApprovalEmails: an old approval email has no recipient account. Set its recipient, then run the migration again.', 1;
@@ -398,13 +406,13 @@ namespace nihomebackend.Migrations
 
         // Every old row moves to the shared queue, so history and Gửi lại stay in /admin/email-queue and nothing
         // is sent twice: a row the old worker may have been sending needs an admin's decision (research R6).
-        private const string CopyRowsSql = """
+        private const string CopyRowsSql = $"""
             INSERT INTO approval_emails (TemplateCode, RefEntityType, RefEntityId, Kind, ToUserId, ToEmail, DelegationId,
                 CcEmailsJson, SkippedCcJson, Subject, Body, Status, AttemptCount, NextAttemptAt, LastErrorCode, CreatedAt, AttemptedAt, SentAt)
             SELECT CASE WHEN e.Kind = N'Decision' THEN CASE WHEN e.Decision = N'Approved' THEN N'quote.approved' ELSE N'quote.rejected' END
                         ELSE N'quote.approval-requested' END,
                    N'Quote', e.QuoteId, CASE WHEN e.Kind = N'Decision' THEN N'Result' ELSE N'Request' END,
-                   CASE WHEN e.Kind = N'Decision' THEN COALESCE(e.RecipientUserId, q.SubmittedByUserId) ELSE e.ApproverUserId END,
+                   CASE WHEN e.Kind = N'Decision' THEN {QuoteResultRecipientSql} ELSE e.ApproverUserId END,
                    e.ToEmail, NULL, e.CcEmailsJson, N'[]', e.Subject, e.Body,
                    CASE WHEN e.Status IN (N'Sent', N'ConfirmedReceived') THEN N'Sent'
                  WHEN e.Status = N'Cancelled' THEN N'Cancelled'
