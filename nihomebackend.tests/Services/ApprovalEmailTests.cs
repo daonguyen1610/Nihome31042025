@@ -105,6 +105,8 @@ public class ApprovalEmailTemplatesTests
     [Theory]
     [InlineData("<p>No link {{contractNumber}}</p>")]
     [InlineData("<p><a href=\"{{link}}\">Open</a><script>x()</script></p>")]
+    [InlineData("<p><a href=\"{{link}}\">Open</a> <a href=\"javascript:x()\">x</a></p>")]
+    [InlineData("<p onclick='x()'><a href=\"{{link}}\">Open</a></p>")]
     [InlineData("<p><a href=\"{{link}}\">Open</a> {{reason}}</p>")]
     public void Body_NeedsTheLink_SafeHtml_AndOnlyTheCodesOwnTokens(string body) =>
         Assert.Throws<ArgumentException>(() => ApprovalEmailTemplates.Validate(Requested, body, body: true));

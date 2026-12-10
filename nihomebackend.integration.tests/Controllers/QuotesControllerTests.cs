@@ -1464,8 +1464,11 @@ public class QuotesControllerTests : IntegrationTestBase
         var email = await WithDbAsync(db => db.Users.Where(u => u.Id == submitterId).Select(u => u.Email).SingleAsync());
         try
         {
-            await WithDbAsync(db => db.Users.Where(u => u.Id == submitterId)
-                .ExecuteUpdateAsync(u => u.SetProperty(x => x.Email, "")));
+            await WithDbAsync(async db =>
+            {
+                (await db.Users.SingleAsync(u => u.Id == submitterId)).Email = "";
+                await db.SaveChangesAsync();
+            });
 
             (await ApproveInTwoStepsAsync(quoteId, "Đồng ý")).StatusCode.Should().Be(HttpStatusCode.OK);
 
@@ -1477,8 +1480,11 @@ public class QuotesControllerTests : IntegrationTestBase
         }
         finally
         {
-            await WithDbAsync(db => db.Users.Where(u => u.Id == submitterId)
-                .ExecuteUpdateAsync(u => u.SetProperty(x => x.Email, email)));
+            await WithDbAsync(async db =>
+            {
+                (await db.Users.SingleAsync(u => u.Id == submitterId)).Email = email;
+                await db.SaveChangesAsync();
+            });
         }
     }
 

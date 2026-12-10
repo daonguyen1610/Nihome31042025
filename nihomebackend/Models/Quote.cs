@@ -107,7 +107,6 @@ public class Quote : IConcurrencyTracked
 
     public List<QuoteItem> Items { get; set; } = new();
     public List<QuoteApprovalLog> ApprovalLogs { get; set; } = new();
-    public List<QuoteApprovalEmail> ApprovalEmails { get; set; } = new();
 
     /// <summary>Everyone in the approval chain sent with this quote, so they can find and read it.</summary>
     public List<QuoteChainApprover> ChainApprovers { get; set; } = new();

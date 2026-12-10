@@ -494,8 +494,8 @@ public sealed class CrmHardDeletePlanService(
             .OrderBy(item => item.Id)
             .Select(item => item.Id)
             .ToListAsync(ct);
-        var approvalEmails = await db.QuoteApprovalEmails.AsNoTracking()
-            .Where(item => item.QuoteId == quoteId)
+        var approvalEmails = await db.ApprovalEmails.AsNoTracking()
+            .Where(item => item.RefEntityType == QuoteApprovalEmailService.RefType && item.RefEntityId == quoteId)
             .OrderBy(item => item.Id)
             .Select(item => new { item.Id, item.Status })
             .ToListAsync(ct);
@@ -633,10 +633,10 @@ public sealed class CrmHardDeletePlanService(
         var itemIdentifiers = itemIds.Select(Identifier).ToList();
         var documentIdentifiers = documents.Select(item => Identifier(item.Id)).ToList();
         var approvalLogIdentifiers = approvalLogIds.Select(Identifier).ToList();
-        var approvalEmailIdentifiers = approvalEmails.Where(item => item.Status is not ("Pending" or "Sending"))
-            .Select(item => Identifier(item.Id)).ToList();
-        var pendingApprovalEmailIdentifiers = approvalEmails.Where(item => item.Status is "Pending" or "Sending")
-            .Select(item => Identifier(item.Id)).ToList();
+        var approvalEmailIdentifiers = approvalEmails.Where(item => item.Status is not (ApprovalEmail.Pending or ApprovalEmail.Sending))
+            .Select(item => item.Id.ToString(CultureInfo.InvariantCulture)).ToList();
+        var pendingApprovalEmailIdentifiers = approvalEmails.Where(item => item.Status is ApprovalEmail.Pending or ApprovalEmail.Sending)
+            .Select(item => item.Id.ToString(CultureInfo.InvariantCulture)).ToList();
         var snapshotIdentifiers = snapshotIds.Select(Identifier).ToList();
         var translationIdentifiers = translationIds.Select(Identifier).ToList();
         var opportunityIdentifiers = opportunityRecords.Select(item => Identifier(item.Id)).ToList();
@@ -1102,7 +1102,8 @@ public sealed class QuoteHardDeleteHandler(
             await db.QuoteItems.Where(item => item.QuoteId == quoteId).ExecuteDeleteOrRemoveAsync(db, ct);
             await db.QuoteDocuments.Where(item => item.QuoteId == quoteId).ExecuteDeleteOrRemoveAsync(db, ct);
             await db.QuoteApprovalLogs.Where(item => item.QuoteId == quoteId).ExecuteDeleteOrRemoveAsync(db, ct);
-            await db.QuoteApprovalEmails.Where(item => item.QuoteId == quoteId).ExecuteDeleteOrRemoveAsync(db, ct);
+            await db.ApprovalEmails.Where(item => item.RefEntityType == QuoteApprovalEmailService.RefType && item.RefEntityId == quoteId)
+                .ExecuteDeleteOrRemoveAsync(db, ct);
             await db.QuoteVersionSnapshots.Where(item => item.QuoteId == quoteId).ExecuteDeleteOrRemoveAsync(db, ct);
             await db.EntityTranslations
                 .Where(item => item.EntityType == EntityTypes.Quote && item.EntityId == quoteId)

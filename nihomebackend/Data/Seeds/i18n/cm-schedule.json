@@ -858,10 +858,10 @@
   {
     "key": "deletionImpact.item.operations.scheduleEmailsInFlight",
     "category": "construction",
-    "vi": "Email tiến độ đang gửi – chờ gửi xong rồi thử lại",
-    "en": "Schedule emails currently sending – wait for delivery to finish, then retry",
-    "zh": "进度邮件正在发送——请等待发送结束后重试",
-    "ja": "工程メールを送信中です。送信完了後に再試行してください"
+    "vi": "Email tiến độ chờ gửi hoặc đang gửi – chờ gửi xong rồi thử lại",
+    "en": "Schedule emails waiting or sending – wait for delivery to finish, then retry",
+    "zh": "进度邮件等待发送或正在发送——请等待发送结束后重试",
+    "ja": "工程メールが送信待ちまたは送信中です。送信完了後に再試行してください"
   },
   {
     "key": "cmSchedule.weightBasisNote",

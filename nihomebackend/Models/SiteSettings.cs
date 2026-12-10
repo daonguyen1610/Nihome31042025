@@ -64,9 +64,6 @@ public class SiteSettings
     /// </summary>
     public int WorkTaskOverdueReminderIntervalDays { get; set; } = 1;
 
-    public string? CmScheduleEmailSubjectTemplate { get; set; }
-    public string? CmScheduleEmailBodyTemplate { get; set; }
-
     public string SiteName { get; set; } = "Nihome";
 
     public string? SiteDescription { get; set; }
@@ -98,19 +95,11 @@ public class SiteSettings
     public string? QuoteEmailSubjectTemplate { get; set; }
 
     public string? QuoteEmailBodyTemplate { get; set; }
-    public string? QuoteApprovalEmailSubjectTemplate { get; set; }
-    public string? QuoteApprovalEmailBodyTemplate { get; set; }
-    public string? QuoteApprovalDecisionEmailSubjectTemplate { get; set; }
-    public string? QuoteApprovalDecisionEmailBodyTemplate { get; set; }
 
     public string? ContractRenewalEmailSubjectTemplate { get; set; }
     public string? ContractRenewalEmailBodyTemplate { get; set; }
     public string? ContractEndEmailSubjectTemplate { get; set; }
     public string? ContractEndEmailBodyTemplate { get; set; }
-    public string? WorkPackageApprovalEmailSubjectTemplate { get; set; }
-    public string? WorkPackageApprovalEmailBodyTemplate { get; set; }
-    public string? ProjectScheduleEmailSubjectTemplate { get; set; }
-    public string? ProjectScheduleEmailBodyTemplate { get; set; }
 
     public string? NotificationEmail { get; set; }
 

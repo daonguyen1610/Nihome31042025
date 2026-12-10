@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Moq;
+using NihomeBackend.Constants;
 using NihomeBackend.Data;
 using NihomeBackend.Models;
 using NihomeBackend.Models.DTOs.Responses;
@@ -137,6 +138,49 @@ public sealed class AggregateDeletionServiceTests : IDisposable
         Assert.Contains(impact.Items, item => item.Key == "operations.approvalEmailsPending"
             && item.Action == DeletionImpactActions.Block && item.Count == 1);
         Assert.False(impact.CanDelete);
+    }
+
+    [Fact]
+    public async Task OperationalProjectDeletion_ListsAndRemovesItsScheduleAndWorkPackageEmails_AndBlocksOnesStillWaiting()
+    {
+        var (project, _) = await SeedProjectWithDossierAsync();
+        var revision = new ProjectScheduleRevision { OperationalProjectId = project.Id, Version = 1, CreatedByUserId = 1 };
+        db.ProjectScheduleRevisions.Add(revision);
+        await db.SaveChangesAsync();
+        var plan = new CmScheduleBaseline { OperationalProjectId = project.Id, CrmRevisionId = revision.Id, Version = 1, Status = "Draft", ItemsJson = "[]" };
+        var review = new DepartmentFinanceReview { CreatedByUserId = 1, UpdatedByUserId = 1 };
+        db.AddRange(plan, new DepartmentWorkPackage
+        {
+            Code = "WP-Q16-FIN",
+            Name = "Rà soát tài chính nhà xưởng",
+            OperationalProjectId = project.Id,
+            LeadUserId = 1,
+            CreatedByUserId = 1,
+            UpdatedByUserId = 1,
+            FinanceReview = review,
+        });
+        await db.SaveChangesAsync();
+        var waiting = new ApprovalEmail { RefEntityType = CmScheduleNotifier.RefType, RefEntityId = plan.Id, Status = ApprovalEmail.Pending };
+        var otherProject = new ApprovalEmail { RefEntityType = ProjectScheduleNotifier.RefType, RefEntityId = revision.Id + 100, Status = ApprovalEmail.Sent };
+        db.ApprovalEmails.AddRange(waiting, otherProject,
+            new ApprovalEmail { RefEntityType = ProjectScheduleNotifier.RefType, RefEntityId = revision.Id, Status = ApprovalEmail.Sent },
+            new ApprovalEmail { RefEntityType = EntityTypes.DepartmentFinanceReview, RefEntityId = review.Id, Status = ApprovalEmail.NeedsAction });
+        await db.SaveChangesAsync();
+
+        var impact = await DeletionImpactPlanner.ForOperationalProjectAsync(db, project.Id, CancellationToken.None);
+
+        Assert.Contains(impact!.Items, item => item.Key == "operations.scheduleEmails"
+            && item.Action == DeletionImpactActions.Delete && item.Count == 1);
+        Assert.Contains(impact.Items, item => item.Key == "operations.scheduleEmailsInFlight"
+            && item.Action == DeletionImpactActions.Block && item.Count == 1);
+        Assert.Contains(impact.Items, item => item.Key == "operations.approvalEmails"
+            && item.Action == DeletionImpactActions.Delete && item.Count == 1);
+
+        waiting.Status = ApprovalEmail.Sent;
+        await db.SaveChangesAsync();
+        await AggregateDeletionService.DeleteOperationalProjectAsync(db, project, projectDocuments.Object, null, CancellationToken.None);
+        await db.SaveChangesAsync();
+        Assert.Equal([otherProject.Id], await db.ApprovalEmails.Select(email => email.Id).ToListAsync());
     }
 
     [Fact]

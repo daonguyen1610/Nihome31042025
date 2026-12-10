@@ -585,11 +585,17 @@ public static class ApprovalEmailTemplates
             !body && (text.Contains('\r') || text.Contains('\n') || names.Contains("reason", StringComparer.OrdinalIgnoreCase)) ||
             names.Any(n => !definition.Tokens.Contains(n, StringComparer.OrdinalIgnoreCase)) ||
             rest.Contains("{{") || rest.Contains("}}") ||
-            body && (!text.Contains("<a href=\"" + ApprovalEmailCatalog.Link + "\">", StringComparison.OrdinalIgnoreCase) ||
-                !WorkPackageApprovalEmailTemplates.IsSafeApprovalHtml(text.Replace(ApprovalEmailCatalog.Link, "{{workPackageUrl}}"))))
+            body && (!text.Contains(LinkOpenTag, StringComparison.OrdinalIgnoreCase) || !IsSafeHtml(text)))
             throw new ArgumentException(message);
         return text;
     }
+
+    private const string LinkOpenTag = "<a href=\"" + ApprovalEmailCatalog.Link + "\">";
+
+    // The only link allowed is the one the server fills, so it is read as a plain span by the safe-HTML check.
+    private static bool IsSafeHtml(string body) => EmailTemplateFormatter.IsSafeQuoteHtml(
+        body.Replace(LinkOpenTag, "<span>", StringComparison.OrdinalIgnoreCase)
+            .Replace("</a>", "</span>", StringComparison.OrdinalIgnoreCase));
 
     /// <summary>Fills the variables. Body values are HTML encoded; subject values are plain text with line breaks removed. Each value is cut to <see cref="MaxValueLength"/>.</summary>
     public static ApprovalEmailText Render(ApprovalEmailText template, IReadOnlyDictionary<string, string> values)

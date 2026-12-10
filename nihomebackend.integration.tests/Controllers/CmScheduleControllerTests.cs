@@ -402,6 +402,8 @@ public sealed class CmScheduleControllerTests(NihomeWebApplicationFactory factor
         var id = created.GetProperty("id").GetInt32();
         await Post(fixture.Project, $"baselines/{id}/submit", await SubmitToken(fixture.Project, created));
         var path = $"/api/operational-projects/{fixture.Project}";
+        // A waiting email blocks the delete, so the first plan is taken once the request is sent.
+        await WithDbAsync(async db => { var email = await db.ApprovalEmails.SingleAsync(x => x.RefEntityType == CmScheduleNotifier.RefType && x.RefEntityId == id); email.Status = ApprovalEmail.Sent; await db.SaveChangesAsync(); });
         var impact = await ReadJsonAsync(await Client.GetAsync(path + "/deletion-impact"));
         impact.GetProperty("items").EnumerateArray().Should().Contain(x => x.GetProperty("key").GetString() == "operations.cmScheduleBaselines" && x.GetProperty("count").GetInt32() == 1);
         await WithDbAsync(async db => { var email = await db.ApprovalEmails.SingleAsync(x => x.RefEntityType == CmScheduleNotifier.RefType && x.RefEntityId == id); email.Status = ApprovalEmail.Sending; await db.SaveChangesAsync(); });

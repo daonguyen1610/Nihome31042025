@@ -169,34 +169,6 @@ public sealed class WorkPackageApprovalEmailTests : IDisposable
         Assert.Contains(System.Net.WebUtility.HtmlEncode("Thiếu bảng so sánh"), row.Body);
     }
 
-    [Theory]
-    [InlineData("<script>alert(1)</script>")]
-    [InlineData("<p>{{unknown}}</p>")]
-    [InlineData("<p>{{workPackageCode}}</p>")]
-    [InlineData("<p>{{workPackageCode}} {{recordReference}} {{workPackageUrl}}</p>")]
-    [InlineData("<p>{{workPackageCode}} {{recordReference}} <a href=\"javascript:alert(1)\">Open</a></p>")]
-    [InlineData("<p onclick='alert(1)'>{{workPackageCode}} {{recordReference}}</p>")]
-    public void Template_RejectsUnsafeOrIncompleteHtml(string html) =>
-        Assert.Throws<ArgumentException>(() => WorkPackageApprovalEmailTemplates.Validate(html, true));
-
-    [Fact]
-    public void DefaultTemplate_IsAcceptedByServerValidator()
-    {
-        Assert.Equal(WorkPackageApprovalEmailTemplates.DefaultSubject, WorkPackageApprovalEmailTemplates.Validate(WorkPackageApprovalEmailTemplates.DefaultSubject, false));
-        Assert.Equal(WorkPackageApprovalEmailTemplates.DefaultBody, WorkPackageApprovalEmailTemplates.Validate(WorkPackageApprovalEmailTemplates.DefaultBody, true));
-    }
-
-    [Fact]
-    public void OlderCustomTemplate_GainsRequiredLinkWithoutLosingItsText()
-    {
-        var oldBody = "<p>{{workPackageCode}} / {{recordReference}}</p>";
-        var template = WorkPackageApprovalEmailTemplates.Get(new SiteSettings { WorkPackageApprovalEmailBodyTemplate = oldBody });
-        Assert.Contains(oldBody, template.Body);
-        Assert.Contains("max-width:600px", template.Body);
-        Assert.Contains("<a href=\"{{workPackageUrl}}\">", template.Body);
-        Assert.Equal(template.Body, WorkPackageApprovalEmailTemplates.Validate(template.Body, true));
-    }
-
     private Task<WorkPackageApprovalPreview> Preview() => service.PreviewAsync(package, "InputPriceOffer", 10, "BG-AN-PHU-01", author.Id, "version", author.Id, default);
     private Task<WorkPackageApprovalQueued> Queue(string token) => service.QueueAsync(package, "InputPriceOffer", 10, "BG-AN-PHU-01", author.Id, "version", author.Id, token, default);
     public void Dispose() => db.Dispose();

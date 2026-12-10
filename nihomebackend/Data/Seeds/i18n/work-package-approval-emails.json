@@ -242,10 +242,10 @@
   {
     "key": "deletionImpact.item.workPackages.sendingEmails",
     "category": "deletionImpact",
-    "vi": "Email đang gửi (kiểm tra trước khi xóa)",
-    "en": "Emails being sent (review before deleting)",
-    "zh": "正在发送的邮件（删除前检查）",
-    "ja": "送信中メール（削除前に要確認）"
+    "vi": "Email chờ gửi hoặc đang gửi (chờ gửi xong rồi xóa)",
+    "en": "Emails waiting or sending (wait for delivery, then delete)",
+    "zh": "等待发送或正在发送的邮件（发送完成后再删除）",
+    "ja": "送信待ち・送信中のメール（送信完了後に削除）"
   },
   {
     "key": "approvalEmail.cc",

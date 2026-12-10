@@ -126,8 +126,8 @@ internal static class DeletionImpactPlanner
         var groups = await db.DepartmentWorkPackageParticipantGroups.AsNoTracking().Where(item => item.WorkPackageId == id).Select(item => item.RoleGroupId).ToListAsync(ct);
         AddRaw(items, "workPackages.groups", DeletionImpactActions.Delete, groups.Select(item => item.ToString()), []);
         await AddAsync(items, "workPackages.history", DeletionImpactActions.Delete, db.DepartmentWorkPackageHistory.Where(item => item.WorkPackageId == id), item => item.Id, item => item.Action, ct);
-        await AddAsync(items, "workPackages.approvalEmails", DeletionImpactActions.Delete, db.WorkPackageApprovalEmails.Where(item => item.WorkPackageId == id && item.Status != "Sending"), item => item.Id, item => item.Status, ct);
-        await AddAsync(items, "workPackages.sendingEmails", DeletionImpactActions.Block, db.WorkPackageApprovalEmails.Where(item => item.WorkPackageId == id && item.Status == "Sending"), item => item.Id, item => item.Status, ct);
+        await AddApprovalEmailsAsync(items, "workPackages.approvalEmails", WorkPackageApprovalEmailService.EmailsOf(db, id), ct,
+            "workPackages.sendingEmails");
         await AddApprovalEmailsAsync(items, "workPackages.taskApprovalEmails", WorkTaskApprovalEmails(db, taskIds), ct);
         await AddAsync(items, "workPackages.offers", DeletionImpactActions.Delete, offers, item => item.Id, item => item.SupplierReference, ct);
         await AddAsync(items, "workPackages.offerLines", DeletionImpactActions.Delete, db.ProcurementInputPriceLines.Where(item => offerIds.Contains(item.OfferId)), item => item.Id, item => item.Description, ct);
@@ -596,10 +596,8 @@ internal static class DeletionImpactPlanner
         await AddAsync(items, "operations.procurementContractLines", DeletionImpactActions.Block,
             db.ContractLines.Where(item => item.Contract.OperationalProjectId == projectId), item => item.Id,
             item => item.ProjectBoqLine.ItemCode, ct);
-        await AddAsync(items, "operations.scheduleEmails", DeletionImpactActions.Delete,
-            db.ProjectScheduleEmails.Where(x => x.OperationalProjectId == projectId && x.Status != ProjectScheduleEmail.SendingStatus), x => x.Id, x => x.Subject, ct);
-        await AddAsync(items, "operations.scheduleEmailsInFlight", DeletionImpactActions.Block,
-            db.ProjectScheduleEmails.Where(x => x.OperationalProjectId == projectId && x.Status == ProjectScheduleEmail.SendingStatus), x => x.Id, x => x.Subject, ct);
+        await AddApprovalEmailsAsync(items, "operations.scheduleEmails", ScheduleApprovalEmails(db, projectId), ct,
+            "operations.scheduleEmailsInFlight");
         await AddAsync(items, "operations.cmScheduleBaselines", DeletionImpactActions.Delete,
             db.CmScheduleBaselines.Where(x => x.OperationalProjectId == projectId), x => x.Id, x => x.Version.ToString(), ct);
         await AddAsync(items, "operations.cmProgressSnapshots", DeletionImpactActions.Delete,
@@ -712,12 +710,23 @@ internal static class DeletionImpactPlanner
     public static IQueryable<ApprovalEmail> WorkTaskApprovalEmails(AppDbContext db, IQueryable<int> taskIds) =>
         db.ApprovalEmails.Where(email => email.RefEntityType == WorkTaskEmails.RefType && taskIds.Contains(email.RefEntityId));
 
+    /// <summary>The approval emails of a project's master schedule revisions and CM plans (issue #571 phase 5).</summary>
+    public static IQueryable<ApprovalEmail> ScheduleApprovalEmails(AppDbContext db, int projectId) => db.ApprovalEmails.Where(email =>
+        email.RefEntityType == ProjectScheduleNotifier.RefType &&
+            db.ProjectScheduleRevisions.Any(revision => revision.Id == email.RefEntityId && revision.OperationalProjectId == projectId) ||
+        email.RefEntityType == CmScheduleNotifier.RefType &&
+            db.CmScheduleBaselines.Any(baseline => baseline.Id == email.RefEntityId && baseline.OperationalProjectId == projectId));
+
     /// <summary>
-    /// The approval emails of the project records a project delete removes: the tasks of its work packages, its BOQ
-    /// revisions that are not approved and its open material requests (an approved BOQ or a committed request blocks the delete).
+    /// The approval emails of the project records a project delete removes: the tasks, input price offers and finance
+    /// reviews of its work packages, its BOQ revisions that are not approved and its open material requests (an approved
+    /// BOQ or a committed request blocks the delete).
     /// </summary>
     public static IQueryable<ApprovalEmail> ProjectApprovalEmails(AppDbContext db, int projectId)
     {
+        var packageIds = db.DepartmentWorkPackages.Where(item => item.OperationalProjectId == projectId).Select(item => item.Id);
+        var offerIds = db.ProcurementInputPriceOffers.Where(item => packageIds.Contains(item.WorkPackageId)).Select(item => item.Id);
+        var reviewIds = db.DepartmentFinanceReviews.Where(item => packageIds.Contains(item.WorkPackageId)).Select(item => item.Id);
         var taskIds = db.DepartmentWorkTasks.Where(item => item.WorkPackage.OperationalProjectId == projectId).Select(item => item.Id);
         var boqIds = db.ProjectBoqRevisions.Where(item => item.OperationalProjectId == projectId &&
             item.Status != ProjectBoqRevisionStatus.Approved).Select(item => item.Id);
@@ -727,17 +736,19 @@ internal static class DeletionImpactPlanner
         return db.ApprovalEmails.Where(email =>
             email.RefEntityType == WorkTaskEmails.RefType && taskIds.Contains(email.RefEntityId) ||
             email.RefEntityType == ProcurementEmails.BoqRefType && boqIds.Contains(email.RefEntityId) ||
-            email.RefEntityType == ProcurementEmails.RequestRefType && requestIds.Contains(email.RefEntityId));
+            email.RefEntityType == ProcurementEmails.RequestRefType && requestIds.Contains(email.RefEntityId) ||
+            email.RefEntityType == EntityTypes.ProcurementInputPriceOffer && offerIds.Contains(email.RefEntityId) ||
+            email.RefEntityType == EntityTypes.DepartmentFinanceReview && reviewIds.Contains(email.RefEntityId));
     }
 
     /// <summary>Sent or failed emails go with the record; one still waiting or sending blocks until it is sent.</summary>
     private static async Task AddApprovalEmailsAsync(List<PlanItem> items, string group, IQueryable<ApprovalEmail> emails,
-        CancellationToken ct)
+        CancellationToken ct, string? blockGroup = null)
     {
         await AddAsync(items, group, DeletionImpactActions.Delete,
             emails.Where(email => email.Status != ApprovalEmail.Pending && email.Status != ApprovalEmail.Sending),
             email => email.Id, email => email.Status, ct);
-        await AddAsync(items, group + "Pending", DeletionImpactActions.Block,
+        await AddAsync(items, blockGroup ?? group + "Pending", DeletionImpactActions.Block,
             emails.Where(email => email.Status == ApprovalEmail.Pending || email.Status == ApprovalEmail.Sending),
             email => email.Id, email => email.Status, ct);
     }

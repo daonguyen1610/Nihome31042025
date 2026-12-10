@@ -190,37 +190,7 @@ public class SiteSettingsController(SiteSettingsService svc, IVariationOrderServ
             QuoteEmailBodyTemplate = EmailTemplateBaseline.Apply(
                 settings.QuoteEmailBodyTemplate ?? EmailTemplateFormatter.DefaultQuoteBody,
                 "BÁO GIÁ DỰ ÁN · {{quoteCode}}", "NICON · Đối tác phát triển của Quý khách"),
-            ProjectScheduleEmailSubjectTemplate = ProjectScheduleEmailTemplates.Get(settings).Subject,
-            ProjectScheduleEmailBodyTemplate = ProjectScheduleEmailTemplates.Get(settings).Body,
         });
-    }
-
-    /// <summary>List schedule emails that exhausted retries for an administrator's manual review.</summary>
-    [HttpGet("email-templates/project-schedule/needs-review")]
-    [Authorize]
-    [RequirePermission("system.settings", "view")]
-    public async Task<ActionResult<List<ProjectScheduleEmailReviewItem>>> GetProjectScheduleEmailsNeedingReview(CancellationToken ct) =>
-        Ok(await svc.GetScheduleEmailsNeedingReviewAsync(ct));
-
-    /// <summary>Preview an unsaved project schedule template using the production renderer and sample data.</summary>
-    [HttpPost("email-templates/project-schedule/preview")]
-    [Authorize]
-    [RequirePermission("system.settings", "manage")]
-    public IActionResult PreviewProjectScheduleEmail([FromBody] PreviewProjectScheduleEmailRequest req)
-    {
-        try
-        {
-            var template = ProjectScheduleEmailTemplates.Validate(req.Subject, req.Body);
-            return Ok(ProjectScheduleEmailTemplates.Preview(template with
-            {
-                Body = EmailTemplateBaseline.Apply(template.Body,
-                    "TIẾN ĐỘ TỔNG THỂ · {{eventName}}", "NICON · Thông báo tiến độ dự án")
-            }));
-        }
-        catch (ArgumentException ex)
-        {
-            return BadRequest(new { message = ex.Message });
-        }
     }
 
     /// <summary>Update email templates and notification email.</summary>
@@ -239,9 +209,7 @@ public class SiteSettingsController(SiteSettingsService svc, IVariationOrderServ
                 req.OtpEmailSubjectTemplate,
                 req.OtpEmailBodyTemplate,
                 req.QuoteEmailSubjectTemplate,
-                req.QuoteEmailBodyTemplate,
-                req.ProjectScheduleEmailSubjectTemplate,
-                req.ProjectScheduleEmailBodyTemplate);
+                req.QuoteEmailBodyTemplate);
         }
         catch (ArgumentException ex)
         {
@@ -263,8 +231,6 @@ public class SiteSettingsController(SiteSettingsService svc, IVariationOrderServ
             QuoteEmailBodyTemplate = EmailTemplateBaseline.Apply(
                 settings.QuoteEmailBodyTemplate ?? EmailTemplateFormatter.DefaultQuoteBody,
                 "BÁO GIÁ DỰ ÁN · {{quoteCode}}", "NICON · Đối tác phát triển của Quý khách"),
-            ProjectScheduleEmailSubjectTemplate = ProjectScheduleEmailTemplates.Get(settings).Subject,
-            ProjectScheduleEmailBodyTemplate = ProjectScheduleEmailTemplates.Get(settings).Body,
         });
     }
 
