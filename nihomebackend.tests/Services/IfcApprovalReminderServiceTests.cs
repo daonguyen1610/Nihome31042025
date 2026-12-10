@@ -203,7 +203,7 @@ public sealed class IfcApprovalReminderServiceTests : IDisposable
             ToUserId = chuNhiem.Id,
             ToEmail = chuNhiem.Email!,
             Subject = "Gói IFC chờ duyệt",
-            Body = $"<p><a href=\"https://nihome.test/admin/ifc-releases/{release.Id}\">Mở</a></p>",
+            Body = $"<p><A HREF=\"https://nihome.test/admin/ifc-releases/{release.Id}\">Mở</A></p>",
             Status = ApprovalEmail.Sent,
         });
         db.SaveChanges();

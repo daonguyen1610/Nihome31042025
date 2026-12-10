@@ -94,11 +94,30 @@ public sealed class IfcApprovalReminderService(
             {
                 await db.SaveChangesAsync(ct);
             }
-            catch (DbUpdateException)
+            catch (DbUpdateException exception)
             {
-                // Another run claimed this reminder first (unique key).
                 db.ChangeTracker.Clear();
-                continue;
+                // Another run claimed this reminder first (unique key).
+                if (await db.CrmDueReminders.AnyAsync(sent => sent.Kind == record.Kind &&
+                        sent.EntityId == record.EntityId && sent.DueDate == record.DueDate, ct)) continue;
+                // Otherwise the email row failed: keep the claim so the in-app reminder still goes out once.
+                logger.LogWarning(exception,
+                    "IFC release {Id} overdue email could not be saved; reminding in the app only.", release.Id);
+                db.CrmDueReminders.Add(new CrmDueReminder
+                {
+                    Kind = record.Kind,
+                    EntityId = record.EntityId,
+                    DueDate = record.DueDate,
+                });
+                try
+                {
+                    await db.SaveChangesAsync(ct);
+                }
+                catch (DbUpdateException)
+                {
+                    db.ChangeTracker.Clear();
+                    continue;
+                }
             }
             try
             {

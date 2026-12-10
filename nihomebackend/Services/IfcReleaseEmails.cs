@@ -42,7 +42,12 @@ public sealed class IfcReleaseEmails(AppDbContext db, ApprovalEmailService email
     public async Task EnqueueOverdueAsync(int releaseId, string releaseNumber, string title, string projectCode, int holderId,
         int submitterId, int? creatorId, string stepName, string dueAt, CancellationToken ct)
     {
-        if (await OriginOfLastRequestAsync(releaseId, ct) is not { } origin) return;
+        if (await OriginOfLastRequestAsync(releaseId, ct) is not { } origin)
+        {
+            Logger.LogWarning("Approval email skipped: operation=enqueue-overdue outcome=no-request-email refType={RefType} refId={RefId}",
+                RefType, releaseId);
+            return;
+        }
         var values = Values(releaseNumber, title, projectCode, stepName, await Emails.NameOfAsync(submitterId, ct), null);
         values["dueAt"] = dueAt;
         await Emails.EnqueueRequestAsync(Overdue, RefType, releaseId, holderId, submitterId,
@@ -57,7 +62,8 @@ public sealed class IfcReleaseEmails(AppDbContext db, ApprovalEmailService email
         var body = await db.ApprovalEmails.AsNoTracking()
             .Where(item => item.RefEntityType == RefType && item.RefEntityId == releaseId && item.TemplateCode == Requested)
             .OrderByDescending(item => item.Id).Select(item => item.Body).FirstOrDefaultAsync(ct);
-        var match = body is null ? null : Regex.Match(body, $"href=\"(?<origin>https?://[^\"]+?){Regex.Escape(PathOf(releaseId))}\"");
+        var match = body is null ? null : Regex.Match(body, $"href=\"(?<origin>https?://[^\"]+?){Regex.Escape(PathOf(releaseId))}\"",
+            RegexOptions.IgnoreCase);
         return match is { Success: true } ? match.Groups["origin"].Value : null;
     }
 

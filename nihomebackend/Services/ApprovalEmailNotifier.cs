@@ -10,6 +10,7 @@ namespace NihomeBackend.Services;
 public abstract class ApprovalEmailNotifier(ApprovalEmailService emails, IHttpContextAccessor httpContext, ILogger logger)
 {
     protected ApprovalEmailService Emails { get; } = emails;
+    protected ILogger Logger => logger;
 
     /// <summary>The absolute link; without a request (no known address) it is null, no email is queued and the decision still saves.</summary>
     protected string? LinkOf(string path, string refType, int refId)
