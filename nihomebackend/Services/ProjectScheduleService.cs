@@ -31,8 +31,10 @@ public interface IProjectScheduleService
     Task<byte[]> CreateImportTemplateAsync(int projectId, IReadOnlyDictionary<string, string> text, int callerUserId, CancellationToken ct);
 }
 
-public sealed record ProjectScheduleEmailPreview(int RecipientUserId, string ToEmail, string Subject, string Body);
-public sealed record ProjectScheduleEmailPreviewResponse(string PreviewToken, List<ProjectScheduleEmailPreview> Emails);
+public sealed record ProjectScheduleEmailPreview(int RecipientUserId, string ToEmail, string Subject, string Body,
+    IReadOnlyList<string>? CcEmails = null);
+public sealed record ProjectScheduleEmailPreviewResponse(string PreviewToken, List<ProjectScheduleEmailPreview> Emails,
+    bool EmailEnabled = true);
 
 public sealed class ProjectScheduleService(
     AppDbContext db,

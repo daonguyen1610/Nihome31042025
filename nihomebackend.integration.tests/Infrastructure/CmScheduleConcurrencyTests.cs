@@ -160,8 +160,13 @@ public sealed class CmScheduleConcurrencyTests
         }
         public CmScheduleController Controller(AppDbContext db)
         {
+            var email = new CountingEmail();
+            var notifications = new NotificationService(db, email, new TranslationService(db, new MemoryCache(new MemoryCacheOptions())), NullLogger<NotificationService>.Instance);
+            var notifier = new CmScheduleNotifier(db, new EphemeralDataProtectionProvider(),
+                new ApprovalEmailService(db, email, notifications, NullLogger<ApprovalEmailService>.Instance), new HttpContextAccessor(),
+                NullLogger<CmScheduleNotifier>.Instance);
             var service = new CmScheduleService(db, new ConstructionTaskService(db, NullLogger<ConstructionTaskService>.Instance, new ProjectAccessService(db, new PermissionService(db))),
-                new PermissionService(db), new CmScheduleMailService(db, new EphemeralDataProtectionProvider()));
+                new PermissionService(db), notifier);
             return new CmScheduleController(service, new ProjectAccessService(db, new PermissionService(db)), new TranslationService(db, new MemoryCache(new MemoryCacheOptions())), NullLogger<CmScheduleController>.Instance,
                 new NoDelegations())
             {

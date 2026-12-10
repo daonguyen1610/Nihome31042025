@@ -928,6 +928,14 @@
     "ja": "限度額Aを超える資材請求の承認権限を持つ取締役会メンバー"
   },
   {
+    "key": "approvalEmail.noDecider.cmSchedule",
+    "category": "emailTemplates",
+    "vi": "PM dự án",
+    "en": "the project PM",
+    "zh": "项目PM",
+    "ja": "プロジェクトPM"
+  },
+  {
     "key": "approvalEmail.noDecider.variationOrderCheck",
     "category": "emailTemplates",
     "vi": "người có quyền Phòng CM kiểm tra phát sinh, khác người lập",
