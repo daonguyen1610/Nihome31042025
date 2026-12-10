@@ -29,8 +29,6 @@ import type {
   JobApplicationResponse,
   SubmitJobApplicationRequest,
   EmailTemplatesResponse,
-  ProjectScheduleEmailReviewItem,
-  QuoteApprovalTemplates,
   WorkPackageApprovalPreview,
   WorkPackageApprovalRecipients,
   WorkPackageApproverOption,
@@ -197,30 +195,6 @@ export const contentApi = {
   submitJobApplication: (data: SubmitJobApplicationRequest) =>
     api.post<JobApplicationResponse>("/job-applications", data),
   getEmailTemplates: () => api.get<EmailTemplatesResponse>("/site-settings/email-templates"),
-  getProjectScheduleEmailsNeedingReview: () =>
-    api.get<ProjectScheduleEmailReviewItem[]>(
-      "/site-settings/email-templates/project-schedule/needs-review",
-    ),
-  previewProjectScheduleEmail: (data: { subject: string; body: string }) =>
-    api.post<{ subject: string; body: string }>(
-      "/site-settings/email-templates/project-schedule/preview",
-      data,
-    ),
-  getWorkPackageApprovalTemplate: () =>
-    api.get<{ subject: string; body: string }>("/site-settings/work-package-approval-template"),
-  updateWorkPackageApprovalTemplate: (data: { subject: string; body: string }) =>
-    api.put<{ subject: string; body: string }>(
-      "/site-settings/work-package-approval-template",
-      data,
-    ),
-  getQuoteApprovalTemplate: () =>
-    api.get<QuoteApprovalTemplates>("/site-settings/quote-approval-template"),
-  updateQuoteApprovalTemplate: (data: {
-    subject?: string;
-    body?: string;
-    decisionSubject?: string;
-    decisionBody?: string;
-  }) => api.put<QuoteApprovalTemplates>("/site-settings/quote-approval-template", data),
   listWorkPackageApprovers: (packageId: number) =>
     api.get<WorkPackageApproverOption[]>(`/work-packages/${packageId}/approvers`),
   listWorkPackageEmailContacts: (packageId: number) =>

@@ -76,10 +76,7 @@ import type {
   ProjectDocumentCategoryResponse,
   ProjectDocumentResponse,
 } from "./types/operationalProjects";
-import type {
-  ProjectScheduleEmailPreviewResponse,
-  ProjectScheduleEmailReviewItem,
-} from "./types/content";
+import type { ProjectScheduleEmailPreviewResponse } from "./types/content";
 import type {
   OperationalProjectTeamResponse,
   OperationalProjectTeamHistoryResponse,
@@ -377,18 +374,6 @@ export const operationalProjectsApi = {
       `/operational-projects/${projectId}/master-schedule/revisions/${revisionId}/email-preview`,
       { params: { action, recipientUserId } },
     ),
-  getProjectScheduleEmailsForReview: (projectId: number) =>
-    api.get<ProjectScheduleEmailReviewItem[]>(
-      `/operational-projects/${projectId}/master-schedule/emails/needs-review`,
-    ),
-  resolveProjectScheduleEmail: (
-    projectId: number,
-    emailId: number,
-    decision: "ConfirmReceived" | "Retry",
-  ) =>
-    api.post<void>(`/operational-projects/${projectId}/master-schedule/emails/${emailId}/resolve`, {
-      decision,
-    }),
   importProjectSchedule: (projectId: number, file: File) => {
     const formData = new FormData();
     formData.append("file", file);

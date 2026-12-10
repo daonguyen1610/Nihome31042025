@@ -1,7 +1,6 @@
 import { approveContractReview, uploadSignedContractScan } from "../fixtures/contracts";
 import { expect, test, TEST_USERS } from "../fixtures/auth";
 import { createOwnCustomer } from "../fixtures/designProjects";
-import { execSql } from "../fixtures/db";
 import type { APIRequestContext, APIResponse } from "@playwright/test";
 
 const uid = () => Math.random().toString(36).slice(2, 8);
@@ -162,60 +161,6 @@ const reviewRevision = async (
 };
 
 test.describe("Master schedule — MoM one-way planning contract", () => {
-  test("project manager resolves failed schedule email in the live browser", async ({
-    api,
-    loginInBrowserAs,
-    page,
-  }) => {
-    const adminToken = await login(api, TEST_USERS.superAdmin);
-    const adminHeaders = { Authorization: `Bearer ${adminToken}` };
-    const users = await loadUsers(api, adminHeaders);
-    const customerId = await createOwnCustomer(api, adminHeaders, "schedule-email-review");
-    const projectId = await createOperationalProject(
-      api,
-      adminHeaders,
-      customerId,
-      `Kiểm tra email tiến độ ${uid()}`,
-      users.pm.id,
-    );
-    const schedule = await saveRevision(api, adminHeaders, projectId, "Khách xác nhận tiến độ", [
-      {
-        nodeId: crypto.randomUUID(),
-        wbsCode: "1",
-        title: "Chuẩn bị mặt bằng",
-        plannedStart: "2026-06-01",
-        plannedEnd: "2026-06-05",
-        sortOrder: 0,
-      },
-    ]);
-    const revisionId = schedule.revisions[0].id;
-    const address = `schedule-review-${uid()}@nihome.test`;
-    const inserted = execSql(`SET NOCOUNT ON;
-      INSERT INTO project_schedule_emails
-      (OperationalProjectId, RevisionId, RecipientUserId, ToEmail, Subject, Body,
-       Status, AttemptCount, CreatedAt, LastAttemptAt)
-      OUTPUT INSERTED.Id
-      VALUES (${projectId}, ${revisionId}, ${users.pm.id}, '${address}',
-       N'Thông báo tiến độ cần kiểm tra', N'<p>Tiến độ công trình đã đổi.</p>',
-       'NeedsReview', 5, SYSUTCDATETIME(), SYSUTCDATETIME());`).trim();
-    const emailId = Number(inserted.split(/\s+/).find((value) => /^\d+$/.test(value)));
-    expect(emailId).toBeGreaterThan(0);
-
-    await loginInBrowserAs(page, TEST_USERS.pm);
-    await page.goto(`/admin/operational-projects/${projectId}?tab=schedule`);
-    const section = page.locator("#project-master-schedule");
-    await expect(section.getByText(address)).toBeVisible();
-    await expect(section.frameLocator("iframe").locator("body")).toContainText(
-      "Tiến độ công trình đã đổi.",
-    );
-    await section.getByRole("button", { name: "Đã nhận" }).click();
-    await expect(section.getByText(address)).toHaveCount(0);
-    const saved = execSql(`SET NOCOUNT ON; SELECT Status, ReviewedByUserId
-      FROM project_schedule_emails WHERE Id = ${emailId};`);
-    expect(saved).toContain("ConfirmedReceived");
-    expect(saved).toContain(String(users.pm.id));
-  });
-
   test("real project email is previewed before approval request is sent", async ({
     api,
     loginInBrowserAs,
@@ -257,25 +202,6 @@ test.describe("Master schedule — MoM one-way planning contract", () => {
     await expect(dialog).toContainText("Yêu cầu duyệt tiến độ tổng thể");
     await dialog.getByRole("button", { name: "Tiếp tục" }).click();
     await expect(schedule).toContainText("Chờ duyệt");
-  });
-
-  test("administrator can inspect schedule email delivery at desktop and mobile widths", async ({
-    loginInBrowserAs,
-    page,
-  }) => {
-    await loginInBrowserAs(page, TEST_USERS.superAdmin);
-    await page.goto("/admin/email-templates?tab=projectSchedule#schedule-delivery");
-    const delivery = page.locator("#schedule-delivery");
-    await expect(delivery).toBeVisible();
-    await expect(delivery).toContainText("Email tiến độ cần kiểm tra");
-    await expect(delivery.getByRole("button", { name: "Làm mới" })).toBeVisible();
-    for (const width of [768, 390]) {
-      await page.setViewportSize({ width, height: 844 });
-      await expect(delivery).toBeVisible();
-      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
-        width,
-      );
-    }
   });
 
   test("CRM approves the master schedule, departments stay inside its frame, and a client change notifies them", async ({

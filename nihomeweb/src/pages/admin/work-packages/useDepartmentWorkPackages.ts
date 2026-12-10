@@ -73,8 +73,7 @@ import { newIdempotencyKey } from "@/lib/api";
 import { extractApiError } from "@/lib/apiError";
 import { ADMIN_PERMS } from "@/lib/adminPermissions";
 import { translateError, useI18n } from "@/lib/i18n";
-import { hasValidEmail, isValidEmail } from "@/lib/validation";
-import { splitEmails } from "@/components/ui/email-recipients-input";
+import { hasValidEmail } from "@/lib/validation";
 import { cn } from "@/lib/utils";
 import {
   adminApi,
@@ -262,12 +261,10 @@ export function useDepartmentWorkPackages() {
   const [rejection, setRejection] = useState<((reason: string) => Promise<void>) | null>(null);
   // NICON users who may approve, and the one the sender picked.
   const [approvers, setApprovers] = useState<WorkPackageApproverOption[]>([]);
-  // Suggestions for the CC line; typing any address still works without them.
+  // NICON users with an email who may be copied; the CC is picked from them.
   const [emailContacts, setEmailContacts] = useState<WorkPackageApproverOption[]>([]);
   const [approverId, setApproverId] = useState<number | null>(null);
-  const [approvalTo, setApprovalTo] = useState("");
-  const [approvalCc, setApprovalCc] = useState("");
-  const [approvalDirty, setApprovalDirty] = useState(false);
+  const [approvalCcIds, setApprovalCcIds] = useState<number[]>([]);
   const [approvalError, setApprovalError] = useState("");
   const [approvalFeedback, setApprovalFeedback] = useState<{
     message: string;
@@ -491,8 +488,8 @@ export function useDepartmentWorkPackages() {
             item.recordType === approvalTracking.type &&
             item.recordId === approvalTracking.recordId,
         );
-        if (message?.status === "Sent" || message?.status === "NeedsReview") {
-          const failed = message.status === "NeedsReview";
+        if (message?.status === "Sent" || message?.status === "NeedsAction") {
+          const failed = message.status === "NeedsAction";
           const title = t(failed ? "approvalEmail.deliveryFailed" : "approvalEmail.delivered");
           setApprovalFeedback({ message: title, failed });
           toast({ title, variant: failed ? "destructive" : "default" });
@@ -1460,9 +1457,7 @@ export function useDepartmentWorkPackages() {
         rowVersion,
         idempotencyKey: newIdempotencyKey(),
       });
-      setApprovalTo(data.toEmail);
-      setApprovalCc((data.ccEmails ?? []).join(", "));
-      setApprovalDirty(false);
+      setApprovalCcIds([]);
       setApprovalError("");
     } catch (cause) {
       toast({
@@ -1475,14 +1470,11 @@ export function useDepartmentWorkPackages() {
   };
   const submitPriceOffer = (offerId: number, rowVersion: string) =>
     previewApproval(rowVersion, offerId);
-  const ccAddresses = splitEmails(approvalCc);
-  const recipientsValid =
-    Boolean(approvalTo.trim()) &&
-    isValidEmail(approvalTo) &&
-    ccAddresses.length <= 20 &&
-    ccAddresses.every((address) => isValidEmail(address));
-  const refreshApprovalPreview = async () => {
-    if (!approvalPreview || approvalBusy || !recipientsValid) return;
+  // The email is rendered again for every recipient change: the send confirms exactly what was shown.
+  const rerenderApproval = async (nextApproverId: number, ccUserIds: number[]) => {
+    if (!approvalPreview || approvalBusy) return;
+    setApproverId(nextApproverId);
+    setApprovalCcIds(ccUserIds);
     setApprovalBusy(true);
     setApprovalError("");
     try {
@@ -1490,47 +1482,27 @@ export function useDepartmentWorkPackages() {
         approvalPreview.packageId,
         approvalPreview.offerId,
         approvalPreview.boqId,
-        {
-          approverUserId: approverId ?? undefined,
-          toEmail: approvalTo.trim(),
-          ccEmails: ccAddresses,
-        },
+        { approverUserId: nextApproverId, ccUserIds },
       );
       setApprovalPreview({ ...approvalPreview, ...data, idempotencyKey: newIdempotencyKey() });
-      setApprovalTo(data.toEmail);
-      setApprovalCc((data.ccEmails ?? []).join(", "));
-      setApprovalDirty(false);
     } catch (cause) {
       setApprovalError(uiError(cause, t("workPackages.error.save")));
     } finally {
       setApprovalBusy(false);
     }
   };
-  // Choosing another approver addresses the email to them and renders it again.
-  const chooseApprover = async (userId: number) => {
-    if (!approvalPreview || approvalBusy || userId === approverId) return;
-    setApproverId(userId);
-    setApprovalBusy(true);
-    setApprovalError("");
-    try {
-      const { data } = await fetchApprovalPreview(
-        approvalPreview.packageId,
-        approvalPreview.offerId,
-        approvalPreview.boqId,
-        { approverUserId: userId, ccEmails: ccAddresses },
-      );
-      setApprovalPreview({ ...approvalPreview, ...data, idempotencyKey: newIdempotencyKey() });
-      setApprovalTo(data.toEmail);
-      setApprovalCc((data.ccEmails ?? []).join(", "));
-      setApprovalDirty(false);
-    } catch (cause) {
-      setApprovalError(uiError(cause, t("workPackages.error.save")));
-    } finally {
-      setApprovalBusy(false);
-    }
+  const chooseApprover = (userId: number) => {
+    if (userId === approverId) return;
+    void rerenderApproval(
+      userId,
+      approvalCcIds.filter((id) => id !== userId),
+    );
+  };
+  const chooseCc = (ccUserIds: number[]) => {
+    if (approverId !== null) void rerenderApproval(approverId, ccUserIds);
   };
   const confirmApproval = async () => {
-    if (!approvalPreview || approvalBusy || approvalDirty || !recipientsValid) return;
+    if (!approvalPreview || approvalBusy) return;
     setApprovalBusy(true);
     try {
       const {
@@ -1731,12 +1703,8 @@ export function useDepartmentWorkPackages() {
     chooseApprover,
     setApprovalPreview,
     approvalBusy,
-    approvalTo,
-    setApprovalTo,
-    approvalCc,
-    setApprovalCc,
-    approvalDirty,
-    setApprovalDirty,
+    approvalCcIds,
+    chooseCc,
     approvalError,
     setApprovalError,
     approvalFeedback,
@@ -1812,8 +1780,6 @@ export function useDepartmentWorkPackages() {
     openPriceOffer,
     savePriceOffer,
     submitPriceOffer,
-    recipientsValid,
-    refreshApprovalPreview,
     confirmApproval,
     decidePriceOffer,
     submitBoq,

@@ -144,7 +144,7 @@ export interface QuoteResponse {
   approvalApproverName?: string | null;
   /** While waiting: false when the person it is with can no longer approve it. */
   approvalApproverAvailable?: boolean | null;
-  approvalEmailStatus?: "Pending" | "Sending" | "Sent" | "NeedsReview" | null;
+  approvalEmailStatus?: "Pending" | "Sending" | "Sent" | "NeedsAction" | "Cancelled" | null;
   approvalEmailSentAt?: string | null;
   approvedAt?: string;
   sentAt?: string;
@@ -321,6 +321,8 @@ export interface QuoteApprovalPreview {
   ccEmails: string[];
   subject: string;
   body: string;
+  /** False when ADMIN turned this email off: the quote is still sent for approval, without an email. */
+  emailEnabled: boolean;
 }
 
 export interface QuoteEmailPreviewResponse {

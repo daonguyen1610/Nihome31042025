@@ -305,21 +305,6 @@ export interface EmailTemplatesResponse {
   otpEmailBodyTemplate: string | null;
   quoteEmailSubjectTemplate: string | null;
   quoteEmailBodyTemplate: string | null;
-  projectScheduleEmailSubjectTemplate: string;
-  projectScheduleEmailBodyTemplate: string;
-}
-
-export interface ProjectScheduleEmailReviewItem {
-  id: number;
-  projectId: number;
-  revisionId: number;
-  version: number;
-  projectCode: string;
-  attemptCount: number;
-  lastAttemptAt: string | null;
-  toEmail?: string | null;
-  subject?: string | null;
-  body?: string | null;
 }
 
 export interface ProjectScheduleEmailPreview {
@@ -332,6 +317,8 @@ export interface ProjectScheduleEmailPreview {
 export interface ProjectScheduleEmailPreviewResponse {
   previewToken: string;
   emails: ProjectScheduleEmailPreview[];
+  /** False when ADMIN turned this email off: the action still goes ahead, without an email. */
+  emailEnabled: boolean;
 }
 
 /** A NICON user who may approve work package records, for the approver picker. */
@@ -345,11 +332,10 @@ export interface WorkPackageApproverOption {
   isDepartmentLead: boolean;
 }
 
-/** Who receives the approval email; the approver defaults to the assigner. */
+/** Who receives the approval email: the chosen approver, and NICON users copied on request and result. */
 export interface WorkPackageApprovalRecipients {
   approverUserId?: number;
-  toEmail?: string;
-  ccEmails?: string[];
+  ccUserIds?: number[];
 }
 
 export interface WorkPackageApprovalPreview {
@@ -358,13 +344,8 @@ export interface WorkPackageApprovalPreview {
   subject: string;
   body: string;
   ccEmails: string[];
-}
-
-export interface QuoteApprovalTemplates {
-  subject: string;
-  body: string;
-  decisionSubject: string;
-  decisionBody: string;
+  /** False when ADMIN turned this email off: the record is still sent for approval, without an email. */
+  emailEnabled: boolean;
 }
 
 export interface ContractReminderTemplates {
@@ -407,8 +388,6 @@ export interface UpdateEmailTemplatesRequest {
   otpEmailBodyTemplate?: string | null;
   quoteEmailSubjectTemplate?: string | null;
   quoteEmailBodyTemplate?: string | null;
-  projectScheduleEmailSubjectTemplate?: string | null;
-  projectScheduleEmailBodyTemplate?: string | null;
 }
 
 export interface OtpSettingsResponse {

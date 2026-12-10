@@ -3,6 +3,10 @@ import { openEmailTemplate } from "../fixtures/emailTemplates";
 
 const contractTab = "Mẫu email gia hạn và kết thúc hợp đồng";
 const approvalTab = "Duyệt nhóm công việc";
+// Approval flow templates live in the shared queue; the preview frame is titled by the shared editor.
+const sharedPreview = 'iframe[title="Xem trước mẫu (biến chưa thay thế)"]:visible';
+const templatesPath = "/api/approval-emails/templates";
+const offerCode = "input-price-offer.requested";
 
 // These cases share editable site settings; run them in order on the live database.
 test.describe.configure({ mode: "default" });
@@ -19,9 +23,9 @@ test("email editor exposes per-event templates without a shared layout editor", 
   await expect(page.getByRole("button", { name: "Giao diện chung" })).toHaveCount(0);
   await expect(page.locator('label[for="email-body"]')).toHaveText("Nội dung email");
   await openEmailTemplate(page, "Tiến độ tổng thể");
-  const preview = page.frameLocator('iframe[title="Email preview"]:visible');
+  const preview = page.frameLocator(sharedPreview);
   await expect(preview.locator('table[role="presentation"]')).toHaveCSS("max-width", "600px");
-  await expect(preview.locator("body")).toContainText("PJ-2026-001");
+  await expect(preview.locator("body")).toContainText("PJ-2026-0007");
   for (const width of [390, 768, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
@@ -41,16 +45,16 @@ test("schedule email preview uses server rendering at mobile and desktop widths"
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/admin/email-templates");
   const previewResponse = page.waitForResponse((response) =>
-    response.url().endsWith("/api/site-settings/email-templates/project-schedule/preview"),
+    /\/api\/approval-emails\/templates\/project-schedule\.[a-z-]+\/preview$/.test(response.url()),
   );
   await openEmailTemplate(page, "Tiến độ tổng thể");
-  const body = page.locator("#email-body");
+  const body = page.locator("#projectSchedule-email-body");
   await expect(body).toBeVisible();
   const originalBody = await body.inputValue();
   expect((await previewResponse).ok()).toBe(true);
-  const frame = page.frameLocator('iframe[title="Email preview"]:visible');
+  const frame = page.frameLocator(sharedPreview);
   await expect(frame.locator('table[role="presentation"]')).toHaveCSS("max-width", "600px");
-  await expect(frame.locator("body")).toContainText("PJ-2026-001");
+  await expect(frame.locator("body")).toContainText("PJ-2026-0007");
   await expect(frame.locator("body")).toContainText("Nguyễn Văn An");
   for (const width of [390, 768, 1440]) {
     await page.setViewportSize({ width, height: 900 });
@@ -62,17 +66,16 @@ test("schedule email preview uses server rendering at mobile and desktop widths"
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
       width,
     );
-    await page.locator('iframe[title="Email preview"]:visible').screenshot({
+    await page.locator(sharedPreview).screenshot({
       path: testInfo.outputPath(`schedule-email-preview-${width}.png`),
     });
   }
   await page.setViewportSize({ width: 390, height: 844 });
 
   await body.fill("<script>{{changeSummary}}</script>");
-  await expect(page.getByRole("alert")).toContainText("đúng định dạng");
-  await expect(frame.locator("body")).toBeEmpty();
+  await expect(page.getByRole("alert").filter({ visible: true })).toBeVisible();
   await body.fill(originalBody);
-  await expect(frame.locator("body")).toContainText("PJ-2026-001");
+  await expect(frame.locator("body")).toContainText("PJ-2026-0007");
 });
 
 test("email editors share responsive previews and preserve drafts", async ({
@@ -195,13 +198,26 @@ test("header actions save the selected template and restore saved content", asyn
 }) => {
   const headers = { Authorization: `Bearer ${await loginAs(TEST_USERS.superAdmin)}` };
   const contractPath = "/api/site-settings/contract-reminder-templates";
-  const approvalPath = "/api/site-settings/work-package-approval-template";
+  const approvalPath = `${templatesPath}/${offerCode}`;
+  type SharedTemplate = {
+    code: string;
+    enabled: boolean;
+    subject: string;
+    body: string;
+    rowVersion: string;
+  };
+  const sharedTemplate = async () => {
+    const response = await api.get(templatesPath, { headers });
+    expect(response.ok()).toBe(true);
+    return ((await response.json()) as SharedTemplate[]).find((item) => item.code === offerCode)!;
+  };
+  // The shared list answers the GET for the approval entry; a contract reads its own path.
+  const read = async (path: string) =>
+    path === approvalPath ? sharedTemplate() : (await api.get(path, { headers })).json();
   const contractResponse = await api.get(contractPath, { headers });
-  const approvalResponse = await api.get(approvalPath, { headers });
   expect(contractResponse.ok()).toBe(true);
-  expect(approvalResponse.ok()).toBe(true);
   const contract = await contractResponse.json();
-  const approval = await approvalResponse.json();
+  const approval = await sharedTemplate();
   await loginInBrowserAs(page, TEST_USERS.superAdmin);
   await page.addInitScript(() => {
     if (window === window.top) localStorage.setItem("nicon_lang", "vi");
@@ -247,9 +263,7 @@ test("header actions save the selected template and restore saved content", asyn
       await page.getByRole("button", { name: "Lưu thay đổi", exact: true }).click();
       expect((await saved).ok()).toBe(true);
       await expect(page.getByRole("status").filter({ hasText: "Đã lưu" })).toBeVisible();
-      expect((await (await api.get(editor.path, { headers })).json())[editor.key]).toBe(
-        editor.subject,
-      );
+      expect((await read(editor.path))[editor.key]).toBe(editor.subject);
       await subject.fill("Unsaved draft");
       await page.getByRole("button", { name: "Khôi phục", exact: true }).click();
       await expect(subject).toHaveValue(editor.subject);
@@ -264,6 +278,11 @@ test("header actions save the selected template and restore saved content", asyn
     }
   } finally {
     expect((await api.put(contractPath, { headers, data: contract })).ok()).toBe(true);
-    expect((await api.put(approvalPath, { headers, data: approval })).ok()).toBe(true);
+    // Saving bumped the row version; restore the original text on the current one.
+    const { rowVersion } = await sharedTemplate();
+    const { enabled, subject, body } = approval;
+    expect(
+      (await api.put(approvalPath, { headers, data: { enabled, subject, body, rowVersion } })).ok(),
+    ).toBe(true);
   }
 });

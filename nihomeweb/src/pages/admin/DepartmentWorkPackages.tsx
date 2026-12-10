@@ -1,5 +1,4 @@
 import { useDepartmentWorkPackages } from "./work-packages/useDepartmentWorkPackages";
-import { EmailRecipientsInput } from "@/components/ui/email-recipients-input";
 import { newPriceLine } from "./work-packages/workPackageFormatting";
 import { money } from "./work-packages/workPackageFormatting";
 import {
@@ -389,12 +388,8 @@ const DepartmentWorkPackages = () => {
     chooseApprover,
     setApprovalPreview,
     approvalBusy,
-    approvalTo,
-    setApprovalTo,
-    approvalCc,
-    setApprovalCc,
-    approvalDirty,
-    setApprovalDirty,
+    approvalCcIds,
+    chooseCc,
     approvalError,
     setApprovalError,
     approvalFeedback,
@@ -470,8 +465,6 @@ const DepartmentWorkPackages = () => {
     openPriceOffer,
     savePriceOffer,
     submitPriceOffer,
-    recipientsValid,
-    refreshApprovalPreview,
     confirmApproval,
     decidePriceOffer,
     submitBoq,
@@ -1440,15 +1433,15 @@ const DepartmentWorkPackages = () => {
                       </div>
                       <Badge
                         className="w-fit shrink-0"
-                        variant={email.status === "NeedsReview" ? "destructive" : "secondary"}
+                        variant={email.status === "NeedsAction" ? "destructive" : "secondary"}
                       >
-                        {t(`approvalEmail.status.${email.status}`)}
+                        {t(`approvalQueue.status.${email.status}`)}
                       </Badge>
                     </div>
                   ))}
                 </div>
                 {approvalDeliveries.some(
-                  (email) => email.status === "Sending" || email.status === "NeedsReview",
+                  (email) => email.status === "Sending" || email.status === "NeedsAction",
                 ) && (
                   <p className="border-t p-4 text-sm text-muted-foreground">
                     {t("approvalEmail.reviewHint")}
@@ -2195,78 +2188,39 @@ const DepartmentWorkPackages = () => {
                   disabled={approvalBusy}
                 />
                 <p className="text-xs text-muted-foreground">{t("approvalEmail.approverHint")}</p>
-                <Label htmlFor="approval-to">{t("approvalEmail.recipient")}</Label>
-                <Input
-                  id="approval-to"
-                  type="email"
-                  maxLength={150}
-                  value={approvalTo}
-                  disabled={approvalBusy}
-                  onChange={(event) => {
-                    setApprovalTo(event.target.value);
-                    setApprovalDirty(true);
-                    setApprovalError("");
-                  }}
+              </div>
+              <div className="space-y-2">
+                <p className="text-sm font-medium">{t("approvalEmail.cc")}</p>
+                <PeopleChecklist
+                  people={emailContacts.filter((contact) => contact.userId !== approverId)}
+                  selected={approvalCcIds}
+                  onChange={chooseCc}
                 />
-                <Label htmlFor="approval-cc">{t("approvalEmail.cc")}</Label>
-                <EmailRecipientsInput
-                  id="approval-cc"
-                  value={approvalCc}
-                  disabled={approvalBusy}
-                  invalid={!recipientsValid && approvalCc.trim().length > 0}
-                  placeholder={t("approvalEmail.ccPlaceholder")}
-                  ariaDescribedBy="approval-recipient-hint"
-                  contacts={emailContacts.map((contact) => ({
-                    name: contact.name,
-                    email: contact.email,
-                    hint: contact.departmentLabelKey
-                      ? t(contact.departmentLabelKey)
-                      : (contact.roleName ?? undefined),
-                  }))}
-                  removeLabel={(address) => t("approvalEmail.ccRemove", { email: address })}
-                  suggestionsLabel={t("approvalEmail.ccSuggestions")}
-                  onChange={(next) => {
-                    setApprovalCc(next);
-                    setApprovalDirty(true);
-                    setApprovalError("");
-                  }}
-                />
-                <p id="approval-recipient-hint" className="text-xs text-muted-foreground">
-                  {t("approvalEmail.recipientHint")}
-                </p>
-                {!recipientsValid && (
-                  <p role="alert" className="text-sm text-destructive">
-                    {t("approvalEmail.invalidRecipients")}
-                  </p>
-                )}
-                {approvalDirty && (
-                  <p className="text-sm text-muted-foreground">
-                    {t("approvalEmail.refreshRequired")}
-                  </p>
-                )}
+                <p className="text-xs text-muted-foreground">{t("approvalEmail.ccPickHint")}</p>
                 {approvalError && (
                   <p role="alert" className="text-sm text-destructive">
                     {approvalError}
                   </p>
                 )}
-                <Button
-                  variant="outline"
-                  disabled={approvalBusy || !recipientsValid}
-                  onClick={() => void refreshApprovalPreview()}
-                >
-                  {t("approvalEmail.refreshPreview")}
-                </Button>
               </div>
-              <p className="break-words text-sm">
-                <strong>{t("contractReminder.subject")}: </strong>
-                {approvalPreview.subject}
-              </p>
-              <iframe
-                title={t("approvalEmail.preview")}
-                srcDoc={approvalPreview.body}
-                sandbox=""
-                className="h-96 w-full rounded border bg-card"
-              />
+              {approvalPreview.emailEnabled ? (
+                <>
+                  <p className="break-words text-sm">
+                    <strong>{t("contractReminder.subject")}: </strong>
+                    {approvalPreview.subject}
+                  </p>
+                  <iframe
+                    title={t("approvalEmail.preview")}
+                    srcDoc={approvalPreview.body}
+                    sandbox=""
+                    className="h-96 w-full rounded border bg-card"
+                  />
+                </>
+              ) : (
+                <p role="status" className="rounded-md border bg-muted/40 p-3 text-sm">
+                  {t("approvalEmail.disabledNotice")}
+                </p>
+              )}
             </div>
           )}
           <DialogFooter>
@@ -2277,10 +2231,7 @@ const DepartmentWorkPackages = () => {
             >
               {t("common.cancel")}
             </Button>
-            <Button
-              disabled={approvalBusy || approvalDirty || !recipientsValid}
-              onClick={() => void confirmApproval()}
-            >
+            <Button disabled={approvalBusy} onClick={() => void confirmApproval()}>
               {t("approvalEmail.confirm")}
             </Button>
           </DialogFooter>

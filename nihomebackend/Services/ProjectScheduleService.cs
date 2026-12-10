@@ -650,11 +650,12 @@ public sealed class ProjectScheduleService(
         var (frameStart, frameEnd) = await OperationalProjectService.ContractFrameAsync(db, projectId, ct);
         var contractStart = frameStart.HasValue ? DateOnly.FromDateTime(frameStart.Value) : (DateOnly?)null;
         var contractEnd = frameEnd.HasValue ? DateOnly.FromDateTime(frameEnd.Value) : (DateOnly?)null;
+        // People without an email are listed too, so the screen can name them; choosing one is refused (FR-042).
         var approverOptions = hasContract
-            ? await db.Users.AsNoTracking().Where(user => user.Id == projectManagerUserId && user.IsActive && user.Email != null)
+            ? await db.Users.AsNoTracking().Where(user => user.Id == projectManagerUserId && user.IsActive)
                 .Select(user => new ProjectScheduleApproverResponse { UserId = user.Id, Name = user.FullName ?? user.PhoneNumber, Email = user.Email })
                 .ToListAsync(ct)
-            : await db.Users.AsNoTracking().Where(user => user.IsActive && user.Email != null && user.RoleEntity != null &&
+            : await db.Users.AsNoTracking().Where(user => user.IsActive && user.RoleEntity != null &&
                     user.RoleEntity.IsActive && user.RoleEntity.Code == RbacRoleCodes.DepartmentHead &&
                     user.Department != null && user.Department.Code == RoleGroupCodes.Crm &&
                     user.RoleEntity.RolePermissions.Any(grant =>

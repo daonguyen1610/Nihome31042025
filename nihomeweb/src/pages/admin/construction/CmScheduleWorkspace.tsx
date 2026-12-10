@@ -454,35 +454,8 @@ export function CmScheduleWorkspace({
                   .map((email) => (
                     <div key={email.id} className="space-y-2 text-sm">
                       <p>
-                        {t("cmSchedule.emailDelivery")}:{" "}
-                        {t(`cmSchedule.emailStatus.${email.status}`)}
+                        {t("cmSchedule.emailDelivery")}: {t(`approvalQueue.status.${email.status}`)}
                       </p>
-                      {email.status === "NeedsReview" && data.projectManagerUserId === userId && (
-                        <div className="flex flex-wrap gap-2">
-                          <Button
-                            variant="outline"
-                            disabled={busy}
-                            onClick={() =>
-                              void act(() =>
-                                cmScheduleApi.resolveEmail(projectId, email.id, "ConfirmReceived"),
-                              )
-                            }
-                          >
-                            {t("operationalProjects.schedule.email.confirmReceived")}
-                          </Button>
-                          <Button
-                            variant="outline"
-                            disabled={busy}
-                            onClick={() =>
-                              void act(() =>
-                                cmScheduleApi.resolveEmail(projectId, email.id, "Retry"),
-                              )
-                            }
-                          >
-                            {t("common.retry")}
-                          </Button>
-                        </div>
-                      )}
                     </div>
                   ))}
               {selected.reviewNote && <p>{selected.reviewNote}</p>}
@@ -829,6 +802,9 @@ export function CmScheduleWorkspace({
               />
             </div>
           ))}
+          {submission?.preview.emailEnabled === false && (
+            <p role="status">{t("approvalEmail.disabledNotice")}</p>
+          )}
           {error && (
             <p role="alert" className="text-destructive">
               {error}

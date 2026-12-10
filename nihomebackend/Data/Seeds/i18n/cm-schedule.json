@@ -752,46 +752,6 @@
     "ja": "CM承認メール"
   },
   {
-    "key": "cmSchedule.emailStatus.Pending",
-    "category": "construction",
-    "vi": "Đang chờ gửi",
-    "en": "Queued",
-    "zh": "等待发送",
-    "ja": "送信待ち"
-  },
-  {
-    "key": "cmSchedule.emailStatus.Sending",
-    "category": "construction",
-    "vi": "Đang gửi",
-    "en": "Sending",
-    "zh": "发送中",
-    "ja": "送信中"
-  },
-  {
-    "key": "cmSchedule.emailStatus.Sent",
-    "category": "construction",
-    "vi": "Đã gửi",
-    "en": "Sent",
-    "zh": "已发送",
-    "ja": "送信済み"
-  },
-  {
-    "key": "cmSchedule.emailStatus.NeedsReview",
-    "category": "construction",
-    "vi": "Gửi chưa thành công. PM cần kiểm tra với người nhận trước khi gửi lại.",
-    "en": "Delivery needs review. The PM must check with the recipient before retrying.",
-    "zh": "发送需复核。PM应先与收件人确认再重发。",
-    "ja": "送信確認が必要です。再送前にPMが宛先担当者に確認してください。"
-  },
-  {
-    "key": "cmSchedule.emailStatus.ConfirmedReceived",
-    "category": "construction",
-    "vi": "PM đã xác nhận người nhận đã nhận email",
-    "en": "Receipt confirmed by PM",
-    "zh": "PM已确认收件人收到邮件",
-    "ja": "PMが受信確認済み"
-  },
-  {
     "key": "cmSchedule.error.emailTemplateRequired",
     "category": "construction",
     "vi": "Chưa cấu hình mẫu email CM. Nhờ quản trị viên kiểm tra Mẫu email → Email duyệt kế hoạch CM.",
@@ -838,14 +798,6 @@
     "en": "CM plan rejected; create a revised version",
     "zh": "CM计划已被拒绝，请创建修订版",
     "ja": "CM計画が却下されました。改訂版を作成してください"
-  },
-  {
-    "key": "cmSchedule.emailStatus.Cancelled",
-    "category": "construction",
-    "vi": "Đã hủy email chưa gửi khi rút yêu cầu duyệt",
-    "en": "Unsent email cancelled when the request was withdrawn",
-    "zh": "撤回审批时已取消尚未发送的邮件",
-    "ja": "承認依頼の取り下げにより未送信メールをキャンセルしました"
   },
   {
     "key": "deletionImpact.item.operations.scheduleEmails",

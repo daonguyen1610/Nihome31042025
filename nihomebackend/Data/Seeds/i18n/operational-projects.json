@@ -1824,54 +1824,6 @@
     "ja": "続行"
   },
   {
-    "key": "operationalProjects.schedule.email.reviewTitle",
-    "category": "operationalProjects",
-    "vi": "Email cần kiểm tra",
-    "en": "Emails to check",
-    "zh": "待检查的邮件",
-    "ja": "確認が必要なメール"
-  },
-  {
-    "key": "operationalProjects.schedule.email.checkFirst",
-    "category": "operationalProjects",
-    "vi": "Hãy kiểm tra với người nhận xem email đã đến chưa. Chỉ chọn Gửi lại khi chắc chắn cần gửi thêm, để tránh nhận trùng.",
-    "en": "Ask the recipient whether the email arrived. Retry only when another copy is needed to avoid duplicates.",
-    "zh": "请先向收件人确认是否收到邮件。仅在确需再次发送时选择重发，以免重复。",
-    "ja": "受信者に届いたか確認してください。重複を避けるため、必要な場合にのみ再送してください。"
-  },
-  {
-    "key": "operationalProjects.schedule.email.confirmReceived",
-    "category": "operationalProjects",
-    "vi": "Đã nhận",
-    "en": "Received",
-    "zh": "已收到",
-    "ja": "受信済み"
-  },
-  {
-    "key": "operationalProjects.schedule.email.retry",
-    "category": "operationalProjects",
-    "vi": "Gửi lại",
-    "en": "Send again",
-    "zh": "重新发送",
-    "ja": "再送"
-  },
-  {
-    "key": "operationalProjects.schedule.email.ConfirmReceivedDone",
-    "category": "operationalProjects",
-    "vi": "Đã ghi nhận email đến người nhận.",
-    "en": "Recorded that the email arrived.",
-    "zh": "已记录邮件送达。",
-    "ja": "メールの到着を記録しました。"
-  },
-  {
-    "key": "operationalProjects.schedule.email.RetryDone",
-    "category": "operationalProjects",
-    "vi": "Đã xếp email để gửi lại.",
-    "en": "Email queued to send again.",
-    "zh": "已安排重新发送邮件。",
-    "ja": "メールを再送待ちにしました。"
-  },
-  {
     "key": "operationalProjects.schedule.noApprovers",
     "category": "operationalProjects",
     "vi": "Chưa có người duyệt phù hợp với giai đoạn hợp đồng của dự án.",

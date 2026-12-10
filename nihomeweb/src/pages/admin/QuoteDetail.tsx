@@ -35,7 +35,8 @@ import AdminLayout from "@/components/layout/AdminLayout";
 import AdminFilePreview from "@/components/admin/AdminFilePreview";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { MultiFilePicker } from "@/components/ui/multi-file-picker";
-import { personOption } from "@/lib/people";
+import { candidatesWithoutEmail, personOption } from "@/lib/people";
+import { hasValidEmail } from "@/lib/validation";
 import { selectQuoteFinanceReview } from "@/lib/financeReview";
 import { DeletionImpactDialog } from "@/components/admin/DeletionImpactDialog";
 import { QuoteProjectBoqSource } from "@/components/admin/QuoteProjectBoqSource";
@@ -262,8 +263,11 @@ const AdminQuoteDetail = () => {
   const chosenApproverIds = approvalChain.flatMap((step, index) =>
     !step.everyoneApproves && chosenApprovers[index] != null ? [chosenApprovers[index]!] : [],
   );
+  // People without a valid email cannot be emailed, so they are not offered (FR-042).
+  const { people: noEmail, everyoneMissingEmail } = candidatesWithoutEmail(approvalChain);
   const chainReady =
     approvalChain.length > 0 &&
+    !everyoneMissingEmail &&
     approvalChain.every((step, index) =>
       step.everyoneApproves ? step.candidates.length > 0 : chosenApprovers[index] != null,
     );
@@ -1240,7 +1244,7 @@ const AdminQuoteDetail = () => {
                 {t("quotes.approval.withdrawByOwner", { owner: quote.ownerName ?? "—" })}
               </p>
             )}
-          {quote.approvalEmailStatus === "NeedsReview" && (
+          {quote.approvalEmailStatus === "NeedsAction" && (
             <p className="mt-1 text-destructive">{t("quotes.approval.needsReviewAction")}</p>
           )}
           {(quote.approvalEmailStatus === "Pending" || quote.approvalEmailStatus === "Sending") && (
@@ -1939,7 +1943,9 @@ const AdminQuoteDetail = () => {
                             : [],
                     ),
                   );
-                  const options = step.candidates.filter((c) => !takenElsewhere.has(c.id));
+                  const options = step.candidates.filter(
+                    (c) => !takenElsewhere.has(c.id) && hasValidEmail(c),
+                  );
                   return (
                     <li
                       key={`${step.order}-${index}`}
@@ -1986,6 +1992,16 @@ const AdminQuoteDetail = () => {
                   );
                 })}
               </ol>
+              {noEmail.length > 0 && (
+                <p role="alert" className="text-sm text-destructive">
+                  {t(
+                    everyoneMissingEmail
+                      ? "contracts.review.noEmailBlocked"
+                      : "contracts.review.noEmailHidden",
+                    { names: noEmail.map((person) => person.name).join(", ") },
+                  )}
+                </p>
+              )}
               <Button
                 type="button"
                 variant="outline"
@@ -2013,16 +2029,24 @@ const AdminQuoteDetail = () => {
                       ? approvalPreview.ccEmails.join(", ")
                       : t("quotes.approval.noCc")}
                   </p>
-                  <p>
-                    <strong>{t("quotes.email.subject")}:</strong> {approvalPreview.subject}
-                  </p>
-                  <iframe
-                    title={t("quotes.approval.preview")}
-                    srcDoc={approvalPreview.body}
-                    sandbox=""
-                    className="h-64 w-full rounded-md border bg-card"
-                  />
-                  <p className="text-xs text-muted-foreground">{t("quotes.approval.queuedHint")}</p>
+                  {approvalPreview.emailEnabled ? (
+                    <>
+                      <p>
+                        <strong>{t("quotes.email.subject")}:</strong> {approvalPreview.subject}
+                      </p>
+                      <iframe
+                        title={t("quotes.approval.preview")}
+                        srcDoc={approvalPreview.body}
+                        sandbox=""
+                        className="h-64 w-full rounded-md border bg-card"
+                      />
+                      <p className="text-xs text-muted-foreground">
+                        {t("quotes.approval.queuedHint")}
+                      </p>
+                    </>
+                  ) : (
+                    <p role="status">{t("approvalEmail.disabledNotice")}</p>
+                  )}
                 </div>
               )}
             </div>

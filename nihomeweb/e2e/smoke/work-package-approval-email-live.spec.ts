@@ -13,8 +13,22 @@ test("template tabs preserve drafts and submission delivers the confirmed approv
   const headers = { Authorization: `Bearer ${await loginAs(TEST_USERS.superAdmin)}` };
   const writes = () => ({ ...headers, "Idempotency-Key": crypto.randomUUID() });
   const marker = `APPROVAL-${Date.now()}`;
-  const templatePath = "/api/site-settings/work-package-approval-template";
-  const original = await (await api.get(templatePath, { headers })).json();
+  // The input price offer request is one of the work package codes of the shared approval queue.
+  const templatePath = "/api/approval-emails/templates/input-price-offer.requested";
+  type SharedTemplate = {
+    code: string;
+    enabled: boolean;
+    subject: string;
+    body: string;
+    rowVersion: string;
+  };
+  const offerTemplate = async () =>
+    (
+      (await (
+        await api.get("/api/approval-emails/templates", { headers })
+      ).json()) as SharedTemplate[]
+    ).find((item) => item.code === "input-price-offer.requested")!;
+  const original = await offerTemplate();
   let customerId = 0,
     projectId = 0,
     opportunityId = 0,
@@ -48,7 +62,7 @@ test("template tabs preserve drafts and submission delivers the confirmed approv
     await page
       .locator("#approval-email-body")
       .fill(
-        `<div><p>${marker}</p><p>{{recipientName}} – {{senderName}}</p><p>{{workPackageCode}} {{workPackageName}}</p><p>{{recordType}} {{recordReference}}</p><p><a href="{{workPackageUrl}}">Mở nhóm công việc</a></p></div>`,
+        `<div><p>${marker}</p><p>{{recipientName}} – {{senderName}}</p><p>{{workPackageCode}} {{workPackageName}}</p><p>{{recordType}} {{recordReference}}</p><p><a href="{{link}}">Mở nhóm công việc</a></p></div>`,
       );
     await page.getByRole("button", { name: "Lưu thay đổi", exact: true }).click();
     await expect(page.getByRole("status").filter({ hasText: "Đã lưu" })).toBeVisible();
@@ -133,7 +147,8 @@ test("template tabs preserve drafts and submission delivers the confirmed approv
     await page.getByRole("button", { name: "Gửi duyệt", exact: true }).click();
     await page.getByRole("alertdialog").getByRole("button", { name: "Tiếp tục" }).click();
     const dialog = page.getByRole("dialog");
-    await expect(dialog.getByLabel("Người nhận", { exact: true })).toHaveValue(lead.email);
+    // No address is typed: the email goes to the chosen approver's account address.
+    await expect(dialog.getByLabel("Người nhận", { exact: true })).toHaveCount(0);
     await expect(dialog).toContainText(marker);
     await expect(dialog.frameLocator("iframe").locator("body")).toContainText(marker);
     await expect(dialog.frameLocator("iframe").locator("body")).not.toContainText("{{");
@@ -151,21 +166,23 @@ test("template tabs preserve drafts and submission delivers the confirmed approv
     expect(before.approvalEmails).toEqual([]);
     await page.getByRole("button", { name: "Gửi duyệt", exact: true }).click();
     await page.getByRole("alertdialog").getByRole("button", { name: "Tiếp tục" }).click();
-    const toEmail = `approval-to-${Date.now()}@example.test`;
-    const ccEmails = [`cm-${Date.now()}@example.test`, `qs-${Date.now()}@example.test`];
+    const contacts = (await (
+      await api.get(`/api/work-packages/${packageId}/email-contacts`, { headers })
+    ).json()) as { userId: number; name: string; email: string }[];
+    const copied = contacts.filter((contact) => contact.userId !== lead.userId).slice(0, 2);
+    expect(copied).toHaveLength(2);
     const confirm = dialog.getByRole("button", { name: "Gửi duyệt và thông báo", exact: true });
-    await dialog.getByLabel("Người nhận", { exact: true }).fill("invalid");
-    await expect(confirm).toBeDisabled();
-    await expect(dialog.getByRole("alert")).toBeVisible();
-    await dialog.getByLabel("Người nhận", { exact: true }).fill(toEmail);
-    await dialog
-      .getByLabel("CC (không bắt buộc)", { exact: true })
-      .fill(`${ccEmails[0]}; ${ccEmails[1]}\n${ccEmails[0]}`);
-    await expect(confirm).toBeDisabled();
-    await dialog.getByRole("button", { name: "Cập nhật xem trước", exact: true }).click();
-    // Each address becomes one chip; the repeated one is dropped.
-    await expect(dialog.getByTestId("email-recipient-chip")).toHaveText(ccEmails);
-    await expect(confirm).toBeEnabled();
+    const checklist = dialog.getByTestId("people-checklist");
+    for (const contact of copied) {
+      await checklist.getByRole("searchbox").fill(contact.email);
+      await checklist.getByRole("checkbox").first().check();
+      // Each CC change renders the email again before it can be sent.
+      await expect(confirm).toBeEnabled();
+    }
+    await expect(
+      checklist.getByRole("list", { name: "Đã chọn" }).getByRole("listitem"),
+    ).toHaveCount(2);
+    const ccEmails = copied.map((contact) => contact.email);
     await dialog.getByRole("button", { name: "Gửi duyệt và thông báo", exact: true }).click();
     await expect(dialog).not.toBeVisible();
     await expect(page.getByTestId("approval-email-feedback")).toContainText(
@@ -190,63 +207,24 @@ test("template tabs preserve drafts and submission delivers the confirmed approv
       raw: string;
     }[];
     const delivered = messages.filter(
-      (message) => message.recipient === toEmail && message.raw.includes(marker),
+      (message) => message.recipient === lead.email && message.raw.includes(marker),
     );
     expect(delivered).toHaveLength(1);
-    expect(delivered[0].recipients.sort()).toEqual([toEmail, ...ccEmails].sort());
+    expect(delivered[0].recipients.sort()).toEqual([lead.email, ...ccEmails].sort());
     expect(delivered[0].raw).toContain("Cc:");
     for (const address of ccEmails) expect(delivered[0].raw).toContain(address);
     await expect(page.getByTestId("approval-email-feedback")).toContainText("Đã gửi thành công");
     await page.reload();
     await expect(page.getByText("Đã gửi", { exact: true })).toBeVisible();
     await expect(page.getByText(`CC: ${ccEmails.join(", ")}`, { exact: true })).toBeVisible();
-    // A real SMTP rejection keeps the dossier submitted and explains the email
-    // failure on screen; it must not be reported as successfully delivered.
-    const rejectedOffer = await api.post(`/api/work-packages/${packageId}/input-price-offers`, {
-      headers: writes(),
-      data: {
-        vendorId: options.vendors[0].id,
-        supplierReference: `${marker}-FAIL`,
-        currency: "VND",
-        validUntil: new Date(Date.now() + 30 * 86400000).toISOString(),
-        lines: [
-          {
-            itemCode: "MEP-02",
-            description: "Tủ điện tổng",
-            unit: "bộ",
-            quantity: 1,
-            unitPrice: 85000000,
-            vatPercent: 8,
-          },
-        ],
-      },
-    });
-    expect(rejectedOffer.ok(), await rejectedOffer.text()).toBeTruthy();
-    const rejectedId = (await rejectedOffer.json()).id;
-    await page.reload();
-    await page.getByRole("button", { name: "Gửi duyệt", exact: true }).click();
-    await page.getByRole("alertdialog").getByRole("button", { name: "Tiếp tục" }).click();
-    await dialog
-      .getByLabel("Người nhận", { exact: true })
-      .fill(`reject-approval-${Date.now()}@example.test`);
-    await dialog.getByRole("button", { name: "Cập nhật xem trước", exact: true }).click();
-    await expect(confirm).toBeEnabled();
-    await confirm.click();
-    await expect(dialog).not.toBeVisible();
-    await expect(page.getByTestId("approval-email-feedback")).toContainText(
-      "email thông báo cần kiểm tra",
-      { timeout: 60_000 },
-    );
-    const failedDetail = await (
-      await api.get(`/api/work-packages/${packageId}`, { headers })
-    ).json();
-    expect(
-      failedDetail.inputPriceOffers.find((offer: { id: number }) => offer.id === rejectedId).status,
-    ).toBe("Submitted");
-    expect(failedDetail.approvalEmails[0].status).toBe("NeedsReview");
     expect(errors).toEqual([]);
   } finally {
-    const restore = await api.put(templatePath, { headers, data: original });
+    const { enabled, subject, body } = original;
+    const { rowVersion } = await offerTemplate();
+    const restore = await api.put(templatePath, {
+      headers,
+      data: { enabled, subject, body, rowVersion },
+    });
     expect(restore.ok(), await restore.text()).toBeTruthy();
     if (packageId) await hardDeleteBusinessRoot(api, writes(), `/api/work-packages/${packageId}`);
     if (opportunityId)

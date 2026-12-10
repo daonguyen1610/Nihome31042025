@@ -259,9 +259,10 @@ test.describe("MoM §5 pre-contract department controls", () => {
     await offerCard.getByRole("button", { name: "Gửi duyệt" }).click();
     await page.getByRole("alertdialog").getByRole("button", { name: "Tiếp tục" }).click();
     const approvalDialog = page.getByRole("dialog");
-    const toField = approvalDialog.locator("#approval-to");
-    await toField.focus();
-    const focusSpace = await toField.evaluate((element) => {
+    // CC is picked from NICON users; its search field needs room for the focus ring.
+    const ccSearch = approvalDialog.getByTestId("people-checklist").getByRole("searchbox");
+    await ccSearch.focus();
+    const focusSpace = await ccSearch.evaluate((element) => {
       const scrollArea = element.closest(".overflow-y-auto")!;
       const input = element.getBoundingClientRect();
       const area = scrollArea.getBoundingClientRect();
@@ -269,8 +270,6 @@ test.describe("MoM §5 pre-contract department controls", () => {
     });
     expect(focusSpace.left).toBeGreaterThanOrEqual(4);
     expect(focusSpace.right).toBeGreaterThanOrEqual(4);
-    await approvalDialog.locator("#approval-cc").fill("cm@example.test");
-    await approvalDialog.getByRole("button", { name: "Cập nhật xem trước" }).click();
     await expect(
       approvalDialog
         .frameLocator("iframe")
