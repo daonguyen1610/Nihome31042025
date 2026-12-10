@@ -173,7 +173,7 @@ public class ApprovalEmailDeliveryTests : IDisposable
         await _sut.SendDueAsync(CancellationToken.None);
         await _sut.SendDueAsync(CancellationToken.None);
 
-        Assert.Equal(ApprovalEmail.Sent, row.Status);
+        Assert.Equal((ApprovalEmail.Sent, 1), (row.Status, row.AttemptCount));
         _mail.Verify(m => m.SendEmailWithCcAsync("an@nicon.vn", It.IsAny<IReadOnlyCollection<string>>(), "s", "b", It.IsAny<CancellationToken>()), Times.Once);
     }
 

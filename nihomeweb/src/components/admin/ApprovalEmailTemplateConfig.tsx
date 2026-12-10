@@ -12,8 +12,10 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import EmailTemplateEditor, { EmailTemplateActions } from "./EmailTemplateEditor";
+import { ListPagination } from "./ListPagination";
 
 const STATUSES = ["Pending", "Sending", "Sent", "NeedsAction"] as const;
+const QUEUE_PAGE_SIZE = 20;
 
 /** Templates of the shared approval email queue, and the queue itself with Resend. */
 export default function ApprovalEmailTemplateConfig({
@@ -40,6 +42,8 @@ export default function ApprovalEmailTemplateConfig({
   const [reload, setReload] = useState(0);
   const [status, setStatus] = useState("");
   const [queue, setQueue] = useState<ApprovalEmailQueueItem[]>([]);
+  const [queuePage, setQueuePage] = useState(1);
+  const [queueTotal, setQueueTotal] = useState(0);
   const [queueError, setQueueError] = useState("");
 
   useEffect(() => {
@@ -70,13 +74,18 @@ export default function ApprovalEmailTemplateConfig({
 
   const loadQueue = useCallback(() => {
     adminApi
-      .listApprovalEmails({ status: status || undefined, take: 50 })
+      .listApprovalEmails({
+        status: status || undefined,
+        skip: (queuePage - 1) * QUEUE_PAGE_SIZE,
+        take: QUEUE_PAGE_SIZE,
+      })
       .then(({ data }) => {
         setQueue(data.items);
+        setQueueTotal(data.total);
         setQueueError("");
       })
       .catch((cause) => setQueueError(uiError(cause)));
-  }, [status, uiError]);
+  }, [status, queuePage, uiError]);
 
   useEffect(() => {
     if (active) loadQueue();
@@ -231,7 +240,10 @@ export default function ApprovalEmailTemplateConfig({
             id="approval-queue-status"
             className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
             value={status}
-            onChange={(event) => setStatus(event.target.value)}
+            onChange={(event) => {
+              setStatus(event.target.value);
+              setQueuePage(1);
+            }}
           >
             <option value="">{t("approvalQueue.queue.all")}</option>
             {STATUSES.map((value) => (
@@ -306,6 +318,14 @@ export default function ApprovalEmailTemplateConfig({
               </tbody>
             </table>
           </div>
+        )}
+        {queueTotal > 0 && (
+          <ListPagination
+            page={queuePage}
+            pageSize={QUEUE_PAGE_SIZE}
+            total={queueTotal}
+            onPageChange={setQueuePage}
+          />
         )}
       </div>
     </section>
