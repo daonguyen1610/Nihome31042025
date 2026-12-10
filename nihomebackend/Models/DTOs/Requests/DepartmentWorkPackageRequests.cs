@@ -189,16 +189,30 @@ public sealed class UpsertInputPriceOfferRequest : IConcurrencyRequest
     public string? RowVersion { get; set; }
 }
 
-public sealed class WorkPackageApprovalRecipientsRequest
+public sealed class WorkPackageApprovalRecipientsRequest : IValidatableObject
 {
     /// <summary>The NICON user the sender chose to approve; the department lead when omitted.</summary>
     public int? ApproverUserId { get; set; }
 
-    [StringLength(150)]
+    /// <summary>Active NICON users copied on the request and the result (decision 10/12/2026).</summary>
+    [MaxLength(20)]
+    public List<int> CcUserIds { get; set; } = new();
+
+    /// <summary>Retired: the email goes to the approver's account address. Kept only to refuse old clients.</summary>
     public string? ToEmail { get; set; }
 
-    [MaxLength(20)]
-    public List<string> CcEmails { get; set; } = new();
+    /// <summary>Retired: CC is picked by user. Kept only to refuse old clients.</summary>
+    public List<string>? CcEmails { get; set; }
+
+    public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
+    {
+        if (ToEmail is not null)
+            yield return new("Email người duyệt lấy từ tài khoản người duyệt, không nhập tay. Bỏ trường toEmail rồi thử lại.",
+                [nameof(ToEmail)]);
+        if (CcEmails is not null)
+            yield return new("CC chọn theo người dùng NICON (ccUserIds), không nhập địa chỉ email. Bỏ trường ccEmails rồi thử lại.",
+                [nameof(CcEmails)]);
+    }
 }
 
 public sealed class SubmitBusinessRecordRequest : IConcurrencyRequest

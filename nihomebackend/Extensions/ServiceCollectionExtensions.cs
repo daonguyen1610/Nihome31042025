@@ -163,7 +163,6 @@ public static class ServiceCollectionExtensions
         services.AddScoped<OpportunityAssessmentService>();
         services.AddHostedService<ContractReminderWorker>();
         services.AddScoped<WorkPackageApprovalEmailService>();
-        services.AddHostedService<WorkPackageApprovalEmailWorker>();
         services.AddScoped<ProjectScheduleEmailService>();
         services.AddHostedService<ProjectScheduleEmailWorker>();
         services.AddScoped<ContractCareIdempotencyGuard>();

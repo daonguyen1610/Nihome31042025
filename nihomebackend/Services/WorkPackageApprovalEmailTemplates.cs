@@ -5,8 +5,6 @@ using NihomeBackend.Models;
 namespace NihomeBackend.Services;
 
 public sealed record WorkPackageApprovalTemplate(string Subject, string Body);
-public sealed record WorkPackageApprovalPreview(string PreviewToken, string ToEmail, string Subject, string Body,
-    IReadOnlyList<string>? CcEmails = null);
 
 public static class WorkPackageApprovalEmailTemplates
 {

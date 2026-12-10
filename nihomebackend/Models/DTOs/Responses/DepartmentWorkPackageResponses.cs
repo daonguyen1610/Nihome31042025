@@ -52,7 +52,7 @@ public sealed class DepartmentWorkPackageResponse
     public List<WorkPackageApprovalEmailResponse> ApprovalEmails { get; set; } = new();
 }
 
-public sealed record WorkPackageApprovalEmailResponse(int Id, string RecordType, int RecordId,
+public sealed record WorkPackageApprovalEmailResponse(long Id, string RecordType, int RecordId,
     string ToEmail, string Status, DateTime CreatedAt, DateTime? SentAt, IReadOnlyList<string> CcEmails);
 
 public sealed class InputPriceOfferResponse

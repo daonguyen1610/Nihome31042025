@@ -99,7 +99,7 @@ public sealed class WorkPackageBoqWorkbooksController(
         {
             request.RowVersion = CrmConcurrency.ResolveRequiredRequestToken(Request, request.RowVersion);
             var result = await delegations.DecideAsync(userId, PendingApprovalSources.WorkPackageBoq, revisionId, ApprovalDelegationActions.Of(request.Approved),
-                actor => packages.DecideBoqWorkbookAsync(id, revisionId, request, actor, ct), ct);
+                actor => packages.DecideBoqWorkbookAsync(id, revisionId, request, actor, ct, userId), ct);
             return result is null ? NotFound() : Ok(result);
         });
 
@@ -122,6 +122,10 @@ public sealed class WorkPackageBoqWorkbooksController(
         catch (ProcurementOperationException error)
         {
             return BadRequest(new { message = error.Message });
+        }
+        catch (ContractValidationException error) when (ApprovalEmailErrors.BodyOf(error) is { } body)
+        {
+            return BadRequest(body);
         }
         catch (BoqWorkbookException error)
         {
