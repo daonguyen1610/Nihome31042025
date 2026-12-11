@@ -553,7 +553,7 @@ public class QuotesControllerTests : IntegrationTestBase
         var email = await WithDbAsync(db => db.Users.Where(u => u.Id == crmHead).Select(u => u.Email).SingleAsync());
         async Task SetEmailAsync(string? value) => await WithDbAsync(async db =>
         {
-            (await db.Users.SingleAsync(u => u.Id == crmHead)).Email = value;
+            (await db.Users.SingleAsync(u => u.Id == crmHead)).Email = value!;
             await db.SaveChangesAsync();
         });
         try
@@ -1381,7 +1381,7 @@ public class QuotesControllerTests : IntegrationTestBase
         await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALE"));
         var quoteId = await CreateQuoteAsync();
         var projectId = await AttachSharedProjectAsync(quoteId);
-        // The Procurement head is on the project team but not in the approval chain, so they are copied.
+        // The sender is always copied; the Procurement head is on the project team but not in the approval chain, so they are copied too.
         var managerEmail = await WithDbAsync(async db =>
         {
             var manager = await db.Users.Include(user => user.RoleEntity).SingleAsync(user => user.PhoneNumber == TestDataSeeder.BusinessRolePhonesByCode["DEPT_HEAD:PROCUREMENT"]);
@@ -1407,7 +1407,7 @@ public class QuotesControllerTests : IntegrationTestBase
             $"/api/quotes/{quoteId}/approval-email-preview",
             new { approverUserIds = approvers, rowVersion }));
         preview.GetProperty("ccEmails").EnumerateArray().Select(item => item.GetString())
-            .Should().Equal(managerEmail);
+            .Should().BeEquivalentTo([TestDataSeeder.BusinessRoleEmail("SALE"), managerEmail]);
         (await Client.PostAsJsonAsync($"/api/quotes/{quoteId}/submit", new
         {
             approverUserIds = approvers,
