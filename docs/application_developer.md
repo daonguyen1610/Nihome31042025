@@ -763,7 +763,10 @@ và ủy quyền trước khi gửi, thử lại sau 1, 5, 15, 60 phút (tối �
 (`400 APPROVAL_EMAIL_MISSING`, kèm `people`); lỗi email không bao giờ chặn quyết định duyệt nào khác.
 `ApprovalEmailService.EnsureReachableAsync(code, ids)` và `EnsureDecidersAsync(code, ...)` nhận mã email yêu cầu của luồng:
 mẫu đó tắt (hoặc không có) thì bỏ qua kiểm tra email, vì không gửi gì; `APPROVAL_NO_DECIDER` vẫn chặn khi tập rỗng
-(quyết định 11/12/2026). Email `cm-schedule.withdrawn` và `project-schedule.reassigned` CC thêm người được ủy quyền
+(quyết định 11/12/2026). Danh sách chọn ở frontend đọc `GET /api/approval-emails/enabled` (mọi người đã đăng nhập; trả mã các email
+đang bật) qua `useApprovalEmailSwitches` và `reachableWhen` (`src/lib/people.ts`), nên chỉ ẩn người thiếu email khi email
+yêu cầu của luồng đang bật; `QuoteApprovalEmailService.CandidatesAsync` và cảnh báo `NoEligibleUser` của luồng duyệt báo
+giá theo cùng công tắc. Email `cm-schedule.withdrawn` và `project-schedule.reassigned` CC thêm người được ủy quyền
 đã nhận email yêu cầu của bản ghi đó (`RequestDelegatesAsync` đọc `approval_emails.DelegationId`).
 API (`system.settings` view/manage): `GET|PUT /api/approval-emails/templates[/{code}]`, `POST .../templates/{code}/preview`,
 `GET /api/approval-emails` (`skip`, `take`; trả `total`; `attemptCount` đếm mọi lần thử gửi, lần thành công cũng tính), `GET /api/approval-emails/{id}` (manage), `POST /api/approval-emails/{id}/resend` (manage; `409 APPROVAL_EMAIL_NOT_RESENDABLE`). Hàng đợi hiện ở trang riêng `/admin/email-queue` (cần `system.settings` xem; nút **Gửi lại** cần quản lý), lọc `status` và `code`; tab **Email luồng duyệt** chỉ còn mẫu email và liên kết sang trang đó. Thông báo "Cần xử lý" dẫn tới trang này.
@@ -1905,8 +1908,8 @@ Email duyệt (quyết định của người dùng 25/10/2026; quy tắc chung 
 - Preview nhận `{ approverUserId, ccUserIds }` tuỳ chọn; rỗng thì người duyệt là
   lead, CC rỗng. CC là người dùng đang hoạt động, tối đa 20, bỏ trùng và bỏ người
   duyệt; danh sách gợi ý (`GET .../email-contacts`) chỉ có người có email hợp lệ và
-  xem được nhóm công việc (cùng quy tắc với mở nhóm, `work.packages.view.all` tính là
-  xem được); preview từ chối CC không xem được nhóm (`400`). Người CC thiếu email bị bỏ qua
+  xem được nhóm công việc (có `work.packages.view` và qua cùng quy tắc với mở nhóm,
+  `work.packages.view.all` tính là xem được); preview từ chối CC không xem được nhóm (`400`). Người CC thiếu email bị bỏ qua
   khi gửi (cảnh báo CC thuộc FR-042, chưa làm); `toEmail`/`ccEmails` bị `400`. Người duyệt và CC được gắn vào
   token; submit không ghi đè được.
 - Email đi qua hàng đợi chung (`input-price-offer.*`, `finance-review.*`,

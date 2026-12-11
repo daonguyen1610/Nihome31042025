@@ -273,6 +273,23 @@ public class WorkflowConfigServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task QuoteWorkflow_MemberWithoutEmail_OnlyCountsAsMissing_WhileTheRequestEmailIsOn()
+    {
+        AddCrmMember("DEPT_HEAD", "khong-co-email");
+        var request = ApprovalEmailCatalog.Find(QuoteApprovalEmailService.Requested)!;
+        _db.ApprovalEmailTemplates.Add(new ApprovalEmailTemplate { Code = request.Code, SubjectVi = request.DefaultSubject, BodyVi = request.DefaultBody });
+        _db.SaveChanges();
+        var saved = await _sut.CreateAsync(Req(steps: [(1, "Phòng Kinh doanh kiểm tra", "*:CRM")]));
+        Assert.Equal([(1, "NoEligibleUser")], saved.StepIssues.Select(issue => (issue.Order, issue.Issue)));
+
+        // Decision 11/12/2026: a switched-off email never needs an address.
+        _db.ApprovalEmailTemplates.Single(t => t.Code == QuoteApprovalEmailService.Requested).Enabled = false;
+        _db.SaveChanges();
+
+        Assert.Empty((await _sut.GetByIdAsync(saved.Id))!.StepIssues);
+    }
+
+    [Fact]
     public async Task Get_QuoteWorkflow_FlagsAnyMemberStepOfADepartmentWithNoMembers()
     {
         var saved = await _sut.CreateAsync(Req(steps: [(1, "Phòng Kinh doanh kiểm tra", "*:CRM")]));

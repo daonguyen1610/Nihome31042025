@@ -69,11 +69,17 @@ public sealed class QuoteApprovalEmailService(AppDbContext db, IDataProtectionPr
         return chain;
     }
 
-    /// <summary>The people who may approve the first step (kept for single-step clients).</summary>
+    /// <summary>
+    /// The people who may approve the first step (kept for single-step clients). People without an email are left out
+    /// only while the request email is on (decision 11/12/2026).
+    /// </summary>
     public async Task<IReadOnlyList<QuoteApprovalCandidateResponse>> CandidatesAsync(int callerId, int? ownerUserId,
-        int? creatorUserId, CancellationToken ct) =>
-        (await ChainAsync(callerId, ownerUserId, creatorUserId, ct))[0].Candidates
-            .Where(user => ApprovalEmailRecipients.HasEmail(user.Email)).ToList();
+        int? creatorUserId, CancellationToken ct)
+    {
+        var emailRequired = await Emails.IsEnabledAsync(Requested, ct);
+        return (await ChainAsync(callerId, ownerUserId, creatorUserId, ct))[0].Candidates
+            .Where(user => !emailRequired || ApprovalEmailRecipients.HasEmail(user.Email)).ToList();
+    }
 
     /// <summary>
     /// Fixes the chain for a submission: the chosen person for each step that needs a choice,

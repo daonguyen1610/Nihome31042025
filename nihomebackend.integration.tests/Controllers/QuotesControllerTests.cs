@@ -1450,6 +1450,36 @@ public class QuotesControllerTests : IntegrationTestBase
     }
 
     [Fact]
+    public async Task EnabledApprovalEmails_AreReadableBySenders_AndLeaveOutSwitchedOffOnes()
+    {
+        // Pickers read this list to decide whether to hide people without an email (decision 11/12/2026).
+        const string path = "/api/approval-emails/enabled";
+        var code = QuoteApprovalEmailService.Requested;
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALE"));
+        async Task<List<string?>> EnabledAsync() =>
+            (await ReadJsonAsync(await Client.GetAsync(path))).EnumerateArray().Select(item => item.GetString()).ToList();
+
+        (await EnabledAsync()).Should().Contain(code);
+        await WithDbAsync(async db =>
+        {
+            (await db.ApprovalEmailTemplates.SingleAsync(t => t.Code == code)).Enabled = false;
+            await db.SaveChangesAsync();
+        });
+        try
+        {
+            (await EnabledAsync()).Should().NotContain(code);
+        }
+        finally
+        {
+            await WithDbAsync(async db =>
+            {
+                (await db.ApprovalEmailTemplates.SingleAsync(t => t.Code == code)).Enabled = true;
+                await db.SaveChangesAsync();
+            });
+        }
+    }
+
+    [Fact]
     public async Task ApprovalTemplates_LiveOnTheSharedPage_AndRejectUnsafeContent()
     {
         const string path = "/api/approval-emails/templates";

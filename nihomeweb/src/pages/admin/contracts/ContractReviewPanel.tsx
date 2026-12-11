@@ -1,10 +1,10 @@
-import { useState } from "react";
+import { useApprovalEmailSwitches } from "@/hooks/useApprovalEmailSwitches";
+import { useState, useMemo } from "react";
 import { stepRoleLabel } from "@/lib/approvalStepLabel";
 import { Check, Loader2, X } from "lucide-react";
 import { useI18n } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
-import { candidatesWithoutEmail, personOption } from "@/lib/people";
-import { hasValidEmail } from "@/lib/validation";
+import { candidatesWithoutEmail, personOption, reachableWhen } from "@/lib/people";
 import { useUiError } from "@/hooks/useUiError";
 import { useToast } from "@/hooks/use-toast";
 import { useConfirm } from "@/components/ui/confirmation";
@@ -113,7 +113,12 @@ export function ContractReviewPanel({ contract, currentUserId, canSubmit, onChan
     }
   };
 
-  const { people: noEmail, everyoneMissingEmail } = candidatesWithoutEmail(chain?.steps ?? []);
+  const emailRequired = useApprovalEmailSwitches()("contract.review-requested");
+  const reachable = useMemo(() => reachableWhen(emailRequired), [emailRequired]);
+  const { people: noEmail, everyoneMissingEmail } = candidatesWithoutEmail(
+    chain?.steps ?? [],
+    emailRequired,
+  );
   const nextText =
     contract.status === "Draft"
       ? t("contracts.review.next.draft")
@@ -314,7 +319,7 @@ export function ContractReviewPanel({ contract, currentUserId, canSubmit, onChan
                         }
                         placeholder={t("contracts.review.selectApprover")}
                         options={step.candidates
-                          .filter(hasValidEmail)
+                          .filter(reachable)
                           .map((person) => personOption(person, t))}
                       />
                     )}

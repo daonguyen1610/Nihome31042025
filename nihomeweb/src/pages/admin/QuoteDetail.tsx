@@ -1,3 +1,4 @@
+import { useApprovalEmailSwitches } from "@/hooks/useApprovalEmailSwitches";
 import { useUiError } from "@/hooks/useUiError";
 import { stepRoleLabel } from "@/lib/approvalStepLabel";
 import { useUploadLimit } from "@/hooks/useUploadLimit";
@@ -35,8 +36,7 @@ import AdminLayout from "@/components/layout/AdminLayout";
 import AdminFilePreview from "@/components/admin/AdminFilePreview";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { MultiFilePicker } from "@/components/ui/multi-file-picker";
-import { candidatesWithoutEmail, personOption } from "@/lib/people";
-import { hasValidEmail } from "@/lib/validation";
+import { candidatesWithoutEmail, personOption, reachableWhen } from "@/lib/people";
 import { selectQuoteFinanceReview } from "@/lib/financeReview";
 import { DeletionImpactDialog } from "@/components/admin/DeletionImpactDialog";
 import { QuoteProjectBoqSource } from "@/components/admin/QuoteProjectBoqSource";
@@ -264,7 +264,12 @@ const AdminQuoteDetail = () => {
     !step.everyoneApproves && chosenApprovers[index] != null ? [chosenApprovers[index]!] : [],
   );
   // People without a valid email cannot be emailed, so they are not offered (FR-042).
-  const { people: noEmail, everyoneMissingEmail } = candidatesWithoutEmail(approvalChain);
+  const emailRequired = useApprovalEmailSwitches()("quote.approval-requested");
+  const reachable = useMemo(() => reachableWhen(emailRequired), [emailRequired]);
+  const { people: noEmail, everyoneMissingEmail } = candidatesWithoutEmail(
+    approvalChain,
+    emailRequired,
+  );
   const chainReady =
     approvalChain.length > 0 &&
     !everyoneMissingEmail &&
@@ -1944,7 +1949,7 @@ const AdminQuoteDetail = () => {
                     ),
                   );
                   const options = step.candidates.filter(
-                    (c) => !takenElsewhere.has(c.id) && hasValidEmail(c),
+                    (c) => !takenElsewhere.has(c.id) && reachable(c),
                   );
                   return (
                     <li

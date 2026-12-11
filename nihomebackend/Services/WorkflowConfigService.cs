@@ -317,6 +317,10 @@ public class WorkflowConfigService(AppDbContext db, ILogger<WorkflowConfigServic
         CancellationToken ct)
     {
         var references = roleCodes.Select(code => (Text: code, Reference: RoleReference.Parse(code))).ToList();
+        // A switched-off request email never needs an address (decision 11/12/2026).
+        var emailRequired = await db.ApprovalEmailTemplates.AsNoTracking()
+            .AnyAsync(t => t.Code == QuoteApprovalEmailService.Requested && t.Enabled, ct);
+        bool Reachable(string? email) => !emailRequired || ContactValidation.IsValidEmail(email ?? "");
         var codes = references.Select(r => r.Reference.RoleCode).Distinct().ToList();
         var groupCodes = references.Select(r => r.Reference.DepartmentCode).OfType<string>().Distinct().ToList();
         var groups = await db.RoleGroups.AsNoTracking().Where(g => groupCodes.Contains(g.Code))
@@ -349,7 +353,7 @@ public class WorkflowConfigService(AppDbContext db, ILogger<WorkflowConfigServic
             var approvers = members.Where(user => Held(user.RoleId, groupId) == QuoteApproverActions.Length).ToList();
             return members.Count == 0 ? NoEligibleUser
                 : approvers.Count == 0 ? RoleCannotApprove
-                : !approvers.Any(user => ContactValidation.IsValidEmail(user.Email)) ? NoEligibleUser
+                : !approvers.Any(user => Reachable(user.Email)) ? NoEligibleUser
                 : null;
         }
         foreach (var (text, reference) in references)
@@ -374,7 +378,7 @@ public class WorkflowConfigService(AppDbContext db, ILogger<WorkflowConfigServic
             var issue = !role.IsActive ? RoleInactive
                 : Held(role.Id, groupId) < QuoteApproverActions.Length ? RoleCannotApprove
                 : !users.Any(user => user.RoleId == role.Id && (groupId == null || user.DepartmentRoleGroupId == groupId) &&
-                    ContactValidation.IsValidEmail(user.Email)) ? NoEligibleUser
+                    Reachable(user.Email)) ? NoEligibleUser
                 : null;
             if (issue is not null) issues[text] = new RoleIssue(text, role.LabelKey, role.Name, issue);
         }

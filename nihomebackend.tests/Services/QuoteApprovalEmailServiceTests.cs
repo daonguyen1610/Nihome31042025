@@ -137,6 +137,21 @@ public sealed class QuoteApprovalEmailServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task NextStep_WithoutEmail_DoesNotBlock_WhenTheRequestEmailIsSwitchedOff()
+    {
+        // Decision 11/12/2026: an email that is never sent never needs an address.
+        var (quote, _, _) = await SeedPendingQuoteAsync();
+        var next = new ApplicationUser { Email = "", PhoneNumber = "0901234006", FullName = "BGĐ", IsActive = true };
+        db.Users.Add(next);
+        (await db.ApprovalEmailTemplates.SingleAsync(t => t.Code == QuoteApprovalEmailService.Requested)).Enabled = false;
+        await db.SaveChangesAsync();
+
+        await CreateService().QueueNextStepAsync(quote.Id, next.Id, default);
+
+        Assert.Empty(db.ChangeTracker.Entries<ApprovalEmail>());
+    }
+
+    [Fact]
     public async Task NextStep_QueuesTheRequestForTheNextApprover()
     {
         var (quote, owner, _) = await SeedPendingQuoteAsync();

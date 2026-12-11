@@ -1,10 +1,10 @@
-import { useCallback, useEffect, useState } from "react";
+import { useApprovalEmailSwitches } from "@/hooks/useApprovalEmailSwitches";
+import { useCallback, useEffect, useState, useMemo } from "react";
 import { Link } from "react-router-dom";
 import { Loader2 } from "lucide-react";
 import { useI18n } from "@/lib/i18n";
 import { stepRoleLabel } from "@/lib/approvalStepLabel";
-import { candidatesWithoutEmail, personOption } from "@/lib/people";
-import { hasValidEmail } from "@/lib/validation";
+import { candidatesWithoutEmail, personOption, reachableWhen } from "@/lib/people";
 import { formatDate } from "@/lib/displaySettings";
 import { useUiError } from "@/hooks/useUiError";
 import { useToast } from "@/hooks/use-toast";
@@ -95,7 +95,12 @@ export function OpportunityAssessmentPanel({
   const [busy, setBusy] = useState(false);
   const [chain, setChain] = useState<OpportunityAssessmentChain | null>(null);
   const [approvers, setApprovers] = useState<(number | null)[]>([]);
-  const { people: noEmail, everyoneMissingEmail } = candidatesWithoutEmail(chain?.steps ?? []);
+  const emailRequired = useApprovalEmailSwitches()("opportunity.assessment-requested");
+  const reachable = useMemo(() => reachableWhen(emailRequired), [emailRequired]);
+  const { people: noEmail, everyoneMissingEmail } = candidatesWithoutEmail(
+    chain?.steps ?? [],
+    emailRequired,
+  );
   const [dialog, setDialog] = useState<"return" | "stop" | null>(null);
   const [reason, setReason] = useState("");
   const [lostReason, setLostReason] = useState("");
@@ -189,9 +194,7 @@ export function OpportunityAssessmentPanel({
       // A step that only one person can decide is filled in; the sender picks otherwise.
       setApprovers(
         loaded.steps.map((step) =>
-          !step.everyoneApproves &&
-          step.candidates.length === 1 &&
-          hasValidEmail(step.candidates[0])
+          !step.everyoneApproves && step.candidates.length === 1 && reachable(step.candidates[0])
             ? step.candidates[0].id
             : null,
         ),
@@ -551,7 +554,7 @@ export function OpportunityAssessmentPanel({
                           }
                           placeholder={t("opportunities.assessment.selectApprover")}
                           options={step.candidates
-                            .filter(hasValidEmail)
+                            .filter(reachable)
                             .map((person) => personOption(person, t))}
                         />
                       </>

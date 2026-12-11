@@ -159,9 +159,11 @@ public sealed class WorkPackageApprovalEmailService(AppDbContext db, IDataProtec
         return users.Where(user => approvers.Contains(user.UserId)).ToList();
     }
 
-    /// <summary>The people among <paramref name="userIds"/> whose role reads every work package.</summary>
-    public Task<IReadOnlySet<int>> ViewAllHoldersAsync(IReadOnlyCollection<int> userIds, CancellationToken ct) =>
-        permissions.FilterByRolePermissionAsync(userIds, "work.packages.view.all", ct);
+    /// <summary>The people among <paramref name="userIds"/> whose role opens work packages, and those who read every one.</summary>
+    public async Task<(IReadOnlySet<int> Openers, IReadOnlySet<int> ViewAll)> PackageRightsAsync(
+        IReadOnlyCollection<int> userIds, CancellationToken ct) =>
+        (await permissions.FilterByRolePermissionAsync(userIds, "work.packages.view", ct),
+            await permissions.FilterByRolePermissionAsync(userIds, "work.packages.view.all", ct));
 
     /// <summary>Every active NICON user with a valid email; the package service keeps only those who may open the package.</summary>
     public Task<IReadOnlyList<WorkPackageApproverOption>> ListEmailContactsAsync(

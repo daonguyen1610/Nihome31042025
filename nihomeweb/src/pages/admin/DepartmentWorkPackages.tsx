@@ -98,7 +98,7 @@ import { ADMIN_PERMS } from "@/lib/adminPermissions";
 import { formatDate } from "@/lib/displaySettings";
 import { formatFileSize } from "@/lib/numberFormat";
 import { translateError, useI18n } from "@/lib/i18n";
-import { hasValidEmail, isValidEmail } from "@/lib/validation";
+import { isValidEmail } from "@/lib/validation";
 import { cn } from "@/lib/utils";
 import {
   adminApi,
@@ -320,6 +320,7 @@ const completionStepIcon = (state: CompletionStepState) => {
 const DepartmentWorkPackages = () => {
   const {
     LIST_PAGE_SIZE,
+    canConfirm,
     id,
     location,
     params,
@@ -2204,7 +2205,9 @@ const DepartmentWorkPackages = () => {
                   selected={approvalCcIds}
                   onChange={chooseCc}
                 />
-                <p className="text-xs text-muted-foreground">{t("approvalEmail.ccPickHint")}</p>
+                <p className="text-xs text-muted-foreground">
+                  {t("approvalEmail.ccPickHintViewers")}
+                </p>
                 {approvalError && (
                   <p role="alert" className="text-sm text-destructive">
                     {approvalError}
@@ -2427,12 +2430,10 @@ const DepartmentWorkPackages = () => {
                 ariaLabel={t("workPackages.field.approver")}
                 options={[
                   ...(detail?.leadUserId !== taskForm.assigneeUserId &&
-                  !(leadUser && !hasValidEmail(leadUser))
+                  !(leadUser && !canConfirm(leadUser))
                     ? [{ value: "lead", label: t("workPackages.approver.assigner") }]
                     : []),
-                  ...approverCandidates
-                    .filter((user) => hasValidEmail(user))
-                    .map((user) => personOption(user, t)),
+                  ...approverCandidates.filter(canConfirm).map((user) => personOption(user, t)),
                 ]}
               />
               {/* The approver gets the confirmation request by email (FR-042). */}

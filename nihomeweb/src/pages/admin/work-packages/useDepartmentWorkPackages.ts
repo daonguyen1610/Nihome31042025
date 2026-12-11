@@ -1,3 +1,4 @@
+import { useApprovalEmailSwitches } from "@/hooks/useApprovalEmailSwitches";
 import { ROLE_CODES } from "@/lib/auth";
 import { BUSINESS_FILE_MAX_MB } from "@/lib/businessFileRules";
 import { useUploadLimit } from "@/hooks/useUploadLimit";
@@ -9,7 +10,7 @@ import { Field, ChoiceGrid, ReviewCheck, PriceOfferDialog, Summary } from "./Wor
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { FieldScope } from "@/components/ui/field-scope";
 import { useConfirm } from "@/components/ui/confirmation";
-import { mergePeople, personOption } from "@/lib/people";
+import { mergePeople, personOption, reachableWhen } from "@/lib/people";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { PeopleChecklist } from "@/components/admin/PeopleChecklist";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -73,7 +74,6 @@ import { newIdempotencyKey } from "@/lib/api";
 import { extractApiError } from "@/lib/apiError";
 import { ADMIN_PERMS } from "@/lib/adminPermissions";
 import { translateError, useI18n } from "@/lib/i18n";
-import { hasValidEmail } from "@/lib/validation";
 import { cn } from "@/lib/utils";
 import {
   adminApi,
@@ -127,6 +127,10 @@ export function useDepartmentWorkPackages() {
   // Per-file limit for task attachments from Settings; null until loaded (the server still checks).
   const taskUploadLimitMb = useUploadLimit("workTasks");
   const confirmAction = useConfirm();
+  const emailOn = useApprovalEmailSwitches();
+  // Pickers keep people without an email only while the flow's request email is off (decision 11/12/2026).
+  const confirmEmailOn = emailOn("work-task.confirm-requested");
+  const canConfirm = useMemo(() => reachableWhen(confirmEmailOn), [confirmEmailOn]);
   const LIST_PAGE_SIZE = 20;
   const { id } = useParams();
   const location = useLocation();
@@ -666,8 +670,8 @@ export function useDepartmentWorkPackages() {
       mergePeople([
         ...approverCandidates,
         ...(leadUser && leadUser.userId !== taskForm.assigneeUserId ? [leadUser] : []),
-      ]).filter((user) => !hasValidEmail(user)),
-    [approverCandidates, leadUser, taskForm.assigneeUserId],
+      ]).filter((user) => !canConfirm(user)),
+    [approverCandidates, leadUser, taskForm.assigneeUserId, canConfirm],
   );
   const orderedTasks = useMemo(() => {
     const tasks = detail?.tasks ?? [];
@@ -1441,9 +1445,18 @@ export function useDepartmentWorkPackages() {
         .catch(() => setEmailContacts([]));
       const { data: options } = await adminApi.listWorkPackageApprovers(packageId);
       const candidates = options.filter((option) => option.userId !== authorId);
-      const eligible = candidates.filter(hasValidEmail);
+      const canApprove = reachableWhen(
+        emailOn(
+          boqId
+            ? "work-package-boq.requested"
+            : offerId
+              ? "input-price-offer.requested"
+              : "finance-review.requested",
+        ),
+      );
+      const eligible = candidates.filter(canApprove);
       const withoutEmail = candidates
-        .filter((option) => !hasValidEmail(option))
+        .filter((option) => !canApprove(option))
         .map((option) => option.name);
       setApproverNamesWithoutEmail(withoutEmail);
       if (eligible.length === 0) {
@@ -1647,6 +1660,7 @@ export function useDepartmentWorkPackages() {
     await run?.(reason);
   };
   return {
+    canConfirm,
     LIST_PAGE_SIZE,
     id,
     location,

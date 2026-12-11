@@ -31,6 +31,7 @@ export interface ApprovalEmailQueueItem {
 }
 
 export const approvalEmailsApi = {
+  listEnabledApprovalEmails: () => api.get<string[]>("/approval-emails/enabled"),
   listApprovalEmailTemplates: () => api.get<ApprovalEmailTemplate[]>("/approval-emails/templates"),
   saveApprovalEmailTemplate: (
     code: string,

@@ -1,3 +1,5 @@
+import { useApprovalEmailSwitches } from "@/hooks/useApprovalEmailSwitches";
+import { reachableWhen } from "@/lib/people";
 import { Link } from "react-router-dom";
 import { useUiError } from "@/hooks/useUiError";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -57,7 +59,6 @@ import { todayIsoDate } from "@/lib/displaySettings";
 import { randomId } from "@/lib/randomId";
 import { saveBlob } from "@/lib/boqWorkbook";
 import { extractDownloadError } from "@/lib/apiError";
-import { hasValidEmail } from "@/lib/validation";
 
 interface ProjectMasterScheduleProps {
   projectId: number;
@@ -250,10 +251,6 @@ const fromItem = (item: ProjectScheduleItemResponse): DraftItem => ({
 });
 
 /** "1.1 FS, 2.2 SS +2d": each link by its predecessor's WBS code, type and lag. */
-// Only people with a valid email can be chosen to approve: the request is emailed to them (FR-042).
-const reachable = <T extends { email?: string | null }>(options: T[]) =>
-  options.filter(hasValidEmail);
-
 const linksLabel = (item: DraftItem, byId: Map<string, DraftItem>) =>
   item.predecessors
     .map((link) => {
@@ -270,6 +267,13 @@ export const ProjectMasterSchedule = ({
   projectStart,
   projectEnd,
 }: ProjectMasterScheduleProps) => {
+  // Only people with a valid email can be chosen while the request is emailed to them (FR-042).
+  const emailRequired = useApprovalEmailSwitches()("project-schedule.approval-requested");
+  const canReceive = useMemo(() => reachableWhen(emailRequired), [emailRequired]);
+  const reachable = useCallback(
+    <T extends { email?: string | null }>(options: T[]) => options.filter(canReceive),
+    [canReceive],
+  );
   const uiError = useUiError();
   const { t, lang } = useI18n();
   const { has } = usePermissions();
@@ -356,7 +360,7 @@ export const ProjectMasterSchedule = ({
     setCollapsed(new Set());
     setEditorOpen(canManage && response.data.revisions.length === 0);
     setError(null);
-  }, [canManage, projectEnd, projectId, projectStart]);
+  }, [canManage, projectEnd, projectId, projectStart, reachable]);
 
   useEffect(() => {
     void reload().catch((reason: unknown) => setError(uiError(reason, t("common.error"))));
@@ -371,7 +375,7 @@ export const ProjectMasterSchedule = ({
   const editableDraft = canManage && canEditSelected;
   const approverOptions = reachable(schedule?.approverOptions ?? []);
   const approversWithoutEmail = (schedule?.approverOptions ?? []).filter(
-    (user) => !hasValidEmail(user),
+    (user) => !canReceive(user),
   );
   const noEmailNote = approversWithoutEmail.length > 0 && (
     <p role="alert" className="text-sm text-destructive">

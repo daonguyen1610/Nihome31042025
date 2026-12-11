@@ -201,7 +201,8 @@ public sealed class WorkPackageApprovalEmailsTests(NihomeWebApplicationFactory f
             return user.Id;
         });
         var bgdId = await UserIdAsync("BGD");
-        await AuthTestHelper.AuthenticateAsync(Client, AuthTestHelper.LoginAsSuperAdminAsync);
+        // The department's own staff sends the dossier.
+        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "PROCUREMENT"));
 
         var contacts = await ReadJsonAsync(await Client.GetAsync($"/api/work-packages/{seed.PackageId}/email-contacts"));
         var ids = contacts.EnumerateArray().Select(item => item.GetProperty("userId").GetInt32()).ToList();

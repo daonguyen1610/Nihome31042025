@@ -75,9 +75,10 @@ public sealed partial class DepartmentWorkPackageService
     private async Task<HashSet<int>> PackageViewersAsync(int packageId, IReadOnlyCollection<int> userIds, CancellationToken ct)
     {
         var package = await BaseQuery().SingleAsync(item => item.Id == packageId, ct);
-        var viewAll = await approvalEmails.ViewAllHoldersAsync(userIds, ct);
+        // The link opens the package page, which needs work.packages.view as well as access to this package.
+        var (openers, viewAll) = await approvalEmails.PackageRightsAsync(userIds, ct);
         var viewers = new HashSet<int>();
-        foreach (var userId in userIds)
+        foreach (var userId in userIds.Where(openers.Contains))
             if (await CanViewAsync(package, userId, viewAll.Contains(userId), ct)) viewers.Add(userId);
         return viewers;
     }

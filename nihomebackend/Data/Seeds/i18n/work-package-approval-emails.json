@@ -200,12 +200,12 @@
     "ja": "承認依頼は提出済みですが、メール送信状況の確認が必要です。状態を確認するか管理者に連絡してください。"
   },
   {
-    "key": "approvalEmail.ccPickHint",
+    "key": "approvalEmail.ccPickHintViewers",
     "category": "workPackages",
-    "vi": "Người được CC nhận bản sao email gửi duyệt và email kết quả. Chỉ người dùng NICON có email mới có trong danh sách.",
-    "en": "People in CC get a copy of the approval request and of the result. Only NICON users with an email are listed.",
-    "zh": "抄送人会收到审批请求邮件和结果邮件的副本。列表中只有有邮箱的NICON用户。",
-    "ja": "CCの人は承認依頼メールと結果メールの写しを受け取ります。メールアドレスのあるNICONユーザーだけが表示されます。"
+    "vi": "Người được CC nhận bản sao email gửi duyệt và email kết quả. Danh sách chỉ gồm người dùng NICON có email và xem được nhóm công việc này.",
+    "en": "People in CC get a copy of the approval request and of the result. Only NICON users with an email who can view this work package are listed.",
+    "zh": "抄送人会收到审批请求邮件和结果邮件的副本。列表中只有有邮箱且能查看此工作组的NICON用户。",
+    "ja": "CCの人は承認依頼メールと結果メールの写しを受け取ります。メールアドレスがあり、この作業パッケージを閲覧できるNICONユーザーだけが表示されます。"
   },
   {
     "key": "approvalEmail.disabledNotice",
