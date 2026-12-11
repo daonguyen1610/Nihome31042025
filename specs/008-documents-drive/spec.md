@@ -2,7 +2,7 @@
 
 **Module**: 008-documents-drive (module spec sống, không phải feature spec)
 
-**Cập nhật**: 2026-12-04
+**Cập nhật**: 2026-12-11
 
 **Nguồn**: `docs/user_guide.md` mục 3.0 (Tài liệu dự án), 3.7, 13; `docs/application_developer.md` mục 18.3; hiến pháp (Drive và `ProjectDocumentCategory`)
 
@@ -36,21 +36,22 @@ Các sơ đồ dưới đây vẽ luồng đã giao, lấy từ User Story 2 đ�
 ### Tải tệp và đồng bộ lên Drive
 
 ```mermaid
-flowchart TD
-  A["Tải tệp lên một danh mục"] --> B["Lưu trên máy chủ: Pending"]
-  B --> C{"Drive đang kết nối?"}
-  C -->|"Không"| D["Giữ Pending, chờ nối lại"]
-  D --> C
-  C -->|"Có"| E["Processing: đẩy lên đúng thư mục Drive của dự án"]
-  E --> F{"Kết quả"}
-  F -->|"Thành công"| G["Synced, có liên kết Drive, kiểm tra nội dung, xóa bản tạm"]
-  F -->|"Lỗi tạm thời: hết thời gian chờ, mất mạng, giới hạn tần suất"| H["Giữ Pending, thử lại sau 1 phút, không tính lượt thử"]
-  F -->|"Lỗi cấu hình, đăng nhập hoặc hết dung lượng"| I["Giữ Pending, thử lại sau 5 phút, không tính lượt thử"]
-  F -->|"Lỗi riêng của tệp"| J{"Đã thử 3 lần?"}
-  H --> E
-  I --> E
-  J -->|"Chưa"| E
-  J -->|"Rồi"| K["Failed, thông báo Admin một lần, vẫn gửi lại thủ công được"]
+stateDiagram-v2
+  state "Pending" as Pending
+  state "Processing" as Processing
+  state "Synced" as Synced
+  state "Failed" as Failed
+  state "Missing: Không tìm thấy trên Drive" as Missing
+  [*] --> Pending: Tải tệp lên một danh mục, lưu trên máy chủ
+  Pending --> Pending: Drive chưa kết nối, chờ nối lại
+  Pending --> Processing: Drive đang kết nối, đẩy lên đúng thư mục của dự án
+  Processing --> Synced: Có liên kết Drive, kiểm tra nội dung, xóa bản tạm
+  Processing --> Pending: Lỗi tạm thời thử lại sau 1 phút, lỗi cấu hình, đăng nhập hoặc dung lượng thử lại sau 5 phút, không tính lượt thử
+  Processing --> Pending: Lỗi riêng của tệp, thử lại đến 3 lần
+  Processing --> Failed: Lỗi riêng của tệp sau 3 lần, thông báo Admin một lần
+  Failed --> Pending: Gửi lại thủ công
+  Synced --> Missing: Kiểm tra định kỳ không thấy tệp
+  Missing --> Pending: Gửi lại khi máy chủ còn bản gốc
 ```
 
 Tệp lớn hơn 8 MB tải theo từng phần và tiếp tục được trong 24 giờ, không tạo bản trùng.
@@ -203,8 +204,8 @@ Thành viên dự án chỉ thấy tài liệu thuộc loại hồ sơ mình có
 - **FR-006** (Implemented): Hệ thống MUST phân ba loại lỗi đồng bộ (tạm thời thử lại sau 1 phút, cấu hình hoặc đăng nhập hoặc dung lượng thử lại sau 5 phút, lỗi riêng của tệp thử tối đa 3 lần rồi Failed). Chỉ lỗi riêng của tệp MUST tính vào giới hạn 3 lần.
 - **FR-007** (Implemented): Hai công tắc hướng xóa MUST đọc từ Cài đặt Drive, mặc định Xóa trên web xóa trên Drive tắt, Xóa trên Drive xóa trên web bật (hiến pháp, Principle III).
 - **FR-008** (Implemented): Kiểm tra tệp MUST chạy theo chu kỳ cấu hình, chỉ đổi trạng thái, và MUST NOT gỡ hồ sơ hoặc đụng tới Drive. Lỗi mạng, thời gian chờ, thiếu quyền hoặc mất kết nối MUST NOT đổi trạng thái tệp.
-- **FR-009** (Implemented): Tệp phát sinh từ phân hệ khác MUST xóa hoặc thay ở phân hệ đó. Tệp đang được QA/QC, QS, hồ sơ Ý tưởng, bằng chứng RFQ hoặc bằng chứng cung ứng của đề xuất nguồn lực tham chiếu MUST NOT xóa. Thông báo chặn xoá hiện là tiếng Anh, trái hiến pháp Principle VI.
-- **FR-010** (Implemented): Tải xuống MUST luôn qua hệ thống để kiểm quyền. Quyền đọc MUST theo phân hệ hoặc danh mục. Tài liệu `02_HopDong` và `07_TaiChinh` MUST cần quyền xem thanh toán, trừ PM, người tạo dự án và người có quyền xem tất cả (PRD v2 mục 7).
+- **FR-009** (Partial): Tệp phát sinh từ phân hệ khác MUST xóa hoặc thay ở phân hệ đó. Tệp đang được QA/QC, QS, hồ sơ Ý tưởng, bằng chứng RFQ hoặc bằng chứng cung ứng của đề xuất nguồn lực tham chiếu MUST NOT xóa. Khoảng trống: thông báo chặn xóa là chuỗi cố định trong server, chưa có đủ bản Việt, Anh, Trung, Nhật, trái hiến pháp Principle VI (ví dụ `ProjectDocumentService.EnsureConstructionEvidenceIsUnlinkedAsync` chỉ có tiếng Việt).
+- **FR-010** (Partial): Tải xuống MUST luôn qua hệ thống để kiểm quyền. Quyền đọc MUST theo phân hệ hoặc danh mục. Tài liệu `02_HopDong` và `07_TaiChinh` MUST cần quyền xem thanh toán, trừ PM và người có quyền xem tất cả; PRD2 mục 7 (`docs/Nicon/MoMs/2026-11-19/`) ghi 07_TaiChinh chỉ Kế toán, PM, BGĐ xem. Khoảng trống: `ProjectDocumentService.CanAccessProjectAsync` còn cho người tạo dự án xem mọi danh mục, kể cả 07_TaiChinh, nên một người Kinh doanh tạo dự án đọc được tài liệu tài chính; cần sửa code và test (rủi ro phân quyền).
 - **FR-011** (Implemented): Tải tệp lớn hơn 8 MB MUST gửi từng phần, tiếp tục được trong 24 giờ, và MUST NOT tạo bản trùng khi tệp đã lưu xong.
 - **FR-012** (Implemented): Mọi lần đổi trạng thái đồng bộ MUST ghi nhật ký. Admin MUST nhận cảnh báo ngừng đồng bộ và cảnh báo tệp mất hoặc hỏng, mỗi loại tối đa một lần trong 24 giờ.
 - **FR-013** (Implemented): Đổi mã dự án MUST đổi tên thư mục Drive qua hàng đợi chạy lại được, không tạo thư mục mới (xem `001-projects`).
