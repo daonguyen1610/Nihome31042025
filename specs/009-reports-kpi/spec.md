@@ -2,7 +2,7 @@
 
 **Module**: 009-reports-kpi (module spec sống, không phải feature spec)
 
-**Cập nhật**: 2026-12-04
+**Cập nhật**: 2026-12-11
 
 **Nguồn**: `docs/user_guide.md` mục 2.5.4, 3.1.5 (tỷ lệ trúng thầu), 3.8; `docs/application_developer.md` mục 14
 
@@ -24,7 +24,7 @@ Báo cáo dự án (xem và xuất XLSX hoặc PDF), tỷ lệ trúng thầu (m�
 | KPI: 11 vị trí, 33 chỉ số mặc định, 5 tiêu chí | Partial | 29 chỉ số có nguồn số liệu, 4 chưa có nguồn |
 | Loại trừ có duyệt, khiếu nại, khóa kỳ | Implemented | |
 | Cấu hình KPI trong giao diện, dịch nội dung | Implemented | |
-| Nguồn cho 4 chỉ số KPI còn thiếu | Open decision | Q-17 |
+| Nguồn cho 4 chỉ số KPI còn thiếu | Target | Nguồn đã định nghĩa ở PRD2 mục 6 (FR-019); chờ dữ liệu từ P&L dự án (GY2 Q-04) và phiếu tuyển dụng, phiếu hành chính của M0 |
 | Tỷ lệ 70/30, mục tiêu từng chỉ số | Open decision | PRD v2 mục 6: 70/30 là đề xuất, Ban giám đốc chốt. Mặc định 70, cấu hình được; mục tiêu để trống cho NICON nhập |
 
 ## Sơ đồ luồng
@@ -34,14 +34,14 @@ Các sơ đồ dưới đây vẽ luồng đã giao, lấy từ User Story 2 đ�
 ### Từ bản ghi nguồn đến khóa kỳ KPI
 
 ```mermaid
-flowchart TD
-  A["Bản ghi nguồn: công việc Đã xác nhận KPI, hồ sơ nguồn đã duyệt"] --> B["Tính phần định lượng, mặc định 70%: điểm từ 0 đến 120"]
-  B --> C["Trưởng bộ phận cùng phòng hoặc BGĐ chấm 5 tiêu chí, mặc định 30%"]
-  C --> D{"Điều kiện khóa kỳ"}
-  D -->|"Thiếu đánh giá, không có số liệu định lượng, khiếu nại còn mở, loại trừ chưa duyệt, thiếu mục tiêu hoặc dữ liệu nguồn lỗi"| E["Server từ chối khóa"]
-  E --> B
-  D -->|"Đủ"| F["HCNS khóa kỳ: giữ nguyên kết quả, mục tiêu, tỷ lệ, tên chỉ số"]
-  F --> G["Không mở khóa lại"]
+stateDiagram-v2
+  state "Đang tính" as Open
+  state "Đã khóa" as Locked
+  [*] --> Open: Bản ghi nguồn (công việc Đã xác nhận KPI, hồ sơ nguồn đã duyệt) vào phần định lượng, mặc định 70%, điểm 0 đến 120
+  Open --> Open: Trưởng bộ phận cùng phòng hoặc BGĐ chấm 5 tiêu chí, mặc định 30%
+  Open --> Open: Server từ chối khóa khi thiếu đánh giá, không có số liệu định lượng, khiếu nại còn mở, loại trừ chưa duyệt, thiếu mục tiêu hoặc dữ liệu nguồn lỗi
+  Open --> Locked: HCNS khóa kỳ, giữ nguyên kết quả, mục tiêu, tỷ lệ, tên chỉ số
+  Locked --> [*]: Không mở khóa lại
 ```
 
 Chỉ số thiếu dữ liệu nguồn hoặc chưa có nguồn bị bỏ qua, trọng số chia cho chỉ số còn lại. Người được chấm không tự chấm KPI của mình.
@@ -49,13 +49,15 @@ Chỉ số thiếu dữ liệu nguồn hoặc chưa có nguồn bị bỏ qua, t
 ### Loại trừ bản ghi
 
 ```mermaid
-flowchart TD
-  A["Đề nghị loại trừ: chỉ số, bản ghi, lý do trong danh mục, giải thích"] --> B{"Người duyệt"}
-  B -->|"Ban giám đốc: mọi bản ghi"| C["Duyệt hoặc từ chối, cần ghi chú và quyền duyệt loại trừ"]
-  B -->|"PM: chỉ bản ghi của dự án mình quản lý"| C
-  C -->|"Duyệt"| D["Duyệt và tính lại kỳ cùng thành công hoặc cùng không lưu"]
-  C -->|"Từ chối, cần ghi chú"| E["Đề nghị bị từ chối"]
-  D --> F["Bản ghi chuyển sang phần đã loại trừ của bằng chứng"]
+stateDiagram-v2
+  state "Chờ duyệt" as Pending
+  state "Đã duyệt" as Approved
+  state "Bị từ chối" as Rejected
+  [*] --> Pending: Đề nghị loại trừ gồm chỉ số, bản ghi, lý do trong danh mục, giải thích
+  Pending --> Approved: Ban giám đốc (mọi bản ghi) hoặc PM (bản ghi của dự án mình quản lý) duyệt, cần ghi chú và quyền duyệt loại trừ, kỳ tính lại cùng lúc
+  Pending --> Rejected: Từ chối, cần ghi chú
+  Approved --> [*]: Bản ghi chuyển sang phần đã loại trừ của bằng chứng
+  Rejected --> [*]
 ```
 
 Người đề nghị và người được chấm không tự duyệt.
@@ -63,13 +65,15 @@ Người đề nghị và người được chấm không tự duyệt.
 ### Khiếu nại KPI tháng
 
 ```mermaid
-flowchart LR
-  A["Nhân viên khiếu nại KPI tháng của mình"] --> B{"Trong hạn? Mặc định 2 ngày sau khi tháng kết thúc"}
-  B -->|"Quá hạn"| C["Server từ chối"]
-  B -->|"Trong hạn"| D["Người chấm và người khóa kỳ nhận thông báo"]
-  D --> E["Chỉ họ đóng khiếu nại kèm câu trả lời"]
-  E --> F["Cho phép khóa kỳ"]
+stateDiagram-v2
+  state "Khiếu nại mở" as Open
+  state "Đã đóng" as Closed
+  [*] --> Open: Nhân viên khiếu nại KPI tháng của mình, trong hạn (mặc định 2 ngày sau khi tháng kết thúc), quá hạn thì server từ chối
+  Open --> Closed: Chỉ người chấm và người khóa kỳ đóng, kèm câu trả lời; khiếu nại mở chặn khóa kỳ
+  Closed --> [*]: Cho phép khóa kỳ
 ```
+
+Người chấm và người khóa kỳ nhận thông báo khi có khiếu nại.
 
 ## User Scenarios & Testing
 
@@ -195,10 +199,11 @@ Chỉ quản trị viên và BGĐ cấu hình vị trí, chỉ số, tiêu chí,
 - **FR-012** (Implemented): Chỉ quản trị viên và BGĐ MUST cấu hình KPI. Tổng trọng số của một vị trí MUST bằng 100%. Ô số trống MUST bị từ chối.
 - **FR-013** (Implemented): Tên vị trí, chỉ số, tiêu chí MUST dịch qua Dịch nội dung và giữ bản dịch khi đổi tên tiếng Việt (hiến pháp, Frontend và backend contract).
 - **FR-014** (Implemented): Mọi bước tính, chấm, loại trừ, khiếu nại, khóa MUST ghi nhật ký thao tác.
-- **FR-015** (Partial): KPI MUST có 11 vị trí và 33 chỉ số mặc định. Chỉ số chưa có nguồn MUST hiện Chưa có nguồn dữ liệu và MUST NOT tính vào điểm. 4 chỉ số chưa có nguồn: chi phí thực tế so với ngân sách, giá trị VO được chủ đầu tư duyệt, tuyển dụng đúng hạn, thời gian xử lý yêu cầu hành chính.
+- **FR-015** (Partial): KPI MUST có 11 vị trí và 33 chỉ số mặc định. Chỉ số chưa có nguồn MUST hiện Chưa có nguồn dữ liệu và MUST NOT tính vào điểm. 4 chỉ số chưa có nguồn: chi phí thực tế so với ngân sách, giá trị VO được chủ đầu tư duyệt, tuyển dụng đúng hạn, thời gian xử lý yêu cầu hành chính. Nguồn của chúng đã định nghĩa ở FR-019.
 - **FR-016** (Target): Hệ thống SHOULD có bảng tổng hợp cho Ban giám đốc (lead, cơ hội, hợp đồng, dự án, tiến độ thi công, tài chính, cung ứng, phễu lead, cảnh báo tiến độ), S-Curve toàn công ty, bộ lọc lưu sẵn.
 - **FR-017** (Implemented): Phần định lượng của KPI MUST NOT đếm công việc nội bộ; việc nội bộ chỉ vào phần 30% do quản lý chấm (câu 4). Không chỉ số mặc định nào dùng số công việc (`Data/Seeds/kpi/defaults.json`); số liệu `VerifiedWorkTaskCount` chỉ dùng khi quản trị viên tự thêm chỉ số.
-- **FR-018** (Open decision): Tỷ lệ 70/30 (PRD v2 mục 6, đề xuất), mục tiêu từng chỉ số và nguồn số liệu cho 4 chỉ số còn thiếu (Q-17); KPI cho trưởng bộ phận, Chủ nhiệm thiết kế, Thủ kho là đề xuất ở câu 5. Chủ sở hữu quyết định: Ban giám đốc NICON.
+- **FR-018** (Open decision): Tỷ lệ 70/30 (PRD v2 mục 6, đề xuất), mục tiêu từng chỉ số; KPI cho trưởng bộ phận, Chủ nhiệm thiết kế, Thủ kho là đề xuất ở câu 5. Chủ sở hữu quyết định: Ban giám đốc NICON.
+- **FR-019** (Target): Nguồn số liệu của 4 chỉ số còn thiếu MUST theo PRD2 mục 6 (`docs/Nicon/MoMs/2026-11-19/`). Chi phí thực tế so với ngân sách gốc của PM (ngân sách gốc là BOQ hợp đồng cộng VO đã duyệt, dòng 236) cần P&L và dòng tiền dự án (GY2 Q-04, `007-finance`). Giá trị VO được CĐT duyệt trên giá trị VO trình của QS công trường (dòng 239) lấy từ VO và xác nhận của CĐT. Tuyển đúng hạn và thời gian xử lý phiếu hành chính của Hành chính nhân sự cần phiếu tuyển dụng PH-14 và phiếu hành chính trong M0 mới có dữ liệu (dòng 246). Không có tài liệu nào gọi các nguồn này là Q-17.
 
 ### Key Entities
 
@@ -238,13 +243,13 @@ Nguồn: PRD v2 mục 6, `Gop_y_lap_trinh_v2` và Bộ quy trình QT-11 trong `d
 
 ## Khoảng trống so với tài liệu khách hàng
 
-Nguồn: `docs/Nicon_BreakTask_v1.xlsx` (sheet "Yêu cầu mới 2005", dòng 91 đến 97), PRD 8 module và `Kế hoạch Kinh Doanh Nicon Group.jpg`; code đã đối chiếu ngày 04/12/2026.
+Nguồn: `docs/Nicon_BreakTask_v1.xlsx` (sheet `Tiến độ hiện tại`, STT 91 đến 97), PRD 8 module và `Kế hoạch Kinh Doanh Nicon Group.jpg`; code đã đối chiếu ngày 04/12/2026.
 
 - **Partial**: Xuất KPI hiện là tệp CSV cho một nhân viên và một kỳ (`KpiController.Export`, quyền `analytics.kpi:export`, có ghi nhật ký `kpi.export`). Khách yêu cầu xuất tức thì ra Google Sheets hoặc PDF, cho cá nhân và toàn công ty, theo thời điểm bất kỳ, tự lưu vào thư mục quản trị trên Drive (**Target**).
 - **Partial**: Màn KPI có bằng chứng từng chỉ số và lọc theo năm, tháng, nhân viên (dòng 94). Chưa lọc theo phòng ban và vị trí.
 - Trọng số chỉ số 40/30/30 (riêng Kinh doanh 40/40/20) của PRD 8 module giữ nguyên trong PRD v2 mục 6 và nằm trong phần định lượng. PRD v2 thêm tỷ lệ 70/30 (đề xuất) và 5 tiêu chí quản lý.
 - Mục tiêu kinh doanh ghi ở `Kế hoạch Kinh Doanh Nicon Group.jpg` (không ghi ngày): doanh thu 300 tỷ, lợi nhuận gộp 18%, lợi nhuận ròng 12%; kiểm soát an toàn, dòng tiền, công nợ, pháp lý. Đây là bối cảnh, không phải quy tắc hệ thống; ngưỡng biên lợi nhuận cổng 2 do Ban giám đốc chốt.
-- HR và Trưởng bộ phận Hành chính nhân sự có quyền xem toàn bộ, xuất và khóa kỳ KPI theo seed (BreakTask dòng 96).
+- HR và Trưởng bộ phận Hành chính nhân sự có quyền xem toàn bộ, xuất và khóa kỳ KPI theo seed (BreakTask, sheet `Tiến độ hiện tại`, STT 96).
 
 ## Liên kết
 
