@@ -72,9 +72,9 @@ public sealed class WorkPackageApprovalEmailService(AppDbContext db, IDataProtec
             throw new DepartmentWorkPackageOperationException("Người duyệt phải khác người lập hồ sơ. Hãy chọn một người duyệt khác.");
         if (approver is null || !approver.IsActive || !await permissions.HasAsync(approver.Id, "work.packages.verify", ct))
             throw new DepartmentWorkPackageOperationException("Người duyệt phải đang hoạt động và có quyền duyệt nhóm công việc. Hãy chọn người duyệt khác.");
-        await Emails.EnsureReachableAsync([approver.Id], ct);
-        var cc = await NormalizeCcAsync(ccUserIds, approver.Id, ct);
         var flow = FlowOf(recordType);
+        await Emails.EnsureReachableAsync(flow.CodePrefix + ".requested", [approver.Id], ct);
+        var cc = await NormalizeCcAsync(ccUserIds, approver.Id, ct);
         var values = await ValuesAsync(package, flow, reference, callerId, ct);
         var link = PackageLink(package.Id);
         var row = await Emails.PreviewRequestAsync(flow.CodePrefix + ".requested", flow.RefType, recordId, approver.Id,
@@ -159,7 +159,11 @@ public sealed class WorkPackageApprovalEmailService(AppDbContext db, IDataProtec
         return users.Where(user => approvers.Contains(user.UserId)).ToList();
     }
 
-    /// <summary>Every active NICON user with a valid email: anyone may be copied.</summary>
+    /// <summary>The people among <paramref name="userIds"/> whose role reads every work package.</summary>
+    public Task<IReadOnlySet<int>> ViewAllHoldersAsync(IReadOnlyCollection<int> userIds, CancellationToken ct) =>
+        permissions.FilterByRolePermissionAsync(userIds, "work.packages.view.all", ct);
+
+    /// <summary>Every active NICON user with a valid email; the package service keeps only those who may open the package.</summary>
     public Task<IReadOnlyList<WorkPackageApproverOption>> ListEmailContactsAsync(
         DepartmentWorkPackage package, CancellationToken ct) =>
         ListContactsAsync(package, includeWithoutEmail: false, ct);

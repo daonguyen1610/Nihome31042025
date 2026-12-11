@@ -18,7 +18,7 @@ public sealed class OpportunityAssessmentEmails(AppDbContext db, ApprovalEmailSe
 
     /// <summary>Blocks the step when an approver has no valid email (FR-042); the error names who.</summary>
     public Task EnsureReachableAsync(IEnumerable<int> approverIds, CancellationToken ct) =>
-        Emails.EnsureReachableAsync(approverIds, ct);
+        Emails.EnsureReachableAsync(Requested, approverIds, ct);
 
     public async Task EnqueueRequestAsync(int opportunityId, int approverId, int submitterId, CancellationToken ct)
     {

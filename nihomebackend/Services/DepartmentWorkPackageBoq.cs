@@ -53,6 +53,7 @@ public sealed partial class DepartmentWorkPackageService
         var package = await RequireBusinessPackageAsync(packageId, WorkPackagePurpose.ProcurementInputPricing, ct);
         await EnsureCanWorkInDepartmentAsync(package, callerUserId, ct);
         var revision = await RequireSubmittableBoqAsync(packageId, revisionId, ct);
+        await EnsureCcCanViewAsync(packageId, recipients, ct);
         return await approvalEmails.PreviewAsync(package, BoqRecordType, revision.Id, BoqReference(revision),
             revision.PreparedByUserId, CrmConcurrency.Encode(revision.RowVersion), callerUserId, ct, recipients);
     }

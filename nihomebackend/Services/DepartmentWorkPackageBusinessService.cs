@@ -15,6 +15,7 @@ public sealed partial class DepartmentWorkPackageService
             ? await RequireBusinessPackageAsync(packageId, WorkPackagePurpose.ProcurementInputPricing, ct)
             : await RequireFinancePackageAsync(packageId, ct);
         await EnsureCanWorkInDepartmentAsync(package, callerUserId, ct);
+        await EnsureCcCanViewAsync(packageId, recipients, ct);
         if (offerId.HasValue)
         {
             var offer = await db.ProcurementInputPriceOffers.Include(item => item.Lines)
@@ -55,7 +56,30 @@ public sealed partial class DepartmentWorkPackageService
                 WorkPackagePurpose.FinanceCommercialReview or WorkPackagePurpose.FinanceTenderReview))
             throw ScopeError();
         await EnsureCanWorkInDepartmentAsync(package, callerUserId, ct);
-        return await approvalEmails.ListEmailContactsAsync(package, ct);
+        var contacts = await approvalEmails.ListEmailContactsAsync(package, ct);
+        var viewers = await PackageViewersAsync(packageId, contacts.Select(contact => contact.UserId).ToList(), ct);
+        return contacts.Where(contact => viewers.Contains(contact.UserId)).ToList();
+    }
+
+    /// <summary>Refuses a CC who could not open the package the email links to (decision 11/12/2026).</summary>
+    private async Task EnsureCcCanViewAsync(int packageId, WorkPackageApprovalRecipientsRequest? recipients, CancellationToken ct)
+    {
+        var cc = recipients?.CcUserIds.Distinct().ToList() ?? [];
+        if (cc.Count == 0) return;
+        if ((await PackageViewersAsync(packageId, cc, ct)).Count != cc.Count)
+            throw Error("Người nhận CC phải xem được nhóm công việc này. Hãy chọn CC trong danh sách gợi ý.");
+    }
+
+    // shortcut: checks each person with the same rule as opening the package (a few queries each); fine for
+    // NICON's few hundred users, move to one scoped query if the CC list gets slow.
+    private async Task<HashSet<int>> PackageViewersAsync(int packageId, IReadOnlyCollection<int> userIds, CancellationToken ct)
+    {
+        var package = await BaseQuery().SingleAsync(item => item.Id == packageId, ct);
+        var viewAll = await approvalEmails.ViewAllHoldersAsync(userIds, ct);
+        var viewers = new HashSet<int>();
+        foreach (var userId in userIds)
+            if (await CanViewAsync(package, userId, viewAll.Contains(userId), ct)) viewers.Add(userId);
+        return viewers;
     }
 
     public async Task<InputPriceOfferResponse> AddInputPriceOfferAsync(

@@ -27,11 +27,11 @@ public sealed class VariationOrderEmails(AppDbContext db, ApprovalEmailService e
 
     /// <summary>Blocks the submit when nobody may check the VO or one checker has no valid email (FR-042).</summary>
     public async Task EnsureCheckersAsync(VariationOrder order, CancellationToken ct) =>
-        await Emails.EnsureDecidersAsync(await CheckerIdsAsync(order, ct), CheckerRoleKey, "người có quyền Phòng CM kiểm tra phát sinh", ct);
+        await Emails.EnsureDecidersAsync(CheckRequested, await CheckerIdsAsync(order, ct), CheckerRoleKey, "người có quyền Phòng CM kiểm tra phát sinh", ct);
 
     /// <summary>Blocks the check pass when nobody may decide the VO or one decider has no valid email (FR-042).</summary>
     public async Task EnsureDecidersAsync(VariationOrder order, CancellationToken ct) =>
-        await Emails.EnsureDecidersAsync(await DeciderIdsAsync(order, ct), DeciderRoleKey, "PM dự án hoặc người có quyền duyệt phát sinh vượt hạn mức B", ct);
+        await Emails.EnsureDecidersAsync(DecisionRequested, await DeciderIdsAsync(order, ct), DeciderRoleKey, "PM dự án hoặc người có quyền duyệt phát sinh vượt hạn mức B", ct);
 
     public async Task EnqueueCheckRequestsAsync(VariationOrder order, CancellationToken ct)
     {

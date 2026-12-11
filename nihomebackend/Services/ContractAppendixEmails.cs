@@ -19,7 +19,7 @@ public sealed class ContractAppendixEmails(AppDbContext db, ApprovalEmailService
 
     /// <summary>Blocks sending when one approver has no valid email (FR-042); the error names who.</summary>
     public async Task EnsureReachableAsync(int submitterId, CancellationToken ct) =>
-        await Emails.EnsureReachableAsync(await ApproverIdsAsync(submitterId, ct), ct);
+        await Emails.EnsureReachableAsync(Requested, await ApproverIdsAsync(submitterId, ct), ct);
 
     public async Task EnqueueRequestsAsync(ContractAppendix appendix, int submitterId, CancellationToken ct)
     {

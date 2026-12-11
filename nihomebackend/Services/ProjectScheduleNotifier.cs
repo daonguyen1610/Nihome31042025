@@ -31,7 +31,7 @@ public sealed class ProjectScheduleNotifier(AppDbContext db, ApprovalEmailServic
     public async Task<ApprovalEmail?> PreviewRequestAsync(ProjectScheduleRevision revision, int approverId, int authorId,
         string changeSummary, CancellationToken ct)
     {
-        await Emails.EnsureReachableAsync([approverId], ct);
+        await Emails.EnsureReachableAsync(Requested, [approverId], ct);
         if (Link(revision) is not { } link) return null;
         var values = await ValuesAsync(revision, RequestEvent, changeSummary, authorId, ct);
         return await Emails.PreviewRequestAsync(Requested, RefType, revision.Id, approverId, authorId,
@@ -51,12 +51,13 @@ public sealed class ProjectScheduleNotifier(AppDbContext db, ApprovalEmailServic
             new HashSet<int> { authorId }, values, link, ct);
     }
 
-    /// <summary>The old approver no longer needs to decide; the author who moved the schedule is copied.</summary>
+    /// <summary>The old approver and the delegates who got their request no longer need to decide; the author who moved the schedule is copied.</summary>
     public async Task QueueReassignedAsync(ProjectScheduleRevision revision, int oldApproverId, int authorId, CancellationToken ct)
     {
         if (Link(revision) is not { } link) return;
         var values = await ValuesAsync(revision, "Tiến độ tổng thể đã chuyển người duyệt khác", "", authorId, ct);
-        await Emails.EnqueueResultAsync(Reassigned, RefType, revision.Id, oldApproverId, [authorId], values, link, ct);
+        var delegates = await Emails.RequestDelegatesAsync(Requested, RefType, revision.Id, oldApproverId, ct);
+        await Emails.EnqueueResultAsync(Reassigned, RefType, revision.Id, oldApproverId, [authorId], values, link, ct, delegates);
     }
 
     /// <summary>The rejection goes to the author, copying the approver and a delegate who pressed the button.</summary>

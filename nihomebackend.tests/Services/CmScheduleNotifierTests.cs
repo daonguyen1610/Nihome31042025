@@ -107,6 +107,28 @@ public sealed class CmScheduleNotifierTests : IDisposable
     }
 
     [Fact]
+    public async Task PmWithoutEmail_DoesNotBlock_WhenTheEmailIsSwitchedOff()
+    {
+        // Decision 11/12/2026: an email that is never sent never needs an address.
+        pm.Email = " ";
+        (await db.ApprovalEmailTemplates.SingleAsync(t => t.Code == CmScheduleNotifier.Requested)).Enabled = false;
+        await db.SaveChangesAsync();
+        var preview = await notifier.PreviewAsync(baseline, author.Id, default);
+        Assert.False(preview.EmailEnabled);
+        await notifier.QueueAsync(baseline, author.Id, preview.PreviewToken, default);
+        Assert.Empty(db.ChangeTracker.Entries<ApprovalEmail>());
+    }
+
+    [Fact]
+    public async Task NobodyToDecide_StillBlocks_WhenTheEmailIsSwitchedOff()
+    {
+        project.ProjectManagerUserId = null;
+        (await db.ApprovalEmailTemplates.SingleAsync(t => t.Code == CmScheduleNotifier.Requested)).Enabled = false;
+        await db.SaveChangesAsync();
+        await Assert.ThrowsAsync<ApprovalNoDeciderException>(() => notifier.PreviewAsync(baseline, author.Id, default));
+    }
+
+    [Fact]
     public async Task SwitchedOff_PreviewsNoEmail_AndSendQueuesNothing()
     {
         (await db.ApprovalEmailTemplates.SingleAsync(t => t.Code == CmScheduleNotifier.Requested)).Enabled = false;
@@ -140,6 +162,34 @@ public sealed class CmScheduleNotifierTests : IDisposable
         var notice = await db.ApprovalEmails.SingleAsync();
         Assert.Equal((CmScheduleNotifier.Withdrawn, pm.Id), (notice.TemplateCode, notice.ToUserId));
         Assert.Equal([author.Email!], JsonSerializer.Deserialize<string[]>(notice.CcEmailsJson));
+    }
+
+    [Fact]
+    public async Task Withdrawn_AlsoReachesTheDelegateWhoGotTheRequest()
+    {
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        db.ApprovalDelegations.Add(new ApprovalDelegation
+        {
+            DelegatorUserId = pm.Id,
+            DelegateUserId = delegateUser.Id,
+            StartDate = today.AddDays(-1),
+            EndDate = today.AddDays(1),
+            Reason = "Nghỉ phép",
+            CreatedByUserId = pm.Id,
+        });
+        await db.SaveChangesAsync();
+        var preview = await notifier.PreviewAsync(baseline, author.Id, default);
+        await notifier.QueueAsync(baseline, author.Id, preview.PreviewToken, default);
+        await db.SaveChangesAsync();
+        Assert.Contains(db.ApprovalEmails, e => e.TemplateCode == CmScheduleNotifier.Requested && e.ToUserId == delegateUser.Id);
+
+        await notifier.QueueWithdrawnAsync(baseline, default);
+        await db.SaveChangesAsync();
+
+        var notice = await db.ApprovalEmails.SingleAsync(e => e.TemplateCode == CmScheduleNotifier.Withdrawn);
+        Assert.Equal(pm.Id, notice.ToUserId);
+        Assert.Equal(new[] { author.Email!, delegateUser.Email! }.Order(),
+            JsonSerializer.Deserialize<string[]>(notice.CcEmailsJson)!.Order());
     }
 
     public void Dispose() => db.Dispose();

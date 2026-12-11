@@ -30,7 +30,7 @@ public sealed class CmScheduleNotifier(AppDbContext db, IDataProtectionProvider 
 
     /// <summary>Stops the send when the project has no PM, then when the PM has no valid email (FR-042).</summary>
     public Task EnsurePmAsync(int? projectManagerId, CancellationToken ct) =>
-        Emails.EnsureDecidersAsync(projectManagerId is int pm ? [pm] : [], PmRoleKey, PmRoleName, ct);
+        Emails.EnsureDecidersAsync(Requested, projectManagerId is int pm ? [pm] : [], PmRoleKey, PmRoleName, ct);
 
     public async Task<ProjectScheduleEmailPreviewResponse> PreviewAsync(CmScheduleBaseline baseline, int actor, CancellationToken ct)
     {
@@ -69,13 +69,14 @@ public sealed class CmScheduleNotifier(AppDbContext db, IDataProtectionProvider 
             actedByUserId, values, link, ct, [baseline.ApproverUserId]);
     }
 
-    /// <summary>The author withdrew a plan still waiting: the PM no longer needs to decide; the author is copied.</summary>
+    /// <summary>The author withdrew a plan still waiting: the PM and the delegates who got the request no longer need to decide; the author is copied.</summary>
     public async Task QueueWithdrawnAsync(CmScheduleBaseline baseline, CancellationToken ct)
     {
         if (Link(baseline) is not { } link) return;
         var values = await ValuesAsync(baseline, "Kế hoạch CM đã được rút", ct);
+        var delegates = await Emails.RequestDelegatesAsync(Requested, RefType, baseline.Id, baseline.ApproverUserId, ct);
         await EnqueueResultAsync(Withdrawn, RefType, baseline.Id, baseline.ApproverUserId, baseline.CreatedByUserId, null,
-            values, link, ct);
+            values, link, ct, delegates);
     }
 
     /// <summary>The CM schedule page of the project; Chờ tôi duyệt links the same way.</summary>
@@ -88,7 +89,7 @@ public sealed class CmScheduleNotifier(AppDbContext db, IDataProtectionProvider 
         await EnsurePmAsync(await db.OperationalProjects.AsNoTracking().Where(x => x.Id == baseline.OperationalProjectId)
             .Select(x => x.ProjectManagerUserId).SingleAsync(ct), ct);
         if (!await db.Users.AnyAsync(x => x.Id == baseline.ApproverUserId && x.IsActive, ct)) throw new CmScheduleException("pmRequired");
-        await Emails.EnsureReachableAsync([baseline.ApproverUserId], ct);
+        await Emails.EnsureReachableAsync(Requested, [baseline.ApproverUserId], ct);
         var link = Link(baseline) ?? throw new CmScheduleException("emailPreviewRequired");
         var values = await ValuesAsync(baseline, "Yêu cầu duyệt kế hoạch CM", ct);
         values["senderName"] = await Emails.NameOfAsync(baseline.CreatedByUserId, ct);

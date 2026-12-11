@@ -21,7 +21,7 @@ public sealed class IfcReleaseEmails(AppDbContext db, ApprovalEmailService email
 
     /// <summary>Blocks the step when a holder has no valid email (FR-042); the error names who.</summary>
     public Task EnsureReachableAsync(IEnumerable<int> holderUserIds, CancellationToken ct) =>
-        Emails.EnsureReachableAsync(holderUserIds, ct);
+        Emails.EnsureReachableAsync(Requested, holderUserIds, ct);
 
     public async Task EnqueueRequestAsync(IfcRelease release, int holderId, int submitterId, string stepName, CancellationToken ct)
     {

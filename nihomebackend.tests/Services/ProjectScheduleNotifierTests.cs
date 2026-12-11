@@ -85,6 +85,33 @@ public sealed class ProjectScheduleNotifierTests : IDisposable
     }
 
     [Fact]
+    public async Task Reassigned_AlsoReachesTheDelegateWhoGotTheRequest()
+    {
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        db.ApprovalDelegations.Add(new ApprovalDelegation
+        {
+            DelegatorUserId = approver.Id,
+            DelegateUserId = other.Id,
+            StartDate = today.AddDays(-1),
+            EndDate = today.AddDays(1),
+            Reason = "Nghỉ phép",
+            CreatedByUserId = approver.Id,
+        });
+        await db.SaveChangesAsync();
+        await notifier.QueueRequestAsync(revision, approver.Id, author.Id, "1 · Móng", default);
+        await db.SaveChangesAsync();
+        Assert.Contains(db.ApprovalEmails, e => e.TemplateCode == ProjectScheduleNotifier.Requested && e.ToUserId == other.Id);
+
+        await notifier.QueueReassignedAsync(revision, approver.Id, author.Id, default);
+        await db.SaveChangesAsync();
+
+        var notice = await db.ApprovalEmails.SingleAsync(e => e.TemplateCode == ProjectScheduleNotifier.Reassigned);
+        Assert.Equal(approver.Id, notice.ToUserId);
+        Assert.Equal(new[] { author.Email!, other.Email! }.Order(),
+            JsonSerializer.Deserialize<string[]>(notice.CcEmailsJson)!.Order());
+    }
+
+    [Fact]
     public async Task Rejected_GoesToTheAuthor_CopyingTheApproverAndTheDelegate()
     {
         await notifier.QueueRejectedAsync(revision, approver.Id, other.Id, "Mốc kết cấu chưa theo yêu cầu mới", default);

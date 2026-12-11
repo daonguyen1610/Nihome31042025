@@ -79,19 +79,39 @@ public sealed class ApprovalEmailService(AppDbContext db, IEmailService email, I
         return users.Where(u => !ApprovalEmailRecipients.HasEmail(u.Email)).Select(u => (u.Id, u.FullName ?? u.Email)).ToList();
     }
 
-    /// <summary>Stops a send when one of the people has no valid email, naming them (FR-042).</summary>
-    public async Task EnsureReachableAsync(IEnumerable<int> userIds, CancellationToken ct)
+    /// <summary>Whether the email of <paramref name="code"/> is sent; a switched-off or missing template queues nothing.</summary>
+    public Task<bool> IsEnabledAsync(string code, CancellationToken ct) =>
+        db.ApprovalEmailTemplates.AsNoTracking().AnyAsync(t => t.Code == code && t.Enabled, ct);
+
+    /// <summary>
+    /// Stops a send when one of the people has no valid email, naming them (FR-042). An email ADMIN switched off
+    /// is never sent, so it never blocks the step (decision 11/12/2026).
+    /// </summary>
+    public async Task EnsureReachableAsync(string code, IEnumerable<int> userIds, CancellationToken ct)
     {
+        if (!await IsEnabledAsync(code, ct)) return;
         var missing = await WithoutEmailAsync(userIds, ct);
         if (missing.Count > 0) throw new ApprovalEmailMissingException(missing);
     }
 
     /// <summary>Stops a send when nobody may decide the step, then when one of the deciders has no valid email.</summary>
-    public async Task EnsureDecidersAsync(IReadOnlyCollection<int> deciderIds, string roleLabelKey, string roleName, CancellationToken ct)
+    public async Task EnsureDecidersAsync(string code, IReadOnlyCollection<int> deciderIds, string roleLabelKey, string roleName,
+        CancellationToken ct)
     {
         if (deciderIds.Count == 0) throw new ApprovalNoDeciderException(roleLabelKey, roleName);
-        await EnsureReachableAsync(deciderIds, ct);
+        await EnsureReachableAsync(code, deciderIds, ct);
     }
+
+    /// <summary>
+    /// The delegates who got <paramref name="approverId"/>'s request for this record, so a later "no longer needed"
+    /// email reaches everyone who was asked (decision 11/12/2026).
+    /// </summary>
+    public Task<List<int>> RequestDelegatesAsync(string requestCode, string refType, int refId, int approverId,
+        CancellationToken ct) =>
+        db.ApprovalEmails.AsNoTracking()
+            .Where(e => e.TemplateCode == requestCode && e.RefEntityType == refType && e.RefEntityId == refId &&
+                db.ApprovalDelegations.Any(d => d.Id == e.DelegationId && d.DelegatorUserId == approverId))
+            .Select(e => e.ToUserId).Distinct().ToListAsync(ct);
 
     public async Task<string> NameOfAsync(int userId, CancellationToken ct) =>
         await db.Users.AsNoTracking().Where(u => u.Id == userId).Select(u => u.FullName ?? u.Email).FirstOrDefaultAsync(ct) ?? "";

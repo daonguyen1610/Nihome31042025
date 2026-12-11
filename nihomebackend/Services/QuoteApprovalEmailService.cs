@@ -164,7 +164,7 @@ public sealed class QuoteApprovalEmailService(AppDbContext db, IDataProtectionPr
         var chain = await BuildChainAsync(callerId, quote.OwnerUserId, quote.CreatedByUserId, chosenApprovers, ct);
         var approver = await db.Users.AsNoTracking().SingleAsync(u => u.Id == chain[0].ApproverUserId, ct);
         // Every approver in the chain gets a request by email in turn, so each needs a valid address now.
-        await Emails.EnsureReachableAsync(chain.Select(step => step.ApproverUserId).Distinct(), ct);
+        await Emails.EnsureReachableAsync(Requested, chain.Select(step => step.ApproverUserId).Distinct(), ct);
         var ccIds = await GetCcIdsAsync(quote, approver.Id, ct);
         var values = await ValuesAsync(quote, callerId, ct);
         var link = QuoteLink(quote.Id);
@@ -241,7 +241,7 @@ public sealed class QuoteApprovalEmailService(AppDbContext db, IDataProtectionPr
 
     public async Task QueueNextStepAsync(int quoteId, int approverId, CancellationToken ct)
     {
-        await Emails.EnsureReachableAsync([approverId], ct);
+        await Emails.EnsureReachableAsync(Requested, [approverId], ct);
         var quote = await db.Quotes.SingleAsync(q => q.Id == quoteId, ct);
         var senderId = quote.SubmittedByUserId ?? throw new QuoteOperationException("Báo giá đang chờ duyệt nhưng thiếu người gửi duyệt.");
         await Emails.EnqueueRequestAsync(Requested, RefType, quoteId, approverId, senderId,
