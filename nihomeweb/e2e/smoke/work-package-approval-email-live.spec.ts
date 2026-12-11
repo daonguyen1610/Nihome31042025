@@ -100,13 +100,20 @@ test("template tabs preserve drafts and submission delivers the confirmed approv
     });
     expect(response.ok(), await response.text()).toBeTruthy();
     opportunityId = (await response.json()).id;
+    // A Procurement officer prepares and sends the offer, as at NICON.
+    const officerHeaders = {
+      Authorization: `Bearer ${await loginAs(TEST_USERS.procurementOfficer)}`,
+    };
+    const officer = (await (
+      await api.get("/api/users/me", { headers: officerHeaders })
+    ).json()) as { id: number; email: string };
     const options = await (await api.get("/api/work-packages/options", { headers })).json();
     const department = options.departments.find(
       (item: { code: string }) => item.code === "PROCUREMENT",
     );
     const lead = options.users.find(
-      (item: { roleGroupId: number; canLead: boolean }) =>
-        item.roleGroupId === department.id && item.canLead,
+      (item: { userId: number; roleGroupId: number; canLead: boolean }) =>
+        item.roleGroupId === department.id && item.canLead && item.userId !== officer.id,
     );
     expect(lead).toBeTruthy();
     response = await api.post("/api/work-packages", {
@@ -124,7 +131,7 @@ test("template tabs preserve drafts and submission delivers the confirmed approv
     expect(response.ok(), await response.text()).toBeTruthy();
     packageId = (await response.json()).id;
     response = await api.post(`/api/work-packages/${packageId}/input-price-offers`, {
-      headers: writes(),
+      headers: { ...officerHeaders, "Idempotency-Key": crypto.randomUUID() },
       data: {
         vendorId: options.vendors[0].id,
         supplierReference: marker,
@@ -143,6 +150,7 @@ test("template tabs preserve drafts and submission delivers the confirmed approv
       },
     });
     expect(response.ok(), await response.text()).toBeTruthy();
+    await loginInBrowserAs(page, TEST_USERS.procurementOfficer);
     await page.goto(`/admin/work-packages/${packageId}`);
     await page.getByRole("button", { name: "Gửi duyệt", exact: true }).click();
     await page.getByRole("alertdialog").getByRole("button", { name: "Tiếp tục" }).click();
@@ -169,7 +177,9 @@ test("template tabs preserve drafts and submission delivers the confirmed approv
     const contacts = (await (
       await api.get(`/api/work-packages/${packageId}/email-contacts`, { headers })
     ).json()) as { userId: number; name: string; email: string }[];
-    const copied = contacts.filter((contact) => contact.userId !== lead.userId).slice(0, 2);
+    const copied = contacts
+      .filter((contact) => contact.userId !== lead.userId && contact.userId !== officer.id)
+      .slice(0, 2);
     expect(copied).toHaveLength(2);
     const confirm = dialog.getByRole("button", { name: "Gửi duyệt và thông báo", exact: true });
     const checklist = dialog.getByTestId("people-checklist");
@@ -210,13 +220,16 @@ test("template tabs preserve drafts and submission delivers the confirmed approv
       (message) => message.recipient === lead.email && message.raw.includes(marker),
     );
     expect(delivered).toHaveLength(1);
-    expect(delivered[0].recipients.sort()).toEqual([lead.email, ...ccEmails].sort());
+    // The sender is always copied on the request (FR-037).
+    const copiedEmails = [officer.email, ...ccEmails];
+    expect(delivered[0].recipients.sort()).toEqual([lead.email, ...copiedEmails].sort());
     expect(delivered[0].raw).toContain("Cc:");
-    for (const address of ccEmails) expect(delivered[0].raw).toContain(address);
+    for (const address of copiedEmails) expect(delivered[0].raw).toContain(address);
     await expect(page.getByTestId("approval-email-feedback")).toContainText("Đã gửi thành công");
     await page.reload();
     await expect(page.getByText("Đã gửi", { exact: true })).toBeVisible();
-    await expect(page.getByText(`CC: ${ccEmails.join(", ")}`, { exact: true })).toBeVisible();
+    const ccLine = page.getByText(/^CC: /);
+    for (const address of copiedEmails) await expect(ccLine).toContainText(address);
     expect(errors).toEqual([]);
   } finally {
     const { enabled, subject, body } = original;

@@ -273,7 +273,7 @@ test.describe("MoM §5 pre-contract department controls", () => {
     await expect(
       approvalDialog
         .frameLocator("iframe")
-        .getByRole("link", { name: "Mở nhóm công việc trong NICON" }),
+        .getByRole("link", { name: "Mở nhóm công việc để duyệt" }),
     ).toHaveAttribute("href", `${new URL(page.url()).origin}/admin/work-packages/${packageId}`);
     await approvalDialog
       .getByRole("button", { name: "Gửi duyệt và thông báo", exact: true })

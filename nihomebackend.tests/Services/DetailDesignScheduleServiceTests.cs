@@ -725,12 +725,7 @@ public sealed class DetailDesignScheduleServiceTests : IDisposable
     [Fact]
     public async Task ApprovalEmails_GoToTheApproverThenTheAssignee_WithTheTaskCcInCopy()
     {
-        db.ApprovalEmailTemplates.AddRange(ApprovalEmailCatalog.All.Select(d => new ApprovalEmailTemplate
-        {
-            Code = d.Code,
-            SubjectVi = d.DefaultSubject,
-            BodyVi = d.DefaultBody,
-        }));
+        SeedApprovalEmailTemplates();
         var approverUserId = db.OperationalProjectMembers.Single(item => item.Id == approverMemberId).UserId;
         var ccUser = User("0912000006", true);
         var ccMember = Member(projectId, ccUser.Id);
@@ -760,6 +755,8 @@ public sealed class DetailDesignScheduleServiceTests : IDisposable
     [Fact]
     public async Task CompleteTaskAsync_ApproverWithoutEmail_IsBlockedAndKeepsTheTaskOpen()
     {
+        // Only a request email that is switched on blocks over a missing address (decision 11/12/2026).
+        SeedApprovalEmailTemplates();
         var approverUserId = db.OperationalProjectMembers.Single(item => item.Id == approverMemberId).UserId;
         var task = AddOwnTask("MAIL-002", DesignScheduleStatus.InProgress);
         db.Users.Single(item => item.Id == approverUserId).Email = "";
@@ -776,6 +773,14 @@ public sealed class DetailDesignScheduleServiceTests : IDisposable
     }
 
     public void Dispose() => db.Dispose();
+
+    private void SeedApprovalEmailTemplates() =>
+        db.ApprovalEmailTemplates.AddRange(ApprovalEmailCatalog.All.Select(d => new ApprovalEmailTemplate
+        {
+            Code = d.Code,
+            SubjectVi = d.DefaultSubject,
+            BodyVi = d.DefaultBody,
+        }));
 
     private DesignScheduleTask AddOwnTask(
         string code,

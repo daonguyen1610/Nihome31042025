@@ -1741,24 +1741,34 @@ public sealed class DepartmentWorkPackageServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task CcSuggestions_ListEveryActiveNiconUserWithAnEmail()
+    public async Task CcSuggestions_ListActiveNiconUsersWithAnEmailWhoCanOpenThePackage()
     {
         var package = AddBusinessPackage(WorkPackagePurpose.ProcurementInputPricing, _procurementGroup, _procurementLead);
         var inactive = AddUser("FORMER_BUYER", _procurementGroup);
         inactive.IsActive = false;
         var noEmail = AddUser("SITE_CLERK", _financeGroup);
         noEmail.Email = "";
+        var noView = AddUser("SITE_DRIVER", _financeGroup);
         await _db.SaveChangesAsync();
         // Approval rights do not matter for CC: nobody may approve here.
         _permissions.Setup(item => item.FilterByRolePermissionAsync(It.IsAny<IReadOnlyCollection<int>>(),
                 "work.packages.verify", It.IsAny<CancellationToken>()))
             .ReturnsAsync(new HashSet<int>());
+        // The email links to the package page, so a CC must be able to open it (decision 11/12/2026).
+        _permissions.Setup(item => item.FilterByRolePermissionAsync(It.IsAny<IReadOnlyCollection<int>>(),
+                "work.packages.view", It.IsAny<CancellationToken>()))
+            .ReturnsAsync((IReadOnlyCollection<int> ids, string _, CancellationToken _) =>
+                ids.Where(id => id != noView.Id).ToHashSet());
+        _permissions.Setup(item => item.FilterByRolePermissionAsync(It.IsAny<IReadOnlyCollection<int>>(),
+                "work.packages.view.all", It.IsAny<CancellationToken>()))
+            .ReturnsAsync((IReadOnlyCollection<int> ids, string _, CancellationToken _) => ids.ToHashSet());
 
         var contacts = await _service.ListEmailContactsAsync(package.Id, _warehouseStaff.Id);
 
         Assert.Contains(contacts, contact => contact.UserId == _sales.Id && contact.Email == _sales.Email);
         Assert.Contains(contacts, contact => contact.UserId == _accountantLead.Id);
         Assert.DoesNotContain(contacts, contact => contact.UserId == inactive.Id || contact.UserId == noEmail.Id);
+        Assert.DoesNotContain(contacts, contact => contact.UserId == noView.Id);
         // Someone outside the department cannot browse the directory through this package.
         await Assert.ThrowsAsync<DepartmentWorkPackageScopeException>(() =>
             _service.ListEmailContactsAsync(package.Id, _sales.Id));
