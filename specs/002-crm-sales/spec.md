@@ -490,8 +490,8 @@ Nguồn: `Bo_quy_trinh_quan_ly_cong_viec_NICON`, `Gop_y_lap_trinh_v2` và `PRD_v
 
 - **Target**: Thông báo trong ứng dụng và email khi việc sắp hoặc quá hạn cho mọi luồng duyệt và mọi loại việc (GY2 N-07, dòng 53). FR-036(c) mới có nhắc quá hạn cho IfcRelease và cấm thêm hạn cho luồng khác; MoM 19/11 thắng điểm cấm này. Mốc "sắp hạn" và "quá hạn" của từng luồng MUST là cài đặt ADMIN (Principle III).
 - **Target**: Phụ lục hợp đồng sinh từ VO có đổi giá đi theo chuỗi ký hợp đồng: Kiểm tra bởi Pháp lý và Kế toán, Phê duyệt bởi Trưởng bộ phận Kinh doanh rồi Giám đốc (GY2 câu 12, dòng 278; BQT mục 6 dòng 322). Hiện `ContractAppendix` do một người có quyền xem mọi hợp đồng duyệt, trừ người gửi (bảng email ở trên). Chi tiết VO nằm ở `007-finance` FR-006.
-- **Open decision**: Gói thầu trúng tạo Cơ hội thẳng ở Thương thảo (`TenderService.OpenOpportunityFromTenderAsync`), tức là bỏ qua phiếu Cổng 1. BQT QT-00 và QT-01 bước 5 đòi BGĐ duyệt Cổng 1 trước việc giai đoạn 2, còn GY2 M-03 cho gửi RFQ khi chưa có mã PJ; MoM 19/11 tự mâu thuẫn ở điểm này. Dự án của gói thầu giữ mã nó đã có. Chủ sở hữu quyết định: NICON (issue #592, câu hỏi 16 của #615).
-- **Open decision**: Bước xem xét hợp đồng có PM dự kiến không. BQT QT-03 bước 2 ghi "Pháp lý, Kế toán, PM dự kiến", còn ma trận BQT mục 6 chỉ ghi "Pháp lý + Kế toán" (FR-016 theo ma trận). Chủ sở hữu quyết định: NICON.
+- **Open decision**: Gói thầu trúng tạo Cơ hội thẳng ở Thương thảo (`TenderService.OpenOpportunityFromTenderAsync`), tức là bỏ qua phiếu Cổng 1. BQT QT-00 và QT-01 bước 5 đòi BGĐ duyệt Cổng 1 trước việc giai đoạn 2, còn GY2 M-03 cho gửi RFQ khi chưa có mã PJ; MoM 19/11 tự mâu thuẫn ở điểm này. Dự án của gói thầu giữ mã nó đã có. Hai nguồn mâu thuẫn: BQT dòng 123 (QT-00) và GY2 dòng 70 (M-03). Chủ sở hữu quyết định: Ban giám đốc NICON (issue #592, câu hỏi 16 của #615).
+- **Open decision**: Bước xem xét hợp đồng có PM dự kiến không. BQT QT-03 bước 2 ghi "Pháp lý, Kế toán, PM dự kiến", còn ma trận BQT mục 6 chỉ ghi "Pháp lý + Kế toán" (FR-016 theo ma trận); hai nguồn mâu thuẫn là BQT dòng 183 (QT-03 bước 2) và BQT dòng 322 (mục 6). Chủ sở hữu quyết định: Ban giám đốc NICON.
 
 ## Liên kết
 
