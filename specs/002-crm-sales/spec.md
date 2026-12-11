@@ -2,7 +2,7 @@
 
 **Module**: 002-crm-sales (module spec sống, không phải feature spec)
 
-**Cập nhật**: 2026-12-05
+**Cập nhật**: 2026-12-11
 
 **Nguồn**: `docs/user_guide.md` mục 2.5, 3.1; `docs/application_developer.md` mục 8, 10.6; quyết định ghi ở `docs/user_guide.md` mục 2.5.5
 
@@ -35,7 +35,7 @@
 | Bước duyệt hợp đồng mua vào theo hạn mức (TBP Cung ứng, PM hoặc BGĐ) | Implemented | Quyết định 09/12/2026 |
 | Tiến độ tổng dự án: phiên bản, duyệt, nhập MS Project XML và Excel | Implemented | Mô tả ở `001-projects` |
 | Email cho mọi bước của mọi luồng duyệt: bền vững, có công tắc bật tắt từng mẫu, người ủy quyền, CC, chặn người không có email, nhắc quá hạn | Partial | Issue #571. Giai đoạn 1 đã giao: hàng đợi chung, worker, công tắc, ủy quyền, CC, chặn người thiếu email, cùng luồng ContractReview. Giai đoạn 2 đã giao ContractAppendix, OpportunityAssessment (Cổng 1) và TenderStage. Giai đoạn 3 đã giao TaskConfirmation, BoqRevision, MaterialRequest, VariationOrderCheck và VariationOrder. Giai đoạn 4 đã giao DesignTask, DesignReview, IfcRelease và nhắc quá hạn IfcRelease. Giai đoạn 5 (issue #613) đã giao Quote, InputPriceOffer, FinanceReview, WorkPackageBoq, CmSchedule và ProjectSchedule trên hàng đợi chung, nên cả 18 luồng có email. Còn Target: email tiếng Anh, Trung, Nhật theo ngôn ngữ người nhận (FR-041, issue #560) và cảnh báo khi người CC hoặc người gửi thiếu email (FR-042). Xem FR-036 đến FR-043 |
-| Mẫu checklist theo loại hợp đồng | Open decision | Xem `004-permits` FR-012, FR-013 |
+| Mẫu checklist theo loại hợp đồng | Open decision | Chủ: bộ phận Pháp lý. Xem `004-permits` FR-012, FR-013 |
 
 ## Sơ đồ luồng
 
@@ -376,7 +376,7 @@ Kinh doanh ghi khảo sát gắn Cơ hội và Dự án, kèm ảnh, video, đi�
 - **FR-003** (Implemented): Cơ hội MUST có giai đoạn Prospecting, Qualification, Proposal, Negotiation, Won, Lost. Giai đoạn đi lần lượt, không nhảy cóc, không lùi. Won MUST cần hợp đồng liên kết có ngày ký, không Nháp hoặc Đã hủy.
 - **FR-004** (Implemented): Cổng 1 MUST chặn tạo báo giá, chuyển Proposal và tạo hợp đồng với Cơ hội ở Prospecting hoặc Qualification chưa qua cổng. Cơ hội ở Proposal trở đi MUST coi là đã qua cổng.
 - **FR-005** (Implemented): Người gửi và người phụ trách Cơ hội MUST NOT duyệt phiếu Cổng 1. Luồng duyệt MUST đọc từ Cài đặt, Luồng duyệt.
-- **FR-006** (Implemented): Báo giá MUST có trạng thái Nháp, Chờ duyệt nội bộ, Đã duyệt, Đã gửi khách, Khách đã duyệt, Từ chối, Hết hạn, Đã huỷ. Mọi lần lưu MUST tạo lịch sử phiên bản và hỗ trợ so sánh. Báo giá MUST có loại (Thiết kế, Thi công, Thiết kế và thi công) và chi phí dự kiến trước VAT; gửi duyệt MUST cần cả hai. Biên lợi nhuận dự kiến là (giá sau chiết khấu, trước VAT trừ chi phí) chia giá đó, làm tròn 1 chữ số thập phân. Gửi duyệt MUST bị chặn khi biên thấp hơn ngưỡng tối thiểu ADMIN đặt ở Cài đặt (ngưỡng trống thì không chặn; mã lỗi `QUOTE_MARGIN_BELOW_THRESHOLD`). Chi phí dự kiến là số nội bộ và MUST NOT vào file Excel hay email gửi khách.
+- **FR-006** (Partial): Báo giá MUST có trạng thái Nháp, Chờ duyệt nội bộ, Đã duyệt, Đã gửi khách, Khách đã duyệt, Từ chối, Hết hạn, Đã huỷ. Mọi lần lưu MUST tạo lịch sử phiên bản và hỗ trợ so sánh. Báo giá MUST có loại (Thiết kế, Thi công, Thiết kế và thi công) và chi phí dự kiến trước VAT; gửi duyệt MUST cần cả hai. Biên lợi nhuận dự kiến là (giá sau chiết khấu, trước VAT trừ chi phí) chia giá đó, làm tròn 1 chữ số thập phân. Gửi duyệt MUST bị chặn khi biên thấp hơn ngưỡng tối thiểu ADMIN đặt ở Cài đặt (ngưỡng trống thì không chặn; mã lỗi `QUOTE_MARGIN_BELOW_THRESHOLD`). Chi phí dự kiến là số nội bộ và MUST NOT vào file Excel hay email gửi khách. Khoảng trống: ngưỡng biên lợi nhuận chỉ chặn báo giá, trong khi Cổng 2 áp cho cả báo giá và hồ sơ dự thầu (BQT QT-00 cổng 2, PRD2 dòng 38); phần hồ sơ dự thầu là Target, xem FR-012.
 - **FR-007** (Implemented): Báo giá chỉ chọn giá đầu vào Đã duyệt, còn hiệu lực, cùng dự án, cùng nhóm Cung ứng. Người duyệt MUST khác người lập, người gửi và người phụ trách báo giá (FR-029). Báo giá đang chờ duyệt MUST NOT sửa được (FR-035). Sửa giá sau duyệt MUST đưa báo giá về Nháp. Người duyệt, số bước và lý do trả lại theo FR-027 đến FR-033.
 - **FR-008** (Implemented): Phương thức Suất đầu tư MUST dùng bảng đơn giá loại Suất đầu tư đang áp dụng. Ghi đè giá MUST cần quyền và lý do tiếng Việt. Thành tiền MUST bằng định mức/m2 nhân đơn giá nhân (1 cộng % hao hụt chia 100). Nhập Excel MUST theo kiểu tất cả hoặc không. Phiên bản đã duyệt MUST NOT chồng thời gian hiệu lực.
 - **FR-009** (Implemented): Phương thức BOQ MUST chép dòng từ BOQ dự án đã duyệt mới nhất. Báo giá MUST NOT cho gõ hay sửa dòng.
@@ -409,7 +409,7 @@ Kinh doanh ghi khảo sát gắn Cơ hội và Dự án, kèm ảnh, video, đi�
 
 - **FR-035** (Implemented): Báo giá đang chờ duyệt MUST NOT sửa được nội dung (`QUOTE_PENDING_LOCKED`, HTTP 400, nội dung bốn ngôn ngữ). Người có quyền quản lý báo giá, là người phụ trách hoặc được xem mọi báo giá, MUST rút được về Nháp bất cứ lúc nào khi đang chờ, sau khi xác nhận và kèm phiên bản trang đang xem (cũ thì 409). Rút MUST kết thúc chuỗi duyệt, ghi lịch sử, không đòi lý do và không gửi thông báo trả lại; lần gửi sau bắt đầu từ bước 1 (quyết định 05/12/2026). Tải lên và xóa tài liệu đính kèm giữ hành vi cũ và không bị khóa.
 
-**Email của 18 luồng duyệt (Partial, issue #571).** Bảng lập từ code ngày 06/12/2026 (nguồn `PendingApprovalSources`), cập nhật ngày 11/12/2026 khi giao giai đoạn 5. Cả 18 luồng gửi email qua hàng đợi chung; phần còn Target nằm ở FR-041 và FR-042.
+**Email của 18 luồng duyệt (Partial, issue #613, giai đoạn 5 của #571).** Bảng lập từ code ngày 06/12/2026 (nguồn `PendingApprovalSources`), cập nhật ngày 11/12/2026 khi giao giai đoạn 5. Cả 18 luồng gửi email qua hàng đợi chung; phần còn Target nằm ở FR-041 và FR-042.
 
 | Luồng | Người duyệt | Email hôm nay | Cần thêm |
 |---|---|---|---|
@@ -483,6 +483,15 @@ Chỉ IfcRelease có nhắc quá hạn duyệt (thông báo `design-ifc.approval
 - Quyền Duyệt báo giá của Ban Giám đốc đến cài đặt hiện có qua việc đồng bộ quyền mặc định lúc khởi động (chỉ thêm quyền thiếu, đã kiểm trong mã), không cần migration; bộ đồng bộ cấp lại quyền này nếu ADMIN gỡ, như mọi vai trò kinh doanh.
 - Lịch sử báo giá có hai nơi: tab lịch sử quy trình (người quyết định, ghi chú; duyệt thay ghi tên người ủy quyền, chưa có nhãn "duyệt thay") và khung lịch sử duyệt thay dùng chung. Thêm nhãn vào tab lịch sử quy trình cần liên kết bản ghi ủy quyền với dòng lịch sử, ngoài phạm vi.
 - Kiểm thử và dữ liệu mẫu đã đổi từ Trưởng phòng Cung ứng sang luồng mới trong cùng PR của #515, với đúng vai trò (Kinh doanh gửi, người phòng Kinh doanh có quyền duyệt, Ban Giám đốc phê duyệt, người ngoài luồng bị từ chối; không dùng Super Admin hoặc Admin cho bước nghiệp vụ). `docs/user_guide.md` và `docs/application_developer.md` cập nhật cùng PR.
+
+## Yêu cầu khách hàng chưa giao (Target)
+
+Nguồn: `Bo_quy_trinh_quan_ly_cong_viec_NICON`, `Gop_y_lap_trinh_v2` và `PRD_v2` trong `docs/Nicon/MoMs/2026-11-19/`. Đây là yêu cầu của khách, không phải hành vi đã giao.
+
+- **Target**: Thông báo trong ứng dụng và email khi việc sắp hoặc quá hạn cho mọi luồng duyệt và mọi loại việc (GY2 N-07, dòng 53). FR-036(c) mới có nhắc quá hạn cho IfcRelease và cấm thêm hạn cho luồng khác; MoM 19/11 thắng điểm cấm này. Mốc "sắp hạn" và "quá hạn" của từng luồng MUST là cài đặt ADMIN (Principle III).
+- **Target**: Phụ lục hợp đồng sinh từ VO có đổi giá đi theo chuỗi ký hợp đồng: Kiểm tra bởi Pháp lý và Kế toán, Phê duyệt bởi Trưởng bộ phận Kinh doanh rồi Giám đốc (GY2 câu 12, dòng 278; BQT mục 6 dòng 322). Hiện `ContractAppendix` do một người có quyền xem mọi hợp đồng duyệt, trừ người gửi (bảng email ở trên). Chi tiết VO nằm ở `007-finance` FR-006.
+- **Open decision**: Gói thầu trúng tạo Cơ hội thẳng ở Thương thảo (`TenderService.OpenOpportunityFromTenderAsync`), tức là bỏ qua phiếu Cổng 1. BQT QT-00 và QT-01 bước 5 đòi BGĐ duyệt Cổng 1 trước việc giai đoạn 2, còn GY2 M-03 cho gửi RFQ khi chưa có mã PJ; MoM 19/11 tự mâu thuẫn ở điểm này. Dự án của gói thầu giữ mã nó đã có. Chủ sở hữu quyết định: NICON (issue #592, câu hỏi 16 của #615).
+- **Open decision**: Bước xem xét hợp đồng có PM dự kiến không. BQT QT-03 bước 2 ghi "Pháp lý, Kế toán, PM dự kiến", còn ma trận BQT mục 6 chỉ ghi "Pháp lý + Kế toán" (FR-016 theo ma trận). Chủ sở hữu quyết định: NICON.
 
 ## Liên kết
 
