@@ -2,7 +2,7 @@
 
 **Module**: 006-procurement-boq (module spec sống, không phải feature spec)
 
-**Cập nhật**: 2026-12-04
+**Cập nhật**: 2026-12-11
 
 **Nguồn**: `docs/user_guide.md` mục 2.5.3, 3.0.2, 3.5; `docs/application_developer.md` mục 10, 11
 
@@ -70,11 +70,14 @@ flowchart TD
 ### BOQ hợp đồng khác BOQ dự thầu
 
 ```mermaid
-flowchart LR
-  A["Upload file: Nháp, gắn hợp đồng đã ký"] --> B["Gửi duyệt"]
-  B --> C["PM của dự án hoặc Ban giám đốc duyệt, người lập và người gửi không duyệt"]
-  C -->|"Duyệt"| D["BOQ hợp đồng hiện hành"]
-  C -->|"Từ chối"| A
+stateDiagram-v2
+  state "Nháp, gắn hợp đồng đã ký" as Nhap
+  state "Chờ duyệt" as ChoDuyet
+  state "BOQ hợp đồng hiện hành" as DaDuyet
+  [*] --> Nhap: Upload file
+  Nhap --> ChoDuyet: Gửi duyệt
+  ChoDuyet --> DaDuyet: PM của dự án hoặc Ban giám đốc duyệt, người lập và người gửi không duyệt
+  ChoDuyet --> Nhap: Từ chối kèm lý do
 ```
 
 Không sửa dòng BOQ trực tiếp trên web. Sửa file rồi upload phiên bản mới.
@@ -429,20 +432,27 @@ Nguồn: PRD v2 và `Gop_y_lap_trinh_v2` trong `docs/Nicon/MoMs/2026-11-19/`, h�
 
 - **Target**: Hỏi giá ít nhất 3 nhà cung cấp trong danh sách được duyệt (M-11, QT-09). Phần đếm báo giá, loại lý do và tài liệu khi dưới 3 đã giao (FR-008). Danh sách nhà cung cấp được duyệt chưa có.
 - **Target**: MR nộp trước ít nhất 1 tuần (QT-05 bước 6).
+- **Target**: Đơn đặt hàng PH-04 và hợp đồng mua vào lập sau khi duyệt chọn nhà cung cấp; theo dõi giao hàng (QT-09 bước 4 và 5; M-11).
+- **Target**: Nhu cầu văn phòng đã duyệt chuyển sang Cung ứng cùng luồng MR (QT-09 bước 1).
+- **Target**: Nhận hàng tại kho công trường có kiểm tra chất lượng và số lượng, Mua hàng, Thủ kho và KS QA/QC cùng làm (BB-09; QT-09 bước 5; GY2 câu 13).
+- **Target**: Kiểm kê kho và chênh lệch kiểm kê so với tồn sổ sách, dùng cho KPI Thủ kho (QT-05 bước 7; GY2 câu 5, dòng 192).
+- **Target**: Ngưỡng tồn kho tối thiểu và cảnh báo khi dưới ngưỡng (BreakTask, sheet `Nicon`, dòng 239). Ngưỡng MUST là cài đặt ADMIN (Principle III).
+- **Target**: Xếp hạng nhà cung cấp theo điểm đánh giá định kỳ và danh sách nhà cung cấp được duyệt, mỗi nhóm hàng chính có ít nhất 3 (QT-09 bước 7 và 8; BreakTask, sheet `Nicon`, dòng 211).
+- **Target**: Liên kết dòng BOQ với tiến độ (WBS) để tính trọng số theo giá trị BOQ (BreakTask, sheet `Nicon`, dòng 217; GY2 câu 11, dòng 263; xem `005-construction` FR-026).
 - **Target**: Đánh giá nhà cung cấp mỗi quý và sau mỗi dự án theo 5 nhóm tiêu chí, thang 1 đến 10 (BB-10). Mỗi nhóm hàng chính có ít nhất 3 nhà cung cấp.
 - **Target**: Quản lý máy móc, công cụ, điều chuyển giữa công trường, lý lịch máy, lịch bảo trì và hiệu chuẩn trắc đạc (M-12).
 - **Target**: Tab Hợp đồng ở Cung ứng cho hợp đồng với nhà cung cấp, từ báo giá đến quản lý hợp đồng (họp 31/10/2026).
-- Quy tắc BOQ từ họp 31/10/2026: mỗi dự án một BOQ gốc; dự thầu thì là BOQ dự thầu, trúng thì thành BOQ hợp đồng, không tạo file mới. Phải hiện đủ mọi sheet. Khối lượng và đơn giá phải liên kết được với module khác. Cách nhập (web hay upload) chưa chốt (**Open decision**).
+- Quy tắc BOQ từ họp 31/10/2026: mỗi dự án một BOQ gốc; dự thầu thì là BOQ dự thầu, trúng thì thành BOQ hợp đồng, không tạo file mới. Phải hiện đủ mọi sheet. Khối lượng và đơn giá phải liên kết được với module khác. Cách nhập là upload file (chủ sản phẩm chọn 07/12/2026, FR-017); MoM 19/11 không quy định khác.
 - Hạn mức A do Ban giám đốc chưa chốt (việc N-06); hiện là tham số cấu hình.
 
 ## Bằng chứng từ workbook BOQ của khách
 
 Nguồn: sáu workbook trong `docs/Nicon/BOQ/`. Đây là bằng chứng khám phá, không phải một schema được duyệt (hiến pháp, Customer evidence).
 
-- Số sheet và cách đặt tên khác nhau theo công trình: GNF có 23 sheet (bìa, tổng hợp, từng nhà, từng hạng mục hạ tầng, từng hệ cơ điện); trọn gói có 33 sheet (bìa, tổng, tóm tắt, thiết kế và xin phép, chuẩn bị, từng nhà, điện, HVAC, danh mục vật tư); CSA có 17 sheet (3 Bill, bảng đơn giá, vật tư); các file còn lại gồm 1 đến 18 sheet.
+- Số sheet và cách đặt tên khác nhau theo công trình: GNF có 23 sheet (bìa, tổng hợp, từng nhà, từng hạng mục hạ tầng, từng hệ cơ điện); trọn gói có 34 sheet, trong đó 13 sheet ẩn (bìa, tổng, tóm tắt, thiết kế và xin phép, chuẩn bị, từng nhà, điện, HVAC, danh mục vật tư); CSA có 17 sheet (3 Bill, bảng đơn giá, vật tư); các file còn lại gồm 1 đến 18 sheet.
 - Sheet tổng hợp có chi phí trực tiếp (xây dựng, hạ tầng, cơ điện) và chi phí gián tiếp theo tỷ lệ (bảo hiểm và bảo lãnh 1%, chi phí công trường 3%, quản lý phí 2%, tổng 6%), tiền VND và USD với tỷ giá nhập tay, nhãn song ngữ Anh và Việt, đơn vị "Lot" cho từng hạng mục.
 - Ghi chú trên dòng có thể mang điều kiện kỹ thuật (ví dụ cấp xưởng và hạng sản xuất phục vụ PCCC). Công thức, ô gộp và sheet bìa phổ biến.
-- Hệ quả: import cố định theo mẫu (user guide 3.0.2) chưa phủ các layout này; trình nhập nhiều sheet tổng quát vẫn là **Target** (xem user guide 3.5). Họp 31/10/2026: phải hiện đủ mọi sheet; khối lượng và đơn giá phải liên kết được với module khác.
+- Hệ quả: import cố định theo mẫu (user guide 3.0.2) chưa phủ các layout này; trình nhập nhiều sheet tổng quát nằm ngoài phạm vi (FR-017: chủ sản phẩm chọn upload file làm Mẫu BOQ khác thay vì đọc layout bất kỳ; xem user guide 3.5). Họp 31/10/2026: phải hiện đủ mọi sheet; khối lượng và đơn giá phải liên kết được với module khác.
 
 ## Liên kết
 
