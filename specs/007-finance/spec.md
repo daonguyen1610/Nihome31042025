@@ -2,7 +2,7 @@
 
 **Module**: 007-finance (module spec sống, không phải feature spec)
 
-**Cập nhật**: 2026-12-04
+**Cập nhật**: 2026-12-11
 
 **Nguồn**: `docs/user_guide.md` mục 2.5.2 bước 4 và 11, mục 3.6; `docs/application_developer.md` mục 8.5, 8.6
 
@@ -71,20 +71,22 @@ Thứ tự các trạng thái theo danh sách ở FR-003; spec chỉ ghi rõ đi
 ### Phát sinh (VO) từ công trường
 
 ```mermaid
-flowchart TD
-  A["CHT hoặc QS lập VO"] --> B["Chờ Phòng CM kiểm tra"]
-  B --> C["Đã kiểm tra: so giá trị trước VAT với hạn mức B"]
-  C --> D{"Vượt hạn mức B? B chưa nhập thì coi là vượt"}
-  D -->|"Không"| E["PM của dự án duyệt"]
-  D -->|"Có"| F["Ban giám đốc duyệt"]
-  E --> G{"Kết quả"}
-  F --> G
-  G -->|"Trả lại kèm lý do"| A
-  G -->|"Duyệt"| H["Đã duyệt: tạo phiên bản BOQ mới, BOQ cũ cộng phát sinh"]
-  H --> I{"VO đổi giá với CĐT?"}
-  I -->|"Có"| J["Tạo phụ lục hợp đồng Đã gửi duyệt, chỉ cộng vào giá trị hiện tại khi được duyệt"]
-  I -->|"Không, VO nội bộ"| K["Không có phụ lục"]
+stateDiagram-v2
+  state "Nháp" as Nhap
+  state "Chờ Phòng CM" as ChoCm
+  state "Đã kiểm tra" as DaKiemTra
+  state "Đã duyệt" as DaDuyet
+  state "Bị trả lại" as TraLai
+  [*] --> Nhap: CHT hoặc QS lập VO
+  Nhap --> ChoCm: Gửi
+  TraLai --> ChoCm: Sửa rồi gửi lại
+  ChoCm --> DaKiemTra: Phòng CM đạt, so giá trị trước VAT với hạn mức B (B chưa nhập thì coi là vượt)
+  ChoCm --> TraLai: Phòng CM trả lại kèm lý do
+  DaKiemTra --> DaDuyet: PM của dự án nếu không vượt B, Ban giám đốc nếu vượt B
+  DaKiemTra --> TraLai: Người duyệt trả lại kèm lý do
 ```
+
+VO Đã duyệt tạo phiên bản BOQ mới, BOQ cũ cộng phát sinh. VO đổi giá với CĐT còn tạo phụ lục hợp đồng Đã gửi duyệt, chỉ cộng vào giá trị hiện tại khi phụ lục được duyệt. VO nội bộ không có phụ lục.
 
 Người lập, người kiểm tra và PM của dự án khác không duyệt VO. Người lập VO không duyệt phụ lục.
 
@@ -195,7 +197,7 @@ Kỳ kế toán đi Đang mở, Đang đóng, Đã đóng. Sửa số sau khi đ
 - **FR-001** (Implemented): Theo dõi phải thu MUST chỉ hiển thị hợp đồng đầu ra, theo dõi phải trả MUST chỉ hiển thị hợp đồng đầu vào. Hệ thống MUST NOT suy chiều từ dấu của số tiền.
 - **FR-002** (Implemented): Hai màn hình MUST lọc, tổng hợp (giá trị hiện tại sau VO đã duyệt, khoản kế tiếp, rủi ro thu, đợt quá hạn, đợt đến hạn trong 30 ngày) và xuất CSV toàn bộ kết quả lọc. Bấm một dòng MUST mở đúng hợp đồng và cho quay lại danh sách đã lọc.
 - **FR-003** (Implemented): Đề nghị thanh toán đầu vào MUST có trạng thái Nháp, Đang kiểm tra, Sẵn sàng phê duyệt, Đã phê duyệt, Đã từ chối, Đã thanh toán, Đã hủy. Chỉ kế toán phụ trách được kiểm tra, và cần ít nhất một chứng từ. Ban giám đốc chỉ huỷ được đề nghị Đã phê duyệt, kèm lý do.
-- **FR-004** (Implemented): Người lập, người tạo revision, người gửi, người kiểm tra và kế toán phụ trách MUST NOT duyệt đề nghị đó. Server MUST thực thi.
+- **FR-004** (Implemented): Người lập, người tạo revision, người gửi, người kiểm tra và kế toán phụ trách MUST NOT duyệt đề nghị đó. Server MUST thực thi. Người duyệt theo ma trận là Ban giám đốc trong đợt chi (Target, xem mục Yêu cầu khách hàng chưa giao).
 - **FR-005** (Implemented): Khi QS đã gắn bị thay thế, hệ thống MUST dừng kiểm tra, duyệt và chi. Revision MUST giữ bản trước, tài liệu và số hóa đơn, và MUST cần lý do.
 - **FR-006** (Implemented): VO MUST thuộc đúng một hợp đồng. VO công trường MUST có Nháp, Chờ Phòng CM, Đã kiểm tra, Đã duyệt, Bị trả lại; phụ lục hợp đồng có Nháp, Đã gửi duyệt, Đã duyệt, Từ chối. Chỉ VO và phụ lục Đã duyệt MUST làm đổi giá trị hiện tại.
 - **FR-007** (Implemented): VO từ công trường MUST theo ma trận: CHT hoặc QS lập, Phòng CM kiểm tra, PM của dự án (trong hạn mức B) hoặc BGĐ (mọi VO) phê duyệt. Hạn mức B MUST đọc từ **Cài đặt, Hạn mức duyệt phát sinh (B)** (VND, trước VAT), do ADMIN nhập (hiến pháp, Principle III). Giá trị so với B là trị tuyệt đối của tổng ròng (tăng trừ giảm) theo đơn giá trước VAT; bằng B thì PM duyệt.
@@ -238,13 +240,16 @@ Kỳ kế toán đi Đang mở, Đang đóng, Đã đóng. Sửa số sau khi đ
 
 Nguồn: `Gop_y_lap_trinh_v2`, `Bo_quy_trinh_quan_ly_cong_viec_NICON` và PRD v2 trong `docs/Nicon/MoMs/2026-11-19/`. Đây là yêu cầu của khách, không phải hành vi đã giao.
 
-- **Target**: Đợt chi tuần: bộ phận nộp trước chiều thứ 6, Ban giám đốc duyệt sáng thứ 7, chi sáng thứ 3 (QT-10, M-13).
+- **Target**: Đợt chi tuần (issue #526): bộ phận nộp trước chiều thứ 6, Ban giám đốc duyệt sáng thứ 7, chi sáng thứ 3 (QT-10, M-13). Hạn nộp tính theo lúc bộ phận nộp, không phải lúc Kế toán kiểm xong. Các mốc giờ và ngày là mức đề xuất, BGĐ chốt; Principle III đòi chúng là cài đặt ADMIN.
 - **Target**: Đối soát 3 bên (hợp đồng, phiếu nhập kho hoặc nghiệm thu khối lượng, hóa đơn). Đề nghị không khớp bị trả lại kèm lý do và không vào đợt chi.
 - **Target**: Bộ chứng từ theo loại gói (vật tư, nhân công, thuê máy, hỗn hợp, quyết toán). Bảng trong câu 13 là bản nháp, chờ Kế toán xác nhận (**Open decision**).
-- **Target**: Tạm ứng chỉ khi hợp đồng có điều khoản; Kế toán trưởng duyệt nếu không quá hạn mức C, Ban giám đốc nếu quá C; tạm ứng trên một mức riêng cần bảo lãnh; hệ thống tự tính số còn phải thu hồi qua các đợt; nhân viên hoàn ứng trước khi ứng lần mới. Các con số ở FR-016.
+- **Target**: Tạm ứng (issue #527) chỉ khi hợp đồng có điều khoản; Kế toán trưởng duyệt nếu không quá hạn mức C, Ban giám đốc nếu quá C; tạm ứng trên một mức riêng cần bảo lãnh; hệ thống tự tính số còn phải thu hồi qua các đợt; nhân viên hoàn ứng trước khi ứng lần mới. Các con số ở FR-016.
 - **Target**: Giữ bảo lưu mỗi đợt và giải tỏa khi hết bảo hành (HD-05). Phạt thầu phụ do PM duyệt và tự vào khoản khấu trừ của đề nghị thanh toán kế tiếp.
 - **Target**: Chặn thanh toán phần vượt hợp đồng mua vào khi chưa có phụ lục; chặn đưa khối lượng vượt BOQ vào đợt gửi chủ đầu tư khi VO chưa được chủ đầu tư xác nhận.
-- **Target**: Nhắc nợ tự động, P&L và dòng tiền dự án, xuất dữ liệu theo định dạng phần mềm kế toán (Q-04, Q-05).
+- **Target**: Nhắc nợ tự động khi đợt thu quá hạn, thông báo thanh toán rồi công văn thanh toán (issue #525; QT-10 bước 2; N-07 gửi Kế toán và PM). P&L và dòng tiền dự án, xuất dữ liệu theo định dạng phần mềm kế toán (Q-04, Q-05).
+- **Target**: Khi mốc thu mở (ký HĐ, nghiệm thu hồ sơ thiết kế, đợt QS, quyết toán), Kế toán lập đề nghị thanh toán và hóa đơn gửi CĐT trong 3 ngày làm việc, Ban giám đốc ký (HD-06; QT-10 bước 1). Mốc 3 ngày là mức đề xuất, BGĐ chốt.
+- **Target**: Định dạng tiền và đợt thanh toán (GY2 N-14, dòng 60): tiền VND là số nguyên; khi chia đợt thanh toán thì làm tròn, phần lẻ dồn vào đợt cuối; trang Phải trả lọc theo Khách hàng hoặc Kinh doanh phụ trách.
+- **Target**: Phụ lục hợp đồng sinh từ VO có đổi giá đi theo chuỗi ký hợp đồng (Pháp lý và Kế toán kiểm tra, Trưởng bộ phận Kinh doanh rồi Giám đốc phê duyệt; GY2 câu 12, dòng 278). Chi tiết ở `002-crm-sales`, mục Yêu cầu khách hàng chưa giao.
 - **Target**: Đề nghị thanh toán do Mua hàng hoặc QS lập, Kế toán kiểm tra (đối soát 3 bên), Ban giám đốc duyệt trong đợt chi; quyết toán do QS lập, Kế toán kiểm tra, Ban giám đốc duyệt (Bộ quy trình lần 2, mục 6). Hiện chỉ Kế toán và Trưởng bộ phận Tài chính lập đề nghị (`finance.payments.manage`).
 
 ## Liên kết
