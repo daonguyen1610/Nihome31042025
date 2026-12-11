@@ -771,7 +771,7 @@ Chủ nhiệm và Chủ trì được giao mở được hồ sơ kể cả khi 
 
 **Tab Tiến độ**
 
-- Mỗi công việc có một người thực hiện nội bộ NICON, một người duyệt độc lập (thường là Chủ trì) và CC. CC chỉ được biết, không quyết định.
+- Mỗi công việc có một người thực hiện nội bộ NICON, một người duyệt độc lập (là Chủ trì của dự án hoặc bộ môn; máy chủ từ chối người khác) và CC. CC chỉ được biết, không quyết định.
 - Việc thuê ngoài: chọn cả nhà cung cấp và hợp đồng đầu vào loại Thiết kế/Thầu phụ của nhà cung cấp đó, cùng dự án. Thiếu một trong hai sẽ bị từ chối.
 - **Hoàn thành** tự gửi công việc cho người duyệt. Sửa thông thường không đánh dấu xong được. Công việc chờ duyệt hoặc đã duyệt không sửa được; công việc bị trả lại thì sửa và gửi lại. Người thực hiện và người duyệt phải còn phân công trong dự án khi gửi hoặc duyệt.
 - CC đã ngừng hoạt động vẫn hiện kèm nhãn và nút gỡ; gỡ trước khi lưu. Không thêm được người ngừng hoạt động vào việc mới.
@@ -812,7 +812,7 @@ Bản vẽ thi công chi tiết theo bộ môn (Kiến trúc, Kết cấu, MEP, 
 
 Có hai nơi duyệt cho hai quyết định khác nhau:
 
-1. **Tiến độ**: người thực hiện hoàn thành, người duyệt duy nhất của công việc (thường là Chủ trì) duyệt hoặc trả lại.
+1. **Tiến độ**: người thực hiện hoàn thành, người duyệt duy nhất của công việc (là Chủ trì của dự án hoặc bộ môn) duyệt hoặc trả lại.
 2. **Trình duyệt**: chỉ Chủ nhiệm thiết kế tạo đợt trình nội bộ và tổng hợp ý kiến. Người nhận được chỉ định xem bằng chứng và góp ý, không duyệt.
 3. Chủ nhiệm ghi nhận đã trình khách và quyết định của khách. Đây không phải duyệt lại từng công việc.
 
@@ -982,7 +982,7 @@ NICON tách việc giữa **Phòng CM** ở văn phòng và **Ban chỉ huy côn
 | Cung ứng / Kế toán | Xử lý phần đã duyệt chuyển sang phân hệ mình | Sửa bằng chứng thi công, bỏ qua bước duyệt của CM |
 - Mọi lần chuyển trạng thái ghi người, thời điểm, ý kiến và phiên bản được xem.
 - Dự án, khu vực và tab đang chọn được giữ trên URL.
-- Hồ sơ chất lượng đồng bộ vào thư mục Drive `04_Thi_cong_Nghiem_thu`; hệ thống vẫn là nơi quyết định trạng thái, quyền và lịch sử.
+- Hồ sơ chất lượng đồng bộ vào thư mục Drive `05_ThiCong/03_ChatLuong_NghiemThu` (PRD v2 mục 7); hệ thống vẫn là nơi quyết định trạng thái, quyền và lịch sử.
 
 **Giai đoạn chuẩn bị (sau khi ký hợp đồng D&B/thi công)**
 
@@ -1010,7 +1010,6 @@ Xác nhận cung ứng không duyệt QS hay thanh toán, không tạo đề ngh
 **Chưa triển khai (mục tiêu):**
 
 - Thông báo theo từng mức BOQ (Vàng 85%, Cam 95%, Đỏ 100%) tới CHT, QS, PM, Phòng CM, bước QS ghi dự báo ở mức Cam, và mức Vàng, Cam trên yêu cầu vật tư của Cung ứng. Hiện chỉ màn yêu cầu nguồn lực của BCH hiện các mức; phần vượt hạn mức bị chặn ở cả hai nơi.
-- Cảnh báo đỏ khi chậm quá 5% so với S-Curve, có thể tái lập.
 - Điều kiện thanh toán đầu vào: hợp đồng đầu vào đã ký + phiếu nhập kho hợp lệ (khi có vật tư) + QS đầu vào đã duyệt = đủ điều kiện để Kế toán xem xét. Đủ điều kiện không có nghĩa tự thanh toán; bằng chứng thiếu, lệch, bị đảo hoặc thay thế sẽ chặn. Ma trận chứng từ cho 4 loại gói và các khoản tạm ứng/đề nghị trước nhận hàng chờ FA/CM chốt.
 - Ba cổng mobile cho BCH, làm việc offline, mẫu ISO theo loại dự án, tự chuẩn bị khi ký hợp đồng.
 - Theo làm rõ của NICON ngày 18/10/2026: danh mục CM gồm tiến độ, khối lượng (đầu ra/đầu vào tách riêng), giá trị thực hiện so dự toán, hồ sơ QA/QC và an toàn; sau khi CM duyệt máy/nhân công, Cung ứng ký và cấp cho công trường, FA thanh toán. Mẫu lấy từ bộ ISO NICON đã gửi (`docs/Nicon/ISO/`); chứng từ thanh toán còn thiếu chuyển FA. Các yêu cầu này đã xác nhận nhưng chưa có đầy đủ trên hệ thống.
@@ -1026,7 +1025,7 @@ Mở **Phòng CM → Tiến độ**. Chọn Dự án (tìm theo mã hoặc tên;
 - **Trước khi có kế hoạch CM:** danh sách các bước chuẩn bị chỉ ra điều kiện CRM/WBS còn thiếu (phát hành tiến độ tổng, liên kết công việc với WBS, trách nhiệm CM/PM/công trường) và liên kết tới tiến độ tổng và các công việc chưa liên kết. Tiến độ tổng còn nháp chưa phải kế hoạch đã phát hành.
 - **Lập kế hoạch CM:** người có quyền quản lý chuẩn bị CM tạo phiên bản, giao Chỉ huy trưởng cập nhật thực tế, xem trước email duyệt và gửi PM duyệt độc lập. PM được giao duyệt hoặc từ chối; các phiên bản đã phát hành trước giữ trong lịch sử. Ô chọn phiên bản hiện khi đã có phiên bản lưu.
 - **Cập nhật thực tế BCH:** Chỉ huy trưởng được giao cập nhật % của công việc lá WBS. Khi chênh lệch kế hoạch–thực tế vượt ngưỡng cấu hình, Chỉ huy trưởng phải nhập giải trình, kế hoạch khắc phục và hạn; CM ghi đánh giá riêng. Lưu lỗi thì số đã nhập vẫn còn để thử lại.
-- **S-Curve:** dùng trọng số WBS (theo phạm vi, khối lượng hoặc độ phức tạp; không cần BOQ) và lịch làm việc đã khóa theo phiên bản. Ngày thiếu báo cáo hiện "chưa có", không tính là 0%. Biểu đồ tháng/năm dùng số cuối kỳ. **Xem số liệu biểu đồ** hiện dạng bảng. **Cách tính tiến độ và cảnh báo** giải thích cách tính và ngưỡng. **Chi tiết kế hoạch và lịch làm việc** hiện lý do kế hoạch và lịch đã khóa.
+- **S-Curve:** dùng trọng số WBS do Phòng CM nhập (tổng đúng 100%, chưa tự suy theo giá trị BOQ hay thời lượng như MoM 19/11 câu 11 yêu cầu) và lịch làm việc đã khóa theo phiên bản. Ngày thiếu báo cáo hiện "chưa có", không tính là 0%. Biểu đồ tháng/năm dùng số cuối kỳ. **Xem số liệu biểu đồ** hiện dạng bảng. **Cách tính tiến độ và cảnh báo** giải thích cách tính và ngưỡng. **Chi tiết kế hoạch và lịch làm việc** hiện lý do kế hoạch và lịch đã khóa.
 - **Điều kiện khởi công:** mở rộng trong Tiến độ. Mỗi mốc cơ sở đi kèm tài liệu chứng minh; yêu cầu bổ sung và kết quả kiểm tra (chỉ đọc) tách riêng. Lưu bằng thanh thao tác phía trên, rồi đánh giá. Việc khởi công vẫn do máy chủ kiểm tra.
 - Danh sách công việc thi công gồm WBS, giai đoạn, người phụ trách, ngày, % thực tế, phụ thuộc, cảnh báo quá hạn.
 
@@ -1191,7 +1190,7 @@ Từ 13/11/2026, Cung ứng upload BOQ trong nhóm công việc yêu cầu giá 
 - BOQ dự thầu đã duyệt (**Đã duyệt (dự thầu)**) chỉ để đọc, không phải hạn mức vật tư. Chỉ BOQ gắn với hợp đồng đã ký mới là hạn mức cho yêu cầu vật tư, RFQ và kho (xem BOQ hợp đồng ở 3.0.2).
 - BOQ liên kết với tiến độ thi công và lưu lịch sử thay đổi.
 
-**Chưa có:** trình nhập BOQ nhiều sheet tổng quát (tự nhận sheet, ghép cột, đối chiếu tổng). Hiện chỉ dùng các mẫu cố định ở 3.0.2.
+**Ngoài phạm vi:** trình nhập BOQ nhiều sheet tổng quát (tự nhận sheet, ghép cột, đối chiếu tổng). Chủ sản phẩm chọn upload file làm Mẫu BOQ khác (07/12/2026); chỉ các mẫu cố định ở 3.0.2 đọc dòng.
 
 #### 3.5.4 Yêu cầu vật tư
 

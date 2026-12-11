@@ -3348,7 +3348,7 @@ dịch vụ tài liệu, audit và kiểm soát truy cập; tách route không �
 | QS Upstream duyệt | Bằng chứng cho mốc phải thu tương ứng |
 | QS Downstream duyệt | Bằng chứng cho hồ sơ phải trả tương ứng |
 | VO duyệt | Tạo phiên bản ngân sách/BOQ bị ảnh hưởng, không sửa ngầm baseline gốc |
-| Tài liệu QA/QC được chấp nhận | Đồng bộ file vào `04_Thi_cong_Nghiem_thu`, giữ metadata |
+| Tài liệu QA/QC được chấp nhận | Đồng bộ file vào `05_ThiCong/03_ChatLuong_NghiemThu` (PRD v2 mục 7), giữ metadata |
 | Chậm tiến độ quá 5% | Một cảnh báo đỏ cho mỗi dự án/baseline/kỳ tới khi xử lý hoặc bị thay |
 
 Thanh toán Downstream theo khối lượng nghiệm thu (mục tiêu) đối chiếu cùng vendor, hợp
@@ -3366,8 +3366,9 @@ Ghi file ra ngoài dùng mẫu thao tác tài liệu bền: transaction lưu met
 chờ; Drive lỗi không được đánh dấu hồ sơ đã đồng bộ.
 
 Còn mở: bộ ISO đã nhận ngày 20/10/2026, nhưng ánh xạ quy trình/bước được duyệt, ngoại lệ
-thanh toán theo gói, công thức giá trị thực hiện và kỳ báo cáo vẫn thiếu. Không publish
-template ISO production hay bật tính toán tài chính/baseline giai đoạn 3–4 cho tới khi
+thanh toán theo gói, công thức giá trị thực hiện và kỳ báo cáo vẫn thiếu. 19 mẫu BB-07 đã
+seed sẵn theo lựa chọn của chủ sản phẩm ngày 04/12/2026; mẫu ISO theo loại dự án chưa được
+CM duyệt thì chưa publish. Không bật tính toán tài chính/baseline giai đoạn 3–4 cho tới khi
 CM/FA/Product xác nhận; không seed danh sách chứng từ hay công thức tạm. Ngoài phạm vi hiện
 tại: tổng hợp S-Curve danh mục, điều kiện Tài chính cho thiết bị/nhân công, nội dung
 template ISO đã duyệt, aggregate thi công cũ theo Design Project và offline/kết nối lại.
