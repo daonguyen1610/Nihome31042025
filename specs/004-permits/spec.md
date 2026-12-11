@@ -25,7 +25,7 @@ Kích hoạt pháp lý khi hợp đồng đầu ra chuyển sang Đang thực hi
 | Mục bắt buộc của checklist là điều kiện cho mọi giai đoạn thi công | Target | Hiện chỉ gate khởi công theo `005-construction` |
 | Tiến độ pháp lý nhiều cấp có liên kết SS, FF và độ trễ | Target | FR-016 |
 | Ngưỡng cảnh báo hạn giấy phép là cài đặt ADMIN | Target | FR-017 |
-| Ai xuất bản mẫu checklist pháp lý | Open decision | Chủ: NICON (FR-018) |
+| Ai xuất bản mẫu checklist pháp lý | Open decision | Chủ: Ban giám đốc NICON (FR-018) |
 
 ## Sơ đồ luồng
 
@@ -195,7 +195,7 @@ Người thực hiện cập nhật trạng thái giấy phép với cơ quan, n
 - **FR-013** (Open decision): Nội dung danh mục giấy phép và các mẫu checklist theo quy định hiện hành. Chủ sở hữu quyết định: bộ phận Pháp lý.
 - **FR-016** (Target): Tiến độ pháp lý MUST giữ cây công việc nhiều cấp, thời lượng, quan hệ FS, SS, FF kèm độ trễ và mốc, không làm phẳng thành checklist (hiến pháp, Customer evidence; GY2 câu 8 và M-06; ba lịch PDF ở cuối spec). Hiện hệ thống chỉ lưu ngày và một giấy phép tiền nhiệm cho mỗi giấy phép (`LegalActivationService`).
 - **FR-017** (Target): Ngưỡng "sắp đến hạn" (hiện 7 ngày) và "sắp hết hiệu lực" (hiện 30 ngày) MUST là cài đặt ADMIN đọc từ backend (hiến pháp, Principle III), không phải hằng số trong code. Hai giá trị không có nguồn trong MoM; khi chưa có cài đặt thì giữ giá trị hiện tại và BGĐ cần xác nhận chúng.
-- **FR-018** (Open decision): Ai xuất bản mẫu checklist pháp lý. Spec ghi PM hoặc Admin với quyền `permit.templates.publish` và hai bước tách nhau (duyệt rồi xuất bản). `docs/user_guide.md` ghi CM hoặc Admin "Duyệt và xuất bản" một bước. MoM 19/11 không nêu người xuất bản; BQT mục 2 nói Quản trị hệ thống không duyệt nghiệp vụ, nên Admin xuất bản là điểm cần NICON xác nhận. Chủ sở hữu quyết định: NICON.
+- **FR-018** (Open decision): Ai xuất bản mẫu checklist pháp lý. Spec ghi PM hoặc Admin với quyền `permit.templates.publish` và hai bước tách nhau (duyệt rồi xuất bản). `docs/user_guide.md` ghi CM hoặc Admin "Duyệt và xuất bản" một bước. MoM 19/11 không nêu người xuất bản; BQT mục 2 nói Quản trị hệ thống không duyệt nghiệp vụ, nên Admin xuất bản là điểm cần NICON xác nhận. Hai nguồn lệch nhau: `docs/user_guide.md` mục Mẫu checklist pháp lý (CM hoặc Admin) và BQT mục 2, dòng 115 (Quản trị hệ thống không duyệt nghiệp vụ). Chủ sở hữu quyết định: Ban giám đốc NICON.
 
 ### Key Entities
 
