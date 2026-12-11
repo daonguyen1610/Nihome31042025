@@ -2,7 +2,7 @@
 
 **Module**: 010-platform (module spec sống, không phải feature spec)
 
-**Cập nhật**: 2026-12-04
+**Cập nhật**: 2026-12-11
 
 **Nguồn**: `docs/user_guide.md` mục 3.9, 4 đến 13; `docs/application_developer.md` mục 2 đến 7, 15, 16
 
@@ -33,7 +33,7 @@ Xác thực và phiên, vai trò và phân quyền, nhóm phòng ban, luồng du
 | Tuyển dụng, liên hệ | Implemented | |
 | Ma trận duyệt thống nhất, trình dựng luồng duyệt | Target | |
 | Tìm kiếm toàn hệ thống, bộ lọc lưu sẵn, mẫu theo dự án | Target | |
-| Phạm vi quy ước mã dự án, ủy quyền phát hành điện tử, thời hạn lưu | Open decision | Q-05, mục 18 của quyết định mở |
+| Phạm vi quy ước mã dự án, ủy quyền phát hành điện tử, thời hạn lưu | Target | MoM 19/11 đã trả lời: mã dự án ở `001-projects` FR-021; kiểm soát tài liệu và thời hạn lưu theo QT-12 (BQT dòng 338-350), xem FR-021 |
 
 ## Sơ đồ luồng
 
@@ -84,7 +84,7 @@ flowchart LR
   B -->|"Đổi hồ sơ, mẫu hoặc người nhận"| B
   B --> C["Xác nhận: email xếp hàng, giữ nguyên nội dung đã xác nhận"]
   C --> D["Gửi SMTP"]
-  D --> E["Trạng thái hiện ở màn hình theo dõi, không tự gửi lại"]
+  D --> E["Trạng thái hiện ở màn hình theo dõi: lỗi gửi thử lại sau 1, 5, 15, 60 phút, quá lần thứ 5 hoặc không rõ đã đi chưa thì Cần xử lý, không tự gửi lại nữa"]
 ```
 
 ### Xóa vĩnh viễn aggregate
@@ -177,7 +177,7 @@ Hệ thống gửi thông báo trong ứng dụng và email. Mọi email có ti�
 3. **Given** gửi duyệt, **Then** hộp xem trước hiện To, CC, tiêu đề và nội dung thật. Đổi hồ sơ, mẫu hoặc người nhận phải xem trước lại.
 4. **Given** email đã xếp hàng, **Then** giữ nguyên nội dung đã xác nhận khi mẫu đổi sau.
 5. **Given** CC, **Then** tối đa 20 địa chỉ, mỗi địa chỉ tối đa 150 ký tự, trùng thì loại.
-6. **Given** SMTP đã nhận hoặc cần kiểm tra, **Then** trạng thái hiện trên màn hình theo dõi. Hệ thống không tự gửi lại để tránh trùng.
+6. **Given** SMTP đã nhận hoặc cần kiểm tra, **Then** trạng thái hiện trên màn hình theo dõi. Lỗi gửi được thử lại sau 1, 5, 15, 60 phút (xem Edge Cases); lỗi lần thứ 5 hoặc email không rõ đã đi hay chưa thì hệ thống không tự gửi lại để tránh trùng, và ADMIN gửi lại thủ công.
 7. **Given** thông báo trong ứng dụng, **Then** có trung tâm thông báo, phân theo phân hệ, đánh dấu đã đọc, xóa, mở thẳng bản ghi.
 
 ---
@@ -253,7 +253,7 @@ Khách truy cập xem website, nộp hồ sơ tuyển dụng, gửi liên hệ. 
 
 - **FR-001** (Implemented): Hệ thống MUST xác thực bằng số điện thoại hoặc email và mật khẩu. MUST NOT có đăng ký tự do. MUST giới hạn nhập sai (10 lần mỗi tài khoản và mạng, khóa tối đa 15 phút), OTP (5 lần sai mỗi mã, 5 mã mỗi giờ).
 - **FR-002** (Implemented): Server MUST kiểm tra quyền, tư cách thành viên dự án, trạng thái bản ghi và người lập ở mọi thao tác (hiến pháp, Principle II). Giao diện MUST NOT là cách chặn duy nhất.
-- **FR-003** (Partial): Hệ thống MUST có vai trò hệ thống `ADMIN`, `SUPER_ADMIN` và 16 vai trò nghiệp vụ theo PRD v2 mục 4. Đã giao: 17 mã vai trò nghiệp vụ (gồm `BGD`, `DEPT_HEAD`, ba mã thiết kế cho một vị trí). Khoảng trống: vẫn seed vai trò `USER`, PRD v2 mục 4 yêu cầu bỏ. `DEPT_HEAD` MUST giữ bộ quyền riêng cho 6 phòng. Mỗi người dùng MUST có đúng một vai trò.
+- **FR-003** (Partial): Hệ thống MUST có 16 vai trò theo PRD v2 mục 4, trong đó vai trò 16 là Quản trị hệ thống (`ADMIN`, 1 đến 2 người); `SUPER_ADMIN` chỉ dùng khi cài đặt. Đã giao: 17 mã vai trò nghiệp vụ (gồm `BGD`, `DEPT_HEAD`, ba mã thiết kế cho một vị trí). Khoảng trống: vẫn seed vai trò `USER`, PRD v2 mục 4 yêu cầu bỏ. `DEPT_HEAD` MUST giữ bộ quyền riêng cho 6 phòng. Mỗi người dùng MUST có đúng một vai trò.
 - **FR-004** (Implemented): Quản lý vai trò MUST cho xem theo nhóm, so sánh ma trận, tạo, sửa, xóa vai trò không phải hệ thống, đổi tên hiển thị, xuất ma trận quyền Excel. MUST NOT cấp quyền mà người cấp không có.
 - **FR-005** (Implemented): Luồng duyệt MUST tối đa 3 bước (`WorkflowConfigService.MaxApprovalSteps`), trừ luồng chuyển giai đoạn gói thầu `tenders/advance-stage` có số bước theo số giai đoạn thầu; mỗi nghiệp vụ một luồng, kiểm tra vai trò và quyền khi lưu, áp dụng cho lần gửi sau. Giá trị mặc định MUST chỉ là hạt giống, thay đổi của ADMIN MUST có hiệu lực không cần deploy (hiến pháp, Principle III).
 - **FR-006** (Implemented): Mọi giá trị nghiệp vụ ADMIN cấu hình (hạn mức A và B, ngưỡng nhắc việc, chu kỳ nhắc, giới hạn tệp, chu kỳ kiểm tra Drive, hạn khiếu nại KPI, tiêu đề và nội dung email) MUST đọc từ `site_settings`, `KpiSettings` hoặc dữ liệu chuẩn qua backend. Ngưỡng an toàn kỹ thuật MUST tách khỏi cài đặt nghiệp vụ, được tài liệu hóa, hiển thị giới hạn hiệu lực trong giao diện ADMIN và MUST NOT cắt giá trị đã cấu hình một cách im lặng.
@@ -271,9 +271,9 @@ Khách truy cập xem website, nộp hồ sơ tuyển dụng, gửi liên hệ. 
 - **FR-018** (Partial): Dữ liệu chuẩn MUST gồm các danh mục đang dùng (trạng thái, nguồn lead, `lead_segment`, `business_sector`, loại hợp đồng, loại vật tư, mẫu checklist, `kpi_exclusion_reason`). Chưa phủ mọi danh mục.
 - **FR-019** (Target): Hệ thống SHOULD có trình dựng luồng duyệt kéo thả, ma trận duyệt thống nhất, tìm kiếm toàn hệ thống, bộ lọc lưu sẵn, mẫu theo dự án.
 - **FR-020** (Implemented): Nhóm phòng ban MUST khớp sơ đồ ở mục 2 của Bộ quy trình ISO lần 2 (câu 5): Cung ứng là nhóm riêng, Pháp lý thuộc nhóm Quản lý dự án và Kỹ thuật thi công (nhóm Construction trong seed).
-- **FR-021** (Open decision): Ủy quyền phát hành điện tử, thu hồi phiên bản cũ, thời hạn lưu và thẩm quyền hủy hồ sơ theo quy trình kiểm soát tài liệu ISO. Chủ sở hữu quyết định: Ban giám đốc NICON.
-- **FR-022** (Open decision): Khách yêu cầu bỏ xoá cứng, chỉ Huỷ hoặc Lưu trữ có lý do (N-03); hiến pháp và FR-010 cho xoá vĩnh viễn có kế hoạch. Xem `001-projects`. Chủ sở hữu quyết định: Ban giám đốc NICON.
-- **FR-023** (Open decision): Bộ quy trình lần 2 mục 6 tính cả bước Lập trong tối đa 3 bước; code cho người lập cộng tối đa 3 bước duyệt (FR-005). Chủ sở hữu quyết định: Ban giám đốc NICON.
+- **FR-021** (Target): Kiểm soát tài liệu ISO MUST theo QT-12 (BQT dòng 338-350, `docs/Nicon/MoMs/2026-11-19/`): Thư ký ISO soạn, Đại diện lãnh đạo xem xét, Giám đốc phê duyệt phát hành; phiên bản cũ tự chuyển Hết hiệu lực; hồ sơ dự án không xóa trong suốt vòng đời công trình, hồ sơ khác lưu tối thiểu theo pháp luật; bản giấy có chữ ký được scan lên hệ thống. Mã dự án theo `001-projects` FR-021. Chi tiết nằm ở mục Yêu cầu khách hàng chưa giao bên dưới.
+- **FR-022** (Target): Hệ thống MUST NOT xóa cứng dữ liệu nghiệp vụ, chỉ Hủy hoặc Lưu trữ có lý do (N-03, GY2 mục 1; chủ sở hữu chốt 11/12/2026 lấy MoM 19/11 làm chuẩn). Hiến pháp mục Hard delete và FR-010 vẫn mô tả xóa vĩnh viễn có kế hoạch; hai phần này cần sửa theo. Chi tiết và tình trạng code ở `001-projects`, mục Yêu cầu khách hàng chưa giao.
+- **FR-023** (Target): Ma trận duyệt MUST tối đa 3 bước kể cả bước Lập: Lập, Kiểm tra, Phê duyệt (BQT mục 6, dòng 310). Một bước có thể có hai người, ví dụ ký hợp đồng bán ra: Kiểm tra là Pháp lý và Kế toán, Phê duyệt là Trưởng bộ phận Kinh doanh rồi Giám đốc (dòng 322). Code cho người lập cộng tối đa 3 bước duyệt (FR-005), tức rộng hơn MoM một bước.
 
 ### Key Entities
 
@@ -308,8 +308,12 @@ Nguồn: `Gop_y_lap_trinh_v2` giai đoạn 1 trong `docs/Nicon/MoMs/2026-11-19/`
 - **Target**: Đăng nhập bằng tài khoản Google Workspace công ty và xác thực 2 lớp cho Admin và Ban giám đốc (N-04). Tắt tự đăng ký đã giao (commit `1b50f277`); code chưa có đăng nhập Google và 2 lớp.
 - **Target**: Nhật ký hoạt động lưu không thời hạn, không vai trò nào xóa được, ghi đúng người thực hiện (N-02). Code còn xoá một dòng, xoá theo ngày hoặc thao tác (`DELETE /api/audit-logs`, quyền `system.audit:manage`) và tự xoá theo `AuditLogRetentionMinutes` (mặc định 30 ngày).
 - **Target**: Danh mục 35 biểu mẫu có mã, phiên bản, ngày hiệu lực, xuất PDF hoặc Word có mã biểu mẫu và mã PJ ở chân trang (M-14, M-15).
+- **Target**: Quản lý tài khoản (tạo, đổi vai trò, khóa) thuộc ADMIN, 1 đến 2 người do BGĐ chỉ định, không thuộc `SUPER_ADMIN` (PRD2 mục 4, vai trò 16; BQT dòng 115 và QT-11 bước 2, 7). Code hiện để `SUPER_ADMIN` tạo, sửa, khóa người dùng và ADMIN không có quyền này (User Story 1 và 2).
+- **Target**: Một bộ máy phiếu đề xuất: loại phiếu cấu hình được về trường, luồng duyệt và mẫu xuất, thêm loại mới không cần viết màn hình (GY2 N-10, dòng 56). Làm trước PH-02, PH-05, PH-11, PH-14. Hiện mỗi chức năng có một kiểu riêng.
+- **Target**: Thông báo trong ứng dụng và email cho: giao việc, sắp hoặc quá hạn, chờ duyệt, bị trả lại, cổng mở, đợt thu quá hạn (GY2 N-07, dòng 53). Chi tiết quá hạn ở `002-crm-sales`, mục Yêu cầu khách hàng chưa giao.
+- **Target**: Định dạng hiển thị thống nhất: ngày dd/mm/yyyy, tiền VND là số nguyên, nhãn tiếng Việt đúng ngữ cảnh (GY2 mục 1 và N-14, dòng 37 và 60). Quy tắc làm tròn đợt thanh toán ở `007-finance`.
 - **Target**: Người dùng nghiệp vụ không thấy menu website; dashboard điều hành tách khỏi số liệu website (N-13).
-- Chờ Ban giám đốc chốt: hạn mức A, B, C; tỷ lệ KPI; ngưỡng biên lợi nhuận cổng 2; giờ nhắc báo cáo; ngày khóa KPI.
+- Chờ Ban giám đốc chốt (chủ sở hữu: Ban giám đốc NICON): hạn mức A, B, C; tỷ lệ KPI; ngưỡng biên lợi nhuận cổng 2; giờ nhắc báo cáo; ngày khóa KPI.
 
 ## Yêu cầu khách hàng chưa giao: nhân sự và kiểm soát tài liệu (Target)
 
