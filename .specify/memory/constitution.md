@@ -33,7 +33,7 @@ A value that ADMIN can configure is never hardcoded. Runtime behavior reads the 
 
 ### IV. Data integrity and history
 
-Data is never lost, orphaned or silently rewritten. Schema changes go through reviewed EF Core migrations. Published baselines are versioned, not overwritten. Multi-record changes run in one transaction with concurrency control. Hard delete is a planned, confirmed business operation. Audit history and evidence snapshots are kept for gates and approvals.
+Data is never lost, orphaned or silently rewritten. Schema changes go through reviewed EF Core migrations. Published baselines are versioned, not overwritten. Multi-record changes run in one transaction with concurrency control. Business records are never hard-deleted: they are cancelled or archived with a reason, and cancelling is blocked once linked data exists. The audit log is never deleted. Audit history and evidence snapshots are kept for gates and approvals.
 
 ### V. Usable by nontechnical staff
 
@@ -75,16 +75,16 @@ New and changed code is clean code that follows SOLID: names that state intent, 
 The Module 4 contract in `docs/application_developer.md` is mandatory for construction work.
 
 - Two stages: Phòng CM prepares the project after the Upstream D&B or construction contract is signed; then BCH and Phòng CM work in parallel during construction.
-- A signed Upstream contract only makes CM preparation eligible. Set `ReadyToStart` or `InConstruction` only after a server-side gate checks released IFC, valid required permits, a published schedule baseline, an approved BCH and resource plan, and a locked Budget Baseline. Also require site handover, method statement and HSE plan when the approved project or ISO template marks them required. Keep an evidence snapshot and the actor for the gate.
+- A signed Upstream contract only makes CM preparation eligible. Set `ReadyToStart` or `InConstruction` only after a server-side gate checks released IFC, valid required permits, a published schedule baseline, an approved BCH and resource plan, and a locked Budget Baseline. Also require the quality plan (BB-03) and the site handover (BB-04), which are always mandatory, and the method statement and HSE plan when the approved project or ISO template marks them required. Keep an evidence snapshot and the actor for the gate.
 - BCH creates field evidence and runs its site; Phòng CM supervises many projects and does the independent level-2 review. Keep them as separate roles, menu permissions and status transitions.
 - The preparation baseline is explicit: WBS and Gantt, critical path, Baseline S-Curve, BCH organization, resource plan and locked Budget Baseline. A published baseline is never overwritten: version the change and keep the audit history. Budget or scope changes need the applicable VO approval.
-- A resource request is typed as material, equipment or labour. Material requests reuse the MR and BOQ workflow. Over-limit or unplanned requests need CM level-2 approval before Procurement.
+- A resource request is typed as material, equipment or labour. Material, equipment and labour requests follow the MR approval matrix: the site engineer prepares, the site commander (CHT) checks, and the PM approves up to limit A or the board (BGĐ) above it. Phòng CM is not a step of the MR chain. A request above the current BOQ is blocked until an approved VO covers it, and Phòng CM checks the VO.
 - QA/QC, HSE, Punchlist, daily diary, Upstream QS and Downstream QS are distinct records, each with project and WBS links, lifecycle, responsible actor, evidence, timestamps and concurrency control.
 - Upstream QS links to the owner (CĐT) contract and a receivable milestone; Downstream QS links to the subcontractor contract and a payable dossier. Never merge the directions or infer direction from the sign of an amount.
 - Schedule variance is measured against the published Baseline S-Curve. A delay strictly above 5% raises a red alert to the Site Manager and requires an explanation and recovery plan. Persist the inputs and baseline version so the result can be recomputed.
 - The author of an MR, QA/QC dossier, QS batch, HSE violation or VO cannot do its independent CM review; the server enforces this.
 - Only released IFC revisions show as construction instructions. Suppliers, Downstream contracts, payment milestones, VOs and KPI ownership stay in Modules 5, 6 and 8; Module 4 refers to them by stable ID and copies no master data.
-- Quality records sync to `04_Thi_cong_Nghiem_thu` through the existing durable document workflow. The database metadata, state, permissions, versions and audit history are authoritative. A Drive failure is visible and retryable.
+- Quality records sync to `05_ThiCong/03_ChatLuong_NghiemThu` (PRD v2 section 7) through the existing durable document workflow. The database metadata, state, permissions, versions and audit history are authoritative. A Drive failure is visible and retryable.
 - BCH screens are mobile-first for weak connections, with safe retry and offline behavior. CM screens are desktop-first for comparison, exception review and portfolio monitoring. Test duplicate submits and reconnect conflicts.
 - Get a product decision before building the open details: variance period and formula, who may reopen a locked baseline, approval matrix, mandatory QA/QC checklist and payment dossier contents.
 
@@ -132,6 +132,8 @@ The Module 4 contract in `docs/application_developer.md` is mandatory for constr
 - Keep fixtures and seed data valid. Never weaken validation to let a bad fixture pass.
 
 ### Hard delete
+
+Business records (projects, opportunities, quotes, design records, site diaries, VOs, the audit log) are cancelled or archived with a reason, never hard-deleted (MoM 19/11, `Gop_y_lap_trinh_v2` section 1 and N-03). Cancelling a project that already has a contract is blocked, and no role deletes the audit log. The rest of this section governs any permanent delete that remains for non-business data or until its endpoint is removed.
 
 A hard delete is a business operation, not a `DbSet.Remove` call. Every user-facing root delete follows "Permanent Aggregate Deletion" in `docs/application_developer.md`.
 
@@ -197,4 +199,4 @@ Add nothing else under `docs/` unless the user changes this list. Specs live in 
 
 This constitution overrides other project guidance where they conflict; `CLAUDE.md` holds the day-to-day working method and imports this file. Amend it with `/speckit-constitution` in a reviewed PR that states the reason. Versioning: MAJOR when a principle is removed or redefined, MINOR when one is added or materially expanded, PATCH for wording. `/speckit-plan` checks each plan against these principles, `/speckit-analyze` flags violations as critical, and reviewers check PRs against them. A justified exception is recorded in the plan's Complexity Tracking table, or in the PR body when the plan stays out of the repo.
 
-**Version**: 1.3.0 | **Ratified**: 2026-12-04 | **Last Amended**: 2026-12-10
+**Version**: 2.0.0 | **Ratified**: 2026-12-04 | **Last Amended**: 2026-12-11
