@@ -363,16 +363,16 @@ public class NotificationServiceTests : IDisposable
         var sut = NotificationServiceTestFactory.Create(_db, email);
 
         var user = await SeedUserAsync(UserRole.USER, email: "sales@nihome.test");
-        await SeedTemplateAsync("quote.rejected", channel: NotificationChannel.Email);
-        SeedTranslation("notification.quote.rejected.title", "vi", "Rejected");
-        SeedTranslation("notification.quote.rejected.body", "vi", "Reason: {{reason}}");
+        await SeedTemplateAsync("contract.activated", channel: NotificationChannel.Email);
+        SeedTranslation("notification.contract.activated.title", "vi", "Rejected");
+        SeedTranslation("notification.contract.activated.body", "vi", "Reason: {{reason}}");
         await _db.SaveChangesAsync();
 
         var data = new Dictionary<string, string>
         {
             ["reason"] = "<script>alert('xss')</script>",
         };
-        await sut.NotifyFromTemplateAsync(user.Id, "quote.rejected", data);
+        await sut.NotifyFromTemplateAsync(user.Id, "contract.activated", data);
 
         Assert.Single(email.Sent);
         var body = email.Sent[0].Body;
@@ -393,12 +393,12 @@ public class NotificationServiceTests : IDisposable
         var sut = NotificationServiceTestFactory.Create(_db, email);
 
         var user = await SeedUserAsync(UserRole.USER, email: "sales@nihome.test");
-        await SeedTemplateAsync("quote.approved", channel: NotificationChannel.Email);
-        SeedTranslation("notification.quote.approved.title", "vi", "Approved");
-        SeedTranslation("notification.quote.approved.body", "vi", "<b>{{amount}}</b> approved");
+        await SeedTemplateAsync("contract.activated", channel: NotificationChannel.Email);
+        SeedTranslation("notification.contract.activated.title", "vi", "Approved");
+        SeedTranslation("notification.contract.activated.body", "vi", "<b>{{amount}}</b> approved");
         await _db.SaveChangesAsync();
 
-        await sut.NotifyFromTemplateAsync(user.Id, "quote.approved",
+        await sut.NotifyFromTemplateAsync(user.Id, "contract.activated",
             new Dictionary<string, string> { ["amount"] = "1,500,000₫" });
 
         var body = email.Sent[0].Body;
@@ -435,15 +435,15 @@ public class NotificationServiceTests : IDisposable
         // The in-app row must keep the plain-text body so the bell drawer
         // (which does not render HTML) shows the original characters.
         var user = await SeedUserAsync(UserRole.USER);
-        await SeedTemplateAsync("quote.rejected", channel: NotificationChannel.Both);
-        SeedTranslation("notification.quote.rejected.title", "vi", "R");
-        SeedTranslation("notification.quote.rejected.body", "vi", "Reason: {{reason}}");
+        await SeedTemplateAsync("contract.activated", channel: NotificationChannel.Both);
+        SeedTranslation("notification.contract.activated.title", "vi", "R");
+        SeedTranslation("notification.contract.activated.body", "vi", "Reason: {{reason}}");
         await _db.SaveChangesAsync();
 
         var email = new CapturingEmailService();
         var sut = NotificationServiceTestFactory.Create(_db, email);
 
-        var response = await sut.NotifyFromTemplateAsync(user.Id, "quote.rejected",
+        var response = await sut.NotifyFromTemplateAsync(user.Id, "contract.activated",
             new Dictionary<string, string> { ["reason"] = "<b>&</b>" });
 
         Assert.NotNull(response);

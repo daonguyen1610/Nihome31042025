@@ -96,52 +96,12 @@
     "ja": "{name} の承認待ち"
   },
   {
-    "key": "approvalEmail.recipientHint",
-    "category": "workPackages",
-    "vi": "To mặc định là email người duyệt đã chọn; có thể sửa. Ở CC, gõ tên hoặc email để chọn người trong NICON, hoặc nhập email bên ngoài rồi nhấn Enter hay dấu phẩy; tối đa 20 email. Đổi địa chỉ nhận không đổi người có quyền duyệt.",
-    "en": "To defaults to the chosen approver's email and can be changed. In CC, type a name or email to pick someone at NICON, or enter an outside address and press Enter or a comma; up to 20 addresses. Changing addresses does not change who may approve.",
-    "zh": "收件人默认为所选审批人的邮箱，可修改。在抄送中输入姓名或邮箱可选择 NICON 同事，或输入外部邮箱后按回车或逗号；最多 20 个。修改地址不会改变审批人。",
-    "ja": "宛先は選んだ承認者のメールが既定で、変更できます。CC は名前かメールを入力して NICON の人を選ぶか、外部アドレスを入力して Enter かカンマを押します（最大 20 件）。宛先を変えても承認者は変わりません。"
-  },
-  {
-    "key": "approvalEmail.ccPlaceholder",
-    "category": "workPackages",
-    "vi": "Gõ tên hoặc email…",
-    "en": "Type a name or email…",
-    "zh": "输入姓名或邮箱…",
-    "ja": "名前またはメールを入力…"
-  },
-  {
-    "key": "approvalEmail.ccRemove",
-    "category": "workPackages",
-    "vi": "Bỏ {email} khỏi CC",
-    "en": "Remove {email} from CC",
-    "zh": "从抄送中移除 {email}",
-    "ja": "{email} を CC から外す"
-  },
-  {
-    "key": "approvalEmail.ccSuggestions",
-    "category": "workPackages",
-    "vi": "Gợi ý người nhận",
-    "en": "Suggested recipients",
-    "zh": "建议的收件人",
-    "ja": "宛先の候補"
-  },
-  {
     "key": "approvalEmail.continue",
     "category": "workPackages",
     "vi": "Tiếp tục",
     "en": "Continue",
     "zh": "继续",
     "ja": "続行"
-  },
-  {
-    "key": "approvalEmail.recipient",
-    "category": "workPackages",
-    "vi": "Người nhận",
-    "en": "Recipient",
-    "zh": "收件人",
-    "ja": "宛先"
   },
   {
     "key": "approvalEmail.confirm",
@@ -166,38 +126,6 @@
     "en": "Approval notification emails",
     "zh": "审批通知邮件",
     "ja": "承認通知メール"
-  },
-  {
-    "key": "approvalEmail.status.Pending",
-    "category": "workPackages",
-    "vi": "Đang chờ gửi",
-    "en": "Queued",
-    "zh": "等待发送",
-    "ja": "送信待ち"
-  },
-  {
-    "key": "approvalEmail.status.Sending",
-    "category": "workPackages",
-    "vi": "Đã bắt đầu gửi – cần kiểm tra nếu kéo dài",
-    "en": "Delivery started – check if prolonged",
-    "zh": "已开始发送，长时间未完成请检查",
-    "ja": "送信開始済み（長時間続く場合は要確認）"
-  },
-  {
-    "key": "approvalEmail.status.Sent",
-    "category": "workPackages",
-    "vi": "Đã gửi",
-    "en": "Sent",
-    "zh": "已发送",
-    "ja": "送信済み"
-  },
-  {
-    "key": "approvalEmail.status.NeedsReview",
-    "category": "workPackages",
-    "vi": "Cần kiểm tra gửi email",
-    "en": "Delivery requires review",
-    "zh": "发送需要检查",
-    "ja": "送信状況の確認が必要"
   },
   {
     "key": "approvalEmail.reviewHint",
@@ -242,10 +170,10 @@
   {
     "key": "deletionImpact.item.workPackages.sendingEmails",
     "category": "deletionImpact",
-    "vi": "Email đang gửi (kiểm tra trước khi xóa)",
-    "en": "Emails being sent (review before deleting)",
-    "zh": "正在发送的邮件（删除前检查）",
-    "ja": "送信中メール（削除前に要確認）"
+    "vi": "Email chờ gửi hoặc đang gửi (chờ gửi xong rồi xóa)",
+    "en": "Emails waiting or sending (wait for delivery, then delete)",
+    "zh": "等待发送或正在发送的邮件（发送完成后再删除）",
+    "ja": "送信待ち・送信中のメール（送信完了後に削除）"
   },
   {
     "key": "approvalEmail.cc",
@@ -254,38 +182,6 @@
     "en": "CC (optional)",
     "zh": "抄送（可选）",
     "ja": "CC（任意）"
-  },
-  {
-    "key": "approvalEmail.recipientHint",
-    "category": "workPackages",
-    "vi": "To mặc định là email người chủ trì; có thể sửa địa chỉ nhận. CC tối đa 20 email, cách nhau bằng dấu phẩy, dấu chấm phẩy hoặc xuống dòng. Mỗi email tối đa 150 ký tự, ví dụ: ten@nicon.vn. Đổi địa chỉ nhận không đổi quyền duyệt.",
-    "en": "To defaults to the assigned lead and can be edited. Add up to 20 CC emails separated by commas, semicolons or new lines. Each email allows up to 150 characters, e.g. name@nicon.vn. Recipients do not change approval authority.",
-    "zh": "To默认填入负责人邮箱，可修改。最多20个抄送地址，用逗号、分号或换行分隔。每个地址不超过150字符，例如name@nicon.vn。修改收件人不会改变审批权限。",
-    "ja": "Toには担当責任者のメールが初期入力され、変更できます。CCは最大20件、カンマ・セミコロン・改行で区切ります。各アドレスは150文字以内（例：name@nicon.vn）。宛先変更は承認権限を変更しません。"
-  },
-  {
-    "key": "approvalEmail.invalidRecipients",
-    "category": "workPackages",
-    "vi": "Nhập To và CC là email hợp lệ, tối đa 150 ký tự mỗi địa chỉ (ví dụ: ten@nicon.vn); CC tối đa 20 địa chỉ.",
-    "en": "Enter valid To/CC emails of up to 150 characters each (e.g. name@nicon.vn); at most 20 CC addresses.",
-    "zh": "请输入有效的To/抄送邮箱，每个不超过150字符（例：name@nicon.vn）；抄送最多20个。",
-    "ja": "有効なTo/CCメールを入力してください（各150文字以内、例：name@nicon.vn）。CCは最大20件です。"
-  },
-  {
-    "key": "approvalEmail.refreshRequired",
-    "category": "workPackages",
-    "vi": "Địa chỉ nhận đã thay đổi. Cập nhật xem trước trước khi xác nhận gửi.",
-    "en": "Recipients changed. Update the preview before confirming submission.",
-    "zh": "收件人已更改，请更新预览后再确认提交。",
-    "ja": "宛先が変更されました。プレビューを更新してから提出を確定してください。"
-  },
-  {
-    "key": "approvalEmail.refreshPreview",
-    "category": "workPackages",
-    "vi": "Cập nhật xem trước",
-    "en": "Update preview",
-    "zh": "更新预览",
-    "ja": "プレビューを更新"
   },
   {
     "key": "approvalEmail.delivered",
@@ -302,5 +198,21 @@
     "en": "The record was submitted; email delivery needs review. Check the delivery status or contact an administrator.",
     "zh": "记录已提交审批，邮件发送需要检查。请查看状态或联系管理员。",
     "ja": "承認依頼は提出済みですが、メール送信状況の確認が必要です。状態を確認するか管理者に連絡してください。"
+  },
+  {
+    "key": "approvalEmail.ccPickHintViewers",
+    "category": "workPackages",
+    "vi": "Người được CC nhận bản sao email gửi duyệt và email kết quả. Danh sách chỉ gồm người dùng NICON có email và xem được nhóm công việc này.",
+    "en": "People in CC get a copy of the approval request and of the result. Only NICON users with an email who can view this work package are listed.",
+    "zh": "抄送人会收到审批请求邮件和结果邮件的副本。列表中只有有邮箱且能查看此工作组的NICON用户。",
+    "ja": "CCの人は承認依頼メールと結果メールの写しを受け取ります。メールアドレスがあり、この作業パッケージを閲覧できるNICONユーザーだけが表示されます。"
+  },
+  {
+    "key": "approvalEmail.disabledNotice",
+    "category": "workPackages",
+    "vi": "Quản trị viên đã tắt email này. Hồ sơ vẫn được gửi duyệt nhưng không có email.",
+    "en": "An administrator turned this email off. The record is still sent for approval, without an email.",
+    "zh": "管理员已关闭此邮件。记录仍会提交审批，但不发送邮件。",
+    "ja": "管理者がこのメールをオフにしています。記録は承認に回りますが、メールは送信されません。"
   }
 ]

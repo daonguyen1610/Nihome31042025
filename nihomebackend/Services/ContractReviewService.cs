@@ -21,6 +21,7 @@ public sealed class ContractReviewService(AppDbContext db, IPermissionService pe
     IHttpContextAccessor httpContext, ILogger<ContractReviewService> logger)
 {
     public const string Module = "contracts";
+    private const string ReviewRequested = "contract.review-requested";
     public const string Action = "sign";
     public const string PurchaseWithinLimitAction = "purchase-within-limit";
     public const string PurchaseOverLimitAction = "purchase-over-limit";
@@ -219,8 +220,7 @@ public sealed class ContractReviewService(AppDbContext db, IPermissionService pe
 
     private async Task EnsureEmailsAsync(IEnumerable<int> approverIds, CancellationToken ct)
     {
-        var missing = await emails.WithoutEmailAsync(approverIds, ct);
-        if (missing.Count > 0) throw new ApprovalEmailMissingException(missing);
+        await emails.EnsureReachableAsync(ReviewRequested, approverIds, ct);
     }
 
     /// <summary>Adds the request rows to the context; the caller's save commits them with the step.</summary>
@@ -229,7 +229,7 @@ public sealed class ContractReviewService(AppDbContext db, IPermissionService pe
         if (LinkOf(entity) is not { } link) return;
         var authors = new HashSet<int> { submitterId };
         if (entity.OwnerUserId is int owner) authors.Add(owner);
-        await emails.EnqueueRequestAsync("contract.review-requested", "Contract", entity.Id, approverId, submitterId,
+        await emails.EnqueueRequestAsync(ReviewRequested, "Contract", entity.Id, approverId, submitterId,
             authors, Values(entity, await NameAsync(submitterId, ct), null), link, ct);
     }
 

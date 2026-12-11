@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useApprovalEmailSwitches } from "@/hooks/useApprovalEmailSwitches";
+import { useEffect, useState, useMemo } from "react";
 import { Link } from "react-router-dom";
 import { CheckCircle2, Circle, CircleDot } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -14,8 +15,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { useI18n } from "@/lib/i18n";
-import { personOption } from "@/lib/people";
-import { hasValidEmail } from "@/lib/validation";
+import { personOption, reachableWhen } from "@/lib/people";
 import { formatDateTime } from "@/lib/displaySettings";
 import { cn } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
@@ -99,7 +99,9 @@ const TenderStagePanel = ({ tender, canManage, onChanged }: Props) => {
   };
 
   const stageLabel = (stage: string) => t(`tenders.stage.${stage}`);
-  const noEmail = options?.candidates.filter((person) => !hasValidEmail(person)) ?? [];
+  const emailRequired = useApprovalEmailSwitches()("tender.stage-requested");
+  const reachable = useMemo(() => reachableWhen(emailRequired), [emailRequired]);
+  const noEmail = options?.candidates.filter((person) => !reachable(person)) ?? [];
   const roleLabel = options?.roleLabelKey ? t(options.roleLabelKey) : (options?.roleName ?? "");
 
   return (
@@ -222,7 +224,7 @@ const TenderStagePanel = ({ tender, canManage, onChanged }: Props) => {
                   placeholder={t("tenders.stage.approverPlaceholder")}
                   data-testid="tender-stage-approver"
                   options={options.candidates
-                    .filter(hasValidEmail)
+                    .filter(reachable)
                     .map((person) => personOption(person, t))}
                 />
                 {noEmail.length > 0 && (

@@ -23,6 +23,8 @@ public sealed class ProjectBoqRevision : IConcurrencyTracked
     public ApplicationUser? ApprovalApprover { get; set; }
     public int? SubmittedByUserId { get; set; }
     public ApplicationUser? SubmittedBy { get; set; }
+    /// <summary>NICON users copied when a work package BOQ was sent (at most 20); results copy them too.</summary>
+    public string ApprovalCcUserIdsJson { get; set; } = "[]";
     public DateTime? ApprovedAt { get; set; }
     public int? ApprovedByUserId { get; set; }
     public ApplicationUser? ApprovedBy { get; set; }

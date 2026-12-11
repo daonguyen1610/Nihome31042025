@@ -18,7 +18,7 @@ public sealed class DesignTaskEmails(AppDbContext db, ApprovalEmailService email
 
     /// <summary>Blocks the submit when the approver has no valid email (FR-042); the error names who.</summary>
     public Task EnsureReachableAsync(int approverUserId, CancellationToken ct) =>
-        Emails.EnsureReachableAsync([approverUserId], ct);
+        Emails.EnsureReachableAsync(Requested, [approverUserId], ct);
 
     /// <summary>The task must be loaded with its approver, assignee and CC members.</summary>
     public async Task EnqueueRequestAsync(DesignScheduleTask task, int submitterId, CancellationToken ct)

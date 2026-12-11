@@ -248,6 +248,14 @@
     "ja": "要対応"
   },
   {
+    "key": "approvalQueue.status.Cancelled",
+    "category": "emailTemplates",
+    "vi": "Đã hủy",
+    "en": "Cancelled",
+    "zh": "已取消",
+    "ja": "キャンセル済み"
+  },
+  {
     "key": "approvalQueue.queue.resend",
     "category": "emailTemplates",
     "vi": "Gửi lại",
@@ -928,6 +936,14 @@
     "ja": "限度額Aを超える資材請求の承認権限を持つ取締役会メンバー"
   },
   {
+    "key": "approvalEmail.noDecider.cmSchedule",
+    "category": "emailTemplates",
+    "vi": "PM dự án",
+    "en": "the project PM",
+    "zh": "项目PM",
+    "ja": "プロジェクトPM"
+  },
+  {
     "key": "approvalEmail.noDecider.variationOrderCheck",
     "category": "emailTemplates",
     "vi": "người có quyền Phòng CM kiểm tra phát sinh, khác người lập",
@@ -990,5 +1006,293 @@
     "en": "Approval emails of the project are waiting or sending. Wait until they are sent, then delete again; check the status in the email queue",
     "zh": "项目审批邮件正在等待或发送中。请等待发送完成后再删除；可在邮件队列中查看状态",
     "ja": "プロジェクトの承認メールが送信待ちまたは送信中です。送信完了を待ってから再度削除してください。状況はメールキューで確認できます"
+  },
+  {
+    "key": "approvalEmail.quote.requested",
+    "category": "emailTemplates",
+    "vi": "Duyệt báo giá: gửi người duyệt",
+    "en": "Quote approval: request to the approver",
+    "zh": "报价审批：发给审批人",
+    "ja": "見積承認：承認者への依頼"
+  },
+  {
+    "key": "approvalEmail.quote.approved",
+    "category": "emailTemplates",
+    "vi": "Duyệt báo giá: đã duyệt, gửi người gửi",
+    "en": "Quote approval: approved, to the sender",
+    "zh": "报价审批：已批准，发给送审人",
+    "ja": "見積承認：承認済み、送信者へ"
+  },
+  {
+    "key": "approvalEmail.quote.rejected",
+    "category": "emailTemplates",
+    "vi": "Duyệt báo giá: từ chối, gửi người gửi",
+    "en": "Quote approval: rejected, to the sender",
+    "zh": "报价审批：已拒绝，发给送审人",
+    "ja": "見積承認：却下、送信者へ"
+  },
+  {
+    "key": "approvalEmail.inputPriceOffer.requested",
+    "category": "emailTemplates",
+    "vi": "Giá đầu vào: gửi người duyệt",
+    "en": "Input price offer: request to the approver",
+    "zh": "进项报价：发给审批人",
+    "ja": "仕入価格見積：承認者への依頼"
+  },
+  {
+    "key": "approvalEmail.inputPriceOffer.approved",
+    "category": "emailTemplates",
+    "vi": "Giá đầu vào: đã duyệt, gửi người gửi",
+    "en": "Input price offer: approved, to the sender",
+    "zh": "进项报价：已批准，发给送审人",
+    "ja": "仕入価格見積：承認済み、送信者へ"
+  },
+  {
+    "key": "approvalEmail.inputPriceOffer.rejected",
+    "category": "emailTemplates",
+    "vi": "Giá đầu vào: trả lại, gửi người gửi",
+    "en": "Input price offer: returned, to the sender",
+    "zh": "进项报价：已退回，发给送审人",
+    "ja": "仕入価格見積：差し戻し、送信者へ"
+  },
+  {
+    "key": "approvalEmail.workPackageBoq.requested",
+    "category": "emailTemplates",
+    "vi": "BOQ của nhóm công việc: gửi người duyệt",
+    "en": "Work package BOQ: request to the approver",
+    "zh": "工作包BOQ：发给审批人",
+    "ja": "作業パッケージBOQ：承認者への依頼"
+  },
+  {
+    "key": "approvalEmail.workPackageBoq.approved",
+    "category": "emailTemplates",
+    "vi": "BOQ của nhóm công việc: đã duyệt, gửi người gửi",
+    "en": "Work package BOQ: approved, to the sender",
+    "zh": "工作包BOQ：已批准，发给送审人",
+    "ja": "作業パッケージBOQ：承認済み、送信者へ"
+  },
+  {
+    "key": "approvalEmail.workPackageBoq.rejected",
+    "category": "emailTemplates",
+    "vi": "BOQ của nhóm công việc: trả lại, gửi người gửi",
+    "en": "Work package BOQ: returned, to the sender",
+    "zh": "工作包BOQ：已退回，发给送审人",
+    "ja": "作業パッケージBOQ：差し戻し、送信者へ"
+  },
+  {
+    "key": "approvalEmail.financeReview.requested",
+    "category": "emailTemplates",
+    "vi": "Rà soát tài chính: gửi người duyệt",
+    "en": "Finance review: request to the approver",
+    "zh": "财务审核：发给审批人",
+    "ja": "財務レビュー：承認者への依頼"
+  },
+  {
+    "key": "approvalEmail.financeReview.approved",
+    "category": "emailTemplates",
+    "vi": "Rà soát tài chính: đã duyệt, gửi người gửi",
+    "en": "Finance review: approved, to the sender",
+    "zh": "财务审核：已批准，发给送审人",
+    "ja": "財務レビュー：承認済み、送信者へ"
+  },
+  {
+    "key": "approvalEmail.financeReview.rejected",
+    "category": "emailTemplates",
+    "vi": "Rà soát tài chính: trả lại, gửi người gửi",
+    "en": "Finance review: returned, to the sender",
+    "zh": "财务审核：已退回，发给送审人",
+    "ja": "財務レビュー：差し戻し、送信者へ"
+  },
+  {
+    "key": "approvalEmail.cmSchedule.requested",
+    "category": "emailTemplates",
+    "vi": "Kế hoạch CM: gửi người duyệt",
+    "en": "CM plan: request to the approver",
+    "zh": "CM计划：发给审批人",
+    "ja": "CM計画：承認者への依頼"
+  },
+  {
+    "key": "approvalEmail.cmSchedule.approved",
+    "category": "emailTemplates",
+    "vi": "Kế hoạch CM: đã duyệt, gửi người gửi",
+    "en": "CM plan: approved, to the sender",
+    "zh": "CM计划：已批准，发给送审人",
+    "ja": "CM計画：承認済み、送信者へ"
+  },
+  {
+    "key": "approvalEmail.cmSchedule.rejected",
+    "category": "emailTemplates",
+    "vi": "Kế hoạch CM: trả lại, gửi người gửi",
+    "en": "CM plan: returned, to the sender",
+    "zh": "CM计划：已退回，发给送审人",
+    "ja": "CM計画：差し戻し、送信者へ"
+  },
+  {
+    "key": "approvalEmail.cmSchedule.withdrawn",
+    "category": "emailTemplates",
+    "vi": "Kế hoạch CM: rút lại, gửi người duyệt",
+    "en": "CM plan: withdrawn, to the approver",
+    "zh": "CM计划：已撤回，发给审批人",
+    "ja": "CM計画：取り下げ、承認者へ"
+  },
+  {
+    "key": "approvalEmail.projectSchedule.requested",
+    "category": "emailTemplates",
+    "vi": "Tiến độ tổng thể: gửi người duyệt",
+    "en": "Master schedule: request to the approver",
+    "zh": "总进度：发给审批人",
+    "ja": "全体工程：承認者への依頼"
+  },
+  {
+    "key": "approvalEmail.projectSchedule.published",
+    "category": "emailTemplates",
+    "vi": "Tiến độ tổng thể: đã phát hành, gửi người liên quan",
+    "en": "Master schedule: published, to the people involved",
+    "zh": "总进度：已发布，发给相关人员",
+    "ja": "全体工程：公開、関係者へ"
+  },
+  {
+    "key": "approvalEmail.projectSchedule.reassigned",
+    "category": "emailTemplates",
+    "vi": "Tiến độ tổng thể: chuyển người duyệt, gửi người duyệt mới",
+    "en": "Master schedule: approver changed, to the new approver",
+    "zh": "总进度：更换审批人，发给新审批人",
+    "ja": "全体工程：承認者変更、新しい承認者へ"
+  },
+  {
+    "key": "approvalEmail.projectSchedule.rejected",
+    "category": "emailTemplates",
+    "vi": "Tiến độ tổng thể: trả lại, gửi người gửi",
+    "en": "Master schedule: returned, to the sender",
+    "zh": "总进度：已退回，发给送审人",
+    "ja": "全体工程：差し戻し、送信者へ"
+  },
+  {
+    "key": "approvalQueue.token.quoteCode",
+    "category": "emailTemplates",
+    "vi": "Mã báo giá",
+    "en": "Quote code",
+    "zh": "报价编号",
+    "ja": "見積番号"
+  },
+  {
+    "key": "approvalQueue.token.quoteVersion",
+    "category": "emailTemplates",
+    "vi": "Phiên bản báo giá",
+    "en": "Quote version",
+    "zh": "报价版本",
+    "ja": "見積バージョン"
+  },
+  {
+    "key": "approvalQueue.token.grandTotal",
+    "category": "emailTemplates",
+    "vi": "Tổng giá trị",
+    "en": "Grand total",
+    "zh": "总金额",
+    "ja": "総額"
+  },
+  {
+    "key": "approvalQueue.token.currency",
+    "category": "emailTemplates",
+    "vi": "Đơn vị tiền tệ",
+    "en": "Currency",
+    "zh": "币种",
+    "ja": "通貨"
+  },
+  {
+    "key": "approvalQueue.token.validUntil",
+    "category": "emailTemplates",
+    "vi": "Hiệu lực đến",
+    "en": "Valid until",
+    "zh": "有效期至",
+    "ja": "有効期限"
+  },
+  {
+    "key": "approvalQueue.token.approverName",
+    "category": "emailTemplates",
+    "vi": "Tên người duyệt",
+    "en": "Approver name",
+    "zh": "审批人姓名",
+    "ja": "承認者名"
+  },
+  {
+    "key": "approvalQueue.token.decisionLabel",
+    "category": "emailTemplates",
+    "vi": "Kết quả duyệt",
+    "en": "Decision",
+    "zh": "审批结果",
+    "ja": "承認結果"
+  },
+  {
+    "key": "approvalQueue.token.decisionNote",
+    "category": "emailTemplates",
+    "vi": "Ghi chú của người duyệt",
+    "en": "Approver's note",
+    "zh": "审批人备注",
+    "ja": "承認者のメモ"
+  },
+  {
+    "key": "approvalQueue.token.workPackageCode",
+    "category": "emailTemplates",
+    "vi": "Mã nhóm công việc",
+    "en": "Work package code",
+    "zh": "工作包编号",
+    "ja": "作業パッケージコード"
+  },
+  {
+    "key": "approvalQueue.token.workPackageName",
+    "category": "emailTemplates",
+    "vi": "Tên nhóm công việc",
+    "en": "Work package name",
+    "zh": "工作包名称",
+    "ja": "作業パッケージ名"
+  },
+  {
+    "key": "approvalQueue.token.recordType",
+    "category": "emailTemplates",
+    "vi": "Loại hồ sơ",
+    "en": "Record type",
+    "zh": "记录类型",
+    "ja": "記録の種類"
+  },
+  {
+    "key": "approvalQueue.token.recordReference",
+    "category": "emailTemplates",
+    "vi": "Số hiệu hồ sơ",
+    "en": "Record reference",
+    "zh": "记录编号",
+    "ja": "記録番号"
+  },
+  {
+    "key": "approvalQueue.token.eventName",
+    "category": "emailTemplates",
+    "vi": "Sự kiện",
+    "en": "Event",
+    "zh": "事件",
+    "ja": "イベント"
+  },
+  {
+    "key": "approvalQueue.token.version",
+    "category": "emailTemplates",
+    "vi": "Phiên bản",
+    "en": "Version",
+    "zh": "版本",
+    "ja": "バージョン"
+  },
+  {
+    "key": "approvalQueue.token.changeReason",
+    "category": "emailTemplates",
+    "vi": "Lý do thay đổi",
+    "en": "Change reason",
+    "zh": "变更原因",
+    "ja": "変更理由"
+  },
+  {
+    "key": "approvalQueue.token.changeSummary",
+    "category": "emailTemplates",
+    "vi": "Tóm tắt thay đổi",
+    "en": "Change summary",
+    "zh": "变更摘要",
+    "ja": "変更の概要"
   }
 ]

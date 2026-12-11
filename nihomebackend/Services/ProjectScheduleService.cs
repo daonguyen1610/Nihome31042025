@@ -24,15 +24,18 @@ public interface IProjectScheduleService
     Task<ProjectScheduleResponse> CreateRevisionAsync(int projectId, SaveProjectScheduleRevisionRequest request, int callerUserId, CancellationToken ct);
     Task<ProjectScheduleResponse?> UpdateRevisionAsync(int projectId, int revisionId, SaveProjectScheduleRevisionRequest request, int callerUserId, CancellationToken ct);
     Task<ProjectScheduleResponse?> SubmitAsync(int projectId, int revisionId, SubmitProjectScheduleRevisionRequest request, int callerUserId, CancellationToken ct);
-    Task<ProjectScheduleResponse?> ReviewAsync(int projectId, int revisionId, ReviewProjectScheduleRevisionRequest request, int callerUserId, CancellationToken ct);
+    Task<ProjectScheduleResponse?> ReviewAsync(int projectId, int revisionId, ReviewProjectScheduleRevisionRequest request, int callerUserId, CancellationToken ct,
+        int? actedByUserId = null);
     Task<ProjectScheduleEmailPreviewResponse> PreviewEmailAsync(int projectId, int revisionId, string action, int? recipientUserId, int callerUserId, CancellationToken ct);
     Task<ProjectScheduleImportResponse> PreviewImportAsync(int projectId, Stream file, string fileName,
         IReadOnlyDictionary<string, string> text, int callerUserId, CancellationToken ct);
     Task<byte[]> CreateImportTemplateAsync(int projectId, IReadOnlyDictionary<string, string> text, int callerUserId, CancellationToken ct);
 }
 
-public sealed record ProjectScheduleEmailPreview(int RecipientUserId, string ToEmail, string Subject, string Body);
-public sealed record ProjectScheduleEmailPreviewResponse(string PreviewToken, List<ProjectScheduleEmailPreview> Emails);
+public sealed record ProjectScheduleEmailPreview(int RecipientUserId, string ToEmail, string Subject, string Body,
+    IReadOnlyList<string>? CcEmails = null);
+public sealed record ProjectScheduleEmailPreviewResponse(string PreviewToken, List<ProjectScheduleEmailPreview> Emails,
+    bool EmailEnabled = true);
 
 public sealed class ProjectScheduleService(
     AppDbContext db,
@@ -40,7 +43,8 @@ public sealed class ProjectScheduleService(
     IPermissionService permissions,
     INotificationService notifications,
     IDataProtectionProvider protection,
-    ILogger<ProjectScheduleService> logger) : IProjectScheduleService
+    ILogger<ProjectScheduleService> logger,
+    ProjectScheduleNotifier mail) : IProjectScheduleService
 {
     private const int NotificationChangeSummaryMaxLength = 900;
     private const string ConcurrentEditMessage =
@@ -234,10 +238,11 @@ public sealed class ProjectScheduleService(
         if (!MatchesRowVersion(revision, request.RowVersion))
             throw new ProjectScheduleOperationException("Bản tiến độ đã được cập nhật. Hãy tải lại trước khi gửi duyệt.", 409);
         await using var transaction = await BeginTransactionAsync(null, ct);
-        var approvalEmail = await RenderEmailAsync(projectId, revision, request.ApproverUserId,
-            "Yêu cầu duyệt tiến độ tổng thể", await GetChangeSummaryAsync(projectId, revision, ct), ct);
-        var approvalEmails = approvalEmail is null ? new List<ProjectScheduleEmailPreview>() : new List<ProjectScheduleEmailPreview> { approvalEmail };
+        var changeSummary = await GetChangeSummaryAsync(projectId, revision, ct);
+        var approvalEmail = await mail.PreviewRequestAsync(revision, request.ApproverUserId, callerUserId, changeSummary, ct);
+        var approvalEmails = approvalEmail is null ? new List<ProjectScheduleEmailPreview>() : new List<ProjectScheduleEmailPreview> { ToPreview(approvalEmail) };
         RequireEmailPreview(request.PreviewToken, projectId, revision, callerUserId, "Submit", request.ApproverUserId, approvalEmails);
+        var previousApprover = reassigning ? revision.ApproverUserId : null;
         revision.ApproverUserId = request.ApproverUserId;
         revision.SubmittedByUserId = callerUserId;
         revision.SubmittedAt = DateTime.UtcNow;
@@ -255,20 +260,18 @@ public sealed class ProjectScheduleService(
                 "Failed to create in-app notification for schedule revision {RevisionId} and approver {ApproverId}.",
                 revision.Id, request.ApproverUserId);
         }
-        // Re-submitting to the same approver while the first notice is still queued
-        // must not queue a second one; both would pass the worker's validity check.
-        if (approvalEmail is not null &&
-            !await db.ProjectScheduleEmails.AnyAsync(item => item.RevisionId == revision.Id &&
-                !item.CmScheduleBaselineId.HasValue && item.RecipientUserId == request.ApproverUserId &&
-                (item.Status == ProjectScheduleEmail.PendingStatus || item.Status == ProjectScheduleEmail.SendingStatus), ct))
-            await QueueEmailAsync(projectId, revision, approvalEmail, ct);
+        if (previousApprover is int oldApprover && oldApprover != request.ApproverUserId)
+            await mail.QueueReassignedAsync(revision, oldApprover, callerUserId, ct);
+        await mail.QueueRequestAsync(revision, request.ApproverUserId, callerUserId, changeSummary, ct);
+        await db.SaveChangesAsync(ct);
         await CommitAsync(transaction, ct);
         logger.LogInformation("Project schedule revision {RevisionId} submitted for project {ProjectId}; approver {ApproverId}.", revision.Id, projectId, request.ApproverUserId);
         return await BuildResponseAsync(projectId, ct);
     }
 
     public async Task<ProjectScheduleResponse?> ReviewAsync(
-        int projectId, int revisionId, ReviewProjectScheduleRevisionRequest request, int callerUserId, CancellationToken ct)
+        int projectId, int revisionId, ReviewProjectScheduleRevisionRequest request, int callerUserId, CancellationToken ct,
+        int? actedByUserId = null)
     {
         var revision = await db.ProjectScheduleRevisions.Include(item => item.Items)
             .SingleOrDefaultAsync(item => item.Id == revisionId && item.OperationalProjectId == projectId, ct);
@@ -295,7 +298,8 @@ public sealed class ProjectScheduleService(
                     "Đã có phiên bản tiến độ mới hơn được phát hành. Hãy trả lại bản này thay vì phát hành.", 409);
             await ValidateLinkedTasksForPublicationAsync(projectId, revision, ct);
             (publicationUsers, publicationChanges) = await GetPublicationRecipientsAsync(projectId, revision, ct);
-            publicationEmails = await RenderPublicationEmailsAsync(projectId, revision, publicationUsers, publicationChanges, ct);
+            publicationEmails = (await mail.PreviewPublishedAsync(revision, publicationUsers, publicationChanges, callerUserId, ct))
+                .Select(ToPreview).ToList();
             RequireEmailPreview(request.PreviewToken, projectId, revision, callerUserId, "Publish", null, publicationEmails);
         }
 
@@ -308,21 +312,15 @@ public sealed class ProjectScheduleService(
             revision.Status = ProjectScheduleRevisionStatus.Published;
             revision.PublishedAt = DateTime.UtcNow;
         }
-        // The approval notice is stale the moment the approver decides, whether the
-        // outcome is published or rejected. Only the approver's own notice can be
-        // queued before this point, so every pending row for the revision is one.
-        var staleEmails = await db.ProjectScheduleEmails
-            .Where(item => item.RevisionId == revision.Id && !item.CmScheduleBaselineId.HasValue &&
-                (item.Status == ProjectScheduleEmail.PendingStatus || item.Status == ProjectScheduleEmail.SendingStatus))
-            .ToListAsync(ct);
-        foreach (var staleEmail in staleEmails)
-        {
-            staleEmail.Status = ProjectScheduleEmail.CancelledStatus;
-            staleEmail.NextAttemptAt = null;
-        }
+        if (revision.Status == ProjectScheduleRevisionStatus.Rejected)
+            await mail.QueueRejectedAsync(revision, callerUserId, actedByUserId, revision.ReviewComment!, ct);
         await db.SaveChangesAsync(ct);
         if (revision.Status == ProjectScheduleRevisionStatus.Published)
-            await NotifyAffectedDepartmentsAsync(projectId, revision, publicationUsers, publicationChanges, publicationEmails, ct);
+        {
+            await NotifyAffectedDepartmentsAsync(projectId, revision, publicationUsers, publicationChanges, ct);
+            await mail.QueuePublishedAsync(revision, publicationUsers, publicationChanges, callerUserId, ct);
+            await db.SaveChangesAsync(ct);
+        }
         await CommitAsync(transaction, ct);
         logger.LogInformation("Project schedule revision {RevisionId} reviewed as {Decision} by assigned approver {UserId}.", revision.Id, request.Decision, callerUserId);
         var canManage = await access.CanViewOperationalProjectAsync(callerUserId, projectId, ct) &&
@@ -481,11 +479,10 @@ public sealed class ProjectScheduleService(
     }
 
     private async Task NotifyAffectedDepartmentsAsync(int projectId, ProjectScheduleRevision revision,
-        IReadOnlyCollection<int> users, string changes, IReadOnlyCollection<ProjectScheduleEmailPreview> emails, CancellationToken ct)
+        IReadOnlyCollection<int> users, string changes, CancellationToken ct)
     {
         if (users.Count == 0) return;
         var notificationChanges = Truncate(changes, NotificationChangeSummaryMaxLength);
-        var emailByUser = emails.ToDictionary(item => item.RecipientUserId);
         foreach (var userId in users)
         {
             try
@@ -498,8 +495,6 @@ public sealed class ProjectScheduleService(
             {
                 logger.LogError(exception, "Failed to notify user {UserId} about schedule revision {RevisionId} for project {ProjectId}.", userId, revision.Id, projectId);
             }
-            if (emailByUser.TryGetValue(userId, out var preview))
-                await QueueEmailAsync(projectId, revision, preview, ct);
         }
     }
 
@@ -655,11 +650,12 @@ public sealed class ProjectScheduleService(
         var (frameStart, frameEnd) = await OperationalProjectService.ContractFrameAsync(db, projectId, ct);
         var contractStart = frameStart.HasValue ? DateOnly.FromDateTime(frameStart.Value) : (DateOnly?)null;
         var contractEnd = frameEnd.HasValue ? DateOnly.FromDateTime(frameEnd.Value) : (DateOnly?)null;
+        // People without an email are listed too, so the screen can name them; choosing one is refused (FR-042).
         var approverOptions = hasContract
-            ? await db.Users.AsNoTracking().Where(user => user.Id == projectManagerUserId && user.IsActive && user.Email != null)
+            ? await db.Users.AsNoTracking().Where(user => user.Id == projectManagerUserId && user.IsActive)
                 .Select(user => new ProjectScheduleApproverResponse { UserId = user.Id, Name = user.FullName ?? user.PhoneNumber, Email = user.Email })
                 .ToListAsync(ct)
-            : await db.Users.AsNoTracking().Where(user => user.IsActive && user.Email != null && user.RoleEntity != null &&
+            : await db.Users.AsNoTracking().Where(user => user.IsActive && user.RoleEntity != null &&
                     user.RoleEntity.IsActive && user.RoleEntity.Code == RbacRoleCodes.DepartmentHead &&
                     user.Department != null && user.Department.Code == RoleGroupCodes.Crm &&
                     user.RoleEntity.RolePermissions.Any(grant =>
@@ -763,24 +759,6 @@ public sealed class ProjectScheduleService(
         return $"{Describe(oldItem, before)} → {Describe(newItem, after)}";
     }
 
-    private async Task QueueEmailAsync(int projectId, ProjectScheduleRevision revision,
-        ProjectScheduleEmailPreview preview, CancellationToken ct)
-    {
-        db.ProjectScheduleEmails.Add(new ProjectScheduleEmail
-        {
-            OperationalProjectId = projectId,
-            RevisionId = revision.Id,
-            RecipientUserId = preview.RecipientUserId,
-            ToEmail = preview.ToEmail,
-            Subject = preview.Subject,
-            Body = preview.Body,
-            Status = ProjectScheduleEmail.PendingStatus,
-            CreatedAt = DateTime.UtcNow,
-            NextAttemptAt = DateTime.UtcNow,
-        });
-        await db.SaveChangesAsync(ct);
-    }
-
     public async Task<ProjectScheduleEmailPreviewResponse> PreviewEmailAsync(int projectId, int revisionId,
         string action, int? recipientUserId, int callerUserId, CancellationToken ct)
     {
@@ -795,38 +773,29 @@ public sealed class ProjectScheduleService(
             if (revision.Status is not (ProjectScheduleRevisionStatus.Draft or ProjectScheduleRevisionStatus.PendingApproval) ||
                 !recipientUserId.HasValue || !await IsEligibleApproverAsync(projectId, recipientUserId.Value, ct))
                 throw new ProjectScheduleOperationException("Hãy chọn người duyệt phù hợp và kiểm tra trạng thái bản tiến độ.", 409);
-            var preview = await RenderEmailAsync(projectId, revision, recipientUserId.Value,
-                "Yêu cầu duyệt tiến độ tổng thể", await GetChangeSummaryAsync(projectId, revision, ct), ct);
-            var emails = preview is null ? new List<ProjectScheduleEmailPreview>() : new List<ProjectScheduleEmailPreview> { preview };
-            return CreateEmailPreview(projectId, revision, callerUserId, action, recipientUserId, emails);
+            var preview = await mail.PreviewRequestAsync(revision, recipientUserId.Value, callerUserId,
+                await GetChangeSummaryAsync(projectId, revision, ct), ct);
+            var emails = preview is null ? new List<ProjectScheduleEmailPreview>() : new List<ProjectScheduleEmailPreview> { ToPreview(preview) };
+            return CreateEmailPreview(projectId, revision, callerUserId, action, recipientUserId, emails, preview is not null);
         }
         if (action != "Publish" || revision.Status != ProjectScheduleRevisionStatus.PendingApproval ||
             revision.ApproverUserId != callerUserId || !await IsEligibleApproverAsync(projectId, callerUserId, ct))
             throw new ProjectScheduleOperationException("Bạn không thể xem email phát hành cho bản tiến độ này.", 403);
         var (users, changes) = await GetPublicationRecipientsAsync(projectId, revision, ct);
-        var previews = await RenderPublicationEmailsAsync(projectId, revision, users, changes, ct);
-        return CreateEmailPreview(projectId, revision, callerUserId, action, null, previews);
+        var previews = (await mail.PreviewPublishedAsync(revision, users, changes, callerUserId, ct)).Select(ToPreview).ToList();
+        return CreateEmailPreview(projectId, revision, callerUserId, action, null, previews,
+            await db.ApprovalEmailTemplates.AnyAsync(t => t.Code == ProjectScheduleNotifier.Published && t.Enabled, ct));
     }
 
-    private async Task<List<ProjectScheduleEmailPreview>> RenderPublicationEmailsAsync(int projectId,
-        ProjectScheduleRevision revision, IEnumerable<int> users, string changes, CancellationToken ct)
-    {
-        var previews = new List<ProjectScheduleEmailPreview>();
-        foreach (var userId in users)
-        {
-            var preview = await RenderEmailAsync(projectId, revision, userId,
-                "Tiến độ tổng thể đã cập nhật", changes, ct);
-            if (preview is not null) previews.Add(preview);
-        }
-        return previews;
-    }
+    private static ProjectScheduleEmailPreview ToPreview(ApprovalEmail row) => new(row.ToUserId, row.ToEmail, row.Subject, row.Body,
+        JsonSerializer.Deserialize<List<string>>(row.CcEmailsJson));
 
     private ProjectScheduleEmailPreviewResponse CreateEmailPreview(int projectId, ProjectScheduleRevision revision,
-        int callerUserId, string action, int? recipientUserId, List<ProjectScheduleEmailPreview> emails)
+        int callerUserId, string action, int? recipientUserId, List<ProjectScheduleEmailPreview> emails, bool emailEnabled)
     {
         var claim = new EmailPreviewClaim(projectId, revision.Id, callerUserId, action, recipientUserId,
             Convert.ToBase64String(revision.RowVersion), EmailHash(emails), DateTime.UtcNow.AddMinutes(15));
-        return new(previewProtector.Protect(JsonSerializer.Serialize(claim)), emails);
+        return new(previewProtector.Protect(JsonSerializer.Serialize(claim)), emails, emailEnabled);
     }
 
     private void RequireEmailPreview(string? token, int projectId, ProjectScheduleRevision revision,
@@ -848,32 +817,6 @@ public sealed class ProjectScheduleService(
     private static string EmailHash(IEnumerable<ProjectScheduleEmailPreview> emails) =>
         Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(JsonSerializer.Serialize(
             emails.OrderBy(item => item.RecipientUserId)))));
-
-    private async Task<ProjectScheduleEmailPreview?> RenderEmailAsync(int projectId, ProjectScheduleRevision revision,
-        int userId, string eventName, string changeSummary, CancellationToken ct)
-    {
-        var recipient = await db.Users.AsNoTracking().Where(user => user.Id == userId && user.IsActive)
-                .Select(user => new { user.Email, user.FullName }).SingleOrDefaultAsync(ct);
-        if (string.IsNullOrWhiteSpace(recipient?.Email))
-        {
-            logger.LogWarning("Project schedule email skipped: user {UserId} has no email; revision {RevisionId}.", userId, revision.Id);
-            return null;
-        }
-        var project = await db.OperationalProjects.AsNoTracking().Where(item => item.Id == projectId)
-                .Select(item => new { item.Code, item.Name }).SingleAsync(ct);
-        var template = ProjectScheduleEmailTemplates.Get(await db.SiteSettings.AsNoTracking().FirstOrDefaultAsync(ct));
-        var rendered = ProjectScheduleEmailTemplates.Render(template, new Dictionary<string, string>
-        {
-            ["eventName"] = eventName,
-            ["recipientName"] = recipient.FullName ?? string.Empty,
-            ["projectCode"] = project.Code,
-            ["projectName"] = project.Name,
-            ["version"] = revision.Version.ToString(),
-            ["changeReason"] = revision.ChangeReason ?? "—",
-            ["changeSummary"] = changeSummary,
-        });
-        return new ProjectScheduleEmailPreview(userId, recipient.Email.Trim(), rendered.Subject, rendered.Body);
-    }
 
     private static string Truncate(string value, int maxLength) =>
         value.Length <= maxLength ? value : string.Concat(value.AsSpan(0, maxLength - 1), "…");

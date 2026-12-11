@@ -13,7 +13,7 @@ public sealed class CmScheduleException(string code) : Exception(code)
     public string Code { get; } = code;
 }
 
-public sealed class CmScheduleService(AppDbContext db, IConstructionTaskService constructionTasks, IPermissionService permissions, CmScheduleMailService mail)
+public sealed class CmScheduleService(AppDbContext db, IConstructionTaskService constructionTasks, IPermissionService permissions, CmScheduleNotifier mail)
 {
     private static void Require(bool valid, string code) { if (!valid) throw new CmScheduleException(code); }
     private static readonly TimeZoneInfo VietnamTimeZone = TimeZoneInfo.FindSystemTimeZoneById(
@@ -39,8 +39,10 @@ public sealed class CmScheduleService(AppDbContext db, IConstructionTaskService 
             .OrderByDescending(x => x.Version).ToListAsync(ct);
         var snapshots = await db.CmProgressSnapshots.AsNoTracking().Where(x => x.OperationalProjectId == projectId)
             .OrderByDescending(x => x.CapturedAt).ThenByDescending(x => x.Id).ToListAsync(ct);
-        var emailDeliveries = await db.ProjectScheduleEmails.AsNoTracking().Where(x => x.OperationalProjectId == projectId && x.CmScheduleBaselineId.HasValue)
-            .Select(x => new { x.Id, baselineId = x.CmScheduleBaselineId, x.Status, x.AttemptCount }).ToListAsync(ct);
+        var baselineIds = baselines.Select(x => x.Id).ToList();
+        var emailDeliveries = await db.ApprovalEmails.AsNoTracking()
+            .Where(x => x.RefEntityType == CmScheduleNotifier.RefType && baselineIds.Contains(x.RefEntityId))
+            .Select(x => new { x.Id, baselineId = x.RefEntityId, x.Status, x.AttemptCount }).ToListAsync(ct);
         var crmNodes = crm?.Items.ToDictionary(x => x.NodeId) ?? [];
         var eligible = tasks.Where(x => x.ProjectScheduleNodeId.HasValue && crmNodes.ContainsKey(x.ProjectScheduleNodeId.Value)).ToList();
         var proposed = eligible.Select(x =>
@@ -164,9 +166,8 @@ public sealed class CmScheduleService(AppDbContext db, IConstructionTaskService 
         var row = await BaselineAsync(projectId, id, ct);
         Require((row.Status == "Draft" || row.Status == "PendingApproval") && row.CreatedByUserId == actor, "authorRequired");
         CrmConcurrency.Apply(db, row, token);
+        if (row.Status == "PendingApproval") await mail.QueueWithdrawnAsync(row, ct);
         row.Status = "Cancelled";
-        var pendingEmails = await db.ProjectScheduleEmails.Where(x => x.CmScheduleBaselineId == id && (x.Status == ProjectScheduleEmail.PendingStatus || x.Status == ProjectScheduleEmail.NeedsReviewStatus)).ToListAsync(ct);
-        foreach (var email in pendingEmails) email.Status = ProjectScheduleEmail.CancelledStatus;
         await CrmConcurrency.SaveChangesAsync(db, ct);
         if (transaction is not null) await transaction.CommitAsync(ct);
         return MapBaseline(row);
@@ -187,6 +188,7 @@ public sealed class CmScheduleService(AppDbContext db, IConstructionTaskService 
         Require(row.CreatedByUserId != row.ApproverUserId, "independentReview");
         Require(await Members(projectId).AnyAsync(x => x.UserId == row.SiteManagerUserId, ct) && await permissions.HasAsync(row.SiteManagerUserId, "construction.tasks.view", ct), "siteManagerRequired");
         var currentPm = await db.OperationalProjects.Where(x => x.Id == projectId).Select(x => x.ProjectManagerUserId).SingleAsync(ct);
+        await mail.EnsurePmAsync(currentPm, ct);
         Require(currentPm == row.ApproverUserId && await db.Users.AnyAsync(x => x.Id == currentPm && x.IsActive, ct), "pmRequired");
         CrmConcurrency.Apply(db, row, token);
         await mail.QueueAsync(row, actor, previewToken, ct);
@@ -197,7 +199,8 @@ public sealed class CmScheduleService(AppDbContext db, IConstructionTaskService 
         return MapBaseline(row);
     }
 
-    public async Task<object> DecideAsync(int projectId, int id, CmScheduleDecisionRequest request, int actor, CancellationToken ct)
+    public async Task<object> DecideAsync(int projectId, int id, CmScheduleDecisionRequest request, int actor, CancellationToken ct,
+        int? actedByUserId = null)
     {
         await using var transaction = db.Database.IsRelational() ? await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct) : null;
         var row = await BaselineAsync(projectId, id, ct);
@@ -219,6 +222,7 @@ public sealed class CmScheduleService(AppDbContext db, IConstructionTaskService 
         row.Status = request.Approve ? "Published" : "Rejected";
         row.ReviewedByUserId = actor; row.ReviewNote = request.Note?.Trim();
         if (request.Approve) row.PublishedAt = DateTime.UtcNow;
+        await mail.QueueResultAsync(row, request.Approve, row.ReviewNote, actor, actedByUserId, ct);
         foreach (var recipient in (request.Approve ? new[] { row.CreatedByUserId, row.SiteManagerUserId } : new[] { row.CreatedByUserId }).Distinct())
             await QueueNotificationAsync(recipient, projectId, request.Approve ? "cmSchedule.notice.published" : "cmSchedule.notice.rejected", row.Version.ToString(CultureInfo.InvariantCulture), ct);
         await CrmConcurrency.SaveChangesAsync(db, ct);

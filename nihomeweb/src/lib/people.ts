@@ -138,8 +138,15 @@ interface ApprovalStepPeople {
   candidates: { id: number; name: string; email?: string | null }[];
 }
 
+/** Who a picker may offer: anyone when the flow's request email is off, otherwise people with a valid email (FR-042). */
+export const reachableWhen =
+  (emailRequired: boolean) =>
+  (person: { email?: string | null }): boolean =>
+    !emailRequired || hasValidEmail(person);
+
 /** Who a chain cannot use for lack of a valid email, and whether that blocks a step made of everyone (FR-042). */
-export function candidatesWithoutEmail(steps: ApprovalStepPeople[]) {
+export function candidatesWithoutEmail(steps: ApprovalStepPeople[], emailRequired = true) {
+  if (!emailRequired) return { people: [], everyoneMissingEmail: false };
   const people = steps
     .flatMap((step) => step.candidates)
     .filter(

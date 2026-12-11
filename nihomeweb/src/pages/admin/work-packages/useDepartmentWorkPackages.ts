@@ -1,3 +1,4 @@
+import { useApprovalEmailSwitches } from "@/hooks/useApprovalEmailSwitches";
 import { ROLE_CODES } from "@/lib/auth";
 import { BUSINESS_FILE_MAX_MB } from "@/lib/businessFileRules";
 import { useUploadLimit } from "@/hooks/useUploadLimit";
@@ -9,7 +10,7 @@ import { Field, ChoiceGrid, ReviewCheck, PriceOfferDialog, Summary } from "./Wor
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { FieldScope } from "@/components/ui/field-scope";
 import { useConfirm } from "@/components/ui/confirmation";
-import { mergePeople, personOption } from "@/lib/people";
+import { mergePeople, personOption, reachableWhen } from "@/lib/people";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { PeopleChecklist } from "@/components/admin/PeopleChecklist";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -73,8 +74,6 @@ import { newIdempotencyKey } from "@/lib/api";
 import { extractApiError } from "@/lib/apiError";
 import { ADMIN_PERMS } from "@/lib/adminPermissions";
 import { translateError, useI18n } from "@/lib/i18n";
-import { hasValidEmail, isValidEmail } from "@/lib/validation";
-import { splitEmails } from "@/components/ui/email-recipients-input";
 import { cn } from "@/lib/utils";
 import {
   adminApi,
@@ -128,6 +127,10 @@ export function useDepartmentWorkPackages() {
   // Per-file limit for task attachments from Settings; null until loaded (the server still checks).
   const taskUploadLimitMb = useUploadLimit("workTasks");
   const confirmAction = useConfirm();
+  const emailOn = useApprovalEmailSwitches();
+  // Pickers keep people without an email only while the flow's request email is off (decision 11/12/2026).
+  const confirmEmailOn = emailOn("work-task.confirm-requested");
+  const canConfirm = useMemo(() => reachableWhen(confirmEmailOn), [confirmEmailOn]);
   const LIST_PAGE_SIZE = 20;
   const { id } = useParams();
   const location = useLocation();
@@ -262,12 +265,12 @@ export function useDepartmentWorkPackages() {
   const [rejection, setRejection] = useState<((reason: string) => Promise<void>) | null>(null);
   // NICON users who may approve, and the one the sender picked.
   const [approvers, setApprovers] = useState<WorkPackageApproverOption[]>([]);
-  // Suggestions for the CC line; typing any address still works without them.
+  // Approvers left out because they have no valid email, named in the send dialog (FR-042).
+  const [approverNamesWithoutEmail, setApproverNamesWithoutEmail] = useState<string[]>([]);
+  // NICON users with an email who may be copied; the CC is picked from them.
   const [emailContacts, setEmailContacts] = useState<WorkPackageApproverOption[]>([]);
   const [approverId, setApproverId] = useState<number | null>(null);
-  const [approvalTo, setApprovalTo] = useState("");
-  const [approvalCc, setApprovalCc] = useState("");
-  const [approvalDirty, setApprovalDirty] = useState(false);
+  const [approvalCcIds, setApprovalCcIds] = useState<number[]>([]);
   const [approvalError, setApprovalError] = useState("");
   const [approvalFeedback, setApprovalFeedback] = useState<{
     message: string;
@@ -491,8 +494,8 @@ export function useDepartmentWorkPackages() {
             item.recordType === approvalTracking.type &&
             item.recordId === approvalTracking.recordId,
         );
-        if (message?.status === "Sent" || message?.status === "NeedsReview") {
-          const failed = message.status === "NeedsReview";
+        if (message?.status === "Sent" || message?.status === "NeedsAction") {
+          const failed = message.status === "NeedsAction";
           const title = t(failed ? "approvalEmail.deliveryFailed" : "approvalEmail.delivered");
           setApprovalFeedback({ message: title, failed });
           toast({ title, variant: failed ? "destructive" : "default" });
@@ -667,8 +670,8 @@ export function useDepartmentWorkPackages() {
       mergePeople([
         ...approverCandidates,
         ...(leadUser && leadUser.userId !== taskForm.assigneeUserId ? [leadUser] : []),
-      ]).filter((user) => !hasValidEmail(user)),
-    [approverCandidates, leadUser, taskForm.assigneeUserId],
+      ]).filter((user) => !canConfirm(user)),
+    [approverCandidates, leadUser, taskForm.assigneeUserId, canConfirm],
   );
   const orderedTasks = useMemo(() => {
     const tasks = detail?.tasks ?? [];
@@ -1441,9 +1444,30 @@ export function useDepartmentWorkPackages() {
         .then(({ data: contacts }) => setEmailContacts(contacts))
         .catch(() => setEmailContacts([]));
       const { data: options } = await adminApi.listWorkPackageApprovers(packageId);
-      const eligible = options.filter((option) => option.userId !== authorId);
+      const candidates = options.filter((option) => option.userId !== authorId);
+      const canApprove = reachableWhen(
+        emailOn(
+          boqId
+            ? "work-package-boq.requested"
+            : offerId
+              ? "input-price-offer.requested"
+              : "finance-review.requested",
+        ),
+      );
+      const eligible = candidates.filter(canApprove);
+      const withoutEmail = candidates
+        .filter((option) => !canApprove(option))
+        .map((option) => option.name);
+      setApproverNamesWithoutEmail(withoutEmail);
       if (eligible.length === 0) {
-        toast({ variant: "destructive", title: t("approvalEmail.noApprover") });
+        toast({
+          variant: "destructive",
+          title: t("approvalEmail.noApprover"),
+          description:
+            withoutEmail.length > 0
+              ? t("contracts.review.noEmailHidden", { names: withoutEmail.join(", ") })
+              : undefined,
+        });
         return;
       }
       const chosen = eligible.find((option) => option.isDepartmentLead) ?? eligible[0];
@@ -1460,9 +1484,7 @@ export function useDepartmentWorkPackages() {
         rowVersion,
         idempotencyKey: newIdempotencyKey(),
       });
-      setApprovalTo(data.toEmail);
-      setApprovalCc((data.ccEmails ?? []).join(", "));
-      setApprovalDirty(false);
+      setApprovalCcIds([]);
       setApprovalError("");
     } catch (cause) {
       toast({
@@ -1475,14 +1497,11 @@ export function useDepartmentWorkPackages() {
   };
   const submitPriceOffer = (offerId: number, rowVersion: string) =>
     previewApproval(rowVersion, offerId);
-  const ccAddresses = splitEmails(approvalCc);
-  const recipientsValid =
-    Boolean(approvalTo.trim()) &&
-    isValidEmail(approvalTo) &&
-    ccAddresses.length <= 20 &&
-    ccAddresses.every((address) => isValidEmail(address));
-  const refreshApprovalPreview = async () => {
-    if (!approvalPreview || approvalBusy || !recipientsValid) return;
+  // The email is rendered again for every recipient change: the send confirms exactly what was shown.
+  const rerenderApproval = async (nextApproverId: number, ccUserIds: number[]) => {
+    if (!approvalPreview || approvalBusy) return;
+    setApproverId(nextApproverId);
+    setApprovalCcIds(ccUserIds);
     setApprovalBusy(true);
     setApprovalError("");
     try {
@@ -1490,47 +1509,27 @@ export function useDepartmentWorkPackages() {
         approvalPreview.packageId,
         approvalPreview.offerId,
         approvalPreview.boqId,
-        {
-          approverUserId: approverId ?? undefined,
-          toEmail: approvalTo.trim(),
-          ccEmails: ccAddresses,
-        },
+        { approverUserId: nextApproverId, ccUserIds },
       );
       setApprovalPreview({ ...approvalPreview, ...data, idempotencyKey: newIdempotencyKey() });
-      setApprovalTo(data.toEmail);
-      setApprovalCc((data.ccEmails ?? []).join(", "));
-      setApprovalDirty(false);
     } catch (cause) {
       setApprovalError(uiError(cause, t("workPackages.error.save")));
     } finally {
       setApprovalBusy(false);
     }
   };
-  // Choosing another approver addresses the email to them and renders it again.
-  const chooseApprover = async (userId: number) => {
-    if (!approvalPreview || approvalBusy || userId === approverId) return;
-    setApproverId(userId);
-    setApprovalBusy(true);
-    setApprovalError("");
-    try {
-      const { data } = await fetchApprovalPreview(
-        approvalPreview.packageId,
-        approvalPreview.offerId,
-        approvalPreview.boqId,
-        { approverUserId: userId, ccEmails: ccAddresses },
-      );
-      setApprovalPreview({ ...approvalPreview, ...data, idempotencyKey: newIdempotencyKey() });
-      setApprovalTo(data.toEmail);
-      setApprovalCc((data.ccEmails ?? []).join(", "));
-      setApprovalDirty(false);
-    } catch (cause) {
-      setApprovalError(uiError(cause, t("workPackages.error.save")));
-    } finally {
-      setApprovalBusy(false);
-    }
+  const chooseApprover = (userId: number) => {
+    if (userId === approverId) return;
+    void rerenderApproval(
+      userId,
+      approvalCcIds.filter((id) => id !== userId),
+    );
+  };
+  const chooseCc = (ccUserIds: number[]) => {
+    if (approverId !== null) void rerenderApproval(approverId, ccUserIds);
   };
   const confirmApproval = async () => {
-    if (!approvalPreview || approvalBusy || approvalDirty || !recipientsValid) return;
+    if (!approvalPreview || approvalBusy) return;
     setApprovalBusy(true);
     try {
       const {
@@ -1661,6 +1660,7 @@ export function useDepartmentWorkPackages() {
     await run?.(reason);
   };
   return {
+    canConfirm,
     LIST_PAGE_SIZE,
     id,
     location,
@@ -1726,17 +1726,14 @@ export function useDepartmentWorkPackages() {
     setDeleteOpen,
     approvalPreview,
     approvers,
+    approverNamesWithoutEmail,
     emailContacts,
     approverId,
     chooseApprover,
     setApprovalPreview,
     approvalBusy,
-    approvalTo,
-    setApprovalTo,
-    approvalCc,
-    setApprovalCc,
-    approvalDirty,
-    setApprovalDirty,
+    approvalCcIds,
+    chooseCc,
     approvalError,
     setApprovalError,
     approvalFeedback,
@@ -1812,8 +1809,6 @@ export function useDepartmentWorkPackages() {
     openPriceOffer,
     savePriceOffer,
     submitPriceOffer,
-    recipientsValid,
-    refreshApprovalPreview,
     confirmApproval,
     decidePriceOffer,
     submitBoq,

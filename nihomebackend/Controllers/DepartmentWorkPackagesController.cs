@@ -503,7 +503,7 @@ public sealed class DepartmentWorkPackagesController(
         return await ExecuteBusinessAsync<InputPriceOfferResponse>(async () =>
         {
             var result = await delegations.DecideAsync(userId.Value, PendingApprovalSources.InputPriceOffer, offerId, ApprovalDelegationActions.Of(request.Approved),
-                actor => service.DecideInputPriceOfferAsync(id, offerId, request, actor, ct), ct);
+                actor => service.DecideInputPriceOfferAsync(id, offerId, request, actor, ct, userId.Value), ct);
             if (result is null) return NotFound();
             SetEtag(result.RowVersion);
             return Ok(result);
@@ -559,7 +559,7 @@ public sealed class DepartmentWorkPackagesController(
         return await ExecuteBusinessAsync<FinanceReviewResponse>(async () =>
         {
             var result = await delegations.DecideAsync(userId.Value, PendingApprovalSources.FinanceReview, id, ApprovalDelegationActions.Of(request.Approved),
-                actor => service.DecideFinanceReviewAsync(id, request, actor, ct), ct);
+                actor => service.DecideFinanceReviewAsync(id, request, actor, ct, userId.Value), ct);
             if (result is null) return NotFound();
             SetEtag(result.RowVersion);
             return Ok(result);
@@ -577,6 +577,10 @@ public sealed class DepartmentWorkPackagesController(
         catch (ArgumentException exception)
         {
             return new BadRequestObjectResult(new { message = exception.Message });
+        }
+        catch (ContractValidationException exception) when (ApprovalEmailErrors.BodyOf(exception) is { } body)
+        {
+            return new BadRequestObjectResult(body);
         }
     }
 

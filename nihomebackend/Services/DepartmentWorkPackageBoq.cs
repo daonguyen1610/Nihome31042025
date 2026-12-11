@@ -10,7 +10,7 @@ namespace NihomeBackend.Services;
 // uploader, approves it there and it becomes the project's root tender BOQ.
 public sealed partial class DepartmentWorkPackageService
 {
-    private const string BoqRecordType = "ProjectBoqRevision";
+    private const string BoqRecordType = WorkPackageApprovalEmailService.BoqType;
 
     public async Task<int> RequireBoqUploadProjectAsync(int packageId, int callerUserId, CancellationToken ct = default)
     {
@@ -53,6 +53,7 @@ public sealed partial class DepartmentWorkPackageService
         var package = await RequireBusinessPackageAsync(packageId, WorkPackagePurpose.ProcurementInputPricing, ct);
         await EnsureCanWorkInDepartmentAsync(package, callerUserId, ct);
         var revision = await RequireSubmittableBoqAsync(packageId, revisionId, ct);
+        await EnsureCcCanViewAsync(packageId, recipients, ct);
         return await approvalEmails.PreviewAsync(package, BoqRecordType, revision.Id, BoqReference(revision),
             revision.PreparedByUserId, CrmConcurrency.Encode(revision.RowVersion), callerUserId, ct, recipients);
     }
@@ -69,12 +70,13 @@ public sealed partial class DepartmentWorkPackageService
         var revision = await RequireSubmittableBoqAsync(packageId, revisionId, ct);
         await using var transaction = await BeginTransactionAsync(ct);
         CrmConcurrency.EnsureMatches(revision.RowVersion, request.RowVersion);
-        var (submittedAt, approverId) = await approvalEmails.QueueAsync(package, BoqRecordType, revision.Id, BoqReference(revision),
+        var queued = await approvalEmails.QueueAsync(package, BoqRecordType, revision.Id, BoqReference(revision),
             revision.PreparedByUserId, CrmConcurrency.Encode(revision.RowVersion), callerUserId, request.PreviewToken, ct);
-        revision.ApprovalApproverUserId = approverId;
+        revision.ApprovalApproverUserId = queued.ApproverUserId;
+        revision.ApprovalCcUserIdsJson = queued.CcUserIdsJson;
         CrmConcurrency.Apply(db, revision, request.RowVersion);
         revision.Status = ProjectBoqRevisionStatus.Submitted;
-        revision.SubmittedAt = submittedAt;
+        revision.SubmittedAt = queued.SubmittedAt;
         revision.SubmittedByUserId = callerUserId;
         revision.DecisionReason = null;
         revision.UpdatedAt = DateTime.UtcNow;
@@ -87,7 +89,8 @@ public sealed partial class DepartmentWorkPackageService
     }
 
     public async Task<WorkPackageBoqWorkbookResponse?> DecideBoqWorkbookAsync(
-        int packageId, int revisionId, DecideBusinessRecordRequest request, int callerUserId, CancellationToken ct = default)
+        int packageId, int revisionId, DecideBusinessRecordRequest request, int callerUserId, CancellationToken ct = default,
+        int? actedByUserId = null)
     {
         var package = await RequireBusinessPackageAsync(packageId, WorkPackagePurpose.ProcurementInputPricing, ct);
         var revision = await db.ProjectBoqRevisions
@@ -114,6 +117,9 @@ public sealed partial class DepartmentWorkPackageService
         revision.DecisionReason = string.IsNullOrWhiteSpace(request.Reason) ? null : request.Reason.Trim();
         revision.UpdatedAt = now;
         TouchPackage(package, callerUserId, now);
+        await approvalEmails.QueueResultAsync(package, BoqRecordType, revision.Id, BoqReference(revision),
+            revision.SubmittedByUserId ?? revision.PreparedByUserId, revision.ApprovalCcUserIdsJson, request.Approved,
+            revision.DecisionReason, callerUserId, actedByUserId, ct);
         await CrmConcurrency.SaveChangesAsync(db, ct);
         var response = (await LoadBoqWorkbookAsync(packageId, revisionId, ct))!;
         await AddHistoryAsync(packageId, BoqRecordType, revisionId, request.Approved ? "Approved" : "Rejected", response, callerUserId, ct);

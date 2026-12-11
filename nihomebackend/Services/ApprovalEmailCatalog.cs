@@ -24,6 +24,10 @@ public static class ApprovalEmailCatalog
     private static readonly string[] BoqTokens = ["recipientName", "senderName", "revisionNumber", "projectName", "link"];
     private static readonly string[] MaterialRequestTokens = ["recipientName", "senderName", "requestCode", "projectName", "link"];
     private static readonly string[] VariationOrderTokens = ["recipientName", "senderName", "voTitle", "projectName", "link"];
+    private static readonly string[] QuoteTokens = ["recipientName", "senderName", "quoteCode", "quoteVersion", "grandTotal", "currency", "validUntil", "link"];
+    private static readonly string[] QuoteResultTokens = [.. QuoteTokens, "approverName", "decisionLabel", "decisionNote"];
+    private static readonly string[] WorkPackageTokens = ["recipientName", "senderName", "workPackageCode", "workPackageName", "recordType", "recordReference", "link"];
+    private static readonly string[] ScheduleTokens = ["recipientName", "senderName", "eventName", "projectCode", "projectName", "version", "changeReason", "changeSummary", "link"];
 
     private const string ContractFooter = "NICON · Thông báo xem xét hợp đồng";
     private const string AppendixFooter = "NICON · Thông báo duyệt phụ lục hợp đồng";
@@ -36,6 +40,10 @@ public static class ApprovalEmailCatalog
     private const string BoqFooter = "NICON · Thông báo duyệt BOQ dự án";
     private const string MaterialRequestFooter = "NICON · Thông báo duyệt yêu cầu vật tư";
     private const string VariationOrderFooter = "NICON · Thông báo duyệt phát sinh (VO)";
+    private const string QuoteFooter = "NICON · Thông báo duyệt báo giá";
+    private const string WorkPackageFooter = "NICON · Thông báo duyệt nhóm công việc";
+    private const string CmScheduleFooter = "NICON · Thông báo kế hoạch CM";
+    private const string ProjectScheduleFooter = "NICON · Thông báo tiến độ tổng thể";
 
     private static string Body(string heading, string intro, string action, string footer = ContractFooter) => EmailTemplateBaseline.Wrap(heading,
         """
@@ -46,6 +54,21 @@ public static class ApprovalEmailCatalog
         <p style="margin:22px 0 0;font-size:14px;line-height:22px">Trân trọng,<br /><strong>NICON</strong></p>
         """.Replace("[[intro]]", intro).Replace("[[action]]", action),
         footer);
+
+    /// <summary>A schedule email: the intro, then the reason and the items of the plan, then the link.</summary>
+    private static string ScheduleBody(string heading, string intro, string action, string footer) => Body(heading,
+        intro + """
+        </p>
+        <div style="margin:0 0 18px;padding:16px;background:#f8fafc;border:1px solid #e5e7eb">
+          <p style="margin:0;font-size:16px;font-weight:700;line-height:24px">{{projectCode}} · phiên bản {{version}}</p>
+          <p style="margin:4px 0 0;font-size:14px;line-height:22px">{{projectName}}</p>
+          <p style="margin:16px 0 0;font-size:13px;line-height:20px;color:#64748b">Lý do lập hoặc điều chỉnh</p>
+          <p style="margin:4px 0 0;font-size:14px;line-height:22px;white-space:pre-line">{{changeReason}}</p>
+          <p style="margin:16px 0 0;font-size:13px;line-height:20px;color:#64748b">Hạng mục</p>
+          <p style="margin:4px 0 0;font-size:14px;line-height:22px;white-space:pre-line">{{changeSummary}}</p>
+        </div>
+        <p style="margin:0;font-size:14px;line-height:22px">Mở hệ thống để xem chi tiết.
+        """, action, footer);
 
     // Declared before All: static fields start in file order, and All reads them while it is built.
     private static readonly Dictionary<string, string> AppendixSample = new() { ["appendixTitle"] = "VO1 – Thay đổi vật liệu sàn" };
@@ -92,6 +115,39 @@ public static class ApprovalEmailCatalog
     {
         ["voTitle"] = "VO-02 – Bổ sung mái che khu xuất hàng",
         ["projectName"] = "PJ-2026-0007 · Nhà xưởng Tân Uyên giai đoạn 2",
+    };
+    private static readonly Dictionary<string, string> QuoteSample = new()
+    {
+        ["quoteCode"] = "BG-2026-0031",
+        ["quoteVersion"] = "2",
+        ["grandTotal"] = "1.250.000.000",
+        ["currency"] = "VND",
+        ["validUntil"] = "31/12/2026",
+        ["link"] = "https://nihome.example/admin/quotes/31",
+    };
+    private static readonly Dictionary<string, string> QuoteResultSample = new(QuoteSample)
+    {
+        ["approverName"] = "Trần Thị Bình",
+        ["decisionLabel"] = "Đã phê duyệt",
+        ["decisionNote"] = "Đồng ý mức chiết khấu 3%.",
+    };
+    private static readonly Dictionary<string, string> WorkPackageSample = new()
+    {
+        ["workPackageCode"] = "WP-2026-021",
+        ["workPackageName"] = "Nhà xưởng Tân Uyên giai đoạn 2",
+        ["recordType"] = "Báo giá đầu vào",
+        ["recordReference"] = "Thép Hòa Phát · báo giá 12/2026",
+        ["link"] = "https://nihome.example/admin/work-packages/21",
+    };
+    private static readonly Dictionary<string, string> ScheduleSample = new()
+    {
+        ["eventName"] = "Yêu cầu duyệt tiến độ",
+        ["projectCode"] = "PJ-2026-0007",
+        ["projectName"] = "Nhà xưởng Tân Uyên giai đoạn 2",
+        ["version"] = "2",
+        ["changeReason"] = "Điều chỉnh tiến độ thi công theo mốc bàn giao mặt bằng.",
+        ["changeSummary"] = "1.1 · Móng và hạ tầng: 01/03/2026 – 15/04/2026\n1.2 · Kết cấu thép: 16/04/2026 – 30/06/2026",
+        ["link"] = "https://nihome.example/admin/operational-projects/7?tab=schedule",
     };
     private static readonly Dictionary<string, string> OpportunitySample = new()
     {
@@ -357,6 +413,133 @@ public static class ApprovalEmailCatalog
             Body("PHÁT SINH BỊ TRẢ LẠI · {{projectName}}",
                 "<strong>{{senderName}}</strong> trả lại phát sinh <strong>{{voTitle}}</strong> của dự án <strong>{{projectName}}</strong>. Lý do: {{reason}}",
                 "Mở phát sinh để sửa", VariationOrderFooter)),
+        new("quote.approval-requested", ApprovalEmailKinds.Request, PendingApprovalSources.Quote,
+            "approvalEmail.quote.requested", QuoteTokens, Sample(extra: QuoteSample),
+            "NICON – Duyệt báo giá {{quoteCode}} phiên bản {{quoteVersion}}",
+            Body("YÊU CẦU DUYỆT BÁO GIÁ · {{quoteCode}}",
+                "<strong>{{senderName}}</strong> đã gửi báo giá <strong>{{quoteCode}}</strong> phiên bản {{quoteVersion}}, tổng giá trị <strong>{{grandTotal}} {{currency}}</strong>, hiệu lực đến {{validUntil}}, để anh/chị duyệt.",
+                "Mở báo giá để duyệt", QuoteFooter)),
+        new("quote.approved", ApprovalEmailKinds.Result, PendingApprovalSources.Quote,
+            "approvalEmail.quote.approved", QuoteResultTokens, Sample(extra: QuoteResultSample),
+            "NICON – Báo giá {{quoteCode}} phiên bản {{quoteVersion}}: {{decisionLabel}}",
+            Body("BÁO GIÁ ĐÃ ĐƯỢC DUYỆT · {{quoteCode}}",
+                "<strong>{{approverName}}</strong> đã duyệt báo giá <strong>{{quoteCode}}</strong> phiên bản {{quoteVersion}}, tổng giá trị {{grandTotal}} {{currency}}. Ghi chú: {{decisionNote}}",
+                "Mở báo giá", QuoteFooter)),
+        new("quote.rejected", ApprovalEmailKinds.Result, PendingApprovalSources.Quote,
+            "approvalEmail.quote.rejected", QuoteResultTokens,
+            Sample(extra: new(QuoteResultSample) { ["decisionLabel"] = "Từ chối", ["decisionNote"] = "Chiết khấu vượt mức cho phép." }),
+            "NICON – Báo giá {{quoteCode}} phiên bản {{quoteVersion}}: {{decisionLabel}}",
+            Body("BÁO GIÁ BỊ TỪ CHỐI · {{quoteCode}}",
+                "<strong>{{approverName}}</strong> từ chối báo giá <strong>{{quoteCode}}</strong> phiên bản {{quoteVersion}}. Lý do: {{decisionNote}}",
+                "Mở báo giá để sửa", QuoteFooter)),
+        new("input-price-offer.requested", ApprovalEmailKinds.Request, PendingApprovalSources.InputPriceOffer,
+            "approvalEmail.inputPriceOffer.requested", WorkPackageTokens, Sample(extra: WorkPackageSample),
+            "NICON – Duyệt báo giá đầu vào {{recordReference}} của nhóm {{workPackageCode}}",
+            Body("YÊU CẦU DUYỆT BÁO GIÁ ĐẦU VÀO · {{workPackageCode}}",
+                "<strong>{{senderName}}</strong> đã gửi {{recordType}} <strong>{{recordReference}}</strong> của nhóm công việc <strong>{{workPackageCode}} · {{workPackageName}}</strong> để anh/chị duyệt.",
+                "Mở nhóm công việc để duyệt", WorkPackageFooter)),
+        new("input-price-offer.approved", ApprovalEmailKinds.Result, PendingApprovalSources.InputPriceOffer,
+            "approvalEmail.inputPriceOffer.approved", WorkPackageTokens, Sample(extra: WorkPackageSample),
+            "NICON – Báo giá đầu vào {{recordReference}} đã được duyệt",
+            Body("BÁO GIÁ ĐẦU VÀO ĐÃ ĐƯỢC DUYỆT · {{workPackageCode}}",
+                "<strong>{{senderName}}</strong> đã duyệt {{recordType}} <strong>{{recordReference}}</strong> của nhóm công việc <strong>{{workPackageCode}} · {{workPackageName}}</strong>.",
+                "Mở nhóm công việc", WorkPackageFooter)),
+        new("input-price-offer.rejected", ApprovalEmailKinds.Result, PendingApprovalSources.InputPriceOffer,
+            "approvalEmail.inputPriceOffer.rejected", [.. WorkPackageTokens, "reason"],
+            Sample(reason: "Đơn giá chưa so sánh đủ ba nhà cung cấp", extra: WorkPackageSample),
+            "NICON – Báo giá đầu vào {{recordReference}} bị trả lại",
+            Body("BÁO GIÁ ĐẦU VÀO BỊ TRẢ LẠI · {{workPackageCode}}",
+                "<strong>{{senderName}}</strong> trả lại {{recordType}} <strong>{{recordReference}}</strong> của nhóm công việc <strong>{{workPackageCode}} · {{workPackageName}}</strong>. Lý do: {{reason}}",
+                "Mở nhóm công việc để sửa", WorkPackageFooter)),
+        new("finance-review.requested", ApprovalEmailKinds.Request, PendingApprovalSources.FinanceReview,
+            "approvalEmail.financeReview.requested", WorkPackageTokens, Sample(extra: WorkPackageSample),
+            "NICON – Duyệt hồ sơ rà soát tài chính {{recordReference}} của nhóm {{workPackageCode}}",
+            Body("YÊU CẦU DUYỆT HỒ SƠ RÀ SOÁT TÀI CHÍNH · {{workPackageCode}}",
+                "<strong>{{senderName}}</strong> đã gửi {{recordType}} <strong>{{recordReference}}</strong> của nhóm công việc <strong>{{workPackageCode}} · {{workPackageName}}</strong> để anh/chị duyệt.",
+                "Mở nhóm công việc để duyệt", WorkPackageFooter)),
+        new("finance-review.approved", ApprovalEmailKinds.Result, PendingApprovalSources.FinanceReview,
+            "approvalEmail.financeReview.approved", WorkPackageTokens, Sample(extra: WorkPackageSample),
+            "NICON – Hồ sơ rà soát tài chính {{recordReference}} đã được duyệt",
+            Body("HỒ SƠ RÀ SOÁT TÀI CHÍNH ĐÃ ĐƯỢC DUYỆT · {{workPackageCode}}",
+                "<strong>{{senderName}}</strong> đã duyệt {{recordType}} <strong>{{recordReference}}</strong> của nhóm công việc <strong>{{workPackageCode}} · {{workPackageName}}</strong>.",
+                "Mở nhóm công việc", WorkPackageFooter)),
+        new("finance-review.rejected", ApprovalEmailKinds.Result, PendingApprovalSources.FinanceReview,
+            "approvalEmail.financeReview.rejected", [.. WorkPackageTokens, "reason"],
+            Sample(reason: "Đơn giá chưa so sánh đủ ba nhà cung cấp", extra: WorkPackageSample),
+            "NICON – Hồ sơ rà soát tài chính {{recordReference}} bị trả lại",
+            Body("HỒ SƠ RÀ SOÁT TÀI CHÍNH BỊ TRẢ LẠI · {{workPackageCode}}",
+                "<strong>{{senderName}}</strong> trả lại {{recordType}} <strong>{{recordReference}}</strong> của nhóm công việc <strong>{{workPackageCode}} · {{workPackageName}}</strong>. Lý do: {{reason}}",
+                "Mở nhóm công việc để sửa", WorkPackageFooter)),
+        new("work-package-boq.requested", ApprovalEmailKinds.Request, PendingApprovalSources.WorkPackageBoq,
+            "approvalEmail.workPackageBoq.requested", WorkPackageTokens, Sample(extra: WorkPackageSample),
+            "NICON – Duyệt BOQ báo giá đầu vào {{recordReference}} của nhóm {{workPackageCode}}",
+            Body("YÊU CẦU DUYỆT BOQ BÁO GIÁ ĐẦU VÀO · {{workPackageCode}}",
+                "<strong>{{senderName}}</strong> đã gửi {{recordType}} <strong>{{recordReference}}</strong> của nhóm công việc <strong>{{workPackageCode}} · {{workPackageName}}</strong> để anh/chị duyệt.",
+                "Mở nhóm công việc để duyệt", WorkPackageFooter)),
+        new("work-package-boq.approved", ApprovalEmailKinds.Result, PendingApprovalSources.WorkPackageBoq,
+            "approvalEmail.workPackageBoq.approved", WorkPackageTokens, Sample(extra: WorkPackageSample),
+            "NICON – BOQ báo giá đầu vào {{recordReference}} đã được duyệt",
+            Body("BOQ BÁO GIÁ ĐẦU VÀO ĐÃ ĐƯỢC DUYỆT · {{workPackageCode}}",
+                "<strong>{{senderName}}</strong> đã duyệt {{recordType}} <strong>{{recordReference}}</strong> của nhóm công việc <strong>{{workPackageCode}} · {{workPackageName}}</strong>.",
+                "Mở nhóm công việc", WorkPackageFooter)),
+        new("work-package-boq.rejected", ApprovalEmailKinds.Result, PendingApprovalSources.WorkPackageBoq,
+            "approvalEmail.workPackageBoq.rejected", [.. WorkPackageTokens, "reason"],
+            Sample(reason: "Đơn giá chưa so sánh đủ ba nhà cung cấp", extra: WorkPackageSample),
+            "NICON – BOQ báo giá đầu vào {{recordReference}} bị trả lại",
+            Body("BOQ BÁO GIÁ ĐẦU VÀO BỊ TRẢ LẠI · {{workPackageCode}}",
+                "<strong>{{senderName}}</strong> trả lại {{recordType}} <strong>{{recordReference}}</strong> của nhóm công việc <strong>{{workPackageCode}} · {{workPackageName}}</strong>. Lý do: {{reason}}",
+                "Mở nhóm công việc để sửa", WorkPackageFooter)),
+        new("cm-schedule.approval-requested", ApprovalEmailKinds.Request, PendingApprovalSources.CmSchedule,
+            "approvalEmail.cmSchedule.requested", ScheduleTokens, Sample(extra: ScheduleSample),
+            "NICON · {{eventName}} · {{projectCode}} · CM v{{version}}",
+            ScheduleBody("KẾ HOẠCH CM · {{eventName}}",
+                "<strong>{{senderName}}</strong> đã gửi kế hoạch CM của dự án dưới đây để anh/chị xem xét và duyệt.",
+                "Mở kế hoạch CM để duyệt", CmScheduleFooter)),
+        new("cm-schedule.approved", ApprovalEmailKinds.Result, PendingApprovalSources.CmSchedule,
+            "approvalEmail.cmSchedule.approved", ScheduleTokens, Sample(extra: ScheduleSample),
+            "NICON – Kế hoạch CM {{projectCode}} v{{version}} đã được duyệt",
+            ScheduleBody("KẾ HOẠCH CM ĐÃ ĐƯỢC DUYỆT · {{projectCode}}",
+                "<strong>{{senderName}}</strong> đã duyệt kế hoạch CM của dự án dưới đây.",
+                "Mở kế hoạch CM", CmScheduleFooter)),
+        new("cm-schedule.rejected", ApprovalEmailKinds.Result, PendingApprovalSources.CmSchedule,
+            "approvalEmail.cmSchedule.rejected", [.. ScheduleTokens, "reason"],
+            Sample(reason: "Thời gian lắp dựng kết cấu thép chưa khớp mốc bàn giao", extra: ScheduleSample),
+            "NICON – Kế hoạch CM {{projectCode}} v{{version}} bị trả lại",
+            ScheduleBody("KẾ HOẠCH CM BỊ TRẢ LẠI · {{projectCode}}",
+                "<strong>{{senderName}}</strong> trả lại kế hoạch CM của dự án dưới đây. Lý do: {{reason}}",
+                "Mở kế hoạch CM để sửa", CmScheduleFooter)),
+        new("cm-schedule.withdrawn", ApprovalEmailKinds.Result, PendingApprovalSources.CmSchedule,
+            "approvalEmail.cmSchedule.withdrawn", ScheduleTokens, Sample(extra: ScheduleSample),
+            "NICON – Kế hoạch CM {{projectCode}} v{{version}} đã được rút",
+            ScheduleBody("KẾ HOẠCH CM ĐÃ ĐƯỢC RÚT · {{projectCode}}",
+                "<strong>{{senderName}}</strong> đã rút kế hoạch CM của dự án dưới đây. Anh/chị không cần duyệt kế hoạch này nữa.",
+                "Mở kế hoạch CM", CmScheduleFooter)),
+        new("project-schedule.approval-requested", ApprovalEmailKinds.Request, PendingApprovalSources.ProjectSchedule,
+            "approvalEmail.projectSchedule.requested", ScheduleTokens, Sample(extra: ScheduleSample),
+            "NICON · {{eventName}} · {{projectCode}} · v{{version}}",
+            ScheduleBody("TIẾN ĐỘ TỔNG THỂ · {{eventName}}",
+                "<strong>{{senderName}}</strong> đã gửi tiến độ tổng thể của dự án dưới đây để anh/chị duyệt.",
+                "Mở tiến độ để duyệt", ProjectScheduleFooter)),
+        new("project-schedule.rejected", ApprovalEmailKinds.Result, PendingApprovalSources.ProjectSchedule,
+            "approvalEmail.projectSchedule.rejected", [.. ScheduleTokens, "reason"],
+            Sample(reason: "Mốc hoàn thành kết cấu chưa theo yêu cầu mới của chủ đầu tư", extra: ScheduleSample),
+            "NICON – Tiến độ {{projectCode}} v{{version}} bị trả lại",
+            ScheduleBody("TIẾN ĐỘ TỔNG THỂ BỊ TRẢ LẠI · {{projectCode}}",
+                "<strong>{{senderName}}</strong> trả lại tiến độ tổng thể của dự án dưới đây. Lý do: {{reason}}",
+                "Mở tiến độ để sửa", ProjectScheduleFooter)),
+        new("project-schedule.reassigned", ApprovalEmailKinds.Result, PendingApprovalSources.ProjectSchedule,
+            "approvalEmail.projectSchedule.reassigned", ScheduleTokens, Sample(extra: ScheduleSample),
+            "NICON – Tiến độ {{projectCode}} v{{version}} đã chuyển người duyệt khác",
+            ScheduleBody("TIẾN ĐỘ ĐÃ CHUYỂN NGƯỜI DUYỆT KHÁC · {{projectCode}}",
+                "<strong>{{senderName}}</strong> đã gửi tiến độ tổng thể của dự án dưới đây cho người duyệt khác. Anh/chị không cần duyệt bản này nữa.",
+                "Mở tiến độ", ProjectScheduleFooter)),
+        new("project-schedule.published", ApprovalEmailKinds.Result, PendingApprovalSources.ProjectSchedule,
+            "approvalEmail.projectSchedule.published", ScheduleTokens,
+            Sample(extra: new(ScheduleSample) { ["eventName"] = "Tiến độ tổng thể đã cập nhật" }),
+            "NICON · {{eventName}} · {{projectCode}} · v{{version}}",
+            ScheduleBody("TIẾN ĐỘ TỔNG THỂ · {{eventName}}",
+                "Tiến độ tổng thể của dự án dưới đây đã được <strong>{{senderName}}</strong> phát hành. Các hạng mục liên quan đến anh/chị được liệt kê bên dưới.",
+                "Mở tiến độ", ProjectScheduleFooter)),
     ];
 
     public static ApprovalEmailDefinition? Find(string code) => All.FirstOrDefault(d => d.Code == code);
@@ -387,6 +570,9 @@ public static class ApprovalEmailKinds
 public static class ApprovalEmailTemplates
 {
     public const int MaxValueLength = 500;
+    /// <summary>The schedule change summary lists every WBS line, so it gets a larger cap than other values.</summary>
+    public const int MaxSummaryLength = 4000;
+    private const string SummaryKey = "changeSummary";
     private static readonly Regex TokenPattern = new(@"\{\{(\w+)\}\}", RegexOptions.Compiled);
 
     /// <summary>Checks one template text against its catalog entry; throws with a message that names the rule.</summary>
@@ -402,20 +588,30 @@ public static class ApprovalEmailTemplates
             !body && (text.Contains('\r') || text.Contains('\n') || names.Contains("reason", StringComparer.OrdinalIgnoreCase)) ||
             names.Any(n => !definition.Tokens.Contains(n, StringComparer.OrdinalIgnoreCase)) ||
             rest.Contains("{{") || rest.Contains("}}") ||
-            body && (!text.Contains("<a href=\"" + ApprovalEmailCatalog.Link + "\">", StringComparison.OrdinalIgnoreCase) ||
-                !WorkPackageApprovalEmailTemplates.IsSafeApprovalHtml(text.Replace(ApprovalEmailCatalog.Link, "{{workPackageUrl}}"))))
+            body && (!text.Contains(LinkOpenTag, StringComparison.OrdinalIgnoreCase) || !IsSafeHtml(text)))
             throw new ArgumentException(message);
         return text;
     }
 
-    /// <summary>Fills the variables. Body values are HTML encoded; subject values are plain text with line breaks removed. Each value is cut to <see cref="MaxValueLength"/>.</summary>
+    private const string LinkOpenTag = "<a href=\"" + ApprovalEmailCatalog.Link + "\">";
+
+    // The only link allowed is the one the server fills, so it is read as a plain span by the safe-HTML check.
+    private static bool IsSafeHtml(string body) => EmailTemplateFormatter.IsSafeQuoteHtml(
+        body.Replace(LinkOpenTag, "<span>", StringComparison.OrdinalIgnoreCase)
+            .Replace("</a>", "</span>", StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>Fills the variables. Body values are HTML encoded; subject values are plain text with line breaks removed. Each value is cut to <see cref="MaxValueLength"/>, the change summary to <see cref="MaxSummaryLength"/>.</summary>
     public static ApprovalEmailText Render(ApprovalEmailText template, IReadOnlyDictionary<string, string> values)
     {
-        string Cut(string v) => v.Length > MaxValueLength ? v[..MaxValueLength] : v;
+        static string Cut(string key, string v)
+        {
+            var max = key.Equals(SummaryKey, StringComparison.OrdinalIgnoreCase) ? MaxSummaryLength : MaxValueLength;
+            return v.Length > max ? v[..max] : v;
+        }
         var subjectValues = values.ToDictionary(p => p.Key,
-            p => Cut(p.Value).Replace("\r", " ").Replace("\n", " "), StringComparer.OrdinalIgnoreCase);
+            p => Cut(p.Key, p.Value).Replace("\r", " ").Replace("\n", " "), StringComparer.OrdinalIgnoreCase);
         var bodyValues = values.ToDictionary(p => p.Key,
-            p => p.Key.Equals("link", StringComparison.OrdinalIgnoreCase) ? WebUtility.HtmlEncode(p.Value) : WebUtility.HtmlEncode(Cut(p.Value)),
+            p => p.Key.Equals("link", StringComparison.OrdinalIgnoreCase) ? WebUtility.HtmlEncode(p.Value) : WebUtility.HtmlEncode(Cut(p.Key, p.Value)),
             StringComparer.OrdinalIgnoreCase);
         var subject = EmailTemplateFormatter.ReplaceTokens(template.Subject, subjectValues);
         return new(subject.Length > 200 ? subject[..200] : subject,

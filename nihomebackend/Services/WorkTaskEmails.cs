@@ -22,7 +22,7 @@ public sealed class WorkTaskEmails(ApprovalEmailService emails, IHttpContextAcce
 
     /// <summary>Blocks the completion when an approver other than the actor has no valid email (FR-042); the error names who.</summary>
     public Task EnsureReachableAsync(IEnumerable<DepartmentWorkTask> tasks, int actorId, CancellationToken ct) =>
-        Emails.EnsureReachableAsync(tasks.Select(ApproverOf).Where(id => id != actorId), ct);
+        Emails.EnsureReachableAsync(Requested, tasks.Select(ApproverOf).Where(id => id != actorId), ct);
 
     /// <summary>The request copies the person who reported the task done and its assignee.</summary>
     public async Task EnqueueRequestAsync(DepartmentWorkTask task, int actorId, CancellationToken ct)

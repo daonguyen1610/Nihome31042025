@@ -105,6 +105,8 @@ public class ApprovalEmailTemplatesTests
     [Theory]
     [InlineData("<p>No link {{contractNumber}}</p>")]
     [InlineData("<p><a href=\"{{link}}\">Open</a><script>x()</script></p>")]
+    [InlineData("<p><a href=\"{{link}}\">Open</a> <a href=\"javascript:x()\">x</a></p>")]
+    [InlineData("<p onclick='x()'><a href=\"{{link}}\">Open</a></p>")]
     [InlineData("<p><a href=\"{{link}}\">Open</a> {{reason}}</p>")]
     public void Body_NeedsTheLink_SafeHtml_AndOnlyTheCodesOwnTokens(string body) =>
         Assert.Throws<ArgumentException>(() => ApprovalEmailTemplates.Validate(Requested, body, body: true));
@@ -122,6 +124,22 @@ public class ApprovalEmailTemplatesTests
         var cut = "<b>" + new string('a', ApprovalEmailTemplates.MaxValueLength - 3);
         Assert.Contains(System.Net.WebUtility.HtmlEncode(cut), message.Body);
         Assert.DoesNotContain(new string('a', ApprovalEmailTemplates.MaxValueLength), message.Body);
+    }
+
+    [Fact]
+    public void Render_KeepsTheScheduleSummaryUpToItsOwnCap()
+    {
+        // A schedule email lists every WBS line, far past the 500 characters other values get.
+        var whole = new string('w', 1000);
+        var tooLong = new string('w', ApprovalEmailTemplates.MaxSummaryLength + 10);
+
+        var kept = ApprovalEmailTemplates.Render(new("s", "<p>{{changeSummary}}</p>"),
+            new Dictionary<string, string> { ["changeSummary"] = whole });
+        var cut = ApprovalEmailTemplates.Render(new("s", "<p>{{changeSummary}}</p>"),
+            new Dictionary<string, string> { ["changeSummary"] = tooLong });
+
+        Assert.Equal($"<p>{whole}</p>", kept.Body);
+        Assert.Equal($"<p>{new string('w', ApprovalEmailTemplates.MaxSummaryLength)}</p>", cut.Body);
     }
 }
 
@@ -213,6 +231,66 @@ public class ApprovalEmailDeliveryTests : IDisposable
         Assert.Equal((ApprovalEmail.NeedsAction, ApprovalEmailService.ErrChanged), (changed.Status, changed.LastErrorCode));
         Assert.Equal((ApprovalEmail.NeedsAction, ApprovalEmailService.ErrInvalid), (invalid.Status, invalid.LastErrorCode));
         Assert.Equal((ApprovalEmail.NeedsAction, ApprovalEmailService.ErrUnknown), (stuck.Status, stuck.LastErrorCode));
+        _mail.Verify(m => m.SendEmailWithCcAsync(It.IsAny<string>(), It.IsAny<IReadOnlyCollection<string>>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    private void Template(bool enabled)
+    {
+        var definition = ApprovalEmailCatalog.Find("contract.review-requested")!;
+        _db.ApprovalEmailTemplates.Add(new ApprovalEmailTemplate
+        {
+            Code = definition.Code,
+            Enabled = enabled,
+            SubjectVi = definition.DefaultSubject,
+            BodyVi = definition.DefaultBody,
+            RowVersion = [1],
+        });
+        _db.SaveChanges();
+    }
+
+    [Fact]
+    public async Task Preview_IsTheRowThatIsQueued()
+    {
+        Template(enabled: true);
+        var values = new Dictionary<string, string> { ["senderName"] = "Bình", ["contractNumber"] = "HD-01" };
+
+        var preview = await _sut.PreviewRequestAsync("contract.review-requested", "Contract", 1, _user, _user,
+            new HashSet<int>(), values, "https://nihome.example/admin/contracts/1", CancellationToken.None);
+        await _sut.EnqueueRequestAsync("contract.review-requested", "Contract", 1, _user, _user,
+            new HashSet<int>(), values, "https://nihome.example/admin/contracts/1", CancellationToken.None);
+        await _db.SaveChangesAsync();
+
+        var queued = Assert.Single(_db.ApprovalEmails);
+        Assert.NotNull(preview);
+        Assert.Equal((preview.ToEmail, preview.CcEmailsJson, preview.Subject, preview.Body),
+            (queued.ToEmail, queued.CcEmailsJson, queued.Subject, queued.Body));
+        Assert.Contains("HD-01", queued.Body);
+    }
+
+    [Fact]
+    public async Task SwitchedOff_PreviewsNothing_AndQueuesNothing()
+    {
+        Template(enabled: false);
+
+        var preview = await _sut.PreviewRequestAsync("contract.review-requested", "Contract", 1, _user, _user,
+            new HashSet<int>(), [], "https://nihome.example/admin/contracts/1", CancellationToken.None);
+        await _sut.EnqueueResultAsync("contract.review-requested", "Contract", 1, _user, [_user], [],
+            "https://nihome.example/admin/contracts/1", CancellationToken.None);
+        await _db.SaveChangesAsync();
+
+        Assert.Null(preview);
+        Assert.Empty(_db.ApprovalEmails);
+    }
+
+    [Fact]
+    public async Task Cancelled_IsNeverSent_NorResent()
+    {
+        var row = Queue(status: ApprovalEmail.Cancelled);
+
+        await _sut.SendDueAsync(CancellationToken.None);
+
+        Assert.Equal(ApprovalEmail.Cancelled, row.Status);
+        await Assert.ThrowsAsync<ApprovalEmailException>(() => _sut.ResendAsync(row.Id, CancellationToken.None));
         _mail.Verify(m => m.SendEmailWithCcAsync(It.IsAny<string>(), It.IsAny<IReadOnlyCollection<string>>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 

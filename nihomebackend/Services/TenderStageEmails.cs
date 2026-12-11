@@ -15,7 +15,7 @@ public sealed class TenderStageEmails(ApprovalEmailService emails, IHttpContextA
     public const string Returned = "tender.stage-returned";
 
     /// <summary>Blocks the request when the approver has no valid email (FR-042); the error names who.</summary>
-    public Task EnsureReachableAsync(int approverId, CancellationToken ct) => Emails.EnsureReachableAsync([approverId], ct);
+    public Task EnsureReachableAsync(int approverId, CancellationToken ct) => Emails.EnsureReachableAsync(Requested, [approverId], ct);
 
     public async Task EnqueueRequestAsync(Tender tender, int approverId, int requesterId, CancellationToken ct)
     {

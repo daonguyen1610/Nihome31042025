@@ -13,7 +13,7 @@ namespace NihomeBackend.Controllers;
 [Route("api/operational-projects/{projectId:int}/master-schedule")]
 [Route("api/v1/operational-projects/{projectId:int}/master-schedule")]
 public sealed class ProjectScheduleController(IProjectScheduleService service,
-    ProjectScheduleEmailService emails, TranslationService translations, IRequestLanguage requestLanguage,
+    TranslationService translations, IRequestLanguage requestLanguage,
     IApprovalDelegationService delegations) : ControllerBase
 {
     private static readonly string[] SupportedLanguages = ["vi", "en", "zh", "ja"];
@@ -26,30 +26,9 @@ public sealed class ProjectScheduleController(IProjectScheduleService service,
         if (userId is null) return Unauthorized();
         try { return Ok(await service.PreviewEmailAsync(projectId, revisionId, action, recipientUserId, userId.Value, ct)); }
         catch (ProjectScheduleOperationException exception) { return StatusCode(exception.StatusCode, new { message = exception.Message }); }
+        catch (ContractValidationException exception) when (ApprovalEmailErrors.BodyOf(exception) is { } body) { return BadRequest(body); }
     }
 
-    [HttpGet("emails/needs-review")]
-    public async Task<IActionResult> EmailsNeedingReview(int projectId, CancellationToken ct)
-    {
-        var userId = UserId();
-        if (userId is null) return Unauthorized();
-        try { return Ok(await emails.GetNeedsReviewAsync(projectId, userId.Value, ct)); }
-        catch (ProjectScheduleOperationException exception) { return StatusCode(exception.StatusCode, new { message = exception.Message }); }
-    }
-
-    [HttpPost("emails/{emailId:int}/resolve")]
-    public async Task<IActionResult> ResolveEmail(int projectId, int emailId,
-        [FromBody] ResolveProjectScheduleEmailRequest request, CancellationToken ct)
-    {
-        var userId = UserId();
-        if (userId is null) return Unauthorized();
-        try
-        {
-            await emails.ResolveAsync(projectId, emailId, userId.Value, request.Decision, ct);
-            return NoContent();
-        }
-        catch (ProjectScheduleOperationException exception) { return StatusCode(exception.StatusCode, new { message = exception.Message }); }
-    }
     [HttpGet]
     public async Task<ActionResult<ProjectScheduleResponse>> Get(int projectId, CancellationToken ct)
     {
@@ -151,6 +130,7 @@ public sealed class ProjectScheduleController(IProjectScheduleService service,
             return result is null ? NotFound() : Ok(result);
         }
         catch (ProjectScheduleOperationException exception) { return StatusCode(exception.StatusCode, new { message = exception.Message }); }
+        catch (ContractValidationException exception) when (ApprovalEmailErrors.BodyOf(exception) is { } body) { return BadRequest(body); }
     }
 
     [HttpPost("revisions/{revisionId:int}/review")]
@@ -164,7 +144,7 @@ public sealed class ProjectScheduleController(IProjectScheduleService service,
         try
         {
             var result = await delegations.DecideAsync(userId.Value, PendingApprovalSources.ProjectSchedule, revisionId, ApprovalDelegationActions.Of(request.Decision),
-                actor => service.ReviewAsync(projectId, revisionId, request, actor, ct), ct);
+                actor => service.ReviewAsync(projectId, revisionId, request, actor, ct, userId.Value), ct);
             return result is null ? NotFound() : Ok(result);
         }
         catch (ProjectScheduleOperationException exception) { return StatusCode(exception.StatusCode, new { message = exception.Message }); }

@@ -70,7 +70,6 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<CustomerActivity> CustomerActivities => Set<CustomerActivity>();
     public DbSet<ContractCareActivity> ContractCareActivities => Set<ContractCareActivity>();
     public DbSet<ContractReminder> ContractReminders => Set<ContractReminder>();
-    public DbSet<WorkPackageApprovalEmail> WorkPackageApprovalEmails => Set<WorkPackageApprovalEmail>();
     public DbSet<CustomerDocument> CustomerDocuments => Set<CustomerDocument>();
     public DbSet<VendorDocumentUpload> VendorDocumentUploads => Set<VendorDocumentUpload>();
     public DbSet<Opportunity> Opportunities => Set<Opportunity>();
@@ -80,7 +79,6 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<QuoteItem> QuoteItems => Set<QuoteItem>();
     public DbSet<QuoteApprovalLog> QuoteApprovalLogs => Set<QuoteApprovalLog>();
     public DbSet<QuoteChainApprover> QuoteChainApprovers => Set<QuoteChainApprover>();
-    public DbSet<QuoteApprovalEmail> QuoteApprovalEmails => Set<QuoteApprovalEmail>();
     public DbSet<ApprovalEmail> ApprovalEmails => Set<ApprovalEmail>();
     public DbSet<ApprovalEmailTemplate> ApprovalEmailTemplates => Set<ApprovalEmailTemplate>();
     public DbSet<QuoteVersionSnapshot> QuoteVersionSnapshots => Set<QuoteVersionSnapshot>();
@@ -155,7 +153,6 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<ProjectScheduleRevision> ProjectScheduleRevisions => Set<ProjectScheduleRevision>();
     public DbSet<ProjectScheduleItem> ProjectScheduleItems => Set<ProjectScheduleItem>();
     public DbSet<ProjectScheduleNode> ProjectScheduleNodes => Set<ProjectScheduleNode>();
-    public DbSet<ProjectScheduleEmail> ProjectScheduleEmails => Set<ProjectScheduleEmail>();
     public DbSet<DesignReview> DesignReviews => Set<DesignReview>();
     public DbSet<DesignReviewRecipient> DesignReviewRecipients => Set<DesignReviewRecipient>();
     public DbSet<DesignReviewComment> DesignReviewComments => Set<DesignReviewComment>();
@@ -1121,18 +1118,6 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             b.HasIndex(l => l.CreatedAt);
         });
 
-        modelBuilder.Entity<QuoteApprovalEmail>(b =>
-        {
-            b.ToTable("quote_approval_emails");
-            b.HasKey(e => e.Id);
-            b.HasOne(e => e.Quote).WithMany(q => q.ApprovalEmails)
-                .HasForeignKey(e => e.QuoteId).OnDelete(DeleteBehavior.Cascade);
-            b.HasIndex(e => new { e.QuoteId, e.CreatedAt });
-            b.HasIndex(e => new { e.Status, e.Kind });
-            b.Property(e => e.Kind).HasMaxLength(20).HasDefaultValue("Request");
-            b.Property(e => e.Decision).HasMaxLength(20);
-        });
-
         modelBuilder.Entity<ApprovalEmailTemplate>(b =>
         {
             b.ToTable("approval_email_templates");
@@ -1813,23 +1798,6 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
                 "CK_project_schedule_items_planned_dates", "[PlannedEnd] >= [PlannedStart]"));
         });
 
-        modelBuilder.Entity<ProjectScheduleEmail>(b =>
-        {
-            b.ToTable("project_schedule_emails");
-            b.HasOne(x => x.CmScheduleBaseline).WithMany().HasForeignKey(x => x.CmScheduleBaselineId).OnDelete(DeleteBehavior.NoAction);
-            b.Property(item => item.ToEmail).HasMaxLength(254).IsRequired();
-            b.Property(item => item.Subject).HasMaxLength(200).IsRequired();
-            b.Property(item => item.Body).IsRequired();
-            b.Property(item => item.Status).HasMaxLength(30).IsRequired().IsConcurrencyToken();
-            b.Property(item => item.LastError).HasMaxLength(1000);
-            // The revision owns queued mail; deleting a project cascades through
-            // the revision to avoid a second cascade path on SQL Server.
-            b.HasOne(item => item.Revision).WithMany()
-                .HasForeignKey(item => item.RevisionId).OnDelete(DeleteBehavior.Cascade);
-            b.HasIndex(item => new { item.Status, item.NextAttemptAt, item.Id });
-            b.HasIndex(item => item.OperationalProjectId);
-        });
-
         RfqModelConfiguration.Configure(modelBuilder);
         VariationOrderModelConfiguration.Configure(modelBuilder);
         RfiModelConfiguration.Configure(modelBuilder);
@@ -1867,6 +1835,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
                 .HasForeignKey(item => item.ApprovedByUserId).OnDelete(DeleteBehavior.NoAction);
             b.HasOne(item => item.ApprovalApprover).WithMany()
                 .HasForeignKey(item => item.ApprovalApproverUserId).OnDelete(DeleteBehavior.NoAction);
+            b.Property(item => item.ApprovalCcUserIdsJson).HasMaxLength(1000).IsRequired().HasDefaultValue("[]");
             b.HasOne(item => item.RejectedBy).WithMany()
                 .HasForeignKey(item => item.RejectedByUserId).OnDelete(DeleteBehavior.NoAction);
             b.HasIndex(item => new { item.OperationalProjectId, item.RevisionNumber }).IsUnique();
@@ -2670,6 +2639,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             b.HasOne(item => item.Vendor).WithMany().HasForeignKey(item => item.VendorId).OnDelete(DeleteBehavior.Restrict);
             b.HasOne(item => item.ApprovedByUser).WithMany().HasForeignKey(item => item.ApprovedByUserId).OnDelete(DeleteBehavior.NoAction);
             b.HasOne(item => item.ApprovalApprover).WithMany().HasForeignKey(item => item.ApprovalApproverUserId).OnDelete(DeleteBehavior.NoAction);
+            b.HasOne(item => item.SubmittedBy).WithMany().HasForeignKey(item => item.SubmittedByUserId).OnDelete(DeleteBehavior.NoAction);
+            b.Property(item => item.ApprovalCcUserIdsJson).HasMaxLength(1000).IsRequired().HasDefaultValue("[]");
             b.HasOne(item => item.RejectedByUser).WithMany().HasForeignKey(item => item.RejectedByUserId).OnDelete(DeleteBehavior.NoAction);
             b.HasIndex(item => new { item.WorkPackageId, item.SupplierReference, item.VendorId }).IsUnique();
             b.HasIndex(item => new { item.Status, item.ValidUntil });
@@ -2700,6 +2671,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
                 .HasForeignKey<DepartmentFinanceReview>(item => item.WorkPackageId).OnDelete(DeleteBehavior.Cascade);
             b.HasOne(item => item.ReviewedByUser).WithMany().HasForeignKey(item => item.ReviewedByUserId).OnDelete(DeleteBehavior.NoAction);
             b.HasOne(item => item.ApprovalApprover).WithMany().HasForeignKey(item => item.ApprovalApproverUserId).OnDelete(DeleteBehavior.NoAction);
+            b.HasOne(item => item.SubmittedBy).WithMany().HasForeignKey(item => item.SubmittedByUserId).OnDelete(DeleteBehavior.NoAction);
+            b.Property(item => item.ApprovalCcUserIdsJson).HasMaxLength(1000).IsRequired().HasDefaultValue("[]");
             b.HasIndex(item => item.WorkPackageId).IsUnique();
         });
 
@@ -2865,15 +2838,6 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
                 .HasForeignKey(item => item.PredecessorTaskId).OnDelete(DeleteBehavior.NoAction);
             b.ToTable(table => table.HasCheckConstraint(
                 "CK_department_work_task_dependencies_not_self", "[WorkTaskId] <> [PredecessorTaskId]"));
-        });
-
-        modelBuilder.Entity<WorkPackageApprovalEmail>(b =>
-        {
-            b.ToTable("work_package_approval_emails");
-            b.HasIndex(item => item.PreviewHash).IsUnique();
-            b.HasIndex(item => new { item.Status, item.CreatedAt });
-            b.HasOne(item => item.WorkPackage).WithMany().HasForeignKey(item => item.WorkPackageId)
-                .OnDelete(DeleteBehavior.Cascade);
         });
 
         modelBuilder.Entity<DepartmentWorkPackageHistory>(b =>

@@ -1,3 +1,4 @@
+import { useApprovalEmailSwitches } from "@/hooks/useApprovalEmailSwitches";
 import { isSystemAdminRole } from "@/lib/auth";
 import { useUiError } from "@/hooks/useUiError";
 import { useToast } from "@/hooks/use-toast";
@@ -47,8 +48,7 @@ import { useI18n } from "@/lib/i18n";
 import { useAppSelector } from "@/store";
 import { useProjectDocumentSync } from "@/hooks/useProjectDocumentSync";
 import { PeopleChecklist } from "@/components/admin/PeopleChecklist";
-import { personRole, type PersonIdentity } from "@/lib/people";
-import { hasValidEmail } from "@/lib/validation";
+import { personRole, type PersonIdentity, reachableWhen } from "@/lib/people";
 import {
   adminApi,
   type DesignProjectResponse,
@@ -127,6 +127,8 @@ export const DesignReviewsTab = ({
   focusedReviewId,
   onProjectMayHaveChanged,
 }: Props) => {
+  const emailRequired = useApprovalEmailSwitches()("design-review.internal-requested");
+  const reachable = useMemo(() => reachableWhen(emailRequired), [emailRequired]);
   const uiError = useUiError();
   const projectId = project?.id ?? recipientProjectId ?? 0;
   const operationalProjectId = project?.operationalProjectId;
@@ -283,12 +285,12 @@ export const DesignReviewsTab = ({
     );
   }, [stageDocuments]);
   const recipients = useMemo(
-    () => recipientCandidates.filter(hasValidEmail),
-    [recipientCandidates],
+    () => recipientCandidates.filter(reachable),
+    [recipientCandidates, reachable],
   );
   const recipientsWithoutEmail = useMemo(
-    () => recipientCandidates.filter((person) => !hasValidEmail(person)),
-    [recipientCandidates],
+    () => recipientCandidates.filter((person) => !reachable(person)),
+    [recipientCandidates, reachable],
   );
   const departments = useMemo(() => {
     const byId = new Map<number, string>();

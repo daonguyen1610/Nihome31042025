@@ -1,3 +1,5 @@
+import { useApprovalEmailSwitches } from "@/hooks/useApprovalEmailSwitches";
+import { reachableWhen } from "@/lib/people";
 import { Link } from "react-router-dom";
 import { useUiError } from "@/hooks/useUiError";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -48,7 +50,6 @@ import {
   type ProjectScheduleLink,
   type ProjectScheduleResponse,
   type ProjectScheduleEmailPreviewResponse,
-  type ProjectScheduleEmailReviewItem,
   type ProjectScheduleRevisionResponse,
   type SaveProjectScheduleItemRequest,
 } from "@/services/adminApi";
@@ -63,7 +64,6 @@ interface ProjectMasterScheduleProps {
   projectId: number;
   projectStart?: string | null;
   projectEnd?: string | null;
-  projectManagerUserId?: number | null;
 }
 
 interface DraftItem {
@@ -266,8 +266,14 @@ export const ProjectMasterSchedule = ({
   projectId,
   projectStart,
   projectEnd,
-  projectManagerUserId,
 }: ProjectMasterScheduleProps) => {
+  // Only people with a valid email can be chosen while the request is emailed to them (FR-042).
+  const emailRequired = useApprovalEmailSwitches()("project-schedule.approval-requested");
+  const canReceive = useMemo(() => reachableWhen(emailRequired), [emailRequired]);
+  const reachable = useCallback(
+    <T extends { email?: string | null }>(options: T[]) => options.filter(canReceive),
+    [canReceive],
+  );
   const uiError = useUiError();
   const { t, lang } = useI18n();
   const { has } = usePermissions();
@@ -325,26 +331,10 @@ export const ProjectMasterSchedule = ({
   const [pendingEmailAction, setPendingEmailAction] = useState<
     ((previewToken: string) => Promise<void>) | null
   >(null);
-  const [emailsNeedingReview, setEmailsNeedingReview] = useState<ProjectScheduleEmailReviewItem[]>(
-    [],
-  );
-  const isProjectManager = currentUserId != null && currentUserId === projectManagerUserId;
 
   useEffect(() => {
     if (error) errorRef.current?.scrollIntoView({ block: "nearest" });
   }, [error]);
-
-  const loadEmailsNeedingReview = useCallback(async () => {
-    if (!isProjectManager) return;
-    const response = await adminApi.getProjectScheduleEmailsForReview(projectId);
-    setEmailsNeedingReview(response.data);
-  }, [isProjectManager, projectId]);
-
-  useEffect(() => {
-    void loadEmailsNeedingReview().catch((reason: unknown) =>
-      setError(uiError(reason, t("common.error"))),
-    );
-  }, [loadEmailsNeedingReview, t, uiError]);
 
   const reload = useCallback(async () => {
     const response = await adminApi.getProjectSchedule(projectId);
@@ -362,15 +352,15 @@ export const ProjectMasterSchedule = ({
     setChangeReason(selectedRevision?.changeReason ?? "");
     setApproverId(
       selectedRevision?.approverUserId?.toString() ??
-        (response.data.approverOptions.length === 1
-          ? String(response.data.approverOptions[0].userId)
+        (reachable(response.data.approverOptions).length === 1
+          ? String(reachable(response.data.approverOptions)[0].userId)
           : ""),
     );
     setReviewComment("");
     setCollapsed(new Set());
     setEditorOpen(canManage && response.data.revisions.length === 0);
     setError(null);
-  }, [canManage, projectEnd, projectId, projectStart]);
+  }, [canManage, projectEnd, projectId, projectStart, reachable]);
 
   useEffect(() => {
     void reload().catch((reason: unknown) => setError(uiError(reason, t("common.error"))));
@@ -383,7 +373,17 @@ export const ProjectMasterSchedule = ({
   const canEditSelected =
     !selected || selected.status === "Draft" || selected.status === "Rejected";
   const editableDraft = canManage && canEditSelected;
-  const approverOptions = schedule?.approverOptions ?? [];
+  const approverOptions = reachable(schedule?.approverOptions ?? []);
+  const approversWithoutEmail = (schedule?.approverOptions ?? []).filter(
+    (user) => !canReceive(user),
+  );
+  const noEmailNote = approversWithoutEmail.length > 0 && (
+    <p role="alert" className="text-sm text-destructive">
+      {t("contracts.review.noEmailHidden", {
+        names: approversWithoutEmail.map((user) => user.name).join(", "),
+      })}
+    </p>
+  );
   const hasEditableRevision = Boolean(
     schedule?.revisions.some((revision) => revision.status !== "Published"),
   );
@@ -776,12 +776,12 @@ export const ProjectMasterSchedule = ({
     const previousApprover = published?.approverUserId;
     const previousApproverEligible =
       previousApprover != null &&
-      schedule.approverOptions.some((option) => option.userId === previousApprover);
+      reachable(schedule.approverOptions).some((option) => option.userId === previousApprover);
     setApproverId(
       previousApproverEligible
         ? String(previousApprover)
-        : schedule.approverOptions.length === 1
-          ? String(schedule.approverOptions[0].userId)
+        : reachable(schedule.approverOptions).length === 1
+          ? String(reachable(schedule.approverOptions)[0].userId)
           : "",
     );
     setRevisionId(null);
@@ -831,8 +831,8 @@ export const ProjectMasterSchedule = ({
       setChangeReason(saved?.changeReason ?? "");
       const savedApprover = saved?.approverUserId?.toString();
       const fallbackApprover =
-        response.data.approverOptions.length === 1
-          ? String(response.data.approverOptions[0].userId)
+        reachable(response.data.approverOptions).length === 1
+          ? String(reachable(response.data.approverOptions)[0].userId)
           : "";
       setApproverId((current) => savedApprover || current || fallbackApprover);
       return saved;
@@ -955,20 +955,6 @@ export const ProjectMasterSchedule = ({
             : "operationalProjects.schedule.rejected",
         ),
       });
-    } catch (reason) {
-      setError(uiError(reason, t("common.error")));
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const resolveEmail = async (emailId: number, decision: "ConfirmReceived" | "Retry") => {
-    setBusy(true);
-    setError(null);
-    try {
-      await adminApi.resolveProjectScheduleEmail(projectId, emailId, decision);
-      await loadEmailsNeedingReview();
-      toast({ title: t(`operationalProjects.schedule.email.${decision}Done`) });
     } catch (reason) {
       setError(uiError(reason, t("common.error")));
     } finally {
@@ -1496,7 +1482,7 @@ export const ProjectMasterSchedule = ({
         <DialogContent className="max-w-3xl">
           <DialogHeader>
             <DialogTitle>
-              {emailPreview?.emails.length === 0
+              {emailPreview?.emails.length === 0 && emailPreview.emailEnabled
                 ? t("operationalProjects.schedule.email.noRecipientsTitle")
                 : t("operationalProjects.schedule.email.previewTitle")}
             </DialogTitle>
@@ -1534,6 +1520,10 @@ export const ProjectMasterSchedule = ({
                 className="h-80 w-full rounded border bg-card"
               />
             </>
+          ) : emailPreview?.emailEnabled === false ? (
+            <p role="status" className="text-sm">
+              {t("approvalEmail.disabledNotice")}
+            </p>
           ) : (
             <p className="text-sm">{t("operationalProjects.schedule.email.noRecipients")}</p>
           )}
@@ -1851,6 +1841,7 @@ export const ProjectMasterSchedule = ({
                     <p id="schedule-approver-hint" className="text-xs text-muted-foreground">
                       {t("scheduleUx.approverHint")}
                     </p>
+                    {noEmailNote}
                   </div>
                   <div className="flex flex-wrap gap-2">
                     <Button
@@ -1959,6 +1950,7 @@ export const ProjectMasterSchedule = ({
                             ariaLabel={t("operationalProjects.schedule.approver")}
                           />
                         )}
+                        {noEmailNote}
                       </div>
                       <Button
                         variant="outline"
@@ -2369,66 +2361,6 @@ export const ProjectMasterSchedule = ({
                   </details>
                 )}
               </>
-            )}
-
-            {isProjectManager && (
-              <details
-                className="border-t pt-3"
-                open={emailsNeedingReview.length > 0 ? true : undefined}
-              >
-                <summary className="cursor-pointer py-2 text-sm font-medium">
-                  {t("operationalProjects.schedule.email.reviewTitle")} (
-                  {emailsNeedingReview.length})
-                </summary>
-                <div className="space-y-3 pt-2">
-                  <div className="flex justify-end">
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => void loadEmailsNeedingReview()}
-                    >
-                      {t("emailTemplate.schedule.delivery.refresh")}
-                    </Button>
-                  </div>
-                  {emailsNeedingReview.length === 0 && (
-                    <p className="text-sm text-muted-foreground">
-                      {t("emailTemplate.schedule.delivery.empty")}
-                    </p>
-                  )}
-                  {emailsNeedingReview.map((email) => (
-                    <div key={email.id} className="space-y-2 border-t pt-3 text-sm">
-                      <p className="font-medium">
-                        {email.toEmail} · v{email.version}
-                      </p>
-                      <p>{email.subject}</p>
-                      <iframe
-                        title={`${t("operationalProjects.schedule.email.previewTitle")} ${email.id}`}
-                        sandbox=""
-                        srcDoc={email.body ?? ""}
-                        className="h-64 w-full rounded border bg-card"
-                      />
-                      <p className="text-muted-foreground">
-                        {t("operationalProjects.schedule.email.checkFirst")}
-                      </p>
-                      <div className="flex flex-wrap gap-2">
-                        <Button
-                          disabled={busy}
-                          onClick={() => void resolveEmail(email.id, "ConfirmReceived")}
-                        >
-                          {t("operationalProjects.schedule.email.confirmReceived")}
-                        </Button>
-                        <Button
-                          disabled={busy}
-                          variant="outline"
-                          onClick={() => void resolveEmail(email.id, "Retry")}
-                        >
-                          {t("operationalProjects.schedule.email.retry")}
-                        </Button>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </details>
             )}
           </>
         )}

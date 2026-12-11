@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { useUiError } from "@/hooks/useUiError";
 import { useI18n } from "@/lib/i18n";
@@ -8,13 +8,21 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import EmailTemplateEditor, { EmailTemplateActions } from "./EmailTemplateEditor";
 
-/** Templates of the shared approval email queue. The queue itself is the page /admin/email-queue. */
+/**
+ * Templates of the shared approval email queue, limited to the codes of one entry of
+ * /admin/email-templates. The queue itself is the page /admin/email-queue.
+ */
 export default function ApprovalEmailTemplateConfig({
+  id,
   active,
   actionsContainer,
+  show,
 }: {
+  /** Prefix of the element ids, unique per entry: every visited entry stays mounted to keep its draft. */
+  id: string;
   active: boolean;
   actionsContainer: HTMLDivElement | null;
+  show: (code: string) => boolean;
 }) {
   const { t } = useI18n();
   const uiError = useUiError();
@@ -30,32 +38,48 @@ export default function ApprovalEmailTemplateConfig({
   const [error, setError] = useState("");
   const [saved, setSaved] = useState(false);
   const [reload, setReload] = useState(0);
+  // Load on first view and on reset only, so a draft survives switching to another entry and back.
+  const loadedFor = useRef<number | null>(null);
 
   useEffect(() => {
-    if (!active) return;
+    if (!active || loadedFor.current === reload) return;
+    loadedFor.current = reload;
     let current = true;
+    let pending = true;
     setLoading(true);
     adminApi
       .listApprovalEmailTemplates()
       .then(({ data }) => {
         if (!current) return;
-        setTemplates(data);
+        const shown = data.filter((item) => show(item.code));
+        setTemplates(shown);
         setCode((previous) =>
-          data.some((item) => item.code === previous) ? previous : (data[0]?.code ?? ""),
+          shown.some((item) => item.code === previous) ? previous : (shown[0]?.code ?? ""),
         );
         setError("");
       })
-      .catch((cause) => current && setError(uiError(cause)))
-      .finally(() => current && setLoading(false));
+      .catch((cause) => {
+        if (!current) return;
+        loadedFor.current = null;
+        setError(uiError(cause));
+      })
+      .finally(() => {
+        pending = false;
+        if (current) setLoading(false);
+      });
     return () => {
+      // A load cut short by switching away runs again on the next view.
+      if (pending) loadedFor.current = null;
       current = false;
     };
-  }, [active, reload, uiError]);
+  }, [active, reload, show, uiError]);
 
   useEffect(() => {
     setDraft(templates.find((item) => item.code === code) ?? null);
-    setSaved(false);
   }, [templates, code]);
+
+  // A save updates the list too, so only picking another template hides "Đã lưu".
+  useEffect(() => setSaved(false), [code]);
 
   // The server renders the preview with sample data, so it shows exactly what a recipient would see.
   const subject = draft?.subject;
@@ -122,9 +146,9 @@ export default function ApprovalEmailTemplateConfig({
         draft && (
           <div className="space-y-4">
             <div className="max-w-xl space-y-1.5">
-              <Label htmlFor="approval-queue-template">{t("approvalQueue.pick")}</Label>
+              <Label htmlFor={`${id}-template`}>{t("approvalQueue.pick")}</Label>
               <select
-                id="approval-queue-template"
+                id={`${id}-template`}
                 className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
                 value={code}
                 onChange={(event) => setCode(event.target.value)}
@@ -138,7 +162,7 @@ export default function ApprovalEmailTemplateConfig({
             </div>
             <div className="flex items-start gap-3">
               <Switch
-                id="approval-queue-enabled"
+                id={`${id}-enabled`}
                 checked={draft.enabled}
                 disabled={busy || !canManage}
                 onCheckedChange={(enabled) => {
@@ -147,12 +171,12 @@ export default function ApprovalEmailTemplateConfig({
                 }}
               />
               <div>
-                <Label htmlFor="approval-queue-enabled">{t("approvalQueue.enabled")}</Label>
+                <Label htmlFor={`${id}-enabled`}>{t("approvalQueue.enabled")}</Label>
                 <p className="text-sm text-muted-foreground">{t("approvalQueue.enabledHint")}</p>
               </div>
             </div>
             <EmailTemplateEditor
-              id="approval-queue-email"
+              id={`${id}-email`}
               previewTitle={t("approvalEmail.templatePreview")}
               subject={draft.subject}
               body={draft.body}

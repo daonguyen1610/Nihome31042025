@@ -15,6 +15,7 @@ public sealed partial class DepartmentWorkPackageService
             ? await RequireBusinessPackageAsync(packageId, WorkPackagePurpose.ProcurementInputPricing, ct)
             : await RequireFinancePackageAsync(packageId, ct);
         await EnsureCanWorkInDepartmentAsync(package, callerUserId, ct);
+        await EnsureCcCanViewAsync(packageId, recipients, ct);
         if (offerId.HasValue)
         {
             var offer = await db.ProcurementInputPriceOffers.Include(item => item.Lines)
@@ -23,7 +24,7 @@ public sealed partial class DepartmentWorkPackageService
             if (offer.Status is not (InputPriceOfferStatus.Draft or InputPriceOfferStatus.Rejected) ||
                 offer.ValidUntil <= DateTime.UtcNow || offer.Lines.Count == 0)
                 throw Error("Báo giá phải ở trạng thái Nháp/Bị từ chối, còn hiệu lực và có chi tiết trước khi gửi duyệt.");
-            return await approvalEmails.PreviewAsync(package, "InputPriceOffer", offer.Id, offer.SupplierReference,
+            return await approvalEmails.PreviewAsync(package, WorkPackageApprovalEmailService.InputPriceOfferType, offer.Id, offer.SupplierReference,
                 offer.CreatedByUserId, CrmConcurrency.Encode(offer.RowVersion), callerUserId, ct, recipients);
         }
         var review = await db.DepartmentFinanceReviews.SingleOrDefaultAsync(item => item.WorkPackageId == packageId, ct)
@@ -31,7 +32,7 @@ public sealed partial class DepartmentWorkPackageService
         if (review.Status is not (FinanceReviewStatus.Draft or FinanceReviewStatus.Rejected))
             throw Error("Hồ sơ phải ở trạng thái Nháp hoặc Bị từ chối trước khi gửi duyệt.");
         ValidateReviewChecklist(package.Purpose, review);
-        return await approvalEmails.PreviewAsync(package, "FinanceReview", review.Id, package.Code,
+        return await approvalEmails.PreviewAsync(package, WorkPackageApprovalEmailService.FinanceReviewType, review.Id, package.Code,
             review.CreatedByUserId, CrmConcurrency.Encode(review.RowVersion), callerUserId, ct, recipients);
     }
 
@@ -55,7 +56,31 @@ public sealed partial class DepartmentWorkPackageService
                 WorkPackagePurpose.FinanceCommercialReview or WorkPackagePurpose.FinanceTenderReview))
             throw ScopeError();
         await EnsureCanWorkInDepartmentAsync(package, callerUserId, ct);
-        return await approvalEmails.ListEmailContactsAsync(package, ct);
+        var contacts = await approvalEmails.ListEmailContactsAsync(package, ct);
+        var viewers = await PackageViewersAsync(packageId, contacts.Select(contact => contact.UserId).ToList(), ct);
+        return contacts.Where(contact => viewers.Contains(contact.UserId)).ToList();
+    }
+
+    /// <summary>Refuses a CC who could not open the package the email links to (decision 11/12/2026).</summary>
+    private async Task EnsureCcCanViewAsync(int packageId, WorkPackageApprovalRecipientsRequest? recipients, CancellationToken ct)
+    {
+        var cc = recipients?.CcUserIds.Distinct().ToList() ?? [];
+        if (cc.Count == 0) return;
+        if ((await PackageViewersAsync(packageId, cc, ct)).Count != cc.Count)
+            throw Error("Người nhận CC phải xem được nhóm công việc này. Hãy chọn CC trong danh sách gợi ý.");
+    }
+
+    // shortcut: checks each person with the same rule as opening the package (a few queries each); fine for
+    // NICON's few hundred users, move to one scoped query if the CC list gets slow.
+    private async Task<HashSet<int>> PackageViewersAsync(int packageId, IReadOnlyCollection<int> userIds, CancellationToken ct)
+    {
+        var package = await BaseQuery().SingleAsync(item => item.Id == packageId, ct);
+        // The link opens the package page, which needs work.packages.view as well as access to this package.
+        var (openers, viewAll) = await approvalEmails.PackageRightsAsync(userIds, ct);
+        var viewers = new HashSet<int>();
+        foreach (var userId in userIds.Where(openers.Contains))
+            if (await CanViewAsync(package, userId, viewAll.Contains(userId), ct)) viewers.Add(userId);
+        return viewers;
     }
 
     public async Task<InputPriceOfferResponse> AddInputPriceOfferAsync(
@@ -127,12 +152,14 @@ public sealed partial class DepartmentWorkPackageService
             throw Error("Giá đầu vào phải còn hiệu lực và có ít nhất một dòng trước khi gửi duyệt.");
         await using var transaction = await BeginTransactionAsync(ct);
         CrmConcurrency.EnsureMatches(offer.RowVersion, request.RowVersion);
-        var (submittedAt, approverId) = await approvalEmails.QueueAsync(package, "InputPriceOffer", offer.Id, offer.SupplierReference,
+        var queued = await approvalEmails.QueueAsync(package, WorkPackageApprovalEmailService.InputPriceOfferType, offer.Id, offer.SupplierReference,
             offer.CreatedByUserId, CrmConcurrency.Encode(offer.RowVersion), callerUserId, request.PreviewToken, ct);
-        offer.ApprovalApproverUserId = approverId;
+        offer.ApprovalApproverUserId = queued.ApproverUserId;
+        offer.SubmittedByUserId = callerUserId;
+        offer.ApprovalCcUserIdsJson = queued.CcUserIdsJson;
         CrmConcurrency.Apply(db, offer, request.RowVersion);
         offer.Status = InputPriceOfferStatus.Submitted;
-        offer.SubmittedAt = submittedAt;
+        offer.SubmittedAt = queued.SubmittedAt;
         offer.DecisionReason = null;
         offer.UpdatedAt = DateTime.UtcNow;
         offer.UpdatedByUserId = callerUserId;
@@ -145,7 +172,8 @@ public sealed partial class DepartmentWorkPackageService
     }
 
     public async Task<InputPriceOfferResponse?> DecideInputPriceOfferAsync(
-        int packageId, int offerId, DecideBusinessRecordRequest request, int callerUserId, CancellationToken ct = default)
+        int packageId, int offerId, DecideBusinessRecordRequest request, int callerUserId, CancellationToken ct = default,
+        int? actedByUserId = null)
     {
         var package = await RequireBusinessPackageAsync(packageId, WorkPackagePurpose.ProcurementInputPricing, ct);
         var offer = await db.ProcurementInputPriceOffers.Include(item => item.Lines)
@@ -174,6 +202,9 @@ public sealed partial class DepartmentWorkPackageService
         offer.UpdatedAt = now;
         offer.UpdatedByUserId = callerUserId;
         TouchPackage(package, callerUserId, now);
+        await approvalEmails.QueueResultAsync(package, WorkPackageApprovalEmailService.InputPriceOfferType, offer.Id, offer.SupplierReference,
+            offer.SubmittedByUserId ?? offer.CreatedByUserId, offer.ApprovalCcUserIdsJson, request.Approved,
+            offer.DecisionReason, callerUserId, actedByUserId, ct);
         await CrmConcurrency.SaveChangesAsync(db, ct);
         var response = await LoadOfferAsync(packageId, offerId, ct);
         await AddHistoryAsync(packageId, "InputPriceOffer", offerId, request.Approved ? "Approved" : "Rejected", response, callerUserId, ct);
@@ -235,12 +266,14 @@ public sealed partial class DepartmentWorkPackageService
         ValidateReviewChecklist(package.Purpose, review);
         await using var transaction = await BeginTransactionAsync(ct);
         CrmConcurrency.EnsureMatches(review.RowVersion, request.RowVersion);
-        var (submittedAt, approverId) = await approvalEmails.QueueAsync(package, "FinanceReview", review.Id, package.Code,
+        var queued = await approvalEmails.QueueAsync(package, WorkPackageApprovalEmailService.FinanceReviewType, review.Id, package.Code,
             review.CreatedByUserId, CrmConcurrency.Encode(review.RowVersion), callerUserId, request.PreviewToken, ct);
-        review.ApprovalApproverUserId = approverId;
+        review.ApprovalApproverUserId = queued.ApproverUserId;
+        review.SubmittedByUserId = callerUserId;
+        review.ApprovalCcUserIdsJson = queued.CcUserIdsJson;
         CrmConcurrency.Apply(db, review, request.RowVersion);
         review.Status = FinanceReviewStatus.Submitted;
-        review.SubmittedAt = submittedAt;
+        review.SubmittedAt = queued.SubmittedAt;
         review.DecisionReason = null;
         review.UpdatedAt = DateTime.UtcNow;
         review.UpdatedByUserId = callerUserId;
@@ -253,7 +286,8 @@ public sealed partial class DepartmentWorkPackageService
     }
 
     public async Task<FinanceReviewResponse?> DecideFinanceReviewAsync(
-        int packageId, DecideBusinessRecordRequest request, int callerUserId, CancellationToken ct = default)
+        int packageId, DecideBusinessRecordRequest request, int callerUserId, CancellationToken ct = default,
+        int? actedByUserId = null)
     {
         var package = await RequireFinancePackageAsync(packageId, ct);
         var review = await db.DepartmentFinanceReviews.SingleOrDefaultAsync(item => item.WorkPackageId == packageId, ct);
@@ -277,6 +311,9 @@ public sealed partial class DepartmentWorkPackageService
         review.UpdatedAt = now;
         review.UpdatedByUserId = callerUserId;
         TouchPackage(package, callerUserId, now);
+        await approvalEmails.QueueResultAsync(package, WorkPackageApprovalEmailService.FinanceReviewType, review.Id, package.Code,
+            review.SubmittedByUserId ?? review.CreatedByUserId, review.ApprovalCcUserIdsJson, request.Approved,
+            review.DecisionReason, callerUserId, actedByUserId, ct);
         await CrmConcurrency.SaveChangesAsync(db, ct);
         var response = await LoadReviewAsync(packageId, ct);
         await AddHistoryAsync(packageId, "FinanceReview", review.Id, request.Approved ? "Approved" : "Rejected", response, callerUserId, ct);

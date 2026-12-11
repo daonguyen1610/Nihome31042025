@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using NihomeBackend.Models;
+using NihomeBackend.Services;
 
 namespace NihomeBackend.IntegrationTests.Controllers;
 
@@ -14,6 +15,7 @@ public sealed class WorkPackageApprovalEmailsTests(NihomeWebApplicationFactory f
         var seed = await SeedAsync(finance);
         await AuthTestHelper.AuthenticateAsync(Client, AuthTestHelper.LoginAsSuperAdminAsync);
         var preview = await Preview(seed);
+        preview.GetProperty("emailEnabled").GetBoolean().Should().BeTrue();
         preview.GetProperty("body").GetString().Should().Contain($"/admin/work-packages/{seed.PackageId}");
         var submit = await Post(seed.Path + "/submit", new { rowVersion = seed.Version, previewToken = preview.GetProperty("previewToken").GetString() });
         submit.StatusCode.Should().Be(HttpStatusCode.OK, await submit.Content.ReadAsStringAsync());
@@ -21,17 +23,18 @@ public sealed class WorkPackageApprovalEmailsTests(NihomeWebApplicationFactory f
         record.GetProperty("status").GetString().Should().Be("Submitted");
         var repeat = await Post(seed.Path + "/submit", new { rowVersion = seed.Version, previewToken = preview.GetProperty("previewToken").GetString() });
         repeat.StatusCode.Should().Be(HttpStatusCode.OK);
-        await WithDbAsync(async db =>
-        {
-            var queued = await db.WorkPackageApprovalEmails.Where(item => item.WorkPackageId == seed.PackageId).ToListAsync();
-            queued.Should().ContainSingle();
-            queued[0].Subject.Should().Be(preview.GetProperty("subject").GetString());
-            queued[0].Body.Should().Be(preview.GetProperty("body").GetString());
-            queued[0].ToEmail.Should().Be(preview.GetProperty("toEmail").GetString());
-            (await db.DepartmentWorkPackageHistory.CountAsync(item => item.WorkPackageId == seed.PackageId && item.Action == "Submitted")).Should().Be(1);
-        });
+        var queued = await EmailsAsync(seed.PackageId);
+        queued.Should().ContainSingle();
+        queued[0].TemplateCode.Should().Be(finance ? "finance-review.requested" : "input-price-offer.requested");
+        queued[0].Subject.Should().Be(preview.GetProperty("subject").GetString());
+        queued[0].Body.Should().Be(preview.GetProperty("body").GetString());
+        queued[0].ToEmail.Should().Be(preview.GetProperty("toEmail").GetString());
+        (await WithDbAsync(db => db.DepartmentWorkPackageHistory.CountAsync(item => item.WorkPackageId == seed.PackageId && item.Action == "Submitted")))
+            .Should().Be(1);
         var detail = await ReadJsonAsync(await Client.GetAsync($"/api/work-packages/{seed.PackageId}"));
         detail.GetProperty("approvalEmails").GetArrayLength().Should().Be(1);
+        detail.GetProperty("approvalEmails")[0].GetProperty("recordType").GetString()
+            .Should().Be(finance ? "FinanceReview" : "InputPriceOffer");
     }
 
     [Theory]
@@ -41,40 +44,51 @@ public sealed class WorkPackageApprovalEmailsTests(NihomeWebApplicationFactory f
     [InlineData("stale-record")]
     public async Task Submit_RejectsUnconfirmedOrStaleContent_WithoutChangingState(string kind)
     {
+        const string code = "input-price-offer.requested";
         var seed = await SeedAsync(false);
         await AuthTestHelper.AuthenticateAsync(Client, AuthTestHelper.LoginAsSuperAdminAsync);
         var preview = await Preview(seed);
-        if (kind == "changed-template") await WithDbAsync(async db =>
+        var subject = await WithDbAsync(db => db.ApprovalEmailTemplates.Where(t => t.Code == code).Select(t => t.SubjectVi).SingleAsync());
+        try
         {
-            var settings = await db.SiteSettings.FirstAsync();
-            settings.WorkPackageApprovalEmailSubjectTemplate = "Changed {{workPackageCode}}";
-            await db.SaveChangesAsync();
-        });
-        if (kind == "stale-record") await WithDbAsync(async db =>
+            if (kind == "changed-template") await WithDbAsync(async db =>
+            {
+                (await db.ApprovalEmailTemplates.SingleAsync(t => t.Code == code)).SubjectVi = "Đổi {{workPackageCode}}";
+                await db.SaveChangesAsync();
+            });
+            if (kind == "stale-record") await WithDbAsync(async db =>
+            {
+                var offer = await db.ProcurementInputPriceOffers.SingleAsync(item => item.WorkPackageId == seed.PackageId);
+                offer.SupplierReference = "BG-UPDATED";
+                await db.SaveChangesAsync();
+            });
+            var response = await Post(seed.Path + "/submit", new
+            {
+                rowVersion = seed.Version,
+                previewToken = kind == "missing" ? null : kind == "forged" ? "invalid" : preview.GetProperty("previewToken").GetString(),
+            });
+            response.StatusCode.Should().Be(kind == "stale-record" ? HttpStatusCode.Conflict : HttpStatusCode.BadRequest);
+            (await WithDbAsync(db => db.ProcurementInputPriceOffers.SingleAsync(item => item.WorkPackageId == seed.PackageId)))
+                .Status.Should().Be(InputPriceOfferStatus.Draft);
+            (await EmailsAsync(seed.PackageId)).Should().BeEmpty();
+            (await WithDbAsync(db => db.DepartmentWorkPackageHistory.CountAsync(item => item.WorkPackageId == seed.PackageId && item.Action == "Submitted")))
+                .Should().Be(0);
+        }
+        finally
         {
-            var offer = await db.ProcurementInputPriceOffers.SingleAsync(item => item.WorkPackageId == seed.PackageId);
-            offer.SupplierReference = "BG-UPDATED";
-            await db.SaveChangesAsync();
-        });
-        var response = await Post(seed.Path + "/submit", new
-        {
-            rowVersion = seed.Version,
-            previewToken = kind == "missing" ? null : kind == "forged" ? "invalid" : preview.GetProperty("previewToken").GetString(),
-        });
-        response.StatusCode.Should().Be(kind == "stale-record" ? HttpStatusCode.Conflict : HttpStatusCode.BadRequest);
-        await WithDbAsync(async db =>
-        {
-            (await db.ProcurementInputPriceOffers.SingleAsync(item => item.WorkPackageId == seed.PackageId)).Status.Should().Be(InputPriceOfferStatus.Draft);
-            (await db.WorkPackageApprovalEmails.CountAsync(item => item.WorkPackageId == seed.PackageId)).Should().Be(0);
-            (await db.DepartmentWorkPackageHistory.CountAsync(item => item.WorkPackageId == seed.PackageId && item.Action == "Submitted")).Should().Be(0);
-        });
+            await WithDbAsync(async db =>
+            {
+                (await db.ApprovalEmailTemplates.SingleAsync(t => t.Code == code)).SubjectVi = subject;
+                await db.SaveChangesAsync();
+            });
+        }
     }
 
     [Theory]
-    [InlineData("self")]
-    [InlineData("inactive")]
-    [InlineData("email")]
-    public async Task InvalidApprover_BlocksPreviewAndSubmit(string kind)
+    [InlineData("self", null)]
+    [InlineData("inactive", null)]
+    [InlineData("email", "APPROVAL_EMAIL_MISSING")]
+    public async Task InvalidApprover_BlocksPreviewAndSubmit(string kind, string? code)
     {
         var seed = await SeedAsync(false);
         await WithDbAsync(async db =>
@@ -86,7 +100,9 @@ public sealed class WorkPackageApprovalEmailsTests(NihomeWebApplicationFactory f
             await db.SaveChangesAsync();
         });
         await AuthTestHelper.AuthenticateAsync(Client, AuthTestHelper.LoginAsSuperAdminAsync);
-        (await Client.PostAsync(seed.Path + "/approval-email-preview", null)).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        var preview = await Client.PostAsync(seed.Path + "/approval-email-preview", null);
+        preview.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        if (code is not null) (await ReadJsonAsync(preview)).GetProperty("code").GetString().Should().Be(code);
         (await Post(seed.Path + "/submit", new { rowVersion = seed.Version })).StatusCode.Should().Be(HttpStatusCode.BadRequest);
     }
 
@@ -97,24 +113,11 @@ public sealed class WorkPackageApprovalEmailsTests(NihomeWebApplicationFactory f
         (await Client.PostAsync(seed.Path + "/approval-email-preview", null)).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
         await AuthTestHelper.AuthenticateAsync(Client, AuthTestHelper.LoginAsCustomerAsync);
         (await Client.PostAsync(seed.Path + "/approval-email-preview", null)).StatusCode.Should().Be(HttpStatusCode.Forbidden);
-        (await Client.GetAsync("/api/site-settings/work-package-approval-template")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        (await Client.GetAsync("/api/approval-emails/templates")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
         await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "WAREHOUSE"));
         (await Client.PostAsync(seed.Path + "/approval-email-preview", null)).StatusCode.Should().Be(HttpStatusCode.OK);
-        (await Client.PutAsJsonAsync("/api/site-settings/work-package-approval-template", new { subject = "Change", body = "<p>Change</p>" })).StatusCode.Should().Be(HttpStatusCode.Forbidden);
-    }
-
-    [Fact]
-    public async Task TemplateUpdate_ValidatesHtmlTokensAndPersistsCustomContent()
-    {
-        await AuthTestHelper.AuthenticateAsync(Client, AuthTestHelper.LoginAsSuperAdminAsync);
-        var path = "/api/site-settings/work-package-approval-template";
-        (await Client.PutAsJsonAsync(path, new { subject = "Invalid\nHeader", body = "<script>bad</script>" })).StatusCode.Should().Be(HttpStatusCode.BadRequest);
-        var content = new { subject = "Review {{workPackageCode}}", body = "<p>{{recipientName}}: {{workPackageCode}} / {{recordReference}}</p><p><a href=\"{{workPackageUrl}}\">Open</a></p>" };
-        (await Client.PutAsJsonAsync(path, content)).StatusCode.Should().Be(HttpStatusCode.OK);
-        var saved = await ReadJsonAsync(await Client.GetAsync(path));
-        saved.GetProperty("subject").GetString().Should().Be(content.subject);
-        saved.GetProperty("body").GetString().Should().Contain(content.body)
-            .And.Contain("max-width:600px");
+        (await Client.PutAsJsonAsync("/api/approval-emails/templates/input-price-offer.requested",
+            new { enabled = true, subject = "Change", body = "<p>Change</p>", rowVersion = "" })).StatusCode.Should().Be(HttpStatusCode.Forbidden);
     }
 
     [Fact]
@@ -126,8 +129,8 @@ public sealed class WorkPackageApprovalEmailsTests(NihomeWebApplicationFactory f
         (await Post(seed.Path + "/submit", new { rowVersion = seed.Version, previewToken = preview.GetProperty("previewToken").GetString() })).EnsureSuccessStatusCode();
         await WithDbAsync(async db =>
         {
-            var email = await db.WorkPackageApprovalEmails.SingleAsync(item => item.WorkPackageId == seed.PackageId);
-            email.Status = "Sending";
+            var email = await WorkPackageApprovalEmailService.EmailsOf(db, seed.PackageId).SingleAsync();
+            email.Status = ApprovalEmail.Sending;
             await db.SaveChangesAsync();
         });
         var impact = await ReadJsonAsync(await Client.GetAsync($"/api/work-packages/{seed.PackageId}/deletion-impact"));
@@ -138,53 +141,114 @@ public sealed class WorkPackageApprovalEmailsTests(NihomeWebApplicationFactory f
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task CustomRecipients_AreConfirmedAndPersisted_ForBothDossiers(bool finance)
+    public async Task ChosenCc_IsConfirmedAndPersisted_ForBothDossiers(bool finance)
     {
         var seed = await SeedAsync(finance);
-        await AuthTestHelper.AuthenticateAsync(Client, AuthTestHelper.LoginAsSuperAdminAsync);
-        var initial = await Preview(seed);
-        initial.GetProperty("ccEmails").GetArrayLength().Should().Be(0);
-        var custom = await Client.PostAsJsonAsync(seed.Path + "/approval-email-preview", new
-        {
-            toEmail = " delegate@example.test ",
-            ccEmails = new[] { "cm@example.test", "CM@example.test", "delegate@example.test", "qs@example.test" },
-        });
-        custom.EnsureSuccessStatusCode();
-        var preview = await ReadJsonAsync(custom);
-        preview.GetProperty("toEmail").GetString().Should().Be("delegate@example.test");
-        preview.GetProperty("ccEmails").GetArrayLength().Should().Be(2);
-        var response = await Post(seed.Path + "/submit", new
-        {
-            rowVersion = seed.Version,
-            previewToken = preview.GetProperty("previewToken").GetString(),
-            // Submission cannot override recipients bound into the confirmed token.
-            toEmail = "unconfirmed@example.test",
-            ccEmails = new[] { "unconfirmed@example.test" },
-        });
-        response.EnsureSuccessStatusCode();
-        var detail = await ReadJsonAsync(await Client.GetAsync($"/api/work-packages/{seed.PackageId}"));
-        detail.GetProperty("approvalEmails")[0].GetProperty("toEmail").GetString().Should().Be("delegate@example.test");
-        detail.GetProperty("approvalEmails")[0].GetProperty("ccEmails").GetArrayLength().Should().Be(2);
+        // CC goes only to people who can open the package: the project's PM and BGĐ (view all).
+        var (pmId, bgdId) = (await UserIdAsync("PM"), await UserIdAsync("BGD"));
         await WithDbAsync(async db =>
         {
-            var queued = await db.WorkPackageApprovalEmails.SingleAsync(item => item.WorkPackageId == seed.PackageId);
-            queued.LeadEmail.Should().Be(initial.GetProperty("toEmail").GetString());
-            queued.CcEmailsJson.Should().NotContain("unconfirmed");
+            var package = await db.DepartmentWorkPackages.Include(item => item.OperationalProject).SingleAsync(item => item.Id == seed.PackageId);
+            package.OperationalProject!.ProjectManagerUserId = pmId;
+            await db.SaveChangesAsync();
         });
+        await AuthTestHelper.AuthenticateAsync(Client, AuthTestHelper.LoginAsSuperAdminAsync);
+        var custom = await Client.PostAsJsonAsync(seed.Path + "/approval-email-preview", new { ccUserIds = new[] { pmId, bgdId, pmId } });
+        custom.StatusCode.Should().Be(HttpStatusCode.OK, await custom.Content.ReadAsStringAsync());
+        var preview = await ReadJsonAsync(custom);
+        var ccEmails = preview.GetProperty("ccEmails").EnumerateArray().Select(item => item.GetString()).ToList();
+        ccEmails.Should().Contain([TestDataSeeder.BusinessRoleEmail("PM"), TestDataSeeder.BusinessRoleEmail("BGD")]);
+        (await Post(seed.Path + "/submit", new { rowVersion = seed.Version, previewToken = preview.GetProperty("previewToken").GetString() }))
+            .EnsureSuccessStatusCode();
+        var stored = await WithDbAsync(db => finance
+            ? db.DepartmentFinanceReviews.Where(item => item.WorkPackageId == seed.PackageId).Select(item => item.ApprovalCcUserIdsJson).SingleAsync()
+            : db.ProcurementInputPriceOffers.Where(item => item.WorkPackageId == seed.PackageId).Select(item => item.ApprovalCcUserIdsJson).SingleAsync());
+        JsonSerializer.Deserialize<int[]>(stored).Should().BeEquivalentTo([pmId, bgdId]);
+        var detail = await ReadJsonAsync(await Client.GetAsync($"/api/work-packages/{seed.PackageId}"));
+        detail.GetProperty("approvalEmails")[0].GetProperty("ccEmails").EnumerateArray().Select(item => item.GetString())
+            .Should().Contain(TestDataSeeder.BusinessRoleEmail("BGD"));
+    }
+
+    [Fact]
+    public async Task Preview_RefusesTypedAddressesAndTooManyOrInactiveCc_WithoutEnqueuing()
+    {
+        var seed = await SeedAsync(false);
+        var inactiveId = await WithDbAsync(async db =>
+        {
+            var user = new ApplicationUser { Email = $"left-{Guid.NewGuid():N}@example.test", FullName = "Nhân viên đã nghỉ", PhoneNumber = "0901234599", IsActive = false, Role = UserRole.USER };
+            db.Users.Add(user);
+            await db.SaveChangesAsync();
+            return user.Id;
+        });
+        await AuthTestHelper.AuthenticateAsync(Client, AuthTestHelper.LoginAsSuperAdminAsync);
+        (await Client.PostAsJsonAsync(seed.Path + "/approval-email-preview", new { toEmail = "delegate@example.test" })).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await Client.PostAsJsonAsync(seed.Path + "/approval-email-preview", new { ccEmails = new[] { "cm@example.test" } })).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await Client.PostAsJsonAsync(seed.Path + "/approval-email-preview", new { ccUserIds = Enumerable.Range(1, 21) })).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await Client.PostAsJsonAsync(seed.Path + "/approval-email-preview", new { ccUserIds = new[] { inactiveId } })).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await EmailsAsync(seed.PackageId)).Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task Cc_IsLimitedToPeopleWhoCanOpenThePackage()
+    {
+        // Decision 11/12/2026: the CC list and the server accept only people who can view the work package.
+        var seed = await SeedAsync(false);
+        var outsiderId = await WithDbAsync(async db =>
+        {
+            var user = new ApplicationUser { Email = $"outsider-{Guid.NewGuid():N}@example.test", FullName = "Nhân viên ngoài nhóm", PhoneNumber = "0901234598", IsActive = true, Role = UserRole.USER };
+            db.Users.Add(user);
+            await db.SaveChangesAsync();
+            return user.Id;
+        });
+        var bgdId = await UserIdAsync("BGD");
+        // The department's own staff sends the dossier.
+        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "PROCUREMENT"));
+
+        var contacts = await ReadJsonAsync(await Client.GetAsync($"/api/work-packages/{seed.PackageId}/email-contacts"));
+        var ids = contacts.EnumerateArray().Select(item => item.GetProperty("userId").GetInt32()).ToList();
+        ids.Should().Contain(bgdId).And.NotContain(outsiderId);
+
+        var refused = await Client.PostAsJsonAsync(seed.Path + "/approval-email-preview", new { ccUserIds = new[] { outsiderId } });
+        refused.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await refused.Content.ReadAsStringAsync()).Should().Contain("xem được nhóm công việc");
+        (await EmailsAsync(seed.PackageId)).Should().BeEmpty();
     }
 
     [Theory]
-    [InlineData("")]
-    [InlineData("invalid")]
-    [InlineData("a@example.test,b@example.test")]
-    public async Task Preview_RejectsInvalidRecipients_WithoutEnqueuing(string address)
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ProcurementStaffSends_TheHeadDecides_AndTheResultReachesTheSender(bool approve)
     {
         var seed = await SeedAsync(false);
-        await AuthTestHelper.AuthenticateAsync(Client, AuthTestHelper.LoginAsSuperAdminAsync);
-        (await Client.PostAsJsonAsync(seed.Path + "/approval-email-preview", new { toEmail = address })).StatusCode.Should().Be(HttpStatusCode.BadRequest);
-        (await Client.PostAsJsonAsync(seed.Path + "/approval-email-preview", new { ccEmails = new[] { address } })).StatusCode.Should().Be(HttpStatusCode.BadRequest);
-        (await Client.PostAsJsonAsync(seed.Path + "/approval-email-preview", new { ccEmails = Enumerable.Repeat("cc@example.test", 21) })).StatusCode.Should().Be(HttpStatusCode.BadRequest);
-        await WithDbAsync(async db => (await db.WorkPackageApprovalEmails.CountAsync(item => item.WorkPackageId == seed.PackageId)).Should().Be(0));
+        var staffId = await UserIdAsync("PROCUREMENT");
+        var headId = await UserIdAsync("DEPT_HEAD:PROCUREMENT");
+        var bgdId = await UserIdAsync("BGD");
+        var version = await WithDbAsync(async db =>
+        {
+            (await db.DepartmentWorkPackages.SingleAsync(item => item.Id == seed.PackageId)).LeadUserId = headId;
+            var offer = await db.ProcurementInputPriceOffers.SingleAsync(item => item.WorkPackageId == seed.PackageId);
+            offer.CreatedByUserId = staffId;
+            await db.SaveChangesAsync();
+            return Convert.ToBase64String(offer.RowVersion);
+        });
+
+        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "PROCUREMENT"));
+        var previewResponse = await Client.PostAsJsonAsync(seed.Path + "/approval-email-preview", new { ccUserIds = new[] { bgdId } });
+        previewResponse.StatusCode.Should().Be(HttpStatusCode.OK, await previewResponse.Content.ReadAsStringAsync());
+        var preview = await ReadJsonAsync(previewResponse);
+        var submitted = await Post(seed.Path + "/submit", new { rowVersion = version, previewToken = preview.GetProperty("previewToken").GetString() });
+        submitted.StatusCode.Should().Be(HttpStatusCode.OK, await submitted.Content.ReadAsStringAsync());
+        var rowVersion = (await ReadJsonAsync(submitted)).GetProperty("rowVersion").GetString();
+
+        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "DEPT_HEAD:PROCUREMENT"));
+        var decided = await Post(seed.Path + "/decision", new { approved = approve, reason = approve ? null : "Thiếu bảng so sánh ba nhà cung cấp", rowVersion });
+        decided.StatusCode.Should().Be(HttpStatusCode.OK, await decided.Content.ReadAsStringAsync());
+
+        var result = (await EmailsAsync(seed.PackageId)).Single(email => email.Kind == ApprovalEmail.KindResult);
+        result.TemplateCode.Should().Be(approve ? "input-price-offer.approved" : "input-price-offer.rejected");
+        result.ToUserId.Should().Be(staffId);
+        result.CcEmailsJson.Should().Contain(TestDataSeeder.BusinessRoleEmail("DEPT_HEAD:PROCUREMENT"))
+            .And.Contain(TestDataSeeder.BusinessRoleEmail("BGD"));
     }
 
     private async Task<JsonElement> Preview(Seed seed)
@@ -200,6 +264,12 @@ public sealed class WorkPackageApprovalEmailsTests(NihomeWebApplicationFactory f
         request.Headers.TryAddWithoutValidation("Idempotency-Key", Guid.NewGuid().ToString("N"));
         return await Client.SendAsync(request);
     }
+
+    private Task<List<ApprovalEmail>> EmailsAsync(int packageId) =>
+        WithDbAsync(db => WorkPackageApprovalEmailService.EmailsOf(db, packageId).AsNoTracking().ToListAsync());
+
+    private Task<int> UserIdAsync(string roleCode) => WithDbAsync(db => db.Users
+        .Where(user => user.PhoneNumber == TestDataSeeder.BusinessRolePhonesByCode[roleCode]).Select(user => user.Id).SingleAsync());
 
     private sealed record Seed(int PackageId, string Path, string Version);
     private Task<Seed> SeedAsync(bool finance) => WithDbAsync<Seed>(async db =>
@@ -224,7 +294,6 @@ public sealed class WorkPackageApprovalEmailsTests(NihomeWebApplicationFactory f
             OperationalProject = project
         };
         db.Add(package);
-        if (!await db.SiteSettings.AnyAsync()) db.SiteSettings.Add(new SiteSettings());
         await db.SaveChangesAsync();
         if (finance)
         {

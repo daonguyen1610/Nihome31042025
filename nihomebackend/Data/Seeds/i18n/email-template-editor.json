@@ -106,26 +106,26 @@
   {
     "key": "emailTemplate.when.projectSchedule",
     "category": "emailTemplates",
-    "vi": "Báo các phòng khi tiến độ tổng thể có phiên bản mới.",
-    "en": "Tells departments when the master schedule has a new version.",
-    "zh": "总体进度有新版本时通知各部门。",
-    "ja": "全体工程に新しい版が出たときに各部署へ通知します。"
+    "vi": "Gửi người duyệt khi tiến độ tổng thể được gửi duyệt, và báo người liên quan khi tiến độ được phát hành, chuyển người duyệt hoặc bị trả lại.",
+    "en": "Sent to the approver when the master schedule is submitted, and tells the people involved when it is published, handed to another approver or returned.",
+    "zh": "总进度提交审批时发给审批人；发布、更换审批人或退回时通知相关人员。",
+    "ja": "全体工程の承認依頼時に承認者へ送り、公開・承認者変更・差し戻し時に関係者へ知らせます。"
   },
   {
     "key": "emailTemplate.when.cmSchedule",
     "category": "emailTemplates",
-    "vi": "Gửi người duyệt kế hoạch thi công của Phòng CM.",
-    "en": "Sent to the approver of the CM department's construction plan.",
-    "zh": "发给 CM 部门施工计划的审批人。",
-    "ja": "CM 部門の施工計画の承認者へ送信します。"
+    "vi": "Gửi người duyệt kế hoạch thi công của Phòng CM, và báo khi kế hoạch được duyệt, bị trả lại hoặc rút lại.",
+    "en": "Sent to the approver of the CM department's construction plan, and reports when the plan is approved, returned or withdrawn.",
+    "zh": "发给CM部施工计划的审批人，并在计划获批、退回或撤回时通知。",
+    "ja": "CM部の施工計画の承認者へ送り、承認・差し戻し・取り下げ時に知らせます。"
   },
   {
     "key": "emailTemplate.when.approval",
     "category": "emailTemplates",
-    "vi": "Gửi người duyệt khi giá đầu vào, BOQ hoặc rà soát tài chính được gửi duyệt.",
-    "en": "Sent to the approver when input prices, a BOQ or a finance review is submitted.",
-    "zh": "进价、BOQ 或财务审查送审时发给审批人。",
-    "ja": "仕入価格・BOQ・財務審査が承認申請されたときに承認者へ送信します。"
+    "vi": "Gửi người duyệt khi giá đầu vào, BOQ hoặc rà soát tài chính được gửi duyệt, và báo kết quả cho người gửi.",
+    "en": "Sent to the approver when input prices, a BOQ or a finance review is submitted, and tells the sender the result.",
+    "zh": "进项价格、BOQ或财务审核提交审批时发给审批人，并把结果告知送审人。",
+    "ja": "仕入価格、BOQまたは財務レビューの承認依頼時に承認者へ送り、結果を送信者に知らせます。"
   },
   {
     "key": "emailTemplate.editor.subject",
@@ -294,118 +294,6 @@
     "en": "Rendering preview...",
     "zh": "正在生成预览...",
     "ja": "プレビューを生成中..."
-  },
-  {
-    "key": "emailTemplate.schedule.token.eventName",
-    "category": "emailTemplates",
-    "vi": "Loại thông báo (gửi duyệt hoặc cập nhật)",
-    "en": "Notification type (approval or update)",
-    "zh": "通知类型（审批或更新）",
-    "ja": "通知の種類（承認または更新）"
-  },
-  {
-    "key": "emailTemplate.schedule.token.recipientName",
-    "category": "emailTemplates",
-    "vi": "Tên người nhận",
-    "en": "Recipient name",
-    "zh": "收件人姓名",
-    "ja": "宛先名"
-  },
-  {
-    "key": "emailTemplate.schedule.token.projectCode",
-    "category": "emailTemplates",
-    "vi": "Mã dự án",
-    "en": "Project code",
-    "zh": "项目编号",
-    "ja": "プロジェクト番号"
-  },
-  {
-    "key": "emailTemplate.schedule.token.projectName",
-    "category": "emailTemplates",
-    "vi": "Tên dự án",
-    "en": "Project name",
-    "zh": "项目名称",
-    "ja": "プロジェクト名"
-  },
-  {
-    "key": "emailTemplate.schedule.token.version",
-    "category": "emailTemplates",
-    "vi": "Phiên bản tiến độ",
-    "en": "Schedule version",
-    "zh": "进度版本",
-    "ja": "工程バージョン"
-  },
-  {
-    "key": "emailTemplate.schedule.token.changeReason",
-    "category": "emailTemplates",
-    "vi": "Lý do yêu cầu của khách hàng",
-    "en": "Customer change reason",
-    "zh": "客户变更原因",
-    "ja": "顧客変更の理由"
-  },
-  {
-    "key": "emailTemplate.schedule.token.changeSummary",
-    "category": "emailTemplates",
-    "vi": "So sánh thay đổi với bản phát hành trước",
-    "en": "Changes compared with the previous published revision",
-    "zh": "与上一个已发布版本的变更对比",
-    "ja": "前回公開版との変更内容"
-  },
-  {
-    "key": "emailTemplate.schedule.delivery.title",
-    "category": "emailTemplates",
-    "vi": "Email tiến độ cần kiểm tra",
-    "en": "Schedule emails needing review",
-    "zh": "待检查的进度邮件",
-    "ja": "確認が必要な工程メール"
-  },
-  {
-    "key": "emailTemplate.schedule.delivery.guidance",
-    "category": "emailTemplates",
-    "vi": "Người quản lý dự án kiểm tra với người nhận, sau đó chọn Đã nhận hoặc Gửi lại trong dự án.",
-    "en": "The project manager checks with the recipient, then marks Received or Send again in the project.",
-    "zh": "项目经理向收件人确认后，在项目中选择已收到或重新发送。",
-    "ja": "プロジェクト管理者が受信者に確認し、プロジェクト内で受信済みまたは再送を選びます。"
-  },
-  {
-    "key": "emailTemplate.schedule.delivery.refresh",
-    "category": "emailTemplates",
-    "vi": "Làm mới",
-    "en": "Refresh",
-    "zh": "刷新",
-    "ja": "更新"
-  },
-  {
-    "key": "emailTemplate.schedule.delivery.loading",
-    "category": "emailTemplates",
-    "vi": "Đang tải email cần kiểm tra...",
-    "en": "Loading emails needing review...",
-    "zh": "正在加载待检查邮件...",
-    "ja": "確認が必要なメールを読み込み中..."
-  },
-  {
-    "key": "emailTemplate.schedule.delivery.empty",
-    "category": "emailTemplates",
-    "vi": "Không có email tiến độ cần kiểm tra.",
-    "en": "No schedule emails need review.",
-    "zh": "没有待检查的进度邮件。",
-    "ja": "確認が必要な工程メールはありません。"
-  },
-  {
-    "key": "emailTemplate.schedule.delivery.attempts",
-    "category": "emailTemplates",
-    "vi": "Lần gửi thất bại",
-    "en": "Failed attempts",
-    "zh": "失败次数",
-    "ja": "送信失敗回数"
-  },
-  {
-    "key": "emailTemplate.schedule.delivery.openProject",
-    "category": "emailTemplates",
-    "vi": "Mở dự án",
-    "en": "Open project",
-    "zh": "打开项目",
-    "ja": "プロジェクトを開く"
   },
   {
     "key": "emailTemplate.editor.loadFailed",

@@ -79,19 +79,39 @@ public sealed class ApprovalEmailService(AppDbContext db, IEmailService email, I
         return users.Where(u => !ApprovalEmailRecipients.HasEmail(u.Email)).Select(u => (u.Id, u.FullName ?? u.Email)).ToList();
     }
 
-    /// <summary>Stops a send when one of the people has no valid email, naming them (FR-042).</summary>
-    public async Task EnsureReachableAsync(IEnumerable<int> userIds, CancellationToken ct)
+    /// <summary>Whether the email of <paramref name="code"/> is sent; a switched-off or missing template queues nothing.</summary>
+    public Task<bool> IsEnabledAsync(string code, CancellationToken ct) =>
+        db.ApprovalEmailTemplates.AsNoTracking().AnyAsync(t => t.Code == code && t.Enabled, ct);
+
+    /// <summary>
+    /// Stops a send when one of the people has no valid email, naming them (FR-042). An email ADMIN switched off
+    /// is never sent, so it never blocks the step (decision 11/12/2026).
+    /// </summary>
+    public async Task EnsureReachableAsync(string code, IEnumerable<int> userIds, CancellationToken ct)
     {
+        if (!await IsEnabledAsync(code, ct)) return;
         var missing = await WithoutEmailAsync(userIds, ct);
         if (missing.Count > 0) throw new ApprovalEmailMissingException(missing);
     }
 
     /// <summary>Stops a send when nobody may decide the step, then when one of the deciders has no valid email.</summary>
-    public async Task EnsureDecidersAsync(IReadOnlyCollection<int> deciderIds, string roleLabelKey, string roleName, CancellationToken ct)
+    public async Task EnsureDecidersAsync(string code, IReadOnlyCollection<int> deciderIds, string roleLabelKey, string roleName,
+        CancellationToken ct)
     {
         if (deciderIds.Count == 0) throw new ApprovalNoDeciderException(roleLabelKey, roleName);
-        await EnsureReachableAsync(deciderIds, ct);
+        await EnsureReachableAsync(code, deciderIds, ct);
     }
+
+    /// <summary>
+    /// The delegates who got <paramref name="approverId"/>'s request for this record, so a later "no longer needed"
+    /// email reaches everyone who was asked (decision 11/12/2026).
+    /// </summary>
+    public Task<List<int>> RequestDelegatesAsync(string requestCode, string refType, int refId, int approverId,
+        CancellationToken ct) =>
+        db.ApprovalEmails.AsNoTracking()
+            .Where(e => e.TemplateCode == requestCode && e.RefEntityType == refType && e.RefEntityId == refId &&
+                db.ApprovalDelegations.Any(d => d.Id == e.DelegationId && d.DelegatorUserId == approverId))
+            .Select(e => e.ToUserId).Distinct().ToListAsync(ct);
 
     public async Task<string> NameOfAsync(int userId, CancellationToken ct) =>
         await db.Users.AsNoTracking().Where(u => u.Id == userId).Select(u => u.FullName ?? u.Email).FirstOrDefaultAsync(ct) ?? "";
@@ -101,7 +121,36 @@ public sealed class ApprovalEmailService(AppDbContext db, IEmailService email, I
         IReadOnlySet<int> authorIds, Dictionary<string, string> values, string link, CancellationToken ct,
         IReadOnlyCollection<int>? flowCcIds = null)
     {
-        if (await LoadAsync(code, ct) is not { } loaded) return;
+        if (await BuildRequestAsync(code, refType, refId, approverId, submitterId, authorIds, values, link, flowCcIds, ct) is { } rows)
+            db.ApprovalEmails.AddRange(rows);
+    }
+
+    /// <summary>The approver's row exactly as <see cref="EnqueueRequestAsync"/> would queue it, for the send-time preview; null when the email is switched off.</summary>
+    public async Task<ApprovalEmail?> PreviewRequestAsync(string code, string refType, int refId, int approverId, int submitterId,
+        IReadOnlySet<int> authorIds, Dictionary<string, string> values, string link, CancellationToken ct,
+        IReadOnlyCollection<int>? flowCcIds = null) =>
+        (await BuildRequestAsync(code, refType, refId, approverId, submitterId, authorIds, values, link, flowCcIds, ct))?[0];
+
+    /// <summary>Adds the result row for the submitter, copying the people who decided.</summary>
+    public async Task EnqueueResultAsync(string code, string refType, int refId, int submitterId,
+        IReadOnlyCollection<int> deciderIds, Dictionary<string, string> values, string link, CancellationToken ct,
+        IReadOnlyCollection<int>? flowCcIds = null)
+    {
+        if (await BuildResultAsync(code, refType, refId, submitterId, deciderIds, values, link, flowCcIds, ct) is { } row)
+            db.ApprovalEmails.Add(row);
+    }
+
+    /// <summary>The result row exactly as <see cref="EnqueueResultAsync"/> would queue it; null when the email is switched off.</summary>
+    public Task<ApprovalEmail?> PreviewResultAsync(string code, string refType, int refId, int submitterId,
+        IReadOnlyCollection<int> deciderIds, Dictionary<string, string> values, string link, CancellationToken ct,
+        IReadOnlyCollection<int>? flowCcIds = null) =>
+        BuildResultAsync(code, refType, refId, submitterId, deciderIds, values, link, flowCcIds, ct);
+
+    private async Task<List<ApprovalEmail>?> BuildRequestAsync(string code, string refType, int refId, int approverId,
+        int submitterId, IReadOnlySet<int> authorIds, Dictionary<string, string> values, string link,
+        IReadOnlyCollection<int>? flowCcIds, CancellationToken ct)
+    {
+        if (await LoadAsync(code, ct) is not { } loaded) return null;
         var delegates = (await ApprovalDelegationRules.ActiveForDelegatorAsync(db,
                 approverId, await DisplaySettings.TodayAsync(db, ct), ct))
             .Where(d => ApprovalDelegationRules.Covers(d.Sources, loaded.Definition.Source)).ToList();
@@ -109,19 +158,18 @@ public sealed class ApprovalEmailService(AppDbContext db, IEmailService email, I
         var rows = ApprovalEmailRecipients.ForRequest(people[approverId], people[submitterId],
             delegates.Select(d => (d.Id, people[d.DelegateUserId])), authorIds,
             (flowCcIds ?? []).Select(id => people[id]));
-        Add(loaded, rows, ApprovalEmailKinds.Request, refType, refId, values, link);
+        return Rows(loaded, rows, ApprovalEmailKinds.Request, refType, refId, values, link);
     }
 
-    /// <summary>Adds the result row for the submitter, copying the people who decided.</summary>
-    public async Task EnqueueResultAsync(string code, string refType, int refId, int submitterId,
-        IReadOnlyCollection<int> deciderIds, Dictionary<string, string> values, string link, CancellationToken ct,
-        IReadOnlyCollection<int>? flowCcIds = null)
+    private async Task<ApprovalEmail?> BuildResultAsync(string code, string refType, int refId, int submitterId,
+        IReadOnlyCollection<int> deciderIds, Dictionary<string, string> values, string link,
+        IReadOnlyCollection<int>? flowCcIds, CancellationToken ct)
     {
-        if (await LoadAsync(code, ct) is not { } loaded) return;
+        if (await LoadAsync(code, ct) is not { } loaded) return null;
         var people = await PeopleAsync([submitterId, .. deciderIds, .. flowCcIds ?? []], ct);
-        Add(loaded, [ApprovalEmailRecipients.ForResult(people[submitterId], deciderIds.Select(id => people[id]),
+        return Rows(loaded, [ApprovalEmailRecipients.ForResult(people[submitterId], deciderIds.Select(id => people[id]),
                 (flowCcIds ?? []).Select(id => people[id]))],
-            ApprovalEmailKinds.Result, refType, refId, values, link);
+            ApprovalEmailKinds.Result, refType, refId, values, link)[0];
     }
 
     private async Task<(ApprovalEmailDefinition Definition, ApprovalEmailText Text)?> LoadAsync(string code, CancellationToken ct)
@@ -145,16 +193,14 @@ public sealed class ApprovalEmailService(AppDbContext db, IEmailService email, I
             .ToDictionary(u => u.Id, u => new ApprovalEmailPerson(u.Id, u.FullName ?? u.Email, u.Email, u.IsActive));
     }
 
-    private void Add((ApprovalEmailDefinition Definition, ApprovalEmailText Text) loaded,
+    private static List<ApprovalEmail> Rows((ApprovalEmailDefinition Definition, ApprovalEmailText Text) loaded,
         IEnumerable<ApprovalEmailRecipient> recipients, string kind, string refType, int refId,
-        Dictionary<string, string> values, string link)
-    {
-        foreach (var recipient in recipients)
+        Dictionary<string, string> values, string link) => recipients.Select(recipient =>
         {
             var message = ApprovalEmailTemplates.Render(loaded.Text,
                 new Dictionary<string, string>(values) { ["recipientName"] = recipient.To.Name, ["link"] = link });
             var hasEmail = ApprovalEmailRecipients.HasEmail(recipient.To.Email);
-            db.ApprovalEmails.Add(new ApprovalEmail
+            return new ApprovalEmail
             {
                 TemplateCode = loaded.Definition.Code,
                 RefEntityType = refType,
@@ -169,9 +215,8 @@ public sealed class ApprovalEmailService(AppDbContext db, IEmailService email, I
                 Body = message.Body,
                 Status = hasEmail ? ApprovalEmail.Pending : ApprovalEmail.NeedsAction,
                 LastErrorCode = hasEmail ? null : ErrMissing,
-            });
-        }
-    }
+            };
+        }).ToList();
 
     public async Task SendDueAsync(CancellationToken ct)
     {

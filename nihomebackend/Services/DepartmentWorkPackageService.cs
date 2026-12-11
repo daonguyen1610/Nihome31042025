@@ -136,13 +136,13 @@ public sealed partial class DepartmentWorkPackageService(
             boq.CanDecide = Decides(boq.Status, boq.ApprovalApproverUserId, boq.PreparedByUserId);
         if (response.FinanceReview is { } review)
             review.CanDecide = Decides(review.Status, review.ApprovalApproverUserId, review.CreatedByUserId);
-        var emails = await db.WorkPackageApprovalEmails.AsNoTracking()
-            .Where(email => email.WorkPackageId == id).OrderByDescending(email => email.Id).Take(50)
+        var emails = await WorkPackageApprovalEmailService.EmailsOf(db, id).AsNoTracking()
+            .OrderByDescending(email => email.Id).Take(50)
             .Select(email => new
             {
                 email.Id,
-                email.RecordType,
-                email.RecordId,
+                email.RefEntityType,
+                email.RefEntityId,
                 email.ToEmail,
                 email.Status,
                 email.CreatedAt,
@@ -150,7 +150,8 @@ public sealed partial class DepartmentWorkPackageService(
                 email.CcEmailsJson
             }).ToListAsync(ct);
         response.ApprovalEmails = emails.Select(email => new WorkPackageApprovalEmailResponse(email.Id,
-            email.RecordType, email.RecordId, email.ToEmail, email.Status, email.CreatedAt, email.SentAt,
+            WorkPackageApprovalEmailService.RecordTypeOf(email.RefEntityType), email.RefEntityId, email.ToEmail,
+            email.Status, email.CreatedAt, email.SentAt,
             JsonSerializer.Deserialize<string[]>(email.CcEmailsJson) ?? [])).ToList();
         return response;
     }

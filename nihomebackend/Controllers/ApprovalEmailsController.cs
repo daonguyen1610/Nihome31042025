@@ -32,6 +32,14 @@ public sealed class ApprovalEmailsController(AppDbContext db, ApprovalEmailServi
         rowVersion = Convert.ToBase64String(t.RowVersion),
     };
 
+    /// <summary>
+    /// The approval emails ADMIN left on. A picker hides people without an email only when the flow's request email
+    /// is sent (decision 11/12/2026); any signed-in user may read it, it carries no template text.
+    /// </summary>
+    [HttpGet("enabled")]
+    public async Task<IActionResult> Enabled(CancellationToken ct) =>
+        Ok(await db.ApprovalEmailTemplates.AsNoTracking().Where(t => t.Enabled).Select(t => t.Code).OrderBy(c => c).ToListAsync(ct));
+
     [HttpGet("templates"), RequirePermission("system.settings", "view")]
     public async Task<IActionResult> Templates(CancellationToken ct)
     {

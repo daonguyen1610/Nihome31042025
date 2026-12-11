@@ -17,7 +17,7 @@ public sealed class DesignReviewEmails(AppDbContext db, ApprovalEmailService ema
 
     /// <summary>Blocks the submit when a recipient has no valid email (FR-042); the error names who.</summary>
     public Task EnsureReachableAsync(IEnumerable<int> recipientUserIds, CancellationToken ct) =>
-        Emails.EnsureReachableAsync(recipientUserIds, ct);
+        Emails.EnsureReachableAsync(Requested, recipientUserIds, ct);
 
     /// <summary>The review must be loaded with its recipients.</summary>
     public async Task EnqueueRequestAsync(DesignReview review, int managerId, CancellationToken ct)

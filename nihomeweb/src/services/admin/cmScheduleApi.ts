@@ -77,10 +77,8 @@ export interface CmActualInput {
 export interface CmMailPreview {
   previewToken: string;
   emails: { toEmail: string; subject: string; body: string }[];
-}
-export interface CmEmailTemplate {
-  subject: string;
-  body: string;
+  /** False when ADMIN turned this email off: the plan is still sent for approval, without an email. */
+  emailEnabled: boolean;
 }
 export interface CmScheduleWorkspace {
   emailDeliveries: { id: number; baselineId: number; status: string; attemptCount: number }[];
@@ -150,13 +148,6 @@ export const cmScheduleApi = {
     postIdempotent<CmSnapshot>(`${root(id)}/snapshots/${row.id}/review`, {
       rowVersion: row.rowVersion,
     }),
-  template: () => api.get<CmEmailTemplate>("/site-settings/cm-schedule/email-template"),
-  setTemplate: (data: CmEmailTemplate) =>
-    api.put<CmEmailTemplate>("/site-settings/cm-schedule/email-template", data),
-  templatePreview: (data: CmEmailTemplate) =>
-    api.post<CmEmailTemplate>("/site-settings/cm-schedule/email-template/preview", data),
-  resolveEmail: (id: number, emailId: number, decision: "Retry" | "ConfirmReceived") =>
-    api.post(`/operational-projects/${id}/master-schedule/emails/${emailId}/resolve`, { decision }),
   policy: () => api.get<{ thresholdPercent: number }>("/site-settings/cm-schedule"),
   setPolicy: (thresholdPercent: number) =>
     api.put<{ thresholdPercent: number }>("/site-settings/cm-schedule", { thresholdPercent }),

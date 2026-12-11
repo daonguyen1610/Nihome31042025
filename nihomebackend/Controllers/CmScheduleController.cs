@@ -30,7 +30,7 @@ public sealed class CmScheduleController(CmScheduleService service, IProjectAcce
     [DelegableDecision(PendingApprovalSources.CmSchedule)]
     public Task<IActionResult> Decide(int projectId, int id, CmScheduleDecisionRequest request, CancellationToken ct) =>
         Run(projectId, caller => delegations.DecideAsync(caller, PendingApprovalSources.CmSchedule, id, ApprovalDelegationActions.Of(request.Approve),
-            actor => service.DecideAsync(projectId, id, request, actor, ct), ct), ct);
+            actor => service.DecideAsync(projectId, id, request, actor, ct, caller), ct), ct);
     [HttpPost("snapshots"), RequirePermission("construction.tasks", "view"), Idempotency("cm.schedule.capture", requireKey: true)]
     public Task<IActionResult> Capture(int projectId, CancellationToken ct) => Run(projectId, actor => service.CaptureAsync(projectId, actor, ct), ct);
     [HttpGet("baselines/{baselineId:int}/report"), RequirePermission("construction.tasks", "view")]
@@ -59,6 +59,11 @@ public sealed class CmScheduleController(CmScheduleService service, IProjectAcce
         {
             logger.LogWarning("CM schedule {Operation} conflicted for project {ProjectId}. Code {Code}. Refresh and retry. Correlation {CorrelationId}", Request.Path.Value, projectId, "CM_SCHEDULE_conflict", HttpContext.TraceIdentifier);
             return Conflict(new { code = "CM_SCHEDULE_conflict", message = "Dữ liệu đang được cập nhật. Tải lại tiến độ và thử lại." });
+        }
+        catch (ContractValidationException ex) when (ApprovalEmailErrors.BodyOf(ex) is { } body)
+        {
+            logger.LogWarning("CM schedule {Operation} blocked for project {ProjectId}. Code {Code}. Fix the approver's account. Correlation {CorrelationId}", Request.Path.Value, projectId, ex.Code, HttpContext.TraceIdentifier);
+            return BadRequest(body);
         }
         catch (CmScheduleException ex)
         {

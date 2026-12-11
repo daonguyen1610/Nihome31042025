@@ -29,7 +29,7 @@ public sealed class ProcurementEmails(AppDbContext db, ApprovalEmailService emai
 
     /// <summary>Blocks the submit when nobody may decide the BOQ or one decider has no valid email (FR-042).</summary>
     public async Task EnsureBoqDecidersAsync(ProjectBoqRevision revision, int submitterId, CancellationToken ct) =>
-        await Emails.EnsureDecidersAsync(await BoqDeciderIdsAsync(revision, submitterId, ct),
+        await Emails.EnsureDecidersAsync(BoqRequested, await BoqDeciderIdsAsync(revision, submitterId, ct),
             "approvalEmail.noDecider.boqRevision", "PM dự án hoặc thành viên Ban Giám đốc có quyền duyệt BOQ", ct);
 
     public async Task EnqueueBoqRequestsAsync(ProjectBoqRevision revision, int submitterId, CancellationToken ct)
@@ -53,7 +53,7 @@ public sealed class ProcurementEmails(AppDbContext db, ApprovalEmailService emai
 
     /// <summary>Blocks the submit when nobody may decide the request or one decider has no valid email (FR-042).</summary>
     public async Task EnsureRequestDecidersAsync(MaterialRequest request, CancellationToken ct) =>
-        await Emails.EnsureDecidersAsync(await RequestDeciderIdsAsync(request, ct),
+        await Emails.EnsureDecidersAsync(RequestRequested, await RequestDeciderIdsAsync(request, ct),
             request.RequiresBoardApproval ? "approvalEmail.noDecider.materialRequestBoard" : "approvalEmail.noDecider.materialRequest",
             request.RequiresBoardApproval
                 ? "thành viên Ban Giám đốc có quyền duyệt yêu cầu vật tư (vượt hạn mức A)"

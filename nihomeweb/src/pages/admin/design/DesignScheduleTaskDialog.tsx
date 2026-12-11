@@ -1,8 +1,8 @@
+import { useApprovalEmailSwitches } from "@/hooks/useApprovalEmailSwitches";
 import { useUiError } from "@/hooks/useUiError";
 import { getUiError } from "@/lib/apiError";
 import { FieldScope } from "@/components/ui/field-scope";
-import { projectMemberOption, projectMemberRole } from "@/lib/people";
-import { hasValidEmail } from "@/lib/validation";
+import { projectMemberOption, projectMemberRole, reachableWhen } from "@/lib/people";
 import { PeopleChecklist } from "@/components/admin/PeopleChecklist";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -169,6 +169,8 @@ export const DesignScheduleTaskDialog = ({
   onSaved,
   onReload,
 }: Props) => {
+  const emailRequired = useApprovalEmailSwitches()("design-task.review-requested");
+  const reachable = useMemo(() => reachableWhen(emailRequired), [emailRequired]);
   const uiError = useUiError();
   const { t } = useI18n();
   const [form, setForm] = useState<TaskForm>(emptyForm(initialPhaseId ?? phases[0]?.id ?? 0));
@@ -191,8 +193,8 @@ export const DesignScheduleTaskDialog = ({
     [activeMembers, form.assigneeMemberId],
   );
   const approversWithoutEmail = useMemo(
-    () => approverCandidates.filter((member) => !hasValidEmail(member)),
-    [approverCandidates],
+    () => approverCandidates.filter((member) => !reachable(member)),
+    [approverCandidates, reachable],
   );
   const availablePredecessors = useMemo(
     () => tasks.filter((item) => item.id !== task?.id),
@@ -653,7 +655,7 @@ export const DesignScheduleTaskDialog = ({
               ariaLabel={t("designProjects.schedule.field.approver")}
               placeholder={t("designProjects.schedule.field.approver")}
               options={approverCandidates
-                .filter(hasValidEmail)
+                .filter(reachable)
                 .map((member) => projectMemberOption(member, t))}
               {...invalid("approver")}
             />

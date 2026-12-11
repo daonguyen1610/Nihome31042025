@@ -32,8 +32,6 @@ public static class DbSeeder
             {
                 DisplayTimeZoneId = SiteSettings.DefaultTimeZoneId,
                 CurrencyCode = SiteSettings.DefaultCurrencyCode,
-                CmScheduleEmailSubjectTemplate = CmScheduleMailService.DefaultSubject,
-                CmScheduleEmailBodyTemplate = CmScheduleMailService.DefaultBody,
                 SiteName = SiteName,
                 SiteDescription = SiteDescription,
                 PrimaryEmail = "info@nihome.vn",
@@ -50,14 +48,10 @@ public static class DbSeeder
                 NewApplicationEmailBodyTemplate = NihomeBackend.Services.EmailTemplateFormatter.DefaultNewApplicationBody,
                 QuoteEmailSubjectTemplate = EmailTemplateFormatter.DefaultQuoteSubject,
                 QuoteEmailBodyTemplate = EmailTemplateFormatter.DefaultQuoteBody,
-                QuoteApprovalEmailSubjectTemplate = QuoteApprovalEmailTemplates.DefaultSubject,
-                QuoteApprovalEmailBodyTemplate = QuoteApprovalEmailTemplates.DefaultBody,
                 ContractRenewalEmailSubjectTemplate = ContractReminderTemplates.RenewalSubject,
                 ContractRenewalEmailBodyTemplate = ContractReminderTemplates.RenewalBody,
                 ContractEndEmailSubjectTemplate = ContractReminderTemplates.EndSubject,
                 ContractEndEmailBodyTemplate = ContractReminderTemplates.EndBody,
-                WorkPackageApprovalEmailSubjectTemplate = WorkPackageApprovalEmailTemplates.DefaultSubject,
-                WorkPackageApprovalEmailBodyTemplate = WorkPackageApprovalEmailTemplates.DefaultBody,
                 NotificationEmail = "nihome@nihome.vn",
                 CreatedAt = now,
                 UpdatedAt = now
@@ -157,16 +151,6 @@ public static class DbSeeder
                 existingSettings.QuoteEmailBodyTemplate = EmailTemplateFormatter.DefaultQuoteBody;
                 updated = true;
             }
-            if (string.IsNullOrWhiteSpace(existingSettings.QuoteApprovalEmailSubjectTemplate))
-            {
-                existingSettings.QuoteApprovalEmailSubjectTemplate = QuoteApprovalEmailTemplates.DefaultSubject;
-                updated = true;
-            }
-            if (string.IsNullOrWhiteSpace(existingSettings.QuoteApprovalEmailBodyTemplate))
-            {
-                existingSettings.QuoteApprovalEmailBodyTemplate = QuoteApprovalEmailTemplates.DefaultBody;
-                updated = true;
-            }
 
             if (string.IsNullOrWhiteSpace(existingSettings.ContractRenewalEmailSubjectTemplate))
             {
@@ -191,19 +175,6 @@ public static class DbSeeder
                 existingSettings.ContractEndEmailBodyTemplate == ContractReminderTemplates.LegacyEndBody)
             {
                 existingSettings.ContractEndEmailBodyTemplate = ContractReminderTemplates.EndBody;
-                updated = true;
-            }
-
-            if (string.IsNullOrWhiteSpace(existingSettings.WorkPackageApprovalEmailSubjectTemplate))
-            {
-                existingSettings.WorkPackageApprovalEmailSubjectTemplate = WorkPackageApprovalEmailTemplates.DefaultSubject;
-                updated = true;
-            }
-
-            if (string.IsNullOrWhiteSpace(existingSettings.WorkPackageApprovalEmailBodyTemplate) ||
-                existingSettings.WorkPackageApprovalEmailBodyTemplate == WorkPackageApprovalEmailTemplates.LegacyDefaultBody)
-            {
-                existingSettings.WorkPackageApprovalEmailBodyTemplate = WorkPackageApprovalEmailTemplates.DefaultBody;
                 updated = true;
             }
 

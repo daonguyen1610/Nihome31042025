@@ -3565,6 +3565,13 @@ namespace nihomebackend.Migrations
                     b.Property<int?>("ApprovalApproverUserId")
                         .HasColumnType("int");
 
+                    b.Property<string>("ApprovalCcUserIdsJson")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)")
+                        .HasDefaultValue("[]");
+
                     b.Property<bool>("ContractConditionsReviewed")
                         .HasColumnType("bit");
 
@@ -3614,6 +3621,9 @@ namespace nihomebackend.Migrations
                     b.Property<DateTime?>("SubmittedAt")
                         .HasColumnType("datetime2");
 
+                    b.Property<int?>("SubmittedByUserId")
+                        .HasColumnType("int");
+
                     b.Property<DateTime>("UpdatedAt")
                         .HasColumnType("datetime2");
 
@@ -3628,6 +3638,8 @@ namespace nihomebackend.Migrations
                     b.HasIndex("ApprovalApproverUserId");
 
                     b.HasIndex("ReviewedByUserId");
+
+                    b.HasIndex("SubmittedByUserId");
 
                     b.HasIndex("WorkPackageId")
                         .IsUnique();
@@ -9080,6 +9092,13 @@ namespace nihomebackend.Migrations
                     b.Property<int?>("ApprovalApproverUserId")
                         .HasColumnType("int");
 
+                    b.Property<string>("ApprovalCcUserIdsJson")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)")
+                        .HasDefaultValue("[]");
+
                     b.Property<DateTime?>("ApprovedAt")
                         .HasColumnType("datetime2");
 
@@ -9125,6 +9144,9 @@ namespace nihomebackend.Migrations
                     b.Property<DateTime?>("SubmittedAt")
                         .HasColumnType("datetime2");
 
+                    b.Property<int?>("SubmittedByUserId")
+                        .HasColumnType("int");
+
                     b.Property<string>("SupplierReference")
                         .IsRequired()
                         .HasMaxLength(120)
@@ -9152,6 +9174,8 @@ namespace nihomebackend.Migrations
                     b.HasIndex("ApprovedByUserId");
 
                     b.HasIndex("RejectedByUserId");
+
+                    b.HasIndex("SubmittedByUserId");
 
                     b.HasIndex("VendorId");
 
@@ -9329,6 +9353,13 @@ namespace nihomebackend.Migrations
 
                     b.Property<int?>("ApprovalApproverUserId")
                         .HasColumnType("int");
+
+                    b.Property<string>("ApprovalCcUserIdsJson")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)")
+                        .HasDefaultValue("[]");
 
                     b.Property<DateTime?>("ApprovedAt")
                         .HasColumnType("datetime2");
@@ -9794,84 +9825,6 @@ namespace nihomebackend.Migrations
                         .IsUnique();
 
                     b.ToTable("project_drive_folders", (string)null);
-                });
-
-            modelBuilder.Entity("NihomeBackend.Models.ProjectScheduleEmail", b =>
-                {
-                    b.Property<int>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("int");
-
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
-
-                    b.Property<int>("AttemptCount")
-                        .HasColumnType("int");
-
-                    b.Property<string>("Body")
-                        .IsRequired()
-                        .HasColumnType("nvarchar(max)");
-
-                    b.Property<int?>("CmScheduleBaselineId")
-                        .HasColumnType("int");
-
-                    b.Property<DateTime>("CreatedAt")
-                        .HasColumnType("datetime2");
-
-                    b.Property<DateTime?>("LastAttemptAt")
-                        .HasColumnType("datetime2");
-
-                    b.Property<string>("LastError")
-                        .HasMaxLength(1000)
-                        .HasColumnType("nvarchar(1000)");
-
-                    b.Property<DateTime?>("NextAttemptAt")
-                        .HasColumnType("datetime2");
-
-                    b.Property<int>("OperationalProjectId")
-                        .HasColumnType("int");
-
-                    b.Property<int?>("RecipientUserId")
-                        .HasColumnType("int");
-
-                    b.Property<DateTime?>("ReviewedAt")
-                        .HasColumnType("datetime2");
-
-                    b.Property<int?>("ReviewedByUserId")
-                        .HasColumnType("int");
-
-                    b.Property<int>("RevisionId")
-                        .HasColumnType("int");
-
-                    b.Property<DateTime?>("SentAt")
-                        .HasColumnType("datetime2");
-
-                    b.Property<string>("Status")
-                        .IsConcurrencyToken()
-                        .IsRequired()
-                        .HasMaxLength(30)
-                        .HasColumnType("nvarchar(30)");
-
-                    b.Property<string>("Subject")
-                        .IsRequired()
-                        .HasMaxLength(200)
-                        .HasColumnType("nvarchar(200)");
-
-                    b.Property<string>("ToEmail")
-                        .IsRequired()
-                        .HasMaxLength(254)
-                        .HasColumnType("nvarchar(254)");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("CmScheduleBaselineId");
-
-                    b.HasIndex("OperationalProjectId");
-
-                    b.HasIndex("RevisionId");
-
-                    b.HasIndex("Status", "NextAttemptAt", "Id");
-
-                    b.ToTable("project_schedule_emails", (string)null);
                 });
 
             modelBuilder.Entity("NihomeBackend.Models.ProjectScheduleItem", b =>
@@ -10575,77 +10528,6 @@ namespace nihomebackend.Migrations
                     b.HasIndex("ValidUntil");
 
                     b.ToTable("quotes", (string)null);
-                });
-
-            modelBuilder.Entity("NihomeBackend.Models.QuoteApprovalEmail", b =>
-                {
-                    b.Property<int>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("int");
-
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
-
-                    b.Property<int>("ApproverUserId")
-                        .HasColumnType("int");
-
-                    b.Property<DateTime?>("AttemptedAt")
-                        .HasColumnType("datetime2");
-
-                    b.Property<string>("Body")
-                        .IsRequired()
-                        .HasMaxLength(16000)
-                        .HasColumnType("nvarchar(max)");
-
-                    b.Property<string>("CcEmailsJson")
-                        .IsRequired()
-                        .HasMaxLength(20000)
-                        .HasColumnType("nvarchar(max)");
-
-                    b.Property<DateTime>("CreatedAt")
-                        .HasColumnType("datetime2");
-
-                    b.Property<string>("Decision")
-                        .HasMaxLength(20)
-                        .HasColumnType("nvarchar(20)");
-
-                    b.Property<string>("Kind")
-                        .IsRequired()
-                        .ValueGeneratedOnAdd()
-                        .HasMaxLength(20)
-                        .HasColumnType("nvarchar(20)")
-                        .HasDefaultValue("Request");
-
-                    b.Property<int>("QuoteId")
-                        .HasColumnType("int");
-
-                    b.Property<int?>("RecipientUserId")
-                        .HasColumnType("int");
-
-                    b.Property<DateTime?>("SentAt")
-                        .HasColumnType("datetime2");
-
-                    b.Property<string>("Status")
-                        .IsRequired()
-                        .HasMaxLength(30)
-                        .HasColumnType("nvarchar(30)");
-
-                    b.Property<string>("Subject")
-                        .IsRequired()
-                        .HasMaxLength(200)
-                        .HasColumnType("nvarchar(200)");
-
-                    b.Property<string>("ToEmail")
-                        .IsRequired()
-                        .HasMaxLength(254)
-                        .HasColumnType("nvarchar(254)");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("QuoteId", "CreatedAt");
-
-                    b.HasIndex("Status", "Kind");
-
-                    b.ToTable("quote_approval_emails", (string)null);
                 });
 
             modelBuilder.Entity("NihomeBackend.Models.QuoteApprovalLog", b =>
@@ -12394,12 +12276,6 @@ namespace nihomebackend.Migrations
                         .HasColumnType("decimal(9,4)")
                         .HasDefaultValue(5m);
 
-                    b.Property<string>("CmScheduleEmailBodyTemplate")
-                        .HasColumnType("nvarchar(max)");
-
-                    b.Property<string>("CmScheduleEmailSubjectTemplate")
-                        .HasColumnType("nvarchar(max)");
-
                     b.Property<string>("ContractEndEmailBodyTemplate")
                         .HasColumnType("nvarchar(max)");
 
@@ -12487,24 +12363,6 @@ namespace nihomebackend.Migrations
                         .HasColumnType("int")
                         .HasDefaultValue(100);
 
-                    b.Property<string>("ProjectScheduleEmailBodyTemplate")
-                        .HasColumnType("nvarchar(max)");
-
-                    b.Property<string>("ProjectScheduleEmailSubjectTemplate")
-                        .HasColumnType("nvarchar(max)");
-
-                    b.Property<string>("QuoteApprovalDecisionEmailBodyTemplate")
-                        .HasColumnType("nvarchar(max)");
-
-                    b.Property<string>("QuoteApprovalDecisionEmailSubjectTemplate")
-                        .HasColumnType("nvarchar(max)");
-
-                    b.Property<string>("QuoteApprovalEmailBodyTemplate")
-                        .HasColumnType("nvarchar(max)");
-
-                    b.Property<string>("QuoteApprovalEmailSubjectTemplate")
-                        .HasColumnType("nvarchar(max)");
-
                     b.Property<string>("QuoteEmailBodyTemplate")
                         .HasColumnType("nvarchar(max)");
 
@@ -12555,12 +12413,6 @@ namespace nihomebackend.Migrations
                     b.Property<decimal?>("VariationOrderApprovalLimit")
                         .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)");
-
-                    b.Property<string>("WorkPackageApprovalEmailBodyTemplate")
-                        .HasColumnType("nvarchar(max)");
-
-                    b.Property<string>("WorkPackageApprovalEmailSubjectTemplate")
-                        .HasColumnType("nvarchar(max)");
 
                     b.Property<int>("WorkTaskMaxFileSizeMb")
                         .ValueGeneratedOnAdd()
@@ -14664,87 +14516,6 @@ namespace nihomebackend.Migrations
                     b.ToTable("warehouse_receipt_lines", (string)null);
                 });
 
-            modelBuilder.Entity("NihomeBackend.Models.WorkPackageApprovalEmail", b =>
-                {
-                    b.Property<int>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("int");
-
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
-
-                    b.Property<DateTime?>("AttemptedAt")
-                        .HasColumnType("datetime2");
-
-                    b.Property<int>("AuthorUserId")
-                        .HasColumnType("int");
-
-                    b.Property<string>("Body")
-                        .IsRequired()
-                        .HasMaxLength(16000)
-                        .HasColumnType("nvarchar(max)");
-
-                    b.Property<string>("CcEmailsJson")
-                        .IsRequired()
-                        .HasMaxLength(20000)
-                        .HasColumnType("nvarchar(max)");
-
-                    b.Property<DateTime>("CreatedAt")
-                        .HasColumnType("datetime2");
-
-                    b.Property<string>("LeadEmail")
-                        .IsRequired()
-                        .HasMaxLength(254)
-                        .HasColumnType("nvarchar(254)");
-
-                    b.Property<string>("PreviewHash")
-                        .IsRequired()
-                        .HasMaxLength(64)
-                        .HasColumnType("nvarchar(64)");
-
-                    b.Property<int>("RecipientUserId")
-                        .HasColumnType("int");
-
-                    b.Property<int>("RecordId")
-                        .HasColumnType("int");
-
-                    b.Property<string>("RecordType")
-                        .IsRequired()
-                        .HasMaxLength(30)
-                        .HasColumnType("nvarchar(30)");
-
-                    b.Property<DateTime?>("SentAt")
-                        .HasColumnType("datetime2");
-
-                    b.Property<string>("Status")
-                        .IsRequired()
-                        .HasMaxLength(30)
-                        .HasColumnType("nvarchar(30)");
-
-                    b.Property<string>("Subject")
-                        .IsRequired()
-                        .HasMaxLength(200)
-                        .HasColumnType("nvarchar(200)");
-
-                    b.Property<string>("ToEmail")
-                        .IsRequired()
-                        .HasMaxLength(254)
-                        .HasColumnType("nvarchar(254)");
-
-                    b.Property<int>("WorkPackageId")
-                        .HasColumnType("int");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("PreviewHash")
-                        .IsUnique();
-
-                    b.HasIndex("WorkPackageId");
-
-                    b.HasIndex("Status", "CreatedAt");
-
-                    b.ToTable("work_package_approval_emails", (string)null);
-                });
-
             modelBuilder.Entity("NihomeBackend.Models.WorkTaskOverdueReminder", b =>
                 {
                     b.Property<long>("Id")
@@ -15844,6 +15615,11 @@ namespace nihomebackend.Migrations
                         .HasForeignKey("ReviewedByUserId")
                         .OnDelete(DeleteBehavior.NoAction);
 
+                    b.HasOne("NihomeBackend.Models.ApplicationUser", "SubmittedBy")
+                        .WithMany()
+                        .HasForeignKey("SubmittedByUserId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
                     b.HasOne("NihomeBackend.Models.DepartmentWorkPackage", "WorkPackage")
                         .WithOne("FinanceReview")
                         .HasForeignKey("NihomeBackend.Models.DepartmentFinanceReview", "WorkPackageId")
@@ -15853,6 +15629,8 @@ namespace nihomebackend.Migrations
                     b.Navigation("ApprovalApprover");
 
                     b.Navigation("ReviewedByUser");
+
+                    b.Navigation("SubmittedBy");
 
                     b.Navigation("WorkPackage");
                 });
@@ -17475,6 +17253,11 @@ namespace nihomebackend.Migrations
                         .HasForeignKey("RejectedByUserId")
                         .OnDelete(DeleteBehavior.NoAction);
 
+                    b.HasOne("NihomeBackend.Models.ApplicationUser", "SubmittedBy")
+                        .WithMany()
+                        .HasForeignKey("SubmittedByUserId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
                     b.HasOne("NihomeBackend.Models.Vendor", "Vendor")
                         .WithMany()
                         .HasForeignKey("VendorId")
@@ -17492,6 +17275,8 @@ namespace nihomebackend.Migrations
                     b.Navigation("ApprovedByUser");
 
                     b.Navigation("RejectedByUser");
+
+                    b.Navigation("SubmittedBy");
 
                     b.Navigation("Vendor");
 
@@ -17632,24 +17417,6 @@ namespace nihomebackend.Migrations
                         .IsRequired();
 
                     b.Navigation("OperationalProject");
-                });
-
-            modelBuilder.Entity("NihomeBackend.Models.ProjectScheduleEmail", b =>
-                {
-                    b.HasOne("NihomeBackend.Models.CmScheduleBaseline", "CmScheduleBaseline")
-                        .WithMany()
-                        .HasForeignKey("CmScheduleBaselineId")
-                        .OnDelete(DeleteBehavior.NoAction);
-
-                    b.HasOne("NihomeBackend.Models.ProjectScheduleRevision", "Revision")
-                        .WithMany()
-                        .HasForeignKey("RevisionId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-
-                    b.Navigation("CmScheduleBaseline");
-
-                    b.Navigation("Revision");
                 });
 
             modelBuilder.Entity("NihomeBackend.Models.ProjectScheduleItem", b =>
@@ -17887,17 +17654,6 @@ namespace nihomebackend.Migrations
                     b.Navigation("Owner");
 
                     b.Navigation("ProjectBoqRevision");
-                });
-
-            modelBuilder.Entity("NihomeBackend.Models.QuoteApprovalEmail", b =>
-                {
-                    b.HasOne("NihomeBackend.Models.Quote", "Quote")
-                        .WithMany("ApprovalEmails")
-                        .HasForeignKey("QuoteId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-
-                    b.Navigation("Quote");
                 });
 
             modelBuilder.Entity("NihomeBackend.Models.QuoteApprovalLog", b =>
@@ -19184,17 +18940,6 @@ namespace nihomebackend.Migrations
                     b.Navigation("WarehouseReceipt");
                 });
 
-            modelBuilder.Entity("NihomeBackend.Models.WorkPackageApprovalEmail", b =>
-                {
-                    b.HasOne("NihomeBackend.Models.DepartmentWorkPackage", "WorkPackage")
-                        .WithMany()
-                        .HasForeignKey("WorkPackageId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-
-                    b.Navigation("WorkPackage");
-                });
-
             modelBuilder.Entity("NihomeBackend.Models.WorkTaskOverdueReminder", b =>
                 {
                     b.HasOne("NihomeBackend.Models.DepartmentWorkTask", "WorkTask")
@@ -19526,8 +19271,6 @@ namespace nihomebackend.Migrations
 
             modelBuilder.Entity("NihomeBackend.Models.Quote", b =>
                 {
-                    b.Navigation("ApprovalEmails");
-
                     b.Navigation("ApprovalLogs");
 
                     b.Navigation("ChainApprovers");

@@ -75,7 +75,8 @@ public sealed class DepartmentWorkPackageServiceTests : IDisposable
             .ReturnsAsync((NihomeBackend.Models.DTOs.Responses.NotificationResponse?)null);
         _permissions.Setup(item => item.HasAsync(It.IsAny<int>(), "work.packages.verify", It.IsAny<CancellationToken>())).ReturnsAsync(true);
         _approvalEmails = new WorkPackageApprovalEmailService(_db, new EphemeralDataProtectionProvider(), _permissions.Object,
-            _email.Object, NullLogger<WorkPackageApprovalEmailService>.Instance,
+            new ApprovalEmailService(_db, _email.Object, _notifications.Object, NullLogger<ApprovalEmailService>.Instance),
+            NullLogger<WorkPackageApprovalEmailService>.Instance,
             TestHttpContext.ServedFrom("https://nicon.example.test"));
         _service = new DepartmentWorkPackageService(
             _db, _access.Object, _notifications.Object, NullLogger<DepartmentWorkPackageService>.Instance, _approvalEmails,
@@ -530,6 +531,15 @@ public sealed class DepartmentWorkPackageServiceTests : IDisposable
     /// </summary>
     private DepartmentWorkPackageService EmailingService()
     {
+        SeedApprovalEmailTemplates();
+        var queue = new ApprovalEmailService(_db, _email.Object, _notifications.Object, NullLogger<ApprovalEmailService>.Instance);
+        return new DepartmentWorkPackageService(_db, _access.Object, _notifications.Object,
+            NullLogger<DepartmentWorkPackageService>.Instance, _approvalEmails, _taskStorage.Object,
+            new WorkTaskEmails(queue, TestHttpContext.ServedFrom("https://nicon.example.test"), NullLogger<WorkTaskEmails>.Instance));
+    }
+
+    private void SeedApprovalEmailTemplates()
+    {
         _db.ApprovalEmailTemplates.AddRange(ApprovalEmailCatalog.All.Select(d => new ApprovalEmailTemplate
         {
             Code = d.Code,
@@ -537,10 +547,6 @@ public sealed class DepartmentWorkPackageServiceTests : IDisposable
             BodyVi = d.DefaultBody,
         }));
         _db.SaveChanges();
-        var queue = new ApprovalEmailService(_db, _email.Object, _notifications.Object, NullLogger<ApprovalEmailService>.Instance);
-        return new DepartmentWorkPackageService(_db, _access.Object, _notifications.Object,
-            NullLogger<DepartmentWorkPackageService>.Instance, _approvalEmails, _taskStorage.Object,
-            new WorkTaskEmails(queue, TestHttpContext.ServedFrom("https://nicon.example.test"), NullLogger<WorkTaskEmails>.Instance));
     }
 
     /// <summary>An active package with one task to confirm.</summary>
@@ -1588,15 +1594,16 @@ public sealed class DepartmentWorkPackageServiceTests : IDisposable
         storedOffer.RowVersion = BitConverter.GetBytes(1L);
         offer.RowVersion = Convert.ToBase64String(storedOffer.RowVersion);
         await _db.SaveChangesAsync();
+        SeedApprovalEmailTemplates();
         var preview = await _service.PreviewApprovalEmailAsync(package.Id, offer.Id, _procurementLead.Id);
         offer = (await _service.SubmitInputPriceOfferAsync(package.Id, offer.Id,
             new SubmitBusinessRecordRequest { RowVersion = offer.RowVersion, PreviewToken = preview.PreviewToken }, _procurementLead.Id))!;
-        Assert.Single(await _db.WorkPackageApprovalEmails.ToListAsync());
-        await _approvalEmails.SendPendingAsync(default);
-        _email.Verify(item => item.SendEmailAsync(procurementHead.Email, preview.Subject, preview.Body), Times.Once);
+        var request = Assert.Single(await _db.ApprovalEmails.ToListAsync());
+        Assert.Equal(procurementHead.Email, request.ToEmail);
+        Assert.Equal(preview.Body, request.Body);
         await _service.SubmitInputPriceOfferAsync(package.Id, offer.Id,
             new SubmitBusinessRecordRequest { RowVersion = offer.RowVersion, PreviewToken = preview.PreviewToken }, _procurementLead.Id);
-        Assert.Single(await _db.WorkPackageApprovalEmails.ToListAsync());
+        Assert.Single(await _db.ApprovalEmails.ToListAsync());
 
         package.LeadUserId = _procurementLead.Id;
         await _db.SaveChangesAsync();
@@ -1610,6 +1617,42 @@ public sealed class DepartmentWorkPackageServiceTests : IDisposable
 
         Assert.Equal("Approved", approved!.Status);
         Assert.Equal(112_200_000m, approved.GrandTotal);
+        var result = await _db.ApprovalEmails.SingleAsync(e => e.TemplateCode == "input-price-offer.approved");
+        Assert.Equal(_procurementLead.Id, result.ToUserId);
+    }
+
+    // Offers sent before phase 5 have no recorded sender: the result goes to the author.
+    [Fact]
+    public async Task OfferSentBeforePhase5_ResultGoesToTheAuthor()
+    {
+        SeedApprovalEmailTemplates();
+        var package = AddBusinessPackage(WorkPackagePurpose.ProcurementInputPricing, _procurementGroup, _procurementLead);
+        var approver = AddHead(_procurementGroup, canAssign: true);
+        var offer = new ProcurementInputPriceOffer
+        {
+            WorkPackageId = package.Id,
+            VendorId = _vendor.Id,
+            SupplierReference = "AP-CU-2026-001",
+            Currency = "VND",
+            ValidUntil = DateTime.UtcNow.AddDays(30),
+            Status = InputPriceOfferStatus.Submitted,
+            ApprovalApproverUserId = approver.Id,
+            CreatedByUserId = _procurementLead.Id,
+            RowVersion = BitConverter.GetBytes(1L),
+        };
+        _db.ProcurementInputPriceOffers.Add(offer);
+        await _db.SaveChangesAsync();
+
+        await _service.DecideInputPriceOfferAsync(package.Id, offer.Id, new DecideBusinessRecordRequest
+        {
+            Approved = false,
+            Reason = "Thiếu bảng so sánh giá",
+            RowVersion = Convert.ToBase64String(offer.RowVersion),
+        }, approver.Id);
+
+        var result = await _db.ApprovalEmails.SingleAsync();
+        Assert.Equal("input-price-offer.rejected", result.TemplateCode);
+        Assert.Equal(_procurementLead.Id, result.ToUserId);
     }
 
     // NICON: the person sending input prices for approval names the approver,
@@ -1643,6 +1686,7 @@ public sealed class DepartmentWorkPackageServiceTests : IDisposable
                 new WorkPackageApprovalRecipientsRequest { ApproverUserId = _warehouseStaff.Id }));
         Assert.Contains("người duyệt", selfChosen.Message, StringComparison.OrdinalIgnoreCase);
 
+        SeedApprovalEmailTemplates();
         var preview = await _service.PreviewApprovalEmailAsync(package.Id, offer.Id, _warehouseStaff.Id, default,
             new WorkPackageApprovalRecipientsRequest { ApproverUserId = _accountantLead.Id });
         Assert.Equal(_accountantLead.Email, preview.ToEmail);
@@ -1650,7 +1694,7 @@ public sealed class DepartmentWorkPackageServiceTests : IDisposable
             new SubmitBusinessRecordRequest { RowVersion = offer.RowVersion, PreviewToken = preview.PreviewToken }, _warehouseStaff.Id);
 
         Assert.Equal(_accountantLead.Id, submitted!.ApprovalApproverUserId);
-        Assert.Equal(_accountantLead.Id, (await _db.WorkPackageApprovalEmails.SingleAsync()).RecipientUserId);
+        Assert.Equal(_accountantLead.Id, (await _db.ApprovalEmails.SingleAsync()).ToUserId);
         // The chosen approver opens the package even outside the department and project,
         // and only they are offered the decision.
         var approverView = await _service.GetAsync(package.Id, _accountantLead.Id, canViewAll: false);
@@ -1688,31 +1732,43 @@ public sealed class DepartmentWorkPackageServiceTests : IDisposable
         Assert.True(options[0].IsDepartmentLead);
         Assert.Contains(options, option => option.UserId == _accountantLead.Id);
         Assert.DoesNotContain(options, option => option.UserId == _sales.Id);
-        Assert.DoesNotContain(options, option => option.UserId == inactive.Id || option.UserId == noEmail.Id);
+        Assert.DoesNotContain(options, option => option.UserId == inactive.Id);
+        // An approver without an email is listed with an empty address, so the dialog can name them (FR-042).
+        Assert.Contains(options, option => option.UserId == noEmail.Id && option.Email == "");
         // Someone outside the department cannot browse who approves its records.
         await Assert.ThrowsAsync<DepartmentWorkPackageScopeException>(() =>
             _service.ListInputPriceApproversAsync(package.Id, _sales.Id));
     }
 
     [Fact]
-    public async Task CcSuggestions_ListEveryActiveNiconUserWithAnEmail()
+    public async Task CcSuggestions_ListActiveNiconUsersWithAnEmailWhoCanOpenThePackage()
     {
         var package = AddBusinessPackage(WorkPackagePurpose.ProcurementInputPricing, _procurementGroup, _procurementLead);
         var inactive = AddUser("FORMER_BUYER", _procurementGroup);
         inactive.IsActive = false;
         var noEmail = AddUser("SITE_CLERK", _financeGroup);
         noEmail.Email = "";
+        var noView = AddUser("SITE_DRIVER", _financeGroup);
         await _db.SaveChangesAsync();
         // Approval rights do not matter for CC: nobody may approve here.
         _permissions.Setup(item => item.FilterByRolePermissionAsync(It.IsAny<IReadOnlyCollection<int>>(),
                 "work.packages.verify", It.IsAny<CancellationToken>()))
             .ReturnsAsync(new HashSet<int>());
+        // The email links to the package page, so a CC must be able to open it (decision 11/12/2026).
+        _permissions.Setup(item => item.FilterByRolePermissionAsync(It.IsAny<IReadOnlyCollection<int>>(),
+                "work.packages.view", It.IsAny<CancellationToken>()))
+            .ReturnsAsync((IReadOnlyCollection<int> ids, string _, CancellationToken _) =>
+                ids.Where(id => id != noView.Id).ToHashSet());
+        _permissions.Setup(item => item.FilterByRolePermissionAsync(It.IsAny<IReadOnlyCollection<int>>(),
+                "work.packages.view.all", It.IsAny<CancellationToken>()))
+            .ReturnsAsync((IReadOnlyCollection<int> ids, string _, CancellationToken _) => ids.ToHashSet());
 
         var contacts = await _service.ListEmailContactsAsync(package.Id, _warehouseStaff.Id);
 
         Assert.Contains(contacts, contact => contact.UserId == _sales.Id && contact.Email == _sales.Email);
         Assert.Contains(contacts, contact => contact.UserId == _accountantLead.Id);
         Assert.DoesNotContain(contacts, contact => contact.UserId == inactive.Id || contact.UserId == noEmail.Id);
+        Assert.DoesNotContain(contacts, contact => contact.UserId == noView.Id);
         // Someone outside the department cannot browse the directory through this package.
         await Assert.ThrowsAsync<DepartmentWorkPackageScopeException>(() =>
             _service.ListEmailContactsAsync(package.Id, _sales.Id));

@@ -285,11 +285,60 @@ public sealed class CmScheduleControllerTests(NihomeWebApplicationFactory factor
         var draft = refreshed.GetProperty("baselines")[0];
         var freshPreview = await ReadJsonAsync(await Client.GetAsync(Root(fixture.Project) + $"/baselines/{id}/email-preview"));
         var pending = await Post(fixture.Project, $"baselines/{id}/submit", new { rowVersion = TokenValue(draft), previewToken = freshPreview.GetProperty("previewToken").GetString() });
-        var email = await WithDbAsync(db => db.ProjectScheduleEmails.SingleAsync(x => x.CmScheduleBaselineId == id));
+        var email = (await EmailsAsync(id)).Single();
         email.Body.Should().Be(freshPreview.GetProperty("emails")[0].GetProperty("body").GetString());
         email.Subject.Should().Be(freshPreview.GetProperty("emails")[0].GetProperty("subject").GetString());
         await Post(fixture.Project, $"baselines/{id}/cancel", Token(pending));
-        (await WithDbAsync(db => db.ProjectScheduleEmails.SingleAsync(x => x.CmScheduleBaselineId == id))).Status.Should().Be(ProjectScheduleEmail.CancelledStatus);
+        var withdrawn = (await EmailsAsync(id)).Single(x => x.TemplateCode == CmScheduleNotifier.Withdrawn);
+        withdrawn.ToUserId.Should().Be(await User("PM"));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task CmAuthorSends_PmDecides_AndTheResultReachesTheAuthor(bool approve)
+    {
+        var fixture = await FixtureAsync();
+        var (author, pm) = (await User("DEPT_HEAD:CONSTRUCTION"), await User("PM"));
+        await Login("DEPT_HEAD:CONSTRUCTION");
+        var created = await Post(fixture.Project, "baselines", fixture.Payload);
+        var id = created.GetProperty("id").GetInt32();
+        using (var previewResponse = await Client.GetAsync(Root(fixture.Project) + $"/baselines/{id}/email-preview"))
+        {
+            var preview = await ReadJsonAsync(previewResponse);
+            preview.GetProperty("emailEnabled").GetBoolean().Should().BeTrue();
+            preview.GetProperty("emails")[0].GetProperty("toEmail").GetString().Should().Be(TestDataSeeder.BusinessRoleEmail("PM"));
+            preview.GetProperty("emails")[0].GetProperty("ccEmails")[0].GetString().Should().Be(TestDataSeeder.BusinessRoleEmail("DEPT_HEAD:CONSTRUCTION"));
+        }
+        var pending = await Post(fixture.Project, $"baselines/{id}/submit", await SubmitToken(fixture.Project, created));
+        (await EmailsAsync(id)).Should().ContainSingle(x => x.TemplateCode == CmScheduleNotifier.Requested && x.ToUserId == pm);
+
+        await Login("PM");
+        await Post(fixture.Project, $"baselines/{id}/decision", new { rowVersion = TokenValue(pending), approve, note = approve ? null : "Thiếu mốc lắp dựng kết cấu thép" });
+        var result = (await EmailsAsync(id)).Single(x => x.Kind == ApprovalEmail.KindResult);
+        result.TemplateCode.Should().Be(approve ? CmScheduleNotifier.Approved : CmScheduleNotifier.Rejected);
+        result.ToUserId.Should().Be(author);
+        result.CcEmailsJson.Should().Contain(TestDataSeeder.BusinessRoleEmail("PM"));
+    }
+
+    [Fact]
+    public async Task ProjectWithoutPm_CannotBeSent_AndNamesTheMissingRole()
+    {
+        var fixture = await FixtureAsync();
+        await Login("DEPT_HEAD:CONSTRUCTION");
+        var created = await Post(fixture.Project, "baselines", fixture.Payload);
+        var id = created.GetProperty("id").GetInt32();
+        await WithDbAsync(async db =>
+        {
+            (await db.OperationalProjects.SingleAsync(x => x.Id == fixture.Project)).ProjectManagerUserId = null;
+            await db.SaveChangesAsync();
+        });
+        using var preview = await Client.GetAsync(Root(fixture.Project) + $"/baselines/{id}/email-preview");
+        preview.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        var body = await ReadJsonAsync(preview);
+        body.GetProperty("code").GetString().Should().Be("APPROVAL_NO_DECIDER");
+        body.GetProperty("params").GetProperty("roleLabelKey").GetString().Should().Be("approvalEmail.noDecider.cmSchedule");
+        (await EmailsAsync(id)).Should().BeEmpty();
     }
 
     [Fact]
@@ -298,24 +347,28 @@ public sealed class CmScheduleControllerTests(NihomeWebApplicationFactory factor
         var fixture = await FixtureAsync();
         await Login("SUPER_ADMIN");
         var created = await Post(fixture.Project, "baselines", fixture.Payload);
-        var path = "/api/site-settings/cm-schedule/email-template";
-        var original = await ReadJsonAsync(await Client.GetAsync(path));
-        var body = original.GetProperty("body").GetString();
-        using var unsafeResponse = await Client.PutAsJsonAsync(path, new { subject = "CM", body = body + "<script>alert(1)</script>" });
+        var path = "/api/approval-emails/templates/" + CmScheduleNotifier.Requested;
+        var original = await WithDbAsync(db => db.ApprovalEmailTemplates.AsNoTracking().SingleAsync(t => t.Code == CmScheduleNotifier.Requested));
+        var rowVersion = Convert.ToBase64String(original.RowVersion);
+        using var unsafeResponse = await Client.PutAsJsonAsync(path, new { enabled = true, subject = "CM", body = original.BodyVi + "<script>alert(1)</script>", rowVersion });
         unsafeResponse.StatusCode.Should().Be(HttpStatusCode.BadRequest);
         try
         {
-            using var saved = await Client.PutAsJsonAsync(path, new { subject = "CM UPDATED · {{projectCode}} · {{version}}", body });
+            using var saved = await Client.PutAsJsonAsync(path, new { enabled = true, subject = "CM UPDATED · {{projectCode}} · {{version}}", body = original.BodyVi, rowVersion });
             saved.StatusCode.Should().Be(HttpStatusCode.OK, await saved.Content.ReadAsStringAsync());
             var preview = await ReadJsonAsync(await Client.GetAsync(Root(fixture.Project) + $"/baselines/{created.GetProperty("id").GetInt32()}/email-preview"));
             preview.GetProperty("emails")[0].GetProperty("subject").GetString().Should().StartWith("CM UPDATED");
             await Login("SITE_COMMANDER");
-            (await Client.PutAsJsonAsync(path, new { subject = "FORBIDDEN", body })).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+            (await Client.PutAsJsonAsync(path, new { enabled = true, subject = "FORBIDDEN", body = original.BodyVi, rowVersion })).StatusCode.Should().Be(HttpStatusCode.Forbidden);
         }
         finally
         {
-            await Login("SUPER_ADMIN");
-            (await Client.PutAsJsonAsync(path, original)).EnsureSuccessStatusCode();
+            await WithDbAsync(async db =>
+            {
+                var template = await db.ApprovalEmailTemplates.SingleAsync(t => t.Code == CmScheduleNotifier.Requested);
+                (template.SubjectVi, template.BodyVi, template.Enabled) = (original.SubjectVi, original.BodyVi, original.Enabled);
+                await db.SaveChangesAsync();
+            });
         }
     }
 
@@ -349,15 +402,17 @@ public sealed class CmScheduleControllerTests(NihomeWebApplicationFactory factor
         var id = created.GetProperty("id").GetInt32();
         await Post(fixture.Project, $"baselines/{id}/submit", await SubmitToken(fixture.Project, created));
         var path = $"/api/operational-projects/{fixture.Project}";
+        // A waiting email blocks the delete, so the first plan is taken once the request is sent.
+        await WithDbAsync(async db => { var email = await db.ApprovalEmails.SingleAsync(x => x.RefEntityType == CmScheduleNotifier.RefType && x.RefEntityId == id); email.Status = ApprovalEmail.Sent; await db.SaveChangesAsync(); });
         var impact = await ReadJsonAsync(await Client.GetAsync(path + "/deletion-impact"));
         impact.GetProperty("items").EnumerateArray().Should().Contain(x => x.GetProperty("key").GetString() == "operations.cmScheduleBaselines" && x.GetProperty("count").GetInt32() == 1);
-        await WithDbAsync(async db => { var email = await db.ProjectScheduleEmails.SingleAsync(x => x.CmScheduleBaselineId == id); email.Status = ProjectScheduleEmail.SendingStatus; await db.SaveChangesAsync(); });
+        await WithDbAsync(async db => { var email = await db.ApprovalEmails.SingleAsync(x => x.RefEntityType == CmScheduleNotifier.RefType && x.RefEntityId == id); email.Status = ApprovalEmail.Sending; await db.SaveChangesAsync(); });
         var blocked = await ReadJsonAsync(await Client.GetAsync(path + "/deletion-impact"));
         blocked.GetProperty("canDelete").GetBoolean().Should().BeFalse();
         using var stale = await Client.SendAsync(new HttpRequestMessage(HttpMethod.Delete, path) { Content = JsonContent.Create(new { planToken = impact.GetProperty("planToken").GetString(), confirmation = impact.GetProperty("requiredConfirmation").GetString() }) });
         stale.StatusCode.Should().Be(HttpStatusCode.Conflict);
         (await WithDbAsync(db => db.CmScheduleBaselines.AnyAsync(x => x.Id == id))).Should().BeTrue();
-        await WithDbAsync(async db => { var email = await db.ProjectScheduleEmails.SingleAsync(x => x.CmScheduleBaselineId == id); email.Status = ProjectScheduleEmail.SentStatus; await db.SaveChangesAsync(); });
+        await WithDbAsync(async db => { var email = await db.ApprovalEmails.SingleAsync(x => x.RefEntityType == CmScheduleNotifier.RefType && x.RefEntityId == id); email.Status = ApprovalEmail.Sent; await db.SaveChangesAsync(); });
         var finalImpact = await ReadJsonAsync(await Client.GetAsync(path + "/deletion-impact"));
         var rowVersion = await WithDbAsync(db => db.OperationalProjects.Where(x => x.Id == fixture.Project).Select(x => Convert.ToBase64String(x.RowVersion)).SingleAsync());
         using var deleted = await Client.SendAsync(new HttpRequestMessage(HttpMethod.Delete, path)
@@ -372,7 +427,7 @@ public sealed class CmScheduleControllerTests(NihomeWebApplicationFactory factor
         if (!deleted.IsSuccessStatusCode) throw new InvalidOperationException(await deleted.Content.ReadAsStringAsync());
         deleted.StatusCode.Should().BeOneOf(HttpStatusCode.NoContent, HttpStatusCode.Accepted);
         (await WithDbAsync(db => db.CmScheduleBaselines.AnyAsync(x => x.OperationalProjectId == fixture.Project))).Should().BeFalse();
-        (await WithDbAsync(db => db.ProjectScheduleEmails.AnyAsync(x => x.OperationalProjectId == fixture.Project))).Should().BeFalse();
+        (await EmailsAsync(id)).Should().BeEmpty();
     }
 
     private async Task<(int Project, int Leaf, object Payload)> FixtureAsync(string scenario = "")
@@ -384,9 +439,6 @@ public sealed class CmScheduleControllerTests(NihomeWebApplicationFactory factor
         {
             if (!await db.SiteSettings.AnyAsync()) db.SiteSettings.Add(new SiteSettings());
             await db.SaveChangesAsync();
-            var settings = await db.SiteSettings.FirstAsync();
-            settings.CmScheduleEmailSubjectTemplate ??= CmScheduleMailService.DefaultSubject;
-            settings.CmScheduleEmailBodyTemplate ??= CmScheduleMailService.DefaultBody;
             foreach (var key in new[] { "cmSchedule.approvalNotification", "cmSchedule.delayNotification" })
                 if (!await db.Translations.AnyAsync(x => x.Key == key && x.LanguageCode == "vi")) db.Translations.Add(new Translation { Key = key, LanguageCode = "vi", Value = "Tiến độ CM phiên bản {version}" });
             var customer = new Customer { Name = "Chủ đầu tư nhà máy Long An", Type = CustomerType.Company, SourceCode = "referral" };
@@ -439,6 +491,8 @@ public sealed class CmScheduleControllerTests(NihomeWebApplicationFactory factor
         var preview = await ReadJsonAsync(response);
         return new { rowVersion = TokenValue(row), previewToken = preview.GetProperty("previewToken").GetString() };
     }
+    private Task<List<ApprovalEmail>> EmailsAsync(int baselineId) => WithDbAsync(db => db.ApprovalEmails.AsNoTracking()
+        .Where(x => x.RefEntityType == CmScheduleNotifier.RefType && x.RefEntityId == baselineId).ToListAsync());
     private static string Root(int project) => $"/api/operational-projects/{project}/construction/schedule";
     private static string TokenValue(JsonElement row) => row.GetProperty("rowVersion").GetString()!;
     private static object Token(JsonElement row) => new { rowVersion = TokenValue(row) };

@@ -158,103 +158,13 @@ public class SiteSettingsControllerTests : IntegrationTestBase
         var configured = await ReadJsonAsync(await Client.GetAsync(path));
         configured.TryGetProperty("sharedBusinessEmailLayoutTemplate", out _).Should().BeFalse();
         foreach (var property in new[] { "otpEmailBodyTemplate", "newApplicationEmailBodyTemplate",
-            "quoteEmailBodyTemplate", "projectScheduleEmailBodyTemplate" })
+            "quoteEmailBodyTemplate" })
         {
             var body = configured.GetProperty(property).GetString();
             body.Should().Contain("font-family:Arial,sans-serif");
             body.Should().Contain("max-width:600px");
         }
-
-        var preview = await Client.PostAsJsonAsync(path + "/project-schedule/preview", new
-        {
-            subject = NihomeBackend.Services.ProjectScheduleEmailTemplates.DefaultSubject,
-            body = NihomeBackend.Services.ProjectScheduleEmailTemplates.DefaultBody
-        });
-        preview.StatusCode.Should().Be(HttpStatusCode.OK);
-        (await ReadJsonAsync(preview)).GetProperty("body").GetString().Should().Contain("max-width:600px");
-    }
-
-    [Fact]
-    public async Task ProjectSchedulePreview_UsesServerRenderingAndRequiresManagementPermission()
-    {
-        const string path = "/api/site-settings/email-templates/project-schedule/preview";
-        var request = new
-        {
-            subject = "NICON · {{eventName}} · {{projectCode}} · v{{version}}",
-            body = NihomeBackend.Services.ProjectScheduleEmailTemplates.DefaultBody,
-        };
-
-        (await Client.PostAsJsonAsync(path, request)).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
-        await AuthTestHelper.AuthenticateAsync(Client,
-            client => AuthTestHelper.LoginAsRoleAsync(client, "SALE"));
-        (await Client.PostAsJsonAsync(path, request)).StatusCode.Should().Be(HttpStatusCode.Forbidden);
-
-        await AuthTestHelper.AuthenticateAsync(Client, AuthTestHelper.LoginAsAdminAsync);
-        using var previewResponse = await Client.PostAsJsonAsync(path, request);
-        previewResponse.StatusCode.Should().Be(HttpStatusCode.OK);
-        var preview = await ReadJsonAsync(previewResponse);
-        preview.GetProperty("subject").GetString().Should().Contain("PJ-2026-001");
-        preview.GetProperty("body").GetString().Should().Contain("Nguyễn Văn An");
-        preview.GetProperty("body").GetString().Should().Contain("<table role=\"presentation\"");
-        preview.GetProperty("body").GetString().Should().NotContain("{{");
-
-        using var invalidResponse = await Client.PostAsJsonAsync(path,
-            new { request.subject, body = "<script>{{changeSummary}}</script>" });
-        invalidResponse.StatusCode.Should().Be(HttpStatusCode.BadRequest);
-    }
-
-    [Fact]
-    public async Task ScheduleEmailReview_RequiresSettingsAccessAndListsExhaustedMessages()
-    {
-        const string path = "/api/site-settings/email-templates/project-schedule/needs-review";
-        (await Client.GetAsync(path)).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
-        await AuthTestHelper.AuthenticateAsync(Client,
-            client => AuthTestHelper.LoginAsRoleAsync(client, "SALE"));
-        (await Client.GetAsync(path)).StatusCode.Should().Be(HttpStatusCode.Forbidden);
-
-        var emailId = await WithDbAsync(async db =>
-        {
-            var project = new OperationalProject
-            {
-                Code = $"PJ-REVIEW-{Guid.NewGuid():N}"[..22],
-                Name = "Công trình kiểm tra email tiến độ",
-                Customer = new Customer { Name = "Khách hàng NICON" },
-            };
-            db.OperationalProjects.Add(project);
-            await db.SaveChangesAsync();
-            var revision = new ProjectScheduleRevision
-            {
-                OperationalProjectId = project.Id,
-                Version = 2,
-                Status = ProjectScheduleRevisionStatus.Published,
-                CreatedByUserId = 1,
-                RowVersion = [1],
-            };
-            db.ProjectScheduleRevisions.Add(revision);
-            await db.SaveChangesAsync();
-            var email = new ProjectScheduleEmail
-            {
-                OperationalProjectId = project.Id,
-                RevisionId = revision.Id,
-                ToEmail = "review@nihome.test",
-                Subject = "Cần kiểm tra tiến độ",
-                Body = "<p>Kiểm tra</p>",
-                Status = ProjectScheduleEmail.NeedsReviewStatus,
-                AttemptCount = 5,
-            };
-            db.ProjectScheduleEmails.Add(email);
-            await db.SaveChangesAsync();
-            return email.Id;
-        });
-
-        await AuthTestHelper.AuthenticateAsync(Client, AuthTestHelper.LoginAsAdminAsync);
-        using var response = await Client.GetAsync(path);
-        response.StatusCode.Should().Be(HttpStatusCode.OK);
-        var items = await ReadJsonAsync(response);
-        items.EnumerateArray().Should().Contain(item =>
-            item.GetProperty("id").GetInt32() == emailId &&
-            item.GetProperty("attemptCount").GetInt32() == 5 &&
-            item.GetProperty("projectCode").GetString()!.StartsWith("PJ-REVIEW-"));
+        configured.TryGetProperty("projectScheduleEmailBodyTemplate", out _).Should().BeFalse();
     }
 
     [Fact]

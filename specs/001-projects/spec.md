@@ -209,7 +209,7 @@ Người quản lý dự án lập tiến độ tổng dạng WBS các mốc có
 5. **Given** công việc liên kết bị lệch ra ngoài ngày WBS mới, hoặc mốc nó tham chiếu bị xóa, **When** phát hành, **Then** server từ chối.
 6. **Given** phát hành bản mới, **Then** người thực hiện bị ảnh hưởng nhận thông báo kèm ngày mới. Lịch phòng ban không tự đổi ngày.
 7. **Given** gửi duyệt hoặc phát hành, **Then** có xem trước email thực tế của từng người nhận. Đổi người nhận, nội dung, hoặc quá 15 phút thì xem trước lại.
-8. **Given** email lỗi, **Then** gửi lại tự động. Sau 5 lần thất bại chuyển `NeedsReview` và PM nhận cảnh báo.
+8. **Given** email lỗi, **Then** gửi lại tự động qua hàng đợi email duyệt chung. Lỗi lần thứ 5 chuyển Cần xử lý (`NeedsAction`), người có quyền cài đặt hệ thống nhận cảnh báo và bấm Gửi lại ở Hàng đợi email (`/admin/email-queue`) (issue #571 giai đoạn 5).
 
 ### User Story 8 - Hồ sơ Thi công thuộc Dự án (Priority: P2)
 

@@ -1,60 +1,84 @@
-using NihomeBackend.Infrastructure;
-using System.Data;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
+using NihomeBackend.Constants;
 using NihomeBackend.Data;
 using NihomeBackend.Models;
 using NihomeBackend.Models.DTOs.Requests;
 using NihomeBackend.Models.DTOs.Responses;
-using MimeKit;
 
 namespace NihomeBackend.Services;
 
+/// <summary>The approval email the sender previews: To, CC and content, or no content when the email is switched off.</summary>
+public sealed record WorkPackageApprovalPreview(string PreviewToken, string ToEmail, string Subject, string Body,
+    IReadOnlyList<string>? CcEmails = null, bool EmailEnabled = true);
+
+/// <summary>What a submit fixes on the record: when it was sent, to whom, and who is copied on the result.</summary>
+public sealed record WorkPackageApprovalQueued(DateTime SubmittedAt, int ApproverUserId, string CcUserIdsJson);
+
+/// <summary>
+/// The approval emails of a work package's input price offer, finance review and BOQ, on the shared approval
+/// queue (FR-036). The sender picks the approver and the CC from active NICON users (decision 10/12/2026).
+/// </summary>
 public sealed class WorkPackageApprovalEmailService(AppDbContext db, IDataProtectionProvider protection,
-    IPermissionService permissions, IEmailService email, ILogger<WorkPackageApprovalEmailService> logger,
-    IHttpContextAccessor httpContextAccessor)
+    IPermissionService permissions, ApprovalEmailService emails, ILogger<WorkPackageApprovalEmailService> logger,
+    IHttpContextAccessor httpContextAccessor) : ApprovalEmailNotifier(emails, httpContextAccessor, logger)
 {
-    private readonly IDataProtector protector = protection.CreateProtector("WorkPackageApproval.Preview.v1");
-    private sealed record Preview(int UserId, string Hash, DateTime ExpiresAt,
-        string? ToEmail = null, string[]? CcEmails = null, int? ApproverId = null);
+    public const string InputPriceOfferType = "InputPriceOffer";
+    public const string FinanceReviewType = "FinanceReview";
+    public const string BoqType = "ProjectBoqRevision";
+    public const int MaxCc = 20;
+
+    private sealed record Flow(string CodePrefix, string RefType, string Label);
+
+    private static readonly Dictionary<string, Flow> Flows = new()
+    {
+        [InputPriceOfferType] = new("input-price-offer", EntityTypes.ProcurementInputPriceOffer, "Báo giá đầu vào"),
+        [FinanceReviewType] = new("finance-review", EntityTypes.DepartmentFinanceReview, "Hồ sơ rà soát tài chính"),
+        [BoqType] = new("work-package-boq", EntityTypes.ProjectBoqRevision, "BOQ báo giá đầu vào"),
+    };
+
+    private readonly IDataProtector protector = protection.CreateProtector("WorkPackageApproval.Preview.v2");
+    private sealed record Preview(int UserId, string Hash, DateTime ExpiresAt, int ApproverId, int[] CcUserIds);
     private static string Hash(string value) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(value)));
 
-    private async Task<(WorkPackageApprovalPreview Email, int RecipientId, string Hash, string LeadEmail)> RenderAsync(
-        DepartmentWorkPackage package, string recordType, int recordId, string reference,
-        int authorId, string rowVersion, int callerId, CancellationToken ct,
-        WorkPackageApprovalRecipientsRequest? recipients = null)
+    private static Flow FlowOf(string recordType) => Flows[recordType];
+
+    /// <summary>The record type a queued row belongs to, from its ref.</summary>
+    public static string RecordTypeOf(string refType) => Flows.First(flow => flow.Value.RefType == refType).Key;
+
+    /// <summary>The approval emails of a work package's records on the shared queue.</summary>
+    public static IQueryable<ApprovalEmail> EmailsOf(AppDbContext db, int packageId) => db.ApprovalEmails.Where(email =>
+        (email.RefEntityType == EntityTypes.ProcurementInputPriceOffer &&
+            db.ProcurementInputPriceOffers.Any(offer => offer.Id == email.RefEntityId && offer.WorkPackageId == packageId)) ||
+        (email.RefEntityType == EntityTypes.DepartmentFinanceReview &&
+            db.DepartmentFinanceReviews.Any(review => review.Id == email.RefEntityId && review.WorkPackageId == packageId)) ||
+        (email.RefEntityType == EntityTypes.ProjectBoqRevision && email.TemplateCode.StartsWith("work-package-boq.") &&
+            db.ProjectBoqRevisions.Any(revision => revision.Id == email.RefEntityId && revision.SourceWorkPackageId == packageId)));
+
+    private sealed record Rendered(ApprovalEmail? Row, int ApproverId, int[] CcUserIds, Dictionary<string, string> Values,
+        string Link, string Hash);
+
+    private async Task<Rendered> RenderAsync(DepartmentWorkPackage package, string recordType, int recordId, string reference,
+        int authorId, string rowVersion, int callerId, int? chosenApproverId, IReadOnlyCollection<int> ccUserIds,
+        CancellationToken ct)
     {
         // The sender names the approver (NICON); the department lead when none is chosen.
-        var approverId = recipients?.ApproverUserId ?? package.LeadUserId;
-        var recipient = await db.Users.AsNoTracking().SingleOrDefaultAsync(item => item.Id == approverId, ct);
-        if (recipient is not null && recipient.Id == authorId)
+        var approverId = chosenApproverId ?? package.LeadUserId;
+        var approver = await db.Users.AsNoTracking().SingleOrDefaultAsync(item => item.Id == approverId, ct);
+        if (approver is not null && approver.Id == authorId)
             throw new DepartmentWorkPackageOperationException("Người duyệt phải khác người lập hồ sơ. Hãy chọn một người duyệt khác.");
-        if (recipient is null || !recipient.IsActive || string.IsNullOrWhiteSpace(recipient.Email) ||
-            recipient.Email.Trim().Length > 254 || !ContactValidation.IsValidEmail(recipient.Email) ||
-            !await permissions.HasAsync(recipient.Id, "work.packages.verify", ct))
-            throw new DepartmentWorkPackageOperationException("Người duyệt phải đang hoạt động, có quyền duyệt nhóm công việc và email hợp lệ (ví dụ: ten@nicon.vn). Hãy chọn người duyệt khác.");
-        var sender = await db.Users.AsNoTracking().SingleAsync(item => item.Id == callerId, ct);
-        var toEmail = NormalizeEmail(recipients?.ToEmail ?? recipient.Email, "To");
-        var ccEmails = NormalizeCc(recipients?.CcEmails ?? [], toEmail);
-        var template = WorkPackageApprovalEmailTemplates.Get(await db.SiteSettings.AsNoTracking().FirstOrDefaultAsync(ct));
-        var rendered = WorkPackageApprovalEmailTemplates.Render(template, new(StringComparer.OrdinalIgnoreCase)
-        {
-            ["recipientName"] = recipient.FullName ?? recipient.Email,
-            ["workPackageCode"] = package.Code,
-            ["workPackageName"] = package.Name,
-            ["recordType"] = recordType switch
-            {
-                "InputPriceOffer" => "Báo giá đầu vào",
-                "ProjectBoqRevision" => "BOQ báo giá đầu vào",
-                _ => "Hồ sơ rà soát tài chính",
-            },
-            ["recordReference"] = reference,
-            ["senderName"] = sender.FullName ?? sender.Email,
-            ["workPackageUrl"] = $"{GetPublicOrigin()}/admin/work-packages/{package.Id}",
-        });
+        if (approver is null || !approver.IsActive || !await permissions.HasAsync(approver.Id, "work.packages.verify", ct))
+            throw new DepartmentWorkPackageOperationException("Người duyệt phải đang hoạt động và có quyền duyệt nhóm công việc. Hãy chọn người duyệt khác.");
+        var flow = FlowOf(recordType);
+        await Emails.EnsureReachableAsync(flow.CodePrefix + ".requested", [approver.Id], ct);
+        var cc = await NormalizeCcAsync(ccUserIds, approver.Id, ct);
+        var values = await ValuesAsync(package, flow, reference, callerId, ct);
+        var link = PackageLink(package.Id);
+        var row = await Emails.PreviewRequestAsync(flow.CodePrefix + ".requested", flow.RefType, recordId, approver.Id,
+            callerId, new HashSet<int> { authorId, callerId }, values, link, ct, cc);
         var hash = Hash(JsonSerializer.Serialize(new
         {
             PackageId = package.Id,
@@ -64,61 +88,61 @@ public sealed class WorkPackageApprovalEmailService(AppDbContext db, IDataProtec
             recordId,
             authorId,
             rowVersion,
-            RecipientId = recipient.Id,
-            recipient.Email,
-            toEmail,
-            ccEmails,
-            rendered.Subject,
-            rendered.Body
+            ApproverId = approver.Id,
+            cc,
+            Email = row is null ? null : new { row.ToEmail, row.CcEmailsJson, row.Subject, row.Body },
         }));
-        return (new("", toEmail, rendered.Subject, rendered.Body, ccEmails), recipient.Id, hash, recipient.Email.Trim());
+        return new(row, approver.Id, cc, values, link, hash);
+    }
+
+    private async Task<Dictionary<string, string>> ValuesAsync(DepartmentWorkPackage package, Flow flow, string reference,
+        int senderId, CancellationToken ct) => new()
+        {
+            ["senderName"] = await Emails.NameOfAsync(senderId, ct),
+            ["workPackageCode"] = package.Code,
+            ["workPackageName"] = package.Name,
+            ["recordType"] = flow.Label,
+            ["recordReference"] = reference,
+        };
+
+    /// <summary>CC is picked from active NICON users by id: at most 20, without the approver.</summary>
+    private async Task<int[]> NormalizeCcAsync(IReadOnlyCollection<int> userIds, int approverId, CancellationToken ct)
+    {
+        var ids = userIds.Where(id => id != approverId).Distinct().Order().ToArray();
+        if (ids.Length > MaxCc)
+            throw new DepartmentWorkPackageOperationException($"CC chỉ được có tối đa {MaxCc} người.");
+        var active = await db.Users.AsNoTracking().Where(user => ids.Contains(user.Id) && user.IsActive)
+            .Select(user => user.Id).ToListAsync(ct);
+        if (active.Count != ids.Length)
+            throw new DepartmentWorkPackageOperationException("Người nhận CC phải là người dùng NICON đang hoạt động. Hãy chọn lại CC.");
+        return ids;
     }
 
     /// <summary>
-    /// An absolute link for a notification email, or the relative path when no
-    /// public origin is configured: an assignment must not fail over a link.
+    /// An absolute link for a notification email, or the relative path when the address is unknown:
+    /// an assignment must not fail over a link.
     /// </summary>
-    public string PublicLinkOrPath(string path)
-    {
-        try { return GetPublicOrigin() + path; }
-        catch (DepartmentWorkPackageOperationException) { return path; }
-    }
+    public string PublicLinkOrPath(string path) => RequestOrigin is { } origin ? origin + path : path;
 
     // Links use the address the user is working on (no configuration on production).
-    private string GetPublicOrigin() =>
-        PublicOrigin.FromRequest(httpContextAccessor.HttpContext?.Request)
-        ?? throw new DepartmentWorkPackageOperationException(
-            "Không xác định được địa chỉ trang NICON để gửi link nhóm công việc. Hãy thao tác lại từ trình duyệt.");
-
-    private static string NormalizeEmail(string? value, string field)
-    {
-        var normalized = value?.Trim() ?? "";
-        if (normalized.Length == 0 || !ContactValidation.IsValidEmail(normalized) ||
-            !MailboxAddress.TryParse(normalized, out var mailbox) || mailbox is null || mailbox.Address != normalized || !string.IsNullOrEmpty(mailbox.Name))
-            throw new DepartmentWorkPackageOperationException($"Email {field} phải là một địa chỉ hợp lệ, tối đa 150 ký tự (ví dụ: ten@nicon.vn).");
-        return normalized;
-    }
-
-    private static string[] NormalizeCc(IReadOnlyCollection<string> addresses, string toEmail)
-    {
-        if (addresses.Count > 20) throw new DepartmentWorkPackageOperationException("CC chỉ được có tối đa 20 địa chỉ email.");
-        return addresses.Select(address => NormalizeEmail(address, "CC"))
-            .Where(address => !address.Equals(toEmail, StringComparison.OrdinalIgnoreCase))
-            .Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
-    }
+    private string PackageLink(int packageId) =>
+        (RequestOrigin ?? throw new DepartmentWorkPackageOperationException(
+            "Không xác định được địa chỉ trang NICON để gửi link nhóm công việc. Hãy thao tác lại từ trình duyệt."))
+        + $"/admin/work-packages/{packageId}";
 
     public async Task<WorkPackageApprovalPreview> PreviewAsync(DepartmentWorkPackage package, string type,
         int id, string reference, int authorId, string rowVersion, int callerId, CancellationToken ct,
         WorkPackageApprovalRecipientsRequest? recipients = null)
     {
-        var rendered = await RenderAsync(package, type, id, reference, authorId, rowVersion, callerId, ct, recipients);
-        return rendered.Email with
-        {
-            PreviewToken = protector.Protect(JsonSerializer.Serialize(
-            new Preview(callerId, rendered.Hash, DateTime.UtcNow.AddMinutes(15), rendered.Email.ToEmail,
-                rendered.Email.CcEmails?.ToArray(), rendered.RecipientId))
-            )
-        };
+        var rendered = await RenderAsync(package, type, id, reference, authorId, rowVersion, callerId,
+            recipients?.ApproverUserId, recipients?.CcUserIds ?? [], ct);
+        var token = protector.Protect(JsonSerializer.Serialize(new Preview(callerId, rendered.Hash,
+            DateTime.UtcNow.AddMinutes(15), rendered.ApproverId, rendered.CcUserIds)));
+        var row = rendered.Row;
+        var toEmail = row?.ToEmail ?? await db.Users.AsNoTracking().Where(user => user.Id == rendered.ApproverId)
+            .Select(user => user.Email!.Trim()).SingleAsync(ct);
+        return new(token, toEmail, row?.Subject ?? "", row?.Body ?? "",
+            JsonSerializer.Deserialize<string[]>(row?.CcEmailsJson ?? "[]"), row is not null);
     }
 
     /// <summary>
@@ -128,21 +152,29 @@ public sealed class WorkPackageApprovalEmailService(AppDbContext db, IDataProtec
     public async Task<IReadOnlyList<WorkPackageApproverOption>> ListApproverCandidatesAsync(
         DepartmentWorkPackage package, CancellationToken ct)
     {
-        var users = await ListContactsAsync(package, ct);
+        // People without an email are listed too, so the dialog can name them; choosing one is refused (FR-042).
+        var users = await ListContactsAsync(package, includeWithoutEmail: true, ct);
         var approvers = await permissions.FilterByRolePermissionAsync(
             users.Select(user => user.UserId).ToList(), "work.packages.verify", ct);
         return users.Where(user => approvers.Contains(user.UserId)).ToList();
     }
 
-    /// <summary>Every active NICON user with a valid email: anyone may be copied.</summary>
+    /// <summary>The people among <paramref name="userIds"/> whose role opens work packages, and those who read every one.</summary>
+    public async Task<(IReadOnlySet<int> Openers, IReadOnlySet<int> ViewAll)> PackageRightsAsync(
+        IReadOnlyCollection<int> userIds, CancellationToken ct) =>
+        (await permissions.FilterByRolePermissionAsync(userIds, "work.packages.view", ct),
+            await permissions.FilterByRolePermissionAsync(userIds, "work.packages.view.all", ct));
+
+    /// <summary>Every active NICON user with a valid email; the package service keeps only those who may open the package.</summary>
     public Task<IReadOnlyList<WorkPackageApproverOption>> ListEmailContactsAsync(
-        DepartmentWorkPackage package, CancellationToken ct) => ListContactsAsync(package, ct);
+        DepartmentWorkPackage package, CancellationToken ct) =>
+        ListContactsAsync(package, includeWithoutEmail: false, ct);
 
     private async Task<IReadOnlyList<WorkPackageApproverOption>> ListContactsAsync(
-        DepartmentWorkPackage package, CancellationToken ct)
+        DepartmentWorkPackage package, bool includeWithoutEmail, CancellationToken ct)
     {
         var users = await db.Users.AsNoTracking()
-            .Where(user => user.IsActive && user.Email != null && user.Email != "")
+            .Where(user => user.IsActive && (includeWithoutEmail || (user.Email != null && user.Email != "")))
             .Select(user => new
             {
                 user.Id,
@@ -154,98 +186,51 @@ public sealed class WorkPackageApprovalEmailService(AppDbContext db, IDataProtec
                     ? null : user.Department.LabelKey,
             }).ToListAsync(ct);
         return users
-            .Where(user => ContactValidation.IsValidEmail(user.Email!))
-            .Select(user => new WorkPackageApproverOption(user.Id, user.FullName ?? user.Email!, user.Email!.Trim(),
+            .Where(user => includeWithoutEmail || ContactValidation.IsValidEmail(user.Email!))
+            .Select(user => new WorkPackageApproverOption(user.Id, user.FullName ?? user.Email ?? "", user.Email?.Trim() ?? "",
                 user.RoleLabelKey, user.RoleName, user.DepartmentLabelKey, user.Id == package.LeadUserId))
             .OrderByDescending(user => user.IsDepartmentLead).ThenBy(user => user.Name, StringComparer.CurrentCulture)
             .ToList();
     }
 
-    /// <returns>When it was queued, and the approver it was sent to.</returns>
-    public async Task<(DateTime SubmittedAt, int ApproverUserId)> QueueAsync(DepartmentWorkPackage package, string type, int id, string reference,
+    /// <summary>Queues the request the sender previewed; saved by the caller together with the record.</summary>
+    public async Task<WorkPackageApprovalQueued> QueueAsync(DepartmentWorkPackage package, string type, int id, string reference,
         int authorId, string rowVersion, int callerId, string? token, CancellationToken ct)
     {
         Preview? preview;
         try { preview = JsonSerializer.Deserialize<Preview>(protector.Unprotect(token ?? "")); }
         catch (Exception error) when (error is CryptographicException or JsonException or ArgumentException)
         { throw new DepartmentWorkPackageOperationException("Vui lòng xem trước email trước khi gửi duyệt."); }
-        var rendered = await RenderAsync(package, type, id, reference, authorId, rowVersion, callerId, ct,
-            new() { ToEmail = preview?.ToEmail, CcEmails = preview?.CcEmails?.ToList() ?? [], ApproverUserId = preview?.ApproverId });
-        if (preview is null || preview.UserId != callerId || preview.ExpiresAt < DateTime.UtcNow || preview.Hash != rendered.Hash)
+        if (preview is null || preview.UserId != callerId || preview.ExpiresAt < DateTime.UtcNow)
+            throw new DepartmentWorkPackageOperationException("Bản xem trước đã hết hạn. Vui lòng xem trước email lại trước khi gửi duyệt.");
+        var rendered = await RenderAsync(package, type, id, reference, authorId, rowVersion, callerId,
+            preview.ApproverId, preview.CcUserIds, ct);
+        if (preview.Hash != rendered.Hash)
             throw new DepartmentWorkPackageOperationException("Hồ sơ, người nhận hoặc mẫu email đã thay đổi. Vui lòng xem trước email lại trước khi gửi duyệt.");
-        var createdAt = DateTime.UtcNow;
-        db.WorkPackageApprovalEmails.Add(new()
-        {
-            WorkPackageId = package.Id,
-            RecordType = type,
-            RecordId = id,
-            AuthorUserId = authorId,
-            RecipientUserId = rendered.RecipientId,
-            ToEmail = rendered.Email.ToEmail,
-            LeadEmail = rendered.LeadEmail,
-            CcEmailsJson = JsonSerializer.Serialize(rendered.Email.CcEmails ?? []),
-            Subject = rendered.Email.Subject,
-            Body = rendered.Email.Body,
-            PreviewHash = Hash(token!),
-            CreatedAt = createdAt,
-        });
-        return (createdAt, rendered.RecipientId);
+        var flow = FlowOf(type);
+        await Emails.EnqueueRequestAsync(flow.CodePrefix + ".requested", flow.RefType, id, rendered.ApproverId, callerId,
+            new HashSet<int> { authorId, callerId }, rendered.Values, rendered.Link, ct, rendered.CcUserIds);
+        return new(DateTime.UtcNow, rendered.ApproverId, JsonSerializer.Serialize(rendered.CcUserIds));
     }
 
-    public async Task SendPendingAsync(CancellationToken ct)
+    /// <summary>
+    /// The result goes to the sender (the author for records sent before phase 5), copying the approver, a delegate
+    /// who decided and the CC chosen at send. Saved by the caller together with the decision.
+    /// </summary>
+    public async Task QueueResultAsync(DepartmentWorkPackage package, string type, int id, string reference, int submitterId,
+        string ccUserIdsJson, bool approved, string? reason, int deciderId, int? actedByUserId, CancellationToken ct)
     {
-        var ids = await db.WorkPackageApprovalEmails.AsNoTracking().Where(item => item.Status == "Pending")
-            .OrderBy(item => item.Id).Select(item => item.Id).Take(50).ToListAsync(ct);
-        foreach (var id in ids)
+        if (RequestOrigin is null)
         {
-            ct.ThrowIfCancellationRequested();
-            WorkPackageApprovalEmail message;
-            string[] ccEmails;
-            await using (var transaction = db.Database.IsRelational()
-                ? await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct) : null)
-            {
-                message = await db.WorkPackageApprovalEmails.Include(item => item.WorkPackage).SingleAsync(item => item.Id == id, ct);
-                await db.Entry(message).ReloadAsync(ct);
-                if (message.Status != "Pending") continue;
-                var recipient = await db.Users.AsNoTracking().SingleOrDefaultAsync(item => item.Id == message.RecipientUserId, ct);
-                var validAddresses = true;
-                try
-                {
-                    var toEmail = NormalizeEmail(message.ToEmail, "To");
-                    ccEmails = NormalizeCc(JsonSerializer.Deserialize<string[]>(message.CcEmailsJson) ?? [], toEmail);
-                }
-                catch (Exception error) when (error is JsonException or DepartmentWorkPackageOperationException)
-                { validAddresses = false; ccEmails = []; }
-                var submitted = message.RecordType switch
-                {
-                    "InputPriceOffer" => await db.ProcurementInputPriceOffers.AnyAsync(item => item.Id == message.RecordId && item.WorkPackageId == message.WorkPackageId && item.Status == InputPriceOfferStatus.Submitted && item.SubmittedAt == message.CreatedAt, ct),
-                    "ProjectBoqRevision" => await db.ProjectBoqRevisions.AnyAsync(item => item.Id == message.RecordId && item.SourceWorkPackageId == message.WorkPackageId && item.Status == ProjectBoqRevisionStatus.Submitted && item.SubmittedAt == message.CreatedAt, ct),
-                    _ => await db.DepartmentFinanceReviews.AnyAsync(item => item.Id == message.RecordId && item.WorkPackageId == message.WorkPackageId && item.Status == FinanceReviewStatus.Submitted && item.SubmittedAt == message.CreatedAt, ct),
-                };
-                message.Status = validAddresses && submitted && recipient is { IsActive: true } &&
-                    message.WorkPackage.LeadUserId == recipient.Id && recipient.Id != message.AuthorUserId &&
-                    !string.IsNullOrWhiteSpace(recipient.Email) &&
-                    recipient.Email.Trim() == message.LeadEmail && ContactValidation.IsValidEmail(recipient.Email) &&
-                    message.WorkPackage.Status is not (WorkPackageStatus.Cancelled or WorkPackageStatus.Completed) &&
-                    await permissions.HasAsync(recipient.Id, "work.packages.verify", ct) ? "Sending" : "NeedsReview";
-                message.AttemptedAt = DateTime.UtcNow;
-                await db.SaveChangesAsync(ct);
-                if (transaction is not null) await transaction.CommitAsync(ct);
-            }
-            if (message.Status != "Sending") continue;
-            try
-            {
-                if (ccEmails.Length == 0) await email.SendEmailAsync(message.ToEmail, message.Subject, message.Body);
-                else await email.SendEmailWithCcAsync(message.ToEmail, ccEmails, message.Subject, message.Body, ct);
-                message.Status = "Sent";
-                message.SentAt = DateTime.UtcNow;
-            }
-            catch (Exception error)
-            {
-                message.Status = "NeedsReview";
-                logger.LogError(error, "Approval email {EmailId} delivery outcome requires review", id);
-            }
-            await db.SaveChangesAsync(ct);
+            Logger.LogWarning("Approval email skipped: operation=enqueue outcome=no-origin refType={RefType} refId={RefId}",
+                FlowOf(type).RefType, id);
+            return;
         }
+        var flow = FlowOf(type);
+        var values = await ValuesAsync(package, flow, reference, deciderId, ct);
+        if (!approved) values["reason"] = reason ?? "";
+        var cc = (JsonSerializer.Deserialize<int[]>(ccUserIdsJson) ?? []).Where(userId => userId != submitterId).ToList();
+        await EnqueueResultAsync(flow.CodePrefix + (approved ? ".approved" : ".rejected"), flow.RefType, id, submitterId,
+            deciderId, actedByUserId, values, PackageLink(package.Id), ct, cc);
     }
 }

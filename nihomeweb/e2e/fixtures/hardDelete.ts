@@ -14,6 +14,8 @@ const PENDING_APPROVAL_EMAILS = new Set([
   "workTasks.approvalEmailsPending",
   "workPackages.taskApprovalEmailsPending",
   "operations.approvalEmailsPending",
+  "operations.scheduleEmailsInFlight",
+  "workPackages.sendingEmails",
 ]);
 
 /** Waits until the worker has sent the approval emails that block the hard delete of a root. */

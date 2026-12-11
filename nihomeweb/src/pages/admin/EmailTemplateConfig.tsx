@@ -5,8 +5,6 @@ import { Save, RotateCcw, ChevronDown } from "lucide-react";
 import { PageHeader } from "@/components/admin/ListLayout";
 import { PageLoading } from "@/components/PageState";
 import AdminLayout from "@/components/layout/AdminLayout";
-import CmScheduleTemplateConfig from "@/components/admin/CmScheduleTemplateConfig";
-import WorkPackageApprovalTemplateConfig from "@/components/admin/WorkPackageApprovalTemplateConfig";
 import ApprovalEmailTemplateConfig from "@/components/admin/ApprovalEmailTemplateConfig";
 import ContractReminderTemplateConfig from "@/components/admin/ContractReminderTemplateConfig";
 import { useI18n } from "@/lib/i18n";
@@ -14,13 +12,11 @@ import { cn } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
 import { extractApiError } from "@/lib/apiError";
 import { adminApi } from "@/services/adminApi";
-import type { ProjectScheduleEmailReviewItem } from "@/services/adminApi";
-import { Link, useSearchParams } from "react-router-dom";
+import { useSearchParams } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import EmailTemplateEditor from "@/components/admin/EmailTemplateEditor";
-import { formatDateTime } from "@/lib/displaySettings";
 
 type TabType =
   | "cmSchedule"
@@ -34,15 +30,28 @@ type TabType =
   | "approval"
   | "approvalQueue";
 
-const CUSTOM_TEMPLATE_TABS = [
-  "cmSchedule",
-  "contract",
-  "approval",
-  "approvalQueue",
-  "quoteApproval",
-  "quoteDecision",
-];
-const usesCustomEditor = (tab: TabType) => CUSTOM_TEMPLATE_TABS.includes(tab);
+const startsWithAny =
+  (prefixes: string[]) =>
+  (code: string): boolean =>
+    prefixes.some((prefix) => code.startsWith(prefix));
+
+/** Entries whose templates live in the shared approval email queue, with the codes each shows. */
+const FLOW_CODES: Partial<Record<TabType, string[]>> = {
+  quoteApproval: ["quote.approval-requested"],
+  quoteDecision: ["quote.approved", "quote.rejected"],
+  projectSchedule: ["project-schedule."],
+  cmSchedule: ["cm-schedule."],
+  approval: ["input-price-offer.", "work-package-boq.", "finance-review."],
+};
+const FLOW_FILTERS = Object.fromEntries(
+  Object.entries(FLOW_CODES).map(([tab, prefixes]) => [tab, startsWithAny(prefixes)]),
+) as Partial<Record<TabType, (code: string) => boolean>>;
+const inSomeFlow = startsWithAny(Object.values(FLOW_CODES).flat());
+// The approval flow entry keeps every other code of the shared queue.
+FLOW_FILTERS.approvalQueue = (code) => !inSomeFlow(code);
+
+const usesCustomEditor = (tab: TabType) => tab === "contract" || tab in FLOW_FILTERS;
+const FLOW_TABS = Object.entries(FLOW_FILTERS) as [TabType, (code: string) => boolean][];
 
 /**
  * Templates grouped by the business area that sends them. Each keeps its
@@ -117,16 +126,6 @@ const QUOTE_TOKENS = [
   "currency",
   "validUntil",
 ];
-const PROJECT_SCHEDULE_TOKENS = [
-  "eventName",
-  "recipientName",
-  "projectCode",
-  "projectName",
-  "version",
-  "changeReason",
-  "changeSummary",
-];
-
 const EmailTemplateConfig = () => {
   const uiError = useUiError();
   const { t } = useI18n();
@@ -150,11 +149,6 @@ const EmailTemplateConfig = () => {
     setPickerOpen(false);
   };
   const activeTemplate = ALL_TEMPLATES.find((item) => item.tab === activeTab)!;
-  const [scheduleEmailsNeedingReview, setScheduleEmailsNeedingReview] = useState<
-    ProjectScheduleEmailReviewItem[]
-  >([]);
-  const [scheduleDeliveryLoading, setScheduleDeliveryLoading] = useState(false);
-  const [scheduleDeliveryError, setScheduleDeliveryError] = useState<string | null>(null);
   const [subject, setSubject] = useState("");
   const [body, setBody] = useState("");
   const [notificationEmail, setNotificationEmail] = useState("");
@@ -162,13 +156,6 @@ const EmailTemplateConfig = () => {
   const [otpBody, setOtpBody] = useState("");
   const [quoteSubject, setQuoteSubject] = useState("");
   const [quoteBody, setQuoteBody] = useState("");
-  const [projectScheduleSubject, setProjectScheduleSubject] = useState("");
-  const [projectScheduleBody, setProjectScheduleBody] = useState("");
-  const [schedulePreview, setSchedulePreview] = useState<{ subject: string; body: string } | null>(
-    null,
-  );
-  const [schedulePreviewError, setSchedulePreviewError] = useState<string | null>(null);
-  const [schedulePreviewLoading, setSchedulePreviewLoading] = useState(false);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
 
@@ -183,8 +170,6 @@ const EmailTemplateConfig = () => {
       setOtpBody(res.data.otpEmailBodyTemplate ?? "");
       setQuoteSubject(res.data.quoteEmailSubjectTemplate ?? "");
       setQuoteBody(res.data.quoteEmailBodyTemplate ?? "");
-      setProjectScheduleSubject(res.data.projectScheduleEmailSubjectTemplate);
-      setProjectScheduleBody(res.data.projectScheduleEmailBodyTemplate);
     } catch {
       toast({
         title: t("common.error"),
@@ -200,64 +185,9 @@ const EmailTemplateConfig = () => {
     loadTemplates();
   }, [loadTemplates]);
 
-  const loadScheduleDelivery = useCallback(async () => {
-    setScheduleDeliveryLoading(true);
-    setScheduleDeliveryError(null);
-    try {
-      const response = await adminApi.getProjectScheduleEmailsNeedingReview();
-      setScheduleEmailsNeedingReview(response.data);
-    } catch (error) {
-      setScheduleDeliveryError(uiError(error));
-    } finally {
-      setScheduleDeliveryLoading(false);
-    }
-  }, [uiError]);
-
-  useEffect(() => {
-    if (activeTab === "projectSchedule") void loadScheduleDelivery();
-  }, [activeTab, loadScheduleDelivery]);
-
-  useEffect(() => {
-    if (activeTab !== "projectSchedule" || loading) return;
-    let stale = false;
-    setSchedulePreview(null);
-    setSchedulePreviewError(null);
-    setSchedulePreviewLoading(true);
-    const timer = window.setTimeout(async () => {
-      try {
-        const response = await adminApi.previewProjectScheduleEmail({
-          subject: projectScheduleSubject,
-          body: projectScheduleBody,
-        });
-        if (!stale) setSchedulePreview(response.data);
-      } catch (error) {
-        if (!stale) setSchedulePreviewError(uiError(error));
-      } finally {
-        if (!stale) setSchedulePreviewLoading(false);
-      }
-    }, 300);
-    return () => {
-      stale = true;
-      window.clearTimeout(timer);
-    };
-  }, [activeTab, loading, projectScheduleSubject, projectScheduleBody, t, uiError]);
-
-  const activeBody =
-    activeTab === "application"
-      ? body
-      : activeTab === "otp"
-        ? otpBody
-        : activeTab === "projectSchedule"
-          ? projectScheduleBody
-          : quoteBody;
+  const activeBody = activeTab === "application" ? body : activeTab === "otp" ? otpBody : quoteBody;
   const activeSubject =
-    activeTab === "application"
-      ? subject
-      : activeTab === "otp"
-        ? otpSubject
-        : activeTab === "projectSchedule"
-          ? projectScheduleSubject
-          : quoteSubject;
+    activeTab === "application" ? subject : activeTab === "otp" ? otpSubject : quoteSubject;
   const handleSave = async () => {
     const normalizedQuoteBody = quoteBody.toLowerCase();
     if (
@@ -305,8 +235,6 @@ const EmailTemplateConfig = () => {
         otpEmailBodyTemplate: otpBody || null,
         quoteEmailSubjectTemplate: quoteSubject,
         quoteEmailBodyTemplate: quoteBody,
-        projectScheduleEmailSubjectTemplate: projectScheduleSubject,
-        projectScheduleEmailBodyTemplate: projectScheduleBody,
       });
       toast({ title: t("form.saved"), description: t("a11yUi.templatesUpdated") });
     } catch (error) {
@@ -330,15 +258,10 @@ const EmailTemplateConfig = () => {
       ? APPLICATION_TOKENS.map((item) => ({ ...item, desc: t(item.desc) }))
       : activeTab === "otp"
         ? OTP_TOKENS.map((item) => ({ ...item, desc: t(item.desc) }))
-        : activeTab === "projectSchedule"
-          ? PROJECT_SCHEDULE_TOKENS.map((name) => ({
-              token: `{{${name}}}`,
-              desc: t(`emailTemplate.schedule.token.${name}`),
-            }))
-          : QUOTE_TOKENS.map((name) => ({
-              token: `{{${name}}}`,
-              desc: t(`emailTemplate.quote.token.${name}`),
-            }));
+        : QUOTE_TOKENS.map((name) => ({
+            token: `{{${name}}}`,
+            desc: t(`emailTemplate.quote.token.${name}`),
+          }));
 
   if (loading) {
     return (
@@ -455,44 +378,22 @@ const EmailTemplateConfig = () => {
                 {t(`emailTemplate.when.${activeTab}`)}
               </p>
             </div>
-            <div hidden={activeTab !== "cmSchedule"}>
-              <CmScheduleTemplateConfig
-                active={activeTab === "cmSchedule"}
-                actionsContainer={actionsContainer}
-              />
-            </div>
             <div hidden={activeTab !== "contract"}>
               <ContractReminderTemplateConfig
                 active={activeTab === "contract"}
                 actionsContainer={actionsContainer}
               />
             </div>
-            <div hidden={activeTab !== "approval"}>
-              <WorkPackageApprovalTemplateConfig
-                active={activeTab === "approval"}
-                actionsContainer={actionsContainer}
-              />
-            </div>
-            <div hidden={activeTab !== "approvalQueue"}>
-              <ApprovalEmailTemplateConfig
-                active={activeTab === "approvalQueue"}
-                actionsContainer={actionsContainer}
-              />
-            </div>
-            <div hidden={activeTab !== "quoteApproval"}>
-              <WorkPackageApprovalTemplateConfig
-                kind="quote"
-                active={activeTab === "quoteApproval"}
-                actionsContainer={actionsContainer}
-              />
-            </div>
-            <div hidden={activeTab !== "quoteDecision"}>
-              <WorkPackageApprovalTemplateConfig
-                kind="quoteDecision"
-                active={activeTab === "quoteDecision"}
-                actionsContainer={actionsContainer}
-              />
-            </div>
+            {FLOW_TABS.map(([tab, show]) => (
+              <div key={tab} hidden={activeTab !== tab}>
+                <ApprovalEmailTemplateConfig
+                  id={tab}
+                  active={activeTab === tab}
+                  show={show}
+                  actionsContainer={actionsContainer}
+                />
+              </div>
+            ))}
             {!usesCustomEditor(activeTab) && (
               <EmailTemplateEditor
                 key={activeTab}
@@ -504,36 +405,19 @@ const EmailTemplateConfig = () => {
                     ? setSubject
                     : activeTab === "otp"
                       ? setOtpSubject
-                      : activeTab === "projectSchedule"
-                        ? setProjectScheduleSubject
-                        : setQuoteSubject
+                      : setQuoteSubject
                 }
                 onBodyChange={
                   activeTab === "application"
                     ? setBody
                     : activeTab === "otp"
                       ? setOtpBody
-                      : activeTab === "projectSchedule"
-                        ? setProjectScheduleBody
-                        : setQuoteBody
+                      : setQuoteBody
                 }
-                subjectMaxLength={
-                  activeTab === "quote" || activeTab === "projectSchedule" ? 200 : 255
-                }
-                bodyMaxLength={
-                  activeTab === "quote" || activeTab === "projectSchedule" ? 8000 : undefined
-                }
-                hint={
-                  activeTab === "quote"
-                    ? t("emailTemplate.quote.hint")
-                    : activeTab === "projectSchedule"
-                      ? t("emailTemplate.schedule.hint")
-                      : undefined
-                }
+                subjectMaxLength={activeTab === "quote" ? 200 : 255}
+                bodyMaxLength={activeTab === "quote" ? 8000 : undefined}
+                hint={activeTab === "quote" ? t("emailTemplate.quote.hint") : undefined}
                 tokens={currentTokens}
-                renderedPreview={activeTab === "projectSchedule" ? schedulePreview : undefined}
-                previewError={activeTab === "projectSchedule" ? schedulePreviewError : undefined}
-                previewLoading={activeTab === "projectSchedule" && schedulePreviewLoading}
                 beforeSubject={
                   activeTab === "application" ? (
                     <div className="space-y-1.5">
@@ -554,61 +438,6 @@ const EmailTemplateConfig = () => {
                   ) : undefined
                 }
               />
-            )}
-            {activeTab === "projectSchedule" && (
-              <section id="schedule-delivery" className="space-y-3 border-t pt-5">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div>
-                    <h2 className="text-lg font-semibold">
-                      {t("emailTemplate.schedule.delivery.title")}
-                    </h2>
-                    <p className="text-sm text-muted-foreground">
-                      {t("emailTemplate.schedule.delivery.guidance")}
-                    </p>
-                  </div>
-                  <Button type="button" variant="outline" onClick={loadScheduleDelivery}>
-                    {t("emailTemplate.schedule.delivery.refresh")}
-                  </Button>
-                </div>
-                {scheduleDeliveryLoading ? (
-                  <p className="text-sm text-muted-foreground">
-                    {t("emailTemplate.schedule.delivery.loading")}
-                  </p>
-                ) : scheduleDeliveryError ? (
-                  <p role="alert" className="text-sm text-destructive">
-                    {scheduleDeliveryError}
-                  </p>
-                ) : scheduleEmailsNeedingReview.length === 0 ? (
-                  <p className="text-sm text-muted-foreground">
-                    {t("emailTemplate.schedule.delivery.empty")}
-                  </p>
-                ) : (
-                  <div className="divide-y rounded-md border">
-                    {scheduleEmailsNeedingReview.map((email) => (
-                      <div
-                        key={email.id}
-                        className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-sm"
-                      >
-                        <div>
-                          <div className="font-medium">
-                            {email.projectCode} · v{email.version} · #{email.id}
-                          </div>
-                          <div className="text-muted-foreground">
-                            {t("emailTemplate.schedule.delivery.attempts")}: {email.attemptCount}
-                            {email.lastAttemptAt && ` · ${formatDateTime(email.lastAttemptAt)}`}
-                          </div>
-                        </div>
-                        <Link
-                          className="font-medium text-primary underline-offset-4 hover:underline"
-                          to={`/admin/operational-projects/${email.projectId}?tab=schedule`}
-                        >
-                          {t("emailTemplate.schedule.delivery.openProject")}
-                        </Link>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </section>
             )}
           </section>
         </div>

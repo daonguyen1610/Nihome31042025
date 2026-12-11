@@ -6,17 +6,6 @@ namespace NihomeBackend.Services;
 
 public class SiteSettingsService(AppDbContext db)
 {
-    public async Task<List<ProjectScheduleEmailReviewItem>> GetScheduleEmailsNeedingReviewAsync(CancellationToken ct) =>
-        await db.ProjectScheduleEmails.AsNoTracking()
-            .Where(email => email.Status == ProjectScheduleEmail.NeedsReviewStatus)
-            .OrderByDescending(email => email.LastAttemptAt)
-            .Take(100)
-            .Select(email => new ProjectScheduleEmailReviewItem(
-                email.Id, email.OperationalProjectId, email.RevisionId,
-                email.CmScheduleBaselineId.HasValue ? email.CmScheduleBaseline!.Version : email.Revision.Version, email.Revision.OperationalProject.Code,
-                email.AttemptCount, email.LastAttemptAt, null, null, null))
-            .ToListAsync(ct);
-
     public async Task<SiteSettings?> GetAsync()
     {
         return await db.SiteSettings.AsNoTracking().FirstOrDefaultAsync();
@@ -212,9 +201,7 @@ public class SiteSettingsService(AppDbContext db)
         string? otpEmailSubject = null,
         string? otpEmailBody = null,
         string? quoteEmailSubject = null,
-        string? quoteEmailBody = null,
-        string? projectScheduleEmailSubject = null,
-        string? projectScheduleEmailBody = null)
+        string? quoteEmailBody = null)
     {
         var settings = await db.SiteSettings.FirstOrDefaultAsync()
             ?? throw new InvalidOperationException("SiteSettings chưa được khởi tạo.");
@@ -235,14 +222,6 @@ public class SiteSettingsService(AppDbContext db)
             if (!EmailTemplateFormatter.IsSafeQuoteHtml(quoteBody))
                 throw new ArgumentException("Nội dung mẫu email báo giá chỉ hỗ trợ HTML cơ bản, CSS nội tuyến an toàn; không cho phép script, liên kết hoặc thuộc tính sự kiện.");
             settings.QuoteEmailBodyTemplate = quoteBody;
-        }
-        if (projectScheduleEmailSubject is not null || projectScheduleEmailBody is not null)
-        {
-            var scheduleTemplate = ProjectScheduleEmailTemplates.Validate(
-                projectScheduleEmailSubject ?? ProjectScheduleEmailTemplates.Get(settings).Subject,
-                projectScheduleEmailBody ?? ProjectScheduleEmailTemplates.Get(settings).Body);
-            settings.ProjectScheduleEmailSubjectTemplate = scheduleTemplate.Subject;
-            settings.ProjectScheduleEmailBodyTemplate = scheduleTemplate.Body;
         }
         settings.UpdatedAt = DateTime.UtcNow;
 
@@ -293,10 +272,6 @@ public class SiteSettingsService(AppDbContext db)
         return settings;
     }
 }
-
-public sealed record ProjectScheduleEmailReviewItem(int Id, int ProjectId, int RevisionId,
-    int Version, string ProjectCode, int AttemptCount, DateTime? LastAttemptAt,
-    string? ToEmail = null, string? Subject = null, string? Body = null);
 
 /// <summary>A setting value outside its allowed range; the controller returns it as a coded 400.</summary>
 public sealed class SiteSettingsValidationException(string code, string field, string message, object? parameters = null)

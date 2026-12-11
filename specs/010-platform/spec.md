@@ -243,7 +243,7 @@ Khách truy cập xem website, nộp hồ sơ tuyển dụng, gửi liên hệ. 
 - Phòng mới có bộ quyền `DEPT_HEAD` trống và trang cảnh báo cho đến khi lưu quyền.
 - Sao chép bộ quyền chỉ điền bản nháp. Sau khi lưu, bản chép không còn liên hệ với bộ mẫu.
 - Chuyển 16 vai trò (N-05): `SALES_MANAGER`, `DESIGN_LEAD`, `PROCUREMENT_MANAGER` thành `DEPT_HEAD` của phòng tương ứng, ghi từng thay đổi vào nhật ký khởi động.
-- Email lỗi tại hàng đợi: hệ thống không tự gửi lại với email duyệt để tránh trùng. Email tiến độ tổng gửi lại tự động, sau 5 lần thất bại chuyển `NeedsReview`.
+- Email lỗi tại hàng đợi email duyệt chung (mọi luồng duyệt, kể cả tiến độ tổng): lỗi gửi được thử lại sau 1, 5, 15, 60 phút; lỗi lần thứ 5, hoặc email không rõ đã đi hay chưa, chuyển Cần xử lý (`NeedsAction`) và không tự gửi lại để tránh trùng. ADMIN bấm Gửi lại ở `/admin/email-queue`.
 - Tệp lớn hơn 8 MB gửi từng phần, tiếp tục trong 24 giờ.
 - Đường dẫn cũ `/admin/posts/*`, `/admin/project-categories`, `/admin/slideshow` tự chuyển sang vị trí mới.
 

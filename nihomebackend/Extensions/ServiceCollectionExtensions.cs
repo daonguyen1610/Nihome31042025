@@ -139,7 +139,6 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IQuoteService, QuoteService>();
         services.AddScoped<QuoteApprovalEmailService>();
         services.AddScoped<IQuoteApprovalEmailService>(provider => provider.GetRequiredService<QuoteApprovalEmailService>());
-        services.AddHostedService<QuoteApprovalEmailWorker>();
         services.AddScoped<ApprovalEmailService>();
         services.AddScoped<ContractAppendixEmails>();
         services.AddScoped<VariationOrderEmails>();
@@ -164,9 +163,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<OpportunityAssessmentService>();
         services.AddHostedService<ContractReminderWorker>();
         services.AddScoped<WorkPackageApprovalEmailService>();
-        services.AddHostedService<WorkPackageApprovalEmailWorker>();
-        services.AddScoped<ProjectScheduleEmailService>();
-        services.AddHostedService<ProjectScheduleEmailWorker>();
+        services.AddScoped<ProjectScheduleNotifier>();
         services.AddScoped<ContractCareIdempotencyGuard>();
         services.AddScoped<ContinuationCreateIdempotencyGuard>();
         services.AddScoped<ContractMilestoneNotificationService>();
@@ -265,7 +262,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IConstructionOperationsService, ConstructionOperationsService>();
         services.AddScoped<IQaQcAcceptanceService, QaQcAcceptanceService>();
         services.AddScoped<CmScheduleService>();
-        services.AddScoped<CmScheduleMailService>();
+        services.AddScoped<CmScheduleNotifier>();
         services.AddHostedService<CmScheduleWorker>();
         services.AddScoped<IRollingPlanService, RollingPlanService>();
         services.AddHostedService<RollingPlanWorker>();

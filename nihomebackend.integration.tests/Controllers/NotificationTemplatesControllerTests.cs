@@ -86,7 +86,7 @@ public class NotificationTemplatesControllerTests : IntegrationTestBase
         await AuthTestHelper.AuthenticateAsync(Client, AuthTestHelper.LoginAsAdminAsync);
 
         var res = await Client.PutAsJsonAsync(
-            "/api/notifications/templates/quote.approved",
+            "/api/notifications/templates/lead.assigned",
             new { channel = "Both", isActive = false });
         res.StatusCode.Should().Be(HttpStatusCode.OK);
 
@@ -96,7 +96,7 @@ public class NotificationTemplatesControllerTests : IntegrationTestBase
 
         // Restore for other tests using the same shared factory.
         (await Client.PutAsJsonAsync(
-            "/api/notifications/templates/quote.approved",
+            "/api/notifications/templates/lead.assigned",
             new { channel = "InApp", isActive = true })).EnsureSuccessStatusCode();
     }
 

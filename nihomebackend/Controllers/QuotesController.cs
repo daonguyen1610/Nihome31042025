@@ -312,6 +312,7 @@ public class QuotesController(
                 request.RowVersion, uid.Value, canSeeAll, ct));
         }
         catch (QuoteOperationException error) { return BadRequest(error.ToResponse()); }
+        catch (ContractValidationException error) when (ApprovalEmailErrors.BodyOf(error) is { } body) { return BadRequest(body); }
     }
 
     [HttpPost("{id:int}/approve")]
@@ -322,7 +323,7 @@ public class QuotesController(
         Workflow(id, body, ct, "approve",
             (uid, _) => delegations.DecideAsync(uid, PendingApprovalSources.Quote, id, ApprovalDelegationActions.Approve, async actor =>
                 await MayReadAsync(id, actor, ct)
-                    ? await svc.ApproveAsync(id, body, actor, await permissions.HasAsync(actor, "crm.quotes.approve", ct), ct)
+                    ? await svc.ApproveAsync(id, body, actor, await permissions.HasAsync(actor, "crm.quotes.approve", ct), ct, uid)
                     : null, ct));
 
     /// <summary>Sales takes a waiting quote back to Draft.</summary>
@@ -342,7 +343,7 @@ public class QuotesController(
         Workflow(id, body, ct, "reject-internal",
             (uid, _) => delegations.DecideAsync(uid, PendingApprovalSources.Quote, id, ApprovalDelegationActions.Reject, async actor =>
                 await MayReadAsync(id, actor, ct)
-                    ? await svc.RejectInternalAsync(id, body, actor, await permissions.HasAsync(actor, "crm.quotes.approve", ct), ct)
+                    ? await svc.RejectInternalAsync(id, body, actor, await permissions.HasAsync(actor, "crm.quotes.approve", ct), ct, uid)
                     : null, ct));
 
     [HttpPost("{id:int}/send")]
@@ -503,6 +504,10 @@ public class QuotesController(
         catch (QuoteOperationException ex)
         {
             return LogAndBadRequest($"quote.{action}", ex, id);
+        }
+        catch (ContractValidationException ex) when (ApprovalEmailErrors.BodyOf(ex) is { } errorBody)
+        {
+            return BadRequest(errorBody);
         }
     }
 

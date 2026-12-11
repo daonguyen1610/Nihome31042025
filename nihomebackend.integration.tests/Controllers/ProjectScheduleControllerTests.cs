@@ -1,7 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.DependencyInjection;
 using NihomeBackend.Models;
 using NihomeBackend.Services;
 
@@ -30,8 +29,7 @@ public sealed class ProjectScheduleControllerTests : IntegrationTestBase
 
         submittedResponse.StatusCode.Should().Be(HttpStatusCode.BadRequest);
         (await submittedResponse.Content.ReadAsStringAsync()).Should().Contain("Hãy xem trước email");
-        (await WithDbAsync(db => db.ProjectScheduleEmails.AsNoTracking()
-            .CountAsync(item => item.RevisionId == revisionId))).Should().Be(0);
+        (await EmailsAsync(revisionId)).Should().BeEmpty();
     }
 
     [Fact]
@@ -64,8 +62,7 @@ public sealed class ProjectScheduleControllerTests : IntegrationTestBase
                 new { approverUserId = approverId, rowVersion, previewToken = originalToken },
                 $"schedule-submit-stale-preview-{Guid.NewGuid():N}");
             staleResponse.StatusCode.Should().Be(HttpStatusCode.Conflict);
-            (await WithDbAsync(db => db.ProjectScheduleEmails.AsNoTracking()
-                .CountAsync(item => item.RevisionId == revisionId))).Should().Be(0);
+            (await EmailsAsync(revisionId)).Should().BeEmpty();
             (await WithDbAsync(db => db.ProjectScheduleRevisions.AsNoTracking()
                 .SingleAsync(item => item.Id == revisionId))).Status.Should().Be(ProjectScheduleRevisionStatus.Draft);
 
@@ -77,8 +74,7 @@ public sealed class ProjectScheduleControllerTests : IntegrationTestBase
                 new { approverUserId = approverId, rowVersion, previewToken = freshToken },
                 $"schedule-submit-fresh-preview-{Guid.NewGuid():N}");
             submitted.StatusCode.Should().Be(HttpStatusCode.OK, await submitted.Content.ReadAsStringAsync());
-            var queued = await WithDbAsync(db => db.ProjectScheduleEmails.AsNoTracking()
-                .SingleAsync(item => item.RevisionId == revisionId));
+            var queued = (await EmailsAsync(revisionId)).Single();
             queued.ToEmail.Should().Be(freshPreview.GetProperty("emails")[0].GetProperty("toEmail").GetString());
             queued.Body.Should().Be(freshPreview.GetProperty("emails")[0].GetProperty("body").GetString());
         }
@@ -125,15 +121,14 @@ public sealed class ProjectScheduleControllerTests : IntegrationTestBase
         var preview = previewResult.GetProperty("emails")[0];
         var previewToken = previewResult.GetProperty("previewToken").GetString();
         preview.GetProperty("toEmail").GetString().Should().Be(approver.Email);
-        preview.GetProperty("body").GetString().Should().Contain("Công trình tiến độ tổng thể");
+        preview.GetProperty("body").GetString().Should().Contain(WebUtility.HtmlEncode("Công trình tiến độ tổng thể"));
 
         using var wrongPreviewResponse = await SendJsonWithKeyAsync(HttpMethod.Post,
             $"/api/operational-projects/{projectId}/master-schedule/revisions/{revisionId}/submit",
             new { approverUserId = approverId, rowVersion = revision.GetProperty("rowVersion").GetString(), previewToken = "invalid" },
             $"schedule-submit-invalid-preview-{Guid.NewGuid():N}");
         wrongPreviewResponse.StatusCode.Should().Be(HttpStatusCode.Conflict);
-        (await WithDbAsync(db => db.ProjectScheduleEmails.AsNoTracking().CountAsync(item => item.RevisionId == revisionId)))
-            .Should().Be(0);
+        (await EmailsAsync(revisionId)).Should().BeEmpty();
 
         using var submittedResponse = await SendJsonWithKeyAsync(HttpMethod.Post,
             $"/api/operational-projects/{projectId}/master-schedule/revisions/{revisionId}/submit",
@@ -146,11 +141,9 @@ public sealed class ProjectScheduleControllerTests : IntegrationTestBase
         submittedRevision.GetProperty("status").GetString().Should().Be("PendingApproval");
         submittedRevision.GetProperty("approverUserId").GetInt32().Should().Be(approverId);
 
-        var queued = await WithDbAsync(db => db.ProjectScheduleEmails.AsNoTracking()
-            .Where(item => item.RevisionId == revisionId)
-            .Select(item => new { item.ToEmail, item.Subject, item.Body, item.Status })
-            .ToListAsync());
+        var queued = await EmailsAsync(revisionId);
         var queuedApproval = queued.Should().ContainSingle().Subject;
+        queuedApproval.TemplateCode.Should().Be(ProjectScheduleNotifier.Requested);
         queuedApproval.ToEmail.Should().Be(approver.Email);
         queuedApproval.Subject.Should().Contain("Yêu cầu duyệt tiến độ tổng thể");
         queuedApproval.Body.Should().Contain("<table role=\"presentation\"");
@@ -159,21 +152,7 @@ public sealed class ProjectScheduleControllerTests : IntegrationTestBase
         queuedApproval.Body.Should().NotContain("{{");
         queuedApproval.Body.Should().Be(preview.GetProperty("body").GetString());
         queuedApproval.Subject.Should().Be(preview.GetProperty("subject").GetString());
-        queuedApproval.Status.Should().BeOneOf(
-            ProjectScheduleEmail.PendingStatus, ProjectScheduleEmail.SentStatus);
-
-        // The approval notice is only valid while the revision waits for its
-        // approver, so approving cancels a still-pending notice. Deliver it
-        // first, then verify a decision does not revoke a delivered message.
-        using (var scope = Factory.Services.CreateScope())
-        {
-            await scope.ServiceProvider.GetRequiredService<ProjectScheduleEmailService>()
-                .SendPendingAsync(CancellationToken.None);
-        }
-        var deliveredApproval = await WithDbAsync(db => db.ProjectScheduleEmails.AsNoTracking()
-            .SingleAsync(item => item.RevisionId == revisionId));
-        deliveredApproval.Status.Should().Be(ProjectScheduleEmail.SentStatus);
-        deliveredApproval.SentAt.Should().NotBeNull();
+        queuedApproval.Status.Should().Be(ApprovalEmail.Pending);
 
         await AuthenticateAsync("DEPT_HEAD:CRM");
         using var publicationPreviewResponse = await Client.GetAsync(
@@ -197,89 +176,78 @@ public sealed class ProjectScheduleControllerTests : IntegrationTestBase
         var approved = await ReadJsonAsync(approvedResponse);
         approved.GetProperty("publishedRevisionId").GetInt32().Should().Be(revisionId);
         approved.GetProperty("revisions")[0].GetProperty("status").GetString().Should().Be("Published");
-
-        using (var scope = Factory.Services.CreateScope())
-        {
-            await scope.ServiceProvider.GetRequiredService<ProjectScheduleEmailService>()
-                .SendPendingAsync(CancellationToken.None);
-        }
-        var delivered = await WithDbAsync(db => db.ProjectScheduleEmails.AsNoTracking()
-            .SingleAsync(item => item.RevisionId == revisionId));
-        delivered.Status.Should().Be(ProjectScheduleEmail.SentStatus);
-        delivered.SentAt.Should().NotBeNull();
+        // The decision keeps the request already queued: the shared worker sends what was queued.
+        (await EmailsAsync(revisionId)).Should().ContainSingle(email => email.TemplateCode == ProjectScheduleNotifier.Requested);
     }
 
     [Fact]
-    public async Task EmailReview_OnlyProjectManagerMayConfirmOrRetryAnExhaustedEmail()
+    public async Task RemovedEmailReviewEndpoints_AreGone()
     {
-        var managerId = await UserIdAsync("PM");
-        var projectId = await CreateProjectAsync(managerId);
-        var revisionId = await WithDbAsync(async db =>
+        var projectId = await CreateProjectAsync(await UserIdAsync("PM"));
+        await AuthenticateAsync("PM");
+        (await Client.GetAsync($"/api/operational-projects/{projectId}/master-schedule/emails/needs-review"))
+            .StatusCode.Should().Be(HttpStatusCode.NotFound);
+        using var resolve = await Client.PostAsJsonAsync(
+            $"/api/operational-projects/{projectId}/master-schedule/emails/1/resolve", new { decision = "Retry" });
+        resolve.StatusCode.Should().BeOneOf(HttpStatusCode.NotFound, HttpStatusCode.MethodNotAllowed);
+    }
+
+    [Fact]
+    public async Task CrmAuthorSends_ResendsToAnotherApprover_ThenTheApproverRejects()
+    {
+        var projectId = await CreateProjectAsync(await UserIdAsync("PM"));
+        var (authorId, headId) = (await UserIdAsync("SALE"), await UserIdAsync("DEPT_HEAD:CRM"));
+        var firstApproverId = await WithDbAsync(async db =>
         {
-            var revision = new ProjectScheduleRevision
+            db.OperationalProjectMembers.Add(new OperationalProjectMember
             {
                 OperationalProjectId = projectId,
-                Version = 1,
-                Status = ProjectScheduleRevisionStatus.Published,
-                CreatedByUserId = managerId,
+                UserId = authorId,
+                Position = "Kinh doanh",
+                StartedAt = DateTime.UtcNow.AddDays(-1),
+            });
+            // A second head of CRM, so the author can move the waiting schedule to the seeded one.
+            var head = await db.Users.AsNoTracking().SingleAsync(user => user.Id == headId);
+            var other = new ApplicationUser
+            {
+                Email = $"crm-head-{Guid.NewGuid():N}@example.test",
+                FullName = "Phó phòng Kinh doanh",
+                PhoneNumber = "0987654321",
+                Role = head.Role,
+                RoleEntityId = head.RoleEntityId,
+                DepartmentRoleGroupId = head.DepartmentRoleGroupId,
+                IsActive = true,
             };
-            db.ProjectScheduleRevisions.Add(revision);
+            db.Users.Add(other);
             await db.SaveChangesAsync();
-            return revision.Id;
+            return other.Id;
         });
-        var emailIds = await WithDbAsync(async db =>
-        {
-            var messages = new[] { 1, 2 }.Select(number => new ProjectScheduleEmail
-            {
-                OperationalProjectId = projectId,
-                RevisionId = revisionId,
-                RecipientUserId = managerId,
-                ToEmail = $"recipient{number}@example.com",
-                Subject = "Thông báo tiến độ",
-                Body = "<p>Tiến độ dự án</p>",
-                Status = ProjectScheduleEmail.NeedsReviewStatus,
-                AttemptCount = ProjectScheduleEmailService.MaxAttempts,
-            }).ToArray();
-            db.ProjectScheduleEmails.AddRange(messages);
-            await db.SaveChangesAsync();
-            return messages.Select(item => item.Id).ToArray();
-        });
+
+        await AuthenticateAsync("SALE");
+        using var createdResponse = await SendJsonWithKeyAsync(HttpMethod.Post,
+            $"/api/operational-projects/{projectId}/master-schedule/revisions", RevisionPayload(), $"schedule-create-{Guid.NewGuid():N}");
+        createdResponse.StatusCode.Should().Be(HttpStatusCode.OK, await createdResponse.Content.ReadAsStringAsync());
+        var revision = (await ReadJsonAsync(createdResponse)).GetProperty("revisions")[0];
+        var revisionId = revision.GetProperty("id").GetInt32();
+        var pending = await SubmitAsync(projectId, revisionId, firstApproverId, revision.GetProperty("rowVersion").GetString()!);
+        await SubmitAsync(projectId, revisionId, headId, pending.GetProperty("rowVersion").GetString()!);
+
+        var emails = await EmailsAsync(revisionId);
+        emails.Should().ContainSingle(e => e.TemplateCode == ProjectScheduleNotifier.Reassigned && e.ToUserId == firstApproverId)
+            .Which.CcEmailsJson.Should().Contain(TestDataSeeder.BusinessRoleEmail("SALE"));
+        emails.Should().ContainSingle(e => e.TemplateCode == ProjectScheduleNotifier.Requested && e.ToUserId == headId);
 
         await AuthenticateAsync("DEPT_HEAD:CRM");
-        (await Client.GetAsync($"/api/operational-projects/{projectId}/master-schedule/emails/needs-review"))
-            .StatusCode.Should().Be(HttpStatusCode.Forbidden);
-        using var denied = await Client.PostAsJsonAsync(
-            $"/api/operational-projects/{projectId}/master-schedule/emails/{emailIds[0]}/resolve",
-            new { decision = "Retry" });
-        denied.StatusCode.Should().Be(HttpStatusCode.Forbidden);
-
-        await AuthenticateAsync("PM");
-        using var listed = await Client.GetAsync(
-            $"/api/operational-projects/{projectId}/master-schedule/emails/needs-review");
-        listed.StatusCode.Should().Be(HttpStatusCode.OK);
-        (await ReadJsonAsync(listed)).GetArrayLength().Should().Be(2);
-        using var received = await Client.PostAsJsonAsync(
-            $"/api/operational-projects/{projectId}/master-schedule/emails/{emailIds[0]}/resolve",
-            new { decision = "ConfirmReceived" });
-        received.StatusCode.Should().Be(HttpStatusCode.NoContent,
-            await received.Content.ReadAsStringAsync());
-        using var retried = await Client.PostAsJsonAsync(
-            $"/api/operational-projects/{projectId}/master-schedule/emails/{emailIds[1]}/resolve",
-            new { decision = "Retry" });
-        retried.StatusCode.Should().Be(HttpStatusCode.NoContent);
-        using var repeated = await Client.PostAsJsonAsync(
-            $"/api/operational-projects/{projectId}/master-schedule/emails/{emailIds[0]}/resolve",
-            new { decision = "Retry" });
-        repeated.StatusCode.Should().Be(HttpStatusCode.Conflict);
-        var rows = await WithDbAsync(db => db.ProjectScheduleEmails.AsNoTracking()
-            .Where(item => emailIds.Contains(item.Id)).OrderBy(item => item.Id)
-            .Select(item => new { item.Status, item.ReviewedByUserId, item.ReviewedAt, item.AttemptCount })
-            .ToListAsync());
-        rows[0].Status.Should().Be(ProjectScheduleEmail.ConfirmedReceivedStatus);
-        rows[0].ReviewedByUserId.Should().Be(managerId);
-        rows[0].ReviewedAt.Should().NotBeNull();
-        rows[1].Status.Should().BeOneOf(ProjectScheduleEmail.PendingStatus, ProjectScheduleEmail.SentStatus);
-        rows[1].AttemptCount.Should().BeLessThan(ProjectScheduleEmailService.MaxAttempts);
+        var current = (await ReadJsonAsync(await Client.GetAsync($"/api/operational-projects/{projectId}/master-schedule")))
+            .GetProperty("revisions")[0];
+        using var rejected = await SendJsonWithKeyAsync(HttpMethod.Post,
+            $"/api/operational-projects/{projectId}/master-schedule/revisions/{revisionId}/review",
+            new { decision = "Reject", comment = "Mốc bàn giao chưa theo yêu cầu mới của chủ đầu tư", rowVersion = current.GetProperty("rowVersion").GetString() },
+            $"schedule-reject-{Guid.NewGuid():N}");
+        rejected.StatusCode.Should().Be(HttpStatusCode.OK, await rejected.Content.ReadAsStringAsync());
+        var result = (await EmailsAsync(revisionId)).Single(e => e.TemplateCode == ProjectScheduleNotifier.Rejected);
+        result.ToUserId.Should().Be(authorId);
+        result.CcEmailsJson.Should().Contain(TestDataSeeder.BusinessRoleEmail("DEPT_HEAD:CRM"));
     }
 
     [Fact]
@@ -580,6 +548,23 @@ public sealed class ProjectScheduleControllerTests : IntegrationTestBase
         var form = new MultipartFormDataContent();
         form.Add(new ByteArrayContent(content), "file", fileName);
         return Client.PostAsync($"/api/operational-projects/{projectId}/master-schedule/import", form);
+    }
+
+    private Task<List<ApprovalEmail>> EmailsAsync(int revisionId) => WithDbAsync(db => db.ApprovalEmails.AsNoTracking()
+        .Where(email => email.RefEntityType == ProjectScheduleNotifier.RefType && email.RefEntityId == revisionId).ToListAsync());
+
+    private async Task<System.Text.Json.JsonElement> SubmitAsync(int projectId, int revisionId, int approverId, string rowVersion)
+    {
+        using var previewResponse = await Client.GetAsync(
+            $"/api/operational-projects/{projectId}/master-schedule/revisions/{revisionId}/email-preview?action=Submit&recipientUserId={approverId}");
+        previewResponse.StatusCode.Should().Be(HttpStatusCode.OK, await previewResponse.Content.ReadAsStringAsync());
+        var previewToken = (await ReadJsonAsync(previewResponse)).GetProperty("previewToken").GetString();
+        using var submitted = await SendJsonWithKeyAsync(HttpMethod.Post,
+            $"/api/operational-projects/{projectId}/master-schedule/revisions/{revisionId}/submit",
+            new { approverUserId = approverId, rowVersion, previewToken }, $"schedule-submit-{Guid.NewGuid():N}");
+        submitted.StatusCode.Should().Be(HttpStatusCode.OK, await submitted.Content.ReadAsStringAsync());
+        return (await ReadJsonAsync(submitted)).GetProperty("revisions").EnumerateArray()
+            .Single(item => item.GetProperty("id").GetInt32() == revisionId);
     }
 
     private Task AuthenticateAsync(string roleCode) => AuthTestHelper.AuthenticateAsync(

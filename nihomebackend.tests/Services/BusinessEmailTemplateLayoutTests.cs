@@ -13,18 +13,15 @@ public sealed class BusinessEmailTemplateLayoutTests
         var bodies = new[]
         {
             EmailTemplateFormatter.DefaultQuoteBody,
-            QuoteApprovalEmailTemplates.DefaultBody,
             ContractReminderTemplates.RenewalBody,
             ContractReminderTemplates.EndBody,
-            WorkPackageApprovalEmailTemplates.DefaultBody,
-            ProjectScheduleEmailTemplates.DefaultBody
-        };
+        }.Concat(ApprovalEmailCatalog.All.Select(definition => definition.DefaultBody));
 
         foreach (var body in bodies)
         {
             AssertLayout(body);
-            Assert.True(EmailTemplateFormatter.IsSafeQuoteHtml(body.Replace("<a href=\"{{workPackageUrl}}\">", "<span>")
-                .Replace("<a href=\"{{quoteUrl}}\">", "<span>").Replace("</a>", "</span>")));
+            Assert.True(EmailTemplateFormatter.IsSafeQuoteHtml(body.Replace("<a href=\"{{link}}\">", "<span>")
+                .Replace("</a>", "</span>")));
         }
     }
 
@@ -33,17 +30,10 @@ public sealed class BusinessEmailTemplateLayoutTests
     {
         var settings = new SiteSettings();
 
-        var schedule = ProjectScheduleEmailTemplates.Get(settings);
-        var quoteApproval = QuoteApprovalEmailTemplates.Get(settings);
         var contract = ContractReminderTemplates.Get(settings);
-        var workPackage = WorkPackageApprovalEmailTemplates.Get(settings);
 
-        Assert.All(new[] { schedule.Body, quoteApproval.Body, contract.RenewalBody,
-            contract.EndBody, workPackage.Body }, AssertLayout);
-        Assert.Contains("{{changeSummary}}", schedule.Body);
-        Assert.Contains("{{quoteUrl}}", quoteApproval.Body);
+        Assert.All(new[] { contract.RenewalBody, contract.EndBody }, AssertLayout);
         Assert.Contains("{{contractNumber}}", contract.RenewalBody);
-        Assert.Contains("{{workPackageUrl}}", workPackage.Body);
 
         var otp = EmailTemplateFormatter.BuildOtpEmail(null, null, "NICON", "123456");
         var application = EmailTemplateFormatter.BuildNewApplicationEmail(null, null, "NICON",
@@ -96,32 +86,6 @@ public sealed class BusinessEmailTemplateLayoutTests
         Assert.DoesNotContain("<script>", rendered.Body);
         Assert.DoesNotContain("{{", rendered.Body);
         Assert.True(EmailTemplateFormatter.IsSafeQuoteHtml(rendered.Body));
-    }
-
-    [Fact]
-    public void ApprovalTemplate_RendersAllBusinessFieldsAndRetainsInSystemApprovalNotice()
-    {
-        var template = WorkPackageApprovalEmailTemplates.Get(null);
-        Assert.Equal(template.Body, WorkPackageApprovalEmailTemplates.Validate(template.Body, true));
-        var tokens = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
-        {
-            ["recipientName"] = "Trần <An>",
-            ["senderName"] = "Mai & Anh",
-            ["workPackageCode"] = "WP-ANPHU-MEP-01",
-            ["workPackageName"] = "Cung cấp thiết bị MEP <Nhà máy An Phú>",
-            ["recordType"] = "Báo giá đầu vào",
-            ["recordReference"] = "BG-MEP-2026-01",
-            ["workPackageUrl"] = "https://nicon.example.test/admin/work-packages/42"
-        };
-
-        var rendered = WorkPackageApprovalEmailTemplates.Render(template, tokens);
-
-        AssertLayout(rendered.Body);
-        Assert.All(tokens.Values, value => Assert.Contains(WebUtility.HtmlEncode(value), rendered.Body));
-        Assert.Contains("quyết định phê duyệt được thực hiện trong hệ thống", rendered.Body);
-        Assert.DoesNotContain("{{", rendered.Body);
-        Assert.True(WorkPackageApprovalEmailTemplates.IsSafeApprovalHtml(template.Body));
-        Assert.Equal(tokens["workPackageUrl"], XDocument.Parse(rendered.Body).Descendants("a").Single().Attribute("href")!.Value);
     }
 
     private static void AssertLayout(string html)

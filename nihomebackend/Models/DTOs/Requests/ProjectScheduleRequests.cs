@@ -81,9 +81,3 @@ public sealed class ReviewProjectScheduleRevisionRequest
     [StringLength(16000)]
     public string? PreviewToken { get; set; }
 }
-
-public sealed class ResolveProjectScheduleEmailRequest
-{
-    [Required, RegularExpression("^(ConfirmReceived|Retry)$")]
-    public string Decision { get; set; } = string.Empty;
-}
