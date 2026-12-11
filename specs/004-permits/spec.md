@@ -2,7 +2,7 @@
 
 **Module**: 004-permits (module spec sống, không phải feature spec)
 
-**Cập nhật**: 2026-12-04
+**Cập nhật**: 2026-12-11
 
 **Nguồn**: `docs/user_guide.md` mục 2.5.2 bước 8, mục 3.3; `docs/application_developer.md` mục 12.5
 
@@ -21,8 +21,11 @@ Kích hoạt pháp lý khi hợp đồng đầu ra chuyển sang Đang thực hi
 | Mẫu checklist: soạn 4 ngôn ngữ, duyệt độc lập, xuất bản, phiên bản | Implemented | |
 | Theo dõi giấy phép, cảnh báo hạn, lịch sử | Implemented | Cảnh báo là thẻ rủi ro và bộ lọc (7 ngày sắp đến hạn, 30 ngày sắp hết hiệu lực, hằng số trong code); chưa gửi thông báo |
 | Liên kết giấy phép với công việc nội bộ và duyệt độc lập | Implemented | |
-| Mẫu checklist theo loại và quy mô công trình được NICON duyệt, tự chọn mẫu | Open decision | Cơ chế đã trả lời 19/11; nội dung mẫu do Pháp lý lập. Mẫu hiện có trong môi trường phát triển vẫn là Nháp |
+| Mẫu checklist theo loại và quy mô công trình được NICON duyệt, tự chọn mẫu | Open decision | Chủ: bộ phận Pháp lý (FR-013). Cơ chế đã trả lời 19/11; nội dung mẫu do Pháp lý lập. Mẫu hiện có trong môi trường phát triển vẫn là Nháp |
 | Mục bắt buộc của checklist là điều kiện cho mọi giai đoạn thi công | Target | Hiện chỉ gate khởi công theo `005-construction` |
+| Tiến độ pháp lý nhiều cấp có liên kết SS, FF và độ trễ | Target | FR-016 |
+| Ngưỡng cảnh báo hạn giấy phép là cài đặt ADMIN | Target | FR-017 |
+| Ai xuất bản mẫu checklist pháp lý | Open decision | Chủ: NICON (FR-018) |
 
 ## Sơ đồ luồng
 
@@ -186,10 +189,13 @@ Người thực hiện cập nhật trạng thái giấy phép với cơ quan, n
 - **FR-009** (Implemented): Bảng giấy phép MUST hiển thị việc cần làm tiếp theo theo trạng thái (gia hạn, bổ sung hồ sơ, nộp, chờ thẩm định, còn hiệu lực đến ngày).
 - **FR-010** (Implemented): Loại giấy phép MUST gồm GPXD, PCCC, cấp điện, cấp nước, vỉa hè, môi trường, an toàn, hoàn công và các loại cấu hình thêm. Danh mục loại MUST đọc từ dữ liệu chuẩn (hiến pháp, Principle III).
 - **FR-011** (Target): Mục bắt buộc của checklist SHOULD là điều kiện của mọi giai đoạn thi công, không chỉ gate khởi công.
-- **FR-012** (Partial): Pháp lý MUST có một danh mục giấy phép chung và mẫu checklist theo loại, quy mô công trình; khi dự án vào giai đoạn 4, Pháp lý chọn mẫu, hệ thống sinh checklist, Pháp lý thêm hoặc bớt hạng mục có ghi lý do (câu 8). Đã giao: mẫu checklist có phiên bản và phạm vi (văn bản tự do), mục bắt buộc không bỏ chọn được, thêm mục tùy chọn. Khoảng trống: chưa có danh mục chung kèm hồ sơ cần nộp và thời gian xử lý chuẩn (câu 8), Pháp lý chưa là người chọn mẫu (FR-005), chưa có mẫu NICON đã duyệt.
+- **FR-012** (Partial): Pháp lý MUST có một danh mục giấy phép chung và mẫu checklist theo loại, quy mô công trình; khi dự án vào giai đoạn 4, Pháp lý chọn mẫu, hệ thống sinh checklist, Pháp lý thêm hoặc bớt hạng mục có ghi lý do (câu 8). Đã giao: mẫu checklist có phiên bản và phạm vi (văn bản tự do), mục bắt buộc không bỏ chọn được, thêm mục tùy chọn. Khoảng trống: chưa có danh mục chung kèm hồ sơ cần nộp và thời gian xử lý chuẩn (câu 8), Pháp lý chưa là người chọn mẫu (FR-005), chưa bớt được mục của checklist dự án kèm lý do (mẫu đã áp không đổi hoặc miễn được, xem Edge Cases), chưa có mẫu NICON đã duyệt.
 - **FR-014** (Implemented): Khi chuyển giấy phép sang Bổ sung hồ sơ, Pháp lý MUST ghi nội dung cơ quan yêu cầu và chọn có cần sửa bản vẽ hay không (QT-04 bước 4). Nếu cần sửa, Pháp lý nhập hạn và chọn người thiết kế trong đội dự án; hệ thống tạo một công việc cho phòng Thiết kế gắn dự án và giấy phép, nội dung nhắc chọn lý do Rev "cơ quan nhà nước yêu cầu". Người phụ trách giấy phép là người xác nhận việc xong và nhận thông báo. Đội chưa có người thiết kế thì việc vào hàng chờ của TBP Thiết kế để phân người, như RFI. Nếu không tạo được việc thì trạng thái giấy phép MUST NOT đổi. Việc xong MUST NOT tự đổi trạng thái giấy phép.
-- **FR-015** (Implemented): Trang giấy phép và bằng chứng KPI Pháp lý MUST hiện số lần bị trả: số lần chuyển sang Bổ sung hồ sơ hoặc Bị từ chối. Giấy phép đã bị trả MUST NOT tính là đạt lần nộp đầu. Cách tính điểm KPI không đổi.
+- **FR-015** (Implemented): Trang giấy phép và bằng chứng KPI Pháp lý MUST hiện số lần bị trả: số lần chuyển sang Bổ sung hồ sơ hoặc Bị từ chối, kể cả chuyển từ Đang chuẩn bị sang Bị từ chối (`PermitChecklistService.ValidateStatusTransition`, `KpiMetrics`). Giấy phép đã bị trả MUST NOT tính là đạt lần nộp đầu. Cách tính điểm KPI không đổi.
 - **FR-013** (Open decision): Nội dung danh mục giấy phép và các mẫu checklist theo quy định hiện hành. Chủ sở hữu quyết định: bộ phận Pháp lý.
+- **FR-016** (Target): Tiến độ pháp lý MUST giữ cây công việc nhiều cấp, thời lượng, quan hệ FS, SS, FF kèm độ trễ và mốc, không làm phẳng thành checklist (hiến pháp, Customer evidence; GY2 câu 8 và M-06; ba lịch PDF ở cuối spec). Hiện hệ thống chỉ lưu ngày và một giấy phép tiền nhiệm cho mỗi giấy phép (`LegalActivationService`).
+- **FR-017** (Target): Ngưỡng "sắp đến hạn" (hiện 7 ngày) và "sắp hết hiệu lực" (hiện 30 ngày) MUST là cài đặt ADMIN đọc từ backend (hiến pháp, Principle III), không phải hằng số trong code. Hai giá trị không có nguồn trong MoM; khi chưa có cài đặt thì giữ giá trị hiện tại và BGĐ cần xác nhận chúng.
+- **FR-018** (Open decision): Ai xuất bản mẫu checklist pháp lý. Spec ghi PM hoặc Admin với quyền `permit.templates.publish` và hai bước tách nhau (duyệt rồi xuất bản). `docs/user_guide.md` ghi CM hoặc Admin "Duyệt và xuất bản" một bước. MoM 19/11 không nêu người xuất bản; BQT mục 2 nói Quản trị hệ thống không duyệt nghiệp vụ, nên Admin xuất bản là điểm cần NICON xác nhận. Chủ sở hữu quyết định: NICON.
 
 ### Key Entities
 
@@ -220,7 +226,7 @@ Nguồn: ba lịch PDF trong `docs/Nicon/` (MMV Murata Đồng Nai 15/08/2024 đ
 - Các lịch đều là cây công việc nhiều cấp (mã 1, 1.1, 1.1.1), có thời lượng theo ngày, ngày bắt đầu và kết thúc, quan hệ công việc trước (FS, SS, FF kèm lag, ví dụ `2SS`, `2FF`), song ngữ Anh và Việt, trong khu công nghiệp.
 - Chuỗi thủ tục lặp lại: điều chỉnh hoặc cấp giấy chứng nhận đăng ký đầu tư (IRC), đăng ký doanh nghiệp và quyền dùng đất, phê duyệt quy hoạch 1/500 rút gọn (khảo sát địa hình và địa chất, lập bản vẽ, nộp, họp hội đồng thẩm định, điều chỉnh, nộp lại), giấy phép môi trường (ĐTM), thẩm duyệt PCCC, giấy phép xây dựng do Ban quản lý khu công nghiệp cấp. Mỗi bước có mốc "không muộn hơn ngày" cho hồ sơ thiết kế từ phòng Thiết kế.
 - Hệ quả cho spec: checklist pháp lý của khách là lịch có thời lượng và phụ thuộc, không chỉ danh sách giấy tờ. Hiến pháp (Customer evidence) yêu cầu giữ WBS phân cấp, thời lượng, quan hệ và mốc, không làm phẳng thành checklist. Mẫu checklist không mang thời lượng hay quan hệ; bước thiết lập Pháp lý gán ngày và một giấy phép tiền nhiệm cho từng giấy phép và chặn vòng lặp (`LegalActivationService`).
-- **Target**: Thông báo khi hồ sơ được phê duyệt (BreakTask dòng 126).
+- **Target**: Thông báo khi hồ sơ được phê duyệt (`docs/Nicon_BreakTask_v1.xlsx`, sheet `Nicon`, dòng 126).
 
 ## Liên kết
 
