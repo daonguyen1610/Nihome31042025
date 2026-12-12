@@ -1325,7 +1325,11 @@ const DepartmentWorkPackages = () => {
                                 </Button>
                                 <Button size="sm" onClick={() => void verifyTask(task)}>
                                   <CheckCircle2 className="mr-2 h-4 w-4" />
-                                  {t("workPackages.action.verify")}
+                                  {t(
+                                    task.kpiDefinitionId
+                                      ? "workPackages.action.verify"
+                                      : "workPackages.action.confirmTask",
+                                  )}
                                 </Button>
                               </>
                             )}

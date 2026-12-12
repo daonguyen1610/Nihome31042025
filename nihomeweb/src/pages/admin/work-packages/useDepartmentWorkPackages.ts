@@ -1295,7 +1295,11 @@ export function useDepartmentWorkPackages() {
     if (!detail) return;
     try {
       await adminApi.verifyWorkTask(detail.id, task.id, task.rowVersion, newIdempotencyKey());
-      toast({ title: t("workPackages.toast.verified") });
+      toast({
+        title: t(
+          task.kpiDefinitionId ? "workPackages.toast.verified" : "workPackages.toast.confirmedTask",
+        ),
+      });
       await load();
     } catch (cause) {
       toast({

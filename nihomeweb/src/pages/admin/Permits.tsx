@@ -683,7 +683,13 @@ const AdminPermits = () => {
           viewTask.rowVersion,
           newIdempotencyKey(),
         );
-        toast({ title: t("workPackages.toast.verified") });
+        toast({
+          title: t(
+            viewTask.kpiDefinitionId
+              ? "workPackages.toast.verified"
+              : "workPackages.toast.confirmedTask",
+          ),
+        });
       } else {
         await adminApi.rejectWorkTask(
           viewing.workPackageId,
@@ -1858,7 +1864,11 @@ const AdminPermits = () => {
                         </Button>
                         <Button disabled={taskSaving} onClick={() => void decideViewedTask(true)}>
                           <CheckCircle2 className="mr-2 h-4 w-4" />
-                          {t("workPackages.action.verify")}
+                          {t(
+                            viewTask?.kpiDefinitionId
+                              ? "workPackages.action.verify"
+                              : "workPackages.action.confirmTask",
+                          )}
                         </Button>
                       </div>
                     </div>
