@@ -74,6 +74,33 @@ public sealed class RfisControllerTests(NihomeWebApplicationFactory factory) : I
         (await Client.PostAsync($"{path}/export", null)).StatusCode.Should().Be(HttpStatusCode.Forbidden);
     }
 
+    [Fact]
+    public async Task Close_FollowsThePermission_NotTheRequester()
+    {
+        var fixture = await SeedAsync();
+        var path = $"/api/operational-projects/{fixture.ProjectId}/construction/rfis";
+        await LoginAsync("SITE_COMMANDER");
+        var created = await ReadJsonAsync(await PostAsync(path, new
+        {
+            issuingUnit = "NICON",
+            workItem = "Kết cấu cột tầng 1",
+            subject = "Thép chủ cột C3",
+            question = "Dùng D16 hay D18?",
+            requiredBy = DateTime.UtcNow.Date.AddDays(3),
+            assignedToUserId = fixture.ArchitectId,
+        }, HttpStatusCode.Created));
+        var id = created.GetProperty("id").GetInt32();
+        await LoginAsync("ARCHITECT");
+        var answered = await ReadJsonAsync(await PostAsync($"{path}/{id}/answer", new { text = "D16.", rowVersion = Version(created) }));
+
+        // The responder holds only construction.rfis.view, so the permission stops them; the PM
+        // holds create without being the requester and may close.
+        (await PostAsync($"{path}/{id}/close", new { rowVersion = Version(answered) }, HttpStatusCode.Forbidden)).Dispose();
+        await LoginAsync("PM");
+        var closed = await ReadJsonAsync(await PostAsync($"{path}/{id}/close", new { rowVersion = Version(answered) }));
+        closed.GetProperty("status").GetString().Should().Be("Closed");
+    }
+
     private static string Version(JsonElement json) => json.GetProperty("rowVersion").GetString()!;
 
     private async Task<HttpResponseMessage> PostAsync(string url, object body, HttpStatusCode expected = HttpStatusCode.OK)

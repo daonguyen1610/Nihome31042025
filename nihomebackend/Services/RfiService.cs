@@ -124,7 +124,8 @@ public sealed class RfiService(
     {
         var entity = await LoadAsync(projectId, id, request.RowVersion, ct);
         if (entity is null) return null;
-        if (entity.AssignedToUserId != userId) throw Error("Chỉ người thực hiện được trả lời RFI này.");
+        if (entity.AssignedToUserId != userId && !await ActiveDesignHeads(db).AnyAsync(x => x.Id == userId, ct))
+            throw Error("Chỉ người thực hiện hoặc Trưởng bộ phận Thiết kế được trả lời RFI này.");
         if (entity.AwaitingAssignment) throw Error("RFI đang chờ Trưởng bộ phận Thiết kế phân người.");
         if (entity.Status != RfiStatus.Open) throw Error("RFI không ở trạng thái chờ trả lời.");
         var now = DateTime.UtcNow;
@@ -141,7 +142,6 @@ public sealed class RfiService(
     {
         var entity = await LoadAsync(projectId, id, request.RowVersion, ct);
         if (entity is null) return null;
-        if (entity.RequestedByUserId != userId) throw Error("Chỉ người lập được hỏi lại.");
         if (entity.Status != RfiStatus.Answered) throw Error("Chỉ hỏi lại được RFI đã có trả lời.");
         var now = DateTime.UtcNow;
         entity.Entries.Add(new() { Kind = RfiEntryKind.FollowUp, Text = RequireText(request.Text), UserId = userId, CreatedAt = now });
@@ -157,7 +157,6 @@ public sealed class RfiService(
         var entity = await LoadAsync(projectId, id, request.RowVersion, ct);
         if (entity is null) return null;
         if (entity.Status == RfiStatus.Closed) return await GetAsync(projectId, id, ct);
-        if (entity.RequestedByUserId != userId) throw Error("Chỉ người lập được đóng RFI.");
         if (entity.Status != RfiStatus.Answered) throw Error("Chỉ đóng được RFI đã có trả lời.");
         entity.Status = RfiStatus.Closed;
         entity.ClosedAt = DateTime.UtcNow;
@@ -218,12 +217,14 @@ public sealed class RfiService(
         return await GetAsync(entity.OperationalProjectId, id, ct);
     }
 
+    private static IQueryable<ApplicationUser> ActiveDesignHeads(AppDbContext db) => db.Users.AsNoTracking()
+        .Where(x => x.IsActive && x.Department != null && x.Department.Code == RoleGroupCodes.Design &&
+            x.RoleEntity != null && x.RoleEntity.IsActive && x.RoleEntity.Code == RbacRoleCodes.DepartmentHead);
+
     /// <summary>The design department head: the only active DEPT_HEAD of Thiết kế (TBP, role table §2, N-05).</summary>
     internal static async Task<RfiResponderOption?> DesignHeadAsync(AppDbContext db, CancellationToken ct)
     {
-        var heads = await db.Users.AsNoTracking()
-            .Where(x => x.IsActive && x.Department != null && x.Department.Code == RoleGroupCodes.Design &&
-                x.RoleEntity != null && x.RoleEntity.IsActive && x.RoleEntity.Code == RbacRoleCodes.DepartmentHead)
+        var heads = await ActiveDesignHeads(db)
             .Select(x => new RfiResponderOption(x.Id, x.FullName ?? x.PhoneNumber ?? "", x.RoleEntity!.Name))
             .Take(2).ToListAsync(ct);
         return heads.Count == 1 ? heads[0] : null;
