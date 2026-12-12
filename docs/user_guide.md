@@ -323,7 +323,7 @@ Nhóm nằm ở tab nào là do nó đã gắn hợp đồng hay chưa. Gắn h�
 3. Nhóm nội bộ: chọn phòng ban chủ trì và các phòng ban tham gia. Mỗi công việc chọn phòng phụ trách; người thực hiện chỉ lấy từ thành viên đang hoạt động của phòng đó.
 4. Chọn **Mục đích nghiệp vụ** nếu nhóm phục vụ báo giá, đấu thầu hoặc pháp lý (xem [3.0.2](#302-công-việc-phòng-ban-trước-hợp-đồng)).
 
-Hồ sơ chuyên môn của Thiết kế và Thi công vẫn làm ở màn hình riêng; nhóm công việc chung chỉ để điều phối. Trên trang chi tiết, **Sửa** đổi được tên, mô tả, ngày kế hoạch; nhóm chung theo dự án đổi được hợp đồng (cùng dự án). Dự án và phòng nhận việc không đổi được. Nút **Quay lại** giữ đúng tab, từ khóa và bộ lọc trước đó.
+Hồ sơ chuyên môn của Thiết kế và Thi công vẫn làm ở màn hình riêng; nhóm công việc chung chỉ để điều phối. Trên trang chi tiết, **Sửa** (người tạo kiêm trưởng nhóm, PM, người phụ trách Cơ hội, người lập thầu, hoặc người có quyền quản lý nhóm công việc của chính phòng nhận việc) đổi được tên, mô tả, ngày kế hoạch; nhóm chung theo dự án đổi được hợp đồng (cùng dự án). Dự án và phòng nhận việc không đổi được. Nút **Quay lại** giữ đúng tab, từ khóa và bộ lọc trước đó.
 
 **Tạo công việc trong nhóm.** Trưởng nhóm phòng nhận việc mở nhóm và tạo công việc: mã WBS, người thực hiện cùng phòng, ngày, công việc tiền nhiệm (tùy chọn), người theo dõi CC. Nếu công việc tính KPI, chọn một định nghĩa KPI đang áp dụng. Mọi công việc theo dự án và mọi công việc có KPI phải có người xác nhận khác người thực hiện; mặc định là trưởng phòng nếu không chọn. Ô chọn tiền nhiệm tự loại các công việc có thể tạo vòng lặp phụ thuộc.
 

@@ -91,7 +91,7 @@ public sealed class DepartmentWorkTaskDeletionConcurrencyTests
         // Only the database-backed task rules are exercised here; the unused
         // collaborators are not reached by cancellation or permanent deletion.
         public DepartmentWorkPackageService Service(AppDbContext db) =>
-            new(db, new ProjectAccessService(db, new PermissionService(db)), null!,
+            new(db, new ProjectAccessService(db, new PermissionService(db)), new PermissionService(db), null!,
                 NullLogger<DepartmentWorkPackageService>.Instance, null!, null!);
 
         public async ValueTask DisposeAsync()
