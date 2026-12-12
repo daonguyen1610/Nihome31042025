@@ -63,7 +63,7 @@ public sealed class RfiServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task OnlyTheResponderAnswers_ThenTheRequesterClosesOrAsksAgain()
+    public async Task OnlyTheResponderOrTheDesignHeadAnswers_ThenAnyoneWithTheCreatePermissionClosesOrAsksAgain()
     {
         var rfi = await _sut.CreateAsync(_projectId, Draft(Designer), Site, default);
         await Assert.ThrowsAsync<ConstructionOperationException>(() =>
@@ -75,18 +75,28 @@ public sealed class RfiServiceTests : IDisposable
         _notifications.Verify(x => x.NotifyFromTemplateAsync(Site, RfiService.AnsweredTemplate,
             It.IsAny<IDictionary<string, string>>(), nameof(Rfi), rfi.Id, It.IsAny<string>(), "vi"), Times.Once);
 
-        // The responder cannot close or ask again; the requester does.
-        await Assert.ThrowsAsync<ConstructionOperationException>(() =>
-            _sut.CloseAsync(_projectId, rfi.Id, Message(null, rfi), Designer, default));
-        rfi = (await _sut.FollowUpAsync(_projectId, rfi.Id, Message("Cột trục C cũng vậy?", rfi), Site, default))!;
+        // Who may ask again or close is the controller's construction.rfis.create permission, not the requester.
+        rfi = (await _sut.FollowUpAsync(_projectId, rfi.Id, Message("Cột trục C cũng vậy?", rfi), Pm, default))!;
         Assert.Equal("Open", rfi.Status);
         rfi = (await _sut.AnswerAsync(_projectId, rfi.Id, Message("Đúng, cột trục C cũng D16.", rfi), Designer, default))!;
-        rfi = (await _sut.CloseAsync(_projectId, rfi.Id, Message(null, rfi), Site, default))!;
+        rfi = (await _sut.CloseAsync(_projectId, rfi.Id, Message(null, rfi), Pm, default))!;
 
         Assert.Equal("Closed", rfi.Status);
         Assert.Equal(["Question", "Answer", "FollowUp", "Answer"], rfi.Entries.Select(x => x.Kind));
         await Assert.ThrowsAsync<ConstructionOperationException>(() =>
             _sut.AnswerAsync(_projectId, rfi.Id, Message("Trả lời muộn", rfi), Designer, default));
+    }
+
+    [Fact]
+    public async Task TheDesignHead_AnswersAnRfiAssignedToADesigner_ButAnotherMemberStillCannot()
+    {
+        var rfi = await _sut.CreateAsync(_projectId, Draft(Designer), Site, default);
+        await Assert.ThrowsAsync<ConstructionOperationException>(() =>
+            _sut.AnswerAsync(_projectId, rfi.Id, Message("Tôi trả lời thay", rfi), Pm, default));
+
+        var answered = await _sut.AnswerAsync(_projectId, rfi.Id, Message("TBP trả lời khi KTS vắng.", rfi), DesignHead, default);
+
+        Assert.Equal("Answered", answered!.Status);
     }
 
     [Fact]

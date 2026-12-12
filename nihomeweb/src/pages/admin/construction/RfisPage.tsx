@@ -132,14 +132,15 @@ function RfisPanel({ projectId }: { projectId: number }) {
 
   const selected = items.find((x) => x.id === selectedId) ?? null;
   // A queued RFI is held by the design head, who assigns it rather than answering it.
-  const isResponder = selected?.assignedToUserId === userId && !selected?.awaitingAssignment;
+  const isResponder =
+    !selected?.awaitingAssignment &&
+    (selected?.assignedToUserId === userId || responders.designHead?.userId === userId);
   const responderLabel = (item: Rfi) =>
     item.awaitingAssignment
       ? t("rfis.awaitingHead", { name: item.assignedToName })
       : item.assignedToName;
   const statusLabel = (item: Rfi) =>
     item.awaitingAssignment ? t("rfis.status.AwaitingAssignment") : t(`rfis.status.${item.status}`);
-  const isRequester = selected?.requestedByUserId === userId;
   return (
     <div className="space-y-4" data-testid="rfis">
       <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
@@ -262,7 +263,7 @@ function RfisPanel({ projectId }: { projectId: number }) {
             ))}
           </ol>
           {(selected.status === "Open" && isResponder) ||
-          (selected.status === "Answered" && isRequester && canCreate) ? (
+          (selected.status === "Answered" && canCreate) ? (
             <div className="space-y-2">
               <Label htmlFor="rfi-reply">
                 {selected.status === "Open" ? t("rfis.answer") : t("rfis.followUp")}

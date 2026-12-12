@@ -359,7 +359,7 @@ QS công trường lập đợt nghiệm thu khối lượng đầu ra (với C�
 
 ### User Story 6 - RFI trên công trường (Priority: P3)
 
-BCH lập RFI, người thực hiện trả lời, người lập đóng hoặc hỏi lại.
+BCH lập RFI, người thực hiện (hoặc TBP Thiết kế) trả lời, người có quyền lập RFI đóng hoặc hỏi lại.
 
 **Why this priority**: ghi lại làm rõ giữa công trường và thiết kế theo TC-M16.
 
@@ -371,6 +371,7 @@ BCH lập RFI, người thực hiện trả lời, người lập đóng hoặc 
 2. **Given** TBP Thiết kế phân người chưa ở trong đội dự án, **Then** hệ thống thêm người đó vào đội rồi thông báo.
 3. **Given** RFI chờ trả lời quá ngày yêu cầu, **Then** hiện Quá hạn.
 4. **Given** xuất sổ TC-M16, **Then** hệ thống lưu bản xuất vào tài liệu dự án, nhóm Chuẩn bị thi công.
+5. **Given** RFI đã có trả lời, **When** người có quyền lập RFI của dự án (không chỉ người lập) hỏi lại hoặc đóng, **Then** được làm. **When** người chỉ có quyền xem, như người thực hiện, thử đóng hoặc hỏi lại, **Then** server từ chối 403. **Given** RFI giao cho một KTS, **When** TBP Thiết kế trả lời thay, **Then** được trả lời; thành viên khác thì bị từ chối. Cập nhật 12/12/2026, chờ NICON xác nhận.
 
 ### User Story 7 - Sổ shop drawing của công trường (Priority: P2)
 
@@ -481,6 +482,7 @@ Mỗi tuần, Chỉ huy trưởng (CHT) hoặc KS hiện trường lập kế ho
 - **FR-015** (Implemented): Hồ sơ bàn giao MUST có Bản nháp, Sẵn sàng bàn giao, Đã bàn giao, Mở lại, Đã huỷ, và điều kiện sẵn sàng như User Story 5. Quyền bàn giao MUST tách thành mở màn hình, xem và xuất mọi dự án, tạo sửa xóa trong phạm vi, sửa mọi dự án, hoàn tất.
 - **FR-016** (Implemented): Hồ sơ hoàn công MUST có Bản nháp, Chờ duyệt, Đã duyệt, Đã lưu trữ, Đã huỷ. Tên tài liệu MUST NOT trùng trong một dự án.
 - **FR-017** (Implemented): RFI MUST đánh số RFI-01 theo dự án, theo TC-M16, có hàng chờ phân người cho TBP Thiết kế, và lưu bản xuất sổ vào tài liệu dự án.
+- **FR-061** (Implemented): Hỏi lại và đóng RFI MUST theo quyền `construction.rfis.create` (cùng quyền truy cập dự án), không chỉ người lập. Trả lời RFI MUST dành cho người thực hiện hoặc TBP Thiết kế đang hoạt động; không có quyền RFI mức quản lý nên chưa cấu hình riêng được. Cập nhật 12/12/2026, chờ NICON xác nhận.
 - **FR-018** (Implemented): Bản vẽ thi công MUST chỉ chọn từ bản vẽ thuộc phiếu IFC đã phát hành của cùng dự án, tối đa 200 bản vẽ mỗi công việc.
 - **FR-019** (Implemented): Hồ sơ chất lượng MUST đồng bộ vào thư mục Drive `05_ThiCong/03_ChatLuong_NghiemThu` (tên theo cấu hình mặc định ở `008-documents-drive`) qua luồng tài liệu bền vững. Hệ thống là nơi quyết định trạng thái, quyền, lịch sử. Lỗi Drive MUST hiển thị và thử lại được.
 - **FR-020** (Partial): Yêu cầu nguồn lực vật tư của BCH MUST hiện mức dùng BOQ của dòng (Vàng, Cam, Đỏ) và MUST chặn phần vượt hạn mức còn lại cho đến khi có VO được duyệt. Quy tắc ngưỡng, cách tính, phần đã giao và khoảng trống ghi ở `006-procurement-boq` FR-019.
