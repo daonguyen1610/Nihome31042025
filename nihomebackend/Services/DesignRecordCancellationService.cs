@@ -11,8 +11,9 @@ public sealed class DesignRecordCancellationException(string message, string cod
 
 /// <summary>
 /// N-03: a design record is never deleted. Before it reaches the customer its author or the design
-/// manager (Chủ nhiệm thiết kế) cancels it with a reason and it stays as a record; after that only a new
-/// Rev replaces it.
+/// manager (Chủ nhiệm thiết kế) cancels it with a reason and it stays as a record, but only while it is a
+/// draft nobody has submitted internally. A submitted record is returned and fixed as a new Rev; a record
+/// that reached the customer is replaced by a new Rev (Góp ý v2 câu 7).
 /// </summary>
 public interface IDesignRecordCancellationService
 {
@@ -27,6 +28,10 @@ public sealed class DesignRecordCancellationService(AppDbContext db) : IDesignRe
     private static readonly Refusal SentRefusal = new(
         "Hồ sơ đã trình khách hoặc đã phát hành nên không hủy được. Hãy lập Rev mới để thay bản này.",
         DesignRecordCancellation.AlreadySent);
+
+    private static readonly Refusal SubmittedInternallyRefusal = new(
+        "Hồ sơ đã trình duyệt nội bộ nên không hủy được. Nếu chưa đạt, hãy trả lại để sửa và lập Rev mới.",
+        DesignRecordCancellation.SubmittedInternally);
 
     private static readonly Refusal AlreadyCancelledRefusal = new(
         "Bản ghi này đã được hủy hoặc loại bỏ trước đó.", DesignRecordCancellation.AlreadyCancelled);
@@ -44,8 +49,11 @@ public sealed class DesignRecordCancellationService(AppDbContext db) : IDesignRe
 
     private sealed record Refusal(string Message, string Code);
 
-    private static Refusal? RefusalFor(bool open, bool alreadyCancelled) =>
-        open ? null : alreadyCancelled ? AlreadyCancelledRefusal : SentRefusal;
+    private static Refusal? RefusalFor(bool draft, bool submittedInternally, bool alreadyCancelled) =>
+        draft ? null
+        : alreadyCancelled ? AlreadyCancelledRefusal
+        : submittedInternally ? SubmittedInternallyRefusal
+        : SentRefusal;
 
     /// <summary>What the cancel acts on, whatever the record type. A null Refusal means its status allows it.</summary>
     private sealed record Target(
@@ -126,10 +134,9 @@ public sealed class DesignRecordCancellationService(AppDbContext db) : IDesignRe
     {
         var entity = await db.BasicDesignDocs.FirstOrDefaultAsync(item => item.Id == id, ct);
         if (entity is null) return null;
-        // Not yet sent to the permit authority.
-        var open = entity.Status is BasicDesignDocStatus.InProgress
-            or BasicDesignDocStatus.SubmittedForReview or BasicDesignDocStatus.InternallyApproved;
-        return new Target(entity.DesignProjectId, entity.CreatedByUserId, RefusalFor(open, entity.Status == BasicDesignDocStatus.Cancelled), [DesignProjectStage.BasicDesign], (reason, userId, now) =>
+        var draft = entity.Status == BasicDesignDocStatus.InProgress;
+        var submitted = entity.Status is BasicDesignDocStatus.SubmittedForReview or BasicDesignDocStatus.InternallyApproved;
+        return new Target(entity.DesignProjectId, entity.CreatedByUserId, RefusalFor(draft, submitted, entity.Status == BasicDesignDocStatus.Cancelled), [DesignProjectStage.BasicDesign], (reason, userId, now) =>
         {
             entity.Status = BasicDesignDocStatus.Cancelled;
             entity.CancelReason = reason;
@@ -143,8 +150,9 @@ public sealed class DesignRecordCancellationService(AppDbContext db) : IDesignRe
     {
         var entity = await db.ConceptOptions.FirstOrDefaultAsync(item => item.Id == id, ct);
         if (entity is null) return null;
-        var open = entity.Status is ConceptOptionStatus.Drafting or ConceptOptionStatus.PendingInternalReview;
-        return new Target(entity.DesignProjectId, entity.CreatedByUserId, RefusalFor(open, entity.Status == ConceptOptionStatus.Discarded), [DesignProjectStage.Concept], (reason, userId, now) =>
+        var draft = entity.Status == ConceptOptionStatus.Drafting;
+        var submitted = entity.Status == ConceptOptionStatus.PendingInternalReview;
+        return new Target(entity.DesignProjectId, entity.CreatedByUserId, RefusalFor(draft, submitted, entity.Status == ConceptOptionStatus.Discarded), [DesignProjectStage.Concept], (reason, userId, now) =>
         {
             entity.Status = ConceptOptionStatus.Discarded;
             entity.CancelReason = reason;
@@ -157,8 +165,9 @@ public sealed class DesignRecordCancellationService(AppDbContext db) : IDesignRe
     {
         var entity = await db.ShopDrawings.FirstOrDefaultAsync(item => item.Id == id, ct);
         if (entity is null) return null;
-        var open = entity.Status is ShopDrawingStatus.Drafting or ShopDrawingStatus.InReview or ShopDrawingStatus.Approved;
-        return new Target(entity.DesignProjectId, entity.CreatedByUserId, RefusalFor(open, entity.Status == ShopDrawingStatus.Cancelled), [DesignProjectStage.ShopDrawing], (reason, userId, now) =>
+        var draft = entity.Status == ShopDrawingStatus.Drafting;
+        var submitted = entity.Status is ShopDrawingStatus.InReview or ShopDrawingStatus.Approved;
+        return new Target(entity.DesignProjectId, entity.CreatedByUserId, RefusalFor(draft, submitted, entity.Status == ShopDrawingStatus.Cancelled), [DesignProjectStage.ShopDrawing], (reason, userId, now) =>
         {
             entity.Status = ShopDrawingStatus.Cancelled;
             entity.CancelReason = reason;

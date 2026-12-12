@@ -69,8 +69,8 @@ import { StartRevisionDialog } from "./StartRevisionDialog";
 import { CancelDesignRecordDialog, CancelReasonNote } from "./CancelDesignRecordDialog";
 import { formatDate as formatDateInZone } from "@/lib/displaySettings";
 
-/** Before the drawing is released to the site; the server applies the same rule (N-03). */
-const CANCELLABLE_STATUSES: ShopDrawingStatus[] = ["Drafting", "InReview", "Approved"];
+/** Only a draft nobody submitted internally; the server applies the same rule (N-03). */
+const CANCELLABLE_STATUSES: ShopDrawingStatus[] = ["Drafting"];
 
 const STATUS_BADGE: Record<ShopDrawingStatus, string> = {
   Drafting: "border-info/30 bg-info-soft text-info-strong",

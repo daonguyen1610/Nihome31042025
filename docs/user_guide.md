@@ -880,7 +880,7 @@ Xác nhận này không phải duyệt thiết kế và không tạo RFQ hay đ�
 
 - **Không ai xóa bộ hồ sơ thiết kế.** Hồ sơ không tiếp tục (khách dừng, trượt thầu) được **đóng**: ở danh sách Hồ sơ thiết kế chọn **Đóng hồ sơ** và ghi lý do. Quyền này mặc định cấp cho Trưởng bộ phận (`DEPT_HEAD`) phòng Thiết kế và quản trị viên.
 - Hồ sơ đã đóng giữ nguyên dữ liệu, chỉ xem được, không mở lại. Trang hồ sơ hiện lý do và ngày đóng.
-- **Bản ghi con không xóa được, chỉ hủy.** Gói hồ sơ cơ sở, phương án ý tưởng, bản vẽ chi tiết và gói IFC có nút **Hủy** khi chưa trình khách. Bấm **Hủy**, ghi lý do (bắt buộc, tối đa 1.000 ký tự) rồi xác nhận. Bản ghi vẫn nằm trong danh sách với nhãn **Đã hủy** (phương án ý tưởng hiện **Loại bỏ**) và lý do, không sửa hay tải tệp lên được nữa.
+- **Bản ghi con không xóa được, chỉ hủy.** Gói hồ sơ cơ sở, phương án ý tưởng, bản vẽ chi tiết và gói IFC có nút **Hủy** khi còn là bản nháp, chưa trình duyệt nội bộ. Bản đã trình nội bộ không hủy được: nếu chưa đạt, trả lại để sửa rồi lập Rev mới. Bấm **Hủy**, ghi lý do (bắt buộc, tối đa 1.000 ký tự) rồi xác nhận. Bản ghi vẫn nằm trong danh sách với nhãn **Đã hủy** (phương án ý tưởng hiện **Loại bỏ**) và lý do, không sửa hay tải tệp lên được nữa.
 - Chỉ **người lập** hoặc **Chủ nhiệm** của hồ sơ được hủy; quản trị viên không hủy thay. Hủy được khi: hồ sơ cơ sở đang làm hoặc đang duyệt nội bộ; phương án đang soạn hoặc chờ duyệt nội bộ; bản vẽ chi tiết đang vẽ, đang duyệt hoặc đã duyệt; gói IFC ở Nháp (gói đang chờ kiểm tra hoặc chờ duyệt thì rút về Nháp trước).
 - Đã trình khách hoặc đã phát hành thì không hủy được (kể cả bản đã duyệt nội bộ nhưng nằm trong đợt đã gửi khách): lập Rev mới để thay. Hồ sơ sang giai đoạn khác thì bản ghi của giai đoạn trước chỉ xem. Bản vẽ đã nằm trong gói IFC chưa hủy cũng không hủy được; hủy hoặc gỡ khỏi gói IFC trước.
 - Không hủy hàng loạt bản vẽ Thiết kế chi tiết; mỗi bản vẽ hủy riêng kèm lý do.
@@ -1529,7 +1529,7 @@ Có 16 vai trò theo PRD v2 mục 4: 15 vai trò nghiệp vụ trong bảng trê
 | Phòng | Bộ quyền mặc định |
 |---|---|
 | Kinh doanh | Như Trưởng phòng Kinh doanh cũ: duyệt báo giá (bước 1 của luồng mặc định), kích hoạt hợp đồng, kết quả thầu, duyệt tiến độ tổng trước khi ký. Không đổi mã dự án |
-| Thiết kế | Như Chủ trì thiết kế cũ: chốt phương án, duyệt thiết kế cơ sở và shop, phát hành IFC, đóng cả hồ sơ, trả lời RFI chờ trưởng thiết kế. Hủy bản ghi chưa trình khách kèm lý do |
+| Thiết kế | Như Chủ trì thiết kế cũ: chốt phương án, duyệt thiết kế cơ sở và shop, phát hành IFC, đóng cả hồ sơ, trả lời RFI chờ trưởng thiết kế. Hủy bản nháp chưa trình nội bộ kèm lý do |
 | Cung ứng | Như Trưởng phòng Cung ứng cũ: xem báo giá, tải mẫu BOQ. Không còn nằm trong luồng duyệt báo giá mặc định; quyền duyệt giữ lại để báo giá gửi từ trước hoàn tất |
 | Thi công (Phòng CM) | Xem toàn bộ thi công, chuẩn bị CM, duyệt cấp CM cho nguồn lực, QA/QC, QS và VO, duyệt nghiệm thu, hoàn công, đóng HSE, xác nhận punchlist. Không duyệt VO cuối (PM vẫn giữ quyền duyệt CM) |
 | Tài chính | Như Kế toán, thêm duyệt điều chỉnh tài chính |

@@ -698,7 +698,6 @@ const RowActions = ({
       {s === "PendingInternalReview" && (
         <>
           <span className="text-xs text-muted-foreground">{t("concepts.dossier.frozen")}</span>
-          <CancelButton busy={busy} onCancel={onCancel} row={row} t={t} />
         </>
       )}
       {s === "PresentedToClient" && (
