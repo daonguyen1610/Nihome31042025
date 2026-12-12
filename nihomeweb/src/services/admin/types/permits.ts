@@ -51,6 +51,8 @@ export interface PermitChecklistItemResponse {
   submittedFilePath?: string | null;
   issuedFilePath?: string | null;
   status: PermitStatus;
+  /** The current status and every status it may move to. */
+  allowedStatuses?: PermitStatus[];
   note?: string | null;
   isOverdue: boolean;
   isDueSoon: boolean;

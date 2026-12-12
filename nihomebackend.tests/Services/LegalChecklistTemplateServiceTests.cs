@@ -45,7 +45,7 @@ public sealed class LegalChecklistTemplateServiceTests
     [InlineData("duplicate")]
     [InlineData("unknown")]
     [InlineData("optional-only")]
-    [InlineData("missing-language")]
+    [InlineData("missing-scope")]
     public async Task InvalidDraftHasNoPersistenceOrAudit(string scenario)
     {
         using var db = DbContextFactory.Create();
@@ -55,7 +55,7 @@ public sealed class LegalChecklistTemplateServiceTests
         if (scenario == "duplicate") request.Items.Add(new() { PermitTypeCode = "GPXD", IsRequired = true });
         if (scenario == "unknown") request.Items[0].PermitTypeCode = "missing";
         if (scenario == "optional-only") request.Items[0].IsRequired = false;
-        if (scenario == "missing-language") request.NameJa = " ";
+        if (scenario == "missing-scope") request.ScopeVi = " ";
         await Assert.ThrowsAsync<LegalActivationException>(() => new LegalChecklistTemplateService(db).SaveAsync(null, request, 11, default));
         Assert.Empty(db.LegalChecklistTemplates);
         Assert.Empty(db.AuditLogs);
@@ -98,17 +98,48 @@ public sealed class LegalChecklistTemplateServiceTests
         Assert.Equal("LEGAL_TEMPLATE_SELF_APPROVAL", error.Code);
     }
 
+    [Fact]
+    public async Task EditingVietnamese_MovesUntranslatedLanguagesAndKeepsSavedTranslations()
+    {
+        using var db = DbContextFactory.Create();
+        db.MasterDataOptions.Add(new MasterDataOption { Category = "permit_type", Code = "gpxd", Name = "GPXD", IsActive = true });
+        await db.SaveChangesAsync();
+        var service = new LegalChecklistTemplateService(db);
+        var draft = (await service.SaveAsync(null, Request(), 11, default))!;
+        Assert.Equal(draft.NameVi, draft.Name);
+        Assert.Equal(draft.ScopeVi, draft.ScopeJa);
+
+        var entity = await db.LegalChecklistTemplates.SingleAsync();
+        entity.RowVersion = new byte[8];
+        entity.Name = "Factory permits";
+        // Saved in Dịch nội dung, although it reads the same as the Vietnamese text.
+        db.EntityTranslations.Add(new EntityTranslation
+        {
+            EntityType = "LegalChecklistTemplate",
+            EntityId = entity.Id,
+            FieldName = "Scope",
+            LanguageCode = "zh",
+            Value = entity.ScopeZh,
+        });
+        await db.SaveChangesAsync();
+
+        var edit = Request();
+        edit.NameVi = "Pháp lý kho xưởng";
+        edit.ScopeVi = "Kho và xưởng";
+        edit.RowVersion = Convert.ToBase64String(new byte[8]);
+        var saved = (await service.SaveAsync(draft.Id, edit, 11, default))!;
+
+        Assert.Equal("Factory permits", saved.Name);
+        Assert.Equal("Pháp lý kho xưởng", saved.NameJa);
+        Assert.Equal("Mẫu kiểm thử", saved.ScopeZh);
+        Assert.Equal("Kho và xưởng", saved.Scope);
+    }
+
     private static SaveLegalChecklistTemplateRequest Request() => new()
     {
         Code = "LEGAL-FACTORY",
         NameVi = "Pháp lý nhà máy",
-        Name = "Factory permits",
-        NameZh = "工厂许可",
-        NameJa = "工場許可",
         ScopeVi = "Mẫu kiểm thử",
-        Scope = "Test fixture",
-        ScopeZh = "测试模板",
-        ScopeJa = "テスト用",
         Items = [new() { PermitTypeCode = "gpxd", IsRequired = true }],
     };
 }

@@ -2763,11 +2763,16 @@ nullable cho đọc dữ liệu cũ.
 | `POST` | `/api/legal-checklist-templates/{id}/publish`, `/retire` | `permit.templates.publish` | CM/Admin rà soát độc lập kèm mã phê duyệt; ngừng áp dụng mới |
 
 Template: `Code` ASCII bất biến (1–60 chữ/số/`-`/`_`, bắt đầu bằng chữ hoặc số);
-`NameVi/Name/NameZh/NameJa` (200) và `ScopeVi/Scope/ScopeZh/ScopeJa` (2.000) bắt buộc;
+`NameVi` (200) và `ScopeVi` (2.000) bắt buộc. Request chỉ nhận tiếng Việt; bản tiếng
+Anh, Trung, Nhật nhập ở Dịch nội dung (`/api/translations/entity/LegalChecklistTemplate/{id}`,
+trường `Name` và `Scope`), sửa được cả sau khi xuất bản. Ngôn ngữ chưa dịch giữ nguyên
+văn tiếng Việt và đổi theo khi tiếng Việt đổi. Response vẫn trả đủ
+`NameVi/Name/NameZh/NameJa` và `ScopeVi/Scope/ScopeZh/ScopeJa`.
 `Items` có thứ tự, 1–100 mã `permit_type` đang hoạt động, không trùng, có `IsRequired`,
 ít nhất một mục bắt buộc. Publish cần `ApprovalReference` (≤ 1.000); người tạo và mọi
 người sửa version đó không được publish. `Draft → Published → Retired` do server thực
-thi; nội dung đã publish bất biến; không có hard delete template.
+thi; nội dung tiếng Việt và danh sách giấy phép đã publish là bất biến; không có hard
+delete template.
 
 Áp template khi setup/kích hoạt: preview trả `Templates`, `AppliedTemplate`,
 `WorkPackageRowVersion`, lead/ngày của gói, người/thời điểm áp template. Write nhận
@@ -2786,6 +2791,9 @@ yêu cầu permit theo giai đoạn của gate thi công. Q-09/D-04 vẫn do CM/
 demo chỉ ở Draft. Migration `20261022111459_AddLegalChecklistTemplates` chỉ thêm (permit
 cũ `IsRequired=false`, không backfill); không rollback sau khi đã dùng thật nếu chưa có
 kế hoạch bảo toàn.
+
+Response template có thêm `CreatedByName`, `UpdatedByName`, `PublishedByName` để UI hiện tên
+người thay vì ID.
 
 Route `/api/permits` (và `/api/v1/permits`):
 
@@ -2812,13 +2820,17 @@ gỡ `SourcePermitId` của các việc đó trong cùng giao dịch. `ReturnCou
 `KpiRecord.ReturnCount` đếm dòng lịch sử có `FromStatus != ToStatus` và `ToStatus` là
 `NeedMoreDocs` hoặc `Rejected`.
 
-UI workspace Pháp lý dùng bảng bảy cột (dự án, loại, người phụ trách/duyệt,
- tiến độ, trạng thái + việc tiếp theo, hạn nộp/hết hạn, thao tác) và thẻ trên màn hình
- nhỏ. Việc tiếp theo suy từ trạng thái và cờ rủi ro (`Expired`, `NeedMoreDocs`,
- `Rejected`, `Submitted`, `UnderReview`, `Issued`); đây là hướng dẫn UI, không thay
- điều kiện server. Chi tiết tải tài liệu qua API riêng tư, hiển thị tên tệp thay vì
- đường dẫn lưu trữ, dịch trạng thái task/lịch sử, và khóa Hoàn thành task khi permit
- chưa `Issued` hoặc thiếu ngày cấp/tệp.
+Permit response có `AllowedStatuses`: trạng thái hiện tại cùng các trạng thái server chấp
+nhận chuyển tới (cùng bảng chuyển mà `PATCH` dùng để kiểm). UI chỉ đưa các giá trị này vào ô
+chọn. `risk` của `GET /api/permits` đếm theo `operationalProjectId` khi có tham số này, nếu
+không thì theo mọi dự án người gọi được xem.
+
+UI workspace Pháp lý: tab giấy phép và tab mẫu checklist; bảng từ `xl` trở lên, thẻ ở màn
+hình nhỏ. Việc tiếp theo suy từ trạng thái và cờ rủi ro; đây là hướng dẫn UI, không thay điều
+kiện server. Chi tiết tải tài liệu qua API riêng tư, không hiện đường dẫn lưu trữ.
+
+| Method | Route | Permission | Mục đích |
+|---|---|---|---|
 | `POST` | `/api/permits`, `/api/permits/design-project/{projectId}/ensure` | `permit.checklists.manage` | Đã ngừng: `410 LEGAL_SETUP_REQUIRED` |
 | `DELETE` | `/api/permits/{id}` | `permit.checklists.manage` | Bị chặn `409`; dùng luồng cấu hình/xoá an toàn theo aggregate |
 

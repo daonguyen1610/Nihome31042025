@@ -2,6 +2,7 @@ import { useUiError } from "@/hooks/useUiError";
 import { getUiError } from "@/lib/apiError";
 import { FieldScope } from "@/components/ui/field-scope";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { Link } from "react-router-dom";
 import { AlertTriangle, Check, ChevronLeft, ChevronRight, Loader2 } from "lucide-react";
 import { adminApi, type ContractResponse, type LegalActivationPreview } from "@/services/adminApi";
 import { extractApiError, isConcurrencyConflict } from "@/lib/apiError";
@@ -21,7 +22,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { formatDateTime } from "@/lib/displaySettings";
+import { formatDate, formatDateTime } from "@/lib/displaySettings";
 
 type PermitDraft = {
   code: string;
@@ -312,17 +313,21 @@ export default function LegalActivationWizard({
     >
       <DialogContent className="flex max-h-[92dvh] w-[calc(100vw-1rem)] max-w-6xl flex-col overflow-hidden p-0 sm:w-full">
         <DialogHeader className="border-b px-4 py-4 sm:px-6">
-          <DialogTitle>{t("contracts.legal.title")}</DialogTitle>
+          <DialogTitle>{t(contract ? "contracts.legal.title" : "permits.setupLegal")}</DialogTitle>
           <DialogDescription>{t("contracts.legal.description")}</DialogDescription>
-          <ol className="grid grid-cols-4 gap-1 pt-2 text-center text-xs">
+          <ol className="grid grid-cols-4 gap-2 pt-2 text-xs">
             {["check", "permits", "assignment", "review"].map((key, index) => (
               <li
                 key={key}
-                className={
-                  index <= step
-                    ? "rounded bg-primary px-1 py-1.5 text-primary-foreground"
-                    : "rounded bg-muted px-1 py-1.5 text-muted-foreground"
-                }
+                aria-current={index === step ? "step" : undefined}
+                className={cn(
+                  "border-b-2 pb-1",
+                  index === step
+                    ? "border-primary font-semibold text-foreground"
+                    : index < step
+                      ? "border-foreground/40 text-foreground"
+                      : "border-border text-muted-foreground",
+                )}
               >
                 {index + 1}. {t(`contracts.legal.step.${key}`)}
               </li>
@@ -359,6 +364,21 @@ export default function LegalActivationWizard({
             </div>
           ) : null}
 
+          {!loading && preview && !preview.projectMembers.some((member) => member.canLeadLegal) ? (
+            <div
+              role="status"
+              className="mb-4 rounded-md bg-warning-soft p-3 text-sm text-warning-strong"
+            >
+              {t("permits.setup.noLead")}{" "}
+              <Link
+                className="font-medium underline underline-offset-4"
+                to={`/admin/operational-projects/${preview.operationalProjectId}`}
+              >
+                {t("permits.setup.openTeam")}
+              </Link>
+            </div>
+          ) : null}
+
           {!loading && preview && step === 0 ? (
             <div className="grid gap-3 sm:grid-cols-2">
               {contract ? (
@@ -369,7 +389,10 @@ export default function LegalActivationWizard({
                 value={`${preview.projectCode} — ${preview.projectName}`}
               />
               {contract ? (
-                <Summary label={t("contracts.legal.currentStatus")} value={contract.status} />
+                <Summary
+                  label={t("contracts.legal.currentStatus")}
+                  value={t(`contracts.status.${contract.status}`)}
+                />
               ) : null}
               <Summary
                 label={t("contracts.legal.package")}
@@ -379,6 +402,14 @@ export default function LegalActivationWizard({
                     : t("contracts.legal.packageCreate")
                 }
               />
+              {!preview.eligible && preview.message ? (
+                <p
+                  role="status"
+                  className="rounded-md bg-warning-soft p-3 text-sm text-warning-strong sm:col-span-2"
+                >
+                  {preview.message}
+                </p>
+              ) : null}
               {preview.alreadyActivated ? (
                 <p className="sm:col-span-2 rounded-md bg-success-soft p-3 text-sm text-success-strong">
                   {t("contracts.legal.alreadyActivated")}
@@ -441,11 +472,15 @@ export default function LegalActivationWizard({
               )}
               {preview.templateAppliedAt ? (
                 <p className="text-xs text-muted-foreground">
-                  {formatDateTime(preview.templateAppliedAt)} · #{preview.templateAppliedByUserId}
+                  {formatDateTime(preview.templateAppliedAt)}
                 </p>
               ) : null}
               {permits.map((permit) => (
-                <label key={permit.code} className="flex items-start gap-3 rounded-lg border p-3">
+                <label
+                  key={permit.code}
+                  data-testid={`legal-permit-${permit.code}`}
+                  className="flex min-h-11 items-start gap-3 rounded-lg border p-3"
+                >
                   <Checkbox
                     checked={permit.selected || (permit.alreadyExists && !permit.requiresSetup)}
                     disabled={
@@ -458,14 +493,13 @@ export default function LegalActivationWizard({
                   />
                   <span className="min-w-0 flex-1">
                     <span className="block font-medium">{permit.name}</span>
-                    <span className="text-xs">
+                    <span className="text-xs text-muted-foreground">
                       {t(
                         requiredCodes.has(permit.code)
                           ? "legalTemplates.required"
                           : "legalTemplates.optional",
                       )}
                     </span>
-                    <span className="text-xs text-muted-foreground">{permit.code}</span>
                   </span>
                   {permit.alreadyExists && !permit.requiresSetup ? (
                     <span className="shrink-0 text-xs text-success-strong">
@@ -512,35 +546,7 @@ export default function LegalActivationWizard({
                   />
                 </Field>
               </div>
-              <div className="hidden overflow-x-auto md:block">
-                <table className="w-full min-w-[920px] text-sm">
-                  <thead>
-                    <tr className="border-b text-left text-xs text-muted-foreground">
-                      <th className="p-2">{t("contracts.legal.permit")}</th>
-                      <th className="p-2">{t("contracts.legal.agency")}</th>
-                      <th className="p-2">{t("contracts.legal.assignee")}</th>
-                      <th className="p-2">{t("contracts.legal.approver")}</th>
-                      <th className="p-2">{t("contracts.legal.period")}</th>
-                      <th className="p-2">{t("contracts.legal.predecessor")}</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {selected.map((permit) => (
-                      <PermitRow
-                        key={permit.code}
-                        permit={permit}
-                        all={permits.filter(
-                          (item) => item.selected || (item.alreadyExists && !item.requiresSetup),
-                        )}
-                        preview={preview}
-                        update={updatePermit}
-                        error={permitErrors[permit.code]}
-                      />
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-              <div className="space-y-3 md:hidden">
+              <div className="space-y-3">
                 {selected.map((permit) => (
                   <PermitCard
                     key={permit.code}
@@ -562,7 +568,7 @@ export default function LegalActivationWizard({
               <Summary label={t("contracts.legal.lead")} value={memberName(leadUserId)} />
               <Summary
                 label={t("contracts.legal.period")}
-                value={`${packageStart} → ${packageEnd}`}
+                value={`${formatDate(packageStart, lang)} → ${formatDate(packageEnd, lang)}`}
               />
               {selected.map((permit) => (
                 <div key={permit.code} className="rounded-lg border p-3 text-sm">
@@ -572,8 +578,16 @@ export default function LegalActivationWizard({
                   ) : null}
                   <p className="mt-1 text-muted-foreground">
                     {memberName(permit.assigneeUserId)} → {memberName(permit.approverUserId)} ·{" "}
-                    {permit.plannedStart} → {permit.plannedEnd}
+                    {formatDate(permit.plannedStart, lang)} → {formatDate(permit.plannedEnd, lang)}
                   </p>
+                  {permit.predecessors.length > 0 ? (
+                    <p className="mt-1 text-muted-foreground">
+                      {t("contracts.legal.predecessor")}:{" "}
+                      {permit.predecessors
+                        .map((code) => permits.find((item) => item.code === code)?.name ?? code)
+                        .join(", ")}
+                    </p>
+                  ) : null}
                 </div>
               ))}
             </div>
@@ -676,7 +690,7 @@ function Predecessors({
       {all
         .filter((item) => item.code !== permit.code)
         .map((item) => (
-          <label key={item.code} className="flex items-center gap-1 text-xs">
+          <label key={item.code} className="flex items-center gap-2 text-sm">
             <Checkbox
               checked={permit.predecessors.includes(item.code)}
               onCheckedChange={(checked) =>
@@ -691,82 +705,6 @@ function Predecessors({
           </label>
         ))}
     </div>
-  );
-}
-function PermitRow({
-  permit,
-  all,
-  preview,
-  update,
-  error,
-}: {
-  permit: PermitDraft;
-  all: PermitDraft[];
-  preview: LegalActivationPreview;
-  update: (code: string, patch: Partial<PermitDraft>) => void;
-  error?: string;
-}) {
-  const { t } = useI18n();
-  return (
-    <tr className={cn("border-b align-top", error && "bg-destructive/5")}>
-      <td className="p-2 font-medium">
-        {permit.name}
-        {error ? (
-          <p role="alert" className="mt-1 text-xs font-normal text-destructive">
-            {error}
-          </p>
-        ) : null}
-      </td>
-      <td className="p-2">
-        <Input
-          aria-label={t("a11yUi.issuingAgency")}
-          value={permit.issuingAgency}
-          maxLength={200}
-          onChange={(event) => update(permit.code, { issuingAgency: event.target.value })}
-        />
-      </td>
-      <td className="p-2">
-        <MemberSelect
-          ariaLabel={t("contracts.legal.assignee")}
-          value={permit.assigneeUserId}
-          members={preview.projectMembers}
-          onChange={(id) =>
-            update(permit.code, {
-              assigneeUserId: id,
-              approverUserId:
-                permit.approverUserId === id ? preview.projectManagerUserId : permit.approverUserId,
-            })
-          }
-        />
-      </td>
-      <td className="p-2">
-        <MemberSelect
-          ariaLabel={t("contracts.legal.approver")}
-          value={permit.approverUserId}
-          members={preview.projectMembers.filter(
-            (member) => member.userId !== permit.assigneeUserId,
-          )}
-          onChange={(id) => update(permit.code, { approverUserId: id })}
-        />
-      </td>
-      <td className="p-2 space-y-1">
-        <Input
-          aria-label={t("workPackages.field.start")}
-          type="date"
-          value={permit.plannedStart}
-          onChange={(event) => update(permit.code, { plannedStart: event.target.value })}
-        />
-        <Input
-          aria-label={t("workPackages.field.end")}
-          type="date"
-          value={permit.plannedEnd}
-          onChange={(event) => update(permit.code, { plannedEnd: event.target.value })}
-        />
-      </td>
-      <td className="p-2">
-        <Predecessors permit={permit} all={all} update={update} />
-      </td>
-    </tr>
   );
 }
 function PermitCard({
@@ -796,53 +734,62 @@ function PermitCard({
           {error}
         </p>
       ) : null}
-      <Field label={t("contracts.legal.agency")}>
-        <Input
-          aria-label={t("a11yUi.issuingAgency")}
-          value={permit.issuingAgency}
-          maxLength={200}
-          onChange={(event) => update(permit.code, { issuingAgency: event.target.value })}
-        />
-      </Field>
-      <Field label={t("contracts.legal.assignee")}>
-        <MemberSelect
-          ariaLabel={t("contracts.legal.assignee")}
-          value={permit.assigneeUserId}
-          members={preview.projectMembers}
-          onChange={(id) =>
-            update(permit.code, {
-              assigneeUserId: id,
-              approverUserId:
-                permit.approverUserId === id ? preview.projectManagerUserId : permit.approverUserId,
-            })
-          }
-        />
-      </Field>
-      <Field label={t("contracts.legal.approver")}>
-        <MemberSelect
-          ariaLabel={t("contracts.legal.approver")}
-          value={permit.approverUserId}
-          members={preview.projectMembers.filter(
-            (member) => member.userId !== permit.assigneeUserId,
-          )}
-          onChange={(id) => update(permit.code, { approverUserId: id })}
-        />
-      </Field>
-      <div className="grid grid-cols-2 gap-2">
-        <Input
-          aria-label={t("contracts.legal.start")}
-          type="date"
-          value={permit.plannedStart}
-          onChange={(event) => update(permit.code, { plannedStart: event.target.value })}
-        />
-        <Input
-          aria-label={t("contracts.legal.end")}
-          type="date"
-          value={permit.plannedEnd}
-          onChange={(event) => update(permit.code, { plannedEnd: event.target.value })}
-        />
+      <div className="grid gap-3 md:grid-cols-3">
+        <Field label={t("contracts.legal.agency")}>
+          <Input
+            aria-label={t("a11yUi.issuingAgency")}
+            value={permit.issuingAgency}
+            maxLength={200}
+            onChange={(event) => update(permit.code, { issuingAgency: event.target.value })}
+          />
+        </Field>
+        <Field label={t("contracts.legal.assignee")}>
+          <MemberSelect
+            ariaLabel={t("contracts.legal.assignee")}
+            value={permit.assigneeUserId}
+            members={preview.projectMembers}
+            onChange={(id) =>
+              update(permit.code, {
+                assigneeUserId: id,
+                approverUserId:
+                  permit.approverUserId === id
+                    ? preview.projectManagerUserId
+                    : permit.approverUserId,
+              })
+            }
+          />
+        </Field>
+        <Field label={t("contracts.legal.approver")}>
+          <MemberSelect
+            ariaLabel={t("contracts.legal.approver")}
+            value={permit.approverUserId}
+            members={preview.projectMembers.filter(
+              (member) => member.userId !== permit.assigneeUserId,
+            )}
+            onChange={(id) => update(permit.code, { approverUserId: id })}
+          />
+        </Field>
+        <Field label={t("contracts.legal.start")}>
+          <Input
+            type="date"
+            value={permit.plannedStart}
+            onChange={(event) => update(permit.code, { plannedStart: event.target.value })}
+          />
+        </Field>
+        <Field label={t("contracts.legal.end")}>
+          <Input
+            type="date"
+            value={permit.plannedEnd}
+            onChange={(event) => update(permit.code, { plannedEnd: event.target.value })}
+          />
+        </Field>
+        {all.length > 1 ? (
+          <div className="space-y-1">
+            <p className="text-sm font-medium">{t("contracts.legal.predecessor")}</p>
+            <Predecessors permit={permit} all={all} update={update} />
+          </div>
+        ) : null}
       </div>
-      <Predecessors permit={permit} all={all} update={update} />
     </div>
   );
 }

@@ -415,6 +415,17 @@ public class PermitChecklistServiceTests : IDisposable
         Assert.Equal(1, list.Risk.DueSoon);
         Assert.Equal(1, list.Risk.ExpiringSoon);
         Assert.Equal(2, list.Risk.TotalOpen); // items 0 + 1 (item 2 is Issued)
+
+        var other = await _sut.ListAsync(new PermitChecklistListParams
+        {
+            OperationalProjectId = _operationalProjectId + 1,
+        });
+        Assert.Equal(0, other.Risk.TotalOpen);
+
+        var hidden = await _sut.ListAsync(
+            new PermitChecklistListParams { OperationalProjectId = _operationalProjectId },
+            accessibleOperationalProjectIds: new HashSet<int>());
+        Assert.Equal(0, hidden.Risk.TotalOpen);
     }
 
     [Fact]

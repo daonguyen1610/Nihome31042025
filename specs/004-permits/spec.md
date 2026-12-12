@@ -18,7 +18,7 @@ Kích hoạt pháp lý khi hợp đồng đầu ra chuyển sang Đang thực hi
 |---|---|---|
 | Trình hướng dẫn kích hoạt pháp lý trên hợp đồng | Implemented | Chặn Đang thực hiện đến khi xác nhận |
 | Thiết lập Pháp lý cho dự án cũ và hợp đồng đã chạy | Implemented | |
-| Mẫu checklist: soạn 4 ngôn ngữ, duyệt độc lập, xuất bản, phiên bản | Implemented | |
+| Mẫu checklist: soạn tiếng Việt, dịch ở Dịch nội dung, duyệt độc lập, xuất bản, phiên bản | Implemented | |
 | Theo dõi giấy phép, cảnh báo hạn, lịch sử | Implemented | Cảnh báo là thẻ rủi ro và bộ lọc (7 ngày sắp đến hạn, 30 ngày sắp hết hiệu lực, hằng số trong code); chưa gửi thông báo |
 | Liên kết giấy phép với công việc nội bộ và duyệt độc lập | Implemented | |
 | Mẫu checklist theo loại và quy mô công trình được NICON duyệt, tự chọn mẫu | Open decision | Cơ chế đã trả lời 19/11; nội dung mẫu do Pháp lý lập. Mẫu hiện có trong môi trường phát triển vẫn là Nháp |
@@ -50,7 +50,7 @@ Xác nhận chưa thành công thì không có giấy phép nào được tạo 
 
 ```mermaid
 flowchart LR
-  A["Pháp lý soạn mẫu, bốn ngôn ngữ"] --> B["Người khác người soạn duyệt, có số tham chiếu của CM hoặc NICON"]
+  A["Pháp lý soạn mẫu bằng tiếng Việt"] --> B["Người khác người soạn duyệt, có số tham chiếu của CM hoặc NICON"]
   B --> C["PM hoặc Admin xuất bản"]
   C --> D["Mẫu đã xuất bản, không sửa trực tiếp"]
   D -->|"Soạn phiên bản mới"| A
@@ -141,7 +141,7 @@ Pháp lý soạn mẫu (quyền `permit.templates.manage`), PM hoặc Admin xu�
 2. **Given** thiếu số tham chiếu duyệt của CM hoặc NICON, **Then** server từ chối xuất bản.
 3. **Given** mẫu đã xuất bản, **When** sửa trực tiếp, **Then** server từ chối. Phải Soạn phiên bản mới.
 4. **Given** Ngừng áp dụng mới, **Then** các dự án đã dùng mẫu giữ nguyên.
-5. **Given** mã, tên, phạm vi, **Then** có đủ bốn ngôn ngữ Việt, Anh, Trung, Nhật.
+5. **Given** mã, tên, phạm vi bằng tiếng Việt, **Then** server lưu được mẫu; bản Anh, Trung, Nhật nhập ở Dịch nội dung, chưa dịch thì hiển thị tiếng Việt.
 
 ---
 
@@ -178,7 +178,7 @@ Người thực hiện cập nhật trạng thái giấy phép với cơ quan, n
 - **FR-001** (Implemented): Server MUST chặn chuyển hợp đồng đầu ra có phạm vi Thiết kế, Pháp lý hoặc Thi công (7 loại trong `ContractType.RequiringLegalActivation`, gồm loại kết hợp và D&B) từ Đã ký sang Đang thực hiện cho đến khi kích hoạt pháp lý hoàn tất. Hồ sơ thiết kế MUST NOT tự tạo giấy phép.
 - **FR-002** (Implemented): Kích hoạt MUST có bốn bước: kiểm tra hợp đồng và Dự án, chọn mẫu đã xuất bản (theo phạm vi và phiên bản), phân công từng giấy phép (trưởng nhóm, người thực hiện, người duyệt độc lập, ngày, tiền nhiệm), xem lại và xác nhận.
 - **FR-003** (Implemented): Người thực hiện và người duyệt MUST là thành viên đang hoạt động của dự án và MAY khác phòng.
-- **FR-004** (Implemented): Mẫu checklist MUST có bốn ngôn ngữ, mục bắt buộc, phiên bản, và MUST được người khác người soạn duyệt và xuất bản. Mẫu đã xuất bản MUST NOT sửa.
+- **FR-004** (Implemented): Mẫu checklist MUST được soạn bằng tiếng Việt, có mục bắt buộc, phiên bản, và MUST được người khác người soạn duyệt và xuất bản. Tên và phạm vi MUST dịch được sang Anh, Trung, Nhật ở Dịch nội dung. Mẫu đã xuất bản MUST NOT sửa nội dung tiếng Việt và danh sách giấy phép; bản dịch vẫn sửa được.
 - **FR-005** (Partial): PM của Dự án hoặc Admin MUST chọn mẫu thủ công khi thiết lập Pháp lý (`LEGAL_ACTIVATION_FORBIDDEN` cho người khác); người phụ trách gói phải có vai trò Pháp lý (`LEGAL_LEAD_INVALID`). Hệ thống MUST NOT tự suy loại hoặc quy mô công trình. Khoảng trống: câu 8 (19/11) giao việc chọn mẫu cho Pháp lý.
 - **FR-006** (Implemented): Giấy phép MUST có trạng thái với cơ quan: Chưa chuẩn bị, Đang chuẩn bị, Đã nộp, Đang thẩm định, Bổ sung hồ sơ, Đã cấp, Bị từ chối, Hết hạn, kèm điều kiện tệp và ngày như User Story 3.
 - **FR-007** (Implemented): Trạng thái với cơ quan và trạng thái công việc nội bộ MUST tách nhau. Hoàn thành công việc liên kết MUST cần giấy phép Đã cấp đủ ngày và tệp.

@@ -20,6 +20,9 @@ public sealed class LegalChecklistTemplateResponse
     public int CreatedByUserId { get; set; }
     public int UpdatedByUserId { get; set; }
     public int? PublishedByUserId { get; set; }
+    public string? CreatedByName { get; set; }
+    public string? UpdatedByName { get; set; }
+    public string? PublishedByName { get; set; }
     public DateTime? PublishedAt { get; set; }
     public string? ApprovalReference { get; set; }
     public string RowVersion { get; set; } = string.Empty;

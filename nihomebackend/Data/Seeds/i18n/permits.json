@@ -111,5 +111,18 @@
   { "key": "permits.return.revisionRequired", "category": "permits", "vi": "Chọn có cần sửa bản vẽ hay không.", "en": "Choose whether drawings need changing.", "zh": "请选择是否需要修改图纸。", "ja": "図面の修正が必要かどうかを選択してください。"},
   { "key": "permits.return.deadlineRequired", "category": "permits", "vi": "Nhập hạn sửa bản vẽ cho phòng Thiết kế.", "en": "Enter the deadline for the Design department.", "zh": "请填写设计部的图纸修改期限。", "ja": "設計部の図面修正の期限を入力してください。"},
   { "key": "permits.field.returnCount", "category": "permits", "vi": "Số lần bị trả", "en": "Times returned", "zh": "被退回次数", "ja": "差し戻し回数"},
-  { "key": "permits.returnCount", "category": "permits", "vi": "Bị trả {count} lần", "en": "Returned {count} time(s)", "zh": "被退回 {count} 次", "ja": "差し戻し {count} 回"}
+  { "key": "permits.returnCount", "category": "permits", "vi": "Bị trả {count} lần", "en": "Returned {count} time(s)", "zh": "被退回 {count} 次", "ja": "差し戻し {count} 回"},
+  {"key": "nav.permitList", "category": "nav", "vi": "Giấy phép", "en": "Permits", "zh": "许可证清单", "ja": "許認可一覧"},
+  {"key": "permits.pageTitle", "category": "permits", "vi": "Giấy phép pháp lý", "en": "Legal permits", "zh": "法务许可", "ja": "法務・許認可"},
+  {"key": "permits.tab.permits", "category": "permits", "vi": "Giấy phép", "en": "Permits", "zh": "许可证", "ja": "許認可"},
+  {"key": "permits.views", "category": "permits", "vi": "Xem nhanh theo hạn", "en": "Quick views by deadline", "zh": "按期限快速查看", "ja": "期限別クイック表示"},
+  {"key": "permits.action.update", "category": "permits", "vi": "Cập nhật giấy phép", "en": "Update permit", "zh": "更新许可证", "ja": "許認可を更新"},
+  {"key": "permits.action.updateShort", "category": "permits", "vi": "Cập nhật", "en": "Update", "zh": "更新", "ja": "更新"},
+  {"key": "permits.setup.pickHint", "category": "permits", "vi": "Chọn dự án cần thiết lập checklist pháp lý.", "en": "Choose the project that needs a legal checklist.", "zh": "请选择需要设置法务清单的项目。", "ja": "法務チェックリストを設定するプロジェクトを選択してください。"},
+  {"key": "permits.form.statusHint", "category": "permits", "vi": "Chỉ hiện các trạng thái chuyển được từ trạng thái hiện tại.", "en": "Only statuses reachable from the current one are listed.", "zh": "仅显示可从当前状态转到的状态。", "ja": "現在の状態から移行できる状態のみ表示します。"},
+  {"key": "permits.form.needs", "category": "permits", "vi": "Để lưu trạng thái {status} cần có: {items}.", "en": "Saving the status {status} needs: {items}.", "zh": "保存状态“{status}”需要：{items}。", "ja": "状態「{status}」を保存するには次が必要です：{items}。"},
+  {"key": "permits.form.linkedSchedule", "category": "permits", "vi": "Người thực hiện ({name}) và hạn nộp được đổi ở nhóm công việc Pháp lý.", "en": "The assignee ({name}) and deadline are changed in the legal work package.", "zh": "执行人（{name}）和期限需在法务工作包中修改。", "ja": "担当者（{name}）と期限は法務ワークパッケージで変更します。"},
+  {"key": "permits.setup.noLead", "category": "permits", "vi": "Dự án chưa có thành viên giữ vai trò Pháp lý để làm chủ trì. Hãy thêm vào đội dự án trước.", "en": "No project member has the Legal role to lead this work. Add one to the project team first.", "zh": "项目团队中没有法务角色成员可担任负责人。请先添加到项目团队。", "ja": "プロジェクトチームに主担当となる法務ロールのメンバーがいません。先に追加してください。"},
+  {"key": "permits.setup.openTeam", "category": "permits", "vi": "Mở đội dự án", "en": "Open project team", "zh": "打开项目团队", "ja": "プロジェクトチームを開く"},
+  {"key": "permits.document.attached", "category": "permits", "vi": "Đã có tệp {type}", "en": "{type} file attached", "zh": "已上传 {type} 文件", "ja": "{type}ファイル添付済み"}
 ]
