@@ -3,6 +3,7 @@ namespace NihomeBackend.Constants;
 public static class EntityTypes
 {
     public const string RoleGroup = "RoleGroup";
+    public const string LegalChecklistTemplate = "LegalChecklistTemplate";
     public const string Activity = "Activity";
     public const string News = "News";
     public const string Project = "Project";

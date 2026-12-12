@@ -35,24 +35,16 @@ test("live legal draft, independent approval and mandatory project setup", async
   const code = `E2E-LEGAL-${Date.now()}`;
   await loginInBrowserAs(page, TEST_USERS.superAdmin);
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto("/admin/permits");
+  await page.goto("/admin/permits?tab=templates");
   const templates = page.getByTestId("legal-templates");
-  await templates.locator("summary").click();
   await templates
     .getByRole("button", { name: /Soạn mẫu mới|Draft a template|起草模板|テンプレートを作成/ })
     .click();
   await page.locator("#legal-code").fill(code);
-  for (const [name, scope] of [
-    ["nameVi", "scopeVi"],
-    ["name", "scope"],
-    ["nameZh", "scopeZh"],
-    ["nameJa", "scopeJa"],
-  ]) {
-    await page.locator(`#legal-${name}`).fill(`NICON factory legal checklist ${code}`);
-    await page
-      .locator(`#legal-${scope}`)
-      .fill("E2E-only factory permit scope; independent review fixture.");
-  }
+  await page.locator("#legal-nameVi").fill(`NICON factory legal checklist ${code}`);
+  await page
+    .locator("#legal-scopeVi")
+    .fill("E2E-only factory permit scope; independent review fixture.");
   const row = page.getByTestId("template-permit-gpxd");
   await row.getByRole("checkbox").nth(0).check();
   await row.getByRole("checkbox").nth(1).check();
@@ -61,7 +53,7 @@ test("live legal draft, independent approval and mandatory project setup", async
       response.url().endsWith("/api/legal-checklist-templates") &&
       response.request().method() === "POST",
   );
-  await templates
+  await page
     .locator("form")
     .getByRole("button", { name: /Lưu|Save|保存/ })
     .click();
@@ -70,7 +62,7 @@ test("live legal draft, independent approval and mandatory project setup", async
   const template = await created.json();
   await templates.getByRole("button", { name: new RegExp(code) }).click();
   await expect(
-    templates.getByRole("button", {
+    page.getByRole("dialog").getByRole("button", {
       name: /Duyệt và xuất bản|Approve and publish|审批并发布|承認して公開/,
     }),
   ).toBeDisabled();
@@ -140,7 +132,7 @@ test("live legal draft, independent approval and mandatory project setup", async
   const next = dialog.getByRole("button", { name: /Sau|Next|下一步|次へ/ });
   await next.click();
   await page.locator("#legal-template-select").selectOption(String(template.id));
-  const required = dialog.locator("label").filter({ hasText: "gpxd" }).getByRole("checkbox");
+  const required = dialog.getByTestId("legal-permit-gpxd").getByRole("checkbox");
   await expect(required).toBeChecked();
   await expect(required).toBeDisabled();
   await next.click();
@@ -174,7 +166,7 @@ test("live legal draft, independent approval and mandatory project setup", async
     .click();
   await next.click();
   await page.locator("#legal-template-select").selectOption(String(template.id));
-  const additional = dialog.locator("label").filter({ hasText: "pccc" }).getByRole("checkbox");
+  const additional = dialog.getByTestId("legal-permit-pccc").getByRole("checkbox");
   await additional.check();
   await next.click();
   const agency = dialog.locator("input:not([type]):visible").first();
@@ -199,7 +191,7 @@ test("live legal draft, independent approval and mandatory project setup", async
   expect((await rejected).status()).toBe(409);
   await dialog
     .getByRole("button", {
-      name: /Tải bản mới nhất|Load the latest version|加载最新版本|確認用に最新版/,
+      name: /Tải bản mới, giữ|Reload and keep|重新加载并保留|入力を保持/,
     })
     .click();
   await expect(additional).toBeChecked();
@@ -249,13 +241,7 @@ test("live stale template editing preserves local draft through review and retry
   const input = {
     code,
     nameVi: "Pháp lý nhà máy",
-    name: "Factory permits",
-    nameZh: "工厂许可",
-    nameJa: "工場許可",
     scopeVi: "Mẫu kiểm thử",
-    scope: "Test fixture",
-    scopeZh: "测试模板",
-    scopeJa: "テスト用",
     items: [{ permitTypeCode: "gpxd", isRequired: true }],
   };
   const created = await api.post("/api/legal-checklist-templates", {
@@ -265,11 +251,13 @@ test("live stale template editing preserves local draft through review and retry
   expect(created.ok(), await created.text()).toBeTruthy();
   const template = await created.json();
   await loginInBrowserAs(page, TEST_USERS.superAdmin);
-  await page.goto("/admin/permits");
+  await page.goto("/admin/permits?tab=templates");
   const templates = page.getByTestId("legal-templates");
-  await templates.locator("summary").click();
   await templates.getByRole("button", { name: new RegExp(code) }).click();
-  await templates.getByRole("button", { name: /Sửa|Edit|编辑|編集/ }).click();
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: /Sửa|Edit|编辑|編集/ })
+    .click();
   await page.locator("#legal-nameVi").fill(`Local legal draft ${code}`);
   const external = await api.put(`/api/legal-checklist-templates/${template.id}`, {
     headers: { Authorization: `Bearer ${reviewer}` },
@@ -281,15 +269,15 @@ test("live stale template editing preserves local draft through review and retry
       response.url().endsWith(`/api/legal-checklist-templates/${template.id}`) &&
       response.request().method() === "PUT",
   );
-  await templates
+  await page
     .locator("form")
     .getByRole("button", { name: /Lưu|Save|保存/ })
     .click();
   expect((await conflict).status()).toBe(409);
-  await templates.getByTestId("legal-template-refresh").click();
+  await page.getByTestId("legal-template-refresh").click();
   await expect(page.locator("#legal-nameVi")).toHaveValue(`Local legal draft ${code}`);
-  await expect(templates.getByText(`CM revised scope ${code}`, { exact: false })).toBeVisible();
-  await templates
+  await expect(page.getByText(`CM revised scope ${code}`, { exact: false })).toBeVisible();
+  await page
     .getByRole("button", {
       name: /Đã xem bản mới nhất|checked the latest version|已核对|最新内容を確認済み/,
     })
@@ -299,7 +287,7 @@ test("live stale template editing preserves local draft through review and retry
       response.url().endsWith(`/api/legal-checklist-templates/${template.id}`) &&
       response.request().method() === "PUT",
   );
-  await templates
+  await page
     .locator("form")
     .getByRole("button", { name: /Lưu|Save|保存/ })
     .click();

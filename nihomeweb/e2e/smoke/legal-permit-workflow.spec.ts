@@ -278,6 +278,7 @@ test("legal workspace updates progress and preserves input on concurrency confli
     workTaskId: 8001,
     workPackageId: 9001,
     approverUserId: 22,
+    allowedStatuses: ["Issued", "Expired"],
     approverName: "Chá»§ trÃ¬ PhÃ¡p lÃ½",
     progressPercent,
     workTaskStatus: taskStatus,
@@ -476,7 +477,7 @@ test("legal workspace updates progress and preserves input on concurrency confli
         }),
       )
       .toBe(true);
-    const details = dialog.locator("dl");
+    const details = dialog.getByTestId("permit-detail-body");
     await details.evaluate((element) => {
       element.scrollTop = element.scrollHeight;
     });
@@ -504,7 +505,7 @@ test("legal workspace updates progress and preserves input on concurrency confli
   await taskSection.getByRole("button").nth(0).click();
   expect(rejectReason).toContain("biÃªn báº£n");
   await expect(dialog).toContainText(/InProgress|Đang thực hiện|In progress|进行中|進行中/);
-  await dialog.getByRole("button", { name: /Edit|S\u1eeda|\u7f16\u8f91|\u7de8\u96c6/i }).click();
+  await dialog.getByTestId("permit-edit").click();
   const editDialog = page.getByTestId("permit-form-dialog");
   await expect(editDialog).toBeVisible();
   for (const viewport of [

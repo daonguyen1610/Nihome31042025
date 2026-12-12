@@ -25,4 +25,38 @@ public sealed class LegalChecklistTemplate : IConcurrencyTracked
     public DateTime? PublishedAt { get; set; }
     public string? ApprovalReference { get; set; }
     public byte[] RowVersion { get; set; } = [];
+
+    public const int MaxNameLength = 200;
+    public const int MaxScopeLength = 2000;
+
+    /// <summary>Fields written in Vietnamese on the template and translated in Dịch nội dung.</summary>
+    public static readonly string[] TranslatedFields = ["Name", "Scope"];
+    public static readonly string[] TranslationLanguages = ["en", "zh", "ja"];
+
+    public string Source(string field) => field == nameof(Name) ? NameVi : ScopeVi;
+
+    public string Translation(string field, string language) => (field, language) switch
+    {
+        (nameof(Name), "en") => Name,
+        (nameof(Name), "zh") => NameZh,
+        (nameof(Name), "ja") => NameJa,
+        (nameof(Scope), "en") => Scope,
+        (nameof(Scope), "zh") => ScopeZh,
+        (nameof(Scope), "ja") => ScopeJa,
+        _ => throw new ArgumentOutOfRangeException(nameof(field)),
+    };
+
+    public void SetTranslation(string field, string language, string value)
+    {
+        switch (field, language)
+        {
+            case (nameof(Name), "en"): Name = value; break;
+            case (nameof(Name), "zh"): NameZh = value; break;
+            case (nameof(Name), "ja"): NameJa = value; break;
+            case (nameof(Scope), "en"): Scope = value; break;
+            case (nameof(Scope), "zh"): ScopeZh = value; break;
+            case (nameof(Scope), "ja"): ScopeJa = value; break;
+            default: throw new ArgumentOutOfRangeException(nameof(field));
+        }
+    }
 }

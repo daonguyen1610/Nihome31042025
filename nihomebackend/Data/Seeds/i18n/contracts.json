@@ -3071,5 +3071,6 @@
     "en": "The person who submitted this appendix cannot approve or reject it.",
     "zh": "提交此附录的人不能批准或驳回该附录。",
     "ja": "この付録を提出した人は、その付録を承認または却下できません。"
-  }
+  },
+  {"key": "contracts.legal.hint", "category": "contracts", "vi": "Kiểm tra từng giấy phép rồi xác nhận.", "en": "Check each permit, then confirm.", "zh": "逐项核对许可证后确认。", "ja": "各許認可を確認して確定します。"}
 ]

@@ -581,7 +581,7 @@
         "crm.contracts.view",
         "design.projects.view",
         "design.basic.view",
-        "permit.checklists.**",
+        "permit.checklists.**", "content.translations.view", "content.translations.manage",
         "profile.me.*"
       ]
     },

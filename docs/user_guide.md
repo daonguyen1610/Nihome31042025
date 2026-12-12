@@ -892,7 +892,7 @@ Xác nhận này không phải duyệt thiết kế và không tạo RFQ hay đ�
 
 ### 3.3 Pháp lý
 
-Menu **Pháp lý** (`/admin/permits`).
+Menu **Pháp lý** (`/admin/permits`). Trang có hai tab: **Giấy phép** và **Mẫu checklist pháp lý**. Nút **Thiết lập Pháp lý** ở đầu trang luôn bấm được; khi chưa lọc theo dự án, hộp thoại hỏi dự án trước.
 
 #### 3.3.1 Kích hoạt pháp lý và checklist
 
@@ -903,17 +903,17 @@ Tạo Hồ sơ thiết kế không tạo giấy phép. Khi hợp đồng đầu 
 3. Chọn trưởng nhóm Pháp lý, người thực hiện, người duyệt độc lập, ngày và giấy phép tiền nhiệm cho từng giấy phép. Người thực hiện và người duyệt phải là thành viên đang hoạt động của dự án, có thể khác phòng.
 4. Xem lại và xác nhận. Trước khi xác nhận thành công, không có gì được tạo và hợp đồng chưa đổi trạng thái.
 
-Lần xác nhận đầu tạo một nhóm công việc Pháp lý cho Dự án. Hợp đồng sau của cùng dự án dùng lại nhóm này, không tạo trùng giấy phép. Dự án cũ hoặc hợp đồng đã chạy dùng **Thiết lập Pháp lý** trong màn hình Pháp lý.
+Lần xác nhận đầu tạo một nhóm công việc Pháp lý cho Dự án. Hợp đồng sau của cùng dự án dùng lại nhóm này, không tạo trùng giấy phép. Dự án cũ hoặc hợp đồng đã chạy dùng **Thiết lập Pháp lý** trong màn hình Pháp lý. Dự án chưa có thành viên giữ vai trò Pháp lý thì trình hướng dẫn báo ngay và dẫn tới đội dự án.
 
 - Giấy phép đã có vẫn chọn được làm tiền nhiệm khi thêm giấy phép mới. Thiết lập phải dựa trên phiên bản mới nhất của nhóm. Đổi ngày hoặc trưởng nhóm được ghi lịch sử.
 - Nhóm Hoàn thành hoặc Đã hủy không nhận thay đổi thiết lập. Hợp đồng khác có thể dùng lại nhóm Hoàn thành đã áp mẫu mà không đổi mẫu, trưởng nhóm, ngày, công việc; nhóm Đã hủy không dùng lại được.
 - Dòng giấy phép thuộc nhóm Pháp lý không tạo, tạo lại hay xóa riêng được. Đổi phân công và lịch qua nhóm công việc.
 
-**Mẫu checklist pháp lý** (mở rộng mục này trong màn hình Pháp lý):
+**Mẫu checklist pháp lý** (tab cùng tên trong màn hình Pháp lý):
 
-1. Pháp lý/Admin soạn mã, tên và phạm vi bằng 4 ngôn ngữ (Việt, Anh, Trung, Nhật), chọn loại giấy phép theo thứ tự và đánh dấu mục bắt buộc.
+1. Pháp lý/Admin soạn mã, tên và phạm vi bằng tiếng Việt, chọn loại giấy phép theo thứ tự và đánh dấu mục bắt buộc. Bản tiếng Anh, Trung, Nhật nhập ở **Quản trị → Dịch nội dung → Mẫu checklist pháp lý**; khi chưa dịch, các ngôn ngữ đó hiển thị tiếng Việt.
 2. Người duyệt CM/Admin kiểm từng mục và phạm vi, nhập số tham chiếu duyệt của CM/NICON, chọn **Duyệt và xuất bản**. Người soạn/sửa không tự xuất bản được, kể cả Admin.
-3. Mẫu đã xuất bản không sửa được. **Soạn phiên bản mới** để sửa; **Ngừng áp dụng mới** giữ nguyên các dự án đã dùng.
+3. Mẫu đã xuất bản không sửa được. **Soạn phiên bản mới** để sửa, bản dịch đã lưu đi theo phiên bản mới; **Ngừng áp dụng mới** giữ nguyên các dự án đã dùng.
 
 Mẫu ví dụ trong môi trường phát triển vẫn là Nháp, không phải ma trận pháp lý NICON đã duyệt. PM chọn mẫu thủ công; hệ thống không tự suy loại hoặc quy mô công trình. Dự án cũ chưa có mẫu vẫn dùng được; PM/Admin có thể áp mẫu qua **Thiết lập Pháp lý**: tệp, tiến độ, lịch cũ giữ nguyên, mục còn thiếu được tạo hoặc liên kết. Mẫu đã áp không đổi hoặc miễn được trong bản này. Mục bắt buộc trong checklist không tự động là điều kiện cho mọi giai đoạn thi công.
 
@@ -921,9 +921,11 @@ Khi gặp lỗi dữ liệu cũ, làm mới để xem bản mới nhất (dữ l
 
 #### 3.3.2 Theo dõi giấy phép
 
-Theo dõi giấy phép xây dựng (GPXD), PCCC, cấp điện, cấp nước, vỉa hè, môi trường, an toàn, hoàn công và các loại đã cấu hình: trạng thái, cơ quan cấp, người phụ trách, ngày nộp, ngày cấp, hạn, hạn mục tiêu, ghi chú. Thẻ rủi ro và bộ lọc làm nổi giấy phép quá hạn, sắp đến hạn, sắp hết hiệu lực. Màn hình lọc theo dự án, loại, trạng thái, người thực hiện, người duyệt, hạn; có lịch sử.
+Theo dõi giấy phép xây dựng (GPXD), PCCC, cấp điện, cấp nước, vỉa hè, môi trường, an toàn, hoàn công và các loại đã cấu hình: trạng thái, cơ quan cấp, người phụ trách, ngày nộp, ngày cấp, hạn, hạn mục tiêu, ghi chú. Các tab **Quá hạn**, **Sắp đến hạn**, **Sắp hết hạn** hiện kèm số lượng (tab không có giấy phép nào thì ẩn; đang lọc theo dự án thì chỉ đếm dự án đó). **Bộ lọc** có dự án, loại, trạng thái, người thực hiện, người duyệt.
 
-Bảng giấy phép hiển thị việc cần làm tiếp theo theo trạng thái: gia hạn giấy phép hết hạn/sắp hết hiệu lực, bổ sung hồ sơ, nộp hồ sơ, chờ cơ quan thẩm định, hoặc còn hiệu lực đến ngày nào. Trên điện thoại, bộ lọc nâng cao thu gọn sau nút **Bộ lọc**; chọn dự án trong bộ lọc trước khi **Thiết lập Pháp lý**. Chi tiết hiển thị cảnh báo hết hạn, tên tệp hồ sơ/giấy phép đã cấp và lịch sử thay đổi đã dịch; không hiển thị đường dẫn máy chủ.
+Mỗi dòng ghi việc cần làm tiếp theo trạng thái: gia hạn, bổ sung hồ sơ, nộp hồ sơ, chờ cơ quan thẩm định, hoặc còn hiệu lực đến ngày nào. Bấm tên giấy phép để xem chi tiết: cảnh báo hạn, tệp hồ sơ và giấy phép đã cấp, công việc nội bộ, lịch sử. Người có quyền cập nhật tải tệp ngay tại đây, ở bất kỳ trạng thái nào; tải giấy phép đã cấp cần thêm quyền đánh dấu đã cấp.
+
+**Cập nhật** mở hộp thoại cập nhật giấy phép. Ô **Trạng thái** chỉ có các trạng thái chuyển được từ trạng thái hiện tại; hộp thoại chỉ hiện các trường trạng thái đó cần và ghi rõ còn thiếu gì. Người thực hiện và hạn nộp của giấy phép có công việc liên kết được đổi ở nhóm công việc Pháp lý.
 
 | Trạng thái với cơ quan | Điều kiện |
 |---|---|
@@ -1518,7 +1520,7 @@ Vai trò nghiệp vụ được tạo sẵn và chỉnh ở **Quản lý vai tr�
 | Kiến trúc sư, Kỹ sư kết cấu, Kỹ sư MEP (`ARCHITECT`, `STRUCT_ENGINEER`, `MEP_ENGINEER`) | Hồ sơ thiết kế, công việc và bản vẽ theo bộ môn. Không duyệt, không chốt phương án, không phát hành IFC. Không tự tạo Dự án hay khởi tạo luồng từ Cơ hội |
 | PM (`PM`) | Quản lý dự án được giao (không tạo được bản ghi bán hàng). Đại diện Phòng CM: chuẩn bị thi công, duyệt độc lập, xuất bản mẫu checklist pháp lý, kích hoạt pháp lý |
 | Chỉ huy trưởng (`SITE_COMMANDER`), QA/QC (`SITE_QAQC`) | Việc tại công trường: đề xuất nguồn lực, nhật ký, QA/QC, punchlist, HSE |
-| Pháp lý (`LEGAL_OFFICER`) | Soạn mẫu checklist pháp lý, quản lý giấy phép |
+| Pháp lý (`LEGAL_OFFICER`) | Soạn mẫu checklist pháp lý, quản lý giấy phép. Mở **Bản dịch** để dịch nội dung; quyền này cũng cho thêm, sửa, xóa chữ giao diện |
 | QS công trường (`SITE_QS`) | Đo bóc, nghiệm thu khối lượng, VO và đề xuất nguồn lực tại công trường |
 | QS đấu thầu (`TENDER_QS`) | Dự toán, BOQ và hồ sơ thầu; soát chi phí khi nộp thầu |
 | Kế toán (`ACCOUNTANT`) | Xem hợp đồng đầu ra và đầu vào trên toàn danh mục dự án; cập nhật lịch thu/chi, kế toán phụ trách, ngày thu/chi thực tế; đề nghị thanh toán. Không tạo/sửa thông tin chính, ký, đính kèm, phụ lục, VO hay xóa hợp đồng |

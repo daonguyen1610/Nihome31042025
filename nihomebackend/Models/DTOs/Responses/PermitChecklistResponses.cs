@@ -39,6 +39,8 @@ public class PermitChecklistItemResponse
     public string? IssuedFilePath { get; set; }
 
     public string Status { get; set; } = string.Empty;
+    /// <summary>The current status and every status it may move to.</summary>
+    public List<string> AllowedStatuses { get; set; } = new();
 
     public string? Note { get; set; }
 

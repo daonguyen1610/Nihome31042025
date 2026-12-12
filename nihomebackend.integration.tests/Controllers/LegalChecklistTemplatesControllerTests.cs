@@ -66,11 +66,40 @@ public sealed class LegalChecklistTemplatesControllerTests(NihomeWebApplicationF
         (await Client.PutAsJsonAsync($"/api/legal-checklist-templates/{id}", request)).StatusCode.Should().Be(HttpStatusCode.Conflict);
         var invalid = Request(); invalid.Items[0].PermitTypeCode = "not-a-permit";
         (await Post("/api/legal-checklist-templates", invalid)).StatusCode.Should().Be(HttpStatusCode.BadRequest);
-        var blank = Request(); blank.NameZh = " ";
+        var blank = Request(); blank.ScopeVi = " ";
         (await Post("/api/legal-checklist-templates", blank)).StatusCode.Should().Be(HttpStatusCode.BadRequest);
         await Login("USER");
         (await Client.GetAsync("/api/legal-checklist-templates")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
         (await Post("/api/legal-checklist-templates", Request())).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+    }
+
+    [Fact]
+    public async Task ContentTranslation_FillsOtherLanguagesAndResetsThemToVietnamese()
+    {
+        await Login("LEGAL_OFFICER");
+        var created = await Post("/api/legal-checklist-templates", Request());
+        created.EnsureSuccessStatusCode();
+        var id = (await ReadJsonAsync(created)).GetProperty("id").GetInt32();
+        var path = $"/api/translations/entity/LegalChecklistTemplate/{id}";
+
+        async Task<int> Translated() => (await ReadJsonAsync(await Client.GetAsync("/api/translations/entity/LegalChecklistTemplate")))
+            .GetProperty("items").EnumerateArray().Single(x => x.GetProperty("id").GetInt32() == id)
+            .GetProperty("translationCount").GetInt32();
+        async Task<string?> Chinese(string field) => (await ReadJsonAsync(await Client.GetAsync($"/api/legal-checklist-templates/{id}")))
+            .GetProperty(field).GetString();
+
+        (await Translated()).Should().Be(0);
+        (await Post(path, new { languageCode = "zh", translations = new Dictionary<string, string> { ["Name"] = "工厂许可", ["Scope"] = "测试模板" } }))
+            .EnsureSuccessStatusCode();
+        (await Translated()).Should().Be(2);
+        (await Chinese("nameZh")).Should().Be("工厂许可");
+        (await Chinese("scopeZh")).Should().Be("测试模板");
+        (await Post(path, new { languageCode = "en", translations = new Dictionary<string, string> { ["Name"] = new string('x', 201) } }))
+            .StatusCode.Should().Be(HttpStatusCode.BadRequest);
+
+        (await Client.DeleteAsync(path)).EnsureSuccessStatusCode();
+        (await Translated()).Should().Be(0);
+        (await Chinese("nameZh")).Should().Be("Pháp lý nhà máy");
     }
 
     private Task Login(string role) => AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, role));
@@ -84,13 +113,7 @@ public sealed class LegalChecklistTemplatesControllerTests(NihomeWebApplicationF
     {
         Code = $"LEGAL-{Guid.NewGuid():N}".ToUpperInvariant(),
         NameVi = "Pháp lý nhà máy",
-        Name = "Factory permits",
-        NameZh = "工厂许可",
-        NameJa = "工場許可",
         ScopeVi = "Mẫu kiểm thử",
-        Scope = "Test fixture",
-        ScopeZh = "测试模板",
-        ScopeJa = "テスト用",
         Items = [new() { PermitTypeCode = "gpxd", IsRequired = true }],
     };
 }

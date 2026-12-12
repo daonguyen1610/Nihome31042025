@@ -384,7 +384,7 @@ const AdminLayout = ({ children }: { children: ReactNode }) => {
         items: [
           {
             to: "/admin/permits",
-            label: t("nav.permits"),
+            label: t("nav.permitList"),
             icon: Scale,
             permission: ADMIN_PERMS.permits,
           },

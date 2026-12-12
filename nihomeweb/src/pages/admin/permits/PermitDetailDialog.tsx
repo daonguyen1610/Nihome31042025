@@ -1,0 +1,423 @@
+import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
+import { Pencil } from "lucide-react";
+import { useUiError } from "@/hooks/useUiError";
+import { useI18n } from "@/lib/i18n";
+import { useToast } from "@/hooks/use-toast";
+import { useConfirm } from "@/components/ui/confirmation";
+import { usePermissions } from "@/hooks/usePermissions";
+import { PageError } from "@/components/PageState";
+import { newIdempotencyKey } from "@/lib/api";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import {
+  adminApi,
+  PERMIT_STATUSES,
+  type DepartmentWorkTaskResponse,
+  type PermitChecklistHistoryResponse,
+  type PermitChecklistItemResponse,
+  type PermitStatus,
+} from "@/services/adminApi";
+import { verifyTaskTextKeys } from "../work-packages/workPackageFormatting";
+import PermitDocumentField from "./PermitDocumentField";
+import {
+  formatDate,
+  permitNextStep,
+  PermitStatusBadge,
+  riskLabels,
+  taskStatusLabel,
+} from "./permitDisplay";
+
+const HISTORY_ACTIONS = [
+  "Updated",
+  "StatusChanged",
+  "SubmittedPackageUploaded",
+  "IssuedPermitUploaded",
+  "SeededLegalScenario",
+];
+
+const Fact = ({ label, value }: { label: string; value?: string | null }) =>
+  value && value !== "—" ? (
+    <div className="grid grid-cols-[9rem_minmax(0,1fr)] gap-3 py-1.5 text-sm">
+      <span className="text-muted-foreground">{label}</span>
+      <span className="break-words font-medium">{value}</span>
+    </div>
+  ) : null;
+
+export default function PermitDetailDialog({
+  permit,
+  canManage,
+  onClose,
+  onEdit,
+  onChanged,
+}: {
+  permit: PermitChecklistItemResponse | null;
+  canManage: boolean;
+  onClose: () => void;
+  onEdit: (row: PermitChecklistItemResponse) => void;
+  /** Called with the refreshed permit after an internal-task action. */
+  onChanged: (row: PermitChecklistItemResponse) => Promise<void>;
+}) {
+  const { t, lang } = useI18n();
+  const uiError = useUiError();
+  const { toast } = useToast();
+  const confirmAction = useConfirm();
+  const { has } = usePermissions();
+  const canMarkIssued = has("permit.checklists.mark-issued");
+  /** `null` until loaded, so a slow or failed load never reads as "no history". */
+  const [history, setHistory] = useState<PermitChecklistHistoryResponse[] | null>(null);
+  const [loadError, setLoadError] = useState("");
+  const [attempt, setAttempt] = useState(0);
+  const [task, setTask] = useState<DepartmentWorkTaskResponse | null>(null);
+  const [progress, setProgress] = useState(1);
+  const [rejectReason, setRejectReason] = useState("");
+  const [saving, setSaving] = useState(false);
+
+  const loadTask = async (row: PermitChecklistItemResponse) => {
+    if (!row.workPackageId || !row.workTaskId) return null;
+    const { data } = await adminApi.getWorkPackage(row.workPackageId);
+    return data.tasks.find((item) => item.id === row.workTaskId) ?? null;
+  };
+  const showTask = (next: DepartmentWorkTaskResponse | null) => {
+    setTask(next);
+    setProgress(Math.max(1, Math.min(99, next?.progressPercent || 1)));
+  };
+
+  useEffect(() => {
+    setHistory(null);
+    setLoadError("");
+    setTask(null);
+    setRejectReason("");
+    if (!permit) return;
+    let cancelled = false;
+    void Promise.all([
+      adminApi.getPermitHistory(permit.id).then(({ data }) => data),
+      loadTask(permit),
+    ])
+      .then(([entries, nextTask]) => {
+        if (cancelled) return;
+        setHistory(entries);
+        showTask(nextTask);
+      })
+      .catch((cause) => {
+        if (!cancelled) setLoadError(uiError(cause));
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [permit, attempt, uiError]);
+
+  const runTaskAction = async (action: () => Promise<unknown>) => {
+    if (!permit) return;
+    setSaving(true);
+    try {
+      await action();
+      const { data } = await adminApi.getPermit(permit.id);
+      await onChanged(data);
+    } catch (cause) {
+      toast({ title: t("common.error"), description: uiError(cause), variant: "destructive" });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const saveProgress = async (complete: boolean) => {
+    if (!permit?.workPackageId || !task) return;
+    if (
+      complete &&
+      task.hasSubtasks &&
+      !(await confirmAction(t("workPackages.confirm.completeParent"), {
+        destructive: false,
+        confirmLabel: t("workPackages.action.completeTask"),
+      }))
+    )
+      return;
+    await runTaskAction(() =>
+      adminApi.updateWorkTaskProgress(
+        permit.workPackageId!,
+        task.id,
+        {
+          progressPercent: complete ? 100 : progress,
+          status: complete ? "Completed" : "InProgress",
+          confirmSubtasksCompletion: complete && task.hasSubtasks,
+          rowVersion: task.rowVersion,
+        },
+        newIdempotencyKey(),
+      ),
+    );
+  };
+
+  const decide = async (approve: boolean) => {
+    if (!permit?.workPackageId || !task || (!approve && !rejectReason.trim())) return;
+    await runTaskAction(async () => {
+      if (approve) {
+        await adminApi.verifyWorkTask(
+          permit.workPackageId!,
+          task.id,
+          task.rowVersion,
+          newIdempotencyKey(),
+        );
+        toast({ title: t(verifyTaskTextKeys(task).toast) });
+        return;
+      }
+      await adminApi.rejectWorkTask(
+        permit.workPackageId!,
+        task.id,
+        task.rowVersion,
+        rejectReason.trim(),
+        newIdempotencyKey(),
+      );
+      toast({ title: t("workPackages.toast.returned") });
+    });
+  };
+
+  const uploaded = async () => {
+    if (!permit) return;
+    const { data } = await adminApi.getPermit(permit.id);
+    await onChanged(data);
+    toast({ title: t("permits.document.uploaded") });
+  };
+
+  const statusLabel = (status?: string | null) =>
+    status && PERMIT_STATUSES.includes(status as PermitStatus)
+      ? t(`permits.status.${status}`)
+      : (status ?? "—");
+  const ready =
+    permit?.status === "Issued" && Boolean(permit.issuedAt) && Boolean(permit.issuedFilePath);
+  const open = task && ["Planned", "InProgress"].includes(task.status);
+
+  return (
+    <Dialog
+      open={permit !== null}
+      onOpenChange={(next) => (!next && !saving ? onClose() : undefined)}
+    >
+      <DialogContent
+        className="flex max-h-[calc(100dvh-2rem)] max-w-2xl flex-col overflow-hidden"
+        data-testid="permit-detail-dialog"
+      >
+        {permit ? (
+          <>
+            <DialogHeader className="shrink-0 break-words pr-6">
+              <DialogTitle>{permit.permitTypeLabel ?? permit.permitTypeCode}</DialogTitle>
+              <DialogDescription>
+                {permit.operationalProjectCode} · {permit.operationalProjectName}
+              </DialogDescription>
+            </DialogHeader>
+            <div
+              className="min-h-0 min-w-0 space-y-5 overflow-y-auto overscroll-contain -mx-1 p-1"
+              data-testid="permit-detail-body"
+            >
+              <div className="space-y-1 rounded-lg bg-muted/40 p-3">
+                <div className="flex flex-wrap items-center gap-2">
+                  <PermitStatusBadge status={permit.status} />
+                  {riskLabels(permit, t).map((label) => (
+                    <span key={label} className="text-sm font-medium text-danger-strong">
+                      {label}
+                    </span>
+                  ))}
+                  {permit.returnCount > 0 ? (
+                    <span className="text-sm text-muted-foreground">
+                      {t("permits.returnCount", { count: permit.returnCount })}
+                    </span>
+                  ) : null}
+                </div>
+                <p className="text-sm">{permitNextStep(permit, t, lang)}</p>
+              </div>
+
+              <div>
+                <Fact label={t("permits.field.agency")} value={permit.issuingAgency} />
+                <Fact label={t("permits.field.owner")} value={permit.ownerName} />
+                <Fact label={t("permits.field.approver")} value={permit.approverName} />
+                <Fact
+                  label={t("permits.field.targetDeadlineShort")}
+                  value={formatDate(permit.targetDeadline, lang)}
+                />
+                <Fact
+                  label={t("permits.field.submittedAt")}
+                  value={formatDate(permit.submittedAt, lang)}
+                />
+                <Fact
+                  label={t("permits.field.issuedAt")}
+                  value={formatDate(permit.issuedAt, lang)}
+                />
+                <Fact
+                  label={t("permits.field.expiresAt")}
+                  value={formatDate(permit.expiresAt, lang)}
+                />
+                <Fact label={t("permits.field.note")} value={permit.note} />
+              </div>
+
+              <div className="divide-y border-y">
+                <PermitDocumentField
+                  permitId={permit.id}
+                  kind="SubmittedPackage"
+                  label={t("permits.document.submittedPackage")}
+                  path={permit.submittedFilePath}
+                  onUploaded={canManage ? uploaded : undefined}
+                  testId="permit-detail-submitted-package-upload"
+                />
+                <PermitDocumentField
+                  permitId={permit.id}
+                  kind="IssuedPermit"
+                  label={t("permits.document.issuedPermit")}
+                  path={permit.issuedFilePath}
+                  onUploaded={canManage && canMarkIssued ? uploaded : undefined}
+                  testId="permit-detail-issued-file-upload"
+                />
+              </div>
+
+              {task ? (
+                <section className="space-y-3" aria-label={t("workPackages.tasks.title")}>
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <h3 className="text-sm font-semibold">{t("workPackages.tasks.title")}</h3>
+                      <p className="break-words text-sm text-muted-foreground">
+                        {task.wbsCode} · {task.title}
+                      </p>
+                    </div>
+                    <Badge variant="outline">
+                      {taskStatusLabel(t, task.status)} · {task.progressPercent}%
+                    </Badge>
+                  </div>
+                  {task.canUpdateProgress && open ? (
+                    <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
+                      <div className="min-w-0 flex-1 space-y-1">
+                        <Label htmlFor="permit-task-progress">
+                          {t("workPackages.action.progress")}
+                        </Label>
+                        <Input
+                          id="permit-task-progress"
+                          type="number"
+                          min={1}
+                          max={99}
+                          value={progress}
+                          onChange={(event) =>
+                            setProgress(Math.max(1, Math.min(99, Number(event.target.value) || 1)))
+                          }
+                        />
+                      </div>
+                      <Button
+                        variant="outline"
+                        disabled={saving}
+                        onClick={() => void saveProgress(false)}
+                      >
+                        {t("workPackages.action.progress")}
+                      </Button>
+                      <Button
+                        variant="outline"
+                        disabled={saving || !ready}
+                        onClick={() => void saveProgress(true)}
+                      >
+                        {t("workPackages.action.completeTask")}
+                      </Button>
+                    </div>
+                  ) : null}
+                  {task.canComplete && task.hasSubtasks && open ? (
+                    <Button
+                      variant="outline"
+                      disabled={saving || !ready}
+                      onClick={() => void saveProgress(true)}
+                    >
+                      {t("workPackages.action.completeTask")}
+                    </Button>
+                  ) : null}
+                  {open && !ready && (task.canUpdateProgress || task.canComplete) ? (
+                    <p className="text-xs text-muted-foreground">{t("permits.next.needIssued")}</p>
+                  ) : null}
+                  {task.canVerify && task.status === "Completed" ? (
+                    <div className="space-y-2">
+                      <Label htmlFor="permit-task-reject-reason">
+                        {t("workPackages.reject.reason")}
+                      </Label>
+                      <Textarea
+                        id="permit-task-reject-reason"
+                        maxLength={2000}
+                        value={rejectReason}
+                        onChange={(event) => setRejectReason(event.target.value)}
+                      />
+                      <div className="flex flex-wrap justify-end gap-2">
+                        <Button
+                          variant="destructiveOutline"
+                          disabled={saving || !rejectReason.trim()}
+                          onClick={() => void decide(false)}
+                        >
+                          {t("common.reject")}
+                        </Button>
+                        <Button
+                          variant="outline"
+                          disabled={saving}
+                          onClick={() => void decide(true)}
+                        >
+                          {t(verifyTaskTextKeys(task).action)}
+                        </Button>
+                      </div>
+                    </div>
+                  ) : null}
+                  {permit.workPackageId ? (
+                    <Button asChild variant="link" size="sm" className="h-auto px-0">
+                      <Link to={`/admin/work-packages/${permit.workPackageId}`}>
+                        {t("permits.openTask")}
+                      </Link>
+                    </Button>
+                  ) : null}
+                </section>
+              ) : null}
+
+              <div>
+                <h3 className="mb-1 text-sm font-semibold">{t("permits.history")}</h3>
+                {loadError ? (
+                  <PageError message={loadError} onRetry={() => setAttempt((n) => n + 1)} />
+                ) : history === null ? null : history.length === 0 ? (
+                  <p className="text-sm text-muted-foreground">{t("permits.historyEmpty")}</p>
+                ) : (
+                  <ol className="divide-y">
+                    {history.map((entry) => (
+                      <li key={entry.id} className="flex justify-between gap-3 py-2 text-sm">
+                        <div className="min-w-0">
+                          <p className="break-words">
+                            {t(
+                              `permits.historyAction.${HISTORY_ACTIONS.includes(entry.action) ? entry.action : "Other"}`,
+                            )}
+                            {entry.fromStatus && entry.fromStatus !== entry.toStatus
+                              ? `: ${statusLabel(entry.fromStatus)} → ${statusLabel(entry.toStatus)}`
+                              : ""}
+                          </p>
+                          <p className="text-xs text-muted-foreground">{entry.changedByName}</p>
+                        </div>
+                        <span className="shrink-0 text-xs tabular-nums text-muted-foreground">
+                          {formatDate(entry.changedAt, lang)}
+                        </span>
+                      </li>
+                    ))}
+                  </ol>
+                )}
+              </div>
+            </div>
+            <DialogFooter className="shrink-0 gap-2">
+              <Button variant="outline" onClick={onClose}>
+                {t("common.close")}
+              </Button>
+              {canManage ? (
+                <Button data-testid="permit-edit" onClick={() => onEdit(permit)}>
+                  <Pencil className="mr-1 h-4 w-4" />
+                  {t("permits.action.update")}
+                </Button>
+              ) : null}
+            </DialogFooter>
+          </>
+        ) : null}
+      </DialogContent>
+    </Dialog>
+  );
+}

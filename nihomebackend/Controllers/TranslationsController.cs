@@ -39,6 +39,7 @@ public class TranslationsController(
             [EntityTypes.AsBuiltDocumentCategory] = new("translations.entityType.asBuiltCategory", Fields(("Name", "text"))),
             [EntityTypes.QaQcTemplate] = new("translations.entityType.qaQcTemplate", Fields(("Name", "text"))),
             [EntityTypes.RoleGroup] = new("translations.entityType.roleGroup", Fields(("Name", "text"))),
+            [EntityTypes.LegalChecklistTemplate] = new("translations.entityType.legalChecklistTemplate", Fields(("Name", "text"), ("Scope", "text"))),
             [EntityTypes.EmploymentType] = new("translations.entityType.employmentType", Fields(("Name", "text"))),
             [EntityTypes.RecruitmentDropdownOption] = new("translations.entityType.recruitmentDropdownOption", Fields(("Name", "text"))),
             [EntityTypes.MasterDataOption] = new("translations.entityType.masterDataOption", Fields(("Name", "text"))),
@@ -293,6 +294,21 @@ public class TranslationsController(
                     translationCount = CountCategoryTranslations(c.NameVi, c.Id, explicitlySavedCategoryLanguages, c.NameEn, c.NameZh, c.NameJa),
                     expectedFields = 3
                 }),
+            EntityTypes.LegalChecklistTemplate => (await db.LegalChecklistTemplates.AsNoTracking().OrderBy(t => t.Code).ThenByDescending(t => t.Version).ToListAsync())
+                .Select(t =>
+                {
+                    var count = CountTemplateTranslations(t, translatedFields
+                        .Where(x => x.EntityId == t.Id).Select(x => (x.FieldName, x.LanguageCode)).ToHashSet());
+                    return new
+                    {
+                        id = t.Id,
+                        title = t.NameVi,
+                        description = $"{t.Code} · v{t.Version}",
+                        hasTranslation = count > 0,
+                        translationCount = count,
+                        expectedFields
+                    };
+                }),
             EntityTypes.QaQcTemplate => (await db.QaQcTemplates.AsNoTracking().OrderBy(t => t.Code).ThenByDescending(t => t.Version).ToListAsync())
                 .Select(t => new
                 {
@@ -495,6 +511,23 @@ public class TranslationsController(
                     };
                 }
                 break;
+            case EntityTypes.LegalChecklistTemplate:
+                var checklist = await db.LegalChecklistTemplates.AsNoTracking().FirstOrDefaultAsync(t => t.Id == entityId);
+                if (checklist != null)
+                {
+                    var saved = (await db.EntityTranslations.AsNoTracking()
+                        .Where(t => t.EntityType == entityType && t.EntityId == entityId)
+                        .Select(t => new { t.FieldName, t.LanguageCode }).ToListAsync())
+                        .Select(t => (t.FieldName, t.LanguageCode)).ToHashSet();
+                    original = LegalChecklistTemplate.TranslatedFields.ToDictionary(field => field, checklist.Source);
+                    categoryTranslations = LegalChecklistTemplate.TranslationLanguages.ToDictionary(
+                        language => language,
+                        language => LegalChecklistTemplate.TranslatedFields.ToDictionary(
+                            field => field,
+                            field => GetActualTranslation(checklist.Source(field),
+                                checklist.Translation(field, language), saved.Contains((field, language)))));
+                }
+                break;
             case EntityTypes.QaQcTemplate:
                 var qaQcTemplate = await db.QaQcTemplates.AsNoTracking().FirstOrDefaultAsync(t => t.Id == entityId);
                 if (qaQcTemplate != null)
@@ -586,6 +619,23 @@ public class TranslationsController(
             await entitySvc.SetTranslationsAsync(entityType, entityId, req.LanguageCode, new() { ["Name"] = value });
             if (transaction != null) await transaction.CommitAsync();
             translationSvc.InvalidateAllCaches();
+            return Ok();
+        }
+
+        if (entityType == EntityTypes.LegalChecklistTemplate)
+        {
+            var values = req.Translations.ToDictionary(pair => pair.Key, pair => pair.Value.Trim());
+            if (values.Any(pair => pair.Value.Length > (pair.Key == nameof(LegalChecklistTemplate.Name)
+                    ? LegalChecklistTemplate.MaxNameLength
+                    : LegalChecklistTemplate.MaxScopeLength)))
+                return BadRequest(new { message = $"Tên bản dịch tối đa {LegalChecklistTemplate.MaxNameLength} ký tự, phạm vi tối đa {LegalChecklistTemplate.MaxScopeLength} ký tự." });
+            var checklist = await db.LegalChecklistTemplates.SingleAsync(t => t.Id == entityId);
+            foreach (var (field, value) in values)
+                checklist.SetTranslation(field, req.LanguageCode, value);
+            await using var transaction = db.Database.IsRelational() ? await db.Database.BeginTransactionAsync() : null;
+            await db.SaveChangesAsync();
+            await entitySvc.SetTranslationsAsync(entityType, entityId, req.LanguageCode, values);
+            if (transaction != null) await transaction.CommitAsync();
             return Ok();
         }
 
@@ -774,6 +824,18 @@ public class TranslationsController(
                 await db.SaveChangesAsync();
                 await entitySvc.DeleteEntityTranslationsAsync(entityType, entityId);
                 return NoContent();
+            case EntityTypes.LegalChecklistTemplate:
+                var checklist = await db.LegalChecklistTemplates.SingleAsync(t => t.Id == entityId);
+                foreach (var field in LegalChecklistTemplate.TranslatedFields)
+                    foreach (var language in LegalChecklistTemplate.TranslationLanguages)
+                        checklist.SetTranslation(field, language, checklist.Source(field));
+                await using (var transaction = db.Database.IsRelational() ? await db.Database.BeginTransactionAsync() : null)
+                {
+                    await db.SaveChangesAsync();
+                    await entitySvc.DeleteEntityTranslationsAsync(entityType, entityId);
+                    if (transaction != null) await transaction.CommitAsync();
+                }
+                return NoContent();
             case EntityTypes.QaQcTemplate:
                 var qaQcTemplate = await db.QaQcTemplates.FindAsync(entityId);
                 if (qaQcTemplate == null) return NotFound();
@@ -803,6 +865,7 @@ public class TranslationsController(
         EntityTypes.ProjectCategory => await db.ProjectCategories.AsNoTracking().AnyAsync(item => item.Id == entityId),
         EntityTypes.AsBuiltDocumentCategory => await db.AsBuiltDocumentCategories.AsNoTracking().AnyAsync(item => item.Id == entityId),
         EntityTypes.QaQcTemplate => await db.QaQcTemplates.AsNoTracking().AnyAsync(item => item.Id == entityId),
+        EntityTypes.LegalChecklistTemplate => await db.LegalChecklistTemplates.AsNoTracking().AnyAsync(item => item.Id == entityId),
         EntityTypes.RoleGroup => await db.RoleGroups.AsNoTracking().AnyAsync(item => item.Id == entityId && item.IsActive),
         EntityTypes.EmploymentType => await db.EmploymentTypes.AsNoTracking().AnyAsync(item => item.Id == entityId),
         EntityTypes.RecruitmentDropdownOption => await db.RecruitmentDropdownOptions.AsNoTracking().AnyAsync(item => item.Id == entityId),
@@ -888,6 +951,13 @@ public class TranslationsController(
     private static int CountActualTranslations(string source, params string[] translations) =>
         translations.Count(value => !string.IsNullOrWhiteSpace(value)
             && !string.Equals(value, source, StringComparison.Ordinal));
+
+    /// <summary>A translation counts when it was saved here or differs from the Vietnamese source.</summary>
+    private static int CountTemplateTranslations(LegalChecklistTemplate template, HashSet<(string Field, string Language)> saved) =>
+        LegalChecklistTemplate.TranslatedFields
+            .SelectMany(field => LegalChecklistTemplate.TranslationLanguages.Select(language => (field, language)))
+            .Count(item => saved.Contains(item)
+                || template.Translation(item.field, item.language) != template.Source(item.field));
 
     private static int CountCategoryTranslations(
         string source,
