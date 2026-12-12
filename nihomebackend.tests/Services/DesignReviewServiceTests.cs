@@ -191,6 +191,9 @@ public sealed class DesignReviewServiceTests : IDisposable
             .ReturnsAsync(false);
         access.Setup(item => item.HasAdministrativeBypassAsync(It.IsAny<int>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(false);
+        access.Setup(item => item.HasDesignTeamPermissionAsync(
+                manager.Id, projectId, It.IsAny<DesignProjectAction>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(true);
         db.ApprovalEmailTemplates.AddRange(ApprovalEmailCatalog.All.Select(d => new ApprovalEmailTemplate
         {
             Code = d.Code,
@@ -603,15 +606,32 @@ public sealed class DesignReviewServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task SubmitInternal_RejectsUntilEveryStageTaskIsApproved()
+    public async Task SubmitInternal_DoesNotWaitForStageTasks()
     {
         var created = await CreateReviewAsync();
-        var task = db.DesignScheduleTasks.Single();
-        task.ApprovalStatus = DesignTaskApprovalStatus.Pending;
+        db.DesignScheduleTasks.RemoveRange(db.DesignScheduleTasks);
         await db.SaveChangesAsync();
 
-        await Assert.ThrowsAsync<DesignReviewOperationException>(() =>
-            service.SubmitInternalAsync(projectId, created.Id, "", managerId, default));
+        var submitted = await service.SubmitInternalAsync(projectId, created.Id, "", managerId, default);
+
+        Assert.Equal("InternalReview", submitted!.Status);
+    }
+
+    [Fact]
+    public async Task SubmitInternal_IsOpenToATeamMemberWithTheUpdateRight_AndRefusedWithout()
+    {
+        var created = await CreateReviewAsync();
+
+        var refused = await Assert.ThrowsAsync<DesignReviewOperationException>(() =>
+            service.SubmitInternalAsync(projectId, created.Id, "", recipientId, default));
+        Assert.Contains("thành viên đội ngũ thiết kế", refused.Message);
+
+        access.Setup(item => item.HasDesignTeamPermissionAsync(
+                recipientId, projectId, DesignProjectAction.Update, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(true);
+        var submitted = await service.SubmitInternalAsync(projectId, created.Id, "", recipientId, default);
+
+        Assert.Equal("InternalReview", submitted!.Status);
     }
 
     [Fact]

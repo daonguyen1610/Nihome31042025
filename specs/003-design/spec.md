@@ -202,7 +202,7 @@ Kinh doanh trình phương án cho khách, Chủ nhiệm ghi ý kiến và quy�
 
 ### User Story 4 - Thiết kế cơ sở và chi tiết, trình duyệt, quyết định của khách (Priority: P1)
 
-Chủ nhiệm tạo đợt trình nội bộ, người nhận góp ý, Chủ nhiệm ghi quyết định của khách bằng biên bản đã ký.
+Thành viên đội ngũ thiết kế có quyền cập nhật (Chủ nhiệm và Chủ trì luôn có) tạo đợt trình nội bộ, người nhận góp ý, đội ghi quyết định của khách bằng biên bản đã ký. Cập nhật 12/12/2026 theo yêu cầu của người dùng, chờ NICON xác nhận; việc duyệt từng đầu việc vẫn do người duyệt chỉ định.
 
 **Why this priority**: là cổng giữa thiết kế, pháp lý và phát hành IFC.
 
@@ -211,7 +211,7 @@ Chủ nhiệm tạo đợt trình nội bộ, người nhận góp ý, Chủ nhi
 **Acceptance Scenarios**:
 
 1. **Given** lần trình Cơ sở gần nhất chưa phủ đủ Kiến trúc, Kết cấu, MEP, **Then** Thiết kế chi tiết bị khóa và nút Mở Trình duyệt chỉ bước còn thiếu.
-2. **Given** người không phải Chủ nhiệm, **When** tạo đợt trình, **Then** server từ chối.
+2. **Given** người không thuộc đội ngũ thiết kế của hồ sơ hoặc không có quyền cập nhật (kể cả người chỉ có quyền xem mọi dự án), **When** tạo đợt trình, **Then** server từ chối. **Given** thành viên có quyền cập nhật, **When** tạo đợt trình rồi Trình nội bộ, **Then** làm được, không cần chờ đầu việc của giai đoạn hoàn thành hay được duyệt.
 3. **Given** người nhận được chỉ định, **When** góp ý, **Then** chỉ ghi góp ý, không duyệt.
 4. **Given** Khách yêu cầu sửa hoặc Từ chối, **When** thiếu lý do, **Then** server từ chối.
 5. **Given** Khách đã duyệt Cơ sở hoặc Chi tiết, **When** thiếu BB-02 đã ký, **Then** server từ chối. Ký BB-02 mở đợt thu M-05 đã chọn Mở khi khách nghiệm thu, dùng ngày ký làm hạn thu nếu chưa có, và báo người phụ trách hợp đồng cùng Kế toán.
@@ -395,7 +395,7 @@ Người có quyền Sửa hồ sơ bấm **Lập Rev mới** trên bản vẽ �
 - **FR-007** (Implemented): Phiên bản mới R01 trở đi MUST chỉ tạo sau khi bị trả lại nội bộ hoặc khách yêu cầu sửa hay từ chối, và MUST có lý do từ danh mục.
 - **FR-008** (Implemented): Chốt phương án MUST cần khách đã duyệt và biên bản TK-M03 đã ký, đã đồng bộ, tách riêng. Chốt một phương án MUST loại các phương án còn lại.
 - **FR-009** (Implemented): Thiết kế chi tiết MUST khóa đến khi lần trình Cơ sở gần nhất phủ Kiến trúc, Kết cấu, MEP.
-- **FR-010** (Implemented): Chỉ Chủ nhiệm MUST tạo đợt trình nội bộ và ghi quyết định khách. Người nhận MUST chỉ góp ý. Quyền nhận hồ sơ trình MUST cấu hình được bằng quyền **Nhận hồ sơ trình nội bộ Thiết kế**.
+- **FR-010** (Implemented): Thành viên đội ngũ thiết kế có quyền cập nhật trên hồ sơ (Chủ nhiệm và Chủ trì luôn có; Admin và Super Admin) MUST tạo đợt trình nội bộ, trình nội bộ, tổng hợp ý kiến, trả lại nội bộ, trình khách và ghi quyết định khách. Người chỉ có quyền xem mọi dự án MUST NOT. Trình nội bộ MUST NOT chờ đầu việc của giai đoạn (cổng đầu việc bỏ ngày 12/12/2026, chờ NICON xác nhận). Người nhận MUST chỉ góp ý. Quyền nhận hồ sơ trình MUST cấu hình được bằng quyền **Nhận hồ sơ trình nội bộ Thiết kế**.
 - **FR-011** (Implemented): Khách đã duyệt MUST cần biên bản đã ký: TK-M03 cho Ý tưởng, BB-02 cho Cơ sở và Chi tiết. Khách yêu cầu sửa và Từ chối MUST có lý do.
 - **FR-012** (Implemented): Biên bản khách duyệt đã ký (TK-M03 cho Ý tưởng, BB-02 cho Cơ sở và Chi tiết) MUST mở đợt thu gắn giai đoạn đó (M-05), báo người phụ trách hợp đồng và Kế toán phụ trách, và MUST NOT tự lập đề nghị thanh toán (`DesignReviewService`, `DesignAcceptanceMilestoneService`).
 - **FR-013** (Partial): Revision MUST có lý do thay đổi, so sánh, đánh dấu bản hiệu lực, thu hồi hoặc khóa bản cũ, và thông báo bộ phận liên quan khi Rev của bản vẽ đã phát hành IFC được phát hành (FR-035). Đã giao: lý do bắt buộc, đánh dấu bản hiệu lực, so sánh siêu dữ liệu hai revision, thông báo theo FR-035. Lập Revision không gửi thông báo riêng, vì lúc đó bản cũ còn hiệu lực và bản vẽ cơ sở không có người nhận xác định (chủ sản phẩm quyết định thay NICON ngày 10/12/2026); mẫu `design.revision.created` đã gỡ khỏi seed và một migration xóa mẫu cùng bản dịch ở dữ liệu cũ, nên ADMIN không còn thấy một mẫu không bao giờ gửi (issue #611). Khoảng trống: chưa so sánh nội dung tệp.

@@ -243,12 +243,19 @@ public sealed class ProjectAccessService(AppDbContext db, IPermissionService per
         return await AccessibleDesignProjects(userId).AnyAsync(project => project.Id == designProjectId, ct);
     }
 
-    public async Task<DesignProjectPermissions> GetDesignProjectPermissionsAsync(
+    public Task<DesignProjectPermissions> GetDesignProjectPermissionsAsync(
         int userId,
         int designProjectId,
-        CancellationToken ct = default)
+        CancellationToken ct = default) =>
+        GetDesignProjectPermissionsAsync(userId, designProjectId, true, ct);
+
+    private async Task<DesignProjectPermissions> GetDesignProjectPermissionsAsync(
+        int userId,
+        int designProjectId,
+        bool viewAllBypass,
+        CancellationToken ct)
     {
-        var granted = await GetGrantedDesignProjectPermissionsAsync(userId, designProjectId, ct);
+        var granted = await GetGrantedDesignProjectPermissionsAsync(userId, designProjectId, ct, viewAllBypass);
         if (!granted.CanView || !await IsDesignDossierClosedAsync(designProjectId, ct)) return granted;
         return DesignProjectPermissions.ViewOnly;
     }
@@ -260,7 +267,8 @@ public sealed class ProjectAccessService(AppDbContext db, IPermissionService per
     private async Task<DesignProjectPermissions> GetGrantedDesignProjectPermissionsAsync(
         int userId,
         int designProjectId,
-        CancellationToken ct)
+        CancellationToken ct,
+        bool viewAllBypass = true)
     {
         var project = await db.DesignProjects.AsNoTracking()
             .Where(item => item.Id == designProjectId)
@@ -278,7 +286,7 @@ public sealed class ProjectAccessService(AppDbContext db, IPermissionService per
             })
             .SingleOrDefaultAsync(ct);
         if (project is null) return DesignProjectPermissions.None;
-        if (await HasAdministrativeBypassAsync(userId, ct)) return DesignProjectPermissions.Full;
+        if (viewAllBypass && await HasAdministrativeBypassAsync(userId, ct)) return DesignProjectPermissions.Full;
         if (project.DesignLeadUserId == userId || project.ProjectManagerUserId == userId)
             return DesignProjectPermissions.Full;
         if (!project.OperationalProjectId.HasValue) return DesignProjectPermissions.None;
@@ -309,14 +317,30 @@ public sealed class ProjectAccessService(AppDbContext db, IPermissionService per
             : DesignProjectPermissions.FromRoles(member.Roles);
     }
 
-    public async Task<bool> HasDesignProjectPermissionAsync(
+    public Task<bool> HasDesignProjectPermissionAsync(
         int userId,
         int designProjectId,
         DesignProjectAction action,
         CancellationToken ct = default,
-        string? disciplineCode = null)
+        string? disciplineCode = null) =>
+        HasDesignPermissionAsync(userId, designProjectId, action, true, ct, disciplineCode);
+
+    public Task<bool> HasDesignTeamPermissionAsync(
+        int userId,
+        int designProjectId,
+        DesignProjectAction action,
+        CancellationToken ct = default) =>
+        HasDesignPermissionAsync(userId, designProjectId, action, false, ct, null);
+
+    private async Task<bool> HasDesignPermissionAsync(
+        int userId,
+        int designProjectId,
+        DesignProjectAction action,
+        bool viewAllBypass,
+        CancellationToken ct,
+        string? disciplineCode)
     {
-        var permissions = await GetDesignProjectPermissionsAsync(userId, designProjectId, ct);
+        var permissions = await GetDesignProjectPermissionsAsync(userId, designProjectId, viewAllBypass, ct);
         var allowed = action switch
         {
             DesignProjectAction.View => permissions.CanView,

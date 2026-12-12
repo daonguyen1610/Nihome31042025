@@ -135,17 +135,15 @@ export const DesignReviewsTab = ({
   const { t, lang } = useI18n();
   const { toast } = useToast();
   const confirm = useConfirm();
-  const currentUserId = useAppSelector((state) => state.auth.user?.userId ?? null);
   const currentRole = useAppSelector((state) => state.auth.user?.role ?? null);
   // A closed dossier is read-only for everyone.
   const closed = project?.status === "Cancelled";
-  const isDesignManager =
+  const isDesignTeam =
     !closed &&
     Boolean(project) &&
-    // Same rule as the backend: the dossier's manager, or Admin / Super Admin. Viewing every
-    // project (department heads, NICON N-05) does not make someone the dossier's manager.
-    (currentUserId === (project?.designManagerUserId ?? project?.projectManagerUserId) ||
-      isSystemAdminRole(currentRole));
+    // Same rule as the backend: Admin / Super Admin, or a member the dossier grants the Update right
+    // (the Chủ nhiệm and Chủ trì always have it). Viewing every project does not make someone the team.
+    (isSystemAdminRole(currentRole) || Boolean(project?.effectivePermissions?.canUpdate));
   const [reviews, setReviews] = useState<DesignReviewResponse[]>([]);
   const [recipientCandidates, setRecipientCandidates] = useState<
     Array<
@@ -183,7 +181,7 @@ export const DesignReviewsTab = ({
   const createTrigger = useRef<HTMLButtonElement>(null);
   const documentSyncError = useProjectDocumentSync(
     operationalProjectId,
-    isDesignManager &&
+    isDesignTeam &&
       (open ||
         documents.some(
           (item) => item.syncStatus === "Pending" || item.syncStatus === "Processing",
@@ -199,7 +197,7 @@ export const DesignReviewsTab = ({
           ? (reason as { response?: { status?: number } }).response?.status
           : undefined;
       if (status === 401) return t("designProjects.reviews.error.sessionExpired");
-      if (status === 403) return t("designProjects.reviews.error.forbidden");
+      if (status === 403) return t("designProjects.reviews.error.forbiddenTeam");
       if (status === 404) return t("designProjects.reviews.error.notFound");
       if (status === 409) return t("designProjects.reviews.error.conflict");
       if (status && status >= 500) return t("designProjects.reviews.error.server");
@@ -219,7 +217,7 @@ export const DesignReviewsTab = ({
     try {
       const reviewResponse = await adminApi.listDesignReviews(projectId);
       setReviews(reviewResponse.data);
-      if (isDesignManager) {
+      if (isDesignTeam) {
         const [teamResponse, documentResponse] = await Promise.all([
           adminApi.listDesignReviewRecipientCandidates(projectId),
           operationalProjectId
@@ -246,7 +244,7 @@ export const DesignReviewsTab = ({
       setLoading(false);
       setRefreshing(false);
     }
-  }, [actionableError, isDesignManager, projectId, operationalProjectId]);
+  }, [actionableError, isDesignTeam, projectId, operationalProjectId]);
   useEffect(() => {
     void load();
   }, [load]);
@@ -459,7 +457,7 @@ export const DesignReviewsTab = ({
           <div>
             <h2 className="font-semibold text-foreground">{t("designProjects.reviews.title")}</h2>
             <p className="mt-1 text-sm text-muted-foreground">
-              {t("designProjects.reviews.description")}
+              {t("designProjects.reviews.descriptionTeam")}
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
@@ -475,7 +473,7 @@ export const DesignReviewsTab = ({
               />
               {t("common.refresh")}
             </Button>
-            {isDesignManager ? (
+            {isDesignTeam ? (
               <Button
                 ref={createTrigger}
                 data-testid="create-design-review"
@@ -506,14 +504,14 @@ export const DesignReviewsTab = ({
             </li>
             <li className="flex gap-2">
               <Users aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-info-strong" />
-              <span>{t("designProjects.reviews.guide.internalReview")}</span>
+              <span>{t("designProjects.reviews.guide.internalReviewTeam")}</span>
             </li>
             <li className="flex gap-2">
               <FileCheck2
                 aria-hidden="true"
                 className="mt-0.5 h-4 w-4 shrink-0 text-success-strong"
               />
-              <span>{t("designProjects.reviews.guide.clientDecision")}</span>
+              <span>{t("designProjects.reviews.guide.clientDecisionTeam")}</span>
             </li>
           </ol>
         </div>
@@ -541,8 +539,8 @@ export const DesignReviewsTab = ({
           <p className="font-medium text-foreground">{t("designProjects.reviews.emptyTitle")}</p>
           <p className="mx-auto mt-1 max-w-xl">
             {t(
-              isDesignManager
-                ? "designProjects.reviews.emptyManager"
+              isDesignTeam
+                ? "designProjects.reviews.emptyTeam"
                 : "designProjects.reviews.emptyRecipient",
             )}
           </p>
@@ -641,7 +639,7 @@ export const DesignReviewsTab = ({
                   : null}
               </p>
             ) : null}
-            {isDesignManager &&
+            {isDesignTeam &&
             review.canManage &&
             review.status === "SubmittedToClient" &&
             acceptanceSource(review) ? (
@@ -778,7 +776,7 @@ export const DesignReviewsTab = ({
               </div>
             ) : null}
             {(!closed && review.canComment) ||
-            (isDesignManager &&
+            (isDesignTeam &&
               review.canManage &&
               ["InternalReview", "ReadyForClient", "SubmittedToClient"].includes(review.status)) ? (
               <div className="mt-3 space-y-1.5">
@@ -831,7 +829,7 @@ export const DesignReviewsTab = ({
               </div>
             ) : null}
             <div className="mt-3 flex flex-wrap gap-2">
-              {isDesignManager && review.canManage && review.status === "Draft" ? (
+              {isDesignTeam && review.canManage && review.status === "Draft" ? (
                 <div className="space-y-2">
                   <Button
                     disabled={
@@ -864,7 +862,7 @@ export const DesignReviewsTab = ({
                   {t("designProjects.reviews.comment")}
                 </Button>
               ) : null}
-              {isDesignManager && review.canManage && review.status === "InternalReview" ? (
+              {isDesignTeam && review.canManage && review.status === "InternalReview" ? (
                 <Button
                   disabled={busy === review.id || !notes[review.id]?.trim()}
                   onClick={() => void act(review, "consolidate")}
@@ -873,13 +871,13 @@ export const DesignReviewsTab = ({
                   {t("designProjects.reviews.consolidate")}
                 </Button>
               ) : null}
-              {isDesignManager && review.canManage && review.status === "ReadyForClient" ? (
+              {isDesignTeam && review.canManage && review.status === "ReadyForClient" ? (
                 <Button disabled={busy === review.id} onClick={() => void act(review, "client")}>
                   <Send className="mr-1 h-4 w-4" />
                   {t("designProjects.reviews.submitClient")}
                 </Button>
               ) : null}
-              {isDesignManager &&
+              {isDesignTeam &&
               review.canManage &&
               ["InternalReview", "ReadyForClient"].includes(review.status) ? (
                 <Button
@@ -891,7 +889,7 @@ export const DesignReviewsTab = ({
                   {t("designProjects.reviews.returnInternal")}
                 </Button>
               ) : null}
-              {isDesignManager && review.canManage && review.status === "SubmittedToClient" ? (
+              {isDesignTeam && review.canManage && review.status === "SubmittedToClient" ? (
                 <>
                   <Button
                     disabled={
