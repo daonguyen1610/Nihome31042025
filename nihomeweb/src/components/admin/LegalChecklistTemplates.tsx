@@ -10,7 +10,8 @@ import type {
   LegalChecklistTemplate,
   SaveLegalChecklistTemplate,
 } from "@/services/legalChecklistTypes";
-import { ListSkeleton, PageEmpty } from "@/components/PageState";
+import { ListSkeleton, PageEmpty, PageError } from "@/components/PageState";
+import { statusToneClass, type StatusTone } from "@/pages/admin/construction/constructionStatus";
 import { useConfirm } from "@/components/ui/confirmation";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -34,10 +35,10 @@ const blank = (): SaveLegalChecklistTemplate => ({
   items: [],
 });
 const CODE_PATTERN = /^[A-Za-z0-9][A-Za-z0-9_-]{0,59}$/;
-const STATUS_TONE: Record<LegalChecklistTemplate["status"], string> = {
-  Draft: "border-border bg-muted text-muted-foreground",
-  Published: "border-success/30 bg-success-soft text-success-strong",
-  Retired: "border-border bg-muted text-muted-foreground",
+const STATUS_TONE: Record<LegalChecklistTemplate["status"], StatusTone> = {
+  Draft: "muted",
+  Published: "success",
+  Retired: "muted",
 };
 
 export default function LegalChecklistTemplates() {
@@ -55,6 +56,7 @@ export default function LegalChecklistTemplates() {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
   const canManage = has("permit.templates.manage");
   const canPublish = has("permit.templates.publish");
 
@@ -70,11 +72,15 @@ export default function LegalChecklistTemplates() {
     );
   }, []);
 
-  useEffect(() => {
+  const firstLoad = useCallback(() => {
+    setLoading(true);
+    setLoadError("");
     void load()
-      .catch((err) => setError(uiError(err)))
+      .catch((err) => setLoadError(uiError(err)))
       .finally(() => setLoading(false));
   }, [load, uiError]);
+
+  useEffect(firstLoad, [firstLoad]);
 
   const close = () => {
     setDraft(null);
@@ -93,6 +99,8 @@ export default function LegalChecklistTemplates() {
       close();
     } catch (err) {
       setError(uiError(err));
+      // The usual cause is a newer version on the server; show it so the retry can work.
+      await load().catch(() => undefined);
     } finally {
       setBusy(false);
     }
@@ -128,7 +136,7 @@ export default function LegalChecklistTemplates() {
   };
 
   const retire = async (row: LegalChecklistTemplate) => {
-    const confirmed = await confirmAction(t("legalTemplates.retireConfirm"), {
+    const confirmed = await confirmAction(t("legalTemplates.retireAsk"), {
       confirmLabel: t("legalTemplates.retire"),
     });
     if (confirmed)
@@ -146,7 +154,7 @@ export default function LegalChecklistTemplates() {
     );
   const typeName = (code: string) => types.find((type) => type.code === code)?.name ?? code;
   const statusBadge = (row: LegalChecklistTemplate) => (
-    <Badge variant="outline" className={STATUS_TONE[row.status]}>
+    <Badge variant="outline" className={statusToneClass(STATUS_TONE[row.status])}>
       {t(`legalTemplates.status.${row.status}`)}
     </Badge>
   );
@@ -163,7 +171,7 @@ export default function LegalChecklistTemplates() {
   return (
     <div className="space-y-3" data-testid="legal-templates">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="max-w-2xl text-sm text-muted-foreground">{t("legalTemplates.help")}</p>
+        <p className="max-w-2xl text-sm text-muted-foreground">{t("legalTemplates.intro")}</p>
         {canManage ? (
           <Button
             variant="outline"
@@ -184,8 +192,10 @@ export default function LegalChecklistTemplates() {
       ) : null}
       {loading ? (
         <ListSkeleton />
+      ) : loadError ? (
+        <PageError message={loadError} onRetry={firstLoad} />
       ) : rows.length === 0 ? (
-        <PageEmpty message={t("legalTemplates.empty")} />
+        <PageEmpty message={t("legalTemplates.none")} />
       ) : (
         <ul className="divide-y overflow-hidden rounded-lg border bg-card">
           {rows.map((row) => (
@@ -258,7 +268,7 @@ export default function LegalChecklistTemplates() {
                 <p className="whitespace-pre-wrap text-sm">{scopeOf(selected)}</p>
                 {canPublish && selected.status === "Draft" ? (
                   <div className="space-y-1">
-                    <Label htmlFor="legal-approval">{t("legalTemplates.approvalReference")}</Label>
+                    <Label htmlFor="legal-approval">{t("legalTemplates.approval")} *</Label>
                     <Textarea
                       id="legal-approval"
                       value={approval}
@@ -267,7 +277,7 @@ export default function LegalChecklistTemplates() {
                       onChange={(event) => setApproval(event.target.value)}
                     />
                     <p className="text-xs text-muted-foreground">
-                      {t(ownDraft ? "legalTemplates.ownDraft" : "legalTemplates.independentReview")}
+                      {t(ownDraft ? "legalTemplates.ownHint" : "legalTemplates.reviewHint")}
                     </p>
                   </div>
                 ) : null}
@@ -350,19 +360,19 @@ export default function LegalChecklistTemplates() {
                 <DialogTitle>
                   {t(editing ? "legalTemplates.editTitle" : "legalTemplates.create")}
                 </DialogTitle>
-                <DialogDescription>{t("legalTemplates.formHelp")}</DialogDescription>
+                <DialogDescription>{t("legalTemplates.formHint")}</DialogDescription>
               </DialogHeader>
               <div className="min-h-0 space-y-5 overflow-y-auto overscroll-contain -mx-1 p-1">
                 {stale && selected ? (
                   <div className="space-y-2 rounded-lg bg-warning-soft p-3 text-sm text-warning-strong">
-                    <p className="font-medium">{t("legalTemplates.stale")}</p>
+                    <p className="font-medium">{t("legalTemplates.changed")}</p>
                     <p className="whitespace-pre-wrap">
                       {selected.nameVi} · {selected.scopeVi}
                     </p>
                   </div>
                 ) : null}
                 <div className="max-w-sm space-y-1">
-                  <Label htmlFor="legal-code">{t("legalTemplates.code")}</Label>
+                  <Label htmlFor="legal-code">{t("legalTemplates.code")} *</Label>
                   <Input
                     id="legal-code"
                     value={draft.code}
@@ -372,7 +382,7 @@ export default function LegalChecklistTemplates() {
                   />
                 </div>
                 <div className="space-y-1">
-                  <Label htmlFor="legal-nameVi">{t("legalTemplates.name")}</Label>
+                  <Label htmlFor="legal-nameVi">{t("legalTemplates.nameLabel")} *</Label>
                   <Input
                     id="legal-nameVi"
                     value={draft.nameVi}
@@ -382,7 +392,7 @@ export default function LegalChecklistTemplates() {
                   />
                 </div>
                 <div className="space-y-1">
-                  <Label htmlFor="legal-scopeVi">{t("legalTemplates.scope")}</Label>
+                  <Label htmlFor="legal-scopeVi">{t("legalTemplates.scopeLabel")} *</Label>
                   <Textarea
                     id="legal-scopeVi"
                     value={draft.scopeVi}
@@ -393,7 +403,7 @@ export default function LegalChecklistTemplates() {
                 </div>
                 <fieldset>
                   <legend className="mb-1 text-sm font-semibold">
-                    {t("legalTemplates.permits")}
+                    {t("legalTemplates.permits")} *
                   </legend>
                   <div className="divide-y border-y">
                     {types.map((type) => {

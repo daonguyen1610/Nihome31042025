@@ -5,6 +5,8 @@ import { useUiError } from "@/hooks/useUiError";
 import { useI18n } from "@/lib/i18n";
 import { useToast } from "@/hooks/use-toast";
 import { useConfirm } from "@/components/ui/confirmation";
+import { usePermissions } from "@/hooks/usePermissions";
+import { PageError } from "@/components/PageState";
 import { newIdempotencyKey } from "@/lib/api";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -71,7 +73,12 @@ export default function PermitDetailDialog({
   const uiError = useUiError();
   const { toast } = useToast();
   const confirmAction = useConfirm();
-  const [history, setHistory] = useState<PermitChecklistHistoryResponse[]>([]);
+  const { has } = usePermissions();
+  const canMarkIssued = has("permit.checklists.mark-issued");
+  /** `null` until loaded, so a slow or failed load never reads as "no history". */
+  const [history, setHistory] = useState<PermitChecklistHistoryResponse[] | null>(null);
+  const [loadError, setLoadError] = useState("");
+  const [attempt, setAttempt] = useState(0);
   const [task, setTask] = useState<DepartmentWorkTaskResponse | null>(null);
   const [progress, setProgress] = useState(1);
   const [rejectReason, setRejectReason] = useState("");
@@ -88,26 +95,28 @@ export default function PermitDetailDialog({
   };
 
   useEffect(() => {
-    setHistory([]);
+    setHistory(null);
+    setLoadError("");
     setTask(null);
     setRejectReason("");
     if (!permit) return;
     let cancelled = false;
     void Promise.all([
-      adminApi
-        .getPermitHistory(permit.id)
-        .then(({ data }) => data)
-        .catch(() => []),
-      loadTask(permit).catch(() => null),
-    ]).then(([entries, nextTask]) => {
-      if (cancelled) return;
-      setHistory(entries);
-      showTask(nextTask);
-    });
+      adminApi.getPermitHistory(permit.id).then(({ data }) => data),
+      loadTask(permit),
+    ])
+      .then(([entries, nextTask]) => {
+        if (cancelled) return;
+        setHistory(entries);
+        showTask(nextTask);
+      })
+      .catch((cause) => {
+        if (!cancelled) setLoadError(uiError(cause));
+      });
     return () => {
       cancelled = true;
     };
-  }, [permit]);
+  }, [permit, attempt, uiError]);
 
   const runTaskAction = async (action: () => Promise<unknown>) => {
     if (!permit) return;
@@ -173,6 +182,13 @@ export default function PermitDetailDialog({
     });
   };
 
+  const uploaded = async () => {
+    if (!permit) return;
+    const { data } = await adminApi.getPermit(permit.id);
+    await onChanged(data);
+    toast({ title: t("permits.document.uploaded") });
+  };
+
   const statusLabel = (status?: string | null) =>
     status && PERMIT_STATUSES.includes(status as PermitStatus)
       ? t(`permits.status.${status}`)
@@ -182,7 +198,10 @@ export default function PermitDetailDialog({
   const open = task && ["Planned", "InProgress"].includes(task.status);
 
   return (
-    <Dialog open={permit !== null} onOpenChange={(next) => (!next ? onClose() : undefined)}>
+    <Dialog
+      open={permit !== null}
+      onOpenChange={(next) => (!next && !saving ? onClose() : undefined)}
+    >
       <DialogContent
         className="flex max-h-[calc(100dvh-2rem)] max-w-2xl flex-col overflow-hidden"
         data-testid="permit-detail-dialog"
@@ -221,7 +240,7 @@ export default function PermitDetailDialog({
                 <Fact label={t("permits.field.owner")} value={permit.ownerName} />
                 <Fact label={t("permits.field.approver")} value={permit.approverName} />
                 <Fact
-                  label={t("permits.field.targetDeadline")}
+                  label={t("permits.field.targetDeadlineShort")}
                   value={formatDate(permit.targetDeadline, lang)}
                 />
                 <Fact
@@ -242,13 +261,19 @@ export default function PermitDetailDialog({
               <div className="divide-y border-y">
                 <PermitDocumentField
                   permitId={permit.id}
+                  kind="SubmittedPackage"
                   label={t("permits.document.submittedPackage")}
                   path={permit.submittedFilePath}
+                  onUploaded={canManage ? uploaded : undefined}
+                  testId="permit-detail-submitted-package-upload"
                 />
                 <PermitDocumentField
                   permitId={permit.id}
+                  kind="IssuedPermit"
                   label={t("permits.document.issuedPermit")}
                   path={permit.issuedFilePath}
+                  onUploaded={canManage && canMarkIssued ? uploaded : undefined}
+                  testId="permit-detail-issued-file-upload"
                 />
               </div>
 
@@ -308,9 +333,7 @@ export default function PermitDetailDialog({
                     </Button>
                   ) : null}
                   {open && !ready && (task.canUpdateProgress || task.canComplete) ? (
-                    <p className="text-xs text-muted-foreground">
-                      {t("permits.next.completeBlocked")}
-                    </p>
+                    <p className="text-xs text-muted-foreground">{t("permits.next.needIssued")}</p>
                   ) : null}
                   {task.canVerify && task.status === "Completed" ? (
                     <div className="space-y-2">
@@ -344,7 +367,7 @@ export default function PermitDetailDialog({
                   {permit.workPackageId ? (
                     <Button asChild variant="link" size="sm" className="h-auto px-0">
                       <Link to={`/admin/work-packages/${permit.workPackageId}`}>
-                        {t("permits.openWorkPackage")}
+                        {t("permits.openTask")}
                       </Link>
                     </Button>
                   ) : null}
@@ -353,7 +376,9 @@ export default function PermitDetailDialog({
 
               <div>
                 <h3 className="mb-1 text-sm font-semibold">{t("permits.history")}</h3>
-                {history.length === 0 ? (
+                {loadError ? (
+                  <PageError message={loadError} onRetry={() => setAttempt((n) => n + 1)} />
+                ) : history === null ? null : history.length === 0 ? (
                   <p className="text-sm text-muted-foreground">{t("permits.historyEmpty")}</p>
                 ) : (
                   <ol className="divide-y">

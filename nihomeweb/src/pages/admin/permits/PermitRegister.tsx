@@ -138,6 +138,11 @@ export default function PermitRegister({
       if (flag) params[flag] = true;
       const { data } = await adminApi.listPermits(params);
       if (!isCurrent()) return;
+      // The last row of this page left the filter: show the page before instead of "no results".
+      if (page > 1 && data.total > 0 && (data.items ?? []).length === 0) {
+        setPage(Math.ceil(data.total / PAGE_SIZE));
+        return;
+      }
       setRows(data.items ?? []);
       setTotal(data.total ?? 0);
       setRisk(data.risk);
@@ -254,6 +259,12 @@ export default function PermitRegister({
       </div>
     );
   };
+  const approverLine = (row: PermitChecklistItemResponse) =>
+    row.approverName ? (
+      <p className="text-xs text-muted-foreground">
+        {t("permits.approverShort")}: {row.approverName}
+      </p>
+    ) : null;
   const updateButton = (row: PermitChecklistItemResponse) =>
     canManage ? (
       <Button variant="outline" size="sm" onClick={() => setEditing(row)}>
@@ -409,9 +420,12 @@ export default function PermitRegister({
                   {statusBlock(row)}
                   {dateBlock(row)}
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <p className="text-xs text-muted-foreground">
-                      {t("permits.field.owner")}: {row.ownerName ?? "—"}
-                    </p>
+                    <div className="text-xs text-muted-foreground">
+                      <p>
+                        {t("permits.field.owner")}: {row.ownerName ?? "—"}
+                      </p>
+                      {approverLine(row)}
+                    </div>
                     {updateButton(row)}
                   </div>
                 </article>
@@ -455,6 +469,7 @@ export default function PermitRegister({
                     <td className="px-3 py-3">{dateBlock(row)}</td>
                     <td className="break-words px-3 py-3">
                       <p>{row.ownerName ?? "—"}</p>
+                      {approverLine(row)}
                       <p className="text-xs text-muted-foreground">
                         {row.workTaskId
                           ? `${taskStatusLabel(t, row.workTaskStatus)} · ${row.progressPercent}%`
@@ -479,7 +494,8 @@ export default function PermitRegister({
           setEditing(row);
         }}
         onChanged={async (row) => {
-          setViewing(row);
+          // An upload can finish after the dialog closed; do not reopen it.
+          setViewing((current) => (current?.id === row.id ? row : current));
           await fetchList();
         }}
       />

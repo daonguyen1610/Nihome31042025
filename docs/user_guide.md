@@ -913,7 +913,7 @@ Lần xác nhận đầu tạo một nhóm công việc Pháp lý cho Dự án. 
 
 1. Pháp lý/Admin soạn mã, tên và phạm vi bằng tiếng Việt, chọn loại giấy phép theo thứ tự và đánh dấu mục bắt buộc. Bản tiếng Anh, Trung, Nhật nhập ở **Quản trị → Dịch nội dung → Mẫu checklist pháp lý**; khi chưa dịch, các ngôn ngữ đó hiển thị tiếng Việt.
 2. Người duyệt CM/Admin kiểm từng mục và phạm vi, nhập số tham chiếu duyệt của CM/NICON, chọn **Duyệt và xuất bản**. Người soạn/sửa không tự xuất bản được, kể cả Admin.
-3. Mẫu đã xuất bản không sửa được. **Soạn phiên bản mới** để sửa; **Ngừng áp dụng mới** giữ nguyên các dự án đã dùng.
+3. Mẫu đã xuất bản không sửa được. **Soạn phiên bản mới** để sửa, bản dịch đã lưu đi theo phiên bản mới; **Ngừng áp dụng mới** giữ nguyên các dự án đã dùng.
 
 Mẫu ví dụ trong môi trường phát triển vẫn là Nháp, không phải ma trận pháp lý NICON đã duyệt. PM chọn mẫu thủ công; hệ thống không tự suy loại hoặc quy mô công trình. Dự án cũ chưa có mẫu vẫn dùng được; PM/Admin có thể áp mẫu qua **Thiết lập Pháp lý**: tệp, tiến độ, lịch cũ giữ nguyên, mục còn thiếu được tạo hoặc liên kết. Mẫu đã áp không đổi hoặc miễn được trong bản này. Mục bắt buộc trong checklist không tự động là điều kiện cho mọi giai đoạn thi công.
 
@@ -923,7 +923,7 @@ Khi gặp lỗi dữ liệu cũ, làm mới để xem bản mới nhất (dữ l
 
 Theo dõi giấy phép xây dựng (GPXD), PCCC, cấp điện, cấp nước, vỉa hè, môi trường, an toàn, hoàn công và các loại đã cấu hình: trạng thái, cơ quan cấp, người phụ trách, ngày nộp, ngày cấp, hạn, hạn mục tiêu, ghi chú. Các tab **Quá hạn**, **Sắp đến hạn**, **Sắp hết hạn** hiện kèm số lượng (tab không có giấy phép nào thì ẩn; đang lọc theo dự án thì chỉ đếm dự án đó). **Bộ lọc** có dự án, loại, trạng thái, người thực hiện, người duyệt.
 
-Mỗi dòng ghi việc cần làm tiếp theo trạng thái: gia hạn, bổ sung hồ sơ, nộp hồ sơ, chờ cơ quan thẩm định, hoặc còn hiệu lực đến ngày nào. Bấm tên giấy phép để xem chi tiết: cảnh báo hạn, tệp hồ sơ và giấy phép đã cấp, công việc nội bộ, lịch sử.
+Mỗi dòng ghi việc cần làm tiếp theo trạng thái: gia hạn, bổ sung hồ sơ, nộp hồ sơ, chờ cơ quan thẩm định, hoặc còn hiệu lực đến ngày nào. Bấm tên giấy phép để xem chi tiết: cảnh báo hạn, tệp hồ sơ và giấy phép đã cấp, công việc nội bộ, lịch sử. Người có quyền cập nhật tải tệp ngay tại đây, ở bất kỳ trạng thái nào; tải giấy phép đã cấp cần thêm quyền đánh dấu đã cấp.
 
 **Cập nhật** mở hộp thoại cập nhật giấy phép. Ô **Trạng thái** chỉ có các trạng thái chuyển được từ trạng thái hiện tại; hộp thoại chỉ hiện các trường trạng thái đó cần và ghi rõ còn thiếu gì. Người thực hiện và hạn nộp của giấy phép có công việc liên kết được đổi ở nhóm công việc Pháp lý.
 

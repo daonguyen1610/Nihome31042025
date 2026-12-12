@@ -278,6 +278,7 @@ test("legal workspace updates progress and preserves input on concurrency confli
     workTaskId: 8001,
     workPackageId: 9001,
     approverUserId: 22,
+    allowedStatuses: ["Issued", "Expired"],
     approverName: "Chá»§ trÃ¬ PhÃ¡p lÃ½",
     progressPercent,
     workTaskStatus: taskStatus,

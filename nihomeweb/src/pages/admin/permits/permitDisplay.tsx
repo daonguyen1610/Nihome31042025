@@ -1,26 +1,21 @@
 import { useI18n } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
+import { statusToneClass, type StatusTone } from "../construction/constructionStatus";
 import { Badge } from "@/components/ui/badge";
 import { formatDate as formatDateInZone } from "@/lib/displaySettings";
 import type { PermitChecklistItemResponse, PermitStatus } from "@/services/adminApi";
 
 type Translate = (key: string, params?: Record<string, string | number>) => string;
 
-const NEUTRAL = "border-border bg-muted text-muted-foreground";
-const INFO = "border-info/30 bg-info-soft text-info-strong";
-const WARNING = "border-warning/40 bg-warning-soft text-warning-strong";
-const SUCCESS = "border-success/30 bg-success-soft text-success-strong";
-const DANGER = "border-destructive/20 bg-danger-soft text-danger-strong";
-
-const STATUS_TONE: Record<PermitStatus, string> = {
-  NotStarted: NEUTRAL,
-  Preparing: INFO,
-  Submitted: INFO,
-  UnderReview: INFO,
-  NeedMoreDocs: WARNING,
-  Issued: SUCCESS,
-  Rejected: DANGER,
-  Expired: DANGER,
+const STATUS_TONE: Record<PermitStatus, StatusTone> = {
+  NotStarted: "muted",
+  Preparing: "info",
+  Submitted: "info",
+  UnderReview: "info",
+  NeedMoreDocs: "warning",
+  Issued: "success",
+  Rejected: "danger",
+  Expired: "danger",
 };
 
 export const formatDate = (iso?: string | null, lang: string = "vi"): string => {
@@ -35,7 +30,10 @@ export const formatDate = (iso?: string | null, lang: string = "vi"): string => 
 export const PermitStatusBadge = ({ status }: { status: PermitStatus }) => {
   const { t } = useI18n();
   return (
-    <Badge variant="outline" className={cn("whitespace-nowrap", STATUS_TONE[status])}>
+    <Badge
+      variant="outline"
+      className={cn("whitespace-nowrap", statusToneClass(STATUS_TONE[status]))}
+    >
       {t(`permits.status.${status}`)}
     </Badge>
   );
@@ -69,7 +67,7 @@ export const permitNextStep = (
 ): string => {
   switch (row.status) {
     case "Expired":
-      return t("permits.next.expired");
+      return t("permits.next.renew");
     case "Rejected":
       return t("permits.next.rejected");
     case "NeedMoreDocs":

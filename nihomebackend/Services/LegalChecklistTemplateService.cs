@@ -126,8 +126,24 @@ public sealed class LegalChecklistTemplateService(AppDbContext db)
         };
         db.LegalChecklistTemplates.Add(entity);
         await PersistAsync(entity, actor, "VersionCreated", ct);
+        await CopyTranslationMarkersAsync(source.Id, entity.Id, ct);
         if (transaction is not null) await transaction.CommitAsync(ct);
         return Map(entity);
+    }
+
+    /// <summary>Without its marker, a translation equal to Vietnamese would follow the next edit.</summary>
+    private async Task CopyTranslationMarkersAsync(int fromId, int toId, CancellationToken ct)
+    {
+        var rows = await db.EntityTranslations.AsNoTracking()
+            .Where(x => x.EntityType == EntityTypes.LegalChecklistTemplate && x.EntityId == fromId)
+            .ToListAsync(ct);
+        foreach (var row in rows)
+        {
+            row.Id = 0;
+            row.EntityId = toId;
+        }
+        db.EntityTranslations.AddRange(rows);
+        await db.SaveChangesAsync(ct);
     }
 
     public async Task<LegalChecklistTemplateResponse?> DecideAsync(int id, LegalChecklistTemplateDecisionRequest request, int actor, bool retire, CancellationToken ct)

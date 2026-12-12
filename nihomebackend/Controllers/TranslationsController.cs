@@ -625,13 +625,17 @@ public class TranslationsController(
         if (entityType == EntityTypes.LegalChecklistTemplate)
         {
             var values = req.Translations.ToDictionary(pair => pair.Key, pair => pair.Value.Trim());
-            if (values.Any(pair => pair.Value.Length > (pair.Key == "Name" ? 200 : 2000)))
-                return BadRequest(new { message = "Tên bản dịch tối đa 200 ký tự, phạm vi tối đa 2.000 ký tự." });
+            if (values.Any(pair => pair.Value.Length > (pair.Key == nameof(LegalChecklistTemplate.Name)
+                    ? LegalChecklistTemplate.MaxNameLength
+                    : LegalChecklistTemplate.MaxScopeLength)))
+                return BadRequest(new { message = $"Tên bản dịch tối đa {LegalChecklistTemplate.MaxNameLength} ký tự, phạm vi tối đa {LegalChecklistTemplate.MaxScopeLength} ký tự." });
             var checklist = await db.LegalChecklistTemplates.SingleAsync(t => t.Id == entityId);
             foreach (var (field, value) in values)
                 checklist.SetTranslation(field, req.LanguageCode, value);
+            await using var transaction = db.Database.IsRelational() ? await db.Database.BeginTransactionAsync() : null;
             await db.SaveChangesAsync();
             await entitySvc.SetTranslationsAsync(entityType, entityId, req.LanguageCode, values);
+            if (transaction != null) await transaction.CommitAsync();
             return Ok();
         }
 
@@ -825,8 +829,12 @@ public class TranslationsController(
                 foreach (var field in LegalChecklistTemplate.TranslatedFields)
                     foreach (var language in LegalChecklistTemplate.TranslationLanguages)
                         checklist.SetTranslation(field, language, checklist.Source(field));
-                await db.SaveChangesAsync();
-                await entitySvc.DeleteEntityTranslationsAsync(entityType, entityId);
+                await using (var transaction = db.Database.IsRelational() ? await db.Database.BeginTransactionAsync() : null)
+                {
+                    await db.SaveChangesAsync();
+                    await entitySvc.DeleteEntityTranslationsAsync(entityType, entityId);
+                    if (transaction != null) await transaction.CommitAsync();
+                }
                 return NoContent();
             case EntityTypes.QaQcTemplate:
                 var qaQcTemplate = await db.QaQcTemplates.FindAsync(entityId);

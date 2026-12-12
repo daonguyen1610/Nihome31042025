@@ -174,8 +174,7 @@ export default function LegalActivationWizard({
 
   const validateStep = () => {
     if (!preview?.eligible) return preview?.message ?? t("contracts.legal.error.ineligible");
-    if (step === 1 && !preview.existingWorkPackageId && !template)
-      return t("legalTemplates.chooseRequired");
+    if (step === 1 && !preview.existingWorkPackageId && !template) return t("legalTemplates.pick");
     if (step === 1 && selected.length === 0 && !hasConfiguredPermit)
       return t("contracts.legal.error.permitRequired");
     if (step === 2) {
@@ -314,7 +313,7 @@ export default function LegalActivationWizard({
       <DialogContent className="flex max-h-[92dvh] w-[calc(100vw-1rem)] max-w-6xl flex-col overflow-hidden p-0 sm:w-full">
         <DialogHeader className="border-b px-4 py-4 sm:px-6">
           <DialogTitle>{t(contract ? "contracts.legal.title" : "permits.setupLegal")}</DialogTitle>
-          <DialogDescription>{t("contracts.legal.description")}</DialogDescription>
+          <DialogDescription>{t("contracts.legal.hint")}</DialogDescription>
           <ol className="grid grid-cols-4 gap-2 pt-2 text-xs">
             {["check", "permits", "assignment", "review"].map((key, index) => (
               <li
@@ -359,7 +358,7 @@ export default function LegalActivationWizard({
                 disabled={loading || saving}
                 onClick={() => void reloadPreserving()}
               >
-                {t("legalTemplates.reloadPreserving")}
+                {t("legalTemplates.reload")}
               </Button>
             </div>
           ) : null}
@@ -402,12 +401,12 @@ export default function LegalActivationWizard({
                     : t("contracts.legal.packageCreate")
                 }
               />
-              {!preview.eligible && preview.message ? (
+              {!preview.eligible ? (
                 <p
                   role="status"
                   className="rounded-md bg-warning-soft p-3 text-sm text-warning-strong sm:col-span-2"
                 >
-                  {preview.message}
+                  {t("permits.setup.notEligible")}
                 </p>
               ) : null}
               {preview.alreadyActivated ? (
@@ -468,7 +467,7 @@ export default function LegalActivationWizard({
                         : template.scope}
                 </p>
               ) : (
-                <p className="text-sm text-warning-strong">{t("legalTemplates.chooseRequired")}</p>
+                <p className="text-sm text-warning-strong">{t("legalTemplates.pick")}</p>
               )}
               {preview.templateAppliedAt ? (
                 <p className="text-xs text-muted-foreground">

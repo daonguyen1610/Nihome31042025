@@ -135,6 +135,40 @@ public sealed class LegalChecklistTemplateServiceTests
         Assert.Equal("Kho và xưởng", saved.Scope);
     }
 
+    [Fact]
+    public async Task NewVersion_KeepsATranslationSavedWithTheSameTextAsVietnamese()
+    {
+        using var db = DbContextFactory.Create();
+        db.MasterDataOptions.Add(new MasterDataOption { Category = "permit_type", Code = "gpxd", Name = "GPXD", IsActive = true });
+        await db.SaveChangesAsync();
+        var service = new LegalChecklistTemplateService(db);
+        var draft = (await service.SaveAsync(null, Request(), 11, default))!;
+        var published = await db.LegalChecklistTemplates.SingleAsync();
+        published.Status = LegalChecklistTemplateStatus.Published;
+        published.RowVersion = new byte[8];
+        db.EntityTranslations.Add(new EntityTranslation
+        {
+            EntityType = "LegalChecklistTemplate",
+            EntityId = published.Id,
+            FieldName = "Name",
+            LanguageCode = "en",
+            Value = published.NameVi,
+        });
+        await db.SaveChangesAsync();
+        var token = Convert.ToBase64String(new byte[8]);
+        var next = (await service.NewVersionAsync(draft.Id, token, 11, default))!;
+        (await db.LegalChecklistTemplates.SingleAsync(x => x.Id == next.Id)).RowVersion = new byte[8];
+        await db.SaveChangesAsync();
+
+        var edit = Request();
+        edit.NameVi = "Pháp lý kho xưởng";
+        edit.RowVersion = token;
+        var saved = (await service.SaveAsync(next.Id, edit, 11, default))!;
+
+        Assert.Equal(published.NameVi, saved.Name);
+        Assert.Equal("Pháp lý kho xưởng", saved.NameJa);
+    }
+
     private static SaveLegalChecklistTemplateRequest Request() => new()
     {
         Code = "LEGAL-FACTORY",

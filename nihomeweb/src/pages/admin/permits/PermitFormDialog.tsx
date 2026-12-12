@@ -26,13 +26,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import {
-  adminApi,
-  PERMIT_STATUSES,
-  type PermitChecklistItemResponse,
-  type PermitDocumentKind,
-  type PermitStatus,
-} from "@/services/adminApi";
+import { adminApi, type PermitChecklistItemResponse, type PermitStatus } from "@/services/adminApi";
 import PermitDocumentField from "./PermitDocumentField";
 import {
   buildPatch,
@@ -65,17 +59,19 @@ export default function PermitFormDialog({
   const [form, setForm] = useState<PermitForm>(() => formFrom(permit));
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [designTeam, setDesignTeam] = useState<{ userId: number; name: string }[]>([]);
+  const [designTeam, setDesignTeam] = useState<{ userId: number; name: string }[] | null>(null);
+  const [teamError, setTeamError] = useState("");
 
   const permitId = permit.id;
   const returning = isReturning(permit, form);
   useEffect(() => {
     if (!returning) return;
+    setTeamError("");
     void adminApi
       .getPermitDesignTeam(permitId)
       .then(({ data }) => setDesignTeam(data))
-      .catch(() => setDesignTeam([]));
-  }, [returning, permitId]);
+      .catch((cause) => setTeamError(uiError(cause)));
+  }, [returning, permitId, uiError]);
 
   const set = <K extends keyof PermitForm>(key: K, value: PermitForm[K]) => {
     // A message about the old values would be wrong once they change.
@@ -84,28 +80,19 @@ export default function PermitFormDialog({
   };
 
   const canMarkIssued = has("permit.checklists.mark-issued");
-  // The server sends the moves it will accept; an older response offers them all.
-  const statuses = (permit.allowedStatuses ?? PERMIT_STATUSES).filter(
+  // The server sends the moves it will accept.
+  const statuses = permit.allowedStatuses.filter(
     (status) => status !== "Issued" || permit.status === "Issued" || canMarkIssued,
   );
   const sections = formSections(permit, form);
   const linked = Boolean(permit.workTaskId);
 
-  const uploader = (kind: PermitDocumentKind, testId: string) => ({
-    uploadFile: async (file: File) => {
-      const { data } = await adminApi.uploadPermitDocument(permit.id, kind, file);
-      const path = kind === "SubmittedPackage" ? data.submittedFilePath : data.issuedFilePath;
-      if (!path) throw new Error(t("common.documentUpload.error"));
-      return path;
-    },
-    onUploaded: async () => {
-      setError(null);
-      await onUploaded(permit.id);
-      toast({ title: t("permits.document.uploaded") });
-    },
-    disabled: saving,
-    testId,
-  });
+  const uploaded = async () => {
+    setError(null);
+    await onUploaded(permit.id);
+    toast({ title: t("permits.document.uploaded") });
+  };
+  const mark = (required: boolean) => (required ? " *" : "");
 
   const submit = async () => {
     setError(null);
@@ -126,9 +113,15 @@ export default function PermitFormDialog({
     }
   };
 
-  const dateField = (key: "submittedAt" | "issuedAt" | "expiresAt" | "targetDeadline") => (
+  const dateField = (
+    key: "submittedAt" | "issuedAt" | "expiresAt" | "targetDeadline",
+    required = false,
+  ) => (
     <FieldScope>
-      <Label>{t(`permits.field.${key}`)}</Label>
+      <Label>
+        {t(`permits.field.${key === "targetDeadline" ? "targetDeadlineShort" : key}`)}
+        {mark(required)}
+      </Label>
       <Input
         type="date"
         className="mt-1"
@@ -139,7 +132,7 @@ export default function PermitFormDialog({
   );
 
   return (
-    <Dialog open onOpenChange={(next) => (!next ? onClose() : undefined)}>
+    <Dialog open onOpenChange={(next) => (!next && !saving ? onClose() : undefined)}>
       <DialogContent
         className="flex max-h-[calc(100dvh-2rem)] max-w-2xl flex-col overflow-hidden"
         data-testid="permit-form-dialog"
@@ -170,7 +163,6 @@ export default function PermitFormDialog({
                 ))}
               </SelectContent>
             </Select>
-            <p className="mt-1 text-xs text-muted-foreground">{t("permits.form.statusHint")}</p>
           </FieldScope>
 
           {sections.missing.length > 0 ? (
@@ -184,9 +176,9 @@ export default function PermitFormDialog({
 
           {returning ? (
             <div className="space-y-3 rounded-lg border p-3">
-              <p className="text-sm font-medium">{t("permits.return.hint")}</p>
+              <p className="text-sm font-medium">{t("permits.return.title")}</p>
               <FieldScope>
-                <Label>{t("permits.return.request")}</Label>
+                <Label>{t("permits.return.request")} *</Label>
                 <Textarea
                   className="mt-1"
                   rows={3}
@@ -196,7 +188,7 @@ export default function PermitFormDialog({
                 />
               </FieldScope>
               <FieldScope>
-                <Label>{t("permits.return.needsRevision")}</Label>
+                <Label>{t("permits.return.needsRevision")} *</Label>
                 <Select
                   value={form.needsRevision}
                   onValueChange={(value) =>
@@ -215,7 +207,7 @@ export default function PermitFormDialog({
               {form.needsRevision === "yes" ? (
                 <div className="grid gap-3 sm:grid-cols-2">
                   <FieldScope>
-                    <Label>{t("permits.return.deadline")}</Label>
+                    <Label>{t("permits.return.deadline")} *</Label>
                     <Input
                       type="date"
                       className="mt-1"
@@ -232,16 +224,20 @@ export default function PermitFormDialog({
                       onChange={(value) => set("designerUserId", value ? Number(value) : null)}
                       options={[
                         { value: "", label: t("permits.return.designerQueue") },
-                        ...designTeam.map((person) => ({
+                        ...(designTeam ?? []).map((person) => ({
                           value: String(person.userId),
                           label: person.name,
                         })),
                       ]}
                       placeholder={t("permits.return.designerQueue")}
                     />
-                    {designTeam.length === 0 ? (
+                    {teamError ? (
+                      <p role="alert" className="mt-1 text-xs text-destructive">
+                        {teamError}
+                      </p>
+                    ) : designTeam?.length === 0 ? (
                       <p className="mt-1 text-xs text-muted-foreground">
-                        {t("permits.return.noDesigner")}
+                        {t("permits.return.noTeam")}
                       </p>
                     ) : null}
                   </FieldScope>
@@ -252,13 +248,16 @@ export default function PermitFormDialog({
 
           {sections.submission ? (
             <div className="space-y-1">
-              {dateField("submittedAt")}
+              {dateField("submittedAt", sections.requiresSubmission)}
               <div className="border-b">
                 <PermitDocumentField
                   permitId={permit.id}
-                  label={t("permits.document.submittedPackage")}
+                  kind="SubmittedPackage"
+                  label={t("permits.document.submittedPackage") + mark(sections.requiresSubmission)}
                   path={permit.submittedFilePath}
-                  upload={uploader("SubmittedPackage", "permit-submitted-package-upload")}
+                  onUploaded={uploaded}
+                  disabled={saving}
+                  testId="permit-submitted-package-upload"
                 />
               </div>
             </div>
@@ -267,19 +266,18 @@ export default function PermitFormDialog({
           {sections.issue ? (
             <div className="space-y-1">
               <div className="grid gap-3 sm:grid-cols-2">
-                {dateField("issuedAt")}
+                {dateField("issuedAt", sections.requiresIssue)}
                 {dateField("expiresAt")}
               </div>
               <div className="border-b">
                 <PermitDocumentField
                   permitId={permit.id}
-                  label={t("permits.document.issuedPermit")}
+                  kind="IssuedPermit"
+                  label={t("permits.document.issuedPermit") + mark(sections.requiresIssue)}
                   path={permit.issuedFilePath}
-                  upload={
-                    canMarkIssued
-                      ? uploader("IssuedPermit", "permit-issued-file-upload")
-                      : undefined
-                  }
+                  onUploaded={canMarkIssued ? uploaded : undefined}
+                  disabled={saving}
+                  testId="permit-issued-file-upload"
                 />
               </div>
             </div>
@@ -297,12 +295,12 @@ export default function PermitFormDialog({
 
           {linked ? (
             <p className="text-sm text-muted-foreground">
-              {t("permits.form.linkedSchedule", { name: permit.ownerName ?? "—" })}{" "}
+              {t("permits.form.linked", { name: permit.ownerName ?? "—" })}{" "}
               <Link
                 className="font-medium text-foreground underline underline-offset-4"
                 to={`/admin/work-packages/${permit.workPackageId}`}
               >
-                {t("permits.openWorkPackage")}
+                {t("permits.openTask")}
               </Link>
             </p>
           ) : (

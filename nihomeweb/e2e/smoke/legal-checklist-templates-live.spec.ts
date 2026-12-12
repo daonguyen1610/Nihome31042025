@@ -191,7 +191,7 @@ test("live legal draft, independent approval and mandatory project setup", async
   expect((await rejected).status()).toBe(409);
   await dialog
     .getByRole("button", {
-      name: /Tải bản mới nhất|Load the latest version|加载最新版本|確認用に最新版/,
+      name: /Tải bản mới, giữ|Reload and keep|重新加载并保留|入力を保持/,
     })
     .click();
   await expect(additional).toBeChecked();

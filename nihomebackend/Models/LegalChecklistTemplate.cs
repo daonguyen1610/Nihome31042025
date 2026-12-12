@@ -26,6 +26,9 @@ public sealed class LegalChecklistTemplate : IConcurrencyTracked
     public string? ApprovalReference { get; set; }
     public byte[] RowVersion { get; set; } = [];
 
+    public const int MaxNameLength = 200;
+    public const int MaxScopeLength = 2000;
+
     /// <summary>Fields written in Vietnamese on the template and translated in Dịch nội dung.</summary>
     public static readonly string[] TranslatedFields = ["Name", "Scope"];
     public static readonly string[] TranslationLanguages = ["en", "zh", "ja"];

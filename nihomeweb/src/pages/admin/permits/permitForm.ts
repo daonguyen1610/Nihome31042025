@@ -125,5 +125,7 @@ export const formSections = (row: PermitChecklistItemResponse, form: PermitForm)
       form.status === "Expired" ||
       Boolean(form.issuedAt || form.expiresAt || row.issuedFilePath),
     missing,
+    requiresSubmission: SUBMITTED_REQUIRED.includes(form.status),
+    requiresIssue: form.status === "Issued",
   };
 };

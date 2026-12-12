@@ -52,7 +52,7 @@ export interface PermitChecklistItemResponse {
   issuedFilePath?: string | null;
   status: PermitStatus;
   /** The current status and every status it may move to. */
-  allowedStatuses?: PermitStatus[];
+  allowedStatuses: PermitStatus[];
   note?: string | null;
   isOverdue: boolean;
   isDueSoon: boolean;
@@ -102,20 +102,6 @@ export interface PermitChecklistListParams {
   search?: string;
   page?: number;
   pageSize?: number;
-}
-
-export interface CreatePermitChecklistItemRequest {
-  operationalProjectId: number;
-  designProjectId?: number | null;
-  permitTypeCode: string;
-  status?: PermitStatus;
-  issuingAgency?: string | null;
-  ownerUserId?: number | null;
-  targetDeadline?: string | null;
-  submittedAt?: string | null;
-  issuedAt?: string | null;
-  expiresAt?: string | null;
-  note?: string | null;
 }
 
 export interface LegalProjectMemberOption extends PersonIdentity {
