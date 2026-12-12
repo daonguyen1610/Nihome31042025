@@ -164,7 +164,7 @@ public sealed class CmScheduleService(AppDbContext db, IConstructionTaskService 
     {
         await using var transaction = db.Database.IsRelational() ? await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct) : null;
         var row = await BaselineAsync(projectId, id, ct);
-        Require((row.Status == "Draft" || row.Status == "PendingApproval") && row.CreatedByUserId == actor, "authorRequired");
+        Require(row.Status == "Draft" || row.Status == "PendingApproval", "stateInvalid");
         CrmConcurrency.Apply(db, row, token);
         if (row.Status == "PendingApproval") await mail.QueueWithdrawnAsync(row, ct);
         row.Status = "Cancelled";
@@ -176,7 +176,7 @@ public sealed class CmScheduleService(AppDbContext db, IConstructionTaskService 
     public async Task<object> PreviewEmailAsync(int projectId, int id, int actor, CancellationToken ct)
     {
         var row = await BaselineAsync(projectId, id, ct);
-        Require(row.Status == "Draft" && row.CreatedByUserId == actor, "authorRequired");
+        Require(row.Status == "Draft", "stateInvalid");
         return await mail.PreviewAsync(row, actor, ct);
     }
     public async Task<object> SubmitAsync(int projectId, int id, string token, string previewToken, int actor, CancellationToken ct)
@@ -184,8 +184,8 @@ public sealed class CmScheduleService(AppDbContext db, IConstructionTaskService 
         await using var transaction = db.Database.IsRelational() ? await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct) : null;
         var row = await BaselineAsync(projectId, id, ct);
         Require(row.Status == "Draft", "stateInvalid");
-        Require(row.CreatedByUserId == actor, "authorRequired");
-        Require(row.CreatedByUserId != row.ApproverUserId, "independentReview");
+        // The endpoint permission decides who may send; the sender, like the author, never reviews.
+        Require(row.CreatedByUserId != row.ApproverUserId && actor != row.ApproverUserId, "independentReview");
         Require(await Members(projectId).AnyAsync(x => x.UserId == row.SiteManagerUserId, ct) && await permissions.HasAsync(row.SiteManagerUserId, "construction.tasks.view", ct), "siteManagerRequired");
         var currentPm = await db.OperationalProjects.Where(x => x.Id == projectId).Select(x => x.ProjectManagerUserId).SingleAsync(ct);
         await mail.EnsurePmAsync(currentPm, ct);

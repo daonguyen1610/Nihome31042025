@@ -295,6 +295,7 @@ CM lập baseline, Chỉ huy trưởng cập nhật thực tế, hệ thống t�
 4. **Given** báo cáo tháng hoặc năm, **Then** dùng số cuối kỳ, không nội suy.
 5. **Given** baseline đã công bố, **When** sửa, **Then** server tạo phiên bản mới cần PM duyệt, không ghi đè và không mở khóa.
 6. **Given** người lập baseline, **When** tự duyệt, **Then** server từ chối.
+8. **Given** bản nháp baseline do Phòng CM lập, **When** người khác có quyền chuẩn bị của Phòng CM xem trước email, gửi duyệt hoặc rút lại, **Then** được làm, vì quyền theo vai trò chứ không theo người tạo. **When** người đó chính là PM duyệt, **Then** server từ chối `independentReview`. Cập nhật 12/12/2026, chờ NICON xác nhận.
 7. **Given** lịch làm việc, **Then** mặc định Thứ Hai đến Thứ Bảy, Chủ nhật nghỉ, khóa theo phiên bản.
 
 ---
@@ -524,6 +525,7 @@ Mỗi tuần, Chỉ huy trưởng (CHT) hoặc KS hiện trường lập kế ho
 - **FR-057** (Implemented): Kế hoạch MUST chỉ xem được bởi CHT, KS hiện trường, PM và Phòng CM của Dự án, theo cùng phạm vi Dự án với tiến độ thi công, và Ban giám đốc (quyết định chủ sở hữu 2026-12-09). Quản trị hệ thống có quyền theo cơ chế chung, ghi nhận như FR-036. Người ngoài Dự án MUST bị server từ chối ở API, không chỉ ẩn nút.
 - **FR-058** (Implemented): Server MUST từ chối xóa công việc thi công đang có trong dòng của một kế hoạch cuốn chiếu và nêu kế hoạch nào đang dùng, để số chốt và nguyên nhân không mất (quyết định chủ sở hữu 2026-12-09). Công việc vẫn hủy được. Xóa cả Dự án xóa kế hoạch cùng Dự án, và bước xem tác động khi xóa MUST liệt kê nhóm này.
 - **FR-059** (Implemented): Server MUST ghi lịch sử mỗi lần, sau lần lưu đầu của kế hoạch, đổi % dự kiến tuần 1, % dự kiến tuần 2 hoặc nguyên nhân chậm của một dòng: trường đổi, giá trị cũ, giá trị mới, người đổi và thời điểm. Lịch sử không sửa được và hiện dưới dòng, kể cả trong trình soạn, mới nhất trước, cho mọi người xem được kế hoạch. Sửa % dự kiến trong tuần vẫn được phép, nhưng không xóa được dấu vết (quyết định chủ sở hữu 2026-12-09). Máy chủ MUST tự chọn tuần hiện tại theo múi giờ cài đặt khi giao diện không gửi tuần.
+- **FR-060** (Implemented): Xem trước email, gửi duyệt và rút lại baseline MUST do người có quyền `construction.cm-preparation.manage` làm được, không chỉ người lập. Người lập và người gửi MUST NOT là PM duyệt (`independentReview`). Cập nhật 12/12/2026, chờ NICON xác nhận.
 
 ### Key Entities
 - **Dòng sổ shop drawing và lần trình**: một bản vẽ phải trình tại công trường, có trạng thái, nguồn bản vẽ (NICON, CĐT, TVGS, thầu phụ), người phụ trách và các lần trình. Mỗi lần trình giữ tệp, ý kiến, bản có xác nhận, danh sách người nhận phân phối và dữ liệu thu hồi (người, ngày, lý do) của riêng lần đó. Tên trong code phải khác `ShopDrawing`, là bản vẽ thiết kế chi tiết của phòng Thiết kế.
