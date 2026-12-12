@@ -32,12 +32,19 @@ public class NotificationTemplateSeederTests : IDisposable
             "quote.approved",
             "quote.rejected",
             "contract.activated",
-            "design.revision.created",
             "permit.expiring-soon",
         })
         {
             Assert.Contains(code, codes);
         }
+    }
+
+    [Fact]
+    public void Seed_DoesNotCreateTheUnusedRevisionCreatedTemplate()
+    {
+        NotificationTemplateSeeder.Seed(_db);
+
+        Assert.DoesNotContain(_db.NotificationTemplates, t => t.Code == "design.revision.created");
     }
 
     [Fact]
