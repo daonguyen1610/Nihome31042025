@@ -1289,6 +1289,20 @@ const TenderNextStep = ({
     );
   } else if (step.key === "finance") {
     text = t("tenders.next.finance");
+  } else if (step.key === "estimate") {
+    text = t("tenders.next.estimate");
+    action = (
+      <Button
+        variant="outline"
+        size="sm"
+        className="w-full sm:w-auto"
+        onClick={() => onOpenTab("estimate")}
+      >
+        {t("tenders.next.submit.action")}
+      </Button>
+    );
+  } else if (step.key === "gate") {
+    text = t("tenders.next.gate");
   } else {
     text = t("tenders.next.submit");
     action = (
@@ -1320,21 +1334,20 @@ const TenderNextStep = ({
 const TenderPlanTab = ({
   tender,
   packages,
-  financePackages,
+  readiness,
   canManage,
   loadError,
   onRetry,
 }: {
   tender: TenderResponse;
   packages: DepartmentWorkPackageResponse[];
-  financePackages: DepartmentWorkPackageResponse[];
+  readiness: TenderReadinessStep[];
   canManage: boolean;
   loadError: string | null;
   onRetry: () => void;
 }) => {
   const { t, lang } = useI18n();
   const active = packages.filter((item) => item.status !== "Cancelled");
-  const readiness = getTenderReadiness(tender, packages, financePackages);
   const complete = readiness.find((step) => step.key === "planning")?.done ?? false;
   return (
     <div className="space-y-3" data-testid="tender-plan-tab">
@@ -2164,6 +2177,7 @@ const AdminTenderDetail = () => {
 
   const [tender, setTender] = useState<TenderResponse | null>(null);
   const [activeTab, setActiveTab] = useState("checklist");
+  const [estimateApproved, setEstimateApproved] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [timeline, setTimeline] = useState<TenderTimelineEvent[] | null>(null);
@@ -2217,6 +2231,9 @@ const AdminTenderDetail = () => {
         ),
       );
       setFinancePackages(data.items.filter((item) => item.purpose === "FinanceTenderReview"));
+      // The estimate tab keeps this current once it is opened; this is the value before that.
+      const estimates = await adminApi.listTenderEstimates(tenderId).catch(() => null);
+      if (estimates) setEstimateApproved(estimates.data.some((item) => item.status === "Approved"));
     } catch (cause) {
       setPlanPackages([]);
       setFinancePackages([]);
@@ -2258,8 +2275,9 @@ const AdminTenderDetail = () => {
     [tender?.status],
   );
   const readinessSteps = useMemo(
-    () => (tender ? getTenderReadiness(tender, planPackages, financePackages) : []),
-    [tender, planPackages, financePackages],
+    () =>
+      tender ? getTenderReadiness(tender, planPackages, financePackages, estimateApproved) : [],
+    [tender, planPackages, financePackages, estimateApproved],
   );
   const tenderPlanReady = useMemo(() => {
     const active = planPackages.filter((item) => item.status !== "Cancelled");
@@ -2536,7 +2554,7 @@ const AdminTenderDetail = () => {
                 <TenderPlanTab
                   tender={tender}
                   packages={planPackages}
-                  financePackages={financePackages}
+                  readiness={readinessSteps}
                   canManage={canManage}
                   loadError={planError}
                   onRetry={() => void fetchPlan()}
@@ -2553,6 +2571,7 @@ const AdminTenderDetail = () => {
                   planReady={tenderPlanReady}
                   financeReady={tenderFinanceReady}
                   onTenderChanged={setTender}
+                  onApprovedChange={setEstimateApproved}
                 />
               </TabsContent>
 

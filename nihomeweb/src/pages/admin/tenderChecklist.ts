@@ -26,7 +26,8 @@ export const isChecklistItemOpen = (item: TenderResponse["checklistItems"][numbe
 export const countOpenChecklistItems = (items: TenderResponse["checklistItems"]) =>
   items.filter(isChecklistItemOpen).length;
 
-export type TenderReadinessKey = "planning" | "dossier" | "finance" | "submit";
+export type TenderReadinessKey =
+  "planning" | "dossier" | "finance" | "estimate" | "gate" | "submit";
 
 export interface TenderReadinessStep {
   key: TenderReadinessKey;
@@ -37,9 +38,13 @@ export interface TenderReadinessStep {
 
 /** What must be true before the bid is submitted, in the order it happens. */
 export const getTenderReadiness = (
-  tender: Pick<TenderResponse, "status" | "checklistItems" | "operationalProjectId">,
+  tender: Pick<
+    TenderResponse,
+    "status" | "checklistItems" | "operationalProjectId" | "gateTwoApprovedAt"
+  >,
   planPackages: DepartmentWorkPackageResponse[],
   financePackages: DepartmentWorkPackageResponse[],
+  estimateApproved: boolean,
 ): TenderReadinessStep[] => {
   const cancelled = tender.status === "Cancelled";
   const passedSubmission = ["Submitted", "Won", "Lost"].includes(tender.status);
@@ -55,6 +60,8 @@ export const getTenderReadiness = (
         item.operationalProjectId === tender.operationalProjectId &&
         item.financeReview?.status === "Approved",
     );
+  const estimateDone = passedSubmission || estimateApproved;
+  const gateDone = passedSubmission || tender.gateTwoApprovedAt != null;
   return [
     { key: "planning", done: planningDone, active: !cancelled && !planningDone },
     { key: "dossier", done: dossierDone, active: !cancelled && planningDone && !dossierDone },
@@ -64,9 +71,19 @@ export const getTenderReadiness = (
       active: !cancelled && dossierDone && !financeDone,
     },
     {
+      key: "estimate",
+      done: estimateDone,
+      active: !cancelled && financeDone && !estimateDone,
+    },
+    {
+      key: "gate",
+      done: gateDone,
+      active: !cancelled && estimateDone && !gateDone,
+    },
+    {
       key: "submit",
       done: passedSubmission,
-      active: !cancelled && financeDone && tender.status === "Preparing",
+      active: !cancelled && gateDone && tender.status === "Preparing",
     },
   ];
 };

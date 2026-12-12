@@ -21,10 +21,13 @@ const doneItem = () =>
     capabilityDocumentId: null,
   });
 const pkg = (status, extra = {}) => ({ status, operationalProjectId: 9, ...extra });
-const tender = (checklistItems, status = "Preparing") => ({
+const approvedFinance = pkg("x", { financeReview: { status: "Approved" } });
+const tender = (checklistItems, status = "Preparing", extra = {}) => ({
   status,
   checklistItems,
   operationalProjectId: 9,
+  gateTwoApprovedAt: null,
+  ...extra,
 });
 const activeKey = (steps) => steps.find((step) => step.active)?.key;
 
@@ -42,29 +45,29 @@ test("counts only required documents that are not started or still being prepare
   );
 });
 
-test("the first unmet condition is the only active one", () => {
+test("the first unmet condition is the only active one, in the order the work happens", () => {
   const items = [doneItem()];
-  assert.equal(activeKey(getTenderReadiness(tender(items), [], [])), "planning");
-  assert.equal(activeKey(getTenderReadiness(tender(items), [pkg("InProgress")], [])), "planning");
+  const key = (t, plan, finance, estimate) =>
+    activeKey(getTenderReadiness(t, plan, finance, estimate));
+  assert.equal(key(tender(items), [], [], false), "planning");
+  assert.equal(key(tender(items), [pkg("InProgress")], [], false), "planning");
+  assert.equal(key(tender([item("Preparing")]), [pkg("Completed")], [], false), "dossier");
+  assert.equal(key(tender(items), [pkg("Completed")], [], false), "finance");
+  assert.equal(key(tender(items), [pkg("Completed")], [approvedFinance], false), "estimate");
+  assert.equal(key(tender(items), [pkg("Completed")], [approvedFinance], true), "gate");
   assert.equal(
-    activeKey(getTenderReadiness(tender([item("Preparing")]), [pkg("Completed")], [])),
-    "dossier",
-  );
-  assert.equal(activeKey(getTenderReadiness(tender(items), [pkg("Completed")], [])), "finance");
-  assert.equal(
-    activeKey(
-      getTenderReadiness(
-        tender(items),
-        [pkg("Completed")],
-        [pkg("x", { financeReview: { status: "Approved" } })],
-      ),
+    key(
+      tender(items, "Preparing", { gateTwoApprovedAt: "2026-12-12T10:00:00Z" }),
+      [pkg("Completed")],
+      [approvedFinance],
+      true,
     ),
     "submit",
   );
 });
 
 test("a submitted or cancelled tender waits on nothing", () => {
-  assert.equal(activeKey(getTenderReadiness(tender([], "Submitted"), [], [])), undefined);
-  assert.equal(activeKey(getTenderReadiness(tender([], "Cancelled"), [], [])), undefined);
-  assert.ok(getTenderReadiness(tender([], "Won"), [], []).every((step) => step.done));
+  assert.equal(activeKey(getTenderReadiness(tender([], "Submitted"), [], [], false)), undefined);
+  assert.equal(activeKey(getTenderReadiness(tender([], "Cancelled"), [], [], false)), undefined);
+  assert.ok(getTenderReadiness(tender([], "Won"), [], [], false).every((step) => step.done));
 });

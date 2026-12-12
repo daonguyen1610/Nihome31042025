@@ -235,6 +235,8 @@ test("tender plan assigns owners and deadlines and manages checklist files", asy
     await expect(readiness).toContainText(/Kế hoạch|Plan/);
     await expect(readiness).toContainText(/Hồ sơ dự thầu|Bid dossier/);
     await expect(readiness).toContainText(/Tài chính|Finance/);
+    await expect(readiness).toContainText(/Dự toán|Estimate/);
+    await expect(readiness).toContainText(/Cổng 2|Gate 2/);
     await expect(readiness).toContainText(/Nộp thầu|Submission/);
     // Exactly one step is the one the tender waits on, and it is said in words.
     await expect(readiness.getByText(/Đang chờ bước này|Waiting on this step/)).toHaveCount(1);
