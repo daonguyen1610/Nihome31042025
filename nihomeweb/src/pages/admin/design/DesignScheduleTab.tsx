@@ -1067,6 +1067,7 @@ export const DesignScheduleTab = ({ project }: Props) => {
         departments={departments}
         disciplines={disciplines}
         members={team?.members ?? []}
+        designLeadUserId={project.designLeadUserId}
         initialPhaseId={initialPhaseId}
         taskWeightTotals={weightTotals}
         task={editingTask}
