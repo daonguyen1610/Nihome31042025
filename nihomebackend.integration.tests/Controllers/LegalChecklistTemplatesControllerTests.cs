@@ -76,7 +76,7 @@ public sealed class LegalChecklistTemplatesControllerTests(NihomeWebApplicationF
     [Fact]
     public async Task ContentTranslation_FillsOtherLanguagesAndResetsThemToVietnamese()
     {
-        await Login("SUPER_ADMIN");
+        await Login("LEGAL_OFFICER");
         var created = await Post("/api/legal-checklist-templates", Request());
         created.EnsureSuccessStatusCode();
         var id = (await ReadJsonAsync(created)).GetProperty("id").GetInt32();
