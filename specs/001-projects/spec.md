@@ -65,7 +65,7 @@ flowchart LR
   D --> E["Tính KPI, không mở lại"]
 ```
 
-Công việc còn có trạng thái Đã hủy. Người xác nhận mặc định là trưởng phòng và phải khác người thực hiện. Việc nội bộ tự giao cho chính mình thì hoàn thành là xong.
+Công việc còn có trạng thái Đã hủy. Người xác nhận mặc định là trưởng nhóm công việc, tức người phân công của phòng, và phải khác người thực hiện. Đây là bước người giao bấm Xong, không phải luồng duyệt (Góp ý v2 câu 4). Việc nội bộ tự giao cho chính mình thì hoàn thành là xong.
 
 ### Tiến độ tổng dự án theo phiên bản
 
@@ -130,7 +130,7 @@ Người phụ trách Cơ hội hoặc PM giao nhóm công việc cho một phò
 
 **Acceptance Scenarios**:
 
-1. **Given** công việc theo dự án hoặc có KPI, **When** không chọn người xác nhận, **Then** server mặc định trưởng phòng và từ chối nếu người xác nhận trùng người thực hiện.
+1. **Given** công việc theo dự án hoặc có KPI, **When** không chọn người xác nhận, **Then** server mặc định trưởng nhóm công việc (người phân công của phòng) và từ chối nếu người xác nhận trùng người thực hiện.
 2. **Given** công việc giao cho người khác, **When** người thực hiện hoàn thành, **Then** trạng thái là Chờ xác nhận. Người xác nhận chọn Xác nhận hoặc trả về Đang thực hiện kèm lý do.
 3. **Given** công việc có tiền nhiệm chưa xong, **When** người dùng bắt đầu công việc, **Then** server từ chối.
 4. **Given** chọn tiền nhiệm tạo vòng phụ thuộc, hoặc cha và con chọn nhau làm tiền nhiệm, **Then** ô chọn loại sẵn các công việc đó và server từ chối nếu vẫn gửi.
@@ -272,7 +272,7 @@ Phòng CM, BCH và PM làm việc với hồ sơ Thi công theo Dự án, không
 - **FR-006** (Implemented): Phân công MUST chọn người phụ trách từ đội dự án. Đổi người phụ trách đánh dấu phân công cũ đã bàn giao, giữ lịch sử, và tạo phân công mới.
 - **FR-007** (Implemented): Timeline thanh toán MUST gom đợt thanh toán của mọi hợp đồng trong Dự án. Ngày thực tế là ngày xác nhận trên đợt thanh toán. Chuyển đợt về Chờ hoặc Đã yêu cầu MUST xóa ngày thực tế.
 - **FR-008** (Implemented): Nhóm công việc MUST có ba tab: Theo dự án, Theo hợp đồng, Công việc nội bộ. Dự án và phòng nhận việc MUST NOT đổi sau khi tạo.
-- **FR-009** (Implemented): Mọi công việc theo dự án và mọi công việc có KPI MUST có người xác nhận khác người thực hiện. Người thực hiện MUST NOT tự xác nhận. Việc nội bộ tự giao cho chính mình hoàn thành là xong.
+- **FR-009** (Implemented): Mọi công việc theo dự án và mọi công việc có KPI MUST có người xác nhận khác người thực hiện. Người xác nhận mặc định là trưởng nhóm công việc, người phân công của phòng; đó là bước người giao bấm Xong, không phải luồng duyệt (Góp ý v2 câu 4, chủ sản phẩm chốt 11/12/2026). Người thực hiện MUST NOT tự xác nhận. Việc nội bộ tự giao cho chính mình hoàn thành là xong.
 - **FR-010** (Implemented): Công việc MUST có trạng thái Chưa bắt đầu, Đang thực hiện, Chờ xác nhận (`Completed`), Đã xác nhận KPI (`Verified`), Đã hủy. Chỉ công việc Đã xác nhận KPI được tính KPI. Công việc đã xác nhận KPI MUST NOT mở lại.
 - **FR-011** (Implemented): Công việc cha MUST tự tổng hợp tiến độ và trạng thái từ việc con, nhiều cấp. Chỉ việc lá nhận cập nhật tiến độ. Công việc đang gắn KPI MUST bỏ KPI trước khi thêm việc con.
 - **FR-012** (Implemented): Nhóm công việc MUST chỉ Hoàn thành khi mọi công việc đã kết thúc và mọi công việc theo dự án đã xác nhận. Nhóm chỉ đóng khi mọi công việc đã xác nhận, trừ việc người phụ trách tự giao cho mình.
@@ -339,7 +339,8 @@ Nguồn: `Bo_quy_trinh_quan_ly_cong_viec_NICON` (QT-00, QT-06, QT-07, QT-08) và
 - **Target**: Phiếu gia hạn tiến độ PH-09, tiến độ cuốn chiếu 2 tuần do BCH cập nhật (M-08).
 - **Target**: Mã việc ngắn dạng `PJ-yyyy-nnnn-WPnn` thay mã `WP-yyyy-` kèm chuỗi ngẫu nhiên, và bảng Kanban (N-08).
 - **Open decision**: Khách yêu cầu không xóa cứng, chỉ Hủy hoặc Lưu trữ có lý do, và chặn hủy khi đã có dữ liệu liên kết (N-03, docs/Nicon/MoMs/2026-11-19/). Code hiện chỉ cho xóa dự án đang Lập kế hoạch và chưa có dữ liệu; dự án có lịch sử chuyển Đã hủy (FR-003). Hiến pháp vẫn cho xóa cứng theo quy trình "Permanent Aggregate Deletion" ở các gốc khác (báo giá, cơ hội). Cần chủ sản phẩm quyết định có bỏ xóa cứng cho báo giá và cơ hội không.
-- **Open decision**: Câu 1 và câu 4 (19/11) yêu cầu dự án của cơ hội trượt đóng với trạng thái Trượt kèm lý do, và công việc đi Mới, Đang làm, Chờ xác nhận, Xong với người giao bấm Xong. Code không có trạng thái Trượt (FR-003) và dùng người xác nhận riêng, mặc định trưởng phòng, với trạng thái Đã xác nhận (FR-009, FR-010). Chủ sở hữu quyết định: NICON.
+- **Target**: Câu 1 (19/11): dự án của cơ hội trượt đóng với trạng thái Trượt kèm lý do. Code không có trạng thái Trượt (FR-003).
+- **Target**: Câu 4 (19/11): công việc đi Mới, Đang làm, Chờ xác nhận, Xong. Luồng đã giao và người bấm Xong là trưởng nhóm công việc (FR-009); chủ sản phẩm giữ cách này ngày 11/12/2026. Còn lại nhãn: giao diện đang ghi "Đã xác nhận KPI" cho trạng thái `Verified`, cần đổi thành "Xong" ở bốn ngôn ngữ kèm migration cho bản dịch chưa bị ADMIN sửa, vì `TranslationSeeder` không ghi đè bản dịch đã có.
 
 ## Liên kết
 
