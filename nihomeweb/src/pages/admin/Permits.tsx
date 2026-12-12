@@ -102,6 +102,7 @@ import {
   type UpdatePermitChecklistItemRequest,
 } from "@/services/adminApi";
 import { formatDate as formatDateInZone } from "@/lib/displaySettings";
+import { verifyTaskTextKeys } from "./work-packages/workPackageFormatting";
 
 // ------------------------------- helpers -------------------------------
 
@@ -683,7 +684,7 @@ const AdminPermits = () => {
           viewTask.rowVersion,
           newIdempotencyKey(),
         );
-        toast({ title: t("workPackages.toast.verified") });
+        toast({ title: t(verifyTaskTextKeys(viewTask).toast) });
       } else {
         await adminApi.rejectWorkTask(
           viewing.workPackageId,
@@ -1858,7 +1859,7 @@ const AdminPermits = () => {
                         </Button>
                         <Button disabled={taskSaving} onClick={() => void decideViewedTask(true)}>
                           <CheckCircle2 className="mr-2 h-4 w-4" />
-                          {t("workPackages.action.verify")}
+                          {t(verifyTaskTextKeys(viewTask ?? {}).action)}
                         </Button>
                       </div>
                     </div>

@@ -659,6 +659,14 @@
     "ja": "承認できる{role}がいません（有効、入札の閲覧権限あり、あなたと担当者以外）。管理者に権限の確認を依頼してください。"
   },
   {
+    "key": "tenders.stage.noApproverForSender",
+    "category": "tenders",
+    "vi": "Khi bạn là người gửi, chưa có {role} nào đủ điều kiện duyệt (đang hoạt động, có quyền xem gói thầu, khác bạn và người phụ trách). Có thể người khác trong nhóm gửi bước này, hoặc nhờ quản trị kiểm tra Phân quyền.",
+    "en": "With you as the sender, no {role} can approve yet (active, allowed to view tenders, not you or the preparer). Another team member may send this step, or ask an administrator to check permissions.",
+    "zh": "由您发送时，暂无符合条件的{role}可审批（在职、可查看投标、且不是您或负责人）。可由团队其他成员发送此步骤，或请管理员检查权限。",
+    "ja": "あなたが送信者の場合、承認できる{role}がいません（有効、入札の閲覧権限あり、あなたと担当者以外）。チームの他のメンバーが送信するか、管理者に権限の確認を依頼してください。"
+  },
+  {
     "key": "tenders.stage.hint.waitingForPreparer",
     "category": "tenders",
     "vi": "Người phụ trách gói thầu gửi duyệt khi xong bước này.",

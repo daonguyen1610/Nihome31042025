@@ -39,6 +39,8 @@
   {"key":"workPackages.action.addSubtask","category":"work-packages","vi":"Thêm công việc con","en":"Add subtask","zh":"添加子任务","ja":"サブタスクを追加"},
   {"key":"workPackages.action.completeTask","category":"work-packages","vi":"Hoàn thành","en":"Complete","zh":"完成","ja":"完了"},
   {"key":"workPackages.action.verify","category":"work-packages","vi":"Xác nhận KPI","en":"Verify KPI","zh":"确认KPI","ja":"KPIを確認"},
+  {"key":"workPackages.action.confirmTask","category":"work-packages","vi":"Xác nhận","en":"Confirm","zh":"确认","ja":"確認"},
+  {"key":"workPackages.toast.confirmedTask","category":"work-packages","vi":"Đã xác nhận đầu việc","en":"Task confirmed","zh":"任务已确认","ja":"タスクを確認しました"},
   {"key":"workPackages.field.type","category":"work-packages","vi":"Loại công việc","en":"Work type","zh":"工作类型","ja":"作業種別"},
   {"key":"workPackages.field.scope","category":"work-packages","vi":"Phạm vi","en":"Scope","zh":"范围","ja":"範囲"},
   {"key":"workPackages.field.project","category":"work-packages","vi":"Dự án","en":"Project","zh":"项目","ja":"プロジェクト"},

@@ -5,7 +5,7 @@ import { useUploadLimit } from "@/hooks/useUploadLimit";
 import { useUiError } from "@/hooks/useUiError";
 import { getUiError } from "@/lib/apiError";
 import { newPriceLine } from "./workPackageFormatting";
-import { money } from "./workPackageFormatting";
+import { money, verifyTaskTextKeys } from "./workPackageFormatting";
 import { Field, ChoiceGrid, ReviewCheck, PriceOfferDialog, Summary } from "./WorkPackageControls";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { FieldScope } from "@/components/ui/field-scope";
@@ -1295,7 +1295,7 @@ export function useDepartmentWorkPackages() {
     if (!detail) return;
     try {
       await adminApi.verifyWorkTask(detail.id, task.id, task.rowVersion, newIdempotencyKey());
-      toast({ title: t("workPackages.toast.verified") });
+      toast({ title: t(verifyTaskTextKeys(task).toast) });
       await load();
     } catch (cause) {
       toast({

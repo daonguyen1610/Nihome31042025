@@ -250,7 +250,7 @@ const TenderStagePanel = ({ tender, canManage, onChanged }: Props) => {
             </p>
           ) : options.candidates.length === 0 ? (
             <p className="text-warning-strong">
-              {t("tenders.stage.noApprover", { role: roleLabel })}
+              {t("tenders.stage.noApproverForSender", { role: roleLabel })}
             </p>
           ) : (
             <div className="grid gap-3 md:grid-cols-2">
@@ -332,7 +332,7 @@ const TenderStagePanel = ({ tender, canManage, onChanged }: Props) => {
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
             <p className="text-success-strong">{t("tenders.stage.hint.won")}</p>
             {tender.wonOpportunityId && tender.operationalProjectId ? (
-              <Button asChild className="w-full sm:w-auto">
+              <Button asChild variant="outline" className="w-full sm:w-auto">
                 <Link
                   to={`/admin/contracts?opportunityId=${tender.wonOpportunityId}&operationalProjectId=${tender.operationalProjectId}&customerId=${tender.customerId}`}
                 >
