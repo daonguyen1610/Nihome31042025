@@ -970,9 +970,15 @@ public sealed partial class DepartmentWorkPackageService(
                 tender.Id == request.SourceTenderId && tender.OperationalProjectId == project.Id &&
                 (tender.PreparerUserId == callerUserId || tender.CreatedByUserId == callerUserId), ct);
         }
-        if (!admin && project.ProjectManagerUserId != callerUserId && !isOpportunityOwner && !isTenderOwner)
-            throw Error("Chỉ PM Dự án, Kinh doanh phụ trách Cơ hội hoặc người lập Gói thầu được giao việc cho phòng ban.");
+        if (!admin && project.ProjectManagerUserId != callerUserId && !isOpportunityOwner && !isTenderOwner &&
+            !await CanAssignOnProjectAsync(callerUserId, project.Id, ct))
+            throw Error("Chỉ PM Dự án, Kinh doanh phụ trách Cơ hội, người lập Gói thầu hoặc người có quyền phân công nhóm công việc (và xem được Dự án) được giao việc cho phòng ban.");
     }
+
+    // RBAC route: the assign permission, limited to Projects the caller can see.
+    private async Task<bool> CanAssignOnProjectAsync(int callerUserId, int projectId, CancellationToken ct) =>
+        await permissions.HasAsync(callerUserId, "work.packages.assign", ct) &&
+        await projectAccess.CanViewOperationalProjectAsync(callerUserId, projectId, ct);
 
     private async Task ValidateTaskAsync(
         DepartmentWorkPackage package,

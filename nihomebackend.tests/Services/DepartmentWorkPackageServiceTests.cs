@@ -344,6 +344,25 @@ public sealed class DepartmentWorkPackageServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task HolderOfTheAssignPermission_CreatesProjectPackage_OnlyOnAProjectTheyCanSee()
+    {
+        _permissions.Setup(item => item.HasAsync(_warehouseStaff.Id, "work.packages.assign", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(true);
+
+        _access.Setup(item => item.CanViewOperationalProjectAsync(_warehouseStaff.Id, _project.Id, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(false);
+        await Assert.ThrowsAsync<DepartmentWorkPackageOperationException>(() =>
+            _service.CreateAsync(ProjectRequest(), _warehouseStaff.Id));
+        Assert.Empty(await _db.DepartmentWorkPackages.ToListAsync());
+
+        _access.Setup(item => item.CanViewOperationalProjectAsync(_warehouseStaff.Id, _project.Id, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(true);
+        var result = await _service.CreateAsync(ProjectRequest(), _warehouseStaff.Id);
+
+        Assert.Equal(_project.Id, result.OperationalProjectId);
+    }
+
+    [Fact]
     public async Task ProjectPackage_RejectsLeadWithoutAssignmentPermission()
     {
         var request = ProjectRequest();
