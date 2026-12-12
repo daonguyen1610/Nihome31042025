@@ -107,7 +107,7 @@ public class ActivityCategoriesControllerTests : IntegrationTestBase
             await WithDbAsync(async db =>
             {
                 var translationPermissionId = db.Permissions
-                    .Where(permission => permission.Module == "content.translations" && permission.Action == "manage")
+                    .Where(permission => permission.Module == "content.entity-translations" && permission.Action == "manage")
                     .Select(permission => permission.Id)
                     .Single();
                 db.RolePermissions.Add(new RolePermission

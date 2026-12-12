@@ -134,7 +134,9 @@ public sealed class PermitDesignTaskService(
 
     public async Task<IReadOnlyList<RfiResponderOption>> DesignTeamAsync(int permitId, CancellationToken ct) =>
         (await DesignTeamQuery(await db.PermitChecklistItems.AsNoTracking().Where(x => x.Id == permitId)
-            .Select(x => x.OperationalProjectId).SingleOrDefaultAsync(ct)).ToListAsync(ct))
+            .Select(x => x.OperationalProjectId).SingleOrDefaultAsync(ct))
+            .Select(x => new RfiResponderOption(x.UserId, x.User.FullName ?? x.User.PhoneNumber ?? "", x.Position))
+            .ToListAsync(ct))
         .GroupBy(x => x.UserId).Select(group => group.First()).OrderBy(x => x.Name).ToList();
 
     public async Task<IReadOnlyList<PermitDesignQueueItem>> ListQueueAsync(int userId, CancellationToken ct) =>
@@ -190,14 +192,14 @@ public sealed class PermitDesignTaskService(
         await NotifyAsync(task, ct);
     }
 
-    private IQueryable<RfiResponderOption> DesignTeamQuery(int projectId)
+    /// <summary>Members, not the option record: SQL cannot filter on a projected record.</summary>
+    private IQueryable<OperationalProjectMember> DesignTeamQuery(int projectId)
     {
         var now = DateTime.UtcNow;
         return db.OperationalProjectMembers.AsNoTracking()
             .Where(x => x.OperationalProjectId == projectId && x.DesignProjectId == null && x.StartedAt <= now &&
                 (x.EndedAt == null || x.EndedAt > now) && x.User.IsActive &&
-                x.User.Department != null && x.User.Department.Code == RoleGroupCodes.Design)
-            .Select(x => new RfiResponderOption(x.UserId, x.User.FullName ?? x.User.PhoneNumber ?? "", x.Position));
+                x.User.Department != null && x.User.Department.Code == RoleGroupCodes.Design);
     }
 
     private static PermitChecklistOperationException Error(string message) => new(message);

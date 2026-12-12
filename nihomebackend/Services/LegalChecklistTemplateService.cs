@@ -2,6 +2,7 @@ using System.ComponentModel.DataAnnotations;
 using System.Data;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
+using NihomeBackend.Constants;
 using NihomeBackend.Data;
 using NihomeBackend.Models;
 using NihomeBackend.Models.DTOs.Requests;
@@ -15,7 +16,25 @@ public sealed class LegalChecklistTemplateService(AppDbContext db)
     {
         var query = db.LegalChecklistTemplates.AsNoTracking();
         if (publishedOnly) query = query.Where(x => x.Status == LegalChecklistTemplateStatus.Published);
-        return (await query.OrderBy(x => x.Code).ThenByDescending(x => x.Version).ToListAsync(ct)).Select(Map).ToList();
+        var rows = (await query.OrderBy(x => x.Code).ThenByDescending(x => x.Version).ToListAsync(ct))
+            .Select(Map).ToList();
+        await FillPeopleAsync(rows, ct);
+        return rows;
+    }
+
+    /// <summary>Reviewers decide on people, so the list names them instead of showing user ids.</summary>
+    private async Task FillPeopleAsync(List<LegalChecklistTemplateResponse> rows, CancellationToken ct)
+    {
+        var ids = rows.SelectMany(x => new[] { x.CreatedByUserId, x.UpdatedByUserId, x.PublishedByUserId ?? 0 })
+            .Distinct().ToList();
+        var names = await db.Users.AsNoTracking().Where(x => ids.Contains(x.Id))
+            .ToDictionaryAsync(x => x.Id, x => x.FullName, ct);
+        foreach (var row in rows)
+        {
+            row.CreatedByName = names.GetValueOrDefault(row.CreatedByUserId);
+            row.UpdatedByName = names.GetValueOrDefault(row.UpdatedByUserId);
+            row.PublishedByName = names.GetValueOrDefault(row.PublishedByUserId ?? 0);
+        }
     }
 
     public async Task<LegalChecklistTemplateResponse?> GetAsync(int id, CancellationToken ct)
@@ -45,10 +64,7 @@ public sealed class LegalChecklistTemplateService(AppDbContext db)
             entity = new LegalChecklistTemplate { Code = request.Code.Trim().ToUpperInvariant(), CreatedByUserId = actor };
             db.LegalChecklistTemplates.Add(entity);
         }
-        entity.NameVi = request.NameVi.Trim(); entity.Name = request.Name.Trim();
-        entity.NameZh = request.NameZh.Trim(); entity.NameJa = request.NameJa.Trim();
-        entity.ScopeVi = request.ScopeVi.Trim(); entity.Scope = request.Scope.Trim();
-        entity.ScopeZh = request.ScopeZh.Trim(); entity.ScopeJa = request.ScopeJa.Trim();
+        await SetSourceAsync(entity, request.NameVi.Trim(), request.ScopeVi.Trim(), ct);
         var authors = Definition(entity.ItemsJson).Authors.Append(entity.CreatedByUserId)
             .Append(entity.UpdatedByUserId).Append(actor).Where(id => id > 0).Distinct().ToList();
         // Contributor IDs live with the definition, independently of audit-log retention.
@@ -61,6 +77,24 @@ public sealed class LegalChecklistTemplateService(AppDbContext db)
         }).ToList(), authors));
         await PersistAsync(entity, actor, id.HasValue ? "DraftUpdated" : "DraftCreated", ct);
         return Map(entity);
+    }
+
+    /// <summary>
+    /// Saves the Vietnamese text. A language nobody has translated still holds the source and follows
+    /// it; a translation saved in Dịch nội dung is left as it is.
+    /// </summary>
+    private async Task SetSourceAsync(LegalChecklistTemplate entity, string name, string scope, CancellationToken ct)
+    {
+        var saved = (await db.EntityTranslations.AsNoTracking()
+            .Where(x => x.EntityType == EntityTypes.LegalChecklistTemplate && x.EntityId == entity.Id)
+            .Select(x => new { x.FieldName, x.LanguageCode }).ToListAsync(ct))
+            .Select(x => (x.FieldName, x.LanguageCode)).ToHashSet();
+        foreach (var field in LegalChecklistTemplate.TranslatedFields)
+            foreach (var language in LegalChecklistTemplate.TranslationLanguages)
+                if (!saved.Contains((field, language)) && entity.Translation(field, language) == entity.Source(field))
+                    entity.SetTranslation(field, language, field == nameof(entity.Name) ? name : scope);
+        entity.NameVi = name;
+        entity.ScopeVi = scope;
     }
 
     public async Task<LegalChecklistTemplateResponse?> NewVersionAsync(int id, string token, int actor, CancellationToken ct)
@@ -92,8 +126,24 @@ public sealed class LegalChecklistTemplateService(AppDbContext db)
         };
         db.LegalChecklistTemplates.Add(entity);
         await PersistAsync(entity, actor, "VersionCreated", ct);
+        await CopyTranslationMarkersAsync(source.Id, entity.Id, ct);
         if (transaction is not null) await transaction.CommitAsync(ct);
         return Map(entity);
+    }
+
+    /// <summary>Without its marker, a translation equal to Vietnamese would follow the next edit.</summary>
+    private async Task CopyTranslationMarkersAsync(int fromId, int toId, CancellationToken ct)
+    {
+        var rows = await db.EntityTranslations.AsNoTracking()
+            .Where(x => x.EntityType == EntityTypes.LegalChecklistTemplate && x.EntityId == fromId)
+            .ToListAsync(ct);
+        foreach (var row in rows)
+        {
+            row.Id = 0;
+            row.EntityId = toId;
+        }
+        db.EntityTranslations.AddRange(rows);
+        await db.SaveChangesAsync(ct);
     }
 
     public async Task<LegalChecklistTemplateResponse?> DecideAsync(int id, LegalChecklistTemplateDecisionRequest request, int actor, bool retire, CancellationToken ct)

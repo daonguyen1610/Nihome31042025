@@ -70,26 +70,34 @@ public class RbacSeederTests : IDisposable
         Assert.Contains(_db.RolePermissions, item => item.RoleId == head && item.RoleGroupId == crm && item.PermissionId == manage.Id);
     }
 
-    [Fact]
-    public void PeopleDirectory_BackfillsBusinessRolesAndTemplatesOnce_AndKeepsRevocation()
+    [Theory]
+    [InlineData("people.directory", "view")]
+    [InlineData("content.entity-translations", "manage")]
+    public void NewStaffRight_BackfillsBusinessRolesAndTemplatesOnce_AndKeepsRevocation(string module, string action)
     {
         RbacSeeder.Seed(_db);
         // An existing installation from before the right existed.
-        var existing = _db.Permissions.Single(x => x.Module == "people.directory" && x.Action == "view");
-        _db.RolePermissions.RemoveRange(_db.RolePermissions.Where(x => x.PermissionId == existing.Id));
-        _db.RoleGroupPermissions.RemoveRange(_db.RoleGroupPermissions.Where(x => x.PermissionId == existing.Id));
-        _db.Permissions.Remove(existing);
+        var existing = _db.Permissions.Where(x => x.Module == module).ToList();
+        var ids = existing.Select(x => x.Id).ToList();
+        _db.RolePermissions.RemoveRange(_db.RolePermissions.Where(x => ids.Contains(x.PermissionId)));
+        _db.RoleGroupPermissions.RemoveRange(_db.RoleGroupPermissions.Where(x => ids.Contains(x.PermissionId)));
+        _db.Permissions.RemoveRange(existing);
         _db.SaveChanges();
 
         RbacSeeder.Seed(_db);
 
-        var permission = _db.Permissions.Single(x => x.Module == "people.directory" && x.Action == "view");
+        var permission = _db.Permissions.Single(x => x.Module == module && x.Action == action);
         foreach (var role in _db.Roles.Where(x => !x.IsSystem).ToList())
             Assert.Contains(_db.RolePermissions, x => x.RoleId == role.Id && x.PermissionId == permission.Id);
         foreach (var group in _db.RoleGroups.ToList())
             Assert.Contains(_db.RoleGroupPermissions, x => x.RoleGroupId == group.Id && x.PermissionId == permission.Id);
         var user = _db.Roles.Single(x => x.Code == SystemRoleCodes.User);
         Assert.DoesNotContain(_db.RolePermissions, x => x.RoleId == user.Id && x.PermissionId == permission.Id);
+        // Every department head, not only the one whose set already matched.
+        var head = _db.Roles.Single(x => x.Code == "DEPT_HEAD");
+        foreach (var group in _db.RoleGroups.ToList())
+            Assert.Contains(_db.RolePermissions, x =>
+                x.RoleId == head.Id && x.PermissionId == permission.Id && x.RoleGroupId == group.Id);
 
         var warehouse = _db.Roles.Single(x => x.Code == "WAREHOUSE");
         _db.RolePermissions.Remove(_db.RolePermissions.Single(x => x.RoleId == warehouse.Id && x.PermissionId == permission.Id));

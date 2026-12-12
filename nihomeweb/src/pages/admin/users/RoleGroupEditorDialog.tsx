@@ -118,7 +118,7 @@ export default function RoleGroupEditorDialog({ open, group, onOpenChange, onSav
               data-testid="role-group-name-vi"
             />
             <p className="text-xs text-muted-foreground">
-              {has("content.translations.view") ? (
+              {has("content.entity-translations.view") ? (
                 <Link
                   to="/admin/translations?tab=entity&type=RoleGroup"
                   className="underline underline-offset-2"

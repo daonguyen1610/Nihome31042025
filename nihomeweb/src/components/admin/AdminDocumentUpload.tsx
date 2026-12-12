@@ -15,6 +15,8 @@ type AdminDocumentUploadProps = {
   maxFiles?: number;
   disabled?: boolean;
   testId?: string;
+  /** A one-line drop target for rows that already sit inside a form. */
+  compact?: boolean;
 };
 
 export default function AdminDocumentUpload({
@@ -24,6 +26,7 @@ export default function AdminDocumentUpload({
   maxFiles = multiple ? 20 : 1,
   disabled = false,
   testId,
+  compact = false,
 }: AdminDocumentUploadProps) {
   const uiError = useUiError();
   const { t } = useI18n();
@@ -75,7 +78,10 @@ export default function AdminDocumentUpload({
           if (files.length > 0) void uploadFiles(files);
         }}
         className={cn(
-          "flex cursor-pointer flex-col items-center justify-center gap-1 rounded-lg border border-dashed border-border bg-muted/30 px-4 py-5 text-center transition-colors focus-within:border-primary focus-within:ring-2 focus-within:ring-ring/40",
+          "flex cursor-pointer rounded-lg border border-dashed border-border bg-muted/30 px-4 text-center transition-colors focus-within:border-primary focus-within:ring-2 focus-within:ring-ring/40",
+          compact
+            ? "min-h-11 flex-wrap items-center gap-x-3 gap-y-1 py-2 text-left"
+            : "flex-col items-center justify-center gap-1 py-5",
           isDisabled
             ? "cursor-not-allowed opacity-50"
             : "hover:border-primary/60 hover:bg-muted/60",
@@ -96,17 +102,25 @@ export default function AdminDocumentUpload({
           data-testid={testId}
         />
         {uploading ? (
-          <Loader2 className="h-6 w-6 animate-spin text-primary" aria-hidden />
+          <Loader2
+            className={cn("animate-spin text-primary", compact ? "h-4 w-4" : "h-6 w-6")}
+            aria-hidden
+          />
         ) : (
-          <UploadCloud className="h-6 w-6 text-primary" aria-hidden />
+          <UploadCloud
+            className={cn("text-primary", compact ? "h-4 w-4" : "h-6 w-6")}
+            aria-hidden
+          />
         )}
         <span className="text-sm font-medium text-foreground">
           {uploading ? t("common.documentUpload.uploading") : t("common.documentUpload.select")}
         </span>
         <span className="text-xs text-muted-foreground">{t("common.documentUpload.help")}</span>
-        <span className="text-xs text-muted-foreground">
-          {t("common.documentUpload.maxFiles").replace("{count}", String(maxFiles))}
-        </span>
+        {!compact && (
+          <span className="text-xs text-muted-foreground">
+            {t("common.documentUpload.maxFiles").replace("{count}", String(maxFiles))}
+          </span>
+        )}
       </label>
       {error && (
         <p role="alert" className="text-sm text-destructive">

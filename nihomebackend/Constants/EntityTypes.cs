@@ -2,7 +2,12 @@ namespace NihomeBackend.Constants;
 
 public static class EntityTypes
 {
+    /// <summary>Permission module for Dịch nội dung. Interface text stays under content.translations.</summary>
+    public const string PermissionModule = "content.entity-translations";
+    public const string ManagePermission = PermissionModule + ".manage";
+
     public const string RoleGroup = "RoleGroup";
+    public const string LegalChecklistTemplate = "LegalChecklistTemplate";
     public const string Activity = "Activity";
     public const string News = "News";
     public const string Project = "Project";

@@ -30,7 +30,6 @@ import type {
   PermitChecklistListResponse,
   PermitChecklistItemResponse,
   PermitChecklistHistoryResponse,
-  CreatePermitChecklistItemRequest,
   UpdatePermitChecklistItemRequest,
 } from "./types/permits";
 import type { PermitDocumentKind } from "./types/vendors";
@@ -372,11 +371,8 @@ export const designApi = {
     ),
   getPermitHistory: (id: number) =>
     api.get<PermitChecklistHistoryResponse[]>(`/permits/${id}/history`),
-  createPermit: (body: CreatePermitChecklistItemRequest) =>
-    api.post<PermitChecklistItemResponse>("/permits", body),
   updatePermit: (id: number, body: UpdatePermitChecklistItemRequest) =>
     api.patch<PermitChecklistItemResponse>(`/permits/${id}`, body),
-  deletePermit: (id: number) => api.delete(`/permits/${id}`),
   uploadPermitDocument: (id: number, kind: PermitDocumentKind, file: File) => {
     const formData = new FormData();
     formData.append("file", file);

@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Filters;
+using NihomeBackend.Constants;
 using NihomeBackend.Models.DTOs.Requests;
 using NihomeBackend.Services;
 
@@ -30,7 +31,7 @@ public sealed class RequireTranslationManageForLegacyFieldsAttribute : Attribute
 
         var permissionService = context.HttpContext.RequestServices.GetRequiredService<IPermissionService>();
         var permissions = await permissionService.GetForUserAsync(userId, context.HttpContext.RequestAborted);
-        if (!permissions.Contains("content.translations.manage"))
+        if (!permissions.Contains(EntityTypes.ManagePermission))
         {
             context.Result = new ForbidResult();
             return;

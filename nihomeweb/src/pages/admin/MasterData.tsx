@@ -351,7 +351,7 @@ const MasterData = () => {
           description={t("masterData.intro")}
           actions={
             <>
-              {has("content.translations.view") && (
+              {has("content.entity-translations.view") && (
                 <Button asChild type="button" variant="outline">
                   <Link to="/admin/translations?tab=entity&type=MasterDataOption">
                     {t("translations.action.openContent")}

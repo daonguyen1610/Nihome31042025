@@ -126,8 +126,12 @@ public class PermitChecklistService(
             Page = page,
             PageSize = pageSize,
             Items = rows.Select(r => Map(r, labelByCode, now, dueSoonCutoff, expiringSoonCutoff, returns.GetValueOrDefault(r.Id))).ToList(),
+            // The counts sit beside a list filtered to one project, so they cover that project only.
             Risk = await ComputeRiskAsync(
-                now, dueSoonCutoff, expiringSoonCutoff, ct, accessibleOperationalProjectIds),
+                now, dueSoonCutoff, expiringSoonCutoff, ct,
+                p.OperationalProjectId is int projectId
+                    ? new HashSet<int>(accessibleOperationalProjectIds?.Contains(projectId) != false ? [projectId] : [])
+                    : accessibleOperationalProjectIds),
         };
         return response;
     }
@@ -438,22 +442,23 @@ public class PermitChecklistService(
         throw new PermitChecklistOperationException($"Trạng thái '{status}' không hợp lệ.");
     }
 
+    /// <summary>The one transition table: validation reads it, and the response sends it to the form.</summary>
+    private static PermitStatus[] NextStatuses(PermitStatus from) => from switch
+    {
+        PermitStatus.NotStarted => [PermitStatus.Preparing],
+        PermitStatus.Preparing => [PermitStatus.Submitted, PermitStatus.Rejected],
+        PermitStatus.Submitted =>
+            [PermitStatus.UnderReview, PermitStatus.NeedMoreDocs, PermitStatus.Issued, PermitStatus.Rejected],
+        PermitStatus.UnderReview => [PermitStatus.NeedMoreDocs, PermitStatus.Issued, PermitStatus.Rejected],
+        PermitStatus.NeedMoreDocs => [PermitStatus.Preparing, PermitStatus.Submitted],
+        PermitStatus.Issued => [PermitStatus.Expired],
+        PermitStatus.Rejected or PermitStatus.Expired => [PermitStatus.Preparing],
+        _ => [],
+    };
+
     private static void ValidateStatusTransition(PermitStatus from, PermitStatus to)
     {
-        if (from == to) return;
-        var allowed = from switch
-        {
-            PermitStatus.NotStarted => to == PermitStatus.Preparing,
-            PermitStatus.Preparing => to is PermitStatus.Submitted or PermitStatus.Rejected,
-            PermitStatus.Submitted => to is PermitStatus.UnderReview or PermitStatus.NeedMoreDocs or PermitStatus.Issued or PermitStatus.Rejected,
-            PermitStatus.UnderReview => to is PermitStatus.NeedMoreDocs or PermitStatus.Issued or PermitStatus.Rejected,
-            PermitStatus.NeedMoreDocs => to is PermitStatus.Preparing or PermitStatus.Submitted,
-            PermitStatus.Issued => to == PermitStatus.Expired,
-            PermitStatus.Rejected => to == PermitStatus.Preparing,
-            PermitStatus.Expired => to == PermitStatus.Preparing,
-            _ => false,
-        };
-        if (!allowed)
+        if (from != to && !NextStatuses(from).Contains(to))
             throw new PermitChecklistOperationException($"Không thể chuyển giấy phép từ {from} sang {to}.");
     }
 
@@ -573,6 +578,7 @@ public class PermitChecklistService(
             SubmittedFilePath = entity.SubmittedFilePath,
             IssuedFilePath = entity.IssuedFilePath,
             Status = entity.Status.ToString(),
+            AllowedStatuses = NextStatuses(entity.Status).Prepend(entity.Status).Select(x => x.ToString()).ToList(),
             Note = entity.Note,
             IsOverdue = isOverdue,
             IsDueSoon = isDueSoon,

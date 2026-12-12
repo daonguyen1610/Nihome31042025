@@ -235,7 +235,6 @@ const LANG_LABELS: Record<string, string> = {
 };
 const ALL_LANGS = ["vi", "en", "zh", "ja"] as const;
 const PAGE_SIZE = 20;
-const TRANSLATION_TABS = ["static", "entity"] as const;
 
 const usesPlainTextEditor = (typeInfo: EntityTypeInfo, field: string) =>
   typeInfo.fieldFormats[field] !== "json" && JSON_FIELDS.includes(field);
@@ -259,10 +258,20 @@ const TranslationsPage = () => {
   const confirmAction = useConfirm();
   const { toast } = useToast();
   const { has } = usePermissions();
+  const canViewInterface = has(ADMIN_PERMS.translations);
+  const canViewContent = has(ADMIN_PERMS.entityTranslations);
   const canManageTranslations = has(ADMIN_PERMS.translationsManage);
+  const canTranslateContent = has(ADMIN_PERMS.entityTranslationsManage);
+  const tabs = useMemo(
+    () => [
+      ...(canViewInterface ? ["static" as const] : []),
+      ...(canViewContent ? ["entity" as const] : []),
+    ],
+    [canViewInterface, canViewContent],
+  );
   const [searchParams, setSearchParams] = useSearchParams();
   // The tab lives in the address, so Back and refresh return to the same list.
-  const [tab, setTab] = useUrlChoice("tab", TRANSLATION_TABS);
+  const [tab, setTab] = useUrlChoice("tab", tabs);
 
   /* ── Static translations state ── */
   const [pairs, setPairs] = useState<TranslationPair[]>([]);
@@ -353,9 +362,10 @@ const TranslationsPage = () => {
   }, []);
 
   useEffect(() => {
+    if (!canViewInterface) return;
     fetchPairs();
     fetchCategories();
-  }, [fetchPairs, fetchCategories]);
+  }, [canViewInterface, fetchPairs, fetchCategories]);
 
   /* ─── Fetch entity types ─── */
   useEffect(() => {
@@ -689,15 +699,17 @@ const TranslationsPage = () => {
           }
         />
 
-        <PageTabs<"static" | "entity">
-          label={t("nav.translations")}
-          value={tab}
-          onChange={setTab}
-          tabs={[
-            { value: "static", label: t("translations.tab.ui") },
-            { value: "entity", label: t("translations.tab.entity") },
-          ]}
-        />
+        {tabs.length > 1 && (
+          <PageTabs<"static" | "entity">
+            label={t("nav.translations")}
+            value={tab}
+            onChange={setTab}
+            tabs={tabs.map((value) => ({
+              value,
+              label: t(value === "static" ? "translations.tab.ui" : "translations.tab.entity"),
+            }))}
+          />
+        )}
 
         {/* ════════ TAB 1: Static UI Translations ════════ */}
         {tab === "static" && (
@@ -946,7 +958,7 @@ const TranslationsPage = () => {
                     <div className="flex shrink-0 flex-wrap items-center gap-3">
                       {entityStatus(item)}
                       <Button size="sm" variant="outline" onClick={() => openEntityTranslate(item)}>
-                        {canManageTranslations ? (
+                        {canTranslateContent ? (
                           <>
                             <Pencil className="mr-1.5 h-3.5 w-3.5" />
                             {t("translations.translate")}
@@ -1112,7 +1124,7 @@ const TranslationsPage = () => {
                         <Textarea
                           value={entityTranslations[entityModalLang]?.[field] ?? ""}
                           onChange={(e) => updateEntityField(field, e.target.value)}
-                          readOnly={!canManageTranslations}
+                          readOnly={!canTranslateContent}
                           maxLength={
                             entityModalType.type === "AsBuiltDocumentCategory" ? 200 : undefined
                           }
@@ -1134,7 +1146,7 @@ const TranslationsPage = () => {
                 <Button variant="outline" onClick={() => setEntityModalOpen(false)}>
                   {t("common.cancel")}
                 </Button>
-                {canManageTranslations && entityModalItem.hasTranslation && (
+                {canTranslateContent && entityModalItem.hasTranslation && (
                   <Button
                     variant="destructive"
                     onClick={resetEntityTranslations}
@@ -1143,7 +1155,7 @@ const TranslationsPage = () => {
                     {t("translations.reset")}
                   </Button>
                 )}
-                {canManageTranslations && (
+                {canTranslateContent && (
                   <Button onClick={saveEntityTranslations} disabled={entitySaving}>
                     {entitySaving && <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />}
                     {t("common.save")}

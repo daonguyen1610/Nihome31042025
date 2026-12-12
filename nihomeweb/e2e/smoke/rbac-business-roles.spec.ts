@@ -276,7 +276,7 @@ test.describe("Cross-role permission boundaries", () => {
     }
   });
 
-  test("Non-admin roles cannot access translations management", async ({
+  test("Non-admin roles translate content but cannot touch interface text", async ({
     page,
     loginInBrowserAs,
   }) => {
@@ -285,10 +285,11 @@ test.describe("Cross-role permission boundaries", () => {
     for (const user of nonAdminRoles) {
       await loginInBrowserAs(page, user);
       await page.goto("/admin/translations");
+      await expect(page.locator("main [role=combobox]").first()).toBeVisible();
       await expect(
-        page.locator("text=/^403$/").first(),
-        `${user.role} should not access translations`,
-      ).toBeVisible();
+        page.getByRole("tab", { name: /Dịch giao diện|UI Translations/ }),
+        `${user.role} should not edit interface text`,
+      ).toHaveCount(0);
     }
   });
 

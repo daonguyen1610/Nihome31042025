@@ -51,6 +51,11 @@ const entityTypes = [
   { type: "ClientLogo", label: "Client logos", fields: ["Name"] },
   { type: "RoleGroup", label: "Role groups", fields: ["Name"] },
   { type: "QaQcTemplate", label: "QA/QC templates", fields: ["Name"] },
+  {
+    type: "LegalChecklistTemplate",
+    label: "Legal checklist templates",
+    fields: ["Name", "Scope of use"],
+  },
 ] as const;
 
 const authorizationHeaders = (token: string) => ({ Authorization: `Bearer ${token}` });
@@ -261,25 +266,18 @@ test.describe("Content translations — browser coverage", () => {
     expect(saveRequests).toBe(0);
   });
 
-  test("view-only role can inspect content translations without write actions", async ({
+  test("a business role translates content but not the interface text", async ({
     page,
     loginInBrowserAs,
   }) => {
     await useEnglish(page);
-    await loginInBrowserAs(page, TEST_USERS.bgd);
+    await loginInBrowserAs(page, TEST_USERS.sale);
     const items = await openEntityType(page, "Activity");
     expect(items.length, "Activities need seeded showcase data").toBeGreaterThan(0);
 
     const editor = await openEntityEditor(page, "Activity", items[0].id);
-    const textareas = editor.locator("textarea");
-    await expect(textareas).not.toHaveCount(0);
-    for (let index = 0; index < (await textareas.count()); index += 1) {
-      await expect(textareas.nth(index)).toHaveAttribute("readonly", "");
-    }
-    await expect(editor.getByRole("button", { name: "Save changes", exact: true })).toHaveCount(0);
-    await expect(
-      editor.getByRole("button", { name: "Reset translations", exact: true }),
-    ).toHaveCount(0);
+    await expect(editor.getByRole("button", { name: "Save changes", exact: true })).toBeVisible();
+    await expect(page.getByRole("tab", { name: "UI Translations" })).toHaveCount(0);
   });
 
   test("design lead can access content translation write actions", async ({
