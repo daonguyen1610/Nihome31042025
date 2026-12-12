@@ -2177,7 +2177,7 @@ const AdminTenderDetail = () => {
 
   const [tender, setTender] = useState<TenderResponse | null>(null);
   const [activeTab, setActiveTab] = useState("checklist");
-  const [estimateApproved, setEstimateApproved] = useState(false);
+  const [estimateApproved, setEstimateApproved] = useState<boolean | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [timeline, setTimeline] = useState<TenderTimelineEvent[] | null>(null);
@@ -2231,9 +2231,11 @@ const AdminTenderDetail = () => {
         ),
       );
       setFinancePackages(data.items.filter((item) => item.purpose === "FinanceTenderReview"));
-      // The estimate tab keeps this current once it is opened; this is the value before that.
+      // The estimate tab keeps this current once it is opened; a failed load leaves it unknown.
       const estimates = await adminApi.listTenderEstimates(tenderId).catch(() => null);
-      if (estimates) setEstimateApproved(estimates.data.some((item) => item.status === "Approved"));
+      setEstimateApproved(
+        estimates ? estimates.data.some((item) => item.status === "Approved") : null,
+      );
     } catch (cause) {
       setPlanPackages([]);
       setFinancePackages([]);
@@ -2279,19 +2281,7 @@ const AdminTenderDetail = () => {
       tender ? getTenderReadiness(tender, planPackages, financePackages, estimateApproved) : [],
     [tender, planPackages, financePackages, estimateApproved],
   );
-  const tenderPlanReady = useMemo(() => {
-    const active = planPackages.filter((item) => item.status !== "Cancelled");
-    return active.length > 0 && active.every((item) => item.status === "Completed");
-  }, [planPackages]);
-  const tenderFinanceReady = useMemo(
-    () =>
-      financePackages.some(
-        (item) =>
-          item.operationalProjectId === tender?.operationalProjectId &&
-          item.financeReview?.status === "Approved",
-      ),
-    [financePackages, tender?.operationalProjectId],
-  );
+  const stepDone = (key: string) => readinessSteps.find((step) => step.key === key)?.done ?? false;
 
   const showDeadlineAlert = useMemo(() => {
     if (!tender || isTerminal) return false;
@@ -2568,8 +2558,8 @@ const AdminTenderDetail = () => {
                   canSubmit={canSubmit}
                   canMarkResult={canMarkResult}
                   canApprove={canApproveEstimate}
-                  planReady={tenderPlanReady}
-                  financeReady={tenderFinanceReady}
+                  planReady={stepDone("planning")}
+                  financeReady={stepDone("finance")}
                   onTenderChanged={setTender}
                   onApprovedChange={setEstimateApproved}
                 />

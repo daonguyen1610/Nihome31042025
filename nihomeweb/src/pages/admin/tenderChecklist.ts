@@ -44,7 +44,8 @@ export const getTenderReadiness = (
   >,
   planPackages: DepartmentWorkPackageResponse[],
   financePackages: DepartmentWorkPackageResponse[],
-  estimateApproved: boolean,
+  /** null while unknown (not loaded, or the load failed): no estimate step is claimed as waiting. */
+  estimateApproved: boolean | null,
 ): TenderReadinessStep[] => {
   const cancelled = tender.status === "Cancelled";
   const passedSubmission = ["Submitted", "Won", "Lost"].includes(tender.status);
@@ -60,7 +61,7 @@ export const getTenderReadiness = (
         item.operationalProjectId === tender.operationalProjectId &&
         item.financeReview?.status === "Approved",
     );
-  const estimateDone = passedSubmission || estimateApproved;
+  const estimateDone = passedSubmission || estimateApproved === true;
   const gateDone = passedSubmission || tender.gateTwoApprovedAt != null;
   return [
     { key: "planning", done: planningDone, active: !cancelled && !planningDone },
@@ -73,7 +74,7 @@ export const getTenderReadiness = (
     {
       key: "estimate",
       done: estimateDone,
-      active: !cancelled && financeDone && !estimateDone,
+      active: !cancelled && financeDone && estimateApproved !== null && !estimateDone,
     },
     {
       key: "gate",

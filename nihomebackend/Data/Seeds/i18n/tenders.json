@@ -223,12 +223,6 @@
   ,{"key":"tenders.detail.checklist.sharedDocument","category":"tenders","vi":"Hồ sơ dùng chung","en":"Shared document","zh":"共享资料","ja":"共通資料"}
   ,{"key":"tenders.detail.checklist.sharedDocumentRequired","category":"tenders","vi":"Phải chọn từ thư viện dùng chung","en":"Select from shared library","zh":"须从共享资料库选择","ja":"共有ライブラリから選択"}
   ,{"key":"tenders.detail.checklist.packageDocument","category":"tenders","vi":"Hồ sơ theo gói thầu","en":"Tender-specific document","zh":"本投标资料","ja":"案件別資料"}
-  ,{"key":"tenders.process.received","category":"tenders","vi":"Nhận HSMT","en":"Invitation received","zh":"收到招标文件","ja":"入札書類受領"}
-  ,{"key":"tenders.process.planning","category":"tenders","vi":"Lập kế hoạch","en":"Plan","zh":"制定计划","ja":"計画"}
-  ,{"key":"tenders.process.dossier","category":"tenders","vi":"Lập hồ sơ dự thầu","en":"Prepare bid","zh":"编制投标文件","ja":"入札書類作成"}
-  ,{"key":"tenders.process.review","category":"tenders","vi":"Đánh giá","en":"Review","zh":"评审","ja":"レビュー"}
-  ,{"key":"tenders.process.submitted","category":"tenders","vi":"Nộp thầu","en":"Submit","zh":"提交投标","ja":"提出"}
-  ,{"key":"tenders.process.result","category":"tenders","vi":"Kết quả","en":"Result","zh":"结果","ja":"結果"}
   ,{"key":"tenders.field.invitationReceivedAt","category":"tenders","vi":"Ngày nhận HSMT","en":"Invitation received at","zh":"收到招标文件时间","ja":"入札書類受領日時"}
   ,{"key":"tenders.field.invitationReference","category":"tenders","vi":"Mã/tham chiếu HSMT","en":"Invitation reference","zh":"招标文件参考号","ja":"入札書類参照番号"}
   ,{"key":"tenders.field.submittedAt","category":"tenders","vi":"Thời điểm nộp thầu","en":"Submitted at","zh":"投标提交时间","ja":"入札提出日時"}

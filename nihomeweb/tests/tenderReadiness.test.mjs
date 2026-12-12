@@ -66,6 +66,17 @@ test("the first unmet condition is the only active one, in the order the work ha
   );
 });
 
+test("an unknown estimate state claims no waiting step", () => {
+  const steps = getTenderReadiness(
+    tender([doneItem()]),
+    [pkg("Completed")],
+    [approvedFinance],
+    null,
+  );
+  assert.equal(activeKey(steps), undefined);
+  assert.equal(steps.find((step) => step.key === "estimate").done, false);
+});
+
 test("a submitted or cancelled tender waits on nothing", () => {
   assert.equal(activeKey(getTenderReadiness(tender([], "Submitted"), [], [], false)), undefined);
   assert.equal(activeKey(getTenderReadiness(tender([], "Cancelled"), [], [], false)), undefined);

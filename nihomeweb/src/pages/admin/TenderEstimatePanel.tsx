@@ -100,6 +100,7 @@ export default function TenderEstimatePanel({
         adminApi.getTenderReadiness(tender.id),
       ]);
       setRevisions(data);
+      onApprovedChange?.(data.some((revision) => revision.status === "Approved"));
       setReadiness(readinessResponse.data);
       setSelectedId((current) =>
         current && data.some((revision) => revision.id === current)
@@ -115,7 +116,7 @@ export default function TenderEstimatePanel({
     } finally {
       setLoading(false);
     }
-  }, [tender.id, toast, t, uiError]);
+  }, [tender.id, toast, t, uiError, onApprovedChange]);
 
   useEffect(() => {
     void load();
@@ -126,9 +127,6 @@ export default function TenderEstimatePanel({
     [revisions, selectedId],
   );
   const approved = revisions.some((revision) => revision.status === "Approved");
-  useEffect(() => {
-    onApprovedChange?.(approved);
-  }, [approved, onApprovedChange]);
   const checklistReady = isTenderChecklistEvidenceReady(tender);
   const canSubmitTender =
     (tender.status === "Preparing" || tender.status === "Submitted") &&
