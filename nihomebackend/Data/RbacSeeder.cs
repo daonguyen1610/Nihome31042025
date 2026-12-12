@@ -83,14 +83,22 @@ public static class RbacSeeder
         var permissionIds = db.Permissions
             .Where(item => item.Module == module && actions.Contains(item.Action))
             .Select(item => item.Id).ToList();
-        var roleIds = db.Roles.Where(role => !role.IsSystem).Select(role => role.Id).ToList();
+        var roles = db.Roles.Where(role => !role.IsSystem)
+            .Select(role => new { role.Id, role.GrantsByDepartment }).ToList();
         var groupIds = db.RoleGroups.Select(group => group.Id).ToList();
         var now = DateTime.UtcNow;
         foreach (var permissionId in permissionIds)
         {
-            foreach (var roleId in roleIds)
-                if (!db.RolePermissions.Any(item => item.RoleId == roleId && item.PermissionId == permissionId))
-                    db.RolePermissions.Add(new RolePermission { RoleId = roleId, PermissionId = permissionId, CreatedAt = now });
+            foreach (var role in roles)
+                // A department head holds one set per department: each gets its own row, which
+                // the role matrix shows and can revoke.
+                foreach (var departmentId in role.GrantsByDepartment ? groupIds.Cast<int?>() : [null])
+                    if (!db.RolePermissions.Any(item => item.RoleId == role.Id &&
+                            item.PermissionId == permissionId && item.RoleGroupId == departmentId))
+                        db.RolePermissions.Add(new RolePermission
+                        {
+                            RoleId = role.Id, RoleGroupId = departmentId, PermissionId = permissionId, CreatedAt = now,
+                        });
             foreach (var groupId in groupIds)
                 if (!db.RoleGroupPermissions.Any(item => item.RoleGroupId == groupId && item.PermissionId == permissionId))
                     db.RoleGroupPermissions.Add(new RoleGroupPermission { RoleGroupId = groupId, PermissionId = permissionId, CreatedAt = now });

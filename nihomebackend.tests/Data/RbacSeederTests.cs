@@ -93,6 +93,11 @@ public class RbacSeederTests : IDisposable
             Assert.Contains(_db.RoleGroupPermissions, x => x.RoleGroupId == group.Id && x.PermissionId == permission.Id);
         var user = _db.Roles.Single(x => x.Code == SystemRoleCodes.User);
         Assert.DoesNotContain(_db.RolePermissions, x => x.RoleId == user.Id && x.PermissionId == permission.Id);
+        // Every department head, not only the one whose set already matched.
+        var head = _db.Roles.Single(x => x.Code == "DEPT_HEAD");
+        foreach (var group in _db.RoleGroups.ToList())
+            Assert.Contains(_db.RolePermissions, x =>
+                x.RoleId == head.Id && x.PermissionId == permission.Id && x.RoleGroupId == group.Id);
 
         var warehouse = _db.Roles.Single(x => x.Code == "WAREHOUSE");
         _db.RolePermissions.Remove(_db.RolePermissions.Single(x => x.RoleId == warehouse.Id && x.PermissionId == permission.Id));
