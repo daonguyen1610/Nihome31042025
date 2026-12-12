@@ -2249,6 +2249,7 @@ const AdminOpportunities = () => {
                       opportunity={detail}
                       currentUserId={currentUserId}
                       canManage={canManage}
+                      canSeeAll={canSeeAll}
                       lostReasons={lostReasons}
                       onChanged={() => refreshDetail(detail.id)}
                     />

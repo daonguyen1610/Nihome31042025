@@ -411,14 +411,16 @@ public class OpportunitiesController(
     [Idempotency("crm.opportunities.assessment-save")]
     public Task<ActionResult<OpportunityAssessmentResponse>> SaveAssessment(int id,
         [FromBody] SaveOpportunityAssessmentRequest req, CancellationToken ct) =>
-        AssessmentActionAsync(id, req, "save", userId => assessments.SaveAsync(id, req, userId, ct));
+        AssessmentActionAsync(id, req, "save", async userId =>
+            await assessments.SaveAsync(id, req, userId, ct, await permissions.HasAsync(userId, "crm.opportunities.view.all", ct)));
 
     [HttpPost("{id:int}/assessment/submit")]
     [RequirePermission("crm.opportunities", "manage")]
     [Idempotency("crm.opportunities.assessment-submit")]
     public Task<ActionResult<OpportunityAssessmentResponse>> SubmitAssessment(int id,
         [FromBody] SubmitOpportunityAssessmentRequest req, CancellationToken ct) =>
-        AssessmentActionAsync(id, req, "submit", userId => assessments.SubmitAsync(id, req, userId, ct));
+        AssessmentActionAsync(id, req, "submit", async userId =>
+            await assessments.SubmitAsync(id, req, userId, ct, await permissions.HasAsync(userId, "crm.opportunities.view.all", ct)));
 
     [HttpPost("{id:int}/assessment/approve")]
     [RequirePermission("crm.opportunities", "view")]

@@ -66,7 +66,7 @@ Cơ hội chỉ đi lần lượt, không nhảy cóc và không lùi. Cơ hội
 
 ```mermaid
 flowchart TD
-  A["Người phụ trách lập phiếu PH-01"] --> B{"Đủ khảo sát và lý do cho rủi ro Cao?"}
+  A["Người phụ trách hoặc người xem mọi cơ hội lập phiếu PH-01"] --> B{"Đủ khảo sát và lý do cho rủi ro Cao?"}
   B -->|"Thiếu"| B1["Liệt kê mục thiếu, nút Bổ sung"]
   B1 --> A
   B -->|"Đủ"| C["Gửi duyệt"]
@@ -230,6 +230,8 @@ Nhân viên Kinh doanh chuyển Lead thành Cơ hội. Hệ thống tạo hoặc
 
 **Đã chốt (10/12/2026)**: câu M-01 (Góp ý lập trình v2, 19/11/2026) ghi Ban giám đốc duyệt Cổng 1. Chủ sản phẩm xác nhận thay NICON rằng mặc định hiện tại đúng: Trưởng bộ phận Kinh doanh kiểm tra, rồi Ban giám đốc duyệt. ADMIN đổi được ở Cài đặt, Luồng duyệt.
 
+**Quyết định 12/12/2026** (theo yêu cầu của người dùng, chờ NICON xác nhận): bộ quy trình ISO ghi Sales lập PH-01 và Sales cùng Trưởng bộ phận Kinh doanh đánh giá rủi ro (QT-01 bước 2 và 4, ma trận duyệt "Đi tiếp / dừng cơ hội"), không ghi "chỉ người phụ trách". Nên phiếu được lập và gửi duyệt bởi người phụ trách Cơ hội hoặc người có quyền xem mọi cơ hội (mặc định: Trưởng bộ phận Kinh doanh, Admin, Super Admin). ADMIN đổi theo vai trò ở phân quyền. Một nhân viên Kinh doanh khác chỉ thấy cơ hội của mình nên không nhập hộ được.
+
 Cơ hội ở Tiếp cận hoặc Khảo sát phải qua Cổng 1 trước khi tạo báo giá, chuyển Báo giá/Đấu thầu hoặc tạo hợp đồng.
 
 **Why this priority**: chặn báo giá và hợp đồng cho cơ hội chưa được đánh giá rủi ro.
@@ -243,6 +245,7 @@ Cơ hội ở Tiếp cận hoặc Khảo sát phải qua Cổng 1 trước khi t
 3. **Given** người gửi hoặc người phụ trách cơ hội, **When** duyệt phiếu, **Then** server từ chối. Một người chỉ duyệt một bước.
 4. **Given** bước cuối chọn Dừng, **Then** cần lý do thua và ghi chú, Cơ hội chuyển Thua.
 5. **Given** Cơ hội chưa qua Cổng 1, **When** tạo hợp đồng, **Then** server chặn. Báo giá cũ vẫn xem được.
+6. **Given** phiếu Cổng 1 ở Nháp của một Cơ hội do Sales A phụ trách, **When** Trưởng bộ phận Kinh doanh (có quyền xem mọi cơ hội) lưu hoặc gửi duyệt phiếu, **Then** được lưu và gửi. **When** Sales B, không phải người phụ trách và không xem được mọi cơ hội, lưu hoặc gửi duyệt, **Then** server từ chối `OPPORTUNITY_ASSESSMENT_OWNER_ONLY`. Người gửi vẫn không duyệt phiếu mình gửi (FR-005).
 
 ---
 
@@ -379,6 +382,7 @@ Kinh doanh ghi khảo sát gắn Cơ hội và Dự án, kèm ảnh, video, đi�
 - **FR-003** (Implemented): Cơ hội MUST có giai đoạn Prospecting, Qualification, Proposal, Negotiation, Won, Lost. Giai đoạn đi lần lượt, không nhảy cóc, không lùi. Won MUST cần hợp đồng liên kết có ngày ký, không Nháp hoặc Đã hủy.
 - **FR-004** (Implemented): Cổng 1 MUST chặn tạo báo giá, chuyển Proposal và tạo hợp đồng với Cơ hội ở Prospecting hoặc Qualification chưa qua cổng. Cơ hội ở Proposal trở đi MUST coi là đã qua cổng.
 - **FR-005** (Implemented): Người gửi và người phụ trách Cơ hội MUST NOT duyệt phiếu Cổng 1. Luồng duyệt MUST đọc từ Cài đặt, Luồng duyệt.
+- **FR-044** (Implemented): Server MUST chỉ cho người phụ trách Cơ hội hoặc người có quyền `crm.opportunities.view.all` (cùng quyền quản lý Cơ hội) lưu và gửi duyệt phiếu Cổng 1; người khác bị `OPPORTUNITY_ASSESSMENT_OWNER_ONLY`. Giao diện MUST mở form nhập đúng cho những người này và để chỉ xem với người còn lại. Chờ NICON xác nhận (quyết định 12/12/2026).
 - **FR-006** (Implemented): Báo giá MUST có trạng thái Nháp, Chờ duyệt nội bộ, Đã duyệt, Đã gửi khách, Khách đã duyệt, Từ chối, Hết hạn, Đã huỷ. Mọi lần lưu MUST tạo lịch sử phiên bản và hỗ trợ so sánh. Báo giá MUST có loại (Thiết kế, Thi công, Thiết kế và thi công) và chi phí dự kiến trước VAT; gửi duyệt MUST cần cả hai. Biên lợi nhuận dự kiến là (giá sau chiết khấu, trước VAT trừ chi phí) chia giá đó, làm tròn 1 chữ số thập phân. Gửi duyệt MUST bị chặn khi biên thấp hơn ngưỡng tối thiểu ADMIN đặt ở Cài đặt (ngưỡng trống thì không chặn; mã lỗi `QUOTE_MARGIN_BELOW_THRESHOLD`). Chi phí dự kiến là số nội bộ và MUST NOT vào file Excel hay email gửi khách.
 - **FR-007** (Implemented): Báo giá chỉ chọn giá đầu vào Đã duyệt, còn hiệu lực, cùng dự án, cùng nhóm Cung ứng. Người duyệt MUST khác người lập, người gửi và người phụ trách báo giá (FR-029). Báo giá đang chờ duyệt MUST NOT sửa được (FR-035). Sửa giá sau duyệt MUST đưa báo giá về Nháp. Người duyệt, số bước và lý do trả lại theo FR-027 đến FR-033.
 - **FR-008** (Implemented): Phương thức Suất đầu tư MUST dùng bảng đơn giá loại Suất đầu tư đang áp dụng. Ghi đè giá MUST cần quyền và lý do tiếng Việt. Thành tiền MUST bằng định mức/m2 nhân đơn giá nhân (1 cộng % hao hụt chia 100). Nhập Excel MUST theo kiểu tất cả hoặc không. Phiên bản đã duyệt MUST NOT chồng thời gian hiệu lực.

@@ -50,8 +50,10 @@ import {
 interface Props {
   opportunity: OpportunityResponse;
   currentUserId?: number;
-  /** May edit and send the assessment (crm.opportunities.manage); the server also requires the owner. */
+  /** May edit and send the assessment (crm.opportunities.manage); the server also requires the owner or view.all. */
   canManage: boolean;
+  /** Holds crm.opportunities.view.all: may prepare and send the assessment of an opportunity that is not theirs. */
+  canSeeAll: boolean;
   lostReasons: MasterDataOption[];
   /** Called after a save or a decision, so the opportunity behind it reloads. */
   onChanged: () => void | Promise<void>;
@@ -79,6 +81,7 @@ export function OpportunityAssessmentPanel({
   opportunity,
   currentUserId,
   canManage,
+  canSeeAll,
   lostReasons,
   onChanged,
 }: Props) {
@@ -127,7 +130,7 @@ export function OpportunityAssessmentPanel({
   const beforeGate =
     data.opportunityStage === "Prospecting" || data.opportunityStage === "Qualification";
   const isOwner = currentUserId !== undefined && data.ownerUserId === currentUserId;
-  const editable = canManage && isOwner && beforeGate && data.status === "Draft";
+  const editable = canManage && (isOwner || canSeeAll) && beforeGate && data.status === "Draft";
   const current = data.steps.find((step) => step.state === "Current");
   const decideOnBehalfOf = onBehalfOf("OpportunityAssessment", data.opportunityId);
   const myTurn =
@@ -207,7 +210,7 @@ export function OpportunityAssessmentPanel({
 
   const nextText =
     data.status === "Draft"
-      ? t("opportunities.assessment.next.draft")
+      ? t("opportunities.assessment.next.draftEditors")
       : data.status === "PendingApproval"
         ? t("opportunities.assessment.next.pending", {
             name: current?.approverName ?? "-",

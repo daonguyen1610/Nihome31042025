@@ -29,7 +29,7 @@ const CODED_ERRORS: Record<string, string> = {
   CONTRACT_REVIEW_LOCKED: "contracts.review.error.locked",
   OPPORTUNITY_GATE1_REQUIRED: "opportunities.assessment.error.gateRequired",
   OPPORTUNITY_ASSESSMENT_INCOMPLETE: "opportunities.assessment.error.incomplete",
-  OPPORTUNITY_ASSESSMENT_OWNER_ONLY: "opportunities.assessment.error.ownerOnly",
+  OPPORTUNITY_ASSESSMENT_OWNER_ONLY: "opportunities.assessment.error.ownerOrViewAll",
   OPPORTUNITY_ASSESSMENT_NOT_DRAFT: "opportunities.assessment.error.notDraft",
   OPPORTUNITY_ASSESSMENT_NOTE_REQUIRED: "opportunities.assessment.error.noteRequired",
   OPPORTUNITY_ASSESSMENT_NOT_NEEDED: "opportunities.assessment.error.notNeeded",
