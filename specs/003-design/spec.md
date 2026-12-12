@@ -30,7 +30,7 @@ Hồ sơ thiết kế qua ba giai đoạn (Ý tưởng, Cơ sở, Chi tiết), �
 | Xem 3D trực tiếp, video walkthrough, ghi chú trên bản vẽ, xuất gói IFC, xem DWG trực tiếp | Target | |
 | Phát hành IFC qua Chủ nhiệm kiểm tra và PM duyệt (KTS lập, Chủ nhiệm kiểm tra, PM duyệt) | Implemented | Issue #511 (M-05, việc con của #516); xem FR-018, FR-021 đến FR-030 và User Story 7 đến 9. Đã giao ở server: luồng bước, gửi, duyệt, trả lại, rút, khóa gói đang chờ, phiếu trong Chờ tôi duyệt, duyệt thay, tải bản vẽ cho người duyệt, nhắc quá hạn, luật lưu luồng, xóa lịch sử cùng gói. Migration `AddIfcReleaseApproval` (cột `ifc_releases.ApprovalStepsJson`, `ApprovalStepIndex`, `SubmittedByUserId`, `SubmittedAt` và bảng `ifc_release_decisions`) đã chạy; test tích hợp qua HTTP đạt. Không còn đường phát hành một bước. Bảy quyết định đã chốt ngày 05/12/2026 nằm ở mục Clarifications |
 | Lập Rev mới cho bản vẽ đã phát hành IFC, bản cũ tự Hết hiệu lực ở công trường | Implemented | Issue #512 (M-05); xem FR-031 đến FR-037 và User Story 10. Đã giao: endpoint lập Rev, một Rev đang làm, bản cũ giữ hiệu lực, tự Hết hiệu lực và thông báo khi Rev phát hành, nhãn và nút chuyển ở công việc thi công, giao diện. Test tích hợp qua HTTP đạt; E2E trình duyệt cần Google Drive nối sẵn nên tự bỏ qua khi thiếu |
-| Hủy thay cho xóa hồ sơ (Hủy có lý do khi chưa trình khách, đã trình khách chỉ thay bằng Rev mới) | Implemented | Đã trả lời 19/11 (câu 7), việc N-03; xem FR-019 |
+| Hủy thay cho xóa hồ sơ (Hủy có lý do khi còn là bản nháp chưa trình nội bộ; đã trình nội bộ thì trả lại và sửa thành Rev mới; đã trình khách chỉ thay bằng Rev mới) | Implemented | Đã trả lời 19/11 (câu 7), việc N-03, issue #615 (K2); xem FR-019 |
 
 ## Sơ đồ luồng
 
@@ -54,12 +54,15 @@ flowchart LR
 
 ```mermaid
 stateDiagram-v2
-  state "Đang làm" as Open
+  state "Bản nháp, chưa trình nội bộ" as Open
+  state "Đã trình nội bộ" as Internal
   state "Đã trình khách hoặc đã phát hành" as Sent
   state "Đã hủy kèm lý do" as Cancelled
   [*] --> Open: Lập hồ sơ cơ sở, phương án ý tưởng, bản vẽ chi tiết hoặc gói IFC
   Open --> Cancelled: Người lập hoặc Chủ nhiệm Hủy kèm lý do
-  Open --> Sent: Trình khách hoặc phát hành
+  Open --> Internal: Trình duyệt nội bộ
+  Internal --> Open: Trả lại để sửa, không Hủy được
+  Internal --> Sent: Trình khách hoặc phát hành
   Sent --> [*]: Chỉ thay bằng Rev mới, không Hủy được
   Cancelled --> [*]
 ```
@@ -248,9 +251,9 @@ Trưởng bộ phận Thiết kế đóng hồ sơ không tiếp tục, ghi lý 
 **Acceptance Scenarios**:
 
 1. **Given** Trưởng bộ phận Thiết kế hoặc quản trị viên, **When** Đóng hồ sơ kèm lý do, **Then** hồ sơ chỉ xem, không mở lại, hiện lý do và ngày đóng.
-2. **Given** gói hồ sơ cơ sở, phương án ý tưởng, bản vẽ chi tiết hoặc gói IFC chưa trình khách, **When** người lập hoặc Chủ nhiệm Hủy kèm lý do, **Then** bản ghi giữ lại ở trạng thái Đã hủy (phương án ý tưởng hiện Loại bỏ), hiện lý do, và không sửa hay tải tệp lên được nữa.
+2. **Given** gói hồ sơ cơ sở, phương án ý tưởng, bản vẽ chi tiết hoặc gói IFC còn là bản nháp chưa trình duyệt nội bộ, **When** người lập hoặc Chủ nhiệm Hủy kèm lý do, **Then** bản ghi giữ lại ở trạng thái Đã hủy (phương án ý tưởng hiện Loại bỏ), hiện lý do, và không sửa hay tải tệp lên được nữa.
 3. **Given** người không phải người lập cũng không phải Chủ nhiệm (kể cả SUPER_ADMIN), **When** Hủy, **Then** server từ chối 403 `DESIGN_CANCEL_NOT_ALLOWED`. Thiếu lý do thì 400 `DESIGN_CANCEL_REASON_REQUIRED`.
-4. **Given** bản ghi đã trình khách hoặc đã phát hành, **When** Hủy, **Then** server từ chối 400 `DESIGN_CANCEL_ALREADY_SENT`; chỉ thay bằng Rev mới. Bản vẽ đã nằm trong gói IFC chưa hủy thì từ chối `DESIGN_CANCEL_IN_IFC`.
+4. **Given** bản ghi đã trình duyệt nội bộ, **When** Hủy, **Then** server từ chối 400 `DESIGN_CANCEL_SUBMITTED_INTERNAL`; không đạt thì trả lại, sửa và lập Rev mới. **Given** bản ghi đã trình khách hoặc đã phát hành, **When** Hủy, **Then** server từ chối 400 `DESIGN_CANCEL_ALREADY_SENT`; chỉ thay bằng Rev mới. Bản vẽ đã nằm trong gói IFC chưa hủy thì từ chối `DESIGN_CANCEL_IN_IFC`.
 5. **Given** không còn xóa bản ghi con, **When** gọi `DELETE` hoặc `deletion-impact` của bốn loại này, **Then** không có đường dẫn (404 hoặc 405).
 
 ### User Story 7 - Phát hành IFC qua Chủ nhiệm kiểm tra và PM duyệt (Priority: P1) (`Implemented`)
@@ -401,7 +404,7 @@ Người có quyền Sửa hồ sơ bấm **Lập Rev mới** trên bản vẽ �
 - **FR-016** (Implemented): Hồ sơ đã đóng MUST chỉ xem, không mở lại. Quyền đóng mặc định cấp cho Trưởng bộ phận Thiết kế (`DEPT_HEAD`) và quản trị viên. Bản ghi con không xóa được, chỉ Hủy kèm lý do (FR-019).
 - **FR-017** (Target): Hệ thống SHOULD hỗ trợ xem 3D trực tiếp, video walkthrough, ghi chú trên bản vẽ, xuất gói IFC, xem DWG trực tiếp.
 - **FR-018** (Implemented): Phát hành IFC MUST đi qua luồng "Phát hành bản vẽ thi công (IFC)" trong Cấu hình: người lập gửi duyệt, Chủ nhiệm thiết kế của hồ sơ kiểm tra, PM chính của dự án duyệt ở bước cuối luôn bắt buộc, rồi gói tự phát hành (issue #511; câu 6 của 19/11/2026 và QT-04 bước 6). Server không còn đường phát hành một bước; quyền `design.ifc.release` (mặc định Chủ nhiệm thiết kế, Trưởng bộ phận Thiết kế, PM) chỉ là điều kiện để duyệt. Đã giao: migration, server, giao diện, test tích hợp. PRD 8 module (bản cũ) ghi KTS, Trưởng phòng Thiết kế, PM; Bộ quy trình lần 2 và issue #511 ghi KTS, Chủ nhiệm, PM, và theo hiến pháp tài liệu mới hơn thắng. Chi tiết ở FR-021 đến FR-030.
-- **FR-019** (Implemented): Hồ sơ thiết kế MUST NOT bị xóa. Gói hồ sơ cơ sở, phương án ý tưởng, bản vẽ chi tiết và gói IFC chưa trình khách thì Hủy kèm lý do bắt buộc (tối đa 1000 ký tự), chỉ người lập hoặc Chủ nhiệm của hồ sơ được Hủy, và bản ghi giữ lại ở trạng thái Đã hủy (phương án ý tưởng dùng trạng thái Loại bỏ) cùng lý do. Trạng thái Hủy được: hồ sơ cơ sở Đang làm, Chờ duyệt nội bộ, Đã duyệt nội bộ; phương án ý tưởng Đang soạn, Chờ duyệt nội bộ; bản vẽ chi tiết Đang vẽ, Đang duyệt, Đã duyệt; gói IFC Nháp. Bản đã trình khách hoặc đã phát hành IFC chỉ thay bằng Rev mới, bản cũ chuyển Hết hiệu lực và bị thu hồi phía công trường (câu 7, N-03). Bản vẽ nằm trong gói IFC chưa hủy MUST NOT hủy được. Bản ghi trong một đợt đã gửi khách (kể cả khi chỉ Đã duyệt nội bộ) MUST NOT hủy được. Hủy MUST chỉ làm được khi hồ sơ đang ở giai đoạn của bản ghi (cơ sở ở Cơ sở, phương án ở Ý tưởng, bản vẽ chi tiết ở Chi tiết, gói IFC ở Chi tiết hoặc Hoàn tất), như thao tác sửa. Bản Đã hủy MUST NOT sửa hay tải tệp. Mã lỗi: `DESIGN_CANCEL_REASON_REQUIRED`, `DESIGN_CANCEL_REASON_TOO_LONG`, `DESIGN_CANCEL_NOT_ALLOWED` (403), `DESIGN_CANCEL_ALREADY_SENT`, `DESIGN_CANCEL_IN_IFC`, `DESIGN_CANCEL_STAGE_LOCKED`, `DESIGN_CANCEL_ALREADY_CANCELLED`, `DESIGN_CANCEL_CONFLICT` (409). Phần Rev mới của bản đã phát hành IFC nằm ở FR-031 đến FR-037 (issue #512). Đóng cả bộ hồ sơ đã giao ở FR-016.
+- **FR-019** (Implemented): Hồ sơ thiết kế MUST NOT bị xóa. Gói hồ sơ cơ sở, phương án ý tưởng, bản vẽ chi tiết và gói IFC còn là bản nháp chưa trình duyệt nội bộ thì Hủy kèm lý do bắt buộc (tối đa 1000 ký tự), chỉ người lập hoặc Chủ nhiệm của hồ sơ được Hủy, và bản ghi giữ lại ở trạng thái Đã hủy (phương án ý tưởng dùng trạng thái Loại bỏ) cùng lý do. Trạng thái Hủy được: hồ sơ cơ sở Đang làm; phương án ý tưởng Đang soạn; bản vẽ chi tiết Đang vẽ; gói IFC Nháp. Bản đã trình duyệt nội bộ (Chờ duyệt nội bộ, Đã duyệt nội bộ, Đang duyệt, Đã duyệt) MUST NOT hủy được: không đạt thì trả lại, sửa và lập Rev mới (Góp ý v2 câu 7). Bản đã trình khách hoặc đã phát hành IFC chỉ thay bằng Rev mới, bản cũ chuyển Hết hiệu lực và bị thu hồi phía công trường (câu 7, N-03). Bản vẽ nằm trong gói IFC chưa hủy MUST NOT hủy được. Bản ghi trong một đợt đã gửi khách (kể cả khi chỉ Đã duyệt nội bộ) MUST NOT hủy được. Hủy MUST chỉ làm được khi hồ sơ đang ở giai đoạn của bản ghi (cơ sở ở Cơ sở, phương án ở Ý tưởng, bản vẽ chi tiết ở Chi tiết, gói IFC ở Chi tiết hoặc Hoàn tất), như thao tác sửa. Bản Đã hủy MUST NOT sửa hay tải tệp. Mã lỗi: `DESIGN_CANCEL_REASON_REQUIRED`, `DESIGN_CANCEL_REASON_TOO_LONG`, `DESIGN_CANCEL_NOT_ALLOWED` (403), `DESIGN_CANCEL_ALREADY_SENT`, `DESIGN_CANCEL_SUBMITTED_INTERNAL`, `DESIGN_CANCEL_IN_IFC`, `DESIGN_CANCEL_STAGE_LOCKED`, `DESIGN_CANCEL_ALREADY_CANCELLED`, `DESIGN_CANCEL_CONFLICT` (409). Phần Rev mới của bản đã phát hành IFC nằm ở FR-031 đến FR-037 (issue #512). Đóng cả bộ hồ sơ đã giao ở FR-016.
 - **FR-020** (Partial): Câu 4 và 6 (19/11): đầu việc thiết kế là công việc; Chủ trì (Design Lead) giao và xác nhận Xong, đó là xác nhận công việc, không phải một bước duyệt riêng. Đã giao: người duyệt đầu việc phải là Design Lead (FR-004), khớp người xác nhận theo câu 6. Khoảng trống: đầu việc vẫn đi luồng gửi duyệt riêng (trạng thái duyệt Chưa gửi, Chờ duyệt) thay cho Chờ xác nhận rồi Xong. Đổi luồng này là Target.
 - **FR-021** (Implemented): Gói IFC MUST có năm trạng thái: Nháp, Chờ kiểm tra, Chờ duyệt, Đã phát hành, Đã hủy. Gói đã phát hành hoặc đã hủy trước thay đổi giữ nguyên trạng thái, dữ liệu và lịch sử. Gói Nháp có sẵn đi qua luồng mới khi gửi.
 - **FR-022** (Implemented): Gói MUST chỉ thành Đã phát hành sau khi đi hết các bước duyệt của luồng. Server MUST NOT có đường phát hành một bước cho một người, kể cả người có quyền `design.ifc.release` và kể cả khi gọi thẳng API.
@@ -490,7 +493,7 @@ Người có quyền Sửa hồ sơ bấm **Lập Rev mới** trên bản vẽ �
 Nguồn: `Gop_y_lap_trinh_v2` câu 6 và 7, QT-04 trong `docs/Nicon/MoMs/2026-11-19/`.
 
 - **Implemented**: Khách yêu cầu phát hành IFC qua ba bước: KTS lập, Chủ nhiệm thiết kế kiểm tra, PM phê duyệt. Đã giao đủ ba bước theo FR-018 và FR-021 đến FR-030 (issue #511): migration, server, giao diện và test.
-- **Implemented**: Không xóa bản ghi con của hồ sơ thiết kế. Chưa trình khách thì Hủy kèm lý do (FR-019, N-03); đã trình khách hoặc phát hành IFC thì chỉ thay bằng Rev mới và bản cũ chuyển "Hết hiệu lực". Đóng cả bộ hồ sơ đã có (FR-016). Phần Rev mới và Hết hiệu lực ở công trường: FR-031 đến FR-037 (issue #512, M-05).
+- **Implemented**: Không xóa bản ghi con của hồ sơ thiết kế. Bản nháp chưa trình nội bộ thì Hủy kèm lý do (FR-019, N-03); đã trình khách hoặc phát hành IFC thì chỉ thay bằng Rev mới và bản cũ chuyển "Hết hiệu lực". Đóng cả bộ hồ sơ đã có (FR-016). Phần Rev mới và Hết hiệu lực ở công trường: FR-031 đến FR-037 (issue #512, M-05).
 - Họp 03/10/2026: "Dự án thiết kế" đổi tên "Hồ sơ thiết kế"; Phòng Thiết kế không tạo dự án; Chủ nhiệm thiết kế là Design Manager, cao hơn Design Lead.
 
 ## Khoảng trống so với bảng BreakTask

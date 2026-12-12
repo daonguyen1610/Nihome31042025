@@ -67,12 +67,8 @@ import { RevisionsPanel } from "./RevisionsPanel";
 import { CancelDesignRecordDialog, CancelReasonNote } from "./CancelDesignRecordDialog";
 import { formatDate as formatDateInZone } from "@/lib/displaySettings";
 
-/** Before the permit authority sees it; the server applies the same rule (N-03). */
-const CANCELLABLE_STATUSES: BasicDesignDocStatus[] = [
-  "InProgress",
-  "SubmittedForReview",
-  "InternallyApproved",
-];
+/** Only a draft nobody submitted internally; the server applies the same rule (N-03). */
+const CANCELLABLE_STATUSES: BasicDesignDocStatus[] = ["InProgress"];
 
 const STATUS_BADGE: Record<BasicDesignDocStatus, string> = {
   InProgress: "border-info/30 bg-info-soft text-info-strong",

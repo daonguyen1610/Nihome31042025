@@ -9,6 +9,7 @@ public static class DesignRecordCancellation
     public const string ReasonTooLong = "DESIGN_CANCEL_REASON_TOO_LONG";
     public const string NotAllowed = "DESIGN_CANCEL_NOT_ALLOWED";
     public const string AlreadySent = "DESIGN_CANCEL_ALREADY_SENT";
+    public const string SubmittedInternally = "DESIGN_CANCEL_SUBMITTED_INTERNAL";
     public const string AlreadyCancelled = "DESIGN_CANCEL_ALREADY_CANCELLED";
     public const string InIfcRelease = "DESIGN_CANCEL_IN_IFC";
     public const string StageLocked = "DESIGN_CANCEL_STAGE_LOCKED";

@@ -244,7 +244,7 @@ public sealed class DesignRecordCancellationServiceTests : IDisposable
     [Fact]
     public async Task Cancel_AShopDrawingInALiveIfcRelease_IsRefused_ButOnceTheReleaseIsCancelledItIsAllowed()
     {
-        var shop = AddShop(ShopDrawingStatus.Approved);
+        var shop = AddShop();
         var release = AddRelease();
         Save(new IfcReleaseItem { IfcReleaseId = release.Id, ShopDrawingId = shop.Id });
 
@@ -256,10 +256,10 @@ public sealed class DesignRecordCancellationServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task Cancel_ARecordInAReviewAlreadySentToTheCustomer_IsRefusedEvenWhileInternallyApproved()
+    public async Task Cancel_ARecordInAReviewAlreadySentToTheCustomer_IsRefusedEvenWhileStillADraft()
     {
         SetStage(DesignProjectStage.BasicDesign);
-        var basic = AddBasic(BasicDesignDocStatus.InternallyApproved);
+        var basic = AddBasic();
         var review = Save(new DesignReview
         {
             DesignProjectId = projectId,
@@ -282,7 +282,31 @@ public sealed class DesignRecordCancellationServiceTests : IDisposable
 
         Assert.Equal(DesignRecordCancellation.AlreadySent, await CodeOf(() =>
             service.CancelAsync(DesignProjectResourceType.BasicDesignDoc, basic.Id, "Lập nhầm", authorId)));
-        Assert.Equal(BasicDesignDocStatus.InternallyApproved, db.BasicDesignDocs.Single(d => d.Id == basic.Id).Status);
+        Assert.Equal(BasicDesignDocStatus.InProgress, db.BasicDesignDocs.Single(d => d.Id == basic.Id).Status);
+    }
+
+    [Fact]
+    public async Task Cancel_AfterTheRecordWasSubmittedInternally_IsRefusedAndTheRecordStaysUnchanged()
+    {
+        var submitted = new (DesignProjectResourceType Type, int Id, DesignProjectStage Stage)[]
+        {
+            (DesignProjectResourceType.BasicDesignDoc, AddBasic(BasicDesignDocStatus.SubmittedForReview).Id, DesignProjectStage.BasicDesign),
+            (DesignProjectResourceType.BasicDesignDoc, AddBasic(BasicDesignDocStatus.InternallyApproved).Id, DesignProjectStage.BasicDesign),
+            (DesignProjectResourceType.ConceptOption, AddConcept(ConceptOptionStatus.PendingInternalReview).Id, DesignProjectStage.Concept),
+            (DesignProjectResourceType.ShopDrawing, AddShop(ShopDrawingStatus.InReview).Id, DesignProjectStage.ShopDrawing),
+            (DesignProjectResourceType.ShopDrawing, AddShop(ShopDrawingStatus.Approved).Id, DesignProjectStage.ShopDrawing),
+        };
+
+        foreach (var (type, id, stage) in submitted)
+        {
+            SetStage(stage);
+            Assert.Equal(DesignRecordCancellation.SubmittedInternally, await CodeOf(() =>
+                service.CancelAsync(type, id, "Không còn cần", authorId)));
+        }
+
+        Assert.DoesNotContain(db.BasicDesignDocs, doc => doc.Status == BasicDesignDocStatus.Cancelled);
+        Assert.DoesNotContain(db.ConceptOptions, option => option.Status == ConceptOptionStatus.Discarded);
+        Assert.DoesNotContain(db.ShopDrawings, drawing => drawing.Status == ShopDrawingStatus.Cancelled);
     }
 
     [Fact]

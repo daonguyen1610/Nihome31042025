@@ -2719,12 +2719,13 @@ hàng loạt (N-03). Mỗi loại dùng `POST /api/<resource>/{id}/cancel` với
 `cancelReason`. Quy tắc nằm trong `DesignRecordCancellationService`: `reason` bắt buộc, tối
 đa 1.000 ký tự; chỉ người lập (`CreatedByUserId`) hoặc Chủ nhiệm
 (`DesignProject.ProjectManagerUserId`) được hủy, SUPER_ADMIN không hủy thay. Hủy được:
-Basic `InProgress`, `SubmittedForReview`, `InternallyApproved` (sang `Cancelled`); Concept
-`Drafting`, `PendingInternalReview` (sang `Discarded`); Shop `Drafting`, `InReview`,
-`Approved` (sang `Cancelled`); IFC `Draft` (sang `Cancelled`). Bản ghi giữ mã và lịch sử,
+Basic `InProgress` (sang `Cancelled`); Concept `Drafting` (sang `Discarded`); Shop `Drafting`
+(sang `Cancelled`); IFC `Draft` (sang `Cancelled`). Bản đã trình duyệt nội bộ (Basic
+`SubmittedForReview`, `InternallyApproved`; Concept `PendingInternalReview`; Shop `InReview`,
+`Approved`) bị từ chối `DESIGN_CANCEL_SUBMITTED_INTERNAL`. Bản ghi giữ mã và lịch sử,
 Basic và Shop không sửa hay tải tệp được khi `Cancelled`. Mã lỗi: `DESIGN_CANCEL_REASON_REQUIRED`
 và `DESIGN_CANCEL_REASON_TOO_LONG` (400), `DESIGN_CANCEL_NOT_ALLOWED` (403),
-`DESIGN_CANCEL_ALREADY_SENT`, `DESIGN_CANCEL_ALREADY_CANCELLED`, `DESIGN_CANCEL_IN_IFC` và `DESIGN_CANCEL_STAGE_LOCKED` (400), `DESIGN_CANCEL_CONFLICT` (409). Bản ghi nằm trong đợt review đã gửi khách (`ClientSubmittedAt`) bị từ chối `DESIGN_CANCEL_ALREADY_SENT` dù status còn cho hủy; hủy chỉ làm được ở giai đoạn của bản ghi, như sửa.
+`DESIGN_CANCEL_ALREADY_SENT`, `DESIGN_CANCEL_SUBMITTED_INTERNAL`, `DESIGN_CANCEL_ALREADY_CANCELLED`, `DESIGN_CANCEL_IN_IFC` và `DESIGN_CANCEL_STAGE_LOCKED` (400), `DESIGN_CANCEL_CONFLICT` (409). Bản ghi nằm trong đợt review đã gửi khách (`ClientSubmittedAt`) bị từ chối `DESIGN_CANCEL_ALREADY_SENT` dù status còn cho hủy; hủy chỉ làm được ở giai đoạn của bản ghi, như sửa.
 Cột `CancelReason` nằm ở bốn bảng; chỉ mục duy nhất của Rev đang làm trên `shop_drawings`
 loại cả `Rejected` và `Cancelled`. Quyền `design.records.hard-delete` còn để xoá cả hồ sơ
 theo kế hoạch xoá Operational Project. Upload Shop Drawing từ chối khi

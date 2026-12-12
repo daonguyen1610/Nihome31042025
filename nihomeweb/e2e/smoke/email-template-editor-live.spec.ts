@@ -287,7 +287,8 @@ test("header actions save the selected template and restore saved content", asyn
       const originalBody = await body.inputValue();
       await body.fill("<p>Missing required variables</p>");
       await page.getByRole("button", { name: "Lưu thay đổi", exact: true }).click();
-      await expect(page.getByRole("alert")).toBeVisible();
+      // The save error and the preview error both show once the preview call returns, so take the first.
+      await expect(page.getByRole("alert").first()).toBeVisible();
       await body.fill(originalBody);
       await page.getByRole("button", { name: "Khôi phục", exact: true }).click();
       await expect(body).toHaveValue(originalBody);
