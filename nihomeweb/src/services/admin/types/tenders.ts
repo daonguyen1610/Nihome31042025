@@ -149,6 +149,9 @@ export interface TenderResponse {
   stageRequestedByName?: string | null;
   stageRequestedAt?: string | null;
   stageRequestNote?: string | null;
+  /** Cổng 2: when the sales manager checked the bid; the bid can be submitted only after the approval below. */
+  gateTwoCheckedAt?: string | null;
+  gateTwoApprovedAt?: string | null;
   note?: string | null;
   wonOpportunityId?: number | null;
   wonOpportunityName?: string | null;

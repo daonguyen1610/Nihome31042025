@@ -184,6 +184,11 @@ public class TenderEstimatesControllerTests : IntegrationTestBase
             await db.SaveChangesAsync();
         });
 
+        var withoutGateTwo = await SubmitTenderAsync(tenderId, gateTwoApproved: false);
+        withoutGateTwo.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await withoutGateTwo.Content.ReadAsStringAsync()).Should().Contain("Cổng 2");
+        (await WithDbAsync(db => db.TenderSubmissions.CountAsync(item => item.TenderId == tenderId))).Should().Be(0);
+
         var submitted = await SubmitTenderAsync(tenderId);
         submitted.StatusCode.Should().Be(HttpStatusCode.OK);
         (await ReadJsonAsync(submitted)).GetProperty("status").GetString().Should().Be("Submitted");

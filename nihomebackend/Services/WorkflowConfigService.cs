@@ -146,7 +146,8 @@ public class WorkflowConfigService(AppDbContext db, ILogger<WorkflowConfigServic
         // flow pick one approver per step, so they take none.
         var isQuoteWorkflow = module == QuoteApprovalChain.Module && action == QuoteApprovalChain.Action;
         var isIfcFlow = module == ApprovalDecisionRules.IfcModule && action == ApprovalDecisionRules.IfcAction;
-        if ((isTenderStageFlow || isQuoteWorkflow || isIfcFlow) && req.Steps.Any(s => RolesOf(s).Count > 1))
+        var isTenderSubmitFlow = module == TenderStageFlow.Module && action == TenderStageFlow.SubmitAction;
+        if ((isTenderStageFlow || isTenderSubmitFlow || isQuoteWorkflow || isIfcFlow) && req.Steps.Any(s => RolesOf(s).Count > 1))
         {
             throw new WorkflowConfigValidationException(
                 "Luồng này chọn một người duyệt cho mỗi bước nên không thêm vai trò cùng duyệt.",

@@ -1132,8 +1132,12 @@ public class TenderServiceTests : IDisposable
         Assert.Null(await _sut.GetChecklistFileAsync(first.Id, 999_999));
     }
 
-    [Fact]
-    public async Task Submit_WithVerifiedPlanAndRequiredApprovals_Succeeds()
+    private sealed record ReadyTender(
+        TenderResponse Created, DepartmentWorkTask TenderTask, DepartmentWorkTask Predecessor,
+        DepartmentWorkPackage Finance, ApplicationUser Verifier);
+
+    /// <summary>A tender at Nộp thầu with every submit condition met except the Cổng 2 approval.</summary>
+    private async Task<ReadyTender> SeedReadyTenderAsync()
     {
         var created = await _sut.CreateAsync(ValidCreate(), _userId);
         await _sut.CreateChecklistItemAsync(
@@ -1278,6 +1282,76 @@ public class TenderServiceTests : IDisposable
         // Readiness also needs the stage approvals up to Nộp thầu.
         (await _db.Tenders.SingleAsync(t => t.Id == created.Id)).Stage = TenderStage.Submission;
         await _db.SaveChangesAsync();
+        return new ReadyTender(created, tenderTask, predecessor, finance, verifier);
+    }
+
+    /// <summary>The two Cổng 2 approvers of the shipped `tenders/submit` flow: Trưởng phòng KD, then Ban Giám đốc.</summary>
+    private async Task<(int DeptHeadId, int DirectorId)> SeedGateTwoApproversAsync()
+    {
+        var tenders = new Permission { Module = "crm.tenders", Action = "view" };
+        var crm = new RoleGroup { Code = "CRM", LabelKey = "rbac.group.crm", IsActive = true };
+        ApplicationUser Approver(string roleCode, string phone, RoleGroup? department)
+        {
+            var role = new Role { Code = roleCode, Name = roleCode, IsActive = true };
+            role.RolePermissions.Add(new RolePermission { Role = role, Permission = tenders });
+            return new ApplicationUser
+            {
+                PhoneNumber = phone,
+                FullName = roleCode,
+                Email = $"{phone}@example.com",
+                Role = UserRole.USER,
+                IsActive = true,
+                PasswordHash = "x",
+                RoleEntity = role,
+                Department = department,
+            };
+        }
+        var deptHead = Approver("DEPT_HEAD", "0900000101", crm);
+        var director = Approver("BGD", "0900000102", null);
+        _db.Users.AddRange(deptHead, director);
+        _db.WorkflowConfigs.Add(new WorkflowConfig
+        {
+            Module = "tenders",
+            Action = "submit",
+            Name = "Nộp hồ sơ dự thầu",
+            StepsJson = """
+                [{"order":1,"name":"Trưởng phòng Kinh doanh kiểm tra","approverRoleCode":"DEPT_HEAD:CRM","slaHours":24},
+                 {"order":2,"name":"Ban Giám đốc phê duyệt","approverRoleCode":"BGD","slaHours":48}]
+                """,
+        });
+        await _db.SaveChangesAsync();
+        return (deptHead.Id, director.Id);
+    }
+
+    private async Task<string> RowVersionAsync(int tenderId) => (await _sut.GetAsync(tenderId))!.RowVersion;
+
+    private async Task RequestGateTwoAsync(int tenderId, int approverId) =>
+        await _sut.RequestStageApprovalAsync(tenderId, new RequestTenderStageApprovalRequest
+        {
+            ApproverUserId = approverId,
+            RowVersion = await RowVersionAsync(tenderId),
+        }, _userId);
+
+    private async Task ApproveGateTwoAsync(int tenderId, int approverId) =>
+        await _sut.ApproveStageAsync(tenderId, new TenderStageDecisionRequest
+        {
+            RowVersion = await RowVersionAsync(tenderId),
+        }, approverId);
+
+    /// <summary>Runs the two Cổng 2 steps (Trưởng phòng KD, then Ban Giám đốc) through the service.</summary>
+    private async Task PassGateTwoAsync(int tenderId, (int DeptHeadId, int DirectorId) approvers)
+    {
+        await RequestGateTwoAsync(tenderId, approvers.DeptHeadId);
+        await ApproveGateTwoAsync(tenderId, approvers.DeptHeadId);
+        await RequestGateTwoAsync(tenderId, approvers.DirectorId);
+        await ApproveGateTwoAsync(tenderId, approvers.DirectorId);
+    }
+
+    [Fact]
+    public async Task Submit_WithVerifiedPlanAndRequiredApprovals_Succeeds()
+    {
+        var (created, tenderTask, predecessor, finance, verifier) = await SeedReadyTenderAsync();
+        await PassGateTwoAsync(created.Id, await SeedGateTwoApproversAsync());
 
         var submitted = await _sut.SubmitAsync(created.Id, new SubmitTenderRequest
         {
@@ -1304,7 +1378,7 @@ public class TenderServiceTests : IDisposable
         Assert.Equal(verifier.Id, retainedTask.GetProperty("CcUserIds")[0].GetInt32());
         Assert.Equal(predecessor.Id, retainedTask.GetProperty("PredecessorIds")[0].GetInt32());
         using var retainedFinance = System.Text.Json.JsonDocument.Parse(financeJson);
-        Assert.Equal(finance.FinanceReview.Findings, retainedFinance.RootElement.GetProperty("Findings").GetString());
+        Assert.Equal(finance.FinanceReview!.Findings, retainedFinance.RootElement.GetProperty("Findings").GetString());
         Assert.True(retainedFinance.RootElement.GetProperty("FinancialDossierReviewed").GetBoolean());
         tenderTask.Title = "Nội dung chỉnh sửa sau khi nộp";
         tenderTask.PlannedEnd = tenderTask.PlannedEnd.AddDays(1);
@@ -1314,6 +1388,129 @@ public class TenderServiceTests : IDisposable
         var unchanged = await _db.TenderSubmissions.AsNoTracking().SingleAsync(item => item.TenderId == created.Id);
         Assert.Equal(planningJson, unchanged.PlanningSnapshotJson);
         Assert.Equal(financeJson, unchanged.FinanceReviewSnapshotJson);
+    }
+
+    [Fact]
+    public async Task Submit_WithoutGateTwoApproval_IsRefusedAndNamesTheGate()
+    {
+        var ready = await SeedReadyTenderAsync();
+
+        var readiness = await _sut.GetReadinessAsync(ready.Created.Id, _userId);
+
+        Assert.False(readiness!.CanSubmit);
+        Assert.Equal(["GATE2_APPROVAL_REQUIRED"], readiness.Blockers.Select(item => item.Code));
+        var error = await Assert.ThrowsAsync<TenderOperationException>(() => _sut.SubmitAsync(
+            ready.Created.Id, new SubmitTenderRequest { SubmissionChannel = "Cổng đấu thầu quốc gia", RowVersion = ready.Created.RowVersion },
+            _userId));
+        Assert.Contains("Cổng 2", error.Message);
+        Assert.Empty(_db.TenderSubmissions);
+    }
+
+    [Fact]
+    public async Task GateTwo_DeptHeadChecksThenDirectorApproves_OpensSubmission()
+    {
+        var ready = await SeedReadyTenderAsync();
+        var approvers = await SeedGateTwoApproversAsync();
+
+        var first = await _sut.ListStageApproverOptionsAsync(ready.Created.Id, _userId);
+        Assert.Equal("DEPT_HEAD:CRM", first!.RoleCode);
+        Assert.Equal([approvers.DeptHeadId], first.Candidates.Select(item => item.Id));
+
+        await RequestGateTwoAsync(ready.Created.Id, approvers.DeptHeadId);
+        await ApproveGateTwoAsync(ready.Created.Id, approvers.DeptHeadId);
+        var checkedTender = await _sut.GetAsync(ready.Created.Id);
+        Assert.Equal("Submission", checkedTender!.Stage);
+        Assert.NotNull(checkedTender.GateTwoCheckedAt);
+        Assert.Null(checkedTender.GateTwoApprovedAt);
+        Assert.False((await _sut.GetReadinessAsync(ready.Created.Id, _userId))!.CanSubmit);
+
+        var second = await _sut.ListStageApproverOptionsAsync(ready.Created.Id, _userId);
+        Assert.Equal("BGD", second!.RoleCode);
+        Assert.Equal([approvers.DirectorId], second.Candidates.Select(item => item.Id));
+        await RequestGateTwoAsync(ready.Created.Id, approvers.DirectorId);
+        await ApproveGateTwoAsync(ready.Created.Id, approvers.DirectorId);
+
+        var approved = await _sut.GetAsync(ready.Created.Id);
+        Assert.Equal("Submission", approved!.Stage);
+        Assert.NotNull(approved.GateTwoApprovedAt);
+        Assert.True((await _sut.GetReadinessAsync(ready.Created.Id, _userId))!.CanSubmit);
+    }
+
+    [Fact]
+    public async Task GateTwo_DirectorCannotApproveBeforeTheDeptHeadChecked()
+    {
+        var ready = await SeedReadyTenderAsync();
+        var approvers = await SeedGateTwoApproversAsync();
+
+        var error = await Assert.ThrowsAsync<TenderOperationException>(() =>
+            RequestGateTwoAsync(ready.Created.Id, approvers.DirectorId));
+
+        Assert.Contains("vai trò", error.Message);
+        Assert.Null((await _sut.GetAsync(ready.Created.Id))!.StageApproverUserId);
+    }
+
+    [Fact]
+    public async Task GateTwo_ReturnedByDirector_RestartsFromTheDeptHeadWithAReason()
+    {
+        var ready = await SeedReadyTenderAsync();
+        var approvers = await SeedGateTwoApproversAsync();
+        await RequestGateTwoAsync(ready.Created.Id, approvers.DeptHeadId);
+        await ApproveGateTwoAsync(ready.Created.Id, approvers.DeptHeadId);
+        await RequestGateTwoAsync(ready.Created.Id, approvers.DirectorId);
+
+        var rowVersion = await RowVersionAsync(ready.Created.Id);
+        await Assert.ThrowsAsync<TenderOperationException>(() => _sut.ReturnStageAsync(
+            ready.Created.Id, new TenderStageDecisionRequest { RowVersion = rowVersion }, approvers.DirectorId));
+        await _sut.ReturnStageAsync(ready.Created.Id, new TenderStageDecisionRequest
+        {
+            Note = "Biên lợi nhuận chưa đạt kỳ vọng",
+            RowVersion = await RowVersionAsync(ready.Created.Id),
+        }, approvers.DirectorId);
+
+        var returned = await _sut.GetAsync(ready.Created.Id);
+        Assert.Equal("Submission", returned!.Stage);
+        Assert.Null(returned.StageApproverUserId);
+        Assert.Null(returned.GateTwoCheckedAt);
+        Assert.Null(returned.GateTwoApprovedAt);
+        Assert.Equal("DEPT_HEAD:CRM", (await _sut.ListStageApproverOptionsAsync(ready.Created.Id, _userId))!.RoleCode);
+    }
+
+    [Fact]
+    public async Task GateTwo_Request_IsRefusedWhileOtherSubmitConditionsAreMissing()
+    {
+        var created = await _sut.CreateAsync(ValidCreate(), _userId);
+        (await _db.Tenders.SingleAsync(t => t.Id == created.Id)).Stage = TenderStage.Submission;
+        await _db.SaveChangesAsync();
+        var approvers = await SeedGateTwoApproversAsync();
+
+        var error = await Assert.ThrowsAsync<TenderOperationException>(() =>
+            RequestGateTwoAsync(created.Id, approvers.DeptHeadId));
+
+        Assert.Contains("Kế hoạch đấu thầu", error.Message);
+        Assert.Null((await _sut.GetAsync(created.Id))!.StageApproverUserId);
+    }
+
+    [Fact]
+    public async Task GateTwo_MarginBelowTheThreshold_BlocksUntilItIsMet()
+    {
+        var ready = await SeedReadyTenderAsync();
+        var estimate = await _db.TenderEstimateRevisions.SingleAsync(item => item.TenderId == ready.Created.Id);
+        estimate.CostSubtotal = 900m;
+        estimate.BidSubtotal = 1000m;
+        _db.SiteSettings.Add(new SiteSettings { QuoteMinMarginPercent = 15m });
+        await _db.SaveChangesAsync();
+
+        var blocked = await _sut.GetReadinessAsync(ready.Created.Id, _userId);
+
+        Assert.Contains(blocked!.Blockers, item => item.Code == "TENDER_MARGIN_BELOW_THRESHOLD" &&
+            item.Message.Contains("10,0%") && item.Message.Contains("15%"));
+        var approvers = await SeedGateTwoApproversAsync();
+        await Assert.ThrowsAsync<TenderOperationException>(() => RequestGateTwoAsync(ready.Created.Id, approvers.DeptHeadId));
+
+        estimate.BidSubtotal = 1100m;
+        await _db.SaveChangesAsync();
+        var met = await _sut.GetReadinessAsync(ready.Created.Id, _userId);
+        Assert.DoesNotContain(met!.Blockers, item => item.Code == "TENDER_MARGIN_BELOW_THRESHOLD");
     }
 
     [Fact]

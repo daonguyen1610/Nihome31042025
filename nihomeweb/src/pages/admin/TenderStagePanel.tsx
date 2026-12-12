@@ -36,7 +36,7 @@ interface Props {
   onChanged: (tender: TenderResponse) => void;
 }
 
-/** Steps that finish on an approval; Submission ends with the bid, Result with Won/Lost. */
+/** Steps that finish on an approval; Result ends with Won/Lost. Submission opens with Cổng 2 (see below). */
 const APPROVAL_STAGES = TENDER_STAGES.slice(0, TENDER_STAGES.indexOf("Submission"));
 
 const TenderStagePanel = ({ tender, canManage, onChanged }: Props) => {
@@ -54,7 +54,11 @@ const TenderStagePanel = ({ tender, canManage, onChanged }: Props) => {
   const currentIndex = TENDER_STAGES.indexOf(tender.stage);
   const isClosed =
     tender.status === "Won" || tender.status === "Lost" || tender.status === "Cancelled";
-  const needsApproval = !isClosed && APPROVAL_STAGES.includes(tender.stage);
+  // Cổng 2: at Nộp thầu the sales manager checks, then the Board approves, before the bid can be submitted.
+  const gateTwo = tender.stage === "Submission" && tender.status === "Preparing";
+  const gateTwoOpen = gateTwo && !tender.gateTwoApprovedAt;
+  const gateStep = tender.gateTwoCheckedAt ? "GateTwoApprove" : "GateTwoCheck";
+  const needsApproval = !isClosed && (APPROVAL_STAGES.includes(tender.stage) || gateTwoOpen);
   const pending = tender.stageApproverUserId != null;
   const canRequest = needsApproval && !pending && canManage;
   const onBehalfOf = useOnBehalfDecisions();
@@ -81,7 +85,7 @@ const TenderStagePanel = ({ tender, canManage, onChanged }: Props) => {
     return () => {
       cancelled = true;
     };
-  }, [canRequest, tender.id, tender.stage, t, toast, uiError]);
+  }, [canRequest, tender.id, tender.stage, tender.gateTwoCheckedAt, t, toast, uiError]);
 
   const run = async (action: () => Promise<{ data: TenderResponse }>, done: string) => {
     setBusy(true);
@@ -145,6 +149,45 @@ const TenderStagePanel = ({ tender, canManage, onChanged }: Props) => {
         })}
       </ol>
 
+      {gateTwo ? (
+        <div className="mt-3 rounded-lg border border-border p-3" data-testid="tender-gate-two">
+          <h3 className="text-sm font-semibold text-foreground">{t("tenders.stage.gate.title")}</h3>
+          <ol className="mt-2 grid gap-2 sm:grid-cols-2">
+            {(["GateTwoCheck", "GateTwoApprove"] as const).map((step) => {
+              const done =
+                step === "GateTwoCheck" ? !!tender.gateTwoCheckedAt : !!tender.gateTwoApprovedAt;
+              const state = done ? "done" : step === gateStep ? "current" : "next";
+              const Icon =
+                state === "done" ? CheckCircle2 : state === "current" ? CircleDot : Circle;
+              return (
+                <li
+                  key={step}
+                  aria-current={state === "current" ? "step" : undefined}
+                  className={cn(
+                    "flex items-start gap-2 text-sm",
+                    state === "current" ? "font-semibold text-foreground" : "text-muted-foreground",
+                  )}
+                >
+                  <Icon
+                    aria-hidden
+                    className={cn(
+                      "mt-0.5 h-4 w-4 shrink-0",
+                      state === "done" && "text-success-strong",
+                    )}
+                  />
+                  <span className="min-w-0">
+                    <span className="block break-words">{t(`tenders.stage.${step}`)}</span>
+                    <span className="block text-xs font-normal">
+                      {t(`tenders.stage.state.${state}`)}
+                    </span>
+                  </span>
+                </li>
+              );
+            })}
+          </ol>
+        </div>
+      ) : null}
+
       <DelegatedDecisionHistory
         source="TenderStage"
         recordId={tender.id}
@@ -184,9 +227,11 @@ const TenderStagePanel = ({ tender, canManage, onChanged }: Props) => {
                     )
                   }
                 >
-                  {t("tenders.stage.approve", {
-                    next: stageLabel(TENDER_STAGES[currentIndex + 1]),
-                  })}
+                  {gateTwoOpen
+                    ? t("tenders.stage.gate.approve", { step: t(`tenders.stage.${gateStep}`) })
+                    : t("tenders.stage.approve", {
+                        next: stageLabel(TENDER_STAGES[currentIndex + 1]),
+                      })}
                 </Button>
                 <Button variant="outline" disabled={busy} onClick={() => setReturnOpen(true)}>
                   {t("tenders.stage.return")}
@@ -199,7 +244,9 @@ const TenderStagePanel = ({ tender, canManage, onChanged }: Props) => {
             <p className="text-muted-foreground">{t("common.loading")}</p>
           ) : !options.roleCode ? (
             <p className="text-warning-strong">
-              {t("tenders.stage.notConfigured", { stage: stageLabel(tender.stage) })}
+              {gateTwoOpen
+                ? t("tenders.stage.gate.notConfigured", { step: t(`tenders.stage.${gateStep}`) })
+                : t("tenders.stage.notConfigured", { stage: stageLabel(tender.stage) })}
             </p>
           ) : options.candidates.length === 0 ? (
             <p className="text-warning-strong">
@@ -208,11 +255,16 @@ const TenderStagePanel = ({ tender, canManage, onChanged }: Props) => {
           ) : (
             <div className="grid gap-3 md:grid-cols-2">
               <p className="text-muted-foreground md:col-span-2">
-                {t("tenders.stage.requestHint", {
-                  stage: stageLabel(tender.stage),
-                  next: stageLabel(TENDER_STAGES[currentIndex + 1]),
-                  role: roleLabel,
-                })}
+                {gateTwoOpen
+                  ? t("tenders.stage.gate.requestHint", {
+                      step: t(`tenders.stage.${gateStep}`),
+                      role: roleLabel,
+                    })
+                  : t("tenders.stage.requestHint", {
+                      stage: stageLabel(tender.stage),
+                      next: stageLabel(TENDER_STAGES[currentIndex + 1]),
+                      role: roleLabel,
+                    })}
               </p>
               <div className="space-y-1">
                 <Label htmlFor="tender-stage-approver">{t("tenders.stage.approver")}</Label>

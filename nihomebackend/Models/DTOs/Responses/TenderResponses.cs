@@ -128,6 +128,10 @@ public class TenderResponse
     public string? StageRequestedByName { get; set; }
     public DateTime? StageRequestedAt { get; set; }
     public string? StageRequestNote { get; set; }
+    /// <summary>When Trưởng phòng Kinh doanh finished the Cổng 2 check; null until then.</summary>
+    public DateTime? GateTwoCheckedAt { get; set; }
+    /// <summary>When Ban Giám đốc approved Cổng 2; the bid can be submitted only after this.</summary>
+    public DateTime? GateTwoApprovedAt { get; set; }
     public string? Note { get; set; }
 
     public int? WonOpportunityId { get; set; }

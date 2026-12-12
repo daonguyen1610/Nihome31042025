@@ -251,9 +251,9 @@ public abstract class IntegrationTestBase : IClassFixture<NihomeWebApplicationFa
     /// Exercises the public tender submission contract with a fresh concurrency
     /// token and idempotency key. Negative-path tests may inspect the response.
     /// </summary>
-    protected async Task<HttpResponseMessage> SubmitTenderAsync(int tenderId)
+    protected async Task<HttpResponseMessage> SubmitTenderAsync(int tenderId, bool gateTwoApproved = true)
     {
-        await AdvanceTenderToSubmissionStageAsync(tenderId);
+        await AdvanceTenderToSubmissionStageAsync(tenderId, gateTwoApproved);
         using var detailResponse = await Client.GetAsync($"/api/tenders/{tenderId}");
         detailResponse.EnsureSuccessStatusCode();
         var rowVersion = (await ReadJsonAsync(detailResponse)).GetProperty("rowVersion").GetString();
@@ -271,14 +271,16 @@ public abstract class IntegrationTestBase : IClassFixture<NihomeWebApplicationFa
     }
 
     /// <summary>
-    /// Puts a tender at the Nộp thầu stage, as if its stage approvals were done, so tests of
+    /// Puts a tender at the Nộp thầu stage, as if its stage approvals and Cổng 2 were done, so tests of
     /// the other submission gates do not repeat the approval chain (covered in TenderServiceTests).
     /// </summary>
-    protected Task AdvanceTenderToSubmissionStageAsync(int tenderId) =>
+    protected Task AdvanceTenderToSubmissionStageAsync(int tenderId, bool gateTwoApproved = true) =>
         WithDbAsync(async db =>
         {
             var tender = await db.Tenders.SingleAsync(item => item.Id == tenderId);
             if (tender.Stage < TenderStage.Submission) tender.Stage = TenderStage.Submission;
+            tender.GateTwoCheckedAt = gateTwoApproved ? tender.GateTwoCheckedAt ?? DateTime.UtcNow : null;
+            tender.GateTwoApprovedAt = gateTwoApproved ? tender.GateTwoApprovedAt ?? DateTime.UtcNow : null;
             await db.SaveChangesAsync();
         });
 

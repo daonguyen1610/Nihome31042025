@@ -77,6 +77,13 @@ public class Tender : IConcurrencyTracked
 
     public string? StageRequestNote { get; set; }
 
+    // Cổng 2 (QT-00): before a bid is submitted, Trưởng phòng Kinh doanh checks it, then Ban Giám đốc approves.
+    // Both steps run through the stage approval fields above while the tender is at Nộp thầu; these keep the result.
+    public DateTime? GateTwoCheckedAt { get; set; }
+    public int? GateTwoCheckedByUserId { get; set; }
+    public DateTime? GateTwoApprovedAt { get; set; }
+    public int? GateTwoApprovedByUserId { get; set; }
+
     public string? Note { get; set; }
 
     // --- Result fields (set when transitioning to Won/Lost via NIH-97 workflow) ---
