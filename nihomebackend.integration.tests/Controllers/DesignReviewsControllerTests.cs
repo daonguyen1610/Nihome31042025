@@ -231,6 +231,48 @@ public sealed class DesignReviewsControllerTests : IntegrationTestBase
     }
 
     [Fact]
+    public async Task TeamMemberWithEditRight_CreatesAndSendsTheDossier_ButAnEngineerOutsideTheTeamCannot()
+    {
+        var fixture = await CreateFixtureAsync();
+        await WithDbAsync(async db =>
+        {
+            var project = await db.DesignProjects.SingleAsync(item => item.Id == fixture.DesignProjectId);
+            var architect = await UserAsync(db, "ARCHITECT");
+            var member = Member(project.OperationalProjectId!.Value, architect.Id, project.ProjectManagerUserId!.Value, "Kiến trúc sư");
+            member.Roles.Add(new OperationalProjectMemberRole
+            {
+                RoleCode = ProjectTeamRoleCode.Architect,
+                Scope = ProjectRoleScope.Project,
+                StartedAt = member.StartedAt,
+            });
+            db.OperationalProjectMembers.Add(member);
+            await db.SaveChangesAsync();
+        });
+        var body = new
+        {
+            stage = "Concept",
+            title = "Phương án Concept do kiến trúc sư lập",
+            recipientUserIds = new[] { fixture.RecipientUserId },
+            projectDocumentIds = new[] { fixture.DocumentId, fixture.PerspectiveDocumentId },
+            conceptRevisionId = fixture.ConceptRevisionId,
+        };
+
+        // A design engineer who is not on this dossier's team may not write in it.
+        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "MEP_ENGINEER"));
+        using var refused = await SendWithKeyAsync(HttpMethod.Post, $"/api/design-projects/{fixture.DesignProjectId}/reviews", body);
+        refused.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+
+        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "ARCHITECT"));
+        using var create = await SendWithKeyAsync(HttpMethod.Post, $"/api/design-projects/{fixture.DesignProjectId}/reviews", body);
+        create.StatusCode.Should().Be(HttpStatusCode.Created, await create.Content.ReadAsStringAsync());
+        var created = await ReadJsonAsync(create);
+        using var submit = await SendWithKeyAsync(HttpMethod.Post,
+            $"/api/design-projects/{fixture.DesignProjectId}/reviews/{created.GetProperty("id").GetInt32()}/submit-internal",
+            new { rowVersion = created.GetProperty("rowVersion").GetString() });
+        submit.StatusCode.Should().Be(HttpStatusCode.OK, await submit.Content.ReadAsStringAsync());
+    }
+
+    [Fact]
     public async Task Create_WithDepartmentOnlyRecipients_ExpandsToDepartmentMembers()
     {
         var fixture = await CreateFixtureAsync();

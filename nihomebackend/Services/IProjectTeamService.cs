@@ -33,6 +33,8 @@ public interface IProjectAccessService
     Task<bool> CanViewDesignProjectAsync(int userId, int designProjectId, CancellationToken ct = default);
     Task<DesignProjectPermissions> GetDesignProjectPermissionsAsync(int userId, int designProjectId, CancellationToken ct = default);
     Task<bool> HasDesignProjectPermissionAsync(int userId, int designProjectId, DesignProjectAction action, CancellationToken ct = default, string? disciplineCode = null);
+    /// <summary>Like <see cref="HasDesignProjectPermissionAsync"/> but counts only the Chủ nhiệm, the Chủ trì and the dossier team, not holders of the all-projects view permission.</summary>
+    Task<bool> HasDesignTeamPermissionAsync(int userId, int designProjectId, DesignProjectAction action, CancellationToken ct = default);
     Task<bool> CanManageDesignProjectTeamAsync(int userId, int designProjectId, CancellationToken ct = default);
     Task<bool> CanManageDesignProjectAsync(int userId, int designProjectId, CancellationToken ct = default, string? disciplineCode = null);
     Task<bool> CanApproveDesignProjectAsync(int userId, int designProjectId, CancellationToken ct = default, string? disciplineCode = null);

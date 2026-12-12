@@ -35,7 +35,7 @@ test("design review UI explains task approval and dossier responsibilities", asy
     /Người duyệt duy nhất|sole approver/i,
   );
   await expect(page.getByTestId("design-review-role-guide")).toContainText(
-    /Chủ nhiệm thiết kế|Design Manager/i,
+    /đội ngũ thiết kế|design team/i,
   );
   await expect(page.getByTestId("create-design-review")).toBeVisible();
 
@@ -55,7 +55,8 @@ test("design review UI explains task approval and dossier responsibilities", asy
   await loginInBrowserAs(page, TEST_USERS.designLead);
   await page.goto(`/admin/design-projects/${project!.id}?tab=reviews`);
   await expect(page.getByTestId("design-review-role-guide")).toBeVisible();
-  await expect(page.getByTestId("create-design-review")).toHaveCount(0);
+  // The Chủ trì is on the design team with the Update right, so the whole team creates dossiers.
+  await expect(page.getByTestId("create-design-review")).toBeVisible();
 });
 
 test("design evidence becomes selectable automatically after Drive sync without losing the draft", async ({

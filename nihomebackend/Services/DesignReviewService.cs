@@ -41,7 +41,7 @@ public sealed class DesignReviewService(
     public async Task<IReadOnlyList<DesignReviewRecipientResponse>> ListRecipientCandidatesAsync(
         int projectId, int callerUserId, CancellationToken ct)
     {
-        await RequireManagerAsync(projectId, callerUserId, ct);
+        await RequireTeamAsync(projectId, callerUserId, DesignProjectAction.Create, ct);
         return await db.Users.AsNoTracking()
             .Where(item => item.IsActive && item.Id != callerUserId &&
                 item.RoleEntity != null && item.RoleEntity.IsActive && item.RoleEntity.RolePermissions.Any(grant =>
@@ -97,7 +97,7 @@ public sealed class DesignReviewService(
             : null;
         await using var transaction = conceptOptionId.HasValue
             ? await ConceptDossierTransaction.BeginAsync(db, conceptOptionId.Value, ct) : null;
-        var project = await RequireManagerAsync(projectId, callerUserId, ct);
+        var project = await RequireTeamAsync(projectId, callerUserId, DesignProjectAction.Create, ct);
         if (!Enum.TryParse<DesignReviewStage>(request.Stage?.Trim(), true, out var stage) || !Enum.IsDefined(stage))
             throw new DesignReviewOperationException("Giai đoạn trình duyệt không hợp lệ.");
         var title = request.Title?.Trim() ?? string.Empty;
@@ -160,7 +160,7 @@ public sealed class DesignReviewService(
         int projectId, int reviewId, string rowVersion, int callerUserId, CancellationToken ct)
     {
         await using var transaction = await ConceptDossierTransaction.BeginForReviewAsync(db, projectId, reviewId, ct);
-        var project = await RequireManagerAsync(projectId, callerUserId, ct);
+        var project = await RequireTeamAsync(projectId, callerUserId, DesignProjectAction.Update, ct);
         var review = await QueryTracked(projectId).SingleOrDefaultAsync(item => item.Id == reviewId, ct);
         if (review is null) return null;
         EnsureManager(review, project, callerUserId);
@@ -168,7 +168,6 @@ public sealed class DesignReviewService(
             throw new DesignReviewOperationException("Chỉ hồ sơ nháp mới có thể trình nội bộ.");
         if (review.Recipients.Count == 0 || review.Documents.Count == 0)
             throw new DesignReviewOperationException("Hồ sơ trình phải có người nhận và tài liệu.");
-        await EnsureStageTasksApprovedAsync(project, review.Stage, ct);
         await EnsureEvidenceUnchangedAsync(review, ct);
         if (approvalEmails is not null)
             await approvalEmails.EnsureReachableAsync(review.Recipients.Select(item => item.UserId), ct);
@@ -225,7 +224,7 @@ public sealed class DesignReviewService(
     public async Task<DesignReviewResponse?> ConsolidateAsync(
         int projectId, int reviewId, ConsolidateDesignReviewRequest request, int callerUserId, CancellationToken ct)
     {
-        var project = await RequireManagerAsync(projectId, callerUserId, ct);
+        var project = await RequireTeamAsync(projectId, callerUserId, DesignProjectAction.Update, ct);
         var review = await QueryTracked(projectId).SingleOrDefaultAsync(item => item.Id == reviewId, ct);
         if (review is null) return null;
         EnsureManager(review, project, callerUserId);
@@ -246,7 +245,7 @@ public sealed class DesignReviewService(
         int projectId, int reviewId, string rowVersion, int callerUserId, CancellationToken ct)
     {
         await using var transaction = await ConceptDossierTransaction.BeginForReviewAsync(db, projectId, reviewId, ct);
-        var project = await RequireManagerAsync(projectId, callerUserId, ct);
+        var project = await RequireTeamAsync(projectId, callerUserId, DesignProjectAction.Update, ct);
         var review = await QueryTracked(projectId).SingleOrDefaultAsync(item => item.Id == reviewId, ct);
         if (review is null) return null;
         EnsureManager(review, project, callerUserId);
@@ -281,7 +280,7 @@ public sealed class DesignReviewService(
         int projectId, int reviewId, ReturnDesignReviewRequest request, int callerUserId, CancellationToken ct)
     {
         await using var transaction = await ConceptDossierTransaction.BeginForReviewAsync(db, projectId, reviewId, ct);
-        var project = await RequireManagerAsync(projectId, callerUserId, ct);
+        var project = await RequireTeamAsync(projectId, callerUserId, DesignProjectAction.Update, ct);
         var review = await QueryTracked(projectId).SingleOrDefaultAsync(item => item.Id == reviewId, ct);
         if (review is null) return null;
         EnsureManager(review, project, callerUserId);
@@ -321,7 +320,7 @@ public sealed class DesignReviewService(
         int projectId, int reviewId, RecordDesignClientDecisionRequest request, int callerUserId, CancellationToken ct)
     {
         await using var transaction = await ConceptDossierTransaction.BeginForReviewAsync(db, projectId, reviewId, ct);
-        var project = await RequireManagerAsync(projectId, callerUserId, ct);
+        var project = await RequireTeamAsync(projectId, callerUserId, DesignProjectAction.Update, ct);
         var review = await QueryTracked(projectId).SingleOrDefaultAsync(item => item.Id == reviewId, ct);
         if (review is null) return null;
         EnsureManager(review, project, callerUserId);
@@ -426,13 +425,16 @@ public sealed class DesignReviewService(
         review.ClientAcceptanceSignedAt = request.ClientAcceptanceSignedAt.Value.ToUniversalTime();
     }
 
-    private async Task<DesignProject> RequireManagerAsync(int projectId, int callerUserId, CancellationToken ct)
+    private async Task<DesignProject> RequireTeamAsync(
+        int projectId, int callerUserId, DesignProjectAction action, CancellationToken ct)
     {
         var project = await db.DesignProjects.AsNoTracking().SingleOrDefaultAsync(item => item.Id == projectId, ct)
             ?? throw new DesignReviewOperationException("Dự án thiết kế không tồn tại.");
         EnsureDossierOpen(project.Status);
-        if (project.ProjectManagerUserId != callerUserId && !await HasReviewAdministrativeBypassAsync(callerUserId, ct))
-            throw new DesignReviewOperationException("Chỉ Chủ nhiệm thiết kế được quản lý hồ sơ trình.");
+        // The dossier team holds the rights the Chủ nhiệm or Chủ trì grants per member; approving stays role-based.
+        if (!await HasTeamRightAsync(projectId, callerUserId, action, ct))
+            throw new DesignReviewOperationException(
+                "Chỉ thành viên đội ngũ thiết kế có quyền trên hồ sơ mới được quản lý hồ sơ trình.");
         if (!project.OperationalProjectId.HasValue)
             throw new DesignReviewOperationException("Dự án thiết kế chưa liên kết Dự án.");
         return project;
@@ -444,9 +446,13 @@ public sealed class DesignReviewService(
             throw new DesignReviewOperationException("Hồ sơ thiết kế đã đóng, chỉ xem được.");
     }
 
-    private async Task<bool> CanManageAsync(int projectId, int callerUserId, CancellationToken ct) =>
-        await db.DesignProjects.AsNoTracking().AnyAsync(item => item.Id == projectId && item.ProjectManagerUserId == callerUserId, ct) ||
-        await HasReviewAdministrativeBypassAsync(callerUserId, ct);
+    private Task<bool> CanManageAsync(int projectId, int callerUserId, CancellationToken ct) =>
+        HasTeamRightAsync(projectId, callerUserId, DesignProjectAction.Update, ct);
+
+    private async Task<bool> HasTeamRightAsync(
+        int projectId, int callerUserId, DesignProjectAction action, CancellationToken ct) =>
+        await HasReviewAdministrativeBypassAsync(callerUserId, ct) ||
+        await access.HasDesignTeamPermissionAsync(callerUserId, projectId, action, ct);
 
     private Task<bool> HasReviewAdministrativeBypassAsync(int userId, CancellationToken ct) =>
         db.Users.AsNoTracking().AnyAsync(user => user.Id == userId && user.IsActive &&
@@ -597,24 +603,6 @@ public sealed class DesignReviewService(
             logger.LogWarning(exception, "Design project {ProjectId} stays in its stage after client approval",
                 review.DesignProjectId);
         }
-    }
-
-    private async Task EnsureStageTasksApprovedAsync(
-        DesignProject project, DesignReviewStage stage, CancellationToken ct)
-    {
-        var phaseCode = stage switch
-        {
-            DesignReviewStage.Concept => DesignSchedulePhaseCode.Concept,
-            DesignReviewStage.BasicDesign => DesignSchedulePhaseCode.BasicDesign,
-            _ => DesignSchedulePhaseCode.ShopDrawing,
-        };
-        var tasks = db.DesignScheduleTasks.AsNoTracking().Where(item =>
-            item.DesignProjectId == project.Id && item.Phase.Code == phaseCode);
-        if (!await tasks.AnyAsync(ct) || await tasks.AnyAsync(item =>
-                item.Status != DesignScheduleStatus.Completed ||
-                item.ApprovalStatus != DesignTaskApprovalStatus.Approved, ct))
-            throw new DesignReviewOperationException(
-                "Mọi đầu việc của giai đoạn phải hoàn thành và được Design Lead duyệt trước khi trình nội bộ.");
     }
 
     private async Task EnsureEvidenceUnchangedAsync(DesignReview review, CancellationToken ct)

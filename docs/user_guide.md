@@ -813,7 +813,7 @@ Bản vẽ thi công chi tiết theo bộ môn (Kiến trúc, Kết cấu, MEP, 
 Có hai nơi duyệt cho hai quyết định khác nhau:
 
 1. **Tiến độ**: người thực hiện hoàn thành, người duyệt duy nhất của công việc (một Chủ trì) duyệt hoặc trả lại.
-2. **Trình duyệt**: chỉ Chủ nhiệm thiết kế tạo đợt trình nội bộ và tổng hợp ý kiến. Người nhận được chỉ định xem bằng chứng và góp ý, không duyệt.
+2. **Trình duyệt**: thành viên đội ngũ thiết kế có quyền cập nhật (Chủ nhiệm và Chủ trì luôn có) tạo đợt trình nội bộ, trình nội bộ, tổng hợp ý kiến, trình khách và ghi quyết định khách; không cần chờ các đầu việc của giai đoạn được duyệt. Người nhận được chỉ định xem bằng chứng và góp ý, không duyệt.
 3. Chủ nhiệm ghi nhận đã trình khách và quyết định của khách. Đây không phải duyệt lại từng công việc.
 
 - Trong tab Trình duyệt, chọn revision mới nhất; đợt trình dùng đúng tệp của revision đó.
@@ -828,7 +828,7 @@ Có hai nơi duyệt cho hai quyết định khác nhau:
 - Bản nháp chưa trình không thay được quyết định của khách đã ghi. Nếu một đợt khác đã trình cùng revision, bản nháp còn lại chỉ để tham khảo, nút trình bị khóa.
 - Ngày ký hiển thị theo lịch của trình duyệt.
 
-**Khi Trình duyệt báo lỗi quyền:** kiểm tra tài khoản Chủ nhiệm thiết kế có vai trò `DESIGN_MANAGER` rồi tải lại dự án. Người không có tên trong đợt trình phải nhờ Chủ nhiệm thêm vào; thử lại không tự cấp quyền.
+**Khi Trình duyệt báo lỗi quyền:** kiểm tra bạn có tên trong đội ngũ thiết kế của hồ sơ với quyền Cập nhật (Chủ nhiệm hoặc Chủ trì cấp ở tab Đội ngũ), rồi tải lại dự án. Người không có tên trong đợt trình phải nhờ Chủ nhiệm thêm vào; thử lại không tự cấp quyền.
 
 #### 3.2.6 Quản lý revision
 
