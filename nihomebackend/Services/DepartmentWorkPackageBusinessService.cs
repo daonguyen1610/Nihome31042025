@@ -45,7 +45,7 @@ public sealed partial class DepartmentWorkPackageService
                 WorkPackagePurpose.FinanceCommercialReview or WorkPackagePurpose.FinanceTenderReview))
             throw ScopeError();
         await EnsureCanWorkInDepartmentAsync(package, callerUserId, ct);
-        return await approvalEmails.ListApproverCandidatesAsync(package, ct);
+        return await approvalEmails.ListApproverCandidatesAsync(package, callerUserId, ct);
     }
 
     public async Task<IReadOnlyList<WorkPackageApproverOption>> ListEmailContactsAsync(

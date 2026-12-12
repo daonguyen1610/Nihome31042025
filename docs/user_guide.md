@@ -1815,7 +1815,7 @@ Khi một người duyệt nghỉ việc, đổi vai trò hoặc mất quyền x
 2. CC tùy chọn: tìm và đánh dấu người dùng NICON đang hoạt động, có email và xem được nhóm công việc này (tối đa 20 người). Người không mở được nhóm không có trong danh sách, và hệ thống từ chối nếu họ vẫn được gửi lên. Người duyệt không có trong danh sách CC. Mỗi lần đổi người duyệt hoặc CC, bản xem trước tự dựng lại.
 3. Kiểm tra tiêu đề và nội dung, rồi chọn **Gửi duyệt và thông báo**. Hủy thì hồ sơ giữ nguyên. Khi quản trị viên tắt email này, hộp thoại báo email đang tắt và chỉ gửi duyệt.
 
-Người duyệt phải đang hoạt động, có quyền duyệt, có email hợp lệ và khác người lập. Người duyệt và người CC nhận cùng một liên kết tới nhóm công việc.
+Người duyệt phải đang hoạt động, có quyền duyệt, có email hợp lệ và khác người lập. Với hồ sơ Tài chính rà soát hồ sơ thầu hoặc rà soát thương mại, danh sách chỉ gồm người của phòng Tài chính. Người duyệt và người CC nhận cùng một liên kết tới nhóm công việc.
 
 Sau khi gửi, màn hình theo dõi tối đa 2 phút và báo đã gửi hay cần xử lý. Mục **Email thông báo gửi duyệt** lưu người nhận, CC và trạng thái; bấm Làm mới để xem. Email lỗi được gửi lại tự động; email ở **Cần xử lý** do quản trị viên gửi lại ở **Hàng đợi email**. Duyệt hay trả lại vẫn làm trên hệ thống.
 

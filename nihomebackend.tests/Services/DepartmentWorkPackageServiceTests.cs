@@ -1769,6 +1769,31 @@ public sealed class DepartmentWorkPackageServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task FinanceReviewApprovers_AreFinanceMembersOnly_AndNeverTheSender()
+    {
+        var package = AddBusinessPackage(WorkPackagePurpose.FinanceTenderReview, _financeGroup, _accountantLead);
+        _permissions.Setup(item => item.FilterByRolePermissionAsync(It.IsAny<IReadOnlyCollection<int>>(),
+                "work.packages.verify", It.IsAny<CancellationToken>()))
+            .ReturnsAsync((IReadOnlyCollection<int> ids, string _, CancellationToken _) => ids.ToHashSet());
+
+        var options = await _service.ListInputPriceApproversAsync(package.Id, _accountantStaff.Id);
+
+        // Everyone holds the verify right, but only Finance decides a Finance review, and not its sender.
+        Assert.Equal([_accountantLead.Id], options.Select(option => option.UserId));
+
+        await _service.SaveFinanceReviewAsync(package.Id, new UpsertFinanceReviewRequest
+        {
+            GuaranteesReviewed = true,
+            FinancialDossierReviewed = true,
+            Findings = "Đủ điều kiện trình duyệt.",
+        }, _accountantStaff.Id);
+        var refused = await Assert.ThrowsAsync<DepartmentWorkPackageOperationException>(() =>
+            _service.PreviewApprovalEmailAsync(package.Id, null, _accountantStaff.Id, default,
+                new WorkPackageApprovalRecipientsRequest { ApproverUserId = _procurementLead.Id }));
+        Assert.Equal(WorkPackageApprovalEmailService.FinanceApproverNotEligibleCode, refused.Code);
+    }
+
+    [Fact]
     public async Task CcSuggestions_ListActiveNiconUsersWithAnEmailWhoCanOpenThePackage()
     {
         var package = AddBusinessPackage(WorkPackagePurpose.ProcurementInputPricing, _procurementGroup, _procurementLead);

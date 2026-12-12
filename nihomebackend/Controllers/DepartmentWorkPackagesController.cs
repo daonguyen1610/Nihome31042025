@@ -572,7 +572,7 @@ public sealed class DepartmentWorkPackagesController(
         catch (DepartmentWorkPackageScopeException) { return new NotFoundResult(); }
         catch (DepartmentWorkPackageOperationException exception)
         {
-            return new BadRequestObjectResult(new { message = exception.Message });
+            return new BadRequestObjectResult(new { code = exception.Code, field = exception.Field, message = exception.Message });
         }
         catch (ArgumentException exception)
         {
