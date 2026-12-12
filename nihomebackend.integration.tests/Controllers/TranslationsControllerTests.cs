@@ -2,6 +2,7 @@ using System.Net;
 using Microsoft.EntityFrameworkCore;
 using NihomeBackend.Constants;
 using NihomeBackend.Models;
+using NihomeBackend.Models.Rbac;
 
 namespace NihomeBackend.IntegrationTests.Controllers;
 
@@ -331,8 +332,22 @@ public class TranslationsControllerTests : IntegrationTestBase
             return slideshow.Id;
         });
 
+        // Every position translates by default; an administrator can take the right back.
+        var revoked = await WithDbAsync(async db =>
+        {
+            var grants = await db.RolePermissions
+                .Where(grant => grant.Permission.Module == EntityTypes.PermissionModule
+                    && grant.Permission.Action == "manage"
+                    && db.Roles.Any(role => role.Id == grant.RoleId && role.Code == "BGD"))
+                .ToListAsync();
+            db.RolePermissions.RemoveRange(grants);
+            await db.SaveChangesAsync();
+            return grants;
+        });
+
         try
         {
+            revoked.Should().NotBeEmpty();
             await AuthTestHelper.AuthenticateAsync(
                 Client,
                 client => AuthTestHelper.LoginAsRoleAsync(client, "BGD"));
@@ -369,6 +384,12 @@ public class TranslationsControllerTests : IntegrationTestBase
                 db.EntityTranslations.RemoveRange(db.EntityTranslations.Where(translation =>
                     translation.EntityType == EntityTypes.Slideshow && translation.EntityId == entityId));
                 db.SlideshowItems.RemoveRange(db.SlideshowItems.Where(item => item.Id == entityId));
+                db.RolePermissions.AddRange(revoked.Select(grant => new RolePermission
+                {
+                    RoleId = grant.RoleId,
+                    PermissionId = grant.PermissionId,
+                    RoleGroupId = grant.RoleGroupId,
+                }));
                 await db.SaveChangesAsync();
             });
         }
