@@ -48,6 +48,8 @@ type Props = {
   planReady: boolean;
   financeReady: boolean;
   onTenderChanged: (tender: TenderResponse) => void;
+  /** Tells the page whether an approved estimate exists, for the readiness list. */
+  onApprovedChange?: (approved: boolean) => void;
 };
 
 const saveBlob = (blob: Blob, fileName: string) => {
@@ -73,6 +75,7 @@ export default function TenderEstimatePanel({
   planReady,
   financeReady,
   onTenderChanged,
+  onApprovedChange,
 }: Props) {
   const uiError = useUiError();
   const { t } = useI18n();
@@ -97,6 +100,7 @@ export default function TenderEstimatePanel({
         adminApi.getTenderReadiness(tender.id),
       ]);
       setRevisions(data);
+      onApprovedChange?.(data.some((revision) => revision.status === "Approved"));
       setReadiness(readinessResponse.data);
       setSelectedId((current) =>
         current && data.some((revision) => revision.id === current)
@@ -112,7 +116,7 @@ export default function TenderEstimatePanel({
     } finally {
       setLoading(false);
     }
-  }, [tender.id, toast, t, uiError]);
+  }, [tender.id, toast, t, uiError, onApprovedChange]);
 
   useEffect(() => {
     void load();

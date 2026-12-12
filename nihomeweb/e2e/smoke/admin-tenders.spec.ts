@@ -231,13 +231,16 @@ test("tender plan assigns owners and deadlines and manages checklist files", asy
     await expect(page.getByTestId("tender-plan-tab")).toContainText(
       /Kế hoạch đấu thầu|Tender plan/,
     );
-    const processOverview = page.getByTestId("tender-process-overview");
-    await expect(processOverview).toContainText(/Nhận HSMT|Invitation received/);
-    await expect(processOverview).toContainText(/Lập kế hoạch|Plan/);
-    await expect(processOverview).toContainText(/Lập hồ sơ dự thầu|Prepare bid/);
-    await expect(processOverview).toContainText(/Đánh giá|Review/);
-    await expect(processOverview).toContainText(/Nộp thầu|Submit/);
-    await expect(processOverview).toContainText(/Kết quả|Result/);
+    const readiness = page.getByTestId("tender-readiness");
+    await expect(readiness).toContainText(/Kế hoạch|Plan/);
+    await expect(readiness).toContainText(/Hồ sơ dự thầu|Bid dossier/);
+    await expect(readiness).toContainText(/Tài chính|Finance/);
+    await expect(readiness).toContainText(/Dự toán|Estimate/);
+    await expect(readiness).toContainText(/Cổng 2|Gate 2/);
+    await expect(readiness).toContainText(/Nộp thầu|Submission/);
+    // Exactly one step is the one the tender waits on, and it is said in words.
+    await expect(readiness.getByText(/Đang chờ bước này|Waiting on this step/)).toHaveCount(1);
+    await expect(page.getByTestId("tender-next-step")).toBeVisible();
     const assignDepartmentLink = page.getByRole("link", {
       name: /Giao hồ sơ cho phòng ban|Assign a department/,
     });
@@ -432,13 +435,11 @@ test("tender plan assigns owners and deadlines and manages checklist files", asy
     );
 
     await page.getByTestId("tender-plan-tab-trigger").click();
-    await expect(page.getByTestId("tender-process-overview")).toBeVisible();
-    const mobileProcessWidths = await page
-      .getByTestId("tender-process-overview")
-      .evaluate((element) => ({
-        client: element.clientWidth,
-        scroll: element.scrollWidth,
-      }));
+    await expect(page.getByTestId("tender-readiness")).toBeVisible();
+    const mobileProcessWidths = await page.getByTestId("tender-readiness").evaluate((element) => ({
+      client: element.clientWidth,
+      scroll: element.scrollWidth,
+    }));
     expect(mobileProcessWidths.scroll).toBeLessThanOrEqual(mobileProcessWidths.client);
     await expectNoPageOverflow(page, "tender plan at 390px");
     if (process.env.PLAYWRIGHT_VISUAL_EVIDENCE) {

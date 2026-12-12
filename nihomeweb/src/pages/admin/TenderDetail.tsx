@@ -4,13 +4,14 @@ import { collectLookupPages } from "@/lib/pagination";
 import { FieldScope } from "@/components/ui/field-scope";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { personOption } from "@/lib/people";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import {
   AlertTriangle,
   ArrowLeft,
   Calendar,
   CheckCircle2,
+  Circle,
   ChevronDown,
   ClipboardList,
   Clock,
@@ -30,7 +31,12 @@ import AdminLayout from "@/components/layout/AdminLayout";
 import AdminFilePreview from "@/components/admin/AdminFilePreview";
 import TenderEstimatePanel from "./TenderEstimatePanel";
 import TenderStagePanel from "./TenderStagePanel";
-import { isTenderChecklistEvidenceReady } from "./tenderChecklist";
+import {
+  countOpenChecklistItems,
+  getTenderReadiness,
+  isChecklistItemOpen,
+  type TenderReadinessStep,
+} from "./tenderChecklist";
 import { useI18n } from "@/lib/i18n";
 import { useBusinessFileCheck } from "@/hooks/useBusinessFileCheck";
 import { BUSINESS_FILE_ACCEPT } from "@/lib/businessFileRules";
@@ -416,6 +422,7 @@ const ChecklistTab = ({
   const [savingId, setSavingId] = useState<number | null>(null);
   const [fileInputTarget, setFileInputTarget] = useState<number | null>(null);
   const [createOpen, setCreateOpen] = useState(false);
+  const [onlyOpen, setOnlyOpen] = useState(false);
   const [newTitle, setNewTitle] = useState("");
   const [newRequired, setNewRequired] = useState(true);
   const [newDocumentKind, setNewDocumentKind] = useState("Custom");
@@ -564,6 +571,12 @@ const ChecklistTab = ({
     }
   };
 
+  const openCount = countOpenChecklistItems(tender.checklistItems);
+  // The order never changes, so a row does not jump away while its status is being edited.
+  const visibleItems = onlyOpen
+    ? tender.checklistItems.filter(isChecklistItemOpen)
+    : tender.checklistItems;
+
   return (
     <div className="space-y-3">
       <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
@@ -577,6 +590,14 @@ const ChecklistTab = ({
               String(tender.checklistCompletionPercent),
             )}
           </div>
+          <p
+            className="mt-1 text-sm font-medium text-foreground"
+            data-testid="tender-checklist-summary"
+          >
+            {openCount > 0
+              ? t("tenders.detail.checklist.summary.open", { count: openCount })
+              : t("tenders.detail.checklist.summary.allDone")}
+          </p>
         </div>
         {!disabled && (
           <Button
@@ -599,6 +620,37 @@ const ChecklistTab = ({
         accept={BUSINESS_FILE_ACCEPT}
       />
 
+      <div
+        role="group"
+        aria-label={t("tenders.detail.checklist.filter.label")}
+        className="flex flex-wrap gap-2"
+      >
+        {(
+          [
+            { open: false, key: "all", count: tender.checklistItems.length },
+            { open: true, key: "open", count: openCount },
+          ] as const
+        ).map((option) => (
+          <Button
+            key={option.key}
+            type="button"
+            size="sm"
+            variant={onlyOpen === option.open ? "secondary" : "outline"}
+            aria-pressed={onlyOpen === option.open}
+            className={cn("min-h-11 sm:min-h-9", onlyOpen === option.open && "font-semibold")}
+            data-testid={`tender-checklist-filter-${option.key}`}
+            onClick={() => setOnlyOpen(option.open)}
+          >
+            {t(`tenders.detail.checklist.filter.${option.key}`, { count: option.count })}
+          </Button>
+        ))}
+      </div>
+      {onlyOpen && visibleItems.length === 0 ? (
+        <p className="rounded-lg border border-border p-3 text-sm text-muted-foreground">
+          {t("tenders.detail.checklist.filter.emptyOpen")}
+        </p>
+      ) : null}
+
       {/* Desktop table */}
       <div className="hidden max-w-full overflow-x-auto rounded-lg border border-border bg-card xl:block">
         <table className="min-w-full text-sm">
@@ -615,7 +667,7 @@ const ChecklistTab = ({
             </tr>
           </thead>
           <tbody>
-            {tender.checklistItems.map((item) => (
+            {visibleItems.map((item) => (
               <tr
                 key={item.id}
                 className="border-t align-top"
@@ -796,7 +848,7 @@ const ChecklistTab = ({
 
       {/* Mobile cards */}
       <div className="grid min-w-0 gap-2 xl:hidden">
-        {tender.checklistItems.map((item) => (
+        {visibleItems.map((item) => (
           <div
             key={item.id}
             className="rounded-lg border border-border bg-card p-3"
@@ -1147,76 +1199,159 @@ const ChecklistTab = ({
 
 // ---------------------------- tender plan tab ----------------------------
 
+const READINESS_ICON = { done: CheckCircle2, active: Clock, todo: Circle } as const;
+const READINESS_TONE = {
+  done: "text-success-strong",
+  active: "text-warning-strong",
+  todo: "text-muted-foreground",
+} as const;
+
+/** What must be true before the bid goes out, stated in words so colour is never the only signal. */
+const TenderReadinessList = ({ steps }: { steps: TenderReadinessStep[] }) => {
+  const { t } = useI18n();
+  return (
+    <section data-testid="tender-readiness" aria-labelledby="tender-readiness-title">
+      <h3 id="tender-readiness-title" className="text-sm font-semibold text-foreground">
+        {t("tenders.readiness.title")}
+      </h3>
+      <ul className="mt-2 divide-y divide-border rounded-lg border border-border bg-card text-sm">
+        {steps.map((step) => {
+          const state = step.done ? "done" : step.active ? "active" : "todo";
+          const Icon = READINESS_ICON[state];
+          return (
+            <li key={step.key} className="flex items-start justify-between gap-3 px-3 py-2">
+              <span className="flex min-w-0 items-start gap-2">
+                <Icon
+                  aria-hidden="true"
+                  className={cn("mt-0.5 h-4 w-4 shrink-0", READINESS_TONE[state])}
+                />
+                <span className="min-w-0 break-words">{t(`tenders.readiness.${step.key}`)}</span>
+              </span>
+              <span className={cn("shrink-0 text-xs font-medium", READINESS_TONE[state])}>
+                {t(`tenders.readiness.state.${state}`)}
+              </span>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+};
+
+/** The one step the tender waits on, with the action that moves it when this person may take it. */
+const TenderNextStep = ({
+  tender,
+  steps,
+  openCount,
+  canManage,
+  onOpenTab,
+}: {
+  tender: TenderResponse;
+  steps: TenderReadinessStep[];
+  openCount: number;
+  canManage: boolean;
+  onOpenTab: (tab: "checklist" | "plan" | "estimate") => void;
+}) => {
+  const { t } = useI18n();
+  const step = steps.find((item) => item.active);
+  if (!step) return null;
+  let text: string;
+  let action: ReactNode = null;
+  if (step.key === "planning") {
+    const canAssign = canManage && tender.status === "Preparing" && tender.operationalProjectId;
+    text = t(canAssign ? "tenders.next.planning.manager" : "tenders.next.planning.waiting");
+    if (canAssign)
+      action = (
+        <Button
+          variant="outline"
+          size="sm"
+          className="w-full sm:w-auto"
+          onClick={() => onOpenTab("plan")}
+        >
+          <ClipboardList className="mr-2 h-4 w-4" />
+          {t("tenders.next.planning.action")}
+        </Button>
+      );
+  } else if (step.key === "dossier") {
+    text =
+      openCount > 0
+        ? t("tenders.next.dossier.open", { count: openCount })
+        : t("tenders.next.dossier.verify");
+    action = (
+      <Button
+        variant="outline"
+        size="sm"
+        className="w-full sm:w-auto"
+        onClick={() => onOpenTab("checklist")}
+      >
+        {t("tenders.next.dossier.action")}
+      </Button>
+    );
+  } else if (step.key === "finance") {
+    text = t("tenders.next.finance");
+  } else if (step.key === "estimate") {
+    text = t("tenders.next.estimate");
+    action = (
+      <Button
+        variant="outline"
+        size="sm"
+        className="w-full sm:w-auto"
+        onClick={() => onOpenTab("estimate")}
+      >
+        {t("tenders.next.submit.action")}
+      </Button>
+    );
+  } else if (step.key === "gate") {
+    text = t("tenders.next.gate");
+  } else {
+    text = t("tenders.next.submit");
+    action = (
+      <Button
+        variant="outline"
+        size="sm"
+        className="w-full sm:w-auto"
+        onClick={() => onOpenTab("estimate")}
+      >
+        {t("tenders.next.submit.action")}
+      </Button>
+    );
+  }
+  return (
+    <section
+      data-testid="tender-next-step"
+      aria-label={t("tenders.next.title")}
+      className="flex flex-col gap-2 rounded-lg border border-border bg-card p-3 sm:flex-row sm:items-center sm:justify-between"
+    >
+      <p className="min-w-0 text-sm text-foreground">
+        <span className="font-semibold">{t("tenders.next.title")}: </span>
+        {text}
+      </p>
+      {action}
+    </section>
+  );
+};
+
 const TenderPlanTab = ({
   tender,
   packages,
-  financePackages,
+  readiness,
   canManage,
   loadError,
   onRetry,
 }: {
   tender: TenderResponse;
   packages: DepartmentWorkPackageResponse[];
-  financePackages: DepartmentWorkPackageResponse[];
+  readiness: TenderReadinessStep[];
   canManage: boolean;
   loadError: string | null;
   onRetry: () => void;
 }) => {
   const { t, lang } = useI18n();
   const active = packages.filter((item) => item.status !== "Cancelled");
-  const cancelled = tender.status === "Cancelled";
-  const hasPassedSubmission = ["Submitted", "Won", "Lost"].includes(tender.status);
-  const complete =
-    hasPassedSubmission ||
-    (active.length > 0 && active.every((item) => item.status === "Completed"));
-  const financeApproved =
-    hasPassedSubmission ||
-    financePackages.some(
-      (item) =>
-        item.operationalProjectId === tender.operationalProjectId &&
-        item.financeReview?.status === "Approved",
-    );
-  const dossierReady = hasPassedSubmission || isTenderChecklistEvidenceReady(tender);
-  const processStages = [
-    { key: "received", done: true, active: false },
-    { key: "planning", done: complete, active: !cancelled && !complete },
-    { key: "dossier", done: dossierReady, active: !cancelled && complete && !dossierReady },
-    {
-      key: "review",
-      done: financeApproved,
-      active: !cancelled && dossierReady && !financeApproved,
-    },
-    {
-      key: "submitted",
-      done: hasPassedSubmission,
-      active: !cancelled && financeApproved && tender.status === "Preparing",
-    },
-    {
-      key: "result",
-      done: ["Won", "Lost", "Cancelled"].includes(tender.status),
-      active: tender.status === "Submitted",
-    },
-  ];
+  const complete = readiness.find((step) => step.key === "planning")?.done ?? false;
   return (
     <div className="space-y-3" data-testid="tender-plan-tab">
-      <div className="pb-1" data-testid="tender-process-overview">
-        <ol className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-6">
-          {processStages.map((stage, index) => (
-            <li
-              key={stage.key}
-              className={cn(
-                "rounded-lg border px-3 py-2 text-xs",
-                stage.done && "border-success/30 bg-success-soft text-success-strong",
-                stage.active && !stage.done && "border-primary/30 bg-primary/5 text-primary",
-                !stage.done && !stage.active && "border-border bg-muted/30 text-muted-foreground",
-              )}
-            >
-              <div className="mb-1 font-semibold">{index + 1}</div>
-              <div>{t(`tenders.process.${stage.key}`)}</div>
-            </li>
-          ))}
-        </ol>
-      </div>
+      <TenderReadinessList steps={readiness} />
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div className="min-w-0">
           <h2 className="text-base font-semibold text-foreground">{t("tenders.plan.title")}</h2>
@@ -2041,6 +2176,8 @@ const AdminTenderDetail = () => {
   const navigate = useNavigate();
 
   const [tender, setTender] = useState<TenderResponse | null>(null);
+  const [activeTab, setActiveTab] = useState("checklist");
+  const [estimateApproved, setEstimateApproved] = useState<boolean | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [timeline, setTimeline] = useState<TenderTimelineEvent[] | null>(null);
@@ -2094,6 +2231,11 @@ const AdminTenderDetail = () => {
         ),
       );
       setFinancePackages(data.items.filter((item) => item.purpose === "FinanceTenderReview"));
+      // The estimate tab keeps this current once it is opened; a failed load leaves it unknown.
+      const estimates = await adminApi.listTenderEstimates(tenderId).catch(() => null);
+      setEstimateApproved(
+        estimates ? estimates.data.some((item) => item.status === "Approved") : null,
+      );
     } catch (cause) {
       setPlanPackages([]);
       setFinancePackages([]);
@@ -2134,19 +2276,12 @@ const AdminTenderDetail = () => {
     () => tender?.status === "Won" || tender?.status === "Lost" || tender?.status === "Cancelled",
     [tender?.status],
   );
-  const tenderPlanReady = useMemo(() => {
-    const active = planPackages.filter((item) => item.status !== "Cancelled");
-    return active.length > 0 && active.every((item) => item.status === "Completed");
-  }, [planPackages]);
-  const tenderFinanceReady = useMemo(
+  const readinessSteps = useMemo(
     () =>
-      financePackages.some(
-        (item) =>
-          item.operationalProjectId === tender?.operationalProjectId &&
-          item.financeReview?.status === "Approved",
-      ),
-    [financePackages, tender?.operationalProjectId],
+      tender ? getTenderReadiness(tender, planPackages, financePackages, estimateApproved) : [],
+    [tender, planPackages, financePackages, estimateApproved],
   );
+  const stepDone = (key: string) => readinessSteps.find((step) => step.key === key)?.done ?? false;
 
   const showDeadlineAlert = useMemo(() => {
     if (!tender || isTerminal) return false;
@@ -2328,10 +2463,20 @@ const AdminTenderDetail = () => {
               </div>
             ) : null}
 
-            <Tabs defaultValue="checklist" className="min-w-0 w-full">
+            {planError ? null : (
+              <TenderNextStep
+                tender={tender}
+                steps={readinessSteps}
+                openCount={countOpenChecklistItems(tender.checklistItems)}
+                canManage={canManage}
+                onOpenTab={setActiveTab}
+              />
+            )}
+
+            <Tabs value={activeTab} onValueChange={setActiveTab} className="min-w-0 w-full">
               <TabsList
                 data-testid="tender-detail-tabs"
-                className="grid h-auto w-full grid-cols-2 gap-1 rounded-lg bg-muted p-1 sm:grid-cols-3 xl:grid-cols-5"
+                className="grid h-auto w-full grid-cols-2 gap-1 rounded-lg bg-muted p-1 sm:grid-cols-3 md:grid-cols-5"
               >
                 <TabsTrigger
                   value="info"
@@ -2353,7 +2498,7 @@ const AdminTenderDetail = () => {
                   className="h-full min-w-0 whitespace-normal px-2 py-2 text-center text-xs sm:text-sm"
                 >
                   <Calendar className="mr-1 h-4 w-4 shrink-0" />
-                  {t("tenders.plan.title")}
+                  {t("tenders.detail.tab.planAssign")}
                 </TabsTrigger>
                 <TabsTrigger
                   value="estimate"
@@ -2368,7 +2513,7 @@ const AdminTenderDetail = () => {
                   className="col-span-2 h-full min-w-0 whitespace-normal px-2 py-2 text-center text-xs sm:col-span-1 sm:text-sm"
                 >
                   <Trophy className="mr-1 h-4 w-4 shrink-0" />
-                  {t("tenders.detail.tab.result")}
+                  {t("tenders.detail.tab.resultHistory")}
                 </TabsTrigger>
               </TabsList>
 
@@ -2399,7 +2544,7 @@ const AdminTenderDetail = () => {
                 <TenderPlanTab
                   tender={tender}
                   packages={planPackages}
-                  financePackages={financePackages}
+                  readiness={readinessSteps}
                   canManage={canManage}
                   loadError={planError}
                   onRetry={() => void fetchPlan()}
@@ -2413,9 +2558,10 @@ const AdminTenderDetail = () => {
                   canSubmit={canSubmit}
                   canMarkResult={canMarkResult}
                   canApprove={canApproveEstimate}
-                  planReady={tenderPlanReady}
-                  financeReady={tenderFinanceReady}
+                  planReady={stepDone("planning")}
+                  financeReady={stepDone("finance")}
                   onTenderChanged={setTender}
+                  onApprovedChange={setEstimateApproved}
                 />
               </TabsContent>
 
