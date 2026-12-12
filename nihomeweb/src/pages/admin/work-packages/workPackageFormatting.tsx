@@ -6,6 +6,12 @@ import { formatMoney, formatNumber } from "@/lib/displaySettings";
  */
 export const money = (value: number, currency?: string | null) => formatMoney(value, currency);
 
+/** A task without a KPI is confirmed, not "KPI verified"; one with a KPI keeps the KPI wording. */
+export const verifyTaskTextKeys = (task: { kpiDefinitionId?: number | null }) =>
+  task.kpiDefinitionId
+    ? { action: "workPackages.action.verify", toast: "workPackages.toast.verified" }
+    : { action: "workPackages.action.confirmTask", toast: "workPackages.toast.confirmedTask" };
+
 export const formatPriceNumber = (value: number) =>
   formatNumber(value, undefined, { maximumFractionDigits: 4 });
 

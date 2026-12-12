@@ -1,6 +1,6 @@
 import { useDepartmentWorkPackages } from "./work-packages/useDepartmentWorkPackages";
 import { newPriceLine } from "./work-packages/workPackageFormatting";
-import { money } from "./work-packages/workPackageFormatting";
+import { money, verifyTaskTextKeys } from "./work-packages/workPackageFormatting";
 import {
   Field,
   ChoiceGrid,
@@ -1325,11 +1325,7 @@ const DepartmentWorkPackages = () => {
                                 </Button>
                                 <Button size="sm" onClick={() => void verifyTask(task)}>
                                   <CheckCircle2 className="mr-2 h-4 w-4" />
-                                  {t(
-                                    task.kpiDefinitionId
-                                      ? "workPackages.action.verify"
-                                      : "workPackages.action.confirmTask",
-                                  )}
+                                  {t(verifyTaskTextKeys(task).action)}
                                 </Button>
                               </>
                             )}
