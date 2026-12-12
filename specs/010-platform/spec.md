@@ -195,7 +195,7 @@ Mọi chuỗi giao diện có Việt, Anh, Trung, Nhật. Nội dung người d�
 1. **Given** màn hình quản lý của một loại nội dung, **Then** chỉ nhập tên tiếng Việt. Tên Anh, Trung, Nhật sửa ở Dịch nội dung.
 2. **Given** sửa tên tiếng Việt, **Then** giữ bản dịch đã nhập và cập nhật các giá trị tạm chưa dịch.
 3. **Given** trường có cấu trúc JSON, **Then** bản dịch giữ đúng khóa, kiểu, số phần tử và thứ tự như bản tiếng Việt.
-4. **Given** quyền xem và quản lý dịch nội dung, **Then** xem để mở, quản lý để lưu hoặc đặt lại.
+4. **Given** quyền xem và quản lý dịch nội dung, **Then** xem để mở, quản lý để lưu hoặc đặt lại. Chữ giao diện dùng quyền riêng.
 5. **Given** thực thể có `NameVi`, `Name`, `NameZh`, `NameJa`, **Then** mọi đường ghi (tạo, seed, migration, tự tạo kiểu cũ) điền đủ bốn ngôn ngữ, không dựa vào dự phòng khi đọc.
 
 ---
@@ -259,7 +259,7 @@ Khách truy cập xem website, nộp hồ sơ tuyển dụng, gửi liên hệ. 
 - **FR-006** (Implemented): Mọi giá trị nghiệp vụ ADMIN cấu hình (hạn mức A và B, ngưỡng nhắc việc, chu kỳ nhắc, giới hạn tệp, chu kỳ kiểm tra Drive, hạn khiếu nại KPI, tiêu đề và nội dung email) MUST đọc từ `site_settings`, `KpiSettings` hoặc dữ liệu chuẩn qua backend. Ngưỡng an toàn kỹ thuật MUST tách khỏi cài đặt nghiệp vụ, được tài liệu hóa, hiển thị giới hạn hiệu lực trong giao diện ADMIN và MUST NOT cắt giá trị đã cấu hình một cách im lặng.
 - **FR-007** (Implemented): Mọi email ứng dụng MUST có tiêu đề và nội dung sửa được ở `/admin/email-templates`, xem trước nội dung thật, danh sách biến có tài liệu, kết xuất biến ở server có mã hóa HTML, và xác thực mẫu ở server.
 - **FR-008** (Implemented): Thông báo trong ứng dụng MUST có trung tâm, phân theo phân hệ, đánh dấu đã đọc, xóa, mở bản ghi.
-- **FR-009** (Implemented): Mọi chuỗi giao diện MUST dùng khóa i18n, có bản Việt, Anh, Trung, Nhật. Nội dung người dùng quản lý MUST dịch được ở Dịch nội dung. Tạo hoặc đổi nội dung dịch được MUST đăng ký ở Dịch nội dung trong cùng thay đổi.
+- **FR-009** (Implemented): Mọi chuỗi giao diện MUST dùng khóa i18n, có bản Việt, Anh, Trung, Nhật. Nội dung người dùng quản lý MUST dịch được ở Dịch nội dung. Tạo hoặc đổi nội dung dịch được MUST đăng ký ở Dịch nội dung trong cùng thay đổi. Mọi vai trò nghiệp vụ MUST có sẵn quyền dịch nội dung (`content.entity-translations`), ADMIN thu hồi được; quyền đó MUST NOT cho sửa chữ giao diện (`content.translations`).
 - **FR-010** (Implemented): Xóa vĩnh viễn gốc nghiệp vụ MUST theo "Permanent Aggregate Deletion" của `docs/application_developer.md` (hiến pháp, Hard delete): xem ảnh hưởng, mã xác nhận, token kế hoạch tính lại trong giao dịch, một giao dịch, dọn tệp qua dịch vụ tài liệu.
 - **FR-011** (Implemented): Tải tệp MUST theo giới hạn cấu hình cho từng loại (mặc định: hợp đồng, thiết kế, tài liệu dự án 100 MB; thầu, hồ sơ năng lực, báo giá, RFQ, khách hàng, công việc 20 MB; ảnh website 5 MB, CV 20 MB), chỉ nhận định dạng cho phép, và gửi theo từng phần khi lớn hơn 8 MB. BOQ 20 MB và thư viện quy trình (tệp 25 MB, ảnh 10 MB) là ngưỡng cố định.
 - **FR-012** (Implemented): Hệ thống MUST ghi nhật ký thao tác có cấu trúc: thao tác, kết quả, mã bản ghi an toàn, lý do hoặc mã lỗi, mã tương quan. MUST NOT ghi thông tin xác thực, mã thông báo, thân yêu cầu đầy đủ hay dữ liệu khách nhạy cảm, và MUST NOT ghi thành công trước khi ghi bền vững xong (hiến pháp, Errors and logs).

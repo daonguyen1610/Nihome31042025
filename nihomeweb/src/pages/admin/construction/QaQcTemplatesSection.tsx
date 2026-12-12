@@ -46,7 +46,7 @@ export function QaQcTemplatesSection({
   const { toast } = useToast();
   const { has } = usePermissions();
   const canManageTemplates = has(ADMIN_PERMS.constructionQaQcTemplateManage);
-  const canViewTranslations = has(ADMIN_PERMS.translations);
+  const canViewTranslations = has(ADMIN_PERMS.entityTranslations);
   const [templates, setTemplates] = useState<QaQcTemplateResponse[]>([]);
   const [open, setOpen] = useState(false);
   const [acting, setActing] = useState(false);

@@ -40,6 +40,8 @@
     { "module": "content.slideshow", "action": "manage" },
     { "module": "content.translations", "action": "view" },
     { "module": "content.translations", "action": "manage" },
+    { "module": "content.entity-translations", "action": "view" },
+    { "module": "content.entity-translations", "action": "manage" },
 
     { "module": "system.settings", "action": "view" },
     { "module": "system.settings", "action": "manage" },
@@ -581,7 +583,7 @@
         "crm.contracts.view",
         "design.projects.view",
         "design.basic.view",
-        "permit.checklists.**", "content.translations.view", "content.translations.manage",
+        "permit.checklists.**",
         "profile.me.*"
       ]
     },

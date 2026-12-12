@@ -694,7 +694,7 @@ const AdminLayout = ({ children }: { children: ReactNode }) => {
             to: "/admin/translations",
             label: t("nav.translations"),
             icon: Languages,
-            permission: ADMIN_PERMS.translations,
+            permission: [ADMIN_PERMS.translations, ADMIN_PERMS.entityTranslations],
           },
           {
             to: "/admin/master-data",

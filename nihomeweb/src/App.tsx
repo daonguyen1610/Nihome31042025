@@ -831,7 +831,13 @@ const App = () => (
                         <Route path="/admin/email-queue" element={<ApprovalEmailQueue />} />
                         <Route path="/admin/settings" element={<SettingsCenter />} />
                       </Route>
-                      <Route element={<RequirePermission code={ADMIN_PERMS.translations} />}>
+                      <Route
+                        element={
+                          <RequirePermission
+                            code={[ADMIN_PERMS.translations, ADMIN_PERMS.entityTranslations]}
+                          />
+                        }
+                      >
                         <Route
                           path="/admin/languages"
                           element={<Navigate to="/admin/translations" replace />}

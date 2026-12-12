@@ -1520,7 +1520,7 @@ Vai trò nghiệp vụ được tạo sẵn và chỉnh ở **Quản lý vai tr�
 | Kiến trúc sư, Kỹ sư kết cấu, Kỹ sư MEP (`ARCHITECT`, `STRUCT_ENGINEER`, `MEP_ENGINEER`) | Hồ sơ thiết kế, công việc và bản vẽ theo bộ môn. Không duyệt, không chốt phương án, không phát hành IFC. Không tự tạo Dự án hay khởi tạo luồng từ Cơ hội |
 | PM (`PM`) | Quản lý dự án được giao (không tạo được bản ghi bán hàng). Đại diện Phòng CM: chuẩn bị thi công, duyệt độc lập, xuất bản mẫu checklist pháp lý, kích hoạt pháp lý |
 | Chỉ huy trưởng (`SITE_COMMANDER`), QA/QC (`SITE_QAQC`) | Việc tại công trường: đề xuất nguồn lực, nhật ký, QA/QC, punchlist, HSE |
-| Pháp lý (`LEGAL_OFFICER`) | Soạn mẫu checklist pháp lý, quản lý giấy phép. Mở **Bản dịch** để dịch nội dung; quyền này cũng cho thêm, sửa, xóa chữ giao diện |
+| Pháp lý (`LEGAL_OFFICER`) | Soạn mẫu checklist pháp lý, quản lý giấy phép |
 | QS công trường (`SITE_QS`) | Đo bóc, nghiệm thu khối lượng, VO và đề xuất nguồn lực tại công trường |
 | QS đấu thầu (`TENDER_QS`) | Dự toán, BOQ và hồ sơ thầu; soát chi phí khi nộp thầu |
 | Kế toán (`ACCOUNTANT`) | Xem hợp đồng đầu ra và đầu vào trên toàn danh mục dự án; cập nhật lịch thu/chi, kế toán phụ trách, ngày thu/chi thực tế; đề nghị thanh toán. Không tạo/sửa thông tin chính, ký, đính kèm, phụ lục, VO hay xóa hợp đồng |
@@ -1746,7 +1746,7 @@ Hệ thống hỗ trợ tiếng Việt (`vi`, ngôn ngữ gốc), tiếng Anh (`
 - Màn hình quản lý của từng loại chỉ giữ tên tiếng Việt; tên Anh, Trung, Nhật sửa ở đây. Sửa tên tiếng Việt giữ nguyên bản dịch đã nhập và cập nhật các giá trị tạm chưa dịch.
 - Danh sách hiện tiến độ dịch cho ba ngôn ngữ. **Đặt lại** xóa bản dịch của mục và quay về nội dung gốc.
 - Trường có cấu trúc (JSON) phải giữ đúng khóa, kiểu, số phần tử và thứ tự như bản tiếng Việt.
-- Quyền: quyền xem dịch nội dung để mở, quyền quản lý dịch nội dung để lưu hoặc đặt lại (kể cả khi gửi tên dịch kèm danh mục hay nhóm vai trò).
+- Quyền: **Xem bản dịch nội dung** để mở, **Dịch nội dung** để lưu hoặc đặt lại (kể cả khi gửi tên dịch kèm danh mục hay nhóm vai trò). Mọi vai trò nghiệp vụ có sẵn hai quyền này; quản trị viên thu hồi được ở **Quản lý vai trò**. Tab **Dịch giao diện** cần quyền riêng **Xem chữ giao diện**, và **Quản lý chữ giao diện** để thêm, sửa, xóa khóa.
 
 ---
 

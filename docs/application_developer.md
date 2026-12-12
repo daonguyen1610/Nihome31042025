@@ -99,6 +99,11 @@ Nguyên tắc thiết kế:
   dụng, master data, logo khách hàng): bản dịch lưu cho `Name`, còn màn CRUD
   vẫn sửa bản tiếng Việt gốc. Bản dịch có cấu trúc được validate đệ quy theo
   shape JSON của bản tiếng Việt trước khi lưu.
+- Quyền dịch: `/api/translations/entity/*` và tên dịch gửi kèm danh mục hay
+  nhóm vai trò dùng `content.entity-translations` (`view`, `manage`). Khóa giao
+  diện (`/api/translations/admin`, `pair`, `bulk`, `key/*`) dùng
+  `content.translations`. `RbacSeeder` cấp quyền nội dung một lần cho mọi vai trò
+  nghiệp vụ và bộ quyền phòng khi quyền mới xuất hiện trong catalog.
 - Category đã bản địa hoá giữ cột ngôn ngữ riêng để tương thích truy vấn public.
   Giá trị fallback copy từ nguồn không chứng minh đã dịch; marker trong
   `entity_translations` ghi nhận bản dịch cố ý giống nguồn.

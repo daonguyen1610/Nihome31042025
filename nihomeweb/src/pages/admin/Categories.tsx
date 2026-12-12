@@ -86,7 +86,7 @@ const Categories = () => {
   const { t, lang } = useI18n();
   const { toast } = useToast();
   const { has } = usePermissions();
-  const canViewTranslations = has(ADMIN_PERMS.translations);
+  const canViewTranslations = has(ADMIN_PERMS.entityTranslations);
   const [searchParams, setSearchParams] = useSearchParams();
   const kind = parseTab(searchParams.get("tab"));
 

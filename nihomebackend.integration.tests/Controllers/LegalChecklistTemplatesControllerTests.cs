@@ -100,6 +100,12 @@ public sealed class LegalChecklistTemplatesControllerTests(NihomeWebApplicationF
         (await Client.DeleteAsync(path)).EnsureSuccessStatusCode();
         (await Translated()).Should().Be(0);
         (await Chinese("nameZh")).Should().Be("Pháp lý nhà máy");
+        // Translating content does not open the interface text.
+        (await Post("/api/translations/pair", new { key = "common.save", vi = "x", en = "x" }))
+            .StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        (await Client.DeleteAsync("/api/translations/key/common.save")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        await Login("USER");
+        (await Client.GetAsync("/api/translations/entity/types")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
     }
 
     private Task Login(string role) => AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, role));

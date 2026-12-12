@@ -371,7 +371,7 @@ const EmploymentTypes = () => {
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            {has("content.translations.view") && (
+            {has("content.entity-translations.view") && (
               <Button asChild type="button" variant="outline" size="sm">
                 <Link
                   to={`/admin/translations?tab=entity&type=${

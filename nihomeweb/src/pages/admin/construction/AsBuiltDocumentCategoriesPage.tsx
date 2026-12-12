@@ -84,7 +84,7 @@ export default function AsBuiltDocumentCategoriesPage() {
   const { toast } = useToast();
   const { has } = usePermissions();
   const canManage = has(ADMIN_PERMS.constructionAsBuiltCategoriesManage);
-  const canViewTranslations = has(ADMIN_PERMS.translations);
+  const canViewTranslations = has(ADMIN_PERMS.entityTranslations);
 
   const [items, setItems] = useState<AsBuiltDocumentCategoryResponse[]>([]);
   const [loading, setLoading] = useState(true);

@@ -116,7 +116,7 @@ public class TranslationsController(
 
     /// <summary>List entity types with their translatable fields.</summary>
     [HttpGet("entity/types")]
-    [RequirePermission("content.translations", "view")]
+    [RequirePermission(EntityTypes.PermissionModule, "view")]
     public IActionResult GetEntityTypes()
     {
         var types = EntityDefinitions.Select(definition => new
@@ -131,7 +131,7 @@ public class TranslationsController(
 
     /// <summary>Get all entities of a type with their translation status.</summary>
     [HttpGet("entity/{entityType}")]
-    [RequirePermission("content.translations", "view")]
+    [RequirePermission(EntityTypes.PermissionModule, "view")]
     public async Task<IActionResult> GetEntitiesWithTranslationStatus(string entityType)
     {
         if (!EntityDefinitions.TryGetValue(entityType, out var definition))
@@ -370,7 +370,7 @@ public class TranslationsController(
 
     /// <summary>Get all translations for a specific entity (admin edit form).</summary>
     [HttpGet("entity/{entityType}/{entityId:int}")]
-    [RequirePermission("content.translations", "view")]
+    [RequirePermission(EntityTypes.PermissionModule, "view")]
     public async Task<IActionResult> GetEntityTranslations(string entityType, int entityId)
     {
         // Build original as Dictionary so keys stay PascalCase (matching fields array)
@@ -581,7 +581,7 @@ public class TranslationsController(
 
     /// <summary>Save translations for an entity in a specific language.</summary>
     [HttpPost("entity/{entityType}/{entityId:int}")]
-    [RequirePermission("content.translations", "manage")]
+    [RequirePermission(EntityTypes.PermissionModule, "manage")]
     public async Task<IActionResult> SaveEntityTranslations(
         string entityType, int entityId, [FromBody] SaveEntityTranslationsRequest req)
     {
@@ -754,7 +754,7 @@ public class TranslationsController(
 
     /// <summary>Delete all translations for an entity.</summary>
     [HttpDelete("entity/{entityType}/{entityId:int}")]
-    [RequirePermission("content.translations", "manage")]
+    [RequirePermission(EntityTypes.PermissionModule, "manage")]
     public async Task<IActionResult> DeleteEntityTranslations(string entityType, int entityId)
     {
         if (!EntityDefinitions.ContainsKey(entityType))

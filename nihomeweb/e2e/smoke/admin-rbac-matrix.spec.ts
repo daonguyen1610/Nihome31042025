@@ -549,9 +549,11 @@ test.describe("Phase 6 — RBAC matrix per seeded role", () => {
       // single-use refresh token. Full-access roles exercise every admin route,
       // so allow enough time for those real login and navigation round-trips.
       test.setTimeout(240_000);
-      const denials = denied(c.allowed);
+      // Every position translates content, so each role reaches the translations page.
+      const allowed = [...new Set<Path>([...c.allowed, "/admin/translations"])];
+      const denials = denied(allowed);
 
-      for (const path of c.allowed) {
+      for (const path of allowed) {
         await loginInBrowserAs(page, c.user);
         await page.goto(path);
         await expect(page, `${c.user.role} should reach ${path}`).toHaveURL(reachableUrl(path));

@@ -1,6 +1,7 @@
 using System.Reflection;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using NihomeBackend.Constants;
 using NihomeBackend.Models.Rbac;
 
 namespace NihomeBackend.Data;
@@ -49,6 +50,8 @@ public static class RbacSeeder
             permission.Module == "design.projects" && permission.Action == "close");
         var peopleDirectoryIsNew = !db.Permissions.Any(permission =>
             permission.Module == PeopleDirectoryModule && permission.Action == "view");
+        var contentTranslationIsNew = !db.Permissions.Any(permission =>
+            permission.Module == EntityTypes.PermissionModule);
 
         SeedPermissions(db, catalog);
         SeedRoleGroups(db, bundle);
@@ -62,27 +65,36 @@ public static class RbacSeeder
         RemoveAccidentalDesignLeadDeletionGrant(db);
         SeedNewLegalTemplatePermissions(db, newLegalTemplateActions);
         if (closingDossiersIsNew) GrantDossierClosingToDesignHead(db);
-        if (peopleDirectoryIsNew) GrantPeopleDirectoryToBusinessRoles(db);
+        // Every NICON position assigns or receives work, so each starts with the staff directory.
+        if (peopleDirectoryIsNew) GrantToAllStaff(db, PeopleDirectoryModule, "view");
+        // Owner decision 2026-12-13: every position translates content.
+        if (contentTranslationIsNew) GrantToAllStaff(db, EntityTypes.PermissionModule, "view", "manage");
         BackfillUserRoleEntityIds(db);
     }
 
     private const string PeopleDirectoryModule = "people.directory";
 
-    private static void GrantPeopleDirectoryToBusinessRoles(AppDbContext db)
+    /// <summary>
+    /// Gives every business role and department template a permission that is new in the catalog.
+    /// Runs once, so a later revoke by an administrator stays. Website accounts (USER) never get it.
+    /// </summary>
+    private static void GrantToAllStaff(AppDbContext db, string module, params string[] actions)
     {
-        // Every NICON position assigns or receives work, so every business role and every
-        // department template starts with the staff directory. Granted once: an administrator
-        // who later revokes it keeps that choice. Website accounts (USER) never get it.
-        var permission = db.Permissions.SingleOrDefault(item =>
-            item.Module == PeopleDirectoryModule && item.Action == "view");
-        if (permission is null) return;
+        var permissionIds = db.Permissions
+            .Where(item => item.Module == module && actions.Contains(item.Action))
+            .Select(item => item.Id).ToList();
+        var roleIds = db.Roles.Where(role => !role.IsSystem).Select(role => role.Id).ToList();
+        var groupIds = db.RoleGroups.Select(group => group.Id).ToList();
         var now = DateTime.UtcNow;
-        foreach (var roleId in db.Roles.Where(role => !role.IsSystem).Select(role => role.Id).ToList())
-            if (!db.RolePermissions.Any(item => item.RoleId == roleId && item.PermissionId == permission.Id))
-                db.RolePermissions.Add(new RolePermission { RoleId = roleId, PermissionId = permission.Id, CreatedAt = now });
-        foreach (var groupId in db.RoleGroups.Select(group => group.Id).ToList())
-            if (!db.RoleGroupPermissions.Any(item => item.RoleGroupId == groupId && item.PermissionId == permission.Id))
-                db.RoleGroupPermissions.Add(new RoleGroupPermission { RoleGroupId = groupId, PermissionId = permission.Id, CreatedAt = now });
+        foreach (var permissionId in permissionIds)
+        {
+            foreach (var roleId in roleIds)
+                if (!db.RolePermissions.Any(item => item.RoleId == roleId && item.PermissionId == permissionId))
+                    db.RolePermissions.Add(new RolePermission { RoleId = roleId, PermissionId = permissionId, CreatedAt = now });
+            foreach (var groupId in groupIds)
+                if (!db.RoleGroupPermissions.Any(item => item.RoleGroupId == groupId && item.PermissionId == permissionId))
+                    db.RoleGroupPermissions.Add(new RoleGroupPermission { RoleGroupId = groupId, PermissionId = permissionId, CreatedAt = now });
+        }
         db.SaveChanges();
     }
 

@@ -514,34 +514,34 @@
   {
     "key": "rbac.perm.content.translations.view.label",
     "category": "rbac",
-    "vi": "Xem bản dịch nội dung",
-    "en": "View content translations",
-    "zh": "查看内容翻译",
-    "ja": "コンテンツ翻訳を表示"
+    "vi": "Xem chữ giao diện",
+    "en": "View interface text",
+    "zh": "查看界面文字",
+    "ja": "画面の文言を表示"
   },
   {
     "key": "rbac.perm.content.translations.view.description",
     "category": "rbac",
-    "vi": "Cho phép xem các cặp dịch tĩnh và bản dịch của thực thể.",
-    "en": "Allows viewing static translation pairs and entity translations.",
-    "zh": "允许查看静态翻译键值对以及实体翻译。",
-    "ja": "静的翻訳ペアおよびエンティティ翻訳の閲覧を許可します。"
+    "vi": "Cho phép xem chữ giao diện và bản dịch của chúng.",
+    "en": "Allows viewing interface text and its translations.",
+    "zh": "允许查看界面文字及其翻译。",
+    "ja": "画面の文言とその翻訳の閲覧を許可します。"
   },
   {
     "key": "rbac.perm.content.translations.manage.label",
     "category": "rbac",
-    "vi": "Quản lý bản dịch nội dung",
-    "en": "Manage content translations",
-    "zh": "管理内容翻译",
-    "ja": "コンテンツ翻訳を管理"
+    "vi": "Quản lý chữ giao diện",
+    "en": "Manage interface text",
+    "zh": "管理界面文字",
+    "ja": "画面の文言を管理"
   },
   {
     "key": "rbac.perm.content.translations.manage.description",
     "category": "rbac",
-    "vi": "Tạo, sửa và xoá bản dịch tĩnh cũng như bản dịch của thực thể.",
-    "en": "Create, edit and delete static translation pairs and entity translations.",
-    "zh": "创建、编辑和删除静态翻译键值对及实体翻译。",
-    "ja": "静的翻訳ペアおよびエンティティ翻訳の作成・編集・削除を行います。"
+    "vi": "Thêm, sửa, xóa chữ giao diện và bản dịch của chúng.",
+    "en": "Add, edit and delete interface text and its translations.",
+    "zh": "新增、编辑和删除界面文字及其翻译。",
+    "ja": "画面の文言と翻訳の追加、編集、削除を許可します。"
   },
   {
     "key": "rbac.perm.system.settings.view.label",
@@ -2910,5 +2910,9 @@
     "en": "Tender BOQ, estimates, tender documents and supplier prices for quotations.",
     "zh": "投标 BOQ、预算、投标文件以及报价所需的供应商价格。",
     "ja": "入札 BOQ、見積、入札書類、見積用の仕入先価格を担当します。"
-  }
+  },
+  {"key": "rbac.perm.content.entity-translations.view.label", "category": "rbac", "vi": "Xem bản dịch nội dung", "en": "View content translations", "zh": "查看内容翻译", "ja": "コンテンツ翻訳を表示"},
+  {"key": "rbac.perm.content.entity-translations.view.description", "category": "rbac", "vi": "Cho phép xem bản dịch của nội dung.", "en": "Allows viewing content translations.", "zh": "允许查看内容翻译。", "ja": "コンテンツ翻訳の閲覧を許可します。"},
+  {"key": "rbac.perm.content.entity-translations.manage.label", "category": "rbac", "vi": "Dịch nội dung", "en": "Translate content", "zh": "翻译内容", "ja": "コンテンツを翻訳"},
+  {"key": "rbac.perm.content.entity-translations.manage.description", "category": "rbac", "vi": "Lưu và đặt lại bản dịch của nội dung.", "en": "Save and reset content translations.", "zh": "保存和重置内容翻译。", "ja": "コンテンツ翻訳の保存とリセットを許可します。"}
 ]

@@ -194,6 +194,8 @@ export const ADMIN_PERMS = {
   settingsManage: "system.settings.manage",
   translations: "content.translations.view",
   translationsManage: "content.translations.manage",
+  entityTranslations: "content.entity-translations.view",
+  entityTranslationsManage: "content.entity-translations.manage",
   emailTemplates: "system.settings.manage",
   activityLog: "system.audit.view",
   users: "users.view",

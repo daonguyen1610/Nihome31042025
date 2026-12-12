@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using NihomeBackend.Constants;
 using NihomeBackend.Models.DTOs.Requests;
 using NihomeBackend.Models.DTOs.Responses;
 using NihomeBackend.Services;
@@ -55,7 +56,7 @@ public class RbacController(
     {
         if (!await RequirePermissionAsync(PermManage, ct)) return Forbid();
         if ((req.Names.En != null || req.Names.Zh != null || req.Names.Ja != null) &&
-            !await RequirePermissionAsync("content.translations.manage", ct)) return Forbid();
+            !await RequirePermissionAsync(EntityTypes.ManagePermission, ct)) return Forbid();
         var actorId = GetCurrentUserId();
         if (actorId <= 0) return Unauthorized();
         var result = await roles.CreateRoleGroupAsync(req, actorId, ct);
@@ -70,7 +71,7 @@ public class RbacController(
     {
         if (!await RequirePermissionAsync(PermManage, ct)) return Forbid();
         if ((req.Names.En != null || req.Names.Zh != null || req.Names.Ja != null) &&
-            !await RequirePermissionAsync("content.translations.manage", ct)) return Forbid();
+            !await RequirePermissionAsync(EntityTypes.ManagePermission, ct)) return Forbid();
         var actorId = GetCurrentUserId();
         if (actorId <= 0) return Unauthorized();
         return MapGroupWrite(await roles.UpdateRoleGroupAsync(id, req, actorId, ct));
