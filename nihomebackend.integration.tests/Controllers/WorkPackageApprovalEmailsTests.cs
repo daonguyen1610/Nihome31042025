@@ -189,6 +189,21 @@ public sealed class WorkPackageApprovalEmailsTests(NihomeWebApplicationFactory f
     }
 
     [Fact]
+    public async Task FinanceReview_RefusesAnApproverOutsideTheFinanceDepartment_WithAStableCode()
+    {
+        var seed = await SeedAsync(true);
+        var procurementId = await UserIdAsync("PROCUREMENT");
+        await AuthTestHelper.AuthenticateAsync(Client, AuthTestHelper.LoginAsSuperAdminAsync);
+
+        var refused = await Client.PostAsJsonAsync(seed.Path + "/approval-email-preview", new { approverUserId = procurementId });
+
+        refused.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        var body = await ReadJsonAsync(refused);
+        body.GetProperty("code").GetString().Should().Be(WorkPackageApprovalEmailService.FinanceApproverNotEligibleCode);
+        (await EmailsAsync(seed.PackageId)).Should().BeEmpty();
+    }
+
+    [Fact]
     public async Task Cc_IsLimitedToPeopleWhoCanOpenThePackage()
     {
         // Decision 11/12/2026: the CC list and the server accept only people who can view the work package.
@@ -278,7 +293,7 @@ public sealed class WorkPackageApprovalEmailsTests(NihomeWebApplicationFactory f
         var department = await db.RoleGroups.SingleAsync(item => item.Code == (finance ? "FINANCE" : "PROCUREMENT"));
         // A dedicated recipient keeps negative tests from changing shared role accounts.
         var leadRole = await db.Roles.SingleAsync(item => item.Code == (finance ? "ACCOUNTANT" : "PROCUREMENT"));
-        var lead = new ApplicationUser { Email = $"review-{Guid.NewGuid():N}@example.test", FullName = "Trưởng phòng An Phú", PhoneNumber = "0901234567", RoleEntityId = leadRole.Id, Role = UserRole.USER };
+        var lead = new ApplicationUser { Email = $"review-{Guid.NewGuid():N}@example.test", FullName = "Trưởng phòng An Phú", PhoneNumber = "0901234567", RoleEntityId = leadRole.Id, DepartmentRoleGroupId = department.Id, Role = UserRole.USER };
         var customer = new Customer { Name = "Nhà máy An Phú", SourceCode = "referral" };
         var project = new OperationalProject { Code = $"APP-{Guid.NewGuid():N}"[..25], Name = "Cải tạo MEP An Phú", Customer = customer, ProjectManagerUserId = admin.Id };
         var package = new DepartmentWorkPackage

@@ -8,6 +8,7 @@ using NihomeBackend.Data;
 using NihomeBackend.Models;
 using NihomeBackend.Models.DTOs.Requests;
 using NihomeBackend.Models.DTOs.Responses;
+using NihomeBackend.Models.Rbac;
 
 namespace NihomeBackend.Services;
 
@@ -30,6 +31,7 @@ public sealed class WorkPackageApprovalEmailService(AppDbContext db, IDataProtec
     public const string FinanceReviewType = "FinanceReview";
     public const string BoqType = "ProjectBoqRevision";
     public const int MaxCc = 20;
+    public const string FinanceApproverNotEligibleCode = "WORK_PACKAGE_FINANCE_APPROVER_NOT_ELIGIBLE";
 
     private sealed record Flow(string CodePrefix, string RefType, string Label);
 
@@ -72,6 +74,10 @@ public sealed class WorkPackageApprovalEmailService(AppDbContext db, IDataProtec
             throw new DepartmentWorkPackageOperationException("Người duyệt phải khác người lập hồ sơ. Hãy chọn một người duyệt khác.");
         if (approver is null || !approver.IsActive || !await permissions.HasAsync(approver.Id, "work.packages.verify", ct))
             throw new DepartmentWorkPackageOperationException("Người duyệt phải đang hoạt động và có quyền duyệt nhóm công việc. Hãy chọn người duyệt khác.");
+        if (IsFinanceReview(package) && !(await FinanceMembersAsync([approver.Id], ct)).Contains(approver.Id))
+            throw new DepartmentWorkPackageOperationException(
+                "Hồ sơ rà soát tài chính chỉ do người của phòng Tài chính duyệt. Hãy chọn người duyệt khác.",
+                FinanceApproverNotEligibleCode, "approverUserId");
         var flow = FlowOf(recordType);
         await Emails.EnsureReachableAsync(flow.CodePrefix + ".requested", [approver.Id], ct);
         var cc = await NormalizeCcAsync(ccUserIds, approver.Id, ct);
@@ -150,14 +156,27 @@ public sealed class WorkPackageApprovalEmailService(AppDbContext db, IDataProtec
     /// any department: NICON chooses the approver per submission.
     /// </summary>
     public async Task<IReadOnlyList<WorkPackageApproverOption>> ListApproverCandidatesAsync(
-        DepartmentWorkPackage package, CancellationToken ct)
+        DepartmentWorkPackage package, int callerUserId, CancellationToken ct)
     {
         // People without an email are listed too, so the dialog can name them; choosing one is refused (FR-042).
         var users = await ListContactsAsync(package, includeWithoutEmail: true, ct);
         var approvers = await permissions.FilterByRolePermissionAsync(
             users.Select(user => user.UserId).ToList(), "work.packages.verify", ct);
-        return users.Where(user => approvers.Contains(user.UserId)).ToList();
+        var candidates = users.Where(user => approvers.Contains(user.UserId)).ToList();
+        if (!IsFinanceReview(package)) return candidates;
+        // The sender never approves their own record, so the Finance picker leaves them out.
+        var finance = await FinanceMembersAsync(candidates.Select(user => user.UserId).ToList(), ct);
+        return candidates.Where(user => finance.Contains(user.UserId) && user.UserId != callerUserId).ToList();
     }
+
+    private static bool IsFinanceReview(DepartmentWorkPackage package) =>
+        package.Purpose is WorkPackagePurpose.FinanceTenderReview or WorkPackagePurpose.FinanceCommercialReview;
+
+    /// <summary>Active members of the Kế toán – Tài chính department among <paramref name="userIds"/>.</summary>
+    private async Task<HashSet<int>> FinanceMembersAsync(IReadOnlyCollection<int> userIds, CancellationToken ct) =>
+        (await db.Users.AsNoTracking().Where(user => userIds.Contains(user.Id) && user.IsActive &&
+            user.Department != null && user.Department.Code == RoleGroupCodes.Finance)
+            .Select(user => user.Id).ToListAsync(ct)).ToHashSet();
 
     /// <summary>The people among <paramref name="userIds"/> whose role opens work packages, and those who read every one.</summary>
     public async Task<(IReadOnlySet<int> Openers, IReadOnlySet<int> ViewAll)> PackageRightsAsync(
