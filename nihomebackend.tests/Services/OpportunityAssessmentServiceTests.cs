@@ -180,6 +180,25 @@ public class OpportunityAssessmentServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task SaveAndSubmit_AreOpenToWhoMayViewAllOpportunities_ButNotToOtherPeople()
+    {
+        var saved = await _sut.SaveAsync(_opportunityId, Complete(), _outsider, CancellationToken.None, canSeeAll: true);
+        var request = new SubmitOpportunityAssessmentRequest
+        {
+            RowVersion = saved!.RowVersion,
+            ApproverUserIds = [_manager, _director],
+        };
+
+        Assert.Equal("OPPORTUNITY_ASSESSMENT_OWNER_ONLY", await CodeOf(() =>
+            _sut.SubmitAsync(_opportunityId, request, _outsider, CancellationToken.None)));
+        var sent = await _sut.SubmitAsync(_opportunityId, request, _outsider, CancellationToken.None, canSeeAll: true);
+
+        Assert.Equal(OpportunityAssessmentStatus.PendingApproval, sent!.Status);
+        // The sender never approves their own assessment, even as a view.all holder.
+        Assert.Null(await Approve(_outsider, sent.RowVersion));
+    }
+
+    [Fact]
     public async Task Approval_AdvancesStepByStep_AndOnlyTheLastApprovalPassesTheGate()
     {
         var sent = await SaveAndSubmitAsync();

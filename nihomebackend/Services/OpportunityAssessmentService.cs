@@ -70,14 +70,16 @@ public sealed class OpportunityAssessmentService(AppDbContext db, IPermissionSer
         return new(await StepsWithCandidatesAsync(callerId, owner.OwnerUserId, ct));
     }
 
+    /// <summary>Who prepares and sends the assessment: the opportunity owner, or a holder of view.all (heads, admins).</summary>
     public async Task<OpportunityAssessmentResponse?> SaveAsync(int opportunityId, SaveOpportunityAssessmentRequest req,
-        int callerId, CancellationToken ct)
+        int callerId, CancellationToken ct, bool canSeeAll = false)
     {
         var opportunity = await db.Opportunities.AsNoTracking().Where(o => o.Id == opportunityId)
             .Select(o => new { o.OwnerUserId }).FirstOrDefaultAsync(ct);
         if (opportunity is null) return null;
-        if (opportunity.OwnerUserId != callerId)
-            throw new OpportunityOperationException("Chỉ người phụ trách cơ hội được lập phiếu đánh giá.",
+        if (opportunity.OwnerUserId != callerId && !canSeeAll)
+            throw new OpportunityOperationException(
+                "Chỉ người phụ trách cơ hội hoặc người được xem mọi cơ hội được lập phiếu đánh giá.",
                 "OPPORTUNITY_ASSESSMENT_OWNER_ONLY");
         var entity = await db.OpportunityAssessments.FirstOrDefaultAsync(a => a.OpportunityId == opportunityId, ct);
         if (entity is null)
@@ -117,13 +119,14 @@ public sealed class OpportunityAssessmentService(AppDbContext db, IPermissionSer
     }
 
     public async Task<OpportunityAssessmentResponse?> SubmitAsync(int opportunityId, SubmitOpportunityAssessmentRequest req,
-        int callerId, CancellationToken ct)
+        int callerId, CancellationToken ct, bool canSeeAll = false)
     {
         var opportunity = await db.Opportunities.AsNoTracking().Where(o => o.Id == opportunityId)
             .Select(o => new { o.OwnerUserId, o.Stage }).FirstOrDefaultAsync(ct);
         if (opportunity is null) return null;
-        if (opportunity.OwnerUserId != callerId)
-            throw new OpportunityOperationException("Chỉ người phụ trách cơ hội được gửi duyệt phiếu đánh giá.",
+        if (opportunity.OwnerUserId != callerId && !canSeeAll)
+            throw new OpportunityOperationException(
+                "Chỉ người phụ trách cơ hội hoặc người được xem mọi cơ hội được gửi duyệt phiếu đánh giá.",
                 "OPPORTUNITY_ASSESSMENT_OWNER_ONLY");
         if (!BeforeGate(opportunity.Stage))
             throw new OpportunityOperationException("Cơ hội đã qua giai đoạn Khảo sát nên không cần duyệt Cổng 1.",
