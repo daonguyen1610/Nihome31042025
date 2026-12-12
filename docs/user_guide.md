@@ -771,7 +771,7 @@ Chủ nhiệm và Chủ trì được giao mở được hồ sơ kể cả khi 
 
 **Tab Tiến độ**
 
-- Mỗi công việc có một người thực hiện nội bộ NICON, một người duyệt độc lập (thường là Chủ trì) và CC. CC chỉ được biết, không quyết định.
+- Mỗi công việc có một người thực hiện nội bộ NICON, một người duyệt độc lập và CC. Người duyệt phải là Chủ trì (Design Lead) của dự án, của mô-đun Thiết kế hoặc của bộ môn, hoặc người được gán Design Lead của hồ sơ; danh sách chọn chỉ hiện những người này. Chưa có ai thì thêm Design Lead ở tab Đội ngũ. CC chỉ được biết, không quyết định.
 - Việc thuê ngoài: chọn cả nhà cung cấp và hợp đồng đầu vào loại Thiết kế/Thầu phụ của nhà cung cấp đó, cùng dự án. Thiếu một trong hai sẽ bị từ chối.
 - **Hoàn thành** tự gửi công việc cho người duyệt. Sửa thông thường không đánh dấu xong được. Công việc chờ duyệt hoặc đã duyệt không sửa được; công việc bị trả lại thì sửa và gửi lại. Người thực hiện và người duyệt phải còn phân công trong dự án khi gửi hoặc duyệt.
 - CC đã ngừng hoạt động vẫn hiện kèm nhãn và nút gỡ; gỡ trước khi lưu. Không thêm được người ngừng hoạt động vào việc mới.
@@ -812,7 +812,7 @@ Bản vẽ thi công chi tiết theo bộ môn (Kiến trúc, Kết cấu, MEP, 
 
 Có hai nơi duyệt cho hai quyết định khác nhau:
 
-1. **Tiến độ**: người thực hiện hoàn thành, người duyệt duy nhất của công việc (thường là Chủ trì) duyệt hoặc trả lại.
+1. **Tiến độ**: người thực hiện hoàn thành, người duyệt duy nhất của công việc (một Chủ trì) duyệt hoặc trả lại.
 2. **Trình duyệt**: chỉ Chủ nhiệm thiết kế tạo đợt trình nội bộ và tổng hợp ý kiến. Người nhận được chỉ định xem bằng chứng và góp ý, không duyệt.
 3. Chủ nhiệm ghi nhận đã trình khách và quyết định của khách. Đây không phải duyệt lại từng công việc.
 

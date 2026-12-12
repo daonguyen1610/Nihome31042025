@@ -45,6 +45,7 @@ import {
   type DesignScheduleOutsourceOptionResponse,
   type UpsertDesignScheduleTaskRequest,
 } from "@/services/adminApi";
+import { canApproveDesignTask } from "@/lib/designApprovers";
 
 interface Props {
   operationalProjectId: number;
@@ -54,6 +55,8 @@ interface Props {
   departments: DesignScheduleDepartmentResponse[];
   disciplines: MasterDataOption[];
   members: OperationalProjectMemberResponse[];
+  /** The user assigned as Design Lead of the dossier, who can approve without a team role. */
+  designLeadUserId?: number | null;
   initialPhaseId?: number;
   /** Sum of task weights already used in each phase (whole schedule). */
   taskWeightTotals: Map<number, number>;
@@ -161,6 +164,7 @@ export const DesignScheduleTaskDialog = ({
   departments,
   disciplines,
   members,
+  designLeadUserId,
   initialPhaseId,
   taskWeightTotals,
   task,
@@ -189,8 +193,12 @@ export const DesignScheduleTaskDialog = ({
     [members],
   );
   const approverCandidates = useMemo(
-    () => activeMembers.filter((member) => member.id !== form.assigneeMemberId),
-    [activeMembers, form.assigneeMemberId],
+    () =>
+      activeMembers.filter(
+        (member) =>
+          member.id !== form.assigneeMemberId && canApproveDesignTask(member, designLeadUserId),
+      ),
+    [activeMembers, form.assigneeMemberId, designLeadUserId],
   );
   const approversWithoutEmail = useMemo(
     () => approverCandidates.filter((member) => !reachable(member)),
@@ -275,7 +283,7 @@ export const DesignScheduleTaskDialog = ({
     if (!activeMembers.some((member) => member.id === form.assigneeMemberId))
       return fail("assignee", "designProjects.schedule.validation.assignee");
     if (
-      !activeMembers.some((member) => member.id === form.approverMemberId) ||
+      !approverCandidates.some((member) => member.id === form.approverMemberId) ||
       form.approverMemberId === form.assigneeMemberId
     )
       return fail("approver", "designProjects.schedule.validation.approver");
@@ -664,6 +672,11 @@ export const DesignScheduleTaskDialog = ({
                 {t("contracts.review.noEmailHidden", {
                   names: approversWithoutEmail.map((member) => member.userName).join(", "),
                 })}
+              </p>
+            )}
+            {approverCandidates.length === 0 && (
+              <p className="text-xs text-muted-foreground">
+                {t("designProjects.schedule.approverNone")}
               </p>
             )}
             {fieldMessage("approver")}
