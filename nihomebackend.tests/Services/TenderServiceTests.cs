@@ -1378,7 +1378,7 @@ public class TenderServiceTests : IDisposable
         Assert.Equal(verifier.Id, retainedTask.GetProperty("CcUserIds")[0].GetInt32());
         Assert.Equal(predecessor.Id, retainedTask.GetProperty("PredecessorIds")[0].GetInt32());
         using var retainedFinance = System.Text.Json.JsonDocument.Parse(financeJson);
-        Assert.Equal(finance.FinanceReview.Findings, retainedFinance.RootElement.GetProperty("Findings").GetString());
+        Assert.Equal(finance.FinanceReview!.Findings, retainedFinance.RootElement.GetProperty("Findings").GetString());
         Assert.True(retainedFinance.RootElement.GetProperty("FinancialDossierReviewed").GetBoolean());
         tenderTask.Title = "Nội dung chỉnh sửa sau khi nộp";
         tenderTask.PlannedEnd = tenderTask.PlannedEnd.AddDays(1);
