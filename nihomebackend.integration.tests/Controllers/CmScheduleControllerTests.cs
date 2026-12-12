@@ -111,6 +111,21 @@ public sealed class CmScheduleControllerTests(NihomeWebApplicationFactory factor
     }
 
     [Fact]
+    public async Task Draft_CanBeSentAndWithdrawnByAnyoneWithTheCmPreparationPermission_NotOnlyItsAuthor()
+    {
+        var fixture = await FixtureAsync();
+        await Login("SUPER_ADMIN");
+        var created = await Post(fixture.Project, "baselines", fixture.Payload);
+        var id = created.GetProperty("id").GetInt32();
+
+        await Login("DEPT_HEAD:CONSTRUCTION");
+        var pending = await Post(fixture.Project, $"baselines/{id}/submit", await SubmitToken(fixture.Project, created));
+        pending.GetProperty("status").GetString().Should().Be("PendingApproval");
+        var cancelled = await Post(fixture.Project, $"baselines/{id}/cancel", Token(pending));
+        cancelled.GetProperty("status").GetString().Should().Be("Cancelled");
+    }
+
+    [Fact]
     public async Task Policy_RequiresPermissionAndPresenceAndChangesActualComparison()
     {
         var fixture = await FixtureAsync();

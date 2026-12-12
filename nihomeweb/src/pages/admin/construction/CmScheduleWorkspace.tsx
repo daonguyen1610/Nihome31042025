@@ -347,7 +347,7 @@ export function CmScheduleWorkspace({
                   {t("cmSchedule.create")}
                 </Button>
               )}
-            {selected?.status === "Draft" && manage && selected.createdByUserId === userId && (
+            {selected?.status === "Draft" && manage && selected.approverUserId !== userId && (
               <>
                 <Button
                   disabled={busy}
@@ -362,18 +362,15 @@ export function CmScheduleWorkspace({
                 </Button>
               </>
             )}
-            {selected &&
-              ["Draft", "PendingApproval"].includes(selected.status) &&
-              manage &&
-              selected.createdByUserId === userId && (
-                <Button
-                  variant="outline"
-                  disabled={busy}
-                  onClick={() => void act(() => cmScheduleApi.cancel(projectId, selected))}
-                >
-                  {t("cmSchedule.discard")}
-                </Button>
-              )}
+            {selected && ["Draft", "PendingApproval"].includes(selected.status) && manage && (
+              <Button
+                variant="outline"
+                disabled={busy}
+                onClick={() => void act(() => cmScheduleApi.cancel(projectId, selected))}
+              >
+                {t("cmSchedule.discard")}
+              </Button>
+            )}
             {selected?.status === "PendingApproval" &&
               (selected.approverUserId === userId || onBehalfOf("CmSchedule", selected.id)) &&
               selected.createdByUserId !== userId && (
