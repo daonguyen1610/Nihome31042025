@@ -13083,6 +13083,18 @@ namespace nihomebackend.Migrations
                     b.Property<int>("DeadlineReminderDays")
                         .HasColumnType("int");
 
+                    b.Property<DateTime?>("GateTwoApprovedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("GateTwoApprovedByUserId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("GateTwoCheckedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("GateTwoCheckedByUserId")
+                        .HasColumnType("int");
+
                     b.Property<string>("InfoSource")
                         .HasMaxLength(200)
                         .HasColumnType("nvarchar(200)");

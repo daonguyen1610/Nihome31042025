@@ -980,12 +980,14 @@ public class TenderService(
 
     // ------------------------------ Stage approval ---------------------------
 
+    private const string GateTwoBlocker = "GATE2_APPROVAL_REQUIRED";
+
     public async Task<TenderStageApproverOptionsResponse?> ListStageApproverOptionsAsync(
         int tenderId, int callerUserId, CancellationToken ct = default)
     {
         var tender = await db.Tenders.AsNoTracking().FirstOrDefaultAsync(t => t.Id == tenderId, ct);
         if (tender is null) return null;
-        var roleCode = await TenderStageFlow.ApproverRoleAsync(db, tender.Stage, ct);
+        var roleCode = await TenderStageFlow.ApproverRoleAsync(db, tender.Stage, tender.GateTwoCheckedAt.HasValue, ct);
         if (roleCode is null) return new TenderStageApproverOptionsResponse();
         var stageRole = RoleReference.Parse(roleCode).RoleCode;
         var role = await db.Roles.AsNoTracking().Where(r => r.Code == stageRole)
@@ -1016,14 +1018,24 @@ public class TenderService(
         var tender = await db.Tenders.FirstOrDefaultAsync(t => t.Id == tenderId, ct);
         if (tender is null) return null;
         GuardNotTerminal(tender, "gửi duyệt chuyển bước");
-        if (!TenderStageFlow.NeedsApproval(tender.Stage))
+        if (!TenderStageFlow.NeedsApproval(tender.Stage) || tender.Stage == TenderStage.Submission && !TenderStageFlow.AwaitsGateTwo(tender))
             throw new TenderOperationException(
                 "Bước hiện tại không cần duyệt chuyển bước: nộp thầu ở tab Dự toán, ghi nhận kết quả ở tab Kết quả.");
         if (tender.StageApproverUserId.HasValue)
             throw new TenderOperationException("Bước này đang chờ duyệt. Chờ người duyệt quyết định trước khi gửi lại.");
-        var roleCode = await TenderStageFlow.ApproverRoleAsync(db, tender.Stage, ct)
-            ?? throw new TenderOperationException(
-                $"Luồng duyệt chưa có vai trò duyệt bước \"{TenderStageFlow.Label(tender.Stage)}\". Nhờ quản trị cấu hình Cấu hình → Luồng duyệt → Duyệt chuyển bước gói thầu.");
+        var gateTwo = tender.Stage == TenderStage.Submission;
+        // Cổng 2 opens only for a bid that is otherwise ready: the approvers decide on a complete dossier.
+        if (gateTwo)
+        {
+            var readiness = await GetReadinessAsync(tenderId, callerUserId, ct);
+            var others = readiness!.Blockers.Where(item => item.Code != GateTwoBlocker).Select(item => item.Message).ToList();
+            if (others.Count > 0)
+                throw new TenderOperationException("Chưa gửi duyệt Cổng 2 được. " + string.Join(" ", others));
+        }
+        var roleCode = await TenderStageFlow.ApproverRoleAsync(db, tender.Stage, tender.GateTwoCheckedAt.HasValue, ct)
+            ?? throw new TenderOperationException(gateTwo
+                ? $"Luồng duyệt chưa có vai trò duyệt \"{TenderStageFlow.StepLabel(tender)}\". Nhờ quản trị cấu hình Cấu hình → Luồng duyệt → Nộp hồ sơ dự thầu."
+                : $"Luồng duyệt chưa có vai trò duyệt bước \"{TenderStageFlow.Label(tender.Stage)}\". Nhờ quản trị cấu hình Cấu hình → Luồng duyệt → Duyệt chuyển bước gói thầu.");
         var approver = await StageApproverCandidates(db, roleCode, callerUserId, tender.PreparerUserId)
             .FirstOrDefaultAsync(user => user.Id == request.ApproverUserId, ct)
             ?? throw new TenderOperationException(
@@ -1037,13 +1049,14 @@ public class TenderService(
         tender.StageRequestNote = TrimOrNull(request.Note);
         tender.UpdatedAt = now;
         tender.UpdatedByUserId = callerUserId;
-        await approvalEmails.EnqueueRequestAsync(tender, approver.Id, callerUserId, ct);
+        var step = TenderStageFlow.StepLabel(tender);
+        await approvalEmails.EnqueueRequestAsync(tender, approver.Id, callerUserId, step, ct);
         await CrmConcurrency.SaveChangesAsync(db, ct);
         var requesterName = await UserNameAsync(callerUserId, ct);
         await NotifyStageAsync(approver.Id, "tender.stage.approval-requested", tender, new()
         {
-            ["stage"] = TenderStageFlow.Label(tender.Stage),
-            ["nextStage"] = TenderStageFlow.Label(tender.Stage + 1),
+            ["stage"] = step,
+            ["nextStage"] = TenderStageFlow.Label(gateTwo ? tender.Stage : tender.Stage + 1),
             ["requesterName"] = requesterName,
         });
         return await GetAsync(tenderId, ct);
@@ -1059,29 +1072,45 @@ public class TenderService(
             throw new TenderOperationException(
                 "Người gửi hoặc người phụ trách gói thầu không tự duyệt bước của mình. Hãy Trả lại để chọn người duyệt khác.");
         // The approver was valid when chosen; their role or tender access may have changed since.
-        var roleCode = await TenderStageFlow.ApproverRoleAsync(db, tender.Stage, ct);
+        var roleCode = await TenderStageFlow.ApproverRoleAsync(db, tender.Stage, tender.GateTwoCheckedAt.HasValue, ct);
         if (roleCode is null || !await StageApproverCandidates(db, roleCode, tender.StageRequestedByUserId ?? 0,
                 tender.PreparerUserId).AnyAsync(user => user.Id == callerUserId, ct))
             throw new TenderOperationException(
                 "Bạn không còn đủ điều kiện duyệt bước này (vai trò hoặc quyền xem gói thầu đã đổi). Hãy Trả lại để người gửi chọn người duyệt khác.");
         var finished = tender.Stage;
-        tender.Stage = finished + 1;
+        var finishedLabel = TenderStageFlow.StepLabel(tender);
+        var now = DateTime.UtcNow;
+        if (finished != TenderStage.Submission)
+            tender.Stage = finished + 1;
+        else if (tender.GateTwoCheckedAt is null)
+        {
+            tender.GateTwoCheckedAt = now;
+            tender.GateTwoCheckedByUserId = callerUserId;
+        }
+        else
+        {
+            tender.GateTwoApprovedAt = now;
+            tender.GateTwoApprovedByUserId = callerUserId;
+        }
+        var nextLabel = finished == TenderStage.Submission && tender.GateTwoApprovedAt is null
+            ? TenderStageFlow.GateTwoApproveLabel
+            : TenderStageFlow.Label(tender.Stage);
         var requesterId = tender.StageRequestedByUserId;
         ClearStageRequest(tender, callerUserId);
         await approvalEmails.EnqueueResultAsync(TenderStageEmails.Approved, tender, requesterId, callerUserId,
-            actedByUserId, null, ct);
+            actedByUserId, null, finishedLabel, ct);
         await CrmConcurrency.SaveChangesAsync(db, ct);
         var approverName = await UserNameAsync(callerUserId, ct);
         var data = new Dictionary<string, string>
         {
-            ["finishedStage"] = TenderStageFlow.Label(finished),
-            ["stage"] = TenderStageFlow.Label(tender.Stage),
+            ["finishedStage"] = finishedLabel,
+            ["stage"] = nextLabel,
             ["approverName"] = approverName,
         };
         foreach (var userId in new[] { tender.PreparerUserId, requesterId }.OfType<int>().Distinct())
             await NotifyStageAsync(userId, "tender.stage.advanced", tender, data);
-        logger.LogInformation("Tender {TenderId} stage {From} → {To} approved by user {UserId}",
-            tenderId, finished, tender.Stage, callerUserId);
+        logger.LogInformation("Tender {TenderId} step \"{Step}\" approved by user {UserId}, now at {To}",
+            tenderId, finishedLabel, callerUserId, nextLabel);
         return await GetAsync(tenderId, ct);
     }
 
@@ -1093,14 +1122,18 @@ public class TenderService(
         var tender = await LoadStageDecisionAsync(tenderId, request, callerUserId, "trả lại", ct);
         if (tender is null) return null;
         var requesterId = tender.StageRequestedByUserId;
+        var stepLabel = TenderStageFlow.StepLabel(tender);
         ClearStageRequest(tender, callerUserId);
+        // A return at either Cổng 2 step sends the bid back to the first step (Trưởng phòng Kinh doanh).
+        tender.GateTwoCheckedAt = null;
+        tender.GateTwoCheckedByUserId = null;
         await approvalEmails.EnqueueResultAsync(TenderStageEmails.Returned, tender, requesterId, callerUserId,
-            actedByUserId, reason, ct);
+            actedByUserId, reason, stepLabel, ct);
         await CrmConcurrency.SaveChangesAsync(db, ct);
         if (requesterId.HasValue)
             await NotifyStageAsync(requesterId.Value, "tender.stage.returned", tender, new()
             {
-                ["stage"] = TenderStageFlow.Label(tender.Stage),
+                ["stage"] = stepLabel,
                 ["approverName"] = await UserNameAsync(callerUserId, ct),
                 ["reason"] = reason,
             });
@@ -1190,9 +1223,12 @@ public class TenderService(
             Block("INVITATION_METADATA_REQUIRED", "Invitation", "Chưa ghi đủ ngày, nguồn và người tiếp nhận HSMT.", "info");
         if (!tender.OperationalProjectId.HasValue)
             Block("OPERATIONAL_PROJECT_REQUIRED", "Overview", "Gói thầu chưa gắn Dự án.", "info");
-        if (tender.Status == TenderStatus.Preparing && TenderStageFlow.NeedsApproval(tender.Stage))
+        if (tender.Status == TenderStatus.Preparing && tender.Stage < TenderStage.Submission)
             Block("STAGE_APPROVAL_REQUIRED", "Stage",
                 $"Gói thầu đang ở bước \"{TenderStageFlow.Label(tender.Stage)}\": cần được duyệt chuyển tới bước Nộp thầu.", "info");
+        else if (tender.Status == TenderStatus.Preparing && TenderStageFlow.AwaitsGateTwo(tender))
+            Block(GateTwoBlocker, "Stage",
+                "Cổng 2 chưa được duyệt: Trưởng phòng Kinh doanh kiểm tra, rồi Ban Giám đốc phê duyệt trước khi nộp thầu.", "info");
 
         var plans = await db.DepartmentWorkPackages.AsNoTracking()
             .Where(package => package.SourceTenderId == tenderId &&
@@ -1230,11 +1266,22 @@ public class TenderService(
         }
         var dossierReady = required.Count > 0 && !blockers.Any(item => item.Area == "Dossier");
 
-        var approvedEstimate = await db.TenderEstimateRevisions.AsNoTracking()
+        var estimate = await db.TenderEstimateRevisions.AsNoTracking()
             .Where(revision => revision.TenderId == tenderId && revision.Status == TenderEstimateRevisionStatus.Approved)
-            .OrderByDescending(revision => revision.Id).Select(revision => (int?)revision.Id).FirstOrDefaultAsync(ct);
-        if (!approvedEstimate.HasValue)
+            .OrderByDescending(revision => revision.Id)
+            .Select(revision => new { revision.Id, revision.BidSubtotal, revision.CostSubtotal }).FirstOrDefaultAsync(ct);
+        int? approvedEstimate = estimate?.Id;
+        if (estimate is null)
             Block("ESTIMATE_NOT_APPROVED", "Estimate", "Chưa có revision dự toán được phê duyệt.", "estimate");
+        else if (await SiteSettingsService.GetQuoteMinMarginPercentAsync(db, ct) is { } minimum &&
+                 QuoteService.ExpectedMarginPercent(estimate.BidSubtotal, 0m, estimate.CostSubtotal) is { } actual &&
+                 actual < minimum)
+        {
+            var vi = System.Globalization.CultureInfo.GetCultureInfo("vi-VN");
+            Block("TENDER_MARGIN_BELOW_THRESHOLD", "Estimate",
+                $"Biên lợi nhuận dự kiến {actual.ToString("0.0", vi)}% thấp hơn ngưỡng tối thiểu {minimum.ToString("0.#", vi)}% của Cổng 2. Điều chỉnh dự toán trước khi nộp.",
+                "estimate");
+        }
 
         var financeApproved = tender.OperationalProjectId.HasValue && await db.DepartmentWorkPackages.AsNoTracking()
             .AnyAsync(package => package.SourceTenderId == tenderId &&
@@ -1789,6 +1836,8 @@ public class TenderService(
             StageRequestedByName = t.StageRequestedBy?.FullName,
             StageRequestedAt = t.StageRequestedAt,
             StageRequestNote = t.StageRequestNote,
+            GateTwoCheckedAt = t.GateTwoCheckedAt,
+            GateTwoApprovedAt = t.GateTwoApprovedAt,
             Note = t.Note,
             WonOpportunityId = t.WonOpportunityId,
             WonOpportunityName = wonOpportunityName,

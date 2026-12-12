@@ -17,28 +17,28 @@ public sealed class TenderStageEmails(ApprovalEmailService emails, IHttpContextA
     /// <summary>Blocks the request when the approver has no valid email (FR-042); the error names who.</summary>
     public Task EnsureReachableAsync(int approverId, CancellationToken ct) => Emails.EnsureReachableAsync(Requested, [approverId], ct);
 
-    public async Task EnqueueRequestAsync(Tender tender, int approverId, int requesterId, CancellationToken ct)
+    public async Task EnqueueRequestAsync(Tender tender, int approverId, int requesterId, string stageLabel, CancellationToken ct)
     {
         if (LinkOf(tender) is not { } link) return;
         await Emails.EnqueueRequestAsync(Requested, "Tender", tender.Id, approverId, requesterId,
             new HashSet<int>([requesterId, .. tender.PreparerUserId.HasValue ? [tender.PreparerUserId.Value] : Array.Empty<int>()]),
-            Values(tender, await Emails.NameOfAsync(requesterId, ct), null), link, ct);
+            Values(tender, await Emails.NameOfAsync(requesterId, ct), null, stageLabel), link, ct);
     }
 
     public async Task EnqueueResultAsync(string code, Tender tender, int? requesterId, int deciderId, int? actedByUserId,
-        string? reason, CancellationToken ct)
+        string? reason, string stageLabel, CancellationToken ct)
     {
         if (requesterId is not int requester || LinkOf(tender) is not { } link) return;
         await EnqueueResultAsync(code, "Tender", tender.Id, requester, deciderId, actedByUserId,
-            Values(tender, "", reason), link, ct);
+            Values(tender, "", reason, stageLabel), link, ct);
     }
 
     private string? LinkOf(Tender tender) => LinkOf($"/admin/tenders/{tender.Id}", "Tender", tender.Id);
 
-    private Dictionary<string, string> Values(Tender tender, string sender, string? reason) => new()
+    private Dictionary<string, string> Values(Tender tender, string sender, string? reason, string stageLabel) => new()
     {
         ["tenderName"] = $"{tender.Code} · {tender.Name}",
-        ["stage"] = TenderStageFlow.Label(tender.Stage),
+        ["stage"] = stageLabel,
         ["senderName"] = sender,
         ["reason"] = reason ?? "",
     };

@@ -2038,7 +2038,13 @@ Gate ở server:
 - Gắn `inputPriceOfferId` vào báo giá chỉ khi offer `Approved`, còn hạn, thuộc gói
   `ProcurementInputPricing` cùng dự án; báo giá lưu `InputPriceSnapshotJson`.
 - Nộp thầu (`TenderService`): có `OperationalProjectId`, ít nhất một gói
-  `TenderPlanning` đã xong và `FinanceTenderReview` `Approved`.
+  `TenderPlanning` đã xong và `FinanceTenderReview` `Approved`. Cổng 2 (`Tender.GateTwoCheckedAt`,
+  `GateTwoApprovedAt`): ở `Stage = Submission` các endpoint `stage-approval/*` chạy luồng
+  `tenders/submit` (bước 1 kiểm tra, bước 2 phê duyệt, mỗi bước một người). `GetReadinessAsync` trả
+  `GATE2_APPROVAL_REQUIRED` khi chưa qua Cổng 2 và `TENDER_MARGIN_BELOW_THRESHOLD` khi biên
+  `(BidSubtotal - CostSubtotal) / BidSubtotal` của dự toán đã duyệt mới nhất thấp hơn
+  `QuoteMinMarginPercent`. Gửi duyệt Cổng 2 bị từ chối khi còn blocker khác. Trả lại xóa
+  `GateTwoCheckedAt`; `TenderResponse` có thêm `gateTwoCheckedAt` và `gateTwoApprovedAt`.
 - Tạo/sửa BOQ thi công (`ProcurementService`) cần hợp đồng Upstream cùng dự án đã ký,
   không Draft/Cancelled.
 

@@ -2,7 +2,7 @@
 
 **Module**: 002-crm-sales (module spec sống, không phải feature spec)
 
-**Cập nhật**: 2026-12-05
+**Cập nhật**: 2026-12-12
 
 **Nguồn**: `docs/user_guide.md` mục 2.5, 3.1; `docs/application_developer.md` mục 8, 10.6; quyết định ghi ở `docs/user_guide.md` mục 2.5.5
 
@@ -28,7 +28,7 @@
 | Đích duyệt "thành viên phòng ban" ở Cấu hình, Luồng duyệt (chỉ luồng báo giá) | Implemented | Issue #515. FR-032 |
 | Báo giá chờ giữ chuỗi cũ, chuỗi dự phòng hai bước, Chờ tôi duyệt và duyệt thay cho cả hai bước | Implemented | Issue #515. FR-031 (phần chuỗi), FR-033 |
 | Chuyển luồng duyệt báo giá của cài đặt hiện có sang luồng hai bước | Implemented | Migration `ConvertQuoteApprovalFlowToTwoSteps` chuyển luồng mặc định cũ chưa sửa; luồng ADMIN đã sửa giữ nguyên; FR-031 |
-| Đấu thầu: 6 bước, checklist, kế hoạch, dự toán, nộp, kết quả, tỷ lệ trúng | Implemented | |
+| Đấu thầu: 6 bước, checklist, kế hoạch, dự toán, nộp, kết quả, tỷ lệ trúng | Implemented | Cổng 2 (Trưởng bộ phận Kinh doanh kiểm tra, rồi BGĐ duyệt) và ngưỡng biên lợi nhuận chặn nộp thầu: FR-012, issue #615 (K3) |
 | Khảo sát: ảnh, video, điều kiện, PDF, thông báo lịch | Implemented | |
 | Hợp đồng: vòng đời đầy đủ, phụ lục, đợt thanh toán, nhắc gia hạn, tái ký | Implemented | |
 | Xem xét hợp đồng bán ra trước khi ký (Pháp chế và Kế toán, TBP Kinh doanh, BGĐ) | Implemented | Quyết định 02/12/2026 |
@@ -135,13 +135,15 @@ flowchart LR
   S1["1. Nhận thông tin"] --> S2["2. Lập kế hoạch đấu thầu"]
   S2 --> S3["3. Triển khai lập hồ sơ thầu"]
   S3 --> S4["4. Đánh giá hồ sơ thầu"]
-  S4 --> S5["5. Nộp thầu"]
+  S4 --> G2{"Cổng 2: TBP Kinh doanh kiểm tra, rồi BGĐ duyệt"}
+  G2 --> S5["5. Nộp thầu"]
+  G2 -->|"Trả lại"| G2
   S5 --> S6["6. Kết quả đấu thầu"]
   S6 -->|"Trúng"| W["Tạo cơ hội: về Thương thảo"]
   S6 -->|"Trượt"| X["Trượt"]
 ```
 
-Bốn bước đầu cần duyệt chuyển bước, và người duyệt khác người gửi cùng người phụ trách gói thầu. Nộp thầu cần đủ sáu điều kiện: nhóm kế hoạch hoàn thành, checklist bắt buộc, dự toán duyệt, Dự án cùng Tài chính rà soát hồ sơ thầu, quyền nộp, duyệt tới bước Nộp thầu. Sau khi nộp, hệ thống lưu bản chụp không sửa được.
+Bốn bước đầu cần duyệt chuyển bước, và người duyệt khác người gửi cùng người phụ trách gói thầu. Nộp thầu mở đầu bằng Cổng 2 (QT-00): Trưởng bộ phận Kinh doanh kiểm tra, rồi Ban giám đốc phê duyệt, mỗi bước một người do người gửi chọn. Nộp thầu cần đủ sáu điều kiện: nhóm kế hoạch hoàn thành, checklist bắt buộc, dự toán duyệt với biên lợi nhuận không thấp hơn ngưỡng, Dự án cùng Tài chính rà soát hồ sơ thầu, quyền nộp, qua Cổng 2 (đã duyệt tới bước Nộp thầu, rồi hai bước Cổng 2). Cổng 2 chỉ gửi duyệt được khi năm điều kiện còn lại đã đủ. Một bước trả lại (bắt buộc lý do) đưa Cổng 2 về bước kiểm tra của Trưởng bộ phận Kinh doanh. Sau khi nộp, hệ thống lưu bản chụp không sửa được.
 
 ### Vòng đời Hợp đồng bán ra
 
@@ -290,7 +292,8 @@ Kinh doanh hoặc QS lập gói thầu, các phòng làm theo kế hoạch, Tài
 **Acceptance Scenarios**:
 
 1. **Given** gói thầu chọn Dự án, **When** tạo, **Then** hệ thống giao sẵn nhóm Kế hoạch đấu thầu cho từng phòng theo QT-02 và báo phòng nào chưa xác định được Trưởng bộ phận.
-2. **Given** thiếu một trong sáu điều kiện nộp (nhóm kế hoạch hoàn thành, checklist bắt buộc, dự toán duyệt, Dự án cùng Tài chính rà soát hồ sơ thầu, quyền nộp, duyệt tới bước Nộp thầu), **When** nộp, **Then** server từ chối và liệt kê điều kiện còn chặn.
+2. **Given** thiếu một trong sáu điều kiện nộp (nhóm kế hoạch hoàn thành, checklist bắt buộc, dự toán duyệt với biên lợi nhuận đạt ngưỡng, Dự án cùng Tài chính rà soát hồ sơ thầu, quyền nộp, qua Cổng 2), **When** nộp, **Then** server từ chối và liệt kê điều kiện còn chặn; thiếu Cổng 2 thì mã `GATE2_APPROVAL_REQUIRED`, biên dưới ngưỡng thì `TENDER_MARGIN_BELOW_THRESHOLD`.
+2a. **Given** gói thầu ở bước Nộp thầu đủ năm điều kiện còn lại, **When** người gửi chọn một Trưởng bộ phận Kinh doanh, người đó duyệt, rồi người gửi chọn một thành viên Ban giám đốc và người đó duyệt, **Then** Cổng 2 xong và nộp thầu được. **Given** Cổng 2 đang chờ, **When** một trong hai người trả lại kèm lý do, **Then** Cổng 2 về bước Trưởng bộ phận Kinh doanh kiểm tra, người gửi nhận thông báo, và gửi lại thì bắt đầu từ bước đó. **Given** còn thiếu điều kiện khác, **When** gửi duyệt Cổng 2, **Then** server từ chối và nêu điều kiện còn thiếu.
 3. **Given** gói thầu đã nộp, **Then** hệ thống lưu bản chụp không sửa được gồm phiên bản bằng chứng, dự toán, kế hoạch, rà soát Tài chính, người nộp, thời điểm.
 4. **Given** Trúng, **When** chọn Tạo cơ hội từ gói thầu, **Then** Cơ hội về Thương thảo, giá trị bằng dự toán đã duyệt mới nhất. Tạo hợp đồng là thao tác riêng.
 5. **Given** kỳ không có gói nộp, **Then** tỷ lệ trúng hiện trạng thái trống, khác 0%.
@@ -383,7 +386,7 @@ Kinh doanh ghi khảo sát gắn Cơ hội và Dự án, kèm ảnh, video, đi�
 - **FR-009a** (Implemented): Khi BOQ dự án đã duyệt mới nhất là Mẫu BOQ khác (chỉ lưu file; spec 006 FR-004b; kể cả khi phát sinh đã thêm dòng vào nó), báo giá BOQ MUST NOT bị chặn. Sales MUST nhập tổng giá trị báo giá trước chiết khấu và VAT theo file BOQ (lớn hơn 0); màn hình MUST hướng dẫn mở file BOQ và nhập số này. Báo giá lưu một dòng mang tên file BOQ, chiết khấu và VAT tính trên số đã nhập. Giá trị chỉ được áp lại khi nó đổi và BOQ đó vẫn là bản duyệt mới nhất. Nếu bỏ trống, bằng 0, âm hoặc quá lớn, server MUST trả mã `QUOTE_BOQ_MANUAL_SUBTOTAL_REQUIRED` (quyết định của chủ sở hữu ngày 09/12/2026, issue #575).
 - **FR-010** (Implemented): File Excel báo giá MUST có bản Việt, Anh, Trung, Nhật, giữ số dưới dạng số. Email gửi khách MUST đính kèm file và dùng mẫu sửa được ở `/admin/email-templates` (hiến pháp, Emails).
 - **FR-011** (Implemented): Gói thầu MUST có các trạng thái Đang chuẩn bị, Đã nộp, Trúng, Trượt, Đã huỷ, và sáu bước từ Nhận thông tin tới Kết quả đấu thầu. Bốn bước đầu MUST có duyệt chuyển bước do người khác với người gửi và người phụ trách gói thầu.
-- **FR-012** (Implemented): Nộp thầu MUST thỏa sáu điều kiện ở User Story 4. Quyền nộp thầu MUST tách khỏi quyền ghi Trúng hoặc Trượt. Bản chụp nộp MUST không sửa được. Sau Trúng, Trượt hoặc Đã huỷ checklist MUST bị khóa.
+- **FR-012** (Implemented): Nộp thầu MUST thỏa sáu điều kiện ở User Story 4, gồm Cổng 2: Trưởng bộ phận Kinh doanh kiểm tra rồi Ban giám đốc phê duyệt (BQT QT-00, PRD v2 mục 1), theo luồng `tenders / submit` ở Cấu hình, Luồng duyệt, mỗi bước một vai trò. Cổng 2 dùng cùng cơ chế gửi duyệt, thông báo, email, ủy quyền và Chờ tôi duyệt với duyệt chuyển bước, và chỉ gửi duyệt được khi năm điều kiện còn lại đã đủ. Biên lợi nhuận của gói thầu, tính như báo giá (FR-006) từ tổng giá dự thầu và tổng chi phí của dự toán đã duyệt mới nhất, MUST không thấp hơn ngưỡng ở Cấu hình (dùng chung với báo giá; để trống thì không chặn), mã `TENDER_MARGIN_BELOW_THRESHOLD`. Trả lại ở một trong hai bước, kèm lý do, đưa Cổng 2 về bước kiểm tra. Quyết định 12/12/2026: chủ sản phẩm chọn các mặc định an toàn cho những điểm tài liệu chưa nêu (vòng duyệt riêng, ngưỡng dùng chung với báo giá, trả lại về bước 1); chưa có lựa chọn Từ chối để đóng gói thầu ở Cổng 2. Gói thầu đang ở bước Nộp thầu từ trước phải qua Cổng 2 mới nộp được. Quyền nộp thầu MUST tách khỏi quyền ghi Trúng hoặc Trượt. Bản chụp nộp MUST không sửa được. Sau Trúng, Trượt hoặc Đã huỷ checklist MUST bị khóa.
 - **FR-013** (Implemented): Tỷ lệ trúng thầu MUST bằng số gói trúng chia số gói nộp lần đầu trong kỳ. Lần nộp bổ sung MUST chỉ tính một lần. Gói thiếu bằng chứng nộp lần đầu MUST bị loại đến khi được xác minh.
 - **FR-014** (Implemented): Khảo sát MUST thuộc một Dự án, lưu tệp ở `01_CoHoi_BaoGia/01_KhaoSat`, kiểm nội dung theo đuôi tệp, kích thước tối đa 100 MiB.
 - **FR-015** (Implemented): Hợp đồng bán ra MUST có 8 loại (7 tổ hợp của Thiết kế, Xin phép, Thi công, và Tư vấn); hợp đồng mua vào có Cung ứng, Thầu phụ; và vòng đời Bản nháp, Đang xem xét, Đã duyệt, Đã ký, Đang thực hiện, Tạm dừng, Đã quyết toán, Đã thanh lý, Đã huỷ.

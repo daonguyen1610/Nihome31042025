@@ -651,6 +651,54 @@
     "ja": "提出が承認されました。入札見積タブで提出すると、入札結果へ進みます。"
   },
   {
+    "key": "tenders.stage.GateTwoCheck",
+    "category": "tenders",
+    "vi": "Cổng 2: Trưởng phòng Kinh doanh kiểm tra",
+    "en": "Gate 2: Sales manager check",
+    "zh": "第2关：销售部负责人检查",
+    "ja": "ゲート2：営業部長の確認"
+  },
+  {
+    "key": "tenders.stage.GateTwoApprove",
+    "category": "tenders",
+    "vi": "Cổng 2: Ban Giám đốc phê duyệt",
+    "en": "Gate 2: Board of Directors approval",
+    "zh": "第2关：董事会批准",
+    "ja": "ゲート2：取締役会の承認"
+  },
+  {
+    "key": "tenders.stage.gate.title",
+    "category": "tenders",
+    "vi": "Cổng 2 trước khi nộp thầu",
+    "en": "Gate 2 before bid submission",
+    "zh": "递交投标前的第2关",
+    "ja": "入札提出前のゲート2"
+  },
+  {
+    "key": "tenders.stage.gate.requestHint",
+    "category": "tenders",
+    "vi": "Gói thầu cần qua Cổng 2 trước khi nộp. Bước này: \"{step}\". Chọn một {role} để quyết định. Chỉ gửi duyệt được khi hồ sơ đã đủ điều kiện nộp.",
+    "en": "The bid must pass Gate 2 before it is submitted. This step: \"{step}\". Choose a {role} to decide. You can send it only when the dossier meets the submission conditions.",
+    "zh": "投标递交前须通过第2关。当前步骤：“{step}”。请选择一位{role}作决定。仅当文件满足递交条件时才能提交审批。",
+    "ja": "入札の提出前にゲート2を通過する必要があります。このステップ：「{step}」。判断する{role}を1名選んでください。書類が提出条件を満たしている場合のみ依頼できます。"
+  },
+  {
+    "key": "tenders.stage.gate.approve",
+    "category": "tenders",
+    "vi": "Duyệt: {step}",
+    "en": "Approve: {step}",
+    "zh": "批准：{step}",
+    "ja": "承認：{step}"
+  },
+  {
+    "key": "tenders.stage.gate.notConfigured",
+    "category": "tenders",
+    "vi": "Chưa có vai trò duyệt \"{step}\". Nhờ quản trị cấu hình tại Cấu hình → Luồng duyệt → Nộp hồ sơ dự thầu.",
+    "en": "No approver role is set for \"{step}\". Ask an administrator to set it in Settings → Approval flows → Tender submission.",
+    "zh": "尚未设置“{step}”的审批角色。请管理员在 设置 → 审批流程 → 递交投标 中配置。",
+    "ja": "「{step}」の承認ロールが未設定です。管理者に 設定 → 承認フロー → 入札提出 で設定を依頼してください。"
+  },
+  {
     "key": "tenders.stage.hint.result",
     "category": "tenders",
     "vi": "Đã nộp thầu. Khi có kết quả, ghi nhận Trúng hoặc Trượt ở tab Kết quả.",

@@ -328,6 +328,7 @@ public sealed class PendingApprovalService(AppDbContext db, IPermissionService p
                 tender.Name,
                 ProjectCode = tender.OperationalProject != null ? tender.OperationalProject.Code : null,
                 tender.Stage,
+                GateTwoChecked = tender.GateTwoCheckedAt != null,
                 tender.StageApproverUserId,
                 tender.StageRequestedByUserId,
                 tender.StageRequestedAt,
@@ -337,14 +338,15 @@ public sealed class PendingApprovalService(AppDbContext db, IPermissionService p
         // The stage's approver role and whether the caller holds it are the same for every tender in
         // that stage, so each is read once per stage or role, not once per tender. The sender and
         // preparer are already excluded by the rule above.
-        var roleByStage = new Dictionary<TenderStage, string?>();
+        var roleByStage = new Dictionary<(TenderStage, bool), string?>();
         var holdsRole = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
         foreach (var tender in waiting)
         {
             if (!ApprovalDecisionRules.TenderStageApproverMayApprove(
                     tender.StageApproverUserId, tender.StageRequestedByUserId, tender.PreparerUserId, userId)) continue;
-            if (!roleByStage.TryGetValue(tender.Stage, out var roleCode))
-                roleByStage[tender.Stage] = roleCode = await TenderStageFlow.ApproverRoleAsync(db, tender.Stage, ct);
+            if (!roleByStage.TryGetValue((tender.Stage, tender.GateTwoChecked), out var roleCode))
+                roleByStage[(tender.Stage, tender.GateTwoChecked)] = roleCode =
+                    await TenderStageFlow.ApproverRoleAsync(db, tender.Stage, tender.GateTwoChecked, ct);
             if (roleCode is null) continue;
             if (!holdsRole.TryGetValue(roleCode, out var holds))
                 holdsRole[roleCode] = holds = await TenderService.StageApproverCandidates(db, roleCode, 0, null)
@@ -358,7 +360,9 @@ public sealed class PendingApprovalService(AppDbContext db, IPermissionService p
                 Title = tender.Name,
                 ProjectCode = tender.ProjectCode,
                 SubmittedAt = tender.StageRequestedAt,
-                StepNameKey = $"tenders.stage.{tender.Stage}",
+                StepNameKey = tender.Stage == TenderStage.Submission
+                    ? (tender.GateTwoChecked ? "tenders.stage.GateTwoApprove" : "tenders.stage.GateTwoCheck")
+                    : $"tenders.stage.{tender.Stage}",
                 LinkUrl = $"/admin/tenders/{tender.Id}",
             }, tender.StageRequestedByUserId)
             {
