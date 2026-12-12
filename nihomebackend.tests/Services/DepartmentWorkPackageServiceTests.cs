@@ -79,7 +79,7 @@ public sealed class DepartmentWorkPackageServiceTests : IDisposable
             NullLogger<WorkPackageApprovalEmailService>.Instance,
             TestHttpContext.ServedFrom("https://nicon.example.test"));
         _service = new DepartmentWorkPackageService(
-            _db, _access.Object, _notifications.Object, NullLogger<DepartmentWorkPackageService>.Instance, _approvalEmails,
+            _db, _access.Object, _permissions.Object, _notifications.Object, NullLogger<DepartmentWorkPackageService>.Instance, _approvalEmails,
             _taskStorage.Object);
     }
 
@@ -93,6 +93,34 @@ public sealed class DepartmentWorkPackageServiceTests : IDisposable
         Assert.Equal(_procurementGroup.Id, result.DepartmentRoleGroupId);
         Assert.Equal(_procurementLead.Id, result.LeadUserId);
         Assert.Equal("Planned", result.Status);
+    }
+
+    [Fact]
+    public async Task Update_IsOpenToWhoHoldsManageInTheOwningDepartment_NotToOtherDepartmentsOrOtherStaff()
+    {
+        var package = await _service.CreateAsync(ProjectRequest(), _pm.Id);
+        UpdateDepartmentWorkPackageRequest Rename(string rowVersion) => new()
+        {
+            Name = "Chuẩn bị vật tư đợt 2",
+            Status = package.Status,
+            PlannedStart = package.PlannedStart,
+            PlannedEnd = package.PlannedEnd,
+            RowVersion = rowVersion,
+        };
+
+        // Same department but no manage permission, and another department with it: both refused.
+        await Assert.ThrowsAsync<DepartmentWorkPackageScopeException>(() =>
+            _service.UpdateAsync(package.Id, Rename(package.RowVersion), _warehouseStaff.Id));
+        _permissions.Setup(item => item.HasAsync(_sales.Id, "work.packages.manage", It.IsAny<CancellationToken>())).ReturnsAsync(true);
+        await Assert.ThrowsAsync<DepartmentWorkPackageScopeException>(() =>
+            _service.UpdateAsync(package.Id, Rename(package.RowVersion), _sales.Id));
+
+        // The permission in the owning department is enough, neither creator, lead nor project manager.
+        _permissions.Setup(item => item.HasAsync(_warehouseStaff.Id, "work.packages.manage", It.IsAny<CancellationToken>())).ReturnsAsync(true);
+        var updated = await _service.UpdateAsync(package.Id, Rename(package.RowVersion), _warehouseStaff.Id);
+
+        Assert.Equal("Chuẩn bị vật tư đợt 2", updated!.Name);
+        Assert.True(updated.CanManagePackage);
     }
 
     [Fact]
@@ -533,7 +561,7 @@ public sealed class DepartmentWorkPackageServiceTests : IDisposable
     {
         SeedApprovalEmailTemplates();
         var queue = new ApprovalEmailService(_db, _email.Object, _notifications.Object, NullLogger<ApprovalEmailService>.Instance);
-        return new DepartmentWorkPackageService(_db, _access.Object, _notifications.Object,
+        return new DepartmentWorkPackageService(_db, _access.Object, _permissions.Object, _notifications.Object,
             NullLogger<DepartmentWorkPackageService>.Instance, _approvalEmails, _taskStorage.Object,
             new WorkTaskEmails(queue, TestHttpContext.ServedFrom("https://nicon.example.test"), NullLogger<WorkTaskEmails>.Instance));
     }

@@ -12,6 +12,7 @@ namespace NihomeBackend.Services;
 public sealed partial class DepartmentWorkPackageService(
     AppDbContext db,
     IProjectAccessService projectAccess,
+    IPermissionService permissions,
     INotificationService notifications,
     ILogger<DepartmentWorkPackageService> logger,
     WorkPackageApprovalEmailService approvalEmails,
@@ -22,6 +23,7 @@ public sealed partial class DepartmentWorkPackageService(
         "Nhóm công việc gắn theo Dự án và giai đoạn, không gắn với hợp đồng. Bỏ chọn hợp đồng rồi lưu lại.";
 
     private const int MaxPageSize = 100;
+    private const string ManagePermission = "work.packages.manage";
 
     public async Task<DepartmentWorkPackageListResponse> ListAsync(
         DepartmentWorkPackageQuery query,
@@ -62,13 +64,14 @@ public sealed partial class DepartmentWorkPackageService(
             .Skip((page - 1) * pageSize).Take(pageSize).ToListAsync(ct);
         var admin = await IsAdministratorAsync(callerUserId, ct);
         var callerGroupId = await UserRoleGroupIdAsync(callerUserId, ct);
+        var departmentManager = await permissions.HasAsync(callerUserId, ManagePermission, ct);
         var clock = await DisplayClockAsync(ct);
         return new DepartmentWorkPackageListResponse
         {
             Page = page,
             PageSize = pageSize,
             TotalCount = total,
-            Items = rows.Select(item => MapPackage(item, callerUserId, admin, callerGroupId, clock)).ToList(),
+            Items = rows.Select(item => MapPackage(item, callerUserId, admin, callerGroupId, departmentManager, clock)).ToList(),
         };
     }
 
@@ -123,7 +126,8 @@ public sealed partial class DepartmentWorkPackageService(
         if (item is null || !await CanViewAsync(item, callerUserId, canViewAll, ct)) return null;
         var admin = await IsAdministratorAsync(callerUserId, ct);
         var callerGroupId = await UserRoleGroupIdAsync(callerUserId, ct);
-        var response = MapPackage(item, callerUserId, admin, callerGroupId, await DisplayClockAsync(ct));
+        var departmentManager = await permissions.HasAsync(callerUserId, ManagePermission, ct);
+        var response = MapPackage(item, callerUserId, admin, callerGroupId, departmentManager, await DisplayClockAsync(ct));
         if (item.Purpose == WorkPackagePurpose.ProcurementInputPricing)
             response.BoqWorkbooks = await ListBoqWorkbooksAsync(id, ct);
         // Decide buttons show only for the approver the sender chose (the
@@ -1389,6 +1393,9 @@ public sealed partial class DepartmentWorkPackageService(
     private async Task<bool> CanManagePackageAsync(DepartmentWorkPackage item, int callerUserId, bool admin, CancellationToken ct)
     {
         if (admin) return true;
+        // RBAC route: who holds the manage permission in the department that owns the package.
+        if (item.DepartmentRoleGroupId == await UserRoleGroupIdAsync(callerUserId, ct) &&
+            await permissions.HasAsync(callerUserId, ManagePermission, ct)) return true;
         if (item.Kind == WorkPackageKind.Internal) return item.CreatedByUserId == callerUserId && item.LeadUserId == callerUserId;
         if (item.Purpose == WorkPackagePurpose.LegalPermitting && item.LeadUserId == callerUserId) return true;
         if (item.OperationalProjectId.HasValue && await db.OperationalProjects.AsNoTracking().AnyAsync(project =>
@@ -1474,8 +1481,9 @@ public sealed partial class DepartmentWorkPackageService(
     private async Task<DepartmentWorkPackageResponse> LoadAndMapAsync(int id, int callerUserId, bool admin, CancellationToken ct)
     {
         var callerGroupId = await UserRoleGroupIdAsync(callerUserId, ct);
+        var departmentManager = await permissions.HasAsync(callerUserId, ManagePermission, ct);
         return MapPackage(await BaseQuery().SingleAsync(item => item.Id == id, ct), callerUserId, admin,
-            callerGroupId, await DisplayClockAsync(ct));
+            callerGroupId, departmentManager, await DisplayClockAsync(ct));
     }
 
     private async Task<DepartmentWorkTaskResponse> LoadTaskAsync(int taskId, int callerUserId, bool admin, CancellationToken ct)
@@ -1534,7 +1542,8 @@ public sealed partial class DepartmentWorkPackageService(
     private sealed record DisplayClock(TimeZoneInfo Zone, DateOnly Today);
 
     private static DepartmentWorkPackageResponse MapPackage(
-        DepartmentWorkPackage item, int callerUserId, bool admin, int? callerGroupId, DisplayClock clock)
+        DepartmentWorkPackage item, int callerUserId, bool admin, int? callerGroupId, bool departmentManager,
+        DisplayClock clock)
     {
         var activeTasks = item.Tasks.Where(task => task.Status is not (WorkTaskStatus.Cancelled or WorkTaskStatus.Disabled)).ToList();
         var parentIds = item.Tasks.Where(task => task.ParentTaskId.HasValue)
@@ -1589,6 +1598,7 @@ public sealed partial class DepartmentWorkPackageService(
             OverdueDays = overdue.OverdueDays,
             CompletionBlockers = PackageCompletionBlockers(item),
             CanManagePackage = IsTenderMutable(item) && (admin ||
+                departmentManager && item.DepartmentRoleGroupId == callerGroupId ||
                 (item.Kind == WorkPackageKind.Internal && item.CreatedByUserId == callerUserId &&
                     item.LeadUserId == callerUserId) ||
                 item.OperationalProject?.ProjectManagerUserId == callerUserId ||
