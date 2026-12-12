@@ -97,7 +97,10 @@ public static class RbacSeeder
                             item.PermissionId == permissionId && item.RoleGroupId == departmentId))
                         db.RolePermissions.Add(new RolePermission
                         {
-                            RoleId = role.Id, RoleGroupId = departmentId, PermissionId = permissionId, CreatedAt = now,
+                            RoleId = role.Id,
+                            RoleGroupId = departmentId,
+                            PermissionId = permissionId,
+                            CreatedAt = now,
                         });
             foreach (var groupId in groupIds)
                 if (!db.RoleGroupPermissions.Any(item => item.RoleGroupId == groupId && item.PermissionId == permissionId))
