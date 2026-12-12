@@ -550,12 +550,12 @@ public class NotificationServiceTests : IDisposable
     {
         var u1 = await SeedUserAsync(UserRole.USER);
         var u2 = await SeedUserAsync(UserRole.USER);
-        await SeedTemplateAsync("design.revision.created", channel: NotificationChannel.InApp);
-        SeedTranslation("notification.design.revision.created.title", "vi", "R");
-        SeedTranslation("notification.design.revision.created.body", "vi", "B");
+        await SeedTemplateAsync("quote.approved", channel: NotificationChannel.InApp);
+        SeedTranslation("notification.quote.approved.title", "vi", "R");
+        SeedTranslation("notification.quote.approved.body", "vi", "B");
         await _db.SaveChangesAsync();
 
-        var count = await _sut.NotifyManyFromTemplateAsync(new[] { u1.Id, u2.Id }, "design.revision.created");
+        var count = await _sut.NotifyManyFromTemplateAsync(new[] { u1.Id, u2.Id }, "quote.approved");
 
         Assert.Equal(2, count);
         Assert.Equal(2, _db.Notifications.Count());

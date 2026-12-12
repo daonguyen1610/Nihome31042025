@@ -117,12 +117,6 @@
       "adminDescription": "Người gửi xem xét biết hợp đồng bị trả về Nháp, kèm lý do."
     },
     {
-      "code": "design.revision.created",
-      "module": "design.revisions",
-      "channel": "Both",
-      "adminDescription": "Team thiết kế + thi công được cảnh báo revision mới của một bản vẽ."
-    },
-    {
       "code": "permit.expiring-soon",
       "module": "permit.checklists",
       "channel": "Both",

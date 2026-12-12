@@ -39,7 +39,6 @@ public class NotificationTemplatesControllerTests : IntegrationTestBase
             "quote.approved",
             "quote.rejected",
             "contract.activated",
-            "design.revision.created",
             "permit.expiring-soon",
         });
     }
