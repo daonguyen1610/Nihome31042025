@@ -167,7 +167,7 @@ Cung ứng upload BOQ dự thầu hoặc nhập báo giá nhà cung cấp trong 
 4. **Given** người upload hoặc người gửi, **When** tự Duyệt, **Then** server từ chối. Duyệt hoặc Từ chối cần lý do với từ chối.
 5. **Given** BOQ được duyệt, **Then** hiển thị Đã duyệt (dự thầu), các phòng xem được, là nguồn dòng cho báo giá BOQ, và không phải hạn mức vật tư.
 6. **Given** báo giá nhà cung cấp, **When** đã được báo giá tham chiếu, **Then** chào giá bị khóa. Giá đầu vào Chờ duyệt khóa sửa. Từ chối sửa và gửi lại được.
-7. **Given** số nhập kiểu Việt Nam `12.500` hoặc `0,001`, **Then** hệ thống đọc đúng.
+7. **Given** số nhập `12,500` hoặc `0.001`, **Then** hệ thống đọc đúng.
 
 ---
 

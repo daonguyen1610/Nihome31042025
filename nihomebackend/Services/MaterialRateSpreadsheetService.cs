@@ -89,7 +89,7 @@ public sealed class MaterialRateSpreadsheetService : IMaterialRateSpreadsheetSer
                     Errors = [new CsvImportError
                     {
                         Row = overflowRow.RowNumber(),
-                        Message = "Biểu mẫu chỉ được chứa tối đa 2.000 dòng dữ liệu.",
+                        Message = "Biểu mẫu chỉ được chứa tối đa 2,000 dòng dữ liệu.",
                         MessageKey = "materialRates.excel.maxRows",
                         MessageArgs = new() { ["max"] = 2000 },
                     }],

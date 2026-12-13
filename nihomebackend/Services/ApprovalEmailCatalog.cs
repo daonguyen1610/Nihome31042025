@@ -120,7 +120,7 @@ public static class ApprovalEmailCatalog
     {
         ["quoteCode"] = "BG-2026-0031",
         ["quoteVersion"] = "2",
-        ["grandTotal"] = "1.250.000.000",
+        ["grandTotal"] = "1,250,000,000",
         ["currency"] = "VND",
         ["validUntil"] = "31/12/2026",
         ["link"] = "https://nihome.example/admin/quotes/31",
@@ -582,7 +582,7 @@ public static class ApprovalEmailTemplates
         var names = TokenPattern.Matches(text).Select(m => m.Groups[1].Value).ToList();
         var rest = TokenPattern.Replace(text, "");
         var message = body
-            ? "Nội dung cần 1–8.000 ký tự HTML an toàn, có liên kết <a href=\"{{link}}\"> và chỉ dùng biến: " + string.Join(", ", definition.Tokens) + "."
+            ? "Nội dung cần 1–8,000 ký tự HTML an toàn, có liên kết <a href=\"{{link}}\"> và chỉ dùng biến: " + string.Join(", ", definition.Tokens) + "."
             : "Tiêu đề cần 1–200 ký tự trên một dòng, không dùng biến reason và chỉ dùng biến: " + string.Join(", ", definition.Tokens.Where(t => t != "reason")) + ".";
         if (text.Length < 1 || text.Length > (body ? 8000 : 200) ||
             !body && (text.Contains('\r') || text.Contains('\n') || names.Contains("reason", StringComparer.OrdinalIgnoreCase)) ||

@@ -50,7 +50,7 @@ public sealed class PaymentDemandServiceTests : IDisposable
         Assert.Equal(PaymentDemandKind.Notice, document.Kind);
         var text = Text(document.Content);
         Assert.Contains(milestone.Contract.ContractNumber, text);
-        Assert.Contains("400.000.000 VND", text);
+        Assert.Contains("400,000,000 VND", text);
         Assert.DoesNotContain("{{", text);
         _notifications.Verify(item => item.NotifyManyFromTemplateAsync(
             It.Is<IEnumerable<int>>(ids => ids.OrderBy(id => id).SequenceEqual(new[] { _sales.Id, ManagerId })),
@@ -114,9 +114,9 @@ public sealed class PaymentDemandServiceTests : IDisposable
         }
 
         var rendered = PaymentDemandRenderer.Render(stream.ToArray(),
-            new Dictionary<string, string> { ["amount"] = "100.000" });
+            new Dictionary<string, string> { ["amount"] = "100,000" });
 
-        Assert.Equal("Amount 100.000 {{unknown}}", Text(rendered));
+        Assert.Equal("Amount 100,000 {{unknown}}", Text(rendered));
         Assert.False(PaymentDemandRenderer.IsUsableTemplate([1, 2, 3]));
     }
 

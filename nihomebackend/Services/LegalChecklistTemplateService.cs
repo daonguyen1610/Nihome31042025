@@ -164,7 +164,7 @@ public sealed class LegalChecklistTemplateService(AppDbContext db)
             if (actor == entity.CreatedByUserId || actor == entity.UpdatedByUserId || Definition(entity.ItemsJson).Authors.Contains(actor))
                 throw Error("LEGAL_TEMPLATE_SELF_APPROVAL", "Người soạn hoặc chỉnh sửa mẫu không được tự xuất bản.");
             if (string.IsNullOrWhiteSpace(request.ApprovalReference) || request.ApprovalReference.Length > 1000)
-                throw Error("LEGAL_TEMPLATE_APPROVAL_REQUIRED", "Nguồn phê duyệt CM/NICON là bắt buộc, tối đa 1.000 ký tự.");
+                throw Error("LEGAL_TEMPLATE_APPROVAL_REQUIRED", "Nguồn phê duyệt CM/NICON là bắt buộc, tối đa 1,000 ký tự.");
             await ValidateTypesAsync(Items(entity.ItemsJson), ct);
             entity.Status = LegalChecklistTemplateStatus.Published;
             entity.PublishedByUserId = actor; entity.PublishedAt = DateTime.UtcNow;

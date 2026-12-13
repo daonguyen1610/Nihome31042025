@@ -16,7 +16,6 @@ public static class BusinessFileRules
         [".pdf", ".doc", ".docx", ".xls", ".xlsx", ".png", ".jpg", ".jpeg"],
         StringComparer.OrdinalIgnoreCase);
 
-    private static readonly CultureInfo Vietnamese = CultureInfo.GetCultureInfo("vi-VN");
 
     /// <summary>Why the file cannot be attached, in Vietnamese; null when it can.</summary>
     public static string? Problem(IFormFile file, int maxMb)
@@ -41,7 +40,7 @@ public static class BusinessFileRules
             return $"Tệp “{file.FileName}” trống. Hãy kiểm tra lại tệp rồi tải lên.";
         if (file.Length > (long)maxMb * 1024 * 1024)
         {
-            var megabytes = (file.Length / 1024d / 1024d).ToString("0.0", Vietnamese);
+            var megabytes = (file.Length / 1024d / 1024d).ToString("0.0", CultureInfo.InvariantCulture);
             return $"Tệp “{file.FileName}” nặng {megabytes} MB, vượt giới hạn {maxMb} MB. " +
                 "Hãy nén hoặc tách tệp rồi tải lên lại.";
         }

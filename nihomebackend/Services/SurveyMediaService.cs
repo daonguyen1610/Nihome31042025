@@ -390,7 +390,7 @@ public sealed class SurveyMediaService(
                 var category = Translate($"surveys.conditions.category.{condition.Category}", condition.Category.ToString());
                 var status = Translate($"surveys.conditions.status.{condition.Status}", condition.Status.ToString());
                 var value = condition.NumericValue.HasValue
-                    ? $"{condition.NumericValue.Value:0.######} {condition.UnitCode}".Trim()
+                    ? $"{condition.NumericValue.Value:#,##0.######} {condition.UnitCode}".Trim()
                     : notAvailable;
                 return $"{category} | {condition.Code} | {status} | {value} | {condition.Description ?? notAvailable} | {condition.Note ?? notAvailable}";
             }));

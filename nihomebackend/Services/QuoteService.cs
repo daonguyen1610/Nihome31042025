@@ -942,7 +942,7 @@ public class QuoteService(
         var recipient = customer.Contacts
             .OrderByDescending(contact => contact.IsPrimary)
             .FirstOrDefault(contact => !string.IsNullOrWhiteSpace(contact.Email));
-        var culture = System.Globalization.CultureInfo.GetCultureInfo("vi-VN");
+        var culture = System.Globalization.CultureInfo.InvariantCulture;
         var amount = quote.GrandTotal.ToString("N0", culture);
         var currency = quote.Currency;
         // The email lists only the first BOQ lines; the attached workbook carries every line,
@@ -1777,7 +1777,7 @@ public class QuoteService(
         var margin = ExpectedMarginPercent(quote.Subtotal, quote.DiscountPercent, quote.ExpectedCost);
         if (threshold is { } minimum && margin is { } actual && actual < minimum)
         {
-            var vi = System.Globalization.CultureInfo.GetCultureInfo("vi-VN");
+            var vi = System.Globalization.CultureInfo.InvariantCulture;
             throw new QuoteOperationException(
                 $"Biên lợi nhuận dự kiến {actual.ToString("0.0", vi)}% thấp hơn ngưỡng tối thiểu {minimum.ToString("0.#", vi)}%. Điều chỉnh giá hoặc chi phí trước khi gửi duyệt.",
                 "QUOTE_MARGIN_BELOW_THRESHOLD",
@@ -1809,7 +1809,7 @@ public class QuoteService(
         if (discountPercent is < 0 or > 100 || vatPercent is < 0 or > 100)
             throw new QuoteOperationException("Thuế và chiết khấu phải nằm trong khoảng từ 0 đến 100%.");
         if (!HasScale(discountPercent, 2) || !HasScale(vatPercent, 2))
-            throw new QuoteOperationException("Thuế và chiết khấu tối đa 2 số lẻ, ví dụ: 8,25%.");
+            throw new QuoteOperationException("Thuế và chiết khấu tối đa 2 số lẻ, ví dụ: 8.25%.");
 
         if (method == QuoteMethod.UnitCost)
         {

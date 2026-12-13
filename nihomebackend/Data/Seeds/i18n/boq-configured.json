@@ -42,7 +42,7 @@
   {
     "key": "boqConfigured.error.rowLimit",
     "category": "materialRates",
-    "vi": "Tối đa 10.000 dòng cho một phiên bản.",
+    "vi": "Tối đa 10,000 dòng cho một phiên bản.",
     "en": "A revision supports up to 10,000 entries.",
     "zh": "每个修订最多10,000条明细。",
     "ja": "1改訂あたり最大10,000明細です。"
@@ -74,10 +74,10 @@
   {
     "key": "boqConfigured.error.number",
     "category": "materialRates",
-    "vi": "Số phải không âm, tối đa 999999999999 và đúng số lẻ cấu hình. Trong Excel phải nhập ô dạng số, không phải text.",
-    "en": "Use nonnegative numbers up to 999999999999 with the configured decimal places. Excel cells must be numeric, not text.",
-    "zh": "数值须非负、不超过999999999999并符合小数位设置。Excel须使用数值单元格而非文本。",
-    "ja": "非負・999999999999以下・設定小数桁以内で入力してください。Excelでは文字列ではなく数値セルを使用してください。"
+    "vi": "Số phải không âm, tối đa 999,999,999,999 và đúng số lẻ cấu hình. Trong Excel phải nhập ô dạng số, không phải text.",
+    "en": "Use nonnegative numbers up to 999,999,999,999 with the configured decimal places. Excel cells must be numeric, not text.",
+    "zh": "数值须非负、不超过999,999,999,999并符合小数位设置。Excel须使用数值单元格而非文本。",
+    "ja": "非負・999,999,999,999以下・設定小数桁以内で入力してください。Excelでは文字列ではなく数値セルを使用してください。"
   },
   {
     "key": "boqConfigured.error.code",

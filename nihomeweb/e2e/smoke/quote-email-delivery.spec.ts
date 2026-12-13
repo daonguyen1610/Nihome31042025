@@ -319,7 +319,7 @@ test("approved opportunity quote sends the edited preview through SMTP before cu
     ).toContainText("NICON");
     await expect(
       dialog.frameLocator('iframe[title="Xem trước email hiển thị"]').locator("body"),
-    ).toContainText("810.000.000");
+    ).toContainText("810,000,000");
     await dialog.getByLabel("Email khách hàng").fill("invalid@domain");
     await expect(dialog.getByRole("button", { name: "Gửi khách" })).toBeDisabled();
     await dialog.getByLabel("Email khách hàng").fill(recipient);

@@ -198,7 +198,7 @@ public sealed class ConstructionOperationsService(AppDbContext db, IProcurementS
         var committed = (await CommittedBoqQuantitiesAsync([lineId], ct)).GetValueOrDefault(lineId);
         if (committed + quantity > approved)
             throw new ConstructionOperationException(
-                $"Số lượng yêu cầu vượt hạn mức BOQ còn lại ({Math.Max(approved - committed, 0m):0.######}). Phần vượt bị chặn cho tới khi có phát sinh (VO) được duyệt cập nhật BOQ.");
+                $"Số lượng yêu cầu vượt hạn mức BOQ còn lại ({Math.Max(approved - committed, 0m):#,##0.######}). Phần vượt bị chặn cho tới khi có phát sinh (VO) được duyệt cập nhật BOQ.");
     }
 
     public async Task<ConstructionResourceReferenceDataResponse> GetResourceReferencesAsync(int projectId, CancellationToken ct)

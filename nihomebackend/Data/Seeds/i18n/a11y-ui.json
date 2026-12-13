@@ -26,7 +26,7 @@
   {
     "key": "a11yUi.highlightValueHint",
     "category": "a11yUi",
-    "vi": "Giá trị (ví dụ: 250.000 m²)",
+    "vi": "Giá trị (ví dụ: 250,000 m²)",
     "en": "Value (e.g. 250,000 m²)",
     "zh": "值（例如：250,000 平方米）",
     "ja": "値（例：250,000 m²）"

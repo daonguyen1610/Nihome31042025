@@ -415,7 +415,7 @@ Trước khi gửi báo giá hoặc nộp thầu, các phòng ban làm phần vi
 
 BOQ được duyệt hiển thị **Đã duyệt (dự thầu)**: các phòng xem được, là nguồn dòng cho báo giá BOQ và cũng tính là giá đầu vào đã duyệt. BOQ dự thầu không phải hạn mức vật tư. Không sửa dòng BOQ trên web; muốn đổi thì sửa file và upload phiên bản mới. BOQ upload ở đây không gửi duyệt hay duyệt được từ **Kiểm soát cung ứng**. Nhân viên thấy nhóm công việc khi được giao việc trong nhóm hoặc là thành viên dự án.
 
-*Phần dưới: Báo giá nhà cung cấp / thầu phụ*, nhập tay theo từng nhà cung cấp: nhà cung cấp/thầu phụ, số tham chiếu, tiền tệ, ngày hết hiệu lực và các dòng giá (hạng mục, mã, mô tả, đơn vị, khối lượng, đơn giá, VAT; thành tiền trước VAT tự tính). Nhập số theo kiểu Việt Nam, ví dụ `12.500` và `0,001`.
+*Phần dưới: Báo giá nhà cung cấp / thầu phụ*, nhập tay theo từng nhà cung cấp: nhà cung cấp/thầu phụ, số tham chiếu, tiền tệ, ngày hết hiệu lực và các dòng giá (hạng mục, mã, mô tả, đơn vị, khối lượng, đơn giá, VAT; thành tiền trước VAT tự tính). Nhập số với dấu phẩy ngăn hàng nghìn và dấu chấm thập phân, ví dụ `12,500` và `0.001`.
 
 | Trạng thái | Ý nghĩa |
 |---|---|
@@ -439,7 +439,7 @@ Người duyệt phải khác người lập. Chào giá đã được báo giá
 
 Với mọi mẫu, đơn giá lưu là tổng các cột đơn giá thành phần; thành tiền lấy theo cột tổng/thành tiền của mẫu.
 
-**Mẫu BOQ khác.** Khi file của khách không theo mẫu nào ở trên, chọn **Mẫu BOQ khác (chỉ lưu file)**, chọn file .xlsx rồi **Kiểm tra file**. Hệ thống chỉ lưu file, không đọc hạng mục; file có liên kết ngoài vẫn được nhận, file có macro bị từ chối. Nhập **Tổng giá trị BOQ** nếu có (ví dụ 1.250.000.000). Nếu bỏ trống, khi lưu hệ thống nhắc và cho chọn **Vẫn lưu**; tổng hiện **Chưa nhập**. BOQ này gửi duyệt, duyệt và chuyển thành BOQ hợp đồng như BOQ theo mẫu, nhưng không có dòng hạng mục cho yêu cầu vật tư, RFQ và cảnh báo vượt BOQ. Để sửa tổng, upload lại cùng file với tổng mới; hệ thống tạo phiên bản mới. Phát sinh (VO) duyệt trên BOQ này giữ file và cộng giá trị phát sinh vào tổng; nếu BOQ chưa nhập tổng, phiên bản sau VO chỉ hiện giá trị phát sinh.
+**Mẫu BOQ khác.** Khi file của khách không theo mẫu nào ở trên, chọn **Mẫu BOQ khác (chỉ lưu file)**, chọn file .xlsx rồi **Kiểm tra file**. Hệ thống chỉ lưu file, không đọc hạng mục; file có liên kết ngoài vẫn được nhận, file có macro bị từ chối. Nhập **Tổng giá trị BOQ** nếu có (ví dụ 1,250,000,000). Nếu bỏ trống, khi lưu hệ thống nhắc và cho chọn **Vẫn lưu**; tổng hiện **Chưa nhập**. BOQ này gửi duyệt, duyệt và chuyển thành BOQ hợp đồng như BOQ theo mẫu, nhưng không có dòng hạng mục cho yêu cầu vật tư, RFQ và cảnh báo vượt BOQ. Để sửa tổng, upload lại cùng file với tổng mới; hệ thống tạo phiên bản mới. Phát sinh (VO) duyệt trên BOQ này giữ file và cộng giá trị phát sinh vào tổng; nếu BOQ chưa nhập tổng, phiên bản sau VO chỉ hiện giá trị phát sinh.
 
 **BOQ hợp đồng.** Khi trúng thầu và hợp đồng đầu ra đã ký, PM (hoặc BGĐ) mở BOQ dự thầu đã duyệt mới nhất, chọn **Chuyển thành BOQ hợp đồng**, chọn hợp đồng đã ký rồi xác nhận. Bản này giữ nguyên file và dòng, không tạo file mới, và từ đó là hạn mức cho yêu cầu vật tư, RFQ và kho. Mỗi dự án chỉ chuyển một lần. Khi BOQ hợp đồng khác BOQ dự thầu, hoặc có thay đổi sau hợp đồng, Cung ứng/QS chọn **Upload BOQ hợp đồng** ở mục BOQ của trang Dự án, chọn hợp đồng đã ký và file đã điền. Hệ thống tạo phiên bản Nháp; Cung ứng/QS **Gửi duyệt** ở trang chi tiết BOQ, PM của dự án hoặc BGĐ **Duyệt**. Người lập và người gửi duyệt BOQ không tự duyệt, kể cả khi người đó là PM. Việc Cung ứng kiểm soát BOQ đã ký sau hợp đồng là bước riêng, không thay cho báo giá đầu vào.
 
@@ -533,7 +533,7 @@ Luồng tạo và duyệt xem [3.0.2](#302-công-việc-phòng-ban-trước-hợ
 
 - **Loại báo giá:** Thiết kế, Thi công hoặc Thiết kế và Thi công. Khi tạo hợp đồng từ báo giá, form hợp đồng điền sẵn loại này; người lập vẫn đổi được.
 - **Chi phí dự kiến** (trước VAT, cùng loại tiền với báo giá). Khi chọn báo giá đầu vào đã duyệt, hệ thống điền sẵn tổng khối lượng nhân đơn giá của báo giá đó. Người lập sửa được, vì báo giá đầu vào có thể chỉ gồm một phần công việc.
-- **Biên lợi nhuận dự kiến** = (giá trước VAT sau chiết khấu − chi phí dự kiến) / giá trước VAT sau chiết khấu × 100, làm tròn một chữ số thập phân. Ví dụ: giá 1.000.000.000, chiết khấu 10%, chi phí 720.000.000 cho biên 20,0%. Giá bằng 0 thì hiện "Chưa có". Số này hiện ở cột tóm tắt bên phải và ở tab **Phiên bản**.
+- **Biên lợi nhuận dự kiến** = (giá trước VAT sau chiết khấu − chi phí dự kiến) / giá trước VAT sau chiết khấu × 100, làm tròn một chữ số thập phân. Ví dụ: giá 1,000,000,000, chiết khấu 10%, chi phí 720,000,000 cho biên 20,0%. Giá bằng 0 thì hiện "Chưa có". Số này hiện ở cột tóm tắt bên phải và ở tab **Phiên bản**.
 
 Loại và chi phí là bắt buộc khi **Gửi duyệt**; thiếu một trong hai thì hệ thống không cho gửi. Báo giá cũ giữ nguyên trạng thái, chỉ cần bổ sung hai ô này ở lần gửi duyệt sau.
 
@@ -564,7 +564,7 @@ Bảng đơn giá cũ (chưa cấu hình trường) có thể chọn nhiều b�
 **Phương thức BOQ.** Báo giá BOQ lấy dòng và tạm tính từ BOQ dự án (Cung ứng upload, trưởng nhóm duyệt, xem 3.0.2).
 
 1. Trong khung **BOQ dự án** của báo giá, xem phiên bản đã duyệt mới nhất (dự thầu hoặc hợp đồng), số dòng và tổng trước VAT.
-2. Chọn **Áp dụng BOQ này**; lưu sẽ chép mọi dòng. Nếu BOQ là **Mẫu BOQ khác** (chỉ có file, không có dòng), màn hình hiện ô **Tổng giá trị báo giá theo file BOQ**: mở file BOQ, nhập tổng trước chiết khấu và VAT (ví dụ 1.250.000.000) rồi lưu. Báo giá có một dòng mang tên file BOQ; chiết khấu và VAT tính trên số này.
+2. Chọn **Áp dụng BOQ này**; lưu sẽ chép mọi dòng. Nếu BOQ là **Mẫu BOQ khác** (chỉ có file, không có dòng), màn hình hiện ô **Tổng giá trị báo giá theo file BOQ**: mở file BOQ, nhập tổng trước chiết khấu và VAT (ví dụ 1,250,000,000) rồi lưu. Báo giá có một dòng mang tên file BOQ; chiết khấu và VAT tính trên số này.
 3. Chiết khấu, VAT và hạn hiệu lực nhập trên báo giá.
 
 - Không thêm, sửa hay gõ dòng trên báo giá. Muốn đổi khối lượng hoặc giá, QS upload phiên bản BOQ mới; sau khi duyệt, Kinh doanh áp dụng lại. Nếu báo giá đã duyệt hoặc đã gửi, việc này tạo phiên bản báo giá mới.
@@ -700,7 +700,7 @@ Phần xem trước hiện tối đa 10 nguồn gần nhất; tổng tính mọi
 
 **Chăm sóc khách hàng** (hợp đồng đầu ra, tab **Chăm sóc khách hàng**)
 
-- Ghi cuộc gọi, email, cuộc họp, ghi chú (1–4.000 ký tự). Cần quyền quản lý hợp đồng và là người phụ trách hoặc quản lý CRM. Mới nhất ở trên. Lưu lỗi thì nội dung được giữ.
+- Ghi cuộc gọi, email, cuộc họp, ghi chú (1–4,000 ký tự). Cần quyền quản lý hợp đồng và là người phụ trách hoặc quản lý CRM. Mới nhất ở trên. Lưu lỗi thì nội dung được giữ.
 - Ghi chú này tách khỏi Timeline và lịch sử khách hàng; không đổi điều khoản, không duyệt VO, không đánh dấu thanh toán. Tài chính đọc được trong phạm vi hợp đồng của mình.
 - Sau ghi chú đầu tiên, hoặc sau khi email nhắc đầu tiên bắt đầu gửi (kể cả khi chưa rõ kết quả), không đổi được chiều Upstream/Downstream của hợp đồng.
 
@@ -717,7 +717,7 @@ Phần xem trước hiện tối đa 10 nguồn gần nhất; tổng tính mọi
 - **Lập hợp đồng tiếp nối** khi đã thỏa thuận giá trị mới.
 - **Theo dõi cơ hội tái ký / phát triển** khi cần thương thảo trong CRM.
 
-Hợp đồng nguồn phải là hợp đồng đầu ra có ngày ký, ở Đã ký, Đang thực hiện, Tạm dừng, Đã quyết toán hoặc Đã thanh lý; không cần chờ hết hạn, và một hợp đồng có thể có nhiều lần tiếp nối. Chọn Tái ký hoặc Kinh doanh mới, nhập lý do (1–2.000 ký tự). Cơ hội tiếp nối bắt đầu ở Tiếp cận. Hợp đồng mới không chép ngày ký, thanh toán, VO, QS, tệp đã ký, email nhắc hay lịch sử chăm sóc của hợp đồng cũ, và không dùng lại ngầm báo giá cũ. Khách hàng giữ nguyên; chọn dự án của khách đó hoặc tạo mới. Hợp đồng mới là Bản nháp riêng; hợp đồng nguồn không đổi. Nếu nguồn thay đổi trước khi lưu, dùng **Cập nhật hợp đồng nguồn** rồi lưu lại; dữ liệu đã nhập vẫn giữ. Cơ hội Thua không tạo được hợp đồng; khách quay lại thì tạo Cơ hội mới. Hợp đồng và Cơ hội tiếp nối không xóa vĩnh viễn được. Đổi điều khoản của hợp đồng đang có thì dùng phụ lục. Nếu Cơ hội đến từ gói thầu trúng, mục Nguồn của hợp đồng hiện mã và tên gói thầu.
+Hợp đồng nguồn phải là hợp đồng đầu ra có ngày ký, ở Đã ký, Đang thực hiện, Tạm dừng, Đã quyết toán hoặc Đã thanh lý; không cần chờ hết hạn, và một hợp đồng có thể có nhiều lần tiếp nối. Chọn Tái ký hoặc Kinh doanh mới, nhập lý do (1–2,000 ký tự). Cơ hội tiếp nối bắt đầu ở Tiếp cận. Hợp đồng mới không chép ngày ký, thanh toán, VO, QS, tệp đã ký, email nhắc hay lịch sử chăm sóc của hợp đồng cũ, và không dùng lại ngầm báo giá cũ. Khách hàng giữ nguyên; chọn dự án của khách đó hoặc tạo mới. Hợp đồng mới là Bản nháp riêng; hợp đồng nguồn không đổi. Nếu nguồn thay đổi trước khi lưu, dùng **Cập nhật hợp đồng nguồn** rồi lưu lại; dữ liệu đã nhập vẫn giữ. Cơ hội Thua không tạo được hợp đồng; khách quay lại thì tạo Cơ hội mới. Hợp đồng và Cơ hội tiếp nối không xóa vĩnh viễn được. Đổi điều khoản của hợp đồng đang có thì dùng phụ lục. Nếu Cơ hội đến từ gói thầu trúng, mục Nguồn của hợp đồng hiện mã và tên gói thầu.
 
 **Danh sách và tổng hợp.** Sổ hợp đồng lọc theo dự án, khách hàng, trạng thái, chiều, loại, khoảng ngày ký, khoảng giá trị; sắp theo số, ngày ký, ngày kết thúc, giá trị, cập nhật cuối. **Xuất Excel** gồm mọi dòng khớp bộ lọc trên tất cả các trang, ngày luôn dạng dd/mm/yyyy dù giao diện đang ở ngôn ngữ nào, kèm bốn cột thông tin công trình của dự án (địa chỉ, loại hình, ngành nghề, diện tích) với dự án bạn được xem. Trang Dự án hiện giá trị hiện tại của hợp đồng đầu ra và đầu vào (không tính hợp đồng hủy, có cộng VO đã duyệt) và tiến độ thanh toán (tiền đợt đã thanh toán / tổng tiền các đợt), bấm vào để xem chi tiết. Xem tổng hợp theo quyền dự án; mở chi tiết hợp đồng cần thêm quyền hợp đồng.
 
@@ -884,7 +884,7 @@ Xác nhận này không phải duyệt thiết kế và không tạo RFQ hay đ�
 
 - **Không ai xóa bộ hồ sơ thiết kế.** Hồ sơ không tiếp tục (khách dừng, trượt thầu) được **đóng**: ở danh sách Hồ sơ thiết kế chọn **Đóng hồ sơ** và ghi lý do. Quyền này mặc định cấp cho Trưởng bộ phận (`DEPT_HEAD`) phòng Thiết kế và quản trị viên.
 - Hồ sơ đã đóng giữ nguyên dữ liệu, chỉ xem được, không mở lại. Trang hồ sơ hiện lý do và ngày đóng.
-- **Bản ghi con không xóa được, chỉ hủy.** Gói hồ sơ cơ sở, phương án ý tưởng, bản vẽ chi tiết và gói IFC có nút **Hủy** khi còn là bản nháp, chưa trình duyệt nội bộ. Bản đã trình nội bộ không hủy được: nếu chưa đạt, trả lại để sửa rồi lập Rev mới. Bấm **Hủy**, ghi lý do (bắt buộc, tối đa 1.000 ký tự) rồi xác nhận. Bản ghi vẫn nằm trong danh sách với nhãn **Đã hủy** (phương án ý tưởng hiện **Loại bỏ**) và lý do, không sửa hay tải tệp lên được nữa.
+- **Bản ghi con không xóa được, chỉ hủy.** Gói hồ sơ cơ sở, phương án ý tưởng, bản vẽ chi tiết và gói IFC có nút **Hủy** khi còn là bản nháp, chưa trình duyệt nội bộ. Bản đã trình nội bộ không hủy được: nếu chưa đạt, trả lại để sửa rồi lập Rev mới. Bấm **Hủy**, ghi lý do (bắt buộc, tối đa 1,000 ký tự) rồi xác nhận. Bản ghi vẫn nằm trong danh sách với nhãn **Đã hủy** (phương án ý tưởng hiện **Loại bỏ**) và lý do, không sửa hay tải tệp lên được nữa.
 - Chỉ **người lập** hoặc **Chủ nhiệm** của hồ sơ được hủy; quản trị viên không hủy thay. Hủy được khi: hồ sơ cơ sở đang làm hoặc đang duyệt nội bộ; phương án đang soạn hoặc chờ duyệt nội bộ; bản vẽ chi tiết đang vẽ, đang duyệt hoặc đã duyệt; gói IFC ở Nháp (gói đang chờ kiểm tra hoặc chờ duyệt thì rút về Nháp trước).
 - Đã trình khách hoặc đã phát hành thì không hủy được (kể cả bản đã duyệt nội bộ nhưng nằm trong đợt đã gửi khách): lập Rev mới để thay. Hồ sơ sang giai đoạn khác thì bản ghi của giai đoạn trước chỉ xem. Bản vẽ đã nằm trong gói IFC chưa hủy cũng không hủy được; hủy hoặc gỡ khỏi gói IFC trước.
 - Không hủy hàng loạt bản vẽ Thiết kế chi tiết; mỗi bản vẽ hủy riêng kèm lý do.

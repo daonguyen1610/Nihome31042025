@@ -586,11 +586,11 @@ public sealed class ProjectReportService(
             lines.Add($"{labels.Permits}: {labels.Overdue.ToLowerInvariant()} {project.Permits.OverdueCount}; {labels.DueSoon.ToLowerInvariant()} {project.Permits.DueSoonCount}; {labels.Expiring.ToLowerInvariant()} {project.Permits.ExpiringCount}");
             foreach (var item in project.Permits.Items)
                 lines.Add($"  {item.PermitTypeCode}; {labels.Status} {item.Status}; {labels.TargetDeadline} {item.TargetDeadline?.ToString("yyyy-MM-dd") ?? "-"}; {labels.ExpiresAt} {item.ExpiresAt?.ToString("yyyy-MM-dd") ?? "-"}; {AlertFlags(item, labels)}");
-            lines.Add($"{labels.ContractualFinance}: {labels.Quotes.ToLowerInvariant()} {project.ContractualFinance.QuoteGrandTotal:0.##}; {labels.ContractBase.ToLowerInvariant()} {project.ContractualFinance.ContractBaseValue:0.##}; {labels.ApprovedVo.ToLowerInvariant()} {project.ContractualFinance.ApprovedVariationOrderDelta:0.##}; {labels.Current.ToLowerInvariant()} {project.ContractualFinance.ContractCurrentValue:0.##}");
+            lines.Add($"{labels.ContractualFinance}: {labels.Quotes.ToLowerInvariant()} {project.ContractualFinance.QuoteGrandTotal:#,##0.##}; {labels.ContractBase.ToLowerInvariant()} {project.ContractualFinance.ContractBaseValue:#,##0.##}; {labels.ApprovedVo.ToLowerInvariant()} {project.ContractualFinance.ApprovedVariationOrderDelta:#,##0.##}; {labels.Current.ToLowerInvariant()} {project.ContractualFinance.ContractCurrentValue:#,##0.##}");
             foreach (var status in project.ContractualFinance.QuoteTotalsByStatus)
-                lines.Add($"  {labels.Quotes} - {status.Key}: {status.Value:0.##}");
+                lines.Add($"  {labels.Quotes} - {status.Key}: {status.Value:#,##0.##}");
             foreach (var status in project.ContractualFinance.MilestoneScheduledValuesByStatus)
-                lines.Add($"  {labels.MilestoneSchedule} - {status.Key}: {status.Value:0.##}");
+                lines.Add($"  {labels.MilestoneSchedule} - {status.Key}: {status.Value:#,##0.##}");
             lines.Add(labels.ContractualScheduleNotice);
             foreach (var unavailable in project.UnavailableMetrics)
                 lines.Add($"{labels.Unavailable}: {unavailable.MetricCode} ({unavailable.ReasonCode})");

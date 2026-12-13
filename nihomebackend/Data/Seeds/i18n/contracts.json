@@ -2578,7 +2578,7 @@
   {
     "key": "contracts.care.contentRule",
     "category": "contracts",
-    "vi": "Nội dung cần từ 1 đến 4.000 ký tự sau khi bỏ khoảng trắng đầu/cuối. Ví dụ: Đã gọi Chủ đầu tư để xác nhận lịch họp tiến độ.",
+    "vi": "Nội dung cần từ 1 đến 4,000 ký tự sau khi bỏ khoảng trắng đầu/cuối. Ví dụ: Đã gọi Chủ đầu tư để xác nhận lịch họp tiến độ.",
     "en": "Details must contain 1–4,000 characters after trimming. Example: Called the owner to confirm the progress meeting.",
     "zh": "去除首尾空格后，内容须为1至4,000个字符。例如：致电业主确认进度会议。",
     "ja": "前後の空白を除いて1〜4,000文字で入力してください。例：施主に電話し、工程会議の日程を確認。"
@@ -2827,10 +2827,10 @@
   {
     "key": "contracts.close.Settled.valueHint",
     "category": "contracts",
-    "vi": "Theo biên bản quyết toán, ví dụ 1.520.000.000. Mặc định là giá trị hiện hành (gồm VO đã duyệt).",
-    "en": "As in the minutes, e.g. 1.520.000.000. Defaults to the current value incl. approved VOs.",
-    "zh": "按结算记录填写，例如 1.520.000.000。默认为当前金额（含已批准的变更）。",
-    "ja": "議事録どおり。例: 1.520.000.000。既定値は承認済み変更を含む現在の金額です。"
+    "vi": "Theo biên bản quyết toán, ví dụ 1,520,000,000. Mặc định là giá trị hiện hành (gồm VO đã duyệt).",
+    "en": "As in the minutes, e.g. 1,520,000,000. Defaults to the current value incl. approved VOs.",
+    "zh": "按结算记录填写，例如 1,520,000,000。默认为当前金额（含已批准的变更）。",
+    "ja": "議事録どおり。例: 1,520,000,000。既定値は承認済み変更を含む現在の金額です。"
   },
   {
     "key": "contracts.close.Settled.submit",

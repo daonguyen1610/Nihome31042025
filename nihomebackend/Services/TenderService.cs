@@ -1276,7 +1276,7 @@ public class TenderService(
                  QuoteService.ExpectedMarginPercent(estimate.BidSubtotal, 0m, estimate.CostSubtotal) is { } actual &&
                  actual < minimum)
         {
-            var vi = System.Globalization.CultureInfo.GetCultureInfo("vi-VN");
+            var vi = System.Globalization.CultureInfo.InvariantCulture;
             Block("TENDER_MARGIN_BELOW_THRESHOLD", "Estimate",
                 $"Biên lợi nhuận dự kiến {actual.ToString("0.0", vi)}% thấp hơn ngưỡng tối thiểu {minimum.ToString("0.#", vi)}% của Cổng 2. Điều chỉnh dự toán trước khi nộp.",
                 "estimate");

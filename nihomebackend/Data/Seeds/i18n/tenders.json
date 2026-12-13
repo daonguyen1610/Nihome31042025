@@ -226,7 +226,7 @@
   { "key": "tenders.estimate.bidSubtotal", "category": "tenders", "vi": "Giá dự thầu trước VAT", "en": "Bid subtotal", "zh": "投标小计", "ja": "入札小計" },
   { "key": "tenders.estimate.vatAmount", "category": "tenders", "vi": "Thuế VAT", "en": "VAT amount", "zh": "增值税", "ja": "VAT額" },
   { "key": "tenders.estimate.grandBidTotal", "category": "tenders", "vi": "Tổng giá dự thầu", "en": "Grand bid total", "zh": "投标总额", "ja": "入札総額" },
-  { "key": "tenders.estimate.notePlaceholder", "category": "tenders", "vi": "Ghi chú quyết định (tối đa 2.000 ký tự)", "en": "Decision note (up to 2,000 characters)", "zh": "审批备注（最多 2,000 字符）", "ja": "判断メモ（最大2,000文字）" },
+  { "key": "tenders.estimate.notePlaceholder", "category": "tenders", "vi": "Ghi chú quyết định (tối đa 2,000 ký tự)", "en": "Decision note (up to 2,000 characters)", "zh": "审批备注（最多 2,000 字符）", "ja": "判断メモ（最大2,000文字）" },
   { "key": "tenders.estimate.submitSuccess", "category": "tenders", "vi": "Đã gửi dự toán để phê duyệt", "en": "Estimate submitted for approval", "zh": "估算已提交审批", "ja": "見積を承認申請しました" },
   { "key": "tenders.estimate.approveSuccess", "category": "tenders", "vi": "Đã phê duyệt dự toán", "en": "Estimate approved", "zh": "估算已批准", "ja": "見積を承認しました" },
   { "key": "tenders.estimate.rejectSuccess", "category": "tenders", "vi": "Đã từ chối dự toán", "en": "Estimate rejected", "zh": "估算已拒绝", "ja": "見積を却下しました" },

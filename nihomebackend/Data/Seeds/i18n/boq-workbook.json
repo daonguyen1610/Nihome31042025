@@ -882,7 +882,7 @@
   {
     "key": "boqWorkbook.manualTotalHint",
     "category": "procurement",
-    "vi": "Nhập tổng giá trị trong file, ví dụ 1.250.000.000. Có thể bỏ trống và nhập sau bằng một lần upload mới.",
+    "vi": "Nhập tổng giá trị trong file, ví dụ 1,250,000,000. Có thể bỏ trống và nhập sau bằng một lần upload mới.",
     "en": "Type the total from the file, for example 1,250,000,000. You can leave it blank and add it later with a new upload.",
     "zh": "输入文件中的总金额，例如 1,250,000,000。可以留空，之后重新上传时再填写。",
     "ja": "ファイルの合計金額を入力します（例：1,250,000,000）。空欄のままにして、後で再アップロード時に入力することもできます。"
@@ -914,7 +914,7 @@
   {
     "key": "boqWorkbook.error.manualTotal",
     "category": "procurement",
-    "vi": "Tổng giá trị BOQ phải là số lớn hơn 0, ví dụ 1.250.000.000. Bỏ trống nếu chưa có.",
+    "vi": "Tổng giá trị BOQ phải là số lớn hơn 0, ví dụ 1,250,000,000. Bỏ trống nếu chưa có.",
     "en": "The BOQ total must be a number above 0, for example 1,250,000,000. Leave it blank if you do not have it yet.",
     "zh": "BOQ 总金额必须是大于 0 的数字，例如 1,250,000,000。如暂无请留空。",
     "ja": "BOQ合計金額は0より大きい数値にしてください（例：1,250,000,000）。まだ無い場合は空欄にしてください。"
