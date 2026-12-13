@@ -51,6 +51,29 @@ public sealed class ScheduleExtensionsControllerTests(NihomeWebApplicationFactor
         plannedEnd.Should().Be(new DateOnly(2027, 3, 1), "approval never changes the baseline by itself");
     }
 
+    [Fact]
+    public async Task TaskWithAnExtensionRequest_CannotBeDeleted_AndKeepsItsRequest()
+    {
+        var fixture = await SeedAsync();
+        await LoginAsync("SITE_COMMANDER");
+        (await PostAsync($"/api/operational-projects/{fixture.ProjectId}/construction/schedule-extensions", new
+        {
+            constructionTaskId = fixture.TaskId,
+            extraDays = 3,
+            cause = "Material",
+            explanation = "Vật tư về muộn ba ngày so với kế hoạch.",
+            evidenceDocumentIds = Array.Empty<long>(),
+        }, HttpStatusCode.Created)).Dispose();
+
+        await LoginAsync("SUPER_ADMIN");
+        using var response = await Client.DeleteAsync($"/api/construction-tasks/{fixture.TaskId}");
+
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await response.Content.ReadAsStringAsync()).Should().Contain("phiếu gia hạn tiến độ");
+        (await WithDbAsync(db => db.ConstructionTasks.AnyAsync(x => x.Id == fixture.TaskId))).Should().BeTrue();
+        (await WithDbAsync(db => db.ScheduleExtensionRequests.AnyAsync(x => x.ConstructionTaskId == fixture.TaskId))).Should().BeTrue();
+    }
+
     private static string Version(JsonElement json) => json.GetProperty("rowVersion").GetString()!;
 
     private async Task<HttpResponseMessage> PostAsync(string url, object body, HttpStatusCode expected = HttpStatusCode.OK)

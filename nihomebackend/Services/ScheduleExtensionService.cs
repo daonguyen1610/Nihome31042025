@@ -28,6 +28,7 @@ public sealed class ScheduleExtensionService(AppDbContext db, IPermissionService
     public const string Module = "construction.schedule-extensions";
     public const string ApprovePermission = Module + ".approve";
     private const int MinReturnNoteLength = 3;
+    private const int MaxNumberAttempts = 3;
 
     public async Task<IReadOnlyList<ScheduleExtensionResponse>> ListAsync(int projectId, CancellationToken ct)
     {
@@ -61,8 +62,26 @@ public sealed class ScheduleExtensionService(AppDbContext db, IPermissionService
         var entity = new ScheduleExtensionRequest { OperationalProjectId = projectId, Number = number, RequestedByUserId = userId };
         await ApplyAsync(entity, request, projectId, ct);
         db.ScheduleExtensionRequests.Add(entity);
-        await db.SaveChangesAsync(ct);
+        await SaveWithFreshNumberAsync(entity, ct);
         return (await GetAsync(projectId, entity.Id, ct))!;
+    }
+
+    /// <summary>Two people creating at once pick the same next number; the unique index refuses one, which takes the next free number.</summary>
+    private async Task SaveWithFreshNumberAsync(ScheduleExtensionRequest entity, CancellationToken ct)
+    {
+        for (var attempt = 1; ; attempt++)
+        {
+            try
+            {
+                await db.SaveChangesAsync(ct);
+                return;
+            }
+            catch (DbUpdateException) when (attempt < MaxNumberAttempts)
+            {
+                entity.Number = (await db.ScheduleExtensionRequests.Where(x => x.OperationalProjectId == entity.OperationalProjectId)
+                    .MaxAsync(x => (int?)x.Number, ct) ?? 0) + 1;
+            }
+        }
     }
 
     public async Task<ScheduleExtensionResponse?> UpdateAsync(int projectId, int id, ScheduleExtensionUpsertRequest request, int userId, CancellationToken ct)
@@ -95,13 +114,15 @@ public sealed class ScheduleExtensionService(AppDbContext db, IPermissionService
         if (!await permissions.HasAsync(pm.Id, ApprovePermission, ct))
             throw Error($"PM của dự án chưa có quyền duyệt phiếu gia hạn. ADMIN cấp quyền {ApprovePermission} cho PM rồi gửi lại.");
         CrmConcurrency.Apply(db, entity, rowVersion);
+        entity.TaskPlannedEndAtSubmit = await db.ConstructionTasks.AsNoTracking()
+            .Where(x => x.Id == entity.ConstructionTaskId).Select(x => (DateOnly?)x.PlannedEnd).SingleAsync(ct);
         entity.Status = ScheduleExtensionStatus.Submitted;
         entity.ApproverUserId = pm.Id;
         entity.SubmittedAt = DateTime.UtcNow;
         entity.DecidedAt = null;
         entity.DecisionNote = null;
         entity.UpdatedAt = DateTime.UtcNow;
-        await NotifyAsync(entity, pm.Id, "scheduleExtension.notice.submitted", ct);
+        Notify(entity, pm.Id, "scheduleExtension.notice.submitted");
         await CrmConcurrency.SaveChangesAsync(db, ct);
         return await GetAsync(projectId, id, ct);
     }
@@ -124,8 +145,8 @@ public sealed class ScheduleExtensionService(AppDbContext db, IPermissionService
         entity.DecidedAt = DateTime.UtcNow;
         entity.DecisionNote = string.IsNullOrEmpty(note) ? null : note;
         entity.UpdatedAt = entity.DecidedAt.Value;
-        await NotifyAsync(entity, entity.RequestedByUserId,
-            request.Approved ? "scheduleExtension.notice.approved" : "scheduleExtension.notice.returned", ct);
+        Notify(entity, entity.RequestedByUserId,
+            request.Approved ? "scheduleExtension.notice.approved" : "scheduleExtension.notice.returned");
         await CrmConcurrency.SaveChangesAsync(db, ct);
         return await GetAsync(projectId, id, ct);
     }
@@ -148,7 +169,7 @@ public sealed class ScheduleExtensionService(AppDbContext db, IPermissionService
         entity.EvidenceDocumentIdsJson = JsonSerializer.Serialize(evidence);
     }
 
-    private Task NotifyAsync(ScheduleExtensionRequest entity, int recipientUserId, string titleKey, CancellationToken ct)
+    private void Notify(ScheduleExtensionRequest entity, int recipientUserId, string titleKey)
     {
         db.Notifications.Add(new Notification
         {
@@ -160,7 +181,6 @@ public sealed class ScheduleExtensionService(AppDbContext db, IPermissionService
             RefEntityType = nameof(ScheduleExtensionRequest),
             RefEntityId = entity.Id,
         });
-        return Task.CompletedTask;
     }
 
     private IQueryable<ScheduleExtensionRequest> Query() => db.ScheduleExtensionRequests
@@ -192,9 +212,10 @@ public sealed class ScheduleExtensionService(AppDbContext db, IPermissionService
     private static List<ScheduleExtensionResponse> Map(List<ScheduleExtensionRequest> items, DateOnly? contractEnd) =>
         items.Select(x =>
         {
-            var newEnd = x.ConstructionTask.PlannedEnd.AddDays(x.ExtraDays);
+            var taskEnd = x.TaskPlannedEndAtSubmit ?? x.ConstructionTask.PlannedEnd;
+            var newEnd = taskEnd.AddDays(x.ExtraDays);
             return new ScheduleExtensionResponse(x.Id, x.OperationalProjectId, Code(x.Number), x.ConstructionTaskId,
-                x.ConstructionTask.TaskCode, x.ConstructionTask.Name, x.ConstructionTask.PlannedEnd, x.ExtraDays, newEnd,
+                x.ConstructionTask.TaskCode, x.ConstructionTask.Name, taskEnd, x.ExtraDays, newEnd,
                 x.Cause.ToString(), x.Explanation, JsonSerializer.Deserialize<List<long>>(x.EvidenceDocumentIdsJson) ?? [],
                 x.Status.ToString(), x.RequestedByUserId, x.RequestedBy.FullName ?? x.RequestedBy.PhoneNumber ?? "",
                 x.ApproverUserId, x.Approver?.FullName ?? x.Approver?.PhoneNumber, Utc(x.SubmittedAt), Utc(x.DecidedAt),

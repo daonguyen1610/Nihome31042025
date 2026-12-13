@@ -387,6 +387,42 @@ public sealed class CmScheduleControllerTests(NihomeWebApplicationFactory factor
         }
     }
 
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public async Task Draft_LinksOnlyAnApprovedExtensionRequestOfTheSameProject(bool approved, bool ofAnotherProject)
+    {
+        var fixture = await FixtureAsync();
+        var other = await FixtureAsync();
+        var requestId = await WithDbAsync(async db =>
+        {
+            var project = ofAnotherProject ? other.Project : fixture.Project;
+            var task = await db.ConstructionTasks.FirstAsync(x => x.OperationalProjectId == project);
+            var request = new ScheduleExtensionRequest
+            {
+                OperationalProjectId = project, Number = 1, ConstructionTaskId = task.Id, ExtraDays = 7,
+                Explanation = "Mưa lớn liên tục nên chưa đổ được bê tông.", RequestedByUserId = task.OperationalProjectId,
+                Status = approved ? ScheduleExtensionStatus.Approved : ScheduleExtensionStatus.Submitted,
+            };
+            db.ScheduleExtensionRequests.Add(request);
+            await db.SaveChangesAsync();
+            return request.Id;
+        });
+        await Login("SUPER_ADMIN");
+        var body = JsonSerializer.Deserialize<Dictionary<string, JsonElement>>(JsonSerializer.Serialize(fixture.Payload))!;
+        body["scheduleExtensionRequestId"] = JsonSerializer.SerializeToElement(requestId);
+
+        if (!approved || ofAnotherProject)
+        {
+            await Error(fixture.Project, "baselines", body, "extensionRequestInvalid");
+            (await WithDbAsync(db => db.CmScheduleBaselines.CountAsync(x => x.OperationalProjectId == fixture.Project))).Should().Be(0);
+            return;
+        }
+        var created = await Post(fixture.Project, "baselines", body);
+        created.GetProperty("scheduleExtensionRequestId").GetInt32().Should().Be(requestId);
+    }
+
     [Fact]
     public async Task IneligibleSiteManager_IsNotSelectableAndCannotReceiveBaseline()
     {

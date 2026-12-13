@@ -15,6 +15,8 @@ public sealed class ScheduleExtensionRequest : IConcurrencyTracked
     public int ConstructionTaskId { get; set; }
     public ConstructionTask ConstructionTask { get; set; } = null!;
     public int ExtraDays { get; set; }
+    /// <summary>The task's planned end when the request was sent, so later schedule edits do not rewrite what the PM approved.</summary>
+    public DateOnly? TaskPlannedEndAtSubmit { get; set; }
     public ScheduleExtensionCause Cause { get; set; }
     public string Explanation { get; set; } = string.Empty;
     /// <summary>Project document ids that prove the cause.</summary>

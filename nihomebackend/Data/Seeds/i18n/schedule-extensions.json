@@ -136,6 +136,14 @@
     "ja": "証拠資料"
   },
   {
+    "key": "deletionImpact.item.operations.scheduleExtensionRequests",
+    "category": "construction",
+    "vi": "Phiếu gia hạn tiến độ",
+    "en": "Schedule extension requests",
+    "zh": "进度延期申请",
+    "ja": "工程延長申請"
+  },
+  {
     "key": "scheduleExtension.noTasks",
     "category": "scheduleExtension",
     "vi": "Dự án chưa có công việc thi công nào. Phòng CM lập tiến độ thi công trước, rồi mới lập được phiếu.",

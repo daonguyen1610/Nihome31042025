@@ -224,6 +224,29 @@ public sealed class AggregateDeletionServiceTests : IDisposable
         Assert.False(await db.HandoverRecords.AnyAsync());
     }
 
+    [Fact]
+    public async Task DeleteOperationalProjectAsync_RemovesItsScheduleExtensionRequests()
+    {
+        var (project, dossier) = await SeedProjectWithDossierAsync();
+        var (taskId, _) = await SeedConstructionWorkAsync(project.Id, dossier.Id);
+        db.ScheduleExtensionRequests.Add(new ScheduleExtensionRequest
+        {
+            OperationalProjectId = project.Id,
+            Number = 1,
+            ConstructionTaskId = taskId,
+            ExtraDays = 7,
+            Explanation = "Mưa lớn liên tục nên không đổ được bê tông.",
+            RequestedByUserId = 1,
+        });
+        await db.SaveChangesAsync();
+
+        await AggregateDeletionService.DeleteOperationalProjectAsync(
+            db, project, projectDocuments.Object, null, CancellationToken.None);
+        await db.SaveChangesAsync();
+
+        Assert.False(await db.ScheduleExtensionRequests.AnyAsync());
+    }
+
     private async Task<(OperationalProject Project, DesignProject Dossier)> SeedProjectWithDossierAsync()
     {
         var project = new OperationalProject { Code = "OP-Q16", Name = "Nhà xưởng Q-16", CustomerId = 1 };

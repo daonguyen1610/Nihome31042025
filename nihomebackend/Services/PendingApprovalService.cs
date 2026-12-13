@@ -690,7 +690,7 @@ public sealed class PendingApprovalService(AppDbContext db, IPermissionService p
     {
         if (!await permissions.HasAsync(userId, ScheduleExtensionService.ApprovePermission, ct)) return [];
         var waiting = await db.ScheduleExtensionRequests.AsNoTracking()
-            .Where(request => request.Status == ScheduleExtensionStatus.Submitted && request.ApproverUserId == userId
+            .Where(request => request.Status == ScheduleExtensionStatus.Submitted
                 && request.RequestedByUserId != userId && request.OperationalProject.ProjectManagerUserId == userId)
             .Select(request => new
             {
