@@ -155,7 +155,7 @@ test("the assigner defaults to the receiving department's head and follows the d
   await page.goto("/admin/work-packages/projects");
   await page.getByRole("button", { name: "Tạo nhóm công việc" }).click();
   const dialog = page.getByRole("dialog", { name: "Tạo nhóm công việc cho phòng ban" });
-  await expect(dialog.getByText("Người phân công (TBP phòng nhận)")).toBeVisible();
+  await expect(dialog.getByText("Người phân công (phòng nhận)")).toBeVisible();
   await dialog.getByTestId("work-package-department").click();
   await page.getByRole("option").nth(procurement.index).click();
   await expect(dialog.getByTestId("work-package-lead")).toContainText(procurement.head.name);
