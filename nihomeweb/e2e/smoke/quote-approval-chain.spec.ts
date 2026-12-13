@@ -13,7 +13,7 @@ import { approveProjectBoq } from "../fixtures/projectBoq";
 test.describe.configure({ mode: "serial" });
 
 type Headers = { Authorization: string };
-type Step = { approverRoleCode: string; name: string };
+type Step = { approverPermission: string; name: string };
 type WorkflowRow = { id: number; module: string; action: string };
 
 /** Applies a quote approval chain and returns the workflow as it was, to put back. */
@@ -124,8 +124,8 @@ test("a quote is approved step by step along the configured chain", async ({
   const admin = { Authorization: `Bearer ${await loginAs(TEST_USERS.admin)}` };
   const sale = { Authorization: `Bearer ${await loginAs(TEST_USERS.sale)}` };
   const original = await applyQuoteChain(api, admin, [
-    { name: "Trưởng phòng Cung ứng duyệt", approverRoleCode: "DEPT_HEAD:PROCUREMENT" },
-    { name: "Trưởng phòng Kinh doanh duyệt", approverRoleCode: "DEPT_HEAD:CRM" },
+    { name: "Kinh doanh kiểm tra", approverPermission: "approval.quotes.sales-check" },
+    { name: "Giám đốc phê duyệt", approverPermission: "approval.quotes.board" },
   ]);
   const created: Created = { customerId: 0, opportunityId: 0, projectId: 0, quoteId: 0, code: "" };
 
@@ -139,13 +139,13 @@ test("a quote is approved step by step along the configured chain", async ({
     await page.goto(`/admin/quotes/${quoteId}`, { waitUntil: "networkidle" });
     await page.getByRole("button", { name: "Gửi duyệt" }).click();
     const send = page.getByRole("dialog");
-    await expect(send).toContainText("Bước 1 · Trưởng bộ phận · Cung ứng");
-    await expect(send).toContainText("Bước 2 · Trưởng bộ phận · Phát triển kinh doanh / CRM");
+    await expect(send).toContainText("Bước 1 · Duyệt báo giá: kiểm tra Kinh doanh");
+    await expect(send).toContainText("Bước 2 · Duyệt báo giá: phê duyệt cấp Giám đốc");
     await expect(send.getByRole("button", { name: "Xem trước email" })).toBeDisabled();
     await send.getByTestId("quote-approval-approver").click();
-    await page.getByRole("option", { name: /Nguyễn Thị Thu Trang/ }).click();
-    await send.getByTestId("quote-approval-approver-1").click();
     await page.getByRole("option", { name: /Trần Quốc Huy/ }).click();
+    await send.getByTestId("quote-approval-approver-1").click();
+    await page.getByRole("option", { name: /Phan Anh Dũng/ }).click();
     await send.getByRole("button", { name: "Xem trước email" }).click();
     await expect(send.getByTestId("quote-approval-preview")).toBeVisible();
     await send.getByRole("button", { name: "Gửi duyệt" }).click();
@@ -153,19 +153,19 @@ test("a quote is approved step by step along the configured chain", async ({
     await expect(page.getByTestId("quote-approval-steps")).toContainText("Đang chờ duyệt");
 
     // Step 1 confirms its decision; the quote passes to step 2.
-    await loginInBrowserAs(page, TEST_USERS.procurementManager);
+    await loginInBrowserAs(page, TEST_USERS.salesManager);
     await page.goto(`/admin/quotes/${quoteId}`, { waitUntil: "networkidle" });
     await page.getByRole("button", { name: "Duyệt", exact: true }).click();
     const confirmStep = page.getByRole("dialog");
     await expect(confirmStep).toContainText(`Duyệt bước 1/2 của báo giá ${code}`);
     await confirmStep.getByRole("button", { name: "Duyệt", exact: true }).click();
     await expect(
-      page.getByText(`Báo giá ${code} chuyển cho Trần Quốc Huy duyệt tiếp`).first(),
+      page.getByText(`Báo giá ${code} chuyển cho Phan Anh Dũng duyệt tiếp`).first(),
     ).toBeVisible();
     await expect(page.getByTestId("quote-progress")).toContainText("bước duyệt 2/2");
 
     // Step 2 approves the quote.
-    await loginInBrowserAs(page, TEST_USERS.salesManager);
+    await loginInBrowserAs(page, TEST_USERS.bgd);
     await page.goto(`/admin/quotes/${quoteId}`, { waitUntil: "networkidle" });
     await page.getByRole("button", { name: "Duyệt", exact: true }).click();
     await page.getByRole("dialog").getByRole("button", { name: "Duyệt", exact: true }).click();
@@ -194,23 +194,23 @@ test("a quote whose approver can no longer decide it is taken back by Sales", as
   const admin = { Authorization: `Bearer ${await loginAs(TEST_USERS.admin)}` };
   const sale = { Authorization: `Bearer ${await loginAs(TEST_USERS.sale)}` };
   const original = await applyQuoteChain(api, admin, [
-    { name: "Trưởng phòng Cung ứng duyệt", approverRoleCode: "DEPT_HEAD:PROCUREMENT" },
+    { name: "Kinh doanh kiểm tra", approverPermission: "approval.quotes.sales-check" },
   ]);
   const stamp = Date.now().toString().slice(-7);
   let approverId = 0;
   const created: Created = { customerId: 0, opportunityId: 0, projectId: 0, quoteId: 0, code: "" };
 
   try {
-    // A Head of Procurement of its own, so the seeded one stays active for other tests.
+    // A Head of Sales of its own, so the seeded one stays active for other tests.
     // Administrators here cannot manage users through the API, so it copies the seeded
-    // one's role and department (Trưởng bộ phận of Cung ứng) in SQL, as other fixtures do for
+    // one's role and department (Trưởng bộ phận of Kinh doanh) in SQL, as other fixtures do for
     // setup without a public API.
     const inserted = execSql(
       `SET NOCOUNT ON; INSERT INTO users (PhoneNumber, FullName, Email, PasswordHash, Role, IsActive, RoleEntityId, DepartmentRoleGroupId)
        OUTPUT INSERTED.Id
        SELECT N'0917${stamp}', N'Lâm Quốc Bảo ${stamp}', N'quoc.bao.${stamp}@e2e.nihome.local',
               PasswordHash, Role, 1, RoleEntityId, DepartmentRoleGroupId
-       FROM users WHERE PhoneNumber = N'${TEST_USERS.procurementManager.phoneNumber}'`,
+       FROM users WHERE PhoneNumber = N'${TEST_USERS.salesManager.phoneNumber}'`,
     );
     approverId = Number(inserted.trim().split(/\s+/)[0]);
     expect(approverId, inserted).toBeGreaterThan(0);

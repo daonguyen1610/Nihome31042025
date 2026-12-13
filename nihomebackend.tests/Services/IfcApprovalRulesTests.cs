@@ -1,93 +1,60 @@
 using NihomeBackend.Models;
+using NihomeBackend.Models.Rbac;
 using NihomeBackend.Services;
 
 namespace nihomebackend.tests.Services;
 
 public class IfcApprovalRulesTests
 {
-    private const int Author = 1, Manager = 2, Pm = 3, Extra = 4;
+    private const int Author = 1, Checker = 2, Approver = 3;
 
-    private static QuoteWorkflowStep Step(int order, string role, bool everyone = false) =>
-        new(order, $"Bước {order}", role, 24, everyone);
+    private static QuoteWorkflowStep Step(int order, string permission, bool everyone = false) =>
+        new(order, $"Bước {order}", permission, 24, everyone);
 
-    private static readonly QuoteWorkflowStep[] Default = [Step(1, "DESIGN_MANAGER"), Step(2, "PM")];
-    private static readonly QuoteWorkflowStep[] WithExtra =
-        [Step(1, "DESIGN_MANAGER"), Step(2, "DEPT_HEAD:DESIGN"), Step(3, "PM")];
+    private static readonly QuoteWorkflowStep[] Default =
+        [Step(1, ApprovalPermissions.IfcDesignCheck), Step(2, ApprovalPermissions.IfcProjectApprove)];
 
-    private static IfcChain Build(IReadOnlyList<QuoteWorkflowStep> flow, int? manager = Manager, int? pm = Pm,
-        int[]? authors = null, int[]? chosen = null, bool holdsRole = true) =>
-        ApprovalDecisionRules.IfcBuildChain(flow, manager, pm, authors ?? [Author], chosen ?? [], (_, _) => holdsRole);
+    private static IfcChain Build(IReadOnlyList<QuoteWorkflowStep> flow, int[]? chosen, bool holds = true) =>
+        ApprovalDecisionRules.IfcBuildChain(flow, [Author], chosen, (_, _) => holds);
 
     [Fact]
-    public void Chain_DefaultFlow_ManagerThenPm()
+    public void Chain_TakesThePersonTheSenderPickedForEachStep()
     {
-        var chain = Build(Default);
+        var chain = Build(Default, [Checker, Approver]);
 
         Assert.Empty(chain.Problems);
-        Assert.Equal(new int?[] { Manager, Pm }, chain.Steps.Select(step => step.ApproverUserId));
-        Assert.DoesNotContain(chain.Steps, step => step.Skipped);
-    }
-
-    [Fact]
-    public void Chain_ManagerWroteIt_SkipsTheirStepAndKeepsThePm()
-    {
-        var chain = Build(Default, authors: [Manager]);
-
-        Assert.Empty(chain.Problems);
-        Assert.Equal(new[] { true, false }, chain.Steps.Select(step => step.Skipped));
-    }
-
-    [Theory]
-    [InlineData(Manager, Pm, new[] { Pm }, "IFC_AUTHOR_IS_APPROVER")]
-    [InlineData(Pm, Pm, new[] { Author }, "IFC_APPROVERS_SAME_PERSON")]
-    [InlineData(Pm, Pm, new[] { Pm }, "IFC_APPROVAL_CHAIN_EMPTY")]
-    [InlineData(Manager, Pm, new[] { Manager, Pm }, "IFC_APPROVAL_CHAIN_EMPTY")]
-    public void Chain_AuthorsAndSharedPeople_AreRefused(int manager, int pm, int[] authors, string code) =>
-        Assert.Equal(code, Assert.Single(Build(Default, manager, pm, authors).Problems).Code);
-
-    [Fact]
-    public void Chain_PmOnlyFlowWrittenByThePm_IsEmpty() =>
-        Assert.Equal("IFC_APPROVAL_CHAIN_EMPTY", Assert.Single(Build([Step(1, "PM")], authors: [Pm]).Problems).Code);
-
-    [Fact]
-    public void Chain_MissingPeople_NamesEachOne() =>
-        Assert.Equal(new[] { "IFC_PM_MISSING", "IFC_DESIGN_MANAGER_MISSING" },
-            Build(Default, manager: null, pm: null).Problems.Select(problem => problem.Code));
-
-    [Fact]
-    public void Chain_PmOnlyFlow_NeedsNoManager() => Assert.Empty(Build([Step(1, "PM")], manager: null).Problems);
-
-    [Fact]
-    public void Chain_NoFlow_IsRefused() =>
-        Assert.Equal("IFC_APPROVAL_FLOW_MISSING", Assert.Single(Build([]).Problems).Code);
-
-    [Fact]
-    public void Chain_FlowWithoutPmLast_CoApproversOrEveryone_IsInvalid()
-    {
-        QuoteWorkflowStep[][] flows =
-        [
-            [Step(1, "PM"), Step(2, "DESIGN_MANAGER")],
-            [Step(1, "DESIGN_MANAGER"), Step(1, "DEPT_HEAD:DESIGN"), Step(2, "PM")],
-            [Step(1, "DESIGN_MANAGER", everyone: true), Step(2, "PM")],
-        ];
-
-        foreach (var flow in flows)
-            Assert.Equal("IFC_APPROVAL_FLOW_INVALID", Assert.Single(Build(flow).Problems).Code);
+        Assert.Equal(new int?[] { Checker, Approver }, chain.Steps.Select(step => step.ApproverUserId));
     }
 
     [Theory]
     [InlineData(new int[0], true, "IFC_APPROVER_NOT_CHOSEN")]
-    [InlineData(new[] { Extra }, false, "IFC_APPROVER_NOT_CHOSEN")]
-    [InlineData(new[] { Extra, 9 }, true, "IFC_APPROVER_NOT_CHOSEN")]
-    [InlineData(new[] { Author }, true, "IFC_AUTHOR_IS_APPROVER")]
-    [InlineData(new[] { Manager }, true, "IFC_APPROVER_TWICE")]
-    [InlineData(new[] { Pm }, true, "IFC_APPROVER_TWICE")]
-    public void Chain_ChosenStep_NeedsSomeoneElseWhoHoldsTheRole(int[] chosen, bool holdsRole, string code) =>
-        Assert.Equal(code, Assert.Single(Build(WithExtra, chosen: chosen, holdsRole: holdsRole).Problems).Code);
+    [InlineData(new[] { Checker }, true, "IFC_APPROVER_NOT_CHOSEN")]
+    [InlineData(new[] { Checker, Approver }, false, "IFC_APPROVER_NOT_CHOSEN")]
+    [InlineData(new[] { Checker, Approver, 9 }, true, "IFC_APPROVER_NOT_CHOSEN")]
+    [InlineData(new[] { Author, Approver }, true, "IFC_AUTHOR_IS_APPROVER")]
+    [InlineData(new[] { Checker, Checker }, true, "IFC_APPROVER_TWICE")]
+    public void Chain_RefusesAPickThatCannotDecide(int[] chosen, bool holds, string code) =>
+        Assert.Equal(code, Assert.Single(Build(Default, chosen, holds).Problems).Code);
 
     [Fact]
-    public void Chain_Preview_DoesNotAskForTheChosenPeopleYet() =>
-        Assert.Empty(ApprovalDecisionRules.IfcBuildChain(WithExtra, Manager, Pm, [Author], null, (_, _) => true).Problems);
+    public void Chain_Preview_DoesNotAskForThePickedPeopleYet() => Assert.Empty(Build(Default, null).Problems);
+
+    [Fact]
+    public void Chain_NoFlow_IsRefused() =>
+        Assert.Equal("IFC_APPROVAL_FLOW_MISSING", Assert.Single(Build([], null).Problems).Code);
+
+    [Fact]
+    public void Chain_CoApproversOrEveryone_IsInvalid()
+    {
+        QuoteWorkflowStep[][] flows =
+        [
+            [Step(1, ApprovalPermissions.IfcDesignCheck), Step(1, ApprovalPermissions.IfcProjectApprove)],
+            [Step(1, ApprovalPermissions.IfcDesignCheck, everyone: true)],
+        ];
+
+        foreach (var flow in flows)
+            Assert.Equal("IFC_APPROVAL_FLOW_INVALID", Assert.Single(Build(flow, null).Problems).Code);
+    }
 
     [Fact]
     public void Status_FollowsThePositionInTheChain()
@@ -100,10 +67,10 @@ public class IfcApprovalRulesTests
     [Fact]
     public void Decision_OnlyTheHolderWhoIsNoAuthor()
     {
-        Assert.Equal(IfcDecisionBlock.None, ApprovalDecisionRules.IfcDecisionBlockOf(Pm, Author, null, Pm));
-        Assert.Equal(IfcDecisionBlock.NotYourTurn, ApprovalDecisionRules.IfcDecisionBlockOf(Pm, Author, null, Manager));
-        Assert.Equal(IfcDecisionBlock.Author, ApprovalDecisionRules.IfcDecisionBlockOf(Pm, Pm, Author, Pm));
-        Assert.Equal(IfcDecisionBlock.Author, ApprovalDecisionRules.IfcDecisionBlockOf(Pm, Author, Pm, Pm));
+        Assert.Equal(IfcDecisionBlock.None, ApprovalDecisionRules.IfcDecisionBlockOf(Approver, Author, null, Approver));
+        Assert.Equal(IfcDecisionBlock.NotYourTurn, ApprovalDecisionRules.IfcDecisionBlockOf(Approver, Author, null, Checker));
+        Assert.Equal(IfcDecisionBlock.Author, ApprovalDecisionRules.IfcDecisionBlockOf(Approver, Approver, Author, Approver));
+        Assert.Equal(IfcDecisionBlock.Author, ApprovalDecisionRules.IfcDecisionBlockOf(Approver, Author, Approver, Approver));
     }
 
     [Fact]
@@ -114,17 +81,17 @@ public class IfcApprovalRulesTests
         IfcReleaseDecision[] rows =
         [
             Row(1, IfcReleaseDecisionActions.Submit, Author),
-            Row(2, IfcReleaseDecisionActions.Approve, Extra),
-            Row(3, IfcReleaseDecisionActions.Return, Pm),
+            Row(2, IfcReleaseDecisionActions.Approve, 4),
+            Row(3, IfcReleaseDecisionActions.Return, Approver),
             Row(4, IfcReleaseDecisionActions.Submit, Author),
-            Row(5, IfcReleaseDecisionActions.Approve, Manager, onBehalfOf: 8),
+            Row(5, IfcReleaseDecisionActions.Approve, Checker, onBehalfOf: 8),
         ];
 
-        Assert.True(ApprovalDecisionRules.IfcPersonAlreadyDecided(rows, Manager));
-        Assert.True(ApprovalDecisionRules.IfcPersonAlreadyDecided(rows, Pm, 8));
-        Assert.False(ApprovalDecisionRules.IfcPersonAlreadyDecided(rows, Extra));
+        Assert.True(ApprovalDecisionRules.IfcPersonAlreadyDecided(rows, Checker));
+        Assert.True(ApprovalDecisionRules.IfcPersonAlreadyDecided(rows, Approver, 8));
+        Assert.False(ApprovalDecisionRules.IfcPersonAlreadyDecided(rows, 4));
         // The delegator counts too, so a delegate's inbox cannot offer a packet the server refuses.
-        Assert.Equal([Manager, 8], ApprovalDecisionRules.IfcDecidersSinceLastSend(rows));
+        Assert.Equal([Checker, 8], ApprovalDecisionRules.IfcDecidersSinceLastSend(rows));
     }
 
     [Fact]

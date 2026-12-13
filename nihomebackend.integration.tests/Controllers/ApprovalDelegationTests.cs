@@ -155,7 +155,7 @@ public sealed class ApprovalDelegationTests(NihomeWebApplicationFactory factory)
 
         await LoginAsync(away);
         await RefusedAsync(new { delegateUserId = away.Id, startDate = today, endDate = today, reason = "Nghỉ phép" }, "DELEGATION_DELEGATE_INVALID");
-        await RefusedAsync(new { delegateUserId = bgd, startDate = today, endDate = today, reason = "Nghỉ phép" }, "DELEGATION_ROLE_MISMATCH");
+        await RefusedAsync(new { delegateUserId = bgd, startDate = today, endDate = today, reason = "Nghỉ phép" }, "DELEGATION_PERMISSION_MISMATCH");
         await RefusedAsync(new { delegateUserId = standIn.Id, startDate = today.AddDays(-1), endDate = today, reason = "Nghỉ phép" }, "DELEGATION_START_IN_PAST");
         await RefusedAsync(new { delegateUserId = standIn.Id, startDate = today.AddDays(2), endDate = today.AddDays(1), reason = "Nghỉ phép" }, "DELEGATION_END_BEFORE_START");
         await RefusedAsync(new { delegateUserId = standIn.Id, startDate = today, endDate = today, sources = new[] { PendingApprovalSources.DesignReview }, reason = "Nghỉ phép" }, "DELEGATION_SCOPE_INVALID");
@@ -201,24 +201,6 @@ public sealed class ApprovalDelegationTests(NihomeWebApplicationFactory factory)
         });
         await RefusedAsync(new { delegatorUserId = third.Id, delegateUserId = away.Id, startDate = today.AddDays(20), endDate = today.AddDays(20), reason = "Nghỉ" },
             "DELEGATION_DELEGATOR_INVALID");
-    }
-
-    [Fact]
-    public async Task ADepartmentHeadWithoutADepartment_IsToldToHaveOneAssignedFirst()
-    {
-        var head = await NewUserAsync("DEPT_HEAD", "Phan Thị Ngọc", departmentRoleGroupId: null);
-        var colleague = await NewUserAsync("DEPT_HEAD", "Bùi Văn Long", departmentRoleGroupId: null);
-        var today = await TodayAsync();
-
-        // Without a department the head holds no rights and cannot open the page; an administrator enters it for them.
-        await LoginAsRoleAsync("ADMIN");
-        using (var candidates = await Client.GetAsync($"{Url}/candidates?delegatorUserId={head.Id}"))
-        {
-            candidates.StatusCode.Should().Be(HttpStatusCode.BadRequest);
-            (await ReadJsonAsync(candidates)).GetProperty("code").GetString().Should().Be("DELEGATION_DEPARTMENT_MISSING");
-        }
-        await RefusedAsync(new { delegatorUserId = head.Id, delegateUserId = colleague.Id, startDate = today, endDate = today, reason = "Nghỉ phép" },
-            "DELEGATION_DEPARTMENT_MISSING");
     }
 
     [Fact]

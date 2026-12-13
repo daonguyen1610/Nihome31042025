@@ -2,6 +2,8 @@ using Microsoft.EntityFrameworkCore;
 using NihomeBackend.Data;
 using NihomeBackend.Models.DTOs.Responses;
 
+using NihomeBackend.Models.Rbac;
+
 namespace NihomeBackend.Services;
 
 /// <summary>A delegation in force today seen from the delegator: who may decide in their place.</summary>
@@ -28,6 +30,12 @@ public static class ApprovalDelegationStatuses
 /// </summary>
 public static class ApprovalDelegationRules
 {
+    /// <summary>A right to decide something: an approval step, the concept finalise step or an approve action.</summary>
+    public static bool IsApprovalRight(string code) =>
+        code.StartsWith(ApprovalPermissions.CodePrefix, StringComparison.OrdinalIgnoreCase) ||
+        code.Equals(ApprovalPermissions.ConceptFinalize, StringComparison.OrdinalIgnoreCase) ||
+        code.EndsWith(".approve", StringComparison.OrdinalIgnoreCase);
+
     /// <summary>
     /// Sources a delegate can decide, each with the permission that lets a person see the record's
     /// history. Design reviews are left out: their recipients write comments, they do not decide.

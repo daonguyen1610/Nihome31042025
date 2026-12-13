@@ -7,6 +7,8 @@ import { test as base, expect, request, APIRequestContext, Page } from "@playwri
 export const TEST_USERS = {
   superAdmin: { phoneNumber: "0335240370", password: "Admin@123", role: "SUPER_ADMIN" },
   admin: { phoneNumber: "0911111111", password: "Admin@123", role: "ADMIN" },
+  // Admins hold every approval permission, so they join "everyone approves" steps (#634).
+  admin2: { phoneNumber: "0922222222", password: "Admin@123", role: "ADMIN" },
   sale: { phoneNumber: "0911000003", password: "Admin@123", role: "SALE" },
   // NICON N-05 (PRD v2 section 4): one Trưởng bộ phận role (DEPT_HEAD) tied to a department.
   salesManager: { phoneNumber: "0911000010", password: "Admin@123", role: "DEPT_HEAD" },

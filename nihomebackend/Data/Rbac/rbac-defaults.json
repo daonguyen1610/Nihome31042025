@@ -260,7 +260,23 @@
     { "module": "permit.templates", "action": "publish" },
     { "module": "permit.checklists", "action": "view" },
     { "module": "permit.checklists", "action": "manage" },
-    { "module": "permit.checklists", "action": "mark-issued" }
+    { "module": "permit.checklists", "action": "mark-issued" },
+    { "module": "approval.quotes", "action": "sales-check" },
+    { "module": "approval.quotes", "action": "board" },
+    { "module": "approval.contracts", "action": "legal" },
+    { "module": "approval.contracts", "action": "finance" },
+    { "module": "approval.contracts", "action": "sales" },
+    { "module": "approval.contracts", "action": "board" },
+    { "module": "approval.purchase-contracts", "action": "procurement" },
+    { "module": "approval.purchase-contracts", "action": "board" },
+    { "module": "approval.purchase-contracts", "action": "project" },
+    { "module": "approval.opportunities", "action": "sales-check" },
+    { "module": "approval.opportunities", "action": "board" },
+    { "module": "approval.tenders", "action": "sales-check" },
+    { "module": "approval.tenders", "action": "board" },
+    { "module": "approval.tenders", "action": "qs" },
+    { "module": "approval.ifc", "action": "design-check" },
+    { "module": "approval.ifc", "action": "project-approve" }
   ],
 
   "roleGroups": [
@@ -396,6 +412,7 @@
     "DESIGN_MANAGER": {
       "deny": ["design.records.hard-delete", "design.projects.close"],
       "patterns": [
+        "approval.ifc.design-check",
         "work.daily-reports.review",
         "dashboard.view", "construction.rfis.view", "construction.shop-drawings.view", "construction.material-samples.view", "construction.shop-drawings.manage",
         "content.**",
@@ -500,6 +517,8 @@
 
     "PM": {
       "patterns": [
+        "approval.purchase-contracts.project",
+        "approval.ifc.project-approve",
         "finance.payment-demands.view",
         "work.daily-reports.review",
         "analytics.kpi.exclusions.approve",
@@ -575,6 +594,7 @@
     },
     "LEGAL_OFFICER": {
       "patterns": [
+        "approval.contracts.legal",
         "permit.templates.view", "permit.templates.manage",
         "dashboard.view",
         "master-data.view",
@@ -617,6 +637,7 @@
     },
     "ACCOUNTANT": {
       "patterns": [
+        "approval.contracts.finance",
         "finance.payment-demands.view",
         "dashboard.view",
         "contacts.view",
@@ -657,7 +678,7 @@
       "_comment": "PRD v2 section 4: one Trưởng bộ phận role, one set per department. Kinh doanh, Thiết kế and Cung ứng keep the sets of the former SALES_MANAGER, DESIGN_LEAD and PROCUREMENT_MANAGER; every head may view all projects (read only).",
       "departments": {
         "CRM": {
-          "patterns": ["finance.payment-demands.view", "work.daily-reports.review", "operations.projects.view", "operations.projects.view.all", "work.packages.view", "work.packages.manage", "work.packages.assign", "work.packages.progress", "work.packages.verify", "analytics.kpi.view", "analytics.kpi.review", "dashboard.view", "master-data.view", "workflow.view", "profile.me.*", "design.reviews.receive", "contacts.*", "recruitment.applications.view", "crm.**", "operations.projects.**", "analytics.kpi.view.all", "analytics.kpi.export"],
+          "patterns": ["approval.quotes.sales-check", "approval.contracts.sales", "approval.opportunities.sales-check", "approval.tenders.sales-check", "finance.payment-demands.view", "work.daily-reports.review", "operations.projects.view", "operations.projects.view.all", "work.packages.view", "work.packages.manage", "work.packages.assign", "work.packages.progress", "work.packages.verify", "analytics.kpi.view", "analytics.kpi.review", "dashboard.view", "master-data.view", "workflow.view", "profile.me.*", "design.reviews.receive", "contacts.*", "recruitment.applications.view", "crm.**", "operations.projects.**", "analytics.kpi.view.all", "analytics.kpi.export"],
           "deny": ["operations.projects.rename"]
         },
         "DESIGN": {
@@ -665,7 +686,7 @@
           "deny": ["design.records.hard-delete"]
         },
         "PROCUREMENT": {
-          "patterns": ["work.daily-reports.review", "operations.projects.view", "operations.projects.view.all", "work.packages.view", "work.packages.manage", "work.packages.assign", "work.packages.progress", "work.packages.verify", "analytics.kpi.view", "analytics.kpi.review", "dashboard.view", "master-data.view", "workflow.view", "profile.me.*", "proc.ifc.view", "construction.material-samples.view", "proc.ifc.acknowledge", "crm.quotes.view", "crm.quotes.view.all", "crm.quotes.approve", "crm.contracts.view", "proc.vendors.*", "proc.boq.view", "proc.boq.manage", "crm.material-rates.view", "proc.rfqs.view", "proc.rfqs.manage", "proc.rfqs.export", "proc.material-requests.*", "proc.contract-lines.*", "proc.resource-requests.*", "proc.warehouse.view", "proc.material-alerts.*", "proc.vendor-ratings.view", "proc.vendor-ratings.manage"]
+          "patterns": ["approval.purchase-contracts.procurement", "work.daily-reports.review", "operations.projects.view", "operations.projects.view.all", "work.packages.view", "work.packages.manage", "work.packages.assign", "work.packages.progress", "work.packages.verify", "analytics.kpi.view", "analytics.kpi.review", "dashboard.view", "master-data.view", "workflow.view", "profile.me.*", "proc.ifc.view", "construction.material-samples.view", "proc.ifc.acknowledge", "crm.quotes.view", "crm.quotes.view.all", "crm.quotes.approve", "crm.contracts.view", "proc.vendors.*", "proc.boq.view", "proc.boq.manage", "crm.material-rates.view", "proc.rfqs.view", "proc.rfqs.manage", "proc.rfqs.export", "proc.material-requests.*", "proc.contract-lines.*", "proc.resource-requests.*", "proc.warehouse.view", "proc.material-alerts.*", "proc.vendor-ratings.view", "proc.vendor-ratings.manage"]
         },
         "CONSTRUCTION": {
           "patterns": ["work.daily-reports.review", "operations.projects.view", "operations.projects.view.all", "work.packages.view", "work.packages.manage", "work.packages.assign", "work.packages.progress", "work.packages.verify", "analytics.kpi.view", "analytics.kpi.review", "dashboard.view", "master-data.view", "workflow.view", "profile.me.*", "processes.view", "reports.projects.view", "crm.contracts.view", "proc.boq.view", "proc.material-requests.view", "design.basic.view", "design.shop.view", "design.ifc.view", "construction.*.view", "construction.rfis.view", "construction.shop-drawings.view", "construction.material-samples.view", "construction.cm-preparation.**", "construction.resource-request.cm-review", "construction.qa-qc.cm-review", "construction.qs.cm-review", "construction.variation-orders.cm-review", "construction.acceptance.view.all", "construction.handover.view.all", "construction.acceptance.approve", "construction.asbuilt.approve", "construction.hse.close", "construction.punch.verify"]
@@ -682,10 +703,10 @@
       "patterns": ["dashboard.view", "construction.rfis.view", "construction.shop-drawings.view", "construction.material-samples.view", "construction.rfis.create", "construction.shop-drawings.manage", "processes.view", "master-data.view", "workflow.view", "operations.projects.view", "work.packages.view", "work.packages.progress", "work.packages.verify", "analytics.kpi.view", "crm.contracts.view", "proc.boq.view", "design.basic.view", "design.shop.view", "construction.resource-request.view", "construction.resource-request.create", "construction.qs.view", "construction.qs.create", "construction.variation-orders.view", "construction.variation-orders.create", "profile.me.*"]
     },
     "TENDER_QS": {
-      "patterns": ["dashboard.view", "content.projects.view", "processes.view", "master-data.view", "workflow.view", "operations.projects.view", "work.packages.view", "work.packages.progress", "work.packages.verify", "analytics.kpi.view", "crm.quotes.view", "crm.tenders.view", "crm.contracts.view", "proc.vendors.*", "proc.boq.view", "proc.boq.manage", "design.basic.view", "design.shop.view", "profile.me.*"]
+      "patterns": ["approval.tenders.qs", "dashboard.view", "content.projects.view", "processes.view", "master-data.view", "workflow.view", "operations.projects.view", "work.packages.view", "work.packages.progress", "work.packages.verify", "analytics.kpi.view", "crm.quotes.view", "crm.tenders.view", "crm.contracts.view", "proc.vendors.*", "proc.boq.view", "proc.boq.manage", "design.basic.view", "design.shop.view", "profile.me.*"]
     },
     "BGD": {
-      "patterns": ["dashboard.view", "**.view", "**.view.all", "analytics.kpi.manage", "analytics.kpi.export", "analytics.kpi.review", "analytics.kpi.exclusions.approve", "reports.projects.export", "proc.rfqs.award", "proc.rfqs.export", "crm.tenders.approve-estimate", "crm.quotes.approve", "proc.boq.approve", "proc.material-requests.approve", "construction.variation-orders.approve", "construction.variation-orders.approve-over-limit", "proc.vendor-ratings.approve", "finance.payments.approve", "finance.periods.close", "finance.corrections.approve", "finance.corrections.reverse", "design.records.hard-delete", "design.reviews.receive", "system.audit.view", "profile.me.*"]
+      "patterns": ["approval.quotes.board", "approval.contracts.board", "approval.purchase-contracts.board", "approval.opportunities.board", "approval.tenders.board", "dashboard.view", "**.view", "**.view.all", "analytics.kpi.manage", "analytics.kpi.export", "analytics.kpi.review", "analytics.kpi.exclusions.approve", "reports.projects.export", "proc.rfqs.award", "proc.rfqs.export", "crm.tenders.approve-estimate", "crm.quotes.approve", "proc.boq.approve", "proc.material-requests.approve", "construction.variation-orders.approve", "construction.variation-orders.approve-over-limit", "proc.vendor-ratings.approve", "finance.payments.approve", "finance.periods.close", "finance.corrections.approve", "finance.corrections.reverse", "design.records.hard-delete", "design.reviews.receive", "system.audit.view", "profile.me.*"]
     }
   }
 }

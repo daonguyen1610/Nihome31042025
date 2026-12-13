@@ -40,7 +40,8 @@ public class TenderServiceTests : IDisposable
                 new ApprovalEmailService(_db, Mock.Of<IEmailService>(), _notifications.Object,
                     NullLogger<ApprovalEmailService>.Instance),
                 Mock.Of<Microsoft.AspNetCore.Http.IHttpContextAccessor>(a => a.HttpContext == RequestWithOrigin()),
-                NullLogger<TenderStageEmails>.Instance));
+                NullLogger<TenderStageEmails>.Instance),
+            new PermissionService(_db));
 
         // Seed a bare-minimum user + customer + master-data checklist so
         // the create-path can succeed without touching production seeders.
@@ -1294,6 +1295,11 @@ public class TenderServiceTests : IDisposable
         {
             var role = new Role { Code = roleCode, Name = roleCode, IsActive = true };
             role.RolePermissions.Add(new RolePermission { Role = role, Permission = tenders });
+            role.RolePermissions.Add(new RolePermission
+            {
+                Role = role,
+                Permission = PermissionFor(StepPermissionOf(department is null ? roleCode : $"{roleCode}:{department.Code}")!),
+            });
             return new ApplicationUser
             {
                 PhoneNumber = phone,
@@ -1315,8 +1321,8 @@ public class TenderServiceTests : IDisposable
             Action = "submit",
             Name = "Nộp hồ sơ dự thầu",
             StepsJson = """
-                [{"order":1,"name":"Trưởng phòng Kinh doanh kiểm tra","approverRoleCode":"DEPT_HEAD:CRM","slaHours":24},
-                 {"order":2,"name":"Ban Giám đốc phê duyệt","approverRoleCode":"BGD","slaHours":48}]
+                [{"order":1,"name":"Trưởng phòng Kinh doanh kiểm tra","approverPermission":"approval.tenders.sales-check","slaHours":24},
+                 {"order":2,"name":"Ban Giám đốc phê duyệt","approverPermission":"approval.tenders.board","slaHours":48}]
                 """,
         });
         await _db.SaveChangesAsync();
@@ -1413,7 +1419,7 @@ public class TenderServiceTests : IDisposable
         var approvers = await SeedGateTwoApproversAsync();
 
         var first = await _sut.ListStageApproverOptionsAsync(ready.Created.Id, _userId);
-        Assert.Equal("DEPT_HEAD:CRM", first!.RoleCode);
+        Assert.Equal(ApprovalPermissions.TenderSalesCheck, first!.RoleCode);
         Assert.Equal([approvers.DeptHeadId], first.Candidates.Select(item => item.Id));
 
         await RequestGateTwoAsync(ready.Created.Id, approvers.DeptHeadId);
@@ -1425,7 +1431,7 @@ public class TenderServiceTests : IDisposable
         Assert.False((await _sut.GetReadinessAsync(ready.Created.Id, _userId))!.CanSubmit);
 
         var second = await _sut.ListStageApproverOptionsAsync(ready.Created.Id, _userId);
-        Assert.Equal("BGD", second!.RoleCode);
+        Assert.Equal(ApprovalPermissions.TenderBoard, second!.RoleCode);
         Assert.Equal([approvers.DirectorId], second.Candidates.Select(item => item.Id));
         await RequestGateTwoAsync(ready.Created.Id, approvers.DirectorId);
         await ApproveGateTwoAsync(ready.Created.Id, approvers.DirectorId);
@@ -1445,7 +1451,7 @@ public class TenderServiceTests : IDisposable
         var error = await Assert.ThrowsAsync<TenderOperationException>(() =>
             RequestGateTwoAsync(ready.Created.Id, approvers.DirectorId));
 
-        Assert.Contains("vai trò", error.Message);
+        Assert.Contains("quyền duyệt", error.Message);
         Assert.Null((await _sut.GetAsync(ready.Created.Id))!.StageApproverUserId);
     }
 
@@ -1472,7 +1478,8 @@ public class TenderServiceTests : IDisposable
         Assert.Null(returned.StageApproverUserId);
         Assert.Null(returned.GateTwoCheckedAt);
         Assert.Null(returned.GateTwoApprovedAt);
-        Assert.Equal("DEPT_HEAD:CRM", (await _sut.ListStageApproverOptionsAsync(ready.Created.Id, _userId))!.RoleCode);
+        Assert.Equal(ApprovalPermissions.TenderSalesCheck,
+            (await _sut.ListStageApproverOptionsAsync(ready.Created.Id, _userId))!.RoleCode);
     }
 
     [Fact]
@@ -1920,6 +1927,8 @@ public class TenderServiceTests : IDisposable
                 ?? new Permission { Module = "crm.tenders", Action = "view" };
             role.RolePermissions.Add(new RolePermission { Role = role, Permission = view, RoleGroup = department });
         }
+        if (StepPermissionOf(roleReference) is { } step)
+            role.RolePermissions.Add(new RolePermission { Role = role, Permission = PermissionFor(step), RoleGroup = department });
         var user = new ApplicationUser
         {
             PhoneNumber = $"09{Random.Shared.Next(10000000, 99999999)}",
@@ -1936,6 +1945,24 @@ public class TenderServiceTests : IDisposable
         return user;
     }
 
+    /// <summary>The approval permission the seeded grants give each of these approvers.</summary>
+    private static string? StepPermissionOf(string roleReference) => roleReference switch
+    {
+        "DEPT_HEAD:CRM" => ApprovalPermissions.TenderSalesCheck,
+        "BGD" => ApprovalPermissions.TenderBoard,
+        "TENDER_QS" => ApprovalPermissions.TenderQs,
+        _ => null,
+    };
+
+    private Permission PermissionFor(string code)
+    {
+        var at = code.LastIndexOf('.');
+        var (module, action) = (code[..at], code[(at + 1)..]);
+        return _db.Permissions.Local.FirstOrDefault(x => x.Module == module && x.Action == action)
+            ?? _db.Permissions.FirstOrDefault(x => x.Module == module && x.Action == action)
+            ?? new Permission { Module = module, Action = action };
+    }
+
     private void ConfigureStageFlow(string roleCode)
     {
         _db.WorkflowConfigs.Add(new WorkflowConfig
@@ -1948,7 +1975,7 @@ public class TenderServiceTests : IDisposable
                 {
                     Order = order,
                     Name = $"Bước {order}",
-                    ApproverRoleCode = roleCode,
+                    ApproverPermission = StepPermissionOf(roleCode)!,
                     SlaHours = 24,
                 }), new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web)),
         });

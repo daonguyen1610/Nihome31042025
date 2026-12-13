@@ -30,15 +30,17 @@ public class QuoteApprovalFlowMigrationTests : IDisposable
             new()
             {
                 Order = 1, Name = "Trưởng phòng Cung ứng được chọn duyệt",
-                ApproverRoleCode = "DEPT_HEAD:PROCUREMENT", SlaHours = 24,
+                ApproverPermission = "DEPT_HEAD:PROCUREMENT", SlaHours = 24,
             },
-        }, Web);
+        }, Web)
+            // Written before the step named a permission.
+            .Replace("\"approverPermission\"", "\"approverRoleCode\"");
 
         Assert.Equal(earlierSeed, ConvertQuoteApprovalFlowToTwoSteps.PreviousStepsJson);
     }
 
     [Fact]
-    public void NewSeed_StoresTheSameStepsAndDescriptionAsTheMigration()
+    public void NewSeed_KeepsTheStepNamesHoursAndDescriptionOfTheMigration()
     {
         _db.Roles.Add(new Role { Code = "BGD", Name = "BGD" });
         _db.Roles.Add(new Role { Code = "DEPT_HEAD", Name = "DEPT_HEAD", GrantsByDepartment = true });
@@ -55,7 +57,12 @@ public class QuoteApprovalFlowMigrationTests : IDisposable
         WorkflowConfigSeeder.Seed(_db);
 
         var approve = _db.WorkflowConfigs.Single(w => w.Module == "quotes" && w.Action == "approve");
-        Assert.Equal(ConvertQuoteApprovalFlowToTwoSteps.StepsJson, approve.StepsJson);
+        // The migration wrote role references; the seed now names the permission of each step.
+        static List<(string Name, int Sla)> Shape(string json) =>
+            System.Text.Json.JsonDocument.Parse(json).RootElement.EnumerateArray()
+                .Select(step => (step.GetProperty("name").GetString()!, step.GetProperty("slaHours").GetInt32()))
+                .ToList();
+        Assert.Equal(Shape(ConvertQuoteApprovalFlowToTwoSteps.StepsJson), Shape(approve.StepsJson));
         Assert.Equal(ConvertQuoteApprovalFlowToTwoSteps.Description, approve.Description);
     }
 

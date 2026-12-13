@@ -1,9 +1,10 @@
 export interface WorkflowStep {
   order: number;
   name: string;
-  approverRoleCode: string;
-  /** More roles that decide the step too, one person each, in order (not for quotes or tender stages). */
-  additionalApproverRoleCodes?: string[] | null;
+  /** The approval permission of the step. */
+  approverPermission: string;
+  /** More permissions that decide the step too, one person each, in order (not for every flow). */
+  additionalApproverPermissions?: string[] | null;
   slaHours: number;
   requireAllApprovers: boolean;
   conditionExpression?: string | null;
@@ -18,7 +19,7 @@ export interface WorkflowConfig {
   isActive: boolean;
   sortOrder: number;
   steps: WorkflowStep[];
-  /** Steps of an applied workflow (quote approval) that nobody can approve today. */
+  /** Steps of an active workflow that nobody can approve today. */
   stepIssues?: WorkflowStepIssue[];
   createdAt: string;
   updatedAt: string;
@@ -26,10 +27,16 @@ export interface WorkflowConfig {
 
 export interface WorkflowStepIssue {
   order: number;
-  roleCode: string;
-  roleLabelKey?: string | null;
-  roleName: string;
-  issue: "RoleMissing" | "RoleInactive" | "RoleCannotApprove" | "NoEligibleUser";
+  permission: string;
+  labelKey?: string | null;
+  issue: "PermissionUnknown" | "NoHolder";
+}
+
+export interface ApprovalPermission {
+  code: string;
+  labelKey: string;
+  /** Active users who can be picked for a step with this permission. */
+  holderCount: number;
 }
 
 export interface UpsertWorkflowConfigRequest {

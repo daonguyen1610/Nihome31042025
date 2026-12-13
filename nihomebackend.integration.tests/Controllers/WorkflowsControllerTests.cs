@@ -20,8 +20,8 @@ public class WorkflowsControllerTests : IntegrationTestBase
     {
         steps ??= new object[]
         {
-            new { order = 1, name = "Trưởng nhóm", approverRoleCode = "DEPT_HEAD:CRM", slaHours = 24, requireAllApprovers = false },
-            new { order = 2, name = "Giám đốc", approverRoleCode = "BGD", slaHours = 48, requireAllApprovers = true },
+            new { order = 1, name = "Trưởng nhóm", approverPermission = "approval.quotes.sales-check", slaHours = 24, requireAllApprovers = false },
+            new { order = 2, name = "Giám đốc", approverPermission = "approval.quotes.board", slaHours = 48, requireAllApprovers = true },
         };
         return new
         {
@@ -92,7 +92,7 @@ public class WorkflowsControllerTests : IntegrationTestBase
             name: "Renamed via integration test",
             steps: new object[]
             {
-                new { order = 1, name = "Solo step", approverRoleCode = "BGD", slaHours = 12, requireAllApprovers = false },
+                new { order = 1, name = "Solo step", approverPermission = "approval.quotes.board", slaHours = 12, requireAllApprovers = false },
             });
         var updated = await Client.PutAsJsonAsync($"/api/workflows/{id}", updatePayload);
         updated.StatusCode.Should().Be(HttpStatusCode.OK);
@@ -131,7 +131,7 @@ public class WorkflowsControllerTests : IntegrationTestBase
     }
 
     [Fact]
-    public async Task Create_WithUnknownApproverRole_ReturnsBadRequest()
+    public async Task Create_WithUnknownApprovalPermission_ReturnsBadRequest()
     {
         await AuthTestHelper.AuthenticateAsync(Client, AuthTestHelper.LoginAsAdminAsync);
 
@@ -139,17 +139,17 @@ public class WorkflowsControllerTests : IntegrationTestBase
             action: RandomAction(),
             steps: new object[]
             {
-                new { order = 1, name = "X", approverRoleCode = "GHOST_ROLE_NOT_IN_RBAC", slaHours = 24, requireAllApprovers = false },
+                new { order = 1, name = "X", approverPermission = "approval.ghost.not-in-rbac", slaHours = 24, requireAllApprovers = false },
             }));
         res.StatusCode.Should().Be(HttpStatusCode.BadRequest);
     }
 
     [Theory]
-    // NICON N-05: a department head step names the department; other roles take none.
-    [InlineData("DEPT_HEAD")]
-    [InlineData("DEPT_HEAD:NO_SUCH_DEPARTMENT")]
-    [InlineData("PM:CONSTRUCTION")]
-    public async Task Create_WithAWrongDepartmentOnTheStep_ReturnsBadRequest(string approverRoleCode)
+    // A step names one approval permission from the catalog; any other permission or none is refused.
+    [InlineData("crm.quotes.view")]
+    [InlineData("approval.quotes.no-such-step")]
+    [InlineData("")]
+    public async Task Create_WithAPermissionThatIsNotAnApprovalStep_ReturnsBadRequest(string approverPermission)
     {
         await AuthTestHelper.AuthenticateAsync(Client, AuthTestHelper.LoginAsAdminAsync);
 
@@ -157,32 +157,38 @@ public class WorkflowsControllerTests : IntegrationTestBase
             action: RandomAction(),
             steps: new object[]
             {
-                new { order = 1, name = "X", approverRoleCode, slaHours = 24, requireAllApprovers = false },
+                new { order = 1, name = "X", approverPermission, slaHours = 24, requireAllApprovers = false },
             }));
 
         res.StatusCode.Should().Be(HttpStatusCode.BadRequest);
-        (await ReadJsonAsync(res)).GetProperty("code").GetString().Should().Be("WORKFLOW_STEP_DEPARTMENT_INVALID");
+        // An empty permission is refused by request validation before the workflow rules run.
+        if (approverPermission.Length > 0)
+            (await ReadJsonAsync(res)).GetProperty("code").GetString().Should().Be("WORKFLOW_STEP_PERMISSION_INVALID");
     }
 
     // ---------------- At most 3 steps (N-06: Lập → Kiểm tra → Phê duyệt) ----------------
 
-    private static object[] Steps(params string[] approverRoleCodes) =>
-        approverRoleCodes.Select((code, index) => (object)new
+    private const string Legal = "approval.contracts.legal", Finance = "approval.contracts.finance",
+        Sales = "approval.contracts.sales", Board = "approval.contracts.board",
+        TenderSales = "approval.tenders.sales-check", TenderQs = "approval.tenders.qs";
+
+    private static object[] Steps(params string[] approverPermissions) =>
+        approverPermissions.Select((code, index) => (object)new
         {
             order = index + 1,
             name = $"Bước {index + 1}",
-            approverRoleCode = code,
+            approverPermission = code,
             slaHours = 24,
             requireAllApprovers = false,
         }).ToArray();
 
     /// <summary>Saves the chain of one module and action as Admin, the configuration actor.</summary>
-    private async Task<HttpResponseMessage> SaveChainAsync(string module, string action, params string[] roles)
+    private async Task<HttpResponseMessage> SaveChainAsync(string module, string action, params string[] permissions)
     {
         var list = await ReadJsonAsync(await Client.GetAsync("/api/workflows?includeInactive=true"));
         var existing = list.EnumerateArray().FirstOrDefault(item =>
             item.GetProperty("module").GetString() == module && item.GetProperty("action").GetString() == action);
-        var payload = BuildPayload(module, action, steps: Steps(roles));
+        var payload = BuildPayload(module, action, steps: Steps(permissions));
         return existing.ValueKind == System.Text.Json.JsonValueKind.Undefined
             ? await Client.PostAsJsonAsync("/api/workflows", payload)
             : await Client.PutAsJsonAsync($"/api/workflows/{existing.GetProperty("id").GetInt32()}", payload);
@@ -200,10 +206,10 @@ public class WorkflowsControllerTests : IntegrationTestBase
     public async Task Save_FourStepsOnContractSign_IsRefusedWithCode_AndKeepsTheChain()
     {
         await AuthTestHelper.AuthenticateAsync(Client, AuthTestHelper.LoginAsAdminAsync);
-        (await SaveChainAsync("contracts", "sign", "LEGAL_OFFICER", "DEPT_HEAD:CRM", "BGD"))
+        (await SaveChainAsync("contracts", "sign", Legal, Sales, Board))
             .IsSuccessStatusCode.Should().BeTrue();
 
-        var res = await SaveChainAsync("contracts", "sign", "LEGAL_OFFICER", "ACCOUNTANT", "DEPT_HEAD:CRM", "BGD");
+        var res = await SaveChainAsync("contracts", "sign", Legal, Finance, Sales, Board);
 
         res.StatusCode.Should().Be(HttpStatusCode.BadRequest);
         var body = await ReadJsonAsync(res);
@@ -217,7 +223,7 @@ public class WorkflowsControllerTests : IntegrationTestBase
     {
         await AuthTestHelper.AuthenticateAsync(Client, AuthTestHelper.LoginAsAdminAsync);
 
-        var res = await SaveChainAsync("contracts", "sign", "LEGAL_OFFICER", "DEPT_HEAD:CRM", "BGD");
+        var res = await SaveChainAsync("contracts", "sign", Legal, Sales, Board);
 
         res.IsSuccessStatusCode.Should().BeTrue(await res.Content.ReadAsStringAsync());
         (await StepCountAsync("contracts", "sign")).Should().Be(3);
@@ -229,7 +235,7 @@ public class WorkflowsControllerTests : IntegrationTestBase
         await AuthTestHelper.AuthenticateAsync(Client, AuthTestHelper.LoginAsAdminAsync);
 
         var res = await SaveChainAsync("tenders", "advance-stage",
-            "DEPT_HEAD:CRM", "DEPT_HEAD:CRM", "TENDER_QS", "DEPT_HEAD:CRM");
+            TenderSales, TenderSales, TenderQs, TenderSales);
 
         res.IsSuccessStatusCode.Should().BeTrue(await res.Content.ReadAsStringAsync());
         (await StepCountAsync("tenders", "advance-stage")).Should().Be(4);

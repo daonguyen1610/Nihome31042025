@@ -29,10 +29,6 @@ public sealed class IfcApprovalReminderService(
                 release.ReleaseNumber,
                 release.Title,
                 release.DesignProject.ProjectCode,
-                DesignManagerUserId = release.DesignProject.ProjectManagerUserId,
-                ProjectManagerUserId = release.DesignProject.OperationalProject != null
-                    ? release.DesignProject.OperationalProject.ProjectManagerUserId
-                    : null,
                 release.ApprovalStepsJson,
                 release.ApprovalStepIndex,
                 release.CreatedByUserId,
@@ -51,9 +47,8 @@ public sealed class IfcApprovalReminderService(
             if (step.StartedAt is not DateTime started ||
                 !ApprovalDecisionRules.IfcIsOverdue(started, step.SlaHours, utcNow)) continue;
             // Only someone who can still decide is reminded; the author sees why nobody can on the release.
-            if (ApprovalDecisionRules.IfcHolderOf(step, release.DesignManagerUserId, release.ProjectManagerUserId)
-                    is not int holder ||
-                ApprovalDecisionRules.IfcDecisionBlockOf(holder, release.CreatedByUserId, release.SubmittedByUserId,
+            var holder = step.ApproverUserId;
+            if (ApprovalDecisionRules.IfcDecisionBlockOf(holder, release.CreatedByUserId, release.SubmittedByUserId,
                     holder) != IfcDecisionBlock.None ||
                 ApprovalDecisionRules.IfcPersonAlreadyDecided(release.Decisions, holder) ||
                 !await db.Users.AnyAsync(user => user.Id == holder && user.IsActive, ct) ||

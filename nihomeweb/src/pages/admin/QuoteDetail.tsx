@@ -1223,7 +1223,7 @@ const AdminQuoteDetail = () => {
           )}
           {quote.status === "PendingApproval" && quote.approvalApproverAvailable === false && (
             <p role="alert" className="mt-1 text-destructive">
-              {t("quotes.approval.currentUnavailable", {
+              {t("quotes.approval.currentNotEligible", {
                 name: quote.approvalApproverName ?? "—",
               })}
             </p>
@@ -1961,7 +1961,7 @@ const AdminQuoteDetail = () => {
                       </p>
                       {step.everyoneApproves ? (
                         <p className="text-sm text-muted-foreground">
-                          {t("quotes.approval.everyoneInOrder", {
+                          {t("quotes.approval.everyHolderInOrder", {
                             names: step.candidates.map((c) => c.name).join(", ") || "—",
                           })}
                         </p>

@@ -30,12 +30,12 @@ public interface IQuoteApprovalEmailService
     Task QueueDecisionAsync(int quoteId, int callerId, bool approved, string? note, int? actedByUserId, CancellationToken ct);
 
     /// <summary>
-    /// Of the given approvers (each with the role their step needs), those who can decide that
-    /// step now: active, in that active role, with permission to view and approve quotes. The
+    /// Of the given approvers (each with the permission their step needs), those who can decide that
+    /// step now: active, holding it, with permission to view and approve quotes. The
     /// one rule for deciding, handing over, flagging and withdrawing, in a fixed number of queries.
     /// </summary>
-    Task<IReadOnlySet<(int UserId, string RoleCode)>> CanDecideAsync(
-        IReadOnlyCollection<(int UserId, string RoleCode)> approvers, CancellationToken ct);
+    Task<IReadOnlySet<(int UserId, string Permission)>> CanDecideAsync(
+        IReadOnlyCollection<(int UserId, string Permission)> approvers, CancellationToken ct);
 }
 
 /// <summary>The quote approval chain and its emails on the shared approval queue (FR-036 to FR-042).</summary>
@@ -54,7 +54,7 @@ public sealed class QuoteApprovalEmailService(AppDbContext db, IDataProtectionPr
 
     /// <summary>
     /// The quote workflow as it applies to the caller's next submission: each step with the
-    /// people who may approve it (active, in the step's role, not the caller, the quote's owner
+    /// people who may approve it (active, holding the step's permission, not the caller, the quote's owner
     /// or its creator, with permission to view and approve quotes). People without a valid email are
     /// listed too, so the screen can name them; submitting refuses them.
     /// </summary>
@@ -83,7 +83,7 @@ public sealed class QuoteApprovalEmailService(AppDbContext db, IDataProtectionPr
 
     /// <summary>
     /// Fixes the chain for a submission: the chosen person for each step that needs a choice,
-    /// and every eligible person, one after another, for a step everyone in the role approves.
+    /// and every eligible person, one after another, for a step everyone with the permission approves.
     /// </summary>
     private async Task<List<QuoteApprovalStep>> BuildChainAsync(int callerId, int? ownerUserId, int? creatorUserId,
         IReadOnlyList<int> chosenApprovers, CancellationToken ct)
@@ -110,7 +110,7 @@ public sealed class QuoteApprovalEmailService(AppDbContext db, IDataProtectionPr
                 var person = step.Candidates.FirstOrDefault(candidate => candidate.Id == chosenId);
                 if (person is null)
                     throw await StepErrorAsync(step, index, "QUOTE_APPROVAL_STEP_INVALID_APPROVER", label =>
-                        $"Bước {index + 1}: chọn một {label} khác người lập, người gửi và người phụ trách, đang hoạt động, có quyền xem và duyệt báo giá cùng email hợp lệ (ví dụ: ten@nicon.vn).", ct);
+                        $"Bước {index + 1}: người được chọn không duyệt được bước \"{label}\". Chọn người khác người lập, người gửi và người phụ trách, đang hoạt động, có quyền xem và duyệt báo giá cùng email hợp lệ (ví dụ: ten@nicon.vn).", ct);
                 people = [person];
             }
             result.AddRange(people.Select(person => new QuoteApprovalStep(step.Order, step.Name, step.RoleCode,
@@ -127,7 +127,7 @@ public sealed class QuoteApprovalEmailService(AppDbContext db, IDataProtectionPr
         return result;
     }
 
-    // The role name is read only for the error, never on the happy path.
+    // The permission's name is read only for the error, never on the happy path.
     private async Task<QuoteOperationException> StepErrorAsync(QuoteApprovalChainStepResponse step, int index,
         string code, Func<string, string> message, CancellationToken ct)
     {
@@ -138,23 +138,17 @@ public sealed class QuoteApprovalEmailService(AppDbContext db, IDataProtectionPr
             ["roleLabelKey"] = step.RoleLabelKey ?? "",
             ["roleName"] = step.RoleName,
         };
-        // A "member of a department" step reads "Thành viên · Kinh doanh", not just "Thành viên".
-        if (RoleReference.Parse(step.RoleCode).IsAnyRole && step.DepartmentLabelKey is { } departmentKey)
-        {
-            values["departmentLabelKey"] = departmentKey;
-            label += " · " + await SourceLabels.VietnameseAsync(db, departmentKey, departmentKey, ct);
-        }
         return new(message(label), code, values);
     }
 
-    public Task<IReadOnlySet<(int UserId, string RoleCode)>> CanDecideAsync(
-        IReadOnlyCollection<(int UserId, string RoleCode)> approvers, CancellationToken ct) =>
+    public Task<IReadOnlySet<(int UserId, string Permission)>> CanDecideAsync(
+        IReadOnlyCollection<(int UserId, string Permission)> approvers, CancellationToken ct) =>
         QuoteApprovalChain.CanDecideAsync(db, permissions, approvers, ApprovePermissions, ct);
 
     private static readonly string[] ApprovePermissions = ["crm.quotes.view", "crm.quotes.approve"];
 
-    private async Task<bool> CanDecideAsync(int userId, string roleCode, CancellationToken ct) =>
-        (await CanDecideAsync([(userId, roleCode)], ct)).Count == 1;
+    private async Task<bool> CanDecideAsync(int userId, string permission, CancellationToken ct) =>
+        (await CanDecideAsync([(userId, permission)], ct)).Count == 1;
 
     private async Task<(Quote Quote, ApplicationUser Approver, List<QuoteApprovalStep> Chain, List<int> CcIds,
         Dictionary<string, string> Values, string Link, ApprovalEmail? Row, string Hash)> RenderAsync(
@@ -185,7 +179,7 @@ public sealed class QuoteApprovalEmailService(AppDbContext db, IDataProtectionPr
             quote.GrandTotal,
             quote.ValidUntil,
             ApproverId = approver.Id,
-            Chain = chain.Select(step => new { step.Order, step.RoleCode, step.ApproverUserId }),
+            Chain = chain.Select(step => new { step.Order, step.Permission, step.ApproverUserId }),
             ccIds,
             callerId,
             Email = row is null ? null : new { row.ToEmail, row.CcEmailsJson, row.Subject, row.Body },

@@ -18,15 +18,16 @@ public class WorkflowStepRequest
     [Required, StringLength(120, MinimumLength = 1)]
     public string Name { get; set; } = string.Empty;
 
-    /// <summary>Role code (matches <c>role.Code</c> in RBAC).</summary>
-    [Required, StringLength(60, MinimumLength = 1)]
-    public string ApproverRoleCode { get; set; } = string.Empty;
+    /// <summary>The approval permission of the step (see <c>ApprovalPermissions</c>).</summary>
+    [Required, StringLength(120, MinimumLength = 1)]
+    public string ApproverPermission { get; set; } = string.Empty;
 
     /// <summary>
-    /// More roles that decide this step too, one person each, one after another (NICON D1: Pháp chế
-    /// and Kế toán in one step of "Ký hợp đồng"). Only for workflows that pick a person per role.
+    /// More permissions that decide this step too, one person each, one after another (NICON D1:
+    /// Pháp chế and Kế toán in one step of "Ký hợp đồng"). Only for workflows that pick a person
+    /// per permission.
     /// </summary>
-    public List<string> AdditionalApproverRoleCodes { get; set; } = new();
+    public List<string> AdditionalApproverPermissions { get; set; } = new();
 
     [Range(0, 24 * 30)]
     public int SlaHours { get; set; }

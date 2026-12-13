@@ -28,13 +28,13 @@ public sealed class ContractReviewService(AppDbContext db, IPermissionService pe
     private const string TaggedStepName = "Review nội bộ";
     public static readonly string[] ReviewPermissions = ["crm.contracts.view"];
 
-    /// <summary>Used when ADMIN has not configured the purchase workflow: Cung ứng checks, then PM or BGĐ by limit A.</summary>
+    /// <summary>Used when ADMIN has not configured the purchase workflow: procurement checks, then project or board approval by limit A.</summary>
     private static IReadOnlyList<QuoteWorkflowStep> DefaultPurchaseSteps(bool overLimit) =>
     [
-        new(1, "Trưởng bộ phận Cung ứng kiểm tra", RoleReference.Format(RbacRoleCodes.DepartmentHead, RoleGroupCodes.Procurement), 24, false),
+        new(1, "Trưởng bộ phận Cung ứng kiểm tra", ApprovalPermissions.PurchaseProcurement, 24, false),
         overLimit
-            ? new(2, "Ban Giám đốc duyệt", RbacRoleCodes.BoardOfDirectors, 48, false)
-            : new(2, "Quản lý dự án duyệt", RbacRoleCodes.ProjectManager, 48, false),
+            ? new(2, "Ban Giám đốc duyệt", ApprovalPermissions.PurchaseBoard, 48, false)
+            : new(2, "Quản lý dự án duyệt", ApprovalPermissions.PurchaseProject, 48, false),
     ];
 
     /// <summary>Limit A is read when the contract is sent, so a later change of the limit does not move a sent contract.</summary>
@@ -101,7 +101,7 @@ public sealed class ContractReviewService(AppDbContext db, IPermissionService pe
                     ? [person] : [];
             if (people.Count == 0)
                 throw new ContractValidationException(
-                    "Mỗi bước của luồng Ký hợp đồng cần một người duyệt đang hoạt động, đúng vai trò, có quyền xem hợp đồng và khác người gửi.",
+                    "Mỗi bước của luồng Ký hợp đồng cần một người duyệt đang hoạt động, có quyền duyệt bước đó và khác người gửi.",
                     "CONTRACT_REVIEW_STEP_UNCHOSEN");
             steps.AddRange(people.Select(p => new QuoteApprovalStep(step.Order, step.Name, step.RoleCode,
                 step.RoleLabelKey, step.SlaHours, p.Id, p.Name, null, null, step.DepartmentLabelKey)));
@@ -204,10 +204,10 @@ public sealed class ContractReviewService(AppDbContext db, IPermissionService pe
         var index = entity.ReviewStepIndex!.Value;
         // The author never reviews their own contract, even if they joined the role later.
         if (turn == ContractReviewTurn.Author ||
-            (await QuoteApprovalChain.CanDecideAsync(db, permissions, [(callerId, steps[index].RoleCode)],
+            (await QuoteApprovalChain.CanDecideAsync(db, permissions, [(callerId, steps[index].Permission)],
                 ReviewPermissions, ct)).Count == 0)
             throw new ContractValidationException(
-                "Bạn không còn đủ điều kiện xem xét bước này (vai trò hoặc quyền xem hợp đồng đã đổi).",
+                "Bạn không còn đủ điều kiện xem xét bước này (quyền duyệt hoặc quyền xem hợp đồng đã đổi).",
                 "CONTRACT_REVIEW_NOT_ALLOWED");
         return (entity, steps, index);
     }

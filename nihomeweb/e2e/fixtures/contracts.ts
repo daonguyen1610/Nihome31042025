@@ -40,14 +40,27 @@ export async function approveContractReview(
     reviewers: { id: number }[];
   };
   // Pick seeded accounts: other tests create users whose password is not known.
+  const approverUserIds: number[] = [];
+  // Everyone on an everyone-approves step decides it, so they cannot also be picked for another step.
+  const decidingEveryone = new Set(
+    chain.steps
+      .filter((step) => step.everyoneApproves)
+      .flatMap((step) => step.candidates.map((c) => c.id)),
+  );
+  // A person decides one step only, so each step takes the first seeded person not yet used.
   const firstSeeded = async (people: { id: number }[]) => {
-    for (const person of people) if (await seededUserById(api, admin, person.id)) return person.id;
+    for (const person of people)
+      if (
+        !approverUserIds.includes(person.id) &&
+        !decidingEveryone.has(person.id) &&
+        (await seededUserById(api, admin, person.id))
+      )
+        return person.id;
     return undefined;
   };
-  const approverUserIds: number[] = [];
   for (const step of chain.steps) {
     if (step.everyoneApproves) {
-      // Everyone in the role approves, so the fixture must be able to sign in as each of them.
+      // Everyone holding the permission approves, so the fixture must be able to sign in as each of them.
       for (const candidate of step.candidates)
         expect(
           await seededUserById(api, admin, candidate.id),

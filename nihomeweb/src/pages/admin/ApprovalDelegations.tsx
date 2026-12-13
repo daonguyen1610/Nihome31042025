@@ -118,7 +118,9 @@ function CreateForm({ list, onCreated }: { list: ApprovalDelegationList; onCreat
         <h2 id="delegation-create-title" className="text-lg font-semibold">
           {t("delegation.create.title")}
         </h2>
-        <p className="max-w-[75ch] text-sm text-muted-foreground">{t("delegation.create.help")}</p>
+        <p className="max-w-[75ch] text-sm text-muted-foreground">
+          {t("delegation.create.rightsHelp")}
+        </p>
       </div>
       <div className="grid gap-4 md:grid-cols-2">
         {list.canManageAll && (
@@ -151,11 +153,13 @@ function CreateForm({ list, onCreated }: { list: ApprovalDelegationList; onCreat
               label: person.name,
             }))}
             loading={candidates === null}
-            emptyText={t("delegation.field.noCandidates")}
-            placeholder={t("delegation.field.delegatePlaceholder")}
+            emptyText={t("delegation.field.noEligibleDelegate")}
+            placeholder={t("delegation.field.delegatePick")}
             required
           />
-          <p className="text-sm text-muted-foreground">{t("delegation.field.delegateHelp")}</p>
+          <p className="text-sm text-muted-foreground">
+            {t("delegation.field.delegateRightsHelp")}
+          </p>
         </div>
         <div className="space-y-2">
           <Label htmlFor="delegation-start">
@@ -359,7 +363,7 @@ export default function ApprovalDelegations() {
         <PageHeader
           title={t("delegation.title")}
           count={list?.items.length}
-          description={t("delegation.subtitle")}
+          description={t("delegation.intro")}
         />
         {error && !list ? (
           <PageError message={error} onRetry={load} />

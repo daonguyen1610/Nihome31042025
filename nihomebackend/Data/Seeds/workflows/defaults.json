@@ -9,8 +9,8 @@
       "sortOrder": 10,
       "isActive": true,
       "steps": [
-        { "order": 1, "name": "Phòng Kinh doanh kiểm tra", "approverRoleCode": "*:CRM", "slaHours": 24, "requireAllApprovers": false },
-        { "order": 2, "name": "Ban Giám đốc phê duyệt", "approverRoleCode": "BGD", "slaHours": 48, "requireAllApprovers": false }
+        { "order": 1, "name": "Phòng Kinh doanh kiểm tra", "approverPermission": "approval.quotes.sales-check", "slaHours": 24, "requireAllApprovers": false },
+        { "order": 2, "name": "Ban Giám đốc phê duyệt", "approverPermission": "approval.quotes.board", "slaHours": 48, "requireAllApprovers": false }
       ]
     },
     {
@@ -21,9 +21,9 @@
       "sortOrder": 20,
       "isActive": true,
       "steps": [
-        { "order": 1, "name": "Pháp chế và Kế toán soát xét", "approverRoleCode": "LEGAL_OFFICER", "additionalApproverRoleCodes": ["ACCOUNTANT"], "slaHours": 24, "requireAllApprovers": false },
-        { "order": 2, "name": "Trưởng phòng Kinh doanh xác nhận", "approverRoleCode": "DEPT_HEAD:CRM", "slaHours": 24, "requireAllApprovers": false },
-        { "order": 3, "name": "Ban Giám đốc ký", "approverRoleCode": "BGD", "slaHours": 48, "requireAllApprovers": true }
+        { "order": 1, "name": "Pháp chế và Kế toán soát xét", "approverPermission": "approval.contracts.legal", "additionalApproverPermissions": ["approval.contracts.finance"], "slaHours": 24, "requireAllApprovers": false },
+        { "order": 2, "name": "Trưởng phòng Kinh doanh xác nhận", "approverPermission": "approval.contracts.sales", "slaHours": 24, "requireAllApprovers": false },
+        { "order": 3, "name": "Ban Giám đốc ký", "approverPermission": "approval.contracts.board", "slaHours": 48, "requireAllApprovers": true }
       ]
     },
     {
@@ -34,8 +34,8 @@
       "sortOrder": 25,
       "isActive": true,
       "steps": [
-        { "order": 1, "name": "Trưởng bộ phận Kinh doanh kiểm tra", "approverRoleCode": "DEPT_HEAD:CRM", "slaHours": 24, "requireAllApprovers": false },
-        { "order": 2, "name": "Ban Giám đốc duyệt", "approverRoleCode": "BGD", "slaHours": 48, "requireAllApprovers": false }
+        { "order": 1, "name": "Trưởng bộ phận Kinh doanh kiểm tra", "approverPermission": "approval.opportunities.sales-check", "slaHours": 24, "requireAllApprovers": false },
+        { "order": 2, "name": "Ban Giám đốc duyệt", "approverPermission": "approval.opportunities.board", "slaHours": 48, "requireAllApprovers": false }
       ]
     },
     {
@@ -46,22 +46,22 @@
       "sortOrder": 30,
       "isActive": true,
       "steps": [
-        { "order": 1, "name": "Trưởng phòng Kinh doanh kiểm tra", "approverRoleCode": "DEPT_HEAD:CRM", "slaHours": 24, "requireAllApprovers": false },
-        { "order": 2, "name": "Ban Giám đốc phê duyệt", "approverRoleCode": "BGD", "slaHours": 48, "requireAllApprovers": false }
+        { "order": 1, "name": "Trưởng phòng Kinh doanh kiểm tra", "approverPermission": "approval.tenders.sales-check", "slaHours": 24, "requireAllApprovers": false },
+        { "order": 2, "name": "Ban Giám đốc phê duyệt", "approverPermission": "approval.tenders.board", "slaHours": 48, "requireAllApprovers": false }
       ]
     },
     {
       "module": "tenders",
       "action": "advance-stage",
       "name": "Duyệt chuyển bước gói thầu",
-      "description": "Mỗi bước theo thứ tự là vai trò duyệt hoàn tất một bước của gói thầu: 1 Nhận thông tin, 2 Lập kế hoạch đấu thầu, 3 Triển khai lập hồ sơ thầu, 4 Đánh giá hồ sơ thầu. Người phụ trách chọn một người có vai trò này; duyệt xong gói thầu tự chuyển sang bước kế tiếp.",
+      "description": "Mỗi bước theo thứ tự là quyền duyệt hoàn tất một bước của gói thầu: 1 Nhận thông tin, 2 Lập kế hoạch đấu thầu, 3 Triển khai lập hồ sơ thầu, 4 Đánh giá hồ sơ thầu. Người phụ trách chọn một người có quyền này; duyệt xong gói thầu tự chuyển sang bước kế tiếp.",
       "sortOrder": 35,
       "isActive": true,
       "steps": [
-        { "order": 1, "name": "Duyệt hoàn tất Nhận thông tin", "approverRoleCode": "DEPT_HEAD:CRM", "slaHours": 24, "requireAllApprovers": false },
-        { "order": 2, "name": "Duyệt Kế hoạch đấu thầu", "approverRoleCode": "DEPT_HEAD:CRM", "slaHours": 24, "requireAllApprovers": false },
-        { "order": 3, "name": "Duyệt hồ sơ thầu đã lập", "approverRoleCode": "TENDER_QS", "slaHours": 24, "requireAllApprovers": false },
-        { "order": 4, "name": "Duyệt đánh giá hồ sơ thầu", "approverRoleCode": "DEPT_HEAD:CRM", "slaHours": 24, "requireAllApprovers": false }
+        { "order": 1, "name": "Duyệt hoàn tất Nhận thông tin", "approverPermission": "approval.tenders.sales-check", "slaHours": 24, "requireAllApprovers": false },
+        { "order": 2, "name": "Duyệt Kế hoạch đấu thầu", "approverPermission": "approval.tenders.sales-check", "slaHours": 24, "requireAllApprovers": false },
+        { "order": 3, "name": "Duyệt hồ sơ thầu đã lập", "approverPermission": "approval.tenders.qs", "slaHours": 24, "requireAllApprovers": false },
+        { "order": 4, "name": "Duyệt đánh giá hồ sơ thầu", "approverPermission": "approval.tenders.sales-check", "slaHours": 24, "requireAllApprovers": false }
       ]
     },
     {
@@ -72,7 +72,7 @@
       "sortOrder": 40,
       "isActive": true,
       "steps": [
-        { "order": 1, "name": "Chủ nhiệm thiết kế chốt phương án", "approverRoleCode": "DESIGN_MANAGER", "slaHours": 48, "requireAllApprovers": false }
+        { "order": 1, "name": "Chủ nhiệm thiết kế chốt phương án", "approverPermission": "design.concepts.finalize", "slaHours": 48, "requireAllApprovers": false }
       ]
     },
     {
@@ -83,8 +83,8 @@
       "sortOrder": 50,
       "isActive": true,
       "steps": [
-        { "order": 1, "name": "Chủ nhiệm thiết kế kiểm tra", "approverRoleCode": "DESIGN_MANAGER", "slaHours": 24, "requireAllApprovers": false },
-        { "order": 2, "name": "PM xác nhận phát hành", "approverRoleCode": "PM", "slaHours": 24, "requireAllApprovers": false }
+        { "order": 1, "name": "Chủ nhiệm thiết kế kiểm tra", "approverPermission": "approval.ifc.design-check", "slaHours": 24, "requireAllApprovers": false },
+        { "order": 2, "name": "PM xác nhận phát hành", "approverPermission": "approval.ifc.project-approve", "slaHours": 24, "requireAllApprovers": false }
       ]
     }
   ]

@@ -204,17 +204,26 @@ public sealed class ApprovalDelegationService(
         int callerUserId, int? delegatorUserId, CancellationToken ct = default)
     {
         var delegatorId = await DelegatorIdAsync(callerUserId, delegatorUserId, ct);
-        var delegator = await db.Users.AsNoTracking().Where(user => user.Id == delegatorId)
-            .Select(user => new { user.RoleEntityId, user.DepartmentRoleGroupId, ByDepartment = user.RoleEntity != null && user.RoleEntity.GrantsByDepartment })
-            .SingleOrDefaultAsync(ct);
-        if (delegator?.RoleEntityId is null) return [];
-        if (delegator.ByDepartment && delegator.DepartmentRoleGroupId is null) throw DepartmentMissing();
+        var active = await db.Users.AsNoTracking()
+            .Where(user => user.IsActive && user.Id != delegatorId && user.RoleEntityId != null)
+            .Select(user => user.Id).ToListAsync(ct);
+        var holders = (await HoldersOfSameRightsAsync(delegatorId, active, ct)).ToList();
         return await db.Users.AsNoTracking()
-            .Where(user => user.IsActive && user.Id != delegatorId && user.RoleEntityId == delegator.RoleEntityId
-                && (!delegator.ByDepartment || user.DepartmentRoleGroupId == delegator.DepartmentRoleGroupId))
+            .Where(user => holders.Contains(user.Id))
             .OrderBy(user => user.FullName ?? user.Email)
             .Select(user => new ApprovalDelegationPersonResponse { Id = user.Id, Name = user.FullName ?? user.Email })
             .ToListAsync(ct);
+    }
+
+    /// <summary>Of <paramref name="userIds"/>, those who hold every approval right the delegator has.</summary>
+    private async Task<IReadOnlySet<int>> HoldersOfSameRightsAsync(int delegatorId, IReadOnlyCollection<int> userIds,
+        CancellationToken ct)
+    {
+        var rights = (await permissions.GetForUserAsync(delegatorId, ct))
+            .Where(ApprovalDelegationRules.IsApprovalRight).ToList();
+        // No right to hand over: an empty list would match everybody.
+        if (rights.Count == 0) return new HashSet<int>();
+        return await permissions.FilterByRolePermissionsAsync(userIds, rights, ct);
     }
 
     public async Task<IReadOnlyList<ApprovalDelegationPersonResponse>> DelegatorsAsync(int callerUserId, CancellationToken ct = default)
@@ -232,15 +241,7 @@ public sealed class ApprovalDelegationService(
         var delegatorId = await DelegatorIdAsync(callerUserId, request.DelegatorUserId, ct);
         var people = await db.Users.AsNoTracking()
             .Where(user => user.Id == delegatorId || user.Id == request.DelegateUserId)
-            .Select(user => new
-            {
-                user.Id,
-                user.IsActive,
-                user.RoleEntityId,
-                user.DepartmentRoleGroupId,
-                ByDepartment = user.RoleEntity != null && user.RoleEntity.GrantsByDepartment,
-                Name = user.FullName ?? user.Email,
-            })
+            .Select(user => new { user.Id, user.IsActive, Name = user.FullName ?? user.Email })
             .ToListAsync(ct);
         var delegator = people.SingleOrDefault(user => user.Id == delegatorId);
         var delegate_ = people.SingleOrDefault(user => user.Id == request.DelegateUserId);
@@ -249,11 +250,9 @@ public sealed class ApprovalDelegationService(
         if (delegate_ is null || !delegate_.IsActive || delegate_.Id == delegator.Id)
             throw new ApprovalDelegationException("DELEGATION_DELEGATE_INVALID",
                 "Người nhận ủy quyền phải là một người khác đang hoạt động.");
-        if (delegator.ByDepartment && delegator.DepartmentRoleGroupId is null) throw DepartmentMissing();
-        if (delegator.RoleEntityId is null || delegate_.RoleEntityId != delegator.RoleEntityId
-            || delegator.ByDepartment && delegate_.DepartmentRoleGroupId != delegator.DepartmentRoleGroupId)
-            throw new ApprovalDelegationException("DELEGATION_ROLE_MISMATCH",
-                "Người nhận ủy quyền phải cùng vai trò với người ủy quyền (Trưởng bộ phận: cùng phòng).");
+        if (!(await HoldersOfSameRightsAsync(delegator.Id, [delegate_.Id], ct)).Contains(delegate_.Id))
+            throw new ApprovalDelegationException("DELEGATION_PERMISSION_MISMATCH",
+                "Người nhận ủy quyền phải có đủ các quyền duyệt của người ủy quyền.");
 
         var today = await DisplaySettings.TodayAsync(db, ct);
         if (request.StartDate < today)
@@ -395,9 +394,6 @@ public sealed class ApprovalDelegationService(
 
     private static ApprovalDelegationException NotAdministrator() => new("DELEGATION_NOT_ALLOWED",
         "Chỉ quản trị viên được tạo ủy quyền cho người khác.", forbidden: true);
-
-    private static ApprovalDelegationException DepartmentMissing() => new("DELEGATION_DEPARTMENT_MISSING",
-        "Người ủy quyền là Trưởng bộ phận nhưng chưa được gán phòng. Nhờ quản trị viên gán phòng trong trang Người dùng trước.");
 
     private async Task<ApprovalDelegationResponse> GetAsync(int id, int callerUserId, DateOnly today, CancellationToken ct)
     {

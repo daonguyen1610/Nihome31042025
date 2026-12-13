@@ -71,12 +71,10 @@ export interface IfcReleaseDecision {
 export interface IfcReleaseChainStep {
   order: number;
   name: string;
-  roleCode: string;
+  permission: string;
   slaHours: number;
-  kind: "DesignManager" | "ProjectManager" | "Chosen";
   approverUserId?: number | null;
   approverName?: string | null;
-  skipped: boolean;
   candidates: { userId: number; name: string }[];
 }
 
@@ -87,7 +85,8 @@ export interface IfcReleaseApprovalChain {
     message: string;
     stepName?: string | null;
     personName?: string | null;
-    reason?: "Inactive" | "NoPermission" | null;
+    /** For APPROVAL_NO_HOLDER: the translation key of the permission to grant. */
+    reason?: string | null;
   }[];
 }
 

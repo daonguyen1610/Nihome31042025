@@ -4,7 +4,11 @@ import type {
   MasterDataCategory,
   UpsertMasterDataOptionRequest,
 } from "./types/leads";
-import type { WorkflowConfig, UpsertWorkflowConfigRequest } from "./types/workflows";
+import type {
+  ApprovalPermission,
+  UpsertWorkflowConfigRequest,
+  WorkflowConfig,
+} from "./types/workflows";
 
 export const configurationApi = {
   /** `includeInactive` also returns options an admin switched off, to name old records. */
@@ -24,6 +28,7 @@ export const configurationApi = {
   deleteMasterDataOption: (id: number) => api.delete(`/master-data/options/${id}`),
   listWorkflows: (includeInactive = false) =>
     api.get<WorkflowConfig[]>("/workflows", { params: { includeInactive } }),
+  listApprovalPermissions: () => api.get<ApprovalPermission[]>("/workflows/approval-permissions"),
   getWorkflow: (id: number) => api.get<WorkflowConfig>(`/workflows/${id}`),
   createWorkflow: (body: UpsertWorkflowConfigRequest) =>
     api.post<WorkflowConfig>("/workflows", body),

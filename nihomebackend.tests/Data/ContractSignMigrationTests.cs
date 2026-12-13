@@ -28,16 +28,18 @@ public class ContractSignMigrationTests : IDisposable
         // The seeder stores List<WorkflowStepResponse> serialised with the Web defaults.
         var earlierSeed = JsonSerializer.Serialize(new List<WorkflowStepResponse>
         {
-            new() { Order = 1, Name = "Pháp chế soát xét", ApproverRoleCode = "LEGAL_OFFICER", SlaHours = 24 },
-            new() { Order = 2, Name = "Trưởng phòng Kinh doanh xác nhận", ApproverRoleCode = "DEPT_HEAD:CRM", SlaHours = 24 },
-            new() { Order = 3, Name = "Ban Giám đốc ký", ApproverRoleCode = "BGD", SlaHours = 48, RequireAllApprovers = true },
-        }, Web);
+            new() { Order = 1, Name = "Pháp chế soát xét", ApproverPermission = "LEGAL_OFFICER", SlaHours = 24 },
+            new() { Order = 2, Name = "Trưởng phòng Kinh doanh xác nhận", ApproverPermission = "DEPT_HEAD:CRM", SlaHours = 24 },
+            new() { Order = 3, Name = "Ban Giám đốc ký", ApproverPermission = "BGD", SlaHours = 48, RequireAllApprovers = true },
+        }, Web)
+            // Written before the step named a permission.
+            .Replace("\"approverPermission\"", "\"approverRoleCode\"");
 
         Assert.Equal(earlierSeed, ContractSignLegalAndAccountant.PreviousStepsJson);
     }
 
     [Fact]
-    public void NewSeed_StoresTheSameStepsAsTheMigration()
+    public void NewSeed_AndTheMigratedRow_AskForTheSamePermissions()
     {
         _db.Roles.Add(new Role { Code = "BGD", Name = "BGD" });
         _db.Roles.Add(new Role { Code = "DEPT_HEAD", Name = "DEPT_HEAD", GrantsByDepartment = true });
@@ -52,14 +54,14 @@ public class ContractSignMigrationTests : IDisposable
         _db.SaveChanges();
 
         WorkflowConfigSeeder.Seed(_db);
+        var row = _db.WorkflowConfigs.Single(w => w.Module == "contracts" && w.Action == "sign");
+        Assert.Equal(["approval.contracts.legal+approval.contracts.finance", "approval.contracts.sales", "approval.contracts.board"], StepPermissions(row.StepsJson));
 
-        var sign = _db.WorkflowConfigs.Single(w => w.Module == "contracts" && w.Action == "sign");
-        Assert.Equal(ContractSignLegalAndAccountant.StepsJson, sign.StepsJson);
-        using var doc = JsonDocument.Parse(sign.StepsJson);
-        var first = doc.RootElement[0];
-        Assert.Equal("LEGAL_OFFICER", first.GetProperty("approverRoleCode").GetString());
-        Assert.Equal(["ACCOUNTANT"], first.GetProperty("additionalApproverRoleCodes").EnumerateArray().Select(x => x.GetString()));
-        Assert.False(doc.RootElement[1].TryGetProperty("additionalApproverRoleCodes", out _));
+        row.StepsJson = ContractSignLegalAndAccountant.StepsJson;
+        _db.SaveChanges();
+        WorkflowConfigSeeder.Seed(_db);
+
+        Assert.Equal(["approval.contracts.legal+approval.contracts.finance", "approval.contracts.sales", "approval.contracts.board"], StepPermissions(row.StepsJson));
     }
 
     [Fact]
@@ -89,5 +91,18 @@ public class ContractSignMigrationTests : IDisposable
             .GetMethod(direction, BindingFlags.Instance | BindingFlags.NonPublic)!
             .Invoke(new ContractSignLegalAndAccountant(), [migrationBuilder]);
         return migrationBuilder.Operations.OfType<SqlOperation>().Single().Sql;
+    }
+
+    /// <summary>The permissions of each step, whatever the row's JSON looked like before.</summary>
+    private static List<string> StepPermissions(string stepsJson)
+    {
+        using var doc = JsonDocument.Parse(stepsJson);
+        return doc.RootElement.EnumerateArray().Select(step =>
+        {
+            var others = step.TryGetProperty("additionalApproverPermissions", out var list) && list.ValueKind == JsonValueKind.Array
+                ? list.EnumerateArray().Select(item => item.GetString())
+                : [];
+            return string.Join("+", others.Prepend(step.GetProperty("approverPermission").GetString()));
+        }).ToList();
     }
 }

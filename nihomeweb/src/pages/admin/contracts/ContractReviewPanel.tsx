@@ -101,12 +101,8 @@ export function ContractReviewPanel({ contract, currentUserId, canSubmit, onChan
     try {
       const { data } = await adminApi.getContractReviewChain(contract.id);
       setReviewers([]);
-      // Auto-assign a step that only one person can decide; the sender picks otherwise.
-      setApprovers(
-        data.steps.map((step) =>
-          !step.everyoneApproves && step.candidates.length === 1 ? step.candidates[0].id : null,
-        ),
-      );
+      // The sender picks every approver; nobody is filled in.
+      setApprovers(data.steps.map(() => null));
       setChain(data);
     } catch (err) {
       toast({ variant: "destructive", title: uiError(err) });
@@ -214,7 +210,12 @@ export function ContractReviewPanel({ contract, currentUserId, canSubmit, onChan
               size="sm"
               disabled={busy}
               onClick={async () => {
-                if (!(await confirmAction(t("contracts.review.approveConfirm")))) return;
+                if (
+                  !(await confirmAction(t("contracts.review.approveConfirm"), {
+                    destructive: false,
+                  }))
+                )
+                  return;
                 await run(
                   () =>
                     adminApi.decideContractReview(contract.id, "approve", {
@@ -290,6 +291,15 @@ export function ContractReviewPanel({ contract, currentUserId, canSubmit, onChan
                 )}
               </div>
               {chain.steps.map((step, index) => {
+                // One person decides one step: skip those on an everyone-approves step or picked above.
+                const takenElsewhere = (personId: number, stepIndex: number) =>
+                  chain.steps.some(
+                    (other, otherIndex) =>
+                      otherIndex !== stepIndex &&
+                      (other.everyoneApproves
+                        ? other.candidates.some((c) => c.id === personId)
+                        : approvers[otherIndex] === personId),
+                  );
                 const role = stepRoleLabel(t, step, step.roleName);
                 // Co-approver roles of one step share its number: "Bước 1 · Pháp chế", "Bước 1 · Kế toán".
                 const n = new Set(chain.steps.slice(0, index + 1).map((s) => s.order)).size;
@@ -303,7 +313,7 @@ export function ContractReviewPanel({ contract, currentUserId, canSubmit, onChan
                     )}
                     {step.everyoneApproves ? (
                       <p className="text-sm text-muted-foreground">
-                        {t("contracts.review.everyoneInOrder", {
+                        {t("contracts.review.everyHolderInOrder", {
                           names: step.candidates.map((c) => c.name).join(", ") || "—",
                         })}
                       </p>
@@ -320,6 +330,7 @@ export function ContractReviewPanel({ contract, currentUserId, canSubmit, onChan
                         placeholder={t("contracts.review.selectApprover")}
                         options={step.candidates
                           .filter(reachable)
+                          .filter((person) => !takenElsewhere(person.id, index))
                           .map((person) => personOption(person, t))}
                       />
                     )}

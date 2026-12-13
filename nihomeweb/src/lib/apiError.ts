@@ -25,7 +25,7 @@ const CODED_ERRORS: Record<string, string> = {
   CONTRACT_REVIEW_REASON_REQUIRED: "contracts.review.error.reasonRequired",
   CONTRACT_REVIEW_NOT_PENDING: "contracts.review.error.notPending",
   CONTRACT_REVIEW_NOT_YOUR_TURN: "contracts.review.error.notYourTurn",
-  CONTRACT_REVIEW_NOT_ALLOWED: "contracts.review.error.notAllowed",
+  CONTRACT_REVIEW_NOT_ALLOWED: "contracts.review.error.notEligible",
   CONTRACT_REVIEW_LOCKED: "contracts.review.error.locked",
   OPPORTUNITY_GATE1_REQUIRED: "opportunities.assessment.error.gateRequired",
   OPPORTUNITY_ASSESSMENT_INCOMPLETE: "opportunities.assessment.error.incomplete",
@@ -33,14 +33,14 @@ const CODED_ERRORS: Record<string, string> = {
   OPPORTUNITY_ASSESSMENT_NOT_DRAFT: "opportunities.assessment.error.notDraft",
   OPPORTUNITY_ASSESSMENT_NOTE_REQUIRED: "opportunities.assessment.error.noteRequired",
   OPPORTUNITY_ASSESSMENT_NOT_NEEDED: "opportunities.assessment.error.notNeeded",
-  OPPORTUNITY_ASSESSMENT_STEP_UNCHOSEN: "opportunities.assessment.error.stepUnchosen",
+  OPPORTUNITY_ASSESSMENT_STEP_UNCHOSEN: "opportunities.assessment.error.stepApproverMissing",
   OPPORTUNITY_ASSESSMENT_PERSON_TWICE: "opportunities.assessment.error.personTwice",
   OPPORTUNITY_ASSESSMENT_REASON_REQUIRED: "opportunities.assessment.error.reasonRequired",
   OPPORTUNITY_ASSESSMENT_STOP_REASON_REQUIRED: "opportunities.assessment.error.stopReasonRequired",
   OPPORTUNITY_ASSESSMENT_STOP_NOT_LAST: "opportunities.assessment.error.stopNotLast",
   OPPORTUNITY_ASSESSMENT_NOT_PENDING: "opportunities.assessment.error.notPending",
   OPPORTUNITY_ASSESSMENT_NOT_YOUR_TURN: "opportunities.assessment.error.notYourTurn",
-  OPPORTUNITY_ASSESSMENT_NOT_ALLOWED: "opportunities.assessment.error.notAllowed",
+  OPPORTUNITY_ASSESSMENT_NOT_ALLOWED: "opportunities.assessment.error.notEligible",
   CONTRACT_DIRECTION_LOCKED: "contracts.error.directionLocked",
   ACCEPTANCE_SELF_REVIEW: "acceptance.error.selfReview",
   ACCEPTANCE_REJECT_NEEDS_REVIEWER: "acceptance.error.rejectNeedsReviewer",
@@ -86,8 +86,8 @@ const CODED_ERRORS: Record<string, string> = {
   QUOTE_APPROVAL_NOT_PENDING: "quotes.error.notPending",
   QUOTE_APPROVAL_NOT_YOUR_TURN: "quotes.error.notYourTurn",
   QUOTE_APPROVAL_NOT_CHOSEN: "quotes.error.notChosen",
-  QUOTE_APPROVAL_ROLE_LOST: "quotes.error.roleLost",
-  QUOTE_NEXT_APPROVER_UNAVAILABLE: "quotes.error.nextApproverUnavailable",
+  QUOTE_APPROVAL_ROLE_LOST: "quotes.error.permissionLost",
+  QUOTE_NEXT_APPROVER_UNAVAILABLE: "quotes.error.nextApproverNotEligible",
   QUOTE_MARGIN_BELOW_THRESHOLD: "quotes.error.marginBelowThreshold",
   QUOTE_BOQ_MANUAL_SUBTOTAL_REQUIRED: "quotes.error.boqManualSubtotalRequired",
   QUOTE_MARGIN_THRESHOLD_INVALID: "quotes.marginThreshold.invalid",
@@ -105,8 +105,7 @@ const CODED_ERRORS: Record<string, string> = {
   SHOP_REV_OPEN_EXISTS: "shopDrawing.rev.error.openExists",
   SHOP_REV_REASON_INVALID: "shopDrawing.rev.error.reasonInvalid",
   SHOP_REV_NOTE_REQUIRED: "shopDrawing.rev.error.noteRequired",
-  QUOTE_WORKFLOW_STEPS_BLOCKED: "workflow.error.stepsBlocked",
-  QUOTE_WORKFLOW_EVERYONE_ROLE_REPEATED: "workflow.error.everyoneRoleRepeated",
+  QUOTE_WORKFLOW_EVERYONE_ROLE_REPEATED: "workflow.error.everyonePermissionRepeated",
   DRIVE_NOT_CONNECTED: "settings.drive.test.notConnected",
   DRIVE_INVALID_ROOT: "settings.drive.test.invalidRoot",
   DRIVE_RECONNECT_REQUIRED: "settings.drive.test.reconnectRequired",
@@ -119,11 +118,11 @@ const CODED_ERRORS: Record<string, string> = {
   DAILY_REPORT_OWN_REVIEW: "dailyReport.error.ownReview",
   USER_TOO_MANY_SUPER_ADMINS: "adminUsers.error.tooManySuperAdmins",
   USER_DEPARTMENT_REQUIRED: "adminUsers.validation.department",
-  WORKFLOW_STEP_DEPARTMENT_INVALID: "workflow.error.stepDepartment",
   WORKFLOW_TOO_MANY_STEPS: "workflow.error.tooManySteps",
-  WORKFLOW_CO_APPROVER_NOT_ALLOWED: "workflow.error.coApproverNotAllowed",
-  WORKFLOW_STEP_ROLE_TWICE: "workflow.error.stepRoleTwice",
-  WORKFLOW_STEP_ANY_MEMBER_NOT_ALLOWED: "workflow.error.anyMemberNotAllowed",
+  WORKFLOW_CO_APPROVER_NOT_ALLOWED: "workflow.error.coPermissionNotAllowed",
+  WORKFLOW_STEP_PERMISSION_TWICE: "workflow.error.stepPermissionTwice",
+  WORKFLOW_STEP_PERMISSION_INVALID: "workflow.error.stepPermissionInvalid",
+  APPROVAL_NO_HOLDER: "workflow.error.noHolder",
   MY_WORK_DUE_SOON_DAYS_INVALID: "myWork.error.dueSoonInvalid",
   WORK_TASK_OVERDUE_INTERVAL_INVALID: "myWork.error.overdueIntervalInvalid",
   PROJECT_RECORD_AUTHOR_CANNOT_DECIDE: "procurement.error.authorCannotDecide",
@@ -133,7 +132,7 @@ const CODED_ERRORS: Record<string, string> = {
   CONTRACT_APPENDIX_SUBMITTER_CANNOT_DECIDE: "contracts.error.appendixSubmitterCannotDecide",
   DELEGATION_DELEGATOR_INVALID: "delegation.error.delegatorInvalid",
   DELEGATION_DELEGATE_INVALID: "delegation.error.delegateInvalid",
-  DELEGATION_ROLE_MISMATCH: "delegation.error.roleMismatch",
+  DELEGATION_PERMISSION_MISMATCH: "delegation.error.permissionMismatch",
   DELEGATION_START_IN_PAST: "delegation.error.startInPast",
   DELEGATION_END_BEFORE_START: "delegation.error.endBeforeStart",
   DELEGATION_SCOPE_INVALID: "delegation.error.scopeInvalid",
@@ -141,22 +140,16 @@ const CODED_ERRORS: Record<string, string> = {
   DELEGATION_OVERLAP: "delegation.error.overlap",
   DELEGATION_REDELEGATION: "delegation.error.redelegation",
   DELEGATION_NOT_ALLOWED: "delegation.error.notAllowed",
-  DELEGATION_DEPARTMENT_MISSING: "delegation.error.departmentMissing",
   DELEGATION_BUSY: "delegation.error.busy",
   DELEGATION_NOT_REVOCABLE: "delegation.error.notRevocable",
   IFC_APPROVAL_FLOW_MISSING: "ifcRelease.error.IFC_APPROVAL_FLOW_MISSING",
-  IFC_APPROVAL_FLOW_INVALID: "ifcRelease.error.IFC_APPROVAL_FLOW_INVALID",
-  IFC_APPROVAL_CHAIN_EMPTY: "ifcRelease.error.IFC_APPROVAL_CHAIN_EMPTY",
+  IFC_APPROVAL_FLOW_INVALID: "ifcRelease.error.flowInvalid",
   IFC_NOT_DRAFT: "ifcRelease.error.IFC_NOT_DRAFT",
   IFC_PENDING_LOCKED: "ifcRelease.error.IFC_PENDING_LOCKED",
   IFC_NOT_PENDING: "ifcRelease.error.IFC_NOT_PENDING",
-  IFC_PM_MISSING: "ifcRelease.error.IFC_PM_MISSING",
-  IFC_DESIGN_MANAGER_MISSING: "ifcRelease.error.IFC_DESIGN_MANAGER_MISSING",
-  IFC_APPROVERS_SAME_PERSON: "ifcRelease.error.IFC_APPROVERS_SAME_PERSON",
   IFC_AUTHOR_IS_APPROVER: "ifcRelease.error.IFC_AUTHOR_IS_APPROVER",
-  IFC_APPROVER_NOT_CHOSEN: "ifcRelease.error.IFC_APPROVER_NOT_CHOSEN",
+  IFC_APPROVER_NOT_CHOSEN: "ifcRelease.error.approverNotChosen",
   IFC_APPROVER_TWICE: "ifcRelease.error.IFC_APPROVER_TWICE",
-  IFC_APPROVER_NOT_ELIGIBLE: "ifcRelease.error.IFC_APPROVER_NOT_ELIGIBLE",
   IFC_NOT_YOUR_TURN: "ifcRelease.error.IFC_NOT_YOUR_TURN",
   IFC_NOT_ALLOWED: "ifcRelease.error.IFC_NOT_ALLOWED",
   IFC_APPROVER_ALREADY_DECIDED: "ifcRelease.error.IFC_APPROVER_ALREADY_DECIDED",
@@ -167,7 +160,6 @@ const CODED_ERRORS: Record<string, string> = {
   IFC_CLIENT_APPROVAL_MISSING: "ifcRelease.error.IFC_CLIENT_APPROVAL_MISSING",
   IFC_DRAWING_NOT_READY: "ifcRelease.error.IFC_DRAWING_NOT_READY",
   IFC_RECIPIENT_NOT_ELIGIBLE: "ifcRelease.error.IFC_RECIPIENT_NOT_ELIGIBLE",
-  WORKFLOW_IFC_PM_LAST_STEP_REQUIRED: "workflow.error.ifcPmLastStep",
   WORKFLOW_IFC_EVERYONE_NOT_ALLOWED: "workflow.error.ifcEveryoneNotAllowed",
 };
 
@@ -182,7 +174,7 @@ export function codedErrorMessage(data: unknown, t: Translate): string | null {
       ? (data.params as Record<string, unknown>)
       : {};
   // The IFC endpoints send their context beside the code, not under params.
-  const raw: Record<string, unknown> = data.code.startsWith("IFC_")
+  const raw: Record<string, unknown> = /^(IFC_|APPROVAL_NO_HOLDER)/.test(data.code)
     ? { ...(data as Record<string, unknown>), ...nested }
     : nested;
   const params: Record<string, string | number> = {};
@@ -192,23 +184,16 @@ export function codedErrorMessage(data: unknown, t: Translate): string | null {
   // The people a step cannot reach by email travel beside the code, not under params.
   if (data.code === "APPROVAL_EMAIL_MISSING" && "people" in data && Array.isArray(data.people))
     params.names = data.people.map((person: { name?: string }) => person.name ?? "").join(", ");
-  if (data.code === "IFC_APPROVER_NOT_ELIGIBLE" && typeof raw.reason === "string")
-    params.reason = t(`ifcRelease.error.reason.${raw.reason}`);
+  // The server names the missing permission by its translation key.
+  if (data.code === "APPROVAL_NO_HOLDER" && typeof raw.reason === "string")
+    params.permission = t(raw.reason);
   // A role is named by its translation key, so it reads in the user's language.
   const roleOf = (item: Record<string, unknown>) => {
     const role = item.roleLabelKey ? t(String(item.roleLabelKey)) : String(item.roleName ?? "");
-    return item.departmentLabelKey ? `${role} · ${t(String(item.departmentLabelKey))}` : role;
+    return role;
   };
   if (typeof raw.roleLabelKey === "string" || typeof raw.roleName === "string")
     params.role = roleOf(raw);
-  // Several blocked steps, each said in full: "Step 2 (Board): …".
-  if (Array.isArray(raw.items))
-    params.steps = raw.items
-      .filter((item): item is Record<string, unknown> => !!item && typeof item === "object")
-      .map((item) =>
-        t(`workflow.issue.${String(item.issue)}`, { n: Number(item.step), role: roleOf(item) }),
-      )
-      .join(" ");
   return t(key, params);
 }
 
