@@ -16,6 +16,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { PageError } from "@/components/PageState";
 import {
   type ContractResponse,
   type ContractDirection,
@@ -74,6 +75,9 @@ export const ScheduleTab = ({
 
   return (
     <div className="space-y-3">
+      {demands.error ? (
+        <PageError message={demands.error} onRetry={() => void demands.reload()} />
+      ) : null}
       {milestones.map((m) => {
         const overdue = isOverdue(m.dueDate, m.status);
         const busy = busyMilestoneId === m.id;

@@ -82,6 +82,8 @@ export default function MilestonePaymentDemands({
                     id={`demand-sent-${demand.id}`}
                     type="date"
                     value={sentDate}
+                    // UTC day is never later than the server's Vietnam day, so nothing valid is cut.
+                    min={demand.createdAt.slice(0, 10)}
                     max={todayInput()}
                     onChange={(event) => setSentDate(event.target.value)}
                   />
@@ -115,7 +117,7 @@ export default function MilestonePaymentDemands({
                     }}
                   >
                     <Send className="mr-1 h-3 w-3" />
-                    {t("contracts.demand.markSent")}
+                    {t(demand.sentDate ? "contracts.demand.editSent" : "contracts.demand.markSent")}
                   </Button>
                 ) : null}
               </div>

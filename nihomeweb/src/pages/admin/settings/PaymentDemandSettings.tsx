@@ -53,10 +53,10 @@ export default function PaymentDemandSettings() {
     };
   }, [revision, uiError]);
 
-  async function run(action: () => Promise<{ data: Settings }>) {
+  async function run(action: () => Promise<{ data: Settings }>, apply = setSettings) {
     setBusy(true);
     try {
-      show((await action()).data);
+      apply((await action()).data);
       toast({ title: t("settingsCenter.paymentDemands.saved") });
     } catch (cause) {
       toast({ variant: "destructive", title: uiError(cause) });
@@ -121,7 +121,10 @@ export default function PaymentDemandSettings() {
           <Button
             disabled={busy || !canManage || !valid}
             onClick={() =>
-              void run(() => paymentDemandApi.saveDays(Number(noticeDays), Number(letterDays)))
+              void run(
+                () => paymentDemandApi.saveDays(Number(noticeDays), Number(letterDays)),
+                show,
+              )
             }
           >
             {t("common.save")}

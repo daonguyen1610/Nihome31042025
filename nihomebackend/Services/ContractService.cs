@@ -2096,7 +2096,8 @@ public class ContractService(
 
         if (removed.Count > 0 || milestones.Any(request => request.Id.HasValue &&
                 (request.PercentValue != existingById[request.Id.Value].PercentValue ||
-                 request.DueDate?.Date != existingById[request.Id.Value].DueDate?.Date)))
+                 request.DueDate?.Date != existingById[request.Id.Value].DueDate?.Date ||
+                 request.OpensOnDesignStage != existingById[request.Id.Value].OpensOnDesignStage)))
         {
             await DiscardUnsentDemandsAsync(contractId, ct);
         }

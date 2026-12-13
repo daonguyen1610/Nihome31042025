@@ -119,6 +119,27 @@ public sealed class PaymentDemandServiceTests : IDisposable
         Assert.False(PaymentDemandRenderer.IsUsableTemplate([1, 2, 3]));
     }
 
+    [Fact]
+    public void Render_ReplacesOnlyTheToken_KeepingTheRunsAroundIt()
+    {
+        using var stream = new MemoryStream();
+        using (var document = WordprocessingDocument.Create(
+                   stream, DocumentFormat.OpenXml.WordprocessingDocumentType.Document))
+        {
+            document.AddMainDocumentPart().Document = new Document(new Body(new Paragraph(
+                new Run(new Text("No: ")), new Run(new TabChar()),
+                new Run(new Text("{{number}} of {{da")), new Run(new Text("te}} end")))));
+        }
+
+        var rendered = PaymentDemandRenderer.Render(stream.ToArray(),
+            new Dictionary<string, string> { ["number"] = "HD-1", ["date"] = "01/12/2026" });
+
+        using var output = new MemoryStream(rendered);
+        using var result = WordprocessingDocument.Open(output, false);
+        var runs = result.MainDocumentPart!.Document.Body!.Descendants<Run>().Select(run => run.InnerText).ToList();
+        Assert.Equal(["No: ", "", "HD-1 of 01/12/2026", " end"], runs);
+    }
+
     private ContractPaymentMilestone Milestone(int daysOverdue)
     {
         var milestone = new ContractPaymentMilestone

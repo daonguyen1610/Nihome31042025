@@ -27,8 +27,6 @@ public sealed class PaymentDemandService(
     IPermissionService permissions,
     ILogger<PaymentDemandService> logger) : IPaymentDemandService
 {
-    private const int BatchSize = 100;
-
     /// <summary>A customer is only asked for money under a signed contract that still stands.</summary>
     public static readonly ContractStatus[] Receivable =
         [ContractStatus.Signed, ContractStatus.InProgress, ContractStatus.OnHold, ContractStatus.Settled];
@@ -49,18 +47,19 @@ public sealed class PaymentDemandService(
         var noticeLimit = today.AddDays(1 - noticeDays);
         var letterLimit = today.AddDays(1 - letterDays);
 
-        // Filtering on the missing document keeps finished milestones from filling the batch.
+        // Every candidate is visited: a cap would let records that keep failing starve the newer ones.
         var ids = await Overdue(today)
             .Where(item =>
                 item.DueDate < noticeLimit && !item.DemandDocuments.Any(doc => doc.Kind == PaymentDemandKind.Notice) ||
                 item.DueDate < letterLimit && !item.DemandDocuments.Any(doc => doc.Kind == PaymentDemandKind.Letter))
             .OrderBy(item => item.DueDate)
             .Select(item => item.Id)
-            .Take(BatchSize)
             .ToListAsync(ct);
 
         foreach (var id in ids)
         {
+            // A tracked contract from the previous instalment would be quoted with its old figures.
+            db.ChangeTracker.Clear();
             try
             {
                 await CreateAsync(id, today, noticeDays, letterDays, ct);
@@ -68,7 +67,6 @@ public sealed class PaymentDemandService(
             catch (Exception error) when (error is not OperationCanceledException)
             {
                 // One broken record must not hold back the instalments behind it.
-                db.ChangeTracker.Clear();
                 logger.LogError(error, "Payment demand documents for contract milestone {MilestoneId} failed.", id);
             }
         }

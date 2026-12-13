@@ -3082,6 +3082,8 @@
   {"key": "contracts.demand.letter", "category": "contracts", "vi": "Công văn thanh toán", "en": "Payment letter", "zh": "催款函", "ja": "支払督促状"},
   {"key": "contracts.demand.download", "category": "contracts", "vi": "Tải về", "en": "Download", "zh": "下载", "ja": "ダウンロード"},
   {"key": "contracts.demand.markSent", "category": "contracts", "vi": "Ghi ngày gửi", "en": "Record sent date", "zh": "记录发送日期", "ja": "送付日を記録"},
+  {"key": "contracts.demand.editSent", "category": "contracts", "vi": "Sửa ngày gửi", "en": "Edit sent date", "zh": "修改发送日期", "ja": "送付日を修正"},
+  {"key": "contracts.milestone.requestDialogDescription", "category": "contracts", "vi": "Chọn kế toán phụ trách đợt này.", "en": "Choose the accountant in charge of this instalment.", "zh": "请选择负责本期款项的会计。", "ja": "この回を担当する経理を選んでください。"},
   {"key": "contracts.demand.sentDate", "category": "contracts", "vi": "Ngày gửi khách", "en": "Date sent to customer", "zh": "发送客户日期", "ja": "顧客への送付日"},
   {"key": "contracts.demand.sentOn", "category": "contracts", "vi": "Đã gửi {date}", "en": "Sent {date}", "zh": "已于 {date} 发送", "ja": "{date} に送付済み"},
   {"key": "contracts.demand.notSent", "category": "contracts", "vi": "Chưa gửi", "en": "Not sent", "zh": "未发送", "ja": "未送付"},

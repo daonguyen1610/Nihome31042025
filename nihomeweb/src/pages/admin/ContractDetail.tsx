@@ -966,9 +966,11 @@ const ContractDetail = ({ mode = "all" }: ContractDetailProps) => {
               </DialogTitle>
               <DialogDescription>
                 {t(
-                  contract.direction === "Upstream"
-                    ? "contracts.collection.dateDialogDescription"
-                    : "contracts.schedule.paidDateDialogDescription",
+                  milestoneActionDraft?.status === "Requested"
+                    ? "contracts.milestone.requestDialogDescription"
+                    : contract.direction === "Upstream"
+                      ? "contracts.collection.dateDialogDescription"
+                      : "contracts.schedule.paidDateDialogDescription",
                 )}
               </DialogDescription>
             </DialogHeader>
@@ -1030,9 +1032,13 @@ const ContractDetail = ({ mode = "all" }: ContractDetailProps) => {
                   <Loader2 className="mr-1 h-4 w-4 animate-spin" />
                 ) : null}
                 {t(
-                  contract.direction === "Upstream"
-                    ? "contracts.collection.confirm"
-                    : "contracts.schedule.confirmPaid",
+                  milestoneActionDraft?.status === "Requested"
+                    ? contract.direction === "Upstream"
+                      ? "contracts.collection.markRequested"
+                      : "contracts.schedule.markRequested"
+                    : contract.direction === "Upstream"
+                      ? "contracts.collection.confirm"
+                      : "contracts.schedule.confirmPaid",
                 )}
               </Button>
             </DialogFooter>
