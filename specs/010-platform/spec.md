@@ -286,7 +286,7 @@ Khách truy cập xem website, nộp hồ sơ tuyển dụng, gửi liên hệ. 
   | `approval.delegations.manage-all` | Tạo và thu hồi ủy quyền của người khác | chỉ quản trị |
   | `approval.schedule.approve` | Duyệt tiến độ tổng trước khi ký | Trưởng bộ phận Kinh doanh |
   | `work.packages.receive-overdue` | Nhận nhắc việc quá hạn lần hai | Trưởng bộ phận |
-  | `work.packages.lead-department` | Phân công kế hoạch đấu thầu của phòng mình | Trưởng bộ phận |
+  | `work.packages.lead-department` | Phụ trách gói việc của phòng: người phân công mặc định, kế hoạch đấu thầu | Trưởng bộ phận |
   | `work.packages.review-finance` | Rà soát tài chính gói thầu | Kế toán, Trưởng bộ phận Tài chính |
   | `work.packages.manage-all` | Thao tác mọi gói việc phòng ban | chỉ quản trị |
   | `construction.rfis.assign` | Phân RFI và việc sửa bản vẽ trong hàng chờ | Trưởng bộ phận Thiết kế |

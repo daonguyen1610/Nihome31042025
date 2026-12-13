@@ -2846,8 +2846,8 @@ Route `/api/permits` (và `/api/v1/permits`):
 | `GET` | `/api/permits`, `/{id}`, `/{id}/history` | `permit.checklists.view` | Lọc, phân trang, tóm tắt rủi ro; chi tiết; lịch sử trạng thái cơ quan/tài liệu |
 | `PATCH` | `/api/permits/{id}` | `permit.checklists.view` + scope actor dự án | Trạng thái cơ quan, cơ quan, ngày, ghi chú. Chuyển sang `NeedMoreDocs` cần `agencyRequest` (≤ 3.000) và `needsDrawingRevision`; nếu `true` cần thêm `designDeadline` và tuỳ chọn `designerUserId` |
 | `GET` | `/api/permits/{id}/design-team` | `permit.checklists.view` + scope dự án | Người thiết kế đang trong đội dự án, cho ô chọn người |
-| `GET` | `/api/permit-design-queue` | `work.packages.view` | Việc sửa bản vẽ chờ TBP Thiết kế (người đang giữ việc) phân người |
-| `POST` | `/api/permit-design-queue/{taskId}/assign` | như trên; idempotency key, row version | TBP Thiết kế chọn người thiết kế; người ngoài đội được thêm vào đội |
+| `GET` | `/api/permit-design-queue` | `work.packages.view` | Việc sửa bản vẽ chờ người phân việc (người đang giữ việc) phân người |
+| `POST` | `/api/permit-design-queue/{taskId}/assign` | như trên; idempotency key, row version | Người phân việc chọn người thiết kế; người ngoài đội được thêm vào đội |
 | `POST` | `/api/permits/{id}/documents/{kind}` | như trên | Upload bằng chứng nộp/cấp, nguồn module `Legal` |
 
 Việc sửa bản vẽ theo yêu cầu cơ quan (QT-04 bước 4): trong cùng `SaveChanges` với đổi
@@ -2858,7 +2858,7 @@ người dẫn là người duy nhất giữ `construction.rfis.assign` (`RfiSer
 người đó phải đang trong đội dự án và giữ `construction.rfis.answer`; không có thì việc giao cho TBP
 Thiết kế với `AwaitingAssignment = true` cho tới khi `permit-design-queue/{id}/assign`. Lỗi
 (thiếu người phụ trách permit, người phụ trách trùng người thiết kế, không xác định được
-TBP Thiết kế) trả `400` và không đổi trạng thái. FK `SourcePermitId` là `NoAction`, vì
+người phân việc) trả `400` và không đổi trạng thái. FK `SourcePermitId` là `NoAction`, vì
 `PermitChecklistItem.WorkTaskId` đã là `SetNull` và SQL Server không cho vòng; xoá permit
 gỡ `SourcePermitId` của các việc đó trong cùng giao dịch. `ReturnCount` của permit và
 `KpiRecord.ReturnCount` đếm dòng lịch sử có `FromStatus != ToStatus` và `ToStatus` là
@@ -3063,9 +3063,9 @@ duy nhất đang hoạt động giữ `construction.rfis.assign`, không tính r
 `null` khi không có hoặc có nhiều hơn một người), và đặt `AwaitingAssignment`. Khi cờ này bật thì không
 trả lời được. Hàng chờ ở route `/api/rfi-queue` (`construction.rfis.view`, lọc theo người được giao):
 `GET /` danh sách, `GET /designers` người giữ `construction.rfis.answer`, `POST /{id}/assign` (idempotency, rowVersion)
-chuyển cho một người phòng Thiết kế. Người đó chưa xem được dự án thì được thêm vào đội với vai trò theo
+chuyển cho một người giữ `construction.rfis.answer`. Người đó chưa xem được dự án thì được thêm vào đội với vai trò theo
 chức danh (KTS, kết cấu, MEP; còn lại là Observer) qua `AddMemberAsync(..., callerAuthorized: true)`.
-Thông báo `construction.rfi.queued` báo cho TBP, link tới `/admin/construction/rfis/queue`.
+Thông báo `construction.rfi.queued` báo cho người phân RFI, link tới `/admin/construction/rfis/queue`.
 
 Thiết kế (`DEPT_HEAD` phòng Thiết kế, DESIGN_MANAGER, KTS, kỹ sư MEP/kết cấu) có `view` để trả lời.
 Mỗi lần hỏi/đáp là một `RfiEntry` (`Question`, `Answer`, `FollowUp`). Thông báo InApp
