@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text;
+using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using NihomeBackend.Models;
 
@@ -256,10 +257,18 @@ public class TenderEstimatesControllerTests : IntegrationTestBase
             await db.SaveChangesAsync();
             return project.Id;
         });
+        // Nobody is picked for the requester: each department lead comes from its own list.
+        var leadOptions = await Client.GetFromJsonAsync<JsonElement>("/api/tenders/bid-plan-lead-options");
+        var bidPlanLeads = leadOptions.EnumerateArray()
+            .Where(item => item.GetProperty("users").GetArrayLength() > 0)
+            .ToDictionary(
+                item => item.GetProperty("departmentCode").GetString()!,
+                item => item.GetProperty("users")[0].GetProperty("id").GetInt32());
         var response = await Client.PostAsJsonAsync("/api/tenders", new
         {
             preparerUserId = UserIdOf(Client),
             invitationReceivedByUserId = UserIdOf(Client),
+            bidPlanLeadUserIds = bidPlanLeads,
             name = "Tender estimate " + Guid.NewGuid().ToString("N")[..6],
             customerId,
             operationalProjectId = projectId,

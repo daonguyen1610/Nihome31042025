@@ -12,6 +12,10 @@ public class CreateTenderRequest
     public int CustomerId { get; set; }
     public int? OperationalProjectId { get; set; }
 
+    /// <summary>Lead picked for each department's bid-preparation package, by department code. A department
+    /// without a pick gets no package.</summary>
+    public Dictionary<string, int>? BidPlanLeadUserIds { get; set; }
+
     public DateTime? OpeningDate { get; set; }
 
     [Required]

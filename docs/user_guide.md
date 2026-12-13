@@ -325,7 +325,7 @@ Nhóm nằm ở tab nào là do nó đã gắn hợp đồng hay chưa. Gắn h�
 
 Hồ sơ chuyên môn của Thiết kế và Thi công vẫn làm ở màn hình riêng; nhóm công việc chung chỉ để điều phối. Trên trang chi tiết, **Sửa** (người tạo kiêm trưởng nhóm, PM, người phụ trách Cơ hội, người lập thầu, hoặc người có quyền quản lý nhóm công việc của chính phòng nhận việc) đổi được tên, mô tả, ngày kế hoạch; nhóm chung theo dự án đổi được hợp đồng (cùng dự án). Dự án và phòng nhận việc không đổi được. Nút **Quay lại** giữ đúng tab, từ khóa và bộ lọc trước đó.
 
-**Tạo công việc trong nhóm.** Trưởng nhóm phòng nhận việc mở nhóm và tạo công việc: mã WBS, người thực hiện cùng phòng, ngày, công việc tiền nhiệm (tùy chọn), người theo dõi CC. Nếu công việc tính KPI, chọn một định nghĩa KPI đang áp dụng. Mọi công việc theo dự án và mọi công việc có KPI phải có người xác nhận khác người thực hiện; mặc định là trưởng phòng nếu không chọn. Ô chọn tiền nhiệm tự loại các công việc có thể tạo vòng lặp phụ thuộc.
+**Tạo công việc trong nhóm.** Trưởng nhóm phòng nhận việc mở nhóm và tạo công việc: mã WBS, người thực hiện cùng phòng, ngày, công việc tiền nhiệm (tùy chọn), người theo dõi CC. Nếu công việc tính KPI, chọn một định nghĩa KPI đang áp dụng. Mọi công việc theo dự án và mọi công việc có KPI phải có người xác nhận khác người thực hiện; chọn trong danh sách, hệ thống không điền sẵn ai. Ô chọn tiền nhiệm tự loại các công việc có thể tạo vòng lặp phụ thuộc.
 
 - Đính kèm tối đa 10 tệp mỗi lần (PDF, Word, Excel, JPG, PNG); dung lượng mỗi tệp theo **Cài đặt → Tệp công việc** (mặc định 20 MB). Công việc được lưu trước, tệp tải sau; tệp lỗi được giữ để thử lại.
 - Nút **Tệp đính kèm** trên mỗi công việc để xem trước, tải và xóa. Xem trước hỗ trợ PDF, Word và ảnh; Excel tải về để mở. Trưởng nhóm, thành viên phòng phụ trách hoặc PM dự án thêm/xóa tệp khi nhóm còn mở; trưởng nhóm vẫn xóa được sau khi đóng nhóm. Không thêm tệp vào đầu việc đã vô hiệu hóa; người có quyền vẫn xóa được tệp còn lại trước khi xóa vĩnh viễn. Tệp công việc hiện lưu trên máy chủ, không vào danh mục Drive.
@@ -467,7 +467,7 @@ Không xóa được khách hàng còn Cơ hội, Gói thầu, Hợp đồng ho�
 
 #### 3.1.2 Lead
 
-Ghi nhận lead theo nguồn (marketing, giới thiệu…), giao cho nhân viên kinh doanh, lưu lịch sử tư vấn. Danh sách lọc theo nguồn, trạng thái, người phụ trách, phân khúc.
+Ghi nhận lead theo nguồn (marketing, giới thiệu…), chọn nhân viên kinh doanh phụ trách trong danh sách (không chọn sẵn ai, kể cả khi tạo Lead từ liên hệ), lưu lịch sử tư vấn. Danh sách lọc theo nguồn, trạng thái, người phụ trách, phân khúc.
 
 Mỗi Lead có một phân khúc lấy từ dữ liệu chuẩn `lead_segment`: mặc định Chưa phân loại, Nhà ở, Thương mại, Khách sạn – nghỉ dưỡng. Quản trị viên chỉnh danh mục này tập trung.
 
@@ -603,7 +603,7 @@ Bảng đơn giá cũ (chưa cấu hình trường) có thể chọn nhiều b�
 
 **Kế hoạch đấu thầu.** Tab này dùng nhóm công việc với mục đích Kế hoạch đấu thầu: tạo một nhóm cho mỗi phòng phụ trách, đặt người làm, người xác nhận độc lập, ngày bắt đầu/kết thúc, phụ thuộc và tiến độ. Ngày của nhóm và công việc phải trước hạn nộp thầu. Thời gian khoảng một tháng NICON nêu chỉ là hướng dẫn, hệ thống không chặn. Công việc kế hoạch thầu được xác nhận mà không cần gắn KPI.
 
-Khi tạo gói thầu có chọn dự án, hệ thống tự giao sẵn một nhóm Kế hoạch đấu thầu cho từng phòng theo QT-02: Kinh doanh (hồ sơ năng lực, làm rõ HSMT, nộp thầu), Thiết kế (phương án sơ bộ), Thi công/QS (BOQ dự thầu, dự toán, biện pháp, tiến độ), Cung ứng (hỏi giá NCC/thầu phụ). Mỗi nhóm giao cho người của phòng có quyền **Phụ trách gói việc của phòng** (mặc định là Trưởng bộ phận), chạy từ hôm nay đến ngày nộp thầu. Nếu phòng có nhiều người giữ quyền này thì giao cho PM của dự án khi PM là một trong số đó. Thông báo sau khi tạo cho biết phòng nào đã được giao; phòng nào chưa chọn được người thì giao thủ công bằng **Giao việc cho phòng**. Người phụ trách chia công việc trong nhóm như bình thường.
+Khi tạo gói thầu có chọn dự án, hệ thống tự giao sẵn một nhóm Kế hoạch đấu thầu cho từng phòng theo QT-02: Kinh doanh (hồ sơ năng lực, làm rõ HSMT, nộp thầu), Thiết kế (phương án sơ bộ), Thi công/QS (BOQ dự thầu, dự toán, biện pháp, tiến độ), Cung ứng (hỏi giá NCC/thầu phụ). Mỗi phòng có một ô chọn người phụ trách trong form tạo gói thầu: danh sách là người của phòng có quyền **Phụ trách gói việc của phòng**, không chọn sẵn ai. Chọn "Không giao tự động" nếu phòng đó chưa cần. Nhóm chạy từ hôm nay đến ngày nộp thầu. Thông báo sau khi tạo cho biết phòng nào đã được giao; phòng nào chưa chọn người thì giao thủ công bằng **Giao việc cho phòng**. Người phụ trách chia công việc trong nhóm như bình thường.
 
 **Hỏi giá NCC / thầu phụ.** Cuối tab Kế hoạch có danh sách RFQ lập cho gói thầu. Người có quyền xem gói thầu và RFQ bấm **Tạo RFQ cho gói thầu** để mở trang RFQ đã chọn dự án và gói thầu. Cung ứng (không cần quyền xem gói thầu) chọn **Gói thầu nguồn** ngay trong form RFQ: danh sách gồm các gói thầu đang chuẩn bị của dự án. RFQ vẫn cần BOQ dự án đã duyệt, và chỉ gắn được với gói thầu cùng dự án đang chuẩn bị. Xoá gói thầu không xoá RFQ, chỉ bỏ liên kết.
 
@@ -899,7 +899,7 @@ Menu **Pháp lý** (`/admin/permits`). Trang có hai tab: **Giấy phép** và *
 Hồ sơ pháp lý không bắt buộc: hợp đồng vẫn chuyển trạng thái bình thường khi chưa có. Khi đã có giấy tờ, người có quyền **Quản lý checklist pháp lý** và xem được hợp đồng mở hợp đồng đầu ra loại Thiết kế, Thi công hoặc Design & Build (**Đã ký**, **Đang thực hiện** hoặc **Tạm dừng**) và bấm **Gắn hồ sơ pháp lý**:
 
 1. Chọn mẫu checklist pháp lý đã xuất bản (chỉ có một mẫu thì hệ thống chọn sẵn). Mục bắt buộc không bỏ chọn được; chọn thêm mục tùy chọn nếu cần. Chưa có mẫu đã xuất bản thì không xác nhận được; nhờ Pháp lý/CM soạn và duyệt độc lập một mẫu.
-2. Kiểm tra trưởng nhóm Pháp lý, người thực hiện, người duyệt độc lập, ngày và giấy phép tiền nhiệm cho từng giấy phép. Hệ thống điền sẵn; sửa chỗ cần sửa. Người thực hiện và người duyệt phải là thành viên đang hoạt động của dự án, có thể khác phòng.
+2. Kiểm tra trưởng nhóm Pháp lý, người thực hiện, người duyệt độc lập, ngày và giấy phép tiền nhiệm cho từng giấy phép. Trưởng nhóm Pháp lý, người thực hiện và người duyệt chưa chọn sẵn ai: chọn từng người trong danh sách. Người thực hiện và người duyệt phải là thành viên đang hoạt động của dự án, có thể khác phòng.
 3. Xem lại và bấm **Gắn hồ sơ**. Trạng thái hợp đồng không đổi.
 
 Lần xác nhận đầu tạo một nhóm công việc Pháp lý cho Dự án. Hợp đồng sau của cùng dự án dùng lại nhóm này, không tạo trùng giấy phép. Dự án cũ hoặc hợp đồng đã chạy dùng **Thiết lập Pháp lý** trong màn hình Pháp lý. Dự án chưa có thành viên giữ vai trò Pháp lý thì trình hướng dẫn báo ngay và dẫn tới đội dự án.
@@ -1832,7 +1832,7 @@ Khi một người duyệt nghỉ việc, đổi vai trò hoặc mất quyền x
 
 **Gửi duyệt giá đầu vào và rà soát Tài chính**
 
-1. Chọn **Gửi duyệt**; hộp xem trước mở ra với **Người duyệt** chọn sẵn trưởng nhóm. Đổi được sang người khác trong danh sách; email đi tới địa chỉ trong tài khoản của người được chọn, không nhập tay địa chỉ.
+1. Chọn **Gửi duyệt**; hộp xem trước mở ra với ô **Người duyệt** để trống. Chọn một người trong danh sách thì email sẽ gửi hiện ra, và nút gửi chỉ bật sau khi đã chọn; email đi tới địa chỉ trong tài khoản của người được chọn, không nhập tay địa chỉ.
 2. CC tùy chọn: tìm và đánh dấu người dùng NICON đang hoạt động, có email và xem được nhóm công việc này (tối đa 20 người). Người không mở được nhóm không có trong danh sách, và hệ thống từ chối nếu họ vẫn được gửi lên. Người duyệt không có trong danh sách CC. Mỗi lần đổi người duyệt hoặc CC, bản xem trước tự dựng lại.
 3. Kiểm tra tiêu đề và nội dung, rồi chọn **Gửi duyệt và thông báo**. Hủy thì hồ sơ giữ nguyên. Khi quản trị viên tắt email này, hộp thoại báo email đang tắt và chỉ gửi duyệt.
 

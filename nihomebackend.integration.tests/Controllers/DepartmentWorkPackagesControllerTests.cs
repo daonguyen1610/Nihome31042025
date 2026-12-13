@@ -1197,6 +1197,7 @@ public sealed class DepartmentWorkPackagesControllerTests(NihomeWebApplicationFa
             wbsCode = "SUP-REOPEN",
             title = "Bổ sung kiểm tra vật tư sau mở lại",
             assigneeUserId = seed.DepartmentStaffId,
+            approverUserId = seed.DepartmentLeadId,
             plannedStart = "2026-10-23T00:00:00Z",
             plannedEnd = "2026-10-24T00:00:00Z",
         })).StatusCode.Should().Be(HttpStatusCode.Created);

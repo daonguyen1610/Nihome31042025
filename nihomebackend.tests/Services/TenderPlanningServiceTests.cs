@@ -36,7 +36,7 @@ public sealed class TenderPlanningServiceTests : IDisposable
         new(_db, _packages.Object, new PermissionService(_db), NullLogger<TenderPlanningService>.Instance);
 
     [Fact]
-    public async Task NewTender_HandsOnePackagePerDepartment_ToItsHead_UntilTheSubmissionDay()
+    public async Task NewTender_HandsOnePackagePerDepartment_ToThePickedLead_UntilTheSubmissionDay()
     {
         var assign = await SeedPermissionAsync();
         var heads = new Dictionary<string, int>();
@@ -49,7 +49,7 @@ public sealed class TenderPlanningServiceTests : IDisposable
         var tenderId = await AddTenderAsync(TenderStatus.Preparing, withProject: true,
             deadline: DateTime.UtcNow.Date.AddDays(10).AddHours(23).AddMinutes(30));
 
-        var result = await Service().CreateDefaultPlanAsync(tenderId, callerUserId: 1, CancellationToken.None);
+        var result = await Service().CreateDefaultPlanAsync(tenderId, callerUserId: 1, heads, CancellationToken.None);
 
         Assert.All(result.Departments, item => Assert.NotNull(item.WorkPackageId));
         Assert.Equal([RoleGroupCodes.Crm, RoleGroupCodes.Design, RoleGroupCodes.Construction, RoleGroupCodes.Procurement],
@@ -64,66 +64,64 @@ public sealed class TenderPlanningServiceTests : IDisposable
         Assert.Equal(heads.Values, _requests.Select(request => request.LeadUserId));
     }
 
-    [Fact]
-    public async Task EachDepartment_GoesToItsHead_EvenWhenOthersThereMayAssignWork()
+    public async Task PickOutsideTheLeadHolders_IsRejected_AndNoPackageIsCreated()
     {
-        // Sheet row 10 after N-05: Chủ nhiệm thiết kế, Cung ứng staff and the PM can also assign
-        // work, but only the lead-department permission holder of each department gets the tender plan.
+        // Someone who may only assign work does not hold the lead permission: the requester cannot pick them.
         var lead = await SeedPermissionAsync();
         var assign = await SeedAssignPermissionAsync();
-        var heads = new Dictionary<string, int>();
-        foreach (var code in new[] { RoleGroupCodes.Crm, RoleGroupCodes.Design, RoleGroupCodes.Construction, RoleGroupCodes.Procurement })
-            heads[code] = await AddHeadAsync(code, lead);
-        await AddUserAsync(RoleGroupCodes.Design, "DESIGN_MANAGER", assign);
-        var pm = await AddUserAsync(RoleGroupCodes.Construction, "PM", assign);
-        await AddUserAsync(RoleGroupCodes.Procurement, "PROCUREMENT", assign);
-        var tenderId = await AddTenderAsync(TenderStatus.Preparing, withProject: true, DateTime.UtcNow.AddDays(5), pm);
-
-        await Service().CreateDefaultPlanAsync(tenderId, 1, CancellationToken.None);
-
-        Assert.Equal(heads.Values, _requests.Select(request => request.LeadUserId));
+        await AddHeadAsync(RoleGroupCodes.Crm, lead);
+        var pm = await AddUserAsync(RoleGroupCodes.Crm, "PM", assign);
+        var tenderId = await AddTenderAsync(TenderStatus.Preparing, withProject: true, DateTime.UtcNow.AddDays(5));
+        var result = await Service().CreateDefaultPlanAsync(
+            tenderId, 1, new Dictionary<string, int> { [RoleGroupCodes.Crm] = pm }, CancellationToken.None);
+        Assert.Equal("Rejected", result.Departments.Single(x => x.DepartmentCode == RoleGroupCodes.Crm).SkippedReason);
+        Assert.Empty(_requests);
     }
 
     [Fact]
-    public async Task Department_WithoutASingleHeadOrAlreadyPlanned_IsSkippedWithAReason()
+    public async Task Department_WithoutAPickOrAlreadyPlanned_IsSkippedWithAReason()
     {
         var assign = await SeedPermissionAsync();
-        await AddHeadAsync(RoleGroupCodes.Crm, assign);
-        await AddHeadAsync(RoleGroupCodes.Design, assign);
-        // Two people may assign work in Construction but none is its head: nobody is guessed.
-        await AddUserAsync(RoleGroupCodes.Construction, "PM", assign);
-        await AddUserAsync(RoleGroupCodes.Construction, "SITE_COMMANDER", assign);
-        await AddHeadAsync(RoleGroupCodes.Procurement, assign);
+        var crm = await AddHeadAsync(RoleGroupCodes.Crm, assign);
+        var design = await AddHeadAsync(RoleGroupCodes.Design, assign);
+        // Construction has a holder but the requester picked nobody: no one is chosen for them.
+        await AddHeadAsync(RoleGroupCodes.Construction, assign);
+        var procurement = await AddHeadAsync(RoleGroupCodes.Procurement, assign);
+        var picks = new Dictionary<string, int>
+        {
+            [RoleGroupCodes.Crm] = crm,
+            [RoleGroupCodes.Design] = design,
+            [RoleGroupCodes.Procurement] = procurement,
+        };
         var tenderId = await AddTenderAsync(TenderStatus.Preparing, withProject: true, DateTime.UtcNow.AddDays(5));
         _packages.Setup(x => x.CreateAsync(It.Is<CreateDepartmentWorkPackageRequest>(r => r.DepartmentRoleGroupId == _groups[RoleGroupCodes.Procurement]),
                 It.IsAny<int>(), It.IsAny<CancellationToken>()))
             .ThrowsAsync(new DepartmentWorkPackageOperationException("Lead is not allowed."));
 
-        var first = await Service().CreateDefaultPlanAsync(tenderId, 1, CancellationToken.None);
+        var first = await Service().CreateDefaultPlanAsync(tenderId, 1, picks, CancellationToken.None);
 
-        Assert.Equal("NoDepartmentLead", first.Departments.Single(x => x.DepartmentCode == RoleGroupCodes.Construction).SkippedReason);
+        Assert.Equal("NoLeadPicked", first.Departments.Single(x => x.DepartmentCode == RoleGroupCodes.Construction).SkippedReason);
         Assert.Equal("Rejected", first.Departments.Single(x => x.DepartmentCode == RoleGroupCodes.Procurement).SkippedReason);
         Assert.Equal(2, first.Departments.Count(x => x.WorkPackageId.HasValue));
 
         // Running again never doubles a department's package.
         await AddPlanPackageAsync(tenderId, _groups[RoleGroupCodes.Crm]);
-        var second = await Service().CreateDefaultPlanAsync(tenderId, 1, CancellationToken.None);
+        var second = await Service().CreateDefaultPlanAsync(tenderId, 1, picks, CancellationToken.None);
         Assert.Equal("AlreadyPlanned", second.Departments.Single(x => x.DepartmentCode == RoleGroupCodes.Crm).SkippedReason);
     }
 
-    [Fact]
-    public async Task Department_WithoutHead_IsLedByTheProjectManager_WhenTheyBelongToIt()
+    public async Task LeadOptions_ListEveryHolderOfTheLeadPermission_PerDepartment_AndPickNobody()
     {
-        // Construction with no DEPT_HEAD yet: the bid BOQ is prepared under the PM (QT-02).
-        var assign = await SeedPermissionAsync();
-        var pm = await AddUserAsync(RoleGroupCodes.Construction, "PM", assign);
-        await AddUserAsync(RoleGroupCodes.Construction, "LEGAL_OFFICER", assign);
-        var tenderId = await AddTenderAsync(TenderStatus.Preparing, withProject: true, DateTime.UtcNow.AddDays(5), pm);
-
-        var result = await Service().CreateDefaultPlanAsync(tenderId, 1, CancellationToken.None);
-
-        Assert.NotNull(result.Departments.Single(x => x.DepartmentCode == RoleGroupCodes.Construction).WorkPackageId);
-        Assert.Equal(pm, _requests.Single(r => r.DepartmentRoleGroupId == _groups[RoleGroupCodes.Construction]).LeadUserId);
+        var lead = await SeedPermissionAsync();
+        var assign = await SeedAssignPermissionAsync();
+        var first = await AddHeadAsync(RoleGroupCodes.Crm, lead);
+        var second = await AddHeadAsync(RoleGroupCodes.Crm, lead);
+        await AddUserAsync(RoleGroupCodes.Crm, "PM", assign);
+        var options = await Service().ListLeadOptionsAsync(CancellationToken.None);
+        Assert.Equal([RoleGroupCodes.Crm, RoleGroupCodes.Design, RoleGroupCodes.Construction, RoleGroupCodes.Procurement],
+            options.Select(item => item.DepartmentCode));
+        Assert.Equal([first, second], options.Single(item => item.DepartmentCode == RoleGroupCodes.Crm).Users.Select(user => user.Id).Order());
+        Assert.Empty(options.Single(item => item.DepartmentCode == RoleGroupCodes.Design).Users);
     }
 
     [Theory]
@@ -135,7 +133,7 @@ public sealed class TenderPlanningServiceTests : IDisposable
         await AddHeadAsync(RoleGroupCodes.Crm, assign);
         var tenderId = await AddTenderAsync(status, withProject, DateTime.UtcNow.AddDays(5));
 
-        var result = await Service().CreateDefaultPlanAsync(tenderId, 1, CancellationToken.None);
+        var result = await Service().CreateDefaultPlanAsync(tenderId, 1, new Dictionary<string, int>(), CancellationToken.None);
 
         Assert.Empty(result.Departments);
         Assert.Empty(_requests);

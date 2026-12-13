@@ -1,5 +1,13 @@
 [
   {
+    "key": "approvalEmail.pickToPreview",
+    "category": "workPackages",
+    "vi": "Chọn người duyệt ở trên để xem email sẽ gửi.",
+    "en": "Choose the approver above to see the email that will be sent.",
+    "zh": "请先在上方选择审批人，再查看将发送的邮件。",
+    "ja": "上で承認者を選ぶと、送信されるメールを確認できます。"
+  },
+  {
     "key": "approvalEmail.tab",
     "category": "workPackages",
     "vi": "Duyệt nhóm công việc",

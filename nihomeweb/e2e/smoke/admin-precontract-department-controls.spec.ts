@@ -259,6 +259,9 @@ test.describe("MoM §5 pre-contract department controls", () => {
     await offerCard.getByRole("button", { name: "Gửi duyệt" }).click();
     await page.getByRole("alertdialog").getByRole("button", { name: "Tiếp tục" }).click();
     const approvalDialog = page.getByRole("dialog");
+    // Nobody is preselected: the sender picks the approver, then the email is shown.
+    await approvalDialog.getByRole("combobox", { name: "Người duyệt" }).click();
+    await page.getByRole("option", { name: new RegExp(departmentLead.name) }).click();
     // CC is picked from NICON users; its search field needs room for the focus ring.
     const ccSearch = approvalDialog.getByTestId("people-checklist").getByRole("searchbox");
     await ccSearch.focus();
@@ -736,7 +739,9 @@ test.describe("MoM §5 pre-contract department controls", () => {
     await shot("s5-07-ra-soat-thuong-mai.png");
     await page.getByRole("button", { name: "Gửi duyệt" }).click();
     await page.getByRole("alertdialog").getByRole("button", { name: "Tiếp tục" }).click();
-    // The approver defaults to the assigner, the finance lead chosen above.
+    // The sender picks the finance lead chosen above as the approver.
+    await page.getByRole("dialog").getByRole("combobox", { name: "Người duyệt" }).click();
+    await page.getByRole("option", { name: new RegExp(accountant.name) }).click();
     await page
       .getByRole("dialog")
       .getByRole("button", { name: "Gửi duyệt và thông báo", exact: true })

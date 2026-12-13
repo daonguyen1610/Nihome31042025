@@ -408,7 +408,7 @@ public sealed class DepartmentWorkPackageServiceTests : IDisposable
 
         var request = TaskRequest(_sales.Id, _procurementLead.Id, "INT-CRM-01");
         request.DepartmentRoleGroupId = _crmGroup.Id;
-        request.ApproverUserId = null;
+        request.ApproverUserId = AddUser("SALE_REVIEWER", _crmGroup).Id;
         var task = await _service.AddTaskAsync(package.Id, request, _procurementLead.Id);
 
         Assert.Equal(_crmGroup.Id, task.DepartmentRoleGroupId);
@@ -709,6 +709,18 @@ public sealed class DepartmentWorkPackageServiceTests : IDisposable
         Assert.Empty(await _db.DepartmentWorkTasks.ToListAsync());
     }
 
+    [Fact]
+    public async Task TaskThatNeedsAConfirmer_IsRefusedUntilSomeoneIsPicked()
+    {
+        var package = await _service.CreateAsync(ProjectRequest(), _pm.Id);
+        var request = TaskRequest(_warehouseStaff.Id, _procurementLead.Id);
+        request.ApproverUserId = null;
+        var error = await Assert.ThrowsAsync<DepartmentWorkPackageOperationException>(() =>
+            _service.AddTaskAsync(package.Id, request, _procurementLead.Id));
+        Assert.Contains("chọn người xác nhận", error.Message);
+        Assert.Empty(await _db.DepartmentWorkTasks.ToListAsync());
+    }
+
     private async Task<(DepartmentWorkPackageResponse Package, DepartmentWorkTaskResponse Task)> InternalTaskAsync(int assigneeId)
     {
         var package = await _service.CreateAsync(new CreateDepartmentWorkPackageRequest
@@ -719,7 +731,7 @@ public sealed class DepartmentWorkPackageServiceTests : IDisposable
             LeadUserId = _procurementLead.Id,
         }, _procurementLead.Id);
         var taskRequest = TaskRequest(assigneeId, _procurementLead.Id);
-        taskRequest.ApproverUserId = null;
+        taskRequest.ApproverUserId = assigneeId == _procurementLead.Id ? null : _procurementLead.Id;
         taskRequest.DepartmentRoleGroupId = _procurementGroup.Id;
         var task = await _service.AddTaskAsync(package.Id, taskRequest, _procurementLead.Id);
         var active = await _service.UpdateAsync(package.Id, new UpdateDepartmentWorkPackageRequest

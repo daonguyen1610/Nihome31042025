@@ -655,6 +655,12 @@ export function useDepartmentWorkPackages() {
     () => taskUsers.filter((user) => user.userId !== taskForm.assigneeUserId),
     [taskUsers, taskForm.assigneeUserId],
   );
+  // Same rule as the server: only a task its own assigner gave to themselves in an internal package has no confirmer.
+  const approverRequired = !(
+    detail?.kind === "Internal" &&
+    !taskForm.kpiDefinitionId &&
+    taskForm.assigneeUserId === detail.leadUserId
+  );
   const approversWithoutEmail = useMemo(
     () =>
       mergePeople([
@@ -1093,9 +1099,7 @@ export function useDepartmentWorkPackages() {
       !taskForm.plannedEnd ||
       taskForm.plannedEnd < taskForm.plannedStart ||
       taskForm.assigneeUserId === taskForm.approverUserId ||
-      (detail.purpose === "TenderPlanning" &&
-        taskForm.approverUserId == null &&
-        taskForm.assigneeUserId === detail.leadUserId)
+      (taskForm.approverUserId == null && approverRequired)
     ) {
       toast({ variant: "destructive", title: t("workPackages.validation.task") });
       return;
@@ -1460,14 +1464,16 @@ export function useDepartmentWorkPackages() {
         });
         return;
       }
-      const chosen = eligible.find((option) => option.isDepartmentLead) ?? eligible[0];
+      // Nobody is preselected: the email is rendered once the sender picks the approver.
       setApprovers(eligible);
-      setApproverId(chosen.userId);
-      const { data } = await fetchApprovalPreview(detail.id, offerId, boqId, {
-        approverUserId: chosen.userId,
-      });
+      setApproverId(null);
       setApprovalPreview({
-        ...data,
+        previewToken: "",
+        toEmail: "",
+        subject: "",
+        body: "",
+        ccEmails: [],
+        emailEnabled: true,
         packageId: detail.id,
         offerId,
         boqId,
@@ -1517,6 +1523,7 @@ export function useDepartmentWorkPackages() {
   };
   const chooseCc = (ccUserIds: number[]) => {
     if (approverId !== null) void rerenderApproval(approverId, ccUserIds);
+    else setApprovalCcIds(ccUserIds);
   };
   const confirmApproval = async () => {
     if (!approvalPreview || approvalBusy) return;

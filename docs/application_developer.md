@@ -1308,10 +1308,11 @@ có `SourceTenderId` vẫn đọc và qua gate được, ghi mới phải dùng 
 Tạo Tender có dự án (POST `/api/tenders`) gọi `ITenderPlanningService.CreateDefaultPlanAsync`
 (M-03, QT-02) sau khi Tender đã lưu: một gói `TenderPlanning` cho CRM, DESIGN,
 CONSTRUCTION, PROCUREMENT qua `IDepartmentWorkPackageService.CreateAsync` (đủ rule
-thường), bắt đầu hôm nay (múi giờ ADMIN), kết thúc đúng ngày hạn nộp đã lưu. Lead là user active của phòng
-giữ `work.packages.lead-department` (mặc định Trưởng bộ phận); nhiều người giữ thì lấy PM của
-dự án nếu PM nằm trong số đó; không thì không đoán. Phòng bị bỏ qua trả mã `DepartmentInactive`,
-`AlreadyPlanned`, `NoDepartmentLead` hoặc `Rejected` trong `TenderResponse.AutoPlan`;
+thường), bắt đầu hôm nay (múi giờ ADMIN), kết thúc đúng ngày hạn nộp đã lưu. Lead do người tạo
+chọn: `GET /api/tenders/bid-plan-lead-options` (quyền `crm.tenders manage`) trả, theo từng phòng, các user
+active giữ `work.packages.lead-department`; `CreateTenderRequest.bidPlanLeadUserIds` (mã phòng → user id)
+mang lựa chọn. Hệ thống không tự chọn ai. Phòng không có lựa chọn hoặc bị bỏ qua trả mã `DepartmentInactive`,
+`AlreadyPlanned`, `NoLeadPicked` hoặc `Rejected` (lead không nằm trong danh sách) trong `TenderResponse.AutoPlan`;
 Tender không bao giờ bị rollback.
 
 Nộp thầu tạo snapshot `TenderSubmission` đánh số, bất biến: revision và checksum
@@ -1412,9 +1413,16 @@ không cần quyền quản lý user).
   Test: `ContractClosingTests`, `ContractServiceTests`.
 - Hồ sơ pháp lý không gắn với trạng thái hợp đồng; xem
   [12.5](#125-kích-hoạt-pháp-lý-và-permit).
-- `OwnerUserId` lấy từ `OwnerUserId` của Customer; owner chỉ định rõ (có quyền) được
-  ưu tiên; Customer chưa có owner thì dùng người gọi. Sales không tạo hoặc chuyển
-  hợp đồng sang scope khách hàng của người khác.
+- `OwnerUserId` lấy từ `OwnerUserId` của Cơ hội, rồi của Customer; owner chỉ định rõ (có quyền)
+  được ưu tiên; không còn gì để kế thừa thì request phải mang `ownerUserId`, thiếu thì từ chối
+  (`Hãy chọn người phụ trách hợp đồng.`). Sales không tạo hoặc chuyển hợp đồng sang scope khách
+  hàng của người khác.
+- Người phụ trách không bao giờ mặc định là người tạo: tạo Customer, Lead, Opportunity,
+  Tender (người chuẩn bị và người tiếp nhận HSMT) và Dự án (Quản lý dự án) thiếu người được chọn
+  thì server từ chối. Lead tạo từ liên hệ (`POST /api/contacts/{id}/lead`) mang `ownerUserId` trong
+  body. `GET /api/leads/owner-options` (`crm.leads manage`) liệt kê người có thể nhận Lead; không
+  có `crm.leads.view.all` thì chỉ trả chính người gọi. Báo giá và Lead chuyển đổi vẫn thừa kế
+  người phụ trách từ bản ghi gốc.
 - Opportunity và Quote phải cùng Customer; Quote phải thuộc Opportunity đã chọn.
   Request có Quote mà thiếu `OpportunityId` thì suy Opportunity từ Quote trước khi
   validate; Opportunity mâu thuẫn bị từ chối. Bỏ Opportunity mà giữ Quote thì

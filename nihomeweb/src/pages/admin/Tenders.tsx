@@ -4,6 +4,7 @@ import { getUiError } from "@/lib/apiError";
 import { collectLookupPages } from "@/lib/pagination";
 import { FieldScope } from "@/components/ui/field-scope";
 import { useResponsibleOptions, withCurrentPerson } from "@/hooks/useResponsibleOptions";
+import { personOption } from "@/lib/people";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { AlertTriangle, Loader2, Pencil, Plus, RefreshCcw, Search, Trash2 } from "lucide-react";
@@ -55,6 +56,7 @@ import {
   adminApi,
   TENDER_STATUSES,
   type CreateTenderRequest,
+  type TenderBidPlanLeadOptions,
   type CustomerResponse,
   type DeletionImpactResponse,
   type OperationalProjectListItemResponse,
@@ -91,6 +93,7 @@ const TENDER_FIELDS = [
 type TenderField = (typeof TENDER_FIELDS)[number];
 type TenderFieldErrors = Partial<Record<TenderField, string>>;
 
+const NO_BID_PLAN_LEAD = "none";
 const emptyCreate = (): CreateTenderRequest => ({
   name: "",
   customerId: 0,
@@ -144,6 +147,18 @@ const AdminTenders = () => {
   const [filtersOpen, setFiltersOpen] = useState(false);
   const canManage = has(ADMIN_PERMS.tendersManage);
   const personOptions = useResponsibleOptions(true);
+  useEffect(() => {
+    if (!canManage) return;
+    adminApi
+      .listBidPlanLeadOptions()
+      .then(({ data }) => setBidPlanOptions(data))
+      .catch((reason) =>
+        toast({ title: t("common.error"), description: uiError(reason), variant: "destructive" }),
+      );
+  }, [canManage, t, toast, uiError]);
+  const [bidPlanOptions, setBidPlanOptions] = useState<TenderBidPlanLeadOptions[]>([]);
+  // Per department code: the picked lead's id, or NO_BID_PLAN_LEAD to hand that department nothing.
+  const [bidPlanLeads, setBidPlanLeads] = useState<Record<string, string>>({});
 
   // Row-click / card-click on the list opens the NIH-97 detail page. The
   // previous quick-view dialog has been removed since the detail page now
@@ -287,6 +302,7 @@ const AdminTenders = () => {
 
   const openCreate = () => {
     setEditingDetail(null);
+    setBidPlanLeads({});
     setForm(emptyCreate());
     setFormError(null);
     setShowFieldErrors(false);
@@ -393,6 +409,11 @@ const AdminTenders = () => {
           invitationReference: form.invitationReference?.trim() || null,
           invitationSource: form.invitationSource.trim(),
           invitationReceivedByUserId: form.invitationReceivedByUserId,
+          bidPlanLeadUserIds: Object.fromEntries(
+            Object.entries(bidPlanLeads)
+              .filter(([, userId]) => userId !== NO_BID_PLAN_LEAD)
+              .map(([code, userId]) => [code, Number(userId)]),
+          ),
           invitationPortalUrl: form.invitationPortalUrl?.trim() || null,
           submissionDeadline: form.submissionDeadline,
           deadlineReminderDays: form.deadlineReminderDays,
@@ -1109,6 +1130,40 @@ const AdminTenders = () => {
                 />
                 {fieldError("receiver")}
               </FieldScope>
+              {!isEdit && form.operationalProjectId ? (
+                <fieldset className="space-y-2 md:col-span-2">
+                  <legend className="text-sm font-medium">{t("tenders.bidPlan.title")}</legend>
+                  <p className="text-xs text-muted-foreground">{t("tenders.bidPlan.hint")}</p>
+                  <div className="grid gap-3 md:grid-cols-2">
+                    {bidPlanOptions.map((department) => {
+                      const label = t(`rbac.group.${department.departmentCode.toLowerCase()}`);
+                      return (
+                        <FieldScope key={department.departmentCode} className="space-y-1">
+                          <Label>{label}</Label>
+                          {department.users.length ? (
+                            <SearchableSelect
+                              value={bidPlanLeads[department.departmentCode] ?? ""}
+                              onChange={(v) =>
+                                setBidPlanLeads({ ...bidPlanLeads, [department.departmentCode]: v })
+                              }
+                              ariaLabel={label}
+                              placeholder={t("people.select")}
+                              options={[
+                                { value: NO_BID_PLAN_LEAD, label: t("tenders.bidPlan.none") },
+                                ...department.users.map((person) => personOption(person, t)),
+                              ]}
+                            />
+                          ) : (
+                            <p className="text-xs text-muted-foreground">
+                              {t("tenders.bidPlan.noCandidates")}
+                            </p>
+                          )}
+                        </FieldScope>
+                      );
+                    })}
+                  </div>
+                </fieldset>
+              ) : null}
               <FieldScope className="space-y-1">
                 <Label>{t("tenders.field.infoSource")}</Label>
                 <Input

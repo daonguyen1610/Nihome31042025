@@ -1022,14 +1022,12 @@ public sealed partial class DepartmentWorkPackageService(
             throw Error("Chỉ đầu việc thuộc dự án mới được liên kết với mốc WBS của tiến độ tổng thể.");
         if (request.ApproverUserId == request.AssigneeUserId)
             throw Error("Người duyệt phải khác người phụ trách đầu việc.");
-        if (RequiresIndependentVerification(package, request.KpiDefinitionId) &&
-            (request.ApproverUserId ?? package.LeadUserId) == request.AssigneeUserId)
-            throw Error("Đầu việc cần người xác nhận độc lập khác người phụ trách.");
+        // Nobody is defaulted to the confirmer: the requester picks one. Only a task its own assigner
+        // gave to themselves in an internal package has nobody to confirm it.
+        if (!request.ApproverUserId.HasValue && RequiresConfirmation(package, request.KpiDefinitionId, null, request.AssigneeUserId))
+            throw Error("Hãy chọn người xác nhận đầu việc.");
         if (IsTenderPlanningPackage(package))
         {
-            var verifierId = request.ApproverUserId ?? package.LeadUserId;
-            if (verifierId == request.AssigneeUserId)
-                throw Error("Đầu việc Kế hoạch đấu thầu phải có người duyệt độc lập khác người phụ trách.");
             if (package.PlannedStart.HasValue && AsUtcDate(request.PlannedStart) < AsUtcDate(package.PlannedStart.Value) ||
                 package.PlannedEnd.HasValue && AsUtcDate(request.PlannedEnd) > AsUtcDate(package.PlannedEnd.Value))
                 throw Error("Thời gian đầu việc phải nằm trong khoảng thời gian của nhóm hồ sơ đấu thầu.");

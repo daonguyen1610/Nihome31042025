@@ -16,11 +16,15 @@ public interface ITenderPlanningService
 {
     /// <summary>
     /// Creates the default tender-plan work packages of <paramref name="tenderId"/> as
-    /// <paramref name="callerUserId"/> (the tender creator). A department without a single
-    /// department head who may assign work, or that already has a package, is skipped and
-    /// reported; the tender itself is never rolled back.
+    /// <paramref name="callerUserId"/> (the tender creator), each led by the person picked for its
+    /// department code in <paramref name="leadUserIds"/>. A department without a valid pick, or that
+    /// already has a package, is skipped and reported; the tender itself is never rolled back.
     /// </summary>
-    Task<TenderAutoPlanResponse> CreateDefaultPlanAsync(int tenderId, int callerUserId, CancellationToken ct);
+    Task<TenderAutoPlanResponse> CreateDefaultPlanAsync(
+        int tenderId, int callerUserId, IReadOnlyDictionary<string, int> leadUserIds, CancellationToken ct);
+
+    /// <summary>Who can be picked to lead each department's package: its active members holding the lead permission.</summary>
+    Task<IReadOnlyList<TenderBidPlanLeadOptionsResponse>> ListLeadOptionsAsync(CancellationToken ct);
 }
 
 public sealed class TenderPlanningService(
@@ -45,7 +49,8 @@ public sealed class TenderPlanningService(
             "QT-02 bước 3 (PH-03): hỏi giá ít nhất 3 nhà cung cấp hoặc thầu phụ cho hạng mục chính."),
     ];
 
-    public async Task<TenderAutoPlanResponse> CreateDefaultPlanAsync(int tenderId, int callerUserId, CancellationToken ct)
+    public async Task<TenderAutoPlanResponse> CreateDefaultPlanAsync(
+        int tenderId, int callerUserId, IReadOnlyDictionary<string, int> leadUserIds, CancellationToken ct)
     {
         var tender = await db.Tenders.AsNoTracking()
             .Where(item => item.Id == tenderId)
@@ -56,7 +61,6 @@ public sealed class TenderPlanningService(
                 item.OperationalProjectId,
                 item.SubmissionDeadline,
                 item.Status,
-                ProjectManagerUserId = item.OperationalProject != null ? item.OperationalProject.ProjectManagerUserId : null,
             })
             .SingleAsync(ct);
         if (tender.OperationalProjectId is null || tender.Status != TenderStatus.Preparing) return new([]);
@@ -90,10 +94,14 @@ public sealed class TenderPlanningService(
                 results.Add(new(groupCode, null, "AlreadyPlanned"));
                 continue;
             }
-            var leadUserId = await DepartmentLeadAsync(groupId, tender.ProjectManagerUserId, ct);
-            if (leadUserId is null)
+            if (!leadUserIds.TryGetValue(groupCode, out var leadUserId))
             {
-                results.Add(new(groupCode, null, "NoDepartmentLead"));
+                results.Add(new(groupCode, null, "NoLeadPicked"));
+                continue;
+            }
+            if (!(await CandidatesAsync(groupId, ct)).Any(candidate => candidate.Id == leadUserId))
+            {
+                results.Add(new(groupCode, null, "Rejected"));
                 continue;
             }
             try
@@ -107,7 +115,7 @@ public sealed class TenderPlanningService(
                     OperationalProjectId = tender.OperationalProjectId,
                     SourceTenderId = tender.Id,
                     DepartmentRoleGroupId = groupId,
-                    LeadUserId = leadUserId.Value,
+                    LeadUserId = leadUserId,
                     PlannedStart = start,
                     PlannedEnd = end,
                 }, callerUserId, ct);
@@ -124,19 +132,27 @@ public sealed class TenderPlanningService(
         return new(results);
     }
 
-    /// <summary>
-    /// The lead who hands out the work, among active members of the department who hold
-    /// <see cref="LeadPermission"/>: the only such person; else the project manager of the tender's
-    /// project when they are one of them (QT-02: bid BOQ and estimate are prepared under the PM).
-    /// Never a guess between several.
-    /// </summary>
-    private async Task<int?> DepartmentLeadAsync(int groupId, int? projectManagerUserId, CancellationToken ct)
+    public async Task<IReadOnlyList<TenderBidPlanLeadOptionsResponse>> ListLeadOptionsAsync(CancellationToken ct)
+    {
+        var groupCodes = DefaultPlan.Select(item => item.GroupCode).ToList();
+        var groups = await db.RoleGroups.AsNoTracking()
+            .Where(group => group.IsActive && groupCodes.Contains(group.Code))
+            .ToDictionaryAsync(group => group.Code, group => group.Id, ct);
+        var options = new List<TenderBidPlanLeadOptionsResponse>();
+        foreach (var groupCode in groupCodes)
+            if (groups.TryGetValue(groupCode, out var groupId))
+                options.Add(new(groupCode, await CandidatesAsync(groupId, ct)));
+        return options;
+    }
+
+    /// <summary>Active members of the department who hold <see cref="LeadPermission"/>. The requester picks one of them.</summary>
+    private async Task<IReadOnlyList<OpportunityOwnerOptionResponse>> CandidatesAsync(int groupId, CancellationToken ct)
     {
         var members = await db.Users.AsNoTracking()
             .Where(user => user.IsActive && user.DepartmentRoleGroupId == groupId)
-            .OrderBy(user => user.Id).Select(user => user.Id).ToListAsync(ct);
-        var candidates = (await permissions.FilterByRolePermissionAsync(members, LeadPermission, ct)).ToList();
-        if (candidates.Count == 1) return candidates[0];
-        return candidates.Any(id => id == projectManagerUserId) ? projectManagerUserId : null;
+            .Select(user => user.Id).ToListAsync(ct);
+        var holders = (await permissions.FilterByRolePermissionAsync(members, LeadPermission, ct)).ToList();
+        return await db.Users.AsNoTracking().Where(user => holders.Contains(user.Id))
+            .OrderBy(user => user.FullName ?? user.Email).Select(OpportunityOwnerOptionResponse.FromUser).ToListAsync(ct);
     }
 }

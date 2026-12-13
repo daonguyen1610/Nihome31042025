@@ -160,6 +160,9 @@ test("template tabs preserve drafts and submission delivers the confirmed approv
     await page.getByRole("button", { name: "Gửi duyệt", exact: true }).click();
     await page.getByRole("alertdialog").getByRole("button", { name: "Tiếp tục" }).click();
     const dialog = page.getByRole("dialog");
+    // Nobody is preselected: the email is shown once the sender picks the approver.
+    await dialog.getByRole("combobox", { name: "Người duyệt" }).click();
+    await page.getByRole("option", { name: new RegExp(lead.name) }).click();
     // No address is typed: the email goes to the chosen approver's account address.
     await expect(dialog.getByLabel("Người nhận", { exact: true })).toHaveCount(0);
     await expect(dialog).toContainText(marker);
@@ -186,6 +189,8 @@ test("template tabs preserve drafts and submission delivers the confirmed approv
       .filter((contact) => contact.userId !== lead.userId && contact.userId !== officer.id)
       .slice(0, 2);
     expect(copied).toHaveLength(2);
+    await dialog.getByRole("combobox", { name: "Người duyệt" }).click();
+    await page.getByRole("option", { name: new RegExp(lead.name) }).click();
     const confirm = dialog.getByRole("button", { name: "Gửi duyệt và thông báo", exact: true });
     const checklist = dialog.getByTestId("people-checklist");
     for (const contact of copied) {
