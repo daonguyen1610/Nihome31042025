@@ -603,7 +603,7 @@ Bảng đơn giá cũ (chưa cấu hình trường) có thể chọn nhiều b�
 
 **Kế hoạch đấu thầu.** Tab này dùng nhóm công việc với mục đích Kế hoạch đấu thầu: tạo một nhóm cho mỗi phòng phụ trách, đặt người làm, người xác nhận độc lập, ngày bắt đầu/kết thúc, phụ thuộc và tiến độ. Ngày của nhóm và công việc phải trước hạn nộp thầu. Thời gian khoảng một tháng NICON nêu chỉ là hướng dẫn, hệ thống không chặn. Công việc kế hoạch thầu được xác nhận mà không cần gắn KPI.
 
-Khi tạo gói thầu có chọn dự án, hệ thống tự giao sẵn một nhóm Kế hoạch đấu thầu cho từng phòng theo QT-02: Kinh doanh (hồ sơ năng lực, làm rõ HSMT, nộp thầu), Thiết kế (phương án sơ bộ), Thi công/QS (BOQ dự thầu, dự toán, biện pháp, tiến độ), Cung ứng (hỏi giá NCC/thầu phụ). Mỗi nhóm giao cho người của phòng có quyền **Phụ trách gói việc chuẩn bị dự thầu của phòng** (mặc định là Trưởng bộ phận), chạy từ hôm nay đến ngày nộp thầu. Nếu phòng có nhiều người giữ quyền này thì giao cho PM của dự án khi PM là một trong số đó. Thông báo sau khi tạo cho biết phòng nào đã được giao; phòng nào chưa chọn được người thì giao thủ công bằng **Giao việc cho phòng**. Người phụ trách chia công việc trong nhóm như bình thường.
+Khi tạo gói thầu có chọn dự án, hệ thống tự giao sẵn một nhóm Kế hoạch đấu thầu cho từng phòng theo QT-02: Kinh doanh (hồ sơ năng lực, làm rõ HSMT, nộp thầu), Thiết kế (phương án sơ bộ), Thi công/QS (BOQ dự thầu, dự toán, biện pháp, tiến độ), Cung ứng (hỏi giá NCC/thầu phụ). Mỗi nhóm giao cho người của phòng có quyền **Phụ trách gói việc của phòng** (mặc định là Trưởng bộ phận), chạy từ hôm nay đến ngày nộp thầu. Nếu phòng có nhiều người giữ quyền này thì giao cho PM của dự án khi PM là một trong số đó. Thông báo sau khi tạo cho biết phòng nào đã được giao; phòng nào chưa chọn được người thì giao thủ công bằng **Giao việc cho phòng**. Người phụ trách chia công việc trong nhóm như bình thường.
 
 **Hỏi giá NCC / thầu phụ.** Cuối tab Kế hoạch có danh sách RFQ lập cho gói thầu. Người có quyền xem gói thầu và RFQ bấm **Tạo RFQ cho gói thầu** để mở trang RFQ đã chọn dự án và gói thầu. Cung ứng (không cần quyền xem gói thầu) chọn **Gói thầu nguồn** ngay trong form RFQ: danh sách gồm các gói thầu đang chuẩn bị của dự án. RFQ vẫn cần BOQ dự án đã duyệt, và chỉ gắn được với gói thầu cùng dự án đang chuẩn bị. Xoá gói thầu không xoá RFQ, chỉ bỏ liên kết.
 
@@ -727,7 +727,7 @@ Hợp đồng nguồn phải là hợp đồng đầu ra có ngày ký, ở Đã
 Trong chi tiết Dự án, người có quyền quản lý dự án lập tiến độ tổng dạng WBS các mốc có ngày.
 
 1. Lưu tạo một phiên bản nháp.
-2. Chọn người duyệt và gửi. Trước khi ký hợp đồng đầu ra, người duyệt phải là Trưởng bộ phận (`DEPT_HEAD`) của phòng Kinh doanh và có quyền quản lý Cơ hội. Sau khi ký, chỉ PM của dự án được duyệt.
+2. Chọn người duyệt và gửi. Trước khi ký hợp đồng đầu ra, người duyệt phải có quyền **Duyệt tiến độ tổng thể trước hợp đồng** (mặc định là Trưởng bộ phận Kinh doanh và Admin). Sau khi ký, chỉ PM của dự án được duyệt.
 3. Người duyệt **Duyệt và phát hành** hoặc trả lại kèm lý do. Phiên bản đã phát hành trước đó vẫn hiệu lực đến khi bản mới được duyệt.
 
 - **Nhập từ MS Project.** Trong MS Project chọn **File → Save As → XML**, rồi trong phần chỉnh sửa tiến độ bấm **Nhập từ MS Project (.xml)** và chọn tệp đó (tối đa 10 MB, 500 công việc). Hệ thống lấy cấp công việc, mã WBS, tên, ngày bắt đầu/kết thúc, mốc, liên kết (FS, SS, FF, SF và số ngày lệch) và baseline; không lấy tài nguyên, chi phí. Các hạng mục đang soạn được thay bằng nội dung tệp và chưa có gì được lưu: kiểm tra lại, sửa nếu cần, rồi **Lưu thay đổi** và gửi duyệt như thường lệ. Mỗi lần nhập rồi lưu là một phiên bản; người duyệt phát hành thì phiên bản đó thành kế hoạch gốc. Tệp `.mpp` không đọc trực tiếp được, phải lưu thành XML trước.
@@ -1208,7 +1208,7 @@ Mở **Kiểm soát cung ứng**, chọn dự án, tab **Yêu cầu vật tư**.
 | Trạng thái | Ý nghĩa |
 |---|---|
 | Nháp | Người yêu cầu sửa được; lỗi không làm mất dữ liệu đã nhập |
-| Đã trình | Chờ PM của dự án hoặc BGĐ duyệt; khóa sửa. Người yêu cầu không tự duyệt; Cung ứng và Admin không duyệt yêu cầu vật tư, nên nút Phê duyệt / Từ chối chỉ hiện cho PM của dự án và người được cấp quyền duyệt vượt hạn mức A (mặc định BGĐ). Yêu cầu vượt hạn mức A thì chỉ người có quyền này duyệt |
+| Đã trình | Chờ PM của dự án hoặc BGĐ duyệt; khóa sửa. Người yêu cầu không tự duyệt; nút Phê duyệt / Từ chối chỉ hiện cho PM của dự án và người có quyền **Duyệt vượt hạn mức A** (mặc định BGĐ và Admin). Yêu cầu vượt hạn mức A thì PM không duyệt được. Yêu cầu vượt hạn mức A thì chỉ người có quyền này duyệt |
 | Đã duyệt / Từ chối | Đã quyết định; khóa sửa |
 | Đáp ứng một phần / Đã đáp ứng | Theo hàng đã nhận |
 

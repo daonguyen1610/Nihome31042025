@@ -822,7 +822,7 @@ const DepartmentWorkPackages = () => {
               />
               <Summary
                 icon={<Users />}
-                label={t("workPackages.field.assignerPerson")}
+                label={t("workPackages.field.assigner")}
                 value={detail.leadUserName}
               />
             </div>
@@ -1704,12 +1704,10 @@ const DepartmentWorkPackages = () => {
                         </span>
                         <span
                           className="inline-flex min-w-0 items-center gap-1"
-                          title={t("workPackages.field.assignerPerson")}
+                          title={t("workPackages.field.assigner")}
                         >
                           <UserRound className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                          <span className="sr-only">
-                            {t("workPackages.field.assignerPerson")}:{" "}
-                          </span>
+                          <span className="sr-only">{t("workPackages.field.assigner")}: </span>
                           <span className="truncate">{item.leadUserName}</span>
                         </span>
                         {item.plannedEnd && (
@@ -1800,7 +1798,7 @@ const DepartmentWorkPackages = () => {
                 ? t("workPackages.create.inputPriceForQuote", { quote: packageForm.sourceQuoteId })
                 : t("workPackages.create.title")}
             </DialogTitle>
-            <DialogDescription>{t("workPackages.create.helpAssignerPick")}</DialogDescription>
+            <DialogDescription>{t("workPackages.create.helpAssigner")}</DialogDescription>
           </DialogHeader>
           {packageForm.sourceQuoteId && (
             <p
@@ -1971,10 +1969,7 @@ const DepartmentWorkPackages = () => {
                 </SelectContent>
               </Select>
             </Field>
-            <Field
-              label={t("workPackages.field.assignerPerson")}
-              {...packageFieldProps("lead", true)}
-            >
+            <Field label={t("workPackages.field.assigner")} {...packageFieldProps("lead", true)}>
               <div data-testid="work-package-lead">
                 <SearchableSelect
                   {...packageControlProps("lead", true)}
@@ -1983,7 +1978,7 @@ const DepartmentWorkPackages = () => {
                   onChange={(value) =>
                     setPackageForm((current) => ({ ...current, leadUserId: Number(value) }))
                   }
-                  ariaLabel={t("workPackages.field.assignerPerson")}
+                  ariaLabel={t("workPackages.field.assigner")}
                   options={departmentUsers.map((user) => personOption(user, t))}
                 />
               </div>
@@ -2076,7 +2071,7 @@ const DepartmentWorkPackages = () => {
           {detail && packageEditForm && (
             <div className="grid gap-4 sm:grid-cols-2">
               {detail.kind !== "Internal" && (
-                <Field label={t("workPackages.field.assignerPerson")} className="sm:col-span-2">
+                <Field label={t("workPackages.field.assigner")} className="sm:col-span-2">
                   <div data-testid="work-package-edit-assigner">
                     <SearchableSelect
                       value={packageEditForm.leadUserId ? String(packageEditForm.leadUserId) : ""}
@@ -2085,7 +2080,7 @@ const DepartmentWorkPackages = () => {
                           current ? { ...current, leadUserId: Number(value) } : current,
                         )
                       }
-                      ariaLabel={t("workPackages.field.assignerPerson")}
+                      ariaLabel={t("workPackages.field.assigner")}
                       options={editAssigners.map((user) => personOption(user, t))}
                     />
                   </div>

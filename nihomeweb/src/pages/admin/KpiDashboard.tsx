@@ -849,7 +849,7 @@ const Metric = ({ label, value }: { label: string; value: string }) => (
 /** How the page works. Closed by default, so the person's scores lead the page. */
 const KpiUsageGuide = () => {
   const { t } = useI18n();
-  const steps = ["select", "calculate", "scoring", "lock"];
+  const steps = ["pick", "calculate", "scoring", "lock"];
 
   return (
     <Accordion type="single" collapsible className="rounded-lg border bg-card px-4">

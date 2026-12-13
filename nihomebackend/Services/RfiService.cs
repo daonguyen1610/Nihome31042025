@@ -91,7 +91,7 @@ public sealed class RfiService(
         if (request.RouteToDesignHead)
         {
             assignee = (await DesignHeadAsync(db, permissions, ct))?.UserId
-                ?? throw Error("Chưa xác định được Trưởng bộ phận Thiết kế. Chọn người thực hiện trong đội dự án.");
+                ?? throw Error("Chưa có đúng một người được cấp quyền Phân người trả lời RFI. Chọn người thực hiện trong đội dự án.");
         }
         else
         {
@@ -132,7 +132,7 @@ public sealed class RfiService(
         if (entity is null) return null;
         if (entity.AssignedToUserId != userId && !await permissions.HasAsync(userId, AssignPermission, ct))
             throw Error("Chỉ người thực hiện hoặc người phân RFI được trả lời RFI này.");
-        if (entity.AwaitingAssignment) throw Error("RFI đang chờ Trưởng bộ phận Thiết kế phân người.");
+        if (entity.AwaitingAssignment) throw Error("RFI đang chờ người có quyền Phân người trả lời RFI chọn người thực hiện.");
         if (entity.Status != RfiStatus.Open) throw Error("RFI không ở trạng thái chờ trả lời.");
         var now = DateTime.UtcNow;
         entity.Entries.Add(new() { Kind = RfiEntryKind.Answer, Text = RequireText(request.Text), UserId = userId, CreatedAt = now });

@@ -68,7 +68,7 @@ public sealed class TenderPlanningServiceTests : IDisposable
     public async Task EachDepartment_GoesToItsHead_EvenWhenOthersThereMayAssignWork()
     {
         // Sheet row 10 after N-05: Chủ nhiệm thiết kế, Cung ứng staff and the PM can also assign
-        // work, but only the lead-bid-plan permission holder of each department gets the tender plan.
+        // work, but only the lead-department permission holder of each department gets the tender plan.
         var lead = await SeedPermissionAsync();
         var assign = await SeedAssignPermissionAsync();
         var heads = new Dictionary<string, int>();
@@ -101,7 +101,7 @@ public sealed class TenderPlanningServiceTests : IDisposable
 
         var first = await Service().CreateDefaultPlanAsync(tenderId, 1, CancellationToken.None);
 
-        Assert.Equal("NoBidPlanLead", first.Departments.Single(x => x.DepartmentCode == RoleGroupCodes.Construction).SkippedReason);
+        Assert.Equal("NoDepartmentLead", first.Departments.Single(x => x.DepartmentCode == RoleGroupCodes.Construction).SkippedReason);
         Assert.Equal("Rejected", first.Departments.Single(x => x.DepartmentCode == RoleGroupCodes.Procurement).SkippedReason);
         Assert.Equal(2, first.Departments.Count(x => x.WorkPackageId.HasValue));
 

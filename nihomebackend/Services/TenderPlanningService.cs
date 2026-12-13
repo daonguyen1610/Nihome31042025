@@ -30,7 +30,7 @@ public sealed class TenderPlanningService(
     ILogger<TenderPlanningService> logger) : ITenderPlanningService
 {
     /// <summary>Whoever holds it in a department is named lead of that department's bid-preparation package.</summary>
-    public const string LeadPermission = "work.packages.lead-bid-plan";
+    public const string LeadPermission = "work.packages.lead-department";
 
     /// <summary>QT-02 steps 1–4b: who prepares what for a bid.</summary>
     private static readonly (string GroupCode, string Name, string Description)[] DefaultPlan =
@@ -93,7 +93,7 @@ public sealed class TenderPlanningService(
             var leadUserId = await DepartmentLeadAsync(groupId, tender.ProjectManagerUserId, ct);
             if (leadUserId is null)
             {
-                results.Add(new(groupCode, null, "NoBidPlanLead"));
+                results.Add(new(groupCode, null, "NoDepartmentLead"));
                 continue;
             }
             try

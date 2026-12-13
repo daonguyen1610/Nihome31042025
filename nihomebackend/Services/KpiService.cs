@@ -871,7 +871,7 @@ public sealed class KpiService(
         var mayDecide = await MayDecideAsync(exclusion, callerUserId, ct);
         if (!mayDecide && !await CanViewAsync(period.Year, period.Month, callerUserId, period.UserId, ct))
             throw new KpiOperationException(KpiErrorCodes.ExclusionNotAllowed,
-                "Chỉ BGĐ hoặc quản lý dự án của bản ghi này mới duyệt được.", forbidden: true);
+                "Chỉ quản lý dự án của bản ghi này hoặc người có quyền Duyệt loại trừ KPI của mọi dự án mới duyệt được.", forbidden: true);
         var canDecide = mayDecide && exclusion.Status == KpiAppealStatus.Open && period.Status == KpiPeriodStatus.Open &&
             exclusion.RequestedByUserId != callerUserId && period.UserId != callerUserId;
         return new KpiExclusionDecisionResponse
@@ -923,7 +923,7 @@ public sealed class KpiService(
             throw new KpiOperationException(KpiErrorCodes.ExclusionDecided, "Đề nghị này đã được xử lý hoặc kỳ đã khóa.");
         if (!await MayDecideAsync(exclusion, callerUserId, ct))
             throw new KpiOperationException(KpiErrorCodes.ExclusionNotAllowed,
-                "Chỉ BGĐ hoặc quản lý dự án của bản ghi này mới duyệt được.", forbidden: true);
+                "Chỉ quản lý dự án của bản ghi này hoặc người có quyền Duyệt loại trừ KPI của mọi dự án mới duyệt được.", forbidden: true);
         await using (var transaction = db.Database.IsRelational()
             ? await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct)
             : null)

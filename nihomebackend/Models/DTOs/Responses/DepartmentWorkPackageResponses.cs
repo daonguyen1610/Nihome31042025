@@ -198,6 +198,8 @@ public sealed class DepartmentUserOptionResponse
     public string? RoleLabelKey { get; set; }
     public string? DepartmentLabelKey { get; set; }
     public bool CanLead { get; set; }
+    /// <summary>Holds the department-lead permission, so the form fills them in.</summary>
+    public bool IsDefaultLead { get; set; }
 }
 
 public sealed class KpiDefinitionOptionResponse

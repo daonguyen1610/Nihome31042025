@@ -736,6 +736,9 @@ public sealed class PendingApprovalsControllerTests(NihomeWebApplicationFactory 
         (await DetailSaysCanDecideAsync("ADMIN", BoqDecisionUrl(projectId, waiting.RecordId))).Should().BeTrue();
         (await DetailSaysCanDecideAsync("BGD", BoqDecisionUrl(projectId, waiting.RecordId))).Should().BeTrue();
 
+        var outsider = await TryDecideAsync("HR", BoqDecisionUrl(projectId, waiting.RecordId), reject);
+        outsider.Status.Should().Be(HttpStatusCode.Forbidden, outsider.Body);
+
         await SelfSendAsync(waiting);
         var author = await TryDecideAsync("PM", BoqDecisionUrl(projectId, waiting.RecordId), reject);
         author.Status.Should().Be(HttpStatusCode.BadRequest, author.Body);

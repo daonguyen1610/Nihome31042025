@@ -75,6 +75,9 @@ public sealed class MaterialRequestApprovalLimitTests(NihomeWebApplicationFactor
             .Should().Equal(fixture.ProcurementUserId);
         // The person picker shows the role and the department under each name.
         buyers[0].GetProperty("roleCode").GetString().Should().Be("PROCUREMENT");
+        await LoginAsync("HR");
+        (await Client.GetAsync($"/api/operational-projects/{fixture.ProjectId}/procurement/buyers"))
+            .StatusCode.Should().Be(HttpStatusCode.Forbidden);
 
         request.GetProperty("requiresBoardApproval").GetBoolean().Should().BeFalse();
         request.GetProperty("approvalLimit").ValueKind.Should().Be(JsonValueKind.Null);

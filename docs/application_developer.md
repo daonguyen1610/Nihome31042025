@@ -378,7 +378,7 @@ Không xoá `sqlserver_data` để làm mới code: volume này chứa dữ li�
   mỗi giờ (bỏ qua phiên đang dùng; xoá cả file `.part` không còn phiên). Huỷ phiên chờ
   phần đang ghi xong rồi mới xoá file. Upload ẩn danh (CV ứng tuyển) vẫn gửi một request.
 - `MyWorkDueSoonDays`: số ngày một việc được xếp vào "Sắp đến hạn" ở Việc của tôi, sửa tại `/admin/settings` (mục "Báo sắp đến hạn trong Việc của tôi"). Mặc định 3 (`ReminderDefaults.DaysBefore`), nhận số nguyên 1–90 (`SiteSettings.MinMyWorkDueSoonDays`, `MaxMyWorkDueSoonDays`); ngoài khoảng đó thì `400 MY_WORK_DUE_SOON_DAYS_INVALID` và giá trị cũ giữ nguyên. API: `GET/PUT /api/site-settings/my-work-due-soon` (`system.settings.view/manage`, cùng quyền với ngưỡng chậm tiến độ CM; GET trả thêm `min`, `max`). `MyWorkService` đọc giá trị này mỗi lần và trả trong `MyWorkResponse.DueSoonDays`; không còn hằng số trong code.
-- `WorkTaskOverdueReminderIntervalDays`: số ngày giữa hai lần nhắc một đầu việc quá hạn (QT-08 bước 6), mặc định 1, nhận 1–30; ngoài khoảng thì `400 WORK_TASK_OVERDUE_INTERVAL_INVALID`. API: `GET/PUT /api/site-settings/work-task-overdue-reminder`. `WorkTaskOverdueReminderWorker` (5 phút một lần) gọi `WorkTaskOverdueReminderService.SendDueAsync(today)`: đầu việc `Planned`/`InProgress`, `PlannedEnd` trước hôm nay, gói chưa xong hay hủy, không còn việc con đang mở. Lần nhắc n đến hạn vào ngày `PlannedEnd + 1 + (n − 1) × interval` (`IsDue`), và không quá một lần mỗi ngày, nên sau thời gian ngừng chạy thì gửi bù từng ngày một. Mỗi lần nhắc ghi một dòng `work_task_overdue_reminders` (khóa duy nhất `WorkTaskId, PlannedEnd, Sequence`), nên không gửi trùng và đổi `PlannedEnd` thì đếm lại. Template `work-task.overdue` gửi người làm; lần thứ hai thêm `work-task.overdue-escalated` cho người tạo đầu việc và `DEPT_HEAD` đang hoạt động của phòng người làm.
+- `WorkTaskOverdueReminderIntervalDays`: số ngày giữa hai lần nhắc một đầu việc quá hạn (QT-08 bước 6), mặc định 1, nhận 1–30; ngoài khoảng thì `400 WORK_TASK_OVERDUE_INTERVAL_INVALID`. API: `GET/PUT /api/site-settings/work-task-overdue-reminder`. `WorkTaskOverdueReminderWorker` (5 phút một lần) gọi `WorkTaskOverdueReminderService.SendDueAsync(today)`: đầu việc `Planned`/`InProgress`, `PlannedEnd` trước hôm nay, gói chưa xong hay hủy, không còn việc con đang mở. Lần nhắc n đến hạn vào ngày `PlannedEnd + 1 + (n − 1) × interval` (`IsDue`), và không quá một lần mỗi ngày, nên sau thời gian ngừng chạy thì gửi bù từng ngày một. Mỗi lần nhắc ghi một dòng `work_task_overdue_reminders` (khóa duy nhất `WorkTaskId, PlannedEnd, Sequence`), nên không gửi trùng và đổi `PlannedEnd` thì đếm lại. Template `work-task.overdue` gửi người làm; lần thứ hai thêm `work-task.overdue-escalated` cho người tạo đầu việc và mọi người đang hoạt động giữ `work.packages.receive-overdue`, không phân biệt phòng.
 - Template email: xem [6.3](#63-email-ứng-dụng).
 - Google Drive: cấu hình trong database, xem [18.3](#183-google-drive-trên-iis).
 
@@ -724,7 +724,7 @@ Các module bên dưới chỉ ghi phần khác biệt; mặc định áp dụng
   giữ hành vi cũ nhờ bộ quyền seed: `approval.material-requests.over-limit` (BGĐ),
   `operations.all-design-records.manage` (Admin; hằng `DesignProjectGrants.ManageAll`),
   `approval.delegations.manage-all`, `approval.schedule.approve` (duyệt tiến độ trước hợp đồng),
-  `work.packages.receive-overdue` (nhận nhắc lần 2), `work.packages.lead-bid-plan` (phụ trách kế hoạch
+  `work.packages.receive-overdue` (nhận nhắc lần 2), `work.packages.lead-department` (phụ trách kế hoạch
   dự thầu của phòng), `work.packages.review-finance`, `work.packages.manage-all`,
   `construction.rfis.assign` và `construction.rfis.answer`, `analytics.kpi.exclusions.approve-any`.
   Người mua hàng là người giữ `proc.purchasing.be-buyer` (`GET .../procurement/buyers` trả danh
@@ -1309,10 +1309,9 @@ Tạo Tender có dự án (POST `/api/tenders`) gọi `ITenderPlanningService.Cr
 (M-03, QT-02) sau khi Tender đã lưu: một gói `TenderPlanning` cho CRM, DESIGN,
 CONSTRUCTION, PROCUREMENT qua `IDepartmentWorkPackageService.CreateAsync` (đủ rule
 thường), bắt đầu hôm nay (múi giờ ADMIN), kết thúc đúng ngày hạn nộp đã lưu. Lead là user active của phòng
-có `work.packages:assign`, ưu tiên duy nhất một role `*_MANAGER`;
-phòng không có manager thì dùng PM của dự án nếu PM thuộc phòng (QT-02: QS dự thầu làm dưới PM),
-không thì người duy nhất; không đoán khi có nhiều. Phòng bị bỏ qua trả mã `DepartmentInactive`,
-`AlreadyPlanned`, `NoBidPlanLead` hoặc `Rejected` trong `TenderResponse.AutoPlan`;
+giữ `work.packages.lead-department` (mặc định Trưởng bộ phận); nhiều người giữ thì lấy PM của
+dự án nếu PM nằm trong số đó; không thì không đoán. Phòng bị bỏ qua trả mã `DepartmentInactive`,
+`AlreadyPlanned`, `NoDepartmentLead` hoặc `Rejected` trong `TenderResponse.AutoPlan`;
 Tender không bao giờ bị rollback.
 
 Nộp thầu tạo snapshot `TenderSubmission` đánh số, bất biến: revision và checksum
@@ -2855,8 +2854,8 @@ Việc sửa bản vẽ theo yêu cầu cơ quan (QT-04 bước 4): trong cùng 
 trạng thái sang `NeedMoreDocs`, `PermitDesignTaskService` tạo một `DepartmentWorkTask`
 (`SourcePermitId` trỏ về permit, `ApproverUserId` là người phụ trách permit) trong gói
 `General` "Sửa hồ sơ theo yêu cầu cơ quan nhà nước" của dự án; gói được tạo khi chưa có,
-người dẫn là TBP Thiết kế duy nhất (`RfiService.DesignHeadAsync`). Có `designerUserId` thì
-người đó phải đang trong đội dự án và thuộc phòng Thiết kế; không có thì việc giao cho TBP
+người dẫn là người duy nhất giữ `construction.rfis.assign` (`RfiService.DesignHeadAsync`). Có `designerUserId` thì
+người đó phải đang trong đội dự án và giữ `construction.rfis.answer`; không có thì việc giao cho TBP
 Thiết kế với `AwaitingAssignment = true` cho tới khi `permit-design-queue/{id}/assign`. Lỗi
 (thiếu người phụ trách permit, người phụ trách trùng người thiết kế, không xác định được
 TBP Thiết kế) trả `400` và không đổi trạng thái. FK `SourcePermitId` là `NoAction`, vì
@@ -3059,11 +3058,11 @@ Menu Thi công chia theo vai trò; mỗi màn thuộc đúng một mục menu.
 | `POST /{id}/follow-up`, `/close` | `…create` và đúng người lập | Hỏi lại (`Answered → Open`) hoặc đóng (`Answered → Closed`) |
 | `POST /export` | `…create` | `IRfiRegisterExportService`: sổ TC-CB-M16 (xlsx, 8 cột TC-M16, ngày theo múi giờ ADMIN), lưu qua `IProjectDocumentService.UploadAsync` với category `ConstructionPreparation` (Drive `05_ThiCong/01_ChuanBi`) rồi trả file |
 
-`POST /` với `RouteToDesignHead = true` (Góp ý v2 §7 câu 3) giao RFI cho TBP Thiết kế, tức người dùng
-duy nhất đang hoạt động có vai trò `DEPT_HEAD` và phòng `DESIGN` (trước N-05 là vai trò `*_MANAGER` của phòng; `/responders` trả `DesignHead`,
+`POST /` với `RouteToDesignHead = true` (Góp ý v2 §7 câu 3) giao RFI cho người phân RFI, tức người dùng
+duy nhất đang hoạt động giữ `construction.rfis.assign`, không tính role hệ thống (`/responders` trả `DesignHead`,
 `null` khi không có hoặc có nhiều hơn một người), và đặt `AwaitingAssignment`. Khi cờ này bật thì không
 trả lời được. Hàng chờ ở route `/api/rfi-queue` (`construction.rfis.view`, lọc theo người được giao):
-`GET /` danh sách, `GET /designers` người phòng Thiết kế, `POST /{id}/assign` (idempotency, rowVersion)
+`GET /` danh sách, `GET /designers` người giữ `construction.rfis.answer`, `POST /{id}/assign` (idempotency, rowVersion)
 chuyển cho một người phòng Thiết kế. Người đó chưa xem được dự án thì được thêm vào đội với vai trò theo
 chức danh (KTS, kết cấu, MEP; còn lại là Observer) qua `AddMemberAsync(..., callerAuthorized: true)`.
 Thông báo `construction.rfi.queued` báo cho TBP, link tới `/admin/construction/rfis/queue`.

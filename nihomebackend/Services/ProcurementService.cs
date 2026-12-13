@@ -464,10 +464,10 @@ public sealed class ProcurementService(
             throw new ProcurementOperationException("Người lập hoặc người gửi duyệt không được tự phê duyệt hoặc từ chối hồ sơ này.",
                 "PROJECT_RECORD_AUTHOR_CANNOT_DECIDE");
         if (block == ProjectRecordDecisionBlock.BoardOnly)
-            throw new ProcurementOperationException("Yêu cầu vật tư vượt hạn mức A: chỉ BGĐ được phê duyệt hoặc từ chối.",
+            throw new ProcurementOperationException("Yêu cầu vật tư vượt hạn mức A: chỉ người có quyền Duyệt vượt hạn mức A được phê duyệt hoặc từ chối.",
                 "MATERIAL_REQUEST_BOARD_ONLY");
         if (block == ProjectRecordDecisionBlock.NotProjectManagerOrBoard)
-            throw new ProcurementOperationException("Chỉ PM của dự án hoặc BGĐ được phê duyệt hoặc từ chối hồ sơ này.",
+            throw new ProcurementOperationException("Chỉ PM của dự án hoặc người có quyền Duyệt vượt hạn mức A được phê duyệt hoặc từ chối hồ sơ này.",
                 "PROJECT_RECORD_PM_OR_BOARD_ONLY");
     }
 

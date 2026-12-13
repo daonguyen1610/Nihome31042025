@@ -179,7 +179,7 @@ const FinanceControlPage = () => {
   const [paymentReferencesError, setPaymentReferencesError] = useState("");
   const [paymentReferencesRetry, setPaymentReferencesRetry] = useState(0);
   const [projects, setProjects] = useState<OperationalProjectListItemResponse[]>([]);
-  const [accountants, setAccountants] = useState<UserOption[]>([]);
+  const [accountants, setAccountants] = useState<PaymentReferencesResponse["accountants"]>([]);
   const [lookupAvailable, setLookupAvailable] = useState({
     contracts: true,
     projects: true,
@@ -241,8 +241,8 @@ const FinanceControlPage = () => {
         .then((response) => response.data.items)
         .catch(() => null),
       adminApi
-        .getPeopleDirectory({ role: "ACCOUNTANT" })
-        .then((response) => response.data.items.filter((user) => user.isActive))
+        .getPaymentReferences()
+        .then((response) => response.data.accountants)
         .catch(() => null),
     ]).then(([contractRows, projectRows, userRows]) => {
       if (cancelled) return;
@@ -1789,7 +1789,7 @@ const CorrectionForm = ({
   projects: OperationalProjectListItemResponse[];
   contracts: ContractResponse[];
   payments: PaymentRequestResponse[];
-  accountants: UserOption[];
+  accountants: PaymentReferencesResponse["accountants"];
   lookupAvailable: { projects: boolean; users: boolean };
   t: Translate;
 }) => {

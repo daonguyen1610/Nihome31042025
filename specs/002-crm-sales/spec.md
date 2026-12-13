@@ -294,7 +294,7 @@ Kinh doanh hoặc QS lập gói thầu, các phòng làm theo kế hoạch, Tài
 
 **Acceptance Scenarios**:
 
-1. **Given** gói thầu chọn Dự án, **When** tạo, **Then** hệ thống giao sẵn nhóm Kế hoạch đấu thầu cho từng phòng theo QT-02 và báo phòng nào chưa chọn được người phụ trách (quyền `work.packages.lead-bid-plan`).
+1. **Given** gói thầu chọn Dự án, **When** tạo, **Then** hệ thống giao sẵn nhóm Kế hoạch đấu thầu cho từng phòng theo QT-02 và báo phòng nào chưa chọn được người phụ trách (quyền `work.packages.lead-department`).
 2. **Given** thiếu một trong sáu điều kiện nộp (nhóm kế hoạch hoàn thành, checklist bắt buộc, dự toán duyệt với biên lợi nhuận đạt ngưỡng, Dự án cùng Tài chính rà soát hồ sơ thầu, quyền nộp, qua Cổng 2), **When** nộp, **Then** server từ chối và liệt kê điều kiện còn chặn; thiếu Cổng 2 thì mã `GATE2_APPROVAL_REQUIRED`, biên dưới ngưỡng thì `TENDER_MARGIN_BELOW_THRESHOLD`.
 2a. **Given** gói thầu ở bước Nộp thầu đủ năm điều kiện còn lại, **When** người gửi chọn một Trưởng bộ phận Kinh doanh, người đó duyệt, rồi người gửi chọn một thành viên Ban giám đốc và người đó duyệt, **Then** Cổng 2 xong và nộp thầu được. **Given** Cổng 2 đang chờ, **When** một trong hai người trả lại kèm lý do, **Then** Cổng 2 về bước Trưởng bộ phận Kinh doanh kiểm tra, người gửi nhận thông báo, và gửi lại thì bắt đầu từ bước đó. **Given** còn thiếu điều kiện khác, **When** gửi duyệt Cổng 2, **Then** server từ chối và nêu điều kiện còn thiếu.
 3. **Given** gói thầu đã nộp, **Then** hệ thống lưu bản chụp không sửa được gồm phiên bản bằng chứng, dự toán, kế hoạch, rà soát Tài chính, người nộp, thời điểm.

@@ -132,7 +132,7 @@ flowchart TD
   D --> J["Từ chối hoặc Đã huỷ, cần lý do"]
 ```
 
-Người yêu cầu, Cung ứng và Admin không duyệt MR.
+Người yêu cầu không tự duyệt MR; Cung ứng không duyệt MR; Admin duyệt được vì giữ quyền duyệt vượt hạn mức A.
 
 ### Phiếu kho và cảnh báo vật tư
 

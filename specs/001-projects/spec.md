@@ -73,7 +73,7 @@ Công việc còn có trạng thái Đã hủy. Người xác nhận mặc đị
 flowchart TD
   A["PM lập bản nháp: nhập tay, MS Project XML hoặc Excel"] --> B["Gửi duyệt: xem trước email từng người nhận"]
   B --> C{"Dự án đã có hợp đồng đầu ra ngoài Bản nháp và Đã huỷ?"}
-  C -->|"Chưa"| D["Trưởng bộ phận Kinh doanh duyệt"]
+  C -->|"Chưa"| D["Người có quyền duyệt tiến độ trước hợp đồng"]
   C -->|"Rồi"| E["PM của dự án duyệt"]
   D --> F{"Kết quả"}
   E --> F
@@ -205,7 +205,7 @@ Người quản lý dự án lập tiến độ tổng dạng WBS các mốc có
 
 **Acceptance Scenarios**:
 
-1. **Given** trước khi ký hợp đồng đầu ra, **When** chọn người duyệt, **Then** người đó phải là Trưởng bộ phận Kinh doanh (`DEPT_HEAD`) có quyền quản lý Cơ hội. Khi dự án đã có hợp đồng đầu ra ở trạng thái khác Bản nháp và Đã huỷ (từ Đang xem xét trở đi), chỉ PM của dự án duyệt (`ProjectScheduleService`).
+1. **Given** trước khi ký hợp đồng đầu ra, **When** chọn người duyệt, **Then** người đó phải giữ quyền `approval.schedule.approve` (mặc định Trưởng bộ phận Kinh doanh và Admin). Khi dự án đã có hợp đồng đầu ra ở trạng thái khác Bản nháp và Đã huỷ (từ Đang xem xét trở đi), chỉ PM của dự án duyệt (`ProjectScheduleService`).
 2. **Given** phiên bản phát hành trước, **Then** vẫn hiệu lực đến khi bản mới được duyệt. Trả lại cần lý do.
 3. **Given** tệp MS Project XML quá 10 MB hoặc quá 500 công việc, hoặc dòng Excel sai, **When** nhập, **Then** server từ chối và chưa lưu gì. Lỗi Excel báo theo số dòng.
 4. **Given** mã WBS trùng trong cùng phiên bản (không phân biệt hoa thường) hoặc quá 80 ký tự, **Then** server từ chối.

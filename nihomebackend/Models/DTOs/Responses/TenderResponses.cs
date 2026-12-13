@@ -1,7 +1,7 @@
 namespace NihomeBackend.Models.DTOs.Responses;
 
 /// <summary>One department of the automatic tender plan: the package created, or the reason code it was skipped
-/// (DepartmentInactive, AlreadyPlanned, NoDepartmentHead, Rejected).</summary>
+/// (DepartmentInactive, AlreadyPlanned, NoDepartmentLead, Rejected).</summary>
 public sealed record TenderAutoPlanDepartment(string DepartmentCode, int? WorkPackageId, string? SkippedReason);
 
 /// <summary>Result of the automatic tender plan (M-03, QT-02).</summary>
