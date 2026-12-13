@@ -51,7 +51,7 @@ import { useBulkSelection } from "@/hooks/useBulkSelection";
 import { extractApiError } from "@/lib/apiError";
 import { ADMIN_PERMS } from "@/lib/adminPermissions";
 import { useI18n } from "@/lib/i18n";
-import { getActiveCurrency } from "@/lib/numberFormat";
+import { getActiveCurrency, groupNumber } from "@/lib/numberFormat";
 import { formatMoney, formatNumber, todayIsoDate } from "@/lib/displaySettings";
 import { cn } from "@/lib/utils";
 import {
@@ -86,8 +86,8 @@ const emptyCatalog = (): UpsertMaterialRateCatalogRequest => ({
 const today = () => todayIsoDate();
 const formatFileSize = (bytes: number) =>
   bytes < 1024 * 1024
-    ? `${Math.max(1, Math.round(bytes / 1024))} KB`
-    : `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+    ? `${groupNumber(Math.max(1, Math.round(bytes / 1024)))} KB`
+    : `${groupNumber((bytes / (1024 * 1024)).toFixed(1))} MB`;
 const exceedsIntegerDigits = (value: string, maximumDigits: number) =>
   (value.split(".")[0].replace(/^0+/, "").length || 1) > maximumDigits;
 const toScaledInteger = (value: string, scale: number) => {

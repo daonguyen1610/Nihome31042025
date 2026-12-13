@@ -25,6 +25,7 @@ import {
   type MaterialAlertType,
 } from "@/services/adminApi";
 import { formatDate } from "@/lib/displaySettings";
+import { groupNumber } from "@/lib/numberFormat";
 
 type UserOption = PersonIdentity & { userId: number; userName: string };
 type Translate = (key: string, params?: Record<string, string | number>) => string;
@@ -235,7 +236,9 @@ const MaterialAlertsWorkspace = ({
             className="min-w-0 border-r px-3 py-3 text-left last:border-r-0 hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             onClick={() => resetPage(() => setStatus(value))}
           >
-            <span className="block text-xl font-semibold tabular-nums">{counts[value] ?? 0}</span>
+            <span className="block text-xl font-semibold tabular-nums">
+              {groupNumber(counts[value] ?? 0)}
+            </span>
             <span className="block truncate text-xs text-muted-foreground">
               {t(`procurement.alerts.status.${value}`)}
             </span>
@@ -479,7 +482,7 @@ const MaterialAlertsWorkspace = ({
             {t("common.prev")}
           </Button>
           <span className="text-sm tabular-nums">
-            {page} / {pages}
+            {groupNumber(page)} / {groupNumber(pages)}
           </span>
           <Button
             variant="outline"

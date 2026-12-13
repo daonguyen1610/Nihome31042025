@@ -23,6 +23,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { formatDate, formatDateTime } from "@/lib/displaySettings";
+import { groupNumber } from "@/lib/numberFormat";
 
 type PermitDraft = {
   code: string;
@@ -325,7 +326,7 @@ export default function LegalActivationWizard({
                       : "border-border text-muted-foreground",
                 )}
               >
-                {index + 1}. {t(`contracts.legal.step.${key}`)}
+                {groupNumber(index + 1)}. {t(`contracts.legal.step.${key}`)}
               </li>
             ))}
           </ol>

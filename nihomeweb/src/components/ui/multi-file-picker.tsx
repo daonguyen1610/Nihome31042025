@@ -3,14 +3,15 @@ import { useId, useMemo, useRef, useState } from "react";
 import { FileText, UploadCloud, X } from "lucide-react";
 import { useI18n } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
+import { groupNumber } from "@/lib/numberFormat";
 
 const DEFAULT_MAX_FILES = 20;
 const DEFAULT_MAX_SIZE_MB = 20;
 
 const formatBytes = (bytes: number) => {
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  if (bytes < 1024) return `${groupNumber(bytes)} B`;
+  if (bytes < 1024 * 1024) return `${groupNumber((bytes / 1024).toFixed(0))} KB`;
+  return `${groupNumber((bytes / (1024 * 1024)).toFixed(1))} MB`;
 };
 
 const matchesAccept = (file: File, accept?: string) => {
@@ -63,10 +64,10 @@ export function MultiFilePicker({
 
   const limitsHint = useMemo(() => {
     if (maxSizeMb == null)
-      return t("common.filePicker.hintCount").replace("{count}", String(maxFiles));
+      return t("common.filePicker.hintCount").replace("{count}", groupNumber(maxFiles));
     return t("common.filePicker.hint")
-      .replace("{count}", String(maxFiles))
-      .replace("{size}", String(maxSizeMb));
+      .replace("{count}", groupNumber(maxFiles))
+      .replace("{size}", groupNumber(maxSizeMb));
   }, [maxFiles, maxSizeMb, t]);
 
   const addFiles = (selected: File[]) => {
@@ -81,7 +82,7 @@ export function MultiFilePicker({
         failures.push(
           t("common.filePicker.tooLarge")
             .replace("{name}", file.name)
-            .replace("{size}", String(maxSizeMb)),
+            .replace("{size}", groupNumber(maxSizeMb)),
         );
       } else {
         valid.push(file);
@@ -99,7 +100,7 @@ export function MultiFilePicker({
         ) === index,
     );
     if (unique.length > maxFiles) {
-      failures.push(t("common.filePicker.tooMany").replace("{count}", String(maxFiles)));
+      failures.push(t("common.filePicker.tooMany").replace("{count}", groupNumber(maxFiles)));
     }
     onChange(unique.slice(0, maxFiles));
     if (failures.length > 0) setError(failures.join(" "));

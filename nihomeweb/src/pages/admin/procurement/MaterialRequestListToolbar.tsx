@@ -12,6 +12,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { groupNumber } from "@/lib/numberFormat";
 
 type UserOption = PersonIdentity & { userId: number; userName: string };
 type Translate = (key: string, params?: Record<string, string | number>) => string;
@@ -173,7 +174,7 @@ export default function MaterialRequestListToolbar({
             {t("common.prev")}
           </Button>
           <span className="text-sm">
-            {page} / {pages}
+            {groupNumber(page)} / {groupNumber(pages)}
           </span>
           <Button
             type="button"

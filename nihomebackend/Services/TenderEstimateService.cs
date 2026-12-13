@@ -374,7 +374,7 @@ public sealed class TenderEstimateService(AppDbContext db, IUtf8CsvParser csvPar
         }
         else if (value.Length > maxLength)
         {
-            errors.Add(Error(row, column, $"{field} không được vượt quá {maxLength} ký tự."));
+            errors.Add(Error(row, column, $"{field} không được vượt quá {maxLength:#,##0} ký tự."));
         }
     }
 

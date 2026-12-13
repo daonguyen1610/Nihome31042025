@@ -68,6 +68,7 @@ import { RevisionsPanel } from "./RevisionsPanel";
 import { StartRevisionDialog } from "./StartRevisionDialog";
 import { CancelDesignRecordDialog, CancelReasonNote } from "./CancelDesignRecordDialog";
 import { formatDate as formatDateInZone } from "@/lib/displaySettings";
+import { groupNumber } from "@/lib/numberFormat";
 
 /** Only a draft nobody submitted internally; the server applies the same rule (N-03). */
 const CANCELLABLE_STATUSES: ShopDrawingStatus[] = ["Drafting"];
@@ -765,7 +766,7 @@ const StatPill = ({
       {icon}
       {label}
     </p>
-    <p className="mt-0.5 text-lg font-semibold leading-none">{value}</p>
+    <p className="mt-0.5 text-lg font-semibold leading-none">{groupNumber(value)}</p>
   </div>
 );
 
@@ -830,7 +831,7 @@ const DisciplineSection = ({
           )}
           <p className="text-sm font-semibold text-foreground">{disciplineLabel}</p>
         </button>
-        <span className="text-xs text-muted-foreground">{total}</span>
+        <span className="text-xs text-muted-foreground">{groupNumber(total)}</span>
       </header>
       {!collapsed ? (
         <div className="divide-y divide-border">
@@ -839,7 +840,7 @@ const DisciplineSection = ({
               <p className="mb-2 text-xs font-medium text-muted-foreground">
                 {itemName}
                 <span className="ml-1 text-xs font-normal text-muted-foreground">
-                  · {docs.length}
+                  · {groupNumber(docs.length)}
                 </span>
               </p>
               <ul className="space-y-2">

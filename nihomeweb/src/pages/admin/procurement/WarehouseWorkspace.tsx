@@ -26,6 +26,7 @@ import type {
   WarehouseTransactionListItemResponse,
 } from "@/services/adminApi";
 import { formatDate } from "@/lib/displaySettings";
+import { groupNumber } from "@/lib/numberFormat";
 
 type UserOption = PersonIdentity & { userId: number; userName: string };
 type Translate = (key: string, params?: Record<string, string | number>) => string;
@@ -454,7 +455,7 @@ const WarehouseWorkspace = ({
             {t("common.prev")}
           </Button>
           <span className="text-sm">
-            {page} / {pages}
+            {groupNumber(page)} / {groupNumber(pages)}
           </span>
           <Button
             variant="outline"

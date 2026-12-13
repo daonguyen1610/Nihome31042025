@@ -52,6 +52,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { groupNumber } from "@/lib/numberFormat";
 
 // Same regex as the backend normalization: lowercase slug, digits, dash / dot.
 const IDENTIFIER_RE = /^[a-z0-9][a-z0-9._-]{0,58}[a-z0-9]$|^[a-z0-9]$/;
@@ -264,7 +265,9 @@ const Workflows = () => {
                   {blocked ? (
                     <AlertTriangle className="h-3 w-3 text-destructive" aria-hidden />
                   ) : (
-                    <span className="tabular-nums text-muted-foreground">{index + 1}</span>
+                    <span className="tabular-nums text-muted-foreground">
+                      {groupNumber(index + 1)}
+                    </span>
                   )}
                   <span className="font-medium text-foreground">
                     {stepPermissions(step).map(permissionLabel).join(" + ")}
@@ -866,7 +869,7 @@ const Workflows = () => {
                           className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-muted text-xs tabular-nums"
                           aria-hidden
                         >
-                          {idx + 1}
+                          {groupNumber(idx + 1)}
                         </span>
                         {t("workflow.stepTitle", { n: idx + 1 })}
                       </span>

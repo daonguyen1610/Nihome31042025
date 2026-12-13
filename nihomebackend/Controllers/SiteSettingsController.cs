@@ -129,7 +129,7 @@ public class SiteSettingsController(SiteSettingsService svc, IVariationOrderServ
     {
         var maxAllowed = MaxAllowedMb(kind);
         if (req.MaxFileSizeMb < 1 || req.MaxFileSizeMb > maxAllowed)
-            return BadRequest(new { code = "UPLOAD_LIMIT_INVALID", field = "maxFileSizeMb", maxAllowedFileSizeMb = maxAllowed, message = $"Giới hạn tệp phải từ 1 đến {maxAllowed} MB. Ví dụ: 50 MB." });
+            return BadRequest(new { code = "UPLOAD_LIMIT_INVALID", field = "maxFileSizeMb", maxAllowedFileSizeMb = maxAllowed, message = $"Giới hạn tệp phải từ 1 đến {maxAllowed:#,##0} MB. Ví dụ: 50 MB." });
         var saved = await svc.UpdateUploadLimitAsync(kind, req.MaxFileSizeMb, ct);
         return Ok(new { maxFileSizeMb = saved, maxAllowedFileSizeMb = maxAllowed });
     }

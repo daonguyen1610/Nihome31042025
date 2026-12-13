@@ -397,7 +397,7 @@ public sealed class SurveyMediaService(
         lines.Add("");
         lines.Add(Translate("surveys.pdf.media", "MEDIA"));
         lines.AddRange(survey.Media.OrderBy(m => m.CreatedAt).Select(m =>
-            $"- {m.OriginalFileName} ({m.Size} bytes), {Translate("surveys.pdf.syncStatus", "Đồng bộ")}: {SyncStatus(m.SyncStatus)}{(string.IsNullOrWhiteSpace(m.Note) ? "" : $" - {m.Note}")}"));
+            $"- {m.OriginalFileName} ({m.Size:#,##0} bytes), {Translate("surveys.pdf.syncStatus", "Đồng bộ")}: {SyncStatus(m.SyncStatus)}{(string.IsNullOrWhiteSpace(m.Note) ? "" : $" - {m.Note}")}"));
         return SimplePdfWriter.Create(lines, language, logger);
     }
 

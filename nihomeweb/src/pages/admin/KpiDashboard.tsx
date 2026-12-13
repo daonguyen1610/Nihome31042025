@@ -51,6 +51,7 @@ import { formatMonthName, todayIsoDate, numberFormatter } from "@/lib/displaySet
 import { kpiCodeKey } from "@/lib/apiError";
 import { useKpiValueFormat } from "@/lib/kpi";
 import { KpiAppeals, KpiExclusionDecision, KpiWorkTasks } from "./KpiAppeals";
+import { groupNumber } from "@/lib/numberFormat";
 
 const statusStyle: Record<KpiScoreStatus, string> = {
   Available: "border-success/30 bg-success-soft text-success-strong",
@@ -867,7 +868,7 @@ const KpiUsageGuide = () => {
             {steps.map((key, index) => (
               <li key={key} className="flex gap-3">
                 <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-semibold tabular-nums">
-                  {index + 1}
+                  {groupNumber(index + 1)}
                 </span>
                 <div className="min-w-0">
                   <p className="text-sm font-medium">{t(`kpi.howto.${key}.title`)}</p>

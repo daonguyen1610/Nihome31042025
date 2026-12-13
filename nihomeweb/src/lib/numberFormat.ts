@@ -112,9 +112,23 @@ const groupDigits = (raw: string, allowNegative: boolean): string => {
   return sign + raw.replace(/\D/g, "").replace(/\B(?=(\d{3})+(?!\d))/g, ",");
 };
 
+/** What one edit put into the field. */
+function insertedText(previous: string, raw: string): string {
+  const limit = Math.min(previous.length, raw.length);
+  let start = 0;
+  while (start < limit && previous[start] === raw[start]) start += 1;
+  let end = 0;
+  while (end < limit - start && previous[previous.length - 1 - end] === raw[raw.length - 1 - end]) {
+    end += 1;
+  }
+  return raw.slice(start, raw.length - end);
+}
+
 /**
- * Group an amount while it is typed. A decimal field keeps the integer part grouped
- * and leaves the text alone once the user writes it their own way ("12,5").
+ * The text a number field shows after an edit: comma between thousands, dot for
+ * decimals. Commas are written by the field, so a typed one is dropped, and a
+ * digit beyond the field's decimal places is not taken. A pasted number may use
+ * either style ("85.000,50") and is rewritten at once.
  */
 export function groupTyped(
   previous: string,
@@ -122,18 +136,20 @@ export function groupTyped(
   decimalScale: number,
   allowNegative = false,
 ): string {
+  const inserted = insertedText(previous, raw);
+  if (inserted.length > 1 && /[.,]/.test(inserted)) {
+    const sign = allowNegative && raw.trim().startsWith("-") ? "-" : "";
+    const body = raw.replace(/-/g, "").trim().replace(/[.,]$/, "");
+    const parsed = parseVndDecimal(body, decimalScale);
+    return Number.isFinite(parsed) ? `${sign}${groupNumber(parsed)}` : previous;
+  }
   // The zero an empty amount shows gives way to the first digit typed after it.
   if (previous === "0" && /^0\d/.test(raw)) raw = raw.slice(1);
-  if (decimalScale === 0) return groupDigits(raw, allowNegative);
-  const dot = raw.indexOf(".");
-  const tail = dot < 0 ? "" : raw.slice(dot);
-  const before = previous.split(".")[0];
-  const commas = (text: string) => text.split(",").length;
-  const ownStyle =
-    commas(raw) > commas(previous) ||
-    before !== groupDigits(before, allowNegative) ||
-    !/^(\.\d*)?$/.test(tail);
-  return ownStyle ? raw : groupDigits(dot < 0 ? raw : raw.slice(0, dot), allowNegative) + tail;
+  const [whole, ...rest] = raw.split(".");
+  const decimals = rest[0]?.replace(/\D/g, "");
+  if (rest.length > 1 || (decimals?.length ?? 0) > decimalScale) return previous;
+  const grouped = groupDigits(whole, allowNegative);
+  return decimals === undefined ? grouped : `${grouped}.${decimals}`;
 }
 
 /** Where the caret belongs once grouping has rewritten the typed text: after the same characters. */

@@ -1308,7 +1308,7 @@ const AdminQuoteDetail = () => {
                         ).length;
                         return count > 0 ? (
                           <Badge key={status} variant="secondary">
-                            {t(`workPackages.businessStatus.${status}`)}: {count}
+                            {t(`workPackages.businessStatus.${status}`)}: {groupNumber(count)}
                           </Badge>
                         ) : null;
                       })}
@@ -2402,7 +2402,7 @@ const QuoteVersionDetails = ({
       <div className="grid gap-3 rounded-lg border bg-card p-4 sm:grid-cols-2">
         <div>
           <div className="text-xs text-muted-foreground">{t("quotes.field.areaSqm")}</div>
-          <div className="font-medium">{groupNumber(version.areaSqm) || "—"}</div>
+          <div className="font-medium">{version.areaSqm ? groupNumber(version.areaSqm) : "—"}</div>
         </div>
         <div>
           <div className="text-xs text-muted-foreground">{t("quotes.field.unitPricePerSqm")}</div>

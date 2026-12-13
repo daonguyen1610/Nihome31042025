@@ -51,6 +51,7 @@ import {
   type UpsertCapabilityDocumentRequest,
 } from "@/services/adminApi";
 import { formatDate as formatDateInZone } from "@/lib/displaySettings";
+import { groupNumber } from "@/lib/numberFormat";
 
 const ALL_VALUE = "__all__";
 
@@ -71,7 +72,7 @@ const formatBytes = (n: number) => {
     size /= 1024;
     unit++;
   }
-  return `${size.toFixed(size < 10 && unit > 0 ? 1 : 0)} ${units[unit]}`;
+  return `${groupNumber(size.toFixed(size < 10 && unit > 0 ? 1 : 0))} ${units[unit]}`;
 };
 
 const formatDate = (iso?: string | null, lang: string = "vi") => {
@@ -275,7 +276,7 @@ const CapabilityDocuments = () => {
       setBusy(false);
       if (successCount > 0) {
         toast({
-          title: t("capDocs.uploaded").replace("{count}", String(successCount)),
+          title: t("capDocs.uploaded").replace("{count}", groupNumber(successCount)),
         });
         await fetchList();
       }
@@ -1043,7 +1044,7 @@ const CapabilityDocuments = () => {
                     V{previewRow.currentVersion}
                     {previewRow.previousVersionCount > 0 && (
                       <span className="ml-1 text-xs text-muted-foreground">
-                        (+{previewRow.previousVersionCount})
+                        (+{groupNumber(previewRow.previousVersionCount)})
                       </span>
                     )}
                   </dd>

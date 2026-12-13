@@ -60,7 +60,7 @@ public static class MsProjectXmlImporter
         if (tasks.Count == 0) throw new MsProjectImportException("Tệp MS Project không có công việc nào.");
         if (tasks.Count > MaxItems)
             throw new MsProjectImportException(
-                $"Tệp có {tasks.Count} công việc; mỗi phiên bản tiến độ tối đa {MaxItems}. Hãy gộp bớt các công việc chi tiết.");
+                $"Tệp có {tasks.Count:#,##0} công việc; mỗi phiên bản tiến độ tối đa {MaxItems:#,##0}. Hãy gộp bớt các công việc chi tiết.");
         var uids = tasks.Select(task => Text(task, "UID").Trim()).ToList();
         if (uids.Any(uid => uid.Length == 0) || uids.Distinct().Count() != uids.Count)
             throw new MsProjectImportException(
@@ -210,7 +210,7 @@ public static class MsProjectXmlImporter
         var elapsed = format is >= 4 and <= 12 && format % 2 == 0;
         var days = (int)Math.Round(tenths / (elapsed ? 14_400m : minutesPerDay * 10m), MidpointRounding.AwayFromZero);
         if (Math.Abs(days) <= MaxLagDays) return days;
-        warnings.Add(new MsProjectImportWarning("lagClamped", wbs, MaxLagDays.ToString(CultureInfo.InvariantCulture)));
+        warnings.Add(new MsProjectImportWarning("lagClamped", wbs, MaxLagDays.ToString("#,##0", CultureInfo.InvariantCulture)));
         return Math.Sign(days) * MaxLagDays;
     }
 }

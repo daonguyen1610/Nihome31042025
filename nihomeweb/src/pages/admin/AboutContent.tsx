@@ -39,6 +39,7 @@ import {
 } from "@/services/adminApi";
 import { PageHeader } from "@/components/admin/ListLayout";
 import { NumberInput } from "@/components/ui/number-input";
+import { groupNumber } from "@/lib/numberFormat";
 
 type AboutForm = {
   id: number;
@@ -449,7 +450,7 @@ const SortOrderField = ({
     <div className="about-sort-field">
       <div className="about-sort-badge">
         <span className="about-sort-badge-label">{label}</span>
-        <strong className="about-sort-badge-value">#{safeValue}</strong>
+        <strong className="about-sort-badge-value">#{groupNumber(safeValue)}</strong>
       </div>
 
       <div className="about-sort-stepper">
@@ -621,7 +622,7 @@ const StatListCard = ({
             {item.label || t("aboutAdmin.defaultStatLabel")}
           </div>
           <div className="mt-2 text-xs" style={{ color: "hsl(var(--muted-foreground))" }}>
-            {t("aboutAdmin.fieldSortOrder")} #{normalizeSortOrder(item.sortOrder, 0)} •{" "}
+            {t("aboutAdmin.fieldSortOrder")} #{groupNumber(normalizeSortOrder(item.sortOrder, 0))} •{" "}
             {ABOUT_ICON_META[iconKey].label}
           </div>
         </div>
@@ -700,7 +701,7 @@ const IconTextListCard = ({
             {item.desc || t("aboutAdmin.defaultItemDesc")}
           </p>
           <div className="mt-2 text-xs" style={{ color: "hsl(var(--muted-foreground))" }}>
-            {t("aboutAdmin.fieldSortOrder")} #{normalizeSortOrder(item.sortOrder, 0)} •{" "}
+            {t("aboutAdmin.fieldSortOrder")} #{groupNumber(normalizeSortOrder(item.sortOrder, 0))} •{" "}
             {ABOUT_ICON_META[iconKey].label}
           </div>
         </div>
@@ -916,9 +917,9 @@ const AboutContent = () => {
   };
 
   const formatFileSize = (bytes: number): string => {
-    if (bytes < 1024) return `${bytes} B`;
-    if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
-    return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+    if (bytes < 1024) return `${groupNumber(bytes)} B`;
+    if (bytes < 1024 * 1024) return `${groupNumber(Math.round(bytes / 1024))} KB`;
+    return `${groupNumber((bytes / (1024 * 1024)).toFixed(1))} MB`;
   };
 
   const handleCertImageUpload = async (file: File, certId: string) => {
@@ -2124,7 +2125,7 @@ const AboutContent = () => {
                       <span style={{ color: "hsl(var(--muted-foreground))" }}>
                         {t("aboutAdmin.fieldSortOrder")}
                       </span>
-                      <span className="font-bold">#{statDraft.sortOrder}</span>
+                      <span className="font-bold">#{groupNumber(statDraft.sortOrder)}</span>
                     </div>
                     <div className="flex items-center justify-between text-sm">
                       <span style={{ color: "hsl(var(--muted-foreground))" }}>
@@ -2338,7 +2339,7 @@ const AboutContent = () => {
                       <span style={{ color: "hsl(var(--muted-foreground))" }}>
                         {t("aboutAdmin.fieldSortOrder")}
                       </span>
-                      <span className="font-bold">#{iconDraft.sortOrder}</span>
+                      <span className="font-bold">#{groupNumber(iconDraft.sortOrder)}</span>
                     </div>
                     <div className="flex items-center justify-between text-sm">
                       <span style={{ color: "hsl(var(--muted-foreground))" }}>

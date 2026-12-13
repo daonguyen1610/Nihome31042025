@@ -84,6 +84,7 @@ import {
   formatDateTime as formatDateTimeInZone,
   todayIsoDate,
 } from "@/lib/displaySettings";
+import { groupNumber } from "@/lib/numberFormat";
 
 const DIARY_STATUSES: SiteDiaryStatus[] = ["Draft", "Submitted", "Confirmed"];
 
@@ -477,8 +478,8 @@ export const SiteDiaryPanel = ({
       const { data } = await adminApi.bulkDeleteSiteDiaries({ ids: Array.from(selected) });
       toast({
         title: t("siteDiary.bulkDeleted")
-          .replace("{deleted}", String(data.deleted))
-          .replace("{requested}", String(data.requested)),
+          .replace("{deleted}", groupNumber(data.deleted))
+          .replace("{requested}", groupNumber(data.requested)),
       });
       if (data.failures.length > 0) {
         const MAX_SHOWN = 3;
@@ -695,7 +696,7 @@ export const SiteDiaryPanel = ({
                 data-testid="diary-bulk-delete"
               >
                 <Trash2 className="mr-2 h-4 w-4" />
-                {t("siteDiary.action.bulkDelete")} ({selected.size})
+                {t("siteDiary.action.bulkDelete")} ({groupNumber(selected.size)})
               </Button>
             )}
           </div>
@@ -760,7 +761,7 @@ export const SiteDiaryPanel = ({
                     </span>
                     <span className="inline-flex items-center gap-1 rounded bg-muted px-1.5 py-0.5 text-xs text-muted-foreground">
                       <Users className="h-3 w-3" />
-                      {row.headcountTotal}
+                      {groupNumber(row.headcountTotal)}
                     </span>
                   </div>
                   <div className="mt-2 line-clamp-3 text-sm text-foreground">
@@ -875,7 +876,7 @@ export const SiteDiaryPanel = ({
                           )}
                         </td>
                         <td className="px-3 py-2 text-sm tabular-nums text-foreground">
-                          {row.headcountTotal}
+                          {groupNumber(row.headcountTotal)}
                         </td>
                         <td className="px-3 py-2">
                           <div className="line-clamp-2 max-w-[420px] text-sm text-foreground">
@@ -1370,7 +1371,7 @@ export const SiteDiaryPanel = ({
             <AlertDialogHeader>
               <AlertDialogTitle>{t("siteDiary.action.bulkDelete")}</AlertDialogTitle>
               <AlertDialogDescription>
-                {t("siteDiary.confirmBulkDelete").replace("{count}", String(selected.size))}
+                {t("siteDiary.confirmBulkDelete").replace("{count}", groupNumber(selected.size))}
               </AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>

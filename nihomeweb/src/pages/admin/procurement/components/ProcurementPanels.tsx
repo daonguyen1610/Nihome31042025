@@ -25,6 +25,7 @@ import {
 } from "./procurementShared";
 import { Translate } from "./procurementValues";
 import { formatDate, formatMoney } from "@/lib/displaySettings";
+import { groupNumber } from "@/lib/numberFormat";
 
 export const BoqPanel = ({
   rows,
@@ -87,7 +88,7 @@ export const BoqPanel = ({
                     )}
                   </td>
                   <td className="px-3 py-3">{status(row.status)}</td>
-                  <td className="px-3 py-3">{row.lineCount}</td>
+                  <td className="px-3 py-3">{groupNumber(row.lineCount)}</td>
                   <td className="px-3 py-3">
                     {boqTotalText(
                       row.lineCount,
@@ -153,7 +154,7 @@ export const BoqPanel = ({
                 </>
               }
             >
-              <Datum label={t("procurement.field.lines")}>{row.lineCount}</Datum>
+              <Datum label={t("procurement.field.lines")}>{groupNumber(row.lineCount)}</Datum>
               <Datum label={t("procurement.field.total")}>
                 {boqTotalText(
                   row.lineCount,
@@ -552,7 +553,7 @@ export const WarehousePanel = ({
                 <Datum label={t("procurement.field.inspectedAt")}>
                   {formatDate(row.inspectedAt)}
                 </Datum>
-                <Datum label={t("procurement.field.lines")}>{row.lines.length}</Datum>
+                <Datum label={t("procurement.field.lines")}>{groupNumber(row.lines.length)}</Datum>
               </MobileCard>
             ))}
           </MobileList>
@@ -643,7 +644,7 @@ export const WarehousePanel = ({
                   {row.responsibleSiteUserName ?? `#${row.responsibleSiteUserId}`}
                 </Datum>
                 <Datum label={t("procurement.field.workItem")}>{row.workItemCode ?? "—"}</Datum>
-                <Datum label={t("procurement.field.lines")}>{row.lines.length}</Datum>
+                <Datum label={t("procurement.field.lines")}>{groupNumber(row.lines.length)}</Datum>
               </MobileCard>
             ))}
           </MobileList>

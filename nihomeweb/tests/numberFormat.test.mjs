@@ -80,8 +80,8 @@ test("a typed decimal separator is kept", () => {
   for (const key of "12500.25") text = groupTyped(text, text + key, 2);
   assert.equal(text, "12,500.25");
   text = "";
-  for (const key of "0,001") text = groupTyped(text, text + key, 4);
-  assert.equal(parseVndDecimal(text, 4), 0.001);
+  for (const key of "0.001") text = groupTyped(text, text + key, 4);
+  assert.equal(text, "0.001");
   assert.equal(groupTyped("10,000", "10,00", 2), "1,000");
 });
 
@@ -125,7 +125,33 @@ test("the integer part stays grouped around a decimal point", () => {
   for (const key of "1000.5") text = groupTyped(text, text + key, 2);
   assert.equal(text, "1,000.5");
   assert.equal(groupTyped("1,000.5", "1,0000.5", 2), "10,000.5");
-  assert.equal(groupTyped("", "85.000,50", 2), "85.000,50");
+});
+
+const typed = (keys, scale) =>
+  [...keys].reduce((text, key) => groupTyped(text, text + key, scale), "");
+
+test("a typed dot is a decimal point, never a thousands separator", () => {
+  // Digits beyond the field's decimal places are not taken.
+  assert.equal(typed("12.345", 2), "12.34");
+  assert.equal(typed("12.5", 0), "12.");
+  assert.equal(typed("1.2.3", 2), "1.23");
+  // The field writes the commas itself, so a typed one changes nothing.
+  assert.equal(typed("1,000", 2), "1,000");
+});
+
+test("a pasted number in either style is rewritten at once", () => {
+  for (const [pasted, scale, shown] of [
+    ["85.000,50", 2, "85,000.5"],
+    ["3.600.000", 0, "3,600,000"],
+    ["85.000", 0, "85,000"],
+    ["1,234.5", 2, "1,234.5"],
+    ["1234567", 2, "1,234,567"],
+    ["2,5", 4, "2.5"],
+    ["12.5", 0, ""],
+  ]) {
+    assert.equal(groupTyped("", pasted, scale), shown, pasted);
+  }
+  assert.equal(groupTyped("7", "-1.000.000", 0, true), "-1,000,000");
 });
 
 test("typing after the zero a field starts with replaces it", () => {

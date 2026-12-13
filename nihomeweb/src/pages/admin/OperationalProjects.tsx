@@ -843,7 +843,7 @@ const OperationalProjects = () => {
                   <CalendarClock className="h-4 w-4 text-muted-foreground" />
                   <span className="font-semibold">{t("operationalProjects.timeline.title")}</span>
                   <Badge variant="secondary" className="ml-1">
-                    {timeline.length}
+                    {groupNumber(timeline.length)}
                   </Badge>
                 </div>
               </AccordionTrigger>
@@ -939,7 +939,7 @@ const OperationalProjects = () => {
                     {t("operationalProjects.related.opportunities")}
                   </span>
                   <Badge variant="secondary" className="ml-1">
-                    {detail.opportunities.length}
+                    {groupNumber(detail.opportunities.length)}
                   </Badge>
                 </div>
               </AccordionTrigger>
@@ -973,7 +973,7 @@ const OperationalProjects = () => {
                                 <dt className="text-muted-foreground">
                                   {t("opportunities.field.winProbability")}:
                                 </dt>
-                                <dd className="font-medium">{item.winProbability}%</dd>
+                                <dd className="font-medium">{groupNumber(item.winProbability)}%</dd>
                               </div>
                               {item.expectedCloseDate && (
                                 <div className="flex gap-2">
@@ -1020,7 +1020,7 @@ const OperationalProjects = () => {
                   <FileText className="h-4 w-4 text-muted-foreground" />
                   <span className="font-semibold">{t("operationalProjects.related.quotes")}</span>
                   <Badge variant="secondary" className="ml-1">
-                    {detail.quotes.length}
+                    {groupNumber(detail.quotes.length)}
                   </Badge>
                 </div>
               </AccordionTrigger>
@@ -1156,7 +1156,7 @@ const OperationalProjects = () => {
                         {item.method === "Boq" && item.items.length > 0 && (
                           <div className="mt-3 border-t pt-3">
                             <p className="text-xs font-medium text-muted-foreground mb-2">
-                              {t("quotes.items")} ({item.items.length})
+                              {t("quotes.items")} ({groupNumber(item.items.length)})
                             </p>
                             <div className="overflow-x-auto">
                               <table className="w-full text-xs">
@@ -1184,7 +1184,9 @@ const OperationalProjects = () => {
                                         )}
                                         {line.name}
                                       </td>
-                                      <td className="py-1 pr-2 text-right">{line.quantity}</td>
+                                      <td className="py-1 pr-2 text-right">
+                                        {groupNumber(line.quantity)}
+                                      </td>
                                       <td className="py-1 pr-2">{line.unit}</td>
                                       <td className="py-1 pr-2 text-right">
                                         {formatMoney(line.unitPrice, item.currency)}
@@ -1223,7 +1225,7 @@ const OperationalProjects = () => {
                     {t("operationalProjects.related.contracts")}
                   </span>
                   <Badge variant="secondary" className="ml-1">
-                    {detail.contracts.length}
+                    {groupNumber(detail.contracts.length)}
                   </Badge>
                 </div>
               </AccordionTrigger>
@@ -1355,8 +1357,9 @@ const OperationalProjects = () => {
                               {t("operationalProjects.contractSummary.paymentProgress")}
                             </span>
                             <span className="text-muted-foreground">
-                              {item.paymentProgressPercent}% · {item.paidMilestoneCount}/
-                              {item.paymentMilestoneCount}
+                              {item.paymentProgressPercent}% ·{" "}
+                              {groupNumber(item.paidMilestoneCount)}/
+                              {groupNumber(item.paymentMilestoneCount)}
                             </span>
                           </div>
                           <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-muted">

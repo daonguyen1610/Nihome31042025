@@ -40,8 +40,8 @@ public static class BusinessFileRules
             return $"Tệp “{file.FileName}” trống. Hãy kiểm tra lại tệp rồi tải lên.";
         if (file.Length > (long)maxMb * 1024 * 1024)
         {
-            var megabytes = (file.Length / 1024d / 1024d).ToString("0.0", CultureInfo.InvariantCulture);
-            return $"Tệp “{file.FileName}” nặng {megabytes} MB, vượt giới hạn {maxMb} MB. " +
+            var megabytes = (file.Length / 1024d / 1024d).ToString("#,##0.0", CultureInfo.InvariantCulture);
+            return $"Tệp “{file.FileName}” nặng {megabytes} MB, vượt giới hạn {maxMb:#,##0} MB. " +
                 "Hãy nén hoặc tách tệp rồi tải lên lại.";
         }
         return null;

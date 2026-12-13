@@ -37,7 +37,7 @@ public sealed class UploadSessionsController(UploadSessionService sessions, Site
 
         var largestMb = await settings.GetLargestUploadLimitMbAsync(ct);
         if (req.FileSize <= 0 || req.FileSize > (long)largestMb * 1024 * 1024)
-            return BadRequest(new { code = "UPLOAD_TOO_LARGE", maxFileSizeMb = largestMb, message = $"Tệp vượt quá {largestMb} MB, mức lớn nhất trong Cài đặt. Hãy chọn tệp nhỏ hơn rồi thử lại." });
+            return BadRequest(new { code = "UPLOAD_TOO_LARGE", maxFileSizeMb = largestMb, message = $"Tệp vượt quá {largestMb:#,##0} MB, mức lớn nhất trong Cài đặt. Hãy chọn tệp nhỏ hơn rồi thử lại." });
         if (await sessions.CountOpenAsync(userId, ct) >= UploadSessionService.MaxOpenSessionsPerUser)
             return Conflict(new { code = "UPLOAD_TOO_MANY_SESSIONS", message = $"Bạn đang có {UploadSessionService.MaxOpenSessionsPerUser} tệp tải dở. Hãy chờ các tệp đó xong hoặc huỷ bớt rồi thử lại." });
 
@@ -80,7 +80,7 @@ public sealed class UploadSessionsController(UploadSessionService sessions, Site
             {
                 code = "UPLOAD_OFFSET_MISMATCH",
                 result.ReceivedBytes,
-                message = $"Máy chủ đã nhận {result.ReceivedBytes} byte; tiếp tục gửi từ vị trí đó.",
+                message = $"Máy chủ đã nhận {result.ReceivedBytes:#,##0} byte; tiếp tục gửi từ vị trí đó.",
             }),
             UploadChunkStatus.Invalid => BadRequest(new
             {

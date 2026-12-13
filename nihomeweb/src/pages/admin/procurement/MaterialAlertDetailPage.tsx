@@ -30,6 +30,7 @@ import {
 } from "@/services/adminApi";
 import { useAppSelector } from "@/store";
 import { formatDateTime, numberFormatter } from "@/lib/displaySettings";
+import { groupNumber } from "@/lib/numberFormat";
 
 const statusClass: Record<MaterialAlertStatus, string> = {
   Open: "border-destructive/20 bg-destructive/10 text-danger-strong",
@@ -397,7 +398,7 @@ const MaterialAlertDetailPage = () => {
               className="flex justify-between gap-3 text-xs text-muted-foreground"
             >
               <span>{t("procurement.alerts.acknowledge.noteHint")}</span>
-              <span>{note.length}/2000</span>
+              <span>{groupNumber(note.length)}/2000</span>
             </div>
             {formError && (
               <p id="alert-note-error" className="text-sm text-destructive" role="alert">

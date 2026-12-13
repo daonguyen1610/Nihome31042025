@@ -228,7 +228,7 @@ public sealed class PaymentDemandService(
             ["milestoneName"] = milestone.Name,
             ["amount"] = Amount(milestone),
             ["dueDate"] = Day(milestone.DueDate!.Value),
-            ["daysOverdue"] = (today - milestone.DueDate.Value.Date).Days.ToString(CultureInfo.InvariantCulture),
+            ["daysOverdue"] = (today - milestone.DueDate.Value.Date).Days.ToString("#,##0", CultureInfo.InvariantCulture),
             ["issueDate"] = Day(today),
             ["overdueList"] = Lines("Thanh toán khối lượng đợt {0} ({1}), hạn {2}, quá hạn {3} ngày: {4} {5}"),
             ["overdueListEn"] = Lines("Payment no. {0} ({1}), due {2}, overdue {3} days: {4} {5}"),

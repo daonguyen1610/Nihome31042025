@@ -106,7 +106,7 @@ export const MoneyInput = ({
         const raw = e.target.value;
         // Grouping while typing keeps the amount readable (1000 shows as 1,000).
         const grouped = groupTyped(text, raw, decimalScale, allowNegative);
-        keepCaret(raw, grouped, e.target.selectionStart);
+        keepCaret(text, raw, grouped, e.target.selectionStart);
         setText(grouped);
         onChange(read(grouped));
       }}

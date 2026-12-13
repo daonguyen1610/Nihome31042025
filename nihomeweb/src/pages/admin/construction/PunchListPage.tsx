@@ -85,6 +85,7 @@ import {
 } from "@/services/adminApi";
 import { formatDateTime } from "@/lib/displaySettings";
 import { formatDate as formatDateInZone } from "@/lib/displaySettings";
+import { groupNumber } from "@/lib/numberFormat";
 
 const PUNCH_STATUSES: PunchStatus[] = ["Open", "InProgress", "Fixed", "Verified", "Cancelled"];
 const PUNCH_SEVERITIES: PunchSeverity[] = ["Low", "Medium", "High", "Critical"];
@@ -574,8 +575,8 @@ export const PunchListPanel = ({
       const { data } = await adminApi.bulkDeletePunchItems({ ids: Array.from(selected) });
       toast({
         title: t("punch.bulkDeleted")
-          .replace("{deleted}", String(data.deleted))
-          .replace("{requested}", String(data.requested)),
+          .replace("{deleted}", groupNumber(data.deleted))
+          .replace("{requested}", groupNumber(data.requested)),
       });
       if (data.failures.length > 0) {
         const MAX_SHOWN = 3;
@@ -1196,7 +1197,7 @@ export const PunchListPanel = ({
                   {detail.reopenCount > 0 && (
                     <div className="text-xs text-muted-foreground">
                       {t("punch.field.reopenCount")}:{" "}
-                      <span className="font-semibold">{detail.reopenCount}</span>
+                      <span className="font-semibold">{groupNumber(detail.reopenCount)}</span>
                     </div>
                   )}
 
@@ -1548,7 +1549,7 @@ export const PunchListPanel = ({
             <AlertDialogHeader>
               <AlertDialogTitle>{t("punch.action.bulkDelete")}</AlertDialogTitle>
               <AlertDialogDescription>
-                {t("punch.confirmBulkDelete").replace("{count}", String(selected.size))}
+                {t("punch.confirmBulkDelete").replace("{count}", groupNumber(selected.size))}
               </AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>

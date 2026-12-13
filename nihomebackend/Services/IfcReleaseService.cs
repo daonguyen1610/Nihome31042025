@@ -516,7 +516,7 @@ public partial class IfcReleaseService(
                     ["releaseNumber"] = release.ReleaseNumber,
                     ["title"] = release.Title,
                     ["projectCode"] = project.ProjectCode,
-                    ["drawingCount"] = release.Items.Count.ToString(),
+                    ["drawingCount"] = release.Items.Count.ToString("#,##0", System.Globalization.CultureInfo.InvariantCulture),
                 },
                 "IfcRelease", release.Id,
                 $"/admin/procurement-control?projectId={project.OperationalProjectId}&tab=ifc");

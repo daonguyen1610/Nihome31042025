@@ -21,7 +21,7 @@ import {
   type BoqWorkbookProblem,
 } from "@/lib/boqWorkbook";
 import { useI18n } from "@/lib/i18n";
-import { formatVnd } from "@/lib/numberFormat";
+import { formatVnd, groupNumber } from "@/lib/numberFormat";
 import {
   adminApi,
   type BoqTemplateResponse,
@@ -309,13 +309,15 @@ export function BoqWorkbookUploadDialog({
                   <dt className="text-muted-foreground">{t("boqWorkbook.sheet")}</dt>
                   <dd className="text-right font-medium">{sheet.name}</dd>
                   <dt className="text-muted-foreground">{t("boqWorkbook.items")}</dt>
-                  <dd className="text-right tabular-nums">{sheet.itemCount}</dd>
+                  <dd className="text-right tabular-nums">{groupNumber(sheet.itemCount)}</dd>
                   <dt className="text-muted-foreground">{t("boqWorkbook.skipped")}</dt>
-                  <dd className="text-right tabular-nums">{sheet.skippedCount}</dd>
+                  <dd className="text-right tabular-nums">{groupNumber(sheet.skippedCount)}</dd>
                   <dt className="text-muted-foreground">{t("boqWorkbook.missingPrices")}</dt>
-                  <dd className="text-right tabular-nums">{sheet.missingPriceCount}</dd>
+                  <dd className="text-right tabular-nums">
+                    {groupNumber(sheet.missingPriceCount)}
+                  </dd>
                   <dt className="text-muted-foreground">{t("boqWorkbook.missingUnits")}</dt>
-                  <dd className="text-right tabular-nums">{sheet.missingUnitCount}</dd>
+                  <dd className="text-right tabular-nums">{groupNumber(sheet.missingUnitCount)}</dd>
                   <dt className="text-muted-foreground">{t("boqWorkbook.total")}</dt>
                   <dd className="text-right font-semibold tabular-nums">
                     {formatVnd(sheet.total)}

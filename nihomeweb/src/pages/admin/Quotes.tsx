@@ -62,6 +62,7 @@ import {
   type DeletionImpactResponse,
 } from "@/services/adminApi";
 import { formatDate, formatMoney } from "@/lib/displaySettings";
+import { groupNumber } from "@/lib/numberFormat";
 
 // -------- Static styling --------
 
@@ -671,7 +672,8 @@ const AdminQuotes = () => {
           {rows.length > 0 && totalPages > 1 && (
             <div className="flex items-center justify-between border-t p-3 text-sm text-muted-foreground">
               <span>
-                {(page - 1) * pageSize + 1}–{Math.min(page * pageSize, total)} / {total}
+                {groupNumber((page - 1) * pageSize + 1)}–
+                {groupNumber(Math.min(page * pageSize, total))} / {groupNumber(total)}
               </span>
               <div className="flex gap-1">
                 <Button

@@ -92,6 +92,7 @@ import {
   formatDateTime as formatDateTimeInZone,
   todayIsoDate,
 } from "@/lib/displaySettings";
+import { groupNumber } from "@/lib/numberFormat";
 
 const ACCEPTANCE_STATUSES: AcceptanceStatus[] = [
   "Draft",
@@ -527,10 +528,10 @@ export function AcceptanceRecordsPanel({
       const deletedCount = res.data.deletedIds?.length ?? 0;
       const skippedCount = res.data.skippedIds?.length ?? 0;
       toast({
-        title: t("acceptance.toast.bulkDeleted").replace("{count}", String(deletedCount)),
+        title: t("acceptance.toast.bulkDeleted").replace("{count}", groupNumber(deletedCount)),
         description:
           skippedCount > 0
-            ? t("acceptance.toast.bulkSkipped").replace("{count}", String(skippedCount))
+            ? t("acceptance.toast.bulkSkipped").replace("{count}", groupNumber(skippedCount))
             : undefined,
       });
       await load();
@@ -914,7 +915,7 @@ export function AcceptanceRecordsPanel({
         {canManage && selected.size > 0 && (
           <div className="flex items-center justify-between rounded-lg border bg-muted/40 px-4 py-2">
             <span className="text-sm">
-              {selected.size} / {deletableRows.length}
+              {groupNumber(selected.size)} / {groupNumber(deletableRows.length)}
             </span>
             <Button
               variant="destructiveOutline"
@@ -923,7 +924,7 @@ export function AcceptanceRecordsPanel({
               data-testid="acceptance-bulk-delete"
             >
               <Trash2 className="mr-2 h-4 w-4" />
-              {t("acceptance.action.bulkDelete").replace("{count}", String(selected.size))}
+              {t("acceptance.action.bulkDelete").replace("{count}", groupNumber(selected.size))}
             </Button>
           </div>
         )}
@@ -1210,7 +1211,7 @@ export function AcceptanceRecordsPanel({
                   )}
                   {detail.revisionCount > 0 && (
                     <Badge variant="outline">
-                      {t("acceptance.field.revisionCount")}: {detail.revisionCount}
+                      {t("acceptance.field.revisionCount")}: {groupNumber(detail.revisionCount)}
                     </Badge>
                   )}
                 </div>
@@ -1589,7 +1590,10 @@ export function AcceptanceRecordsPanel({
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>
-              {t("acceptance.confirm.bulkDelete.title").replace("{count}", String(selected.size))}
+              {t("acceptance.confirm.bulkDelete.title").replace(
+                "{count}",
+                groupNumber(selected.size),
+              )}
             </AlertDialogTitle>
             <AlertDialogDescription>
               {t("acceptance.confirm.bulkDelete.body").replace(
@@ -1598,7 +1602,8 @@ export function AcceptanceRecordsPanel({
                   .filter((r) => selected.has(r.id))
                   .slice(0, 3)
                   .map((r) => `${r.acceptanceCode} — ${r.title}`)
-                  .join(", ") + (selected.size > 3 ? ` … (+${selected.size - 3})` : ""),
+                  .join(", ") +
+                  (selected.size > 3 ? ` … (+${groupNumber(selected.size - 3)})` : ""),
               )}
             </AlertDialogDescription>
           </AlertDialogHeader>

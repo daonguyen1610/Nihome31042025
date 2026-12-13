@@ -38,6 +38,7 @@ import {
 import { createCsvFilename, downloadCsv } from "@/lib/exportCsv";
 import { matchesSearch } from "@/lib/utils";
 import { formatDate as formatDateInZone } from "@/lib/displaySettings";
+import { groupNumber } from "@/lib/numberFormat";
 
 const AdminContacts = () => {
   const { t } = useI18n();
@@ -228,7 +229,8 @@ const AdminContacts = () => {
           <div>
             <h1 className="text-2xl font-semibold">{t("contacts.title")}</h1>
             <p className="text-xs italic text-muted-foreground">
-              {newCount} {t("contacts.new")} · {list.length} {t("common.showing")}
+              {groupNumber(newCount)} {t("contacts.new")} · {groupNumber(list.length)}{" "}
+              {t("common.showing")}
             </p>
           </div>
           <AdminExportButton onClick={handleExport} disabled={list.length === 0} />
@@ -279,7 +281,8 @@ const AdminContacts = () => {
                     aria-label={t("common.selectAll")}
                   />
                   <span>
-                    {t("contacts.inbox")} ({filteredList.length}/{list.length})
+                    {t("contacts.inbox")} ({groupNumber(filteredList.length)}/
+                    {groupNumber(list.length)})
                   </span>
                 </div>
               </div>

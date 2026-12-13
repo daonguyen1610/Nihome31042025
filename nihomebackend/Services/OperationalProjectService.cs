@@ -664,7 +664,7 @@ public class OperationalProjectService(
         var tenders = await db.Tenders.CountAsync(item => item.OperationalProjectId == projectId, ct);
         if (opportunities + quotes + contracts + designs + tenders == 0) return;
         throw new OperationalProjectOperationException(
-            $"Chưa đổi được khách hàng vì dự án đã có {opportunities} cơ hội, {quotes} báo giá, {tenders} gói thầu, {contracts} hợp đồng, {designs} hồ sơ thiết kế của khách hàng hiện tại. Nếu chỉ nhập sai tên khách hàng, hãy sửa tên tại Quản lý Khách hàng. Nếu đúng là khách hàng khác, hãy xử lý các bản ghi trên (mở từ trang chi tiết dự án) rồi đổi lại.",
+            $"Chưa đổi được khách hàng vì dự án đã có {opportunities:#,##0} cơ hội, {quotes:#,##0} báo giá, {tenders:#,##0} gói thầu, {contracts:#,##0} hợp đồng, {designs:#,##0} hồ sơ thiết kế của khách hàng hiện tại. Nếu chỉ nhập sai tên khách hàng, hãy sửa tên tại Quản lý Khách hàng. Nếu đúng là khách hàng khác, hãy xử lý các bản ghi trên (mở từ trang chi tiết dự án) rồi đổi lại.",
             "OPERATIONAL_PROJECT_CUSTOMER_IN_USE",
             new Dictionary<string, object>
             {

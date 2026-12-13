@@ -119,7 +119,7 @@ public sealed class RbacMatrixExporter(AppDbContext db, IRequestLanguage languag
             roleSheet.Cell(r, 1).Value = role.Code;
             roleSheet.Cell(r, 2).Value = RoleName(role.LabelKey, role.Name);
             roleSheet.Cell(r, 3).Value = role.GroupLabelKey is null ? "" : T(role.GroupLabelKey, role.GroupLabelKey);
-            roleSheet.Cell(r, 4).Value = role.Users;
+            roleSheet.Cell(r, 4).SetValue(role.Users).Style.NumberFormat.Format = "#,##0";
         }
         roleSheet.Range(1, 1, 1, 4).Style.Font.SetBold().Fill.SetBackgroundColor(XLColor.LightGray);
         roleSheet.Columns(1, 4).AdjustToContents();

@@ -7,6 +7,7 @@ import { useI18n } from "@/lib/i18n";
 import { useLogos } from "@/hooks/useContentApi";
 import { PageLoading, PageError } from "@/components/PageState";
 import type { LogoResponse } from "@/services/contentApi";
+import { groupNumber } from "@/lib/numberFormat";
 
 const LogoCard = ({ item }: { item: LogoResponse }) => {
   const inner = (
@@ -121,7 +122,8 @@ const Clients = () => {
                     : "bg-card border-border text-foreground/70 hover:text-foreground",
                 )}
               >
-                {tab.label} <span className="opacity-60 ml-1">({tab.data.length})</span>
+                {tab.label}{" "}
+                <span className="opacity-60 ml-1">({groupNumber(tab.data.length)})</span>
               </button>
             ))}
           </div>

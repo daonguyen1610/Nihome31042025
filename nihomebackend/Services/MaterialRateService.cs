@@ -997,7 +997,7 @@ public sealed partial class MaterialRateService(
         }
         else if (value.Length > maxLength)
         {
-            errors.Add(Error(row, null, $"{field} không được vượt quá {maxLength} ký tự.",
+            errors.Add(Error(row, null, $"{field} không được vượt quá {maxLength:#,##0} ký tự.",
                 "materialRates.csvError.maxLength", new() { ["field"] = field, ["max"] = maxLength }));
         }
     }

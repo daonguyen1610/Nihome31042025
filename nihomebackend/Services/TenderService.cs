@@ -1243,7 +1243,7 @@ public class TenderService(
             var incomplete = plans.Where(package => package.Status != WorkPackageStatus.Completed).ToList();
             if (incomplete.Count > 0)
                 Block("TENDER_PLAN_INCOMPLETE", "Planning",
-                    $"Còn {incomplete.Count} nhóm việc kế hoạch chưa hoàn thành/xác nhận.", "plan");
+                    $"Còn {incomplete.Count:#,##0} nhóm việc kế hoạch chưa hoàn thành/xác nhận.", "plan");
         }
 
         var checklist = await db.TenderChecklistItems.AsNoTracking()

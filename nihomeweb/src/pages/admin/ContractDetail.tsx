@@ -60,7 +60,7 @@ import ContractContinuations from "@/components/admin/ContractContinuations";
 import ContractReminders from "@/components/admin/ContractReminders";
 import LegalActivationWizard from "@/components/admin/LegalActivationWizard";
 import { useI18n } from "@/lib/i18n";
-import { formatVnd, formatVndWithSymbol } from "@/lib/numberFormat";
+import { formatVnd, formatVndWithSymbol, groupNumber } from "@/lib/numberFormat";
 import { cn } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
 import { isConcurrencyConflict } from "@/lib/apiError";
@@ -756,7 +756,7 @@ const ContractDetail = ({ mode = "all" }: ContractDetailProps) => {
                   )}
                   {contract.paymentMilestones.length > 0 ? (
                     <span className="ml-1 text-xs text-muted-foreground">
-                      ({contract.paymentMilestones.length})
+                      ({groupNumber(contract.paymentMilestones.length)})
                     </span>
                   ) : null}
                 </TabsTrigger>
@@ -764,7 +764,7 @@ const ContractDetail = ({ mode = "all" }: ContractDetailProps) => {
                   {t("contracts.detail.tab.appendices")}
                   {appendices.length > 0 ? (
                     <span className="ml-1 text-xs text-muted-foreground">
-                      ({appendices.length})
+                      ({groupNumber(appendices.length)})
                     </span>
                   ) : null}
                 </TabsTrigger>
@@ -772,7 +772,7 @@ const ContractDetail = ({ mode = "all" }: ContractDetailProps) => {
                   {t("contracts.detail.tab.documents")}
                   {attachments.length > 0 ? (
                     <span className="ml-1 text-xs text-muted-foreground">
-                      ({attachments.length})
+                      ({groupNumber(attachments.length)})
                     </span>
                   ) : null}
                 </TabsTrigger>

@@ -453,8 +453,8 @@ export default function TenderEstimatePanel({
               {importErrors.map((error, index) => (
                 <li key={`${error.row}-${error.column}-${index}`}>
                   {t("tenders.estimate.errorLocation")
-                    .replace("{row}", error.row?.toString() ?? "—")
-                    .replace("{column}", error.column?.toString() ?? "—")}
+                    .replace("{row}", groupNumber(error.row) || "—")
+                    .replace("{column}", groupNumber(error.column) || "—")}
                   : {error.message}
                 </li>
               ))}

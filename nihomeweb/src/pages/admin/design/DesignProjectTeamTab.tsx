@@ -83,6 +83,7 @@ import {
   formatDate as formatDateInZone,
   todayIsoDate,
 } from "@/lib/displaySettings";
+import { groupNumber } from "@/lib/numberFormat";
 
 interface Props {
   operationalProjectId?: number | null;
@@ -381,7 +382,7 @@ const AssignmentAttachments = ({
       >
         <Paperclip className="mr-1.5 h-4 w-4" />
         {t("designProjects.team.attachments.title")}
-        {items.length > 0 ? ` (${items.length})` : ""}
+        {items.length > 0 ? ` (${groupNumber(items.length)})` : ""}
       </Button>
       {open ? (
         <div className="mt-2 space-y-3 rounded-md bg-muted/30 p-3">
@@ -609,7 +610,7 @@ const AssignmentComments = ({
       >
         <MessageSquare className="mr-1.5 h-4 w-4" />
         {t("designProjects.team.comments.title")}
-        {items.length > 0 ? ` (${items.length})` : ""}
+        {items.length > 0 ? ` (${groupNumber(items.length)})` : ""}
       </Button>
       {open ? (
         <div
@@ -1598,7 +1599,7 @@ export const OperationalProjectTeamPanel = ({
           <div className="mt-5 border-t pt-4">
             <h3 className="text-sm font-semibold text-foreground">
               {t("designProjects.team.endedMembers")}{" "}
-              <Badge variant="outline">{endedMembers.length}</Badge>
+              <Badge variant="outline">{groupNumber(endedMembers.length)}</Badge>
             </h3>
             <div className="mt-2 grid gap-2 md:grid-cols-2">
               {endedMembers.map((member) => (

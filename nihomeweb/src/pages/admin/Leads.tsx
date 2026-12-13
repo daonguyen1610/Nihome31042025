@@ -62,6 +62,7 @@ import {
 } from "@/services/adminApi";
 import { formatDate, formatDateTime, todayIsoDate } from "@/lib/displaySettings";
 import { formatTime } from "@/lib/displaySettings";
+import { groupNumber } from "@/lib/numberFormat";
 
 const STATUSES: LeadStatus[] = [
   "New",
@@ -582,7 +583,7 @@ const AdminLeads = () => {
           description={
             canSeeAll || !tabCounts
               ? t("leads.subtitle")
-              : t("leads.myScopeCount").replace("{count}", total.toString())
+              : t("leads.myScopeCount").replace("{count}", groupNumber(total))
           }
           actions={
             <>
@@ -950,7 +951,8 @@ const AdminLeads = () => {
           {total > pageSize && (
             <div className="flex items-center justify-between border-t p-3 text-sm text-muted-foreground">
               <span>
-                {(page - 1) * pageSize + 1}-{Math.min(page * pageSize, total)} / {total}
+                {groupNumber((page - 1) * pageSize + 1)}-
+                {groupNumber(Math.min(page * pageSize, total))} / {groupNumber(total)}
               </span>
               <div className="flex gap-2">
                 <Button

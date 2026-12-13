@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom";
 import { ArrowUpRight, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { groupNumber } from "@/lib/numberFormat";
 
 export type StatTileTone = "indigo" | "coral" | "green" | "sky";
 
@@ -33,7 +34,7 @@ export function StatTile({
         <ArrowUpRight className="h-4 w-4" aria-hidden />
       </span>
       <span className="block break-words text-4xl font-bold leading-none tabular-nums">
-        {value}
+        {typeof value === "number" ? groupNumber(value) : value}
       </span>
       {/* 19px bold counts as large text, which the bright gradients are measured against. */}
       <span className="mt-2 block text-[19px] font-bold leading-snug">{label}</span>

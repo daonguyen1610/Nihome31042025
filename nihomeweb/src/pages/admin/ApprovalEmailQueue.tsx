@@ -16,6 +16,7 @@ import {
   type ApprovalEmailQueueItem,
   type ApprovalEmailTemplate,
 } from "@/services/adminApi";
+import { groupNumber } from "@/lib/numberFormat";
 
 const STATUSES = ["Pending", "Sending", "Sent", "NeedsAction"] as const;
 const PAGE_SIZE = 20;
@@ -217,7 +218,7 @@ export default function ApprovalEmailQueue() {
                           </div>
                         )}
                       </td>
-                      <td className="px-3 py-2 tabular-nums">{item.attemptCount}</td>
+                      <td className="px-3 py-2 tabular-nums">{groupNumber(item.attemptCount)}</td>
                       <td className="px-3 py-2">
                         {item.status === "NeedsAction" && canManage && (
                           <Button size="sm" variant="outline" onClick={() => void resend(item.id)}>

@@ -2,6 +2,7 @@ import { useConfirm } from "@/components/ui/confirmation";
 import { useCallback, useMemo, useState } from "react";
 import { useI18n } from "@/lib/i18n";
 import { useToast } from "@/hooks/use-toast";
+import { groupNumber } from "@/lib/numberFormat";
 
 export interface BulkDeleteFailure<TId extends string | number> {
   id: TId;
@@ -84,7 +85,7 @@ export function useBulkSelection<TId extends string | number>({
     const ids = Array.from(selectedIds);
     const resolvedConfirmMessage = (confirmMessage ?? t("common.confirmDeleteMany")).replace(
       "{count}",
-      ids.length.toString(),
+      groupNumber(ids.length),
     );
     if (!(await confirmAction(resolvedConfirmMessage))) return;
     setBulkDeleting(true);
@@ -99,13 +100,13 @@ export function useBulkSelection<TId extends string | number>({
       await onAfter?.({ success, failed, failures });
       if (failed === 0) {
         toast({
-          title: t("common.bulkDeleteSuccess").replace("{count}", success.toString()),
+          title: t("common.bulkDeleteSuccess").replace("{count}", groupNumber(success)),
         });
       } else {
         toast({
           title: t("common.bulkDeletePartial")
-            .replace("{success}", success.toString())
-            .replace("{failed}", failed.toString()),
+            .replace("{success}", groupNumber(success))
+            .replace("{failed}", groupNumber(failed)),
           variant: success === 0 ? "destructive" : undefined,
         });
       }

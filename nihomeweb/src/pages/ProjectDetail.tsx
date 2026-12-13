@@ -18,6 +18,7 @@ import { resolveCategoryLabel } from "@/lib/category";
 import { PageLoading, PageError } from "@/components/PageState";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import ContentBlocks from "@/components/ContentBlocks";
+import { groupNumber } from "@/lib/numberFormat";
 
 const ProjectDetail = () => {
   const { t, lang } = useI18n();
@@ -174,7 +175,7 @@ const ProjectDetail = () => {
                   {project.challenges.map((c, i) => (
                     <li key={i} className="flex gap-3 text-foreground/80 leading-relaxed">
                       <span className="w-6 h-6 rounded-full bg-gradient-primary text-white shrink-0 flex items-center justify-center text-xs font-extrabold">
-                        {i + 1}
+                        {groupNumber(i + 1)}
                       </span>
                       {c}
                     </li>

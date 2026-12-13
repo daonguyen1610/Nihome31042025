@@ -437,7 +437,7 @@ public sealed class KpiService(
                 new Dictionary<string, string>
                 {
                     ["period"] = $"{year:D4}-{month:D2}",
-                    ["count"] = lowScoreCount.ToString(CultureInfo.InvariantCulture),
+                    ["count"] = lowScoreCount.ToString("#,##0", CultureInfo.InvariantCulture),
                 },
                 "KpiPeriod",
                 period.Id,

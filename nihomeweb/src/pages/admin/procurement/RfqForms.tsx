@@ -751,7 +751,7 @@ export function RfqEvaluationForm({
               <dt className="text-muted-foreground">
                 {t("rfq.scoring.commercialWeight")} · {detail.scoring.commercialWeight}%
               </dt>
-              <dd>{commercialScore}</dd>
+              <dd>{groupNumber(commercialScore)}</dd>
             </div>
           </dl>
           <p className="mt-3 border-t pt-3 font-semibold">
@@ -1019,9 +1019,9 @@ export function RfqBatchAwardForm({
                       {requests.map((item) => (
                         <option key={item.lineId} value={item.lineId}>
                           {item.materialRequestCode} · {t("rfq.award.requestedShort")}:{" "}
-                          {item.requestedQuantity} · {t("rfq.award.allocatedShort")}:{" "}
-                          {item.alreadyAllocatedQuantity} · {t("rfq.award.remainingShort")}:{" "}
-                          {item.remainingQuantity}
+                          {groupNumber(item.requestedQuantity)} · {t("rfq.award.allocatedShort")}:{" "}
+                          {groupNumber(item.alreadyAllocatedQuantity)} ·{" "}
+                          {t("rfq.award.remainingShort")}: {groupNumber(item.remainingQuantity)}
                         </option>
                       ))}
                     </select>

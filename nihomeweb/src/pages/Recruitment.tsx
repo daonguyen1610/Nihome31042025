@@ -25,6 +25,7 @@ import {
 } from "@/hooks/useContentApi";
 import { contentApi } from "@/services/contentApi";
 import { useI18n } from "@/lib/i18n";
+import { groupNumber } from "@/lib/numberFormat";
 
 type ApplicationForm = {
   candidateName: string;
@@ -253,7 +254,7 @@ const Recruitment = () => {
             <div className="max-w-xl">
               <p className="eyebrow text-primary mb-6">{t("rec.positions.eyebrow")}</p>
               <h2 className="font-display text-4xl md:text-5xl font-extrabold leading-[1.05] tracking-tight">
-                {positions.length} {t("rec.positions.countA")}{" "}
+                {groupNumber(positions.length)} {t("rec.positions.countA")}{" "}
                 <span className="text-gradient-primary">{t("rec.positions.countB")}</span>.
               </h2>
             </div>

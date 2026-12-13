@@ -23,6 +23,7 @@ import {
   type BoqLibraryTemplate,
 } from "@/services/adminApi";
 import { PageHeader } from "@/components/admin/ListLayout";
+import { groupNumber } from "@/lib/numberFormat";
 
 type Selection = { code: string; sheet?: string };
 
@@ -103,7 +104,7 @@ const BoqTemplateLibrary = () => {
           {["download", "fill", "upload"].map((step, index) => (
             <li key={step} className="flex gap-2">
               <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-semibold text-primary-foreground">
-                {index + 1}
+                {groupNumber(index + 1)}
               </span>
               <span>{t(`boqLibrary.step.${step}`)}</span>
             </li>

@@ -33,6 +33,7 @@ import {
 import { formatDate, MILESTONE_STATUS_STYLES, MilestoneDraft } from "./contractDetailShared";
 import MilestonePaymentDemands from "./PaymentDemands";
 import { usePaymentDemands } from "./usePaymentDemands";
+import { groupNumber } from "@/lib/numberFormat";
 
 /** Contract states in which the server asks a customer for money. */
 const RECEIVABLE_STATUSES: ContractResponse["status"][] = [
@@ -296,7 +297,9 @@ export const EditScheduleTab = ({
               data-testid={`contract-detail-milestone-${index}`}
             >
               <div className="flex items-center justify-between gap-2">
-                <span className="text-sm font-semibold text-muted-foreground">#{index + 1}</span>
+                <span className="text-sm font-semibold text-muted-foreground">
+                  #{groupNumber(index + 1)}
+                </span>
                 <div className="flex gap-1">
                   <Button
                     type="button"

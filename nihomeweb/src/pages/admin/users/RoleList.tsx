@@ -69,6 +69,7 @@ import {
   type RolePermissionsResponse,
   type RoleResponse,
 } from "@/services/rbacApi";
+import { groupNumber } from "@/lib/numberFormat";
 
 const PERM_MANAGE = "rbac.roles.manage";
 // Mirror of backend CreateRoleRequest regex.
@@ -574,7 +575,7 @@ export default function RoleList() {
                   <div className="border-b p-3">
                     <div className="mb-2 flex items-center justify-between gap-2">
                       <h2 className="text-sm font-semibold">{t("adminRbac.rolesTitle")}</h2>
-                      <Badge variant="secondary">{permissionSets.length}</Badge>
+                      <Badge variant="secondary">{groupNumber(permissionSets.length)}</Badge>
                     </div>
                     <Label className="sr-only" htmlFor="rbac-role-search">
                       {t("adminRbac.roleSearch")}
@@ -600,7 +601,7 @@ export default function RoleList() {
                         <section key={section.key} className="space-y-1">
                           <div className="flex items-center justify-between px-2 pb-1 pt-3 text-xs font-semibold text-muted-foreground">
                             <span>{section.label}</span>
-                            <span>{section.sets.length}</span>
+                            <span>{groupNumber(section.sets.length)}</span>
                           </div>
                           {section.sets.map((set) => {
                             const roleSet = setOf(set.key);
@@ -638,10 +639,10 @@ export default function RoleList() {
                                 <span className="mt-2 flex items-center gap-3 text-xs text-muted-foreground">
                                   <span className="flex items-center gap-1">
                                     <Users className="h-3.5 w-3.5" />
-                                    {setUserCount(set)}
+                                    {groupNumber(setUserCount(set))}
                                   </span>
                                   <span>
-                                    {roleSet?.size ?? 0}/{allPerms.length}{" "}
+                                    {groupNumber(roleSet?.size ?? 0)}/{groupNumber(allPerms.length)}{" "}
                                     {t("adminRbac.permissionsShort")}
                                   </span>
                                   {set.role.isSystem && (
@@ -701,10 +702,12 @@ export default function RoleList() {
                               </span>
                             )}
                             <span className="rounded-full bg-muted px-2.5 py-1">
-                              {setUserCount(selectedSetInfo)} {t("adminRbac.usersAbbrev")}
+                              {groupNumber(setUserCount(selectedSetInfo))}{" "}
+                              {t("adminRbac.usersAbbrev")}
                             </span>
                             <span className="rounded-full bg-muted px-2.5 py-1">
-                              {selectedSet.size}/{allPerms.length} {t("adminRbac.permissionsShort")}
+                              {groupNumber(selectedSet.size)}/{groupNumber(allPerms.length)}{" "}
+                              {t("adminRbac.permissionsShort")}
                             </span>
                           </div>
                           {!selectedRole.isSystem && !selectedRole.grantsByDepartment && (
@@ -843,8 +846,8 @@ export default function RoleList() {
                       </div>
                       <p className="text-xs text-muted-foreground sm:col-span-2">
                         {t("adminRbac.filter.showing")
-                          .replace("{shown}", String(perms.length))
-                          .replace("{total}", String(allPerms.length))}
+                          .replace("{shown}", groupNumber(perms.length))
+                          .replace("{total}", groupNumber(allPerms.length))}
                       </p>
                     </div>
 
@@ -871,7 +874,7 @@ export default function RoleList() {
                                     {t(`adminRbac.module.${module}`)}
                                   </span>
                                   <span className="block text-xs text-muted-foreground">
-                                    {granted}/{modulePermissions.length}{" "}
+                                    {groupNumber(granted)}/{groupNumber(modulePermissions.length)}{" "}
                                     {t("adminRbac.permissionsGranted")}
                                   </span>
                                 </span>
@@ -899,7 +902,7 @@ export default function RoleList() {
                                         className="mt-0.5 w-6 shrink-0 text-right font-mono text-xs tabular-nums text-muted-foreground"
                                         aria-hidden="true"
                                       >
-                                        {index + 1}.
+                                        {groupNumber(index + 1)}.
                                       </span>
                                       <Checkbox
                                         id={inputId}
@@ -983,8 +986,9 @@ export default function RoleList() {
                       >
                         <span className="block text-sm font-semibold">{groupName(group)}</span>
                         <span className="mt-1 block text-xs text-muted-foreground">
-                          {group.roleCount} {t("adminRbac.groups.roles")} ·{" "}
-                          {group.baselinePermissions.length} {t("adminRbac.permissionsShort")}
+                          {groupNumber(group.roleCount)} {t("adminRbac.groups.roles")} ·{" "}
+                          {groupNumber(group.baselinePermissions.length)}{" "}
+                          {t("adminRbac.permissionsShort")}
                         </span>
                       </button>
                     ))}
@@ -1072,8 +1076,9 @@ export default function RoleList() {
                             )}
                           </span>
                           <span className="mt-1 block text-xs text-muted-foreground">
-                            {setOf(selectedGroupDeptSet.key)?.size ?? 0}{" "}
-                            {t("adminRbac.permissionsShort")} · {setUserCount(selectedGroupDeptSet)}{" "}
+                            {groupNumber(setOf(selectedGroupDeptSet.key)?.size ?? 0)}{" "}
+                            {t("adminRbac.permissionsShort")} ·{" "}
+                            {groupNumber(setUserCount(selectedGroupDeptSet))}{" "}
                             {t("adminRbac.usersAbbrev")}
                           </span>
                         </button>
@@ -1090,7 +1095,7 @@ export default function RoleList() {
                             {t("adminRbac.groups.membersHelp")}
                           </p>
                         </div>
-                        <Badge variant="secondary">{selectedGroupRoles.length}</Badge>
+                        <Badge variant="secondary">{groupNumber(selectedGroupRoles.length)}</Badge>
                       </div>
                       {selectedGroupRoles.length === 0 ? (
                         <p className="rounded-lg border border-dashed p-4 text-center text-sm text-muted-foreground">
@@ -1113,7 +1118,7 @@ export default function RoleList() {
                                 {role.labelKey ? t(role.labelKey) : role.name}
                               </span>
                               <span className="mt-1 block text-xs text-muted-foreground">
-                                {role.code} · {role.permissionCount}{" "}
+                                {role.code} · {groupNumber(role.permissionCount)}{" "}
                                 {t("adminRbac.permissionsShort")}
                               </span>
                             </button>
@@ -1183,8 +1188,8 @@ export default function RoleList() {
                   </FieldScope>
                   <p className="text-xs text-muted-foreground sm:col-span-2 lg:col-span-2">
                     {t("adminRbac.filter.showing")
-                      .replace("{shown}", String(perms.length))
-                      .replace("{total}", String(allPerms.length))}
+                      .replace("{shown}", groupNumber(perms.length))
+                      .replace("{total}", groupNumber(allPerms.length))}
                   </p>
                 </section>
 
@@ -1214,7 +1219,8 @@ export default function RoleList() {
                               </div>
                             )}
                             <div className="mt-0.5 text-xs font-normal normal-case text-muted-foreground [overflow-wrap:anywhere]">
-                              {setCode(set)} · {setUserCount(set)} {t("adminRbac.usersAbbrev")}
+                              {setCode(set)} · {groupNumber(setUserCount(set))}{" "}
+                              {t("adminRbac.usersAbbrev")}
                             </div>
                             {set.role.isSystem ? (
                               <Badge
@@ -1326,7 +1332,7 @@ export default function RoleList() {
                               </h3>
                             </div>
                             <p className="mt-0.5 text-xs text-muted-foreground [overflow-wrap:anywhere]">
-                              {setCode(permSet)} · {setUserCount(permSet)}{" "}
+                              {setCode(permSet)} · {groupNumber(setUserCount(permSet))}{" "}
                               {t("adminRbac.usersAbbrev")}
                             </p>
                           </div>
@@ -1387,7 +1393,7 @@ export default function RoleList() {
                             <span className="text-muted-foreground">
                               {t("adminRbac.permissionColumn")}
                               <span className="ml-2 text-xs">
-                                ({grantedCount}/{perms.length})
+                                ({groupNumber(grantedCount)}/{groupNumber(perms.length)})
                               </span>
                             </span>
                             <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-180" />

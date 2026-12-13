@@ -85,6 +85,7 @@ import {
   type UpdateAsBuiltDocumentRequest,
 } from "@/services/adminApi";
 import { formatDateTime as formatDateTimeInZone } from "@/lib/displaySettings";
+import { groupNumber } from "@/lib/numberFormat";
 
 const ASBUILT_STATUSES: AsBuiltStatus[] = [
   "Draft",
@@ -388,10 +389,10 @@ export function AsBuiltDocumentsPanel({
       const deletedCount = res.data.deletedIds?.length ?? 0;
       const skippedCount = res.data.skippedIds?.length ?? 0;
       toast({
-        title: t("asbuilt.toast.bulkDeleted").replace("{count}", String(deletedCount)),
+        title: t("asbuilt.toast.bulkDeleted").replace("{count}", groupNumber(deletedCount)),
         description:
           skippedCount > 0
-            ? t("asbuilt.toast.bulkSkipped").replace("{count}", String(skippedCount))
+            ? t("asbuilt.toast.bulkSkipped").replace("{count}", groupNumber(skippedCount))
             : undefined,
       });
       await load();
@@ -592,8 +593,8 @@ export function AsBuiltDocumentsPanel({
             const subLabel =
               s.key === "completeness" && totalRequired > 0
                 ? t("asbuilt.stats.completenessValue")
-                    .replace("{done}", String(completedRequired))
-                    .replace("{total}", String(totalRequired))
+                    .replace("{done}", groupNumber(completedRequired))
+                    .replace("{total}", groupNumber(totalRequired))
                 : null;
             return (
               <ConstructionStatTile
@@ -723,7 +724,7 @@ export function AsBuiltDocumentsPanel({
         {canManage && selected.size > 0 && (
           <div className="flex items-center justify-between rounded-lg border bg-muted/40 px-4 py-2">
             <span className="text-sm">
-              {selected.size} / {deletableRows.length}
+              {groupNumber(selected.size)} / {groupNumber(deletableRows.length)}
             </span>
             <Button
               variant="destructiveOutline"
@@ -732,7 +733,7 @@ export function AsBuiltDocumentsPanel({
               data-testid="asbuilt-bulk-delete"
             >
               <Trash2 className="mr-2 h-4 w-4" />
-              {t("asbuilt.action.bulkDelete").replace("{count}", String(selected.size))}
+              {t("asbuilt.action.bulkDelete").replace("{count}", groupNumber(selected.size))}
             </Button>
           </div>
         )}
@@ -1334,7 +1335,7 @@ export function AsBuiltDocumentsPanel({
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>
-              {t("asbuilt.confirm.bulkDelete.title").replace("{count}", String(selected.size))}
+              {t("asbuilt.confirm.bulkDelete.title").replace("{count}", groupNumber(selected.size))}
             </AlertDialogTitle>
             <AlertDialogDescription>
               {t("asbuilt.confirm.bulkDelete.body").replace(
@@ -1343,7 +1344,8 @@ export function AsBuiltDocumentsPanel({
                   .filter((r) => selected.has(r.id))
                   .slice(0, 3)
                   .map((r) => `${r.documentCode} — ${r.title}`)
-                  .join(", ") + (selected.size > 3 ? ` … (+${selected.size - 3})` : ""),
+                  .join(", ") +
+                  (selected.size > 3 ? ` … (+${groupNumber(selected.size - 3)})` : ""),
               )}
             </AlertDialogDescription>
           </AlertDialogHeader>

@@ -37,6 +37,7 @@ import {
   type MasterDataOption,
 } from "@/services/adminApi";
 import { formatDate as formatDateInZone } from "@/lib/displaySettings";
+import { groupNumber } from "@/lib/numberFormat";
 
 const formatDate = (iso?: string | null, lang: string = "vi"): string => {
   if (!iso) return "—";
@@ -233,7 +234,7 @@ export const RevisionsPanel = ({
               <p className="text-xs text-muted-foreground">
                 {rows.length === 0
                   ? t("drawingRevision.empty")
-                  : `${rows.length} × ${t("drawingRevision.field.number")}`}
+                  : `${groupNumber(rows.length)} × ${t("drawingRevision.field.number")}`}
               </p>
               {canManage ? (
                 <Button

@@ -186,7 +186,7 @@ public sealed class MaterialSampleService(
         if (comment is null && result != MaterialSampleResult.Passed)
             throw Error(MaterialSampleCodes.FieldRequired, "Nhập ý kiến của CĐT hoặc TVGS.", "comment");
         if (comment?.Length > ResultCommentMax)
-            throw Error(MaterialSampleCodes.FieldInvalid, $"Ý kiến tối đa {ResultCommentMax} ký tự.", "comment");
+            throw Error(MaterialSampleCodes.FieldInvalid, $"Ý kiến tối đa {ResultCommentMax:#,##0} ký tự.", "comment");
         if (request.Confirmation is null || request.Confirmation.Length == 0)
             throw Error(MaterialSampleCodes.FileRequired, "Đính kèm bản xác nhận của CĐT hoặc TVGS.", "confirmation");
         var stored = new List<BusinessDocumentUploadResponse>();
@@ -320,7 +320,7 @@ public sealed class MaterialSampleService(
     {
         // The columns hold 260 and 200 characters, and both values come from the client.
         if (Path.GetFileName(file.FileName).Length > FileNameMax || file.ContentType?.Length > ContentTypeMax)
-            throw Error(MaterialSampleCodes.FileInvalid, $"Tên tệp quá dài. Đổi tên tệp ngắn hơn {FileNameMax} ký tự rồi tải lên lại.", field);
+            throw Error(MaterialSampleCodes.FileInvalid, $"Tên tệp quá dài. Đổi tên tệp ngắn hơn {FileNameMax:#,##0} ký tự rồi tải lên lại.", field);
         try
         {
             var uploaded = await storage.StoreAsync(file, BusinessDocumentArea.MaterialSamples, ct);
@@ -389,7 +389,7 @@ public sealed class MaterialSampleService(
     {
         if (string.IsNullOrWhiteSpace(value)) throw Error(MaterialSampleCodes.FieldRequired, missing, field);
         var text = value.Trim();
-        return text.Length <= max ? text : throw Error(MaterialSampleCodes.FieldInvalid, $"Tối đa {max} ký tự.", field);
+        return text.Length <= max ? text : throw Error(MaterialSampleCodes.FieldInvalid, $"Tối đa {max:#,##0} ký tự.", field);
     }
 
     private IQueryable<MaterialSample> Query() => db.MaterialSamples

@@ -46,6 +46,7 @@ import {
 } from "@/services/adminApi";
 import { formatDate as formatDateInZone } from "@/lib/displaySettings";
 import { IfcApprovalPanel } from "./IfcApprovalPanel";
+import { groupNumber } from "@/lib/numberFormat";
 
 const STATUS_BADGE: Record<IfcReleaseStatus, string> = {
   Draft: "border-border bg-muted/30 text-foreground",
@@ -442,8 +443,8 @@ export const IfcReleasesTab = ({ project }: Props) => {
                       {row.title}
                     </p>
                     <p className="mt-0.5 text-xs text-muted-foreground">
-                      {row.items.length} × {t("ifcRelease.field.items")} · {row.recipients.length} ×{" "}
-                      {t("ifcRelease.field.recipients")}
+                      {groupNumber(row.items.length)} × {t("ifcRelease.field.items")} ·{" "}
+                      {groupNumber(row.recipients.length)} × {t("ifcRelease.field.recipients")}
                     </p>
                     {row.approval.currentApproverName ? (
                       <p className="mt-0.5 text-xs text-warning-strong">
@@ -546,7 +547,7 @@ export const IfcReleasesTab = ({ project }: Props) => {
                   {canManage && isDraft && eligibleDrawings.length > 0 ? (
                     <details className="mt-2 rounded-md border border-border bg-muted/40 p-2 text-xs">
                       <summary className="cursor-pointer font-medium text-foreground">
-                        {t("ifcRelease.action.addDrawing")} ({eligibleDrawings.length})
+                        {t("ifcRelease.action.addDrawing")} ({groupNumber(eligibleDrawings.length)})
                       </summary>
                       <div className="mt-2 max-h-40 space-y-1 overflow-auto">
                         {eligibleDrawings.map((d) => (
@@ -824,6 +825,6 @@ const StatPill = ({
       {icon}
       {label}
     </p>
-    <p className="mt-0.5 text-lg font-semibold leading-none">{value}</p>
+    <p className="mt-0.5 text-lg font-semibold leading-none">{groupNumber(value)}</p>
   </div>
 );

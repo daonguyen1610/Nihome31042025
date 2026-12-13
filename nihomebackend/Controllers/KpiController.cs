@@ -253,7 +253,7 @@ public class KpiController(
             if (userId is null) return Unauthorized();
             var result = await service.CalculateAllAsync(year, month, userId.Value, ct);
             Audit("kpi.calculate-all", "KpiPeriod", $"{year:D4}-{month:D2}",
-                $"Calculated {result.CalculatedCount} KPI periods of {year:D4}-{month:D2}.", result);
+                $"Calculated {result.CalculatedCount:#,##0} KPI periods of {year:D4}-{month:D2}.", result);
             return Ok(result);
         });
 
@@ -270,7 +270,7 @@ public class KpiController(
             if (userId is null) return Unauthorized();
             var result = await service.LockAllAsync(year, month, request, userId.Value, ct);
             Audit("kpi.period.lock-all", "KpiPeriod", $"{year:D4}-{month:D2}",
-                $"Locked {result.LockedCount} KPI periods of {year:D4}-{month:D2}; {result.Blocked.Count} blocked: {request.Note.Trim()}",
+                $"Locked {result.LockedCount:#,##0} KPI periods of {year:D4}-{month:D2}; {result.Blocked.Count:#,##0} blocked: {request.Note.Trim()}",
                 new { result.LockedCount, result.AlreadyLockedCount, Blocked = result.Blocked.Select(item => new { item.UserId, item.Blockers }) });
             return Ok(result);
         });

@@ -633,7 +633,7 @@ public class HandoverRecordService(
     private static void EnsureLength(string? value, int maxLength, string field)
     {
         if (value?.Trim().Length > maxLength)
-            throw new HandoverRecordOperationException($"{field} không được vượt quá {maxLength} ký tự.");
+            throw new HandoverRecordOperationException($"{field} không được vượt quá {maxLength:#,##0} ký tự.");
     }
 
     private static string? TrimOrNull(string? value) =>

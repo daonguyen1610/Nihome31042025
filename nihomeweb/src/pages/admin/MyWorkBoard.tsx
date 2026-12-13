@@ -17,6 +17,7 @@ import { statusToneClass } from "./construction/constructionStatus";
 import { newIdempotencyKey } from "@/lib/api";
 import { operationalProjectsApi } from "@/services/admin/operationalProjectsApi";
 import type { MyWorkItem } from "@/services/admin/myWorkApi";
+import { groupNumber } from "@/lib/numberFormat";
 
 const COLUMNS = ["todo", "doing", "review", "done"] as const;
 type Column = (typeof COLUMNS)[number];
@@ -141,7 +142,7 @@ export default function MyWorkBoard({
               <h2 id={`my-work-board-${column}`} className="px-1 text-sm font-semibold">
                 {columnName(column)}{" "}
                 <span className="font-normal tabular-nums text-muted-foreground">
-                  ({cards.length})
+                  ({groupNumber(cards.length)})
                 </span>
               </h2>
               {cards.length === 0 && (

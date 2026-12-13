@@ -25,6 +25,7 @@ import {
   type ProjectDocumentResponse,
 } from "@/services/adminApi";
 import { formatDateTime } from "@/lib/displaySettings";
+import { groupNumber } from "@/lib/numberFormat";
 
 interface Props {
   projectId: number;
@@ -303,7 +304,7 @@ export const ConceptDossierPanel = ({
               <p className="min-w-0 flex-1 basis-64">
                 {t(state.key)
                   .replace("{revision}", revisionLabel)
-                  .replace("{count}", String(state.count))}
+                  .replace("{count}", groupNumber(state.count))}
               </p>
               {leadsToReviews ? (
                 <Button className="min-h-11" onClick={onOpenReviews}>

@@ -19,6 +19,7 @@ import {
 import { useAppDispatch, useAppSelector } from "@/store";
 import type { NotificationDto } from "@/services/notificationApi";
 import { formatRelativeTime, moduleIcon } from "@/components/layout/notificationUtils";
+import { groupNumber } from "@/lib/numberFormat";
 
 const PAGE_SIZE = 20;
 
@@ -93,7 +94,7 @@ const Notifications = () => {
           <div>
             <h1 className="text-2xl font-semibold text-foreground">{t("notify.pageTitle")}</h1>
             <p className="mt-1 text-sm text-muted-foreground">
-              {t("notify.unreadCount").replace("{count}", unreadCount.toString())}
+              {t("notify.unreadCount").replace("{count}", groupNumber(unreadCount))}
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">

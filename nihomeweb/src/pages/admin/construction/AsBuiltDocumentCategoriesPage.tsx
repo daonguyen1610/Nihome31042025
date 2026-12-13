@@ -59,6 +59,7 @@ import {
 } from "@/components/ui/table";
 import { PageHeader } from "@/components/admin/ListLayout";
 import { Badge } from "@/components/ui/badge";
+import { groupNumber } from "@/lib/numberFormat";
 
 type StatusFilter = "all" | "active" | "inactive";
 
@@ -304,7 +305,7 @@ export default function AsBuiltDocumentCategoriesPage() {
               <div key={stat.key} className="rounded-xl border bg-card p-4">
                 <div className="flex items-center justify-between gap-3">
                   <div>
-                    <p className="text-2xl font-semibold tabular-nums">{stat.value}</p>
+                    <p className="text-2xl font-semibold tabular-nums">{groupNumber(stat.value)}</p>
                     <p className="mt-1 text-xs text-muted-foreground">{stat.label}</p>
                   </div>
                   <div className="rounded-lg bg-primary/10 p-2 text-primary">
@@ -367,8 +368,8 @@ export default function AsBuiltDocumentCategoriesPage() {
           </div>
           <p className="mt-3 text-xs text-muted-foreground">
             {t("asbuiltCat.resultCount")
-              .replace("{shown}", String(filtered.length))
-              .replace("{total}", String(items.length))}
+              .replace("{shown}", groupNumber(filtered.length))
+              .replace("{total}", groupNumber(items.length))}
           </p>
         </section>
 
@@ -412,7 +413,7 @@ export default function AsBuiltDocumentCategoriesPage() {
                       <p className="mt-1 text-xs text-muted-foreground">
                         {t("asbuiltCat.documentCount").replace(
                           "{count}",
-                          String(item.documentCount),
+                          groupNumber(item.documentCount),
                         )}
                       </p>
                     </div>
@@ -429,7 +430,9 @@ export default function AsBuiltDocumentCategoriesPage() {
                     </div>
                     <div>
                       <dt className="text-muted-foreground">{t("asbuiltCat.field.sortOrder")}</dt>
-                      <dd className="mt-1 font-medium tabular-nums">{item.sortOrder}</dd>
+                      <dd className="mt-1 font-medium tabular-nums">
+                        {groupNumber(item.sortOrder)}
+                      </dd>
                     </div>
                   </dl>
                   {canManage && (
@@ -497,7 +500,7 @@ export default function AsBuiltDocumentCategoriesPage() {
                       </TableCell>
                       <TableCell className="font-medium">{localizedName(item, lang)}</TableCell>
                       <TableCell className="text-center tabular-nums">
-                        {item.documentCount}
+                        {groupNumber(item.documentCount)}
                       </TableCell>
                       <TableCell className="text-center">
                         {item.isRequired ? (
@@ -519,7 +522,7 @@ export default function AsBuiltDocumentCategoriesPage() {
                           </ConstructionStatusBadge>
                         )}
                       </TableCell>
-                      <TableCell className="text-center">{item.sortOrder}</TableCell>
+                      <TableCell className="text-center">{groupNumber(item.sortOrder)}</TableCell>
                       {canManage && (
                         <TableCell>
                           <div className="flex items-center justify-end gap-1">

@@ -31,7 +31,7 @@ import { ADMIN_PERMS } from "@/lib/adminPermissions";
 import { extractApiError } from "@/lib/apiError";
 import { useI18n, type Lang } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
-import { formatVnd, formatVndWithSymbol } from "@/lib/numberFormat";
+import { formatVnd, formatVndWithSymbol, groupNumber } from "@/lib/numberFormat";
 import { operationalProjectStatusClass } from "@/lib/operationalProjectStatus";
 import { adminApi } from "@/services/adminApi";
 import type {
@@ -202,7 +202,7 @@ function Figure({
           tone === "danger" && value !== 0 && value !== "—" && "text-danger-strong",
         )}
       >
-        {value}
+        {typeof value === "number" ? groupNumber(value) : value}
       </dd>
       {hint && <dd className="mt-0.5 text-xs text-muted-foreground">{hint}</dd>}
     </div>
@@ -230,7 +230,7 @@ function Ledger({
             {labelFormatter ? labelFormatter(key) : key}
           </dt>
           <dd className="shrink-0 font-medium tabular-nums">
-            {valueFormatter ? valueFormatter(value) : value}
+            {valueFormatter ? valueFormatter(value) : groupNumber(value)}
           </dd>
         </div>
       ))}
@@ -338,7 +338,7 @@ function ProjectRow({ report, href }: { report: ProjectOperationalReportResponse
           <span className="font-normal text-muted-foreground xl:sr-only">
             {t("projectReports.overdue")}:{" "}
           </span>
-          {overdue ?? "—"}
+          {groupNumber(overdue) || "—"}
         </p>
         <span className="hidden items-center justify-end xl:flex">
           <ChevronRight className="h-4 w-4 text-muted-foreground" aria-hidden />

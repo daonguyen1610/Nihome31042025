@@ -21,6 +21,7 @@ import { useAppDispatch, useAppSelector } from "@/store";
 import { setUser } from "@/store/authSlice";
 import { meApi, type UserDocumentResponse } from "@/services/meApi";
 import { newIdempotencyKey } from "@/lib/api";
+import { groupNumber } from "@/lib/numberFormat";
 
 interface FormData {
   fullName: string;
@@ -35,9 +36,9 @@ const DOCUMENT_TYPES = [
 ];
 
 const formatBytes = (n: number): string => {
-  if (n < 1024) return `${n} B`;
-  if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`;
-  return `${(n / 1024 / 1024).toFixed(2)} MB`;
+  if (n < 1024) return `${groupNumber(n)} B`;
+  if (n < 1024 * 1024) return `${groupNumber((n / 1024).toFixed(1))} KB`;
+  return `${groupNumber((n / 1024 / 1024).toFixed(2))} MB`;
 };
 
 const extractError = (err: unknown, fallback: string): string => {
@@ -316,7 +317,7 @@ const DocumentsCard = () => {
     setUploading(false);
     if (okCount > 0) {
       toast({
-        title: `${t("profile.uploaded") || "Đã tải lên"} ${okCount} ${
+        title: `${t("profile.uploaded") || "Đã tải lên"} ${groupNumber(okCount)} ${
           t("profile.fileSuffix") || "tệp"
         }`,
       });

@@ -54,7 +54,7 @@ export const NumberInput = React.forwardRef<HTMLInputElement, React.ComponentPro
           const raw = event.target.value;
           if (/[^\d.,\s-]/.test(raw)) return;
           const grouped = groupTyped(text, raw, 20, allowNegative);
-          keepCaret(raw, grouped, event.target.selectionStart);
+          keepCaret(text, raw, grouped, event.target.selectionStart);
           setTyped(grouped);
           const target = {
             value: readTyped(grouped, allowNegative),

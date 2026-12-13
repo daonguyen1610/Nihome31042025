@@ -34,6 +34,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { rowAction } from "@/lib/utils";
+import { groupNumber } from "@/lib/numberFormat";
 
 // ─── Types ───────────────────────────────────────────────────────
 
@@ -159,7 +160,7 @@ function SectionsEditor({
         <span className="w-1 h-4 rounded-full bg-destructive" />
         {t("svc.admin.sections")}
         <span className="ml-auto text-muted-foreground font-normal normal-case tracking-normal text-xs">
-          {form.sections.length}
+          {groupNumber(form.sections.length)}
         </span>
       </h3>
 
@@ -169,7 +170,7 @@ function SectionsEditor({
             {/* Section header row */}
             <div className="flex items-center gap-2 mb-3">
               <span className="w-6 h-6 rounded-full bg-danger-soft text-destructive text-xs font-bold flex items-center justify-center shrink-0">
-                {si + 1}
+                {groupNumber(si + 1)}
               </span>
               <input
                 aria-label={t("a11yUi.sectionHeading")}
@@ -300,7 +301,7 @@ function IntroBlocksEditor({
         <span className="w-1 h-4 rounded-full bg-destructive" />
         {t("svc.admin.introBlocks")}
         <span className="ml-auto text-muted-foreground font-normal normal-case tracking-normal text-xs">
-          {form.introBlocks.length}
+          {groupNumber(form.introBlocks.length)}
         </span>
       </h3>
 
@@ -309,10 +310,10 @@ function IntroBlocksEditor({
           <div key={i} className="rounded-xl border border-border bg-muted/30 p-4 space-y-3">
             <div className="flex items-center gap-2">
               <span className="w-6 h-6 rounded-full bg-danger-soft text-destructive text-xs font-bold flex items-center justify-center shrink-0">
-                {i + 1}
+                {groupNumber(i + 1)}
               </span>
               <span className="text-xs font-semibold text-muted-foreground flex-1">
-                {t("svc.admin.introBlock")} {i + 1}
+                {t("svc.admin.introBlock")} {groupNumber(i + 1)}
               </span>
               <button
                 type="button"
@@ -572,7 +573,7 @@ const AdminServices = () => {
           <div>
             <h1 className="text-2xl font-semibold">{t("svc.admin.title")}</h1>
             <p className="text-xs italic text-muted-foreground">
-              {filtered.length} / {items.length}
+              {groupNumber(filtered.length)} / {groupNumber(items.length)}
             </p>
           </div>
           <Button onClick={startCreate}>
@@ -958,7 +959,7 @@ const AdminServices = () => {
                     <span className="w-1 h-4 rounded-full bg-destructive" />
                     {t("svc.admin.highlights")}
                     <span className="ml-auto text-muted-foreground font-normal normal-case tracking-normal text-xs">
-                      {form.highlights.length}
+                      {groupNumber(form.highlights.length)}
                     </span>
                   </h3>
                   <div className="space-y-2">
@@ -1079,7 +1080,7 @@ const AdminServices = () => {
                   <div>
                     <div className="text-xs text-muted-foreground">
                       {t("svc.admin.highlights")}
-                      <span className="ml-1">({previewRow.highlights.length})</span>
+                      <span className="ml-1">({groupNumber(previewRow.highlights.length)})</span>
                     </div>
                     <ul className="mt-1 list-disc space-y-0.5 pl-5">
                       {previewRow.highlights.map((h, i) => (
@@ -1093,7 +1094,7 @@ const AdminServices = () => {
                   <div>
                     <div className="text-xs text-muted-foreground">
                       {t("svc.admin.sections")}
-                      <span className="ml-1">({previewRow.sections.length})</span>
+                      <span className="ml-1">({groupNumber(previewRow.sections.length)})</span>
                     </div>
                     <ul className="mt-1 space-y-1 pl-1">
                       {previewRow.sections.map((sec, i) => (

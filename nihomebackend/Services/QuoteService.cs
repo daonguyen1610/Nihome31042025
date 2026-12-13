@@ -952,7 +952,7 @@ public class QuoteService(
             ? string.Join("\n", boqLines.Take(EmailQuoteLineLimit).Select(item =>
                 $"- {(item.Name.Length > EmailQuoteNameLimit ? item.Name[..EmailQuoteNameLimit] + "…" : item.Name)}: {item.Quantity:N2} {item.Unit} × {item.UnitPrice.ToString("N0", culture)} {currency} = {item.Amount.ToString("N0", culture)} {currency}")
                 .Concat(boqLines.Count > EmailQuoteLineLimit
-                    ? [$"… và {boqLines.Count - EmailQuoteLineLimit} hạng mục khác. Chi tiết đầy đủ {boqLines.Count} hạng mục trong file {quote.Code}.xlsx đính kèm."]
+                    ? [$"… và {boqLines.Count - EmailQuoteLineLimit:#,##0} hạng mục khác. Chi tiết đầy đủ {boqLines.Count:#,##0} hạng mục trong file {quote.Code}.xlsx đính kèm."]
                     : []))
             : $"Diện tích: {quote.AreaSqm:N2} m²; đơn giá: {quote.UnitPricePerSqm?.ToString("N0", culture)} {currency}/m².";
         var tokens = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)

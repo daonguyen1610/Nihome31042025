@@ -28,6 +28,7 @@ import {
 import { createCsvFilename, downloadCsv } from "@/lib/exportCsv";
 import { matchesSearch } from "@/lib/utils";
 import { resolveCategoryLabel } from "@/lib/category";
+import { groupNumber } from "@/lib/numberFormat";
 
 const PROJECT_STATUS_STYLES = {
   ongoing: "border-warning/40 bg-warning-soft text-warning-strong",
@@ -154,7 +155,7 @@ const AdminProjects = () => {
           <div>
             <h1 className="text-2xl font-semibold">{t("nav.websiteProjects")}</h1>
             <p className="text-xs italic text-muted-foreground">
-              {filtered.length} {t("common.showing")}
+              {groupNumber(filtered.length)} {t("common.showing")}
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">

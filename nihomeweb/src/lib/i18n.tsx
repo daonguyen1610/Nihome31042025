@@ -1,6 +1,7 @@
 import { createContext, ReactNode, useContext, useEffect, useMemo, useState } from "react";
 import api from "@/lib/api";
 import { setDisplayLanguage } from "@/lib/displaySettings";
+import { groupNumber } from "@/lib/numberFormat";
 
 export type Lang = "vi" | "en" | "zh" | "ja";
 export const TRANSLATIONS_CHANGED_EVENT = "nicon:translations-changed";
@@ -150,7 +151,11 @@ export const I18nProvider = ({ children }: { children: ReactNode }) => {
     const format = (text: string, params?: Record<string, string | number>) =>
       params
         ? text.replace(/\{([^{}]+)\}/g, (match, name: string) =>
-            Object.hasOwn(params, name) ? String(params[name]) : match,
+            !Object.hasOwn(params, name)
+              ? match
+              : typeof params[name] === "number"
+                ? groupNumber(params[name])
+                : String(params[name]),
           )
         : text;
     return [

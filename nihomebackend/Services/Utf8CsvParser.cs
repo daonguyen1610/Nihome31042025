@@ -40,7 +40,7 @@ public sealed class Utf8CsvParser : IUtf8CsvParser
         }
         catch (CsvLimitException)
         {
-            result.Errors.Add(Error("csv.error.maxBytes", $"Tệp CSV vượt quá dung lượng tối đa {maxBytes / 1024 / 1024} MB.",
+            result.Errors.Add(Error("csv.error.maxBytes", $"Tệp CSV vượt quá dung lượng tối đa {maxBytes / 1024 / 1024:#,##0} MB.",
                 args: new() { ["max"] = maxBytes / 1024 / 1024 }));
             return result;
         }
@@ -87,7 +87,7 @@ public sealed class Utf8CsvParser : IUtf8CsvParser
         var dataRows = parsedRows.Skip(1).ToList();
         if (dataRows.Count > maxRows)
         {
-            result.Errors.Add(Error("csv.error.maxRows", $"Tệp CSV chỉ được chứa tối đa {maxRows} dòng dữ liệu.",
+            result.Errors.Add(Error("csv.error.maxRows", $"Tệp CSV chỉ được chứa tối đa {maxRows:#,##0} dòng dữ liệu.",
                 row: maxRows + 2, args: new() { ["max"] = maxRows }));
             return result;
         }
@@ -97,7 +97,7 @@ public sealed class Utf8CsvParser : IUtf8CsvParser
             var values = dataRows[rowIndex];
             if (values.Count != headers.Count)
             {
-                result.Errors.Add(Error("csv.error.columnCount", $"Dòng {rowIndex + 2} phải có đúng {headers.Count} cột.",
+                result.Errors.Add(Error("csv.error.columnCount", $"Dòng {rowIndex + 2:#,##0} phải có đúng {headers.Count:#,##0} cột.",
                     row: rowIndex + 2, args: new() { ["count"] = headers.Count }));
                 continue;
             }

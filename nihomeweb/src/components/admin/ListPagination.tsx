@@ -39,7 +39,7 @@ export function ListPagination({
           {t("common.pagination.prev")}
         </Button>
         <span className="tabular-nums">
-          {page} / {Math.max(1, Math.ceil(total / pageSize))}
+          {groupNumber(page)} / {groupNumber(Math.max(1, Math.ceil(total / pageSize)))}
         </span>
         <Button
           data-testid="pagination-next"
