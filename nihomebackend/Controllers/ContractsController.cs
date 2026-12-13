@@ -573,6 +573,7 @@ public partial class ContractsController(
     {
         var userId = GetUserId();
         if (userId is null) return Unauthorized();
+        if (!await CanSeeContractAsync(id, ct)) return NotFound();
         try
         {
             var preview = await legalActivation.PreviewContractAsync(id, userId.Value, ct);
@@ -593,6 +594,8 @@ public partial class ContractsController(
     {
         var userId = GetUserId();
         if (userId is null) return Unauthorized();
+        // The answer carries the whole contract, so holding the legal right alone is not enough.
+        if (!await CanSeeContractAsync(id, ct)) return NotFound();
         try
         {
             request.RowVersion = CrmConcurrency.ResolveRequiredRequestToken(Request, request.RowVersion);

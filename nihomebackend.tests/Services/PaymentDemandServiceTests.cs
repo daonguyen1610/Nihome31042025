@@ -55,7 +55,8 @@ public sealed class PaymentDemandServiceTests : IDisposable
         _notifications.Verify(item => item.NotifyManyFromTemplateAsync(
             It.Is<IEnumerable<int>>(ids => ids.OrderBy(id => id).SequenceEqual(new[] { _sales.Id, ManagerId })),
             "crm.contract.payment-notice", It.IsAny<IDictionary<string, string>>(),
-            nameof(ContractPaymentMilestone), milestone.Id, It.IsAny<string>(), "vi"), Times.Once);
+            nameof(ContractPaymentMilestone), milestone.Id,
+            $"/admin/contracts/{milestone.ContractId}?tab=schedule", "vi"), Times.Once);
     }
 
     [Fact]

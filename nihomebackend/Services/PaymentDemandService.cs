@@ -184,7 +184,8 @@ public sealed class PaymentDemandService(
                 },
                 nameof(ContractPaymentMilestone),
                 milestone.Id,
-                $"/admin/finance/contracts/{milestone.ContractId}?tab=schedule");
+                // Not the finance path: it needs view-all rights the contract's sales person lacks.
+                $"/admin/contracts/{milestone.ContractId}?tab=schedule");
         }
     }
 

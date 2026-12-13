@@ -47,6 +47,23 @@ public sealed class LegalActivationControllerTests : IntegrationTestBase
         await WithDbAsync(async db => (await db.Contracts.FindAsync(fixture.ContractId))!.Status.Should().Be(ContractStatus.Signed));
     }
 
+    [Fact]
+    public async Task ContractRoutes_HideContractsOfOtherProjectsFromLegalRightHolders()
+    {
+        // The PM role holds permit.checklists.manage, but this project has another manager.
+        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "PM"));
+        var fixture = await SeedFixtureAsync("DESIGN_MANAGER");
+        var before = await CountsAsync(fixture.ProjectId);
+
+        (await Client.GetAsync($"/api/contracts/{fixture.ContractId}/legal-activation-preview"))
+            .StatusCode.Should().Be(HttpStatusCode.NotFound);
+        var response = await PostActivationAsync(
+            fixture.ContractId, ActivationRequest(fixture, true), Guid.NewGuid().ToString("N"));
+
+        response.StatusCode.Should().Be(HttpStatusCode.NotFound);
+        (await CountsAsync(fixture.ProjectId)).Should().Be(before);
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]

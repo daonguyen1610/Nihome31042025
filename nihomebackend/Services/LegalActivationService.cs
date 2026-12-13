@@ -137,7 +137,7 @@ public sealed class LegalActivationService(
         var members = await LoadActiveMembersAsync(projectId, ct);
         var memberByUser = members.ToDictionary(item => item.UserId);
         if (!memberByUser.TryGetValue(request.LegalLeadUserId, out var legalLead) || !legalLead.CanLeadLegal)
-            throw Error("LEGAL_LEAD_INVALID", "Người chủ trì Pháp lý phải là thành viên đang hoạt động của dự án và có vai trò Pháp lý.");
+            throw Error("LEGAL_LEAD_INVALID", "Người chủ trì Pháp lý phải là thành viên đang hoạt động của dự án và có quyền Quản lý checklist pháp lý.");
         foreach (var item in request.Permits)
         {
             if (!memberByUser.ContainsKey(item.AssigneeUserId) || !memberByUser.ContainsKey(item.ApproverUserId))
@@ -535,7 +535,7 @@ public sealed class LegalActivationService(
     private async Task EnsureMayManageLegalAsync(int callerUserId, CancellationToken ct)
     {
         if (!await permissions.HasAsync(callerUserId, ManageLegalPermission, ct))
-            throw Error("LEGAL_ACTIVATION_FORBIDDEN", "Bạn cần quyền Quản lý giấy phép để gắn hồ sơ pháp lý.");
+            throw Error("LEGAL_ACTIVATION_FORBIDDEN", "Bạn cần quyền Quản lý checklist pháp lý để gắn hồ sơ pháp lý.");
     }
 
     private static void ValidateRequest(SetupProjectLegalRequest request, IEnumerable<string> configuredPermitCodes)

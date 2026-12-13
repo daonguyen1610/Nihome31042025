@@ -196,8 +196,9 @@ public sealed class CrmBusinessPipelineTests(NihomeWebApplicationFactory factory
                     },
                 },
             };
-            // Attaching a legal dossier needs permit.checklists.manage, which the PM role holds.
-            await LoginAsync("PM");
+            // Attaching needs permit.checklists.manage and a contract the caller can see; the legal
+            // officer on this project's team has both.
+            await LoginAsync("LEGAL_OFFICER");
             var activation = await WriteAsync(HttpMethod.Post,
                 $"/api/contracts/{Id(contract)}/activate-with-legal", execute, executeKey);
             var activationRetry = await WriteAsync(HttpMethod.Post,

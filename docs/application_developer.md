@@ -2779,7 +2779,7 @@ nullable cho đọc dữ liệu cũ.
 
 | Method | Route | Permission + scope | Mục đích |
 |---|---|---|---|
-| `GET` | `/api/contracts/{id}/legal-activation-preview` | `crm.contracts.view` và `permit.checklists.manage` | Điều kiện, loại permit, gói hiện có, thành viên |
+| `GET` | `/api/contracts/{id}/legal-activation-preview` | `crm.contracts.view`, `permit.checklists.manage` và xem được hợp đồng (không xem được trả `404`) | Điều kiện, loại permit, gói hiện có, thành viên |
 | `POST` | `/api/contracts/{id}/activate-with-legal` | như trên; idempotency key, row version | Gắn hồ sơ Legal nguyên tử, không đổi trạng thái hợp đồng |
 | `GET`/`POST` | `/api/operational-projects/{id}/legal-setup` | `permit.checklists.manage` | Setup theo dự án, không đổi trạng thái hợp đồng |
 | `GET` | `/api/legal-checklist-templates?publishedOnly=true`, `/{id}` | `permit.templates.view` | List (bỏ filter để xem mọi version), chi tiết |
