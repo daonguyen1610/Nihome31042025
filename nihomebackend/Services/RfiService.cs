@@ -183,7 +183,7 @@ public sealed class RfiService(
 
     public async Task<IReadOnlyList<RfiResponderOption>> GetDesignersAsync(CancellationToken ct)
     {
-        var answererIds = await HoldersAsync(db, permissions, AnswerPermission, ct);
+        var answererIds = await permissions.ActiveHoldersAsync(db, AnswerPermission, ct);
         return await db.Users.AsNoTracking()
             .Where(x => answererIds.Contains(x.Id))
             .OrderBy(x => x.FullName)
@@ -227,11 +227,6 @@ public sealed class RfiService(
         return await GetAsync(entity.OperationalProjectId, id, ct);
     }
 
-    internal static async Task<IReadOnlySet<int>> HoldersAsync(AppDbContext db, IPermissionService permissions,
-        string permission, CancellationToken ct) =>
-        await permissions.FilterByRolePermissionAsync(
-            await db.Users.AsNoTracking().Where(x => x.IsActive).Select(x => x.Id).ToListAsync(ct), permission, ct);
-
     /// <summary>
     /// The queue owner: the only active holder of <see cref="AssignPermission"/> (RFI queue, NICON N-05).
     /// System roles hold every permission, so they are left out; otherwise there would never be one owner.
@@ -239,7 +234,7 @@ public sealed class RfiService(
     internal static async Task<RfiResponderOption?> DesignHeadAsync(AppDbContext db, IPermissionService permissions,
         CancellationToken ct)
     {
-        var headIds = await HoldersAsync(db, permissions, AssignPermission, ct);
+        var headIds = await permissions.ActiveHoldersAsync(db, AssignPermission, ct);
         var heads = await db.Users.AsNoTracking()
             .Where(x => headIds.Contains(x.Id) && (x.RoleEntity == null || !x.RoleEntity.IsSystem))
             .Select(x => new RfiResponderOption(x.Id, x.FullName ?? x.PhoneNumber ?? "", x.RoleEntity!.Name))

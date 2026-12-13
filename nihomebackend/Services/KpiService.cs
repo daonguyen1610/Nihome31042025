@@ -890,9 +890,7 @@ public sealed class KpiService(
     /// </summary>
     private async Task NotifyExclusionDecidersAsync(KpiExclusion exclusion, KpiPeriod period, CancellationToken ct)
     {
-        var board = (await permissions.FilterByRolePermissionAsync(
-            await db.Users.AsNoTracking().Where(item => item.IsActive).Select(item => item.Id).ToListAsync(ct),
-            ApproveAnyExclusionPermission, ct)).ToList();
+        var board = await permissions.ActiveHoldersAsync(db, ApproveAnyExclusionPermission, ct);
         var candidates = board.Concat(await ProjectManagersAsync(exclusion.RecordType, exclusion.RecordId, ct))
             .Where(item => item != exclusion.RequestedByUserId && item != period.UserId).Distinct().ToList();
         var active = await db.Users.AsNoTracking().Where(item => item.IsActive && candidates.Contains(item.Id))

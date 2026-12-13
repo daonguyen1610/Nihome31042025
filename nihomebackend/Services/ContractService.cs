@@ -1370,7 +1370,7 @@ public class ContractService(
         if (newStatus != PaymentMilestoneStatus.Pending && !accountantUserId.HasValue)
             throw new ContractValidationException("Phải gán kế toán phụ trách trước khi yêu cầu hoặc ghi nhận thanh toán.");
         if (accountantUserId.HasValue && await CountAccountantsAsync([accountantUserId.Value], ct) == 0)
-            throw new ContractValidationException("Kế toán phụ trách không tồn tại, không còn hoạt động hoặc chưa được cấp quyền quản lý thanh toán.");
+            throw new ContractValidationException("Kế toán phụ trách không tồn tại, không còn hoạt động hoặc chưa được cấp quyền làm kế toán phụ trách.");
 
         var previousStatus = milestone.Status;
         milestone.Status = newStatus;
@@ -1965,7 +1965,7 @@ public class ContractService(
         if (await CountAccountantsAsync(accountantIds, ct) != accountantIds.Count)
         {
             throw new ContractValidationException(
-                "Một hoặc nhiều kế toán phụ trách không tồn tại, không còn hoạt động hoặc chưa được cấp quyền quản lý thanh toán.");
+                "Một hoặc nhiều kế toán phụ trách không tồn tại, không còn hoạt động hoặc chưa được cấp quyền làm kế toán phụ trách.");
         }
     }
 

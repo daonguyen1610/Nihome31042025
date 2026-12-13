@@ -697,18 +697,19 @@ public sealed class PendingApprovalsControllerTests(NihomeWebApplicationFactory 
     });
 
     [Fact]
-    public async Task AMaterialRequest_IsRefusedForAdminAndForItsAuthor_AndBgdMayDecideIt()
+    public async Task AMaterialRequest_IsRefusedWithoutTheRightAndForItsAuthor_AndBgdMayDecideIt()
     {
         var waiting = await MaterialRequestAsync();
         var (projectId, version) = await MaterialRequestStateAsync(waiting.RecordId);
         var reject = new { approved = false, reason = "Khối lượng vượt kế hoạch tuần.", rowVersion = version };
 
-        var admin = await TryDecideAsync("ADMIN", MaterialRequestDecisionUrl(projectId, waiting.RecordId), reject);
-        admin.Status.Should().Be(HttpStatusCode.BadRequest, admin.Body);
-        admin.Body.Should().Contain("PROJECT_RECORD_PM_OR_BOARD_ONLY", "Admin holds the right and sees every project, but is not its PM or BGĐ");
+        var other = await TryDecideAsync("DEPT_HEAD:PROCUREMENT", MaterialRequestDecisionUrl(projectId, waiting.RecordId), reject);
+        other.Status.Should().Be(HttpStatusCode.BadRequest, other.Body);
+        other.Body.Should().Contain("PROJECT_RECORD_PM_OR_BOARD_ONLY", "they may approve requests, but not on this project");
 
         (await SeesAsync("BGD", waiting)).Should().BeTrue("BGĐ may decide a material request of any project");
-        (await DetailSaysCanDecideAsync("ADMIN", MaterialRequestDecisionUrl(projectId, waiting.RecordId))).Should().BeFalse();
+        // Admin holds every permission, the board's right included (owner decision 2026-12-13).
+        (await DetailSaysCanDecideAsync("ADMIN", MaterialRequestDecisionUrl(projectId, waiting.RecordId))).Should().BeTrue();
         (await DetailSaysCanDecideAsync("BGD", MaterialRequestDecisionUrl(projectId, waiting.RecordId))).Should().BeTrue();
 
         await SelfSendAsync(waiting);
@@ -724,18 +725,15 @@ public sealed class PendingApprovalsControllerTests(NihomeWebApplicationFactory 
     }
 
     [Fact]
-    public async Task AProjectBoqRevision_IsRefusedForAdminAndForItsAuthor_AndBgdMayDecideIt()
+    public async Task AProjectBoqRevision_IsRefusedWithoutTheRightAndForItsAuthor_AndBgdMayDecideIt()
     {
         var waiting = await BoqRevisionAsync();
         var (projectId, version) = await BoqStateAsync(waiting.RecordId);
         var reject = new { approved = false, reason = "Thiếu đơn giá hạng mục móng.", rowVersion = version };
 
-        var admin = await TryDecideAsync("ADMIN", BoqDecisionUrl(projectId, waiting.RecordId), reject);
-        admin.Status.Should().Be(HttpStatusCode.BadRequest, admin.Body);
-        admin.Body.Should().Contain("PROJECT_RECORD_PM_OR_BOARD_ONLY", "Admin configures the system and does not approve a project's BOQ");
 
         (await SeesAsync("BGD", waiting)).Should().BeTrue("BGĐ may decide a BOQ revision of any project");
-        (await DetailSaysCanDecideAsync("ADMIN", BoqDecisionUrl(projectId, waiting.RecordId))).Should().BeFalse();
+        (await DetailSaysCanDecideAsync("ADMIN", BoqDecisionUrl(projectId, waiting.RecordId))).Should().BeTrue();
         (await DetailSaysCanDecideAsync("BGD", BoqDecisionUrl(projectId, waiting.RecordId))).Should().BeTrue();
 
         await SelfSendAsync(waiting);

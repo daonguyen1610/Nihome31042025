@@ -13,7 +13,7 @@ public sealed class FinanceService(AppDbContext db, IProjectAccessService projec
     : IFinanceService
 {
     /// <summary>Whoever holds it can be named the accountant in charge of a payment or milestone.</summary>
-    public const string AccountantPermission = "finance.payments.manage";
+    public const string AccountantPermission = "finance.payments.be-accountant";
     private static readonly HashSet<string> CorrectionSourceTypes =
         [nameof(PaymentRequest), nameof(ContractPaymentMilestone), nameof(Contract)];
 
@@ -36,8 +36,7 @@ public sealed class FinanceService(AppDbContext db, IProjectAccessService projec
         var vendors = await db.Vendors.AsNoTracking().Where(vendor => eligibleContracts.Any(contract => contract.VendorId == vendor.Id))
             .OrderBy(vendor => vendor.CompanyName).ThenBy(vendor => vendor.Id)
             .Select(vendor => new PaymentVendorOption(vendor.Id, vendor.VendorCode, vendor.CompanyName)).ToListAsync(ct);
-        var activeUserIds = await db.Users.AsNoTracking().Where(user => user.IsActive).Select(user => user.Id).ToListAsync(ct);
-        var accountantIds = await permissions.FilterByRolePermissionAsync(activeUserIds, AccountantPermission, ct);
+        var accountantIds = await permissions.ActiveHoldersAsync(db, AccountantPermission, ct);
         var accountants = await db.Users.AsNoTracking().Where(user => accountantIds.Contains(user.Id))
             .OrderBy(user => user.FullName).ThenBy(user => user.Id)
             .Select(user => new PaymentAccountantOption(user.Id, user.FullName,
@@ -571,7 +570,7 @@ public sealed class FinanceService(AppDbContext db, IProjectAccessService projec
     private async Task ValidateAccountantAsync(int userId, CancellationToken ct)
     {
         if (!await permissions.HasAsync(userId, AccountantPermission, ct))
-            throw new FinanceOperationException("Người được phân công phải là người dùng đang hoạt động có quyền quản lý thanh toán.");
+            throw new FinanceOperationException("Người được phân công phải là người dùng đang hoạt động có quyền làm kế toán phụ trách.");
     }
 
     private static void ValidateAttachment(PaymentAttachmentRequest attachment)

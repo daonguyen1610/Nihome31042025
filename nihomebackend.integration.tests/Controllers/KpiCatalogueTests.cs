@@ -114,18 +114,6 @@ public class KpiCatalogueTests : IntegrationTestBase
     }
 
     [Fact]
-    public async Task Evaluator_MustBeARoleThatMayScore()
-    {
-        await LoginAsync("SUPER_ADMIN");
-        var sales = Position(await ReadJsonAsync(await Client.GetAsync("/api/kpi/configuration")), "SALES");
-
-        var response = await Client.PutAsJsonAsync($"/api/kpi/positions/{sales.GetProperty("id").GetInt32()}",
-            PositionBody(sales, evaluatorRoleCode: "ACCOUNTANT"));
-
-        (await ReadJsonAsync(response)).GetProperty("code").GetString().Should().Be("KPI_EVALUATOR_ROLE_INVALID");
-    }
-
-    [Fact]
     public async Task Catalogue_IsForKpiAdministratorsOnly()
     {
         await LoginAsync("HR");

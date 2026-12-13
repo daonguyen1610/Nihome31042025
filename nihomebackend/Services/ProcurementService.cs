@@ -20,8 +20,8 @@ public sealed class ProcurementService(
     IPermissionService permissions,
     ProcurementEmails? approvalEmails = null) : IProcurementService
 {
-    private const string MaterialRequestManagePermission = "proc.material-requests.manage";
-    private const string ContractLineManagePermission = "proc.contract-lines.manage";
+    /// <summary>Whoever holds it can be named the buyer of a request, the owner of a contract line or of an RFQ.</summary>
+    public const string BuyerPermission = "proc.purchasing.be-buyer";
     private const string BoqSubmittedTemplate = "procurement.boq.submitted";
     private const string BoqApprovedTemplate = "procurement.boq.approved";
     private const string BoqRejectedTemplate = "procurement.boq.rejected";
@@ -77,7 +77,7 @@ public sealed class ProcurementService(
                  db.OperationalProjectMembers.Any(item => item.OperationalProjectId == projectId && item.UserId == user.Id && item.EndedAt == null)))
             .Select(user => new ProcurementBuyerResponse(user.Id, user.FullName ?? user.Email ?? ""))
             .ToListAsync(ct);
-        var buyers = await permissions.FilterByRolePermissionAsync(members.Select(user => user.UserId).ToList(), MaterialRequestManagePermission, ct);
+        var buyers = await permissions.FilterByRolePermissionAsync(members.Select(user => user.UserId).ToList(), BuyerPermission, ct);
         return members.Where(user => buyers.Contains(user.UserId)).OrderBy(user => user.UserName).ToList();
     }
 
@@ -667,9 +667,7 @@ public sealed class ProcurementService(
             .Select(item => new { item.Code, item.ProjectManagerUserId })
             .SingleAsync(ct);
         var deciders = entity.RequiresBoardApproval
-            ? (await permissions.FilterByRolePermissionAsync(
-                await db.Users.AsNoTracking().Where(user => user.IsActive).Select(user => user.Id).ToListAsync(ct),
-                ApprovalDecisionRules.OverLimitPermission, ct)).ToList()
+            ? (await permissions.ActiveHoldersAsync(db, ApprovalDecisionRules.OverLimitPermission, ct)).ToList()
             : await db.Users.AsNoTracking()
                 .Where(user => user.Id == project.ProjectManagerUserId && user.IsActive)
                 .Select(user => user.Id).ToListAsync(ct);
@@ -1429,7 +1427,7 @@ public sealed class ProcurementService(
         if (request.RequiredAt <= DateTime.UtcNow)
             throw new ProcurementOperationException("Ngày cần vật tư phải ở tương lai.");
         await ValidateProjectUserAsync(projectId, request.ResponsibleSiteUserId, null, "Người chịu trách nhiệm tại công trường", ct);
-        await ValidateProjectUserAsync(projectId, request.AssignedProcurementUserId, MaterialRequestManagePermission, "Nhân viên mua hàng", ct);
+        await ValidateProjectUserAsync(projectId, request.AssignedProcurementUserId, BuyerPermission, "Nhân viên mua hàng", ct);
         var ids = request.Lines.Select(item => item.ProjectBoqLineId).ToList();
         if (ids.Count != ids.Distinct().Count())
             throw new ProcurementOperationException("Mỗi dòng BOQ chỉ được xuất hiện một lần trong yêu cầu vật tư.");
@@ -1519,7 +1517,7 @@ public sealed class ProcurementService(
         var currentRevisionId = await CurrentApprovedRevisionIdAsync(projectId, ct);
         if (!await db.ProjectBoqLines.AnyAsync(item => item.Id == request.ProjectBoqLineId && item.ProjectBoqRevisionId == currentRevisionId, ct))
             throw new ProcurementOperationException("Dòng hợp đồng phải tham chiếu BOQ đang được duyệt.");
-        await ValidateProjectUserAsync(projectId, request.ProcurementOwnerUserId, ContractLineManagePermission, "Chủ sở hữu mua hàng", ct);
+        await ValidateProjectUserAsync(projectId, request.ProcurementOwnerUserId, BuyerPermission, "Chủ sở hữu mua hàng", ct);
         if (await db.ContractLines.AnyAsync(item => item.ContractId == request.ContractId &&
             item.ProjectBoqLineId == request.ProjectBoqLineId && item.Id != excludeId, ct))
             throw new ProcurementOperationException("Hợp đồng đã có dòng cho mã BOQ này.");

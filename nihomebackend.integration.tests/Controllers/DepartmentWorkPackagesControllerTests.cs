@@ -1513,7 +1513,6 @@ public sealed class DepartmentWorkPackagesControllerTests(NihomeWebApplicationFa
                 {
                     Code = "WAREHOUSE",
                     NameKey = "kpi.position.WAREHOUSE",
-                    EvaluatorRoleCode = "DEPT_HEAD",
                     Roles = [new KpiPositionRole { RoleCode = "WAREHOUSE" }],
                 };
             var definition = new KpiDefinition

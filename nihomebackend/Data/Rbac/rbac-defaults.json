@@ -148,7 +148,8 @@
     { "module": "proc.material-requests", "action": "view" },
     { "module": "proc.material-requests", "action": "manage" },
     { "module": "proc.material-requests", "action": "approve" },
-    { "module": "proc.material-requests", "action": "approve-over-limit" },
+    { "module": "approval.material-requests", "action": "over-limit" },
+    { "module": "proc.purchasing", "action": "be-buyer" },
     { "module": "proc.contract-lines", "action": "view" },
     { "module": "proc.contract-lines", "action": "manage" },
     { "module": "proc.warehouse", "action": "view" },
@@ -163,6 +164,7 @@
     { "module": "finance.payment-demands", "action": "view" },
     { "module": "finance.payments", "action": "view" },
     { "module": "finance.payments", "action": "manage" },
+    { "module": "finance.payments", "action": "be-accountant" },
     { "module": "finance.payments", "action": "approve" },
     { "module": "finance.payments", "action": "pay" },
     { "module": "finance.periods", "action": "view" },
@@ -175,7 +177,7 @@
     { "module": "design.projects", "action": "view" },
     { "module": "design.projects", "action": "manage" },
     { "module": "design.projects", "action": "close" },
-    { "module": "design.projects", "action": "manage-all" },
+    { "module": "operations.all-design-records", "action": "manage" },
     { "module": "design.schedule", "action": "manage" },
     { "module": "design.records", "action": "hard-delete" },
     { "module": "design.reviews", "action": "receive" },
@@ -269,6 +271,7 @@
     { "module": "permit.templates", "action": "publish" },
     { "module": "permit.checklists", "action": "view" },
     { "module": "permit.checklists", "action": "manage" },
+    { "module": "permit.all-checklists", "action": "manage" },
     { "module": "permit.checklists", "action": "mark-issued" },
     { "module": "approval.quotes", "action": "sales-check" },
     { "module": "approval.quotes", "action": "board" },
@@ -622,7 +625,7 @@
       ]
     },
     "PROCUREMENT": {
-      "patterns": [
+      "patterns": ["proc.purchasing.be-buyer",
         "proc.ifc.view", "construction.material-samples.view", "proc.ifc.acknowledge",
         "dashboard.view",
         "master-data.view",
@@ -647,7 +650,7 @@
       ]
     },
     "ACCOUNTANT": {
-      "patterns": ["work.packages.review-finance",
+      "patterns": ["finance.payments.be-accountant", "work.packages.review-finance",
         "approval.contracts.finance",
         "finance.payment-demands.view",
         "dashboard.view",
@@ -717,7 +720,7 @@
       "patterns": ["approval.tenders.qs", "dashboard.view", "content.projects.view", "processes.view", "master-data.view", "workflow.view", "operations.projects.view", "work.packages.view", "work.packages.progress", "work.packages.verify", "analytics.kpi.view", "crm.quotes.view", "crm.tenders.view", "crm.contracts.view", "proc.vendors.*", "proc.boq.view", "proc.boq.manage", "design.basic.view", "design.shop.view", "profile.me.*"]
     },
     "BGD": {
-      "patterns": ["analytics.kpi.exclusions.approve-any", "approval.quotes.board", "approval.contracts.board", "approval.purchase-contracts.board", "approval.opportunities.board", "approval.tenders.board", "proc.material-requests.approve-over-limit", "dashboard.view", "**.view", "**.view.all", "analytics.kpi.manage", "analytics.kpi.export", "analytics.kpi.review", "analytics.kpi.exclusions.approve", "reports.projects.export", "proc.rfqs.award", "proc.rfqs.export", "crm.tenders.approve-estimate", "crm.quotes.approve", "proc.boq.approve", "proc.material-requests.approve", "construction.variation-orders.approve", "construction.variation-orders.approve-over-limit", "proc.vendor-ratings.approve", "finance.payments.approve", "finance.periods.close", "finance.corrections.approve", "finance.corrections.reverse", "design.records.hard-delete", "design.reviews.receive", "system.audit.view", "profile.me.*"]
+      "patterns": ["analytics.kpi.exclusions.approve-any", "approval.quotes.board", "approval.contracts.board", "approval.purchase-contracts.board", "approval.opportunities.board", "approval.tenders.board", "approval.material-requests.over-limit", "dashboard.view", "**.view", "**.view.all", "analytics.kpi.manage", "analytics.kpi.export", "analytics.kpi.review", "analytics.kpi.exclusions.approve", "reports.projects.export", "proc.rfqs.award", "proc.rfqs.export", "crm.tenders.approve-estimate", "crm.quotes.approve", "proc.boq.approve", "proc.material-requests.approve", "construction.variation-orders.approve", "construction.variation-orders.approve-over-limit", "proc.vendor-ratings.approve", "finance.payments.approve", "finance.periods.close", "finance.corrections.approve", "finance.corrections.reverse", "design.records.hard-delete", "design.reviews.receive", "system.audit.view", "profile.me.*"]
     }
   }
 }

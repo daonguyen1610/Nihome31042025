@@ -66,9 +66,7 @@ public sealed class WorkTaskOverdueReminderService(AppDbContext db, INotificatio
         if (due.Count == 0) return;
 
         IReadOnlyCollection<int> escalationHolders = due.Any(item => Escalates(item.Sequence))
-            ? await permissions.FilterByRolePermissionAsync(
-                await db.Users.AsNoTracking().Where(user => user.IsActive).Select(user => user.Id).ToListAsync(ct),
-                EscalationPermission, ct)
+            ? await permissions.ActiveHoldersAsync(db, EscalationPermission, ct)
             : [];
         var people = due.SelectMany(item => new[] { item.Task.AssigneeUserId, item.Task.CreatedByUserId }).Distinct().ToList();
         var active = (await db.Users.AsNoTracking().Where(user => people.Contains(user.Id) && user.IsActive)

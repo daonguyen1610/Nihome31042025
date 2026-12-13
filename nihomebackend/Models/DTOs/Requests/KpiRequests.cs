@@ -48,7 +48,6 @@ public class UpdateKpiPositionRequest : IConcurrencyRequest
 {
     public bool IsActive { get; set; }
     public int? QuantitativeSharePercent { get; set; }
-    [Required, StringLength(50)]
     public List<string> RoleCodes { get; set; } = new();
     public List<UpdateKpiIndicatorRequest> Indicators { get; set; } = new();
     public string? RowVersion { get; set; }

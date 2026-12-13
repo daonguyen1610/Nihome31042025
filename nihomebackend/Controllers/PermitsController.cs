@@ -241,7 +241,7 @@ public class PermitsController(
     private async Task<bool> CanOperateResourceAsync(int userId, int resourceId, CancellationToken ct)
     {
         if (!await CanAccessResourceAsync(userId, resourceId, ct)) return false;
-        if (await permissions.HasAsync(userId, "permit.checklists.manage", ct)) return true;
+        if (await permissions.HasAsync(userId, "permit.all-checklists.manage", ct)) return true;
         return await db.PermitChecklistItems.AsNoTracking().AnyAsync(item => item.Id == resourceId &&
             (item.OperationalProject.ProjectManagerUserId == userId ||
              item.WorkTask != null && (item.WorkTask.AssigneeUserId == userId ||

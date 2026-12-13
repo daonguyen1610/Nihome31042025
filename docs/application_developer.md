@@ -721,16 +721,15 @@ Các module bên dưới chỉ ghi phần khác biệt; mặc định áp dụng
 - **Quyền thay cho mã vai trò và phòng trong nghiệp vụ (#634, giai đoạn 2).** Dịch vụ không còn so
   `RbacRoleCodes` hay `Department` để quyết định ai được làm, nhận hay duyệt; mỗi chỗ đó nay hỏi
   `IPermissionService` (`HasAsync`, `FilterByRolePermissionAsync`). Quyền mới trong danh mục, mặc định
-  giữ hành vi cũ nhờ bộ quyền seed: `proc.material-requests.approve-over-limit` (BGĐ),
-  `design.projects.manage-all` (Admin; hằng `DesignProjectGrants.ManageAll`),
+  giữ hành vi cũ nhờ bộ quyền seed: `approval.material-requests.over-limit` (BGĐ),
+  `operations.all-design-records.manage` (Admin; hằng `DesignProjectGrants.ManageAll`),
   `approval.delegations.manage-all`, `approval.schedule.approve` (duyệt tiến độ trước hợp đồng),
   `work.packages.receive-overdue` (nhận nhắc lần 2), `work.packages.lead-bid-plan` (phụ trách kế hoạch
   dự thầu của phòng), `work.packages.review-finance`, `work.packages.manage-all`,
   `construction.rfis.assign` và `construction.rfis.answer`, `analytics.kpi.exclusions.approve-any`.
-  Người mua hàng là người giữ `proc.material-requests.manage` (`GET .../procurement/buyers` trả danh
-  sách cho ô chọn); kế toán là người giữ `finance.payments.manage`; người thuộc nhóm KPI chấm là người
-  giữ `analytics.kpi.review`, nên `KpiPosition.EvaluatorRoleCode` không còn được đọc hay hiển thị
-  (cột còn trong bảng, bỏ ở migration gộp cuối đợt). `GET .../material-alerts` trả thêm
+  Người mua hàng là người giữ `proc.purchasing.be-buyer` (`GET .../procurement/buyers` trả danh
+  sách cho ô chọn); kế toán là người giữ `finance.payments.be-accountant`; người thuộc nhóm KPI chấm là người
+  giữ `analytics.kpi.review`; cột `KpiPositions.EvaluatorRoleCode` đã bỏ. `GET .../material-alerts` trả thêm
   `projectManagerUserId` để màn hình quyết định ai ghi nhận cảnh báo.
 - **Tham chiếu vai trò kèm phòng (`RoleReference`, chỉ còn đọc dữ liệu cũ).** Nơi lưu mã vai trò của một bước
   duyệt (`WorkflowConfigs.StepsJson`, `Quotes.ApprovalStepsJson`,
@@ -3572,8 +3571,7 @@ Mục mới bắt đầu ở trạng thái tắt với trọng số 0; mục có
   bắt buộc `rowVersion` khi sửa mục có sẵn. Mục mới không chép tên Việt sang ngôn ngữ khác.
 - Tự tính lúc 01:00 theo múi giờ trên khi `AutoCalculationEnabled` bật (mặc định tắt).
   Ngưỡng điểm thấp phát tối đa một notification mỗi nhân viên/kỳ.
-- Người chấm phải giữ `EvaluatorRoleCode` của vị trí và cùng phòng với nhân viên, hoặc là
-  `BGD`. Không ai tự chấm.
+- Người chấm là người giữ `analytics.kpi.review`, thuộc phòng nào cũng được. Không ai tự chấm.
 
 | Method | Route (`/api/kpi`) | Quyền `analytics.kpi.*` |
 |---|---|---|

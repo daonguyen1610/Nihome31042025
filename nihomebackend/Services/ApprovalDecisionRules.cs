@@ -143,7 +143,7 @@ public static class ApprovalDecisionRules
     /// The right to decide a material request above limit A, and any BOQ revision, in place of the project's PM.
     /// NICON grants it to BGĐ; a holder of the right is "the board" wherever these rules say so.
     /// </summary>
-    public const string OverLimitPermission = "proc.material-requests.approve-over-limit";
+    public const string OverLimitPermission = "approval.material-requests.over-limit";
 
     /// <summary>The person who submitted a contract appendix never approves or rejects it.</summary>
     public static bool ContractAppendixMayBeDecidedBy(int? submittedByUserId, int userId) => submittedByUserId != userId;

@@ -105,7 +105,7 @@ public class KpiConfigurationResponse
     public KpiSettingsResponse Settings { get; set; } = new();
     public List<KpiPositionResponse> Positions { get; set; } = new();
     public List<KpiManagerCriterionResponse> Criteria { get; set; } = new();
-    /// <summary>Business roles that can be mapped to a position or chosen as evaluator.</summary>
+    /// <summary>Business roles that can be mapped to a position.</summary>
     public List<KpiOptionResponse> Roles { get; set; } = new();
     /// <summary>The calculations an indicator can use.</summary>
     public List<KpiMetricResponse> Metrics { get; set; } = new();

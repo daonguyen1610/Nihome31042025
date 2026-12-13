@@ -8,6 +8,8 @@ using NihomeBackend.Models;
 using NihomeBackend.Models.Rbac;
 using NihomeBackend.Services;
 
+using nihomebackend.tests.Helpers;
+
 namespace nihomebackend.tests.Services;
 
 public sealed class PermitDesignTaskRelationalTests
@@ -27,6 +29,7 @@ public sealed class PermitDesignTaskRelationalTests
         var headRole = await db.Roles.FirstOrDefaultAsync(x => x.Code == RbacRoleCodes.DepartmentHead)
             ?? db.Roles.Add(new Role { Code = RbacRoleCodes.DepartmentHead, Name = "Trưởng bộ phận", GrantsByDepartment = true }).Entity;
         await db.SaveChangesAsync();
+        db.Grant(headRole, design.Id, "construction.rfis.assign", "construction.rfis.answer");
         db.Users.Add(new ApplicationUser
         {
             PhoneNumber = "0900000031",

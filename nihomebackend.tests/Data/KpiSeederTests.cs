@@ -22,7 +22,6 @@ public class KpiSeederTests : IDisposable
         {
             Assert.Equal(3, position.Definitions.Count);
             Assert.Equal(1m, position.Definitions.Sum(item => item.Weight));
-            Assert.Equal("DEPT_HEAD", position.EvaluatorRoleCode);
             Assert.Null(position.QuantitativeSharePercent);
         });
         Assert.All(_db.KpiDefinitions, item => Assert.Null(item.TargetValue));

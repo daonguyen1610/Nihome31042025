@@ -463,6 +463,27 @@ public class RbacSeederTests : IDisposable
         Assert.Equal(PermissionCatalog.Resolve(RbacSeedData.Default.BaseCatalog).Count, _db.Permissions.Count());
     }
 
+    [Theory]
+    [InlineData("approval.material-requests.over-limit", "BGD")]
+    [InlineData("proc.purchasing.be-buyer", "PROCUREMENT")]
+    [InlineData("finance.payments.be-accountant", "ACCOUNTANT")]
+    [InlineData("operations.all-design-records.manage", "")]
+    [InlineData("permit.all-checklists.manage", "")]
+    [InlineData("approval.delegations.manage-all", "")]
+    [InlineData("work.packages.manage-all", "")]
+    public void Seed_SensitiveRights_GoOnlyToTheRolesThatHadThemByName(string code, string businessRole)
+    {
+        RbacSeeder.Seed(_db);
+
+        var holders = _db.RolePermissions
+            .Where(item => item.Permission.Module + "." + item.Permission.Action == code)
+            .Select(item => item.Role.Code).Distinct().ToList();
+
+        // A wildcard such as proc.material-requests.* must never hand one of these out by accident.
+        var expected = new[] { "SUPER_ADMIN", "ADMIN", businessRole }.Where(role => role.Length > 0);
+        Assert.Equal(expected.Order(), holders.Order());
+    }
+
     private static int ExpectedCount(string roleCode, IReadOnlyList<string> allCodes)
     {
         var defaults = RbacSeedData.Default.RolePermissions[roleCode];

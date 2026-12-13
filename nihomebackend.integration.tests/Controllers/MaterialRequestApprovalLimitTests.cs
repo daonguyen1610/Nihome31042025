@@ -67,6 +67,13 @@ public sealed class MaterialRequestApprovalLimitTests(NihomeWebApplicationFactor
 
         var request = await SendRequestAsync(fixture, 400m);
 
+        // The PM manages material requests but may not be named the buyer.
+        await LoginAsync("PROCUREMENT");
+        var buyers = await ReadJsonAsync(
+            await Client.GetAsync($"/api/operational-projects/{fixture.ProjectId}/procurement/buyers"));
+        buyers.EnumerateArray().Select(item => item.GetProperty("userId").GetInt32())
+            .Should().Equal(fixture.ProcurementUserId);
+
         request.GetProperty("requiresBoardApproval").GetBoolean().Should().BeFalse();
         request.GetProperty("approvalLimit").ValueKind.Should().Be(JsonValueKind.Null);
         using var approved = await DecideAsync("PM", fixture, request);
@@ -103,8 +110,9 @@ public sealed class MaterialRequestApprovalLimitTests(NihomeWebApplicationFactor
     {
         (await AdminSetsLimitAsync(1_000_000m)).StatusCode.Should().Be(HttpStatusCode.OK);
         var fixture = await SeedProjectAsync();
-        var board = await WithDbAsync(db => db.Users.Where(u => u.IsActive && u.RoleEntity != null &&
-            u.RoleEntity.Code == RbacRoleCodes.BoardOfDirectors).Select(u => u.Id).ToListAsync());
+        // Every holder of the right: BGĐ and the system roles, which hold every permission.
+        var board = await WithDbAsync(async db => (await new PermissionService(db)
+            .ActiveHoldersAsync(db, ApprovalDecisionRules.OverLimitPermission)).ToList());
         await SetActiveAsync(board, false);
         try
         {

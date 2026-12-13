@@ -51,8 +51,6 @@ public interface IConstructionOperationsService
 public sealed class ConstructionOperationsService(AppDbContext db, IProcurementService procurement, IPermissionService permissions)
     : IConstructionOperationsService
 {
-    private const string BuyerPermission = "proc.material-requests.manage";
-
     public async Task<ConstructionPreparationResponse?> GetPreparationAsync(int projectId, CancellationToken ct)
     {
         var item = await db.ConstructionPreparations.AsNoTracking().Where(x => x.OperationalProjectId == projectId)
@@ -254,7 +252,7 @@ public sealed class ConstructionOperationsService(AppDbContext db, IProcurementS
             .OrderBy(x => x.Name)
             .ToListAsync(ct);
         var siteUsers = users.Select(x => new ConstructionResourceUserReferenceResponse(x.Id, x.Name, x.RoleCode, x.RoleName, x.RoleLabelKey, x.DepartmentId, x.DepartmentLabelKey)).ToList();
-        var buyerIds = await permissions.FilterByRolePermissionAsync(users.Select(x => x.Id).ToList(), BuyerPermission, ct);
+        var buyerIds = await permissions.FilterByRolePermissionAsync(users.Select(x => x.Id).ToList(), ProcurementService.BuyerPermission, ct);
         var procurementUsers = users.Where(x => buyerIds.Contains(x.Id))
             .Select(x => new ConstructionResourceUserReferenceResponse(x.Id, x.Name, x.RoleCode, x.RoleName, x.RoleLabelKey, x.DepartmentId, x.DepartmentLabelKey)).ToList();
         return new ConstructionResourceReferenceDataResponse(boqLines, siteUsers, procurementUsers);
@@ -614,7 +612,7 @@ public sealed class ConstructionOperationsService(AppDbContext db, IProcurementS
         {
             if (!await IsActiveProjectUserAsync(projectId, procurementUserId, ct))
                 throw new ConstructionOperationException("Người mua hàng được phân công phải là thành viên đang hoạt động của dự án.");
-            if (!await permissions.HasAsync(procurementUserId, BuyerPermission, ct))
+            if (!await permissions.HasAsync(procurementUserId, ProcurementService.BuyerPermission, ct))
                 throw new ConstructionOperationException("Người mua hàng được phân công phải là người được cấp quyền mua hàng ở Phân quyền.");
         }
     }

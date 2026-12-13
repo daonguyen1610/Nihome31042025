@@ -68,13 +68,10 @@ public class KpiConfigurationTests : IntegrationTestBase
             roleCodes: ["ARCHITECT", "SALE"])), "KPI_ROLE_MAPPED_ELSEWHERE");
         await ExpectCodeAsync(await Client.PutAsJsonAsync(designUrl, PositionBody(design,
             roleCodes: ["ARCHITECT", "NOT_A_ROLE"])), "KPI_ROLE_UNKNOWN");
-        await ExpectCodeAsync(await Client.PutAsJsonAsync(designUrl, PositionBody(design,
-            evaluatorRoleCode: "NOT_A_ROLE")), "KPI_EVALUATOR_ROLE_INVALID");
         var otherIndicator = Indicator(Position(configuration, "SALES"), "SALES_REVENUE");
         await ExpectCodeAsync(await Client.PutAsJsonAsync(designUrl, new
         {
             isActive = true,
-            evaluatorRoleCode = "DEPT_HEAD",
             roleCodes = new[] { "ARCHITECT" },
             indicators = new[]
             {
@@ -138,11 +135,7 @@ public class KpiConfigurationTests : IntegrationTestBase
         (await Client.GetAsync("/api/kpi/configuration")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
         (await Client.PostAsJsonAsync("/api/kpi/periods/2026/3/lock-all", new { note = "Chốt KPI tháng 3" }))
             .StatusCode.Should().Be(HttpStatusCode.Forbidden);
-        // Another department's employee, and oneself, are out of reach.
-        var otherDepartment = await Client.PutAsJsonAsync("/api/kpi/periods/2026/3/review",
-            ReviewBody(configuration, architectUserId, 80m));
-        otherDepartment.StatusCode.Should().Be(HttpStatusCode.Forbidden);
-        (await ReadJsonAsync(otherDepartment)).GetProperty("code").GetString().Should().Be("KPI_REVIEW_NOT_ALLOWED");
+        // Any department may be scored; only oneself is out of reach.
         var self = await Client.PutAsJsonAsync("/api/kpi/periods/2026/3/review",
             ReviewBody(configuration, crmHeadUserId, 80m));
         self.StatusCode.Should().Be(HttpStatusCode.Forbidden);
@@ -159,11 +152,11 @@ public class KpiConfigurationTests : IntegrationTestBase
         ownDepartment.EnsureSuccessStatusCode();
         (await ReadJsonAsync(ownDepartment)).GetProperty("managerScore").GetDecimal().Should().Be(85m);
 
-        // A head without "view all" lists only the people they may review, plus themselves.
+        // Whoever may review lists every department's people, without "view all".
         await LoginAsync("DEPT_HEAD:DESIGN");
         var reviewable = await ReadJsonAsync(await Client.GetAsync("/api/kpi/eligible-users"));
         reviewable.EnumerateArray().Select(item => item.GetProperty("userId").GetInt32())
-            .Should().Contain(architectUserId).And.NotContain(saleUserId);
+            .Should().Contain([architectUserId, saleUserId]);
 
         // The board reviews anyone.
         await LoginAsync("BGD");

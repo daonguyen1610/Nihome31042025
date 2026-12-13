@@ -112,13 +112,13 @@ public sealed class RfqService(AppDbContext db, INotificationService notificatio
         return Map(entity, ratings, materialRequests);
     }
 
-    /// <summary>Active project members who hold the right to manage RFQs, whatever their role or department.</summary>
+    /// <summary>Active project members who may be named a buyer, whatever their role or department.</summary>
     private async Task<IQueryable<ApplicationUser>> OwnersAsync(int projectId, CancellationToken ct)
     {
         var members = await db.Users.AsNoTracking().Where(u => u.IsActive &&
             db.OperationalProjectMembers.Any(m => m.OperationalProjectId == projectId && m.UserId == u.Id && m.EndedAt == null))
             .Select(u => u.Id).ToListAsync(ct);
-        var holders = (await permissions.FilterByRolePermissionAsync(members, "proc.rfqs.manage", ct)).ToList();
+        var holders = (await permissions.FilterByRolePermissionAsync(members, ProcurementService.BuyerPermission, ct)).ToList();
         return db.Users.AsNoTracking().Where(u => holders.Contains(u.Id));
     }
 
@@ -169,7 +169,7 @@ x.Department != null && x.Department.IsActive ? x.Department.LabelKey : null)).T
         Require(entity.Status == RfqStatus.Draft, "Only draft RFQs can be edited. Issued RFQs retain their original scope.");
         Require(!string.IsNullOrWhiteSpace(request.Title) && request.Title.Trim().Length <= 200, "Title is required and must be at most 200 characters.");
         Require(request.DueAt.Kind != DateTimeKind.Unspecified && request.DueAt.ToUniversalTime() > DateTime.UtcNow, "Due date must include a timezone and be in the future, e.g. 2026-12-01T09:00:00Z.");
-        Require(await (await OwnersAsync(projectId, ct)).AnyAsync(x => x.Id == request.OwnerUserId, ct), "Owner must be an active project member who can manage RFQs.");
+        Require(await (await OwnersAsync(projectId, ct)).AnyAsync(x => x.Id == request.OwnerUserId, ct), "Owner must be an active project member who can be assigned purchasing.");
         // M-03: supplier prices asked for a bid of this project, while the tender is still being prepared.
         if (request.SourceTenderId.HasValue && request.SourceTenderId != entity.SourceTenderId)
             Require(await db.Tenders.AnyAsync(x => x.Id == request.SourceTenderId && x.OperationalProjectId == projectId &&
@@ -249,7 +249,7 @@ x.Department != null && x.Department.IsActive ? x.Department.LabelKey : null)).T
             case "issue":
                 Require(entity.Status == RfqStatus.Draft && entity.DueAt > DateTime.UtcNow, "Only a draft RFQ with a future due date can be issued.");
                 Require(await SourceBoqs(projectId, entity.SourceTenderId.HasValue).AnyAsync(x => x.Id == entity.SourceBoqRevisionId, ct), "The source BOQ is no longer approved.");
-                Require(await (await OwnersAsync(projectId, ct)).AnyAsync(x => x.Id == entity.OwnerUserId, ct), "The RFQ owner can no longer manage RFQs on this project.");
+                Require(await (await OwnersAsync(projectId, ct)).AnyAsync(x => x.Id == entity.OwnerUserId, ct), "The RFQ owner can no longer be assigned purchasing on this project.");
                 Require(entity.Invitations.All(x => x.Vendor.IsActive), "All invited vendors must still be active.");
                 entity.Status = RfqStatus.Issued;
                 entity.IssuedAt = DateTime.UtcNow;
@@ -532,7 +532,7 @@ x.Department != null && x.Department.IsActive ? x.Department.LabelKey : null)).T
         Require(request.Lines.All(x => decimal.Round(x.Quantity, 6) == x.Quantity),
             "Award quantities support at most 6 decimal places.");
         Require(await (await OwnersAsync(projectId, ct)).AnyAsync(x => x.Id == entity.OwnerUserId, ct),
-            "The RFQ owner can no longer manage RFQs on this project.");
+            "The RFQ owner can no longer be assigned purchasing on this project.");
         Require(entity.SourceBoqRevision.Status != ProjectBoqRevisionStatus.TenderApproved,
             "The source BOQ is only approved for tender. Award after it becomes the contract BOQ.");
         var currentBoqId = await db.ProjectBoqRevisions.AsNoTracking()

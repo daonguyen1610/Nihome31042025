@@ -3,6 +3,8 @@ using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using NihomeBackend.Models;
 
+using NihomeBackend.Services;
+
 namespace NihomeBackend.IntegrationTests.Controllers;
 
 public sealed class FinancePaymentReferencesTests(NihomeWebApplicationFactory factory) : IntegrationTestBase(factory)
@@ -38,10 +40,10 @@ public sealed class FinancePaymentReferencesTests(NihomeWebApplicationFactory fa
         foreach (var accountant in accountants)
         {
             Fields(accountant).Should().BeEquivalentTo("id", "fullName", "roleCode", "roleName", "roleLabelKey", "departmentId", "departmentLabelKey");
-            accountant.GetProperty("roleCode").GetString().Should().Be("ACCOUNTANT");
             accountant.GetProperty("roleName").GetString().Should().NotBeNullOrWhiteSpace();
         }
-        var allowedAccountants = await WithDbAsync(db => db.Users.Where(x => x.IsActive && x.RoleEntity != null && x.RoleEntity.Code == "ACCOUNTANT").Select(x => x.Id).ToListAsync());
+        var allowedAccountants = await WithDbAsync(async db => (await new PermissionService(db)
+            .ActiveHoldersAsync(db, FinanceService.AccountantPermission)).ToList());
         accountants.Select(Id).Should().BeEquivalentTo(allowedAccountants);
         var qsBatches = references.GetProperty("qsBatches").EnumerateArray().ToArray();
         foreach (var batch in qsBatches)

@@ -651,9 +651,7 @@ public sealed class ProjectScheduleService(
         var contractEnd = frameEnd.HasValue ? DateOnly.FromDateTime(frameEnd.Value) : (DateOnly?)null;
         // People without an email are listed too, so the screen can name them; choosing one is refused (FR-042).
         IReadOnlySet<int> scheduleApproverIds = hasContract ? new HashSet<int>()
-            : await permissions.FilterByRolePermissionAsync(
-                await db.Users.AsNoTracking().Where(user => user.IsActive).Select(user => user.Id).ToListAsync(ct),
-                ApproverPermission, ct);
+            : await permissions.ActiveHoldersAsync(db, ApproverPermission, ct);
         var approverOptions = hasContract
             ? await db.Users.AsNoTracking().Where(user => user.Id == projectManagerUserId && user.IsActive)
                 .Select(user => new ProjectScheduleApproverResponse { UserId = user.Id, Name = user.FullName ?? user.PhoneNumber, Email = user.Email })

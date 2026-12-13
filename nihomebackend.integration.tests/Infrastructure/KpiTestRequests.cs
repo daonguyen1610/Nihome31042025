@@ -22,19 +22,17 @@ internal static class KpiTestRequests
         position.GetProperty("indicators").EnumerateArray()
             .Single(item => item.GetProperty("code").GetString() == code);
 
-    /// <summary>The position as it is, with the given indicator changes, roles, share or evaluator.</summary>
+    /// <summary>The position as it is, with the given indicator changes, roles or share.</summary>
     public static object PositionBody(
         JsonElement position,
         IReadOnlyDictionary<string, IndicatorChange>? changes = null,
         IEnumerable<string>? roleCodes = null,
         int? share = null,
         bool clearShare = false,
-        string? evaluatorRoleCode = null,
         bool? isActive = null) => new
         {
             isActive = isActive ?? position.GetProperty("isActive").GetBoolean(),
             quantitativeSharePercent = clearShare ? null : share ?? NullableInt(position.GetProperty("quantitativeSharePercent")),
-            evaluatorRoleCode = evaluatorRoleCode ?? position.GetProperty("evaluatorRoleCode").GetString(),
             roleCodes = roleCodes?.ToArray() ??
                 position.GetProperty("roleCodes").EnumerateArray().Select(item => item.GetString()!).ToArray(),
             indicators = position.GetProperty("indicators").EnumerateArray().Select(indicator =>
