@@ -401,8 +401,12 @@ public sealed class CmScheduleControllerTests(NihomeWebApplicationFactory factor
             var task = await db.ConstructionTasks.FirstAsync(x => x.OperationalProjectId == project);
             var request = new ScheduleExtensionRequest
             {
-                OperationalProjectId = project, Number = 1, ConstructionTaskId = task.Id, ExtraDays = 7,
-                Explanation = "Mưa lớn liên tục nên chưa đổ được bê tông.", RequestedByUserId = task.OperationalProjectId,
+                OperationalProjectId = project,
+                Number = 1,
+                ConstructionTaskId = task.Id,
+                ExtraDays = 7,
+                Explanation = "Mưa lớn liên tục nên chưa đổ được bê tông.",
+                RequestedByUserId = task.OperationalProjectId,
                 Status = approved ? ScheduleExtensionStatus.Approved : ScheduleExtensionStatus.Submitted,
             };
             db.ScheduleExtensionRequests.Add(request);
