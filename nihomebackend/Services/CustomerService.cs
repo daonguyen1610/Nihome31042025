@@ -194,7 +194,8 @@ public class CustomerService(
             BusinessSectorCode = businessSectorCode,
             BusinessDetail = string.IsNullOrWhiteSpace(request.BusinessDetail) ? null : request.BusinessDetail.Trim(),
             RelationshipStatus = CustomerRelationshipStatus.Prospect,
-            OwnerUserId = request.OwnerUserId ?? callerUserId,
+            OwnerUserId = request.OwnerUserId
+                ?? throw new CustomerOperationException("Hãy chọn người phụ trách Khách hàng."),
             Note = string.IsNullOrWhiteSpace(request.Note) ? null : request.Note.Trim(),
             CreatedAt = now,
             CreatedByUserId = callerUserId,

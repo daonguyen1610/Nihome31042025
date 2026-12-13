@@ -298,7 +298,7 @@ public class OperationalProjectService(
             Code = code,
             Name = request.Name.Trim(),
             CustomerId = request.CustomerId,
-            ProjectManagerUserId = request.ProjectManagerUserId ?? callerUserId,
+            ProjectManagerUserId = request.ProjectManagerUserId!.Value,
             Status = OperationalProjectStatus.Planning,
             StartDate = request.StartDate,
             EndDate = request.EndDate,
@@ -378,7 +378,7 @@ public class OperationalProjectService(
 
         project.Name = request.Name.Trim();
         project.CustomerId = request.CustomerId;
-        project.ProjectManagerUserId = request.ProjectManagerUserId ?? callerUserId;
+        project.ProjectManagerUserId = request.ProjectManagerUserId!.Value;
         project.Status = request.Status;
         var frame = await ContractFrameAsync(db, project.Id, ct);
         project.StartDate = frame.Start ?? request.StartDate;
@@ -797,7 +797,8 @@ public class OperationalProjectService(
                 $"Khách hàng #{request.CustomerId} không tồn tại.");
         }
 
-        var managerId = request.ProjectManagerUserId ?? callerUserId;
+        var managerId = request.ProjectManagerUserId
+            ?? throw new OperationalProjectOperationException("Hãy chọn Quản lý dự án.");
         if (!await db.Users.AnyAsync(user => user.Id == managerId && user.IsActive, ct))
         {
             throw new OperationalProjectOperationException(

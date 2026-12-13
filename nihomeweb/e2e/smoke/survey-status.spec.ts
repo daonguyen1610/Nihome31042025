@@ -1,5 +1,5 @@
 import type { APIRequestContext } from "@playwright/test";
-import { test, expect, TEST_USERS } from "../fixtures/auth";
+import { test, expect, TEST_USERS, actorId } from "../fixtures/auth";
 import { hardDeleteBusinessRoot } from "../fixtures/hardDelete";
 
 async function deleteSurvey(api: APIRequestContext, headers: Record<string, string>, id: number) {
@@ -35,6 +35,7 @@ test("a survey shows its time, is recorded as surveyed and can be reopened", asy
     const customer = await api.post("/api/customers", {
       headers,
       data: {
+        ownerUserId: actorId(headers),
         type: "Individual",
         name: `Khách lịch khảo sát ${unique}`,
         sourceCode: "marketing",
@@ -45,7 +46,11 @@ test("a survey shows its time, is recorded as surveyed and can be reopened", asy
     customerId = (await customer.json()).id as number;
     const project = await api.post("/api/operational-projects", {
       headers,
-      data: { name: `Biệt thự khảo sát ${unique}`, customerId },
+      data: {
+        projectManagerUserId: actorId(headers),
+        name: `Biệt thự khảo sát ${unique}`,
+        customerId,
+      },
     });
     expect(project.status(), await project.text()).toBe(201);
     operationalProjectId = (await project.json()).id as number;

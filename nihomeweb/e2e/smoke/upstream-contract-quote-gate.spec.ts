@@ -1,4 +1,4 @@
-import { expect, test, TEST_USERS } from "../fixtures/auth";
+import { expect, test, TEST_USERS, actorId } from "../fixtures/auth";
 import { hardDeleteBusinessRoot } from "../fixtures/hardDelete";
 import { passGate1 } from "../fixtures/opportunityGate";
 import { submitAndApproveQuote } from "../fixtures/quoteApproval";
@@ -50,6 +50,7 @@ test("Opportunity offers a direct contract and optionally prefills an approved q
     const customerResponse = await api.post("/api/customers", {
       headers,
       data: {
+        ownerUserId: actorId(headers),
         type: "Individual",
         name: `Customer quote gate ${suffix}`,
         sourceCode: "marketing",
@@ -65,7 +66,11 @@ test("Opportunity offers a direct contract and optionally prefills an approved q
 
     const projectResponse = await api.post("/api/operational-projects", {
       headers,
-      data: { name: `Văn phòng Minh Châu ${suffix}`, customerId },
+      data: {
+        projectManagerUserId: actorId(headers),
+        name: `Văn phòng Minh Châu ${suffix}`,
+        customerId,
+      },
     });
     expect(projectResponse.status(), await projectResponse.text()).toBe(201);
     projectId = (await projectResponse.json()).id as number;
@@ -73,6 +78,7 @@ test("Opportunity offers a direct contract and optionally prefills an approved q
     const opportunityResponse = await api.post("/api/opportunities", {
       headers,
       data: {
+        ownerUserId: actorId(headers),
         name: `Cải tạo văn phòng Minh Châu ${suffix}`,
         customerId,
         operationalProjectId: projectId,

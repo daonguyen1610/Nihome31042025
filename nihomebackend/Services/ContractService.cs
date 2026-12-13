@@ -593,9 +593,12 @@ public class ContractService(
             ? await db.Opportunities.AsNoTracking().Where(o => o.Id == req.OpportunityId.Value)
                 .Select(o => o.OwnerUserId).FirstOrDefaultAsync(ct)
             : null;
-        var ownerUserId = canReassignOwner && req.OwnerUserId.HasValue
-            ? req.OwnerUserId.Value
-            : opportunityOwnerUserId ?? customerOwnerUserId ?? callerUserId;
+        // With nothing to inherit the author must pick; without reassign rights only themself.
+        var ownerUserId = (canReassignOwner ? req.OwnerUserId : null)
+            ?? opportunityOwnerUserId
+            ?? customerOwnerUserId
+            ?? (canReassignOwner || req.OwnerUserId == callerUserId ? req.OwnerUserId : null)
+            ?? throw new ContractValidationException("Hãy chọn người phụ trách hợp đồng.");
 
         var entity = new Contract
         {
@@ -856,7 +859,7 @@ public class ContractService(
         }
         else if (canReassignOwner && customerChanged)
         {
-            entity.OwnerUserId = customerOwnerUserId ?? callerUserId;
+            entity.OwnerUserId = customerOwnerUserId ?? entity.OwnerUserId;
         }
         entity.Status = req.Status;
         entity.SignedDate = req.SignedDate;
@@ -1369,10 +1372,8 @@ public class ContractService(
         var accountantUserId = responsibleAccountantUserId ?? milestone.ResponsibleAccountantUserId;
         if (newStatus != PaymentMilestoneStatus.Pending && !accountantUserId.HasValue)
             throw new ContractValidationException("Phải gán kế toán phụ trách trước khi yêu cầu hoặc ghi nhận thanh toán.");
-        if (accountantUserId.HasValue && !await db.Users.AsNoTracking().AnyAsync(user =>
-            user.Id == accountantUserId && user.IsActive && user.RoleEntity != null &&
-            user.RoleEntity.Code == RbacRoleCodes.Accountant, ct))
-            throw new ContractValidationException("Kế toán phụ trách không tồn tại hoặc không còn hoạt động.");
+        if (accountantUserId.HasValue && await CountAccountantsAsync([accountantUserId.Value], ct) == 0)
+            throw new ContractValidationException("Kế toán phụ trách không tồn tại, không còn hoạt động hoặc chưa được cấp quyền làm kế toán phụ trách.");
 
         var previousStatus = milestone.Status;
         milestone.Status = newStatus;
@@ -1964,15 +1965,17 @@ public class ContractService(
             .Distinct()
             .ToList();
         if (accountantIds.Count == 0) return;
-        var validCount = await db.Users.AsNoTracking().CountAsync(user =>
-            accountantIds.Contains(user.Id) && user.IsActive &&
-            user.RoleEntity != null && user.RoleEntity.Code == RbacRoleCodes.Accountant, ct);
-        if (validCount != accountantIds.Count)
+        if (await CountAccountantsAsync(accountantIds, ct) != accountantIds.Count)
         {
             throw new ContractValidationException(
-                "Một hoặc nhiều kế toán phụ trách không tồn tại hoặc không còn hoạt động.");
+                "Một hoặc nhiều kế toán phụ trách không tồn tại, không còn hoạt động hoặc chưa được cấp quyền làm kế toán phụ trách.");
         }
     }
+
+    private async Task<int> CountAccountantsAsync(IReadOnlyCollection<int> userIds, CancellationToken ct) =>
+        permissions is null
+            ? 0
+            : (await permissions.FilterByRolePermissionAsync(userIds, FinanceService.AccountantPermission, ct)).Count;
 
     private static void ValidateActualPaymentDate(
         PaymentMilestoneStatus status,

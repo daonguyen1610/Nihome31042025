@@ -38,6 +38,7 @@ public class OpportunitiesControllerTests : IntegrationTestBase
 
         var res = await Client.PostAsJsonAsync("/api/opportunities", new
         {
+            ownerUserId = UserIdOf(Client),
             name = "Test opportunity " + Guid.NewGuid().ToString("N")[..6],
             customerId,
             estimatedValue = 1_500_000_000m,
@@ -152,6 +153,7 @@ public class OpportunitiesControllerTests : IntegrationTestBase
         var customerId = await CreateCustomerAsync();
         var opportunityResponse = await Client.PostAsJsonAsync("/api/opportunities", new
         {
+            ownerUserId = UserIdOf(Client),
             name = "Design-first opportunity",
             customerId,
             estimatedValue = 1_000_000m,
@@ -163,6 +165,7 @@ public class OpportunitiesControllerTests : IntegrationTestBase
         await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var foreignResponse = await Client.PostAsJsonAsync("/api/operational-projects", new
         {
+            projectManagerUserId = UserIdOf(Client),
             name = "Other team's project",
             customerId,
         });
@@ -173,6 +176,7 @@ public class OpportunitiesControllerTests : IntegrationTestBase
         var opportunityCount = await WithDbAsync(db => db.Opportunities.CountAsync());
         (await Client.PostAsJsonAsync("/api/opportunities", new
         {
+            ownerUserId = UserIdOf(Client),
             name = "Must not link another team's project",
             customerId,
             estimatedValue = 1_000_000m,
@@ -183,6 +187,7 @@ public class OpportunitiesControllerTests : IntegrationTestBase
 
         var ownResponse = await Client.PostAsJsonAsync("/api/operational-projects", new
         {
+            projectManagerUserId = UserIdOf(Client),
             name = "Own design-first project",
             customerId,
         });
@@ -191,6 +196,7 @@ public class OpportunitiesControllerTests : IntegrationTestBase
         var otherCustomerId = await CreateCustomerAsync();
         var otherCustomerProjectResponse = await Client.PostAsJsonAsync("/api/operational-projects", new
         {
+            projectManagerUserId = UserIdOf(Client),
             name = "Different customer's project",
             customerId = otherCustomerId,
         });
@@ -271,6 +277,7 @@ public class OpportunitiesControllerTests : IntegrationTestBase
 
         var response = await Client.PostAsJsonAsync("/api/opportunities", new
         {
+            ownerUserId = UserIdOf(Client),
             name = "Foreign customer opportunity",
             customerId = foreignCustomerId,
             estimatedValue = 100m,
@@ -289,6 +296,7 @@ public class OpportunitiesControllerTests : IntegrationTestBase
 
         var res = await Client.PostAsJsonAsync("/api/opportunities", new
         {
+            ownerUserId = UserIdOf(Client),
             name = "Ghost deal",
             customerId = 999_999,
             estimatedValue = 100m,
@@ -306,6 +314,7 @@ public class OpportunitiesControllerTests : IntegrationTestBase
 
         var res = await Client.PostAsJsonAsync("/api/opportunities", new
         {
+            ownerUserId = UserIdOf(Client),
             name = "Skip-to-Won",
             customerId,
             estimatedValue = 100m,
@@ -746,6 +755,7 @@ public class OpportunitiesControllerTests : IntegrationTestBase
         var ownCustomerId = await CreateCustomerAsync();
         var createResponse = await Client.PostAsJsonAsync("/api/opportunities", new
         {
+            ownerUserId = UserIdOf(Client),
             name = "Scoped opportunity",
             customerId = ownCustomerId,
             estimatedValue = 100m,
@@ -806,6 +816,7 @@ public class OpportunitiesControllerTests : IntegrationTestBase
         // Create three opportunities: one low-value Prospecting, one high-value Prospecting, one Qualification
         await Client.PostAsJsonAsync("/api/opportunities", new
         {
+            ownerUserId = UserIdOf(Client),
             name = "low-value",
             customerId,
             estimatedValue = 100m,
@@ -815,6 +826,7 @@ public class OpportunitiesControllerTests : IntegrationTestBase
         var highId = await CreateOpportunityAsync(value: 10_000_000m);
         var qualifiedId = await Client.PostAsJsonAsync("/api/opportunities", new
         {
+            ownerUserId = UserIdOf(Client),
             name = "qualified",
             customerId,
             estimatedValue = 10_000_000m,
@@ -990,6 +1002,7 @@ public class OpportunitiesControllerTests : IntegrationTestBase
 
         var res = await Client.PostAsJsonAsync("/api/opportunities", new
         {
+            ownerUserId = UserIdOf(Client),
             name = "invalid",
             customerId,
             estimatedValue = -10m,
@@ -1006,6 +1019,7 @@ public class OpportunitiesControllerTests : IntegrationTestBase
 
         var res = await Client.PostAsJsonAsync("/api/opportunities", new
         {
+            ownerUserId = UserIdOf(Client),
             name = "invalid probability",
             customerId,
             estimatedValue = 100m,
@@ -1096,6 +1110,7 @@ public class OpportunitiesControllerTests : IntegrationTestBase
     {
         var res = await Client.PostAsJsonAsync("/api/customers", new
         {
+            ownerUserId = UserIdOf(Client),
             type = "Individual",
             name = "Op-Customer " + Guid.NewGuid().ToString("N")[..6],
             sourceCode = "marketing",
@@ -1116,6 +1131,7 @@ public class OpportunitiesControllerTests : IntegrationTestBase
         var customerId = await CreateCustomerAsync();
         var res = await Client.PostAsJsonAsync("/api/opportunities", new
         {
+            ownerUserId = UserIdOf(Client),
             name = "Deal " + Guid.NewGuid().ToString("N")[..6],
             customerId,
             estimatedValue = value,
@@ -1131,6 +1147,7 @@ public class OpportunitiesControllerTests : IntegrationTestBase
         var customerId = await CreateCustomerAsync();
         var projectResponse = await Client.PostAsJsonAsync("/api/operational-projects", new
         {
+            projectManagerUserId = UserIdOf(Client),
             name = "Design-first project " + Guid.NewGuid().ToString("N")[..6],
             customerId,
         });
@@ -1139,6 +1156,7 @@ public class OpportunitiesControllerTests : IntegrationTestBase
 
         var opportunityResponse = await Client.PostAsJsonAsync("/api/opportunities", new
         {
+            ownerUserId = UserIdOf(Client),
             name = "Design-first opportunity " + Guid.NewGuid().ToString("N")[..6],
             customerId,
             operationalProjectId = projectId,

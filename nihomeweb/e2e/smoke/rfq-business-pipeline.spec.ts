@@ -1,6 +1,6 @@
 import { approveContractReview, uploadSignedContractScan } from "../fixtures/contracts";
 import { randomUUID } from "node:crypto";
-import { test, expect, TEST_USERS, type TestUser } from "../fixtures/auth";
+import { test, expect, TEST_USERS, type TestUser, actorId } from "../fixtures/auth";
 import { createOwnCustomer } from "../fixtures/designProjects";
 import { personOption } from "../fixtures/people";
 
@@ -89,6 +89,7 @@ for (const outcome of ["Paid", "Rejected", "Cancelled"] as const) {
     const contractResponse = await api.post("/api/contracts", {
       headers,
       data: {
+        ownerUserId: actorId(headers),
         customerId,
         operationalProjectId: project.id,
         direction: "Upstream",

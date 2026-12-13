@@ -1,4 +1,36 @@
 [
+  {
+    "key": "tenders.bidPlan.title",
+    "category": "tenders",
+    "vi": "Người phụ trách Kế hoạch đấu thầu của từng phòng",
+    "en": "Lead of each department's tender plan",
+    "zh": "各部门投标计划负责人",
+    "ja": "各部署の入札計画担当者"
+  },
+  {
+    "key": "tenders.bidPlan.hint",
+    "category": "tenders",
+    "vi": "Chọn một người cho mỗi phòng để giao gói chuẩn bị thầu ngay khi tạo. Chọn \"Không giao tự động\" nếu phòng đó chưa cần gói.",
+    "en": "Pick one person per department to hand the bid-preparation package over as soon as the tender is created. Pick \"Do not hand over automatically\" if the department needs no package yet.",
+    "zh": "为每个部门选择一人，创建投标时立即分配备标工作包。若该部门暂时不需要，请选“不自动分配”。",
+    "ja": "入札作成時に各部署の準備パッケージをすぐ割り当てる担当者を1名選びます。まだ不要な部署は「自動で割り当てない」を選んでください。"
+  },
+  {
+    "key": "tenders.bidPlan.none",
+    "category": "tenders",
+    "vi": "Không giao tự động",
+    "en": "Do not hand over automatically",
+    "zh": "不自动分配",
+    "ja": "自動で割り当てない"
+  },
+  {
+    "key": "tenders.bidPlan.noCandidates",
+    "category": "tenders",
+    "vi": "Chưa có ai trong phòng này giữ quyền Phụ trách gói việc của phòng. Nhờ ADMIN cấp quyền này, hoặc giao thủ công ở tab Kế hoạch.",
+    "en": "Nobody in this department holds the right to lead department work packages. Ask ADMIN to grant it, or hand the package over by hand in the Plan tab.",
+    "zh": "该部门暂无人拥有负责部门工作包的权限。请联系管理员授权，或在“计划”页签手动分配。",
+    "ja": "この部署には部署ワークパッケージを担当する権限を持つ人がいません。管理者に権限付与を依頼するか、「計画」タブで手動で割り当ててください。"
+  },
   { "key": "nav.tenders", "category": "nav", "vi": "Đấu thầu", "en": "Tenders", "zh": "投标", "ja": "入札" },
 
   { "key": "tenders.title", "category": "tenders", "vi": "Quản lý Gói thầu", "en": "Tender management", "zh": "投标管理", "ja": "入札管理" },
@@ -42,7 +74,6 @@
   { "key": "tenders.form.createRequiredHint", "category": "tenders", "vi": "Điền các trường có dấu * rồi bấm Tạo gói thầu.", "en": "Fill in the fields marked * and press Create tender.", "zh": "填写带 * 的字段后点击“创建招标包”。", "ja": "* の項目を入力して「入札パッケージ作成」を押してください。" },
   { "key": "tenders.form.readOnlyAfterSubmit", "category": "tenders", "vi": "Sau khi đã nộp, chỉ có thể sửa Ghi chú.", "en": "After submission only the Note can be edited.", "zh": "提交后只能修改备注。", "ja": "提出後は備考のみ編集可能です。" },
   { "key": "tenders.form.preparerPlaceholder", "category": "tenders", "vi": "Chọn người phụ trách", "en": "Pick a preparer", "zh": "选择负责人", "ja": "担当者を選択" },
-  { "key": "tenders.form.preparerReadOnlyHint", "category": "tenders", "vi": "Chưa được gán", "en": "Not assigned", "zh": "未分配", "ja": "未割当" },
   { "key": "tenders.form.customerPlaceholder", "category": "tenders", "vi": "Chọn chủ đầu tư", "en": "Pick a customer", "zh": "选择客户", "ja": "顧客を選択" },
 
   { "key": "tenders.delete.confirmTitle", "category": "tenders", "vi": "Xoá gói thầu?", "en": "Delete tender?", "zh": "删除投标？", "ja": "入札を削除しますか？" },
@@ -843,12 +874,12 @@
     "ja": "部門には既に入札計画パッケージがあります。"
   },
   {
-    "key": "tenders.autoPlan.reason.NoDepartmentHead",
+    "key": "tenders.autoPlan.reason.NoLeadPicked",
     "category": "tenders",
-    "vi": "chưa xác định được Trưởng bộ phận (cần một quản lý phòng, hoặc đúng một người có quyền phân công).",
-    "en": "no department head found (needs one department manager, or exactly one person who may assign work).",
-    "zh": "未找到部门负责人（需要一名部门经理，或仅一名有分派权限的人员）。",
-    "ja": "部門長が特定できません（部門マネージャー1名、または割当権限を持つ1名が必要です）。"
+    "vi": "chưa chọn người phụ trách cho phòng này.",
+    "en": "no lead was picked for this department.",
+    "zh": "未为该部门选择负责人。",
+    "ja": "この部署の担当者が選ばれていません。"
   },
   {
     "key": "tenders.autoPlan.reason.Rejected",

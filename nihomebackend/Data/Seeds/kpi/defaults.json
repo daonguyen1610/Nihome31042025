@@ -14,7 +14,6 @@
     {
       "code": "PM",
       "sortOrder": 10,
-      "evaluatorRoleCode": "DEPT_HEAD",
       "roles": ["PM"],
       "indicators": [
         { "code": "PM_COST_VS_BUDGET", "metric": "PmActualCostToBudgetRate", "sourceModule": "M6", "weight": 0.40, "direction": "LowerIsBetter" },
@@ -25,7 +24,6 @@
     {
       "code": "SITE_COMMANDER",
       "sortOrder": 20,
-      "evaluatorRoleCode": "DEPT_HEAD",
       "roles": ["SITE_COMMANDER"],
       "indicators": [
         { "code": "CHT_WBS_ON_TIME", "metric": "WbsMilestoneOnTimeRate", "sourceModule": "M4", "weight": 0.40, "direction": "HigherIsBetter" },
@@ -36,7 +34,6 @@
     {
       "code": "SITE_QAQC",
       "sortOrder": 30,
-      "evaluatorRoleCode": "DEPT_HEAD",
       "roles": ["SITE_QAQC"],
       "indicators": [
         { "code": "SITE_FIRST_ACCEPTANCE", "metric": "FirstAcceptanceRate", "sourceModule": "M4", "weight": 0.40, "direction": "HigherIsBetter" },
@@ -47,7 +44,6 @@
     {
       "code": "SITE_QS",
       "sortOrder": 40,
-      "evaluatorRoleCode": "DEPT_HEAD",
       "roles": ["SITE_QS"],
       "indicators": [
         { "code": "SITEQS_OWNER_QS_ON_TIME", "metric": "OwnerQsOnTimeRate", "sourceModule": "M4", "weight": 0.40, "direction": "HigherIsBetter" },
@@ -58,7 +54,6 @@
     {
       "code": "PROCUREMENT",
       "sortOrder": 50,
-      "evaluatorRoleCode": "DEPT_HEAD",
       "roles": ["PROCUREMENT"],
       "indicators": [
         { "code": "PROCUREMENT_COST", "metric": "ProcurementCostOptimization", "sourceModule": "M5", "weight": 0.40, "direction": "HigherIsBetter" },
@@ -69,7 +64,6 @@
     {
       "code": "SALES",
       "sortOrder": 60,
-      "evaluatorRoleCode": "DEPT_HEAD",
       "roles": ["SALE"],
       "indicators": [
         { "code": "SALES_CONVERSION", "metric": "SalesLeadConversionRate", "sourceModule": "M1", "weight": 0.40, "direction": "HigherIsBetter" },
@@ -80,7 +74,6 @@
     {
       "code": "TENDERING",
       "sortOrder": 70,
-      "evaluatorRoleCode": "DEPT_HEAD",
       "roles": ["TENDER_QS"],
       "indicators": [
         { "code": "TENDER_WIN_RATE", "metric": "TenderWinRate", "sourceModule": "M1", "weight": 0.40, "direction": "HigherIsBetter" },
@@ -91,7 +84,6 @@
     {
       "code": "DESIGN",
       "sortOrder": 80,
-      "evaluatorRoleCode": "DEPT_HEAD",
       "roles": ["ARCHITECT", "STRUCT_ENGINEER", "MEP_ENGINEER"],
       "indicators": [
         { "code": "DESIGN_ON_TIME", "metric": "DesignReleaseOnTimeRate", "sourceModule": "M2", "weight": 0.40, "direction": "HigherIsBetter" },
@@ -102,7 +94,6 @@
     {
       "code": "LEGAL",
       "sortOrder": 90,
-      "evaluatorRoleCode": "DEPT_HEAD",
       "roles": ["LEGAL_OFFICER"],
       "indicators": [
         { "code": "LEGAL_PERMIT_ON_TIME", "metric": "PermitOnTimeRate", "sourceModule": "M3", "weight": 0.40, "direction": "HigherIsBetter" },
@@ -113,7 +104,6 @@
     {
       "code": "PROJECT_ACCOUNTING",
       "sortOrder": 100,
-      "evaluatorRoleCode": "DEPT_HEAD",
       "roles": ["ACCOUNTANT"],
       "indicators": [
         { "code": "ACCOUNTING_COLLECTION", "metric": "ReceivableOnTimeRate", "sourceModule": "M6", "weight": 0.40, "direction": "HigherIsBetter" },
@@ -124,7 +114,6 @@
     {
       "code": "HR",
       "sortOrder": 110,
-      "evaluatorRoleCode": "DEPT_HEAD",
       "roles": ["HR"],
       "indicators": [
         { "code": "HR_RECRUITMENT", "metric": "RecruitmentOnTimeRate", "sourceModule": "M0", "weight": 0.40, "direction": "HigherIsBetter" },

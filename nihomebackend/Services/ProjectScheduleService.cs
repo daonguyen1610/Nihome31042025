@@ -46,6 +46,8 @@ public sealed class ProjectScheduleService(
     ILogger<ProjectScheduleService> logger,
     ProjectScheduleNotifier mail) : IProjectScheduleService
 {
+    /// <summary>Approves a master schedule revision before the project has a signed contract.</summary>
+    public const string ApproverPermission = "approval.schedule.approve";
     private const int NotificationChangeSummaryMaxLength = 900;
     private const string ConcurrentEditMessage =
         "Bản tiến độ vừa được người khác cập nhật. Hãy tải lại để xem thay đổi mới nhất trước khi lưu.";
@@ -329,13 +331,14 @@ public sealed class ProjectScheduleService(
     }
 
     private Task<bool> IsEligibleApproverAsync(int projectId, int userId, CancellationToken ct) =>
-        IsEligibleApproverAsync(db, projectId, userId, ct);
+        IsEligibleApproverAsync(db, permissions, projectId, userId, ct);
 
     /// <summary>
     /// Who may approve a master schedule revision of the project: its PM once a contract is signed,
-    /// before that the head of CRM. The one rule for choosing the approver, deciding and listing.
+    /// before that anyone holding <see cref="ApproverPermission"/>. The one rule for choosing the approver, deciding and listing.
     /// </summary>
-    public static async Task<bool> IsEligibleApproverAsync(AppDbContext db, int projectId, int userId, CancellationToken ct)
+    public static async Task<bool> IsEligibleApproverAsync(AppDbContext db, IPermissionService permissions, int projectId,
+        int userId, CancellationToken ct)
     {
         var project = await db.OperationalProjects.AsNoTracking().Where(item => item.Id == projectId)
             .Select(item => new
@@ -347,12 +350,8 @@ public sealed class ProjectScheduleService(
             .SingleAsync(ct);
         if (project.HasSignedContract)
             return project.ProjectManagerUserId == userId && await db.Users.AsNoTracking().AnyAsync(user => user.Id == userId && user.IsActive && user.Email != null, ct);
-        return await db.Users.AsNoTracking().AnyAsync(user => user.Id == userId && user.IsActive && user.Email != null && user.RoleEntity != null &&
-            user.RoleEntity.IsActive && user.RoleEntity.Code == RbacRoleCodes.DepartmentHead &&
-            user.Department != null && user.Department.Code == RoleGroupCodes.Crm &&
-            user.RoleEntity.RolePermissions.Any(grant =>
-                    (grant.RoleGroupId == null || grant.RoleGroupId == user.DepartmentRoleGroupId) && grant.Permission.IsActive &&
-                grant.Permission.Module == "crm.opportunities" && grant.Permission.Action == "manage"), ct);
+        return await db.Users.AsNoTracking().AnyAsync(user => user.Id == userId && user.IsActive && user.Email != null, ct) &&
+            await permissions.HasAsync(userId, ApproverPermission, ct);
     }
 
     private async Task ApplyItemsAsync(int projectId, ProjectScheduleRevision revision,
@@ -651,16 +650,13 @@ public sealed class ProjectScheduleService(
         var contractStart = frameStart.HasValue ? DateOnly.FromDateTime(frameStart.Value) : (DateOnly?)null;
         var contractEnd = frameEnd.HasValue ? DateOnly.FromDateTime(frameEnd.Value) : (DateOnly?)null;
         // People without an email are listed too, so the screen can name them; choosing one is refused (FR-042).
+        IReadOnlySet<int> scheduleApproverIds = hasContract ? new HashSet<int>()
+            : await permissions.ActiveHoldersAsync(db, ApproverPermission, ct);
         var approverOptions = hasContract
             ? await db.Users.AsNoTracking().Where(user => user.Id == projectManagerUserId && user.IsActive)
                 .Select(user => new ProjectScheduleApproverResponse { UserId = user.Id, Name = user.FullName ?? user.PhoneNumber, Email = user.Email })
                 .ToListAsync(ct)
-            : await db.Users.AsNoTracking().Where(user => user.IsActive && user.RoleEntity != null &&
-                    user.RoleEntity.IsActive && user.RoleEntity.Code == RbacRoleCodes.DepartmentHead &&
-                    user.Department != null && user.Department.Code == RoleGroupCodes.Crm &&
-                    user.RoleEntity.RolePermissions.Any(grant =>
-                    (grant.RoleGroupId == null || grant.RoleGroupId == user.DepartmentRoleGroupId) && grant.Permission.IsActive &&
-                        grant.Permission.Module == "crm.opportunities" && grant.Permission.Action == "manage"))
+            : await db.Users.AsNoTracking().Where(user => scheduleApproverIds.Contains(user.Id))
                 .OrderBy(user => user.FullName).Select(user => new ProjectScheduleApproverResponse
                 { UserId = user.Id, Name = user.FullName ?? user.PhoneNumber, Email = user.Email }).ToListAsync(ct);
         return new ProjectScheduleResponse

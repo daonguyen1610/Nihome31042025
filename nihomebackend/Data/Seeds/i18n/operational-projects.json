@@ -1,5 +1,13 @@
 [
   {
+    "key": "operationalProjects.managerPickHint",
+    "category": "operationalProjects",
+    "vi": "Bạn chỉ được chọn chính mình. Muốn giao cho người khác, nhờ người xem được mọi dự án đổi Quản lý dự án.",
+    "en": "You can pick only yourself. To hand the project to someone else, ask someone who can see every project to change the project manager.",
+    "zh": "您只能选择自己。如需交给他人，请可查看所有项目的人员更改项目经理。",
+    "ja": "選択できるのは自分だけです。他の人に任せる場合は、すべてのプロジェクトを閲覧できる人にプロジェクトマネージャーの変更を依頼してください。"
+  },
+  {
     "key": "nav.operationalProjects",
     "category": "nav",
     "vi": "Dự án",
@@ -270,22 +278,6 @@
     "en": "Select customer",
     "zh": "选择客户",
     "ja": "顧客を選択"
-  },
-  {
-    "key": "operationalProjects.managerSelf",
-    "category": "operationalProjects",
-    "vi": "Tôi phụ trách",
-    "en": "Assign to me",
-    "zh": "分配给我",
-    "ja": "自分を担当者にする"
-  },
-  {
-    "key": "operationalProjects.managerSelfOnlyHint",
-    "category": "operationalProjects",
-    "vi": "Bạn phụ trách dự án mình tạo. Muốn giao cho người khác, nhờ Trưởng phòng Kinh doanh hoặc người xem được mọi dự án đổi Quản lý dự án.",
-    "en": "You manage the projects you create. To hand one to someone else, ask the Sales Manager or someone who can see every project to change the project manager.",
-    "zh": "您负责自己创建的项目。如需交给他人，请销售经理或可查看所有项目的人员更改项目经理。",
-    "ja": "作成したプロジェクトはあなたが担当します。他の人に任せる場合は、営業部長またはすべてのプロジェクトを閲覧できる人にプロジェクトマネージャーの変更を依頼してください。"
   },
   {
     "key": "operationalProjects.validation.code",

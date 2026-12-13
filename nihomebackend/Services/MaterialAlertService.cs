@@ -439,6 +439,7 @@ public sealed class MaterialAlertService(
         VarianceQuantity = alert.VarianceQuantity,
         SourceEntityType = alert.SourceEntityType,
         SourceEntityId = alert.SourceEntityId,
+        ProjectManagerUserId = alert.OperationalProject.ProjectManagerUserId,
         AssignedToUserId = alert.AssignedToUserId,
         AssignedToUserName = alert.AssignedToUser.FullName,
         DetectedAt = alert.DetectedAt,

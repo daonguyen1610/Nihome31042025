@@ -509,7 +509,6 @@ const PositionEditor = ({
   const number = useMemo(() => new Intl.NumberFormat(lang, { maximumFractionDigits: 2 }), [lang]);
   const [isActive, setIsActive] = useState(position.isActive);
   const [share, setShare] = useState(position.quantitativeSharePercent?.toString() ?? "");
-  const [evaluator, setEvaluator] = useState(position.evaluatorRoleCode);
   const [roles, setRoles] = useState(position.roleCodes);
   // Only what was typed is kept here, so an indicator added or renamed meanwhile shows up.
   const [changes, setChanges] = useState<Record<number, Partial<IndicatorDraft>>>({});
@@ -533,7 +532,6 @@ const PositionEditor = ({
       const response = await adminApi.updateKpiPosition(position.id, {
         isActive,
         quantitativeSharePercent: toNumber(share),
-        evaluatorRoleCode: evaluator,
         roleCodes: roles,
         indicators: indicators.map((item) => ({
           id: item.id,
@@ -553,7 +551,7 @@ const PositionEditor = ({
 
   return (
     <div className="space-y-4">
-      <div className="grid gap-4 md:grid-cols-3">
+      <div className="grid gap-4 md:grid-cols-2">
         <FieldScope className="flex items-start gap-3">
           <Switch checked={isActive} onCheckedChange={setIsActive} />
           <div>
@@ -576,23 +574,6 @@ const PositionEditor = ({
           />
           <p className="text-xs text-muted-foreground">{t("kpi.config.positions.shareHelp")}</p>
           {errorAt("quantitativeSharePercent")}
-        </FieldScope>
-        <FieldScope>
-          <Label>{t("kpi.config.positions.evaluator")}</Label>
-          <Select value={evaluator} onValueChange={setEvaluator}>
-            <SelectTrigger>
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {configuration.evaluatorRoleCodes.map((code) => (
-                <SelectItem key={code} value={code}>
-                  {roleName(code)}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          <p className="text-xs text-muted-foreground">{t("kpi.config.positions.evaluatorHelp")}</p>
-          {errorAt("evaluatorRoleCode")}
         </FieldScope>
       </div>
 

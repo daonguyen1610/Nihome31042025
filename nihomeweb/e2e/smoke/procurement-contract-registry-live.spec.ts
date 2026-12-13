@@ -1,4 +1,4 @@
-import { expect, test, TEST_USERS } from "../fixtures/auth";
+import { expect, test, TEST_USERS, actorId } from "../fixtures/auth";
 import { createOwnCustomer } from "../fixtures/designProjects";
 import { hardDeleteBusinessRoot } from "../fixtures/hardDelete";
 
@@ -14,7 +14,11 @@ test("Procurement opens the downstream contract registry for its selected projec
   try {
     const created = await api.post("/api/operational-projects", {
       headers,
-      data: { customerId, name: "NICON – Cung ứng kết cấu nhà xưởng Long Thành" },
+      data: {
+        projectManagerUserId: actorId(headers),
+        customerId,
+        name: "NICON – Cung ứng kết cấu nhà xưởng Long Thành",
+      },
     });
     expect(created.status(), await created.text()).toBe(201);
     projectId = (await created.json()).id;

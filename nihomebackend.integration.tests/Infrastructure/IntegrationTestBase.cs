@@ -1,4 +1,6 @@
+using System.IdentityModel.Tokens.Jwt;
 using System.Net.Http.Json;
+using System.Security.Claims;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -47,6 +49,13 @@ public abstract class IntegrationTestBase : IClassFixture<NihomeWebApplicationFa
     {
         var body = await response.Content.ReadAsStringAsync();
         return JsonDocument.Parse(body).RootElement.Clone();
+    }
+
+    /// <summary>The client's signed-in user, for records that need a picked person.</summary>
+    protected static int UserIdOf(HttpClient client)
+    {
+        var token = new JwtSecurityTokenHandler().ReadJwtToken(client.DefaultRequestHeaders.Authorization!.Parameter);
+        return int.Parse(token.Claims.First(claim => claim.Type is "nameid" or ClaimTypes.NameIdentifier).Value);
     }
 
     protected async Task UploadSignedContractScanAsync(int contractId)

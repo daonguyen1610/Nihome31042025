@@ -110,9 +110,7 @@ public sealed class ProcurementEmails(AppDbContext db, ApprovalEmailService emai
         var projectManager = await db.OperationalProjects.AsNoTracking().Where(p => p.Id == projectId)
             .Select(p => p.ProjectManagerUserId).FirstOrDefaultAsync(ct);
         var active = await db.Users.AsNoTracking().Where(u => u.IsActive).Select(u => u.Id).ToListAsync(ct);
-        var board = (await db.Users.AsNoTracking()
-            .Where(u => u.IsActive && u.RoleEntity != null && u.RoleEntity.IsActive && u.RoleEntity.Code == RbacRoleCodes.BoardOfDirectors)
-            .Select(u => u.Id).ToListAsync(ct)).ToHashSet();
+        var board = await permissions.FilterByRolePermissionAsync(active, ApprovalDecisionRules.OverLimitPermission, ct);
         return (await permissions.FilterByRolePermissionAsync(active, permission, ct))
             .Where(id => ApprovalDecisionRules.ProjectRecordDecisionBlockOf(projectManager, board.Contains(id), authorId,
                 submitterId, boardOnly, id) == ProjectRecordDecisionBlock.None)

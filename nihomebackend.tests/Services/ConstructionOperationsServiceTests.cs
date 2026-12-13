@@ -44,7 +44,7 @@ public sealed class ConstructionOperationsServiceTests : IDisposable
             ],
         });
         _db.SaveChanges();
-        _sut = new ConstructionOperationsService(_db, _procurement.Object);
+        _sut = new ConstructionOperationsService(_db, _procurement.Object, new PermissionService(_db));
     }
 
     [Fact]
@@ -704,6 +704,7 @@ public sealed class ConstructionOperationsServiceTests : IDisposable
         var pmRole = new NihomeBackend.Models.Rbac.Role { Code = "PM", Name = "Project Manager" };
         var procurementRole = new NihomeBackend.Models.Rbac.Role { Code = "PROCUREMENT", Name = "Procurement" };
         _db.Roles.AddRange(pmRole, procurementRole);
+        _db.Grant(procurementRole, null, "proc.purchasing.be-buyer");
         var siteUser = new ApplicationUser
         {
             Id = BchUserId,

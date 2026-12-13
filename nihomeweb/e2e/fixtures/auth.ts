@@ -112,3 +112,12 @@ export const test = base.extend<AuthFixtures>({
 });
 
 export { expect };
+
+/** The user id inside the bearer token of API headers, for records that need a picked person. */
+export function actorId(headers: Record<string, string>): number {
+  const token = headers.Authorization.replace(/^Bearer /, "");
+  const claims = JSON.parse(Buffer.from(token.split(".")[1], "base64url").toString());
+  return Number(
+    claims.nameid ?? claims["http://schemas.xmlsoap.org/ws/2005/05/identity/claims/nameidentifier"],
+  );
+}

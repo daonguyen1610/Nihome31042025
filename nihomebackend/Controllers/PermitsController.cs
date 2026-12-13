@@ -241,11 +241,7 @@ public class PermitsController(
     private async Task<bool> CanOperateResourceAsync(int userId, int resourceId, CancellationToken ct)
     {
         if (!await CanAccessResourceAsync(userId, resourceId, ct)) return false;
-        if (await db.Users.AsNoTracking().AnyAsync(item => item.Id == userId && item.IsActive &&
-                (item.Role == UserRole.ADMIN || item.Role == UserRole.SUPER_ADMIN ||
-                 item.RoleEntity != null && item.RoleEntity.IsActive && item.RoleEntity.IsSystem &&
-                 (item.RoleEntity.Code == RbacRoleCodes.Admin || item.RoleEntity.Code == RbacRoleCodes.SuperAdmin)), ct))
-            return true;
+        if (await permissions.HasAsync(userId, "permit.all-checklists.manage", ct)) return true;
         return await db.PermitChecklistItems.AsNoTracking().AnyAsync(item => item.Id == resourceId &&
             (item.OperationalProject.ProjectManagerUserId == userId ||
              item.WorkTask != null && (item.WorkTask.AssigneeUserId == userId ||

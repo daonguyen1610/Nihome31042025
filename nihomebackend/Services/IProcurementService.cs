@@ -6,6 +6,8 @@ namespace NihomeBackend.Services;
 public interface IProcurementService
 {
     Task<ProcurementWorkspaceResponse> GetWorkspaceAsync(int projectId, CancellationToken ct = default);
+    /// <summary>Active members of the project who hold the buyer permission, for the assigned-buyer picker.</summary>
+    Task<IReadOnlyList<ProcurementBuyerResponse>> ListBuyersAsync(int projectId, CancellationToken ct = default);
     Task<MaterialRequestListResponse> ListMaterialRequestsAsync(int projectId, MaterialRequestListParams parameters, CancellationToken ct = default);
     Task<MaterialRequestDetailResponse?> GetMaterialRequestAsync(int projectId, int id, CancellationToken ct = default);
     Task<ProjectBoqRevisionListResponse> ListBoqRevisionsAsync(int projectId, ProjectBoqRevisionListQuery query, CancellationToken ct = default);

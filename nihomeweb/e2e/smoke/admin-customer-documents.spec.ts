@@ -1,6 +1,6 @@
 /// <reference types="node" />
 import { confirmAction } from "../fixtures/confirmation";
-import { test, expect, TEST_USERS } from "../fixtures/auth";
+import { test, expect, TEST_USERS, actorId } from "../fixtures/auth";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -43,6 +43,7 @@ test("customer related records, documents, and contract owner inheritance work i
     const customerResponse = await api.post("/api/customers", {
       headers,
       data: {
+        ownerUserId: actorId(headers),
         type: "Individual",
         name: customerName,
         taxId,
@@ -69,7 +70,11 @@ test("customer related records, documents, and contract owner inheritance work i
 
     const projectResponse = await api.post("/api/operational-projects", {
       headers,
-      data: { name: `NIH-428 Project ${unique}`, customerId },
+      data: {
+        projectManagerUserId: actorId(headers),
+        name: `NIH-428 Project ${unique}`,
+        customerId,
+      },
     });
     expect(projectResponse.status(), await projectResponse.text()).toBe(201);
     const operationalProject = await projectResponse.json();
@@ -79,6 +84,7 @@ test("customer related records, documents, and contract owner inheritance work i
     const opportunityResponse = await api.post("/api/opportunities", {
       headers,
       data: {
+        ownerUserId: actorId(headers),
         name: opportunityName,
         customerId,
         operationalProjectId,
@@ -385,6 +391,7 @@ test("mobile customer detail keeps every tab reachable without shrinking touch t
     const create = await api.post("/api/customers", {
       headers,
       data: {
+        ownerUserId: actorId(headers),
         type: "Individual",
         name: customerName,
         sourceCode: "marketing",

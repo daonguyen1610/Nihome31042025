@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { test, expect, TEST_USERS } from "../fixtures/auth";
+import { pickFirstPerson } from "../fixtures/people";
 import { passGate1 } from "../fixtures/opportunityGate";
 
 // Authentication is the only API setup. Lead creation, conversion, sales-stage
@@ -23,6 +24,7 @@ test("sales follows a new lead through conversion, negotiation and a reasoned lo
   await create.locator("input").nth(2).fill(phone);
   await create.getByRole("combobox").nth(0).click();
   await page.getByRole("option", { name: /Marketing/i }).click();
+  await pickFirstPerson(page, create.getByRole("combobox", { name: "Owner" }));
   await create.getByRole("button", { name: "Save", exact: true }).click();
   await expect(create).not.toBeVisible();
   await page.getByRole("cell", { name, exact: true }).click();

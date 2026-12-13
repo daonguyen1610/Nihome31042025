@@ -1,4 +1,4 @@
-import { expect, test, TEST_USERS } from "../fixtures/auth";
+import { expect, test, TEST_USERS, actorId } from "../fixtures/auth";
 import { hardDeleteBusinessRoot } from "../fixtures/hardDelete";
 import { passGate1 } from "../fixtures/opportunityGate";
 import { approveProjectBoq } from "../fixtures/projectBoq";
@@ -31,6 +31,7 @@ test("Procurement sees every quote and the chosen approver is notified with a li
     const lead = await api.post("/api/leads", {
       headers: sales,
       data: {
+        ownerUserId: actorId(sales),
         name: `Nhà xưởng cơ khí Tân Uyên ${suffix}`,
         phone: `0913${Math.floor(100000 + Math.random() * 899999)}`,
         sourceCode: "marketing",

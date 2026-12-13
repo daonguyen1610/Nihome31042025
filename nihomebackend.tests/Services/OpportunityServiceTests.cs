@@ -132,6 +132,7 @@ public class OpportunityServiceTests : IDisposable
         {
             Name = "New deal",
             CustomerId = customer.Id,
+            OwnerUserId = user.Id,
             EstimatedValue = 100,
             WinProbability = 20,
         }, user.Id, canManage: true);
@@ -166,12 +167,12 @@ public class OpportunityServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task CreateAsync_AssignsCallerAsOwner_WhenOwnerNotSpecified()
+    public async Task CreateAsync_WithoutOwner_IsRefused()
     {
         var caller = await SeedUserAsync();
         var customer = await SeedCustomerAsync(caller.Id);
 
-        var response = await _sut.CreateAsync(
+        var ex = await Assert.ThrowsAsync<OpportunityOperationException>(() => _sut.CreateAsync(
             new CreateOpportunityRequest
             {
                 Name = "New deal",
@@ -181,10 +182,9 @@ public class OpportunityServiceTests : IDisposable
             },
             caller.Id,
             canManage: true,
-            canSeeAll: false);
+            canSeeAll: false));
 
-        Assert.Equal(caller.Id, response.OwnerUserId);
-        Assert.Equal(OpportunityStage.Prospecting, response.Stage);
+        Assert.Contains("người phụ trách", ex.Message);
     }
 
     [Fact]

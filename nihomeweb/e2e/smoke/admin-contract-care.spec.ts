@@ -1,4 +1,4 @@
-import { test, expect, TEST_USERS } from "../fixtures/auth";
+import { test, expect, TEST_USERS, actorId } from "../fixtures/auth";
 import { hardDeleteBusinessRoot } from "../fixtures/hardDelete";
 
 for (const width of [375, 768]) {
@@ -138,6 +138,7 @@ for (const width of [375, 768]) {
       const customer = await api.post("/api/customers", {
         headers,
         data: {
+          ownerUserId: actorId(headers),
           name: `An Phú contract-care journey ${suffix}`,
           type: "Individual",
           sourceCode: "marketing",
@@ -153,6 +154,7 @@ for (const width of [375, 768]) {
       const project = await api.post("/api/operational-projects", {
         headers,
         data: {
+          projectManagerUserId: actorId(headers),
           name: `An Phú factory care journey ${suffix}`,
           customerId,
         },
@@ -162,6 +164,7 @@ for (const width of [375, 768]) {
       const contract = await api.post("/api/contracts", {
         headers,
         data: {
+          ownerUserId: actorId(headers),
           customerId,
           operationalProjectId: projectId,
           direction: "Upstream",

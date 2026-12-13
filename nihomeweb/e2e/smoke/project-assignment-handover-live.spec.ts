@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { expect, test, TEST_USERS } from "../fixtures/auth";
+import { expect, test, TEST_USERS, actorId } from "../fixtures/auth";
 import { createOwnCustomer } from "../fixtures/designProjects";
 import { hardDeleteBusinessRoot } from "../fixtures/hardDelete";
 
@@ -16,7 +16,11 @@ test("project assignment can be handed over and returned to its first assignee",
   try {
     const project = await api.post("/api/operational-projects", {
       headers,
-      data: { name: "NICON handover test project", customerId },
+      data: {
+        projectManagerUserId: actorId(headers),
+        name: "NICON handover test project",
+        customerId,
+      },
     });
     expect(project.ok(), await project.text()).toBeTruthy();
     projectId = (await project.json()).id;

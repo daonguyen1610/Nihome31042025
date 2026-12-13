@@ -185,9 +185,7 @@ export const EditInfoTab = ({
 
       <div className="space-y-1.5 rounded-md border bg-muted/30 px-3 py-2.5">
         <span>{t("contracts.field.owner")}</span>
-        <p className="text-sm font-medium">
-          {form.ownerName || t("contracts.ownerCurrentUserFallback")}
-        </p>
+        <p className="text-sm font-medium">{form.ownerName || "—"}</p>
         <p className="text-xs text-muted-foreground">{t("contracts.ownerInheritedHint")}</p>
       </div>
 

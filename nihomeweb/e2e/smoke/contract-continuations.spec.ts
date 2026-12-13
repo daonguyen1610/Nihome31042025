@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
-import { test, expect, TEST_USERS } from "../fixtures/auth";
+import { test, expect, TEST_USERS, actorId } from "../fixtures/auth";
+import { pickFirstPerson } from "../fixtures/people";
 import { execSql } from "../fixtures/db";
 import { passGate1 } from "../fixtures/opportunityGate";
 
@@ -15,6 +16,7 @@ for (const width of [390, 768, 1440]) {
     const customerResponse = await api.post("/api/customers", {
       headers,
       data: {
+        ownerUserId: actorId(headers),
         name: `An Phú follow-on ${suffix}`,
         type: "Individual",
         sourceCode: "marketing",
@@ -25,13 +27,18 @@ for (const width of [390, 768, 1440]) {
     const customerId = (await customerResponse.json()).id;
     const projectResponse = await api.post("/api/operational-projects", {
       headers,
-      data: { name: `An Phú expansion ${suffix}`, customerId },
+      data: {
+        projectManagerUserId: actorId(headers),
+        name: `An Phú expansion ${suffix}`,
+        customerId,
+      },
     });
     expect(projectResponse.ok(), await projectResponse.text()).toBeTruthy();
     const projectId = (await projectResponse.json()).id;
     const sourceResponse = await api.post("/api/contracts", {
       headers,
       data: {
+        ownerUserId: actorId(headers),
         customerId,
         operationalProjectId: projectId,
         direction: "Upstream",
@@ -142,6 +149,7 @@ for (const width of [390, 768, 1440]) {
       "Trao đổi giai đoạn mở rộng nhà xưởng tiếp theo.",
     );
     await expect(dialog.locator("input").first()).toHaveValue(opportunityName);
+    await pickFirstPerson(page, dialog.getByRole("combobox", { name: /Sales phụ trách/ }));
     const pursue = page.waitForResponse(
       (r) => r.url().endsWith("/api/opportunities") && r.request().method() === "POST",
     );

@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { expect, test, TEST_USERS } from "../fixtures/auth";
+import { expect, test, TEST_USERS, actorId } from "../fixtures/auth";
 import { execSql } from "../fixtures/db";
 import { hardDeleteBusinessRoot } from "../fixtures/hardDelete";
 
@@ -40,6 +40,7 @@ for (const width of [375, 768]) {
       const customer = await api.post("/api/customers", {
         headers,
         data: {
+          ownerUserId: actorId(headers),
           name: `An Phú reminder ${suffix}`,
           type: "Individual",
           sourceCode: "marketing",
@@ -50,13 +51,18 @@ for (const width of [375, 768]) {
       customerId = (await customer.json()).id;
       const project = await api.post("/api/operational-projects", {
         headers,
-        data: { name: `An Phú factory ${suffix}`, customerId },
+        data: {
+          projectManagerUserId: actorId(headers),
+          name: `An Phú factory ${suffix}`,
+          customerId,
+        },
       });
       expect(project.status(), await project.text()).toBe(201);
       projectId = (await project.json()).id;
       const contract = await api.post("/api/contracts", {
         headers,
         data: {
+          ownerUserId: actorId(headers),
           customerId,
           operationalProjectId: projectId,
           direction: "Upstream",

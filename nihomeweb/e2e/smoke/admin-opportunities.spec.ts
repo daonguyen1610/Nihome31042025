@@ -1,4 +1,5 @@
-import { test, expect, TEST_USERS } from "../fixtures/auth";
+import { test, expect, TEST_USERS, actorId } from "../fixtures/auth";
+import { pickFirstPerson } from "../fixtures/people";
 import type { APIRequestContext } from "@playwright/test";
 import { hardDeleteBusinessRoot } from "../fixtures/hardDelete";
 import { passGate1 } from "../fixtures/opportunityGate";
@@ -19,6 +20,7 @@ function authed(api: APIRequestContext, token: string) {
   const auth = { Authorization: `Bearer ${token}` };
   return {
     get: (path: string) => api.get(path, { headers: auth }),
+    me: actorId(auth),
     post: (path: string, data: unknown) => api.post(path, { headers: auth, data }),
     put: (path: string, data: unknown) => api.put(path, { headers: auth, data }),
     patch: (path: string, data: unknown) => api.patch(path, { headers: auth, data }),
@@ -50,6 +52,7 @@ async function createCustomer(api: APIRequestContext, token: string): Promise<nu
   const c = authed(api, token);
   const suffix = Math.random().toString(36).slice(2, 8);
   const res = await c.post("/api/customers", {
+    ownerUserId: c.me,
     type: "Individual",
     name: `[E2E-OPP] Customer ${suffix}`,
     sourceCode: "marketing",
@@ -73,6 +76,7 @@ async function createOpportunity(
 ): Promise<number> {
   const c = authed(api, token);
   const res = await c.post("/api/opportunities", {
+    ownerUserId: c.me,
     name: `[E2E-OPP] Deal ${Math.random().toString(36).slice(2, 8)}`,
     customerId,
     estimatedValue: 1_000_000,
@@ -229,6 +233,7 @@ test("Sales starts Concept from Opportunity before a contract", async ({
   const customerId = await createCustomer(api, token);
   const client = authed(api, token);
   const projectResponse = await client.post("/api/operational-projects", {
+    projectManagerUserId: client.me,
     name: `[E2E-OPP] Design first ${Math.random().toString(36).slice(2, 8)}`,
     customerId,
   });
@@ -386,6 +391,7 @@ test("Opportunity create and edit forms expose customer-scoped project linking",
   const client = authed(api, token);
   const projectName = `Project picker ${Math.random().toString(36).slice(2, 8)}`;
   const projectResponse = await client.post("/api/operational-projects", {
+    projectManagerUserId: client.me,
     name: projectName,
     customerId,
   });
@@ -587,6 +593,7 @@ test("opportunity form points at each missing field and saves once they are fill
   const customer = await api.post("/api/customers", {
     headers,
     data: {
+      ownerUserId: actorId(headers),
       type: "Company",
       name: `Công ty Thép Phú Mỹ ${unique}`,
       taxId,
@@ -619,6 +626,7 @@ test("opportunity form points at each missing field and saves once they are fill
     expect(posts).toBe(0);
 
     await name.fill(`Nhà xưởng thép Phú Mỹ ${unique}`);
+    await pickFirstPerson(page, dialog.getByRole("combobox", { name: /Sales phụ trách/ }));
     await expect(dialog.getByText(/Nhập tên cơ hội/)).toHaveCount(0);
     await dialog
       .getByRole("combobox")

@@ -2,6 +2,9 @@ using NihomeBackend.Models;
 
 namespace NihomeBackend.Models.DTOs.Responses;
 
+public sealed record ProcurementBuyerResponse(int UserId, string UserName, string? RoleCode, string? RoleName,
+    string? RoleLabelKey, int? DepartmentId, string? DepartmentLabelKey);
+
 public sealed class ProjectBoqRevisionListResponse
 {
     public int Total { get; set; }

@@ -1,3 +1,6 @@
+using System.Linq.Expressions;
+using NihomeBackend.Models;
+
 namespace NihomeBackend.Models.DTOs.Responses;
 
 public class OpportunityActivityResponse
@@ -95,9 +98,21 @@ public class OpportunityPipelineColumn
     public List<OpportunityResponse> Items { get; set; } = new();
 }
 
-/// <summary>A salesperson who can own an opportunity, with organizational identity.</summary>
+/// <summary>A salesperson who can own an opportunity or lead, with organizational identity.</summary>
 public class OpportunityOwnerOptionResponse
 {
+    public static readonly Expression<Func<ApplicationUser, OpportunityOwnerOptionResponse>> FromUser =
+        user => new OpportunityOwnerOptionResponse
+        {
+            Id = user.Id,
+            FullName = user.FullName ?? user.Email,
+            RoleCode = user.RoleEntity!.Code,
+            RoleName = user.RoleEntity.Name,
+            RoleLabelKey = user.RoleEntity.LabelKey,
+            DepartmentId = user.Department != null && user.Department.IsActive ? user.DepartmentRoleGroupId : null,
+            DepartmentLabelKey = user.Department != null && user.Department.IsActive ? user.Department.LabelKey : null,
+        };
+
     public int Id { get; set; }
     public string FullName { get; set; } = string.Empty;
     public string RoleCode { get; set; } = string.Empty;

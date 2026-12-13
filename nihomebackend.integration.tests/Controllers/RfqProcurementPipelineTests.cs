@@ -381,6 +381,7 @@ public sealed class RfqProcurementPipelineTests(NihomeWebApplicationFactory fact
             saved.IsSuccessStatusCode.Should().BeTrue(await saved.Content.ReadAsStringAsync());
         var ordinary = await PostAsync("/api/contracts", new
         {
+            ownerUserId = UserIdOf(Client),
             customerId = fixture.CustomerId,
             operationalProjectId = fixture.ProjectId,
             direction = "Downstream",
@@ -485,8 +486,8 @@ public sealed class RfqProcurementPipelineTests(NihomeWebApplicationFactory fact
     private async Task<int> PrepareWonTenderEstimateAsync(Foundation fixture)
     {
         await LoginAsync("DEPT_HEAD:CRM");
-        var opportunity = await PostAsync("/api/opportunities", new { name = "Factory tender opportunity", customerId = fixture.CustomerId, operationalProjectId = fixture.ProjectId });
-        var tender = await PostAsync("/api/tenders", new { name = "Factory electrical installation tender", customerId = fixture.CustomerId, operationalProjectId = fixture.ProjectId, invitationReceivedAt = DateTime.UtcNow.AddDays(-1), invitationSource = "Customer portal", submissionDeadline = DateTime.UtcNow.AddDays(14) });
+        var opportunity = await PostAsync("/api/opportunities", new { ownerUserId = UserIdOf(Client), name = "Factory tender opportunity", customerId = fixture.CustomerId, operationalProjectId = fixture.ProjectId });
+        var tender = await PostAsync("/api/tenders", new { preparerUserId = UserIdOf(Client), invitationReceivedByUserId = UserIdOf(Client), name = "Factory electrical installation tender", customerId = fixture.CustomerId, operationalProjectId = fixture.ProjectId, invitationReceivedAt = DateTime.UtcNow.AddDays(-1), invitationSource = "Customer portal", submissionDeadline = DateTime.UtcNow.AddDays(14) });
         var tenderPath = $"/api/tenders/{Id(tender)}";
         (await SubmitTenderAsync(Id(tender))).StatusCode.Should().Be(HttpStatusCode.BadRequest);
         (await WithDbAsync(db => db.Tenders.SingleAsync(x => x.Id == Id(tender)))).Status.Should().Be(TenderStatus.Preparing);

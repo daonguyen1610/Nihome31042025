@@ -1,4 +1,4 @@
-import { test, expect, TEST_USERS } from "../fixtures/auth";
+import { test, expect, TEST_USERS, actorId } from "../fixtures/auth";
 import type { Page } from "@playwright/test";
 import { hardDeleteBusinessRoot } from "../fixtures/hardDelete";
 import { personOption } from "../fixtures/people";
@@ -93,6 +93,7 @@ test("SALE can prepare a tender but cannot submit or cancel it", async ({
     const customerResponse = await api.post("/api/customers", {
       headers,
       data: {
+        ownerUserId: actorId(headers),
         type: "Individual",
         name: `Tender permission customer ${unique}`,
         sourceCode: "marketing",
@@ -108,7 +109,11 @@ test("SALE can prepare a tender but cannot submit or cancel it", async ({
 
     const projectResponse = await api.post("/api/operational-projects", {
       headers,
-      data: { name: `Tender permission project ${unique}`, customerId },
+      data: {
+        projectManagerUserId: actorId(headers),
+        name: `Tender permission project ${unique}`,
+        customerId,
+      },
     });
     expect(projectResponse.status(), await projectResponse.text()).toBe(201);
     projectId = (await projectResponse.json()).id as number;
@@ -116,6 +121,8 @@ test("SALE can prepare a tender but cannot submit or cancel it", async ({
     const tenderResponse = await api.post("/api/tenders", {
       headers,
       data: {
+        preparerUserId: actorId(headers),
+        invitationReceivedByUserId: actorId(headers),
         name: `Tender permission boundary ${unique}`,
         customerId,
         operationalProjectId: projectId,
@@ -161,6 +168,7 @@ test("tender plan assigns owners and deadlines and manages checklist files", asy
     const customerResponse = await api.post("/api/customers", {
       headers,
       data: {
+        ownerUserId: actorId(headers),
         type: "Individual",
         name: `Tender checklist customer ${unique}`,
         sourceCode: "marketing",
@@ -177,6 +185,7 @@ test("tender plan assigns owners and deadlines and manages checklist files", asy
     const projectResponse = await api.post("/api/operational-projects", {
       headers,
       data: {
+        projectManagerUserId: actorId(headers),
         name: `Tender shared project ${unique}`,
         customerId,
         note: "Dự án có trước gói thầu theo quy trình NICON",
@@ -188,6 +197,8 @@ test("tender plan assigns owners and deadlines and manages checklist files", asy
     const tenderResponse = await api.post("/api/tenders", {
       headers,
       data: {
+        preparerUserId: actorId(headers),
+        invitationReceivedByUserId: actorId(headers),
         name: `Tender checklist actions ${unique}`,
         customerId,
         operationalProjectId: projectId,

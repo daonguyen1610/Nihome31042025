@@ -85,6 +85,11 @@ public class TendersController(
     public async Task<ActionResult<IReadOnlyList<TenderAssigneeOptionResponse>>> AssigneeOptions(
         CancellationToken ct) => Ok(await svc.ListAssigneeOptionsAsync(ct));
 
+    [HttpGet("bid-plan-lead-options")]
+    [RequirePermission("crm.tenders", "manage")]
+    public async Task<ActionResult<IReadOnlyList<TenderBidPlanLeadOptionsResponse>>> BidPlanLeadOptions(
+        CancellationToken ct) => Ok(await planning.ListLeadOptionsAsync(ct));
+
     [HttpPost]
     [RequirePermission("crm.tenders", "manage")]
     public async Task<ActionResult<TenderResponse>> Create([FromBody] CreateTenderRequest request, CancellationToken ct)
@@ -95,7 +100,8 @@ public class TendersController(
         {
             var response = await svc.CreateAsync(request, userId.Value, ct);
             // M-03: hand the bid preparation to the departments (QT-02); never undoes the tender.
-            response.AutoPlan = await planning.CreateDefaultPlanAsync(response.Id, userId.Value, ct);
+            response.AutoPlan = await planning.CreateDefaultPlanAsync(
+                response.Id, userId.Value, request.BidPlanLeadUserIds ?? new Dictionary<string, int>(), ct);
             audit.Log(new AuditEvent
             {
                 Action = "tender.create",

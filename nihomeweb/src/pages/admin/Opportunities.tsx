@@ -33,6 +33,7 @@ import { customerSelectOptions } from "@/lib/customerOptions";
 import { cn, rowAction } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
 import { usePermissions } from "@/hooks/usePermissions";
+import { useResponsibleOptions } from "@/hooks/useResponsibleOptions";
 import { ADMIN_PERMS } from "@/lib/adminPermissions";
 import { extractApiError, isConcurrencyConflict } from "@/lib/apiError";
 import { formatVnd, parseVnd } from "@/lib/numberFormat";
@@ -242,6 +243,8 @@ const AdminOpportunities = () => {
   );
   const [lostReasons, setLostReasons] = useState<MasterDataOption[]>([]);
   const [salesUsers, setSalesUsers] = useState<OpportunityOwnerOption[]>([]);
+  // Without see-all the only possible owner is the author, still picked by hand.
+  const selfOnly = useResponsibleOptions(false);
   const [projects, setProjects] = useState<OperationalProjectListItemResponse[]>([]);
   const [projectLoading, setProjectLoading] = useState(false);
   const [projectLoadError, setProjectLoadError] = useState<string | null>(null);
@@ -445,6 +448,10 @@ const AdminOpportunities = () => {
       return;
     }
     if (saving) return;
+    if (!createForm.ownerUserId) {
+      setCreateError(t("people.ownerRequired"));
+      return;
+    }
     if (
       continuation.loading ||
       continuation.error ||
@@ -1442,17 +1449,18 @@ const AdminOpportunities = () => {
                   </p>
                 )}
               </FieldScope>
-              {canSeeAll && (
-                <FieldScope>
-                  <Label>{t("opportunities.field.owner")}</Label>
-                  <SearchableSelect
-                    value={createForm.ownerUserId ? String(createForm.ownerUserId) : ""}
-                    onChange={(v) => setCreateForm({ ...createForm, ownerUserId: Number(v) })}
-                    ariaLabel={t("people.select")}
-                    options={[...salesUsers.map((person) => personOption(person, t))]}
-                  />
-                </FieldScope>
-              )}
+              <FieldScope>
+                <Label>{t("opportunities.field.owner")} *</Label>
+                <SearchableSelect
+                  value={createForm.ownerUserId ? String(createForm.ownerUserId) : ""}
+                  onChange={(v) => setCreateForm({ ...createForm, ownerUserId: Number(v) })}
+                  ariaLabel={t("opportunities.field.owner")}
+                  placeholder={t("people.select")}
+                  options={
+                    canSeeAll ? salesUsers.map((person) => personOption(person, t)) : selfOnly
+                  }
+                />
+              </FieldScope>
             </div>
             <FieldScope>
               <Label>{t("opportunities.field.operationalProject")}</Label>

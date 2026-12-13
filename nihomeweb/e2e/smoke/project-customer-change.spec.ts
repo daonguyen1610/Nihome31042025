@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { expect, test, TEST_USERS } from "../fixtures/auth";
+import { expect, test, TEST_USERS, actorId } from "../fixtures/auth";
 import { hardDeleteBusinessRoot } from "../fixtures/hardDelete";
 
 // NICON feedback row 35: a project entered with the wrong customer is moved to the right one
@@ -17,6 +17,7 @@ test("a project entered with the wrong customer is moved to the right one", asyn
     const response = await api.post("/api/customers", {
       headers: admin,
       data: {
+        ownerUserId: actorId(admin),
         type: "Company",
         name,
         sourceCode: "referral",
@@ -40,6 +41,7 @@ test("a project entered with the wrong customer is moved to the right one", asyn
     const created = await api.post("/api/operational-projects", {
       headers: admin,
       data: {
+        projectManagerUserId: actorId(admin),
         name: `Kho lạnh Đức Hoà ${suffix}`,
         customerId: wrong,
         siteAddress: "Đức Hoà, Long An",

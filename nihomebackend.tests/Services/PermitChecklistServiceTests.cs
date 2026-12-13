@@ -34,7 +34,8 @@ public class PermitChecklistServiceTests : IDisposable
     {
         _db = DbContextFactory.Create();
         _designTasks = new PermitDesignTaskService(
-            _db, _notifications.Object, _access.Object, _team.Object, NullLogger<PermitDesignTaskService>.Instance);
+            _db, _notifications.Object, _access.Object, _team.Object, new PermissionService(_db),
+            NullLogger<PermitDesignTaskService>.Instance);
         _sut = new PermitChecklistService(
             _db,
             _documentStorage.Object,
@@ -101,6 +102,8 @@ public class PermitChecklistServiceTests : IDisposable
         var architectRole = new Role { Code = "ARCHITECT", Name = "Architect", RoleGroupId = design.Id };
         _db.Roles.AddRange(headRole, architectRole);
         _db.SaveChanges();
+        _db.Grant(headRole, design.Id, "construction.rfis.assign", "construction.rfis.answer");
+        _db.Grant(architectRole, null, "construction.rfis.answer");
         var head = new ApplicationUser { PhoneNumber = "0900000031", FullName = "Trưởng phòng TK", IsActive = true, RoleEntityId = headRole.Id, DepartmentRoleGroupId = design.Id };
         var designer = new ApplicationUser { PhoneNumber = "0900000032", FullName = "KTS Lan", IsActive = true, RoleEntityId = architectRole.Id, DepartmentRoleGroupId = design.Id };
         _db.Users.AddRange(head, designer);

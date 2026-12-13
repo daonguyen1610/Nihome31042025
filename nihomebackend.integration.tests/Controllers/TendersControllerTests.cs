@@ -78,6 +78,8 @@ public class TendersControllerTests : IntegrationTestBase
 
         var res = await Client.PostAsJsonAsync("/api/tenders", new
         {
+            preparerUserId = UserIdOf(Client),
+            invitationReceivedByUserId = UserIdOf(Client),
             name = "Gói thầu Alpha",
             customerId,
             operationalProjectId = projectId,
@@ -111,6 +113,8 @@ public class TendersControllerTests : IntegrationTestBase
         var projectId = await CreateOperationalProjectAsync(customerId);
         var res = await Client.PostAsJsonAsync("/api/tenders", new
         {
+            preparerUserId = UserIdOf(Client),
+            invitationReceivedByUserId = UserIdOf(Client),
             name = "Gói thầu nhà xưởng Minh Phúc giai đoạn 2",
             customerId,
             operationalProjectId = projectId,
@@ -133,6 +137,8 @@ public class TendersControllerTests : IntegrationTestBase
         var customerId = await CreateCustomerAsync();
         var res = await Client.PostAsJsonAsync("/api/tenders", new
         {
+            preparerUserId = UserIdOf(Client),
+            invitationReceivedByUserId = UserIdOf(Client),
             name = "Bad deadline",
             customerId,
             invitationReceivedAt = DateTime.UtcNow.AddDays(-2),
@@ -148,6 +154,8 @@ public class TendersControllerTests : IntegrationTestBase
         await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var res = await Client.PostAsJsonAsync("/api/tenders", new
         {
+            preparerUserId = UserIdOf(Client),
+            invitationReceivedByUserId = UserIdOf(Client),
             name = "Bad customer",
             customerId = 999_999,
             invitationReceivedAt = DateTime.UtcNow.AddDays(-1),
@@ -166,6 +174,8 @@ public class TendersControllerTests : IntegrationTestBase
         var projectId = await CreateOperationalProjectAsync(customerId);
         var res = await Client.PostAsJsonAsync("/api/tenders", new
         {
+            preparerUserId = UserIdOf(Client),
+            invitationReceivedByUserId = UserIdOf(Client),
             name = "SALE-created tender",
             customerId,
             operationalProjectId = projectId,
@@ -547,6 +557,7 @@ public class TendersControllerTests : IntegrationTestBase
     {
         var res = await Client.PostAsJsonAsync("/api/customers", new
         {
+            ownerUserId = UserIdOf(Client),
             type = "Individual",
             name = "TC-" + Guid.NewGuid().ToString("N")[..6],
             sourceCode = "marketing",
@@ -568,8 +579,19 @@ public class TendersControllerTests : IntegrationTestBase
         await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var customerId = await CreateCustomerAsync();
         var projectId = await CreateOperationalProjectAsync(customerId);
+        var options = await Client.GetFromJsonAsync<JsonElement>("/api/tenders/bid-plan-lead-options");
+        options.GetArrayLength().Should().Be(4);
+        // Nobody is picked for the requester: the lead of each department is chosen from its list.
+        var picks = options.EnumerateArray()
+            .Where(item => item.GetProperty("users").GetArrayLength() > 0)
+            .ToDictionary(
+                item => item.GetProperty("departmentCode").GetString()!,
+                item => item.GetProperty("users")[0].GetProperty("id").GetInt32());
         var res = await Client.PostAsJsonAsync("/api/tenders", new
         {
+            preparerUserId = UserIdOf(Client),
+            invitationReceivedByUserId = UserIdOf(Client),
+            bidPlanLeadUserIds = picks,
             name = "Gói thầu tự giao kế hoạch",
             customerId,
             operationalProjectId = projectId,
@@ -588,7 +610,7 @@ public class TendersControllerTests : IntegrationTestBase
 
         plan.Select(item => item.Code).Should().Equal("CRM", "DESIGN", "CONSTRUCTION", "PROCUREMENT");
         var created = plan.Where(item => item.PackageId.HasValue).Select(item => item.PackageId!.Value).ToList();
-        created.Should().NotBeEmpty();
+        created.Count.Should().Be(picks.Count);
         var packages = await WithDbAsync(db => db.DepartmentWorkPackages.AsNoTracking()
             .Where(item => item.SourceTenderId == tenderId).ToListAsync());
         packages.Select(item => item.Id).Should().BeEquivalentTo(created);
@@ -602,6 +624,8 @@ public class TendersControllerTests : IntegrationTestBase
         var projectId = await CreateOperationalProjectAsync(customerId);
         var res = await Client.PostAsJsonAsync("/api/tenders", new
         {
+            preparerUserId = UserIdOf(Client),
+            invitationReceivedByUserId = UserIdOf(Client),
             name = name ?? "Test tender " + Guid.NewGuid().ToString("N")[..6],
             customerId,
             operationalProjectId = projectId,
@@ -1571,6 +1595,7 @@ public class TendersControllerTests : IntegrationTestBase
         var customerId = existingCustomerId ?? await CreateCustomerAsync();
         var res = await Client.PostAsJsonAsync("/api/opportunities", new
         {
+            ownerUserId = UserIdOf(Client),
             name = "Opp " + Guid.NewGuid().ToString("N")[..6],
             customerId,
             operationalProjectId,

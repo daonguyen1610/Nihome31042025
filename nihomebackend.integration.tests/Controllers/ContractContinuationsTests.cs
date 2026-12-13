@@ -53,6 +53,7 @@ public sealed class ContractContinuationsTests(NihomeWebApplicationFactory facto
 
     private async Task<HttpResponseMessage> PostAsync(string route, JsonObject body, string? key = null)
     {
+        if (Client.DefaultRequestHeaders.Authorization is not null) body["ownerUserId"] ??= UserIdOf(Client);
         using var request = new HttpRequestMessage(HttpMethod.Post, route) { Content = JsonContent.Create(body) };
         request.Headers.Add("Idempotency-Key", key ?? Guid.NewGuid().ToString());
         return await Client.SendAsync(request);

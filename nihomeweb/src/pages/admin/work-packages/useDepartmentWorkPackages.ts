@@ -1,5 +1,4 @@
 import { useApprovalEmailSwitches } from "@/hooks/useApprovalEmailSwitches";
-import { ROLE_CODES } from "@/lib/auth";
 import { BUSINESS_FILE_MAX_MB } from "@/lib/businessFileRules";
 import { useUploadLimit } from "@/hooks/useUploadLimit";
 import { useUiError } from "@/hooks/useUiError";
@@ -634,15 +633,6 @@ export function useDepartmentWorkPackages() {
       ),
     [options.users, packageForm.departmentRoleGroupId],
   );
-  // The assigner defaults to the receiving department's head (TBP, role DEPT_HEAD since
-  // NICON N-05), or the only person there who may assign work. It can still be changed.
-  useEffect(() => {
-    if (!packageOpen || packageForm.leadUserId || departmentUsers.length === 0) return;
-    const head =
-      departmentUsers.find((user) => user.roleCode === ROLE_CODES.departmentHead) ??
-      (departmentUsers.length === 1 ? departmentUsers[0] : undefined);
-    if (head) setPackageForm((current) => ({ ...current, leadUserId: head.userId }));
-  }, [packageOpen, packageForm.leadUserId, departmentUsers]);
   // Who may take over as assigner when editing: people of the receiving department who may assign.
   const editAssigners = useMemo(
     () =>
@@ -664,6 +654,12 @@ export function useDepartmentWorkPackages() {
   const approverCandidates = useMemo(
     () => taskUsers.filter((user) => user.userId !== taskForm.assigneeUserId),
     [taskUsers, taskForm.assigneeUserId],
+  );
+  // Same rule as the server: only a task its own assigner gave to themselves in an internal package has no confirmer.
+  const approverRequired = !(
+    detail?.kind === "Internal" &&
+    !taskForm.kpiDefinitionId &&
+    taskForm.assigneeUserId === detail.leadUserId
   );
   const approversWithoutEmail = useMemo(
     () =>
@@ -1103,9 +1099,7 @@ export function useDepartmentWorkPackages() {
       !taskForm.plannedEnd ||
       taskForm.plannedEnd < taskForm.plannedStart ||
       taskForm.assigneeUserId === taskForm.approverUserId ||
-      (detail.purpose === "TenderPlanning" &&
-        taskForm.approverUserId == null &&
-        taskForm.assigneeUserId === detail.leadUserId)
+      (taskForm.approverUserId == null && approverRequired)
     ) {
       toast({ variant: "destructive", title: t("workPackages.validation.task") });
       return;
@@ -1470,14 +1464,16 @@ export function useDepartmentWorkPackages() {
         });
         return;
       }
-      const chosen = eligible.find((option) => option.isDepartmentLead) ?? eligible[0];
+      // Nobody is preselected: the email is rendered once the sender picks the approver.
       setApprovers(eligible);
-      setApproverId(chosen.userId);
-      const { data } = await fetchApprovalPreview(detail.id, offerId, boqId, {
-        approverUserId: chosen.userId,
-      });
+      setApproverId(null);
       setApprovalPreview({
-        ...data,
+        previewToken: "",
+        toEmail: "",
+        subject: "",
+        body: "",
+        ccEmails: [],
+        emailEnabled: true,
         packageId: detail.id,
         offerId,
         boqId,
@@ -1527,6 +1523,7 @@ export function useDepartmentWorkPackages() {
   };
   const chooseCc = (ccUserIds: number[]) => {
     if (approverId !== null) void rerenderApproval(approverId, ccUserIds);
+    else setApprovalCcIds(ccUserIds);
   };
   const confirmApproval = async () => {
     if (!approvalPreview || approvalBusy) return;

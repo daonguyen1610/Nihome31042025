@@ -40,7 +40,7 @@ public class CustomerServiceTests : IDisposable
         var user = await SeedUserAsync();
         SeedSource("marketing");
         await Assert.ThrowsAsync<CustomerOperationException>(() =>
-            _sut.CreateAsync(BuildCreate(), user.Id, canManage: false));
+            CreateOwnedAsync(BuildCreate(), user.Id, canManage: false));
     }
 
     [Fact]
@@ -55,7 +55,7 @@ public class CustomerServiceTests : IDisposable
         req.RepresentativeName = null;
         req.PrimaryContact.FullName = "Anh Quang – phòng mua hàng";
 
-        var created = await _sut.CreateAsync(req, user.Id, canManage: true);
+        var created = await CreateOwnedAsync(req, user.Id, canManage: true);
 
         var saved = await _db.Customers.Include(item => item.Contacts).SingleAsync(item => item.Id == created.Id);
         Assert.Equal(CustomerType.Company, saved.Type);
@@ -73,7 +73,7 @@ public class CustomerServiceTests : IDisposable
         var req = BuildCreate(type: CustomerType.Company, name: "Công ty CP Xây dựng Minh An");
         req.PrimaryContact.FullName = req.RepresentativeName!;
 
-        var created = await _sut.CreateAsync(req, user.Id, canManage: true);
+        var created = await CreateOwnedAsync(req, user.Id, canManage: true);
 
         var saved = await _db.Customers.Include(item => item.Contacts).SingleAsync(item => item.Id == created.Id);
         Assert.True(Assert.Single(saved.Contacts).IsLegalRepresentative);
@@ -87,7 +87,7 @@ public class CustomerServiceTests : IDisposable
         var req = BuildCreate(type: CustomerType.Company, name: "Công ty CP Xây dựng Minh An");
         req.PrimaryContact.FullName = "Anh Quang – phòng mua hàng";
 
-        var created = await _sut.CreateAsync(req, user.Id, canManage: true);
+        var created = await CreateOwnedAsync(req, user.Id, canManage: true);
 
         var contacts = await _db.CustomerContacts.Where(item => item.CustomerId == created.Id).ToListAsync();
         var primary = Assert.Single(contacts, contact => contact.IsPrimary);
@@ -105,7 +105,7 @@ public class CustomerServiceTests : IDisposable
         req.TaxId = null;
         req.RepresentativeName = null;
         req.PrimaryContact.FullName = "Anh Quang – phòng mua hàng";
-        var created = await _sut.CreateAsync(req, user.Id, canManage: true);
+        var created = await CreateOwnedAsync(req, user.Id, canManage: true);
         var update = BuildUpdate();
         update.Type = CustomerType.Company;
         update.Name = "Công ty TNHH Gia Dụng Tân Phúc";
@@ -131,7 +131,7 @@ public class CustomerServiceTests : IDisposable
         req.Address = null;
         req.RepresentativeName = null;
 
-        var response = await _sut.CreateAsync(req, user.Id, canManage: true);
+        var response = await CreateOwnedAsync(req, user.Id, canManage: true);
         Assert.NotNull(response);
         Assert.Equal(CustomerType.Individual, response.Type);
     }
@@ -145,7 +145,7 @@ public class CustomerServiceTests : IDisposable
         req.PrimaryContact.Phone = null;
         req.PrimaryContact.Email = null;
         await Assert.ThrowsAsync<CustomerOperationException>(() =>
-            _sut.CreateAsync(req, user.Id, canManage: true));
+            CreateOwnedAsync(req, user.Id, canManage: true));
     }
 
     [Fact]
@@ -156,16 +156,19 @@ public class CustomerServiceTests : IDisposable
         var req = BuildCreate();
         req.SourceCode = "tiktok";
         await Assert.ThrowsAsync<CustomerOperationException>(() =>
-            _sut.CreateAsync(req, user.Id, canManage: true));
+            CreateOwnedAsync(req, user.Id, canManage: true));
     }
 
     [Fact]
-    public async Task Create_AssignsCallerAsOwner_WhenOwnerNotSpecified()
+    public async Task Create_WithoutOwner_IsRefused()
     {
         var user = await SeedUserAsync();
         SeedSource("marketing");
-        var response = await _sut.CreateAsync(BuildCreate(), user.Id, canManage: true);
-        Assert.Equal(user.Id, response.OwnerUserId);
+
+        var ex = await Assert.ThrowsAsync<CustomerOperationException>(
+            () => _sut.CreateAsync(BuildCreate(), user.Id, canManage: true));
+
+        Assert.Contains("người phụ trách", ex.Message);
     }
 
     [Fact]
@@ -176,7 +179,7 @@ public class CustomerServiceTests : IDisposable
         var req = BuildCreate();
         req.PrimaryContact.IsPrimary = false; // even if caller lies, service forces primary=true
 
-        var response = await _sut.CreateAsync(req, user.Id, canManage: true);
+        var response = await CreateOwnedAsync(req, user.Id, canManage: true);
         Assert.Single(response.Contacts);
         Assert.True(response.Contacts[0].IsPrimary);
     }
@@ -188,10 +191,10 @@ public class CustomerServiceTests : IDisposable
     {
         var user = await SeedUserAsync();
         SeedSource("marketing");
-        await _sut.CreateAsync(BuildCreate(type: CustomerType.Company, name: "ACME"), user.Id, canManage: true);
+        await CreateOwnedAsync(BuildCreate(type: CustomerType.Company, name: "ACME"), user.Id, canManage: true);
 
         var ex = await Assert.ThrowsAsync<CustomerDuplicateException>(() =>
-            _sut.CreateAsync(BuildCreate(type: CustomerType.Company, name: "ACME clone"), user.Id, canManage: true));
+            CreateOwnedAsync(BuildCreate(type: CustomerType.Company, name: "ACME clone"), user.Id, canManage: true));
 
         Assert.Equal("TaxId", ex.Detail.Field);
         Assert.Contains("ACME", ex.Detail.ExistingCustomerName);
@@ -202,11 +205,11 @@ public class CustomerServiceTests : IDisposable
     {
         var user = await SeedUserAsync();
         SeedSource("marketing");
-        await _sut.CreateAsync(BuildCreate(type: CustomerType.Company, name: "ACME"), user.Id, canManage: true);
+        await CreateOwnedAsync(BuildCreate(type: CustomerType.Company, name: "ACME"), user.Id, canManage: true);
 
         var second = BuildCreate(type: CustomerType.Company, name: "ACME sister");
         second.DuplicateOverrideReason = "Cùng tập đoàn, khác pháp nhân";
-        var response = await _sut.CreateAsync(second, user.Id, canManage: true);
+        var response = await CreateOwnedAsync(second, user.Id, canManage: true);
 
         Assert.NotNull(response);
         Assert.Equal(2, _db.Customers.Count());
@@ -217,10 +220,10 @@ public class CustomerServiceTests : IDisposable
     {
         var user = await SeedUserAsync();
         SeedSource("marketing");
-        await _sut.CreateAsync(BuildCreate(type: CustomerType.Individual, name: "Nga"), user.Id, canManage: true);
+        await CreateOwnedAsync(BuildCreate(type: CustomerType.Individual, name: "Nga"), user.Id, canManage: true);
 
         var ex = await Assert.ThrowsAsync<CustomerDuplicateException>(() =>
-            _sut.CreateAsync(BuildCreate(type: CustomerType.Individual, name: "Nga 2"), user.Id, canManage: true));
+            CreateOwnedAsync(BuildCreate(type: CustomerType.Individual, name: "Nga 2"), user.Id, canManage: true));
 
         Assert.Equal("Phone", ex.Detail.Field);
     }
@@ -230,7 +233,7 @@ public class CustomerServiceTests : IDisposable
     {
         var user = await SeedUserAsync();
         SeedSource("marketing");
-        var created = await _sut.CreateAsync(BuildCreate(type: CustomerType.Company, name: "ACME"), user.Id, canManage: true);
+        var created = await CreateOwnedAsync(BuildCreate(type: CustomerType.Company, name: "ACME"), user.Id, canManage: true);
 
         var updated = await _sut.UpdateAsync(
             created.Id,
@@ -261,8 +264,8 @@ public class CustomerServiceTests : IDisposable
         var sales = await SeedUserAsync();
         var other = await SeedUserAsync();
         SeedSource("marketing");
-        await _sut.CreateAsync(BuildCreate(name: "Mine"), sales.Id, canManage: true);
-        await _sut.CreateAsync(BuildCreate(name: "Other", phone: "0900002222"), other.Id, canManage: true);
+        await CreateOwnedAsync(BuildCreate(name: "Mine"), sales.Id, canManage: true);
+        await CreateOwnedAsync(BuildCreate(name: "Other", phone: "0900002222"), other.Id, canManage: true);
 
         var list = await _sut.ListAsync(sales.Id, canSeeAll: false);
         Assert.Equal(1, list.Total);
@@ -275,7 +278,7 @@ public class CustomerServiceTests : IDisposable
         var sales = await SeedUserAsync();
         var other = await SeedUserAsync();
         SeedSource("marketing");
-        var owned = await _sut.CreateAsync(BuildCreate(name: "Theirs"), other.Id, canManage: true);
+        var owned = await CreateOwnedAsync(BuildCreate(name: "Theirs"), other.Id, canManage: true);
 
         Assert.Null(await _sut.GetAsync(owned.Id, sales.Id, canSeeAll: false));
     }
@@ -286,7 +289,7 @@ public class CustomerServiceTests : IDisposable
         var sales = await SeedUserAsync();
         var other = await SeedUserAsync();
         SeedSource("marketing");
-        var created = await _sut.CreateAsync(BuildCreate(name: "Mine"), sales.Id, canManage: true);
+        var created = await CreateOwnedAsync(BuildCreate(name: "Mine"), sales.Id, canManage: true);
 
         await Assert.ThrowsAsync<CustomerOperationException>(() =>
             _sut.UpdateAsync(created.Id, BuildUpdate(ownerUserId: other.Id), sales.Id, canManage: true, canSeeAll: false));
@@ -297,7 +300,7 @@ public class CustomerServiceTests : IDisposable
     {
         var sales = await SeedUserAsync();
         SeedSource("marketing");
-        var created = await _sut.CreateAsync(BuildCreate(), sales.Id, canManage: true);
+        var created = await CreateOwnedAsync(BuildCreate(), sales.Id, canManage: true);
 
         var ex = await Assert.ThrowsAsync<CustomerOperationException>(() =>
             _sut.UpdateAsync(created.Id,
@@ -314,7 +317,7 @@ public class CustomerServiceTests : IDisposable
         var manager = await SeedUserAsync();
         var sales = await SeedUserAsync();
         SeedSource("marketing");
-        var created = await _sut.CreateAsync(BuildCreate(), sales.Id, canManage: true);
+        var created = await CreateOwnedAsync(BuildCreate(), sales.Id, canManage: true);
 
         var updated = await _sut.UpdateAsync(created.Id,
             BuildUpdate(status: CustomerRelationshipStatus.Suspended, ownerUserId: manager.Id),
@@ -333,7 +336,7 @@ public class CustomerServiceTests : IDisposable
     {
         var sales = await SeedUserAsync();
         SeedSource("marketing");
-        var created = await _sut.CreateAsync(BuildCreate(), sales.Id, canManage: true);
+        var created = await CreateOwnedAsync(BuildCreate(), sales.Id, canManage: true);
 
         var newContact = await _sut.UpsertContactAsync(created.Id,
             new UpsertCustomerContactRequest { FullName = "Anh Long", Phone = "0900004444", IsPrimary = true },
@@ -352,7 +355,7 @@ public class CustomerServiceTests : IDisposable
     {
         var sales = await SeedUserAsync();
         SeedSource("marketing");
-        var created = await _sut.CreateAsync(BuildCreate(), sales.Id, canManage: true);
+        var created = await CreateOwnedAsync(BuildCreate(), sales.Id, canManage: true);
         var primaryContactId = created.Contacts[0].Id;
 
         var updated = await _sut.UpsertContactAsync(created.Id,
@@ -373,7 +376,7 @@ public class CustomerServiceTests : IDisposable
     {
         var sales = await SeedUserAsync();
         SeedSource("marketing");
-        var created = await _sut.CreateAsync(BuildCreate(), sales.Id, canManage: true);
+        var created = await CreateOwnedAsync(BuildCreate(), sales.Id, canManage: true);
 
         await Assert.ThrowsAsync<CustomerOperationException>(() =>
             _sut.DeleteContactAsync(created.Id, created.Contacts[0].Id, sales.Id, canManage: true, canSeeAll: false));
@@ -384,7 +387,7 @@ public class CustomerServiceTests : IDisposable
     {
         var sales = await SeedUserAsync();
         SeedSource("marketing");
-        var created = await _sut.CreateAsync(BuildCreate(), sales.Id, canManage: true);
+        var created = await CreateOwnedAsync(BuildCreate(), sales.Id, canManage: true);
         var primaryId = created.Contacts[0].Id;
 
         // Add second contact non-primary.
@@ -409,7 +412,7 @@ public class CustomerServiceTests : IDisposable
         var sales = await SeedUserAsync();
         var other = await SeedUserAsync();
         SeedSource("marketing");
-        var owned = await _sut.CreateAsync(BuildCreate(name: "Their"), other.Id, canManage: true);
+        var owned = await CreateOwnedAsync(BuildCreate(name: "Their"), other.Id, canManage: true);
 
         var response = await _sut.AddActivityAsync(owned.Id,
             new CreateCustomerActivityRequest { Type = CustomerActivityType.Call, Content = "hi" },
@@ -424,7 +427,7 @@ public class CustomerServiceTests : IDisposable
     {
         var sales = await SeedUserAsync();
         SeedSource("marketing");
-        var created = await _sut.CreateAsync(BuildCreate(), sales.Id, canManage: true);
+        var created = await CreateOwnedAsync(BuildCreate(), sales.Id, canManage: true);
 
         var response = await _sut.AddActivityAsync(created.Id,
             new CreateCustomerActivityRequest { Type = CustomerActivityType.Meeting, Content = "  Site visit  " },
@@ -440,7 +443,7 @@ public class CustomerServiceTests : IDisposable
     {
         var sales = await SeedUserAsync();
         SeedSource("marketing");
-        var created = await _sut.CreateAsync(BuildCreate(), sales.Id, canManage: true);
+        var created = await CreateOwnedAsync(BuildCreate(), sales.Id, canManage: true);
         var earlier = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(-3);
 
         var response = await _sut.AddActivityAsync(created.Id,
@@ -484,8 +487,8 @@ public class CustomerServiceTests : IDisposable
         // A value typed before switching to Individual is ignored, not refused.
         individual.RepresentativeBirthYear = 1880;
 
-        var savedCompany = await _sut.CreateAsync(company, user.Id, canManage: true);
-        var savedIndividual = await _sut.CreateAsync(individual, user.Id, canManage: true);
+        var savedCompany = await CreateOwnedAsync(company, user.Id, canManage: true);
+        var savedIndividual = await CreateOwnedAsync(individual, user.Id, canManage: true);
 
         Assert.Equal("Thai Binh Foods Co., Ltd", savedCompany.EnglishName);
         Assert.Equal(1975, savedCompany.RepresentativeBirthYear);
@@ -504,7 +507,7 @@ public class CustomerServiceTests : IDisposable
         req.RepresentativeName = "Bà Mai";
         req.RepresentativeBirthYear = 1975;
         req.RepresentativeAddress = "12 Lý Bôn";
-        var created = await _sut.CreateAsync(req, user.Id, canManage: true);
+        var created = await CreateOwnedAsync(req, user.Id, canManage: true);
 
         await _sut.UpsertContactAsync(created.Id, new UpsertCustomerContactRequest
         {
@@ -529,7 +532,7 @@ public class CustomerServiceTests : IDisposable
         req.RepresentativeName = "Bà Mai";
         req.RepresentativeBirthYear = 1975;
         req.RepresentativeAddress = "12 Lý Bôn";
-        var created = await _sut.CreateAsync(req, user.Id, canManage: true);
+        var created = await CreateOwnedAsync(req, user.Id, canManage: true);
         var update = BuildUpdate();
         update.Type = CustomerType.Company;
         update.Name = created.Name;
@@ -554,7 +557,7 @@ public class CustomerServiceTests : IDisposable
         var req = BuildCreate(type: CustomerType.Company);
         req.RepresentativeBirthYear = DateTime.UtcNow.Year + 2;
 
-        await Assert.ThrowsAsync<CustomerOperationException>(() => _sut.CreateAsync(req, user.Id, canManage: true));
+        await Assert.ThrowsAsync<CustomerOperationException>(() => CreateOwnedAsync(req, user.Id, canManage: true));
         Assert.Empty(await _db.Customers.ToListAsync());
     }
 
@@ -565,7 +568,7 @@ public class CustomerServiceTests : IDisposable
     {
         var sales = await SeedUserAsync();
         SeedSource("marketing");
-        var created = await _sut.CreateAsync(BuildCreate(), sales.Id, canManage: true);
+        var created = await CreateOwnedAsync(BuildCreate(), sales.Id, canManage: true);
         var customer = await _db.Customers.SingleAsync(item => item.Id == created.Id);
         customer.RowVersion = BitConverter.GetBytes(1L);
         _db.CustomerActivities.Add(new CustomerActivity
@@ -597,7 +600,7 @@ public class CustomerServiceTests : IDisposable
         var sales = await SeedUserAsync();
         var other = await SeedUserAsync();
         SeedSource("marketing");
-        var owned = await _sut.CreateAsync(BuildCreate(name: "Theirs"), other.Id, canManage: true);
+        var owned = await CreateOwnedAsync(BuildCreate(name: "Theirs"), other.Id, canManage: true);
 
         var impact = await _sut.GetDeletionImpactAsync(
             owned.Id, sales.Id, canManage: true, canSeeAll: false);
@@ -611,7 +614,7 @@ public class CustomerServiceTests : IDisposable
     {
         var sales = await SeedUserAsync();
         SeedSource("marketing");
-        var mine = await _sut.CreateAsync(BuildCreate(), sales.Id, canManage: true);
+        var mine = await CreateOwnedAsync(BuildCreate(), sales.Id, canManage: true);
 
         var customer = await _db.Customers.SingleAsync(item => item.Id == mine.Id);
         customer.RowVersion = BitConverter.GetBytes(2L);
@@ -629,7 +632,7 @@ public class CustomerServiceTests : IDisposable
     {
         var sales = await SeedUserAsync();
         SeedSource("marketing");
-        var created = await _sut.CreateAsync(BuildCreate(), sales.Id, canManage: true);
+        var created = await CreateOwnedAsync(BuildCreate(), sales.Id, canManage: true);
         _db.CustomerDocuments.Add(new CustomerDocument
         {
             CustomerId = created.Id,
@@ -651,7 +654,7 @@ public class CustomerServiceTests : IDisposable
     {
         var sales = await SeedUserAsync();
         SeedSource("marketing");
-        var created = await _sut.CreateAsync(BuildCreate(), sales.Id, canManage: true);
+        var created = await CreateOwnedAsync(BuildCreate(), sales.Id, canManage: true);
         var customer = await _db.Customers.SingleAsync(item => item.Id == created.Id);
         customer.RowVersion = BitConverter.GetBytes(3L);
         await _db.SaveChangesAsync();
@@ -689,7 +692,7 @@ public class CustomerServiceTests : IDisposable
     {
         var user = await SeedUserAsync();
         SeedSource("marketing");
-        var created = await _sut.CreateAsync(BuildCreate(), user.Id, canManage: true);
+        var created = await CreateOwnedAsync(BuildCreate(), user.Id, canManage: true);
         var otherCustomer = new Customer
         {
             Name = "Unrelated customer",
@@ -862,10 +865,10 @@ public class CustomerServiceTests : IDisposable
         var bakery = BuildCreate(type: CustomerType.Company, name: "Công ty CP Bánh kẹo Hữu Nghị");
         bakery.BusinessSectorCode = "food-beverage";
         bakery.BusinessDetail = "  Sản xuất bánh kẹo, kho lạnh  ";
-        var created = await _sut.CreateAsync(bakery, user.Id, canManage: true);
+        var created = await CreateOwnedAsync(bakery, user.Id, canManage: true);
         var garment = BuildCreate(name: "Anh Tuấn", phone: "0900002222");
         garment.BusinessSectorCode = "textile-garment";
-        await _sut.CreateAsync(garment, user.Id, canManage: true);
+        await CreateOwnedAsync(garment, user.Id, canManage: true);
 
         Assert.Equal("Sản xuất bánh kẹo, kho lạnh", created.BusinessDetail);
         var filtered = await _sut.ListAsync(user.Id, canSeeAll: true, businessSectorCode: "food-beverage");
@@ -892,10 +895,10 @@ public class CustomerServiceTests : IDisposable
         var req = BuildCreate();
         req.BusinessSectorCode = "mining-minerals";
         await Assert.ThrowsAsync<CustomerOperationException>(() =>
-            _sut.CreateAsync(req, user.Id, canManage: true));
+            CreateOwnedAsync(req, user.Id, canManage: true));
         req.BusinessSectorCode = "khong-co";
         await Assert.ThrowsAsync<CustomerOperationException>(() =>
-            _sut.CreateAsync(req, user.Id, canManage: true));
+            CreateOwnedAsync(req, user.Id, canManage: true));
     }
 
     private MasterDataOption SeedSector(string code, bool isActive)
@@ -925,6 +928,13 @@ public class CustomerServiceTests : IDisposable
             IsActive = true,
         });
         _db.SaveChanges();
+    }
+
+    /// <summary>Creates with the caller picked as owner, unless the test chose someone.</summary>
+    private Task<CustomerResponse> CreateOwnedAsync(CreateCustomerRequest request, int callerUserId, bool canManage)
+    {
+        request.OwnerUserId ??= callerUserId;
+        return _sut.CreateAsync(request, callerUserId, canManage);
     }
 
     private static CreateCustomerRequest BuildCreate(

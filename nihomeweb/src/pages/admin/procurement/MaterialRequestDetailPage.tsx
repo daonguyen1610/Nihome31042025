@@ -116,12 +116,14 @@ const MaterialRequestDetailPage = () => {
     setLoading(true);
     setError(null);
     try {
-      const [requestResult, contextResult, teamResult, kpiUsersResult] = await Promise.all([
-        adminApi.getMaterialRequest(projectId, requestId),
-        adminApi.listMaterialRequests(projectId, { page: 1, pageSize: 1 }),
-        adminApi.getOperationalProjectTeam(projectId).catch(() => ({ data: null })),
-        adminApi.listKpiEligibleUsers().catch(() => ({ data: [] as KpiUserOptionResponse[] })),
-      ]);
+      const [requestResult, contextResult, teamResult, kpiUsersResult, buyersResult] =
+        await Promise.all([
+          adminApi.getMaterialRequest(projectId, requestId),
+          adminApi.listMaterialRequests(projectId, { page: 1, pageSize: 1 }),
+          adminApi.getOperationalProjectTeam(projectId).catch(() => ({ data: null })),
+          adminApi.listKpiEligibleUsers().catch(() => ({ data: [] as KpiUserOptionResponse[] })),
+          adminApi.listProcurementBuyers(projectId).catch(() => ({ data: [] })),
+        ]);
       const detail = requestResult.data;
       setRequest(detail);
       setBoqLines(contextResult.data.currentApprovedBoq?.lines ?? []);
@@ -149,25 +151,15 @@ const MaterialRequestDetailPage = () => {
       if (currentUser)
         relatedUsers.push({ userId: currentUser.userId, userName: currentUser.fullName });
       setUsers(mergePeople([...teamUsers, ...fallbackUsers, ...relatedUsers]));
-      const procurementCandidates: UserOption[] = [
-        ...activeMembers
-          .filter(
-            (member) =>
-              member.position.toUpperCase() === "PROCUREMENT" ||
-              member.roles.some((role) => role.roleCode === "PROCUREMENT" && !role.endedAt),
-          )
-          .map((member) => ({ ...member, userId: member.userId, userName: member.userName })),
-        ...kpiUsersResult.data
-          .filter((user) => user.positionCode === "PROCUREMENT")
-          .map((user) => ({ ...user, userId: user.userId, userName: user.userName })),
-        {
-          userId: detail.assignedProcurementUserId,
-          userName: detail.assignedProcurementUserName ?? `#${detail.assignedProcurementUserId}`,
-        },
-      ];
-      if (currentUser?.role === "PROCUREMENT")
-        procurementCandidates.push({ userId: currentUser.userId, userName: currentUser.fullName });
-      setProcurementUsers(mergePeople(procurementCandidates));
+      setProcurementUsers(
+        mergePeople([
+          ...buyersResult.data,
+          {
+            userId: detail.assignedProcurementUserId,
+            userName: detail.assignedProcurementUserName ?? `#${detail.assignedProcurementUserId}`,
+          },
+        ]),
+      );
     } catch (reason) {
       setError(uiError(reason));
     } finally {

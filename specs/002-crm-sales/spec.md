@@ -294,7 +294,7 @@ Kinh doanh hoặc QS lập gói thầu, các phòng làm theo kế hoạch, Tài
 
 **Acceptance Scenarios**:
 
-1. **Given** gói thầu chọn Dự án, **When** tạo, **Then** hệ thống giao sẵn nhóm Kế hoạch đấu thầu cho từng phòng theo QT-02 và báo phòng nào chưa xác định được Trưởng bộ phận.
+1. **Given** gói thầu chọn Dự án, **When** tạo, **Then** form hiện danh sách người giữ quyền `work.packages.lead-department` của từng phòng theo QT-02, không chọn sẵn ai. Hệ thống chỉ giao nhóm Kế hoạch đấu thầu cho phòng đã được chọn người, và báo phòng nào chưa chọn.
 2. **Given** thiếu một trong sáu điều kiện nộp (nhóm kế hoạch hoàn thành, checklist bắt buộc, dự toán duyệt với biên lợi nhuận đạt ngưỡng, Dự án cùng Tài chính rà soát hồ sơ thầu, quyền nộp, qua Cổng 2), **When** nộp, **Then** server từ chối và liệt kê điều kiện còn chặn; thiếu Cổng 2 thì mã `GATE2_APPROVAL_REQUIRED`, biên dưới ngưỡng thì `TENDER_MARGIN_BELOW_THRESHOLD`.
 2a. **Given** gói thầu ở bước Nộp thầu đủ năm điều kiện còn lại, **When** người gửi chọn một Trưởng bộ phận Kinh doanh, người đó duyệt, rồi người gửi chọn một thành viên Ban giám đốc và người đó duyệt, **Then** Cổng 2 xong và nộp thầu được. **Given** Cổng 2 đang chờ, **When** một trong hai người trả lại kèm lý do, **Then** Cổng 2 về bước Trưởng bộ phận Kinh doanh kiểm tra, người gửi nhận thông báo, và gửi lại thì bắt đầu từ bước đó. **Given** còn thiếu điều kiện khác, **When** gửi duyệt Cổng 2, **Then** server từ chối và nêu điều kiện còn thiếu.
 3. **Given** gói thầu đã nộp, **Then** hệ thống lưu bản chụp không sửa được gồm phiên bản bằng chứng, dự toán, kế hoạch, rà soát Tài chính, người nộp, thời điểm.
@@ -425,7 +425,7 @@ Kinh doanh ghi khảo sát gắn Cơ hội và Dự án, kèm ảnh, video, đi�
 | OpportunityAssessment | Người duyệt từng bước của chuỗi | Có (giai đoạn 2): yêu cầu, qua Cổng 1, trả lại, Dừng (BGĐ) | Không (luồng không có hạn duyệt nên không có nhắc quá hạn, FR-036) |
 | ContractAppendix | Mọi người có quyền xem mọi hợp đồng, trừ người gửi | Có (giai đoạn 2): yêu cầu cho từng người duyệt, duyệt, từ chối | Không (không có hạn duyệt) |
 | TenderStage | `StageApproverUserId` do người gửi chọn | Có (giai đoạn 2): yêu cầu, duyệt, trả lại | Không (không có hạn duyệt) |
-| InputPriceOffer, FinanceReview, WorkPackageBoq | Người duyệt chọn lúc xem trước, mặc định trưởng nhóm | Có (giai đoạn 5): yêu cầu, duyệt, trả lại; CC chọn từ người dùng NICON lúc xem trước | Không |
+| InputPriceOffer, FinanceReview, WorkPackageBoq | Người duyệt chọn lúc xem trước, không chọn sẵn ai | Có (giai đoạn 5): yêu cầu, duyệt, trả lại; CC chọn từ người dùng NICON lúc xem trước | Không |
 | TaskConfirmation | Người duyệt của đầu việc, nếu trống thì trưởng nhóm; trừ người thực hiện | Có (giai đoạn 3): yêu cầu khi người thực hiện báo xong, xác nhận, trả lại, rút lại khi đầu việc bị mở lại, hủy hoặc vô hiệu, gửi lại yêu cầu khi đầu việc được khôi phục. Chỉ đầu việc lá nhận yêu cầu, vì đầu việc cha được xác nhận theo đầu việc con | Không (đã thêm mẫu thông báo trong ứng dụng `work-task.project-awaiting-verification`, `work-task.project-verified`, `work-task.review-returned`) |
 | BoqRevision | PM dự án hoặc thành viên BGĐ, có quyền duyệt BOQ; trừ người lập và người gửi | Có (giai đoạn 3): yêu cầu cho PM và mọi thành viên BGĐ có quyền, duyệt, từ chối | Không (thông báo trong ứng dụng vẫn chỉ báo PM) |
 | MaterialRequest | Trong hạn mức A: PM hoặc thành viên BGĐ; vượt hạn mức A: chỉ BGĐ; có quyền duyệt; trừ người yêu cầu | Có (giai đoạn 3): yêu cầu, duyệt, từ chối, hủy | Không |

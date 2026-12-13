@@ -40,6 +40,7 @@ import { PageLoading, PageError, PageNoMatches, ListSkeleton } from "@/component
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { SearchableSelect } from "@/components/ui/searchable-select";
+import { useResponsibleOptions } from "@/hooks/useResponsibleOptions";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
@@ -200,6 +201,7 @@ const AdminCustomers = () => {
   const { has } = usePermissions();
   const canSeeAll = has(ADMIN_PERMS.customersViewAll);
   const canManage = has(ADMIN_PERMS.customersManage);
+  const ownerOptions = useResponsibleOptions(canSeeAll);
   const canViewOpportunities = has(ADMIN_PERMS.opportunities);
   const canViewQuotes = has(ADMIN_PERMS.quotes);
   const canViewContracts = has(ADMIN_PERMS.contracts);
@@ -528,6 +530,10 @@ const AdminCustomers = () => {
     }
     if (birthYearInvalid(createForm)) {
       setCreateError(t("customers.validation.representativeBirthYear"));
+      return;
+    }
+    if (!createForm.ownerUserId) {
+      setCreateError(t("people.ownerRequired"));
       return;
     }
 
@@ -1485,6 +1491,16 @@ const AdminCustomers = () => {
                 </FieldScope>
               </div>
             </div>
+            <FieldScope>
+              <Label>{t("customers.field.owner")} *</Label>
+              <SearchableSelect
+                value={createForm.ownerUserId ? String(createForm.ownerUserId) : ""}
+                onChange={(v) => setCreateForm({ ...createForm, ownerUserId: Number(v) })}
+                ariaLabel={t("customers.field.owner")}
+                placeholder={t("people.select")}
+                options={ownerOptions}
+              />
+            </FieldScope>
             <FieldScope>
               <Label>{t("customers.field.note")}</Label>
               <Textarea

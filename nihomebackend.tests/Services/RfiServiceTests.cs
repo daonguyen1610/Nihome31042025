@@ -24,7 +24,7 @@ public sealed class RfiServiceTests : IDisposable
 
     public RfiServiceTests()
     {
-        _sut = new RfiService(_db, _notifications.Object, _access.Object, _team.Object, NullLogger<RfiService>.Instance);
+        _sut = new RfiService(_db, _notifications.Object, _access.Object, _team.Object, new PermissionService(_db), NullLogger<RfiService>.Instance);
         Seed();
     }
 
@@ -119,6 +119,21 @@ public sealed class RfiServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task TheQueueOwner_IgnoresSystemRoles_WhichHoldEveryPermission()
+    {
+        var admin = new Role { Code = "ADMIN", Name = "Admin", IsSystem = true };
+        _db.Roles.Add(admin);
+        _db.SaveChanges();
+        _db.Grant(admin, null, "construction.rfis.assign");
+        _db.Users.Add(new ApplicationUser { Id = 90, PhoneNumber = "0900000090", IsActive = true, RoleEntityId = admin.Id });
+        _db.SaveChanges();
+
+        var responders = await _sut.GetRespondersAsync(_projectId, default);
+
+        Assert.Equal(DesignHead, responders.DesignHead?.UserId);
+    }
+
+    [Fact]
     public async Task ToDesign_WaitsInTheHeadsQueue_UntilTheHeadAssignsSomeone()
     {
         // Góp ý v2 §7 câu 3: no designer in the team yet, so the design department head assigns one.
@@ -202,6 +217,8 @@ public sealed class RfiServiceTests : IDisposable
         var architect = new Role { Code = "ARCHITECT", Name = "Architect", RoleGroupId = design.Id };
         _db.Roles.AddRange(manager, architect);
         _db.SaveChanges();
+        _db.Grant(manager, design.Id, "construction.rfis.assign", "construction.rfis.answer");
+        _db.Grant(architect, null, "construction.rfis.answer");
         _db.Users.Add(new ApplicationUser { Id = DesignHead, PhoneNumber = "0900000006", FullName = "Trưởng phòng TK", IsActive = true, RoleEntityId = manager.Id, DepartmentRoleGroupId = design.Id });
         _db.Users.Add(new ApplicationUser { Id = Architect, PhoneNumber = "0900000007", FullName = "KTS", IsActive = true, RoleEntityId = architect.Id });
         var customer = new Customer { Name = "Chủ đầu tư", Type = CustomerType.Company, SourceCode = "referral" };

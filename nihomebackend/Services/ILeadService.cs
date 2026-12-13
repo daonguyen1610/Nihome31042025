@@ -6,7 +6,7 @@ using NihomeBackend.Services.HardDelete;
 namespace NihomeBackend.Services;
 
 /// <summary>
-/// Owns lifecycle of CRM Leads: creation with round-robin auto-assign,
+/// Owns lifecycle of CRM Leads: creation with a picked owner,
 /// nurture-status updates (with permission-gated status changes),
 /// convert-to-customer/opportunity, and activity timeline entries.
 ///
@@ -28,6 +28,10 @@ public interface ILeadService
         int page = 1,
         int pageSize = 20,
         CancellationToken ct = default);
+
+    /// <summary>Who the caller may pick as a new lead's owner: every lead handler, or only themself.</summary>
+    Task<IReadOnlyList<OpportunityOwnerOptionResponse>> ListOwnerOptionsAsync(
+        int callerUserId, bool canSeeAll, CancellationToken ct = default);
 
     Task<LeadResponse?> GetAsync(int id, int callerUserId, bool canSeeAll, CancellationToken ct = default);
 

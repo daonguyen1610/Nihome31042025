@@ -35,6 +35,7 @@ public class LeadsControllerTests : IntegrationTestBase
 
         var payload = new
         {
+            ownerUserId = UserIdOf(Client),
             name = "Ms. Nga " + Guid.NewGuid().ToString("N")[..6],
             companyName = "ACME",
             phone = "0900000000",
@@ -59,6 +60,7 @@ public class LeadsControllerTests : IntegrationTestBase
 
         var invalid = await Client.PostAsJsonAsync("/api/leads", new
         {
+            ownerUserId = UserIdOf(Client),
             name = "Invalid segment",
             phone = "0900000000",
             sourceCode = "marketing",
@@ -68,6 +70,7 @@ public class LeadsControllerTests : IntegrationTestBase
 
         var created = await Client.PostAsJsonAsync("/api/leads", new
         {
+            ownerUserId = UserIdOf(Client),
             name = "Commercial " + Guid.NewGuid().ToString("N")[..6],
             phone = "0900000000",
             sourceCode = "marketing",
@@ -90,6 +93,7 @@ public class LeadsControllerTests : IntegrationTestBase
 
         var res = await Client.PostAsJsonAsync("/api/leads", new
         {
+            ownerUserId = UserIdOf(Client),
             name = "N",
             phone = "0900000000",
             sourceCode = "tiktok",
@@ -105,6 +109,7 @@ public class LeadsControllerTests : IntegrationTestBase
 
         var res = await Client.PostAsJsonAsync("/api/leads", new
         {
+            ownerUserId = UserIdOf(Client),
             name = "N",
             sourceCode = "marketing",
         });
@@ -113,25 +118,21 @@ public class LeadsControllerTests : IntegrationTestBase
     }
 
     [Fact]
-    public async Task Create_AsSale_AutoAssignsSelfViaRoundRobin()
+    public async Task Create_WithoutOwner_IsRefused_AndTheOptionsOfferOnlyTheSalesperson()
     {
         await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALE"));
 
         var res = await Client.PostAsJsonAsync("/api/leads", new
         {
-            name = "Auto-" + Guid.NewGuid().ToString("N")[..6],
+            name = "No owner " + Guid.NewGuid().ToString("N")[..6],
             phone = "0900000000",
             sourceCode = "marketing",
         });
 
-        res.StatusCode.Should().Be(HttpStatusCode.Created);
-        var body = await ReadJsonAsync(res);
-        // The seeded SALE user is the only one with crm.leads.manage but
-        // *without* crm.leads.view.all (Managers/Admin also have manage);
-        // round-robin picks by workload — but since only one owner can be
-        // returned deterministically, the response must have an owner set.
-        body.TryGetProperty("ownerUserId", out var owner).Should().BeTrue();
-        owner.ValueKind.Should().NotBe(System.Text.Json.JsonValueKind.Null);
+        res.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        var options = await ReadJsonAsync(await Client.GetAsync("/api/leads/owner-options"));
+        options.EnumerateArray().Select(option => option.GetProperty("id").GetInt32())
+            .Should().Equal(UserIdOf(Client));
     }
 
     [Fact]
@@ -176,6 +177,7 @@ public class LeadsControllerTests : IntegrationTestBase
 
         var created = await Client.PostAsJsonAsync("/api/leads", new
         {
+            ownerUserId = UserIdOf(Client),
             name = "Move-junk " + Guid.NewGuid().ToString("N")[..6],
             phone = "0900000000",
             sourceCode = "marketing",
@@ -205,6 +207,7 @@ public class LeadsControllerTests : IntegrationTestBase
 
         var past = await Client.PostAsJsonAsync("/api/leads", new
         {
+            ownerUserId = UserIdOf(Client),
             name,
             phone = "0900000000",
             sourceCode = "marketing",
@@ -215,6 +218,7 @@ public class LeadsControllerTests : IntegrationTestBase
 
         var created = await Client.PostAsJsonAsync("/api/leads", new
         {
+            ownerUserId = UserIdOf(Client),
             name,
             phone = "0900000000",
             sourceCode = "marketing",
@@ -261,6 +265,7 @@ public class LeadsControllerTests : IntegrationTestBase
 
         var created = await Client.PostAsJsonAsync("/api/leads", new
         {
+            ownerUserId = UserIdOf(Client),
             name = "Move-junk-mgr " + Guid.NewGuid().ToString("N")[..6],
             phone = "0900000000",
             sourceCode = "marketing",
@@ -290,6 +295,7 @@ public class LeadsControllerTests : IntegrationTestBase
 
         var created = await Client.PostAsJsonAsync("/api/leads", new
         {
+            ownerUserId = UserIdOf(Client),
             name = "Direct-convert " + Guid.NewGuid().ToString("N")[..6],
             phone = "0900000000",
             sourceCode = "marketing",
@@ -322,6 +328,7 @@ public class LeadsControllerTests : IntegrationTestBase
 
         var created = await Client.PostAsJsonAsync("/api/leads", new
         {
+            ownerUserId = UserIdOf(Client),
             name = "Convert-me " + Guid.NewGuid().ToString("N")[..6],
             phone,
             sourceCode = "marketing",
@@ -373,6 +380,7 @@ public class LeadsControllerTests : IntegrationTestBase
 
         var created = await Client.PostAsJsonAsync("/api/leads", new
         {
+            ownerUserId = UserIdOf(Client),
             name = "Đại diện " + Guid.NewGuid().ToString("N")[..6],
             companyName = "Công ty chưa có MST " + Guid.NewGuid().ToString("N")[..6],
             phone = "09" + Random.Shared.Next(10_000_000, 99_999_999),
@@ -444,6 +452,7 @@ public class LeadsControllerTests : IntegrationTestBase
 
         var created = await Client.PostAsJsonAsync("/api/leads", new
         {
+            ownerUserId = UserIdOf(Client),
             name = "Activity-owner " + Guid.NewGuid().ToString("N")[..6],
             phone = "0900000000",
             sourceCode = "marketing",
@@ -475,6 +484,7 @@ public class LeadsControllerTests : IntegrationTestBase
 
         var created = await Client.PostAsJsonAsync("/api/leads", new
         {
+            ownerUserId = UserIdOf(Client),
             name = "Delete-me " + Guid.NewGuid().ToString("N")[..6],
             phone = "0900000000",
             sourceCode = "marketing",
@@ -493,6 +503,7 @@ public class LeadsControllerTests : IntegrationTestBase
 
         var created = await Client.PostAsJsonAsync("/api/leads", new
         {
+            ownerUserId = UserIdOf(Client),
             name = "Delete-converted " + Guid.NewGuid().ToString("N")[..6],
             phone = "0900000000",
             sourceCode = "marketing",

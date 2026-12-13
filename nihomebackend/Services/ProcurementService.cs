@@ -17,8 +17,11 @@ public sealed class ProcurementService(
     INotificationService notifications,
     IMaterialAlertService materialAlerts,
     ILogger<ProcurementService> logger,
+    IPermissionService permissions,
     ProcurementEmails? approvalEmails = null) : IProcurementService
 {
+    /// <summary>Whoever holds it can be named the buyer of a request, the owner of a contract line or of an RFQ.</summary>
+    public const string BuyerPermission = "proc.purchasing.be-buyer";
     private const string BoqSubmittedTemplate = "procurement.boq.submitted";
     private const string BoqApprovedTemplate = "procurement.boq.approved";
     private const string BoqRejectedTemplate = "procurement.boq.rejected";
@@ -64,6 +67,24 @@ public sealed class ProcurementService(
     {
         await EnsureProjectAsync(projectId, mutable: false, ct);
         return await GetBoqAsync(projectId, id, ct);
+    }
+
+    public async Task<IReadOnlyList<ProcurementBuyerResponse>> ListBuyersAsync(int projectId, CancellationToken ct = default)
+    {
+        var members = await db.Users.AsNoTracking()
+            .Where(user => user.IsActive &&
+                (db.OperationalProjects.Any(project => project.Id == projectId && project.ProjectManagerUserId == user.Id) ||
+                 db.OperationalProjectMembers.Any(item => item.OperationalProjectId == projectId && item.UserId == user.Id && item.EndedAt == null)))
+            .Select(user => user.Id)
+            .ToListAsync(ct);
+        var buyers = await permissions.FilterByRolePermissionAsync(members, BuyerPermission, ct);
+        return await db.Users.AsNoTracking().Where(user => buyers.Contains(user.Id))
+            .OrderBy(user => user.FullName).ThenBy(user => user.Id)
+            .Select(user => new ProcurementBuyerResponse(user.Id, user.FullName ?? user.Email ?? "",
+                user.RoleEntity!.Code, user.RoleEntity.Name, user.RoleEntity.LabelKey,
+                user.Department != null && user.Department.IsActive ? user.DepartmentRoleGroupId : null,
+                user.Department != null && user.Department.IsActive ? user.Department.LabelKey : null))
+            .ToListAsync(ct);
     }
 
     public async Task<ProcurementWorkspaceResponse> GetWorkspaceAsync(int projectId, CancellationToken ct = default)
@@ -426,7 +447,8 @@ public sealed class ProcurementService(
         var projectManagerUserId = await db.OperationalProjects.AsNoTracking().Where(project => project.Id == projectId)
             .Select(project => project.ProjectManagerUserId).SingleAsync(ct);
         return ApprovalDecisionRules.ProjectRecordDecisionBlockOf(projectManagerUserId,
-            await ApprovalDecisionRules.IsBoardMemberAsync(db, userId, ct), authorUserId, submittedByUserId, boardOnly, userId);
+            await permissions.HasAsync(userId, ApprovalDecisionRules.OverLimitPermission, ct),
+            authorUserId, submittedByUserId, boardOnly, userId);
     }
 
     public async Task<bool> MayDecideProjectRecordAsync(int projectId, int authorUserId, int? submittedByUserId, bool boardOnly,
@@ -442,10 +464,10 @@ public sealed class ProcurementService(
             throw new ProcurementOperationException("Người lập hoặc người gửi duyệt không được tự phê duyệt hoặc từ chối hồ sơ này.",
                 "PROJECT_RECORD_AUTHOR_CANNOT_DECIDE");
         if (block == ProjectRecordDecisionBlock.BoardOnly)
-            throw new ProcurementOperationException("Yêu cầu vật tư vượt hạn mức A: chỉ BGĐ được phê duyệt hoặc từ chối.",
+            throw new ProcurementOperationException("Yêu cầu vật tư vượt hạn mức A: chỉ người có quyền Duyệt vượt hạn mức A được phê duyệt hoặc từ chối.",
                 "MATERIAL_REQUEST_BOARD_ONLY");
         if (block == ProjectRecordDecisionBlock.NotProjectManagerOrBoard)
-            throw new ProcurementOperationException("Chỉ PM của dự án hoặc BGĐ được phê duyệt hoặc từ chối hồ sơ này.",
+            throw new ProcurementOperationException("Chỉ PM của dự án hoặc người có quyền Duyệt vượt hạn mức A được phê duyệt hoặc từ chối hồ sơ này.",
                 "PROJECT_RECORD_PM_OR_BOARD_ONLY");
     }
 
@@ -651,10 +673,7 @@ public sealed class ProcurementService(
             .Select(item => new { item.Code, item.ProjectManagerUserId })
             .SingleAsync(ct);
         var deciders = entity.RequiresBoardApproval
-            ? await db.Users.AsNoTracking()
-                .Where(user => user.IsActive && user.RoleEntity != null && user.RoleEntity.IsActive
-                    && user.RoleEntity.Code == RbacRoleCodes.BoardOfDirectors)
-                .Select(user => user.Id).ToListAsync(ct)
+            ? (await permissions.ActiveHoldersAsync(db, ApprovalDecisionRules.OverLimitPermission, ct)).ToList()
             : await db.Users.AsNoTracking()
                 .Where(user => user.Id == project.ProjectManagerUserId && user.IsActive)
                 .Select(user => user.Id).ToListAsync(ct);
@@ -1414,7 +1433,7 @@ public sealed class ProcurementService(
         if (request.RequiredAt <= DateTime.UtcNow)
             throw new ProcurementOperationException("Ngày cần vật tư phải ở tương lai.");
         await ValidateProjectUserAsync(projectId, request.ResponsibleSiteUserId, null, "Người chịu trách nhiệm tại công trường", ct);
-        await ValidateProjectUserAsync(projectId, request.AssignedProcurementUserId, RbacRoleCodes.Procurement, "Nhân viên mua hàng", ct);
+        await ValidateProjectUserAsync(projectId, request.AssignedProcurementUserId, BuyerPermission, "Nhân viên mua hàng", ct);
         var ids = request.Lines.Select(item => item.ProjectBoqLineId).ToList();
         if (ids.Count != ids.Distinct().Count())
             throw new ProcurementOperationException("Mỗi dòng BOQ chỉ được xuất hiện một lần trong yêu cầu vật tư.");
@@ -1504,7 +1523,7 @@ public sealed class ProcurementService(
         var currentRevisionId = await CurrentApprovedRevisionIdAsync(projectId, ct);
         if (!await db.ProjectBoqLines.AnyAsync(item => item.Id == request.ProjectBoqLineId && item.ProjectBoqRevisionId == currentRevisionId, ct))
             throw new ProcurementOperationException("Dòng hợp đồng phải tham chiếu BOQ đang được duyệt.");
-        await ValidateProjectUserAsync(projectId, request.ProcurementOwnerUserId, RbacRoleCodes.Procurement, "Chủ sở hữu mua hàng", ct);
+        await ValidateProjectUserAsync(projectId, request.ProcurementOwnerUserId, BuyerPermission, "Chủ sở hữu mua hàng", ct);
         if (await db.ContractLines.AnyAsync(item => item.ContractId == request.ContractId &&
             item.ProjectBoqLineId == request.ProjectBoqLineId && item.Id != excludeId, ct))
             throw new ProcurementOperationException("Hợp đồng đã có dòng cho mã BOQ này.");
@@ -1776,21 +1795,14 @@ public sealed class ProcurementService(
             throw new ProcurementOperationException("Không thể thay đổi dữ liệu mua sắm của dự án đã hoàn thành hoặc đã hủy.");
     }
 
-    private async Task ValidateProjectUserAsync(int projectId, int userId, string? roleCode, string field, CancellationToken ct)
+    private async Task ValidateProjectUserAsync(int projectId, int userId, string? requiredPermission, string field, CancellationToken ct)
     {
         var member = await db.Users.AsNoTracking().AnyAsync(user => user.Id == userId && user.IsActive &&
             (db.OperationalProjects.Any(project => project.Id == projectId && project.ProjectManagerUserId == userId) ||
              db.OperationalProjectMembers.Any(item => item.OperationalProjectId == projectId && item.UserId == userId && item.EndedAt == null)), ct);
         if (!member) throw new ProcurementOperationException($"{field} phải là thành viên đang hoạt động của dự án.");
-        if (roleCode is not null) await ValidateActiveRoleAsync(userId, roleCode, field, ct);
-    }
-
-    private async Task ValidateActiveRoleAsync(int userId, string roleCode, string field, CancellationToken ct)
-    {
-        var actual = await db.Users.AsNoTracking().Where(item => item.Id == userId && item.IsActive)
-            .Select(item => item.RoleEntity != null ? item.RoleEntity.Code : item.Role.ToString()).SingleOrDefaultAsync(ct);
-        if (!string.Equals(actual, roleCode, StringComparison.OrdinalIgnoreCase))
-            throw new ProcurementOperationException($"{field} phải có vai trò {roleCode}.");
+        if (requiredPermission is not null && !await permissions.HasAsync(userId, requiredPermission, ct))
+            throw new ProcurementOperationException($"{field} phải là người được cấp quyền mua hàng ở Phân quyền.");
     }
 
     private Task<int?> CurrentApprovedRevisionIdAsync(int projectId, CancellationToken ct) =>

@@ -325,7 +325,7 @@ Nhóm nằm ở tab nào là do nó đã gắn hợp đồng hay chưa. Gắn h�
 
 Hồ sơ chuyên môn của Thiết kế và Thi công vẫn làm ở màn hình riêng; nhóm công việc chung chỉ để điều phối. Trên trang chi tiết, **Sửa** (người tạo kiêm trưởng nhóm, PM, người phụ trách Cơ hội, người lập thầu, hoặc người có quyền quản lý nhóm công việc của chính phòng nhận việc) đổi được tên, mô tả, ngày kế hoạch; nhóm chung theo dự án đổi được hợp đồng (cùng dự án). Dự án và phòng nhận việc không đổi được. Nút **Quay lại** giữ đúng tab, từ khóa và bộ lọc trước đó.
 
-**Tạo công việc trong nhóm.** Trưởng nhóm phòng nhận việc mở nhóm và tạo công việc: mã WBS, người thực hiện cùng phòng, ngày, công việc tiền nhiệm (tùy chọn), người theo dõi CC. Nếu công việc tính KPI, chọn một định nghĩa KPI đang áp dụng. Mọi công việc theo dự án và mọi công việc có KPI phải có người xác nhận khác người thực hiện; mặc định là trưởng phòng nếu không chọn. Ô chọn tiền nhiệm tự loại các công việc có thể tạo vòng lặp phụ thuộc.
+**Tạo công việc trong nhóm.** Trưởng nhóm phòng nhận việc mở nhóm và tạo công việc: mã WBS, người thực hiện cùng phòng, ngày, công việc tiền nhiệm (tùy chọn), người theo dõi CC. Nếu công việc tính KPI, chọn một định nghĩa KPI đang áp dụng. Mọi công việc theo dự án và mọi công việc có KPI phải có người xác nhận khác người thực hiện; chọn trong danh sách, hệ thống không điền sẵn ai. Ô chọn tiền nhiệm tự loại các công việc có thể tạo vòng lặp phụ thuộc.
 
 - Đính kèm tối đa 10 tệp mỗi lần (PDF, Word, Excel, JPG, PNG); dung lượng mỗi tệp theo **Cài đặt → Tệp công việc** (mặc định 20 MB). Công việc được lưu trước, tệp tải sau; tệp lỗi được giữ để thử lại.
 - Nút **Tệp đính kèm** trên mỗi công việc để xem trước, tải và xóa. Xem trước hỗ trợ PDF, Word và ảnh; Excel tải về để mở. Trưởng nhóm, thành viên phòng phụ trách hoặc PM dự án thêm/xóa tệp khi nhóm còn mở; trưởng nhóm vẫn xóa được sau khi đóng nhóm. Không thêm tệp vào đầu việc đã vô hiệu hóa; người có quyền vẫn xóa được tệp còn lại trước khi xóa vĩnh viễn. Tệp công việc hiện lưu trên máy chủ, không vào danh mục Drive.
@@ -363,7 +363,7 @@ Nhóm công việc đi theo **Dự kiến → Đang thực hiện → Hoàn thà
 
 - Tab **Cần chú ý** (kèm số việc): một danh sách mọi việc chưa xong, mỗi việc một dòng, việc gấp nhất ở trên: quá hạn, rồi hôm nay (đang trong thời gian kế hoạch), sắp đến hạn, việc ưu tiên, sau cùng theo ngày hạn. Nhãn trên dòng cho biết lý do. Các nút lọc nhanh **Quá hạn**, **Hôm nay**, **Sắp đến hạn** và **Việc ưu tiên** chỉ hiện khi có việc. Sắp đến hạn là trong số ngày tới do Quản trị viên đặt ở **Cài đặt** (`/admin/settings`), mục "Báo sắp đến hạn trong Việc của tôi" (từ 1 đến 90 ngày, mặc định 3). Việc ưu tiên là việc người giao đánh dấu, hoặc việc thiết kế trên đường găng. Ngày "hôm nay" theo múi giờ hiển thị trong Cài đặt. Khi có hồ sơ chờ bạn duyệt, đầu tab hiện số hồ sơ và nút **Xem hồ sơ chờ duyệt**.
 - Tab **Chờ tôi duyệt** (kèm số hồ sơ): mọi hồ sơ đang chờ chính bạn quyết định ngay lúc này, gom theo loại: báo giá, đánh giá cơ hội (Cổng 1), xem xét hợp đồng, phụ lục hợp đồng, chuyển bước gói thầu, giá đầu vào, rà soát của Tài chính và Kế toán, BOQ, yêu cầu vật tư, phát sinh (kiểm tra và phê duyệt), tiến độ thi công và tiến độ tổng thể, đầu việc thiết kế, hồ sơ thiết kế cần góp ý và gói phát hành IFC. Việc đã hoàn thành chờ bạn xác nhận cũng nằm ở đây, dưới nhóm **Chờ tôi xác nhận**. Mỗi dòng cho biết mã, dự án, bước đang chờ, người gửi và ngày gửi; bấm vào dòng để mở hồ sơ rồi quyết định ở đó. Hồ sơ do chính bạn lập không hiện ở đây, và hồ sơ biến mất khỏi danh sách ngay khi đã có quyết định. Chưa có ở tab này: biên bản nghiệm thu, nhật ký công trường, giấy phép, đề nghị thanh toán, hồ sơ hoàn công, bản vẽ thi công.
-- **Nhắc việc quá hạn.** Đầu việc chưa xong mà đã qua ngày kết thúc kế hoạch thì người làm nhận thông báo ngay ngày quá hạn đầu tiên, rồi nhận lại theo lịch cố định tính từ ngày đó: lần thứ n vào ngày quá hạn 1 + (n − 1) × N, với N là số ngày Quản trị viên đặt ở **Cài đặt**, mục "Nhắc việc quá hạn" (từ 1 đến 30 ngày, mặc định 1, tức nhắc mỗi ngày). Nếu hệ thống tạm ngừng, lần nhắc bị lỡ được gửi bù, mỗi ngày tối đa một lần. Lần nhắc thứ hai còn gửi người giao việc và Trưởng bộ phận của người làm. Khi người giao việc lùi ngày kết thúc, việc đếm lần nhắc bắt đầu lại từ đầu. Việc cha có việc con thì chỉ nhắc việc con.
+- **Nhắc việc quá hạn.** Đầu việc chưa xong mà đã qua ngày kết thúc kế hoạch thì người làm nhận thông báo ngay ngày quá hạn đầu tiên, rồi nhận lại theo lịch cố định tính từ ngày đó: lần thứ n vào ngày quá hạn 1 + (n − 1) × N, với N là số ngày Quản trị viên đặt ở **Cài đặt**, mục "Nhắc việc quá hạn" (từ 1 đến 30 ngày, mặc định 1, tức nhắc mỗi ngày). Nếu hệ thống tạm ngừng, lần nhắc bị lỡ được gửi bù, mỗi ngày tối đa một lần. Lần nhắc thứ hai còn gửi người giao việc và mọi người có quyền **Nhận nhắc việc quá hạn của nhân viên** (mặc định là Trưởng bộ phận), không phân biệt phòng. Khi người giao việc lùi ngày kết thúc, việc đếm lần nhắc bắt đầu lại từ đầu. Việc cha có việc con thì chỉ nhắc việc con.
 - Tab **Kế hoạch**: chọn Ngày/Tuần (thứ Hai–Chủ nhật)/Tháng/Năm, rồi bấm mũi tên để sang kỳ trước hoặc kỳ sau; **Về kỳ này** quay lại kỳ có hôm nay, còn **Đi tới ngày** mở thẳng kỳ chứa ngày bạn chọn. Danh sách gồm mọi việc có thời gian kế hoạch giao với kỳ đó, kể cả việc đã xong.
 - Tab **Bảng**: cùng cách chọn kỳ, mặc định là tháng hiện tại. Việc chia bốn cột **Mới**, **Đang làm**, **Chờ xác nhận** và **Xong**. Để chuyển thẻ, bấm nút chuyển cột trên thẻ (dùng được bằng bàn phím) hoặc kéo thẻ sang cột khác. Người làm đưa việc sang Đang làm rồi báo xong. Việc giao cho người khác nằm ở Chờ xác nhận đến khi người giao chuyển sang Xong. Việc bạn tự giao cho mình không cần xác nhận nên báo xong là vào cột Xong. Không chuyển được thẻ về Mới. Khi máy chủ từ chối, lý do hiện ngay trên bảng và thẻ giữ nguyên cột. Đầu việc tiến độ thiết kế chỉ để xem, cập nhật tại hồ sơ thiết kế.
 
@@ -467,7 +467,7 @@ Không xóa được khách hàng còn Cơ hội, Gói thầu, Hợp đồng ho�
 
 #### 3.1.2 Lead
 
-Ghi nhận lead theo nguồn (marketing, giới thiệu…), giao cho nhân viên kinh doanh, lưu lịch sử tư vấn. Danh sách lọc theo nguồn, trạng thái, người phụ trách, phân khúc.
+Ghi nhận lead theo nguồn (marketing, giới thiệu…), chọn nhân viên kinh doanh phụ trách trong danh sách (không chọn sẵn ai, kể cả khi tạo Lead từ liên hệ), lưu lịch sử tư vấn. Danh sách lọc theo nguồn, trạng thái, người phụ trách, phân khúc.
 
 Mỗi Lead có một phân khúc lấy từ dữ liệu chuẩn `lead_segment`: mặc định Chưa phân loại, Nhà ở, Thương mại, Khách sạn – nghỉ dưỡng. Quản trị viên chỉnh danh mục này tập trung.
 
@@ -603,7 +603,7 @@ Bảng đơn giá cũ (chưa cấu hình trường) có thể chọn nhiều b�
 
 **Kế hoạch đấu thầu.** Tab này dùng nhóm công việc với mục đích Kế hoạch đấu thầu: tạo một nhóm cho mỗi phòng phụ trách, đặt người làm, người xác nhận độc lập, ngày bắt đầu/kết thúc, phụ thuộc và tiến độ. Ngày của nhóm và công việc phải trước hạn nộp thầu. Thời gian khoảng một tháng NICON nêu chỉ là hướng dẫn, hệ thống không chặn. Công việc kế hoạch thầu được xác nhận mà không cần gắn KPI.
 
-Khi tạo gói thầu có chọn dự án, hệ thống tự giao sẵn một nhóm Kế hoạch đấu thầu cho từng phòng theo QT-02: Kinh doanh (hồ sơ năng lực, làm rõ HSMT, nộp thầu), Thiết kế (phương án sơ bộ), Thi công/QS (BOQ dự thầu, dự toán, biện pháp, tiến độ), Cung ứng (hỏi giá NCC/thầu phụ). Mỗi nhóm giao cho Trưởng bộ phận của phòng (`DEPT_HEAD`, kể cả khi trong phòng còn người khác có quyền phân công như Chủ nhiệm thiết kế hay PM); phòng chưa có Trưởng bộ phận thì giao cho PM của dự án nếu PM thuộc phòng đó, hoặc người duy nhất của phòng có quyền phân công, chạy từ hôm nay đến ngày nộp thầu. Thông báo sau khi tạo cho biết phòng nào đã được giao; phòng nào chưa xác định được Trưởng bộ phận thì giao thủ công bằng **Giao việc cho phòng**. Trưởng bộ phận chia công việc trong nhóm như bình thường.
+Khi tạo gói thầu có chọn dự án, hệ thống tự giao sẵn một nhóm Kế hoạch đấu thầu cho từng phòng theo QT-02: Kinh doanh (hồ sơ năng lực, làm rõ HSMT, nộp thầu), Thiết kế (phương án sơ bộ), Thi công/QS (BOQ dự thầu, dự toán, biện pháp, tiến độ), Cung ứng (hỏi giá NCC/thầu phụ). Mỗi phòng có một ô chọn người phụ trách trong form tạo gói thầu: danh sách là người của phòng có quyền **Phụ trách gói việc của phòng**, không chọn sẵn ai. Chọn "Không giao tự động" nếu phòng đó chưa cần. Nhóm chạy từ hôm nay đến ngày nộp thầu. Thông báo sau khi tạo cho biết phòng nào đã được giao; phòng nào chưa chọn người thì giao thủ công bằng **Giao việc cho phòng**. Người phụ trách chia công việc trong nhóm như bình thường.
 
 **Hỏi giá NCC / thầu phụ.** Cuối tab Kế hoạch có danh sách RFQ lập cho gói thầu. Người có quyền xem gói thầu và RFQ bấm **Tạo RFQ cho gói thầu** để mở trang RFQ đã chọn dự án và gói thầu. Cung ứng (không cần quyền xem gói thầu) chọn **Gói thầu nguồn** ngay trong form RFQ: danh sách gồm các gói thầu đang chuẩn bị của dự án. RFQ vẫn cần BOQ dự án đã duyệt, và chỉ gắn được với gói thầu cùng dự án đang chuẩn bị. Xoá gói thầu không xoá RFQ, chỉ bỏ liên kết.
 
@@ -727,7 +727,7 @@ Hợp đồng nguồn phải là hợp đồng đầu ra có ngày ký, ở Đã
 Trong chi tiết Dự án, người có quyền quản lý dự án lập tiến độ tổng dạng WBS các mốc có ngày.
 
 1. Lưu tạo một phiên bản nháp.
-2. Chọn người duyệt và gửi. Trước khi ký hợp đồng đầu ra, người duyệt phải là Trưởng bộ phận (`DEPT_HEAD`) của phòng Kinh doanh và có quyền quản lý Cơ hội. Sau khi ký, chỉ PM của dự án được duyệt.
+2. Chọn người duyệt và gửi. Trước khi ký hợp đồng đầu ra, người duyệt phải có quyền **Duyệt tiến độ tổng thể trước hợp đồng** (mặc định là Trưởng bộ phận Kinh doanh và Admin). Sau khi ký, chỉ PM của dự án được duyệt.
 3. Người duyệt **Duyệt và phát hành** hoặc trả lại kèm lý do. Phiên bản đã phát hành trước đó vẫn hiệu lực đến khi bản mới được duyệt.
 
 - **Nhập từ MS Project.** Trong MS Project chọn **File → Save As → XML**, rồi trong phần chỉnh sửa tiến độ bấm **Nhập từ MS Project (.xml)** và chọn tệp đó (tối đa 10 MB, 500 công việc). Hệ thống lấy cấp công việc, mã WBS, tên, ngày bắt đầu/kết thúc, mốc, liên kết (FS, SS, FF, SF và số ngày lệch) và baseline; không lấy tài nguyên, chi phí. Các hạng mục đang soạn được thay bằng nội dung tệp và chưa có gì được lưu: kiểm tra lại, sửa nếu cần, rồi **Lưu thay đổi** và gửi duyệt như thường lệ. Mỗi lần nhập rồi lưu là một phiên bản; người duyệt phát hành thì phiên bản đó thành kế hoạch gốc. Tệp `.mpp` không đọc trực tiếp được, phải lưu thành XML trước.
@@ -899,7 +899,7 @@ Menu **Pháp lý** (`/admin/permits`). Trang có hai tab: **Giấy phép** và *
 Hồ sơ pháp lý không bắt buộc: hợp đồng vẫn chuyển trạng thái bình thường khi chưa có. Khi đã có giấy tờ, người có quyền **Quản lý checklist pháp lý** và xem được hợp đồng mở hợp đồng đầu ra loại Thiết kế, Thi công hoặc Design & Build (**Đã ký**, **Đang thực hiện** hoặc **Tạm dừng**) và bấm **Gắn hồ sơ pháp lý**:
 
 1. Chọn mẫu checklist pháp lý đã xuất bản (chỉ có một mẫu thì hệ thống chọn sẵn). Mục bắt buộc không bỏ chọn được; chọn thêm mục tùy chọn nếu cần. Chưa có mẫu đã xuất bản thì không xác nhận được; nhờ Pháp lý/CM soạn và duyệt độc lập một mẫu.
-2. Kiểm tra trưởng nhóm Pháp lý, người thực hiện, người duyệt độc lập, ngày và giấy phép tiền nhiệm cho từng giấy phép. Hệ thống điền sẵn; sửa chỗ cần sửa. Người thực hiện và người duyệt phải là thành viên đang hoạt động của dự án, có thể khác phòng.
+2. Kiểm tra trưởng nhóm Pháp lý, người thực hiện, người duyệt độc lập, ngày và giấy phép tiền nhiệm cho từng giấy phép. Trưởng nhóm Pháp lý, người thực hiện và người duyệt chưa chọn sẵn ai: chọn từng người trong danh sách. Người thực hiện và người duyệt phải là thành viên đang hoạt động của dự án, có thể khác phòng.
 3. Xem lại và bấm **Gắn hồ sơ**. Trạng thái hợp đồng không đổi.
 
 Lần xác nhận đầu tạo một nhóm công việc Pháp lý cho Dự án. Hợp đồng sau của cùng dự án dùng lại nhóm này, không tạo trùng giấy phép. Dự án cũ hoặc hợp đồng đã chạy dùng **Thiết lập Pháp lý** trong màn hình Pháp lý. Dự án chưa có thành viên giữ vai trò Pháp lý thì trình hướng dẫn báo ngay và dẫn tới đội dự án.
@@ -1113,8 +1113,8 @@ Chi tiết kỹ thuật: [Permanent Aggregate Deletion](application_developer.md
 Mở **Ban chỉ huy công trường → Yêu cầu thông tin (RFI)**, chọn dự án. Trang là sổ RFI theo biểu mẫu TC-M16 (PH-08): số TT NICON, đơn vị phát hành và số của đơn vị, hạng mục, người thực hiện, ngày phát hành, ngày yêu cầu, ngày cung cấp thông tin.
 
 1. CHT, KS hiện trường, QS hoặc PM bấm **Lập RFI**: ghi đơn vị phát hành (mặc định NICON; RFI của thầu phụ hay CĐT thì ghi tên và số của họ), hạng mục, tiêu đề, nội dung cần làm rõ, ngày cần thông tin, và chọn người thực hiện trong đội dự án (thường là Thiết kế hoặc PM). Nếu dự án chưa có người thiết kế, chọn **Phòng Thiết kế (TBP … phân người)**: RFI vào hàng chờ của Trưởng bộ phận Thiết kế. Hệ thống đánh số RFI-01, RFI-02… theo dự án và báo cho người thực hiện (hoặc TBP).
-   - TBP Thiết kế nhận thông báo, mở **Hàng chờ phân người của TBP Thiết kế** (link trên trang RFI), chọn một người của phòng Thiết kế rồi bấm **Phân người**. Người được chọn mà chưa ở trong đội dự án sẽ được thêm vào đội, rồi nhận thông báo như bước 1. Khi RFI còn **Chờ phân người** thì chưa ai trả lời được.
-2. Người thực hiện mở RFI và **Gửi trả lời**; TBP Thiết kế trả lời thay được khi người thực hiện vắng. Người lập nhận thông báo.
+   - Người phân RFI (mặc định Trưởng bộ phận Thiết kế) nhận thông báo, mở **Hàng chờ phân người của TBP Thiết kế** (link trên trang RFI), chọn một người của phòng Thiết kế rồi bấm **Phân người**. Người được chọn mà chưa ở trong đội dự án sẽ được thêm vào đội, rồi nhận thông báo như bước 1. Khi RFI còn **Chờ phân người** thì chưa ai trả lời được.
+2. Người thực hiện mở RFI và **Gửi trả lời**; người phân RFI trả lời thay được khi người thực hiện vắng. Người lập nhận thông báo.
 3. Người có quyền lập RFI (không chỉ người lập) **Đóng RFI**, hoặc **Gửi câu hỏi lại** nếu chưa đủ thông tin; RFI quay về chờ trả lời và người thực hiện được báo lại.
 
 Các lần hỏi và trả lời được giữ theo thứ tự. RFI chờ trả lời đã quá ngày yêu cầu hiện **Quá hạn**.
@@ -1208,7 +1208,7 @@ Mở **Kiểm soát cung ứng**, chọn dự án, tab **Yêu cầu vật tư**.
 | Trạng thái | Ý nghĩa |
 |---|---|
 | Nháp | Người yêu cầu sửa được; lỗi không làm mất dữ liệu đã nhập |
-| Đã trình | Chờ PM của dự án hoặc BGĐ duyệt; khóa sửa. Người yêu cầu không tự duyệt; Cung ứng và Admin không duyệt yêu cầu vật tư, nên nút Phê duyệt / Từ chối chỉ hiện cho PM của dự án và BGĐ. Yêu cầu vượt hạn mức A thì chỉ BGĐ duyệt |
+| Đã trình | Chờ PM của dự án hoặc BGĐ duyệt; khóa sửa. Người yêu cầu không tự duyệt; nút Phê duyệt / Từ chối chỉ hiện cho PM của dự án và người có quyền **Duyệt vượt hạn mức A** (mặc định BGĐ và Admin). Yêu cầu vượt hạn mức A thì chỉ người có quyền này duyệt |
 | Đã duyệt / Từ chối | Đã quyết định; khóa sửa |
 | Đáp ứng một phần / Đã đáp ứng | Theo hàng đã nhận |
 
@@ -1437,12 +1437,12 @@ Số tiền đợt thanh toán là giá trị theo lịch hợp đồng, không 
 |---|---|---|
 | 1. Cấu hình mục tiêu, trọng số, vai trò | Quản trị viên | `/admin/kpi/configuration` |
 | 2. Tính điểm tháng | Nhân viên, quản lý hoặc HCNS | `/admin/kpi`, nút **Tính KPI** |
-| 3. Chấm 5 tiêu chí, mỗi tiêu chí 0-100 | Trưởng bộ phận cùng phòng, hoặc Ban Giám đốc | `/admin/kpi`, mục **Quản lý trực tiếp đánh giá** |
+| 3. Chấm 5 tiêu chí, mỗi tiêu chí 0-100 | Người có quyền chấm KPI (mặc định là Trưởng bộ phận và Ban Giám đốc), không tự chấm mình | `/admin/kpi`, mục **Quản lý trực tiếp đánh giá** |
 | 4. Khóa kỳ, hạn mặc định là ngày 5 tháng sau | HCNS | `/admin/kpi`, mục **Khóa kỳ KPI tháng** |
 
 Người khóa kỳ mở `/admin/kpi` sẽ thấy ngay tháng vừa kết thúc; người khác thấy tháng hiện tại.
 
-**Xem KPI.** Nhân viên thấy KPI của mình. Trưởng bộ phận thấy thêm người mình được chấm. Người có quyền xem toàn bộ thấy mọi người. Không ai tự chấm KPI của mình. Khi chấm, người đánh giá thấy số công việc phòng ban của nhân viên đến hạn trong tháng: đúng hạn, trễ hạn và chưa đến hạn.
+**Xem KPI.** Nhân viên thấy KPI của mình. Người có quyền chấm KPI thấy thêm người mình được chấm, ở mọi phòng. Người có quyền xem toàn bộ thấy mọi người. Không ai tự chấm KPI của mình. Khi chấm, người đánh giá thấy số công việc phòng ban của nhân viên đến hạn trong tháng: đúng hạn, trễ hạn và chưa đến hạn.
 
 **Đổi vị trí giữa tháng.** Trong tháng đang chạy, kỳ KPI theo vai trò hiện tại của nhân viên. Khi tháng đã kết thúc, hoặc nhân viên đã nghỉ, kỳ giữ vị trí đã lưu lúc tính.
 
@@ -1832,11 +1832,11 @@ Khi một người duyệt nghỉ việc, đổi vai trò hoặc mất quyền x
 
 **Gửi duyệt giá đầu vào và rà soát Tài chính**
 
-1. Chọn **Gửi duyệt**; hộp xem trước mở ra với **Người duyệt** chọn sẵn trưởng nhóm. Đổi được sang người khác trong danh sách; email đi tới địa chỉ trong tài khoản của người được chọn, không nhập tay địa chỉ.
+1. Chọn **Gửi duyệt**; hộp xem trước mở ra với ô **Người duyệt** để trống. Chọn một người trong danh sách thì email sẽ gửi hiện ra, và nút gửi chỉ bật sau khi đã chọn; email đi tới địa chỉ trong tài khoản của người được chọn, không nhập tay địa chỉ.
 2. CC tùy chọn: tìm và đánh dấu người dùng NICON đang hoạt động, có email và xem được nhóm công việc này (tối đa 20 người). Người không mở được nhóm không có trong danh sách, và hệ thống từ chối nếu họ vẫn được gửi lên. Người duyệt không có trong danh sách CC. Mỗi lần đổi người duyệt hoặc CC, bản xem trước tự dựng lại.
 3. Kiểm tra tiêu đề và nội dung, rồi chọn **Gửi duyệt và thông báo**. Hủy thì hồ sơ giữ nguyên. Khi quản trị viên tắt email này, hộp thoại báo email đang tắt và chỉ gửi duyệt.
 
-Người duyệt phải đang hoạt động, có quyền duyệt, có email hợp lệ và khác người lập. Với hồ sơ Tài chính rà soát hồ sơ thầu hoặc rà soát thương mại, danh sách chỉ gồm người của phòng Tài chính. Người duyệt và người CC nhận cùng một liên kết tới nhóm công việc.
+Người duyệt phải đang hoạt động, có quyền duyệt, có email hợp lệ và khác người lập. Với hồ sơ Tài chính rà soát hồ sơ thầu hoặc rà soát thương mại, danh sách chỉ gồm người được cấp quyền duyệt phần tài chính (**Duyệt phần tài chính của gói việc** ở Phân quyền). Người duyệt và người CC nhận cùng một liên kết tới nhóm công việc.
 
 Sau khi gửi, màn hình theo dõi tối đa 2 phút và báo đã gửi hay cần xử lý. Mục **Email thông báo gửi duyệt** lưu người nhận, CC và trạng thái; bấm Làm mới để xem. Email lỗi được gửi lại tự động; email ở **Cần xử lý** do quản trị viên gửi lại ở **Hàng đợi email**. Duyệt hay trả lại vẫn làm trên hệ thống.
 

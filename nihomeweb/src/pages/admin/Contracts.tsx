@@ -42,6 +42,7 @@ import {
   type UpsertContractRequest,
 } from "@/services/adminApi";
 import { usePermissions } from "@/hooks/usePermissions";
+import { useResponsibleOptions } from "@/hooks/useResponsibleOptions";
 import { ADMIN_PERMS } from "@/lib/adminPermissions";
 import { DeletionImpactDialog } from "@/components/admin/DeletionImpactDialog";
 import { Badge } from "@/components/ui/badge";
@@ -719,6 +720,9 @@ const Contracts = ({ mode = "all" }: ContractsProps) => {
   const [saving, setSaving] = useState(false);
   // null = the quick-create row is closed; a string is the draft project name.
   const [quickProjectName, setQuickProjectName] = useState<string | null>(null);
+  const [quickManagerId, setQuickManagerId] = useState<number | null>(null);
+  const managerOptions = useResponsibleOptions(has(ADMIN_PERMS.operationalProjectsViewAll));
+  const ownerOptions = useResponsibleOptions(has(ADMIN_PERMS.contractsViewAll));
   const [creatingProject, setCreatingProject] = useState(false);
   const customerProjects = useMemo(
     () => projects.filter((project) => project.customerId === form.customerId),
@@ -952,12 +956,17 @@ const Contracts = ({ mode = "all" }: ContractsProps) => {
       setFormError(t("contracts.quickProject.nameRequired"));
       return;
     }
+    if (!quickManagerId) {
+      setFormError(t("people.managerRequired"));
+      return;
+    }
     setCreatingProject(true);
     setFormError(null);
     try {
       const { data } = await adminApi.createOperationalProject({
         name,
         customerId: form.customerId,
+        projectManagerUserId: quickManagerId,
       });
       setProjects((current) => [...current, data]);
       setForm((current) => ({ ...current, operationalProjectId: data.id }));
@@ -1031,7 +1040,14 @@ const Contracts = ({ mode = "all" }: ContractsProps) => {
       setFormError(continuation.error || t("continuation.validation"));
       return;
     }
+    // The owner comes from the opportunity or customer; with neither, the author picks one.
+    const needsOwnerPick = !customers.find((item) => item.id === form.customerId)?.ownerUserId;
+    if (needsOwnerPick && !form.ownerUserId) {
+      setFormError(t("people.ownerRequired"));
+      return;
+    }
     const payload: UpsertContractRequest = {
+      ownerUserId: needsOwnerPick ? form.ownerUserId : null,
       ...continuation.payload,
       contractNumber:
         enteredContractNumber === suggestedContractNumber ? null : enteredContractNumber || null,
@@ -2263,6 +2279,13 @@ const Contracts = ({ mode = "all" }: ContractsProps) => {
                       placeholder={t("contracts.quickProject.nameLabel")}
                       className="h-9"
                     />
+                    <SearchableSelect
+                      value={quickManagerId ? String(quickManagerId) : ""}
+                      onChange={(value) => setQuickManagerId(Number(value))}
+                      ariaLabel={t("operationalProjects.field.manager")}
+                      placeholder={t("operationalProjects.field.manager")}
+                      options={managerOptions}
+                    />
                     <div className="flex shrink-0 gap-2">
                       <Button
                         type="button"
@@ -2402,13 +2425,25 @@ const Contracts = ({ mode = "all" }: ContractsProps) => {
 
             <div className="space-y-1.5 rounded-md border bg-muted/30 px-3 py-2.5">
               <span className="text-xs">{t("contracts.field.owner")}</span>
-              <p className="text-sm font-medium">
-                {form.ownerName ||
-                  (form.ownerUserId
-                    ? `#${form.ownerUserId}`
-                    : t("contracts.ownerCurrentUserFallback"))}
-              </p>
-              <p className="text-xs text-muted-foreground">{t("contracts.ownerInheritedHint")}</p>
+              {form.customerId != null &&
+              !customers.find((item) => item.id === form.customerId)?.ownerUserId ? (
+                <SearchableSelect
+                  value={form.ownerUserId ? String(form.ownerUserId) : ""}
+                  onChange={(value) =>
+                    setForm((current) => ({ ...current, ownerUserId: Number(value) }))
+                  }
+                  ariaLabel={t("contracts.field.owner")}
+                  placeholder={t("people.select")}
+                  options={ownerOptions}
+                />
+              ) : (
+                <>
+                  <p className="text-sm font-medium">{form.ownerName || "—"}</p>
+                  <p className="text-xs text-muted-foreground">
+                    {t("contracts.ownerInheritedHint")}
+                  </p>
+                </>
+              )}
             </div>
 
             <div className="grid gap-3 sm:grid-cols-3">

@@ -1798,7 +1798,7 @@ const DepartmentWorkPackages = () => {
                 ? t("workPackages.create.inputPriceForQuote", { quote: packageForm.sourceQuoteId })
                 : t("workPackages.create.title")}
             </DialogTitle>
-            <DialogDescription>{t("workPackages.create.helpAssigner")}</DialogDescription>
+            <DialogDescription>{t("workPackages.create.assignerHint")}</DialogDescription>
           </DialogHeader>
           {packageForm.sourceQuoteId && (
             <p
@@ -2214,7 +2214,11 @@ const DepartmentWorkPackages = () => {
                   </p>
                 )}
               </div>
-              {approvalPreview.emailEnabled ? (
+              {approverId === null ? (
+                <p role="status" className="rounded-md border bg-muted/40 p-3 text-sm">
+                  {t("approvalEmail.pickToPreview")}
+                </p>
+              ) : approvalPreview.emailEnabled ? (
                 <>
                   <p className="break-words text-sm">
                     <strong>{t("contractReminder.subject")}: </strong>
@@ -2242,7 +2246,10 @@ const DepartmentWorkPackages = () => {
             >
               {t("common.cancel")}
             </Button>
-            <Button disabled={approvalBusy} onClick={() => void confirmApproval()}>
+            <Button
+              disabled={approvalBusy || approverId === null}
+              onClick={() => void confirmApproval()}
+            >
               {t("approvalEmail.confirm")}
             </Button>
           </DialogFooter>
@@ -2420,21 +2427,13 @@ const DepartmentWorkPackages = () => {
               )}
             >
               <SearchableSelect
-                value={taskForm.approverUserId?.toString() ?? "lead"}
+                value={taskForm.approverUserId?.toString() ?? ""}
                 onChange={(value) =>
-                  setTaskForm((current) => ({
-                    ...current,
-                    approverUserId: value === "lead" ? null : Number(value),
-                  }))
+                  setTaskForm((current) => ({ ...current, approverUserId: Number(value) }))
                 }
                 ariaLabel={t("workPackages.field.approver")}
-                options={[
-                  ...(detail?.leadUserId !== taskForm.assigneeUserId &&
-                  !(leadUser && !canConfirm(leadUser))
-                    ? [{ value: "lead", label: t("workPackages.approver.assigner") }]
-                    : []),
-                  ...approverCandidates.filter(canConfirm).map((user) => personOption(user, t)),
-                ]}
+                placeholder={t("people.select")}
+                options={approverCandidates.filter(canConfirm).map((user) => personOption(user, t))}
               />
               {/* The approver gets the confirmation request by email (FR-042). */}
               {approversWithoutEmail.length > 0 && (

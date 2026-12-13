@@ -1,4 +1,4 @@
-import { expect, test, TEST_USERS } from "../fixtures/auth";
+import { expect, test, TEST_USERS, actorId } from "../fixtures/auth";
 import { createOwnCustomer } from "../fixtures/designProjects";
 import { approveProjectBoq } from "../fixtures/projectBoq";
 
@@ -17,7 +17,7 @@ test("project BOQ is read-only on the project page and a tender BOQ never become
   const customerId = await createOwnCustomer(api, headers, "Căn hộ dịch vụ");
   const created = await api.post("/api/operational-projects", {
     headers,
-    data: { name: `Căn hộ dịch vụ ${stamp}`, customerId },
+    data: { projectManagerUserId: actorId(headers), name: `Căn hộ dịch vụ ${stamp}`, customerId },
   });
   expect(created.status(), await created.text()).toBe(201);
   const projectId = (await created.json()).id as number;

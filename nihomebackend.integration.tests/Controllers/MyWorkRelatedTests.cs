@@ -56,11 +56,12 @@ public sealed class MyWorkRelatedTests(NihomeWebApplicationFactory factory) : In
     [Fact]
     public async Task InternalPackageOutsideProjects_WorksForAnotherDepartment_FromAssignmentToConfirmation()
     {
-        var (head, procurementGroup, constructionGroup, engineer) = await WithDbAsync(async db => (
+        var (head, procurementGroup, constructionGroup, engineer, confirmer) = await WithDbAsync(async db => (
             await PendingApprovalFixture.UserIdAsync(db, "DEPT_HEAD:PROCUREMENT"),
             await PendingApprovalFixture.DepartmentIdAsync(db, "DEPT_HEAD:PROCUREMENT"),
             await db.RoleGroups.Where(group => group.Code == "CONSTRUCTION").Select(group => group.Id).SingleAsync(),
-            await PendingApprovalFixture.UserIdAsync(db, "TENDER_QS")));
+            await PendingApprovalFixture.UserIdAsync(db, "TENDER_QS"),
+            await PendingApprovalFixture.UserIdAsync(db, "DEPT_HEAD:CONSTRUCTION")));
 
         await LoginAsync("DEPT_HEAD:PROCUREMENT");
         using var created = await SendAsync(HttpMethod.Post, "/api/work-packages", new
@@ -80,6 +81,7 @@ public sealed class MyWorkRelatedTests(NihomeWebApplicationFactory factory) : In
             wbsCode = "AT-01",
             title = "Tổ chức buổi huấn luyện an toàn cho đội thi công",
             assigneeUserId = engineer,
+            approverUserId = confirmer,
             departmentRoleGroupId = constructionGroup,
             plannedStart = DateTime.UtcNow.Date,
             plannedEnd = DateTime.UtcNow.Date.AddDays(3),
@@ -106,12 +108,12 @@ public sealed class MyWorkRelatedTests(NihomeWebApplicationFactory factory) : In
             (await ReadJsonAsync(done)).GetProperty("status").GetString().Should().Be("Completed");
         }
 
-        await LoginAsync("DEPT_HEAD:PROCUREMENT");
+        await LoginAsync("DEPT_HEAD:CONSTRUCTION");
         var waiting = (await ReadJsonAsync(await Client.GetAsync("/api/my-work/approvals"))).GetProperty("items").EnumerateArray();
         waiting.Should().Contain(item => item.GetProperty("source").GetString() == "TaskConfirmation"
-            && item.GetProperty("id").GetInt32() == taskId, "the task waits for its assigner (Chờ xác nhận)");
+            && item.GetProperty("id").GetInt32() == taskId, "the task waits for the confirmer the assigner picked (Chờ xác nhận)");
         using var verified = await SendAsync(HttpMethod.Post, $"/api/work-packages/{packageId}/tasks/{taskId}/verify",
-            new { confirm = true, rowVersion = await RowVersionAsync(taskId) });
+            new { confirm = true, rowVersion = await WithDbAsync(db => db.DepartmentWorkTasks.AsNoTracking().Where(item => item.Id == taskId).Select(item => item.RowVersion).SingleAsync()) });
         verified.StatusCode.Should().Be(HttpStatusCode.OK, await verified.Content.ReadAsStringAsync());
         (await ReadJsonAsync(verified)).GetProperty("status").GetString().Should().Be("Verified");
     }

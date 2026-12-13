@@ -1,4 +1,5 @@
 import type { PersonIdentity } from "@/lib/people";
+import type { OpportunityOwnerOption } from "./contractDocuments";
 import type { CsvImportError } from "./quotes";
 
 export type TenderStatus = "Preparing" | "Submitted" | "Won" | "Lost" | "Cancelled";
@@ -118,6 +119,12 @@ export interface TenderAutoPlan {
   }[];
 }
 
+/** People who may lead one department's bid-preparation package. */
+export interface TenderBidPlanLeadOptions {
+  departmentCode: string;
+  users: OpportunityOwnerOption[];
+}
+
 export interface TenderResponse {
   /** Only on create: the tender-plan work packages handed to each department. */
   autoPlan?: TenderAutoPlan | null;
@@ -235,6 +242,8 @@ export interface CreateTenderRequest {
   name: string;
   customerId: number;
   operationalProjectId?: number | null;
+  /** Lead picked per department code; a department without a pick gets no package. */
+  bidPlanLeadUserIds?: Record<string, number>;
   openingDate?: string | null;
   invitationReceivedAt: string;
   invitationReference?: string | null;

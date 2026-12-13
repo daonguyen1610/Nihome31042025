@@ -1,4 +1,5 @@
 import { expect, test, TEST_USERS } from "../fixtures/auth";
+import { pickFirstPerson } from "../fixtures/people";
 import { createOwnCustomer } from "../fixtures/designProjects";
 import { hardDeleteBusinessRoot } from "../fixtures/hardDelete";
 
@@ -51,6 +52,7 @@ test("creating an opportunity can create and select its operational project in p
       )
         projectPosts++;
     });
+    await pickFirstPerson(page, form.getByRole("combobox", { name: /Quản lý dự án/ }));
     await name.fill("  ");
     await form.getByRole("button", { name: "Tạo dự án" }).click();
     await expect(form.getByRole("alert")).toHaveText("Nhập tên dự án trước khi tạo.");
@@ -81,6 +83,7 @@ test("creating an opportunity can create and select its operational project in p
     );
     expect(projectPosts).toBe(2);
 
+    await pickFirstPerson(page, dialog.getByRole("combobox", { name: /Sales phụ trách/ }));
     await dialog.getByRole("button", { name: "Tạo Cơ hội mới" }).click();
     await expect(dialog).toHaveCount(0);
     const list = await (

@@ -1,4 +1,4 @@
-import { expect, test, TEST_USERS } from "../fixtures/auth";
+import { expect, test, TEST_USERS, actorId } from "../fixtures/auth";
 import { createOwnCustomer } from "../fixtures/designProjects";
 import { hardDeleteBusinessRoot } from "../fixtures/hardDelete";
 
@@ -21,7 +21,12 @@ test("project code changes appear immediately in change history and survive relo
     const originalCode = `NICON-HIST-${Date.now()}`;
     const created = await api.post("/api/operational-projects", {
       headers,
-      data: { code: originalCode, name: "NICON trụ sở điều hành - lịch sử mã", customerId },
+      data: {
+        projectManagerUserId: actorId(headers),
+        code: originalCode,
+        name: "NICON trụ sở điều hành - lịch sử mã",
+        customerId,
+      },
     });
     expect(created.ok(), await created.text()).toBeTruthy();
     projectId = (await created.json()).id as number;

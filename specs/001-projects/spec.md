@@ -65,7 +65,7 @@ flowchart LR
   D --> E["Tính KPI, không mở lại"]
 ```
 
-Công việc còn có trạng thái Đã hủy. Người xác nhận mặc định là trưởng nhóm công việc, tức người phân công của phòng, và phải khác người thực hiện. Đây là bước người giao bấm Xong, không phải luồng duyệt (Góp ý v2 câu 4). Việc nội bộ tự giao cho chính mình thì hoàn thành là xong.
+Công việc còn có trạng thái Đã hủy. Người giao việc chọn người xác nhận trong danh sách, hệ thống không điền sẵn ai, và người đó phải khác người thực hiện. Đây là bước người giao bấm Xong, không phải luồng duyệt (Góp ý v2 câu 4). Việc nội bộ tự giao cho chính mình thì hoàn thành là xong.
 
 ### Tiến độ tổng dự án theo phiên bản
 
@@ -73,7 +73,7 @@ Công việc còn có trạng thái Đã hủy. Người xác nhận mặc đị
 flowchart TD
   A["PM lập bản nháp: nhập tay, MS Project XML hoặc Excel"] --> B["Gửi duyệt: xem trước email từng người nhận"]
   B --> C{"Dự án đã có hợp đồng đầu ra ngoài Bản nháp và Đã huỷ?"}
-  C -->|"Chưa"| D["Trưởng bộ phận Kinh doanh duyệt"]
+  C -->|"Chưa"| D["Người có quyền duyệt tiến độ trước hợp đồng"]
   C -->|"Rồi"| E["PM của dự án duyệt"]
   D --> F{"Kết quả"}
   E --> F
@@ -130,7 +130,7 @@ Người phụ trách Cơ hội, PM, người lập Gói thầu hoặc người 
 
 **Acceptance Scenarios**:
 
-1. **Given** công việc theo dự án hoặc có KPI, **When** không chọn người xác nhận, **Then** server mặc định trưởng nhóm công việc (người phân công của phòng) và từ chối nếu người xác nhận trùng người thực hiện.
+1. **Given** công việc theo dự án hoặc có KPI, **When** không chọn người xác nhận, **Then** server từ chối ("Hãy chọn người xác nhận đầu việc."), và cũng từ chối nếu người xác nhận trùng người thực hiện.
 2. **Given** công việc giao cho người khác, **When** người thực hiện hoàn thành, **Then** trạng thái là Chờ xác nhận. Người xác nhận chọn Xác nhận hoặc trả về Đang thực hiện kèm lý do.
 3. **Given** công việc có tiền nhiệm chưa xong, **When** người dùng bắt đầu công việc, **Then** server từ chối.
 4. **Given** chọn tiền nhiệm tạo vòng phụ thuộc, hoặc cha và con chọn nhau làm tiền nhiệm, **Then** ô chọn loại sẵn các công việc đó và server từ chối nếu vẫn gửi.
@@ -149,7 +149,7 @@ Mỗi nhân viên thấy việc cần làm, việc chờ mình duyệt, và nh�
 
 **Why this priority**: giảm việc bị bỏ sót. Phụ thuộc User Story 3.
 
-**Independent Test**: tạo việc quá hạn và kiểm tra thông báo ngày đầu, ngày lặp theo chu kỳ N, và lần nhắc thứ hai gửi thêm người giao việc và Trưởng bộ phận.
+**Independent Test**: tạo việc quá hạn và kiểm tra thông báo ngày đầu, ngày lặp theo chu kỳ N, và lần nhắc thứ hai gửi thêm người giao việc và người giữ quyền nhận nhắc quá hạn.
 
 **Acceptance Scenarios**:
 
@@ -205,7 +205,7 @@ Người quản lý dự án lập tiến độ tổng dạng WBS các mốc có
 
 **Acceptance Scenarios**:
 
-1. **Given** trước khi ký hợp đồng đầu ra, **When** chọn người duyệt, **Then** người đó phải là Trưởng bộ phận Kinh doanh (`DEPT_HEAD`) có quyền quản lý Cơ hội. Khi dự án đã có hợp đồng đầu ra ở trạng thái khác Bản nháp và Đã huỷ (từ Đang xem xét trở đi), chỉ PM của dự án duyệt (`ProjectScheduleService`).
+1. **Given** trước khi ký hợp đồng đầu ra, **When** chọn người duyệt, **Then** người đó phải giữ quyền `approval.schedule.approve` (mặc định Trưởng bộ phận Kinh doanh và Admin). Khi dự án đã có hợp đồng đầu ra ở trạng thái khác Bản nháp và Đã huỷ (từ Đang xem xét trở đi), chỉ PM của dự án duyệt (`ProjectScheduleService`).
 2. **Given** phiên bản phát hành trước, **Then** vẫn hiệu lực đến khi bản mới được duyệt. Trả lại cần lý do.
 3. **Given** tệp MS Project XML quá 10 MB hoặc quá 500 công việc, hoặc dòng Excel sai, **When** nhập, **Then** server từ chối và chưa lưu gì. Lỗi Excel báo theo số dòng.
 4. **Given** mã WBS trùng trong cùng phiên bản (không phân biệt hoa thường) hoặc quá 80 ký tự, **Then** server từ chối.
@@ -275,13 +275,13 @@ Phòng CM, BCH và PM làm việc với hồ sơ Thi công theo Dự án, không
 - **FR-006** (Implemented): Phân công MUST chọn người phụ trách từ đội dự án. Đổi người phụ trách đánh dấu phân công cũ đã bàn giao, giữ lịch sử, và tạo phân công mới.
 - **FR-007** (Implemented): Timeline thanh toán MUST gom đợt thanh toán của mọi hợp đồng trong Dự án. Ngày thực tế là ngày xác nhận trên đợt thanh toán. Chuyển đợt về Chờ hoặc Đã yêu cầu MUST xóa ngày thực tế.
 - **FR-008** (Implemented): Nhóm công việc MUST có ba tab: Theo dự án, Theo hợp đồng, Công việc nội bộ. Dự án và phòng nhận việc MUST NOT đổi sau khi tạo.
-- **FR-009** (Implemented): Mọi công việc theo dự án và mọi công việc có KPI MUST có người xác nhận khác người thực hiện. Người xác nhận mặc định là trưởng nhóm công việc, người phân công của phòng; đó là bước người giao bấm Xong, không phải luồng duyệt (Góp ý v2 câu 4, chủ sản phẩm chốt 11/12/2026). Người thực hiện MUST NOT tự xác nhận. Việc nội bộ tự giao cho chính mình hoàn thành là xong.
+- **FR-009** (Implemented): Mọi công việc theo dự án và mọi công việc có KPI MUST có người xác nhận khác người thực hiện. Người xác nhận do người giao việc chọn trong danh sách, không điền sẵn (chủ sản phẩm chốt 13/12/2026, thay mặc định trưởng nhóm của 11/12/2026); đó là bước người giao bấm Xong, không phải luồng duyệt (Góp ý v2 câu 4). Người thực hiện MUST NOT tự xác nhận. Việc nội bộ tự giao cho chính mình hoàn thành là xong.
 - **FR-010** (Implemented): Công việc MUST có trạng thái Chưa bắt đầu, Đang thực hiện, Chờ xác nhận (`Completed`), Đã xác nhận KPI (`Verified`), Đã hủy. Chỉ công việc Đã xác nhận KPI được tính KPI. Công việc đã xác nhận KPI MUST NOT mở lại.
 - **FR-011** (Implemented): Công việc cha MUST tự tổng hợp tiến độ và trạng thái từ việc con, nhiều cấp. Chỉ việc lá nhận cập nhật tiến độ. Công việc đang gắn KPI MUST bỏ KPI trước khi thêm việc con.
 - **FR-012** (Implemented): Nhóm công việc MUST chỉ Hoàn thành khi mọi công việc đã kết thúc và mọi công việc theo dự án đã xác nhận. Nhóm chỉ đóng khi mọi công việc đã xác nhận, trừ việc người phụ trách tự giao cho mình.
 - **FR-013** (Implemented): Xóa nhóm công việc MUST theo quy trình xóa vĩnh viễn aggregate (hiến pháp, Hard delete): xem trước ảnh hưởng, mã xác nhận, chặn bằng chứng đã dùng, dọn tệp.
 - **FR-014** (Implemented): Mục đích nghiệp vụ của nhóm (Cung ứng báo giá đầu vào, Tài chính rà soát thương mại, Tài chính rà soát hồ sơ thầu, Kế hoạch đấu thầu, Pháp lý và xin phép, Công việc chung) MUST quyết định bản ghi gắn kèm và thao tác hiển thị.
-- **FR-015** (Implemented): Việc của tôi MUST có tab Cần chú ý, Chờ tôi duyệt, Kế hoạch, Bảng, và bộ lọc Liên quan. Ngưỡng sắp đến hạn (1 đến 90 ngày, mặc định 3) và chu kỳ nhắc (1 đến 30 ngày, mặc định 1) MUST đọc từ Cài đặt, không đặt cứng (hiến pháp, Principle III). Lần nhắc quá hạn thứ hai MUST gửi thêm cho người giao việc và Trưởng bộ phận (`WorkTaskOverdueReminderService`).
+- **FR-015** (Implemented): Việc của tôi MUST có tab Cần chú ý, Chờ tôi duyệt, Kế hoạch, Bảng, và bộ lọc Liên quan. Ngưỡng sắp đến hạn (1 đến 90 ngày, mặc định 3) và chu kỳ nhắc (1 đến 30 ngày, mặc định 1) MUST đọc từ Cài đặt, không đặt cứng (hiến pháp, Principle III). Lần nhắc quá hạn thứ hai MUST gửi thêm cho người giao việc và mọi người giữ quyền `work.packages.receive-overdue`, không phân biệt phòng (`WorkTaskOverdueReminderService`).
 - **FR-016** (Implemented): Chờ tôi duyệt MUST liệt kê các loại hồ sơ: báo giá, đánh giá Cổng 1, xác nhận công việc, xem xét hợp đồng, phụ lục, chuyển bước gói thầu, giá đầu vào, rà soát Tài chính và Kế toán, BOQ, yêu cầu vật tư, phát sinh, tiến độ thi công và tổng thể, đầu việc thiết kế, hồ sơ thiết kế cần góp ý. Hồ sơ do chính người dùng lập MUST NOT hiện.
 - **FR-017** (Implemented): Ủy quyền duyệt MUST theo các ràng buộc ở User Story 5. Server MUST giữ hạn mức của người ủy quyền khi người nhận duyệt.
 - **FR-018** (Implemented): Báo cáo ngày MUST bắt buộc kế hoạch ngày mai, chỉ cho ngày hôm nay, và MUST NOT đổi tiến độ công việc. Người gửi MUST thuộc một phòng ban. Quyền nhận xét MUST là quyền riêng (`work.daily-reports.review`), mặc định cấp cho Trưởng bộ phận của mọi phòng, Chủ nhiệm thiết kế, PM và Admin; Trưởng bộ phận chỉ xem báo cáo của phòng mình.

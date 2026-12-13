@@ -51,6 +51,7 @@ public sealed class ApprovalDelegationService(
     IAuditLogger audit,
     ILogger<ApprovalDelegationService> logger) : IApprovalDelegationService
 {
+    public const string ManageAllPermission = "approval.delegations.manage-all";
     public const string CreatedTemplate = "approval-delegation.created";
     public const string RevokedTemplate = "approval-delegation.revoked";
 
@@ -385,15 +386,12 @@ public sealed class ApprovalDelegationService(
         return delegatorUserId.Value;
     }
 
-    /// <summary>ADMIN or SUPER_ADMIN, the people who manage everyone's delegations (Bộ quy trình NICON: thu hồi bởi người ủy quyền hoặc ADMIN).</summary>
+    /// <summary>Holders of <see cref="ManageAllPermission"/> manage everyone's delegations (Bộ quy trình NICON: thu hồi bởi người ủy quyền hoặc quản trị).</summary>
     private Task<bool> IsAdministratorAsync(int userId, CancellationToken ct) =>
-        db.Users.AsNoTracking().AnyAsync(user => user.Id == userId && user.IsActive && (
-            user.RoleEntity != null && user.RoleEntity.IsSystem && user.RoleEntity.IsActive
-                && (user.RoleEntity.Code == RbacRoleCodes.Admin || user.RoleEntity.Code == RbacRoleCodes.SuperAdmin)
-            || user.Role == UserRole.ADMIN || user.Role == UserRole.SUPER_ADMIN), ct);
+        permissions.HasAsync(userId, ManageAllPermission, ct);
 
     private static ApprovalDelegationException NotAdministrator() => new("DELEGATION_NOT_ALLOWED",
-        "Chỉ quản trị viên được tạo ủy quyền cho người khác.", forbidden: true);
+        "Chỉ người được cấp quyền quản lý ủy quyền của mọi người mới tạo được ủy quyền cho người khác.", forbidden: true);
 
     private async Task<ApprovalDelegationResponse> GetAsync(int id, int callerUserId, DateOnly today, CancellationToken ct)
     {

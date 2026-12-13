@@ -1,3 +1,5 @@
+using Microsoft.EntityFrameworkCore;
+using NihomeBackend.Data;
 using NihomeBackend.Models;
 
 namespace NihomeBackend.Services;
@@ -24,4 +26,14 @@ public interface IPermissionService
     Task<IReadOnlySet<int>> FilterByRolePermissionsAsync(IReadOnlyCollection<int> userIds,
         IReadOnlyCollection<string> permissionCodes, CancellationToken ct = default);
     Task<bool> HasAsync(int userId, string permissionCode, CancellationToken ct = default);
+}
+
+public static class PermissionHolders
+{
+    /// <summary>Every active user whose role grants the code, whatever their role or department.</summary>
+    public static async Task<IReadOnlySet<int>> ActiveHoldersAsync(this IPermissionService permissions, AppDbContext db,
+        string permissionCode, CancellationToken ct = default) =>
+        await permissions.FilterByRolePermissionAsync(
+            await db.Users.AsNoTracking().Where(user => user.IsActive).Select(user => user.Id).ToListAsync(ct),
+            permissionCode, ct);
 }

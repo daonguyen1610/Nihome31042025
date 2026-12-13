@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { expect, test, TEST_USERS } from "../fixtures/auth";
+import { expect, test, TEST_USERS, actorId } from "../fixtures/auth";
 import { execSql } from "../fixtures/db";
 import { hardDeleteBusinessRoot } from "../fixtures/hardDelete";
 import { passGate1 } from "../fixtures/opportunityGate";
@@ -37,6 +37,7 @@ test("approved opportunity quote sends the edited preview through SMTP before cu
     const leadResponse = await api.post("/api/leads", {
       headers,
       data: {
+        ownerUserId: actorId(headers),
         name: `Cải tạo văn phòng Minh Châu ${suffix}`,
         phone: `0912${Math.floor(100000 + Math.random() * 899999)}`,
         email: recipient,

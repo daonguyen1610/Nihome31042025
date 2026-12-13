@@ -74,6 +74,10 @@ public sealed class DepartmentWorkPackageServiceTests : IDisposable
                 It.IsAny<string>(), It.IsAny<int?>(), It.IsAny<string>(), It.IsAny<string>()))
             .ReturnsAsync((NihomeBackend.Models.DTOs.Responses.NotificationResponse?)null);
         _permissions.Setup(item => item.HasAsync(It.IsAny<int>(), "work.packages.verify", It.IsAny<CancellationToken>())).ReturnsAsync(true);
+        _permissions.Setup(item => item.FilterByRolePermissionAsync(It.IsAny<IReadOnlyCollection<int>>(),
+                "work.packages.review-finance", It.IsAny<CancellationToken>()))
+            .ReturnsAsync((IReadOnlyCollection<int> ids, string _, CancellationToken _) =>
+                ids.Where(id => id == _accountantLead.Id || id == _accountantStaff.Id).ToHashSet());
         _approvalEmails = new WorkPackageApprovalEmailService(_db, new EphemeralDataProtectionProvider(), _permissions.Object,
             new ApprovalEmailService(_db, _email.Object, _notifications.Object, NullLogger<ApprovalEmailService>.Instance),
             NullLogger<WorkPackageApprovalEmailService>.Instance,
@@ -404,7 +408,7 @@ public sealed class DepartmentWorkPackageServiceTests : IDisposable
 
         var request = TaskRequest(_sales.Id, _procurementLead.Id, "INT-CRM-01");
         request.DepartmentRoleGroupId = _crmGroup.Id;
-        request.ApproverUserId = null;
+        request.ApproverUserId = AddUser("SALE_REVIEWER", _crmGroup).Id;
         var task = await _service.AddTaskAsync(package.Id, request, _procurementLead.Id);
 
         Assert.Equal(_crmGroup.Id, task.DepartmentRoleGroupId);
@@ -441,7 +445,6 @@ public sealed class DepartmentWorkPackageServiceTests : IDisposable
         {
             Code = "WAREHOUSE",
             NameKey = "kpi.position.WAREHOUSE",
-            EvaluatorRoleCode = "DEPT_HEAD",
             Roles = [new KpiPositionRole { RoleCode = "WAREHOUSE" }],
         };
         var definition = new KpiDefinition
@@ -706,6 +709,18 @@ public sealed class DepartmentWorkPackageServiceTests : IDisposable
         Assert.Empty(await _db.DepartmentWorkTasks.ToListAsync());
     }
 
+    [Fact]
+    public async Task TaskThatNeedsAConfirmer_IsRefusedUntilSomeoneIsPicked()
+    {
+        var package = await _service.CreateAsync(ProjectRequest(), _pm.Id);
+        var request = TaskRequest(_warehouseStaff.Id, _procurementLead.Id);
+        request.ApproverUserId = null;
+        var error = await Assert.ThrowsAsync<DepartmentWorkPackageOperationException>(() =>
+            _service.AddTaskAsync(package.Id, request, _procurementLead.Id));
+        Assert.Contains("chọn người xác nhận", error.Message);
+        Assert.Empty(await _db.DepartmentWorkTasks.ToListAsync());
+    }
+
     private async Task<(DepartmentWorkPackageResponse Package, DepartmentWorkTaskResponse Task)> InternalTaskAsync(int assigneeId)
     {
         var package = await _service.CreateAsync(new CreateDepartmentWorkPackageRequest
@@ -716,7 +731,7 @@ public sealed class DepartmentWorkPackageServiceTests : IDisposable
             LeadUserId = _procurementLead.Id,
         }, _procurementLead.Id);
         var taskRequest = TaskRequest(assigneeId, _procurementLead.Id);
-        taskRequest.ApproverUserId = null;
+        taskRequest.ApproverUserId = assigneeId == _procurementLead.Id ? null : _procurementLead.Id;
         taskRequest.DepartmentRoleGroupId = _procurementGroup.Id;
         var task = await _service.AddTaskAsync(package.Id, taskRequest, _procurementLead.Id);
         var active = await _service.UpdateAsync(package.Id, new UpdateDepartmentWorkPackageRequest
@@ -1788,7 +1803,7 @@ public sealed class DepartmentWorkPackageServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task FinanceReviewApprovers_AreFinanceMembersOnly_AndNeverTheSender()
+    public async Task FinanceReviewApprovers_HoldTheFinanceReviewRight_AndNeverTheSender()
     {
         var package = AddBusinessPackage(WorkPackagePurpose.FinanceTenderReview, _financeGroup, _accountantLead);
         _permissions.Setup(item => item.FilterByRolePermissionAsync(It.IsAny<IReadOnlyCollection<int>>(),
@@ -1797,7 +1812,7 @@ public sealed class DepartmentWorkPackageServiceTests : IDisposable
 
         var options = await _service.ListInputPriceApproversAsync(package.Id, _accountantStaff.Id);
 
-        // Everyone holds the verify right, but only Finance decides a Finance review, and not its sender.
+        // Everyone holds the verify right, but only finance reviewers decide a Finance review, and not its sender.
         Assert.Equal([_accountantLead.Id], options.Select(option => option.UserId));
 
         await _service.SaveFinanceReviewAsync(package.Id, new UpsertFinanceReviewRequest

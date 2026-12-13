@@ -14,6 +14,7 @@ public sealed class CrmBusinessPipelineTests(NihomeWebApplicationFactory factory
         await LoginAsync("DEPT_HEAD:CRM");
         var lead = await WriteAsync(HttpMethod.Post, "/api/leads", new
         {
+            ownerUserId = UserIdOf(Client),
             name = UniqueSlug("Factory owner agreed value"),
             phone = "09" + Random.Shared.Next(10_000_000, 99_999_999),
             sourceCode = "marketing",
@@ -30,6 +31,7 @@ public sealed class CrmBusinessPipelineTests(NihomeWebApplicationFactory factory
 
         var contract = await WriteAsync(HttpMethod.Post, "/api/contracts", new
         {
+            ownerUserId = UserIdOf(Client),
             customerId,
             opportunityId = Id(opportunity),
             direction = "Upstream",
@@ -58,6 +60,7 @@ public sealed class CrmBusinessPipelineTests(NihomeWebApplicationFactory factory
         var phone = "09" + Random.Shared.Next(10_000_000, 99_999_999);
         var lead = await WriteAsync(HttpMethod.Post, "/api/leads", new
         {
+            ownerUserId = UserIdOf(Client),
             name = UniqueSlug("Factory investor"),
             phone,
             sourceCode = "marketing",
@@ -156,6 +159,7 @@ public sealed class CrmBusinessPipelineTests(NihomeWebApplicationFactory factory
             // quote and opportunity already belong to.
             var contract = await WriteAsync(HttpMethod.Post, "/api/contracts", new
             {
+                ownerUserId = UserIdOf(Client),
                 customerId,
                 opportunityId,
                 quoteId = Id(quote),

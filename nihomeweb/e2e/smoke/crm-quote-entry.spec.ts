@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { APIRequestContext } from "@playwright/test";
-import { test, expect, TEST_USERS } from "../fixtures/auth";
+import { test, expect, TEST_USERS, actorId } from "../fixtures/auth";
 import { hardDeleteBusinessRoot } from "../fixtures/hardDelete";
 import { passGate1 } from "../fixtures/opportunityGate";
 
@@ -22,6 +22,7 @@ async function convertLead(api: APIRequestContext, token: string): Promise<Conve
   const lead = await api.post("/api/leads", {
     headers: { ...headers, "Idempotency-Key": randomUUID() },
     data: {
+      ownerUserId: actorId(headers),
       name: `[E2E-QUOTE-ENTRY] Ông Trần Văn Hậu ${suffix}`,
       phone: `09${Math.floor(10_000_000 + Math.random() * 89_999_999)}`,
       companyName: `[E2E-QUOTE-ENTRY] Công ty Kho lạnh Hậu Giang ${suffix}`,

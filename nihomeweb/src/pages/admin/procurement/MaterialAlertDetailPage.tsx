@@ -142,7 +142,8 @@ const MaterialAlertDetailPage = () => {
   const canAcknowledge =
     canManage &&
     alert.status === "Open" &&
-    (currentUser?.userId === alert.assignedToUserId || currentUser?.role === "PM");
+    (currentUser?.userId === alert.assignedToUserId ||
+      currentUser?.userId === alert.projectManagerUserId);
   const sourceHref =
     alert.sourceEntityType === "WarehouseIssue"
       ? `/admin/procurement-control/projects/${projectId}/warehouse/issue/${alert.sourceEntityId}`

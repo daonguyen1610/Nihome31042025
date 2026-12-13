@@ -1,5 +1,5 @@
 import { readFile } from "node:fs/promises";
-import { expect, test, TEST_USERS } from "../fixtures/auth";
+import { expect, test, TEST_USERS, actorId } from "../fixtures/auth";
 import { createOwnCustomer } from "../fixtures/designProjects";
 import { fillWorkbook, xlsxType } from "../fixtures/projectBoq";
 
@@ -21,13 +21,14 @@ test("procurement uploads the filled BOQ in its work package and the lead approv
   const customerId = await createOwnCustomer(api, headers, `PCCC ${stamp}`);
   const project = await api.post("/api/operational-projects", {
     headers: write(),
-    data: { name: `Căn hộ dịch vụ ${stamp}`, customerId },
+    data: { projectManagerUserId: actorId(write()), name: `Căn hộ dịch vụ ${stamp}`, customerId },
   });
   expect(project.status(), await project.text()).toBe(201);
   const projectId = (await project.json()).id as number;
   const opportunity = await api.post("/api/opportunities", {
     headers: write(),
     data: {
+      ownerUserId: actorId(write()),
       name: `PCCC căn hộ ${stamp}`,
       customerId,
       operationalProjectId: projectId,

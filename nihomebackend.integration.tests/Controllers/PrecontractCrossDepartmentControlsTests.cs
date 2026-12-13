@@ -243,6 +243,8 @@ public sealed class PrecontractCrossDepartmentControlsTests(NihomeWebApplication
         await LoginAsync("DEPT_HEAD:CRM");
         var tender = await PostAsync("/api/tenders", new
         {
+            preparerUserId = UserIdOf(Client),
+            invitationReceivedByUserId = UserIdOf(Client),
             name = "Gói thầu cơ điện nhà máy cơ khí",
             customerId = scope.CustomerId,
             operationalProjectId = scope.ProjectId,
@@ -393,6 +395,8 @@ public sealed class PrecontractCrossDepartmentControlsTests(NihomeWebApplication
         // aggregate because its plan and Finance review use that root.
         using var orphanCreate = await SendAsync(HttpMethod.Post, "/api/tenders", new
         {
+            preparerUserId = UserIdOf(Client),
+            invitationReceivedByUserId = UserIdOf(Client),
             name = "Gói thầu chưa gắn dự án",
             customerId = scope.CustomerId,
             invitationReceivedAt = DateTime.UtcNow.AddDays(-1),
@@ -404,6 +408,8 @@ public sealed class PrecontractCrossDepartmentControlsTests(NihomeWebApplication
 
         var tender = await PostAsync("/api/tenders", new
         {
+            preparerUserId = UserIdOf(Client),
+            invitationReceivedByUserId = UserIdOf(Client),
             name = "Gói thầu cơ điện nhà máy cơ khí NICON",
             customerId = scope.CustomerId,
             operationalProjectId = scope.ProjectId,

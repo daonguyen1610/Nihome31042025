@@ -1,5 +1,5 @@
 import { readFile } from "node:fs/promises";
-import { expect, test, TEST_USERS } from "../fixtures/auth";
+import { expect, test, TEST_USERS, actorId } from "../fixtures/auth";
 import { approveContractReview, uploadSignedContractScan } from "../fixtures/contracts";
 import { createOwnCustomer } from "../fixtures/designProjects";
 import { fillWorkbook, xlsxType } from "../fixtures/projectBoq";
@@ -19,13 +19,14 @@ test("an ME base BOQ stores material plus labour as one unit price", async ({
   const customerId = await createOwnCustomer(api, headers, `Chủ đầu tư nhà máy ME ${stamp}`);
   const created = await api.post("/api/operational-projects", {
     headers,
-    data: { name: `Nhà máy ME ${stamp}`, customerId },
+    data: { projectManagerUserId: actorId(headers), name: `Nhà máy ME ${stamp}`, customerId },
   });
   expect(created.status(), await created.text()).toBe(201);
   const projectId = (await created.json()).id as number;
   const contractResponse = await api.post("/api/contracts", {
     headers,
     data: {
+      ownerUserId: actorId(headers),
       customerId,
       operationalProjectId: projectId,
       direction: "Upstream",

@@ -20,7 +20,7 @@ public interface IConceptDossierService
     Task<ConceptRevisionResponse> RespondAsync(int optionId, int revisionId, int feedbackId, RespondConceptFeedbackRequest request, int userId, CancellationToken ct);
 }
 
-public sealed class ConceptDossierService(AppDbContext db) : IConceptDossierService
+public sealed class ConceptDossierService(AppDbContext db, IPermissionService permissions) : IConceptDossierService
 {
     private const string ReasonCategory = "drawing_revision_reason";
 
@@ -343,11 +343,8 @@ public sealed class ConceptDossierService(AppDbContext db) : IConceptDossierServ
         if (option.DesignProject.Status == DesignProjectStatus.Cancelled)
             throw new ConceptOptionOperationException("Hồ sơ thiết kế đã đóng, chỉ xem được.");
         if (option.DesignProject.ProjectManagerUserId != userId &&
-            !await db.Users.AsNoTracking().AnyAsync(item => item.Id == userId && item.IsActive &&
-                (item.Role == UserRole.SUPER_ADMIN || item.Role == UserRole.ADMIN ||
-                 item.RoleEntity != null &&
-                 (item.RoleEntity.Code == RbacRoleCodes.SuperAdmin || item.RoleEntity.Code == RbacRoleCodes.Admin)), ct))
-            throw new ConceptOptionOperationException("Chỉ Chủ nhiệm thiết kế được quản lý hồ sơ Concept.");
+            !await permissions.HasAsync(userId, DesignProjectGrants.ManageAll, ct))
+            throw new ConceptOptionOperationException("Chỉ Chủ nhiệm thiết kế hoặc người được cấp quyền thao tác mọi hồ sơ thiết kế mới quản lý được hồ sơ Concept.");
         return option;
     }
 

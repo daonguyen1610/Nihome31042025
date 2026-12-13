@@ -1,4 +1,4 @@
-import { expect, test, TEST_USERS } from "../fixtures/auth";
+import { expect, test, TEST_USERS, actorId } from "../fixtures/auth";
 import { createOwnCustomer } from "../fixtures/designProjects";
 import { hardDeleteBusinessRoot } from "../fixtures/hardDelete";
 
@@ -18,7 +18,11 @@ test("creating from the project supplier registry keeps Downstream direction", a
   try {
     const response = await api.post("/api/operational-projects", {
       headers,
-      data: { customerId, name: "NICON – Lập hợp đồng cung ứng từ dự án" },
+      data: {
+        projectManagerUserId: actorId(headers),
+        customerId,
+        name: "NICON – Lập hợp đồng cung ứng từ dự án",
+      },
     });
     expect(response.status(), await response.text()).toBe(201);
     projectId = (await response.json()).id;

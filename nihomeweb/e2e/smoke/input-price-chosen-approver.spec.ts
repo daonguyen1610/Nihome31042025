@@ -1,4 +1,4 @@
-import { test, expect, TEST_USERS } from "../fixtures/auth";
+import { test, expect, TEST_USERS, actorId } from "../fixtures/auth";
 import { createOwnCustomer } from "../fixtures/designProjects";
 import { hardDeleteBusinessRoot } from "../fixtures/hardDelete";
 
@@ -30,13 +30,18 @@ test("the sender picks the input price approver, who alone approves it", async (
     customerId = await createOwnCustomer(api, admin, `NICON giá đầu vào ${unique}`);
     let response = await api.post("/api/operational-projects", {
       headers: writes(admin),
-      data: { name: `Nhà xưởng Long An ${unique}`, customerId },
+      data: {
+        projectManagerUserId: actorId(writes(admin)),
+        name: `Nhà xưởng Long An ${unique}`,
+        customerId,
+      },
     });
     expect(response.ok(), await response.text()).toBeTruthy();
     projectId = (await response.json()).id;
     response = await api.post("/api/opportunities", {
       headers: writes(admin),
       data: {
+        ownerUserId: actorId(writes(admin)),
         name: `Hệ thống PCCC nhà xưởng Long An ${unique}`,
         customerId,
         operationalProjectId: projectId,
@@ -129,9 +134,16 @@ test("the sender picks the input price approver, who alone approves it", async (
     await offerCard.getByRole("button", { name: "Gửi duyệt" }).click();
     await page.getByRole("alertdialog").getByRole("button", { name: "Tiếp tục" }).click();
 
-    // Step 2: the approver defaults to the assigner; search to pick another person.
+    // Step 2: nobody is preselected and the email waits for the pick; search to pick one person.
     const dialog = page.getByRole("dialog", { name: "Xem trước email gửi duyệt" });
     const picker = dialog.getByRole("combobox", { name: "Người duyệt" });
+    await expect(picker).not.toContainText(manager.name);
+    await expect(dialog.locator("iframe")).toHaveCount(0);
+    await expect(
+      dialog.getByRole("button", { name: "Gửi duyệt và thông báo", exact: true }),
+    ).toBeDisabled();
+    await picker.click();
+    await page.getByRole("option", { name: new RegExp(manager.name) }).click();
     await expect(picker).toContainText(manager.name);
     // No address is typed: the email goes to the chosen approver's account address.
     await expect(dialog.getByLabel("Người nhận", { exact: true })).toHaveCount(0);

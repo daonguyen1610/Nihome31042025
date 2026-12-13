@@ -69,7 +69,6 @@ public class KpiPositionResponse : IKpiNamed
     public int SortOrder { get; set; }
     public bool IsActive { get; set; }
     public int? QuantitativeSharePercent { get; set; }
-    public string EvaluatorRoleCode { get; set; } = string.Empty;
     public List<string> RoleCodes { get; set; } = new();
     public List<KpiDefinitionResponse> Indicators { get; set; } = new();
     public string RowVersion { get; set; } = string.Empty;
@@ -106,10 +105,8 @@ public class KpiConfigurationResponse
     public KpiSettingsResponse Settings { get; set; } = new();
     public List<KpiPositionResponse> Positions { get; set; } = new();
     public List<KpiManagerCriterionResponse> Criteria { get; set; } = new();
-    /// <summary>Business roles that can be mapped to a position or chosen as evaluator.</summary>
+    /// <summary>Business roles that can be mapped to a position.</summary>
     public List<KpiOptionResponse> Roles { get; set; } = new();
-    /// <summary>Codes of the roles that may score a manager part.</summary>
-    public List<string> EvaluatorRoleCodes { get; set; } = new();
     /// <summary>The calculations an indicator can use.</summary>
     public List<KpiMetricResponse> Metrics { get; set; } = new();
     /// <summary>Drawing revision reasons of the master data.</summary>

@@ -79,6 +79,7 @@ export const crmApi = {
   },
   getLead: (id: number) => api.get<LeadResponse>(`/leads/${id}`),
   createLead: (body: CreateLeadRequest) => api.post<LeadResponse>("/leads", body),
+  listLeadOwnerOptions: () => api.get<OpportunityOwnerOption[]>("/leads/owner-options"),
   updateLead: (id: number, body: UpdateLeadRequest) => api.put<LeadResponse>(`/leads/${id}`, body),
   getLeadDeletionImpact: (id: number) =>
     api.get<DeletionImpactResponse>(`/leads/${id}/deletion-impact`),

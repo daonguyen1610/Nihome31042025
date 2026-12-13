@@ -204,7 +204,7 @@ public sealed class DesignReviewServiceTests : IDisposable
         var http = new Microsoft.AspNetCore.Http.DefaultHttpContext();
         http.Request.Scheme = "https";
         http.Request.Host = new Microsoft.AspNetCore.Http.HostString("nihome.test");
-        service = new DesignReviewService(db, new ConceptDossierService(db), access.Object, notifications.Object,
+        service = new DesignReviewService(db, new ConceptDossierService(db, new PermissionService(db)), access.Object, notifications.Object,
             NullLogger<DesignReviewService>.Instance,
             new ConceptOptionService(db, NullLogger<ConceptOptionService>.Instance), basicDesign.Object,
             permissions.Object,

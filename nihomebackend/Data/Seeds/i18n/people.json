@@ -1,5 +1,29 @@
 [
   {
+    "key": "people.ownerRequired",
+    "category": "common",
+    "vi": "Hãy chọn người phụ trách.",
+    "en": "Choose who is responsible.",
+    "zh": "请选择负责人。",
+    "ja": "担当者を選択してください。"
+  },
+  {
+    "key": "people.managerRequired",
+    "category": "common",
+    "vi": "Hãy chọn Quản lý dự án.",
+    "en": "Choose the project manager.",
+    "zh": "请选择项目经理。",
+    "ja": "プロジェクトマネージャーを選択してください。"
+  },
+  {
+    "key": "people.receiverRequired",
+    "category": "common",
+    "vi": "Hãy chọn người tiếp nhận HSMT.",
+    "en": "Choose who received the tender documents.",
+    "zh": "请选择招标文件接收人。",
+    "ja": "入札書類の受領者を選択してください。"
+  },
+  {
     "key": "people.noneEligible",
     "category": "common",
     "vi": "Chưa có nhân sự đang hoạt động phù hợp để chọn.",

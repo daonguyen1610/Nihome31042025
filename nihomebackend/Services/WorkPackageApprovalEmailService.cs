@@ -31,6 +31,7 @@ public sealed class WorkPackageApprovalEmailService(AppDbContext db, IDataProtec
     public const string FinanceReviewType = "FinanceReview";
     public const string BoqType = "ProjectBoqRevision";
     public const int MaxCc = 20;
+    public const string FinanceReviewPermission = "work.packages.review-finance";
     public const string FinanceApproverNotEligibleCode = "WORK_PACKAGE_FINANCE_APPROVER_NOT_ELIGIBLE";
 
     private sealed record Flow(string CodePrefix, string RefType, string Label);
@@ -76,7 +77,7 @@ public sealed class WorkPackageApprovalEmailService(AppDbContext db, IDataProtec
             throw new DepartmentWorkPackageOperationException("Người duyệt phải đang hoạt động và có quyền duyệt nhóm công việc. Hãy chọn người duyệt khác.");
         if (IsFinanceReview(package) && !(await FinanceMembersAsync([approver.Id], ct)).Contains(approver.Id))
             throw new DepartmentWorkPackageOperationException(
-                "Hồ sơ rà soát tài chính chỉ do người của phòng Tài chính duyệt. Hãy chọn người duyệt khác.",
+                "Hồ sơ rà soát tài chính chỉ do người được cấp quyền duyệt phần tài chính duyệt. Hãy chọn người duyệt khác.",
                 FinanceApproverNotEligibleCode, "approverUserId");
         var flow = FlowOf(recordType);
         await Emails.EnsureReachableAsync(flow.CodePrefix + ".requested", [approver.Id], ct);
@@ -172,11 +173,9 @@ public sealed class WorkPackageApprovalEmailService(AppDbContext db, IDataProtec
     private static bool IsFinanceReview(DepartmentWorkPackage package) =>
         package.Purpose is WorkPackagePurpose.FinanceTenderReview or WorkPackagePurpose.FinanceCommercialReview;
 
-    /// <summary>Active members of the Kế toán – Tài chính department among <paramref name="userIds"/>.</summary>
-    private async Task<HashSet<int>> FinanceMembersAsync(IReadOnlyCollection<int> userIds, CancellationToken ct) =>
-        (await db.Users.AsNoTracking().Where(user => userIds.Contains(user.Id) && user.IsActive &&
-            user.Department != null && user.Department.Code == RoleGroupCodes.Finance)
-            .Select(user => user.Id).ToListAsync(ct)).ToHashSet();
+    /// <summary>People among <paramref name="userIds"/> who hold the finance review permission.</summary>
+    private async Task<IReadOnlySet<int>> FinanceMembersAsync(IReadOnlyCollection<int> userIds, CancellationToken ct) =>
+        await permissions.FilterByRolePermissionAsync(userIds, FinanceReviewPermission, ct);
 
     /// <summary>The people among <paramref name="userIds"/> whose role opens work packages, and those who read every one.</summary>
     public async Task<(IReadOnlySet<int> Openers, IReadOnlySet<int> ViewAll)> PackageRightsAsync(

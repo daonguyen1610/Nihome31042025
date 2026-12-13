@@ -17,6 +17,8 @@ import { usePermissions } from "@/hooks/usePermissions";
 import { ADMIN_PERMS } from "@/lib/adminPermissions";
 import { extractApiError, isConcurrencyConflict } from "@/lib/apiError";
 import { validateContact } from "@/lib/validation";
+import { personOption } from "@/lib/people";
+import { SearchableSelect } from "@/components/ui/searchable-select";
 import {
   InlineWarning,
   PageLoading,
@@ -56,6 +58,7 @@ import {
   type MasterDataOption,
   type CustomerDuplicateDetail,
   type DeletionImpactResponse,
+  type OpportunityOwnerOption,
 } from "@/services/adminApi";
 import { formatDate, formatDateTime, todayIsoDate } from "@/lib/displaySettings";
 import { formatTime } from "@/lib/displaySettings";
@@ -160,6 +163,15 @@ const AdminLeads = () => {
   const [saving, setSaving] = useState(false);
   const [createForm, setCreateForm] = useState<CreateLeadRequest>(emptyCreate);
   const [createError, setCreateError] = useState<string | null>(null);
+  const [ownerOptions, setOwnerOptions] = useState<OpportunityOwnerOption[]>([]);
+
+  useEffect(() => {
+    if (!creating) return;
+    void adminApi
+      .listLeadOwnerOptions()
+      .then(({ data }) => setOwnerOptions(data))
+      .catch((err) => setCreateError(uiError(err)));
+  }, [creating, uiError]);
 
   const [detail, setDetail] = useState<LeadResponse | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
@@ -307,9 +319,14 @@ const AdminLeads = () => {
       );
       return;
     }
+    if (!createForm.ownerUserId) {
+      setCreateError(t("people.ownerRequired"));
+      return;
+    }
     setSaving(true);
     try {
       await adminApi.createLead({
+        ownerUserId: createForm.ownerUserId,
         name: createForm.name.trim(),
         companyName: createForm.companyName?.trim() || undefined,
         phone: createForm.phone?.trim() || undefined,
@@ -1047,6 +1064,16 @@ const AdminLeads = () => {
               <p id="lead-create-response-due-help" className="text-xs text-muted-foreground">
                 {t("leads.field.responseDueDateHelp")}
               </p>
+            </FieldScope>
+            <FieldScope>
+              <Label>{t("leads.field.owner")} *</Label>
+              <SearchableSelect
+                value={createForm.ownerUserId ? String(createForm.ownerUserId) : ""}
+                onChange={(v) => setCreateForm({ ...createForm, ownerUserId: Number(v) })}
+                ariaLabel={t("leads.field.owner")}
+                placeholder={t("people.select")}
+                options={ownerOptions.map((person) => personOption(person, t))}
+              />
             </FieldScope>
             <FieldScope>
               <Label>{t("leads.field.note")}</Label>

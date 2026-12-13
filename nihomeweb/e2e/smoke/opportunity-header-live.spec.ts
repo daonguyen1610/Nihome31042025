@@ -1,4 +1,4 @@
-import { expect, test, TEST_USERS } from "../fixtures/auth";
+import { expect, test, TEST_USERS, actorId } from "../fixtures/auth";
 import { createOwnCustomer } from "../fixtures/designProjects";
 import { hardDeleteBusinessRoot } from "../fixtures/hardDelete";
 
@@ -15,7 +15,13 @@ test("opportunity header labels its currency and stays readable on smaller scree
   try {
     const response = await api.post("/api/opportunities", {
       headers,
-      data: { name, customerId, estimatedValue: 10_220_235_598, winProbability: 80 },
+      data: {
+        ownerUserId: actorId(headers),
+        name,
+        customerId,
+        estimatedValue: 10_220_235_598,
+        winProbability: 80,
+      },
     });
     expect(response.ok(), await response.text()).toBeTruthy();
     opportunityId = (await response.json()).id;

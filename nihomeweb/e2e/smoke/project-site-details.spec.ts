@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
-import { expect, test, TEST_USERS } from "../fixtures/auth";
+import { expect, test, TEST_USERS, actorId } from "../fixtures/auth";
+import { pickFirstPerson } from "../fixtures/people";
 import { hardDeleteBusinessRoot } from "../fixtures/hardDelete";
 
 // NICON feedback row 27: a project records its address, new build or renovation, business
@@ -19,6 +20,7 @@ test("a project is created with its site details", async ({
     const customer = await api.post("/api/customers", {
       headers: admin,
       data: {
+        ownerUserId: actorId(admin),
         type: "Company",
         name: customerName,
         sourceCode: "referral",
@@ -50,6 +52,7 @@ test("a project is created with its site details", async ({
     await expect(dialog).toContainText("Nhập địa chỉ dự án.");
 
     await dialog.getByLabel(/Địa chỉ dự án/).fill("Lô C5, KCN Tân Uyên, Bình Dương");
+    await pickFirstPerson(page, dialog.getByRole("combobox", { name: /Quản lý dự án/ }));
     await dialog.getByRole("combobox", { name: /Loại hình/ }).click();
     await page.getByRole("option", { name: "Cải tạo" }).click();
     await dialog.getByLabel(/Diện tích/).fill("12500");

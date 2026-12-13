@@ -1,4 +1,4 @@
-import { expect, test, TEST_USERS } from "../fixtures/auth";
+import { expect, test, TEST_USERS, actorId } from "../fixtures/auth";
 import { hardDeleteBusinessRoot } from "../fixtures/hardDelete";
 import { passGate1 } from "../fixtures/opportunityGate";
 
@@ -19,6 +19,7 @@ test("new quote picker searches all eligible opportunities and shows identifying
     const customerResponse = await api.post("/api/customers", {
       headers,
       data: {
+        ownerUserId: actorId(headers),
         type: "Individual",
         name: `Khách hàng ${marker}`,
         sourceCode: "marketing",
@@ -34,6 +35,7 @@ test("new quote picker searches all eligible opportunities and shows identifying
     const projectResponse = await api.post("/api/operational-projects", {
       headers: { ...headers, "Idempotency-Key": crypto.randomUUID() },
       data: {
+        projectManagerUserId: actorId(headers),
         name: `Dự án cải tạo văn phòng ${marker}`,
         customerId,
       },
@@ -43,6 +45,7 @@ test("new quote picker searches all eligible opportunities and shows identifying
     const opportunityResponse = await api.post("/api/opportunities", {
       headers,
       data: {
+        ownerUserId: actorId(headers),
         name: `Cải tạo văn phòng ${marker}`,
         customerId,
         operationalProjectId: projectId,

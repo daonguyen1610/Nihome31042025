@@ -2219,6 +2219,7 @@ public class QuotesControllerTests : IntegrationTestBase
     {
         var res = await Client.PostAsJsonAsync("/api/customers", new
         {
+            ownerUserId = UserIdOf(Client),
             type = "Individual",
             name = "Q-Customer " + Guid.NewGuid().ToString("N")[..6],
             sourceCode = "marketing",
@@ -2238,6 +2239,7 @@ public class QuotesControllerTests : IntegrationTestBase
         var customerId = await CreateCustomerAsync();
         var res = await Client.PostAsJsonAsync("/api/opportunities", new
         {
+            ownerUserId = UserIdOf(Client),
             name = "Q-Deal " + Guid.NewGuid().ToString("N")[..6],
             customerId,
             estimatedValue = 500_000_000m,

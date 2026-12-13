@@ -179,7 +179,9 @@ public class OperationalProjectServiceTests : IDisposable
     public async Task ListAsync_NonManagerSeesOnlyOwnProjects()
     {
         await _service.CreateAsync(ValidCreate("Own project"), _managerId, false);
-        await _service.CreateAsync(ValidCreate("Other project"), _otherUserId, false);
+        var other = ValidCreate("Other project");
+        other.ProjectManagerUserId = _otherUserId;
+        await _service.CreateAsync(other, _otherUserId, false);
 
         var result = await _service.ListAsync(
             new OperationalProjectListParams(),
@@ -801,7 +803,7 @@ public class OperationalProjectServiceTests : IDisposable
     {
         Name = name,
         CustomerId = _customerId,
-        ProjectManagerUserId = null,
+        ProjectManagerUserId = _managerId,
     };
 
     private static UpdateOperationalProjectRequest ValidUpdate(

@@ -67,6 +67,7 @@ public class OperationalProjectsControllerTests : IntegrationTestBase
         var name = $"Dự án Kinh doanh {Guid.NewGuid():N}";
         var response = await Client.PostAsJsonAsync("/api/operational-projects", new
         {
+            projectManagerUserId = UserIdOf(Client),
             name,
             customerId = await CreateCustomerAsync(),
         });
@@ -90,6 +91,7 @@ public class OperationalProjectsControllerTests : IntegrationTestBase
 
         var create = await Client.PostAsJsonAsync("/api/operational-projects", new
         {
+            projectManagerUserId = UserIdOf(Client),
             name = $"Operational {Guid.NewGuid():N}",
             customerId,
             startDate = "2026-08-01",
@@ -126,6 +128,7 @@ public class OperationalProjectsControllerTests : IntegrationTestBase
         var customerId = await CreateCustomerAsync();
         object Body(decimal area) => new
         {
+            projectManagerUserId = UserIdOf(Client),
             name = $"Nhà xưởng Tân Uyên {Guid.NewGuid():N}",
             customerId,
             siteAddress = "Lô C5, KCN Tân Uyên, Bình Dương",
@@ -154,6 +157,7 @@ public class OperationalProjectsControllerTests : IntegrationTestBase
         var rightCustomer = await CreateCustomerAsync();
         var created = await ReadJsonAsync(await Client.PostAsJsonAsync("/api/operational-projects", new
         {
+            projectManagerUserId = UserIdOf(Client),
             name = $"Kho lạnh Đức Hoà {Guid.NewGuid():N}",
             customerId = wrongCustomer,
         }));
@@ -206,12 +210,15 @@ public class OperationalProjectsControllerTests : IntegrationTestBase
         var otherCustomer = await CreateCustomerAsync("Khách hàng khác");
         var created = await ReadJsonAsync(await Client.PostAsJsonAsync("/api/operational-projects", new
         {
+            projectManagerUserId = UserIdOf(Client),
             name = $"Nhà xưởng dự thầu {Guid.NewGuid():N}",
             customerId = tenderCustomer,
         }));
         var id = created.GetProperty("id").GetInt32();
         var tender = await Client.PostAsJsonAsync("/api/tenders", new
         {
+            preparerUserId = UserIdOf(Client),
+            invitationReceivedByUserId = UserIdOf(Client),
             name = "Gói thầu xây dựng nhà xưởng",
             customerId = tenderCustomer,
             operationalProjectId = id,
@@ -248,6 +255,7 @@ public class OperationalProjectsControllerTests : IntegrationTestBase
         var customerId = await CreateCustomerAsync("Nhà máy bao bì Tân Uyên");
         var created = await ReadJsonAsync(await Client.PostAsJsonAsync("/api/operational-projects", new
         {
+            projectManagerUserId = UserIdOf(Client),
             name = $"Nhà xưởng bao bì {Guid.NewGuid():N}",
             customerId,
         }));
@@ -299,6 +307,7 @@ public class OperationalProjectsControllerTests : IntegrationTestBase
         var requestedCode = $"db-2026-{suffix}";
         var create = await Client.PostAsJsonAsync("/api/operational-projects", new
         {
+            projectManagerUserId = UserIdOf(Client),
             code = $" {requestedCode} ",
             name = "Project with NICON code",
             customerId,
@@ -311,6 +320,7 @@ public class OperationalProjectsControllerTests : IntegrationTestBase
 
         var duplicate = await Client.PostAsJsonAsync("/api/operational-projects", new
         {
+            projectManagerUserId = UserIdOf(Client),
             code = immutableCode.ToLowerInvariant(),
             name = "Duplicate project code",
             customerId,
@@ -321,6 +331,7 @@ public class OperationalProjectsControllerTests : IntegrationTestBase
 
         var tooLong = await Client.PostAsJsonAsync("/api/operational-projects", new
         {
+            projectManagerUserId = UserIdOf(Client),
             code = new string('A', 41),
             name = "Invalid project code",
             customerId,
@@ -353,6 +364,7 @@ public class OperationalProjectsControllerTests : IntegrationTestBase
         var customerId = await CreateCustomerAsync("Project code governance");
         var createResponse = await Client.PostAsJsonAsync("/api/operational-projects", new
         {
+            projectManagerUserId = UserIdOf(Client),
             code = $"NICON-OLD-{Guid.NewGuid():N}"[..30],
             name = "Trụ sở điều hành NICON",
             customerId,
@@ -438,6 +450,7 @@ public class OperationalProjectsControllerTests : IntegrationTestBase
         var customerId = await CreateCustomerAsync("Signed contract code lock");
         var createResponse = await Client.PostAsJsonAsync("/api/operational-projects", new
         {
+            projectManagerUserId = UserIdOf(Client),
             code = $"NICON-LOCK-{Guid.NewGuid():N}"[..30],
             name = "Kho lạnh Thái Bình",
             customerId,
@@ -536,6 +549,7 @@ public class OperationalProjectsControllerTests : IntegrationTestBase
         var customerId = await CreateCustomerAsync("Lifecycle gate");
         var createdResponse = await Client.PostAsJsonAsync("/api/operational-projects", new
         {
+            projectManagerUserId = UserIdOf(Client),
             name = $"Lifecycle {Guid.NewGuid():N}",
             customerId,
         });
@@ -681,6 +695,7 @@ public class OperationalProjectsControllerTests : IntegrationTestBase
         };
         var projectResponse = await Client.PostAsJsonAsync("/api/operational-projects", new
         {
+            projectManagerUserId = UserIdOf(Client),
             name = $"Cross customer {Guid.NewGuid():N}",
             customerId = customerIds[0],
         });
@@ -689,6 +704,7 @@ public class OperationalProjectsControllerTests : IntegrationTestBase
 
         var opportunityResponse = await Client.PostAsJsonAsync("/api/opportunities", new
         {
+            ownerUserId = UserIdOf(Client),
             name = $"Wrong project {Guid.NewGuid():N}",
             customerId = customerIds[1],
             operationalProjectId = projectId,
@@ -709,6 +725,7 @@ public class OperationalProjectsControllerTests : IntegrationTestBase
         var customerId = await CreateCustomerAsync();
         var projectResponse = await Client.PostAsJsonAsync("/api/operational-projects", new
         {
+            projectManagerUserId = UserIdOf(Client),
             name = $"Inheritance {Guid.NewGuid():N}",
             customerId,
         });
@@ -717,6 +734,7 @@ public class OperationalProjectsControllerTests : IntegrationTestBase
 
         var opportunityResponse = await Client.PostAsJsonAsync("/api/opportunities", new
         {
+            ownerUserId = UserIdOf(Client),
             name = $"Inheritance opportunity {Guid.NewGuid():N}",
             customerId,
             operationalProjectId = projectId,
@@ -730,6 +748,7 @@ public class OperationalProjectsControllerTests : IntegrationTestBase
 
         var contractResponse = await Client.PostAsJsonAsync("/api/contracts", new
         {
+            ownerUserId = UserIdOf(Client),
             customerId,
             opportunityId,
             quoteId,
@@ -759,6 +778,7 @@ public class OperationalProjectsControllerTests : IntegrationTestBase
         var customerId = await CreateCustomerAsync();
         var projectResponse = await Client.PostAsJsonAsync("/api/operational-projects", new
         {
+            projectManagerUserId = UserIdOf(Client),
             name = $"Preserved link {Guid.NewGuid():N}",
             customerId,
         });
@@ -766,6 +786,7 @@ public class OperationalProjectsControllerTests : IntegrationTestBase
         var projectId = (await ReadJsonAsync(projectResponse)).GetProperty("id").GetInt32();
         var create = await Client.PostAsJsonAsync("/api/opportunities", new
         {
+            ownerUserId = UserIdOf(Client),
             name = "Linked opportunity",
             customerId,
             operationalProjectId = projectId,
@@ -809,6 +830,7 @@ public class OperationalProjectsControllerTests : IntegrationTestBase
             .SingleAsync());
         var projectResponse = await Client.PostAsJsonAsync("/api/operational-projects", new
         {
+            projectManagerUserId = UserIdOf(Client),
             name = $"Design inheritance {Guid.NewGuid():N}",
             customerId,
         });
@@ -817,6 +839,7 @@ public class OperationalProjectsControllerTests : IntegrationTestBase
         var quoteId = await SeedApprovedQuoteAsync(customerId, projectId);
         var contractResponse = await Client.PostAsJsonAsync("/api/contracts", new
         {
+            ownerUserId = UserIdOf(Client),
             customerId,
             operationalProjectId = projectId,
             quoteId,
@@ -874,6 +897,7 @@ public class OperationalProjectsControllerTests : IntegrationTestBase
         var customerId = await CreateCustomerAsync();
         var projectResponse = await Client.PostAsJsonAsync("/api/operational-projects", new
         {
+            projectManagerUserId = UserIdOf(Client),
             name = $"Protected {Guid.NewGuid():N}",
             customerId,
         });
@@ -960,6 +984,7 @@ public class OperationalProjectsControllerTests : IntegrationTestBase
         var customerId = await CreateCustomerAsync();
         var projectResponse = await Client.PostAsJsonAsync("/api/operational-projects", new
         {
+            projectManagerUserId = UserIdOf(Client),
             name = $"Construction work project {Guid.NewGuid():N}",
             customerId,
         });
@@ -1019,6 +1044,7 @@ public class OperationalProjectsControllerTests : IntegrationTestBase
         var customerId = await CreateCustomerAsync();
         var projectResponse = await Client.PostAsJsonAsync("/api/operational-projects", new
         {
+            projectManagerUserId = UserIdOf(Client),
             name = $"Work package project {Guid.NewGuid():N}",
             customerId,
         });
@@ -1277,6 +1303,7 @@ public class OperationalProjectsControllerTests : IntegrationTestBase
         var customerId = await CreateCustomerAsync();
         var projectResponse = await Client.PostAsJsonAsync("/api/operational-projects", new
         {
+            projectManagerUserId = UserIdOf(Client),
             name = $"Member visible {Guid.NewGuid():N}",
             customerId,
         });
@@ -1359,6 +1386,7 @@ public class OperationalProjectsControllerTests : IntegrationTestBase
         var customerId = await CreateCustomerAsync();
         var create = await Client.PostAsJsonAsync("/api/operational-projects", new
         {
+            projectManagerUserId = UserIdOf(Client),
             name = $"Stale plan {Guid.NewGuid():N}",
             customerId,
         });
@@ -1394,6 +1422,7 @@ public class OperationalProjectsControllerTests : IntegrationTestBase
         var customerId = await CreateCustomerAsync();
         var create = await Client.PostAsJsonAsync("/api/operational-projects", new
         {
+            projectManagerUserId = UserIdOf(Client),
             name = $"Nested design cleanup {Guid.NewGuid():N}",
             customerId,
         });
@@ -1462,6 +1491,7 @@ public class OperationalProjectsControllerTests : IntegrationTestBase
         var customerId = await CreateCustomerAsync();
         var create = await Client.PostAsJsonAsync("/api/operational-projects", new
         {
+            projectManagerUserId = UserIdOf(Client),
             name = $"Stale blocker {Guid.NewGuid():N}",
             customerId,
         });
@@ -1499,6 +1529,7 @@ public class OperationalProjectsControllerTests : IntegrationTestBase
         var customerId = await CreateCustomerAsync();
         var create = await Client.PostAsJsonAsync("/api/operational-projects", new
         {
+            projectManagerUserId = UserIdOf(Client),
             name = $"File blocker {Guid.NewGuid():N}",
             customerId,
         });
@@ -1540,6 +1571,7 @@ public class OperationalProjectsControllerTests : IntegrationTestBase
         var customerId = await CreateCustomerAsync();
         var create = await Client.PostAsJsonAsync("/api/operational-projects", new
         {
+            projectManagerUserId = UserIdOf(Client),
             name = $"Unverified Drive folder {Guid.NewGuid():N}",
             customerId,
         });
@@ -1584,6 +1616,7 @@ public class OperationalProjectsControllerTests : IntegrationTestBase
         var customerId = await CreateCustomerAsync();
         var create = await Client.PostAsJsonAsync("/api/operational-projects", new
         {
+            projectManagerUserId = UserIdOf(Client),
             name = $"Alert deletion {Guid.NewGuid():N}",
             customerId,
         });
@@ -1653,6 +1686,7 @@ public class OperationalProjectsControllerTests : IntegrationTestBase
         var customerId = await CreateCustomerAsync();
         var create = await Client.PostAsJsonAsync("/api/operational-projects", new
         {
+            projectManagerUserId = UserIdOf(Client),
             name = $"Stale row version {Guid.NewGuid():N}",
             customerId,
         });
@@ -1687,6 +1721,7 @@ public class OperationalProjectsControllerTests : IntegrationTestBase
         var customerId = await CreateCustomerAsync();
         var create = await Client.PostAsJsonAsync("/api/operational-projects", new
         {
+            projectManagerUserId = UserIdOf(Client),
             name = $"Missing row version {Guid.NewGuid():N}",
             customerId,
         });
@@ -1751,6 +1786,7 @@ public class OperationalProjectsControllerTests : IntegrationTestBase
         var customerId = await CreateCustomerAsync();
         var create = await Client.PostAsJsonAsync("/api/operational-projects", new
         {
+            projectManagerUserId = UserIdOf(Client),
             name = $"Survey child deletion {Guid.NewGuid():N}",
             customerId,
         });

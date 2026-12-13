@@ -1,6 +1,6 @@
 /// <reference types="node" />
 import { confirmAction } from "../fixtures/confirmation";
-import { test, expect, TEST_USERS } from "../fixtures/auth";
+import { test, expect, TEST_USERS, actorId } from "../fixtures/auth";
 import JSZip from "jszip";
 import { createApprovedInvestmentRate, retireInvestmentRate } from "../fixtures/materialRate";
 import { hardDeleteBusinessRoot } from "../fixtures/hardDelete";
@@ -85,6 +85,7 @@ test.describe.serial("quote document management", () => {
       const customerResponse = await api.post("/api/customers", {
         headers,
         data: {
+          ownerUserId: actorId(headers),
           type: "Individual",
           name: `NIH-430 Customer ${unique}`,
           sourceCode: "marketing",
@@ -102,6 +103,7 @@ test.describe.serial("quote document management", () => {
       const opportunityResponse = await api.post("/api/opportunities", {
         headers,
         data: {
+          ownerUserId: actorId(headers),
           name: `NIH-430 Opportunity ${unique}`,
           customerId,
           estimatedValue: 430_000_000,
@@ -305,6 +307,7 @@ test.describe.serial("quote document management", () => {
       const customerResponse = await api.post("/api/customers", {
         headers,
         data: {
+          ownerUserId: actorId(headers),
           type: "Individual",
           name: `NIH-430 BOQ Customer ${unique}`,
           sourceCode: "marketing",
@@ -321,7 +324,11 @@ test.describe.serial("quote document management", () => {
 
       const projectResponse = await api.post("/api/operational-projects", {
         headers,
-        data: { name: `NIH-430 BOQ Project ${unique}`, customerId },
+        data: {
+          projectManagerUserId: actorId(headers),
+          name: `NIH-430 BOQ Project ${unique}`,
+          customerId,
+        },
       });
       expect(projectResponse.status(), await projectResponse.text()).toBe(201);
       projectId = (await projectResponse.json()).id as number;
@@ -329,6 +336,7 @@ test.describe.serial("quote document management", () => {
       const opportunityResponse = await api.post("/api/opportunities", {
         headers,
         data: {
+          ownerUserId: actorId(headers),
           name: `NIH-430 BOQ Opportunity ${unique}`,
           customerId,
           operationalProjectId: projectId,

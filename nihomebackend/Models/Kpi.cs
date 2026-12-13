@@ -41,8 +41,6 @@ public class KpiPosition : IConcurrencyTracked
     public bool IsActive { get; set; } = true;
     /// <summary>Overrides <see cref="KpiSettings.QuantitativeSharePercent"/> for this position.</summary>
     public int? QuantitativeSharePercent { get; set; }
-    /// <summary>Role whose holder in the employee's department scores the manager part.</summary>
-    public string EvaluatorRoleCode { get; set; } = string.Empty;
     public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
     public int? UpdatedByUserId { get; set; }
     public byte[] RowVersion { get; set; } = [];

@@ -48,7 +48,8 @@ public interface IConstructionOperationsService
     Task<ConstructionQsBatchResponse?> DecideQsAsync(int projectId, int id, CmDecisionRequest request, int userId, CancellationToken ct);
 }
 
-public sealed class ConstructionOperationsService(AppDbContext db, IProcurementService procurement) : IConstructionOperationsService
+public sealed class ConstructionOperationsService(AppDbContext db, IProcurementService procurement, IPermissionService permissions)
+    : IConstructionOperationsService
 {
     public async Task<ConstructionPreparationResponse?> GetPreparationAsync(int projectId, CancellationToken ct)
     {
@@ -242,7 +243,6 @@ public sealed class ConstructionOperationsService(AppDbContext db, IProcurementS
             {
                 x.Id,
                 Name = x.FullName ?? x.Email,
-                IsProcurement = x.RoleEntity != null && x.RoleEntity.Code == RbacRoleCodes.Procurement,
                 RoleCode = x.RoleEntity != null ? x.RoleEntity.Code : x.Role.ToString(),
                 RoleName = x.RoleEntity != null ? x.RoleEntity.Name : x.Role.ToString(),
                 RoleLabelKey = x.RoleEntity != null ? x.RoleEntity.LabelKey : null,
@@ -252,7 +252,8 @@ public sealed class ConstructionOperationsService(AppDbContext db, IProcurementS
             .OrderBy(x => x.Name)
             .ToListAsync(ct);
         var siteUsers = users.Select(x => new ConstructionResourceUserReferenceResponse(x.Id, x.Name, x.RoleCode, x.RoleName, x.RoleLabelKey, x.DepartmentId, x.DepartmentLabelKey)).ToList();
-        var procurementUsers = users.Where(x => x.IsProcurement)
+        var buyerIds = await permissions.FilterByRolePermissionAsync(users.Select(x => x.Id).ToList(), ProcurementService.BuyerPermission, ct);
+        var procurementUsers = users.Where(x => buyerIds.Contains(x.Id))
             .Select(x => new ConstructionResourceUserReferenceResponse(x.Id, x.Name, x.RoleCode, x.RoleName, x.RoleLabelKey, x.DepartmentId, x.DepartmentLabelKey)).ToList();
         return new ConstructionResourceReferenceDataResponse(boqLines, siteUsers, procurementUsers);
     }
@@ -611,10 +612,8 @@ public sealed class ConstructionOperationsService(AppDbContext db, IProcurementS
         {
             if (!await IsActiveProjectUserAsync(projectId, procurementUserId, ct))
                 throw new ConstructionOperationException("Người mua hàng được phân công phải là thành viên đang hoạt động của dự án.");
-            var hasProcurementRole = await db.Users.AsNoTracking().AnyAsync(x => x.Id == procurementUserId && x.IsActive &&
-                x.RoleEntity != null && x.RoleEntity.Code == RbacRoleCodes.Procurement, ct);
-            if (!hasProcurementRole)
-                throw new ConstructionOperationException("Người mua hàng được phân công phải giữ vai trò PROCUREMENT.");
+            if (!await permissions.HasAsync(procurementUserId, ProcurementService.BuyerPermission, ct))
+                throw new ConstructionOperationException("Người mua hàng được phân công phải là người được cấp quyền mua hàng ở Phân quyền.");
         }
     }
 

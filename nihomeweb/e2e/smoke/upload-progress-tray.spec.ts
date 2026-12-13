@@ -1,4 +1,4 @@
-import { expect, test, TEST_USERS } from "../fixtures/auth";
+import { expect, test, TEST_USERS, actorId } from "../fixtures/auth";
 import { execSql } from "../fixtures/db";
 import { createOwnCustomer } from "../fixtures/designProjects";
 import { hardDeleteBusinessRoot } from "../fixtures/hardDelete";
@@ -34,13 +34,18 @@ test("the upload tray shows progress, cancels without saving and confirms a fini
   try {
     const project = await api.post("/api/operational-projects", {
       headers,
-      data: { customerId, name: "NICON – Nhà xưởng Long An giai đoạn 1" },
+      data: {
+        projectManagerUserId: actorId(headers),
+        customerId,
+        name: "NICON – Nhà xưởng Long An giai đoạn 1",
+      },
     });
     expect(project.status(), await project.text()).toBe(201);
     projectId = (await project.json()).id;
     const contract = await api.post("/api/contracts", {
       headers,
       data: {
+        ownerUserId: actorId(headers),
         customerId,
         operationalProjectId: projectId,
         direction: "Upstream",

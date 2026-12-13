@@ -520,14 +520,6 @@
     "ja": "選択した顧客の担当営業を自動的に引き継ぎます。"
   },
   {
-    "key": "contracts.ownerCurrentUserFallback",
-    "category": "contracts",
-    "vi": "Người tạo hợp đồng",
-    "en": "Contract creator",
-    "zh": "合同创建者",
-    "ja": "契約作成者"
-  },
-  {
     "key": "contracts.field.status",
     "category": "contracts",
     "vi": "Trạng thái",

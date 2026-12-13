@@ -1,4 +1,4 @@
-import { expect, test, TEST_USERS } from "../fixtures/auth";
+import { expect, test, TEST_USERS, actorId } from "../fixtures/auth";
 import { hardDeleteBusinessRoot } from "../fixtures/hardDelete";
 import { passGate1 } from "../fixtures/opportunityGate";
 
@@ -19,6 +19,7 @@ test("agreed opportunity value creates an upstream contract without a quote", as
     const customerResponse = await api.post("/api/customers", {
       headers,
       data: {
+        ownerUserId: actorId(headers),
         type: "Individual",
         name: `Khách hàng đã chốt giá ${suffix}`,
         sourceCode: "referral",
@@ -34,6 +35,7 @@ test("agreed opportunity value creates an upstream contract without a quote", as
     const opportunityResponse = await api.post("/api/opportunities", {
       headers,
       data: {
+        ownerUserId: actorId(headers),
         name: `Thiết kế văn phòng chị Lan ${suffix}`,
         customerId,
         estimatedValue: 500_000_000,

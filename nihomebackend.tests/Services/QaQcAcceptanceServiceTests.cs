@@ -27,7 +27,7 @@ public sealed class QaQcAcceptanceServiceTests : IDisposable
             StartedAt = DateTime.UtcNow.AddYears(-1),
         });
         _db.SaveChanges();
-        _sut = new QaQcAcceptanceService(_db, new ConstructionOperationsService(_db, new Mock<IProcurementService>().Object));
+        _sut = new QaQcAcceptanceService(_db, new ConstructionOperationsService(_db, new Mock<IProcurementService>().Object, new PermissionService(_db)));
     }
 
     public void Dispose() => _db.Dispose();
@@ -220,7 +220,7 @@ public sealed class QaQcAcceptanceServiceTests : IDisposable
     [Fact]
     public async Task A_returned_draft_with_history_cannot_be_deleted_but_a_new_draft_can()
     {
-        var operations = new ConstructionOperationsService(_db, new Mock<IProcurementService>().Object);
+        var operations = new ConstructionOperationsService(_db, new Mock<IProcurementService>().Object, new PermissionService(_db));
         var id = await DossierAsync(QaQcDossierStatus.Draft);
         Assert.True((await operations.GetDossierDeletionImpactAsync(ProjectId, id, Author, false, default))!.CanDelete);
         _db.QaQcDossierReviews.Add(new QaQcDossierReview { QaQcDossierId = id, Action = QaQcReviewAction.SiteReturned, ActorUserId = Site, Comment = "Thiếu ảnh" });

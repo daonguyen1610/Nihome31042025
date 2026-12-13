@@ -1,4 +1,4 @@
-import { test, expect, TEST_USERS } from "../fixtures/auth";
+import { test, expect, TEST_USERS, actorId } from "../fixtures/auth";
 import { createOwnCustomer } from "../fixtures/designProjects";
 import { hardDeleteBusinessRoot } from "../fixtures/hardDelete";
 
@@ -84,13 +84,18 @@ test("template tabs preserve drafts and submission delivers the confirmed approv
     customerId = await createOwnCustomer(api, headers, "NICON approval email");
     let response = await api.post("/api/operational-projects", {
       headers: writes(),
-      data: { name: "NICON nhà máy An Phú – duyệt giá MEP", customerId },
+      data: {
+        projectManagerUserId: actorId(writes()),
+        name: "NICON nhà máy An Phú – duyệt giá MEP",
+        customerId,
+      },
     });
     expect(response.ok(), await response.text()).toBeTruthy();
     projectId = (await response.json()).id;
     response = await api.post("/api/opportunities", {
       headers: writes(),
       data: {
+        ownerUserId: actorId(writes()),
         name: "Cải tạo cơ điện nhà máy An Phú",
         customerId,
         operationalProjectId: projectId,
@@ -155,6 +160,9 @@ test("template tabs preserve drafts and submission delivers the confirmed approv
     await page.getByRole("button", { name: "Gửi duyệt", exact: true }).click();
     await page.getByRole("alertdialog").getByRole("button", { name: "Tiếp tục" }).click();
     const dialog = page.getByRole("dialog");
+    // Nobody is preselected: the email is shown once the sender picks the approver.
+    await dialog.getByRole("combobox", { name: "Người duyệt" }).click();
+    await page.getByRole("option", { name: new RegExp(lead.name) }).click();
     // No address is typed: the email goes to the chosen approver's account address.
     await expect(dialog.getByLabel("Người nhận", { exact: true })).toHaveCount(0);
     await expect(dialog).toContainText(marker);
@@ -181,6 +189,8 @@ test("template tabs preserve drafts and submission delivers the confirmed approv
       .filter((contact) => contact.userId !== lead.userId && contact.userId !== officer.id)
       .slice(0, 2);
     expect(copied).toHaveLength(2);
+    await dialog.getByRole("combobox", { name: "Người duyệt" }).click();
+    await page.getByRole("option", { name: new RegExp(lead.name) }).click();
     const confirm = dialog.getByRole("button", { name: "Gửi duyệt và thông báo", exact: true });
     const checklist = dialog.getByTestId("people-checklist");
     for (const contact of copied) {

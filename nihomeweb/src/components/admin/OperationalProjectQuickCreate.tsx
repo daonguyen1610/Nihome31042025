@@ -3,6 +3,10 @@ import { Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { SearchableSelect } from "@/components/ui/searchable-select";
+import { usePermissions } from "@/hooks/usePermissions";
+import { useResponsibleOptions } from "@/hooks/useResponsibleOptions";
+import { ADMIN_PERMS } from "@/lib/adminPermissions";
 import { useI18n } from "@/lib/i18n";
 import { isImeComposing } from "@/lib/utils";
 import { useUiError } from "@/hooks/useUiError";
@@ -27,6 +31,9 @@ export function OperationalProjectQuickCreate({
   const { t } = useI18n();
   const uiError = useUiError();
   const inputId = useId();
+  const { has } = usePermissions();
+  const managerOptions = useResponsibleOptions(has(ADMIN_PERMS.operationalProjectsViewAll));
+  const [managerId, setManagerId] = useState<number | null>(null);
   const [open, setOpen] = useState(false);
   const [code, setCode] = useState("");
   const [name, setName] = useState("");
@@ -55,6 +62,10 @@ export function OperationalProjectQuickCreate({
       setError(t("opportunities.project.quickNameRequired"));
       return;
     }
+    if (!managerId) {
+      setError(t("people.managerRequired"));
+      return;
+    }
     setSaving(true);
     setError(null);
     try {
@@ -62,6 +73,7 @@ export function OperationalProjectQuickCreate({
         code: code.trim().toUpperCase() || null,
         name: trimmed,
         customerId,
+        projectManagerUserId: managerId,
       });
       setOpen(false);
       onCreated(data);
@@ -139,6 +151,21 @@ export function OperationalProjectQuickCreate({
             onKeyDown={onKeyDown}
           />
         </div>
+      </div>
+      <div className="space-y-1">
+        <Label htmlFor={`${inputId}-manager`}>{t("operationalProjects.field.manager")} *</Label>
+        <SearchableSelect
+          value={managerId ? String(managerId) : ""}
+          onChange={(value) => {
+            setManagerId(Number(value));
+            setError(null);
+          }}
+          id={`${inputId}-manager`}
+          ariaLabel={t("operationalProjects.field.manager")}
+          placeholder={t("people.select")}
+          options={managerOptions}
+          disabled={saving}
+        />
       </div>
       <p id={`${inputId}-help`} className="text-xs text-muted-foreground">
         {t("opportunities.project.quickCustomerHelp")} {t("opportunities.project.quickCodeHelp")}

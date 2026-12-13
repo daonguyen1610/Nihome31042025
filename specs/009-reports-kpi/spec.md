@@ -36,7 +36,7 @@ Các sơ đồ dưới đây vẽ luồng đã giao, lấy từ User Story 2 đ�
 ```mermaid
 flowchart TD
   A["Bản ghi nguồn: công việc Đã xác nhận KPI, hồ sơ nguồn đã duyệt"] --> B["Tính phần định lượng, mặc định 70%: điểm từ 0 đến 120"]
-  B --> C["Trưởng bộ phận cùng phòng hoặc BGĐ chấm 5 tiêu chí, mặc định 30%"]
+  B --> C["Người có quyền chấm KPI chấm 5 tiêu chí, mặc định 30%"]
   C --> D{"Điều kiện khóa kỳ"}
   D -->|"Thiếu đánh giá, không có số liệu định lượng, khiếu nại còn mở, loại trừ chưa duyệt, thiếu mục tiêu hoặc dữ liệu nguồn lỗi"| E["Server từ chối khóa"]
   E --> B
@@ -113,7 +113,7 @@ Hệ thống tính điểm tháng gồm phần định lượng (mặc định 7
 
 ### User Story 3 - Quản lý chấm và khóa kỳ (Priority: P1)
 
-Trưởng bộ phận cùng phòng hoặc BGĐ chấm 5 tiêu chí (0 đến 100). HCNS khóa kỳ.
+Người có quyền `analytics.kpi.review` chấm 5 tiêu chí (0 đến 100), không phân biệt phòng. HCNS khóa kỳ.
 
 **Why this priority**: kết quả cuối cùng cần chốt và bất biến.
 
@@ -126,7 +126,7 @@ Trưởng bộ phận cùng phòng hoặc BGĐ chấm 5 tiêu chí (0 đến 100
 3. **Given** kỳ đã khóa, **Then** giữ nguyên kết quả, mục tiêu, tỷ lệ và tên chỉ số, kể cả khi cấu hình đổi sau. Không mở khóa lại được.
 4. **Given** khi tính hoặc khóa tháng đã qua, **Then** hệ thống chỉ lấy người có kỳ KPI trong tháng đó.
 5. **Given** người đánh giá đang chấm, **Then** thấy số công việc phòng ban của nhân viên đến hạn trong tháng: đúng hạn, trễ hạn, chưa đến hạn.
-6. **Given** nhân viên, **Then** thấy KPI của mình. Trưởng bộ phận thấy thêm người mình được chấm. Người có quyền xem toàn bộ thấy mọi người.
+6. **Given** nhân viên, **Then** thấy KPI của mình. Người có quyền chấm KPI thấy thêm người mình được chấm. Người có quyền xem toàn bộ thấy mọi người.
 
 ---
 
@@ -141,7 +141,7 @@ Bản ghi trễ không do lỗi của nhân viên được đề nghị loại t
 **Acceptance Scenarios**:
 
 1. **Given** đề nghị loại trừ, **Then** có chỉ số, bản ghi, lý do từ danh mục `kpi_exclusion_reason` và ghi giải thích.
-2. **Given** BGĐ, **Then** duyệt hoặc từ chối mọi bản ghi. PM chỉ duyệt bản ghi thuộc dự án mình quản lý. Cả hai cần quyền `analytics.kpi.exclusions.approve` và ghi chú.
+2. **Given** người có quyền `analytics.kpi.exclusions.approve-any` (mặc định BGĐ), **Then** duyệt hoặc từ chối mọi bản ghi. PM chỉ duyệt bản ghi thuộc dự án mình quản lý. Cả hai cần quyền `analytics.kpi.exclusions.approve` và ghi chú.
 3. **Given** người đề nghị hoặc chính người được chấm, **When** tự duyệt, **Then** server từ chối.
 4. **Given** duyệt, **Then** duyệt và tính lại kỳ cùng thành công hoặc cùng không lưu. Bản ghi chuyển sang phần đã loại trừ của bằng chứng. Bản ghi dữ liệu lỗi được loại trừ thì chỉ số hết lỗi.
 5. **Given** khiếu nại sau hạn (mặc định 2 ngày sau khi tháng kết thúc, cấu hình được), **Then** server từ chối.
@@ -188,7 +188,7 @@ Chỉ quản trị viên và BGĐ cấu hình vị trí, chỉ số, tiêu chí,
 - **FR-005** (Implemented): Trạng thái chỉ số MUST gồm Đã tính, Thiếu dữ liệu nguồn, Chưa có nguồn dữ liệu, Thiếu cấu hình mục tiêu, Dữ liệu nguồn lỗi. Hai trạng thái sau MUST chặn khóa kỳ.
 - **FR-006** (Implemented): Chỉ công việc Đã xác nhận KPI MUST được tính KPI. Hệ thống MUST NOT tính bản nháp hoặc dữ liệu chưa đồng bộ.
 - **FR-007** (Implemented): Mỗi chỉ số MUST liệt kê bản ghi nguồn theo mã, tên và giá trị đóng góp, và MUST tính lại cho cùng kết quả với cùng đầu vào.
-- **FR-008** (Implemented): Không ai MUST tự chấm KPI của mình. Người chấm MUST có quyền `analytics.kpi.review` và là vai trò chấm của vị trí (mặc định Trưởng bộ phận cùng phòng) hoặc Ban giám đốc.
+- **FR-008** (Implemented): Không ai MUST tự chấm KPI của mình. Người chấm MUST có quyền `analytics.kpi.review`; vai trò và phòng không quyết định ai chấm, nên vị trí KPI không còn vai trò chấm riêng.
 - **FR-009** (Implemented): Khóa kỳ MUST chỉ thành công khi đủ đánh giá quản lý, có ít nhất một chỉ số định lượng có số liệu (khi bật cài đặt này, mặc định bật), tháng đã kết thúc, điểm đã tính lại sau ngày cuối tháng, sau lần đổi cấu hình và sau loại trừ đã duyệt, lý do khóa từ 3 ký tự, không còn khiếu nại mở, không còn đề nghị loại trừ chưa duyệt, không còn chỉ số thiếu mục tiêu hoặc dữ liệu lỗi. Kỳ đã khóa MUST bất biến và MUST NOT mở khóa lại. Ngày khóa (mặc định ngày 5 tháng sau) là hạn hiển thị, không chặn khóa trễ.
 - **FR-010** (Implemented): Loại trừ MUST dùng lý do từ danh mục `kpi_exclusion_reason` trong Danh mục dùng chung. Người đề nghị và người được chấm MUST NOT duyệt. Duyệt và tính lại MUST cùng thành công hoặc cùng không lưu.
 - **FR-011** (Implemented): Khiếu nại MUST nhận đến hết số ngày cấu hình sau khi tháng kết thúc. Khiếu nại mở MUST chặn khóa kỳ của nhân viên đó.

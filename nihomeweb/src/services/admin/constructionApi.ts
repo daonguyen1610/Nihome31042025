@@ -1,3 +1,4 @@
+import type { PersonIdentity } from "@/lib/people";
 import type { WorkPackageApprovalPreview, WorkPackageApprovalRecipients } from "./types/content";
 import api from "@/lib/api";
 import { withIdempotencyKey } from "@/lib/api";
@@ -215,6 +216,10 @@ export const constructionApi = {
       `/operational-projects/${projectId}/procurement/material-requests${suffix ? `?${suffix}` : ""}`,
     );
   },
+  listProcurementBuyers: (projectId: number) =>
+    api.get<Array<PersonIdentity & { userId: number; userName: string }>>(
+      `/operational-projects/${projectId}/procurement/buyers`,
+    ),
   listProjectBoqRevisions: (projectId: number, params: ProjectBoqRevisionListParams = {}) =>
     api.get<ProjectBoqRevisionListResponse>(
       `/operational-projects/${projectId}/procurement/boq-revisions`,

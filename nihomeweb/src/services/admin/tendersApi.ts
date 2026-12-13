@@ -19,6 +19,7 @@ import type {
   TenderStatisticsParams,
   TenderStatisticsResponse,
   TenderAssigneeOptionResponse,
+  TenderBidPlanLeadOptions,
   TenderListParams,
   TenderListResponse,
   TenderResponse,
@@ -105,6 +106,8 @@ export const tendersApi = {
   },
   listTenderAssigneeOptions: () =>
     api.get<TenderAssigneeOptionResponse[]>("/tenders/assignee-options"),
+  listBidPlanLeadOptions: () =>
+    api.get<TenderBidPlanLeadOptions[]>("/tenders/bid-plan-lead-options"),
   createTender: (body: CreateTenderRequest) => api.post<TenderResponse>("/tenders", body),
   updateTender: (id: number, body: UpdateTenderRequest) =>
     api.put<TenderResponse>(`/tenders/${id}`, body),

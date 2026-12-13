@@ -58,6 +58,7 @@ public class ContractSourceLeadsTests(NihomeWebApplicationFactory factory) : Int
         await AuthTestHelper.AuthenticateAsync(Client, AuthTestHelper.LoginAsSuperAdminAsync);
         var leadResponse = await Client.PostAsJsonAsync("/api/leads", new
         {
+            ownerUserId = UserIdOf(Client),
             name = "Khảo sát mở rộng nhà xưởng Long Thành",
             email = $"lead-{Guid.NewGuid():N}@example.test",
             sourceCode = "referral",

@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { test, expect, TEST_USERS } from "../fixtures/auth";
+import { test, expect, TEST_USERS, actorId } from "../fixtures/auth";
 import { hardDeleteBusinessRoot } from "../fixtures/hardDelete";
 
 const LIMITS = "/api/site-settings/upload-limits";
@@ -53,6 +53,7 @@ test("tender and capability upload limits set in Settings stop wrong files befor
     const customer = await api.post("/api/customers", {
       headers,
       data: {
+        ownerUserId: actorId(headers),
         type: "Individual",
         name: `Chủ đầu tư nhà xưởng ${unique}`,
         sourceCode: "marketing",
@@ -63,13 +64,19 @@ test("tender and capability upload limits set in Settings stop wrong files befor
     customerId = (await customer.json()).id as number;
     const project = await api.post("/api/operational-projects", {
       headers,
-      data: { name: `Nhà xưởng Bình Dương ${unique}`, customerId },
+      data: {
+        projectManagerUserId: actorId(headers),
+        name: `Nhà xưởng Bình Dương ${unique}`,
+        customerId,
+      },
     });
     expect(project.status(), await project.text()).toBe(201);
     projectId = (await project.json()).id as number;
     const tender = await api.post("/api/tenders", {
       headers,
       data: {
+        preparerUserId: actorId(headers),
+        invitationReceivedByUserId: actorId(headers),
         name: `Gói thầu thi công nhà xưởng ${unique}`,
         customerId,
         operationalProjectId: projectId,

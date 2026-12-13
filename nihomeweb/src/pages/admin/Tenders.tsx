@@ -3,6 +3,7 @@ import { DEFAULT_REMINDER_DAYS, ReminderDaysField } from "@/components/admin/Rem
 import { getUiError } from "@/lib/apiError";
 import { collectLookupPages } from "@/lib/pagination";
 import { FieldScope } from "@/components/ui/field-scope";
+import { useResponsibleOptions, withCurrentPerson } from "@/hooks/useResponsibleOptions";
 import { personOption } from "@/lib/people";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
@@ -55,6 +56,7 @@ import {
   adminApi,
   TENDER_STATUSES,
   type CreateTenderRequest,
+  type TenderBidPlanLeadOptions,
   type CustomerResponse,
   type DeletionImpactResponse,
   type OperationalProjectListItemResponse,
@@ -63,7 +65,6 @@ import {
   type TenderResponse,
   type TenderStatus,
   type TenderStatisticsParams,
-  type UserDirectoryItemResponse,
 } from "@/services/adminApi";
 import { formatDate as formatDateInZone } from "@/lib/displaySettings";
 
@@ -86,10 +87,13 @@ const TENDER_FIELDS = [
   "invitationReceivedAt",
   "invitationSource",
   "deadline",
+  "preparer",
+  "receiver",
 ] as const;
 type TenderField = (typeof TENDER_FIELDS)[number];
 type TenderFieldErrors = Partial<Record<TenderField, string>>;
 
+const NO_BID_PLAN_LEAD = "none";
 const emptyCreate = (): CreateTenderRequest => ({
   name: "",
   customerId: 0,
@@ -142,7 +146,19 @@ const AdminTenders = () => {
   );
   const [filtersOpen, setFiltersOpen] = useState(false);
   const canManage = has(ADMIN_PERMS.tendersManage);
-  const canPickPreparer = has(ADMIN_PERMS.peopleDirectory);
+  const personOptions = useResponsibleOptions(true);
+  useEffect(() => {
+    if (!canManage) return;
+    adminApi
+      .listBidPlanLeadOptions()
+      .then(({ data }) => setBidPlanOptions(data))
+      .catch((reason) =>
+        toast({ title: t("common.error"), description: uiError(reason), variant: "destructive" }),
+      );
+  }, [canManage, t, toast, uiError]);
+  const [bidPlanOptions, setBidPlanOptions] = useState<TenderBidPlanLeadOptions[]>([]);
+  // Per department code: the picked lead's id, or NO_BID_PLAN_LEAD to hand that department nothing.
+  const [bidPlanLeads, setBidPlanLeads] = useState<Record<string, string>>({});
 
   // Row-click / card-click on the list opens the NIH-97 detail page. The
   // previous quick-view dialog has been removed since the detail page now
@@ -230,7 +246,6 @@ const AdminTenders = () => {
       ? [...customers, reportCustomer]
       : customers;
   const [projects, setProjects] = useState<OperationalProjectListItemResponse[]>([]);
-  const [preparers, setPreparers] = useState<UserDirectoryItemResponse[]>([]);
   const [lookupFailed, setLookupFailed] = useState(false);
   const [lookupRevision, setLookupRevision] = useState(0);
   useEffect(() => {
@@ -249,19 +264,11 @@ const AdminTenders = () => {
       } catch {
         if (!cancelled) setLookupFailed(true);
       }
-      if (canPickPreparer) {
-        try {
-          const { data } = await adminApi.getPeopleDirectory();
-          if (!cancelled) setPreparers(data.items.filter((u) => u.isActive));
-        } catch {
-          if (!cancelled) setLookupFailed(true);
-        }
-      }
     })();
     return () => {
       cancelled = true;
     };
-  }, [canPickPreparer, lookupRevision]);
+  }, [lookupRevision]);
   const customerOptions = useMemo(
     () => customerSelectOptions(customers, t("customers.field.taxId")),
     [customers, t],
@@ -295,6 +302,7 @@ const AdminTenders = () => {
 
   const openCreate = () => {
     setEditingDetail(null);
+    setBidPlanLeads({});
     setForm(emptyCreate());
     setFormError(null);
     setShowFieldErrors(false);
@@ -345,6 +353,8 @@ const AdminTenders = () => {
       errors.invitationReceivedAt = t("tenders.form.invitationReceivedRequired");
     if (!form.invitationSource.trim())
       errors.invitationSource = t("tenders.form.invitationSourceRequired");
+    if (!isEdit && !form.preparerUserId) errors.preparer = t("people.ownerRequired");
+    if (!isEdit && !form.invitationReceivedByUserId) errors.receiver = t("people.receiverRequired");
     if (!form.submissionDeadline) errors.deadline = t("tenders.form.deadlineMissing");
     else if (
       form.invitationReceivedAt &&
@@ -398,6 +408,12 @@ const AdminTenders = () => {
           invitationReceivedAt: form.invitationReceivedAt,
           invitationReference: form.invitationReference?.trim() || null,
           invitationSource: form.invitationSource.trim(),
+          invitationReceivedByUserId: form.invitationReceivedByUserId,
+          bidPlanLeadUserIds: Object.fromEntries(
+            Object.entries(bidPlanLeads)
+              .filter(([, userId]) => userId !== NO_BID_PLAN_LEAD)
+              .map(([code, userId]) => [code, Number(userId)]),
+          ),
           invitationPortalUrl: form.invitationPortalUrl?.trim() || null,
           submissionDeadline: form.submissionDeadline,
           deadlineReminderDays: form.deadlineReminderDays,
@@ -1080,23 +1096,74 @@ const AdminTenders = () => {
             </div>
 
             <div className="grid gap-3 md:grid-cols-2">
-              <FieldScope className="space-y-1">
-                <Label>{t("tenders.field.preparer")}</Label>
-                {canPickPreparer ? (
-                  <SearchableSelect
-                    value={form.preparerUserId ? String(form.preparerUserId) : ""}
-                    onChange={(v) => setForm({ ...form, preparerUserId: v ? Number(v) : null })}
-                    disabled={editLocked}
-                    ariaLabel={t("people.select")}
-                    options={[...preparers.map((user) => personOption(user, t))]}
-                  />
-                ) : (
-                  <Input
-                    value={editingDetail?.preparerName ?? t("tenders.form.preparerReadOnlyHint")}
-                    disabled
-                  />
-                )}
+              <FieldScope className="space-y-1" data-form-field="preparer">
+                <Label>{t("tenders.field.preparer")} *</Label>
+                <SearchableSelect
+                  value={form.preparerUserId ? String(form.preparerUserId) : ""}
+                  onChange={(v) => setForm({ ...form, preparerUserId: v ? Number(v) : null })}
+                  disabled={editLocked}
+                  ariaLabel={t("tenders.field.preparer")}
+                  placeholder={t("people.select")}
+                  options={withCurrentPerson(
+                    personOptions,
+                    editingDetail?.preparerUserId,
+                    editingDetail?.preparerName,
+                  )}
+                />
+                {fieldError("preparer")}
               </FieldScope>
+              <FieldScope className="space-y-1" data-form-field="receiver">
+                <Label>{t("tenders.field.invitationReceivedBy")} *</Label>
+                <SearchableSelect
+                  value={
+                    form.invitationReceivedByUserId ? String(form.invitationReceivedByUserId) : ""
+                  }
+                  onChange={(v) => setForm({ ...form, invitationReceivedByUserId: Number(v) })}
+                  disabled={editLocked}
+                  ariaLabel={t("tenders.field.invitationReceivedBy")}
+                  placeholder={t("people.select")}
+                  options={withCurrentPerson(
+                    personOptions,
+                    editingDetail?.invitationReceivedByUserId,
+                    editingDetail?.invitationReceivedByName,
+                  )}
+                />
+                {fieldError("receiver")}
+              </FieldScope>
+              {!isEdit && form.operationalProjectId ? (
+                <fieldset className="space-y-2 md:col-span-2">
+                  <legend className="text-sm font-medium">{t("tenders.bidPlan.title")}</legend>
+                  <p className="text-xs text-muted-foreground">{t("tenders.bidPlan.hint")}</p>
+                  <div className="grid gap-3 md:grid-cols-2">
+                    {bidPlanOptions.map((department) => {
+                      const label = t(`rbac.group.${department.departmentCode.toLowerCase()}`);
+                      return (
+                        <FieldScope key={department.departmentCode} className="space-y-1">
+                          <Label>{label}</Label>
+                          {department.users.length ? (
+                            <SearchableSelect
+                              value={bidPlanLeads[department.departmentCode] ?? ""}
+                              onChange={(v) =>
+                                setBidPlanLeads({ ...bidPlanLeads, [department.departmentCode]: v })
+                              }
+                              ariaLabel={label}
+                              placeholder={t("people.select")}
+                              options={[
+                                { value: NO_BID_PLAN_LEAD, label: t("tenders.bidPlan.none") },
+                                ...department.users.map((person) => personOption(person, t)),
+                              ]}
+                            />
+                          ) : (
+                            <p className="text-xs text-muted-foreground">
+                              {t("tenders.bidPlan.noCandidates")}
+                            </p>
+                          )}
+                        </FieldScope>
+                      );
+                    })}
+                  </div>
+                </fieldset>
+              ) : null}
               <FieldScope className="space-y-1">
                 <Label>{t("tenders.field.infoSource")}</Label>
                 <Input

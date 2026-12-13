@@ -15,6 +15,7 @@ public class CrmMultiUserConcurrencyTests : IntegrationTestBase
         var (manager, admin) = await CreateActorClientsAsync();
         using var created = await manager.PostAsJsonAsync("/api/leads", new
         {
+            ownerUserId = UserIdOf(manager),
             name = "Concurrent lead",
             phone = "0901" + Random.Shared.Next(100000, 999999),
             sourceCode = "marketing",
@@ -89,6 +90,7 @@ public class CrmMultiUserConcurrencyTests : IntegrationTestBase
         var (manager, admin) = await CreateActorClientsAsync();
         using var created = await manager.PostAsJsonAsync("/api/customers", new
         {
+            ownerUserId = UserIdOf(manager),
             type = "Company",
             name = "Concurrent company " + Guid.NewGuid().ToString("N")[..6],
             taxId = "TAX-" + Guid.NewGuid().ToString("N")[..8],
@@ -138,6 +140,7 @@ public class CrmMultiUserConcurrencyTests : IntegrationTestBase
         var customerId = customer.GetProperty("id").GetInt32();
         using var created = await manager.PostAsJsonAsync("/api/opportunities", new
         {
+            ownerUserId = UserIdOf(manager),
             name = "Concurrent opportunity",
             customerId,
             estimatedValue = 100_000_000m,
@@ -180,6 +183,7 @@ public class CrmMultiUserConcurrencyTests : IntegrationTestBase
         var customerId = customer.GetProperty("id").GetInt32();
         using var opportunityResponse = await manager.PostAsJsonAsync("/api/opportunities", new
         {
+            ownerUserId = UserIdOf(manager),
             name = "Quote concurrency opportunity",
             customerId,
             estimatedValue = 500_000_000m,
@@ -234,6 +238,7 @@ public class CrmMultiUserConcurrencyTests : IntegrationTestBase
         var customerId = customer.GetProperty("id").GetInt32();
         using var projectResponse = await manager.PostAsJsonAsync("/api/operational-projects", new
         {
+            projectManagerUserId = UserIdOf(manager),
             name = $"Concurrent contract project {Guid.NewGuid():N}",
             customerId,
         });
@@ -322,6 +327,7 @@ public class CrmMultiUserConcurrencyTests : IntegrationTestBase
     {
         using var response = await client.PostAsJsonAsync("/api/customers", new
         {
+            ownerUserId = UserIdOf(client),
             type = "Individual",
             name = "Concurrent customer " + Guid.NewGuid().ToString("N")[..6],
             sourceCode = "marketing",

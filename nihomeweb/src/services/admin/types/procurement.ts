@@ -435,6 +435,7 @@ export interface MaterialAlertEventResponse {
 export interface MaterialAlertResponse {
   id: number;
   operationalProjectId: number;
+  projectManagerUserId?: number | null;
   operationalProjectCode: string;
   operationalProjectName: string;
   customerId: number;

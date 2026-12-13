@@ -31,7 +31,7 @@ public class FinanceServiceTests
         };
         db.AccountingCorrections.Add(correction);
         await db.SaveChangesAsync();
-        var service = new FinanceService(db, Mock.Of<IProjectAccessService>());
+        var service = new FinanceService(db, Mock.Of<IProjectAccessService>(), new PermissionService(db));
 
         await Assert.ThrowsAsync<FinanceOperationException>(() =>
             service.DecideCorrectionAsync(correction.Id, new FinanceDecisionRequest { Approved = true }, userId));

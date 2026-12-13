@@ -24,6 +24,7 @@ public sealed partial class DepartmentWorkPackageService(
 
     private const int MaxPageSize = 100;
     private const string ManagePermission = "work.packages.manage";
+    private const string ManageAllPermission = "work.packages.manage-all";
 
     public async Task<DepartmentWorkPackageListResponse> ListAsync(
         DepartmentWorkPackageQuery query,
@@ -1021,14 +1022,12 @@ public sealed partial class DepartmentWorkPackageService(
             throw Error("Chỉ đầu việc thuộc dự án mới được liên kết với mốc WBS của tiến độ tổng thể.");
         if (request.ApproverUserId == request.AssigneeUserId)
             throw Error("Người duyệt phải khác người phụ trách đầu việc.");
-        if (RequiresIndependentVerification(package, request.KpiDefinitionId) &&
-            (request.ApproverUserId ?? package.LeadUserId) == request.AssigneeUserId)
-            throw Error("Đầu việc cần người xác nhận độc lập khác người phụ trách.");
+        // Nobody is defaulted to the confirmer: the requester picks one. Only a task its own assigner
+        // gave to themselves in an internal package has nobody to confirm it.
+        if (!request.ApproverUserId.HasValue && RequiresConfirmation(package, request.KpiDefinitionId, null, request.AssigneeUserId))
+            throw Error("Hãy chọn người xác nhận đầu việc.");
         if (IsTenderPlanningPackage(package))
         {
-            var verifierId = request.ApproverUserId ?? package.LeadUserId;
-            if (verifierId == request.AssigneeUserId)
-                throw Error("Đầu việc Kế hoạch đấu thầu phải có người duyệt độc lập khác người phụ trách.");
             if (package.PlannedStart.HasValue && AsUtcDate(request.PlannedStart) < AsUtcDate(package.PlannedStart.Value) ||
                 package.PlannedEnd.HasValue && AsUtcDate(request.PlannedEnd) > AsUtcDate(package.PlannedEnd.Value))
                 throw Error("Thời gian đầu việc phải nằm trong khoảng thời gian của nhóm hồ sơ đấu thầu.");
@@ -1469,20 +1468,8 @@ public sealed partial class DepartmentWorkPackageService(
             .Select(item => item.RoleGroupId).SingleOrDefaultAsync(ct);
     }
 
-    private async Task<bool> IsAdministratorAsync(int userId, CancellationToken ct)
-    {
-        var user = await db.Users.AsNoTracking().Where(item => item.Id == userId && item.IsActive)
-            .Select(item => new
-            {
-                item.Role,
-                RoleCode = item.RoleEntity == null ? null : item.RoleEntity.Code,
-                IsSystem = item.RoleEntity != null && item.RoleEntity.IsSystem && item.RoleEntity.IsActive
-            })
-            .SingleOrDefaultAsync(ct);
-        if (user is null) return false;
-        return user.IsSystem && (user.RoleCode == RbacRoleCodes.Admin || user.RoleCode == RbacRoleCodes.SuperAdmin) ||
-            user.Role is UserRole.ADMIN or UserRole.SUPER_ADMIN;
-    }
+    private Task<bool> IsAdministratorAsync(int userId, CancellationToken ct) =>
+        permissions.HasAsync(userId, ManageAllPermission, ct);
 
     private async Task<DepartmentWorkPackageResponse> LoadAndMapAsync(int id, int callerUserId, bool admin, CancellationToken ct)
     {

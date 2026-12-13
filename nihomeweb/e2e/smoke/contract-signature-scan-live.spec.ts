@@ -1,4 +1,4 @@
-import { expect, test, TEST_USERS } from "../fixtures/auth";
+import { expect, test, TEST_USERS, actorId } from "../fixtures/auth";
 import { approveContractReview } from "../fixtures/contracts";
 import { createOwnCustomer } from "../fixtures/designProjects";
 import { hardDeleteBusinessRoot } from "../fixtures/hardDelete";
@@ -19,13 +19,18 @@ test("signing without a scan opens Documents and keeps the approved contract in 
   try {
     const project = await api.post("/api/operational-projects", {
       headers,
-      data: { customerId, name: "NICON – Thiết kế văn phòng trước ký hợp đồng" },
+      data: {
+        projectManagerUserId: actorId(headers),
+        customerId,
+        name: "NICON – Thiết kế văn phòng trước ký hợp đồng",
+      },
     });
     expect(project.status(), await project.text()).toBe(201);
     projectId = (await project.json()).id;
     const created = await api.post("/api/contracts", {
       headers,
       data: {
+        ownerUserId: actorId(headers),
         customerId,
         operationalProjectId: projectId,
         direction: "Upstream",

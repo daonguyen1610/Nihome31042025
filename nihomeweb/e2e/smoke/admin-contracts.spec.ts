@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { test, expect, TEST_USERS } from "../fixtures/auth";
+import { test, expect, TEST_USERS, actorId } from "../fixtures/auth";
 
 /** The filter fields sit behind one toolbar button; open it unless they already show. */
 async function openFilters(page: Page) {
@@ -191,6 +191,7 @@ test("Finance input-contract workspace keeps scope and edits only the financial 
   const customerResponse = await api.post("/api/customers", {
     headers,
     data: {
+      ownerUserId: actorId(headers),
       name: `Input contract customer ${suffix}`,
       type: "Individual",
       sourceCode: "referral",
@@ -205,7 +206,11 @@ test("Finance input-contract workspace keeps scope and edits only the financial 
   const customerId = (await customerResponse.json()).id;
   const projectResponse = await api.post("/api/operational-projects", {
     headers,
-    data: { name: `Input contract project ${suffix}`, customerId },
+    data: {
+      projectManagerUserId: actorId(headers),
+      name: `Input contract project ${suffix}`,
+      customerId,
+    },
   });
   expect(projectResponse.status(), await projectResponse.text()).toBe(201);
   const vendorResponse = await api.post("/api/vendors", {
@@ -222,6 +227,7 @@ test("Finance input-contract workspace keeps scope and edits only the financial 
   const contractResponse = await api.post("/api/contracts", {
     headers,
     data: {
+      ownerUserId: actorId(headers),
       customerId,
       operationalProjectId: (await projectResponse.json()).id,
       direction: "Downstream",
@@ -463,6 +469,7 @@ test("SPA renders /admin/contracts without console errors for SUPER_ADMIN", asyn
   const customerResponse = await api.post("/api/customers", {
     headers,
     data: {
+      ownerUserId: actorId(headers),
       name: `Contract editor customer ${suffix}`,
       type: "Individual",
       sourceCode: "marketing",
@@ -477,12 +484,17 @@ test("SPA renders /admin/contracts without console errors for SUPER_ADMIN", asyn
   const customerId = (await customerResponse.json()).id;
   const projectResponse = await api.post("/api/operational-projects", {
     headers,
-    data: { name: `Contract editor project ${suffix}`, customerId },
+    data: {
+      projectManagerUserId: actorId(headers),
+      name: `Contract editor project ${suffix}`,
+      customerId,
+    },
   });
   expect(projectResponse.status(), await projectResponse.text()).toBe(201);
   const contractResponse = await api.post("/api/contracts", {
     headers,
     data: {
+      ownerUserId: actorId(headers),
       customerId,
       operationalProjectId: (await projectResponse.json()).id,
       direction: "Upstream",

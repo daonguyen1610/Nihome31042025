@@ -3078,7 +3078,6 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             b.HasKey(item => item.Id);
             b.Property(item => item.Code).HasMaxLength(50).IsRequired();
             b.Property(item => item.NameKey).HasMaxLength(160).IsRequired();
-            b.Property(item => item.EvaluatorRoleCode).HasMaxLength(50).IsRequired();
             b.Property(item => item.RowVersion).IsRowVersion();
             b.HasIndex(item => item.Code).IsUnique();
         });

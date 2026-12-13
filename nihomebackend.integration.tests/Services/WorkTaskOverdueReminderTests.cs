@@ -33,9 +33,13 @@ public sealed class WorkTaskOverdueReminderTests(NihomeWebApplicationFactory fac
         await RunAsync(today);
         (await SentAsync(taskId)).Should().HaveCount(1, "a second pass on the same day sends nothing");
 
+        // Every holder of the right gets the second reminder, whatever their department.
+        var escalated = await WithDbAsync(async db => (await new PermissionService(db)
+            .ActiveHoldersAsync(db, "work.packages.receive-overdue")).Append(assigner).Distinct().ToList());
+        escalated.Should().Contain(head);
         await RunAsync(today.AddDays(1));
-        (await SentAsync(taskId)).Should().BeEquivalentTo([
-            (assignee, Reminder), (assignee, Reminder), (assigner, Escalation), (head, Escalation)]);
+        (await SentAsync(taskId)).Should().BeEquivalentTo(
+            escalated.Select(id => (id, Escalation)).Append((assignee, Reminder)).Append((assignee, Reminder)));
 
         await WithDbAsync(async db =>
         {
@@ -45,8 +49,9 @@ public sealed class WorkTaskOverdueReminderTests(NihomeWebApplicationFactory fac
         });
         await RunAsync(today.AddDays(2));
         var afterExtension = await SentAsync(taskId);
-        afterExtension.Should().HaveCount(5);
-        afterExtension.Count(x => x.Template == Escalation).Should().Be(2, "the extended deadline starts again at the first reminder");
+        afterExtension.Should().HaveCount(3 + escalated.Count);
+        afterExtension.Count(x => x.Template == Escalation).Should()
+            .Be(escalated.Count, "the extended deadline starts again at the first reminder");
     }
 
     [Fact]

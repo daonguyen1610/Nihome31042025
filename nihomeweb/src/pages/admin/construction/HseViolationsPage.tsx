@@ -273,10 +273,7 @@ export const HseViolationsPanel = ({ projectId, scope = "execute" }: ScopeProps)
   };
 
   const openCreate = () => {
-    const next = emptyForm();
-    if (project?.projectManagerUserId)
-      next.responsibleSiteUserId = String(project.projectManagerUserId);
-    setForm(next);
+    setForm(emptyForm());
     setFormRecord(null);
     setFormMode("create");
     setFormOpen(true);
@@ -388,11 +385,7 @@ export const HseViolationsPanel = ({ projectId, scope = "execute" }: ScopeProps)
     setDecisionRecord(row);
     setDecisionAction(action);
     setDecisionReason("");
-    setRemediationOwnerId(
-      row.remediationOwnerUserId
-        ? String(row.remediationOwnerUserId)
-        : String(row.responsibleSiteUserId),
-    );
+    setRemediationOwnerId(row.remediationOwnerUserId ? String(row.remediationOwnerUserId) : "");
     setRemediationNote(row.remediationNote ?? "");
   };
 

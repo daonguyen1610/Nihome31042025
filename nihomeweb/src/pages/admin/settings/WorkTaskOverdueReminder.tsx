@@ -8,7 +8,7 @@ export default function WorkTaskOverdueReminder() {
     <DaysSetting
       sectionKey="work-task-overdue"
       icon={BellRing}
-      textKey="myWork.overdue"
+      textKey="myWork.overdueEscalation"
       inputId="work-task-overdue-interval"
       load={myWorkApi.overdueReminderSetting}
       save={myWorkApi.setOverdueReminderSetting}

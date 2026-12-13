@@ -9,9 +9,11 @@ using NihomeBackend.Models.Rbac;
 
 namespace NihomeBackend.Services;
 
-public sealed class FinanceService(AppDbContext db, IProjectAccessService projectAccess) : IFinanceService
+public sealed class FinanceService(AppDbContext db, IProjectAccessService projectAccess, IPermissionService permissions)
+    : IFinanceService
 {
-    private const string AccountantRole = RbacRoleCodes.Accountant;
+    /// <summary>Whoever holds it can be named the accountant in charge of a payment or milestone.</summary>
+    public const string AccountantPermission = "finance.payments.be-accountant";
     private static readonly HashSet<string> CorrectionSourceTypes =
         [nameof(PaymentRequest), nameof(ContractPaymentMilestone), nameof(Contract)];
 
@@ -34,7 +36,8 @@ public sealed class FinanceService(AppDbContext db, IProjectAccessService projec
         var vendors = await db.Vendors.AsNoTracking().Where(vendor => eligibleContracts.Any(contract => contract.VendorId == vendor.Id))
             .OrderBy(vendor => vendor.CompanyName).ThenBy(vendor => vendor.Id)
             .Select(vendor => new PaymentVendorOption(vendor.Id, vendor.VendorCode, vendor.CompanyName)).ToListAsync(ct);
-        var accountants = await db.Users.AsNoTracking().Where(user => user.IsActive && user.RoleEntity != null && user.RoleEntity.Code.ToUpper() == AccountantRole)
+        var accountantIds = await permissions.ActiveHoldersAsync(db, AccountantPermission, ct);
+        var accountants = await db.Users.AsNoTracking().Where(user => accountantIds.Contains(user.Id))
             .OrderBy(user => user.FullName).ThenBy(user => user.Id)
             .Select(user => new PaymentAccountantOption(user.Id, user.FullName,
                 user.RoleEntity!.Code, user.RoleEntity.Name, user.RoleEntity.LabelKey,
@@ -566,10 +569,8 @@ public sealed class FinanceService(AppDbContext db, IProjectAccessService projec
 
     private async Task ValidateAccountantAsync(int userId, CancellationToken ct)
     {
-        var role = await db.Users.AsNoTracking().Where(item => item.Id == userId && item.IsActive)
-            .Select(item => item.RoleEntity != null ? item.RoleEntity.Code : item.Role.ToString()).SingleOrDefaultAsync(ct);
-        if (!string.Equals(role, AccountantRole, StringComparison.OrdinalIgnoreCase))
-            throw new FinanceOperationException("Người được phân công phải là kế toán đang hoạt động.");
+        if (!await permissions.HasAsync(userId, AccountantPermission, ct))
+            throw new FinanceOperationException("Người được phân công phải là người dùng đang hoạt động có quyền làm kế toán phụ trách.");
     }
 
     private static void ValidateAttachment(PaymentAttachmentRequest attachment)

@@ -1,5 +1,5 @@
 /// <reference types="node" />
-import { test, expect, TEST_USERS } from "../fixtures/auth";
+import { test, expect, TEST_USERS, actorId } from "../fixtures/auth";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -38,6 +38,7 @@ test("multi-file upload stores every quote and customer document", async ({
     const customerResponse = await api.post("/api/customers", {
       headers,
       data: {
+        ownerUserId: actorId(headers),
         type: "Individual",
         name: customerName,
         sourceCode: "marketing",
@@ -54,7 +55,11 @@ test("multi-file upload stores every quote and customer document", async ({
 
     const projectResponse = await api.post("/api/operational-projects", {
       headers,
-      data: { name: `Multi-file project ${unique}`, customerId },
+      data: {
+        projectManagerUserId: actorId(headers),
+        name: `Multi-file project ${unique}`,
+        customerId,
+      },
     });
     expect(projectResponse.status(), await projectResponse.text()).toBe(201);
     operationalProjectId = (await projectResponse.json()).id as number;
@@ -62,6 +67,7 @@ test("multi-file upload stores every quote and customer document", async ({
     const opportunityResponse = await api.post("/api/opportunities", {
       headers,
       data: {
+        ownerUserId: actorId(headers),
         name: `Multi-file opportunity ${unique}`,
         customerId,
         operationalProjectId,
