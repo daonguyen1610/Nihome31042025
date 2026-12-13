@@ -2112,30 +2112,6 @@
     "ja": "顧客またはプロジェクトを完全に読み込めませんでした。フォームを閉じて再試行してください。"
   },
   {
-    "key": "contracts.legal.title",
-    "category": "contracts",
-    "vi": "Kích hoạt hợp đồng và thiết lập Pháp lý",
-    "en": "Activate contract and set up permitting",
-    "zh": "激活合同并设置法务许可",
-    "ja": "契約を開始し許認可を設定"
-  },
-  {
-    "key": "contracts.legal.description",
-    "category": "contracts",
-    "vi": "Kiểm tra dữ liệu điền sẵn, điều chỉnh từng giấy phép rồi xác nhận. Hệ thống chỉ tạo dữ liệu sau bước cuối.",
-    "en": "Review the prefilled data, adjust each permit, then confirm. Nothing is created before the final step.",
-    "zh": "检查预填数据并调整每项许可证，然后确认；最后一步前不会创建数据。",
-    "ja": "事前入力された内容と各許認可を確認・調整してから確定してください。最終確定前にはデータを作成しません。"
-  },
-  {
-    "key": "contracts.legal.step.check",
-    "category": "contracts",
-    "vi": "Kiểm tra",
-    "en": "Check",
-    "zh": "检查",
-    "ja": "確認"
-  },
-  {
     "key": "contracts.legal.step.permits",
     "category": "contracts",
     "vi": "Giấy phép",
@@ -2158,62 +2134,6 @@
     "en": "Review",
     "zh": "确认",
     "ja": "確定"
-  },
-  {
-    "key": "contracts.legal.contract",
-    "category": "contracts",
-    "vi": "Hợp đồng",
-    "en": "Contract",
-    "zh": "合同",
-    "ja": "契約"
-  },
-  {
-    "key": "contracts.legal.project",
-    "category": "contracts",
-    "vi": "Dự án",
-    "en": "Project",
-    "zh": "项目",
-    "ja": "プロジェクト"
-  },
-  {
-    "key": "contracts.legal.currentStatus",
-    "category": "contracts",
-    "vi": "Trạng thái hiện tại",
-    "en": "Current status",
-    "zh": "当前状态",
-    "ja": "現在の状態"
-  },
-  {
-    "key": "contracts.legal.package",
-    "category": "contracts",
-    "vi": "Gói công việc Pháp lý",
-    "en": "Legal work package",
-    "zh": "法务工作包",
-    "ja": "法務ワークパッケージ"
-  },
-  {
-    "key": "contracts.legal.packageReuse",
-    "category": "contracts",
-    "vi": "Tái sử dụng gói hiện có",
-    "en": "Reuse existing package",
-    "zh": "复用现有工作包",
-    "ja": "既存パッケージを再利用"
-  },
-  {
-    "key": "contracts.legal.packageCreate",
-    "category": "contracts",
-    "vi": "Tạo khi xác nhận",
-    "en": "Create on confirmation",
-    "zh": "确认时创建",
-    "ja": "確定時に作成"
-  },
-  {
-    "key": "contracts.legal.alreadyActivated",
-    "category": "contracts",
-    "vi": "Hợp đồng này đã được kích hoạt Pháp lý. Hãy tải lại trang để xem trạng thái mới.",
-    "en": "Legal activation already exists for this contract. Reload to see the current status.",
-    "zh": "该合同已完成法务激活，请刷新页面查看最新状态。",
-    "ja": "この契約は既に法務設定済みです。再読み込みして最新状態を確認してください。"
   },
   {
     "key": "contracts.legal.existing",
@@ -2294,14 +2214,6 @@
     "en": "Predecessor",
     "zh": "前置任务",
     "ja": "先行タスク"
-  },
-  {
-    "key": "contracts.legal.confirm",
-    "category": "contracts",
-    "vi": "Xác nhận kích hoạt",
-    "en": "Confirm activation",
-    "zh": "确认激活",
-    "ja": "開始を確定"
   },
   {
     "key": "contracts.legal.error.ineligible",
@@ -3073,6 +2985,13 @@
     "ja": "この付録を提出した人は、その付録を承認または却下できません。"
   },
   {"key": "contracts.legal.hint", "category": "contracts", "vi": "Kiểm tra từng giấy phép rồi xác nhận.", "en": "Check each permit, then confirm.", "zh": "逐项核对许可证后确认。", "ja": "各許認可を確認して確定します。"},
+  {"key": "contracts.legal.attach", "category": "contracts", "vi": "Gắn hồ sơ pháp lý", "en": "Attach legal dossier", "zh": "关联法务资料", "ja": "法務資料を追加"},
+  {"key": "contracts.legal.attachConfirm", "category": "contracts", "vi": "Gắn hồ sơ", "en": "Attach", "zh": "确认关联", "ja": "追加する"},
+  {"key": "contracts.legal.attached", "category": "contracts", "vi": "Đã gắn hồ sơ pháp lý", "en": "Legal dossier attached", "zh": "已关联法务资料", "ja": "法務資料は追加済み"},
+  {"key": "contracts.legal.notAttached", "category": "contracts", "vi": "Chưa có hồ sơ pháp lý", "en": "No legal dossier yet", "zh": "尚无法务资料", "ja": "法務資料は未追加"},
+  {"key": "contracts.legal.optionalHint", "category": "contracts", "vi": "Không bắt buộc. Gắn khi đã có giấy tờ.", "en": "Optional. Attach it once the papers are ready.", "zh": "非必填，资料齐备后再关联。", "ja": "任意です。書類がそろってから追加します。"},
+  {"key": "contracts.legal.viewPermits", "category": "contracts", "vi": "Xem giấy phép", "en": "View permits", "zh": "查看许可证", "ja": "許認可を見る"},
+  {"key": "contracts.legal.attachedAlready", "category": "contracts", "vi": "Hợp đồng này đã có hồ sơ pháp lý.", "en": "This contract already has a legal dossier.", "zh": "本合同已有法务资料。", "ja": "この契約には法務資料があります。"},
   {"key": "notification.crm.contract.payment-notice.title", "category": "contracts", "vi": "Đã tạo thông báo thanh toán", "en": "Payment notice created", "zh": "已生成付款通知", "ja": "支払通知書を作成しました"},
   {"key": "notification.crm.contract.payment-notice.body", "category": "contracts", "vi": "Hợp đồng {{contractNumber}} - {{milestoneName}} quá hạn từ ngày {{dueDate}}. Tải thông báo, kiểm tra rồi gửi khách.", "en": "Contract {{contractNumber}} - {{milestoneName}} is overdue since {{dueDate}}. Download the notice, check it, then send it to the customer.", "zh": "合同 {{contractNumber}} - {{milestoneName}} 自 {{dueDate}} 起逾期。请下载通知，核对后发给客户。", "ja": "契約 {{contractNumber}} - {{milestoneName}} は {{dueDate}} から期限超過です。通知書をダウンロードし、確認して顧客に送ってください。"},
   {"key": "notification.crm.contract.payment-letter.title", "category": "contracts", "vi": "Đã tạo công văn thanh toán", "en": "Payment letter created", "zh": "已生成催款函", "ja": "支払督促状を作成しました"},

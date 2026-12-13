@@ -174,7 +174,7 @@ Không phải dự án nào cũng đi đủ một chuỗi.
 | 5. Hợp đồng | Kinh doanh; Kế toán theo dõi thu/chi | Bản nháp → Đang xem xét → Đã duyệt → Đã ký → Đang thực hiện → Đã quyết toán → Đã thanh lý (Tạm dừng, Đã huỷ) | Từ báo giá đã duyệt hoặc tạo trực tiếp khi khách đã đồng ý giá trị. Đã ký cần bản scan hợp đồng đã ký |
 | 6. Tiến độ tổng dự án | Người quản lý dự án lập; Trưởng phòng Kinh doanh (trước ký) hoặc PM (sau ký) duyệt | Nháp → chờ duyệt → phát hành | Ngày công việc phòng ban, thiết kế, thi công nằm trong mốc WBS |
 | 7. Thiết kế | Chủ nhiệm thiết kế, Chủ trì thiết kế, thành viên thiết kế | Ý tưởng → Cơ sở → Chi tiết → IFC | Mỗi giai đoạn cần revision mới nhất được khách duyệt. IFC chỉ phát hành khi bản vẽ Thiết kế chi tiết được khách duyệt |
-| 8. Pháp lý | PM/Admin kích hoạt; trưởng nhóm Pháp lý; người thực hiện và người duyệt từng giấy phép | Chưa chuẩn bị → Đang chuẩn bị → Đã nộp → Đang thẩm định → Đã cấp (Bổ sung hồ sơ, Bị từ chối, Hết hạn) | Hợp đồng thiết kế/thi công/D&B chỉ sang Đang thực hiện qua kích hoạt pháp lý. Giấy phép có hạn phải còn hiệu lực khi dùng |
+| 8. Pháp lý | Người có quyền quản lý giấy phép gắn hồ sơ; trưởng nhóm Pháp lý; người thực hiện và người duyệt từng giấy phép | Chưa chuẩn bị → Đang chuẩn bị → Đã nộp → Đang thẩm định → Đã cấp (Bổ sung hồ sơ, Bị từ chối, Hết hạn) | Hồ sơ pháp lý không bắt buộc, gắn khi đã có. Giấy phép có hạn phải còn hiệu lực khi dùng |
 | 9. Chuẩn bị thi công | PM Phòng CM | Chuẩn bị CM → đủ điều kiện khởi công | Hợp đồng còn hiệu lực, IFC cần cho mốc khởi công đã phát hành, giấy phép bắt buộc đã cấp và còn hạn, tiến độ cơ sở đã công bố, BCH và kế hoạch nguồn lực đã duyệt, Ngân sách cơ sở đã khóa |
 | 10. Thi công | BCH thực hiện; Phòng CM kiểm soát chéo; Cung ứng; Thủ kho | Nhật ký, QA/QC, punchlist, HSE, đề xuất nguồn lực | Người lập không tự duyệt. Vật tư đi qua yêu cầu vật tư theo BOQ hợp đồng; máy/nhân công qua CM → Cung ứng ký hợp đồng và cấp → Tài chính thanh toán |
 | 11. Nghiệm thu và thanh toán | QS công trường lập; Phòng CM duyệt cấp 2; Kế toán | QS đầu ra → mốc phải thu; QS đầu vào → đề nghị thanh toán | Khối lượng đã duyệt không sửa; sửa bằng phiên bản thay thế hoặc đảo |
@@ -663,7 +663,7 @@ Ghi khảo sát gắn với Cơ hội hoặc Dự án: chụp ảnh, quay video 
 | Đang xem xét | **Gửi xem xét** | Hợp đồng đã phân loại. Chỉ đọc trong lúc xem xét |
 | Đã duyệt | Người xem xét cuối bấm **Duyệt bước này** | Mọi bước xem xét đã duyệt. Chỉ đọc |
 | Đã ký | **Đánh dấu Đã ký** | Cả hợp đồng bán ra và mua vào: chỉ từ Đã duyệt. Đã tải **Bản scan hợp đồng đã ký** ở tab **Tài liệu**; có ngày ký |
-| Đang thực hiện | **Chuyển Đang thực hiện** | Có ngày ký. Với hợp đồng thiết kế/thi công/D&B, PM hoặc Admin hoàn tất kích hoạt pháp lý ([3.3](#33-pháp-lý)) |
+| Đang thực hiện | **Chuyển Đang thực hiện** | Có ngày ký và bản scan đã ký. Hồ sơ pháp lý không bắt buộc, gắn khi đã có ([3.3](#33-pháp-lý)) |
 | Tạm dừng | **Tạm dừng** / **Tiếp tục thực hiện** | — |
 | Đã quyết toán | **Ghi nhận quyết toán** | Từ Đang thực hiện. Đã tải **Biên bản quyết toán (HD-04)** ở tab **Tài liệu**; nhập ngày (từ ngày ký tới hôm nay) và giá trị quyết toán đã được BGĐ duyệt. Đợt thu quyết toán vẫn theo dõi tiếp |
 | Đã thanh lý | **Ghi nhận thanh lý** | Từ Đã quyết toán. Đã tải **Biên bản thanh lý (HD-05)**; mọi đợt thanh toán đã Đã thanh toán; ngày không trước ngày quyết toán. Trạng thái cuối: không sửa, không huỷ được |
@@ -894,14 +894,13 @@ Xác nhận này không phải duyệt thiết kế và không tạo RFQ hay đ�
 
 Menu **Pháp lý** (`/admin/permits`). Trang có hai tab: **Giấy phép** và **Mẫu checklist pháp lý**. Nút **Thiết lập Pháp lý** ở đầu trang luôn bấm được; khi chưa lọc theo dự án, hộp thoại hỏi dự án trước.
 
-#### 3.3.1 Kích hoạt pháp lý và checklist
+#### 3.3.1 Gắn hồ sơ pháp lý và checklist
 
-Tạo Hồ sơ thiết kế không tạo giấy phép. Khi hợp đồng đầu ra loại Thiết kế, Thi công hoặc Design & Build chuyển từ **Đã ký** sang **Đang thực hiện**, PM hoặc Admin phải hoàn tất trình hướng dẫn kích hoạt pháp lý trên trang hợp đồng:
+Hồ sơ pháp lý không bắt buộc: hợp đồng vẫn chuyển trạng thái bình thường khi chưa có. Khi đã có giấy tờ, người có quyền quản lý giấy phép mở hợp đồng đầu ra loại Thiết kế, Thi công hoặc Design & Build (**Đã ký**, **Đang thực hiện** hoặc **Tạm dừng**) và bấm **Gắn hồ sơ pháp lý**:
 
-1. Kiểm tra hợp đồng và Dự án.
-2. Chọn một mẫu checklist pháp lý đã xuất bản theo phạm vi và phiên bản. Mục bắt buộc không bỏ chọn được; chọn thêm mục tùy chọn và loại giấy phép khác nếu cần. Chưa có mẫu đã xuất bản thì không xác nhận được; nhờ Pháp lý/CM soạn và duyệt độc lập một mẫu.
-3. Chọn trưởng nhóm Pháp lý, người thực hiện, người duyệt độc lập, ngày và giấy phép tiền nhiệm cho từng giấy phép. Người thực hiện và người duyệt phải là thành viên đang hoạt động của dự án, có thể khác phòng.
-4. Xem lại và xác nhận. Trước khi xác nhận thành công, không có gì được tạo và hợp đồng chưa đổi trạng thái.
+1. Chọn mẫu checklist pháp lý đã xuất bản (chỉ có một mẫu thì hệ thống chọn sẵn). Mục bắt buộc không bỏ chọn được; chọn thêm mục tùy chọn nếu cần. Chưa có mẫu đã xuất bản thì không xác nhận được; nhờ Pháp lý/CM soạn và duyệt độc lập một mẫu.
+2. Kiểm tra trưởng nhóm Pháp lý, người thực hiện, người duyệt độc lập, ngày và giấy phép tiền nhiệm cho từng giấy phép. Hệ thống điền sẵn; sửa chỗ cần sửa. Người thực hiện và người duyệt phải là thành viên đang hoạt động của dự án, có thể khác phòng.
+3. Xem lại và bấm **Gắn hồ sơ**. Trạng thái hợp đồng không đổi.
 
 Lần xác nhận đầu tạo một nhóm công việc Pháp lý cho Dự án. Hợp đồng sau của cùng dự án dùng lại nhóm này, không tạo trùng giấy phép. Dự án cũ hoặc hợp đồng đã chạy dùng **Thiết lập Pháp lý** trong màn hình Pháp lý. Dự án chưa có thành viên giữ vai trò Pháp lý thì trình hướng dẫn báo ngay và dẫn tới đội dự án.
 
@@ -1535,7 +1534,7 @@ Vai trò nghiệp vụ được tạo sẵn và chỉnh ở **Quản lý vai tr�
 | Thủ kho (`WAREHOUSE`) | Nhập, xuất, cấp phát vật tư |
 | Chủ nhiệm thiết kế (`DESIGN_MANAGER`) | Mọi việc thiết kế của Trưởng bộ phận Thiết kế trừ đóng cả hồ sơ, thêm phối hợp nhà cung cấp/RFQ và xem hợp đồng thầu phụ. Chốt phương án Concept và kiểm tra trước khi phát hành IFC theo luồng mặc định. Không xóa vĩnh viễn hồ sơ thiết kế không đạt (chờ Q-08) |
 | Kiến trúc sư, Kỹ sư kết cấu, Kỹ sư MEP (`ARCHITECT`, `STRUCT_ENGINEER`, `MEP_ENGINEER`) | Hồ sơ thiết kế, công việc và bản vẽ theo bộ môn. Không duyệt, không chốt phương án, không phát hành IFC. Không tự tạo Dự án hay khởi tạo luồng từ Cơ hội |
-| PM (`PM`) | Quản lý dự án được giao (không tạo được bản ghi bán hàng). Đại diện Phòng CM: chuẩn bị thi công, duyệt độc lập, xuất bản mẫu checklist pháp lý, kích hoạt pháp lý |
+| PM (`PM`) | Quản lý dự án được giao (không tạo được bản ghi bán hàng). Đại diện Phòng CM: chuẩn bị thi công, duyệt độc lập, xuất bản mẫu checklist pháp lý, gắn hồ sơ pháp lý |
 | Chỉ huy trưởng (`SITE_COMMANDER`), QA/QC (`SITE_QAQC`) | Việc tại công trường: đề xuất nguồn lực, nhật ký, QA/QC, punchlist, HSE |
 | Pháp lý (`LEGAL_OFFICER`) | Soạn mẫu checklist pháp lý, quản lý giấy phép |
 | QS công trường (`SITE_QS`) | Đo bóc, nghiệm thu khối lượng, VO và đề xuất nguồn lực tại công trường |
@@ -1602,7 +1601,7 @@ Mỗi người dùng có một phòng ban. Vai trò thuộc một nhóm thì ph�
 | Báo giá | Kinh doanh tạo/sửa trong phạm vi cơ hội của mình; duyệt và gửi khách là quyền riêng |
 | Hợp đồng | Xem theo người phụ trách hoặc theo quyền xem toàn bộ. Chăm sóc khách hàng, email nhắc, tái ký: người quản lý hợp đồng và là người phụ trách (hoặc xem toàn bộ). Quyền Tài chính hay thành viên dự án không cho ghi chăm sóc hay gửi email nhắc |
 | Thiết kế | Đội ngũ: người phụ trách hồ sơ. Duyệt công việc: đúng người duyệt được giao. Trình nội bộ: người được chỉ định chỉ xem và góp ý. Chốt phương án, phát hành IFC, quyết định khách: không suy ra từ quyền Xem/Tạo/Sửa/Xóa trên hồ sơ |
-| Pháp lý | Kích hoạt, thiết lập: PM dự án hoặc Admin. Trưởng nhóm Pháp lý cấu hình gói. Người thực hiện cập nhật và gửi hoàn thành; người duyệt (hoặc Admin) xác nhận/trả lại; người thực hiện không tự duyệt. Chuyển giấy phép sang Đã cấp cần quyền riêng. Soạn mẫu: Pháp lý; xuất bản mẫu: PM/Admin chưa từng soạn/sửa phiên bản đó |
+| Pháp lý | Gắn hồ sơ, thiết lập: người có quyền quản lý giấy phép. Trưởng nhóm Pháp lý cấu hình gói. Người thực hiện cập nhật và gửi hoàn thành; người duyệt (hoặc Admin) xác nhận/trả lại; người thực hiện không tự duyệt. Chuyển giấy phép sang Đã cấp cần quyền riêng. Soạn mẫu: Pháp lý; xuất bản mẫu: PM/Admin chưa từng soạn/sửa phiên bản đó |
 | Thi công | PM: chuẩn bị CM và duyệt cấp 2, không lập hồ sơ BCH. Chỉ huy trưởng, QA/QC, QS: lập hồ sơ công trường. Người lập không duyệt chính hồ sơ đó dù có vai trò khác cho phép |
 | Bàn giao | Quyền xem, quyền sửa, quyền hoàn tất tách riêng; có thể giới hạn theo dự án hoặc mở cho mọi dự án ([3.4.4](#344-bàn-giao)) |
 | Tài chính | Đề nghị thanh toán chỉ trong dự án mình là thành viên, quản lý hoặc người tạo; xem toàn danh mục cần thêm quyền xem mọi dự án. Người lập, sửa, gửi, kiểm tra không duyệt cùng đề nghị |

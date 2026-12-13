@@ -170,8 +170,6 @@ public sealed class CrmBusinessPipelineTests(NihomeWebApplicationFactory factory
             contract.GetProperty("customerId").GetInt32().Should().Be(customerId);
             contract.GetProperty("operationalProjectId").GetInt32().Should().Be(projectId);
             contract.GetProperty("quoteId").GetInt32().Should().Be(Id(quote));
-            await RejectAsync(HttpMethod.Post, $"/api/contracts/{Id(contract)}/transition", new { newStatus = "InProgress", rowVersion = Version(contract) }, HttpStatusCode.BadRequest);
-            (await WithDbAsync(db => db.DesignProjects.CountAsync(x => x.ContractId == Id(contract)))).Should().Be(0);
             contract = await ReadAsync($"/api/contracts/{Id(contract)}");
             var executeKey = Guid.NewGuid().ToString();
             var legalUsers = await ConfigureLegalActivationTeamAsync(projectId);
@@ -204,6 +202,9 @@ public sealed class CrmBusinessPipelineTests(NihomeWebApplicationFactory factory
                 $"/api/contracts/{Id(contract)}/activate-with-legal", execute, executeKey);
             contract = activation.GetProperty("contract");
             activationRetry.GetProperty("contract").GetProperty("id").GetInt32().Should().Be(Id(contract));
+            // The legal dossier is optional and never moves the contract; starting it is its own step.
+            contract.GetProperty("status").GetString().Should().Be("Signed");
+            contract = await WriteAsync(HttpMethod.Post, $"/api/contracts/{Id(contract)}/transition", new { newStatus = "InProgress", rowVersion = Version(contract) });
             (await WithDbAsync(db => db.DesignProjects.CountAsync(x => x.ContractId == Id(contract))))
                 .Should().Be(0);
             opportunity = await ReadAsync(opportunityPath);

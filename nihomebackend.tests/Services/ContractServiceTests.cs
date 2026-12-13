@@ -1677,31 +1677,18 @@ public class ContractServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task Transition_SignedToInProgress_EligibleContractRequiresLegalWizard()
+    public async Task Transition_SignedToInProgress_DoesNotRequireALegalDossier()
     {
         var contract = await _sut.CreateAsync(Req(), 1, canReassignOwner: true);
         await AddSignedScanAsync(contract.Id);
         await ApproveReviewAsync(contract.Id);
-        contract = (await _sut.TransitionStatusAsync(
-            contract.Id, ContractStatus.Signed, 1, canSeeAll: true))!;
-        var ex = await Assert.ThrowsAsync<ContractValidationException>(
-            () => _sut.TransitionStatusAsync(contract.Id, ContractStatus.InProgress, 1, canSeeAll: true));
-        Assert.Equal("LEGAL_ACTIVATION_REQUIRED", ex.Code);
+        await _sut.TransitionStatusAsync(contract.Id, ContractStatus.Signed, 1, canSeeAll: true);
 
-        _db.ContractAttachments.Add(new ContractAttachment
-        {
-            ContractId = contract.Id,
-            Kind = ContractAttachmentKind.SignedScan,
-            FilePath = "/files/contracts/scan.pdf",
-            OriginalFileName = "scan.pdf",
-            FileSize = 1,
-            ContentType = "application/pdf",
-        });
-        _db.SaveChanges();
+        var started = (await _sut.TransitionStatusAsync(
+            contract.Id, ContractStatus.InProgress, 1, canSeeAll: true))!;
 
-        var retry = await Assert.ThrowsAsync<ContractValidationException>(
-            () => _sut.TransitionStatusAsync(contract.Id, ContractStatus.InProgress, 1, canSeeAll: true));
-        Assert.Equal("LEGAL_ACTIVATION_REQUIRED", retry.Code);
+        Assert.Equal(ContractStatus.InProgress, started.Status);
+        Assert.False(started.HasLegalSetup);
     }
 
     [Fact]

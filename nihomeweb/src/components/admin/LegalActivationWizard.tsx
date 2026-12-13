@@ -113,9 +113,12 @@ export default function LegalActivationWizard({
           data.projectMembers.find((member) => member.userId !== lead)?.userId ?? lead;
         const approverFor = (assignee: number) =>
           lead && lead !== assignee ? lead : data.projectManagerUserId;
+        // With a single published template there is nothing to choose.
+        const chosen =
+          data.appliedTemplate ?? (data.templates.length === 1 ? data.templates[0] : undefined);
         setPreview(data);
         setContractRowVersion(contract?.rowVersion ?? "");
-        setTemplateId(data.appliedTemplate?.id ?? 0);
+        setTemplateId(chosen?.id ?? 0);
         setLeadUserId(lead);
         setPackageStart(start);
         setPackageEnd(end);
@@ -125,9 +128,7 @@ export default function LegalActivationWizard({
             name: permit.name,
             selected:
               permit.requiresSetup ||
-              !!data.appliedTemplate?.items.some(
-                (item) => item.permitTypeCode === permit.code && item.isRequired,
-              ),
+              !!chosen?.items.some((item) => item.permitTypeCode === permit.code),
             alreadyExists: permit.alreadyExists,
             requiresSetup: permit.requiresSetup,
             issuingAgency: "",
@@ -174,10 +175,10 @@ export default function LegalActivationWizard({
 
   const validateStep = () => {
     if (!preview?.eligible) return preview?.message ?? t("contracts.legal.error.ineligible");
-    if (step === 1 && !preview.existingWorkPackageId && !template) return t("legalTemplates.pick");
-    if (step === 1 && selected.length === 0 && !hasConfiguredPermit)
+    if (step === 0 && !preview.existingWorkPackageId && !template) return t("legalTemplates.pick");
+    if (step === 0 && selected.length === 0 && !hasConfiguredPermit)
       return t("contracts.legal.error.permitRequired");
-    if (step === 2) {
+    if (step === 1) {
       if (!leadUserId) return t("contracts.legal.error.leadRequired");
       if (!packageStart || !packageEnd || packageEnd < packageStart)
         return t("contracts.legal.error.packageDates");
@@ -214,7 +215,7 @@ export default function LegalActivationWizard({
       return;
     }
     setError(null);
-    setStep((current) => Math.min(3, current + 1));
+    setStep((current) => Math.min(2, current + 1));
   };
 
   const reloadPreserving = async () => {
@@ -252,7 +253,7 @@ export default function LegalActivationWizard({
       );
       setConcurrency(false);
       setError(null);
-      setStep(1);
+      setStep(0);
     } catch (reason) {
       setError(uiError(reason));
     } finally {
@@ -312,10 +313,13 @@ export default function LegalActivationWizard({
     >
       <DialogContent className="flex max-h-[92dvh] w-[calc(100vw-1rem)] max-w-6xl flex-col overflow-hidden p-0 sm:w-full">
         <DialogHeader className="border-b px-4 py-4 sm:px-6">
-          <DialogTitle>{t(contract ? "contracts.legal.title" : "permits.setupLegal")}</DialogTitle>
-          <DialogDescription>{t("contracts.legal.hint")}</DialogDescription>
-          <ol className="grid grid-cols-4 gap-2 pt-2 text-xs">
-            {["check", "permits", "assignment", "review"].map((key, index) => (
+          <DialogTitle>{t(contract ? "contracts.legal.attach" : "permits.setupLegal")}</DialogTitle>
+          <DialogDescription>
+            {preview ? `${preview.projectCode} — ${preview.projectName}. ` : null}
+            {t("contracts.legal.hint")}
+          </DialogDescription>
+          <ol className="grid grid-cols-3 gap-2 pt-2 text-xs">
+            {["permits", "assignment", "review"].map((key, index) => (
               <li
                 key={key}
                 aria-current={index === step ? "step" : undefined}
@@ -378,46 +382,24 @@ export default function LegalActivationWizard({
             </div>
           ) : null}
 
-          {!loading && preview && step === 0 ? (
-            <div className="grid gap-3 sm:grid-cols-2">
-              {contract ? (
-                <Summary label={t("contracts.legal.contract")} value={contract.contractNumber} />
-              ) : null}
-              <Summary
-                label={t("contracts.legal.project")}
-                value={`${preview.projectCode} — ${preview.projectName}`}
-              />
-              {contract ? (
-                <Summary
-                  label={t("contracts.legal.currentStatus")}
-                  value={t(`contracts.status.${contract.status}`)}
-                />
-              ) : null}
-              <Summary
-                label={t("contracts.legal.package")}
-                value={
-                  preview.existingWorkPackageId
-                    ? t("contracts.legal.packageReuse")
-                    : t("contracts.legal.packageCreate")
-                }
-              />
-              {!preview.eligible ? (
-                <p
-                  role="status"
-                  className="rounded-md bg-warning-soft p-3 text-sm text-warning-strong sm:col-span-2"
-                >
-                  {t("permits.setup.notEligible")}
-                </p>
-              ) : null}
-              {preview.alreadyActivated ? (
-                <p className="sm:col-span-2 rounded-md bg-success-soft p-3 text-sm text-success-strong">
-                  {t("contracts.legal.alreadyActivated")}
-                </p>
-              ) : null}
-            </div>
+          {!loading && preview && !preview.eligible ? (
+            <p
+              role="status"
+              className="mb-4 rounded-md bg-warning-soft p-3 text-sm text-warning-strong"
+            >
+              {t("permits.setup.notEligible")}
+            </p>
+          ) : null}
+          {!loading && preview?.alreadyActivated ? (
+            <p
+              role="status"
+              className="mb-4 rounded-md bg-success-soft p-3 text-sm text-success-strong"
+            >
+              {t("contracts.legal.attachedAlready")}
+            </p>
           ) : null}
 
-          {!loading && preview && step === 1 ? (
+          {!loading && preview && step === 0 ? (
             <div className="space-y-2">
               <Label htmlFor="legal-template-select">{t("legalTemplates.title")}</Label>
               <select
@@ -445,7 +427,6 @@ export default function LegalActivationWizard({
                   : (preview.templates ?? [])
                 ).map((item) => (
                   <option key={item.id} value={item.id}>
-                    {item.code} · {item.version} ·{" "}
                     {lang === "vi"
                       ? item.nameVi
                       : lang === "zh"
@@ -510,7 +491,7 @@ export default function LegalActivationWizard({
             </div>
           ) : null}
 
-          {!loading && preview && step === 2 ? (
+          {!loading && preview && step === 1 ? (
             <div className="space-y-5">
               <div className="grid gap-3 rounded-lg border p-3 sm:grid-cols-3">
                 <Field label={t("contracts.legal.lead")}>
@@ -562,7 +543,7 @@ export default function LegalActivationWizard({
             </div>
           ) : null}
 
-          {!loading && preview && step === 3 ? (
+          {!loading && preview && step === 2 ? (
             <div className="space-y-3">
               <Summary label={t("contracts.legal.lead")} value={memberName(leadUserId)} />
               <Summary
@@ -605,7 +586,7 @@ export default function LegalActivationWizard({
             <ChevronLeft className="mr-1 h-4 w-4" />
             {t("common.back")}
           </Button>
-          {step < 3 ? (
+          {step < 2 ? (
             <Button disabled={loading || !preview || preview.alreadyActivated} onClick={next}>
               {t("common.next")}
               <ChevronRight className="ml-1 h-4 w-4" />
@@ -621,7 +602,7 @@ export default function LegalActivationWizard({
               ) : (
                 <Check className="mr-2 h-4 w-4" />
               )}
-              {t("contracts.legal.confirm")}
+              {t("contracts.legal.attachConfirm")}
             </Button>
           )}
         </DialogFooter>

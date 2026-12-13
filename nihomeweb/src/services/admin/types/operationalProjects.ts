@@ -1585,6 +1585,7 @@ export interface ContractResponse {
   overdueUnrequestedCount: number;
   /** At least one attachment of kind SignedScan exists. */
   hasSignedScan: boolean;
+  hasLegalSetup?: boolean;
   attachmentCount: number;
   appendixCount: number;
   scopeOfWork?: string | null;

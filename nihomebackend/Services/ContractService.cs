@@ -425,6 +425,10 @@ public class ContractService(
             .AsNoTracking()
             .CountAsync(v => v.ContractId == id, ct);
 
+        var hasLegalSetup = await db.ContractLegalActivations
+            .AsNoTracking()
+            .AnyAsync(a => a.ContractId == id, ct);
+
         var response = MapToResponse(
             row.Contract, row.CustomerName, row.VendorCode, row.VendorName,
             row.OpportunityTitle, row.QuoteCode, row.OwnerName,
@@ -438,6 +442,7 @@ public class ContractService(
             sourceTenderCode: row.SourceTender?.Code,
             sourceTenderName: row.SourceTender?.Name);
         response.OpportunityStage = row.OpportunityStage;
+        response.HasLegalSetup = hasLegalSetup;
         // The contract reads the project's site details rather than keeping copies (feedback row 25),
         // for callers who may open that project. Every contract response is built here, so the
         // rule holds for reads and for the result of each change alike.
@@ -1175,15 +1180,6 @@ public class ContractService(
             // Ownership was already validated above so re-read with the
             // manager-scope to avoid a redundant permission check.
             return await GetAsync(id, callerUserId, canSeeAll: true, ct);
-        }
-
-        if (entity.Status == ContractStatus.Signed && newStatus == ContractStatus.InProgress &&
-            entity.Direction == ContractDirection.Upstream &&
-            ContractTypes.RequiringLegalActivation.Contains(entity.Type))
-        {
-            throw new ContractValidationException(
-                "Hãy dùng bước kích hoạt có xác nhận để thiết lập công việc Pháp lý trước khi chuyển hợp đồng sang Đang thực hiện.",
-                "LEGAL_ACTIVATION_REQUIRED");
         }
 
         // NICON approval matrix (PRD v2 section 4): a sale contract is checked (Pháp lý + Kế toán) and a

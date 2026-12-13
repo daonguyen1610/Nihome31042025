@@ -1390,8 +1390,7 @@ không cần quyền quản lý user).
   thanh lý; nhắc hạn hợp đồng dừng từ khi quyết toán. Hoàn thành dự án và đánh giá
   nhà cung cấp nhận hợp đồng `Settled` hoặc `Liquidated` (`ContractStatuses.Closed`).
   Test: `ContractClosingTests`, `ContractServiceTests`.
-- Contract Upstream thiết kế/thi công/D&B không thể Signed → InProgress qua
-  transition chung (trả `LEGAL_ACTIVATION_REQUIRED`); xem
+- Hồ sơ pháp lý không gắn với trạng thái hợp đồng; xem
   [12.5](#125-kích-hoạt-pháp-lý-và-permit).
 - `OwnerUserId` lấy từ `OwnerUserId` của Customer; owner chỉ định rõ (có quyền) được
   ưu tiên; Customer chưa có owner thì dùng người gọi. Sales không tạo hoặc chuyển
@@ -2765,23 +2764,24 @@ concurrency token nên upload chạy đua với phát hành IFC trả `409` và 
 
 ### 12.5 Kích hoạt pháp lý và permit
 
-Tạo permit là luồng tường minh của Operational Project. Contract Upstream `Design`,
-`Construction` hoặc `DesignAndBuild` không chuyển `Signed → InProgress` qua transition
-chung (trả `LEGAL_ACTIVATION_REQUIRED`); PM/Admin phải xác nhận wizard Legal. Tạo
-`DesignProject` không tự sinh permit.
+Tạo permit là luồng tường minh của Operational Project. Hồ sơ pháp lý không bắt buộc và
+không chặn trạng thái hợp đồng. Contract Upstream `Design`, `Construction` hoặc
+`DesignAndBuild` ở `Signed`, `InProgress` hoặc `OnHold` được gắn hồ sơ bất cứ lúc nào;
+`ContractResponse.hasLegalSetup` cho biết đã gắn chưa. Tạo `DesignProject` không tự sinh
+permit.
 
-Transaction kích hoạt tạo hoặc dùng lại gói `LegalPermitting` duy nhất của dự án, tạo một
-task cho mỗi permit được chọn, ghi phụ thuộc và lịch sử, tạo bản ghi kích hoạt hợp đồng
-rồi mới đổi trạng thái hợp đồng; lỗi validate hoặc concurrency rollback toàn bộ. Unique:
+Transaction gắn hồ sơ tạo hoặc dùng lại gói `LegalPermitting` duy nhất của dự án, tạo một
+task cho mỗi permit được chọn, ghi phụ thuộc và lịch sử rồi tạo bản ghi gắn hợp đồng; lỗi
+validate hoặc concurrency rollback toàn bộ. Unique:
 `ContractLegalActivation.ContractId`; gói theo (`OperationalProjectId`,
 `LegalPermitting`); loại permit theo dự án; `WorkTaskId` (tuỳ chọn). `DesignProjectId`
 nullable cho đọc dữ liệu cũ.
 
 | Method | Route | Permission + scope | Mục đích |
 |---|---|---|---|
-| `GET` | `/api/contracts/{id}/legal-activation-preview` | `crm.contracts.view`; PM/Admin dự án | Điều kiện, loại permit, gói hiện có, thành viên |
-| `POST` | `/api/contracts/{id}/activate-with-legal` | như trên; idempotency key, row version | Kích hoạt hợp đồng và cấu hình Legal nguyên tử |
-| `GET`/`POST` | `/api/operational-projects/{id}/legal-setup` | `permit.checklists.manage`; PM/Admin | Setup cho dự án cũ/đã kích hoạt, không đổi trạng thái hợp đồng |
+| `GET` | `/api/contracts/{id}/legal-activation-preview` | `crm.contracts.view` và `permit.checklists.manage` | Điều kiện, loại permit, gói hiện có, thành viên |
+| `POST` | `/api/contracts/{id}/activate-with-legal` | như trên; idempotency key, row version | Gắn hồ sơ Legal nguyên tử, không đổi trạng thái hợp đồng |
+| `GET`/`POST` | `/api/operational-projects/{id}/legal-setup` | `permit.checklists.manage` | Setup theo dự án, không đổi trạng thái hợp đồng |
 | `GET` | `/api/legal-checklist-templates?publishedOnly=true`, `/{id}` | `permit.templates.view` | List (bỏ filter để xem mọi version), chi tiết |
 | `POST`/`PUT` | `/api/legal-checklist-templates`, `/{id}` | `permit.templates.manage` | Tạo Draft (idempotency key), sửa Draft (row version) |
 | `POST` | `/api/legal-checklist-templates/{id}/versions` | `permit.templates.manage` | Clone bản Published/Retired thành Draft mới |
