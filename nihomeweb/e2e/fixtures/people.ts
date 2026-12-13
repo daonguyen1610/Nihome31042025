@@ -32,4 +32,6 @@ export async function pickLegalPeople(
 export async function pickFirstPerson(page: Page, box: Locator) {
   await box.click();
   await page.locator('[cmdk-list] [role="option"]').first().click();
+  // The list fades out; wait so the next dialog or search box lookup sees one match.
+  await page.locator("[cmdk-list]").waitFor({ state: "detached" });
 }

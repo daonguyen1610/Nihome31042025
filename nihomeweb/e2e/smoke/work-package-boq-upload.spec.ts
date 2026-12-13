@@ -46,7 +46,8 @@ test("procurement uploads the filled BOQ in its work package and the lead approv
     `/api/users?role=DEPT_HEAD&search=${TEST_USERS.procurementManager.phoneNumber}&take=10`,
     { headers },
   );
-  const leadUserId = (await managers.json()).items[0].id as number;
+  const lead = (await managers.json()).items[0] as { id: number; fullName: string };
+  const leadUserId = lead.id;
   const work = await api.post("/api/work-packages", {
     headers: write(),
     data: {
@@ -135,7 +136,9 @@ test("procurement uploads the filled BOQ in its work package and the lead approv
 
   await section.getByTestId("work-package-boq-submit").click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Continue" }).click();
-  // The approver defaults to the assigner, the Procurement manager.
+  // Nobody is preselected: the uploader picks the assigner, the Procurement manager.
+  await page.getByRole("combobox", { name: /Approver/ }).click();
+  await page.getByRole("option", { name: new RegExp(lead.fullName) }).click();
   await page.getByRole("button", { name: "Submit and notify" }).click();
   await expect(section).toContainText("Submitted");
   await expect(section.getByTestId("work-package-boq-approve")).toHaveCount(0);

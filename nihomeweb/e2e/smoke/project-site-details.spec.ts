@@ -48,11 +48,11 @@ test("a project is created with its site details", async ({
     await expect(dialog.getByRole("combobox", { name: "Ngành nghề kinh doanh" })).toContainText(
       "Thực phẩm & Đồ uống",
     );
+    await pickFirstPerson(page, dialog.getByRole("combobox", { name: /Quản lý dự án/ }));
     await dialog.getByRole("button", { name: /^Lưu/ }).click();
     await expect(dialog).toContainText("Nhập địa chỉ dự án.");
 
     await dialog.getByLabel(/Địa chỉ dự án/).fill("Lô C5, KCN Tân Uyên, Bình Dương");
-    await pickFirstPerson(page, dialog.getByRole("combobox", { name: /Quản lý dự án/ }));
     await dialog.getByRole("combobox", { name: /Loại hình/ }).click();
     await page.getByRole("option", { name: "Cải tạo" }).click();
     await dialog.getByLabel(/Diện tích/).fill("12500");
