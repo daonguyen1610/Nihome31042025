@@ -1029,7 +1029,6 @@ export interface KpiPositionResponse {
   sortOrder: number;
   isActive: boolean;
   quantitativeSharePercent?: number | null;
-  evaluatorRoleCode: string;
   roleCodes: string[];
   indicators: KpiDefinitionResponse[];
   rowVersion: string;
@@ -1076,7 +1075,6 @@ export interface KpiConfigurationResponse {
   positions: KpiPositionResponse[];
   criteria: KpiManagerCriterionResponse[];
   roles: KpiOptionResponse[];
-  evaluatorRoleCodes: string[];
   metrics: KpiMetricResponse[];
   revisionReasons: KpiOptionResponse[];
 }
@@ -1084,7 +1082,6 @@ export interface KpiConfigurationResponse {
 export interface UpdateKpiPositionRequest {
   isActive: boolean;
   quantitativeSharePercent?: number | null;
-  evaluatorRoleCode: string;
   roleCodes: string[];
   indicators: {
     id: number;
