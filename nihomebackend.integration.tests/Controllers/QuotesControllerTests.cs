@@ -1192,27 +1192,35 @@ public class QuotesControllerTests : IntegrationTestBase
     public async Task QuoteWorkflow_WithAStepNobodyHolds_ShowsItAndBlocksTheSend() => await WithQuoteWorkflowAsync(async () =>
     {
         (await SaveQuoteWorkflowAsync((ApprovalPermissions.QuoteSalesCheck, false), (ApprovalPermissions.QuoteBoard, false))).EnsureSuccessStatusCode();
-        await WithDbAsync(async db =>
+        var board = ApprovalPermissions.QuoteBoard.Split('.', 3);
+        var revoked = await WithDbAsync(db => PermissionGrantTestHelper.RevokeAsync(db, $"{board[0]}.{board[1]}", board[2]));
+        try
         {
-            db.RolePermissions.RemoveRange(db.RolePermissions.Where(g => g.Permission.Code == ApprovalPermissions.QuoteBoard));
-            return await db.SaveChangesAsync();
-        });
 
-        await AuthTestHelper.AuthenticateAsync(Client, AuthTestHelper.LoginAsAdminAsync);
-        var quoteWorkflow = (await ReadJsonAsync(await Client.GetAsync("/api/workflows?includeInactive=true")))
-            .EnumerateArray().Single(item => item.GetProperty("module").GetString() == "quotes" &&
-                item.GetProperty("action").GetString() == "approve");
-        var issue = quoteWorkflow.GetProperty("stepIssues").EnumerateArray().Single();
-        issue.GetProperty("order").GetInt32().Should().Be(2);
-        issue.GetProperty("issue").GetString().Should().Be("NoHolder");
+            await AuthTestHelper.AuthenticateAsync(Client, AuthTestHelper.LoginAsAdminAsync);
+            var quoteWorkflow = (await ReadJsonAsync(await Client.GetAsync("/api/workflows?includeInactive=true")))
+                .EnumerateArray().Single(item => item.GetProperty("module").GetString() == "quotes" &&
+                    item.GetProperty("action").GetString() == "approve");
+            var issue = quoteWorkflow.GetProperty("stepIssues").EnumerateArray().Single();
+            issue.GetProperty("order").GetInt32().Should().Be(2);
+            issue.GetProperty("issue").GetString().Should().Be("NoHolder");
 
-        // Sales hears the same at submission, with the step and its permission.
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALE"));
-        var quoteId = await CreateQuoteAsync();
-        var body = await ReadJsonAsync(await SubmitWithChainAsync(quoteId, await UserIdAsync("DEPT_HEAD:CRM")));
-        body.GetProperty("code").GetString().Should().Be("QUOTE_APPROVAL_STEP_NO_APPROVER");
-        body.GetProperty("params").GetProperty("step").GetInt32().Should().Be(2);
-        body.GetProperty("params").GetProperty("roleLabelKey").GetString().Should().Be(ApprovalPermissions.LabelKey(ApprovalPermissions.QuoteBoard));
+            // Sales hears the same at submission, with the step and its permission.
+            await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALE"));
+            var quoteId = await CreateQuoteAsync();
+            var body = await ReadJsonAsync(await SubmitWithChainAsync(quoteId, await UserIdAsync("DEPT_HEAD:CRM")));
+            body.GetProperty("code").GetString().Should().Be("QUOTE_APPROVAL_STEP_NO_APPROVER");
+            body.GetProperty("params").GetProperty("step").GetInt32().Should().Be(2);
+            body.GetProperty("params").GetProperty("roleLabelKey").GetString().Should().Be(ApprovalPermissions.LabelKey(ApprovalPermissions.QuoteBoard));
+        }
+        finally
+        {
+            await WithDbAsync(async db =>
+            {
+                await PermissionGrantTestHelper.RestoreAsync(db, revoked);
+                return 0;
+            });
+        }
     });
 
     private async Task<string?> QuoteRowVersionAsync(int quoteId) =>

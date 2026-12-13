@@ -962,6 +962,7 @@ public class ContractsControllerTests : IntegrationTestBase
     [InlineData(2_000_000_000, "BGD")]
     public async Task PurchaseContract_IsApprovedByCungUngThenPmOrBoardByLimitA_BeforeItCanBeSigned(decimal value, string lastRole)
     {
+        var lastPermission = lastRole == "PM" ? "approval.purchase-contracts.project" : "approval.purchase-contracts.board";
         await SetProcurementLimitAsync(1_000_000_000m);
         try
         {
@@ -979,7 +980,7 @@ public class ContractsControllerTests : IntegrationTestBase
 
             var chain = await ReadJsonAsync(await Client.GetAsync($"/api/contracts/{contractId}/review-chain"));
             chain.GetProperty("steps").EnumerateArray().Select(step => step.GetProperty("roleCode").GetString())
-                .Should().Equal("DEPT_HEAD:PROCUREMENT", lastRole);
+                .Should().Equal("approval.purchase-contracts.procurement", lastPermission);
 
             var submit = await Client.PostAsJsonAsync($"/api/contracts/{contractId}/review/submit",
                 new { reviewerUserIds = Array.Empty<int>(), approverUserIds = new[] { tbpId, lastId } });
@@ -2002,7 +2003,7 @@ public class ContractsControllerTests : IntegrationTestBase
             {
                 new { order = 1, name = "Pháp chế soát xét", approverPermission = "approval.contracts.legal", slaHours = 24, requireAllApprovers = false },
                 new { order = 2, name = "Trưởng phòng Kinh doanh xác nhận", approverPermission = "approval.contracts.sales", slaHours = 24, requireAllApprovers = false },
-                new { order = 3, name = "Ban Giám đốc ký", approverPermission = "approval.contracts.board", slaHours = 48, requireAllApprovers = true },
+                new { order = 3, name = "Ban Giám đốc ký", approverPermission = "approval.contracts.board", slaHours = 48, requireAllApprovers = false },
             },
         })).StatusCode.Should().Be(HttpStatusCode.Created);
 
@@ -2022,8 +2023,9 @@ public class ContractsControllerTests : IntegrationTestBase
 
         var legalId = await SeededUserIdAsync("LEGAL_OFFICER");
         var salesHeadId = await SeededUserIdAsync("DEPT_HEAD:CRM");
+        var boardId = await SeededUserIdAsync("BGD");
         var submitted = await Client.PostAsJsonAsync($"/api/contracts/{contractId}/review/submit",
-            new { reviewerUserIds = Array.Empty<int>(), approverUserIds = new[] { legalId, salesHeadId } });
+            new { reviewerUserIds = Array.Empty<int>(), approverUserIds = new[] { legalId, salesHeadId, boardId } });
         submitted.StatusCode.Should().Be(HttpStatusCode.OK, await submitted.Content.ReadAsStringAsync());
         (await ReadJsonAsync(submitted)).GetProperty("status").GetString().Should().Be("UnderReview");
         (await Client.PostAsJsonAsync($"/api/contracts/{contractId}/transition", new { newStatus = "Signed" }))
@@ -2096,7 +2098,8 @@ public class ContractsControllerTests : IntegrationTestBase
         var chain = await ReadJsonAsync(await Client.GetAsync($"/api/contracts/{contractId}/review-chain"));
         chain.GetProperty("steps").EnumerateArray().Select(step => (step.GetProperty("order").GetInt32(),
                 step.GetProperty("roleCode").GetString()))
-            .Should().Equal((1, "LEGAL_OFFICER"), (1, "ACCOUNTANT"), (2, "DEPT_HEAD:CRM"), (3, "BGD"));
+            .Should().Equal((1, "approval.contracts.legal"), (1, "approval.contracts.finance"),
+                (2, "approval.contracts.sales"), (3, "approval.contracts.board"));
 
         var legalId = await SeededUserIdAsync("LEGAL_OFFICER");
         var accountantId = await SeededUserIdAsync("ACCOUNTANT");

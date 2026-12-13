@@ -65,7 +65,7 @@ public partial class IfcReleasesControllerTests
     }
 
     [Fact]
-    public async Task ApprovalChain_ListsChuNhiemThenThePm_WithNoBlocker()
+    public async Task ApprovalChain_ListsTwoStepsWithPeopleToPick_AndNoBlocker()
     {
         var (_, releaseId) = await CompleteDraftAsync();
         await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, Preparer));
@@ -75,8 +75,9 @@ public partial class IfcReleasesControllerTests
         response.StatusCode.Should().Be(HttpStatusCode.OK);
         var chain = await ReadJsonAsync(response);
         chain.GetProperty("steps").GetArrayLength().Should().Be(2);
-        chain.GetProperty("steps")[0].GetProperty("approverName").GetString().Should().NotBeNullOrWhiteSpace();
-        chain.GetProperty("steps")[1].GetProperty("approverName").GetString().Should().NotBeNullOrWhiteSpace();
+        // Nobody is named yet: the sender picks one holder of each step's permission.
+        chain.GetProperty("steps")[0].GetProperty("candidates").GetArrayLength().Should().BeGreaterThan(0);
+        chain.GetProperty("steps")[1].GetProperty("candidates").GetArrayLength().Should().BeGreaterThan(0);
         chain.GetProperty("blockers").GetArrayLength().Should().Be(0);
     }
 
@@ -117,17 +118,22 @@ public partial class IfcReleasesControllerTests
     public async Task Submit_WhenNobodyHoldsAStepPermission_NamesThePermissionToGrant()
     {
         var (_, releaseId) = await CompleteDraftAsync();
-        await WithDbAsync(async db =>
+        var revoked = await WithDbAsync(db => PermissionGrantTestHelper.RevokeAsync(db, "approval.ifc", "project-approve"));
+        try
         {
-            var grants = db.RolePermissions.Where(g => g.Permission.Code == "approval.ifc.project-approve");
-            db.RolePermissions.RemoveRange(grants);
-            await db.SaveChangesAsync();
-        });
+            var response = await StepAsync(Preparer, releaseId, "submit");
 
-        var response = await StepAsync(Preparer, releaseId, "submit");
-
-        await AssertRefusedAsync(response, "APPROVAL_NO_HOLDER");
-        (await StatusOfAsync(releaseId)).Should().Be("Draft");
+            await AssertRefusedAsync(response, "APPROVAL_NO_HOLDER");
+            (await StatusOfAsync(releaseId)).Should().Be("Draft");
+        }
+        finally
+        {
+            await WithDbAsync(async db =>
+            {
+                await PermissionGrantTestHelper.RestoreAsync(db, revoked);
+                return 0;
+            });
+        }
     }
 
     [Fact]

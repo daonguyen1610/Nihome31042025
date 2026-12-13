@@ -62,9 +62,11 @@ async function load(api: APIRequestContext, headers: Headers, releaseId: number)
 export async function submitIfcRelease(api: APIRequestContext, releaseId: number) {
   const headers = await actorHeaders(api, TEST_USERS.architect);
   const { rowVersion } = await load(api, headers, releaseId);
+  // The preparer may not list users, so fixture setup looks the ids up as the super admin.
+  const lookup = await actorHeaders(api, TEST_USERS.superAdmin);
   const approverUserIds = [
-    await seededUserId(api, headers, TEST_USERS.designManager),
-    await seededUserId(api, headers, TEST_USERS.pm),
+    await seededUserId(api, lookup, TEST_USERS.designManager),
+    await seededUserId(api, lookup, TEST_USERS.pm),
   ];
   return api.post(`/api/ifc-releases/${releaseId}/submit`, {
     headers,

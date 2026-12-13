@@ -108,14 +108,18 @@ internal static class QuoteApprovalTestHelper
     public static async Task SetSaleMayApproveAsync(AppDbContext db, bool granted)
     {
         var roleId = await db.Roles.Where(role => role.Code == Sender).Select(role => role.Id).SingleAsync();
-        var permissionId = await db.Permissions
-            .Where(item => item.Module == "crm.quotes" && item.Action == "approve").Select(item => item.Id).SingleAsync();
-        var grants = await db.RolePermissions
-            .Where(item => item.RoleId == roleId && item.PermissionId == permissionId).ToListAsync();
-        if (granted && grants.Count == 0)
-            db.RolePermissions.Add(new RolePermission { RoleId = roleId, PermissionId = permissionId });
-        else if (!granted)
-            db.RolePermissions.RemoveRange(grants);
+        // Approving a quote takes the right to decide plus the permission of the first step.
+        foreach (var (module, action) in new[] { ("crm.quotes", "approve"), ("approval.quotes", "sales-check") })
+        {
+            var permissionId = await db.Permissions
+                .Where(item => item.Module == module && item.Action == action).Select(item => item.Id).SingleAsync();
+            var grants = await db.RolePermissions
+                .Where(item => item.RoleId == roleId && item.PermissionId == permissionId).ToListAsync();
+            if (granted && grants.Count == 0)
+                db.RolePermissions.Add(new RolePermission { RoleId = roleId, PermissionId = permissionId });
+            else if (!granted)
+                db.RolePermissions.RemoveRange(grants);
+        }
         await db.SaveChangesAsync();
     }
 }

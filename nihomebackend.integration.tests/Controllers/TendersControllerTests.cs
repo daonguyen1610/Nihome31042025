@@ -1646,7 +1646,7 @@ public class TendersControllerTests : IntegrationTestBase
         await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "SALE"));
         var tenderId = await CreateTenderAsync("Gói thầu nhà xưởng duyệt chuyển bước");
         var approvers = await ReadJsonAsync(await Client.GetAsync($"/api/tenders/{tenderId}/stage-approval/approvers"));
-        approvers.GetProperty("roleCode").GetString().Should().Be("DEPT_HEAD:CRM");
+        approvers.GetProperty("roleCode").GetString().Should().Be("approval.tenders.sales-check");
         var managerId = await WithDbAsync(db => db.Users.AsNoTracking()
             .Where(user => user.PhoneNumber == TestDataSeeder.BusinessRolePhonesByCode["DEPT_HEAD:CRM"])
             .Select(user => user.Id).SingleAsync());

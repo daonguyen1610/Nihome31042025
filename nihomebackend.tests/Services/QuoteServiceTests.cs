@@ -39,7 +39,7 @@ public class QuoteServiceTests : IDisposable
                 _db.Quotes.Single(q => q.Id == id).ApprovalApproverUserId = caller + 1;
                 return Task.CompletedTask;
             });
-        // As the real service, minus permissions: the user is active and holds the step's role.
+        // As the real service, minus the permission lookup: every active user holds the step's permission.
         _approvalEmails.Setup(service => service.CanDecideAsync(
                 It.IsAny<IReadOnlyCollection<(int UserId, string RoleCode)>>(), It.IsAny<CancellationToken>()))
             .Returns<IReadOnlyCollection<(int UserId, string RoleCode)>, CancellationToken>(async (approvers, ct) =>
@@ -47,12 +47,7 @@ public class QuoteServiceTests : IDisposable
                 var holding = new HashSet<(int UserId, string RoleCode)>();
                 foreach (var approver in approvers)
                 {
-                    // A department role is matched with its department (DEPT_HEAD:PROCUREMENT).
-                    var (roleCode, department) = RoleReference.Parse(approver.RoleCode);
-                    if (await _db.Users.AnyAsync(user => user.Id == approver.UserId && user.IsActive &&
-                            user.RoleEntity != null && user.RoleEntity.IsActive &&
-                            user.RoleEntity.Code == roleCode &&
-                            (department == null || user.Department != null && user.Department.Code == department), ct))
+                    if (await _db.Users.AnyAsync(user => user.Id == approver.UserId && user.IsActive, ct))
                         holding.Add(approver);
                 }
                 return holding;

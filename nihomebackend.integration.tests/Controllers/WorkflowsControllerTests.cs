@@ -161,7 +161,9 @@ public class WorkflowsControllerTests : IntegrationTestBase
             }));
 
         res.StatusCode.Should().Be(HttpStatusCode.BadRequest);
-        (await ReadJsonAsync(res)).GetProperty("code").GetString().Should().Be("WORKFLOW_STEP_PERMISSION_INVALID");
+        // An empty permission is refused by request validation before the workflow rules run.
+        if (approverPermission.Length > 0)
+            (await ReadJsonAsync(res)).GetProperty("code").GetString().Should().Be("WORKFLOW_STEP_PERMISSION_INVALID");
     }
 
     // ---------------- At most 3 steps (N-06: Lập → Kiểm tra → Phê duyệt) ----------------

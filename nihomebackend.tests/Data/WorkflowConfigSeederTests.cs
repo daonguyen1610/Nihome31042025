@@ -411,15 +411,20 @@ public class WorkflowConfigSeederTests : IDisposable
     }
 
     [Fact]
-    public void Seed_RejectsWorkflowsThatReferenceUnknownRoles()
+    public void Seed_RejectsWorkflowsThatReferenceUnknownPermissions()
     {
-        var designManager = _db.Roles.Single(r => r.Code == "DESIGN_MANAGER");
-        _db.Roles.Remove(designManager);
-        _db.SaveChanges();
+        const string json = """
+            { "workflows": [
+              { "module": "quotes", "action": "approve", "name": "One", "steps": [
+                { "name": "Approve", "approverPermission": "approval.quotes.no-such-step", "order": 1 }
+              ] }
+            ] }
+            """;
+        using var stream = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(json));
 
-        var error = Assert.Throws<InvalidDataException>(() => WorkflowConfigSeeder.Seed(_db));
+        var error = Assert.Throws<InvalidDataException>(() => WorkflowConfigSeeder.Seed(_db, stream));
 
-        Assert.Contains("DESIGN_MANAGER", error.Message);
+        Assert.Contains("approval.quotes.no-such-step", error.Message);
         Assert.Empty(_db.WorkflowConfigs);
     }
 }

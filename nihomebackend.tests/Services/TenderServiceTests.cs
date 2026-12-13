@@ -1419,7 +1419,7 @@ public class TenderServiceTests : IDisposable
         var approvers = await SeedGateTwoApproversAsync();
 
         var first = await _sut.ListStageApproverOptionsAsync(ready.Created.Id, _userId);
-        Assert.Equal("DEPT_HEAD:CRM", first!.RoleCode);
+        Assert.Equal(ApprovalPermissions.TenderSalesCheck, first!.RoleCode);
         Assert.Equal([approvers.DeptHeadId], first.Candidates.Select(item => item.Id));
 
         await RequestGateTwoAsync(ready.Created.Id, approvers.DeptHeadId);
@@ -1431,7 +1431,7 @@ public class TenderServiceTests : IDisposable
         Assert.False((await _sut.GetReadinessAsync(ready.Created.Id, _userId))!.CanSubmit);
 
         var second = await _sut.ListStageApproverOptionsAsync(ready.Created.Id, _userId);
-        Assert.Equal("BGD", second!.RoleCode);
+        Assert.Equal(ApprovalPermissions.TenderBoard, second!.RoleCode);
         Assert.Equal([approvers.DirectorId], second.Candidates.Select(item => item.Id));
         await RequestGateTwoAsync(ready.Created.Id, approvers.DirectorId);
         await ApproveGateTwoAsync(ready.Created.Id, approvers.DirectorId);
@@ -1451,7 +1451,7 @@ public class TenderServiceTests : IDisposable
         var error = await Assert.ThrowsAsync<TenderOperationException>(() =>
             RequestGateTwoAsync(ready.Created.Id, approvers.DirectorId));
 
-        Assert.Contains("vai trò", error.Message);
+        Assert.Contains("quyền duyệt", error.Message);
         Assert.Null((await _sut.GetAsync(ready.Created.Id))!.StageApproverUserId);
     }
 

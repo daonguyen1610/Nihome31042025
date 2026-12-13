@@ -92,7 +92,7 @@ test("an approval workflow is set up by business action and approver, without co
       .getByRole("button", { name: "Sửa" })
       .click();
     const quoteDialog = page.getByRole("dialog");
-    await expect(quoteDialog).toContainText("người gửi chọn người duyệt cho từng bước");
+    await expect(quoteDialog).toContainText("người gửi chọn một người có quyền cho từng bước");
 
     // The default chain is two steps: the sales check permission, then the Board. Not saved here.
     await expect(quoteDialog.getByTestId("wf-step-0").getByRole("combobox")).toContainText(
