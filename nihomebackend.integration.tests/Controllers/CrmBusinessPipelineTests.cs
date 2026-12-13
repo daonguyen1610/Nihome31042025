@@ -196,12 +196,15 @@ public sealed class CrmBusinessPipelineTests(NihomeWebApplicationFactory factory
                     },
                 },
             };
+            // Attaching a legal dossier needs permit.checklists.manage, which the PM role holds.
+            await LoginAsync("PM");
             var activation = await WriteAsync(HttpMethod.Post,
                 $"/api/contracts/{Id(contract)}/activate-with-legal", execute, executeKey);
             var activationRetry = await WriteAsync(HttpMethod.Post,
                 $"/api/contracts/{Id(contract)}/activate-with-legal", execute, executeKey);
             contract = activation.GetProperty("contract");
             activationRetry.GetProperty("contract").GetProperty("id").GetInt32().Should().Be(Id(contract));
+            await LoginAsync("DEPT_HEAD:CRM");
             // The legal dossier is optional and never moves the contract; starting it is its own step.
             contract.GetProperty("status").GetString().Should().Be("Signed");
             contract = await WriteAsync(HttpMethod.Post, $"/api/contracts/{Id(contract)}/transition", new { newStatus = "InProgress", rowVersion = Version(contract) });
