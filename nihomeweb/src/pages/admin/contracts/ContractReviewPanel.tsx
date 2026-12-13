@@ -101,12 +101,8 @@ export function ContractReviewPanel({ contract, currentUserId, canSubmit, onChan
     try {
       const { data } = await adminApi.getContractReviewChain(contract.id);
       setReviewers([]);
-      // Auto-assign a step that only one person can decide; the sender picks otherwise.
-      setApprovers(
-        data.steps.map((step) =>
-          !step.everyoneApproves && step.candidates.length === 1 ? step.candidates[0].id : null,
-        ),
-      );
+      // The sender picks every approver; nobody is filled in.
+      setApprovers(data.steps.map(() => null));
       setChain(data);
     } catch (err) {
       toast({ variant: "destructive", title: uiError(err) });

@@ -194,14 +194,8 @@ export function OpportunityAssessmentPanel({
     setError("");
     try {
       const { data: loaded } = await adminApi.getOpportunityAssessmentChain(data.opportunityId);
-      // A step that only one person can decide is filled in; the sender picks otherwise.
-      setApprovers(
-        loaded.steps.map((step) =>
-          !step.everyoneApproves && step.candidates.length === 1 && reachable(step.candidates[0])
-            ? step.candidates[0].id
-            : null,
-        ),
-      );
+      // The sender picks every approver; nobody is filled in.
+      setApprovers(loaded.steps.map(() => null));
       setChain(loaded);
     } catch (err) {
       toast({ variant: "destructive", title: uiError(err) });

@@ -110,14 +110,6 @@ export const IfcApprovalPanel = ({ release, canSend: mayManage, onChanged }: Pro
     try {
       const { data } = await adminApi.getIfcReleaseApprovalChain(release.id);
       setChain(data);
-      // A step with a single eligible person needs no choosing.
-      setChosen(
-        Object.fromEntries(
-          data.steps
-            .filter((s) => s.candidates.length === 1)
-            .map((s) => [s.order, String(s.candidates[0].userId)]),
-        ),
-      );
     } catch (err) {
       setChainError(uiError(err));
     }
