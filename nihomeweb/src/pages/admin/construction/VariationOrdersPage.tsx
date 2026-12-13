@@ -786,12 +786,14 @@ function VariationOrderForm({
                     <Label className="text-xs" htmlFor={`vo-line-${line.key}-delta`}>
                       {t("variationOrders.line.delta")}
                     </Label>
-                    <Input
+                    <MoneyInput
                       id={`vo-line-${line.key}-delta`}
-                      type="number"
-                      step="any"
-                      value={line.quantityDelta}
-                      onChange={(e) => update(line.key, { quantityDelta: e.target.value })}
+                      decimalScale={6}
+                      allowNegative
+                      value={Number(line.quantityDelta) || 0}
+                      onChange={(next) =>
+                        update(line.key, { quantityDelta: next ? String(next) : "" })
+                      }
                     />
                   </div>
                   <div className="space-y-1 sm:col-span-3">
@@ -801,9 +803,6 @@ function VariationOrderForm({
                     <MoneyInput
                       id={`vo-line-${line.key}-price`}
                       decimalScale={4}
-                      formatValue={(amount) =>
-                        formatNumber(amount, null, { maximumFractionDigits: 4 })
-                      }
                       value={Number(line.unitPrice) || 0}
                       onChange={(next) => update(line.key, { unitPrice: next ? String(next) : "" })}
                     />

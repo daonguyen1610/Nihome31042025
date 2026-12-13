@@ -75,7 +75,6 @@ export default function QuoteMarginThreshold() {
               id="quote-margin-threshold"
               value={value ?? 0}
               decimalScale={1}
-              formatValue={(number) => formatNumber(number, null, { maximumFractionDigits: 1 })}
               aria-describedby={settingsSectionDescriptionId("quote-margin-threshold")}
               disabled={busy || !canManage}
               onChange={(next) => setValue(next === 0 ? null : next)}

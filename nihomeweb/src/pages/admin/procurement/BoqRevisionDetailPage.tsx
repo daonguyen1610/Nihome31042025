@@ -975,18 +975,14 @@ const BoqForm = ({
           </div>
           <div>
             <Label htmlFor={`boq-edit-quantity-${index}`}>{t("procurement.field.quantity")}</Label>
-            <Input
+            <MoneyInput
+              decimalScale={6}
               id={`boq-edit-quantity-${index}`}
-              type="number"
-              min={0}
-              step="any"
               value={line.approvedQuantity}
-              onChange={(event) =>
+              onChange={(next) =>
                 setLines((current) =>
                   current.map((item, itemIndex) =>
-                    itemIndex === index
-                      ? { ...item, approvedQuantity: Number(event.target.value) }
-                      : item,
+                    itemIndex === index ? { ...item, approvedQuantity: next } : item,
                   ),
                 )
               }
@@ -997,7 +993,6 @@ const BoqForm = ({
             <MoneyInput
               id={`boq-edit-price-${index}`}
               decimalScale={4}
-              formatValue={(amount) => formatNumber(amount, null, { maximumFractionDigits: 4 })}
               value={line.budgetUnitPrice}
               onChange={(next) =>
                 setLines((current) =>

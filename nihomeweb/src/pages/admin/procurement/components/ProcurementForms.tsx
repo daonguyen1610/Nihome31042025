@@ -208,7 +208,6 @@ export const BoqForm = ({
             <Label>{t("procurement.field.budgetPrice")}</Label>
             <MoneyInput
               decimalScale={4}
-              formatValue={(amount) => formatNumber(amount, null, { maximumFractionDigits: 4 })}
               value={line.budgetUnitPrice}
               onChange={(next) =>
                 setLines((current) =>
@@ -406,15 +405,11 @@ export const ContractLineForm = ({
     />
     <div className="space-y-2">
       <Label htmlFor="contract-quantity">{t("procurement.field.quantity")}</Label>
-      <Input
+      <MoneyInput
+        decimalScale={6}
         id="contract-quantity"
-        type="number"
-        min={0.000001}
-        step="any"
         value={form.quantity}
-        onChange={(event) =>
-          setForm((current) => ({ ...current, quantity: Number(event.target.value) }))
-        }
+        onChange={(next) => setForm((current) => ({ ...current, quantity: next }))}
       />
     </div>
     <div className="space-y-2">
@@ -422,7 +417,6 @@ export const ContractLineForm = ({
       <MoneyInput
         id="contract-price"
         decimalScale={4}
-        formatValue={(amount) => formatNumber(amount, null, { maximumFractionDigits: 4 })}
         value={form.negotiatedUnitPrice}
         onChange={(next) => setForm((current) => ({ ...current, negotiatedUnitPrice: next }))}
       />
@@ -540,17 +534,13 @@ export const ReceiptForm = ({
             </FieldScope>
             <FieldScope className="space-y-2">
               <Label>{t("procurement.field.receivedQuantity")}</Label>
-              <Input
-                type="number"
-                min={0.000001}
-                step="any"
+              <MoneyInput
+                decimalScale={6}
                 value={line.receivedQuantity}
-                onChange={(event) =>
+                onChange={(next) =>
                   setLines((current) =>
                     current.map((item, itemIndex) =>
-                      itemIndex === index
-                        ? { ...item, receivedQuantity: Number(event.target.value) }
-                        : item,
+                      itemIndex === index ? { ...item, receivedQuantity: next } : item,
                     ),
                   )
                 }
@@ -779,17 +769,13 @@ export const DynamicChoiceLines = <
         </FieldScope>
         <FieldScope className="space-y-2">
           <Label>{t("procurement.field.quantity")}</Label>
-          <Input
-            type="number"
-            min={0.000001}
-            step="any"
+          <MoneyInput
+            decimalScale={6}
             value={line[quantityKey]}
-            onChange={(event) =>
+            onChange={(next) =>
               setLines((current) =>
                 current.map((item, itemIndex) =>
-                  itemIndex === index
-                    ? { ...item, [quantityKey]: Number(event.target.value) }
-                    : item,
+                  itemIndex === index ? { ...item, [quantityKey]: next } : item,
                 ),
               )
             }

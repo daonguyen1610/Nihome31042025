@@ -73,7 +73,6 @@ export default function CmSchedulePolicy() {
               className="max-w-40"
               value={value}
               decimalScale={4}
-              formatValue={(number) => formatNumber(number, null, { maximumFractionDigits: 4 })}
               aria-describedby={settingsSectionDescriptionId("cm-schedule")}
               disabled={busy || !has(ADMIN_PERMS.settingsManage)}
               onChange={setValue}

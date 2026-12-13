@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Input } from "@/components/ui/input";
-import { formatVnd, parseVnd, parseVndDecimal, withTypedSign } from "@/lib/numberFormat";
+import { parseVnd, parseVndDecimal, withTypedSign } from "@/lib/numberFormat";
 import { formatNumber } from "@/lib/displaySettings";
 import { cn } from "@/lib/utils";
 
@@ -58,10 +58,14 @@ export const MoneyInput = ({
   "aria-describedby": ariaDescribedBy,
   "data-testid": testId,
 }: MoneyInputProps) => {
-  // Whole amounts use locale grouping so parseVnd reads back exactly the
-  // number the user sees; decimal-aware fields keep the currency format.
+  // The field shows the same grouping as every other number, and keeps up to
+  // decimalScale places so the parser reads back exactly what the user sees.
   const formatRef = useCallback(
-    (amount: number) => (formatValue ?? (decimalScale > 0 ? formatVnd : formatNumber))(amount),
+    (amount: number) =>
+      (
+        formatValue ??
+        ((value: number) => formatNumber(value, null, { maximumFractionDigits: decimalScale }))
+      )(amount),
     [formatValue, decimalScale],
   );
 
@@ -95,7 +99,9 @@ export const MoneyInput = ({
   // Decimal-aware fields preserve NaN so the quote validator can reject an
   // unreadable BOQ price instead of silently changing it to zero.
   const read = (raw: string): number => {
-    const parsed = decimalScale > 0 ? parseVndDecimal(raw, decimalScale) : parseVnd(raw);
+    // The parsers read digits only, so a typed minus sign is applied afterwards.
+    const body = allowNegative ? raw.replace(/^\s*-/, "") : raw;
+    const parsed = decimalScale > 0 ? parseVndDecimal(body, decimalScale) : parseVnd(body);
     if (!Number.isFinite(parsed)) return decimalScale > 0 ? Number.NaN : 0;
     return allowNegative ? withTypedSign(raw, parsed) : parsed;
   };

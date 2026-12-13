@@ -1773,17 +1773,15 @@ const AdminMaterialRates = () => {
               <Label htmlFor="material-rate-line-norm">
                 {t("materialRates.field.normPerSqm")} *
               </Label>
-              <Input
+              <MoneyInput
                 id="material-rate-line-norm"
                 data-testid="material-rates-line-norm"
-                type="number"
-                inputMode="decimal"
-                min="0.000001"
-                max="999999999999.999999"
-                step="0.000001"
-                value={lineForm.normPerSqm}
-                onChange={(event) => setLineForm({ ...lineForm, normPerSqm: event.target.value })}
-                placeholder="2.500000"
+                decimalScale={6}
+                value={Number(lineForm.normPerSqm) || 0}
+                onChange={(next) =>
+                  setLineForm({ ...lineForm, normPerSqm: next ? String(next) : "" })
+                }
+                placeholder="2.5"
               />
               <p className="mt-1 text-xs text-muted-foreground">
                 {t("materialRates.investmentLine.normHint")}
@@ -1796,8 +1794,8 @@ const AdminMaterialRates = () => {
               <MoneyInput
                 id="material-rate-line-price"
                 data-testid="material-rates-line-price"
+                allowNegative
                 decimalScale={4}
-                formatValue={(amount) => formatNumber(amount, null, { maximumFractionDigits: 4 })}
                 value={Number(lineForm.unitPrice) || 0}
                 onChange={(next) =>
                   setLineForm({ ...lineForm, unitPrice: next ? String(next) : "" })

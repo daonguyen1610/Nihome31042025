@@ -225,16 +225,15 @@ export function RfqDraftForm({
           {revision?.lines.map((line) => (
             <div key={line.id} className="grid items-center gap-2 sm:grid-cols-[1fr_140px]">
               <RfqField
-                label={`${line.itemCode} · ${line.description} (${line.unit}, ≤ ${line.quantity})`}
+                label={`${line.itemCode} · ${line.description} (${line.unit}, ≤ ${formatNumber(line.quantity, null, { maximumFractionDigits: 6 })})`}
               >
-                <Input
+                <MoneyInput
                   aria-label={`${t("rfq.field.quantity")} ${line.itemCode}`}
-                  type="number"
-                  step="0.000001"
-                  min="0.000001"
-                  max={line.quantity}
-                  value={quantities[line.id] ?? ""}
-                  onChange={(e) => setQuantities({ ...quantities, [line.id]: e.target.value })}
+                  decimalScale={6}
+                  value={Number(quantities[line.id]) || 0}
+                  onChange={(next) =>
+                    setQuantities({ ...quantities, [line.id]: next ? String(next) : "" })
+                  }
                 />
               </RfqField>
             </div>
@@ -414,7 +413,6 @@ export function RfqBidForm({
             >
               <MoneyInput
                 decimalScale={4}
-                formatValue={(amount) => formatNumber(amount, null, { maximumFractionDigits: 4 })}
                 value={Number(prices[line.id]) || 0}
                 onChange={(next) => setPrices({ ...prices, [line.id]: next ? String(next) : "" })}
               />
@@ -449,7 +447,6 @@ export function RfqBidForm({
           <RfqField label={t("rfq.field.freight")}>
             <MoneyInput
               decimalScale={4}
-              formatValue={(amount) => formatNumber(amount, null, { maximumFractionDigits: 4 })}
               value={Number(freightAmount) || 0}
               onChange={(next) => setFreightAmount(next ? String(next) : "")}
             />
@@ -471,7 +468,6 @@ export function RfqBidForm({
           <RfqField label={t("rfq.field.discountAmount")}>
             <MoneyInput
               decimalScale={4}
-              formatValue={(amount) => formatNumber(amount, null, { maximumFractionDigits: 4 })}
               disabled={Number(discountPercent) > 0}
               value={Number(discountAmount) || 0}
               onChange={(next) => {
@@ -997,12 +993,10 @@ export function RfqBatchAwardForm({
                     </select>
                   </RfqField>
                   <RfqField label={t("rfq.field.quantity")}>
-                    <Input
-                      type="number"
-                      min="0.000001"
-                      step="0.000001"
-                      value={row.quantity}
-                      onChange={(event) => update(row.key, { quantity: event.target.value })}
+                    <MoneyInput
+                      decimalScale={6}
+                      value={Number(row.quantity) || 0}
+                      onChange={(next) => update(row.key, { quantity: next ? String(next) : "" })}
                     />
                   </RfqField>
                   <RfqField label={t("rfq.award.materialRequest")}>
