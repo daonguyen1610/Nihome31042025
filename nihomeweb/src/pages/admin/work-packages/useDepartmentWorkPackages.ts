@@ -633,15 +633,6 @@ export function useDepartmentWorkPackages() {
       ),
     [options.users, packageForm.departmentRoleGroupId],
   );
-  // The assigner defaults to the receiving department's lead (TBP phòng nhận, NICON 19/11), or the only
-  // person there who may assign work. It can still be changed.
-  useEffect(() => {
-    if (!packageOpen || packageForm.leadUserId) return;
-    const lead =
-      departmentUsers.find((user) => user.isDefaultLead) ??
-      (departmentUsers.length === 1 ? departmentUsers[0] : undefined);
-    if (lead) setPackageForm((current) => ({ ...current, leadUserId: lead.userId }));
-  }, [packageOpen, packageForm.leadUserId, departmentUsers]);
   // Who may take over as assigner when editing: people of the receiving department who may assign.
   const editAssigners = useMemo(
     () =>

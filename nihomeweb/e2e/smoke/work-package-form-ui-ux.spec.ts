@@ -126,9 +126,8 @@ test("failed package save keeps the draft and localizes the network error", asyn
   expect(saveRequests).toBe(1);
 });
 
-// NICON 19/11/2026: the package's assigner is the receiving department's head
-// (TBP) by default, so the requester does not have to guess who leads it.
-test("the assigner defaults to the receiving department's head and follows the department", async ({
+// Nobody is preselected: the requester always picks the assigner from the list.
+test("the assigner is never preselected and is cleared with the department", async ({
   page,
   api,
   loginAs,
@@ -136,19 +135,14 @@ test("the assigner defaults to the receiving department's head and follows the d
 }) => {
   const headers = { Authorization: `Bearer ${await loginAs(TEST_USERS.admin)}` };
   const options = await (await api.get("/api/work-packages/options", { headers })).json();
-  const headOf = (code: string) => {
-    const department = options.departments.find((item: { code: string }) => item.code === code);
-    return {
-      index: options.departments.indexOf(department),
-      head: options.users.find(
-        (user: { roleGroupId: number; roleCode: string; canLead: boolean }) =>
-          user.roleGroupId === department.id && user.canLead && user.roleCode === "DEPT_HEAD",
-      ) as { name: string },
-    };
-  };
-  const procurement = headOf("PROCUREMENT");
-  const crm = headOf("CRM");
-  expect(procurement.head && crm.head, "seeded department heads required").toBeTruthy();
+  const departmentIndex = (code: string) =>
+    options.departments.findIndex((item: { code: string }) => item.code === code);
+  const procurement = options.departments[departmentIndex("PROCUREMENT")];
+  const head = options.users.find(
+    (user: { roleGroupId: number; roleCode: string; canLead: boolean }) =>
+      user.roleGroupId === procurement.id && user.canLead && user.roleCode === "DEPT_HEAD",
+  ) as { name: string };
+  expect(head, "seeded department head required").toBeTruthy();
 
   await loginInBrowserAs(page, TEST_USERS.admin);
   await page.addInitScript(() => localStorage.setItem("nicon_lang", "vi"));
@@ -156,12 +150,16 @@ test("the assigner defaults to the receiving department's head and follows the d
   await page.getByRole("button", { name: "Tạo nhóm công việc" }).click();
   const dialog = page.getByRole("dialog", { name: "Tạo nhóm công việc cho phòng ban" });
   await expect(dialog.getByText("Người phân công (TBP phòng nhận)")).toBeVisible();
+  const lead = dialog.getByTestId("work-package-lead");
   await dialog.getByTestId("work-package-department").click();
-  await page.getByRole("option").nth(procurement.index).click();
-  await expect(dialog.getByTestId("work-package-lead")).toContainText(procurement.head.name);
+  await page.getByRole("option").nth(departmentIndex("PROCUREMENT")).click();
+  await expect(lead).toContainText("—");
+  await lead.getByRole("combobox").click();
+  await page.getByRole("option", { name: head.name }).click();
+  await expect(lead).toContainText(head.name);
   await dialog.getByTestId("work-package-department").click();
-  await page.getByRole("option").nth(crm.index).click();
-  await expect(dialog.getByTestId("work-package-lead")).toContainText(crm.head.name);
+  await page.getByRole("option").nth(departmentIndex("CRM")).click();
+  await expect(lead).toContainText("—");
 });
 
 // The assigner can be changed after creation, to anyone in the receiving

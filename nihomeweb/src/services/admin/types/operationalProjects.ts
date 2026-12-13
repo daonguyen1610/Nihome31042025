@@ -223,7 +223,6 @@ export interface DepartmentWorkPackageOptionsResponse {
     email: string;
     roleGroupId: number;
     canLead: boolean;
-    isDefaultLead: boolean;
     roleCode: string;
     roleName: string;
     roleLabelKey?: string | null;

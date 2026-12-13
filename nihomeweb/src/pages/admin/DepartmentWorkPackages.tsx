@@ -1798,7 +1798,7 @@ const DepartmentWorkPackages = () => {
                 ? t("workPackages.create.inputPriceForQuote", { quote: packageForm.sourceQuoteId })
                 : t("workPackages.create.title")}
             </DialogTitle>
-            <DialogDescription>{t("workPackages.create.helpAssigner")}</DialogDescription>
+            <DialogDescription>{t("workPackages.create.assignerHint")}</DialogDescription>
           </DialogHeader>
           {packageForm.sourceQuoteId && (
             <p

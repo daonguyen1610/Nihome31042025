@@ -199,9 +199,6 @@ public sealed partial class DepartmentWorkPackageService(
                     rolePermission.Permission.Module == "work.packages" &&
                     rolePermission.Permission.Action == "assign"),
             }).ToListAsync(ct);
-        var defaultLeads = await permissions.FilterByRolePermissionAsync(
-            users.Select(item => item.UserId).ToList(), TenderPlanningService.LeadPermission, ct);
-        foreach (var user in users) user.IsDefaultLead = defaultLeads.Contains(user.UserId);
         var definitions = await db.KpiDefinitions.AsNoTracking()
             .Where(item => item.IsActive && item.MetricCode == "VerifiedWorkTaskCount")
             .OrderBy(item => item.KpiPositionId).ThenBy(item => item.SortOrder).ThenBy(item => item.Code)
