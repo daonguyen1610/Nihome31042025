@@ -81,6 +81,10 @@ test("material request list filters and exports within the selected project on m
     });
   });
   await page.route(
+    new RegExp(`/api/(?:v1/)?operational-projects/${projectId}/procurement/buyers$`),
+    (route) => route.fulfill({ status: 200, contentType: "application/json", body: "[]" }),
+  );
+  await page.route(
     new RegExp(`/api/(?:v1/)?operational-projects/${projectId}/procurement$`),
     (route) => {
       workspaceRequests += 1;
