@@ -1,0 +1,522 @@
+[
+  {
+    "key": "nav.scheduleExtensions",
+    "category": "nav",
+    "vi": "Gia hạn tiến độ",
+    "en": "Schedule extensions",
+    "zh": "进度延期",
+    "ja": "工程延長"
+  },
+  {
+    "key": "scheduleExtension.title",
+    "category": "scheduleExtension",
+    "vi": "Phiếu gia hạn tiến độ",
+    "en": "Schedule extension requests",
+    "zh": "进度延期申请",
+    "ja": "工程延長申請"
+  },
+  {
+    "key": "scheduleExtension.description",
+    "category": "scheduleExtension",
+    "vi": "Xin thêm ngày cho một công việc, kèm nguyên nhân và tài liệu chứng minh.",
+    "en": "Ask for extra days on a task, with the cause and supporting documents.",
+    "zh": "为某项工作申请延期，并附原因和证明文件。",
+    "ja": "作業の延長日数を、原因と証拠資料を添えて申請します。"
+  },
+  {
+    "key": "scheduleExtension.flow",
+    "category": "scheduleExtension",
+    "vi": "Chỉ huy trưởng hoặc kỹ sư hiện trường lập phiếu, PM của dự án duyệt. Phiếu đã duyệt không tự đổi tiến độ gốc: Phòng CM tạo phiên bản tiến độ mới và chọn phiếu làm lý do.",
+    "en": "The site commander or site engineer prepares the request and the project's PM approves it. An approved request does not change the baseline: Phòng CM creates a new schedule version and picks the request as its reason.",
+    "zh": "现场指挥或现场工程师编制申请，由项目PM批准。已批准的申请不会自动修改基准进度：CM部门新建进度版本并选择该申请作为原因。",
+    "ja": "現場責任者または現場技術者が申請を作成し、プロジェクトのPMが承認します。承認済みの申請は基準工程を自動変更しません。CM部が新しい工程版を作成し、申請を理由として選びます。"
+  },
+  {
+    "key": "scheduleExtension.approver",
+    "category": "scheduleExtension",
+    "vi": "PM nhận phiếu: {name}",
+    "en": "PM who receives the request: {name}",
+    "zh": "接收申请的PM：{name}",
+    "ja": "申請を受け取るPM：{name}"
+  },
+  {
+    "key": "scheduleExtension.noApprover",
+    "category": "scheduleExtension",
+    "vi": "Dự án chưa có PM đang hoạt động. Gán PM cho dự án trước khi gửi phiếu.",
+    "en": "The project has no active PM. Assign a PM to the project before sending a request.",
+    "zh": "项目尚无在职PM。发送申请前请先为项目指定PM。",
+    "ja": "プロジェクトに有効なPMがいません。申請を送る前にPMを割り当ててください。"
+  },
+  {
+    "key": "scheduleExtension.approverNoRight",
+    "category": "scheduleExtension",
+    "vi": "PM của dự án chưa có quyền duyệt phiếu gia hạn. ADMIN cần cấp quyền này trong ma trận quyền.",
+    "en": "The project's PM cannot approve extension requests yet. ADMIN must grant this right in the role matrix.",
+    "zh": "项目PM尚无批准延期申请的权限。ADMIN需在权限矩阵中授予。",
+    "ja": "プロジェクトのPMに延長申請の承認権限がありません。ADMINが権限マトリクスで付与してください。"
+  },
+  {
+    "key": "scheduleExtension.new",
+    "category": "scheduleExtension",
+    "vi": "Lập phiếu gia hạn",
+    "en": "New extension request",
+    "zh": "新建延期申请",
+    "ja": "延長申請を作成"
+  },
+  {
+    "key": "scheduleExtension.edit",
+    "category": "scheduleExtension",
+    "vi": "Sửa phiếu gia hạn",
+    "en": "Edit extension request",
+    "zh": "修改延期申请",
+    "ja": "延長申請を編集"
+  },
+  {
+    "key": "scheduleExtension.empty",
+    "category": "scheduleExtension",
+    "vi": "Dự án chưa có phiếu gia hạn nào.",
+    "en": "This project has no extension requests yet.",
+    "zh": "该项目暂无延期申请。",
+    "ja": "このプロジェクトには延長申請がありません。"
+  },
+  {
+    "key": "scheduleExtension.code",
+    "category": "scheduleExtension",
+    "vi": "Mã phiếu",
+    "en": "Code",
+    "zh": "编号",
+    "ja": "コード"
+  },
+  {
+    "key": "scheduleExtension.newEnd",
+    "category": "scheduleExtension",
+    "vi": "Ngày kết thúc mới",
+    "en": "New end date",
+    "zh": "新的结束日期",
+    "ja": "新しい終了日"
+  },
+  {
+    "key": "scheduleExtension.currentEnd",
+    "category": "scheduleExtension",
+    "vi": "Ngày kết thúc hiện tại",
+    "en": "Current end date",
+    "zh": "当前结束日期",
+    "ja": "現在の終了日"
+  },
+  {
+    "key": "scheduleExtension.statusLabel",
+    "category": "scheduleExtension",
+    "vi": "Trạng thái",
+    "en": "Status",
+    "zh": "状态",
+    "ja": "状態"
+  },
+  {
+    "key": "scheduleExtension.requestedBy",
+    "category": "scheduleExtension",
+    "vi": "Người lập",
+    "en": "Requested by",
+    "zh": "申请人",
+    "ja": "申請者"
+  },
+  {
+    "key": "scheduleExtension.decidedBy",
+    "category": "scheduleExtension",
+    "vi": "PM quyết định",
+    "en": "Decided by",
+    "zh": "决定人",
+    "ja": "決定者"
+  },
+  {
+    "key": "scheduleExtension.evidence",
+    "category": "scheduleExtension",
+    "vi": "Tài liệu chứng minh",
+    "en": "Supporting documents",
+    "zh": "证明文件",
+    "ja": "証拠資料"
+  },
+  {
+    "key": "scheduleExtension.noTasks",
+    "category": "scheduleExtension",
+    "vi": "Dự án chưa có công việc thi công nào. Phòng CM lập tiến độ thi công trước, rồi mới lập được phiếu.",
+    "en": "The project has no construction tasks yet. Phòng CM must set up the construction schedule first.",
+    "zh": "项目暂无施工任务。请先由 CM 部门建立施工进度，再提交申请。",
+    "ja": "プロジェクトに施工タスクがありません。先にCM部門が施工工程を作成してください。"
+  },
+  {
+    "key": "scheduleExtension.noDocuments",
+    "category": "scheduleExtension",
+    "vi": "Dự án chưa có tài liệu. Tải tài liệu lên mục tài liệu của dự án rồi quay lại chọn.",
+    "en": "The project has no documents yet. Upload them in the project documents, then come back to pick.",
+    "zh": "项目暂无文件。请先在项目文件中上传，再回来选择。",
+    "ja": "プロジェクトに資料がありません。プロジェクト資料にアップロードしてから選択してください。"
+  },
+  {
+    "key": "scheduleExtension.exceedsContract",
+    "category": "scheduleExtension",
+    "vi": "Ngày mới sau ngày kết thúc hợp đồng ({date}). Cần lập phụ lục hợp đồng. Cảnh báo này không chặn việc duyệt.",
+    "en": "The new date is after the contract end date ({date}). A contract appendix is needed. This warning does not block approval.",
+    "zh": "新日期晚于合同结束日期（{date}）。需要签订合同补充协议。此提示不阻止批准。",
+    "ja": "新しい日付が契約終了日（{date}）を過ぎています。契約付属書が必要です。この警告は承認を妨げません。"
+  },
+  {
+    "key": "scheduleExtension.returnedBecause",
+    "category": "scheduleExtension",
+    "vi": "PM trả lại: {reason}",
+    "en": "Returned by the PM: {reason}",
+    "zh": "PM退回：{reason}",
+    "ja": "PMが差戻し：{reason}"
+  },
+  {
+    "key": "scheduleExtension.approvedResult",
+    "category": "scheduleExtension",
+    "vi": "Phiếu đã duyệt. Tiến độ gốc chưa đổi: Phòng CM tạo phiên bản tiến độ mới và chọn phiếu này làm lý do.",
+    "en": "Approved. The baseline is unchanged: Phòng CM creates a new schedule version and picks this request as its reason.",
+    "zh": "已批准。基准进度未变：CM部门新建进度版本并选择此申请作为原因。",
+    "ja": "承認済みです。基準工程は変わりません。CM部が新しい工程版を作成し、この申請を理由に選びます。"
+  },
+  {
+    "key": "scheduleExtension.submit",
+    "category": "scheduleExtension",
+    "vi": "Gửi PM duyệt",
+    "en": "Send to PM",
+    "zh": "提交给PM审批",
+    "ja": "PMへ送付"
+  },
+  {
+    "key": "scheduleExtension.submitted",
+    "category": "scheduleExtension",
+    "vi": "Đã gửi phiếu cho PM.",
+    "en": "Request sent to the PM.",
+    "zh": "已提交给PM。",
+    "ja": "PMへ送付しました。"
+  },
+  {
+    "key": "scheduleExtension.approve",
+    "category": "scheduleExtension",
+    "vi": "Duyệt phiếu",
+    "en": "Approve request",
+    "zh": "批准申请",
+    "ja": "申請を承認"
+  },
+  {
+    "key": "scheduleExtension.approveHint",
+    "category": "scheduleExtension",
+    "vi": "Duyệt chỉ ghi nhận lý do xin thêm ngày. Tiến độ gốc không tự đổi.",
+    "en": "Approving only records the reason for the extra days. The baseline does not change by itself.",
+    "zh": "批准仅记录延期原因，基准进度不会自动变化。",
+    "ja": "承認は延長理由の記録のみです。基準工程は自動では変わりません。"
+  },
+  {
+    "key": "scheduleExtension.return",
+    "category": "scheduleExtension",
+    "vi": "Trả lại",
+    "en": "Return",
+    "zh": "退回",
+    "ja": "差戻し"
+  },
+  {
+    "key": "scheduleExtension.approved",
+    "category": "scheduleExtension",
+    "vi": "Đã duyệt phiếu gia hạn.",
+    "en": "Extension request approved.",
+    "zh": "已批准延期申请。",
+    "ja": "延長申請を承認しました。"
+  },
+  {
+    "key": "scheduleExtension.returned",
+    "category": "scheduleExtension",
+    "vi": "Đã trả lại phiếu cho người lập.",
+    "en": "Request returned to the requester.",
+    "zh": "已退回给申请人。",
+    "ja": "申請者へ差戻しました。"
+  },
+  {
+    "key": "scheduleExtension.saved",
+    "category": "scheduleExtension",
+    "vi": "Đã lưu phiếu gia hạn.",
+    "en": "Extension request saved.",
+    "zh": "延期申请已保存。",
+    "ja": "延長申請を保存しました。"
+  },
+  {
+    "key": "scheduleExtension.waitPm",
+    "category": "scheduleExtension",
+    "vi": "Đang chờ {name} duyệt.",
+    "en": "Waiting for {name} to decide.",
+    "zh": "等待{name}审批。",
+    "ja": "{name}の承認待ちです。"
+  },
+  {
+    "key": "scheduleExtension.note",
+    "category": "scheduleExtension",
+    "vi": "Ghi chú (không bắt buộc)",
+    "en": "Note (optional)",
+    "zh": "备注（可选）",
+    "ja": "メモ（任意）"
+  },
+  {
+    "key": "scheduleExtension.returnReason",
+    "category": "scheduleExtension",
+    "vi": "Lý do trả lại",
+    "en": "Reason for returning",
+    "zh": "退回原因",
+    "ja": "差戻し理由"
+  },
+  {
+    "key": "scheduleExtension.pickTask",
+    "category": "scheduleExtension",
+    "vi": "Chọn công việc bị ảnh hưởng",
+    "en": "Pick the affected task",
+    "zh": "选择受影响的工作",
+    "ja": "影響を受ける作業を選択"
+  },
+  {
+    "key": "scheduleExtension.pickCause",
+    "category": "scheduleExtension",
+    "vi": "Chọn nguyên nhân",
+    "en": "Pick a cause",
+    "zh": "选择原因",
+    "ja": "原因を選択"
+  },
+  {
+    "key": "scheduleExtension.preview",
+    "category": "scheduleExtension",
+    "vi": "Ngày kết thúc công việc đổi từ {from} sang {to}.",
+    "en": "The task end date moves from {from} to {to}.",
+    "zh": "该工作结束日期由{from}改为{to}。",
+    "ja": "作業の終了日が{from}から{to}に変わります。"
+  },
+  {
+    "key": "scheduleExtension.field.task",
+    "category": "scheduleExtension",
+    "vi": "Công việc bị ảnh hưởng",
+    "en": "Affected task",
+    "zh": "受影响的工作",
+    "ja": "影響を受ける作業"
+  },
+  {
+    "key": "scheduleExtension.field.extraDays",
+    "category": "scheduleExtension",
+    "vi": "Số ngày xin thêm",
+    "en": "Extra days requested",
+    "zh": "申请增加的天数",
+    "ja": "追加日数"
+  },
+  {
+    "key": "scheduleExtension.field.cause",
+    "category": "scheduleExtension",
+    "vi": "Nguyên nhân",
+    "en": "Cause",
+    "zh": "原因",
+    "ja": "原因"
+  },
+  {
+    "key": "scheduleExtension.field.explanation",
+    "category": "scheduleExtension",
+    "vi": "Giải trình",
+    "en": "Explanation",
+    "zh": "说明",
+    "ja": "説明"
+  },
+  {
+    "key": "scheduleExtension.validation.required",
+    "category": "scheduleExtension",
+    "vi": "Chọn công việc và nguyên nhân, và giải trình ít nhất 10 ký tự.",
+    "en": "Pick a task and a cause, and write an explanation of at least 10 characters.",
+    "zh": "请选择工作和原因，并填写至少10个字符的说明。",
+    "ja": "作業と原因を選び、10文字以上の説明を入力してください。"
+  },
+  {
+    "key": "scheduleExtension.validation.days",
+    "category": "scheduleExtension",
+    "vi": "Số ngày xin thêm là số nguyên từ 1 đến {max}.",
+    "en": "Extra days must be a whole number from 1 to {max}.",
+    "zh": "申请天数须为1至{max}的整数。",
+    "ja": "追加日数は1〜{max}の整数で入力してください。"
+  },
+  {
+    "key": "scheduleExtension.status.Draft",
+    "category": "scheduleExtension",
+    "vi": "Nháp",
+    "en": "Draft",
+    "zh": "草稿",
+    "ja": "下書き"
+  },
+  {
+    "key": "scheduleExtension.status.Submitted",
+    "category": "scheduleExtension",
+    "vi": "Chờ PM duyệt",
+    "en": "Waiting for PM",
+    "zh": "待PM审批",
+    "ja": "PM承認待ち"
+  },
+  {
+    "key": "scheduleExtension.status.Approved",
+    "category": "scheduleExtension",
+    "vi": "Đã duyệt",
+    "en": "Approved",
+    "zh": "已批准",
+    "ja": "承認済み"
+  },
+  {
+    "key": "scheduleExtension.status.Returned",
+    "category": "scheduleExtension",
+    "vi": "Bị trả lại",
+    "en": "Returned",
+    "zh": "已退回",
+    "ja": "差戻し"
+  },
+  {
+    "key": "scheduleExtension.cause.ClientChange",
+    "category": "scheduleExtension",
+    "vi": "Chủ đầu tư thay đổi",
+    "en": "Client change",
+    "zh": "业主变更",
+    "ja": "発注者による変更"
+  },
+  {
+    "key": "scheduleExtension.cause.Weather",
+    "category": "scheduleExtension",
+    "vi": "Thời tiết",
+    "en": "Weather",
+    "zh": "天气",
+    "ja": "天候"
+  },
+  {
+    "key": "scheduleExtension.cause.Design",
+    "category": "scheduleExtension",
+    "vi": "Thiết kế",
+    "en": "Design",
+    "zh": "设计",
+    "ja": "設計"
+  },
+  {
+    "key": "scheduleExtension.cause.Material",
+    "category": "scheduleExtension",
+    "vi": "Vật tư",
+    "en": "Materials",
+    "zh": "材料",
+    "ja": "資材"
+  },
+  {
+    "key": "scheduleExtension.cause.Subcontractor",
+    "category": "scheduleExtension",
+    "vi": "Thầu phụ",
+    "en": "Subcontractor",
+    "zh": "分包商",
+    "ja": "下請"
+  },
+  {
+    "key": "scheduleExtension.cause.Other",
+    "category": "scheduleExtension",
+    "vi": "Khác",
+    "en": "Other",
+    "zh": "其他",
+    "ja": "その他"
+  },
+  {
+    "key": "scheduleExtension.linkedReason",
+    "category": "scheduleExtension",
+    "vi": "Lý do gia hạn: phiếu {code}",
+    "en": "Extension reason: request {code}",
+    "zh": "延期原因：申请{code}",
+    "ja": "延長理由：申請{code}"
+  },
+  {
+    "key": "scheduleExtension.pickForVersion",
+    "category": "scheduleExtension",
+    "vi": "Phiếu gia hạn làm lý do (không bắt buộc)",
+    "en": "Extension request as the reason (optional)",
+    "zh": "作为原因的延期申请（可选）",
+    "ja": "理由とする延長申請（任意）"
+  },
+  {
+    "key": "scheduleExtension.noneForVersion",
+    "category": "scheduleExtension",
+    "vi": "Không chọn phiếu nào",
+    "en": "No request",
+    "zh": "不选择申请",
+    "ja": "申請を選択しない"
+  },
+  {
+    "key": "scheduleExtension.notice.submitted",
+    "category": "construction",
+    "vi": "Phiếu gia hạn tiến độ cần duyệt",
+    "en": "Schedule extension request awaiting approval",
+    "zh": "进度延期申请待审批",
+    "ja": "承認待ちの工程延長申請"
+  },
+  {
+    "key": "scheduleExtension.notice.approved",
+    "category": "construction",
+    "vi": "Phiếu gia hạn tiến độ đã được duyệt",
+    "en": "Schedule extension request approved",
+    "zh": "进度延期申请已批准",
+    "ja": "工程延長申請が承認されました"
+  },
+  {
+    "key": "scheduleExtension.notice.returned",
+    "category": "construction",
+    "vi": "Phiếu gia hạn tiến độ bị trả lại",
+    "en": "Schedule extension request returned",
+    "zh": "进度延期申请被退回",
+    "ja": "工程延長申請が差戻されました"
+  },
+  {
+    "key": "cmSchedule.error.extensionRequestInvalid",
+    "category": "construction",
+    "vi": "Phiếu gia hạn đã chọn phải thuộc dự án và đã được PM duyệt.",
+    "en": "The chosen extension request must belong to the project and be approved by the PM.",
+    "zh": "所选延期申请须属于该项目且已由PM批准。",
+    "ja": "選択した延長申請は、このプロジェクトのもので、PMが承認済みである必要があります。"
+  },
+  {
+    "key": "rbac.perm.construction.schedule-extensions.view.label",
+    "category": "rbac",
+    "vi": "Xem phiếu gia hạn tiến độ",
+    "en": "View schedule extension requests",
+    "zh": "查看进度延期申请",
+    "ja": "工程延長申請を表示"
+  },
+  {
+    "key": "rbac.perm.construction.schedule-extensions.view.description",
+    "category": "rbac",
+    "vi": "Xem phiếu gia hạn tiến độ của dự án được phân công.",
+    "en": "View extension requests of assigned projects.",
+    "zh": "查看所分配项目的进度延期申请。",
+    "ja": "担当プロジェクトの延長申請を表示します。"
+  },
+  {
+    "key": "rbac.perm.construction.schedule-extensions.create.label",
+    "category": "rbac",
+    "vi": "Lập phiếu gia hạn tiến độ",
+    "en": "Prepare schedule extension requests",
+    "zh": "编制进度延期申请",
+    "ja": "工程延長申請を作成"
+  },
+  {
+    "key": "rbac.perm.construction.schedule-extensions.create.description",
+    "category": "rbac",
+    "vi": "CHT/KS hiện trường lập, sửa và gửi phiếu gia hạn cho PM.",
+    "en": "Site commander/engineer prepares, edits and sends extension requests to the PM.",
+    "zh": "现场指挥/工程师编制、修改并提交延期申请给PM。",
+    "ja": "現場責任者/技術者が延長申請を作成・編集してPMへ送ります。"
+  },
+  {
+    "key": "rbac.perm.construction.schedule-extensions.approve.label",
+    "category": "rbac",
+    "vi": "Duyệt phiếu gia hạn tiến độ",
+    "en": "Approve schedule extension requests",
+    "zh": "批准进度延期申请",
+    "ja": "工程延長申請を承認"
+  },
+  {
+    "key": "rbac.perm.construction.schedule-extensions.approve.description",
+    "category": "rbac",
+    "vi": "PM của dự án duyệt hoặc trả lại phiếu gia hạn. Người lập không tự duyệt.",
+    "en": "The project's PM approves or returns extension requests. Requesters never approve their own.",
+    "zh": "项目PM批准或退回延期申请。申请人不能自批。",
+    "ja": "プロジェクトのPMが延長申請を承認または差戻します。申請者は自己承認できません。"
+  }
+]

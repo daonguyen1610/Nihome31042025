@@ -120,6 +120,7 @@ public sealed class PendingApprovalService(AppDbContext db, IPermissionService p
         if (Wants(PendingApprovalSources.MaterialRequest)) entries.AddRange(await MaterialRequestsAsync(userId, ct));
         if (Wants(PendingApprovalSources.VariationOrderCheck)) entries.AddRange(await VariationOrderChecksAsync(userId, ct));
         if (Wants(PendingApprovalSources.VariationOrder)) entries.AddRange(await VariationOrderDecisionsAsync(userId, ct));
+        if (Wants(PendingApprovalSources.ScheduleExtension)) entries.AddRange(await ScheduleExtensionDecisionsAsync(userId, ct));
         if (Wants(PendingApprovalSources.QaQcSiteCheck)) entries.AddRange(await QaQcSiteChecksAsync(userId, ct));
         if (Wants(PendingApprovalSources.QaQcCmReview)) entries.AddRange(await QaQcCmReviewsAsync(userId, ct));
 
@@ -682,6 +683,38 @@ public sealed class PendingApprovalService(AppDbContext db, IPermissionService p
             {
                 OtherAuthors = [order.CheckedByUserId],
             }).ToList();
+    }
+
+    /// <summary>Extension request (PH-09) sent to the PM of its project, who holds the approve right.</summary>
+    private async Task<List<Entry>> ScheduleExtensionDecisionsAsync(int userId, CancellationToken ct)
+    {
+        if (!await permissions.HasAsync(userId, ScheduleExtensionService.ApprovePermission, ct)) return [];
+        var waiting = await db.ScheduleExtensionRequests.AsNoTracking()
+            .Where(request => request.Status == ScheduleExtensionStatus.Submitted && request.ApproverUserId == userId
+                && request.RequestedByUserId != userId && request.OperationalProject.ProjectManagerUserId == userId)
+            .Select(request => new
+            {
+                request.Id,
+                request.Number,
+                request.OperationalProjectId,
+                ProjectCode = request.OperationalProject.Code,
+                TaskName = request.ConstructionTask.Name,
+                request.SubmittedAt,
+                request.RequestedByUserId,
+            }).ToListAsync(ct);
+        return waiting.Select(request => new Entry(new PendingApprovalItemResponse
+        {
+            Source = PendingApprovalSources.ScheduleExtension,
+            Id = request.Id,
+            Code = ScheduleExtensionService.Code(request.Number),
+            Title = request.TaskName,
+            ProjectCode = request.ProjectCode,
+            SubmittedAt = request.SubmittedAt,
+            LinkUrl = ScheduleExtensionService.LinkPath(request.OperationalProjectId, request.Id),
+        }, request.RequestedByUserId)
+        {
+            ProjectId = request.OperationalProjectId,
+        }).ToList();
     }
 
     /// <summary>QA/QC dossier waiting for the site commander (CHT) of its project.</summary>

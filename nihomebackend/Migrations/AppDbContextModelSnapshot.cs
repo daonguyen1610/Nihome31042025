@@ -1535,6 +1535,9 @@ namespace nihomebackend.Migrations
                         .ValueGeneratedOnAddOrUpdate()
                         .HasColumnType("rowversion");
 
+                    b.Property<int?>("ScheduleExtensionRequestId")
+                        .HasColumnType("int");
+
                     b.Property<int>("SiteManagerUserId")
                         .HasColumnType("int");
 
@@ -1556,6 +1559,8 @@ namespace nihomebackend.Migrations
                         .HasColumnType("nvarchar(max)");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("ScheduleExtensionRequestId");
 
                     b.HasIndex("OperationalProjectId", "Version")
                         .IsUnique();
@@ -12008,6 +12013,89 @@ namespace nihomebackend.Migrations
                     b.ToTable("construction_rolling_plan_line_changes", (string)null);
                 });
 
+            modelBuilder.Entity("NihomeBackend.Models.ScheduleExtensionRequest", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int?>("ApproverUserId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Cause")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<int>("ConstructionTaskId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("DecidedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("DecisionNote")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<string>("EvidenceDocumentIdsJson")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Explanation")
+                        .IsRequired()
+                        .HasMaxLength(4000)
+                        .HasColumnType("nvarchar(4000)");
+
+                    b.Property<int>("ExtraDays")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Number")
+                        .HasColumnType("int");
+
+                    b.Property<int>("OperationalProjectId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("RequestedByUserId")
+                        .HasColumnType("int");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<DateTime?>("SubmittedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ApproverUserId");
+
+                    b.HasIndex("ConstructionTaskId");
+
+                    b.HasIndex("RequestedByUserId");
+
+                    b.HasIndex("OperationalProjectId", "Number")
+                        .IsUnique();
+
+                    b.HasIndex("OperationalProjectId", "Status");
+
+                    b.ToTable("schedule_extension_requests", (string)null);
+                });
+
             modelBuilder.Entity("NihomeBackend.Models.SeededRootDeletion", b =>
                 {
                     b.Property<int>("Id")
@@ -15018,6 +15106,11 @@ namespace nihomebackend.Migrations
                         .HasForeignKey("OperationalProjectId")
                         .OnDelete(DeleteBehavior.NoAction)
                         .IsRequired();
+
+                    b.HasOne("NihomeBackend.Models.ScheduleExtensionRequest", null)
+                        .WithMany()
+                        .HasForeignKey("ScheduleExtensionRequestId")
+                        .OnDelete(DeleteBehavior.NoAction);
 
                     b.Navigation("OperationalProject");
                 });
@@ -18267,6 +18360,40 @@ namespace nihomebackend.Migrations
                         .IsRequired();
 
                     b.Navigation("Line");
+                });
+
+            modelBuilder.Entity("NihomeBackend.Models.ScheduleExtensionRequest", b =>
+                {
+                    b.HasOne("NihomeBackend.Models.ApplicationUser", "Approver")
+                        .WithMany()
+                        .HasForeignKey("ApproverUserId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.HasOne("NihomeBackend.Models.ConstructionTask", "ConstructionTask")
+                        .WithMany()
+                        .HasForeignKey("ConstructionTaskId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("NihomeBackend.Models.OperationalProject", "OperationalProject")
+                        .WithMany()
+                        .HasForeignKey("OperationalProjectId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("NihomeBackend.Models.ApplicationUser", "RequestedBy")
+                        .WithMany()
+                        .HasForeignKey("RequestedByUserId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.Navigation("Approver");
+
+                    b.Navigation("ConstructionTask");
+
+                    b.Navigation("OperationalProject");
+
+                    b.Navigation("RequestedBy");
                 });
 
             modelBuilder.Entity("NihomeBackend.Models.ShopDrawing", b =>

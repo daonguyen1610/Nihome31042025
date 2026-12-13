@@ -113,6 +113,7 @@
   {"key":"myWork.approvals.source.BoqRevision","category":"my-work","vi":"BOQ dự án","en":"Project BOQ","zh":"项目 BOQ","ja":"プロジェクトBOQ"},
   {"key":"myWork.approvals.source.MaterialRequest","category":"my-work","vi":"Yêu cầu vật tư","en":"Material requests","zh":"材料申请","ja":"資材依頼"},
   {"key":"myWork.approvals.source.VariationOrderCheck","category":"my-work","vi":"Phát sinh chờ Phòng CM kiểm tra","en":"Variation orders to check","zh":"待CM部门检查的变更","ja":"CM部の確認待ち変更"},
+  {"key":"myWork.approvals.source.ScheduleExtension","category":"my-work","vi":"Phiếu gia hạn tiến độ chờ duyệt","en":"Schedule extension requests to approve","zh":"待批准的进度延期申请","ja":"承認待ちの工程延長申請"},
   {"key":"myWork.approvals.source.VariationOrder","category":"my-work","vi":"Phát sinh chờ phê duyệt","en":"Variation orders to approve","zh":"待批准的变更","ja":"承認待ち変更"},
   {"key":"myWork.approvals.source.QaQcSiteCheck","category":"my-work","vi":"Hồ sơ QA/QC chờ Chỉ huy trưởng kiểm tra","en":"QA/QC dossiers to check on site","zh":"待现场指挥长检查的质检档案","ja":"現場所長の確認待ちQA/QC書類"},
   {"key":"myWork.approvals.source.QaQcCmReview","category":"my-work","vi":"Hồ sơ QA/QC chờ Phòng CM duyệt","en":"QA/QC dossiers to approve (CM)","zh":"待CM部门批准的质检档案","ja":"CM部の承認待ちQA/QC書類"},

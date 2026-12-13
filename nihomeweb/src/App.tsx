@@ -151,6 +151,11 @@ const VariationOrdersPage = lazyWithReload(() =>
     default: module.VariationOrdersPage,
   })),
 );
+const ScheduleExtensionsPage = lazyWithReload(() =>
+  import("./pages/admin/construction/ScheduleExtensionsPage").then((module) => ({
+    default: module.ScheduleExtensionsPage,
+  })),
+);
 const RfisPage = lazyWithReload(() =>
   import("./pages/admin/construction/RfisPage").then((module) => ({
     default: module.RfisPage,
@@ -601,6 +606,12 @@ const App = () => (
                         <Route
                           path="/admin/construction/variation-orders"
                           element={<VariationOrdersPage />}
+                        />
+                      </Route>
+                      <Route element={<RequirePermission code={ADMIN_PERMS.scheduleExtensions} />}>
+                        <Route
+                          path="/admin/construction/schedule-extensions"
+                          element={<ScheduleExtensionsPage />}
                         />
                       </Route>
                       {/* Design answers RFIs without QS access, so RFIs have their own guard. */}

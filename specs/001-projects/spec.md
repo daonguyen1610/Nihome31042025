@@ -342,7 +342,7 @@ Nguồn: `Bo_quy_trinh_quan_ly_cong_viec_NICON` (QT-00, QT-06, QT-07, QT-08) và
   - Cổng 6: bàn giao và quyết toán, PM rồi Ban giám đốc. Cổng 7: đóng dự án, PM rồi Ban giám đốc.
 - **Target**: Giai đoạn 6 và 7 chưa giao: bàn giao BB-12, quyết toán chủ đầu tư và thầu phụ HD-04, phiếu khiếu nại và bảo hành PH-12 (mọi nhân viên nhận ý kiến phải ghi phiếu trong ngày, Ban giám đốc phân công, PM đóng phiếu), đếm hạn bảo hành, giải tỏa bảo lưu HD-05, đánh giá thầu phụ sau thi công, chăm sóc khách hàng định kỳ, bài học kinh nghiệm. Đóng dự án chỉ khi công nợ hai chiều bằng 0, không còn PH-12 mở và đã hết bảo hành (Q-06).
 - **Target**: Biên bản họp BB-13 ghi ngay trên hệ thống và giao việc từ biên bản. Họp tuần sáng thứ 2 tự tổng hợp báo cáo tuần, việc quá hạn, phiếu chờ duyệt (QT-08 bước 5).
-- **Target**: Phiếu gia hạn tiến độ PH-09, tiến độ cuốn chiếu 2 tuần do BCH cập nhật (M-08).
+- **Implemented**: Phiếu gia hạn tiến độ PH-09 và tiến độ cuốn chiếu 2 tuần do BCH cập nhật (M-08), xem `005-construction` User Story 10 và 11.
 - **Target**: Mã việc ngắn dạng `PJ-yyyy-nnnn-WPnn` thay mã `WP-yyyy-` kèm chuỗi ngẫu nhiên, và bảng Kanban (N-08).
 - **Open decision**: Khách yêu cầu không xóa cứng, chỉ Hủy hoặc Lưu trữ có lý do, và chặn hủy khi đã có dữ liệu liên kết (N-03, docs/Nicon/MoMs/2026-11-19/). Code hiện chỉ cho xóa dự án đang Lập kế hoạch và chưa có dữ liệu; dự án có lịch sử chuyển Đã hủy (FR-003). Hiến pháp vẫn cho xóa cứng theo quy trình "Permanent Aggregate Deletion" ở các gốc khác (báo giá, cơ hội). Cần chủ sản phẩm quyết định có bỏ xóa cứng cho báo giá và cơ hội không.
 - **Target**: Câu 1 (19/11): dự án của cơ hội trượt đóng với trạng thái Trượt kèm lý do. Code không có trạng thái Trượt (FR-003).

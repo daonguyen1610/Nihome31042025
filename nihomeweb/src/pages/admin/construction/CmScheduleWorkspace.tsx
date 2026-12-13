@@ -43,6 +43,8 @@ import {
 import { ConstructionStatusBadge } from "./constructionUi";
 import { formatDate, formatDateTime, formatNumber } from "@/lib/displaySettings";
 
+const NO_EXTENSION = "none";
+
 const CM_STATUS_TONE = {
   Draft: "muted",
   PendingApproval: "info",
@@ -77,6 +79,7 @@ export function CmScheduleWorkspace({
   );
   const [reason, setReason] = useState("");
   const [siteManager, setSiteManager] = useState("");
+  const [extensionId, setExtensionId] = useState(NO_EXTENSION);
   const [decision, setDecision] = useState<CmBaseline | null>(null);
   const [note, setNote] = useState("");
   const [recovery, setRecovery] = useState<CmSnapshot | null>(null);
@@ -336,6 +339,7 @@ export function CmScheduleWorkspace({
                     setLines(data.proposed);
                     setReason("");
                     setSiteManager("");
+                    setExtensionId(NO_EXTENSION);
                     setWeightBasisNote("");
                     setWorkingDays([1, 2, 3, 4, 5, 6]);
                     setNonWorkingDates([]);
@@ -422,6 +426,16 @@ export function CmScheduleWorkspace({
                 </summary>
                 <div className="mt-2 space-y-2">
                   <p className="text-sm">{selected.changeReason}</p>
+                  {selected.scheduleExtensionRequestId !== null && (
+                    <p className="text-sm text-muted-foreground">
+                      {t("scheduleExtension.linkedReason", {
+                        code:
+                          data?.extensionRequests.find(
+                            (x) => x.id === selected.scheduleExtensionRequestId,
+                          )?.code ?? "",
+                      })}
+                    </p>
+                  )}
                   <p className="text-sm text-muted-foreground">{selected.weightBasisNote}</p>
                   <div className="space-y-1 text-sm text-muted-foreground">
                     <p>
@@ -887,6 +901,23 @@ export function CmScheduleWorkspace({
               ))}
             </SelectContent>
           </Select>
+          <Label htmlFor="cm-extension-request">{t("scheduleExtension.pickForVersion")}</Label>
+          <Select value={extensionId} onValueChange={setExtensionId}>
+            <SelectTrigger
+              id="cm-extension-request"
+              aria-label={t("scheduleExtension.pickForVersion")}
+            >
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value={NO_EXTENSION}>{t("scheduleExtension.noneForVersion")}</SelectItem>
+              {data?.extensionRequests.map((x) => (
+                <SelectItem key={x.id} value={String(x.id)}>
+                  {x.code} · {x.taskName} · +{x.extraDays}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
           <Label htmlFor="cm-weight-basis">{t("cmSchedule.weightBasisNote")}</Label>
           <Textarea
             id="cm-weight-basis"
@@ -1037,6 +1068,8 @@ export function CmScheduleWorkspace({
                       changeReason: reason,
                       weightBasisNote,
                       siteManagerUserId: Number(siteManager),
+                      scheduleExtensionRequestId:
+                        extensionId === NO_EXTENSION ? undefined : Number(extensionId),
                       workingDaysOfWeek: workingDays,
                       nonWorkingDates,
                       items: lines,

@@ -58,6 +58,10 @@ public sealed class CmScheduleService(AppDbContext db, IConstructionTaskService 
         var candidates = await Members(projectId).Select(x => x.UserId).Distinct().ToListAsync(ct);
         var eligibleMembers = await permissions.FilterByRolePermissionAsync(candidates, "construction.tasks.view", ct);
         var members = await Members(projectId).Where(x => eligibleMembers.Contains(x.UserId)).Select(x => new { x.UserId, Name = x.User.FullName ?? x.User.PhoneNumber }).Distinct().OrderBy(x => x.Name).ToListAsync(ct);
+        var extensionRequests = await db.ScheduleExtensionRequests.AsNoTracking()
+            .Where(x => x.OperationalProjectId == projectId && x.Status == ScheduleExtensionStatus.Approved)
+            .OrderByDescending(x => x.Number)
+            .Select(x => new { x.Id, x.Number, taskName = x.ConstructionTask.Name, x.ExtraDays }).ToListAsync(ct);
         return new
         {
             asOfDate = Today,
@@ -67,6 +71,7 @@ public sealed class CmScheduleService(AppDbContext db, IConstructionTaskService 
             thresholdPercent = await ThresholdAsync(ct),
             proposed,
             members,
+            extensionRequests = extensionRequests.Select(x => new { x.Id, code = ScheduleExtensionService.Code(x.Number), x.taskName, x.ExtraDays }),
             emailDeliveries,
             unlinked = tasks.Where(x => !eligible.Any(e => e.Id == x.Id)).Select(x => new { x.Id, x.TaskCode, x.Name, x.DesignProjectId }),
             actualInputs = tasks.Select(x => new { taskId = x.Id, x.ProgressPercent, updatedAt = Utc(x.UpdatedAt), progressReportedAt = Utc(x.ProgressReportedAt), x.ProgressReportedByUserId }),
@@ -140,6 +145,9 @@ public sealed class CmScheduleService(AppDbContext db, IConstructionTaskService 
                 var before = lines.SingleOrDefault(x => x.TaskId == predecessor);
                 Require(before is not null && line.PlannedStart >= before.PlannedEnd, "predecessorInvalid");
             }
+        if (request.ScheduleExtensionRequestId is { } extensionId)
+            Require(await db.ScheduleExtensionRequests.AnyAsync(x => x.Id == extensionId && x.OperationalProjectId == projectId
+                && x.Status == ScheduleExtensionStatus.Approved, ct), "extensionRequestInvalid");
         var baseline = new CmScheduleBaseline
         {
             OperationalProjectId = projectId,
@@ -147,6 +155,7 @@ public sealed class CmScheduleService(AppDbContext db, IConstructionTaskService 
             CrmRevisionId = crm.Id,
             SiteManagerUserId = request.SiteManagerUserId,
             ApproverUserId = project.ProjectManagerUserId!.Value,
+            ScheduleExtensionRequestId = request.ScheduleExtensionRequestId,
             ChangeReason = request.ChangeReason.Trim(),
             WeightBasisNote = request.WeightBasisNote.Trim(),
             WorkingDaysOfWeekJson = JsonSerializer.Serialize(workingDays.Order().ToArray()),
@@ -456,6 +465,7 @@ public sealed class CmScheduleService(AppDbContext db, IConstructionTaskService 
         curve = Curve(x),
         x.SiteManagerUserId,
         x.ApproverUserId,
+        x.ScheduleExtensionRequestId,
         x.CreatedByUserId,
         x.ReviewedByUserId,
         x.ReviewNote,

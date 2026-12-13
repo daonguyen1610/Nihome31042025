@@ -138,6 +138,7 @@ const APPROVAL_SOURCE_ORDER = [
   "MaterialRequest",
   "VariationOrderCheck",
   "VariationOrder",
+  "ScheduleExtension",
   "QaQcSiteCheck",
   "QaQcCmReview",
   "CmSchedule",

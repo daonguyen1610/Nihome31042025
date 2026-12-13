@@ -3239,6 +3239,26 @@ duyệt như mọi phụ lục, chỉ `Approved` mới cộng vào giá trị hi
 `SiteSettings.VariationOrderApprovalLimit` (`GET/PUT /api/site-settings/variation-order-limit`,
 `system.settings.view/manage`, null = mọi VO lên BGĐ).
 
+**Phiếu gia hạn tiến độ (PH-09 / M-08).** Route
+`/api/operational-projects/{projectId}/construction/schedule-extensions` (và `/api/v1`), dịch vụ
+`IScheduleExtensionService`, bảng `schedule_extension_requests`:
+
+| Method/path | Permission | Mục đích |
+|---|---|---|
+| `GET /`, `GET /{id}`, `GET /references` | `construction.schedule-extensions.view` | Danh sách, chi tiết; công việc chọn được, PM nhận phiếu và PM đó đã có quyền duyệt chưa, ngày kết thúc hợp đồng |
+| `POST /`, `PUT /{id}`, `POST /{id}/submit` | `…create` (CHT, KS hiện trường) | Lập, sửa (chỉ người lập, `Draft`/`Returned`), gửi PM |
+| `POST /{id}/decision` | `…approve` và là `ProjectManagerUserId` đang hoạt động của dự án | Duyệt hoặc trả lại (lý do ≥ 3 ký tự); người lập không duyệt |
+
+Body lập/sửa: `constructionTaskId`, `extraDays` (1 đến 365, ngày lịch), `cause` (`ClientChange`, `Weather`, `Design`, `Material`,
+`Subcontractor`, `Other`), `explanation` (≥ 10 ký tự), `evidenceDocumentIds` (tối đa 20 `ProjectDocument` còn hiệu lực của dự án).
+Trạng thái `Draft → Submitted → Approved`, trả lại về `Returned`. Gửi ghi `ApproverUserId` = PM của dự án và bị chặn (400, nêu quyền
+cần cấp) khi dự án không có PM đang hoạt động hoặc PM chưa có `…approve`. Phản hồi có `newEnd` (ngày kết thúc công việc cộng `extraDays`),
+`contractEndDate` (ngày kết thúc muộn nhất của hợp đồng đầu vào đã ký) và `exceedsContractEnd` (chỉ cảnh báo, không chặn). Duyệt không đổi
+`ConstructionTask` hay tiến độ CM. `POST …/schedule/baselines` nhận `scheduleExtensionRequestId` tùy chọn, lưu ở
+`CmScheduleBaseline.ScheduleExtensionRequestId`; server chỉ nhận phiếu `Approved` của cùng dự án (mã lỗi `extensionRequestInvalid`), và
+`GET …/schedule` trả `extensionRequests` (các phiếu đã duyệt) cho biểu mẫu. Chờ tôi duyệt có nguồn `ScheduleExtension`. Thông báo
+trong ứng dụng dùng khóa `scheduleExtension.notice.*`; chưa có email, ủy quyền duyệt thay và bước xem tác động khi xóa Dự án cho nhóm này.
+
 Hạn mức A cho yêu cầu vật tư ở `SiteSettings.ProcurementApprovalLimit` (`GET/PUT /api/site-settings/procurement-limit`,
 `system.settings.view/manage`, lỗi `PROCUREMENT_LIMIT_INVALID`; null = PM duyệt mọi yêu cầu). Khi trình,
 `SubmitMaterialRequestAsync` ghi `MaterialRequest.ApprovalLimit` và `RequiresBoardApproval` (giá trị = tổng
