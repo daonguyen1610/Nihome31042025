@@ -110,6 +110,7 @@ export const ADMIN_PERMS = {
   financeCorrectionsReverse: "finance.corrections.reverse",
   designProjects: "design.projects.view",
   designProjectsManage: "design.projects.manage",
+  designProjectsManageAll: "design.projects.manage-all",
   designProjectsClose: "design.projects.close",
   permits: "permit.checklists.view",
   permitsManage: "permit.checklists.manage",

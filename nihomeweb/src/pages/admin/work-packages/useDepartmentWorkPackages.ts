@@ -1,5 +1,4 @@
 import { useApprovalEmailSwitches } from "@/hooks/useApprovalEmailSwitches";
-import { ROLE_CODES } from "@/lib/auth";
 import { BUSINESS_FILE_MAX_MB } from "@/lib/businessFileRules";
 import { useUploadLimit } from "@/hooks/useUploadLimit";
 import { useUiError } from "@/hooks/useUiError";
@@ -634,14 +633,11 @@ export function useDepartmentWorkPackages() {
       ),
     [options.users, packageForm.departmentRoleGroupId],
   );
-  // The assigner defaults to the receiving department's head (TBP, role DEPT_HEAD since
-  // NICON N-05), or the only person there who may assign work. It can still be changed.
+  // With one person in the receiving department who may assign work, they are filled in; with
+  // several, the sender picks. It can still be changed.
   useEffect(() => {
-    if (!packageOpen || packageForm.leadUserId || departmentUsers.length === 0) return;
-    const head =
-      departmentUsers.find((user) => user.roleCode === ROLE_CODES.departmentHead) ??
-      (departmentUsers.length === 1 ? departmentUsers[0] : undefined);
-    if (head) setPackageForm((current) => ({ ...current, leadUserId: head.userId }));
+    if (!packageOpen || packageForm.leadUserId || departmentUsers.length !== 1) return;
+    setPackageForm((current) => ({ ...current, leadUserId: departmentUsers[0].userId }));
   }, [packageOpen, packageForm.leadUserId, departmentUsers]);
   // Who may take over as assigner when editing: people of the receiving department who may assign.
   const editAssigners = useMemo(

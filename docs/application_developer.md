@@ -718,6 +718,20 @@ Các module bên dưới chỉ ghi phần khác biệt; mặc định áp dụng
   `WORKFLOW_STEP_PERMISSION_TWICE`, `WORKFLOW_CO_APPROVER_NOT_ALLOWED`, `WORKFLOW_IFC_EVERYONE_NOT_ALLOWED`
   hoặc `QUOTE_WORKFLOW_EVERYONE_ROLE_REPEATED`. Danh sách luồng đang bật trả `stepIssues`
   (`PermissionUnknown`, `NoHolder`). Không còn kiểm vai trò hay phòng khi chọn người duyệt.
+- **Quyền thay cho mã vai trò và phòng trong nghiệp vụ (#634, giai đoạn 2).** Dịch vụ không còn so
+  `RbacRoleCodes` hay `Department` để quyết định ai được làm, nhận hay duyệt; mỗi chỗ đó nay hỏi
+  `IPermissionService` (`HasAsync`, `FilterByRolePermissionAsync`). Quyền mới trong danh mục, mặc định
+  giữ hành vi cũ nhờ bộ quyền seed: `proc.material-requests.approve-over-limit` (BGĐ),
+  `design.projects.manage-all` (Admin; hằng `DesignProjectGrants.ManageAll`),
+  `approval.delegations.manage-all`, `approval.schedule.approve` (duyệt tiến độ trước hợp đồng),
+  `work.packages.receive-overdue` (nhận nhắc lần 2), `work.packages.lead-bid-plan` (phụ trách kế hoạch
+  dự thầu của phòng), `work.packages.review-finance`, `work.packages.manage-all`,
+  `construction.rfis.assign` và `construction.rfis.answer`, `analytics.kpi.exclusions.approve-any`.
+  Người mua hàng là người giữ `proc.material-requests.manage` (`GET .../procurement/buyers` trả danh
+  sách cho ô chọn); kế toán là người giữ `finance.payments.manage`; người thuộc nhóm KPI chấm là người
+  giữ `analytics.kpi.review`, nên `KpiPosition.EvaluatorRoleCode` không còn được đọc hay hiển thị
+  (cột còn trong bảng, bỏ ở migration gộp cuối đợt). `GET .../material-alerts` trả thêm
+  `projectManagerUserId` để màn hình quyết định ai ghi nhận cảnh báo.
 - **Tham chiếu vai trò kèm phòng (`RoleReference`, chỉ còn đọc dữ liệu cũ).** Nơi lưu mã vai trò của một bước
   duyệt (`WorkflowConfigs.StepsJson`, `Quotes.ApprovalStepsJson`,
   `Contracts.ReviewStepsJson`) ghi Trưởng bộ phận dạng `CODE:GROUP`, ví dụ

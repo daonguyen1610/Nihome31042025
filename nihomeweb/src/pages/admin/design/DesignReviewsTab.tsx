@@ -1,5 +1,6 @@
+import { usePermissions } from "@/hooks/usePermissions";
+import { ADMIN_PERMS } from "@/lib/adminPermissions";
 import { useApprovalEmailSwitches } from "@/hooks/useApprovalEmailSwitches";
-import { isSystemAdminRole } from "@/lib/auth";
 import { useUiError } from "@/hooks/useUiError";
 import { useToast } from "@/hooks/use-toast";
 import { useConfirm } from "@/components/ui/confirmation";
@@ -45,7 +46,6 @@ import { Textarea } from "@/components/ui/textarea";
 import { newIdempotencyKey } from "@/lib/api";
 import { extractApiError, extractDownloadError } from "@/lib/apiError";
 import { useI18n } from "@/lib/i18n";
-import { useAppSelector } from "@/store";
 import { useProjectDocumentSync } from "@/hooks/useProjectDocumentSync";
 import { PeopleChecklist } from "@/components/admin/PeopleChecklist";
 import { personRole, type PersonIdentity, reachableWhen } from "@/lib/people";
@@ -135,15 +135,15 @@ export const DesignReviewsTab = ({
   const { t, lang } = useI18n();
   const { toast } = useToast();
   const confirm = useConfirm();
-  const currentRole = useAppSelector((state) => state.auth.user?.role ?? null);
+  const { has } = usePermissions();
   // A closed dossier is read-only for everyone.
   const closed = project?.status === "Cancelled";
   const isDesignTeam =
     !closed &&
     Boolean(project) &&
-    // Same rule as the backend: Admin / Super Admin, or a member the dossier grants the Update right
-    // (the Chủ nhiệm and Chủ trì always have it). Viewing every project does not make someone the team.
-    (isSystemAdminRole(currentRole) || Boolean(project?.effectivePermissions?.canUpdate));
+    // Same rule as the backend: whoever holds the manage-all permission, or a member the dossier grants the
+    // Update right (the Chủ nhiệm and Chủ trì always have it). Viewing every project does not make someone the team.
+    (has(ADMIN_PERMS.designProjectsManageAll) || Boolean(project?.effectivePermissions?.canUpdate));
   const [reviews, setReviews] = useState<DesignReviewResponse[]>([]);
   const [recipientCandidates, setRecipientCandidates] = useState<
     Array<

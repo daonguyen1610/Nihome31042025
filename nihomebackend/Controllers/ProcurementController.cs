@@ -109,6 +109,16 @@ public sealed class ProcurementController(
         catch (ProcurementOperationException exception) { return BadRequest(new { code = exception.Code, message = exception.Message }); }
     }
 
+    [HttpGet("buyers")]
+    [RequirePermission("proc.material-requests", "view")]
+    public async Task<ActionResult<IReadOnlyList<ProcurementBuyerResponse>>> ListBuyers(int projectId, CancellationToken ct)
+    {
+        var userId = GetUserId();
+        if (userId is null) return Unauthorized();
+        if (!await access.CanViewOperationalProjectAsync(userId.Value, projectId, ct)) return NotFound();
+        return Ok(await service.ListBuyersAsync(projectId, ct));
+    }
+
     [HttpGet("material-requests")]
     [RequirePermission("proc.material-requests", "view")]
     public async Task<ActionResult<MaterialRequestListResponse>> ListMaterialRequests(

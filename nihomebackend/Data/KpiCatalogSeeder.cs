@@ -25,7 +25,7 @@ public static class KpiCatalogSeeder
         List<string> InternalRevisionReasonCodes, int PaymentRunCutoffDay, int PaymentRunPayDay);
 
     internal sealed record PositionSeed(
-        string Code, int SortOrder, string EvaluatorRoleCode, List<string> Roles, List<IndicatorSeed> Indicators);
+        string Code, int SortOrder, List<string> Roles, List<IndicatorSeed> Indicators);
 
     internal sealed record IndicatorSeed(
         string Code, string Metric, string SourceModule, decimal Weight, KpiTargetDirection Direction);
@@ -77,7 +77,6 @@ public static class KpiCatalogSeeder
                 NameKey = $"kpi.position.{seed.Code}",
                 SortOrder = seed.SortOrder,
                 IsActive = true,
-                EvaluatorRoleCode = seed.EvaluatorRoleCode,
                 UpdatedAt = now,
             };
             // A role belongs to one position; a mapping the administrator made elsewhere wins.

@@ -455,10 +455,7 @@ public sealed class DesignReviewService(
         await access.HasDesignTeamPermissionAsync(callerUserId, projectId, action, ct);
 
     private Task<bool> HasReviewAdministrativeBypassAsync(int userId, CancellationToken ct) =>
-        db.Users.AsNoTracking().AnyAsync(user => user.Id == userId && user.IsActive &&
-            (user.Role == UserRole.SUPER_ADMIN || user.Role == UserRole.ADMIN ||
-             user.RoleEntity != null &&
-             (user.RoleEntity.Code == RbacRoleCodes.SuperAdmin || user.RoleEntity.Code == RbacRoleCodes.Admin)), ct);
+        permissions.HasAsync(userId, DesignProjectGrants.ManageAll, ct);
 
     private async Task<bool> CanViewProjectOrAssignedReviewAsync(int projectId, int callerUserId, CancellationToken ct) =>
         await access.CanViewDesignProjectAsync(callerUserId, projectId, ct) ||

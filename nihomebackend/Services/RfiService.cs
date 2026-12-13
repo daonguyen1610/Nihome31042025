@@ -33,8 +33,14 @@ public sealed class RfiService(
     INotificationService notifications,
     IProjectAccessService access,
     IProjectTeamService team,
+    IPermissionService permissions,
     ILogger<RfiService> logger) : IRfiService
 {
+    /// <summary>Receives the RFI queue and hands each RFI to a designer. Exactly one active holder is the queue owner.</summary>
+    public const string AssignPermission = "construction.rfis.assign";
+    /// <summary>Can be handed an RFI, or a drawing fix asked by an authority, to answer.</summary>
+    public const string AnswerPermission = "construction.rfis.answer";
+
     public const string AssignedTemplate = "construction.rfi.assigned";
     public const string AnsweredTemplate = "construction.rfi.answered";
     public const string QueuedTemplate = "construction.rfi.queued";
@@ -59,7 +65,7 @@ public sealed class RfiService(
     /// trong đội dự án thì giao thẳng"), plus the design department head for the queue.
     /// </summary>
     public async Task<RfiRespondersResponse> GetRespondersAsync(int projectId, CancellationToken ct) =>
-        new(await MembersAsync(projectId, ct), await DesignHeadAsync(db, ct));
+        new(await MembersAsync(projectId, ct), await DesignHeadAsync(db, permissions, ct));
 
     private async Task<List<RfiResponderOption>> MembersAsync(int projectId, CancellationToken ct)
     {
@@ -84,7 +90,7 @@ public sealed class RfiService(
         var assignee = request.AssignedToUserId;
         if (request.RouteToDesignHead)
         {
-            assignee = (await DesignHeadAsync(db, ct))?.UserId
+            assignee = (await DesignHeadAsync(db, permissions, ct))?.UserId
                 ?? throw Error("Chưa xác định được Trưởng bộ phận Thiết kế. Chọn người thực hiện trong đội dự án.");
         }
         else
@@ -124,8 +130,8 @@ public sealed class RfiService(
     {
         var entity = await LoadAsync(projectId, id, request.RowVersion, ct);
         if (entity is null) return null;
-        if (entity.AssignedToUserId != userId && !await ActiveDesignHeads(db).AnyAsync(x => x.Id == userId, ct))
-            throw Error("Chỉ người thực hiện hoặc Trưởng bộ phận Thiết kế được trả lời RFI này.");
+        if (entity.AssignedToUserId != userId && !await permissions.HasAsync(userId, AssignPermission, ct))
+            throw Error("Chỉ người thực hiện hoặc người phân RFI được trả lời RFI này.");
         if (entity.AwaitingAssignment) throw Error("RFI đang chờ Trưởng bộ phận Thiết kế phân người.");
         if (entity.Status != RfiStatus.Open) throw Error("RFI không ở trạng thái chờ trả lời.");
         var now = DateTime.UtcNow;
@@ -175,15 +181,18 @@ public sealed class RfiService(
                 DateTime.SpecifyKind(x.CreatedAt, DateTimeKind.Utc), Convert.ToBase64String(x.RowVersion)))
             .ToListAsync(ct);
 
-    public async Task<IReadOnlyList<RfiResponderOption>> GetDesignersAsync(CancellationToken ct) =>
-        await db.Users.AsNoTracking()
-            .Where(x => x.IsActive && x.Department != null && x.Department.Code == RoleGroupCodes.Design)
+    public async Task<IReadOnlyList<RfiResponderOption>> GetDesignersAsync(CancellationToken ct)
+    {
+        var answererIds = await HoldersAsync(db, permissions, AnswerPermission, ct);
+        return await db.Users.AsNoTracking()
+            .Where(x => answererIds.Contains(x.Id))
             .OrderBy(x => x.FullName)
             .Select(x => new RfiResponderOption(x.Id, x.FullName ?? x.PhoneNumber ?? "", x.RoleEntity != null ? x.RoleEntity.Name : null))
             .ToListAsync(ct);
+    }
 
     /// <summary>
-    /// The department head assigns a queued RFI to someone of Thiết kế. A person outside the project
+    /// The queue owner assigns a queued RFI to someone who may answer it. A person outside the project
     /// team is added to it first, so they can open and answer the RFI.
     /// </summary>
     public async Task<RfiResponse?> AssignAsync(int id, RfiAssignRequest request, int userId, CancellationToken ct)
@@ -195,10 +204,11 @@ public sealed class RfiService(
             throw Error("RFI không nằm trong hàng chờ phân người của bạn.");
         CrmConcurrency.Apply(db, entity, request.RowVersion);
         var designer = await db.Users.AsNoTracking()
-            .Where(x => x.Id == request.UserId && x.IsActive && x.Department != null && x.Department.Code == RoleGroupCodes.Design)
+            .Where(x => x.Id == request.UserId && x.IsActive)
             .Select(x => new { x.Id, RoleCode = x.RoleEntity != null ? x.RoleEntity.Code : null })
-            .SingleOrDefaultAsync(ct)
-            ?? throw Error("Chọn một người đang làm việc ở phòng Thiết kế.");
+            .SingleOrDefaultAsync(ct);
+        if (designer is null || !await permissions.HasAsync(designer.Id, AnswerPermission, ct))
+            throw Error("Chọn một người được cấp quyền trả lời RFI.");
         if (!await access.CanViewOperationalProjectAsync(designer.Id, entity.OperationalProjectId, ct))
         {
             await team.AddMemberAsync(entity.OperationalProjectId, new UpsertOperationalProjectMemberRequest
@@ -217,14 +227,17 @@ public sealed class RfiService(
         return await GetAsync(entity.OperationalProjectId, id, ct);
     }
 
-    private static IQueryable<ApplicationUser> ActiveDesignHeads(AppDbContext db) => db.Users.AsNoTracking()
-        .Where(x => x.IsActive && x.Department != null && x.Department.Code == RoleGroupCodes.Design &&
-            x.RoleEntity != null && x.RoleEntity.IsActive && x.RoleEntity.Code == RbacRoleCodes.DepartmentHead);
+    internal static async Task<IReadOnlySet<int>> HoldersAsync(AppDbContext db, IPermissionService permissions,
+        string permission, CancellationToken ct) =>
+        await permissions.FilterByRolePermissionAsync(
+            await db.Users.AsNoTracking().Where(x => x.IsActive).Select(x => x.Id).ToListAsync(ct), permission, ct);
 
-    /// <summary>The design department head: the only active DEPT_HEAD of Thiết kế (TBP, role table §2, N-05).</summary>
-    internal static async Task<RfiResponderOption?> DesignHeadAsync(AppDbContext db, CancellationToken ct)
+    /// <summary>The queue owner: the only active holder of <see cref="AssignPermission"/> (RFI queue, NICON N-05).</summary>
+    internal static async Task<RfiResponderOption?> DesignHeadAsync(AppDbContext db, IPermissionService permissions,
+        CancellationToken ct)
     {
-        var heads = await ActiveDesignHeads(db)
+        var headIds = await HoldersAsync(db, permissions, AssignPermission, ct);
+        var heads = await db.Users.AsNoTracking().Where(x => headIds.Contains(x.Id))
             .Select(x => new RfiResponderOption(x.Id, x.FullName ?? x.PhoneNumber ?? "", x.RoleEntity!.Name))
             .Take(2).ToListAsync(ct);
         return heads.Count == 1 ? heads[0] : null;

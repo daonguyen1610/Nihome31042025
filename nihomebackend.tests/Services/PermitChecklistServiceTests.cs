@@ -34,7 +34,8 @@ public class PermitChecklistServiceTests : IDisposable
     {
         _db = DbContextFactory.Create();
         _designTasks = new PermitDesignTaskService(
-            _db, _notifications.Object, _access.Object, _team.Object, NullLogger<PermitDesignTaskService>.Instance);
+            _db, _notifications.Object, _access.Object, _team.Object, new PermissionService(_db),
+            NullLogger<PermitDesignTaskService>.Instance);
         _sut = new PermitChecklistService(
             _db,
             _documentStorage.Object,

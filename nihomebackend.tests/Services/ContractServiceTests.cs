@@ -23,6 +23,16 @@ public class ContractServiceTests : IDisposable
     private int _projectB;
     private int _accountantId;
 
+    /// <summary>Every user may take the accountant step; no other permission is granted, as when none was injected.</summary>
+    private static IPermissionService AccountantGrants()
+    {
+        var permissions = new Mock<IPermissionService>();
+        permissions.Setup(item => item.FilterByRolePermissionAsync(It.IsAny<IReadOnlyCollection<int>>(),
+                FinanceService.AccountantPermission, It.IsAny<CancellationToken>()))
+            .ReturnsAsync((IReadOnlyCollection<int> ids, string _, CancellationToken _) => ids.ToHashSet());
+        return permissions.Object;
+    }
+
     public ContractServiceTests()
     {
         _db = DbContextFactory.Create();
@@ -35,7 +45,8 @@ public class ContractServiceTests : IDisposable
             NullLogger<ContractService>.Instance,
             _projectDocuments.Object,
             new OpportunityClosureInvariantService(_db),
-            environment.Object);
+            environment.Object,
+            AccountantGrants());
 
         var accountantRole = new Role { Code = "ACCOUNTANT", Name = "Accountant" };
         var accountant = new ApplicationUser

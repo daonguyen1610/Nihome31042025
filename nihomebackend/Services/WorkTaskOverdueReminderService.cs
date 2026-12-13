@@ -8,12 +8,13 @@ namespace NihomeBackend.Services;
 /// <summary>
 /// QT-08 step 6: reminds the assignee of an open work task once it is past its planned end, then
 /// again every <see cref="SiteSettings.WorkTaskOverdueReminderIntervalDays"/> days. The second
-/// reminder for the same deadline also goes to the person who assigned the task and the active
-/// Trưởng bộ phận of the assignee's department (decision D2).
+/// reminder for the same deadline also goes to the person who assigned the task and to everyone who holds
+/// <see cref="EscalationPermission"/>, whatever their department (decision D2, RBAC decision 13/12/2026).
 /// </summary>
 public sealed class WorkTaskOverdueReminderService(AppDbContext db, INotificationService notifications,
-    ILogger<WorkTaskOverdueReminderService> logger)
+    IPermissionService permissions, ILogger<WorkTaskOverdueReminderService> logger)
 {
+    public const string EscalationPermission = "work.packages.receive-overdue";
     public const string ReminderTemplate = "work-task.overdue";
     public const string EscalationTemplate = "work-task.overdue-escalated";
 
@@ -46,7 +47,6 @@ public sealed class WorkTaskOverdueReminderService(AppDbContext db, INotificatio
                 task.AssigneeUserId,
                 task.CreatedByUserId,
                 AssigneeName = task.AssigneeUser.FullName ?? task.AssigneeUser.Email,
-                AssigneeDepartmentId = task.AssigneeUser.DepartmentRoleGroupId,
                 PackageName = task.WorkPackage.Name,
             }).ToListAsync(ct);
         if (tasks.Count == 0) return;
@@ -65,13 +65,11 @@ public sealed class WorkTaskOverdueReminderService(AppDbContext db, INotificatio
                 today, interval)).ToList();
         if (due.Count == 0) return;
 
-        var departments = due.Where(item => Escalates(item.Sequence) && item.Task.AssigneeDepartmentId.HasValue)
-            .Select(item => item.Task.AssigneeDepartmentId!.Value).Distinct().ToList();
-        var heads = (await db.Users.AsNoTracking()
-                .Where(user => user.IsActive && user.DepartmentRoleGroupId != null && departments.Contains(user.DepartmentRoleGroupId.Value)
-                    && user.RoleEntity != null && user.RoleEntity.IsActive && user.RoleEntity.Code == RbacRoleCodes.DepartmentHead)
-                .Select(user => new { user.Id, DepartmentId = user.DepartmentRoleGroupId!.Value }).ToListAsync(ct))
-            .ToLookup(user => user.DepartmentId, user => user.Id);
+        IReadOnlyCollection<int> escalationHolders = due.Any(item => Escalates(item.Sequence))
+            ? await permissions.FilterByRolePermissionAsync(
+                await db.Users.AsNoTracking().Where(user => user.IsActive).Select(user => user.Id).ToListAsync(ct),
+                EscalationPermission, ct)
+            : [];
         var people = due.SelectMany(item => new[] { item.Task.AssigneeUserId, item.Task.CreatedByUserId }).Distinct().ToList();
         var active = (await db.Users.AsNoTracking().Where(user => people.Contains(user.Id) && user.IsActive)
             .Select(user => user.Id).ToListAsync(ct)).ToHashSet();
@@ -107,7 +105,7 @@ public sealed class WorkTaskOverdueReminderService(AppDbContext db, INotificatio
             var link = $"/admin/work-packages/{task.WorkPackageId}?taskId={task.Id}";
             var others = Escalates(item.Sequence)
                 ? new[] { task.CreatedByUserId }.Where(active.Contains)
-                    .Concat(task.AssigneeDepartmentId is { } department ? heads[department] : [])
+                    .Concat(escalationHolders)
                     .Where(id => id != task.AssigneeUserId).Distinct().ToList()
                 : [];
             try

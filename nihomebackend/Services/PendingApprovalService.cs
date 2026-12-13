@@ -559,7 +559,7 @@ public sealed class PendingApprovalService(AppDbContext db, IPermissionService p
     private async Task<List<Entry>> BoqRevisionsAsync(int userId, CancellationToken ct)
     {
         if (!await permissions.HasAsync(userId, "proc.boq.approve", ct)) return [];
-        var board = await ApprovalDecisionRules.IsBoardMemberAsync(db, userId, ct);
+        var board = await permissions.HasAsync(userId, ApprovalDecisionRules.OverLimitPermission, ct);
         var waiting = await db.ProjectBoqRevisions.AsNoTracking()
             .Where(revision => revision.Status == ProjectBoqRevisionStatus.Submitted && revision.SourceWorkPackageId == null
                 && (board || revision.OperationalProject.ProjectManagerUserId == userId))
@@ -598,7 +598,7 @@ public sealed class PendingApprovalService(AppDbContext db, IPermissionService p
     private async Task<List<Entry>> MaterialRequestsAsync(int userId, CancellationToken ct)
     {
         if (!await permissions.HasAsync(userId, "proc.material-requests.approve", ct)) return [];
-        var board = await ApprovalDecisionRules.IsBoardMemberAsync(db, userId, ct);
+        var board = await permissions.HasAsync(userId, ApprovalDecisionRules.OverLimitPermission, ct);
         var waiting = await db.MaterialRequests.AsNoTracking()
             .Where(request => request.Status == MaterialRequestStatus.Submitted
                 && (board || request.OperationalProject.ProjectManagerUserId == userId && !request.RequiresBoardApproval))
@@ -853,7 +853,7 @@ public sealed class PendingApprovalService(AppDbContext db, IPermissionService p
         {
             if (!eligibleByProject.TryGetValue(revision.OperationalProjectId, out var eligible))
                 eligibleByProject[revision.OperationalProjectId] = eligible =
-                    await ProjectScheduleService.IsEligibleApproverAsync(db, revision.OperationalProjectId, userId, ct);
+                    await ProjectScheduleService.IsEligibleApproverAsync(db, permissions, revision.OperationalProjectId, userId, ct);
             if (!eligible) continue;
             entries.Add(new Entry(new PendingApprovalItemResponse
             {

@@ -1208,7 +1208,7 @@ Mở **Kiểm soát cung ứng**, chọn dự án, tab **Yêu cầu vật tư**.
 | Trạng thái | Ý nghĩa |
 |---|---|
 | Nháp | Người yêu cầu sửa được; lỗi không làm mất dữ liệu đã nhập |
-| Đã trình | Chờ PM của dự án hoặc BGĐ duyệt; khóa sửa. Người yêu cầu không tự duyệt; Cung ứng và Admin không duyệt yêu cầu vật tư, nên nút Phê duyệt / Từ chối chỉ hiện cho PM của dự án và BGĐ. Yêu cầu vượt hạn mức A thì chỉ BGĐ duyệt |
+| Đã trình | Chờ PM của dự án hoặc BGĐ duyệt; khóa sửa. Người yêu cầu không tự duyệt; Cung ứng và Admin không duyệt yêu cầu vật tư, nên nút Phê duyệt / Từ chối chỉ hiện cho PM của dự án và người được cấp quyền duyệt vượt hạn mức A (mặc định BGĐ). Yêu cầu vượt hạn mức A thì chỉ người có quyền này duyệt |
 | Đã duyệt / Từ chối | Đã quyết định; khóa sửa |
 | Đáp ứng một phần / Đã đáp ứng | Theo hàng đã nhận |
 
@@ -1442,7 +1442,7 @@ Số tiền đợt thanh toán là giá trị theo lịch hợp đồng, không 
 
 Người khóa kỳ mở `/admin/kpi` sẽ thấy ngay tháng vừa kết thúc; người khác thấy tháng hiện tại.
 
-**Xem KPI.** Nhân viên thấy KPI của mình. Trưởng bộ phận thấy thêm người mình được chấm. Người có quyền xem toàn bộ thấy mọi người. Không ai tự chấm KPI của mình. Khi chấm, người đánh giá thấy số công việc phòng ban của nhân viên đến hạn trong tháng: đúng hạn, trễ hạn và chưa đến hạn.
+**Xem KPI.** Nhân viên thấy KPI của mình. Người có quyền chấm KPI thấy thêm người mình được chấm, ở mọi phòng. Người có quyền xem toàn bộ thấy mọi người. Không ai tự chấm KPI của mình. Khi chấm, người đánh giá thấy số công việc phòng ban của nhân viên đến hạn trong tháng: đúng hạn, trễ hạn và chưa đến hạn.
 
 **Đổi vị trí giữa tháng.** Trong tháng đang chạy, kỳ KPI theo vai trò hiện tại của nhân viên. Khi tháng đã kết thúc, hoặc nhân viên đã nghỉ, kỳ giữ vị trí đã lưu lúc tính.
 
@@ -1836,7 +1836,7 @@ Khi một người duyệt nghỉ việc, đổi vai trò hoặc mất quyền x
 2. CC tùy chọn: tìm và đánh dấu người dùng NICON đang hoạt động, có email và xem được nhóm công việc này (tối đa 20 người). Người không mở được nhóm không có trong danh sách, và hệ thống từ chối nếu họ vẫn được gửi lên. Người duyệt không có trong danh sách CC. Mỗi lần đổi người duyệt hoặc CC, bản xem trước tự dựng lại.
 3. Kiểm tra tiêu đề và nội dung, rồi chọn **Gửi duyệt và thông báo**. Hủy thì hồ sơ giữ nguyên. Khi quản trị viên tắt email này, hộp thoại báo email đang tắt và chỉ gửi duyệt.
 
-Người duyệt phải đang hoạt động, có quyền duyệt, có email hợp lệ và khác người lập. Với hồ sơ Tài chính rà soát hồ sơ thầu hoặc rà soát thương mại, danh sách chỉ gồm người của phòng Tài chính. Người duyệt và người CC nhận cùng một liên kết tới nhóm công việc.
+Người duyệt phải đang hoạt động, có quyền duyệt, có email hợp lệ và khác người lập. Với hồ sơ Tài chính rà soát hồ sơ thầu hoặc rà soát thương mại, danh sách chỉ gồm người được cấp quyền duyệt phần tài chính (**Duyệt phần tài chính của gói việc** ở Phân quyền). Người duyệt và người CC nhận cùng một liên kết tới nhóm công việc.
 
 Sau khi gửi, màn hình theo dõi tối đa 2 phút và báo đã gửi hay cần xử lý. Mục **Email thông báo gửi duyệt** lưu người nhận, CC và trạng thái; bấm Làm mới để xem. Email lỗi được gửi lại tự động; email ở **Cần xử lý** do quản trị viên gửi lại ở **Hàng đợi email**. Duyệt hay trả lại vẫn làm trên hệ thống.
 

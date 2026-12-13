@@ -215,6 +215,10 @@ export const constructionApi = {
       `/operational-projects/${projectId}/procurement/material-requests${suffix ? `?${suffix}` : ""}`,
     );
   },
+  listProcurementBuyers: (projectId: number) =>
+    api.get<Array<{ userId: number; userName: string }>>(
+      `/operational-projects/${projectId}/procurement/buyers`,
+    ),
   listProjectBoqRevisions: (projectId: number, params: ProjectBoqRevisionListParams = {}) =>
     api.get<ProjectBoqRevisionListResponse>(
       `/operational-projects/${projectId}/procurement/boq-revisions`,

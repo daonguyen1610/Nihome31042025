@@ -24,7 +24,7 @@ public sealed class RfiServiceTests : IDisposable
 
     public RfiServiceTests()
     {
-        _sut = new RfiService(_db, _notifications.Object, _access.Object, _team.Object, NullLogger<RfiService>.Instance);
+        _sut = new RfiService(_db, _notifications.Object, _access.Object, _team.Object, new PermissionService(_db), NullLogger<RfiService>.Instance);
         Seed();
     }
 

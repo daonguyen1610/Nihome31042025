@@ -1369,10 +1369,8 @@ public class ContractService(
         var accountantUserId = responsibleAccountantUserId ?? milestone.ResponsibleAccountantUserId;
         if (newStatus != PaymentMilestoneStatus.Pending && !accountantUserId.HasValue)
             throw new ContractValidationException("Phải gán kế toán phụ trách trước khi yêu cầu hoặc ghi nhận thanh toán.");
-        if (accountantUserId.HasValue && !await db.Users.AsNoTracking().AnyAsync(user =>
-            user.Id == accountantUserId && user.IsActive && user.RoleEntity != null &&
-            user.RoleEntity.Code == RbacRoleCodes.Accountant, ct))
-            throw new ContractValidationException("Kế toán phụ trách không tồn tại hoặc không còn hoạt động.");
+        if (accountantUserId.HasValue && await CountAccountantsAsync([accountantUserId.Value], ct) == 0)
+            throw new ContractValidationException("Kế toán phụ trách không tồn tại, không còn hoạt động hoặc chưa được cấp quyền quản lý thanh toán.");
 
         var previousStatus = milestone.Status;
         milestone.Status = newStatus;
@@ -1964,15 +1962,17 @@ public class ContractService(
             .Distinct()
             .ToList();
         if (accountantIds.Count == 0) return;
-        var validCount = await db.Users.AsNoTracking().CountAsync(user =>
-            accountantIds.Contains(user.Id) && user.IsActive &&
-            user.RoleEntity != null && user.RoleEntity.Code == RbacRoleCodes.Accountant, ct);
-        if (validCount != accountantIds.Count)
+        if (await CountAccountantsAsync(accountantIds, ct) != accountantIds.Count)
         {
             throw new ContractValidationException(
-                "Một hoặc nhiều kế toán phụ trách không tồn tại hoặc không còn hoạt động.");
+                "Một hoặc nhiều kế toán phụ trách không tồn tại, không còn hoạt động hoặc chưa được cấp quyền quản lý thanh toán.");
         }
     }
+
+    private async Task<int> CountAccountantsAsync(IReadOnlyCollection<int> userIds, CancellationToken ct) =>
+        permissions is null
+            ? 0
+            : (await permissions.FilterByRolePermissionAsync(userIds, FinanceService.AccountantPermission, ct)).Count;
 
     private static void ValidateActualPaymentDate(
         PaymentMilestoneStatus status,

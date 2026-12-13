@@ -33,7 +33,7 @@ public sealed class TenderPlanningServiceTests : IDisposable
     public void Dispose() => _db.Dispose();
 
     private TenderPlanningService Service() =>
-        new(_db, _packages.Object, NullLogger<TenderPlanningService>.Instance);
+        new(_db, _packages.Object, new PermissionService(_db), NullLogger<TenderPlanningService>.Instance);
 
     [Fact]
     public async Task NewTender_HandsOnePackagePerDepartment_ToItsHead_UntilTheSubmissionDay()
@@ -68,11 +68,12 @@ public sealed class TenderPlanningServiceTests : IDisposable
     public async Task EachDepartment_GoesToItsHead_EvenWhenOthersThereMayAssignWork()
     {
         // Sheet row 10 after N-05: Chủ nhiệm thiết kế, Cung ứng staff and the PM can also assign
-        // work, but the tender plan goes to the Trưởng bộ phận of each department.
-        var assign = await SeedPermissionAsync();
+        // work, but only the lead-bid-plan permission holder of each department gets the tender plan.
+        var lead = await SeedPermissionAsync();
+        var assign = await SeedAssignPermissionAsync();
         var heads = new Dictionary<string, int>();
         foreach (var code in new[] { RoleGroupCodes.Crm, RoleGroupCodes.Design, RoleGroupCodes.Construction, RoleGroupCodes.Procurement })
-            heads[code] = await AddHeadAsync(code, assign);
+            heads[code] = await AddHeadAsync(code, lead);
         await AddUserAsync(RoleGroupCodes.Design, "DESIGN_MANAGER", assign);
         var pm = await AddUserAsync(RoleGroupCodes.Construction, "PM", assign);
         await AddUserAsync(RoleGroupCodes.Procurement, "PROCUREMENT", assign);
@@ -149,6 +150,14 @@ public sealed class TenderPlanningServiceTests : IDisposable
             await _db.SaveChangesAsync();
             _groups[code] = group.Id;
         }
+        var permission = new Permission { Module = "work.packages", Action = TenderPlanningService.LeadPermission[("work.packages.".Length)..] };
+        _db.Permissions.Add(permission);
+        await _db.SaveChangesAsync();
+        return permission;
+    }
+
+    private async Task<Permission> SeedAssignPermissionAsync()
+    {
         var permission = new Permission { Module = "work.packages", Action = "assign" };
         _db.Permissions.Add(permission);
         await _db.SaveChangesAsync();

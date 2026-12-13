@@ -39,7 +39,7 @@ public sealed class PermitDesignTaskRelationalTests
 
         var service = new PermitDesignTaskService(
             db, Mock.Of<INotificationService>(), Mock.Of<IProjectAccessService>(), Mock.Of<IProjectTeamService>(),
-            NullLogger<PermitDesignTaskService>.Instance);
+            new PermissionService(db), NullLogger<PermitDesignTaskService>.Instance);
         var permit = new PermitChecklistItem { OperationalProjectId = 1, OwnerUserId = 999, PermitTypeCode = "gpxd" };
 
         var error = await Assert.ThrowsAsync<PermitChecklistOperationException>(() => service.AddAsync(

@@ -24,6 +24,7 @@ public sealed partial class DepartmentWorkPackageService(
 
     private const int MaxPageSize = 100;
     private const string ManagePermission = "work.packages.manage";
+    private const string ManageAllPermission = "work.packages.manage-all";
 
     public async Task<DepartmentWorkPackageListResponse> ListAsync(
         DepartmentWorkPackageQuery query,
@@ -1469,20 +1470,8 @@ public sealed partial class DepartmentWorkPackageService(
             .Select(item => item.RoleGroupId).SingleOrDefaultAsync(ct);
     }
 
-    private async Task<bool> IsAdministratorAsync(int userId, CancellationToken ct)
-    {
-        var user = await db.Users.AsNoTracking().Where(item => item.Id == userId && item.IsActive)
-            .Select(item => new
-            {
-                item.Role,
-                RoleCode = item.RoleEntity == null ? null : item.RoleEntity.Code,
-                IsSystem = item.RoleEntity != null && item.RoleEntity.IsSystem && item.RoleEntity.IsActive
-            })
-            .SingleOrDefaultAsync(ct);
-        if (user is null) return false;
-        return user.IsSystem && (user.RoleCode == RbacRoleCodes.Admin || user.RoleCode == RbacRoleCodes.SuperAdmin) ||
-            user.Role is UserRole.ADMIN or UserRole.SUPER_ADMIN;
-    }
+    private Task<bool> IsAdministratorAsync(int userId, CancellationToken ct) =>
+        permissions.HasAsync(userId, ManageAllPermission, ct);
 
     private async Task<DepartmentWorkPackageResponse> LoadAndMapAsync(int id, int callerUserId, bool admin, CancellationToken ct)
     {

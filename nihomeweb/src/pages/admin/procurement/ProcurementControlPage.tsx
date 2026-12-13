@@ -357,29 +357,31 @@ const ProcurementControlPage = ({ group = "control" }: { group?: ProcurementGrou
     setLoading(true);
     setError(null);
     try {
-      const [workspaceResult, teamResult, kpiUsersResult, contractsResult] = await Promise.all([
-        canViewBoq
-          ? adminApi.getProcurementWorkspace(projectId)
-          : Promise.resolve({
-              data: {
-                boqRevisions: [],
-                materialRequests: [],
-                contractLines: [],
-                receipts: [],
-                issues: [],
-                vendorRatings: [],
-              } as ProcurementWorkspaceResponse,
-            }),
-        adminApi.getOperationalProjectTeam(projectId).catch(() => ({ data: null })),
-        canReadKpiUsers
-          ? adminApi.listKpiEligibleUsers().catch(() => ({ data: [] as KpiUserOptionResponse[] }))
-          : Promise.resolve({ data: [] as KpiUserOptionResponse[] }),
-        canReadContracts
-          ? collectLookupPages((page) =>
-              adminApi.listContracts({ pageSize: 200, operationalProjectId: projectId, page }),
-            ).catch(() => null)
-          : Promise.resolve(null),
-      ]);
+      const [workspaceResult, teamResult, kpiUsersResult, contractsResult, buyersResult] =
+        await Promise.all([
+          canViewBoq
+            ? adminApi.getProcurementWorkspace(projectId)
+            : Promise.resolve({
+                data: {
+                  boqRevisions: [],
+                  materialRequests: [],
+                  contractLines: [],
+                  receipts: [],
+                  issues: [],
+                  vendorRatings: [],
+                } as ProcurementWorkspaceResponse,
+              }),
+          adminApi.getOperationalProjectTeam(projectId).catch(() => ({ data: null })),
+          canReadKpiUsers
+            ? adminApi.listKpiEligibleUsers().catch(() => ({ data: [] as KpiUserOptionResponse[] }))
+            : Promise.resolve({ data: [] as KpiUserOptionResponse[] }),
+          canReadContracts
+            ? collectLookupPages((page) =>
+                adminApi.listContracts({ pageSize: 200, operationalProjectId: projectId, page }),
+              ).catch(() => null)
+            : Promise.resolve(null),
+          adminApi.listProcurementBuyers(projectId).catch(() => ({ data: [] })),
+        ]);
       if (projectIdRef.current !== requestedProjectId) return;
       setWorkspace(workspaceResult.data);
       const activeMembers = (teamResult.data?.members ?? []).filter((member) => member.isActive);
@@ -396,21 +398,7 @@ const ProcurementControlPage = ({ group = "control" }: { group?: ProcurementGrou
       const merged = [...teamUsers, ...fallbackUsers];
       if (currentUser) merged.push({ userId: currentUser.userId, userName: currentUser.fullName });
       setUsers(mergePeople(merged));
-      const procurementCandidates: UserOption[] = [
-        ...activeMembers
-          .filter(
-            (member) =>
-              member.position.toUpperCase() === "PROCUREMENT" ||
-              member.roles.some((role) => role.roleCode === "PROCUREMENT" && !role.endedAt),
-          )
-          .map((member) => ({ ...member, userId: member.userId, userName: member.userName })),
-        ...kpiUsersResult.data
-          .filter((user) => user.positionCode === "PROCUREMENT")
-          .map((user) => ({ ...user, userId: user.userId, userName: user.userName })),
-      ];
-      if (currentUser?.role === "PROCUREMENT")
-        procurementCandidates.push({ userId: currentUser.userId, userName: currentUser.fullName });
-      setProcurementUsers(mergePeople(procurementCandidates));
+      setProcurementUsers(mergePeople(buyersResult.data));
       setContractsLookupAvailable(contractsResult != null);
       setContracts(
         (contractsResult?.data.items ?? []).filter(

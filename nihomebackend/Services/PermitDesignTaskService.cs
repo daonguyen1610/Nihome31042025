@@ -38,6 +38,7 @@ public sealed class PermitDesignTaskService(
     INotificationService notifications,
     IProjectAccessService access,
     IProjectTeamService team,
+    IPermissionService permissions,
     ILogger<PermitDesignTaskService> logger) : IPermitDesignTaskService
 {
     public const string PackageName = "Sửa hồ sơ theo yêu cầu cơ quan nhà nước";
@@ -52,13 +53,13 @@ public sealed class PermitDesignTaskService(
             ? await db.DepartmentWorkTasks.AsNoTracking().Where(x => x.Id == workTaskId).Select(x => (int?)x.AssigneeUserId).FirstOrDefaultAsync(ct)
             : null) ?? permit.OwnerUserId
             ?? throw Error("Chọn người phụ trách giấy phép trước. Người này xác nhận việc sửa bản vẽ đã xong.");
-        var head = await RfiService.DesignHeadAsync(db, ct)
-            ?? throw Error("Chưa xác định được Trưởng bộ phận Thiết kế duy nhất. Nhờ quản trị viên kiểm tra lại người giữ vai trò này.");
+        var head = await RfiService.DesignHeadAsync(db, permissions, ct)
+            ?? throw Error("Chưa xác định được người phân việc sửa bản vẽ duy nhất. Nhờ quản trị viên kiểm tra lại người được cấp quyền phân RFI.");
         var groupId = await db.RoleGroups.AsNoTracking().Where(x => x.Code == RoleGroupCodes.Design).Select(x => x.Id).SingleAsync(ct);
         var assigneeId = head.UserId;
         if (designerUserId is int designerId)
         {
-            if (!(await DesignTeamQuery(permit.OperationalProjectId).AnyAsync(x => x.UserId == designerId, ct)))
+            if (!(await AnswerersOfProjectAsync(permit.OperationalProjectId, ct)).Any(x => x.UserId == designerId))
                 throw Error("Chọn người thiết kế đang có trong đội dự án, hoặc để trống để Trưởng bộ phận Thiết kế phân người.");
             assigneeId = designerId;
         }
@@ -133,11 +134,8 @@ public sealed class PermitDesignTaskService(
     }
 
     public async Task<IReadOnlyList<RfiResponderOption>> DesignTeamAsync(int permitId, CancellationToken ct) =>
-        (await DesignTeamQuery(await db.PermitChecklistItems.AsNoTracking().Where(x => x.Id == permitId)
-            .Select(x => x.OperationalProjectId).SingleOrDefaultAsync(ct))
-            .Select(x => new RfiResponderOption(x.UserId, x.User.FullName ?? x.User.PhoneNumber ?? "", x.Position))
-            .ToListAsync(ct))
-        .GroupBy(x => x.UserId).Select(group => group.First()).OrderBy(x => x.Name).ToList();
+        await AnswerersOfProjectAsync(await db.PermitChecklistItems.AsNoTracking().Where(x => x.Id == permitId)
+            .Select(x => x.OperationalProjectId).SingleOrDefaultAsync(ct), ct);
 
     public async Task<IReadOnlyList<PermitDesignQueueItem>> ListQueueAsync(int userId, CancellationToken ct) =>
         (await db.DepartmentWorkTasks.AsNoTracking()
@@ -170,10 +168,11 @@ public sealed class PermitDesignTaskService(
         CrmConcurrency.Apply(db, task, rowVersion);
         var projectId = task.WorkPackage.OperationalProjectId!.Value;
         var designer = await db.Users.AsNoTracking()
-            .Where(x => x.Id == designerUserId && x.IsActive && x.Department != null && x.Department.Code == RoleGroupCodes.Design)
+            .Where(x => x.Id == designerUserId && x.IsActive)
             .Select(x => new { x.Id, RoleCode = x.RoleEntity != null ? x.RoleEntity.Code : null })
-            .SingleOrDefaultAsync(ct)
-            ?? throw Error("Chọn một người đang làm việc ở phòng Thiết kế.");
+            .SingleOrDefaultAsync(ct);
+        if (designer is null || !await permissions.HasAsync(designer.Id, RfiService.AnswerPermission, ct))
+            throw Error("Chọn một người được cấp quyền trả lời RFI.");
         if (designer.Id == task.ApproverUserId)
             throw Error("Người phụ trách giấy phép xác nhận việc này nên không thể là người thiết kế.");
         if (!await access.CanViewOperationalProjectAsync(designer.Id, projectId, ct))
@@ -192,14 +191,19 @@ public sealed class PermitDesignTaskService(
         await NotifyAsync(task, ct);
     }
 
-    /// <summary>Members, not the option record: SQL cannot filter on a projected record.</summary>
-    private IQueryable<OperationalProjectMember> DesignTeamQuery(int projectId)
+    /// <summary>Active project members who may answer RFIs and drawing fixes, one entry per person.</summary>
+    private async Task<IReadOnlyList<RfiResponderOption>> AnswerersOfProjectAsync(int projectId, CancellationToken ct)
     {
         var now = DateTime.UtcNow;
-        return db.OperationalProjectMembers.AsNoTracking()
+        var members = await db.OperationalProjectMembers.AsNoTracking()
             .Where(x => x.OperationalProjectId == projectId && x.DesignProjectId == null && x.StartedAt <= now &&
-                (x.EndedAt == null || x.EndedAt > now) && x.User.IsActive &&
-                x.User.Department != null && x.User.Department.Code == RoleGroupCodes.Design);
+                (x.EndedAt == null || x.EndedAt > now) && x.User.IsActive)
+            .Select(x => new RfiResponderOption(x.UserId, x.User.FullName ?? x.User.PhoneNumber ?? "", x.Position))
+            .ToListAsync(ct);
+        var answerers = await permissions.FilterByRolePermissionAsync(
+            members.Select(x => x.UserId).Distinct().ToList(), RfiService.AnswerPermission, ct);
+        return members.Where(x => answerers.Contains(x.UserId))
+            .GroupBy(x => x.UserId).Select(group => group.First()).OrderBy(x => x.Name).ToList();
     }
 
     private static PermitChecklistOperationException Error(string message) => new(message);

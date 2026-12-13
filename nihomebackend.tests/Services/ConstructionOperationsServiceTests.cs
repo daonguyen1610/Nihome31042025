@@ -44,7 +44,7 @@ public sealed class ConstructionOperationsServiceTests : IDisposable
             ],
         });
         _db.SaveChanges();
-        _sut = new ConstructionOperationsService(_db, _procurement.Object);
+        _sut = new ConstructionOperationsService(_db, _procurement.Object, new PermissionService(_db));
     }
 
     [Fact]

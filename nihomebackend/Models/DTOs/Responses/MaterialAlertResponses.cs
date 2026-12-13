@@ -13,6 +13,7 @@ public sealed class MaterialAlertResponse
 {
     public int Id { get; set; }
     public int OperationalProjectId { get; set; }
+    public int? ProjectManagerUserId { get; set; }
     public string OperationalProjectCode { get; set; } = string.Empty;
     public string OperationalProjectName { get; set; } = string.Empty;
     public int CustomerId { get; set; }

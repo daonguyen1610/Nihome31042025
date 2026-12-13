@@ -26,8 +26,12 @@ public interface ITenderPlanningService
 public sealed class TenderPlanningService(
     AppDbContext db,
     IDepartmentWorkPackageService workPackages,
+    IPermissionService permissions,
     ILogger<TenderPlanningService> logger) : ITenderPlanningService
 {
+    /// <summary>Whoever holds it in a department is named lead of that department's bid-preparation package.</summary>
+    public const string LeadPermission = "work.packages.lead-bid-plan";
+
     /// <summary>QT-02 steps 1–4b: who prepares what for a bid.</summary>
     private static readonly (string GroupCode, string Name, string Description)[] DefaultPlan =
     [
@@ -86,7 +90,7 @@ public sealed class TenderPlanningService(
                 results.Add(new(groupCode, null, "AlreadyPlanned"));
                 continue;
             }
-            var leadUserId = await DepartmentHeadAsync(groupId, tender.ProjectManagerUserId, ct);
+            var leadUserId = await DepartmentLeadAsync(groupId, tender.ProjectManagerUserId, ct);
             if (leadUserId is null)
             {
                 results.Add(new(groupCode, null, "NoDepartmentHead"));
@@ -121,25 +125,18 @@ public sealed class TenderPlanningService(
     }
 
     /// <summary>
-    /// The department head who hands out the work, among active members of the department who may
-    /// assign work packages: the single Trưởng bộ phận (DEPT_HEAD, NICON N-05); else the project
-    /// manager of the tender's project when they belong to the department (QT-02: bid BOQ and
-    /// estimate are prepared under the PM); else the only such person. Never a guess between several.
+    /// The lead who hands out the work, among active members of the department who hold
+    /// <see cref="LeadPermission"/>: the only such person; else the project manager of the tender's
+    /// project when they are one of them (QT-02: bid BOQ and estimate are prepared under the PM).
+    /// Never a guess between several.
     /// </summary>
-    private async Task<int?> DepartmentHeadAsync(int groupId, int? projectManagerUserId, CancellationToken ct)
+    private async Task<int?> DepartmentLeadAsync(int groupId, int? projectManagerUserId, CancellationToken ct)
     {
-        var candidates = await db.Users.AsNoTracking()
-            .Where(user => user.IsActive && user.DepartmentRoleGroupId == groupId &&
-                user.RoleEntity != null && user.RoleEntity.IsActive &&
-                user.RoleEntity.RolePermissions.Any(rolePermission =>
-                    (rolePermission.RoleGroupId == null || rolePermission.RoleGroupId == user.DepartmentRoleGroupId) && rolePermission.Permission.IsActive &&
-                    rolePermission.Permission.Module == "work.packages" && rolePermission.Permission.Action == "assign"))
-            .OrderBy(user => user.Id)
-            .Select(user => new { user.Id, RoleCode = user.RoleEntity!.Code })
-            .ToListAsync(ct);
-        var heads = candidates.Where(user => user.RoleCode == RbacRoleCodes.DepartmentHead).ToList();
-        if (heads.Count == 1) return heads[0].Id;
-        if (heads.Count == 0 && candidates.Any(user => user.Id == projectManagerUserId)) return projectManagerUserId;
-        return heads.Count == 0 && candidates.Count == 1 ? candidates[0].Id : null;
+        var members = await db.Users.AsNoTracking()
+            .Where(user => user.IsActive && user.DepartmentRoleGroupId == groupId)
+            .OrderBy(user => user.Id).Select(user => user.Id).ToListAsync(ct);
+        var candidates = (await permissions.FilterByRolePermissionAsync(members, LeadPermission, ct)).ToList();
+        if (candidates.Count == 1) return candidates[0];
+        return candidates.Any(id => id == projectManagerUserId) ? projectManagerUserId : null;
     }
 }

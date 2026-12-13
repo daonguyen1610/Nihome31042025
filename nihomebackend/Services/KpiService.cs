@@ -22,6 +22,7 @@ public sealed class KpiService(
     public const string ViewAllPermission = "analytics.kpi.view.all";
     public const string LockPermission = "analytics.kpi.lock";
     public const string ApproveExclusionPermission = "analytics.kpi.exclusions.approve";
+    public const string ApproveAnyExclusionPermission = "analytics.kpi.exclusions.approve-any";
     private const string ExclusionReasonCategory = "kpi_exclusion_reason";
     private const string RevisionReasonCategory = "drawing_revision_reason";
     private const decimal WeightTolerance = 0.0001m;
@@ -92,7 +93,6 @@ public sealed class KpiService(
             Criteria = criteria.Select(MapCriterion).ToList(),
             Roles = roles,
             RevisionReasons = revisionReasons,
-            EvaluatorRoleCodes = await EvaluatorRoles().ToListAsync(ct),
             Metrics = KpiMetrics.All.Where(item => item.Value.Load is not null)
                 .Select(item => new KpiMetricResponse
                 {
@@ -112,12 +112,6 @@ public sealed class KpiService(
         foreach (var item in items)
             item.Names = names[item.NameKey].ToDictionary(row => row.LanguageCode, row => row.Value);
     }
-
-    /// <summary>Active business roles holding the permission to score, in any department.</summary>
-    private IQueryable<string> EvaluatorRoles() => db.Roles.AsNoTracking()
-        .Where(role => !role.IsSystem && role.IsActive && db.RolePermissions.Any(grant => grant.RoleId == role.Id &&
-            grant.Permission.Module + RbacConventions.CodeSeparator + grant.Permission.Action == ReviewPermission))
-        .Select(role => role.Code);
 
     /// <summary>
     /// Adds an item, turned off and without weight until the administrator sets it up, or changes the
@@ -143,7 +137,7 @@ public sealed class KpiService(
         {
             case KpiCatalogueKind.Position:
                 var position = request.Id is null
-                    ? new KpiPosition { Code = code, NameKey = $"kpi.position.{code}", IsActive = false, EvaluatorRoleCode = await DefaultEvaluatorAsync(ct) }
+                    ? new KpiPosition { Code = code, NameKey = $"kpi.position.{code}", IsActive = false }
                     : await db.KpiPositions.SingleOrDefaultAsync(row => row.Id == request.Id, ct) ?? throw Unknown();
                 position.SortOrder = request.SortOrder;
                 (item, nameKey) = (position, position.NameKey);
@@ -202,10 +196,6 @@ public sealed class KpiService(
             UpdatedByUserId = callerUserId,
         };
     }
-
-    /// <summary>The evaluator of the first position; the administrator changes it on the new one.</summary>
-    private async Task<string> DefaultEvaluatorAsync(CancellationToken ct) =>
-        await db.KpiPositions.OrderBy(item => item.SortOrder).Select(item => item.EvaluatorRoleCode).FirstOrDefaultAsync(ct) ?? string.Empty;
 
     private Task<List<KpiOptionResponse>> RevisionReasonsAsync(CancellationToken ct) => OptionsAsync(RevisionReasonCategory, ct);
 
@@ -280,11 +270,6 @@ public sealed class KpiService(
                 "Tỷ lệ định lượng riêng phải từ 0 đến 100, hoặc để trống để dùng tỷ lệ chung.", "quantitativeSharePercent");
         var businessRoles = await db.Roles.AsNoTracking().Where(item => !item.IsSystem && item.IsActive)
             .Select(item => item.Code).ToListAsync(ct);
-        var evaluator = request.EvaluatorRoleCode.Trim();
-        var evaluatorRoles = await EvaluatorRoles().ToListAsync(ct);
-        if (!evaluatorRoles.Contains(evaluator, StringComparer.OrdinalIgnoreCase))
-            throw new KpiOperationException(KpiErrorCodes.EvaluatorRoleInvalid,
-                "Vai trò người đánh giá phải đang hoạt động và có quyền chấm KPI, ví dụ Trưởng bộ phận.", "evaluatorRoleCode");
         var roleCodes = request.RoleCodes.Select(item => item.Trim()).Where(item => item.Length > 0)
             .Distinct(StringComparer.OrdinalIgnoreCase).ToList();
         var unknownRole = roleCodes.FirstOrDefault(code => !businessRoles.Contains(code, StringComparer.OrdinalIgnoreCase));
@@ -349,7 +334,6 @@ public sealed class KpiService(
             db.KpiPositionRoles.Add(new KpiPositionRole { KpiPositionId = position.Id, RoleCode = code });
         position.IsActive = request.IsActive;
         position.QuantitativeSharePercent = request.QuantitativeSharePercent;
-        position.EvaluatorRoleCode = evaluatorRoles.First(role => string.Equals(role, evaluator, StringComparison.OrdinalIgnoreCase));
         position.UpdatedAt = now;
         position.UpdatedByUserId = callerUserId;
         await CrmConcurrency.SaveChangesAsync(db, ct);
@@ -906,9 +890,9 @@ public sealed class KpiService(
     /// </summary>
     private async Task NotifyExclusionDecidersAsync(KpiExclusion exclusion, KpiPeriod period, CancellationToken ct)
     {
-        var board = await db.Users.AsNoTracking()
-            .Where(item => item.IsActive && item.RoleEntity != null && item.RoleEntity.Code == RbacRoleCodes.BoardOfDirectors)
-            .Select(item => item.Id).ToListAsync(ct);
+        var board = (await permissions.FilterByRolePermissionAsync(
+            await db.Users.AsNoTracking().Where(item => item.IsActive).Select(item => item.Id).ToListAsync(ct),
+            ApproveAnyExclusionPermission, ct)).ToList();
         var candidates = board.Concat(await ProjectManagersAsync(exclusion.RecordType, exclusion.RecordId, ct))
             .Where(item => item != exclusion.RequestedByUserId && item != period.UserId).Distinct().ToList();
         var active = await db.Users.AsNoTracking().Where(item => item.IsActive && candidates.Contains(item.Id))
@@ -960,13 +944,11 @@ public sealed class KpiService(
     }
 
     /// <summary>
-    /// The board (BGĐ) decides any record; a project manager only records of the projects they manage
-    /// (PRD: "PM hoặc BGĐ duyệt").
+    /// A holder of <see cref="ApproveAnyExclusionPermission"/> decides any record; a project manager only
+    /// records of the projects they manage (PRD: "PM hoặc BGĐ duyệt").
     /// </summary>
     private async Task<bool> MayDecideAsync(KpiExclusion exclusion, int callerUserId, CancellationToken ct) =>
-        string.Equals(await db.Users.Where(item => item.Id == callerUserId)
-            .Select(item => item.RoleEntity != null ? item.RoleEntity.Code : item.Role.ToString()).FirstOrDefaultAsync(ct),
-            RbacRoleCodes.BoardOfDirectors, StringComparison.OrdinalIgnoreCase) ||
+        await permissions.HasAsync(callerUserId, ApproveAnyExclusionPermission, ct) ||
         (await ProjectManagersAsync(exclusion.RecordType, exclusion.RecordId, ct)).Contains(callerUserId);
 
     /// <summary>Managers of the project a KPI source record belongs to; none for a record outside projects.</summary>
@@ -1033,9 +1015,7 @@ public sealed class KpiService(
         {
             // Same rule as CanResolveComplaintAsync, read for everyone at once.
             var candidates = await db.Users.AsNoTracking().Where(item => item.IsActive && item.Id != callerUserId)
-                .Select(item => new Reviewer(item.Id,
-                    item.RoleEntity != null ? item.RoleEntity.Code : item.Role.ToString(),
-                    item.DepartmentRoleGroupId))
+                .Select(item => new Reviewer(item.Id))
                 .ToListAsync(ct);
             var ids = candidates.Select(item => item.UserId).ToList();
             var lockers = await permissions.FilterByRolePermissionAsync(ids, LockPermission, ct);
@@ -1113,27 +1093,18 @@ public sealed class KpiService(
         return summary;
     }
 
-    private sealed record Reviewer(int UserId, string RoleCode, int? DepartmentId);
+    private sealed record Reviewer(int UserId);
 
     private async Task<Reviewer?> ReviewerAsync(int callerUserId, CancellationToken ct)
     {
         if (!await permissions.HasAsync(callerUserId, ReviewPermission, ct)) return null;
         return await db.Users.AsNoTracking().Where(item => item.Id == callerUserId && item.IsActive)
-            .Select(item => new Reviewer(item.Id,
-                item.RoleEntity != null ? item.RoleEntity.Code : item.Role.ToString(),
-                item.DepartmentRoleGroupId))
+            .Select(item => new Reviewer(item.Id))
             .SingleOrDefaultAsync(ct);
     }
 
-    /// <summary>
-    /// The position's evaluator role in the employee's own department, or the board (BGĐ), scores
-    /// the manager part; nobody scores themselves.
-    /// </summary>
-    private static bool CanReview(Reviewer reviewer, KpiMember member) =>
-        reviewer.UserId != member.UserId &&
-        (string.Equals(reviewer.RoleCode, RbacRoleCodes.BoardOfDirectors, StringComparison.OrdinalIgnoreCase) ||
-         string.Equals(reviewer.RoleCode, member.Position.EvaluatorRoleCode, StringComparison.OrdinalIgnoreCase) &&
-         reviewer.DepartmentId is not null && reviewer.DepartmentId == member.DepartmentId);
+    /// <summary>Whoever holds the review permission scores the manager part, in any department; nobody scores themselves.</summary>
+    private static bool CanReview(Reviewer reviewer, KpiMember member) => reviewer.UserId != member.UserId;
 
     private static void ValidatePeriod(int year, int month)
     {
@@ -1164,7 +1135,6 @@ public sealed class KpiService(
         SortOrder = item.SortOrder,
         IsActive = item.IsActive,
         QuantitativeSharePercent = item.QuantitativeSharePercent,
-        EvaluatorRoleCode = item.EvaluatorRoleCode,
         RoleCodes = item.Roles.Select(role => role.RoleCode).OrderBy(code => code).ToList(),
         Indicators = item.Definitions.OrderBy(definition => definition.SortOrder).ThenBy(definition => definition.Code)
             .Select(MapDefinition).ToList(),

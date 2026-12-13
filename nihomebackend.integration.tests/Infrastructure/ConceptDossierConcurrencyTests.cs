@@ -27,13 +27,13 @@ public sealed class ConceptDossierConcurrencyTests
         var waitingForLock = new LockRequested();
         await using var firstContext = database.Context(beforeSave);
         await using var secondContext = database.Context(waitingForLock);
-        Task Submit(AppDbContext db) => new DesignReviewService(db, new ConceptDossierService(db), null!, null!,
+        Task Submit(AppDbContext db) => new DesignReviewService(db, new ConceptDossierService(db, new PermissionService(db)), null!, null!,
             NullLogger<DesignReviewService>.Instance, null!, null!, null!, null!).SubmitInternalAsync(database.ProjectId, database.ReviewId,
                 database.ReviewVersion, database.UserId, default);
         Task Edit(AppDbContext db) => deleteDocument
             ? new ProjectDocumentService(db, null!, null!, null!, null!).DeleteAsync(
                 database.OperationalId, database.DocumentId, database.UserId, true)
-            : new ConceptDossierService(db).RemoveArtifactAsync(database.OptionId, database.RevisionId,
+            : new ConceptDossierService(db, new PermissionService(db)).RemoveArtifactAsync(database.OptionId, database.RevisionId,
                 database.ArtifactId, database.UserId, default);
         var first = submissionFirst ? Submit(firstContext) : Edit(firstContext);
         Task second = Task.CompletedTask;

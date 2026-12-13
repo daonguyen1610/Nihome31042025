@@ -139,10 +139,11 @@ public static class ApprovalDecisionRules
             : ProjectRecordDecisionBlock.NotProjectManagerOrBoard;
     }
 
-    /// <summary>Whether the user is active and holds the active BGĐ role, which approval chains name as "BGD".</summary>
-    public static Task<bool> IsBoardMemberAsync(AppDbContext db, int userId, CancellationToken ct) =>
-        db.Users.AsNoTracking().AnyAsync(user => user.Id == userId && user.IsActive && user.RoleEntity != null &&
-            user.RoleEntity.IsActive && user.RoleEntity.Code == RbacRoleCodes.BoardOfDirectors, ct);
+    /// <summary>
+    /// The right to decide a material request above limit A, and any BOQ revision, in place of the project's PM.
+    /// NICON grants it to BGĐ; a holder of the right is "the board" wherever these rules say so.
+    /// </summary>
+    public const string OverLimitPermission = "proc.material-requests.approve-over-limit";
 
     /// <summary>The person who submitted a contract appendix never approves or rejects it.</summary>
     public static bool ContractAppendixMayBeDecidedBy(int? submittedByUserId, int userId) => submittedByUserId != userId;
