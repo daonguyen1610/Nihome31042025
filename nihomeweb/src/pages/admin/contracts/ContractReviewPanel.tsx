@@ -214,7 +214,12 @@ export function ContractReviewPanel({ contract, currentUserId, canSubmit, onChan
               size="sm"
               disabled={busy}
               onClick={async () => {
-                if (!(await confirmAction(t("contracts.review.approveConfirm")))) return;
+                if (
+                  !(await confirmAction(t("contracts.review.approveConfirm"), {
+                    destructive: false,
+                  }))
+                )
+                  return;
                 await run(
                   () =>
                     adminApi.decideContractReview(contract.id, "approve", {
