@@ -75,10 +75,16 @@ public sealed class ProcurementService(
             .Where(user => user.IsActive &&
                 (db.OperationalProjects.Any(project => project.Id == projectId && project.ProjectManagerUserId == user.Id) ||
                  db.OperationalProjectMembers.Any(item => item.OperationalProjectId == projectId && item.UserId == user.Id && item.EndedAt == null)))
-            .Select(user => new ProcurementBuyerResponse(user.Id, user.FullName ?? user.Email ?? ""))
+            .Select(user => user.Id)
             .ToListAsync(ct);
-        var buyers = await permissions.FilterByRolePermissionAsync(members.Select(user => user.UserId).ToList(), BuyerPermission, ct);
-        return members.Where(user => buyers.Contains(user.UserId)).OrderBy(user => user.UserName).ToList();
+        var buyers = await permissions.FilterByRolePermissionAsync(members, BuyerPermission, ct);
+        return await db.Users.AsNoTracking().Where(user => buyers.Contains(user.Id))
+            .OrderBy(user => user.FullName).ThenBy(user => user.Id)
+            .Select(user => new ProcurementBuyerResponse(user.Id, user.FullName ?? user.Email ?? "",
+                user.RoleEntity!.Code, user.RoleEntity.Name, user.RoleEntity.LabelKey,
+                user.Department != null && user.Department.IsActive ? user.DepartmentRoleGroupId : null,
+                user.Department != null && user.Department.IsActive ? user.Department.LabelKey : null))
+            .ToListAsync(ct);
     }
 
     public async Task<ProcurementWorkspaceResponse> GetWorkspaceAsync(int projectId, CancellationToken ct = default)

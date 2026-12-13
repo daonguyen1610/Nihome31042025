@@ -73,6 +73,8 @@ public sealed class MaterialRequestApprovalLimitTests(NihomeWebApplicationFactor
             await Client.GetAsync($"/api/operational-projects/{fixture.ProjectId}/procurement/buyers"));
         buyers.EnumerateArray().Select(item => item.GetProperty("userId").GetInt32())
             .Should().Equal(fixture.ProcurementUserId);
+        // The person picker shows the role and the department under each name.
+        buyers[0].GetProperty("roleCode").GetString().Should().Be("PROCUREMENT");
 
         request.GetProperty("requiresBoardApproval").GetBoolean().Should().BeFalse();
         request.GetProperty("approvalLimit").ValueKind.Should().Be(JsonValueKind.Null);
