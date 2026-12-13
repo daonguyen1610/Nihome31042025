@@ -285,7 +285,6 @@ internal static class AggregateDeletionService
         db.RollingPlans.RemoveRange(await db.RollingPlans.Include(x => x.Lines).Where(x => x.OperationalProjectId == projectId).ToListAsync(ct));
         db.CmProgressSnapshots.RemoveRange(await db.CmProgressSnapshots.Where(x => x.OperationalProjectId == projectId).ToListAsync(ct));
         db.CmScheduleBaselines.RemoveRange(await db.CmScheduleBaselines.Where(x => x.OperationalProjectId == projectId).ToListAsync(ct));
-        db.ScheduleExtensionRequests.RemoveRange(await db.ScheduleExtensionRequests.Where(x => x.OperationalProjectId == projectId).ToListAsync(ct));
         var preparations = await db.ConstructionPreparations
             .Where(item => item.OperationalProjectId == projectId)
             .ToListAsync(ct);
@@ -399,6 +398,8 @@ internal static class AggregateDeletionService
         db.ConstructionTaskDependencies.RemoveRange(await db.ConstructionTaskDependencies
             .Where(dependency => taskIds.Contains(dependency.TaskId) || taskIds.Contains(dependency.PredecessorTaskId))
             .ToListAsync(ct));
+        // Requests point at tasks with a required key, so they go first.
+        db.ScheduleExtensionRequests.RemoveRange(await db.ScheduleExtensionRequests.Where(x => x.OperationalProjectId == projectId).ToListAsync(ct));
         db.ConstructionTasks.RemoveRange(tasks);
         var diaries = await db.SiteDiaries.Where(diary => diary.OperationalProjectId == projectId).ToListAsync(ct);
         db.SiteDiaries.RemoveRange(diaries);

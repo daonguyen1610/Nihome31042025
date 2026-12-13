@@ -12077,6 +12077,9 @@ namespace nihomebackend.Migrations
                     b.Property<DateTime?>("SubmittedAt")
                         .HasColumnType("datetime2");
 
+                    b.Property<DateOnly?>("TaskPlannedEndAtSubmit")
+                        .HasColumnType("date");
+
                     b.Property<DateTime>("UpdatedAt")
                         .HasColumnType("datetime2");
 

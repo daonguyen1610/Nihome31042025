@@ -33,6 +33,7 @@ namespace nihomebackend.Migrations
                     Status = table.Column<string>(type: "nvarchar(20)", maxLength: 20, nullable: false),
                     RequestedByUserId = table.Column<int>(type: "int", nullable: false),
                     ApproverUserId = table.Column<int>(type: "int", nullable: true),
+                    TaskPlannedEndAtSubmit = table.Column<DateOnly>(type: "date", nullable: true),
                     SubmittedAt = table.Column<DateTime>(type: "datetime2", nullable: true),
                     DecidedAt = table.Column<DateTime>(type: "datetime2", nullable: true),
                     DecisionNote = table.Column<string>(type: "nvarchar(1000)", maxLength: 1000, nullable: true),
