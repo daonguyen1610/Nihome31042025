@@ -64,6 +64,7 @@ public class PaymentDemandSettingsController(
     }
 
     [HttpPut("templates/{kind}"), RequirePermission("system.settings", "manage")]
+    [Consumes("multipart/form-data")]
     [RequestSizeLimit(PaymentDemandTemplateService.MaxBytes * 2)]
     public async Task<IActionResult> Upload(PaymentDemandKind kind, IFormFile file, CancellationToken ct)
     {
