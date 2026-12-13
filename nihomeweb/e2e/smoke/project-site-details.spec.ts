@@ -70,7 +70,7 @@ test("a project is created with its site details", async ({
     await expect(site).toContainText("Lô C5, KCN Tân Uyên, Bình Dương");
     await expect(site).toContainText("Cải tạo");
     await expect(site).toContainText("Thực phẩm & Đồ uống");
-    await expect(site).toContainText("12.500 m²");
+    await expect(site).toContainText("12,500 m²");
     await expect(site).not.toContainText("Còn thiếu");
   } finally {
     for (const path of cleanup)

@@ -128,7 +128,7 @@ test("procurement uploads the filled BOQ in its work package and the lead approv
     }),
   });
   await dialog.getByTestId("boq-workbook-validate").click();
-  await expect(page.getByTestId("boq-workbook-preview")).toContainText("21.000.000");
+  await expect(page.getByTestId("boq-workbook-preview")).toContainText("21,000,000");
   await page.getByTestId("boq-workbook-confirm").click();
   await expect(dialog).toBeHidden();
   await expect(section).toContainText("R1");

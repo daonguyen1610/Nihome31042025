@@ -36,7 +36,7 @@ import { usePermissions } from "@/hooks/usePermissions";
 import { useResponsibleOptions } from "@/hooks/useResponsibleOptions";
 import { ADMIN_PERMS } from "@/lib/adminPermissions";
 import { extractApiError, isConcurrencyConflict } from "@/lib/apiError";
-import { formatVnd, parseVnd } from "@/lib/numberFormat";
+import { formatVnd } from "@/lib/numberFormat";
 import { isOpportunityOverdue } from "@/lib/opportunityDates";
 import { isContractReadyQuote } from "@/lib/contractQuotes";
 import { InlineWarning, PageLoading, PageError } from "@/components/PageState";
@@ -89,7 +89,6 @@ import {
   formatDate,
   formatDateTime,
   formatMoney,
-  formatNumber,
   normalizeCurrency,
   useDisplaySettings,
 } from "@/lib/displaySettings";
@@ -1532,14 +1531,9 @@ const AdminOpportunities = () => {
                     ({display.currency})
                   </span>
                 </Label>
-                <Input
-                  inputMode="numeric"
-                  value={
-                    createForm.estimatedValue ? formatNumber(createForm.estimatedValue, lang) : ""
-                  }
-                  onChange={(e) =>
-                    setCreateForm({ ...createForm, estimatedValue: parseVnd(e.target.value) })
-                  }
+                <MoneyInput
+                  value={createForm.estimatedValue}
+                  onChange={(estimatedValue) => setCreateForm({ ...createForm, estimatedValue })}
                   placeholder="0"
                 />
               </FieldScope>
@@ -2102,18 +2096,10 @@ const AdminOpportunities = () => {
                                   ({normalizeCurrency(detail.currency)})
                                 </span>
                               </Label>
-                              <Input
-                                inputMode="numeric"
-                                value={
-                                  editForm.estimatedValue
-                                    ? formatNumber(editForm.estimatedValue, lang)
-                                    : ""
-                                }
-                                onChange={(e) =>
-                                  setEditForm({
-                                    ...editForm,
-                                    estimatedValue: parseVnd(e.target.value),
-                                  })
+                              <MoneyInput
+                                value={editForm.estimatedValue}
+                                onChange={(estimatedValue) =>
+                                  setEditForm({ ...editForm, estimatedValue })
                                 }
                                 placeholder="0"
                               />

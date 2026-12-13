@@ -109,7 +109,7 @@ The Module 4 contract in `docs/application_developer.md` is mandatory for constr
 - Order information the way people do the work. Group related fields, put instructions beside their control, reveal advanced details on demand. No duplicate headings, repeated instructions or walls of text.
 - Name navigation clearly and keep sidebar labels, page titles, breadcrumbs, tabs and action labels consistent. Keep the project and record context when moving between related pages.
 - Explain prerequisites before the action. When an action is blocked, say why and give the next step the person's role can take. A disabled button or an empty selector never stands alone.
-- Use persistent field labels, readable numbers and dates, and helpful examples. Mark required fields. Prefer searchable choices with real names over typed identifiers. Every number shown or entered displays with separators (100000 shows as 100.000).
+- Use persistent field labels, readable numbers and dates, and helpful examples. Mark required fields. Prefer searchable choices with real names over typed identifiers. Every number shown or entered displays with a comma between thousands and a dot for decimals, in every language (100000 shows as 100,000; 1500.5 shows as 1,500.5).
 - Tell apart loading, first use, no results, missing prerequisite, no permission and failure. Empty states say how to proceed; errors say what to fix or how to recover.
 - Confirm what was saved, sent, approved or rejected. Keep entered work after a failure and make retry clear. Follow the confirmation and deletion policies for consequential actions.
 - Readable text, reachable controls, layouts that work on desktop, tablet and mobile. Keyboard navigation, visible focus, accessible labels, enough contrast. Status is never shown by colour or icon alone.
@@ -208,4 +208,4 @@ Add nothing else under `docs/` unless the user changes this list. Specs live in 
 
 This constitution overrides other project guidance where they conflict; `CLAUDE.md` holds the day-to-day working method and imports this file. Amend it with `/speckit-constitution` in a reviewed PR that states the reason. Versioning: MAJOR when a principle is removed or redefined, MINOR when one is added or materially expanded, PATCH for wording. `/speckit-plan` checks each plan against these principles, `/speckit-analyze` flags violations as critical, and reviewers check PRs against them. A justified exception is recorded in the plan's Complexity Tracking table, or in the PR body when the plan stays out of the repo.
 
-**Version**: 1.4.0 | **Ratified**: 2026-12-04 | **Last Amended**: 2026-12-13
+**Version**: 1.4.1 | **Ratified**: 2026-12-04 | **Last Amended**: 2026-12-13

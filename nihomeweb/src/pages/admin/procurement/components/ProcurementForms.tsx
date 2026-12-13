@@ -2,6 +2,7 @@ import { FieldScope } from "@/components/ui/field-scope";
 import { personOption } from "@/lib/people";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { Input } from "@/components/ui/input";
+import { MoneyInput } from "@/components/ui/money-input";
 import { Label } from "@/components/ui/label";
 import {
   Select,
@@ -10,6 +11,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { formatNumber } from "@/lib/displaySettings";
 import { Textarea } from "@/components/ui/textarea";
 import {
   type ContractResponse,
@@ -204,17 +206,14 @@ export const BoqForm = ({
           </FieldScope>
           <FieldScope>
             <Label>{t("procurement.field.budgetPrice")}</Label>
-            <Input
-              type="number"
-              min={0}
-              step="any"
+            <MoneyInput
+              decimalScale={4}
+              formatValue={(amount) => formatNumber(amount, null, { maximumFractionDigits: 4 })}
               value={line.budgetUnitPrice}
-              onChange={(event) =>
+              onChange={(next) =>
                 setLines((current) =>
                   current.map((item, itemIndex) =>
-                    itemIndex === index
-                      ? { ...item, budgetUnitPrice: Number(event.target.value) }
-                      : item,
+                    itemIndex === index ? { ...item, budgetUnitPrice: next } : item,
                   ),
                 )
               }
@@ -420,15 +419,12 @@ export const ContractLineForm = ({
     </div>
     <div className="space-y-2">
       <Label htmlFor="contract-price">{t("procurement.field.negotiatedPrice")}</Label>
-      <Input
+      <MoneyInput
         id="contract-price"
-        type="number"
-        min={0}
-        step="any"
+        decimalScale={4}
+        formatValue={(amount) => formatNumber(amount, null, { maximumFractionDigits: 4 })}
         value={form.negotiatedUnitPrice}
-        onChange={(event) =>
-          setForm((current) => ({ ...current, negotiatedUnitPrice: Number(event.target.value) }))
-        }
+        onChange={(next) => setForm((current) => ({ ...current, negotiatedUnitPrice: next }))}
       />
     </div>
   </div>

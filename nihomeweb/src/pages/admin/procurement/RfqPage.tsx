@@ -47,7 +47,7 @@ import {
   RfqField,
   rfqSelectClass,
 } from "./RfqForms";
-import { formatDateTime, formatMoney } from "@/lib/displaySettings";
+import { formatDateTime, formatMoney, numberFormatter } from "@/lib/displaySettings";
 
 const statuses: RfqStatus[] = [
   "Draft",
@@ -209,7 +209,7 @@ function RfqWorkspace({
     filter.overdue,
   ].filter(Boolean).length;
   const filterJson = JSON.stringify({ ...filter, search: settledSearch });
-  const quantity = new Intl.NumberFormat(lang, { maximumFractionDigits: 6 });
+  const quantity = numberFormatter({ maximumFractionDigits: 6 });
   const date = (value: string | null) => (value ? formatDateTime(value, lang) : "—");
   useEffect(() => {
     let cancelled = false;

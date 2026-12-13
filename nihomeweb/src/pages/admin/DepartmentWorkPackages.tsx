@@ -95,7 +95,7 @@ import { useToast } from "@/hooks/use-toast";
 import { newIdempotencyKey } from "@/lib/api";
 import { extractApiError } from "@/lib/apiError";
 import { ADMIN_PERMS } from "@/lib/adminPermissions";
-import { formatDate } from "@/lib/displaySettings";
+import { formatDate, numberFormatter } from "@/lib/displaySettings";
 import { formatFileSize } from "@/lib/numberFormat";
 import { translateError, useI18n } from "@/lib/i18n";
 import { isValidEmail } from "@/lib/validation";
@@ -902,7 +902,7 @@ const DepartmentWorkPackages = () => {
                                 </td>
                                 <td>{line.unit}</td>
                                 <td className="text-right">
-                                  {new Intl.NumberFormat("vi-VN").format(line.quantity)}
+                                  {numberFormatter().format(line.quantity)}
                                 </td>
                                 <td className="text-right">
                                   {money(line.unitPrice, offer.currency)}

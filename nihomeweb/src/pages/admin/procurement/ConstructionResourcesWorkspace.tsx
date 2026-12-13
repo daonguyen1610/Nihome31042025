@@ -5,6 +5,7 @@ import { Link } from "react-router-dom";
 import { PageEmpty, PageError, PageLoading } from "@/components/PageState";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { MoneyInput } from "@/components/ui/money-input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import {
@@ -18,7 +19,6 @@ import { usePermissions } from "@/hooks/usePermissions";
 import { useI18n } from "@/lib/i18n";
 import { ADMIN_PERMS } from "@/lib/adminPermissions";
 import { extractApiError } from "@/lib/apiError";
-import { formatVnd, parseVndDecimal } from "@/lib/numberFormat";
 import {
   adminApi,
   type ConstructionProcurementResponse,
@@ -38,7 +38,7 @@ function DraftContract({ projectId, onCreated }: { projectId: number; onCreated:
   const [options, setOptions] = useState<ContractClassificationOptions | null>(null);
   const [vendor, setVendor] = useState("");
   const [type, setType] = useState<ContractType | "">("");
-  const [value, setValue] = useState("");
+  const [amount, setAmount] = useState(0);
   const [scope, setScope] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -60,13 +60,11 @@ function DraftContract({ projectId, onCreated }: { projectId: number; onCreated:
     };
   }, [revision, uiError]);
   async function save() {
-    const amount = parseVndDecimal(value);
     if (
       !vendor ||
       !type ||
-      !value.trim() ||
       !Number.isFinite(amount) ||
-      amount < 0 ||
+      amount <= 0 ||
       amount > Number.MAX_SAFE_INTEGER
     ) {
       setError(t("construction.handoff.draftValidation"));
@@ -136,17 +134,12 @@ function DraftContract({ projectId, onCreated }: { projectId: number; onCreated:
           </div>
           <div className="space-y-1">
             <Label htmlFor="supply-contract-value">{t("contracts.field.value")}</Label>
-            <Input
+            <MoneyInput
               id="supply-contract-value"
-              inputMode="decimal"
-              value={value}
-              maxLength={32}
+              decimalScale={2}
+              value={amount}
               disabled={busy}
-              onChange={(event) => setValue(event.target.value)}
-              onBlur={() => {
-                const amount = parseVndDecimal(value);
-                if (value.trim() && Number.isFinite(amount)) setValue(formatVnd(amount));
-              }}
+              onChange={setAmount}
             />
           </div>
           <div className="space-y-1">
@@ -159,7 +152,7 @@ function DraftContract({ projectId, onCreated }: { projectId: number; onCreated:
               disabled={busy}
             />
           </div>
-          <Button disabled={busy || !vendor || !type || !value.trim()} onClick={() => void save()}>
+          <Button disabled={busy || !vendor || !type || !amount} onClick={() => void save()}>
             {t("common.save")}
           </Button>
         </div>

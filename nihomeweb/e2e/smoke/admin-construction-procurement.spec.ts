@@ -193,7 +193,7 @@ test("draft creation keeps the same retry key after a lost response", async ({ p
   await page.getByRole("option", { name: /Subcontract/ }).click();
   await form.locator("#supply-contract-value").fill("100000");
   await form.locator("#supply-contract-value").blur();
-  await expect(form.locator("#supply-contract-value")).toHaveValue("100.000");
+  await expect(form.locator("#supply-contract-value")).toHaveValue("100,000");
   await form.getByRole("button", { name: "Save changes", exact: true }).click();
   await expect(form.getByRole("alert")).toBeVisible();
   await form.getByRole("button", { name: "Save changes", exact: true }).click();

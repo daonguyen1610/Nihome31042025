@@ -29,7 +29,7 @@ import {
   type MaterialAlertStatus,
 } from "@/services/adminApi";
 import { useAppSelector } from "@/store";
-import { formatDateTime } from "@/lib/displaySettings";
+import { formatDateTime, numberFormatter } from "@/lib/displaySettings";
 
 const statusClass: Record<MaterialAlertStatus, string> = {
   Open: "border-destructive/20 bg-destructive/10 text-danger-strong",
@@ -86,7 +86,7 @@ const MaterialAlertDetailPage = () => {
     void load();
   }, [load]);
 
-  const number = useMemo(() => new Intl.NumberFormat(lang, { maximumFractionDigits: 3 }), [lang]);
+  const number = useMemo(() => numberFormatter({ maximumFractionDigits: 3 }), [lang]);
   const dateTime = (value?: string | null) =>
     value
       ? formatDateTime(value, lang, { dateStyle: "medium", timeStyle: "short" })

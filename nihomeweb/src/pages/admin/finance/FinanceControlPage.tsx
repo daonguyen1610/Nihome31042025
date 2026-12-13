@@ -34,6 +34,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { MoneyInput } from "@/components/ui/money-input";
 import { Label } from "@/components/ui/label";
 import {
   Select,
@@ -69,6 +70,7 @@ import {
   normalizeCurrency,
   todayIsoDate,
   toDateTimeLocalValue,
+  formatNumber,
 } from "@/lib/displaySettings";
 import { getActiveCurrency } from "@/lib/numberFormat";
 
@@ -1582,7 +1584,7 @@ const PaymentForm = ({
                 .filter((item) => item.contractId === form.contractId)
                 .map((item) => (
                   <SelectItem key={item.id} value={String(item.id)}>
-                    {item.code} · {item.certifiedAmount.toLocaleString()}
+                    {item.code} · {formatNumber(item.certifiedAmount)}
                   </SelectItem>
                 ))}
             </SelectContent>
@@ -1612,15 +1614,11 @@ const PaymentForm = ({
         </div>
         <div className="space-y-2">
           <Label htmlFor="finance-invoice-amount">{t("finance.field.amount")}</Label>
-          <Input
+          <MoneyInput
             id="finance-invoice-amount"
-            type="number"
-            min={0.01}
-            step="any"
-            value={form.invoiceAmount || ""}
-            onChange={(event) =>
-              setForm((current) => ({ ...current, invoiceAmount: Number(event.target.value) }))
-            }
+            decimalScale={2}
+            value={form.invoiceAmount}
+            onChange={(next) => setForm((current) => ({ ...current, invoiceAmount: next }))}
           />
         </div>
         <div className="space-y-2">
@@ -1907,26 +1905,24 @@ const CorrectionForm = ({
       />
       <div className="space-y-2">
         <Label htmlFor="finance-original-value">{t("finance.field.originalValue")}</Label>
-        <Input
+        <MoneyInput
           id="finance-original-value"
-          type="number"
-          step="any"
+          decimalScale={2}
+          allowNegative
+          showZero
           value={form.originalValue}
-          onChange={(event) =>
-            setForm((current) => ({ ...current, originalValue: Number(event.target.value) }))
-          }
+          onChange={(next) => setForm((current) => ({ ...current, originalValue: next }))}
         />
       </div>
       <div className="space-y-2">
         <Label htmlFor="finance-corrected-value">{t("finance.field.correctedValue")}</Label>
-        <Input
+        <MoneyInput
           id="finance-corrected-value"
-          type="number"
-          step="any"
+          decimalScale={2}
+          allowNegative
+          showZero
           value={form.correctedValue}
-          onChange={(event) =>
-            setForm((current) => ({ ...current, correctedValue: Number(event.target.value) }))
-          }
+          onChange={(next) => setForm((current) => ({ ...current, correctedValue: next }))}
         />
       </div>
       <div className="space-y-2">

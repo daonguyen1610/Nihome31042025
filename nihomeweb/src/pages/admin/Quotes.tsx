@@ -28,10 +28,10 @@ import { usePermissions } from "@/hooks/usePermissions";
 import { useAppSelector } from "@/store";
 import { ADMIN_PERMS } from "@/lib/adminPermissions";
 import { extractApiError } from "@/lib/apiError";
-import { parseVnd } from "@/lib/numberFormat";
 import { PageError, PageNoMatches, ListSkeleton } from "@/components/PageState";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { MoneyInput } from "@/components/ui/money-input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
@@ -61,7 +61,7 @@ import {
   type QuoteStatus,
   type DeletionImpactResponse,
 } from "@/services/adminApi";
-import { formatDate, formatMoney, formatNumber } from "@/lib/displaySettings";
+import { formatDate, formatMoney } from "@/lib/displaySettings";
 
 // -------- Static styling --------
 
@@ -462,24 +462,22 @@ const AdminQuotes = () => {
                 <Label className="text-xs" htmlFor="quote-minValue">
                   {t("quotes.filter.minValue")}
                 </Label>
-                <Input
+                <MoneyInput
                   id="quote-minValue"
                   aria-label={t("quotes.filter.minValue")}
-                  inputMode="numeric"
-                  value={minValue ? formatNumber(Number(minValue), lang) : ""}
-                  onChange={(e) => setMinValue(String(parseVnd(e.target.value) || ""))}
+                  value={Number(minValue) || 0}
+                  onChange={(value) => setMinValue(value ? String(value) : "")}
                 />
               </div>
               <div className="space-y-1">
                 <Label className="text-xs" htmlFor="quote-maxValue">
                   {t("quotes.filter.maxValue")}
                 </Label>
-                <Input
+                <MoneyInput
                   id="quote-maxValue"
                   aria-label={t("quotes.filter.maxValue")}
-                  inputMode="numeric"
-                  value={maxValue ? formatNumber(Number(maxValue), lang) : ""}
-                  onChange={(e) => setMaxValue(String(parseVnd(e.target.value) || ""))}
+                  value={Number(maxValue) || 0}
+                  onChange={(value) => setMaxValue(value ? String(value) : "")}
                 />
               </div>
             </>

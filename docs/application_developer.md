@@ -4206,7 +4206,7 @@ role mẫu SALE/PM/DESIGN. Test âm phải chứng minh role tuỳ chỉnh khôn
   hiện và chặn khi lệch, không phục vụ byte mới dưới danh nghĩa bằng chứng cũ.
 - Retry tài liệu/notification không được chạy lại chuyển trạng thái hay gửi trùng.
 - Form có trạng thái đang tải/rỗng/lỗi/thành công/xung đột, responsive, số nhập dễ đọc (như
-  `100.000`). Dữ liệu chọn lấy từ master data API; bản dịch qua `/admin/translations` đủ
+  `100,000`: dấu phẩy ngăn hàng nghìn, dấu chấm là dấu thập phân, ở cả bốn ngôn ngữ). Dữ liệu chọn lấy từ master data API; bản dịch qua `/admin/translations` đủ
   vi/en/zh/ja, ghi đủ ở mọi đường tạo/import/seed/migration, không fallback lúc đọc.
 - Email mới theo [6.3](#63-email-ứng-dụng).
 

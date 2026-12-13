@@ -2097,8 +2097,7 @@ const AdminQuoteDetail = () => {
                         : "text-muted-foreground",
                     )}
                   >
-                    {sendDraft.body.length.toLocaleString()} /{" "}
-                    {QUOTE_EMAIL_BODY_MAX.toLocaleString()}
+                    {formatNumber(sendDraft.body.length)} / {formatNumber(QUOTE_EMAIL_BODY_MAX)}
                   </span>
                 </div>
                 <Button
@@ -2126,7 +2125,7 @@ const AdminQuoteDetail = () => {
                 />
                 {sendDraft.body.length > QUOTE_EMAIL_BODY_MAX && (
                   <p className="text-xs text-destructive">
-                    {t("quotes.email.tooLong", { max: QUOTE_EMAIL_BODY_MAX.toLocaleString() })}
+                    {t("quotes.email.tooLong", { max: formatNumber(QUOTE_EMAIL_BODY_MAX) })}
                   </p>
                 )}
                 {!sendDraft.body.trim() && (

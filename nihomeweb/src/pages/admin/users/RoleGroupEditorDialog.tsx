@@ -14,6 +14,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
 import { usePermissions } from "@/hooks/usePermissions";
+import { formatNumber } from "@/lib/displaySettings";
 import { TRANSLATIONS_CHANGED_EVENT, useI18n } from "@/lib/i18n";
 import { rbacApi, type RoleGroupNames, type RoleGroupResponse } from "@/services/rbacApi";
 
@@ -41,7 +42,7 @@ export default function RoleGroupEditorDialog({ open, group, onOpenChange, onSav
     setNames({
       vi: group?.names?.vi ?? "",
     });
-    setSortOrder((group?.sortOrder ?? 0).toLocaleString("vi-VN"));
+    setSortOrder(formatNumber(group?.sortOrder ?? 0));
   }, [open, group]);
 
   const parsedOrder = Number(sortOrder.replace(/\./g, ""));
@@ -138,7 +139,7 @@ export default function RoleGroupEditorDialog({ open, group, onOpenChange, onSav
               value={sortOrder}
               onChange={(event) => {
                 const digits = event.target.value.replace(/\D/g, "");
-                setSortOrder(digits ? Number(digits).toLocaleString("vi-VN") : "");
+                setSortOrder(digits ? formatNumber(Number(digits)) : "");
               }}
               aria-invalid={
                 sortOrder.trim().length === 0 ||

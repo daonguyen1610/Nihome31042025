@@ -80,7 +80,7 @@ test("a CSA BOQ reads quantities from the measured rows and adds both prices", a
   });
   await dialog.getByTestId("boq-workbook-validate").click();
   const preview = page.getByTestId("boq-workbook-preview");
-  await expect(preview).toContainText("595.671.000");
+  await expect(preview).toContainText("595,671,000");
   await dialog.screenshot({ path: testInfo.outputPath("csa-boq-preview.png") });
   await page.getByTestId("boq-workbook-confirm").click();
   await page.waitForURL(/\/boq\/\d+$/);

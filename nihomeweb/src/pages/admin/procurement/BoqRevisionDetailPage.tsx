@@ -28,6 +28,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { MoneyInput } from "@/components/ui/money-input";
 import { Label } from "@/components/ui/label";
 import {
   Select,
@@ -52,7 +53,7 @@ import {
   type ProjectBoqRevisionRequest,
   type ProjectBoqRevisionResponse,
 } from "@/services/adminApi";
-import { formatDateTime, formatMoney } from "@/lib/displaySettings";
+import { formatDateTime, formatMoney, formatNumber } from "@/lib/displaySettings";
 import { getActiveCurrency } from "@/lib/numberFormat";
 import { randomId } from "@/lib/randomId";
 
@@ -993,18 +994,15 @@ const BoqForm = ({
           </div>
           <div>
             <Label htmlFor={`boq-edit-price-${index}`}>{t("procurement.field.budgetPrice")}</Label>
-            <Input
+            <MoneyInput
               id={`boq-edit-price-${index}`}
-              type="number"
-              min={0}
-              step="any"
+              decimalScale={4}
+              formatValue={(amount) => formatNumber(amount, null, { maximumFractionDigits: 4 })}
               value={line.budgetUnitPrice}
-              onChange={(event) =>
+              onChange={(next) =>
                 setLines((current) =>
                   current.map((item, itemIndex) =>
-                    itemIndex === index
-                      ? { ...item, budgetUnitPrice: Number(event.target.value) }
-                      : item,
+                    itemIndex === index ? { ...item, budgetUnitPrice: next } : item,
                   ),
                 )
               }

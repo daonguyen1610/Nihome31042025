@@ -42,6 +42,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { MoneyInput } from "@/components/ui/money-input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
@@ -51,7 +52,7 @@ import { extractApiError } from "@/lib/apiError";
 import { ADMIN_PERMS } from "@/lib/adminPermissions";
 import { useI18n } from "@/lib/i18n";
 import { getActiveCurrency } from "@/lib/numberFormat";
-import { formatMoney, todayIsoDate } from "@/lib/displaySettings";
+import { formatMoney, formatNumber, todayIsoDate } from "@/lib/displaySettings";
 import { cn } from "@/lib/utils";
 import {
   adminApi,
@@ -1792,17 +1793,16 @@ const AdminMaterialRates = () => {
               <Label htmlFor="material-rate-line-price">
                 {t("materialRates.field.unitRate")} *
               </Label>
-              <Input
+              <MoneyInput
                 id="material-rate-line-price"
                 data-testid="material-rates-line-price"
-                type="number"
-                inputMode="decimal"
-                min="0"
-                max={"99999999999999.9999"}
-                step={"0.0001"}
-                value={lineForm.unitPrice}
-                onChange={(event) => setLineForm({ ...lineForm, unitPrice: event.target.value })}
-                placeholder={"15000.2500"}
+                decimalScale={4}
+                formatValue={(amount) => formatNumber(amount, null, { maximumFractionDigits: 4 })}
+                value={Number(lineForm.unitPrice) || 0}
+                onChange={(next) =>
+                  setLineForm({ ...lineForm, unitPrice: next ? String(next) : "" })
+                }
+                placeholder={"15,000.25"}
               />
               <p className="mt-1 text-xs text-muted-foreground">
                 {t("materialRates.investmentLine.rateHint")}

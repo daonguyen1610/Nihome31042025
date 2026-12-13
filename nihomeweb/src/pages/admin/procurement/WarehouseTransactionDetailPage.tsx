@@ -42,7 +42,7 @@ import {
   type WarehouseStockItemResponse,
 } from "@/services/adminApi";
 import { useAppSelector } from "@/store";
-import { formatDateTime } from "@/lib/displaySettings";
+import { formatDateTime, numberFormatter } from "@/lib/displaySettings";
 
 type WarehouseKind = "receipt" | "issue";
 type WarehouseDetail = WarehouseReceiptDetailResponse | WarehouseIssueDetailResponse;
@@ -154,7 +154,7 @@ const WarehouseTransactionDetailPage = () => {
     void load();
   }, [load]);
 
-  const number = useMemo(() => new Intl.NumberFormat(lang, { maximumFractionDigits: 2 }), [lang]);
+  const number = useMemo(() => numberFormatter({ maximumFractionDigits: 2 }), [lang]);
   const dateTime = (value?: string | null) =>
     value
       ? formatDateTime(value, lang, { dateStyle: "medium", timeStyle: "short" })

@@ -1,9 +1,20 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Input } from "@/components/ui/input";
 import { formatVnd, parseVnd, parseVndDecimal, withTypedSign } from "@/lib/numberFormat";
 import { formatNumber } from "@/lib/displaySettings";
 import { cn } from "@/lib/utils";
 
+const GROUP_PATTERN = /\B(?=(\d{3})+(?!\d))/g;
+/** The caret index in `text` that sits after the first `count` digits. */
+const caretAfterDigits = (text: string, count: number): number => {
+  if (count <= 0) return text.startsWith("-") ? 1 : 0;
+  let seen = 0;
+  for (let index = 0; index < text.length; index += 1) {
+    if (/\d/.test(text[index])) seen += 1;
+    if (seen === count) return index + 1;
+  }
+  return text.length;
+};
 type MoneyInputProps = {
   value: number;
   onChange: (next: number) => void;
@@ -13,7 +24,6 @@ type MoneyInputProps = {
   decimalScale?: number;
   showZero?: boolean;
   formatValue?: (value: number) => string;
-  preferDecimalComma?: boolean;
   /** Accept a leading minus sign, e.g. a contract appendix that lowers the value. */
   allowNegative?: boolean;
   placeholder?: string;
@@ -41,7 +51,6 @@ export const MoneyInput = ({
   decimalScale = 0,
   showZero = false,
   formatValue,
-  preferDecimalComma = false,
   allowNegative = false,
   placeholder,
   "aria-label": ariaLabel,
@@ -66,6 +75,16 @@ export const MoneyInput = ({
 
   const [text, setText] = useState(() => display(value));
   const [focused, setFocused] = useState(false);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const caretDigits = useRef<number | null>(null);
+  // Grouping while typing keeps the amount readable (1000 shows as 1,000). A decimal
+  // field stops regrouping once a separator is typed and settles on blur instead.
+  const groupWhileTyping = (raw: string): string => {
+    if (decimalScale > 0 && /[.,]/.test(raw)) return raw;
+    const negative = allowNegative && raw.trim().startsWith("-");
+    const digits = raw.replace(/\D/g, "");
+    return `${negative ? "-" : ""}${digits.replace(GROUP_PATTERN, ",")}`;
+  };
 
   useEffect(() => {
     if (focused) return;
@@ -76,14 +95,22 @@ export const MoneyInput = ({
   // Decimal-aware fields preserve NaN so the quote validator can reject an
   // unreadable BOQ price instead of silently changing it to zero.
   const read = (raw: string): number => {
-    const parsed =
-      decimalScale > 0 ? parseVndDecimal(raw, decimalScale, preferDecimalComma) : parseVnd(raw);
+    const parsed = decimalScale > 0 ? parseVndDecimal(raw, decimalScale) : parseVnd(raw);
     if (!Number.isFinite(parsed)) return decimalScale > 0 ? Number.NaN : 0;
     return allowNegative ? withTypedSign(raw, parsed) : parsed;
   };
 
+  useLayoutEffect(() => {
+    const digits = caretDigits.current;
+    caretDigits.current = null;
+    if (digits !== null && inputRef.current) {
+      const caret = caretAfterDigits(text, digits);
+      inputRef.current.setSelectionRange(caret, caret);
+    }
+  }, [text]);
   return (
     <Input
+      ref={inputRef}
       id={id}
       aria-label={ariaLabel}
       aria-invalid={ariaInvalid}
@@ -96,8 +123,15 @@ export const MoneyInput = ({
       value={text}
       onFocus={() => setFocused(true)}
       onChange={(e) => {
-        setText(e.target.value);
-        onChange(read(e.target.value));
+        const raw = e.target.value;
+        const grouped = groupWhileTyping(raw);
+        if (grouped !== raw) {
+          caretDigits.current = raw
+            .slice(0, e.target.selectionStart ?? raw.length)
+            .replace(/\D/g, "").length;
+        }
+        setText(grouped);
+        onChange(read(grouped));
       }}
       onBlur={() => {
         setFocused(false);

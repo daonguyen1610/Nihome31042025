@@ -120,7 +120,7 @@ import MaterialRequestListToolbar from "./MaterialRequestListToolbar";
 import MaterialAlertsWorkspace from "./MaterialAlertsWorkspace";
 import WarehouseWorkspace from "./WarehouseWorkspace";
 import ConstructionResourcesWorkspace from "./ConstructionResourcesWorkspace";
-import { formatDate as formatDateInZone } from "@/lib/displaySettings";
+import { formatDate as formatDateInZone, numberFormatter } from "@/lib/displaySettings";
 import { getActiveCurrency } from "@/lib/numberFormat";
 
 const ProcurementControlPage = ({ group = "control" }: { group?: ProcurementGroup }) => {
@@ -286,8 +286,8 @@ const ProcurementControlPage = ({ group = "control" }: { group?: ProcurementGrou
     comments: "",
   });
 
-  const number = useMemo(() => new Intl.NumberFormat(lang, { maximumFractionDigits: 2 }), [lang]);
-  const money = useMemo(() => new Intl.NumberFormat(lang, { maximumFractionDigits: 0 }), [lang]);
+  const number = useMemo(() => numberFormatter({ maximumFractionDigits: 2 }), [lang]);
+  const money = useMemo(() => numberFormatter({ maximumFractionDigits: 0 }), [lang]);
 
   useEffect(() => {
     projectIdRef.current = projectId;

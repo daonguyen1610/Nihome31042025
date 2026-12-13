@@ -11,23 +11,24 @@ const { formatVnd, parseVnd, parseVndDecimal, setActiveCurrency, withTypedSign }
   "data:text/javascript;base64," + Buffer.from(compiled).toString("base64")
 );
 
-test("localized price quantities preserve three- and four-place decimal commas", () => {
+test("price quantities keep three- and four-place decimals", () => {
   for (const [text, expected] of [
-    ["0,001", 0.001],
-    ["0,0001", 0.0001],
-    ["12,345", 12.345],
+    ["0.001", 0.001],
+    ["0.0001", 0.0001],
+    ["12.345", 12.345],
+    ["12,500.1234", 12500.1234],
     ["12.500,1234", 12500.1234],
   ]) {
-    assert.equal(parseVndDecimal(text, 4, true), expected);
+    assert.equal(parseVndDecimal(text, 4), expected);
   }
 });
 
-test("localized price quantities preserve grouped integers and reject invalid precision", () => {
-  assert.equal(parseVndDecimal("12.500", 4, true), 12500);
-  assert.equal(parseVndDecimal("0", 4, true), 0);
-  assert.equal(parseVndDecimal("", 4, true), 0);
-  for (const text of ["0,00001", "not a number", "1.23.456", "-1"]) {
-    assert.ok(Number.isNaN(parseVndDecimal(text, 4, true)), text);
+test("price quantities keep grouped integers and reject invalid precision", () => {
+  assert.equal(parseVndDecimal("12,500", 4), 12500);
+  assert.equal(parseVndDecimal("0", 4), 0);
+  assert.equal(parseVndDecimal("", 4), 0);
+  for (const text of ["0.00001", "not a number", "1.23.456", "-1"]) {
+    assert.ok(Number.isNaN(parseVndDecimal(text, 4)), text);
   }
 });
 
@@ -44,7 +45,7 @@ test("empty amounts keep the placeholder in every currency", () => {
     for (const value of ["", "   ", null, undefined, Number.NaN]) {
       assert.equal(formatVnd(value), "—", `${currency} ${String(value)}`);
     }
-    assert.equal(formatVnd("1500.5"), currency === "USD" ? "1,501" : "1.500,5");
+    assert.equal(formatVnd("1500.5"), currency === "USD" ? "1,501" : "1,500.5");
   }
   setActiveCurrency("VND");
 });

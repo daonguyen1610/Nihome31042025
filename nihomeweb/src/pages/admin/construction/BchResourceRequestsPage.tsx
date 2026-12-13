@@ -42,7 +42,7 @@ import {
   type ConstructionResourceType,
   type ConstructionResourceReferenceDataResponse,
 } from "@/services/adminApi";
-import { formatDate } from "@/lib/displaySettings";
+import { formatDate, formatNumber } from "@/lib/displaySettings";
 
 const TYPES: ConstructionResourceType[] = ["Material", "Equipment", "Labour"];
 type UserOption = PersonIdentity & { userId: number; userName: string };
@@ -311,7 +311,7 @@ export function ResourceRequestsPanel({ projectId, scope = "execute" }: ScopePro
                   <div>
                     <dt className="text-muted-foreground">{t("construction.resource.quantity")}</dt>
                     <dd>
-                      {row.quantity.toLocaleString(lang)} {row.unit}
+                      {formatNumber(row.quantity)} {row.unit}
                     </dd>
                   </div>
                   <div>
@@ -483,8 +483,8 @@ export function ResourceRequestsPanel({ projectId, scope = "execute" }: ScopePro
                             ? "construction.resource.boqExceeded"
                             : "construction.resource.boqRemaining",
                           {
-                            remaining: selectedBoqLine.remainingQuantity.toLocaleString(lang),
-                            approved: selectedBoqLine.approvedQuantity.toLocaleString(lang),
+                            remaining: formatNumber(selectedBoqLine.remainingQuantity),
+                            approved: formatNumber(selectedBoqLine.approvedQuantity),
                             unit: selectedBoqLine.unit,
                           },
                         )}

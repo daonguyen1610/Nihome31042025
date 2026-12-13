@@ -47,7 +47,7 @@ import {
   type KpiScoreStatus,
   type KpiUserOptionResponse,
 } from "@/services/adminApi";
-import { formatMonthName, todayIsoDate } from "@/lib/displaySettings";
+import { formatMonthName, todayIsoDate, numberFormatter } from "@/lib/displaySettings";
 import { kpiCodeKey } from "@/lib/apiError";
 import { useKpiValueFormat } from "@/lib/kpi";
 import { KpiAppeals, KpiExclusionDecision, KpiWorkTasks } from "./KpiAppeals";
@@ -169,7 +169,7 @@ const KpiDashboard = () => {
   const [reviewScores, setReviewScores] = useState<Record<string, string>>({});
   const [reviewComment, setReviewComment] = useState("");
 
-  const number = useMemo(() => new Intl.NumberFormat(lang, { maximumFractionDigits: 2 }), [lang]);
+  const number = useMemo(() => numberFormatter({ maximumFractionDigits: 2 }), [lang]);
 
   const showDashboard = useCallback((next: KpiDashboardResponse | null) => {
     setDashboard(next);
@@ -681,7 +681,7 @@ const KpiLockAllPanel = ({
   const [error, setError] = useState<string | null>(null);
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
-  const number = useMemo(() => new Intl.NumberFormat(lang, { maximumFractionDigits: 2 }), [lang]);
+  const number = useMemo(() => numberFormatter({ maximumFractionDigits: 2 }), [lang]);
 
   const load = useCallback(async () => {
     setError(null);

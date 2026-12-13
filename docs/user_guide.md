@@ -102,6 +102,7 @@ Menu CRM theo thứ tự NICON làm việc: Quản lý Khách hàng, Dự án, Q
 - Hủy hộp xác nhận thì bản ghi giữ nguyên. Khi đang lưu, để hộp thoại mở đến khi có kết quả. Form lỗi sẽ báo lỗi và đưa con trỏ tới ô cần sửa; dữ liệu đã nhập không mất.
 - Ô chọn người lấy từ danh bạ nhân sự (quyền **Chọn người từ danh bạ nhân sự**, mặc định có ở mọi vai trò nghiệp vụ; không cần quyền quản lý người dùng, không hiện số điện thoại). Ô chọn người hiển thị tên, vai trò và phòng ban. Dùng **Phòng ban / Nhóm** để thu hẹp, rồi tìm theo tên, vai trò hoặc email. Lọc không cấp quyền giao việc và không bỏ người đã chọn; người đã chọn vẫn hiện dạng thẻ có nút xóa. Ô chọn thành viên dự án hiển thị thêm vai trò trong dự án và chức vụ. Trong **Người dùng**, bộ lọc phòng ban và vai trò áp dụng cùng lúc.
 - Khi gặp lỗi "dữ liệu đã thay đổi" (người khác vừa sửa), tải lại bản mới rồi làm lại. Hệ thống không cho ghi đè.
+- Mọi số hiện theo một kiểu ở cả bốn ngôn ngữ: dấu phẩy ngăn hàng nghìn, dấu chấm là dấu thập phân (1500000 hiện là 1,500,000; 1500.5 hiện là 1,500.5). Ô nhập số tiền tự thêm dấu phẩy khi bạn gõ.
 - Hộp thoại tự cuộn trên màn hình thấp.
 
 ### 2.4 Tình trạng triển khai

@@ -11,7 +11,7 @@ import { extractApiError } from "@/lib/apiError";
 import { useI18n } from "@/lib/i18n";
 import { calculateRfqCommercialPreview } from "@/lib/rfqCommercial";
 import { rfqApi, saveRfqDownload, type VendorPortalRfq } from "@/services/rfqApi";
-import { formatDateTime } from "@/lib/displaySettings";
+import { formatDateTime, numberFormatter } from "@/lib/displaySettings";
 
 export default function VendorRfqPortal() {
   const uiError = useUiError();
@@ -138,7 +138,7 @@ export default function VendorRfqPortal() {
       </main>
     );
   if (!rfq) return null;
-  const number = new Intl.NumberFormat(lang, { maximumFractionDigits: 4 });
+  const number = numberFormatter({ maximumFractionDigits: 4 });
   const preview = calculateRfqCommercialPreview(
     Object.fromEntries(rfq.lines.map((line) => [line.id, line.quantity])),
     prices,

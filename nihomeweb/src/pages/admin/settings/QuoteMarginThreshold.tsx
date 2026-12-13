@@ -12,10 +12,11 @@ import { ADMIN_PERMS } from "@/lib/adminPermissions";
 import { adminApi } from "@/services/adminApi";
 import SettingsSection from "./SettingsSection";
 import { settingsSectionDescriptionId } from "./settingsSectionIds";
+import { formatNumber } from "@/lib/displaySettings";
 
 /** Lowest expected margin a quote may have to be sent for approval. Empty means no minimum. */
 export default function QuoteMarginThreshold() {
-  const { t, lang } = useI18n();
+  const { t } = useI18n();
   const { toast } = useToast();
   const uiError = useUiError();
   const { has } = usePermissions();
@@ -74,8 +75,7 @@ export default function QuoteMarginThreshold() {
               id="quote-margin-threshold"
               value={value ?? 0}
               decimalScale={1}
-              formatValue={(number) => number.toLocaleString(lang, { maximumFractionDigits: 1 })}
-              preferDecimalComma={lang === "vi"}
+              formatValue={(number) => formatNumber(number, null, { maximumFractionDigits: 1 })}
               aria-describedby={settingsSectionDescriptionId("quote-margin-threshold")}
               disabled={busy || !canManage}
               onChange={(next) => setValue(next === 0 ? null : next)}

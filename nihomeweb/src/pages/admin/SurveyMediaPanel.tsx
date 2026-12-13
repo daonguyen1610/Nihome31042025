@@ -57,7 +57,7 @@ import {
   type SurveyResponse,
   type SurveySyncLogResponse,
 } from "@/services/adminApi";
-import { formatDateTime } from "@/lib/displaySettings";
+import { formatDateTime, numberFormatter } from "@/lib/displaySettings";
 
 const MAX_FILE_SIZE = 100 * 1024 * 1024;
 const ALLOWED_EXTENSIONS = new Set([
@@ -251,8 +251,8 @@ export default function SurveyMediaPanel({
   );
   const formatSize = (bytes: number) => {
     if (bytes < 1024 * 1024)
-      return `${new Intl.NumberFormat(lang, { maximumFractionDigits: 1 }).format(bytes / 1024)} KB`;
-    return `${new Intl.NumberFormat(lang, { maximumFractionDigits: 1 }).format(bytes / 1024 / 1024)} MB`;
+      return `${numberFormatter({ maximumFractionDigits: 1 }).format(bytes / 1024)} KB`;
+    return `${numberFormatter({ maximumFractionDigits: 1 }).format(bytes / 1024 / 1024)} MB`;
   };
 
   const addFiles = (selected: File[]) => {

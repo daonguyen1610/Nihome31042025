@@ -27,7 +27,7 @@ test("administrator manages a role group across mobile and tablet views", async 
     await page.getByTestId("role-group-name-vi").fill("Ban Điều phối dự án");
     await expect(page.getByTestId("role-group-name-en")).toHaveCount(0);
     await page.getByTestId("role-group-order").fill("10000");
-    await expect(page.getByTestId("role-group-order")).toHaveValue("10.000");
+    await expect(page.getByTestId("role-group-order")).toHaveValue("10,000");
     await page.getByTestId("role-group-save").click();
     await expect(page.getByTestId(`rbac-group-${code}`)).toBeVisible();
     // A new department offers how its department-head set starts; empty is the default.
@@ -39,7 +39,7 @@ test("administrator manages a role group across mobile and tablet views", async 
     await page.setViewportSize({ width: 768, height: 1024 });
     await page.getByTestId(`rbac-group-${code}`).click();
     await page.getByTestId("role-group-edit").click();
-    await expect(page.getByTestId("role-group-order")).toHaveValue("10.000");
+    await expect(page.getByTestId("role-group-order")).toHaveValue("10,000");
     await page.getByTestId("role-group-name-vi").fill("Ban Điều phối dự án đã sửa");
     await page.getByTestId("role-group-save").click();
     await expect(page.getByTestId(`rbac-group-${code}`)).toContainText(

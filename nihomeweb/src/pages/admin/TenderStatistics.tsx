@@ -16,7 +16,7 @@ import {
   type TenderStatisticsParams,
   type TenderStatisticsResponse,
 } from "@/services/adminApi";
-import { formatDate, formatDateTime, formatNumber } from "@/lib/displaySettings";
+import { formatDate, formatDateTime, formatNumber, numberFormatter } from "@/lib/displaySettings";
 
 const currentYear = () => formatDate(new Date(), "en", { year: "numeric" });
 
@@ -108,7 +108,7 @@ export default function TenderStatistics({ onInspect, refreshToken }: Props) {
   const rate =
     data?.winRate == null
       ? "—"
-      : `${new Intl.NumberFormat(lang, { maximumFractionDigits: 2 }).format(data.winRate)}%`;
+      : `${numberFormatter({ maximumFractionDigits: 2 }).format(data.winRate)}%`;
 
   return (
     <section

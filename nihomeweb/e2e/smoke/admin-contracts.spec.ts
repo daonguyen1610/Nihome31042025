@@ -417,7 +417,7 @@ test("Contract pagination and CSV export use every filtered API page", async ({
 
   await page.goto(`${baseURL}/admin/contracts`, { waitUntil: "domcontentloaded" });
   await expect(page.getByTestId("contract-row-700001")).toBeVisible();
-  await expect(page.getByTestId("contract-row-700001")).toContainText("700.046");
+  await expect(page.getByTestId("contract-row-700001")).toContainText("700,046");
   await expect(page.getByTestId("contract-row-700001")).toContainText(
     /Đã quá hạn|Overdue|已逾期|期限超過/i,
   );

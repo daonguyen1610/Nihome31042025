@@ -82,7 +82,7 @@ test("a filled factory BOQ is read from its own sheet and adds up to the sheet t
   });
   await dialog.getByTestId("boq-workbook-validate").click();
   const preview = page.getByTestId("boq-workbook-preview");
-  await expect(preview).toContainText("35.000.000");
+  await expect(preview).toContainText("35,000,000");
   await dialog.screenshot({ path: testInfo.outputPath("factory-boq-preview.png") });
   await page.getByTestId("boq-workbook-confirm").click();
   await page.waitForURL(/\/boq\/\d+$/);

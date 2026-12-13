@@ -21,6 +21,7 @@ import {
   type ContractCareActivityType,
 } from "@/services/adminApi";
 import { randomId } from "@/lib/randomId";
+import { formatNumber } from "@/lib/displaySettings";
 
 const types: ContractCareActivityType[] = ["Call", "Email", "Meeting", "Note"];
 
@@ -134,8 +135,8 @@ export default function ContractCareActivities({
               {t("common.prev")}
             </Button>
             <span className="text-sm tabular-nums">
-              {page.toLocaleString(lang)} /{" "}
-              {Math.max(1, Math.ceil(data.total / data.pageSize)).toLocaleString(lang)}
+              {formatNumber(page)} /{" "}
+              {formatNumber(Math.max(1, Math.ceil(data.total / data.pageSize)))}
             </span>
             <Button
               variant="outline"

@@ -26,7 +26,9 @@ export function currencySymbol(code: CurrencyCode = activeCurrency): string {
   return code === "USD" ? "$" : "₫";
 }
 
-const vndFormatter = new Intl.NumberFormat("vi-VN");
+// Every number groups thousands with a comma and uses a dot for decimals, in all four
+// languages (product owner, 13/12/2026): 1000 reads as 1,000.
+const vndFormatter = new Intl.NumberFormat("en-US", { maximumFractionDigits: 3 });
 // Amounts convert to whole units when the currency changes, so USD is shown
 // without fractional digits rather than as 100.00.
 const usdFormatter = new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 });
@@ -49,7 +51,7 @@ function formatDecimalString(value: string): string | null {
   }
   fraction = fraction.replace(/0+$/, "");
   const formattedInteger = vndFormatter.format(sign ? -integer : integer);
-  return fraction ? `${formattedInteger},${fraction}` : formattedInteger;
+  return fraction ? `${formattedInteger}.${fraction}` : formattedInteger;
 }
 
 function formatUsd(value: number | string | null | undefined): string {
@@ -66,7 +68,7 @@ export function formatVnd(value: number | string | null | undefined): string {
   return vndFormatter.format(value);
 }
 
-/** Format a money amount with the currency symbol, e.g. "1.234.567 ₫" or "$1,234.56". */
+/** Format a money amount with the currency symbol, e.g. "1,234,567 ₫" or "$1,234". */
 export function formatVndWithSymbol(value: number | string | null | undefined): string {
   const formatted = formatVnd(value);
   if (formatted === "—") return formatted;
@@ -107,17 +109,13 @@ export function parseVnd(input: string): number {
 
 /**
  * Parse a localized monetary amount while preserving a limited decimal part.
- * Both Vietnamese ("85.000,50") and English ("85,000.50") separators are
- * accepted. A single three-digit suffix remains a thousands group, so the
- * established "85.000" currency entry continues to mean 85,000.
- * Localized quantity editors can opt into decimal commas to round-trip
- * three-digit fractions such as "0,001" without interpreting them as groups.
+ * The shown format is English ("85,000.50"); the Vietnamese form ("85.000,50")
+ * still reads correctly. A lone comma with three digits after it is a thousands
+ * group, and a lone dot with three digits is a decimal when the field keeps
+ * that many places, so "0.001" round-trips. Where it keeps fewer places,
+ * "85.000" still means 85,000.
  */
-export function parseVndDecimal(
-  input: string,
-  decimalScale = 2,
-  preferDecimalComma = false,
-): number {
+export function parseVndDecimal(input: string, decimalScale = 2): number {
   const compact = input.trim().replace(/[\s₫đ]/gi, "");
   if (!compact) return 0;
   if (!/^\d+(?:[.,]\d+)*$/.test(compact)) return Number.NaN;
@@ -136,7 +134,7 @@ export function parseVndDecimal(
     (occurrences === 1 &&
       fractionLength > 0 &&
       fractionLength <= decimalScale &&
-      (fractionLength !== 3 || (preferDecimalComma && separator === ",")));
+      (fractionLength !== 3 || separator === "."));
 
   if (isDecimal && fractionLength > decimalScale) return Number.NaN;
 

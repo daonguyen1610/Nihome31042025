@@ -109,7 +109,7 @@ test("the PM turns the approved tender BOQ into the contract BOQ, then a revised
     }),
   });
   await upload.getByTestId("boq-workbook-validate").click();
-  await expect(page.getByTestId("boq-workbook-preview")).toContainText("25.200.000");
+  await expect(page.getByTestId("boq-workbook-preview")).toContainText("25,200,000");
   await page.getByTestId("boq-workbook-confirm").click();
   await page.waitForURL(/\/boq\/\d+$/);
   await expect(page.getByTestId("boq-workbook-sheets")).toContainText(

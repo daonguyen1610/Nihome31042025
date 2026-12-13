@@ -55,7 +55,7 @@ import {
   type QaQcChecklistResultValue,
   type QaQcTemplateItem,
 } from "./qaQcChecklist";
-import { formatDate } from "@/lib/displaySettings";
+import { formatDate, formatNumber } from "@/lib/displaySettings";
 
 const evidenceTypes: QaQcEvidenceType[] = [
   "General",
@@ -453,7 +453,7 @@ export function QaQcDossiersPanel({
                   </div>
                   <div>
                     <dt className="text-muted-foreground">{t("construction.qaQc.evidence")}</dt>
-                    <dd>{row.evidenceDocumentIds.length.toLocaleString(lang)}</dd>
+                    <dd>{formatNumber(row.evidenceDocumentIds.length)}</dd>
                   </div>
                 </dl>
                 {row.evidence.length > 0 && (

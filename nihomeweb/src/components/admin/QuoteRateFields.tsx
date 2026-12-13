@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { AlertCircle, Loader2 } from "lucide-react";
 import { Link } from "react-router-dom";
 import { Input } from "@/components/ui/input";
+import { MoneyInput } from "@/components/ui/money-input";
 import { Label } from "@/components/ui/label";
 import {
   Select,
@@ -245,17 +246,12 @@ const QuoteRateFields = ({
           {t("quotes.field.appliedRate")}
           <span className="ml-1 font-normal text-muted-foreground">({rateCurrency})</span> *
         </Label>
-        <Input
-          type="number"
-          inputMode="decimal"
-          min={0.01}
-          step={0.01}
+        <MoneyInput
+          decimalScale={2}
           data-testid="quote-applied-rate"
           disabled={disabled || !canOverride}
-          value={unitPrice ?? ""}
-          onChange={(event) =>
-            onChange({ unitPricePerSqm: event.target.value ? Number(event.target.value) : null })
-          }
+          value={unitPrice ?? 0}
+          onChange={(next) => onChange({ unitPricePerSqm: next > 0 ? next : null })}
         />
         {!canOverride && (
           <p className="mt-1 text-xs text-muted-foreground">{t("quotes.rate.catalogLocked")}</p>

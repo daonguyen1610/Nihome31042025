@@ -141,7 +141,6 @@ export const InputPriceNumberField = ({
         value={value}
         decimalScale={4}
         formatValue={formatPriceNumber}
-        preferDecimalComma
         aria-invalid={invalid || undefined}
         aria-describedby={invalid ? `${id}-error` : undefined}
         onChange={onChange}

@@ -279,16 +279,25 @@ export function formatTime(
   });
 }
 
-/** Locale-aware number formatting that follows the selected language. */
+/** Numbers read the same in every language: 1,234,567.5 (product owner, 13/12/2026). */
+export const NUMBER_LOCALE = "en-US";
+/** A number formatter with the shared grouping; build it once per render or memoize it. */
+export function numberFormatter(options?: Intl.NumberFormatOptions): Intl.NumberFormat {
+  return new Intl.NumberFormat(NUMBER_LOCALE, options);
+}
+/**
+ * Number formatting shared by every screen. `language` is accepted so callers need not
+ * change, but it no longer alters the grouping.
+ */
 export function formatNumber(
   value: number | string | null | undefined,
-  language?: string | null,
+  _language?: string | null,
   options?: Intl.NumberFormatOptions,
 ): string {
   if (value == null) return "—";
   const numeric = typeof value === "string" ? Number(value) : value;
   if (!Number.isFinite(numeric)) return "—";
-  return new Intl.NumberFormat(localeFor(language), options).format(numeric);
+  return numberFormatter(options).format(numeric);
 }
 
 /**

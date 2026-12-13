@@ -81,7 +81,7 @@ test("an ME base BOQ stores material plus labour as one unit price", async ({
   });
   await dialog.getByTestId("boq-workbook-validate").click();
   const preview = page.getByTestId("boq-workbook-preview");
-  await expect(preview).toContainText("385.000.000");
+  await expect(preview).toContainText("385,000,000");
   await dialog.screenshot({ path: testInfo.outputPath("me-boq-preview.png") });
   await page.getByTestId("boq-workbook-confirm").click();
   await page.waitForURL(/\/boq\/\d+$/);

@@ -253,7 +253,7 @@ test.describe("MoM §5 pre-contract department controls", () => {
     // Money leaves the API as a plain number and must reach the screen grouped.
     const detail = await call("salesManager", "get", `/api/work-packages/${packageId}`);
     const offer = (detail.inputPriceOffers as Body[])[0];
-    const grouped = new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 2 }).format(
+    const grouped = new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 }).format(
       offer.grandTotal as number,
     );
     await expect(
@@ -639,7 +639,7 @@ test.describe("MoM §5 pre-contract department controls", () => {
     // Lines come only from the approved project BOQ; there is no manual row entry.
     const boqSource = page.getByTestId("quote-project-boq");
     await expect(boqSource).toContainText("R1");
-    await expect(boqSource).toContainText("361.250.000");
+    await expect(boqSource).toContainText("361,250,000");
     await expect(page.getByRole("button", { name: /Thêm dòng|Nhập nhiều dòng/i })).toHaveCount(0);
     await boqSource.getByTestId("quote-project-boq-apply").click();
     await expect(page.getByTestId("quote-boq-lines")).toContainText("chép từ BOQ dự án");

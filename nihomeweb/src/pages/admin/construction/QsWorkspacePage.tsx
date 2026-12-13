@@ -43,7 +43,7 @@ import {
   type ConstructionQsDirection,
   type ConstructionQsReferenceDataResponse,
 } from "@/services/adminApi";
-import { formatDate } from "@/lib/displaySettings";
+import { formatDate, formatNumber } from "@/lib/displaySettings";
 
 const emptyLine = (): ConstructionQsBatchLineRequest => ({
   itemCode: "",
@@ -398,7 +398,7 @@ export function QsBatchesPanel({ projectId, scope = "execute" }: ScopeProps) {
                   <div>
                     <dt className="text-muted-foreground">{t("construction.qs.amount")}</dt>
                     <dd className="font-medium tabular-nums">
-                      {row.certifiedAmount.toLocaleString(lang)}
+                      {formatNumber(row.certifiedAmount)}
                     </dd>
                   </div>
                   <div className="col-span-2 sm:col-span-3">
@@ -553,7 +553,7 @@ export function QsBatchesPanel({ projectId, scope = "execute" }: ScopeProps) {
                         )
                         .map((row) => (
                           <SelectItem key={row.id} value={String(row.id)}>
-                            {row.code} · {row.certifiedAmount.toLocaleString(lang)}
+                            {row.code} · {formatNumber(row.certifiedAmount)}
                           </SelectItem>
                         ))}
                     </SelectContent>
@@ -676,8 +676,7 @@ export function QsBatchesPanel({ projectId, scope = "execute" }: ScopeProps) {
                         )?.paymentMilestones ?? []
                       ).map((milestone) => (
                         <SelectItem key={milestone.id} value={String(milestone.id)}>
-                          {milestone.order}. {milestone.name} ·{" "}
-                          {milestone.amount.toLocaleString(lang)}
+                          {milestone.order}. {milestone.name} · {formatNumber(milestone.amount)}
                         </SelectItem>
                       ))}
                     </SelectContent>

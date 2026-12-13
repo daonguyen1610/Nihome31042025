@@ -7,6 +7,7 @@ import { SearchableSelect } from "@/components/ui/searchable-select";
 import { MultiFilePicker } from "@/components/ui/multi-file-picker";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { MoneyInput } from "@/components/ui/money-input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useI18n } from "@/lib/i18n";
@@ -21,6 +22,7 @@ import type {
   RfqFile,
   RfqReferences,
 } from "@/services/rfqApi";
+import { formatNumber, numberFormatter } from "@/lib/displaySettings";
 
 export const rfqSelectClass =
   "h-11 w-full min-w-0 rounded-md border border-input bg-background px-3 text-sm";
@@ -319,7 +321,7 @@ export function RfqBidForm({
   const [discountAmount, setDiscountAmount] = useState("0");
   const [vatPercent, setVatPercent] = useState("0");
   const [error, setError] = useState("");
-  const number = new Intl.NumberFormat(lang, { maximumFractionDigits: 4 });
+  const number = numberFormatter({ maximumFractionDigits: 4 });
   const preview = calculateRfqCommercialPreview(
     Object.fromEntries(detail.lines.map((line) => [line.id, line.quantity])),
     prices,
@@ -410,13 +412,11 @@ export function RfqBidForm({
               key={line.id}
               label={`${line.itemCode} · ${line.description} · ${t("rfq.field.unitPrice")} (${currency})`}
             >
-              <Input
-                type="number"
-                min="0"
-                max="999999999999.9999"
-                step="0.0001"
-                value={prices[line.id] ?? ""}
-                onChange={(e) => setPrices({ ...prices, [line.id]: e.target.value })}
+              <MoneyInput
+                decimalScale={4}
+                formatValue={(amount) => formatNumber(amount, null, { maximumFractionDigits: 4 })}
+                value={Number(prices[line.id]) || 0}
+                onChange={(next) => setPrices({ ...prices, [line.id]: next ? String(next) : "" })}
               />
             </RfqField>
           ))}
@@ -447,12 +447,11 @@ export function RfqBidForm({
             <p className="pt-2 text-sm font-medium">{currency}</p>
           </RfqField>
           <RfqField label={t("rfq.field.freight")}>
-            <Input
-              type="number"
-              min="0"
-              step="0.0001"
-              value={freightAmount}
-              onChange={(e) => setFreightAmount(e.target.value)}
+            <MoneyInput
+              decimalScale={4}
+              formatValue={(amount) => formatNumber(amount, null, { maximumFractionDigits: 4 })}
+              value={Number(freightAmount) || 0}
+              onChange={(next) => setFreightAmount(next ? String(next) : "")}
             />
           </RfqField>
           <RfqField label={t("rfq.field.discountPercent")}>
@@ -470,15 +469,14 @@ export function RfqBidForm({
             />
           </RfqField>
           <RfqField label={t("rfq.field.discountAmount")}>
-            <Input
-              type="number"
-              min="0"
-              step="0.0001"
+            <MoneyInput
+              decimalScale={4}
+              formatValue={(amount) => formatNumber(amount, null, { maximumFractionDigits: 4 })}
               disabled={Number(discountPercent) > 0}
-              value={discountAmount}
-              onChange={(e) => {
-                setDiscountAmount(e.target.value);
-                if (Number(e.target.value) > 0) setDiscountPercent("0");
+              value={Number(discountAmount) || 0}
+              onChange={(next) => {
+                setDiscountAmount(next ? String(next) : "");
+                if (next > 0) setDiscountPercent("0");
               }}
             />
           </RfqField>
