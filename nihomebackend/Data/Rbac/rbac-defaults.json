@@ -421,7 +421,7 @@
     },
     "DESIGN_MANAGER": {
       "deny": ["design.records.hard-delete", "design.projects.close"],
-      "patterns": ["construction.rfis.answer", 
+      "patterns": ["construction.rfis.answer",
         "approval.ifc.design-check",
         "work.daily-reports.review",
         "dashboard.view", "construction.rfis.view", "construction.shop-drawings.view", "construction.material-samples.view", "construction.shop-drawings.manage",
@@ -449,7 +449,7 @@
       ]
     },
     "ARCHITECT": {
-      "patterns": ["construction.rfis.answer", 
+      "patterns": ["construction.rfis.answer",
         "dashboard.view", "construction.rfis.view", "construction.shop-drawings.view", "construction.material-samples.view", "construction.shop-drawings.manage",
         "master-data.view",
         "workflow.view",
@@ -475,7 +475,7 @@
       ]
     },
     "MEP_ENGINEER": {
-      "patterns": ["construction.rfis.answer", 
+      "patterns": ["construction.rfis.answer",
         "dashboard.view", "construction.rfis.view", "construction.shop-drawings.view", "construction.material-samples.view", "construction.shop-drawings.manage",
         "master-data.view",
         "workflow.view",
@@ -500,7 +500,7 @@
       ]
     },
     "STRUCT_ENGINEER": {
-      "patterns": ["construction.rfis.answer", 
+      "patterns": ["construction.rfis.answer",
         "dashboard.view", "construction.rfis.view", "construction.shop-drawings.view", "construction.material-samples.view", "construction.shop-drawings.manage",
         "master-data.view",
         "workflow.view",
@@ -646,7 +646,7 @@
       ]
     },
     "ACCOUNTANT": {
-      "patterns": ["work.packages.review-finance", 
+      "patterns": ["work.packages.review-finance",
         "approval.contracts.finance",
         "finance.payment-demands.view",
         "dashboard.view",
