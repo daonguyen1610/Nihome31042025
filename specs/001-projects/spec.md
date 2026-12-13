@@ -149,7 +149,7 @@ Mỗi nhân viên thấy việc cần làm, việc chờ mình duyệt, và nh�
 
 **Why this priority**: giảm việc bị bỏ sót. Phụ thuộc User Story 3.
 
-**Independent Test**: tạo việc quá hạn và kiểm tra thông báo ngày đầu, ngày lặp theo chu kỳ N, và lần nhắc thứ hai gửi thêm người giao việc và Trưởng bộ phận.
+**Independent Test**: tạo việc quá hạn và kiểm tra thông báo ngày đầu, ngày lặp theo chu kỳ N, và lần nhắc thứ hai gửi thêm người giao việc và người giữ quyền nhận nhắc quá hạn.
 
 **Acceptance Scenarios**:
 
@@ -281,7 +281,7 @@ Phòng CM, BCH và PM làm việc với hồ sơ Thi công theo Dự án, không
 - **FR-012** (Implemented): Nhóm công việc MUST chỉ Hoàn thành khi mọi công việc đã kết thúc và mọi công việc theo dự án đã xác nhận. Nhóm chỉ đóng khi mọi công việc đã xác nhận, trừ việc người phụ trách tự giao cho mình.
 - **FR-013** (Implemented): Xóa nhóm công việc MUST theo quy trình xóa vĩnh viễn aggregate (hiến pháp, Hard delete): xem trước ảnh hưởng, mã xác nhận, chặn bằng chứng đã dùng, dọn tệp.
 - **FR-014** (Implemented): Mục đích nghiệp vụ của nhóm (Cung ứng báo giá đầu vào, Tài chính rà soát thương mại, Tài chính rà soát hồ sơ thầu, Kế hoạch đấu thầu, Pháp lý và xin phép, Công việc chung) MUST quyết định bản ghi gắn kèm và thao tác hiển thị.
-- **FR-015** (Implemented): Việc của tôi MUST có tab Cần chú ý, Chờ tôi duyệt, Kế hoạch, Bảng, và bộ lọc Liên quan. Ngưỡng sắp đến hạn (1 đến 90 ngày, mặc định 3) và chu kỳ nhắc (1 đến 30 ngày, mặc định 1) MUST đọc từ Cài đặt, không đặt cứng (hiến pháp, Principle III). Lần nhắc quá hạn thứ hai MUST gửi thêm cho người giao việc và Trưởng bộ phận (`WorkTaskOverdueReminderService`).
+- **FR-015** (Implemented): Việc của tôi MUST có tab Cần chú ý, Chờ tôi duyệt, Kế hoạch, Bảng, và bộ lọc Liên quan. Ngưỡng sắp đến hạn (1 đến 90 ngày, mặc định 3) và chu kỳ nhắc (1 đến 30 ngày, mặc định 1) MUST đọc từ Cài đặt, không đặt cứng (hiến pháp, Principle III). Lần nhắc quá hạn thứ hai MUST gửi thêm cho người giao việc và mọi người giữ quyền `work.packages.receive-overdue`, không phân biệt phòng (`WorkTaskOverdueReminderService`).
 - **FR-016** (Implemented): Chờ tôi duyệt MUST liệt kê các loại hồ sơ: báo giá, đánh giá Cổng 1, xác nhận công việc, xem xét hợp đồng, phụ lục, chuyển bước gói thầu, giá đầu vào, rà soát Tài chính và Kế toán, BOQ, yêu cầu vật tư, phát sinh, tiến độ thi công và tổng thể, đầu việc thiết kế, hồ sơ thiết kế cần góp ý. Hồ sơ do chính người dùng lập MUST NOT hiện.
 - **FR-017** (Implemented): Ủy quyền duyệt MUST theo các ràng buộc ở User Story 5. Server MUST giữ hạn mức của người ủy quyền khi người nhận duyệt.
 - **FR-018** (Implemented): Báo cáo ngày MUST bắt buộc kế hoạch ngày mai, chỉ cho ngày hôm nay, và MUST NOT đổi tiến độ công việc. Người gửi MUST thuộc một phòng ban. Quyền nhận xét MUST là quyền riêng (`work.daily-reports.review`), mặc định cấp cho Trưởng bộ phận của mọi phòng, Chủ nhiệm thiết kế, PM và Admin; Trưởng bộ phận chỉ xem báo cáo của phòng mình.

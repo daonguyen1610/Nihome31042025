@@ -843,12 +843,12 @@
     "ja": "部門には既に入札計画パッケージがあります。"
   },
   {
-    "key": "tenders.autoPlan.reason.NoDepartmentHead",
+    "key": "tenders.autoPlan.reason.NoBidPlanLead",
     "category": "tenders",
-    "vi": "chưa xác định được Trưởng bộ phận (cần một quản lý phòng, hoặc đúng một người có quyền phân công).",
-    "en": "no department head found (needs one department manager, or exactly one person who may assign work).",
-    "zh": "未找到部门负责人（需要一名部门经理，或仅一名有分派权限的人员）。",
-    "ja": "部門長が特定できません（部門マネージャー1名、または割当権限を持つ1名が必要です）。"
+    "vi": "chưa chọn được người phụ trách (cần đúng một người của phòng có quyền Phụ trách gói việc chuẩn bị dự thầu, hoặc PM của dự án có quyền đó).",
+    "en": "no lead could be picked (needs exactly one person of the department with the right to lead the bid-preparation package, or the project manager holding it).",
+    "zh": "无法确定负责人（需要该部门仅一人拥有负责投标准备工作包的权限，或项目经理拥有该权限）。",
+    "ja": "担当者を特定できません（部署内で入札準備パッケージを担当する権限を持つ人が1名であるか、プロジェクトマネージャーがその権限を持つ必要があります）。"
   },
   {
     "key": "tenders.autoPlan.reason.Rejected",

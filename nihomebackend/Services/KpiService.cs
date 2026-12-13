@@ -608,7 +608,7 @@ public sealed class KpiService(
         var reviewer = await ReviewerAsync(callerUserId, ct);
         if (reviewer is null || !CanReview(reviewer, member))
             throw new KpiOperationException(KpiErrorCodes.ReviewNotAllowed,
-                "Chỉ người đánh giá được cấu hình cho vị trí này (cùng phòng ban) hoặc Ban Giám đốc mới chấm được.",
+                "Cần quyền chấm KPI, và không ai được tự chấm mình.",
                 "userId", forbidden: true);
         var criteria = await db.KpiManagerCriteria.AsNoTracking().Where(item => item.IsActive)
             .OrderBy(item => item.SortOrder).ThenBy(item => item.Code).ToListAsync(ct);

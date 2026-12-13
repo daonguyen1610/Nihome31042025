@@ -1312,7 +1312,7 @@ thường), bắt đầu hôm nay (múi giờ ADMIN), kết thúc đúng ngày h
 có `work.packages:assign`, ưu tiên duy nhất một role `*_MANAGER`;
 phòng không có manager thì dùng PM của dự án nếu PM thuộc phòng (QT-02: QS dự thầu làm dưới PM),
 không thì người duy nhất; không đoán khi có nhiều. Phòng bị bỏ qua trả mã `DepartmentInactive`,
-`AlreadyPlanned`, `NoDepartmentHead` hoặc `Rejected` trong `TenderResponse.AutoPlan`;
+`AlreadyPlanned`, `NoBidPlanLead` hoặc `Rejected` trong `TenderResponse.AutoPlan`;
 Tender không bao giờ bị rollback.
 
 Nộp thầu tạo snapshot `TenderSubmission` đánh số, bất biến: revision và checksum

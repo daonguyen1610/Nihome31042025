@@ -93,7 +93,7 @@ public sealed class TenderPlanningService(
             var leadUserId = await DepartmentLeadAsync(groupId, tender.ProjectManagerUserId, ct);
             if (leadUserId is null)
             {
-                results.Add(new(groupCode, null, "NoDepartmentHead"));
+                results.Add(new(groupCode, null, "NoBidPlanLead"));
                 continue;
             }
             try

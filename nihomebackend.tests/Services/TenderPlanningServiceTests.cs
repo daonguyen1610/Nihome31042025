@@ -101,7 +101,7 @@ public sealed class TenderPlanningServiceTests : IDisposable
 
         var first = await Service().CreateDefaultPlanAsync(tenderId, 1, CancellationToken.None);
 
-        Assert.Equal("NoDepartmentHead", first.Departments.Single(x => x.DepartmentCode == RoleGroupCodes.Construction).SkippedReason);
+        Assert.Equal("NoBidPlanLead", first.Departments.Single(x => x.DepartmentCode == RoleGroupCodes.Construction).SkippedReason);
         Assert.Equal("Rejected", first.Departments.Single(x => x.DepartmentCode == RoleGroupCodes.Procurement).SkippedReason);
         Assert.Equal(2, first.Departments.Count(x => x.WorkPackageId.HasValue));
 
