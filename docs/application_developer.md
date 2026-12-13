@@ -1496,6 +1496,26 @@ finance có scope cần là thành viên dự án (hoặc PM/người tạo);
   duyệt, kể cả có `finance.payments.approve` (theo ISO `TQT` 5.1 và các vị trí ký
   riêng trên MH-M04). Chưa chốt ma trận chứng từ bốn loại gói và uỷ quyền duyệt.
 
+#### Thông báo và công văn thanh toán đợt quá hạn (HD-06)
+
+`ContractMilestoneDueWorker` (5 phút) gọi `IPaymentDemandService.GenerateDueAsync`. Ứng viên: hợp đồng
+đầu ra `Signed`, `InProgress`, `OnHold`, `Settled`; đợt chưa `Paid`, đã mở nếu gắn giai đoạn thiết kế.
+Mỗi đợt tối đa một `payment_demand_documents` cho mỗi loại `Notice`, `Letter`, lưu bytes `.docx` tại
+lúc tạo. Mẫu mặc định nhúng từ `Data/Seeds/documents/payment-demands/`; `payment_demand_templates`
+ghi đè.
+
+| Endpoint | Quyền |
+|---|---|
+| `GET /api/contracts/{id}/payment-demands` và `/{demandId}/file` | `finance.payment-demands.view` và xem được hợp đồng |
+| `PUT /api/contracts/{id}/payment-demands/{demandId}/sent` `{ sentDate }` | thêm `finance.payments.manage` |
+| `GET`, `PUT /api/site-settings/payment-demands` `{ noticeDays, letterDays }` | `system.settings` |
+| `GET`, `PUT` (multipart `file`), `DELETE .../templates/{Notice\|Letter}` | `system.settings` |
+
+Mã lỗi: `PAYMENT_DEMAND_SENT_DATE_INVALID`, `PAYMENT_DEMAND_DAYS_INVALID`,
+`PAYMENT_DEMAND_TEMPLATE_INVALID`. Danh sách hợp đồng trả thêm `overdueUnrequestedCount`. Xóa hợp đồng:
+văn bản chưa gửi xóa theo (`contract.paymentDemands`), văn bản đã gửi chặn xóa
+(`contract.sentPaymentDemands`).
+
 ### 8.6 Hợp đồng: tiến độ thực hiện, nhắc hạn, chăm sóc, nối tiếp
 
 **Tiến độ thực hiện.** `GET /api/contracts/{id}/execution-progress`

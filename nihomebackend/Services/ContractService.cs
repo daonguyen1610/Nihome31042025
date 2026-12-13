@@ -125,7 +125,7 @@ public class ContractService(
                 (c.Customer.TaxId != null && EF.Functions.Like(c.Customer.TaxId, like)));
         }
 
-        var today = DateTime.UtcNow.Date;
+        var today = DisplaySettings.TodayIn(DisplaySettings.VietnamTimeZone);
         // The list tabs show what each tab would hold, so count before applying the chosen one.
         var statusCounts = await query.GroupBy(c => c.Status)
             .Select(group => new { group.Key, Count = group.Count() })
@@ -229,6 +229,10 @@ public class ContractService(
                 OverduePaymentMilestoneCount = db.ContractPaymentMilestones.Count(m =>
                     m.ContractId == c.Id && m.Status != PaymentMilestoneStatus.Paid &&
                     m.DueDate != null && m.DueDate < today),
+                OverdueUnrequestedCount = db.ContractPaymentMilestones.Count(m =>
+                    m.ContractId == c.Id && m.Status == PaymentMilestoneStatus.Pending && m.DueDate != null &&
+                    m.DueDate < today && (m.OpensOnDesignStage == null || m.OpenedAt != null) &&
+                    PaymentDemandService.Receivable.Contains(c.Status)),
                 DesignProject = db.DesignProjects
                     .Where(dp => dp.ContractId == c.Id ||
                         dp.ContractId == null && c.OperationalProjectId != null &&
@@ -272,7 +276,8 @@ public class ContractService(
                     ? Math.Round(r.Contract.Value * r.NextPaymentPercent.Value / 100m, 2)
                     : null,
                 outstandingScheduledAmount: Math.Round(r.Contract.Value * r.OutstandingPercent / 100m, 2),
-                overduePaymentMilestoneCount: r.OverduePaymentMilestoneCount)).ToList(),
+                overduePaymentMilestoneCount: r.OverduePaymentMilestoneCount,
+                    overdueUnrequestedCount: r.OverdueUnrequestedCount)).ToList(),
         };
     }
 
@@ -2044,7 +2049,9 @@ public class ContractService(
                 item => item.ContractPaymentMilestoneId.HasValue &&
                     removedIds.Contains(item.ContractPaymentMilestoneId.Value), ct) ||
             await db.ContractPaymentMilestoneEvents.AsNoTracking().AnyAsync(
-                item => removedIds.Contains(item.ContractPaymentMilestoneId), ct))
+                item => removedIds.Contains(item.ContractPaymentMilestoneId), ct) ||
+            await db.PaymentDemandDocuments.AsNoTracking().AnyAsync(
+                item => removedIds.Contains(item.ContractPaymentMilestoneId) && item.SentDate != null, ct))
         {
             throw new ContractValidationException(
                 "Không thể xóa mốc đã xử lý hoặc đang được đề nghị thanh toán tham chiếu.");
@@ -2091,6 +2098,10 @@ public class ContractService(
                 if (persisted.DueDate?.Date != request.DueDate?.Date)
                 {
                     persisted.DueNotificationSentAt = null;
+                    // Unsent demand documents quote the old date; the worker creates them again.
+                    db.PaymentDemandDocuments.RemoveRange(await db.PaymentDemandDocuments
+                        .Where(item => item.ContractPaymentMilestoneId == persisted.Id && item.SentDate == null)
+                        .ToListAsync(ct));
                 }
                 persisted.DueDate = request.DueDate;
                 persisted.Note = string.IsNullOrWhiteSpace(request.Note) ? null : request.Note.Trim();
@@ -2139,6 +2150,7 @@ public class ContractService(
         decimal? nextPaymentAmount = null,
         decimal outstandingScheduledAmount = 0m,
         int overduePaymentMilestoneCount = 0,
+        int overdueUnrequestedCount = 0,
         int? sourceTenderId = null,
         string? sourceTenderCode = null,
         string? sourceTenderName = null)
@@ -2147,6 +2159,7 @@ public class ContractService(
         // still divides the base <c>entity.Value</c> — % refer to the
         // signed contract before amendments; VO settlements happen out of
         // band per the ops flow.
+        var today = DisplaySettings.TodayIn(DisplaySettings.VietnamTimeZone);
         var currentValue = entity.Value + approvedVoTotal;
         if (milestones is not null)
         {
@@ -2163,7 +2176,11 @@ public class ContractService(
                 entity.Value * unpaid.Sum(m => m.PercentValue) / 100m,
                 2);
             overduePaymentMilestoneCount = unpaid.Count(m =>
-                m.DueDate.HasValue && m.DueDate.Value < DateTime.UtcNow.Date);
+                m.DueDate.HasValue && m.DueDate.Value < today);
+            overdueUnrequestedCount = unpaid.Count(m =>
+                m.DueDate.HasValue && m.DueDate.Value < today && m.Status == PaymentMilestoneStatus.Pending &&
+                (m.OpensOnDesignStage == null || m.OpenedAt != null) &&
+                PaymentDemandService.Receivable.Contains(entity.Status));
         }
         return new ContractResponse
         {
@@ -2216,6 +2233,7 @@ public class ContractService(
             NextPaymentAmount = nextPaymentAmount,
             OutstandingScheduledAmount = outstandingScheduledAmount,
             OverduePaymentMilestoneCount = overduePaymentMilestoneCount,
+            OverdueUnrequestedCount = overdueUnrequestedCount,
             HasSignedScan = hasSignedScan,
             AttachmentCount = attachmentCount,
             AppendixCount = appendixCount,

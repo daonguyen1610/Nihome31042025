@@ -14,6 +14,8 @@ public sealed class ContractMilestoneDueWorker(
                 using var scope = scopes.CreateScope();
                 await scope.ServiceProvider.GetRequiredService<ContractMilestoneNotificationService>()
                     .NotifyDueAsync(stoppingToken);
+                await scope.ServiceProvider.GetRequiredService<IPaymentDemandService>()
+                    .GenerateDueAsync(stoppingToken);
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
             {

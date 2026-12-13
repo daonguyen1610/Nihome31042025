@@ -1582,6 +1582,7 @@ export interface ContractResponse {
   nextPaymentAmount?: number | null;
   outstandingScheduledAmount: number;
   overduePaymentMilestoneCount: number;
+  overdueUnrequestedCount: number;
   /** At least one attachment of kind SignedScan exists. */
   hasSignedScan: boolean;
   attachmentCount: number;

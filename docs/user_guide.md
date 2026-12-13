@@ -1250,6 +1250,23 @@ Hợp đồng là một bản ghi duy nhất trong **Sổ hợp đồng** ([3.1.
 
 Kinh doanh tạo hợp đồng đầu ra theo một trong hai cách: tạo thẳng từ Cơ hội khi khách đã đồng ý giá trị, hoặc từ báo giá đã duyệt, còn hiệu lực, chưa dùng. Với cách thứ hai, Tài chính phải duyệt rà soát thương mại trước ([3.0.2](#302-công-việc-phòng-ban-trước-hợp-đồng)); báo giá phải khớp khách hàng, dự án và Cơ hội của hợp đồng. Đợt thanh toán gắn với tiến độ nghiệm thu; quy tắc đợt thanh toán và nhắc hạn ở [3.1.7](#317-hợp-đồng).
 
+#### Thông báo và công văn khi đợt thu quá hạn
+
+Đợt thu của hợp đồng đầu ra đã ký, chưa thu tiền, quá hạn thì hệ thống tự tạo văn bản theo mẫu NICON:
+
+- quá hạn 1 ngày: **Thông báo thanh toán** (TQT-M08);
+- quá hạn 15 ngày: **Công văn thanh toán** (TQT-M09), liệt kê mọi đợt đang quá hạn của hợp đồng.
+
+Sales phụ trách hợp đồng và kế toán phụ trách đợt nhận thông báo. Đợt chưa gán kế toán thì mọi người có quyền quản lý thanh toán nhận thông báo. Hệ thống **không gửi cho khách**.
+
+1. Mở hợp đồng, tab **Lịch thu**. Văn bản nằm dưới đợt thu.
+2. Bấm **Tải về**, kiểm tra và điền các chỗ trống (số công văn, căn cứ), trình ký theo quy định.
+3. Sau khi gửi khách, bấm **Ghi ngày gửi**. Cần quyền quản lý đề nghị thanh toán. Ghi sai thì ghi lại.
+
+Kế toán, PM, BGĐ và Sales của hợp đồng xem và tải được văn bản (quyền **Xem thông báo, công văn đòi nợ**). Đợt quá hạn còn "Chưa yêu cầu" có chữ đỏ **Quá hạn, chưa yêu cầu**. Đổi hạn một đợt thì văn bản chưa gửi của đợt đó được tạo lại theo hạn mới. Văn bản đã gửi được giữ; đợt đó không xóa được khỏi lịch thu và hợp đồng không xóa được.
+
+ADMIN đổi số ngày và thay tệp mẫu Word ở **Cài đặt, Hạn mức, Nhắc nợ đợt thu quá hạn**. Chỗ cần điền tự động viết dạng `{{tên}}`: `customerName`, `contractNumber`, `signedDate`, `contractEndDate`, `contractValue`, `currency`, `projectName`, `milestoneOrder`, `milestoneName`, `amount`, `dueDate`, `daysOverdue`, `issueDate`, `overdueList`, `overdueListEn`.
+
 #### 3.6.2 Theo dõi phải trả và đề nghị thanh toán
 
 **Tài chính → Theo dõi phải trả** cố định ở hợp đồng đầu vào (cung cấp vật tư, thầu phụ): lọc theo nhà cung cấp, dự án, người phụ trách, trạng thái, ngày, giá trị; tổng hợp nghĩa vụ thanh toán, đợt chưa trả kế tiếp, số đợt quá hạn và đến hạn trong 30 ngày; xuất CSV.

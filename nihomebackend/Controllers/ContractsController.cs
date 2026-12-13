@@ -29,7 +29,7 @@ namespace NihomeBackend.Controllers;
 [Route("api/contracts")]
 [Route("api/v1/contracts")]
 [Authorize]
-public class ContractsController(
+public partial class ContractsController(
     IContractService svc,
     IBusinessRootHardDeleteService hardDelete,
     IContractAppendixService voSvc,

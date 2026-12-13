@@ -104,6 +104,25 @@ public class SiteSettingsService(AppDbContext db)
         return limit;
     }
 
+    public async Task<(int NoticeDays, int LetterDays)> GetPaymentDemandDaysAsync(CancellationToken ct)
+    {
+        var settings = await db.SiteSettings.AsNoTracking().FirstAsync(ct);
+        return (settings.PaymentNoticeOverdueDays, settings.PaymentLetterOverdueDays);
+    }
+
+    public async Task UpdatePaymentDemandDaysAsync(int noticeDays, int letterDays, CancellationToken ct)
+    {
+        if (noticeDays < 1 || letterDays > SiteSettings.MaxPaymentDemandOverdueDays || noticeDays > letterDays)
+            throw new SiteSettingsValidationException("PAYMENT_DEMAND_DAYS_INVALID", "noticeDays",
+                $"Số ngày phải từ 1 đến {SiteSettings.MaxPaymentDemandOverdueDays}, ngày tạo thông báo không lớn hơn ngày tạo công văn. Ví dụ: 1 và 15.",
+                new { max = SiteSettings.MaxPaymentDemandOverdueDays });
+        var settings = await db.SiteSettings.FirstAsync(ct);
+        settings.PaymentNoticeOverdueDays = noticeDays;
+        settings.PaymentLetterOverdueDays = letterDays;
+        settings.UpdatedAt = DateTime.UtcNow;
+        await db.SaveChangesAsync(ct);
+    }
+
     /// <summary>Lowest expected margin (percent) a quote may have to be sent for approval, or null when none is set.</summary>
     public static async Task<decimal?> GetQuoteMinMarginPercentAsync(AppDbContext db, CancellationToken ct) =>
         await db.SiteSettings.AsNoTracking().Select(settings => settings.QuoteMinMarginPercent).FirstOrDefaultAsync(ct);

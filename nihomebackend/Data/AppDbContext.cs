@@ -90,6 +90,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<Contract> Contracts => Set<Contract>();
     public DbSet<ContractPaymentMilestone> ContractPaymentMilestones => Set<ContractPaymentMilestone>();
     public DbSet<ContractPaymentMilestoneEvent> ContractPaymentMilestoneEvents => Set<ContractPaymentMilestoneEvent>();
+    public DbSet<PaymentDemandDocument> PaymentDemandDocuments => Set<PaymentDemandDocument>();
+    public DbSet<PaymentDemandTemplate> PaymentDemandTemplates => Set<PaymentDemandTemplate>();
     public DbSet<ContractAppendix> ContractAppendices => Set<ContractAppendix>();
     public DbSet<ContractAttachment> ContractAttachments => Set<ContractAttachment>();
     public DbSet<CapabilityDocument> CapabilityDocuments => Set<CapabilityDocument>();
@@ -1245,6 +1247,25 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             b.HasIndex(m => new { m.ContractId, m.Order }).IsUnique();
             b.HasIndex(m => new { m.ResponsibleAccountantUserId, m.DueDate });
             b.HasIndex(m => new { m.DueNotificationSentAt, m.DueDate });
+        });
+
+        modelBuilder.Entity<PaymentDemandDocument>(b =>
+        {
+            b.ToTable("payment_demand_documents");
+            b.HasKey(item => item.Id);
+            b.Property(item => item.Kind).HasConversion<string>().HasMaxLength(16);
+            b.Property(item => item.FileName).HasMaxLength(260).IsRequired();
+            b.HasOne(item => item.Milestone).WithMany(milestone => milestone.DemandDocuments)
+                .HasForeignKey(item => item.ContractPaymentMilestoneId).OnDelete(DeleteBehavior.Cascade);
+            b.HasIndex(item => new { item.ContractPaymentMilestoneId, item.Kind }).IsUnique();
+        });
+
+        modelBuilder.Entity<PaymentDemandTemplate>(b =>
+        {
+            b.ToTable("payment_demand_templates");
+            b.HasKey(item => item.Kind);
+            b.Property(item => item.Kind).HasConversion<string>().HasMaxLength(16);
+            b.Property(item => item.FileName).HasMaxLength(260).IsRequired();
         });
 
         modelBuilder.Entity<ContractPaymentMilestoneEvent>(b =>

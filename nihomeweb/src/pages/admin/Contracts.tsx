@@ -1997,6 +1997,14 @@ const Contracts = ({ mode = "all" }: ContractsProps) => {
                                   >
                                     {formatMoney(row.nextPaymentAmount ?? 0, row.currency)}
                                   </div>
+                                  {row.overdueUnrequestedCount > 0 ? (
+                                    <div className="font-semibold text-destructive">
+                                      {t("contracts.demand.overdueUnrequestedCount").replace(
+                                        "{count}",
+                                        String(row.overdueUnrequestedCount),
+                                      )}
+                                    </div>
+                                  ) : null}
                                 </>
                               ) : (
                                 "—"

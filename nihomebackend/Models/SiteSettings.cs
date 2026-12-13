@@ -11,6 +11,9 @@ public class SiteSettings
     public const int DefaultCustomerMaxFileSizeMb = 20;
     public const int DefaultWorkTaskMaxFileSizeMb = 20;
     public const int DefaultProjectDocumentMaxFileSizeMb = 100;
+    public const int DefaultPaymentNoticeOverdueDays = 1;
+    public const int DefaultPaymentLetterOverdueDays = 15;
+    public const int MaxPaymentDemandOverdueDays = 365;
     public const string DefaultTimeZoneId = "Asia/Ho_Chi_Minh";
     public const string DefaultCurrencyCode = "VND";
     public const decimal DefaultUsdVndRate = 25_000m;
@@ -27,6 +30,10 @@ public class SiteSettings
     public decimal UsdVndRate { get; set; } = DefaultUsdVndRate;
 
     public decimal CmScheduleDelayThresholdPercent { get; set; } = 5m;
+
+    /// <summary>Days past due before a payment notice, and later an official letter, is created.</summary>
+    public int PaymentNoticeOverdueDays { get; set; } = DefaultPaymentNoticeOverdueDays;
+    public int PaymentLetterOverdueDays { get; set; } = DefaultPaymentLetterOverdueDays;
 
     /// <summary>
     /// Limit B of the NICON approval matrix (VND before VAT): a VO up to this value is approved by

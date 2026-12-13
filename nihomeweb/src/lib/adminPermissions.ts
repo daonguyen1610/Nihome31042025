@@ -101,6 +101,7 @@ export const ADMIN_PERMS = {
   financePaymentsManage: "finance.payments.manage",
   financePaymentsApprove: "finance.payments.approve",
   financePaymentsPay: "finance.payments.pay",
+  paymentDemandsView: "finance.payment-demands.view",
   financePeriods: "finance.periods.view",
   financePeriodsClose: "finance.periods.close",
   financeCorrections: "finance.corrections.view",
