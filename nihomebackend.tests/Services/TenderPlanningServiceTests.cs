@@ -64,6 +64,7 @@ public sealed class TenderPlanningServiceTests : IDisposable
         Assert.Equal(heads.Values, _requests.Select(request => request.LeadUserId));
     }
 
+    [Fact]
     public async Task PickOutsideTheLeadHolders_IsRejected_AndNoPackageIsCreated()
     {
         // Someone who may only assign work does not hold the lead permission: the requester cannot pick them.
@@ -110,6 +111,7 @@ public sealed class TenderPlanningServiceTests : IDisposable
         Assert.Equal("AlreadyPlanned", second.Departments.Single(x => x.DepartmentCode == RoleGroupCodes.Crm).SkippedReason);
     }
 
+    [Fact]
     public async Task LeadOptions_ListEveryHolderOfTheLeadPermission_PerDepartment_AndPickNobody()
     {
         var lead = await SeedPermissionAsync();

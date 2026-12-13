@@ -153,13 +153,14 @@ export function OperationalProjectQuickCreate({
         </div>
       </div>
       <div className="space-y-1">
-        <Label>{t("operationalProjects.field.manager")} *</Label>
+        <Label htmlFor={`${inputId}-manager`}>{t("operationalProjects.field.manager")} *</Label>
         <SearchableSelect
           value={managerId ? String(managerId) : ""}
           onChange={(value) => {
             setManagerId(Number(value));
             setError(null);
           }}
+          id={`${inputId}-manager`}
           ariaLabel={t("operationalProjects.field.manager")}
           placeholder={t("people.select")}
           options={managerOptions}
