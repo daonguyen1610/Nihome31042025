@@ -1,20 +1,10 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Input } from "@/components/ui/input";
-import { parseVnd, parseVndDecimal, withTypedSign } from "@/lib/numberFormat";
+import { useGroupedCaret } from "@/components/ui/use-grouped-caret";
+import { groupTyped, parseVnd, parseVndDecimal, withTypedSign } from "@/lib/numberFormat";
 import { formatNumber } from "@/lib/displaySettings";
 import { cn } from "@/lib/utils";
 
-const GROUP_PATTERN = /\B(?=(\d{3})+(?!\d))/g;
-/** The caret index in `text` that sits after the first `count` digits. */
-const caretAfterDigits = (text: string, count: number): number => {
-  if (count <= 0) return text.startsWith("-") ? 1 : 0;
-  let seen = 0;
-  for (let index = 0; index < text.length; index += 1) {
-    if (/\d/.test(text[index])) seen += 1;
-    if (seen === count) return index + 1;
-  }
-  return text.length;
-};
 type MoneyInputProps = {
   value: number;
   onChange: (next: number) => void;
@@ -79,16 +69,7 @@ export const MoneyInput = ({
 
   const [text, setText] = useState(() => display(value));
   const [focused, setFocused] = useState(false);
-  const inputRef = useRef<HTMLInputElement>(null);
-  const caretDigits = useRef<number | null>(null);
-  // Grouping while typing keeps the amount readable (1000 shows as 1,000). A decimal
-  // field stops regrouping once a separator is typed and settles on blur instead.
-  const groupWhileTyping = (raw: string): string => {
-    if (decimalScale > 0 && /[.,]/.test(raw)) return raw;
-    const negative = allowNegative && raw.trim().startsWith("-");
-    const digits = raw.replace(/\D/g, "");
-    return `${negative ? "-" : ""}${digits.replace(GROUP_PATTERN, ",")}`;
-  };
+  const { inputRef, keepCaret } = useGroupedCaret(text);
 
   useEffect(() => {
     if (focused) return;
@@ -106,14 +87,6 @@ export const MoneyInput = ({
     return allowNegative ? withTypedSign(raw, parsed) : parsed;
   };
 
-  useLayoutEffect(() => {
-    const digits = caretDigits.current;
-    caretDigits.current = null;
-    if (digits !== null && inputRef.current) {
-      const caret = caretAfterDigits(text, digits);
-      inputRef.current.setSelectionRange(caret, caret);
-    }
-  }, [text]);
   return (
     <Input
       ref={inputRef}
@@ -130,12 +103,9 @@ export const MoneyInput = ({
       onFocus={() => setFocused(true)}
       onChange={(e) => {
         const raw = e.target.value;
-        const grouped = groupWhileTyping(raw);
-        if (grouped !== raw) {
-          caretDigits.current = raw
-            .slice(0, e.target.selectionStart ?? raw.length)
-            .replace(/\D/g, "").length;
-        }
+        // Grouping while typing keeps the amount readable (1000 shows as 1,000).
+        const grouped = groupTyped(text, raw, decimalScale, allowNegative);
+        keepCaret(raw, grouped, e.target.selectionStart);
         setText(grouped);
         onChange(read(grouped));
       }}

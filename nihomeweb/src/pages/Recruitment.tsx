@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import Layout from "@/components/layout/Layout";
+import { NumberInput } from "@/components/ui/number-input";
 import {
   ArrowUpRight,
   MapPin,
@@ -392,7 +393,7 @@ const Recruitment = () => {
                       <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground mb-1.5 block">
                         {t("rec.form.expLabel")}
                       </label>
-                      <input
+                      <NumberInput
                         aria-label={t("rec.form.expLabel")}
                         type="number"
                         min="0"

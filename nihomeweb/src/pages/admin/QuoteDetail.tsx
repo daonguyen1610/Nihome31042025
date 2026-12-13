@@ -56,7 +56,7 @@ import { usePermissions } from "@/hooks/usePermissions";
 import { useAppSelector } from "@/store";
 import { ADMIN_PERMS } from "@/lib/adminPermissions";
 import { isConcurrencyConflict } from "@/lib/apiError";
-import { formatFileSize } from "@/lib/numberFormat";
+import { formatFileSize, groupNumber } from "@/lib/numberFormat";
 import { calculateQuoteTotals, validateQuoteValues } from "@/lib/quoteTotals";
 import { isValidVietnameseOverrideReason } from "@/lib/quoteRate";
 import { PageLoading, PageError } from "@/components/PageState";
@@ -1484,7 +1484,7 @@ const AdminQuoteDetail = () => {
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                     <FormField label={t("quotes.field.areaSqm")}>
                       <Input
-                        inputMode="decimal"
+                        type="number"
                         value={form.areaSqm ?? ""}
                         disabled={!editing}
                         onChange={(e) =>
@@ -2402,7 +2402,7 @@ const QuoteVersionDetails = ({
       <div className="grid gap-3 rounded-lg border bg-card p-4 sm:grid-cols-2">
         <div>
           <div className="text-xs text-muted-foreground">{t("quotes.field.areaSqm")}</div>
-          <div className="font-medium">{version.areaSqm ?? "—"}</div>
+          <div className="font-medium">{groupNumber(version.areaSqm) || "—"}</div>
         </div>
         <div>
           <div className="text-xs text-muted-foreground">{t("quotes.field.unitPricePerSqm")}</div>

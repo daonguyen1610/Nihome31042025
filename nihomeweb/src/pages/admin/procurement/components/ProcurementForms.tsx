@@ -61,6 +61,7 @@ export const UserField = ({
       <Input
         id={id}
         type="number"
+        grouping={false}
         min={1}
         value={value || ""}
         onChange={(event) => onChange(Number(event.target.value))}
@@ -366,6 +367,7 @@ export const ContractLineForm = ({
         <Input
           id="contract-id"
           type="number"
+          grouping={false}
           min={1}
           value={form.contractId || ""}
           onChange={(event) =>
@@ -674,6 +676,7 @@ export const RatingForm = ({
         <Input
           id="rating-contract-id"
           type="number"
+          grouping={false}
           min={1}
           value={form.contractId || ""}
           onChange={(event) =>

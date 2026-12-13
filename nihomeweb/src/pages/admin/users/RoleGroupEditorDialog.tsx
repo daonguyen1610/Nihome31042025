@@ -45,7 +45,7 @@ export default function RoleGroupEditorDialog({ open, group, onOpenChange, onSav
     setSortOrder(formatNumber(group?.sortOrder ?? 0));
   }, [open, group]);
 
-  const parsedOrder = Number(sortOrder.replace(/\./g, ""));
+  const parsedOrder = Number(sortOrder.replace(/,/g, ""));
   const valid =
     CODE_RE.test(code) &&
     names.vi.trim().length >= 2 &&

@@ -1456,6 +1456,7 @@ const IdChoice = ({
       <Input
         id={id}
         type="number"
+        grouping={false}
         min={1}
         value={value || ""}
         onChange={(event) => onChange(Number(event.target.value))}
@@ -1746,6 +1747,7 @@ const PeriodForm = ({
       <Input
         id="finance-period-year"
         type="number"
+        grouping={false}
         min={2000}
         max={9999}
         value={form.year}
@@ -1759,6 +1761,7 @@ const PeriodForm = ({
       <Input
         id="finance-period-month"
         type="number"
+        grouping={false}
         min={1}
         max={12}
         value={form.month}

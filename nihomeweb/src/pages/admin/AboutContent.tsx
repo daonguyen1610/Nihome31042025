@@ -38,6 +38,7 @@ import {
   type UpsertAboutSectionRequest,
 } from "@/services/adminApi";
 import { PageHeader } from "@/components/admin/ListLayout";
+import { NumberInput } from "@/components/ui/number-input";
 
 type AboutForm = {
   id: number;
@@ -460,7 +461,7 @@ const SortOrderField = ({
         >
           <Minus className="w-4 h-4" />
         </button>
-        <input
+        <NumberInput
           aria-label={label}
           className="about-sort-input"
           type="number"
@@ -1421,7 +1422,7 @@ const AboutContent = () => {
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
                   <Field label={t("aboutAdmin.fieldSortOrder")}>
                     <FieldControl>
-                      <input
+                      <NumberInput
                         className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm transition-colors placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
                         type="number"
                         value={normalizeSortOrder(item.sortOrder, index)}
@@ -1515,7 +1516,7 @@ const AboutContent = () => {
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                     <Field label={t("aboutAdmin.fieldSortOrder")}>
                       <FieldControl>
-                        <input
+                        <NumberInput
                           className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm transition-colors placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
                           type="number"
                           value={normalizeSortOrder(item.sortOrder, index)}
@@ -1642,7 +1643,7 @@ const AboutContent = () => {
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                     <Field label={t("aboutAdmin.fieldSortOrder")}>
                       <FieldControl>
-                        <input
+                        <NumberInput
                           className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm transition-colors placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
                           type="number"
                           value={normalizeSortOrder(item.sortOrder, index)}

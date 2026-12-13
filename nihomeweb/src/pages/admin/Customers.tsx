@@ -2596,6 +2596,7 @@ function CompanyOptionalFields({
           <Input
             id={`${idPrefix}-rep-birth-year`}
             type="number"
+            grouping={false}
             inputMode="numeric"
             min={EARLIEST_BIRTH_YEAR}
             max={currentYear()}

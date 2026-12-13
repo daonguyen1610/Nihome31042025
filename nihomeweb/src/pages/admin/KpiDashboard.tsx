@@ -364,6 +364,7 @@ const KpiDashboard = () => {
             <Label>{t("kpi.period.year")}</Label>
             <Input
               type="number"
+              grouping={false}
               min={2020}
               max={2100}
               value={year}

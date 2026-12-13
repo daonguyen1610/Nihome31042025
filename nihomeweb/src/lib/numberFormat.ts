@@ -107,13 +107,57 @@ export function parseVnd(input: string): number {
   return Number.isFinite(parsed) ? parsed : Number.NaN;
 }
 
+const groupDigits = (raw: string, allowNegative: boolean): string => {
+  const sign = allowNegative && raw.trim().startsWith("-") ? "-" : "";
+  return sign + raw.replace(/\D/g, "").replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+};
+
+/**
+ * Group an amount while it is typed. A decimal field keeps the integer part grouped
+ * and leaves the text alone once the user writes it their own way ("12,5").
+ */
+export function groupTyped(
+  previous: string,
+  raw: string,
+  decimalScale: number,
+  allowNegative = false,
+): string {
+  if (decimalScale === 0) return groupDigits(raw, allowNegative);
+  const dot = raw.indexOf(".");
+  const tail = dot < 0 ? "" : raw.slice(dot);
+  const before = previous.split(".")[0];
+  const commas = (text: string) => text.split(",").length;
+  const ownStyle =
+    commas(raw) > commas(previous) ||
+    before !== groupDigits(before, allowNegative) ||
+    !/^(\.\d*)?$/.test(tail);
+  return ownStyle ? raw : groupDigits(dot < 0 ? raw : raw.slice(0, dot), allowNegative) + tail;
+}
+
+/** A stored number as a number field shows it: "1,234.5". */
+export function groupNumber(value: unknown): string {
+  const text = String(value ?? "");
+  if (text === "NaN") return "";
+  const [head, ...rest] = text.split(".");
+  return [head.replace(/\B(?=(\d{3})+(?!\d))/g, ","), ...rest].join(".");
+}
+
+/** The plain number ("1234.5") behind the typed text, or "" while it is not one. */
+export function readTyped(text: string, allowNegative: boolean): string {
+  const sign = allowNegative && text.trim().startsWith("-") ? "-" : "";
+  const body = text.replace(/[\s-]/g, "").replace(/[.,]$/, "").replace(/^\./, "0.");
+  const parsed = body ? parseVndDecimal(body, 20) : Number.NaN;
+  return Number.isFinite(parsed) ? `${sign}${parsed}` : "";
+}
+
 /**
  * Parse a localized monetary amount while preserving a limited decimal part.
  * The shown format is English ("85,000.50"); the Vietnamese form ("85.000,50")
  * still reads correctly. A lone comma with three digits after it is a thousands
  * group, and a lone dot with three digits is a decimal when the field keeps
  * that many places, so "0.001" round-trips. Where it keeps fewer places,
- * "85.000" still means 85,000.
+ * "85.000" still means 85,000. A zero never starts a thousands group, so "0,001"
+ * is a decimal too.
  */
 export function parseVndDecimal(input: string, decimalScale = 2): number {
   const compact = input.trim().replace(/[\s₫đ]/gi, "");
@@ -134,7 +178,7 @@ export function parseVndDecimal(input: string, decimalScale = 2): number {
     (occurrences === 1 &&
       fractionLength > 0 &&
       fractionLength <= decimalScale &&
-      (fractionLength !== 3 || separator === "."));
+      (fractionLength !== 3 || separator === "." || compact.startsWith("0,")));
 
   if (isDecimal && fractionLength > decimalScale) return Number.NaN;
 
@@ -143,7 +187,10 @@ export function parseVndDecimal(input: string, decimalScale = 2): number {
   const groupingSeparator = integerPart.includes(".") ? "." : integerPart.includes(",") ? "," : "";
   if (groupingSeparator) {
     const groups = integerPart.split(groupingSeparator);
-    if (!/^\d{1,3}$/.test(groups[0]) || groups.slice(1).some((group) => !/^\d{3}$/.test(group))) {
+    if (
+      !/^[1-9]\d{0,2}$/.test(groups[0]) ||
+      groups.slice(1).some((group) => !/^\d{3}$/.test(group))
+    ) {
       return Number.NaN;
     }
   }

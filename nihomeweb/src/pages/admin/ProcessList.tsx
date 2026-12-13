@@ -30,6 +30,7 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { NumberInput } from "@/components/ui/number-input";
 import {
   Dialog,
   DialogContent,
@@ -694,7 +695,7 @@ const ProcessList = ({ groupKey, titleKey }: Props) => {
                         <label className="block text-sm font-semibold text-foreground mb-1.5">
                           {t("proc.fieldSortOrder")}
                         </label>
-                        <input
+                        <NumberInput
                           aria-label={t("proc.fieldSortOrder")}
                           type="number"
                           value={form.sortOrder}

@@ -7,9 +7,16 @@ const source = await readFile(new URL("../src/lib/numberFormat.ts", import.meta.
 const compiled = ts.transpileModule(source, {
   compilerOptions: { module: ts.ModuleKind.ES2022, target: ts.ScriptTarget.ES2022 },
 }).outputText;
-const { formatVnd, parseVnd, parseVndDecimal, setActiveCurrency, withTypedSign } = await import(
-  "data:text/javascript;base64," + Buffer.from(compiled).toString("base64")
-);
+const {
+  formatVnd,
+  groupNumber,
+  groupTyped,
+  parseVnd,
+  parseVndDecimal,
+  readTyped,
+  setActiveCurrency,
+  withTypedSign,
+} = await import("data:text/javascript;base64," + Buffer.from(compiled).toString("base64"));
 
 test("price quantities keep three- and four-place decimals", () => {
   for (const [text, expected] of [
@@ -56,4 +63,66 @@ test("money fields that allow decreases keep a typed minus sign", () => {
   assert.equal(withTypedSign("20.000.000", parseVnd("20.000.000")), 20_000_000);
   // A lone minus while typing is still zero, never "-0".
   assert.ok(Object.is(withTypedSign("-", parseVnd("-")), 0));
+});
+
+test("typing a long amount digit by digit keeps grouping it", () => {
+  for (const scale of [0, 2, 4]) {
+    let text = "";
+    for (const key of "1234567") text = groupTyped(text, text + key, scale);
+    assert.equal(text, "1,234,567", `scale ${scale}`);
+    assert.equal(parseVndDecimal(text, scale || 2), 1234567);
+  }
+});
+
+test("a typed decimal separator is kept", () => {
+  let text = "";
+  for (const key of "12500.25") text = groupTyped(text, text + key, 2);
+  assert.equal(text, "12,500.25");
+  text = "";
+  for (const key of "0,001") text = groupTyped(text, text + key, 4);
+  assert.equal(parseVndDecimal(text, 4), 0.001);
+  assert.equal(groupTyped("10,000", "10,00", 2), "1,000");
+});
+
+test("a zero never starts a thousands group", () => {
+  assert.equal(parseVndDecimal("0,001", 4), 0.001);
+  assert.ok(Number.isNaN(parseVndDecimal("0,001", 2)));
+});
+
+test("a number field shows grouped values with a dot decimal", () => {
+  for (const [value, expected] of [
+    [1234567, "1,234,567"],
+    ["12500.25", "12,500.25"],
+    [-1000, "-1,000"],
+    [0, "0"],
+    ["", ""],
+    [undefined, ""],
+    [Number.NaN, ""],
+  ]) {
+    assert.equal(groupNumber(value), expected);
+  }
+});
+
+test("a number field hands its owner a plain number string", () => {
+  for (const [text, expected] of [
+    ["1,234,567", "1234567"],
+    ["12,500.", "12500"],
+    ["2,5", "2.5"],
+    [".5", "0.5"],
+    ["12.500", "12.5"],
+    ["-1,000", "-1000"],
+    ["-", ""],
+    ["1.2.3", ""],
+  ]) {
+    assert.equal(readTyped(text, true), expected, text);
+  }
+  assert.equal(readTyped("-5", false), "5");
+});
+
+test("the integer part stays grouped around a decimal point", () => {
+  let text = "";
+  for (const key of "1000.5") text = groupTyped(text, text + key, 2);
+  assert.equal(text, "1,000.5");
+  assert.equal(groupTyped("1,000.5", "1,0000.5", 2), "10,000.5");
+  assert.equal(groupTyped("", "85.000,50", 2), "85.000,50");
 });

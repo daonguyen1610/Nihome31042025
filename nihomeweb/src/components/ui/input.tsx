@@ -1,13 +1,20 @@
 import { useFieldId } from "@/components/ui/field-scope";
+import { NumberInput } from "@/components/ui/number-input";
 import * as React from "react";
 
 import { cn } from "@/lib/utils";
 
-const Input = React.forwardRef<HTMLInputElement, React.ComponentProps<"input">>(
-  ({ className, type, id, ...props }, ref) => {
+type InputProps = React.ComponentProps<"input"> & {
+  /** Off for years and record ids, which are never written with thousands separators. */
+  grouping?: boolean;
+};
+
+const Input = React.forwardRef<HTMLInputElement, InputProps>(
+  ({ className, type, id, grouping = true, ...props }, ref) => {
     const fieldId = useFieldId(id);
+    const Control = type === "number" && grouping ? NumberInput : "input";
     return (
-      <input
+      <Control
         id={fieldId}
         type={type}
         className={cn(
